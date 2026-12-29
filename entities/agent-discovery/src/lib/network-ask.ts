@@ -1,6 +1,8 @@
 import {
   SourceCitationSchema,
   sourceBrainSchema,
+  type A2APeerAnswer,
+  type BusResult,
   type SourceCitation,
 } from "@brains/contracts";
 import { z } from "@brains/utils/zod";
@@ -44,6 +46,8 @@ const STOP_WORDS = new Set([
   "have",
   "how",
   "into",
+  "need",
+  "please",
   "should",
   "than",
   "that",
@@ -70,6 +74,7 @@ function words(text: string): Set<string> {
   return new Set(
     text
       .toLowerCase()
+      .replace(/\bset[ -]+up\b/g, "setup")
       .split(/[^\p{L}\p{N}]+/u)
       .filter((word) => word.length >= 3 && !STOP_WORDS.has(word))
       .map((word) =>
@@ -78,19 +83,33 @@ function words(text: string): Set<string> {
   );
 }
 
-/** How much a peer's skills share with the question: tags over skill text over the about. */
-function matchScore(question: Set<string>, peer: PeerCandidate): number {
+/** Count skill matches separately so a biography alone can't crowd out specialists. */
+function matchScore(
+  question: Set<string>,
+  peer: PeerCandidate,
+): { skill: number; total: number } {
   const tags = words(peer.skills.flatMap((skill) => skill.tags).join(" "));
+  // Older A2A cards list the runtime's public tools in place of skills.
+  // Being able to call system_search isn't expertise in configuring search.
   const skillText = words(
-    peer.skills.map((skill) => `${skill.name} ${skill.description}`).join(" "),
+    peer.skills
+      .filter(
+        ({ name, tags }) =>
+          tags.length > 0 ||
+          !/^(?:chat|confirm|network_ask|system_\w+)$/.test(name),
+      )
+      .map((skill) => `${skill.name} ${skill.description}`)
+      .join(" "),
   );
   const about = words(peer.about);
-  return Array.from(question).reduce(
-    (score, word) =>
-      score +
-      (tags.has(word) ? 3 : skillText.has(word) ? 2 : about.has(word) ? 1 : 0),
-    0,
-  );
+  let skill = 0;
+  let background = 0;
+  for (const word of question) {
+    if (tags.has(word)) skill += 3;
+    else if (skillText.has(word)) skill += 2;
+    else if (about.has(word)) background++;
+  }
+  return { skill, total: skill + background };
 }
 
 function byDistanceThenId(left: PeerCandidate, right: PeerCandidate): number {
@@ -99,26 +118,47 @@ function byDistanceThenId(left: PeerCandidate, right: PeerCandidate): number {
   return l === r ? left.id.localeCompare(right.id) : l - r;
 }
 
+/** How a brain routes a question it asks the network. */
+export interface PeerRouting {
+  /**
+   * Ask every approved peer, whatever its skills: for a brain whose peers
+   * all belong in every answer, where leaving one out answers another
+   * question.
+   */
+  readonly askAllApproved?: boolean | undefined;
+  /** A site may suggest consultation only on a positive topic match. */
+  readonly requireMatch?: boolean;
+}
+
 /**
  * The peers a question goes to: approved only, the best skill matches (at
- * most three, each above a minimum), or the two nearest when nothing matches.
+ * most three, each above a minimum). Only if no skill qualifies can the
+ * about text bring a peer over that minimum. Otherwise use the two nearest.
+ * A brain that asks all its approved peers asks them whatever they match,
+ * the nearest first and three at most.
  */
 export function choosePeers(
   question: string,
   peers: PeerCandidate[],
+  routing: PeerRouting = {},
 ): PeerCandidate[] {
   const approved = peers.filter((peer) => peer.status === "approved");
+  if (routing.askAllApproved === true)
+    return [...approved].sort(byDistanceThenId).slice(0, MAX_ASKED_PEERS);
   const asked = words(question);
-  const matched = approved
-    .map((peer) => ({ peer, score: matchScore(asked, peer) }))
-    .filter(({ score }) => score >= MIN_MATCH_SCORE)
+  const scored = approved.map((peer) => ({ peer, ...matchScore(asked, peer) }));
+  const hasSpecialist = scored.some(({ skill }) => skill >= MIN_MATCH_SCORE);
+  const matched = scored
+    .filter(
+      ({ skill, total }) => (hasSpecialist ? skill : total) >= MIN_MATCH_SCORE,
+    )
     .sort(
       (left, right) =>
-        right.score - left.score || byDistanceThenId(left.peer, right.peer),
+        right.total - left.total || byDistanceThenId(left.peer, right.peer),
     )
     .slice(0, MAX_ASKED_PEERS)
     .map(({ peer }) => peer);
-  if (matched.length > 0) return matched;
+  if (matched.length > 0 || routing.requireMatch) return matched;
   return approved
     .filter((peer) => peer.distance !== undefined)
     .sort(byDistanceThenId)
@@ -174,12 +214,6 @@ export const networkAskResultSchema: NetworkAskResultSchema = z.object({
 
 export type NetworkAskResult = z.output<typeof networkAskResultSchema>;
 
-/** What the ask channel returns for one peer. */
-const peerReplySchema = z.object({
-  response: z.string(),
-  sources: z.array(SourceCitationSchema).default([]),
-});
-
 const MAX_EXCERPT = 280;
 
 function excerpt(text: string): string {
@@ -205,11 +239,8 @@ export function peerBrain(
   return { name: peer.name, url: peerHome(peer) };
 }
 
-/** The reply of one peer, as the transport returned it. */
-export type PeerReply =
-  | { success: true; data?: unknown }
-  | { success: false; error?: string }
-  | { noop: true };
+/** The reply of one peer, as the A2A ask contract returned it. */
+export type PeerReply = BusResult<A2APeerAnswer>;
 
 /**
  * Fold the peers' replies into the tool's result. An answering peer is cited
@@ -225,16 +256,12 @@ export function collectNetworkAnswers(
   const unanswered: NetworkUnanswered[] = [];
   for (const { peer, reply } of replies) {
     const brain = peerBrain(peer);
-    const parsed =
-      "success" in reply && reply.success
-        ? peerReplySchema.safeParse(reply.data)
-        : undefined;
-    if (parsed?.success) {
+    if (reply.status === "answered") {
       answers.push({
         agent: peer.id,
         brain,
-        answer: parsed.data.response,
-        sources: parsed.data.sources.map((source) => ({
+        answer: reply.data.response,
+        sources: reply.data.sources.map((source) => ({
           ...source,
           brain: source.brain ?? brain,
         })),
@@ -242,9 +269,7 @@ export function collectNetworkAnswers(
       continue;
     }
     const reason =
-      "success" in reply && !reply.success && reply.error
-        ? reply.error
-        : "network unavailable";
+      reply.status === "failed" ? reply.error.message : "network unavailable";
     unanswered.push({ agent: peer.id, brain, reason });
   }
   const sources: SourceCitation[] = answers.flatMap((answer) => [

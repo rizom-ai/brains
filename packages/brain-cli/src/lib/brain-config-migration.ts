@@ -5,7 +5,7 @@ import {
   type BrainRecipeExpansion,
   type BrainRecipeName,
 } from "./brain-recipes";
-import { CANONICAL_BUNDLE_CONTRACT } from "../model/canonical-bundles";
+import { CANONICAL_BUNDLE_CONTRACT } from "../model/bundle-contract";
 import { isRecord } from "@brains/utils/is-record";
 
 export type LegacyBrainModel = "rover" | "relay";
@@ -62,6 +62,7 @@ const roverDefaultRemovals = [
   "portfolio",
   "content-pipeline",
   "social-media",
+  "video",
   "newsletter",
   "stock-photo",
 ];
@@ -118,7 +119,6 @@ function migrationTarget(
         ...expandBrainRecipe("professional"),
         anchor: "person",
         bundles: professionalBundles,
-        add: ["obsidian-vault"],
         remove: roverDefaultRemovals,
       };
     }
@@ -127,7 +127,6 @@ function migrationTarget(
         ...expandBrainRecipe("professional"),
         anchor: "person",
         bundles: professionalBundles,
-        add: ["obsidian-vault"],
       };
     }
   }
@@ -139,7 +138,7 @@ function migrationTarget(
         anchor: "team",
         kind: "team",
         bundles: teamCoreBundles,
-        add: ["docs"],
+        add: ["docs", "action-board"],
         plugins: {
           "directory-sync": { seedContentPath: "./seed-content" },
         },

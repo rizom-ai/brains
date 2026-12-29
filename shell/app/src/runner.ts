@@ -5,13 +5,13 @@ import { handleCLI } from "./cli";
 import { resolve } from "./brain-resolver";
 import { ConsoleLogger } from "@brains/utils/logger";
 import {
-  parseInstanceOverrides,
+  parseBrainYaml,
   InstanceOverridesParseError,
+  type BrainYaml,
 } from "./instance-overrides";
 import { registerConventionalSiteTheme } from "./register-conventional-site-theme";
-import type { InstanceOverrides } from "./instance-overrides";
 import type { BrainDefinition } from "./brain-definition";
-import type { BrainDefinition as DeclarativeBrainDefinition } from "./contracts/brain-definition";
+import type { BrainDefinition as DeclarativeBrainDefinition } from "@brains/sdk";
 import { registerOverridePackages } from "./register-override-packages";
 import { resolveBrainPackageName } from "./brain-package";
 import { registerBrainDefinitionPackages } from "./register-brain-definition-packages";
@@ -22,7 +22,7 @@ import { getErrorMessage } from "@brains/utils/error";
 /**
  * Load and parse brain.yaml from the current working directory.
  */
-function loadBrainYaml(): InstanceOverrides {
+function loadBrainYaml(): BrainYaml {
   const yamlPath = join(process.cwd(), "brain.yaml");
 
   if (!existsSync(yamlPath)) {
@@ -31,9 +31,8 @@ function loadBrainYaml(): InstanceOverrides {
   }
 
   const content = readFileSync(yamlPath, "utf-8");
-  let overrides: InstanceOverrides;
   try {
-    overrides = parseInstanceOverrides(content);
+    return parseBrainYaml(content);
   } catch (err) {
     if (err instanceof InstanceOverridesParseError) {
       console.error(`❌ ${err.message}`);
@@ -44,8 +43,6 @@ function loadBrainYaml(): InstanceOverrides {
     }
     process.exit(1);
   }
-
-  return overrides;
 }
 
 /**
@@ -77,7 +74,12 @@ async function loadBrainDefinition(
  * Reads brain.yaml → validates env → imports brain definition → resolves with overrides → runs.
  */
 async function main(): Promise<void> {
-  const overrides = loadBrainYaml();
+  // The source CLI decided this before spawning us. Its logger reservation
+  // is process-local, so the runner hosting the transport needs its own.
+  const stdioProtocol = process.argv.includes("--mcp-stdio");
+  if (stdioProtocol) ConsoleLogger.reserveStdout();
+  const brainYaml = loadBrainYaml();
+  const { overrides } = brainYaml;
   let brainPackage: string;
   try {
     brainPackage = resolveBrainPackageName(overrides.brain);
@@ -122,8 +124,14 @@ async function main(): Promise<void> {
   );
 
   const logger = ConsoleLogger.getInstance();
-  const config = resolve(definition, process.env, effectiveOverrides, logger);
-  await handleCLI(config);
+  const config = resolve(
+    definition,
+    process.env,
+    effectiveOverrides,
+    logger,
+    brainYaml,
+  );
+  await handleCLI(config, stdioProtocol ? { stopOnStdinEnd: true } : undefined);
 }
 
 await main();

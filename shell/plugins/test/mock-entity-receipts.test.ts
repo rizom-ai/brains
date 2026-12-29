@@ -97,7 +97,7 @@ test("a guard rejection does not consume a fake receipt", async () => {
 test("a metadata race refuses a fake update without a receipt", async () => {
   const { service, store, request } = fixture();
   await service.applyEntityMutationOnce(request);
-  const current = store.entities.get("target");
+  const current = store.entities.get(store.entityKey("note", "target"));
   if (!current) throw new Error("Missing target");
   const update: ApplyEntityMutationOnceRequest = {
     receipt: { ...request.receipt, key: "update" },
@@ -120,7 +120,9 @@ test("a metadata race refuses a fake update without a receipt", async () => {
       .catch((error: unknown) => error),
   ).toBeInstanceOf(EntityWriteConflictError);
   expect(await service.getEntityMutationReceipt(update.receipt)).toBeNull();
-  expect(store.entities.get("target")?.content).toBe("Answer");
+  expect(store.entities.get(store.entityKey("note", "target"))?.content).toBe(
+    "Answer",
+  );
 });
 
 test("fake receipt keys are scoped without delimiter collisions", async () => {
@@ -132,4 +134,28 @@ test("fake receipt keys are scoped without delimiter collisions", async () => {
   expect(
     await service.getEntityMutationReceipt({ namespace: "a", key: "b\u0000c" }),
   ).toBeNull();
+});
+
+test("a deduplicated create lands beside a taken id, as the real service resolves it", async () => {
+  const { service, store, request } = fixture();
+  if (request.operation !== "create") throw new Error("Expected create");
+  await service.createEntity({ entity: { ...request.request.entity } });
+  const deduplicated = {
+    ...request,
+    request: { ...request.request, options: { deduplicateId: true } },
+  };
+  expect(await service.applyEntityMutationOnce(deduplicated)).toEqual({
+    operation: "create",
+    entityType: "note",
+    entityId: "target-2",
+  });
+  expect(await service.applyEntityMutationOnce(deduplicated)).toEqual({
+    operation: "create",
+    entityType: "note",
+    entityId: "target-2",
+  });
+  expect([...store.entities.values()].map(({ id }) => id).sort()).toEqual([
+    "target",
+    "target-2",
+  ]);
 });

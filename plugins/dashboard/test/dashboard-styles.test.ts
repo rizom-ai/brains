@@ -123,7 +123,7 @@ describe("DASHBOARD_STYLES", () => {
       ".operator-align--",
       ".operator-group ",
       ".operator-notice",
-      ".declarative-actions",
+      "[data-actions]",
     ])
       expect(DASHBOARD_STYLES).not.toContain(selector);
     expect(DASHBOARD_STYLES).toContain(operatorViewStylexCSS);
@@ -153,7 +153,7 @@ describe("DASHBOARD_STYLES", () => {
     expect(DASHBOARD_STYLES).not.toContain("data-agent-network");
   });
 
-  it("uses shared compiled framing, sections, and footer without legacy selectors", () => {
+  it("uses shared compiled framing and sections without legacy selectors", () => {
     const localStyles = DASHBOARD_STYLES.replace(CONSOLE_THEME_CSS, "");
     expect(localStyles).not.toMatch(
       /\.(console|frame|canvas|colophon|colophon-mark|colophon-actions|dashboard-tab-panels|dashboard-tab-panel|tab-section-head)[\s.{:[,]/,
@@ -168,7 +168,8 @@ describe("DASHBOARD_STYLES", () => {
     expect(DASHBOARD_STYLES).toContain("@media (max-width: 640px)");
     expect(DASHBOARD_STYLES).toMatch(/overscroll-behavior-inline:\s*contain/);
     expect(DASHBOARD_STYLES).not.toContain(".public-card-grid");
-    expect(operatorViewStylexCSS).toContain("translateX(-15%)");
-    expect(operatorViewStylexCSS).toContain("translateX(-18%)");
+    // Maps pan on a phone rather than being cropped.
+    expect(operatorViewStylexCSS).toContain("scroll-snap-type:x mandatory");
+    expect(operatorViewStylexCSS).not.toContain("translateX(-18%)");
   });
 });

@@ -55,6 +55,7 @@ describe("full preset projection resilience", () => {
     expect(projectionIds).toEqual([
       "series-projection",
       "skill-derivation",
+      "skill-derivation-shared",
       "social-post-generation",
       "swot-derivation",
     ]);
@@ -130,6 +131,7 @@ plugins:
         (id) =>
           id === "topics-projection" ||
           id === "skill-derivation" ||
+          id === "skill-derivation-shared" ||
           id === "swot-derivation",
       );
     await pluginManager.shutdownPlugins();
@@ -157,12 +159,6 @@ plugins:
       type: "sync:initial:completed",
       payload: { success: true },
       sender: "directory-sync",
-      broadcast: true,
-    });
-    await shell.getMessageBus().send({
-      type: "topics:batch-completed",
-      payload: { created: 1, merged: 0, skipped: 0, batches: 1 },
-      sender: "topics",
       broadcast: true,
     });
     await shell.getMessageBus().send({

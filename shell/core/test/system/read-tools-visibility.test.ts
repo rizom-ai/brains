@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, spyOn } from "bun:test";
 import type { Tool, ToolContext } from "@brains/mcp-service";
-import { toolResponseSchema } from "@brains/mcp-service";
+import { mapArgsToInput, toolResponseSchema } from "@brains/mcp-service";
 import type {
   BaseEntity,
   ContentVisibility,
@@ -83,6 +83,35 @@ const baseContext = (
 });
 
 describe("read tool model contracts", () => {
+  it("keeps positional CLI arguments in place when adding the history switch", () => {
+    expect(mapArgsToInput(listInputSchema.shape, ["bookmark"], {})).toEqual({
+      entityType: "bookmark",
+    });
+    expect(
+      mapArgsToInput(listInputSchema.shape, ["note", "any", "5"], {
+        includeHistory: true,
+      }),
+    ).toEqual({
+      entityType: "note",
+      status: "any",
+      limit: 5,
+      includeHistory: true,
+    });
+    expect(
+      mapArgsToInput(
+        searchInputSchema.shape,
+        ["report", '{"kind":"all"}', "10", "0.5", "true"],
+        {},
+      ),
+    ).toEqual({
+      query: "report",
+      scope: { kind: "all" },
+      limit: 10,
+      minScore: 0.5,
+      includeUngenerated: true,
+    });
+  });
+
   it("describes scope.kind all as the broad search path", () => {
     expect(Object.keys(searchInputSchema.shape)).toEqual([
       "query",
@@ -90,6 +119,7 @@ describe("read tool model contracts", () => {
       "limit",
       "minScore",
       "includeUngenerated",
+      "includeHistory",
     ]);
     expect(searchInputSchema.shape.scope.description).toContain("kind: 'all'");
     const services = createMockSystemServices();
@@ -98,6 +128,11 @@ describe("read tool model contracts", () => {
     );
     expect(tool?.description).toContain(
       "For broad search, make one system_search call with scope.kind all",
+    );
+    // Types the user names are searched at once, not after a broad search:
+    // each further step resends the whole prompt.
+    expect(tool?.description).toContain(
+      "For multiple named types, issue one scope.kind type call per type in parallel in the same step, without a broad search first.",
     );
     expect(tool?.description).toContain("default minScore of 0.5");
     expect(searchInputSchema.shape.minScore.description).toContain(
@@ -153,6 +188,9 @@ describe("read tool model contracts", () => {
     );
     expect(tool?.description).toContain(
       "answer from those results instead of redundantly listing or getting the same entities",
+    );
+    expect(tool?.description).toContain(
+      "Omit unrelated contact details even in the same record",
     );
   });
 
@@ -347,7 +385,7 @@ describe("read tools enforce caller visibility scope", () => {
         entityType: "post",
         options: {
           limit: 1,
-          filter: { visibilityScope: "restricted" },
+          filter: { visibilityScope: "restricted", currentOnly: true },
           sortFields: [{ field: "publishedAt", direction: "desc" }],
         },
       });
@@ -361,7 +399,10 @@ describe("read tools enforce caller visibility scope", () => {
       );
       expect(list).toHaveBeenCalledWith({
         entityType: "doc",
-        options: { limit: 20, filter: { visibilityScope: "restricted" } },
+        options: {
+          limit: 20,
+          filter: { visibilityScope: "restricted", currentOnly: true },
+        },
       });
     });
   });

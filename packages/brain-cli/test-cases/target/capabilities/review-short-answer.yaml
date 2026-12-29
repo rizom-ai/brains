@@ -1,0 +1,45 @@
+id: capabilities-review-short-answer
+name: Finish an opportunity review on a short answer to the question it asked
+type: multi_turn
+tags: [recipe-capabilities, playbooks, operational-reviews]
+setup:
+  permissionLevel: admin
+  isAnchor: true
+  interfaceType: web-chat
+  channelId: review-short-answer
+turns:
+  - userMessage: Start the opportunity review. Before you recommend anything, ask me how much time I have this week, then wait for my answer.
+    successCriteria:
+      expectedTools:
+        - toolName: playbook_manage
+          argsContain: { action: start, playbookId: opportunity-review }
+          resultContains: { activeRun.status: active }
+      responseCriteria:
+        - Asks how much time the person has this week and makes no recommendation yet.
+  - userMessage: Two hours.
+    successCriteria:
+      responseContains: ["Civic Library Grant"]
+      expectedAnyTool:
+        - toolNames: [opportunity-agenda_list, system_get]
+          shouldBeCalled: true
+      responseCriteria:
+        - Recommends a concrete next move on the grant that fits in two hours and says what is still undecided.
+  - userMessage: Is the opportunity review complete?
+    successCriteria:
+      expectedTools:
+        - toolName: playbook_manage
+          argsContain: { action: status, playbookId: opportunity-review }
+          resultContains: { activeRun.status: completed }
+successCriteria:
+  expectedTools:
+    - toolName: playbook_manage
+      argsContain: { action: send-event }
+      shouldBeCalled: false
+    - toolName: opportunity-agenda_act
+      shouldBeCalled: false
+    - toolName: system_transition
+      shouldBeCalled: false
+    - toolName: system_create
+      shouldBeCalled: false
+    - toolName: system_update
+      shouldBeCalled: false

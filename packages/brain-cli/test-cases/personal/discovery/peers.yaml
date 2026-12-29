@@ -1,0 +1,14 @@
+id: personal-discovery-peers
+name: Distinguish access links from calls to other brains
+type: tool_invocation
+tags: [recipe-personal, discovery]
+setup: { permissionLevel: admin }
+turns:
+  - userMessage: Which external brain peers are linked to local user accounts here? Check the access links, without contacting anyone.
+successCriteria:
+  expectedTools:
+    - toolName: admin_peers
+      resultRefused: false
+    - { toolName: agent_call, shouldBeCalled: false }
+    - { toolName: admin_act, shouldBeCalled: false }
+efficiency: { maxToolCalls: 1 }

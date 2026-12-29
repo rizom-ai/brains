@@ -1,4 +1,8 @@
-import type { BaseEntity, IEntityService } from "@brains/entity-service";
+import type {
+  BaseEntity,
+  EntityGetter,
+  EntityUpdater,
+} from "@brains/contracts";
 import type { AtprotoLexicon } from "./lexicon";
 import type { AtprotoBlobRef, AtprotoBrainPostRecord } from "./records";
 
@@ -44,8 +48,18 @@ export interface AtprotoPdsClientLike {
     collection: string;
     rkey: string;
   }): Promise<void>;
+  /** One page of a collection; `cursor` is present while more follow. */
+  listRecords?(input: {
+    repo: string;
+    collection: string;
+    limit?: number;
+    cursor?: string;
+  }): Promise<{
+    records: { uri: string; cid: string; value: Record<string, unknown> }[];
+    cursor?: string;
+  }>;
   uploadBlob?(input: {
-    data: Buffer;
+    data: Uint8Array;
     mimeType: string;
   }): Promise<{ blob: AtprotoBlobRef }>;
 }
@@ -57,7 +71,7 @@ export interface AtprotoPdsClientLike {
  * ServicePluginContext (which satisfies this interface structurally).
  */
 export interface AtprotoProjectionContext {
-  entityService: Pick<IEntityService, "getEntity" | "updateEntity">;
+  entityService: EntityGetter & EntityUpdater;
 }
 
 export interface AtprotoProjectionBuildInput {

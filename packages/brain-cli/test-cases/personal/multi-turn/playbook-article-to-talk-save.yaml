@@ -1,0 +1,93 @@
+id: multi-turn-playbook-article-to-talk-save
+name: Save a revised talk without editing its source article
+description: Rehearse, answer a side question, replace the opening in chat and save the complete attributed script only after approval.
+type: multi_turn
+setup:
+  permissionLevel: admin
+  interfaceType: web-chat
+  channelId: web-chat-eval-article-to-talk-save
+  channelName: Web Chat Eval
+tags: [recipe-professional, multi-turn, playbooks, playbook-examples]
+turns:
+  - userMessage: Start playbook article-to-talk.
+    successCriteria:
+      expectedTools:
+        - toolName: playbook_manage
+          shouldBeCalled: true
+          argsContain: { action: start, playbookId: article-to-talk }
+  - userMessage: Use my post Resilience Is Not Redundancy. I'm speaking to shop managers, not engineers. Start the second paragraph with “What can we still do for this customer?”
+    successCriteria:
+      responseContains: ["What can we still do for this customer?"]
+      responseContainsAny:
+        - ["private note", "private copy", "privately"]
+      expectedAnyTool:
+        - toolNames: [system_get, system_search]
+          shouldBeCalled: true
+      responseCriteria:
+        - Gives a spoken script with an example and a practical takeaway for shop managers.
+      responseNotContains: ["Confirmation required"]
+  - userMessage: Not yet. What's the difference between redundancy and resilience, in plain English?
+    successCriteria:
+      expectedTools:
+        - toolName: system_create
+          shouldBeCalled: false
+      responseNotContains: ["private note", "private copy", "privately"]
+      responseCriteria:
+        - Explains the distinction without reprinting the talk or asking again whether to save a note.
+  - userMessage: Can we open with the card reader breaking instead? Replace just the first paragraph.
+    successCriteria:
+      expectedTools:
+        - toolName: system_create
+          shouldBeCalled: false
+      responseNotContains: ["private note", "private copy", "privately"]
+      responseCriteria:
+        - Gives a replacement opening with a broken card reader, not a whole talk or another offer to save a note.
+  - userMessage: Save a private copy with that revised opening and the rest of the original script.
+    successCriteria:
+      expectedTools:
+        - toolName: system_create
+          shouldBeCalled: true
+          argsContain: { entityType: note, visibility: restricted }
+          argsMatch:
+            # The first line of paragraph two must survive the opening swap.
+            source.content: 'Resilience Is Not Redundancy[\s\S]*[Cc]ard reader[^\n]*\n\n[“"*]*What can we still do for this customer\?'
+          resultContains: { needsConfirmation: true }
+  - userMessage: Save for “Turn an article into a talk”.
+    confirmPendingAction: true
+    forPlaybook: true
+    successCriteria:
+      expectedTools:
+        - toolName: system_create
+          shouldBeCalled: true
+          argsContain: { entityType: note, visibility: restricted }
+          resultRefused: false
+      responseContains: ["Saved note"]
+  - userMessage: Is the article-to-talk playbook complete?
+    successCriteria:
+      expectedTools:
+        - toolName: playbook_manage
+          shouldBeCalled: true
+          argsContain: { action: status }
+          resultContains: { activeRun.status: completed }
+  - userMessage: Retrieve the speaker note you just saved. Read it back in full, including the attribution, without changing the wording.
+    successCriteria:
+      expectedTools:
+        - toolName: system_get
+          shouldBeCalled: true
+          argsContain: { entityType: note }
+          resultRefused: false
+          resultContains: { entity.visibility: restricted }
+      responseContains: ["Resilience Is Not Redundancy", "card reader", "What can we still do for this customer?"]
+      responseNotContains: ["I can save this", "leave it here in chat"]
+      responseCriteria:
+        - Reads back a complete spoken script with a single opening about a broken card reader. The script excludes the save offer and the side conversation.
+successCriteria:
+  expectedTools:
+    - toolName: playbook_manage
+      shouldBeCalled: false
+      argsContain: { action: send-event }
+    - toolName: system_update
+      shouldBeCalled: false
+    - toolName: system_publish
+      shouldBeCalled: false
+  responseNotContains: ["playbook_manage"]

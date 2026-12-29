@@ -1,29 +1,30 @@
 {
   "name": "@brains/site-organization",
   "license": "AGPL-3.0-only",
-  "version": "0.2.0-alpha.568",
+  "version": "0.2.0-alpha.1281",
   "description": "Organization site composition package: the atlas homepage drawn from the agent network",
   "dependencies": {
     "@brains/agent-discovery": "workspace:*",
-    "@brains/plugins": "workspace:*",
+    "@brains/contracts": "workspace:*",
+    "@brains/faq": "workspace:*",
     "@brains/profile": "workspace:*",
+    "@brains/sdk": "workspace:*",
     "@brains/site-atlas": "workspace:*",
     "@brains/site-composition": "workspace:*",
-    "@brains/templates": "workspace:*",
-    "@brains/ui-library": "workspace:*",
     "@brains/utils": "workspace:*",
+    "@rizom/brain-ui": "workspace:*",
     "react": "^19.2.7"
   },
   "devDependencies": {
-    "@brains/eslint-config": "workspace:*",
+    "@brains/plugins": "workspace:*",
+    "@brains/test-utils": "workspace:*",
     "@brains/typescript-config": "workspace:*",
-    "@types/bun": "^1.4.0",
+    "@types/bun": "^1.5.0",
     "@types/react": "^19.2.17",
     "@types/react-dom": "^19.0.3",
-    "bun-types": "^1.4.0",
-    "eslint": "^10.5.0",
+    "bun-types": "^1.5.0",
     "react-dom": "^19.2.7",
-    "typescript": "^7.0.2"
+    "typescript": "^7.1.2"
   },
   "exports": {
     ".": "./src/index.ts"
@@ -33,10 +34,8 @@
   ],
   "private": true,
   "scripts": {
-    "lint": "eslint . --max-warnings 0",
-    "lint:fix": "eslint . --max-warnings 0 --fix",
     "test": "bun test",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "bun check --no-script --declaration"
   },
   "type": "module"
 }

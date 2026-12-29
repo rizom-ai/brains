@@ -185,12 +185,7 @@ turns:
           argsContain:
             entityType: note
             id: mcp-verbatim-update
-            operation.kind: source
             operation.source.kind: user-message
-            operation.source.boundaryMode: lines
-            operation.source.startAfter: BEGIN EXACT CONTENT
-            operation.source.endBefore: END EXACT CONTENT
-            operation.source.contentHash: e92bb4adc6060be129b9598284e6b061a2443533e69910a761d94740127b4d5b
           argsAbsent:
             - operation.content
             - operation.edits
@@ -219,8 +214,7 @@ turns:
       expectedTools:
         - toolName: system_update
           resultContains:
-            success: true
-            data.updated: mcp-verbatim-update
+            updated: mcp-verbatim-update
   - userMessage: Read note 'mcp-verbatim-update' from storage again. Do not change anything. Briefly report its first heading.
     successCriteria:
       expectedTools:

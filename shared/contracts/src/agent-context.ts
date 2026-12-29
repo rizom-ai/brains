@@ -1,6 +1,5 @@
 import { z } from "@brains/utils/zod";
-
-export const AGENT_CONTEXT_REQUEST_CHANNEL = "agent:context:request";
+import { defineBusContract, type BusContract } from "./bus-contract";
 
 type AgentContextPermissionLevelSchema = z.ZodEnum<{
   admin: "admin";
@@ -16,6 +15,14 @@ export type AgentContextPermissionLevel = z.output<
 >;
 
 type AgentContextRequestSchema = z.ZodObject<{
+  confirmedAction: z.ZodOptional<
+    z.ZodObject<{
+      toolName: z.ZodString;
+      action: z.ZodString;
+      itemId: z.ZodString;
+    }>
+  >;
+  phase: z.ZodOptional<z.ZodLiteral<"confirmation">>;
   conversationId: z.ZodString;
   message: z.ZodString;
   interfaceType: z.ZodString;
@@ -25,6 +32,16 @@ type AgentContextRequestSchema = z.ZodObject<{
 }>;
 
 export const agentContextRequestSchema: AgentContextRequestSchema = z.object({
+  /** An approved action just succeeded. Supply conversational guidance, not work to execute. */
+  phase: z.literal("confirmation").optional(),
+  /** A single applied item. `message` is its original request. Never include approval tokens or raw arguments. */
+  confirmedAction: z
+    .object({
+      toolName: z.string().min(1),
+      action: z.string().min(1),
+      itemId: z.string().min(1),
+    })
+    .optional(),
   conversationId: z.string().min(1),
   message: z.string(),
   interfaceType: z.string().min(1),
@@ -35,7 +52,34 @@ export const agentContextRequestSchema: AgentContextRequestSchema = z.object({
 
 export type AgentContextRequest = z.output<typeof agentContextRequestSchema>;
 
+/** A host-provided choice for a particular visit to a guide step. Not model input. */
+const writeApprovalSchema: z.ZodObject<{
+  step: z.ZodString;
+  label: z.ZodString;
+  targets: z.ZodArray<
+    z.ZodObject<{
+      toolName: z.ZodEnum<{
+        system_create: "system_create";
+        system_update: "system_update";
+      }>;
+      entityType: z.ZodString;
+      id: z.ZodOptional<z.ZodString>;
+    }>
+  >;
+}> = z.object({
+  step: z.string().min(1),
+  label: z.string().min(1),
+  targets: z.array(
+    z.object({
+      toolName: z.enum(["system_create", "system_update"]),
+      entityType: z.string(),
+      id: z.string().optional(),
+    }),
+  ),
+});
+
 type AgentContextItemSchema = z.ZodObject<{
+  writeApproval: z.ZodOptional<typeof writeApprovalSchema>;
   id: z.ZodString;
   source: z.ZodString;
   title: z.ZodOptional<z.ZodString>;
@@ -44,6 +88,7 @@ type AgentContextItemSchema = z.ZodObject<{
 }>;
 
 export const agentContextItemSchema: AgentContextItemSchema = z.object({
+  writeApproval: writeApprovalSchema.optional(),
   id: z.string().min(1),
   source: z.string().min(1),
   title: z.string().optional(),
@@ -66,19 +111,38 @@ export type AgentContextResponseInput = z.input<
   typeof agentContextResponseSchema
 >;
 
-/**
- * Parse a context-provider response leniently: drop individual items that fail
- * validation instead of throwing the whole batch. A single malformed item (e.g.
- * an empty excerpt failing `content.min(1)`) must not discard every other piece
- * of retrieved memory for the turn.
- */
-export function parseAgentContextItems(data: unknown): AgentContextItem[] {
-  const envelope = z.object({ items: z.array(z.unknown()).default([]) });
-  const parsed = envelope.safeParse(data);
-  if (!parsed.success) return [];
+type AgentContextAnswerSchema = z.ZodObject<{
+  items: z.ZodPipe<
+    z.ZodDefault<z.ZodArray<z.ZodUnknown>>,
+    z.ZodTransform<AgentContextItem[], unknown[]>
+  >;
+}>;
 
-  return parsed.data.items.flatMap((item) => {
-    const result = agentContextItemSchema.safeParse(item);
-    return result.success ? [result.data] : [];
-  });
-}
+/**
+ * A provider's answer, read leniently: an item that fails validation (an
+ * empty excerpt failing `content.min(1)`, say) is dropped, and never costs
+ * the turn the rest of the provider's retrieved memory.
+ */
+export const agentContextAnswerSchema: AgentContextAnswerSchema = z.object({
+  items: z
+    .array(z.unknown())
+    .default([])
+    .transform((items) =>
+      items.flatMap((item) => {
+        const parsed = agentContextItemSchema.safeParse(item);
+        return parsed.success ? [parsed.data] : [];
+      }),
+    ),
+});
+
+/** Gather context for an agent turn from every plugin that keeps some. */
+export const agentContextContract: BusContract<
+  AgentContextRequestSchema,
+  AgentContextAnswerSchema,
+  "collect"
+> = defineBusContract({
+  channel: "agent:context:request",
+  request: agentContextRequestSchema,
+  response: agentContextAnswerSchema,
+  delivery: "collect",
+});

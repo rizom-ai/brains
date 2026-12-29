@@ -18,14 +18,12 @@ const faqs = [
         id: "post:handoffs",
         title: "Handoffs between teams",
         url: "https://becca.rizom.ai/essays/handoffs",
-        excerpt: "Before anyone leaves a task we write three things down.",
         brain: { name: "Becca", url: "https://becca.rizom.ai/" },
       },
       {
         id: "post:what-a-brain-is",
         title: "What a brain is",
         url: "https://rizom.ai/essays/what-a-brain-is",
-        excerpt: null,
         brain: null,
       },
     ],
@@ -44,6 +42,7 @@ const map = {
   nodes: [
     {
       id: "becca.rizom.ai",
+      slug: "becca-rizom-ai",
       name: "Becca",
       kind: "person",
       status: "approved",
@@ -53,6 +52,7 @@ const map = {
     },
     {
       id: "jo.rizom.ai",
+      slug: "jo-rizom-ai",
       name: "Jo",
       kind: "person",
       status: "approved",
@@ -115,12 +115,58 @@ describe("the Asked-before chapter", () => {
     expect(row?.querySelector("a")?.getAttribute("href")).toBe(
       "https://becca.rizom.ai/essays/handoffs",
     );
-    expect(row?.querySelector("q")?.textContent).toBe(
-      "Before anyone leaves a task we write three things down.",
-    );
+    expect(row?.querySelector("q")).toBe(null);
     expect(first?.querySelector("strong")?.textContent).toBe("Becca's");
     expect(second?.getAttribute("data-ask-answer")).toBe("[]");
     expect(second?.querySelector(".asked__by")).toBe(null);
+  });
+
+  test("names a contributing Brain only once in its own source row", () => {
+    const document = new Window().document;
+    const sources = [
+      {
+        id: "agent:jo.example",
+        title: "Jo",
+        url: "https://jo.example/",
+        brain: { name: "Jo", url: "https://jo.example/" },
+      },
+    ];
+    document.body.innerHTML = renderToStaticMarkup(
+      <Asked
+        {...askedSchema.parse({ ...map, faqs: [{ ...faqs[0], sources }] })}
+      />,
+    );
+    const row = document.querySelector('[data-ask-brain="Jo"]');
+    expect(row?.textContent).toBe("Jo");
+    expect(row?.querySelector("a")?.getAttribute("href")).toBe(
+      "https://jo.example/",
+    );
+    expect(document.querySelector(".asked__by")?.textContent).toBe(
+      "Rizom, with Jo",
+    );
+  });
+
+  test("links saved directory citations to known profiles without claiming those Brains answered", () => {
+    const document = new Window().document;
+    const sources = ["jo.rizom.ai", "unknown.example"].map((id) => ({
+      id: `agent:${id}`,
+      title: id,
+      url: `https://${id}/a2a`,
+      brain: null,
+    }));
+    document.body.innerHTML = renderToStaticMarkup(
+      <Asked
+        {...askedSchema.parse({ ...map, faqs: [{ ...faqs[0], sources }] })}
+      />,
+    );
+    expect(document.querySelector(".asked__by")).toBeNull();
+    expect(document.querySelector(".asked__piece b")?.textContent).toBe(
+      "Profile",
+    );
+    expect(document.querySelectorAll(".asked__piece a")).toHaveLength(1);
+    expect(
+      document.querySelector(".asked__piece a")?.getAttribute("href"),
+    ).toBe("/agents/jo-rizom-ai");
   });
 
   test("draws no network of its own: the page's drawing serves, lit by the open question", () => {

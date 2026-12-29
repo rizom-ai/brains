@@ -250,6 +250,18 @@ describe("the Ask room cites the drawing", () => {
     expect(told?.unmatched?.map((s) => s.id)).toEqual(["post:own"]);
   });
 
+  test("maps a directory entry by exact agent id without inventing a byline", () => {
+    room();
+    const profile = { id: "agent:becca.rizom.ai" };
+    answer([profile, { id: "post:jo.rizom.ai" }, { id: "agent:jo" }]);
+    expect(cited()).toEqual(["becca.rizom.ai", "elsewhere:becca.rizom.ai"]);
+    const source = events[0]?.[1]?.cited?.[0]?.source;
+    expect(source?.id).toBe(profile.id);
+    expect(source?.brain).toBeUndefined();
+    answer([{ ...profile, brain: { name: "Jo", url: "https://jo.rizom.ai" } }]);
+    expect(cited()).toEqual(["jo.rizom.ai"]);
+  });
+
   test("lets go for an answer without sources, and hears an answer told to the document", () => {
     room();
     answer([becca]);

@@ -1,5 +1,6 @@
+import type { Plugin } from "@brains/plugins";
 import { afterEach, describe, expect, it, setSystemTime } from "bun:test";
-import { AuthServicePlugin } from "@brains/auth-service";
+import { authServiceOf, authServicePlugin } from "@brains/auth-service";
 import type { StudioWorkspaceActor } from "@brains/plugins";
 import { createMockShell, createTempDataDir } from "@brains/plugins/test";
 
@@ -13,11 +14,11 @@ import {
   trustedActor,
 } from "./studio-workspace-test-helpers";
 
-const authPlugins: AuthServicePlugin[] = [];
+const authPlugins: Plugin[] = [];
 
 afterEach(async () => {
   setSystemTime();
-  for (const plugin of authPlugins.splice(0)) await plugin.shutdown();
+  for (const plugin of authPlugins.splice(0)) await plugin.shutdown?.();
 });
 
 function actorFor(
@@ -106,12 +107,12 @@ describe("Administration Invitations tab", () => {
       send: async () => ({ status: "failed", failureCode: "test-failure" }),
     });
     shell.getChannelRegistry().finalize();
-    const auth = new AuthServicePlugin({
+    const auth = authServicePlugin({
       storageDir: await createTempDataDir("brains-admin-invitations-"),
     });
     authPlugins.push(auth);
     await auth.register(shell);
-    const service = auth.getService();
+    const service = authServiceOf(shell.getAuthRegistry());
     const admin = await service.createUser({
       displayName: "Ada Admin",
       role: "admin",
@@ -219,12 +220,14 @@ describe("Administration Invitations tab", () => {
         label: "Delivery label (optional)",
         control: "text",
         required: false,
+        hint: "A name to show instead of the address, such as 'Work email'.",
       },
       {
         name: "deliveryMode",
         label: "Delivery mode",
         control: "select",
         required: true,
+        hint: "Automatic sends the invitation for you; manual gives you the link to pass on, then you confirm it was delivered.",
         options: [
           { value: "automatic", label: "Automatic" },
           { value: "manual", label: "Manual" },
@@ -243,7 +246,8 @@ describe("Administration Invitations tab", () => {
         label: "Role",
         control: "select",
         required: true,
-        options: roleOptions,
+        hint: "For a reader, choose Public. Share individual items after they set up a passkey.",
+        options: [{ value: "public", label: "Public" }, ...roleOptions],
       },
       ...deliveryFields,
     ]);
@@ -317,6 +321,12 @@ describe("Administration Invitations tab", () => {
     if (typeof setupUrl !== "string") throw new Error("Expected setup URL");
     expect(setupUrl).toContain("token=");
     expect(resultField(created, "status")).toContain("Manual delivery");
+    expect(resultField(created, "status")).toContain(
+      "Review → Confirm delivered",
+    );
+    expect(resultField(created, "status")).toContain(
+      "can’t register until you confirm",
+    );
 
     const expiresAt = resultField(created, "expiresAt");
     if (typeof expiresAt !== "string") {
@@ -346,7 +356,7 @@ describe("Administration Invitations tab", () => {
           "idempotencyKey",
         ),
         displayName: "Failed Delivery",
-        role: "trusted",
+        role: "public",
         deliveryType: "failing-auto",
         deliverySubject: "failed@example.test",
         deliveryMode: "automatic",
@@ -361,6 +371,9 @@ describe("Administration Invitations tab", () => {
 
     const pending = await reviewPerson("Grace Hopper");
     expect(JSON.stringify(pending)).not.toContain(setupUrl);
+    expect(JSON.stringify(pending)).toContain(
+      "Confirm delivered so they can register",
+    );
     expect(findById(pending, "invitations")).toMatchObject({
       type: "detail",
       open: { title: "Grace Hopper" },

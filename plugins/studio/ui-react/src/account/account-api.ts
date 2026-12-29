@@ -1,14 +1,18 @@
 import type {
+  AuthAccountAppPasswordSecret,
   AuthAccountMutation,
   AuthAccountPluginSettingsMutation,
   AuthAccountSnapshot,
-} from "@brains/auth-service/account-contracts";
+} from "@brains/contracts";
 import { z } from "@brains/utils/zod";
 import { isRecord } from "@brains/utils/is-record";
 import type { FetchLike } from "@brains/utils/fetch-like";
+import { jsonWrite } from "../api-request";
 
 export interface AccountMutationResponse {
   account?: AuthAccountSnapshot;
+  /** Present once, in the answer to creating an app password. */
+  appPassword?: AuthAccountAppPasswordSecret;
   revoked?: { sessions: number; refreshTokens?: number };
   signedOut?: boolean;
 }
@@ -34,6 +38,7 @@ const rawAccountSnapshotSchema = z.object({
   passkeys: z.array(
     z.object({
       id: z.string(),
+      name: z.string().optional(),
       transports: z.array(z.string()).optional(),
       credentialDeviceType: z.string().optional(),
       credentialBackedUp: z.boolean(),
@@ -41,11 +46,38 @@ const rawAccountSnapshotSchema = z.object({
       updatedAt: z.number(),
     }),
   ),
+  appPasswords: z.array(
+    z.object({
+      id: z.string(),
+      username: z.string(),
+      label: z.string(),
+      access: z.enum(["read", "write"]),
+      createdAt: z.number(),
+      expiresAt: z.number(),
+      lastUsedAt: z.number().optional(),
+    }),
+  ),
   connectedChannels: z.array(
     z.object({
       type: z.string(),
       label: z.string(),
       verifiedAt: z.number(),
+    }),
+  ),
+  linkedBrains: z.array(
+    z.object({
+      id: z.string(),
+      issuer: z.string(),
+      host: z.string(),
+      label: z.string(),
+      linkedAt: z.number(),
+    }),
+  ),
+  signInApprovals: z.array(
+    z.object({
+      clientId: z.string(),
+      host: z.string(),
+      approvedAt: z.number(),
     }),
   ),
   pluginSettings: z.array(
@@ -76,6 +108,8 @@ const rawAccountSnapshotSchema = z.object({
       current: z.boolean(),
       createdAt: z.number(),
       expiresAt: z.number(),
+      device: z.string().optional(),
+      notificationsOnly: z.boolean().optional(),
     }),
   ),
 });
@@ -93,6 +127,9 @@ const accountResponseSchema = z.object({
 
 const rawAccountMutationResponseSchema = z.object({
   account: accountSnapshotSchema.optional(),
+  appPassword: z
+    .object({ username: z.string(), password: z.string() })
+    .optional(),
   revoked: z
     .object({
       sessions: z.number(),
@@ -147,13 +184,21 @@ async function parseResponse<T>(
     body = {};
   }
   if (!response.ok) {
-    const error =
+    const description =
       typeof body === "object" &&
+      body !== null &&
+      "error_description" in body &&
+      typeof body.error_description === "string"
+        ? body.error_description
+        : undefined;
+    const error =
+      description ??
+      (typeof body === "object" &&
       body !== null &&
       "error" in body &&
       typeof body.error === "string"
         ? body.error
-        : "Account request failed";
+        : "Account request failed");
     throw new AccountApiError(error, response.status);
   }
   return schema.parse(body);
@@ -220,6 +265,11 @@ export class AccountClient {
     this.fetchFn = deps.fetch ?? globalFetch;
   }
 
+  /** A JSON write on the account's own credentials. */
+  private postJson(path: string, body: unknown): Promise<Response> {
+    return this.fetchFn(path, jsonWrite(body, { credentials: "same-origin" }));
+  }
+
   async fetchAccount(): Promise<AuthAccountSnapshot> {
     const response = await parseResponse(
       await this.fetchFn("/auth/account", {
@@ -235,12 +285,7 @@ export class AccountClient {
     mutation: AuthAccountPluginSettingsMutation,
   ): Promise<AuthAccountSnapshot> {
     const response = await parseResponse(
-      await this.fetchFn("/auth/account/plugin-settings", {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(mutation),
-      }),
+      await this.postJson("/auth/account/plugin-settings", mutation),
       accountResponseSchema,
     );
     return response.account;
@@ -250,24 +295,30 @@ export class AccountClient {
     mutation: AuthAccountMutation,
   ): Promise<AccountMutationResponse> {
     return parseResponse(
-      await this.fetchFn("/auth/account/mutations", {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(mutation),
-      }),
+      await this.postJson("/auth/account/mutations", mutation),
       accountMutationResponseSchema,
     );
   }
 
+  /**
+   * Starts linking the brain at a domain: answers where to send the browser,
+   * which comes back to returnTo once the other brain signed the person in.
+   */
+  async startBrainLink(domain: string, returnTo: string): Promise<string> {
+    const answer = await parseResponse(
+      await this.postJson("/auth/brain-sign-in/start", {
+        mode: "link",
+        domain,
+        returnTo,
+      }),
+      z.object({ location: z.url() }),
+    );
+    return answer.location;
+  }
+
   async registerPasskey(): Promise<AuthAccountSnapshot> {
     const options = await parseResponse(
-      await this.fetchFn("/auth/account/passkeys/options", {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-        body: "{}",
-      }),
+      await this.postJson("/auth/account/passkeys/options", {}),
       registrationOptionsSchema,
     );
     const created = await navigator.credentials.create({
@@ -298,12 +349,7 @@ export class AccountClient {
       },
     };
     const result = await parseResponse(
-      await this.fetchFn("/auth/account/passkeys/verify", {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      }),
+      await this.postJson("/auth/account/passkeys/verify", payload),
       accountResponseSchema.extend({ verified: z.literal(true) }),
     );
     return result.account;

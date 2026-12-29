@@ -1,8 +1,8 @@
 /** @jsxImportSource react */
 import type {
-  RuntimeStudioWorkspaceData,
   RuntimeOperatorActionControl,
-} from "@brains/plugins";
+  RuntimeStudioWorkspaceData,
+} from "@brains/sdk/internal/service-runtime";
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { operatorViewStylexCSS } from "@brains/operator-view-react";
 import { act, createElement } from "react";
@@ -12,10 +12,14 @@ import { Window } from "happy-dom";
 import { installDomGlobals, type RestoreGlobals } from "@brains/test-utils";
 import { OperatorViewRenderer } from "./operator-view-renderer";
 import {
-  OperatorActionButton,
   actionFailureMessage,
-} from "./operator-view-actions";
-import type { OperatorViewComponents } from "./operator-view-host";
+  presentedActionResult,
+} from "./operator-action-result";
+import { OperatorActionButton } from "./operator-view-actions";
+import {
+  CSS_COMPONENTS,
+  type OperatorViewComponents,
+} from "./operator-view-host";
 
 const data: RuntimeStudioWorkspaceData = {
   view: {
@@ -226,7 +230,7 @@ describe("OperatorViewRenderer", () => {
     expect(html).toContain(
       "Second failure\nOccurred: 2026-09-05T09:15:00.000Z",
     );
-    expect(html).toContain("operator-source");
+    expect(html).toContain('data-source=""');
     expect(html).not.toContain('open=""');
   });
   it("keeps readable warning excerpts and full diagnostics on demand in both hosts", () => {
@@ -263,6 +267,7 @@ describe("OperatorViewRenderer", () => {
         createElement("button", { onClick: props.onClick }, props.children),
       Input: (props) => createElement("input", props),
       Select: (props) => createElement("select", props),
+      Textarea: (props) => createElement("textarea", props),
       ConfirmDialog: () => createElement("div"),
       Tabs: (props) =>
         createElement(
@@ -290,7 +295,7 @@ describe("OperatorViewRenderer", () => {
     const app = render(components);
     expect(app).toContain('class="operator-issue-details"');
     expect(app).toContain(description);
-    expect(app).toContain("operator-source");
+    expect(app).toContain('data-source=""');
     expect(app).toContain("<pre");
     expect(app).toMatch(/<p\b[^>]*>A required title is missing\.<\/p>/);
     const css = render();
@@ -338,6 +343,30 @@ describe("OperatorViewRenderer", () => {
     expect(html).not.toContain("<script>");
   });
 
+  it("gives a key-value its tone, so a late date reads as late", () => {
+    const html = renderToStaticMarkup(
+      createElement(OperatorViewRenderer, {
+        data: {
+          view: {
+            blocks: [
+              {
+                type: "key-values",
+                items: [
+                  { label: "Deadline", value: "8 Dec 2026", tone: "error" },
+                  { label: "Kind", value: "Call" },
+                ],
+              },
+            ],
+          },
+        },
+        onAction: async () => ({}),
+        onOpenEntity: () => {},
+      }),
+    );
+    expect(html).toMatch(/data-tone="error"[^>]*><dt[^>]*>Deadline<\/dt>/);
+    expect(html).toMatch(/data-tone="neutral"[^>]*><dt[^>]*>Kind<\/dt>/);
+  });
+
   it("promotes leading totals into the workspace head instead of a body card", () => {
     const html = renderToStaticMarkup(
       createElement(OperatorViewRenderer, {
@@ -349,7 +378,7 @@ describe("OperatorViewRenderer", () => {
 
     const head = html.slice(
       html.indexOf("<header"),
-      html.indexOf('class="declarative-blocks"'),
+      html.indexOf('data-operator-blocks=""'),
     );
     expect(head).toContain("Reading library");
     expect(head).toContain('data-stats-placement="head"');
@@ -395,7 +424,7 @@ describe("OperatorViewRenderer", () => {
       }),
     );
 
-    expect(html).toContain('class="declarative-table-collection"');
+    expect(html).toContain('data-table-collection=""');
     expect(html).toContain("All actors");
     expect(html).toContain("1–1 of 1");
     expect(html.indexOf("All actors")).toBeLessThan(html.indexOf("Signed in"));
@@ -453,7 +482,7 @@ describe("OperatorViewRenderer", () => {
       }),
     );
 
-    expect(html).toContain('class="declarative-compact-rows ');
+    expect(html).toContain('data-compact-rows=""');
     expect(html).toContain('data-compact-row="true"');
     expect(html).toContain('data-has-unannotated="true"');
     expect(html).toContain("Owns this brain");
@@ -461,8 +490,7 @@ describe("OperatorViewRenderer", () => {
     expect(html).toContain('data-tone="good" data-record-badge="true"');
     expect(html).toContain("Legacy row");
     expect(html.match(/Review/g)).toHaveLength(2);
-    expect(operatorViewStylexCSS).not.toContain(".declarative-compact-rows");
-    expect(operatorViewStylexCSS).not.toContain(".declarative-table");
+    expect(operatorViewStylexCSS).not.toContain("[data-compact-rows]");
     expect(html).toContain('data-record-trailing="true"');
   });
 
@@ -506,7 +534,8 @@ describe("OperatorViewRenderer", () => {
       }),
     );
 
-    expect(delegated).not.toMatch(/<main[^>]*>\s*<header/);
+    expect(delegated).not.toContain("<main");
+    expect(delegated).not.toContain("<header");
     expect(delegated).toContain("Saved");
     expect(delegated).toContain(">1</");
     expect(delegated).toContain("Ready.");
@@ -530,21 +559,27 @@ describe("OperatorViewRenderer", () => {
     expect(html).toContain('data-block="notice" data-span="wide"');
   });
 
-  it("retains consequence styling for confirmed page primaries", () => {
-    const html = renderToStaticMarkup(
-      createElement(OperatorActionButton, {
-        primary: true,
-        action: {
-          actionId: "purge",
-          label: "Purge exports",
-          input: {},
-          confirmation: { kind: "prepared" },
-        },
-        onAction: async () => ({}),
-      }),
-    );
-    expect(html).toContain('data-variant="danger"');
-    expect(html).not.toContain('data-variant="primary"');
+  it("draws a destructive action as danger, and a confirmed one as what it is", () => {
+    const render = (action: {
+      confirmation?: { kind: "prepared" };
+      destructive?: true;
+    }): string =>
+      renderToStaticMarkup(
+        createElement(OperatorActionButton, {
+          primary: true,
+          action: { actionId: "act", label: "Act", input: {}, ...action },
+          onAction: async () => ({}),
+        }),
+      );
+    // Asking for confirmation is not destroying: Publish site is a primary.
+    const confirmed = render({ confirmation: { kind: "prepared" } });
+    expect(confirmed).toContain('data-variant="primary"');
+    expect(confirmed).not.toContain('data-variant="danger"');
+    // A destructive action is danger, asked about or not.
+    expect(
+      render({ confirmation: { kind: "prepared" }, destructive: true }),
+    ).toContain('data-variant="danger"');
+    expect(render({ destructive: true })).toContain('data-variant="danger"');
   });
 
   it("ranks action buttons by consequence rather than styling them all alike", async () => {
@@ -564,6 +599,7 @@ describe("OperatorViewRenderer", () => {
                     label: "Purge exports",
                     input: {},
                     confirmation: { kind: "prepared" },
+                    destructive: true,
                   },
                 ],
               },
@@ -722,8 +758,7 @@ describe("OperatorViewRenderer conformance", () => {
       expect(footer.textContent).not.toContain("Earlier link");
       expect(footer.textContent).not.toContain("published-1");
       expect(
-        window.document.querySelectorAll(".declarative-card [data-block]")
-          .length,
+        window.document.querySelectorAll("[data-card] [data-block]").length,
       ).toBe(4);
     } finally {
       await window.happyDOM.abort();
@@ -820,12 +855,12 @@ describe("OperatorViewRenderer conformance", () => {
     );
 
     for (const marker of [
-      "operator-key-values",
+      "data-facts",
       'data-block="matrix"',
       "data-ui-spatial",
-      "declarative-tabs",
-      "declarative-columns",
-      "declarative-card",
+      "data-tabs",
+      "data-columns",
+      "data-card",
     ]) {
       expect(html).toContain(marker);
     }
@@ -985,7 +1020,7 @@ describe("OperatorViewRenderer confirmations", () => {
           }}
           onAction={async (action) => {
             invocations.push(action);
-            return {};
+            return { accepted: true };
           }}
           onOpenEntity={() => {}}
         />,
@@ -1010,6 +1045,8 @@ describe("OperatorViewRenderer confirmations", () => {
     );
     expect(disabled?.disabled).toBe(true);
     await clickButton("Retry publication");
+    expect(container.textContent).toContain("Request accepted.");
+    expect(container.textContent).not.toContain("Completed.");
     expect(invocations).toMatchObject([
       { actionId: "retry", input: { id: "exact:123" } },
     ]);
@@ -1048,6 +1085,43 @@ describe("OperatorViewRenderer confirmations", () => {
     await clickButton("Confirm action");
     expect(invocations).toHaveLength(1);
     expect(invocations[0]?.actionId).toBe("purge");
+  });
+
+  it("sends the browser where a launch action answers, and only to https", async () => {
+    const launched: string[] = [];
+    let destination = "https://consent.example/authorize?state=one";
+    await act(async () => {
+      root.render(
+        createElement(OperatorViewRenderer, {
+          data: {
+            view: {
+              blocks: [
+                {
+                  type: "action",
+                  actionId: "connect",
+                  label: "Connect provider",
+                  input: {},
+                  launch: true,
+                },
+              ],
+            },
+          },
+          onAction: async () => ({ kind: "launch", url: destination }),
+          onExternalLaunch: (url: string) => launched.push(url),
+          onOpenEntity: () => {},
+        }),
+      );
+    });
+
+    await clickButton("Connect provider");
+    expect(launched).toEqual(["https://consent.example/authorize?state=one"]);
+
+    destination = "javascript:alert(document.cookie)";
+    await clickButton("Connect provider");
+    expect(launched).toHaveLength(1);
+    expect(container.textContent).toContain(
+      "This action did not answer with a safe address to open",
+    );
   });
 
   it("keeps disclosure forms collapsed until summoned and follows the selected field label", async () => {
@@ -1148,6 +1222,185 @@ describe("OperatorViewRenderer confirmations", () => {
     expect(error?.textContent).toContain(
       "Action failed: Delivery identity is already connected",
     );
+    // Drawn as a failure, in the error tone, not as a passing note.
+    expect(error?.getAttribute("data-tone")).toBe("error");
+  });
+
+  it("opens a row action's form in place inside its menu, every move a row alike", async () => {
+    const invocations: RuntimeOperatorActionControl[] = [];
+    await act(async () =>
+      root.render(
+        <OperatorViewRenderer
+          data={{
+            view: {
+              blocks: [
+                {
+                  type: "list",
+                  id: "records",
+                  empty: "Empty",
+                  items: [
+                    {
+                      id: "aster",
+                      title: "Aster Research Grant",
+                      actionsLabel: "Move",
+                      actions: [
+                        {
+                          actionId: "back",
+                          label: "Back to in",
+                          input: { id: "aster" },
+                        },
+                        {
+                          actionId: "pass",
+                          label: "Pass…",
+                          input: { id: "aster" },
+                          destructive: true,
+                          form: {
+                            presentation: "disclosure",
+                            submitLabel: "Pass",
+                            fields: [
+                              {
+                                name: "reason",
+                                label: "Why pass?",
+                                control: "textarea",
+                                required: true,
+                              },
+                            ],
+                          },
+                        },
+                      ],
+                    },
+                  ],
+                },
+              ],
+            },
+          }}
+          onAction={async (action) => {
+            invocations.push(action);
+            return {};
+          }}
+          onOpenEntity={() => {}}
+        />,
+      ),
+    );
+    const menu = container.querySelector<HTMLDetailsElement>(
+      ".operator-actions-options",
+    );
+    if (!menu) throw new Error("Expected the Move menu");
+    // One menu, titled by its record: no second dialog for the form.
+    expect(menu.querySelectorAll("details")).toHaveLength(0);
+    const pass = Array.from(menu.querySelectorAll("button")).find(
+      (button) => button.textContent === "Pass…",
+    );
+    if (!pass) throw new Error("Expected Pass… as a button like the others");
+    expect(pass.getAttribute("aria-expanded")).toBe("false");
+    expect(menu.querySelector("textarea")).toBeNull();
+
+    await act(async () => pass.click());
+
+    expect(pass.getAttribute("aria-expanded")).toBe("true");
+    const reason = menu.querySelector<HTMLTextAreaElement>(
+      'textarea[name="reason"]',
+    );
+    expect(reason?.required).toBe(true);
+    if (!reason) throw new Error("Expected the reason field");
+    reason.value = "Not before 2027";
+    await clickButton("Pass");
+    expect(invocations).toMatchObject([
+      { actionId: "pass", input: { id: "aster", reason: "Not before 2027" } },
+    ]);
+    // Done, the form folds away again.
+    expect(menu.querySelector("textarea")).toBeNull();
+  });
+
+  it("closes a row's menu once a move is made, and keeps it open when it fails", async () => {
+    let refuse = true;
+    const render = (moves: string[]): void =>
+      root.render(
+        <OperatorViewRenderer
+          data={{
+            view: {
+              blocks: [
+                {
+                  type: "list",
+                  id: "records",
+                  empty: "Empty",
+                  items: [
+                    {
+                      id: "aster",
+                      title: "Aster Research Grant",
+                      actionsLabel: "Move",
+                      actions: moves.map((label) => ({
+                        actionId: label.toLowerCase(),
+                        label,
+                        input: { id: "aster" },
+                      })),
+                    },
+                  ],
+                },
+              ],
+            },
+          }}
+          onAction={async () => {
+            if (refuse) throw new Error("Someone moved it first.");
+            // The view refreshes first: the button that was used is gone.
+            await act(async () => render(["Block", "Mark done"]));
+            return {};
+          }}
+          onOpenEntity={() => {}}
+        />,
+      );
+    await act(async () => render(["Start", "Block"]));
+    const menu = container.querySelector<HTMLDetailsElement>(
+      ".operator-actions-options",
+    );
+    if (!menu) throw new Error("Expected the Move menu");
+    await act(async () => menu.querySelector("summary")?.click());
+    expect(menu.open).toBe(true);
+
+    await clickButton("Start");
+    expect(menu.open).toBe(true);
+    expect(menu.textContent).toContain("Someone moved it first.");
+
+    refuse = false;
+    await clickButton("Start");
+    expect(menu.open).toBe(false);
+  });
+
+  it("keeps a single opted-in refusal after a refreshed view removes its button", async () => {
+    const action: RuntimeOperatorActionControl = {
+      actionId: "advance",
+      label: "Advance",
+      input: {},
+      result: {
+        title: "Outcome",
+        fields: [{ name: "status", label: "Status" }],
+      },
+    };
+    const render = async (available: boolean): Promise<void> => {
+      await act(async () => {
+        root.render(
+          createElement(OperatorViewRenderer, {
+            data: {
+              view: {
+                blocks: available ? [{ type: "action", ...action }] : [],
+              },
+            },
+            components: { ...CSS_COMPONENTS, persistButtonResults: true },
+            onAction: async () => ({ status: "Changed elsewhere" }),
+            onOpenEntity: () => {},
+          }),
+        );
+      });
+    };
+    await render(true);
+    await clickButton("Advance");
+    expect(container.querySelectorAll("[data-action-result]")).toHaveLength(1);
+    await render(false);
+    expect(container.querySelector('[role="status"]')?.textContent).toContain(
+      "Changed elsewhere",
+    );
+    await clickButton("Dismiss");
+    expect(container.querySelectorAll("[data-action-result]")).toHaveLength(0);
   });
 
   it("keeps a sensitive action receipt when refreshed data removes its control", async () => {
@@ -1243,27 +1496,80 @@ describe("OperatorViewRenderer confirmations", () => {
       await actionResult;
     });
 
-    const receipt = container.querySelector(".declarative-action-receipt");
+    const receipt = container.querySelector('[data-block="action"]');
     expect(receipt?.textContent).toContain(
       "Delivery provider accepted the invitation.",
     );
-    expect(receipt?.textContent).toContain(
-      "https://brain.test/setup?token=setup_latest",
-    );
+    expect(receipt?.innerHTML).not.toContain("setup_latest");
     expect(receipt?.querySelector("[data-sensitive]")).not.toBeNull();
     await clickButton("Copy");
     expect(copied).toBe("https://brain.test/setup?token=setup_latest");
     await clickButton("Dismiss");
-    expect(container.querySelector(".declarative-action-receipt")).toBeNull();
+    expect(container.querySelector('[data-block="action"]')).toBeNull();
+  });
+
+  it("keeps a disclosure receipt through request key rotation, not after dismissal", async () => {
+    const sent: unknown[] = [];
+    const render = async (idempotencyKey: string): Promise<void> => {
+      await act(async () => {
+        root.render(
+          <OperatorActionButton
+            action={{
+              actionId: "invite",
+              label: "Invite",
+              input: { idempotencyKey },
+              form: {
+                presentation: "disclosure",
+                submitLabel: "Create invitation",
+                fields: [],
+              },
+              result: {
+                title: "Setup",
+                fields: [
+                  {
+                    name: "url",
+                    label: "Link",
+                    sensitive: true,
+                    copyable: true,
+                  },
+                ],
+              },
+            }}
+            onAction={async (action) => {
+              sent.push(action.input);
+              return { url: "https://example.test/private" };
+            }}
+          />,
+        );
+      });
+    };
+    await render("first");
+    const sheet = container.querySelector("details");
+    if (!sheet) throw new Error("Missing invitation sheet");
+    sheet.open = true;
+    await clickButton("Create invitation");
+    await render("next");
+    expect(container.querySelector("details")?.open).toBe(true);
+    expect(container.textContent).toContain("Copy");
+    expect(container.innerHTML).not.toContain("example.test/private");
+    await clickButton("Dismiss");
+    expect(container.querySelector("[data-action-result]")).toBeNull();
+    await clickButton("Create invitation");
+    expect(sent).toEqual([
+      { idempotencyKey: "first" },
+      { idempotencyKey: "next" },
+    ]);
   });
 
   it("submits typed form input and presents bounded action results", async () => {
     const invocations: RuntimeOperatorActionControl[] = [];
     let copied = "";
+    let permitted = false;
     Object.defineProperty(navigator, "clipboard", {
       configurable: true,
       value: {
         writeText: async (value: string): Promise<void> => {
+          if (!permitted) throw new Error("Clipboard unavailable");
           copied = value;
         },
       },
@@ -1360,17 +1666,18 @@ describe("OperatorViewRenderer confirmations", () => {
       deliveryToken: "private-token",
       role: "admin",
     });
-    const result = container.querySelector(".declarative-action-result");
+    const result = container.querySelector("[data-action-result]");
     expect(result?.textContent).toContain("Manual delivery pending");
-    expect(result?.textContent).toContain(
-      "https://brain.test/auth/setup/token-1",
-    );
+    expect(result?.innerHTML).not.toContain("token-1");
     expect(result?.textContent).not.toContain("not declared");
     expect(result?.querySelector("[data-sensitive]")).not.toBeNull();
-    expect(
-      result?.querySelector("[data-sensitive] code")?.getAttribute("title"),
-    ).toBe("https://brain.test/auth/setup/token-1");
     await clickButton("Copy");
+    expect(result?.textContent).toContain("Copy failed");
+    expect(result?.innerHTML).not.toContain("token-1");
+    expect(copied).toBe("");
+    permitted = true;
+    await clickButton("Copy failed · Retry");
+    expect(result?.textContent).toContain("Copied");
     expect(copied).toBe("https://brain.test/auth/setup/token-1");
 
     await act(async () => {
@@ -1392,7 +1699,163 @@ describe("OperatorViewRenderer confirmations", () => {
         }),
       );
     });
-    expect(container.querySelector(".declarative-action-result")).toBeNull();
+    expect(container.querySelector("[data-action-result]")).toBeNull();
+  });
+
+  it("presents nothing for a reply that carries none of the declared fields", () => {
+    expect(
+      presentedActionResult(
+        {
+          actionId: "move",
+          label: "Move",
+          input: {},
+          result: {
+            title: "Move",
+            fields: [{ name: "status", label: "Outcome" }],
+          },
+        },
+        {},
+      ),
+    ).toBeNull();
+  });
+
+  const newCard = async (reply: Record<string, string>): Promise<void> => {
+    const data: RuntimeStudioWorkspaceData = {
+      view: {
+        blocks: [
+          {
+            type: "action",
+            actionId: "create",
+            label: "New card",
+            input: {},
+            form: {
+              presentation: "disclosure",
+              submitLabel: "Add to To do",
+              fields: [
+                {
+                  name: "title",
+                  label: "Title",
+                  control: "text",
+                  required: true,
+                },
+              ],
+            },
+            result: {
+              title: "New card",
+              fields: [{ name: "status", label: "Outcome" }],
+            },
+          },
+        ],
+      },
+    };
+    await act(async () => {
+      root.render(
+        createElement(OperatorViewRenderer, {
+          data,
+          onAction: async () => reply,
+          onOpenEntity: () => {},
+        }),
+      );
+    });
+  };
+
+  const fillAndSubmit = async (): Promise<void> => {
+    const details = container.querySelector("details");
+    const title = container.querySelector<HTMLInputElement>(
+      'input[name="title"]',
+    );
+    if (!details || !title) throw new Error("Expected the New card form");
+    details.open = true;
+    title.value = "Order name badges";
+    await clickButton("Add to To do");
+  };
+
+  it("closes and clears a form whose action reports nothing, without a result box", async () => {
+    await newCard({});
+    await fillAndSubmit();
+
+    expect(container.querySelector("[data-action-result]")).toBeNull();
+    expect(container.textContent).not.toContain("Completed.");
+    expect(container.querySelector("details")?.open).toBe(false);
+    expect(
+      container.querySelector<HTMLInputElement>('input[name="title"]')?.value,
+    ).toBe("");
+  });
+
+  it("keeps a form open with its result when the action reports one", async () => {
+    await newCard({ status: "This card changed; add it again." });
+    await fillAndSubmit();
+
+    expect(container.querySelector("details")?.open).toBe(true);
+    expect(container.textContent).not.toContain("Completed.");
+    expect(
+      container.querySelector("[data-action-result]")?.textContent,
+    ).toContain("This card changed; add it again.");
+  });
+
+  it("lets an optional select be left empty, sending nothing for it", async () => {
+    const invocations: RuntimeOperatorActionControl[] = [];
+    const data: RuntimeStudioWorkspaceData = {
+      view: {
+        blocks: [
+          {
+            type: "action",
+            actionId: "create",
+            label: "New card",
+            input: {},
+            form: {
+              submitLabel: "Add to To do",
+              fields: [
+                {
+                  name: "title",
+                  label: "Title",
+                  control: "text",
+                  required: true,
+                },
+                {
+                  name: "assigneeId",
+                  label: "Assign to",
+                  control: "select",
+                  required: false,
+                  options: [
+                    { value: "u-alex", label: "Alex Morgan" },
+                    { value: "u-sam", label: "Sam Rivera" },
+                  ],
+                },
+              ],
+            },
+          },
+        ],
+      },
+    };
+    await act(async () => {
+      root.render(
+        createElement(OperatorViewRenderer, {
+          data,
+          onAction: async (invocation) => {
+            invocations.push(invocation);
+            return {};
+          },
+          onOpenEntity: () => {},
+        }),
+      );
+    });
+
+    const select = container.querySelector<HTMLSelectElement>(
+      'select[name="assigneeId"]',
+    );
+    const title = container.querySelector<HTMLInputElement>(
+      'input[name="title"]',
+    );
+    if (!select || !title) throw new Error("Expected the form");
+    expect(
+      Array.from(select.options).map((option) => option.textContent),
+    ).toEqual(["None", "Alex Morgan", "Sam Rivera"]);
+    expect(select.value).toBe("");
+    title.value = "Order name badges";
+    await clickButton("Add to To do");
+
+    expect(invocations[0]?.input).toEqual({ title: "Order name badges" });
   });
 
   it("shows a prepared summary in the dialog and executes with its token", async () => {
@@ -1510,8 +1973,8 @@ describe("OperatorViewRenderer master/detail", () => {
       }),
     );
 
-    expect(html).toContain("declarative-detail-master");
-    expect(html).toContain("declarative-detail-pane");
+    expect(html).toContain("data-detail-master");
+    expect(html).toContain("data-operator-detail-pane");
     expect(html).toContain('data-open="true"');
     expect(html).toContain("The original message body.");
     // The open row is marked from the detail's forId, not a per-item flag.
@@ -1577,7 +2040,7 @@ describe("OperatorViewRenderer master/detail", () => {
         query: { card: "card-1" },
       }),
     );
-    expect(html).toContain("declarative-detail-pane");
+    expect(html).toContain("data-operator-detail-pane");
     expect(html).toContain("Venue for May.");
     expect(html).toContain("To do");
     expect(html).toContain('aria-current="true"');
@@ -1771,9 +2234,8 @@ describe("OperatorViewRenderer master/detail", () => {
       );
     });
 
-    const back = container.querySelector<HTMLButtonElement>(
-      ".declarative-detail-back",
-    );
+    const back =
+      container.querySelector<HTMLButtonElement>("[data-detail-back]");
     if (!back) throw new Error("Expected a back control");
     await act(async () => back.click());
 
@@ -1813,7 +2275,7 @@ describe("OperatorViewRenderer detail pending state", () => {
     );
 
     expect(html).toContain('data-open="false"');
-    expect(html).not.toContain("declarative-detail-pane");
+    expect(html).not.toContain("data-operator-detail-pane");
     expect(html).not.toContain('aria-current="true"');
   });
 });

@@ -19,6 +19,7 @@ export const agentNetworkAgentRowSchema: z.ZodObject<{
   kind: typeof agentKindSchema;
   status: typeof agentStatusSchema;
   discoveredAt: z.ZodString;
+  home: z.ZodOptional<z.ZodString>;
 }> = z.object({
   id: z.string(),
   name: z.string(),
@@ -27,18 +28,21 @@ export const agentNetworkAgentRowSchema: z.ZodObject<{
   kind: agentKindSchema,
   status: agentStatusSchema,
   discoveredAt: z.string(),
+  home: z.string().optional(),
 });
 
 export const agentNetworkSkillRowSchema: z.ZodObject<{
   id: z.ZodString;
   name: z.ZodString;
   tags: z.ZodArray<z.ZodString>;
+  description: z.ZodOptional<z.ZodString>;
   sourceLabel: z.ZodString;
   sourceType: z.ZodEnum<{ brain: "brain"; agent: "agent" }>;
 }> = z.object({
   id: z.string(),
   name: z.string(),
   tags: z.array(z.string()),
+  description: z.string().optional(),
   sourceLabel: z.string(),
   sourceType: z.enum(["brain", "agent"]),
 });

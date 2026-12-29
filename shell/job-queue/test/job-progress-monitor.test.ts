@@ -1,5 +1,6 @@
 import { createMockBatchJobManager } from "../src/test/index";
 import { deferred } from "@brains/utils/deferred";
+import { z } from "@brains/utils/zod";
 import {
   describe,
   it,
@@ -10,7 +11,9 @@ import {
   spyOn,
 } from "bun:test";
 import type { Mock } from "bun:test";
+import { JOB_CHANNELS } from "@brains/contracts";
 import { JobProgressMonitor } from "../src/job-progress-monitor";
+import { jobProgressChannel } from "../src/schemas";
 import type {
   IBatchJobManager,
   IJobQueueService,
@@ -36,6 +39,7 @@ function createMockJob(overrides: Partial<JobQueue> = {}): JobQueue {
     createdAt: Date.now(),
     maxRetries: 3,
     lastError: null,
+    lastErrorPublic: null,
     result: null,
     progress: null,
     completedAt: null,
@@ -52,6 +56,8 @@ function createMockJob(overrides: Partial<JobQueue> = {}): JobQueue {
     leaseExpiresAt: Date.now() + 10_000,
     attemptHeartbeatAt: Date.now(),
     runtimeUpdatedAt: Date.now(),
+    brainVersion: null,
+    brainVersionSortKey: null,
     ...overrides,
   };
 }
@@ -78,6 +84,7 @@ describe("JobProgressMonitor", () => {
     mockJobQueueService = {
       enqueue: mock(() => Promise.resolve("job-id")),
       dequeue: mock(() => Promise.resolve(null)),
+      getSlottedTypes: mock(() => []),
       startWorkerSession: mock(() => Promise.resolve()),
       heartbeatWorkerSession: mock(() => Promise.resolve(true)),
       endWorkerSession: mock(() => Promise.resolve(true)),
@@ -87,6 +94,7 @@ describe("JobProgressMonitor", () => {
       getJobsByRootJobId: mock(() => Promise.resolve([])),
       complete: mock(() => Promise.resolve(true)),
       fail: mock(() => Promise.resolve(true)),
+      release: mock(() => Promise.resolve(true)),
       getActiveJobs: mock(() => Promise.resolve([])),
       getRecentJobs: mock(() => Promise.resolve([])),
       getFailedJobs: mock(() => Promise.resolve([])),
@@ -119,6 +127,7 @@ describe("JobProgressMonitor", () => {
           latestClaimAgeMs: null,
           oldestProcessingAgeMs: null,
           staleLeaseCount: 0,
+          unclaimablePending: 0,
           workerSessions: {
             total: 1,
             active: 1,
@@ -372,6 +381,57 @@ describe("JobProgressMonitor", () => {
       expect(messageBusSendMock).not.toHaveBeenCalled();
     });
 
+    it("retries the same page after a batch read failure and uses its terminal snapshots", async () => {
+      const reader = JobProgressMonitor.createFresh(
+        mockJobQueueService,
+        mockMessageBus,
+        mockBatchJobManager,
+        mockLogger,
+        "durable-reader",
+      );
+      const job = createMockJob({
+        status: "failed",
+        lastError: "worker failure",
+      });
+      const silent = createMockJob({
+        id: "hidden",
+        status: "completed",
+        metadata: { ...job.metadata, silent: true },
+      });
+      const page = [job, silent].map((entry, index) => ({
+        job: entry,
+        cursor: { updatedAt: 100 + index, jobId: entry.id },
+      }));
+      getRuntimeUpdatesMock
+        .mockResolvedValueOnce(page)
+        .mockResolvedValueOnce(page);
+      const progress = spyOn(mockBatchJobManager, "getBatchProgress")
+        .mockRejectedValueOnce(new Error("busy"))
+        .mockResolvedValueOnce([]);
+      try {
+        await reader.pollDurableUpdates();
+        expect(messageBusSendMock).not.toHaveBeenCalled();
+        await reader.pollDurableUpdates();
+        expect(getRuntimeUpdatesMock.mock.calls[1]).toEqual(
+          getRuntimeUpdatesMock.mock.calls[0],
+        );
+        expect(progress).toHaveBeenCalledWith([job.id, silent.id]);
+        expect(getStatusMock).not.toHaveBeenCalled();
+        expect(messageBusSendMock).toHaveBeenCalledTimes(1);
+        expect(messageBusSendMock).toHaveBeenCalledWith(
+          expect.objectContaining({
+            payload: expect.objectContaining({
+              id: job.id,
+              status: "failed",
+              message: "worker failure",
+            }),
+          }),
+        );
+      } finally {
+        await reader.stop();
+      }
+    });
+
     it("publishes durable worker progress from the web process", async () => {
       const job = createMockJob({
         progress: { progress: 4, total: 10, message: "Durable" },
@@ -403,6 +463,71 @@ describe("JobProgressMonitor", () => {
         sender: "job-progress-monitor",
         broadcast: true,
       });
+    });
+  });
+
+  // The channel is the contract between the monitor and every plugin that
+  // follows job progress: what the monitor sends must be what it takes.
+  describe("job progress channel", () => {
+    it("names the job progress event", () => {
+      expect(jobProgressChannel.name).toBe(JOB_CHANNELS.progress);
+    });
+
+    it("takes every event the monitor sends", async () => {
+      getStatusMock.mockResolvedValue(createMockJob());
+      await monitor
+        .createProgressReporter("job-123")
+        .report({ progress: 5, total: 10, message: "Halfway" });
+      getStatusMock.mockResolvedValue(
+        createMockJob({ status: "completed", completedAt: Date.now() }),
+      );
+      await monitor.emitJobCompletion("job-123");
+      getStatusMock.mockResolvedValue(
+        createMockJob({
+          status: "failed",
+          completedAt: Date.now(),
+          lastError: "Something went wrong",
+        }),
+      );
+      await monitor.emitJobFailure("job-123");
+      await monitor.emitBatchProgress(
+        "batch-456",
+        {
+          batchId: "batch-456",
+          totalOperations: 2,
+          completedOperations: 1,
+          failedOperations: 1,
+          errors: ["one failed"],
+          status: "processing",
+          currentOperation: "Second",
+        },
+        { rootJobId: testRootJobId, operationType: "batch_processing" },
+      );
+
+      const sent: unknown[] = messageBusSendMock.mock.calls.map(
+        ([request]) => request,
+      );
+      expect(sent).toHaveLength(4);
+      for (const request of sent) {
+        expect(request).toMatchObject({ type: jobProgressChannel.name });
+        const payload = z
+          .object({ payload: z.unknown() })
+          .parse(request).payload;
+        const parsed = jobProgressChannel.schema.safeParse(payload);
+        expect(parsed.success).toBe(true);
+        // Nothing the monitor sends is lost to the schema.
+        expect(payload).toEqual(parsed.success ? parsed.data : undefined);
+      }
+    });
+
+    it("refuses an event without the job's routing metadata", () => {
+      expect(
+        jobProgressChannel.schema.safeParse({
+          id: "job-123",
+          type: "job",
+          status: "completed",
+        }).success,
+      ).toBe(false);
     });
   });
 
@@ -635,7 +760,7 @@ describe("JobProgressMonitor", () => {
       expect(messageBusSendMock).not.toHaveBeenCalled();
     });
 
-    it("handleJobStatusChange performs no lookups and emits nothing", async () => {
+    it("checks batch membership without fetching or publishing the silent job", async () => {
       getStatusMock.mockResolvedValue(
         createMockJob({
           status: "completed",
@@ -643,7 +768,7 @@ describe("JobProgressMonitor", () => {
           metadata: silentMetadata,
         }),
       );
-      const getBatchStatusSpy = spyOn(mockBatchJobManager, "getBatchStatus");
+      const progress = spyOn(mockBatchJobManager, "getBatchProgress");
 
       await monitor.handleJobStatusChange(
         "job-123",
@@ -652,7 +777,7 @@ describe("JobProgressMonitor", () => {
       );
 
       expect(messageBusSendMock).not.toHaveBeenCalled();
-      expect(getBatchStatusSpy).not.toHaveBeenCalled();
+      expect(progress).toHaveBeenCalledWith(["job-123"]);
       expect(getStatusMock).not.toHaveBeenCalled();
     });
   });

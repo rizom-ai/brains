@@ -6,6 +6,7 @@ import { getErrorMessage } from "@brains/utils/error";
 import { AuthIdentityStore } from "../src/identity-store";
 import { AuthRuntimeDatabase } from "../src/runtime-db";
 import { AuthUserStore } from "../src/user-store";
+import { registeredTestChannels } from "./fixtures/registered-channels";
 
 const tempDirs: string[] = [];
 
@@ -28,13 +29,19 @@ describe("AuthIdentityStore", () => {
       });
       const user = await users.createUser({ displayName: "Identity Owner" });
 
+      const slack = await identities.attachIdentity({
+        userId: user.id,
+        type: "slack",
+        subject: "U123ABC",
+      });
+      expect(slack).toMatchObject({ type: "slack" });
+      expect(identities.isDeliveryClaim(slack)).toBe(false);
       expect(
-        await identities.attachIdentity({
-          userId: user.id,
-          type: "slack",
-          subject: "U123ABC",
-        }),
-      ).toMatchObject({ type: "slack" });
+        identities.isDeliveryClaim({ ...slack, deliverySubject: "U123ABC" }),
+      ).toBe(true);
+      expect(
+        identities.isDeliveryClaim({ ...slack, deliverySubject: "U123abc" }),
+      ).toBe(false);
       let unsupportedError: unknown;
       try {
         await identities.attachIdentity({
@@ -49,6 +56,48 @@ describe("AuthIdentityStore", () => {
       expect(getErrorMessage(unsupportedError, "")).toBe(
         'Unsupported auth identity type: "unknown-channel"',
       );
+      const passkey = await identities.attachIdentity({
+        userId: user.id,
+        type: "passkey",
+        subject: "credential-1",
+      });
+      expect(passkey).toMatchObject({ type: "passkey" });
+      const permissive = new AuthIdentityStore(database.db, {
+        isChannelTypeRegistered: (): boolean => true,
+      });
+      expect(
+        permissive.isDeliveryClaim({
+          ...passkey,
+          deliverySubject: "credential-1",
+        }),
+      ).toBe(false);
+    } finally {
+      await database.stop();
+    }
+  });
+
+  it("admits only reserved types when no channel registry is given", async () => {
+    const storageDir = await mkdtemp(join(tmpdir(), "brains-auth-identities-"));
+    tempDirs.push(storageDir);
+    const database = new AuthRuntimeDatabase({ storageDir });
+    await database.start();
+    try {
+      const user = await new AuthUserStore(database.db).createUser({
+        displayName: "Identity Owner",
+      });
+      const identities = new AuthIdentityStore(database.db);
+
+      const refused = await identities
+        .attachIdentity({
+          userId: user.id,
+          type: "email",
+          subject: "owner@example.com",
+        })
+        .then(
+          () => "",
+          (error: unknown) => getErrorMessage(error, ""),
+        );
+      expect(refused).toBe('Unsupported auth identity type: "email"');
       expect(
         await identities.attachIdentity({
           userId: user.id,
@@ -68,7 +117,10 @@ describe("AuthIdentityStore", () => {
     await database.start();
     try {
       const users = new AuthUserStore(database.db);
-      const identities = new AuthIdentityStore(database.db);
+      const identities = new AuthIdentityStore(
+        database.db,
+        registeredTestChannels,
+      );
       const user = await users.createUser({ displayName: "Identity Owner" });
 
       const identity = await identities.attachIdentity({

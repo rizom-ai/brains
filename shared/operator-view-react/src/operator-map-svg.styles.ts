@@ -50,6 +50,8 @@ export const mapSvgStyles: Record<
   | "groupText"
   | "identityText"
   | "nodeText"
+  | "retiredText"
+  | "labelHalo"
   | "labelBase",
   stylex.StyleXStyles
 > = stylex.create({
@@ -213,22 +215,28 @@ export const mapSvgStyles: Record<
     stroke: "var(--console-secondary)",
   },
   dimmed: { opacity: 0.25 },
-  labelBase: {
+  /* Every label is drawn over a halo of the map's ground, so it reads at its
+     own color wherever it falls: on a glow, a mist, a ring or a thread. */
+  labelHalo: {
     stroke: "var(--console-bg-deep)",
-    strokeWidth: 4,
+    strokeWidth: 3,
+    strokeLinejoin: "round",
     paintOrder: "stroke",
+  },
+  labelBase: {
+    strokeWidth: 4,
     fontFamily: "var(--console-mono)",
     textTransform: "uppercase",
   },
   regionText: {
     fill: "var(--console-text-dim)",
-    fontSize: { default: 8.5, "@media (max-width: 700px)": 10 },
+    fontSize: { default: 8.5, "@media (max-width: 720px)": 10 },
     fontWeight: 500,
     letterSpacing: ".08em",
   },
   count: {
-    fill: "var(--console-secondary)",
-    fontSize: { default: 9, "@media (max-width: 700px)": 10 },
+    fill: "var(--console-secondary-text)",
+    fontSize: { default: 9, "@media (max-width: 720px)": 10 },
     fontWeight: 600,
   },
   axisText: {
@@ -239,29 +247,27 @@ export const mapSvgStyles: Record<
   distanceText: {
     fill: "var(--console-text-faint)",
     fontFamily: "var(--console-mono)",
-    fontSize: { default: 8, "@media (max-width: 700px)": 12 },
+    fontSize: { default: 8, "@media (max-width: 720px)": 12 },
     letterSpacing: ".08em",
   },
   groupText: {
-    fill: "var(--console-secondary)",
-    fontSize: { default: 8, "@media (max-width: 700px)": 12 },
+    fill: "var(--console-secondary-text)",
+    fontSize: { default: 8, "@media (max-width: 720px)": 12 },
     fontWeight: 600,
     letterSpacing: ".16em",
   },
   identityText: {
     fill: "var(--console-text-dim)",
     fontFamily: "var(--console-mono)",
-    fontSize: { default: 8, "@media (max-width: 700px)": 12 },
+    fontSize: { default: 8, "@media (max-width: 720px)": 12 },
     letterSpacing: ".22em",
     textTransform: "uppercase",
   },
   nodeText: {
     fill: "var(--console-text-muted)",
-    stroke: "var(--console-bg-deep)",
-    strokeWidth: 3,
-    paintOrder: "stroke",
     fontFamily: "var(--console-mono)",
-    fontSize: { default: 9, "@media (max-width: 700px)": 16 },
+    fontSize: { default: 9, "@media (max-width: 720px)": 16 },
     letterSpacing: ".06em",
   },
+  retiredText: { fontStyle: "italic" },
 });

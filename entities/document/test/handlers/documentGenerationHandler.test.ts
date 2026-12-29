@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from "bun:test";
+import { testEpub } from "@brains/document/test";
 import {
   CallbackProgressReporter,
   type ProgressReporter,
@@ -10,18 +11,27 @@ import {
   createServicePluginContext,
   emptyFrontmatterSchema,
   type BaseEntity,
+  type MockShell,
   type ServicePluginContext,
 } from "@brains/plugins/test";
 import { createMockLogger, createSilentLogger } from "@brains/test-utils";
+import { createPdfDataUrl } from "@brains/document";
+import { assetRefSchema } from "@brains/entity-service";
+import type { Logger } from "@brains/utils/logger";
 import {
-  createPdfDataUrl,
-  documentAdapter,
-  documentSchema,
-} from "@brains/document";
-import {
-  DocumentGenerationJobHandler,
   getDocumentId,
-} from "../../src/handlers/documentGenerationHandler";
+  type DocumentGenerationHandlerDeps,
+  type DocumentGenerationResult,
+  type RenderPdf,
+} from "../../src";
+import { z } from "@brains/utils/zod";
+
+const resultSchema = z.object({
+  success: z.literal(true),
+  documentId: z.string(),
+  reused: z.boolean(),
+});
+import { documentPlugin } from "../document-plugin";
 
 const socialPostStubSchema = baseEntitySchema;
 
@@ -57,14 +67,74 @@ function expectErrorMessage(error: unknown, message: string): void {
   expect(error.message).toContain(message);
 }
 
+// The renderer the installed job renders with, as each test gives it.
+let currentRenderPdf: RenderPdf = async (): Promise<Buffer> => {
+  throw new Error("No renderer given");
+};
+let shell: MockShell;
+let shellLogger: ReturnType<typeof createMockLogger>;
+
+/**
+ * The installed `document:generate` job, run as the worker runs it: its
+ * data parsed by its contract, then processed. The renderer is the test's;
+ * the job logs through the package's logger.
+ */
+function DocumentGenerationJob(
+  _logger: Logger,
+  _context: ServicePluginContext,
+  deps: DocumentGenerationHandlerDeps,
+): {
+  process(
+    data: unknown,
+    jobId: string,
+    reporter: ProgressReporter,
+  ): Promise<DocumentGenerationResult>;
+} {
+  if (deps.renderPdf) currentRenderPdf = deps.renderPdf;
+  return {
+    process: async (
+      data,
+      jobId,
+      reporter,
+    ): Promise<DocumentGenerationResult> => {
+      const handler = shell
+        .getJobQueueService()
+        .getHandler("document:generate");
+      if (!handler) throw new Error("document:generate is not registered");
+      const parsed = handler.validateAndParse(data);
+      if (parsed === null) throw new Error("Invalid document:generate data");
+      return resultSchema.parse(
+        await handler.process(
+          parsed,
+          jobId,
+          reporter,
+          new AbortController().signal,
+        ),
+      );
+    },
+  };
+}
+
+/**
+ * A generated document's bytes: stored as an asset, never inline, and
+ * read back through its reference.
+ */
+async function generatedPdf(
+  document: { content: string } | null | undefined,
+): Promise<Buffer> {
+  const ref = assetRefSchema.parse(document?.content);
+  return Buffer.from(await shell.getEntityService().readAsset(ref));
+}
+
 describe("DocumentGenerationJobHandler", () => {
   let context: ServicePluginContext;
 
-  beforeEach((): void => {
-    const shell = createMockShell({ logger: createSilentLogger() });
-    shell
-      .getEntityRegistry()
-      .registerEntityType("document", documentSchema, documentAdapter);
+  beforeEach(async (): Promise<void> => {
+    shellLogger = createMockLogger();
+    shell = createMockShell({ logger: shellLogger });
+    await documentPlugin({
+      renderPdf: (url, options) => currentRenderPdf(url, options),
+    }).register(shell);
     shell
       .getEntityRegistry()
       .registerEntityType(
@@ -76,11 +146,9 @@ describe("DocumentGenerationJobHandler", () => {
   });
 
   it("renders and stores a generated PDF document", async () => {
-    const handler = new DocumentGenerationJobHandler(
-      createSilentLogger(),
-      context,
-      { renderPdf: async (): Promise<Buffer> => pdfBuffer },
-    );
+    const handler = DocumentGenerationJob(createSilentLogger(), context, {
+      renderPdf: async (): Promise<Buffer> => pdfBuffer,
+    });
 
     const result = await handler.process(
       {
@@ -108,7 +176,7 @@ describe("DocumentGenerationJobHandler", () => {
       entityType: "document",
       id: "carousel",
     });
-    expect(document?.content).toBe(createPdfDataUrl(pdfBuffer));
+    expect(await generatedPdf(document)).toEqual(Buffer.from(pdfBuffer));
     expect(document?.metadata).toMatchObject({
       mimeType: "application/pdf",
       filename: "carousel.pdf",
@@ -116,6 +184,8 @@ describe("DocumentGenerationJobHandler", () => {
       sourceEntityType: "social-post",
       sourceEntityId: "post-1",
       attachmentType: "carousel",
+      // A view of its source entry.
+      origin: "rendered",
     });
   });
 
@@ -137,11 +207,9 @@ describe("DocumentGenerationJobHandler", () => {
       },
     });
 
-    const handler = new DocumentGenerationJobHandler(
-      createSilentLogger(),
-      context,
-      { renderPdf: async (): Promise<Buffer> => pdfBuffer },
-    );
+    const handler = DocumentGenerationJob(createSilentLogger(), context, {
+      renderPdf: async (): Promise<Buffer> => pdfBuffer,
+    });
 
     await handler.process(
       {
@@ -159,7 +227,7 @@ describe("DocumentGenerationJobHandler", () => {
       entityType: "document",
       id: "carousel",
     });
-    expect(document?.content).toBe(createPdfDataUrl(pdfBuffer));
+    expect(await generatedPdf(document)).toEqual(Buffer.from(pdfBuffer));
     expect(document?.metadata).toMatchObject({
       status: "draft",
       filename: "carousel.pdf",
@@ -184,15 +252,11 @@ describe("DocumentGenerationJobHandler", () => {
       },
     });
 
-    const handler = new DocumentGenerationJobHandler(
-      createSilentLogger(),
-      context,
-      {
-        renderPdf: async (): Promise<Buffer> => {
-          throw new Error("render failed");
-        },
+    const handler = DocumentGenerationJob(createSilentLogger(), context, {
+      renderPdf: async (): Promise<Buffer> => {
+        throw new Error("render failed");
       },
-    );
+    });
 
     try {
       await handler.process(
@@ -234,15 +298,11 @@ describe("DocumentGenerationJobHandler", () => {
       },
     });
 
-    const handler = new DocumentGenerationJobHandler(
-      createSilentLogger(),
-      context,
-      {
-        renderPdf: async (): Promise<Buffer> => {
-          throw new Error("should not render");
-        },
+    const handler = DocumentGenerationJob(createSilentLogger(), context, {
+      renderPdf: async (): Promise<Buffer> => {
+        throw new Error("should not render");
       },
-    );
+    });
 
     const result = await handler.process(
       {
@@ -278,11 +338,9 @@ describe("DocumentGenerationJobHandler", () => {
     });
 
     const requestedPdf = Buffer.from("%PDF-1.7\n%requested");
-    const handler = new DocumentGenerationJobHandler(
-      createSilentLogger(),
-      context,
-      { renderPdf: async (): Promise<Buffer> => requestedPdf },
-    );
+    const handler = DocumentGenerationJob(createSilentLogger(), context, {
+      renderPdf: async (): Promise<Buffer> => requestedPdf,
+    });
 
     const result = await handler.process(
       {
@@ -307,7 +365,7 @@ describe("DocumentGenerationJobHandler", () => {
       entityType: "document",
       id: "requested-carousel",
     });
-    expect(requested?.content).toBe(createPdfDataUrl(requestedPdf));
+    expect(await generatedPdf(requested)).toEqual(Buffer.from(requestedPdf));
 
     const existing = await context.entityService.getEntity({
       entityType: "document",
@@ -341,15 +399,11 @@ describe("DocumentGenerationJobHandler", () => {
       },
     });
 
-    const handler = new DocumentGenerationJobHandler(
-      createSilentLogger(),
-      context,
-      {
-        renderPdf: async (): Promise<Buffer> => {
-          throw new Error("should not render");
-        },
+    const handler = DocumentGenerationJob(createSilentLogger(), context, {
+      renderPdf: async (): Promise<Buffer> => {
+        throw new Error("should not render");
       },
-    );
+    });
 
     const result = await handler.process(
       {
@@ -377,7 +431,149 @@ describe("DocumentGenerationJobHandler", () => {
     expect(post?.content).toContain("id: existing-doc");
   });
 
-  it("replace true bypasses dedup and keeps the previous document artifact", async () => {
+  describe("retiring earlier renders", () => {
+    const source = {
+      sourceEntityType: "deck",
+      sourceEntityId: "launch",
+      attachmentType: "carousel",
+    };
+    const job = {
+      ...source,
+      renderUrl: "https://example.org/render",
+      dedupKey: "next-key",
+    };
+
+    async function earlier(
+      id: string,
+      fields: Record<string, unknown> = {},
+    ): Promise<void> {
+      await context.entityService.createEntity({
+        entity: {
+          id,
+          entityType: "document",
+          content: createPdfDataUrl(pdfBuffer),
+          created: "2025-01-01T00:00:00Z",
+          metadata: {
+            ...source,
+            filename: `${id}.pdf`,
+            mimeType: "application/pdf",
+            origin: "rendered",
+            status: "draft",
+            dedupKey: `key-${id}`,
+            versionedRender: true,
+            ...fields,
+          },
+        },
+      });
+    }
+
+    const read = (id: string): Promise<BaseEntity | null> =>
+      context.entityService.getEntity({ entityType: "document", id });
+    const run = (
+      options: Record<string, unknown> = {},
+    ): Promise<DocumentGenerationResult> =>
+      DocumentGenerationJob(createSilentLogger(), context, {
+        renderPdf: async () => pdfBuffer,
+      }).process({ ...job, ...options }, "render", progressReporter());
+
+    it("retires only older versions of this attachment after a successful save", async () => {
+      await earlier("previous-key", {
+        dedupKey: "previous-key",
+        versionedRender: undefined,
+      });
+      await earlier("previous-copy");
+      await earlier("other-format", { attachmentType: "printable" });
+      await earlier("other-deck", { sourceEntityId: "intro" });
+      await earlier("upload", { origin: "uploaded" });
+      await earlier("fixed-book", { versionedRender: undefined });
+      await earlier("unfinished", { status: "pending" });
+      await earlier("described", { descriptionSource: "owner" });
+      const result = await run();
+      expect((await read(result.documentId))?.metadata).toMatchObject({
+        status: "draft",
+        versionedRender: true,
+      });
+      expect(await read("previous-key")).toBeNull();
+      expect(await read("previous-copy")).toBeNull();
+      for (const id of [
+        "other-format",
+        "other-deck",
+        "upload",
+        "fixed-book",
+        "unfinished",
+        "described",
+      ])
+        expect(await read(id)).not.toBeNull();
+    });
+
+    it("keeps attachments in private drafts, published posts and chat, without rewriting a published target", async () => {
+      for (const id of ["in-draft", "in-post", "in-chat", "unused"])
+        await earlier(id);
+      shell.setConversationService({
+        ...shell.getConversationService(),
+        mentionsArtifact: async (id) => id === "in-chat",
+      });
+      await context.entityService.createEntity({
+        entity: {
+          entityType: "social-post",
+          id: "draft",
+          visibility: "restricted",
+          content: "Draft",
+          metadata: { status: "draft", documents: [{ id: "in-draft" }] },
+        },
+      });
+      const published =
+        "---\nstatus: published\ndocuments:\n  - id: in-post\n---\nBody\n";
+      await context.entityService.createEntity({
+        entity: {
+          entityType: "social-post",
+          id: "published",
+          content: published,
+          metadata: {},
+        },
+      });
+      await run({
+        replace: true,
+        targetEntityType: "social-post",
+        targetEntityId: "published",
+      });
+      expect(
+        (
+          await context.entityService.getEntity({
+            entityType: "social-post",
+            id: "published",
+          })
+        )?.content,
+      ).toBe(published);
+      for (const id of ["in-draft", "in-post", "in-chat"])
+        expect(await read(id)).not.toBeNull();
+      expect(await read("unused")).toBeNull();
+    });
+
+    it("does not retire on a failed target link or a named, in-place render", async () => {
+      await earlier("original");
+      await expect(
+        run({ targetEntityType: "social-post", targetEntityId: "missing" }),
+      ).rejects.toThrow("Target entity not found");
+      await run({ documentId: "pinned" });
+      expect(await read("original")).not.toBeNull();
+    });
+
+    it("leaves both files usable if a reference check fails", async () => {
+      await earlier("original");
+      shell.setConversationService({
+        ...shell.getConversationService(),
+        mentionsArtifact: async () => {
+          throw new Error("unavailable");
+        },
+      });
+      const result = await run();
+      expect((await read(result.documentId))?.metadata["status"]).toBe("draft");
+      expect(await read("original")).not.toBeNull();
+    });
+  });
+
+  it("replace true bypasses dedup and keeps a separately named artifact", async () => {
     await context.entityService.createEntity({
       entity: {
         id: "existing-doc",
@@ -395,11 +591,9 @@ describe("DocumentGenerationJobHandler", () => {
     });
 
     const replacementPdf = Buffer.from("%PDF-1.7\n%replacement");
-    const handler = new DocumentGenerationJobHandler(
-      createSilentLogger(),
-      context,
-      { renderPdf: async (): Promise<Buffer> => replacementPdf },
-    );
+    const handler = DocumentGenerationJob(createSilentLogger(), context, {
+      renderPdf: async (): Promise<Buffer> => replacementPdf,
+    });
 
     const result = await handler.process(
       {
@@ -428,7 +622,158 @@ describe("DocumentGenerationJobHandler", () => {
       entityType: "document",
       id: result.documentId,
     });
-    expect(replacement?.content).toBe(createPdfDataUrl(replacementPdf));
+    expect(await generatedPdf(replacement)).toEqual(
+      Buffer.from(replacementPdf),
+    );
+  });
+
+  describe("an EPUB a source keeps current", () => {
+    const epub = Buffer.from(testEpub({ chapters: 4 }));
+    const job = {
+      sourceEntityType: "social-post",
+      sourceEntityId: "post-1",
+      attachmentType: "epub",
+      documentId: "post-1-epub",
+      filename: "post-1.epub",
+      visibility: "public",
+    };
+
+    function provide(
+      key: () => string,
+      bytes: () => Uint8Array = () => epub,
+    ): { resolved: number } {
+      const calls = { resolved: 0 };
+      context.attachments.register("social-post", "epub", {
+        resolve: async () => {
+          calls.resolved += 1;
+          return {
+            type: "document",
+            data: bytes(),
+            mimeType: "application/epub+zip",
+            filename: "from-provider.epub",
+          };
+        },
+        key,
+      });
+      return calls;
+    }
+
+    const run = (): Promise<DocumentGenerationResult> =>
+      DocumentGenerationJob(createSilentLogger(), context, {}).process(
+        job,
+        "job-epub",
+        progressReporter(),
+      );
+
+    const stored = (): ReturnType<typeof context.entityService.getEntity> =>
+      context.entityService.getEntity({
+        entityType: "document",
+        id: "post-1-epub",
+      });
+
+    it("is stored as an EPUB with its sections, public as asked", async () => {
+      provide(() => "v1");
+
+      expect(await run()).toEqual({
+        success: true,
+        documentId: "post-1-epub",
+        reused: false,
+      });
+
+      const document = await stored();
+      expect(await generatedPdf(document)).toEqual(epub);
+      expect(document?.visibility).toBe("public");
+      expect(document?.metadata).toMatchObject({
+        mimeType: "application/epub+zip",
+        sectionCount: 4,
+        filename: "post-1.epub",
+        origin: "rendered",
+        sourceEntityType: "social-post",
+        sourceEntityId: "post-1",
+        attachmentType: "epub",
+      });
+      expect(document?.metadata).not.toHaveProperty("pageCount");
+    });
+
+    it("is not made again while what it depends on is unchanged", async () => {
+      const calls = provide(() => "v1");
+      await run();
+
+      expect(await run()).toMatchObject({ reused: true });
+      expect(calls.resolved).toBe(1);
+    });
+
+    it("is made again, over the same document, when what it depends on changes", async () => {
+      let key = "v1";
+      let bytes: Uint8Array = epub;
+      const calls = provide(
+        () => key,
+        () => bytes,
+      );
+      await run();
+      key = "v2";
+      bytes = Buffer.from(testEpub({ chapters: 5 }));
+
+      expect(await run()).toMatchObject({
+        documentId: "post-1-epub",
+        reused: false,
+      });
+
+      expect(calls.resolved).toBe(2);
+      expect((await stored())?.metadata).toMatchObject({ sectionCount: 5 });
+      expect(
+        await context.entityService.listEntities({ entityType: "document" }),
+      ).toHaveLength(1);
+    });
+
+    it("keeps the previous file and says why when making it again fails", async () => {
+      let key = "v1";
+      let fail = false;
+      provide(
+        () => key,
+        () => {
+          if (fail) throw new Error("the book would not render");
+          return epub;
+        },
+      );
+      await run();
+      key = "v2";
+      fail = true;
+
+      await expect(run()).rejects.toThrow("the book would not render");
+      await Bun.sleep(0);
+
+      const document = await stored();
+      expect(await generatedPdf(document)).toEqual(epub);
+      expect(document?.metadata).toMatchObject({
+        status: "failed",
+        processingError: expect.stringContaining("the book would not render"),
+      });
+    });
+
+    it("is tried again after a failure, though what it depends on is the same", async () => {
+      let fail = true;
+      const calls = provide(
+        () => "v1",
+        () => {
+          if (fail) throw new Error("not yet");
+          return epub;
+        },
+      );
+      // A first render stores the document a later failure is recorded on.
+      fail = false;
+      await run();
+      fail = true;
+      const again = DocumentGenerationJob(createSilentLogger(), context, {});
+      await again
+        .process({ ...job, replace: true }, "job-fail", progressReporter())
+        .catch(() => undefined);
+      fail = false;
+
+      expect(await run()).toMatchObject({ reused: false });
+      expect(calls.resolved).toBe(3);
+      expect((await stored())?.metadata).toMatchObject({ status: "draft" });
+    });
   });
 
   it("freezes a source-derived document attachment into a document entity", async () => {
@@ -440,15 +785,11 @@ describe("DocumentGenerationJobHandler", () => {
         filename: "from-provider.pdf",
       }),
     });
-    const handler = new DocumentGenerationJobHandler(
-      createSilentLogger(),
-      context,
-      {
-        renderPdf: async (): Promise<Buffer> => {
-          throw new Error("should resolve attachment instead of render URL");
-        },
+    const handler = DocumentGenerationJob(createSilentLogger(), context, {
+      renderPdf: async (): Promise<Buffer> => {
+        throw new Error("should resolve attachment instead of render URL");
       },
-    );
+    });
 
     const result = await handler.process(
       {
@@ -471,10 +812,11 @@ describe("DocumentGenerationJobHandler", () => {
       entityType: "document",
       id: "frozen-carousel",
     });
-    expect(document?.content).toBe(createPdfDataUrl(pdfBuffer));
+    expect(await generatedPdf(document)).toEqual(Buffer.from(pdfBuffer));
     expect(document?.metadata).toMatchObject({
       filename: "from-provider.pdf",
       attachmentType: "carousel",
+      origin: "rendered",
       sourceEntityType: "social-post",
       sourceEntityId: "post-1",
     });
@@ -503,15 +845,11 @@ describe("DocumentGenerationJobHandler", () => {
     });
     if (!source) throw new Error("source not created");
 
-    const handler = new DocumentGenerationJobHandler(
-      createSilentLogger(),
-      context,
-      {
-        renderPdf: async (): Promise<Buffer> => {
-          throw new Error("should resolve attachment instead of render URL");
-        },
+    const handler = DocumentGenerationJob(createSilentLogger(), context, {
+      renderPdf: async (): Promise<Buffer> => {
+        throw new Error("should resolve attachment instead of render URL");
       },
-    );
+    });
 
     await handler.process(
       {
@@ -566,11 +904,9 @@ describe("DocumentGenerationJobHandler", () => {
       },
     });
 
-    const handler = new DocumentGenerationJobHandler(
-      createSilentLogger(),
-      context,
-      { renderPdf: async (): Promise<Buffer> => pdfBuffer },
-    );
+    const handler = DocumentGenerationJob(createSilentLogger(), context, {
+      renderPdf: async (): Promise<Buffer> => pdfBuffer,
+    });
 
     await handler.process(
       {
@@ -633,11 +969,9 @@ describe("DocumentGenerationJobHandler", () => {
       },
     });
 
-    const handler = new DocumentGenerationJobHandler(
-      createSilentLogger(),
-      context,
-      { renderPdf: async (): Promise<Buffer> => Buffer.from("%PDF-new") },
-    );
+    const handler = DocumentGenerationJob(createSilentLogger(), context, {
+      renderPdf: async (): Promise<Buffer> => Buffer.from("%PDF-new"),
+    });
 
     const result = await handler.process(
       {
@@ -663,6 +997,59 @@ describe("DocumentGenerationJobHandler", () => {
     expect(post?.content).toContain(`id: ${result.documentId}`);
   });
 
+  it("replace true keeps a reference to a same-source document it cannot read public", async () => {
+    // The document plugin read the referenced documents public, so a
+    // restricted one was not found and stayed listed.
+    await context.entityService.createEntity({
+      entity: {
+        id: "private-carousel",
+        entityType: "document",
+        content: createPdfDataUrl(pdfBuffer),
+        visibility: "restricted",
+        metadata: {
+          mimeType: "application/pdf",
+          filename: "private.pdf",
+          sourceEntityType: "deck",
+          sourceEntityId: "deck-1",
+          attachmentType: "carousel",
+        },
+      },
+    });
+    await context.entityService.createEntity({
+      entity: {
+        id: "post-1",
+        entityType: "social-post",
+        content: `---\ntitle: Test\ndocuments:\n  - id: private-carousel\n---\nPost body`,
+        metadata: { title: "Test" },
+      },
+    });
+
+    const handler = DocumentGenerationJob(createSilentLogger(), context, {
+      renderPdf: async (): Promise<Buffer> => Buffer.from("%PDF-new"),
+    });
+
+    const result = await handler.process(
+      {
+        renderUrl: "http://localhost/_media/carousel/deck-1",
+        sourceEntityType: "deck",
+        sourceEntityId: "deck-1",
+        attachmentType: "carousel",
+        replace: true,
+        targetEntityType: "social-post",
+        targetEntityId: "post-1",
+      },
+      "job-1",
+      progressReporter(),
+    );
+
+    const post = await context.entityService.getEntity({
+      entityType: "social-post",
+      id: "post-1",
+    });
+    expect(post?.content).toContain("id: private-carousel");
+    expect(post?.content).toContain(`id: ${result.documentId}`);
+  });
+
   it("warns when multiple documents share a dedup key and reuses the first", async () => {
     for (const id of ["dup-a", "dup-b"]) {
       await context.entityService.createEntity({
@@ -679,8 +1066,8 @@ describe("DocumentGenerationJobHandler", () => {
       });
     }
 
-    const logger = createMockLogger();
-    const handler = new DocumentGenerationJobHandler(logger, context, {
+    const logger = shellLogger;
+    const handler = DocumentGenerationJob(logger, context, {
       renderPdf: async (): Promise<Buffer> => {
         throw new Error("should not render");
       },
@@ -703,15 +1090,11 @@ describe("DocumentGenerationJobHandler", () => {
   });
 
   it("rejects jobs exceeding the max page count before rendering", async () => {
-    const handler = new DocumentGenerationJobHandler(
-      createSilentLogger(),
-      context,
-      {
-        renderPdf: async (): Promise<Buffer> => {
-          throw new Error("should not render");
-        },
+    const handler = DocumentGenerationJob(createSilentLogger(), context, {
+      renderPdf: async (): Promise<Buffer> => {
+        throw new Error("should not render");
       },
-    );
+    });
 
     try {
       await handler.process(
@@ -736,11 +1119,9 @@ describe("DocumentGenerationJobHandler", () => {
     const oversizedPdf = Buffer.from(
       `%PDF-1.7\n${"\n/Type /Pages /Count 30\n".repeat(1)}%%EOF`,
     );
-    const handler = new DocumentGenerationJobHandler(
-      createSilentLogger(),
-      context,
-      { renderPdf: async (): Promise<Buffer> => oversizedPdf },
-    );
+    const handler = DocumentGenerationJob(createSilentLogger(), context, {
+      renderPdf: async (): Promise<Buffer> => oversizedPdf,
+    });
 
     try {
       await handler.process(

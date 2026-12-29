@@ -6,9 +6,6 @@ export const panelContentStyles: Record<
   | "muted"
   | "lead"
   | "status"
-  | "good"
-  | "warn"
-  | "error"
   | "empty"
   | "list"
   | "row"
@@ -19,7 +16,8 @@ export const panelContentStyles: Record<
   | "badge"
   | "secondaryBadge"
   | "goodBadge"
-  | "marker",
+  | "marker"
+  | "go",
   stylex.StyleXStyles
 > = stylex.create({
   muted: {
@@ -63,9 +61,6 @@ export const panelContentStyles: Record<
       boxShadow: "0 0 0 4px color-mix(in srgb, currentColor 14%, transparent)",
     },
   },
-  good: { color: "var(--console-ok)" },
-  warn: { color: "var(--console-warn)" },
-  error: { color: "var(--console-err)" },
   empty: {
     margin: 0,
     padding: "9px 0",
@@ -88,6 +83,12 @@ export const panelContentStyles: Record<
     borderTopStyle: "solid",
     borderTopColor: "var(--console-rule)",
   },
+  // A linked row says so on every device: an arrow after its label.
+  go: {
+    marginLeft: 6,
+    color: "var(--console-accent)",
+    fontWeight: 400,
+  },
   link: {
     display: "flex",
     alignItems: "baseline",
@@ -102,7 +103,7 @@ export const panelContentStyles: Record<
       outlineWidth: 2,
       outlineStyle: "solid",
       outlineColor: "var(--console-accent)",
-      outlineOffset: 3,
+      outlineOffset: 2,
     },
   },
   copy: { minWidth: 0, overflowWrap: "anywhere" },
@@ -123,7 +124,7 @@ export const panelContentStyles: Record<
     maxWidth: "55ch",
     marginTop: 1,
     color: "var(--console-text-muted)",
-    fontSize: { default: 11.5, "@media (max-width: 640px)": 10.5 },
+    fontSize: { default: 11.5, "@media (max-width: 640px)": 11 },
     fontStyle: "normal",
   },
   badge: {
@@ -138,7 +139,7 @@ export const panelContentStyles: Record<
     borderRadius: 4,
     color: "var(--console-text-muted)",
     fontFamily: "var(--console-mono)",
-    fontSize: 8,
+    fontSize: 11,
     letterSpacing: "0.12em",
     textTransform: "uppercase",
   },

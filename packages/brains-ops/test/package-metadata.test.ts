@@ -9,6 +9,7 @@ import {
   resolveDeployScriptPath,
 } from "@brains/deploy-support";
 import { z } from "@brains/utils/zod";
+import { findInternalDeclarationImports } from "@brains/build-tools";
 
 import packageJson from "../package.json";
 
@@ -128,6 +129,19 @@ describe("@rizom/ops package metadata", () => {
 
     expect(filePaths.has("dist/deploy.js")).toBeTrue();
     expect(filePaths.has("dist/deploy.d.ts")).toBeTrue();
+
+    // A consumer installs from npm, where no @brains/* package exists: a
+    // declaration that imports one leaves its types unresolved.
+    const privateImports = [...filePaths]
+      .filter((path) => path.endsWith(".d.ts"))
+      .sort()
+      .flatMap((path) =>
+        findInternalDeclarationImports(
+          readFileSync(join(packageDir, path), "utf8"),
+          { internalPrefixes: ["@brains/"] },
+        ).map((specifier) => `${path} imports ${specifier}`),
+      );
+    expect(privateImports).toEqual([]);
     expect(
       filePaths.has(
         "templates/rover-pilot/deploy/scripts/verify-runtime-image.ts",
@@ -138,11 +152,16 @@ describe("@rizom/ops package metadata", () => {
         "templates/rover-pilot/.github/actions/varlock-env/action.yml",
       ),
     ).toBeTrue();
-    expect(
-      filePaths.has(
-        "templates/rover-pilot/deploy/scripts/create-predeploy-backup.ts",
-      ),
-    ).toBeTrue();
+    for (const script of [
+      "create-predeploy-backup.ts",
+      "predeploy-backup-capture.ts",
+      "predeploy-backup-remote-steps.ts",
+      "predeploy-backup-report.ts",
+    ]) {
+      expect(
+        filePaths.has(`templates/rover-pilot/deploy/scripts/${script}`),
+      ).toBeTrue();
+    }
     expect(
       filePaths.has(
         "templates/rover-pilot/.github/workflows/directory-sync-stress.yml",
@@ -241,6 +260,23 @@ describe("@rizom/ops package metadata", () => {
       );
       expect(init.exitCode).toBe(0);
       expect(existsSync(join(projectDir, "demo", "pilot.yaml"))).toBeTrue();
+
+      // Every scaffolded workflow starts with `bun install`, so the generated
+      // repo must install outside the monorepo. Its @rizom/ops pin is this
+      // unreleased version: point it at the tarball, keep everything else.
+      const demoManifestPath = join(projectDir, "demo", "package.json");
+      const demoManifest = z
+        .looseObject({
+          devDependencies: z.record(z.string(), z.string()),
+        })
+        .parse(JSON.parse(readFileSync(demoManifestPath, "utf8")));
+      demoManifest.devDependencies["@rizom/ops"] = join(packDir, tarball);
+      writeFileSync(demoManifestPath, JSON.stringify(demoManifest, null, 2));
+      const demoInstall = await runProcess(["bun", "install"], {
+        cwd: join(projectDir, "demo"),
+      });
+      expect(demoInstall.stderr).not.toContain("failed to resolve");
+      expect(demoInstall.exitCode).toBe(0);
       expect(
         existsSync(
           join(projectDir, "demo", "docs", "canonical-crossover-record.md"),
@@ -257,17 +293,16 @@ describe("@rizom/ops package metadata", () => {
           ),
         ),
       ).toBeTrue();
-      expect(
-        existsSync(
-          join(
-            projectDir,
-            "demo",
-            "deploy",
-            "scripts",
-            "create-predeploy-backup.ts",
-          ),
-        ),
-      ).toBeTrue();
+      for (const script of [
+        "create-predeploy-backup.ts",
+        "predeploy-backup-capture.ts",
+        "predeploy-backup-remote-steps.ts",
+        "predeploy-backup-report.ts",
+      ]) {
+        expect(
+          existsSync(join(projectDir, "demo", "deploy", "scripts", script)),
+        ).toBeTrue();
+      }
 
       writeFileSync(
         join(projectDir, "smoke.ts"),
@@ -301,6 +336,8 @@ describe("@rizom/ops package metadata", () => {
       dependencyValues.some((value) => value === "workspace:*"),
     ).toBeFalse();
     expect(Object.hasOwn(dependencies, "@brains/utils")).toBeFalse();
-    expect(Object.hasOwn(dependencies, "zod")).toBeFalse();
+    // The bundle carries its own zod; the dependency is for the published
+    // declarations, whose schema types import "zod/v4".
+    expect(Object.hasOwn(dependencies, "zod")).toBeTrue();
   });
 });

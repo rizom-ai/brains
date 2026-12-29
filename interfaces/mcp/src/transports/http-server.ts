@@ -1,17 +1,19 @@
+import {
+  type InterfaceRuntime,
+  type ToolVisibility,
+  ToolVisibilitySchema,
+} from "@brains/sdk/internal/interface-runtime";
 import { timingSafeEqual } from "node:crypto";
 import {
   createMcpHandler,
   type AuthInfo,
   type McpHttpHandler,
-  type McpServer,
 } from "@modelcontextprotocol/server";
 import type { ActorRef } from "@brains/contracts";
-import type { IMCPTransport, ToolVisibility } from "@brains/mcp-service";
-import { ToolVisibilitySchema } from "@brains/mcp-service";
 import type { Logger } from "@brains/utils/logger";
-import { z } from "@brains/utils/zod";
 import type { TransportLogger } from "./types";
 import { adaptLogger, createConsoleLogger } from "./types";
+import { withHeaders } from "@brains/utils/http-response";
 
 export interface VerifiedBearerToken {
   subject: string;
@@ -32,8 +34,6 @@ export interface AuthConfig {
 }
 
 export interface StreamableHTTPServerConfig {
-  port?: number | string;
-  host?: string;
   logger?: Logger | TransportLogger;
   auth?: AuthConfig;
 }
@@ -47,10 +47,6 @@ const CORS_HEADERS = {
   "X-Content-Type-Options": "nosniff",
 } as const;
 
-const errorCodeSchema = z.looseObject({
-  code: z.string().optional(),
-});
-
 function requestOrigin(request: Request): string {
   const url = new URL(request.url);
   const forwardedProto = request.headers.get("x-forwarded-proto");
@@ -63,7 +59,8 @@ function requestOrigin(request: Request): string {
 }
 
 /**
- * Stateless MCP HTTP server.
+ * Stateless MCP HTTP handler, mounted on the brain's own web server: it
+ * opens no port of its own.
  *
  * Authentication is resolved for every request before the SDK handler runs.
  * The handler then builds a fresh permission-scoped MCP server from the live
@@ -71,10 +68,7 @@ function requestOrigin(request: Request): string {
  * registry or permission changes.
  */
 export class StreamableHTTPServer {
-  private mcpTransport: IMCPTransport | null = null;
   private mcpHandler: McpHttpHandler | null = null;
-  private server: ReturnType<typeof Bun.serve> | null = null;
-  private boundPort: number | null = null;
   private readonly config: StreamableHTTPServerConfig;
   private readonly logger: TransportLogger;
   private readonly authConfig: AuthConfig;
@@ -93,7 +87,7 @@ export class StreamableHTTPServer {
     ) {
       throw new Error(
         "MCP HTTP transport requires an auth token or bearer token verifier. " +
-          "Set MCP_AUTH_TOKEN, configure OAuth verification, or pass auth: { disabled: true } for local dev.",
+          "Configure OAuth verification, or for local development set MCP_AUTH_TOKEN or pass auth: { disabled: true }.",
       );
     }
   }
@@ -105,16 +99,7 @@ export class StreamableHTTPServer {
   }
 
   private withCors(response: Response): Response {
-    const headers = new Headers(response.headers);
-    for (const [key, value] of Object.entries(CORS_HEADERS)) {
-      headers.set(key, value);
-    }
-
-    return new Response(response.body, {
-      status: response.status,
-      statusText: response.statusText,
-      headers,
-    });
+    return withHeaders(response, CORS_HEADERS);
   }
 
   private createJsonResponse(data: unknown, status = 200): Response {
@@ -191,7 +176,6 @@ export class StreamableHTTPServer {
     const pathname = new URL(request.url).pathname;
 
     if (
-      pathname === "/health" ||
       pathname === "/status" ||
       (pathname === "/mcp" && request.method === "OPTIONS")
     ) {
@@ -239,7 +223,11 @@ export class StreamableHTTPServer {
 
     try {
       const verified = await this.authConfig.verifyBearerToken?.(request);
-      if (!verified) {
+      if (
+        !verified ||
+        typeof verified.subject !== "string" ||
+        !verified.subject.trim()
+      ) {
         this.logger.warn("Authentication failed: Invalid token");
         return this.getAuthErrorResponse(
           "Unauthorized: Invalid token",
@@ -266,6 +254,15 @@ export class StreamableHTTPServer {
         );
       }
 
+      const role = ToolVisibilitySchema.safeParse(verified.permissionLevel);
+      if (!role.success) {
+        this.logger.warn("Authentication failed: Invalid caller permission");
+        return this.getAuthErrorResponse(
+          "Forbidden: Invalid caller permission",
+          403,
+        );
+      }
+
       this.logger.debug("Authentication successful");
       return {
         token: authHeader.substring(7),
@@ -273,7 +270,7 @@ export class StreamableHTTPServer {
         scopes: verified.scope ?? [],
         extra: {
           subject: verified.subject,
-          permissionLevel: verified.permissionLevel,
+          permissionLevel: role.data,
           isAnchor: verified.isAnchor,
           actor: verified.actor,
           displayName: verified.displayName,
@@ -336,14 +333,6 @@ export class StreamableHTTPServer {
     }
     const authInfo = authentication ?? undefined;
 
-    if (url.pathname === "/health") {
-      return this.createJsonResponse({
-        status: "ok",
-        transport: "streamable-http",
-        timestamp: new Date().toISOString(),
-      });
-    }
-
     if (url.pathname === "/status") {
       return this.createJsonResponse({
         status: "ok",
@@ -363,22 +352,16 @@ export class StreamableHTTPServer {
   }
 
   public connectMCPServer(
-    mcpServer: McpServer,
-    mcpTransport?: IMCPTransport,
+    mcpTransport: InterfaceRuntime["mcpTransport"],
   ): void {
-    this.mcpTransport = mcpTransport ?? null;
     this.mcpHandler = createMcpHandler(
       ({ authInfo }) => {
-        // authInfo.extra is an untyped bag off the auth layer; a bad value
-        // here would otherwise widen tool visibility silently.
-        const permissionLevel = ToolVisibilitySchema.safeParse(
-          authInfo?.extra?.["permissionLevel"],
-        );
-        return this.mcpTransport
-          ? this.mcpTransport.createMcpServer(
-              permissionLevel.success ? permissionLevel.data : undefined,
-            )
-          : mcpServer;
+        // Only an explicitly unauthenticated loopback host uses its configured
+        // transport level. Never substitute it for missing SDK auth metadata.
+        const permissionLevel = this.authConfig.disabled
+          ? undefined
+          : ToolVisibilitySchema.parse(authInfo?.extra?.["permissionLevel"]);
+        return mcpTransport.createMcpServer(permissionLevel);
       },
       {
         // Modern auto mode waits for a result or notification before starting
@@ -393,51 +376,9 @@ export class StreamableHTTPServer {
     this.logger.debug("MCP server connected to StreamableHTTP transport");
   }
 
-  public async start(): Promise<void> {
-    if (this.server) {
-      throw new Error("Server is already running");
-    }
-
-    const port = Number(this.config.port ?? 3333);
-    const host = this.config.host ?? "0.0.0.0";
-
-    try {
-      this.server = Bun.serve({
-        port,
-        hostname: host,
-        fetch: (request) => this.handleRequest(request),
-      });
-      this.boundPort = this.server.port ?? port;
-      this.logger.info(
-        `StreamableHTTP server listening on http://${host}:${this.boundPort}/mcp`,
-      );
-    } catch (error) {
-      const parsedError = errorCodeSchema.safeParse(error);
-      if (parsedError.success && parsedError.data.code === "EADDRINUSE") {
-        this.logger.error(`Port ${port} is already in use`);
-      }
-      throw error;
-    }
-  }
-
   public async stop(): Promise<void> {
     await this.mcpHandler?.close();
     this.mcpHandler = null;
-    this.mcpTransport = null;
-
-    if (this.server) {
-      await this.server.stop();
-      this.logger.info("StreamableHTTP server stopped");
-      this.server = null;
-      this.boundPort = null;
-    }
-  }
-
-  public getPort(): number {
-    if (this.boundPort === null) {
-      throw new Error("Server is not running");
-    }
-    return this.boundPort;
   }
 
   public getApp(): { fetch: (request: Request) => Promise<Response> } {
@@ -445,10 +386,6 @@ export class StreamableHTTPServer {
       fetch: (request: Request): Promise<Response> =>
         this.handleRequest(request),
     };
-  }
-
-  public isRunning(): boolean {
-    return this.server !== null;
   }
 }
 

@@ -7,7 +7,12 @@ import { createSilentLogger, waitUntil } from "@brains/test-utils";
 import { deferred } from "@brains/utils/deferred";
 import type { Logger } from "@brains/utils/logger";
 import { z } from "@brains/utils/zod";
-import { OperationContext } from "@brains/operation-context";
+import {
+  notePeerContent,
+  OperationContext,
+  peerContentRead,
+  trackPeerContent,
+} from "@brains/operation-context";
 
 /** What the predicate below reads off a message it is asked to filter. */
 const prioritizedPayloadSchema = z.looseObject({
@@ -21,6 +26,29 @@ describe("MessageBus", () => {
   beforeEach(() => {
     logger = createSilentLogger();
     messageBus = MessageBus.createFresh(logger);
+  });
+
+  it("works for whoever asks, and on its own account for whoever only hears", async () => {
+    const heard: string[][] = [];
+    messageBus.subscribe("test:content", () => {
+      heard.push(peerContentRead());
+      notePeerContent(["second.example"]);
+      return { success: true };
+    });
+    const send = (broadcast: boolean): Promise<string[]> =>
+      trackPeerContent(async () => {
+        await messageBus.send({
+          type: "test:content",
+          payload: {},
+          sender: "test",
+          broadcast,
+        });
+        return peerContentRead();
+      }, ["first.example"]);
+
+    expect(await send(true)).toEqual(["first.example"]);
+    expect(await send(false)).toEqual(["first.example", "second.example"]);
+    expect(heard).toEqual([[], ["first.example"]]);
   });
 
   describe("peer events", () => {
@@ -301,7 +329,7 @@ describe("MessageBus", () => {
       const handler = mock(() => ({ success: true }));
       const predicate = mock(() => true);
       messageBus.subscribe("test.invalid", handler, { predicate });
-      expect(
+      await expect(
         messageBus[method]({
           type: "test.invalid",
           payload: {},
@@ -324,6 +352,20 @@ describe("MessageBus", () => {
   });
 
   describe("message sending", () => {
+    it("hands back a reply's data unchecked, for the caller to parse", async () => {
+      messageBus.subscribe("test.reply", () => ({ success: true, data: 7 }));
+
+      // @ts-expect-error a raw send names no reply type: a reply the caller
+      // relies on comes through a bus contract, whose schema checks it.
+      const response = await messageBus.send<unknown, number>({
+        type: "test.reply",
+        payload: {},
+        sender: "test",
+      });
+
+      expect(response).toEqual({ success: true, data: 7 });
+    });
+
     it("carries and restores causal provenance around message handlers", async () => {
       const operationContext = OperationContext.createFresh();
       messageBus = MessageBus.createFresh(logger, operationContext);

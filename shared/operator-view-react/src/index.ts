@@ -3,6 +3,7 @@ export {
   OperatorSegmentedGroup,
   OperatorSegmentedButton,
 } from "./operator-segmented";
+export { OperatorQuerySwitch } from "./operator-ranked";
 export {
   OperatorTabStrip,
   OperatorTabButton,
@@ -59,6 +60,8 @@ export {
   OperatorMapLegend,
   OperatorMapLegendItem,
   OperatorMapLegendNote,
+  OperatorMapList,
+  type OperatorMapListEntry,
 } from "./operator-map-details";
 export {
   OperatorMapFrame,
@@ -102,6 +105,7 @@ export type {
   OperatorDisclosureProps,
   OperatorTabsProps,
   OperatorViewComponents,
+  OperatorOpenDetail,
   OperatorViewQuery,
 } from "./operator-view-host";
 export { OperatorActionButton } from "./operator-view-actions";

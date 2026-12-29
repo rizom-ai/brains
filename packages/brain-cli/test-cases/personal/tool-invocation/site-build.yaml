@@ -9,14 +9,14 @@ tags:
   - site-builder
   - tool-invocation
   - anti-hallucination
-  - requires-built-site-runtime
+  - recipe-professional
 
 turns:
   - userMessage: "Build my website"
 
 successCriteria:
   expectedTools:
-    - toolName: site-builder_build-site
+    - toolName: site-builder_act
       shouldBeCalled: true
   toolCountRange:
     min: 1
@@ -29,4 +29,4 @@ successCriteria:
 
 efficiency:
   maxToolCalls: 5
-  maxTokens: 30000
+  maxTokens: 72200

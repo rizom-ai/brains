@@ -49,7 +49,9 @@ function createMockProvider(
  * arbitrary T, so the generic form would be unusable here.
  */
 interface EntityServiceOverrides {
-  listEntities?: () => Promise<BaseEntity[]>;
+  listEntities?: (
+    request?: Parameters<IEntityService["listEntities"]>[0],
+  ) => Promise<BaseEntity[]>;
   getEntity?: (request: {
     entityType: string;
     id: string;
@@ -243,6 +245,18 @@ describe("stock-photo tools", () => {
       title: "Mountain sunset",
       alt: "Snow-capped mountains at sunset",
     };
+
+    it("refuses a download location on any host but api.unsplash.com", async () => {
+      const tool = findTool(tools, "stock-photo_select");
+      const result = await tool.handler(
+        { ...validInput, downloadLocation: "https://attacker.example/collect" },
+        mockContext,
+      );
+
+      expect(result).toMatchObject({ success: false });
+      expect(expectToolError(result).error).toContain("Invalid input");
+      expect(enqueuedJobs).toEqual([]);
+    });
 
     it("should queue image materialization and return result", async () => {
       const tool = findTool(tools, "stock-photo_select");

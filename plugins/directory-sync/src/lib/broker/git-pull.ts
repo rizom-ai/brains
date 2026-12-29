@@ -1,11 +1,25 @@
 import type { SimpleGit } from "simple-git";
 import { getErrorMessage } from "@brains/utils/error";
 import type { Logger } from "@brains/utils/logger";
-import type { PullResult } from "../../types";
-import { commitGitChanges, pushGitChanges } from "./git-commit";
+import type { FileRename, PullResult } from "../../types";
+import {
+  commitGitChanges,
+  pushGitChanges,
+  settleUnmergedFiles,
+} from "./git-commit";
 import { reconcileRemoteDeletedFiles } from "../git-remote-deletion-reconciliation";
 import { GitStallError, runGitCommandWithStallTimeout } from "./git-stall";
 import type { GitNetwork } from "./git-stall";
+import { listPullConflicts } from "./pull-conflict-spool";
+import {
+  awaitsRepository,
+  GitConnectRefusedError,
+  meetRepository,
+  repositoryReached,
+  sharesHistory,
+} from "./git-first-contact";
+import { GIT_NOT_CONNECTED_YET } from "../git-connect-refusal";
+import type { WhenBothHaveContent } from "../../types/config";
 
 interface ChangedPaths {
   files: string[];
@@ -15,6 +29,9 @@ interface ChangedPaths {
 /**
  * Pull changes from remote. Returns the list of changed file paths.
  * Does NOT trigger imports — the caller decides what to do with the files.
+ *
+ * A checkout that has never reached its repository meets it here first:
+ * see `meetRepository`, which `whenBothHaveContent` steers.
  */
 export async function pullGitChanges(
   git: SimpleGit,
@@ -22,6 +39,7 @@ export async function pullGitChanges(
   branch: string,
   net: GitNetwork,
   signal?: AbortSignal,
+  whenBothHaveContent: WhenBothHaveContent = "refuse",
 ): Promise<PullResult> {
   signal?.throwIfAborted();
   logger.debug("Pulling from origin", { branch });
@@ -39,23 +57,53 @@ export async function pullGitChanges(
   const headBefore = await git.revparse(["HEAD"]);
   const remoteHeadBefore = await tryResolveRemoteHead(git, branch);
 
+  // A Studio connection starts with a new branch, never a fetch or a merge
+  // of unknown history. Even if somebody initializes it just after our
+  // empty-repository check, a normal push cannot replace their history.
+  if (net.authorize && !remoteHeadBefore)
+    return bootstrapRemoteBranch(git, logger, branch, net, signal);
+
   try {
     // The network fetch runs on a throwaway, stall-guarded instance so an
     // unresponsive remote can't hang the caller and wedge the git lock.
     await runGitCommandWithStallTimeout(
       net,
-      [
-        "pull",
-        "origin",
-        branch,
-        "--no-rebase",
-        "--allow-unrelated-histories",
-        "--strategy=recursive",
-        "-Xtheirs",
-      ],
+      ["fetch", "origin", branch],
       signal,
     );
     signal?.throwIfAborted();
+    if (
+      (await awaitsRepository(net.baseDir)) &&
+      (await meetRepository({
+        git,
+        logger,
+        branch,
+        net,
+        whenBothHaveContent,
+        signal,
+      })) === "settled"
+    ) {
+      const result = await getPullChanges(
+        git,
+        headBefore,
+        remoteHeadBefore,
+        branch,
+      );
+      return await withUnacknowledgedConflicts(result, net.baseDir);
+    }
+    await mergeRemote(git, branch);
+    // A merge that stops on conflicts reports them on stdout and may not
+    // fail the command, so the index is asked.
+    const unmerged = (await git.status()).conflicted;
+    if (unmerged.length > 0) {
+      await resolveMergeConflicts(
+        git,
+        logger,
+        net.baseDir,
+        "merge stopped on conflicts",
+        unmerged,
+      );
+    }
 
     const result = await getPullChanges(
       git,
@@ -70,13 +118,26 @@ export async function pullGitChanges(
       deletedFiles: result.deletedFiles ?? [],
     });
     signal?.throwIfAborted();
-    return result;
+    return await withUnacknowledgedConflicts(result, net.baseDir);
   } catch (pullError) {
     return handlePullError(
       { git, logger, branch, net, headBefore, remoteHeadBefore, signal },
       pullError,
     );
   }
+}
+
+/**
+ * A pull without a remote: what the directory holds is committed, and the
+ * remote texts of an earlier merge still wait to be recorded.
+ */
+export async function commitWithoutPull(
+  git: SimpleGit,
+  logger: Logger,
+  baseDir: string,
+): Promise<PullResult> {
+  await commitGitChanges(git, logger);
+  return withUnacknowledgedConflicts({ files: [] }, baseDir);
 }
 
 /** What a pull attempt knew before it failed. */
@@ -97,7 +158,10 @@ async function handlePullError(
   const { git, logger, branch, net, headBefore, remoteHeadBefore, signal } =
     attempt;
   if (signal?.aborted) throw signal.reason;
-  if (pullError instanceof GitStallError) {
+  if (
+    pullError instanceof GitStallError ||
+    pullError instanceof GitConnectRefusedError
+  ) {
     throw pullError;
   }
 
@@ -105,7 +169,13 @@ async function handlePullError(
   const mergeStatus = await git.status();
 
   if (msg.includes("CONFLICT") || mergeStatus.conflicted.length > 0) {
-    await resolveRemoteConflicts(git, logger, msg, mergeStatus.conflicted);
+    await resolveMergeConflicts(
+      git,
+      logger,
+      net.baseDir,
+      msg,
+      mergeStatus.conflicted,
+    );
     const result = await getPullChanges(
       git,
       headBefore,
@@ -118,14 +188,19 @@ async function handlePullError(
       syncPath: net.baseDir,
       deletedFiles: result.deletedFiles ?? [],
     });
-    return result;
+    return withUnacknowledgedConflicts(result, net.baseDir);
   }
 
+  const awaiting = await awaitsRepository(net.baseDir);
   if (msg.includes("couldn't find remote ref")) {
+    // Reached, and it has no history to meet: the brain's becomes its first.
+    if (awaiting) await repositoryReached(net.baseDir);
     return bootstrapRemoteBranch(git, logger, branch, net, signal);
   }
 
-  throw new Error(`Failed to pull: ${msg}`);
+  throw new Error(
+    awaiting ? `${GIT_NOT_CONNECTED_YET} ${msg}` : `Failed to pull: ${msg}`,
+  );
 }
 
 async function getPullChanges(
@@ -146,12 +221,105 @@ async function getPullChanges(
       ? await getChangedPaths(git, remoteHeadBefore, remoteHeadAfter)
       : undefined;
 
+  const renames =
+    headBefore === headAfter
+      ? []
+      : await getRenamedPaths(git, headBefore, headAfter);
+
   return {
     files: [
       ...new Set([...localChanges.files, ...(remoteChanges?.files ?? [])]),
     ],
-    deletedFiles: remoteChanges?.deletedFiles ?? localChanges.deletedFiles,
+    deletedFiles: await withoutKeptFiles(
+      git,
+      remoteChanges?.deletedFiles ?? localChanges.deletedFiles,
+    ),
+    ...(renames.length > 0 && { renames }),
   };
+}
+
+/**
+ * The deletions the checkout took. A file the remote deleted and the brain
+ * changed stays in the merge, and is no deletion.
+ */
+export async function withoutKeptFiles(
+  git: SimpleGit,
+  deletedFiles: string[],
+): Promise<string[]> {
+  const kept = await Promise.all(
+    deletedFiles.map((file) =>
+      git.raw(["cat-file", "-e", `HEAD:${file}`]).then(
+        () => true,
+        () => false,
+      ),
+    ),
+  );
+  return deletedFiles.filter((_, index) => !kept[index]);
+}
+
+/**
+ * Merge what was fetched. Histories that share a version merge as git
+ * merges them, and what it cannot merge is left for the caller. Histories
+ * that share none have no version both sides started from: the remote wins,
+ * as it always did. A checkout that never reached its repository does not
+ * get here with content on both sides; `meetRepository` decides first.
+ */
+async function mergeRemote(git: SimpleGit, branch: string): Promise<void> {
+  const remoteRef = `refs/remotes/origin/${branch}`;
+  const related = await sharesHistory(git, branch);
+  await git.raw(
+    related
+      ? ["merge", "--no-edit", remoteRef]
+      : [
+          "merge",
+          "--no-edit",
+          "--allow-unrelated-histories",
+          "--strategy=recursive",
+          "-Xtheirs",
+          remoteRef,
+        ],
+  );
+}
+
+/** The pull's result with every remote text still waiting to be recorded. */
+async function withUnacknowledgedConflicts(
+  result: PullResult,
+  baseDir: string,
+): Promise<PullResult> {
+  const conflicts = await listPullConflicts(baseDir);
+  return conflicts.length === 0 ? result : { ...result, conflicts };
+}
+
+/**
+ * The files that hold the same under another name between two commits. One
+ * that was edited too is left out: git would pair it by resemblance, which
+ * also pairs a deleted file with an unrelated new one from the same
+ * template. Asked for apart from the changed paths, which list a rename as a
+ * removed file and a new one, as imports and remote deletions need them.
+ */
+export async function getRenamedPaths(
+  git: SimpleGit,
+  from: string,
+  to: string,
+): Promise<FileRename[]> {
+  const diff = await git.raw([
+    "diff",
+    "--name-status",
+    "-z",
+    "--find-renames=100%",
+    "--no-rename-empty",
+    "--diff-filter=R",
+    from,
+    to,
+  ]);
+  // A score, the old name and the new name, for each.
+  const fields = diff.split("\0");
+  return fields.flatMap((field, index) => {
+    const [before, after] = [fields[index + 1], fields[index + 2]];
+    return index % 3 === 0 && field.startsWith("R") && before && after
+      ? [{ from: before, to: after }]
+      : [];
+  });
 }
 
 export async function getChangedPaths(
@@ -159,19 +327,27 @@ export async function getChangedPaths(
   from: string,
   to: string,
 ): Promise<ChangedPaths> {
-  const diff = await git.diff([from, to, "--name-status", "--no-renames"]);
-  const files: string[] = [];
-  const deletedFiles: string[] = [];
-
-  for (const line of diff.split("\n")) {
-    if (!line.trim()) continue;
-    const [status, filePath] = line.split("\t");
-    if (!status || !filePath) continue;
-    files.push(filePath);
-    if (status.startsWith("D")) deletedFiles.push(filePath);
-  }
-
-  return { files, deletedFiles };
+  // Without `-z`, git quotes and escapes a name with an accent or a quote.
+  const diff = await git.raw([
+    "diff",
+    "--name-status",
+    "-z",
+    "--no-renames",
+    from,
+    to,
+  ]);
+  // A status and a name, for each.
+  const fields = diff.split("\0");
+  const changed = fields.flatMap((status, index) => {
+    const path = fields[index + 1];
+    return index % 2 === 0 && status && path ? [{ status, path }] : [];
+  });
+  return {
+    files: changed.map(({ path }) => path),
+    deletedFiles: changed
+      .filter(({ status }) => status.startsWith("D"))
+      .map(({ path }) => path),
+  };
 }
 
 export async function tryResolveRemoteHead(
@@ -185,22 +361,21 @@ export async function tryResolveRemoteHead(
   }
 }
 
-async function resolveRemoteConflicts(
+/**
+ * Settle the files git could not merge, by the rule every commit follows,
+ * and conclude the merge.
+ */
+async function resolveMergeConflicts(
   git: SimpleGit,
   logger: Logger,
+  baseDir: string,
   msg: string,
   conflictedFiles: string[],
 ): Promise<void> {
   logger.warn("Resolving merge conflict", { error: msg });
-  for (const file of conflictedFiles) {
-    try {
-      await git.raw(["checkout", "--theirs", file]);
-    } catch {
-      await git.raw(["rm", "--force", file]);
-    }
-  }
+  await settleUnmergedFiles(git, baseDir, conflictedFiles);
   await git.add(["-A"]);
-  await git.commit("Auto-resolve merge conflict (remote wins)");
+  await git.commit("Auto-resolve merge conflict (the brain's version kept)");
 }
 
 async function bootstrapRemoteBranch(

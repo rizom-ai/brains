@@ -15,282 +15,12 @@ import {
   type ReactNode,
 } from "react";
 import { Button } from "./controls";
+import { interactiveStyles as styles } from "./interactive.styles";
 
 function classes(...values: Array<string | undefined>): string | undefined {
   const value = values.filter(Boolean).join(" ");
   return value || undefined;
 }
-
-const styles = stylex.create({
-  overlay: {
-    backgroundColor:
-      "color-mix(in srgb, var(--console-bg-deep) 68%, transparent)",
-    backdropFilter: "blur(4px)",
-    inset: 0,
-    position: "fixed",
-    zIndex: 1000,
-  },
-  dialog: {
-    backgroundColor: "var(--console-card)",
-    borderColor: "var(--console-rule-strong)",
-    borderRadius: "14px",
-    borderStyle: "solid",
-    borderWidth: "1px",
-    boxShadow:
-      "0 32px 80px -28px color-mix(in srgb, var(--console-bg-deep) 72%, transparent)",
-    color: "var(--console-text)",
-    overflowWrap: "anywhere",
-    display: "grid",
-    gap: "16px",
-    left: "50%",
-    maxHeight: "min(84dvh, 720px)",
-    maxWidth: "calc(100vw - 32px)",
-    outline: "none",
-    overflowY: "auto",
-    padding: "24px",
-    position: "fixed",
-    top: "50%",
-    transform: "translate(-50%, -50%)",
-    width: "min(520px, calc(100vw - 32px))",
-    zIndex: 1001,
-    "@media (max-width: 640px)": {
-      borderBottomLeftRadius: 0,
-      borderBottomRightRadius: 0,
-      bottom: 0,
-      gap: "14px",
-      left: 0,
-      maxHeight: "min(88dvh, 760px)",
-      maxWidth: "none",
-      paddingBlockEnd: "calc(20px + env(safe-area-inset-bottom))",
-      paddingInline: "18px",
-      top: "auto",
-      transform: "none",
-      width: "100%",
-    },
-  },
-  dialogTitle: {
-    color: "var(--console-text)",
-    fontFamily: "var(--console-display)",
-    fontSize: "22px",
-    fontWeight: 500,
-    lineHeight: 1.15,
-    margin: 0,
-  },
-  dialogDescription: {
-    color: "var(--console-text-dim)",
-    fontSize: "14px",
-    lineHeight: 1.55,
-    margin: 0,
-  },
-  dialogHeader: {
-    display: "grid",
-    gap: "7px",
-    paddingInlineEnd: "32px",
-    "@media (max-width: 640px)": { paddingInlineEnd: "44px" },
-  },
-  dialogFooter: {
-    display: "flex",
-    gap: "10px",
-    justifyContent: "flex-end",
-    "@media (max-width: 640px)": {
-      display: "grid",
-      gridTemplateColumns: "1fr 1fr",
-    },
-  },
-  close: {
-    alignItems: "center",
-    appearance: "none",
-    backgroundColor: "transparent",
-    borderColor: "transparent",
-    borderRadius: "7px",
-    borderStyle: "solid",
-    borderWidth: "1px",
-    color: "var(--console-text-muted)",
-    cursor: "pointer",
-    display: "inline-flex",
-    fontFamily: "var(--console-mono)",
-    fontSize: "18px",
-    height: "32px",
-    justifyContent: "center",
-    outline: "none",
-    position: "absolute",
-    right: "14px",
-    top: "14px",
-    width: "32px",
-    "@media (max-width: 640px)": { width: "44px", height: "44px" },
-    ":hover": {
-      backgroundColor: "var(--console-rule)",
-      color: "var(--console-text)",
-    },
-    ":focus-visible": {
-      borderColor: "var(--console-accent)",
-      boxShadow:
-        "0 0 0 3px color-mix(in srgb, var(--console-accent) 20%, transparent)",
-    },
-  },
-  mark: {
-    alignItems: "center",
-    backgroundColor: "color-mix(in srgb, var(--console-err) 12%, transparent)",
-    borderRadius: "50%",
-    color: "var(--console-err)",
-    display: "inline-flex",
-    fontFamily: "var(--console-mono)",
-    fontSize: "18px",
-    height: "36px",
-    justifyContent: "center",
-    width: "36px",
-  },
-  disclosureTrigger: { justifySelf: "start" },
-  tabsList: {
-    borderBottomColor: "var(--console-rule-strong)",
-    borderBottomStyle: "solid",
-    borderBottomWidth: "1px",
-    display: "flex",
-    gap: "4px",
-    overflowX: "auto",
-  },
-  tabsTrigger: {
-    appearance: "none",
-    backgroundColor: "transparent",
-    borderColor: "transparent",
-    borderStyle: "solid",
-    borderWidth: 0,
-    borderBottomWidth: "2px",
-    color: "var(--console-text-muted)",
-    cursor: "pointer",
-    fontFamily: "var(--console-ui)",
-    fontSize: "13px",
-    fontWeight: 600,
-    minHeight: "40px",
-    outline: "none",
-    paddingInline: "12px",
-    whiteSpace: "nowrap",
-    ":hover": { color: "var(--console-text)" },
-    ":focus-visible": {
-      boxShadow:
-        "inset 0 0 0 2px color-mix(in srgb, var(--console-accent) 35%, transparent)",
-    },
-    ":is([data-state='active'])": {
-      borderBottomColor: "var(--console-accent)",
-      color: "var(--console-text)",
-    },
-  },
-  tabsPanel: { outline: "none", paddingBlockStart: "16px" },
-  popup: {
-    backgroundColor: "var(--console-card)",
-    borderColor: "var(--console-rule-strong)",
-    borderRadius: "9px",
-    borderStyle: "solid",
-    borderWidth: "1px",
-    boxShadow:
-      "0 18px 48px -22px color-mix(in srgb, var(--console-bg-deep) 76%, transparent)",
-    color: "var(--console-text)",
-    maxHeight: "var(--radix-dropdown-menu-content-available-height, 320px)",
-    minWidth: "180px",
-    overflowY: "auto",
-    padding: "5px",
-    zIndex: 1100,
-  },
-  menuItem: {
-    alignItems: "center",
-    borderRadius: "6px",
-    color: "var(--console-text-dim)",
-    cursor: "default",
-    display: "flex",
-    fontFamily: "var(--console-ui)",
-    fontSize: "13px",
-    gap: "8px",
-    minHeight: "34px",
-    outline: "none",
-    paddingBlock: "7px",
-    paddingInline: "9px",
-    position: "relative",
-    userSelect: "none",
-    ":focus": {
-      backgroundColor: "var(--console-rule)",
-      color: "var(--console-text)",
-    },
-    ":is([data-disabled])": { opacity: 0.45, pointerEvents: "none" },
-  },
-  menuDanger: {
-    color: "var(--console-err)",
-    ":focus": {
-      backgroundColor:
-        "color-mix(in srgb, var(--console-err) 11%, transparent)",
-      color: "var(--console-err)",
-    },
-  },
-  menuInset: { paddingInlineStart: "30px" },
-  menuLabel: {
-    color: "var(--console-text-muted)",
-    fontFamily: "var(--console-mono)",
-    fontSize: "10px",
-    letterSpacing: "0.1em",
-    paddingBlock: "7px 5px",
-    paddingInline: "9px",
-    textTransform: "uppercase",
-  },
-  menuSeparator: {
-    backgroundColor: "var(--console-rule)",
-    height: "1px",
-    marginBlock: "4px",
-  },
-  menuIndicator: {
-    alignItems: "center",
-    display: "flex",
-    justifyContent: "center",
-    left: "9px",
-    position: "absolute",
-    width: "14px",
-  },
-  menuShortcut: {
-    color: "var(--console-text-muted)",
-    fontFamily: "var(--console-mono)",
-    fontSize: "10px",
-    marginInlineStart: "auto",
-  },
-  selectTrigger: {
-    alignItems: "center",
-    appearance: "none",
-    backgroundColor: "var(--console-card)",
-    borderColor: "var(--console-rule-strong)",
-    borderRadius: "7px",
-    borderStyle: "solid",
-    borderWidth: "1px",
-    color: "var(--console-text)",
-    cursor: "pointer",
-    display: "inline-flex",
-    fontFamily: "var(--console-ui)",
-    fontSize: "16px",
-    gap: "8px",
-    justifyContent: "space-between",
-    minHeight: "40px",
-    minWidth: "160px",
-    outline: "none",
-    paddingInline: "11px",
-    ":focus-visible": {
-      borderColor: "var(--console-accent)",
-      boxShadow:
-        "0 0 0 3px color-mix(in srgb, var(--console-accent) 18%, transparent)",
-    },
-    ":is([data-placeholder])": { color: "var(--console-text-muted)" },
-    ":disabled": { cursor: "not-allowed", opacity: 0.5 },
-  },
-  selectSm: { fontSize: "13px", minHeight: "34px" },
-  selectContent: {
-    maxHeight: "var(--radix-select-content-available-height, 320px)",
-    minWidth: "var(--radix-select-trigger-width, 180px)",
-  },
-  selectViewport: { padding: "5px" },
-  selectItem: { paddingInlineEnd: "30px" },
-  scrollButton: {
-    alignItems: "center",
-    color: "var(--console-text-muted)",
-    display: "flex",
-    height: "28px",
-    justifyContent: "center",
-  },
-});
 
 export function Dialog(
   props: ComponentProps<typeof DialogPrimitive.Root>,
@@ -331,18 +61,25 @@ export function DialogOverlay({
 
 export function DialogContent({
   className,
+  fullScreen,
   children,
   showCloseButton = true,
   ...props
 }: ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean | undefined;
+  /** Fill the viewport instead of floating or docking to its bottom. */
+  fullScreen?: boolean | undefined;
 }): ReactElement {
   return (
     <DialogPortal>
       <DialogOverlay />
       <DialogPrimitive.Content
         data-slot="dialog-content"
-        className={classes(stylex.props(styles.dialog).className, className)}
+        className={classes(
+          stylex.props(fullScreen ? styles.fullScreen : styles.dialog)
+            .className,
+          className,
+        )}
         {...props}
       >
         {children}
@@ -438,11 +175,14 @@ export interface ConfirmDialogProps {
   titleId: string;
   children: ReactNode;
   cancelLabel: string;
-  confirmLabel: string;
+  /** Null retires a spent confirmation, leaving only the return action. */
+  confirmLabel: string | null;
   pending?: boolean | undefined;
   sectionClassName?: string | undefined;
   confirmVariant?: "primary" | "danger" | undefined;
   confirmClassName?: string | undefined;
+  /** Shared sizing for the two actions, regardless of their variants. */
+  actionStyle?: stylex.StyleXStyles;
   /** The caller owns outside-dismiss policy; pending confirmations cannot dismiss. */
   dismissOnOutside?: boolean | undefined;
   onCancel: () => void;
@@ -504,19 +244,27 @@ export function ConfirmDialog(props: ConfirmDialogProps): ReactElement {
           </AlertDialogPrimitive.Description>
           <div className={stylex.props(styles.dialogFooter).className}>
             <AlertDialogPrimitive.Cancel asChild>
-              <Button type="button" variant="outline" disabled={pending}>
+              <Button
+                type="button"
+                variant="outline"
+                xstyle={props.actionStyle}
+                disabled={pending}
+              >
                 {props.cancelLabel}
               </Button>
             </AlertDialogPrimitive.Cancel>
-            <Button
-              type="button"
-              variant={props.confirmVariant ?? "primary"}
-              className={props.confirmClassName}
-              disabled={pending}
-              onClick={props.onConfirm}
-            >
-              {props.confirmLabel}
-            </Button>
+            {props.confirmLabel !== null && (
+              <Button
+                type="button"
+                variant={props.confirmVariant ?? "primary"}
+                className={props.confirmClassName}
+                xstyle={props.actionStyle}
+                disabled={pending}
+                onClick={props.onConfirm}
+              >
+                {props.confirmLabel}
+              </Button>
+            )}
           </div>
         </AlertDialogPrimitive.Content>
       </Surface>
@@ -528,11 +276,19 @@ export function DisclosureSheet(props: {
   title: string;
   triggerLabel: ReactNode;
   triggerVariant?: "outline" | "link" | "primary" | undefined;
+  defaultOpen?: boolean | undefined;
+  /** Open or not as the caller says, who then follows `onOpenChange`. */
+  open?: boolean | undefined;
+  onOpenChange?: ((open: boolean) => void) | undefined;
   children: ReactNode;
   className?: string | undefined;
 }): ReactElement {
   return (
-    <Dialog>
+    <Dialog
+      {...(props.open !== undefined ? { open: props.open } : {})}
+      {...(props.defaultOpen ? { defaultOpen: true } : {})}
+      {...(props.onOpenChange ? { onOpenChange: props.onOpenChange } : {})}
+    >
       <DialogTrigger asChild>
         <Button
           type="button"

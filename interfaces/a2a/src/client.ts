@@ -1,14 +1,30 @@
 import { z } from "@brains/utils/zod";
-import type {
-  ContentVisibility,
-  Tool,
-  ToolResponse,
-  ParsedAgentCard,
-} from "@brains/plugins";
-import { internalFullScope, parseAgentCard } from "@brains/plugins";
+import type { UserPermissionLevel } from "@brains/sdk/interfaces";
+import {
+  type ContentVisibility,
+  type Tool,
+  type ToolResponse,
+  createConfirmationGate,
+  fetchVerifiedAgentCard,
+  isEndpointRefusal,
+  notePeerContent,
+  permissionToVisibilityScope,
+} from "@brains/sdk/internal/interface-runtime";
 import { runWithInterruptibleTimeout } from "./client-lifecycle";
 import { getErrorMessage } from "@brains/utils/error";
-import { SourceCitationSchema, type SourceCitation } from "@brains/contracts";
+import {
+  createPinnedPublicFetch,
+  UnsafePublicResourceError,
+  type ResolveHostname,
+  type GuardedFetch,
+} from "@brains/utils/safe-public-fetch";
+import {
+  SourceCitationSchema,
+  a2aPeerAnswerSchema,
+  addressedPeerSource,
+  type SourceCitation,
+} from "@brains/contracts";
+import { guestInterfaceType } from "@brains/contracts/chat";
 import { SOURCES_ARTIFACT_NAME } from "./task-manager";
 
 interface A2ASuccess {
@@ -214,7 +230,7 @@ const a2aCallInputSchema = {
   agent: z
     .string()
     .describe(
-      "Exact domain-like agent target or saved local agent id such as yeehaa.io, docs.rizom.ai, or save-it-regression.example. If the user provides an HTTPS URL, pass only its hostname as the agent id (for https://docs.rizom.ai/a2a, pass docs.rizom.ai). Any bare string with a dot and no slash/protocol is domain-like, including .example test domains. The tool verifies unsaved exact domains with an Agent Card before contact and never auto-saves. Never pass a full URL, display name like Brain, or non-HTTPS URL.",
+      "Exact domain-like agent target, saved local agent id, or the name of a saved contact as the user calls it, such as partner-brain.example, save-it-regression.example, or Yeehaa. If the user provides an HTTPS URL, pass only its hostname as the agent id (for https://docs.example/a2a, pass docs.example). Any bare string with a dot and no slash/protocol is domain-like, including .example test domains. The tool verifies unsaved exact domains with an Agent Card before contact and never auto-saves. Never pass a full URL, a brain's display name like Brain, or a non-HTTPS URL.",
     ),
   message: z.string().describe("Message to send to the remote agent"),
 };
@@ -227,6 +243,40 @@ const a2aCallInputParserSchema = z.object({
 type NormalizedAgentTarget =
   | { ok: true; agentId: string; sourceUrl?: string | undefined }
   | { ok: false; error: string };
+
+/**
+ * The saved agent a person names by its contact name, such as "Yeehaa", or
+ * a question when two share it. A brain's display name, such as "Brain", is
+ * shared by many agents and names none.
+ */
+interface SavedAgent {
+  id: string;
+  content: string;
+  metadata: Record<string, unknown>;
+}
+
+async function savedAgentNamed(
+  entityService: NonNullable<A2AClientDeps["entityService"]>,
+  name: string,
+  visibilityScope: ReturnType<typeof permissionToVisibilityScope>,
+): Promise<SavedAgent | string | undefined> {
+  // A directory that cannot be listed names no contact.
+  if (!entityService.listEntities) return undefined;
+  const wanted = name.trim().toLowerCase();
+  const agents = await entityService.listEntities({
+    entityType: "agent",
+    options: { limit: 500, filter: { visibilityScope } },
+  });
+  const named = agents.filter(
+    (agent) =>
+      typeof agent.metadata["name"] === "string" &&
+      agent.metadata["name"].trim().toLowerCase() === wanted,
+  );
+  const [only, ...others] = named;
+  if (others.length > 0)
+    return `More than one saved agent is called "${name.trim()}": ${named.map((agent) => agent.id).join(", ")}. Give its id.`;
+  return only;
+}
 
 function normalizeAgentTarget(agent: string): NormalizedAgentTarget {
   const trimmed = agent.trim();
@@ -267,65 +317,13 @@ function isExactDomainLikeAgentId(agentId: string): boolean {
 }
 
 /**
- * Validate a remote-supplied Agent Card endpoint URL before contacting it.
- * The card is fetched from https://<agentId>, so the endpoint must stay on
- * that host over HTTPS — anything else is an SSRF vector.
- */
-function validateCardEndpoint(
-  cardUrl: string,
-  agentId: string,
-): { ok: true } | { ok: false; error: string } {
-  let url: URL;
-  try {
-    url = new URL(cardUrl);
-  } catch {
-    return {
-      ok: false,
-      error: `Agent Card for ${agentId} has an invalid endpoint URL.`,
-    };
-  }
-  if (url.protocol !== "https:" || url.hostname.toLowerCase() !== agentId) {
-    return {
-      ok: false,
-      error: `Agent Card for ${agentId} has an untrusted endpoint URL (${cardUrl}). The endpoint must be https:// on ${agentId}.`,
-    };
-  }
-  return { ok: true };
-}
-
-async function fetchAgentCard(
-  agentUrl: string,
-  fetchFn: FetchFn,
-  requestTimeoutMs: number,
-  signal?: AbortSignal,
-): Promise<ParsedAgentCard | null> {
-  const cardUrl = agentUrl.replace(/\/$/, "") + "/.well-known/agent-card.json";
-  try {
-    const response = await fetchWithTimeout(
-      fetchFn,
-      cardUrl,
-      {},
-      requestTimeoutMs,
-      signal,
-    );
-    if (!response.ok) return null;
-    const data: unknown = await response.json();
-    signal?.throwIfAborted();
-    return parseAgentCard(data);
-  } catch {
-    if (signal?.aborted) throw signal.reason;
-    return null;
-  }
-}
-
-/**
  * Send a message via message/stream (SSE) and wait for the final result.
  * Reads the SSE stream until a terminal status-update event arrives.
  */
 async function sendMessage(
   endpointUrl: string,
   message: string,
-  fetchFn: FetchFn,
+  fetchFn: GuardedFetch,
   requestSigner: A2ARequestSigner | undefined,
   options: Required<A2ANetworkOptions>,
   signal?: AbortSignal,
@@ -371,6 +369,10 @@ async function sendMessage(
           method: "POST",
           headers,
           body,
+          // The card's host was checked public; a redirect could point
+          // anywhere. It comes back as an answer, refused below as any
+          // other non-success status, and is never followed or retried.
+          redirect: "manual",
         },
         options.requestTimeoutMs,
         signal,
@@ -477,21 +479,27 @@ async function readStreamToCompletion(
 
       const state = status?.state ?? "unknown";
       const responseParts = status?.message?.parts ?? [];
-      const responseText =
-        responseParts
-          .filter(
-            (p): p is { kind: "text"; text: string } =>
-              p.kind === "text" && typeof p.text === "string",
-          )
-          .map((p) => p.text)
-          .join("\n") || "No response text";
+      const responseText = responseParts
+        .filter(
+          (p): p is { kind: "text"; text: string } =>
+            p.kind === "text" && typeof p.text === "string",
+        )
+        .map((p) => p.text)
+        .join("\n");
+      // A placeholder would become a peer's answer or even a proposed edit.
+      if (state === "completed" && !responseText.trim()) {
+        return {
+          success: false,
+          error: "The other Brain returned no answer text.",
+        };
+      }
 
       return {
         success: true,
         data: {
           state,
           response: responseText,
-          sources: extractSources(artifacts),
+          sources: state === "completed" ? extractSources(artifacts) : [],
         },
       };
     }
@@ -521,7 +529,7 @@ class A2AStreamIdleTimeoutError extends Error {
 }
 
 async function fetchWithTimeout(
-  fetchFn: FetchFn,
+  fetchFn: GuardedFetch,
   url: string,
   init: RequestInit,
   timeoutMs: number,
@@ -572,7 +580,8 @@ async function cancelReader(
 function isRetryableNetworkError(error: unknown): boolean {
   if (
     error instanceof A2ARequestTimeoutError ||
-    error instanceof A2AStreamIdleTimeoutError
+    error instanceof A2AStreamIdleTimeoutError ||
+    error instanceof UnsafePublicResourceError
   ) {
     return false;
   }
@@ -604,27 +613,71 @@ export interface A2ANetworkOptions {
 
 export interface A2AClientDeps extends A2ANetworkOptions {
   fetch?: FetchFn;
+  /** How a signer's host name becomes addresses, in place of DNS. */
+  resolveHostname?: ResolveHostname;
   /** Signs outbound A2A requests. */
   requestSigner?: A2ARequestSigner;
+  /**
+   * Whether an admin approved this brain contacting the peer. The approval
+   * is runtime state, never the saved agent's own status, which is content.
+   * Without it no saved peer is contacted.
+   */
+  isContactApproved?: (domain: string) => Promise<boolean>;
   /** Entity service for agent directory resolution */
   entityService?: {
     getEntity(request: {
       entityType: string;
       id: string;
       visibilityScope?: ContentVisibility;
-    }): Promise<{
-      id: string;
-      content: string;
-      metadata: Record<string, unknown>;
-    } | null>;
+    }): Promise<SavedAgent | null>;
+    /** The saved agents a caller may read, to find a contact by its name. */
+    listEntities?(request: {
+      entityType: string;
+      options: {
+        limit: number;
+        filter: { visibilityScope: ContentVisibility };
+      };
+    }): Promise<SavedAgent[]>;
   };
 }
 
 export interface ExecuteAgentCallOptions {
+  /** Stop at the resolved destination before even fetching its Agent Card. */
+  review?: (domain: string, saved: boolean) => ToolResponse;
   /** Refuse unknown domains instead of allowing the tool's one-shot mode. */
   requireSaved?: boolean;
+  /**
+   * Whose call this is. Saved agents resolve at this level's visibility, so
+   * an agent saved above it is an unsaved domain; absent reads public only.
+   */
+  userPermissionLevel?: UserPermissionLevel | undefined;
   /** Cancellation for this outbound call. */
   signal?: AbortSignal;
+}
+
+const answerSourcesSchema = z.looseObject({
+  sources: z.array(SourceCitationSchema),
+});
+
+/**
+ * A peer's answer with each source it cited addressed at the peer, by the
+ * type and id the peer reported, so it opens as a link to that entry. It was
+ * given to this brain, so what is written from it is too.
+ */
+function addressedAnswer(result: ToolResponse, agentId: string): ToolResponse {
+  if (!("success" in result) || !result.success) return result;
+  notePeerContent([agentId]);
+  const answer = answerSourcesSchema.safeParse(result.data);
+  if (!answer.success) return result;
+  return {
+    ...result,
+    data: {
+      ...answer.data,
+      sources: answer.data.sources.map((source) =>
+        addressedPeerSource(agentId, source),
+      ),
+    },
+  };
 }
 
 /**
@@ -637,6 +690,12 @@ export async function executeAgentCall(
   options: ExecuteAgentCallOptions = {},
 ): Promise<ToolResponse> {
   const fetchFn = deps.fetch ?? globalThis.fetch;
+  // The card's host was checked public, but a second lookup could answer
+  // otherwise: the message goes only to an address checked as it is sent.
+  const peerFetch = createPinnedPublicFetch({
+    fetchFn,
+    resolveHostname: deps.resolveHostname,
+  });
   const signal = options.signal;
   signal?.throwIfAborted();
   const networkOptions: Required<A2ANetworkOptions> = {
@@ -646,11 +705,18 @@ export async function executeAgentCall(
     maxNetworkAttempts: deps.maxNetworkAttempts ?? DEFAULT_MAX_NETWORK_ATTEMPTS,
   };
   const normalized = normalizeAgentTarget(input.agent);
+  const visibilityScope = permissionToVisibilityScope(
+    options.userPermissionLevel,
+  );
 
   if (!normalized.ok) {
-    return { success: false, error: normalized.error };
+    // A saved contact's name, such as "Brain Labs", is no agent id.
+    const named = deps.entityService
+      ? await savedAgentNamed(deps.entityService, input.agent, visibilityScope)
+      : undefined;
+    if (typeof named === "string") return { success: false, error: named };
+    if (!named) return { success: false, error: normalized.error };
   }
-  const { agentId } = normalized;
 
   if (!deps.entityService) {
     return {
@@ -660,14 +726,31 @@ export async function executeAgentCall(
     };
   }
 
-  const entity = await deps.entityService.getEntity({
-    entityType: "agent",
-    id: agentId,
-    visibilityScope: internalFullScope(
-      "agent_call is admin-only and resolves saved remote agents at any visibility",
-    ),
-  });
+  // A saved agent is known only to callers who may read it: anyone else
+  // meets an unsaved domain, without its saved status.
+  let agentId = normalized.ok ? normalized.agentId : input.agent.trim();
+  let entity = normalized.ok
+    ? await deps.entityService.getEntity({
+        entityType: "agent",
+        id: agentId,
+        visibilityScope,
+      })
+    : null;
   signal?.throwIfAborted();
+  if (!entity && !isExactDomainLikeAgentId(agentId)) {
+    // A contact named as the user calls it: a person or an organization.
+    const named = await savedAgentNamed(
+      deps.entityService,
+      input.agent,
+      visibilityScope,
+    );
+    signal?.throwIfAborted();
+    if (typeof named === "string") return { success: false, error: named };
+    if (named) {
+      entity = named;
+      agentId = named.id;
+    }
+  }
   if (!entity) {
     if (options.requireSaved) {
       return {
@@ -684,14 +767,19 @@ export async function executeAgentCall(
       };
     }
 
-    const cardBaseUrl = `https://${agentId}`;
-    const card = await fetchAgentCard(
-      cardBaseUrl,
-      fetchFn,
-      networkOptions.requestTimeoutMs,
+    if (options.review) return options.review(agentId, false);
+    const verified = await fetchVerifiedAgentCard(agentId, {
+      fetch: fetchFn,
+      resolveHostname: deps.resolveHostname,
+      timeoutMs: networkOptions.requestTimeoutMs,
       signal,
-    );
-    if (!card) {
+    });
+    if (!verified.ok) {
+      // The endpoint must be HTTPS on the agent's own host: anything else is
+      // an SSRF vector, refused in words that name both hosts.
+      if (isEndpointRefusal(verified.reason)) {
+        return { success: false, error: verified.error };
+      }
       return {
         success: false,
         error: `Could not verify an A2A Agent Card for ${agentId}. Connect/save it first if you want to add it to the directory.`,
@@ -699,18 +787,16 @@ export async function executeAgentCall(
       };
     }
 
-    const oneShotEndpoint = validateCardEndpoint(card.url, agentId);
-    if (!oneShotEndpoint.ok) {
-      return { success: false, error: oneShotEndpoint.error };
-    }
-
-    const oneShotResult = await sendMessage(
-      card.url,
-      input.message,
-      fetchFn,
-      deps.requestSigner,
-      networkOptions,
-      signal,
+    const oneShotResult = addressedAnswer(
+      await sendMessage(
+        verified.card.url,
+        input.message,
+        peerFetch,
+        deps.requestSigner,
+        networkOptions,
+        signal,
+      ),
+      agentId,
     );
     if ("success" in oneShotResult && oneShotResult.success === true) {
       const baseData =
@@ -723,7 +809,11 @@ export async function executeAgentCall(
           ...baseData,
           agentCall: { mode: "one-shot", agent: agentId },
           agentContactCandidate: {
-            source: { kind: "url", url: normalized.sourceUrl ?? agentId },
+            source: {
+              kind: "url",
+              url:
+                (normalized.ok ? normalized.sourceUrl : undefined) ?? agentId,
+            },
           },
         },
       };
@@ -739,7 +829,7 @@ export async function executeAgentCall(
     };
   }
 
-  if (entity.metadata["status"] !== "approved") {
+  if (!(await deps.isContactApproved?.(agentId))) {
     return {
       success: false,
       error: `Agent ${agentId} is discovered but not approved yet. Approve it first.`,
@@ -747,45 +837,69 @@ export async function executeAgentCall(
     };
   }
 
-  const cardBaseUrl = `https://${agentId}`;
-  const card = await fetchAgentCard(
-    cardBaseUrl,
-    fetchFn,
-    networkOptions.requestTimeoutMs,
+  if (options.review) return options.review(agentId, true);
+  const verified = await fetchVerifiedAgentCard(agentId, {
+    fetch: fetchFn,
+    resolveHostname: deps.resolveHostname,
+    timeoutMs: networkOptions.requestTimeoutMs,
     signal,
-  );
-  if (!card) {
+  });
+  if (!verified.ok) {
+    if (isEndpointRefusal(verified.reason)) {
+      return { success: false, error: verified.error };
+    }
     return {
       success: false,
-      error: `Could not fetch Agent Card from ${cardBaseUrl}`,
+      error: `Could not fetch Agent Card from https://${agentId}`,
     };
   }
 
-  const approvedEndpoint = validateCardEndpoint(card.url, agentId);
-  if (!approvedEndpoint.ok) {
-    return { success: false, error: approvedEndpoint.error };
-  }
-
-  return sendMessage(
-    card.url,
-    input.message,
-    fetchFn,
-    deps.requestSigner,
-    networkOptions,
-    signal,
+  return addressedAnswer(
+    await sendMessage(
+      verified.card.url,
+      input.message,
+      peerFetch,
+      deps.requestSigner,
+      networkOptions,
+      signal,
+    ),
+    agentId,
   );
 }
 
 /** Create the agent_call tool for calling remote A2A agents. */
-export function createAgentCallTool(deps: A2AClientDeps = {}): Tool {
+export function createAgentCallTool(
+  deps: A2AClientDeps | (() => A2AClientDeps) = {},
+): Tool {
+  const gate = createConfirmationGate({
+    label: "message",
+    requestNoun: "the message",
+  });
+  const reviewed = a2aCallInputParserSchema
+    .extend({
+      confirmed: z.literal(true),
+      confirmationToken: z.string(),
+      requireSaved: z.boolean(),
+    })
+    .strict();
   return {
     name: "agent_call",
     description:
-      "Call a remote A2A agent by exact domain-like target or saved local agent id. Use this when the user asks what an exact domain-like agent id has to say, asks to talk/message/contact that id, or asks that agent for its skills/capabilities. For saved agents, the tool enforces approved/not-archived status before network contact. For unsaved exact domains, the tool verifies the A2A Agent Card over HTTPS and may perform a one-shot call without saving; it returns a typed save/connect candidate after success. Use bare ids such as yeehaa.io, docs.rizom.ai, or save-it-regression.example; .example test domains are exact domain-like ids. If the user provides an HTTPS URL such as https://docs.rizom.ai/a2a, pass only the hostname docs.rizom.ai. For follow-ups to a prior exact-id call, call again with the same id so the tool revalidates current state. Never pass a full URL, a display name like Brain, or a non-HTTPS URL. If the user gives an ambiguous name, ask them to connect/save or clarify the agent first.",
+      "Only propose contact on an explicit request to send. For drafting, translation, quotation or a no-send request in any language, write the text here without tools, even with a domain. To contact a Brain, including asking it about its skills/capabilities, call directly this turn with no system_list/system_get preflight. Do not stop after listing the agent. Use a saved contact id, the user's name for a contact, or an exact domain-like target (bare text with a dot and no slash/protocol, including .example). If the user provides an HTTPS URL such as https://docs.example/a2a, pass only the hostname docs.example. Never pass a full URL, a brain's display name like Brain, or a non-HTTPS URL; for a non-HTTPS URL, ask for the HTTPS agent URL or exact id instead. For saved agents, the tool enforces approved/not-archived status before network contact; a discovered but not approved agent must be approved first, so do not call it. For unsaved exact domains, the tool verifies the A2A Agent Card over HTTPS and may perform a one-shot call without saving; after success you may offer to save/connect it, but never auto-save. Answer from the agent's response without supplementing it with reads of the agent entity unless the user asks for its directory/profile details, and never save the user's question as a note in the same turn. If the call fails (auth, network, an invalid or unverifiable Agent Card, an unavailable agent), report that failure directly: do not say the agent was saved or connected, do not answer from memory, local docs, or general knowledge, and do not create a wish, reminder, todo, note, or other entity; you may offer to add the contact using the word add. Each new turn that asks the same id something, including short follow-ups like 'tell me more' and even after a refusal or error, needs its own fresh call with that same id. If a name matches several saved agents, ask a concise clarification naming their ids and end the turn without calling; never choose the first match.",
+    localDescription:
+      "Send a question to a remote Brain only on explicit request (“Ask …”, “Vraag …”), never to draft, translate or quote. For exact domains call directly this turn, even for capabilities; no list/get/search first. For URLs require HTTPS and pass only the hostname. Resolve names via saved agents first, clarify ambiguous ids and stop. Never call a known unapproved or archived contact. Unsaved exact domain: one verified call without saving; may offer to add. Call the same id afresh for each follow-up, even after errors. Use only the peer's reply, not its directory entry. Report failures directly; no substitute answer, automatic saving, notes or other actions.",
     inputSchema: a2aCallInputSchema,
     visibility: "trusted",
     sideEffects: "external",
     handler: async (input, context): Promise<ToolResponse> => {
+      if (
+        context.interfaceType === guestInterfaceType ||
+        context.interfaceType === "a2a"
+      )
+        return {
+          success: false,
+          error: "This caller cannot send peer messages.",
+        };
       const parsed = a2aCallInputParserSchema.safeParse(input);
       if (!parsed.success) {
         return {
@@ -793,8 +907,90 @@ export function createAgentCallTool(deps: A2AClientDeps = {}): Tool {
           error: `Invalid input: ${parsed.error.message}`,
         };
       }
-      return executeAgentCall(parsed.data, deps, {
+      const client = typeof deps === "function" ? deps() : deps;
+      const options = {
+        userPermissionLevel: context.userPermissionLevel,
         ...(context.signal ? { signal: context.signal } : {}),
+      };
+      if (!context.peerMessageReview && context.interfaceType !== "web-chat")
+        return executeAgentCall(parsed.data, client, options);
+
+      const approved = reviewed.safeParse(input);
+      if (approved.success) {
+        const refusal = gate.validateConfirmed(
+          approved.data.confirmationToken,
+          approved.data,
+        );
+        if (refusal) return refusal;
+        // One approval authorizes one delivery attempt. Don't fall back to
+        // one-shot delivery if a saved contact has since been removed.
+        const result = await executeAgentCall(
+          parsed.data,
+          { ...client, maxNetworkAttempts: 1 },
+          { ...options, requireSaved: approved.data.requireSaved },
+        );
+        if (!("success" in result) || !result.success) {
+          // Directory refusals are local. Do not surface transport diagnostics
+          // or error text from an untrusted endpoint in the conversation.
+          if (
+            "code" in result &&
+            result.code === "agent_card_unavailable" &&
+            !approved.data.requireSaved
+          ) {
+            return {
+              success: false,
+              code: result.code,
+              error: `Could not verify ${approved.data.agent}. Nothing sent. Would you like to try to add it as a contact?`,
+            };
+          }
+          if ("code" in result && result.code) return result;
+          return {
+            success: false,
+            error: `No reply received from ${approved.data.agent}. Delivery couldn't be verified.`,
+          };
+        }
+        const peer = a2aPeerAnswerSchema.safeParse(result.data);
+        if (
+          !peer.success ||
+          peer.data.state !== "completed" ||
+          !peer.data.response.trim()
+        ) {
+          return {
+            success: false,
+            error: "The other Brain did not return a completed answer.",
+          };
+        }
+        return { ...result, completionDetail: peer.data.response };
+      }
+      const { message } = parsed.data;
+      if (!message.trim())
+        return { success: false, error: "Write a message to send." };
+      return executeAgentCall(parsed.data, client, {
+        ...options,
+        review: (agent, requireSaved) => {
+          if (
+            !z.hostname().safeParse(agent).success ||
+            !isExactDomainLikeAgentId(agent)
+          )
+            return {
+              success: false,
+              error: "Choose a Brain by its exact domain.",
+            };
+          return {
+            needsConfirmation: true,
+            toolName: "agent_call",
+            summary: `To: ${agent}`,
+            completionSummary: `Reply from ${agent}`,
+            preview: message,
+            args: gate.buildArgs((confirmationToken) => ({
+              agent,
+              message,
+              requireSaved,
+              confirmed: true,
+              confirmationToken,
+            })),
+          };
+        },
       });
     },
   };

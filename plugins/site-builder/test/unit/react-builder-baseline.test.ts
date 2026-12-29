@@ -3,8 +3,10 @@ import { promises as fs } from "fs";
 import { tmpdir } from "os";
 import { join, relative } from "path";
 import { createSilentLogger, normalizeRendererHtml } from "@brains/test-utils";
-import { Head, MarkdownContent } from "@brains/ui-library";
+import { MarkdownContent } from "@rizom/brain-ui";
+import { Head } from "@rizom/brain-ui/internal";
 import type { LayoutComponent } from "@brains/site-engine";
+import { sha256Hex } from "@brains/utils/hash";
 import { z } from "@brains/utils/zod";
 import { Fragment, createElement as h, type ReactElement } from "react";
 import { createReactBuilder } from "../../src/lib/react-builder";
@@ -340,9 +342,14 @@ describe("ReactBuilder behavioral baseline", () => {
     // on disk when Tailwind scans the output.
     expect(cssProcessor.scriptOnDisk).toBe(true);
 
+    // Verify each route against the emitted bytes, not a fixed revision of base CSS.
+    const stylesheet = `/styles/main.css?v=${sha256Hex(css).slice(0, 12)}`;
     for (const html of [home, writing, list, detail, prose, canvas]) {
+      expect(html).toContain(`href="${stylesheet}"`);
       expect(
-        normalizeRendererHtml(html, { ignoreImagePreloads: true }),
+        normalizeRendererHtml(html.replace(stylesheet, "/styles/main.css"), {
+          ignoreImagePreloads: true,
+        }),
       ).toMatchSnapshot();
     }
 

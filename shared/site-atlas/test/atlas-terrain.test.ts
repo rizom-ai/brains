@@ -52,6 +52,19 @@ describe("atlas terrain", () => {
     );
   });
 
+  it("can trace the summit of overlapping topic territories without adding levels", () => {
+    const zones = Array.from({ length: 20 }, () => ({
+      x: 0.5,
+      y: 0.5,
+      members: 10,
+    }));
+    const fixed = buildAtlasTerrain({ items: [], zones });
+    const fitted = buildAtlasTerrain({ items: [], zones, fitPeak: true });
+    expect(fitted).toHaveLength(fixed.length);
+    expect(fitted.at(-1)?.level).toBeGreaterThan(20);
+    expect(fixed.at(-1)?.level).toBeLessThan(2);
+  });
+
   it("stays bounded for a large corpus", () => {
     const many = {
       zones: Array.from({ length: 30 }, (_, index) => ({

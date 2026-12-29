@@ -1,6 +1,7 @@
 import { z } from "@brains/utils/zod";
 import type { CloudflareConfig } from "../config";
 import type { TrafficDay } from "../entity/schema";
+import { trafficPath } from "./traffic-path";
 
 /**
  * What the client needs from a response: the status check and the body,
@@ -93,7 +94,7 @@ const ESTIMATE_SAMPLE_INTERVAL = 1.5;
 
 /** `/essays/a/` and `/essays/a` are one page; the root stays `/`. */
 function normalizePath(path: string): string {
-  return path.length > 1 ? path.replace(/\/+$/, "") : path;
+  return path.length > 1 ? trafficPath(path.replace(/\/+$/, "")) : path;
 }
 
 function hostOrDirect(host: string): string {
@@ -168,10 +169,12 @@ export class CloudflareClient {
     accountSchema: z.ZodType<TAccount>,
     query: string,
     variables: Record<string, unknown>,
+    signal?: AbortSignal,
   ): Promise<TAccount | undefined> {
     const result = cloudflareGraphQLResponseSchema(accountSchema).parse(
       await this.request(this.graphqlUrl, {
         method: "POST",
+        ...(signal && { signal }),
         body: JSON.stringify({ query, variables }),
       }),
     );
@@ -194,7 +197,10 @@ export class CloudflareClient {
    * interval, top paths, referrers, path × referrer pairs and countries.
    * Asked per day because that is the finest sampling Cloudflare offers.
    */
-  async getDailyTraffic(date: string): Promise<TrafficDay> {
+  async getDailyTraffic(
+    date: string,
+    signal?: AbortSignal,
+  ): Promise<TrafficDay> {
     const day = `{ AND: [{ date: $date }, { siteTag: $siteTag }] }`;
     const query = `
       query DailyTraffic($accountTag: String!, $siteTag: String!, $date: String!) {
@@ -226,12 +232,18 @@ export class CloudflareClient {
       }
     `;
 
-    const account = await this.queryAccount(dailyTrafficAccountSchema, query, {
-      accountTag: this.config.accountId,
-      siteTag: this.config.siteTag,
-      date,
-    });
-    const total = account?.total[0];
+    const account = await this.queryAccount(
+      dailyTrafficAccountSchema,
+      query,
+      {
+        accountTag: this.config.accountId,
+        siteTag: this.config.siteTag,
+        date,
+      },
+      signal,
+    );
+    if (!account) throw new Error("Cloudflare returned no traffic account");
+    const total = account.total[0];
 
     return {
       date,
@@ -239,17 +251,17 @@ export class CloudflareClient {
       visits: Math.round(total?.sum.visits ?? 0),
       estimated: (total?.avg.sampleInterval ?? 1) > ESTIMATE_SAMPLE_INTERVAL,
       paths: mergeBy(
-        account?.paths ?? [],
+        account.paths,
         (g) => normalizePath(g.dimensions.requestPath),
         (g) => g.count,
       ).map(({ key, total: pageviews }) => ({ path: key, pageviews })),
       referrers: mergeBy(
-        account?.referrers ?? [],
+        account.referrers,
         (g) => hostOrDirect(g.dimensions.refererHost),
         (g) => g.sum.visits,
       ).map(({ key, total: visits }) => ({ host: key, visits })),
       pathReferrers: mergeBy(
-        account?.pathReferrers ?? [],
+        account.pathReferrers,
         (g) =>
           `${normalizePath(g.dimensions.requestPath)}\n${hostOrDirect(g.dimensions.refererHost)}`,
         (g) => g.sum.visits,
@@ -259,7 +271,7 @@ export class CloudflareClient {
         visits,
       })),
       countries: mergeBy(
-        account?.countries ?? [],
+        account.countries,
         (g) => g.dimensions.countryName,
         (g) => g.sum.visits,
       ).map(({ key, total: visits }) => ({ country: key, visits })),

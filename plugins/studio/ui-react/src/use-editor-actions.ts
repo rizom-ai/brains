@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  changedVersions,
+  entryChanged,
   hasInvalidEditorFields,
   hasUnsavedEditorChanges,
 } from "./editor-workflow";
@@ -7,7 +9,12 @@ import { studioCollectionPath } from "../../src/studio-paths";
 import { GROUPING_DEFINITIONS_TYPE } from "../../src/grouping-definitions-contract";
 import type { StudioCollectionQuery } from "../../src/collection-query";
 import { type MobileEditorPane } from "./app-view";
-import { ApiError, type FieldAssistResponse } from "./api";
+import {
+  ApiError,
+  audienceAcknowledgement,
+  audienceField,
+  type FieldAssistResponse,
+} from "./api";
 import {
   visibleFieldValues,
   type FieldAssistState,
@@ -15,6 +22,8 @@ import {
 } from "./entity-fields";
 import { derivePipeline } from "./editor-status";
 import { studioKeys } from "./queries";
+import { headingTitleField } from "./heading-title";
+import { studioEditorPresentation } from "./studio-type-navigation";
 import { errorMessage } from "./ui-utils";
 
 import { collectionSearch } from "./collection-url-query";
@@ -22,7 +31,7 @@ import { collectionSearch } from "./collection-url-query";
 import type { Dispatch, SetStateAction } from "react";
 import type { QueryClient, UseMutationResult } from "@tanstack/react-query";
 import type { RouterHistory } from "@tanstack/react-router";
-import type { EntityIdPath } from "@brains/plugins";
+import type { EntityIdPath } from "@brains/sdk/internal/entity-runtime";
 import type {
   StudioApi,
   StudioTypeCapabilities,
@@ -78,7 +87,7 @@ export interface EditorActionsInput {
 export interface EditorActions {
   runFieldAssist: (variant: FieldAssistVariant, field: string) => void;
   applyFieldAssist: (field: string, suggestion: string | string[]) => void;
-  save: () => void;
+  save: (acknowledgement?: string) => void;
   remove: () => void;
   /** The git commit the pipeline strip measures a save against. */
   baselineCommit: string | null;
@@ -153,7 +162,7 @@ export function useEditorActions(input: EditorActionsInput): EditorActions {
         })
         .then((response: FieldAssistResponse) => {
           const suggestion =
-            response.variant === "summarise"
+            response.variant === "summarize"
               ? response.suggestion
               : response.suggestions;
           setFieldAssistState({
@@ -182,7 +191,7 @@ export function useEditorActions(input: EditorActionsInput): EditorActions {
     [],
   );
 
-  const save = useCallback((): void => {
+  function saveDocument(ack?: string): void {
     if (
       !entityType ||
       mode.kind === "browse" ||
@@ -206,6 +215,31 @@ export function useEditorActions(input: EditorActionsInput): EditorActions {
     setBaselineCommit(syncStatus?.git?.lastCommit ?? null);
     dispatchEditor({ type: "saveStarted" });
     const bodyPayload = schema.hasBody ? { body } : {};
+    // The language versions that changed are written after their entry.
+    const versions =
+      mode.kind === "edit"
+        ? changedVersions(editor).map((language) => {
+            const stored = mode.entity.versions?.find(
+              (version) => version.language === language,
+            );
+            return {
+              language,
+              texts: editor.versions?.[language] ?? {},
+              ...(stored && { baseContentHash: stored.contentHash }),
+            };
+          })
+        : [];
+    const versionsToSave =
+      versions.length > 0
+        ? {
+            versions,
+            // Only the versions changed: the entry is not written again.
+            ...(!entryChanged(editor) &&
+              !Object.values(editor.compoundFields ?? {}).some(
+                (field) => field.pendingChanges,
+              ) && { entryUnchanged: true }),
+          }
+        : {};
     const frontmatter = visibleFieldValues(schema.fields, draft);
     const input: SaveEntityInput =
       mode.kind === "create"
@@ -222,13 +256,23 @@ export function useEditorActions(input: EditorActionsInput): EditorActions {
             id: mode.entity.id,
             frontmatter,
             baseContentHash: mode.entity.contentHash,
+            ...audienceField(ack, mode.entity.audience),
+            ...(editor.writtenFrom && { writtenFrom: editor.writtenFrom }),
             ...bodyPayload,
+            ...versionsToSave,
           };
     const requestId = currentOpenRequest();
     saveEntityMutation.mutate(input, {
       onSuccess: async (result) => {
         await Promise.all([
-          queryClient.invalidateQueries({ queryKey: ["studio", "groupings"] }),
+          // A workspace can list any entry. Returning to Publishing right
+          // after a save must not reuse its pre-edit draft list or audience.
+          queryClient.invalidateQueries({
+            queryKey: studioKeys.workspaces(),
+          }),
+          queryClient.invalidateQueries({
+            queryKey: ["studio", "groupings"],
+          }),
           queryClient.invalidateQueries({
             queryKey: studioKeys.entities(entityType),
           }),
@@ -258,7 +302,22 @@ export function useEditorActions(input: EditorActionsInput): EditorActions {
             : []),
         ]);
         if (requestId !== currentOpenRequest()) return;
-        const noop = "skipped" in result && result.skipped === true;
+        // A version refused keeps every edit open, its language named.
+        if (result.versionErrors) {
+          dispatchEditor({
+            type: "saveFailed",
+            save: {
+              kind: "error",
+              message: "Some translations were not saved.",
+              versions: result.versionErrors,
+            },
+          });
+          return;
+        }
+        const noop =
+          "skipped" in result &&
+          result.skipped === true &&
+          !result.versionsWritten;
         // Re-fetch after every save so the next edit carries a fresh
         // contentHash precondition.
         openEntity(result.entityId, { kind: "saved", noop });
@@ -281,21 +340,44 @@ export function useEditorActions(input: EditorActionsInput): EditorActions {
             }),
           ]);
         }
-        if (error instanceof ApiError && error.issues.length > 0)
-          setMobilePane("details");
+        if (error instanceof ApiError && error.issues.length > 0) {
+          // The heading precedes Properties in the form's focus order. Never
+          // open a sheet over the field that is about to receive focus.
+          const presentation = studioEditorPresentation(
+            schema.entityType,
+            schema.hasBody,
+          );
+          const heading = headingTitleField(schema, presentation);
+          const inHeading =
+            heading &&
+            error.issues.some((issue) => issue.path[0] === heading.name);
+          const inProperties = error.issues.some((issue) =>
+            schema.fields.some((field) => field.name === issue.path[0]),
+          );
+          if (presentation === "split")
+            setMobilePane(!inHeading && inProperties ? "details" : "write");
+        }
+        const acknowledgement = audienceAcknowledgement(error);
         dispatchEditor({
           type: "saveFailed",
           save:
             error instanceof ApiError &&
             error.status === 409 &&
             mode.kind === "edit"
-              ? { kind: "conflict", message: errorMessage(error) }
+              ? {
+                  kind: "conflict",
+                  message: errorMessage(error),
+                  ...(error.conflictId !== undefined && {
+                    conflictId: error.conflictId,
+                  }),
+                }
               : {
                   kind: "error",
                   message:
                     error instanceof ApiError && error.issues.length > 0
                       ? error.message || "Validation failed"
                       : errorMessage(error),
+                  ...(acknowledgement && { acknowledgement }),
                   ...(error instanceof ApiError
                     ? { issues: error.issues }
                     : {}),
@@ -303,7 +385,9 @@ export function useEditorActions(input: EditorActionsInput): EditorActions {
         });
       },
     });
-  }, [
+  }
+
+  const save = useCallback(saveDocument, [
     activeCapabilities,
     entityType,
     collectionType,
@@ -327,11 +411,12 @@ export function useEditorActions(input: EditorActionsInput): EditorActions {
       activeCapabilities?.canDelete !== true
     )
       return;
-    const { id } = mode.entity;
+    const { id, contentHash } = mode.entity;
     // Recoverable downstream: the delete is exported and committed, so the
     // file remains in git history.
     deleteEntityMutation.mutate(
-      { entityType, id },
+      // The version shown: a newer one is refused, never deleted unseen.
+      { entityType, id, baseContentHash: contentHash },
       {
         onSuccess: async () => {
           dispatchEditor({ type: "deleteSucceeded" });
@@ -345,6 +430,9 @@ export function useEditorActions(input: EditorActionsInput): EditorActions {
             // Every listing: deleting a container deletes its contents too.
             queryClient.invalidateQueries({
               queryKey: studioKeys.entityLists(),
+            }),
+            queryClient.invalidateQueries({
+              queryKey: studioKeys.workspaces(),
             }),
             queryClient.invalidateQueries({
               queryKey: studioKeys.syncStatus(),
@@ -361,9 +449,17 @@ export function useEditorActions(input: EditorActionsInput): EditorActions {
           );
         },
         onError: (error: Error) => {
+          // Changed since it was opened: shown as a stale save is, so the
+          // latest version can be reviewed before deleting it.
           dispatchEditor({
             type: "deleteFailed",
-            message: errorMessage(error),
+            save: {
+              kind:
+                error instanceof ApiError && error.status === 409
+                  ? "conflict"
+                  : "error",
+              message: errorMessage(error),
+            },
           });
         },
       },

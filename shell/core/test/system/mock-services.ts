@@ -11,19 +11,24 @@ import { createMockEntityService } from "@brains/entity-service/test";
  * same functions were exempt for the same reason, just implicitly.
  */
 import type { SystemServices } from "../../src/system/types";
+import { createEnqueueJobFn } from "@brains/job-queue";
 import { createSilentLogger } from "@brains/test-utils";
 import {
   EntityRegistry,
   getVisibleContentVisibilities,
   parseMarkdownWithFrontmatter,
+  editableFieldsOf,
   type BaseEntity,
+  type EntityContentForm,
+  type EntityJobOptions,
   type EntitySearchRequest,
   type ListEntitiesRequest,
   type ListOptions,
 } from "@brains/entity-service";
-import type {
-  AttachmentProvider,
-  AttachmentResolveRequest,
+import {
+  StudioWorkspaceRegistry,
+  type AttachmentProvider,
+  type AttachmentResolveRequest,
 } from "@brains/plugins";
 import type { PublishMediaData } from "@brains/contracts";
 import { z } from "@brains/utils/zod";
@@ -38,6 +43,7 @@ interface Parser<T> {
 }
 
 import { createAnalyticsRegistry } from "../../src/system/analytics";
+import { DEFAULT_SEARCH_BUDGET } from "../../src/system/search-excerpt";
 
 /**
  * Create mock SystemServices for testing system tools.
@@ -48,6 +54,20 @@ import { createAnalyticsRegistry } from "../../src/system/analytics";
  * service: a test that stubs `getMessages` used to have to assert the gap away,
  * and then had no working implementation of anything else on it.
  */
+/** A post's frontmatter, as the blog plugin declares it. */
+export const postFrontmatter: z.ZodObject = z.object({
+  title: z.string(),
+  slug: z.string().optional(),
+  status: z.enum(["draft", "queued", "published"]),
+  publishedAt: z.string().optional(),
+  excerpt: z.string().optional(),
+  author: z.string().optional(),
+  coverImageId: z.string().optional(),
+  ogImageId: z.string().optional(),
+  series: z.array(z.string()).max(1).optional(),
+  canonicalUrl: z.string().optional(),
+});
+
 export function createMockSystemServices(
   overrides: Partial<Omit<SystemServices, "conversationService">> & {
     conversationService?: Partial<SystemServices["conversationService"]>;
@@ -58,13 +78,22 @@ export function createMockSystemServices(
   /** Seed entities for testing */
   addEntities: (entities: SeedEntity[]) => void;
   /** Register entity types without seeding entities (mirrors plugin registration) */
-  registerEntityTypes: (types: string[]) => void;
+  /**
+   * Register entity types without seeding entities (mirrors plugin
+   * registration), each with the frontmatter its adapter declares when given.
+   */
+  registerEntityTypes: (
+    types: string[],
+    frontmatter?: Record<string, z.ZodObject>,
+  ) => void;
   /** Get the last job enqueued via jobs.enqueue */
   getLastEnqueuedJob: () => { type: string; data: unknown } | undefined;
+  /** The binary content mode of every raw read, in order */
   /** Get the last direct create request */
   getLastCreateRequest: () => unknown;
   /** Get the last update request */
-  getLastUpdateRequest: () => { entity: BaseEntity } | undefined;
+  getLastUpdateRequest: () =>
+    { entity: BaseEntity; options?: EntityJobOptions | undefined } | undefined;
   /** Get the last direct markdown create call */
   getLastMarkdownCreate: () =>
     { entityType: string; id: string; markdown: string } | undefined;
@@ -88,15 +117,26 @@ export function createMockSystemServices(
     }
   };
 
-  const registerEntityTypes = (types: string[]): void => {
+  // Frontmatter a test declares for a registered type, as its adapter would.
+  const declaredFrontmatter = new Map<string, z.ZodObject>();
+  const registerEntityTypes = (
+    types: string[],
+    frontmatter: Record<string, z.ZodObject> = {},
+  ): void => {
     for (const type of types) {
       registeredTypes.add(type);
+      const schema = frontmatter[type];
+      if (schema) declaredFrontmatter.set(type, schema);
     }
   };
 
   const createInterceptors = new Map<
     string,
     (...args: unknown[]) => Promise<unknown>
+  >();
+  const generationEnqueuers = new Map<
+    string,
+    (data: Record<string, unknown>, toolContext: unknown) => Promise<string>
   >();
   const uploadSaveHandlers: Array<{
     entityType: string;
@@ -108,6 +148,13 @@ export function createMockSystemServices(
     title: z.string().optional(),
     status: z.string().optional(),
   });
+
+  const editableFields = (type: string): z.ZodObject | undefined => {
+    const schema =
+      declaredFrontmatter.get(type) ??
+      (entityTypes.has(type) ? defaultFrontmatterSchema : undefined);
+    return schema && editableFieldsOf(schema);
+  };
 
   const parseFrontMatter = <T>(markdown: string, schema: Parser<T>): T =>
     parseMarkdownWithFrontmatter(markdown, schema).metadata;
@@ -230,7 +277,13 @@ export function createMockSystemServices(
       return {};
     },
     getEffectiveFrontmatterSchema: (type: string) =>
-      entityTypes.has(type) ? defaultFrontmatterSchema : undefined,
+      declaredFrontmatter.get(type) ??
+      (entityTypes.has(type) ? defaultFrontmatterSchema : undefined),
+    getEditableFieldsSchema: editableFields,
+    // The mock declares no groupings: they are always current.
+    ensureGroupingsCurrent: async (): Promise<void> => {},
+    // The mock's types take no fields on create alone.
+    getCreateFieldsSchema: editableFields,
     registerCreateInterceptor: (
       type: string,
       interceptor: (...args: unknown[]) => Promise<unknown>,
@@ -238,12 +291,31 @@ export function createMockSystemServices(
       createInterceptors.set(type, interceptor);
     },
     getCreateInterceptor: (type: string) => createInterceptors.get(type),
+    registerGenerationEnqueuer: (
+      type: string,
+      enqueuer: (
+        data: Record<string, unknown>,
+        toolContext: unknown,
+      ) => Promise<string>,
+    ) => {
+      generationEnqueuers.set(type, enqueuer);
+    },
+    getGenerationEnqueuer: (type: string) => generationEnqueuers.get(type),
     registerUploadSaveHandler: (registration: {
       entityType: string;
       mediaTypes: string[];
       handler: (...args: unknown[]) => Promise<unknown>;
     }) => {
-      uploadSaveHandlers.push(registration);
+      // Like the registry, a type's new registration replaces its earlier one.
+      const kept = uploadSaveHandlers.filter(
+        (existing) => existing.entityType !== registration.entityType,
+      );
+      uploadSaveHandlers.splice(
+        0,
+        uploadSaveHandlers.length,
+        ...kept,
+        registration,
+      );
     },
     getUploadSaveHandler: (mediaType: string) =>
       uploadSaveHandlers.find((registration) =>
@@ -270,7 +342,8 @@ export function createMockSystemServices(
   let lastCreateRequest: unknown;
   // Typed by what updateEntity is actually handed, so callers read the
   // recorded request without asserting a shape onto it.
-  let lastUpdateRequest: { entity: BaseEntity } | undefined;
+  let lastUpdateRequest:
+    { entity: BaseEntity; options?: EntityJobOptions | undefined } | undefined;
 
   // The in-memory behaviour these tests drive. Left unannotated: several of
   // these members stand in for generic ones, and a concrete return can never
@@ -297,6 +370,15 @@ export function createMockSystemServices(
   };
 
   const entityServiceBehaviour = {
+    // As the entity service decides it: by the registered adapter, read at
+    // each call so a test that swaps an adapter is answered by it.
+    getEntityReadForm: (type: string): EntityContentForm => {
+      const adapter = entityRegistry.getAdapter(type);
+      return adapter.metadataFromFrontmatter === true &&
+        adapter.contentIsDocument !== true
+        ? "body"
+        : "document";
+    },
     search: async (request: EntitySearchRequest) => {
       const scope = request.options?.visibilityScope;
       const allowed = scope
@@ -325,17 +407,18 @@ export function createMockSystemServices(
     },
     getEntity: readEntity,
     // The double holds stored content only, so a raw read is the same read.
-    getEntityRaw: readEntity,
+    getEntityRaw: async (request: Parameters<typeof readEntity>[0]) => {
+      return readEntity(request);
+    },
     listEntities: async (request: ListEntitiesRequest) => {
-      const scope = request.options?.filter?.visibilityScope;
-      const allowed = scope
-        ? new Set(getVisibleContentVisibilities(scope))
-        : null;
+      // As the entity service does: no scope is public only (fail closed).
+      const scope = request.options?.filter?.visibilityScope ?? "public";
+      const allowed = new Set(getVisibleContentVisibilities(scope));
       const metadataFilter = request.options?.filter?.metadata;
       const publishedOnly = request.options?.publishedOnly === true;
       return Array.from(entities.values()).filter((e) => {
         if (e.entityType !== request.entityType) return false;
-        if (allowed && !allowed.has(e.visibility)) return false;
+        if (!allowed.has(e.visibility)) return false;
         if (publishedOnly && !isPublished(e)) return false;
         if (!metadataFilter) return true;
         return Object.entries(metadataFilter).every(
@@ -445,16 +528,19 @@ export function createMockSystemServices(
     data: unknown;
   }> = [];
   const jobs = {
-    enqueue: async (request: {
-      type: string;
-      data: unknown;
-    }): Promise<string> => {
-      enqueuedJobs.push({
-        type: request.type,
-        data: request.data,
-      });
-      return `job-${Date.now()}`;
-    },
+    // The system tools' own enqueue, over a queue that records what it gets.
+    enqueue: createEnqueueJobFn(
+      {
+        enqueue: async (request): Promise<string> => {
+          enqueuedJobs.push({ type: request.type, data: request.data });
+          return `job-${Date.now()}`;
+        },
+      },
+      "system",
+      false,
+    ),
+    // No job's owner is installed in this fake.
+    has: () => false,
     enqueueBatch: async () => `batch-${Date.now()}`,
     getLastEnqueued: () => enqueuedJobs[enqueuedJobs.length - 1],
     registerHandler: () => {},
@@ -484,6 +570,7 @@ export function createMockSystemServices(
     addMessage: unreached("addMessage"),
     countMessages: unreached("countMessages"),
     updateConversationMetadata: unreached("updateConversationMetadata"),
+    forgetMessages: unreached("forgetMessages"),
     deleteConversation: unreached("deleteConversation"),
     deleteExpiredGuestConversations: unreached(
       "deleteExpiredGuestConversations",
@@ -492,6 +579,7 @@ export function createMockSystemServices(
   };
 
   const runtimeUploads: SystemServices["runtimeUploads"] = {
+    retire: unreached("retire"),
     scoped: () => ({
       readRecord: async (): Promise<never> => {
         throw new Error("Upload ref not found");
@@ -536,6 +624,12 @@ export function createMockSystemServices(
       );
       return provider?.resolve(request);
     },
+    key: async (
+      request: AttachmentResolveRequest,
+    ): Promise<string | undefined> =>
+      attachmentProviders
+        .get(attachmentKey(request.sourceEntityType, request.attachmentType))
+        ?.key?.(request),
     hasProvider: (sourceEntityType: string, attachmentType: string) =>
       attachmentProviders.has(attachmentKey(sourceEntityType, attachmentType)),
     getProviderMetadata: (sourceEntityType: string, attachmentType: string) =>
@@ -558,6 +652,21 @@ export function createMockSystemServices(
       values: ["test"],
     }),
     getProfile: () => ({ name: "Test Owner" }),
+    getCapacity: async () => ({ limits: [], unanswered: 0 }),
+    getReadiness: async () => ({
+      status: "ready",
+      operationalStatus: "operational",
+      checkedAt: "2026-07-30T12:00:00.000Z",
+      checks: [],
+      resources: {
+        memory: { rssBytes: 0, heapUsedBytes: 0, heapTotalBytes: 0 },
+        fileDescriptors: null,
+        processes: { total: null, zombies: null },
+        queue: null,
+        projection: { initialized: true, trackedRoots: 0, openCircuits: [] },
+        worker: { total: 0, active: 0, stale: 0, latestHeartbeatAgeMs: null },
+      },
+    }),
     getAppInfo: async () => ({
       model: "test",
       version: "1.0.0",
@@ -590,9 +699,15 @@ export function createMockSystemServices(
       endpoints: [],
       interactions: [],
     }),
-    searchLimit: 10,
+    searchBudget: DEFAULT_SEARCH_BUDGET,
     analytics: createAnalyticsRegistry(entityRegistry),
+    groupRecords: async () => [],
+    keptRecords: async () => [],
+    memberGroupIds: async () => [],
+    memberGroupNames: async () => [],
+    studioWorkspaces: new StudioWorkspaceRegistry(),
     permissionService: new PermissionService({}),
+    pageUrlOf: () => undefined,
     ...overrides,
     conversationService: {
       ...conversationService,

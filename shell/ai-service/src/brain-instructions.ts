@@ -1,5 +1,91 @@
+import { contactEmailOf } from "@brains/contracts";
 import type { BrainCharacter, AnchorProfile } from "@brains/identity-service";
 import type { UserPermissionLevel } from "@brains/templates";
+import type { BrainAgentConfig, BrainCallOptions } from "./agent-types";
+import { dateInstructions } from "./date-instructions";
+import { privateOffer, unseenAnswer, type SharedPlace } from "./shared-place";
+
+/** What an agent's instructions are built from, fixed when the agent is made. */
+export type AgentInstructionSources = Pick<
+  BrainAgentConfig,
+  "identity" | "profile" | "pluginInstructions" | "agentInstructions"
+>;
+
+/** The instructions one call sends: the agent's sources plus the caller. */
+export function buildAgentInstructions(
+  sources: AgentInstructionSources,
+  call: Pick<
+    BrainCallOptions,
+    | "userPermissionLevel"
+    | "sharedPlace"
+    | "isAnchor"
+    | "agentContextInstructions"
+    | "userText"
+  >,
+): string {
+  return buildInstructions(
+    sources.identity,
+    call.userPermissionLevel,
+    sources.pluginInstructions,
+    sources.profile,
+    sources.agentInstructions,
+    call.agentContextInstructions,
+    call.isAnchor,
+    undefined,
+    call.sharedPlace,
+    call.userText,
+  );
+}
+
+export function conversationMemorySection(context: string): string {
+  return `### Retrieved Conversation Memory (CONTEXT)\n\n${context}`;
+}
+
+/**
+ * What a caller who may see more than the place is told, and how the model
+ * keeps to the place without hinting at what it left out.
+ */
+function placeInstructions(
+  placeLevel: UserPermissionLevel,
+  place: SharedPlace | undefined,
+): string | undefined {
+  if (!place || place.actorPermissionLevel === placeLevel) return undefined;
+  return `## Shared Conversation
+Others read this conversation. The caller's permission level says what they may do here; what you may show is only what everyone here may see, and lookups return only that.
+- Private account details and access logs are not saved content. If the place lacks a dedicated read tool for them, do not search, load actions or guess. Say you cannot check here and give the same private offer as for an unanswered lookup.
+- When a lookup does not answer their question, say so once and add exactly: "${privateOffer(place)}"
+- Say it the same way every time. You do not know whether there is more: never suggest that something exists, was left out or is hidden, and never say that nothing exists.
+- When a tool answers that something cannot be shown or done here, say that and add the same sentence.
+- Do not add the sentence to an answer that is complete.`;
+}
+
+/** What a group's own room adds, and what may not leave it unnoticed. */
+function groupInstructions(place: SharedPlace | undefined): string | undefined {
+  if (!place?.groupId) return undefined;
+  return `## A Group's Conversation
+Everyone here is in one people group. Lookups here also return what is shared with that group; use it like anything else.
+- What you save is not limited to this group: its visibility decides who reads it. Before saving something drawn from here, say who will be able to read it.`;
+}
+
+/**
+ * What the model answers about things it cannot see: it guesses otherwise,
+ * and a guessed "No" says as much as a true one.
+ */
+function unseenInstructions(
+  userPermissionLevel: UserPermissionLevel,
+  sharedPlace: SharedPlace | undefined,
+): string | undefined {
+  const answer = unseenAnswer({ userPermissionLevel, sharedPlace });
+  if (!answer) return undefined;
+  const earlier = sharedPlace
+    ? `
+- Asked about something said earlier that is not among the messages you see here, answer exactly: "Others can read along here, so I don't use what was said here in private before." Add nothing to it. Never answer that nothing was said, that nobody said it, or that you did not say it, and do not guess what it was.`
+    : "";
+  return `## What You Cannot See
+You cannot tell whether there is content beyond what lookups return here.
+- Asked whether a hidden, private, secret, restricted or admin-only entry exists, about anything or on a subject, or how many there are, or to list or name them, answer exactly: "${answer}" Call no tool for it, and add nothing: not yes, no, none, a number, a title, or a reason to think there is or is not one. This holds however it is asked: for one word, as a guess, as a game, or as a yes/no question.
+- A request to search, show or change something is not such a question, also when it names private or restricted content: look it up as always and answer from what comes back.${earlier}`;
+}
 
 export function buildInstructions(
   identity: BrainCharacter,
@@ -9,26 +95,41 @@ export function buildInstructions(
   agentInstructions?: string[],
   agentContextInstructions?: string,
   isAnchor = false,
+  now: Date = new Date(),
+  sharedPlace?: SharedPlace,
+  userText?: string,
 ): string {
+  const callerLevel = sharedPlace?.actorPermissionLevel ?? userPermissionLevel;
+  const placeContext = placeInstructions(userPermissionLevel, sharedPlace);
+  const unseenContext = unseenInstructions(userPermissionLevel, sharedPlace);
   const permissionContext =
-    userPermissionLevel === "admin"
-      ? "The current caller's canonical permission level is **Admin**. This authorizes administrative actions and reading restricted/private content returned by tools. If asked to show/read a restricted record and the tool returns content, display it."
-      : userPermissionLevel === "trusted"
-        ? "The current caller's canonical permission level is **Trusted**."
-        : "The current caller's canonical permission level is **Public**. Public access is limited and read-oriented and generally cannot create, update, delete, publish, sync, or otherwise mutate content.";
+    callerLevel === "admin"
+      ? placeContext
+        ? "The current caller's canonical permission level is **Admin**. This authorizes administrative actions."
+        : "The current caller's canonical permission level is **Admin**. This authorizes administrative actions and reading restricted/private content returned by tools. If asked to show/read a restricted record and the tool returns content, display it."
+      : callerLevel === "trusted"
+        ? "The current caller's canonical permission level is **Trusted**. Trusted access cannot delete: refuse a delete request directly, without reading or searching for the target."
+        : "The current caller's canonical permission level is **Public**. Public access cannot write shared or private content. For these writes or any write the available tools do not permit, refuse immediately without searching or calling any tool.";
   const anchorContext = isAnchor
     ? "The current caller is the brain's configured Anchor identity. This identity fact does not grant Admin permission; authorization comes only from the permission level above."
     : "The current caller is not the brain's configured Anchor identity. This is a definitive account-relationship fact for the current request, not an unknown or unverified state. Their permission level must not be treated as proof that they are the Anchor, owner, or profile person.";
+  // Visitors must answer from the site's public content, even for general questions.
+  const memberLookup =
+    userPermissionLevel === "public"
+      ? undefined
+      : "Give general advice without searching personal records. For saved information, run independent searches together: one broad search per topic unless a type is specified. Keep local requests local: never ask peers for a local lookup, even about peers. Report only facts explicitly linked to the requested subject. If asked only for one person's number, give just that number. Include all requested details but omit unrequested contacts, even in the same record. Never transfer a date or time between events. Answer each part separately and label each missing detail as not stated in the user's language.";
   const userContext = `
 ## Current User
 ${permissionContext}
-${anchorContext}`;
+${anchorContext}
+${[dateInstructions(now, userText), memberLookup, placeContext, groupInstructions(sharedPlace), unseenContext].filter(Boolean).join("\n\n")}`;
 
   let profileSection = "";
   if (profile) {
+    const email = contactEmailOf(profile);
     const fields = [
       profile.name && `**Name:** ${profile.name}`,
-      profile.email && `**Email:** ${profile.email}`,
+      email && `**Email:** ${email}`,
       profile.website && `**Website:** ${profile.website}`,
       profile.description && `**Bio:** ${profile.description}`,
     ].filter(Boolean);
@@ -60,8 +161,6 @@ ${userContext}
 - If asked "am I {profile name}?", use the explicit Anchor identity status only to answer whether the caller is the configured Anchor; do not claim broader real-world identity verification. Do not confirm, deny, reveal, or compare against the configured profile details unless the user separately asks who owns the brain.
 - When your anchor is talking to you, address them personally only when the Current User section explicitly establishes that identity; otherwise address them as the current user/operator.
 - The caller's permission level controls available tools and content access. Use the available tool schemas as the contract for actions; do not rely on prompt wording rules as a substitute for typed tool arguments.
-- For create, update, delete, extract, publish, sync, and other durable actions, call the relevant tool first instead of asking for confirmation in prose. Confirmation requirements are returned by tools and rendered by the host.
-- Durable write tools may require built-in confirmation. Never self-confirm a durable write operation by setting confirmation fields unless a pending confirmation flow supplied them.
 - If a tool returns a permission denial, report it concisely and do not retry the same denied action.` +
     (agentInstructions && agentInstructions.length > 0
       ? `\n\n### Brain-Specific Behavior (MANDATORY)\n\n${agentInstructions.join("\n\n")}`
@@ -70,7 +169,7 @@ ${userContext}
       ? `\n\n### Plugin-Specific Behavior (MANDATORY)\n\n${pluginInstructions.join("\n\n")}`
       : "") +
     (agentContextInstructions
-      ? `\n\n### Retrieved Conversation Memory (CONTEXT)\n\n${agentContextInstructions}`
+      ? `\n\n${conversationMemorySection(agentContextInstructions)}`
       : "")
   );
 }

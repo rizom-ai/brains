@@ -9,14 +9,7 @@ import { PluginManager } from "../../src/manager/pluginManager";
 import { createSilentLogger } from "@brains/test-utils";
 import { z } from "@brains/utils/zod";
 import { defineAnalyticsReport } from "../../src";
-
-function deferred(): { promise: Promise<void>; resolve(): void } {
-  let settle: (() => void) | undefined;
-  const promise = new Promise<void>((resolve) => {
-    settle = resolve;
-  });
-  return { promise, resolve: (): void => settle?.() };
-}
+import { deferred } from "@brains/utils/deferred";
 
 describe("Plugin shutdown lifecycle", () => {
   let pluginManager: PluginManager;
@@ -61,7 +54,7 @@ describe("Plugin shutdown lifecycle", () => {
     await pluginManager.initializePlugins();
     mockShell.getInboxFollowUpRegistry().finalize();
 
-    expect(pluginManager.readyPlugins()).rejects.toThrow(
+    await expect(pluginManager.readyPlugins()).rejects.toThrow(
       "Inbox follow-up registration is closed",
     );
   });
@@ -234,6 +227,13 @@ describe("Plugin shutdown lifecycle", () => {
           messageCalls++;
           return { success: true };
         });
+        shell
+          .getEntityRegistry()
+          .registerEntityType(
+            "scoped-entity",
+            baseEntitySchema,
+            createTestEntityAdapter("scoped-entity"),
+          );
         shell.registerDaemon(
           "scoped-plugin:daemon",
           { start: async () => {}, stop: async () => {} },
@@ -280,7 +280,10 @@ describe("Plugin shutdown lifecycle", () => {
       await mockShell.getOperationalHealthRegistry().getChecks(),
     ).toHaveLength(1);
 
+    const registry = mockShell.getEntityRegistry();
+    expect(registry.hasEntityType("scoped-entity")).toBe(true);
     await pluginManager.disablePlugin("scoped-plugin");
+    expect(registry.hasEntityType("scoped-entity")).toBe(false);
     await mockShell.getMessageBus().send({
       type: "scoped:event",
       payload: {},
@@ -408,6 +411,44 @@ describe("Plugin shutdown lifecycle", () => {
     expect(shutdownSawFinishedHandler).toBe(true);
     expect(messageCalls).toBe(1);
     expect(lateMessageCalls).toBe(0);
+  });
+
+  test("a final export can still read a type whose plugin stopped first", async () => {
+    const registry = mockShell.getEntityRegistry();
+    const adapter = createTestEntityAdapter("guide");
+    const order: string[] = [];
+    pluginManager.registerPlugin({
+      id: "exporter",
+      version: "1.0.0",
+      type: "service",
+      description: "Flushes pending writes",
+      packageName: "@test/exporter",
+      register: async () => ({ tools: [], resources: [] }),
+      shutdown: async () => {
+        if (registry.getAdapter("guide") === adapter) order.push("export");
+      },
+    });
+    pluginManager.registerPlugin({
+      id: "guides",
+      version: "1.0.0",
+      type: "service",
+      description: "Registers a guide type",
+      packageName: "@test/guides",
+      dependencies: ["exporter"],
+      register: async (shell) => {
+        shell
+          .getEntityRegistry()
+          .registerEntityType("guide", baseEntitySchema, adapter);
+        return { tools: [], resources: [] };
+      },
+      shutdown: async () => {
+        order.push("guides");
+      },
+    });
+    await pluginManager.initializePlugins();
+    await pluginManager.shutdownPlugins();
+    expect(order).toEqual(["guides", "export"]);
+    expect(registry.hasEntityType("guide")).toBe(false);
   });
 
   test("failed registration should roll back scoped resources", async () => {

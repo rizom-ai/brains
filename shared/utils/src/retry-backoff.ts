@@ -1,6 +1,17 @@
 import { Cause, Clock, Effect, Exit, withOptionalClock } from "./effect";
 import type { Logger } from "./logger";
 
+/** A refusal that says how long to wait before asking again, as a 429 does. */
+export class RetryAfterError extends Error {
+  readonly retryAfterMs: number;
+
+  constructor(message: string, retryAfterMs: number) {
+    super(message);
+    this.name = "RetryAfterError";
+    this.retryAfterMs = retryAfterMs;
+  }
+}
+
 export interface RetryWithBackoffOptions {
   /** Wait before the first retry; each refusal doubles it up to the ceiling. */
   firstDelayMs: number;
@@ -26,7 +37,8 @@ export type RetryOutcome<T> =
 /**
  * Retry an operation whose first attempt was refused with `error`: wait, then
  * attempt again, doubling the wait up to `maxDelayMs`, until an attempt
- * succeeds, the next wait would reach `giveUpAt`, or `signal` aborts.
+ * succeeds, the next wait would reach `giveUpAt`, or `signal` aborts. A
+ * `RetryAfterError` that asks for a longer wait gets it.
  *
  * For work a caller must not lose to a transient refusal, such as a job-queue
  * enqueue refused while another process holds the queue's write lock. Every
@@ -47,7 +59,10 @@ export async function retryWithBackoff<T>(
     failures: number,
     refusal: unknown,
   ): Effect.Effect<RetryOutcome<T>> => {
-    const delayMs = Math.min(firstDelayMs * 2 ** (failures - 1), maxDelayMs);
+    const delayMs = Math.max(
+      Math.min(firstDelayMs * 2 ** (failures - 1), maxDelayMs),
+      refusal instanceof RetryAfterError ? refusal.retryAfterMs : 0,
+    );
     return Clock.currentTimeMillis.pipe(
       Effect.flatMap((now) => {
         if (giveUpAt !== undefined && now + delayMs >= giveUpAt) {

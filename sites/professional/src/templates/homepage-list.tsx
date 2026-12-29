@@ -7,7 +7,7 @@ import {
   type HomepageOpeningContent,
 } from "@brains/site-atlas";
 import type { ProfessionalProfile } from "../schemas";
-import type { BlogPostView } from "@brains/blog";
+import { blogPostToContentItem, type BlogPostView } from "@brains/blog";
 import type { DeckView } from "@brains/decks";
 import type { SiteInfoCTA } from "@brains/site-info";
 import {
@@ -18,7 +18,7 @@ import {
   SectionHeader,
   SubjectsList,
   renderHighlightedText,
-} from "@brains/ui-library";
+} from "@rizom/brain-ui/internal";
 
 /**
  * Per-section blurb metadata, keyed by section id (e.g. essays,
@@ -37,8 +37,10 @@ export interface HomepageListData {
   decks: DeckView[];
   postsListUrl: string;
   decksListUrl: string;
-  cta: SiteInfoCTA;
+  cta: SiteInfoCTA | null;
   sections: HomepageSections;
+  /** The areas of expertise that have a topic page, and its address. */
+  expertisePages?: { subject: string; url: string | null }[] | undefined;
   /** Placement is separate from copy availability; never synthesize absent copy. */
   homepageOpening?: boolean | undefined;
   opening?: HomepageOpeningContent | null | undefined;
@@ -93,32 +95,19 @@ export const HomepageListLayout = ({
   decksListUrl,
   cta,
   sections,
+  expertisePages = [],
   opening,
   atlas = null,
   askBox = false,
   homepageOpening = false,
   faqs = [],
 }: HomepageListData): JSX.Element => {
-  // Use tagline if non-empty (empty string counts as absent), fall back to
-  // description
-  const tagline = profile.tagline?.length
-    ? profile.tagline
-    : profile.description;
+  // First non-empty wins: tagline, then headline, then description.
+  const tagline = [profile.tagline, profile.headline, profile.description].find(
+    (value) => value,
+  );
 
-  const postItems: ContentItem[] = posts.map((post) => ({
-    id: post.id,
-    url: post.url,
-    title: post.metadata.title,
-    date: post.metadata.publishedAt ?? post.created,
-    description: post.frontmatter.excerpt,
-    series:
-      post.frontmatter.seriesName && post.frontmatter.seriesIndex
-        ? {
-            name: post.frontmatter.seriesName,
-            index: post.frontmatter.seriesIndex,
-          }
-        : undefined,
-  }));
+  const postItems = posts.map(blogPostToContentItem);
 
   const deckItems: ContentItem[] = decks.map((deck) => ({
     id: deck.id,
@@ -230,7 +219,13 @@ export const HomepageListLayout = ({
                 </p>
               )}
               {profile.expertise && profile.expertise.length > 0 && (
-                <SubjectsList subjects={profile.expertise} />
+                <SubjectsList
+                  subjects={profile.expertise}
+                  hrefFor={(subject) =>
+                    expertisePages.find((page) => page.subject === subject)
+                      ?.url ?? undefined
+                  }
+                />
               )}
               <a
                 href="/about"
@@ -244,11 +239,13 @@ export const HomepageListLayout = ({
         )}
 
         {/* CTA Section — Full-width */}
-        <CTASection
-          cta={cta}
-          variant="editorial"
-          {...(socialLinks ? { socialLinks } : {})}
-        />
+        {cta && (
+          <CTASection
+            cta={cta}
+            variant="editorial"
+            {...(socialLinks ? { socialLinks } : {})}
+          />
+        )}
       </div>
     </>
   );

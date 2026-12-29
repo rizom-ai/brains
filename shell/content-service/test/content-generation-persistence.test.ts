@@ -25,19 +25,18 @@ import {
   createTestEntityAdapter,
   createMockDataSourceRegistry,
 } from "@brains/entity-service/test";
+import { notePeerContent, trackPeerContent } from "@brains/operation-context";
 import { createMockJobQueueService } from "@brains/job-queue/test";
 import { createMockAIService } from "@brains/ai-service/test";
 import { InMemoryTemplateRegistry, PermissionService } from "@brains/templates";
-import {
-  GenerationAuthorizer,
-  type GenerationCaller,
-} from "../src/generation-authorization";
+import { GenerationAuthorizer } from "../src/generation-authorization";
+import { CallerAuthorizer, type Caller } from "../src/caller-authority";
 import { z } from "@brains/utils/zod";
 import { ContentService } from "../src/content-service";
 import { ContentGenerationJobHandler } from "../src/handlers/contentGenerationJobHandler";
 import type { ContentGenerationJobData } from "../src/generation-contracts";
 
-const caller: GenerationCaller = {
+const caller: Caller = {
   actor: { kind: "service", serviceId: "books" },
   permissionLevel: "trusted",
 };
@@ -70,11 +69,11 @@ describe("generation persistence and recovery (real SQLite, mocked AI)", () => {
       jobQueueService: createMockJobQueueService(),
       embeddingsEnabled: false,
       embeddingService: {
-        dimensions: 3,
-        generateEmbedding: async () => {
+        identity: { model: "test:mock", dimensions: 3, promptRevision: 0 },
+        embedQuery: async () => {
           throw new Error("Indexing disabled in test");
         },
-        generateEmbeddings: async () => {
+        embedDocuments: async () => {
           throw new Error("Indexing disabled in test");
         },
       },
@@ -107,7 +106,7 @@ describe("generation persistence and recovery (real SQLite, mocked AI)", () => {
       aiService: createMockAIService(),
       generationAuthorizer: new GenerationAuthorizer(
         permissions,
-        async () => null,
+        new CallerAuthorizer(permissions, async () => null),
       ),
     });
     handler = ContentGenerationJobHandler.createFresh(service, entities);
@@ -195,7 +194,7 @@ describe("generation persistence and recovery (real SQLite, mocked AI)", () => {
         });
         if (force)
           expect(saved).toMatchObject({
-            content: "Original",
+            content: "Original\n",
             visibility: "public",
             metadata,
           });
@@ -214,6 +213,33 @@ describe("generation persistence and recovery (real SQLite, mocked AI)", () => {
     },
   );
 
+  test("what is generated from another brain's content names that brain", async () => {
+    generate.mockImplementation(async () => {
+      notePeerContent(["third.example"]);
+      return "# Generated chapter";
+    });
+    // As the queue runs every job.
+    const run = async (job: ContentGenerationJobData): Promise<void> => {
+      await trackPeerContent(() =>
+        handler.process(job, "job", createMockProgressReporter()),
+      );
+    };
+    await run(await plan());
+    // Generated again, from this brain's own content: still that entry.
+    generate.mockResolvedValue("# Generated again");
+    await run(await plan(true));
+    expect(
+      await entities.getEntityRaw({
+        entityType: "book-section",
+        id: "book-1:part-1:chapter-2",
+        visibilityScope: "restricted",
+      }),
+    ).toMatchObject({
+      content: expect.stringContaining("Generated again"),
+      fromBrains: ["third.example"],
+    });
+  });
+
   test("cancellation during persist validation rolls back the write", async () => {
     const controller = new AbortController();
     const reason = new Error("cancelled before commit");
@@ -221,7 +247,7 @@ describe("generation persistence and recovery (real SQLite, mocked AI)", () => {
     registry.registerPersistValidator("book-section", async () => {
       controller.abort(reason);
     });
-    expect(
+    await expect(
       handler.process(
         job,
         "cancelled",
@@ -259,7 +285,7 @@ describe("generation persistence and recovery (real SQLite, mocked AI)", () => {
             id: output.entityId,
           })
         )?.content,
-      ).toBe("# Generated chapter");
+      ).toBe("# Generated chapter\n");
     } finally {
       clearWakeup();
     }
@@ -291,7 +317,7 @@ describe("generation persistence and recovery (real SQLite, mocked AI)", () => {
         entityType: output.entityType,
         id: output.entityId,
       });
-      expect(saved?.content).toBe("# Generated chapter");
+      expect(saved?.content).toBe("# Generated chapter\n");
       expect(saved?.metadata).toEqual(metadata);
     }
   });
@@ -319,7 +345,7 @@ describe("generation persistence and recovery (real SQLite, mocked AI)", () => {
           id: output.entityId,
         })
       )?.content,
-    ).toBe("# Generated chapter");
+    ).toBe("# Generated chapter\n");
   });
 
   test.each([false, true])(
@@ -354,7 +380,7 @@ describe("generation persistence and recovery (real SQLite, mocked AI)", () => {
         }
         return "Stale AI output";
       });
-      expect(
+      await expect(
         handler.process(job, "racing", createMockProgressReporter()),
       ).rejects.toBeInstanceOf(EntityWriteConflictError);
       const saved = await entities.getEntityRaw({
@@ -362,7 +388,7 @@ describe("generation persistence and recovery (real SQLite, mocked AI)", () => {
         id: job.destination.entityId,
       });
       expect(saved?.content).toBe(
-        force ? "# Generated chapter" : "Editor wins",
+        force ? "# Generated chapter\n" : "Editor wins\n",
       );
       if (force) expect(saved?.metadata["order"]).toBe(3);
     },

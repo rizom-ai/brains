@@ -1,16 +1,13 @@
 import { createMockServicePluginContext } from "@brains/plugins/test";
 import { describe, expect, it, mock } from "bun:test";
-import {
-  createMockProgressReporter,
-  createSilentLogger,
-} from "@brains/test-utils";
+import { createMockProgressReporter } from "@brains/test-utils";
 import { DirectorySyncRequestJobHandler } from "../../src/handlers/directorySyncRequestJobHandler";
 import type { GitReconciliationResult } from "../../src/lib/git-reconciliation";
 import { createMockDirectorySync, createMockGitSync } from "../fixtures";
 
 function createReconciliation(): ConstructorParameters<
   typeof DirectorySyncRequestJobHandler
->[4] {
+>[3] {
   return {
     pullAndQueue: async (options): Promise<GitReconciliationResult> => {
       const pull = await options.gitSync.pull(
@@ -19,6 +16,7 @@ function createReconciliation(): ConstructorParameters<
       );
       await options.directorySync.recordPendingPullDeletes(
         pull.deletedFiles ?? [],
+        "pull-batch",
       );
       if (pull.files.length === 0) {
         return {
@@ -36,7 +34,6 @@ function createReconciliation(): ConstructorParameters<
         pull.files,
         pull.deletedFiles,
       );
-      if (batch) options.directorySync.suppressWatchPaths(pull.files);
       return {
         mode: "incremental",
         files: pull.files,
@@ -77,16 +74,13 @@ describe("DirectorySyncRequestJobHandler", () => {
       };
     });
     const recordPendingPullDeletes = mock(async () => {});
-    const suppressWatchPaths = mock(() => {});
     const context = createMockServicePluginContext();
     const handler = new DirectorySyncRequestJobHandler(
-      createSilentLogger("test"),
       context,
       () =>
         createMockDirectorySync({
           queueSyncBatch,
           recordPendingPullDeletes,
-          suppressWatchPaths,
         }),
       () => createMockGitSync({ pull }),
       createReconciliation(),
@@ -107,7 +101,10 @@ describe("DirectorySyncRequestJobHandler", () => {
     expect(calls).toEqual(["pull", "queue"]);
     expect(createProgressObserver).toHaveBeenCalledWith("run-1");
     expect(progress).toHaveBeenCalledTimes(2);
-    expect(recordPendingPullDeletes).toHaveBeenCalledWith(["deleted.md"]);
+    expect(recordPendingPullDeletes).toHaveBeenCalledWith(
+      ["deleted.md"],
+      "pull-batch",
+    );
     expect(queueSyncBatch).toHaveBeenCalledWith(
       context,
       "web-chat:channel-1",
@@ -119,7 +116,6 @@ describe("DirectorySyncRequestJobHandler", () => {
       ["test.md", "deleted.md"],
       ["deleted.md"],
     );
-    expect(suppressWatchPaths).toHaveBeenCalledWith(["test.md", "deleted.md"]);
     expect(result).toEqual({
       gitPulled: true,
       batchQueued: true,
@@ -129,9 +125,34 @@ describe("DirectorySyncRequestJobHandler", () => {
     });
   });
 
+  it("asks reconciliation for a full rescan when the request says full", async () => {
+    const pullAndQueue = mock(async (): Promise<GitReconciliationResult> => ({
+      mode: "full",
+      files: [],
+      deletedFiles: [],
+      batch: null,
+      checkpointAdvanced: false,
+    }));
+    const handler = new DirectorySyncRequestJobHandler(
+      createMockServicePluginContext(),
+      () => createMockDirectorySync(),
+      () => createMockGitSync(),
+      { pullAndQueue },
+    );
+
+    await handler.process(
+      { source: "plugin:directory-sync", full: true },
+      "root-job-1",
+      createMockProgressReporter(),
+    );
+
+    expect(pullAndQueue).toHaveBeenCalledWith(
+      expect.objectContaining({ full: true }),
+    );
+  });
+
   it("reports no queued batch when pulled content has no sync changes", async () => {
     const handler = new DirectorySyncRequestJobHandler(
-      createSilentLogger("test"),
       createMockServicePluginContext(),
       () => createMockDirectorySync({ queueSyncBatch: mock(async () => null) }),
       () => createMockGitSync({ pull: mock(async () => ({ files: [] })) }),

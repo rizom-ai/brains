@@ -4,11 +4,48 @@ import { fileURLToPath } from "url";
 import dockerfileTemplate from "./Dockerfile" with { type: "text" };
 import kamalDeployTemplate from "./kamal-deploy.yml" with { type: "text" };
 export {
+  ghcrImageRepository,
+  installKamal,
+  predeployBackupSkipCondition,
+  predeployBackupSkipInput,
   renderDeployWorkflow,
   renderExtractBrainConfigScript,
   renderPreDeployHook,
+  renderProvisionWorkflow,
   renderPublishImageWorkflow,
 } from "./scaffold";
+export { boundServerId, prepareDeployHost } from "./host-identity";
+export {
+  hardenedSshOptions,
+  sshConfigLines,
+  sshOptionArgs,
+  type SshOption,
+} from "./ssh-options";
+export {
+  originFirewallRules,
+  sameFirewallRules,
+} from "./deploy-scripts/origin-firewall";
+export {
+  cloudflareRequest,
+  type CloudflareCall,
+  type CloudflareConnection,
+} from "./deploy-scripts/cloudflare-api";
+export {
+  hetznerRequest,
+  waitForHetzner,
+  type HetznerCall,
+  type HetznerConnection,
+  type HetznerWait,
+} from "./deploy-scripts/hetzner-api";
+
+export {
+  generatedFileHistory,
+  hashGeneratedFile,
+  isGeneratedCopy,
+  isGeneratedWorkflow,
+  type GeneratedFileHistory,
+} from "./generated-files";
+
 export type {
   DeployWorkflowTemplateOptions,
   PreDeployHookTemplateOptions,
@@ -74,6 +111,26 @@ CERTIFICATE_PEM=
 PRIVATE_KEY_PEM=
 `;
 
+export const nightlyBackupEnvSchema = `# ---- nightly backups off the server (optional; used by the deploy job, not the brain) ----
+
+# 32 random bytes as unpadded base64url; keep a copy outside GitHub
+# @sensitive
+BRAIN_BACKUP_KEY=
+
+BRAIN_BACKUP_S3_ENDPOINT=
+
+BRAIN_BACKUP_S3_BUCKET=
+
+# @sensitive
+BRAIN_BACKUP_S3_ACCESS_KEY_ID=
+
+# @sensitive
+BRAIN_BACKUP_S3_SECRET_ACCESS_KEY=
+
+# Only for a bucket that needs a region; R2 does not
+BRAIN_BACKUP_S3_REGION=
+`;
+
 export function backendBootstrapEnvSchema(backend: string): string {
   if (backend === "none") {
     return "";
@@ -97,9 +154,24 @@ export function backendBootstrapEnvSchema(backend: string): string {
  * package-metadata.test.ts fails on drift.
  */
 export const deployScriptNames = [
+  "cloudflare-api.ts",
   "create-predeploy-backup.ts",
+  "hetzner-api.ts",
   "install-health-watchdog.ts",
+  "install-nightly-backup.ts",
+  "move-brain-volume.ts",
+  "origin-firewall.ts",
+  "place-restored-brain.ts",
+  "predeploy-backup-capture.ts",
+  "predeploy-backup-remote-steps.ts",
+  "predeploy-backup-report.ts",
+  "prepare-brain-volume.ts",
+  "verify-host.ts",
+  "verify-origin.ts",
   "provision-server.ts",
+  "pull-local-models.ts",
+  "reload-homeserver.ts",
+  "restore-homeserver.ts",
   "update-dns.ts",
   "validate-secrets.ts",
   "write-kamal-secrets.ts",
@@ -122,131 +194,44 @@ export function copyDeployScripts(
   }
 }
 
-/**
- * One stable string per generated deploy script, present in every generated
- * vintage of that script. A committed copy that still contains its fingerprint
- * but no longer matches the canonical source is a stale generated copy and
- * safe to rewrite on init; content without the fingerprint is treated as
- * owner-customized and left alone.
- */
-const deployScriptFingerprints: Record<DeployScriptName, string> = {
-  "create-predeploy-backup.ts": "brains-predeploy-backup-v1",
-  "install-health-watchdog.ts": "/usr/local/sbin/brains-health-watchdog",
-  "provision-server.ts": 'requireEnv("HCLOUD_TOKEN")',
-  "update-dns.ts": 'requireEnv("CF_API_TOKEN")',
-  "validate-secrets.ts": "const requiredKeys = schema",
-  "write-kamal-secrets.ts": ".kamal/secrets",
-  "write-ssh-key.ts": 'requireEnv("KAMAL_SSH_PRIVATE_KEY")',
-};
-
-export function isStaleDeployScript(
-  script: DeployScriptName,
-  current: string,
-  canonical: string,
-): boolean {
-  if (current === canonical) {
-    return false;
-  }
-  return current.includes(deployScriptFingerprints[script]);
-}
-
 export function renderDockerfile(): string {
   return dockerfileTemplate;
 }
 
-/** Match the previously generated shared runtime image without claiming custom Dockerfiles. */
-export function isStaleDeployDockerfile(content: string): boolean {
-  const hasCurrentRuntime =
-    content.includes('LABEL ai.rizom.brain.watchdog="true"') &&
-    content.includes("http://127.0.0.1:8080/health/live") &&
-    content.includes('ENTRYPOINT ["/usr/bin/tini", "--"]') &&
-    content.includes("BUN_CHROME_PATH=/usr/bin/chromium-headless-shell") &&
-    content.includes(
-      'CMD ["bun", "--no-orphans", "./node_modules/@rizom/brain/dist/brain.js", "start"]',
-    );
-  if (hasCurrentRuntime) {
-    const priorFleetSection = `# --- fleet: install published brain at pinned version (ops deploy) ---
-FROM runtime AS fleet
-ARG BRAIN_VERSION
-ARG SITE_PACKAGES
-RUN test -n "$BRAIN_VERSION" \\
- && printf '{"name":"rover-pilot-runtime","private":true}\\n' > package.json \\
- && if [ -n "$SITE_PACKAGES" ]; then \\
-      bun add @rizom/brain@$BRAIN_VERSION $SITE_PACKAGES; \\
-    else \\
-      bun add @rizom/brain@$BRAIN_VERSION; \\
-    fi
+/**
+ * The build context rules for `deploy/Dockerfile`'s `COPY . .`. The image
+ * needs package.json, bun.lock, seed-content/, src/ and tsconfig.json; the
+ * deploy mounts brain.yaml and the data directories. Credentials, Git
+ * history and local state stay out of an image pushed to a registry.
+ */
+export function renderDockerignore(): string {
+  return `# Build context of deploy/Dockerfile, written by brain init --deploy.
+# Keeps credentials, Git history and local state out of the published image.
+.git
+.github
+.kamal
+.env
+.env.*
+!.env.example
+!.env.schema
+node_modules
+data
+brain-data
+cache
+dist
+brain.log
+origin.pem
+origin.key
+origin.csr
 `;
-    const fleetStart = dockerfileTemplate.indexOf("# --- fleet:");
-    return (
-      content === dockerfileTemplate.slice(0, fleetStart) + priorFleetSection
-    );
-  }
-
-  const hasGeneratedCommand = [
-    'CMD ["./node_modules/.bin/brain", "start"]',
-    'CMD ["bun", "./node_modules/@rizom/brain/dist/brain.js", "start"]',
-    'CMD ["bun", "--no-orphans", "./node_modules/@rizom/brain/dist/brain.js", "start"]',
-  ].some((command) => content.includes(command));
-  const hasGeneratedBrowser = content.includes("chromium-headless-shell");
-  return (
-    hasGeneratedCommand &&
-    hasGeneratedBrowser &&
-    [
-      "ARG BUN_VERSION=",
-      "FROM oven/bun:${BUN_VERSION}-slim AS runtime",
-      "FROM runtime AS standalone",
-      "FROM runtime AS fleet",
-    ].every((marker) => content.includes(marker))
-  );
 }
 
 export function renderKamalDeploy(options: KamalDeployTemplateOptions): string {
-  return kamalDeployTemplate.replace("__SERVICE_NAME__", options.serviceName);
+  return kamalDeployTemplate.replaceAll(
+    "__SERVICE_NAME__",
+    options.serviceName,
+  );
 }
-
-export const legacyStandaloneDeployYmlContents: readonly string[] = [
-  `service: brain
-image: rizom-ai/<%= ENV['BRAIN_MODEL'] %>
-
-servers:
-  web:
-    hosts:
-      - <%= ENV['SERVER_IP'] %>
-
-proxy:
-  ssl: true
-  hosts:
-    - <%= ENV['BRAIN_DOMAIN'] %>:80
-    - preview.<%= ENV['BRAIN_DOMAIN'] %>:81
-  app_port: 80
-  healthcheck:
-    path: /health
-
-registry:
-  server: ghcr.io
-  username: rizom-ai
-  password:
-    - KAMAL_REGISTRY_PASSWORD
-
-builder:
-  arch: amd64
-
-env:
-  clear:
-    NODE_ENV: production
-  secret:
-    - AI_API_KEY
-    - GIT_SYNC_TOKEN
-    - MCP_AUTH_TOKEN
-    - DISCORD_BOT_TOKEN
-
-volumes:
-  - /opt/brain-data:/app/brain-data
-  - /opt/brain-dist:/app/dist
-  - /opt/brain.yaml:/app/brain.yaml
-`,
-];
 
 export const REQUIRED_DEPLOY_MOUNTS = [
   "/opt/brain-runtime:/app/data",
@@ -254,129 +239,3 @@ export const REQUIRED_DEPLOY_MOUNTS = [
   "/opt/brain-config:/config",
   "/opt/brain-dist:/app/dist",
 ] as const;
-
-// Replaces the trailing `volumes:` list with a placeholder so two deploy.yml
-// files can be compared on structure without their mount lists clashing.
-export function stripDeployVolumes(content: string): string {
-  return content.replace(
-    /\nvolumes:\n(?: {2}- .*\n)+$/,
-    "\nvolumes:\n  - __VOLUMES__\n",
-  );
-}
-
-// Drops the optional WWW_DOMAIN ERB conditional block. Different on-disk
-// templates may or may not include it, but the surrounding YAML matches.
-function normalizeOptionalWwwDeployHost(content: string): string {
-  return content.replace(
-    /\n {4}# <% if ENV\['WWW_DOMAIN'\] && !ENV\['WWW_DOMAIN'\]\.empty\? %>\n {4}- <%= ENV\['WWW_DOMAIN'\] %>\n {4}# <% end %>/,
-    "",
-  );
-}
-
-export function isStaleDeployMounts(
-  current: string,
-  serviceName: string,
-  normalize: (content: string) => string = (content) => content,
-): boolean {
-  const normalizedCurrent = normalizeOptionalWwwDeployHost(normalize(current));
-  const normalizedTemplate = normalizeOptionalWwwDeployHost(
-    normalize(renderKamalDeploy({ serviceName })),
-  );
-
-  const hasAllRequiredMounts = REQUIRED_DEPLOY_MOUNTS.every((mount) =>
-    normalizedCurrent.includes(mount),
-  );
-  const previousHealthcheckTemplate = normalizedTemplate.replace(
-    "path: /health/ready",
-    "path: /health",
-  );
-
-  const strippedCurrent = stripDeployVolumes(normalizedCurrent);
-  return (
-    normalizedCurrent === previousHealthcheckTemplate ||
-    (!hasAllRequiredMounts &&
-      (strippedCurrent === stripDeployVolumes(normalizedTemplate) ||
-        strippedCurrent === stripDeployVolumes(previousHealthcheckTemplate)))
-  );
-}
-
-// Maps the older standalone deploy.yml shape onto a canonical form so the
-// two can be string-compared. Three normalizations:
-//   1. collapse the multi-line `secret:` list — legacy hard-codes 4 entries,
-//      canonical varies — to a single placeholder.
-//   2. drop the optional WWW host conditional (varies independently).
-//   3. replace the second proxy `hosts:` entry with __PREVIEW_HOST__ since
-//      legacy emits `preview.${DOMAIN}` while canonical uses ENV['PREVIEW_DOMAIN'].
-function normalizeStandaloneDeployYmlForComparison(content: string): string {
-  return content
-    .replace(
-      /\n {2}secret:\n(?: {4}- .*\n)+\nvolumes:\n/,
-      "\n  secret:\n    - __DYNAMIC_SECRETS__\n\nvolumes:\n",
-    )
-    .replace(
-      /\n {4}# <% if ENV\['WWW_DOMAIN'\] && !ENV\['WWW_DOMAIN'\]\.empty\? %>\n {4}- <%= ENV\['WWW_DOMAIN'\] %>\n {4}# <% end %>/,
-      "",
-    )
-    .replace(
-      /\n {4}- <%= ENV\['BRAIN_DOMAIN'\] %>\n {4}- [^\n]+\n {2}app_port: /,
-      "\n    - <%= ENV['BRAIN_DOMAIN'] %>\n    - __PREVIEW_HOST__\n  app_port: ",
-    );
-}
-
-function isStaleStandaloneDeployMounts(current: string): boolean {
-  return isStaleDeployMounts(
-    current,
-    "brain",
-    normalizeStandaloneDeployYmlForComparison,
-  );
-}
-
-// Expected normalized form of an older standalone deploy.yml. Can't be
-// derived from the current canonical template — they differ in app_port
-// (80 vs 8080) and shipped volume list — so we keep a separate literal.
-const LEGACY_STANDALONE_DEPLOY_YML_NORMALIZED = `service: brain
-image: <%= ENV['IMAGE_REPOSITORY'] %>
-
-servers:
-  web:
-    hosts:
-      - <%= ENV['SERVER_IP'] %>
-
-proxy:
-  ssl:
-    certificate_pem: CERTIFICATE_PEM
-    private_key_pem: PRIVATE_KEY_PEM
-  hosts:
-    - <%= ENV['BRAIN_DOMAIN'] %>
-    - __PREVIEW_HOST__
-  app_port: 80
-  healthcheck:
-    path: /health
-
-registry:
-  server: ghcr.io
-  username: <%= ENV['REGISTRY_USERNAME'] %>
-  password:
-    - KAMAL_REGISTRY_PASSWORD
-
-builder:
-  arch: amd64
-
-env:
-  clear:
-    NODE_ENV: production
-  secret:
-    - __DYNAMIC_SECRETS__
-
-volumes:
-  - /opt/brain-data:/app/brain-data
-  - /opt/brain.yaml:/app/brain.yaml
-`;
-
-export function matchesLegacyStandaloneDeployYml(current: string): boolean {
-  const normalized = normalizeStandaloneDeployYmlForComparison(current);
-  return (
-    normalized === LEGACY_STANDALONE_DEPLOY_YML_NORMALIZED ||
-    isStaleStandaloneDeployMounts(current)
-  );
-}

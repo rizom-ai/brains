@@ -6,6 +6,7 @@ import {
   type RefObject,
 } from "react";
 import type { GuestBoxState } from "./guest-box-types";
+import { aboutWait } from "./guest-refusal";
 
 interface GuestBoxNoticeCopy {
   title: string;
@@ -30,7 +31,25 @@ const GUEST_BOX_NOTICES: Partial<Record<GuestBoxState, GuestBoxNoticeCopy>> = {
   },
   limit: {
     title: "No more questions can be sent right now.",
-    body: "A chat limit was reached, or another question is still running. Your visible text stays here.",
+    body: "A chat limit was reached, or another question is still running. Your visible text stays here. A separate question may be turned away too.",
+    fresh: true,
+  },
+  "conversation-limit": {
+    title: "This conversation has reached its limit.",
+    body: "You can still read it here. To keep asking, start a new question.",
+    fresh: true,
+  },
+  paused: {
+    title: "You can ask again soon.",
+    body: "A chat limit was reached, or another question is still running. This box reopens by itself; your question wasn’t sent and won’t be sent for you.",
+  },
+  reopened: {
+    title: "You can ask again.",
+    body: "The wait is over. Your earlier question wasn’t sent; it’s still visible here.",
+  },
+  closed: {
+    title: "Chat is closed for now.",
+    body: "This site’s allowance for questions is used up. Your question wasn’t sent, and it won’t be sent later.",
   },
   unavailable: {
     title: "Chat isn’t available right now.",
@@ -52,6 +71,8 @@ export function GuestBoxNotice(props: {
   state: GuestBoxState;
   busy: boolean;
   canCheck: boolean;
+  /** When a paused box can be asked again, in epoch milliseconds. */
+  reopensAt?: number | undefined;
   freshButtonRef: RefObject<HTMLButtonElement | null>;
   onCheck: () => void;
   onAvailability: () => void;
@@ -59,9 +80,14 @@ export function GuestBoxNotice(props: {
 }): ReactElement | null {
   const notice = GUEST_BOX_NOTICES[props.state];
   if (!notice) return null;
+  // A pause names its wait in words, as of this render; it is no countdown.
+  const title =
+    props.state === "paused" && props.reopensAt !== undefined
+      ? `You can ask again in ${aboutWait(Math.ceil((props.reopensAt - Date.now()) / 1000))}.`
+      : notice.title;
   return (
     <section className="brain-box-notice" role="status" aria-live="polite">
-      <h3>{notice.title}</h3>
+      <h3>{title}</h3>
       <p>{notice.body}</p>
       <div className="brain-box-actions">
         {props.canCheck && (

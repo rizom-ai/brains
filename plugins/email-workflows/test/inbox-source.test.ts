@@ -1,10 +1,10 @@
+import { createMailItemPlugin } from "./email-workflows-plugins";
 import { describe, expect, it } from "bun:test";
 import type { InboundEmail } from "@brains/contracts";
 import { inboxItemListSchema } from "@brains/plugins";
 import { createPluginHarness } from "@brains/plugins/test";
 
 import {
-  MailItemPlugin,
   MailTriageInboxSource,
   MailTriageOperatorService,
   createMailItemProjection,
@@ -28,7 +28,7 @@ function createOperatorHarness(): ReturnType<typeof createPluginHarness> {
   return harness;
 }
 
-function inbound(id: string, timestamp: string): InboundEmail {
+function inbound(id: string, timestamp: string, bulk = false): InboundEmail {
   return {
     messageId: `<private-${id}@mail.test>`,
     sourceRef: `imap:private-${id}`,
@@ -37,7 +37,9 @@ function inbound(id: string, timestamp: string): InboundEmail {
     subject: `Mailbox subject ${id}`,
     receivedAt: timestamp,
     text: `Mailbox body ${id}`,
-    headers: { listUnsubscribe: `https://private-${id}.list.test/remove` },
+    headers: bulk
+      ? { listUnsubscribe: `https://private-${id}.list.test/remove` }
+      : {},
   };
 }
 
@@ -54,10 +56,11 @@ async function persistItem(
     sender?: InboundEmail["sender"];
     threadId?: string;
     threadOrdinal?: number;
+    bulk?: boolean;
   },
 ): Promise<string> {
   const email = {
-    ...inbound(input.id, input.receivedAt),
+    ...inbound(input.id, input.receivedAt, input.bulk),
     ...(input.sender ? { sender: input.sender } : {}),
     ...(input.threadId ? { threadId: input.threadId } : {}),
   };
@@ -116,7 +119,7 @@ async function readStatus(
 describe("mail triage inbox source", () => {
   it("maps only new derived mail items into content-safe inbox projections", async () => {
     const harness = createOperatorHarness();
-    await harness.installPlugin(new MailItemPlugin());
+    await harness.installPlugin(createMailItemPlugin());
     await persistItem(harness, {
       id: "high",
       title: "Time-sensitive work request",
@@ -146,6 +149,14 @@ describe("mail triage inbox source", () => {
       priority: "high",
       receivedAt,
       status: "reviewed",
+    });
+    await persistItem(harness, {
+      id: "newsletter",
+      title: "Newsletter issue",
+      summary: "A subscribed newsletter shared its weekly issue.",
+      priority: "normal",
+      receivedAt: "2026-08-05T11:00:00.000Z",
+      bulk: true,
     });
 
     const operator = new MailTriageOperatorService(
@@ -207,7 +218,7 @@ describe("mail triage inbox source", () => {
           entityId: expect.stringMatching(/^mail-[a-f0-9]{64}$/),
         },
         actions: [
-          { id: "mark-handled", label: "Done" },
+          { id: "mark-handled", label: "Mark done" },
           { id: "archive", label: "Dismiss", confirm: true },
         ],
       },
@@ -232,7 +243,7 @@ describe("mail triage inbox source", () => {
           entityId: expect.stringMatching(/^mail-[a-f0-9]{64}$/),
         },
         actions: [
-          { id: "mark-handled", label: "Done" },
+          { id: "mark-handled", label: "Mark done" },
           { id: "archive", label: "Dismiss", confirm: true },
         ],
       },
@@ -262,7 +273,6 @@ describe("mail triage inbox source", () => {
       "operator-private@example.net",
       "imap:private-high",
       "<private-high@mail.test>",
-      "private-high.list.test",
     ]) {
       expect(JSON.stringify(items)).not.toContain(sourceValue);
     }
@@ -270,7 +280,7 @@ describe("mail triage inbox source", () => {
 
   it("enforces admin actions, reuses typed status transitions, and re-lists live state", async () => {
     const harness = createOperatorHarness();
-    await harness.installPlugin(new MailItemPlugin());
+    await harness.installPlugin(createMailItemPlugin());
     const reviewedId = await persistItem(harness, {
       id: "review-action",
       title: "Review action",
@@ -298,10 +308,10 @@ describe("mail triage inbox source", () => {
       ),
     );
 
-    expect(
+    await expect(
       source.act(handledId, "mark-handled", { permissionLevel: "trusted" }),
     ).rejects.toThrow("Email triage requires admin permission");
-    expect(
+    await expect(
       source.act(reviewedId, "delete", { permissionLevel: "admin" }),
     ).rejects.toThrow();
 
@@ -321,7 +331,7 @@ describe("mail triage inbox source", () => {
 
   it("hides partial thread ordinals until migration is ready", async () => {
     const harness = createOperatorHarness();
-    await harness.installPlugin(new MailItemPlugin());
+    await harness.installPlugin(createMailItemPlugin());
     await persistItem(harness, {
       id: "migrating-thread",
       title: "Thread still migrating",
@@ -346,7 +356,7 @@ describe("mail triage inbox source", () => {
 
   it("returns an empty state when no new mail items need attention", async () => {
     const harness = createOperatorHarness();
-    await harness.installPlugin(new MailItemPlugin());
+    await harness.installPlugin(createMailItemPlugin());
     const source = new MailTriageInboxSource(
       new MailTriageOperatorService(
         harness.getServiceContext("email-workflows"),

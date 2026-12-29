@@ -1,5 +1,13 @@
 /** @jsxImportSource react */
-import { afterEach, beforeEach, describe, expect, it, mock } from "bun:test";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  mock,
+  spyOn,
+} from "bun:test";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { EventTarget as HappyEventTarget, Window } from "happy-dom";
@@ -64,6 +72,7 @@ function setup(width: number, hostOpen = false): void {
   Object.defineProperty(dom, "visualViewport", { value: viewport });
   restoreGlobals = installDomGlobals(dom, {
     Event: dom.Event,
+    CustomEvent: dom.CustomEvent,
     KeyboardEvent: dom.KeyboardEvent,
     PopStateEvent: dom.PopStateEvent,
     MutationObserver: dom.MutationObserver,
@@ -434,6 +443,39 @@ describe("the Ask box on a phone", () => {
     });
   });
 
+  describe("on a page that names no one", () => {
+    const named = {
+      expiresAt: Date.now() + 3_600_000,
+      provider: "Mock provider",
+      notice: "Do not share sensitive text.",
+      deletionLimitations: "Provider records are separate.",
+      retention: { idleSeconds: 3600, maxAgeSeconds: 7200 },
+      messageCharacters: 4000,
+      canSend: true,
+      name: "Stagehand",
+    };
+
+    it("answers in the brain's own name", async () => {
+      setup(390, true);
+      await render({ session: named, messages: answer, state: "complete" });
+      expect(host.querySelector(".brain-box-sheet-title")?.textContent).toBe(
+        "Ask Stagehand",
+      );
+      expect(host.querySelector(".guest-assistant h2")?.textContent).toBe(
+        "Stagehand",
+      );
+    });
+
+    it("still answers in the page's name where the page gives one", async () => {
+      setup(390, true);
+      host.setAttribute(ASK_NAME_ATTRIBUTE, "Yeehaa");
+      await render({ session: named, messages: answer, state: "complete" });
+      expect(host.querySelector(".guest-assistant h2")?.textContent).toBe(
+        "Yeehaa",
+      );
+    });
+  });
+
   describe("in the words of the site it sits on", () => {
     beforeEach(() => {
       setup(390, true);
@@ -558,6 +600,107 @@ describe("the Ask box on a phone", () => {
   });
 });
 
+describe("optional account review", () => {
+  it.each([320, 390, 1440])(
+    "preserves the answer, waits for review and credits only a real reply at %i",
+    async (width) => {
+      setup(width, width < 768);
+      const peers = [
+        { domain: "jo.example", name: "Jo" },
+        { domain: "sam.example", name: "Sam" },
+      ];
+      const results: unknown[] = [
+        { state: "offer", peers, signedIn: width !== 320 },
+        {
+          state: "review",
+          account: "Mira",
+          peers,
+          message: "Original question\\n\\nFull public wrapper",
+          expiresAt: Date.now() + 120000,
+          approvalId: "one",
+        },
+        {
+          state: "answered",
+          replies: [
+            {
+              ...peers[0],
+              answer: "Use compost.",
+              sources: [{ title: "Guide", url: "https://jo.example/guide" }],
+            },
+          ],
+          unanswered: [peers[1]],
+        },
+      ];
+      const fetcher = spyOn(globalThis, "fetch").mockImplementation(
+        Object.assign(async () => Response.json(results.shift()), {
+          preconnect: fetch.preconnect,
+        }),
+      );
+      const signals: string[] = [];
+      const credits: unknown[] = [];
+      host.addEventListener("ask:sources", (e) => {
+        if (e instanceof CustomEvent) credits.push(e.detail.sources);
+      });
+      host.addEventListener("ask:consultation", (e) => {
+        if (e instanceof CustomEvent && e.detail.domains.length)
+          signals.push(e.detail.sending ? "sending" : "review");
+      });
+      const click = async (text: string): Promise<void> => {
+        const button = Array.from(host.querySelectorAll("button")).find((b) =>
+          b.textContent.includes(text),
+        );
+        if (!button) throw new Error(`No ${text} action`);
+        await act(async () => button.click());
+      };
+      try {
+        await render({
+          messages: answer,
+          consultationId: "owned",
+          state: "complete",
+        });
+        expect(fetcher).toHaveBeenCalledTimes(1);
+        if (width === 320) {
+          const link = host.querySelector('a[href^="/login"]');
+          if (!link) throw new Error("No login");
+          await act(async () => {
+            link.dispatchEvent(
+              new window.MouseEvent("click", { bubbles: true }),
+            );
+          });
+          expect(fetcher).toHaveBeenCalledTimes(1);
+        }
+        await click(width === 320 ? "Continue after" : "Ask these");
+        expect(host.textContent).toContain("Full public wrapper");
+        expect(host.textContent).toContain("This is public.");
+        expect(signals).toEqual(["review"]);
+        expect(credits).toEqual([]);
+        expect(fetcher).toHaveBeenCalledTimes(2);
+        await click("Send once");
+        expect(credits).toEqual([
+          [
+            {
+              id: "post:across-space-and-time",
+              title: "Across Space And Time",
+            },
+            { id: "jo.example", title: "Jo", brain: { name: "Jo" } },
+          ],
+        ]);
+        expect(fetcher).toHaveBeenCalledTimes(3);
+        expect(
+          host.querySelector('[data-ask-source="jo.example"]')?.textContent,
+        ).toContain("Use compost.");
+        expect(
+          host.querySelector('[data-ask-source="sam.example"]'),
+        ).toBeNull();
+        expect(host.textContent).toContain("Sam did not reply");
+        expect(host.textContent).toContain("This is public.");
+      } finally {
+        fetcher.mockRestore();
+      }
+    },
+  );
+});
+
 describe("sources from other brains", () => {
   const networkAnswer: ChatHistoryMessage[] = [
     { id: "q", role: "user", content: "How do brains work together?" },
@@ -596,6 +739,37 @@ describe("sources from other brains", () => {
               title: "Who to ask",
               brain: { name: "Jo" },
             },
+            {
+              id: "agent:jo.example",
+              source: "agent",
+              entityType: "agent",
+              entityId: "jo.example",
+              title: "Jo",
+              url: "https://jo.example/",
+              brain: { name: "Jo", url: "https://jo.example/" },
+            },
+            {
+              id: "agent:docs.example",
+              source: "agent",
+              entityType: "agent",
+              entityId: "docs.example",
+              title: "Docs",
+              url: "https://brain.test/agents/docs-example",
+            },
+          ],
+        },
+        {
+          kind: "sources",
+          id: "sources:related-reading",
+          sources: [
+            {
+              id: "site-content:foundation:mission",
+              entityType: "site-content",
+              entityId: "foundation:mission",
+              source: "site-content",
+              title: "Mission",
+              url: "https://brain.test/#mission",
+            },
           ],
         },
       ],
@@ -605,10 +779,39 @@ describe("sources from other brains", () => {
     setup(390, true);
     host.setAttribute(ASK_NAME_ATTRIBUTE, "Rizom");
   });
+  it("offers reading separately, without a trace target or contributor credit", async () => {
+    await render({ messages: networkAnswer, state: "complete" });
+    const reading = host.querySelector("details.brain-box-reading");
+    expect(reading?.querySelector("summary")?.textContent).toBe(
+      "Related reading",
+    );
+    expect(reading?.querySelector("a")?.getAttribute("href")).toBe(
+      "https://brain.test/#mission",
+    );
+    expect(
+      reading?.querySelectorAll(
+        `[${ASK_SOURCE_ATTRIBUTE}], [data-ask-brain], .brain-box-source-mark`,
+      ).length,
+    ).toBe(0);
+  });
   it("names each source's brain and says who answered", async () => {
     await render({ messages: networkAnswer, state: "complete" });
     expect(host.querySelector(".brain-box-answered-by")?.textContent).toBe(
       "Rizom, with Becca and Jo",
+    );
+    const profile = host.querySelector(
+      `[${ASK_SOURCE_ATTRIBUTE}="agent:docs.example"]`,
+    );
+    expect(profile?.hasAttribute("data-ask-brain")).toBe(false);
+    expect(profile?.textContent).toContain("Profile");
+    expect(profile?.querySelector("a")?.textContent).toBe("Docs");
+    const peer = host.querySelector(
+      `[${ASK_SOURCE_ATTRIBUTE}="agent:jo.example"]`,
+    );
+    expect(peer?.textContent).toBe("Jo");
+    expect(peer?.getAttribute("data-ask-brain")).toBe("Jo");
+    expect(peer?.querySelector("a")?.getAttribute("href")).toBe(
+      "https://jo.example/",
     );
     const row = host.querySelector(`[${ASK_SOURCE_ATTRIBUTE}="post:handoffs"]`);
     expect(row?.getAttribute("data-ask-brain")).toBe("Becca");

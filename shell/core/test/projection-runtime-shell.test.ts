@@ -1,12 +1,15 @@
 import { createMockJobQueueService } from "@brains/job-queue/test";
-import { afterEach, beforeEach, describe, expect, it, mock } from "bun:test";
-import { migrateConversations } from "@brains/conversation-service/migrate";
 import {
-  BaseEntityAdapter,
-  baseEntitySchema,
-  emptyFrontmatterSchema,
-  type BaseEntity,
-} from "@brains/entity-service";
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  mock,
+  spyOn,
+} from "bun:test";
+import { deferred } from "@brains/utils/deferred";
+import { migrateConversations } from "@brains/conversation-service/migrate";
 import { migrateEntities } from "@brains/entity-service/migrate";
 import type {
   IBatchJobManager,
@@ -16,10 +19,11 @@ import type {
 import { migrateJobQueue } from "@brains/job-queue/migrate";
 import { createSilentLogger, createTestDirectory } from "@brains/test-utils";
 import {
-  EntityPlugin,
+  defineEntity,
+  defineEntityPackage,
   defineProjectionRule,
-  emptyEntityPluginConfigSchema,
-  type ProjectionRule,
+  instantiatePluginPackageDefinition,
+  type Plugin,
 } from "@brains/plugins";
 import { migrateRuntimeState } from "@brains/runtime-state/migrate";
 import {
@@ -31,112 +35,89 @@ import { Shell, type ShellDependencies } from "../src/shell";
 import { PROJECTION_RULE_JOB_TYPE } from "../src/projection-wave-scheduler";
 import { createTestShellConfig } from "./helpers/test-config";
 
-class ProjectionTargetAdapter extends BaseEntityAdapter<BaseEntity> {
-  constructor() {
-    super({
-      entityType: "projection-target",
-      purpose: "Projection runtime lifecycle test target.",
-      schema: baseEntitySchema,
-      frontmatterSchema: emptyFrontmatterSchema,
-    });
-  }
-
-  override toMarkdown(entity: BaseEntity): string {
-    return entity.content;
-  }
-
-  fromMarkdown(content: string): Partial<BaseEntity> {
-    return { content };
-  }
-}
-
 const projectionInputSchema = z.object({
   id: z.string(),
   content: z.string().nullable(),
 });
 
-class ProjectionTargetPlugin extends EntityPlugin<
-  BaseEntity,
-  Record<string, never>,
-  Record<string, never>
-> {
-  readonly entityType = "projection-target";
-  readonly schema = baseEntitySchema;
-  readonly adapter = new ProjectionTargetAdapter();
-
-  constructor() {
-    super(
-      "projection-target",
-      { name: "projection-target", version: "1.0.0" },
-      {},
-      emptyEntityPluginConfigSchema,
-    );
-  }
-
-  protected override getProjectionRules(): ProjectionRule[] {
-    return [
-      defineProjectionRule({
-        id: "projection-target-rule",
-        version: "1",
-        sources: [{ kind: "entity", types: ["note"] }],
-        targetType: this.entityType,
-        inputSchema: projectionInputSchema,
-        selectInput: async (trigger, context) => {
-          const sourceInput = trigger.inputs.at(-1);
-          if (sourceInput === undefined) {
-            throw new Error("Projection wave has no source input");
-          }
-          if (sourceInput.operation === "delete") {
-            return { id: sourceInput.sourceId, content: null };
-          }
-          const source = await context.entities.getEntity({
-            entityType: sourceInput.sourceType,
-            id: sourceInput.sourceId,
-          });
-          if (source === null) {
-            throw new Error(
-              `Projection source ${sourceInput.sourceType}:${sourceInput.sourceId} is missing`,
-            );
-          }
-          return { id: source.id, content: source.content };
-        },
-        derive: async (input) =>
-          input.content === null
-            ? [
-                {
-                  operation: "delete" as const,
-                  entityType: "projection-target",
+/** A declared type whose one projection rule mirrors each note. */
+const projectionTarget = defineEntity({
+  type: "projection-target",
+  purpose: "Projection runtime lifecycle test target.",
+  metadata: z.object({ sourceId: z.string().optional() }),
+  projectionRules: [
+    defineProjectionRule({
+      id: "projection-target-rule",
+      version: "1",
+      sources: [{ kind: "entity", types: ["note"] }],
+      targetType: "projection-target",
+      inputSchema: projectionInputSchema,
+      selectInput: async (trigger, context) => {
+        const sourceInput = trigger.inputs.at(-1);
+        if (sourceInput === undefined) {
+          throw new Error("Projection wave has no source input");
+        }
+        if (sourceInput.operation === "delete") {
+          return { id: sourceInput.sourceId, content: null };
+        }
+        const source = await context.entities.getEntity({
+          entityType: sourceInput.sourceType,
+          id: sourceInput.sourceId,
+        });
+        if (source === null) {
+          throw new Error(
+            `Projection source ${sourceInput.sourceType}:${sourceInput.sourceId} is missing`,
+          );
+        }
+        return { id: source.id, content: source.content };
+      },
+      derive: async (input) =>
+        input.content === null
+          ? [
+              {
+                operation: "delete" as const,
+                entityType: "projection-target",
+                id: input.id,
+              },
+            ]
+          : [
+              {
+                operation: "upsert" as const,
+                entity: {
                   id: input.id,
+                  entityType: "projection-target",
+                  content: input.content,
+                  metadata: { sourceId: input.id },
+                  visibility: "public" as const,
                 },
-              ]
-            : [
-                {
-                  operation: "upsert" as const,
-                  entity: {
-                    id: input.id,
-                    entityType: "projection-target",
-                    content: input.content,
-                    metadata: { sourceId: input.id },
-                    visibility: "public" as const,
-                  },
-                },
-              ],
-      }),
-    ];
-  }
+              },
+            ],
+    }),
+  ],
+});
+
+function projectionTargetPlugins(): Plugin[] {
+  return instantiatePluginPackageDefinition(
+    defineEntityPackage({
+      id: "projection-target",
+      entities: [projectionTarget],
+    }),
+    {},
+    { name: "projection-target", version: "1.0.0" },
+  );
 }
 
 const embeddingService = {
-  dimensions: 1536,
-  generateEmbedding: async (): Promise<{
+  identity: { model: "test:mock", dimensions: 1536, promptRevision: 0 },
+  embedQuery: async (): Promise<{
     embedding: Float32Array;
     usage: { tokens: number };
   }> => ({
     embedding: new Float32Array(1536),
     usage: { tokens: 0 },
   }),
-  generateEmbeddings: async (
-    texts: string[],
+  embedDocuments: async (
+    texts: { content: string }[],
   ): Promise<{
     embeddings: Float32Array[];
     usage: { tokens: number };
@@ -199,6 +180,76 @@ describe("Shell projection runtime lifecycle", () => {
     );
   }
 
+  it.each(["shutdown", "boot rollback"])(
+    "drains a sweep before closing the handler, plugins and storage on %s",
+    async (path) => {
+      const entered = deferred();
+      const release = deferred();
+      const cancelled = deferred();
+      let sweep: (() => Promise<void>) | undefined;
+      let sweeping: Promise<void> | undefined;
+      const shell = Shell.createFresh(createTestShellConfig(testDir.dir), {
+        embeddingService,
+        logger: createSilentLogger(),
+        projectionRuntime: {
+          scheduleSweep: (_interval, callback) => {
+            sweep = callback;
+            if (path === "boot rollback") sweeping = callback();
+            return cancelled.resolve;
+          },
+        },
+      });
+      shells.push(shell);
+      const entities = shell.getEntityService();
+      const recover = entities.recoverProjectionBatches.bind(entities);
+      const recovery = spyOn(
+        entities,
+        "recoverProjectionBatches",
+      ).mockImplementation(async (readRoot) => {
+        if (sweep) {
+          entered.resolve();
+          await release.promise;
+        }
+        return recover(readRoot);
+      });
+      const plugins = spyOn(shell.getPluginManager(), "shutdownPlugins");
+      const queue = shell.getJobQueueService();
+      const close = spyOn(queue, "close");
+      const failure = new Error("registration failed");
+      let stopping: Promise<unknown>;
+      if (path === "boot rollback") {
+        spyOn(queue, "finalizeHandlerRegistrations").mockImplementation(() => {
+          throw failure;
+        });
+        stopping = shell.initialize().catch((error: unknown) => error);
+      } else {
+        await shell.initialize();
+        sweeping = sweep?.();
+        await entered.promise;
+        const shutdown = shell.shutdown();
+        stopping = shutdown;
+        expect(shell.shutdown()).toBe(shutdown);
+      }
+      try {
+        await Promise.all([entered.promise, cancelled.promise]);
+        expect(queue.getHandler(PROJECTION_RULE_JOB_TYPE)).toBeDefined();
+        expect(plugins).not.toHaveBeenCalled();
+        expect(close).not.toHaveBeenCalled();
+      } finally {
+        release.resolve();
+      }
+      expect(await stopping).toBe(
+        path === "boot rollback" ? failure : undefined,
+      );
+      await sweeping;
+      expect(queue.getHandler(PROJECTION_RULE_JOB_TYPE)).toBeUndefined();
+      expect(plugins).toHaveBeenCalledTimes(1);
+      expect(close).toHaveBeenCalledTimes(1);
+      await sweep?.();
+      expect(recovery).toHaveBeenCalledTimes(2);
+    },
+  );
+
   it("wakes the scheduler from a committed entity mutation", async () => {
     const requests: JobQueueEnqueueRequest[] = [];
     const queue = createMockJobQueueService();
@@ -241,7 +292,8 @@ describe("Shell projection runtime lifecycle", () => {
     const batchManager: IBatchJobManager = {
       start: () => {},
       stop: () => {},
-      registerBatch: () => {},
+      registerBatch: async () => {},
+      getBatchProgress: async () => [],
       enqueueBatch: async () => "batch-1",
       getBatchStatus: async () => null,
       getActiveBatches: async () => [],
@@ -255,7 +307,7 @@ describe("Shell projection runtime lifecycle", () => {
       batchJobManager: batchManager,
     };
     const config = createTestShellConfig(testDir.dir);
-    config.plugins = [new ProjectionTargetPlugin()];
+    config.plugins = projectionTargetPlugins();
     const shell = Shell.createFresh(config, dependencies);
     shells.push(shell);
     await shell.initialize();
@@ -285,7 +337,7 @@ describe("Shell projection runtime lifecycle", () => {
 
   it("replays stopped-worker updates and deletes after each restart", async () => {
     const config = createTestShellConfig(testDir.dir, {
-      plugins: [new ProjectionTargetPlugin()],
+      plugins: projectionTargetPlugins(),
       embedding: { enabled: false },
     });
     const web = Shell.createFresh(
@@ -341,4 +393,58 @@ describe("Shell projection runtime lifecycle", () => {
     await waitForProjectedContent(web, null);
     expect(await projectedContent(web)).toBeNull();
   }, 30_000);
+
+  it("runs a registered rule's select and derive on demand, writing nothing", async () => {
+    const config = createTestShellConfig(testDir.dir, {
+      plugins: projectionTargetPlugins(),
+      embedding: { enabled: false },
+    });
+    // A web process runs no worker: the projection the source note queues is
+    // not written behind the check that the on-demand run writes nothing.
+    const shell = Shell.createFresh(
+      config,
+      { logger: createSilentLogger(), embeddingService },
+      { processRole: "web" },
+    );
+    shells.push(shell);
+    await shell.initialize();
+    await shell.getEntityService().createEntity({
+      entity: {
+        id: "source-note",
+        entityType: "note",
+        content: "Projection source",
+        metadata: {},
+      },
+    });
+
+    // What the rule would write, as an eval measures it.
+    expect(
+      await shell.runProjectionRule("projection-target-rule", {
+        inputs: [
+          {
+            sourceType: "note",
+            sourceId: "source-note",
+            revision: "eval",
+            operation: "upsert",
+          },
+        ],
+      }),
+    ).toEqual([
+      {
+        operation: "upsert",
+        entity: {
+          id: "source-note",
+          entityType: "projection-target",
+          content: "Projection source\n",
+          metadata: { sourceId: "source-note" },
+          visibility: "public",
+        },
+      },
+    ]);
+    // Nothing is written: the run is select and derive only.
+    expect(await projectedContent(shell)).toBeNull();
+    await expect(shell.runProjectionRule("no-such-rule")).rejects.toThrow(
+      'Unknown projection rule "no-such-rule"',
+    );
+  });
 });

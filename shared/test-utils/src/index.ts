@@ -21,11 +21,8 @@ export {
 // Progress reporter mocks
 export { createMockProgressReporter } from "./mock-progress-reporter";
 
-// Message sender mocks
-export {
-  createMockMessageSender,
-  createMockMessagePublisher,
-} from "./mock-message-sender";
+// Message publisher mock
+export { createMockMessagePublisher } from "./mock-message-publisher";
 
 // Isolated file-backed database for one test, with one cleanup contract
 export {
@@ -72,3 +69,15 @@ export {
 
 // Round-trip contract for structured body formatters
 export { expectBodyRoundTrip, type BodyFormatter } from "./body-round-trip";
+
+// Bodies that open with a `---` block, for the body form rule
+export {
+  BODY_OPENING_BLOCKS,
+  BODY_OPENING_BLOCK_CASES,
+} from "./body-opening-blocks";
+export {
+  createRacingStore,
+  type RacingStore,
+  type RacingUpdateResult,
+  type VersionedEntity,
+} from "./racing-store";

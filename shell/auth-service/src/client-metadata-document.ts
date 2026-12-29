@@ -1,16 +1,20 @@
-import { isIP } from "node:net";
 import { lookup } from "node:dns/promises";
 import { z } from "@brains/utils/zod";
+import { applicationTypeRedirectRefusal } from "./redirect-uri";
 import type { RegisteredOAuthClient } from "./types";
+import {
+  checkPublicHttpsUrl,
+  connectToChecked,
+  UnsafePublicResourceError,
+  type CheckedPublicUrl,
+} from "@brains/utils/safe-public-fetch";
+import { isLocalHostname, type ResolvedAddress } from "./public-destination";
 
 const MAX_DOCUMENT_BYTES = 5 * 1024;
 const MAX_REDIRECTS = 3;
 const REQUEST_TIMEOUT_MS = 5_000;
 
-export interface ResolvedAddress {
-  address: string;
-  family: number;
-}
+export type { ResolvedAddress } from "./public-destination";
 
 export type ClientMetadataFetch = (
   input: string | URL | Request,
@@ -34,7 +38,12 @@ const clientMetadataDocumentSchema = z
     client_name: z.string().min(1),
     redirect_uris: z.array(z.url()).min(1),
     application_type: z.enum(["native", "web"]).optional(),
-    token_endpoint_auth_method: z.literal("none").default("none"),
+    // The singular field is the client's preference; the plural field, when
+    // present, lists every method it can use. This server's token endpoint
+    // takes none for these clients, so a client is accepted when it can use
+    // none (see authenticatesWithNone) and is registered as a public client.
+    token_endpoint_auth_method: z.string().optional(),
+    token_endpoint_auth_methods_supported: z.array(z.string()).optional(),
     // RFC 7591: grant_types states what the client may use, not what this
     // server must support. Claude's own metadata document lists
     // "urn:ietf:params:oauth:grant-type:jwt-bearer" alongside the two grants it
@@ -66,7 +75,7 @@ const clientMetadataDocumentSchema = z
     client_id_issued_at: Math.floor(Date.now() / 1000),
     client_name: metadata.client_name,
     redirect_uris: metadata.redirect_uris,
-    token_endpoint_auth_method: metadata.token_endpoint_auth_method,
+    token_endpoint_auth_method: "none",
     grant_types: metadata.grant_types,
     response_types: metadata.response_types,
     ...(metadata.application_type
@@ -112,13 +121,17 @@ export class ClientMetadataDocumentResolver {
         redirectCount <= MAX_REDIRECTS;
         redirectCount += 1
       ) {
-        await this.assertPublicDestination(url);
-        response = await this.fetchDocument(url, {
-          method: "GET",
-          headers: { accept: "application/json, application/*+json" },
-          redirect: "manual",
-          signal,
-        });
+        // Sent to the address the check found, never to a fresh lookup.
+        response = await connectToChecked(
+          await this.checkPublicDestination(url),
+          {
+            method: "GET",
+            headers: { accept: "application/json, application/*+json" },
+            redirect: "manual",
+            signal,
+          },
+          this.fetchDocument,
+        );
 
         if (!isRedirect(response.status)) break;
         if (redirectCount === MAX_REDIRECTS) {
@@ -171,13 +184,15 @@ export class ClientMetadataDocumentResolver {
       );
     }
 
+    if (!authenticatesWithNone(document)) {
+      throw new ClientMetadataDocumentError(
+        "Client metadata documents currently support public clients using token_endpoint_auth_method none",
+      );
+    }
     const parsed = clientMetadataDocumentSchema.safeParse(document);
     if (!parsed.success) {
-      const symmetricMethod = getTokenEndpointAuthMethod(document);
       throw new ClientMetadataDocumentError(
-        symmetricMethod && symmetricMethod !== "none"
-          ? "Client metadata documents currently support public clients using token_endpoint_auth_method none"
-          : `Invalid client metadata document: ${parsed.error.message}`,
+        `Invalid client metadata document: ${parsed.error.message}`,
       );
     }
     if (parsed.data.client_id !== clientId) {
@@ -185,7 +200,8 @@ export class ClientMetadataDocumentResolver {
         "Client metadata document client_id must exactly match its URL",
       );
     }
-    validateApplicationTypeRedirectUris(parsed.data);
+    const redirectRefusal = applicationTypeRedirectRefusal(parsed.data);
+    if (redirectRefusal) throw new ClientMetadataDocumentError(redirectRefusal);
 
     const cacheLifetime = getCacheLifetimeMs(response.headers, this.now());
     if (cacheLifetime > 0) {
@@ -197,24 +213,17 @@ export class ClientMetadataDocumentResolver {
     return parsed.data;
   }
 
-  private async assertPublicDestination(url: URL): Promise<void> {
-    if (isLocalHostname(url.hostname)) {
-      throw new ClientMetadataDocumentError(
-        "Client metadata document URL must use a public host",
+  private async checkPublicDestination(url: URL): Promise<CheckedPublicUrl> {
+    try {
+      return await checkPublicHttpsUrl(url, async (hostname) =>
+        (await this.resolveAddresses(hostname)).map(({ address }) => address),
       );
-    }
-
-    const hostname = url.hostname.replace(/^\[|\]$/gu, "");
-    const literalFamily = isIP(hostname);
-    const addresses = literalFamily
-      ? [{ address: hostname, family: literalFamily }]
-      : await this.resolveAddresses(hostname);
-    if (
-      addresses.length === 0 ||
-      addresses.some(({ address }) => !isPublicAddress(address))
-    ) {
+    } catch (error) {
+      if (!(error instanceof UnsafePublicResourceError)) throw error;
       throw new ClientMetadataDocumentError(
-        "Client metadata document resolved to a non-public network address",
+        isLocalHostname(url.hostname)
+          ? "Client metadata document URL must use a public host"
+          : "Client metadata document resolved to a non-public network address",
       );
     }
   }
@@ -338,132 +347,15 @@ function getCacheLifetimeMs(headers: Headers, now: number): number {
   return Number.isFinite(expiresAt) ? Math.max(0, expiresAt - now) : 0;
 }
 
-function getTokenEndpointAuthMethod(document: unknown): string | undefined {
-  if (!document || typeof document !== "object") return undefined;
-  const value = Reflect.get(document, "token_endpoint_auth_method");
-  return typeof value === "string" ? value : undefined;
-}
-
-function isLocalHostname(hostname: string): boolean {
-  const normalized = hostname.toLowerCase().replace(/\.$/u, "");
-  return normalized === "localhost" || normalized.endsWith(".localhost");
-}
-
-function isPublicAddress(address: string): boolean {
-  const family = isIP(address);
-  if (family === 4) return isPublicIpv4(address);
-  if (family === 6) return isPublicIpv6(address);
-  return false;
-}
-
-function isPublicIpv4(address: string): boolean {
-  const octets = address.split(".").map(Number);
-  const [first = 0, second = 0] = octets;
-  return !(
-    first === 0 ||
-    first === 10 ||
-    first === 127 ||
-    (first === 100 && second >= 64 && second <= 127) ||
-    (first === 169 && second === 254) ||
-    (first === 172 && second >= 16 && second <= 31) ||
-    (first === 192 && second === 168) ||
-    (first === 198 && (second === 18 || second === 19)) ||
-    first >= 224
+function authenticatesWithNone(document: unknown): boolean {
+  if (!document || typeof document !== "object") return true;
+  const supported = Reflect.get(
+    document,
+    "token_endpoint_auth_methods_supported",
   );
-}
-
-function isPublicIpv6(address: string): boolean {
-  const segments = parseIpv6Segments(address);
-  if (!segments) return false;
-
-  const [first = 0] = segments;
-  const isUnspecified = segments.every((segment) => segment === 0);
-  const isLoopback =
-    segments.slice(0, 7).every((segment) => segment === 0) && segments[7] === 1;
-  if (
-    isUnspecified ||
-    isLoopback ||
-    (first & 0xfe00) === 0xfc00 ||
-    (first & 0xffc0) === 0xfe80 ||
-    (first & 0xff00) === 0xff00
-  ) {
-    return false;
-  }
-
-  const hasIpv4Prefix =
-    segments.slice(0, 5).every((segment) => segment === 0) &&
-    (segments[5] === 0 || segments[5] === 0xffff);
-  if (!hasIpv4Prefix) return true;
-
-  const high = segments[6] ?? 0;
-  const low = segments[7] ?? 0;
-  return isPublicIpv4(`${high >> 8}.${high & 255}.${low >> 8}.${low & 255}`);
-}
-
-function parseIpv6Segments(address: string): number[] | undefined {
-  let normalized = address.toLowerCase();
-  const dottedIpv4 = normalized.match(/(\d+\.\d+\.\d+\.\d+)$/u)?.[1];
-  if (dottedIpv4) {
-    const octets = dottedIpv4.split(".").map(Number);
-    const high = (((octets[0] ?? 0) << 8) | (octets[1] ?? 0)).toString(16);
-    const low = (((octets[2] ?? 0) << 8) | (octets[3] ?? 0)).toString(16);
-    normalized = normalized.replace(dottedIpv4, `${high}:${low}`);
-  }
-
-  const halves = normalized.split("::");
-  if (halves.length > 2) return undefined;
-  const left = parseHextets(halves[0] ?? "");
-  const right = parseHextets(halves[1] ?? "");
-  if (!left || !right) return undefined;
-  if (halves.length === 1) return left.length === 8 ? left : undefined;
-
-  const missing = 8 - left.length - right.length;
-  return missing >= 1
-    ? [...left, ...Array<number>(missing).fill(0), ...right]
-    : undefined;
-}
-
-function parseHextets(value: string): number[] | undefined {
-  if (value === "") return [];
-  const segments = value.split(":");
-  if (segments.some((segment) => !/^[0-9a-f]{1,4}$/u.test(segment))) {
-    return undefined;
-  }
-  return segments.map((segment) => Number.parseInt(segment, 16));
-}
-
-function validateApplicationTypeRedirectUris(
-  client: RegisteredOAuthClient,
-): void {
-  if (!client.application_type) return;
-
-  for (const redirectUri of client.redirect_uris) {
-    const url = new URL(redirectUri);
-    if (client.application_type === "web" && url.protocol !== "https:") {
-      throw new ClientMetadataDocumentError(
-        "web application redirect_uris must use HTTPS",
-      );
-    }
-    if (
-      client.application_type === "native" &&
-      url.protocol === "http:" &&
-      !isLoopbackRedirectHostname(url.hostname)
-    ) {
-      throw new ClientMetadataDocumentError(
-        "native application HTTP redirect_uris must use a loopback host",
-      );
-    }
-  }
-}
-
-function isLoopbackRedirectHostname(hostname: string): boolean {
-  const normalized = hostname.toLowerCase();
-  return (
-    normalized === "localhost" ||
-    normalized === "[::1]" ||
-    normalized === "::1" ||
-    normalized.startsWith("127.")
-  );
+  if (Array.isArray(supported)) return supported.includes("none");
+  const preferred = Reflect.get(document, "token_endpoint_auth_method");
+  return typeof preferred !== "string" || preferred === "none";
 }
 
 export class ClientMetadataDocumentError extends Error {

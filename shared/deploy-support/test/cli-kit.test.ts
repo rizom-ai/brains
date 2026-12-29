@@ -294,6 +294,18 @@ describe("createCommandRegistry", () => {
 });
 
 describe("resolveSubcommand", () => {
+  it("prefers a subcommand to the argument of the command it extends", () => {
+    const both = new Set(["backup", "backup:list"]);
+    expect(resolveSubcommand(both, "backup", ["list"])).toEqual({
+      name: "backup:list",
+      args: [],
+    });
+    expect(resolveSubcommand(both, "backup", ["other"])).toEqual({
+      name: "backup",
+      args: ["other"],
+    });
+  });
+
   it("keeps directly registered commands as-is", () => {
     const registry = createCommandRegistry(commands);
     expect(resolveSubcommand(registry, "init", ["my-repo"])).toEqual({

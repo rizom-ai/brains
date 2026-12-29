@@ -1,13 +1,13 @@
-import { createHash } from "node:crypto";
+import { SdkError } from "@brains/contracts";
 import type {
-  IInboxFollowUpRegistry,
-  IInboxRegistry,
-  InboxActor,
+  InboxAction,
   InboxSource,
-} from "@brains/plugins";
+  ServiceRuntime,
+} from "@brains/sdk/internal/service-runtime";
+import type { InboxActor } from "@brains/sdk/entities";
 import { sourceMetadata, type InboxDataSource } from "./inbox-datasource";
 import {
-  normalizeInboxListFilter,
+  normalizeInboxReadInput,
   normalizeInboxWorkspaceQuery,
   splitInboxRowId,
   type InboxActionOutcome,
@@ -15,16 +15,19 @@ import {
   type InboxDashboardData,
   type InboxDetailOutcome,
   type InboxDetailRequest,
-  type InboxListFilter,
-  type InboxListResult,
+  type InboxRead,
+  type InboxReadInput,
   type InboxProjection,
   type InboxSourceAvailability,
   type InboxWorkspaceQuery,
   type InboxWorkspaceSnapshot,
+  inboxMemoryPlaceSchema,
 } from "./schemas";
+import type { z } from "@brains/utils/zod";
+import { sha256Hex } from "@brains/utils/hash";
 
-type InboxSourceRegistry = Pick<IInboxRegistry, "getSource" | "listSources">;
-type InboxFollowUpCatalog = Pick<IInboxFollowUpRegistry, "resolve">;
+type InboxSourceRegistry = ServiceRuntime["inbox"];
+type InboxFollowUpCatalog = ServiceRuntime["inboxFollowUps"];
 type InboxProjectionReader = Pick<InboxDataSource, "getInboxData">;
 
 interface SourceCounts {
@@ -47,17 +50,23 @@ export class InboxOperatorService {
     this.followUps = followUps;
   }
 
-  async list(filter: InboxListFilter): Promise<InboxListResult> {
+  /** The Inbox as the agent reads it: counts, sources, and a page of items. */
+  async read(input: InboxReadInput): Promise<InboxRead> {
     const projection = await this.dataSource.getInboxData();
-    const normalized = normalizeInboxListFilter(
-      filter,
-      this.registry.listSources(),
-    );
-    const matching = filterEntries(projection, normalized);
+    const counts = countBySource(projection.entries);
+    const query = normalizeInboxReadInput(input, this.registry.listSources());
+    const matching = filterEntries(projection, query);
     return {
-      entries: matching.slice(0, normalized.limit).map(toListEntry),
-      errors: filterErrors(projection, normalized.sourceId),
+      summary: summarizeProjection(projection, counts),
+      sources: this.sourceAvailability(projection, counts).map(
+        ({ source, ...availability }) => ({ ...source, ...availability }),
+      ),
+      items: matching
+        .slice(query.offset, query.offset + query.limit)
+        .map(toReadItem),
+      errors: filterErrors(projection, query.sourceId),
       total: matching.length,
+      offset: query.offset,
     };
   }
 
@@ -85,6 +94,7 @@ export class InboxOperatorService {
         item: entry.item,
         actor,
       }),
+      ...memoryPlace(entry.item),
     });
     const entries = await Promise.all(page.map(resolveEntry));
     const selection = query.selected
@@ -186,22 +196,24 @@ export class InboxOperatorService {
       ? await findOfferedAction(source, request.itemId, request.actionId)
       : undefined;
     if (!source || !offered) {
-      throw new Error("Inbox item or action not found");
+      // Studio shows the operator a refusal by its code and public message.
+      throw new SdkError("not_found", {
+        publicMessage: "Inbox item or action not found",
+      });
     }
     return {
-      summary: `${offered.action.label} "${offered.title}"?`,
-      revision: createHash("sha256")
-        .update(
-          JSON.stringify({
-            sourceId: request.sourceId,
-            itemId: request.itemId,
-            actionId: offered.action.id,
-            actionLabel: offered.action.label,
-            confirm: offered.action.confirm === true,
-            title: offered.title,
-          }),
-        )
-        .digest("hex"),
+      summary: confirmationOf(offered),
+      revision: sha256Hex(
+        JSON.stringify({
+          sourceId: request.sourceId,
+          itemId: request.itemId,
+          actionId: offered.action.id,
+          actionLabel: offered.action.label,
+          confirm: offered.action.confirm === true,
+          ...(offered.action.notice && { notice: offered.action.notice }),
+          title: offered.title,
+        }),
+      ),
     };
   }
 
@@ -220,7 +232,7 @@ export class InboxOperatorService {
     if (offered.action.confirm === true && !request.confirmed) {
       return {
         kind: "confirmation",
-        summary: `${offered.action.label} "${offered.title}"?`,
+        summary: confirmationOf(offered),
       };
     }
 
@@ -244,6 +256,24 @@ export class InboxOperatorService {
       available: !unavailable.has(source.sourceId),
     }));
   }
+}
+
+/**
+ * Where an item says its entries are in Memory: what it declared for the
+ * open-in-memory follow-up, which the page turns into a typed link.
+ */
+function memoryPlace(item: {
+  followUps?:
+    | readonly { kind: string; context: Readonly<Record<string, string>> }[]
+    | undefined;
+}): { memory?: z.output<typeof inboxMemoryPlaceSchema> } {
+  const declared = item.followUps?.find(
+    (followUp) => followUp.kind === "open-in-memory",
+  );
+  const place = declared
+    ? inboxMemoryPlaceSchema.safeParse(declared.context)
+    : undefined;
+  return place?.success ? { memory: place.data } : {};
 }
 
 function detailUnavailable(): InboxDetailOutcome {
@@ -283,18 +313,21 @@ function filterEntries(
   );
 }
 
-function toListEntry(
+/** An item as the agent reads it; its follow-ups open Studio pages. */
+function toReadItem(
   entry: InboxProjection["entries"][number],
-): InboxListResult["entries"][number] {
+): InboxRead["items"][number] {
+  const { item } = entry;
   return {
-    source: entry.source,
-    item: {
-      title: entry.item.title,
-      ...(entry.item.summary ? { summary: entry.item.summary } : {}),
-      ...(entry.item.contact ? { contact: entry.item.contact } : {}),
-      receivedAt: entry.item.receivedAt,
-      urgency: entry.item.urgency,
-    },
+    sourceId: entry.source.sourceId,
+    itemId: item.id,
+    title: item.title,
+    ...(item.summary ? { summary: item.summary } : {}),
+    ...(item.contact ? { contact: item.contact } : {}),
+    receivedAt: item.receivedAt,
+    urgency: item.urgency,
+    ...(item.facets ? { facets: item.facets } : {}),
+    actions: item.actions,
   };
 }
 
@@ -320,17 +353,23 @@ function summarizeProjection(
   };
 }
 
+interface OfferedAction {
+  title: string;
+  action: InboxAction;
+}
+
+/** What a person is asked before an action is taken, and told of it. */
+function confirmationOf({ title, action }: OfferedAction): string {
+  return [`${action.label} "${title}"?`, action.notice]
+    .filter(Boolean)
+    .join(" ");
+}
+
 async function findOfferedAction(
   source: InboxSource,
   itemId: string,
   actionId: string,
-): Promise<
-  | {
-      title: string;
-      action: { id: string; label: string; confirm?: boolean | undefined };
-    }
-  | undefined
-> {
+): Promise<OfferedAction | undefined> {
   const item = (await source.list()).find(
     (candidate) => candidate.id === itemId,
   );

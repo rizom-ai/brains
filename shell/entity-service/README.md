@@ -12,7 +12,10 @@ Entity persistence, markdown serialization, embeddings, and search for Brain app
 - Entity CRUD with immediate persistence
 - Async embedding job enqueueing through `@brains/job-queue`
 - Vector + FTS5 keyword search
-- Metadata filtering, published filtering, pagination, and multi-field sorting
+- Metadata filtering, published filtering, pagination, and multi-field sorting;
+  ties on the requested sort list by entity id, so pages never overlap or skip
+- Search results and nearest-neighbor reads with equal scores or distances list
+  by id, then type
 - Markdown/frontmatter serialization helpers
 - Optional structural event bus for entity lifecycle notifications
 - Separate entity and embedding databases
@@ -140,6 +143,65 @@ field name or selector. Without a document source, `registerGrouping({ key,
 label, field, types })` records a static declaration; grouping reads resolve it
 by key. Once a source is installed, further static registrations are rejected.
 Studio rejects competing static declarations before installing its document owner.
+
+A declaration may also carry `multiple` (whether a record may hold several
+values) and `values` (the values a closed grouping allows; absent, the grouping
+is open). The registry only carries them, for a reader that chooses a value on
+a record's behalf; whoever declares the grouping enforces them. Studio
+publishes both from its definitions.
+
+## Types that must belong to a grouping
+
+A type registered with `requiresGroupingMembership: true` is held to it on
+every create and update: where at least one grouping applies to the type, a
+record whose file states a value in none of them is refused with a
+`phase: "persist"` validation error that names the groupings. A brain with no
+grouping for the type asks nothing more. The placeholder of a generation,
+queued or failed (`status: generating` or `failed`), is exempt. A generation
+of such a type that states no membership is placed by the runtime: the brain
+chooses one grouping and one value, from `values` for a closed grouping or the
+values in use for an open one, read at the run's own visibility.
+
+## Types with one visibility
+
+A type registered with `fixedVisibility: <visibility>` stores every record at
+that visibility: a create or update at any other is refused with a
+`phase: "persist"` validation error, which sync retries rather than
+quarantines. Studio offers no visibility choice for such a type and creates its
+records at it. A record stored at another visibility before its type was
+pinned is moved to the fixed one at startup by `applyFixedVisibility`, through
+an ordinary update, before the initial import; one it cannot move is logged
+and keeps refusing saves. The brain character is always `public`, as the brain's public
+identity; the grouping definitions are always `shared`. Skills are not pinned:
+a skill takes the visibility of the content it was built from.
+
+## Failed generation retention
+
+A private database field records the revision of a newly allocated generation
+placeholder. Only a generation failure against that revision starts the 30-day
+clock. An ordinary edit or rename clears the evidence. Imported Markdown and
+rows predating this policy have none, even if their status is `failed`.
+
+Hourly serving maintenance checks up to 50 candidates. Active jobs and saved
+chat references are checked separately. The ordinary delete transaction
+rechecks the failure, revision, age, sharing, freeze policy and references
+across visibility levels. Automatic expiry never cascades to dependents.
+
+## Generations that change their sources
+
+`supersedesSources: [<type>, …]` retains originals under their update policy.
+Unchanged sources are marked `superseded: true` after the result is saved.
+Their optional `supersededBy` address names the result as `type/id` when its
+visibility allows. Search omits superseded entries by default; request
+`includeHistory` for superseded and frozen entries. Lists include history unless filtered with
+`currentOnly: true`.
+
+A type registered with `consumesSources: [<type>, …]` uses up the sources of
+those types that its generation is written from. Once the generated entity is
+saved, the runtime deletes them as the run, under the source type's delete
+policy. A source it could not delete fails the job, which keeps what it wrote
+and names the source. `system_generate` refuses a source of any other type for
+such a type, and says in its confirmation what will be removed.
 
 `validateGroupings(next)` preflights a complete replacement set without changing
 active schemas. `replaceGroupings(next)` publishes that set and its schema

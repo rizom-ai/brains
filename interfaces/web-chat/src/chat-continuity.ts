@@ -1,0 +1,280 @@
+import {
+  chatCanvasRequestSchema,
+  chatCanvasResponseSchema,
+  chatCanvasStateSchema,
+  type ChatCanvas,
+  type ChatCanvasRequest,
+  type ChatCanvasState,
+  type ChatContinuityRequest,
+  chatContinuitySchema,
+  chatContinuityRequestSchema,
+} from "@brains/contracts/chat";
+import {
+  requireSameOriginJson,
+  type ClassRuntimeState,
+  type ClassRuntimeStateStore,
+} from "@brains/sdk/internal/interface-runtime";
+import { z } from "@brains/utils/zod";
+import { observeChatRead, type ReportChatRead } from "./chat-read-checks";
+import { sha256Hex } from "@brains/utils/hash";
+
+const stateSchema = chatContinuitySchema
+  .pick({
+    since: true,
+    pins: true,
+    read: true,
+    bookmarks: true,
+    projectLinks: true,
+  })
+  .extend({
+    drafts: z
+      .array(
+        chatContinuitySchema.shape.draft.extend({
+          session: z.string().nullable(),
+        }),
+      )
+      .max(40),
+    // Keep only revision tokens for recently cleared drafts. A late writer
+    // must not mistake a clear for a draft that has never existed.
+    cleared: z
+      .array(z.object({ session: z.string().nullable(), revision: z.string() }))
+      .max(500)
+      .optional(),
+  });
+
+function canvasStore(
+  runtime: ClassRuntimeState,
+): ClassRuntimeStateStore<ChatCanvasState> {
+  return runtime.scoped({
+    namespace: "web-chat.canvas",
+    schema: chatCanvasStateSchema,
+  });
+}
+export async function clearSessionCanvases(
+  runtime: ClassRuntimeState,
+  session: string,
+): Promise<void> {
+  await canvasStore(runtime).clear({ keyPrefix: `${sha256Hex(session)}:` });
+}
+
+interface CanvasAccess {
+  reportRead?: ReportChatRead;
+  conversation: (session: string) => Promise<boolean>;
+  entry: (ref: Pick<ChatCanvas, "entityType" | "id">) => Promise<boolean>;
+}
+
+// Keep document bodies out of the account-wide marks and message-draft record.
+// A null request reads. A null value clears but preserves the revision so a
+// delayed autosave cannot recreate a discarded draft.
+async function syncCanvas(
+  input: ChatCanvasRequest,
+  runtime: ClassRuntimeState,
+  userId: string,
+  access: CanvasAccess,
+): Promise<Response> {
+  const { session, canvas } = input;
+  if (input.expectedUserId !== userId)
+    return new Response("Account changed", { status: 403 });
+  if (!(await access.conversation(session)))
+    return new Response("Conversation not found", { status: 404 });
+  const store = canvasStore(runtime);
+  const key = `${sha256Hex(session)}:${sha256Hex(userId)}`;
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const current = await store.get(key);
+    const state = current ?? { revision: "", value: null };
+    const conflict = !!canvas && canvas.revision !== state.revision;
+    const result =
+      canvas && !conflict
+        ? { revision: crypto.randomUUID(), value: canvas.value }
+        : state;
+    if (result.value && !(await access.entry(result.value)))
+      return new Response("Entry unavailable", { status: 403 });
+    if (canvas && !conflict) {
+      const written = current
+        ? await store.compareAndSet(key, current, result)
+        : await store.setIfNotExists(key, result);
+      if (!written) continue;
+    }
+    return Response.json(
+      chatCanvasResponseSchema.parse({ ...result, conflict }),
+      { headers: { "Cache-Control": "private, no-store" } },
+    );
+  }
+  return new Response("Retry sync", { status: 409 });
+}
+
+/** Personal UI state, not conversation metadata: never shared with another
+ * participant, submitted to the agent or used to grant conversation access. */
+export async function syncChatState(
+  request: Request,
+  runtime: ClassRuntimeState,
+  userId: string,
+  access: CanvasAccess,
+): Promise<Response> {
+  // HTTPS terminates at the proxy. Use the same public origin as the route
+  // guard, not the internal HTTP hop, including for clients without cookies.
+  if (request.headers.has("origin") || request.headers.has("cookie")) {
+    const denied = requireSameOriginJson(request);
+    if (denied) return denied;
+  } else if (
+    !request.headers.get("content-type")?.startsWith("application/json")
+  ) {
+    return new Response("Forbidden", { status: 403 });
+  }
+  const body: unknown = await request.json().catch(() => null);
+  const canvas = chatCanvasRequestSchema.safeParse(body);
+  if (canvas.success) {
+    const run = (): Promise<Response> =>
+      syncCanvas(canvas.data, runtime, userId, access);
+    return canvas.data.canvas === null
+      ? observeChatRead("canvas", run, access.reportRead)
+      : run();
+  }
+  const parsed = chatContinuityRequestSchema.safeParse(body);
+  if (!parsed.success)
+    return new Response("Invalid sync request", { status: 400 });
+  const input = parsed.data;
+  const link = input.projectLink;
+  // Personal organization only: never alter the conversation's handoff or share it.
+  if (
+    link?.linked &&
+    (input.expectedUserId !== userId ||
+      !(await access.conversation(link.conversationId)) ||
+      !(await access.entry({ entityType: "project", id: link.projectId })))
+  )
+    return new Response("Link unavailable", { status: 403 });
+  const run = (): Promise<Response> =>
+    syncPersonalState(input, runtime, userId);
+  return input.session !== undefined &&
+    !input.draft &&
+    !input.pin &&
+    !input.bookmark &&
+    !input.projectLink &&
+    !input.read
+    ? observeChatRead("draft", run, access.reportRead)
+    : run();
+}
+
+async function syncPersonalState(
+  input: ChatContinuityRequest,
+  runtime: ClassRuntimeState,
+  userId: string,
+): Promise<Response> {
+  const { expectedUserId, session, pin, read, draft, bookmark } = input;
+  // An old Studio tab can outlive a sign-out and a different user's sign-in.
+  // The authenticated principal alone determines the storage key.
+  if (expectedUserId !== userId)
+    return new Response("Account changed", { status: 403 });
+  if (draft && session === undefined)
+    return new Response("Missing draft session", { status: 400 });
+  const store = runtime.scoped({
+    namespace: "web-chat.continuity",
+    schema: stateSchema,
+  });
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const current = await store.get(userId);
+    const state = current
+      ? structuredClone(current)
+      : stateSchema.parse({
+          since: Date.now(),
+          pins: [],
+          read: [],
+          drafts: [],
+        });
+    const previous = state.drafts.find((item) => item.session === session);
+    const cleared = state.cleared?.find((item) => item.session === session);
+    const conflict = Boolean(
+      draft &&
+      draft.revision !== (previous?.revision ?? cleared?.revision ?? "") &&
+      draft.text !== (previous?.text ?? ""),
+    );
+    if (input.projectLink) {
+      const { projectId, conversationId, linked } = input.projectLink;
+      const rest = (state.projectLinks ?? []).filter(
+        ([project, conversation]) =>
+          project !== projectId || conversation !== conversationId,
+      );
+      if (linked) {
+        if (rest.length >= 500)
+          return new Response("Project link limit reached", { status: 409 });
+        rest.unshift([projectId, conversationId]);
+      }
+      state.projectLinks = rest;
+    }
+    if (bookmark) {
+      const { conversationId, messageId, saved } = bookmark;
+      const rest = (state.bookmarks ?? []).filter(
+        ([thread, message]) =>
+          thread !== conversationId || message !== messageId,
+      );
+      if (saved) rest.unshift([conversationId, messageId]);
+      state.bookmarks = rest.slice(0, 500);
+    }
+    if (pin) {
+      state.pins = state.pins.filter((id) => id !== pin.id);
+      if (pin.pinned) state.pins.unshift(pin.id);
+      state.pins = state.pins.slice(0, 500);
+    }
+    if (
+      read &&
+      !state.read.some(
+        ([id, at]) => id === read.id && Date.parse(at) >= Date.parse(read.at),
+      )
+    ) {
+      state.read = state.read.filter(([id]) => id !== read.id).slice(-499);
+      state.read.push([read.id, read.at]);
+    }
+    if (
+      session !== undefined &&
+      draft &&
+      !conflict &&
+      draft.text !== (previous?.text ?? "")
+    ) {
+      state.drafts = state.drafts.filter((item) => item.session !== session);
+      state.cleared = (state.cleared ?? []).filter(
+        (item) => item.session !== session,
+      );
+      if (draft.text) {
+        if (state.drafts.length >= 40)
+          return new Response("Draft limit reached", { status: 409 });
+        state.drafts.push({
+          session,
+          text: draft.text,
+          revision: crypto.randomUUID(),
+        });
+      } else {
+        state.cleared = state.cleared.slice(-499);
+        state.cleared.push({ session, revision: crypto.randomUUID() });
+      }
+    }
+    if (
+      !current
+        ? !(await store.setIfNotExists(userId, state))
+        : (pin ||
+            bookmark ||
+            input.projectLink ||
+            read ||
+            (draft && !conflict)) &&
+          !(await store.compareAndSet(userId, current, state))
+    )
+      continue;
+    const saved = state.drafts.find((item) => item.session === session);
+    const revision =
+      saved?.revision ??
+      state.cleared?.find((item) => item.session === session)?.revision ??
+      "";
+    return Response.json(
+      chatContinuitySchema.parse({
+        since: state.since,
+        pins: state.pins,
+        bookmarks: state.bookmarks ?? [],
+        ...(state.projectLinks && { projectLinks: state.projectLinks }),
+        read: state.read,
+        draft: { text: saved?.text ?? "", revision },
+        conflict,
+      }),
+      { headers: { "Cache-Control": "private, no-store" } },
+    );
+  }
+  return new Response("Retry sync", { status: 409 });
+}

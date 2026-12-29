@@ -1,13 +1,16 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   AUTH_ACCOUNT_MUTATION_ACTIONS,
+  type AuthAccountAppPasswordSecret,
+  type AuthAccountLinkedBrain,
   type AuthAccountMutation,
+  type AuthAppPasswordAccess,
   type AuthAccountPluginSettingsForm,
   type AuthAccountSnapshot,
-} from "@brains/auth-service/account-contracts";
+} from "@brains/contracts";
 import { getErrorMessage } from "@brains/utils/error";
 import type { AccountClient } from "./account-api";
-import { settingsFormValues } from "./account-settings";
+import { settingsFormValues, settingsNoun } from "./account-settings";
 
 export interface AccountConfirmation {
   title: string;
@@ -27,11 +30,11 @@ interface ConfirmedMutationCopy {
 /** The copy for each account change that asks before it runs. */
 const CONFIRMED_MUTATIONS = {
   revokePasskey: {
-    title: "Revoke this passkey?",
-    message: "You will not be able to use this passkey again.",
-    confirmLabel: "Revoke passkey",
-    pending: "Revoking passkey…",
-    complete: "Passkey revoked.",
+    title: "Remove this passkey?",
+    message: "You will not be able to sign in with it again.",
+    confirmLabel: "Remove passkey",
+    pending: "Removing passkey…",
+    complete: "Passkey removed.",
   },
   revokeSession: {
     title: "End this browser session?",
@@ -39,6 +42,22 @@ const CONFIRMED_MUTATIONS = {
     confirmLabel: "End session",
     pending: "Ending session…",
     complete: "Session ended.",
+  },
+  revokeAppPassword: {
+    title: "Revoke this app password?",
+    message:
+      "Anything mounted with it stops working at once. Its password cannot be recovered.",
+    confirmLabel: "Revoke app password",
+    pending: "Revoking app password…",
+    complete: "App password revoked.",
+  },
+  forgetSignInApproval: {
+    title: "Ask again next time?",
+    message:
+      "That brain will need your approval here the next time you sign in to it through this brain.",
+    confirmLabel: "Remove approval",
+    pending: "Removing approval…",
+    complete: "Approval removed.",
   },
   revokeOtherSessions: {
     title: "End every other browser session?",
@@ -59,6 +78,8 @@ export interface AccountActionsInput {
   initialDisplayName: string;
   /** Where to come back to after signing out everywhere. */
   routePath: string;
+  /** Sends the browser to another brain; the page's location by default. */
+  navigate?: (url: string) => void;
 }
 
 export interface AccountActions {
@@ -73,6 +94,8 @@ export interface AccountActions {
   confirm: () => void;
   saveName: () => void;
   addPasskey: () => void;
+  /** Resolves true once the passkey carries its new name. */
+  renamePasskey: (credentialId: string, name: string) => Promise<boolean>;
   revokePasskey: (credentialId: string) => void;
   revokeSession: (sessionId: string) => void;
   revokeOtherSessions: () => void;
@@ -82,6 +105,16 @@ export interface AccountActions {
     formData: FormData,
   ) => void;
   removeSettings: (settings: AuthAccountPluginSettingsForm) => void;
+  /** The app password just created: the only time its password is known. */
+  createdAppPassword: AuthAccountAppPasswordSecret | null;
+  createAppPassword: (label: string, access: AuthAppPasswordAccess) => void;
+  dismissCreatedAppPassword: () => void;
+  revokeAppPassword: (appPasswordId: string) => void;
+  /** Sends the person to the brain at this domain to link it. */
+  linkBrain: (domain: string) => void;
+  /** Removes a linked brain, which signs the person out everywhere. */
+  removeLinkedBrain: (brain: AuthAccountLinkedBrain) => void;
+  forgetSignInApproval: (clientId: string) => void;
 }
 
 /**
@@ -91,6 +124,8 @@ export interface AccountActions {
  */
 export function useAccountActions(input: AccountActionsInput): AccountActions {
   const { client, initialAccount } = input;
+  const navigate =
+    input.navigate ?? ((url: string): void => globalThis.location.assign(url));
   const [account, setAccount] = useState(initialAccount);
   const [displayName, setDisplayName] = useState(
     initialAccount?.displayName ?? input.initialDisplayName,
@@ -101,6 +136,8 @@ export function useAccountActions(input: AccountActionsInput): AccountActions {
   const [confirmation, setConfirmation] = useState<AccountConfirmation | null>(
     null,
   );
+  const [createdAppPassword, setCreatedAppPassword] =
+    useState<AuthAccountAppPasswordSecret | null>(null);
 
   useEffect(() => {
     if (initialAccount) return;
@@ -127,7 +164,7 @@ export function useAccountActions(input: AccountActionsInput): AccountActions {
       pending: string,
       complete: string,
       action: () => Promise<AuthAccountSnapshot | undefined>,
-    ): Promise<void> => {
+    ): Promise<boolean> => {
       setBusy(true);
       setError(false);
       setStatus(pending);
@@ -138,9 +175,13 @@ export function useAccountActions(input: AccountActionsInput): AccountActions {
           setDisplayName(next.displayName);
         }
         setStatus(complete);
+        return true;
       } catch (nextError) {
+        // Every failure is the person's to read: the status line says what
+        // went wrong, and false tells a caller such as Rename to stay open.
         setError(true);
         setStatus(messageOf(nextError));
+        return false;
       } finally {
         setBusy(false);
       }
@@ -152,6 +193,22 @@ export function useAccountActions(input: AccountActionsInput): AccountActions {
     mutation: AuthAccountMutation,
   ): Promise<AuthAccountSnapshot | undefined> =>
     (await client.mutateAccount(mutation)).account;
+
+  /**
+   * A change that ends this session too: the page leaves for the login
+   * instead of showing an account it can no longer read.
+   */
+  const signOut = (
+    pending: string,
+    complete: string,
+    mutation: AuthAccountMutation,
+  ): void => {
+    void run(pending, complete, async () => {
+      await client.mutateAccount(mutation);
+      navigate(`/login?return_to=${encodeURIComponent(input.routePath)}`);
+      return undefined;
+    });
+  };
 
   const confirmMutation = (
     copy: ConfirmedMutationCopy,
@@ -194,6 +251,15 @@ export function useAccountActions(input: AccountActionsInput): AccountActions {
         client.registerPasskey(),
       );
     },
+    renamePasskey: (credentialId, name) =>
+      run("Renaming passkey…", "Passkey renamed.", () =>
+        mutate({
+          action: AUTH_ACCOUNT_MUTATION_ACTIONS.renamePasskey,
+          confirmation: AUTH_ACCOUNT_MUTATION_ACTIONS.renamePasskey,
+          credentialId,
+          name,
+        }),
+      ),
     revokePasskey: (credentialId) =>
       confirmMutation(CONFIRMED_MUTATIONS.revokePasskey, {
         action: AUTH_ACCOUNT_MUTATION_ACTIONS.revokePasskey,
@@ -211,26 +277,17 @@ export function useAccountActions(input: AccountActionsInput): AccountActions {
         action: AUTH_ACCOUNT_MUTATION_ACTIONS.revokeOtherSessions,
         confirmation: AUTH_ACCOUNT_MUTATION_ACTIONS.revokeOtherSessions,
       }),
-    // Ending this session too, so the page leaves for the login instead of
-    // showing an account it can no longer read.
     revokeAllSessions: () =>
       setConfirmation({
         title: "Sign out everywhere?",
         message:
           "This ends every session, including this one. You will need your passkey to return.",
         confirmLabel: "Sign out everywhere",
-        action: () => {
-          void run("Signing out everywhere…", "Signed out.", async () => {
-            await client.mutateAccount({
-              action: AUTH_ACCOUNT_MUTATION_ACTIONS.revokeAllSessions,
-              confirmation: AUTH_ACCOUNT_MUTATION_ACTIONS.revokeAllSessions,
-            });
-            window.location.assign(
-              `/login?return_to=${encodeURIComponent(input.routePath)}`,
-            );
-            return undefined;
-          });
-        },
+        action: () =>
+          signOut("Signing out everywhere…", "Signed out.", {
+            action: AUTH_ACCOUNT_MUTATION_ACTIONS.revokeAllSessions,
+            confirmation: AUTH_ACCOUNT_MUTATION_ACTIONS.revokeAllSessions,
+          }),
       }),
     saveSettings: (settings, formData): void => {
       const values = settingsFormValues(settings.fields, formData);
@@ -242,16 +299,63 @@ export function useAccountActions(input: AccountActionsInput): AccountActions {
         }),
       );
     },
+    createdAppPassword,
+    createAppPassword: (label, access): void => {
+      void run("Creating app password…", "App password created.", async () => {
+        const created = await client.mutateAccount({
+          action: AUTH_ACCOUNT_MUTATION_ACTIONS.createAppPassword,
+          confirmation: AUTH_ACCOUNT_MUTATION_ACTIONS.createAppPassword,
+          label,
+          // Read-only is the default; only the wider access is named.
+          ...(access === "write" ? { access } : {}),
+        });
+        setCreatedAppPassword(created.appPassword ?? null);
+        return created.account;
+      });
+    },
+    dismissCreatedAppPassword: () => setCreatedAppPassword(null),
+    linkBrain: (domain): void => {
+      void run("Finding your brain…", "Opening your brain…", async () => {
+        navigate(await client.startBrainLink(domain, input.routePath));
+        return undefined;
+      });
+    },
+    removeLinkedBrain: (brain) =>
+      setConfirmation({
+        title: `Remove ${brain.host}?`,
+        message:
+          "You will no longer sign in to this brain through it. This signs you out everywhere, including here, ends your Claude connections and app passwords, and unlinks the Matrix account that came with it.",
+        confirmLabel: "Remove brain",
+        action: () =>
+          signOut("Removing brain…", "Brain removed.", {
+            action: AUTH_ACCOUNT_MUTATION_ACTIONS.removeLinkedBrain,
+            confirmation: AUTH_ACCOUNT_MUTATION_ACTIONS.removeLinkedBrain,
+            linkedBrainId: brain.id,
+          }),
+      }),
+    forgetSignInApproval: (clientId) =>
+      confirmMutation(CONFIRMED_MUTATIONS.forgetSignInApproval, {
+        action: AUTH_ACCOUNT_MUTATION_ACTIONS.forgetSignInApproval,
+        confirmation: AUTH_ACCOUNT_MUTATION_ACTIONS.forgetSignInApproval,
+        clientId,
+      }),
+    revokeAppPassword: (appPasswordId) =>
+      confirmMutation(CONFIRMED_MUTATIONS.revokeAppPassword, {
+        action: AUTH_ACCOUNT_MUTATION_ACTIONS.revokeAppPassword,
+        confirmation: AUTH_ACCOUNT_MUTATION_ACTIONS.revokeAppPassword,
+        appPasswordId,
+      }),
+    // The brain stops using what it was given; nothing outside it changes.
     removeSettings: (settings) =>
       setConfirmation({
-        title: `Remove ${settings.title}?`,
+        title: `Disconnect your ${settingsNoun(settings.title)}?`,
         message:
-          "The stored settings for this integration will be removed from your account only.",
-        confirmLabel: "Remove settings",
+          "The brain stops reading it. Nothing outside the brain is touched.",
+        confirmLabel: "Disconnect",
         action: () => {
           void run(
-            `Removing ${settings.title}…`,
-            `${settings.title} removed.`,
+            `Disconnecting ${settingsNoun(settings.title)}…`,
+            `${settings.title} disconnected.`,
             () =>
               client.mutatePluginSettings({
                 action: "delete",

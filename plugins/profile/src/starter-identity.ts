@@ -1,17 +1,28 @@
-import { createHash } from "node:crypto";
-import type {
-  BaseEntity,
-  ProfileCategory,
-  BrainCharacter,
-  ServiceEntityService,
-} from "@brains/plugins";
 import {
-  brainCharacterBodySchema,
   generateMarkdownWithFrontmatter,
   parseMarkdownWithFrontmatter,
-} from "@brains/plugins";
+  type BaseEntity,
+} from "@brains/sdk/internal/entity-runtime";
+import {
+  type ClaimedSystemType,
+  internalFullScope,
+  brainCharacterBodySchema,
+  readBrainCharacterDocument,
+  type ProfileCategory,
+  type BrainCharacter,
+} from "@brains/sdk/internal/service-runtime";
+import { createHash } from "node:crypto";
 import type { Logger } from "@brains/utils/logger";
 import { z } from "@brains/utils/zod";
+
+/**
+ * The identity records a starter identity reads and writes: the brain's
+ * character and its anchor's profile, as their steward keeps them.
+ */
+export type StarterIdentityStore = Pick<
+  ClaimedSystemType,
+  "getEntity" | "createEntity" | "updateEntity"
+>;
 
 const rawFrontmatterSchema = z.record(z.string(), z.unknown());
 
@@ -209,6 +220,19 @@ function parseRawContent(content: string): {
   }
 }
 
+/** A character document in either stored form, its fields in the header. */
+function parseCharacterContent(content: string): {
+  metadata: Record<string, unknown>;
+  body: string;
+} | null {
+  try {
+    const { header, body } = readBrainCharacterDocument(content);
+    return { metadata: header, body: body.trim() };
+  } catch {
+    return null;
+  }
+}
+
 function hasExactKeys(
   metadata: Record<string, unknown>,
   expectedKeys: readonly string[],
@@ -222,7 +246,7 @@ function hasExactKeys(
 }
 
 export function isLegacyBrainCharacterContent(content: string): boolean {
-  const parsed = parseRawContent(content);
+  const parsed = parseCharacterContent(content);
   if (
     !parsed ||
     parsed.body ||
@@ -296,7 +320,7 @@ export function createStarterAnchorProfileContent(
 }
 
 async function persistIdentityEntity(
-  entityService: ServiceEntityService,
+  entityService: StarterIdentityStore,
   existing: BaseEntity | null,
   entityType: "brain-character" | "anchor-profile",
   content: string,
@@ -320,7 +344,7 @@ async function persistIdentityEntity(
 }
 
 export async function seedOrMigrateStarterIdentity(options: {
-  entityService: ServiceEntityService;
+  entityService: StarterIdentityStore;
   identifier: string;
   profileKind?: string | undefined;
   profileCategory?: ProfileCategory | undefined;
@@ -341,12 +365,12 @@ export async function seedOrMigrateStarterIdentity(options: {
     entityService.getEntity({
       entityType: "brain-character",
       id: "brain-character",
-      visibilityScope: "restricted",
+      visibilityScope: internalFullScope("bootstrap singleton identity load"),
     }),
     entityService.getEntity({
       entityType: "anchor-profile",
       id: "anchor-profile",
-      visibilityScope: "restricted",
+      visibilityScope: internalFullScope("bootstrap singleton identity load"),
     }),
   ]);
 

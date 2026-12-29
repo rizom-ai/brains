@@ -1,84 +1,36 @@
-import { readJsonResponse, requireEnv } from "./helpers";
+import { cloudflareRequest } from "./cloudflare-api";
+import { requireEnv } from "./helpers";
 
-const token = requireEnv("CF_API_TOKEN");
+const cloudflare = { token: requireEnv("CF_API_TOKEN") };
 const zoneId = requireEnv("CF_ZONE_ID");
 const domain = requireEnv("BRAIN_DOMAIN");
 const serverIp = requireEnv("SERVER_IP");
 
-const headers: Record<string, string> = {
-  Authorization: `Bearer ${token}`,
-  "Content-Type": "application/json",
-};
-const baseUrl = "https://api.cloudflare.com/client/v4";
-
-interface CloudflareResult {
-  success: boolean;
-}
-
-interface CloudflareRecordList extends CloudflareResult {
-  result?: Array<{ id: string }>;
-}
-
 /**
  * Copied verbatim into generated projects, so this stays dependency-free and
- * checks the payload by hand. readJsonResponse returns unknown; asserting a
- * response type onto it would let malformed error bodies pass silently.
+ * checks the result by hand: asserting a type onto it would let a malformed
+ * response pass silently.
  */
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function readCloudflareSuccess(payload: unknown): boolean | undefined {
-  if (!isRecord(payload)) return undefined;
-  const success = payload["success"];
-  return typeof success === "boolean" ? success : undefined;
-}
-
-function readCloudflareRecordList(
-  payload: unknown,
-): CloudflareRecordList | undefined {
-  const success = readCloudflareSuccess(payload);
-  if (success === undefined) return undefined;
-  if (!success) return { success };
-  if (!isRecord(payload)) return undefined;
-  const result = payload["result"];
-  if (
-    !Array.isArray(result) ||
-    !result.every(
-      (entry): entry is { id: string } =>
-        isRecord(entry) && typeof entry["id"] === "string",
-    )
-  ) {
-    return undefined;
-  }
-  return { success, result };
-}
-
-function readCloudflareMutation(
-  payload: unknown,
-): CloudflareResult | undefined {
-  const success = readCloudflareSuccess(payload);
-  if (success === undefined) return undefined;
-  if (!success) return { success };
-  if (!isRecord(payload)) return undefined;
-  const result = payload["result"];
-  if (!isRecord(result) || typeof result["id"] !== "string") return undefined;
-  return { success };
+function hasId(value: unknown): value is { id: string } {
+  return isRecord(value) && typeof value["id"] === "string";
 }
 
 async function findRecordId(
   name: string,
   type: "A" | "CNAME",
 ): Promise<string | undefined> {
-  const lookupUrl = `${baseUrl}/zones/${zoneId}/dns_records?type=${type}&name=${encodeURIComponent(name)}`;
-  const lookup = await fetch(lookupUrl, { headers });
-  const raw = await readJsonResponse(lookup, "Cloudflare DNS lookup");
-  const payload = readCloudflareRecordList(raw);
-  if (!lookup.ok || !payload?.success) {
-    throw new Error(`Cloudflare DNS lookup failed: ${JSON.stringify(raw)}`);
-  }
-
-  return payload.result?.[0]?.id;
+  const records = await cloudflareRequest(
+    cloudflare,
+    `zones/${zoneId}/dns_records?type=${type}&name=${encodeURIComponent(name)}`,
+    { failure: "Cloudflare DNS lookup failed" },
+  );
+  if (!Array.isArray(records) || !records.every(hasId))
+    throw new Error("Cloudflare DNS lookup failed: unexpected response");
+  return records[0]?.id;
 }
 
 async function upsertRecord(name: string): Promise<void> {
@@ -86,26 +38,19 @@ async function upsertRecord(name: string): Promise<void> {
   // replace that CNAME in-place so deploys can claim legacy www aliases.
   const existing =
     (await findRecordId(name, "A")) ?? (await findRecordId(name, "CNAME"));
-  const url = existing
-    ? `${baseUrl}/zones/${zoneId}/dns_records/${existing}`
-    : `${baseUrl}/zones/${zoneId}/dns_records`;
-
-  const response = await fetch(url, {
-    method: existing ? "PUT" : "POST",
-    headers,
-    body: JSON.stringify({
-      type: "A",
-      name,
-      content: serverIp,
-      ttl: 1,
-      proxied: true,
-    }),
-  });
-  const raw = await readJsonResponse(response, "Cloudflare DNS upsert");
-  const result = readCloudflareMutation(raw);
-  if (!response.ok || !result?.success) {
-    throw new Error(`Cloudflare DNS upsert failed: ${JSON.stringify(raw)}`);
-  }
+  const record = await cloudflareRequest(
+    cloudflare,
+    existing
+      ? `zones/${zoneId}/dns_records/${existing}`
+      : `zones/${zoneId}/dns_records`,
+    {
+      method: existing ? "PUT" : "POST",
+      body: { type: "A", name, content: serverIp, ttl: 1, proxied: true },
+      failure: "Cloudflare DNS upsert failed",
+    },
+  );
+  if (!hasId(record))
+    throw new Error("Cloudflare DNS upsert failed: unexpected response");
 }
 
 await upsertRecord(domain);

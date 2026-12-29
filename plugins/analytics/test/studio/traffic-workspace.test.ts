@@ -2,19 +2,21 @@ import { describe, expect, it } from "bun:test";
 import {
   baseEntitySchema,
   createMockShell,
-  createServicePluginContext,
   createTestEntityAdapter,
+  type MockShell,
+  recordStudioWorkspaces,
 } from "@brains/plugins/test";
 import type {
-  ServicePluginContext,
   StudioWorkspaceActor,
   StudioWorkspaceRegistration,
 } from "@brains/plugins";
+import type { ServiceRuntime } from "@brains/sdk/internal/service-runtime";
 import { entitySnapshotStore } from "../../src/lib/traffic-capture";
 import { trafficSnapshotAdapter } from "../../src/entity/adapter";
-import { trafficSnapshotSchema } from "../../src/entity/schema";
 import type { TrafficDay } from "../../src/entity/schema";
+import { analyticsRuntime } from "../analytics-plugins";
 import { isoWeekOf } from "../../src/lib/iso-week";
+import { liveTrafficReader } from "../../src/lib/traffic-days";
 import { createTrafficReports } from "../../src/reports/traffic-reports";
 import { createTrafficByEntityReport } from "../../src/reports/traffic-by-entity";
 import { registerTrafficWorkspace } from "../../src/studio/traffic-workspace";
@@ -49,18 +51,21 @@ function day(
   };
 }
 
-async function brain(): Promise<ServicePluginContext> {
-  const context = createServicePluginContext(createMockShell(), "analytics");
-  context.entities.register(
-    "traffic-snapshot",
-    trafficSnapshotSchema,
-    trafficSnapshotAdapter,
-  );
-  context.entities.register(
-    "post",
-    baseEntitySchema,
-    createTestEntityAdapter("post"),
-  );
+interface Brain {
+  readonly shell: MockShell;
+  readonly runtime: ServiceRuntime;
+}
+
+async function brain(): Promise<Brain> {
+  const shell = createMockShell();
+  const runtime = await analyticsRuntime(shell);
+  shell
+    .getEntityRegistry()
+    .registerEntityType(
+      "post",
+      baseEntitySchema,
+      createTestEntityAdapter("post"),
+    );
   const days = [
     day(
       "2026-10-09",
@@ -74,7 +79,10 @@ async function brain(): Promise<ServicePluginContext> {
     day("2026-10-11", [["/essays/a", 4]]),
     day("2026-10-01", [["/", 9]], [], true),
   ];
-  const store = entitySnapshotStore(context.entityService);
+  const store = entitySnapshotStore(
+    runtime.reportEntityService,
+    runtime.entityWrites,
+  );
   for (const d of days) {
     const week = isoWeekOf(d.date);
     const frontmatter = {
@@ -94,7 +102,7 @@ async function brain(): Promise<ServicePluginContext> {
       updated: `${TODAY}T00:00:00.000Z`,
     });
   }
-  await context.entityService.createEntity({
+  await shell.getEntityService().createEntity({
     entity: {
       id: "a",
       entityType: "post",
@@ -107,39 +115,100 @@ async function brain(): Promise<ServicePluginContext> {
       },
     },
   });
-  return context;
+  return { shell, runtime };
 }
 
 async function registered(
-  context: ServicePluginContext,
+  { shell, runtime }: Brain,
+  liveDay?: (date: string) => Promise<TrafficDay>,
 ): Promise<StudioWorkspaceRegistration> {
-  let registration: StudioWorkspaceRegistration | undefined;
-  context.messaging.subscribe<
-    StudioWorkspaceRegistration,
-    { workspaceUrl: string }
-  >("studio:register-workspace", async (message) => {
-    registration = message.payload;
-    return {
-      success: true,
-      data: { workspaceUrl: "/studio/workspaces/analytics%3Atraffic" },
-    };
-  });
-  const deps = { today: (): string => TODAY };
+  const { registered: workspaces } = recordStudioWorkspaces(shell);
+  const deps = { today: (): string => TODAY, ...(liveDay ? { liveDay } : {}) };
   const { overview, series } = createTrafficReports(deps);
-  await registerTrafficWorkspace(context, {
+  await registerTrafficWorkspace(runtime, {
     today: deps.today,
     overview,
     series,
     byEntity: createTrafficByEntityReport({
       ...deps,
-      entityDisplay: { post: { label: "Essay" } },
+      entityDisplay: {
+        post: { label: "Essay" },
+        note: { label: "Note", pages: false },
+      },
     }),
   });
+  const [registration] = workspaces;
   if (!registration) throw new Error("Workspace was not registered");
   return registration;
 }
 
 describe("the Traffic workspace", () => {
+  it("shares one live UTC day across the reports without comparing it to a full day", async () => {
+    const requests: string[] = [];
+    const live = liveTrafficReader(async (date) => {
+      requests.push(date);
+      return day(
+        date,
+        [
+          ["/essays/a", 9],
+          ["/", 3],
+        ],
+        [["example.com", 2]],
+      );
+    });
+    const registration = await registered(await brain(), live);
+    await registration.dataProvider(adminActor, { days: "7" });
+    expect(requests).toEqual([]);
+    const view = JSON.stringify(
+      await registration.dataProvider(adminActor, { days: "today" }),
+    );
+    expect(requests).toEqual([TODAY]);
+    expect(view).toContain("6 visits and 12 pageviews so far today.");
+    expect(view).toContain("Essay A");
+    expect(view).toContain("example.com");
+    expect(view).not.toContain("traffic-daily");
+    expect(view).not.toContain("than the");
+  });
+
+  it("does not show zero readers on a failed or unconfigured Cloudflare read", async () => {
+    for (const live of [
+      undefined,
+      async (): Promise<TrafficDay> => {
+        throw new Error("offline");
+      },
+    ]) {
+      const registration = await registered(await brain(), live);
+      const shown = JSON.stringify(
+        await registration.dataProvider(adminActor, { days: "today" }),
+      );
+      expect(shown).toContain("Today’s traffic is unavailable.");
+      expect(shown).not.toContain("0 visits");
+      expect(shown).not.toContain("traffic-pieces");
+    }
+  });
+
+  it("retries failed reads, refreshes after 30 seconds and never serves yesterday at midnight", async () => {
+    let now = 0;
+    let calls = 0;
+    const load = liveTrafficReader(
+      async (date) => {
+        calls++;
+        if (calls === 1) throw new Error("offline");
+        return day(date, []);
+      },
+      () => now,
+    );
+    await expect(load(TODAY)).rejects.toThrow("offline");
+    await Promise.resolve();
+    await load(TODAY);
+    await load(TODAY);
+    expect(calls).toBe(2);
+    now = 30_000;
+    await load(TODAY);
+    await load("2026-10-13");
+    expect(calls).toBe(4);
+  });
+
   it("is the owner's Studio workspace", async () => {
     const registration = await registered(await brain());
     expect(registration.id).toBe("analytics:traffic");
@@ -147,18 +216,54 @@ describe("the Traffic workspace", () => {
     expect(registration.permission).toBe("admin");
   });
 
-  it("shows the period's figures, the daily chart with publishing marked, and what drew readers", async () => {
+  it("says in one sentence how the period went, the period a switch in the head", async () => {
+    const registration = await registered(await brain());
+    const data = await registration.dataProvider(adminActor);
+    const view = JSON.stringify(data);
+
+    expect(view).toContain('"title":"27 readers in the last 30 days."');
+    expect(view).toContain(
+      '"headQuery":{"key":"days","label":"Period","value":"30"',
+    );
+    expect(view).toContain('"label":"30 days"');
+    // The owner's own visits are named, not counted.
+    expect(view).toContain(
+      "4 views of Studio and sign-in included in totals but excluded from the page rankings.",
+    );
+  });
+
+  it("charts the days with publishing marked, then what was read and where readers came from", async () => {
     const registration = await registered(await brain());
     const view = JSON.stringify(await registration.dataProvider(adminActor));
 
     expect(view).toContain('"type":"series"');
     expect(view).toContain('"marker":"Published: Essay A"');
-    expect(view).toContain('"label":"Pageviews"');
-    expect(view).toContain('"title":"Essay A"');
+    // Most read are entries by title, each opening the entry.
+    expect(view).toContain(
+      '{"id":"post:a","title":"Essay A","count":34,"link":{',
+    );
     expect(view).toContain('"entityType":"post"');
-    expect(view).toContain('"title":"www.linkedin.com"');
+    // Pages that are not entries follow, by path; the home page by name.
+    expect(view).toContain('{"id":"/","title":"/ (home)","count":15}');
+    expect(view).not.toContain('"title":"/essays/a"');
+    // Where readers came from, as shares; countries by name.
+    expect(view).toContain(
+      '{"id":"www.linkedin.com","title":"www.linkedin.com","count":19}',
+    );
+    expect(view).toContain('"title":"Taiwan"');
+    expect(view).toContain('"presentation":"chips"');
     // The owner's own pages are not what readers read.
     expect(view).not.toContain('"title":"/studio"');
+  });
+
+  it("says plainly which days have no traffic collected yet", async () => {
+    const registration = await registered(await brain());
+    const view = JSON.stringify(await registration.dataProvider(adminActor));
+
+    expect(view).toMatch(
+      /\d+ days in this period have no traffic collected yet\./,
+    );
+    expect(view).not.toContain("snapshot");
   });
 
   it("covers the range the owner picks", async () => {
@@ -186,7 +291,7 @@ describe("the Traffic workspace", () => {
       await registration.dataProvider(adminActor, { days: "all" }),
     );
 
-    expect(all).toContain('"allLabel":"All recorded days"');
+    expect(all).toContain('"allLabel":"All"');
     expect(all).toContain('"description":"1 Oct – 11 Oct"');
     expect(all).toContain('"id":"2026-10-01"');
     expect(all).not.toContain('"id":"2026-09-30"');

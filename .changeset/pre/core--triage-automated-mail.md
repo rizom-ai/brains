@@ -1,0 +1,5 @@
+---
+"@rizom/brain": patch
+---
+
+Email triage now files automated notices without asking the AI and keeps them out of your Inbox. A message counts as automated when its headers say a machine sent it (`Auto-Submitted` other than `no`, or `X-Auto-Response-Suppress`), when it comes from an address such as `noreply@`, `no-reply@`, `notifications@` or `mailer-daemon@`, or when its sender is on a new `automatedSenders` list in the `email-workflows` config, which takes full addresses or domains (a domain also covers its subdomains), for example `automatedSenders: [npmjs.com]` for package release notices. Such mail is still kept as a mail item, filed as administrative at low priority with no reply needed and titled by its sender, so you can find it in Mail Items in Studio or by asking the triage list for automated mail, but it no longer costs a classification or crowds out real messages. Newsletters and other list mail are still read by the AI, so an open call sent by newsletter keeps its category.

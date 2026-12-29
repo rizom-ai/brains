@@ -16,13 +16,9 @@ export const mapDetailsStyles: Record<
   | "legend"
   | "legendItem"
   | "marker"
-  | "dot"
-  | "dashed"
-  | "neutral"
-  | "secondary"
-  | "good"
-  | "warn"
-  | "legendNote",
+  | "legendNote"
+  | "mapList"
+  | "mapListTrigger",
   stylex.StyleXStyles
 > = stylex.create({
   index: {
@@ -31,11 +27,11 @@ export const mapDetailsStyles: Record<
     minWidth: 0,
     display: "flex",
     flexDirection: "column",
-    minHeight: { default: "auto", "@media (max-width: 700px)": 270 },
-    borderLeftWidth: { default: 1, "@media (max-width: 700px)": 0 },
+    minHeight: { default: "auto", "@media (max-width: 720px)": 270 },
+    borderLeftWidth: { default: 1, "@media (max-width: 720px)": 0 },
     borderLeftStyle: "solid",
     borderLeftColor: "var(--console-rule-strong)",
-    borderTopWidth: { default: 0, "@media (max-width: 700px)": 1 },
+    borderTopWidth: { default: 0, "@media (max-width: 720px)": 1 },
     borderTopStyle: "solid",
     borderTopColor: "var(--console-rule-strong)",
     backgroundImage:
@@ -66,7 +62,7 @@ export const mapDetailsStyles: Record<
   },
   list: {
     flexShrink: 0,
-    display: { default: "block", "@media (max-width: 700px)": "grid" },
+    display: { default: "block", "@media (max-width: 720px)": "grid" },
     gridTemplateColumns: "repeat(2,minmax(0,1fr))",
     margin: 0,
     padding: "6px 0",
@@ -79,11 +75,11 @@ export const mapDetailsStyles: Record<
     alignItems: "center",
     width: "100%",
     minWidth: 0,
-    minHeight: { default: 39, "@media (max-width: 700px)": 44 },
+    minHeight: { default: 39, "@media (max-width: 720px)": 44 },
     paddingTop: 0,
     paddingBottom: 0,
-    paddingLeft: { default: 14, "@media (max-width: 700px)": 11 },
-    paddingRight: { default: 16, "@media (max-width: 700px)": 11 },
+    paddingLeft: { default: 14, "@media (max-width: 720px)": 11 },
+    paddingRight: { default: 16, "@media (max-width: 720px)": 11 },
     borderTopWidth: 0,
     borderRightWidth: 0,
     borderBottomWidth: 0,
@@ -112,16 +108,17 @@ export const mapDetailsStyles: Record<
     textAlign: "left",
   },
   rank: {
-    color: "var(--console-text-faint)",
+    // A rank can sit over both the map gradient and the pressed row tint.
+    color: "var(--console-text)",
     fontFamily: "var(--console-mono)",
-    fontSize: 8,
+    fontSize: 11,
   },
   label: {
     minWidth: 0,
     overflow: "hidden",
     color: "currentColor",
     fontFamily: "var(--console-mono)",
-    fontSize: 9.5,
+    fontSize: 11,
     fontWeight: 500,
     letterSpacing: ".045em",
     textOverflow: "ellipsis",
@@ -130,7 +127,8 @@ export const mapDetailsStyles: Record<
   },
   value: {
     minWidth: 25,
-    color: "var(--console-secondary)",
+    // Text-strength secondary: it sits on the pressed row's tint too.
+    color: "var(--console-secondary-text)",
     fontFamily: "var(--console-mono)",
     fontSize: 11,
     fontWeight: 500,
@@ -152,7 +150,7 @@ export const mapDetailsStyles: Record<
   },
   note: {
     flexShrink: 0,
-    display: { default: "block", "@media (max-width: 700px)": "none" },
+    display: { default: "block", "@media (max-width: 720px)": "none" },
     margin: "auto 16px 16px",
     paddingTop: 12,
     borderTopWidth: 1,
@@ -160,7 +158,7 @@ export const mapDetailsStyles: Record<
     borderTopColor: "var(--console-rule)",
     color: "var(--console-text-faint)",
     fontFamily: "var(--console-mono)",
-    fontSize: 8,
+    fontSize: 11,
     letterSpacing: ".08em",
     lineHeight: 1.55,
     textTransform: "uppercase",
@@ -170,12 +168,12 @@ export const mapDetailsStyles: Record<
     display: "flex",
     flexWrap: "wrap",
     alignItems: "center",
-    gap: { default: "8px 20px", "@media (max-width: 700px)": "7px 14px" },
+    gap: { default: "8px 20px", "@media (max-width: 720px)": "7px 14px" },
     marginTop: 12,
     minWidth: 0,
     color: "var(--console-text-muted)",
     fontFamily: "var(--console-mono)",
-    fontSize: 9,
+    fontSize: 11,
     letterSpacing: ".09em",
     textTransform: "uppercase",
   },
@@ -187,25 +185,15 @@ export const mapDetailsStyles: Record<
     overflowWrap: "anywhere",
   },
   marker: {
-    width: 8,
-    height: 8,
+    display: "block",
+    width: 14,
+    height: 14,
     flexShrink: 0,
-    boxSizing: "border-box",
-    borderWidth: 1,
-    borderStyle: "solid",
-    borderColor: "currentColor",
-    borderRadius: "50%",
-    backgroundColor: "transparent",
+    overflow: "visible",
   },
-  dot: { borderColor: "transparent", backgroundColor: "currentColor" },
-  dashed: { borderStyle: "dashed" },
-  neutral: { color: "var(--console-text-faint)" },
-  secondary: { color: "var(--console-secondary)" },
-  good: { color: "var(--console-ok)" },
-  warn: { color: "var(--console-warn)" },
   legendNote: {
-    marginLeft: { default: "auto", "@media (max-width: 700px)": 0 },
-    flexBasis: { default: "auto", "@media (max-width: 700px)": "100%" },
+    marginLeft: { default: "auto", "@media (max-width: 720px)": 0 },
+    flexBasis: { default: "auto", "@media (max-width: 720px)": "100%" },
     minWidth: 0,
     color: "var(--console-text-dim)",
     fontFamily: "var(--console-display)",
@@ -215,4 +203,7 @@ export const mapDetailsStyles: Record<
     textTransform: "none",
     overflowWrap: "anywhere",
   },
+  mapList: { minWidth: 0, marginTop: 12 },
+  // The accent text is calibrated against the map ground, not a tinted fill.
+  mapListTrigger: { fontSize: 11, backgroundColor: "transparent" },
 });

@@ -1,18 +1,16 @@
 /** @jsxImportSource react */
 import type { JSX, ReactNode } from "react";
 import { ASK_ROOM_ATTRIBUTE } from "@brains/contracts";
-import type { Organism } from "./organism";
+import type { StorySequence } from "./organism";
 
 /**
- * The story pages' shape: the chapters on the left, one drawing beside them
- * that changes stage as the chapter under the reading line changes, and the
- * reading thread down the left edge. The runtime (see ./runtime) numbers the
- * chapters, sets the figure's stage and fills the thread.
+ * Chapters share a reading thread. A continuous story stages one drawing
+ * beside them. For inline artwork the story itself carries the stage.
  */
 
 export interface StoryFigure {
   className: string;
-  organism: Organism;
+  organism: StorySequence;
 }
 
 // The live rail's root, one slow S every half screen, and its two twigs.
@@ -50,28 +48,41 @@ export function StoryPage({
   figure,
   children,
 }: {
-  /** The drawing beside the chapters; null for a page that brings its own (the Ask room). */
+  /** Null for the Ask room, which manages its own network. */
   figure: StoryFigure | null;
   children: ReactNode;
 }): JSX.Element {
+  const inline = figure && !figure.organism.svg;
+  const stages = figure && {
+    "data-stage": 0,
+    "data-stages": figure.organism.stageCount,
+  };
   return (
     <>
       <link rel="stylesheet" href="/styles/story.css" precedence="page" />
       <ReadingThread />
       <div
-        className={figure ? "story" : "story story--room"}
+        className={
+          !figure
+            ? "story story--room"
+            : inline
+              ? `story ${figure.className}`
+              : "story"
+        }
+        {...(inline && stages)}
         {...{ [ASK_ROOM_ATTRIBUTE]: "" }}
       >
         <div className="chapters">{children}</div>
-        {figure && (
-          <figure
-            className={`figure ${figure.className}`}
-            data-stage="0"
-            data-stages={figure.organism.stageCount}
-            aria-hidden="true"
-          >
-            {figure.organism.svg()}
-          </figure>
+        {figure?.organism.svg && (
+          <div className="figure-track">
+            <figure
+              className={`figure ${figure.className}`}
+              {...stages}
+              aria-hidden="true"
+            >
+              {figure.organism.svg()}
+            </figure>
+          </div>
         )}
       </div>
     </>

@@ -1,14 +1,25 @@
-import { access, mkdir, readFile, writeFile } from "node:fs/promises";
+import { lstat, mkdir, readFile, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 
-import { parseYamlDocument } from "@brains/utils/yaml";
-
-import { type CohortConfig, cohortSchema, handleSchema } from "./schema";
+import { isNotFoundError } from "@brains/utils/predicates";
+import { capitalize } from "@brains/utils/string-utils";
+import { parseYamlDocument, toYaml } from "@brains/utils/yaml";
+import type { z } from "@brains/utils/zod";
+import {
+  type CohortConfig,
+  cohortSchema,
+  handleSchema,
+  userSchema,
+} from "./schema";
+import { fileExists } from "./fs-paths";
+import { loadCohortFiles } from "./load-registry";
 
 export interface AddPilotUserOptions {
   cohort: string;
   discord?: boolean | undefined;
   anchorId?: string | undefined;
+  /** Operator-reviewed first setup and default notification recipient. */
+  hosted?: { anchorKind: string; email: string };
 }
 
 export interface AddPilotUserResult {
@@ -39,16 +50,41 @@ export async function addPilotUser(
   );
   const cohortPath = join(cohortsDir, `${parsedCohort}.yaml`);
 
-  await Promise.all([
-    mkdir(usersDir, { recursive: true }),
-    mkdir(cohortsDir, { recursive: true }),
-  ]);
+  const hosted = options.hosted && hostedSetup(options.hosted);
+  await mkdir(cohortsDir, { recursive: true });
+  if (hosted) {
+    // Never attach a new setup address to an existing or partially staged user.
+    for (const path of [
+      userPath,
+      secretsTemplatePath,
+      encryptedSecretsPath,
+      join(usersDir, parsedHandle),
+      join(rootDir, "deploy", "hosts", `rover-${parsedHandle}.json`),
+      cohortPath,
+    ]) {
+      try {
+        const entry = await lstat(path);
+        if (path === cohortPath && entry.isFile()) continue;
+      } catch (error) {
+        if (isNotFoundError(error)) continue;
+        throw error;
+      }
+      throw new Error("Hosted setup requires a new handle");
+    }
+    const cohorts = await loadCohortFiles(rootDir);
+    if (cohorts.some(({ data }) => data.members.includes(parsedHandle)))
+      throw new Error("Hosted setup requires a new handle");
+  }
+
+  await mkdir(usersDir, { recursive: true });
 
   const discordEnabled = options.discord === true || Boolean(options.anchorId);
   const createdUser = await writeFileIfMissing(
     userPath,
-    formatUserFile(parsedHandle, discordEnabled, options.anchorId),
+    formatUserFile(parsedHandle, discordEnabled, options.anchorId, hosted),
   );
+  if (hosted && !createdUser)
+    throw new Error("Hosted setup requires a new handle");
 
   const hasEncryptedSecrets = await fileExists(encryptedSecretsPath);
   const createdSecretsTemplate = hasEncryptedSecrets
@@ -106,15 +142,44 @@ async function readExistingCohort(cohortPath: string): Promise<CohortConfig> {
   }
 }
 
+const hostedSetupSchema = userSchema
+  .pick({ anchorKind: true, setup: true })
+  .required();
+type HostedSetup = z.output<typeof hostedSetupSchema>;
+
+function hostedSetup({
+  anchorKind,
+  email,
+}: NonNullable<AddPilotUserOptions["hosted"]>): HostedSetup {
+  const result = hostedSetupSchema.safeParse({
+    anchorKind,
+    setup: { delivery: "email", email },
+  });
+  if (!result.success)
+    throw new Error(
+      "Expected person, team or organization ownership and a valid setup email",
+    );
+  return result.data;
+}
+
 function formatUserFile(
   handle: string,
   discordEnabled: boolean,
   anchorId: string | undefined,
+  hosted: HostedSetup | undefined,
 ): string {
   return [
-    `handle: ${handle}`,
+    `handle: ${toYaml(handle).trimEnd()}`,
+    ...(hosted
+      ? [
+          `anchorKind: ${hosted.anchorKind}`,
+          "setup:",
+          "  delivery: email",
+          `  email: ${JSON.stringify(hosted.setup.email)}`,
+        ]
+      : []),
     "anchorProfile:",
-    `  name: ${handleToDisplayName(handle)}`,
+    `  name: ${toYaml(handleToDisplayName(handle)).trimEnd()}`,
     "discord:",
     `  enabled: ${String(discordEnabled)}`,
     ...(discordEnabled && anchorId
@@ -143,7 +208,7 @@ function formatSecretsTemplate(
 function formatCohortFile(cohort: CohortConfig): string {
   return [
     "members:",
-    ...cohort.members.map((member) => `  - ${member}`),
+    ...cohort.members.map((member) => `  - ${toYaml(member).trimEnd()}`),
     ...(cohort.brainVersionOverride
       ? [`brainVersionOverride: ${cohort.brainVersionOverride}`]
       : []),
@@ -159,8 +224,8 @@ function formatCohortFile(cohort: CohortConfig): string {
     ...(cohort.removeOverride
       ? ["removeOverride:", ...cohort.removeOverride.map((id) => `  - ${id}`)]
       : []),
-    ...(cohort.aiApiKeyOverride
-      ? [`aiApiKeyOverride: ${cohort.aiApiKeyOverride}`]
+    ...(cohort.openaiApiKeyOverride
+      ? [`openaiApiKeyOverride: ${cohort.openaiApiKeyOverride}`]
       : []),
     ...(cohort.gitSyncTokenOverride
       ? [`gitSyncTokenOverride: ${cohort.gitSyncTokenOverride}`]
@@ -174,7 +239,7 @@ async function writeFileIfMissing(
   content: string,
 ): Promise<boolean> {
   try {
-    await writeFile(path, content, { flag: "wx" });
+    await writeFile(path, content, { flag: "wx", mode: 0o600 });
     return true;
   } catch (error) {
     if (isAlreadyExistsError(error)) {
@@ -184,21 +249,8 @@ async function writeFileIfMissing(
   }
 }
 
-async function fileExists(path: string): Promise<boolean> {
-  try {
-    await access(path);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 function isAlreadyExistsError(error: unknown): boolean {
   return hasErrorCode(error, "EEXIST");
-}
-
-function isNotFoundError(error: unknown): boolean {
-  return hasErrorCode(error, "ENOENT");
 }
 
 function hasErrorCode(error: unknown, code: string): boolean {
@@ -214,6 +266,6 @@ function handleToDisplayName(handle: string): string {
   return handle
     .split("-")
     .filter((part) => part.length > 0)
-    .map((part) => `${part[0]?.toUpperCase() ?? ""}${part.slice(1)}`)
+    .map(capitalize)
     .join(" ");
 }

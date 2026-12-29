@@ -5,11 +5,14 @@ import type {
 } from "@brains/site-composition";
 import type {
   BaseEntity,
-  ContentVisibility,
   IEntityService,
+} from "@brains/sdk/internal/entity-runtime";
+import { entityTitle } from "@brains/sdk/internal/entity-runtime";
+import type {
+  ContentVisibility,
   ListEntitiesRequest,
-} from "@brains/entity-service";
-import { entityTitle, isVisibleWithinScope } from "@brains/entity-service";
+} from "@brains/sdk/internal/service-runtime";
+import { isVisibleWithinScope } from "@brains/sdk/internal/service-runtime";
 import { readString } from "@brains/utils/record-fields";
 import { type Logger } from "@brains/utils/logger";
 import { pluralize } from "@brains/utils/string-utils";
@@ -52,6 +55,20 @@ const ROUTE_LISTING_PAGE_SIZE = 1000;
 
 export type DynamicRouteEntityDisplayMap = Record<string, EntityDisplayEntry>;
 
+/** A type's index in the menu: shown or not, its label, slot and place. */
+/** The index page's own title and description, as a site names them. */
+interface IndexNaming {
+  title?: string | undefined;
+  description?: string | undefined;
+}
+
+interface IndexNavigation {
+  show: boolean;
+  label: string;
+  slot: NavigationSlot;
+  priority: number;
+}
+
 /**
  * Generates dynamic routes for entity types that have matching templates
  */
@@ -88,26 +105,38 @@ export class DynamicRouteGenerator {
   }
 
   /**
-   * Every entity of a type, one listing page at a time, so static generation
-   * covers types larger than a single page. Id order keeps pages stable.
+   * Visit every visible entity of a type, one listing page at a time, so
+   * static generation covers types larger than a single page while holding
+   * only one page: a book brain lists tens of thousands of sections, each with
+   * its text. Id order keeps pages stable. Resolves to the entities visited.
    */
-  private async listAllEntities(
+  private async forEachEntityPage(
     entityType: string,
+    visit: (entities: DynamicRouteEntity[]) => void,
     offset = 0,
-    listed: DynamicRouteEntity[] = [],
-  ): Promise<DynamicRouteEntity[]> {
+    visited = 0,
+  ): Promise<number> {
     const page = await this.services.entityService.listEntities({
       entityType,
       options: this.listOptions({
         limit: ROUTE_LISTING_PAGE_SIZE,
         offset,
         sortFields: [{ field: "id", direction: "asc" }],
+        // As stored, so a title is read from a header, never from a body.
+        source: true,
       }),
     });
-    const all = [...listed, ...page];
+    const visible = this.filterVisibleEntities(page, entityType);
+    visit(visible);
+    const total = visited + visible.length;
     return page.length < ROUTE_LISTING_PAGE_SIZE
-      ? all
-      : this.listAllEntities(entityType, offset + page.length, all);
+      ? total
+      : this.forEachEntityPage(entityType, visit, offset + page.length, total);
+  }
+
+  /** How many visible entities a type has, counted a page at a time. */
+  private countVisibleEntities(entityType: string): Promise<number> {
+    return this.forEachEntityPage(entityType, () => undefined);
   }
 
   /**
@@ -173,6 +202,8 @@ export class DynamicRouteGenerator {
    */
   private async generateRoutesForEntityType(entityType: string): Promise<void> {
     const logger = this.services.logger;
+    // A site with no place for the type publishes none of its pages.
+    if (this.entityDisplay?.[entityType]?.pages === false) return;
 
     // Try to find matching templates from any plugin
     const found = this.findTemplatesForEntityType(entityType);
@@ -196,8 +227,15 @@ export class DynamicRouteGenerator {
 
     // Register index route if we have a list template
     if (listTemplateName) {
-      const { pluralName, label, layout, paginate, pageSize, navigation } =
-        this.getEntityDisplayConfig(entityType);
+      const {
+        pluralName,
+        label,
+        layout,
+        paginate,
+        pageSize,
+        navigation,
+        index,
+      } = this.getEntityDisplayConfig(entityType);
 
       if (paginate) {
         // Generate paginated routes
@@ -210,29 +248,27 @@ export class DynamicRouteGenerator {
           pageSize,
           navigation,
           logger,
+          index,
         );
       } else {
-        // Generate a single index route (original behavior)
+        // A single index route lists every entity: one page, however many.
+        const total = await this.countVisibleEntities(entityType);
         const indexRoute: RouteDefinitionInput = {
           id: `${entityType}-index`,
           path: `/${pluralName}`,
-          title: label,
+          title: index.title ?? label,
           pageLabel: label,
-          description: `Browse all ${pluralName}`,
+          description: index.description ?? `Browse all ${pluralName}`,
           ...(layout && { layout }),
-          navigation: {
-            show: navigation.show,
-            label,
-            slot: navigation.slot,
-            priority: navigation.priority,
-          },
+          navigation,
           sections: [
             {
               id: "list",
               template: listTemplateName,
               dataQuery: {
                 entityType,
-                query: { limit: 100 }, // Reasonable default limit
+                // A list query needs a positive limit, even for no entities.
+                query: { limit: Math.max(total, 1) },
               },
             },
           ],
@@ -265,58 +301,25 @@ export class DynamicRouteGenerator {
     // Get all entities of this type and create detail routes if we have a detail template
     if (detailTemplateName) {
       try {
-        const entities = this.filterVisibleEntities(
-          await this.listAllEntities(entityType),
-          entityType,
-        );
-
-        logger.debug(
-          `Found ${entities.length} ${entityType} entities to generate routes for`,
-        );
-
         // Get display config for entity type
         const { pluralName, layout } = this.getEntityDisplayConfig(entityType);
 
-        for (const entity of entities) {
-          // Use slug for URL if available (e.g., blog posts), otherwise use entity ID
-          const urlSlug = readString(entity.metadata, "slug") ?? entity.id;
+        const count = await this.forEachEntityPage(entityType, (entities) =>
+          entities.forEach((entity) =>
+            this.registerDetailRoute(
+              entityType,
+              entity,
+              detailTemplateName,
+              pluralName,
+              layout,
+            ),
+          ),
+        );
 
-          const detailRoute: RouteDefinitionInput = {
-            id: `${entityType}-${entity.id}`,
-            path: `/${pluralName}/${urlSlug}`,
-            // An entry can name its page; otherwise its title, then the type and slug.
-            title:
-              readString(entity.metadata, "pageTitle") ??
-              entityTitle(entity) ??
-              `${this.capitalize(entityType)}: ${urlSlug}`,
-            description: `View ${entityType} details`,
-            ...(layout && { layout }),
-            sections: [
-              {
-                id: "detail",
-                template: detailTemplateName,
-                dataQuery: {
-                  entityType,
-                  query: { id: urlSlug }, // Pass slug for datasource lookup
-                },
-              },
-            ],
-            sourceEntityType: entityType,
-          };
-
-          try {
-            this.routeRegistry.register(detailRoute);
-          } catch (error) {
-            logger.warn(
-              `Failed to register detail route for ${entityType}/${entity.id}`,
-              { error },
-            );
-          }
-        }
-
-        const routeCount = listTemplateName
-          ? entities.length + 1
-          : entities.length;
+        logger.debug(
+          `Found ${count} ${entityType} entities to generate routes for`,
+        );
+        const routeCount = listTemplateName ? count + 1 : count;
         logger.debug(
           `Successfully registered ${routeCount} routes for ${entityType}`,
         );
@@ -325,6 +328,54 @@ export class DynamicRouteGenerator {
           error,
         });
       }
+    }
+  }
+
+  /** Register one entity's detail page. */
+  private registerDetailRoute(
+    entityType: string,
+    entity: DynamicRouteEntity,
+    detailTemplateName: string,
+    pluralName: string,
+    layout: string | undefined,
+  ): void {
+    // Use slug for URL if available (e.g., blog posts), otherwise use entity ID
+    const urlSlug = readString(entity.metadata, "slug") ?? entity.id;
+
+    const detailRoute: RouteDefinitionInput = {
+      id: `${entityType}-${entity.id}`,
+      path: `/${pluralName}/${urlSlug}`,
+      // An entry can name its page; otherwise its title, then the type and slug.
+      title:
+        readString(entity.metadata, "pageTitle") ??
+        entityTitle(entity, "document") ??
+        `${this.capitalize(entityType)}: ${urlSlug}`,
+      // An entry describes its own page; otherwise a line naming its type.
+      description:
+        readString(entity.metadata, "description") ??
+        `View ${entityType} details`,
+      ...(layout && { layout }),
+      sections: [
+        {
+          id: "detail",
+          template: detailTemplateName,
+          dataQuery: {
+            entityType,
+            query: { id: urlSlug }, // Pass slug for datasource lookup
+          },
+        },
+      ],
+      sourceEntityType: entityType,
+      sourceEntityId: entity.id,
+    };
+
+    try {
+      this.routeRegistry.register(detailRoute);
+    } catch (error) {
+      this.services.logger.warn(
+        `Failed to register detail route for ${entityType}/${entity.id}`,
+        { error },
+      );
     }
   }
 
@@ -338,15 +389,13 @@ export class DynamicRouteGenerator {
     label: string,
     layout: string | undefined,
     pageSize: number,
-    navigation: { show: boolean; slot: NavigationSlot; priority: number },
+    navigation: IndexNavigation,
     logger: Logger,
+    index: IndexNaming = {},
   ): Promise<void> {
-    // Get total entity count
-    const entities = this.filterVisibleEntities(
-      await this.listAllEntities(entityType),
-      entityType,
-    );
-    const totalItems = entities.length;
+    const title = index.title ?? label;
+    const description = index.description ?? `Browse all ${pluralName}`;
+    const totalItems = await this.countVisibleEntities(entityType);
     const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
 
     logger.debug(
@@ -367,18 +416,11 @@ export class DynamicRouteGenerator {
       const pageRoute: RouteDefinitionInput = {
         id: `${entityType}-index${isFirstPage ? "" : `-page-${page}`}`,
         path,
-        title: isFirstPage ? label : `${label} - Page ${page}`,
+        title: isFirstPage ? title : `${title} - Page ${page}`,
         pageLabel: label,
-        description: `Browse all ${pluralName}${isFirstPage ? "" : ` - Page ${page}`}`,
+        description: `${description}${isFirstPage ? "" : ` - Page ${page}`}`,
         ...(layout && { layout }),
-        navigation: isFirstPage
-          ? {
-              show: navigation.show,
-              label,
-              slot: navigation.slot,
-              priority: navigation.priority,
-            }
-          : undefined,
+        navigation: isFirstPage ? navigation : undefined,
         sections: [
           {
             id: "list",
@@ -486,11 +528,8 @@ export class DynamicRouteGenerator {
     layout?: string;
     paginate: boolean;
     pageSize: number;
-    navigation: {
-      show: boolean;
-      slot: NavigationSlot;
-      priority: number;
-    };
+    navigation: IndexNavigation;
+    index: IndexNaming;
   } {
     const config = this.entityDisplay?.[entityType];
     const DEFAULT_PAGE_SIZE = 10;
@@ -502,7 +541,8 @@ export class DynamicRouteGenerator {
     if (config) {
       // Use custom config
       // pluralName is for URL paths (uses explicit value or pluralized label)
-      // displayLabel is for navigation (always derived from label, properly pluralized)
+      // displayLabel titles the index, and names it in the menu unless the
+      // site's navigation label does
       const pluralName =
         config.pluralName ?? pluralize(config.label.toLowerCase());
       const displayLabel = this.capitalize(
@@ -516,24 +556,29 @@ export class DynamicRouteGenerator {
         pageSize: config.pageSize ?? DEFAULT_PAGE_SIZE,
         navigation: {
           show: config.navigation?.show ?? DEFAULT_NAV_SHOW,
+          label: config.navigation?.label ?? displayLabel,
           slot: config.navigation?.slot ?? DEFAULT_NAV_SLOT,
           priority: config.navigation?.priority ?? DEFAULT_NAV_PRIORITY,
         },
+        index: config.index ?? {},
       };
     }
 
     // Fall back to auto-generation with pagination enabled
     const pluralName = pluralize(entityType);
+    const label = this.capitalize(pluralName);
     return {
       pluralName,
-      label: this.capitalize(pluralName),
+      label,
       paginate: DEFAULT_PAGINATE,
       pageSize: DEFAULT_PAGE_SIZE,
       navigation: {
         show: DEFAULT_NAV_SHOW,
+        label,
         slot: DEFAULT_NAV_SLOT,
         priority: DEFAULT_NAV_PRIORITY,
       },
+      index: {},
     };
   }
 

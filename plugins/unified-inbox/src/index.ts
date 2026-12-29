@@ -1,17 +1,24 @@
+export { default } from "./plugin";
 export { InboxDataSource } from "./inbox-datasource";
 export { InboxOperatorService } from "./operator-service";
-export { createInboxListTool } from "./inbox-tool";
 export { createUnifiedInboxDigest, registerUnifiedInboxDigest } from "./digest";
-export { registerUnifiedInboxDashboardWidget } from "./dashboard-widget";
-export { registerUnifiedInboxStudioWorkspace } from "./operator-studio";
-export { UnifiedInboxPlugin, unifiedInboxPlugin } from "./plugin";
+export { inboxWidget, loadInboxWidget } from "./dashboard-widget";
+export {
+  inboxItemAction,
+  inboxWorkspace,
+  loadInboxWorkspace,
+  prepareInboxAction,
+  runInboxAction,
+  runInboxActionFor,
+  type InboxActionInput,
+  type InboxWorkspaceData,
+} from "./operator-studio";
 export {
   inboxProjectionSchema,
-  inboxListFilterShape,
-  inboxListFilterSchema,
-  inboxListItemSchema,
-  inboxListEntrySchema,
-  inboxListResultSchema,
+  inboxReadInputSchema,
+  inboxReadItemSchema,
+  inboxReadSourceSchema,
+  inboxReadSchema,
   inboxWorkspaceQuerySchema,
   inboxWorkspaceEntrySchema,
   inboxWorkspaceSnapshotSchema,
@@ -20,13 +27,12 @@ export {
   inboxActionOutcomeSchema,
   inboxDetailRequestSchema,
   inboxDetailOutcomeSchema,
-  inboxListToolOutputSchema,
   type InboxProjection,
   type InboxProjectionEntry,
   type InboxSourceError,
-  type InboxListFilter,
-  type InboxListEntry,
-  type InboxListResult,
+  type InboxReadInput,
+  type InboxReadItem,
+  type InboxRead,
   type InboxWorkspaceQuery,
   type InboxWorkspaceEntry,
   type InboxSourceAvailability,
@@ -36,6 +42,5 @@ export {
   type InboxActionOutcome,
   type InboxDetailRequest,
   type InboxDetailOutcome,
-  type InboxListToolOutput,
   type InboxDigestAlert,
 } from "./schemas";

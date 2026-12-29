@@ -1,3 +1,4 @@
+import type { AuthAccountSnapshot } from "@brains/contracts";
 import { systemFixtures } from "../fixtures/studio-system";
 import type { StudioStudyState } from "../fixtures/studio-study-state";
 
@@ -11,11 +12,25 @@ const editCapabilities = {
   canAssist: true,
 };
 
+/** The Board cards a project page offers to take; listed only beside one. */
+export const cardType = {
+  entityType: "action-item",
+  classification: "content",
+  label: "Action items",
+  singularLabel: "Action item",
+  isSingleton: false,
+  hasBody: true,
+  count: 8,
+  capabilities: editCapabilities,
+};
+
 export const types = [
   {
     entityType: "posts",
     classification: "content",
     label: "Field notes",
+    singularLabel: "Field note",
+    publishRequires: ["excerpt"],
     isSingleton: false,
     hasBody: true,
     count: 54,
@@ -25,15 +40,51 @@ export const types = [
     entityType: "docs",
     classification: "content",
     label: "Documentation",
+    singularLabel: "Documentation",
     isSingleton: false,
     hasBody: true,
     count: 7,
     capabilities: editCapabilities,
   },
   {
+    entityType: "project",
+    classification: "system",
+    label: "Projects",
+    singularLabel: "Project",
+    isSingleton: false,
+    hasBody: true,
+    count: 0,
+    capabilities: editCapabilities,
+  },
+  // A collection: each series counts the field notes it holds.
+  {
+    entityType: "series",
+    classification: "content",
+    label: "Series",
+    singularLabel: "Series",
+    isSingleton: false,
+    hasBody: true,
+    count: 2,
+    capabilities: editCapabilities,
+    collection: true,
+  },
+  // An empty publishing destination stays in Your content.
+  {
+    entityType: "newsletters",
+    classification: "content",
+    label: "Newsletters",
+    singularLabel: "Newsletter",
+    publishRequires: [],
+    isSingleton: false,
+    hasBody: true,
+    count: 0,
+    capabilities: editCapabilities,
+  },
+  {
     entityType: "settings",
     classification: "system",
     label: "Site settings",
+    singularLabel: "Site setting",
     isSingleton: true,
     hasBody: false,
     count: 1,
@@ -45,24 +96,45 @@ types.push(
     {
       entityType: "anchor-profile",
       label: "Anchor Profiles",
+      singularLabel: "Anchor Profile",
       isSingleton: true,
       count: 1,
     },
     {
       entityType: "brain-character",
       label: "Brain Characters",
+      singularLabel: "Brain Character",
       isSingleton: true,
       count: 1,
     },
     {
       entityType: "style-guide",
       label: "Style Guides",
+      singularLabel: "Style Guide",
       isSingleton: true,
       count: 1,
     },
-    { entityType: "prompt", label: "Prompts", isSingleton: false, count: 18 },
-    { entityType: "skill", label: "Skills", isSingleton: false, count: 3 },
-    { entityType: "agent", label: "Agents", isSingleton: false, count: 15 },
+    {
+      entityType: "prompt",
+      label: "Prompts",
+      singularLabel: "Prompt",
+      isSingleton: false,
+      count: 18,
+    },
+    {
+      entityType: "skill",
+      label: "Skills",
+      singularLabel: "Skill",
+      isSingleton: false,
+      count: 3,
+    },
+    {
+      entityType: "agent",
+      label: "Agents",
+      singularLabel: "Agent",
+      isSingleton: false,
+      count: 15,
+    },
   ].map((info) => ({
     ...info,
     classification: "system",
@@ -75,7 +147,14 @@ export const entities = [
     id: "responsive-console",
     entityType: "posts",
     // Published entity so the library pins both publication chip states.
-    frontmatter: { title: "A console that travels well", published: true },
+    frontmatter: {
+      title: "A console that travels well",
+      summary:
+        "How one layout keeps its bearings from a wide desk to a phone held in one hand.",
+      published: true,
+      publishedAt: "2026-06-30T08:00:00.000Z",
+      coverImageId: "image/verdigris-board",
+    },
     updated: "2026-07-10T10:32:00.000Z",
   },
   {
@@ -87,7 +166,11 @@ export const entities = [
   {
     id: "release-log",
     entityType: "posts",
-    frontmatter: { title: "Alpha release log" },
+    frontmatter: {
+      title: "Alpha release log",
+      summary: "What changed in each alpha, and what it asks of an operator.",
+      coverImageId: "image/verdigris-board",
+    },
     updated: "2026-07-03T08:00:00.000Z",
   },
   {
@@ -105,6 +188,35 @@ entities.push(
     updated: "2026-06-01T12:00:00.000Z",
   })),
 );
+export const seriesEntities = [
+  {
+    id: "trust-and-identity",
+    entityType: "series",
+    frontmatter: { title: "Trust & Identity" },
+    updated: "2026-07-09T09:00:00.000Z",
+    members: { count: 3, label: "3 field notes" },
+  },
+  {
+    id: "working-in-public",
+    entityType: "series",
+    frontmatter: { title: "Working in public" },
+    updated: "2026-06-20T09:00:00.000Z",
+    members: { count: 1, label: "1 field note" },
+  },
+];
+export const seriesEntity = {
+  ...seriesEntities[0],
+  body: "Essays on how a brain earns trust, and how it says who it is.",
+  contentHash: "fixture-series-hash",
+  created: "2026-06-01T09:00:00.000Z",
+};
+// An opened series lists the field notes it holds, most recent first.
+export const seriesMembers = {
+  count: 3,
+  label: "3 field notes",
+  total: 3,
+  entities: entities.slice(0, 3).map((item) => ({ ...item, path: [item.id] })),
+};
 export const entity = {
   ...entities[1],
   // The full colophon the mockups author: slug, select, tags, toggle,
@@ -119,14 +231,27 @@ export const entity = {
     publishedAt: "2026-07-14T09:00:00.000Z",
     coverImageId: "image/verdigris-board",
   },
-  body: '# Notes from the rhizome\n\nA good console should make dense systems feel calm. Its structure needs to remain legible while the viewport changes around it.\n\n```ts\nconst manuscript = { source: "literal", preview: "rendered" };\nconst scrolling = "independent"; // Preserve source bytes.\nconst pageSize = 25;\n```\n\n| Surface | Reading mode | Records | Keyboard access |\n| --- | --- | ---: | --- |\n| Library | Paged list | 54 | Search, filter, then open |\n| Preview | Markdown | 2 | Scroll code and tables |\n\n> The interface is not a dashboard pasted onto every screen. It is a continuous instrument with distinct working climates.\n\n## Responsive field rules\n\n- Keep shared wayfinding stable.\n- Let local tools adapt to the task.\n- Preserve touch targets and safe areas.\n\nThe result should feel authored at every width.',
+  body: '# Notes from the rhizome\n\nA good console should make dense systems feel calm. Its structure needs to remain legible while the viewport changes around it.\n\n```ts\nconst manuscript = { source: "literal", preview: "rendered" };\nconst scrolling = "independent"; // Preserve source bytes.\nconst pageSize = 25;\n```\n\n| Surface | Reading mode | Records | Keyboard access |\n| --- | --- | ---: | --- |\n| Library | Paged list | 54 | Search, filter, then open |\n| Preview | Markdown | 2 | Scroll code and tables |\n\n> The interface is not a dashboard pasted onto every screen. It is a continuous instrument with distinct working climates.\n\n## Responsive field rules\n\n- Keep shared wayfinding stable.\n- Let local tools adapt to the task.\n- Preserve touch targets and safe areas.\n\nThe result should feel authored at every width. Keep the [field notes](https://example.org/field-notes) close.',
   contentHash: "fixture-hash",
   created: "2026-06-18T09:00:00.000Z",
+};
+/** What one entry of each system fixture is called, as the types API sends it. */
+const systemSingular: Record<string, string> = {
+  "Anchor Profiles": "Anchor Profile",
+  "Brain Characters": "Brain Character",
+  "Style Guides": "Style Guide",
+  Prompts: "Prompt",
+  Skills: "Skill",
+  Playbooks: "Playbook",
+  "SWOT analyses": "SWOT analysis",
+  Agents: "Agent",
+  "Site Info": "Site Info",
 };
 export const systemTypes = [...systemFixtures.values()].map((fixture) => ({
   entityType: fixture.entityType,
   classification: "system",
   label: fixture.label,
+  singularLabel: systemSingular[fixture.label] ?? fixture.label,
   isSingleton: fixture.isSingleton,
   hasBody: fixture.hasBody,
   count: 1,
@@ -148,15 +273,21 @@ export const sessions = [
     lastActiveAt: "2026-07-10T12:04:00.000Z",
     contextHandoff: {
       version: 1,
-      sourceId: "unified-inbox",
-      itemId: "inbox-responsive-audit",
-      titleSeed: "Responsive console audit",
+      sourceId: "studio-entry",
+      itemId: "posts:field-notes",
+      titleSeed: "Notes from the rhizome",
     },
   },
   {
     id: "cards",
     title: "Verdigris export review",
     lastActiveAt: "2026-07-10T11:15:00.000Z",
+    contextHandoff: {
+      version: 1,
+      sourceId: "unified-inbox",
+      itemId: "inbox-verdigris-export",
+      titleSeed: "Verdigris export review",
+    },
   },
   {
     id: "release",
@@ -202,13 +333,28 @@ export const messages = [
     id: "m4",
     role: "assistant",
     content:
-      "The Studio preserves its warm editorial climate. Desktop separates colophon from manuscript; tablet and phone retain Details, Write, and Preview.",
+      "The Studio preserves its warm editorial climate. Desktop separates colophon from manuscript; tablet and phone retain Details, Write, and Preview. The [release checklist](https://example.org/release) has the rest.",
   },
 ];
 // A second, short session pinning the dynamic message states the mockups
 // specify: user upload chip, retrieved-source citations, suggested actions,
 // and an exported attachment card. Cards render as <details>; the capture
 // opens them. Short enough that the whole exchange fits at 1440×1000.
+/** The field notes' own conversation in Ask: a proposal, then the answer. */
+export const askMessages = [
+  {
+    id: "ask-1",
+    role: "user",
+    content: "Draft a summary, and tell me whether the opening holds.",
+  },
+  {
+    id: "ask-2",
+    role: "assistant",
+    content:
+      "```proposal summary\nA calm console keeps dense systems legible while the viewport changes around it.\n```\n\nThe opening holds, but it claims calm without showing it. The paged list under Responsive field rules would carry the point.",
+  },
+];
+
 export const cardMessages = [
   {
     id: "m5",
@@ -288,12 +434,15 @@ export const cardMessages = [
 export function studioWorkspaces(badges: {
   overview: number;
   administration: number;
+  /** Whether the brain keeps decisions and insights, and so has Memory. */
+  remembering?: boolean;
 }): Array<Record<string, unknown>> {
   return [
     {
       id: "studio:overview",
+      section: "home",
       pluginId: "studio",
-      label: "Overview",
+      label: "Home",
       rendererName: "DeclarativeOperatorWorkspace",
       priority: -100,
       permission: "trusted",
@@ -302,6 +451,7 @@ export function studioWorkspaces(badges: {
     },
     {
       id: "web-chat:chat",
+      section: "chat",
       pluginId: "studio",
       label: "Chat",
       rendererName: "StudioChatWorkspace",
@@ -312,6 +462,7 @@ export function studioWorkspaces(badges: {
     },
     {
       id: "unified-inbox:inbox",
+      section: "home",
       pluginId: "unified-inbox",
       label: "Inbox",
       rendererName: "DeclarativeOperatorWorkspace",
@@ -323,6 +474,7 @@ export function studioWorkspaces(badges: {
     },
     {
       id: "content-pipeline:publishing",
+      section: "publish",
       pluginId: "content-pipeline",
       label: "Publishing",
       rendererName: "DeclarativeOperatorWorkspace",
@@ -332,7 +484,38 @@ export function studioWorkspaces(badges: {
       entityTypes: [],
     },
     {
+      id: "action-board:board",
+      section: "home",
+      opens: {
+        entityType: "action-item",
+        queryKey: "card",
+      },
+      pluginId: "action-board",
+      label: "Tasks",
+      rendererName: "DeclarativeOperatorWorkspace",
+      priority: 45,
+      permission: "trusted",
+      urlQuery: true,
+      entityTypes: [],
+    },
+    ...(badges.remembering
+      ? [
+          {
+            id: "conversation-memory:memory",
+            section: "library",
+            pluginId: "conversation-memory",
+            label: "Memory",
+            rendererName: "DeclarativeOperatorWorkspace",
+            priority: 46,
+            permission: "trusted",
+            urlQuery: true,
+            entityTypes: [],
+          },
+        ]
+      : []),
+    {
       id: "site-builder:site",
+      section: "publish",
       pluginId: "site-builder",
       label: "Site",
       rendererName: "DeclarativeOperatorWorkspace",
@@ -341,7 +524,18 @@ export function studioWorkspaces(badges: {
       entityTypes: [],
     },
     {
+      id: "analytics:traffic",
+      section: "publish",
+      pluginId: "analytics",
+      label: "Traffic",
+      rendererName: "DeclarativeOperatorWorkspace",
+      priority: 60,
+      permission: "admin",
+      entityTypes: [],
+    },
+    {
       id: "directory-sync:sync",
+      section: "brain",
       pluginId: "directory-sync",
       label: "Content sync",
       rendererName: "DeclarativeOperatorWorkspace",
@@ -351,6 +545,7 @@ export function studioWorkspaces(badges: {
     },
     {
       id: "admin:administration",
+      section: "brain",
       pluginId: "admin",
       label: "Administration",
       rendererName: "DeclarativeOperatorWorkspace",
@@ -361,12 +556,33 @@ export function studioWorkspaces(badges: {
       badge: badges.administration,
     },
     {
+      id: "studio:appearance",
+      label: "Dashboard appearance",
+      section: "brain",
+      pluginId: "studio",
+      rendererName: "StudioAppearance",
+      priority: 38,
+      permission: "admin",
+      entityTypes: [],
+    },
+    {
       id: "studio:account",
+      section: "brain",
       pluginId: "studio",
       label: "Account",
       rendererName: "StudioAccountWorkspace",
       priority: 0,
       permission: "public",
+      entityTypes: [],
+    },
+    {
+      id: "studio:history",
+      section: "brain",
+      pluginId: "studio",
+      label: "History",
+      rendererName: "DeclarativeOperatorWorkspace",
+      priority: 1000,
+      permission: "trusted",
       entityTypes: [],
     },
   ];
@@ -375,13 +591,16 @@ export function studioWorkspaces(badges: {
 /** The signed-in account; the empty study state keeps only what must remain. */
 export function accountFixture(
   studyState: StudioStudyState | undefined,
-): Record<string, unknown> {
+): AuthAccountSnapshot {
   return {
     ...(studyState === "empty"
       ? { profileEntityId: "anchor-profile/anchor-profile" }
       : {}),
     displayName: "Mira Reyes",
     role: "admin",
+    appPasswords: [],
+    linkedBrains: [],
+    signInApprovals: [],
     connectedChannels:
       studyState === "empty"
         ? []
@@ -398,19 +617,27 @@ export function accountFixture(
         : [
             {
               id: "mailbox",
-              title: "Personal mailbox",
+              title: "Mailbox",
               configured: true,
               revision: 1,
               description:
-                "Mailbox settings for your account, not the brain’s shared email service.",
+                "Connect your own mailbox so the brain can read your mail and draft replies for you to send. It never sends anything itself.",
               fields: [
                 {
                   name: "host",
-                  label: "IMAP host",
+                  label: "Mail server (IMAP)",
                   control: "text",
                   secret: false,
                   required: true,
                   value: "imap.example.test",
+                },
+                {
+                  name: "username",
+                  label: "Username",
+                  control: "text",
+                  secret: false,
+                  required: true,
+                  value: "mira@example.com",
                 },
                 {
                   name: "password",
@@ -426,23 +653,33 @@ export function accountFixture(
     passkeys: [
       {
         id: "passkey-1",
+        name: "MacBook passkey",
         credentialBackedUp: true,
         createdAt: 1_735_689_600_000,
         updatedAt: 1_735_689_600_000,
       },
-    ],
+      {
+        id: "passkey-2",
+        name: "Phone passkey",
+        credentialBackedUp: true,
+        createdAt: 1_740_960_000_000,
+        updatedAt: 1_740_960_000_000,
+      },
+    ].slice(0, studyState === "empty" ? 1 : undefined),
     sessions: [
       {
         id: "session-current",
         current: true,
         createdAt: 1_735_689_600,
         expiresAt: 1_738_281_600,
+        device: "Firefox on macOS",
       },
       {
         id: "session-tablet",
         current: false,
         createdAt: 1_735_776_000,
         expiresAt: 1_738_368_000,
+        device: "Chrome on Android",
       },
     ].slice(0, studyState === "empty" ? 1 : undefined),
   };
@@ -462,6 +699,7 @@ export const postsSchema = {
       label: "Summary",
       widget: "text",
       required: false,
+      column: "excerpt",
     },
     {
       name: "series",
@@ -488,12 +726,14 @@ export const postsSchema = {
       label: "Publish date",
       widget: "datetime",
       required: false,
+      column: "date",
     },
     {
       name: "coverImageId",
       label: "Cover image",
       widget: "image",
       required: false,
+      column: "cover",
     },
   ],
 };

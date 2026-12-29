@@ -1,30 +1,30 @@
 {
   "name": "@brains/document-plugin",
   "license": "AGPL-3.0-only",
-  "version": "0.2.0-alpha.568",
+  "version": "0.2.0-alpha.1281",
   "description": "Document entity type for generated PDFs and publishable document attachments",
   "dependencies": {
     "@brains/contracts": "workspace:*",
     "@brains/document": "workspace:*",
     "@brains/media-renderer": "workspace:*",
-    "@brains/plugins": "workspace:*",
+    "@brains/sdk": "workspace:*",
     "@brains/utils": "workspace:*"
   },
   "devDependencies": {
+    "@brains/entity-service": "workspace:*",
+    "@brains/plugins": "workspace:*",
     "@brains/test-utils": "workspace:*",
     "@brains/typescript-config": "workspace:*",
-    "bun-types": "^1.4.0",
-    "typescript": "^7.0.2"
+    "bun-types": "^1.5.0",
+    "typescript": "^7.1.2"
   },
   "exports": {
     ".": "./src/index.ts"
   },
   "private": true,
   "scripts": {
-    "lint": "eslint . --max-warnings 0",
-    "lint:fix": "eslint . --max-warnings 0 --fix",
     "test": "bun test",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "bun check --no-script --declaration"
   },
   "type": "module"
 }

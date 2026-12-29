@@ -1,166 +1,89 @@
 /** @jsxImportSource react */
-import type { AccountBootstrap } from "./account/account-view";
-import { StudioStatus } from "./studio-status";
-import { StudioGroupingView } from "./studio-groupings";
-import {
-  groupingQuery,
-  groupingSearch,
-  groupingReturnTarget,
-} from "./grouping-url-query";
-import {
-  loadStudioWorkspace,
-  StudioWorkspaceLoadRecovery,
-} from "./studio-workspace-load";
-import { ConfirmDialog } from "@brains/app-ui-react";
-import {
-  StudioChatDraftStore,
-  shouldBlockChatNavigation,
-  type StudioChatNavigationState,
-} from "./studio-chat-drafts";
-import type { AuthAccountRole } from "@brains/auth-service/account-contracts";
+import { readPreferredBodyMode } from "./studio-body-view";
+import { noteAudiences } from "./studio-home-model";
+import { useDraftRecovery } from "./use-draft-recovery";
+import { useRefineOutcome } from "./studio-refine";
+import { groupingQuery, groupingReturnTarget } from "./grouping-url-query";
+import { studioPrincipalId } from "./ui-utils";
 import { useQueryClient } from "@tanstack/react-query";
-import { useBlocker, useRouter, useRouterState } from "@tanstack/react-router";
 import {
-  lazy,
-  Suspense,
   useCallback,
   useMemo,
   useReducer,
   useRef,
   useState,
-  useSyncExternalStore,
   type ReactElement,
 } from "react";
-import {
-  studioCollectionPath,
-  studioGroupingPath,
-  studioEntityPath,
-  studioWorkspacePath,
-  parseStudioPath,
-} from "../../src/studio-paths";
+import { studioCollectionPath, studioCreatePath } from "../../src/studio-paths";
 import type { StudioCollectionQuery } from "../../src/collection-query";
-import { STUDIO_ACCOUNT_WORKSPACE_ID } from "../../src/account-workspace";
 import {
-  STUDIO_CHAT_ROUTE_PATH,
-  STUDIO_CHAT_WORKSPACE_ID,
+  STUDIO_CHAT_WORKSPACE_RENDERER,
+  studioRoomPath,
 } from "../../src/chat-workspace";
+import { createStudioCreatePrefillState } from "../../src/create-prefill-contract";
+import { STUDIO_OVERVIEW_WORKSPACE_ID } from "../../src/overview-constants";
+import { StudioHomeView } from "./studio-home";
+import { NoteDraftContext } from "./studio-note-drafts";
 import {
-  StudioAccountWorkspaceView,
   StudioAppStatus,
   StudioAppView,
   type MobileEditorPane,
 } from "./app-view";
 import type { BodyMode } from "./body-editor";
-import { getStudioRouterBasePath } from "./studio-router";
 import { type FieldAssistState } from "./entity-fields";
+import { useLiveEntry, useLiveStudio } from "./use-live-studio";
 import {
   editorWorkflowReducer,
   hasUnsavedEditorChanges,
   initialEditorWorkflowState,
 } from "./editor-workflow";
 import { useStudioApi } from "./studio-api-context";
-import { readStudioChatHandoffState } from "../../src/chat-handoff-contract";
+import {
+  readStudioChatHandoffState,
+  readStudioChatQuestionState,
+} from "../../src/chat-handoff-contract";
 import { readErrorMessage } from "./read-error";
 import { useGroupingSuggestions } from "./use-grouping-suggestions";
-
 import { collectionSearch } from "./collection-url-query";
-
 import { useStudioData, type WorkspaceQueryState } from "./use-studio-data";
-
 import { useStudioNavigationActions } from "./use-studio-navigation-actions";
-
 import { useEntityOpener } from "./use-entity-opener";
-
 import { useEditorActions } from "./use-editor-actions";
-
 import { useStudioRouteEffects } from "./use-studio-route-effects";
-
 import { useWorkspaceActions } from "./use-workspace-actions";
-
-const LazyAccountApp = lazy(() =>
-  loadStudioWorkspace(async () => {
-    const module = await import("./account/account-view");
-    return { default: module.AccountApp };
-  }),
-);
-
-const LazyStudioChatWorkspace = lazy(() =>
-  loadStudioWorkspace(
-    async () => {
-      const module = await import("./studio-chat-workspace");
-      return { default: module.StudioChatWorkspace };
-    },
-    () => (
-      <StudioAppStatus message="Chat could not open.">
-        <StudioWorkspaceLoadRecovery />
-      </StudioAppStatus>
-    ),
-  ),
-);
-
-export function studioChatSessionId(rawSearch: string): string | null {
-  const value = new URLSearchParams(rawSearch).get("session")?.trim();
-  return value && value.length <= 256 ? value : null;
-}
-
-const ACCOUNT_ROLES: readonly AuthAccountRole[] = [
-  "public",
-  "trusted",
-  "admin",
-];
-
-function accountBootstrap(
-  routePath: string,
-  studioPath: string,
-  rawSearch: string,
-): AccountBootstrap {
-  const root = document.querySelector("[data-studio-root]");
-  const displayName =
-    root?.getAttribute("data-studio-principal-name") ?? "Your account";
-  const rawRole = root?.getAttribute("data-studio-principal-role");
-  const role =
-    ACCOUNT_ROLES.find((candidate) => candidate === rawRole) ?? "public";
-  const mcpUrl = root?.getAttribute("data-studio-mcp-url") ?? undefined;
-  const initialSection =
-    new URLSearchParams(rawSearch).get("section") ?? undefined;
-  return {
-    displayName,
-    role,
-    routePath,
-    studioPath,
-    ...(mcpUrl ? { mcpUrl } : {}),
-    ...(initialSection ? { initialSection } : {}),
-  };
-}
+import { studioLibraryNavigation } from "./library-navigation";
+import { StudioGroupingPage, StudioMediaPage } from "./studio-library-pages";
+import { useAskInChat } from "./use-ask-in-chat";
+import { useStudioRoute } from "./use-studio-route";
+import { LazyStudioChatWorkspace } from "./studio-chat-loader";
+import type { ChatPagePlace } from "./chat-page";
+import { StudioChatLeaveDialog } from "./studio-chat-leave-dialog";
+import {
+  studioChatMessageId,
+  studioChatRoomId,
+  studioChatSessionId,
+} from "./studio-chat-routing";
+import { noPublic, principalRole } from "./studio-principal";
+import {
+  studioPrivatePage,
+  StudioPrivatePageView,
+} from "./studio-private-pages";
+import { StudioAppPalette } from "./studio-app-palette";
+import { unsavedForm, useUnsavedWork } from "./use-unsaved-work";
+import { useAskBeside, useAskTriggers } from "./use-ask-beside";
+import { useStudioRedirects } from "./use-studio-redirects";
+import { useRecentEntries } from "./use-recent-entries";
 
 export function App(): ReactElement {
-  const router = useRouter();
-  const routePathname = useRouterState({
-    select: (state) => state.location.pathname,
-  });
-  const routeSearch = useRouterState({
-    select: (state) => state.location.searchStr,
-  });
-  const routeState = useRouterState({
-    select: (state) => state.location.state,
-  });
-  const studioBasePath = getStudioRouterBasePath();
-  const routeTarget = useMemo(
-    () =>
-      routePathname === STUDIO_CHAT_ROUTE_PATH
-        ? ({
-            kind: "workspace",
-            workspaceId: STUDIO_CHAT_WORKSPACE_ID,
-          } as const)
-        : parseStudioPath(routePathname, studioBasePath),
-    [routePathname, studioBasePath],
-  );
-  const createMode = useMemo(
-    () =>
-      routeTarget.kind === "collection" &&
-      new URLSearchParams(routeSearch).get("mode") === "create",
-    [routeSearch, routeTarget],
-  );
+  const {
+    router,
+    routePathname,
+    routeSearch,
+    routeState,
+    studioBasePath,
+    routeTarget,
+    createMode,
+  } = useStudioRoute();
   const currentStudioPathname = routePathname;
   const [activeWorkspaceId, setActiveWorkspaceId] = useState<string | null>(
     null,
@@ -178,34 +101,27 @@ export function App(): ReactElement {
   );
   const { mode } = editor;
   const hasUnsavedChanges = hasUnsavedEditorChanges(editor);
-  const [chatDraftStore] = useState(() => new StudioChatDraftStore());
-  const hasChatDrafts = useSyncExternalStore(
-    chatDraftStore.subscribe,
-    chatDraftStore.hasDrafts,
-    chatDraftStore.hasDrafts,
-  );
-  const [chatNavigation, setChatNavigation] =
-    useState<StudioChatNavigationState>({ hasDraft: false, busy: false });
-  const navigationBlocker = useBlocker({
-    shouldBlockFn: ({ next }) =>
-      hasUnsavedChanges ||
-      (routePathname === STUDIO_CHAT_ROUTE_PATH &&
-        shouldBlockChatNavigation(
-          { ...chatNavigation, hasDraft: hasChatDrafts },
-          next.pathname,
-        )),
-    enableBeforeUnload:
-      hasUnsavedChanges || hasChatDrafts || chatNavigation.busy,
-    withResolver: true,
-  });
+  const { pendingAsk, questionHandled, askInChat } = useAskInChat(router);
+  const {
+    notes,
+    chatDraftStore,
+    chatNavigation,
+    setChatNavigation,
+    navigationBlocker,
+  } = useUnsavedWork({ hasUnsavedChanges, routePathname });
   const [fieldAssistState, setFieldAssistState] = useState<FieldAssistState>({
     kind: "idle",
   });
-  const [bodyMode, setBodyMode] = useState<BodyMode>("preview");
+  // An entry opens on the writing, or on its Markdown for someone who chose
+  // that: the choice is kept in this browser.
+  const [chatPlaces] = useState(() => new Map<string, ChatPagePlace>());
+  const [bodyMode, setBodyMode] = useState<BodyMode>(readPreferredBodyMode);
   const [mobilePane, setMobilePane] = useState<MobileEditorPane>("details");
   const preferredMobilePane = useRef<MobileEditorPane | null>(null);
+  // The next entry opens on the writing as it was last read; Details is a
+  // sheet pulled up when needed, never where an entry opens.
   const selectMobilePane = useCallback((pane: MobileEditorPane): void => {
-    preferredMobilePane.current = pane;
+    if (pane !== "details") preferredMobilePane.current = pane;
     setMobilePane(pane);
   }, []);
   const queryClient = useQueryClient();
@@ -241,13 +157,83 @@ export function App(): ReactElement {
     declarativeWorkspaceActionMutation,
     deleting,
     declarativeWorkspaceData,
+    storedEntity,
   } = useStudioData({
     api,
-    entityType,
-    activeWorkspaceId,
+    // Route effects switch the active pane after render. Never send a new
+    // destination's query to the Library or workspace we are leaving.
+    entityType:
+      routeTarget.kind === "home" ||
+      ((routeTarget.kind === "collection" || routeTarget.kind === "entity") &&
+        routeTarget.entityType === entityType)
+        ? entityType
+        : null,
+    activeWorkspaceId:
+      routeTarget.kind === "workspace" &&
+      routeTarget.workspaceId === activeWorkspaceId
+        ? activeWorkspaceId
+        : null,
     routeSearch,
     workspaceQueries,
     editor,
+  });
+  useLiveStudio(api, workspaces);
+  useLiveEntry(editor, storedEntity, dispatchEditor);
+  // Home asks Chat through the brain's chat workspace, when it has one.
+  const chatWorkspace = workspaces.find(
+    (workspace) => workspace.rendererName === STUDIO_CHAT_WORKSPACE_RENDERER,
+  );
+  const {
+    askOpen,
+    setAskOpen,
+    askSelection,
+    setAskSelection,
+    beside,
+    setBeside,
+    openEntryKey,
+    askRoomId,
+    requestComment,
+    comments,
+  } = useAskBeside({ api, editor, routeTarget, routeSearch });
+  const somethingOpen = openEntryKey !== null || beside !== null;
+  const canMakeNotes = types?.some(
+    (type) => type.entityType === "note" && type.capabilities.canCreate,
+  );
+  const ownPagePath = useStudioRedirects({
+    router,
+    studioBasePath,
+    routeTarget,
+    routeSearch,
+    askRoomId,
+    workspaces,
+    activeWorkspace,
+  });
+  useRecentEntries(editor);
+  const askChatPath = chatWorkspace?.chatApiPath;
+  // The bar's Ask: about the open entry where it can be asked about,
+  // otherwise a new conversation with the brain.
+  const askableEntry =
+    beside !== null ||
+    (editor.mode.kind === "edit" &&
+      types?.find((type) => type.entityType === entityType)?.capabilities
+        .canRead === true);
+  useAskTriggers({
+    askChatPath,
+    somethingOpen,
+    askableEntry,
+    setAskOpen,
+    askInChat,
+  });
+  // A confirmed refine is followed to its end wherever the person goes.
+  const refineOutcome = useRefineOutcome({ entityType, entities });
+  // Unsaved edits are kept in this browser for this person, and offered back.
+  const draftRecovery = useDraftRecovery({
+    principalId: studioPrincipalId() ?? null,
+    entityType,
+    editor,
+    hasUnsavedChanges,
+    fields: schema?.fields ?? [],
+    dispatch: dispatchEditor,
   });
   const activeGrouping =
     routeTarget.kind === "grouping"
@@ -285,20 +271,19 @@ export function App(): ReactElement {
     routeSearch,
     currentStudioPathname,
     createMode,
-    entityType,
+    // A kind's own page reads its record. Do not open a second editor en route.
+    entityType: ownPagePath ? null : entityType,
     collectionType,
     activeType,
     entityCollectionQuery,
     preferredMobilePane,
     dispatchEditor,
     setMobilePane,
-    setBodyMode,
     setFieldAssistState,
   });
 
   useStudioRouteEffects({
     history: router.history,
-    queryClient,
     studioBasePath,
     routeTarget,
     routePathname,
@@ -313,7 +298,6 @@ export function App(): ReactElement {
     entityCollectionQuery,
     entityListOffset,
     entityListTotal,
-    declarativeWorkspaceData,
     initialUrlWorkspaceQuery,
     setActiveWorkspaceId,
     setEntityType,
@@ -372,8 +356,9 @@ export function App(): ReactElement {
       setFieldAssistState,
     });
 
-  const { performPublishingAction, performDeclarativeAction } =
+  const { performLifecycleStep, performDeclarativeAction } =
     useWorkspaceActions({
+      publishable: activeType?.publishRequires !== undefined,
       queryClient,
       workspaces,
       activeWorkspaceId,
@@ -407,82 +392,133 @@ export function App(): ReactElement {
   if (!types) {
     return <StudioAppStatus message="Loading…" />;
   }
-  if (activeAccount && activeWorkspace) {
-    const accountPath = studioWorkspacePath(
-      studioBasePath,
-      STUDIO_ACCOUNT_WORKSPACE_ID,
-    );
+  const palette = (
+    <StudioAppPalette
+      history={router.history}
+      studioBasePath={studioBasePath}
+      types={types}
+      entityType={entityType}
+      mode={mode}
+      openEntryKey={openEntryKey}
+      beside={beside}
+      askChatPath={askChatPath}
+      setAskOpen={setAskOpen}
+      askInChat={askInChat}
+    />
+  );
+  const libraryNavigation = studioLibraryNavigation({
+    history: router.history,
+    studioBasePath,
+    routeTarget,
+    groupings,
+    activeGrouping: activeGrouping?.key ?? groupReturn?.grouping ?? null,
+    mediaCounts: navigationQuery.data?.mediaCounts,
+  });
+  const privatePage = studioPrivatePage(activeWorkspace, activeAccount);
+  if (privatePage) {
     return (
-      <StudioAccountWorkspaceView
-        types={types}
-        workspaces={workspaces}
-        workspaceId={activeWorkspace.id}
-        selectEntityType={selectEntityType}
-        selectWorkspace={selectWorkspace}
-      >
-        <Suspense fallback={<StudioStatus>Opening Account…</StudioStatus>}>
-          <LazyAccountApp
-            bootstrap={accountBootstrap(
-              accountPath,
-              studioBasePath,
-              routeSearch,
-            )}
-          />
-        </Suspense>
-      </StudioAccountWorkspaceView>
+      <>
+        {palette}
+        <StudioPrivatePageView
+          page={privatePage}
+          history={router.history}
+          studioBasePath={studioBasePath}
+          routeSearch={routeSearch}
+          routeState={routeState}
+          libraryNavigation={libraryNavigation}
+          navigation={navigationQuery.data}
+          types={types}
+          workspaces={workspaces}
+          selectEntityType={selectEntityType}
+          selectWorkspace={selectWorkspace}
+          notes={notes}
+          askChatPath={askChatPath}
+          chatDraftStore={chatDraftStore}
+        />
+      </>
     );
   }
   if (activeChat && activeWorkspace) {
     return (
       <>
-        <Suspense fallback={<StudioAppStatus message="Opening Chat…" />}>
-          <LazyStudioChatWorkspace
-            apiPath={activeWorkspace.chatApiPath}
-            draftStore={chatDraftStore}
-            onNavigationStateChange={setChatNavigation}
-            studioBasePath={studioBasePath}
-            sessionId={studioChatSessionId(routeSearch)}
-            types={types}
-            workspaces={workspaces}
-            handoff={readStudioChatHandoffState(routeState)}
-            navigate={(href, options) => {
-              // Acknowledged internal transitions keep drafts intact; work is not abandoned.
-              router.history.push(href, undefined, {
-                ignoreBlocker: options?.preserveWork === true,
-              });
-            }}
-            selectEntityType={selectEntityType}
-            selectWorkspace={selectWorkspace}
-          />
-        </Suspense>
+        {palette}
+        <LazyStudioChatWorkspace
+          pageHost={{
+            places: chatPlaces,
+            visit: new URLSearchParams(routeSearch).get("panel"),
+            perform: performDeclarativeAction,
+            openWorkspaceEntity,
+            openWorkspaceLaunch,
+            projectGrouping: navigationQuery.data?.projectGrouping,
+          }}
+          libraryNavigation={libraryNavigation}
+          apiPath={activeWorkspace.chatApiPath}
+          canSearchEntries={principalRole() !== "public"}
+          noteAudiences={noteAudiences(principalRole(), noPublic("note")).map(
+            ({ value }) => value,
+          )}
+          isAdmin={principalRole() === "admin"}
+          draftStore={chatDraftStore}
+          onNavigationStateChange={setChatNavigation}
+          studioBasePath={studioBasePath}
+          sessionId={studioChatSessionId(routeSearch)}
+          roomId={studioChatRoomId(routeSearch)}
+          roomMessageId={studioChatMessageId(routeSearch)}
+          types={types}
+          workspaces={workspaces}
+          handoff={readStudioChatHandoffState(routeState)}
+          question={
+            pendingAsk && Reflect.get(routeState, "studioAsk") === pendingAsk.id
+              ? pendingAsk.text
+              : readStudioChatQuestionState(routeState)
+          }
+          onQuestionHandled={questionHandled}
+          navigate={(href, options) => {
+            // Acknowledged internal transitions keep drafts intact; work is not abandoned.
+            router.history.push(href, options?.state, {
+              ignoreBlocker: options?.preserveWork === true && !unsavedForm(),
+            });
+          }}
+          selectEntityType={selectEntityType}
+          selectWorkspace={selectWorkspace}
+        />
         {navigationBlocker.status === "blocked" && (
-          <ConfirmDialog
-            mark="↩"
-            title="Leave this conversation?"
-            titleId="chat-navigation-title"
-            cancelLabel="Stay"
-            confirmLabel="Leave"
-            onCancel={() => navigationBlocker.reset()}
-            onConfirm={() => navigationBlocker.proceed()}
-          >
-            <p>
-              Your draft stays in this tab. Leaving stops receiving the
-              response, but does not undo completed actions or background jobs.
-            </p>
-          </ConfirmDialog>
+          <StudioChatLeaveDialog
+            dirtyCanvas={chatNavigation.dirtyCanvas}
+            dirtyForm={!!unsavedForm()}
+            onStay={() => {
+              const field =
+                unsavedForm()?.querySelector<HTMLElement>("[data-last-field]");
+              navigationBlocker.reset();
+              if (field)
+                requestAnimationFrame(() => {
+                  if (
+                    field.isConnected &&
+                    document.activeElement === document.body
+                  )
+                    field.focus();
+                });
+            }}
+            onLeave={() => navigationBlocker.proceed()}
+          />
         )}
       </>
     );
   }
   if (
     activeWorkspaceId
-      ? !workspaceData && !workspaceError
+      ? // Home loads its own data; a workspace waits for its view.
+        activeWorkspaceId !== STUDIO_OVERVIEW_WORKSPACE_ID &&
+        !workspaceData &&
+        !workspaceError
       : entityType && !schema && !visibleLoadError
   ) {
     return <StudioAppStatus message="Loading…" />;
   }
   if (
     !activeGrouping &&
+    routeTarget.kind !== "images" &&
+    routeTarget.kind !== "documents" &&
     !activeWorkspaceId &&
     (!entityType || (!schema && !visibleLoadError))
   ) {
@@ -501,108 +537,172 @@ export function App(): ReactElement {
   }
 
   return (
-    <StudioAppView
-      groupings={{
-        items: groupings,
-        active: activeGrouping?.key ?? groupReturn?.grouping ?? null,
-        onSelect: (key) =>
-          router.history.push(studioGroupingPath(studioBasePath, key)),
-      }}
-      groupReturnLabel={groupReturn?.label}
-      groupingSuggestions={groupingSuggestions}
-      groupingView={
-        activeGrouping ? (
-          <StudioGroupingView
-            basePath={studioBasePath}
-            grouping={activeGrouping}
-            types={types}
-            query={groupQuery}
-            onChange={(next, options) => {
-              const href = `${studioGroupingPath(studioBasePath, activeGrouping.key)}${groupingSearch(next)}`;
-              const stepped =
-                next.value !== groupQuery.value ||
-                next.offset !== groupQuery.offset;
-              router.history[
-                stepped && options?.replace !== true ? "push" : "replace"
-              ](href);
-            }}
-            onOpen={(nextType, id) => {
-              const pathname = studioEntityPath(studioBasePath, nextType, id);
-              pendingOpenState.current = { pathname, save: { kind: "idle" } };
-              router.history.push(pathname, {
-                studioGroupingPath: `${studioGroupingPath(studioBasePath, activeGrouping.key)}${groupingSearch(groupQuery)}`,
-              });
-            }}
-          />
-        ) : null
-      }
-      activeWorkspaceId={activeWorkspaceId}
-      types={types}
-      workspaces={workspaces}
-      workspaceError={workspaceError}
-      readError={visibleLoadError}
-      onRetryRead={retryRead}
-      declarativeWorkspaceData={declarativeWorkspaceData}
-      workspaceQuery={workspaceRequestQuery}
-      entityType={entityType}
-      entities={entities}
-      folders={entityListQuery.data?.folders ?? []}
-      collectionTrail={entityListQuery.data?.trail}
-      collectionPath={
-        collectionType
-          ? studioCollectionPath(studioBasePath, collectionType)
-          : studioBasePath
-      }
-      selectFolder={selectFolder}
-      creationDestination={{
-        data: destinationQuery.data ?? null,
-        pending: destinationQuery.isPending,
-        error: destinationQuery.error,
-      }}
-      entityOffset={entityListOffset}
-      entityLimit={entityCollectionQuery.limit}
-      entityTotal={entityListTotal ?? 0}
-      collectionQuery={entityCollectionQuery}
-      onCollectionQueryChange={(query: StudioCollectionQuery): void => {
-        if (!collectionType) return;
-        router.history.push(
-          `${studioCollectionPath(studioBasePath, collectionType)}${collectionSearch({ ...query, offset: 0 })}`,
-        );
-        window.scrollTo({ top: 0, left: 0 });
-      }}
-      entityListLoading={entityListQuery.isPending}
-      schema={schema}
-      editor={editor}
-      fieldAssistState={fieldAssistState}
-      bodyMode={bodyMode}
-      mobilePane={mobilePane}
-      syncStatus={syncStatus}
-      baselineCommit={baselineCommit}
-      agentTargets={agentTargets}
-      deleting={deleting}
-      hasUnsavedChanges={hasUnsavedChanges}
-      navigationBlocked={navigationBlocker.status === "blocked"}
-      dispatchEditor={dispatchEditor}
-      setFieldAssistState={setFieldAssistState}
-      setBodyMode={setBodyMode}
-      setMobilePane={selectMobilePane}
-      backToList={backToList}
-      selectEntityType={selectEntityType}
-      selectWorkspace={selectWorkspace}
-      changeEntityPage={changeEntityPage}
-      openWorkspaceEntity={openWorkspaceEntity}
-      openWorkspaceLaunch={openWorkspaceLaunch}
-      performPublishingAction={performPublishingAction}
-      performDeclarativeAction={performDeclarativeAction}
-      onWorkspaceQueryChange={changeWorkspaceQuery}
-      startCreate={startCreate}
-      openEntity={(id, type) => openEntity(id, undefined, type)}
-      runFieldAssist={runFieldAssist}
-      applyFieldAssist={applyFieldAssist}
-      save={save}
-      remove={remove}
-      onNavigationReset={() => navigationBlocker.reset?.()}
-      onNavigationProceed={() => navigationBlocker.proceed?.()}
-    />
+    <NoteDraftContext.Provider value={notes}>
+      {palette}
+      <StudioAppView
+        {...libraryNavigation}
+        mediaView={
+          routeTarget.kind === "images" || routeTarget.kind === "documents" ? (
+            <StudioMediaPage
+              kind={routeTarget.kind}
+              history={router.history}
+              studioBasePath={studioBasePath}
+              routeSearch={routeSearch}
+            />
+          ) : null
+        }
+        homeView={
+          activeWorkspaceId === STUDIO_OVERVIEW_WORKSPACE_ID ? (
+            <StudioHomeView
+              role={principalRole()}
+              types={types}
+              noPublicNotes={noPublic("note")}
+              chatApiPath={chatWorkspace?.chatApiPath}
+              onNavigate={(href) => router.history.push(href)}
+              onAsk={askInChat}
+            />
+          ) : null
+        }
+        groupReturnLabel={groupReturn?.label}
+        groupingSuggestions={groupingSuggestions}
+        groupingView={
+          activeGrouping ? (
+            <StudioGroupingPage
+              grouping={activeGrouping}
+              query={groupQuery}
+              types={types}
+              history={router.history}
+              studioBasePath={studioBasePath}
+              pendingOpenState={pendingOpenState}
+            />
+          ) : null
+        }
+        activeWorkspaceId={activeWorkspaceId}
+        types={types}
+        workspaces={workspaces}
+        workspaceError={workspaceError}
+        readError={visibleLoadError}
+        onRetryRead={retryRead}
+        declarativeWorkspaceData={declarativeWorkspaceData}
+        workspaceQuery={workspaceRequestQuery}
+        pageVersion={
+          workspaceQuery.isError ? undefined : workspaceQuery.data?.pageVersion
+        }
+        workspaceProject={
+          workspaceQuery.isError ? undefined : workspaceQuery.data?.project
+        }
+        entityType={entityType}
+        entities={entities}
+        refineNotice={refineOutcome.notice}
+        onRefineConfirmed={refineOutcome.confirmed}
+        folders={entityListQuery.data?.folders ?? []}
+        collectionTrail={entityListQuery.data?.trail}
+        pageTexts={entityListQuery.data?.pageTexts}
+        projectGrouping={navigationQuery.data?.projectGrouping}
+        libraryProject={
+          entityListQuery.isError ? undefined : entityListQuery.data?.project
+        }
+        collectionPath={
+          collectionType
+            ? studioCollectionPath(studioBasePath, collectionType)
+            : studioBasePath
+        }
+        selectFolder={selectFolder}
+        creationDestination={{
+          data: destinationQuery.data ?? null,
+          pending: destinationQuery.isPending,
+          error: destinationQuery.error,
+        }}
+        entityOffset={entityListOffset}
+        entityLimit={entityCollectionQuery.limit}
+        entityTotal={entityListTotal ?? 0}
+        collectionQuery={entityCollectionQuery}
+        onCollectionQueryChange={(query: StudioCollectionQuery): void => {
+          if (!collectionType) return;
+          router.history.push(
+            `${studioCollectionPath(studioBasePath, collectionType)}${collectionSearch({ ...query, offset: 0 })}`,
+          );
+          window.scrollTo({ top: 0, left: 0 });
+        }}
+        entityListLoading={entityListQuery.isPending}
+        schema={schema}
+        editor={editor}
+        fieldAssistState={fieldAssistState}
+        bodyMode={bodyMode}
+        mobilePane={mobilePane}
+        syncStatus={syncStatus}
+        baselineCommit={baselineCommit}
+        agentTargets={agentTargets}
+        comments={comments}
+        ask={
+          askChatPath
+            ? {
+                chatApiPath: askChatPath,
+                draftStore: chatDraftStore,
+                open: askOpen,
+                setOpen: setAskOpen,
+                setBeside,
+                selection: askSelection,
+                setSelection: setAskSelection,
+                ...(askRoomId && { roomId: askRoomId }),
+                openInChat: (roomId): void =>
+                  router.history.push(studioRoomPath(roomId)),
+                ...(canMakeNotes && {
+                  makeNote: (note): void =>
+                    router.history.push(
+                      studioCreatePath(studioBasePath, "note"),
+                      createStudioCreatePrefillState(note),
+                    ),
+                }),
+              }
+            : undefined
+        }
+        deleting={deleting}
+        hasUnsavedChanges={hasUnsavedChanges}
+        navigationBlocked={navigationBlocker.status === "blocked"}
+        dispatchEditor={dispatchEditor}
+        setFieldAssistState={setFieldAssistState}
+        setBodyMode={setBodyMode}
+        setMobilePane={selectMobilePane}
+        backToList={backToList}
+        selectEntityType={selectEntityType}
+        selectWorkspace={selectWorkspace}
+        changeEntityPage={changeEntityPage}
+        openWorkspaceEntity={(type, id, threadId) => {
+          requestComment(type, id, threadId);
+          openWorkspaceEntity(type, id, threadId);
+        }}
+        openWorkspaceLaunch={openWorkspaceLaunch}
+        performLifecycleStep={performLifecycleStep}
+        performDeclarativeAction={performDeclarativeAction}
+        onWorkspaceQueryChange={changeWorkspaceQuery}
+        startCreate={startCreate}
+        openEntity={(id, type) => openEntity(id, undefined, type)}
+        runFieldAssist={runFieldAssist}
+        applyFieldAssist={applyFieldAssist}
+        save={save}
+        remove={remove}
+        onNavigationReset={() => {
+          const field =
+            unsavedForm()?.querySelector<HTMLElement>("[data-last-field]") ??
+            (hasUnsavedChanges &&
+              document.querySelector<HTMLElement>(
+                "[data-studio-editor] [data-last-field]",
+              ));
+          navigationBlocker.reset?.();
+          if (field)
+            requestAnimationFrame(() => {
+              if (field.isConnected && document.activeElement === document.body)
+                field.focus();
+            });
+        }}
+        draftRecovery={draftRecovery}
+        onNavigationProceed={() => {
+          // Discarding the edits to leave discards their kept copy too.
+          if (hasUnsavedChanges) draftRecovery.forget();
+          navigationBlocker.proceed?.();
+        }}
+      />
+    </NoteDraftContext.Provider>
   );
 }

@@ -5,10 +5,10 @@ import * as stylex from "@stylexjs/stylex";
 type NavigationStyle =
   | "shellCollapsed"
   | "navigationCollapsed"
-  | "navigationDirect"
+  | "section"
   | "collapsedLabel"
   | "collapsedLink"
-  | "collapsedTitle"
+  | "toggleHost"
   | "collapseButton"
   | "mobileSummary"
   | "mobileGroupName"
@@ -24,10 +24,13 @@ type NavigationStyle =
   | "rail"
   | "navigation"
   | "areaRail"
-  | "areaTitle"
   | "areaLink"
   | "areaLabel"
   | "areaActive"
+  | "areaOpen"
+  | "disclosure"
+  | "disclosureOpen"
+  | "attentionDot"
   | "ordinal"
   | "ordinalActive"
   | "leaf"
@@ -39,8 +42,11 @@ type NavigationStyle =
   | "leafLabel"
   | "list"
   | "leafLink"
+  | "leafLone"
+  | "leafText"
   | "leafActive"
   | "count"
+  | "countActive"
   | "singleton"
   | "mobileHost"
   | "browse"
@@ -59,9 +65,10 @@ export const navigationStyles: Record<NavigationStyle, stylex.StyleXStyles> =
   stylex.create({
     shell: {
       gridTemplateColumns: {
-        default: "344px minmax(0, 1fr)",
-        ':has(> aside > [data-leaf-open="false"])': {
-          default: "124px minmax(0, 1fr)",
+        default: "232px minmax(0, 1fr)",
+        // Folded, by preference or while an entry is open.
+        ':has(> aside > [data-collapsed="true"])': {
+          default: "68px minmax(0, 1fr)",
           "@media (max-width: 900px)": "minmax(0, 1fr)",
         },
       },
@@ -71,30 +78,40 @@ export const navigationStyles: Record<NavigationStyle, stylex.StyleXStyles> =
       gridTemplateColumns: "68px minmax(0, 1fr)",
       "@media (max-width: 900px)": { gridTemplateColumns: "minmax(0, 1fr)" },
     },
-    navigationDirect: { gridTemplateColumns: "124px" },
-    navigationCollapsed: { gridTemplateColumns: "68px" },
+    navigationCollapsed: { paddingInline: "10px" },
+    // A section: its heading, and under it what it holds while open.
+    section: { display: "grid", gap: "2px" },
     collapsedLabel: { display: "none" },
     collapsedLink: {
       gridTemplateColumns: "1fr",
       justifyItems: "center",
       paddingInline: "4px",
     },
-    collapsedTitle: { justifyContent: "center", paddingInline: 0 },
+    // Borrow the gap beside the brand, not a row above Home.
+    toggleHost: {
+      display: { default: "flex", "@media (max-width: 900px)": "none" },
+      marginInlineStart: "-16px",
+      marginInlineEnd: "-5px",
+    },
     collapseButton: {
-      width: "28px",
-      minHeight: "28px",
+      display: "grid",
+      placeItems: "center",
+      width: "44px",
+      height: "44px",
       padding: 0,
-      borderWidth: "1px",
-      borderStyle: "solid",
-      borderColor: "var(--console-rule-strong)",
-      borderRadius: "6px",
+      borderWidth: 0,
+      borderRadius: "8px",
       backgroundColor: "transparent",
-      color: "var(--console-text-dim)",
+      color: "var(--console-text-muted)",
       cursor: "pointer",
-      fontFamily: "var(--console-mono)",
-      fontSize: "11px",
+      ":hover": {
+        backgroundColor: "var(--console-card-soft)",
+        color: "var(--console-text)",
+      },
       ":focus-visible": {
-        outline: "2px solid var(--console-accent)",
+        outlineWidth: 2,
+        outlineStyle: "solid",
+        outlineColor: "var(--console-accent)",
         outlineOffset: "-2px",
       },
     },
@@ -111,7 +128,9 @@ export const navigationStyles: Record<NavigationStyle, stylex.StyleXStyles> =
       "::-webkit-details-marker": { display: "none" },
       ":hover": { backgroundColor: "var(--console-card)" },
       ":focus-visible": {
-        outline: "2px solid var(--console-accent)",
+        outlineWidth: 2,
+        outlineStyle: "solid",
+        outlineColor: "var(--console-accent)",
         outlineOffset: "-2px",
       },
     },
@@ -178,12 +197,15 @@ export const navigationStyles: Record<NavigationStyle, stylex.StyleXStyles> =
     // Attention takes the accent; a tally stays quiet. Same slot, two meanings.
     mobileAttention: {
       marginLeft: "auto",
-      color: "var(--console-accent)",
+      color: "var(--console-accent-text)",
       fontFamily: "var(--console-mono)",
       fontSize: "11px",
       fontWeight: 650,
     },
     rail: {
+      "@media (max-height: 520px)": {
+        ":is([data-chat-keyboard] *)": { display: "none" },
+      },
       minWidth: 0,
       minHeight: 0,
       overflow: "hidden",
@@ -194,12 +216,19 @@ export const navigationStyles: Record<NavigationStyle, stylex.StyleXStyles> =
       backgroundColor: "var(--console-card-soft)",
       "@media (max-width: 900px)": { display: "none" },
     },
+    // One sidebar: the sections, each with its destinations beneath it.
     navigation: {
-      display: "grid",
-      gridTemplateColumns: "124px minmax(0, 220px)",
+      display: "flex",
+      flexDirection: "column",
+      gap: "4px",
       width: "100%",
       height: "100%",
       minHeight: 0,
+      padding: "14px 10px",
+      borderRightWidth: "1px",
+      borderRightStyle: "solid",
+      borderRightColor: "var(--console-rule-strong)",
+      backgroundColor: "var(--console-card-soft)",
       "@media (max-width: 900px)": { display: "none" },
     },
     areaRail: {
@@ -213,21 +242,13 @@ export const navigationStyles: Record<NavigationStyle, stylex.StyleXStyles> =
       borderRightColor: "var(--console-rule-strong)",
       backgroundColor: "var(--console-card-soft)",
     },
-    areaTitle: {
-      display: "flex",
-      alignItems: "center",
-      justifyContent: "space-between",
-      gap: "4px",
-      padding: "7px 0 18px 9px",
-      color: "var(--console-text-muted)",
-    },
     areaLink: {
       position: "relative",
       display: "grid",
-      gridTemplateColumns: "22px minmax(0, 1fr)",
+      gridTemplateColumns: "22px minmax(0, 1fr) 14px",
       alignItems: "center",
       gap: "6px",
-      minHeight: "42px",
+      minHeight: "38px",
       padding: "0 8px",
       borderWidth: "1px",
       borderStyle: "solid",
@@ -237,39 +258,68 @@ export const navigationStyles: Record<NavigationStyle, stylex.StyleXStyles> =
       color: "var(--console-text-dim)",
       cursor: "pointer",
       fontFamily: "var(--console-ui)",
-      fontSize: "11px",
+      fontSize: "13px",
       textAlign: "left",
       ":hover": {
         borderColor: "var(--console-rule)",
-        color: "var(--console-text)",
+        color: "var(--studio-current-ink, var(--console-text))",
       },
       ":disabled": { cursor: "default", opacity: 0.38 },
       ":focus-visible": {
-        outline: "2px solid var(--console-accent)",
-        outlineOffset: "-3px",
+        outlineWidth: 2,
+        outlineStyle: "solid",
+        outlineColor: "var(--studio-current-ink, var(--console-accent))",
+        outlineOffset: "-2px",
       },
+    },
+    areaOpen: {
+      borderColor: "var(--console-rule)",
+      backgroundColor: "var(--studio-current-field, var(--console-card))",
+      color: "var(--console-text)",
+    },
+    disclosure: {
+      fill: "none",
+      stroke: "currentColor",
+      strokeWidth: 1.5,
+      strokeLinecap: "round",
+      strokeLinejoin: "round",
+      opacity: 0.7,
+    },
+    disclosureOpen: { transform: "rotate(90deg)" },
+    attentionDot: {
+      position: "absolute",
+      top: 5,
+      insetInlineEnd: 5,
+      width: 6,
+      height: 6,
+      borderRadius: "50%",
+      backgroundColor: "var(--console-accent)",
     },
     areaActive: {
       borderColor: "var(--console-rule-strong)",
-      backgroundColor: "var(--console-card)",
-      color: "var(--console-text)",
+      backgroundColor: "var(--studio-selected, var(--console-card))",
+      color: "var(--studio-on-selected, var(--console-text))",
     },
     ordinal: {
-      color: "var(--console-text-muted)",
+      color: "var(--studio-current-ink, var(--console-text-muted))",
       fontFamily: "var(--console-mono)",
       fontSize: "9px",
       fontStyle: "normal",
       fontWeight: 600,
     },
-    ordinalActive: { color: "var(--console-accent)" },
+    ordinalActive: {
+      color: "var(--studio-current-ink, var(--console-accent-text))",
+    },
 
+    // The open section's destinations, set in under its heading.
     leaf: {
       display: "grid",
       minWidth: 0,
-      minHeight: 0,
-      gridTemplateRows: "auto minmax(0, 1fr)",
-      backgroundColor:
-        "color-mix(in srgb, var(--console-card-soft) 62%, var(--console-frame))",
+      margin: "2px 0 8px 19px",
+      paddingLeft: "6px",
+      borderLeftWidth: "1px",
+      borderLeftStyle: "solid",
+      borderLeftColor: "var(--console-rule)",
     },
     leafHead: {
       padding: "22px 18px 16px",
@@ -288,14 +338,17 @@ export const navigationStyles: Record<NavigationStyle, stylex.StyleXStyles> =
       lineHeight: 1.45,
     },
     leafScroll: {
+      display: "grid",
+      alignContent: "start",
+      gap: "2px",
+      flex: 1,
       minHeight: 0,
       overflowY: "auto",
       overscrollBehavior: "contain",
-      padding: "10px 0 24px",
     },
-    leafGroup: { padding: "0 0 10px" },
+    leafGroup: { padding: "0 0 6px" },
     leafLabel: {
-      padding: "10px 18px 6px",
+      padding: "8px 10px 4px",
       color: "var(--console-text-muted)",
     },
     list: { listStyle: "none", margin: 0, padding: 0 },
@@ -304,8 +357,8 @@ export const navigationStyles: Record<NavigationStyle, stylex.StyleXStyles> =
       alignItems: "baseline",
       gap: "8px",
       width: "100%",
-      minHeight: "37px",
-      padding: "8px 18px",
+      minHeight: "32px",
+      padding: "6px 10px",
       borderWidth: 0,
       borderLeftWidth: "2px",
       borderStyle: "solid",
@@ -314,38 +367,54 @@ export const navigationStyles: Record<NavigationStyle, stylex.StyleXStyles> =
       color: "var(--console-text-dim)",
       fontFamily: "var(--console-ui)",
       fontSize: "12px",
+      lineHeight: "normal",
       textAlign: "left",
+      textDecoration: "none",
       cursor: "pointer",
       ":hover": {
-        backgroundColor: "var(--console-card)",
-        color: "var(--console-text)",
+        backgroundColor: "var(--studio-current-field, var(--console-card))",
+        color: "var(--studio-current-ink, var(--console-text))",
       },
       ":focus-visible": {
-        outline: "2px solid var(--console-accent)",
-        outlineOffset: "-3px",
+        outlineWidth: 2,
+        outlineStyle: "solid",
+        outlineColor: "var(--studio-current-ink, var(--console-accent))",
+        outlineOffset: "-2px",
       },
     },
-    leafActive: {
-      borderLeftColor: "var(--console-accent)",
-      backgroundColor: "var(--console-card)",
+    // Reads as the group headings it stands among.
+    leafLone: {
+      minHeight: "34px",
+      padding: "6px",
       color: "var(--console-text)",
+      fontSize: "13px",
       fontWeight: 600,
     },
+    leafText: { minWidth: 0, overflowWrap: "anywhere" },
+    leafActive: {
+      borderLeftColor: "var(--console-accent)",
+      backgroundColor: "var(--studio-selected, var(--console-card))",
+      color: "var(--studio-on-selected, var(--console-text))",
+      fontWeight: 600,
+    },
+    countActive: { color: "inherit" },
     count: {
+      flexShrink: 0,
       marginLeft: "auto",
       color:
-        "color-mix(in srgb, var(--console-text-muted) 70%, var(--console-text))",
+        "var(--studio-current-ink, color-mix(in srgb, var(--console-text-muted) 70%, var(--console-text)))",
       fontFamily: "var(--console-mono)",
       fontSize: "9px",
     },
     singleton: { color: "var(--console-text-muted)", letterSpacing: "0" },
 
+    // The tab bar is fixed to the screen, so its host takes no header cell.
     mobileHost: {
-      display: "none",
-      minWidth: 0,
-      "@media (max-width: 900px)": { display: "block" },
+      display: { default: "none", "@media (max-width: 900px)": "contents" },
     },
-    areaFoot: { marginTop: "auto" },
+    // A grid, like the area list, so the Commands control spans the rail and
+    // its glyph centers with the area marks when collapsed.
+    areaFoot: { display: "grid", marginTop: "auto" },
     areaLabel: {
       display: "flex",
       minWidth: 0,
@@ -364,7 +433,9 @@ export const navigationStyles: Record<NavigationStyle, stylex.StyleXStyles> =
       cursor: "pointer",
       "@media (max-width: 900px)": { display: "inline-flex" },
       ":focus-visible": {
-        outline: "2px solid var(--console-accent)",
+        outlineWidth: 2,
+        outlineStyle: "solid",
+        outlineColor: "var(--console-accent)",
         outlineOffset: "-2px",
       },
     },
@@ -425,7 +496,11 @@ export const navigationStyles: Record<NavigationStyle, stylex.StyleXStyles> =
       cursor: "pointer",
       fontSize: "15px",
       ":hover": { color: "var(--console-text)" },
-      ":focus-visible": { outline: "2px solid var(--console-accent)" },
+      ":focus-visible": {
+        outlineWidth: 2,
+        outlineStyle: "solid",
+        outlineColor: "var(--console-accent)",
+      },
     },
     mobileGroup: { marginBottom: "16px", scrollMarginTop: "12px" },
     mobileLink: {
@@ -442,13 +517,17 @@ export const navigationStyles: Record<NavigationStyle, stylex.StyleXStyles> =
       cursor: "pointer",
       fontFamily: "var(--console-ui)",
       fontSize: "16px",
+      lineHeight: "normal",
       textAlign: "left",
+      textDecoration: "none",
       ":hover": {
         backgroundColor: "var(--console-accent-soft)",
         color: "var(--console-text)",
       },
       ":focus-visible": {
-        outline: "2px solid var(--console-accent)",
+        outlineWidth: 2,
+        outlineStyle: "solid",
+        outlineColor: "var(--console-accent)",
         outlineOffset: "-2px",
       },
     },

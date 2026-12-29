@@ -9,8 +9,11 @@ import {
   type InboxItemDetail,
   type InboxSource,
 } from "../src/inbox-registry";
-import { ServicePlugin } from "../src/service/service-plugin";
-import type { ServicePluginContext } from "../src/service/context";
+import {
+  defineServicePlugin,
+  instantiatePluginPackageDefinition,
+  serviceRuntime,
+} from "../src";
 import { createPluginHarness } from "../src/test/harness";
 
 function sourceItem(sourceId: string): InboxItem {
@@ -353,7 +356,7 @@ describe("InboxRegistry", () => {
     invalidItemRegistry.finalize();
     const invalidSource = invalidItemRegistry.getSource("invalid-mail");
     if (!invalidSource) throw new Error("Expected invalid mail source");
-    expect(invalidSource.list()).rejects.toThrow();
+    await expect(invalidSource.list()).rejects.toThrow();
   });
 
   it("rejects duplicate sources deterministically at finalization", () => {
@@ -423,31 +426,56 @@ describe("InboxRegistry", () => {
     );
   });
 
-  it("exposes plugin-scoped source registration to service plugins", async () => {
-    class InboxSourcePlugin extends ServicePlugin<
-      Record<string, never>,
-      Record<string, never>
-    > {
-      constructor() {
-        super(
-          "inbox-source-test",
-          { name: "inbox-source-test", version: "1.0.0" },
-          {},
-          z.strictObject({}),
-        );
-      }
+  it("refuses a non-admin before the source reads or acts", async () => {
+    const registry = new InboxRegistry();
+    let reached = 0;
+    registry.registerSource(
+      "mail-plugin",
+      source("mail-items", {
+        onAct: async () => {
+          reached += 1;
+        },
+        onDetail: async () => {
+          reached += 1;
+          return { kind: "plain", text: "Private source", truncated: false };
+        },
+      }),
+    );
+    registry.finalize();
+    const registered = registry.getSource("mail-items");
+    if (!registered?.resolveDetail) throw new Error("No source detail");
 
-      protected override async onRegister(
-        context: ServicePluginContext,
-      ): Promise<void> {
-        context.inbox.registerSource(source("synthetic"));
-      }
+    for (const permissionLevel of ["trusted", "public"] as const) {
+      await expect(
+        registered.resolveDetail(
+          "mail-items-1",
+          { permissionLevel },
+          new AbortController().signal,
+        ),
+      ).rejects.toThrow("Source mail-items requires admin permission");
+      await expect(
+        registered.act("mail-items-1", "dismiss", { permissionLevel }),
+      ).rejects.toThrow("Source mail-items requires admin permission");
     }
+    expect(reached).toBe(0);
+  });
 
-    const harness = createPluginHarness<InboxSourcePlugin>({
-      logContext: "inbox-source-test",
-    });
-    await harness.installPlugin(new InboxSourcePlugin());
+  it("exposes plugin-scoped source registration to services", async () => {
+    const [plugin] = instantiatePluginPackageDefinition(
+      defineServicePlugin({
+        id: "inbox-source-test",
+        config: z.strictObject({}),
+        setup: (context) => {
+          serviceRuntime(context).inboxSource(source("synthetic"));
+          return {};
+        },
+      }),
+      {},
+      { name: "@fixture/inbox-source-test", version: "1.0.0" },
+    );
+    if (!plugin) throw new Error("No inbox source service");
+    const harness = createPluginHarness({ logContext: "inbox-source-test" });
+    await harness.installPlugin(plugin);
     await harness.finalizeRegistration();
 
     expect(

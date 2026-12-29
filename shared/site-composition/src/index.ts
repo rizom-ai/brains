@@ -1,45 +1,61 @@
-export type { SiteCompositionPlugin } from "./plugin";
 export {
   entityDisplaySchema,
-  GetRoutePayloadSchema,
-  ListRoutesPayloadSchema,
+  languagePath,
+  languageTagSchema,
+  routeTranslationSchema,
+  siteLayoutCopySchema,
+  type SiteLayoutCopy,
   NavigationItemSchema,
   NavigationMetadataSchema,
   NavigationSlots,
   RegisterRoutesPayloadSchema,
   RouteDefinitionSchema,
   SectionDefinitionSchema,
-  UnregisterRoutesPayloadSchema,
+  siteBuilderRouteRegisterContract,
+  siteBuilderRoutesContract,
+  siteBuilderPagesContract,
+  siteBuilderPagesRequestSchema,
+  siteBuilderPagesResponseSchema,
+  siteBuilderRoutesRequestSchema,
+  siteBuilderRoutesResponseSchema,
 } from "./routes";
+export {
+  siteBuilderSlotsContract,
+  siteBuilderSlotsRequestSchema,
+  siteBuilderSlotsResponseSchema,
+  siteSlotContributionSchema,
+  type SiteSlotContribution,
+  type SiteSlotRender,
+} from "./slots";
 export type {
   EntityDisplayEntry,
-  GetRoutePayload,
-  GetRouteResponse,
-  ListRoutesPayload,
-  ListRoutesResponse,
   NavigationItem,
   NavigationMetadata,
   NavigationSlot,
   RegisterRoutesPayload,
   RouteDefinition,
   RouteDefinitionInput,
-  RouteOperationResponse,
   SectionDefinition,
-  UnregisterRoutesPayload,
+  RouteTranslation,
+  SiteAlternate,
 } from "./routes";
 export {
-  SITE_METADATA_GET_CHANNEL,
+  siteMetadataContract,
+  siteMetadataRequestSchema,
+  siteMetadataUpdatedChannel,
   SITE_METADATA_UPDATED_CHANNEL,
   siteLayoutInfoSchema,
   siteMetadataCTASchema,
   siteMetadataSchema,
   siteMetadataSectionSchema,
+  siteMetadataTranslationSchema,
 } from "./metadata";
 export type {
   SiteLayoutInfo,
   SiteMetadata,
   SiteMetadataCTA,
   SiteMetadataInput,
+  SiteMetadataTranslation,
 } from "./metadata";
 export {
   createSiteContentTemplate,
@@ -56,13 +72,15 @@ export type {
   SiteContentSectionDefinition,
   SiteContentStringFieldDefinition,
 } from "./content-definitions";
+export { attachSiteRuntime, siteRuntimeOf } from "./site-runtime";
 export {
   sectionToTemplate,
   sectionGroupToTemplates,
+  type SectionTemplateOptions,
 } from "./section-templates";
 export {
   fetchSiteInfo,
-  parseSiteInfoContent,
+  siteInfoFromRecord,
   siteInfoBodySchema,
   siteInfoCTASchema,
 } from "./site-info";
@@ -74,7 +92,15 @@ export type {
   SiteInfoEntityReader,
 } from "./site-info";
 export { derivePreviewDomain, type PreviewDomainOptions } from "./domain";
-export { EntityUrlGenerator } from "./entity-url-generator";
+export { EntityUrlGenerator, entityPageUrl } from "./entity-url-generator";
 export type { EntityDisplayMap } from "./entity-url-generator";
-export { extendSite, sitePackageSchema, themeCssSchema } from "./package";
+export {
+  extendSite,
+  guestLinkReplacementsSchema,
+  sitePackageSchema,
+  themeCssSchema,
+} from "./package";
+export { PageLanguageContext } from "./page-language";
 export type { SitePackage, SitePackageOverrides } from "./package";
+export { feedItemSchema, renderRssFeed } from "./feed";
+export type { FeedChannel, FeedItem, ValidFeedItem } from "./feed";

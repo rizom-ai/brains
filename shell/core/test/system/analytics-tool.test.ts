@@ -3,9 +3,12 @@ import { createSystemTools } from "../../src/system/tools";
 import { createMockSystemServices } from "./mock-services";
 import type { BaseEntity } from "@brains/entity-service";
 import type { Tool, ToolContext } from "@brains/mcp-service";
-import { toolResponseSchema } from "@brains/mcp-service";
+import { MCPService, toolResponseSchema } from "@brains/mcp-service";
+import { createMockMessageBus } from "@brains/messaging-service/test";
+import { createSilentLogger } from "@brains/test-utils";
 import {
   defineAnalyticsReport,
+  defineRead,
   type AnalyticsReportDefinition,
 } from "@brains/plugins";
 import { z } from "@brains/utils/zod";
@@ -326,6 +329,44 @@ describe("system_analytics tool", () => {
       });
     }
 
+    it("checks required report fields without running transforms or supplying defaults", async () => {
+      const seen: number[] = [];
+      services.analytics.register(rangeReport(seen));
+      services.analytics.register({
+        type: "by-slug",
+        operation: {
+          definition: defineRead({
+            name: "count",
+            description: "Count by slug",
+            input: z.object({
+              slug: z.string().transform((value) => `slug:${value}`),
+            }),
+            output: z.object({}),
+            permission: "admin",
+          }),
+          run: async () => ({}),
+        },
+      });
+      const variant = findTool(
+        createSystemTools(services),
+        "system_analytics",
+      ).agentVariant;
+      expect(variant?.("trusted")).toBeUndefined();
+      const agent = variant?.("admin");
+      if (!agent?.modelInput) throw new Error("Missing model input");
+      const input = z.strictObject(agent.modelInput.inputSchema());
+      const bySlug = { type: "by-slug", params: { slug: "notes" } };
+      expect(input.parse({ report: bySlug })).toEqual({ report: bySlug });
+      expect(
+        input.safeParse({ report: { type: "by-slug", params: {} } }).success,
+      ).toBe(false);
+      const range = { type: "custom-range", params: {} };
+      const call = agent.modelInput.toToolInput(input.parse({ report: range }));
+      expect(call).toEqual(range);
+      await agent.handler(call, toolContext);
+      expect(seen).toEqual([7]);
+    });
+
     it("runs a plugin's report with its typed params", async () => {
       const seen: number[] = [];
       services.analytics.register(rangeReport(seen));
@@ -380,12 +421,29 @@ describe("system_analytics tool", () => {
       expect(analyticsTool.description).toContain("custom-range");
     });
 
+    it("describes each report once, in the tool description", () => {
+      services.analytics.register(rangeReport([]));
+      const analyticsTool = findTool(
+        createSystemTools(services),
+        "system_analytics",
+      );
+
+      const schema = JSON.stringify(
+        z.toJSONSchema(z.object(analyticsTool.inputSchema)),
+      );
+      expect(analyticsTool.description).toContain(
+        "custom-range (A plugin report over a number of days.)",
+      );
+      expect(schema).toContain('"Params for custom-range"');
+      expect(schema).not.toContain("A plugin report over a number of days.");
+    });
+
     it("keeps a report above the caller's level from them", async () => {
       services.analytics.register(
         defineAnalyticsReport({
           type: "operational",
           description: "Operational numbers for the owner.",
-          params: z.object({}),
+          params: z.object({ privateFilter: z.string().optional() }),
           minVisibility: "admin",
           handler: async () => ({ secret: 1 }),
         }),
@@ -395,6 +453,40 @@ describe("system_analytics tool", () => {
         "system_analytics",
       );
 
+      const registry = MCPService.createFresh(
+        createMockMessageBus(),
+        createSilentLogger(),
+      );
+      registry.registerTool("system", analyticsTool);
+      expect(
+        registry.listAgentToolsForPermissionLevel("admin")[0]?.tool
+          .agentSpecialty,
+      ).toContain("operational");
+      for (const level of ["public", "trusted"] as const) {
+        const offered = registry.listAgentToolsForPermissionLevel(level);
+        expect(offered).toHaveLength(1);
+        expect(offered[0]?.tool.agentSpecialty).toBeUndefined();
+        const shape = analyticsTool.inputSchemaFor?.(level);
+        if (!shape) throw new Error("Missing public analytics reports");
+        const schema = JSON.stringify(z.toJSONSchema(z.object(shape)));
+        expect(schema).toContain("overview");
+        expect(schema).not.toContain("operational");
+        expect(schema).not.toContain("privateFilter");
+        expect(analyticsTool.descriptionFor?.(level)).not.toContain(
+          "Operational numbers",
+        );
+        const unknown = expectError(
+          await analyticsTool.handler(
+            { type: "absent" },
+            { ...toolContext, userPermissionLevel: level },
+          ),
+        );
+        expect(unknown).not.toContain("operational");
+      }
+      expect(analyticsTool.agentSpecialty).toContain("operational");
+      expect(analyticsTool.descriptionFor?.("admin")).toContain(
+        "Operational numbers",
+      );
       const error = expectError(
         await analyticsTool.handler(
           { type: "operational" },
@@ -495,6 +587,10 @@ describe("system_analytics tool", () => {
   describe("tool metadata", () => {
     it("should have correct name", () => {
       expect(tool.name).toBe("system_analytics");
+    });
+
+    it("keeps the basic reports immediately callable", () => {
+      expect(tool.agentSpecialty).toBeUndefined();
     });
 
     it("should be publicly visible", () => {

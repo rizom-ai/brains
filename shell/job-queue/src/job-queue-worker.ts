@@ -1,17 +1,16 @@
-import { getErrorMessage, toError } from "@brains/utils/error";
+import { getErrorMessage } from "@brains/utils/error";
 import { createId } from "@brains/utils/id";
 import type { Logger } from "@brains/utils/logger";
 import type { IJobProgressMonitor } from "@brains/utils/progress";
-import { HandlerFailureSchema, type JobResult } from "./schemas";
 import {
   DEFAULT_WORKER_SESSION_TIMEOUT_MS,
+  DEFAULT_WORKER_SHUTDOWN_DRAIN_MS,
   type IJobQueueService,
-  type JobHandler,
   type JobInfo,
+  type JobLane,
   type JobQueueWorkerConfig,
   type JobQueueWorkerStats,
 } from "./types";
-import { JOB_STATUS } from "./schemas";
 import {
   Effect,
   Exit,
@@ -24,24 +23,15 @@ import {
 import type { Clock } from "@brains/utils/effect";
 import { OperationContext } from "@brains/operation-context";
 import {
-  createRenewableDeadline,
-  renewOnAdvance,
-  type RenewableDeadline,
-} from "./progress-deadline";
-
-/**
- * Anything that can force its own ambient async context to empty for the
- * duration of a callback. Jobs are dispatched as Effect fibers, which have
- * no relationship to Node's AsyncLocalStorage tracking, so a job handler's
- * ambient context (e.g. entity-service's projection-batch scope) can appear
- * to carry over from an unrelated, previously-processed job. The worker
- * resets every registered scope before running each job so that can't
- * happen; see ProjectionBatchCoordinator.runFreshBatchScope for the concrete
- * case this exists for.
- */
-export interface ResettableAmbientScope {
-  runFreshBatchScope<T>(fn: () => T): T;
-}
+  JobAttemptRunner,
+  WorkerShutdownError,
+  type ResettableAmbientScope,
+} from "./job-attempt-runner";
+import {
+  raceOutcome,
+  startHeartbeatLoop,
+  type OperationOutcome,
+} from "./worker-timers";
 
 export interface JobQueueWorkerRuntimeOptions {
   /** Internal clock boundary used for deterministic polling tests. */
@@ -52,15 +42,8 @@ export interface JobQueueWorkerRuntimeOptions {
   projectionBatchScope?: ResettableAmbientScope;
 }
 
-class JobDeadlineExceededError extends Error {
-  constructor(jobType: string, timeoutMs: number) {
-    super(`Job ${jobType} exceeded its ${timeoutMs}ms execution deadline`);
-    this.name = "JobDeadlineExceededError";
-  }
-}
-
-type OperationOutcome<T> =
-  { kind: "success"; value: T } | { kind: "failure"; error: unknown };
+/** How long interrupted jobs get to settle before the worker stops anyway. */
+const SHUTDOWN_INTERRUPT_GRACE_MS = 1_000;
 
 type WorkerTransitionKind = "start" | "stop";
 
@@ -70,6 +53,13 @@ interface WorkerTransition {
   promise: Promise<void>;
   resolve: () => void;
   reject: (error: unknown) => void;
+}
+
+/** A lane with free slots: the shared slots (no lane), or one type's own. */
+interface FreeLane {
+  readonly key: string | null;
+  readonly lane?: JobLane;
+  readonly free: number;
 }
 
 /**
@@ -83,7 +73,11 @@ export class JobQueueWorker {
   private config: Required<JobQueueWorkerConfig>;
   private isRunning: boolean = false;
   private shouldStop: boolean = false;
-  private activeJobs: Set<string> = new Set();
+  /** Each running job and the lane it runs in: null for the shared slots,
+   * else the type whose own slots it fills. */
+  private activeJobs: Map<string, string | null> = new Map();
+  /** Each running job's cancellation, for interrupting it at shutdown. */
+  private readonly jobControllers = new Map<string, AbortController>();
   private stats: JobQueueWorkerStats;
   private startTime: number = 0;
   private pollFiber: Fiber.Fiber<void, never> | null = null;
@@ -97,6 +91,7 @@ export class JobQueueWorker {
   private readonly projectionBatchScope: ResettableAmbientScope | undefined;
   private workerSessionId: string | null = null;
   private workerHeartbeatStop: (() => Promise<void>) | null = null;
+  private readonly attempts: JobAttemptRunner;
 
   public static createFresh(
     jobQueueService: IJobQueueService,
@@ -152,8 +147,20 @@ export class JobQueueWorker {
       workerHeartbeatIntervalMs: config?.workerHeartbeatIntervalMs ?? 5_000,
       workerSessionTimeoutMs:
         config?.workerSessionTimeoutMs ?? DEFAULT_WORKER_SESSION_TIMEOUT_MS,
+      shutdownDrainMs:
+        config?.shutdownDrainMs ?? DEFAULT_WORKER_SHUTDOWN_DRAIN_MS,
       onUnhealthy: config?.onUnhealthy ?? ((): void => undefined),
     };
+    this.attempts = new JobAttemptRunner({
+      jobQueueService: this.jobQueueService,
+      progressMonitor: this.progressMonitor,
+      config: this.config,
+      logger: this.logger,
+      operationContext: this.operationContext,
+      projectionBatchScope: this.projectionBatchScope,
+      jobControllers: this.jobControllers,
+      markUnhealthy: (reason): void => this.markUnhealthy(reason),
+    });
 
     this.stats = {
       processedJobs: 0,
@@ -226,10 +233,8 @@ export class JobQueueWorker {
   private async stopWorker(options: {
     awaitInFlightPoll: boolean;
   }): Promise<void> {
-    if (!this.isRunning) {
-      this.logger.warn("Worker is not running");
-      return;
-    }
+    // Register-only CLI boots also run shutdown, without starting a worker.
+    if (!this.isRunning) return;
 
     this.logger.debug("Stopping JobQueueWorker");
     this.shouldStop = true;
@@ -252,20 +257,19 @@ export class JobQueueWorker {
       this.currentPoll = null;
     }
 
-    // The in-flight poll is settled, so no more fibers can be added. Await
-    // existing jobs without interrupting them, preserving graceful shutdown.
-    if (this.jobFibers) {
-      this.logger.debug("Waiting for active jobs to complete", {
-        activeJobs: this.activeJobs.size,
-      });
-      await Effect.runPromise(FiberMap.awaitEmpty(this.jobFibers));
-    }
+    // The in-flight poll is settled, so no more fibers can be added.
+    const drained = this.jobFibers
+      ? await this.drainJobs(this.jobFibers)
+      : true;
 
     await this.closeWorkerScope();
     await this.stopWorkerHeartbeat();
     const workerSessionId = this.workerSessionId;
     this.workerSessionId = null;
-    if (workerSessionId) {
+    // A job that ignored its interruption may still be running in this
+    // process. Its session stays until it expires, so no other worker claims
+    // the job before this process is gone.
+    if (workerSessionId && drained) {
       await this.jobQueueService.endWorkerSession(
         this.config.workerSlotId,
         workerSessionId,
@@ -274,6 +278,47 @@ export class JobQueueWorker {
     this.isRunning = false;
     this.stats.isRunning = false;
     this.logger.debug("JobQueueWorker stopped");
+  }
+
+  /**
+   * Wait for the running jobs until the drain deadline, then interrupt those
+   * left and give them a moment to settle. False when one is still running.
+   */
+  private async drainJobs(
+    jobFibers: FiberMap.FiberMap<string, void, never>,
+  ): Promise<boolean> {
+    this.logger.debug("Waiting for active jobs to complete", {
+      activeJobs: this.activeJobs.size,
+    });
+    const empty = Effect.runPromise(FiberMap.awaitEmpty(jobFibers)).then(
+      (): OperationOutcome<void> => ({ kind: "success", value: undefined }),
+    );
+    if (
+      (await raceOutcome(empty, this.config.shutdownDrainMs)).kind !== "timeout"
+    ) {
+      return true;
+    }
+
+    const running = [...this.jobControllers.keys()];
+    this.logger.warn(
+      `Job drain passed ${this.config.shutdownDrainMs}ms with ${running.length} job(s) running; interrupting them`,
+      { jobIds: running },
+    );
+    const reason = new WorkerShutdownError();
+    for (const controller of this.jobControllers.values()) {
+      controller.abort(reason);
+    }
+    if (
+      (await raceOutcome(empty, SHUTDOWN_INTERRUPT_GRACE_MS)).kind !== "timeout"
+    ) {
+      return true;
+    }
+
+    this.logger.warn(
+      `${this.activeJobs.size} job(s) ignored the interruption; they are reclaimed once this worker's session lapses`,
+      { jobIds: [...this.activeJobs.keys()] },
+    );
+    return false;
   }
 
   /**
@@ -311,9 +356,9 @@ export class JobQueueWorker {
     }
 
     try {
-      // Check if we have capacity for more jobs
-      let availableSlots = this.config.concurrency - this.activeJobs.size;
-      if (availableSlots <= 0) {
+      const lanes = this.freeLanes();
+      let available = lanes.reduce((sum, lane) => sum + lane.free, 0);
+      if (available <= 0) {
         return;
       }
 
@@ -335,7 +380,7 @@ export class JobQueueWorker {
           return;
         }
 
-        availableSlots = Math.min(availableSlots, remainingJobs);
+        available = Math.min(available, remainingJobs);
       }
 
       // Establish supervision before acquiring any durable attempt ownership.
@@ -344,39 +389,78 @@ export class JobQueueWorker {
         throw new Error("Worker job fiber scope is not available");
       }
 
-      // Hand off each claim before requesting another. A later dequeue can
-      // fail or stall; it must not strand an earlier claim without a heartbeat.
-      for (let i = 0; i < availableSlots; i++) {
-        // Re-check on every iteration — stop() may have been requested
-        // while awaiting a previous dequeue
-        if (this.isStopRequested()) {
-          break;
-        }
-        const workerSessionId = this.workerSessionId;
-        if (!workerSessionId) {
-          throw new Error("Worker session is not available");
-        }
-        const job = await this.jobQueueService.dequeue({
-          workerSlotId: this.config.workerSlotId,
-          workerSessionId,
-          leaseDurationMs: this.config.leaseDurationMs,
-          onTerminalReclaim: (failed) => this.emitTerminalReclaim(failed),
-        });
-        if (!job) break;
-
-        this.activeJobs.add(job.id);
-        await Effect.runPromise(
-          FiberMap.run(
-            jobFibers,
-            job.id,
-            Effect.promise(() => this.processJobWrapper(job)),
-          ),
+      await lanes.reduce(async (left, lane) => {
+        const remaining = await left;
+        const claimed = await this.claimInto(
+          lane,
+          Math.min(lane.free, remaining),
+          jobFibers,
         );
-      }
+        return remaining - claimed;
+      }, Promise.resolve(available));
     } catch (error) {
       this.logger.error("Error processing available jobs", { error });
       this.stats.lastError = getErrorMessage(error);
     }
+  }
+
+  /**
+   * The lanes with room: the shared slots, and each type with slots of its
+   * own, filled only by its own jobs.
+   */
+  private freeLanes(): FreeLane[] {
+    const running = (key: string | null): number =>
+      [...this.activeJobs.values()].filter((lane) => lane === key).length;
+    const lanes: FreeLane[] = [
+      { key: null, free: this.config.concurrency - running(null) },
+      ...this.jobQueueService.getSlottedTypes().map(({ type, slots }) => ({
+        key: type,
+        lane: { types: [type] },
+        free: slots - running(type),
+      })),
+    ];
+    return lanes.filter((lane) => lane.free > 0);
+  }
+
+  /**
+   * Claim up to `count` jobs into a lane; how many were claimed. Each claim
+   * is handed off before the next is requested: a later dequeue can fail or
+   * stall, and must not strand an earlier claim without a heartbeat.
+   */
+  private async claimInto(
+    lane: FreeLane,
+    count: number,
+    jobFibers: FiberMap.FiberMap<string, void, never>,
+  ): Promise<number> {
+    // Re-checked before every claim: stop() may have been requested while
+    // awaiting a previous dequeue.
+    if (count <= 0 || this.isStopRequested()) return 0;
+    const workerSessionId = this.workerSessionId;
+    if (!workerSessionId) {
+      throw new Error("Worker session is not available");
+    }
+    const claim = {
+      workerSlotId: this.config.workerSlotId,
+      workerSessionId,
+      leaseDurationMs: this.config.leaseDurationMs,
+      executingJobIds: [...this.activeJobs.keys()],
+      onTerminalReclaim: (failed: JobInfo): Promise<void> =>
+        this.attempts.emitTerminalReclaim(failed),
+    };
+    const job = lane.lane
+      ? await this.jobQueueService.dequeue(claim, lane.lane)
+      : await this.jobQueueService.dequeue(claim);
+    if (!job) return 0;
+
+    this.activeJobs.set(job.id, lane.key);
+    await Effect.runPromise(
+      FiberMap.run(
+        jobFibers,
+        job.id,
+        Effect.promise(() => this.processJobWrapper(job)),
+      ),
+    );
+    return 1 + (await this.claimInto(lane, count - 1, jobFibers));
   }
 
   /**
@@ -394,9 +478,15 @@ export class JobQueueWorker {
       });
 
       // Process the job
-      const result = await this.processJob(job);
+      const result = await this.attempts.processJob(job);
 
-      if (result.status === "completed") {
+      if (result.status === "abandoned") return;
+      if (result.status === "released") {
+        this.logger.debug("Job returned to the queue at shutdown", {
+          jobId,
+          type: result.type,
+        });
+      } else if (result.status === "completed") {
         this.stats.processedJobs++;
         this.logger.debug("Job completed successfully", {
           jobId,
@@ -404,6 +494,7 @@ export class JobQueueWorker {
         });
       } else {
         this.stats.failedJobs++;
+        if (result.alreadyReported) return;
         this.logger.warn("Job failed", {
           jobId,
           type: result.type,
@@ -530,45 +621,8 @@ export class JobQueueWorker {
     }
   }
 
-  /**
-   * Start a guarded heartbeat interval: at most one beat in flight, a false
-   * beat reports staleness, and the returned stop function awaits the last
-   * in-flight beat.
-   */
-  private startHeartbeatLoop(options: {
-    intervalMs: number;
-    beat: () => Promise<boolean>;
-    onStale: () => void;
-    onError: (error: unknown) => void;
-  }): () => Promise<void> {
-    let inFlight: Promise<void> | null = null;
-    let stopped = false;
-    const timer = setInterval(
-      () => {
-        if (stopped || inFlight) return;
-        inFlight = options
-          .beat()
-          .then((current) => {
-            if (!current) options.onStale();
-          })
-          .catch(options.onError)
-          .finally(() => {
-            inFlight = null;
-          });
-      },
-      Math.max(1, options.intervalMs),
-    );
-
-    return async (): Promise<void> => {
-      if (stopped) return;
-      stopped = true;
-      clearInterval(timer);
-      await inFlight;
-    };
-  }
-
   private startWorkerHeartbeat(): void {
-    this.workerHeartbeatStop = this.startHeartbeatLoop({
+    this.workerHeartbeatStop = startHeartbeatLoop({
       intervalMs: this.config.workerHeartbeatIntervalMs,
       beat: async (): Promise<boolean> => {
         const workerSessionId = this.workerSessionId;
@@ -592,36 +646,6 @@ export class JobQueueWorker {
     this.workerHeartbeatStop = null;
   }
 
-  private startAttemptHeartbeat(
-    job: JobInfo,
-    controller: AbortController,
-  ): () => Promise<void> {
-    const attemptId = job.attemptId;
-    if (!attemptId) return async () => undefined;
-
-    return this.startHeartbeatLoop({
-      intervalMs: this.config.attemptHeartbeatIntervalMs,
-      beat: () =>
-        this.jobQueueService.renewAttemptLease(
-          job.id,
-          attemptId,
-          this.config.leaseDurationMs,
-        ),
-      onStale: () => {
-        const error = new Error("Job attempt was superseded");
-        controller.abort(error);
-        this.markUnhealthy(error.message);
-      },
-      onError: (error) => {
-        const heartbeatError = toError(error);
-        controller.abort(heartbeatError);
-        this.markUnhealthy(
-          `Attempt lease heartbeat failed: ${heartbeatError.message}`,
-        );
-      },
-    });
-  }
-
   private markUnhealthy(reason: string): void {
     if (!this.stats.isHealthy) return;
     this.stats.isHealthy = false;
@@ -636,366 +660,6 @@ export class JobQueueWorker {
         reason,
         error: getErrorMessage(error),
       });
-    }
-  }
-
-  private async raceOutcome<T>(
-    outcome: Promise<OperationOutcome<T>>,
-    timeoutMs: number,
-  ): Promise<OperationOutcome<T> | { kind: "timeout" }> {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const timeout = new Promise<{ kind: "timeout" }>((resolve) => {
-      timer = setTimeout(
-        () => resolve({ kind: "timeout" }),
-        Math.max(1, timeoutMs),
-      );
-    });
-    try {
-      return await Promise.race([outcome, timeout]);
-    } finally {
-      if (timer) clearTimeout(timer);
-    }
-  }
-
-  /**
-   * Run `operation` until it settles or its deadline passes. A renewable
-   * deadline is pushed back by the job's progress, so it catches a stuck job
-   * rather than a long one.
-   */
-  private async executeWithDeadline<T>(
-    jobType: string,
-    timeoutMs: number,
-    controller: AbortController,
-    operation: () => Promise<T>,
-    deadline: RenewableDeadline = createRenewableDeadline(timeoutMs),
-  ): Promise<T> {
-    const outcome: Promise<OperationOutcome<T>> = Promise.resolve()
-      .then(operation)
-      .then(
-        (value): OperationOutcome<T> => ({ kind: "success", value }),
-        (error: unknown): OperationOutcome<T> => ({
-          kind: "failure",
-          error,
-        }),
-      );
-
-    const first = await Promise.race([outcome, deadline.expired]).finally(() =>
-      deadline.cancel(),
-    );
-    if (first.kind !== "timeout") {
-      if (first.kind === "failure") throw first.error;
-      return first.value;
-    }
-
-    const deadlineError = new JobDeadlineExceededError(jobType, timeoutMs);
-    controller.abort(deadlineError);
-
-    const afterCancellation = await this.raceOutcome(
-      outcome,
-      this.config.cancellationGraceMs,
-    );
-    if (afterCancellation.kind !== "timeout") {
-      throw deadlineError;
-    }
-
-    this.markUnhealthy(
-      `${deadlineError.message}; handler ignored cancellation grace`,
-    );
-    // Do not release this capacity or schedule a retry while user code can
-    // still mutate state. Process supervision must terminate a handler that
-    // never settles.
-    await outcome;
-    throw deadlineError;
-  }
-
-  /** Process a job using its registered handler. */
-  private processJob(job: JobInfo): Promise<JobResult> {
-    const provenance = job.metadata.provenance ?? {
-      rootJobId: job.metadata.rootJobId,
-      causationId: job.id,
-      projectionLineage: [],
-      derivationDepth: 0,
-    };
-    return this.operationContext.run(provenance, job.id, () => {
-      const scope = this.projectionBatchScope;
-      return scope
-        ? scope.runFreshBatchScope(() => this.processJobWithinContext(job))
-        : this.processJobWithinContext(job);
-    });
-  }
-
-  private async processJobWithinContext(job: JobInfo): Promise<JobResult> {
-    const attemptId = job.attemptId;
-    if (!attemptId) {
-      const error = new Error(
-        `Claimed job ${job.id} has no attempt fencing token`,
-      );
-      this.markUnhealthy(error.message);
-      return {
-        jobId: job.id,
-        type: job.type,
-        status: JOB_STATUS.FAILED,
-        error: error.message,
-      };
-    }
-
-    const handler = this.jobQueueService.getHandler(job.type);
-    if (!handler) {
-      const error = new Error(
-        `No handler registered for job type: ${job.type}`,
-      );
-      await this.jobQueueService.fail(job.id, error, attemptId);
-      return {
-        jobId: job.id,
-        type: job.type,
-        status: JOB_STATUS.FAILED,
-        error: error.message,
-      };
-    }
-
-    const controller = new AbortController();
-    const stopAttemptHeartbeat = this.startAttemptHeartbeat(job, controller);
-    let heartbeatStopped = false;
-    const stopHeartbeat = async (): Promise<void> => {
-      if (heartbeatStopped) return;
-      heartbeatStopped = true;
-      await stopAttemptHeartbeat();
-    };
-
-    try {
-      this.logger.debug("Processing job", {
-        jobId: job.id,
-        type: job.type,
-        attemptId,
-      });
-
-      const rawData = JSON.parse(job.data);
-      const parsedData = handler.validateAndParse(rawData);
-      if (parsedData === null) {
-        throw new Error(`Invalid job data for type: ${job.type}`);
-      }
-
-      const progressReporter = this.progressMonitor.createProgressReporter(
-        job.id,
-        attemptId,
-      );
-      const timeoutMs =
-        handler.executionTimeoutMs ?? this.config.defaultExecutionTimeoutMs;
-      const deadline = createRenewableDeadline(timeoutMs);
-      const result = await this.executeWithDeadline(
-        job.type,
-        timeoutMs,
-        controller,
-        () =>
-          handler.process(
-            parsedData,
-            job.id,
-            renewOnAdvance(progressReporter, deadline.renew),
-            controller.signal,
-          ),
-        deadline,
-      );
-
-      await stopHeartbeat();
-      const failure = HandlerFailureSchema.safeParse(result);
-      if (failure.success) {
-        const errorMessage = failure.data.error ?? "Handler returned failure";
-        const processError = new Error(errorMessage);
-        const applied = await this.jobQueueService.fail(
-          job.id,
-          processError,
-          attemptId,
-        );
-        if (applied) {
-          await this.emitTerminalFailure(job, processError, handler, attemptId);
-        }
-        return {
-          jobId: job.id,
-          type: job.type,
-          status: JOB_STATUS.FAILED,
-          error: errorMessage,
-        };
-      }
-
-      const applied = await this.jobQueueService.complete(
-        job.id,
-        result,
-        attemptId,
-      );
-      if (!applied) {
-        return {
-          jobId: job.id,
-          type: job.type,
-          status: JOB_STATUS.FAILED,
-          error: "Job attempt no longer owns the claim",
-        };
-      }
-
-      await this.runHandlerSuccessCallback(handler, job, attemptId);
-      await this.progressMonitor.handleJobStatusChange(
-        job.id,
-        "completed",
-        job.metadata,
-      );
-      return {
-        jobId: job.id,
-        type: job.type,
-        status: JOB_STATUS.COMPLETED,
-        result,
-      };
-    } catch (error) {
-      const processError = toError(error);
-      await stopHeartbeat();
-
-      await this.runHandlerErrorCallback(
-        "onError",
-        handler,
-        job,
-        processError,
-        attemptId,
-      );
-
-      const applied = await this.jobQueueService.fail(
-        job.id,
-        processError,
-        attemptId,
-      );
-      if (applied) {
-        await this.emitTerminalFailure(job, processError, handler, attemptId);
-      }
-
-      return {
-        jobId: job.id,
-        type: job.type,
-        status: JOB_STATUS.FAILED,
-        error: processError.message,
-      };
-    }
-  }
-
-  private async runHandlerSuccessCallback(
-    handler: JobHandler,
-    job: JobInfo,
-    attemptId: string,
-  ): Promise<void> {
-    const callback = handler.onTerminalSuccess;
-    if (!callback) return;
-    try {
-      const parsedData = handler.validateAndParse(JSON.parse(job.data));
-      if (parsedData === null) return;
-      const progressReporter = this.progressMonitor.createProgressReporter(
-        job.id,
-        attemptId,
-      );
-      const controller = new AbortController();
-      await this.executeWithDeadline(
-        `${job.type}:onTerminalSuccess`,
-        this.config.errorCallbackTimeoutMs,
-        controller,
-        () =>
-          callback.call(
-            handler,
-            parsedData,
-            job.id,
-            progressReporter,
-            controller.signal,
-          ),
-      );
-    } catch (error) {
-      this.logger.error("Terminal job success callback failed", {
-        jobId: job.id,
-        type: job.type,
-        error,
-      });
-    }
-  }
-
-  private async emitTerminalFailure(
-    job: JobInfo,
-    error: Error,
-    handler: JobHandler,
-    attemptId: string,
-  ): Promise<void> {
-    const status = await this.jobQueueService.getStatus(job.id);
-    if (status?.status !== JOB_STATUS.FAILED) return;
-
-    await this.runHandlerErrorCallback(
-      "onTerminalError",
-      handler,
-      job,
-      error,
-      attemptId,
-    );
-
-    await this.progressMonitor.handleJobStatusChange(
-      job.id,
-      "failed",
-      job.metadata,
-    );
-  }
-
-  /**
-   * A claim failed an expired attempt terminally: the attempt's process died
-   * before its handler settled, so no handler callback has run for it yet.
-   */
-  private async emitTerminalReclaim(job: JobInfo): Promise<void> {
-    const handler = this.jobQueueService.getHandler(job.type);
-    if (handler) {
-      await this.runHandlerErrorCallback(
-        "onTerminalError",
-        handler,
-        job,
-        new Error(job.lastError ?? "Attempt lease expired"),
-        job.attemptId ?? job.id,
-      );
-    }
-    await this.progressMonitor.handleJobStatusChange(
-      job.id,
-      "failed",
-      job.metadata,
-    );
-  }
-
-  /** Run a handler's failure callback under the callback deadline, logging errors. */
-  private async runHandlerErrorCallback(
-    kind: "onError" | "onTerminalError",
-    handler: JobHandler,
-    job: JobInfo,
-    error: Error,
-    attemptId: string,
-  ): Promise<void> {
-    const callback = handler[kind];
-    if (!callback) return;
-
-    try {
-      const parsedData = handler.validateAndParse(JSON.parse(job.data));
-      if (parsedData === null) return;
-      const progressReporter = this.progressMonitor.createProgressReporter(
-        job.id,
-        attemptId,
-      );
-      const controller = new AbortController();
-      await this.executeWithDeadline(
-        `${job.type}:${kind}`,
-        this.config.errorCallbackTimeoutMs,
-        controller,
-        () =>
-          callback.call(
-            handler,
-            error,
-            parsedData,
-            job.id,
-            progressReporter,
-            controller.signal,
-          ),
-      );
-    } catch (callbackError) {
-      this.logger.error(
-        kind === "onError"
-          ? "Job handler error callback failed"
-          : "Job handler terminal error callback failed",
-        { jobId: job.id, error: callbackError },
-      );
     }
   }
 }

@@ -1,6 +1,7 @@
 import type { Tool } from "@brains/mcp-service";
 import type { SystemServices } from "./types";
 import { jobStatusInputSchema } from "./schemas";
+import { z } from "@brains/utils/zod";
 import { createSystemTool } from "./tool-helpers";
 
 export function createJobTools(services: SystemServices): Tool[] {
@@ -9,9 +10,32 @@ export function createJobTools(services: SystemServices): Tool[] {
   return [
     createSystemTool(
       "job_status",
-      "Inspect runtime job status for ready checks only when the prior operation created a job, or for status disputes. With a known batch ID, pass batchId. Without an ID, call this tool with no arguments to list active jobs and batches; do not ask the user for an ID first. Do not argue from the transcript alone.",
+      "Inspect runtime job status for ready checks only when the prior operation created a job, or for status disputes. Pass jobId for an individual job or batchId for a batch, not both. Without an ID, call this tool with no arguments to list active jobs and batches; do not ask the user for an ID first. Do not argue from the transcript alone.",
       jobStatusInputSchema,
-      async (input) => {
+      async (input, context) => {
+        if (input.jobId) {
+          if (input.batchId)
+            return {
+              success: false,
+              code: "invalid_input",
+              error: "Pass either jobId or batchId, not both.",
+            };
+          const job = await jobs.getStatus(input.jobId);
+          if (!job)
+            return {
+              success: false,
+              code: "not_found",
+              error: `No job found with ID: ${input.jobId}`,
+            };
+          // A handle allows polling, not reading another operation's payload or result.
+          return { success: true, data: { jobId: job.id, status: job.status } };
+        }
+        // A failed job's error is raw runtime text (paths, driver messages);
+        // a public caller sees the failure counts without it.
+        const showErrors = services.permissionService.hasPermission(
+          context.userPermissionLevel ?? "public",
+          "trusted",
+        );
         if (input.batchId) {
           const batch = await jobs.getBatchStatus(input.batchId);
           if (!batch) {
@@ -38,7 +62,7 @@ export function createJobTools(services: SystemServices): Tool[] {
                 percentComplete: pct,
               },
               currentOperation: batch.currentOperation,
-              errors: batch.errors,
+              ...(showErrors && { errors: batch.errors }),
             },
           };
         }
@@ -71,12 +95,40 @@ export function createJobTools(services: SystemServices): Tool[] {
               failedOperations: b.status.failedOperations,
               currentOperation: b.status.currentOperation,
               pluginId: b.metadata.metadata.pluginId,
-              errors: b.status.errors,
+              ...(showErrors && { errors: b.status.errors }),
             })),
           },
         };
       },
-      { visibility: "public", sideEffects: "none" },
+      {
+        visibility: "public",
+        sideEffects: "none",
+        outputSchema: z.union([
+          z.object({ jobId: z.string(), status: z.string() }),
+          z.looseObject({
+            batchId: z.string(),
+            status: z.string(),
+            progress: z.object({
+              total: z.number(),
+              completed: z.number(),
+              failed: z.number(),
+              percentComplete: z.number(),
+            }),
+          }),
+          z.object({
+            summary: z.object({
+              activeJobs: z.number(),
+              activeBatches: z.number(),
+            }),
+            jobs: z.array(
+              z.looseObject({ id: z.string(), status: z.string() }),
+            ),
+            batches: z.array(
+              z.looseObject({ batchId: z.string(), status: z.string() }),
+            ),
+          }),
+        ]),
+      },
     ),
   ];
 }

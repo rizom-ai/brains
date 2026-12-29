@@ -1,12 +1,20 @@
-import type { EntityIdPath, RuntimeStudioWorkspaceData } from "@brains/plugins";
+import type { EntityIdPath } from "@brains/sdk/internal/entity-runtime";
+import type { RuntimeStudioWorkspaceData } from "@brains/sdk/internal/service-runtime";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import type { StudioGrouping } from "../../src/grouping-definitions-contract";
 import type { StudioCollectionQuery } from "../../src/collection-query";
 import { STUDIO_ACCOUNT_WORKSPACE_RENDERER } from "../../src/account-workspace";
 import { STUDIO_CHAT_WORKSPACE_RENDERER } from "../../src/chat-workspace";
-import { type AgentTarget, type StudioWorkspaceInfo } from "./api";
+import { STUDIO_CLEANUP_WORKSPACE_ID } from "../../src/cleanup-contract";
+import { STUDIO_OVERVIEW_WORKSPACE_ID } from "../../src/overview-constants";
+import {
+  type AgentTarget,
+  type EntityDetail,
+  type StudioWorkspaceInfo,
+} from "./api";
 import { visibleFieldValues } from "./entity-fields";
+import { withEntryAccess } from "./entry-access";
 import { creationIdPath } from "./editor-workflow";
 import {
   removeEntity,
@@ -28,7 +36,7 @@ import {
   workspaceQueryOptions,
   type StudioWorkspaceQuery,
 } from "./queries";
-import { readErrorMessage } from "./read-error";
+import { isWithdrawn, readErrorMessage } from "./read-error";
 import { initialWorkspaceUrlQuery } from "./workspace-url-query";
 
 import { collectionQuery } from "./collection-url-query";
@@ -112,6 +120,8 @@ export interface StudioData {
     Error,
     DeleteEntityInput
   >;
+  /** The open entry as the brain has it now, which may be newer than the editor's. */
+  storedEntity: EntityDetail | undefined;
   declarativeWorkspaceActionMutation: UseMutationResult<
     unknown,
     Error,
@@ -140,7 +150,8 @@ export function useStudioData(input: StudioDataInput): StudioData {
   const activeCapabilities = activeType?.capabilities;
   const entityCollectionQuery = useMemo(
     () =>
-      activeType?.isSingleton
+      activeType?.isSingleton &&
+      !new URLSearchParams(routeSearch).has("projectId")
         ? collectionQuery("?scope=collection")
         : collectionQuery(routeSearch),
     [activeType?.isSingleton, routeSearch],
@@ -154,8 +165,11 @@ export function useStudioData(input: StudioDataInput): StudioData {
     activeWorkspace?.rendererName === STUDIO_ACCOUNT_WORKSPACE_RENDERER;
   const activeChat =
     activeWorkspace?.rendererName === STUDIO_CHAT_WORKSPACE_RENDERER;
+  // Home and Cleanup are drawn by the host from their own scoped routes.
   const activeDeclarativeWorkspace =
-    activeWorkspace?.rendererName === "DeclarativeOperatorWorkspace";
+    activeWorkspace?.rendererName === "DeclarativeOperatorWorkspace" &&
+    activeWorkspace.id !== STUDIO_OVERVIEW_WORKSPACE_ID &&
+    activeWorkspace.id !== STUDIO_CLEANUP_WORKSPACE_ID;
   const storedWorkspaceQuery = activeWorkspaceId
     ? workspaceQueries[activeWorkspaceId]
     : undefined;
@@ -179,7 +193,12 @@ export function useStudioData(input: StudioDataInput): StudioData {
     ),
     enabled: activeDeclarativeWorkspace,
   });
-  const workspaceResponse = workspaceQuery.data ?? null;
+  const workspaceResponse =
+    workspaceQuery.isError &&
+    (workspaceRequestQuery["projectScope"] !== undefined ||
+      isWithdrawn(workspaceQuery.error))
+      ? null
+      : (workspaceQuery.data ?? null);
   const workspaceData = workspaceResponse?.data ?? null;
   const workspaceError = workspaceQuery.error
     ? readErrorMessage(workspaceQuery.error)
@@ -203,15 +222,33 @@ export function useStudioData(input: StudioDataInput): StudioData {
     ...entityListQueryOptions(api, collectionType ?? "", entityCollectionQuery),
     enabled: collectionType !== null,
   });
-  const entities = collectionType
-    ? (entityListQuery.data?.entities ?? null)
-    : null;
-  const entityListTotal = entityListQuery.data?.total;
+  const scopedError =
+    isWithdrawn(entityListQuery.error) ||
+    (entityCollectionQuery.projectId !== undefined &&
+      (entityListQuery.isError ||
+        entityListQuery.data?.project?.id !== entityCollectionQuery.projectId));
+  const entities =
+    collectionType && !scopedError
+      ? (entityListQuery.data?.entities ?? null)
+      : null;
+  const entityListTotal = scopedError ? undefined : entityListQuery.data?.total;
   const entitySchemaQuery = useQuery({
-    ...entitySchemaQueryOptions(api, entityType ?? ""),
-    enabled: entityType !== null,
+    ...entitySchemaQueryOptions(
+      api,
+      entityType ?? "",
+      activeType?.fieldsPerEntry === true ? activeEntityId : null,
+    ),
+    // An open entry waits for its type, which says whether its fields are
+    // its own.
+    enabled: entityType !== null && (activeEntityId === null || types !== null),
   });
-  const schema = entityType ? (entitySchemaQuery.data ?? null) : null;
+  const typeSchema = entityType ? (entitySchemaQuery.data ?? null) : null;
+  const accessFields =
+    mode.kind === "edit" ? mode.entity.accessFields : undefined;
+  const schema = useMemo(
+    () => withEntryAccess(typeSchema, accessFields),
+    [typeSchema, accessFields],
+  );
   const createPath = creationIdPath(mode);
   const destinationQuery = useQuery(
     destinationQueryOptions(
@@ -226,7 +263,7 @@ export function useStudioData(input: StudioDataInput): StudioData {
         : null,
     ),
   );
-  useQuery({
+  const openEntityQuery = useQuery({
     ...entityDetailQueryOptions(api, entityType ?? "", activeEntityId ?? ""),
     enabled: entityType !== null && activeEntityId !== null,
   });
@@ -248,6 +285,7 @@ export function useStudioData(input: StudioDataInput): StudioData {
       ? workspaceResponse.data
       : null;
   return {
+    storedEntity: openEntityQuery.data,
     navigationQuery,
     types,
     groupings,

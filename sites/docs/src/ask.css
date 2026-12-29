@@ -1,0 +1,253 @@
+/* A reading desk and a margin of questions. The conversation itself belongs
+   to Web Chat, including its full-screen sheet on narrow screens. */
+.da-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 3.5rem;
+  align-items: start;
+  padding-block: clamp(2.75rem, 6vw, 5rem) 4.5rem;
+  overflow-wrap: anywhere;
+}
+@media (min-width: 60rem) {
+  .da-page {
+    grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr);
+    gap: clamp(4rem, 7vw, 7rem);
+  }
+}
+.da .dh-intro {
+  padding-bottom: 2rem;
+}
+.da .dh-lede {
+  max-width: 48ch;
+  text-wrap: pretty;
+}
+.da__ask {
+  --ask-accent: var(--ds-accent);
+  --ask-on-accent: var(--ds-bg);
+  --ask-radius: var(--rizom-radius-control, 3px);
+}
+/* On desktop the page already introduces the conversation. Keep the
+   standalone welcome in the phone sheet and preserve all session notices. */
+.da .brain-box-welcome .hints:empty,
+.da .brain-guest-box:not(.is-sheet) .brain-box-welcome {
+  display: none;
+}
+.da .brain-guest-box:not(.is-sheet) .brain-box-scroll.is-welcome {
+  padding-bottom: 0;
+}
+.da .brain-guest-box:not(.is-sheet) .is-welcome ~ .brain-box-bottom {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: none;
+}
+.da:has(.guest-message) .da-live.dh-lede {
+  display: none;
+}
+.da .guest-user p {
+  font-weight: 600;
+}
+.da .brain-guest-box:not(.is-sheet):has(.guest-message) .prompt-row textarea {
+  min-height: 44px;
+}
+.da .brain-box-sources a {
+  color: var(--ds-accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.da .brain-box-sources [data-ask-source] {
+  font-size: 1rem;
+}
+.da__composer,
+.da .brain-guest-box:not(.is-sheet) .prompt-row {
+  display: flex;
+  gap: 1rem;
+  align-items: flex-end;
+  border: 1px solid var(--ds-muted);
+  border-radius: var(--ask-radius);
+  padding: 12px 12px 12px 18px;
+}
+.da :is(.da__composer, .prompt-row):focus-within,
+.da-index button:focus-visible {
+  outline: 2px solid var(--ds-accent);
+  outline-offset: 3px;
+}
+.da .prompt-row textarea {
+  outline: none;
+}
+.da__composer textarea,
+.da .brain-guest-box:not(.is-sheet) .prompt-row textarea {
+  flex: 1;
+  min-width: 0;
+  min-height: 4.25rem;
+  padding: 0;
+  border: none;
+  resize: vertical;
+  background: transparent;
+  font: 400 1.1875rem/1.5 var(--ds-body);
+  color: inherit;
+  outline: none;
+}
+.da__composer textarea::placeholder {
+  color: var(--ds-muted);
+}
+.da__send,
+.da .prompt-row .send {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  background: var(--ds-text);
+  color: var(--ds-bg);
+  border-radius: 50%;
+  font-size: 1.4rem;
+  cursor: pointer;
+}
+.da .prompt-row .send:disabled {
+  background: var(--ds-rule);
+  color: var(--ds-muted);
+  cursor: default;
+}
+.da__send:hover,
+.da .send:enabled:hover {
+  background: var(--ds-accent);
+}
+.da__send svg {
+  width: 23px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+}
+.da-notice,
+.da__ask-status:not(:empty) {
+  margin-block: 1rem;
+  font-size: 1rem;
+  line-height: 1.5;
+  color: var(--ds-muted);
+}
+.da-index ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.da-index li {
+  border-top: 1px solid var(--ds-rule);
+  padding-block: 1rem 0.75rem;
+}
+.da-index li:last-child {
+  border-bottom: 1px solid var(--ds-rule);
+}
+.da-index li > :is(button, span) {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  width: 100%;
+  padding: 0;
+  text-align: start;
+  font: 500 1.3125rem/1.35 var(--dh-display);
+  text-wrap: pretty;
+  color: var(--ds-text);
+}
+.da-index li > button {
+  gap: 1rem;
+  justify-content: space-between;
+  cursor: pointer;
+}
+.da-index li > button::after {
+  content: "↖" / "";
+  font: 1.125rem var(--ds-body);
+  color: var(--ds-muted);
+}
+.da-index li > span {
+  padding-right: 2rem;
+}
+.da-index button:hover {
+  color: var(--ds-accent);
+}
+.da-index a,
+.da-back:not([hidden]),
+.ds-ask-page a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 44px;
+  font-size: 1.0625rem;
+  color: var(--ds-accent);
+}
+.da-index a:hover,
+.da-back:hover,
+.ds-ask-page a:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.da-back:not([hidden]) {
+  margin: -1rem 0 1rem;
+}
+.ds-ask-page {
+  padding-block: 1rem 3rem;
+}
+.ds-ask-page a {
+  font: 500 1.35rem/1.3 var(--font-display, var(--ds-body));
+}
+/* Only the FAQ plugin's published answers. Without guest chat these
+   replace the composer; the margin still links to the relevant sections. */
+.da .faq-section {
+  grid-row: 2;
+  border-bottom: 1px solid var(--ds-rule);
+  font: 1.125rem/1.55 var(--ds-body);
+}
+.da .faq-section details {
+  border-top: 1px solid var(--ds-rule);
+  padding: 0;
+}
+.da .faq-section summary {
+  padding-block: 1.25rem;
+  cursor: pointer;
+  font: 500 1.3125rem/1.4 var(--dh-display);
+  color: var(--ds-text);
+}
+.da .faq-section summary:is(:hover, :focus-visible),
+.da .faq-section summary::marker {
+  color: var(--ds-accent);
+}
+.da .faq-section details > div {
+  margin: 0 0 1.5rem;
+}
+.da:has([data-ask-ready]) .faq-section,
+.da:not(:has(.faq-section)) .da-index h2 span:last-child,
+.da:has([data-ask-ready]) .da-index h2 span:last-child,
+.da:has(.faq-section):not(:has([data-ask-ready]))
+  .da-index
+  :is(li > span, h2 span:first-child) {
+  display: none;
+}
+.da-page:has(.faq-section):not(:has([data-ask-ready])) {
+  row-gap: 1rem;
+}
+@media (min-width: 60rem) {
+  .da-index {
+    grid-area: 1 / 2 / 3 / 3;
+  }
+  .da-page {
+    grid-template-rows: auto 1fr;
+  }
+}
+@media (width < 60rem) {
+  .da-page:has(.faq-section):not(:has([data-ask-ready])) .da-index {
+    margin-top: 2.5rem;
+  }
+}
+
+/* No disabled inputs or dead suggestions if the guest script isn't served.
+   Once the reader has a draft, keep the links but never replace their work. */
+.da__ask:not([data-ask-ready]),
+.da:not(:has([data-ask-ready])) .da-live,
+.da:has([data-ask-ready]) .da-away,
+.da:not(:has([data-ask-ready] .da__composer)) .da-index button,
+.da:has(.da-back:not([hidden])) .da-index button,
+.da:has([data-ask-ready] .da__composer):not(:has(.da-back:not([hidden])))
+  .da-index
+  li
+  > span {
+  display: none;
+}

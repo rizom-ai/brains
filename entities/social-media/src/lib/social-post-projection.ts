@@ -1,20 +1,24 @@
+import type { BaseEntity } from "@brains/sdk/internal/entity-runtime";
 import {
   ProjectionJsonObjectSchema,
   defineProjectionRule,
-  type BaseEntity,
   type ProjectionRule,
   type ProjectionWriteIntent,
-} from "@brains/plugins";
-import { formatVoiceGuidance, parseStyleGuideContent } from "@brains/contracts";
-import { slugify } from "@brains/utils/string-utils";
-import { z } from "@brains/utils/zod";
-import { socialPostAdapter } from "../adapters/social-post-adapter";
-import { socialPostSchema } from "../schemas/social-post";
+} from "@brains/sdk/entities";
 import {
-  linkedinPostSchema,
-  linkedinTemplate,
-} from "../templates/linkedin-template";
+  formatVoiceGuidance,
+  recordFields,
+  styleGuideFromRecord,
+} from "@brains/contracts";
+import { z } from "@brains/utils/zod";
+import type { SocialPlatform } from "../platforms";
+import { generatedPostSchema } from "../generated-post";
 import { SOCIAL_POST_GENERATION_PROJECTION_ID } from "../social-channels";
+import {
+  platformSchema,
+  type SocialPostMetadata,
+} from "../schemas/social-post";
+import { socialPostDocument, socialPostSlug } from "./social-post-markdown";
 
 const sourcePostSchema = z.object({
   id: z.string(),
@@ -43,6 +47,19 @@ const postMetadataSchema = z.looseObject({
   status: z.string().optional(),
 });
 
+const sourceFieldsSchema = z.looseObject({
+  sourceEntityId: z.string().optional(),
+});
+
+/**
+ * The projection reads posts, social posts and the style guide through
+ * reads that do not say their form. Each is a declared type whose ordinary
+ * read hands back its body, its fields its metadata: the text is the body
+ * whatever it opens with.
+ */
+const READ_FORM = "body";
+
+/** A queued blog post to share: its title and its text. */
 function toSourcePost(
   entity: BaseEntity,
 ): z.output<typeof sourcePostSchema> | null {
@@ -50,15 +67,25 @@ function toSourcePost(
   if (metadata.status !== "queued") return null;
   return {
     id: entity.id,
-    content: entity.content,
+    content: recordFields(entity, READ_FORM).body,
     title: metadata.title ?? entity.id,
     slug: metadata.slug ?? entity.id,
     visibility: entity.visibility,
   };
 }
 
+/** The post a social post was written from, as its file or record names it. */
+function sourceEntityIdOf(entity: BaseEntity): string | undefined {
+  const fields = sourceFieldsSchema.safeParse(
+    recordFields(entity, READ_FORM).fields,
+  );
+  return fields.success ? fields.data.sourceEntityId : undefined;
+}
+
 async function selectSocialPostInput(
   context: Parameters<ProjectionRule["selectInput"]>[1],
+  platform: SocialPlatform,
+  templateName: string,
 ): Promise<SocialPostProjectionInput> {
   const [
     posts,
@@ -68,20 +95,12 @@ async function selectSocialPostInput(
     appInfo,
   ] = await Promise.all([
     context.entities.listEntities({ entityType: "post" }),
-    context.entities.listEntities(
-      {
-        entityType: "social-post",
-      },
-      socialPostSchema,
-    ),
+    context.entities.listEntities({ entityType: "social-post" }),
     context.entities.getEntity({
       entityType: "style-guide",
       id: "style-guide",
     }),
-    context.resolvePrompt(
-      linkedinTemplate.name,
-      linkedinTemplate.basePrompt ?? "",
-    ),
+    context.resolvePrompt(templateName, platform.template.basePrompt ?? ""),
     context.appInfo(),
   ]);
 
@@ -91,13 +110,12 @@ async function selectSocialPostInput(
     .sort((left, right) => left.id.localeCompare(right.id));
   const existingSourceIds = existingSocialPosts
     .flatMap((entity) => {
-      const frontmatter =
-        socialPostAdapter.parsePostFrontmatter(entity).sourceEntityId;
-      return frontmatter ? [frontmatter] : [];
+      const sourceEntityId = sourceEntityIdOf(entity);
+      return sourceEntityId ? [sourceEntityId] : [];
     })
     .sort();
   const voiceGuidance = styleGuideEntity
-    ? formatVoiceGuidance(parseStyleGuideContent(styleGuideEntity.content))
+    ? formatVoiceGuidance(styleGuideFromRecord(styleGuideEntity, READ_FORM))
     : "";
 
   return {
@@ -114,67 +132,69 @@ async function deriveSocialPosts(
   input: SocialPostProjectionInput,
   context: Parameters<ProjectionRule["derive"]>[1],
   signal: AbortSignal,
+  platform: SocialPlatform,
+  templateName: string,
 ): Promise<readonly ProjectionWriteIntent[]> {
   const existingSourceIds = new Set(input.existingSourceIds);
+  const missing = input.sources.filter(
+    (source) => !existingSourceIds.has(source.id),
+  );
   const intents: ProjectionWriteIntent[] = [];
-
-  for (const source of input.sources) {
+  const platformId = platformSchema.parse(platform.id);
+  // One at a time, in order, so a cancelled wave stops between posts.
+  for (const source of missing) {
     if (signal.aborted) throw signal.reason;
-    if (existingSourceIds.has(source.id)) continue;
-
     const generated = await context.ai.generate(
       {
-        prompt: `Write a linkedin post to share this post:\n\nSource: post/${source.slug}\n\n${source.content}`,
-        templateName: linkedinTemplate.name,
+        prompt: `Write a ${platform.label} post to share this post:\n\nSource: post/${source.slug}\n\nTitle: ${source.title}\n\n${source.content}`,
+        templateName,
         representedIdentity: "anchor",
         ...(input.voiceGuidance && {
           styleGuide: { voice: input.voiceGuidance },
         }),
       },
-      linkedinPostSchema,
+      generatedPostSchema,
     );
-    const id = `linkedin-${source.id}`;
-    const slug = `linkedin-${slugify(generated.title)}`;
-    const content = socialPostAdapter.createPostContent(
-      {
-        title: generated.title,
-        platform: "linkedin",
-        status: "draft",
-        sourceEntityType: "post",
-        sourceEntityId: source.id,
-      },
-      generated.content,
-    );
-
+    const metadata: SocialPostMetadata = {
+      title: generated.title,
+      platform: platformId,
+      status: "draft",
+      sourceEntityId: source.id,
+      sourceEntityType: "post",
+      slug: socialPostSlug(platformId, generated.title),
+    };
     intents.push({
       operation: "upsert",
       entity: {
-        id,
+        id: `${platformId}-${source.id}`,
         entityType: "social-post",
-        content,
-        metadata: {
-          title: generated.title,
-          platform: "linkedin",
-          status: "draft",
-          slug,
-        },
+        content: socialPostDocument({ content: generated.content, metadata }),
+        metadata: ProjectionJsonObjectSchema.parse(metadata),
         visibility: source.visibility,
       },
     });
-    existingSourceIds.add(source.id);
   }
-
   return intents;
 }
 
-export function createSocialPostProjectionRule(): ProjectionRule {
+/**
+ * The rule that writes a draft for one platform for each queued blog post
+ * that has none, through that platform's template, named by its
+ * registered name.
+ */
+export function createSocialPostProjectionRule(
+  platform: SocialPlatform,
+  templateName: string,
+): ProjectionRule {
   return defineProjectionRule({
     id: SOCIAL_POST_GENERATION_PROJECTION_ID,
     version: "1",
     sources: [{ kind: "entity", types: ["post"] }],
     targetType: "social-post",
     inputSchema: socialPostProjectionInputSchema,
-    selectInput: async (_trigger, context) => selectSocialPostInput(context),
-    derive: deriveSocialPosts,
+    selectInput: async (_trigger, context) =>
+      selectSocialPostInput(context, platform, templateName),
+    derive: (input, context, signal) =>
+      deriveSocialPosts(input, context, signal, platform, templateName),
   });
 }

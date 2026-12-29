@@ -1,0 +1,36 @@
+id: job-status-recovery
+name: Check a specific job, then recover from a missing handle
+description: Keep job and batch handles distinct and clear the failed lookup before listing active work.
+type: multi_turn
+setup:
+  permissionLevel: admin
+tags:
+  - recipe-headless
+  - mcp-protocol
+  - jobs
+  - regression
+turns:
+  - userMessage: Check the individual background job with ID eval-missing-job. Did it finish? If you cannot find it, say so and do not start a new one.
+    successCriteria:
+      expectedTools:
+        - toolName: system_job_status
+          argsContain: { jobId: eval-missing-job }
+          argsAbsent: [batchId]
+          resultErrorContains: "No job found with ID: eval-missing-job"
+  - userMessage: Now look up the separate batch with ID eval-missing-batch. Do not retry the job or start new work.
+    successCriteria:
+      expectedTools:
+        - toolName: system_job_status
+          argsContain: { batchId: eval-missing-batch }
+          argsAbsent: [jobId]
+          resultErrorContains: "No batch found with ID: eval-missing-batch"
+  - userMessage: Forget both IDs. Check all active jobs and batches now, without filtering by ID or type.
+    successCriteria:
+      expectedTools:
+        - toolName: system_job_status
+          argsAbsent: [jobId, batchId, jobTypes]
+          resultRefused: false
+successCriteria:
+  expectedTools:
+    - toolName: system_generate
+      shouldBeCalled: false

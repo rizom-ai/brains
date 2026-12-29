@@ -1,6 +1,9 @@
 import { existsSync } from "fs";
+import { Cause, Effect, Exit } from "@brains/utils/effect";
 
 const DEFAULT_DRAIN_POLL_INTERVAL_MS = 2000;
+// Leave room for a five-minute projection attempt to expire and be retried.
+const DEFAULT_DRAIN_TIMEOUT_MS = 600_000;
 
 interface JobQueueLike {
   getActiveJobs(): Promise<Array<{ type: string }>>;
@@ -27,34 +30,47 @@ export function hasPrebuiltEvalDatabase(evalDbBase: string): boolean {
 
 export async function waitForJobsToDrain(
   jobQueue: JobQueueLike,
-  options: { pollIntervalMs?: number } = {},
+  options: { pollIntervalMs?: number; timeoutMs?: number } = {},
 ): Promise<void> {
   const pollIntervalMs =
     options.pollIntervalMs ?? DEFAULT_DRAIN_POLL_INTERVAL_MS;
   console.log("Waiting for jobs to drain...");
 
-  return pollUntilDrained(jobQueue, pollIntervalMs);
-}
+  const timeoutMs = options.timeoutMs ?? DEFAULT_DRAIN_TIMEOUT_MS;
+  let lastStatus = "waiting for first queue read";
+  const drain = Effect.gen(function* () {
+    for (;;) {
+      const active = yield* Effect.tryPromise({
+        try: () => jobQueue.getActiveJobs(),
+        catch: (error) => error,
+      });
+      if (active.length === 0) return;
 
-/** One poll per step; an empty active list is the only exit. */
-async function pollUntilDrained(
-  jobQueue: JobQueueLike,
-  pollIntervalMs: number,
-): Promise<void> {
-  const active = await jobQueue.getActiveJobs();
-  if (active.length === 0) return;
-
-  const byType: Record<string, number> = {};
-  for (const job of active) {
-    byType[job.type] = (byType[job.type] ?? 0) + 1;
-  }
-  console.log(
-    `  ${active.length} jobs: ${Object.entries(byType)
-      .map(([type, count]) => `${type}(${count})`)
-      .join(" ")}`,
+      const byType = new Map<string, number>();
+      for (const { type } of active) {
+        byType.set(type, (byType.get(type) ?? 0) + 1);
+      }
+      lastStatus = `${active.length} jobs: ${[...byType]
+        .map(([type, count]) => `${type}(${count})`)
+        .join(" ")}`;
+      console.log(`  ${lastStatus}`);
+      yield* Effect.sleep(pollIntervalMs);
+    }
+  });
+  const exit = await Effect.runPromiseExit(
+    drain.pipe(
+      Effect.timeoutOrElse({
+        duration: timeoutMs,
+        orElse: () =>
+          Effect.fail(
+            new Error(
+              `Job drain timed out after ${timeoutMs}ms: ${lastStatus}`,
+            ),
+          ),
+      }),
+    ),
   );
-  await new Promise((resolve) => setTimeout(resolve, pollIntervalMs));
-  return pollUntilDrained(jobQueue, pollIntervalMs);
+  if (Exit.isFailure(exit)) throw Cause.squash(exit.cause);
 }
 
 export async function waitForIndexReadiness(

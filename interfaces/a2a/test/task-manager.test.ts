@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from "bun:test";
-import { TaskManager } from "../src/task-manager";
+import { TaskCapacityError, TaskManager } from "../src/task-manager";
 
 describe("TaskManager", () => {
   let tm: TaskManager;
@@ -80,6 +80,47 @@ describe("TaskManager", () => {
 
     it("should return undefined for unknown task", () => {
       expect(tm.updateState("nonexistent", "working")).toBeUndefined();
+    });
+  });
+
+  describe("bound", () => {
+    it("never holds more tasks than its bound, dropping the oldest finished ones", () => {
+      const tm = new TaskManager(60 * 60 * 1000, 5 * 60 * 1000, 3);
+      const sizes = ["a", "b", "c", "d", "e", "f"].map((text) => {
+        const record = tm.createTask(text);
+        tm.updateState(record.task.id, "completed", "done");
+        return { id: record.task.id, size: tm.size };
+      });
+
+      expect(sizes.map((each) => each.size)).toEqual([1, 2, 3, 3, 3, 3]);
+      // The newest three are held; the oldest went first.
+      expect(sizes.map((each) => tm.getTask(each.id) !== undefined)).toEqual([
+        false,
+        false,
+        false,
+        true,
+        true,
+        true,
+      ]);
+    });
+
+    it("takes no new task while every held task is still in flight", () => {
+      const tm = new TaskManager(60 * 60 * 1000, 5 * 60 * 1000, 2);
+      const first = tm.createTask("a");
+      tm.updateState(first.task.id, "working");
+      const second = tm.createTask("b");
+      tm.updateState(second.task.id, "working");
+
+      expect(tm.hasRoom()).toBe(false);
+      expect(() => tm.createTask("c")).toThrow(TaskCapacityError);
+      expect(tm.size).toBe(2);
+
+      // A finished task makes room again.
+      tm.updateState(first.task.id, "completed", "done");
+      expect(tm.hasRoom()).toBe(true);
+      expect(tm.createTask("c").task.status.state).toBe("submitted");
+      expect(tm.size).toBe(2);
+      expect(tm.getTask(first.task.id)).toBeUndefined();
     });
   });
 

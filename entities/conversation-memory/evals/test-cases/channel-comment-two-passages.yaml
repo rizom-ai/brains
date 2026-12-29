@@ -1,0 +1,50 @@
+id: channel-comments-two-passages
+name: Proposes one comment per passage that is talked about
+description: >-
+  Mira corrects when the volunteers meet and Tomas asks about the night bus;
+  a request to the brain in between is nobody's comment. The pickup finds
+  two comments, each on its own passage.
+type: plugin
+tags:
+  - conversation-memory
+  - channel-comments
+plugin: conversation-memory
+handler: extractChannelComments
+
+input:
+  entry:
+    title: Lantern night
+    content: |
+      # Lantern night
+
+      Lantern night is on the last Saturday of the month, on the east quay.
+
+      Doors open at six. The choir begins on the quay at eight, and sings for about forty minutes.
+
+      The lanterns go out at **eleven**, before the last ferry. Anyone who misses it can take the night bus from the market square.
+
+      Volunteers meet at the boathouse at four to bring the boats in and hang the lines.
+  messages:
+    - speaker: Mira
+      userId: usr_mira
+      content: Volunteers should meet at three, not four. Hanging the lines took two hours last year.
+    - speaker: Tomas
+      userId: usr_tomas
+      content: "@brain when is the next full moon?"
+      withBrain: true
+    - speaker: Tomas
+      userId: usr_tomas
+      content: Does the night bus still stop at the market square? I thought they moved it to the station.
+
+expectedOutput:
+  validateEach:
+    - path: count
+      equals: 2
+    - path: comments[0].message
+      equals: 1
+    - path: comments[0].quote
+      matches: "[Vv]olunteers|four"
+    - path: comments[1].message
+      equals: 3
+    - path: comments[1].quote
+      matches: "night bus|market square"

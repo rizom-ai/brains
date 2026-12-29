@@ -1,0 +1,107 @@
+id: paperstage-tidy-project-kickoff
+name: "Tidy it into layers: a project kickoff for a new booking system"
+description: A title slide and eight more, with notes, a milestone table, a team list and a risks slide
+type: plugin
+tags:
+  - paperstage
+  - tidy-outline
+plugin: paperstage
+handler: tidyOutline
+
+input:
+  stage: paper
+  outline: |
+    # Booking system kickoff
+
+    Clinic scheduling, phase one
+
+    > note: Introduce yourself and the sponsor first.
+
+    ## Why we are here
+
+    Patients wait 9 days for a first appointment.
+
+    Half of all calls to the front desk are about bookings.
+
+    - 1,800 calls a week
+    - 14% of appointments missed
+
+    ## What we will build
+
+    Online booking for the four clinics.
+
+    - Patients book and move their own appointments
+    - Reminders by text two days before
+    - Front desk sees one calendar for all clinics
+
+    ## What we will not build
+
+    - Billing
+    - Video consultations
+    - A mobile app
+
+    > note: Expect pushback on the app. Hold the line.
+
+    ## The team
+
+    - Role · Name
+    - Product · Sara de Vries
+    - Engineering · Tom Okafor
+    - Design · Lin Wei
+    - Clinic lead · Dr. Amal Haddad
+
+    ## Milestones
+
+    - Milestone · When
+    - Prototype with two clinics · Week 6
+    - All four clinics · Week 12
+    - Old phone line retired · Week 20
+
+    ## Risks
+
+    The calendar data is in three systems.
+
+    - Two clinics still use paper diaries
+    - The old system has no export
+
+    > note: Tom has a plan for the export; ask him to say a word.
+
+    ## How we will know it worked
+
+    Waits under 5 days by the end of phase one.
+
+    - Booking calls halved
+    - Missed appointments under 8%
+
+    ## Next steps
+
+    Interviews with front desk staff this week.
+
+    - Book a slot with Sara
+    - Read the one-page brief
+
+expectedOutput:
+  validateEach:
+    - path: tidied
+      equals: true
+    - path: wordsKept
+      equals: true
+    - path: noNewWords
+      equals: true
+    - path: screensKept
+      equals: true
+    - path: clean
+      equals: true
+    - path: hasLayers
+      equals: true
+  qualityCriteria:
+    minRelevanceScore: 4
+    minAccuracyScore: 4
+    minQualityScore: 4
+    evaluationPrompt: |
+      Judge the tidied outline as what a visitor gets after importing this deck and pressing "Tidy it into layers":
+      - Every line of the deck is still there, word for word, on its own screen. The only additions allowed are the format's directives (HTML comments) and "###" detail headings made of the screen's own words (a line or bold phrase moved up, the first words of what moves behind, a table's header, or the screen's heading). No heading says words of its own.
+      - Every slide is still its own "##" screen, under its own heading, in the same order: none merged, none split.
+      - Each screen keeps on its face the lines that carry its idea (a short list of two or three points may stay); figures, tables and long lists wait behind it as "###" detail, and no face is left empty.
+      - Speaker notes ("> note:") stay with their screen, after the lines on its face: that is where they belong, not a move. A screen whose words are one short list, or one table and nothing else, may stay as it is, since moving it behind would leave the screen empty.
+      - It reads as a talk a room follows one idea at a time, not as the slides again.

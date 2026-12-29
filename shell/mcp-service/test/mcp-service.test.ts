@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, spyOn } from "bun:test";
+import { describe, it, expect, beforeEach, mock, spyOn } from "bun:test";
 import {
   createMcpHandler,
   InMemoryTransport,
@@ -11,7 +11,9 @@ import {
 import { MCPService } from "../src/mcp-service";
 import type { IMessageBus } from "@brains/messaging-service";
 import { createMockMessageBus } from "@brains/messaging-service/test";
+import { notePeerContent } from "@brains/operation-context";
 import { createMockLogger, createSilentLogger } from "@brains/test-utils";
+import { isRecord } from "@brains/utils/is-record";
 import { z } from "@brains/utils/zod";
 import type { Tool, Resource, ResourceTemplate, Prompt } from "../src/types";
 
@@ -156,7 +158,9 @@ describe("MCPService", () => {
     // whole bus, so a member added to IMessageBus does not silently leave this
     // stub incomplete.
     mockMessageBus = createMockMessageBus({
-      returns: { send: { success: true, data: "test" } },
+      returns: {
+        send: { success: true, data: { success: true, data: "test" } },
+      },
     });
 
     mcpService = MCPService.createFresh(mockMessageBus, createSilentLogger());
@@ -231,6 +235,7 @@ describe("MCPService", () => {
     it.each(["resource", "template", "prompt"] as const)(
       "does not retain a %s after SDK registration fails",
       (kind) => {
+        mcpService.setProtocolMode("debug");
         const resource: Resource = {
           name: "retry-resource",
           uri: "test://retry",
@@ -435,6 +440,7 @@ describe("MCPService", () => {
     });
 
     it("forwards channel metadata without trusting client user metadata", async () => {
+      mcpService.setProtocolMode("debug");
       const tool: Tool = {
         name: "metadata_tool",
         description: "Metadata tool",
@@ -475,7 +481,6 @@ describe("MCPService", () => {
           toolName: "metadata_tool",
           args: { input: "value" },
           progressToken: "progress-1",
-          hasProgress: true,
           interfaceType: "matrix",
           actor: {
             kind: "external",
@@ -492,6 +497,7 @@ describe("MCPService", () => {
     });
 
     it("prefers the server-verified subject over client user metadata", async () => {
+      mcpService.setProtocolMode("debug");
       const tool: Tool = {
         name: "verified_subject_tool",
         description: "Verified subject tool",
@@ -878,6 +884,120 @@ describe("MCPService", () => {
       ).toEqual(["exposure_default_search", "exposure_agent_only"]);
     });
 
+    it("offers a shared place its reads at its level and the asker's own actions", () => {
+      const tool = (
+        name: string,
+        visibility: "public" | "trusted" | "admin",
+        sideEffects?: Tool["sideEffects"],
+      ): Tool => ({
+        name,
+        description: name,
+        inputSchema: {},
+        visibility,
+        ...(sideEffects ? { sideEffects } : {}),
+        handler: async () => ({ success: true, data: {} }),
+      });
+      for (const each of [
+        tool("place_search", "public", "none"),
+        tool("place_mail_list", "admin", "none"),
+        tool("place_rebuild", "admin", "external"),
+        tool("place_undeclared", "admin"),
+      ])
+        mcpService.registerTool("place", each);
+      const offered = (
+        ...levels: Parameters<
+          typeof mcpService.listAgentToolsForPermissionLevel
+        >
+      ): string[] =>
+        mcpService
+          .listAgentToolsForPermissionLevel(...levels)
+          .map((entry) => entry.tool.name)
+          .filter((name) => name.startsWith("place_"));
+
+      expect(offered("trusted", "admin")).toEqual([
+        "place_search",
+        "place_rebuild",
+      ]);
+      expect(offered("trusted")).toEqual(["place_search"]);
+      expect(offered("admin")).toHaveLength(4);
+    });
+
+    it("offers each caller the input its permission allows, and no tool when none", async () => {
+      const narrowed: Tool = {
+        name: "tides_act",
+        description: "Close or purge tides",
+        localDescription: "Close/purge",
+        agentSpecialty: "Close or purge",
+        descriptionFor: (level) =>
+          level === "admin" ? "Close or purge tides" : "Close tides",
+        inputSchema: { action: z.enum(["close", "purge"]) },
+        visibility: "trusted",
+        sideEffects: "writes",
+        inputSchemaFor: (level) =>
+          level === "admin"
+            ? { action: z.enum(["close", "purge"]) }
+            : level === "trusted"
+              ? { action: z.enum(["close"]) }
+              : undefined,
+        handler: async () => ({ success: true, data: {} }),
+      };
+      mcpService.setProtocolMode("debug");
+      mcpService.registerTool("tides", narrowed);
+
+      const actionsFor = (
+        level: "public" | "trusted" | "admin",
+      ): unknown[] | undefined => {
+        const listed = mcpService
+          .listAgentToolsForPermissionLevel(level)
+          .find(({ tool }) => tool.name === "tides_act")?.tool;
+        const action = listed?.inputSchema["action"];
+        return action instanceof z.ZodEnum ? action.options : undefined;
+      };
+      expect(actionsFor("admin")).toEqual(["close", "purge"]);
+      expect(actionsFor("trusted")).toEqual(["close"]);
+      expect(
+        mcpService.listAgentToolsForPermissionLevel("trusted")[0]?.tool
+          .agentSpecialty,
+      ).toBeUndefined();
+      expect(
+        mcpService.listAgentToolsForPermissionLevel("admin")[0]?.tool
+          .agentSpecialty,
+      ).toBe("Close or purge");
+      expect(
+        mcpService.listAgentToolsForPermissionLevel("trusted")[0]?.tool
+          .localDescription,
+      ).toBeUndefined();
+      expect(
+        mcpService.listAgentToolsForPermissionLevel("trusted")[0]?.tool
+          .description,
+      ).toBe("Close tides");
+      expect(actionsFor("public")).toBeUndefined();
+      expect(
+        mcpService.listProtocolToolsForPermissionLevel("trusted", "debug"),
+      ).toEqual([]);
+
+      const client = new Client({ name: "narrow-test", version: "1.0.0" });
+      const server = mcpService.createMcpServer("admin");
+      const [clientTransport, serverTransport] =
+        InMemoryTransport.createLinkedPair();
+      await server.connect(serverTransport);
+      await client.connect(clientTransport);
+      try {
+        const { tools } = await client.listTools();
+        const schema = z
+          .object({
+            properties: z.object({ action: z.object({ enum: z.unknown() }) }),
+          })
+          .parse(tools.find((tool) => tool.name === "tides_act")?.inputSchema);
+        expect(schema.properties.action.enum).toEqual(["close", "purge"]);
+        expect(
+          tools.find((tool) => tool.name === "tides_act")?.description,
+        ).toBe("Close or purge tides");
+      } finally {
+        await client.close();
+      }
+    });
+
     it("lists protocol tools by permission and mode without changing server state", () => {
       const readTool: Tool = {
         name: "surface_search",
@@ -920,19 +1040,22 @@ describe("MCPService", () => {
       mcpService.registerTool("plugin", agentOnlyTool);
       mcpService.registerTool("plugin", optInTool);
 
+      for (const level of ["public", "trusted", "admin"] as const) {
+        expect(
+          mcpService.listProtocolToolsForPermissionLevel(level, "basic"),
+        ).toEqual([]);
+        if (level !== "admin") {
+          expect(
+            mcpService.listProtocolToolsForPermissionLevel(level, "debug"),
+          ).toEqual([]);
+        }
+      }
       expect(
         mcpService
-          .listProtocolToolsForPermissionLevel("trusted", "basic")
-          .map((entry) => entry.tool.name),
-      ).toEqual(["surface_opt_in"]);
-      expect(
-        mcpService
-          .listProtocolToolsForPermissionLevel("trusted", "debug")
+          .listProtocolToolsForPermissionLevel("admin", "debug")
           .map((entry) => entry.tool.name),
       ).toEqual(["surface_search", "surface_create", "surface_opt_in"]);
-      expect(listProtocolToolNames(mcpService.getMcpServer())).toEqual([
-        "surface_opt_in",
-      ]);
+      expect(listProtocolToolNames(mcpService.getMcpServer())).toEqual([]);
     });
 
     it("keeps direct MCP disabled tools off protocol servers even in debug mode", () => {
@@ -972,7 +1095,7 @@ describe("MCPService", () => {
       mcpService.registerTool("plugin", directMcpOnlyTool);
 
       expect(
-        listProtocolToolNames(mcpService.createMcpServer("public")),
+        listProtocolToolNames(mcpService.createMcpServer("admin")),
       ).toEqual(["protocol_default_search", "protocol_direct_mcp_only"]);
     });
   });
@@ -1040,6 +1163,16 @@ describe("MCPService", () => {
       });
 
       mcpService.setProtocolMode("debug");
+      for (const level of ["public", "trusted"] as const) {
+        expect(
+          listProtocolToolNames(mcpService.createMcpServer(level)),
+        ).toEqual(["chat", "confirm"]);
+        expect(
+          mcpService
+            .listProtocolToolsForPermissionLevel(level, "debug")
+            .map(({ tool }) => tool.name),
+        ).toEqual(["chat", "confirm"]);
+      }
       expect(listProtocolToolNames(mcpService.getMcpServer())).toEqual([
         "search",
         "entity_create",
@@ -1130,10 +1263,177 @@ describe("MCPService", () => {
       }
     });
 
+    it("advertises the parsed data and returns the same envelope as JSON and structured content", async () => {
+      const responses = [
+        { success: true, data: { count: 4 } },
+        {
+          needsConfirmation: true,
+          toolName: "typed_count",
+          summary: "Count?",
+          args: {},
+        },
+        { success: false, code: "not_found", error: "No match" },
+      ];
+      const queue = [...responses];
+      spyOn(mockMessageBus, "send").mockImplementation(async () => ({
+        success: true,
+        data: queue.shift(),
+      }));
+      mcpService.registerTool("test", {
+        name: "typed_count",
+        description: "Count entries",
+        visibility: "public",
+        directMcpExposure: "basic",
+        inputSchema: {},
+        // The handler already parsed its output. Do not run its transform twice.
+        outputSchema: z.object({
+          count: z.string().transform(Number).pipe(z.number()),
+        }),
+        handler: async () => ({ success: true, data: { count: 4 } }),
+      });
+      mcpService.setProtocolMode("debug");
+      const client = new Client({ name: "output-test", version: "1.0.0" });
+      const server = mcpService.createMcpServer("admin");
+      const [local, remote] = InMemoryTransport.createLinkedPair();
+      await server.connect(remote);
+      await client.connect(local);
+      try {
+        const { tools } = await client.listTools();
+        expect(tools[0]?.outputSchema).toMatchObject({
+          type: "object",
+          anyOf: expect.arrayContaining([
+            expect.objectContaining({
+              properties: expect.objectContaining({
+                data: expect.objectContaining({
+                  properties: { count: { type: "number" } },
+                }),
+              }),
+            }),
+          ]),
+        });
+        for (const response of responses) {
+          const answer = await client.callTool({
+            name: "typed_count",
+            arguments: {},
+          });
+          expect(answer.structuredContent).toEqual(response);
+          expect(answer.content).toEqual([
+            {
+              type: "text",
+              text: JSON.stringify(answer.structuredContent, null, 2),
+            },
+          ]);
+          expect(answer.isError === true).toBe(response.success === false);
+        }
+      } finally {
+        await client.close();
+        await server.close();
+      }
+    });
+
+    it("names the brains whose shared content a call read, and what to do with it", async () => {
+      mcpService.registerTool("test", {
+        name: "read_note",
+        description: "Read a note",
+        visibility: "public",
+        directMcpExposure: "basic",
+        inputSchema: {},
+        outputSchema: z.object({ text: z.string() }),
+        handler: async () => ({ success: true, data: { text: "Hedges" } }),
+      });
+      const reads = [["third.example", "fourth.example"], []];
+      spyOn(mockMessageBus, "send").mockImplementation(async () => {
+        notePeerContent(reads.shift() ?? []);
+        return {
+          success: true,
+          data: { success: true, data: { text: "Hedges" } },
+        };
+      });
+      mcpService.setProtocolMode("debug");
+      const client = new Client({ name: "shared-test", version: "1.0.0" });
+      const server = mcpService.createMcpServer("admin");
+      const [local, remote] = InMemoryTransport.createLinkedPair();
+      await server.connect(remote);
+      await client.connect(local);
+      const read = (): ReturnType<typeof client.callTool> =>
+        client.callTool({ name: "read_note", arguments: {} });
+      try {
+        await client.listTools();
+        expect((await read()).structuredContent).toEqual({
+          success: true,
+          data: { text: "Hedges" },
+          fromBrains: ["fourth.example", "third.example"],
+          sharedContent:
+            "This uses what fourth.example and third.example shared with this brain only: pass these domains as writtenFrom when you save anything written from it.",
+        });
+        expect((await read()).structuredContent).toEqual({
+          success: true,
+          data: { text: "Hedges" },
+        });
+      } finally {
+        await client.close();
+        await server.close();
+      }
+    });
+
+    it("checks a call without transforming it, so the tool parses its input once", async () => {
+      const transform = mock((count: number) => count + 1);
+      const inputShape = { count: z.number().transform(transform) };
+      const tool: Tool = {
+        name: "count_up",
+        description: "Count up",
+        visibility: "public",
+        directMcpExposure: "basic",
+        inputSchema: inputShape,
+        handler: async (input) => ({
+          success: true,
+          data: z.object(inputShape).parse(input),
+        }),
+      };
+      mcpService.registerTool("test", tool);
+      // The bus hands the call to the tool as the plugin's executor does.
+      spyOn(mockMessageBus, "send").mockImplementation(async ({ payload }) => ({
+        success: true,
+        data: await tool.handler(isRecord(payload) ? payload["args"] : {}, {
+          interfaceType: "mcp",
+          actor: { kind: "agent", agentId: "transform-test" },
+        }),
+      }));
+      mcpService.setProtocolMode("debug");
+      const client = new Client({ name: "transform-test", version: "1.0.0" });
+      const server = mcpService.createMcpServer("admin");
+      const [local, remote] = InMemoryTransport.createLinkedPair();
+      await server.connect(remote);
+      await client.connect(local);
+      try {
+        const answer = await client.callTool({
+          name: "count_up",
+          arguments: { count: 1 },
+        });
+        expect(answer.structuredContent).toEqual({
+          success: true,
+          data: { count: 2 },
+        });
+        expect(transform).toHaveBeenCalledTimes(1);
+        const rejected = await client
+          .callTool({ name: "count_up", arguments: { count: "one" } })
+          .then(
+            (result) => result.isError === true,
+            () => true,
+          );
+        expect(rejected).toBe(true);
+        expect(transform).toHaveBeenCalledTimes(1);
+      } finally {
+        await client.close();
+        await server.close();
+      }
+    });
+
     it("enforces strict operation branches and root fields over the real protocol", async () => {
       mcpService.registerTool("test", {
         name: "typed_update",
         description: "Typed update",
+        cli: { name: "edit" },
         visibility: "public",
         directMcpExposure: "basic",
         inputSchema: {
@@ -1152,14 +1452,16 @@ describe("MCPService", () => {
         },
         handler: async () => ({ success: true, data: { updated: "plan" } }),
       });
+      mcpService.setProtocolMode("debug");
       const client = new Client({ name: "schema-test", version: "1.0.0" });
-      const server = mcpService.createMcpServer("public");
+      const server = mcpService.createMcpServer("admin");
       const [clientTransport, serverTransport] =
         InMemoryTransport.createLinkedPair();
       await server.connect(serverTransport);
       await client.connect(clientTransport);
       try {
         const listed = await client.listTools();
+        expect(listed.tools[0]?._meta?.["rizom.ai/cliName"]).toBe("edit");
         expect(listed.tools[0]?.inputSchema).toMatchObject({
           additionalProperties: false,
           properties: {
@@ -1233,10 +1535,11 @@ describe("MCPService", () => {
         handler: async () => ({ success: true, data: "ok" }),
       };
 
+      mcpService.setProtocolMode("debug");
       mcpService.registerTool("metadata-plugin", tool);
 
       const client = new Client({ name: "mcp-test", version: "1.0.0" });
-      const mcpServer = mcpService.createMcpServer("public");
+      const mcpServer = mcpService.createMcpServer("admin");
       const [clientTransport, serverTransport] =
         InMemoryTransport.createLinkedPair();
 
@@ -1261,12 +1564,11 @@ describe("MCPService", () => {
             toolName: "client_metadata",
             args: { input: "value" },
             progressToken: "progress-2",
-            hasProgress: true,
             interfaceType: "matrix",
             conversationId: "conversation-1",
             channelId: "room-1",
             channelName: "Room One",
-            userPermissionLevel: "public",
+            userPermissionLevel: "admin",
           }),
           sender: "MCPService",
         });
@@ -1276,7 +1578,57 @@ describe("MCPService", () => {
       }
     });
 
+    it("delivers a tool's progress to the calling client", async () => {
+      const tool: Tool = {
+        name: "slow_import",
+        description: "Report progress",
+        inputSchema: {},
+        visibility: "public",
+        sideEffects: "none",
+        directMcpExposure: "basic",
+        handler: async () => ({ success: true, data: "ok" }),
+      };
+      // The owning plugin reports progress through the callback it is handed.
+      spyOn(mockMessageBus, "send").mockImplementation(async ({ payload }) => {
+        const report =
+          isRecord(payload) && typeof payload["sendProgress"] === "function"
+            ? payload["sendProgress"]
+            : undefined;
+        await report?.({ progress: 1, total: 2, message: "Halfway" });
+        return { success: true, data: "ok" };
+      });
+      mcpService.setProtocolMode("debug");
+      mcpService.registerTool("import-plugin", tool);
+
+      const client = new Client({ name: "mcp-test", version: "1.0.0" });
+      const mcpServer = mcpService.createMcpServer("admin");
+      const [clientTransport, serverTransport] =
+        InMemoryTransport.createLinkedPair();
+      const progress: unknown[] = [];
+
+      await mcpServer.connect(serverTransport);
+      await client.connect(clientTransport);
+      try {
+        await client.callTool(
+          { name: "slow_import", arguments: {} },
+          { onprogress: (update) => progress.push(update) },
+        );
+
+        expect(progress).toEqual([
+          expect.objectContaining({
+            progress: 1,
+            total: 2,
+            message: "Halfway",
+          }),
+        ]);
+      } finally {
+        await client.close();
+        await mcpServer.close();
+      }
+    });
+
     it("advertises private 60-second list cache hints to modern clients", async () => {
+      mcpService.setProtocolMode("debug");
       const tool: Tool = {
         name: "cached_search",
         description: "Search",
@@ -1385,10 +1737,10 @@ describe("MCPService", () => {
 
       expect(
         listProtocolToolNames(mcpService.createMcpServer("public")),
-      ).toEqual(["fresh_public_tool"]);
+      ).toEqual([]);
       expect(
         listProtocolToolNames(mcpService.createMcpServer("trusted")),
-      ).toEqual(["fresh_public_tool", "fresh_trusted_tool"]);
+      ).toEqual([]);
       expect(
         listProtocolToolNames(mcpService.createMcpServer("admin")),
       ).toEqual([
@@ -1421,8 +1773,11 @@ describe("MCPService", () => {
       mcpService.registerTool("plugin", publicTool);
       mcpService.registerTool("plugin", adminTool);
 
+      expect(listProtocolToolNames(mcpService.createMcpServer())).toEqual([]);
+      mcpService.setPermissionLevel("admin");
       expect(listProtocolToolNames(mcpService.createMcpServer())).toEqual([
         "current_public_tool",
+        "current_admin_tool",
       ]);
     });
   });
@@ -1566,6 +1921,8 @@ describe("MCPService", () => {
   });
 
   describe("resource template registration", () => {
+    beforeEach(() => mcpService.setProtocolMode("debug"));
+
     it("should register a resource template without throwing", () => {
       const template: ResourceTemplate = {
         name: "entity-list",
@@ -1662,6 +2019,8 @@ describe("MCPService", () => {
   });
 
   describe("resource template visibility gating", () => {
+    beforeEach(() => mcpService.setProtocolMode("debug"));
+
     const makeTemplate = (name: string): ResourceTemplate => ({
       name,
       uriTemplate: `entity://{type}`,
@@ -1770,6 +2129,8 @@ describe("MCPService", () => {
   });
 
   describe("plain resource per-request visibility gating", () => {
+    beforeEach(() => mcpService.setProtocolMode("debug"));
+
     it("filters resources per-request in createMcpServer based on requested permission", () => {
       const resource: Resource = {
         name: "entity://types",
@@ -1821,7 +2182,42 @@ describe("MCPService", () => {
   });
 
   describe("protocol resource registration", () => {
+    it("keeps direct capabilities out of basic on registration and rebuild, even for Admins", () => {
+      mcpService.registerResource("system", {
+        name: "types",
+        uri: "entity://types",
+        handler: async () => ({ contents: [] }),
+      });
+      mcpService.registerResourceTemplate("system", {
+        name: "detail",
+        uriTemplate: "entity://{id}",
+        handler: async () => ({ contents: [] }),
+      });
+      mcpService.registerPrompt("system", {
+        name: "show",
+        visibility: "public",
+        args: {},
+        handler: async () => ({ messages: [] }),
+      });
+      const expectHidden = (server: McpServer): void => {
+        expect(listProtocolResourceUris(server)).toEqual([]);
+        expect(listProtocolResourceTemplateNames(server)).toEqual([]);
+        expect(listProtocolPromptNames(server)).toEqual([]);
+      };
+      expectHidden(mcpService.getMcpServer());
+      expectHidden(mcpService.createMcpServer("admin"));
+      mcpService.setProtocolMode("debug");
+      const admin = mcpService.getMcpServer();
+      expect(listProtocolResourceUris(admin)).toEqual(["entity://types"]);
+      expect(listProtocolResourceTemplateNames(admin)).toEqual(["detail"]);
+      expect(listProtocolPromptNames(admin)).toEqual(["show"]);
+      expectHidden(mcpService.createMcpServer("trusted"));
+      mcpService.setProtocolMode("basic");
+      expectHidden(mcpService.getMcpServer());
+    });
+
     it("advertises and reads a plain resource through an MCP client", async () => {
+      mcpService.setProtocolMode("debug");
       const resource: Resource = {
         name: "entity-types",
         uri: "entity://types",
@@ -1874,6 +2270,8 @@ describe("MCPService", () => {
   });
 
   describe("prompt registration", () => {
+    beforeEach(() => mcpService.setProtocolMode("debug"));
+
     it("advertises prompt argument schemas and renders through an MCP client", async () => {
       const prompt: Prompt = {
         name: "create",
@@ -1939,7 +2337,6 @@ describe("MCPService", () => {
           },
         ]);
 
-        // eslint-disable-next-line @typescript-eslint/await-thenable -- bun expect(...).rejects returns a thenable the rule does not recognise
         await expect(
           client.getPrompt({ name: "create", arguments: {} }),
         ).rejects.toThrow();
@@ -1998,6 +2395,8 @@ describe("MCPService", () => {
   });
 
   describe("prompt visibility gating", () => {
+    beforeEach(() => mcpService.setProtocolMode("debug"));
+
     const makePrompt = (
       name: string,
       visibility?: Prompt["visibility"],
@@ -2045,7 +2444,7 @@ describe("MCPService", () => {
       );
     });
 
-    it("exposes explicitly public prompts to public sessions", () => {
+    it("keeps even public prompts off non-Admin servers", () => {
       mcpService.setPermissionLevel("admin");
       mcpService.registerPrompt(
         "system",
@@ -2054,7 +2453,7 @@ describe("MCPService", () => {
 
       expect(
         listProtocolPromptNames(mcpService.createMcpServer("public")),
-      ).toContain("public-prompt");
+      ).not.toContain("public-prompt");
     });
 
     it("filters prompts per-request in createMcpServer based on requested permission", () => {
@@ -2071,10 +2470,10 @@ describe("MCPService", () => {
 
       expect(
         listProtocolPromptNames(mcpService.createMcpServer("public")),
-      ).toEqual(["public-prompt"]);
+      ).toEqual([]);
       expect(
         listProtocolPromptNames(mcpService.createMcpServer("trusted")),
-      ).toEqual(["public-prompt", "trusted-prompt"]);
+      ).toEqual([]);
       expect(
         listProtocolPromptNames(mcpService.createMcpServer("admin")),
       ).toEqual(["public-prompt", "trusted-prompt", "admin-prompt"]);

@@ -1,4 +1,3 @@
-import { JOB_CHANNELS } from "@brains/contracts";
 import type { Logger } from "@brains/utils/logger";
 import {
   CallbackProgressReporter,
@@ -9,11 +8,11 @@ import type {
   IJobProgressMonitor,
   ProgressNotification,
 } from "@brains/utils/progress";
-import type { IMessageBus } from "@brains/messaging-service";
+import { broadcastChannel, type IMessageBus } from "@brains/messaging-service";
 import type { IBatchJobManager, IJobQueueService, JobInfo } from "./types";
 import { JobContextSchema, type JobContext } from "./schema/types";
 import type { BatchJobStatus } from "./batch-schemas";
-import type { JobProgressEvent } from "./schemas";
+import { jobProgressChannel, type JobProgressEvent } from "./schemas";
 
 const jobResultRecordSchema = z.preprocess(
   (value) => {
@@ -100,7 +99,7 @@ export class JobProgressMonitor implements IJobProgressMonitor {
 
   /** Flush one bounded durable update page; concurrent callers join its drain. */
   public pollDurableUpdates(): Promise<void> {
-    if (this.stopped) return Promise.resolve();
+    if (this.stopped || !this.publishesEvents) return Promise.resolve();
     if (this.activePoll) return this.activePoll;
     // Attach ownership before invoking an injected queue, which may re-enter
     // stop() synchronously while beginning its read.
@@ -119,6 +118,15 @@ export class JobProgressMonitor implements IJobProgressMonitor {
         this.pollCursor,
         100,
       );
+      // Resolve membership before advancing the cursor. A transient read
+      // failure must not drop the page containing a terminal batch event.
+      // A silent job may also satisfy a visible batch through deduplication.
+      const ids = updates.flatMap(({ job }) =>
+        job.status === "completed" || job.status === "failed" ? [job.id] : [],
+      );
+      const batches = ids.length
+        ? await this.batchJobManager.getBatchProgress(ids)
+        : [];
       for (const update of updates) {
         this.pollCursor = update.cursor;
         if (update.job.status === "processing" && update.job.progress) {
@@ -127,13 +135,14 @@ export class JobProgressMonitor implements IJobProgressMonitor {
           update.job.status === "completed" ||
           update.job.status === "failed"
         ) {
-          await this.handleJobStatusChange(
+          await this.emitJobStatusEvent(
             update.job.id,
             update.job.status,
-            update.job.metadata,
+            update.job,
           );
         }
       }
+      await this.publishBatches(batches);
     } catch (error) {
       this.logger.error("Failed to poll durable job progress", { error });
     }
@@ -194,12 +203,12 @@ export class JobProgressMonitor implements IJobProgressMonitor {
         };
       }
 
-      await this.messageBus.send({
-        type: JOB_CHANNELS.progress,
-        payload: event,
-        sender: "job-progress-monitor",
-        broadcast: true,
-      });
+      await broadcastChannel(
+        this.messageBus,
+        jobProgressChannel,
+        event,
+        "job-progress-monitor",
+      );
 
       this.logger.debug("Emitted batch progress update", {
         batchId,
@@ -224,12 +233,12 @@ export class JobProgressMonitor implements IJobProgressMonitor {
   }
 
   private async broadcastEvent(event: JobProgressEvent): Promise<void> {
-    await this.messageBus.send({
-      type: JOB_CHANNELS.progress,
-      payload: event,
-      sender: "job-progress-monitor",
-      broadcast: true,
-    });
+    await broadcastChannel(
+      this.messageBus,
+      jobProgressChannel,
+      event,
+      "job-progress-monitor",
+    );
   }
 
   private async emitJobProgress(
@@ -302,10 +311,11 @@ export class JobProgressMonitor implements IJobProgressMonitor {
   private async emitJobStatusEvent(
     jobId: string,
     status: "completed" | "failed",
+    snapshot?: JobInfo,
   ): Promise<void> {
     if (!this.publishesEvents) return;
     try {
-      const job = await this.jobQueueService.getStatus(jobId);
+      const job = snapshot ?? (await this.jobQueueService.getStatus(jobId));
       if (!job) {
         this.logger.warn(`Cannot emit ${status} for unknown job`, { jobId });
         return;
@@ -375,6 +385,14 @@ export class JobProgressMonitor implements IJobProgressMonitor {
     return undefined;
   }
 
+  private async publishBatches(batches: BatchJobStatus[]): Promise<void> {
+    for (const batch of batches) {
+      if (batch.metadata && !batch.metadata.silent) {
+        await this.emitBatchProgress(batch.batchId, batch, batch.metadata);
+      }
+    }
+  }
+
   /**
    * Get monitoring statistics
    */
@@ -405,30 +423,18 @@ export class JobProgressMonitor implements IJobProgressMonitor {
       ? parsedMetadata.data
       : undefined;
 
-    if (jobMetadata?.silent) {
-      return;
-    }
-
     try {
-      await this.emitJobStatusEvent(jobId, status);
-
-      if (jobMetadata && this.isBatchChild(jobId, jobMetadata.rootJobId)) {
-        try {
-          const rootJobId = jobMetadata.rootJobId;
-          const batchStatus =
-            await this.batchJobManager.getBatchStatus(rootJobId);
-          if (batchStatus) {
-            const batchMetadata = batchStatus.metadata ?? jobMetadata;
-            await this.emitBatchProgress(rootJobId, batchStatus, batchMetadata);
-          }
-        } catch (error) {
-          this.logger.warn("Failed to emit batch progress", {
-            jobId,
-            rootJobId: jobMetadata.rootJobId,
-            error,
-          });
-        }
+      if (
+        !jobMetadata?.silent &&
+        !this.isBatchChild(jobId, jobMetadata?.rootJobId)
+      ) {
+        await this.emitJobStatusEvent(jobId, status);
       }
+      // Each batch owns its visibility and routing, regardless of which
+      // caller first enqueued the shared job.
+      await this.publishBatches(
+        await this.batchJobManager.getBatchProgress([jobId]),
+      );
     } catch (error) {
       this.logger.error("Failed to handle job status change", {
         jobId,

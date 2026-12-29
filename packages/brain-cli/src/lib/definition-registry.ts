@@ -1,59 +1,45 @@
-import {
-  isDeclarativeBrainDefinition,
-  normalizeDeclarativeBrainDefinition,
-  registerBrainDefinitionPackages,
-  type BrainDefinition,
-} from "@brains/app";
-import type { BrainDefinition as DeclarativeBrainDefinition } from "@brains/app/contracts/brain-definition";
+import type { BrainDefinition } from "@brains/app";
+import type { BrainDefinition as DeclarativeBrainDefinition } from "@brains/sdk";
+import type { BrainYamlConfig } from "./brain-yaml";
 
-type LoadableBrainDefinition = BrainDefinition | DeclarativeBrainDefinition;
+/** A definition `brain.yaml` can name: the bundled one or a scoped package's. */
+export type LoadableBrainDefinition =
+  BrainDefinition | DeclarativeBrainDefinition;
 
-function withRuntimeOwnedInterfaceHost(
+/** A declarative brain with an interface has its routes served over HTTP. */
+async function withRuntimeOwnedInterfaceHost(
   definition: DeclarativeBrainDefinition,
-): BrainDefinition {
+): Promise<BrainDefinition> {
+  const { normalizeDeclarativeBrainDefinition } = await import("@brains/app");
   const normalized = normalizeDeclarativeBrainDefinition(definition);
-  if (
-    !definition.plugins.some(
-      ({ definition: plugin }) => plugin.family === "interface",
-    )
-  ) {
-    return normalized;
-  }
-  const alreadyHostsRoutes =
-    normalized.interfaces.some(([id]) => id === "webserver") ||
-    normalized.capabilities.some(([id]) => id === "webserver");
-  if (alreadyHostsRoutes) return normalized;
-
-  const webserver = getCanonicalDefinition().interfaces.find(
-    ([id]) => id === "webserver",
-  );
-  if (!webserver) {
-    throw new Error("Canonical runtime has no webserver interface host");
-  }
-  return {
-    ...normalized,
-    interfaces: [...normalized.interfaces, webserver],
-    ...(normalized.bundles
-      ? {
-          bundles: normalized.bundles.map((bundle) => ({
-            ...bundle,
-            members: [...bundle.members, "webserver"],
-          })),
-        }
-      : {}),
-  };
+  return definition.plugins.some(
+    ({ definition: plugin }) => plugin.family === "interface",
+  )
+    ? { ...normalized, http: true }
+    : normalized;
 }
 
-let canonicalDefinition: BrainDefinition | undefined;
+/**
+ * The bundled canonical definition, or what loads it. A loader keeps the
+ * brain's whole module graph out of a process that never boots it: the
+ * supervisor, and every command that is not `start`.
+ */
+let canonicalDefinition:
+  BrainDefinition | (() => Promise<BrainDefinition>) | undefined;
 
-/** Install the one bundled canonical definition during package startup. */
-export function setCanonicalDefinition(definition: BrainDefinition): void {
+/** Install the one bundled canonical definition, or its loader, during package startup. */
+export function setCanonicalDefinition(
+  definition: BrainDefinition | (() => Promise<BrainDefinition>),
+): void {
   canonicalDefinition = definition;
 }
 
-export function getCanonicalDefinition(): BrainDefinition {
+export async function getCanonicalDefinition(): Promise<BrainDefinition> {
   if (!canonicalDefinition) {
     throw new Error("Canonical brain definition is not registered");
+  }
+  if (typeof canonicalDefinition === "function") {
+    canonicalDefinition = await canonicalDefinition();
   }
   return canonicalDefinition;
 }
@@ -78,6 +64,8 @@ export async function loadDefinition(
   name: string,
 ): Promise<LoadableBrainDefinition> {
   if (name === "brain") return getCanonicalDefinition();
+  const { isDeclarativeBrainDefinition, registerBrainDefinitionPackages } =
+    await import("@brains/app");
   const module = await import(name);
   const definition: unknown = module.default;
   if (
@@ -92,6 +80,21 @@ export async function loadDefinition(
   return isDeclarativeBrainDefinition(definition)
     ? withRuntimeOwnedInterfaceHost(definition)
     : definition;
+}
+
+/** Only boot needs a model. Offline commands can still inspect a definition without one. */
+export async function loadDefinitionForBoot(config: BrainYamlConfig): Promise<{
+  definition: LoadableBrainDefinition;
+  model: string;
+}> {
+  const definition = await loadDefinition(config.brain);
+  const model = config.model ?? definition.model;
+  if (!model?.trim()) {
+    throw new Error(
+      'No AI model configured. Set "model" in defineBrain() or brain.yaml.',
+    );
+  }
+  return { definition, model };
 }
 
 export function resetCanonicalDefinition(): void {

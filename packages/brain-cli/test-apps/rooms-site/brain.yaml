@@ -1,0 +1,31 @@
+# A team brain that keeps its rooms beside a public site: people talk and keep
+# records for their groups in Studio, and visitors read the built site.
+# Rooms need the brain's own homeserver. Export the MATRIX_* values and start
+# it as test-apps/matrix/brain.yaml says; for the rooms in Studio, also export
+# its BRAIN_ENCRYPTION_KEY.
+brain: brain
+bundleContract: capability-bundles-v1
+anchor: team
+kind: team
+bundles:
+  - core
+  - media
+  - automation
+  - web
+  - chat
+  - site
+  - matrix
+  - team
+
+plugins:
+  directory-sync:
+    seedContentPath: ../../eval-content/recipes/team
+    autoSync: true
+    initialSync: true
+    git:
+      repo: rizom-ai/canonical-rooms-site-test-content
+      gitUrl: file:///tmp/canonical-rooms-site-offline-test-content.git
+      bootstrapFromSeed: true
+site:
+  package: "@brains/site-organization"
+  theme: "@brains/theme-rizom"

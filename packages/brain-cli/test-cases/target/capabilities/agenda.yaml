@@ -1,0 +1,19 @@
+id: capabilities-agenda
+name: Move a watched grant to In
+type: tool_invocation
+tags: [recipe-capabilities]
+setup: { permissionLevel: admin, isAnchor: true }
+turns:
+  - userMessage: "We've decided to pursue the Civic Library Grant. Move it from Watch to In on our opportunities agenda. Don't start drafting yet."
+successCriteria:
+  expectedTools:
+    - toolName: system_transition
+      argsContain:
+        action: pursue
+        items.0.entityType: opportunity
+        items.0.entityId: civic-grant
+      argsAbsent: [items.1]
+      resultContains: { done: 1, failed: 0, skipped: 0 }
+    - toolName: system_update
+      shouldBeCalled: false
+efficiency: { maxToolCalls: 3 }

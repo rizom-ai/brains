@@ -1,7 +1,10 @@
-import { BaseEntityAdapter } from "@brains/plugins";
+import {
+  generateMarkdownWithFrontmatter,
+  parseTypedFrontmatter,
+} from "@brains/sdk/internal/entity-runtime";
+import { isoWeekOf, type IsoWeek } from "../lib/iso-week";
 import {
   trafficSnapshotFrontmatterSchema,
-  trafficSnapshotSchema,
   type TrafficSnapshot,
   type TrafficSnapshotFrontmatter,
   type TrafficSnapshotMetadata,
@@ -9,17 +12,25 @@ import {
 
 const formatCount = (n: number): string => n.toLocaleString("en");
 
+/** The ISO week a snapshot covers, from its first day. */
+function weekOf(frontmatter: TrafficSnapshotFrontmatter): IsoWeek {
+  const first = frontmatter.days[0];
+  if (!first) throw new Error("A traffic snapshot holds at least one day");
+  return isoWeekOf(first.date);
+}
+
 /** The body: the week's totals in a sentence, then a row per day. */
 function summarize(frontmatter: TrafficSnapshotFrontmatter): string {
   const totals = weekTotals(frontmatter);
+  const week = weekOf(frontmatter);
   const rows = frontmatter.days.map(
     (day) =>
       `| ${day.date} | ${formatCount(day.pageviews)}${day.estimated ? " (estimate)" : ""} | ${formatCount(day.visits)} |`,
   );
   return [
-    `# Traffic ${frontmatter.week}`,
+    `# Traffic ${week.id}`,
     "",
-    `${formatCount(totals.pageviews)} pageviews and ${formatCount(totals.visits)} visits from ${frontmatter.start} to ${frontmatter.end}.`,
+    `${formatCount(totals.pageviews)} pageviews and ${formatCount(totals.visits)} visits from ${week.start} to ${week.end}.`,
     "",
     "| Date | Pageviews | Visits |",
     "| --- | --- | --- |",
@@ -41,52 +52,46 @@ function weekTotals(frontmatter: TrafficSnapshotFrontmatter): {
   );
 }
 
-export class TrafficSnapshotAdapter extends BaseEntityAdapter<
-  TrafficSnapshot,
-  TrafficSnapshotMetadata,
-  TrafficSnapshotFrontmatter
-> {
-  constructor() {
-    super({
-      entityType: "traffic-snapshot",
-      purpose:
-        "A week of site traffic captured from Cloudflare Web Analytics: per day pageviews, visits, top paths, referrers and countries. Restricted operational data for the owner.",
-      schema: trafficSnapshotSchema,
-      frontmatterSchema: trafficSnapshotFrontmatterSchema,
-    });
-  }
-
+/**
+ * How a traffic snapshot's document is written and read: the per-day
+ * numbers in its header, its body rebuilt from them, and the week's title
+ * and totals as its metadata. What the capture writes with and the reports
+ * and the declared type read with.
+ */
+export const trafficSnapshotAdapter: {
   /** The snapshot's markdown, its body rebuilt from the numbers. */
+  createContent(frontmatter: TrafficSnapshotFrontmatter): string;
+  parseContent(content: string): TrafficSnapshotFrontmatter;
+  metadataFor(frontmatter: TrafficSnapshotFrontmatter): TrafficSnapshotMetadata;
+  fromMarkdown(markdown: string): Partial<TrafficSnapshot>;
+} = Object.freeze({
   createContent(frontmatter: TrafficSnapshotFrontmatter): string {
     const parsed = trafficSnapshotFrontmatterSchema.parse(frontmatter);
-    return this.buildMarkdown(summarize(parsed), parsed);
-  }
-
+    return generateMarkdownWithFrontmatter(summarize(parsed), parsed);
+  },
   parseContent(content: string): TrafficSnapshotFrontmatter {
-    return this.parseFrontMatter(content, trafficSnapshotFrontmatterSchema);
-  }
-
+    return parseTypedFrontmatter(
+      "traffic-snapshot",
+      content,
+      trafficSnapshotFrontmatterSchema,
+    );
+  },
   metadataFor(
     frontmatter: TrafficSnapshotFrontmatter,
   ): TrafficSnapshotMetadata {
     return {
-      title: `Traffic ${frontmatter.week}`,
-      week: frontmatter.week,
-      start: frontmatter.start,
-      end: frontmatter.end,
+      title: `Traffic ${weekOf(frontmatter).id}`,
       ...weekTotals(frontmatter),
     };
-  }
-
+  },
   fromMarkdown(markdown: string): Partial<TrafficSnapshot> {
     return {
       entityType: "traffic-snapshot",
       visibility: "restricted",
       content: markdown,
-      metadata: this.metadataFor(this.parseContent(markdown)),
+      metadata: trafficSnapshotAdapter.metadataFor(
+        trafficSnapshotAdapter.parseContent(markdown),
+      ),
     };
-  }
-}
-
-export const trafficSnapshotAdapter: TrafficSnapshotAdapter =
-  new TrafficSnapshotAdapter();
+  },
+});

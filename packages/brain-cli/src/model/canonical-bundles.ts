@@ -1,4 +1,7 @@
-import { defineBundle, type CapabilityBundleDefinition } from "@brains/app";
+import {
+  defineBundle,
+  type CapabilityBundleDefinition,
+} from "@brains/app/instance-overrides";
 import {
   publishingAgentInstructions,
   publishingBundleConfig,
@@ -7,7 +10,7 @@ import {
   trustedContentEntityActions,
 } from "./bundle-policy";
 
-export const CANONICAL_BUNDLE_CONTRACT = "capability-bundles-v1";
+export { CANONICAL_BUNDLE_CONTRACT } from "./bundle-contract";
 
 export const CORE_BUNDLE_ID = "core";
 export const MEDIA_BUNDLE_ID = "media";
@@ -18,16 +21,18 @@ export const SITE_BUNDLE_ID = "site";
 export const PUBLISHING_BUNDLE_ID = "publishing";
 export const FEDERATION_BUNDLE_ID = "federation";
 export const TEAM_BUNDLE_ID = "team";
+export const MATRIX_BUNDLE_ID = "matrix";
 
 export const coreBundle: CapabilityBundleDefinition = defineBundle({
   id: CORE_BUNDLE_ID,
   members: [
     "profile",
     "prompt",
+    "conflict",
     "style-guide",
-    "ask-content",
     "directory-sync",
     "note",
+    "refined-note",
     "link",
     "topics",
     "unified-inbox",
@@ -45,12 +50,24 @@ export const mediaBundle: CapabilityBundleDefinition = defineBundle({
 
 export const automationBundle: CapabilityBundleDefinition = defineBundle({
   id: AUTOMATION_BUNDLE_ID,
-  members: ["playbook", "playbooks", "onboarding"],
+  members: ["playbooks", "onboarding"],
 });
 
 export const webBundle: CapabilityBundleDefinition = defineBundle({
   id: WEB_BUNDLE_ID,
-  members: ["webserver", "auth-service", "admin", "dashboard", "studio"],
+  members: [
+    "auth-service",
+    "admin",
+    "dashboard",
+    "studio",
+    "comment",
+    "webdav",
+    "public-spend",
+  ],
+  // The runtime serves the web surface, health, the built site and the drive
+  // over HTTP; the drive signs people in through auth-service. Public spend
+  // holds the budget public Ask and the Paperstage editor spend from.
+  http: true,
   config: [{ member: "dashboard", value: { routePath: "/" } }],
   permissions: [
     {
@@ -71,7 +88,7 @@ export const webBundle: CapabilityBundleDefinition = defineBundle({
       },
     },
   ],
-  evalDisable: ["webserver", "dashboard"],
+  evalDisable: ["dashboard"],
 });
 
 export const chatBundle: CapabilityBundleDefinition = defineBundle({
@@ -79,10 +96,10 @@ export const chatBundle: CapabilityBundleDefinition = defineBundle({
   members: [
     "chat",
     "web-chat",
+    "ask-content",
     "email",
     "notifications",
     "conversation-memory",
-    "action-board",
     "faq",
   ],
   permissions: [
@@ -100,7 +117,14 @@ export const chatBundle: CapabilityBundleDefinition = defineBundle({
 
 export const siteBundle: CapabilityBundleDefinition = defineBundle({
   id: SITE_BUNDLE_ID,
-  members: ["site-info", "site-content", "site-builder", "analytics"],
+  members: [
+    "site-info",
+    "site-content",
+    "site-builder",
+    "form",
+    "translation",
+    "analytics",
+  ],
   config: [
     {
       member: "dashboard",
@@ -117,8 +141,11 @@ export const publishingBundle: CapabilityBundleDefinition = defineBundle({
     "series",
     "portfolio",
     "decks",
+    "pamphlet",
     "content-pipeline",
     "social-media",
+    // Videos are kept for the social posts that go out with them.
+    "video",
     "newsletter",
     "stock-photo",
   ],
@@ -128,7 +155,10 @@ export const publishingBundle: CapabilityBundleDefinition = defineBundle({
 
 export const federationBundle: CapabilityBundleDefinition = defineBundle({
   id: FEDERATION_BUNDLE_ID,
-  members: ["atproto", "atproto-registry"],
+  // Both directions: the brain publishes itself, and points to what other
+  // brains publish. The lexicon registry is the authority's alone, added by
+  // the one brain that serves it.
+  members: ["atproto", "references"],
   evalDisable: ["atproto"],
 });
 
@@ -140,6 +170,12 @@ export const teamBundle: CapabilityBundleDefinition = defineBundle({
     {
       member: "note",
       config: { entityActions: { note: trustedContentEntityActions } },
+    },
+    {
+      member: "refined-note",
+      config: {
+        entityActions: { "refined-note": trustedContentEntityActions },
+      },
     },
     {
       member: "link",
@@ -158,6 +194,7 @@ export const teamBundle: CapabilityBundleDefinition = defineBundle({
       config: {
         entityActions: {
           decision: trustedContentEntityActions,
+          insight: trustedContentEntityActions,
           "action-item": trustedContentEntityActions,
         },
       },
@@ -171,6 +208,22 @@ export const teamBundle: CapabilityBundleDefinition = defineBundle({
   agentInstructions: teamAgentInstructions,
 });
 
+/**
+ * The brain's own Matrix homeserver, fronted at its domain. The chat bundle's
+ * interface talks on it as the brain's bot.
+ */
+export const matrixBundle: CapabilityBundleDefinition = defineBundle({
+  id: MATRIX_BUNDLE_ID,
+  members: ["matrix-server"],
+  http: true,
+  permissions: [
+    {
+      member: "chat",
+      config: { rules: [{ pattern: "matrix:*", level: "public" }] },
+    },
+  ],
+});
+
 export const canonicalBundles: CapabilityBundleDefinition[] = [
   coreBundle,
   mediaBundle,
@@ -180,5 +233,6 @@ export const canonicalBundles: CapabilityBundleDefinition[] = [
   siteBundle,
   publishingBundle,
   federationBundle,
+  matrixBundle,
   teamBundle,
 ];

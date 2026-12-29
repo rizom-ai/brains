@@ -15,7 +15,8 @@
   --console-text: var(--color-text);
   --console-text-dim: var(--color-text-muted);
   --console-text-muted: var(--color-text-light);
-  --console-text-faint: var(--color-border);
+  /* Text, not a rule: readable, as the muted text is. */
+  --console-text-faint: var(--color-text-light);
   --console-accent: var(--color-accent);
   --console-secondary: var(--color-secondary);
   --console-ok: var(--color-success);
@@ -26,6 +27,11 @@
     0 1px 0 color-mix(in srgb, var(--console-text) 3%, transparent) inset,
     0 24px 58px -30px
       color-mix(in srgb, var(--console-bg-deep) 72%, transparent);
+  --console-shadow-ink: color-mix(
+    in srgb,
+    var(--console-bg-deep) 72%,
+    transparent
+  );
   color-scheme: dark;
 }
 
@@ -38,7 +44,8 @@
   --console-text: var(--color-text);
   --console-text-dim: var(--color-text-muted);
   --console-text-muted: var(--color-text-light);
-  --console-text-faint: var(--color-border);
+  /* Text, not a rule: readable, as the muted text is. */
+  --console-text-faint: var(--color-text-light);
   --console-accent: var(--color-accent);
   --console-secondary: var(--color-secondary);
   --console-ok: var(--color-success);
@@ -49,6 +56,13 @@
     0 1px 0 color-mix(in srgb, var(--console-text) 3%, transparent) inset,
     0 22px 44px -30px
       color-mix(in srgb, var(--console-bg-deep) 30%, transparent);
+  /* Paper's deep tint is lighter than its dimmed backdrop: a shadow mixed
+     from it reads as a pale halo, so overlays cast an ink shadow. */
+  --console-shadow-ink: color-mix(
+    in srgb,
+    var(--console-text) 26%,
+    transparent
+  );
   color-scheme: light;
 }
 
@@ -64,6 +78,21 @@
     in srgb,
     var(--console-accent) 48%,
     transparent
+  );
+  /* The accent as text: pulled toward the text color until small type
+     reads at 4.5:1 in every shipped theme, light or dark. */
+  --console-accent-text: color-mix(
+    in srgb,
+    var(--console-accent) 65%,
+    var(--console-text)
+  );
+  /* The secondary as text (a constellation's or a territory's name): pulled
+     toward the text color as the accent is, so small type reads at 4.5:1
+     on the map's ground in every shipped theme. */
+  --console-secondary-text: color-mix(
+    in srgb,
+    var(--console-secondary) 80%,
+    var(--console-text)
   );
   --console-accent-dim: color-mix(
     in srgb,
@@ -130,7 +159,7 @@
 }
 .cp-input-row::before {
   content: "⌕";
-  color: var(--console-accent);
+  color: var(--console-accent-text);
   font-family: var(--console-mono);
   font-size: 18px;
 }
@@ -197,7 +226,7 @@
 }
 .cp-glyph {
   grid-row: span 2;
-  color: var(--console-accent);
+  color: var(--console-accent-text);
   font-family: var(--console-mono);
   font-size: 10px;
   text-align: center;
@@ -209,7 +238,7 @@
 }
 .cp-title mark {
   background: none;
-  color: var(--console-accent);
+  color: var(--console-accent-text);
   font-weight: 500;
 }
 .cp-sub {
@@ -292,5 +321,20 @@
   }
   .cp-foot span:last-child {
     margin-left: 0;
+  }
+}
+
+/*
+ * Phones draw no scrollbars: they overlay their own while scrolling, and a
+ * classic one pulls a page's right edge in and shifts the tab bar between
+ * screens that scroll and screens that do not. Component styles may set a
+ * thin bar; on a phone this rule wins over them.
+ */
+@media (max-width: 640px) {
+  * {
+    scrollbar-width: none !important;
+  }
+  *::-webkit-scrollbar {
+    display: none !important;
   }
 }

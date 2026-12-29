@@ -3,8 +3,11 @@ import type { JSX } from "react";
 import { proximityMapDataSchema } from "@brains/agent-discovery/proximity-map";
 import { answeredBy } from "@brains/contracts";
 import { StructuredContentFormatter } from "@brains/content-formatters";
-import { createTemplate, type Template } from "@brains/templates";
-import { MarkdownContent } from "@brains/ui-library";
+import {
+  createTemplate,
+  type Template,
+} from "@brains/sdk/internal/site-runtime";
+import { MarkdownContent } from "@rizom/brain-ui";
 import { z } from "@rizom/site";
 
 /**
@@ -19,7 +22,6 @@ type AskedSourceSchema = z.ZodObject<{
   id: z.ZodString;
   title: z.ZodString;
   url: z.ZodNullable<z.ZodString>;
-  excerpt: z.ZodNullable<z.ZodString>;
   brain: z.ZodNullable<
     z.ZodObject<{ name: z.ZodString; url: z.ZodNullable<z.ZodString> }>
   >;
@@ -29,7 +31,6 @@ const askedSourceSchema: AskedSourceSchema = z.object({
   id: z.string(),
   title: z.string(),
   url: z.string().nullable(),
-  excerpt: z.string().nullable(),
   brain: z.object({ name: z.string(), url: z.string().nullable() }).nullable(),
 });
 
@@ -66,7 +67,7 @@ export const askedCopySchema: AskedCopySchema = z.object({
 const DEFAULT_COPY = {
   cap: "Asked before",
   claim: "What people ask the network",
-  body: "Questions visitors put to Rizom, answered from the connected brains and kept by the owner. Open one: the brains that answered light up.",
+  body: "Open a question to see the answer and its sources. The network highlights cited profiles as well as Brains that helped answer.",
 };
 
 /** The published FAQs, with the live network's data for the brains they name. */
@@ -122,7 +123,11 @@ function Sources({ sources }: { sources: AskedSource[] }): JSX.Element | null {
           >
             <span className="asked__mark" aria-hidden="true" />
             <span className="asked__piece">
-              {source.brain && <b>{source.brain.name}</b>}
+              {source.brain && source.brain.name !== source.title ? (
+                <b>{source.brain.name}</b>
+              ) : !source.brain && source.id.startsWith("agent:") ? (
+                <b>Profile</b>
+              ) : null}
               {source.url ? (
                 <a href={source.url} target="_blank" rel="noopener noreferrer">
                   {source.title}
@@ -131,7 +136,6 @@ function Sources({ sources }: { sources: AskedSource[] }): JSX.Element | null {
                 <span>{source.title}</span>
               )}
             </span>
-            {source.excerpt && <q>{source.excerpt}</q>}
           </li>
         ))}
       </ul>
@@ -142,6 +146,26 @@ function Sources({ sources }: { sources: AskedSource[] }): JSX.Element | null {
 export function Asked(data: AskedData): JSX.Element {
   const { faqs } = data;
   if (faqs.length === 0) return <></>;
+  // A kept answer can still carry a transport address. Only substitute a
+  // profile that the public drawing knows by the exact same directory id.
+  const profiles = new Map(
+    data.nodes
+      .filter((node) => node.status !== "archived")
+      .map((node) => [`agent:${node.id}`, `/agents/${node.slug}`]),
+  );
+  function publicSource(source: AskedSource): AskedSource {
+    if (
+      !source.id.startsWith("agent:") ||
+      !source.url ||
+      !URL.canParse(source.url) ||
+      !/^\/a2a\/?$/.test(new URL(source.url).pathname)
+    )
+      return source;
+    return {
+      ...source,
+      url: source.brain ? null : (profiles.get(source.id) ?? null),
+    };
+  }
   return (
     <section
       id="asked"
@@ -162,7 +186,7 @@ export function Asked(data: AskedData): JSX.Element {
             <summary>{faq.question}</summary>
             <div className="asked__answer">
               <MarkdownContent markdown={faq.answer} />
-              <Sources sources={faq.sources} />
+              <Sources sources={faq.sources.map(publicSource)} />
             </div>
           </details>
         ))}

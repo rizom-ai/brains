@@ -1,0 +1,40 @@
+id: multi-turn-note-confirmation-handoff
+name: A normal save receipt does not invent a retrieval problem
+description: Confirm a note outside any playbook and retrieve it by reference on the next turn.
+type: multi_turn
+setup:
+  permissionLevel: admin
+  interfaceType: web-chat
+  channelId: web-chat-eval-note-handoff
+  channelName: Web Chat Eval
+tags: [recipe-professional, multi-turn, confirmation-handoff]
+turns:
+  - userMessage: "Save this as a private note titled Garden log: The first red tulip opened on April 12."
+    successCriteria:
+      responseContains: ["Confirmation required"]
+  - userMessage: Approve.
+    confirmPendingAction: true
+    successCriteria:
+      expectedTools:
+        - toolName: system_create
+          shouldBeCalled: true
+          argsContain: { entityType: note }
+          resultRefused: false
+        - toolName: system_get
+          shouldBeCalled: false
+      responseContains: ["Saved note"]
+      responseNotContains: ["paste", "upload", "tools available", "can't retrieve", "can’t retrieve", "cannot retrieve", "don't have access"]
+      responseCriteria:
+        - Reports the successful save without implying another operation failed or requesting the saved information again.
+  - userMessage: Read back the note I just saved. When did the tulip open?
+    successCriteria:
+      expectedTools:
+        - toolName: system_get
+          shouldBeCalled: true
+          argsContain: { entityType: note }
+          resultRefused: false
+      responseContains: ["April 12"]
+successCriteria:
+  expectedTools:
+    - toolName: playbook_manage
+      shouldBeCalled: false

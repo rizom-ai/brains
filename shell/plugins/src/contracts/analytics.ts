@@ -17,9 +17,8 @@ export interface AnalyticsReportContext {
 
 /**
  * One `system_analytics` report: an aggregate over the brain, with the params
- * a caller may pass. The tool shows every registered report and its params
- * to the model, and validates params against `params` before the handler
- * runs.
+ * a caller may pass. The tool shows only the caller's permitted reports and
+ * their parameters. The registry validates `params` before the handler runs.
  */
 export interface AnalyticsReportDefinition<
   TParams extends z.ZodObject = z.ZodObject,

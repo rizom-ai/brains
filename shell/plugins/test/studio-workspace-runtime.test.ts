@@ -3,8 +3,6 @@ import { describe, expect, it } from "bun:test";
 import { createSilentLogger } from "@brains/test-utils";
 import { z } from "@brains/utils/zod";
 import {
-  STUDIO_WORKSPACE_REGISTER_MESSAGE,
-  STUDIO_WORKSPACE_UNREGISTER_MESSAGE,
   DECLARATIVE_STUDIO_WORKSPACE_RENDERER,
   defineEntityCatalog,
   defineStudioWorkspace,
@@ -14,8 +12,8 @@ import {
   safeParseRuntimeStudioOperatorView,
   type StudioWorkspaceActor,
   type StudioWorkspaceRegistration,
-  type StudioWorkspaceUnregistration,
 } from "../src";
+import { recordStudioWorkspaces } from "../src/test/record-studio-workspaces";
 
 it("retains full diagnostic source text beyond the prose limit while enforcing the source-text bound", () => {
   const detail = "retained diagnostic\n".repeat(5000);
@@ -44,6 +42,250 @@ it("retains full diagnostic source text beyond the prose limit while enforcing t
   expect(
     safeParseRuntimeStudioOperatorView(
       { blocks: [{ ...view.blocks[0], text: "x".repeat(4001) }] },
+      { actions: [], permission: "trusted" },
+    ).success,
+  ).toBe(false);
+});
+
+it("lets a card carry up to four summary figures", () => {
+  const card = (summary: unknown[]): unknown => ({
+    blocks: [
+      {
+        type: "card",
+        id: "inbox",
+        label: "Inbox",
+        presentation: "disclosure",
+        summary,
+        blocks: [],
+      },
+    ],
+  });
+  const figure = { label: "open", value: 7, tone: "warn" };
+  expect(
+    safeParseRuntimeStudioOperatorView(card([figure]), {
+      actions: [],
+      permission: "trusted",
+    }),
+  ).toMatchObject({ success: true, data: { blocks: [{ summary: [figure] }] } });
+  expect(
+    safeParseRuntimeStudioOperatorView(card(Array(5).fill(figure)), {
+      actions: [],
+      permission: "trusted",
+    }).success,
+  ).toBe(false);
+});
+
+it("accepts a timeline of dated events within a forward window", () => {
+  const timeline = (block: Record<string, unknown>): unknown => ({
+    blocks: [
+      {
+        type: "timeline",
+        id: "day",
+        label: "Last 24 hours",
+        start: "2026-07-10T16:40:00.000Z",
+        end: "2026-07-11T16:40:00.000Z",
+        items: [
+          {
+            id: "event",
+            at: "2026-07-11T16:28:00.000Z",
+            title: "Note updated",
+            tone: "good",
+            target: "row",
+          },
+        ],
+        ...block,
+      },
+    ],
+  });
+  const parse = (input: unknown): boolean =>
+    safeParseRuntimeStudioOperatorView(input, {
+      actions: [],
+      permission: "trusted",
+    }).success;
+
+  expect(parse(timeline({}))).toBe(true);
+  expect(parse(timeline({ end: "2026-07-10T16:40:00.000Z" }))).toBe(false);
+  expect(
+    parse(timeline({ items: [{ id: "event", at: "yesterday", title: "x" }] })),
+  ).toBe(false);
+  expect(
+    parse(
+      timeline({
+        items: Array.from({ length: 501 }, (_, index) => ({
+          id: `event-${index}`,
+          at: "2026-07-11T16:28:00.000Z",
+          title: "x",
+        })),
+      }),
+    ),
+  ).toBe(false);
+});
+
+it("accepts a heading and a list for every day of a month", () => {
+  const days = (count: number): boolean =>
+    safeParseRuntimeStudioOperatorView(
+      {
+        blocks: [
+          {
+            type: "columns",
+            id: "days",
+            primary: Array.from({ length: count }, (_, index) => ({
+              type: "text",
+              id: `day-${index}`,
+              text: "x",
+            })),
+            aside: [],
+          },
+        ],
+      },
+      { actions: [], permission: "trusted" },
+    ).success;
+  expect(days(31)).toBe(true);
+  expect(days(51)).toBe(false);
+});
+
+it("accepts a month of events placed on their days", () => {
+  const month = (block: Record<string, unknown>): unknown => ({
+    blocks: [
+      {
+        type: "month",
+        id: "grid",
+        label: "March 2027",
+        month: "2027-03",
+        today: "2027-03-10",
+        items: [
+          {
+            id: "kickoff",
+            day: "2027-03-11",
+            title: "Kickoff",
+            time: "10:00",
+            tone: "good",
+            target: "row",
+          },
+        ],
+        ...block,
+      },
+    ],
+  });
+  const parse = (input: unknown): boolean =>
+    safeParseRuntimeStudioOperatorView(input, {
+      actions: [],
+      permission: "trusted",
+    }).success;
+
+  expect(parse(month({}))).toBe(true);
+  // An event can open something: its link reaches the page resolved.
+  const linked = safeParseRuntimeStudioOperatorView(
+    month({
+      items: [
+        {
+          id: "talk",
+          day: "2027-03-12",
+          title: "Talk",
+          link: { external: "https://events.example/talk" },
+        },
+      ],
+    }),
+    { actions: [], permission: "trusted" },
+  );
+  expect(linked).toMatchObject({
+    success: true,
+    data: {
+      blocks: [
+        {
+          items: [
+            {
+              id: "talk",
+              link: { kind: "external", href: "https://events.example/talk" },
+            },
+          ],
+        },
+      ],
+    },
+  });
+  expect(
+    parse(
+      month({
+        items: [
+          {
+            id: "talk",
+            day: "2027-03-12",
+            title: "Talk",
+            link: { external: "javascript:alert(1)" },
+          },
+        ],
+      }),
+    ),
+  ).toBe(false);
+  expect(parse(month({ today: undefined }))).toBe(true);
+  expect(parse(month({ chosen: "2027-03-12" }))).toBe(true);
+  expect(parse(month({ chosen: "the twelfth" }))).toBe(false);
+  expect(parse(month({ month: "2027-13" }))).toBe(false);
+  expect(parse(month({ month: "March" }))).toBe(false);
+  expect(
+    parse(month({ items: [{ id: "event", day: "tomorrow", title: "x" }] })),
+  ).toBe(false);
+  expect(
+    parse(
+      month({
+        items: Array.from({ length: 501 }, (_, index) => ({
+          id: `event-${index}`,
+          day: "2027-03-11",
+          title: "x",
+        })),
+      }),
+    ),
+  ).toBe(false);
+});
+
+it("lets list items carry the time they happened, read as a log", () => {
+  const log = (at: string): unknown => ({
+    blocks: [
+      {
+        type: "list",
+        id: "log",
+        presentation: "log",
+        empty: "Nothing happened.",
+        items: [{ id: "event", title: "Note updated", at }],
+      },
+    ],
+  });
+  expect(
+    safeParseRuntimeStudioOperatorView(log("2026-07-11T16:28:00.000Z"), {
+      actions: [],
+      permission: "trusted",
+    }),
+  ).toMatchObject({
+    success: true,
+    data: { blocks: [{ items: [{ at: "2026-07-11T16:28:00.000Z" }] }] },
+  });
+  expect(
+    safeParseRuntimeStudioOperatorView(log("this morning"), {
+      actions: [],
+      permission: "trusted",
+    }).success,
+  ).toBe(false);
+});
+
+it("keeps a view's status facts and bounds how many it may carry", () => {
+  const facts = [
+    { label: "Brain running", tone: "good" },
+    { label: "Queue idle" },
+  ];
+  expect(
+    safeParseRuntimeStudioOperatorView(
+      { facts, blocks: [] },
+      { actions: [], permission: "trusted" },
+    ),
+  ).toMatchObject({ success: true, data: { facts } });
+  expect(
+    safeParseRuntimeStudioOperatorView(
+      {
+        facts: Array.from({ length: 7 }, (_, index) => ({
+          label: `Fact ${index}`,
+        })),
+        blocks: [],
+      },
       { actions: [], permission: "trusted" },
     ).success,
   ).toBe(false);
@@ -120,51 +362,32 @@ const workspace = defineStudioWorkspace({
 describe("declarative Studio workspace runtime", () => {
   it("registers after setup and validates views and typed actions", async () => {
     let factories = 0;
-    const definition = defineServicePlugin({
-      id: "reading-operator",
-      config: z.object({}),
-      setup: () => ({ offset: 4 }),
-      studioWorkspaces: (context) => {
-        factories += 1;
-        const action = refresh.bind(context, ({ input, state }) => ({
-          refreshed: `${input.id}:${state.offset}`,
-        }));
-        return [
-          workspace.bind(context, {
-            actions: [action],
-            load: ({ state }) => ({ count: state.offset }),
-          }),
-        ];
+    const definition = defineServicePlugin(
+      {
+        id: "reading-operator",
+        config: z.object({}),
+        setup: () => ({ offset: 4 }),
       },
-    });
+      {
+        studioWorkspaces: (context) => {
+          factories += 1;
+          const action = refresh.bind(context, ({ input, state }) => ({
+            refreshed: `${input.id}:${state.offset}`,
+          }));
+          return [
+            workspace.bind(context, {
+              actions: [action],
+              load: ({ state }) => ({ count: state.offset }),
+            }),
+          ];
+        },
+      },
+    );
     const shell = createMockShell({
       logger: createSilentLogger("declarative-studio-runtime"),
     });
-    const registrations: StudioWorkspaceRegistration[] = [];
-    const unregistrations: StudioWorkspaceUnregistration[] = [];
-    shell
-      .getMessageBus()
-      .subscribe<StudioWorkspaceRegistration>(
-        STUDIO_WORKSPACE_REGISTER_MESSAGE,
-        (message) => {
-          registrations.push(message.payload);
-          return {
-            success: true,
-            data: {
-              workspaceUrl: `/studio/workspaces/${encodeURIComponent(message.payload.id)}`,
-            },
-          };
-        },
-      );
-    shell
-      .getMessageBus()
-      .subscribe<StudioWorkspaceUnregistration>(
-        STUDIO_WORKSPACE_UNREGISTER_MESSAGE,
-        (message) => {
-          unregistrations.push(message.payload);
-          return { success: true };
-        },
-      );
+    const { registered: registrations, withdrawn: unregistrations } =
+      recordStudioWorkspaces(shell);
 
     const plugin = instantiate(definition);
     await plugin.register(shell);
@@ -229,7 +452,7 @@ describe("declarative Studio workspace runtime", () => {
         new AbortController().signal,
       ),
     ).toEqual({ refreshed: "saved:4" });
-    expect(
+    await expect(
       registration.actionHandler?.(
         { actionId: "refresh", input: { id: 4 } },
         actor("trusted"),
@@ -341,34 +564,29 @@ describe("declarative Studio workspace runtime", () => {
       actions: [],
       view: () => ({ blocks: [] }),
     });
-    const definition = defineServicePlugin({
-      id: "required-query-studio",
-      config: z.object({}),
-      studioWorkspaces: (context) => [
-        requiredWorkspace.bind(context, {
-          actions: [],
-          load: ({ query }) => query.get(requiredQuery),
-        }),
-      ],
-    });
+    const definition = defineServicePlugin(
+      {
+        id: "required-query-studio",
+        config: z.object({}),
+      },
+      {
+        studioWorkspaces: (context) => [
+          requiredWorkspace.bind(context, {
+            actions: [],
+            load: ({ query }) => query.get(requiredQuery),
+          }),
+        ],
+      },
+    );
     const shell = createMockShell();
-    let registrations = 0;
-    shell
-      .getMessageBus()
-      .subscribe<StudioWorkspaceRegistration>(
-        STUDIO_WORKSPACE_REGISTER_MESSAGE,
-        () => {
-          registrations += 1;
-          return { success: true };
-        },
-      );
+    const { registered } = recordStudioWorkspaces(shell);
     const plugin = instantiate(definition);
     await plugin.register(shell);
 
-    expect(plugin.finalizeRegistration?.()).rejects.toThrow(
+    await expect(plugin.finalizeRegistration?.()).rejects.toThrow(
       "query schema without a valid empty/default state",
     );
-    expect(registrations).toBe(0);
+    expect(registered).toHaveLength(0);
     await plugin.shutdown?.();
   });
 
@@ -396,30 +614,26 @@ describe("declarative Studio workspace runtime", () => {
         ],
       }),
     });
-    const definition = defineServicePlugin({
-      id: "query-studio",
-      config: z.object({}),
-      studioWorkspaces: (context) => [
-        queriedWorkspace.bind(context, {
-          actions: [],
-          load: ({ query }) => query.get(querySchema),
-        }),
-      ],
-    });
+    const definition = defineServicePlugin(
+      {
+        id: "query-studio",
+        config: z.object({}),
+      },
+      {
+        studioWorkspaces: (context) => [
+          queriedWorkspace.bind(context, {
+            actions: [],
+            load: ({ query }) => query.get(querySchema),
+          }),
+        ],
+      },
+    );
     const shell = createMockShell();
-    let registration: StudioWorkspaceRegistration | undefined;
-    shell
-      .getMessageBus()
-      .subscribe<StudioWorkspaceRegistration>(
-        STUDIO_WORKSPACE_REGISTER_MESSAGE,
-        (message) => {
-          registration = message.payload;
-          return { success: true, data: { workspaceUrl: "/studio/query" } };
-        },
-      );
+    const recorded = recordStudioWorkspaces(shell);
     const plugin = instantiate(definition);
     await plugin.register(shell);
     await plugin.finalizeRegistration?.();
+    const [registration] = recorded.registered;
     if (!registration) throw new Error("Query workspace was not registered");
 
     expect(registration.urlQuery).toBeTrue();
@@ -441,7 +655,7 @@ describe("declarative Studio workspace runtime", () => {
         ],
       },
     });
-    expect(
+    await expect(
       registration.dataProvider(actor("trusted"), { offset: "bad" }),
     ).rejects.toThrow("invalid query state");
     await plugin.shutdown?.();
@@ -474,51 +688,47 @@ describe("declarative Studio workspace runtime", () => {
     });
     let revision = "revision-1";
     let executions = 0;
-    const definition = defineServicePlugin({
-      id: "prepared-studio",
-      config: z.object({}),
-      studioWorkspaces: (context) => {
-        const execute = ({
-          input,
-        }: {
-          input: { id: string };
-        }): { completed: string } => {
-          executions += 1;
-          return { completed: input.id };
-        };
-        const prepare = ({
-          input,
-        }: {
-          input: { id: string };
-        }): { summary: string; revision: string } => ({
-          summary: `Publish ${input.id}?`,
-          revision,
-        });
-        return [
-          preparedWorkspace.bind(context, {
-            actions: [
-              preparedAction.bind(context, execute, prepare),
-              alternateAction.bind(context, execute, prepare),
-            ],
-            load: () => ({}),
-          }),
-        ];
+    const definition = defineServicePlugin(
+      {
+        id: "prepared-studio",
+        config: z.object({}),
       },
-    });
-    const shell = createMockShell();
-    let registration: StudioWorkspaceRegistration | undefined;
-    shell
-      .getMessageBus()
-      .subscribe<StudioWorkspaceRegistration>(
-        STUDIO_WORKSPACE_REGISTER_MESSAGE,
-        (message) => {
-          registration = message.payload;
-          return { success: true, data: { workspaceUrl: "/studio/prepared" } };
+      {
+        studioWorkspaces: (context) => {
+          const execute = ({
+            input,
+          }: {
+            input: { id: string };
+          }): { completed: string } => {
+            executions += 1;
+            return { completed: input.id };
+          };
+          const prepare = ({
+            input,
+          }: {
+            input: { id: string };
+          }): { summary: string; revision: string } => ({
+            summary: `Publish ${input.id}?`,
+            revision,
+          });
+          return [
+            preparedWorkspace.bind(context, {
+              actions: [
+                preparedAction.bind(context, execute, prepare),
+                alternateAction.bind(context, execute, prepare),
+              ],
+              load: () => ({}),
+            }),
+          ];
         },
-      );
+      },
+    );
+    const shell = createMockShell();
+    const recorded = recordStudioWorkspaces(shell);
     const plugin = instantiate(definition);
     await plugin.register(shell);
     await plugin.finalizeRegistration?.();
+    const [registration] = recorded.registered;
     if (!registration?.actionHandler) {
       throw new Error("Prepared workspace was not registered");
     }
@@ -540,7 +750,7 @@ describe("declarative Studio workspace runtime", () => {
     };
 
     const callerToken = await prepare("one");
-    expect(
+    await expect(
       act(
         {
           actionId: "publish",
@@ -552,7 +762,7 @@ describe("declarative Studio workspace runtime", () => {
     ).rejects.toThrow("invalid or stale");
 
     const actionToken = await prepare("one");
-    expect(
+    await expect(
       act(
         {
           actionId: "alternate",
@@ -564,7 +774,7 @@ describe("declarative Studio workspace runtime", () => {
     ).rejects.toThrow("invalid or stale");
 
     const inputToken = await prepare("one");
-    expect(
+    await expect(
       act(
         {
           actionId: "publish",
@@ -577,7 +787,7 @@ describe("declarative Studio workspace runtime", () => {
 
     const revisionToken = await prepare("one");
     revision = "revision-2";
-    expect(
+    await expect(
       act(
         {
           actionId: "publish",
@@ -594,7 +804,7 @@ describe("declarative Studio workspace runtime", () => {
     try {
       const expiredToken = await prepare("one");
       now += 6 * 60 * 1_000;
-      expect(
+      await expect(
         act(
           {
             actionId: "publish",
@@ -619,7 +829,7 @@ describe("declarative Studio workspace runtime", () => {
         actor("trusted"),
       ),
     ).toEqual({ completed: "one" });
-    expect(
+    await expect(
       act(
         {
           actionId: "publish",
@@ -635,7 +845,7 @@ describe("declarative Studio workspace runtime", () => {
     for (let index = 0; index < 1_000; index += 1) {
       await prepare(`bounded-${index}`);
     }
-    expect(
+    await expect(
       act(
         {
           actionId: "publish",
@@ -649,24 +859,154 @@ describe("declarative Studio workspace runtime", () => {
     await plugin.shutdown?.();
   });
 
-  it("does not bind workspace callbacks when Studio is absent", async () => {
-    let factories = 0;
-    const definition = defineServicePlugin({
-      id: "absent-studio",
-      config: z.object({}),
-      studioWorkspaces: (context) => {
-        factories += 1;
-        const action = refresh.bind(context, ({ input }) => ({
-          refreshed: input.id,
-        }));
-        return [
-          workspace.bind(context, {
-            actions: [action],
-            load: () => ({ count: 0 }),
-          }),
-        ];
-      },
+  it("runs a conditional action unconfirmed without a token, and tells execute when one covered it", async () => {
+    const conditional = defineWorkspaceAction({
+      name: "clear",
+      label: "Clear",
+      permission: "trusted",
+      confirmation: { kind: "prepared", conditional: true },
+      input: z.object({ id: z.string() }),
+      output: z.object({ confirmed: z.boolean() }),
     });
+    const workspace = defineStudioWorkspace({
+      id: "conditional",
+      label: "Conditional",
+      permission: "trusted",
+      data: z.object({}),
+      actions: [conditional],
+      view: () => ({ blocks: [] }),
+    });
+    const definition = defineServicePlugin(
+      { id: "conditional-studio", config: z.object({}) },
+      {
+        studioWorkspaces: (context) => [
+          workspace.bind(context, {
+            actions: [
+              conditional.bind(
+                context,
+                ({ confirmed }) => ({ confirmed }),
+                ({ input }) => ({
+                  summary: `Clear ${input.id}?`,
+                  revision: "1",
+                }),
+              ),
+            ],
+            load: () => ({}),
+          }),
+        ],
+      },
+    );
+    const shell = createMockShell();
+    const recorded = recordStudioWorkspaces(shell);
+    const plugin = instantiate(definition);
+    await plugin.register(shell);
+    await plugin.finalizeRegistration?.();
+    const act = recorded.registered[0]?.actionHandler;
+    if (!act) throw new Error("Conditional workspace was not registered");
+
+    expect(
+      await act({ actionId: "clear", input: { id: "a" } }, actor("trusted")),
+    ).toEqual({ confirmed: false });
+    const prepared = z
+      .object({ token: z.string() })
+      .parse(
+        await act(
+          { actionId: "clear", input: { id: "a" }, mode: "prepare" },
+          actor("trusted"),
+        ),
+      );
+    expect(
+      await act(
+        {
+          actionId: "clear",
+          input: { id: "a" },
+          confirmationToken: prepared.token,
+        },
+        actor("trusted"),
+      ),
+    ).toEqual({ confirmed: true });
+    await expect(
+      act(
+        {
+          actionId: "clear",
+          input: { id: "a" },
+          confirmationToken: prepared.token,
+        },
+        actor("trusted"),
+      ),
+    ).rejects.toThrow("invalid or stale");
+
+    await plugin.shutdown?.();
+  });
+
+  it("keeps a page from workspace_read and workspace_run when its package offers the agent its own tools", async () => {
+    const ownTools = defineStudioWorkspace({
+      id: "own-tools",
+      label: "Page",
+      permission: "trusted",
+      agent: false,
+      data: z.object({}),
+      actions: [],
+      view: () => ({ blocks: [] }),
+    });
+    const shared = defineStudioWorkspace({
+      id: "shared",
+      label: "Page",
+      permission: "trusted",
+      data: z.object({}),
+      actions: [],
+      view: () => ({ blocks: [] }),
+    });
+    const definition = defineServicePlugin(
+      { id: "agent-surface", config: z.object({}) },
+      {
+        studioWorkspaces: (context) => [
+          ownTools.bind(context, { actions: [], load: () => ({}) }),
+          shared.bind(context, { actions: [], load: () => ({}) }),
+        ],
+      },
+    );
+    const shell = createMockShell();
+    const recorded = recordStudioWorkspaces(shell);
+    const plugin = instantiate(definition);
+    await plugin.register(shell);
+    await plugin.finalizeRegistration?.();
+
+    expect(
+      recorded.registered.map((registration) => [
+        registration.id.split(":").at(-1),
+        registration.agent !== undefined,
+      ]),
+    ).toEqual([
+      ["own-tools", false],
+      ["shared", true],
+    ]);
+
+    await plugin.shutdown?.();
+  });
+
+  it("registers its workspaces without Studio, at no URL, but not in a worker", async () => {
+    let factories = 0;
+    const definition = defineServicePlugin(
+      {
+        id: "absent-studio",
+        config: z.object({}),
+      },
+      {
+        studioWorkspaces: (context) => {
+          factories += 1;
+          const action = refresh.bind(context, ({ input }) => ({
+            refreshed: input.id,
+          }));
+          return [
+            workspace.bind(context, {
+              actions: [action],
+              load: () => ({ count: 0 }),
+            }),
+          ];
+        },
+      },
+    );
     const shell = createMockShell({
       logger: createSilentLogger("absent-studio-runtime"),
     });
@@ -675,53 +1015,68 @@ describe("declarative Studio workspace runtime", () => {
     await plugin.register(shell);
     await plugin.finalizeRegistration?.();
 
-    expect(factories).toBe(0);
+    expect(factories).toBe(1);
+    const registry = shell.getStudioWorkspaceRegistry();
+    expect(
+      registry.get("@fixture/reading-operator:absent-studio:library"),
+    ).toBeDefined();
+    expect(
+      registry.workspaceUrlOf(
+        "@fixture/reading-operator:absent-studio:library",
+      ),
+    ).toBeUndefined();
     await plugin.shutdown?.();
+
+    const worker = createMockShell({
+      logger: createSilentLogger("absent-studio-worker"),
+    });
+    const inWorker = instantiate(definition);
+    await inWorker.register(worker, { executionOnly: true });
+    await inWorker.finalizeRegistration?.();
+    expect(factories).toBe(1);
+    expect(
+      worker
+        .getStudioWorkspaceRegistry()
+        .get("@fixture/reading-operator:absent-studio:library"),
+    ).toBeUndefined();
+    await inWorker.shutdown?.();
   });
 
   it("rejects duplicate local workspace IDs before host registration", async () => {
-    const definition = defineServicePlugin({
-      id: "duplicate-studio",
-      config: z.object({}),
-      studioWorkspaces: (context) => {
-        const action = refresh.bind(context, ({ input }) => ({
-          refreshed: input.id,
-        }));
-        return [
-          workspace.bind(context, {
-            actions: [action],
-            load: () => ({ count: 0 }),
-          }),
-          workspace.bind(context, {
-            actions: [action],
-            load: () => ({ count: 0 }),
-          }),
-        ];
+    const definition = defineServicePlugin(
+      {
+        id: "duplicate-studio",
+        config: z.object({}),
       },
-    });
+      {
+        studioWorkspaces: (context) => {
+          const action = refresh.bind(context, ({ input }) => ({
+            refreshed: input.id,
+          }));
+          return [
+            workspace.bind(context, {
+              actions: [action],
+              load: () => ({ count: 0 }),
+            }),
+            workspace.bind(context, {
+              actions: [action],
+              load: () => ({ count: 0 }),
+            }),
+          ];
+        },
+      },
+    );
     const shell = createMockShell({
       logger: createSilentLogger("duplicate-studio-runtime"),
     });
-    let registrations = 0;
-    shell
-      .getMessageBus()
-      .subscribe<StudioWorkspaceRegistration>(
-        STUDIO_WORKSPACE_REGISTER_MESSAGE,
-        () => {
-          registrations += 1;
-          return {
-            success: true,
-            data: { workspaceUrl: "/studio/workspaces/x" },
-          };
-        },
-      );
+    const { registered } = recordStudioWorkspaces(shell);
 
     const plugin = instantiate(definition);
     await plugin.register(shell);
-    expect(plugin.finalizeRegistration?.()).rejects.toThrow(
+    await expect(plugin.finalizeRegistration?.()).rejects.toThrow(
       'registers Studio workspace "library" more than once',
     );
-    expect(registrations).toBe(0);
+    expect(registered).toHaveLength(0);
   });
 });
 
@@ -1147,6 +1502,47 @@ describe("workspace action forms and results", () => {
     });
   });
 
+  it("lets a form require a field its schema leaves optional", () => {
+    // A lifecycle step's action takes its record alone, so the value its
+    // form asks for stays optional in the schema and the form requires it.
+    const pass = defineWorkspaceAction({
+      name: "pass",
+      label: "Pass",
+      permission: "admin",
+      input: z.object({ reason: z.string().optional() }),
+      output: z.object({ status: z.string() }),
+    });
+    const result = safeParseRuntimeStudioOperatorView(
+      {
+        blocks: [
+          {
+            type: "action",
+            action: pass,
+            form: {
+              fields: {
+                reason: { label: "Why", control: "textarea", required: true },
+              },
+            },
+          },
+        ],
+      },
+      { actions: [pass], permission: "admin" },
+    );
+
+    expect(result).toMatchObject({
+      success: true,
+      data: {
+        blocks: [
+          {
+            form: {
+              fields: [{ name: "reason", required: true }],
+            },
+          },
+        ],
+      },
+    });
+  });
+
   it("normalizes disclosure presentation and selected-field labels", () => {
     const deliver = defineWorkspaceAction({
       name: "deliver",
@@ -1426,6 +1822,51 @@ describe("operator detail composition", () => {
     });
   });
 
+  it("opens an item beside a page of sections, but not beside another container", () => {
+    const opened = {
+      forId: "mail-1",
+      title: "Collaboration request",
+      blocks: [],
+    };
+    const section = {
+      type: "card" as const,
+      id: "now",
+      label: "Act now",
+      blocks: [masterList],
+    };
+    expect(
+      safeParseRuntimeStudioOperatorView(
+        detailView(opened, {
+          type: "columns",
+          id: "sections",
+          primary: [section],
+          aside: [{ type: "text", id: "facts", text: "Standing facts" }],
+        }),
+        { actions: [], permission: "trusted" },
+      ),
+    ).toMatchObject({
+      success: true,
+      data: {
+        blocks: [
+          {
+            master: {
+              type: "columns",
+              primary: [{ id: "now", blocks: [{ id: "inbox-items" }] }],
+              aside: [{ id: "facts" }],
+            },
+            open: { forId: "mail-1" },
+          },
+        ],
+      },
+    });
+    expect(
+      safeParseRuntimeStudioOperatorView(detailView(opened, section), {
+        actions: [],
+        permission: "trusted",
+      }).success,
+    ).toBe(false);
+  });
+
   it("normalizes an author detail link into a host detail target", () => {
     const result = safeParseRuntimeStudioOperatorView(detailView(undefined), {
       actions: [],
@@ -1689,6 +2130,168 @@ describe("provider-authored trigger labels", () => {
   });
 });
 
+describe("query links", () => {
+  // A link that changes the workspace's own query, such as "Show all" or the
+  // next record of a walk: the URL stays the source of truth.
+  it("normalizes an author query link into a host query target, wherever links go", () => {
+    const query = { triage: "fund-1", show: null };
+    const result = safeParseRuntimeStudioOperatorView(
+      {
+        blocks: [
+          {
+            type: "columns",
+            id: "body",
+            primary: [
+              {
+                type: "card",
+                id: "next",
+                label: "Next steps",
+                blocks: [
+                  {
+                    type: "links",
+                    id: "more",
+                    items: [{ label: "Show all", target: { query } }],
+                  },
+                  {
+                    type: "list",
+                    id: "rows",
+                    empty: "None.",
+                    items: [
+                      {
+                        id: "row",
+                        title: "Row",
+                        link: { query },
+                        links: [{ label: "Walk", target: { query } }],
+                      },
+                    ],
+                  },
+                ],
+              },
+            ],
+            aside: [],
+          },
+        ],
+      },
+      { actions: [], permission: "trusted" },
+    );
+    const target = { kind: "query", query };
+    expect(result).toMatchObject({
+      success: true,
+      data: {
+        blocks: [
+          {
+            primary: [
+              {
+                blocks: [
+                  { items: [{ label: "Show all", target }] },
+                  {
+                    items: [
+                      { link: target, links: [{ label: "Walk", target }] },
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    });
+  });
+
+  it("rejects a query link that changes nothing, or names a key or value out of bounds", () => {
+    for (const query of [
+      {},
+      { "": "x" },
+      { triage: "x".repeat(401) },
+      { triage: 3 },
+    ]) {
+      expect(
+        safeParseRuntimeStudioOperatorView(
+          {
+            blocks: [
+              {
+                type: "links",
+                id: "more",
+                items: [{ label: "Go", target: { query } }],
+              },
+            ],
+          },
+          { actions: [], permission: "trusted" },
+        ).success,
+      ).toBe(false);
+    }
+  });
+});
+
+describe("leading row actions", () => {
+  const view = (leadActions: unknown, actions: unknown[]): unknown => ({
+    blocks: [
+      {
+        type: "list",
+        id: "rows",
+        empty: "None.",
+        items: [
+          {
+            id: "row",
+            title: "Row",
+            actionsLabel: "More",
+            leadActions,
+            actions,
+          },
+        ],
+      },
+    ],
+  });
+  const two = [
+    { action: refresh, input: { id: "one" } },
+    { action: refresh, input: { id: "two" } },
+  ];
+
+  it("keeps how many of a row's actions lead as buttons before its menu", () => {
+    expect(
+      safeParseRuntimeStudioOperatorView(view(1, two), {
+        actions: [refresh],
+        permission: "trusted",
+      }),
+    ).toMatchObject({
+      success: true,
+      data: {
+        blocks: [
+          {
+            items: [
+              {
+                leadActions: 1,
+                actionsLabel: "More",
+                actions: two.map(() => ({})),
+              },
+            ],
+          },
+        ],
+      },
+    });
+  });
+
+  it("drops the count with the actions when permission removes every one", () => {
+    const result = safeParseRuntimeStudioOperatorView(view(1, two), {
+      actions: [refresh],
+      permission: "public",
+    });
+    expect(result.success).toBe(true);
+    expect(JSON.stringify(result)).not.toContain("leadActions");
+  });
+
+  it("rejects a count that is not a small whole number", () => {
+    for (const leadActions of [0, -1, 1.5, 4, "1"]) {
+      expect(
+        safeParseRuntimeStudioOperatorView(view(leadActions, two), {
+          actions: [refresh],
+          permission: "trusted",
+        }).success,
+      ).toBe(false);
+    }
+  });
+});
+
 describe("operator columns composition", () => {
   it("normalizes a top-level card from the public view-block union", () => {
     expect(
@@ -1790,7 +2393,7 @@ describe("operator columns composition", () => {
   });
 });
 
-describe("publication workspace registration", () => {
+describe("lifecycle workspace registration", () => {
   const publicationActions = (
     ["queue", "remove", "retry", "reorder", "publish"] as const
   ).map((name) =>
@@ -1806,7 +2409,29 @@ describe("publication workspace registration", () => {
     id: "publishing",
     label: "Publishing",
     permission: "trusted",
-    publishesEntityTypes: true,
+    section: "publish",
+    lifecycle: {
+      initial: "draft",
+      states: [
+        { id: "draft", label: "Draft" },
+        { id: "queued", label: "Queued" },
+        { id: "published", label: "Published" },
+      ],
+      steps: [
+        {
+          action: "queue",
+          label: "Add to queue",
+          from: ["draft"],
+          to: "queued",
+        },
+        {
+          action: "publish",
+          label: "Publish now",
+          from: ["draft", "queued"],
+          to: "published",
+        },
+      ],
+    },
     entityCatalog: defineEntityCatalog({
       id: "publishable",
       label: "Publishable",
@@ -1816,42 +2441,34 @@ describe("publication workspace registration", () => {
     view: () => ({ blocks: [] }),
   });
 
-  it("tells the host which workspace publishes its entity types", async () => {
-    const definition = defineServicePlugin({
-      id: "publishing-operator",
-      config: z.object({}),
-      studioWorkspaces: (context) => [
-        workspace.bind(context, {
-          actions: [
-            refresh.bind(context, ({ input }) => ({ refreshed: input.id })),
-          ],
-          load: () => ({ count: 0 }),
-        }),
-        publishing.bind(context, {
-          actions: publicationActions.map((action) =>
-            action.bind(context, () => ({ success: true as const })),
-          ),
-          load: () => ({}),
-          listEntityTypes: () => ["post"],
-        }),
-      ],
-    });
+  it("tells the host its entity types' lifecycle, and refuses a step their state does not allow", async () => {
+    const definition = defineServicePlugin(
+      {
+        id: "publishing-operator",
+        config: z.object({}),
+      },
+      {
+        studioWorkspaces: (context) => [
+          workspace.bind(context, {
+            actions: [
+              refresh.bind(context, ({ input }) => ({ refreshed: input.id })),
+            ],
+            load: () => ({ count: 0 }),
+          }),
+          publishing.bind(context, {
+            actions: publicationActions.map((action) =>
+              action.bind(context, () => ({ success: true as const })),
+            ),
+            load: () => ({}),
+            listEntityTypes: () => ["post"],
+          }),
+        ],
+      },
+    );
     const shell = createMockShell({
       logger: createSilentLogger("publication-studio-runtime"),
     });
-    const registrations: StudioWorkspaceRegistration[] = [];
-    shell
-      .getMessageBus()
-      .subscribe<StudioWorkspaceRegistration>(
-        STUDIO_WORKSPACE_REGISTER_MESSAGE,
-        (message) => {
-          registrations.push(message.payload);
-          return {
-            success: true,
-            data: { workspaceUrl: "/studio/workspaces/x" },
-          };
-        },
-      );
+    const { registered: registrations } = recordStudioWorkspaces(shell);
 
     const plugin = instantiate(definition);
     await plugin.register(shell);
@@ -1864,8 +2481,194 @@ describe("publication workspace registration", () => {
       if (!found) throw new Error(`${localId} was not registered`);
       return found;
     };
-    expect(byLocalId("publishing").publishesEntityTypes).toBe(true);
-    expect(byLocalId("library")).not.toHaveProperty("publishesEntityTypes");
+    expect(
+      byLocalId("publishing").lifecycle?.states.map((state) => state.id),
+    ).toEqual(["draft", "queued", "published"]);
+    expect(byLocalId("publishing").lifecycle?.field).toBe("status");
+    expect(byLocalId("library")).not.toHaveProperty("lifecycle");
+
+    await shell.getEntityService().createEntity({
+      entity: {
+        id: "queued-post",
+        entityType: "post",
+        content: "",
+        metadata: { status: "queued" },
+        visibility: "public",
+      },
+    });
+    const act = byLocalId("publishing").actionHandler;
+    const target = { entityType: "post", entityId: "queued-post" };
+    expect(
+      await act?.({ actionId: "queue", input: target }, actor("trusted")).catch(
+        (error: unknown) => error,
+      ),
+    ).toMatchObject({
+      code: "conflict",
+      publicMessage: "Add to queue isn't possible while it's queued",
+    });
+    expect(
+      await act?.({ actionId: "reorder", input: target }, actor("trusted")),
+    ).toEqual({ success: true });
+    expect(
+      await act?.(
+        { actionId: "queue", input: { entityType: "post", entityId: "gone" } },
+        actor("trusted"),
+      ).catch((error: unknown) => error),
+    ).toMatchObject({
+      code: "not_found",
+      publicMessage: "This entry no longer exists",
+    });
+    // A workspace names the Studio section it belongs to.
+    expect(byLocalId("publishing").section).toBe("publish");
+    expect(byLocalId("library")).not.toHaveProperty("section");
     await plugin.shutdown?.();
+  });
+
+  it("binds a lifecycle to the one entity type it names, and carries a fixed confirmation to Studio", async () => {
+    const boardActions = [
+      defineWorkspaceAction({
+        name: "start",
+        label: "Start",
+        permission: "trusted",
+        input: z.object({ entityType: z.string(), entityId: z.string() }),
+        output: z.object({ success: z.literal(true) }),
+      }),
+      defineWorkspaceAction({
+        name: "drop",
+        label: "Drop",
+        permission: "trusted",
+        destructive: true,
+        confirmation: { kind: "static", message: "Drop this card?" },
+        input: z.object({ entityType: z.string(), entityId: z.string() }),
+        output: z.object({ success: z.literal(true) }),
+      }),
+    ];
+    const board = defineStudioWorkspace({
+      id: "board",
+      label: "Board",
+      permission: "trusted",
+      lifecycle: {
+        entityType: "action-item",
+        initial: "open",
+        states: [
+          { id: "open", label: "To do" },
+          { id: "doing", label: "Doing" },
+          { id: "dropped", label: "Dropped", aside: true },
+        ],
+        steps: [
+          { action: "start", label: "Start", from: ["open"], to: "doing" },
+          {
+            action: "drop",
+            label: "Drop",
+            from: ["open", "doing"],
+            to: "dropped",
+          },
+        ],
+      },
+      entityCatalog: defineEntityCatalog({ id: "cards", label: "Cards" }),
+      data: z.object({}),
+      actions: boardActions,
+      view: () => ({ blocks: [] }),
+    });
+    const definition = defineServicePlugin(
+      { id: "board-operator", config: z.object({}) },
+      {
+        studioWorkspaces: (context) => [
+          board.bind(context, {
+            actions: boardActions.map((action) =>
+              action.bind(context, () => ({ success: true as const })),
+            ),
+            load: () => ({}),
+            // The board links every type; its lifecycle governs one.
+            listEntityTypes: () => ["action-item", "post"],
+          }),
+        ],
+      },
+    );
+    const shell = createMockShell({
+      logger: createSilentLogger("board-studio-runtime"),
+    });
+    const { registered: registrations } = recordStudioWorkspaces(shell);
+    const plugin = instantiate(definition);
+    await plugin.register(shell);
+    await plugin.finalizeRegistration?.();
+    const registration = registrations.find((candidate) =>
+      candidate.id.endsWith(":board"),
+    );
+    expect(registration?.lifecycle?.entityType).toBe("action-item");
+    expect(
+      registration?.lifecycle?.steps.map((step) => [step.action, step.asks]),
+    ).toEqual([
+      ["start", undefined],
+      ["drop", "Drop this card?"],
+    ]);
+
+    await shell.getEntityService().createEntity({
+      entity: {
+        id: "a-post",
+        entityType: "post",
+        content: "",
+        metadata: { status: "open" },
+        visibility: "public",
+      },
+    });
+    expect(
+      await registration
+        ?.actionHandler?.(
+          {
+            actionId: "start",
+            input: { entityType: "post", entityId: "a-post" },
+          },
+          actor("trusted"),
+        )
+        .catch((error: unknown) => error),
+    ).toMatchObject({
+      code: "invalid_input",
+      publicMessage: "This step is not for this kind of entry",
+    });
+    await plugin.shutdown?.();
+  });
+});
+
+describe("badges placed in a row's copy", () => {
+  const view = (badgePlacement: unknown): unknown => ({
+    blocks: [
+      {
+        type: "list",
+        id: "rows",
+        empty: "None.",
+        items: [
+          {
+            id: "row",
+            title: "Row",
+            badges: [
+              { label: "deadline 30 Nov · 12 days late", tone: "error" },
+            ],
+            badgePlacement,
+          },
+        ],
+      },
+    ],
+  });
+
+  it("keeps a row's badges under its copy when the row asks for it", () => {
+    expect(
+      safeParseRuntimeStudioOperatorView(view("copy"), {
+        actions: [],
+        permission: "trusted",
+      }),
+    ).toMatchObject({
+      success: true,
+      data: { blocks: [{ items: [{ badgePlacement: "copy" }] }] },
+    });
+  });
+
+  it("rejects a placement it does not know", () => {
+    expect(
+      safeParseRuntimeStudioOperatorView(view("aside"), {
+        actions: [],
+        permission: "trusted",
+      }).success,
+    ).toBe(false);
   });
 });

@@ -1,5 +1,6195 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1281
+
+No changes in this release.
+
+## 0.2.0-alpha.1280
+
+### Patch Changes
+
+- [#2101](https://github.com/rizom-ai/brains/pull/2101) [`601a19e`](https://github.com/rizom-ai/brains/commit/601a19e9bbad78d2b0c2c3d0c3bedc81f7bd2a26) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain without a content repository now keeps the history of its content. What you save, change or delete is committed to a Git checkout on the brain's own server, with no token and no network. The sync tool's `history` action reads earlier versions, and backups include them. Take `plugins.directory-sync.git` out of `brain.yaml` and the brain goes on committing in the same checkout without contacting the former repository. Add the setting again and the local commits are merged, then pushed with the next change; a repository with other content is refused until you choose which side to keep. The brain runs one more process for this, and a deleted entry's earlier versions stay in the history. `history` also finds notes now: it looked for them in a folder they are not kept in. A Git lock file left by a killed Git process no longer blocks the brain's commits after the Git process is replaced.
+
+- [#2103](https://github.com/rizom-ai/brains/pull/2103) [`dae4710`](https://github.com/rizom-ai/brains/commit/dae47107f43bea8127ea9c5a7cdfe7059edc0d8c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Protect task edits in Chat and comment drafts beside an entry. Recognise retries after a lost comment confirmation and follow live comments without a second initial read. Open feedback at its passage, make commenting accessible on phones and improve highlight contrast. Restore Calendar and writing position, remove revoked Library results and surface assigned tasks and accessible unfinished edits on Home.
+
+## 0.2.0-alpha.1279
+
+### Patch Changes
+
+- [#2100](https://github.com/rizom-ai/brains/pull/2100) [`e680e5d`](https://github.com/rizom-ai/brains/commit/e680e5d510ec2004f9a9f45a2676b340d803d6cf) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Asking for the status of a playbook run that does not exist now answers "Playbook run not found". `playbook_manage` used to answer with the latest run instead. A guide's own name given as the run id still finds that guide's latest run.
+
+## 0.2.0-alpha.1278
+
+### Patch Changes
+
+- [#2098](https://github.com/rizom-ai/brains/pull/2098) [`6416411`](https://github.com/rizom-ai/brains/commit/6416411b937ab7b0412014ea4dcde84315214f76) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Back up a brain that still has the auth files its database replaced. `brain backup` refused them as unsupported storage. The brain has not read them since the move to `auth.db`, so the backup leaves them out. A refusal now names every file under `data/` that it does not know, not only the first.
+
+## 0.2.0-alpha.1277
+
+### Patch Changes
+
+- [#2090](https://github.com/rizom-ai/brains/pull/2090) [`44e999c`](https://github.com/rizom-ai/brains/commit/44e999c6cf8a3bb44ca63ec4c98a90769f024933) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Search older project evidence, distinguish conflicting sources from superseded decisions, compare private reviews and revise an application draft in the original conversation. No automatic submission or shared edits.
+
+- [#2090](https://github.com/rizom-ai/brains/pull/2090) [`6aa24f1`](https://github.com/rizom-ai/brains/commit/6aa24f16402b7c3b1c7c2d5ec8c26358beb57a10) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Ask about a project by its name across linked records, compare a specific opportunity’s requirements with quoted evidence, and prepare an application draft in conversation. Missing evidence stays visible for review, and what no record says is left out. The project review does not save, send or submit anything.
+
+## 0.2.0-alpha.1276
+
+### Patch Changes
+
+- [#2097](https://github.com/rizom-ai/brains/pull/2097) [`95b803e`](https://github.com/rizom-ai/brains/commit/95b803ee60b41cf368d262736dfa01a30a536aa7) Thanks [@yeehaa123](https://github.com/yeehaa123)! - "Show everything again" beside a page, such as the Calendar with only its events, now lifts the filter. It used to stay on.
+
+## 0.2.0-alpha.1275
+
+### Patch Changes
+
+- [#2088](https://github.com/rizom-ai/brains/pull/2088) [`5f92068`](https://github.com/rizom-ai/brains/commit/5f92068039c2431532beeae5a3ff86a5c174da0e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - After a task review, the brain's follow-up advice more often says who has the task. Asked "What's the plan?", it could answer "follow up with the venue manager" without saying that a teammate already has that task.
+
+- [#2091](https://github.com/rizom-ai/brains/pull/2091) [`6132ae0`](https://github.com/rizom-ai/brains/commit/6132ae029bcb9c9b6ff2d2d1ea7a84d3f5b02748) Thanks [@yeehaa123](https://github.com/yeehaa123)! - When your message names a weekday, in English, Dutch, German, French or Spanish, the brain is told that day's date directly. In the last week of December it still sometimes answered "Thursday, January 1", which is a Friday.
+
+## 0.2.0-alpha.1274
+
+### Patch Changes
+
+- [#2089](https://github.com/rizom-ai/brains/pull/2089) [`e183a6f`](https://github.com/rizom-ai/brains/commit/e183a6f429e06ffc5aff98c68e201e330da803ff) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Back up a deployed brain that has received an upload. `brain backup --live --runtime` refused it as unsupported storage. Uploads are temporary: the backup leaves them out and says how many, as it does for a local brain.
+
+## 0.2.0-alpha.1273
+
+### Patch Changes
+
+- [#2074](https://github.com/rizom-ai/brains/pull/2074) [`2d3559d`](https://github.com/rizom-ai/brains/commit/2d3559d0a48717e86dead2d70497f5e90524db01) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Open Tasks and Calendar alongside private Studio Chat or narrow them from Ask. Tasks counts matching cards and entry next steps before display limits. Calendar keeps deadlines distinct from events and counts each occurrence in the requested month. It opens although a calendar could not be read, and the brain then says what is missing. Asking for another page replaces the one beside the conversation. A project there is none of is refused with the names there are.
+
+- [#2074](https://github.com/rizom-ai/brains/pull/2074) [`01914a6`](https://github.com/rizom-ai/brains/commit/01914a6b14396b94c8421a632471cc5c2414d741) Thanks [@yeehaa123](https://github.com/yeehaa123)! - In private Chat and Ask, say “the first one” or “those” about the page beside it: the brain goes by the order you have on screen, and when rows moved in the meantime it names the one it takes you to mean and asks first. The page can change while you talk. Type “Go back” on its own to return to an earlier view without changing records.
+
+## 0.2.0-alpha.1272
+
+No changes in this release.
+
+## 0.2.0-alpha.1271
+
+### Patch Changes
+
+- [#2065](https://github.com/rizom-ai/brains/pull/2065) [`5fab596`](https://github.com/rizom-ai/brains/commit/5fab596504979290360ac4f17f8cc21118beea8a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain that already has the Inbox, Opportunity or Task review, or the onboarding guide, now gets the improved version when it is updated and starts again. A guide you edited stays as you wrote it, and who may see a guide does not change. If someone is partway through a guide, its update waits for a later start.
+
+- [#2077](https://github.com/rizom-ai/brains/pull/2077) [`72a4b02`](https://github.com/rizom-ai/brains/commit/72a4b0222cc3234acc1393d446c439f6153be1a2) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Keep Recent private to each signed-in tab and check access before showing titles. Preserve unconfirmed Chat requests separately from later messages. Restore writing focus after Keep editing, respect the link shortcut, and reduce repeated note layout requests. Calendar remembers the selected day on Back and fits the month, year and day controls on small phones.
+
+- [#2064](https://github.com/rizom-ai/brains/pull/2064) [`38fb9c8`](https://github.com/rizom-ai/brains/commit/38fb9c871d0f5462c6da10dfaee828c4bce47cb3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - When you name a weekday, the brain now uses the right date. In the last week of December it often took "Thursday" for January 1, a Friday, and could save that as a task's deadline.
+
+  When you approve a new deadline for a task, the weekday is shown with the date, so a wrong day is easy to spot.
+
+## 0.2.0-alpha.1270
+
+No changes in this release.
+
+## 0.2.0-alpha.1269
+
+### Patch Changes
+
+- [#2070](https://github.com/rizom-ai/brains/pull/2070) [`3774451`](https://github.com/rizom-ai/brains/commit/3774451027fc8cabd3566fc2e4bb388d7865a04a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Filter Opportunities by project and ask the brain beside the page to show a Board or a due-first List. Counts include matches beyond the first 500 per status. You can narrow the page, widen it again or switch to another project. On a narrow screen, or while you are typing on the page, Ask offers a link instead of moving it.
+
+- [#2071](https://github.com/rizom-ai/brains/pull/2071) [`2ead0d0`](https://github.com/rizom-ai/brains/commit/2ead0d024242effe14bad40ce68f3263f81f5b20) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Ask to open Opportunities in a private Chat and keep talking in the same conversation. Changing the project or view by hand updates the next question. What you are writing on the page stays when the view changes or a refresh fails. On a phone, choose when to open the page, and return to the conversation or to all of them.
+
+## 0.2.0-alpha.1268
+
+No changes in this release.
+
+## 0.2.0-alpha.1267
+
+### Patch Changes
+
+- [#2069](https://github.com/rizom-ai/brains/pull/2069) [`8c5c688`](https://github.com/rizom-ai/brains/commit/8c5c688a2675fb5bdc134175da030e0e088126f9) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Tasks also shows the next step of each opportunity you pursue, under To do, to whoever may read that opportunity; choosing it opens the opportunity. A project started from an opportunity no longer gets that step a second time as a task. Home counts a blocked task once: for whoever has an Inbox it is in the Inbox line, which now says what it holds. An entity type can declare `nextStep` to have its entries' next steps shown in Tasks, and a dashboard widget can name the Inbox source that holds what it counts with `attentionInInbox`.
+
+  The `globalShortcut` setting of a Studio workspace is gone, with the row of buttons on Home and Projects it filled; the menu leads to the same pages.
+
+## 0.2.0-alpha.1266
+
+### Patch Changes
+
+- [#2068](https://github.com/rizom-ai/brains/pull/2068) [`48feaed`](https://github.com/rizom-ai/brains/commit/48feaed2260a46a3cda68e48af26f0d0cb110226) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio's Board is now called Tasks, and what stands on it are tasks everywhere: in the menu, on projects, in search, in the Inbox and in the notices the brain posts in a channel. Searching for "board", "kanban" or "cards" still finds the page, and every link to it keeps working. The "Library tools" group is gone from the menu: Tasks, Calendar, Opportunities and Comments are under Home, Memory is with the Library's Insights, and a page a plugin adds is listed with your content under its own name. Chat's Task center is now Background work.
+
+## 0.2.0-alpha.1265
+
+### Patch Changes
+
+- [#2066](https://github.com/rizom-ai/brains/pull/2066) [`a3067b0`](https://github.com/rizom-ai/brains/commit/a3067b084fb57983006c3882a0e027d95fbbe4a9) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Board prevents duplicate notes after an interrupted submission and checks the saved text when a reply is lost. Studio no longer offers to discard an edit while it is saving, and Keep editing restores keyboard focus and selection.
+
+## 0.2.0-alpha.1264
+
+### Patch Changes
+
+- [#2063](https://github.com/rizom-ai/brains/pull/2063) [`48ff4e2`](https://github.com/rizom-ai/brains/commit/48ff4e2d182b91c3a53046f107a8144536003adb) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio Cleanup distinguishes same-title files created seconds apart, prevents a delayed retry preview from interrupting removal, and returns keyboard focus to the button that opened a cancelled review.
+
+## 0.2.0-alpha.1263
+
+### Patch Changes
+
+- [#2062](https://github.com/rizom-ai/brains/pull/2062) [`a9d90a1`](https://github.com/rizom-ai/brains/commit/a9d90a165e2febf39c750ad97b3cfa6ed11b0fb6) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The Calendar shows everything that has a day. Next to events you now see when cards and assignments are due, the deadlines and decision days of opportunities, and the targets of milestones, each marked when it is overdue. Choose one to open it on its own page. **Month** and **List** are two ways to see the same days, and you can show everything, only events or only deadlines. A project's Calendar shows the same for that project.
+
+  You see a deadline when you may read its entry, and a card kept for a group shows to that group only. Deadlines never go to calendars outside the brain.
+
+  A month shows whole titles where there is room, and a full day opens in place. The list can go to another month.
+
+  A plugin's type of entry can put its own dates on the Calendar with `dates`.
+
+## 0.2.0-alpha.1262
+
+### Patch Changes
+
+- [#2061](https://github.com/rizom-ai/brains/pull/2061) [`b1e7c22`](https://github.com/rizom-ai/brains/commit/b1e7c220d85346d9a6c0f2e2e06fc024876c1c63) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio asks before leaving unfinished card edits. Live updates preserve the writing cursor and selection in unchanged passages, and Library boards keep their column and keyboard focus. Card views avoid duplicate reads and hovered Library titles are easier to read in both climates.
+
+## 0.2.0-alpha.1261
+
+### Patch Changes
+
+- [#2060](https://github.com/rizom-ai/brains/pull/2060) [`6337b44`](https://github.com/rizom-ai/brains/commit/6337b441292c78843f4bbf587b24e483fbd5178c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Opportunities have one page. **Agenda**, **Board** and **List** are three ways to see it, and you can move an opportunity in all of them. The list holds every opportunity, won, lost and passed ones included. It finds one by its words, shows one status, and can put the first due on top. The Library no longer has a second, read-only list of the same opportunities, and links to it lead to this page.
+
+  The lens for investments, grants and calls, or partners and clients narrows all three, and its counts follow what you see.
+
+  Ask reads what the list is narrowed to, and the brain can now find won, lost and passed opportunities by their words or status.
+
+  The Library's map and deadline calendar of opportunities are gone. An opportunity's place shows among its facts.
+
+## 0.2.0-alpha.1260
+
+### Patch Changes
+
+- [#2040](https://github.com/rizom-ai/brains/pull/2040) [`6d1b323`](https://github.com/rizom-ai/brains/commit/6d1b323213868460fd4c30ad2a1dfd1bc9e36965) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A chat question that needs many lookups now always gets an answer. The brain used to stop without a word when it ran out of steps; it now keeps the last step for its reply and says what it could not do or check.
+
+- [#2040](https://github.com/rizom-ai/brains/pull/2040) [`d14bce9`](https://github.com/rizom-ai/brains/commit/d14bce93719f3e032adcbcb28f54f85411e233ae) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The assistant can only advance a guide that was already open when you wrote. It used to try now and then right after starting a review, which did nothing and took an extra step.
+
+- [#2040](https://github.com/rizom-ai/brains/pull/2040) [`5db94fe`](https://github.com/rizom-ai/brains/commit/5db94fe053b306291cf2ce7312950d5b5ab18b22) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Guides follow your answers better. A step is now checked against what you asked, so a guide no longer stays open after a good answer, or moves on after one that argued for the wrong option. A guide also no longer repeats its opening question instead of replying to your answer.
+
+- [#2042](https://github.com/rizom-ai/brains/pull/2042) [`d04be14`](https://github.com/rizom-ai/brains/commit/d04be145429f9d96330da1282cf27b7fd048efe3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A question sent in Studio while the brain is still starting up no longer disappears. Studio now says the brain is still getting ready and lets you put the question back to send it again.
+
+- [#2058](https://github.com/rizom-ai/brains/pull/2058) [`78f02d9`](https://github.com/rizom-ai/brains/commit/78f02d910c3954a86c50db53ce26827e46d58dcb) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Cards have one page. **Board** and **List** are two ways to see it, and you can move a card in both. The list finds a card by its words, shows one status, dropped cards included, and can put the cards due first on top. The Library no longer has a second, read-only list of the same cards, and links to it lead to this page.
+
+  A project's Board is that same page with only the project's cards. The project's name and tabs stay in view when you open a card, and Back returns you to where you were.
+
+  Each column says how many cards it holds, for everyone or for you alone, and leads to the rest when it shows only some.
+
+  After you move a card from a list, the **Move** window closes by itself. It stays open when the move did not work, and says why.
+
+- [#2040](https://github.com/rizom-ai/brains/pull/2040) [`f21f08b`](https://github.com/rizom-ai/brains/commit/f21f08b862ab107abff557522d11fdbc291f9775) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Board and Inbox reviews now check what completed work actually settled before recommending a follow-up. Reviews now distinguish a request to finish from a progress check. The assistant is guided to recommend a next step without announcing completion before the reply is checked. The Board list flags cards with notes. Opening a blocker can point to completed cards from the same source without copying their notes or deadlines. Opening a Done card now distinguishes its current status from earlier descriptions of waiting, without rewriting the card.
+
+- [#2040](https://github.com/rizom-ai/brains/pull/2040) [`cfeac43`](https://github.com/rizom-ai/brains/commit/cfeac436d4cf4c4d0f76afa8deccc2a80ddd81c8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Asking to finish a review now gets a recommendation, even when the request also asks what is still blocking. Before a reply is sent, the brain checks that it delivers the review you asked for. If the recommendation is missing, it writes the reply once more from the records it already read, without using any tools. Questions about progress, pauses and requests for a single fact are answered as before.
+
+- [#2040](https://github.com/rizom-ai/brains/pull/2040) [`2e337f2`](https://github.com/rizom-ai/brains/commit/2e337f2e576e1b69f04287aa29424597902d706f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Reviews no longer chase what a Board card has moved past. For a card in Doing, the brain suggests asking how the work is going instead of repeating what the card once waited for. For a card marked Done, it no longer questions the finished task because of the card's old description. Progress answers also stop mentioning a review's "final state".
+
+- [#2040](https://github.com/rizom-ai/brains/pull/2040) [`5db94fe`](https://github.com/rizom-ai/brains/commit/5db94fe053b306291cf2ce7312950d5b5ab18b22) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The Board, Inbox and Opportunity review guides are a quarter shorter and say the same thing once. Onboarding offers to remember a preference in the same reply as your finished work, instead of sometimes leaving the offer out. Brains that already have these guides keep their own copies.
+
+## 0.2.0-alpha.1259
+
+### Patch Changes
+
+- [#2057](https://github.com/rizom-ai/brains/pull/2057) [`d672f95`](https://github.com/rizom-ai/brains/commit/d672f9591f5e48231b3bd74950600e0b6268a5b2) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Cards, notes and opportunities stay in their project when their file is changed outside Studio, for example in Obsidian or on the drive. Entries that had dropped out return when the brain restarts.
+
+  A project shows its own next step to everyone. Without one, an opportunity's step still shows, with the opportunity named.
+
+## 0.2.0-alpha.1258
+
+### Patch Changes
+
+- [#2056](https://github.com/rizom-ai/brains/pull/2056) [`82ccb25`](https://github.com/rizom-ai/brains/commit/82ccb255cbac10e6e554c8e58832b8de7c9be931) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Open the global Board, Calendar and Opportunity agenda from Home or Projects. Find their full workspaces in Library, with the same access rules and direct links. Plugins can offer an unfiltered shortcut with `opens.globalShortcut`.
+
+## 0.2.0-alpha.1257
+
+### Patch Changes
+
+- [#2055](https://github.com/rizom-ai/brains/pull/2055) [`243a4e0`](https://github.com/rizom-ai/brains/commit/243a4e0a2648ded52e107c97d03df4512b2b5a13) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Ask in Chat about a filtered Library selection. Use its private views, ask to see the same entries on a calendar and reopen them in Library. Studio rechecks access on each turn. Selection references are account-bound, encrypted and short-lived; they cannot be shared as a team conversation.
+
+## 0.2.0-alpha.1256
+
+### Patch Changes
+
+- [#2054](https://github.com/rizom-ai/brains/pull/2054) [`890bbc4`](https://github.com/rizom-ai/brains/commit/890bbc4674e11f782c2632c051ac1e432201db68) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Find Memory and Comments in Library. Filter opportunities by place, follow deadlines on a Timeline, or see supplied coordinates on a Map with an accessible list. Records without a deadline or coordinates stay available. Plugins can offer these views without adding actions.
+
+## 0.2.0-alpha.1255
+
+### Patch Changes
+
+- [#2053](https://github.com/rizom-ai/brains/pull/2053) [`5b8dabe`](https://github.com/rizom-ai/brains/commit/5b8dabe3a5e315aca44851cdef7e030f232466d1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Move between a project's overview, private conversation, knowledge, Board and Calendar without losing its context. The Calendar shows only linked events. Project summaries now separate blocked work from work in progress, and show unclaimed cards as part of To do.
+
+## 0.2.0-alpha.1254
+
+### Patch Changes
+
+- [#2052](https://github.com/rizom-ai/brains/pull/2052) [`73cd91a`](https://github.com/rizom-ai/brains/commit/73cd91a4e108e1e8e2c5cff5a6dee1029e7a0713) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Browse a project's action items and opportunities in the Library without losing the project when switching views. Open a card on its project Board to act on it, then return to the same selection. Unavailable project links no longer open an unfiltered Board.
+
+## 0.2.0-alpha.1253
+
+### Patch Changes
+
+- [#2050](https://github.com/rizom-ai/brains/pull/2050) [`d841daf`](https://github.com/rizom-ai/brains/commit/d841dafd75d5d2fbb69c5abb770778531a271277) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Ask the brain about a whole page. On the Board, Opportunities and Calendar, **Ask** with nothing open is about everything the page shows, at the filters you chose: "What is stuck here?" It can change several items at once, and one approval names each item and what happens to it. Moving cards and giving them an owner or a date is now one change. Lists in the brain's answers no longer lose their marks at the edge of the panel, an approval you gave is no longer offered again there, and a page opened from a link with a plain colon in its address follows your clicks.
+
+  A plugin's page can take part with `ask: workspaceAskOf(read, (query) => input)` on its Studio workspace.
+
+## 0.2.0-alpha.1252
+
+### Patch Changes
+
+- [#2047](https://github.com/rizom-ai/brains/pull/2047) [`bbf7281`](https://github.com/rizom-ai/brains/commit/bbf7281984406392616e5fc58bf056e32e05ef43) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Switch between List and Board in the Library for action items and opportunities. Browse opportunity deadlines by month without creating events, and find entries without deadlines alongside the calendar. The existing Board and Opportunity agenda keep their actions.
+
+## 0.2.0-alpha.1251
+
+### Patch Changes
+
+- [#2049](https://github.com/rizom-ai/brains/pull/2049) [`ba614a4`](https://github.com/rizom-ai/brains/commit/ba614a491da1d0cae7d1155ca048335cf542b19e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Start Inbox notes as Restricted and keep subjects and summaries out of handoff URLs. Show the Board audience before tracking. Offer browser recovery on Home, prevent stale editor link selections, and let people save a Chat reply as a note or unpublished post after choosing its audience.
+
+## 0.2.0-alpha.1250
+
+### Patch Changes
+
+- [#2048](https://github.com/rizom-ai/brains/pull/2048) [`2b6b5e0`](https://github.com/rizom-ai/brains/commit/2b6b5e022d4f2d47862c78a1b19f5dee095f3540) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Tell Ask what to change in an open note, post or any other entry, and the brain changes the text itself, with **Undo**. It works on what you have not saved yet, and leaves the text alone when you changed it meanwhile. Ideas still wait for **Apply**, now replace only the passage they are about, and can be undone too. An event has one page as well: it opens beside the calendar, is edited or cancelled there, and follows when someone else or the brain changes it; the brain changes its title, notes, place, link and repeating directly instead of asking for approval. The Calendar page no longer fails in a month with events on more than 30 days. For plugin authors, a workspace that `opens` an entity type now refreshes when an entry of that type changes, and a month block takes the `chosen` day. In `calendar_list`, each time an event happens is told apart by `occurrence` instead of `id`; `event` is the id a change names.
+
+## 0.2.0-alpha.1249
+
+### Patch Changes
+
+- A Board card and an opportunity each have one page in Studio, shared by you, others and the brain. A link or search result opens it there, beside the list it belongs to, and the page follows when someone else or the brain changes it. Edit its title and text where they stand; if someone changed the text meanwhile, Studio says so and keeps your words. Ask is one button for whatever is open, and the brain moves or rewrites a card or an opportunity itself when you ask. Selecting an opportunity in the agenda opens it instead of the editor, **Start triage** uses the same page, and **Close** brings the overview back. Plugin authors can make a workspace the page of an entity type with `opens`, edit text with an `in-place` form, and open an item beside a page of sections.
+
+## 0.2.0-alpha.1248
+
+No changes in this release.
+
+## 0.2.0-alpha.1247
+
+### Patch Changes
+
+- [#2043](https://github.com/rizom-ai/brains/pull/2043) [`07fa07c`](https://github.com/rizom-ai/brains/commit/07fa07c8fe2fc192b3ec9cfd7829cd73d66f71be) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Brain's menu in Studio groups its pages by what you come to do: Identity, Intelligence, Site & dashboard, People & access, Services and Upkeep. The brain's alert address is now under Alerts, and the public Dashboard's settings under Dashboard appearance, so neither shares a name with your own settings in Account. The account menu opens Security, Connected accounts and Apps & devices directly, and Account says what is linked.
+
+## 0.2.0-alpha.1246
+
+No changes in this release.
+
+## 0.2.0-alpha.1245
+
+### Patch Changes
+
+- [#2038](https://github.com/rizom-ai/brains/pull/2038) [`540757e`](https://github.com/rizom-ai/brains/commit/540757ebbfbb3093d1f0e598672fd66251bab0dd) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The public dashboard shows Top Wishes again, under About & connect: the ten wishes asked for most, with their titles and the number of requests. Declined wishes are left out and no longer take up places, so a wish asked for often is listed however long ago it was last updated. Visitors do not get a wish's status or priority. A brain without the `wishlist` add-on, or without wishes, shows no list.
+
+## 0.2.0-alpha.1244
+
+### Patch Changes
+
+- [#2032](https://github.com/rizom-ai/brains/pull/2032) [`a305067`](https://github.com/rizom-ai/brains/commit/a3050675012185e7a9f93b1a8400903337c80a33) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A visitor who opens `/health/ready` learns only whether the brain is ready. Queue, memory and process figures, and the uptime, are kept for an admin and for requests made on the brain's own machine. `/health/operate` still names each check and daemon with its status, and the version, which a deploy is verified by. The public dashboard shows the version and uptime to a signed-in admin only. `system_status` tells a public caller only whether the brain is ready and which pages it can open, and the public Agent Card's `version` no longer names the software build. The `brains-ops` stress run reads the queue inside the container.
+
+## 0.2.0-alpha.1243
+
+### Patch Changes
+
+- [#2031](https://github.com/rizom-ai/brains/pull/2031) [`d58bc91`](https://github.com/rizom-ai/brains/commit/d58bc917c35e4209d5b169c1db952b72bb503fc3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - In a chat channel guests can read, the brain now makes decisions, insights, action items and proposed comments only from what team members say. Until now a guest's "we decided X" could be recorded as the team's decision. A guest's words there are no longer a source for a record or quoted in one. When a team member agrees with a guest, the record holds what the member said. A team member there is a person linked to the brain at Trusted level or above, or an account the brain's configuration trusts. In a channel only the team can read (one of the `teamChannels`, or any channel of the brain's `spaces` while that list is empty), nothing changes: what anyone says counts, with or without a linked account. Records made earlier stay as they are. Messages stored before this version still count in a team's channel; in one guests can read, nothing new is recorded from them.
+
+## 0.2.0-alpha.1242
+
+### Patch Changes
+
+- [#2035](https://github.com/rizom-ai/brains/pull/2035) [`1b169ca`](https://github.com/rizom-ai/brains/commit/1b169ca42efba79b8b08579626d3872f990dde60) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The Matrix room a brain keeps with a trusted peer brain is now encrypted, like the other rooms the brain makes. Until now it was not. Encryption goes on once both brains' bots hold keys, which needs `BRAIN_ENCRYPTION_KEY` on both; until then the room goes on unencrypted as before, and the log names the peer it waits for. A room that exists already is turned over by itself within about a minute of both being ready. What was said there before stays readable as it was. Each brain does this for the room it keeps, so update both. Matrix cannot turn encryption off again: a brain that later loses its key can no longer take part in the room.
+
+  Trusting a peer again while its bot is still in the room now works. Until now the homeserver's refusal to invite it twice stopped the rest, so the brain did not join the room the peer keeps for it.
+
+- [#2041](https://github.com/rizom-ai/brains/pull/2041) [`f94daa9`](https://github.com/rizom-ai/brains/commit/f94daa943c04f49ae34409c1b0a64203064183d0) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Return to the same Library position, document passage, Inbox message and filtered Conversations list in Studio. Home counts each summary once and identifies temporarily stale conversations. Chat and entries open faster, conversation pins are easier to tap, and editor sidebars have distinct accessible names.
+
+## 0.2.0-alpha.1241
+
+### Patch Changes
+
+- [#2037](https://github.com/rizom-ai/brains/pull/2037) [`23b5a0c`](https://github.com/rizom-ai/brains/commit/23b5a0c34f0be1caf24c94ff1d3f455d17ebb825) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Chat has one For you list of what waits for you: questions, mentions, approvals, commitments and topic news. Each stays until you answer it or mark it done, also after newer messages, and the Inbox shows the same list. A room's search and pins are icons beside its name, and one Ask privately button replaces Propose decision, Meeting mode, Commitments, Team review and Assignments. Topic watches and regular questions are in the room's details, and your preferences are in your account.
+
+- [#2030](https://github.com/rizom-ai/brains/pull/2030) [`17c6141`](https://github.com/rizom-ai/brains/commit/17c6141be736a6197dc35fb27ea87842439df72a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Opportunities loads again when a record holds a long text. One next step of more than 500 characters used to keep the whole page from opening; long titles, next steps, amounts, reasons and link names are now shortened where they are listed, and **Open** shows them in full.
+
+- [#2033](https://github.com/rizom-ai/brains/pull/2033) [`3bfbfda`](https://github.com/rizom-ai/brains/commit/3bfbfda5af1345f06aa10c23b86b1960b8fbbd22) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Prepare private project briefings while Studio is closed. Review deadline risks, prerequisite chains, project memory and shared milestones, draft playbooks for current events, and start private analysis from an assignment you coordinate.
+
+- [#2034](https://github.com/rizom-ai/brains/pull/2034) [`d6dcf2b`](https://github.com/rizom-ai/brains/commit/d6dcf2b12a12d15a9e931a9833d026edc8ea98b3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain that is asked in a seminar is now told that its answer is for publication: every message of a seminar says that the answer may appear in public, in full and with its sources. A seminar can be published with the answers it holds, as before.
+
+## 0.2.0-alpha.1240
+
+### Patch Changes
+
+- [#2029](https://github.com/rizom-ai/brains/pull/2029) [`b902400`](https://github.com/rizom-ai/brains/commit/b9024005f5e045a92931aae51bdaa476546bb817) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Ask in Studio no longer uploads a selected passage over and over when the upload fails. It says that the selection could not be attached and offers to try again; a question can still be asked without it. A chat that could not be opened from another page no longer puts its first text back over what you typed.
+
+## 0.2.0-alpha.1239
+
+### Patch Changes
+
+- [#2022](https://github.com/rizom-ai/brains/pull/2022) [`cbd4d5a`](https://github.com/rizom-ai/brains/commit/cbd4d5a0952fe53e34b12e1fac46843106495f4f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A key under `plugins` in `brain.yaml` that names no capability or interface of the brain, such as a misspelled one or one a release removed, is now named in the log at start, with the near name if there is one. The brain still starts and ignores the settings, as before. `jobQueue.slots` does the same for a job type the brain does not have, and the existing warning for `add` and `remove` now also reaches the log of a brain started with the published `brain start`.
+
+  The log also names an entity type under `permissions.entityActions` or `permissions.groupActions` that the brain does not have, and a field that `site` or `permissions` does not have; until now such a typo left the permission or setting unset without a word. Settings for a plugin that exists but that no selected bundle brings are named as such, so they are not mistaken for a typo. Only what `brain.yaml` itself says is named.
+
+- [#2023](https://github.com/rizom-ai/brains/pull/2023) [`a738997`](https://github.com/rizom-ai/brains/commit/a7389973637c732a5ce68120952868d0c245675a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - When several people write to the brain in one Discord, Slack or Matrix thread while it is busy there, each of them now gets an answer, in the order they wrote and each with their own permissions. Until now only the last person was answered. Their messages keep the ⏳ until it is their turn. Several messages in a row from one person are still answered together.
+
+## 0.2.0-alpha.1238
+
+### Patch Changes
+
+- [#2025](https://github.com/rizom-ai/brains/pull/2025) [`3d25131`](https://github.com/rizom-ai/brains/commit/3d25131b83074cf4707c304b8d4b7e68870234a3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio, Chat in Studio, the public dashboard and the brain's own Ask page now send a full Content-Security-Policy: a script that is not the brain's own does not run, and the page cannot be framed, given another base address or made to post a form elsewhere. Studio still shows the site preview, documents and linked images, and still hands an app password to `brain vault` on your computer. The dashboard and the Ask page still count in Cloudflare Web Analytics. Pages of your site are left as they were, including an Ask page your site brings itself, because they may hold embeds and scripts you chose.
+
+- [#2026](https://github.com/rizom-ai/brains/pull/2026) [`11ddde7`](https://github.com/rizom-ai/brains/commit/11ddde7fdd04ef5968031cacd096014d819b20b1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Signing in to Paperstage at a plain http address that is not on the brain's own computer, such as `http://192.168.1.20:8080`, now shows a page that says why it cannot work there and what to set up: a `domain` in `brain.yaml`, served over https. Before, the browser quietly dropped the sign-in, or the page answered with a bare error. No link or code is mailed or accepted at such an address, and one mailed already stays good at the secure one. The editor says the same where drawing asks for an email. Signing in over https and at `http://localhost` is unchanged.
+
+## 0.2.0-alpha.1237
+
+### Patch Changes
+
+- [#2021](https://github.com/rizom-ai/brains/pull/2021) [`a150aa4`](https://github.com/rizom-ai/brains/commit/a150aa4a29a3b76193ad691e29ea8d5b99a8e348) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An entry the brain writes from what another brain shared now stays in this brain. This protection follows what the brain reads and writes; it is not a guarantee about text. It covers an entry created, changed or generated after reading a shared copy, a peer's text or a peer's answer, one written from such an entry, a comment or a lost edit that quotes one, and an answer put into an entry from Studio's Ask panel. A write that only sets a link, a flag or a status marks nothing, so a post keeps its place on the site when its cover is made or it is published. Your own people read it as before; other brains, public pages, feeds, published posts and topics do not get it, whatever its visibility. The entry names the brains it came from in its `fromBrains` header, Studio shows them, and an admin can choose Allow sharing for that entry, which the audit log records. Before a public entry would leave the site for this, the approval says so and names the brains; a direct tool call is refused until it passes `keepHere`. Nothing else takes a public entry off the site: a job, a file saved from a drive or any other write that would is refused, writes nothing and says why. Studio and the Inbox ask an Admin before a lost edit that would is applied, and a FAQ kept here is not merged into a public one that asks the same. A site build warns about a section text it leaves out. The brain's own profile, character and site details cannot be written from another brain's content. A tool result that used such content names the brains, and an outside assistant passes them on as `writtenFrom`, which takes contacts of this brain only and needs an Admin on an entry that is public already. Not covered: text a person types or pastes, an answer the brain repeats after the last read has left the conversation's 50 messages, titles, and what a question to another brain says. Entries written before this update are not marked.
+
+## 0.2.0-alpha.1236
+
+### Patch Changes
+
+- [#2007](https://github.com/rizom-ai/brains/pull/2007) [`2829515`](https://github.com/rizom-ai/brains/commit/28295157a88cf9bc45b573cc91cfe77361b8f36e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `brain auth new-setup-link` prints a new first setup link and ends the one before it, also when that one was sent by mail. Before, a mistyped `MAIL_TO` locked the owner of a new brain out for up to 24 hours: the emailed link was protected and nothing in the log said it existed. The command runs only on the machine the brain runs on. While nobody can sign in, the log now says at each start that the link went by mail and names this command, never the link itself. That link keeps working through restarts and redeploys for as long as it is valid: until it is used or expires, the brain sends and logs no other.
+
+## 0.2.0-alpha.1235
+
+### Patch Changes
+
+- [#1999](https://github.com/rizom-ai/brains/pull/1999) [`2897cec`](https://github.com/rizom-ai/brains/commit/2897cec266fa6c849ebbbf5cd258bac26e6cd799) Thanks [@yeehaa123](https://github.com/yeehaa123)! - When the brain fails to answer, the person who asked now reads one plain sentence that it could not answer and that the message can be sent again. Before, Discord, Slack, Matrix and MCP showed the error itself, which could name the model provider's account, and nothing was logged. The full error is now logged once with its conversation. Trusted peer brains no longer receive the text of an unexpected error either. An approved action that breaks off says that it is unknown whether it was done, instead of showing the error, and logs it. Evaluation reports still name the real error.
+
+## 0.2.0-alpha.1234
+
+### Patch Changes
+
+- [#1998](https://github.com/rizom-ai/brains/pull/1998) [`b48df82`](https://github.com/rizom-ai/brains/commit/b48df82edbcb525645473d64eca279cda35b1c7a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Ending a connection now ends the access token its client already holds. Before, a Claude or other MCP client kept working for up to 15 minutes after "revoke all sessions", after the person removed a linked brain, and after its own connection was revoked, because only the token's signature and the person's status were checked. Each request now also checks that the connection the token was issued under still stands. Access tokens issued before this update are refused once, and clients renew them on their own.
+
+  It also ends what was approved and not finished. Before, a client whose approval was still waiting, up to 10 minutes, could complete its connection after the person had revoked all their sessions or an admin had suspended them. Revoking all sessions and suspension now end waiting approvals and unfinished sign-ins with another brain, and the exchange itself refuses a person who is not active or whose approving session was signed out or revoked.
+
+## 0.2.0-alpha.1233
+
+### Patch Changes
+
+- [#2008](https://github.com/rizom-ai/brains/pull/2008) [`40563a2`](https://github.com/rizom-ai/brains/commit/40563a2e6506d41453be17309711319ef3fc8c58) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A Matrix account an admin attaches under People is invited to the team's rooms by its Matrix ID, whatever display label it has. Before, a label such as "Ada at work" was used as the ID, so the person was never invited and the brain logged the failure every minute. An invitation that fails now waits a minute before the next try, then twice as long each time, up to a day. When it is down to once a day, one warning in the log names the person and the account. An account that cannot be invited no longer keeps the person's other accounts out.
+
+## 0.2.0-alpha.1232
+
+### Minor Changes
+
+- [#2010](https://github.com/rizom-ai/brains/pull/2010) [`aeb09dc`](https://github.com/rizom-ai/brains/commit/aeb09dcdacc9e5cca856ff7799aaad628ebdba50) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A deployed brain can be restored on a new server from a nightly backup. `deploy/scripts/place-restored-brain.ts` puts a restored and approved brain into the directories a deploy mounts, checks every file, and refuses a server that already holds a brain. The first deploy after it needs no exception: the predeploy backup recognizes data that is still exactly what was placed, names the recovery point and lets the deploy go on. `brain restore` writes `recovery-point.json` for this. The deployment guide has the whole procedure. Run `brain init . --deploy` to add the script to an existing instance.
+
+- [#2006](https://github.com/rizom-ai/brains/pull/2006) [`44fdb8c`](https://github.com/rizom-ai/brains/commit/44fdb8c9616c1566021d407d11414f7c0501d465) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The generated Deploy workflow now sets up live and nightly backups, which before needed scripts that nothing could run. With the repository variable `BRAIN_VOLUME_DEVICE` the first deploy puts a new server's data on a backup volume; `move_to_backup_volume` on a dispatched Deploy does it for a brain that already runs; `BRAIN_NIGHTLY_BACKUP` installs the nightly backup. New instances' `.env.schema` names the settings it needs. Run `brain init . --deploy` to update the workflow of an existing instance.
+
+  A brain with nightly backups warns when the newest stored backup is more than 50 hours old. Studio Home tells an admin from when it is, and so does the log. `/health/operate` lists the check as `warning`, a new status that leaves the brain operational and the answer 200, so a deploy still goes out; `brains-ops verify-user` prints it. The nightly backup is not installed for a brain with Matrix, which no backup covers yet.
+
+  A second deploy waits for the one that is running, instead of failing on its locks.
+
+## 0.2.0-alpha.1231
+
+### Patch Changes
+
+- [#2012](https://github.com/rizom-ai/brains/pull/2012) [`056580c`](https://github.com/rizom-ai/brains/commit/056580cf2c3fe6fc47cf3e7718d2952d5fac4772) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Removing what someone wrote from a connected Discord or Slack channel now says what stays. The dialog in Studio says that decisions, insights and action items made from the messages stay, and where to delete them. The note in a newly connected channel tells its people the same.
+
+- [#2009](https://github.com/rizom-ai/brains/pull/2009) [`b5bcceb`](https://github.com/rizom-ai/brains/commit/b5bcceb025ad7badc3c09f9b67332df2ee51b60d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `brain backup` no longer refuses a brain that ran `brain assets:migrate`: the run record `data/binary-asset-migration.json` is part of the backup. Directory sync skips an empty `.yaml` file, as it does an empty `.md` file, instead of quarantining it. An empty save over an image, a PDF or an EPUB on the WebDAV drive keeps the file and is answered as saved, so a client that empties a file before it writes it can go on. A client that creates a file empty before it writes it can save a new image, PDF, EPUB or document that way too: the empty file is taken and shown to that client, and the save that follows creates the entity.
+
+## 0.2.0-alpha.1230
+
+### Patch Changes
+
+- [#2003](https://github.com/rizom-ai/brains/pull/2003) [`61a511b`](https://github.com/rizom-ai/brains/commit/61a511bb57dbbf073d19ade81d8b1cd648b734eb) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A room in Studio shows an edited message as edited however much was said in between. Before, a message showed its first wording when its edit came more than 50 events later, or came while the message was already on screen among the earlier messages.
+
+## 0.2.0-alpha.1229
+
+### Patch Changes
+
+- [#2000](https://github.com/rizom-ai/brains/pull/2000) [`ab5f91c`](https://github.com/rizom-ai/brains/commit/ab5f91cea648557ea29fea077a744c037d63ffd3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A Slack or Discord channel connected to a room is told when a message from the room could not be brought over, for example one the brain could not decrypt. Before, the message was left out without a word there. One note covers everything missed within an hour.
+
+## 0.2.0-alpha.1228
+
+### Patch Changes
+
+- [#2002](https://github.com/rizom-ai/brains/pull/2002) [`c5d2f03`](https://github.com/rizom-ai/brains/commit/c5d2f03a86472e46aa705b6022783c81b665ddb6) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Matrix apps no longer show a password field for a brain's homeserver. It never worked: people sign in through their brain and have no Matrix password. The brain also stops answering `/_tuwunel/local_user_count`, which told anyone how many accounts the homeserver has, and the homeserver's other operator pages. The sign-in pages people's apps use still work.
+
+## 0.2.0-alpha.1227
+
+### Patch Changes
+
+- [#2011](https://github.com/rizom-ai/brains/pull/2011) [`3554ee1`](https://github.com/rizom-ai/brains/commit/3554ee11a4d77ce51548dec37c2b3ecf9018ebce) Thanks [@yeehaa123](https://github.com/yeehaa123)! - What another brain shared with this one no longer reaches a third brain through channel memory. When the brain answers in a chat space from a copy of another brain's entry, that answer and the ones among the next 50 messages of the conversation are left out when decisions, insights and action items are picked up. What people wrote themselves is picked up as before. Answers given before this update are not marked.
+
+- [#2004](https://github.com/rizom-ai/brains/pull/2004) [`38e7cb3`](https://github.com/rizom-ai/brains/commit/38e7cb3193788d31212f6b34033aa837bc6015e1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - In Discord, Slack and Matrix, a suggested action or approval button now always answers in the thread it is in. Before, a click in a thread that was idle for over an hour ran the action and posted nothing, and so did an approval clicked after a restart. The end of a background job is now also reported in such a thread. After a restart the job's file is still not sent there. When more people can read the thread than when the job was asked for, it now says that the job ended and keeps the result and the file back; before, the file could still be sent.
+
+## 0.2.0-alpha.1226
+
+### Patch Changes
+
+- [#2019](https://github.com/rizom-ai/brains/pull/2019) [`d673e7f`](https://github.com/rizom-ai/brains/commit/d673e7fe641893df0f50567fd75d3a0dbf92f40a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Someone with a Public account who is in a people group, such as an advisor or a partner, now reads the records kept for that group when they ask the brain over MCP or in a direct message, beside what is public. What is shared with everyone invited in stays out of their reach, and nothing changes for a Public account in no group or a visitor. Rights a brain grants a group through `permissions.groupActions` now hold for such a member too; without them they only read. Studio's editor, Studio Chat and the drive still need a Trusted account.
+
+## 0.2.0-alpha.1225
+
+### Patch Changes
+
+- [#2020](https://github.com/rizom-ai/brains/pull/2020) [`e934570`](https://github.com/rizom-ai/brains/commit/e93457061fed259f8256bf2a77e065b171c1d3f0) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Who carries a project, and who asked to, now changes only through the carrier actions: asking, and an Admin's decision. Before, a Trusted member could name themselves by saving the brief on the drive. Any other save keeps the carrier as it was, and a new brief made on the drive has none. The brief's file in the content folder still holds the carrier, so a brain restored from its files keeps it, and an operator who edits that file still changes it.
+
+  A member of a group can take a Board card that is kept for their group, from the project's page. The Board now lists, opens and counts such a card for them too, and lets them move it, plan it, write a note on it and change its project if they may edit cards. Nobody outside the group sees or counts it, and the assistant's Board tools leave it out. Take, and asking to carry a project, now need the right to edit cards or projects, by role or through a group, and are shown only to people who have it.
+
+  On a project's page, a card added with **Review as card** appears at once. **Review as card** is offered only where the card can be linked: for an active decision shared with the team, on a Board whose cards are shared. A card assigned to someone without an account counts as theirs, not as unclaimed or to take.
+
+  On the Board, a project's Done count is every finished card rather than at most 20, the project's counts and blocked cards stay those of the whole project while **Assigned to me** is on, and an empty Done column no longer speaks of the last 14 days. A card whose title is too long for its heading keeps the whole title in its text.
+
+- [#2020](https://github.com/rizom-ai/brains/pull/2020) [`a9d457e`](https://github.com/rizom-ai/brains/commit/a9d457e472a1bf1eb62de518983cf9815ac7beaa) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Guides and reviews in chat:
+
+  - With a review paused, another guide in the same chat now moves on when you save what it asked for, and Studio shows that guide's progress again. Before, the save could count for the review instead, and the guide stayed stuck.
+  - Asked for in a shared chat or channel, a review now says that it needs a private chat. Before, it reported that it had started and could never finish.
+  - When you edit a guide while it is running, its status now says that the guide changed, and starting it again begins fresh with the edited version. Before, the old run stayed open and could not be completed.
+  - A short answer to the brain's own question, such as "Two hours", now lets a review finish, and "Yes" to "Shall I run it again?" starts a new one. The checks before a Board note, a card move (also from the Inbox) and an expected decision date read what the brain said just before too, so "Yes" to such an offer counts there as well. Approvals are unchanged.
+  - After a repeat review that you closed halfway, the next one again shows what changed since the last completed review.
+  - In a chat that others can read, a guide written for admins no longer appears in their answers, and their questions no longer complete it.
+
+- [#2020](https://github.com/rizom-ai/brains/pull/2020) [`3ee6d24`](https://github.com/rizom-ai/brains/commit/3ee6d24d506ea81520f6337481157659bde7c903) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Private room work is no longer lost. An assignment's result stays when the room talks on, scheduled analyses are kept for a day and remind you when they are ready, and watches and schedules wait while your rooms start after a restart. A topic watch reads everything said since its last check, or says that it could not. Meeting minutes survive a failed update and keep to their meeting, and an update you are editing stays when the assignment finishes.
+
+## 0.2.0-alpha.1224
+
+### Patch Changes
+
+- [#2001](https://github.com/rizom-ai/brains/pull/2001) [`25152f8`](https://github.com/rizom-ai/brains/commit/25152f8c86a394f926e4238e68bba87e20302d9e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Signing in through another brain is bounded. The start needs no account, and every one made this brain ask the other for its configuration and kept ten minutes of state. A network can now start 30 sign-ins in ten minutes and all networks together 1,000, after which the answer is 429 with a message to try again or use a passkey; people signed in or invited here are counted apart from strangers on the login page. The other brain's configuration is read at most once a minute.
+
+  A burst of signed requests to `/a2a` that name the same key now costs one request for that brain's keys in ten seconds, where each could cost two. A key a brain publishes while its old set is still remembered is found within ten seconds.
+
+## 0.2.0-alpha.1223
+
+### Patch Changes
+
+- [#1954](https://github.com/rizom-ai/brains/pull/1954) [`1d0078a`](https://github.com/rizom-ai/brains/commit/1d0078ab8aacb0c366f51333d8e85559c9eaa18f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Signing in through another brain now matches the exact brain a person linked. Before, a brain on a hostname's default port could sign in as someone who had linked a brain on another port of the same hostname. Existing links keep working; nobody needs to link again.
+
+## 0.2.0-alpha.1222
+
+### Patch Changes
+
+- [#2018](https://github.com/rizom-ai/brains/pull/2018) [`dd62252`](https://github.com/rizom-ai/brains/commit/dd6225264a79699cc594a7b734646fb3c9f925c1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Keep Chat's message field and Send button above the landscape keyboard. Browser Back now returns from an Inbox item to the filtered list. Studio also gives screen readers clearer page headings, landmarks and Home status updates.
+
+## 0.2.0-alpha.1221
+
+### Patch Changes
+
+- [#1958](https://github.com/rizom-ai/brains/pull/1958) [`c98ff6d`](https://github.com/rizom-ai/brains/commit/c98ff6da9144e9555984483143e7a1366545adc9) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Comments the brain suggests from conversations show in the Obsidian plugin and in Neovim, as they do in Studio. In Obsidian, the Comments panel lists them under **Suggested from conversations**, above the threads, with where each was said; **Add to comments** makes one a thread and **Dismiss** removes it. In Neovim, `:Brain comments` lists them above the threads; `+` adds one to the comments and `-` dismisses it. A suggestion's passage is highlighted in the note once you go to it.
+
+## 0.2.0-alpha.1220
+
+### Patch Changes
+
+- [#1957](https://github.com/rizom-ai/brains/pull/1957) [`6597fdd`](https://github.com/rizom-ai/brains/commit/6597fdd9c58684dd53fe208aaa666aea85f81656) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The brain reads and writes comments for you. With an entry open in Studio, or in the room about it, the brain is given the entry's open comments, so you can ask what is still open. Ask it to comment on a passage, reply in a thread, or resolve or reopen one, and it does so in your words under your name. It reads only what you may read, and removes nothing.
+
+- [#1966](https://github.com/rizom-ai/brains/pull/1966) [`de78a6e`](https://github.com/rizom-ai/brains/commit/de78a6e2a79621aef3c6955e745d0c5fe2f130b3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio has a Comments page under Home, so you hear of a comment without opening the entry. It lists every open thread on an entry you can read, last said first, and what the brain suggests to you from conversations. The number beside it counts what others said since you last opened the page and every suggestion still waiting. Home's "Needs you" names a suggestion, and an answer in a thread you take part in.
+
+- [#2015](https://github.com/rizom-ai/brains/pull/2015) [`524f7bf`](https://github.com/rizom-ai/brains/commit/524f7bf0a6817014a9ec1149ebbbb22ecce8febd) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Track commitments, dependencies and milestones in Projects. Store reviews and brain assignments as shared or restricted Markdown records, check personal follow-ups in For you, review cross-project work and turn a weekly pulse into a draft playbook.
+
+## 0.2.0-alpha.1219
+
+### Patch Changes
+
+- [#1994](https://github.com/rizom-ai/brains/pull/1994) [`99dab86`](https://github.com/rizom-ai/brains/commit/99dab86041fb1373efb55f2f4e994ec9abb227bd) Thanks [@yeehaa123](https://github.com/yeehaa123)! - With Buttondown, unsubscribing someone now always unsubscribes them. With an API key made for version 2024-09-30 or later of its API it deleted them, and with that the record that they had left. For a paying subscriber, Buttondown also ends the paid subscription. An address that is pending or undeliverable cannot be unsubscribed; the brain says so and changes nothing.
+
+  The subscriber list no longer fails when someone has another status than free, pending or unsubscribed. Paying subscribers are listed as `premium`, `gifted` or `churning`, in Buttondown's own words.
+
+  Every request now asks for one version of Buttondown's API, so the brain works the same with a key of any version, sending issues included.
+
+  Someone who never followed the confirmation mail and signs up again gets it once more, at most three times a day.
+
+- [#1950](https://github.com/rizom-ai/brains/pull/1950) [`dc0028e`](https://github.com/rizom-ai/brains/commit/dc0028e6c529224c4b11edd4237d8edf59ad7be2) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Comments suggested from the room about an entry: a room about a restricted entry now suggests comments too, shown only to people of the room who can read the entry. What was said in such a room is taken out of the brain's store once it has been read for suggestions.
+
+## 0.2.0-alpha.1218
+
+### Patch Changes
+
+- [#1987](https://github.com/rizom-ai/brains/pull/1987) [`9373eb9`](https://github.com/rizom-ai/brains/commit/9373eb975b00a69391cc91720cccd8d26a4b194c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain refuses a request whose body is over 1 MB with 413, where it used to hold up to 128 MB of anyone's. A body that names no length is cut off at the limit. Routes that need more say how much: a chat conversation 32 MB, a message from another agent 8 MB, MCP calls and Slack events 4 MB, an open entry synced with a chat 2 MB, A2A requests 2 MB, chat uploads 50 MB, Studio saves 32 MB, uploads 25 MB and room files 24 MB. Studio says so when a file for a chat is too large. The drive and the Matrix homeserver still apply limits of their own.
+
+  What another brain answers is read up to a limit too, during sign-in and when asking it for entries or skills, and Paperstage's record of who asked in the last hour holds at most 2,000 networks.
+
+## 0.2.0-alpha.1217
+
+### Patch Changes
+
+- [#1997](https://github.com/rizom-ai/brains/pull/1997) [`11fc963`](https://github.com/rizom-ai/brains/commit/11fc96353b60baad22721fa74f4f55fd82ccfab2) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Sites can enable a second opinion on Ask. An active local account can review the exact message and matching approved specialists, then send once using only public access. Anonymous questions stay local. Reviews and replies are separate from visitor chat, memory and FAQ capture.
+
+- [#1992](https://github.com/rizom-ai/brains/pull/1992) [`68f007b`](https://github.com/rizom-ai/brains/commit/68f007bfd07fc6f972a9475b46652a0450b837a3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - With Buttondown, someone who unsubscribed can come back through the newsletter form. Buttondown mails them its confirmation, and they are on the list again once they follow it; before, nothing happened and no mail came. This also holds with `doubleOptIn: false`, since anyone can type in someone else's address. The form answers every address alike, and says that a returning reader should check their email.
+
+  Sign-ups and the subscriber list now also work with a Buttondown API key made for a current version of its API, whose answers name the address and status differently.
+
+## 0.2.0-alpha.1216
+
+### Patch Changes
+
+- [#1989](https://github.com/rizom-ai/brains/pull/1989) [`46b3c97`](https://github.com/rizom-ai/brains/commit/46b3c979433de0f9a076d8b27b10f186638debf3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - This brain's approval to contact a peer now ends when the contact is deleted or archived, by whichever route. A contact saved again under the same domain has to be approved again. Approvals whose contact is already gone or archived are removed at the next start.
+
+  Only an admin can delete a contact, also in a brain whose `entityActions` let others delete by default. Name `agent` there to decide otherwise.
+
+  `network_ask` picks among every contact the asker may see. A contact saved as Shared can now be asked for a trusted or admin asker, and one saved as Restricted for an admin. Nobody else is told of them.
+
+- [#1996](https://github.com/rizom-ai/brains/pull/1996) [`945d600`](https://github.com/rizom-ai/brains/commit/945d600c1782ade0bfa2696cb7534d75bf216f25) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Review commitments and follow up on decisions in Studio. Draft plans, reminders and retrospectives, find relevant contributions, share reviewed assignment updates and see workload and risks in Projects.
+
+## 0.2.0-alpha.1215
+
+### Patch Changes
+
+- [#1963](https://github.com/rizom-ai/brains/pull/1963) [`27848b8`](https://github.com/rizom-ai/brains/commit/27848b82a4765fb304fcfa8f7e87b36efbe660ba) Thanks [@yeehaa123](https://github.com/yeehaa123)! - In Discord and Slack, only team members can use the Undo on a notice about picked-up action items and decisions: a person linked to the brain at Trusted level or above, or an account the brain's configuration trusts. Before, anyone who could see the notice could remove the record. Others, including people trusted only because they write in a configured space, now read that only team members can undo a record, and nothing changes.
+
+## 0.2.0-alpha.1214
+
+### Patch Changes
+
+- [#1955](https://github.com/rizom-ai/brains/pull/1955) [`e7d9912`](https://github.com/rizom-ai/brains/commit/e7d99122d686d77941eacac4f48f8d430c400f89) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A new brain without mail logs its first passkey setup link at whatever address it runs, so the owner of a deployed brain can sign in. The line says until when the link works; a restart logs a new one. With mail configured the link is emailed and never logged. One-shot commands such as `brain tool` no longer replace the link the running brain logged.
+
+## 0.2.0-alpha.1213
+
+### Patch Changes
+
+- [#1984](https://github.com/rizom-ai/brains/pull/1984) [`16cf9e3`](https://github.com/rizom-ai/brains/commit/16cf9e39486b24f73f1f06e7cf93199cf4834e91) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain you trust is no longer answered from the copies you took of a third brain's shared entries: its questions are answered without them, while your own people read them as before. Two shared entries of one peer whose ids differ only in punctuation, such as `a.b` and `a-b`, now get a copy each instead of overwriting one another; copies you already hold keep their place.
+
+## 0.2.0-alpha.1212
+
+### Patch Changes
+
+- [#1986](https://github.com/rizom-ai/brains/pull/1986) [`2d4617e`](https://github.com/rizom-ai/brains/commit/2d4617eb482d2d4a4259038e5ef323337c820d63) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A peer's trusted inbound access now ends with its contact, whichever way the contact goes: deleted, archived by a tool, the Inbox, an edited file or an expired card, or given another address. Contacts that went while the brain was stopped are caught up at the next start, so upgrading revokes the access of any peer that no longer has a contact. An archived contact cannot be granted trusted access.
+
+  If that access cannot be revoked, archiving a contact now stops, says so and leaves the contact as it was.
+
+  `agent_connect` no longer approves a discovered contact or restores an archived one. An admin does that with `agent_set_standing`.
+
+  The daily check of what trusted peers show this brain no longer forgets peers saved as shared or restricted.
+
+## 0.2.0-alpha.1211
+
+### Patch Changes
+
+- [#1985](https://github.com/rizom-ai/brains/pull/1985) [`6c20885`](https://github.com/rizom-ai/brains/commit/6c20885ebed88e5dac4bdd81384bf5eb6c2e06b6) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A new brain no longer starts with a public note about its own seed content. `brain init` explains `seed-content/` in the project's `README.md` instead. A brain that already has the note ("Personal Brain Seed Content", "Brain Seed Content", "Headless Brain Seed Content" or "Team seed content") keeps it; delete it like any other note.
+
+  The professional home page links an area of expertise only when the site has a topic page for it, and shows the others as text instead of dead links.
+
+  Saving an image's or document's details in Studio while someone else changes it is reported as a conflict instead of as saved.
+
+## 0.2.0-alpha.1210
+
+### Patch Changes
+
+- [#1960](https://github.com/rizom-ai/brains/pull/1960) [`c50e737`](https://github.com/rizom-ai/brains/commit/c50e7378f8bd2daa5bafe1641316c8afaddbe32d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - When nobody is left in a group by the time the brain reads what was said in its room, nothing from it is suggested as a comment. Before, such a suggestion went to everyone who can read the entry.
+
+- [#1981](https://github.com/rizom-ai/brains/pull/1981) [`4a20216`](https://github.com/rizom-ai/brains/commit/4a20216cdeba7b4821d30ee7b2ba37cdb8bb7e44) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio's Site page shows the site preview on a brain running on your own machine, instead of "Preview login unavailable". A browser that does not keep that login inside Studio says to choose **Open preview**.
+
+- [#1980](https://github.com/rizom-ai/brains/pull/1980) [`93111f8`](https://github.com/rizom-ai/brains/commit/93111f8cf5e300debb2fbe750d2360f23c7d1317) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `brain --remote <url> chat "<message>"` sends the message to the remote brain and prints its reply, as the CLI reference says; it was refused before. Add `--conversationId` to continue a conversation. `chat` without a message and `--remote` explains that the interactive chat runs locally, and other refused built-in commands point to `help` on that brain instead of a command it may not offer.
+
+## 0.2.0-alpha.1209
+
+### Patch Changes
+
+- [#1967](https://github.com/rizom-ai/brains/pull/1967) [`b981ead`](https://github.com/rizom-ai/brains/commit/b981ead656ce702293aeee686945a95a5c23b507) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain that starts during a deploy no longer signs the older one's Matrix bot out while that one still runs, so an answer it is writing arrives. The older start's devices are removed once it has stopped. An "I didn't get to this one" notice that fails during a deploy is sent by the newer brain instead of being given up.
+
+- [#1982](https://github.com/rizom-ai/brains/pull/1982) [`d449229`](https://github.com/rizom-ai/brains/commit/d44922915f6fd935979de1084d472337866f52e1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - With Resend, a newsletter sign-up is confirmed by email before anything changes on the list. The brain mails a link that works once, for a day; until its button is pressed, the address is neither subscribed nor subscribed again after it unsubscribed. This holds for the site's form and for Paperstage's paid waitlist. The form now needs the brain's outgoing email: without it the form is not shown, and the log says what to set up. Rebuild the site after setting up email. The page after a sign-up no longer promises an email that may not be sent. An address an admin adds is still subscribed at once.
+
+  One network can post ten sign-ups an hour, so it can no longer use up the hour's hundred for everyone. The Buttondown client no longer logs subscribers' addresses.
+
+- [#1983](https://github.com/rizom-ai/brains/pull/1983) [`e7004bb`](https://github.com/rizom-ai/brains/commit/e7004bb103ace89107aed2d3c8b2bde005a3441e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The link in a Paperstage sign-in or drawing mail always leads to the brain's own configured address: its domain, the `www` one beside it, or its preview. A request that names another host is refused, so nobody can have the brain mail a person a link to a site of theirs with that person's sign-in token in it.
+
+  `X-Forwarded-Host` is read only from the connection the brain's proxy uses, as the visitor's address already was; from any other it is dropped. A proxy that reaches the brain from a public address must pass `Host` on unchanged.
+
+## 0.2.0-alpha.1208
+
+### Patch Changes
+
+- [#1976](https://github.com/rizom-ai/brains/pull/1976) [`3017966`](https://github.com/rizom-ai/brains/commit/301796612877418df759158f8ddac70731c80eee) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Wrong passwords sent to a brain's Matrix address no longer keep its bot from signing in: the brain refuses them before they reach the homeserver. When the homeserver limits the bot's sign-in or is away, the brain keeps trying instead of leaving the bot without encryption until the next start.
+
+## 0.2.0-alpha.1207
+
+### Patch Changes
+
+- [#1974](https://github.com/rizom-ai/brains/pull/1974) [`8a1e1df`](https://github.com/rizom-ai/brains/commit/8a1e1df12d19f63f64857725881710df808058a8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A Board card tracked from an entry in a project now joins that project. For notes, posts, links, decisions and most other entries the project was dropped without a message.
+
+- [#1975](https://github.com/rizom-ai/brains/pull/1975) [`bb30003`](https://github.com/rizom-ai/brains/commit/bb300032c8eecbc34c2c50f92446e3838d4ee110) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A setting that does not validate at start prints one line naming it as you wrote it, such as `BRAIN_ENCRYPTION_KEY` or `modelRuntime.url`, instead of raw JSON, and is no longer reported as a failed migration. A model with an unsupported provider prefix, such as `mistral:large`, says so and lists the supported providers. Errors in the log show their message and the first lines of their stack, without pages of bundled source code.
+
+- [#1969](https://github.com/rizom-ai/brains/pull/1969) [`17a010c`](https://github.com/rizom-ai/brains/commit/17a010cc1d4fa9f5d851f36f67ca31fa68476843) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A finished generated draft stays finished. When a step after the text was saved failed (writing a link, removing the notes it was written from, queueing its cover image), the draft was relabeled "failed", and retrying generated over it. The job now reports "Saved …, but a step after it failed", the draft keeps its text and status, and the retry runs only the steps that are left. A note the draft was written from that could not be removed is tried again on each retry, and the job keeps failing with its name until it is gone.
+
+  A generation that runs again after its worker stopped finishes from the text it already saved, so an edit made in between is kept. A placeholder someone wrote in or finished themselves while it waited to be generated is no longer written over: the job fails and says so.
+
+- [#1979](https://github.com/rizom-ai/brains/pull/1979) [`68d3f9d`](https://github.com/rizom-ai/brains/commit/68d3f9ddad87965635418494f6ddd93de8dd5bc3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A file with an accent, another script or a quote in its name, such as `Café.md`, is now imported and deleted with the Git pull that brings the change. Before, it waited for a full sync. When a type's deleted files are removed from Git history, such files are now removed too.
+
+- [#1973](https://github.com/rizom-ai/brains/pull/1973) [`d9d84c2`](https://github.com/rizom-ai/brains/commit/d9d84c2af74872c9a05800cfb705608f839457b9) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Renaming a file in the content repository or the synced directory now renames its entry. Its comments, and everything else kept for the entry, move with it instead of being deleted. The file has to hold exactly what it held before: a file renamed and edited in the same sync is still a removed entry and a new one, and the comments on it are removed.
+
+- [#1968](https://github.com/rizom-ai/brains/pull/1968) [`7d9ec44`](https://github.com/rizom-ai/brains/commit/7d9ec449604847d05b2279f768eae1c8b39a65bf) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `brain init --deploy`, `brains-ops init` and `brains-ops upgrade` no longer replace a deploy file you changed. Before, an added `env.secret` entry in `deploy.yml`, or an edit to a deploy script or workflow, was reverted without a word, and the next deploy ran without that secret. Now a file is upgraded in place only when it is exactly what an earlier version generated. That now includes files that used to stay out of date: a standalone brain's workflows, Dockerfile and `extract-brain-config.rb`, and every pilot workflow and guide. `brain init --deploy` prints one line for each file it keeps; `--regen` replaces them.
+
+- [#1956](https://github.com/rizom-ai/brains/pull/1956) [`101ea72`](https://github.com/rizom-ai/brains/commit/101ea726cb8388ba42d1759e7083b30649027500) Thanks [@yeehaa123](https://github.com/yeehaa123)! - In Discord, Slack and Matrix, when several people write while the brain is still answering, it answers the last person who mentioned it, with that person's permissions and files. Before, an ordinary line from someone else after the mention made the brain answer with that other person's permissions.
+
+## 0.2.0-alpha.1206
+
+### Patch Changes
+
+- [#1964](https://github.com/rizom-ai/brains/pull/1964) [`9f4ab9d`](https://github.com/rizom-ai/brains/commit/9f4ab9db5a06d27fbf02ecb0b78448a22190fd0b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The test in a new service, entity or interface package (`brain package create`) has a minute to run. It starts a brain, which on a busy machine or a small CI runner could take longer than Bun's default 5 seconds and fail the test.
+
+## 0.2.0-alpha.1205
+
+### Patch Changes
+
+- [#1977](https://github.com/rizom-ai/brains/pull/1977) [`0e391cb`](https://github.com/rizom-ai/brains/commit/0e391cb129ffcc1ac467eb378979346da15fbd63) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A record kept for a group stays with it. Its file names the group in `groups`, beside `visibility`, so an edit outside Studio, a rename or a rebuild from the content repository no longer ends the group's access. An Admin places many records at once by writing `groups` in their files. A member cannot change it. Images keep their group through edits in the brain, but not through a rebuild from files, which cannot name one.
+
+## 0.2.0-alpha.1204
+
+### Patch Changes
+
+- [#1965](https://github.com/rizom-ai/brains/pull/1965) [`2f43de1`](https://github.com/rizom-ai/brains/commit/2f43de192b400c49fd931229867a7cf431de230a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The Calendar page's month is readable on a phone: a day shows a dot for each event, and tapping a day lists its events under the calendar.
+
+- [#1953](https://github.com/rizom-ai/brains/pull/1953) [`c6389a9`](https://github.com/rizom-ai/brains/commit/c6389a9d28df8c33aca957d7ee064d873cd8dec0) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A comment suggested from a conversation that only some people were part of is no longer readable by the rest of the team through the assistant's record tools or Studio's lists. It opens to everyone who can read the entry once one of those people adds it to the comments. Suggestions already stored are restricted the next time the brain starts.
+
+- [#1947](https://github.com/rizom-ai/brains/pull/1947) [`79ac61b`](https://github.com/rizom-ai/brains/commit/79ac61b4fc40345bd1bf7d6d5be574a5f6092f8e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - In Studio, a member can write a note for a group they are in. Only that group's members read and edit it. A note made from a group's room is written for that group.
+
+- [#1970](https://github.com/rizom-ai/brains/pull/1970) [`7d303cf`](https://github.com/rizom-ai/brains/commit/7d303cf6a7d22bde65209f430da2d00af4cd9a1f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A member finds the records kept for their groups where they work: in Studio's Library, folders, search and Home, on the drive, and when they ask the brain in a chat only they read. An answer made from a group's records stays with that group if the chat is shared later.
+
+- [#1972](https://github.com/rizom-ai/brains/pull/1972) [`4763cdd`](https://github.com/rizom-ai/brains/commit/4763cddbaa69c5ae18eb07bd7d806c020c7d5e64) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The actions a brain grants a people group under `permissions.groupActions` now apply to its members in Studio, through the brain's own tools and on the drive, and a member can move a group's entry to Shared in Studio. Making an entry public now takes the right to publish its type: a Trusted person without it saves new entries as shared, and is told to ask an Admin.
+
+- [#1949](https://github.com/rizom-ai/brains/pull/1949) [`91686fa`](https://github.com/rizom-ai/brains/commit/91686fa7cc0e943c3f3e789b54a8123adb15b51b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Open For you from Studio Chat or Unified Inbox to brief yourself, review personal alerts, watch discussion topics and schedule private assignments. Draft decisions and live meeting minutes with source links and optional approved preferences.
+
+- [#1952](https://github.com/rizom-ai/brains/pull/1952) [`e7c8212`](https://github.com/rizom-ai/brains/commit/e7c821282cbc36a0f639f3d33e0310b40d568641) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Saving an empty file over a note on the mounted drive no longer empties the note. Many programs empty a file before they write it, and one that stopped in between left the note without its text. The text that follows is saved as before.
+
+## 0.2.0-alpha.1203
+
+### Minor Changes
+
+- [#1948](https://github.com/rizom-ai/brains/pull/1948) [`5c5055d`](https://github.com/rizom-ai/brains/commit/5c5055d957ff4c2326eba3ddf4fa6ea28cd20188) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `deploy/scripts/move-brain-volume.ts` moves a running brain into a live backup volume on the server's own disk, so `brain backup --live` works without an extra disk. It puts everything back if the brain does not become ready. You run it by hand; no existing server changes.
+
+### Patch Changes
+
+- [#1946](https://github.com/rizom-ai/brains/pull/1946) [`a551fe1`](https://github.com/rizom-ai/brains/commit/a551fe176254fffee0c5edccddbed9f3304b06fc) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Approving a sign-in twice, too late or after the brain started again no longer ends on "Invalid authorization approval token". The brain asks for the approval once more, or goes straight on where it was already given.
+
+- [#1942](https://github.com/rizom-ai/brains/pull/1942) [`c57e7d0`](https://github.com/rizom-ai/brains/commit/c57e7d047fda0ba924b0cba389a2073551b97c15) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An event can be public. A site lists the brain's public events through the `@brains/calendar:events` data source, and anyone can subscribe to them at `/calendar/public.ics`. An event can carry `dateLabel`, how its date reads while it is not fixed. `calendar_act` `add` takes `visibility` in place of `shared`.
+
+- [#1931](https://github.com/rizom-ai/brains/pull/1931) [`b3754f4`](https://github.com/rizom-ai/brains/commit/b3754f40bb93ef43a9eb93f815253ded8aa85ea4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain can keep a calendar with the `calendar` add-on. Events are records, shown on a Calendar page in Studio as a month with each event on its day. Other calendars subscribe to the brain's events by an address, the brain follows calendars kept elsewhere, and the Anchor can connect Google Calendar so each shows the other's events.
+
+- [#1944](https://github.com/rizom-ai/brains/pull/1944) [`c11c11b`](https://github.com/rizom-ai/brains/commit/c11c11ba4cda2c7cb2d1422b202c52af2ce4a094) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Carrying a project now goes through an admin. In Studio a team member chooses **Ask to carry** on a project nobody carries and can withdraw the request; an admin approves or declines it from the Inbox, takes a project directly with **Carry this**, or assigns, changes and removes a carrier on the project's page. **Stop carrying** hands a project back, which was not possible before. Who carries a project is no longer set by saving the brief, by a team member creating one, or by the assistant.
+
+- [#1945](https://github.com/rizom-ai/brains/pull/1945) [`d1443a2`](https://github.com/rizom-ai/brains/commit/d1443a2d28f6423ce2816b303f116219a1e4fc5d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Chat checks that you asked for a fresh review before repeating a completed one. Looking up a completed review keeps the answer separate from other open reviews. Chat shows the assistant a single Board card without other cards' deadlines alongside it, and each blocker in the Inbox includes its own saved deadline when available.
+
+- [#1943](https://github.com/rizom-ai/brains/pull/1943) [`ae877dc`](https://github.com/rizom-ai/brains/commit/ae877dc1edc8b3982a54b7c5383d11f9c536124b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio keeps edits made while a save is in progress. Restoring a browser draft based on an older version pauses autosave and asks before replacing newer work.
+
+## 0.2.0-alpha.1202
+
+### Patch Changes
+
+- [#1937](https://github.com/rizom-ai/brains/pull/1937) [`f322445`](https://github.com/rizom-ai/brains/commit/f3224458ade1eda6a6e19d945e5b4c933910e2f4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The brain can suggest comments from conversations. With `captureComments` on for conversation memory (off unless turned on), what people say about a passage of an entry, in the room about that entry or in a channel where they linked to it, is suggested as a comment on it, in their own words and under their own names. Suggestions show beside the entry in Studio, where **Add to comments** makes one a thread and **Dismiss** removes it; until then only the people of that conversation see it. A room about an entry is read for this alone: nothing else is recorded from it. A passage found from words read off the page now takes in the Markdown mark it opens or closes.
+
+- [#1934](https://github.com/rizom-ai/brains/pull/1934) [`2e9beb4`](https://github.com/rizom-ai/brains/commit/2e9beb4fb7dbbf7f019cafe9ae2f44ed944e4d87) Thanks [@yeehaa123](https://github.com/yeehaa123)! - People can comment on a passage of an entry. Select words in Studio and choose Comment: the thread appears beside the entry, with replies, resolving and reopening, and shows for everyone as it is written. A thread stays with its words while the entry is edited and says so when they are gone, so it can be attached to other words. Whoever can read an entry can comment on it, also from the page as it reads; comments are never public. The same threads show in the Obsidian plugin (a Comments panel and marked passages) and in Neovim (`:Brain comments`, `:'<,'>Brain comment`).
+
+## 0.2.0-alpha.1201
+
+### Minor Changes
+
+- [#1938](https://github.com/rizom-ai/brains/pull/1938) [`c22de27`](https://github.com/rizom-ai/brains/commit/c22de276bf715c7812b256a1fafcf51e912369f3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `deploy/scripts/install-nightly-backup.ts` installs a nightly job on a server with a live backup volume: it captures the running brain, stores the encrypted recovery point in your S3 bucket and retries a failed upload. You run it by hand; no existing server changes.
+
+### Patch Changes
+
+- [#1941](https://github.com/rizom-ai/brains/pull/1941) [`919a84e`](https://github.com/rizom-ai/brains/commit/919a84ebf4e88f09c9c3b705d2c23f3842130ea0) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The nightly backup installer now passes the optional S3 region to uploads. The timer reports a failure if it cannot acquire the lock for reasons other than contention, check the latest point's age, or find a new point after capture. Run the updated installer to apply these changes to a server.
+
+- [#1939](https://github.com/rizom-ai/brains/pull/1939) [`65deb5c`](https://github.com/rizom-ai/brains/commit/65deb5c2554c8a43dc266dea598cb4c04fdcdea0) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Search earlier room history in cancellable batches. On brains with server encryption, sync room notification settings across devices and recover private assignment results after a restart without replaying work.
+
+- [#1940](https://github.com/rizom-ai/brains/pull/1940) [`5f36ffb`](https://github.com/rizom-ai/brains/commit/5f36ffb2d5777da2453206ac56d23f6dad0c134e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio refreshes recent mentions when messages become readable or linked accounts change. Room summaries and assignments say when they cover only part of the conversation. If no new messages could be read, you can retry the summary.
+
+## 0.2.0-alpha.1200
+
+### Patch Changes
+
+- [#1936](https://github.com/rizom-ai/brains/pull/1936) [`ee60a15`](https://github.com/rizom-ai/brains/commit/ee60a15a570e903e4d0ec80f2c9ed60eb8f08dcd) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A review can finish with a reasoned recommendation even when the work is still pending. For example, deciding to pursue a grant doesn't commit you to drafting an application before you've checked eligibility.
+
+## 0.2.0-alpha.1199
+
+### Patch Changes
+
+- [#1935](https://github.com/rizom-ai/brains/pull/1935) [`adb4260`](https://github.com/rizom-ai/brains/commit/adb4260db07b4565f5fdeb73b6cf034a3b6ef35d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - In Studio Chat, find recent mentions, choose room alerts, react, pin messages, search and follow threads. In rooms with the brain, catch up on demand, watch a topic by choice and delegate a private background analysis.
+
+## 0.2.0-alpha.1198
+
+No changes in this release.
+
+## 0.2.0-alpha.1197
+
+### Patch Changes
+
+- [#1927](https://github.com/rizom-ai/brains/pull/1927) [`2b1b965`](https://github.com/rizom-ai/brains/commit/2b1b9657efa544b884a59f40df948c413e276765) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A note file placed directly in `brain-data/note/` is moved to the top level of `brain-data/` and kept. It was imported and then deleted from the Brain by the next cleanup.
+
+## 0.2.0-alpha.1196
+
+### Patch Changes
+
+- [#1924](https://github.com/rizom-ai/brains/pull/1924) [`3e986f0`](https://github.com/rizom-ai/brains/commit/3e986f0ea3890f8f3f8d9cd15fe322781aa08446) Thanks [@yeehaa123](https://github.com/yeehaa123)! - On a phone turned sideways, Studio Search shows full-width results directly below the search field. Choose where to search from a single selector beside the query. Rotating the phone keeps your text, filter and selection.
+
+## 0.2.0-alpha.1195
+
+### Patch Changes
+
+- [#1920](https://github.com/rizom-ai/brains/pull/1920) [`23b1085`](https://github.com/rizom-ai/brains/commit/23b1085581c0705f0cd04c60262a76ccef5486e7) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An admin can link someone who writes in a room from Discord or Slack to a person on the team right there, instead of copying their ID to the People page. Opening a room says what is still missing.
+
+- [#1920](https://github.com/rizom-ai/brains/pull/1920) [`8e4bafd`](https://github.com/rizom-ai/brains/commit/8e4bafd3bd679250feef454e2ae155435b3343ab) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Rooms explain themselves better. Mentions stand out, Studio shows which brain you are waiting for, and a room says so while another team has not answered its invitation. Connecting a channel names the permission the bot is missing and says to tick the box first, and someone not linked yet is shown with the ID to link. Other teams go by the name their brain gives instead of its address. A notice about a recorded decision or insight no longer says so twice.
+
+- [#1920](https://github.com/rizom-ai/brains/pull/1920) [`cd1a4b6`](https://github.com/rizom-ai/brains/commit/cd1a4b6ddc9a0e4869cd8075f6f7118fdbfa4dd5) Thanks [@yeehaa123](https://github.com/yeehaa123)! - In a room with another team, Studio says how to ask the other brain, marks the brains when you type @, and lets the team's name stand for its brain. Someone whose Matrix app holds the keys to their messages is told that their rooms are there, in the list and when they answer an invitation.
+
+- [#1920](https://github.com/rizom-ai/brains/pull/1920) [`cd1a4b6`](https://github.com/rizom-ai/brains/commit/cd1a4b6ddc9a0e4869cd8075f6f7118fdbfa4dd5) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An invitation to another team can be withdrawn while they have not answered it: open **Who is here** in the room and choose **Withdraw invitation**.
+
+## 0.2.0-alpha.1194
+
+### Patch Changes
+
+- [#1921](https://github.com/rizom-ai/brains/pull/1921) [`d5931b1`](https://github.com/rizom-ai/brains/commit/d5931b1a0c613c8bb2225e9d4a9aee1e33784da8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - When `brain backup upload`, `list` or `download` cannot reach or use the bucket, the message now names the kind of failure, such as `AccessDenied` or `TLSHandshakeFailed`. The provider's own error text is still left out, because it can contain signed addresses.
+
+- [#1915](https://github.com/rizom-ai/brains/pull/1915) [`3c64e6b`](https://github.com/rizom-ai/brains/commit/3c64e6b67126529558824658dbbfaedea4be1bb2) Thanks [@yeehaa123](https://github.com/yeehaa123)! - When you ask what a Board edit means for other work, the approval reply now explains the impact using visible cards. The explanation cannot take further actions.
+
+- [#1919](https://github.com/rizom-ai/brains/pull/1919) [`7ccbce2`](https://github.com/rizom-ai/brains/commit/7ccbce2b3aeee8c0212174c8ddd69dcb69f294ff) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Each proposed action now gets a fresh approval ID from the Brain. Approving or cancelling a request applies only to the action you reviewed, even across multiple turns.
+
+- [#1916](https://github.com/rizom-ai/brains/pull/1916) [`8778dfa`](https://github.com/rizom-ai/brains/commit/8778dfa3ba839467a823f823fe647b0a3a791829) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Use verified source cards instead of duplicate visitor citation lists. Read a uniquely named public section directly when a visitor requests its link, and match search retries to that section.
+
+- [#1917](https://github.com/rizom-ai/brains/pull/1917) [`2cbd04e`](https://github.com/rizom-ai/brains/commit/2cbd04e1daf5cd3c14a2c5c724492b421d739e3e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A PDF posted to LinkedIn shows its title above the pages, not its file name. A PDF the brain made from a pamphlet, deck or other entry takes that entry's title.
+
+- [#1922](https://github.com/rizom-ai/brains/pull/1922) [`eef6bca`](https://github.com/rizom-ai/brains/commit/eef6bcae218846d2edd27305e24d80d8d52aa3df) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Mention joined people with @everyone or active participants with @here in Studio rooms. Live activity lets you share presence, typing and read receipts independently for the current room visit. Sharing is off by default.
+
+## 0.2.0-alpha.1193
+
+### Patch Changes
+
+- [#1913](https://github.com/rizom-ai/brains/pull/1913) [`756795d`](https://github.com/rizom-ai/brains/commit/756795d1805a07293c072e00013a3bec3fc02eb6) Thanks [@yeehaa123](https://github.com/yeehaa123)! - After a failed publishing confirmation, Review again loads the latest saved entry in Studio without overwriting unfinished edits or repeating publication.
+
+## 0.2.0-alpha.1192
+
+### Patch Changes
+
+- [#1907](https://github.com/rizom-ai/brains/pull/1907) [`d859119`](https://github.com/rizom-ai/brains/commit/d8591194eaa522c3e182596f894617a1e61e1239) Thanks [@yeehaa123](https://github.com/yeehaa123)! - When you ask to move a clearly identified Board card or add a note, the brain can use the card list without reopening the card. Changes to owners, dates and projects still require the current revision and approval.
+
+- [#1908](https://github.com/rizom-ai/brains/pull/1908) [`717ccba`](https://github.com/rizom-ai/brains/commit/717ccba68732f9632bcec500f5dd04809d1b1004) Thanks [@yeehaa123](https://github.com/yeehaa123)! - When a background job that derives content expires or stops, the brain now asks the model to stop too. A cancelled attempt that finishes late no longer starts applying its results.
+
+- [#1912](https://github.com/rizom-ai/brains/pull/1912) [`5896e25`](https://github.com/rizom-ai/brains/commit/5896e25b6b690888b02b4ed2e92e05653cf786c6) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The brain is guided to ask what you want to connect when the target is unclear, use the matching Studio form for setup, and avoid looking for private account information in saved content. If a setup link uses the wrong field, the reply names eligible fields and their labels without repeating the submitted values. For members, the brain is also guided to give general advice without searching personal records and to run independent lookups together.
+
+- [#1910](https://github.com/rizom-ai/brains/pull/1910) [`8048b7a`](https://github.com/rizom-ai/brains/commit/8048b7ade77980001eeb2ac37aec697b47b12bb4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The brain now sends shorter instructions for typed fields when saving or editing entries. When answering a contact question, it is also asked to leave out unrelated contact details from the same record.
+
+- [#1911](https://github.com/rizom-ai/brains/pull/1911) [`b16eb8f`](https://github.com/rizom-ai/brains/commit/b16eb8f8b92b7e2633b388ac9ef306245e03b984) Thanks [@yeehaa123](https://github.com/yeehaa123)! - On OpenAI, the chat agent loads the detailed Administration action form when needed instead of sending it on every Admin request. Access checks and approvals are unchanged. Small read tools remain directly available.
+
+- [#1906](https://github.com/rizom-ai/brains/pull/1906) [`d7d725c`](https://github.com/rizom-ai/brains/commit/d7d725c5c1079f31bdd590dfa8b24b875a733c34) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Chat asks before creating a Board card for a wider audience. A vague request to handle blocked work no longer counts as a request to resume it. When several reviews are open in one chat, the answer follows the review that was started or explicitly looked up rather than the first one in storage.
+
+- [#1909](https://github.com/rizom-ai/brains/pull/1909) [`1a7e9b1`](https://github.com/rizom-ai/brains/commit/1a7e9b1fefc42281e3fdf17321ddd062e2f5d6ad) Thanks [@yeehaa123](https://github.com/yeehaa123)! - When saving pasted text, a follow-up question now keeps the draft and its title with the original author and audience. Approving an earlier save uses the text shown for that approval, even if another draft is waiting for an answer.
+
+## 0.2.0-alpha.1191
+
+### Patch Changes
+
+- [#1903](https://github.com/rizom-ai/brains/pull/1903) [`8c774f9`](https://github.com/rizom-ai/brains/commit/8c774f9c4e8896fa86ef4933d7b65a1b97ae25ad) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Refresh available task counts in Opportunities after Board changes. Refresh Board and Memory after a project room pickup or Undo, and reject inconsistent project totals rather than showing misleading progress.
+
+## 0.2.0-alpha.1190
+
+### Patch Changes
+
+- [#1902](https://github.com/rizom-ai/brains/pull/1902) [`b61d2b9`](https://github.com/rizom-ai/brains/commit/b61d2b9e52fee08251882a73d85497a521f2f43b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Rooms connected to Discord and Slack hold up better. Removing a person's messages also removes what they changed them to, and one that was still waiting for the brain is not stored afterwards. A message that cannot cross no longer blocks the ones after it. Long messages arrive whole after an interruption, captions come along with files, nobody can change someone else's words in the channel, and reading Slack misses nothing that is said meanwhile. Studio says so when the bot may not read a Discord channel back. In rooms shared with another team, everyone chosen gets in, an invitation is taken back when the trust ends, labels cannot be faked, and an admin can always leave with the whole team.
+
+## 0.2.0-alpha.1189
+
+### Minor Changes
+
+- [#1900](https://github.com/rizom-ai/brains/pull/1900) [`51ba81c`](https://github.com/rizom-ai/brains/commit/51ba81c2794bae4cc69bf56b7d8a22a2eec7cc46) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `brain backup upload`, `brain backup list` and `brain backup download` keep encrypted recovery points in an S3 bucket such as Cloudflare R2, so a brain can be restored after its server is gone. Each stored object is read back and compared, a point is listed only once it is complete, and an interrupted upload can be run again. The commands never delete or replace anything in the bucket; its own rules decide how long copies are locked and kept. Nothing uploads on its own yet.
+
+### Patch Changes
+
+- [#1898](https://github.com/rizom-ai/brains/pull/1898) [`2c53e9f`](https://github.com/rizom-ai/brains/commit/2c53e9fc6b19c26dca0e419bc60620540d66c98f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - When the assistant proposes two different actions with the same tool, you can now approve or cancel each one separately. For example, a request to save two notes can offer both notes for review. Retrying the same action in that step does not add a second approval. Outgoing messages to other Brains still need a decision for each send.
+
+- [#1901](https://github.com/rizom-ai/brains/pull/1901) [`f147fb7`](https://github.com/rizom-ai/brains/commit/f147fb7aff83c174464ac72646fb3d85456e5cdc) Thanks [@yeehaa123](https://github.com/yeehaa123)! - When someone accepts an invitation through their own brain, the page for a failed sign-in no longer shows the invitation link to a browser that did not start it. Before, whoever runs the other brain could have used that link to register a passkey on the invited account. A brain now also names itself when it answers a sign-in, and an answer from another brain than the one asked is refused.
+
+- [#1899](https://github.com/rizom-ai/brains/pull/1899) [`936b178`](https://github.com/rizom-ai/brains/commit/936b1780e2d53e8780f3e522b1454668420c2cc7) Thanks [@yeehaa123](https://github.com/yeehaa123)! - PDFs and images the brain makes now place every letter at its exact width. Words in small print no longer run together or drift apart.
+
+- [#1897](https://github.com/rizom-ai/brains/pull/1897) [`8b5e2f3`](https://github.com/rizom-ai/brains/commit/8b5e2f321154042370fcea27f5b18231ff8cfc45) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Talk beside a project in Studio. When starting a team-readable project's room, explicitly opt in to collecting decisions, insights and tasks under the project. Undo a pickup from the room, see overturned decisions on the project page and filter Memory by project.
+
+## 0.2.0-alpha.1188
+
+### Patch Changes
+
+- [#1895](https://github.com/rizom-ai/brains/pull/1895) [`b8d644c`](https://github.com/rizom-ai/brains/commit/b8d644cc4703f8299852644e74b2a3fd5b338e3b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Someone invited to a brain can come in through a brain they already have. The page the invitation opens offers **Use your brain** beside creating a passkey: they approve on their own brain, are in with the role they were invited with, and sign in through that brain from then on. It works for a replacement setup link too.
+
+- [#1896](https://github.com/rizom-ai/brains/pull/1896) [`16d631c`](https://github.com/rizom-ai/brains/commit/16d631c1228df1c89f9771a8408c424ae0009a5f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Inbox, Board and opportunity reviews now check what you asked before counting a recommendation as the result. You can ask a side question or get a recap, then pick up the same review without starting over. Chat also checks for a request to change an expected decision date so a suggested check-in doesn't get recorded as a funder's deadline.
+
+- [#1895](https://github.com/rizom-ai/brains/pull/1895) [`7552b5f`](https://github.com/rizom-ai/brains/commit/7552b5fadf8d6b330a7ac6e41d10534d2b8a14f6) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Two teams can share a room, each from its own brain. Someone opens a room and invites a team whose brain theirs trusts. An admin of that team sees the invitation in their own Studio and chooses who takes part. Both brains are in the room and say there only what both teams may see. Studio shows people under their own team. An admin can leave with the whole team, who can still read what was said until then.
+
+## 0.2.0-alpha.1187
+
+### Patch Changes
+
+- [#1891](https://github.com/rizom-ai/brains/pull/1891) [`d8aaab0`](https://github.com/rizom-ai/brains/commit/d8aaab0e7d9adda94218c1287c190425116644e0) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A Slack channel can lead into a room, as a Discord channel can. An admin connects it in Studio under **Who is here**: from then on messages, replies, files, edits and deletions go both ways, and everyone appears under their own name. What is said in a Slack thread answers the message the thread is about, and an answer from the room goes into that thread. The brain's answers now go where the question was asked, on Discord too. A channel shared with another organization cannot be connected. The Slack app needs the bot scope `chat:write.customize`.
+
+## 0.2.0-alpha.1186
+
+### Patch Changes
+
+- [#1893](https://github.com/rizom-ai/brains/pull/1893) [`2ccf956`](https://github.com/rizom-ai/brains/commit/2ccf9569923ef1893f7f75337e15019e7909803b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Keep usable links in visitor answers' source footers. Omit rejected links and identifiable unlinked titles from those rows without removing labels from ordinary prose or changing source attribution.
+
+- [#1892](https://github.com/rizom-ai/brains/pull/1892) [`eb32c42`](https://github.com/rizom-ai/brains/commit/eb32c42253d4ba3aa7c705fae24c5a8d0e0e147b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio now requests a fixed 1 on the app icon so reminders can appear on devices that hide numberless badges. It is not an unread count and clears when you return to Studio.
+
+## 0.2.0-alpha.1185
+
+### Patch Changes
+
+- [#1890](https://github.com/rizom-ai/brains/pull/1890) [`df54a6a`](https://github.com/rizom-ai/brains/commit/df54a6a24ecc1e99761e81fb29446f63ff21aa02) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Start a project from a watched opportunity after reviewing its goal, carrier, first tasks and audience. The agenda links to projects and shows cards to take. Projects use the next step from the nearest in-play opportunity.
+
+## 0.2.0-alpha.1184
+
+### Patch Changes
+
+- A Discord channel can lead into a room. In Studio, an admin opens **Who is here** in a room and chooses **Connect a channel**: from then on messages, replies, files, edits and deletions go both ways, everyone appears under their own name, and the brain answers once for both. The room says that the channel reads along. Only a channel marked as the team's can be connected, and it stops when that changes. What someone may ask of the brain stays what it is in that channel. An admin can remove what one person wrote on Discord from the room and from the brain's memory, and on disconnecting chooses to keep or delete what came from there. The bot needs Manage Webhooks and Read Message History in the channel.
+
+## 0.2.0-alpha.1183
+
+### Patch Changes
+
+- [#1887](https://github.com/rizom-ai/brains/pull/1887) [`7a6653e`](https://github.com/rizom-ai/brains/commit/7a6653e1a401121be784d355f8705cbbd8c2df7c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Refresh the Brain CLI's exact Site SDK pin for new projects and verify the two authoring packages together.
+
+- [#1883](https://github.com/rizom-ai/brains/pull/1883) [`37d1ea8`](https://github.com/rizom-ai/brains/commit/37d1ea89e40b9fc1da48f8ff5fb4e95b87c37e65) Thanks [@yeehaa123](https://github.com/yeehaa123)! - When a visitor asks for a link or source, search for public pages that can be cited. Make room for them within the usual result limit and retry once if the first search finds no linkable page and the turn has room.
+
+- [#1884](https://github.com/rizom-ai/brains/pull/1884) [`bb81a24`](https://github.com/rizom-ai/brains/commit/bb81a24c1de820f814be9ef5c63430ac3f589259) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Basic MCP now exposes only chat and confirm. To use direct tools, resources, templates or prompts, enable debug mode and connect as an Admin. Other OAuth callers keep basic access, and a missing or invalid role is rejected. Clients can review additional confirmations individually and distinguish approved and cancelled actions from expired, unresolved or failed approvals.
+
+- [#1885](https://github.com/rizom-ai/brains/pull/1885) [`f8f4cdf`](https://github.com/rizom-ai/brains/commit/f8f4cdf37a598425b599bf3609b7eea68ff91448) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Open Projects under Home to see who carries each project, its next step and progress across all visible cards. Take an unassigned task without overwriting another person's claim, add a card in context, or return from a filtered Board. Chat keeps its Projects shortcut.
+
+## 0.2.0-alpha.1182
+
+### Patch Changes
+
+- [#1881](https://github.com/rizom-ai/brains/pull/1881) [`84bd71b`](https://github.com/rizom-ai/brains/commit/84bd71b0de75a05e6a2b8094f3c06e540cc77782) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Setting up LinkedIn posting is one flow: **Save and connect LinkedIn** under **Brain → Connections** saves the app and goes straight to LinkedIn's approval, and the LinkedIn page under Publish links to the app's form. Ask the brain, in Chat or over MCP, to set up a connection and it answers with a link to the right form, with details such as a client ID or sender address filled in. Secrets are still only entered in Studio, and the link changes nothing until an Admin saves.
+
+- [#1882](https://github.com/rizom-ai/brains/pull/1882) [`498468a`](https://github.com/rizom-ai/brains/commit/498468a33207f247329331e8811d64ee64bf45ca) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An unfinished review explains what still needs checking and why. Checking progress alone no longer counts as delivering a review. Studio describes activity in plain language while you wait and when you reopen the chat.
+
+## 0.2.0-alpha.1181
+
+### Patch Changes
+
+- [#1215](https://github.com/rizom-ai/brains/pull/1215) [`b166768`](https://github.com/rizom-ai/brains/commit/b1667682b6949b64b39401886b57c5457b95bea1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain without a content repo no longer needs `GIT_SYNC_TOKEN`. The generated `.env.schema` keeps it sensitive but drops `@required`, so a deploy's env validation passes without it, and `brain init` lists it in `.env.example` only when `--content-repo` is given. A remote that asks for a credential and gets none fails at its first pull or push with an error naming `GIT_SYNC_TOKEN`.
+
+- [#1830](https://github.com/rizom-ai/brains/pull/1830) [`7e71726`](https://github.com/rizom-ai/brains/commit/7e71726c693d9c07ea4100111850f55d8eb87424) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A new brain with a site serves its built-in site. The starter for your own site is now `src/site.example.tsx`: rename it to `src/site.tsx` to use it.
+
+- [#1880](https://github.com/rizom-ai/brains/pull/1880) [`8138b5f`](https://github.com/rizom-ai/brains/commit/8138b5fe584a86e58547204be311a051a90213af) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Send a private test notification from Your account → Notifications. Studio waits five seconds so you can leave the app, then sends only to this device. The test doesn’t create an Inbox item or a Chat approval.
+
+## 0.2.0-alpha.1180
+
+### Patch Changes
+
+- [#1879](https://github.com/rizom-ai/brains/pull/1879) [`346533a`](https://github.com/rizom-ai/brains/commit/346533a069fb93d873a40f62587bf9450fe99f54) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Create and edit Board cards by project. A filtered Board carries the project into new cards. Track a record with its existing projects, and review project changes requested in Chat before they run.
+
+## 0.2.0-alpha.1179
+
+### Patch Changes
+
+- [#1877](https://github.com/rizom-ai/brains/pull/1877) [`9b1f404`](https://github.com/rizom-ai/brains/commit/9b1f404695377ffe82a34e6e8c16e69c8e462143) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A live backup now checks for separate mounts covering individual instance files such as `brain.yaml` and `.gitignore`. If the mount table is unavailable, it stops rather than capturing an unverified snapshot.
+
+- [#1878](https://github.com/rizom-ai/brains/pull/1878) [`0c49cf0`](https://github.com/rizom-ai/brains/commit/0c49cf083ebf00683590fccce93d2edbb3a47f85) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Show the latest 100 messages each shared-chat reader can see, without counting owner-only turns against that limit. Branching uses the same visible history.
+
+## 0.2.0-alpha.1178
+
+### Patch Changes
+
+- [#1876](https://github.com/rizom-ai/brains/pull/1876) [`d5d2c0f`](https://github.com/rizom-ai/brains/commit/d5d2c0fb45936244f6407b66fea7b4dbbe9544ef) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Deploy projects gain `deploy/scripts/prepare-brain-volume.ts`. Run by an operator before a new server's first deploy, it formats an empty extra disk as btrfs and keeps the brain's durable directories in one subvolume, which `brain backup --live --runtime` needs. It refuses a disk that holds anything and a server that already has a brain. If the disk is missing after a reboot, Docker stays stopped instead of starting the brain on empty directories. No deploy runs it on its own.
+
+## 0.2.0-alpha.1177
+
+### Minor Changes
+
+- [#1872](https://github.com/rizom-ai/brains/pull/1872) [`26ef47a`](https://github.com/rizom-ai/brains/commit/26ef47ae34b67c73af28ed34a49801a21881054c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `brain backup --live` backs up a running brain without stopping or pausing it. The instance directory must be its own btrfs subvolume: the command takes one atomic snapshot, repairs that private copy as after a power loss, writes the same encrypted recovery point as `--stopped`, and deletes the copy. It refuses when part of the instance is a separate mount or subvolume, when an `assets:*` maintenance command is running, or when Git history stays damaged after three snapshots.
+
+### Patch Changes
+
+- [#1873](https://github.com/rizom-ai/brains/pull/1873) [`e698934`](https://github.com/rizom-ai/brains/commit/e698934e0ca0f1440e7a3ad644e6547a68e3b389) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Keep sharing, title and archive changes when they are saved at the same time. Report a sharing change that could not be saved, and keep other chat search results available if one shared history cannot be read.
+
+- [#1875](https://github.com/rizom-ai/brains/pull/1875) [`0179618`](https://github.com/rizom-ai/brains/commit/01796188ed33509de671460386b1e550a43fa290) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Enable Projects by default wherever Studio Chat is installed, including existing brains. Start a brief without an administrator setup step. Use the Board's configured key, preserve authored grouping rules and never create projects or rewrite settings automatically.
+
+- [#1874](https://github.com/rizom-ai/brains/pull/1874) [`8851193`](https://github.com/rizom-ai/brains/commit/885119395dcd4e0de2b86fb7ea36b8e7bc15e05a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `brain backup --live --runtime /app` backs up a deployed brain while it runs, when the directories its deploy configuration mounts share one btrfs subvolume. A separate container from the brain's own image runs it without network access or extra privileges, and the recovery point restores like any other. Unknown storage refuses by name, and a brain with Matrix is not supported yet. The deploy image now includes `btrfs-progs`. Deploys do not create such a volume yet.
+
+- [#1871](https://github.com/rizom-ai/brains/pull/1871) [`1a25e14`](https://github.com/rizom-ai/brains/commit/1a25e14dbe44e2d3eec6b79acd7d2fbbb1cdb363) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Ask, beside an entry, can bring in people: a conversation with others about that entry, which Chat shows too under "About an entry". Only people who can read the entry can be chosen or added later. A selected passage is quoted, and the brain knows the entry as far as everyone in the room may read it. Everyone who can read an entry now has Ask, not only those who can change it.
+
+- [#1867](https://github.com/rizom-ai/brains/pull/1867) [`52ae79a`](https://github.com/rizom-ai/brains/commit/52ae79a46b50406f53222d50c9b2f21d3cdeb0f2) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `brain init` creates new `.env` files with owner-only permissions. Existing files are unchanged; run `chmod 600 .env` in an existing instance to restrict access. The headless quickstart now explains how to launch the Brain from an MCP client instead of directing users to browser setup. Setup instructions distinguish Team's Shared default in Studio from the Public default for new Markdown imports.
+
+- [#1869](https://github.com/rizom-ai/brains/pull/1869) [`a753986`](https://github.com/rizom-ai/brains/commit/a75398617f4c94c3a833c07b03172510aaeac642) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The LinkedIn app a brain publishes with is entered in Studio, under **Brain → Connections → LinkedIn posting**: its client ID, its secret and, to post on a page, the page's number. They are kept encrypted on the brain and apply without a restart. `linkedin-publishing` no longer takes `oauth` or `organizationId` in `brain.yaml`, and `LINKEDIN_PUBLISHING_CLIENT_ID`, `LINKEDIN_PUBLISHING_CLIENT_SECRET` and a fleet user's `linkedinPublishingClientSecret` are gone: a brain that set them removes them and enters the app in Studio.
+
+- [#1871](https://github.com/rizom-ai/brains/pull/1871) [`c9aec84`](https://github.com/rizom-ai/brains/commit/c9aec842b4ae4ca19db20911b2d0d7ac84edca3e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A choice that Studio shows read-only, such as a connected agent's kind, reads as a word again.
+
+- [#1866](https://github.com/rizom-ai/brains/pull/1866) [`70e24f8`](https://github.com/rizom-ai/brains/commit/70e24f86034325801e85ae9033e7b0d872296a7f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Offline backups now preserve the instance's root `.gitignore` when present. Restoring a snapshot keeps both the default exclusions for secrets and local data and any rules the operator added. Check the ignore rules before adding a restored directory to Git, especially when restoring an older snapshot.
+
+- [#1870](https://github.com/rizom-ai/brains/pull/1870) [`9dc7c96`](https://github.com/rizom-ai/brains/commit/9dc7c96f700b5a43373c1b6c26f8c82f8918f0e1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Ask whether an Inbox, Board or opportunity review is complete and get a short answer in plain language. When you also ask about the work itself, the brain checks the records separately.
+
+- [#1868](https://github.com/rizom-ai/brains/pull/1868) [`82b0992`](https://github.com/rizom-ai/brains/commit/82b0992710ff0da6ae8bb1d897e7a6c7726945a4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Keep room names and queued notices with their original audiences. Hold a group notice until its group can be verified at delivery. Report all processed batches, and prevent late pickup and notice retries from overwriting newer results.
+
+## 0.2.0-alpha.1176
+
+### Patch Changes
+
+- [#1862](https://github.com/rizom-ai/brains/pull/1862) [`79e3545`](https://github.com/rizom-ai/brains/commit/79e35456c0ba8121942c209e10422f7845d89cac) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Open Projects directly from Chat. Create a shared or restricted work brief for a grouping value, see its cards and resources, and start or privately link conversations. Existing collection conversations retain their original context. Before upgrading a legacy portfolio, migrate its Markdown to `case-study/` and update typed references; `project/` now holds work briefs.
+
+- [#1864](https://github.com/rizom-ai/brains/pull/1864) [`ec9f782`](https://github.com/rizom-ai/brains/commit/ec9f782cf7ae0370eca998eb5bd89311c52cb5a5) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A room in Studio shows where the new messages begin. When there are five or more, the brain can tell someone what they missed: only they see it, and it is not kept. It does so only in rooms it is in.
+
+- [#1863](https://github.com/rizom-ai/brains/pull/1863) [`2c88de7`](https://github.com/rizom-ai/brains/commit/2c88de7fea5862bea61f1b9b07af1ae5cb8e5135) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Messages in a room can be picked and made into a note in Studio. The note says who said what, links back to the message it begins with, and starts out private unless the room is the whole team's. Links in a note open with ⌘-click, and a note captured from the Inbox keeps its title.
+
+## 0.2.0-alpha.1175
+
+### Patch Changes
+
+- [#1861](https://github.com/rizom-ai/brains/pull/1861) [`b144684`](https://github.com/rizom-ai/brains/commit/b14468412f2cacf2455d628610edcb562f4c7b88) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A chat with the brain can be shared from Studio with the team, a people group or certain people. They read it from the beginning and go on with it under their own names; answers that may hold what they cannot see are left out for them. Admins no longer see other people's chats unless these are shared.
+
+## 0.2.0-alpha.1174
+
+### Patch Changes
+
+- [#1859](https://github.com/rizom-ai/brains/pull/1859) [`fd149b7`](https://github.com/rizom-ai/brains/commit/fd149b7495e5d4ae625dba28122a2aac36d744a8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - On a phone turned sideways, Studio Search shows matches beside the search field and filters. More results fit above the keyboard, and rotating the phone keeps your query and selected filter.
+
+## 0.2.0-alpha.1173
+
+### Patch Changes
+
+- [#1856](https://github.com/rizom-ai/brains/pull/1856) [`28f13c5`](https://github.com/rizom-ai/brains/commit/28f13c5b2c8cf202ebac9da4a99401b1116c8e3e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - In a people group's own room the brain now also uses what is shared with that group, as long as everyone in the room is in the group. What is said there is not used anywhere else.
+
+- [#1860](https://github.com/rizom-ai/brains/pull/1860) [`5904b9c`](https://github.com/rizom-ai/brains/commit/5904b9c79a3efbdc1601269ea8bf7832f01147b1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Decisions and action items are now also picked up in the team's own room and in a people group's room, without configuring them as chat spaces. What is picked up in a group's room is shared with that group and nobody else.
+
+- [#1857](https://github.com/rizom-ai/brains/pull/1857) [`09430c3`](https://github.com/rizom-ai/brains/commit/09430c3e0a644babb7812055643bb8e08f7b873a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Resolve visitor answer citations from the public records and peer sources retrieved for that turn. Keep exact page sections and source credits, and show unsupported links as text instead of sending visitors to a guessed address.
+
+- [#1858](https://github.com/rizom-ai/brains/pull/1858) [`54ac68a`](https://github.com/rizom-ai/brains/commit/54ac68a06f48ce8c4e63133f9ef09e7af2fd8bb5) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Run an Inbox, Board or opportunity review again in the same chat to compare previously opened cards or opportunities with their current state. A new deadline, changed owner or note can be distinguished from completed work, and a saved opportunity decision from a suggestion. The comparison doesn't change any records.
+
+  Chat now checks for a separate request to add a Board note, so explaining a card move need not leave a note in your name.
+
+## 0.2.0-alpha.1172
+
+### Patch Changes
+
+- [#1855](https://github.com/rizom-ai/brains/pull/1855) [`0400b99`](https://github.com/rizom-ai/brains/commit/0400b9983699a1777c21abf239800969a6d2937b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A people group can have a room in Studio's Chat, which follows who is in the group. An admin gives it one, or lets it go, under Groups.
+
+## 0.2.0-alpha.1171
+
+### Patch Changes
+
+- [#1854](https://github.com/rizom-ai/brains/pull/1854) [`35b9b53`](https://github.com/rizom-ai/brains/commit/35b9b53620a1260e890cbb331c04f95696a46202) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio's Chat has direct messages, rooms you open with or without the brain, and your ongoing chat with the brain from Element. In Matrix the brain names its sources in its answer instead of in a message of their own.
+
+- [#1853](https://github.com/rizom-ai/brains/pull/1853) [`e2b12cb`](https://github.com/rizom-ai/brains/commit/e2b12cbb0d32d9537d9c5dd9c2dff821fc22f29f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Rename the portfolio entity to `case-study` and move existing portfolio rows and search indexes without rewriting their bodies. Before upgrading a content checkout, move `project/` to `case-study/` and update typed references. Sites can set the `case-study` display to `label: Project` and `pluralName: projects` to keep existing public paths. This does not rename the Board's `projects` grouping or the published AT Protocol collection.
+
+## 0.2.0-alpha.1170
+
+### Patch Changes
+
+- [#1852](https://github.com/rizom-ai/brains/pull/1852) [`3563d87`](https://github.com/rizom-ai/brains/commit/3563d8791f8b2abbe23203cbbf1171eed6fff785) Thanks [@yeehaa123](https://github.com/yeehaa123)! - In Matrix rooms the brain no longer posts a message for each tool it uses; people see it typing, and then its answer.
+
+## 0.2.0-alpha.1169
+
+### Patch Changes
+
+- [#1851](https://github.com/rizom-ai/brains/pull/1851) [`f403d21`](https://github.com/rizom-ai/brains/commit/f403d2193f18103e26b9fc9e3528bde37ccec80f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The files people send in Matrix rooms are now part of the homeserver's backup before each deploy. A new deploy script, `restore-homeserver.ts`, puts the last backup back, and the brain's health says when its homeserver does not answer.
+
+## 0.2.0-alpha.1168
+
+### Patch Changes
+
+- [#1847](https://github.com/rizom-ai/brains/pull/1847) [`6efcee2`](https://github.com/rizom-ai/brains/commit/6efcee2bff413db77f45147a5fc3dc30dbfe61d6) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Every team has a room: _Everyone_, an encrypted Matrix room with the brain and each active Trusted and Admin person. Its members follow the People page. Someone who leaves it by themselves is not brought back. People read and write in it in Studio's Chat, beside those who use Element.
+
+- [#1847](https://github.com/rizom-ai/brains/pull/1847) [`52cbc87`](https://github.com/rizom-ai/brains/commit/52cbc87e80e8da297fceebad43ba5625f3730fda) Thanks [@yeehaa123](https://github.com/yeehaa123)! - In a room in Studio's Chat, people reply to a message and mention someone, the brain included, by typing @ and a name. The list shows how many messages are new; what someone read in Studio counts as read in Element, and the other way around. Files of up to 24 MB are sent and opened there too, encrypted as Element does it: images show in place, anything else is downloaded. A conversation also stays at its newest message when an image in it loads.
+
+## 0.2.0-alpha.1167
+
+### Patch Changes
+
+- [#1850](https://github.com/rizom-ai/brains/pull/1850) [`56f7741`](https://github.com/rizom-ai/brains/commit/56f77418ec77bc9e7bd826cd99191d912a0d8a37) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Give Ask visitors a second local lookup before consulting peers. Retry an empty or profile-only search, and let the Brain read a promising page in full when the excerpt leaves out the requested detail.
+
+## 0.2.0-alpha.1166
+
+No changes in this release.
+
+## 0.2.0-alpha.1165
+
+### Patch Changes
+
+- [#1849](https://github.com/rizom-ai/brains/pull/1849) [`7a5a795`](https://github.com/rizom-ai/brains/commit/7a5a7953dbb8f0212fdbc6a2189a72071afa4212) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A review can finish with its first answer, without waiting for a follow-up decision. Follow-ups leave completed reviews alone; ask to run one again for a fresh assessment. Afterward, ask to change the owner or due date of an existing Board card and confirm the changes together. The Board rejects stale edits and won't track its own Inbox items as new cards. The opportunity agenda asks for your reason before recording a pass. A skipped or failed single change no longer reads as a completed action in chat.
+
+## 0.2.0-alpha.1164
+
+### Patch Changes
+
+- [#1845](https://github.com/rizom-ai/brains/pull/1845) [`505afbd`](https://github.com/rizom-ai/brains/commit/505afbd88e17cb53afb443618ed9d2e98b973e49) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The brain's devices on people's Matrix accounts keep their keys on disk and run in a process of their own. They stay the same across restarts, so messages sent while the brain was down are readable afterwards. At the first start each person's device is replaced by such a one: nobody has to approve it, their identity and recovery key stay, and the old device disappears from their account. A message sent shortly before or during that first start may be readable only in the person's own app. A device whose data keeps ending the process is replaced the same way.
+
+## 0.2.0-alpha.1163
+
+### Patch Changes
+
+- [#1846](https://github.com/rizom-ai/brains/pull/1846) [`73707b2`](https://github.com/rizom-ai/brains/commit/73707b2391673b8e778e191cea4f32d602857d03) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Open a project workspace inside a collection. Start separate conversations with the saved collection as a permission-checked brief, choose member references for a draft, and return to pinned chats, bookmarked decisions, pending approvals and tracked jobs.
+
+## 0.2.0-alpha.1162
+
+No changes in this release.
+
+## 0.2.0-alpha.1161
+
+### Patch Changes
+
+- [#1842](https://github.com/rizom-ai/brains/pull/1842) [`326dffc`](https://github.com/rizom-ai/brains/commit/326dffcd3bbf650eca63bf2b7bdf5dd3a743f882) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Read text files, images and PDFs that trusted people send in Matrix chats, encrypted ones included, and send generated images and PDFs as Matrix files, encrypted in encrypted rooms. Files are downloaded only from the bot's own homeserver.
+
+- [#1843](https://github.com/rizom-ai/brains/pull/1843) [`a166ff7`](https://github.com/rizom-ai/brains/commit/a166ff7ce2944883ae588ea9bfb6688737b37501) Thanks [@yeehaa123](https://github.com/yeehaa123)! - In a Discord or Slack channel or a Matrix room, the brain now keeps to what everyone there may see, whoever asks. Restricted content no longer appears in any shared place, only in a direct message.
+
+  What teams will notice: in a channel that is not one of the brain's configured spaces, the brain uses public content only, for admins too. It no longer brings back earlier uploads there, and approvals for anything above the channel's level move to a direct message. Memory kept as restricted, the default outside the team bundle, is recalled in direct messages only. Playbook guidance for admins appears in direct messages only. In a Matrix room the level follows from the members: one person the brain does not know, even if only invited, makes the room public.
+
+  What an admin can set: **Studio → Brain → Connections → Team channel IDs** (or `teamChannels` on the Discord or Slack adapter) lists the channels only the team can read, where shared content may be used. Left empty, the configured spaces count as the team's. Keep direct messages on so people can ask there for what a channel may not show.
+
+## 0.2.0-alpha.1160
+
+### Patch Changes
+
+- [#1814](https://github.com/rizom-ai/brains/pull/1814) [`e29e759`](https://github.com/rizom-ai/brains/commit/e29e7596905e368abd145a07da2863355c7ec213) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Admins can share a record with a group of people at once. Create a group such as Board under **Administration → Groups** and add its members, then choose the group in a record's **Share** dialog, which lists who is in it. Membership is live: someone added to the group later reads everything already shared with it, and someone removed from it stops reading those records. Current members are sent the same private notice as individual readers.
+
+## 0.2.0-alpha.1159
+
+### Patch Changes
+
+- [#1841](https://github.com/rizom-ai/brains/pull/1841) [`fbd07a3`](https://github.com/rizom-ai/brains/commit/fbd07a3121f356ab9221d39005dfc04dcb84b076) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Give the public Dashboard a compact footer with the published site, About & connect and a back-to-top control that preserves the current reading. Keep version information in System status.
+
+## 0.2.0-alpha.1158
+
+### Patch Changes
+
+- [#1840](https://github.com/rizom-ai/brains/pull/1840) [`cd0f4b8`](https://github.com/rizom-ai/brains/commit/cd0f4b89a6353f67e75a15d5ae52a9f4bc7e96a5) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Keep valid Chat conversations visible when a row is unreadable, report incomplete pages, and retry temporary session, history and draft sync failures without resending messages or actions. Distinguish access problems from connection failures and record signed-in read outcomes without logging conversation data.
+
+## 0.2.0-alpha.1157
+
+### Patch Changes
+
+- [#1839](https://github.com/rizom-ai/brains/pull/1839) [`4646e0d`](https://github.com/rizom-ai/brains/commit/4646e0d034feb054d1bb72472a33c5d6391599e8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Route network questions to peers with matching expertise rather than generic chat and search tools. Apply site-approved link corrections to generated guest answers, omit pages already linked from related reading, and show each contributing Brain's name only once per source row.
+
+- [#1838](https://github.com/rizom-ai/brains/pull/1838) [`e19d054`](https://github.com/rizom-ai/brains/commit/e19d0544fa36f869f8184cb7d27e1403af0734ef) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Ask what needs attention, which opportunities to pursue or whether the team can deliver on its commitments. Admin chat can start the corresponding review without you naming a playbook. Simple lookups and requests for a list stay separate.
+
+## 0.2.0-alpha.1156
+
+### Patch Changes
+
+- [#1831](https://github.com/rizom-ai/brains/pull/1831) [`d87ecee`](https://github.com/rizom-ai/brains/commit/d87ecee69e54e74d0f25cd9aacdb73fd18eefb0e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - On Discord, Slack and Matrix, a message sent while the brain is still answering is now marked with ⏳ until the brain picks it up. A message that is left out, because more than five were waiting, it waited over 30 minutes or the brain restarted, now gets a reply: "I didn't get to this one. Send it again if it still matters." Before, it was dropped without a word. Slack apps need the `reactions:write` scope and Discord bots the Add Reactions permission for the mark; the reply works without them.
+
+  During a deploy, the old and the new container no longer both answer a Discord or Matrix message: the new one does. In a followed thread where the brain needs a mention, a mention that waited behind a message without one is now answered.
+
+- [#1826](https://github.com/rizom-ai/brains/pull/1826) [`2bb665c`](https://github.com/rizom-ai/brains/commit/2bb665c6654f5cf1caf01794a937237b8776f665) Thanks [@yeehaa123](https://github.com/yeehaa123)! - **Everyone signs in once more after this upgrade.** That is everyone who uses Studio, the dashboard or chat, and every Paperstage visitor who signed in by email. Passkeys, accounts, connected AI apps, app passwords and notifications stay as they are.
+
+  The brain's sign-in cookies now carry the `__Host-` prefix, so a browser takes them only from the brain's own address: another site under the same parent domain can no longer plant a session in someone's browser. Cookies under the old names no longer sign anyone in, and the brain clears them when a browser still sends one. A brain on plain `http://localhost` keeps the unprefixed names.
+
+## 0.2.0-alpha.1155
+
+### Patch Changes
+
+- [#1828](https://github.com/rizom-ai/brains/pull/1828) [`df9e349`](https://github.com/rizom-ai/brains/commit/df9e349f3cb9951c72f1e43c932d72c1ed696bb3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - People no longer have to look up a brain's Matrix bot by its id. The brain opens each person's direct chat with it, so the chat is there when they first sign in to a Matrix app. The chat is private and encrypted, opened once per person, and doesn't return after someone leaves it. People who already have a chat with the bot keep that one, and a chat the bot invited them to is accepted for them and encrypted. A chat that cannot be opened is tried again while the brain runs.
+
+- [#1833](https://github.com/rizom-ai/brains/pull/1833) [`6e0fe03`](https://github.com/rizom-ai/brains/commit/6e0fe030802edf1f045296e187b50584aa3bfb9b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The brain's Matrix notifications, invitations and link messages are now encrypted in encrypted rooms. They used to arrive there as plain text, and Element marked them with a red warning. A message that cannot be encrypted is not sent: it is tried again while the bot's encryption is starting, and otherwise fails with a code that says why. Chats the brain opens to deliver a message are encrypted too when it holds the bot's keys. On a first deploy, where the homeserver starts after the brain, the bot now gets its encryption without a restart.
+
+## 0.2.0-alpha.1154
+
+### Patch Changes
+
+- [#1823](https://github.com/rizom-ai/brains/pull/1823) [`48f574a`](https://github.com/rizom-ai/brains/commit/48f574acc80d018643d21594943331578a47d79c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A person can remove a brain they sign in through, under Account → Security, and an admin can on the People page. Removing it ends the person's sessions, Claude connections and app passwords. A person keeps at least one passkey or linked brain, so the last passkey can now go while a linked brain remains.
+
+  Linking a brain, or signing in through one already linked, also links the person's Matrix account on that brain and invites it to the rooms they share with the bot. Only an account on that brain's own homeserver is accepted. It goes when the brain is removed, unless the person also linked it by hand. The one-time link stays for Matrix accounts that are not on a linked brain.
+
+  `brain auth reset-passkeys` now removes linked brains too.
+
+- [#1824](https://github.com/rizom-ai/brains/pull/1824) [`181fe79`](https://github.com/rizom-ai/brains/commit/181fe7951105b9619ee03fb7ea24b4ef1c2dcb7b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The preview build is now offered only to those who can open the preview. While the preview requires login, only admins see **Build preview** in Studio's Site page and command palette, and the agent's `site-builder_act` tool runs `build-preview` only for admins, telling anyone else it needs admin permission. A public preview stays every Trusted member's to build.
+
+## 0.2.0-alpha.1153
+
+### Patch Changes
+
+- [#1822](https://github.com/rizom-ai/brains/pull/1822) [`d92087b`](https://github.com/rizom-ai/brains/commit/d92087b3ce33c3950c465abdb21563f9589d0f2a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Keep Chat conversations visible when a stored title exceeds the 48-character display limit. Shorten long labels without modifying the original conversations.
+
+- [#1829](https://github.com/rizom-ai/brains/pull/1829) [`d668be6`](https://github.com/rizom-ai/brains/commit/d668be68fc590862c52c0966ca1c7cf93e6a9f3a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Link Dashboard topics to public readings, show what approved Brains have in common with attributed excerpts, and carry editable questions into Ask without sending them.
+
+- [#1836](https://github.com/rizom-ai/brains/pull/1836) [`6e15aac`](https://github.com/rizom-ai/brains/commit/6e15aace95c190464b0c43e8c500871d18c94acc) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain can post to an organization's LinkedIn page through Studio's **Connect LinkedIn**. Set `plugins.linkedin-publishing.organizationId` and use a LinkedIn app with the Community Management API; the person connecting must be an admin of the page. Fleet users keep the app's client secret as `linkedinPublishingClientSecret` in their encrypted secrets.
+
+  LinkedIn posts with a document or a video keep parentheses, asterisks and other characters LinkedIn reads as markup; hashtags still link.
+
+- [#1827](https://github.com/rizom-ai/brains/pull/1827) [`0f18ef4`](https://github.com/rizom-ai/brains/commit/0f18ef430801a0176b49964202b328a905349f03) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain's Matrix bot shows under the brain's own name instead of "_brain 💕", and follows when the brain is renamed. The homeserver no longer adds 💕 to the names of new accounts, and the brain removes it from names the homeserver assigned earlier, for people whose Matrix keys it holds. Names people chose themselves stay as they are.
+
+- [#1834](https://github.com/rizom-ai/brains/pull/1834) [`f4fab18`](https://github.com/rizom-ai/brains/commit/f4fab18efad07eb5c51caa489815036de1bc3fc2) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Ask to start an inbox, opportunity or board review by name without needing to say “playbook” or supply an ID. The bundled Inbox guide now checks individual blocked cards before recommending a first move.
+
+- [#1832](https://github.com/rizom-ai/brains/pull/1832) [`e390b9f`](https://github.com/rizom-ai/brains/commit/e390b9f3fb506fdeab68e2216c83638b41e0eadb) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `brain init --recipe team` now puts a sample essay by a team member of the fictional company Quillfern (`Keep the Binder.md`) in `examples/`. It replaces a real published essay that earlier versions copied into every new team brain.
+
+## 0.2.0-alpha.1152
+
+### Patch Changes
+
+- [#1825](https://github.com/rizom-ai/brains/pull/1825) [`baa9006`](https://github.com/rizom-ai/brains/commit/baa90060913e39ca0e3c22d5fd45ca5cf7ecc504) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Keep the public sources a visitor's answer used, including pages read directly, cited search results and replies from other Brains. Offer semantic matches separately as related reading, without crediting them on the network or saving them as FAQ sources.
+
+## 0.2.0-alpha.1151
+
+### Patch Changes
+
+- [#1821](https://github.com/rizom-ai/brains/pull/1821) [`9847eae`](https://github.com/rizom-ai/brains/commit/9847eaed30cac8f9aa9507d7cd498a2b1a67cb43) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A new Matrix device now appears on the Matrix page by itself. Before, the page had to be reloaded to show the emoji, while the request expires after minutes. The page asks again every three seconds while it is visible, and at once when you return to the tab. Studio now applies a plugin page's declared refresh wherever the page is drawn, on the Account too, and keeps refreshing when an answer brings nothing new.
+
+## 0.2.0-alpha.1150
+
+### Patch Changes
+
+- [#1817](https://github.com/rizom-ai/brains/pull/1817) [`96b2c38`](https://github.com/rizom-ai/brains/commit/96b2c38a9a207faa5116098a7cbd93fcc608dfcb) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Brains with playbooks now include an Inbox review, an opportunity review and a board review when the corresponding capabilities are installed. Start one in admin chat to decide what deserves attention, what can wait and what to do next. Reviews don't run on a schedule or replace guides you've already written.
+
+- [#1817](https://github.com/rizom-ai/brains/pull/1817) [`96b2c38`](https://github.com/rizom-ai/brains/commit/96b2c38a9a207faa5116098a7cbd93fcc608dfcb) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Keep entity types available while the brain stops so directory sync can write pending Markdown files, including newly installed guides, before shutdown finishes. Stop polling unfinished startup imports before closing the database, without reporting them as failed.
+
+## 0.2.0-alpha.1149
+
+### Patch Changes
+
+- [#1818](https://github.com/rizom-ai/brains/pull/1818) [`91c57ce`](https://github.com/rizom-ai/brains/commit/91c57cee97286bc6e8858efe03acde9fab8374c8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Fix Studio Chat draft sync and canvas recovery behind HTTPS proxies. Check requests against the public origin instead of the internal HTTP address.
+
+## 0.2.0-alpha.1148
+
+### Patch Changes
+
+- [#1816](https://github.com/rizom-ai/brains/pull/1816) [`979c660`](https://github.com/rizom-ai/brains/commit/979c66062670b581cc20c549046a3f5a6351f0ec) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Every fetch to an address someone else named now connects to the address that was checked. This covers Agent Cards, peer directories, standing JWKS, atproto discovery and did:web, PLC and PDS refresh, Bluesky web fetches, references, stock-photo images, HTTP-signature key fetches, chat attachments, brain sign-in, and OAuth client metadata documents. Each hop, redirects included, looks its host up once and refuses it unless every address is public. It then connects to the first of those addresses, keeping the name in the Host header and as the TLS server name, so the certificate is still verified against the name. Before, the check and the connection looked the name up separately, so a host whose DNS answer changed between the two could reach a private address.
+
+  Brain sign-in and client metadata documents now use the shared address check. They also refuse the special-purpose ranges it refuses, such as 6to4, Teredo and documentation addresses. A sign-in to a brain whose name cannot be looked up now ends as unreachable instead of failing with an unexplained error.
+
+  A guarded fetch now takes only a URL string or URL. Before, it sent only the URL and `init` of a `Request` it was given, silently dropping the request's method, headers, body and signal. Passing a `Request` is now a type error, and an untyped caller that passes one gets a `TypeError` before anything is sent.
+
+- [#1816](https://github.com/rizom-ai/brains/pull/1816) [`36670db`](https://github.com/rizom-ai/brains/commit/36670db5c1e872f83ca6b3e411a203da35c6b054) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `stock-photo_select` now takes a download location only on `https://api.unsplash.com/`, and the select-photo job checks it again. The Unsplash client sends its API key to no other host, refuses a download location anywhere else, and follows no redirect from a request that carries the key, search included. Before, the download location from the tool's input was fetched with the key in its `Authorization` header, wherever it pointed and wherever it redirected.
+
+## 0.2.0-alpha.1147
+
+### Patch Changes
+
+- [#1813](https://github.com/rizom-ai/brains/pull/1813) [`a3ca389`](https://github.com/rizom-ai/brains/commit/a3ca389a05f2745521c01b6eed545ac95eb81a01) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio's **Content sync** page now shows a Git repository the brain has not reached yet as the state **Not connected yet**, with the reason, instead of only through a failed sync's issue, which opening the page could clear. A sync that first reaches the repository and refuses to connect it, because the repository and the brain both hold content, is now reported as a refused start is: a standing issue and a degraded `directory-sync:git-connection` health check, instead of a plain Git issue. Its message says that Git sync stays on but is not connected to this repository, and `directory-sync_status` (`git.notConnected`) and Studio give that refusal instead of saying the repository could not be reached. Both clear once a sync or a start connects.
+
+- [#1813](https://github.com/rizom-ai/brains/pull/1813) [`c9accbc`](https://github.com/rizom-ai/brains/commit/c9accbc4a724827b2ebf6665434efdec970c5f62) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio no longer keeps a browser's notification subscription forever when its push service refuses every delivery with a status other than 404 or 410. A subscription refused five times in a row over at least a day is dropped, as a gone one already was; a delivery accepted in between starts the count again. The count survives a restart and is kept apart from the browser registrations, which an earlier release still reads unchanged. A push service that is briefly unavailable (408, 429 or a 5xx answer) never drops a subscription.
+
+## 0.2.0-alpha.1146
+
+### Patch Changes
+
+- [#1815](https://github.com/rizom-ai/brains/pull/1815) [`064180b`](https://github.com/rizom-ai/brains/commit/064180b2b55ce1e43399b332ae72113368d71f14) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A message to another brain, and a one-shot request such as asking a peer for a shared entry or its trusted skills, now goes only to an address checked public as it is sent. The peer's host is looked up once for the request, every address it names is checked, and the connection is made to that address, with the host's name kept for the Host header and for the TLS certificate check. A peer whose name answered a public address while its Agent Card was checked and a private one when the message was sent is refused with "resolved to a non-public address" instead of being reached, and the refusal is not retried. Eval peers are answered at the address their names resolve to.
+
+- [#1815](https://github.com/rizom-ai/brains/pull/1815) [`1bf335e`](https://github.com/rizom-ai/brains/commit/1bf335ed94d2b253519abe30e638ad5eb28bc3e0) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A chat attachment that arrives as a link, and a message interface's linked inbound attachment, are now downloaded only from a public `https` address. A link to a loopback or private address, or one that redirects to one, is skipped with "Could not read file upload" instead of being fetched, and a download stops at the upload limit even when the platform declares no size. Each download gives up after a minute.
+
+- [#1812](https://github.com/rizom-ai/brains/pull/1812) [`0f772c4`](https://github.com/rizom-ai/brains/commit/0f772c491ac70de66b59cd56c252f24182226b94) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A generated refined note, newsletter issue, pamphlet, deck, paperstage, social post or blog post whose text opens with a `---` line (a block of `key: value` lines, a horizontal rule, a `---js` line or an empty `---` pair) keeps it as its text. Before, the block was cut, its keys could become the entry's fields (a `status:` line refused the save or set the status), a deck was refused for losing its first separator, and a refined note was placed in a grouping by a membership its text seemed to state.
+
+  Breaking for plugin authors: a generation's `EntityGenerationResult` states the form of its text. It returns `body` for text it or a model wrote, which the runtime frames with the result's `metadata` as its fields, or `document` for a whole document it built itself; `content` is gone. A result that states neither, or both, fails the generation with an error that says so.
+
+## 0.2.0-alpha.1145
+
+### Patch Changes
+
+- [#1811](https://github.com/rizom-ai/brains/pull/1811) [`0325280`](https://github.com/rizom-ai/brains/commit/0325280650ed5a8831e3d95ce193d45a51583504) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Asking another brain no longer follows a redirect from that brain's endpoint. A brain whose checked public address answered the question with a redirect could send your Brain's signed request on to a private address or another host; the redirect is now refused as a failed answer, and the question is not sent again.
+
+- [#1811](https://github.com/rizom-ai/brains/pull/1811) [`24a2bc0`](https://github.com/rizom-ai/brains/commit/24a2bc0673beb5215f1142b1aef47ba4902d6e67) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio and the dashboard can no longer be shown inside another site's frame, so no page can trick a signed-in user into a hidden click on them.
+
+## 0.2.0-alpha.1144
+
+### Patch Changes
+
+- [#1810](https://github.com/rizom-ai/brains/pull/1810) [`e08f5a2`](https://github.com/rizom-ai/brains/commit/e08f5a23ca1aa388abe0d5caa09ccb215ba2d848) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A body that opens with a `---` line is no longer read for a header in the last places that still looked for one. A site page takes its cover and Open Graph images from an entry's fields, not from a block its body opens with. `system_create` of a paperstage from written text or from a deck keeps a body's opening block as text unless the caller says the content is a whole document. Memory excerpts and the action-item and claim lists no longer cut the text between two horizontal rules. A generated note whose body opens with a block of `key: value` lines or a rule keeps it as its text. Interface and projection entity reads now offer `getEntityReadForm`, so the web chat's Ask copy and series descriptions read the style guide in the form its type's reads hold it. The unused `shell:base-entity-display` template is removed.
+
+## 0.2.0-alpha.1143
+
+### Patch Changes
+
+- [#1809](https://github.com/rizom-ai/brains/pull/1809) [`2cde43a`](https://github.com/rizom-ai/brains/commit/2cde43af9e53561d2d02474bc5ce5ff372b39c60) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An entry whose body opens with a `---` line (a block of `key: value` lines, a horizontal rule, a `---js` line or an empty `---` pair) is no longer read for a header when it is read as its body. Before, `system_create` from an entry, search excerpts, cited answers and Studio cards cut that block; its `title:` named the entry in embeddings, wiki links, related entries, Studio's Home and History and the site's page titles; and a `---js` line made embedding, link conversion, route generation, an Open Graph image, the starter character and saving a field throw. A refined note whose body was updated alone, or a generated record filling a placed stub, is no longer refused for losing its project, and a filled stub keeps the order of its fields. `entityTitle` takes the form of the entry it is handed.
+
+## 0.2.0-alpha.1142
+
+### Patch Changes
+
+- [#1808](https://github.com/rizom-ai/brains/pull/1808) [`1ae8c96`](https://github.com/rizom-ai/brains/commit/1ae8c962fcdfe7eecd76daf680d12cd0471e4f7b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A text that opens with a `---` block now shows whole wherever the brain publishes it or builds a prompt from it: a block of `key: value` lines between `---` rules, a horizontal rule with another one further down, a `---js` line, or two `---` lines with nothing between them. This covers blog posts, social posts and their AT Protocol records, decks, newsletters, seminar notes and the chair's reading of them, the Ask introduction in the chat and on the home page, the style guide's voice guidance, prompt overrides, playbooks, and the opportunity agenda's notes and suggestions. Before, such an opening was taken for the text's header: the page, record or prompt lost it, or the read failed, which emptied a deck, left a playbook out of the list or stopped a document from being attached to its card. A card whose text opens with a `documents:` block keeps its own attached documents when a new one replaces them.
+
+- [#1806](https://github.com/rizom-ai/brains/pull/1806) [`1cda1d0`](https://github.com/rizom-ai/brains/commit/1cda1d022d5bef0ee685d8514154be8745680888) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `brain start` on a port another process holds now prints one line naming the port and how to pick another (`port` in `brain.yaml`), and exits with status 1. Before, the same message was buried in several kilobytes of minified bundle source and Bun's own error.
+
+## 0.2.0-alpha.1141
+
+### Patch Changes
+
+- [#1804](https://github.com/rizom-ai/brains/pull/1804) [`1cf4a28`](https://github.com/rizom-ai/brains/commit/1cf4a2817b1f9553ebc9c3b7168af0047cd17d9b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A search hit whose recorded address is not a web page no longer fails the answer. Before, a hit with a `url`, `permalink` or `canonicalUrl` such as `example.com/a` or `/posts/a` stopped the whole turn after the model had answered. Now an address that is not an absolute `http` or `https` URL is not used as the source's link: the source is listed linked to the site's page for it, or without a link when the site does not show that type.
+
+- [#1807](https://github.com/rizom-ai/brains/pull/1807) [`0a942cd`](https://github.com/rizom-ai/brains/commit/0a942cd089b3b98f3554386a2bc07c49be6526d8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A Git repository that cannot be reached when a brain first connects to it (network down, wrong token, repository not created yet) is no longer taken for an empty one. The brain keeps working on its own content and is not connected yet: `directory-sync_status` reports `git.connected: false`, each failed sync records why, and every sync tries again. The first sync that reaches the repository applies the same rule as a first connection, before anything is merged: if the repository and the brain both hold content, the connection is refused, or follows `plugins.directory-sync.git.whenBothHaveContent`. Before, that sync merged the two histories with the repository's version winning on every file both had. A connection that has been made once and then goes offline syncs as before when the repository comes back.
+
+- [#1804](https://github.com/rizom-ai/brains/pull/1804) [`6b1cc70`](https://github.com/rizom-ai/brains/commit/6b1cc700006e64ddc0b16456d98daaed363725b4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A Studio Inbox notification no longer waits behind a source that cannot be read or delivered. Before, while one Inbox source waited for its retry (up to five minutes), a new item in any other source was held until that retry ran. Now each source backs off on its own: a healthy source's new item is pushed within a second, and a failing source is read again on its own retry schedule.
+
+- [#1804](https://github.com/rizom-ai/brains/pull/1804) [`c036206`](https://github.com/rizom-ai/brains/commit/c03620658bbe190cc79be72d94ac5dfda12305be) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A source in an answer is linked only to a web page. Before, a tool's own sources, a peer's sources and retrieved context could carry a `javascript:`, `data:` or relative address as the source's link, and Studio and the member web chat put it in the link as it stood. Now a source citation keeps its `url` only when it is an absolute `http` or `https` URL; any other address is dropped and the source is listed without a link. This applies to new answers and to sources in chat history when they are shown again.
+
+## 0.2.0-alpha.1140
+
+### Patch Changes
+
+- [#1803](https://github.com/rizom-ai/brains/pull/1803) [`ef2aeec`](https://github.com/rizom-ai/brains/commit/ef2aeecb58c6eb2c6e28ea728ebebd8e1fecbae1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A FAQ answer can hold a block of `key: value` lines between `---` rules, a line underlined with `---` or `===`, a `---js` line or a line opening with `\#`, and reads back as written. Before, such an answer was refused when saved as a whole file, or stored by a text update and then could not be read, which also stopped every later source rename from updating the other FAQs. A save whose FAQ would not read back as written, such as an answer that leaves a code fence open, is now refused with a message saying so. A FAQ that still cannot be read is skipped, and logged, when a cited entry is renamed, and left out of the Inbox list, instead of stopping both for every other FAQ. Other structured bodies (seminars, quizzes, SWOT assessments, site info, profiles, projects, playbooks) read such lines in a field as text too.
+
+  A hand-edited file that underlines a section heading the type names (`Answer` over a line of dashes) or its title line (over `===`) reads those as its headings, and the next save writes them as `## Answer`. Before, the FAQ took such a whole file as its answer and lost its sources, and other structured types refused the file or left the section out. An underlined line that names no section stays text in the field it sits in.
+
+## 0.2.0-alpha.1139
+
+### Patch Changes
+
+- [#1765](https://github.com/rizom-ai/brains/pull/1765) [`74531c2`](https://github.com/rizom-ai/brains/commit/74531c2e8065435f03fc8485cc1593c53a71ee8e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A post, doc, link or other entry whose text opens with a `---` block keeps that block when its text is created or replaced, and when it is published. Before, a line naming a field the type no longer uses was dropped from such a block, text that opened with a horizontal rule and held a second one could not be updated, and a published post went out without the block.
+
+- [#1799](https://github.com/rizom-ai/brains/pull/1799) [`6bdcc2d`](https://github.com/rizom-ai/brains/commit/6bdcc2dc6ac248182b6610d8e1aae7e7fef21427) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain without mail now deploys. The generated `.env.schema` no longer marks `MAIL_TO`, `MAIL_API_KEY` and `MAIL_FROM` as required, so the Deploy workflow's env validation passes with none of them set, as `brain init` and the getting-started guide already said. Setting `MAIL_API_KEY` turns mail on, and the schema then requires `MAIL_TO` and `MAIL_FROM` too, so a deploy with the key but without the sender or the owner's address stops at validation. `brain secrets:push --dry-run` lists those two as required only when `MAIL_API_KEY` is set.
+
+  `brain init` now writes `HCLOUD_TOKEN` to `.env.example` with the other Hetzner variables. Provisioning and every deploy need it, and it was missing.
+
+  A new personal, professional or team brain now needs `BRAIN_ENCRYPTION_KEY` before its first deploy, as the deployment guide says: the Studio settings its `brain.yaml` enables cannot be saved without it. Its generated `.env.schema` marks the key required, so `brain secrets:push --dry-run` lists it under "Required before first deploy" instead of "Safe to ignore for now", and the deploy and provision workflows stop at env validation without it. A headless brain is unchanged, and an existing brain keeps its `.env.schema`.
+
+- [#1801](https://github.com/rizom-ai/brains/pull/1801) [`93ab6fa`](https://github.com/rizom-ai/brains/commit/93ab6fabfd68f6f4a4e07e5dfe0dd1c0671d23a1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A deploy secret that contains a single quote now reaches the brain unchanged. Before, the standalone Deploy workflow wrote it into `.kamal/secrets` with an escape that changed nothing, and the fleet's writer used shell quoting that Kamal's parser does not read, so the brain got a different value; a value with a quote and `$(...)` even ran that command on the runner. Both workflows now run the same writer, `deploy/scripts/write-kamal-secrets.ts`, which writes every value so Kamal reads it back exactly: quotes, `$`, backslashes, `#`, spaces, `=` and line breaks included, so PEM values stay multi-line. A value with a carriage return that is not part of a CRLF line break stops the deploy, because no `.kamal/secrets` line can carry it. An existing standalone brain gets the new workflow step from `brain init . --deploy --regen`.
+
+  A standalone brain's image now installs exactly what the committed `bun.lock` pins, as the Deploy job does, instead of resolving its dependencies afresh on every build. A build without `bun.lock` stops with "bun.lock is missing: run bun install and commit bun.lock", and one whose lockfile no longer matches `package.json` stops too. `brain init --deploy` now writes a `.dockerignore`, so the checkout's `.git`, `.env` files, `.kamal/secrets`, `node_modules`, local data and the origin certificate files no longer end up in the image pushed to GHCR. Running `brain init . --deploy` in an existing instance adds the `.dockerignore` and updates an unchanged generated `deploy/Dockerfile`.
+
+  A hung deploy no longer holds a GitHub runner for six hours. Every job of the generated Deploy (40 minutes) and Provision (15 minutes) workflows, and of the fleet's Deploy workflow, now has a time limit. The predeploy backup's SSH session stops after 20 minutes, which `PREDEPLOY_BACKUP_TIMEOUT_SECONDS` can raise, and the backup refuses a runtime that does not answer its readiness check within 15 seconds.
+
+  `brain init --deploy` now refuses a brain that starts no HTTP listener, such as the `headless` recipe or an existing `brain.yaml` with only `core`, and says why: such a brain serves MCP over stdio and exits when stdin closes, so its container would restart forever and never pass `/health/ready`. The message points to the `personal`, `professional` and `team` recipes or the `web` bundle. The other recipes deploy as before.
+
+- [#1802](https://github.com/rizom-ai/brains/pull/1802) [`6f285a9`](https://github.com/rizom-ai/brains/commit/6f285a975661f73a9adb39de5351e2deeda015ed) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The unauthenticated `/health/ready` and `/health/operate` endpoints no longer show raw error text. Each check now carries only its name and its status (`healthy`, `degraded` or `unhealthy`), and an open projection circuit carries no reason. Before, a degraded brain showed anyone the check's message and details: database errors with file paths, SQL, stack fragments, upstream responses and entity ids. Status codes, `status`, `operationalStatus`, the numeric queue and worker signals and the `app` block are unchanged, so probes, the pre-deploy readiness check and `brains-ops verify-user` read the same fields. The full messages, details and circuit reasons go to the brain's log when an endpoint's problems change, and stay available in-process to Studio and plugins through `context.readiness()`.
+
+- [#1802](https://github.com/rizom-ai/brains/pull/1802) [`d031939`](https://github.com/rizom-ai/brains/commit/d031939199b0c2e6a1d7018646ca99046f002aa2) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `http.proxy` in `brain.yaml` names what is in front of the brain, and the brain reads a visitor's address for per-visitor limits from that proxy's header only: `cloudflare` (the default, the generated deployment) reads `CF-Connecting-IP`, `reverse-proxy` reads the last `X-Forwarded-For` entry, and `none` reads no header. Before, a request from a private-network peer was taken at its word in either header, so behind a proxy that is not Cloudflare a visitor could send their own `CF-Connecting-IP` to get a fresh allowance or spend another address's, and a brain reachable directly from a private network trusted any header. The generated Cloudflare deployment needs no change. A brain behind another reverse proxy, which until now was read from `X-Forwarded-For`, sets `http.proxy: reverse-proxy`; without it, every visitor shares the proxy's allowance.
+
+- [#1781](https://github.com/rizom-ai/brains/pull/1781) [`e34ddcd`](https://github.com/rizom-ai/brains/commit/e34ddcd5c0aab89fee3e407c98928c67ef64ec54) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio's Matrix page moved from Brain to the person's Account: your Matrix account, recovery key, devices waiting for approval and linked Matrix accounts are yours, so they now sit beside your profile and passkeys. A plugin workspace can now name the section `"account"`. Such a workspace is one section of the Account page, with its own `?section=` link, and is listed under no navigation area. Its old address opens the Account section, and the link a linked Matrix account opens returns there. Connected accounts still lists your Matrix ids and points to the Matrix section for linking them.
+
+## 0.2.0-alpha.1138
+
+### Patch Changes
+
+- [#1770](https://github.com/rizom-ai/brains/pull/1770) [`10f7f35`](https://github.com/rizom-ai/brains/commit/10f7f3546fd8f9083ec5ab6c44683d98c5d95c61) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A note deleted in the content repo and later created again under the same name is exported to its file again. Before, once the web process had pulled the deletion, that note's later saves were acknowledged without writing its file until the web process restarted, because only the worker learned that the deletion was done. A recorded remote deletion now lives in state both processes share and holds back the entity's exports as long as the batch holding its delete job is queued or running, however long that takes; it ends when that batch ends, when the entity is deleted or created again, or when no batch for it was ever queued.
+
+  A post that gains a second inline image after its first was converted now has that image converted too, under the next free ID, instead of the job colliding on the first image's ID and reporting success with nothing converted. A post whose cover URL changes after its cover was converted likewise gets the new cover under the next free ID instead of failing on the old one's. A conversion job in which no image could be converted now reports failure.
+
+## 0.2.0-alpha.1137
+
+### Patch Changes
+
+- [#1769](https://github.com/rizom-ai/brains/pull/1769) [`51276da`](https://github.com/rizom-ai/brains/commit/51276da9d951df529c0589121dd7c35c881245b8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Deleting an entry or an image in Studio no longer removes a newer version you have not seen. If an agent, a sync or another person changed it after you opened it, Studio refuses the delete and says the entry changed, as it does for a save. Review the latest version, then delete again if you still want to. Clearing a language version that changed since you opened it is refused the same way.
+
+## 0.2.0-alpha.1136
+
+### Patch Changes
+
+- [#1761](https://github.com/rizom-ai/brains/pull/1761) [`1c1efd4`](https://github.com/rizom-ai/brains/commit/1c1efd4f76e2bfc6f198cee0447dddd9df067ea6) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The login-protected site preview, which includes drafts, now opens only for admins. Anyone else who signs in sees a page saying the preview is for admins, with the choice to sign out and sign in as an admin. The role is checked on every preview request, so an account that is no longer an admin loses preview access straight away. Admins sign in as before. Studio's Site page offers **Open preview** only to those who can open it: admins when the preview requires login, and everyone who opens Site when it is public. Trusted members can still build the preview.
+
+## 0.2.0-alpha.1135
+
+### Patch Changes
+
+- [#1778](https://github.com/rizom-ai/brains/pull/1778) [`354aefd`](https://github.com/rizom-ai/brains/commit/354aefdd72cb9d89e828a57803dbcb3344bbb357) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A person can sign in to a brain through another brain they have an account on, with no passkey there. On the Account page they link their brain by its domain: that brain asks "Sign in to <host> as <name>?", and the link records their account there. Afterwards, the login page's "Sign in with your brain" signs them in, and Studio and Claude continue from that sign-in. The brain they sign in through remembers each approval and lists it on their Account page, where they can remove it. A sign-in starts only toward a brain someone here has linked, every request goes to a public address only, and the ID token's issuer, audience, nonce, signature and expiry are verified.
+
+## 0.2.0-alpha.1134
+
+### Patch Changes
+
+- [#1763](https://github.com/rizom-ai/brains/pull/1763) [`63f5069`](https://github.com/rizom-ai/brains/commit/63f506925767745c48d45d25c50724f1965fc70d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A post scheduled for a later time no longer publishes at once when the brain loses its queue records, as when it is rebuilt from its content repo or loses its runtime state. The brain cannot tell when such a post was meant to go out, so on startup it marks it failed with a note that its place in the queue and any scheduled time were lost. It shows under failures in Publishing, where Retry queues it again and a time can be set once more.
+
+  An entry set to queued while the brain runs, by an edit, a form, its file or a generation, now joins the queue at once and publishes in turn, instead of waiting for the next restart. A new entry that arrives already queued, such as a new file with `status: queued`, is shown as failed with the same note, because it cannot be told from a rebuilt brain's entry.
+
+## 0.2.0-alpha.1133
+
+### Patch Changes
+
+- [#1777](https://github.com/rizom-ai/brains/pull/1777) [`4f2b27d`](https://github.com/rizom-ai/brains/commit/4f2b27de12ee90c7ace0ac7580d3c8d19d0f06c1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain whose Matrix keys were stored before it encrypted them, as on releases from alpha.875 to alpha.888, works again. Its Matrix page and account lookup failed, its people got no "your brain" device, and its bot ran without encryption, because the brain refused every row that wasn't encrypted. matrix-server now reads such a row once and saves it back encrypted straight away. The shell's sealer gains `isSealed`, so the owner of stored data can find rows written before encryption. Opening a value that isn't sealed still fails.
+
+- [#1766](https://github.com/rizom-ai/brains/pull/1766) [`d233195`](https://github.com/rizom-ai/brains/commit/d23319576bc4e8ab420add5fdc2b91ae4a92088e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The pre-deploy snapshot now keeps the five most recent verified snapshots by capture time. Before, it sorted them by name, which starts with the target commit hash, so it could delete the newest snapshots and keep older ones. A capture that fails or is interrupted now removes its own `.incomplete` copy, and the next capture removes any copy left by a run that crashed. A second capture started on a server while one is running now stops with "another capture is running on this server".
+
+- [#1792](https://github.com/rizom-ai/brains/pull/1792) [`4e39f9d`](https://github.com/rizom-ai/brains/commit/4e39f9dadfc2c34692109613f9954759ac7353d8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Select a passage in the Studio Chat canvas and ask for a rewrite. Review each change and apply only the ones you accept to the working draft. Saving the library entry remains a separate step.
+
+- [#1790](https://github.com/rizom-ai/brains/pull/1790) [`0a740b1`](https://github.com/rizom-ai/brains/commit/0a740b14fb70cdc63250a2a1ab050757c90c4c61) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `system_update` now leaves the fields the brain owns as stored in every operation. A fields operation already refused one; an `edits`, `content`, `document` or `source` operation is now refused too when the text it would store changes a field a schema marks as provenance or hidden, in the frontmatter or in a body read as fields, such as an agent's about and skills. The refusal names the fields and nothing is written. An update that leaves them as stored, such as a rewrite of an agent's notes, is saved as before.
+
+## 0.2.0-alpha.1132
+
+### Patch Changes
+
+- [#1786](https://github.com/rizom-ai/brains/pull/1786) [`1c08192`](https://github.com/rizom-ai/brains/commit/1c08192d9e5f5352ed79292cda8455b145042a3a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A saved agent's about and skills now come only from that brain's verified card. Studio edits an agent's body as three fields instead of markdown text: it shows about and skills read-only, keeps their stored values on save whatever the request carries, and leaves your notes yours to edit.
+
+## 0.2.0-alpha.1131
+
+### Patch Changes
+
+- [#1756](https://github.com/rizom-ai/brains/pull/1756) [`8577cc7`](https://github.com/rizom-ai/brains/commit/8577cc7dccc17516011e4a1dfd5b5c2db7216f54) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Your Brain now fetches another brain's Agent Card, signing key and directory only from a public address. A host on a private, loopback or link-local address is refused, and so is a name that resolves to one or a redirect that points to one. A link to another brain's entry is checked when it is saved, and again each day, only when you are connected with that brain, so text a visitor sends through a form no longer makes your Brain contact anyone. A directory scan checks and saves at most 100 new agents, and reads at most 100 entries from each peer's directory.
+
+- [#1767](https://github.com/rizom-ai/brains/pull/1767) [`9362e48`](https://github.com/rizom-ai/brains/commit/9362e48da46239fd88c9c5ca9a391205f70cb434) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A saved agent's name, kind, organization, brain name and endpoint now come only from that brain's verified card. Studio shows them read-only and `system_update` refuses to set them; the name you show the agent under, its status and your notes stay yours to edit. A Studio save also keeps the stored value of every read-only field, whatever the request carries.
+
+- [#1771](https://github.com/rizom-ai/brains/pull/1771) [`fc15364`](https://github.com/rizom-ai/brains/commit/fc15364400d7064c7dee6750833197b5d54dbfbe) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Link guest citations to public directory profiles instead of messaging endpoints. Label profiles separately from Brains that answered, and preserve peer credits when a lookup and reply share an ID.
+
+- [#1780](https://github.com/rizom-ai/brains/pull/1780) [`47cd4e2`](https://github.com/rizom-ai/brains/commit/47cd4e2f6740ebc68c034e816afe92c76c873fb8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Add `method` to a Brain to keep reusable instructions in Studio and chat. Numbered Markdown headings define the steps. Each method has a version and maturity, separate from who can read it. Completed work stays outside the method.
+
+- [#1772](https://github.com/rizom-ai/brains/pull/1772) [`7935bb5`](https://github.com/rizom-ai/brains/commit/7935bb50888ac201c1da9b8c88d88290670865f7) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Open the public Dashboard on a mobile-first overview with direct paths to Knowledge, Network and Skills. Ask stays within reach when available, and Knowledge shows where public records share a word. Studio’s existing featured choices carry over to the overview.
+
+- [#1783](https://github.com/rizom-ai/brains/pull/1783) [`14db51c`](https://github.com/rizom-ai/brains/commit/14db51cb1d8fd170ab3f1f0a525fd1b25806e92b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Playbook steps that finish with a chat reply now check only the outcomes under “Done when”. Advice about how to help no longer adds hidden requirements, and the assistant no longer sees an automatic step change as an action to take. When a guide calls for a choice after the result, the assistant is prompted to offer it once, separately from the work.
+
+- [#1782](https://github.com/rizom-ai/brains/pull/1782) [`4390df3`](https://github.com/rizom-ai/brains/commit/4390df39df87dd07ee33bfa26535d443b5ea4d49) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Reopen a private document draft alongside its Studio Chat conversation after a reload or on another device. Review conflicting drafts before choosing one. The library entry changes only when you save it.
+
+- [#1779](https://github.com/rizom-ai/brains/pull/1779) [`b41d892`](https://github.com/rizom-ai/brains/commit/b41d892e28b59fab2adb503557a0e216b6cfab7e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Restore the `getGuestSourceCards` import in the turn processor, which the merge of the turn-processor split dropped, so `@brains/ai-service` typechecks again.
+
+## 0.2.0-alpha.1130
+
+### Patch Changes
+
+- [#1749](https://github.com/rizom-ai/brains/pull/1749) [`b3e1258`](https://github.com/rizom-ai/brains/commit/b3e1258e7909f202fe856d213cf92e0877331290) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A link to another brain's entry now opens only a web page (`http:` or `https:`). When that brain names any other kind of address, such as a `javascript:` or `data:` one, Studio, the site and the editor plugins refuse it and treat the brain as not answering. Before, Studio opened such an address in a tab that ran with your Studio session.
+
+## 0.2.0-alpha.1129
+
+### Patch Changes
+
+- [#1751](https://github.com/rizom-ai/brains/pull/1751) [`8fa17ec`](https://github.com/rizom-ai/brains/commit/8fa17ec9e1ac7a1069534746719f9eccc976285d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Choose **Save only** to keep a side note separate, or **Save for** the named guide to check the saved record against its requirements. If the record falls short, it stays saved and the guide stays open. Authors can opt in by adding outcome bullets after a write condition. A write condition on its own still advances without an AI check.
+
+- [#1768](https://github.com/rizom-ai/brains/pull/1768) [`7b7d651`](https://github.com/rizom-ai/brains/commit/7b7d6516c49002ebde9b91ccebe0e86198584ac6) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Keep an entry open while chatting, compare edits with the original, and review tracked jobs and approvals across conversations. Studio can suggest unfinished conversations, prepare a memory request from a quote and turn recent requests into a restricted draft playbook. You can also dictate a draft in supported browsers, drop files, paste images and play MP4 results.
+
+## 0.2.0-alpha.1128
+
+### Patch Changes
+
+- [#1754](https://github.com/rizom-ai/brains/pull/1754) [`bf964cd`](https://github.com/rizom-ai/brains/commit/bf964cd8116a1485ac04c77e2199d435df78f1f8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The OAuth approval page can no longer be shown inside another site's frame, so no page can trick a signed-in user into approving a client with a hidden click. Every sign-in, setup and approval page now refuses framing and restricts which scripts and styles can run.
+
+## 0.2.0-alpha.1127
+
+### Patch Changes
+
+- [#1757](https://github.com/rizom-ai/brains/pull/1757) [`62e82c3`](https://github.com/rizom-ai/brains/commit/62e82c3e9f373e29f7fa914806a7c6b47712d8c7) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The public Dashboard now shows visitors only what the production site publishes. Drafts and other unpublished records no longer appear on the knowledge map or in the record counts, and the Agent Network and proximity map name approved contacts only. Contacts under review, archived contacts and sightings stay out. Top Wishes still lists every public wish except declined ones, by title, request count, priority and status, never what was asked in full. Signed-in operators see the same as before in Studio. The production site's knowledge map and topic neighbours also leave out unpublished records.
+
+## 0.2.0-alpha.1126
+
+### Patch Changes
+
+- [#1762](https://github.com/rizom-ai/brains/pull/1762) [`d49c3e9`](https://github.com/rizom-ai/brains/commit/d49c3e9b28c5990711e622731937b35d4d6a97ff) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A note that shows a whole Git conflict example, such as a tutorial with `<<<<<<<`, `=======` and `>>>>>>>` lines, no longer stops every later Git commit, push and pull. Git's own record of unmerged files now decides what is in conflict. A merge the brain did not get to settle, for instance across a restart, is settled at the next commit the way a pull settles it: the brain's version is kept and the remote's text becomes a conflict in the Inbox, instead of being dropped or stopping the commit.
+
+- [#1758](https://github.com/rizom-ai/brains/pull/1758) [`1efdb89`](https://github.com/rizom-ai/brains/commit/1efdb894973da76825f1fc0af3404fef9701b201) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The public Dashboard now follows the site’s colors and typography across Canopy, Threads and both maps. Brains without a site theme keep the Rizom design. Studio keeps its own styling and removes the separate accent picker without changing saved introductions, images or featured records.
+
+- [#1760](https://github.com/rizom-ai/brains/pull/1760) [`7e772de`](https://github.com/rizom-ai/brains/commit/7e772dee52e04d01c01fecf829cce62135bec6ba) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An entry is no longer sent twice when two publishes of it overlap, as with a double "Publish now" or a direct publish that lands on the queue's turn. The second is told a publish is already under way and sends nothing, and an entry published another way while its media was being prepared is not sent again.
+
+- [#1759](https://github.com/rizom-ai/brains/pull/1759) [`a3279dc`](https://github.com/rizom-ai/brains/commit/a3279dcc8057c86cdcd436f704a5ba2d2e0246a0) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `brain init --recipe team` now puts a sample business brief and brand book for a fictional company (`Quillfern Business Brief.md`, `Quillfern Brand Book.md`) in `examples/`. They replace two internal documents of a real organization that earlier versions copied into every new team brain.
+
+- [#1752](https://github.com/rizom-ai/brains/pull/1752) [`4e97425`](https://github.com/rizom-ai/brains/commit/4e97425d636c13c5254aa0b031d01fe621b7c6a9) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A page on another site can no longer start a chat turn, upload a file or change a conversation as the person signed in to the brain. The chat endpoints now refuse a signed-in browser request that does not come from the brain's own address.
+
+## 0.2.0-alpha.1125
+
+### Patch Changes
+
+- [#1753](https://github.com/rizom-ai/brains/pull/1753) [`78a2bf8`](https://github.com/rizom-ai/brains/commit/78a2bf8b5ab8f1ebe81ca9938043d3ff0166326b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A signed A2A request is now checked against the brain's own origin: its domain, or its auth issuer when it has no domain. A request a peer signed for another brain is refused, even when it arrives with that brain's Host. The same signed request is also answered only once: sending it again inside the signature's 60-second window is refused.
+
+- [#1748](https://github.com/rizom-ai/brains/pull/1748) [`39d9976`](https://github.com/rizom-ai/brains/commit/39d9976bb6a2ed63d2c4874b744c5afea29081c5) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `brain backup --stopped` now backs up a brain scaffolded by `brain init`: its `seedContentPath: ./seed-content` setting no longer refuses the backup. A brain without a domain in `brain.yaml` backs up, restores and is approved without `--domain`; its `BRAIN_ENCRYPTION_KEY` fingerprint identifies it, and a snapshot of a brain with a domain still needs that domain. A brain that has received uploads no longer refuses the backup: the temporary upload store in `data/upload/` is left out, the command says how many files it left out, and a restore creates no upload store. Inputs of unfinished jobs are not kept either. After a crash, `--ignore-stale-heartbeat` continues past the dead brain lease, as for the `assets:*` commands; a fresh lease still refuses, and the snapshot leaves the dead lease out. Refusals now name the setting, variable or path at fault.
+
+- [#1750](https://github.com/rizom-ai/brains/pull/1750) [`a2aa055`](https://github.com/rizom-ai/brains/commit/a2aa055267e7f485265e1c80d064bf3985d49e99) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Connecting a Git repository that already has commits to a brain that already has content no longer replaces the brain's files and then deletes its entries. The connection is refused with nothing changed: the brain starts and runs on its own content without Git, and the startup log, `directory-sync_status`, Studio's Content sync and `/health/operate` say so. Connect an empty repository, or choose with `plugins.directory-sync.git.whenBothHaveContent`: `keep-brain` commits the brain's content over the repository's history and pushes it, `keep-repository` replaces the brain's content with the repository's as before.
+
+- [#1755](https://github.com/rizom-ai/brains/pull/1755) [`e1e94fe`](https://github.com/rizom-ai/brains/commit/e1e94fed6228c6db06c8f5154cf5d7cef7ff71fe) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Public A2A questions asked at the same time can no longer spend past the day's answer tokens. Each question now holds `a2a.publicAsks.tokensPerAsk` (150000) of the caller's and the brain's token allowances while it is answered, and the answer settles the hold to the tokens it used. Holds are not kept across a restart, so a brain restarted with answers in flight does not keep refusing questions for the rest of the day. A caller whose answers in progress hold the rest of its allowance is asked to try again once they are answered.
+
+- [#1745](https://github.com/rizom-ai/brains/pull/1745) [`94ee058`](https://github.com/rizom-ai/brains/commit/94ee058231e92005ebaf20d9603afc57936f9e68) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Open Your account to see your name, role and Brain alongside the settings available to you. Phones show a settings list with a way back from each screen. Larger screens keep it alongside the forms. Check notification status and theme at a glance, and find installation, Drive and AI tools under Apps & devices.
+
+- [#1744](https://github.com/rizom-ai/brains/pull/1744) [`6188cd5`](https://github.com/rizom-ai/brains/commit/6188cd52294372ad4808deffd07f5edb6a945f77) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio’s Site preview now loads protected styles, fonts and images. The embedded preview is script-free. Use Open preview to interact with the site.
+
+## 0.2.0-alpha.1124
+
+### Patch Changes
+
+- [#1742](https://github.com/rizom-ai/brains/pull/1742) [`bd301a3`](https://github.com/rizom-ai/brains/commit/bd301a3972aceadedcbd3199222e8019c200555b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Review proposed chat actions together or individually, inspect recorded tool outcomes, and preview cited entries and documents. Search and bookmark messages, check the conversation recap, edit entries beside a reply, or reconnect to background jobs. Copy, edit, resend, or branch from a message. Studio now syncs bookmarks, pins, reading position, and draft text across devices for the signed-in account. Uploads stay on the originating device.
+
+## 0.2.0-alpha.1123
+
+### Patch Changes
+
+- [#1740](https://github.com/rizom-ai/brains/pull/1740) [`040b21f`](https://github.com/rizom-ai/brains/commit/040b21f4a609c1513a5e55ceb37b23b522d54549) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The public Dashboard now introduces a Brain through its own words, public topics, skills, connections and published work. Visitors can follow shared words in Threads, explore the Knowledge terrain and Network branches, and open Ask without starting a guest session just to browse. Admins can choose featured records in Studio → Brain → Appearance. Only approved Brains count as connections.
+
+## 0.2.0-alpha.1122
+
+### Patch Changes
+
+- [#1738](https://github.com/rizom-ai/brains/pull/1738) [`143a1f9`](https://github.com/rizom-ai/brains/commit/143a1f9712905c54aa6e147626777ff6cbc6033b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Write playbooks as short Markdown guides, track confirmed saves, and let people skip optional steps or leave a guide. New onboarding guides start with a real idea and make personalization optional. Existing saved guides are not overwritten.
+
+  Studio shows progress above the composer and presents sources as footnotes. Discord, Slack and Matrix report step changes. Confirmation replies offer the next task without asking for the saved content again.
+
+- [#1738](https://github.com/rizom-ai/brains/pull/1738) [`a504826`](https://github.com/rizom-ai/brains/commit/a504826da681bfc38d39d5b0f6f03960c1e7600f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - When several brains share localhost, the sign-in prompt now asks only for passkeys registered with the current brain. Hosted sign-in stays unchanged.
+
+## 0.2.0-alpha.1121
+
+### Patch Changes
+
+- [#1734](https://github.com/rizom-ai/brains/pull/1734) [`017c3e7`](https://github.com/rizom-ai/brains/commit/017c3e7e5e9177fe1df2c30dbbbcda6517e6bdbb) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Generated deploy repos get the predeploy backup as four scripts: `create-predeploy-backup.ts` plus its `predeploy-backup-capture.ts`, `predeploy-backup-remote-steps.ts` and `predeploy-backup-report.ts` parts. `brain init --deploy` and `brains-ops init`/reconcile write all four. The backup itself behaves as before; the program it sends into the runtime is now the standalone `predeploy-backup-capture.ts` rather than the whole script.
+
+## 0.2.0-alpha.1120
+
+### Patch Changes
+
+- [#1591](https://github.com/rizom-ai/brains/pull/1591) [`e64652c`](https://github.com/rizom-ai/brains/commit/e64652c543620aabba56c6672b5f1f6bfa37e5f4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - HTTP MCP now requires authentication unless you explicitly bind the brain to loopback for direct local access. Passkey login and setup pages restrict which scripts can run, expired challenges are cleaned up, and signing out requires a same-origin POST instead of following a link.
+
+## 0.2.0-alpha.1119
+
+### Patch Changes
+
+- [#1588](https://github.com/rizom-ai/brains/pull/1588) [`025fbd6`](https://github.com/rizom-ai/brains/commit/025fbd639edf89d5def68715da049cade84c20f8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain without a Git content repository can redeploy after a verified backup. The snapshot includes the local content directory in `content.tar`, even when empty. A missing configured checkout or a failed Git verification still stops the deploy.
+
+## 0.2.0-alpha.1118
+
+### Patch Changes
+
+- [#1586](https://github.com/rizom-ai/brains/pull/1586) [`3334a36`](https://github.com/rizom-ai/brains/commit/3334a3671c62448ed6a37ae0746276de37c9cb4a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `brain init` asks for a production domain instead of inventing one from the directory name. You can leave it blank for local use. Setup now explains the encryption key and Git sync token, `brain package create site` requires a scoped name that the brain can load, and diagnostics help lists both `search` and `usage`.
+
+## 0.2.0-alpha.1117
+
+### Patch Changes
+
+- [#1593](https://github.com/rizom-ai/brains/pull/1593) [`f7224ae`](https://github.com/rizom-ai/brains/commit/f7224ae59e9d4662095daa23639e72414498e020) Thanks [@yeehaa123](https://github.com/yeehaa123)! - MCP clients can launch a core-only brain without setting the transport explicitly. When MCP defaults to stdio, startup logs stay off the protocol stream, only the MCP process reads the client's requests, and closing stdin ends the session.
+
+## 0.2.0-alpha.1116
+
+### Patch Changes
+
+- [#1599](https://github.com/rizom-ai/brains/pull/1599) [`74c4996`](https://github.com/rizom-ai/brains/commit/74c49968932f9957858d3a8c3e9c32e7704ae0ec) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Public requests on Discord, Slack and Matrix now share the site's public Ask budget. Each turn reserves $0.05 and counts the full amount when the cost is unknown. Without credit the brain declines instead of calling the agent. Owners and people with a trusted or admin role are unaffected.
+
+## 0.2.0-alpha.1115
+
+### Patch Changes
+
+- [#1581](https://github.com/rizom-ai/brains/pull/1581) [`2fca348`](https://github.com/rizom-ai/brains/commit/2fca348baaf9a2742fa04482656a346f756cf4fa) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Newsletter signup now gives new and existing subscribers the same response, without revealing an address, subscriber ID or membership status. The public form limits signup attempts to 100 per hour across all visitors. Admins can still see subscriber details and manage the list.
+
+## 0.2.0-alpha.1114
+
+### Patch Changes
+
+- [#1573](https://github.com/rizom-ai/brains/pull/1573) [`9e2c451`](https://github.com/rizom-ai/brains/commit/9e2c4517c7808e3859eeb6ab7a8234bdf4277f97) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Site previews now require login by default. Sign in with your usual passkey to return to the page you opened. Signing out also closes preview access. To share the entire preview, including drafts, set `http.previewRequiresLogin: false` in `brain.yaml` and restart the brain.
+
+## 0.2.0-alpha.1113
+
+### Patch Changes
+
+- [#1580](https://github.com/rizom-ai/brains/pull/1580) [`39ef813`](https://github.com/rizom-ai/brains/commit/39ef81364995e4fd535ffe8be9a3dffe7d30ab99) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Production sites now publish images with their pages. Draft-only images stay off the live site, and an image used by both a draft and published content stays public until the last published reference is removed and the site is rebuilt. A production site is rebuilt when the brain starts after upgrading, which fills its image directory.
+
+## 0.2.0-alpha.1112
+
+### Patch Changes
+
+- [#1590](https://github.com/rizom-ai/brains/pull/1590) [`919f784`](https://github.com/rizom-ai/brains/commit/919f784bf24a40f1a3ac1413cd9107a8c7273219) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Retrying a generation no longer treats its own failed placeholder as a competing record and asks AI to replace the requested title. Another record with the proposed title still triggers the usual collision check.
+
+## 0.2.0-alpha.1111
+
+### Patch Changes
+
+- [#1572](https://github.com/rizom-ai/brains/pull/1572) [`c5ce6a8`](https://github.com/rizom-ai/brains/commit/c5ce6a845245433ae7298adecf2a6edf5172beec) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Publishing an entry, changing its queue status or setting a cover or social image now leaves a block of example fields at the start of the body untouched. Only the entry's own fields change.
+
+## 0.2.0-alpha.1110
+
+### Patch Changes
+
+- [#1569](https://github.com/rizom-ai/brains/pull/1569) [`ef5b9b7`](https://github.com/rizom-ai/brains/commit/ef5b9b7415a4cd4d1c86e43d59f6842a1f579a90) Thanks [@yeehaa123](https://github.com/yeehaa123)! - If an entry changes after you read or review it, the Brain asks you to review the new version instead of applying a stale edit or deletion. A failed deletion leaves the entry's contents, translations and search index intact.
+
+## 0.2.0-alpha.1109
+
+### Patch Changes
+
+- [#1596](https://github.com/rizom-ai/brains/pull/1596) [`a04001b`](https://github.com/rizom-ai/brains/commit/a04001b17e612982af12548050cd54a1fcab4d4c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Chat approval requests expire after 15 minutes. Ask again to get a fresh request. If you disconnect after an approved action starts, the conversation still records whether it succeeded or failed.
+
+- [#1589](https://github.com/rizom-ai/brains/pull/1589) [`6982937`](https://github.com/rizom-ai/brains/commit/69829371a0474cd402d24dcfa1eba6a6797a25e4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - When an AI provider rejects a key, the brain logs one actionable warning, backs off requests using that credential, and reports degraded operational health without taking the site offline. A replacement key can be used immediately, and a successful retry clears the warning.
+
+## 0.2.0-alpha.1108
+
+### Patch Changes
+
+- [#1693](https://github.com/rizom-ai/brains/pull/1693) [`111f47a`](https://github.com/rizom-ai/brains/commit/111f47add9650235d7aad8bf18a8e90ea0899f89) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Group Inbox reminders per browser for ten minutes and avoid repeating reminders for recent items that are still open. Chat approvals remain immediate. On supported devices, a dot on the installed Studio icon signals a new reminder until you return to Studio.
+
+## 0.2.0-alpha.1107
+
+### Patch Changes
+
+- [#1691](https://github.com/rizom-ai/brains/pull/1691) [`660d367`](https://github.com/rizom-ai/brains/commit/660d3672917252cbf5cc65ea9b62e21789648e44) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `brain init` scaffolds projects with TypeScript 7.1 (`typescript ^7.1.2`).
+
+## 0.2.0-alpha.1106
+
+### Patch Changes
+
+- [#1688](https://github.com/rizom-ai/brains/pull/1688) [`1d199f9`](https://github.com/rizom-ai/brains/commit/1d199f9a9c43fde18dba1d131c73028c4e59e9bf) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Brains now need Bun 1.5.0 or later. Every `brain` command stops on an older Bun and names the version it found, and the packages declare `bun >=1.5.0` in `engines`. Packages from `brain package create` typecheck with `bun check`, Bun's built-in type checker: their `check` script is `bun check --no-script --declaration && bun check --no-script --declaration -p tsconfig.test.json`. Their `build` still runs `tsc`, which writes the declarations. To move an existing package over, copy the new `check` script.
+
+## 0.2.0-alpha.1105
+
+No changes in this release.
+
+## 0.2.0-alpha.1104
+
+### Patch Changes
+
+- [#1669](https://github.com/rizom-ai/brains/pull/1669) [`0fa6e9f`](https://github.com/rizom-ai/brains/commit/0fa6e9f87625501b4a8003729147d24684ec9153) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Run on Bun 1.5. The generated standalone and fleet Docker images, the repository toolchain and the rover-pilot build workflow move to Bun 1.5.0, and runtime dependency locks must now be generated with it. A bundled Brain keeps Zod's English validation messages: Bun 1.5's bundler drops the side effect that installs them, which turned every refused value into a bare "Invalid input", so the Brain now installs them itself.
+
+  Studio's link search stays by the cursor: it no longer stays where the line sat before it redrew as the search took focus.
+
+## 0.2.0-alpha.1103
+
+No changes in this release.
+
+## 0.2.0-alpha.1102
+
+No changes in this release.
+
+## 0.2.0-alpha.1101
+
+### Patch Changes
+
+- [#1667](https://github.com/rizom-ai/brains/pull/1667) [`1a838e1`](https://github.com/rizom-ai/brains/commit/1a838e1f5d46e00d2efb637bcddbd361af177ff4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - File sync keeps up while notes are being edited and deleted quickly. Deleting a note while its earlier change was being written to files no longer fails the whole sync pass, and a steady stream of edits no longer shows up as a "did not settle" sync failure: the brain carries on in the next pass instead.
+
+- [#1668](https://github.com/rizom-ai/brains/pull/1668) [`f4a9b47`](https://github.com/rizom-ai/brains/commit/f4a9b47be1210318d25f5c1d46374a3abb8d9ef9) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A new brain starts when its content folder is still empty, including when that folder is its own disk or sits inside another Git project. Startup no longer fails with "not a git repository" or "HEAD" before the folder is first cloned; the brain clones it and carries on.
+
+## 0.2.0-alpha.1100
+
+### Patch Changes
+
+- [#1650](https://github.com/rizom-ai/brains/pull/1650) [`b4161de`](https://github.com/rizom-ai/brains/commit/b4161de98564ec7ca03aeb50da5e0bee66b47838) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An Admin can share any saved content record with one person, not just notes, reference pages, PDFs and EPUBs: refined notes, posts, links, Board cards, opportunities, images and records of new plugins, with no sharing code in the plugin. Private memory such as summaries, decisions, insights, mail and drafts is never shared. Readers find shared items under **Library → Shared with me** instead of Account, each opened read-only and formatted. A Board card or opportunity shows only the fields its type declares for readers. A Public account's Library also lists the brain's published public content by type, read-only. Studio offers **Share** beside an open Board card and on image details, and says when a record's readers will see your changes.
+
+## 0.2.0-alpha.1099
+
+### Patch Changes
+
+- [#1649](https://github.com/rizom-ai/brains/pull/1649) [`caf3cf6`](https://github.com/rizom-ai/brains/commit/caf3cf692a0cf3d7e178331725315fffdcfc286d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - File sync no longer stops for good once more than about a thousand saved changes are waiting to be written to files. Before, the brain kept rewriting the files but could never record them as written, so the backlog never cleared and every pass slowed the brain down.
+
+- [#1661](https://github.com/rizom-ai/brains/pull/1661) [`1a51345`](https://github.com/rizom-ai/brains/commit/1a513452f2631e9cf1087a737c7872d0eb956aca) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `deploy/scripts/provision-server.ts` now waits at most five minutes of real time for a new server to come up, instead of a fixed count of polls that slow responses could stretch. The wait is shared with operator provisioning through `waitForHetzner` in `deploy/scripts/hetzner-api.ts`.
+
+## 0.2.0-alpha.1098
+
+No changes in this release.
+
+## 0.2.0-alpha.1097
+
+### Patch Changes
+
+- [#1648](https://github.com/rizom-ai/brains/pull/1648) [`6bd9a41`](https://github.com/rizom-ai/brains/commit/6bd9a41c10342cdc836bad5dfd3d6e18d34d01dd) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Deploy scripts and operator commands now reach the Cloudflare API through one client, `deploy/scripts/cloudflare-api.ts`, which `brain init` and `brains-ops init` add to generated projects. DNS updates during deploys now have a timeout and refuse redirects, as does setting a zone's SSL mode to strict. A failed Cloudflare request reports the step, the status and Cloudflare's own error messages, and no longer echoes the raw response.
+
+- [#1643](https://github.com/rizom-ai/brains/pull/1643) [`13adda6`](https://github.com/rizom-ai/brains/commit/13adda676a6ffd8d1ff598c84dc939aca544bf01) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Deploy scripts and operator commands now reach the Hetzner API through one client, `deploy/scripts/hetzner-api.ts`, which `brain init` and `brains-ops init` add to generated projects. Every Hetzner request now has a timeout and refuses redirects, including server provisioning and SSH key registration, which had neither. Failure messages name the step and status but never echo the response body.
+
+- [#1645](https://github.com/rizom-ai/brains/pull/1645) [`cb2579e`](https://github.com/rizom-ai/brains/commit/cb2579eb88e4d8dea2c4b4b8624fc73129533554) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Sharing confirmations no longer fail when a record's stored metadata lists the same fields in another order. Studio digests use one shared, key-order-independent `digestJson`.
+
+- [#1616](https://github.com/rizom-ai/brains/pull/1616) [`78f0c01`](https://github.com/rizom-ai/brains/commit/78f0c01c609ff0f21b43a62953bd193cf689937c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Ship an opt-in `verify-origin.ts` check for dedicated origin certificates. Check the TLS listener through verified SSH for every configured hostname, with independently pinned CA and leaf fingerprints, exact names and an expiry margin. This does not issue certificates or activate the check on existing deployments.
+
+## 0.2.0-alpha.1096
+
+### Patch Changes
+
+- [#1638](https://github.com/rizom-ai/brains/pull/1638) [`d0b0767`](https://github.com/rizom-ai/brains/commit/d0b076729ae7f61e36ee3aaf03aeb2b24fcd59de) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio now directs writers to compare conflicting edits in the editor instead of reloading. It explains when to copy unsaved work and when replacing a local draft also dismisses the conflict in the Admin Inbox.
+
+- [#1638](https://github.com/rizom-ai/brains/pull/1638) [`d0b0767`](https://github.com/rizom-ai/brains/commit/d0b076729ae7f61e36ee3aaf03aeb2b24fcd59de) Thanks [@yeehaa123](https://github.com/yeehaa123)! - On a phone turned sideways, Studio Search puts the filters beside the search field and group labels beside the results. More matches fit above the keyboard without shrinking the buttons.
+
+- [#1638](https://github.com/rizom-ai/brains/pull/1638) [`d0b0767`](https://github.com/rizom-ai/brains/commit/d0b076729ae7f61e36ee3aaf03aeb2b24fcd59de) Thanks [@yeehaa123](https://github.com/yeehaa123)! - If an entry changes elsewhere, Studio asks you to reopen it before you publish, queue or retry from the editor. A new confirmation can no longer approve text you haven’t seen.
+
+## 0.2.0-alpha.1095
+
+### Patch Changes
+
+- [#1629](https://github.com/rizom-ai/brains/pull/1629) [`e59b704`](https://github.com/rizom-ai/brains/commit/e59b7046e4024950e7d14067327f4f4451fe7d2d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain character stored as shared or restricted before it became always public is now moved to public at startup, through an ordinary update, and its file is rewritten to match. Before, Studio saves and imports of that record were refused until someone edited the file by hand. The same applies to any entity type with a `fixedVisibility`.
+
+## 0.2.0-alpha.1094
+
+No changes in this release.
+
+## 0.2.0-alpha.1093
+
+No changes in this release.
+
+## 0.2.0-alpha.1092
+
+### Patch Changes
+
+- [#1621](https://github.com/rizom-ai/brains/pull/1621) [`ed7ee81`](https://github.com/rizom-ai/brains/commit/ed7ee818398e72efacefe49f354d81d7b1ce61ed) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Time out each Hetzner request in `verify-host.ts --refresh-firewall` and server provisioning after 10 seconds. A hung provider call now fails the step instead of holding the deploy until the job limit.
+
+## 0.2.0-alpha.1091
+
+### Patch Changes
+
+- [#1619](https://github.com/rizom-ai/brains/pull/1619) [`2fbf281`](https://github.com/rizom-ai/brains/commit/2fbf2812e3e129a298747881047d27c142f980ee) Thanks [@yeehaa123](https://github.com/yeehaa123)! - After you apply a suggestion, Studio Ask confirms what changed in the draft. It no longer tells you to save after the editor has already saved your changes.
+
+## 0.2.0-alpha.1090
+
+No changes in this release.
+
+## 0.2.0-alpha.1089
+
+### Patch Changes
+
+- [#1613](https://github.com/rizom-ai/brains/pull/1613) [`1a95c0d`](https://github.com/rizom-ai/brains/commit/1a95c0d3072d7cca77f851b615420e7ad51d707c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Add `verify-host.ts --check-firewall` for operators who maintain Hetzner firewalls separately. Verify the authenticated server's dedicated firewall and current Cloudflare ranges without changing provider resources. Existing workflows do not switch modes automatically.
+
+- [#1614](https://github.com/rizom-ai/brains/pull/1614) [`81917fc`](https://github.com/rizom-ai/brains/commit/81917fc53590fc0476c14dfdfb6e7b93d81586e3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Run `brain recovery exports` to review pending file writes and deletions against a restored checkout before startup. When exports are pending, `brain recovery approve` requires the current `--reviewed-exports` fingerprint. Review leaves files, Git and pending exports unchanged.
+
+## 0.2.0-alpha.1088
+
+### Patch Changes
+
+- [#1612](https://github.com/rizom-ai/brains/pull/1612) [`ae3ad16`](https://github.com/rizom-ai/brains/commit/ae3ad161556d61bd3167735d69b67736df6e1a47) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Fix passkey setup for invitations delivered through Matrix and other registered channels. Registration checks that the channel is still registered and the delivery address matches the invited identity. Resend older invitations to mixed-case non-email addresses so their delivery receipts preserve the original case.
+
+## 0.2.0-alpha.1087
+
+### Patch Changes
+
+- [#1611](https://github.com/rizom-ai/brains/pull/1611) [`e0a6a45`](https://github.com/rizom-ai/brains/commit/e0a6a45cdc499460e994d69f6a722ceb2b542814) Thanks [@yeehaa123](https://github.com/yeehaa123)! - After a local restore, approving startup no longer restarts queued publications or unfinished invitation emails. Saved publication receipts are recorded without resending. Check the provider before retrying a failed publication or resending an invitation individually.
+
+## 0.2.0-alpha.1086
+
+### Patch Changes
+
+- [#1610](https://github.com/rizom-ai/brains/pull/1610) [`ca09f6b`](https://github.com/rizom-ai/brains/commit/ca09f6b504fa5588eb8d0daf919b0129ef7e27c4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `brain restore` now blocks startup, workers, tools and Git transfers in the new copy. After isolating the original and reconciling access, deletions, deliveries and Git changes, run `brain recovery approve <snapshot-id> --domain <domain> --reconciled` in the restored directory. Approval does not start the brain.
+
+## 0.2.0-alpha.1085
+
+No changes in this release.
+
+## 0.2.0-alpha.1084
+
+### Patch Changes
+
+- [#1607](https://github.com/rizom-ai/brains/pull/1607) [`c1c60bc`](https://github.com/rizom-ai/brains/commit/c1c60bc22b8615add5486534f3c74ec547ad28ee) Thanks [@yeehaa123](https://github.com/yeehaa123)! - On publishing-enabled Brains, create an editable post draft from a saved note. Choose its audience, keep the original intact and return to the source from Studio without adding a link to the article.
+
+## 0.2.0-alpha.1083
+
+### Patch Changes
+
+- [#1604](https://github.com/rizom-ai/brains/pull/1604) [`f6f4f56`](https://github.com/rizom-ai/brains/commit/f6f4f56769204125190504dbff97c5a004db7435) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `brain restore` invalidates old sessions, setup links, Drive app passwords and OAuth tokens before publishing the restored directory. Sign in again after reviewing access, reconnect OAuth clients and create new Drive passwords. Passkeys, accounts and the A2A peer identity are preserved. The original brain and its encrypted backup are not changed.
+
+## 0.2.0-alpha.1082
+
+### Patch Changes
+
+- [#1605](https://github.com/rizom-ai/brains/pull/1605) [`1f17b89`](https://github.com/rizom-ai/brains/commit/1f17b8915c79a253386e1b5e748605dcf6c07117) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Admins can share a note, reference page, PDF or EPUB with an individual reader without changing the reader’s role or the item’s visibility. Readers can open and search those items in **Account → Shared with me**. Readers who already have Chat access can ask about selected items in a separate private conversation when encryption is configured. Revoking access also hides replies and summaries that depended on it.
+
+- [#1606](https://github.com/rizom-ai/brains/pull/1606) [`2af4e0d`](https://github.com/rizom-ai/brains/commit/2af4e0d5a5188059d2148d732477deaf73eda85e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain describes itself more fully to the brains it trusts. Besides its public skills, it derives shared skills from its shared topics, and serves them to trusted peers on a fuller Agent Card (`agent/getAuthenticatedExtendedCard`); everyone else gets the public card. It also asks the peers it approved for their fuller cards and keeps what they show it as runtime state, never in the agent file: `network_ask` uses those skills to pick peers for trusted and admin askers, and the agent network widget lists them for the same people.
+
+## 0.2.0-alpha.1081
+
+No changes in this release.
+
+## 0.2.0-alpha.1080
+
+### Patch Changes
+
+- [#1600](https://github.com/rizom-ai/brains/pull/1600) [`245d428`](https://github.com/rizom-ai/brains/commit/245d428c781d0c63c91b73a27a33b888d3fad417) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Operators can rehearse recovery of a stopped, standard local brain with `brain backup` and `brain restore`. The encrypted point includes five durable databases, local files, configuration and any self-contained Git history. Restore checks the domain, software version, keys and file integrity before publishing a new directory. It never starts the brain. This local drill does not replace off-server backups or change deployment policy.
+
+- [#1601](https://github.com/rizom-ai/brains/pull/1601) [`ff6e05a`](https://github.com/rizom-ai/brains/commit/ff6e05a358759a501a7cce6510e9bcc777f75e22) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Skills can be shared or restricted again. Only the brain character is always public. A skill takes the visibility of the content it describes: shared skills are left off the public dashboard and agent card, and Studio offers the visibility choice for skills once more.
+
+## 0.2.0-alpha.1079
+
+### Patch Changes
+
+- [#1598](https://github.com/rizom-ai/brains/pull/1598) [`5a625dc`](https://github.com/rizom-ai/brains/commit/5a625dcce7fe6b486ce3ccba3c3b43bd1be859eb) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Keep New card beside the assignment filter on wider Studio Boards instead of wrapping the button onto a second line.
+
+## 0.2.0-alpha.1078
+
+### Patch Changes
+
+- [#1585](https://github.com/rizom-ai/brains/pull/1585) [`c53253a`](https://github.com/rizom-ai/brains/commit/c53253a7383761cbee96e4ce7a800897d22090c2) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An admin sets where the brain's notifications go in Studio, under Brain → Notifications: an email address, or a Matrix user when the brain has Matrix. The address set there wins over `notifications.defaultRecipient` until it is removed, and is kept in runtime state, so a restart keeps it. The page also sends a test alert and says when no address is set or nothing can deliver to it. The agent reaches the same page through its workspace tools.
+
+## 0.2.0-alpha.1077
+
+### Patch Changes
+
+- [#1583](https://github.com/rizom-ai/brains/pull/1583) [`566a7c5`](https://github.com/rizom-ai/brains/commit/566a7c5f5b2ffae38b08d9903d3b645e72b3cc7b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The brain character and skills are now always public. They are the brain's public identity: the public dashboard and the agent card are built from them. Studio no longer offers a visibility choice for them, and a write that would store one as shared or restricted is refused. Entity types can pin their visibility with the new `fixedVisibility` setting; Studio's grouping definitions use it to stay shared.
+
+## 0.2.0-alpha.1076
+
+### Patch Changes
+
+- [#1584](https://github.com/rizom-ai/brains/pull/1584) [`499fc1b`](https://github.com/rizom-ai/brains/commit/499fc1ba9d897c356793586666dbf4e0575abbc7) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An edited prompt now applies whatever its visibility. A prompt set to Shared or Restricted used to be ignored without a word: the brain treated it as missing and wrote with its built-in default instead, including when a public visitor's request triggered the writing. Visibility now only decides who may read a prompt's text; the brain always uses the prompt it has.
+
+- [#1587](https://github.com/rizom-ai/brains/pull/1587) [`3f10a30`](https://github.com/rizom-ai/brains/commit/3f10a3024d1f7cf1b24226d0da188e153b81440b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Start new Studio notes at Shared on Team brains. Turn a saved note into an editable Board draft linked to its source, find cards assigned to you and keep the explanation when a teammate's change prevents your move.
+
+## 0.2.0-alpha.1075
+
+No changes in this release.
+
+## 0.2.0-alpha.1074
+
+### Patch Changes
+
+- [#1577](https://github.com/rizom-ai/brains/pull/1577) [`2a72d31`](https://github.com/rizom-ai/brains/commit/2a72d311f541f4614d86b02c11ce9fb907903631) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Let private pilot operators opt into automatic first-use SSH enrollment for a newly created server. Require a creation-time firewall, a five-minute proof and a checked pin-only PR. Existing servers, replacements and ordinary deploys cannot enroll. The pilot provisioning workflow now requires explicit policy configuration; upgrade verifiers before using the new binding method.
+
+## 0.2.0-alpha.1073
+
+### Patch Changes
+
+- [#1562](https://github.com/rizom-ai/brains/pull/1562) [`1fca557`](https://github.com/rizom-ai/brains/commit/1fca5579090aafb8dad7f62910dcad458ee54a6c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Follow-up messages in Discord, Slack and Matrix can now wait in the five-message queue for up to thirty minutes instead of ninety seconds. If a chat platform is unreachable at startup, the brain retries with increasing delays and reports the connection problem in health checks.
+
+## 0.2.0-alpha.1072
+
+### Patch Changes
+
+- [#1559](https://github.com/rizom-ai/brains/pull/1559) [`435e04c`](https://github.com/rizom-ai/brains/commit/435e04cb60356ef9b385f4e06b71d404e0f67861) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The Ask box now offers a new conversation at the question limit, tells visitors when they can ask again after a temporary limit, and explains when the site's budget is spent. When the guest usage record fills up, the site stops offering the box, visitors already using it see that Ask is unavailable instead of “Connection lost,” and the brain's health report explains when space will be freed.
+
+- [#1574](https://github.com/rizom-ai/brains/pull/1574) [`9caa3f5`](https://github.com/rizom-ai/brains/commit/9caa3f5781779a20bd3cab431682dc9eb8ed6a8a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - MCP clients can read the email triage list again. The tool now describes its results correctly, so clients no longer reject the list when they check the response.
+
+## 0.2.0-alpha.1071
+
+No changes in this release.
+
+## 0.2.0-alpha.1070
+
+No changes in this release.
+
+## 0.2.0-alpha.1069
+
+### Patch Changes
+
+- [#1564](https://github.com/rizom-ai/brains/pull/1564) [`3c21835`](https://github.com/rizom-ai/brains/commit/3c2183583b28982c1668883885cfa6923370e9be) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Neovim checks the `brain` version before syncing, reports failed starts and stops trying automatically after repeated failures. Sync and deletion prompts offer No first. If you decline deletions, `brain vault` explains how to restart sync to review them again without running a second copy against the same folder.
+
+## 0.2.0-alpha.1068
+
+### Patch Changes
+
+- [#1560](https://github.com/rizom-ai/brains/pull/1560) [`a3a07d7`](https://github.com/rizom-ai/brains/commit/a3a07d7baa5ee3f26e0f32474e1a90b67cd12ae6) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An email the brain could not hand to triage is now tried again on its own, within seconds at first and at most five minutes apart, instead of waiting for the next email to arrive in a quiet mailbox. After downtime the brain also starts its other background work straight away rather than after the whole backlog of unread mail has been triaged.
+
+## 0.2.0-alpha.1067
+
+### Patch Changes
+
+- [#1543](https://github.com/rizom-ai/brains/pull/1543) [`09dfc66`](https://github.com/rizom-ai/brains/commit/09dfc66a3d460d4b3f63595ba8aa53ad40a44edc) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain now starts even when one stored entity cannot be rewritten without its retired fields. That entity is skipped and named in the log, keeps reading as before, and the rest are rewritten; the brain logs how many were skipped. A failure while bringing stored entities to their current form after startup content is in place is also logged without holding the brain back: its defaults are still created and the site, onboarding and other plugins that wait for startup content start as usual.
+
+## 0.2.0-alpha.1066
+
+### Patch Changes
+
+- [#1550](https://github.com/rizom-ai/brains/pull/1550) [`e3f4ffb`](https://github.com/rizom-ai/brains/commit/e3f4ffb28cf6519f84c0612e46d16377be9c54db) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The A2A endpoint is stricter about what it fetches, holds and reports. A signed request's key set is fetched from public addresses only, with redirects checked again, a time limit and a size limit. A request body over 2 MiB is answered with 413, a public caller over its allowance leaves nothing behind, and the number of tasks held at once is bounded. A turn that ends in an error is now reported as a failed task rather than a completed one, and a public caller is told only that the brain could not answer, not why.
+
+- [#1547](https://github.com/rizom-ai/brains/pull/1547) [`f21ca58`](https://github.com/rizom-ai/brains/commit/f21ca589fe5219ef5e0850f33c6175e955716353) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A note, post, link, project, deck or any other entry whose text opens with a horizontal rule (`---`) is now saved exactly as written, including text that opens with a block of `key: value` lines between two rules. Before, that opening block was read as the entry's frontmatter: it disappeared from the body, turned into stray header fields, could change the entry's status or visibility, and a lone opening rule could make the save fail.
+
+  **Breaking for anyone driving a brain through MCP or the tool API:** a whole file (frontmatter and body) sent as `content` to `system_update`, or as a `text` source to `system_create`, is now stored as body text, its frontmatter included. Send it with the document form instead: the `document` operation on `system_update`, or `source.kind: "document"` on `system_create`.
+
+  This changes what a write means. Every write now says whether it hands in a body or a whole document, and the brain no longer guesses from the text:
+
+  - `system_create` with `source.kind: "text"` and `system_update` with the `content` operation take a body. It is stored under the entry's own header and is never read for frontmatter.
+  - To write a complete markdown document, frontmatter included, use `source.kind: "document"` on `system_create` or the new `document` operation on `system_update`. An assistant or script that sent a full document as `content` or as `text` must switch to these, or its frontmatter is stored as body text. A pasted message is read as a document only when it is selected with `boundaryMode: "frontmatter"`.
+  - Plugin code that writes a complete file passes `contentForm: "document"`: in the options of `createEntity`, `updateEntity` and `upsertEntity`, beside `content` in `entities.create` and `entities.update`, and in a create route's `create` answer. Content written without it is a body. A read with `source: true` returns a whole document, so writing it back needs `contentForm: "document"` too.
+  - Files are always whole documents: directory sync, `brain vault`, the Obsidian and Neovim plugins and every other WebDAV client keep working unchanged, because the brain treats what they save as a document on its side. Studio's editor does the same.
+
+  An entry that states no fields and opens with a rule is stored under an empty header (`---`, `{}`, `---`), so a file synced to disk gains those three lines; an entry with no fields and an ordinary body is still stored with no header at all. In a stored file, a leading block that holds prose, a list or a single value rather than fields, or that no second rule closes, is read as body text instead of as a malformed header.
+
+## 0.2.0-alpha.1065
+
+### Patch Changes
+
+- [#1549](https://github.com/rizom-ai/brains/pull/1549) [`b7713fe`](https://github.com/rizom-ai/brains/commit/b7713feb29e5c935f68da4b3f249eafc071d3f34) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Scheduled publishing no longer loses track of an entry. A publish whose provider throws now lands in Failed, instead of staying queued and publishing unannounced at the next start; what the provider threw goes to the log, not the board. An entry that was sent but could not be marked published is never sent a second time: it is marked published on the next attempt, and a publish whose process stopped mid-send waits in Failed for its owner once that process is known to be gone, so a process starting beside one that is still publishing leaves it alone. An entry set back to draft, or published another way, leaves the queue and is not published when its time comes, and a published entry is never marked failed.
+
+## 0.2.0-alpha.1064
+
+### Patch Changes
+
+- [#1545](https://github.com/rizom-ai/brains/pull/1545) [`510f89f`](https://github.com/rizom-ai/brains/commit/510f89f7c9552d7a6eaba7ea08d30d777d717a25) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The sign-in and passkey setup pages now encode the values they embed, and the path a brain returns you to after signing in or out is always a path on that brain; anything else falls back to the home page. Auth pages are also served with `X-Content-Type-Options: nosniff`.
+
+- [#1565](https://github.com/rizom-ai/brains/pull/1565) [`fe26752`](https://github.com/rizom-ai/brains/commit/fe267520aa91cd58c9c52c692aed36bd878e714b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain set to `plugins.mcp.transport: stdio` now works as a stdio MCP server when a client launches `brain start`. Its stdout carries only MCP messages: the startup banner, the `/setup` URL, the ready lines and every other log line of the supervisor, the migration step, the web process and the worker go to stderr. Requests are answered whenever they are sent, including after the worker has started, where they used to be lost. The brain stops when the client closes its end of the connection.
+
+- [#1554](https://github.com/rizom-ai/brains/pull/1554) [`327d98e`](https://github.com/rizom-ai/brains/commit/327d98e51605929fa2816e26185dad1093b9ad4b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Three ways the content folder could lose or drop your work are closed. Pasting an image URL or a `coverImageUrl` into a file and continuing to type no longer costs you what you saved while the image was being fetched: the image reference is put into the file as it is then, and a URL you took out again is left alone. Image URLs are now fetched as untrusted addresses: HTTPS only, never a loopback or private host, and no larger than an image may be. A full sync no longer deletes entries that never had a file, such as an image or document still waiting for its bytes (or one whose generation failed) and an entry created in Studio or chat a moment before the scan. And an edit you save right after the brain writes the same file is no longer mistaken for the brain's own write and skipped: the brain recognizes its own write by its content, so anything else in the file is imported.
+
+## 0.2.0-alpha.1063
+
+No changes in this release.
+
+## 0.2.0-alpha.1062
+
+### Patch Changes
+
+- [#1561](https://github.com/rizom-ai/brains/pull/1561) [`700dc7d`](https://github.com/rizom-ai/brains/commit/700dc7da1c657cbb8e4aa9efd7c40d635b81cd6c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A series keeps what its owner wrote in it. A series body that is not just the generated description section (free prose, an introduction under the title, or an extra section) is now saved as written instead of being replaced by an empty body, and the series projection no longer replaces it with a freshly generated description. Renaming a series by moving all of its members to a new series name now carries the old series' body, cover image and visibility over to the new series before the old one is removed, instead of deleting them and generating a new description.
+
+## 0.2.0-alpha.1061
+
+### Patch Changes
+
+- [#1558](https://github.com/rizom-ai/brains/pull/1558) [`5cc8283`](https://github.com/rizom-ai/brains/commit/5cc8283f646a4898a8c19b895a20e2f4474aeab5) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain deployed from a GitHub repository whose owner or name has capitals (such as `MyOrg/Brain`) now deploys. The image was pushed to GHCR under its lowercase name, but the deploy asked for the capitalized one, which GHCR refuses. The scaffolded deploy config and the fleet's image scripts now always name the image in lowercase; existing projects pick this up by running `brain init <dir> --deploy --regen`.
+
+  `brain pin` now pins the version of the CLI you ran it with. The published CLI looked its version up at a path that existed only on the machine that built it, so it wrote `"@rizom/brain": "0.1.0"` and the install that followed failed.
+
+## 0.2.0-alpha.1060
+
+### Patch Changes
+
+- [#1556](https://github.com/rizom-ai/brains/pull/1556) [`7446283`](https://github.com/rizom-ai/brains/commit/7446283604d68949ed18624a16e83eb2176b7295) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Refining notes no longer loses an edit made while the refinement runs. A note changed after the refinement read it is kept beside the new refined note, and the job reports it by name instead of deleting it; unchanged notes are removed as before.
+
+- [#1552](https://github.com/rizom-ai/brains/pull/1552) [`bb7d400`](https://github.com/rizom-ai/brains/commit/bb7d400dfc394585e9c451c7132b40a5282a003d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A file uploaded to a chat is now handed back by the brain only as what it was accepted as. A text upload is recorded as text whatever type came with it, and opens in the browser as plain text; images, PDFs and MP4s open as before; any other recorded type is offered as a download instead of being shown. Upload and site image responses also tell the browser not to guess a type, and an SVG image opened by its address no longer runs scripts.
+
+## 0.2.0-alpha.1059
+
+### Patch Changes
+
+- [#1548](https://github.com/rizom-ai/brains/pull/1548) [`a10cc3e`](https://github.com/rizom-ai/brains/commit/a10cc3e93418eaf798c460403430ceea8f13c5cc) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `brain start` no longer advises deleting the data directory after a database error. It keeps the error, says the data directory was left untouched, and gives safe next steps: check that it is writable and has free space, copy it before trying anything else, and report the error if it persists. When a missing model key or model stops the brain before its migrations, the closing line says no migration ran, not that migrations failed. A malformed `brain.yaml` is reported as a normal failure that names the file and the place of the error.
+
+- [#1546](https://github.com/rizom-ai/brains/pull/1546) [`f49de15`](https://github.com/rizom-ai/brains/commit/f49de153c8b1f9424b2da156939a114c9a97d18e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The job queue no longer grows without bound: finished jobs are deleted a week after they complete, and failed ones after thirty days (failed embedding jobs stay, because the index status reads them). A brain that was suspended or paused for longer than a job lease no longer runs the job it was in the middle of a second time and then restarts itself. After a rollback, or after a plugin is removed, the jobs only the newer version or the removed plugin could run no longer swallow new requests for the same work, and no longer make the pre-deploy backup refuse every later deploy as "not idle"; the backup names them and carries on.
+
+## 0.2.0-alpha.1058
+
+### Patch Changes
+
+- [#1544](https://github.com/rizom-ai/brains/pull/1544) [`a918746`](https://github.com/rizom-ai/brains/commit/a9187465b56a3eb6ad7028d3e2d73dd613b099a6) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A draft paperstage plays on the preview site again. Its page named no embed as `null`, which the player refused, so every draft showed "This paperstage could not be shown."
+
+- [#1542](https://github.com/rizom-ai/brains/pull/1542) [`1bbfe78`](https://github.com/rizom-ai/brains/commit/1bbfe7852ee4d3d3b847453387a2695fdaf594bf) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Turn on notifications in Studio Account for new Inbox items (Admins) and your own Chat approval requests. Notifications hide the details and open Studio for review. Notifications are opt-in per browser, survive session expiry, and stop on sign-out or revocation. They require a supported browser and deployment encryption key.
+
+## 0.2.0-alpha.1057
+
+No changes in this release.
+
+## 0.2.0-alpha.1056
+
+### Patch Changes
+
+- [#1540](https://github.com/rizom-ai/brains/pull/1540) [`98f3cf5`](https://github.com/rizom-ai/brains/commit/98f3cf5a645f1440da6a8852fc8cf02472ca0a4a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Paperstage 0.18.0: the `blueprint` stage replaces `cyanotype`. A drafting sheet in blueprint blue with a faint grid: pictures are drawn as white lines with their shapes left solid blue, so a nearer layer hides what stands behind it, and words sit in white-ruled title blocks. A picture marked `lit` is picked out in the stage's accent, drawn in amber on a blueprint. A paperstage that still names `cyanotype` plays on paper.
+
+- [#1539](https://github.com/rizom-ai/brains/pull/1539) [`7987814`](https://github.com/rizom-ai/brains/commit/7987814bcf8b8e9be6c3e751135ca97c7513cdc8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Allow a public deployment repository to verify a private server enrollment against a reviewed digest, without publishing the provider identity. Keep the independent fingerprint and current-main connection checks.
+
+## 0.2.0-alpha.1055
+
+### Patch Changes
+
+- [`0037849`](https://github.com/rizom-ai/brains/commit/00378494c46a5f92b2f878a20e65a186cde43b50) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The agent now refuses unauthorized public write requests without searching for related records first. Public searches and explicitly available public actions remain available.
+
+## 0.2.0-alpha.1054
+
+No changes in this release.
+
+## 0.2.0-alpha.1053
+
+### Patch Changes
+
+- [#1535](https://github.com/rizom-ai/brains/pull/1535) [`0f8094a`](https://github.com/rizom-ai/brains/commit/0f8094a989821504cbb775a748d419cf5c31083f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio opens unambiguous inline citations at their source card destinations and keeps manual invitation links available to copy after creation. Published posts show the supplied author. New professional and team Brains keep optional examples outside first-boot content.
+
+## 0.2.0-alpha.1052
+
+No changes in this release.
+
+## 0.2.0-alpha.1051
+
+### Patch Changes
+
+- [#1533](https://github.com/rizom-ai/brains/pull/1533) [`b72d435`](https://github.com/rizom-ai/brains/commit/b72d43582574311d41c3adc117aedd8dcdf70193) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Install Studio from a supported browser and launch it in its own window. Studio still needs a connection. Its offline page offers a retry without storing authenticated pages, conversations, or edits.
+
+- [#1532](https://github.com/rizom-ai/brains/pull/1532) [`d3e2735`](https://github.com/rizom-ai/brains/commit/d3e2735cac478f03b15d90e16902bafcf6b83391) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Require an enrolled server identity for unattended deployments, backup, watchdog and stress checks. Server creation moves to a separate, explicitly confirmed workflow. Before adopting the new deployment files, configure HCLOUD_PROJECT, review the operator-owned host pins and migrate customized hooks and maintenance workflows. An unenrolled target fails closed.
+
+## 0.2.0-alpha.1050
+
+No changes in this release.
+
+## 0.2.0-alpha.1049
+
+### Patch Changes
+
+- [`042c56d`](https://github.com/rizom-ai/brains/commit/042c56d3e89a9788194f1cbb917b003532293b0c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Agents now check and disconnect LinkedIn connections by name, move Board, Agenda and Publishing entries through `system_transition`, and read spending details in `system_capacity`. The old agent routes for these operations are removed. Direct MCP, CLI and Studio keep their contracts. Agent guidance distinguishes a requested background site build from a finished build, respects explicit note requests even when the text describes a decision, and explains when Board actions need only the card list.
+
+  Service authors can contribute bound operations with `connections`, `transition` and `capacityDetail`, or publish a shared read or action contract with `defineAgentCapability`. New service starters use `defineRead`. Look up contribution requirements with `brain package api capabilities`.
+
+  Use `TestBrain.read()` and `TestBrain.action()` for typed calls, including approval and rejection of action proposals. `TestBrain.operations()` lists visible operations, permissions, confirmation policies and agent routes. Inspect shared contributions with `agentCapabilities()` and exercise agent tools with `agentTools()` and `agentTool()`.
+
+- [`042c56d`](https://github.com/rizom-ai/brains/commit/042c56d3e89a9788194f1cbb917b003532293b0c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Service plugins can bind aggregate reads to `system_analytics` with `analytics.report()` from `@rizom/brain/services`, keeping individual tools for direct MCP. Paperstage's two Admin counts remain dedicated agent tools by default.
+
+  Tool descriptions list only permitted actions and reports. Strict models now select one action's input shape for an entire batch, preventing mixed-action requests. Existing action handlers, confirmations and direct MCP inputs are unchanged.
+
+## 0.2.0-alpha.1048
+
+No changes in this release.
+
+## 0.2.0-alpha.1047
+
+### Patch Changes
+
+- [#1527](https://github.com/rizom-ai/brains/pull/1527) [`5989bc9`](https://github.com/rizom-ai/brains/commit/5989bc94c422c0990e06a233460700ee3e191c99) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Help readers check access, hand over decisions, recover a Brain and verify publication. Include section search data on the docs directory and guide band, and avoid implying every Brain supports every guide.
+
+## 0.2.0-alpha.1046
+
+No changes in this release.
+
+## 0.2.0-alpha.1045
+
+### Patch Changes
+
+- [#1498](https://github.com/rizom-ai/brains/pull/1498) [`575c93c`](https://github.com/rizom-ai/brains/commit/575c93c0aa8118142e689b20492df7762e285e78) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Adds pamphlets: arguments for the public on one to four A4 pages in the brain's own theme, made from your text or from a post or note without changing the original. The text's marks become the design: section labels, numbered cards, dark blocks, columns, highlight and artwork fields, a large statement, a quote with its byline and page titles, under a masthead with the title and subtitle and a numbered footer. Colors, typefaces and drawings come from the brain's theme: a theme that states its wordmark, mark and pictograms as image roles (`--brand-wordmark`, `--brand-mark`, `--brand-glyph-<name>`) signs the masthead and marks cards with them. The app theme contract gains highlight and artwork colors, derived from the accent unless a theme names its own. Text without marks of its own, such as a post, is laid out by the brain first, keeping every word. Making a pamphlet fits it to exactly its pages, the stated count or the one nearest its text. The layout picks the largest type that fills them; when no type size does, the brain edits the pamphlet's own text shorter or longer by the number of words the layout asks for, up to three times. The media renderer no longer fails to start Chrome for a render that begins just after another finished.
+
+## 0.2.0-alpha.1044
+
+### Patch Changes
+
+- [#1523](https://github.com/rizom-ai/brains/pull/1523) [`9ffaed7`](https://github.com/rizom-ai/brains/commit/9ffaed71bdeed11ed8561714aa939d8a6f7b9c25) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Allow admins to connect an approved empty private GitHub repository in Studio, with explicit consent to sync restricted files, encrypted credentials and destination checks before transfers. Deployment-managed Git retains precedence.
+
+## 0.2.0-alpha.1043
+
+No changes in this release.
+
+## 0.2.0-alpha.1042
+
+### Patch Changes
+
+- [#1524](https://github.com/rizom-ai/brains/pull/1524) [`49c75db`](https://github.com/rizom-ai/brains/commit/49c75db9fc32c9fe1303ae6c15408b70108dc6ea) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Bluesky posts go out with a video. A social post for Bluesky that names a `videoId` is uploaded through Bluesky's video service as the account, processed, and posted with the video embedded: the post's title as alt text, the video's frame size as its aspect ratio, and its links still clickable, without a link card. Bluesky takes videos of up to 300 MB and 10 minutes; a longer or larger one fails the publish before anything is sent. Videos can now be kept as MOV or WebM as well as MP4; LinkedIn still takes MP4 only and refuses the others with that reason.
+
+## 0.2.0-alpha.1041
+
+### Patch Changes
+
+- [#1520](https://github.com/rizom-ai/brains/pull/1520) [`50ff3f6`](https://github.com/rizom-ai/brains/commit/50ff3f67f71bfcbfb4059882b1e3542b9c244570) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The owner's agent reads Paperstage's drawn pieces with `paperstage-drawn-pieces_list`, and puts one on a shelf (asking first), hides or shows it with `paperstage-drawn-pieces_act`, the same actions as Studio's Drawn pieces page.
+
+## 0.2.0-alpha.1040
+
+### Patch Changes
+
+- [#1519](https://github.com/rizom-ai/brains/pull/1519) [`8a7f39d`](https://github.com/rizom-ai/brains/commit/8a7f39d0919ab082ad1e31cbb7a939871bdbacb6) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The agent reads Memory, the decisions and insights the brain picked up from its channels, with `conversation-memory_list`: the same filters, search and opened entry as Studio's page, for trusted members and up.
+
+- [#1518](https://github.com/rizom-ai/brains/pull/1518) [`032f712`](https://github.com/rizom-ai/brains/commit/032f71294ffe25783ed1836a98c3b9bbf8d98962) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The owner's agent reads Paperstage's use counts with `paperstage-use_counts` and the paid waitlist's counts with `paperstage-waitlist_counts`, the same counts as Studio's pages and never an address.
+
+## 0.2.0-alpha.1039
+
+### Patch Changes
+
+- [#1517](https://github.com/rizom-ai/brains/pull/1517) [`8944ae4`](https://github.com/rizom-ai/brains/commit/8944ae4cff0d98f83fd2b798e520224d1dbbc292) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The Anchor's agent reads whether the brain can publish to LinkedIn with `linkedin-publishing_status`, and disconnects it with `linkedin-publishing_act` after asking, the same action as Studio's LinkedIn page.
+
+## 0.2.0-alpha.1038
+
+### Patch Changes
+
+- [#1516](https://github.com/rizom-ai/brains/pull/1516) [`5007e0e`](https://github.com/rizom-ai/brains/commit/5007e0ef8add822920ee461fc43d3f79f68caf32) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The Anchor can ask their agent about the LinkedIn import: `linkedin-import_status` reads the connection and what an import would fill, and `linkedin-import_act` imports, asking first, or disconnects, the same actions as Studio's LinkedIn page.
+
+- [#1521](https://github.com/rizom-ai/brains/pull/1521) [`ad1c551`](https://github.com/rizom-ai/brains/commit/ad1c5515f903a8d44f396cc26cb145366f40caed) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Social posts publish to more than LinkedIn: each platform is a module behind one contract (its config, limits, template, post URL and publisher), and Bluesky is the second. Configure platforms under `social-media.platforms`, a section each; the old `social-media.linkedin` section is no longer read, so move it to `social-media.platforms.linkedin`. A Bluesky post is up to 300 characters, sent as the configured account with an app password (`identifier`, `appPassword: ${ATPROTO_APP_PASSWORD}`), with clickable links and a card for the first one. A post for a platform without a section fails its publish and says where to add it.
+
+## 0.2.0-alpha.1037
+
+### Patch Changes
+
+- [#1515](https://github.com/rizom-ai/brains/pull/1515) [`879faf0`](https://github.com/rizom-ai/brains/commit/879faf05ec6c83122adce386bc87da96f5a4b80a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The agent reads Administration with `admin_people`, `admin_invitations`, `admin_peers` and `admin_audit`, and changes access with `admin_act`: roles, suspension, deletion, passkeys, sessions, channel identities, peer links and invitations, each asking first as Studio does. Actions that hand back a setup link stay in Studio.
+
+## 0.2.0-alpha.1036
+
+### Patch Changes
+
+- [#1514](https://github.com/rizom-ai/brains/pull/1514) [`545c13b`](https://github.com/rizom-ai/brains/commit/545c13b055493d1e1f0561b95d071e0d4195a5ed) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A person's agent reads their Matrix account with `matrix-server_account` and approves or declines a new device or unlinks an account with `matrix-server_act`, the same actions as Studio's Matrix page. The recovery key and linking stay in Studio.
+
+## 0.2.0-alpha.1035
+
+### Patch Changes
+
+- [#1513](https://github.com/rizom-ai/brains/pull/1513) [`f0e6f9a`](https://github.com/rizom-ai/brains/commit/f0e6f9a00e2b21eab0a0a38970636616597b3aba) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The owner can ask the agent about the brain's budget for guest AI and change it: `public-spend_status` reads it, and `public-spend_act` sets it after asking, the same action as Studio's Spending form.
+
+## 0.2.0-alpha.1034
+
+### Patch Changes
+
+- [#1511](https://github.com/rizom-ai/brains/pull/1511) [`c0f1b46`](https://github.com/rizom-ai/brains/commit/c0f1b46e7012e83312fe6f2ebbe71a213ebcde1a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The agent works Publishing through `content-pipeline_list` and `content-pipeline_act`, the same declared actions as Studio's Publishing: queue, remove, retry, reorder, schedule, unschedule and publish, which asks first. `publishing_manage` is gone. Trusted callers who may publish a type can now queue and publish it from chat, as they could in Studio.
+
+- [#1509](https://github.com/rizom-ai/brains/pull/1509) [`839a331`](https://github.com/rizom-ai/brains/commit/839a331a83a128824b040c241bdbd0d20dd2179f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The agent builds the site with `site-builder_act`, actions `build-preview` and `build-production`, the same actions as Studio's Build preview and Build production; production asks first. `site-builder_build-site`, the `brain build` command and the CLI's `--preview` flag are gone.
+
+## 0.2.0-alpha.1033
+
+### Patch Changes
+
+- [#1507](https://github.com/rizom-ai/brains/pull/1507) [`4d82f36`](https://github.com/rizom-ai/brains/commit/4d82f36989563179516bc2052273b3e19e9f2d61) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Directory sync's agent tools are `directory-sync_act` (sync), `directory-sync_status` and `directory-sync_history`, which replace `directory_sync`. Studio's Sync now runs the same action. The `brain sync` command is gone: sync from Studio or ask the agent.
+
+## 0.2.0-alpha.1032
+
+No changes in this release.
+
+## 0.2.0-alpha.1031
+
+### Patch Changes
+
+- [#1504](https://github.com/rizom-ai/brains/pull/1504) [`662d4bc`](https://github.com/rizom-ai/brains/commit/662d4bcd157cd7903d0dd6b01e1ef85ab7836131) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The agent reads the opportunity agenda with `opportunity-agenda_list` and moves records with `opportunity-agenda_act`: go for it, draft, submit, back, won, lost, pass, done and decide-by, several records on one confirmation.
+
+## 0.2.0-alpha.1030
+
+### Patch Changes
+
+- [#1502](https://github.com/rizom-ai/brains/pull/1502) [`f539096`](https://github.com/rizom-ai/brains/commit/f5390960e41e8c5d8f7114f0dbab2c0b1fd9e844) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The agent reads the Board with `action-board_list` and adds, moves and notes cards with `action-board_act`, one confirmation for a batch. A declared action can name the lifecycle it is a step of; a step a card's state does not allow is refused before anything runs.
+
+## 0.2.0-alpha.1029
+
+### Patch Changes
+
+- [#1499](https://github.com/rizom-ai/brains/pull/1499) [`63dbceb`](https://github.com/rizom-ai/brains/commit/63dbceb4fda8c597d4e21fdbc719fb93585087a5) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A `<package id>_act` confirmation asks in the items' own words: one prepared item by its summary, such as `Dismiss "Taeke"?`, and several as "2 items, each as listed?" above their lines, instead of by the action's name.
+
+## 0.2.0-alpha.1028
+
+### Patch Changes
+
+- [#1495](https://github.com/rizom-ai/brains/pull/1495) [`39930d0`](https://github.com/rizom-ai/brains/commit/39930d0555572a99774ca141f12c38eeb7017ff0) Thanks [@yeehaa123](https://github.com/yeehaa123)! - On phones, Studio now shows a section's pages on the first tap instead of opening the first page. Single destinations still open directly. Tabs have equal touch targets, and the picker groups destinations and marks the current page. On desktop, you can fold a sidebar list without leaving the page.
+
+## 0.2.0-alpha.1027
+
+### Patch Changes
+
+- [#1497](https://github.com/rizom-ai/brains/pull/1497) [`ffbd257`](https://github.com/rizom-ai/brains/commit/ffbd257b0e855081988ba64c3a915c898a3f5e3b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `@rizom/brain/services` exports `defineAction`, `workspaceActionOf` and `ActionDefinition`. A service declares what the brain's agent can do to its work, one item at a time, and binds it in the `operations` slot beside its reads. Its actions together are the agent's tool `<package id>_act`: one action on up to 50 items, with one confirmation for the batch, offering each caller only the actions their permission allows. A Studio page offers the same action with `workspaceActionOf`. A workspace action's `execute` now learns `confirmed`, and a `conditional` prepared confirmation runs without a token when none is brought, with `confirmed` false, instead of reading the action's input.
+
+- [#1497](https://github.com/rizom-ai/brains/pull/1497) [`ffbd257`](https://github.com/rizom-ai/brains/commit/ffbd257b0e855081988ba64c3a915c898a3f5e3b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The brain's agent acts on Inbox items with its own tool, `unified-inbox_act`: one of an item's actions, as `unified-inbox_list` lists them, on up to 50 items with one confirmation for the batch. An item that changed since it was confirmed is skipped, and one that fails does not stop the rest. The Inbox no longer appears in `workspace_read` or `workspace_run`.
+
+## 0.2.0-alpha.1026
+
+No changes in this release.
+
+## 0.2.0-alpha.1025
+
+### Patch Changes
+
+- [#1492](https://github.com/rizom-ai/brains/pull/1492) [`9a4cf97`](https://github.com/rizom-ai/brains/commit/9a4cf975e02b17552ba50e7b097e7cbcefdd748d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Distinguish joining a Brain from administering it. Walk through a first note, explain its audience and help operators choose a recipe before installation.
+
+## 0.2.0-alpha.1024
+
+### Patch Changes
+
+- [#1491](https://github.com/rizom-ai/brains/pull/1491) [`9b9302f`](https://github.com/rizom-ai/brains/commit/9b9302f552afc2f80387ec3e162d425e4d287b54) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Manage AI providers only in Studio’s Models workspace and search models across connected providers. New web scaffolds discover supported model families from provider catalogs. Existing exact `ownerModels` lists remain restrictive unless the operator opts into discovery.
+
+- [#1490](https://github.com/rizom-ai/brains/pull/1490) [`e630b34`](https://github.com/rizom-ai/brains/commit/e630b34e81123bca800efdc2ba8f1e6fd4127995) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A completed assistant turn now records which tools it called, in order, and whether each answered, with a refused or failed call's error code, beside what its reads retrieved. Arguments and results are never recorded.
+
+## 0.2.0-alpha.1023
+
+### Patch Changes
+
+- [#1489](https://github.com/rizom-ai/brains/pull/1489) [`46eec78`](https://github.com/rizom-ai/brains/commit/46eec78f15d95e670f33b5970236c292dc768b50) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Choose models by task and connect providers without leaving Studio’s Models page. Review data sharing and search rebuilds before saving. Supervised Brains with `ownerModels.allowRestart` can apply saved changes by restarting web and worker together.
+
+## 0.2.0-alpha.1022
+
+### Patch Changes
+
+- [#1482](https://github.com/rizom-ai/brains/pull/1482) [`d63a55a`](https://github.com/rizom-ai/brains/commit/d63a55ab5a003e1a53b6228d1f9033dbd71078b1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The brain's agent reads the Inbox with its own tool, `unified-inbox_list`: the open and high-urgency counts per source and a page of items, each with its source and item ids and the actions its source offers, never an item's original text. Asked for the Inbox, the agent no longer has to find it among the Studio workspaces first.
+
+  A tool called over MCP or by the brain's agent now parses its input once: a transform in a tool's input schema no longer runs twice.
+
+- [#1488](https://github.com/rizom-ai/brains/pull/1488) [`dbd6fd0`](https://github.com/rizom-ai/brains/commit/dbd6fd09885ae5958c2a98ea6d0e1cd37dda4cf4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `@rizom/brain/services` exports `defineRead` and `ReadDefinition`. A service declares what the brain's agent can read about its work, binds it in the new `operations` slot, and the agent is offered it as the tool `<package id>_<name>` at the read's permission, run as the caller.
+
+## 0.2.0-alpha.1021
+
+### Patch Changes
+
+- [#1486](https://github.com/rizom-ai/brains/pull/1486) [`3987c2c`](https://github.com/rizom-ai/brains/commit/3987c2c7143f1f9190dd14085ef73e2675d47918) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Connect AI providers in Studio and select operator-approved models for the next full restart. Model changes are shared by the web process and its workers. Embedding changes require explicit confirmation and show search indexing progress.
+
+## 0.2.0-alpha.1020
+
+No changes in this release.
+
+## 0.2.0-alpha.1019
+
+### Patch Changes
+
+- [#1483](https://github.com/rizom-ai/brains/pull/1483) [`69f451a`](https://github.com/rizom-ai/brains/commit/69f451abdf85faa4e62784b3d98be576de990dee) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Choose Lettermint, Resend or an operator-approved SMTP relay for outgoing email in Studio. Test authentication without sending mail. Existing deployments retain control of their senders and explicitly select any new provider options.
+
+## 0.2.0-alpha.1018
+
+No changes in this release.
+
+## 0.2.0-alpha.1017
+
+No changes in this release.
+
+## 0.2.0-alpha.1016
+
+No changes in this release.
+
+## 0.2.0-alpha.1015
+
+### Patch Changes
+
+- [#1475](https://github.com/rizom-ai/brains/pull/1475) [`18e42a5`](https://github.com/rizom-ai/brains/commit/18e42a5406e36cd1b270733a2457f54552b0a187) Thanks [@yeehaa123](https://github.com/yeehaa123)! - When the brain's agent reads the Inbox with `workspace_read`, the entries leave out their follow-ups. Each follow-up opens a Studio page the agent cannot use, and together they were over half of each entry. Studio shows them as before.
+
+## 0.2.0-alpha.1014
+
+No changes in this release.
+
+## 0.2.0-alpha.1013
+
+### Patch Changes
+
+- [#1472](https://github.com/rizom-ai/brains/pull/1472) [`a1107a0`](https://github.com/rizom-ai/brains/commit/a1107a0b7fbb1ff9f70f9c654732113c8a589f16) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Let admins enable and pause delegated topic discovery, public FAQ capture and shared space memory in Studio. Both scheduling and job execution respect the saved setting without uninstalling capabilities or changing access to content.
+
+## 0.2.0-alpha.1012
+
+### Patch Changes
+
+- [#1469](https://github.com/rizom-ai/brains/pull/1469) [`c375c00`](https://github.com/rizom-ai/brains/commit/c375c006135f3d1e87b65e7f3334de9b4721d415) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Let admins manage delegated Slack Socket Mode, Matrix bots, outgoing Resend mail, Buttondown or Resend newsletter delivery and publishing schedules in Studio. Pause and resume approved connections, including Discord, without removing their credentials. Existing deployments retain control unless explicitly delegated.
+
+- [#1465](https://github.com/rizom-ai/brains/pull/1465) [`90ac773`](https://github.com/rizom-ai/brains/commit/90ac773dcc8410a0096cafa6d6e1d76b4fa301b8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Serve webfonts from the brain's own site. Every site build writes the fonts the default theme and Paperstage's stages set (Barlow, Fraunces, JetBrains Mono, IBM Plex Sans and Mono, and each stage's families) under `/fonts`, with their licenses, so a visitor's browser asks no font host. A Paperstage page loads its stage's typefaces from the site and preloads the ones its first screen sets.
+
+## 0.2.0-alpha.1011
+
+### Patch Changes
+
+- [#1434](https://github.com/rizom-ai/brains/pull/1434) [`e98aa6c`](https://github.com/rizom-ai/brains/commit/e98aa6c6724196355561fb802abb6d4419844c7a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Let themes that embed their fonts opt out of remote console font links. Studio can take its mark, selection and writing surface styles from the configured theme. Studio keeps new text typed during a save, makes Markdown easier to find and returns focus when the Details sheet closes. Improve list semantics in the docs index and guide navigation. Fingerprint the final stylesheet and site-provided scripts and styles so returning readers load the assets that match the page.
+
+  Accept spaces within source IDs in references and shared copies, preserving the author's exact ID instead of requiring a slug.
+
+## 0.2.0-alpha.1010
+
+No changes in this release.
+
+## 0.2.0-alpha.1009
+
+### Patch Changes
+
+- [#1463](https://github.com/rizom-ai/brains/pull/1463) [`04ff979`](https://github.com/rizom-ai/brains/commit/04ff979c91c7d27c02f775d86623f58515f59264) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Let admins connect and manage an encrypted shared Discord bot under Studio → Brain → Connections when the operator delegates it. New web-enabled scaffolds opt in. Existing deployment credentials remain authoritative. Changes to the Studio connection do not require a restart or interrupt Slack and Matrix.
+
+## 0.2.0-alpha.1008
+
+### Patch Changes
+
+- [#1458](https://github.com/rizom-ai/brains/pull/1458) [`20b893f`](https://github.com/rizom-ai/brains/commit/20b893fd666291b53a26736d1e5fe53ee6e909f8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - When the brain's agent asks `workspace_read` or `workspace_run` for a workspace that does not exist, such as "Inbox" instead of `unified-inbox:inbox`, the error names the workspaces the caller may open, so the agent reads the one it meant instead of giving up.
+
+## 0.2.0-alpha.1007
+
+### Patch Changes
+
+- [#1448](https://github.com/rizom-ai/brains/pull/1448) [`19f6a9b`](https://github.com/rizom-ai/brains/commit/19f6a9ba14d0b5a8d494895bf3dc74e766affa00) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The brain's agent adds and moves Board cards through the Board's own actions, and `action_item_create` and `action_item_update` are removed. The Board's New card takes a due date, picked with a new `date` form control. A card the agent adds in a conversation records that conversation as its origin, and the Board tells the agent which member its caller is, so a card can be assigned to them.
+
+  `workspace_read` and `workspace_run` serve every caller at the level the brain gives them, as other tools do: a chat speaker with no linked account and a local MCP stdio client included. An action records such a caller as its doer. `OperatorCaller` gains `ref`, the caller as the brain knows them.
+
+  `workspace_run` runs a single item of an action that Studio runs in one click straight away, as Studio does; a batch, or an action that confirms in Studio, still asks first. When a system tool refuses an action its policy never allows, it points to the workspace tools, and the agent's instructions name them.
+
+  Eval criteria can name a list item in a tool argument by its index, such as `inputs.0.dueDate`.
+
+- [#1441](https://github.com/rizom-ai/brains/pull/1441) [`4a62935`](https://github.com/rizom-ai/brains/commit/4a62935eba7ed928430c257af9c6d7c524f8e617) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The brain's agent reads and works Studio workspaces in chat through two new tools. `workspace_read` lists the workspaces the person may open and returns one workspace's data, its filters and the actions they may run. `workspace_run` runs one action on up to 50 items with a single confirmation that lists every item. Runs go through the workspace's own actions, so its permissions, lifecycle steps and confirmations hold as they do in Studio. An item whose prepared confirmation changed since it was confirmed is skipped, and one that fails does not stop the rest.
+
+  A workspace action can be kept from the agent with `agent: false`. The actions whose result is a credential are kept from it: the Matrix recovery key, passkey and invitation setup links, and Matrix account linking. A workspace loader is told `reading: "agent"` when the agent reads it. The Inbox then leaves out an item's original text, and Memory records no visit.
+
+  A confirmed tool run now receives whether its caller is the anchor, as the request that asked for it did.
+
+  An Inbox action its source confirms no longer runs from a request that leaves out its confirmation: it runs only through the prepared confirmation.
+
+- [#1447](https://github.com/rizom-ai/brains/pull/1447) [`18764ad`](https://github.com/rizom-ai/brains/commit/18764ad55fff51970c98032be511f89c78227bb2) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Workspaces belong to the brain now, not to Studio. Every brain keeps its workspaces and offers `workspace_read` and `workspace_run`, so a brain without Studio, such as a core-only one, reads and works its Inbox and other workspaces in chat too. Studio, when installed, draws the same workspaces at their URLs.
+
+  `inbox_list` is removed. The agent reads the Inbox with `workspace_read` instead.
+
+  A plugin's workspace registration answers its Studio URL only when Studio is installed. The `studio:register-workspace` and `studio:unregister-workspace` bus contracts are removed: a plugin registers through `context.studio`, and Studio reads the brain's workspace registry.
+
+## 0.2.0-alpha.1006
+
+### Patch Changes
+
+- [#1455](https://github.com/rizom-ai/brains/pull/1455) [`8bb4781`](https://github.com/rizom-ai/brains/commit/8bb4781a2fa446651c2febb7065a431cb7e2ac9b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Flush pending Markdown exports on graceful shutdown and let people choose note visibility on Studio Home. New instances pin the CLI version. Global installs can build the starter site without a local Tailwind install, Studio links to the local site and preview during development, and the professional homepage no longer needs a call to action. Background actions that report acceptance no longer claim the work is complete.
+
+## 0.2.0-alpha.1005
+
+### Patch Changes
+
+- [#1452](https://github.com/rizom-ai/brains/pull/1452) [`841b5b3`](https://github.com/rizom-ai/brains/commit/841b5b384dc7c0d8e66898d3ed51060bc9235292) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Add `system_capacity` (`brain capacity`, admin only): every limit the brain runs under in one list, each with its configured value, current use where known, and where to change it. It covers worker and per-type job slots, the HTTP host, each form's admission policy with this window's use, and the public-spend budget with this month's charge. Plugins report their limits over the new `capacityReportContract`.
+
+- [#1453](https://github.com/rizom-ai/brains/pull/1453) [`4a30f40`](https://github.com/rizom-ai/brains/commit/4a30f40e7a3ace0af2d7b2a7bc0a1a9e6d948ca4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio shows the capacity report under Brain → Capacity, for admins only: every limit with its setting, how much is in use, and where to change it, with a warning when a plugin did not report. Plugins can read the report through `capacity()` on their runtime.
+
+## 0.2.0-alpha.1004
+
+### Patch Changes
+
+- [#1438](https://github.com/rizom-ai/brains/pull/1438) [`c10e3b5`](https://github.com/rizom-ai/brains/commit/c10e3b57b4c195c067ad8988cf9534a93d9f6d83) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Let the brain own its edge caching. With `http.edgeCacheSeconds`, production site pages tell a CDN how long to keep them (`CDN-Cache-Control`) while browsers keep them a minute; a route's own response never carries it, so form and sign-in pages stay uncached without a path list. After each production build the site builder asks for the edge to be emptied, and the new `cloudflare-cache` plugin does that with a zone-scoped purge token.
+
+## 0.2.0-alpha.1003
+
+### Patch Changes
+
+- [#1435](https://github.com/rizom-ai/brains/pull/1435) [`5efb898`](https://github.com/rizom-ai/brains/commit/5efb898864de78b70f194505b2c14475d4e3dbb2) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Tell visitors apart behind the brain's own proxy. Routes now get `visitorAddress` beside the socket peer: behind a private proxy it is the address Cloudflare saw, else the address the proxy forwarded. Form limits count per visitor instead of treating everyone behind the proxy as one network, and OAuth client registration no longer trusts address headers from anyone who sends them.
+
+## 0.2.0-alpha.1002
+
+### Patch Changes
+
+- [#1445](https://github.com/rizom-ai/brains/pull/1445) [`c5770b3`](https://github.com/rizom-ai/brains/commit/c5770b3bff6e25b339849fbde2807ae72439ee56) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Provisioning now gives each brain's server a Hetzner firewall: SSH stays open, and ports 80 and 443 answer only Cloudflare's address ranges, refreshed on every deploy. A request can no longer skip the edge and name its own visitor address. The rover-pilot deploy workflow checks origin TLS through Cloudflare instead of at the server's address.
+
+## 0.2.0-alpha.1001
+
+### Patch Changes
+
+- [#1451](https://github.com/rizom-ai/brains/pull/1451) [`2076139`](https://github.com/rizom-ai/brains/commit/2076139d37deae4ad7a65c700c73d7b293abef61) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Score structured MCP chat and confirmation failures as failed turns instead of aborting the case. Keep protocol errors distinct. Exercise job lookup and cancellation followed by a replacement approval in the canonical eval suites.
+
+## 0.2.0-alpha.1000
+
+### Patch Changes
+
+- [#1449](https://github.com/rizom-ai/brains/pull/1449) [`4f0f3b7`](https://github.com/rizom-ai/brains/commit/4f0f3b7060e61a703552b9d5a10052251e24b7e8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Expose MCP output schemas and structured results alongside JSON text. Report failed calls to MCP and remote CLI clients, support declared tool approvals, and poll individual jobs by ID. Discover remote commands with `help`, resolve ambiguous names explicitly, and pass structured CLI fields as JSON. Basic MCP still exposes only `chat` and `confirm`.
+
+- [#1450](https://github.com/rizom-ai/brains/pull/1450) [`009c48a`](https://github.com/rizom-ai/brains/commit/009c48adf20cb459c305565d09da2cf61a7692f1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Tidy it into layers keeps every screen and every word. A tidied deck keeps each `##` screen, under its own heading and in its place: no slide is merged into the one before or split off. A detail's `###` heading is taken from the screen's own words (a bold label moved up, a table's header, the first words of what moves behind, or the screen's heading), never written anew. A tidying that merges, splits or reorders screens, or says a word the deck does not say on that screen, is asked for again and then refused. When the tidied outline is in, the sheet closes on it and the card reads "Tidied. Put mine back"; opened again, the sheet no longer offers Tidy it as its primary.
+
+## 0.2.0-alpha.999
+
+### Patch Changes
+
+- [#1446](https://github.com/rizom-ai/brains/pull/1446) [`7ad95c7`](https://github.com/rizom-ai/brains/commit/7ad95c7a2ae56253886bf5811a816c64f2a54d2f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An imported deck keeps a `<` in its titles and words as written. A slide titled `Plans <b>` or a line with `a < b` no longer shows `&lt;` in the editor's outline and screen picker; only `<!--`, which could start a stage direction, is still neutralized. This comes with paperstage 0.15.1.
+
+## 0.2.0-alpha.998
+
+### Patch Changes
+
+- [#1442](https://github.com/rizom-ai/brains/pull/1442) [`978715f`](https://github.com/rizom-ai/brains/commit/978715f307f4e31bd3c71c169fd6dc16059c97e2) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Paperstage's start screen imports a deck. "Import a deck" (a row on a phone, a drop zone on a desktop) reads a PowerPoint file or a PDF on the visitor's own device, with the paperstage library's importer (0.15): one slide a screen, its title the heading, speaker notes as stage directions, pictures left behind. Nothing is uploaded. pdf.js is served by the brain and loaded only when a PDF is chosen. A sheet shows the reading, with Stop, and one plain sentence for a locked file, a scanned PDF, a file over 100 MB, an old .ppt, another format, a deck with no words, a damaged file or one too long for a paperstage. Over the outline, a card says what came in and what did not.
+
+- [#1444](https://github.com/rizom-ai/brains/pull/1444) [`1a59cf3`](https://github.com/rizom-ai/brains/commit/1a59cf3fab0438bf7eb511b8afea7e411cf4f031) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An imported deck can be tidied into layers. "Tidy it into layers", on the card over an imported outline, asks the brain to rearrange it: what stays on screen, what turns over, what waits behind as detail. It changes no words; an answer that drops or adds one is asked for again and then refused, and the visitor's own is kept behind Put mine back. It is counted with Write it for me, against one hour's limit per network and the brain's writing budget, and carries an eval run on gpt-6-luna.
+
+## 0.2.0-alpha.997
+
+### Patch Changes
+
+- [#1436](https://github.com/rizom-ai/brains/pull/1436) [`20c0126`](https://github.com/rizom-ai/brains/commit/20c012601fb2161db2d272ffff544c889f207ea0) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Export inferred tool, route, protocol and daemon definitions from TypeScript packages without declaration errors. Use the registered CLI command name remotely, including `build --preview`. Report tool errors once, skip unregistered serving daemons on worker shutdown, and document how to upgrade older starters.
+
+## 0.2.0-alpha.996
+
+### Patch Changes
+
+- [#1432](https://github.com/rizom-ai/brains/pull/1432) [`b48cd5d`](https://github.com/rizom-ai/brains/commit/b48cd5db2d951e7baaea744c8e380f935642fcbf) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Paperstage accessibility. The editor's start screen and Play hold the keys and a screen reader while open, and the start screen hands the focus to the words it opens on. A sheet takes the focus as it opens, gives it back to what opened it as it closes, and on a phone keeps Tab inside it. A picked picture's frame on the stage takes the arrow keys to move it among the nine places and + and − to size it. Write and Stage are a radio group, moved with the arrow keys. The bar's links are named apart from the footer's, My paperstages and a missing link's page have a top heading, Copy is legible on a dark theme, every control is at least 44px on a touch screen, the bar wraps at 400% zoom and sheets stand still when less motion is asked for. Paperstage 0.13.1: a talk keeps the focus on its bar as it steps, marks and says the screen showing, has 24px dots and 44px controls on a touch screen, and moves less when asked.
+
+## 0.2.0-alpha.995
+
+### Patch Changes
+
+- [#1430](https://github.com/rizom-ai/brains/pull/1430) [`78bd99d`](https://github.com/rizom-ai/brains/commit/78bd99d962124110e635ece5ecf349d6c1779097) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio has a Paperstage page under Publish that shows whether people use Paperstage. It gives counts only, in total and for the last 7 and 30 days. It counts talks made and edits, claims and gallery listings, drawn pieces and strips, "Write it for me" runs, sign-ins by link and by code, the paid waitlist, saves (PDF printed or drawn 16:9, video, Download), Play in the editor, and the ten most played talks. Talks made, claims, the gallery, drawings, written outlines and the waitlist are counted from the brain's records. Edits, sign-ins, saves and plays are counted from the update on. Talk pages and the editor report saves and plays to `POST /paperstage/events`. Each report is a kind from a fixed list, limited per network each hour. No cookie or identifier is read or stored.
+
+## 0.2.0-alpha.994
+
+### Patch Changes
+
+- [#1433](https://github.com/rizom-ai/brains/pull/1433) [`0f127e6`](https://github.com/rizom-ai/brains/commit/0f127e6f7c08bd5b0a4f3d038a4433f8f9161f81) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A site's `entityDisplay` navigation `label` now reaches the site build. The brain's own config parsing kept only `show`, `slot` and `priority` and dropped `label`, so the generated list kept its plural name in the menu and in the installed app's shortcuts (Paperstage's "Paperstages" instead of "Gallery"). It now parses navigation with the site's own schema.
+
+## 0.2.0-alpha.993
+
+### Patch Changes
+
+- [#1431](https://github.com/rizom-ai/brains/pull/1431) [`8743e07`](https://github.com/rizom-ai/brains/commit/8743e07d117a54ec3c028251510741c5cf1c4790) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Typecheck both source and tests with `bun run check` in new package starters. Explain where to configure a missing AI model before CLI boot, and stop quietly when a CLI command never started the job worker.
+
+- [#1429](https://github.com/rizom-ai/brains/pull/1429) [`ac5ace0`](https://github.com/rizom-ai/brains/commit/ac5ace0065a380cfc8dc279580dcb9eece86f334) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A published or unlisted paperstage can be put on any website. Embed, under the player's ⋯ next to Download, opens a sheet with the HTML to paste, a Copy button and a live 16:9 preview. The first choice is an iframe of `/embed/<slug or key>`, which plays the stage alone with its own controls and a small "Made with Paperstage" link back. Any site may frame it, it sets no cookies and it keeps at the edge. The second is the paperstage library's script from a CDN, with a `<div data-paperstage-src>` naming `/embed/<slug or key>.md`. That address serves the talk's markdown to any site, with each picture at its whole address. Paperstage 0.13.0.
+
+## 0.2.0-alpha.992
+
+### Patch Changes
+
+- [#1427](https://github.com/rizom-ai/brains/pull/1427) [`ffd7c90`](https://github.com/rizom-ai/brains/commit/ffd7c90945c1ab9ed22b1d0f4149b3950746f517) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Build starter packages on pack, search the offline authoring reference with `brain package api`, and show focused command help. Test tools by definition with inferred input and output. Omit source maps from the installed Brain and Studio bundles.
+
+- [#1428](https://github.com/rizom-ai/brains/pull/1428) [`d20bfe2`](https://github.com/rizom-ai/brains/commit/d20bfe2c9f79400fb9d8c669c9bad753224d8ad9) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Email triage now files automated notices without asking the AI and keeps them out of your Inbox. A message counts as automated when its headers say a machine sent it (`Auto-Submitted` other than `no`, or `X-Auto-Response-Suppress`), when it comes from an address such as `noreply@`, `no-reply@`, `notifications@` or `mailer-daemon@`, or when its sender is on a new `automatedSenders` list in the `email-workflows` config, which takes full addresses or domains (a domain also covers its subdomains), for example `automatedSenders: [npmjs.com]` for package release notices. Such mail is still kept as a mail item, filed as administrative at low priority with no reply needed and titled by its sender, so you can find it in Mail Items in Studio or by asking the triage list for automated mail, but it no longer costs a classification or crowds out real messages. Newsletters and other list mail are still read by the AI, so an open call sent by newsletter keeps its category.
+
+## 0.2.0-alpha.991
+
+### Patch Changes
+
+- [#1426](https://github.com/rizom-ai/brains/pull/1426) [`a813f25`](https://github.com/rizom-ai/brains/commit/a813f253b0915bcd05b44d93fc95a4fb3ba09d53) Thanks [@yeehaa123](https://github.com/yeehaa123)! - "Write it for me" stages its outlines more cleanly. Words no longer land on top of a large picture that is still standing. When a stage's pictures make one landscape, the scene is no longer cleared only to raise that same landscape again. The writer is taught both rules. An outline that breaks one is written once more, told what went wrong.
+
+## 0.2.0-alpha.990
+
+### Patch Changes
+
+- [#1425](https://github.com/rizom-ai/brains/pull/1425) [`d4323db`](https://github.com/rizom-ai/brains/commit/d4323db8c986e4cb71fa3842dd0401bf3aee9c6b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Paperstage 0.12.3: the Save as video and Ask panels' buttons get room around their words, the stage's type and a focus ring that stands clear of them, and on the night and dusk stages the panels read in the bar's ink. A site's `entityDisplay` navigation `label` now names a type's list in the menu and in the installed app's shortcuts.
+
+## 0.2.0-alpha.989
+
+### Patch Changes
+
+- [#1424](https://github.com/rizom-ai/brains/pull/1424) [`042f4db`](https://github.com/rizom-ai/brains/commit/042f4db6864da928b83e6937aca9390789d1edbe) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Make `EntityLifecycle`, `entityLifecycleSchema` and `lifecycleStepsFrom` patch-stable on `@rizom/brain/services`. Keep instance content definitions and validation in the runtime without exposing them in the site SDK.
+
+## 0.2.0-alpha.988
+
+### Patch Changes
+
+- [#1421](https://github.com/rizom-ai/brains/pull/1421) [`89375d2`](https://github.com/rizom-ai/brains/commit/89375d258ea637a3fffea3a60672d6abc8823c2d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Create a standalone service, entity, interface or site with `brain package create <family> <name>`. Each starter includes a build and a test. Studio's `EntityLifecycleInput` is patch-stable; advanced lifecycle helpers are marked `@experimental` in editor hints.
+
+- [#1418](https://github.com/rizom-ai/brains/pull/1418) [`9220d87`](https://github.com/rizom-ai/brains/commit/9220d87aa54ef81c0acd94c226e7b78228ff562f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Paperstage can save a talk as a video, free and in the visitor's own browser: "Save as video" in the player's ⋯ and in the editor's ⋯ plays the talk from the start at the seconds per press the visitor picks, records the tab, and downloads an MP4 (WebM where the browser has no MP4) that closes on a "Made with Paperstage · paperstage.tech" card. The editor plays the draft for it as Play does. On a phone or a tablet, Save as PDF now gives 16:9 pages instead of A4: the PDF is made in the browser, each page drawn as the stage shows it.
+
+## 0.2.0-alpha.987
+
+### Patch Changes
+
+- [#1420](https://github.com/rizom-ai/brains/pull/1420) [`98c0e60`](https://github.com/rizom-ai/brains/commit/98c0e6062f0ab8a6c87b40c2788f970e9be8f62b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Reject new batches during shutdown and finish admitted enqueues and registrations before closing the queue. Deliver completion and failure events to visible batches even when a silent job was queued first and reused.
+
+## 0.2.0-alpha.986
+
+### Patch Changes
+
+- [#1419](https://github.com/rizom-ai/brains/pull/1419) [`010d22c`](https://github.com/rizom-ai/brains/commit/010d22caef96f54a9722b997428590b89bd1efd9) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The Opportunities agenda now prepares each decision for you. When an opportunity lands in Watch, or its details change, the brain suggests in the background whether to go for it or pass, with a one-line reason, and writes why it may fit. You see the suggestion under each row in Decide and in the triage walk. It never changes a record's status: you still make the call. Pass reasons are grouped under themes such as "Eligibility or geography". The overview counts records per theme, and Pass… offers the themes as quick picks beside free text. Existing watch and passed records are prepared and grouped once when the brain starts. Saving a record in Studio's editor now keeps fields the editor does not show, such as the prepared suggestion, instead of dropping them.
+
+## 0.2.0-alpha.985
+
+### Patch Changes
+
+- [#1415](https://github.com/rizom-ai/brains/pull/1415) [`1e2c9bc`](https://github.com/rizom-ai/brains/commit/1e2c9bcac911ea8fe9fc5e155f75be3c9be00973) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Keep new batch status and routing information in the queue database across restarts and web/worker processes. Directory sync can resume following an import after restart. Progress updates use persisted counts instead of rereading every child.
+
+  The migration leaves existing jobs running. Batches started by the old code still lose their in-memory tracking on restart.
+
+- [#1416](https://github.com/rizom-ai/brains/pull/1416) [`3837341`](https://github.com/rizom-ai/brains/commit/3837341a56e3c87998c487c1c17cfb12cd84d920) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A site can have its own page for addresses it has no page for: a route at `/404` is written as `404.html`, which the brain's web server answers unknown paths with, and it stays out of the sitemap. Paperstage's fields and secondary buttons show a clear edge on light paper again: the paper's strong line is the ink at 24% instead of the theme's white border. The newsletter signup's email field has the id `newsletter-email`, so a site's own label can name it.
+
+## 0.2.0-alpha.984
+
+### Patch Changes
+
+- [#1413](https://github.com/rizom-ai/brains/pull/1413) [`1ff557c`](https://github.com/rizom-ai/brains/commit/1ff557cc5b244ee0a1ab6bfe926b3ca7827952a5) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Keep batches in progress until every requested operation settles. Concurrent app starts now share one boot, and failed startup releases peer subscriptions. Shutdown drains projection and startup-content work before closing its dependencies and runs all plugin cleanup callbacks even if one fails.
+
+## 0.2.0-alpha.983
+
+### Patch Changes
+
+- [#1414](https://github.com/rizom-ai/brains/pull/1414) [`1769188`](https://github.com/rizom-ai/brains/commit/17691888b776fb785d19dc478de4a78456006251) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The Opportunities page in Studio is now an agenda instead of a column board. It lists, top to bottom, what to act on now (deadlines missed or due within 14 days, and decisions overdue, each led by its next step), the next steps of everything you are pursuing, the leads still to decide, with a one-at-a-time triage walk, and what is waiting on others, flagging submissions with no decision date. Beside them an overview shows how far records get, what is in play per currency, and the latest reasons for passing. A lens narrows everything to investments, grants and calls, or partners and clients, and Home's "Needs you" now counts deadlines due within 14 days too.
+
+## 0.2.0-alpha.982
+
+### Patch Changes
+
+- [#1412](https://github.com/rizom-ai/brains/pull/1412) [`3112170`](https://github.com/rizom-ai/brains/commit/311217017717338d19959d2092de10795d77f4e4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Paperstage keeps a waitlist for its paid plan. `POST /paperstage/waitlist` takes an address from the Pricing page and keeps it under its hash, with the address for the one mail and the consent notice's version, in the brain's runtime state; `GET /paperstage/waitlist` gives the page the notice to show. Each address is also added to the newsletter through `newsletter:subscribers`; without a newsletter the addition waits and the paste service's maintenance makes it later. An address already on the list gets the same answer as a new one, and joins are limited per network, per address and per brain each hour. Studio shows the count under Publish → Paid waitlist. The bar has a slot for the Pricing page with no primary of its own.
+
+## 0.2.0-alpha.981
+
+### Patch Changes
+
+- [#1411](https://github.com/rizom-ai/brains/pull/1411) [`7693239`](https://github.com/rizom-ai/brains/commit/7693239b9d46c78b5576012ab04797c2c3a6e1d8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The Paperstage gallery shows each talk as a card: its opening over a sans caption, in one hairline frame with a 14px corner that outlines in orange on hover.
+
+- [#1410](https://github.com/rizom-ai/brains/pull/1410) [`4f851bf`](https://github.com/rizom-ai/brains/commit/4f851bf542d2c165f0cd71caa4c1d3135d472f04) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Paperstage's editor follows one set of rules: whatever is chosen is outlined in orange with a soft halo (the Write / Stage switch takes the bar's orange underline), with no dark fills or check circles; pills, choices and fields share one 10px control; screens and pictures are 14px cards with a sans caption; sheets keep a 22px top corner; the + is the one round button.
+
+## 0.2.0-alpha.980
+
+### Patch Changes
+
+- [#1409](https://github.com/rizom-ai/brains/pull/1409) [`96fa563`](https://github.com/rizom-ai/brains/commit/96fa5632da7c4b0e778a8b752497eb12acbb2fb7) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Paperstage has one top bar on every page but a playing talk: the mark home and where you are on the left; Gallery, Mine and the page's one primary on the right. The editor wears the same bar with Play, ⋯ and Make it (Save when editing); on a phone Gallery and My paperstages lead its ⋯ menu and Make it closes it. The starter wears the bar without Write one, and its Home/Paperstages/About row and My paperstages link are gone. The names are Gallery, Mine, My paperstages, Write one, Make it, Save and Play. My paperstages keeps Open and Edit as secondary buttons and Sign out as a quiet one; a missing or expired link offers Go to the gallery. The bar is offered to the site's layout through a slot, so the site draws the same bar.
+
+## 0.2.0-alpha.979
+
+### Patch Changes
+
+- [#1407](https://github.com/rizom-ai/brains/pull/1407) [`1370e8c`](https://github.com/rizom-ai/brains/commit/1370e8cf310be681b19c2241311b21c4efbc0930) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Paperstage's editor now opens in Write with the stage directions hidden. A visitor who shows them is remembered in this browser, and the editor opens with them shown on the next visit.
+
+  Hidden directions stay whole while the words around them change. Deleting or pasting over a stretch that runs across one keeps it on its own lines. A quoted line typed right after a note no longer joins the note, and an empty line typed right after a hidden direction stays in sight. A `<!--` that hasn't been closed yet no longer hides the words between it and the next direction.
+
+- [#1406](https://github.com/rizom-ai/brains/pull/1406) [`077d21b`](https://github.com/rizom-ai/brains/commit/077d21b0a58196f6ca7e5d93cd16a7b976e00704) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Paperstage's pages around the editor share the site's one bar: My paperstages and the missing and expired pages show the Paperstage mark (home, not the editor), Gallery, My paperstages and Write one. The missing and expired pages sit on the editor's paper with a Make a paperstage button, and the signed-in list is headed My paperstages. The editor's own bar reaches the gallery and My paperstages where there is room.
+
+## 0.2.0-alpha.978
+
+### Patch Changes
+
+- [#1408](https://github.com/rizom-ai/brains/pull/1408) [`854842d`](https://github.com/rizom-ai/brains/commit/854842df6c47329757ce0fe945bab261ef577e7d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Paperstage's sign-in and drawing mails carry a six-digit code beside the link, for an installed app or a browser the link does not open in. After asking, My paperstages and the editor's email box offer "Or enter the code from the email". The code signs in or lets the browser draw, as the link does. It works once and lives as long as the link, and using the link or the code uses up both. Five wrong codes void the link, and one network may try twenty codes an hour. Only a hash of the code is kept, and an unknown code gets the same answer as a wrong one. The code is bound to the browser that asked by a short-lived HttpOnly cookie.
+
+## 0.2.0-alpha.977
+
+### Patch Changes
+
+- [#1405](https://github.com/rizom-ai/brains/pull/1405) [`1829b0e`](https://github.com/rizom-ai/brains/commit/1829b0e7de231654f8c76034266f9c37816ce16c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - My paperstages lists what a visitor made, not only what they claimed with the claim form. A paperstage made in a signed-in browser is claimed for that email at once, and signing in claims the ones this browser made before (each proved by the token it was made with) unless another email claimed it first. Such a claim is the same record the claim form makes, so the paperstage no longer expires and can be edited from any browser signed in with that email; it alerts no one and puts no to-do in the Inbox. The sign-in cookie is now marked Secure behind the brain's proxy.
+
+## 0.2.0-alpha.976
+
+### Patch Changes
+
+- [#1403](https://github.com/rizom-ai/brains/pull/1403) [`cd7221a`](https://github.com/rizom-ai/brains/commit/cd7221ab48b766ce87cd65e45f37c3798565c74d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A built-in form can now issue its token when a visitor saves instead of when the page loads (`tokenAt: "save"`). Loading such a page counts against no admission limit. Its script asks the form's `/token` path for a token just before posting, and a post that arrives without one is issued a token then. Forms that don't set it work as before.
+
+  Paperstage's editor at `/write` uses it. Opening the editor no longer counts toward the forms engine's hourly caps of 1,000 requests and 1,000 tokens, so a crowd that opens the editor can't lock it for everyone. Only making a paperstage counts, and Make still keeps its token as this browser's proof for later edits.
+
+## 0.2.0-alpha.975
+
+### Patch Changes
+
+- [#1404](https://github.com/rizom-ai/brains/pull/1404) [`8e0bfa4`](https://github.com/rizom-ai/brains/commit/8e0bfa4e8bd6e95643ca9cb61a8482aee77f4e2a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Guest chat no longer has its own on/off switch: on a brain's site it is open exactly while the brain's budget, set in Studio under Brain → Spending, has money left and the guest profile is ready. The `/api/chat/guest/access` endpoint and the Guest chat tab's Turn on and Turn off actions are removed. The Guest chat tab now shows questions, screening, refusals and the usage record, says why guest chat is on or off, and points to Brain → Spending for what it spent. The Ask box and the public Ask door follow the budget, checked every minute, and a site build is requested when they change. A switch stored by an earlier release is ignored: a brain whose owner had switched guest chat off opens it again while a budget is set. Configured guest policies (`plugins.web-chat.guest`) are unchanged.
+
+- [#1388](https://github.com/rizom-ai/brains/pull/1388) [`1c0b27d`](https://github.com/rizom-ai/brains/commit/1c0b27d825c5119524e1ae2cc5649034e8e18c9d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Brains with the `opportunity` add-on now have an **Opportunities** board in Studio, under Home next to Board, for admins. Open opportunities sit in four columns, Watch, In, Drafting and Submitted; each row shows its kind, organization and amount, the deadline while open or the decision date once submitted (red once missed, amber within 14 days), and the email it came from. **Move** offers what the status allows: Go for it, Start drafting, Submitted… (asks the date it was sent, today by default), Back, Pass… (asks why) and, once submitted, Won or Lost. A move the record's rules refuse says why and changes nothing. Won, lost and passed records are counted under Closed, which lists them by status, and the board can be narrowed to one kind. No configuration is needed.
+
+  Missed deadlines and overdue decisions now count under **Needs you** on Studio Home. Across Studio, a row action that asks for a value (such as Pass…) opens its form inside the row's menu instead of a second dialog, and a matrix card shows its date or state under what it is, with its editor link and Move together at the foot; the action board's cards follow the same layout.
+
+## 0.2.0-alpha.974
+
+### Patch Changes
+
+- [#1402](https://github.com/rizom-ai/brains/pull/1402) [`f8b2b2a`](https://github.com/rizom-ai/brains/commit/f8b2b2a6a710b482d4e940f49c792ee06ea5e595) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A paperstage's ⋯ menu links to the list the site actually keeps it in, at the address and under the name the site gives that list, instead of a fixed /paperstages.
+
+## 0.2.0-alpha.973
+
+### Patch Changes
+
+- [#1398](https://github.com/rizom-ai/brains/pull/1398) [`8ba737d`](https://github.com/rizom-ai/brains/commit/8ba737d8f250d1f737c5d43de853429ef8a87888) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Paperstage pictures polish. The editor's stage picker offers Site under Flat, as "Your site's colors". Theatre draws its pieces, fresh and redrawn, in its own indigo palette, still as cut paper; a redraw carries the stage it was asked from. Print redraws ask for a real risograph print (grain, two inks slightly out of register, halftone dots, no paper-cut shadows) instead of recolored cut paper. The flat stage's second tone is lighter (#8A84A0), so it reads against both ink and paper; flat drawings traced before are served in it. The editor's "On this screen" thumbnails, and picking a picture on stage, now show the picture as the stage shows it: its drawing in the stage's family, or inked on a one-ink stage.
+
+## 0.2.0-alpha.972
+
+### Patch Changes
+
+- [#1399](https://github.com/rizom-ai/brains/pull/1399) [`0c24c98`](https://github.com/rizom-ai/brains/commit/0c24c987a883d820288c0a2469ee9a3d98f825eb) Thanks [@yeehaa123](https://github.com/yeehaa123)! - My paperstages (`/paperstage/mine`) sits on the editor's paper under the editor's bar: the Paperstage mark, which goes back to the editor, and "My paperstages" beside it. The email form, "Check your inbox" and the signed-in list with Open, Edit and Sign out use the editor's fields and buttons in a centered column. The editor and the page share the bar, surface, field and button styles from one place.
+
+## 0.2.0-alpha.971
+
+### Patch Changes
+
+- [#1400](https://github.com/rizom-ai/brains/pull/1400) [`f2eb764`](https://github.com/rizom-ai/brains/commit/f2eb7646989df7ae60f841d057d23083085c8337) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Play in the Paperstage editor no longer shows the stage's own Present button. Play already fills the window. ← Next and ⋯ stay.
+
+## 0.2.0-alpha.970
+
+### Patch Changes
+
+- [#1389](https://github.com/rizom-ai/brains/pull/1389) [`da12bd7`](https://github.com/rizom-ai/brains/commit/da12bd7248fdfca3c8e579b7baf4a0418472d5d4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A LinkedIn post can go out with a short video. Attach an MP4 in chat and save it: it is kept as a new `video` entry, up to 50 MB and 3 seconds to 10 minutes long, with its length and frame size read from the file. A social post names it with `videoId`, and the video then goes out instead of the post's documents or cover image. Publishing uploads the video to LinkedIn in 4 MB parts, waits up to five minutes for LinkedIn to process it, then posts it; if any step fails, the publish fails and the post stays unpublished. Chat uploads now take MP4 files up to 50 MB (other files stay at 5 MB), and a saved video opens from its chat link. A video mirrored to the brain's files comes back from them up to its 50 MB. Publish providers receive the video as a new optional fifth argument, `PublishVideoData`, and an asset-backed entity type can declare `assetMaxBytes` to have its files imported up to a larger size than the default.
+
+- [#1396](https://github.com/rizom-ai/brains/pull/1396) [`fb185ec`](https://github.com/rizom-ai/brains/commit/fb185ecd85c43ff7508b7dca55b2f445946db02d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An edit to a gallery paperstage that no one claimed now also puts a review to-do in the Inbox: "A paperstage in the gallery was edited and needs review again." It holds the paperstage's link and no email, alerts no one, and opens again on later edits. **Show in the gallery** shows the new version. The to-do does not keep the paperstage or make it anyone's.
+
+## 0.2.0-alpha.969
+
+### Patch Changes
+
+- [#1397](https://github.com/rizom-ai/brains/pull/1397) [`f063b2a`](https://github.com/rizom-ai/brains/commit/f063b2af426310d4b52396617f2de7f7ba268058) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The Paperstage editor has a **Play** button beside ⋯, on a phone and a wide screen. It plays the draft over the whole window as the made paperstage plays, from the screen being written: tap, click, swipe or the arrow keys move it on. × or Escape closes it, and the editor stays on the screen it ended on. Nothing is made, saved or sent. Play takes the place of Present on a wide screen. The line "You get a link to present or send." under Make in the ⋯ menu is gone.
+
+## 0.2.0-alpha.968
+
+### Patch Changes
+
+- [#1390](https://github.com/rizom-ai/brains/pull/1390) [`b4ab387`](https://github.com/rizom-ai/brains/commit/b4ab3878d5847ed051638c1a74632505a46d7bd1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A job type can now run in slots of its own, beside the brain's shared ones, so jobs that mostly wait on another service no longer queue behind the brain's own work or hold it up. `brain.yaml` sets both: `jobQueue.workerConcurrency` for the shared slots (default 4) and `jobQueue.slots` per job type. Paperstage's drawing, redrawing and outline writing get 12 slots each by default.
+
+  On paperstage.tech, a visitor waiting for a drawing or an outline now sees how many wait ahead of theirs, then a running clock once it starts. The editor keeps waiting while the job is alive, instead of reporting a failure after three minutes while the drawing was still coming. Visitors can ask for the next drawing while one is on its way; one line says how many are drawing and how many wait. A drawing asked for before a reload still arrives in Pictures, and a spent budget says so instead of "paused for now".
+
+- [#1394](https://github.com/rizom-ai/brains/pull/1394) [`64e4100`](https://github.com/rizom-ai/brains/commit/64e41002b4de378c0b2af42a3176dfd7434c40fa) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The paperstage editor is at `/write`, a short address to share. `/paperstage/new` redirects there, keeping its query (`?edit=…`), so existing links still work.
+
+## 0.2.0-alpha.967
+
+### Patch Changes
+
+- [#1391](https://github.com/rizom-ai/brains/pull/1391) [`455901a`](https://github.com/rizom-ai/brains/commit/455901a3ac814a18f745a783315330dd14cdad47) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A visitor's edit to a paperstage shown in the gallery takes it out of the gallery until the owner looks at it again. The link shows the new version at once. Its claim comes back to the Inbox as "A paperstage in the gallery was edited and needs review again.", and **Show in the gallery** shows the new version. After saving, the maker sees "Saved. It's back in the gallery once it's been looked at again." Edits to paperstages not in the gallery are unchanged.
+
+- [#1392](https://github.com/rizom-ai/brains/pull/1392) [`7af1adf`](https://github.com/rizom-ai/brains/commit/7af1adf3284531868bfcf4f7305ee482044a2c9a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Paperstage leaves no dead ends in an installed app, where there is no back button. Presenting on a touch screen keeps a ✕ that leads back to reading. A paperstage's page lists all paperstages and home under ⋯. ⋯ also offers to install the site where the browser can ("Install app"), or says how on an iPhone. The editor's ⋯ and its starter lead to the site's pages. An installable site lists its primary navigation as its manifest's `shortcuts`, which the editor reads. paperstage 0.11.1.
+
+- [#1393](https://github.com/rizom-ai/brains/pull/1393) [`cdff784`](https://github.com/rizom-ai/brains/commit/cdff78404b85d98aa06a5801e6919848e23d11e2) Thanks [@yeehaa123](https://github.com/yeehaa123)! - On a phone, Studio's bottom tab bar is now solid in every theme. With the Rizom themes it was nearly see-through, so a page scrolling under it showed through and its text collided with the tab labels.
+
+## 0.2.0-alpha.966
+
+### Patch Changes
+
+- [#1387](https://github.com/rizom-ai/brains/pull/1387) [`9e04ef2`](https://github.com/rizom-ai/brains/commit/9e04ef24bbda423ac81989eecb04ceb012757489) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The try-it page lets a visitor edit their paperstage. In the browser that made it, the paperstage's page shows **Edit**: the editor opens with its outline, and **Save** writes over the same link. On any other browser a claimed paperstage's **Edit**, and **My paperstages** (in the editor's ⋯ and its starter), ask for the email it was claimed with and send a sign-in link that works once, for 15 minutes, through the same mail and limits as drawing's link. Signed in, `/paperstage/mine` lists every paperstage claimed with that email, each with Open and Edit. A save that started from an older version is refused with "This paperstage changed elsewhere". An unclaimed paperstage can only be edited in the browser that made it.
+
+- [#1385](https://github.com/rizom-ai/brains/pull/1385) [`83d8889`](https://github.com/rizom-ai/brains/commit/83d88893b839379b42ee962c2b15a278da671cbe) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An installable site with an SVG icon gets PNG icons drawn from it at build time: `/apple-touch-icon.png` (180×180, opaque) linked on every page, so an iPhone's home screen shows the site's own icon, and `/icon-192.png` and `/icon-512.png` in the manifest. A site's own file under any of these paths is kept. `@rizom/brain` adds `@resvg/resvg-wasm` as a runtime dependency.
+
+## 0.2.0-alpha.965
+
+### Patch Changes
+
+- [#1384](https://github.com/rizom-ai/brains/pull/1384) [`1041c91`](https://github.com/rizom-ai/brains/commit/1041c911a0f96f0d0746c79afdb1c5f9e6c1d3d6) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Paperstage editor: a picked picture is placed by hand on the stage. Drag it to move it, pull a corner or pinch to size it; it snaps to the nearest of the nine places and six sizes, and each gesture is one edit to undo. The "This picture" sheet is shorter: when it leaves (With this screen, On a press, Stays on), then More (how far back as Front, Middle, Back, Far; Fades, Grows or Slides in; on which press), Swap picture and Take it off. A new picture on a Plain screen leaves with that screen. Sheets no longer carry explanatory lines; the stage shows what each choice does.
+
+## 0.2.0-alpha.964
+
+### Patch Changes
+
+- [#1324](https://github.com/rizom-ai/brains/pull/1324) [`5d6b22d`](https://github.com/rizom-ai/brains/commit/5d6b22db490292a703dbf9cb70bc241010d1674b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The Anchor can now connect LinkedIn for publishing from Studio, instead of pasting a 60-day token into the brain's secrets. Add `linkedin-publishing` with the brain's own LinkedIn app (Share on LinkedIn and Sign In with OpenID Connect, separate from the profile import's app) and **Connect LinkedIn** under Publish → LinkedIn. The brain reads the token at each publish, so a new connection applies to the next post without a restart. With a `linkedin` section and no `accessToken`, `social-media` publishes with that connection; a post fails with "LinkedIn is not connected" or "LinkedIn connection expired" until the Anchor connects.
+
+## 0.2.0-alpha.963
+
+### Patch Changes
+
+- [#1382](https://github.com/rizom-ai/brains/pull/1382) [`01a8ea7`](https://github.com/rizom-ai/brains/commit/01a8ea7605ba3a113c47744b04e8d9ad0a6e3fcc) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Paperstage pieces get a drawing per drawing family. The AI service can edit an image (OpenAI GPT Image edits, cost measured like a drawing), and entity jobs reach it as `images.edit`. A `paperstage-piece:redraw` job redraws a piece from itself in cut paper, print or flat; a flat drawing is traced to an SVG whose four tones the stage colors. Talks show each piece in the stage's family where it has a drawing. In the editor, picking a stage in another family offers to draw the talk's pictures in it, through the same email and budget gate as drawing. Owners get `paperstage_shelf_drawings` and `paperstage_draw_shelves` to draw every shelf piece in the other families.
+
+## 0.2.0-alpha.962
+
+### Patch Changes
+
+- [#1383](https://github.com/rizom-ai/brains/pull/1383) [`a3ec5c9`](https://github.com/rizom-ai/brains/commit/a3ec5c95f028c5169a94c676148b816eca99ed56) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Paperstage 0.10.0: "Download" under a paperstage's ⋯ saves it as one `.html` file that plays in any browser without a connection, with its pictures and the fonts it shows inside.
+
+- [#1379](https://github.com/rizom-ai/brains/pull/1379) [`505c7a6`](https://github.com/rizom-ai/brains/commit/505c7a6b671a9888850a69e3c468cf3c3ea1a3a3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Paperstage stages come in four families by how their pictures are drawn: cut paper, print, one ink and flat. A new Flat stage is clean and modern in Paperstage's own colors. Drawing a piece now uses one style per family (cut paper, risograph print, or flat solid tones), so every stage gets a style, and the family is recorded on the drawn piece. The editor's stage picker groups stages by family. Noir and Cyanotype pictures are now recolored once on the brain and cached instead of filtered live in the browser, which keeps phones smooth.
+
+- [#1381](https://github.com/rizom-ai/brains/pull/1381) [`97aa2da`](https://github.com/rizom-ai/brains/commit/97aa2daeff7ef4d8eef882800d5e4e2ee4db1525) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Paperstage editor: Add a picture starts with a search ("Find a picture: tree, person, phone…") across every shelf, with a count and Draw "…" when nothing fits. Under it, four pictures the screen's own words call for, then the shelves (People, Nature, City, Work, Objects, Sky) and Draw it; on a wide screen the same as a popover beside the +. A paperstage set puts a piece on a shelf with `shelf=<name>` in its line; a piece on no shelf is still served for the talks that use it, but not offered.
+
+## 0.2.0-alpha.961
+
+### Patch Changes
+
+- [#1380](https://github.com/rizom-ai/brains/pull/1380) [`03f8dd1`](https://github.com/rizom-ai/brains/commit/03f8dd1b3da7286ef9ffe19e0975b457e069be4d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio has a Drawn pieces page under Library: the pieces visitors had the brain draw, newest first, each with its picture, what was asked, its stage, its shelves and the talks that use it. Add to shelf puts a piece on a set, as an edit of the set the owner confirms; Hide keeps it out of the list until shown again. A shelf can now hold drawn pieces, which the editor offers like any other.
+
+## 0.2.0-alpha.960
+
+### Patch Changes
+
+- [#1378](https://github.com/rizom-ai/brains/pull/1378) [`117cbc5`](https://github.com/rizom-ai/brains/commit/117cbc5b4e5c32ee2dfa1bae71d123e17fbc36e9) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain's site can be installable: with `plugins.site-builder.installable` set (optionally `shortName`, `themeColor` and `backgroundColor`), every build writes `/site.webmanifest` from the site's title, description and icon, and `/site-sw.js`, a service worker that keeps the pages and files a reader opens so they read again without a connection. Every page links the manifest and registers the worker. The worker asks the network first, keeps only what the brain marks as cacheable (never `no-store` or `private`, so signed-in surfaces are not kept), serves versioned files and other sites' fonts from its copy, and shows an offline notice for a page never opened.
+
+## 0.2.0-alpha.959
+
+### Patch Changes
+
+- [#1377](https://github.com/rizom-ai/brains/pull/1377) [`a2fed16`](https://github.com/rizom-ai/brains/commit/a2fed16fd71b57693a2f8c430fa7538fc8a9484b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Paperstage editor: a Screen setting now shows what it does as it is tapped. The stage plays into the next screen (Plain, Sets the scene), in from the screen before (Start clean) or turns the screen over (Two sides), then comes back; a look tilts the pictures at once, and is off with a short note on a screen with nothing to move. The opening has the Screen panel too, with the settings it can use. Above the outline, "Hide stage directions" shows only the words, kept per browser.
+
+## 0.2.0-alpha.958
+
+### Patch Changes
+
+- [#1376](https://github.com/rizom-ai/brains/pull/1376) [`6470def`](https://github.com/rizom-ai/brains/commit/6470defae5077a5e241a555762ca77ced1a18858) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The paperstage editor counts a screen begun by --- as the stage does, opens a screen's details from under the stage, shows a screen with a detail as having one, and follows the stage when its keys or presenting move it.
+
+## 0.2.0-alpha.957
+
+### Patch Changes
+
+- [#1375](https://github.com/rizom-ai/brains/pull/1375) [`406a2db`](https://github.com/rizom-ai/brains/commit/406a2dbcba8aa9673838c2e8dfe2d6b6d70956e8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - On a wide screen, the paperstage editor shows the outline beside the stage with its steps, pictures, note and screens, opens its panels as popovers beside what opened them, and puts Present, the menu and Make in the top bar.
+
+## 0.2.0-alpha.956
+
+### Patch Changes
+
+- [#1374](https://github.com/rizom-ai/brains/pull/1374) [`52d6d60`](https://github.com/rizom-ai/brains/commit/52d6d60be042e02da3b51c7223b651cefeaf0818) Thanks [@yeehaa123](https://github.com/yeehaa123)! - On a phone, the paperstage editor has two modes, Write for the outline and Stage for the screen, with sheets for a picture, adding one, the screen and the menu.
+
+## 0.2.0-alpha.955
+
+### Patch Changes
+
+- [#1373](https://github.com/rizom-ai/brains/pull/1373) [`b4d572f`](https://github.com/rizom-ai/brains/commit/b4d572f246b60dde3a2dd82bbcd9cbb374232ca1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - On a phone, the paperstage gallery and the starter's samples show a light poster of each paperstage's opening instead of loading live previews, so the pages no longer crash the tab on an iPhone.
+
+## 0.2.0-alpha.954
+
+### Patch Changes
+
+- [#1371](https://github.com/rizom-ai/brains/pull/1371) [`789502f`](https://github.com/rizom-ai/brains/commit/789502f355433c14a2e43abd51908dd30d4f5915) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Email triage no longer throws away newsletters and other list mail. Any message with a `List-Unsubscribe` or `List-Id` header, or marked as bulk, is now sorted like any other email and kept, filed as low priority with no reply needed and marked as bulk. It stays out of your Inbox and out of the default email triage list, so it doesn't crowd your attention, but you can still find it in Mail Items in Studio or by asking the triage list for bulk mail. A call for proposals or an open round that arrives by newsletter keeps its "opportunity" category. Spam is still dropped.
+
+- [#1372](https://github.com/rizom-ai/brains/pull/1372) [`108d59b`](https://github.com/rizom-ai/brains/commit/108d59bcc3cf725e81ab04431aa141348a5eaf8d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The Paperstage editor highlights the outline as it is written: screens, the title, details, directives, speaker notes and frontmatter each stand out.
+
+## 0.2.0-alpha.953
+
+### Patch Changes
+
+- [#1369](https://github.com/rizom-ai/brains/pull/1369) [`4b96f4d`](https://github.com/rizom-ai/brains/commit/4b96f4def783c9b1dfe712302ad2b2bcbce132e0) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Connecting a mailbox no longer triages its whole history. The first run starts from now: mail already in the mailbox is left alone, and only mail that arrives afterwards reaches the Inbox. To include recent mail, set `backfillDays` in the email interface's `imap` settings; the first run then reads the mail received within that many days, and nothing older. The same applies when the mail server rebuilds the mailbox.
+
+- [#1370](https://github.com/rizom-ai/brains/pull/1370) [`c3d5d9e`](https://github.com/rizom-ai/brains/commit/c3d5d9e59a015878f2e39ba79a430858bbf50e28) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A Paperstage drawing is now charged what it actually cost, as OpenAI reported it, instead of a fixed price: gpt-image-2's published rates are in the AI service, and the job that draws settles the visitor's reservation in the brain's budget. A drawing whose cost was not reported, or that failed, is charged its full quote; one the brain could not draw at all is charged nothing.
+
+## 0.2.0-alpha.952
+
+### Patch Changes
+
+- [#1368](https://github.com/rizom-ai/brains/pull/1368) [`1547872`](https://github.com/rizom-ai/brains/commit/1547872fc0e83754313ff3f057b31baca3e96e0d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Email triage now sends the model a bounded version of each email. It reads the plain-text part, or the HTML turned into text when a message has no plain text, and only the first 12,000 characters of it; very long subjects, recipient lists and headers are shortened too. A large marketing email therefore costs about as much to sort as a short letter, and no longer fails because it is too big for the model, which used to file it as "Unclassified email". When an email is cut, the model is told so.
+
+- [#1365](https://github.com/rizom-ai/brains/pull/1365) [`8412678`](https://github.com/rizom-ai/brains/commit/8412678ef307c5a4a5ef94856a5aa7d234d42fa9) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Email triage no longer turns ordinary mail into "Unclassified email" because its summary names the sender's organization, a city or a date. The brain still refuses to store a copy of your mail: a summary that repeats eight or more words in a row from the message or its subject, contains an email address or message id, or simply repeats the subject is still rejected, so your mailbox stays the only place the mail itself lives.
+
+- [#1364](https://github.com/rizom-ai/brains/pull/1364) [`035adef`](https://github.com/rizom-ai/brains/commit/035adefae8920350eeab197aa394a4287c420c50) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A failed AI call no longer writes its prompt to the brain's logs. Before, the log line for a failed text, structured or image generation carried the full request (your notes, a conversation, or an incoming email) and sometimes the model's own reply; now it names only the kind of failure and the provider's status code.
+
+- [#1361](https://github.com/rizom-ai/brains/pull/1361) [`3c33606`](https://github.com/rizom-ai/brains/commit/3c3360689fcd992caca6c7fc758eadf6d28de15c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Paperstage 0.8.1: a `---` line, with a blank line above it, starts a screen without a heading, for a picture or a quote on its own. The editor's hint and Write it know it.
+
+- [#1366](https://github.com/rizom-ai/brains/pull/1366) [`4821817`](https://github.com/rizom-ai/brains/commit/48218170ec0fa638ccc776a48fa77c00fe820a0d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Paperstage's drawing, writing and answers on stage now count against the brain's one budget for calls made for other people, set in Studio under Brain → Spending, and show there as their own lines. The `spend.dailyCapUsd` option of `paperstage-intake` is gone: remove it from `brain.yaml` and set the budget in Studio. Until a budget is set, the editor says drawing and writing are paused.
+
+- [#1367](https://github.com/rizom-ai/brains/pull/1367) [`ba279fb`](https://github.com/rizom-ai/brains/commit/ba279fb02e41be074011768a913c335b00664950) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Public Ask now spends from the brain's one budget. Each guest answer holds its cap on the budget set under Brain → Spending and is charged its measured cost there. Turning guest chat on no longer asks for an amount, and it is refused while no budget is set. A monthly budget set for guest chat before is handed to the brain once, with this month's charge.
+
+## 0.2.0-alpha.951
+
+### Patch Changes
+
+- [#1363](https://github.com/rizom-ai/brains/pull/1363) [`f8c6037`](https://github.com/rizom-ai/brains/commit/f8c6037be58502d378af61da9ece3cc6c5c927d9) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Email triage no longer gets stuck on one email. A message the model cannot classify, or a model call that hangs, is tried up to three times with a time limit and then filed as "Unclassified email" for you to review, so the mail after it keeps arriving. Only a failure to save the email holds the mailbox, and when that lasts more than 30 minutes the brain's health turns red and says how long. A brain with a mailbox configured but no email triage installed now reports this clearly at startup instead of silently reading nothing.
+
+- [#1360](https://github.com/rizom-ai/brains/pull/1360) [`ee16357`](https://github.com/rizom-ai/brains/commit/ee1635730fbdd5af35e1a7a41c61a3f935594a09) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Paperstage 0.8.0: three new stages to play a paperstage on. `grocer` is kraft paper with block-print pictures and stamped headings, `noir` a 1940s picture house in black and white, `cyanotype` a sun print that exposes every picture white on Prussian blue.
+
+- [#1362](https://github.com/rizom-ai/brains/pull/1362) [`782eb61`](https://github.com/rizom-ai/brains/commit/782eb61a3b437dc83e04d8f8aa9cd21c33ac68f6) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain has one budget for the model calls it makes for other people, set in Studio under Brain → Spending: a monthly budget and an optional daily ceiling, with what each feature spent this month and today. With no budget set, paid calls for others are refused and the dashboard says so. Features reserve their worst-case cost before a call and settle the measured cost after, through the new `spend:reserve`, `spend:settle` and `spend:status` contracts. Public Ask and the Paperstage editor move onto it in the next releases.
+
+## 0.2.0-alpha.950
+
+### Patch Changes
+
+- [#1359](https://github.com/rizom-ai/brains/pull/1359) [`c3dfab5`](https://github.com/rizom-ai/brains/commit/c3dfab5ab2ea1e52dd42ba4c0b8bf85d90f197fc) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The Ask box answers in the brain's own name on a page that does not name whose brain it is, instead of "Brain". A page's own name still comes first.
+
+- [#1358](https://github.com/rizom-ai/brains/pull/1358) [`507ce9c`](https://github.com/rizom-ai/brains/commit/507ce9c57b0a1a74bd83b08891dae497d433af64) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The paperstage gallery no longer closes on an iPhone: a card's live preview loads only while the card is in view and is let go after it leaves.
+
+## 0.2.0-alpha.949
+
+### Patch Changes
+
+- [#1351](https://github.com/rizom-ai/brains/pull/1351) [`03c83d3`](https://github.com/rizom-ai/brains/commit/03c83d3951e1ef338fc65ec3e3a3b40ca7738a99) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Drawing on Paperstage is now free with an email. At the first "Draw it", the drawer asks for an address and mails a link. The link works once, within half an hour, and lets that browser draw for 90 days. Each address can draw five pieces or strips a day. A draw that fails isn't counted. Once the brain's daily spend on drawing is used up, the editor says drawing is back tomorrow. The outline you were writing waits for you when you come back from the link. The editor, sets, Write it, presenting and PDF stay open without an email.
+
+  Unless the visitor ticks "No news, thanks", their address joins the brain's newsletter through its configured provider. The brain keeps when they chose, the notice they saw and what they chose. On a brain without a newsletter, the additions wait until one is set up. Other plugins can now add readers to the newsletter, or take them off, through `newsletter:subscribers`.
+
+## 0.2.0-alpha.948
+
+### Patch Changes
+
+- [#1357](https://github.com/rizom-ai/brains/pull/1357) [`587524b`](https://github.com/rizom-ai/brains/commit/587524b56cc36aee55761fa5475227d5bbed4bc8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A page that shows the Ask box can offer questions to start from: clicking one puts it in the box and opens it, and the visitor still sends it. A brain's Ask copy (title, introduction, suggested questions and the heading over its FAQs) is now readable by a site through the `@brains/ask-content:content` data source, and `@rizom/site` exports `AskBox` and `AskQuestions` so any site package can present the box.
+
+## 0.2.0-alpha.947
+
+### Patch Changes
+
+- [#1356](https://github.com/rizom-ai/brains/pull/1356) [`5499c70`](https://github.com/rizom-ai/brains/commit/5499c70d1df9945a4ca17bf800710e53be9f63b6) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The Paperstage editor says things once, in one way. How to write a screen (`##`, and `###` for a detail) now sits beside the outline at every width instead of disappearing on smaller screens. The paper picker is called Paper color, apart from the stage called Paper. A picture added before you place the caret goes on the title screen instead of into the outline's settings. On a phone, the description of a piece to draw gets its own row, and piece names wrap instead of being cut.
+
+## 0.2.0-alpha.946
+
+### Patch Changes
+
+- [#1355](https://github.com/rizom-ai/brains/pull/1355) [`fb559f3`](https://github.com/rizom-ai/brains/commit/fb559f330fa511fee083bf069d82de50232178c6) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Saving an opportunity works on a running brain. Before, every new opportunity was refused because its check looked for fields the brain never handed it; the status rules (a passed opportunity names why, a submitted one says when) are now checked with the record's fields.
+
+- [#1354](https://github.com/rizom-ai/brains/pull/1354) [`f2f17c6`](https://github.com/rizom-ai/brains/commit/f2f17c6094738b8746a705e42e58f58116551767) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The Paperstage editor's Effects become Screen: what the screen you are writing does, named for it, with what it does now marked. Plain, Sets the scene, Two sides, Detail behind it, Start clean, and Look down, level or up, each said in plain words and each undone by pressing it again. It changes the screen's settings wherever they are written, never adding a second set, and drops the choices that played as a plain opening. On a phone, the panels act on the place you were writing.
+
+## 0.2.0-alpha.945
+
+### Patch Changes
+
+- [#1353](https://github.com/rizom-ai/brains/pull/1353) [`1741f56`](https://github.com/rizom-ai/brains/commit/1741f5642784299794d7d633e618878a40769b1f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Paperstage's daily spend cap is now the brain's only daily limit on drawing, writing outlines and answering on stage. The fixed counts (a hundred pieces and a hundred outlines a day, forty answers an hour) are gone, so raising `plugins.paperstage-intake.spend.dailyCapUsd` for a launch day lets the brain draw as much as the new cap pays for. Each network still draws or writes at most six times an hour, and each showing asks at most five times an hour.
+
+## 0.2.0-alpha.944
+
+### Patch Changes
+
+- [#1352](https://github.com/rizom-ai/brains/pull/1352) [`b2113b6`](https://github.com/rizom-ai/brains/commit/b2113b642653a3e7b8b29edab0f2fad8b42ae621) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The Paperstage editor shows what stands on the screen you are writing, in a strip under the stage, including pictures an earlier screen keeps on stage. Click one to change it; its × takes it off this screen. A kept picture is taken off from here on, and stays on the screens before.
+
+- [#1350](https://github.com/rizom-ai/brains/pull/1350) [`a87a23a`](https://github.com/rizom-ai/brains/commit/a87a23a63d467211cdb01ded67eaba278fc8f156) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Paperstage pages play on paperstage 0.7.0: a full-width picture hung from the top is a sky behind the scenery, clear of haze and reaching down to the scenery on a phone; words stand on a slip of paper each stage dresses; theatre hangs its headings on placards and riso knocks the paper out round them, so they read over any sky.
+
+## 0.2.0-alpha.943
+
+### Patch Changes
+
+- [#1349](https://github.com/rizom-ai/brains/pull/1349) [`44cc808`](https://github.com/rizom-ai/brains/commit/44cc808cca2641c9770f86bd1a7a160a9133af00) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The Paperstage editor lets you change a picture after you add it. Click it on the stage, or put the caret on its line, and "This picture" opens: where it stands, its size, how far back, how it comes in and on which press, when it leaves or that it stays for the next screens, and taking it off. Each change is one edit your browser's undo takes back. The stage now follows the caret, showing the screen you are writing with every press played, and a new picture goes after a screen's settings instead of between them and its heading.
+
+## 0.2.0-alpha.942
+
+### Patch Changes
+
+- [#1346](https://github.com/rizom-ai/brains/pull/1346) [`eefe010`](https://github.com/rizom-ai/brains/commit/eefe01059dadab6dbb324277b2f573b7503e5587) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The link conversion (`system_convert-links`) now converts links in posts, decks, FAQs, newsletters, seminars and every other type whose fields sit in its header. It checked each rewrite against the body alone, which these types cannot read without their header, so it left every link in them as written. A FAQ's list of sources still stays as written.
+
+- [#1344](https://github.com/rizom-ai/brains/pull/1344) [`1467405`](https://github.com/rizom-ai/brains/commit/146740598e1b79f9a0a544027602becdb613b1a6) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain can keep an opportunity pipeline: add `opportunity` to keep one restricted record per grant, fellowship, programme, call, client or partnership, with its status (watch, in, drafting, submitted, won, lost, passed), deadline, decision date, amount and who applies. A passed record keeps its reason and a submitted one its date. The Dashboard shows admins what is due in the next 30 days and what is waiting on a decision. `defaultApplicant` sets who a new record is for when the request names no one.
+
+- [#1343](https://github.com/rizom-ai/brains/pull/1343) [`428892a`](https://github.com/rizom-ai/brains/commit/428892acd6799eddcc6791c32647df3817c670c1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Paperstage pages play on paperstage 0.6.3: the bar keeps to playing, with Presenter view and Save as PDF behind ⋯, and on a phone the stage is lit edge to edge instead of a narrow sheet down the middle.
+
+- [#1341](https://github.com/rizom-ai/brains/pull/1341) [`935bcf4`](https://github.com/rizom-ai/brains/commit/935bcf4475ce11fe916cce5978f23000f3787181) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A new paperstage's "ready" note folds away once you start presenting, so it no longer covers words placed at the top right; open it again from its heading.
+
+- [#1347](https://github.com/rizom-ai/brains/pull/1347) [`4a72742`](https://github.com/rizom-ai/brains/commit/4a72742cec12f34f39d9d4754a90eae0ed644ad4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Paperstage's paid calls (drawing, writing an outline, answering on stage) now have a daily spend cap, $5 a day unless the owner sets `plugins.paperstage-intake.spend.dailyCapUsd`; once it is spent, they are refused until the next UTC day. Answer limits are now remembered across restarts and shared by every process, as drawing and writing already were.
+
+- [#1345](https://github.com/rizom-ai/brains/pull/1345) [`ee0c3ed`](https://github.com/rizom-ai/brains/commit/ee0c3ed5d380cbe1e027ee8b798a7260bd829a3e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The Paperstage editor opens on a starter instead of a sample talk: say what your talk is about and the brain writes it, start from one of the published samples (each shown as a picture of its opening), or write your own. The "Start from…" menu is gone.
+
+## 0.2.0-alpha.941
+
+### Patch Changes
+
+- [#1342](https://github.com/rizom-ai/brains/pull/1342) [`ce18f06`](https://github.com/rizom-ai/brains/commit/ce18f06262492ad1c1f70016c6e1fb413079771d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - After an update, the Paperstage editor and player load the new version at once: their scripts are named by their content, so no browser or cache keeps running an old copy against a new page.
+
+## 0.2.0-alpha.940
+
+### Patch Changes
+
+- [#1340](https://github.com/rizom-ai/brains/pull/1340) [`0cbe70f`](https://github.com/rizom-ai/brains/commit/0cbe70f8697c60a6eaa2684b3ae9b1938a34299c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Save as PDF on a paperstage page gives a small file that keeps the look: a deck of pictures prints at a few megabytes instead of tens or a hundred, with its shadows, the air before far scenery, the paper's grain and the lamp's fall-off still there (paperstage 0.6.2).
+
+- [#1339](https://github.com/rizom-ai/brains/pull/1339) [`dd0fdd9`](https://github.com/rizom-ai/brains/commit/dd0fdd995980c91471eaed6685a6301913c7ac3b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The Paperstage editor writes an outline for you: open "Write it", say in a sentence or two what your talk is about, and the brain writes it as a paperstage staged with the pieces your stage offers, in scenes of layered scenery. Your own outline is one undo away, or one "Put mine back" on a phone. Each network can ask six times an hour and a brain a hundred times a day.
+
+## 0.2.0-alpha.939
+
+### Patch Changes
+
+- [#1337](https://github.com/rizom-ai/brains/pull/1337) [`2c1348c`](https://github.com/rizom-ai/brains/commit/2c1348ccf3918ddeee15d3bb201ae7c984744198) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A replaced image now shows on the site: an image at its own address (`/images/<name>.png`) is cached like a page, for an hour, instead of for a year, so a new picture under the same name reaches visitors after the next build. Resized copies, which are named by their content, are still cached for good.
+
+- [#1338](https://github.com/rizom-ai/brains/pull/1338) [`29837d2`](https://github.com/rizom-ai/brains/commit/29837d29de388f90ea720499f3476bad45b69be2) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The Paperstage editor can draw a layer of scenery as well as a piece: pick "A layer of scenery" and how far back it stands (far off, at the back, in the middle, near or up front), describe it, and the brain draws a full-width strip in the stage's style, cut shallow for its depth with a straight bottom, and puts it on the screen along the bottom, kept across screens. Near and front layers are drawn smaller and repeated once, mirrored, so their shapes stay whole.
+
+## 0.2.0-alpha.938
+
+### Patch Changes
+
+- [#1336](https://github.com/rizom-ai/brains/pull/1336) [`1737e4e`](https://github.com/rizom-ai/brains/commit/1737e4e5761e9dfe0be988a761f82394f981103d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A file of a type that keeps its bytes as an asset, such as a drawn paperstage piece, now imports from the content repo: its bytes are read as bytes instead of as text, so a piece restored or added in git appears on the site.
+
+- [#1335](https://github.com/rizom-ai/brains/pull/1335) [`9766151`](https://github.com/rizom-ai/brains/commit/976615166908d996f591ecef6449072628d13cf9) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Paperstage pages play on paperstage 0.6.1: a paperstage names the `paper` it is played on (cream, white, kraft, black or indigo) instead of a backdrop, the editor offers the papers, and scenes can stand in five depths with the far ones in the stage's air. The presenter view and Save as PDF from 0.5.0 come with it.
+
+## 0.2.0-alpha.937
+
+### Patch Changes
+
+- [#1334](https://github.com/rizom-ai/brains/pull/1334) [`b596f14`](https://github.com/rizom-ai/brains/commit/b596f145f20dc283ad0a80216030755795dd2e9a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The paperstage editor works on a phone: the stage is a 16:9 strip above the outline, so you write and watch at once; Pictures, Effects and Look sit along the bottom and open a full-width panel over the outline; and the editor fits itself above the keyboard.
+
+## 0.2.0-alpha.936
+
+### Patch Changes
+
+- [#1332](https://github.com/rizom-ai/brains/pull/1332) [`5731bde`](https://github.com/rizom-ai/brains/commit/5731bde51595ef1a9a81b2fee9397896107451c2) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A drawn paperstage piece survives being read back from its file, as on a new server or after a sync: its format and size come from the picture itself, and what was asked for it is kept when known. A WebP with transparency now reports its real width and height instead of zero.
+
+## 0.2.0-alpha.935
+
+### Patch Changes
+
+- [#1331](https://github.com/rizom-ai/brains/pull/1331) [`dee1013`](https://github.com/rizom-ai/brains/commit/dee1013e8d6d3f86f1cf6332ab82f05b2ed5448c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Drawing a piece works on a hosted brain: behind the brain's own proxy, the editor's request is recognized as coming from the brain's own https page, and each visitor's hourly limit is their own instead of shared by everyone.
+
+## 0.2.0-alpha.934
+
+### Patch Changes
+
+- [#1330](https://github.com/rizom-ai/brains/pull/1330) [`9ffc3e9`](https://github.com/rizom-ai/brains/commit/9ffc3e9cb917a2e23fce3c66db948f01d59d22c8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A visitor can describe a piece in the paperstage editor and have the brain draw it in their stage's style: it comes back as a cut-out, goes on the screen being written, and plays from the paperstage's link. Each network may draw six pieces an hour, and the brain a hundred a day.
+
+## 0.2.0-alpha.933
+
+### Patch Changes
+
+- [#1326](https://github.com/rizom-ai/brains/pull/1326) [`e65a3da`](https://github.com/rizom-ai/brains/commit/e65a3da95e25c0ef5ed3a5883cfe5bf83990c0ca) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Social previews use an image's stored file (JPEG or PNG) instead of its optimized WebP variant, so LinkedIn and other crawlers that read only JPEG, PNG or GIF show the card.
+
+- [#1328](https://github.com/rizom-ai/brains/pull/1328) [`b057665`](https://github.com/rizom-ai/brains/commit/b05766501af09623f6007020cd441bc2e4f0c367) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A published paperstage names the pieces of published sets by the files the site serves, instead of carrying each picture inside the page: pages that weighed megabytes now load their pictures separately, and the browser caches them.
+
+## 0.2.0-alpha.932
+
+### Patch Changes
+
+- [#1323](https://github.com/rizom-ai/brains/pull/1323) [`3fcbbb7`](https://github.com/rizom-ai/brains/commit/3fcbbb72edcc2a183f84f25a3d2755e81b02505c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Paperstage sets: a brain's own sets of cut-out pieces are content (`paperstage-set`, published to offer them). The editor's drawer shows one set at a time, the brain's sets first and those suiting the stage before the rest, and their pieces can be backdrops. Pasted paperstages show those pieces and still no other pictures.
+
+## 0.2.0-alpha.931
+
+### Patch Changes
+
+- [#1327](https://github.com/rizom-ai/brains/pull/1327) [`3cf043c`](https://github.com/rizom-ai/brains/commit/3cf043c60185e58aeb478b449903af4ad6a804f0) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Following a link to another brain's entry now opens what your brain can show you, not only a page.
+
+  - **A copy your brain holds opens from here.** When your brain keeps a shared copy of the entry a link names, following the link opens that copy without asking the other brain: in Studio, the copy's entry, read-only; in Obsidian and Neovim, its file at `@brain/type/id.md`. A copy whose owner stopped sharing it does not count, and the copy's own visibility decides who sees it.
+  - **An entry a trusted brain shares with yours opens as its text.** When a brain that trusts yours shares an entry with it and your brain keeps no copy, following a link to it shows the entry's text, read-only: in Neovim, in a buffer named `brain://@brain/type/id`; in Obsidian, in a window over your note; in Studio, in a new tab. Only people at trusted or above see it, as with shared copies. Nothing of it is kept.
+  - **Older editors keep working as before.** The drive's `.brain/resolve` gives copies and shared text only to an editor that asks for them with `readable=1`. An older Obsidian or Neovim plugin, or an older `brain vault`, gets the same answers as before: a page, or that there is none.
+
+## 0.2.0-alpha.930
+
+### Patch Changes
+
+- [#1322](https://github.com/rizom-ai/brains/pull/1322) [`fe692e7`](https://github.com/rizom-ai/brains/commit/fe692e7ad571a1ebf608480c7cb02cd95c0c7944) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Another brain's entry now has one address everywhere: `@brain/type/id`, as in a link like `[[@yeehaa.io/post/x]]`.
+
+  - **References and shared copies hold that address.** Their `sourceBrain`, `sourceEntityType` and `sourceEntityId` fields are replaced by one `address` field. A reference keeps `sourceUri` as where it came from. Your stored references and shared copies are moved to the new form once, when the brain starts after this update; nothing else about them changes. A reference's brain is the domain its author's `did:web` names, or else the host of its page.
+  - **Shared copies on the drive.** A copy of another brain's entry sits on the drive and in a synced vault at its address, `@brain/type/id.md`, as its owner wrote it. A link to the entry then opens the copy in Obsidian and Neovim, read-only. The drive refuses to save, delete or add anything there, and the vault puts back any edit made there. Connected brains' own records (`agent/`) are no longer on the drive.
+  - **Shared entries resolve between trusted brains.** A link to an entry another brain shares with yours, not only a public one, now resolves when that brain trusts yours. Brains from before this update answer as they did.
+  - **A link that stops resolving is flagged in the Inbox.** When an entry a link points at is gone, or its brain stops answering, the Inbox says so. The link itself is left as you wrote it.
+
+## 0.2.0-alpha.929
+
+### Patch Changes
+
+- [#1315](https://github.com/rizom-ai/brains/pull/1315) [`5577ad7`](https://github.com/rizom-ai/brains/commit/5577ad76cc46eec0a5209dbbcb7f7201a5c299c8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain can now tell when people discuss its work on Hacker News. Add `discussions` and `hacker-news` to a brain: every 15 minutes it looks for Hacker News stories and comments that link to the brain's domain (and any listed under `plugins.hacker-news.domains`), and lists each thread in the Inbox under **Discussions** with its points, comment count and what is new. Opening a thread shows its newest comments; **Done** quiets it until more comments arrive, and **Dismiss** quiets it for good. Comments are read from Hacker News when a thread is opened and never stored.
+
+## 0.2.0-alpha.928
+
+### Patch Changes
+
+- [#1320](https://github.com/rizom-ai/brains/pull/1320) [`2651f57`](https://github.com/rizom-ai/brains/commit/2651f577847fadc40e99cfa6042ae562c9f76e40) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The Paperstage editor has a Backdrop picker beside the Stage picker: ridges, none, or one of the drawn pieces, written into the outline's frontmatter and shown behind its opening screen.
+
+- [#1321](https://github.com/rizom-ai/brains/pull/1321) [`f73cb9e`](https://github.com/rizom-ai/brains/commit/f73cb9efd9a5eb676e8fe6833b2415ec83545aea) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The Paperstage editor works on a phone: the controls wrap, the stage gets most of the screen, and the outline follows below it.
+
+## 0.2.0-alpha.927
+
+### Patch Changes
+
+- [#1317](https://github.com/rizom-ai/brains/pull/1317) [`191aeeb`](https://github.com/rizom-ai/brains/commit/191aeeb5a90fe3fefb57c74e91a206d639e6b278) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A site can name the image its links preview with: `ogImageId` in its site info names an image entity, and every page that has no preview image of its own (`og:image`, `twitter:image`) uses it, as an absolute URL.
+
+## 0.2.0-alpha.926
+
+### Patch Changes
+
+- [#1319](https://github.com/rizom-ai/brains/pull/1319) [`0d876ea`](https://github.com/rizom-ai/brains/commit/0d876eab6c344e292a9a55321aae39b644ad616c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A visitor who keeps a paperstage they made can also ask to show it in the site's gallery. The ask arrives with the claim in the owner's Inbox, which offers "Show in the gallery": approving publishes the paperstage under a slug of its own, and it appears on the paperstages page.
+
+- [#1318](https://github.com/rizom-ai/brains/pull/1318) [`160f535`](https://github.com/rizom-ai/brains/commit/160f5353a719bab8b05f7c3264844b57b3e3b688) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The paperstages page is a gallery: each card shows the paperstage's own opening screen, live and scaled down, with its title, line, occasion and date, and opens it on a click.
+
+## 0.2.0-alpha.925
+
+### Patch Changes
+
+- [#1316](https://github.com/rizom-ai/brains/pull/1316) [`fab4df0`](https://github.com/rizom-ai/brains/commit/fab4df056ec6b280f37fb7a483d481fd0f793d18) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The Paperstage editor has an Effects drawer that writes the format's comments for the screen being written: Turn over (a counter screen and its back), Context, Detail (a `###` behind the screen), Keep in view, and how the screen arrives (slide, lift, turn, fold, stay).
+
+- [#1316](https://github.com/rizom-ai/brains/pull/1316) [`b59f6c8`](https://github.com/rizom-ai/brains/commit/b59f6c8dbea991e0f97a1c82eb4c549fa309e2a4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A paperstage made in the editor can name a drawn piece as its backdrop (`backdrop: landscape-mountains`), shown behind its opening screen in its stage's inks; before, only `ridges` and `none` were kept.
+
+- [#1316](https://github.com/rizom-ai/brains/pull/1316) [`05d7b17`](https://github.com/rizom-ai/brains/commit/05d7b17e0751e4ef3894ce40f8f151c24f711f48) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A Paperstage outline can show drawn cut-outs without an image of its own: the try page's editor has a Pictures drawer with the `paperstage` library's landscape set (0.4.0), and a click puts a piece on the screen being written. A pasted paperstage shows these pieces, in the inks of its stage, and still no other pictures. The pieces are served at `/paperstage/cutouts/<palette>/<id>.svg`.
+
+  A made paperstage's link previews when shared: its page carries Open Graph and Twitter tags with its title and the Paperstage card (`/paperstage/card.jpg`), and its note has a Copy button for the link.
+
+- [#1316](https://github.com/rizom-ai/brains/pull/1316) [`b7c63c3`](https://github.com/rizom-ai/brains/commit/b7c63c3ee1d005e7c81ca5de2c1336dc83fb4cbc) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The Paperstage editor can start from a published paperstage: a "Start from…" menu lists the brain's published paperstages (`/paperstage/examples.json`) and loads one's outline, with its title and stage (`/paperstage/source/<slug>.md`); it asks before replacing an outline already written. A published paperstage's page shows the drawn cut-outs too, inline in its stage's inks.
+
+## 0.2.0-alpha.924
+
+### Patch Changes
+
+- [#1314](https://github.com/rizom-ai/brains/pull/1314) [`fd431b1`](https://github.com/rizom-ai/brains/commit/fd431b19dc44d92ac5e01749497d6c50c83a871a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A link on a Paperstage screen can be clicked again when a cut-out stands over it: cut-outs no longer take clicks (the `paperstage` library 0.3.3).
+
+- [#1314](https://github.com/rizom-ai/brains/pull/1314) [`4a33573`](https://github.com/rizom-ai/brains/commit/4a33573a37d889906cce21648ba50b60b866a540) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The Paperstage try page (`/paperstage/new`) is an editor: the outline on the left, the stage playing it on the right as it is written, a stage picker that writes `stage:` into the outline, and one button that makes it a paperstage. It posts through the forms engine as before. A built-in form may now render its own section (`render`); the engine still issues the token and handles the post. Paperstage now uses the `paperstage` library 0.3.3, whose stage sizes its words by itself, so it plays in a panel.
+
+## 0.2.0-alpha.923
+
+### Patch Changes
+
+- [#1313](https://github.com/rizom-ai/brains/pull/1313) [`302ba22`](https://github.com/rizom-ai/brains/commit/302ba229eb74a4abcebf6d2d38cbdc60fce4c0dc) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The link conversion (`system_convert-links`) no longer rewrites a link that is part of what an entry stores, such as an item in a FAQ's list of sources. A link is converted only when the entry still reads back with it converted. A confirmed conversion now names any entry that refused its rewrite, and still writes the others.
+
+## 0.2.0-alpha.922
+
+### Minor Changes
+
+- [#1311](https://github.com/rizom-ai/brains/pull/1311) [`5938265`](https://github.com/rizom-ai/brains/commit/5938265e403262dd6f39f253e8ef0e9576727b72) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Storyfold is renamed Paperstage: the library is `paperstage` on npm (0.2.0, stylesheet `paperstage.css`, script `paperstage.js`, CSS prefix `ps-`), the entity type `paperstage`, the capabilities `paperstage`, `paperstage-intake` and `paperstage-answer`, the routes `/paperstages` and `/paperstage/…`, and a claim's `paperstageId`. A brain's `storyfold` content moves to a `paperstage` directory, its images and prompt with it.
+
+## 0.2.0-alpha.921
+
+### Patch Changes
+
+- [#1312](https://github.com/rizom-ai/brains/pull/1312) [`8e790b1`](https://github.com/rizom-ai/brains/commit/8e790b13f6921d899f6e989fc705932e6959329d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The link conversion (`system_convert-links`) now also converts Markdown links that point at one of the brain's own entries, whether written as `[words](type:id)`, as a page path like `/docs/some-page`, or as a full address on the brain's own site. Each becomes `[[type/id|words]]`, keeping its words and any heading. Links to other brains and other sites stay as written. As before, the first call only reports what it would change, and nothing is written until it is confirmed.
+
+- [#1309](https://github.com/rizom-ai/brains/pull/1309) [`b37a06c`](https://github.com/rizom-ai/brains/commit/b37a06c5f4564d78e836d79186fa8201f0a50aac) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Searching connected brains costs the brains you ask less: when both brains use the same embedding model, the brain asked compares meaning directly instead of embedding your words again.
+
+  - Your brain embeds your words once per search across brains, and only when at least one brain will be asked. It sends that vector beside the words to every brain it asks.
+  - The vector is of exactly the words sent, at most 500 characters: what you typed, or for Related across brains the note's title and opening. It is never the stored meaning of a whole note.
+  - A brain on the same model, size and prompt revision compares the vector and makes no embedding call of its own. Any other brain, including one from before this release, searches your words as it did.
+  - The brain asked still sets its own limits: 60 searches an hour from one brain, the daily budget, and `busy` past either.
+  - If embedding fails or is slow, your brain sends the words alone, and the search goes on.
+
+## 0.2.0-alpha.920
+
+### Patch Changes
+
+- [#1310](https://github.com/rizom-ai/brains/pull/1310) [`6301cce`](https://github.com/rizom-ai/brains/commit/6301cce8018ed9b6620a96d9af5e39858713526d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio's Administration page now offers "Add a person" on the People tab as well as on Invitations, so you can add someone from the list of everyone who has access.
+
+## 0.2.0-alpha.919
+
+### Patch Changes
+
+- [#1304](https://github.com/rizom-ai/brains/pull/1304) [`054803d`](https://github.com/rizom-ai/brains/commit/054803de949b11759e2bda080d304f053d0b0843) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Opening Ask beside an entry no longer rebuilds the editor, so the writing keeps its cursor, scroll and undo history. Ask now puts the cursor in its message box when you open it, and gives focus back to the Ask button when you close it. A dropdown's hint in an entry's fields now shows below it, as other fields' hints do. On the dashboard, the empty network message, the topic list's numbers and counts, and the network map's key are easier to read, and screen readers read each map label once.
+
+## 0.2.0-alpha.918
+
+### Patch Changes
+
+- [#1308](https://github.com/rizom-ai/brains/pull/1308) [`19122c2`](https://github.com/rizom-ai/brains/commit/19122c27d0473ac7363131f02daeb9b8e4291cdc) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Related can show what the brains yours is connected with hold near the note you are in, when you turn it on.
+
+  - It is off by default, and nothing leaves your brain while it is off. Turn it on per editor: **Related across connected brains** in Obsidian's plugin settings, `related = { other_brains = true }` in Neovim's setup.
+  - When it is on, the related panel or pane lists their entries under "Other brains", below your own brain's, each marked with its brain. A click in Obsidian, or Enter in Neovim, opens one as a link to it opens.
+  - Your brain asks them with the note's title and opening, at most 500 characters in all, never the whole note. It asks only after you have stayed on a note for two seconds, and once until you save the note. A brain that is busy or does not answer is named there, and not asked again for now.
+  - The drive's `.brain/related` takes `&brains=all`, or a comma list of domains, as `.brain/search` does, and answers with `others`, `notAnswering` and `busy`; `brain vault --json` passes `brains` on in a `related` line.
+
+## 0.2.0-alpha.917
+
+### Patch Changes
+
+- [#1305](https://github.com/rizom-ai/brains/pull/1305) [`f9c463e`](https://github.com/rizom-ai/brains/commit/f9c463ea0e8609c0912f941c0fe5ba7306f64cc2) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A source your brain's answer drew from another brain now opens as a link to that brain's entry does.
+
+  - When your brain asks a brain it is connected with, each source that brain cites carries its address, `@yeehaa.io/post/scale`, made from that brain's domain and the entry's type and id.
+  - In Neovim's Ask pane such a source shows its address. Enter opens it as `gf` opens a link to it: its page in the browser, or why it cannot open. `i` on it inserts `[[@yeehaa.io/post/scale|Its Title]]` at the cursor in the note beside the pane.
+  - In Obsidian's Ask panel a click on such a source opens it the same way, and **Insert link** puts that link at the cursor in your note.
+  - In Studio's chat a source with a page still opens that page. One without a page opens through its address, in a new tab.
+  - The drive's Ask answer gives such a source as `address` beside its `url`, never as a file of yours; `brain vault --json` passes it on.
+
+- [#1306](https://github.com/rizom-ai/brains/pull/1306) [`a5a4fc2`](https://github.com/rizom-ai/brains/commit/a5a4fc29440e2f6f7ed042d31fbb85981dc46ec8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The newsletter signup in a site's footer is easier to read: its small label is a little larger and in the site's muted text color instead of a faded accent. Filled buttons set their words in the color each theme picks to read on its accent, and a hovered button's color shifts away from its words instead of toward them, so the words stay readable at rest and under the pointer in light and dark mode. Themes that don't pick their own colors look the same at rest.
+
+- [#1307](https://github.com/rizom-ai/brains/pull/1307) [`e3e771e`](https://github.com/rizom-ai/brains/commit/e3e771eb709b0e083c4610d0ed26d877d956bac4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A followed folder that you delete stays deleted.
+
+  - Before, a sync running at that moment could write into the folder and so make it again. `brain vault` then took it for still there and kept following. Files and the sync state are now only written into a folder that still exists, so following stops and says the folder is gone.
+
+## 0.2.0-alpha.916
+
+### Patch Changes
+
+- [#1299](https://github.com/rizom-ai/brains/pull/1299) [`db7735f`](https://github.com/rizom-ai/brains/commit/db7735f58704c5b911775c6e31f5799203036fdf) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Link to an entry of a brain yours is connected with, from your editor: `[[@yeehaa.io/post/scale|Scale Without a Center]]`.
+
+  - In Neovim, type `[[@` and completion offers the brains yours is connected with. Pick one and type a few words: completion offers that brain's entries, and picking one writes the link with its title. `gf` on such a link opens the entry's page in the browser, or says that its brain does not answer or shows no such entry.
+  - In Obsidian, the same after `[[@`. Clicking such a link opens the entry's page in the browser, where Obsidian would otherwise make a new file of it.
+  - In Studio's editor, a ⌘-click on such a link opens the entry's page in a new tab.
+  - The page comes from what your brain last heard of a link you saved, or from asking that brain now. Only the words you type are sent to it.
+  - The drive answers `.brain/brains` with the brains you may link to and `.brain/resolve?address=@brain/type/id` with an entry's title and page; `brain vault --json` passes both on as `brains` and `resolve` lines.
+
+## 0.2.0-alpha.915
+
+### Patch Changes
+
+- [#1302](https://github.com/rizom-ai/brains/pull/1302) [`454aee9`](https://github.com/rizom-ai/brains/commit/454aee97746485f80e31525f1f61c5bce1316be3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Small words in a site's accent color (labels, links, dates, the current page in a list, words that light up on hover) can use a deeper shade of the accent when the accent itself is too light to read at that size. Large headings, buttons, borders and other colored shapes keep the accent itself. Themes that don't name a deeper shade look exactly as before.
+
+## 0.2.0-alpha.914
+
+### Patch Changes
+
+- [#1301](https://github.com/rizom-ai/brains/pull/1301) [`1afee20`](https://github.com/rizom-ai/brains/commit/1afee20a470570468962b7dc922215e0d53ee551) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A site's `themeMode` can be `system`: its pages follow each visitor's own light or dark preference (and its changes) until the visitor picks one with the theme switch. The markup still states a theme, dark until the script settles it before paint; a form's own page follows the visitor the same way, and a deck carousel, an image with no visitor to follow, is drawn dark.
+
+- [#1303](https://github.com/rizom-ai/brains/pull/1303) [`dc1782e`](https://github.com/rizom-ai/brains/commit/dc1782efe465a2fe0761d91a45ac17ce859b7139) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A file moved in a synced folder or vault while a sync is reading it is no longer mistaken for a deletion.
+
+  - Before, the sync could list the folder before the move and read it after, see the old file gone with no new one, and hold its deletion for your yes, or stop with an error. It now leaves a file that went away while it was being read to the next sync, which the move itself starts, and which moves the entry in your brain.
+
+## 0.2.0-alpha.913
+
+### Patch Changes
+
+- [#1300](https://github.com/rizom-ai/brains/pull/1300) [`222bd53`](https://github.com/rizom-ai/brains/commit/222bd532d3b5cf4eb706b40d2382dab4af06da9f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The board declares the lifecycle of action items:
+
+  - A lifecycle can name the one entity type it governs, for a workspace that links every type; the shell refuses its steps on any other type.
+  - A step whose action asks a fixed question carries it, and Studio asks it before taking the step.
+  - The board declares To do → Doing → Blocked → Done, with Dropped off the path, and its steps as their own actions (start, block, finish, reopen, drop) in place of `move`. A card's moves and drop targets come from the declaration, and an action item's own page in Studio offers the same steps.
+  - `@rizom/brain/services` exports `entityLifecycleSchema`, `lifecycleStepsFrom` and their types.
+
+## 0.2.0-alpha.912
+
+### Patch Changes
+
+- [#1213](https://github.com/rizom-ai/brains/pull/1213) [`1ba01a6`](https://github.com/rizom-ai/brains/commit/1ba01a6cc12a9f820df7ca2aa20cb0bfd27ff1ae) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An agent's file no longer carries its ATProto card refresh state: `cardCid`, `cardLastError`, `cardFailureCount`, `cardUnavailableAt` and `cardStaleAfter` are retired fields. An agent file that still has them imports as before and is written back without them on the next start. The card refresh keeps its state in the brain's runtime state, as it has since those fields stopped being written, and no longer starts an agent's record from the fields in its file.
+
+## 0.2.0-alpha.911
+
+### Patch Changes
+
+- [#1296](https://github.com/rizom-ai/brains/pull/1296) [`7606608`](https://github.com/rizom-ai/brains/commit/76066082b68edb22bd50ec9c4d0441424247b8e2) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The dashboard explains itself:
+
+  - Plain words for the maps: "Topics", "placed by meaning", "Reference" and "Other"; on the network "Connected agents", "This brain", "seen through a peer" and "group".
+  - The knowledge map says how many of the public entries it holds, and an empty map or network drops its legend and zeros. An empty network says how to connect one instead of an amber "Waiting".
+  - On a tablet the topic index sits under the map, so the map keeps its size. Crowded labels stay near their topic, and two shortened labels never read the same.
+  - System says each thing once: one health band, empty maps as a state rather than a fault, no repeated entity counts.
+  - "What is this" says what a brain is; "What I hold" adds up the rest past four types; linked rows carry an arrow.
+
+## 0.2.0-alpha.910
+
+### Patch Changes
+
+- [#1298](https://github.com/rizom-ai/brains/pull/1298) [`83c4148`](https://github.com/rizom-ai/brains/commit/83c41489b4859810d1103478738289bfbbace59c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Storyfold 0.1.2: the `riso` stage (a risograph print, with fluorescent inks on black at night), the `theatre` stage (a paper theatre, light and dark) and the `dusk` stage, and a stage's typefaces load on its page.
+
+## 0.2.0-alpha.909
+
+### Patch Changes
+
+- [#1297](https://github.com/rizom-ai/brains/pull/1297) [`ad7eec6`](https://github.com/rizom-ai/brains/commit/ad7eec601ed0f88066c6fa6cc128b4ebf87b0753) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Search the brains yours is connected with, from your editor.
+
+  - In Neovim, `:Brain search! tea ceremonies` searches your brain and every brain it is connected with. Their entries follow yours in the quickfix list, each marked with its brain (`@yeehaa.io  Tea Ceremonies`); Enter on one opens its page in the browser, or says it has none. `:Telescope rizom_brain search across=true` picks from the same.
+  - A brain that does not answer within five seconds is named as not answering, and one past its limits as busy; your brain leaves a busy one alone until it takes searches again.
+  - Only the words you typed leave your brain, never your notes. No AI model runs on either side.
+  - Any brain may search yours: it finds your public, published entries, and your shared ones too when your brain trusts it, each as its title, the passage that matched and its page, never its text.
+  - Your brain sets what being searched costs it: at most 60 searches an hour from any one brain (`a2a.searchesPerCallerPerHour`), and each counts against the daily allowance of public questions (`a2a.publicAsks`). Past either, a search is answered as busy.
+  - `brain vault --json` takes `brains` on a `search` line (`all`, or a comma list of domains) and answers with what each brain found.
+
+## 0.2.0-alpha.908
+
+### Patch Changes
+
+- [#1295](https://github.com/rizom-ai/brains/pull/1295) [`c267c1e`](https://github.com/rizom-ai/brains/commit/c267c1e8df267d8c8f2dc3e1df0913a8ebe2ad5d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A note can link to another brain's entry, and the site links to that entry's page.
+
+  - Write the link as `[[@yeehaa.io/post/scale-without-a-center|words]]`: the brain's domain after `@`, then the entry's type and id, as a link to your own brain's entry is written.
+  - When an entry with such a link is saved, your brain asks that brain where the entry is, and asks again every day. The site links the words to the entry's page there once that brain answers. An entry that brain does not show publicly stays as its words, never a dead link.
+  - Any brain may ask yours where one of your public, published entries is. It gets the title and the page, never the text, and no AI model runs to answer.
+  - Studio shows such a link as its words for now.
+  - A type name is lowercase letters, digits and dashes, starting with a letter, so it is never mistaken for a brain's domain. A plugin registering any other name is refused.
+
+## 0.2.0-alpha.907
+
+### Patch Changes
+
+- [#1293](https://github.com/rizom-ai/brains/pull/1293) [`1316e87`](https://github.com/rizom-ai/brains/commit/1316e8753c4ca20e845f589989d29f68a2087552) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The agent and knowledge maps can be used without seeing the drawing or holding a mouse.
+
+  - Under the agent map, on the dashboard and on the site, a "List of agents" button opens a list of every agent the map draws, nearest first, with its status (approved, pending review, archived, or a sighting and who introduced it), its kind, its distance and its constellation.
+  - On a phone, the dashboard's maps can be scrolled sideways from the keyboard: Tab reaches the map, which shows a focus ring, and the arrow keys pan it. Where a map fits its card, Tab passes it by.
+  - The agents on the map no longer take keyboard focus one by one inside the drawing, where a screen reader could not name them. Pointing at or tapping an agent still shows its details.
+  - On a site with no theme, the agent section's button and accents use a darker amber, so the button's text is easy to read.
+  - On the site, the agent map is drawn as a block again, without a few pixels of extra space under it.
+
+- [#1294](https://github.com/rizom-ai/brains/pull/1294) [`ab81d6b`](https://github.com/rizom-ai/brains/commit/ab81d6bd3a4d7c85db86b630dbab5515925879cb) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Entity types declare their lifecycle:
+
+  - A Studio workspace declares `lifecycle`: its entity types' states in path order and the steps its actions take between them. It replaces `publishesEntityTypes`.
+  - The shell runs the declaration as a state machine (xstate) and refuses a step the entry's current state does not allow, before the action runs.
+  - content-pipeline declares draft → queued → published, with failed off the path; its own per-action status checks are gone.
+  - Studio draws the path on the entry, with the steps open from where it stands, and asks first for a step whose action needs a confirmation.
+
+## 0.2.0-alpha.906
+
+### Patch Changes
+
+- [#1292](https://github.com/rizom-ai/brains/pull/1292) [`4450e7b`](https://github.com/rizom-ai/brains/commit/4450e7b86067b3354583675ad7ed7902fea31d43) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Names on the agent map and the knowledge map site sections are readable at every screen width.
+
+  - The names on both maps used to shrink with the map: on a phone they were 3 to 5 pixels tall, and on a wide screen 5 to 8. They now render at the site's small text size, never below 11 pixels, on a phone, a tablet and a desktop. This needs no script.
+  - On a narrow screen, a name that does not fit is left off the map, not shrunk or set over another name. The map's tooltips and the agents page still carry every agent's name.
+  - A topic's name on the knowledge map sits on its own territory, not beside a neighbor's.
+  - The knowledge map's key moves under the map as text, in the same size, and wraps on a narrow screen.
+
+## 0.2.0-alpha.905
+
+### Patch Changes
+
+- [#1290](https://github.com/rizom-ai/brains/pull/1290) [`7847d0b`](https://github.com/rizom-ai/brains/commit/7847d0be6b21cd4461f7413aff70241036f0c47c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The Publish page has a Calendar under its board: what is scheduled and what went out, in time order, each marked Scheduled or Published and shown in the reader's own time.
+
+## 0.2.0-alpha.904
+
+### Patch Changes
+
+- [#1289](https://github.com/rizom-ai/brains/pull/1289) [`7a19f30`](https://github.com/rizom-ai/brains/commit/7a19f3084838b1361370435e536bb7aa756b15eb) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Every name on the agent and knowledge maps is easy to read, in light and dark mode, in every theme.
+
+  - Each name on a map now sits on a thin outline in the color of the ground behind it, so a glow, a mist, a ring or a thread passing underneath no longer makes it hard to read.
+  - On the agent proximity map site section, agent names, ring distances and second-order sightings used to be drawn in see-through ink. They now use the theme's own text colors.
+  - A second-order sighting's name is no longer half-faded. It is set one step quieter than the name of an agent the brain has met, still easy to read, and its mark stays the half-light dot the map's key shows.
+  - Ring distances on the agent map are drawn above the threads and glows that cross them.
+  - Constellation and topic territory names use the secondary color as text: on the public dashboard it is pulled slightly toward the text color, so it reads on the map's ground in every theme.
+  - The knowledge map's key is no longer faded: its names use the theme's muted text color.
+
+- [#1291](https://github.com/rizom-ai/brains/pull/1291) [`e701740`](https://github.com/rizom-ai/brains/commit/e70174088cdd090f6155438b51d486f41ae9c629) Thanks [@yeehaa123](https://github.com/yeehaa123)! - ⌘K does more:
+
+  - Before anything is typed, a Recent group lists the entries last opened in this browser.
+  - An action that asks for something can be offered too: choosing it opens its page with its form showing. Invite someone opens Administration's Invitations with Add a person open.
+  - With an entry open whose type can be published, Publish this goes through the entry's own confirmation; Ask about it shows only where it can be asked about.
+
+## 0.2.0-alpha.903
+
+### Patch Changes
+
+- [#1288](https://github.com/rizom-ai/brains/pull/1288) [`f5966b0`](https://github.com/rizom-ai/brains/commit/f5966b00a044f94e4593bf3469f8135733d9e344) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An entry can be published at a chosen time. On the Publish board, Schedule… on a draft or a queued entry asks for a date and time, in the browser's own time; the entry then waits under Scheduled and goes out when its time comes, whatever its type's usual schedule. A scheduled entry can change its time, go back to publishing in its turn, or back to drafts. The time is kept across restarts. Action forms gain a date-and-time control.
+
+## 0.2.0-alpha.902
+
+### Patch Changes
+
+- [#1286](https://github.com/rizom-ai/brains/pull/1286) [`bafe2fb`](https://github.com/rizom-ai/brains/commit/bafe2fb9a71912058324cae5d5a52cdea858f9c4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Open items and lists read well on a phone:
+
+  - An open Inbox, Memory or Board item has the screen to itself: the list's counts, filters and pager step aside, and the top bar leads back without offering the page's own action.
+  - An open Inbox item shows who it is from, when it came and its priority; Inbox actions say "Mark done".
+  - An open Board card can be moved, dropped, opened in the editor and traced to its conversation, and no longer repeats its title as its text.
+  - Entries without an editable title keep their name on the page.
+  - While entries are picked for Refine, the top bar says how many.
+  - List pages lose the empty band under the top bar; Library's Compact moves into the filter panel and the pager stops repeating the total.
+  - Ask's send button sits at the end of the composer; Save and Publish are shorter in the top bar.
+  - Chat's link to an entry names it; Memory's kind filter reads "All kinds".
+  - The Library sheet counts images and documents.
+  - A chart with marked days names them under it, and the marks show in dark mode.
+
+- [#1287](https://github.com/rizom-ai/brains/pull/1287) [`b0159e6`](https://github.com/rizom-ai/brains/commit/b0159e6652af514f72a7e1b7951bf9298f27cebf) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio lays out well on a tablet and a desktop:
+
+  - Filter panels in Library and Chat open in place instead of floating over the results; a pressed control such as Compact is filled, not ringed like focus.
+  - The conflict card folds to its title and offers Use latest version and Keep mine directly, each confirmed first.
+  - Add a person uses Studio's own selects, and its Delivery label and mode say what they are for; action forms can carry a hint per field.
+  - Tag chips sit in line, at one height.
+  - Images: the open image is ringed without crossing its title, the grid leaves no empty columns, the details are titled, and an image no entry uses can be deleted.
+  - Forms are capped at a readable width and list rows keep their actions near their titles.
+  - Home's badge counts each item once.
+  - An entry's cover image keeps its own title and alt text folded away.
+  - Chat's header links the entry it is about in one pill, so the title keeps its room.
+  - The format bar wraps instead of overlapping in a narrow editor.
+  - The anchor profile's fields are described in plain words.
+
+## 0.2.0-alpha.901
+
+### Patch Changes
+
+- [#1285](https://github.com/rizom-ai/brains/pull/1285) [`c0aade0`](https://github.com/rizom-ai/brains/commit/c0aade0dc08fee0879b3e0d159c6cb10dc94fceb) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Archived agents are readable again, on a site's agents page and on the agent maps.
+
+  - Agents page: archived cards used to be faded, which left the name, domain and description too faint to read comfortably. Archived cards now keep full-strength text and are marked instead with an "Archived" chip in the card's top corner, a dashed border and the page background in place of the card fill, so they still stand apart from connected agents.
+  - Agent maps (the dashboard's Network tab and the agent proximity map site section): an archived agent's name used to fade along with its mark until it was barely visible. The faint trace that marks an archived agent stays, matching the map's key, but the name now keeps full contrast and is set in italic so it still reads as archived.
+
+## 0.2.0-alpha.900
+
+### Patch Changes
+
+- [#1283](https://github.com/rizom-ai/brains/pull/1283) [`1aaa75b`](https://github.com/rizom-ai/brains/commit/1aaa75b771b0541bcfaedaaec427174a4bc17c20) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio speaks in plain words, one vocabulary throughout:
+
+  - Labels Studio makes from field and type names read in sentence case, as written labels do ("Published at", "Site info"), keeping acronyms ("OG image"). Prompt titles the brain generated in the old case are corrected at start; Obsidian base files keep their names.
+  - Publishing and Site name a type as Library does, from the site's labels ("Field note", not "post").
+  - A read-only field shows a date as a date, a choice in words and a field's label rather than its key.
+  - A field's schema description shows under it.
+  - Skill examples are written one sentence to a box, not as tags.
+  - Chat's conversation details name the entry a conversation is about, with a link to open it, and list the files sent in it.
+  - The Properties summary names the fields people see, never hidden ones, and counts the rest.
+  - Directory sync says "Modified" or "New file" and "Needs attention", not Git codes.
+  - The Inbox calls it priority throughout; Memory says Holds and Overturned throughout; every date is written day first.
+  - A save says "Saved.", and the conflict card says "This entry changed elsewhere".
+
+## 0.2.0-alpha.899
+
+### Patch Changes
+
+- [#1284](https://github.com/rizom-ai/brains/pull/1284) [`0da8a02`](https://github.com/rizom-ai/brains/commit/0da8a025dfea5eff4a6b8f18d232b099550c1352) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Two syncs of one folder started at once in the same process no longer both win its lock: they now take it one after another. Before, the second could read this process's id in the lock the first had just made, take it for one left behind, and take it over.
+
+## 0.2.0-alpha.898
+
+### Patch Changes
+
+- [#1282](https://github.com/rizom-ai/brains/pull/1282) [`cf08c46`](https://github.com/rizom-ai/brains/commit/cf08c46051d6499bb3331d0b2ae4716079f8e0d4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Map legends now show exactly the marks each map draws. Each legend marker is drawn from the same definition the map draws with, instead of being guessed from the entry's wording:
+
+  - Dashboard knowledge map: "High signal" is the hollow ring the map draws, not an amber dot, and "Background" is the small faint dot, not a ring. Published, Skill and Topic zone keep their marks, now at the map's relative sizes.
+  - Dashboard agent proximity map (when no network widget draws it): "Pending review" is the purple circle the map draws, not an amber dot. "Second-order sighting" is the purple diamond. "Archived" is faded as on the map. "Constellation" is new in the legend, and "Other agents" appears when an agent with another status is on the map.
+  - Network tab's agent map: the key draws the map's own marks instead of text symbols (lit bulbs for a person, a team and an organization, the faint trace of an archived agent), and now also lists pending review, second-order sightings and constellations.
+  - The knowledge map drawn by the knowledge-map plugin: its legend lists the same categories as the dashboard's (Published, Skill, High signal, Background, Topic zone), each drawn with the plugin's own mark. Background marks were missing, published lacked its bright core, and the topic border was drawn dashed where the map draws a faint line.
+
+- [#1269](https://github.com/rizom-ai/brains/pull/1269) [`9a15db1`](https://github.com/rizom-ai/brains/commit/9a15db14ace37ba2169caf1306831d2684cd14e1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The storyfold format comes from the `storyfold` library on npm (Apache-2.0): its parser, outline renderer, stage script and stylesheet. `@brains/storyfold-format` keeps only the brain's side: the frontmatter schema, the page template and where the script is served. Markdown in a storyfold is now rendered with raw HTML escaped and unsafe links dropped, and the stage script plays on in a frame without an address.
+
+## 0.2.0-alpha.897
+
+### Patch Changes
+
+- [#1281](https://github.com/rizom-ai/brains/pull/1281) [`9eea980`](https://github.com/rizom-ai/brains/commit/9eea9806e435e286f42e4680210c97a4e86cc5a3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The shell now encrypts the secrets a brain stores. It reads the deployment's key from `BRAIN_ENCRYPTION_KEY`, which replaces `ACCOUNT_SETTINGS_ENCRYPTION_KEY`; the old name is no longer read. For each purpose the shell derives a separate key, and it gives plugins a sealer for their purpose, never the key itself. Per-account plugin settings and the Matrix keys a brain holds now use these sealers. Matrix keys stored before this still open. A stored value that isn't sealed is refused. Account settings switch to the shared sealed format: none were stored in the fleet.
+
+## 0.2.0-alpha.896
+
+### Patch Changes
+
+- [#1280](https://github.com/rizom-ai/brains/pull/1280) [`26fff80`](https://github.com/rizom-ai/brains/commit/26fff802dbf25518ea7b5f1d9cd38731bf301bc0) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Each fleet brain's encryption key is now named `brainEncryptionKey` in its encrypted secrets, and reaches the brain as `BRAIN_ENCRYPTION_KEY`. The key encrypts every secret the brain stores, not only account settings. `secrets:ensure-keys` moves a key stored as `accountSettingsEncryptionKey` to the new name, keeping its value. Until a brain's file is moved, deploys read the key under its earlier name.
+
+## 0.2.0-alpha.895
+
+### Patch Changes
+
+- [#1278](https://github.com/rizom-ai/brains/pull/1278) [`61cc76a`](https://github.com/rizom-ai/brains/commit/61cc76a4887fd020a2e50f4c93ae2a09f7715293) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Sync clients can search the brain. The drive answers `GET .brain/search?q=…&limit=…` with the entries found, by meaning where the brain keeps an index of it and by their words where it does not, each as its file, title, type, score and excerpt, as the person may see them. `brain vault --json` passes it on: `{"type":"search","id":1,"query":"…"}` is answered by `{"type":"found","id":1,"status":"ok","entries":[…]}`. Rizom Brain for Neovim uses it for `:Brain search` and `:Telescope rizom_brain search`.
+
+- [#1279](https://github.com/rizom-ai/brains/pull/1279) [`33cb794`](https://github.com/rizom-ai/brains/commit/33cb79424b56bfb4d384d91bdbde255b5b061ff7) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A deploy no longer leaves a brain's Matrix bot chatting without encryption. During a deploy the previous process still runs for a moment, and its routine removal of old bot devices also removed the new start's devices. That cut off the new start's encryption setup with a 401. A new start now records its chat device in shared state before it creates any device. An older process that sees a newer device recorded stops tending the bot's devices and removes nothing.
+
+## 0.2.0-alpha.894
+
+### Patch Changes
+
+- [#1274](https://github.com/rizom-ai/brains/pull/1274) [`5f9aeef`](https://github.com/rizom-ai/brains/commit/5f9aeefade4641efb103844faaab0db75cb55070) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A form's tables can be filled in from a file in the owner's own layout. Each table in Studio's form editor now offers "Read your own file": the brain reads a spreadsheet saved as CSV, or a text or Markdown file, and proposes the changes it finds for that table, in the language the editor is showing.
+
+  The review lists each change beside the current value, with a box to leave it out, and lists under "Not placed" anything the brain found but could not match to a row and column. Nothing changes until "Apply". Every review of a sheet brought back now has the same boxes.
+
+- [#1272](https://github.com/rizom-ai/brains/pull/1272) [`98669e7`](https://github.com/rizom-ai/brains/commit/98669e7e814c7dc59bfce9190537ba988f8e4355) Thanks [@yeehaa123](https://github.com/yeehaa123)! - When a brain's Matrix bot chats with encryption, the adapter no longer stores its session. The bot gets a fresh device on every start and never reuses a session, so the stored copy only left a live access token in the brain's state. A session stored earlier is removed. A bot chatting without encryption still stores its session, which it reuses across starts.
+
+- [#1275](https://github.com/rizom-ai/brains/pull/1275) [`1fd0246`](https://github.com/rizom-ai/brains/commit/1fd0246b9ef7af2b5fbb6d27d693687c9fe807c1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Words on colored buttons and small colored labels meet WCAG AA contrast (4.5:1):
+
+  - In the Rizom theme's dark mode, words on the bright amber (the public dashboard's Ask button, Studio's buttons, forms) are dark instead of white. In light mode the amber is a shade deeper, so white words on it and amber text on paper both read clearly.
+  - The docs pages' main button sets its words in the theme's ink for the accent instead of always white, which was hard to read on a bright accent.
+  - A site footer's column labels use the full accent color instead of a faded one.
+
+## 0.2.0-alpha.893
+
+### Patch Changes
+
+- [#1270](https://github.com/rizom-ai/brains/pull/1270) [`f09d260`](https://github.com/rizom-ai/brains/commit/f09d260a1bfcf2bcc6863760bb82d1c196c80c90) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `brain vault --json` makes new entries' text for an editor: `{"type":"shapes","id":1}` answers the types an entry can be made of, and `{"type":"template","id":2,"entityType":"post","title":"…"}` answers that type's template with the title and today's date filled in, as Obsidian's templates are. Rizom Brain for Neovim uses them for `:Brain create`.
+
+## 0.2.0-alpha.892
+
+### Patch Changes
+
+- [#1268](https://github.com/rizom-ai/brains/pull/1268) [`b3672ac`](https://github.com/rizom-ai/brains/commit/b3672aca42f28facd998fd94601dcc1d3ccddff3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - In the Rizom theme's dark mode, small muted text (dates, labels, counts) is a shade brighter, so it meets WCAG AA contrast (4.5:1) on every dark background, including the public dashboard. Light mode is unchanged.
+
+## 0.2.0-alpha.891
+
+### Patch Changes
+
+- [#1264](https://github.com/rizom-ai/brains/pull/1264) [`76b316a`](https://github.com/rizom-ai/brains/commit/76b316a3cbe467a7b9a30b8a0ba7b3ab95722ebe) Thanks [@yeehaa123](https://github.com/yeehaa123)! - All of a form's tables can be filled in in a spreadsheet, as its points can. In Studio's form editor:
+
+  - **Results:** "Download texts" gives a row per type of each part with the text a visitor reads.
+  - **Lines:** "Download lines" gives a row per type and a column per type it meets.
+  - **Comparisons:** each table offers "Download values".
+
+  Lines and texts come and go in the language the editor is showing, so a translation can be written in a spreadsheet too. A table of distances is refused when a pair holds different values both ways, or a type is not 0 from itself. Every sheet brought back lists its changes beside the current values, and nothing changes until "Apply".
+
+## 0.2.0-alpha.890
+
+### Patch Changes
+
+- [#1266](https://github.com/rizom-ai/brains/pull/1266) [`5dec89e`](https://github.com/rizom-ai/brains/commit/5dec89e9d64958b7289b535a081bc1f28263f638) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The public dashboard is easier to read. Muted text is darker on paper and lighter on the dark climate, so it now meets the WCAG AA contrast minimum on every background the default console theme draws, including the footer, map labels and stat labels. No text that carries meaning is smaller than 11px any more: header buttons, tab counts, card labels, stats, table heads, status badges, map summaries, legends and the footer all grew to the floor. Map labels are sized for the scale the map is drawn at, so they stay 11px on a phone or tablet. A label that would then collide with another, or with the words laid over the map, is hidden instead of shrunk; the territory list, legend and tooltips beside each map still name everything. Studio screens that share these components and the default theme pick up the same darker muted text and larger small labels.
+
+- [#1265](https://github.com/rizom-ai/brains/pull/1265) [`f61db53`](https://github.com/rizom-ai/brains/commit/f61db533114f0aed741da7bfa6b8ad298d6b9b3f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Every fleet brain gets its own encryption key, for its account settings and the Matrix keys it holds. The new `brains-ops secrets:ensure-keys` command, run by the Reconcile workflow with the pilot's age identity, generates the key for any brain that lacks one and stores it in that brain's encrypted secrets file. Deploys pass it to the brain as `ACCOUNT_SETTINGS_ENCRYPTION_KEY`, and the Kamal secret list includes it. `secrets:encrypt` keeps an existing key. It now refuses to rewrite an encrypted secrets file it cannot read, where it used to drop that file's stored secrets without a word.
+
+## 0.2.0-alpha.889
+
+### Patch Changes
+
+- [#1262](https://github.com/rizom-ai/brains/pull/1262) [`71c3b45`](https://github.com/rizom-ai/brains/commit/71c3b45f96868407af5a064c3c09370b5f57e0b4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A form's points per answer can be filled in in any spreadsheet app. In Studio's form editor, Questions offers "Download points": a CSV with a row per answer and a column per type, each keyed, holding today's points. "Bring in points" reads a filled-in sheet back and lists every change beside the current value; nothing changes until "Apply". Applying puts the changes in the unsaved form, so Try it shows their effect before the form is saved. A sheet that doesn't fit the form, such as one with a missing answer, an unknown type or a cell that is no number, is refused whole, naming each problem. Sheets saved with semicolons or tabs are read too.
+
+- [#1263](https://github.com/rizom-ai/brains/pull/1263) [`8b86321`](https://github.com/rizom-ai/brains/commit/8b86321a48f4deb8dcf2f28d89cb4aa3fcc912b7) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A storyfold reads cleanly at any size. When the words at a row's places (left, centre, right) would overlap, on a phone or with long lines, they stack top to bottom instead. A thread stands behind the words in its plane, so a line never covers text, and a screen that keeps its layers on lets its heading go when the next screen names itself. In portrait, a player hung from the top stands below the narration, and what stands on the ground grows, so a scene reaches up the screen.
+
+## 0.2.0-alpha.888
+
+### Patch Changes
+
+- [#1261](https://github.com/rizom-ai/brains/pull/1261) [`03251bf`](https://github.com/rizom-ai/brains/commit/03251bfbf496ff2baea37193a6ff1c4e7712890c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The Matrix recovery keys and device tokens a brain holds are now stored encrypted. The key comes from `ACCOUNT_SETTINGS_ENCRYPTION_KEY`, derived for this use only. Keys stored earlier are encrypted the next time the brain starts. A brain without that secret no longer holds any Matrix keys: its bot chats without encryption, and people set up their keys in their own Matrix app.
+
+- [#1260](https://github.com/rizom-ai/brains/pull/1260) [`4aa315d`](https://github.com/rizom-ai/brains/commit/4aa315ddd0ad64347d231ef1f72d0f0dd0618c12) Thanks [@yeehaa123](https://github.com/yeehaa123)! - On a touch screen, Present takes the whole screen where the browser allows it (not iPhone Safari), hiding the browser's bars during a talk; Reading mode gives the screen back. On a desktop nothing changes; `f` still toggles full screen there.
+
+## 0.2.0-alpha.887
+
+### Patch Changes
+
+- [#1259](https://github.com/rizom-ai/brains/pull/1259) [`59d822e`](https://github.com/rizom-ai/brains/commit/59d822e80f82fdedf64ffbd6a38c91632d2e4011) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The public dashboard now tells the truth about the brain. The "alive" mark on the overview follows what the brain reports about itself: it turns amber when the brain is degraded, red when it is not ready, and says "status unknown" when the brain could not be asked. The System tab's verdict follows the same signal and adds a readiness check with the time it was taken. Web Chat now advertises its public Ask as a way in: open while guest chat is on, off while it is off. The dashboard's Ask button and its "Ways to connect" follow that door, so Ask shows whenever guest chat is on and disappears when it is switched off. A surface that is coming soon or switched off is still listed, as "Soon" or "Off", but no longer counts as down. The content pipeline no longer claims everything is published, and checks without a time of their own no longer show the page's render time as their update.
+
+## 0.2.0-alpha.886
+
+### Patch Changes
+
+- [#1258](https://github.com/rizom-ai/brains/pull/1258) [`bc9a8b4`](https://github.com/rizom-ai/brains/commit/bc9a8b4f4f7cccf5aabe003d32ef3ed753787a20) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio's form editor splits its Page part in two, following the visitor's path. Start holds what the visitor finds before the first question: the address, the name and the introduction. End holds what happens when they send it: the button, the thanks page, the owner's alert and where submissions go. End sits after Lines, before Report.
+
+- [#1257](https://github.com/rizom-ai/brains/pull/1257) [`5757b32`](https://github.com/rizom-ai/brains/commit/5757b329dee6b98195e3a25a3cb0f3fb45333e54) Thanks [@yeehaa123](https://github.com/yeehaa123)! - On a touch screen a tap on the stage turns the page: the left third goes back, the rest goes on. Links, buttons and form fields keep their own taps, and a mouse click does what it did.
+
+## 0.2.0-alpha.885
+
+### Patch Changes
+
+- [#1256](https://github.com/rizom-ai/brains/pull/1256) [`fa887ff`](https://github.com/rizom-ai/brains/commit/fa887ff3af9052cd4d6f7d5ff1803b1be93ad9e1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A person can rename their own passkeys, such as "MacBook" or "Phone", to tell them apart. On Studio's account page each passkey has a quiet Rename link beside its name: it turns the name into a field, Enter saves and Escape puts it back. A name is 1 to 60 characters. Nobody can rename another person's passkey. Administration shows the same name in People. A passkey that was never renamed keeps "Synced passkey" or "Device passkey".
+
+## 0.2.0-alpha.884
+
+### Patch Changes
+
+- [#1255](https://github.com/rizom-ai/brains/pull/1255) [`a147aaf`](https://github.com/rizom-ai/brains/commit/a147aafb11ad32ec8bfa53fd8e1845bac803aefd) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Signed-in sessions are named by the browser and system they signed in from, such as "Firefox on macOS" or "Chrome on Android". The brain keeps only that short name, never the full browser identification string. Studio's account page shows the name on each session, and the current session shows it next to its sign-in date. Sessions from before this change, or from a browser the brain doesn't recognize, keep today's wording.
+
+## 0.2.0-alpha.883
+
+### Minor Changes
+
+- [#1246](https://github.com/rizom-ai/brains/pull/1246) [`48788ee`](https://github.com/rizom-ai/brains/commit/48788ee6cc001d0f1ed10af781249220483cd13c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Your account in Studio is now one page you scroll instead of four tabs: Profile, Sign-in, Linked identities, then each personal setting such as your mailbox, then AI tools and Drive where the brain offers them. An index beside the page jumps between the sections and marks the one you are reading; on a tablet or phone it is a row of short buttons. The page says once what it is for, dates read "Added 1 Jan 2025", your current browser is marked "You're here", and linked identities read "Email" or "Discord" with a note that an admin links them. Save stays outlined until there is something to save, and disconnecting a mailbox now asks first. The top bar names the page "Your account".
+
+## 0.2.0-alpha.882
+
+### Patch Changes
+
+- [#1253](https://github.com/rizom-ai/brains/pull/1253) [`ce3954c`](https://github.com/rizom-ai/brains/commit/ce3954cd797ae3c6d9bd37d0bd18cc77eff52cb1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio's form editor writes translations through the same parts. In another language each part shows its texts, each original over its translation, and each part's tab counts the texts it has left to translate. A page text's translation, such as the form's title, is now written under that text's own name; before, it could land in the wrong place.
+
+## 0.2.0-alpha.881
+
+### Patch Changes
+
+- [#1251](https://github.com/rizom-ai/brains/pull/1251) [`aceaddf`](https://github.com/rizom-ai/brains/commit/aceaddf3fd951702d829f95e32af5ce49e7d887e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain that starts fresh from its content repository keeps the peers its agent files approve. The one-time carry-over of approvals into runtime state ran after the startup import had already corrected each imported entry to discovered, so it found nothing to carry over. Correcting an entry now waits for the carry-over.
+
+- [#1250](https://github.com/rizom-ai/brains/pull/1250) [`d1a9a78`](https://github.com/rizom-ai/brains/commit/d1a9a78845e7e824dce561eebdca415021ce4d09) Thanks [@yeehaa123](https://github.com/yeehaa123)! - In Studio's form editor, Comparisons writes each comparison out with choices from the form's own parts and tables: what it compares, what it looks up and in which table, what a profile is drawn from. Each comparison's bands are named with the least each starts from, and a profile's axes and values are edited in place. A table's rows and columns are the types of the parts it is read with, and a table of distances is entered once per pair, both halves and the zero diagonal kept for it. Types can be added and removed in Types: a new type joins every part beside it, and removing one first names the answers, table rows and lines it takes with it.
+
+- [#1252](https://github.com/rizom-ai/brains/pull/1252) [`f567749`](https://github.com/rizom-ai/brains/commit/f567749b865fc1c1d6b91274b039e24cac15e704) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio's form editor can try the test. "Try it" opens a panel beside the parts: choose answers, or answer at random, and the brain scores the form as it is being edited, the way the site scores a submission. The panel shows each part's result with every type's points, each comparison's band and value, and the line a visitor would get. Nothing is saved or sent. When the draft breaks a rule the site needs, the panel names it. The forms package that takes the form's submissions does the scoring. Lines and the trial now read a comparison's bands as the site does: from the top, the first band whose least the value reaches.
+
+## 0.2.0-alpha.880
+
+### Patch Changes
+
+- [#1248](https://github.com/rizom-ai/brains/pull/1248) [`daa7e2e`](https://github.com/rizom-ai/brains/commit/daa7e2e825fa7550a2e795c9e8d7def62e62102e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - In Studio's form editor, Questions shows each step and question as the visitor answers it. Every answer shows what it counts for by name, such as "Brand type: The Cartographer +2"; the type is picked from the form's own types and the points change with − and +. Answers, questions and steps can be added, moved and removed in place, and new ones take the next free id. How each part decides between close types is now set in words: the question that settles a tie, the type when no answer counts, and the shares as percentages.
+
+- [#1249](https://github.com/rizom-ai/brains/pull/1249) [`39e18a1`](https://github.com/rizom-ai/brains/commit/39e18a11d87bb343645f7112684561335d64e5af) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain's Matrix bot reads and answers encrypted rooms. The brain sets up the bot's encryption once and keeps its recovery key. On each start the bot chats on a fresh device, which the brain signs with the bot's cross-signing key, so Matrix apps trust it. Devices from earlier starts are removed. Matrix apps reject a device whose keys change, and the bot's crypto lives in memory, so the bot never reuses an old device. The chat starts once the bot's encryption is ready, trying again in the background meanwhile. The brain's homeserver now allows 20 successful password sign-ins per account, then one every 20 seconds, because the brain signs its bot in several times as it starts; the limits on wrong passwords and per address are unchanged.
+
+- [#1249](https://github.com/rizom-ai/brains/pull/1249) [`422b45f`](https://github.com/rizom-ai/brains/commit/422b45fa153bc2c033e7291daad60da06fb11838) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A Matrix account a person links from another server joins the rooms they already share with the brain's bot. When the link completes, the bot invites the new account into each of those rooms. It skips the person's direct room with the brain, which the new account opens for itself, and rooms the account is already in. A failed invite is logged, and the link stands.
+
+## 0.2.0-alpha.879
+
+### Patch Changes
+
+- [#1247](https://github.com/rizom-ai/brains/pull/1247) [`5099084`](https://github.com/rizom-ai/brains/commit/509908439989a0eab392d652684eee412a90bce9) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A generated storyfold now builds a scene: layers stay on stage across screens and come off when their part is done, threads join layers that really exist, and at least two screens have detail behind them. A thread or a remove that names no layer in the storyfold is now reported as a warning, instead of silently showing nothing.
+
+## 0.2.0-alpha.878
+
+### Patch Changes
+
+- [#1244](https://github.com/rizom-ai/brains/pull/1244) [`82d7c41`](https://github.com/rizom-ai/brains/commit/82d7c41b6d0526803856118bfa69dd9a2604f077) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio edits a form as the test it is, part by part: Page, Types, Questions, Results, Comparisons, Lines and Report, each shown only when the form has it. Types shows parts that share their types side by side, each with its own name, and every name is edited in place. Results shows what a visitor reads for each type. Lines picks one row type and shows its lines in full, each with its column type and the rating its table gives. A refused save names the part and the titles that lead to the problem, and goes there.
+
+- [#1245](https://github.com/rizom-ai/brains/pull/1245) [`c2c0f27`](https://github.com/rizom-ai/brains/commit/c2c0f27895054b608a2b148e12879e841b7ac720) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A storyfold fills a phone better. On a portrait stage the ground is wider than the screen, which shows its middle, and everything standing on it grows with it; the controls stay on one row, the next button saying "Next →" without the screen it leads to, and a long detail link is cut short.
+
+- [#1243](https://github.com/rizom-ai/brains/pull/1243) [`8d50b3f`](https://github.com/rizom-ai/brains/commit/8d50b3f18ccd3f2fb4e503366820b05f93c46b1e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A storyfold that looks down or up plays on a phone: the room a view travels is measured by the stage's width as well as its height, as its players are, so on a portrait stage the ground and everything standing on it are in sight instead of below the screen.
+
+## 0.2.0-alpha.877
+
+### Patch Changes
+
+- [#1242](https://github.com/rizom-ai/brains/pull/1242) [`553cac3`](https://github.com/rizom-ai/brains/commit/553cac3b39320c4354abee8c55681a40039b2726) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A person can approve their new Matrix devices in their brain. When a Matrix app asks to confirm their identity and they choose "Use another device", the brain's device on their account answers. The Matrix page in Studio then shows the new device with the emoji to compare, and "They match" verifies it. "They don't match" refuses it, and a request left unanswered for five minutes is cancelled.
+
+- [#1242](https://github.com/rizom-ai/brains/pull/1242) [`79f87e8`](https://github.com/rizom-ai/brains/commit/79f87e8cadb05f65ca1f565784ace8ce0c0d48ac) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A person can link a Matrix account from another server to their account on a brain, and unlink it. On the Matrix page in Studio they enter the account, and the brain's bot sends it a one-time link. Opening that link while signed in to the brain records the account as theirs, so messages from it count as theirs there. A link is valid for 30 minutes, once, and only for the person who asked for it. Unlinking leaves the person signed in. That uses a new `detachOwnIdentity` on the auth backend; `listUserIdentities` is now on the plugin contract too.
+
+- [#1239](https://github.com/rizom-ai/brains/pull/1239) [`d5faaf3`](https://github.com/rizom-ai/brains/commit/d5faaf39ad4d7877616e6c2603fc1c9413c53f3b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain finds its database migrations in a folder whose path has a space, and on Windows. The folder was taken from a file URL's pathname, which keeps `%20` and, on Windows, a slash before the drive.
+
+- [#1241](https://github.com/rizom-ai/brains/pull/1241) [`02c0e78`](https://github.com/rizom-ai/brains/commit/02c0e78709eedc4025ba83107e96211683daea52) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Storyfold are played as layers: each part slides in from the edge it is attached to, layers can be kept across screens and removed one by one with `<!-- .remove: name -->`, and layers at one anchor stack with the newest in front. A storyfold can be generated from a prompt and the brain's notes, converted from a deck, has a social card and Studio columns, and with `storyfold-answer` a signed-in presenter can ask a question during a showing and get a detail screen written from the brain's notes.
+
+- [#1241](https://github.com/rizom-ai/brains/pull/1241) [`02c0e78`](https://github.com/rizom-ai/brains/commit/02c0e78709eedc4025ba83107e96211683daea52) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain can add `storyfold`: presentations in layers, written as markdown outlines whose screens keep their place, turn over and hold detail behind them, with cut-outs that move on beats. Each storyfold gets a full-screen page on the site, readable without JavaScript and printable as an outline.
+
+- [#1241](https://github.com/rizom-ai/brains/pull/1241) [`02c0e78`](https://github.com/rizom-ai/brains/commit/02c0e78709eedc4025ba83107e96211683daea52) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Fusuma is renamed Storyfold (the entity type `storyfold`, the capabilities `storyfold`, `storyfold-intake` and `storyfold-answer`, the routes `/storyfolds` and `/storyfold/…`). Storyfold stages are open: a stage is a stylesheet rule, `.storyfold[data-stage="name"]`, that the format or a site's theme defines, setting colour and font tokens and switches the script reads (`--sf-motion`, `--sf-pushed-back`, `--sf-spotlight`, `--sf-flats`); a stage the site does not define plays on paper with a console warning. Threads (`<!-- .thread: from="a" to="b" -->`, `straight` for a line of light) join named layers; `<!-- .screen: view="down|level|up" -->` moves the scene to look into the ground or up into the sky while the words stay put; `depth="back|middle|front"` puts a layer in a plane, so one can be taken out of the middle of the scene; an actor may stand `on` one from an earlier screen; `raise` and `turn` are new moves. A counter's words slide instead of flipping and its heading stays through the turn, and a quoted attribute may hold an apostrophe. Generation knows threads, views and depth.
+
+- [#1241](https://github.com/rizom-ai/brains/pull/1241) [`02c0e78`](https://github.com/rizom-ai/brains/commit/02c0e78709eedc4025ba83107e96211683daea52) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain with `storyfold` can add `storyfold-intake`: a try-it page at `/storyfold/new` where anyone pastes an outline and gets a link to a storyfold, kept for 30 days unless they claim it with an email, which reaches the owner's Inbox. The forms engine takes longer fields and bodies when a form asks for them, and can send a saved post to its record's own page.
+
+## 0.2.0-alpha.876
+
+### Patch Changes
+
+- [#1240](https://github.com/rizom-ai/brains/pull/1240) [`c7f3521`](https://github.com/rizom-ai/brains/commit/c7f35218c1b541ca195fccf3aff7d3ad3baeaa64) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain with its own Matrix homeserver now sets up each person's Matrix encryption before their Matrix app does. It signs in to the person's account as a device named "your brain", sets up cross-signing, secret storage and key backup, and keeps the recovery key. A person's first Matrix sign-in then asks them to confirm their identity instead of to create and keep a recovery key. On each start the brain replaces its previous device, so a person's device list holds one "your brain". An account whose keys another app already set up is left alone.
+
+## 0.2.0-alpha.875
+
+### Patch Changes
+
+- [#1238](https://github.com/rizom-ai/brains/pull/1238) [`295e382`](https://github.com/rizom-ai/brains/commit/295e382c05f216c28e6c25e9e60be2792169fa6d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Every page's words live in the brain: a section's starting copy in a site package is written there once and from then on only the brain's text is shown, without the page opting in. A route that still says `copy: "brain"` loads as before; the setting no longer does anything.
+
+## 0.2.0-alpha.874
+
+### Patch Changes
+
+- [#1236](https://github.com/rizom-ai/brains/pull/1236) [`089efc4`](https://github.com/rizom-ai/brains/commit/089efc4f198d4b29d391c7ce9ae28c7a9de25c66) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A site built on another with `extendSite` keeps its `layoutCopy`, its layout's words in the brain; before, they were dropped and the layout kept its words in code.
+
+## 0.2.0-alpha.873
+
+### Patch Changes
+
+- [#1235](https://github.com/rizom-ai/brains/pull/1235) [`7f4ae9f`](https://github.com/rizom-ai/brains/commit/7f4ae9f7b750c18379e290519dfcc8398c5bdc2f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A failed job on Home links to its plugin's page, "See what failed", where it can be read and run again. A failed site build opens the Site page with its diagnostics and the build actions. It used to lead to History, which only repeated the failure. A job whose plugin has no page still links to History. History's job lines now keep the job type they came from.
+
+## 0.2.0-alpha.872
+
+### Patch Changes
+
+- [#1234](https://github.com/rizom-ai/brains/pull/1234) [`d9bf1aa`](https://github.com/rizom-ai/brains/commit/d9bf1aaa37aeb4a12bc83f265ad07f9a8aa62a39) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio's desktop navigation keeps its current-page mark on the section you are in. Opening another section to look at its list no longer moves the mark there, and the collapsed rail points at the section you are in. The current section carries `aria-current="page"`.
+
+## 0.2.0-alpha.871
+
+### Patch Changes
+
+- [#1233](https://github.com/rizom-ai/brains/pull/1233) [`0a55d84`](https://github.com/rizom-ai/brains/commit/0a55d84b2b51f8650f1f7d5974acf9ebdb617804) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A refused save says what to do in plain words. The footer reads "1 field needs a change; your edits are still here." instead of the server's "Validation failed" glued to "Your draft is unchanged". The title's issue says "Last save:", as the fields' issues do.
+
+## 0.2.0-alpha.870
+
+### Patch Changes
+
+- [#1232](https://github.com/rizom-ai/brains/pull/1232) [`6e34274`](https://github.com/rizom-ai/brains/commit/6e34274a25c5d95344932274e80d306b860f4f94) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The dashboard's agent row opens the brain's agent card (`/.well-known/agent-card.json`), not `/a2a`, which answers a browser with 405. Its description says so. A plugin whose interaction the dashboard shows no longer has its raw endpoint listed as a second way to connect.
+
+- [#1231](https://github.com/rizom-ai/brains/pull/1231) [`6869451`](https://github.com/rizom-ai/brains/commit/686945174e08c4fd3a1bdf3b67c7de5aa07aa5dd) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `brain vault --json` publishes for an editor: `{"type":"publish","id":1,"path":"post/brewing.md"}` sends up what changed in the file, asks the brain to publish its entry, and answers `{"type":"published","id":1,"status":"published","url":"…"}`, or the brain's reason for not publishing. After a publish it syncs, so the file shows what the brain changed. Rizom Brain for Neovim uses it for `:Brain publish`.
+
+## 0.2.0-alpha.869
+
+### Minor Changes
+
+- [#1228](https://github.com/rizom-ai/brains/pull/1228) [`22db4dc`](https://github.com/rizom-ai/brains/commit/22db4dc0b507720924d040aa9184144678c57d76) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An action that asks for confirmation is no longer drawn as a danger button for that reason alone. A workspace action, or one control of it, declares `destructive: true` when it deletes, cancels or revokes something, and only that draws the red button. "Publish site" and "Publish now" are primary again. Deleting a person, cancelling an invitation, revoking passkeys or sessions, detaching a channel, unlinking a peer, dropping an action item and suspending a person are red. Reactivating a person is not.
+
+## 0.2.0-alpha.868
+
+### Patch Changes
+
+- [#1223](https://github.com/rizom-ai/brains/pull/1223) [`385a578`](https://github.com/rizom-ai/brains/commit/385a578865e1706851a6b1f074204c58c7d8d4b4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Deleting a conversation reads as destructive: "Delete conversation" and "Delete permanently" are red destructive buttons, no longer ghost buttons beside Rename and Archive. When an unsent draft blocks archiving and deleting, the reason is on screen and describes both buttons, instead of a tooltip.
+
+## 0.2.0-alpha.867
+
+### Patch Changes
+
+- [#1222](https://github.com/rizom-ai/brains/pull/1222) [`2e61146`](https://github.com/rizom-ai/brains/commit/2e61146b7964f8fee2f86fc4905aa7c386382b40) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A section's group with more than one text field now writes each under its own heading even when only one has a value, so it reads back as written. The docs home's "Where to start" doors could not be stored in the brain before.
+
+- [#1219](https://github.com/rizom-ai/brains/pull/1219) [`1a4cd6b`](https://github.com/rizom-ai/brains/commit/1a4cd6b24d6c3397c0f4bfe3944e851ad05b7504) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain writes its defaults, such as a site's starting texts and site-info's default record, only after its startup content has been imported. The plugin that imports it says so once, up front (`withStartupImport`; directory-sync with initial sync), and the shell waits for that import. When the import fails, or that plugin cannot start, no default is written over content that may still be on disk. site-info now creates its default record once startup content settles instead of after any finished sync, a failed one included; a brain that imports no content at startup gets that record at boot, as it gets its other defaults.
+
+## 0.2.0-alpha.866
+
+### Patch Changes
+
+- [#1220](https://github.com/rizom-ai/brains/pull/1220) [`ff5b87d`](https://github.com/rizom-ai/brains/commit/ff5b87d86fb772a1f8628d0a107036c2393b480f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `brain vault --json` asks the brain for an editor: `{"type":"question","id":1,"question":"…","conversation?":"…","path?":"…"}` and `{"type":"approval","id":2,"conversation":"…","approval":"…","confirmed":true}` are answered by `{"type":"reply","id":…,"status":"ok","turn":{…}}`, or the reason it cannot be asked. Neither waits for a sync. Rizom Brain for Neovim uses them for `:Brain ask`.
+
+- [#1221](https://github.com/rizom-ai/brains/pull/1221) [`c52078c`](https://github.com/rizom-ai/brains/commit/c52078cf6cae8266577ce0ef76aa9df2aa6b04f4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Refine's confirmation is the red destructive button, since refining removes the entries it uses. A picked entry that is on the site is marked "on the site", and the dialog says refining takes it off the site.
+
+## 0.2.0-alpha.865
+
+### Patch Changes
+
+- [#1217](https://github.com/rizom-ai/brains/pull/1217) [`0a55afd`](https://github.com/rizom-ai/brains/commit/0a55afd3c06fdfb8ef665d88d67ce1f24e024230) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `system_convert-links` sees every entry its admin caller may see. It listed entries without a scope, which the entity service reads as public only, so on a team brain it found none of the links that sit in team-only notes and reported nothing to convert.
+
+- [#1216](https://github.com/rizom-ai/brains/pull/1216) [`e26df4d`](https://github.com/rizom-ai/brains/commit/e26df4db77dbcbe3e1e35f2a7cf70f770da45897) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A site can keep its layout's own words, such as its menu's and footer's, in the brain: `layoutCopy` names the section template they are written in and their starting words per language. They are written once on start, like a page's section, edited in Studio as that section's fields, and handed to the layout as `copy` in the page's language.
+
+## 0.2.0-alpha.864
+
+### Patch Changes
+
+- [#1212](https://github.com/rizom-ai/brains/pull/1212) [`530ecc6`](https://github.com/rizom-ai/brains/commit/530ecc69bf5cf99bc63a05551c44bd5f3bdae90e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A page of site texts in a language other than the default says in Studio how many of its sections still have no text there, and which; the page is built in that language once every section has its text.
+
+## 0.2.0-alpha.863
+
+### Patch Changes
+
+- [#1211](https://github.com/rizom-ai/brains/pull/1211) [`06446c5`](https://github.com/rizom-ai/brains/commit/06446c51af30982abf9395127eeb592f8fe61a0f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio shows the default language's words under each field of a translated site text, for reference. A site section's text that its schema lets be empty is no longer asked for: clearing it keeps an empty text, so a translation that leaves a line empty saves.
+
+## 0.2.0-alpha.862
+
+### Patch Changes
+
+- [#1210](https://github.com/rizom-ai/brains/pull/1210) [`14bec36`](https://github.com/rizom-ai/brains/commit/14bec36bead5e57a8d2924eb9ca13099f88147da) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio edits a site text as the fields of the section it is the copy of, in every language, and its section's template writes the text back. A text no page has, or one that does not fit its section, is still edited as text. An optional group left with only empty values, such as a section's link that defaults to an empty label and address, no longer blocks a save.
+
+## 0.2.0-alpha.861
+
+### Patch Changes
+
+- [#1207](https://github.com/rizom-ai/brains/pull/1207) [`66e22b2`](https://github.com/rizom-ai/brains/commit/66e22b21391d4c7b553f3a7f2f009ad97ffbc9e9) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `brain vault --json` answers what the brain relates to a file: an editor sends `{"type":"related","id":1,"path":"tea.md"}` and gets back `{"type":"related","id":1,"status":"ok","entries":[…]}`, or the reason it cannot tell. It is asked at once, not after a sync. Rizom Brain for Neovim uses it for its Telescope picker of related entries.
+
+- [#1209](https://github.com/rizom-ai/brains/pull/1209) [`37309e4`](https://github.com/rizom-ai/brains/commit/37309e48b17ec1b1454b802e9faa951aafc6bc7c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A newsletter sent through Resend now ends with an Unsubscribe link, in its HTML and its plain text. Resend fills it with each reader's own link and handles the opt-out. Issues sent through Buttondown are unchanged, since Buttondown adds its own footer.
+
+## 0.2.0-alpha.860
+
+### Patch Changes
+
+- [#1206](https://github.com/rizom-ai/brains/pull/1206) [`9a5609c`](https://github.com/rizom-ai/brains/commit/9a5609c04b55aca085ae2a15ca57247e1b635a6d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Images are generated with `gpt-image-2` when `imageModel` is not set. OpenAI retired the old default, `gpt-image-1.5`, so every brain without an `imageModel` failed to generate images.
+
+## 0.2.0-alpha.859
+
+### Patch Changes
+
+- [#1203](https://github.com/rizom-ai/brains/pull/1203) [`d0f43d5`](https://github.com/rizom-ai/brains/commit/d0f43d54d793c8417b49b1523785000cf27349b4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A site's page can have its words live in the brain. For a page that says so (`copy: "brain"` on its route), each section's default text is written to the brain once, as `site-content/<route>/<section>.md`, when its startup content has settled. From then on the brain's text is the only one the page is built from: a release of the site never changes it, and a text the owner deletes leaves its section out instead of bringing the default back. A saved text that does not fit its section stops the build, naming the section, where a section without a default used to be dropped from the page without a word; this holds for translated pages too.
+
+## 0.2.0-alpha.858
+
+### Patch Changes
+
+- [#1202](https://github.com/rizom-ai/brains/pull/1202) [`0fe97bd`](https://github.com/rizom-ai/brains/commit/0fe97bd5e47bc618c298b82918bd010b11bac6c9) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain that starts from its files reads every language version, also those next to an entry stored as markdown, such as `site-info/site-info.zh-TW.yaml`. A full scan of the content folder passed over these, so a brain rebuilt from its content had no translated site.
+
+## 0.2.0-alpha.857
+
+### Patch Changes
+
+- [#1197](https://github.com/rizom-ai/brains/pull/1197) [`53ca9dc`](https://github.com/rizom-ai/brains/commit/53ca9dc07523b279ea9afe88ae08f17aa5095f9f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio translates an entry through its language versions. Any type that marks translatable texts gets a language switch listing the entry's versions: in a language, each text shows its original above an input for its translation, everything else is hidden, and lists keep their shape. Saving writes each changed version as the file next to the entry, such as `form/brand-test.zh-TW.yaml`, and deletes a version left with no text; a version the brain refuses is named under the switch. A step, question or option added in Studio gets an id of its own, so its translations stay matched to it. Language versions are not listed in Studio as entries of their own.
+
+- [#1195](https://github.com/rizom-ai/brains/pull/1195) [`9c40bee`](https://github.com/rizom-ai/brains/commit/9c40bee68d2731a644c68b4b96bd071da11643ee) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Translations are language versions of an entry. A form or the site's info in another language is now a file next to it, such as `form/brand-test.zh-TW.yaml` or `site-info/site-info.zh-TW.yaml`, holding only the translated text in the entry's own shape: steps, questions, options and outcomes are matched by their ids, never by position. On start, a brain moves each form's and site-info's old `translations` block into these files once and gives form steps ids; forms and sites are served in every language as before. Every site now includes the `translation` type that stores them, kept out of search and the Library.
+
+  An entry's language versions are deleted with it, and follow it when its visibility changes.
+
+## 0.2.0-alpha.856
+
+### Patch Changes
+
+- [#1193](https://github.com/rizom-ai/brains/pull/1193) [`3b4eac6`](https://github.com/rizom-ai/brains/commit/3b4eac6b3ed6af72c4e8b25dd7fb076fa28f85aa) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A public entry that arrives new, such as a doc an import creates, gets its ATProto record right away. Records followed edits, publishes and deletions but not creation, so a new public doc had no record, and no other brain could reference it, until the next restart or edit.
+
+## 0.2.0-alpha.855
+
+### Patch Changes
+
+- [#1192](https://github.com/rizom-ai/brains/pull/1192) [`7c4f905`](https://github.com/rizom-ai/brains/commit/7c4f905fdba6fcc1906edde19caa73955b58d0b7) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio edits fields that a type's file keeps in its body, not its header, and Site Info's translations are now edited in place. A stored form can name the body fields an editor should present beside the header. Studio reads their values from the stored file, and on save the type writes them back into its body, with the header and the rest of the file left as they were. A field left out of a save is removed, as a cleared header field is. Site Info presents its section blurbs and translations this way, so its editor gets the language switch: the copyright and call to action show their original over the translation, and saving changes only the translated line in `site-info.md`. A refused translation now says which language and text above the fields. In a language, a text with no original no longer leaves an empty place in the editor.
+
+- [#1190](https://github.com/rizom-ai/brains/pull/1190) [`ef185f7`](https://github.com/rizom-ai/brains/commit/ef185f762fe9786fe76f3555f151444c95c3c6e3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio edits a form's translations in place. A form's editor now has a language switch at the top: the original, each language the form is translated into, and Add language. In a language, the same fields show in the same places. Each text shows its original, muted, over a box for its translation, and what is not translated (ids, switches, numbers, scores, kinds) is hidden. The switch counts the texts not yet translated. What is typed is saved into the form's existing `translations` block, in the shape the site already reads: steps by position, questions by id, options by value, and dimensions and outcomes by id. A cleared text is removed, and so is a language left with none. The separate Translations section is gone for types that work this way. A type opts in by declaring, on its translations field, where each text's translation is kept. The site's own metadata declares its title, description, copyright and call to action the same way.
+
+## 0.2.0-alpha.854
+
+### Patch Changes
+
+- [#1186](https://github.com/rizom-ai/brains/pull/1186) [`ab1e5f6`](https://github.com/rizom-ai/brains/commit/ab1e5f6b363d8e4243a7b6342bdbac4e926faf62) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio edits a map of maps as a table. A field whose values are themselves keyed values, such as a lookup table by row and column, shows a row for each outer key and a column for each inner key. A plain cell, like a number, a short text or a choice, is typed or picked in the cell. A cell with fields of its own shows its first text and opens its fields under the table. Rows and columns that are not a fixed set are added by name and removed whole, and an emptied cell or row is removed from the saved entry. The table scrolls sideways inside the field on a phone. A map, a grid or a value of several kinds that may not be edited now reads as content instead of showing an empty text box.
+
+## 0.2.0-alpha.853
+
+### Patch Changes
+
+- [#1188](https://github.com/rizom-ai/brains/pull/1188) [`fe9679f`](https://github.com/rizom-ai/brains/commit/fe9679fbe13a0c185a2da122ddfe03397e627729) Thanks [@yeehaa123](https://github.com/yeehaa123)! - New forms in Studio can start from a ready-made form. With the contact or quiz package installed, Library → Forms → New offers a contact form (name, email and message, delivered to your Inbox) and a short scored quiz with results on its thanks page, beside an empty form. The chosen form opens filled in, with its own path, and saves as it is. The ⌘K palette offers the same starters, as "New form: …" beside "New form". Any package can offer starters for a type through the new `entities:starters` contract, and Studio offers them wherever that type can be created. Studio also no longer refuses to save a form whose optional report is left out: an optional group of fields asks for none of them until one is filled in.
+
+## 0.2.0-alpha.852
+
+### Patch Changes
+
+- [#1187](https://github.com/rizom-ai/brains/pull/1187) [`4987ce1`](https://github.com/rizom-ai/brains/commit/4987ce11e7091ba1343051037dbc02c1b9253957) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A quiz can now carry a fuller scoring method, all of it defined in the form and worked out by the brain. A dimension can break ties by a deciding question, name a second outcome next to its result, need a clear result, and fall back to a default. A quiz can also take readings from its results: how alike two parts scored (in bands such as aligned, drifting or split), a value and a line looked up in a table for a pair of results (such as a brand type with an audience type), and a profile on a set of axes. Weights can be fractions. Each quiz result keeps its readings and second outcomes in the words the taker saw; the report is written from them, and the Inbox lists them. Readings, their bands, axes and lines can be translated like the rest of the form.
+
+## 0.2.0-alpha.851
+
+### Patch Changes
+
+- [#1184](https://github.com/rizom-ai/brains/pull/1184) [`1e4d938`](https://github.com/rizom-ai/brains/commit/1e4d938a8f98018b8575ffcb6f501f3f47be7f47) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A form no longer sets its own admission limits. How often a form may be opened or submitted is an operating setting of the package that serves it (its `intake` settings in `brain.yaml`), so a form holds only what it asks and says. A form file that still names `limits` is refused when saved, with the reason.
+
+## 0.2.0-alpha.850
+
+### Patch Changes
+
+- [#1183](https://github.com/rizom-ai/brains/pull/1183) [`6cd4829`](https://github.com/rizom-ai/brains/commit/6cd4829a97740a5e7ce960b0f736414cb63c3f39) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain's Resend newsletter key now reaches the deployed brain. The deploy config passes `RESEND_API_KEY` to the container, and a fleet keeps it per user: `resendApiKey` in `users/<handle>.secrets.yaml` is encrypted with the user's other secrets and set at deploy time. `secrets:encrypt` takes it only from that file or the existing encrypted secrets, never from the operator's own `RESEND_API_KEY`. `brains-ops upgrade` adds the key to fleet files generated before it existed, including an `.env.schema` that never had an optional block.
+
+## 0.2.0-alpha.849
+
+### Patch Changes
+
+- [#1181](https://github.com/rizom-ai/brains/pull/1181) [`81c1e08`](https://github.com/rizom-ai/brains/commit/81c1e08ee7fa0512b68727a16e180095492fdddc) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio edits a map of values by key, such as a form's translations: each key opens to its value, edited as that value's own kind, maps inside it too. Keys are added by name and removed; a map whose keys are a fixed set shows every key. A key added holds no value until one is given, so nothing empty is saved. A form's Chinese wording and a site's translated information are now editable in Studio.
+
+## 0.2.0-alpha.848
+
+### Patch Changes
+
+- [#1178](https://github.com/rizom-ai/brains/pull/1178) [`427b867`](https://github.com/rizom-ai/brains/commit/427b867e1c7ab8a25d3e7f27004b569403a47c66) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio edits groups of fields and lists of them in place, where it only showed them before: a form's thanks text and alert settings, its steps and scoring dimensions, a quiz's report instructions, and any other entry whose fields nest. Each item of a list can be moved up or down or removed, and a new one starts from its defaults. A value that can be one of several kinds, such as a form's question, stays read-only for now instead of showing as a text box.
+
+- [#1179](https://github.com/rizom-ai/brains/pull/1179) [`53a3615`](https://github.com/rizom-ai/brains/commit/53a3615cfe9bd28c55b7009b352dbd7a2e1fed23) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio edits a value that is one of several kinds, such as a form's question: choose its kind, then fill in that kind's own fields. Changing the kind keeps what the new kind shares and drops the rest. A list of such values, like a step's questions, adds a new one of the first kind. A form's questions, their options and the points each option scores are now editable in Studio.
+
+## 0.2.0-alpha.847
+
+### Patch Changes
+
+- [#1177](https://github.com/rizom-ai/brains/pull/1177) [`7a4d743`](https://github.com/rizom-ai/brains/commit/7a4d7433441a38a84cbd7b2613d183795323d97c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio no longer shows an empty Markdown section on a form or a traffic snapshot. Both are stored as YAML files of fields, so they open as fields alone; a form's introduction is one of them, edited as long text.
+
+- [#1175](https://github.com/rizom-ai/brains/pull/1175) [`8608689`](https://github.com/rizom-ai/brains/commit/8608689bca784b991f491d7e30ad6b3a4b072aaf) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A quiz report is part of its quiz result: one entry per quiz taken, with the answers, scores and results, and the report last, under "Report". The separate `quiz-report` type is gone; a brain that holds `quiz-report` files from 0.2.0-alpha.830 to 0.2.0-alpha.840 no longer reads them.
+
+## 0.2.0-alpha.846
+
+### Patch Changes
+
+- [#1174](https://github.com/rizom-ai/brains/pull/1174) [`fd586d5`](https://github.com/rizom-ai/brains/commit/fd586d57a87fe0b4f8e94dc37696294a7388c453) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain whose database still holds entries of a type no loaded plugin registers answers questions again. Since alpha.841 such an entry made the startup check of the search index fail on every try, so Chat, the site's ask box and the MCP chat tool kept replying "I'm still getting the knowledge base ready". Those entries are now left out of the index.
+
+## 0.2.0-alpha.845
+
+### Minor Changes
+
+- [#1171](https://github.com/rizom-ai/brains/pull/1171) [`242f039`](https://github.com/rizom-ai/brains/commit/242f039872a39fc5fc50a536342e693d473c03a6) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Drafts save as you type in Studio. A second and a half after the last change, a draft saves itself, and the head says Saving…, Saved, Unsaved changes or Not saved where Save changes stood. Ctrl+S or ⌘S saves at once. A refused save waits for the next change, and a conflict waits for you to settle it. A published entry changes on the site only through its button, now named **Publish changes**. Types without publication, such as settings, keep Save changes.
+
+## 0.2.0-alpha.844
+
+### Minor Changes
+
+- [#1170](https://github.com/rizom-ai/brains/pull/1170) [`30de608`](https://github.com/rizom-ai/brains/commit/30de6083789106cb49e014ced559087c336409fb) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio's Details say what each thing does, in a writer's words:
+
+  - The publication switch reads **On the site**, with what its state means: "Draft: only you and your team see it." or "Published: anyone can read it on the site."
+  - The slug is the **Web address**, "the last part of its address on the site".
+  - A summary says it is "one or two lines that show in lists and when shared", and its assist reads **Write one for me**.
+  - A list adds one of what it holds ("Add a topic") without a "tags" marker.
+  - A cover image is one group, the picture with **Change** and **Remove**, without its id or an "image entity" marker.
+
+## 0.2.0-alpha.843
+
+### Minor Changes
+
+- [#1163](https://github.com/rizom-ai/brains/pull/1163) [`19896e0`](https://github.com/rizom-ai/brains/commit/19896e02417d44a40fb954ad2a67ffa23493e95b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Feeds carry each body as the site renders it: HTML, with links to entries resolved to their pages, images rendered, and every address absolute, instead of the Markdown source, which feed readers showed as `## ` headings and `[[…]]`. The site build hands extensions a `renderMarkdown` beside `generateEntityUrl`.
+
+## 0.2.0-alpha.842
+
+### Minor Changes
+
+- [#1161](https://github.com/rizom-ai/brains/pull/1161) [`9537af7`](https://github.com/rizom-ai/brains/commit/9537af7ec22a3dc90cb4d302982788bc9c625192) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `system_convert-links` writes a brain's links to entries in the one form, `[[type/id|words]]`. A short `[[id]]` gains its type, and a link without words gains the entry's title. The first call reports every change and every link it cannot place (no such entry, or an id several types share) and writes nothing. Only the confirmed call rewrites, and each entry only if it is unchanged since it was read. Admin only: an admin asks for it in chat, and its report comes as the confirmation.
+
+### Patch Changes
+
+- [#1162](https://github.com/rizom-ai/brains/pull/1162) [`3498dae`](https://github.com/rizom-ai/brains/commit/3498dae5b5ff3c6bd3d595651b86c4cb605938f3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Uploaded documents get a one-line description. Once a document's text is read, the brain writes what it is and covers from that text; documents read before are described at the next start. Studio shows the description on each document's card and in its details panel, where a person can rewrite it, and the brain never replaces theirs.
+
+## 0.2.0-alpha.841
+
+### Minor Changes
+
+- [#1159](https://github.com/rizom-ai/brains/pull/1159) [`20470e1`](https://github.com/rizom-ai/brains/commit/20470e18a37d7fc60d82f184b414f2bd8f373a27) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Links to entries are written one way everywhere, `[[type/id|words]]`, the form Obsidian follows to the entry's file:
+
+  - **Writing in Studio.** ⌘K, or the formatting bar's link button, searches the brain's entries by title, or takes a web address. A chosen entry is written as `[[type/id|words]]`. Live preview draws it as its words, and ⌘-click opens the entry.
+  - **Reading in Studio.** Rendered Markdown links each entry to its Studio page. A short `[[id]]` is found when it is followed.
+  - **The site.** Each link to an entry with a page becomes a link to that page. A link to one without a page shows as its words, and no `[[…]]` reaches a reader.
+  - **Refine.** When Refine uses up an entry, links to it, short or full, point at what it wrote, in the full form.
+
+## 0.2.0-alpha.840
+
+### Patch Changes
+
+- [#1158](https://github.com/rizom-ai/brains/pull/1158) [`83ae431`](https://github.com/rizom-ai/brains/commit/83ae431754874ae1ad4eee85f9f27698b4631925) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The mail settings are named for what they carry: `MAIL_TO`, `MAIL_API_KEY` and `MAIL_FROM` replace `SETUP_EMAIL_TO`, `SETUP_EMAIL_API_KEY` and `SETUP_EMAIL_FROM`. `brain init`, the deploy files and the fleet templates use the new names. Until 0.3.0 a brain reads each under either name, so an existing `.env` or `brain.yaml` keeps working, and a brain started with only a former name set says so once. A regenerated `.env.schema` asks for the new names.
+
+- [#1160](https://github.com/rizom-ai/brains/pull/1160) [`ebecffe`](https://github.com/rizom-ai/brains/commit/ebecffe24324e8e5a0c97f5aba37816835ec80db) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The brain's own mail shares one look: setup links and invitations, form alerts and quiz reports come on the same white card, with the brain's name above the heading. Form alerts, plain text until now, also arrive as HTML, with a button to the Inbox, and a quiz report's footer names the brain and its site in no language of its own.
+
+## 0.2.0-alpha.839
+
+### Patch Changes
+
+- [#1157](https://github.com/rizom-ai/brains/pull/1157) [`df5b886`](https://github.com/rizom-ai/brains/commit/df5b8867b9e5dd639a8d515e3ad3c3247cb4a2c4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain's contact address has one definition: the anchor profile's email, or else the address of its email link. The agent now knows that address when the profile lists it only among its links, and quiz reports are answered to it as before.
+
+## 0.2.0-alpha.838
+
+### Patch Changes
+
+- [#1156](https://github.com/rizom-ai/brains/pull/1156) [`5bb3df2`](https://github.com/rizom-ai/brains/commit/5bb3df25071f0aea97a3560b4d10656e26a82d30) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain's email goes out under its own name: a brain named The Fourth sends as `The Fourth <brain@example.com>`, whatever name the `from` setting carries. The `email` interface can also send through any SMTP relay: set `transport: smtp` with the relay's `host`, `port`, `user` and `password`. A temporary refusal is tried again, and a permanent one fails at once.
+
+- [#1155](https://github.com/rizom-ai/brains/pull/1155) [`404bae7`](https://github.com/rizom-ai/brains/commit/404bae7526dee2b6826ba9c8d240ff0b24cb0f17) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A stored public document is published, so a site visitor's Ask box can quote it, unless it is still rendering or its render failed. Documents uploaded through Studio or Chat were withheld before because their stored status, `draft`, read as unpublished. Entity types can declare the statuses that withhold a record with `withUnpublishedStatuses`.
+
+## 0.2.0-alpha.837
+
+### Minor Changes
+
+- [#1154](https://github.com/rizom-ai/brains/pull/1154) [`7a1cd82`](https://github.com/rizom-ai/brains/commit/7a1cd823509b4fa5a7a0ece5d16290a792cb7aa1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Images go into Studio's writing by pasting or dropping them, by the formatting bar's image button, or by Image… in the / menu: Add an image offers the brain's recent images, upload from this device, and on a phone a photo taken now. Each is saved as an image entry and written as `![words](entity://image/<id>)` on its own line.
+
+## 0.2.0-alpha.836
+
+### Patch Changes
+
+- [#1152](https://github.com/rizom-ai/brains/pull/1152) [`1b1ec46`](https://github.com/rizom-ai/brains/commit/1b1ec46835395784517bf54841713be84178bee9) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Uploaded documents are found by their text. A background job reads each uploaded PDF's pages or EPUB's sections, up to 200, once per file; search, Chat and embeddings use that text, and Studio's details panel says how far it was read. Documents stored before this are read once at startup. Entity types declare it with `readText` on `defineEntity`.
+
+## 0.2.0-alpha.835
+
+### Patch Changes
+
+- [#1150](https://github.com/rizom-ai/brains/pull/1150) [`4d159ff`](https://github.com/rizom-ai/brains/commit/4d159ffd22aee2c5baa539b8d11f347d00a763df) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The web and worker roles collect their garbage in full every 30 seconds. An import burst's garbage no longer stays resident: in the import-burst soak, memory growth drops from ~300 MB to ~200 MB, for a ~30 ms pause every 30 seconds.
+
+## 0.2.0-alpha.834
+
+### Patch Changes
+
+- [#1149](https://github.com/rizom-ai/brains/pull/1149) [`1944ba1`](https://github.com/rizom-ai/brains/commit/1944ba1ec094969b3f44821eff943efb0e6a7707) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A deploy rebuilds the production site even when the previous container's worker runs the new process's startup import. In a rolling deploy both workers share the job queue, and the startup import's progress reached only the web process paired with the worker that ran it. The new web process then never learned that the import had finished, never settled its startup content, and never rebuilt the site. It now asks the shared queue about the import every few seconds until it settles.
+
+## 0.2.0-alpha.833
+
+### Patch Changes
+
+- [#1148](https://github.com/rizom-ai/brains/pull/1148) [`8832507`](https://github.com/rizom-ai/brains/commit/883250733a620b482699f495fda695bd4435855a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A running brain uses about 270 MB less memory. The supervisor no longer loads the brain: it runs the migrations in a child that exits, then starts web and worker. Loading `brain.js` no longer evaluates every command and the whole canonical brain, so `brain --version` and every command but `start`'s app roles load a fraction of it.
+
+## 0.2.0-alpha.832
+
+### Minor Changes
+
+- [#1141](https://github.com/rizom-ai/brains/pull/1141) [`6d12a5d`](https://github.com/rizom-ai/brains/commit/6d12a5d3938c48f47957e2f85ab8c4209e20c973) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A public book's EPUB is kept as a document. The book makes it when the book or one of its sections changes, over one document per book, and the site build carries the kept file instead of rendering one; a book whose EPUB is not kept yet offers no download until the build after it is. An attachment provider may name what its output depends on (`key`), a document attachment may be an EPUB, and a media provider can read a container's members as stored. A brain composed with `book` needs `document` beside it.
+
+## 0.2.0-alpha.831
+
+### Minor Changes
+
+- [#1143](https://github.com/rizom-ai/brains/pull/1143) [`c708da4`](https://github.com/rizom-ai/brains/commit/c708da45ee6e7e5d5c820340443758b68e62a305) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio's editor gets its writing tools: a formatting bar (style, bold, italic, strikethrough, code, lists, checklist, quote, divider) beside the writing, and above the keyboard on a phone; a / menu at the start of a line for headings, lists, a checklist, a quote, code, a table or a divider; a small bar beside selected words (bold, italic, quote, Ask); ⌘B, ⌘I, ⌘E and ⌘⇧X; and undo and redo, which the editor did not have.
+
+### Patch Changes
+
+- [#1144](https://github.com/rizom-ai/brains/pull/1144) [`41cdd98`](https://github.com/rizom-ai/brains/commit/41cdd985608f0c0aeec583f8ca2a33fb61839bf3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A quiz report is written for the person who took the quiz. The prompt `quiz:report` said the owner would review it first, which was no longer true once reports were emailed straight to takers. A taker's reply also reaches the owner when the profile lists its email among its links. A brain whose prompt is unedited gets the new wording on its next start.
+
+- [#1145](https://github.com/rizom-ai/brains/pull/1145) [`74aa138`](https://github.com/rizom-ai/brains/commit/74aa138d925ba5a557cabe032913c93a34073055) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The home page of a brain that holds seminars opens on its newest seminar. The question is the page's heading, and under it sit the speakers as they answered: each under his name with his opening line and the first words of his own he quotes, the one who stood set above those who answer him. The brain's claim becomes a line under that table, and the earlier seminars follow below. While no seminar has been held, the page opens on the claim alone.
+
+- [#1142](https://github.com/rizom-ai/brains/pull/1142) [`e685f5c`](https://github.com/rizom-ai/brains/commit/e685f5c8509e05b72559537b02d1dfa1afc3f480) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio's upload answers a file its type refuses, such as a file that is not what its name says, with 422 and the reason instead of 500.
+
+## 0.2.0-alpha.830
+
+### Minor Changes
+
+- [#1140](https://github.com/rizom-ai/brains/pull/1140) [`cd99d1d`](https://github.com/rizom-ai/brains/commit/cd99d1d0e49c5eecdacd6524ff12745469d3e04c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio's editor opens on the writing, with live preview: headings, emphasis, links, quotes, lists, checklists, images, code and tables read as they will on the page, their Markdown marks showing faintly only on the line being written, and the file kept exactly as typed. The plain Markdown is one quiet step away: M↓ at the body's head, ⌘/, or "Show Markdown" in the ••• menu, remembered in this browser.
+
+### Patch Changes
+
+- [#1139](https://github.com/rizom-ai/brains/pull/1139) [`03a1087`](https://github.com/rizom-ai/brains/commit/03a10871fec2f29242082102da5ca204d5a62ebf) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The web and worker processes can open the auth database at the same moment, on a new brain or after an upgrade with a new auth migration. The one that lost used to fail with "table already exists", and its process came up without auth. It now sees the migrations the other process applied and starts.
+
+- [#1134](https://github.com/rizom-ai/brains/pull/1134) [`d720673`](https://github.com/rizom-ai/brains/commit/d720673f51dc1b4c3034ae79f54bfa33fedf29cf) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A quiz can have a report written from each result. Add a `report` block with your `instructions` to the quiz's form: your own method for the report, in your own words. Each time the quiz is taken, the brain writes a report from that result, in the language it was taken in, files it beside the result, and emails it to a taker who left an address, without your reading it first. A taker's reply reaches the address on your profile, and a result taken before the quiz had a report offers Send report in the Inbox. A result now keeps what every outcome scored, so a report can quote the numbers, and says where its report stands. The answers and results go to the brain's AI provider; the taker's name and email never do. How every report is written is the prompt `quiz:report`, editable under Prompts. A quiz without a `report` block behaves as before.
+
+## 0.2.0-alpha.829
+
+### Patch Changes
+
+- [#1136](https://github.com/rizom-ai/brains/pull/1136) [`3a85d0e`](https://github.com/rizom-ai/brains/commit/3a85d0e8d4e7f0dc46091964107060e2a76906a4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A book brain answers every question as its author. When no section of the imported works addresses a question, it no longer declines: it answers as the author would, reasoning from positions his works do hold, says plainly that no passage addresses the question directly, and quotes or cites only what a section it found contains.
+
+## 0.2.0-alpha.828
+
+### Minor Changes
+
+- [#1133](https://github.com/rizom-ai/brains/pull/1133) [`95fd69f`](https://github.com/rizom-ai/brains/commit/95fd69f39222756c4eb4c81655543fef97a6d0b9) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio's top bar is a floating command: the brain named once at the head of the sidebar, the page as a path, one capsule for search, commands and Ask, a light and dark switch, and an account menu with Appearance and the public pages. Search, Ask and the account are within reach on every page and at every width.
+
+## 0.2.0-alpha.827
+
+### Minor Changes
+
+- [#1132](https://github.com/rizom-ai/brains/pull/1132) [`2b36e22`](https://github.com/rizom-ai/brains/commit/2b36e229352a1627e4141d3f5d37eff40e2fcfa3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Documents can be EPUBs as well as PDFs. An `.epub` in the `document` folder is taken from Studio's upload, the drive, Obsidian and a synced folder, checked by its bytes (a zip whose first entry is the EPUB media type, with a readable package), and stored with the sections of its spine. A file that is not what its name says is refused with the reason. Studio lists an EPUB with its format and sections and opens it with its table of contents and Download. A post's document attachments stay PDFs.
+
+## 0.2.0-alpha.826
+
+### Minor Changes
+
+- [#1131](https://github.com/rizom-ai/brains/pull/1131) [`7d10395`](https://github.com/rizom-ai/brains/commit/7d1039528398f0c89e10112581726dec3abb3a1f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A document declares where it came from: `origin` is `uploaded` for a file a person put in the brain (upload, the drive, Obsidian, a synced folder) and `rendered` for a view the brain made of another entry. Documents stored before the field read as `rendered` when they name a source entry and `uploaded` otherwise, through `documentOrigin`; their files are left as they are until their next save.
+
+## 0.2.0-alpha.825
+
+### Minor Changes
+
+- [#1129](https://github.com/rizom-ai/brains/pull/1129) [`ff3596f`](https://github.com/rizom-ai/brains/commit/ff3596f31013f1b0a2da9670f640255f967b0f5d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio has a Documents page under Library › Media: the brain's PDFs as a list, upload from the page, and each one opened with its file, an editable title, its facts, the posts that attach it and the entry it was made from. A document's address opens there instead of the editor. Uploads take up to 25 MB for documents, record their page count, and an entity's `create.fromUpload` may name its own `maxBytes`.
+
+### Patch Changes
+
+- [#1130](https://github.com/rizom-ai/brains/pull/1130) [`c6f7d98`](https://github.com/rizom-ai/brains/commit/c6f7d98b45e8fb4b1c4275d91cc31bdfd928a52b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A deploy rebuilds the production site even when the brain's startup import had a failure. Before, one file the import could not read meant the startup content never settled, so production kept the pages the previous version built while preview, which builds on content changes, moved on. The site is now built again from stored content, and the failure is logged. The directory-sync status reports the last startup import (when it ran, whether it succeeded, what it imported and failed) and the open issues with their paths, kept apart from the recent runs that periodic syncs push it out of.
+
+## 0.2.0-alpha.824
+
+### Minor Changes
+
+- [#1128](https://github.com/rizom-ai/brains/pull/1128) [`06dfac6`](https://github.com/rizom-ai/brains/commit/06dfac6aa51c01a53612b55148a3092ac04f5582) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The dashboard on a phone: full width at Studio's 16px gutter, readable faint text, maps that pan instead of cropping, one inset for every card, and stat captions that turn amber with their value.
+
+## 0.2.0-alpha.823
+
+### Minor Changes
+
+- [#1127](https://github.com/rizom-ai/brains/pull/1127) [`d536ca5`](https://github.com/rizom-ai/brains/commit/d536ca5bf0842f2b731b17d5b9b888406f41eadb) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio's screens, one by one, made consistent on a phone.
+
+  - An open item (an inbox message, a board card) is a screen of its own on a phone: the top bar leads back to the list, and the item sits at the page's gutter without a card around it. Hosts can carry a detail's way back in their own bar through the renderer's new `onDetailChange`.
+  - The top bar stays at the top of long screens as they scroll; the Studio frame no longer stops at the screen's height.
+  - Agents and skills are called by their name rather than their id; a record named for its type (SWOT) by the type.
+  - A chosen image's details are a sheet over the grid, with Done; its preview is as wide as its fields.
+  - Account's tabs are one row that scrolls, keeping the open tab in view, and a tab no longer repeats its own name as a heading.
+  - A page head keeps its height whether a tab offers an action or not.
+  - A text block (a card's text, notes, a message) reads in the interface face rather than mono.
+  - A column's edge is one weight all round; only a column with a tone marks its top.
+  - In Chat, Filter stays beside the search when it opens, and an empty list offers no search.
+  - Traffic's share bars sit under their own rows, each row opening its entry; a published day stays visible in the dark climate.
+  - Open and Download on a chat attachment read as buttons, without an underline.
+
+## 0.2.0-alpha.822
+
+### Patch Changes
+
+- [#1126](https://github.com/rizom-ai/brains/pull/1126) [`c10e1ba`](https://github.com/rizom-ai/brains/commit/c10e1baf57657e7e68c95b2f31108a58991f211f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio's Inbox offers "Track as action item" on an opened item again. The Board registered the follow-up, but the Inbox had no link for it and left it out.
+
+## 0.2.0-alpha.821
+
+### Minor Changes
+
+- [#1125](https://github.com/rizom-ai/brains/pull/1125) [`8326e5f`](https://github.com/rizom-ai/brains/commit/8326e5f04f7311a3ef2451acc277dc465bea50de) Thanks [@yeehaa123](https://github.com/yeehaa123)! - On a phone, everything that opens over a page is the same sheet.
+
+  - The tab bar's section sheet is the shared sheet: the same backdrop, a title in the display face and the same 44px close as dialogs, confirmations and forms.
+  - Sheets keep the phone's 16px gutter.
+  - Fields in a sheet or an action form read as fields on a page: sans labels, inputs on the card, and 16px text on a phone so it does not zoom in on focus.
+  - Deleting an entry marks its confirmation with ⌫ rather than a ×, which read as a close.
+
+### Patch Changes
+
+- [#1124](https://github.com/rizom-ai/brains/pull/1124) [`294fdcf`](https://github.com/rizom-ai/brains/commit/294fdcfc8e9809027d9b8c5765d04899b7185694) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The Inbox item for a pickup notice that could not be posted offers "Open in Memory", which opens Memory on that channel with the notice's first decision or insight open. Views can link to Memory through the `memory` launch, optionally on a `channel` and a `selected` entry.
+
+## 0.2.0-alpha.820
+
+### Minor Changes
+
+- [#1121](https://github.com/rizom-ai/brains/pull/1121) [`6706e59`](https://github.com/rizom-ai/brains/commit/6706e595caeec513970f926893998d7dd059bd55) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio on a phone shares one set of foundations.
+
+  - One 16px gutter on every phone screen, as the mockups set (pages, the editor, Brain's pages, the preview, collection members, the chat composer, the tab bar's sheet).
+  - No scrollbars drawn on a phone, so a page's right edge and the tab bar stay put between screens.
+  - A finger's width for row actions (Open in editor, Move, Done, Review…), the header's mark and tag removal; small buttons read at the same size as the rest.
+  - Folds read alike: Properties, Sync details and folded cards are one ruled row with a semibold summary.
+  - Borders and outlines written as a shorthand never drew. Tag chips have their border again, the rule under Source and Preview runs the full width, quotes have their accent bar, and focus rings are the accent ring rather than the browser's. A test keeps them written longhand.
+  - Filter and sort is on in the accent, as Compact is; keyboard hints are hidden on a phone; the editor's footer rule is the same hairline in both climates; Brain's fields sit closer together.
+
+### Patch Changes
+
+- [#1122](https://github.com/rizom-ai/brains/pull/1122) [`c748fb0`](https://github.com/rizom-ai/brains/commit/c748fb0c402ade994f9815b0f85868e7db136932) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A search in Memory offers "Ask the brain about this", which opens Chat with the question in the composer for the person to send. A Studio workspace link can do the same through the `ask-in-chat` launch, which carries a `question`.
+
+## 0.2.0-alpha.819
+
+### Minor Changes
+
+- [#1120](https://github.com/rizom-ai/brains/pull/1120) [`0486d53`](https://github.com/rizom-ai/brains/commit/0486d53ce932c784da722bf5f290154a299b3fc0) Thanks [@yeehaa123](https://github.com/yeehaa123)! - On a phone, the editor is the writing with Details pulled up when needed.
+
+  - The top bar leads back to the collection and holds Save and the document menu. The back link and actions no longer take a row of their own above the title.
+  - Source and Preview are the body's own tabs, as on every other width, instead of a Properties / Source / Preview menu.
+  - Details opens as a sheet over the writing from the bottom bar, beside Ask, and Done puts it away. Opening Details is no longer remembered as where the next entry opens.
+  - Brain's single pages (Style Guide, Anchor profile, Brain character, Site info) are pages, not open entries: the tab bar stays below them, and their name is in the top bar instead of repeated as a title.
+  - Fixed: a page with a way back made the desktop brand mark wrap, and Details' sheet styles reached the desktop inspector.
+
+## 0.2.0-alpha.818
+
+### Patch Changes
+
+- [#1118](https://github.com/rizom-ai/brains/pull/1118) [`7f1381d`](https://github.com/rizom-ai/brains/commit/7f1381d535c40842ed8eea9294ae208669745069) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `brain vault` connects to a brain the way Obsidian does: with `--connect`, or on a terminal when no app password is kept, the brain opens in the browser on Account → Drive, and once you confirm there, Studio hands `brain vault` an app password of its own. It waits on this computer only (`127.0.0.1`, a free port), and the password goes over in a form post, never in an address. In Neovim, `:Brain connect` does it. Studio's Connect card now takes requests from Obsidian and from `brain vault`.
+
+## 0.2.0-alpha.817
+
+### Minor Changes
+
+- [#1117](https://github.com/rizom-ai/brains/pull/1117) [`8ec2ede`](https://github.com/rizom-ai/brains/commit/8ec2edefad8f0499218000299d1ad719855b8234) Thanks [@yeehaa123](https://github.com/yeehaa123)! - On a phone, Studio's top bar carries the page.
+
+  - The bar shows the page's name, its one primary action in the accent, and, under another page, a back chevron. The large title no longer repeats it below.
+  - Library's New field note shows on a phone again; the tab bar had covered the old bottom bar it lived in. The entry count shows there too.
+  - Chat's thread has one bar: back to the conversations, its title, Open entry and its details. While the conversations are the screen, the bar is theirs, with New.
+  - Board's New card is the page's primary action, in the head on every screen.
+  - A collection names its section in the bar ("Brain · Agents"), as Library's already did.
+
+## 0.2.0-alpha.816
+
+### Patch Changes
+
+- [#1115](https://github.com/rizom-ai/brains/pull/1115) [`4d09106`](https://github.com/rizom-ai/brains/commit/4d091069be133cdf0f495b21cffcb2ee8dfcf7a2) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `brain vault --json` tells an editor the conflicts waiting for a choice, as it starts and whenever a sync makes or settles one, and settles one on the editor's word: `{"type":"settle","copy":…,"keep":"mine"|"brain"}`. The Neovim plugin shows a conflict as a diff with `:Brain conflicts` and settles it with `:Brain keep mine` or `:Brain keep brain`.
+
+- [#1114](https://github.com/rizom-ai/brains/pull/1114) [`6497481`](https://github.com/rizom-ai/brains/commit/649748167d481e9f6f6dadb297f50f354ca77684) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio gets a Memory page under Home, beside the Board, for trusted members. It lists what the brain's channels decided and found out, newest first, filtered by kind, channel and whether it still holds. An entry opens with its text, who decided or stated it, where it came from, and what it replaced or was replaced by. The page marks what was recorded since each member was last there and counts it in the navigation.
+
+  An entry shows how the team got there: what it replaced, and the insights, decisions and cards picked up from the same stretch of conversation.
+
+  A pickup notice that could not be posted in its channel becomes an Inbox item, cleared by posting it.
+
+  Memory can be searched: the answer leads with what holds and ends with what no longer does. A Studio workspace's query block takes an optional `search`, one text field written to the query when the person submits it.
+
+  A Studio workspace's loader is told why its data is read (`reading`: `"page"` when a person opened the workspace, `"navigation"` when the host counts its badge or lists its attention), so a workspace that remembers a visit records one only for the page.
+
+## 0.2.0-alpha.815
+
+### Patch Changes
+
+- [#1113](https://github.com/rizom-ai/brains/pull/1113) [`9af234a`](https://github.com/rizom-ai/brains/commit/9af234a1f878a3467dda6f3efbd46082517db632) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `brain vault` no longer misses a change made in the brain right after its first sync: once it starts asking the brain for changes, it compares everything once, so a change made in between arrives within a moment instead of at the next half-hourly compare.
+
+- [#1113](https://github.com/rizom-ai/brains/pull/1113) [`5c9ecb4`](https://github.com/rizom-ai/brains/commit/5c9ecb4230427dc1de5ae2223a9d1323d0b526d1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `brain vault <folder> --json` talks to an editor in JSON lines: what it plans, reports and asks goes out on standard output, and answers, saved files, files held unsaved, `sync` and `stop` come in on standard input. A file the editor says it saved goes up at once, and a file it holds unsaved is left alone. The Rizom Brain plugin for Neovim, in `packages/neovim-plugin`, runs it.
+
+## 0.2.0-alpha.814
+
+### Patch Changes
+
+- [#1112](https://github.com/rizom-ai/brains/pull/1112) [`c7fb0ac`](https://github.com/rizom-ai/brains/commit/c7fb0ac3feb442262fae43928a7732e8bb6ba682) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `brain vault <folder>` now keeps following the brain after the first sync, until it is stopped with Ctrl+C: changes made in the brain arrive within a moment, a saved file goes up once it has not changed for two seconds, a file deleted in the folder is deleted in the brain, and a note renamed in the folder (while following, or between runs) is renamed in the brain, keeping the entry. Everything is compared every 30 minutes. While the brain is away it is asked again, and what was saved meanwhile goes up once it answers. `--once` still syncs once and exits. Only one `brain vault` syncs a folder at a time.
+
+## 0.2.0-alpha.813
+
+### Minor Changes
+
+- [#1111](https://github.com/rizom-ai/brains/pull/1111) [`2187e01`](https://github.com/rizom-ai/brains/commit/2187e01eeedcb642ba62917dad1ca07c1a14fad4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Chat keeps its conversations in view.
+
+  - The conversations sit beside the open one, by day (Today, Yesterday, This week, Earlier). One about an entry carries the entry's title under its own; the others say when ("2 hours ago", "Thursday").
+  - The head says what a conversation is about ("About: Notes from the rhizome"), with Open entry to go to it. History and its dialog are gone.
+  - Your brain's answers read in the manuscript face, marked as your brain's, as in Ask.
+  - Ways to start sit just above the composer while a conversation is empty.
+  - On a phone the conversations are their own screen, which Chat opens on when no conversation is open; a conversation opens over them, with a way back.
+
+## 0.2.0-alpha.812
+
+### Minor Changes
+
+- [#1108](https://github.com/rizom-ai/brains/pull/1108) [`bcc97a0`](https://github.com/rizom-ai/brains/commit/bcc97a0dec23b6c283bbec9ffe365490c4ef2662) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A sync client's person can ask the brain from their notes app.
+
+  - `agent:ask` and `agent:ask-confirm` in `@brains/contracts`: one turn with the agent, and a yes or no to a change it waits to make, for a person who reached the brain a way that holds no agent. Web Chat answers both: it runs the turn as that person, in a conversation of theirs that it made (an id the asker names is continued only when it exists and is theirs), with the entry they have open framed as reference material it cannot break out of. Chat stays for admins and trusted people.
+  - `POST /dav/.brain/ask` with `{ question, conversation?, path? }` and `POST /dav/.brain/ask/confirm` with `{ conversation, approval, confirmed }`, for sync clients with an app password that may save. The drive says who is asking and reads the open file at their scope. The answer is the text, each source as its file on the drive where the asker may see one, and each waiting change by its summary; a change's arguments and a failed turn's error text stay in the brain. Bodies and ids are bounded.
+  - Conversations asked this way are recorded under the interface type `obsidian`.
+  - The Rizom Brain plugin for Obsidian has an "Ask your brain" panel that uses both, and saves a captured web address as a link through it.
+
+- [#1105](https://github.com/rizom-ai/brains/pull/1105) [`d23cae4`](https://github.com/rizom-ai/brains/commit/d23cae458380fee94c98efd06f25c297f5b86635) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A sync client's person can publish an entry from their notes app.
+
+  - `publish:request` in `@brains/contracts`: publish one entry now, as a person. The publishing pipeline answers it with what its publish action does once confirmed: the person must be an admin, as for that action, and hold the publish permission; the entry must be public, complete and not yet published; and its provider publishes it. Why not, when not, is passed on.
+  - `POST /dav/.brain/publish` with `{ "path": "<file>" }`, for sync clients with an app password that may save: the drive names the entry the file is and sends that request. It is the only thing a POST does on the drive, and WebDAV clients are not told of it. Its body is bounded, and nothing below `.brain/` can be locked.
+  - The Rizom Brain plugin for Obsidian has a "Publish this entry" command that uses it.
+
+- [#1109](https://github.com/rizom-ai/brains/pull/1109) [`dfac03d`](https://github.com/rizom-ai/brains/commit/dfac03d683045ff29739080e53cfb802c8a39dff) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Traffic reads as a page, not four tables.
+
+  - One sentence says how the period went against the one before ("1,240 readers in the last 30 days, 12% more than the month before."), with your own visits named and left out.
+  - The period is a switch in the head: 7, 30 or 90 days, or All. All now really covers every recorded day; it used to fall back to 30.
+  - The chart marks its busiest day and names it under the bars.
+  - Most read lists your entries by title, each opening the entry; other pages follow by path. Where readers came from shows as shares, and countries as chips by name.
+  - Views can put one choice in the head (`headQuery`), and lists gain `ranked` (bars that keep their links) and `chips` presentations, with an optional count `unit`.
+  - The dates under a chart are muted rather than faint, so they stay readable in the dark climate.
+
+### Patch Changes
+
+- [#1110](https://github.com/rizom-ai/brains/pull/1110) [`4816b42`](https://github.com/rizom-ai/brains/commit/4816b4226066958a4aef76367a86aa38636afb57) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `brain vault <folder> --once` keeps a folder of files in step with a brain, the way the Rizom Brain plugin keeps an Obsidian vault: notes at the top, every other entry in its type's folder, through the brain's drive. Name the brain once with `--address`; the first sync shows what it will download, send up and replace, and starts on a yes (or `--yes`). The app password comes from `BRAIN_VAULT_USERNAME` and `BRAIN_VAULT_PASSWORD`, or is asked on a terminal and kept in `~/.config/rizom-brain/credentials.json` for its owner only. Deleted files go to the folder's `.rizom-brain/trash`. Following the brain without `--once` comes later.
+
+## 0.2.0-alpha.811
+
+### Minor Changes
+
+- [#1107](https://github.com/rizom-ai/brains/pull/1107) [`1a339c7`](https://github.com/rizom-ai/brains/commit/1a339c72e4ecf6554503ccb51479d73bfd9e592b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Site leads with the site itself.
+
+  - The preview is drawn beside how it stands against the live site ("The preview is 3 changes ahead of your live site."), with the entries changed since the last publish listed as links that open them.
+  - Publish site is the page's one head action; Build preview sits beside the preview it rebuilds.
+  - Builds are a short history in words with lights; builds that changed nothing are left out. Routes, rebuild timing and environment details fold under Technical.
+  - A new `webpage` view block shows a web page as it renders: drawn at a desktop width and scaled into its frame, sandboxed apart from Studio and out of the tab order. Only http and https addresses are accepted.
+
+## 0.2.0-alpha.810
+
+### Minor Changes
+
+- [#1106](https://github.com/rizom-ai/brains/pull/1106) [`b7ef250`](https://github.com/rizom-ai/brains/commit/b7ef2508ab1bb5ecd4d1679cc58fe60da493a89c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - On a phone, Studio's sections are a tab bar along the bottom, replacing the Browse sheet.
+
+  - Home, Library, Publish, Chat and Brain each open their first page; the tab of the section you are in is marked, and a light shows when anything in it needs you.
+  - Tapping the tab you are in opens that section's other pages in a short sheet, with counts and what needs you.
+  - An open entry keeps its own bar and way back, so the tab bar steps aside while editing.
+  - The header keeps the brand mark where Browse was.
+
+## 0.2.0-alpha.809
+
+### Minor Changes
+
+- [#1102](https://github.com/rizom-ai/brains/pull/1102) [`560f1c2`](https://github.com/rizom-ai/brains/commit/560f1c27e5f55856e8691a16899ec8c125b5a582) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A sync client can ask the drive which entries are nearest to one.
+
+  - `GET /dav/.brain/related?path=<file>&limit=<n>`, for sync clients (`X-Brain-Sync: 1`): the entries with text nearest the entry at that path, closest first, as the asker may see them, each as its file on the drive with its title, type and distance. At most twenty-five, ten when not said.
+  - A path that names no entry the asker may see has none. A brain that keeps no index of meaning answers `indexed: false`.
+  - The Rizom Brain plugin for Obsidian shows them in a side panel beside the open note.
+
+### Patch Changes
+
+- [#1100](https://github.com/rizom-ai/brains/pull/1100) [`48670e2`](https://github.com/rizom-ai/brains/commit/48670e28fe180895962135ceef9e4ec3734b70ba) Thanks [@yeehaa123](https://github.com/yeehaa123)! - One side panel at a time beside an entry: opening Ask puts Details away, and showing Details closes Ask. Details comes back when Ask closes, as it was.
+
+- [#1099](https://github.com/rizom-ai/brains/pull/1099) [`0c00e47`](https://github.com/rizom-ai/brains/commit/0c00e470630730f238b789f78eb0caf78f84420c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A site whose sections bring their own drawing per language loads: the brain no longer refuses its definition for carrying those drawings.
+
+## 0.2.0-alpha.808
+
+### Patch Changes
+
+- [#1089](https://github.com/rizom-ai/brains/pull/1089) [`5bab74a`](https://github.com/rizom-ai/brains/commit/5bab74a90547a12f8c6b4b73f52a1a398784ec2c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A new entity type, the insight: what a conversation learned or concluded, stored like a decision with the conversation it came from, who stated it and whether it still holds. An insight can be recorded by hand at `shared` or `restricted` visibility, the brain draws on insights from the same space when it answers there, and the dashboard lists recent ones. In the team bundle, trusted users may act on insights as they may on decisions.
+
+  With `captureInsights` set in the conversation-memory configuration, the brain also picks insights up from its configured chat spaces as people talk, announces them beside the batch's cards and decisions with an Undo, and supersedes one it wrote when a later finding overturns it. The setting is off by default.
+
+## 0.2.0-alpha.807
+
+### Patch Changes
+
+- [#1082](https://github.com/rizom-ai/brains/pull/1082) [`933e473`](https://github.com/rizom-ai/brains/commit/933e4734a58794d658b516a4cfe2f96a827c8ed5) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Decisions from team channels. In a configured chat space the brain picks up what the team decides as people talk, beside the action items it already picks up, and stores each decision at the brain's memory visibility with who decided it. It announces them in the channel beside the batch's cards, each with an Undo; a decision someone has edited since is kept. When later messages overturn a decision the brain picked up and nobody has edited, it is marked superseded and names the decision that replaced it; taking the new one back makes the old one active again.
+
+  A pickup run that died after writing cards now still announces them when its range is processed again.
+
+  Record a decision by hand: asking the brain to note what was decided now stores a valid decision, taking the conversation it was said in as its source. A decision is never public, so the request states `shared` or `restricted` visibility. A decision's conversation and time range are optional in its stored metadata; decisions already stored read unchanged. Create routes learn the caller's conversation id.
+
+## 0.2.0-alpha.806
+
+### Minor Changes
+
+- [#1093](https://github.com/rizom-ai/brains/pull/1093) [`53ff509`](https://github.com/rizom-ai/brains/commit/53ff5094be9e95fbfa5ff39d1e0b153dac72b736) Thanks [@yeehaa123](https://github.com/yeehaa123)! - ⌘K runs the actions a page offers, from any page.
+
+  - A workspace action can be offered in Studio's palette with `palette: true`, when it needs no input and asks for no confirmation. Studio lists it for whoever the workspace admits at the action's permission.
+  - Site's Build preview (trusted) and Content sync's Sync now (admin) are offered. Choosing one runs it and opens its page; if it fails, the palette stays open and says why.
+
+### Patch Changes
+
+- [#1094](https://github.com/rizom-ai/brains/pull/1094) [`5b50c1c`](https://github.com/rizom-ai/brains/commit/5b50c1cbfc2c686db2eb85db628a694f3c9d8247) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The page a palette action belongs to ("Site") reads at full contrast in both themes.
+
+## 0.2.0-alpha.805
+
+### Minor Changes
+
+- [#1092](https://github.com/rizom-ai/brains/pull/1092) [`070c8f6`](https://github.com/rizom-ai/brains/commit/070c8f6843cfd68eb75fd2a9dbbe7ebf8e2284dd) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The drive takes PDFs.
+
+  - A PDF saved to `document/<id>.pdf` on the drive is stored as a document, the way an image saved to `image/` is stored as an image: only in that folder, only when the bytes are a PDF, under the action policy, and over the version the save was based on. A new one records its file name and page count; replacing one keeps what described it.
+  - The Rizom Brain plugin for Obsidian syncs the `document` folder both ways with it.
+
+- [#1091](https://github.com/rizom-ai/brains/pull/1091) [`7bbb709`](https://github.com/rizom-ai/brains/commit/7bbb7098ebba7af06fd004e70001ee6754d70cd3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - ⌘K lives in Studio and answers trusted members, not only admins.
+
+  - The palette opens with ⌘K or the chrome's search chip. It leads with what is open (Ask about this entry, ⌘J), then what can be done (start a new entry of a type you may create, ask your brain what you typed, switch light and dark), then the pages and entries you may open.
+  - Studio answers the pages and entries itself, for any trusted member or admin, reading entries at the caller's visibility. It no longer depends on the dashboard plugin or its admin-only jump route.
+  - The dashboard keeps its own palette.
+
+## 0.2.0-alpha.804
+
+### Minor Changes
+
+- [#1090](https://github.com/rizom-ai/brains/pull/1090) [`8ccdfbe`](https://github.com/rizom-ai/brains/commit/8ccdfbea7d7fd7384d1757fc50c35190312ba4da) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A sync client can tell the drive a conflict is settled.
+
+  - `DELETE /dav/.brain/conflicts/<id>`, for sync clients (`X-Brain-Sync: 1`) with an app password that may save: the conflict is dismissed as that person, by the conflict service's own rules. The answer is the same whether the conflict was theirs, another person's, already settled or never there.
+  - The Rizom Brain plugin for Obsidian uses it: when a conflict is settled in Obsidian, its Inbox entry goes too.
+
+## 0.2.0-alpha.803
+
+### Patch Changes
+
+- [#1085](https://github.com/rizom-ai/brains/pull/1085) [`302efdc`](https://github.com/rizom-ai/brains/commit/302efdcf06093fb2d1b1d543ad279990da6c0b6f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The `brain` CLI rejects flags a command does not take, instead of dropping them.
+
+  - An unknown or removed flag, such as `brain start --cli`, stops with an error that names the flag and the command, suggests the closest flag when one is near, and points to `brain <command> --help`.
+  - Each command takes the global flags (`--remote`, `--token`, `--help`, `--version`) and its own. `brain eval` still passes its flags to the eval runner.
+  - A brain-specific command also takes a flag for each input field of its tool, such as `brain build --environment preview`; a switch field takes the flag alone. Before, such a flag was dropped and its value read as the next argument. Once the brain has found the tool, a flag that names none of its fields is refused, with the nearest field suggested.
+  - `--preview` is a flag of brain-specific commands whose tool has an `environment` input: `brain build --preview` builds the preview site, as `brain build preview` does. Before, it reached no tool input and did nothing. Built-in commands, and brain-specific commands without an environment, now refuse it.
+  - `--outputDir` is gone: no brain command took it. The site builder writes where its plugin config says.
+  - The `--remote` refusal on built-in commands gives `brain status --remote <url>` as its example, a command with the same name locally and remotely.
+
+## 0.2.0-alpha.802
+
+### Patch Changes
+
+- [#1088](https://github.com/rizom-ai/brains/pull/1088) [`49c9689`](https://github.com/rizom-ai/brains/commit/49c9689db3ade60a14c1a37e17a6ef2ce23768ec) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain that holds seminars shows its notes on its site. The note type has no pages of its own, so the seminar capability brings them: `/notes` lists every public note by title under its opening sentence, and `/notes/<id>` shows a note as written, its quotes and links kept. Brains without the seminar capability are unchanged.
+
+## 0.2.0-alpha.801
+
+### Minor Changes
+
+- [#1083](https://github.com/rizom-ai/brains/pull/1083) [`5e2c373`](https://github.com/rizom-ai/brains/commit/5e2c3736ff82b900ecfb6f689fe067b94cb4766c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Ask beside the editor, and the selection bar folds into it.
+
+  - Ask (⌘J, or the Ask button in the editor's head; on a phone, in the bar below the writing) opens Chat beside the open entry, already about it. The conversation is the entry's own: one per person and entry, and full-page Chat shows it too.
+  - Selecting a passage makes Ask about the selection. Review, Fact-check, Related and Rewrite are starters, as the rewrite bar's presets were, and the bar above the body is gone.
+  - Who to ask is picked in the panel: your brain, or a brain you are connected to, which answers from what it has published.
+  - An answer can propose text for one of the entry's fields, the body or the selection. A proposal is a card with Apply or Replace selection; it puts the text in the draft, and nothing is stored until you save.
+  - Web Chat takes an open entry as a conversation's context, read through Studio as the asker may read it, and tells the model how to propose a field's text.
+
+## 0.2.0-alpha.800
+
+### Patch Changes
+
+- [#1081](https://github.com/rizom-ai/brains/pull/1081) [`4d0bbff`](https://github.com/rizom-ai/brains/commit/4d0bbffe63ac05f5dcc25d2b9fbb5c0c59e9e2bb) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An owner can show a peer under a name of their own. An agent in the directory takes an optional `shownAs`; where it is set, `network_ask` attributes the peer's answer and sources to that name, and a seminar is held and stored under it, so a brain that reads with Karl's brain can call him Marx in chat, in its seminars and on its pages alike. A card refresh and a reconnect keep the name, and a reconnect now keeps the owner's notes too. `plugins.seminar.peers` no longer carries names: it is the list of agent ids that orders the peers on the brain's pages.
+
+## 0.2.0-alpha.799
+
+### Patch Changes
+
+- [#1080](https://github.com/rizom-ai/brains/pull/1080) [`9eefbe6`](https://github.com/rizom-ai/brains/commit/9eefbe6f5cda5493d8eb00f8967630b6ff6554a7) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain that holds seminars answers a live question as a seminar would. Its instructions tell it to put a question about its peers' ideas or texts to them, to give each peer's answer under his name without merging them into one voice, to add no quotation or citation a peer did not give, to say so when a peer had nothing, and to close with where they meet and where they part. The rules come with the seminar capability, so no brain has to carry them in its character.
+
+## 0.2.0-alpha.798
+
+### Patch Changes
+
+- [#1079](https://github.com/rizom-ai/brains/pull/1079) [`4c69639`](https://github.com/rizom-ai/brains/commit/4c6963952a1f77602a93f2a47b425b3caa80cf96) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A source another brain gave in Chat opens on that brain and names it, instead of linking to an entry this Studio does not have. Its title in the answer stays plain text.
+
+## 0.2.0-alpha.797
+
+### Minor Changes
+
+- [#1078](https://github.com/rizom-ai/brains/pull/1078) [`ffbdddc`](https://github.com/rizom-ai/brains/commit/ffbdddcfbbf7ac874cf8bfb4afeb9bd22a996d5a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Chat links what it names, and a new conversation offers ways to start.
+
+  - An answer that names an entry it drew on links that name to the entry in Studio, and its sources are chips that open each entry in place. A source that is not an entry opens where it lives, in a new tab.
+  - A new conversation offers up to four ways to start, from what the brain has: its inbox, its publishing, its posts and notes. Choosing one fills the composer; nothing is sent until you send it.
+
+## 0.2.0-alpha.796
+
+### Minor Changes
+
+- [#1077](https://github.com/rizom-ai/brains/pull/1077) [`bc2a12d`](https://github.com/rizom-ai/brains/commit/bc2a12dd42e5b90b532d2212f1b5ca92e23ca5d8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Publishing is one board, a post starts as a draft, and Site leads with the site itself.
+
+  - Studio starts a new entry of a publishable type as a draft, and leaves the fields its type needs to publish empty instead of required, so creating a post asks only for its title and body. Stored posts are read as before.
+  - An entity type's `publish` declaration can name `requiredFields`. Posts name excerpt and author. content-pipeline refuses to queue or publish an entry until those are filled, saying what to add ("Add excerpt and author before publishing.").
+  - In Studio the status field is read-only for types a publishing workspace handles: the publish control moves it. That control names what a draft still needs, and keeps Queue and Publish unavailable until it is filled.
+  - Publishing is a board: Drafts, Queued, Published and Failed. A card moves on by its button or by dragging it to the next column: a draft is queued, a queued entry goes back to drafts, and a failure is retried. Each card shows its type and destination, a draft shows what it still needs, and a publication shows when it went out. The pipeline snapshot lists recent drafts and publications instead of only counting them.
+  - Site leads with one sentence on how the preview stands against the live site, the links to open either, and Build preview and Publish site. Build details, routes and automation follow under Technical.
+
+## 0.2.0-alpha.795
+
+### Minor Changes
+
+- [#1076](https://github.com/rizom-ai/brains/pull/1076) [`fd4b85e`](https://github.com/rizom-ai/brains/commit/fd4b85e54f30fdfdfb84a8485d23c0d95dc480c9) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio opens on Home, and the event log moves to History.
+
+  - Home replaces Overview. It opens on one sentence that says how much needs you, and a box that saves a note or asks Chat. Below are three bands. "Needs you" lists only what waits, each item with the verb that clears it. "Continue" brings back recent drafts and conversations, and "Recently published" lists what went out. The brain's health is one line at the bottom, linking to History.
+  - Workspaces can say what needs the person. A registration's `attentionProvider` (or a declarative workspace's `attention`) returns items with a title, detail, severity and the verb that opens the page that clears them. The inbox and Administration provide theirs. A plugin that provides its own items keeps its dashboard widget out of "Needs you". Home's sidebar count is the number of items it lists.
+  - History, under Brain, keeps what happened over the last week instead of the last day. Repeated saves of one entry read once, and a run of the same change reads as one line.
+  - Overview's 24-hour timeline and its column of widgets are gone.
+
+## 0.2.0-alpha.794
+
+### Minor Changes
+
+- [#1075](https://github.com/rizom-ai/brains/pull/1075) [`6cf28c6`](https://github.com/rizom-ai/brains/commit/6cf28c6fe5e38b4569b4ff0dc9b328cff20c0205) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio lists what a collection holds.
+
+  - A series or a topic lists its entries when opened, and its row in the list says how many it holds ("12 posts"). A series' members are the entries in its Series group. A topic's are worked out by the topics plugin from extraction's votes, the same sources the topic distribution counts.
+  - Which types are collections now comes from their registrations: a type with a member group, or one whose plugin answers the new `collectionTypesContract` and `collectionMembersContract`. The hardcoded name list is gone, so projects are no longer treated as a collection.
+  - Library lists its types as one list ordered by recent use, without the Content and Collections headings.
+
+## 0.2.0-alpha.793
+
+### Patch Changes
+
+- [#1074](https://github.com/rizom-ai/brains/pull/1074) [`5d5e590`](https://github.com/rizom-ai/brains/commit/5d5e5900e3b912b63fa3419c9da25b1d86529cff) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The chair of a seminar reads the brain's own notes on the question before it decides who stands. It is given the public notes nearest the question, at most three, as its own background: it judges the openings and writes its follow-ups with them, and puts none of their passages to a participant as his. A seminar is held without them when the notes cannot be read.
+
+## 0.2.0-alpha.792
+
+### Patch Changes
+
+- [#1073](https://github.com/rizom-ai/brains/pull/1073) [`a52afd8`](https://github.com/rizom-ai/brains/commit/a52afd851a87a7333c51dfec485d59136dbf418e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain answers another brain's Matrix bot only when that bot mentions it. Matrix marks everyone but a brain's own bot as unknown, so a peer brain's bot, `@_brain` on its own server, counted as a person: once it mentioned a brain in their shared room, that brain answered everything it said after, and two brains could keep answering each other. A brain's bot on any server is now a bot to routing, like a bot on Discord or Slack.
+
+## 0.2.0-alpha.791
+
+### Patch Changes
+
+- [#1072](https://github.com/rizom-ai/brains/pull/1072) [`6307fc5`](https://github.com/rizom-ai/brains/commit/6307fc553464f6ac37d4fff71c83e68a8b926dc4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Signing in to Matrix with your brain now completes. Approving the sign-in kept the request's OIDC nonce out of the approval form, so the brain rejected its own approval with "Invalid authorization approval token". The approval form now carries the nonce, and the ID token the homeserver receives includes it.
+
+## 0.2.0-alpha.790
+
+### Patch Changes
+
+- [#1071](https://github.com/rizom-ai/brains/pull/1071) [`cb6b480`](https://github.com/rizom-ai/brains/commit/cb6b48053df482998b19859cf60c0c406bbf668b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The model runtime a brain with `local:` models deploys beside it is Ollama 0.40.18 (was 0.40.11), the first release that runs Inkling 2 Mini (`local:inkling-2-mini`) on Linux. The models a brain already names keep working on it.
+
+## 0.2.0-alpha.789
+
+### Minor Changes
+
+- [#1070](https://github.com/rizom-ai/brains/pull/1070) [`a5be1aa`](https://github.com/rizom-ai/brains/commit/a5be1aa11f9f800c98551ee091ac3ef6fb397158) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A post joins a series through the Series group.
+
+  - A post holds `series`, a list of one series name, in place of `seriesName` and `seriesIndex`. Content with the old fields must be converted: `seriesName: X` becomes `series: [X]`, and `seriesIndex` is removed. The old fields are no longer read.
+  - A post's place in its series is worked out, not stored: published posts in order of publication, then drafts in the order they were made. The series page, "Part X of N", the blog lists and the Bluesky record all use this order.
+  - A collection type can bring its own group with `memberGroup`. The series type brings Series, offered over the types that declare `series` as a list of names, so Studio lists each series with its member count, and choosing a post's series is the same as choosing any group.
+  - A type's `list` view can read other entries, so a listed post knows its place in its series.
+
+## 0.2.0-alpha.788
+
+### Patch Changes
+
+- [#1068](https://github.com/rizom-ai/brains/pull/1068) [`18e53a6`](https://github.com/rizom-ai/brains/commit/18e53a639047a5ebdbabdc9874c79e9743ba3ff3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A seminar has its pages. `seminar:seminar-list` lists the seminars a brain has held, newest first, each with its question, the day, who stood and who answered him, and the first sentence of where they meet. `seminar:seminar-detail` sets one seminar to be read top to bottom: the openings side by side, the chair's turn, the challenges, the rejoinder and the closing, with every source a turn returned linked where its text names it. `plugins.seminar.peers` names the brain's peers and orders them, as its pages show them and as the chair writes of them. `seminar:ask` is the Ask page of such a brain: the guest box while asking is open, and whom a question reaches.
+
+## 0.2.0-alpha.787
+
+### Patch Changes
+
+- [#1067](https://github.com/rizom-ai/brains/pull/1067) [`9ce3ffd`](https://github.com/rizom-ai/brains/commit/9ce3ffd923fb508b04866baeec08a6fb3bff16b9) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Two brains that trust each other now share rooms in both directions, whichever grants trust first. Trusting a peer also joins the room the peer keeps for this brain, so an invite that arrived before this brain's grant, and was left pending, is taken up.
+
+## 0.2.0-alpha.786
+
+### Minor Changes
+
+- [#1066](https://github.com/rizom-ai/brains/pull/1066) [`d7c683c`](https://github.com/rizom-ai/brains/commit/d7c683c94c2b1dce52ff205736602f34ce94e043) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio's navigation is one sidebar with five sections: Home, Library, Publish, Chat and Brain.
+
+  - A Studio workspace names its section with `section` (`home`, `library`, `publish`, `chat` or `brain`). It is Brain when none is named, and an unknown section is refused, so plugins place their pages without adding sections:
+    - Inbox and Board are in Home.
+    - Publishing, Site and Traffic are in Publish.
+    - Guest chat is in Chat, listed under it beside Chat itself.
+    - LinkedIn import is in Library.
+    - Content sync and Administration are in Brain.
+  - The section you are in lists its destinations under its heading. Library, Publish and Brain open in place to browse without leaving the page; Home and Chat open their pages. The ordinals and the second column are gone, and Administration is no longer a special case.
+  - Library lists the types that hold something, the ones opened most recently first. Empty types are under All types.
+
+## 0.2.0-alpha.785
+
+### Minor Changes
+
+- [#1065](https://github.com/rizom-ai/brains/pull/1065) [`cb60a08`](https://github.com/rizom-ai/brains/commit/cb60a08f9fce15bc93c936eec65a5b34fd5f979a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio's lists say more about each entry:
+
+  - A row states its entry's own status (Draft, Queued, Published) and its meaningful date. That is the day it was published, or when it was last edited ("Edited 2 days ago"), not the import time.
+  - A row shows its entry's excerpt and, for types with covers, a cover thumbnail. Thumbnails are served at 160px, so a page of rows never loads full images.
+  - A Compact toggle lists one line per entry. The choice is kept in this browser.
+  - Prompts, Skills and Agents use the same row as the Library.
+  - A schema names the fields a row shows with `.meta({ studioColumn: "date" | "excerpt" })`. Covers come from the adapter's cover support, read through the new `hasCoverImage` entity shape.
+  - The Library has an Images page. It is a grid of the brain's images, each marked when it has no alt text. Opening one shows its title and alt text to edit, and the entries that use it. Images can be uploaded there.
+  - A note whose body starts with `# Untitled` is named by the prose under it.
+
+## 0.2.0-alpha.784
+
+### Minor Changes
+
+- [#1064](https://github.com/rizom-ai/brains/pull/1064) [`428d4ca`](https://github.com/rizom-ai/brains/commit/428d4caa4a9162dc49f48d462a9581b3d85f3e50) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio's editor is built around writing:
+
+  - An open entry folds the navigation to its rail, and Properties sit beside the document as an inspector. Ctrl/⌘+\ puts them away for that type, and ? lists the editor's shortcuts.
+  - A document's title is its heading, edited in place. A new entry's file is named after its title, shown as "Saves as …" with a Change link.
+  - Entries open in Source, which reads like the document: the reading face, headings at their size, and only code in monospace. Phones open an entry on its writing.
+  - Unsaved edits are kept in this browser for a week, for each person and entry, and are offered back after a reload. Saving, Discard and signing out clear them, and fields that hold credentials are never kept.
+  - The footer is one line. Delete and sync details are in the ••• menu.
+  - A new entry says what it still needs: an empty required field is named as required, and the file name shows only its own issues.
+  - Ctrl/⌘+S saves wherever focus is while an entry is open.
+
+## 0.2.0-alpha.783
+
+### Patch Changes
+
+- [#1063](https://github.com/rizom-ai/brains/pull/1063) [`375b33c`](https://github.com/rizom-ai/brains/commit/375b33c14e11cbef1e3caef02fced51f2fd6039b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Permission to publish is no longer permission to edit. A write that moves a record into one of its publish statuses, or writes a record already in one, needed only the `publish` action, so it could change the record's body or other fields on a type whose `update` was refused. Such a write now needs `update` as well when it changes anything besides the status, on every path: `system_update`, a Studio save, a save on the drive, a conflict resolution and a generation over a published destination. A type nobody may update is published as it stands.
+
+## 0.2.0-alpha.782
+
+### Patch Changes
+
+- [#1062](https://github.com/rizom-ai/brains/pull/1062) [`72ad2b1`](https://github.com/rizom-ai/brains/commit/72ad2b10b10d2ea5f2067f988ef5b5f75c4082aa) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain can ask all its approved peers. With `askAllApproved: true` under `plugins.agents`, `network_ask` asks every approved peer whatever its skills, the nearest first and three at most, and its description tells the model so; without it a question still goes to the peers whose skills fit it. A book brain answers in the language a question is asked in, or the one it asks for: a question that quotes another language, or names works in it, is not asked in that language.
+
+## 0.2.0-alpha.781
+
+### Patch Changes
+
+- [#1060](https://github.com/rizom-ai/brains/pull/1060) [`6a9fe95`](https://github.com/rizom-ai/brains/commit/6a9fe9533aa608c32c586f3eb10d27fc532f58b9) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A background job can ask another brain. The worker process runs no interfaces, so a job that asked a peer through an A2A contract was told the brain could not reach other brains: a seminar's turns, and the daily refresh of what peers share with this brain. A first-party interface can now declare the contracts it answers for the brain's own packages (`withAnswers`), which the worker registers alone, as it registers an interface's channels; A2A answers its ask, turn and shared-entity contracts that way.
+
+- [#1060](https://github.com/rizom-ai/brains/pull/1060) [`b1b08de`](https://github.com/rizom-ai/brains/commit/b1b08de76f5779cbb32b6f0d0e5e5f20a798f7ab) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain can hold a seminar: with the `seminar` capability added, the owner's `seminar_hold` tool puts one question to every approved peer at once, the chair (the brain itself) reads their openings and decides whose stands, the others are asked to answer him from a work of their own, he answers them, and the chair closes with where they meet. Every peer's turn is kept verbatim, with the sources it returned, and every follow-up as the chair wrote it, as a draft `seminar`. Nobody edits a seminar: the owner reads it, redoes a draft from the chair's turn or from the closing (`seminar_hold` with `seminar` and `from`), and publishes it. A peer that does not answer is recorded with the reason. `plugins.seminar.guidance` tells the chair what it should know of its peers, such as the works a peer's brain does not hold. A site reads seminars through the `seminar:entities` data source. Turns reach peers through a new A2A turn contract, which sends the message as written, carries up to 32,000 characters and has its own budget, `turnTimeoutMs` (90 seconds by default).
+
+## 0.2.0-alpha.780
+
+### Patch Changes
+
+- [#1061](https://github.com/rizom-ai/brains/pull/1061) [`f9aae55`](https://github.com/rizom-ai/brains/commit/f9aae553b12c1de03839ef758e1321cf6b86c5cc) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A fleet cohort can name the `matrix` bundle. The canonical bundle ids now live in one list in `@brains/contracts`, which the brain's model is pinned to by a test and the fleet's cohort schema reads, so a new bundle is named in one place. `brains-ops init` scaffolds `deploy/scripts/reload-homeserver.ts`.
+
+## 0.2.0-alpha.779
+
+No changes in this release.
+
+## 0.2.0-alpha.778
+
+### Patch Changes
+
+- [#1057](https://github.com/rizom-ai/brains/pull/1057) [`04e551f`](https://github.com/rizom-ai/brains/commit/04e551ff5ecff57754f8aba1dccd26df56db55d4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio fixes from the UX review:
+
+  - Library rows, group members and navigation destinations are links, so they open in a new tab, middle-click and copy like any other link; a plain click still navigates in place.
+  - The browser tab names the open page, such as "Event Sourcing for Sustainability Metrics — Posts — Alex Chen", instead of "Content Studio" everywhere.
+  - Studio follows the system color scheme until a climate is chosen. The Dashboard and the guest Ask page keep their own.
+  - Overview's activity survives a restart and names entries by their title. Topics now name themselves by their header's title everywhere, including ⌘K.
+  - A note body's leftover frontmatter previews as YAML instead of a large heading.
+  - An unfiltered empty Inbox no longer blames its filters, the first Groupings visit no longer asks for types, and the save state and why it cannot save no longer run together.
+
+## 0.2.0-alpha.777
+
+### Patch Changes
+
+- [#1055](https://github.com/rizom-ai/brains/pull/1055) [`0a8b563`](https://github.com/rizom-ai/brains/commit/0a8b5632c175ac618101aed5ae9fa727a6408743) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The brain provisions its own Matrix homeserver: nobody sets a Matrix secret. `matrix-server` writes the homeserver's configuration and secrets into the directory it shares with the homeserver (`MATRIX_DATA_DIR`), keeps them across restarts, and answers the bot's credentials over `matrix:bot-credentials`, which the chat interface asks for when its config names no password. Chat keeps trying to start until the bot can log in, so a homeserver that comes up after the brain is picked up without a restart. A deploy whose brain.yaml includes the `matrix` bundle runs Tuwunel as a Kamal accessory on `/opt/brain-matrix`, restarts it when the brain writes it a new configuration, and takes an online backup of it before each deploy. The homeserver now listens on port 6167; `MATRIX_REGISTRATION_TOKEN` and `MATRIX_OIDC_CLIENT_SECRET` are gone.
+
+## 0.2.0-alpha.776
+
+### Patch Changes
+
+- [#1053](https://github.com/rizom-ai/brains/pull/1053) [`fab1f73`](https://github.com/rizom-ai/brains/commit/fab1f73985b8fc7f63f332f252d233b20c5f4be5) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain can talk on Matrix. The chat interface gains a `matrix` platform on Beeper's Chat SDK adapter, configured by `MATRIX_BASE_URL`, `MATRIX_USER_ID` and `MATRIX_PASSWORD`; it answers direct messages, posts approvals as text, and delivers invitations and notifications to a Matrix user by DM. The new `matrix` bundle adds the `matrix-server` plugin, which fronts a Tuwunel homeserver at the brain's own domain: it forwards `/_matrix`, serves the Matrix well-known documents, registers the brain's bot, and lets people sign in to the homeserver with their brain account, which records their Matrix id as theirs. Each peer brain trusted at `trusted` gets a room open only to the two servers, and the bot joins a room only when a trusted peer's bot invites it. A provisioned OAuth client can declare the identity its sign-ins prove, a notification recipient can be a Matrix user, and `a2a:peer-trust-changed` is broadcast when a peer's trust changes.
+
+## 0.2.0-alpha.775
+
+### Patch Changes
+
+- [#1051](https://github.com/rizom-ai/brains/pull/1051) [`8158b6a`](https://github.com/rizom-ai/brains/commit/8158b6a3d2153258161cc3781a5fe31de74e94a2) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain is an OpenID Connect provider. A sign-in that asks for `openid` gets a signed ID token, carrying the authorization request's `nonce` and, with `profile`, the person's name and `preferred_username`. `/userinfo` returns the same claims for an `openid` access token, and `/.well-known/openid-configuration` describes the provider. A person's `preferred_username` is derived from their display name on first use and never changes afterward. A plugin can register a confidential OAuth client under an id and secret it chooses with `provisionOAuthClient`, and such a client is never pruned.
+
+## 0.2.0-alpha.774
+
+### Patch Changes
+
+- [#1052](https://github.com/rizom-ai/brains/pull/1052) [`5f4f490`](https://github.com/rizom-ai/brains/commit/5f4f4906df85ca3a208b3b20f820cb23dbe6679d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain serves and lists only content types to a trusted peer over the entity-sharing extension. Its own system records, such as sync conflicts and grouping definitions, are stored as shared by default and were offered too; they are now answered with the same `404` as any other miss.
+
+## 0.2.0-alpha.773
+
+### Patch Changes
+
+- [#1050](https://github.com/rizom-ai/brains/pull/1050) [`eacc803`](https://github.com/rizom-ai/brains/commit/eacc803d541ffa9f20c74278176c20abc85b6778) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A book's ATProto record carries its author, year, kind, edition, license, attribution and source, read from the book file's header, and leaves out what the header does not state. A projection's `buildRecord` can ask for the entity's stored document with `storedDocument()`, for a type whose file states more than its metadata indexes.
+
+## 0.2.0-alpha.772
+
+### Patch Changes
+
+- [#1048](https://github.com/rizom-ai/brains/pull/1048) [`08e8ee5`](https://github.com/rizom-ai/brains/commit/08e8ee536d674ee23a1abb5fd0d0a8205a12a3d4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Whether a brain may contact a peer is decided by runtime state, not by the peer's entry in the content repo. An agent's `status` shows the approval and no longer grants it: an entry edited to `approved` without one is put back to `discovered`, and the A2A client refuses the peer. Peers approved before this release keep their approval.
+
+  `agent_set_trust_level` becomes `agent_set_standing`, the one tool for a peer's standing in both directions: `contact` approves, restores or archives a peer, and `level` grants or revokes inbound trust as before. Approving or archiving through `system_update` no longer has any effect. Connecting a new peer and the Inbox's connect action record the approval the same way.
+
+  A brain serves the entities its owner marked `shared` to a peer it trusts, over a declared A2A extension (`https://rizom.ai/ext/entity-sharing/v1`): a signed `message/send` names one entity by type and id, and is answered before any model sees it. Every miss is the same `404`. An admin reads one with the new `agent_shared_entities` tool, whose `show` returns the entity's text and stores nothing.
+
+- [#1048](https://github.com/rizom-ai/brains/pull/1048) [`74901a1`](https://github.com/rizom-ai/brains/commit/74901a1e43935e5e64ecaab090c0824689bf0631) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain can keep a read-only copy of an entity a peer shares with it. `agent_shared_entities` gains `list`, which names what a peer shares with this brain, `take`, which saves the copy after confirmation, and `drop`, which removes it. A copy is stored as its own `shared-copy` type, apart from the brain's own entities, and only when the document fits the brain's own schema for its type. It is readable by the brain's trusted users and never by the public, cannot be edited, is kept out of the content repo, and is never served onward.
+
+  The owner signs what it serves: the document's hash with its type, id and the time, using its A2A key. The asking brain refuses an answer whose hash or signature does not check out against the peer it asked, and keeps the signature with the copy.
+
+  A daily check keeps copies current. When the owner stops sharing an entity, its copy's text is erased and a stub stays with the title, the source and the signed hash; an unreachable owner changes nothing. Archiving a peer with `agent_set_standing` erases the copies taken from it, and its confirmation says how many.
+
+## 0.2.0-alpha.771
+
+No changes in this release.
+
+## 0.2.0-alpha.770
+
+### Patch Changes
+
+- [#1044](https://github.com/rizom-ai/brains/pull/1044) [`d0330b2`](https://github.com/rizom-ai/brains/commit/d0330b229ba3f9ca20c81a538d67d0e05550d741) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain can point to what another brain publishes. A `reference` is created from the address of an entity on its author's brain: the capture finds the author's AT Protocol repo, reads the record for that address, takes the byline from the author's brain card, and writes a draft holding the display fields and where the entity lives. The record's body is never stored. Publishing the draft is the choice to feature it.
+
+  Every day each reference is checked against its record. A changed record updates the entry's fields and byline in place; a record that is gone marks the entry withdrawn and asks for one site rebuild; a record that returns makes it active again. A failure to reach the author changes nothing. A request a PDS refuses now fails with its status and error code (`AtprotoRequestError`).
+
+  A site shows the selection with the `references:list` section on the `references:entities` data source: each entry's series, author and date, its title and the author's own summary, linking to the entity on its author's site, newest first. A production build shows only published entries whose source is active; a preview also shows drafts; a withdrawn entry appears in neither.
+
+  A reference can point to a post, a deck, a project or a series. A post shows its series as its kicker; the others show what they are.
+
+  References are part of the `federation` bundle, which now covers both directions: a brain publishes itself and points to what other brains publish. The lexicon registry (`atproto-registry`) leaves the bundle; the brain that is the lexicon authority adds it with `add: [atproto-registry]`.
+
+  A reference is stored as a YAML file. An author's entries are also withdrawn when their PDS or the PLC directory reports the account itself deleted, deactivated, taken down or suspended; a timeout or a server error still changes nothing.
+
+  A reference links to the piece on its author's own brain, wherever it first appeared. A post record now carries `pageUrl`, its page on the author's brain, beside `canonicalUrl`; a curator can give either address.
+
+  Links, notes, topics and social posts that have a page on their author's site can be referenced too.
+
+- [#1049](https://github.com/rizom-ai/brains/pull/1049) [`44443b5`](https://github.com/rizom-ai/brains/commit/44443b5db6b0953a7fa73c71427a9b4c8d5db19e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A site build prepares the images a site package's own copy names as `![alt](entity://image/<id>)`, not only those in copy the brain has saved, so a page shows its photos before the brain saves copy of its own.
+
+## 0.2.0-alpha.769
+
+### Patch Changes
+
+- [#1028](https://github.com/rizom-ai/brains/pull/1028) [`f388015`](https://github.com/rizom-ai/brains/commit/f3880158840d002dfd99e8f776302f36b63b2a76) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain mounted as a drive and opened as an Obsidian vault keeps the vault's settings. Obsidian's `.obsidian` folder was a temporary item like any other hidden folder, gone ten minutes after its last use and on every restart, so the vault forgot its open tabs, settings and plugins. It is now stored per person with the brain's runtime state, 32 MiB at most, and is there after a restart and from that person's other devices. Other hidden folders stay temporary.
+
+  Renaming a note's file on the drive renames the note. The brain had no rename: a file name was an id fixed at creation, and the drive refused the request, which left a mount showing a name the brain did not have. A note is now renamed in one step that keeps its text, metadata, visibility, creation date and embedding, announced as `entity:renamed` rather than as a delete and a create. Its file in `brain-data/` moves with it. Other types keep their names.
+
+- [#1028](https://github.com/rizom-ai/brains/pull/1028) [`ef6d11f`](https://github.com/rizom-ai/brains/commit/ef6d11f90a9949768cc2409e13460f41844e75fd) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The `obsidian-vault` capability is retired: the Rizom Brain plugin for Obsidian writes the templates, fileClasses and bases into the vault itself, from a description of the brain's types the drive gives sync clients (`.brain/vault-shapes.json`). A brain no longer writes `_obsidian/` into `brain-data/`; files already there are left as they are. A `brain.yaml` that still adds `obsidian-vault` boots with a warning that the name is ignored, and `brain config migrate` no longer adds it.
+
+## 0.2.0-alpha.768
+
+### Patch Changes
+
+- [#1034](https://github.com/rizom-ai/brains/pull/1034) [`98f0936`](https://github.com/rizom-ai/brains/commit/98f09367bb8e36c147e4c38e93d40febb77c9a56) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Renaming a note through `system_update` reaches its file. A note's title set through fields changed the database only: the note's file states a title only when one was stated, so the file kept none, and the next import from git took the title from the body's heading again. A field update of a declared type read as its body is now applied to the file as the type stores it and read back, so a title set this way is stated and written.
+
+- [#1035](https://github.com/rizom-ai/brains/pull/1035) [`e86beb0`](https://github.com/rizom-ai/brains/commit/e86beb0438fe8a7b83ed9a6c302b2339afe41f23) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Refining notes no longer leaves links pointing nowhere. A refined note removes the notes it was written from, and a `[[note-id]]` link to one of them in another entry kept pointing at a note that was gone. Links to a removed source, bare, with a label or to a heading, now point at the refined note, in every entry its requester may see and update.
+
+## 0.2.0-alpha.767
+
+### Patch Changes
+
+- [#1033](https://github.com/rizom-ai/brains/pull/1033) [`5a03041`](https://github.com/rizom-ai/brains/commit/5a030418a1eb6ada2ab5a846b097515db840f6c8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Editing a refined note's text works. Every edit or replacement of a refined note was refused on approval with "expected string, received undefined" for its title and summary: the update decoded the note's body on its own, which states neither. A declared type's body is now decoded as the file it is stored as, under its stored metadata, so an edit keeps the title and summary and a replacement that states its own frontmatter takes what it states.
+
+## 0.2.0-alpha.766
+
+### Patch Changes
+
+- [#1032](https://github.com/rizom-ai/brains/pull/1032) [`62f4751`](https://github.com/rizom-ai/brains/commit/62f47515e195050c90afcdb4cf71e66153685a8e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A generation that links into a list the target's metadata declares as plain text writes the id itself, so a type with a flat header takes list links without a codec of its own. A list of objects takes `{ id }` entries as before.
+
+- [`c763868`](https://github.com/rizom-ai/brains/commit/c763868c9d3f717890ee963f93e23fdeeb025811) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Restating the sections' saved copy at start reads each copy as stored, so a section's image stays its `entity://image/<id>` reference. The restate read through the resolving lookup, which inlines every image as a data URL, and wrote those bytes back over the reference: a site's photo fields then held no image the build writes, and the photos went missing from the page.
+
+## 0.2.0-alpha.765
+
+### Patch Changes
+
+- [#1029](https://github.com/rizom-ai/brains/pull/1029) [`5548f30`](https://github.com/rizom-ai/brains/commit/5548f30f7fe7418f6c5e71a49a200cc53e67181d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The stored format is frozen. A markdown type whose header nests (an object, a record, a list of objects) is refused when it registers, and a codec that writes such a header is refused at the write; a YAML type's file may nest. The authoring guide states the format and the rule for changing a field, and the old forms' decoders are listed for removal in 0.3.0.
+
+- [#1027](https://github.com/rizom-ai/brains/pull/1027) [`83024c8`](https://github.com/rizom-ai/brains/commit/83024c8518c6d000dcd41c8d7c61f66571ec7579) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The brain can no longer write the old stored form: every moved type has one encoder, the new form, and a store has no setting that selects another. A file in the old form still reads, is stored in the new form on import, and a row stored in it is brought to the new form by the quiet rewrite on start. The rewrite no longer reports rows it deferred, since none wait for a later release.
+
+## 0.2.0-alpha.764
+
+### Patch Changes
+
+- [#1026](https://github.com/rizom-ai/brains/pull/1026) [`79a4e97`](https://github.com/rizom-ai/brains/commit/79a4e97ca2822d9f60c30f4a6f5c9925d6a7fe89) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A site's section templates write the compact layout, and at start the site builder brings every section's saved copy to it quietly, exported in one commit. A copy in the older sectioned layout still reads as before, a heading its section does not name ignored; one with such a heading is left as written and reported rather than written without it. A site whose own bundle carries an older formatter is left as it is.
+
+## 0.2.0-alpha.763
+
+### Patch Changes
+
+- [#1025](https://github.com/rizom-ai/brains/pull/1025) [`26a0981`](https://github.com/rizom-ai/brains/commit/26a0981634f5e529a0c88f69cdd818d3358cf549) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A section whose data source fails is logged as a warning, naming the template and the error. It was logged at debug level only, so a page section that rendered empty (as yeehaa.io's homepage did) left nothing in the log.
+
+- [#1024](https://github.com/rizom-ai/brains/pull/1024) [`f012627`](https://github.com/rizom-ai/brains/commit/f0126274115dbfd67d50dd825eaad26cd2b4949a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A semantic projection of the whole corpus, as the homepage atlas draws it, reads only the entity types the brain loads. Rows of a type the brain no longer loads, which keep their embeddings, were projected into the atlas and logged as unparsable on every site build.
+
+## 0.2.0-alpha.762
+
+### Patch Changes
+
+- [#1022](https://github.com/rizom-ai/brains/pull/1022) [`0ce3214`](https://github.com/rizom-ai/brains/commit/0ce3214566b2566aea055872d1863f7dbb02b09d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A delete job of a durable sync that finds the record still held by another of its files, such as a `.md` moved to its `.yaml`, imports that file within the sync's own batch. It opened a second batch the sync's refused ("cannot join active batch"), and the job failed.
+
+- [#1023](https://github.com/rizom-ai/brains/pull/1023) [`e616ff9`](https://github.com/rizom-ai/brains/commit/e616ff9d937cdfee64e3d7476e64745f08ce40b6) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A FAQ whose body does not read is left out of the FAQ section and the homepage's FAQs instead of failing them. On yeehaa.io one such FAQ left the homepage empty.
+
+## 0.2.0-alpha.761
+
+### Patch Changes
+
+- [#1020](https://github.com/rizom-ai/brains/pull/1020) [`2b828bc`](https://github.com/rizom-ai/brains/commit/2b828bc9a6b9c3678216eaff3aca6fd87e88bf29) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A FAQ answer whose steps are a numbered list of bold labels (`1. **Align:** …`) reads back from the compact layout as its text. It was taken for field lines and refused, so the FAQ could not be read or exported after the stored-form rewrite.
+
+- [#1021](https://github.com/rizom-ai/brains/pull/1021) [`250effc`](https://github.com/rizom-ai/brains/commit/250effca88a1ebb452e7ec79e911ff0b720658e8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The rewrite on start no longer redoes work derived from a row's meaning. A restated row keeps its topic votes and failure counts under its new content hash, so topic extraction does not read it again or replace topics. A FAQ's fresh embedding from the rewrite no longer folds it into a near-duplicate. The shell announces the restated rows on `system:entities:restated` before startup content settles, and embedding-ready events carry `restated: true` for them.
+
+## 0.2.0-alpha.760
+
+### Patch Changes
+
+- [#1019](https://github.com/rizom-ai/brains/pull/1019) [`faab79f`](https://github.com/rizom-ai/brains/commit/faab79f17c90479aab9c3b4251c375129960da87) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Every type whose file layout moved now writes its next stored form, and the rewrite on start brings every stored record to it quietly, exported in one commit. Links, mail items and action items state their source as flat keys; social posts their documents as ids; decisions, summaries and action items their time range as two dates and their people as actor refs, each person whole in a closing People section; FAQs and series use the compact body layout; the SWOT, quiz results, skills, the brain character, Ask copy, guides, the style guide, site info and the anchor profile state their structured copy in the body; and the grouping definitions, traffic snapshots and forms are YAML files, the old `.md` file removed once the `.yaml` holds the same record. Studio and the Obsidian vault are shown each type's new header. A brain on the previous release reads every one of these files.
+
+## 0.2.0-alpha.759
+
+### Patch Changes
+
+- [#1018](https://github.com/rizom-ai/brains/pull/1018) [`357eb44`](https://github.com/rizom-ai/brains/commit/357eb4444ee727385cded86dda1cc114472c194e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A type can store its records as YAML files. The grouping definitions, traffic snapshots and forms do so in the next stored form: their files become `<type>/<id>.yaml`, the header each holds today, with a form's introduction as its `intro` key and a traffic snapshot's rendered table no longer stored. This release still writes `.md` and reads either file, so a brain moves to YAML files quietly on the release that writes them. Directory sync finds a `.yaml` file only under a YAML type's folder and keeps one file per record; the WebDAV drive serves and takes the file the store writes; the Obsidian vault leaves YAML types to Studio.
+
+## 0.2.0-alpha.758
+
+### Patch Changes
+
+- [#1017](https://github.com/rizom-ai/brains/pull/1017) [`3cde985`](https://github.com/rizom-ai/brains/commit/3cde9853451ec43d001b374867d069ae9e9fbf5a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Every type whose file layout moves in the next stored form now reads both forms and still writes the current one: links, mail items and action items with flat source keys; social posts with document ids; decisions, summaries and action items with their time range as two dates and their people as actor refs, each person whole in a People section; FAQs and series in the compact body layout; and the SWOT, quiz results, skills, the brain character, Ask copy, guides, the style guide and the anchor profile with their structured copy in the body. A brain on this release reads a file written by the next one, so the switch to the next form is a quiet rewrite on start. The structured content formatter heads a titled list item by its title and derives a body's mappings from its schema.
+
+## 0.2.0-alpha.757
+
+### Patch Changes
+
+- [#1016](https://github.com/rizom-ai/brains/pull/1016) [`9c00960`](https://github.com/rizom-ai/brains/commit/9c00960e404c615886617ce11a186c0b50439d69) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Readers take a record's fields from its metadata, which keeps one shape whatever form its file is in, and its body from its content without any header; only a record with no metadata at all is read from its header. The style guide, ask-content, site info, publishing (covers, attachments, sources), social posts, posts, decks, FAQs and playbooks read this way, so a later change to how a type lays out its file does not reach them. A book reads its own documents, and the topics it shows, as stored.
+
+## 0.2.0-alpha.756
+
+### Patch Changes
+
+- [#1015](https://github.com/rizom-ai/brains/pull/1015) [`1107d91`](https://github.com/rizom-ai/brains/commit/1107d917aa2b771063623ccb6edabb21001c72d7) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Every text type is held to one stored form by a contract test that runs each one through import, write-back, re-spacing, reordering and unknown keys against a golden file. A type whose header is strict (contact requests, quiz results, mail items, forms) refuses a file with a key it does not name instead of storing it without that key. The `writesInDocumentOrder` marker is gone: every type keeps the key order of the document it replaces. Codecs no longer trim their own body; the serializer frames every write, so a body that opens with an indented line keeps its indentation.
+
+## 0.2.0-alpha.755
+
+### Patch Changes
+
+- [#1014](https://github.com/rizom-ai/brains/pull/1014) [`d3c1582`](https://github.com/rizom-ai/brains/commit/d3c158253cce4346b1bb95e17083d2a47e30e725) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Every stored entity is framed one way, whatever wrote it: its header, the body directly under it, and one newline at the end. A file import, a tool update, a projection and a visibility change now store the same bytes for the same record. A write keeps the key order of the document it replaces, writes no schema default its author did not state (the site-info record no longer gains `represents: anchor`), keeps a stated `created` or `updated` that is a real date, and keeps an unknown key, nested one level included, so a site-info `cta.subtitle` is no longer deleted. An imported file that holds a key its type does not name is imported and logged as a warning.
+
+  Stored rows are brought to this framing quietly on every start, once startup content settles: only their content changes, `updated` stays, no derived work is queued and the embedding is kept, and the file is exported once. An unchanged file whose row was stored in an earlier framing is not re-imported. A row whose stored form differs beyond its framing is left as it is and counted, for a later release.
+
+  The site-info type reads its file in either the current form or the flat form a later release will write, where the call to action is `ctaHeading`, `ctaButtonText` and `ctaButtonLink` in the header and the call-to-action subtitle, the section blurbs and the translations are sections of the body. It still writes the current form. The call to action's `subtitle` is a site-info field, so the personal homepage shows it.
+
+## 0.2.0-alpha.754
+
+### Patch Changes
+
+- [#1013](https://github.com/rizom-ai/brains/pull/1013) [`863ea85`](https://github.com/rizom-ai/brains/commit/863ea85cae905968cb05adc5a2907bf9f4c1c887) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A save through the WebDAV drive that is kept as a conflict, or stored in another form than it was sent, no longer sends rclone into an endless retry loop. rclone reads a file's size back after every upload and took any other size as a corrupted upload, deleting the file and uploading it again for as long as the drive was mounted. For ten minutes after such a save, the app password that sent it now reads that file as it was sent; every other app password, Studio and the brain have the stored version, and nothing more is stored. The hold ends early once the entity changes again or its conflict is applied or dismissed, and a save made from the held text is kept as another conflict, never written over the newer version.
+
+## 0.2.0-alpha.753
+
+### Patch Changes
+
+- [#1012](https://github.com/rizom-ai/brains/pull/1012) [`39ea3a5`](https://github.com/rizom-ai/brains/commit/39ea3a528bbfc83e4f26010c4a1bb2ea2b8ee26e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The WebDAV drive is on by default. `webdav` is now a member of the `web` bundle, so every brain that serves HTTP can be mounted as a network drive on `/dav`, signed in with an app password from Studio under Account → Drive; `add: [webdav]` is no longer needed and `remove: [webdav]` turns the drive off. A brain without `web` (the headless recipe) has no drive, as it has no HTTP listener and no app passwords. App passwords stay as they were: read-only unless saving is allowed when one is created, valid for the drive only, expiring after a year, and refused over plain HTTP except on localhost.
+
+## 0.2.0-alpha.752
+
+### Patch Changes
+
+- [#1011](https://github.com/rizom-ai/brains/pull/1011) [`7457410`](https://github.com/rizom-ai/brains/commit/74574108ba311951d1545c1cde1857c7830587f1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Asked to keep, save, or import several attached files without naming one, the agent keeps all of them in one system_create call with source.kind uploads, instead of sometimes saving only one of them.
+
+## 0.2.0-alpha.751
+
+### Patch Changes
+
+- [#1010](https://github.com/rizom-ai/brains/pull/1010) [`d418e07`](https://github.com/rizom-ai/brains/commit/d418e07980b6e04278135d66bb0d9538bd0839bf) Thanks [@yeehaa123](https://github.com/yeehaa123)! - system_status no longer names the dashboard as an example surface, and tells the agent to report only the paths it lists. Asked for a surface the status does not list, the agent says its path was not reported instead of guessing one, such as a dashboard path a brain does not serve.
+
+## 0.2.0-alpha.750
+
+### Patch Changes
+
+- [#1009](https://github.com/rizom-ai/brains/pull/1009) [`9ab415d`](https://github.com/rizom-ai/brains/commit/9ab415d6281ec94491c30b645651738084eb55a7) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The agent's tool choice holds on requests it used to settle by chance:
+
+  - An uploaded file the user asks to turn into a note is always extracted with system_create on the upload, transform extract-markdown, never generated from, however little text it holds; the document instructions say the same for uploaded PDFs.
+  - An upload saved without a title the user named takes the first heading of the file as its title, instead of a title guessed from its filename.
+  - A Trusted caller asked to delete refuses directly, without reading or searching for the target.
+  - A typed search that already returned the type's entities is not repeated with a lower minScore any more than with added words.
+  - A field the user did not state, such as the section of a doc, is left out for the tool to ask about, instead of filled in with a guess.
+  - directory_sync syncs only when the user asks to sync, refresh, pull, or back up the content directory, so saving an attached file never starts a sync; its status says when git is not configured.
+
+## 0.2.0-alpha.749
+
+### Patch Changes
+
+- [#1008](https://github.com/rizom-ai/brains/pull/1008) [`6ed13ac`](https://github.com/rizom-ai/brains/commit/6ed13ace6fe8be450d2a6cbf348a0199af5223e3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A local model whose tool call is cut off by the thinking limit is now asked again without the limit. Before, a long call, such as an edit that restates a whole note, failed three times and the request ended in an error.
+
+## 0.2.0-alpha.748
+
+### Patch Changes
+
+- [#1007](https://github.com/rizom-ai/brains/pull/1007) [`1769bfb`](https://github.com/rizom-ai/brains/commit/1769bfbdf261b5e966d9dd831a81ae8b691fe686) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The agent's entity-type list leaves out a type that no system tool can write or find, such as conflicts and traffic snapshots, which their own Inbox or analytics tools handle. A conflict's description no longer says only an admin resolves it: whoever made the edit settles it from the editor, and an admin settles any conflict from the Inbox.
+
+## 0.2.0-alpha.747
+
+### Patch Changes
+
+- [#1006](https://github.com/rizom-ai/brains/pull/1006) [`1cbd3be`](https://github.com/rizom-ai/brains/commit/1cbd3be9bcbdf5500812230dc9b8baac62d9bc6f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Generated alt text longer than 125 characters is cut at its last clause, and never ends on a word that leaves it hanging ("…crowded industrial towns, and"). At start-up the brain trims alt text an earlier release cut that way. Writes the alt-text service makes are no longer taken for the owner's edits.
+
+- [#1003](https://github.com/rizom-ai/brains/pull/1003) [`2aaa9d1`](https://github.com/rizom-ai/brains/commit/2aaa9d14fb6facf57d4767663729d8e983428f9a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A file in `brain-data/` edited while its entry also changed in the brain no longer loses silently, and no longer overwrites the newer entry. Directory sync now records the version a file and its entry last agreed on. An edited file over an unchanged entry imports as before; when both changed, the entry stays, the file's text is kept as a conflict in the Inbox, and the file is rewritten with the brain's version. From the Inbox the losing version can be applied over the current one or dismissed, with a diff between the two. A file that was removed while its entry changed deletes nothing and is written back. The new `conflict` entity type is part of the core bundle; it is never public, stays out of search, and cannot be written from Studio, chat or MCP. Directory sync refuses to start in a brain without it.
+
+  A git pull no longer lets the remote overwrite what the brain changed. Changes to different parts of a file merge; where both changed the same lines the brain's version stays and the remote's is kept as a conflict in the Inbox. A file the remote deleted while the brain changed it is kept. A checkout that shares no history with its remote still takes the remote's version.
+
+  A drive save that names no version (rclone, Finder, Explorer) is now based on the version that mount last read or saved. Over a newer version it is kept as a conflict and answered as saved, so the client does not retry it and the newer version is not overwritten; a delete over a newer version is refused with 409. Saves that name their version with `If-Match` still get 412. The drive refuses to start in a brain without the `conflict` type.
+
+  A Studio save over a version that changed since the editor opened it is kept as a conflict in the Inbox before it is refused, so closing the tab no longer loses it. The save and its version check are now one write, and a save that names no version is refused. A save that changes nothing stays a save.
+
+  Background work no longer overwrites an edit made while it was running. Recording a completed or failed publish, setting a stock photo as cover, numbering mail in a thread, refreshing or archiving a discovered agent and merging directory introducers now write only over the version they read, and make their change again on the current version when it moved on. A topic merge synthesized from a version that changed since is dropped and reviewed again on a later run.
+
+  An image file in `brain-data/` or an image saved through the drive never replaces a newer image the brain holds: the file is put back as the brain's image, and the drive refuses the save.
+
+  From the editor's comparison, the person whose save was refused can settle it there: save their kept version over the latest, or take the latest, which removes the conflict from the Inbox. An editor can resolve only a conflict that holds their own save; an admin can resolve any.
+
+## 0.2.0-alpha.746
+
+### Patch Changes
+
+- [#1005](https://github.com/rizom-ai/brains/pull/1005) [`afa1359`](https://github.com/rizom-ai/brains/commit/afa1359bf77ddfebc6c227e72bc6a0a5eb3dddf0) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A note saved with a title now keeps that title. Before, the brain asked to create "Small teams" and then titled the note with the first line of its text, because the title never reached a type whose frontmatter has one.
+
+## 0.2.0-alpha.745
+
+### Patch Changes
+
+- [#1001](https://github.com/rizom-ai/brains/pull/1001) [`f0bee6f`](https://github.com/rizom-ai/brains/commit/f0bee6f03f08ef0be00b1cd9eacfbf5393c3fb40) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Cover images on brain sites say what they show. Posts, projects, social posts, series and the personal homepage render a cover with the image's own alt text once the brain's vision model or its owner has written one, carried as `coverImageAlt`; until then the cover keeps the post's title. A stand-in alt (a title or `cover-<post>`) is never used.
+
+- [#1001](https://github.com/rizom-ai/brains/pull/1001) [`0875c14`](https://github.com/rizom-ai/brains/commit/0875c14c126c95e76cc5c9df7401a44412a4ef9b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain can describe an image for its alt text. The new `image:image-describe` job asks the image-reading model (the configured local `visionModel`, else a cloud model, which reads images itself) for one sentence of at most 125 characters, and stores it with `altSource: "generated"`. Alt text the owner wrote (`altSource: "owner"`) is never replaced; SVG images and brains with no model that reads images keep their fallback. Entity jobs reach the model through `images.canDescribe()` and `images.describe()`.
+
+- [#1001](https://github.com/rizom-ai/brains/pull/1001) [`8393f8e`](https://github.com/rizom-ai/brains/commit/8393f8e871f863905249e550cfae2f58c2fc4e64) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Public images get alt text that describes them. As soon as a public image is ready, or a restricted one is made public, and its alt text is still a stand-in (a title, a prompt's start, `cover-<post>`), the brain queues `image:image-describe`; at start-up it queues the public images already there that still carry one. Alt text someone rewrites, in Studio or through the agent, becomes the owner's and is never replaced. A brain with no model that reads images queues nothing.
+
+- [#1004](https://github.com/rizom-ai/brains/pull/1004) [`cc9e2b7`](https://github.com/rizom-ai/brains/commit/cc9e2b737eb80fec0d26ea1bc23d996317d12032) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A local model that thinks past 3,000 tokens on a chat step is now stopped and asked for the answer it had settled on. Before, a question answered in one word could take two to three minutes.
+
+- [#1001](https://github.com/rizom-ai/brains/pull/1001) [`3ef8609`](https://github.com/rizom-ai/brains/commit/3ef86095ddf65f1bd00eed786c64d10342af23f0) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Each brain on the network map now carries the slug of its agent page, so a site can link a brain to `/agents/<slug>`; the map's ids are domains, which no agent page is routed by.
+
+- [#1001](https://github.com/rizom-ai/brains/pull/1001) [`1b0d534`](https://github.com/rizom-ai/brains/commit/1b0d534a0effa5198b08058b7a955b79dbd62bd1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio opens the image an image field refers to, with its preview, title and alt text, and says who wrote the alt text: not described yet, the brain's vision model, or you. Saving makes the alt text the owner's, so the brain never replaces it. The editor reads and saves through `GET` and `PUT /studio/api/image-details`, which leave the image's bytes as stored and refuse a save against an older version.
+
+- [#1001](https://github.com/rizom-ai/brains/pull/1001) [`eaccaa1`](https://github.com/rizom-ai/brains/commit/eaccaa13fc1d2cd28e794c206a222bd3021031f7) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio's small text now reads at WCAG AA contrast (4.5:1) in every shipped theme and in both climates. Accent-colored text (the active rail number, links, the "required" marker, chat sessions) uses a new `--console-accent-text` token, the theme's accent pulled toward its text color, so a light accent such as rizom.ai's brass stays legible on paper. In the Rizom theme's paper climate, muted text is darker and success ink is the base's readable green instead of the dark mode's terminal green.
+
+## 0.2.0-alpha.744
+
+### Patch Changes
+
+- [#1002](https://github.com/rizom-ai/brains/pull/1002) [`a4a8107`](https://github.com/rizom-ai/brains/commit/a4a810724f580cfefcf1e260b2f456ddbf8c2d0d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - When a typed system_search returns that type's entities but not a detail the user asked about, the agent answers from what the results say and names what is missing, instead of searching the same type again with added words. A question about something the saved content does not state no longer costs extra model steps.
+
+## 0.2.0-alpha.743
+
+### Patch Changes
+
+- [#999](https://github.com/rizom-ai/brains/pull/999) [`b48bf16`](https://github.com/rizom-ai/brains/commit/b48bf16951bd8797544eb434b9d7ccaff4e3c57e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Saving a file through an rclone mount no longer deletes it when the drive refuses the save or stores it in another form. rclone takes such a save as a failed upload and deletes the file to clean up; the drive now answers that one delete with 409 and keeps the entity. A second delete, or one naming the version with `If-Match`, still deletes the file.
+
+- [#999](https://github.com/rizom-ai/brains/pull/999) [`8f34251`](https://github.com/rizom-ai/brains/commit/8f34251336ae411b94d7afd3f8e36b2b74bfadbe) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Saving a file on the drive with neovim no longer deletes it. neovim renames the file to its backup name (`note.md~`) before writing it anew, and when the drive refused that rename it copied the file and deleted the original, which deleted the entity. A rename of an entity's file onto a temporary name is now taken as that backup: the bytes are copied to the person's temporary files and the entity stays, for the save that follows to replace.
+
+## 0.2.0-alpha.742
+
+### Patch Changes
+
+- [#1000](https://github.com/rizom-ai/brains/pull/1000) [`5e26114`](https://github.com/rizom-ai/brains/commit/5e2611450d45c0aeb09865ec7757362b6b761f40) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A field update to a type read as written now persists. Approving or archiving a saved agent with system_update reported "Updated agent." but stored nothing: the agent's read hands back its header as stored, and the update laid that unchanged header back over the new status. Only the header fields an update changes against the stored document now count as written, so a field change reaches storage and a header an editor rewrites still wins. Forms, topics, SWOT assessments and conversation summaries, also read as written, were affected the same way.
+
+## 0.2.0-alpha.741
+
+### Patch Changes
+
+- [#998](https://github.com/rizom-ai/brains/pull/998) [`6453383`](https://github.com/rizom-ai/brains/commit/6453383150e6efc77580cd9e34c817e5ae001d0b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The agent saves a file attached in chat with system_create instead of first syncing the content directory: directory_sync now covers only the brain's content directory and says a chat upload is not in it. Approving or archiving a contact named by its domain is one system_update on that id, with no search, get or list first.
+
+## 0.2.0-alpha.740
+
+### Patch Changes
+
+- [#997](https://github.com/rizom-ai/brains/pull/997) [`7fa12e5`](https://github.com/rizom-ai/brains/commit/7fa12e5f8fc9f1b1fa023445f45305125de49614) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Connecting the drive from macOS no longer reports "operation not permitted". The hidden folders a desktop makes on a mounted volume (`.Trashes`, `.TemporaryItems`, `.Spotlight-V100`), at the top of the drive or inside any folder, and every file inside them, are temporary items held per person in memory, never entities. A property change (`PROPPATCH`), which macOS and Windows send after a save, is accepted and stores nothing instead of answering 403.
+
+## 0.2.0-alpha.739
+
+### Patch Changes
+
+- [#996](https://github.com/rizom-ai/brains/pull/996) [`1901b1e`](https://github.com/rizom-ai/brains/commit/1901b1e98ccce59c9bd4828f3ec86521348c96c5) Thanks [@yeehaa123](https://github.com/yeehaa123)! - system_create and system_update no longer offer the fields of an entity type the brain's action policy never lets system tools write, such as action items on create, conversation summaries on create, and analytics traffic snapshots. Every trusted and admin model call that shows those tools sends less: about 960 input tokens fewer on a team brain.
+
+## 0.2.0-alpha.738
+
+### Patch Changes
+
+- [#995](https://github.com/rizom-ai/brains/pull/995) [`555a07f`](https://github.com/rizom-ai/brains/commit/555a07fc1a8e945870d1a73bcd78552a6ddb37a0) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Account → Drive leads with the file managers people have: a card each for macOS (Finder → Connect to Server), Windows (File Explorer → Map network drive) and GNOME Files, with the drive's address to paste. rclone moves into a closed Command line section.
+
+## 0.2.0-alpha.737
+
+### Patch Changes
+
+- [#993](https://github.com/rizom-ai/brains/pull/993) [`f776305`](https://github.com/rizom-ai/brains/commit/f77630581f21279651418f96793bd70757d5a0ed) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A placeholder an earlier export mirrored is no longer stored as a record's bytes.
+
+  - Directory sync skips a file holding the old pending document placeholder, and skips the old 1x1 placeholder PNG for an image still awaiting its bytes, binary or text-form. The file stays in place and is reported as skipped. Before, a document that `assets:migrate` had cleared took its mirrored placeholder back on the next boot, as a published asset.
+  - `assets:reconcile` reports such a file as `old pending placeholder, ignored` and creates or restores nothing from it.
+  - The WebDAV drive refuses that 1x1 PNG saved over an image awaiting its bytes, with a 422. It also takes no image or document as a `.md` text file, which would have stored a data URL, the placeholder's included, without the checks its bytes get. An image is saved as its image file, and documents are not taken.
+  - A complete image may still be any 1x1 PNG.
+
+- [#994](https://github.com/rizom-ai/brains/pull/994) [`18d3e1d`](https://github.com/rizom-ai/brains/commit/18d3e1d134f551e2fb1af4d53a8e0a01e3635412) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Both scaffolded Deploy workflows take an operator-confirmed `skip_predeploy_backup` input. They are the rover-pilot workflow from `brains-ops init` and the standalone brain workflow from `brain init`. When a manually dispatched deploy sets the input, the verified predeploy snapshot is skipped. That is for a runtime whose own startup work keeps its job queue busy, so it can never pass the idle gate. The input is off by default, and a deploy started by a push or another workflow carries no inputs, so its snapshot always runs. Both workflows render the input and the step condition from one shared definition. `brains-ops init` now keeps the input that pilot repos added by hand instead of dropping it on every upgrade. The operator playbook and the deployment guide document the skip.
+
+## 0.2.0-alpha.736
+
+### Patch Changes
+
+- [#990](https://github.com/rizom-ai/brains/pull/990) [`1692317`](https://github.com/rizom-ai/brains/commit/16923178f2424787d96961720f56f0a0ebaa1ab2) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain can be mounted as a network drive. The new opt-in `webdav` plugin (`add: [webdav]`) serves the brain's entities over WebDAV on `/dav`, as the folders and files `brain-data/` holds, at the visibility of the person signed in: anything they may not see is not listed and answers 404. A mount signs in with an app password, created in Studio under Account → Drive: a generated username and password shown once, read-only unless saving is allowed when it is created, valid for the drive only, expiring after a year, revocable, and refused over plain HTTP except on localhost. Saving, creating and deleting a markdown file through the drive go through the type's validation, the entity action and visibility policies and a stale-write check, as a Studio edit does; an image file in `image/` is stored as an asset with its image entity, as a file imported from `brain-data/` is; editors' temporary files and new empty folders are held per person in memory and never become entities. The drive offers WebDAV class 2 locks, which macOS Finder and Windows need to mount it writable. Renaming files and saving documents are not offered. The tab shows the drive address and the steps for GNOME Files and rclone. Web routes may now declare `HEAD` and the WebDAV methods, and entity file placement moved from directory-sync into the shared `@brains/entity-placement` package with no change to any path.
+
+## 0.2.0-alpha.735
+
+### Patch Changes
+
+- [#992](https://github.com/rizom-ai/brains/pull/992) [`2b9989b`](https://github.com/rizom-ai/brains/commit/2b9989b275158a4ad27b36bcfac7a07c1b41c333) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The data-URL bridge for asset-backed images and PDFs is removed.
+
+  - Every entity read now hands back what is stored. An asset-backed record's `content` is its `asset://sha256/<hex>` reference, including through `EntityReader.get` and `list` in the public authoring API. Read the bytes with `readBytes`.
+  - The `binaryContent` read option is gone, and so is its legacy default, which turned a reference back into a data URL.
+  - `system_status` no longer reports `legacyBinaryContent`, the per-surface count of such reads, and the runtime no longer collects it. The first boot deletes the counts earlier releases kept in runtime state.
+  - Output is unchanged. A site build encodes covers from their bytes, and `entity://{type}/{id}` still returns an asset-backed record as a data URL.
+
+## 0.2.0-alpha.734
+
+### Patch Changes
+
+- [#991](https://github.com/rizom-ai/brains/pull/991) [`d72ec1a`](https://github.com/rizom-ai/brains/commit/d72ec1a7c808cc6633063fa40465c5dc71bb42a2) Thanks [@yeehaa123](https://github.com/yeehaa123)! - PDF documents are stored as durable assets, as images are. A document's content is now its asset reference, and its bytes live in `brain.db` beside it.
+
+  - Uploaded and rendered PDFs stage their bytes and publish them with the record. A pending document holds no placeholder PDF.
+  - Documents are no longer full-text indexed.
+  - Chat downloads stream the stored bytes, and publishing reads them through the document it publishes.
+  - The `entity://document/{id}` resource still returns a PDF data URL.
+  - Directory sync imports a PDF from a file stream. Its sidecar stays the document's metadata, without the recorded size, and is updated when only the metadata changes.
+  - `brain assets:migrate`, `assets:verify` and `assets:reconcile` handle documents beside images. They migrate inline PDFs, clear old pending placeholders, verify references and mirrored PDFs, and rebuild documents from `brain-data/document`.
+  - The migration manifest names each row's `entityType`.
+
+  Run `brain assets:migrate` after upgrading to move existing PDFs.
+
+## 0.2.0-alpha.733
+
+### Patch Changes
+
+- [#989](https://github.com/rizom-ai/brains/pull/989) [`454af05`](https://github.com/rizom-ai/brains/commit/454af05264d1b93f3b10f5d3e945045abdc92b79) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The pre-deploy backup prints its asset verification in the deploy log: `pre-deploy snapshot assets: N referenced, N verified, N failed` after the verified snapshot line, and the same counts in the step summary. Every referenced asset is checked, not only up to the first bad one. When any fails, the log shows the counts reached and one error per failed asset, naming its digest, the entities that reference it (`type/id`) and why it failed, and the backup still blocks the deploy. `brain.db.asset-verify.json` records the same counts and failures. Regenerate `deploy/scripts/create-predeploy-backup.ts` in existing deployments to adopt it.
+
+## 0.2.0-alpha.732
+
+### Patch Changes
+
+- [#988](https://github.com/rizom-ai/brains/pull/988) [`43a5bec`](https://github.com/rizom-ai/brains/commit/43a5bece68e0bfdad3f86dca59e09ea09ad25702) Thanks [@yeehaa123](https://github.com/yeehaa123)! - First-party code no longer asks for an image's legacy data-URL form, so a migrated brain's `legacyBinaryContent` count in `system_status` stays at zero. A deck's cover slide encodes its cover from the image's bytes; `system_search` over images, `system_update`'s read-back (whose confirmation of an image change now names the changed fields instead of quoting its bytes), `system_create`'s id check, the stock-photo import, web chat's artifact-card access check and Studio's activity feed read images as their stored reference; and the `entity://{type}/{id}` resource still returns an asset-backed record as a data URL, encoded from its bytes. Built sites and resource output are unchanged.
+
+## 0.2.0-alpha.731
+
+### Patch Changes
+
+- [#948](https://github.com/rizom-ai/brains/pull/948) [`e642539`](https://github.com/rizom-ai/brains/commit/e64253963ba93874426ede3c7b7dfc66618cbd91) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An earlier upload brought back into a conversation stays what it was when it was uploaded: text for a Markdown or plain-text file, a file for anything else. Bringing it back no longer turns other `text/…` or JSON uploads into pasted text.
+
+- [#948](https://github.com/rizom-ai/brains/pull/948) [`63f9653`](https://github.com/rizom-ai/brains/commit/63f96531c113d5b31519e7b1291dff21e643b267) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A long chat message cut into several Discord or Slack posts arrives in the order it was written: each part is posted once the one before it has landed.
+
+- [#948](https://github.com/rizom-ai/brains/pull/948) [`e0682f9`](https://github.com/rizom-ai/brains/commit/e0682f94838a8197897d1dd93ddee6342bb7dfb9) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A turn the AI provider declines after a tool ran is reported as an error, like every other declined turn, instead of as an ordinary answer. The MCP `chat` and `confirm` tools return such a turn, and any turn that ended in an error, as a failed call, so a client can tell a refusal from an answer.
+
+- [#948](https://github.com/rizom-ai/brains/pull/948) [`c56e43e`](https://github.com/rizom-ai/brains/commit/c56e43e22cab21d1319f7dfdfd2f5be46593641f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `brain init --model <model>` keeps the model it is given: setup no longer asks for a chat provider or replaces the model, and asks only for the keys the brain's models need. A model whose key is missing, whether from flags or from the questions, stops init with the variable to set before anything is written.
+
+- [#948](https://github.com/rizom-ai/brains/pull/948) [`e0e2a89`](https://github.com/rizom-ai/brains/commit/e0e2a89185e7769656af232b05c27851c0997d82) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A blog post published to ATProto carries its `updatedAt` time, like every other published record type; the `ai.rizom.brain.post` lexicon gains the optional field. Post records are built by the same shared provenance helper as the other types.
+
+- [#948](https://github.com/rizom-ai/brains/pull/948) [`a0a4f0c`](https://github.com/rizom-ai/brains/commit/a0a4f0c7d5c553a510866df0533a997fadb82059) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The MCP `httpPort` and A2A `port` settings are gone: both interfaces are served by the brain's own web server and neither setting was read. A `brain.yaml` that still sets one is refused with a message saying to remove it.
+
+## 0.2.0-alpha.730
+
+### Patch Changes
+
+- [#987](https://github.com/rizom-ai/brains/pull/987) [`658cd5f`](https://github.com/rizom-ai/brains/commit/658cd5fe5c9298fcc31796a8e3a8212f6b930214) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A duplicate FAQ folds whichever of the pair's reconcile jobs confirms it. Each FAQ's reconcile job asks the model whether its nearest neighbor asks the same question, but only the newer FAQ's job could fold the pair: when the older FAQ's check said "same", that verdict was dropped, and because the verdict varies a real duplicate pair folded only about two times in three. Either job now folds the pair, always the newer draft into the older one, or a draft into a published FAQ; when both jobs fold at once, one folds and the other finds the pair changed and writes nothing. A published FAQ still never folds or is deleted.
+
+- [#986](https://github.com/rizom-ai/brains/pull/986) [`afabeda`](https://github.com/rizom-ai/brains/commit/afabedac5368eab68aa851c9beeace5d3b74142d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An author-defined message interface now edits its reply when a job that reply started makes progress or finishes. Before, its progress and completion events never reached it: the interface listened under its plugin id, while the job recorded only the channel type. A turn now records which installed interface it came through, and its jobs and tool events are routed back to that interface, so two installed interfaces with the same channel type no longer pick up each other's jobs. Built-in interfaces behave as before.
+
+## 0.2.0-alpha.729
+
+### Patch Changes
+
+- [#985](https://github.com/rizom-ai/brains/pull/985) [`a4b9043`](https://github.com/rizom-ai/brains/commit/a4b9043d23201ce8519f19115771951832f00735) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A daemon that fails after it was ready is restarted instead of leaving the brain silently not receiving. A `defineDaemon({ run })` daemon or a message interface's `listen` that rejects, or returns before it is stopped, is logged at error level with its id and the error's message, and run again after a wait of one second that doubles up to five minutes, with jitter; health stays `error` until a restarted run reports ready, which resets the wait. An account daemon's task is restarted the same way, and is no longer left failed until its settings are saved again. Stopping the brain, removing the account or changing its settings cancels a pending restart.
+
+## 0.2.0-alpha.728
+
+### Patch Changes
+
+- [#984](https://github.com/rizom-ai/brains/pull/984) [`4d0991c`](https://github.com/rizom-ai/brains/commit/4d0991c3a4f921fe4fadc942d9532c10740710a8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A running brain removes leftover database leases. A brain removed expired lease rows only when it started, so a row left by a container killed while its lease was fresh outlived the next start and stayed until another one, and the offline asset commands kept finding a stale lease to refuse or skip. Each renewal of a brain's lease, every 10 seconds, now also deletes rows that have expired, other than its own, so such a row is gone within about one renewal of expiring. Fresh rows, including a maintenance command's, are left alone.
+
+## 0.2.0-alpha.727
+
+### Patch Changes
+
+- [#966](https://github.com/rizom-ai/brains/pull/966) [`a57b365`](https://github.com/rizom-ai/brains/commit/a57b365b06adc462b6c4323d17e7046119f0a90b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Notes come in two levels. A `refined-note` is one worked-out note written from one or more plain notes, which it replaces: `system_generate` with `prompt-from-source`, `entityType: "refined-note"` and the note as source writes a title, a one-sentence summary and a body from the note's text, saves it under `refined-note/`, no more visibly than the note, and then deletes the note. The confirmation names the note and says it will be removed; a caller who may not delete notes gets the delete permission error, and a failed generation keeps the note. A refined note must state its `title` and `summary`. It is in the `core` bundle; on a team brain creating and updating one needs Trusted, deleting one Admin, as for a note.
+
+  `prompt` is optional on `prompt-from-source` for every type: without it the entity is written from the source alone, and its id is taken from the source's id. A type that uses its sources up is named after its first source with a prompt too, since there the prompt directs the writing and names nothing. The operation also takes `additionalSourceIds`, further sources of the same type, so one entity can be written from several: one refined note from three notes, with one confirmation that names all three.
+
+  A type declares the source types its generation uses up with `config.consumesSources`. The runtime deletes those sources after the generated entity is saved, as the requester and under their delete policy, and `system_generate` refuses a source of any other type for it. A source that could not be deleted fails the job, which keeps what it wrote and names the source.
+
+  A type declares that its records must belong somewhere with `config.requiresGroupingMembership`. Where at least one grouping applies to the type, every create and update is refused unless the file states a value in one of them; a brain with no grouping for the type asks nothing more, and a generation's placeholder is exempt. A generation of such a type that states no membership is placed by the runtime: the brain chooses one grouping and one value, from the values a closed grouping allows or the values an open one holds. A refined note declares it. A grouping in the registry now carries `multiple` and `values`, which Studio publishes from its definitions.
+
+  Studio's library refines by hand. In a collection whose entries can be refined, each row's number is the mark it is picked with; while entries are picked the page's action is Refine instead of New, and one confirmation lists the picked entries, takes an optional direction and says they will be removed. Studio then moves to where the refined entry is written and says so until it is, and a refusal is shown in the brain's words with nothing changed. `POST /studio/api/refine` carries it, and the type list states `refinesInto` for a collection the signed-in person may refine. The system answers `generate:from-sources` on the bus with the same confirmation and refusals as `system_generate`; an approval runs only the request it was given for, so a direction stated after the confirmation opened is asked for again before it runs.
+
+  An entity named by the name it was saved under is found when that name survives only as its id: `system_get`, `system_update`, `system_delete` and a generation's source resolve "Dashboard drop-off" to the plain note `dashboard-drop-off`, whose file states no title. An entry titled exactly so still wins.
+
+- [#966](https://github.com/rizom-ai/brains/pull/966) [`65485d2`](https://github.com/rizom-ai/brains/commit/65485d2de8aaedaa77781bf3b6367cc093f86a7c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A job started by a signed-in person runs again in a brain with a separate worker. Since the typed bus contracts landed, the auth service answered `auth:principal:resolve` in the web process only, so the worker could not resolve the requester's account and refused every such job with "The requester is not permitted": a generation approved in chat or Studio failed after its confirmation. The auth service answers it in every process.
+
+## 0.2.0-alpha.726
+
+### Patch Changes
+
+- [#981](https://github.com/rizom-ai/brains/pull/981) [`5ef7f67`](https://github.com/rizom-ai/brains/commit/5ef7f67cbc710c86092d9051ecaa4618bdb97823) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain stopped while it is still starting now shuts down cleanly. Before, a `docker stop` (or Ctrl-C) during the first seconds of boot reached an app process before it listened for the signal, so the process died holding its database lease, and offline maintenance then refused to run until the lease expired. Now each process listens from the start of its boot: a stop during boot lets the boot finish, runs the full shutdown, and releases the lease. A stop during the migration step waits for it to finish and starts nothing.
+
+## 0.2.0-alpha.725
+
+### Patch Changes
+
+- [#980](https://github.com/rizom-ai/brains/pull/980) [`dc1e319`](https://github.com/rizom-ai/brains/commit/dc1e31912b0b146dabcb08e74be24551d0334dae) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Topic extraction now keeps a new topic that a model lists among a source's matches to existing topics, where before only a topic named as the source's proposal counted. Local models answer that way most of the time, so a brain on local models never got its first topics.
+
+## 0.2.0-alpha.724
+
+### Patch Changes
+
+- [#979](https://github.com/rizom-ai/brains/pull/979) [`50abd58`](https://github.com/rizom-ai/brains/commit/50abd5803b0d543207856be64be8fe733aa89318) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Restores graceful shutdown in deployed containers. `docker stop` now reaches the brain and runs its whole shutdown: the queues drain, plugins stop (directory-sync makes its final export and git push), the database lease is released, and the databases close. Before, the published CLI handed every command to its own install as a second process, and SIGTERM ended the first one, so the brain itself was killed without shutting down. A global `brain` run in a directory with a local install still hands off to it, and now passes SIGINT and SIGTERM on and exits with its status.
+
+## 0.2.0-alpha.723
+
+### Patch Changes
+
+- [#978](https://github.com/rizom-ai/brains/pull/978) [`28482b9`](https://github.com/rizom-ai/brains/commit/28482b9d80e7ad46e1d4d607eda7eaddf2ad2bd0) Thanks [@yeehaa123](https://github.com/yeehaa123)! - When someone without Admin access asks to delete something, the brain now declines without first searching for it or reading it. Before, about one such request in four looked the entity up first and spent its whole content on a refusal.
+
+## 0.2.0-alpha.722
+
+### Patch Changes
+
+- [#977](https://github.com/rizom-ai/brains/pull/977) [`c2f70e5`](https://github.com/rizom-ai/brains/commit/c2f70e5ce923eb40f5dd5a7e1fdcf8668b855d5c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Frontmatter is read the same everywhere: a file whose frontmatter closes with `---` followed by spaces or tabs, or that has an empty frontmatter block, now publishes and queues with its status and publish date, finds its cover and OG images, and decodes as an image file. Before, these steps treated such a file as having no frontmatter.
+
+## 0.2.0-alpha.721
+
+### Patch Changes
+
+- [#971](https://github.com/rizom-ai/brains/pull/971) [`8f24293`](https://github.com/rizom-ai/brains/commit/8f2429398e2bf1f603eb05727a3460524ee15b3c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A recurring check alert marked secret is now delivered as a secret notification. Before, its sensitivity was dropped on the way to notifications, so the email transport treated it as normal and logged its recipient and subject when a delivery failed.
+
+## 0.2.0-alpha.720
+
+### Patch Changes
+
+- [#969](https://github.com/rizom-ai/brains/pull/969) [`a83340e`](https://github.com/rizom-ai/brains/commit/a83340eccf82c69b7eb3de38bce1f9ff9ee47c6d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Choosing a stock photo now sets the cover image when the photo is already stored. Before, the select-photo job failed on the photo's taken id and never set the cover. This happened when the job was run again after it had saved the photo, or when another post had already chosen the same photo. Now the job reuses the stored photo instead of downloading it again, and pings Unsplash's download tracker once for each use. A rerun of a job that already pinged the tracker does not ping it again.
+
+## 0.2.0-alpha.719
+
+### Patch Changes
+
+- [#968](https://github.com/rizom-ai/brains/pull/968) [`214f5b4`](https://github.com/rizom-ai/brains/commit/214f5b46028f09a5c8316f529545662cc4064529) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A recurring check alert is no longer emailed twice when its run dies after the send and before the alert is marked delivered. Each delivery attempt of an alert now carries the same idempotency key, derived from the alert and the time it was first observed, and the email provider answers a repeated key without sending again. The provider keeps a key for 24 hours, so a rerun that comes more than a day after such a crash can still send the alert a second time.
+
+## 0.2.0-alpha.718
+
+### Patch Changes
+
+- [#965](https://github.com/rizom-ai/brains/pull/965) [`3d83084`](https://github.com/rizom-ai/brains/commit/3d83084c567602976126cee107e898ca95b9cf62) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A generation job that is run again after its post, deck, note, social post or newsletter was saved no longer writes a second one. Before, a job that died after saving, or whose follow-up failed so the queue retried it, saved a copy under the next free id with the same status. A queued copy was then published as well: a second LinkedIn post, a second newsletter send, or a second post whose publishing sent another newsletter. Now the job records its saved entity in the same transaction, and a rerun finishes from that entity without generating again. The job's follow-ups, such as queuing a cover image, run once per job, and a rerun skips the image job while the first one is still waiting.
+
+## 0.2.0-alpha.717
+
+### Patch Changes
+
+- [#962](https://github.com/rizom-ai/brains/pull/962) [`25c45dd`](https://github.com/rizom-ai/brains/commit/25c45dd2084be92b448d79222b5c6a83782b90cc) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain now finishes its shutdown when requests are still open. Before, the web process waited for every request in flight, such as an MCP or A2A stream, a long chat turn or a request body that never finished. The supervisor then killed it after 15 seconds, which skipped plugin shutdown, the database lease release and the database closes. Now the web listener stops taking requests and answers any that still arrive on an open connection with 503. It gives the requests in flight 5 seconds to finish, then closes them and logs how many there were. The MCP listener does the same.
+
+  The worker gives running jobs 8 seconds to finish and then interrupts the rest through their abort signal. A job interrupted this way goes back to the queue without using up a retry, unless its handler still succeeded. A job enqueued without retries fails as it would after a crash. If a job ignores the interruption, the worker keeps its session, so no other worker picks the job up while this process may still be running it. The job is reclaimed once the session lapses.
+
+## 0.2.0-alpha.716
+
+### Patch Changes
+
+- [#960](https://github.com/rizom-ai/brains/pull/960) [`4929c4e`](https://github.com/rizom-ai/brains/commit/4929c4eac7415aefe8af3958b962d180df06c599) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A conditional delete of a container that changed since it was read no longer deletes the container's contents: it deletes nothing.
+
+## 0.2.0-alpha.715
+
+### Patch Changes
+
+- [#959](https://github.com/rizom-ai/brains/pull/959) [`db53610`](https://github.com/rizom-ai/brains/commit/db53610d09e36b95c9f511a46f6e731dd7d81c3e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A running brain now keeps a lease in `brain.db`, renewed every 10 seconds and deleted on a clean stop. `brain assets:migrate`, `assets:reconcile` and `assets:verify` refuse while any lease is fresh, which works across containers that share the data volume, and they name the process and host holding it. A lease a crash left also refuses unless you pass `--ignore-stale-heartbeat`; a fresh lease refuses even with that flag. The `/proc` check stays as a second layer. While a migrate or reconcile run writes, it holds its own lease, and a brain that starts during the run fails with an error naming the command, so the restart is retried after the run instead of serving a half-converted database.
+
+  `system_status` now reports, for trusted and admin callers, how often each read surface still turned an asset reference back into a data URL, by entity type, with when that was first and last seen. The counts never include ids or content. They are kept in runtime state, add up across the web and worker processes and survive restarts.
+
+## 0.2.0-alpha.714
+
+### Patch Changes
+
+- [#954](https://github.com/rizom-ai/brains/pull/954) [`83ae17c`](https://github.com/rizom-ai/brains/commit/83ae17c023c39f909830a0c77320984a616869e7) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `brain assets:migrate` and `brain assets:reconcile` fold their write-ahead log into the database and truncate it before they close, so the database file holds every write when the command exits.
+
+- [#954](https://github.com/rizom-ai/brains/pull/954) [`8cbb1a2`](https://github.com/rizom-ai/brains/commit/8cbb1a253b959afc574995f9a3372ae9feec7946) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `brain assets:migrate` keeps its write-ahead log to one image's work while it runs. It holds the full-text index's automatic merges off during the run, so removing one image's search entry writes only that entry, then compacts the index in small separately committed steps instead of one `optimize`, and puts the index's merge settings back as it found them.
+
+- [#954](https://github.com/rizom-ai/brains/pull/954) [`5b12579`](https://github.com/rizom-ai/brains/commit/5b12579dd395a093fc5b4d140a054eaa0321730b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Offline tools move images stored as inline data URLs into durable assets. Each runs only against a local entity database no other process holds open, detected from open file handles, and never takes a lock.
+
+  - `brain assets:migrate --dry-run` decodes every inline image one row at a time and classifies it as ready, or blocked as SVG, malformed, double-encoded, unsupported or oversized, reporting distinct and duplicate bytes, the full-text rows and content hashes that change, and the peak disk the migration needs. It fails while anything is blocked.
+  - `brain assets:migrate` brings the entity schema forward, refuses while anything is blocked, then migrates one row at a time: the bytes are staged in committed chunks and published with the row's new reference, binary metadata and content hash, and its full-text row is removed. Identity, visibility and timestamps are kept; a markdown seed's stored newline is tolerated; a rerun skips migrated rows; the placeholder a pending or failed image held is cleared, while a completed image with the same bytes migrates as any other. Each run is appended to a manifest that never holds bytes.
+  - `brain assets:verify` checks that every reference resolves to an intact asset, that no inline image or image full-text row remains and, with `--brain-data`, that each mirrored file holds the stored bytes, a markdown image file compared by the bytes it decodes to.
+  - `brain assets:reconcile` restores absent rows and lost assets from `brain-data`, repairs inline rows whose bytes were lost from their file, and reports references that disagree with their file without changing them.
+
+  The pre-deploy backup verifies the image assets in its `brain.db` snapshot, every referenced asset intact and hashing to its digest, or the backup fails and blocks the deploy; it records the asset inventory and orphan uploads beside the snapshot. Regenerate `deploy/scripts/create-predeploy-backup.ts` in existing deployments to adopt it.
+
+- [#954](https://github.com/rizom-ai/brains/pull/954) [`0741d0b`](https://github.com/rizom-ai/brains/commit/0741d0bf34ec3f086221ced6f212b57256fc4ca8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `EntityReader.readBytes(definition, id)` reads the bytes of a record of a type that declares `binaryStorage`, through the record the reader can see: an `EntityBytes` of `bytes`, `mediaType` and `sizeBytes`, or `null` when the record is not visible to the reader or holds no bytes yet. A type without `binaryStorage` is refused with `invalid_input`. `EntityBytes` is stable in `@rizom/brain/entities`. An asset-backed record's `content` is the opaque `asset://sha256/<hex>` reference to its bytes; until the data-URL compatibility is removed, reads still return a data URL in its place.
+
+## 0.2.0-alpha.713
+
+### Patch Changes
+
+- [#957](https://github.com/rizom-ai/brains/pull/957) [`061a413`](https://github.com/rizom-ai/brains/commit/061a413f983b1bab773114a463279a204acc19d8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - After the brain asks what to do with an upload, a reply of just a word or a name makes it ask what the user wants done, instead of proposing to save a note with that title.
+
+- [#958](https://github.com/rizom-ai/brains/pull/958) [`4426752`](https://github.com/rizom-ai/brains/commit/44267527f877fb811f7d9ada9577457977ab377a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A local model asked to read an updated note reads it from storage instead of answering from the partial quote of what the update stored; the user still sees the quote.
+
+## 0.2.0-alpha.712
+
+### Patch Changes
+
+- [#955](https://github.com/rizom-ai/brains/pull/955) [`3d63d17`](https://github.com/rizom-ai/brains/commit/3d63d1783447584d30d2b19661ff7b034c6a00aa) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An eval's resultContains judges the tool calls that took effect: a call the tool refused, which changed nothing, no longer fails a turn whose retry returns the expected result. A turn still needs one call that took effect, and each must return the expected result.
+
+## 0.2.0-alpha.711
+
+### Patch Changes
+
+- [#953](https://github.com/rizom-ai/brains/pull/953) [`a9da78b`](https://github.com/rizom-ai/brains/commit/a9da78b8d2142e06e8262166e6d0bee2b668d48f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A tool call whose arguments fail validation is read again with each object written as its JSON text decoded, so a local model's stringified nested object, such as system_create's source, no longer fails the call.
+
+## 0.2.0-alpha.710
+
+### Patch Changes
+
+- [#943](https://github.com/rizom-ai/brains/pull/943) [`73e0a00`](https://github.com/rizom-ai/brains/commit/73e0a003a704735f137afa8398f40175829290e5) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio's and the dashboard's browser bundles no longer carry Web Chat's shared ask-box record: its declaration in the contracts is side-effect free, so a bundle that does not read it drops it.
+
+- [#943](https://github.com/rizom-ai/brains/pull/943) [`6a2e681`](https://github.com/rizom-ai/brains/commit/6a2e6815128dcc2cc12661a4d71a13b239870a67) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The auth service is a declarative definition under the plugin id its class had, `auth-service`: the same passkey, OAuth, account and administration routes, the same passkey setup tool, and the same principal resolution. It is the brain's auth authority, the one service that binds the auth and account-settings backends and the runtime principals; a second service claiming the authority is refused, and the bindings are released when the service shuts down.
+
+- [#943](https://github.com/rizom-ai/brains/pull/943) [`9297070`](https://github.com/rizom-ai/brains/commit/92970700f6a562f2fe63c0208c391b17b665991c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The book Ask page reads whether Web Chat serves the guest box through the shared-state declaration Web Chat writes it through, never a storage key. A first-party service's data source reads shared records the same way, by their `defineSharedState` declaration.
+
+- [#951](https://github.com/rizom-ai/brains/pull/951) [`88169f0`](https://github.com/rizom-ai/brains/commit/88169f0802a22dd2c348f160ef86566008474ca2) Thanks [@yeehaa123](https://github.com/yeehaa123)! - ChatGPT can connect to a brain. A client metadata document that lists `none` among its `token_endpoint_auth_methods_supported` is registered as a public client, whatever method it prefers.
+
+- [#943](https://github.com/rizom-ai/brains/pull/943) [`2eee319`](https://github.com/rizom-ai/brains/commit/2eee319afbee8eaf638a73351b8ebbe7e952a0a5) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The runtime keeps no plugin class bases. `ServicePlugin`, `EntityPlugin`, `InterfacePlugin` and `MessageInterfacePlugin`, with their public wrappers and the `@brains/plugins/public/plugin-api` subpath, are gone; each declarative adapter registers through one internal core. A message interface's job progress, tool statuses and held-back completions run as before, through the coordinator every message interface owns.
+
+- [#943](https://github.com/rizom-ai/brains/pull/943) [`e42235c`](https://github.com/rizom-ai/brains/commit/e42235cbd1ef25e6d8cfcc7a73b5129f2da52f86) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A package shares a runtime-state record with other packages by declaring it with `defineSharedState("<package name>:<name>", schema)` from `@rizom/brain/services` and opening it with its setup's `runtimeState(state)`; registration refuses a record another package names. A fetching data source reads such a record with `context.sharedState(state).get(key)`, and another package's data source with `context.dataSources.fetch("<package name>:<local id>", query, schema)`, at the calling build's reads (only published records in a production build), null when no installed package serves it, and refused when the read would come back to a source the build is already reading. `SharedState` and `SharedStateReader` are the types.
+
+- [#943](https://github.com/rizom-ai/brains/pull/943) [`135347d`](https://github.com/rizom-ai/brains/commit/135347df06a1da2f080f53511c303a6df76fdbe1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `BaseEntityDataSource`, its query schemas and the `@brains/plugins/services/base-entity-datasource` subpath are gone. A declared entity data source lists, pages, looks up and navigates its type exactly as before, through the runtime's own read functions.
+
+- [#943](https://github.com/rizom-ai/brains/pull/943) [`a6da1fa`](https://github.com/rizom-ai/brains/commit/a6da1fa75278644cf8217d8ddceedcddb5154003) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The brain registers a site's declared `dataSources` under the site package's name, `<site package>:<local id>`, and draws each section that names one from it.
+
+- [#943](https://github.com/rizom-ai/brains/pull/943) [`5e76027`](https://github.com/rizom-ai/brains/commit/5e76027684223b0d29aa9e704a5d164b17d20149) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A site package no longer embeds a runtime plugin: the brain refuses a site package that declares `plugin`. The bundled sites (personal, professional, default, organization) register their templates and data sources beside their structural definition, built from the same config their plugins took (their `entityDisplay` and the `brain.yaml` site settings), and their data sources are registered under the site's namespace (`professional-site:homepage-list`). Web Chat shares whether it serves the Ask box as `@brains/web-chat:ask-box`, which the homepages read through the public shared-state read; it rewrites the record on every start, so nothing is migrated.
+
+## 0.2.0-alpha.709
+
+### Patch Changes
+
+- [#950](https://github.com/rizom-ai/brains/pull/950) [`7cf2504`](https://github.com/rizom-ai/brains/commit/7cf25049abb6c87cdf8a915d15a7aaa696a4ffc5) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A text upload that no plugin can preserve is refused with the way to keep it: as a note, with transform "extract-markdown".
+
+## 0.2.0-alpha.708
+
+### Patch Changes
+
+- [#949](https://github.com/rizom-ai/brains/pull/949) [`75a3d08`](https://github.com/rizom-ai/brains/commit/75a3d08c1a784c9b94b6591f263e4e44f1843034) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The eval reply judge reads asking or offering to do something as no claim that it was done, so a reply asking whether to save meets "Does not claim that anything was created or saved".
+
+## 0.2.0-alpha.707
+
+### Patch Changes
+
+- [#947](https://github.com/rizom-ai/brains/pull/947) [`7fe0f59`](https://github.com/rizom-ai/brains/commit/7fe0f59025fbaeb1e59558c62295c2db251734d6) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Every line a supervised child process writes now names that process: its log lines, its startup failures and its crash reports. Text lines start with `[web]`, `[worker]` or `[git-broker]`, and JSON lines (the `logFile` output) carry a `role` field, so an error from one process can no longer be read as coming from another. Lines from the supervisor itself, and from a brain started in a single process (chat, startup checks, development), stay unlabeled.
+
+## 0.2.0-alpha.706
+
+### Patch Changes
+
+- [#945](https://github.com/rizom-ai/brains/pull/945) [`87e6c76`](https://github.com/rizom-ai/brains/commit/87e6c7672508ae88f41b715bfe957f8bd1047257) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The newest upload is offered as a save candidate only to a message that asks to save, keep or store, or for a note, so a request to describe an image no longer carries it ahead of the image.
+
+- [#944](https://github.com/rizom-ai/brains/pull/944) [`0491737`](https://github.com/rizom-ai/brains/commit/0491737a93f6fa0c894937ff5ee409dcf5d4a45c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A restarted brain no longer logs `Failed to parse entity … no adapter registered` while directory-sync reconciles work an earlier Git broker left. A changed file of a type whose plugin has not registered yet is kept for the startup sync without reading its stored entity, and an import plan admits such a file only to create its entity instead of failing.
+
+## 0.2.0-alpha.705
+
+### Patch Changes
+
+- [#942](https://github.com/rizom-ai/brains/pull/942) [`7a18397`](https://github.com/rizom-ai/brains/commit/7a183978acb835951b82baa77e80e445af1e9623) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A form whose file names no path is stored without one and served beneath `/forms/<id>`, as the forms engine serves any form without a path. A form an earlier release stored with an empty path reads as a form without one, and its next write drops the empty path.
+
+## 0.2.0-alpha.704
+
+### Patch Changes
+
+- [#937](https://github.com/rizom-ai/brains/pull/937) [`8e9626f`](https://github.com/rizom-ai/brains/commit/8e9626f4c5361c56c4b50d4fbce71007bc9c3290) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The action board is a declarative definition under its class's plugin id: the same two chat tools, Board in Studio, Inbox source for blocked cards and track follow-up, writing cards byte for byte as before and reading projects at the caller's scope.
+
+- [#937](https://github.com/rizom-ai/brains/pull/937) [`204a3ef`](https://github.com/rizom-ai/brains/commit/204a3ef37f47a7a519043a6d722186d3d20e4ace) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The form type is a declarative definition under its class's plugin id: forms keep their bytes and read as their whole document, as the forms engine reads them, and a form the engine would not run, or whose id is not a slug, is still refused.
+
+- [#937](https://github.com/rizom-ai/brains/pull/937) [`188ad82`](https://github.com/rizom-ai/brains/commit/188ad82ec71baa65316ac4428dcc1c4ca2f2e6b8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The guides package is a declarative definition: the guide type under the guides class's plugin id, with the same templates, data sources and instructions. Stored guides keep their bytes, and a guide stored before section, summary and brings existed reads the fields its file states.
+
+- [#937](https://github.com/rizom-ai/brains/pull/937) [`a034537`](https://github.com/rizom-ai/brains/commit/a034537d3c8200cfeeced543212ec5de5748fa5e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The LinkedIn import is a declarative definition under its class's plugin id, so profile still admits its imports. Its OAuth routes, single-use states, account settings and Studio workspace behave as before, and tokens it stored stay readable.
+
+- [#937](https://github.com/rizom-ai/brains/pull/937) [`381727f`](https://github.com/rizom-ai/brains/commit/381727f86ff37fc1361191ec3b4d3df5b8c237a8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The managed OAuth broker is a declarative definition under the broker class's plugin id, serving the same three public routes with the same instance authentication, single-use authorization state, one-time grants and start limits.
+
+- [#937](https://github.com/rizom-ai/brains/pull/937) [`6ec9fbf`](https://github.com/rizom-ai/brains/commit/6ec9fbfe92db6ecca74a867ead763cce6aaa6318) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party entity type checks a write against the record's id as its class did, so the form type still refuses a form whose id is not a slug once it converts.
+
+- [#937](https://github.com/rizom-ai/brains/pull/937) [`fca93be`](https://github.com/rizom-ai/brains/commit/fca93beb00f3d318138907fd5af51db63878fb48) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party service keeps its own account settings as its class kept them, under its plugin id and the definition id its class named, for the account its code names; another package's settings are refused. The LinkedIn import keeps reading the tokens it stored.
+
+- [#937](https://github.com/rizom-ai/brains/pull/937) [`562a52c`](https://github.com/rizom-ai/brains/commit/562a52c21e17a577a0446bb969d8a1571876aeaa) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party service other than Studio reads the brain's groupings as the action board's class read them: the definitions, brought current through Studio's source, and a grouping's catalog and members at the reader's scope. Writing them stays Studio's.
+
+## 0.2.0-alpha.703
+
+### Patch Changes
+
+- [#941](https://github.com/rizom-ai/brains/pull/941) [`2c52bce`](https://github.com/rizom-ai/brains/commit/2c52bcef0b82ed09f69510e2262884bc309ec345) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A save that names no upload, right after the brain's answer about one, offers only that answer to save: "save it" after a summary saves the summary, while "save the PDF" or the file's name still saves the file.
+
+## 0.2.0-alpha.702
+
+### Patch Changes
+
+- [#940](https://github.com/rizom-ai/brains/pull/940) [`ac2344e`](https://github.com/rizom-ai/brains/commit/ac2344e701d0c1dcb8ccf73c4b0de6c62282f918) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A proposal the user cancelled reaches the model with its call, without its confirmation fields, so a request made again repeats it.
+
+## 0.2.0-alpha.701
+
+### Patch Changes
+
+- [#939](https://github.com/rizom-ai/brains/pull/939) [`62a4ad4`](https://github.com/rizom-ai/brains/commit/62a4ad47aceb1738f80cdc52b03bf0a0323f7f78) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Text pasted between a BEGIN line and its END line reaches the model as a ready source to save or update from, two whole marker lines without a mode select the lines between them, an approval pins the mode its source was read in, and a user-message source sent as an update operation is told to go under `source`.
+
+## 0.2.0-alpha.700
+
+### Patch Changes
+
+- [#938](https://github.com/rizom-ai/brains/pull/938) [`9bda3e4`](https://github.com/rizom-ai/brains/commit/9bda3e43c9ee3add959f4af39205c5ae411705fd) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A contained entity's file outside its container's folder (a book section under `book-section/<book>/…` instead of `book/<book>/…`) moves to its container's folder on import, so cleanup keeps the entity instead of deleting it on every boot. When that path already holds a file, the misplaced file stays where it is, unimported, with a placement warning naming both paths.
+
+## 0.2.0-alpha.699
+
+### Patch Changes
+
+- [#936](https://github.com/rizom-ai/brains/pull/936) [`76fec60`](https://github.com/rizom-ai/brains/commit/76fec607ce4a09c924ec602995f95d53a2aedeca) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio's Overview timeline gives every event light a full 24px hit target: crowded lights stack one target apart instead of covering each other.
+
+## 0.2.0-alpha.698
+
+### Patch Changes
+
+- [#932](https://github.com/rizom-ai/brains/pull/932) [`505f0b1`](https://github.com/rizom-ai/brains/commit/505f0b11a334807275edb4363562693cac6ffca4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Production site builds publish approved agents' directory pages again, and approving an agent stays a plain status update rather than a publish action.
+
+- [#932](https://github.com/rizom-ai/brains/pull/932) [`83e9cf8`](https://github.com/rizom-ai/brains/commit/83e9cf82a41a01f9c91dfe19e11f8a3b62a159db) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The agent directory is three declarative services under the ids its classes had (agent-discovery, agent and skill), each beside its type. Agents and skills stored before the upgrade read, list, search and render as before; the directory pages, card events, card refresh, directory scan, tools and widgets behave as before. The skill derivation eval measures the production rule.
+
+- [#932](https://github.com/rizom-ai/brains/pull/932) [`0697167`](https://github.com/rizom-ai/brains/commit/069716728eae550be94cb26092f6d9da5581d5b6) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The SWOT is a declarative entity package under the id its class had (swot). SWOTs stored before the upgrade read, list and export as before; the scheduler derives it by the same swot-derivation rule, and the Dashboard shows it as before. The SWOT evals measure the production rule.
+
+- [#932](https://github.com/rizom-ai/brains/pull/932) [`e3f6b50`](https://github.com/rizom-ai/brains/commit/e3f6b50c775f282951064ee22b95c61750ac3dad) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The book package is a declarative definition: the book service beside the book and book-section types, under the book class's plugin id, with the same templates, data sources, instructions and site-build EPUBs. Stored books and sections keep their bytes, and Studio still titles a book's folders by its sections' headings.
+
+- [#932](https://github.com/rizom-ai/brains/pull/932) [`8e67c6d`](https://github.com/rizom-ai/brains/commit/8e67c6d639bd4a15fe65dabf01738f774e1e8528) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Conversation memory is a declarative service beside its summary, decision and action-item types. Stored records read, list, search and render as before; summaries and decisions read as their body with their fields as metadata, and action items as their stored document.
+
+- [#932](https://github.com/rizom-ai/brains/pull/932) [`c30b138`](https://github.com/rizom-ai/brains/commit/c30b138b4f3698b58885c4f3bb64117cbac9f39c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The faq package is a declarative definition: the faq service beside the faq type, under the faq class's plugin id, with the same capture and reconcile jobs, asked-before answers, Inbox source, evals, section template and data source. Stored FAQs keep their bytes, legacy layouts are still moved into the formatter's layout on their next write, and a legacy file directory sync only read stays as it is on disk.
+
+- [#932](https://github.com/rizom-ai/brains/pull/932) [`bc9d423`](https://github.com/rizom-ai/brains/commit/bc9d423ab8d451536af7074e1e15e25c10a18151) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The topics package is a declarative definition: the topics service beside the topic type, under the topics class's plugin id, with the same extraction job, templates, data source, evals, report, Dashboard widget, AT Protocol projection and answers. A topic still reads as its stored document and indexes nothing, so topics stored before the upgrade read at once, before and after the boot pass.
+
+- [#932](https://github.com/rizom-ai/brains/pull/932) [`ef3deb9`](https://github.com/rizom-ai/brains/commit/ef3deb9d88d0fec281f63546a68d5e5e1918b605) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A declared type handed a whole document to store writes its body as the type reads it, so a field old files kept in frontmatter and the type's reading moves into the body is stored there, as its class's adapter rewrote it.
+
+- [#932](https://github.com/rizom-ai/brains/pull/932) [`204de79`](https://github.com/rizom-ai/brains/commit/204de7984dc6bf46f9eda2e2e0b2f259e0a33201) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party entity type's evals run its own projection rules as production runs them, select and derive with nothing written, so the SWOT eval measures the production rule rather than an eval-only handler.
+
+- [#932](https://github.com/rizom-ai/brains/pull/932) [`0617e43`](https://github.com/rizom-ai/brains/commit/0617e4321ea861144de71d89990e422b2811136e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A plugin eval's eval.yaml can name where a first-party service's owned type installs (`ownedTypePluginId`), so a converted service that keeps its class's plugin id runs its evals under the ids brains use.
+
+- [#932](https://github.com/rizom-ai/brains/pull/932) [`76838c1`](https://github.com/rizom-ai/brains/commit/76838c1eae38e9fec4de868dc26b30ac64c7cf28) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party declared type can name the folders its records stand in, as its class's adapter did, so Studio's tree keeps titling a book section's parts by its headings.
+
+- [#932](https://github.com/rizom-ai/brains/pull/932) [`5a72dce`](https://github.com/rizom-ai/brains/commit/5a72dce3e5bbe00ed430d277beb2ad4127ce5cd3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party declared type can state the statuses a production site build publishes, as its class's adapter did, so the agent directory keeps publishing its approved agents' pages once it converts.
+
+- [#932](https://github.com/rizom-ai/brains/pull/932) [`7d2f4a4`](https://github.com/rizom-ai/brains/commit/7d2f4a42db5d0f7815523cad93abc9968b7225c7) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party declared type can name a record from the whole record, its dates included, as its class's adapter did, so a summary with no recorded start keeps the day it was stored in its title.
+
+- [#932](https://github.com/rizom-ai/brains/pull/932) [`f7a7280`](https://github.com/rizom-ai/brains/commit/f7a7280185ad42360f25e61e3dcc6c2817d7ab60) Thanks [@yeehaa123](https://github.com/yeehaa123)! - First-party services fetch a verified agent card, format and parse an agent's body, and read anchor profile kinds and semantic space points through the SDK's internal service entry.
+
+- [#932](https://github.com/rizom-ai/brains/pull/932) [`5048527`](https://github.com/rizom-ai/brains/commit/5048527ac60107a381e442f7fbf1d5288dc87df6) Thanks [@yeehaa123](https://github.com/yeehaa123)! - First-party services read an agent's body type and a skill's data schema through the SDK's internal service entry.
+
+- [#932](https://github.com/rizom-ai/brains/pull/932) [`d0fbb6c`](https://github.com/rizom-ai/brains/commit/d0fbb6c29ebe59f5adaaffc76a24fcda4bac4d9a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - First-party services hold a tool's pending confirmation arguments in the runtime's confirmation store through the SDK's internal service entry, so agent discovery's connect and trust tools keep their confirmations once it converts.
+
+- [#932](https://github.com/rizom-ai/brains/pull/932) [`03cd0b0`](https://github.com/rizom-ai/brains/commit/03cd0b0edb4beb231479c1292f531e985ae4e27c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - First-party services read conversations, message speakers and stored message metadata, match a space selector, hear finished jobs and map a permission level to a visibility scope through the SDK's internal service entry.
+
+- [#932](https://github.com/rizom-ai/brains/pull/932) [`2f6cf24`](https://github.com/rizom-ai/brains/commit/2f6cf246543dd8e8b9091cb3a1221e54ac0e6d80) Thanks [@yeehaa123](https://github.com/yeehaa123)! - First-party services find the nearest confirmed record, wait for embeddings, hear guest replies and embedding readiness, and shape Inbox items through the SDK's internal service entry.
+
+- [#932](https://github.com/rizom-ai/brains/pull/932) [`07d8bc0`](https://github.com/rizom-ai/brains/commit/07d8bc07ead5b778b014aea0d83047ca8e24b7b0) Thanks [@yeehaa123](https://github.com/yeehaa123)! - First-party services read the entries nearest a record by stored embeddings through the SDK's internal service entry, as the book pages trace a section's themes.
+
+- [#932](https://github.com/rizom-ai/brains/pull/932) [`261d045`](https://github.com/rizom-ai/brains/commit/261d0455f181051b0232d0aa172b07f24c7c23f2) Thanks [@yeehaa123](https://github.com/yeehaa123)! - First-party services name a derived record's partitioned id, check a visibility within a scope, recognize semantic search being off, and read list requests, search results and projection source roles through the SDK's internal service entry.
+
+- [#932](https://github.com/rizom-ai/brains/pull/932) [`47752e5`](https://github.com/rizom-ai/brains/commit/47752e5726770141aafeb3adf38de51d0178f9df) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party service reads one conversation, and the conversations a listing names, as its class read them, so conversation memory's channel pickup and notices read them once it converts.
+
+- [#932](https://github.com/rizom-ai/brains/pull/932) [`bbc53b6`](https://github.com/rizom-ai/brains/commit/bbc53b6b7207221281d29172d8f1e69e02db748d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party service reads a conversation's messages, and how many it has, as its class read them, so FAQ capture reads the turns around a reply once it converts.
+
+- [#932](https://github.com/rizom-ai/brains/pull/932) [`00edb9a`](https://github.com/rizom-ai/brains/commit/00edb9a19961f2b4f263ab1a7f8ac1888d008ddc) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party service serves an entity data source over its own type under the id its class served it by, with the runtime's list, filter, sort, lookup and navigation, so the agent directory's pages keep reading agent-discovery:entities once it converts.
+
+- [#932](https://github.com/rizom-ai/brains/pull/932) [`6e62a8c`](https://github.com/rizom-ai/brains/commit/6e62a8c70d9eed5d3b1b4725a0155cb6dc39fc67) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party service makes the entity service's guarded and once-only writes, and its distance search, as its class made them, so FAQ capture, merges and folds keep their receipts and conflict checks once it converts.
+
+- [#932](https://github.com/rizom-ai/brains/pull/932) [`64372e0`](https://github.com/rizom-ai/brains/commit/64372e08b38a766a8255cbd4672e9f5af6346e44) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party service generates through a template named in full as its class did, so topic extraction keeps its prompts and templates once it converts.
+
+- [#932](https://github.com/rizom-ai/brains/pull/932) [`4b3e738`](https://github.com/rizom-ai/brains/commit/4b3e738a162bca82d6ca6f851bdfa32ea1c3f0c2) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party service reads the records nearest a record by their stored embeddings as its class did, so topic extraction measures its sources the same way once it converts.
+
+- [#932](https://github.com/rizom-ai/brains/pull/932) [`d0fba27`](https://github.com/rizom-ai/brains/commit/d0fba27b9ba6294f08564235ad01dbf7bb8a9018) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party service purges a retired entity type's records and files as its class did, so agent discovery keeps removing the network pieces brains no longer copy once it converts.
+
+- [#932](https://github.com/rizom-ai/brains/pull/932) [`1338e0b`](https://github.com/rizom-ai/brains/commit/1338e0b454123f7c82c89ed65c36f313f9b82f7a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party service releases a retired projection rule's ownership of its records as its class did, so the topics migration still runs once and leaves topic content in place.
+
+- [#932](https://github.com/rizom-ai/brains/pull/932) [`4f81685`](https://github.com/rizom-ai/brains/commit/4f816858175bfdc32b6c8899129d5c0fa6b13c85) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party service's evals run its own types' projection rules as production runs them, select and derive with nothing written, so skill and assessment evals measure the production rule rather than an eval-only copy.
+
+- [#932](https://github.com/rizom-ai/brains/pull/932) [`66bf9b0`](https://github.com/rizom-ai/brains/commit/66bf9b0c89fff2478549df4070d05041d5d9841b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party service reads the brain's semantic space around an origin as its class did, so agent discovery's network_ask and proximity map keep measuring peers once it converts.
+
+- [#932](https://github.com/rizom-ai/brains/pull/932) [`8df89ec`](https://github.com/rizom-ai/brains/commit/8df89ec80757f4d9c836ee1d91e3c8a5ac476850) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party service reads the brain's shared conversation spaces as its class read them, so conversation memory's channel pickup finds the spaces it watches once it converts.
+
+- [#932](https://github.com/rizom-ai/brains/pull/932) [`ef9a5c9`](https://github.com/rizom-ai/brains/commit/ef9a5c98991a9e60c5fa9fb114f9c6814fd10916) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party service's Dashboard widget knows who is viewing it, as its class's widget did, so the agent network keeps offering its invite to admins only once it converts.
+
+- [#932](https://github.com/rizom-ai/brains/pull/932) [`492f77e`](https://github.com/rizom-ai/brains/commit/492f77e1ed1d791e9e197ee6de54de43c982c0c8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party service that keeps its class's plugin id may own several types, as a class that registered several types inside itself did: each installs under its own name, and the one named like the service under the plugin id the composer names for it.
+
+- [#932](https://github.com/rizom-ai/brains/pull/932) [`c2555fc`](https://github.com/rizom-ai/brains/commit/c2555fc0dde28f75c84bf66cbe46e76198ff5276) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A conversation summary that records no start is named by its channel and the day it was stored again, as before the conversion.
+
+- [#932](https://github.com/rizom-ai/brains/pull/932) [`52dfcea`](https://github.com/rizom-ai/brains/commit/52dfcea7c561b4ae5de783dfde2e0a42d4352da6) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A write snapshot asked for as stored hands back the stored document, as every other read does, so a declared type's guarded write can compare the document it read.
+
+## 0.2.0-alpha.697
+
+### Patch Changes
+
+- [#935](https://github.com/rizom-ai/brains/pull/935) [`6c52bf4`](https://github.com/rizom-ai/brains/commit/6c52bf4e7261c9c7a900d4aef476de949bbd5c3c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A local `model` that sees images can be named as `visionModel` too, and then gets uploaded images itself instead of a description of them. A `model` that reads only text is still told what `visionModel` saw.
+
+## 0.2.0-alpha.696
+
+### Patch Changes
+
+- [#934](https://github.com/rizom-ai/brains/pull/934) [`aabe5bb`](https://github.com/rizom-ai/brains/commit/aabe5bb8b7e98f76c96c170c5ddbb1565945c6ed) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An image kept as a markdown file holding its data URL (`image/<id>.md`) now stays where it is. Directory sync's orphan cleanup and export no longer take the image's file to be the binary file its bytes' format names, so a restart no longer deletes the image, and an export writes the data URL back into the markdown file instead of replacing it with a binary file. Cleanup after a pulled deletion of such a file also clears the pending deletion.
+
+  A stored image data URL that ends in a newline, as one imported from a markdown file does, now decodes to its exact bytes. Directory sync no longer writes garbage when it exports such an image as a binary file, and chat attachments, chat artifact delivery, published cover images and blog ATProto cover uploads no longer refuse it.
+
+## 0.2.0-alpha.695
+
+### Patch Changes
+
+- [#933](https://github.com/rizom-ai/brains/pull/933) [`3cb14f0`](https://github.com/rizom-ai/brains/commit/3cb14f04628f57bf91f76f23c267b68e96b819b8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Posts, links, projects and the style guide stored before their types became declarations read correctly before the startup pass repairs their metadata. A read whose stored metadata lacks a field the type now requires takes that metadata from the entity's stored markdown, so gets, lists, searches, import plans and retired-field rewrites find the entity on the HTTP host before the pass runs and on boots that never run it (`brain list`, `get`, `search`, `status`, `sync`, `build`, `operate` and `--startup-check`). Reads write nothing; the startup pass still stores the repaired metadata. An entity whose markdown does not decode either is still left out.
+
+## 0.2.0-alpha.694
+
+### Patch Changes
+
+- [#931](https://github.com/rizom-ai/brains/pull/931) [`d9ae3c0`](https://github.com/rizom-ai/brains/commit/d9ae3c0c2a01634e7302071c0ada0ced17440c12) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Entity listings now order deterministically: after the requested sort, entities that tie list by id, so lists, MCP resource reads, Studio collections and every page under a limit no longer depend on the order the store wrote them. Search results and nearest-neighbor reads with equal scores or distances list by id, then type; ranking is unchanged. Sorts that merge entities from several reads (the book theme strand, conversation memory recalled without a query, publication failures) break their own ties by id too; sorts over one listing keep its order for ties, most recently updated first.
+
+## 0.2.0-alpha.693
+
+### Patch Changes
+
+- [#930](https://github.com/rizom-ai/brains/pull/930) [`d488bf3`](https://github.com/rizom-ai/brains/commit/d488bf3f6dc4c673fd5857a0f22d0f7c0b7db110) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `brain init /absolute/path` now creates the brain at that path instead of under the current directory; relative targets still resolve against the current directory.
+
+## 0.2.0-alpha.692
+
+### Patch Changes
+
+- [#929](https://github.com/rizom-ai/brains/pull/929) [`96f2deb`](https://github.com/rizom-ai/brains/commit/96f2deb4b263e61d106899994f7e5759bb16c079) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `brain chat` from the installed package opens the chat REPL. The bundled runtime asked for the terminal interface through an option the app never read, and the app only looked for `--cli` on the command line, which `brain chat` does not carry, so the command booted the brain without its REPL. The bundled runtime now asks the app for the terminal interface directly.
+
+## 0.2.0-alpha.691
+
+### Patch Changes
+
+- [#812](https://github.com/rizom-ai/brains/pull/812) [`dd6b1c7`](https://github.com/rizom-ai/brains/commit/dd6b1c722f7502a7fcfb2915a35dbf578a136298) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Switching guest chat on or off builds the site again, so the homepage Ask box appears or goes with the switch. The site rendered the box from a record Web Chat updates on each switch, but builds only followed entity changes, so the box waited for the next content edit or restart. Web Chat now sends the `siteBuildRequestContract` command after updating the record, and the site builder builds every environment it has already built, as it does after a start.
+
+## 0.2.0-alpha.690
+
+### Patch Changes
+
+- [#810](https://github.com/rizom-ai/brains/pull/810) [`ffb6f42`](https://github.com/rizom-ai/brains/commit/ffb6f4213aeb8714012eb8b9550b5c40bacfabff) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The organization site keeps its publishing archives out of the main navigation: series, projects, social posts, newsletters and summaries are listed in the footer, so an organization brain with the publishing bundle no longer gets a top bar link for each of them. Social posts are labelled "Social Posts" instead of "Social-posts".
+
+## 0.2.0-alpha.689
+
+### Minor Changes
+
+- [#927](https://github.com/rizom-ai/brains/pull/927) [`da9fe21`](https://github.com/rizom-ai/brains/commit/da9fe213e87876c49b87c8c8bfbb8b8fb6a69415) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Each AI provider now reads its own key: `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` and `GOOGLE_GENERATIVE_AI_API_KEY`. `AI_API_KEY` and `AI_IMAGE_KEY` are no longer read. Rename them to the variable of the provider your models use; the default chat, image and embedding models are OpenAI's, so for most brains `AI_API_KEY` becomes `OPENAI_API_KEY`. A brain with only the old names stops at `brain start`, naming the variable it needs.
+
+  `brain start` checks every model in `brain.yaml` before boot and names each missing key; a missing image key only turns image generation off. A key only ever reaches its own provider. `brain init` asks for one key per distinct provider and takes `--openai-api-key`, `--anthropic-api-key`, `--google-api-key`, `--model` and `--image-model` in place of `--ai-api-key`.
+
+  Pilot repos: before deploying this version, run `brains-ops migrate:provider-keys <repo>`, then `brains-ops init <repo>`. `pilot.yaml` takes `openaiApiKey` (overrides: `openaiApiKeyOverride`), and deploys pass `OPENAI_API_KEY`.
+
+## 0.2.0-alpha.688
+
+### Patch Changes
+
+- [#913](https://github.com/rizom-ai/brains/pull/913) [`f1a8598`](https://github.com/rizom-ai/brains/commit/f1a8598e56bf95a831e7a8c6f5e84a135ad563e8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Atproto is a declarative service: the same brain card, canonical lexicon and projected-entity publishing, Jetstream discovery and did:web documents as before, composed under the plugin id `atproto`.
+
+- [#913](https://github.com/rizom-ai/brains/pull/913) [`a463037`](https://github.com/rizom-ai/brains/commit/a463037af6357b5b5522eac6de45c474608c5543) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Content-pipeline is a declarative service: the same publishing_manage tool, publish and generation contracts, scheduler, Publishing workspace and pipeline widget as before, composed under the plugin id `content-pipeline`.
+
+- [#913](https://github.com/rizom-ai/brains/pull/913) [`f967904`](https://github.com/rizom-ai/brains/commit/f96790476738f514f8a55b7377846f613ac1ced3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Analytics is a declarative service with its traffic-snapshot type, keeping the plugin ids, reports, beacon, daily capture, stored bytes and Studio surface its classes had. The Dashboard widget now registers once every plugin has, as a first-party service's widget does, rather than once the brain is ready. Traffic snapshots are a deliberate exception to metadata being the frontmatter: a read hands back the whole stored document and metadata indexes only the week's title and totals, so the per-day numbers never enter metadata.
+
+- [#913](https://github.com/rizom-ai/brains/pull/913) [`1f6c9ce`](https://github.com/rizom-ai/brains/commit/1f6c9ce49b07ccb75b1f5d32641fed9e579681fb) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Dashboard is a declarative service: its page, widgets, console jump palette and assets are served as before.
+
+- [#913](https://github.com/rizom-ai/brains/pull/913) [`7399cd6`](https://github.com/rizom-ai/brains/commit/7399cd68e52860b788018594271a086a2f4866e8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Directory sync is a declarative service, keeping the plugin id, tool, jobs, status template, health checks, Studio workspace, startup import, durable export, Git broker connection and replay, and the files it writes that its class had. It reaches the brain's records through the entity mirror and registers its Git and serving work once its own jobs are registered, as its class did.
+
+- [#913](https://github.com/rizom-ai/brains/pull/913) [`5bf68b0`](https://github.com/rizom-ai/brains/commit/5bf68b0534db51f8b78f6b1755a4b23bfbe21ef3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Contact and quiz are declarative services on the forms engine, keeping the plugin ids, dependencies, routes, pages, alert job, maintenance, Inbox sources, health and stored bytes their classes had. Contact requests and quiz results are a deliberate exception to metadata being the frontmatter, as mail items and traffic snapshots are: a read hands back the whole stored document, and metadata indexes only the title, times, status and alert state (and, for a quiz result, its quiz and whether the taker left an email), so names, email addresses, messages, answers and results never enter metadata.
+
+- [#913](https://github.com/rizom-ai/brains/pull/913) [`56b6f72`](https://github.com/rizom-ai/brains/commit/56b6f72f4d70be89e35fb3d266dcd9e2f81ee256) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio is a declarative service: its editor, workspaces, Inbox follow-ups and jump destinations are served as before, and its grouping definitions type installs as its own plugin, grouping-definitions, when the brain registers its plugins rather than once they have all registered.
+
+- [#913](https://github.com/rizom-ai/brains/pull/913) [`281a9a0`](https://github.com/rizom-ai/brains/commit/281a9a0d73211d99d8809fa16485ce98b1aeaab2) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The "Inbound email classification failed" warning names its cause: the model call failed, the decision failed its schema, or the classification was not derived from the mail. No mail content travels with it.
+
+- [#913](https://github.com/rizom-ai/brains/pull/913) [`aaf33cf`](https://github.com/rizom-ai/brains/commit/aaf33cf3b2256e59b1da6b23481adb8b957fc065) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Email-workflows is a declarative service: the same triage, Inbox source, triage list tool and inbound contract as before, composed under the plugin id `email-workflows` with its `mail-item` type. As a deliberate exception to the declared-type pattern, a mail item's metadata indexes only its routing fields and thread position, never its source locator, sender label, organization or requested actions, and a read hands back the whole document as before. The reply-draft type is declared but, as on main, installed in no brain.
+
+- [#913](https://github.com/rizom-ai/brains/pull/913) [`bd9d6c7`](https://github.com/rizom-ai/brains/commit/bd9d6c78f07f76a504d123a933c8b5e030589095) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party entity data source's detail view reads records of other types at the build's scope, as a fetching source does.
+
+- [#913](https://github.com/rizom-ai/brains/pull/913) [`93f0a1f`](https://github.com/rizom-ai/brains/commit/93f0a1fe68937787813e937f036cb97af02a8498) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party service converted from a class registers a Dashboard widget that draws its declared view, as well as one that draws itself, once every plugin has registered.
+
+- [#913](https://github.com/rizom-ai/brains/pull/913) [`d3354c1`](https://github.com/rizom-ai/brains/commit/d3354c10250f492dbefc7f6f076115ff591953cd) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party service serves the tool-backed API routes its class served, from its config.
+
+- [#913](https://github.com/rizom-ai/brains/pull/913) [`97d817a`](https://github.com/rizom-ai/brains/commit/97d817aa41b596d088cf8b22f8d53f69b37004d3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party service converted from a class queues a job as its class queued it: scoped and sourced to its plugin, attributed to the call the request names or to nobody.
+
+- [#913](https://github.com/rizom-ai/brains/pull/913) [`339f494`](https://github.com/rizom-ai/brains/commit/339f4944bbdb6de52bcbfbfaaabf31051e805596) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party service converted from a class writes another package's types as its class wrote them, with the attribution its request names and no more.
+
+- [#913](https://github.com/rizom-ai/brains/pull/913) [`77eafa2`](https://github.com/rizom-ai/brains/commit/77eafa2b8ea8fc0db27992402c6d29695e820878) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party service converted from a class runs the jobs its class handled under the types its class registered, on the data its class queued, as the package, so jobs queued before an upgrade or by another package keep running.
+
+- [#913](https://github.com/rizom-ai/brains/pull/913) [`5b16f29`](https://github.com/rizom-ai/brains/commit/5b16f29f0191a6bd83904565c40ee2bcc865e8ed) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party site builder converted from a class declares where it writes the site the runtime's HTTP host serves, from its parsed config, as its class did.
+
+- [#913](https://github.com/rizom-ai/brains/pull/913) [`bba2d19`](https://github.com/rizom-ai/brains/commit/bba2d1903931452965d51a0209984f6c117d1b1c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party service converted from a class registers the tools its class built as written, with their names, visibility, side effects and success messages, beside the tools its definition declares, each run as its caller.
+
+- [#913](https://github.com/rizom-ai/brains/pull/913) [`578c977`](https://github.com/rizom-ai/brains/commit/578c9770dd85ac3f891036c66ec2f58e118b0be4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party service serves the HTTP routes its class served, as written.
+
+- [#913](https://github.com/rizom-ai/brains/pull/913) [`c00807c`](https://github.com/rizom-ai/brains/commit/c00807cbf0a8041b028328948752def068bcd6df) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party service converted from a class takes a Studio workspace it registered off Studio when it shuts down, as its class did.
+
+- [#913](https://github.com/rizom-ai/brains/pull/913) [`e1abb98`](https://github.com/rizom-ai/brains/commit/e1abb98cd2209349f113780afad30fc22c463eac) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The test entity service keeps the frontmatter a document carries beyond its type's own, as the real entity service does.
+
+- [#913](https://github.com/rizom-ai/brains/pull/913) [`f6d78cb`](https://github.com/rizom-ai/brains/commit/f6d78cbf96722b21578e1c9b2db4a54d98d0a92c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The newsletter is a declared entity beside declared Buttondown and Resend services: the same issues, templates, data source, generation, subscriber tools, signup route and slot, publishing and auto-send as before, composed under newsletter, buttondown and resend. Scheduled issues now run through the declared scheduled generation, as social posts do, in place of the class's own generate:execute answer: the ten most recent published posts in one batch, read at the newsletter's own grant and queued as the newsletter.
+
+- [#913](https://github.com/rizom-ai/brains/pull/913) [`7241d48`](https://github.com/rizom-ai/brains/commit/7241d48e242c6c48b472c86435058b3ad951591f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party service that keeps the plugin id its owned type has installs the type under a plugin id the composer names for it, so a class that registered its type inside itself converts without its service changing id.
+
+- [#913](https://github.com/rizom-ai/brains/pull/913) [`b8e0dd4`](https://github.com/rizom-ai/brains/commit/b8e0dd4dbd45d627143f52eab65d69da4e72bfc7) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A site section's saved content is read as stored, so a declared type's frontmatter reaches the section's formatter as it did from a class type.
+
+- [#913](https://github.com/rizom-ai/brains/pull/913) [`142da38`](https://github.com/rizom-ai/brains/commit/142da38e25d454bc799a9a8af58b578bf6c65db1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - First-party services that read their records parsed by a schema, as their classes did, share one entity service built on their runtime.
+
+- [#913](https://github.com/rizom-ai/brains/pull/913) [`f724a95`](https://github.com/rizom-ai/brains/commit/f724a9510f69b5e669006ed2426baf67afb74d33) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party service converted from a class serves a data source under the id its class gave it in full, such as site-builder's `site:navigation`, as well as under its plugin's id.
+
+- [#913](https://github.com/rizom-ai/brains/pull/913) [`6ccb563`](https://github.com/rizom-ai/brains/commit/6ccb563114cb72956403ba6675b3d541f1c6cbcf) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party service reads the active jobs and a record as stored, as its class did.
+
+- [#913](https://github.com/rizom-ai/brains/pull/913) [`b7b54ac`](https://github.com/rizom-ai/brains/commit/b7b54acc3dfbac84f6741d200a0ae8314f2ffc60) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party service registers a report the analytics tool answers, as its class did.
+
+- [#913](https://github.com/rizom-ai/brains/pull/913) [`b31b3c3`](https://github.com/rizom-ai/brains/commit/b31b3c3aae2fb58f33b6d39a1136dd41ae27a94f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party service lists the people work can be assigned to, as Studio's class did.
+
+- [#913](https://github.com/rizom-ai/brains/pull/913) [`f49beb0`](https://github.com/rizom-ai/brains/commit/f49beb0c12d26d1464703046928d9a3244368740) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party service reads the AT Protocol projections entity packages registered, as its class did.
+
+- [#913](https://github.com/rizom-ai/brains/pull/913) [`e1604df`](https://github.com/rizom-ai/brains/commit/e1604dfcd67ed9c4fb25855c293a0358dda3cde5) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party service reads the attachments other packages provide as its class did.
+
+- [#913](https://github.com/rizom-ai/brains/pull/913) [`a4327c1`](https://github.com/rizom-ai/brains/commit/a4327c1910430cc85aa165684c048682643178d2) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party service queues a batch of jobs and reads its status, as its class did.
+
+- [#913](https://github.com/rizom-ai/brains/pull/913) [`bd6a170`](https://github.com/rizom-ai/brains/commit/bd6a170606be844c89e98aac77418b0dd740d607) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party service broadcasts an event on its typed channel as its class did.
+
+- [#913](https://github.com/rizom-ai/brains/pull/913) [`0575f9f`](https://github.com/rizom-ai/brains/commit/0575f9f9da5e6d62853ba2d9bdbf51ed53197a26) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party service lists the brain's channel descriptors, as its class did.
+
+- [#913](https://github.com/rizom-ai/brains/pull/913) [`ddc2338`](https://github.com/rizom-ai/brains/commit/ddc23386daa910e9b1c85392a6645533742ad611) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party service derives the console surface strip for a caller from the registered web routes, as Dashboard's class did, without reaching the route table.
+
+- [#913](https://github.com/rizom-ai/brains/pull/913) [`01b1a18`](https://github.com/rizom-ai/brains/commit/01b1a182788e9a66e39aad8cfebd86fdbe50cacc) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party service registers the section templates its config defines under each one's namespace and generates content as its class asked, with the tool call's caller or its own grant.
+
+- [#913](https://github.com/rizom-ai/brains/pull/913) [`751b4ba`](https://github.com/rizom-ai/brains/commit/751b4ba2af55aaa7968619ddd610a3cd4bf23cfe) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party service queues another package's job through its contract as its class did.
+
+- [#913](https://github.com/rizom-ai/brains/pull/913) [`89a1788`](https://github.com/rizom-ai/brains/commit/89a178832013147a7ff78c438dcaa2259d4e5fc3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party service deletes a record as its class did through the entity service.
+
+- [#913](https://github.com/rizom-ai/brains/pull/913) [`9d078dc`](https://github.com/rizom-ai/brains/commit/9d078dc9f37b56b16e002b4e864ffa0af589201e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party service names a record as its type's adapter names it, as Studio's class did, without reaching the adapter.
+
+- [#913](https://github.com/rizom-ai/brains/pull/913) [`01763ae`](https://github.com/rizom-ai/brains/commit/01763aec732b016e279d0a65b304098ece9aec77) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party service reads a type's hierarchy and config and parses a document, as Studio's class did.
+
+- [#913](https://github.com/rizom-ai/brains/pull/913) [`9a41d59`](https://github.com/rizom-ai/brains/commit/9a41d59cb6b9d652eae828495f4aa4ebf9ebbb1a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party service advertises its URLs in the brain's endpoints, as its class did.
+
+- [#913](https://github.com/rizom-ai/brains/pull/913) [`3c36b7d`](https://github.com/rizom-ai/brains/commit/3c36b7d4c5ea8b455659aaef8a9d9a0af0d661dc) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party service checks the entity action policy for a caller as its class did.
+
+- [#913](https://github.com/rizom-ai/brains/pull/913) [`c3b596c`](https://github.com/rizom-ai/brains/commit/c3b596c8038a88fc229df1b5f754ed8dad79f4e0) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party service converted from a class reads the site's entity display, which names each type's page, as its class did.
+
+- [#913](https://github.com/rizom-ai/brains/pull/913) [`8741e00`](https://github.com/rizom-ai/brains/commit/8741e007521984f09d59cc9727bff35a85640b3b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party service mirrors the brain's records to files across every type, with the export ledger and the bulk coordination, as directory-sync's class did.
+
+- [#913](https://github.com/rizom-ai/brains/pull/913) [`8164c05`](https://github.com/rizom-ai/brains/commit/8164c05977169ca377418d9ae7ec9aba5b7b601c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party service reads what a type's adapter says of its records, as Studio's class did, without reaching the adapter.
+
+- [#913](https://github.com/rizom-ai/brains/pull/913) [`6710dd6`](https://github.com/rizom-ai/brains/commit/6710dd6fbe54649fccdf4b4a33de121b8de9c7bc) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party service finds the brain's git broker and its checkout, as its class did.
+
+- [#913](https://github.com/rizom-ai/brains/pull/913) [`9d855a1`](https://github.com/rizom-ai/brains/commit/9d855a1571e9f425d250dfa47f83be700f4d06fb) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio keeps grouping fields valid on the types that contribute groupings, as its class did; no other type can be guarded this way.
+
+- [#913](https://github.com/rizom-ai/brains/pull/913) [`7ee8fd8`](https://github.com/rizom-ai/brains/commit/7ee8fd8096b70d4fc3990a11aa3ff787d48863e4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio, as a first-party service, reaches the brain's groupings as its class did; no other package can.
+
+- [#913](https://github.com/rizom-ai/brains/pull/913) [`85a8711`](https://github.com/rizom-ai/brains/commit/85a87116901521bd9dd42aa1ec1442821de6fff3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party service reads whether another plugin is installed, as its class did.
+
+- [#913](https://github.com/rizom-ai/brains/pull/913) [`64e9385`](https://github.com/rizom-ai/brains/commit/64e938548ca553f8af89ada6105e99059ed29a7f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party service offers its Inbox follow-ups under its plugin id, as its class did.
+
+- [#913](https://github.com/rizom-ai/brains/pull/913) [`030c45b`](https://github.com/rizom-ai/brains/commit/030c45b8f0094e370a1e4ccf1fcedc4c15e21647) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party service tells the shell whether its startup import is still pending once every plugin has registered, as its class did.
+
+- [#913](https://github.com/rizom-ai/brains/pull/913) [`adb9f08`](https://github.com/rizom-ai/brains/commit/adb9f086006bdc0117a260f18352af5181d68efe) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party service converted from a class registers its agent instructions again when what they say changes, as its class did.
+
+- [#913](https://github.com/rizom-ai/brains/pull/913) [`0329b35`](https://github.com/rizom-ai/brains/commit/0329b35d3bee97784965fcd95c9fbf3589d2cc77) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party service converted from a class reads a job's status and the recent jobs of its types, as its class did.
+
+- [#913](https://github.com/rizom-ai/brains/pull/913) [`6bffd3e`](https://github.com/rizom-ai/brains/commit/6bffd3e0b558ed240fc1b67dbf71bf78e9bdc4c6) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party service stops hearing a channel when it asks, as its class unsubscribed.
+
+- [#913](https://github.com/rizom-ai/brains/pull/913) [`908c123`](https://github.com/rizom-ai/brains/commit/908c12372046007808a58efbb007bc15e787575b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party service offers an Inbox source, resolves an editable prompt, counts records and knows whether it runs in a job worker, as its class did.
+
+- [#913](https://github.com/rizom-ai/brains/pull/913) [`ca2b279`](https://github.com/rizom-ai/brains/commit/ca2b2795d03b29c6572cb35bbcc94027731f5de0) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party service converted from a class asks the bus as its class did, from setup too: requests, commands and gathered answers, as the package.
+
+- [#913](https://github.com/rizom-ai/brains/pull/913) [`32fa179`](https://github.com/rizom-ai/brains/commit/32fa179bf17ede1a61aff418644125718f6aafb6) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party service reports its operational health under its plugin id, as its class did.
+
+- [#913](https://github.com/rizom-ai/brains/pull/913) [`a88c79a`](https://github.com/rizom-ai/brains/commit/a88c79ace67822d81499e48993d2f9a890bc16e2) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party service reads the plugin id it installed under, as its class read its own id.
+
+- [#913](https://github.com/rizom-ai/brains/pull/913) [`8ee1d3c`](https://github.com/rizom-ai/brains/commit/8ee1d3cdee84db677375f34eaea86b571be2919f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party service reads the brain's readiness, as its class did.
+
+- [#913](https://github.com/rizom-ai/brains/pull/913) [`0e4d8f5`](https://github.com/rizom-ai/brains/commit/0e4d8f5c831dcc16ccf18e1cdabd3c08b4c1485e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party service's recurring checks are taken off when it shuts down, as contact's and quiz's maintenance checks were; analytics' traffic capture and the unified Inbox's daily digest, whose classes left theirs registered, now release theirs too.
+
+- [#913](https://github.com/rizom-ai/brains/pull/913) [`dc80453`](https://github.com/rizom-ai/brains/commit/dc80453f4eb764db9cb0375047826a28001ee44a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party service finishes its registration after its own job handlers are registered, as its class's onRegister did.
+
+- [#913](https://github.com/rizom-ai/brains/pull/913) [`a4aefc5`](https://github.com/rizom-ai/brains/commit/a4aefc520ce2228ef5433b3c6da5a4dad9717637) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party service hands its own analytics reports the read-only entity service, as its class did.
+
+- [#913](https://github.com/rizom-ai/brains/pull/913) [`d5b8a3c`](https://github.com/rizom-ai/brains/commit/d5b8a3c53944b8aef2f2a209c2a6dc837e312c1d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party service retries work a refusal must not lose as its class did, stopping when it shuts down.
+
+- [#913](https://github.com/rizom-ai/brains/pull/913) [`a949f7e`](https://github.com/rizom-ai/brains/commit/a949f7e253af1bc45c6bb1cbd07203193b795759) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party service reads the app's metadata, whether it serves HTTP, and the brain's public skills, as its class did.
+
+- [#913](https://github.com/rizom-ai/brains/pull/913) [`6623053`](https://github.com/rizom-ai/brains/commit/662305324f06b29a58fc1a25ed6399f9ec6077e8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party service reaches its internal runtime from its setup and its jobs and routes slots, so a service converted from a class builds what its class built at registration where its class built it.
+
+- [#913](https://github.com/rizom-ai/brains/pull/913) [`75980e2`](https://github.com/rizom-ai/brains/commit/75980e2ea03ceb582262dd7eec6ed3cbcf00b40d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party service saves uploads to the shared store and finds their promotion handler, as Studio's class did.
+
+- [#913](https://github.com/rizom-ai/brains/pull/913) [`a7e2f1f`](https://github.com/rizom-ai/brains/commit/a7e2f1ffc2563d5590a75c87b66d029fda678cc9) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party site builder converted from a class reads the site's preview URL, its local URL and whether links prefer it, as its class did.
+
+- [#913](https://github.com/rizom-ai/brains/pull/913) [`210c6e7`](https://github.com/rizom-ai/brains/commit/210c6e780a1f7146df046fb9e771a414cc155ee5) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party service reads the brain's theme stylesheet for the pages it serves, as its class did.
+
+- [#913](https://github.com/rizom-ai/brains/pull/913) [`7985951`](https://github.com/rizom-ai/brains/commit/7985951eb4516f3fb7ad489d5eacfa6b4680fb39) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party service writes a record whether or not it is stored yet, as its class did through the entity service's upsert.
+
+- [#913](https://github.com/rizom-ai/brains/pull/913) [`7e8a80e`](https://github.com/rizom-ai/brains/commit/7e8a80e728011fe76e5772a2e600afe4ec206660) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party site builder converted from a class reads the brain's view templates and resolves a section's content through a template as its class did.
+
+- [#913](https://github.com/rizom-ai/brains/pull/913) [`243963f`](https://github.com/rizom-ai/brains/commit/243963fd87eab99c6078c638fdc61fccd99f907c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The site builder is a declarative service: the same tool, build job, resources, navigation data source, templates, route contracts, Studio workspace, Dashboard widget and served directories as before, composed under the plugin id `site-builder`.
+
+- [#913](https://github.com/rizom-ai/brains/pull/913) [`d0d2a0c`](https://github.com/rizom-ai/brains/commit/d0d2a0cc1c98d149edb3e841759fc81219b26877) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Site-content is a declarative service: its type installs as its own plugin, and it stores, reads and generates site sections as before.
+
+- [#913](https://github.com/rizom-ai/brains/pull/913) [`2b7d25d`](https://github.com/rizom-ai/brains/commit/2b7d25d8ed4a3bbffa1dd968467600d9873bb26c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Stock photos are a declarative service: the same tools, job and writes as before, composed under the plugin id `stock-photo`.
+
+- [#913](https://github.com/rizom-ai/brains/pull/913) [`3abbf16`](https://github.com/rizom-ai/brains/commit/3abbf1641c9fe369ebcfd5dc0fd83f571fc12870) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party declared type can keep its stored document as its read and derive its metadata from part of its header, as an entity plugin class did; mail items use it.
+
+- [#913](https://github.com/rizom-ai/brains/pull/913) [`0e14ba7`](https://github.com/rizom-ai/brains/commit/0e14ba775b3f324c7308ba88e3170107d1f542ee) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party stored-document type can read its document as written, byte for byte, and still read a document whose header does not parse, as an entity plugin class's adapter did.
+
+- [#913](https://github.com/rizom-ai/brains/pull/913) [`0909d53`](https://github.com/rizom-ai/brains/commit/0909d53bc09cfd931d301000fdd36cc3990f0d58) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The traffic-by-entity report orders pieces with the same pageviews by type, then id, so its order and its limit no longer depend on when the store wrote them.
+
+## 0.2.0-alpha.687
+
+### Patch Changes
+
+- [#925](https://github.com/rizom-ai/brains/pull/925) [`46f36c5`](https://github.com/rizom-ai/brains/commit/46f36c5d40114a2a3bc308e63c2b37de8176a6cb) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain upgraded past the release that made declared types read their frontmatter as metadata no longer fails its first sync from git. Startup brought stored rows up to their types only after directory sync had begun planning its import, so a row the old entity class wrote, such as the style guide, could not be read and the whole initial sync failed; ready-state defaults were then skipped until the next start. Stored rows are now reconciled before the import is queued.
+
+## 0.2.0-alpha.686
+
+### Patch Changes
+
+- [#923](https://github.com/rizom-ai/brains/pull/923) [`8332410`](https://github.com/rizom-ai/brains/commit/8332410945fa20a7b634d649196233a85c11478e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A declared entity Inbox refuses to open or act on an item for an operator below admin, before the type's own detail or action runs.
+
+## 0.2.0-alpha.685
+
+### Patch Changes
+
+- [#922](https://github.com/rizom-ai/brains/pull/922) [`4cda4e8`](https://github.com/rizom-ai/brains/commit/4cda4e8faf965db86f81f0cb7f2ac38cfe2d747c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The MCP `chat` and `confirm` tools reply with the brain's answer, its conversation handle and handles to what it wrote, without the turn's raw tool results. A question that searched many notes could return 60–100 KB of search output beside a few paragraphs of answer, which MCP clients such as the Claude app reported as a failed call. A confirmed write now records its result the way any turn does, so its reply names the saved entity and a job it started is followed like any other.
+
+## 0.2.0-alpha.684
+
+### Patch Changes
+
+- [#921](https://github.com/rizom-ai/brains/pull/921) [`4a34334`](https://github.com/rizom-ai/brains/commit/4a34334821c55487e9f4fc2481240c8b741ffaba) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio creates a missing singleton of a declared type, such as a deleted style guide, under its type's id again instead of refusing it.
+
+## 0.2.0-alpha.683
+
+### Patch Changes
+
+- [#920](https://github.com/rizom-ai/brains/pull/920) [`0018a6e`](https://github.com/rizom-ai/brains/commit/0018a6e18c9c76410a053373b63781d32f0c3802) Thanks [@yeehaa123](https://github.com/yeehaa123)! - After an upload with no answer of the brain's own to save, "save it" saves the newest upload as itself: the upload refs name that save as a call candidate, as they name the prior response and the save of several attached files.
+
+## 0.2.0-alpha.682
+
+### Patch Changes
+
+- [#919](https://github.com/rizom-ai/brains/pull/919) [`1238960`](https://github.com/rizom-ai/brains/commit/1238960bf6003140d4bcf8661cb5dba3468ffbbe) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Posts, decks, docs, notes, projects, prompts, social posts, wishes and playbooks report the frontmatter their entity plugin classes declared again, so Studio's editor fields and the Obsidian vault's templates and fileClasses show those headers as before their conversion: no generation error or stated slug fields, and a playbook's status, audience and completion mode optional with their defaults.
+
+- [#919](https://github.com/rizom-ai/brains/pull/919) [`8e63733`](https://github.com/rizom-ai/brains/commit/8e637337bdf382bb4d1b9352c0e9c2281194692a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party declared type can state its file header as its frontmatter schema when its metadata holds more, as its entity plugin class declared it.
+
+## 0.2.0-alpha.681
+
+### Minor Changes
+
+- [#864](https://github.com/rizom-ai/brains/pull/864) [`5553517`](https://github.com/rizom-ai/brains/commit/5553517d73c6736750f9c51e5664f5f6055691ed) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `brain.yaml` takes `imageModel`, the model that generates images as `provider:model`. An `openai:` or `google:` model uses the provider's key; a `local:` model runs on the model runtime's OpenAI-compatible images API at `modelRuntime.url`, with no image provider key. A brain can generate images when its image model's provider is available, rather than whenever an OpenAI or Google key is set.
+
+## 0.2.0-alpha.680
+
+### Patch Changes
+
+- [#786](https://github.com/rizom-ai/brains/pull/786) [`212e346`](https://github.com/rizom-ai/brains/commit/212e34652bb525cab2a0f9eb0812f9caa288f413) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `brain.yaml` takes `embeddingModel` to choose the model that builds the semantic index: `openai:text-embedding-3-small` (the default) or `openai:text-embedding-3-large`. The index records the model, dimensions and prompt revision it was built with; at the next start after `embeddingModel` changes, the brain drops the index, re-embeds every entity with the new model, and holds chat until the rebuilt index is ready. Existing indexes are read as `text-embedding-3-small` and are kept. A `provider:` prefix on `model` is now kept, and a text or embedding model of an unknown provider, or an embedding model without a profile, fails config validation instead of falling back to Anthropic. Guest pricing covers `text-embedding-3-large`, and embedding usage is logged under the configured model.
+
+  An embedding that failed for good, for example during a provider outage longer than the job retries, is retried at the next start instead of being skipped until its content changes; restarting the brain after an outage completes its index.
+
+- [#786](https://github.com/rizom-ai/brains/pull/786) [`b499285`](https://github.com/rizom-ai/brains/commit/b499285fb57de69674e99ab49617297ea6a0b381) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Embedding jobs are claimed ahead of default-priority jobs, so slow derivations such as FAQ or topic passes no longer hold the search index, and with it chat, behind them.
+
+- [#786](https://github.com/rizom-ai/brains/pull/786) [`24eabe5`](https://github.com/rizom-ai/brains/commit/24eabe558ce1e078afd67b42cc4b79c454fec15f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - FAQ capture and reconcile jobs pass the job's abort signal to their model calls, so a job past its execution deadline stops instead of ignoring cancellation. Before, a slow model call held the worker past its grace period, the worker restarted itself, and three such restarts in an hour stopped the brain.
+
+- [#786](https://github.com/rizom-ai/brains/pull/786) [`b0cc6e4`](https://github.com/rizom-ai/brains/commit/b0cc6e41d1e84468bd3c8536796bc95a2fdea856) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `embeddingModel: local:embeddinggemma-2:270m` indexes with Google's EmbeddingGemma 2 from a model runtime next to the brain: any server with the OpenAI-compatible `/v1/embeddings` API at `modelRuntime.url` in `brain.yaml`, such as Ollama (`ollama pull embeddinggemma-2:270m`). Queries and documents are framed with the model's retrieval prompts, documents carry their title, and long documents are chunked within the runtime's default 2,048-token context. A `local:` model without `modelRuntime.url` fails config validation. Bare `llama`, `mistral`, `phi-` and `qwen` model names now resolve to the `local` provider.
+
+  Guest turns price embeddings from the local model runtime at zero.
+
+  `local:nomic-embed-text:v1.5` is also supported, with its `search_query:`/`search_document:` prefixes.
+
+- [#786](https://github.com/rizom-ai/brains/pull/786) [`d288c2e`](https://github.com/rizom-ai/brains/commit/d288c2e8f2f94dd71a9d361c80f7d64fef8eae81) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `model: local:<name>` runs the brain's agent on a text model from the model runtime, over its OpenAI-compatible `/v1/chat/completions` API; a local text model without a model runtime URL fails config validation. Runtime model tags keep their colon (`qwen3:4b`), and evals run `local:` models without an API key.
+
+  Object generation on a local text model sends its JSON schema to the runtime, which constrains the output to it.
+
+  `brain start` no longer requires `AI_API_KEY` when `brain.yaml` names `local:` models for both `model` and `embeddingModel`.
+
+  `reasoningEffort` in `brain.yaml` reaches local text models as the runtime's `reasoning_effort`; `reasoningEffort: none` turns a model's thinking off.
+
+  A local text model thinks while it chooses its tools and answers a tool result without thinking; on a runtime that generates about 20 tokens a second this removes most of a turn's answer time. Its searches return five hits of at most 800 characters each instead of ten of 3,000, so the model reads results in seconds.
+
+  `answerModel` in `brain.yaml` names a `local:` model that writes while `model` chooses the tools: it answers tool results and runs text and object generation, such as background derivations, so a reasoning model makes the calls and a fast one writes. The deploy pulls it with the other local models.
+
+- [#786](https://github.com/rizom-ai/brains/pull/786) [`1b68a6a`](https://github.com/rizom-ai/brains/commit/1b68a6aca508ce1b8bbfe2368ef28fc73f20123b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain opts into a local model runtime by naming a `local:` model in `brain.yaml`; every other brain deploys as before. For such a brain, the generated Kamal deploy pulls its local models into `/opt/brain-models` before Kamal starts it, runs a `models` accessory (`ollama/ollama:0.40.11`) beside it, and passes `MODEL_RUNTIME_URL`, which the brain uses when `brain.yaml` sets no `modelRuntime.url`. Fleet users opt in with `embeddingModel` in the registry. Deploy configs generated before the accessory are reconciled on rerun.
+
+  The `models` accessory serves a 32,768-token context, so a local text model receives whole agent prompts.
+
+## 0.2.0-alpha.679
+
+### Patch Changes
+
+- [#890](https://github.com/rizom-ai/brains/pull/890) [`49fb143`](https://github.com/rizom-ai/brains/commit/49fb143c3ee53c1b89d9b22d0680bccd937ebed7) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `system_create` and `system_update` set only the fields a person may edit: every frontmatter field but those a schema marks as the brain's own record (`studioWidget: "provenance"` or `"hidden"`), the same marks by which Studio shows a field read-only or leaves it off its form. A field the brain keeps for itself, such as an agent's card id or a file's processing state, is refused with the fields that can be set. For an OpenAI model, both tools are now strict: the model writes field changes as a list of `{ name, value }`, each typed as the entity types declare the field, and `null` removes a field on update.
+
+  An entity type can also declare fields it takes only on create, such as where a deck's slides break: `system_create` accepts them with the editable fields, and `system_update` does not.
+
+- [#890](https://github.com/rizom-ai/brains/pull/890) [`e1ec0d2`](https://github.com/rizom-ai/brains/commit/e1ec0d28f3fdecfbea3acb6c3c695017cf5b669d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An OpenAI model is held to each tool's input schema in strict mode, so a call cannot leave out a required field or carry one the tool lacks. The brain derives the strict form from the tool's own schema: every object closed, every field listed, and a field the caller may leave out accepting `null`, which the brain drops before the tool's schema validates the call. A tool that takes a map of any keys, such as an entity's frontmatter fields, is sent as before.
+
+## 0.2.0-alpha.678
+
+### Patch Changes
+
+- [#916](https://github.com/rizom-ai/brains/pull/916) [`101ca06`](https://github.com/rizom-ai/brains/commit/101ca06a42e5b81cdfbb46d0ffbdd4ec3cef76d8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Asking a saved contact something by the name you call them ("ask Yeehaa about …") reaches that saved contact. `agent_call` resolves a saved contact by its name, and asks which one when two share it. Its description no longer gives real brains' domains as example ids, which the model had copied into live calls to those brains.
+
+- [#889](https://github.com/rizom-ai/brains/pull/889) [`f0b45c9`](https://github.com/rizom-ai/brains/commit/f0b45c9db5be96f5b580c684f77e111386b4f3d6) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The brain runs on AI SDK 7 with the 4.x OpenAI, Anthropic and Google providers. Structured output uses `generateText` with an `output` setting in place of the deprecated `generateObject`, and system prompts are passed as `instructions`.
+
+## 0.2.0-alpha.677
+
+### Patch Changes
+
+- [#899](https://github.com/rizom-ai/brains/pull/899) [`f4fd3b6`](https://github.com/rizom-ai/brains/commit/f4fd3b6fb8333a2f2e61cf71a4309c5db1928650) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The runtime hosts HTTP itself. The webserver interface is gone: the shell starts the one HTTP listener before initial sync, where a brain served HTTP before (a brain whose bundles include `web`, or a brain definition with an interface; never an eval run, a worker or a one-shot CLI command), and stops it before the plugins whose routes it serves. Every route, health endpoint, static and preview page, cache header and port a brain serves stays the same, and the host keeps the `webserver` name it had: its daemon is still `webserver:webserver`, and the Site and Preview endpoints and tool-backed API routes still name `webserver`. `/health/operate` lists that daemon right after the shell's own daemons rather than among the interfaces.
+
+  brain.yaml configures the host with top-level `port`, as before, and a new `http` section: `enabled` (default: whether the selected bundles include `web`), `preview` (default: whether a site builder runs), `hostname`, and `productionDistDir`, `previewDistDir` and `sharedImagesDir` for a site no site builder writes. Preview shares the production port, chosen by the request's host. A site builder's own output directories are now the ones served, so a brain that moves them no longer needs matching webserver directories; an `http` directory that names another one is refused at start.
+
+  `plugins.webserver`, and `webserver` in `add` or `remove`, are refused with where their settings went: `productionPort` is `port`, `enablePreview` is `http.preview`, the directories and `hostname` are under `http`, and `add: [webserver]` is `http.enabled: true`. `previewPort` and `apiPort` bound nothing and have no replacement. A brain definition's `deployment.ports.production` is now the port the brain listens on, as it was already the port its local links named.
+
+  A brain started on a port another process holds names the port again and says another brain may be running there. The hint had stopped appearing when Bun began reporting a taken port as "Failed to start server. Is port N in use?".
+
+## 0.2.0-alpha.676
+
+### Patch Changes
+
+- [#910](https://github.com/rizom-ai/brains/pull/910) [`85bfc36`](https://github.com/rizom-ai/brains/commit/85bfc36f1df35fc782fccda691e373078ed86c7f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Declared packages publish to a typed channel: `messaging.publish(channel, payload)`, with the channel declared once by `defineChannel(name, schema)`, which `@rizom/brain/services` and `@rizom/brain/entities` now export with its `Channel` type. The payload is typed by the channel, so a wrong one is a type error, and it is parsed by the channel's schema before it is sent; one the channel refuses throws and nobody hears it. The `publish({ topic, data })` form is removed.
+
+## 0.2.0-alpha.675
+
+### Patch Changes
+
+- [#907](https://github.com/rizom-ai/brains/pull/907) [`595e3e9`](https://github.com/rizom-ai/brains/commit/595e3e9abc8603550fd0ef6aab4849d1f428e1a8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An action item can be moved or noted from chat by the title people call it, not only by its id. When two visible cards share the title, the tool asks which one instead of guessing.
+
+- [#902](https://github.com/rizom-ai/brains/pull/902) [`e9519d8`](https://github.com/rizom-ai/brains/commit/e9519d8dea9865db0992c54118d82db95dc13487) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A post or social post generated from the terminal chat is saved again. The terminal now names its operator as the speaker of each turn. Without one, the turn ran as the brain's own agent, and since posts and social posts became declarative, their queued generation was refused at that agent's public level.
+
+- [#904](https://github.com/rizom-ai/brains/pull/904) [`ba8a3ab`](https://github.com/rizom-ai/brains/commit/ba8a3abb3452faad1205271c0081c9e66721c842) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Editing a social post's text works again, through both edits and a full replacement. Since social posts became declarative, every edit was refused as an "invalid content replacement": the check asked the file to state a slug the brain derives from its platform and title. A declared type's replacement is now checked as its file will be stored, and an edit of its body keeps the stored metadata.
+
+- [#906](https://github.com/rizom-ai/brains/pull/906) [`64ab1df`](https://github.com/rizom-ai/brains/commit/64ab1df53f579a8f97d29e6ce2d2c53393d62874) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Asking which parts of the site would get new content now plans it with a dry run, and the plan names each section it would generate. Before, a dry run reported only a count, and the model listed the stored site content instead.
+
+## 0.2.0-alpha.674
+
+### Patch Changes
+
+- [#901](https://github.com/rizom-ai/brains/pull/901) [`cc76890`](https://github.com/rizom-ai/brains/commit/cc768909f4bca365f6d913d54ecd70acd7a16681) Thanks [@yeehaa123](https://github.com/yeehaa123)! - EPUB exports now escape apostrophes and the book's language as XML, so a title or language holding a quote can no longer break the package's markup.
+
+## 0.2.0-alpha.673
+
+### Patch Changes
+
+- [#897](https://github.com/rizom-ai/brains/pull/897) [`8b80bb2`](https://github.com/rizom-ai/brains/commit/8b80bb2dba3f3e00cf51f4e50faf356ff4f27a7c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Connecting or dismissing an agent sighting in the Inbox no longer overwrites a card refresh that lands at the same moment; the action fails and asks to reload instead.
+
+## 0.2.0-alpha.672
+
+### Patch Changes
+
+- [#887](https://github.com/rizom-ai/brains/pull/887) [`980d848`](https://github.com/rizom-ai/brains/commit/980d848018657b5b2899d287b7ce609537e0db69) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A2A is a declarative interface. It serves the same Agent Card, agent directory and JSON-RPC endpoint, registers `agent_call`, answers network asks and Studio calls, verifies and signs peer requests, and keeps the same public-ask allowance. A brain.yaml that still sets the removed `trustedTokens` or `outboundTokens` is refused with the same instruction, now reported as an invalid `a2a` config.
+
+- [#887](https://github.com/rizom-ai/brains/pull/887) [`7628605`](https://github.com/rizom-ai/brains/commit/762860543289a760e5aaf83298f0c1b4e2f5d53f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Chat (Discord and Slack) is a declarative interface. It routes messages, approvals, cards, job progress and tool statuses as before, and keeps uploads in the runtime's shared upload store. The per-platform upload stores it kept before July 2026 are retired: chat deletes `data/discord-chat/uploads` and `data/slack-chat/uploads` at startup, and their old URLs, `/api/webhooks/chat/discord/uploads` and `/api/webhooks/chat/slack/uploads`, now answer 404.
+
+- [#887](https://github.com/rizom-ai/brains/pull/887) [`8edffc1`](https://github.com/rizom-ai/brains/commit/8edffc1484b5de1bdfa381a495d1bac3adbb1b08) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The terminal chat (`--cli`) is a declarative interface. It registers under the plugin id `cli` with its daemon `cli:cli`, answers in the same `cli` conversation as the local administrator, numbers and confirms approvals as before, and shows job progress and completions apart from replies.
+
+- [#887](https://github.com/rizom-ai/brains/pull/887) [`da7b0fe`](https://github.com/rizom-ai/brains/commit/da7b0fe7c875953d22a3ca544eb260bd73163b49) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Email is a declarative interface. It registers the same email channel, sends through Resend when it is configured (in background jobs too), listens on the IMAP mailbox as `email:email`, answers source reads for Admins, and keeps reading the IMAP cursor and source locators it stored before.
+
+- [#887](https://github.com/rizom-ai/brains/pull/887) [`056e266`](https://github.com/rizom-ai/brains/commit/056e266a2615cab356efee2ed2dfd4763795127c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party interface converted to a declarative definition can register the channels and senders its class registered, in the worker as well, answer the first-party contracts its class answered, ask other packages' contracts, keep the runtime state its class stored, and leave out a daemon its config does not call for.
+
+- [#887](https://github.com/rizom-ai/brains/pull/887) [`2c3f156`](https://github.com/rizom-ai/brains/commit/2c3f15690e6a2d5324a3579a996fce8d649f23f6) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party chat interface converted to a declarative definition writes the runtime's shared upload store, can retire an upload directory nothing reads any more, gathers answers, reads the brain's spaces and site URLs, records shared-space conversations, and renders, edits and routes job progress and tool statuses as its class did. The runtime's upload registry can delete a retired namespace's uploads directory and nothing beside it.
+
+- [#887](https://github.com/rizom-ai/brains/pull/887) [`426cbdd`](https://github.com/rizom-ai/brains/commit/426cbdd040a18111351b0fe95ba61893bfa7aa92) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party interface converted to a declarative definition can run work once the brain is ready, read the brain's character, anchor profile, profile kind, public skills and public tools, and read entities at the scope each call names, as its class did.
+
+- [#887](https://github.com/rizom-ai/brains/pull/887) [`f6ff867`](https://github.com/rizom-ai/brains/commit/f6ff867ed1d0dae359ee05c40fcde303ef0a2ec7) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party interface converted to a declarative definition can serve the HTTP routes its class served as written, register the tools its class registered under their names, build the protocol-only registration the eval harness uses, and read the brain's deployment, plugins, auth backend, MCP service and permission levels, advertise its endpoint and way in, and hear a typed channel.
+
+- [#887](https://github.com/rizom-ai/brains/pull/887) [`d3dea47`](https://github.com/rizom-ai/brains/commit/d3dea47c620f133db2f958221364b831b7ced54f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party interface converted to a declarative definition can keep the plugin id its class had, as converted entity and service packages already do, so its daemons and the names derived from its id stay the same. A package of several message interfaces keeps none.
+
+- [#887](https://github.com/rizom-ai/brains/pull/887) [`4c2d7db`](https://github.com/rizom-ai/brains/commit/4c2d7db4b4d73e98181de75c0e2597457ec4e5d3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party interface converted to a declarative definition reaches the brain's agent, its conversations and its anchor check through an internal runtime, keeps the daemon its class registered, and can run the message coordination its class inherited, sending job progress and completions through a transport it declares. The public interface contract is unchanged.
+
+- [#887](https://github.com/rizom-ai/brains/pull/887) [`d2486c4`](https://github.com/rizom-ai/brains/commit/d2486c4f6ccb6ade6f197a760975aa0ace90d11c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party interface converted to a declarative definition can read whether guest turns can run, the brain's app info, theme and preview URL, the route a role names, an Inbox source and a job's status, read, list, rename and delete conversations, report an operational health check, and compose a Studio workspace as its class did. Services and interfaces share one first-party Studio binding.
+
+- [#887](https://github.com/rizom-ai/brains/pull/887) [`c4eb83d`](https://github.com/rizom-ai/brains/commit/c4eb83d74bc412241ae32b03cae56d9f6a8bb1ce) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain definition's interface entry builds its plugins with a factory, as a capability entry does, so an interface declared as a package definition composes beside the remaining interface classes. The internal `InterfaceConstructor` type is gone.
+
+- [#887](https://github.com/rizom-ai/brains/pull/887) [`73b6653`](https://github.com/rizom-ai/brains/commit/73b6653a7d35b56ee64fb2bcd8578f0f5b6b1546) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain.yaml config that a first-party package converted to a declarative definition refuses is reported under the plugin id its class had, the key the brain.yaml names (`Invalid plugin config for email at imap.port`), as before the conversion, instead of under its package-scoped name. This also corrects the wording for the packages converted earlier in this release line (the schema-only entities, small services, publishing entities and auth-dependent services), which reported their package-scoped name.
+
+- [#887](https://github.com/rizom-ai/brains/pull/887) [`439c65c`](https://github.com/rizom-ai/brains/commit/439c65c8e58112d1f0a14c5164a9600e7ae734f8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - MCP is a declarative interface. It registers the same chat and confirm tools, serves `/status` and `/mcp` on the shared host over HTTP or the process's own stdio, advertises the same endpoint and way in, resolves caller permissions as before, and builds the same protocol-only registration for `--mcp-basic` evals.
+
+- [#895](https://github.com/rizom-ai/brains/pull/895) [`c180a5b`](https://github.com/rizom-ai/brains/commit/c180a5b0cef2c8a8fc7ab77af889fabaa536a569) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A quiz result keeps its quiz's title, so after a directory-sync import or restore it is still listed under that title instead of the quiz's id.
+
+- [#887](https://github.com/rizom-ai/brains/pull/887) [`2d06950`](https://github.com/rizom-ai/brains/commit/2d06950c78f2af990cd1fdba7465901e6570f3f1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Scheduled maintenance lives in the scheduler package. The guest-retention and web-chat guest-maintenance cycles run, report health and stop exactly as before.
+
+- [#896](https://github.com/rizom-ai/brains/pull/896) [`10f27e8`](https://github.com/rizom-ai/brains/commit/10f27e82120ee5a69f903214c5dac568c85e1816) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Confirming `agent_connect` or `agent_set_trust_level` over MCP works: the confirm call no longer answers "No pending … confirmation found". A tool called over the plugin tool bus, as MCP calls it, is now the instance the plugin registered, so a confirmation it handed out is still pending when its confirm call arrives; before, each call built the plugin's tools afresh.
+
+- [#887](https://github.com/rizom-ai/brains/pull/887) [`4364e83`](https://github.com/rizom-ai/brains/commit/4364e8343764d3756625aeee92e81ea4f05ec0bf) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Web chat is a declarative interface. The Ask page, chat API, guest chat, uploads, streamed replies, job progress and tool statuses, the guest monitor in Studio and the guest-maintenance cycle work as before.
+
+  Web chat's `guest` setting stays unset when a brain leaves it out: unset still means guest chat is off with the owner's switch available, as before, and is now told apart from `false` in the parsed config rather than from the raw input. The canonical route manifests now list web chat's six guest API routes, which a running brain already served once web chat registered.
+
+## 0.2.0-alpha.671
+
+### Patch Changes
+
+- [#891](https://github.com/rizom-ai/brains/pull/891) [`c4dd7d8`](https://github.com/rizom-ai/brains/commit/c4dd7d8142917fda15b3174a5c5ef98afe42e411) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Starting a playbook or moving one to its next step lists only the other runs of that conversation, as `status` already did. Before, it listed every playbook run in the brain, including other people's conversations.
+
+## 0.2.0-alpha.670
+
+### Patch Changes
+
+- [#886](https://github.com/rizom-ai/brains/pull/886) [`6c32238`](https://github.com/rizom-ai/brains/commit/6c322386ff6612a5103b842cb59a2fb269a475af) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A question asked in one language now finds writing saved in another. Matches across languages score lower, so a Dutch question about English posts could clear the relevance threshold only on a loosely related topic and report that nothing was written. Search now also runs with the question translated into the language the saved content is in.
+
+- [#857](https://github.com/rizom-ai/brains/pull/857) [`b48235b`](https://github.com/rizom-ai/brains/commit/b48235b1589bfcfe46398086b35a678ae0ac7863) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Public forms on a brain's site now run on one engine, and their submissions become the brain's own records. The contact form runs on it unchanged in its paths, copy and `?topic=` prefill, with two changes: contact requests are kept until the owner deletes them (the one-day expiry, the record and byte caps and the daily deletion are gone, and the form says a note is kept until it has been dealt with), and the owner's alert carries the request, each field under its label, with Reply-To the sender. Requests stored before keep working. The notifications contract and the email transport gain an optional `replyTo`.
+
+  A brain with a site can define forms in its content: a `form` entity, in the site bundle, holds a definition with steps of text, email, long-text, single-choice and multiple-choice fields, optional scored dimensions, its own limits and alert switch, and translations served at `/<lang>/<path>`. The package whose records a form produces serves it: contact for `contact-request`, and the new `quiz` capability (`add: [quiz]`) for `quiz-result`, a restricted record of each quiz taken that keeps the answers and results as the taker saw them, filed under its quiz, and an Inbox to-do only when the taker left an email. A multi-step form works without JavaScript and shows one step at a time with it; a scored form's thanks page shows its results through an opaque receipt.
+
+  Web routes may match by claim, per request, after exact and prefix routes; the site builder asks plugins for the pages they add to each build; and the site atlas finds the contact form by a new `contact-form` route role.
+
+## 0.2.0-alpha.669
+
+### Patch Changes
+
+- [#882](https://github.com/rizom-ai/brains/pull/882) [`c945bbe`](https://github.com/rizom-ai/brains/commit/c945bbe7d5b3295bab4739ce0fe9d89f1b6d560d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Admin is a declarative service. It composes the same Administration workspace, with its People, Invitations, Peers and Audit tabs, aliases and badge, once every plugin has registered, and shows the same expiring-invitations widget, both read from the brain's auth backend. The canonical brain composes it under its class plugin id, `admin`.
+
+- [#882](https://github.com/rizom-ai/brains/pull/882) [`627e737`](https://github.com/rizom-ai/brains/commit/627e7374b002c79b611294026cd81e12a1b10bb1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party service's tool can keep the bare name its class registered it under, such as `playbook_manage` or `inbox_list`, rather than one prefixed with the service's id, so agents, evals and the brain's own turn handling keep calling it by that name. The public `defineTool` still prefixes every tool.
+
+- [#882](https://github.com/rizom-ai/brains/pull/882) [`0e9c371`](https://github.com/rizom-ai/brains/commit/0e9c37109a1f724e8d9d2d25f991984e3f9adfb7) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Playbooks are a declarative service that owns the playbook type. The `playbooks` capability installs both plugins it always had, `playbook` and `playbooks`; the separate `playbook` capability is folded into it, and a brain.yaml that still adds or removes `playbook` is warned about and otherwise ignored. A playbook is stored, updated and exported byte for byte as before, including the defaults it states for an unstated status, audience and completion mode, and onboarding's bundled playbooks seed as before. Stored runs, `playbook_manage`, the agent's context and actions, lifecycle starters and the `playbooks:goalCheck` eval are unchanged; a failed `playbook_manage` call keeps its message and now also carries its code.
+
+- [#882](https://github.com/rizom-ai/brains/pull/882) [`8410307`](https://github.com/rizom-ai/brains/commit/84103072596c3110bdea2b0ae9f68151385bc1b5) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party service reads the auth backend the brain bound through its internal runtime, when it asks, as its class read `context.auth.get()`; a brain without auth-service has none.
+
+- [#882](https://github.com/rizom-ai/brains/pull/882) [`a38fce9`](https://github.com/rizom-ai/brains/commit/a38fce9f7caf84cb066ea69a89ac339e9f942b03) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party service converted from a class keeps reading and writing the runtime state its class stored, under the namespace the class named, through its internal runtime, so the playbook runs stored before the conversion are the ones it reads after.
+
+- [#882](https://github.com/rizom-ai/brains/pull/882) [`b9e7e0e`](https://github.com/rizom-ai/brains/commit/b9e7e0e995136f085ac83777e353a890c3092a25) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party service converted from a class registers the eval handlers its class registered, under its plugin id, through its internal runtime, so the plugin evals that name them, such as `playbooks:goalCheck`, keep running them. A worker registers none.
+
+- [#882](https://github.com/rizom-ai/brains/pull/882) [`748d9ae`](https://github.com/rizom-ai/brains/commit/748d9aefc48b905359f04fcb02ff68c135452c94) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party service reaches its internal runtime from its tools, Dashboard widgets and Studio workspaces as well as from its subscriptions, so a service converted from a class can read what its class read while building what it serves.
+
+- [#882](https://github.com/rizom-ai/brains/pull/882) [`5ff8718`](https://github.com/rizom-ai/brains/commit/5ff8718130828bb97f269dc368e94e6b0336b68a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party service answers a first-party contract that every owner answers and the asker gathers, such as `agent:context:request`, through its internal runtime, beside the other packages that answer it, as its class did.
+
+- [#882](https://github.com/rizom-ai/brains/pull/882) [`7ab4195`](https://github.com/rizom-ai/brains/commit/7ab419520b7e819e74560c558e68f790eef562c8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party service reads the Inbox through its internal runtime, as its class did: the sources other plugins registered and the follow-ups their destinations resolve for an item, without registering any.
+
+- [#882](https://github.com/rizom-ai/brains/pull/882) [`0d3a9d1`](https://github.com/rizom-ai/brains/commit/0d3a9d164bdafb297697f9562d536cd30a298d71) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party service asks the brain's judge for a bounded verdict and searches the brain at the scope each call names through its internal runtime, as its class did, so a playbook's goal check keeps judging a run against the whole brain.
+
+- [#882](https://github.com/rizom-ai/brains/pull/882) [`712c6f0`](https://github.com/rizom-ai/brains/commit/712c6f0d1eb6bc03ca1151393d8a03c5b74639f1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party service's listener is handed the sender the bus stamped on what it hears, as its class's subscriber was, so a playbook run records a reply as evidence only when the conversation service announced it.
+
+- [#882](https://github.com/rizom-ai/brains/pull/882) [`944a2e9`](https://github.com/rizom-ai/brains/commit/944a2e987f3d8809eff501e1c118f0bf4371ec1a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party service points people at what it serves through its internal runtime, as its class did: a recurring check under the plugin's id in every process, a way into the brain that a worker never offers, the URL Studio serves one of its workspaces at, the brain's site URL, and the route another plugin mounts for a well-known role.
+
+- [#882](https://github.com/rizom-ai/brains/pull/882) [`e7f818a`](https://github.com/rizom-ai/brains/commit/e7f818ae8ccedac4e1c77a6303512061a57f2ddb) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party service composes one Studio workspace from several declared ones through its internal runtime, as its class did: each is built under the plugin's id as a source the composed workspace loads, and the composed workspace registers with Studio once every plugin has registered, never in a worker and not without a Studio.
+
+- [#882](https://github.com/rizom-ai/brains/pull/882) [`1fa9643`](https://github.com/rizom-ai/brains/commit/1fa96431533689aaece338f942227f408cbb4eb9) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party service's tool reads the running call's conversation and its caller's permission level through its internal runtime, as its class's handler read them from the call, so a playbook run stays with the conversation that started it and the Inbox tool still refuses a caller below admin before reading any source.
+
+- [#882](https://github.com/rizom-ai/brains/pull/882) [`3f2d69c`](https://github.com/rizom-ai/brains/commit/3f2d69c7fb0fd60c37929e4a86459d975375526b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The unified inbox is a declarative service. It registers the same `inbox_list` tool, Inbox workspace, Dashboard widget, daily digest and Inbox way in, under its class plugin id, `unified-inbox`. A failed `inbox_list` call keeps its message and now also carries its code (`permission_denied`, `invalid_input` or `handler_failed`). The workspace and widget now register once every plugin has registered rather than once the brain is ready; the way in still appears once the brain is ready, pointing at the workspace's URL.
+
+- [#882](https://github.com/rizom-ai/brains/pull/882) [`bef2b69`](https://github.com/rizom-ai/brains/commit/bef2b6998b003700d0009d29b03878b004dbd010) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain.yaml `add` or `remove` entry that names no capability or interface of the brain is still ignored, so a brain that names a retired capability keeps booting, but the brain now logs a warning naming the entry and the capabilities and interfaces it knows, so a typo or a capability a release folded away no longer goes unnoticed.
+
+## 0.2.0-alpha.668
+
+### Patch Changes
+
+- [#880](https://github.com/rizom-ai/brains/pull/880) [`2f28b39`](https://github.com/rizom-ai/brains/commit/2f28b39069b19d4f4402dd0a89f8ee8654e371b9) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party generation can carry a step that runs after it. Once the record is written, the step is given the id written and the title it was written with; when the generation fails, it is given the reason. Either way it gets the generation's input, the package's jobs and its retry scope, as an entity plugin class's generation handler queued its follow-up work.
+
+- [#880](https://github.com/rizom-ai/brains/pull/880) [`a693fbb`](https://github.com/rizom-ai/brains/commit/a693fbb93fabb45ec81c9eac2d0999c7d58f5da5) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The blog is a declarative entity package, composed under its plugin id `blog`. Its templates, `blog:entities` and `blog:rss` data sources, `post:generation` job, evals, printable and social-card attachments, publish and social-card registrations and AT Protocol records are unchanged. A post reads back as its body, with its frontmatter as its metadata, and is stored, imported, exported and published byte for byte as before.
+
+  - **Feed:** `feed.xml` is now written through the declared feed and is byte-identical to before. If the feed cannot be written, the build reports "post feed generation failed" instead of "RSS feed generation failed".
+  - **From the writer's text:** a post written from the writer's text still gets its placeholder and is filled by `post:generation`, queued for the caller who asked. The job now carries the caller's authority; a job queued in the old shape still runs.
+  - **Generation reads:** a generation counts a post's place in its series, and reads the entries it is written from, at the scope the run reads at.
+  - **Newsletter email:** a newsletter sent when a post is published carries the post's body under its title. Before, subscribers also received the post's frontmatter, rendered as a rule and a heading.
+  - **Newsletter from posts:** a newsletter generated from posts summarizes each post from its excerpt, which a post's metadata now carries. Before, it took the first 500 characters of the stored document.
+
+- [#880](https://github.com/rizom-ai/brains/pull/880) [`9f41c3f`](https://github.com/rizom-ai/brains/commit/9f41c3f3a74c0d090d136a8284b8d065499cd437) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `blog:entities` no longer answers a `latest` query or a `metadata.seriesName` query: nothing sends either. It still serves paged post lists, and a post by its slug with its neighbors and the other posts in its series. The series page reads its posts through the series package.
+
+- [#880](https://github.com/rizom-ai/brains/pull/880) [`d21b5aa`](https://github.com/rizom-ai/brains/commit/d21b5aafa167f4629e981854d3d576bdbfb63cdb) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An entity package's `configure` can now bind an entity's `publish` provider, `projectionRules`, `jobs` and `generation` from the package's config, as it binds `create` and `evals`. For example, a provider or a job can read an API token. A binding that names a slot `configure` does not bind is refused when the package is instantiated; before, it was silently ignored.
+
+- [#880](https://github.com/rizom-ai/brains/pull/880) [`a93eeae`](https://github.com/rizom-ai/brains/commit/a93eeae4702f2abb9ae0250d395665211f9fe5af) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The content pipeline reads a published record's cover image, attachments, source and asset fields whichever way the record was read: from the frontmatter of a stored document, or from the metadata of a declared type, which reads back as its body. Before this, a declared record went out without its cover image, and its social card was rendered again on every publish even when it had one.
+
+- [#880](https://github.com/rizom-ai/brains/pull/880) [`7f230f0`](https://github.com/rizom-ai/brains/commit/7f230f0e28431bfdae7f126155dcdb73831375d6) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party contract job can generate through the templates its type declares, as other declared jobs and the entity plugin classes' job handlers do. Before, it was refused.
+
+- [#880](https://github.com/rizom-ai/brains/pull/880) [`0c876b3`](https://github.com/rizom-ai/brains/commit/0c876b32a848645daa50b3f23df544e427e5b327) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party entity type that declares no generation can answer its generation job name with a contract job, so jobs queued under that name by its entity plugin class still run. A plain job of that name, or a contract job beside a declared generation, is still refused.
+
+- [#880](https://github.com/rizom-ai/brains/pull/880) [`3addfc4`](https://github.com/rizom-ai/brains/commit/3addfc40845d60c09761ab9e43c74e66654580ae) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party create route and its check can read who asked: the interface, the signed-in user and the channel, when there is one. The entity plugin classes' interceptors read the same from their execution context.
+
+- [#880](https://github.com/rizom-ai/brains/pull/880) [`c330741`](https://github.com/rizom-ai/brains/commit/c330741bdd21d031febdaad4cb254ddb8a2abbf7) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The decks are a declarative entity package, composed under their plugin id `decks`, with the same templates, data source, `deck:generation` job, attachments, publish registration and AT Protocol records. A deck reads back as its slides, its frontmatter its metadata, and is stored, imported and exported byte for byte as before. Two readers move with it: a site reading a deck takes its frontmatter from its metadata, and a social post written from a deck or a post now names the source's title on its own line above the source's body, in place of the source's raw frontmatter.
+
+- [#880](https://github.com/rizom-ai/brains/pull/880) [`dd2e00b`](https://github.com/rizom-ai/brains/commit/dd2e00b5b76879bf1427377fca4066d684cdec14) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A deck imported without a slug is written, on its next update, with the slug in the place a stated slug goes, as the deck adapter wrote it. Before this, the declared deck kept the resolved slug last.
+
+- [#880](https://github.com/rizom-ai/brains/pull/880) [`1be03d9`](https://github.com/rizom-ai/brains/commit/1be03d98da0a4c52babdd42a8afe256a00ae51b7) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A declared entity type handed a whole document, as an import or an editor hands one, writes its frontmatter in the type's own order, as an entity plugin class's adapter did, and keeps the frontmatter the type does not write after it, instead of keeping the document's order.
+
+- [#880](https://github.com/rizom-ai/brains/pull/880) [`677bf53`](https://github.com/rizom-ai/brains/commit/677bf53efbc089731165177bafb2c054ead10099) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party entity's generation can ask to land under the next free id when the record it generates already has its id, as the entity plugin classes' generations did. It is internal to the brain's own packages; the public entity contract does not change.
+
+- [#880](https://github.com/rizom-ai/brains/pull/880) [`177b330`](https://github.com/rizom-ai/brains/commit/177b330e7c635c6e2f0caabac4c9f3c1303f4480) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A declared entity type's create route can delegate to the type's own generation by naming `generation`: the runtime queues it as the type's `{type}:generation` job for the caller who asked, filling the placeholder an allocation writes or, with nothing allocated, writing a new record. A type can no longer declare a job named `generation`.
+
+- [#880](https://github.com/rizom-ai/brains/pull/880) [`2dea52c`](https://github.com/rizom-ai/brains/commit/2dea52ca20146dbe00af33b9141ec69fdb7d5c9b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Directory sync exports each entity as the entity store holds it, so a declared entity type's file keeps the frontmatter the type does not write, as it was imported.
+
+- [#880](https://github.com/rizom-ai/brains/pull/880) [`1578e54`](https://github.com/rizom-ai/brains/commit/1578e54443e2a04d6018cd344930f07898082497) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Directory sync imports a file whole, as an import through the entity service does, so a declared entity type keeps the frontmatter it does not write, such as a seed's `checksum`, in the stored record and the exported file.
+
+- [#880](https://github.com/rizom-ai/brains/pull/880) [`57a64d7`](https://github.com/rizom-ai/brains/commit/57a64d7ea89906aa1f7cedefad99b7c1b927cd49) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party entity type that keeps each file's own frontmatter order also keeps the record dates and ids a hand-written file states, where the file states them, as an entity plugin class's adapter kept them, so directory sync no longer rewrites such a file to drop its `created` and `updated` lines.
+
+- [#880](https://github.com/rizom-ai/brains/pull/880) [`179ae99`](https://github.com/rizom-ai/brains/commit/179ae990feed4878f9e45cbb7e1750c1550fae76) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party entity type can give its body a template, which the Obsidian vault uses as the scaffold for a new record, as an entity plugin class's body formatter gave one.
+
+- [#880](https://github.com/rizom-ai/brains/pull/880) [`a3b27ed`](https://github.com/rizom-ai/brains/commit/a3b27ed3b381e1d4e5e39c59b7e7571c06590e85) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party entity type can answer a first-party bus contract under the channel it already has, as its entity plugin class answered it, reading and writing its own type as the package. It is internal to the brain's own packages; the public entity contract does not change.
+
+- [#880](https://github.com/rizom-ai/brains/pull/880) [`6fc2abc`](https://github.com/rizom-ai/brains/commit/6fc2abc31d0d557e301662480a4a939f840f94b7) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party entity type whose stored document states more than its metadata did, such as a slug resolved from the title, now stores its metadata as that document states it. Later writes then read what the file says, as the entity plugin classes did.
+
+- [#880](https://github.com/rizom-ai/brains/pull/880) [`0765c12`](https://github.com/rizom-ai/brains/commit/0765c12b985549df3ed817373414225b0311530e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party entity definition's own declared jobs and generations reach the internal entity runtime too: the package's logger, the anchor's profile, one structured AI answer, nearest records, the package's own types, and read-only reads of every type at the run's scope, its requester's or the package's when the package queued it. Create routes and evals reach the logger and the profile as well. The public entity contract and entries do not change.
+
+- [#880](https://github.com/rizom-ai/brains/pull/880) [`6c34672`](https://github.com/rizom-ai/brains/commit/6c34672681e163bcd723b6e021a40dae5afb4607) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party entity definition's create routes, create checks, declared jobs, generations and evals can generate through a template their type declares, named locally and in the brain's voice when asked, as the entity plugin classes generated from their interceptors and job handlers. It is internal to the brain's own packages; the public entity contract does not change.
+
+- [#880](https://github.com/rizom-ai/brains/pull/880) [`cbf6598`](https://github.com/rizom-ai/brains/commit/cbf659825f575f276aeccdccfd7473dd9a3e9343) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party entity type's eval can run the type's own generation in process, as the package, writing its record to the store and answering the job's result and progress, as an entity plugin class's eval ran its generation handler. The social media `create` eval keeps checking that a generated post is persisted.
+
+- [#880](https://github.com/rizom-ai/brains/pull/880) [`3be0acb`](https://github.com/rizom-ai/brains/commit/3be0acbfd3259d5234f54035c486c0c96dd70a74) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A declared type's feed now writes the feed the blog has always written, byte for byte:
+
+  - The channel links the site URL as configured, and the feed's self link is that URL, a slash and the path.
+  - The document ends at its closing tag.
+  - No copyright line is written.
+  - When the site config gives no title or description, the channel takes the type's own (`title`, `description`), else "Feed" and "Latest updates".
+  - `toItem` is told which build it serves (`{ environment }`), so a production feed can leave out what is not ready, such as a published post without a date.
+
+  `routePrefix` is gone from `EntityFeedDeclaration`; a declaration that still passes it no longer typechecks.
+
+- [#880](https://github.com/rizom-ai/brains/pull/880) [`d27ac3a`](https://github.com/rizom-ai/brains/commit/d27ac3a8318fa72f86441de1935eb751eaa4afb9) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A declared entity's generation still runs a job queued in its entity plugin class's raw input shape, such as one pending or retrying at an upgrade, as the package; queued data that names a requester is still held to its envelope.
+
+- [#880](https://github.com/rizom-ai/brains/pull/880) [`bfefbe5`](https://github.com/rizom-ai/brains/commit/bfefbe56024945fe2890425c0f3744f07b72eb35) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The links are a declarative entity package, composed under their plugin id `link`. Their templates, `link:entities` data source, `link:capture` and `link:generation` jobs, eval and AT Protocol records are unchanged. A link reads back as its summary, with its frontmatter as its metadata, and is stored, imported and exported byte for byte as before; a hand-written link file keeps its own frontmatter order.
+
+  - **Capture:** a link is captured from the URL a request names, its URL alone included: a pending link first, then `link:capture`, attributed to the caller as data processing in their channel. The job's metadata now also records the interface it was requested from (`requestedByInterface`).
+  - **Full documents:** a full link document given as content that validates is saved as written, under its URL's slug. The link plugin class meant to save it that way, but on the brain's store its save never validated and fell back to a capture of the document's URL. A document that does not validate is still captured from its URL, as before, and so is one whose id is taken.
+  - **Visibility mismatch:** a link that exists at another visibility than asked is answered with a failed create, as before.
+
+- [#880](https://github.com/rizom-ai/brains/pull/880) [`4418d19`](https://github.com/rizom-ai/brains/commit/4418d1953667e56c263de25410108acd096b5101) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party entity type's publish provider can be built with the plugin's logger when it is handed to the publish pipeline, as an entity plugin class built its client with a child of its own logger, so a provider bound from the package's config logs where the plugin logs.
+
+- [#880](https://github.com/rizom-ai/brains/pull/880) [`c40ded5`](https://github.com/rizom-ai/brains/commit/c40ded58f4623ce2d97ff5440c18f1eded791c47) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The notes are a declarative entity package, composed under their plugin id `note`, with the same `note:generation` and `note:upload-import` jobs, `note:generation` template, `note:capture` answer, eval and AT Protocol records. A note reads back as its body, its frontmatter its metadata, and is stored, imported and exported byte for byte as before: a plain note stays plain, a stated title stays stated. A note's metadata may leave out its title, which it takes from the body, so Studio creates a note without one, as before.
+
+- [#880](https://github.com/rizom-ai/brains/pull/880) [`dd4d5fc`](https://github.com/rizom-ai/brains/commit/dd4d5fc23d3b5e9e49f625dedc6a7c6f784fe4df) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The Obsidian vault's fileClasses, templates and bases leave out the fields a type marks `studioWidget: "hidden"`: internal bookkeeping no one authors, which Studio's form already leaves out. These fields no longer appear in the vault:
+
+  - action-item: `conversationId`, `channelId`, `projectedBodyHash`, `projectedAssigneeHash`, `projectedDueDate`
+  - agent: `cardLastError`, `cardFailureCount`, `cardUnavailableAt`, `cardStaleAfter`
+  - decision: `conversationId`, `channelId`
+  - prompt: `slug`, `defaultHash`
+  - summary: `channelId`, `sourceHash`
+  - doc: `authoredSlug`
+  - wish: `slug`
+  - book: `continuations`
+  - email-reply-draft: `revision`, `providerDeliveryId`
+
+  The declared deck's `error` and `authoredSlug` stay out of it, as the deck plugin class's vault output had them.
+
+- [#880](https://github.com/rizom-ai/brains/pull/880) [`5822541`](https://github.com/rizom-ai/brains/commit/582254128982c274cd34a28c8309ac14881196d7) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The portfolio is a declarative entity package, composed under its plugin id `portfolio`, with the same templates, data source, `project:generation` job, eval, printable and social-card attachments, publish registration and AT Protocol records. A project reads back as its case study, its frontmatter its metadata, and is stored, imported and exported byte for byte as before; the vault still scaffolds a new project with its four sections. A prompt that names the year the project began still queues `project:generation` for the caller who asked. The job now carries the caller's authority, and a job queued in the old shape still runs.
+
+- [#880](https://github.com/rizom-ai/brains/pull/880) [`8a58048`](https://github.com/rizom-ai/brains/commit/8a58048244fef93eb289cd8519a576a5ad47fa20) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party create route that queues its job for the caller can attribute it as data processing in the caller's channel, so the job's progress reaches the conversation that asked, as the link plugin class queued its capture.
+
+- [#880](https://github.com/rizom-ai/brains/pull/880) [`4508802`](https://github.com/rizom-ai/brains/commit/4508802c3e2c30940722996f4f5cb38a5be25a56) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party create route's queued create can write its placeholder under the next free id, build its job's input from the placeholder as stored, and answer without a link, as an entity plugin's upload import did. It is internal to the brain's own packages; a queued create that asks for none of these behaves as before.
+
+- [#880](https://github.com/rizom-ai/brains/pull/880) [`b6fab58`](https://github.com/rizom-ai/brains/commit/b6fab584ee2049ff5bc3894cf2b44d798bd0729d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party create that queues a job for a record which already exists at another visibility now answers with a failed create naming both visibilities, as the entity plugin classes' interceptors did. Before, it threw. `system_create` already returned the same failure, but any other caller of the create got the thrown error.
+
+- [#880](https://github.com/rizom-ai/brains/pull/880) [`e909c5b`](https://github.com/rizom-ai/brains/commit/e909c5bd157820e41e11da01c407aa8a1eefafda) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Social posts are a declarative entity package, composed under their plugin id `social-media`. Their templates, `social-media:posts` data source, `social-post:generation` job, evals, LinkedIn publishing, the rule that drafts posts from queued blog posts and their AT Protocol records are unchanged. A post reads back as its text, with its frontmatter as its metadata, and is stored, imported and exported byte for byte as before.
+
+  - **Metadata:** a post's metadata now carries every frontmatter field, `coverImageId`, `documents`, `sourceEntityId` and `sourceEntityType` included, beside its slug and a failed publish's error.
+  - **Scheduled generation:** a scheduled social post skips a published blog post a social post was already written from. The plugin class looked for that in metadata that never carried the source, so every scheduled run could write another post from the same blog post. The run is queued as the `social-media` plugin rather than as `social-media-auto-generate`. Nothing to write from is reported as "No published post available to write a social-post from", where the class reported "No published posts available for social post generation" or "All recent posts already have social posts generated".
+  - **Drafts from blog posts:** the rule that drafts a LinkedIn post for a queued blog post writes it from the post's title and text (`Title:` line), as a declared blog post reads back as its body.
+  - **Progress:** a generation that queues its graphic no longer reports "Queueing image generation" as a step.
+
+- [#880](https://github.com/rizom-ai/brains/pull/880) [`98933b4`](https://github.com/rizom-ai/brains/commit/98933b4cbefb07b29cfe12f552a147b1005ae62f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party entity's generation can check that its title is free, and ask for another when it is taken, through the internal runtime it is handed, as the entity plugin classes' generations did. It is internal to the brain's own packages. The check now reads the taken title at the generation's own scope, its requester's or the package's, where the classes read at public scope: a title held by a record the requester can see but the public cannot is renamed, rather than its id deduplicated beside the hidden record.
+
+- [#880](https://github.com/rizom-ai/brains/pull/880) [`f1a30a2`](https://github.com/rizom-ai/brains/commit/f1a30a2dfcaf6efc53fb71e806cc4f60cca07cb6) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party entity type can decide a create from a URL alone, which is how `system_create` hands on a `source: { kind: "url" }` request. A URL that comes with content or a prompt still goes the way content or a prompt goes.
+
+- [#880](https://github.com/rizom-ai/brains/pull/880) [`f9a6d32`](https://github.com/rizom-ai/brains/commit/f9a6d325869b010e530afd310028e0855dc8c914) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party entity type whose files people write by hand can keep each file's own frontmatter order. Written values land where the file has them, a nested value it writes unchanged keeps the file's key order, and a field the file lacks follows the rest, so directory sync leaves a file it only read as it was.
+
+## 0.2.0-alpha.667
+
+### Patch Changes
+
+- [#813](https://github.com/rizom-ai/brains/pull/813) [`d726625`](https://github.com/rizom-ai/brains/commit/d72662546b43ab95f286ca2a408bc85ab677e309) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain whose plugin set changed while a projection wave was still running now starts. Before, the next boot failed with `Projection wave "…" graph fingerprint does not match the finalized graph` and the web process exited before it was ready. The unfinished wave is now superseded: its inputs go back to the pending queue and a fresh wave plans them against the new plugin set. Jobs the old wave had queued for a removed plugin's rules finish as superseded instead of failing through their retries, including a job that a worker on the new plugin set picks up before any sweep has superseded the wave: that job supersedes the wave itself. In a brain with separate web and worker processes, the projection sweep no longer logs `Cannot claim projection wave while "…" is running` when the other process claimed the next wave first; it leaves that wave to the process that claimed it.
+
+## 0.2.0-alpha.666
+
+### Patch Changes
+
+- [#862](https://github.com/rizom-ai/brains/pull/862) [`5babad2`](https://github.com/rizom-ai/brains/commit/5babad2a69d023f8661f491af27447b43efd455a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A request to read, show or verify an entity reads it from storage in that turn: `system_get` says so, as `system_search` says to search afresh, since stored content can change outside the conversation.
+
+## 0.2.0-alpha.665
+
+### Patch Changes
+
+- [#881](https://github.com/rizom-ai/brains/pull/881) [`1ccda3f`](https://github.com/rizom-ai/brains/commit/1ccda3fbcfeb28c3d4973faf2facf5748fa82362) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `system_update` now reads a grouping or other frontmatter-extension field on a declared type, such as a doc or a wish, from the type's stored document. The confirmation shows the stored value, and the update keeps every other field the document carries. Before, the confirmation showed the stored value as absent and the update dropped the document's other grouping fields.
+
+## 0.2.0-alpha.664
+
+### Patch Changes
+
+- [#879](https://github.com/rizom-ai/brains/pull/879) [`050fdd6`](https://github.com/rizom-ai/brains/commit/050fdd629ad89f0dbe57c434bf562e16786590fe) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain running in production now refuses the static MCP bearer token (`plugins.mcp.authToken` / `MCP_AUTH_TOKEN`) at boot; the token is for local development only, so connect deployed brains through OAuth with passkeys.
+
+## 0.2.0-alpha.663
+
+### Patch Changes
+
+- [#876](https://github.com/rizom-ai/brains/pull/876) [`1d5e0d8`](https://github.com/rizom-ai/brains/commit/1d5e0d8adedd21edc06f5b9e0f3bf253efe27eef) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The AT Protocol lexicon registry is a declarative service. It serves the same public `/atproto/lexicons/index.json` and `/atproto/lexicons/<nsid>.json` routes, unchanged, under the same `atproto-registry` plugin, with the same `atproto-registry_list_lexicons`, `atproto-registry_validate_lexicon` and `atproto-registry_check_contracts` tools. The tools now declare that they only read, so MCP clients see them as read-only, and validating against an unknown lexicon is refused with the `not_found` code beside its message.
+
+- [#876](https://github.com/rizom-ai/brains/pull/876) [`0562a45`](https://github.com/rizom-ai/brains/commit/0562a45a94de78609452383e8573d411ea54b760) Thanks [@yeehaa123](https://github.com/yeehaa123)! - First-party services converted from classes reach internal runtime capabilities from their subscriptions slot: answering a first-party contract under the channel it already has, in job workers too when the class did, hearing system and broadcast channels as the class subscribed to them, the package's logger, the delivery provider registered for a channel type, work run once the brain is ready or once every plugin has registered, the shape of every registered entity type, the brain's data directory, the brain's character, its anchor's profile and its domain, read-only reads of the brain's entities, and a claim on one of the shell's own identity types, whose records the claiming package alone keeps, the profile-kind catalog, a structured AI answer, and a data source, template and self-drawing Dashboard widget of its own; and a service can install data sources on the types it owns, as its entity plugin class registered them. They are internal to the brain's own packages: the public service contract and entries do not change, and a context the runtime did not build is refused.
+
+- [#876](https://github.com/rizom-ai/brains/pull/876) [`633353e`](https://github.com/rizom-ai/brains/commit/633353e215ea8ab8bd4c4e33b06c3fc3b4792bc5) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party service converted from a class keeps its tools' snake-case names, such as `atproto-registry_check_contracts`, through an internal helper. The public `defineTool` keeps its kebab-case rule.
+
+- [#876](https://github.com/rizom-ai/brains/pull/876) [`0eb9f10`](https://github.com/rizom-ai/brains/commit/0eb9f102b327a39ccf8381892a0274d953f5ba32) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The knowledge map is its own package, `@brains/knowledge-map`, installed with topics, which it draws its territories from. It renders and reads the same map: its site section template and data source are now `knowledge-map:knowledge-map` (they were `topics:knowledge-map`), and its Dashboard widget is `knowledge-map:knowledge-map` (it was `topics:topics-knowledge-map`). A site that names the old template or data source names the new one.
+
+- [#876](https://github.com/rizom-ai/brains/pull/876) [`c3fba73`](https://github.com/rizom-ai/brains/commit/c3fba73a46f1a9b371a94e71b0c4385dcf824f00) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The LinkedIn import fills the anchor profile by asking profile, its steward, instead of writing it itself. Studio shows and imports the same fields with the same outcomes, keeps what the owner wrote, and refuses a confirmation once the profile has changed; when the brain does not let LinkedIn import, the workspace says so. The import now reads LinkedIn before the profile, so a brain with no anchor profile and a refused LinkedIn token reports the token rather than the missing profile.
+
+- [#876](https://github.com/rizom-ai/brains/pull/876) [`f676da6`](https://github.com/rizom-ai/brains/commit/f676da694abb6adad69d15505deb13ce5482a4b3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Notifications is a declarative service. It answers `notifications:send` as before, in every process, under the same `notifications` plugin and config: delivering through the transport registered for the recipient's channel type, or the configured default recipient, and answering a missing recipient, a missing transport or a failed delivery as data with the same codes.
+
+- [#876](https://github.com/rizom-ai/brains/pull/876) [`bd52b54`](https://github.com/rizom-ai/brains/commit/bd52b54b39b51cc6a5678039e7188a6ceed6254c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The Obsidian vault sync is a declarative service. Once the brain is ready it renders every entity type into the vault as before, under the same `obsidian-vault` plugin and `baseFolder` config: templates and fileClasses regenerated, bases written only where missing, bases under their earlier names moved to the current ones, and a vault it cannot write logged without stopping the brain.
+
+- [#876](https://github.com/rizom-ai/brains/pull/876) [`bc711ae`](https://github.com/rizom-ai/brains/commit/bc711ae3d90051713a4cc8c058aa8b0980ee3b8f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Onboarding is a declarative service. Enabled, it plants its bundled playbooks once startup content settles, through the playbook type's steward, so a playbook with the same id is never overwritten, and registers its first web-chat starter once the brain is ready, as before, under the same `onboarding` plugin, after the playbook plugins it depends on.
+
+- [#876](https://github.com/rizom-ai/brains/pull/876) [`d2b63c9`](https://github.com/rizom-ai/brains/commit/d2b63c9ca6d3761ec36fad4326d9f4feddfb959a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The playbook type's steward plants a playbook another package bundles through `playbooks:seed`: it writes the playbook only where none with that id exists at any visibility, and answers whether it created one.
+
+- [#876](https://github.com/rizom-ai/brains/pull/876) [`fc365ad`](https://github.com/rizom-ai/brains/commit/fc365adb30f96bece27487510d2ef32ee1a874b0) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Profile is a declarative service and the steward of the brain's identity. It registers the built-in profile kinds, extends the anchor profile with the selected kind's fields and validates every anchor write, and seeds or migrates the starter identity, as before, under the same `profile` plugin and config. It now answers `@brains/profile:import-preview` and `@brains/profile:import-apply`, through which another package fills the anchor profile: what the owner wrote is kept, an import is refused as a conflict once the profile changed after its preview, and only the plugins named in profile's new `importers` setting (default `linkedin-import`) may ask.
+
+- [#876](https://github.com/rizom-ai/brains/pull/876) [`79ca417`](https://github.com/rizom-ai/brains/commit/79ca417b5c9902820bc3e3b5fa2ab343f865edaf) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party service package converted from a class keeps the plugin dependencies its class declared: it registers after them and does not start without them. Only the canonical brain's composer names them; a package that is not a service is refused.
+
+- [#876](https://github.com/rizom-ai/brains/pull/876) [`74c56ea`](https://github.com/rizom-ai/brains/commit/74c56eae81942909767ce00fa8ff65cd82cd16ce) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party service package converted from a class can keep the plugin id its class had, as a first-party entity package already can, so its template, job and channel names stay those brains and queued jobs use; a service that owns one type installs it under the type itself. Only the canonical brain's composer names it. An interface package asking for a legacy id is refused with an error that names the package, where it named none before.
+
+- [#876](https://github.com/rizom-ai/brains/pull/876) [`04f8404`](https://github.com/rizom-ai/brains/commit/04f8404b4f5f766b28d61ebdbe0677d81c7c8c63) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Site-info moved to `plugins/site-info` and is a declarative service that owns the `site-info` type. The type, its `site-info:entities` data source and the `siteInfo` defaults a brain gives under `plugins.site-info` are unchanged; its default record is still written after the initial sync, with the same bytes, and `site:metadata:get` is still answered in every process, with the site's title and description falling back to the brain or its anchor. Its frontmatter is now also its metadata, which startup re-derives for a site-info an earlier release wrote. The service half is the `site-metadata` plugin. Two things differ: a configured default the site-info schema refuses now stops the brain from starting with an error naming the package, where it was logged when the default was first written; and when a site-info record only some may see already exists, the default is skipped quietly, where it failed with a logged conflict.
+
+- [#876](https://github.com/rizom-ai/brains/pull/876) [`925349f`](https://github.com/rizom-ai/brains/commit/925349f7a905c04f19466460dd33ed1fd19510ae) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Which topic owns each source, and how many nearest sources stand for a topic, now live in `@brains/contracts`, shared by topics and the knowledge map. Topics judges duplicate topics by them as before.
+
+- [#876](https://github.com/rizom-ai/brains/pull/876) [`c95dc00`](https://github.com/rizom-ai/brains/commit/c95dc00a49b379f4ceba15d4fd96a186a108d07a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Topics answers which entity types topics are drawn from in job workers too, so a site build there measures the knowledge map against the same sources.
+
+## 0.2.0-alpha.662
+
+### Patch Changes
+
+- [#877](https://github.com/rizom-ai/brains/pull/877) [`5cbbc0f`](https://github.com/rizom-ai/brains/commit/5cbbc0f95ce10a92f3b130d8469334e30ea7dc73) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Data and scaffolds from old versions are no longer migrated. An agent file with kind `professional` or `collective` is refused like any other invalid file. A stored message that gives its actor as a bare actor id instead of an identity loses its actor, and summaries, decisions, action items and eval cases in that shape no longer parse. The static `MCP_AUTH_TOKEN` is now described as local development only. `brain init` and `brains-ops init` leave a `deploy.yml` or `.env.example` from the first init versions as it is. Chat no longer restores uploads saved under the old Discord and Slack upload kinds, and prompt copies stored under a template's short name are no longer deleted at boot.
+
+## 0.2.0-alpha.661
+
+### Minor Changes
+
+- [#841](https://github.com/rizom-ai/brains/pull/841) [`fef3596`](https://github.com/rizom-ai/brains/commit/fef3596dae7c9380bf214b97915df283197463ba) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `system_create` takes an upload's id in the source itself: `source: { kind: "upload", id, transform }`, and each file of a save of several uploads is `{ id, transform }`; the nested `upload: { kind: "upload", id }` object is removed. A `system_update` operation is named by the one field it carries: `{ fields }`, `{ content }`, `{ edits }` or `{ source }`, without a `kind`; a second field or a `kind` is rejected with a message naming what to send. A confirmed save of an upload returns its `uploadId` and `entityType` beside the entity id. Direct callers and MCP clients send the new shapes.
+
+## 0.2.0-alpha.660
+
+### Patch Changes
+
+- [#850](https://github.com/rizom-ai/brains/pull/850) [`d2ea890`](https://github.com/rizom-ai/brains/commit/d2ea890759fe54f572a9be21382987f917ac0df1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A confirmed `system_update` reads the entity back from storage after writing and shows what it now holds after the completion: the changed lines as stored, the lines an edit removed, or the fields that changed. A tool's success response can carry a `completionDetail` for what a confirmed action verified; the brain shows it beneath the completion summary.
+
+## 0.2.0-alpha.659
+
+### Patch Changes
+
+- [#867](https://github.com/rizom-ai/brains/pull/867) [`a02ac26`](https://github.com/rizom-ai/brains/commit/a02ac26f63fd471220b15a8c881096b85192bd97) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The Ask copy entity type is a declarative definition built with `defineEntity`: the same singleton `ask-content` plugin, kept out of embeddings, storing the same markdown. Its copy (title, topics and the page copy around the conversation) is now its metadata, which startup re-derives for a copy written by an earlier release; web chat and the homepage opening read it either way. An Ask copy's markdown is built with `createAskContent`, which replaces the adapter the package exported.
+
+- [#867](https://github.com/rizom-ai/brains/pull/867) [`19f22b9`](https://github.com/rizom-ai/brains/commit/19f22b9cf33a5baf4a3e8c9534d33487acd073ad) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A type declared with `defineEntity` and `binaryStorage` keeps binary content as it is: its content is stored unchanged with no frontmatter, its metadata lives beside it and is not re-derived from the content at startup, and its `markdown` codec needs only `decode`, which returns what the bytes say for an import to merge with the metadata handed beside the file. Such a type declares no `coverImage`. A codec's `decode` may return partial metadata for a binary type, and a text type's codec may leave out `encode` to write its metadata as its frontmatter.
+
+- [#867](https://github.com/rizom-ai/brains/pull/867) [`cca7d0e`](https://github.com/rizom-ai/brains/commit/cca7d0efd7800f41f91b469059910291c25ebba1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A type declared with `defineEntity` is embedded from its stored markdown, frontmatter included, as an entity plugin class's type is, rather than from the body its reads hand back. A converted type keeps the search distances its thresholds were tuned on, such as the wishlist's same-wish distance. Declared types from earlier releases, third-party ones included, were embedded from their body alone; each such record is re-embedded from its stored markdown on its next content change.
+
+- [#867](https://github.com/rizom-ai/brains/pull/867) [`4c9f681`](https://github.com/rizom-ai/brains/commit/4c9f68174eae92b5d54e22efa86d2659729f2cc4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - At startup, a brain re-derives the stored metadata of every type declared with `defineEntity` from that type's stored markdown, before startup content settles. A type converted from an entity plugin class kept its fields in its content and stored other metadata, while the declaration reads its frontmatter as metadata, so such rows would read empty or not at all. Only the metadata column is written: content, its hash and `updated` stay, so nothing is exported, re-imported or re-embedded, and a second start writes nothing. A row whose markdown does not decode is logged and left as it is. The style guide and the Ask copy are read the same way whether their record carries its frontmatter in its content or in its metadata: `fetchStyleGuide`, the voice guidance site content and the social and series projections write with, the starter character's style signals, web chat's Ask copy and the homepage opening.
+
+- [#867](https://github.com/rizom-ai/brains/pull/867) [`c6047ee`](https://github.com/rizom-ai/brains/commit/c6047ee4457ce2b264160d150414c242af2ddf04) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The docs are a declarative entity package. Docs are stored, rendered and created as before: the same `docs` plugin, `doc` type, `docs:doc-list`, `docs:doc-home-hero`, `docs:doc-home-header`, `docs:doc-home-sections` and `docs:doc-detail` templates and `docs:entities` data source with the configured hero and chrome, the same rendered pages, and the same create from a writer's text, filed after every doc, restricted ones too. A doc's file keeps the slug it states, even one that equals its title's, and gains none it does not state.
+
+- [#867](https://github.com/rizom-ai/brains/pull/867) [`20d98d5`](https://github.com/rizom-ai/brains/commit/20d98d5a3f0b96c961391e51de712418633c1d7d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Documents are a declarative entity package. They are stored and created as before: the same `document` plugin id and type, kept out of embeddings and projection sourcing, storing each PDF's data URL byte for byte with its metadata beside it; the same create routes keeping an uploaded PDF under the next free id and rendering a source attachment, reusing a document already made from the same source; and the same `document:generate` job, which stores the PDF and adds it to the target's documents, replacing references to other renders of the same source. The plugin now registers as an entity plugin rather than a service plugin. `@brains/document` exports `createDocumentEntity` in place of the document adapter.
+
+- [#854](https://github.com/rizom-ai/brains/pull/854) [`28d699b`](https://github.com/rizom-ai/brains/commit/28d699bfaef2bec32888ef65bfa2fced1aa590cc) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The AI `maxTokens` setting is removed: since the AI SDK upgrade it reached no model, because the SDK reads an output cap as `maxOutputTokens`. Text and object generation also stop passing `webSearch`, which the SDK does not read; the agent's web search, a provider option, is unchanged. No brain behaves differently.
+
+- [#867](https://github.com/rizom-ai/brains/pull/867) [`11b1e75`](https://github.com/rizom-ai/brains/commit/11b1e75cee67c12a1cf7c3b42cd00386eaade489) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A job declared with `defineEntityJob({ input, handle })` writes the records of the type that declares it: its `handle` is given an `EntityJobHandleContext`, whose `entities` adds a service slot's `OwnedEntityWriter` (`create`, and `update` and `delete` of a record as it was read) to the job's reads. It writes as the job reads: as its requester, held to the type's action policy and the visibility they may write, or as the package when the package queued the job. A write to any other type is refused. A generation's context still reads only.
+
+- [#867](https://github.com/rizom-ai/brains/pull/867) [`10e4486`](https://github.com/rizom-ai/brains/commit/10e44860d37414d0c591b28044c2ab979db9e143) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An entity package can take settings. `defineEntityPackage({ config, configure })` declares them as an object schema, and `use()`, a bundle's config and a brain's config give their values, checked by that schema. `configure({ config })` runs once each time the package is instantiated and binds what reads them: data sources that join the package's static ones under the same checks, and an entity's `create` routing or `evals` (`EntityPackageConfiguration`, `EntitySlotBinding`). A binding for an entity outside the package, the same entity twice, or a slot the entity already declares is refused. A package without `config` takes none, as before.
+
+- [#867](https://github.com/rizom-ai/brains/pull/867) [`818b518`](https://github.com/rizom-ai/brains/commit/818b518acddc07556d1b51188f45d8c79db7e55f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - First-party entity packages can declare jobs other packages queue by contract, with the contract's input as the queued data, running as the package as their entity plugin classes' handlers did: with the image model, attachment resolution, the shared upload store, and links into a target that keep the generation-link rules and the target's visibility. Their create routes can write a pending placeholder and queue such a job, store a complete record under the next free id, or hand on the target they resolved. All of it is internal to the brain's own packages.
+
+- [#867](https://github.com/rizom-ai/brains/pull/867) [`1a03875`](https://github.com/rizom-ai/brains/commit/1a03875bb3a61116f87fcce49d790c5153dd8dfe) Thanks [@yeehaa123](https://github.com/yeehaa123)! - First-party entity packages reach internal runtime capabilities from the create route or eval context they are handed: nearest records by embedding distance at the call's visibility, a structured AI answer to a free-form prompt, reads of the package's own types at every visibility, and the entity-text helpers. They are internal to the brain's own packages: the public entity contexts and entries do not change, and a context the runtime did not build is refused.
+
+- [#867](https://github.com/rizom-ai/brains/pull/867) [`e7d52ca`](https://github.com/rizom-ai/brains/commit/e7d52cae7d04f9b8ce4c42e19837af8f299d28f0) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A first-party create route can hand a request on to the ordinary create, as an entity plugin's interceptor continued it: unchanged, or with the title and content the route completed. The brain performs it as `system_create` performs any direct create, at the caller's authority, choosing the id from the title and making it unique. First-party definitions also build their rendered templates with the internal template builder. Both are internal to the brain's own packages; a route that is not run by the brain's runtime cannot hand off.
+
+- [#867](https://github.com/rizom-ai/brains/pull/867) [`206a182`](https://github.com/rizom-ai/brains/commit/206a18254f84780d7777f218c25655ed282bd7b8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Images are a declarative entity package. They are stored, created and rendered as before: the same `image` plugin and type, kept out of embeddings and projection sourcing, storing each image's data URL byte for byte with its metadata beside it; the same create routes for a prompt, a cover, a source attachment and an upload, writing the same pending image and answering with the same link; and the same `image:image-generate`, `image:image-render-source` and `image:upload-promote` jobs, which other packages queue by contract as before and which point a target's cover or OG image at what they made. `@brains/image` exports `createImageEntity` and `imageMetadataFor` in place of the image adapter.
+
+- [#867](https://github.com/rizom-ai/brains/pull/867) [`eda04e0`](https://github.com/rizom-ai/brains/commit/eda04e06587a8a3bce7327974c350a65ed983f8f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The prompt entity type is a declarative definition built with `defineEntity`. Prompts read, store and show in Studio as before: the same frontmatter (title, target and the default's hash), the same derived slug, the same `prompt` plugin, kept out of embeddings and projection sourcing. Prompt copies still follow their defaults: materialization reads each copy as stored, so a refreshed, stamped or retitled copy keeps the authored frontmatter it carries. `system_get` answers a declared type with its stored document, as it answers every other type, so authored frontmatter the type does not own still shows.
+
+- [#867](https://github.com/rizom-ai/brains/pull/867) [`93662a5`](https://github.com/rizom-ai/brains/commit/93662a5636112d3e919de44289f1f17db15ecaa7) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The series are a declarative entity package. Series are stored, rendered and derived as before: the same `series` plugin and type, the `series:series-list`, `series:series-detail` and `series:description` templates, the `series:entities` data source counting and listing the members of every type at the build's scope, the same series projection, keeping a described series and its cover as stored, and the same `ai.rizom.brain.series` records. A series' cover is now also in its metadata, which startup re-derives for a series written by an earlier release. The `series:generation` job type is retired: series are described by the projection, and a job still queued is settled as failed with the public no_handler error.
+
+- [#867](https://github.com/rizom-ai/brains/pull/867) [`4f2d6e6`](https://github.com/rizom-ai/brains/commit/4f2d6e625f3b1f0b78e1424e7bccc7277baccbe6) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A site build prepares the cover and OG images a type declared with `defineEntity` names in its frontmatter, as it prepares a class type's: the build's image scan reads each record as stored rather than the body a declared type's reads hand back, so such a cover renders as the build's optimized image rather than falling back to its data URL.
+
+- [#867](https://github.com/rizom-ai/brains/pull/867) [`463d6df`](https://github.com/rizom-ai/brains/commit/463d6df46c5108f8d16e4456f0daae7f9ad880f9) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The style guide entity type is a declarative definition built with `defineEntity`. It is the same singleton `style-guide` plugin, kept out of embeddings, storing the same markdown. Its structured guidance (name, messaging, voice, visual) is now its metadata, which startup re-derives for a guide written by an earlier release. The neutral default guide is planted once startup content has settled: after a successful initial sync, as before, and also at boot when the brain has no initial sync pending, never after a failed one, where the class planted it on any sync completion. Until a guide exists, `fetchStyleGuide` answers the default guide, as before. A style guide's markdown is built with `createStyleGuideContent`, which replaces the adapter the package exported.
+
+- [#867](https://github.com/rizom-ai/brains/pull/867) [`8cff31b`](https://github.com/rizom-ai/brains/commit/8cff31bd90ccbe057afc937d710fe613f343dc67) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The wishlist is a declarative entity package. Wishes are stored, deduplicated and shown as before: the same `wishlist` plugin and `wish` type, the same frontmatter, the same create route for every shape a wish arrives in (a wish asked for again within `sameWishDistance` and confirmed by the same-wish check raises its count), the same `sameWish` eval, the same top-wishes Dashboard widget and agent instructions. `sameWishDistance` is still set through the wishlist's config. A wish's `declinedReason` is now part of its metadata, so Studio and readers see it there too.
+
+  The `wish:create` job type is retired: nothing has enqueued it since wishes moved to the create route. A `wish:create` job still queued when the brain starts is settled as failed with the public `no_handler` error rather than left waiting.
+
+## 0.2.0-alpha.658
+
+### Patch Changes
+
+- [#871](https://github.com/rizom-ai/brains/pull/871) [`20a1e64`](https://github.com/rizom-ai/brains/commit/20a1e6414d3c1747a736a1b2860690d14aacd658) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The topics plugin no longer has the deprecated `includeEntityTypes`, `sourceWeights`, `mintableEntityTypes` and `mergeSimilarityThreshold` config fields. Topics are drawn from every projection source not named in `excludeEntityTypes`, each weighted and given mint authority by its source role (`sourceRolePolicies`, `sourceRoleOverrides`), and automatic merging uses `semanticMergeDistance`. A brain config that still sets one of the four fields boots, and the field has no effect.
+
+## 0.2.0-alpha.657
+
+### Patch Changes
+
+- [#870](https://github.com/rizom-ai/brains/pull/870) [`29e5336`](https://github.com/rizom-ai/brains/commit/29e53365c5c0a36ba5d41f3dee7222e2f4124572) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Publish-asset preflight queues image renders through the image job contract, so their data is validated when they are queued. Publish-asset definitions no longer take a `jobType` override or a `"document"` media type, which never generated anything.
+
+## 0.2.0-alpha.656
+
+### Patch Changes
+
+- [#869](https://github.com/rizom-ai/brains/pull/869) [`0540c35`](https://github.com/rizom-ai/brains/commit/0540c3531e4c7f44da74dbebc3398210f07c3fbc) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The Unified Inbox and Dashboard no longer register their aggregates as shared data sources. Nothing read them through the registry, and the Inbox aggregate ignored who was asking, so any template or package that fetched `unified-inbox:inbox` could have received admin inbox items.
+
+## 0.2.0-alpha.655
+
+### Patch Changes
+
+- [#868](https://github.com/rizom-ai/brains/pull/868) [`9c95dba`](https://github.com/rizom-ai/brains/commit/9c95dbaf91c9a625c51cab534be8522c0c44bca7) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A malformed broadcast event is now refused and logged instead of being read with its missing fields as undefined. Entity changes, embeddings, publish results, job progress, conversation messages, tool activity, site metadata updates and the startup import's completion each have one declared payload, which every plugin following them checks. A publish event that does not name its entity no longer marks a queued post published or failed, the newsletter no longer looks up an undefined post, and an invalid site metadata update no longer clears the contact form's theme. Studio's activity feed now shows a job whose message runs past 500 characters, with the message cut short, where it used to leave the job out.
+
+## 0.2.0-alpha.654
+
+### Patch Changes
+
+- [#865](https://github.com/rizom-ai/brains/pull/865) [`01a6ab9`](https://github.com/rizom-ai/brains/commit/01a6ab983194bdb9aad9991ff97c6a52eba49eff) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `agent_connect` now refuses an Agent Card whose endpoint is on a different host than the one you connected, the same rule `agent_call` applies at call time. Connecting `https://a.example` when its card names `https://b.example/a2a` fails with an error naming both hosts and saves nothing, so it no longer approves and overwrites `b.example` or republishes it in `/.well-known/agent-directory.json`. An `http://` source is refused before confirmation, and an agent is always saved under the host its card was fetched from. `agent_call`, `agent_connect`, `agent_scan_directories` and agent creation from a domain now share one card fetch: HTTPS only, the endpoint on the same host, and a 30 s limit on the response and body together, so a peer that never answers no longer stalls a call, a connect, a create job, or the daily directory scan, whose directory reads get the same limit. Sightings whose card names another host are counted unverified and not saved.
+
+  `agent_call` reads saved agents at the caller's access instead of at any visibility. A trusted caller no longer learns the saved status of an agent saved as restricted, or calls it as a saved contact: it is treated as an unsaved domain. Studio's ask-agent list and calls carry the author's level, so a trusted author sees and asks only agents it can read, and `network_ask` asks only peers saved public, the ones it picks.
+
+  `agent_connect`, `agent_scan_directories`, ATProto brain-card discovery and `agent_set_trust_level` now see agents saved at any visibility. Connecting an agent already saved as shared or restricted used to fail with a database constraint error; now a caller who may write that visibility updates it as before, and anyone else is told only that the agent is already saved and can't be changed at their access. The directory scan counts a sighting already saved above public as already known and leaves it as saved, where it used to abort the whole scan; only peers saved public are walked, as before. A brain card announced over ATProto for an agent saved above public is skipped the same way: the agent is not rewritten, no refresh state is kept for it, and no discovery, refresh or conflict event names it, where it used to fail with the same constraint error. An admin can now set inbound trust with `agent_set_trust_level` for an agent saved at any visibility, which used to report it as not found.
+
+- [#866](https://github.com/rizom-ai/brains/pull/866) [`e051d69`](https://github.com/rizom-ai/brains/commit/e051d6916056222cd976610215cd6825f4003961) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio opens an entry of a type declared with `defineEntity` with its frontmatter, and saving it keeps the authored frontmatter the type does not own. A declared type's reads carry its body alone, so the editor showed such an entry without its fields and a save dropped keys such as a grouping's values. The editor, its collection lists, folders and grouping members, and editor assist now read a declared type's stored document. An update that hands a declared type back its body alone, as a package writing through its own entities does, keeps the stored frontmatter the type does not write; a writer that sends the whole document, as a file import does, still decides what it keeps. Types written as entity plugin classes read and write as before.
+
+## 0.2.0-alpha.653
+
+### Patch Changes
+
+- [#852](https://github.com/rizom-ai/brains/pull/852) [`66f7e59`](https://github.com/rizom-ai/brains/commit/66f7e59f4f21cb0f906bab83bcd097ad1f0cac87) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `@rizom/brain` no longer exports `BrainMode`, which no author signature names. The brain-definition fixture's canary writes every field a brain definition freezes through its own exported type, and the fixture now compiles with the other public-authoring packages.
+
+- [#852](https://github.com/rizom-ai/brains/pull/852) [`2260166`](https://github.com/rizom-ai/brains/commit/226016664a9c4d82759ce864b23a6371eb827856) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A bundled module finds its migrations in the bundle's `dist/migrations` whether it is an entry or a shared chunk below `dist`, where a chunk used to look for them in `dist/chunks/migrations`. The auth service resolves its migrations the same way as every other store.
+
+- [#852](https://github.com/rizom-ai/brains/pull/852) [`5d99cf6`](https://github.com/rizom-ai/brains/commit/5d99cf6632894eacc4667ab54a5a1da5fb5c9665) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `@rizom/brain/entities` no longer exports the alpha entity-service types `BaseEntity`, `EntityInput`, `EntityMutationResult`, `FrontmatterConfig`, `ListOptions`, `PaginateOptions`, `PaginateResult`, `PaginationInfo`, `SearchOptions` and `SearchResult`, which no declarative package uses; a definition's records are `EntityOf` the definition. Every stable entity name now has a fixture that uses it.
+
+- [#852](https://github.com/rizom-ai/brains/pull/852) [`b6a6d9e`](https://github.com/rizom-ai/brains/commit/b6a6d9e85930701eb12c7fea557253eb871f2721) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The `@rizom/brain/plugins` and `@rizom/brain/templates` subpaths are removed. No declarative package used their advanced alpha names: the agent, app-info, runtime-readiness, conversation, identity, extension-metadata, messaging and channel contracts, and the template and site-builder types. `PluginPackageDefinition` stays on the root entry. The packages written against the alpha class API that still imported `Resource`, `Tool` and `createTemplate` already stopped working when the class bases left the public entries.
+
+- [#863](https://github.com/rizom-ai/brains/pull/863) [`e207238`](https://github.com/rizom-ai/brains/commit/e2072389faf1c52df26416429e9e8ca793d25fd5) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The unauthenticated `/health/operate` endpoint and the public status tools now carry health fields only. Its `app` block holds the version, uptime and each daemon's name, plugin, status and health status with its last check time; background work stays in the readiness checks and queue and worker signals of the same response. Anonymous callers no longer see per-type entry counts, entity and embedding totals, the brain and AI model names, endpoints, interactions, or the message and details a daemon reports, which could name the admin-only preview host. A public caller of `system_status` gets the version, uptime, background work and the web surfaces it can open, without the model or totals, and a public caller of `system_job_status` gets job and batch progress without the raw batch errors. Operators still find all of it on authenticated surfaces: `system_status` as a trusted or admin caller over MCP keeps the model, entity and embedding totals, `system_job_status` keeps batch errors for trusted and admin callers, `system_analytics` reports per-type counts at the caller's access, and Studio reads app info in-process as before. The directory-sync stress harness in `@rizom/ops` now reads its note and entity counts from the runtime's database over SSH.
+
+- [#852](https://github.com/rizom-ai/brains/pull/852) [`8db0c6d`](https://github.com/rizom-ai/brains/commit/8db0c6dec369bceb061939f3633f3b9846ba483f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `@rizom/brain/testing` runs a package's own tests on the runtime itself. `startTestBrain({ plugins: [use(definition)] })` starts a brain in the test's process, on the runtime's own services and a temporary storage of its own, running the packages under the name the working directory's `package.json` gives them and holding that package to its `@rizom/brain` peer range. The brain calls a tool as `brain tool` does, as its operator, and answers in the tool's public form; it asks a contract as the brain asks, serves a `Request` through the routes its packages declare, reads every stored record through an `EntityReader`, and waits for a queued job's status by the job's definition. It reaches no AI provider and computes no embeddings, and `stop()` deletes what it stored.
+
+## 0.2.0-alpha.652
+
+### Patch Changes
+
+- [#859](https://github.com/rizom-ai/brains/pull/859) [`92b3bb7`](https://github.com/rizom-ai/brains/commit/92b3bb74eeffc14b522eb91f55e9fe9f159af195) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Every package a release publishes lands on the `latest` dist-tag, the tag third parties install. In prerelease mode changesets chose each package's tag from its registry history: `latest` while every published version was an alpha, `alpha` once any other version existed. The `0.0.0-stage` placeholder left by `@rizom/brain-ui`'s trusted-publishing bootstrap sent it to `alpha` at alpha.650 while `@rizom/brain` and `@rizom/ops` went to `latest`, so `npm install @rizom/brain-ui` got alpha.649. The publish wrapper now sets the prerelease state aside for the publish in both lanes, which leaves `latest` for every package; the thefourth site and theme, whose `latest` stayed at alpha.1 the same way, follow from their next site release.
+
+## 0.2.0-alpha.651
+
+### Patch Changes
+
+- [#858](https://github.com/rizom-ai/brains/pull/858) [`2f1d6c7`](https://github.com/rizom-ai/brains/commit/2f1d6c74de007a302062739772e015c415eb6488) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An entity package's jobs and generations now read entries with the access of the person whose request started them, as a service package's jobs already do, and a generation writes only what that person may write. Before this, they read every entry. A generation the package starts on its own, such as a scheduled one, reads the package's own types at every visibility and other types with the package's configured grant, which is public unless the brain grants more. Checks, evals and the Inbox listing, which run with no caller behind them, now read the same way instead of reading every entry. A job whose requester's account is revoked before it runs is refused, and entity jobs queued before the upgrade fail rather than run. An AT Protocol record a package declares is built from public entries only, since it is published to a public PDS. A projection's new entry takes its source's visibility unless the package sets one, and so does a generation written from a source, such as a scheduled one: a restricted entry no longer becomes a public one. A generation can set its entry's visibility in its result; one with no source writes as before.
+
+## 0.2.0-alpha.650
+
+### Patch Changes
+
+- [#856](https://github.com/rizom-ai/brains/pull/856) [`eb649b0`](https://github.com/rizom-ai/brains/commit/eb649b00d6cbb591a531c07704e5f0d648544f21) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The brain builds while a core release has the publish manifests prepared. The release prepares every core-lane publish manifest before `changeset publish` and restores them afterwards, so `@rizom/brain`'s `prepublishOnly` build ran while `@rizom/brain-ui` exported only its published entry, and the entity templates' `@rizom/brain-ui/internal` imports no longer resolved. The alpha.649 release published `@rizom/brain-ui` and `@rizom/ops` but not `@rizom/brain`, so `@rizom/brain@0.2.0-alpha.649` will never exist; this release republishes the core group. The brain's bundle now reads first-party workspace packages from the exports their source declares, whatever state their manifest is in, and the packed compatibility run builds and packs the brain with the core-lane manifests prepared, as the release does.
+
+## 0.2.0-alpha.649
+
+### Patch Changes
+
+- [#851](https://github.com/rizom-ai/brains/pull/851) [`64354f1`](https://github.com/rizom-ai/brains/commit/64354f10a28c2925bab8eecaaf471fae011d68c7) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `formatDate` formats in the UTC time zone as well as the `en-US` locale, so a site build renders the same dates wherever it runs. A date-only value such as `2026-03-14` was the day before on a machine west of UTC, and a time near midnight rolled over east of it. Deployed builds already ran in UTC and render as before.
+
+- [#851](https://github.com/rizom-ai/brains/pull/851) [`a42bab8`](https://github.com/rizom-ai/brains/commit/a42bab8d76fb7dad5821d9fb7b3fff2199bfb24a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The component library is published as `@rizom/brain-ui`, moved from the private `@brains/ui-library` workspace to `packages/ui`. It versions and releases with `@rizom/brain`. Its public entry holds the components a site or plugin view renders entities with: `Card`, `CardTitle`, `CardMetadata`, `TagsList`, `MarkdownContent` and `formatDate`, with their props and option types. It ships built JavaScript and declarations, with `react` and `react-dom` as peers and no private workspace dependency. The rest of the library stays first-party in `@rizom/brain-ui/internal`, which is not published, and every package in this repository now imports from one entry or the other. `@brains/email-workflows` and `@brains/unified-inbox` drop a dependency they never imported, and Dashboard keeps it for its tests only.
+
+- [#851](https://github.com/rizom-ai/brains/pull/851) [`3737da6`](https://github.com/rizom-ai/brains/commit/3737da657d6bb6599f543347b45aa238f017a73a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A site or plugin package that installs or bundles its own copy of `@rizom/brain-ui` now reads the brain's image renderer and head collector. `MarkdownContent` in such a package renders `entity://image/<id>` references as the site build's optimized images, where it used to leave the unresolved reference, and its `Head` reaches the page head. Every copy shares the two contexts through a versioned global key.
+
+## 0.2.0-alpha.648
+
+### Patch Changes
+
+- [#853](https://github.com/rizom-ai/brains/pull/853) [`6b72d74`](https://github.com/rizom-ai/brains/commit/6b72d740bbd34626f339d99f8c9a1d6f1ead1b2d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Operator-view list rows no longer accept the deprecated `meta` field; give a row's detail lines as `metadata: [text]`. A Studio workspace or Dashboard widget that still sends `meta` is refused with a validation error naming the field.
+
+## 0.2.0-alpha.647
+
+### Patch Changes
+
+- [#846](https://github.com/rizom-ai/brains/pull/846) [`5be493b`](https://github.com/rizom-ai/brains/commit/5be493b073fdffbfa34d0e7cbb5c56b3755d4710) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A service reads its own account settings for the current caller with `accountSettings.read()`, in its tools and routes and in every operator callback, loaders and `prepare` included: the caller's own settings, or `null` for a caller without an account or one who has none. Each field the definition marks `secret` comes back as an `AccountSettingsSecret`, whose `reveal()` returns the value and whose `toJSON()`, `toString()`, interpolation and inspection give `[secret]`, so a secret placed by accident in view data, a route answer, a tool result or a log line leaves as the marker. Writes stay with `execute`, tools and routes, and an operator callback's `settings` stays redacted.
+
+- [#846](https://github.com/rizom-ai/brains/pull/846) [`881a78d`](https://github.com/rizom-ai/brains/commit/881a78d94b08a4118f9b48adb5df7af50b275476) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An operator surface acts as its caller. Its callbacks read through an `EntityReader` (`get`, `list` with paging and sort, `count`) at the caller's visibility, in place of `OperatorEntityReader`, whose `search` had no consumer. Inside a service, every operator callback runs as the operator or viewer who called it, so a slot's `entities` captured elsewhere reads and writes as them too, never as the package. A workspace action's `execute` writes the service's own entity types through its `entities`, attributed to the operator and held to the action policy.
+
+- [#846](https://github.com/rizom-ai/brains/pull/846) [`52e956e`](https://github.com/rizom-ai/brains/commit/52e956e691d81534c8b95fcbc944ec9bc5c08f57) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An operator surface's failure reaches Studio in its public form, `{ error, code }`, with the HTTP status its code names. A workspace callback's `SdkError` keeps its code and public message, any other error is `handler_failed`, input or query state its schema refuses is `invalid_input` naming the offending paths, an undeclared action is `not_found`, a request below its permission is `permission_denied`, a stale prepared confirmation is `conflict`, and an answer outside what the surface declares is `invalid_response`. The diagnostic and its cause stay in the declaring package's log; Studio no longer shows the operator a message naming the package and surface, and a callback's own public message is no longer dropped. The Administration workspace refuses an action it does not route by code.
+
+- [#846](https://github.com/rizom-ai/brains/pull/846) [`a2e7db7`](https://github.com/rizom-ai/brains/commit/a2e7db724ee73b295aab8270caf39559ca462242) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A service's `GET` route can return the browser to one of the package's own Studio workspaces: `defineRoute({ ..., returnTo: workspace, handle })`, whose handler answers with the workspace's query input, inline literals kept. The runtime checks the answer against the workspace's query as the URL carries it and answers `303` to the workspace with that query and `Cache-Control: no-store`; an answer the query refuses is `invalid_response`, a route answers `no_handler` while no Studio hosts the workspace, and a workspace the package does not bind is refused when it registers. A Studio workspace's definition now carries its query schema's type.
+
+- [#846](https://github.com/rizom-ai/brains/pull/846) [`8a8ff2b`](https://github.com/rizom-ai/brains/commit/8a8ff2b51b74e71441aeebff7057a768152fc0de) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A declared job's input and result are parsed once. A job is queued with its input as written and parsed by its schema when it runs, whether a tool, a route, an interface, an entity's create route or a workspace action queued it; its result is kept as its handler answered and parsed when its status is read. A transforming schema was parsed again and refused. A workspace action's input reaches the view as the schema's input, and `prepare` and `execute` are each handed it parsed once; a request that goes while a workspace callback runs is answered with the cancellation. An operator surface's `jobs.status` reports a failure in its public form, `code` and public message, instead of the message it was thrown with.
+
+- [#846](https://github.com/rizom-ai/brains/pull/846) [`468104b`](https://github.com/rizom-ai/brains/commit/468104beef91e82a3635e582396ee4d3f0d0d47b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A workspace action can send the operator's browser to a URL it computes, such as a provider's consent page: `defineWorkspaceAction({ ..., launch: { origins } })` declares absolute https origins and its `execute` answers `{ url }`. The runtime refuses, as `invalid_response`, any destination that is not an absolute https URL on a declared origin, carries credentials or is longer than 2048 characters, and Studio sends the page there only after that check and its own https check. A workspace action's `execute` is handed `accountSettings` (`save`, `claim`, `redeem`) for the operator's account; a claim made there names the operator's Studio session, so only that session's account redeems it at the provider's callback.
+
+## 0.2.0-alpha.646
+
+### Patch Changes
+
+- [#845](https://github.com/rizom-ai/brains/pull/845) [`d17741e`](https://github.com/rizom-ai/brains/commit/d17741ee9a90fe7a93ee10aed0fcb7e3d326a620) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A declared route's handler answers with its response schema's input, for a service's routes and an interface's alike: written inline, an answer keeps its literal types, so an enum value needs no cast, and an answer the schema does not accept is refused by the types as well as by the runtime. `@rizom/brain/interfaces` exports `SdkError`, so an interface route throws a coded failure that is answered in its public form, `{ error, code }`, with the status its code names.
+
+- [#845](https://github.com/rizom-ai/brains/pull/845) [`e2c6e83`](https://github.com/rizom-ai/brains/commit/e2c6e8328fb9ba84dfed78bd63933ed33efd50b0) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `defineInterface` and `defineMessageInterface` take two arguments, as `defineServicePlugin` does: a header with the interface's `id`, `config`, `accountSettings`, `setup` and, for a message interface, its `channel`, and the behavior that reads the state `setup` returns, whose slots may be written in any order. A behavior slot written into the header, or a slot the interface does not have, is refused. `setup` is given `config`, `lifecycle.onCleanup` and `runtimeState({ namespace, schema })`, a store qualified by the owning package, so two packages declaring the same interface id never share a record. A message interface's cleanups also run when the queue worker shuts down, where its setup runs for delivery.
+
+- [#845](https://github.com/rizom-ai/brains/pull/845) [`74f58e6`](https://github.com/rizom-ai/brains/commit/74f58e6a99d1b60d5323a0da623db98a43a8a8ff) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A message interface's inbound attachments are kept as chat keeps its uploads. Each is a `url` the runtime fetches or, new, a `read()` the interface answers with the bytes as a `Uint8Array`, for a platform whose media needs its credentials; never both. Only a trusted sender's or an admin's attachments are read. Each is checked by the message upload policy, kept in the runtime's shared upload store attributed to its sender and channel, and handed to the turn with an `upload` reference a later turn restores. A refused or unreadable attachment is skipped and the sender told, instead of failing the turn, and a message with nothing left to answer starts none. The shared upload store is named once, for the writers and readers that use it.
+
+- [#845](https://github.com/rizom-ai/brains/pull/845) [`8429386`](https://github.com/rizom-ai/brains/commit/84293863b22d4be8a5cf1ac2341fd28bd13d8573) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `@rizom/brain/interfaces` exports `defineMessageInterfacePackage({ id, config, interfaces })`: one package that runs several message interfaces chosen from one config. `interfaces({ config })` returns the `defineMessageInterface` definitions the parsed config enables, each its own plugin with its own channel under the package, which owns their runtime state. Every interface is declared over the package's config schema; one declared over another schema, one that is not a message interface, an id declared twice and a package nested in another are refused.
+
+- [#845](https://github.com/rizom-ai/brains/pull/845) [`0e95b92`](https://github.com/rizom-ai/brains/commit/0e95b92f0a40a3b0943d8650c77321431a04b5e9) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A message interface answers in the thread a message came from: `send` is given the inbound `channel` with its `threadId`, where it was given only the channel id, so a reply to a threaded message landed outside its thread.
+
+## 0.2.0-alpha.645
+
+### Patch Changes
+
+- [#844](https://github.com/rizom-ai/brains/pull/844) [`0f57861`](https://github.com/rizom-ai/brains/commit/0f57861e865e9a741b2b87e7e15a74851c3d29a6) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Run topic extraction jobs one at a time. A note added or edited while topic extraction was running could wait about 30 seconds for its topic vote instead of being read as soon as the running extraction finished.
+
+## 0.2.0-alpha.644
+
+### Patch Changes
+
+- [#840](https://github.com/rizom-ai/brains/pull/840) [`8d9a2e1`](https://github.com/rizom-ai/brains/commit/8d9a2e1dcd4135d25c71763af4d5587e9e825c98) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A durable job's failure is recorded in its public form, the `SdkError` data `{ code, message }`, beside the diagnostic message, in a new `lastErrorPublic` column. `jobs.status()` on a service job reports that `code` and, as `error`, its public message: an `SdkError`'s `publicMessage` when it was given one, else the code's standard message, never the message a failure was thrown with, so a status reader never sees what a handler meant only for operators. A failure recorded without a valid public form reads as `handler_failed`. A thrown `SdkError` keeps its code, any other error is `handler_failed`, an answer outside the job's output schema is `invalid_response`, a requester whose account is gone is `permission_denied`, a job no package handles is `no_handler`, a superseded one `cancelled`, and an expired attempt `deadline_exceeded`.
+
+- [#840](https://github.com/rizom-ai/brains/pull/840) [`fbee77b`](https://github.com/rizom-ai/brains/commit/fbee77b9444be83e8f1282a249430da4c907ced7) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A generation's `linkInto` on a declared target is refused before anything is saved when the target's metadata does not declare the linked field or list, or cannot hold the link. A declared type's metadata is its frontmatter, so such a link was stored where no read reached it.
+
+- [#840](https://github.com/rizom-ai/brains/pull/840) [`309fed6`](https://github.com/rizom-ai/brains/commit/309fed693c3ae04ad23a279d06bca8058c1d480b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A definition-typed record is read as stored: its body decoded by the type's codec, with image references left as `entity://image/{id}` references instead of resolved to the image's data. `EntityReader.get` used to resolve them while `list` did not, so the two returned different content for one record, and a record read and written back, through an Inbox action, a create route's update or a service's owned writes, could store the image's data in place of its reference. A record written back unchanged is now stored byte for byte. A generation's `linkInto` on a declared target now reads and writes the target's metadata, which is its frontmatter, instead of the body, so extending a list keeps the entries already on it. The read-only entity service that analytics reports are given gains `getEntityRaw`.
+
+- [#840](https://github.com/rizom-ai/brains/pull/840) [`c33189f`](https://github.com/rizom-ai/brains/commit/c33189f0b2527fbf7419a17fca015ff418652639) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `@rizom/brain/entities` exports the definition-typed reader as `EntityReader` instead of `DataSourceEntityReader`. It is the reader every context that reads entities is given (data sources, checks, evals, the Inbox, analytics reports and AT Protocol projections), not one particular to data sources. The old name is gone.
+
+- [#840](https://github.com/rizom-ai/brains/pull/840) [`ec7c939`](https://github.com/rizom-ai/brains/commit/ec7c939a4b4389478ac4b0fe0fc7c73347356db1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A service template is one declaration, whatever it can do. The `views` slot is gone: a template in `templates` formats a value with `format`, renders it with `renderers.web`, or both, with an optional `description`, instead of a same-name view repeating its schema. A template that neither formats nor renders is refused, as is a generation template that does not format, and the types refuse a renderer for a schema that does not produce JSON. A behavior slot the service does not have, such as `views`, is refused rather than ignored.
+
+- [#840](https://github.com/rizom-ai/brains/pull/840) [`29ac442`](https://github.com/rizom-ai/brains/commit/29ac442e4f090c25f28b1e87228a2a5fb8f467bc) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A service acting as itself, with no caller (an answer, a job it queued for itself, other slot work), reads and writes its own types as a class plugin does: at every visibility and past the action policy, which governs callers. Other types it reads at its own grant. Writes by a tool caller, a route caller or a job a requester queued stay held to the policy at that caller's level. A steward therefore writes its own type with no grant from the brain.
+
+- [#840](https://github.com/rizom-ai/brains/pull/840) [`7963f25`](https://github.com/rizom-ai/brains/commit/7963f256c4c11009fd333643bffc805a0e9119d8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A service writes its own account settings for an account the runtime vouches for. The `tools` and `routes` slots of a service that declares `accountSettings` are given `accountSettings`: `save(values)` writes the current caller's own account, `claim()` returns a single-use state naming the caller's account and, through a browser session, that session's account, and `redeem(state, produce)` consumes a claim before `produce` runs and writes what it returns, from a session of the same account when the claim was made in one. A refused value is named by its field alone. The consent-state lifetime main's LinkedIn import uses, ten minutes and twenty waiting, is now `CONSENT_STATE_LIFETIME` in `@brains/utils/single-use-store`, which the import and the runtime share.
+
+- [#840](https://github.com/rizom-ai/brains/pull/840) [`e18c7c2`](https://github.com/rizom-ai/brains/commit/e18c7c25309f4c489f295c00890d6af9a61828e9) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A service answers only channels its owner names: `<package name>:<name>`, the same owner its runtime state is kept under. Answering any other channel is refused when the package registers; declaring a contract and asking one stay open, since an asker imports the owner's contract.
+
+- [#840](https://github.com/rizom-ai/brains/pull/840) [`a7178d0`](https://github.com/rizom-ai/brains/commit/a7178d0d135ba4222d8d5c62736786550e1e0403) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A service serves HTTP routes. The `routes` slot returns routes declared with `defineRoute` and `protocol`, now also exported from `@rizom/brain/services`, and is given `entities`, `jobs` and `messaging`, which inside a route act as its caller: the signed caller of a protocol route, or nobody in particular on a public one, and a job a route starts is admitted as that caller. Services and interfaces serve declared routes through one runtime, which answers a failure in its public form, `{ error, code }`, with the status its code names: `unauthenticated` (401) for an unsigned protocol call, `invalid_input` (400) for a body that is not JSON or that its schema refuses, a handler's `SdkError` with its own code, `handler_failed` (500) for any other error and `invalid_response` (500) for an answer outside the response schema. The diagnostic stays in the declaring package's log.
+
+- [#840](https://github.com/rizom-ai/brains/pull/840) [`8e4928d`](https://github.com/rizom-ai/brains/commit/8e4928d751ff6addabfbb4b463e20dcc5543aa06) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A service declares the entity types it owns in its header's `entities`, and each is installed with the package. The `jobs` and `tools` slots are given one `entities`: definition-typed reads (`EntityReader`) and writes to the owned types (`OwnedEntityWriter`: `create`, `update` and `delete`), both exported from `@rizom/brain/services`. It acts as the current caller: the tool's caller inside a tool, the job's requester inside a running job, and the package's own grant anywhere else. Writes are attributed to that caller and held to the type's action policy at its permission level; a `never` rule closes a type to system tools, not to its owner. A definition the header does not own is refused by the types and at runtime, an id taken at any visibility is refused, and an update or delete of a record the caller cannot see, or one that changed after it was read, is refused. A job handler's context no longer carries an `entities` reader of its own.
+
+- [#840](https://github.com/rizom-ai/brains/pull/840) [`2302529`](https://github.com/rizom-ai/brains/commit/230252986476b8752489a681a87da122ebd6eb51) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A service's capabilities belong to its slots, and a call's data to its handlers. The `jobs` slot is given `messaging` and `templates`, as `tools` is, and a job's handler is given only its `input`, `progress` and `signal`. The `subscriptions` slot is given `entities`, which inside an answer acts as the package's own grant, and an answer's handler is given only its `request` and the runtime-supplied `sender`.
+
+- [#840](https://github.com/rizom-ai/brains/pull/840) [`04b829a`](https://github.com/rizom-ai/brains/commit/04b829a4586ac2cf75a0e48d7175e73307346c30) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A service answers other packages over the bus by contract. `defineBusContract({ channel, request, response, delivery })` is public from `@rizom/brain/services`, the brain's own contract narrowed to `request` and `command`; gathering stays inside the brain. The `subscriptions` slot returns `answer(contract, handler)` bindings, contract first, whose handler gets the parsed `request`, the `sender` and `entities` acting as the package; an answer keeps the literals it is written with, is checked against the response schema, and is released when the package shuts down. A channel answered twice, or a contract delivered any other way, is refused. The `tools` and `subscriptions` slots, and a job's handler beside `publish`, ask with `messaging.request(contract, request)`, which returns a `BusResult` whose failure is in its public form, and send with `messaging.command(contract, request)`. `BusContract` and `BusResult` are public types.
+
+- [#840](https://github.com/rizom-ai/brains/pull/840) [`4a8d3c7`](https://github.com/rizom-ai/brains/commit/4a8d3c708b793f738f7fb95d29b7d9254ccacee6) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A literal returned inline from a `defineTool` `execute` keeps its literal type, with or without parameters, so an enum value in the output no longer needs a cast. A tool's `confirmation` may be a function of its parsed input. A service tool's failure reaches its caller in its public form, `{ success: false, code, error }`: an `SdkError`'s code and `publicMessage`, or else the code's standard message, never the message a failure was thrown with, which stays in the brain's debug log. Refused input is `invalid_input`, and its message names each offending path and why, as main's class tools always have, cut between whole issues to the 1024-character public bound; another error from `execute` is `handler_failed`, an answer outside the output schema is `invalid_response`, and a call whose caller has gone is `cancelled`. Content-generation limits keep their message as `invalid_input`.
+
+- [#840](https://github.com/rizom-ai/brains/pull/840) [`4f8e07e`](https://github.com/rizom-ai/brains/commit/4f8e07ea9afdd7aea384403373287698ae4371e0) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `defineServicePlugin` now takes two arguments: a header with the package's `id`, `config`, `accountSettings` and `setup`, and the behavior that reads the state `setup` returns, whose slots may be written in any order; a behavior slot written into the header is refused. `setup` is given `runtimeState({ namespace, schema })`, a store qualified by the owning package so two packages naming the same namespace never share a record. `@rizom/brain/services` exports `SdkError`, `SdkErrorCode`, `SdkErrorData`, `sdkErrorCodeSchema` and `sdkErrorSchema`: a coded failure whose code survives every boundary and whose diagnostic message stays local. Runtime state now stores the schema's input and parses it at every read, so a transforming schema no longer fails on a stored value; a value that does not survive a JSON round trip is refused before it is written, and `compareAndSet` compares the expected value with the stored value as read, answering `false` rather than throwing for one the schema would refuse. Namespaces may be up to 512 characters, and a scoped store is a frozen handle that exposes no storage internals.
+
+## 0.2.0-alpha.643
+
+### Patch Changes
+
+- [#842](https://github.com/rizom-ai/brains/pull/842) [`971f848`](https://github.com/rizom-ai/brains/commit/971f848690f019c8e348180f13cfcf9b1e50636d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio no longer redirects the retired `/cms`, `/account` and `/admin` addresses, so those paths are free for a site or another plugin, and Studio can be mounted at any of them. Old bookmarks to those addresses now get a 404; Studio lives at its configured path, `/studio` by default.
+
+## 0.2.0-alpha.642
+
+### Patch Changes
+
+- [#833](https://github.com/rizom-ai/brains/pull/833) [`4f88b4a`](https://github.com/rizom-ai/brains/commit/4f88b4a70e16f8227b743b6786860debd61d37d6) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Preparing and staging a durable asset copies its bytes in bulk again, and staging still owns its copy when the prepared bytes are a Buffer.
+
+- [#833](https://github.com/rizom-ai/brains/pull/833) [`620c219`](https://github.com/rizom-ai/brains/commit/620c2191b8101ffbc605b4398d4b0a1422c8382a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Clearing a cover or social card through `system_update` on a declared entity type now removes it from the record's metadata, and a clear the type would refill, such as one with a schema default, is refused instead of reported as done.
+
+- [#833](https://github.com/rizom-ai/brains/pull/833) [`1890bb9`](https://github.com/rizom-ai/brains/commit/1890bb917780775ef152c9a5622f6223864a53dc) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A cover or social card written into a declared entity type's frontmatter — by `system_update`, the image render job or the publish pipeline's asset — now lands in its metadata in the same update, including when it replaces one the metadata already held, instead of reading stale until the next import.
+
+- [#833](https://github.com/rizom-ai/brains/pull/833) [`53da557`](https://github.com/rizom-ai/brains/commit/53da557991ad676545a4674600f0aca4c00fa1ba) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `defineEntity` now accepts `instructions`, `agentContext`, `scheduledGeneration` and `evals`, and `@rizom/brain/entities` exports `EntityAgentContextProvider`, `EntityScheduledGenerationDeclaration`, `EntityEvalDeclaration`, `EntityEvalContext` and `EntityEvalFixtures`. A declared type can tell the agent when to use it, ground the agent's turn with records the asker may see, answer the content pipeline's schedule by writing from one or all qualifying sources, and register evals with fixtures that seed, wait for embeddings and reset.
+
+- [#833](https://github.com/rizom-ai/brains/pull/833) [`6250d3d`](https://github.com/rizom-ai/brains/commit/6250d3ddc2fadecb593481388ec956ed534e3b46) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `defineEntity` accepts `analyticsReports`, declared with `defineEntityAnalyticsReport`, which add typed reports to `system_analytics` that read definition-typed entities at the caller's visibility. `@rizom/brain/entities` exports `defineEntityAnalyticsReport`, `EntityAnalyticsReportDeclaration` and `EntityAnalyticsReportContext`.
+
+- [#833](https://github.com/rizom-ai/brains/pull/833) [`5582a05`](https://github.com/rizom-ai/brains/commit/5582a056a065d37c0cb810af3901fa57f8c670f9) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `defineEntity` accepts `atproto`, which publishes the type's public records to AT Protocol through the brain's AT Protocol projection registry: a lexicon that names the collection, an optional `isPublishable`, and `buildRecord`, given the validated record, reads as the package and `uploadBlob`. `@rizom/brain/entities` exports `EntityAtprotoProjection`, `EntityAtprotoRecordInput`, `EntityAtprotoPublishConfig`, `AtprotoLexicon` and `AtprotoBlobRef`.
+
+- [#833](https://github.com/rizom-ai/brains/pull/833) [`08bd34c`](https://github.com/rizom-ai/brains/commit/08bd34c26342f629fa2989d8f787f8034622e3b3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `defineEntity` accepts `checks`: scheduled runs whose alerts the brain delivers and shows in the Inbox once per condition. Recurring checks now accept the package-scoped plugin ids declared plugins have. `@rizom/brain/entities` exports `EntityCheckDeclaration`, `EntityCheckContext`, `EntityCheckResult`, `EntityCheckAlert` and `EntityCheckCadence`.
+
+- [#833](https://github.com/rizom-ai/brains/pull/833) [`fa7dd0e`](https://github.com/rizom-ai/brains/commit/fa7dd0e07df1d9d4fd74c8e9d9255220a5cfb628) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `defineEntity` now accepts `create` routing and `attachments`, and `@rizom/brain/entities` exports `EntityCreateRouting`, `EntityCreateRoute`, `EntityCreateResolution`, `EntityCreateContext`, `EntityCreateUploadReader`, `EntityCreateAttachment`, `EntityCreateCheck`, `EntityAttachmentDeclaration`, `MediaAttachmentContext` and `AttachmentProvider`. A declared type decides how `system_create` treats uploads, attachments, content and prompts: it can check a request before the user confirms it, then create, reuse, update or refuse, and the runtime performs the write with the caller's visibility and attribution. A route can also claim upload media types from the upload endpoint. Declared attachment providers are built from a frozen, read-only media context that only reads public records, and `@brains/media-page-composer` providers accept that same context.
+
+- [#833](https://github.com/rizom-ai/brains/pull/833) [`6d00e18`](https://github.com/rizom-ai/brains/commit/6d00e18072e3e64d895b51f12f164d328f6a5b23) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `defineEntity` accepts `dashboardWidgets`: Dashboard widgets declared with `defineDashboardWidget`, the contract services use, bound to loaders that read at the caller's visibility. `@rizom/brain/entities` exports `defineDashboardWidget`, `DashboardWidgetDefinition`, `DashboardOperatorViewBlock`, `EntityDashboardWidget` and `EntityDashboardBindingContext`.
+
+- [#833](https://github.com/rizom-ai/brains/pull/833) [`2e10c13`](https://github.com/rizom-ai/brains/commit/2e10c1388c32a44d301dbf115dd169a4328b5acf) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `defineEntity` now accepts the basic entity slots and seeds, and `@rizom/brain/entities` exports `EntityDefinitionConfig`, `EntitySeedDefinition` and `EntitySeedTrigger`. A declared entity can set its entity-type settings through `config` (search, projection sourcing, binary storage, default sort, Markdown import, retired and translated fields, containment, its minimum action policy and publish statuses), migrate stored metadata with `metadataFrom`, be a `singleton`, declare `hasBody`, `coverImage` and a `displayTitle`, enforce a persistence invariant with `validatePersist`, set its own action rule with `actions`, and plant a default record with `seed` once startup content settles, never overwriting an existing one. The retired-field registration check now also applies to a type whose metadata schema migrates stored values.
+
+- [#833](https://github.com/rizom-ai/brains/pull/833) [`80cf591`](https://github.com/rizom-ai/brains/commit/80cf5915cfa772c42e153d67d03ba9f44f332a27) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `defineEntity` accepts `inbox`, which registers an Inbox source for the type: items listed as the package, opened and acted on at the actor's visibility, and acted on through edits the brain refuses when the actor may not take the action or the record changed after it was read. `@rizom/brain/entities` exports the inbox declaration, its contexts and edits, `EntityRecordReader`, and `InboxItem`, `InboxAction`, `InboxActor`, `InboxItemDetail` and `InboxFacetDefinition`.
+
+- [#833](https://github.com/rizom-ai/brains/pull/833) [`72403d7`](https://github.com/rizom-ai/brains/commit/72403d7d7ff7422f0a59db708955c267225ab7a3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Metadata written inline in `defineEntity` — a seed, a stub, a decoded document, a create route's resolution or allocation, a generation result — keeps its literal types without an annotation, also from a callback that takes no parameters, and is also accepted read-only.
+
+- [#833](https://github.com/rizom-ai/brains/pull/833) [`386fc50`](https://github.com/rizom-ai/brains/commit/386fc505b04e29932e70cbda82171dacd915d494) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `defineEntity` now accepts `jobs`, `generation` and `stub`, create routes can allocate an entity and delegate to a declared job, and `@rizom/brain/entities` exports `defineEntityJob` with `AnyEntityJobDeclaration`, `EntityJobDeclaration`, `EntityGenerationDeclaration`, `EntityJobContext`, `EntityGenerationContext`, `EntityGenerationRequest`, `EntityGenerationResult`, `EntityGenerationLink`, `EntityCreateAllocation` and `EntityCreateDelegation`. A declared type can run its own durable jobs, generate entities through its own templates in the brain's voice, support `system_generate` with a placeholder stub, and link what it generated into another entity. A create route can write a placeholder and hand its id to a generating job, which fills it in or marks it failed.
+
+- [#833](https://github.com/rizom-ai/brains/pull/833) [`821fdf7`](https://github.com/rizom-ai/brains/commit/821fdf7451ec6fb80ff3cd70d7164cd672aee288) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `defineEntity` now accepts `templates` and `feed`, `defineEntityPackage` accepts `dataSources`, and `@rizom/brain/entities` exports `defineDataSource`, `DataSourceDefinition`, `DataSourceEntityReader`, `EntityDataSourceDefinition`, `EntityFeedDeclaration` and `FeedItem`. A data source either fetches through reads typed by the definitions it names, or lists and shows one declared entity type, with the runtime deriving that type's schema from its definition and handling ordering, paging, filtering, lookup and neighbors. Data source ids are scoped to the package, and templates follow a package data source to its scoped id. A declared feed is written as RSS into every site build, with every record in a preview and only published ones in production, and a malformed item fails the build. Blog RSS feeds no longer break when a post's body contains `]]>`.
+
+- [#833](https://github.com/rizom-ai/brains/pull/833) [`8c263a5`](https://github.com/rizom-ai/brains/commit/8c263a5c7df1b3ebd4125d1350f57ba7544686d1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `defineEntity` accepts `projectionRules`, which derive entities of the type from many sources through the brain's projection runtime, with a function form that hands a rule the registered names of the type's templates. A declared rule writes its own type only, and is given bound reads and generation rather than the services behind them. `@rizom/brain/entities` exports `defineProjectionRule`, `ProjectionRule`, `ProjectionRuleDefinition`, `ProjectionWriteIntent`, `ProjectionJsonObject` and `ProjectionJsonObjectSchema`; a projection rule's reads and generation are now typed without the entity service and AI namespace behind them.
+
+- [#833](https://github.com/rizom-ai/brains/pull/833) [`148aef3`](https://github.com/rizom-ai/brains/commit/148aef3064a8fa9fd6451e42dd332a8b53ed6b8e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `defineEntity` accepts `publish`, which hands the brain's publish pipeline the type's provider and the metadata fields its result id and timestamp go in, and `publishAssets`, which names images the pipeline renders from the type's attachments before a record goes out. `@rizom/brain/entities` exports `EntityPublishDeclaration`, `EntityPublishAssetDeclaration`, `PublishProvider`, `PublishResult`, `PublishImageData` and `PublishMediaData`.
+
+- [#833](https://github.com/rizom-ai/brains/pull/833) [`1aafa6f`](https://github.com/rizom-ai/brains/commit/1aafa6fd17a797d150ffd6b3a9047cbc1b0c97e4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Public declarations no longer name Node's `Buffer`, so a consumer compiling without Node types can read them. Upload contents, publish and attachment media data, and AT Protocol blob uploads are typed `Uint8Array`; an attachment provider may return plain `Uint8Array` data, and the runtime takes a zero-copy Buffer view where a Node API needs one.
+
+- [#833](https://github.com/rizom-ai/brains/pull/833) [`332233c`](https://github.com/rizom-ai/brains/commit/332233cdee5a1d48c2c6a529eb75f7ee97aefad4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `@rizom/brain/model` and `@rizom/brain/plugins` compile without Node types. The model entry types the canonical definition as `CanonicalBrainDefinition` and its bundles as `CanonicalBundleDefinition`, so its declarations no longer carry the runtime's database or MCP server, and a tool's `annotations` use a restated `ToolAnnotations` instead of importing the MCP server SDK.
+
+## 0.2.0-alpha.641
+
+### Patch Changes
+
+- [#839](https://github.com/rizom-ai/brains/pull/839) [`aee03f0`](https://github.com/rizom-ai/brains/commit/aee03f0ed4b6edccddea787d9f35a4e68aa1a5c2) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A service package's job now reads entries with the access of the person whose request started it, so a guest's job sees only public entries. Before this, a package job read every entry. A job a package starts on its own, such as from a daemon, reads with that package's configured grant, which is public unless the brain grants more. A job whose requester's account is revoked before it runs is refused, and package jobs queued before the upgrade fail rather than run.
+
+- [#838](https://github.com/rizom-ai/brains/pull/838) [`c3a41f5`](https://github.com/rizom-ai/brains/commit/c3a41f5bbb13935e88fd7b3fc2bb4431eac5617e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The predeploy backup waits for the running brain instead of failing on its database lock: every snapshot read opens with a busy timeout, so a writer's lock or a WAL recovery in progress delays the copy rather than aborting the deploy.
+
+- [#838](https://github.com/rizom-ai/brains/pull/838) [`3dfd44d`](https://github.com/rizom-ai/brains/commit/3dfd44d4defb4abf30c2fa68435adc7f955201f5) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Identity singletons (the anchor profile, the brain character) are read as stored: an `entity://image/<id>` reference in their frontmatter stays a reference instead of being inlined as image data. An anchor profile's photo now reaches the site's layout, and no image data lands in the identity the brain gives its model.
+
+## 0.2.0-alpha.640
+
+### Patch Changes
+
+- [#837](https://github.com/rizom-ai/brains/pull/837) [`eaaa666`](https://github.com/rizom-ai/brains/commit/eaaa66604b6fb5defb801630dd37407007496d1b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A new brain's starter character is now written from public content only. Its role and purpose are published on the agent card, the Dashboard and in guest chat, and before this the titles and summaries of shared and restricted notes could shape them.
+
+## 0.2.0-alpha.639
+
+### Patch Changes
+
+- [#835](https://github.com/rizom-ai/brains/pull/835) [`77790ec`](https://github.com/rizom-ai/brains/commit/77790eca4ec185d9905d77a58bec3aa1d7b6cb3d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An anchor profile can carry a photo of the people behind it, `photo: ![alt](entity://image/<id>)`. The site build hands it to layouts as `siteInfo.photo` on sites that present the anchor, and writes the image with the rest.
+
+## 0.2.0-alpha.638
+
+### Patch Changes
+
+- [#834](https://github.com/rizom-ai/brains/pull/834) [`00af65a`](https://github.com/rizom-ai/brains/commit/00af65abbd3714eb46eb32bbdf484f47b4fbc73b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The Git broker is no longer replaced automatically when it stays alive but stops completing work, and `/health/operate` no longer degrades on stale Git progress. That backstop existed for a Bun defect that lost subprocess completions (oven-sh/bun#26580), which Bun 1.4.0 fixes. A broker that exits is still replaced once its process group is proven gone, and the replacement reconciles the work it left. The `git-broker-heartbeat-timeout` and `git-broker-progress-stale` supervisor incidents are gone.
+
+## 0.2.0-alpha.637
+
+### Patch Changes
+
+- [#832](https://github.com/rizom-ai/brains/pull/832) [`8cdcb18`](https://github.com/rizom-ai/brains/commit/8cdcb18e64f300529c56fd5b10e2d738d0b58436) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An anchor profile's social links can name a podcast: `platform: podcast` sits next to GitHub, Instagram, LinkedIn, email and website. The anchor profile, site-info, the site build and the fleet registry read one shared list of platforms, and the shared social icons draw a microphone for a podcast.
+
+## 0.2.0-alpha.636
+
+### Patch Changes
+
+- [#831](https://github.com/rizom-ai/brains/pull/831) [`11b7280`](https://github.com/rizom-ai/brains/commit/11b72805aacd377e1ea1db3b36109c57c541eca5) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The authoring surface moves into a new `@brains/sdk` package, and the `@rizom/brain`, `/plugins`, `/entities`, `/services`, `/interfaces` and `/templates` entries re-export it. The published surface is unchanged. `defineBrain`, `defineBundle`, `use` and the brain-definition contract move from `@brains/app` into the SDK, and `reasoningEffortSchema` now lives once in `@brains/contracts`.
+
+## 0.2.0-alpha.635
+
+### Patch Changes
+
+- [#830](https://github.com/rizom-ai/brains/pull/830) [`3ab5462`](https://github.com/rizom-ai/brains/commit/3ab5462505b59f406fa15d212ec1d496b76411e5) Thanks [@yeehaa123](https://github.com/yeehaa123)! - MCP clients that ask for progress on a tool call now receive the tool's progress notifications. Before, the progress a tool reported never left the brain.
+
+## 0.2.0-alpha.634
+
+### Patch Changes
+
+- [#826](https://github.com/rizom-ai/brains/pull/826) [`0d0154e`](https://github.com/rizom-ai/brains/commit/0d0154e64e9244d5f6074963de384d6cc033bb2b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Cross-plugin calls that nobody answers are told apart from calls that fail. On a brain without auth, resolving who is behind an actor now finds no one instead of failing; generation refuses the request as unauthorized rather than retrying an outage that never clears. A contact request on a brain without a notifier is now recorded as "no notifier" instead of an unconfirmed delivery. A Web Chat action whose runtime handler fails now answers 500 "Runtime action failed" instead of looking like a missing handler (404). Studio's ask-agent answers 400 with the reason when an agent's reply cannot be read, where it answered 500. An image generation or source render queued with invalid data is now refused when it is queued instead of failing when it runs. A subscription to a typed channel now reports an invalid payload to its sender as a failure instead of a success. A declarative service's `messaging.publish` now reaches every subscriber of the topic, not only the first. `MessageCollector` is no longer exported from `@rizom/brain/plugins`; nothing public used it.
+
+## 0.2.0-alpha.633
+
+### Patch Changes
+
+- [#828](https://github.com/rizom-ai/brains/pull/828) [`a449334`](https://github.com/rizom-ai/brains/commit/a449334d9d2fd31f95a161444008e3ab5b959891) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A new opt-in `oauth-broker` plugin lets brains connect LinkedIn without their own LinkedIn app. One central brain holds the shared app and its single callback; each instance brain configures `plugins.linkedin-import.broker` (`url`, `instanceId`, `secret`, `returnUri` ending at `/linkedin/oauth/broker/return`) in place of `oauth`. Connecting starts at the broker, LinkedIn returns to the broker, and the broker sends the owner back with a two-minute, single-use grant that only that instance can redeem for the token. Each instance may start ten connections per ten minutes.
+
+## 0.2.0-alpha.632
+
+### Patch Changes
+
+- [#827](https://github.com/rizom-ai/brains/pull/827) [`61b8521`](https://github.com/rizom-ai/brains/commit/61b85210dfa16fe0b0c5c59d3efcceeff0f00578) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A new opt-in `linkedin-import` plugin fills the owner's profile from LinkedIn. Add it with `add: [linkedin-import]` and the instance's LinkedIn app under `plugins.linkedin-import.oauth` (`clientId`, `clientSecret`, `redirectUri` ending at `/linkedin/oauth/callback`). The Anchor gets a LinkedIn workspace in Studio: Connect LinkedIn runs LinkedIn's consent flow and keeps the token in the Anchor's account settings, then the workspace shows each profile field next to LinkedIn's value. Empty fields and placeholders are filled, values the owner wrote are kept. Importing asks for confirmation and refuses when the profile changed since the preview. An Inspect LinkedIn data shapes action returns a redacted summary of the skills, positions, education and certifications domains, for writing their import fixtures.
+
+- [#827](https://github.com/rizom-ai/brains/pull/827) [`143a48c`](https://github.com/rizom-ai/brains/commit/143a48cf57685162c794956bbc186c109a76f7d7) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A professional profile takes three new optional fields: `headline`, `industry` and `location`. The professional site's about page sets the headline under the owner's name, above the description, and lists industry and location among the facts. The editorial homepage leads with the tagline, then the headline, then the description. Profiles without the new fields render as before.
+
+## 0.2.0-alpha.631
+
+### Patch Changes
+
+- [#823](https://github.com/rizom-ai/brains/pull/823) [`d08cfe8`](https://github.com/rizom-ai/brains/commit/d08cfe899c89448956b98e9fb07fb6981f3f5cd4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Scheduled generation reaches every content type again. When a brain schedules both newsletters and social posts, the generation trigger now goes to every type's generator; before, whichever generator subscribed first answered for both and the other type was never generated.
+
+## 0.2.0-alpha.630
+
+### Patch Changes
+
+- [#818](https://github.com/rizom-ai/brains/pull/818) [`a100799`](https://github.com/rizom-ai/brains/commit/a1007993f73508ec51af543d5c2e9ddf2d53221f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Creating a doc no longer offers a trusted writer the sections of restricted docs when it asks where the page goes. Create checks and interceptors now see the caller's permission level; the page still takes the next place after every doc.
+
+## 0.2.0-alpha.629
+
+### Patch Changes
+
+- [#775](https://github.com/rizom-ai/brains/pull/775) [`5265fbc`](https://github.com/rizom-ai/brains/commit/5265fbca1e1755ef2d5e3b8c587f34cb106229a3) Thanks [@joannalisiak](https://github.com/joannalisiak)! - A Git checkout behind a symlinked folder keeps one identity before and after it is created. Before, the Git broker named a checkout that did not exist yet by its unresolved path, then refused the same checkout once it existed, because it then resolved to a different path. This happened, for example, on macOS, where the temp folder sits behind a symlink.
+
+- [#811](https://github.com/rizom-ai/brains/pull/811) [`b5ff631`](https://github.com/rizom-ai/brains/commit/b5ff6316e9d6de8fc9b8177100f9cc373ae779a8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A docs page lists each section's guides as short rows: the persona, and under it the guide's new optional `summary` frontmatter field, a few words on what the reader brings. The longer `for` sentence stays in the guide's own opening. A section with several guides asks "Which one are you?"; a section with one guide offers it as "Walk it through". The rows rule off like the reference docs below them.
+
+## 0.2.0-alpha.628
+
+### Patch Changes
+
+- [#809](https://github.com/rizom-ai/brains/pull/809) [`192e9b2`](https://github.com/rizom-ai/brains/commit/192e9b28df271bffbb6b26f9a1460b54a6c00438) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Decks show on sites that use the Rizom theme. The theme's scroll-in utility hid every element with the class `.reveal` until a script added `.visible`, and no site loads that script any more; reveal.js names its presentation container `.reveal`, so every deck rendered as an empty page. The unused scroll-in rules are removed.
+
+## 0.2.0-alpha.627
+
+### Patch Changes
+
+- [#807](https://github.com/rizom-ai/brains/pull/807) [`77e79ed`](https://github.com/rizom-ai/brains/commit/77e79ed3715cf86e7a861368faa5a7c0bd30a2d3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A docs page lists each guide with the section its content names, also when the guide was imported before guides had a `section` field. Such a guide's stored metadata lacks the field, and an unchanged file is not imported again, so the guide was left out of its section.
+
+- [#805](https://github.com/rizom-ai/brains/pull/805) [`bfbef10`](https://github.com/rizom-ai/brains/commit/bfbef100edddb555772581f62f748cca16c309a2) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Redeploying the same brain version no longer cuts off the old container's in-flight jobs. Both containers' workers shared one worker slot, so the new worker superseded the old one's session: its running jobs became reclaimable and it exited unhealthy. Every worker session now holds its own slot; of the live workers of one version, only the newest takes new work, while the older one keeps its session and finishes what it holds. A crashed worker's session is removed once it has been expired for longer than its timeout and none of its jobs holds a live lease, so it no longer stays behind as a stale session.
+
+## 0.2.0-alpha.626
+
+### Patch Changes
+
+- [#802](https://github.com/rizom-ai/brains/pull/802) [`b9b7193`](https://github.com/rizom-ai/brains/commit/b9b7193794cfb15730a71a007cc5c3c8ee2510d4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A conversation's messages come back in the order they were added, also when several share a timestamp. Messages added within one millisecond tied on their timestamp, so recent messages and message ranges could return them in either order.
+
+- [#802](https://github.com/rizom-ai/brains/pull/802) [`c62a570`](https://github.com/rizom-ai/brains/commit/c62a5703abee44f3878ff80cbc2b01799d426214) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The docs plugin adds a `docs:doc-home-header` template: the docs home's first part with the page's head and the configured header but no hero, for a site that draws its own opening below the header and continues the page with later parts.
+
+- [#802](https://github.com/rizom-ai/brains/pull/802) [`37ecfde`](https://github.com/rizom-ai/brains/commit/37ecfde35b89a5f13e522774d93a9ae27ec399cf) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A guide can name the docs section it is listed with: `section: Use a brain` in its frontmatter, matching a doc section by name, so a docs page can show each section's guides beside its docs. Absent, it reads as null and the guide is listed on its own. The Brains documentation guides set it: the writer, researcher, consultant and team guides with "Use a brain", the self-hosting guide with "Run a brain".
+
+- [#802](https://github.com/rizom-ai/brains/pull/802) [`ea1cac9`](https://github.com/rizom-ai/brains/commit/ea1cac9c54c55d5448a4b329528d78d131de6261) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The guides plugin adds a `guides:guide-sections` template and its `guides:sections` data source: each docs section as a column of the guides listed with it and its reference docs, the first four shown and the rest behind a disclosure. A docs site composes it under its own section introductions, such as a homepage that opens on using, running and extending a brain. The docs landing page is left out, since the sections introduce it.
+
+- [#802](https://github.com/rizom-ai/brains/pull/802) [`3f7a731`](https://github.com/rizom-ai/brains/commit/3f7a731f651914eea190ef048e08ec09a0c95ca9) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `brain init` scaffolds a site that places its hero section as `home:hero`, the `namespace:name` form `@rizom/site` now requires for schema-first sections.
+
+## 0.2.0-alpha.625
+
+### Patch Changes
+
+- [#803](https://github.com/rizom-ai/brains/pull/803) [`1a1e0f9`](https://github.com/rizom-ai/brains/commit/1a1e0f9c5ee1a05c01339e3aa75abc62f7bdaaf7) Thanks [@yeehaa123](https://github.com/yeehaa123)! - When an approved action succeeds but the reply that follows it fails, including a provider decline, the chat shows the action's success result (for example `Completed: Saved note "Roadmap".`) instead of "Error executing …". Only a failure of the action itself is reported as an error, in web chat, Studio chat, chat platforms and MCP.
+
+- [#804](https://github.com/rizom-ai/brains/pull/804) [`96731d4`](https://github.com/rizom-ai/brains/commit/96731d49e6d04c106150b279012d2592c680943b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Guests on the public Ask page now see "The AI provider declined this request. Try rephrasing your message." when the AI provider declines their question twice, instead of a generic unavailable notice. Every other guest failure still shows the generic notice, and a declined guest turn is still recorded and settled as failed.
+
+## 0.2.0-alpha.624
+
+### Patch Changes
+
+- [#801](https://github.com/rizom-ai/brains/pull/801) [`c677770`](https://github.com/rizom-ai/brains/commit/c677770733d5d7b12ab8c480388ad9b30292876c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - When the AI provider declines a chat turn on content policy, the brain retries that turn once with the same message before any tool has run. If the provider declines again, the reply is "The AI provider declined this request. Try rephrasing your message." instead of a generic error.
+
+## 0.2.0-alpha.623
+
+### Patch Changes
+
+- [#800](https://github.com/rizom-ai/brains/pull/800) [`9db9da5`](https://github.com/rizom-ai/brains/commit/9db9da59b95571bb282e3f4dfb4a45d7ce80cb21) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Several files uploaded in one chat message are each saved as the type asked for. Several essays become several posts under one confirmation, each with the publication date and canonical address stated for it; a text upload saved as a post (or another type that keeps your text) takes the file's text as its own, as pasted text does. Several PDFs kept as notes have their text extracted into each note, with or without Markdown files beside them, instead of being kept as documents. The confirmation lists each file's title, type and stated fields. A PDF asked to become a post is refused with what it can be saved as.
+
+## 0.2.0-alpha.622
+
+### Patch Changes
+
+- [#799](https://github.com/rizom-ai/brains/pull/799) [`adb2416`](https://github.com/rizom-ai/brains/commit/adb241616ff6bcc28b92a00d9538c6a2668fb8ad) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Saving pasted text as a portfolio project, a deck, a doc or a post now asks for a missing year, section, title or slide break before the brain asks you to approve the save, in plain words. You answer, then approve once, and the approval shows the complete save: the title and the description, year or section the brain filled in. Approving no longer ends in "Failed: Create" with instructions meant for the agent, and you no longer approve twice. Entity plugins check a create before it is confirmed by overriding `checkCreate`.
+
+## 0.2.0-alpha.621
+
+### Patch Changes
+
+- [#798](https://github.com/rizom-ai/brains/pull/798) [`16a68c4`](https://github.com/rizom-ai/brains/commit/16a68c4dd12f75c316ebcc9d62d43d9df8bb3534) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An older brain's worker no longer runs jobs a newer brain queued. A rolling deploy runs the old and new containers side by side on one job queue, and the old worker could claim the new brain's startup work. Every job now records the version of the brain that queued it; a worker never claims or recovers a job a newer brain queued, and once a newer brain's worker is live, an older worker takes no new work while its in-flight jobs finish. A newer brain asking again for an older brain's pending job hands that job to itself. Each version runs its own worker slot, so the new worker no longer supersedes the old one mid-job. Jobs queued before this release carry no version and stay claimable by any worker; the gate takes effect from the deploy after the one that ships it.
+
+## 0.2.0-alpha.620
+
+### Patch Changes
+
+- [#796](https://github.com/rizom-ai/brains/pull/796) [`90483cf`](https://github.com/rizom-ai/brains/commit/90483cf788c5b1951879b77ef53db61bf1928c75) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Docs and guide pages no longer carry the Brains documentation site's branding on every brain. The docs index opened on "Handbook · Brains docs" and "Build, run, and publish brains.", its head described every brain's docs as "Brains documentation", and every docs and guide page drew a fixed "brains docs" header with Guides, Roadmap, GitHub and "Get Brains" links and a rizom.ai footer — over a site's own header, on sites whose layout brings one. Now the docs index opens on plain "Documentation" and the pages draw no header or footer brand of their own.
+
+  A brain whose docs pages are the whole site sets them in its plugin config: `plugins.docs.hero` (`label`, `title`, `accent`, `lead`), and `plugins.docs.chrome` and `plugins.guides.chrome` (`brand` with an optional `wordmark`, header `links` with an optional `area` marked current on that area's pages, a `cta`, and a `footer` with its own `brand` and `links`). The Brains documentation site keeps its look by setting these to its current copy.
+
+## 0.2.0-alpha.619
+
+### Patch Changes
+
+- [#794](https://github.com/rizom-ai/brains/pull/794) [`29d4a29`](https://github.com/rizom-ai/brains/commit/29d4a290aac28afedd9fbd2c003fa5b0d6828bdd) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The organization homepage shows the brain's published public FAQs under the atlas, as the professional homepage does: ranked FAQs first, then the most asked, six at most, each question closed until tapped. The heading is the authored opening's `faqHeading`, or there is none. Organization brains seeded with FAQs had no page that showed them; the band appears once one is published and stays away until then.
+
+## 0.2.0-alpha.618
+
+### Patch Changes
+
+- [#795](https://github.com/rizom-ai/brains/pull/795) [`37acc8a`](https://github.com/rizom-ai/brains/commit/37acc8a63b8a9fa106fa870c84e871ea71cdf6a3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Directory sync no longer loses files whose entity type a worker cannot import. During a rolling deploy the previous container's worker shares the job queue and claimed the new brain's startup import; without the new type it skipped those files and the batch completed, so docs.rizom.ai reported a successful sync with no guides. An import job now names the entity types it carries and a worker that does not register one fails the job, which retries on the current worker. The sync checkpoint records which entity types the last scan covered: when the set changes, a startup or import fails, or a worker refused a job, the next sync rescans every file instead of only what changed since the checkpoint. Concurrent sync requests wait for each other instead of the later one reporting "no files to import", the startup run records its own outcome, and a worker process no longer marks the running startup sync as failed. `directory_sync` takes `full: true` to rescan every file on demand.
+
+## 0.2.0-alpha.617
+
+### Patch Changes
+
+- [#789](https://github.com/rizom-ai/brains/pull/789) [`32e8e61`](https://github.com/rizom-ai/brains/commit/32e8e610dc1f770ca749563f0c9a9937c1afcdf9) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Several files attached to one chat message are kept together: the brain proposes all of them in one confirmation, listing each file's title and type, and one confirmation saves them all. A file that cannot be saved does not stop the others, and the reply names what was saved. An uploaded note is titled by its first `#` heading, else its file name; a title the user states still wins (a title that only repeats the file name does not count), and the confirmation names the title the note is saved under. An uploaded file's own frontmatter is folded into the note's frontmatter instead of being left in its body. A retry after a failed upload or generation replaces the failed entry it left behind instead of being refused as already existing, when the caller may delete it. A request to change a saved note no longer generates a duplicate "-2" note beside it; the brain is pointed to update the note itself. An attached file is saved through its upload, not re-read from the chat text. A Studio approval card shows what an action did only once it is done. The reply to a confirmed save says what was saved ("Completed: Saved note …"), and while its content is still being processed, that it is saved; only a generation says its draft is generating.
+
+## 0.2.0-alpha.616
+
+### Patch Changes
+
+- [#793](https://github.com/rizom-ai/brains/pull/793) [`a0c05f7`](https://github.com/rizom-ai/brains/commit/a0c05f71262117c789da4926c909ff31f2cd28e4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A reply that proposes an action needing confirmation now keeps what the agent wrote and asks for confirmation below it. Before, the whole reply became "Confirmation required.", so an answer written in the same turn, such as a requested triage note, was lost. When the agent wrote nothing, or wrote only the request, the reply is still just "Confirmation required." The MCP chat tool's confirmation response carries the reply as `text`, and basic-MCP evals read it from there.
+
+## 0.2.0-alpha.615
+
+### Patch Changes
+
+- [#791](https://github.com/rizom-ai/brains/pull/791) [`d7cd6c7`](https://github.com/rizom-ai/brains/commit/d7cd6c723f52dc915f5e2a1d2af27ba413c3b163) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A bare weekday now resolves forward from today. The agent's instructions list the date of each of the next seven days, starting today, and say that "Friday" or "by Friday" means the next one on or after today and never a past date. On a Saturday the agent sometimes turned "by Friday" into the day before; with the dates in front of it, it no longer does.
+
+## 0.2.0-alpha.614
+
+### Patch Changes
+
+- [#790](https://github.com/rizom-ai/brains/pull/790) [`ffda957`](https://github.com/rizom-ai/brains/commit/ffda95781512c659f3d53c056b262af4f9560f9f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Asking a brain about an entity whose content is all frontmatter, such as its style guide, now returns the answer. Before, the citation for that entity carried an empty excerpt, which broke the response contract and turned the whole chat reply over MCP or web chat into a validation error. A citation with nothing to quote now has no excerpt, and a malformed card is left out of a reply instead of failing it.
+
+- [#788](https://github.com/rizom-ai/brains/pull/788) [`e32ef03`](https://github.com/rizom-ai/brains/commit/e32ef03b11da06ded05a1a039be2ad64dd715706) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Text pasted to be saved as a portfolio project, a deck or a doc is kept as written, the way posts are. A leading `# Title` heading becomes the title, and the brain fills in what the type needs: a project gets a card description and the year the text names, saved as a draft; a deck is split into slides on its headings when the text has no `---` separators, keeps its first heading as the title slide, and gets a description; a doc goes after the last page, in the docs' only section or the one the user names. When the year, the section, the title or the slide breaks cannot be derived, the brain asks once, and the save after the answer stores the originally pasted text unchanged, whatever the agent resends; a deck can take a slide per paragraph. A project page shows a body written outside the case-study sections, and listing projects shows each one's description. Generating a deck from a prompt works again: its placeholder kept no slide and failed every generation. A new deck without slide separators gets a validation message in Studio instead of a server error.
+
+## 0.2.0-alpha.613
+
+### Patch Changes
+
+- [#787](https://github.com/rizom-ai/brains/pull/787) [`3eb382a`](https://github.com/rizom-ai/brains/commit/3eb382a06f8b849b5dee6a10467b71037edd162e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Each agent step sends a smaller prompt: about 3,300 fewer input tokens per step on both a team brain (from about 14,200 to 10,900) and a personal brain (from about 11,900 to 8,600). The agent resends its whole prompt on every step of a turn, and much of it said the same thing twice. Each system tool's guidance now lives only in that tool's description, which the agent receives with the tool and only when the caller may use it. The Entity CRUD instructions keep the rules that span the tools and the entity type list. The agent-to-agent guidance moved into the `agent_call` description, the site build guidance into `site-builder_build-site`, and the publishing guidance into `publishing_manage`; the identity section no longer repeats the write confirmation rules. The image and document instructions name the current `system_generate` operations. Tool schemas no longer carry the `$schema` draft URI or a confirmation's `expiresAt`.
+
+## 0.2.0-alpha.612
+
+### Patch Changes
+
+- [#777](https://github.com/rizom-ai/brains/pull/777) [`484f1ae`](https://github.com/rizom-ai/brains/commit/484f1ae9d67540fc2b494fb073fe42c9234a17f0) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The docs footer's theme toggle switches between light and dark again, and its label names the theme it switches to. Header and footer links take their own muted colors again, with the current page emphasized.
+
+- [#777](https://github.com/rizom-ai/brains/pull/777) [`6fe5a04`](https://github.com/rizom-ai/brains/commit/6fe5a044ac5315e0c29075e9d810d0989217822f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Brains can carry moving-in guides: a `guides` plugin with a `guide` entity type for walkthroughs addressed to one kind of user. A guide's frontmatter names who it is for, the recipe it starts from, optionally what it uses from that recipe (`brings`, shown in place of the recipe's own lines), and the material that user already has with what each part becomes; its body is markdown, one `##` stage per heading. Guides render inside the docs chrome at `/guides/<slug>`, with an index of every guide at `/guides`; the docs header links to it. The plugin also offers `guides:guide-band`, the guides as a band for a docs page composed of sections, and the docs plugin offers the docs home in two parts (`docs:doc-home-hero`, `docs:doc-home-sections`) so a site can set such a band between them. The plugin is off by default; a brain adds it with `add: [guides]`.
+
+  The agent answers from them. Someone who says who they are and asks where to start, or how to run a brain of their own, gets the matching guide: the agent lists the guides, reads the one whose metadata fits the person and names it by its title; a how-to question is searched in the docs first. `network_ask` asks peer brains only after this brain's own search found little, and is offered to the agent only while the brain has an approved peer to ask: a tool can declare `isAvailable`, checked as each agent turn starts. An answer's sources include a result whose page the answer links, as well as those it names by title.
+
+  A `system_search` result for a long entity (more than 3,000 characters of text) no longer carries its whole content: its `excerpt` holds the sections that best match the query, within that bound, and `excerpted: true` marks it; `system_get` reads the entity whole. A search scoped to a type the index leaves out (`embeddable: false`, such as `site-info`) answers with `notSearchable` and a hint to list and read that type, instead of an empty result, and the agent is told to search each entity type a user names in one step rather than after a broad search.
+
+  Eval suites in `brain.eval.yaml` can set the `site` and `domain` a suite renders with, and a case can assert the sources a reply shows with `expectedSources` (`id`, optional exact `url`, `cited: false` for a source that must not appear). The requirement judge reads a prohibition ("does not claim X") as met when the reply does not do it. The `docs` suite evaluates the doc-brain composition with its docs and guides; its seed is the docs sync's output for the files it holds (`bun run docs:seed` rewrites them, and `docs:check` fails when they drift).
+
+- [#777](https://github.com/rizom-ai/brains/pull/777) [`3a3c1cc`](https://github.com/rizom-ai/brains/commit/3a3c1cc59afbc65e3ee2848546082a5dd0b311a9) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A PDF uploaded in chat and kept as a note gets its text again. The released brain ships as one bundled file, and pdf.js looked for its worker in a file next to it, so every PDF import failed with "Setting up fake worker failed". The worker now loads in the same process.
+
+- [#777](https://github.com/rizom-ai/brains/pull/777) [`f56e414`](https://github.com/rizom-ai/brains/commit/f56e414707fb949357b90164a89a3b1e2ae3bb2e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A writer's own text becomes a post as written. Saving an essay as a post completes what a post needs around the text: a leading `# Title` heading becomes the title, and the brain adds the excerpt, author and draft status. An essay already published elsewhere comes in published, with its original date, and its original address as the page's canonical link. Turning a note into a post keeps the note's text; asking for a post written from a note now writes it from that note's content. Publishing a post keeps a publication date it already has. Saving or replacing with text pasted in the conversation tolerates how agents point at it: empty optional source fields count as omitted, a boundary whose spacing differs from the message still matches when it is unique, and a pasted document with frontmatter starts at its opening fence rather than at the blank lines before it. `boundaryMode: "frontmatter"` selects a pasted document from its opening fence without naming any boundary, and an agent that names the document's own `---` fences as boundaries gets the same selection when those fences are the message's only `---` lines.
+
+## 0.2.0-alpha.611
+
+### Patch Changes
+
+- [#784](https://github.com/rizom-ai/brains/pull/784) [`ab6a42e`](https://github.com/rizom-ai/brains/commit/ab6a42e6f19b29ec65f7094f290748c4516b623b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A changed anchor profile name, email or website is stored as written. Before, saving the profile wrote the previous name back over the new one in the stored profile, so the agent card, the Studio header and the site kept the old name while the brain-data file showed the new one.
+
+## 0.2.0-alpha.610
+
+### Patch Changes
+
+- [#783](https://github.com/rizom-ai/brains/pull/783) [`7e43d69`](https://github.com/rizom-ai/brains/commit/7e43d692258d643c81af09d5467509f3a609cee1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A personal or professional brain starts with only `AI_API_KEY` set. With `SETUP_EMAIL_TO` unset, the notifications plugin boots without a default recipient instead of failing with "Invalid plugin config for notifications", and the brain prints the passkey `/setup` link in the terminal; the setup email is sent once `SETUP_EMAIL_TO`, `SETUP_EMAIL_API_KEY`, and `SETUP_EMAIL_FROM` are set. `brain init --recipe team` now scaffolds the same `auth-service`, `notifications`, and Resend `email` config, so invitations are emailed once those variables are filled in; while they are unset, a team brain starts and Admin → Add a person offers a manual invite link.
+
+## 0.2.0-alpha.609
+
+### Patch Changes
+
+- [#782](https://github.com/rizom-ai/brains/pull/782) [`f0bce99`](https://github.com/rizom-ai/brains/commit/f0bce99259bf97144fd6f8ffa99d4997b6d47a4d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A running brain picks up files added, edited and deleted in `brain-data/` again when the brain lives under a dot-directory such as `~/.local/share` or `~/.config`. The directory watcher ignores dotfiles and dot-directories only inside the sync path (`.git`, `.obsidian`); a dot-directory above it no longer hides the whole tree, which left those changes unseen until the next start.
+
+## 0.2.0-alpha.608
+
+### Patch Changes
+
+- [#778](https://github.com/rizom-ai/brains/pull/778) [`66de6ee`](https://github.com/rizom-ai/brains/commit/66de6ee6c8c1a29d5b4d9220dcc7375dd5e679b0) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A site that declares more than one language is built in each of them. Every route is built in the default language at its own path, and again under each other language's path (`/zh-tw/about`) from copy saved for that language as `site-content/<tag>/<route>/<section>.md`. A page is built in a language only once every section on it has copy in that language, never from the default language's copy; routes fed by a datasource stay in the default language. Each page's `<html lang>` is its language. A page built in more than one language links every version of itself with `hreflang` and `x-default` as absolute URLs from the build's public URL, the sitemap lists every version, and a translated page's navigation lists the pages built in its language at their paths. site-info takes a `translations` block with the site's title, description, copyright and call to action per language; a language is built only once site-info has its block, and its pages wear that chrome. A translated page's head and navigation label come from its route's translation, else the site's title in that language. A page in a language a section has its own drawing for renders that drawing; every other page renders the section's default component.
+
+## 0.2.0-alpha.607
+
+### Patch Changes
+
+- [#771](https://github.com/rizom-ai/brains/pull/771) [`2430974`](https://github.com/rizom-ai/brains/commit/243097482901068f7c866456199478728d014cfa) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The shared Ask box draws its scrollbars thin, in the site's rule color on a clear track, instead of the browser's default gray bars: the conversation, the question field, code blocks and the phone sheet alike.
+
+## 0.2.0-alpha.606
+
+### Patch Changes
+
+- [#763](https://github.com/rizom-ai/brains/pull/763) [`25fe0c1`](https://github.com/rizom-ai/brains/commit/25fe0c1f74ea07552df6d9540b49d410425ef989) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Site sections read their saved content raw, so an image in a section's content reaches the site as its `entity://image/<id>` reference, and the site renders the image the build writes, instead of receiving it inlined as a data URL. The scoped read view a site build uses now also scopes raw lookups.
+
+## 0.2.0-alpha.605
+
+### Patch Changes
+
+- [#758](https://github.com/rizom-ai/brains/pull/758) [`02cfd7e`](https://github.com/rizom-ai/brains/commit/02cfd7e3aa80d91fef12d432468c64cc31771e81) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `action_item_create` takes a due date: the date a request names, as YYYY-MM-DD, or "none". A due date that is not a date is refused with today's date, so the agent can correct it.
+
+- [#758](https://github.com/rizom-ai/brains/pull/758) [`972bf64`](https://github.com/rizom-ai/brains/commit/972bf645e9a28ab64bce742e807bd458fab8325c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Action items can have a due date. Most cards have none; a card gets one when someone names a date. A due date someone changes on a card the channel pickup found makes the card the board's, so the pickup never overwrites it.
+
+- [#758](https://github.com/rizom-ai/brains/pull/758) [`ba58366`](https://github.com/rizom-ai/brains/commit/ba583664f34c74c28b4f6f168b0e53930b6b03b3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The brain's agent knows today's date (UTC), so it resolves "Friday" or "next week" from it instead of guessing from its training.
+
+- [#758](https://github.com/rizom-ai/brains/pull/758) [`b685764`](https://github.com/rizom-ai/brains/commit/b6857641f37ba66c9eab2770563d95b5957a2776) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The channel pickup gives a card the due date the messages name ("by Wednesday", "end of the month"), resolved from the day the message was written, and moves or clears it when later messages do; a card whose messages name no date gets none. A message that changes one of the channel's cards no longer also adds it as a new card, and a card changed twice in one batch ends as the latest message says.
+
+- [#758](https://github.com/rizom-ai/brains/pull/758) [`6ffc528`](https://github.com/rizom-ai/brains/commit/6ffc528dbf456597154c5fbb0de223306a19e448) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The board shows when a card is due, next to who is on it, and marks a card still to do past its due date Overdue; the open card lists it as Due. The channel note names a card's due date too.
+
+- [#758](https://github.com/rizom-ai/brains/pull/758) [`341189a`](https://github.com/rizom-ai/brains/commit/341189a5052a0b82bbdd39e3b32c37e24145629f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio edits a date field (an ISO date, such as an action item's due date) with a native date picker; clearing it removes the date.
+
+## 0.2.0-alpha.604
+
+### Patch Changes
+
+- [#757](https://github.com/rizom-ai/brains/pull/757) [`019d0e3`](https://github.com/rizom-ai/brains/commit/019d0e3a775e5a5156127f5d20c62d4916f38b0b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio no longer shows the conversation and channel ids of an action item, decision or summary: they are long chat-app ids no one reads, and the channel name stays. A long read-only value in the properties panel now wraps instead of widening the panel, which made it unreadable on mobile.
+
+## 0.2.0-alpha.603
+
+### Patch Changes
+
+- [#756](https://github.com/rizom-ai/brains/pull/756) [`574e51d`](https://github.com/rizom-ai/brains/commit/574e51d74ce4dd65889c6ffc9251d0d096e20b9b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The channel pickup's note is posted as soon as the pickup finishes. A job enqueued while handling an event joined that event's operation, so its completion was withheld as a step of a batch, and the note waited for the next restart. Jobs can now be enqueued `detached`, as an operation of their own; the pickup is.
+
+- [#756](https://github.com/rizom-ai/brains/pull/756) [`381719d`](https://github.com/rizom-ai/brains/commit/381719d6a6a73d3955f45f58b3c948522ab3277f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A channel note no longer announces cards deleted before it was posted; a note whose cards are all gone is dropped instead of posted.
+
+## 0.2.0-alpha.602
+
+### Patch Changes
+
+- [#754](https://github.com/rizom-ai/brains/pull/754) [`666ba2a`](https://github.com/rizom-ai/brains/commit/666ba2a20c7af3d74f89d3d8ab0027dd1f163c90) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `ask-content` moves from the core bundle to the chat bundle, beside Web Chat, its reader. A brain without the chat bundle no longer lists an Ask content entity type that nothing shows; every brain with chat keeps it, and existing `ask-content` notes are unchanged.
+
+- [#755](https://github.com/rizom-ai/brains/pull/755) [`07f8a24`](https://github.com/rizom-ai/brains/commit/07f8a241522e3b58c9b2732f3af0a273272f4569) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Chat messages and cards name their channel as the chat app does ("#executive-room") instead of carrying Discord's composite channel id, which also broke the board's layout. A card whose channel has no name shows the app ("Discord") rather than the id, including cards stored before this change.
+
+- [#755](https://github.com/rizom-ai/brains/pull/755) [`76d9eed`](https://github.com/rizom-ai/brains/commit/76d9eed0d2f1857f8873f7b1e88d1aa8a3e5e2f4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The channel action item pickup leaves requests to the brain (an @mention and the brain's answer) to the brain itself, so asking the brain for a card no longer adds a second one. A task the messages state twice, or one the channel already has an open card for, is added once. A card goes to the member the messages name: a linked speaker is known by their member name, and a member who did not speak can own a card too.
+
+## 0.2.0-alpha.601
+
+### Patch Changes
+
+- [#753](https://github.com/rizom-ai/brains/pull/753) [`218fe3c`](https://github.com/rizom-ai/brains/commit/218fe3c7e8574f2f4439dd8f9785337871d87af0) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Each Brain process uses about 25–40 MB less memory at rest. The Git broker's RPC client now loads on first connection, so Effect's RPC, Schema and HTTP modules no longer run their load-time setup in the runtime bundle's top level, which had made JavaScriptCore compile that whole ~1.4M-instruction body in the supervisor, web and worker processes.
+
+## 0.2.0-alpha.600
+
+### Patch Changes
+
+- [#739](https://github.com/rizom-ai/brains/pull/739) [`a119ef1`](https://github.com/rizom-ai/brains/commit/a119ef13ad00c05e53e32472f7b0fa613ad65538) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Asking the brain for an action item creates a whole card: a new `action_item_create` tool on the action board writes it open, requested by the caller, from the conversation it was asked in and at the board's visibility (`shared` on a team brain), assigned to the member named, to the caller who takes it on, or to nobody. Action items no longer go through `system_create`, which could not set their capture time and status and made them public.
+
+- [#739](https://github.com/rizom-ai/brains/pull/739) [`7ca05ec`](https://github.com/rizom-ai/brains/commit/7ca05ec6f4f3880f0a6357f52aea939a26a26052) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A shared action item written by conversation memory no longer counts as edited on the board just because its file records its visibility: the entity service's own fields, now one exported list (`ENTITY_SYSTEM_FIELDS`), are ignored when telling a card the board owns.
+
+- [#739](https://github.com/rizom-ai/brains/pull/739) [`583e6e6`](https://github.com/rizom-ai/brains/commit/583e6e67b4040c2785b8a943c86f6dba7cc4a27b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The cards a channel pickup adds are announced in the channel: the brain pins each source message with 📌 and posts one short note listing the cards, with an Undo button per card. Notices are recorded with the pickup's bookmark and posted by the process running the chat app when it hears the pickup finish, or at the next start when a post failed or the process restarted.
+
+- [#739](https://github.com/rizom-ai/brains/pull/739) [`514584b`](https://github.com/rizom-ai/brains/commit/514584b9d85960da9a75ef7ba442653dae87d4a4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain picks up action items from the chat spaces it is configured for (`spaces`), without anyone mentioning it: each stored message wakes a job that reads the space's messages after a saved bookmark, with earlier ones as context, and adds a card for each action item they commit to, requested by its speaker and assigned to its owner when they have a brain account, at conversation memory's visibility. A catch-up at startup and daily queues any space whose messages are past its bookmark.
+
+- [#739](https://github.com/rizom-ai/brains/pull/739) [`5a183b2`](https://github.com/rizom-ai/brains/commit/5a183b29bd1515015aeed3ffc6e68927c87094fa) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The channel pickup revises its own cards when later messages change them: a card someone else takes over gets its new owner and text, and a card the conversation calls off or reports done is withdrawn for good. Cards the board has moved, noted, edited or reassigned are never changed. The channel note lists what was updated or withdrawn.
+
+- [#739](https://github.com/rizom-ai/brains/pull/739) [`3b478cb`](https://github.com/rizom-ai/brains/commit/3b478cb7922709dc1e4724998791395ed30fedbf) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Undo on a channel notice takes the card back: the card is deleted unless the board has already changed it, the notice strikes it through with who removed it, and the pickup never writes that card again. A card the board changed stays, and the notice says so. Chat interfaces send a click on any space notice to `chat:space-notice-action`, and the plugin that posted the notice answers with its new content.
+
+- [#739](https://github.com/rizom-ai/brains/pull/739) [`0423923`](https://github.com/rizom-ai/brains/commit/0423923d9543863f4ed1e26a5fc4ca510742c853) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A card found in conversation also records who it was assigned to, so a card whose owner someone changes counts as the board's, like one moved, noted or edited. The shared card writer can revise a found card's title, text and owner, and leaves every card the board has touched as it is.
+
+- [#739](https://github.com/rizom-ai/brains/pull/739) [`fa36dbf`](https://github.com/rizom-ai/brains/commit/fa36dbf1de65e76aff6f1501874c9a21d01c557f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The conversation service no longer broadcasts `conversation:digest` every few messages; nothing listened to it. `ConversationDigestPayload`, `conversationDigestPayloadSchema` and the service's digest configuration are gone. A plugin that follows a conversation listens to `conversation:messageAdded` and reads the stored messages it needs.
+
+- [#739](https://github.com/rizom-ai/brains/pull/739) [`2deb9d7`](https://github.com/rizom-ai/brains/commit/2deb9d7023dbfd4bc6d5451fe4ec6fec2ec9c9a1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Conversation memory drops its whole-conversation summary projector, which nothing in a running brain called since projection became scheduler-only: the summary extractor, its prompt and AI template, the source reader, the space eligibility check (which never matched a Discord space) and the admin "Conversation memory coverage" widget that measured it. Their evals go too. The plugin's configuration keeps only `memoryVisibility`; the other options were read only by the projector. Stored summaries and decisions are still read, listed and recalled.
+
+- [#739](https://github.com/rizom-ai/brains/pull/739) [`245a8ef`](https://github.com/rizom-ai/brains/commit/245a8ef5ea5a1465c03f20c32bf9949dbb50e3b8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Each message a chat interface stores for a configured space records the space it belongs to (`spaceId`, e.g. `discord:<channel id>`), so plugins can tell a space's messages apart without parsing the chat SDK's composite channel ids, which selectors do not match.
+
+## 0.2.0-alpha.599
+
+### Patch Changes
+
+- [#751](https://github.com/rizom-ai/brains/pull/751) [`592b0e7`](https://github.com/rizom-ai/brains/commit/592b0e7ba80af24b9b16d6b7b405552da7c84f71) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio's Overview is redesigned. A status line under the title says whether the brain is running and how its job queue stands. A Last 24 hours band shows every event of the day as a light; choosing one highlights its row. Needs you lists failures first, and its rows offer their links as buttons. What happened reads as a timed log grouped by time of day and leaves out failures already listed under Needs you. Each source shows its figures on its collapsed row, and the brain's runtime facts sit in one card that is always visible.
+
+## 0.2.0-alpha.598
+
+### Patch Changes
+
+- [#735](https://github.com/rizom-ai/brains/pull/735) [`9711864`](https://github.com/rizom-ai/brains/commit/9711864bd00590a352f62f13847ab3190b3ac293) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Account passkey registration now drops unknown fields from the credential response instead of rejecting it, matching passkey sign-in.
+
+- [#729](https://github.com/rizom-ai/brains/pull/729) [`bc6dc25`](https://github.com/rizom-ai/brains/commit/bc6dc251cd744afc2350947e4febd1cc7f5f099d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A keyboard-focused card or row title in Studio now rings the whole card or row it opens. Titles in the board, Inbox and Administration lists are clamped to two lines, which clipped their own focus ring to a sliver beside the text; the row now draws the ring 6px outside itself, clear of its text.
+
+## 0.2.0-alpha.597
+
+### Patch Changes
+
+- [#727](https://github.com/rizom-ai/brains/pull/727) [`552c5fe`](https://github.com/rizom-ai/brains/commit/552c5fed70e2d4af56cd37d575fe3906f1e0924c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Keyboard focus rings in Studio and the dashboard sit at one of two distances: 2px outside buttons, links and disclosure summaries, and 2px inside fields, panes and navigation rows. Links, back buttons, summaries and quiet record links drew theirs 3px or 4px out, and Studio's navigation rows 3px in.
+
+## 0.2.0-alpha.596
+
+### Patch Changes
+
+- [#725](https://github.com/rizom-ai/brains/pull/725) [`859a765`](https://github.com/rizom-ai/brains/commit/859a765df620909f3bee9d094c06e48ef7120a24) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `playbook_manage` status, start, and send-event results state each fact once, so a status refresh on the onboarding playbook carries about 3.4–4.6 KB instead of 8–10.6 KB. The active run appears only in `activeRun`; `runs` is replaced by `otherRuns`, a summary (id, playbook, current state, status) of the other runs in scope, omitted when there are none. The state's instructions, Done When, and transitions appear only in `currentState`, and `validEvents`, `operatorActions`, and `blockedEvents` now list event names of those transitions instead of repeating them. The per-state `guidance` text and the configured `lifecycle` map are gone: the active-playbook context of each turn carries the state, its goal status, and the event rules, the goal verdict stays in `activeRun.gateVerdicts`, and the registered instructions list the configured lifecycles. `guidance` now appears only after an operator action, naming that action and its source state. The unread XState run snapshot is no longer returned.
+
+## 0.2.0-alpha.595
+
+### Patch Changes
+
+- [#723](https://github.com/rizom-ai/brains/pull/723) [`bc97019`](https://github.com/rizom-ai/brains/commit/bc97019d33a717c4b9c1f151e3f20c9d32dd6e0b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Operator views no longer emit the old `declarative-*` and `operator-*` class names (`declarative-detail-master`, `declarative-columns`, `operator-key-values`, `declarative-card` and others); no stylesheet read them. Their elements carry data attributes instead (`data-detail-master`, `data-columns`, `data-facts`, `data-card`, …), alongside the existing `data-block` and `data-operator-blocks`. Disclosures keep their class hooks, which are passed through the host component's `className`.
+
+## 0.2.0-alpha.594
+
+### Patch Changes
+
+- [#722](https://github.com/rizom-ai/brains/pull/722) [`9bd1b58`](https://github.com/rizom-ai/brains/commit/9bd1b58d8a55b5d17f0898fba303896d25f30dcd) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Saving a pasted document that starts with frontmatter no longer takes a failed attempt first: `system_create` now says the frontmatter `---` fences belong to the content, so the agent selects the document after the save instruction instead of treating the fences as delimiters. A first `system_create` or `system_update` request that fills in a user-message source hash is no longer refused as "changed after the proposal"; the hash is checked only when an approval is replayed. `system_analytics` names each report's params without repeating the report's description, which the tool description already carries, so every agent call sends about 200 fewer tokens.
+
+## 0.2.0-alpha.593
+
+### Patch Changes
+
+- [#721](https://github.com/rizom-ai/brains/pull/721) [`708d158`](https://github.com/rizom-ai/brains/commit/708d158447147d8102ba4981780e2a4ee25f3948) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An open table row in Studio now looks like an open list row: the same accent edge on a neutral tint, instead of the card surface. Lists and tables beside an open detail share one selection style.
+
+## 0.2.0-alpha.592
+
+### Patch Changes
+
+- [#718](https://github.com/rizom-ai/brains/pull/718) [`1b2f18b`](https://github.com/rizom-ai/brains/commit/1b2f18bc3282f11da720631f9fd262585c3269ed) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The console's layout conditions are one canonical set. Every `@media` and `@container` rule in the app controls, the operator renderer and Studio is one of the named conditions in `@brains/app-ui-react/breakpoints`, and a test rejects any other. The near-duplicate widths that had drifted apart now share one value: 700px rules move to 720px, and 860px, 960px and 1000px rules move to 900px, so layouts switch at the same widths across the console.
+
+## 0.2.0-alpha.591
+
+### Patch Changes
+
+- [#717](https://github.com/rizom-ai/brains/pull/717) [`6ddbdf7`](https://github.com/rizom-ai/brains/commit/6ddbdf79c1bc510bc399b0fb1cc21beda1f2d214) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Action items and decisions are stored as flat files: a card added on the board is named after its title (`action-item/order-name-badges-k3f9a2.md`), an Inbox card is `inbox-<source>-<item>` and conversation memory is `<conversation>-<type>-<n>-<hash>`, with no colon to nest them in folders. Existing ones move to their flat ids once startup content settles, keeping their content, visibility and dates.
+
+- [#716](https://github.com/rizom-ai/brains/pull/716) [`d058a1f`](https://github.com/rizom-ai/brains/commit/d058a1f4cf5612c0445f7f408c03787bb3df0cde) Thanks [@yeehaa123](https://github.com/yeehaa123)! - When a tool call fails and the model ends its turn with no text, the reply now reports the tool's error instead of arriving empty. `playbook_manage` tells the model that `action=start` requires `playbookId`, and an action missing a required field returns a readable error naming the field. The playbook entity instructions name `playbook_manage action=status` instead of the removed `playbook_status`.
+
+## 0.2.0-alpha.590
+
+### Patch Changes
+
+- [#715](https://github.com/rizom-ai/brains/pull/715) [`ff7e335`](https://github.com/rizom-ai/brains/commit/ff7e33579f76efa2278219bf7c1c834bc8fcaa92) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Chat source lists name and link each source without its excerpt, in the web chat (the guest Ask box) and in Studio's chat thread.
+
+## 0.2.0-alpha.589
+
+### Patch Changes
+
+- [#714](https://github.com/rizom-ai/brains/pull/714) [`3780862`](https://github.com/rizom-ai/brains/commit/37808629ea6d5192cb522721a0741df2430c237b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The Board is now a team capability. `action-board` is no longer part of the `chat` bundle; the team recipe adds it alongside `docs`, so personal and professional brains no longer get the Board, Inbox card tracking or the `action_item_update` tool. Action items extracted from conversations still appear in the Library and on the Overview. A brain that wants the Board without the team posture adds it explicitly with `add: [action-board]`.
+
+## 0.2.0-alpha.588
+
+### Patch Changes
+
+- [#712](https://github.com/rizom-ai/brains/pull/712) [`b9b5e53`](https://github.com/rizom-ai/brains/commit/b9b5e538a91c39a4a5fecfb8bc742d5f31e4da95) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio shows a site build's real outcome, and a build after a failed one renders again. A brain's web and worker processes each kept their own copy of the build status and wrote it back whole, so one could erase the other's update: a build that published could still show as failed. Status records are now read and written back atomically by every process. A build with unchanged inputs used to skip publication even right after a failed build; it now renders and publishes again until a build succeeds.
+
+- [#713](https://github.com/rizom-ai/brains/pull/713) [`5312f34`](https://github.com/rizom-ai/brains/commit/5312f34e940e85817011ee52310cce4dc1f4edd7) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The dashboard's site health widget renders without React warnings: it passed `class` instead of `className` and gave its fixed children as unkeyed lists, so every render logged warnings.
+
+## 0.2.0-alpha.587
+
+### Patch Changes
+
+- [#710](https://github.com/rizom-ai/brains/pull/710) [`8ea6226`](https://github.com/rizom-ai/brains/commit/8ea62265d48981a2f25c5c21909ded6fdc4245fb) Thanks [@yeehaa123](https://github.com/yeehaa123)! - FAQ sources no longer keep an excerpt. Each source is one line in the body: its title linked to its address and the brain it came from. FAQs stored with quoted excerpts under their sources are read without them and written without them on their next save or import.
+
+## 0.2.0-alpha.586
+
+### Patch Changes
+
+- [#709](https://github.com/rizom-ai/brains/pull/709) [`533891a`](https://github.com/rizom-ai/brains/commit/533891a6e04303a7932b0058636117d06cb723a3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An open card or row in Studio no longer has its accent edge drawn on its text. While a detail is open, the list or table beside it keeps a 14px gutter on every row, so the marker sits clear of the open row's title and the titles stay aligned, and the open row takes a faint neutral tint that shows even on a board column of the same colour as the card.
+
+## 0.2.0-alpha.585
+
+### Patch Changes
+
+- [#708](https://github.com/rizom-ai/brains/pull/708) [`42b4250`](https://github.com/rizom-ai/brains/commit/42b425085ef058e8ff474e5c7d9f9325eb03a7df) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Searching a large brain no longer freezes its worker. Search ranked each candidate's keyword match with a full-text query run once per entity, three seconds on a book corpus and long enough on a small server to miss the worker's heartbeats, so builds were killed and retried and Studio's build buttons stayed locked; the matches are now found once per search.
+
+## 0.2.0-alpha.584
+
+### Patch Changes
+
+- [#707](https://github.com/rizom-ai/brains/pull/707) [`1afc54f`](https://github.com/rizom-ai/brains/commit/1afc54fed98f124c2eff2a2d9dba5f85b3191ec8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An FAQ's sources live in its body, not its frontmatter. The body uses the shared structured content layout: the answer under "## Answer", the sources as a list of links (with the brain each came from, and what it said as a quote below), then any alternative answers. Studio's form loses the long sources block; existing FAQs are read as before and written in the new layout on their next save or import.
+
+## 0.2.0-alpha.583
+
+### Patch Changes
+
+- [#706](https://github.com/rizom-ai/brains/pull/706) [`af6562c`](https://github.com/rizom-ai/brains/commit/af6562c47a58863dde11ccae8b6d9815a19c5194) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Structured entity bodies keep their markdown. Reading a section used to rebuild its text from plain words, emphasis and strong only, so links, inline code, code blocks, quotes and headings inside a field were lost on the next save. A section now reads back exactly as written, list items included, and a custom field parser receives the section's markdown.
+
+## 0.2.0-alpha.582
+
+### Patch Changes
+
+- [#698](https://github.com/rizom-ai/brains/pull/698) [`9a30c7c`](https://github.com/rizom-ai/brains/commit/9a30c7ce1c6f7c16ce209c4211a59edb3a639434) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The ⌘K palette names every search hit the way Studio does, through its type: a Brain Character hit reads as its name ("Profound Specialist") instead of its id, and the Brain Character's name is now part of its searchable metadata.
+
+## 0.2.0-alpha.581
+
+### Patch Changes
+
+- [#702](https://github.com/rizom-ai/brains/pull/702) [`4d7f623`](https://github.com/rizom-ai/brains/commit/4d7f623c4df9dfcf4fdafecd70b20ff8939f1aba) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain that crashed during a large import starts again in seconds. Recovering the import batches a crashed start left open read the whole job queue once per batch, so each crash made the next start slower until it missed its startup deadline every time; a batch's jobs are now found through an index on their root job.
+
+- [#701](https://github.com/rizom-ai/brains/pull/701) [`4a8b28e`](https://github.com/rizom-ai/brains/commit/4a8b28ed24df9b18d418b256ba425acb09088132) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio's workspace cards hold together at every width. Blocks embedded in Studio now lay out by the width they are given, not only the window's, so beside the section navigation a board pairs its columns instead of squeezing four into a narrow pane, two-column pages stack, and rows wrap. A matrix lays out by its own width in any host, and a board card stacks its title over its actions in a narrow column, so titles no longer break mid-word. Facts flow into columns on wide pages and give a long value its own line. Routes tables span their column and read as compact entries on phones. Action forms gain a `textarea` control, used for a board card's details. Fields use the interface's type size on desktop, keeping 16px on phones and touch screens. Dialog and menu shadows no longer draw a pale halo on the paper climate. An empty series collapses to its timeline, Traffic's overview totals caption their change instead of repeating the total, Content sync's runs read like Site's builds, and a run of skipped site builds folds into one entry.
+
+## 0.2.0-alpha.580
+
+### Patch Changes
+
+- [#700](https://github.com/rizom-ai/brains/pull/700) [`6c0edde`](https://github.com/rizom-ai/brains/commit/6c0eddefe8e4401a8e4fab08ab5475baa44c8c0b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio's editor no longer shows frontmatter as JSON on any entity type. Lists and objects read as content; a record or unknown value is read-only instead of a blank box that would overwrite it. Fields written by the brain rather than a person show as read-only facts and disappear when empty: where an FAQ, decision, summary, link, mail item, reply draft, contact request, social post, agent, book, newsletter, SWOT or wish came from. People show by name, never by id, and internal hashes and refresh state are off the form. Decisions are headed by their text and summaries by their channel and day, not their ids.
+
+## 0.2.0-alpha.579
+
+### Patch Changes
+
+- [#699](https://github.com/rizom-ai/brains/pull/699) [`d0e5a7f`](https://github.com/rizom-ai/brains/commit/d0e5a7f9e15e54213b700f3579f016a3fb80b9bd) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain no longer stalls its worker for seconds at a time under heavy content changes, which on a small server let the supervisor take the worker for hung and stop the brain. The local database client gives the event loop a turn whenever a run of statements has kept it for 50 ms, so timers and the worker's heartbeat keep running; deleting an entity removes its keyword-search row by rowid instead of reading the whole search index; a job deduplicated by key reads only that key's active jobs, through a new index; the embedding backfill runs once the brain is serving instead of holding up its start; and removing entities whose files are gone checks every entity of a type, not only the first 1,000.
+
+## 0.2.0-alpha.578
+
+### Patch Changes
+
+- [#697](https://github.com/rizom-ai/brains/pull/697) [`c088ccd`](https://github.com/rizom-ai/brains/commit/c088ccda264377d50c7755179dd05718a28a3cd0) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio's editor shows an action item the way the board does. Assigned To lists people by name and adds them from the brain's members; Requested By names who added the card. Where a card came from (origin, channel, source, capture time) shows as read-only facts and disappears when empty, the body hash is no longer on the form, and the page is headed by the card's text instead of its id. Entity adapters can now name an entry for display with an optional `displayTitle`, and schemas can mark fields for Studio with `studioWidget` metadata (`members`, `people`, `provenance`, `hidden`).
+
+## 0.2.0-alpha.577
+
+### Patch Changes
+
+- [#696](https://github.com/rizom-ai/brains/pull/696) [`4a45567`](https://github.com/rizom-ai/brains/commit/4a45567fe67b49c65ac8abeff55bddfbf42f4787) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A card on the Board is assigned to one of the brain's members: New card and Track as action item offer the members (everyone but suspended people) instead of a free-text name, and the card stores the member's id with the name. An assignee who is not a member is refused. Across Studio, an optional dropdown now starts on an empty "None" choice instead of preselecting its first option.
+
+## 0.2.0-alpha.576
+
+### Patch Changes
+
+- [#695](https://github.com/rizom-ai/brains/pull/695) [`9435145`](https://github.com/rizom-ai/brains/commit/9435145a9d1168b0d620573ee75a1bba68ceb4b5) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The Board no longer reports what you can see: a move, a note, a tracked Inbox item or a new card shows itself on the board, and only a problem (a card that moved underneath you, one that is gone) gets a message. New card's form closes and clears once the card is added, and the note on how many Done cards the board shows is gone. Across Studio, a form whose action has nothing to report clears itself instead of saying "Completed.", and an action reply with no fields shows no result box.
+
+## 0.2.0-alpha.575
+
+### Patch Changes
+
+- [#693](https://github.com/rizom-ai/brains/pull/693) [`7377890`](https://github.com/rizom-ai/brains/commit/7377890011efcad3216cbc6f5820e32cf8519240) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Site builds of large brains use less memory and stay closer to linear time: each page is prepared as it is rendered, a few at a time, so a build no longer holds all of its pages; the input fingerprint hashes each page instead of the whole build, route generation and the image scan read entities a page at a time, a book's sections are read through the slug index, Tailwind reads the classes collected while pages render instead of scanning every page, and a theme page reads its neighbours' fields without loading their text. An unpaginated index, such as `/books`, now lists every entity rather than the first 100.
+
+## 0.2.0-alpha.574
+
+### Patch Changes
+
+- [#686](https://github.com/rizom-ai/brains/pull/686) [`9215754`](https://github.com/rizom-ai/brains/commit/921575475d110922ffa7440ff85ea776e6649f45) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio links in documents and Chat render as styled links again; following an external link asks first in a proper dialog instead of dropping an unstyled prompt into the paragraph.
+
+  Studio names things the way people write them: "New note", "New FAQ", "New series", "Ask Content" and "Site Info" instead of "New Notes", "New faq", "New serie", "Ask Contents" and "Site Infos"; field and prompt labels keep acronyms ("OG Image", "Canonical URL", "AI", "LinkedIn"); choice lists show "Published" rather than "published"; and Studio copy uses American spelling ("Summarize body").
+
+  Studio names entries by their title instead of their id: skills by name and FAQs by question in lists and editor headings, Overview's recent activity ("Resilience Is Not Redundancy" · "Post updated"), and ⌘K search results. Administration names passkeys "Synced passkey" or "Device passkey" as Account does, and Site shows when the live copy was published and how many pages it has, keeping the build id with the render details.
+
+  Studio speaks plainly: a new entry asks for a "File name" and says where it saves; path errors, the delete confirmation and folder lists drop storage jargon; lists count "entries" once (no pager for a single page); Guest chat reads "Turn on guest chat", "$0.00" and "0 bytes of 4 MB"; Traffic says which days have no traffic collected; and dashboard cards link to "Open Site" and "Open Publishing" rather than "Open in Studio".
+
+  New entries open on Source, read "Not created yet" until they exist, offer a "Create" action and say why it is unavailable; a blank new entry is no longer "unsaved". ⌘K offers Studio's own pages (Overview, Chat, workspaces, Account, and every collection on search) and no longer spell-checks the query. Administration and Account agree on linked identities (a passkey is a sign-in credential), Account names only the sections it has, a new operator lands in Studio after registering their first passkey, and derived skills keep their names across reruns instead of being deleted and recreated.
+
+  Studio looks right in the details: the collapsed rail centers Commands, glyph buttons such as "•••" no longer wrap on phones, phone titles keep three lines before clamping, Chat's composer shows one focus ring, captioned figures (Guest chat, Traffic) line up in columns, a selected row reads as selected rather than as an error in the dark climate, and a failed site build shows its actual error instead of "Handler returned failure". A port set through `plugins.webserver.productionPort` now also sets the local site URL, so the first-passkey setup link printed at startup uses the right port.
+
+  The console strip's Studio door opens Studio itself rather than its `/cms` redirect alias, a singleton that does not exist yet is named by its title, and Overview names entries written by projections (derived skills and topics) by their titles too.
+
+  Only public turns and site visitors' questions become draft FAQs; an operator's own Studio Chat questions no longer land in the Inbox as FAQs.
+
+  Prompts whose title is still the old generated form are corrected at boot ("…AI Response", "…LinkedIn"); titles you edited are kept.
+
+  Obsidian vault bases take the same names as Studio's collections ("FAQs.base", "Site Content.base"); a base under its earlier name moves once, keeping any edits.
+
+## 0.2.0-alpha.573
+
+### Patch Changes
+
+- [#694](https://github.com/rizom-ai/brains/pull/694) [`8a74229`](https://github.com/rizom-ai/brains/commit/8a7422918abeaee4f8ed448e3b2607bf404a01c9) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The Board has a New card button: a title, optional details and an assignee add a card to To do. A card added by hand records who added it and when, and shows "Board" where other cards show their channel or the Inbox.
+
+## 0.2.0-alpha.572
+
+### Patch Changes
+
+- [#692](https://github.com/rizom-ai/brains/pull/692) [`34154cf`](https://github.com/rizom-ai/brains/commit/34154cfc4f6126be21349515372c4c934c91f8ea) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Search returns only entity types the brain loads. Rows left by a plugin the brain no longer runs used to take result slots and log an error on every search. An unknown entity type now reports itself as unknown rather than as a failed registration.
+
+## 0.2.0-alpha.571
+
+### Patch Changes
+
+- [#691](https://github.com/rizom-ai/brains/pull/691) [`b0ae327`](https://github.com/rizom-ai/brains/commit/b0ae32764292843a6c211c198a2a75f2aee917e8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A passkey setup link that cannot register says why: its delivery has not been confirmed, it was already used or expired, or its delivery address is no longer valid. It used to report every case as "Passkey registration user is unavailable".
+
+## 0.2.0-alpha.570
+
+### Patch Changes
+
+- [#687](https://github.com/rizom-ai/brains/pull/687) [`d343cb9`](https://github.com/rizom-ai/brains/commit/d343cb9e486841acd8741d48783a408fb618f089) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A Slack member an Admin has attached to a person now speaks with that person's role, the same way an attached Discord user does. A revoked or suspended binding drops the speaker to public; unbound Slack members still follow `slack:*` permission rules.
+
+- [#689](https://github.com/rizom-ai/brains/pull/689) [`b445dc9`](https://github.com/rizom-ai/brains/commit/b445dc94e3a7e72c6977647aba2b573132c0add1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The `topic-distribution` report is now a distribution. Each topic carries `sources`: the visible source entities whose current extraction votes support it, merged topics folded in, so a source may count for several topics. Topics are sorted by that count. A new `coverage` counts the visible source entities that extraction reads, how many it has read in their current version (`attributed`), and how many are pending extraction (`unattributed`), so a partly extracted brain does not read as a settled one. With no topics, `unextracted` now counts only the sources extraction reads; when a caller sees source content but extraction reads none of it, the report returns `outsideExtraction` instead, pointing to `system_search` without saying topics are on their way. Content extraction never reads, such as entities outside its visibility or drafts it skips, is left out of `coverage`. Previously the report listed topic ids and titles only, and the agent could not say which topics were most common.
+
+## 0.2.0-alpha.569
+
+### Patch Changes
+
+- [#684](https://github.com/rizom-ai/brains/pull/684) [`3fc892c`](https://github.com/rizom-ai/brains/commit/3fc892c84d2f683113eed0e5abd16c3ddf6811a5) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An entity type can retire frontmatter fields it no longer uses. Stored entities carrying a retired field still load, and the brain removes the field from them on start, including from synced files. Blog posts retire `ogDescription`, `twitterCard` and `atprotoUri`, which nothing read; publishing a post to ATProto no longer writes its record URI back into the post.
+
+  Agents retire `cardObservedAt`, `cardLastCheckedAt`, `a2aEndpoint`, `did` (the agent page shows `brainDid`) and `anchorDid`. The card refresh loop now keeps its failure counts, unavailability and stale deadlines outside the agent, starting from the values the agent already carries.
+
+  Newsletters retire `buttondownId` and `resendBroadcastId`; sending no longer writes the provider delivery id into the newsletter.
+
+  Docs retire `sourcePath`, and site content retires `routeId` and `sectionId`, which repeated the section's `route:section` id.
+
+  Decisions and action items retire `spaceId`, `sourceSummaryId`, `sourceMessageCount` and `projectionVersion`. An action item is now written in its trimmed shape on any save, so the rewrite on start migrates stored cards completely.
+
+  Conversation summaries retire `conversationId` (the summary's id is its conversation), `entryCount` (counted from the body) and `projectionVersion` (already part of the source hash).
+
+  Links retire `domain`; the link list, link page and ATProto record take the hostname from the URL.
+
+  Traffic snapshots retire `week`, `start` and `end`: a snapshot's days fix its ISO week and dates.
+
+  Mail items retire `source.senderKey` and `source.domain`, which nothing read. A type can now retire a field inside a frontmatter object, and a persist validator no longer sees retired fields.
+
+  Email reply drafts retire `updatedAt`; a draft reports its update time from the entity.
+
+  A type can list translated fields: stored keys its parser still reads to fill their new place, never written back. Action items use it for `timeRange`, which was kept in stored cards; the next start removes it.
+
+  Directory sync writes an imported file back in its stored form when the brain drops one of its fields, so a brain bootstrapped from an older content repository cleans its files too.
+
 ## 0.2.0-alpha.568
 
 ### Patch Changes

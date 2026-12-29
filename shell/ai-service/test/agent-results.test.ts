@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test";
+import { expectDefined } from "@brains/utils/expect-defined";
 
 import {
   buildAgentContactCandidateContext,
@@ -6,6 +7,10 @@ import {
   buildEntityMemoryContext,
   buildEntityMemoryRefs,
   buildRetrievedEntityRefs,
+} from "../src/entity-memory-refs";
+import { buildSourcesCardFromContextItems } from "../src/answer-sources";
+import {
+  buildTurnToolCalls,
   confirmationFrom,
   extractToolResults,
   stepFailures,
@@ -37,6 +42,37 @@ describe("buildRetrievedEntityRefs", () => {
     ]);
   });
 
+  it("pins exact reads, not Board summaries, search hits or requested ids", () => {
+    const grant = {
+      id: "grant",
+      entityType: "opportunity",
+      contentHash: "version",
+    };
+    expect(
+      buildRetrievedEntityRefs([
+        { toolName: "action-board_list", data: { cards: [{ id: "other" }] } },
+        {
+          toolName: "action-board_list",
+          args: { card: "wrong" },
+          data: {
+            open: { id: "room", revision: "card-rev", notes: "private" },
+          },
+        },
+        { toolName: "system_get", data: { entity: grant } },
+        {
+          toolName: "system_search",
+          data: {
+            results: [{ entity: grant }, { entity: { ...grant, id: "other" } }],
+          },
+        },
+      ]),
+    ).toEqual([
+      { entityType: "action-item", entityId: "room", revision: "card-rev" },
+      { entityType: "opportunity", entityId: "grant", revision: "version" },
+      { entityType: "opportunity", entityId: "other" },
+    ]);
+  });
+
   it("ignores failed reads and non-read tools", () => {
     expect(
       buildRetrievedEntityRefs([
@@ -48,6 +84,90 @@ describe("buildRetrievedEntityRefs", () => {
         { toolName: "system_list", data: { entities: [entity("x")] } },
       ]),
     ).toEqual([]);
+  });
+});
+
+describe("buildTurnToolCalls", () => {
+  it("distinguishes successful starts from named active lookups without copying private data", () => {
+    const start = {
+      toolName: "playbook_manage",
+      args: { action: "start" },
+      data: {
+        activeRun: { id: "run-1", status: "active", context: "private" },
+      },
+    };
+    expect(
+      buildTurnToolCalls([
+        start,
+        { ...start, args: { action: "status", playbookId: "board-review" } },
+        { ...start, args: { action: "status", runId: "run-1" } },
+        { ...start, args: { action: "status" } },
+        { ...start, data: { activeRun: { id: "run-1", status: "completed" } } },
+        { ...start, error: { message: "failed" } },
+        { ...start, toolName: "other" },
+      ]),
+    ).toEqual([
+      { toolName: "playbook_manage", ok: true, startedRunId: "run-1" },
+      { toolName: "playbook_manage", ok: true, checkedRunId: "run-1" },
+      { toolName: "playbook_manage", ok: true, checkedRunId: "run-1" },
+      { toolName: "playbook_manage", ok: true },
+      { toolName: "playbook_manage", ok: true },
+      { toolName: "playbook_manage", ok: false },
+      { toolName: "other", ok: true },
+    ]);
+  });
+
+  it("keeps a completed review as the lookup target, never a new start", () => {
+    const toolName = "playbook_manage";
+    const completed = { id: "prior", status: "completed" };
+    const named = { playbookId: "opportunity-review" };
+    const lookup = { toolName, ok: true, checkedRunId: "prior" };
+    expect(
+      buildTurnToolCalls([
+        {
+          toolName,
+          args: { action: "status", ...named },
+          data: { activeRun: completed },
+        },
+        {
+          toolName,
+          args: { action: "start", ...named },
+          data: { completedReview: completed },
+        },
+        {
+          toolName,
+          args: { action: "status" },
+          data: { activeRun: completed },
+        },
+      ]),
+    ).toEqual([lookup, lookup, { toolName, ok: true }]);
+  });
+
+  it("records each call in order, by name and whether it answered", () => {
+    expect(
+      buildTurnToolCalls([
+        {
+          toolName: "unified-inbox_list",
+          args: { limit: 20 },
+          data: { total: 2 },
+        },
+        {
+          toolName: "system_get",
+          args: { id: "x" },
+          error: { code: "not_found", message: "No note x" },
+        },
+        {
+          toolName: "system_get",
+          error: { message: "SDK rejected the tool call" },
+        },
+        { toolName: "unified-inbox_list", data: { total: 2 } },
+      ]),
+    ).toEqual([
+      { toolName: "unified-inbox_list", ok: true },
+      { toolName: "system_get", ok: false, code: "not_found" },
+      { toolName: "system_get", ok: false },
+      { toolName: "unified-inbox_list", ok: true },
+    ]);
   });
 });
 
@@ -356,9 +476,11 @@ describe("extractToolResults", () => {
     ]);
 
     expect(results.toolResults).toEqual([]);
+    const { id } = expectDefined(results.pendingConfirmations[0]);
+    expect(id).toStartWith("approval:");
     expect(results.pendingConfirmations).toEqual([
       {
-        id: "approval:call-1",
+        id,
         toolCallId: "call-1",
         toolName: "system_delete",
         summary: "Delete plan?",
@@ -370,7 +492,7 @@ describe("extractToolResults", () => {
     expect(results.cards).toEqual([
       {
         kind: "tool-approval",
-        id: "approval:call-1",
+        id,
         toolCallId: "call-1",
         toolName: "system_delete",
         summary: "Delete plan?",
@@ -382,7 +504,7 @@ describe("extractToolResults", () => {
     ]);
   });
 
-  it("names an approval without a call id by its tool and the calls made so far", () => {
+  it("links an approval to its card even without a provider call ID", () => {
     const results = extractToolResults([
       {
         toolCalls: [{ toolCallId: "read", toolName: "system_get", input: {} }],
@@ -414,9 +536,11 @@ describe("extractToolResults", () => {
       },
     ]);
 
+    const { id } = expectDefined(results.pendingConfirmations[0]);
+    expect(id).toStartWith("approval:");
     expect(results.pendingConfirmations).toEqual([
       {
-        id: "approval:system_delete:3",
+        id,
         toolCallId: "",
         toolName: "system_delete",
         summary: "Delete a?",
@@ -426,7 +550,7 @@ describe("extractToolResults", () => {
     expect(results.cards).toEqual([
       {
         kind: "tool-approval",
-        id: "approval:system_delete:3",
+        id,
         toolCallId: "",
         toolName: "system_delete",
         summary: "Delete a?",
@@ -435,7 +559,95 @@ describe("extractToolResults", () => {
     ]);
   });
 
-  it("asks once per tool in a step and stops at the step that asked", () => {
+  it.each(["confirmationToken", "_rizomConfirmationToken"])(
+    "keeps distinct actions but ignores key order and a fresh %s on retry",
+    (tokenField) => {
+      const toolName = "system_create";
+      const proposals = [
+        { title: "Plan", source: { messageId: "m", startAfter: "A" } },
+        { source: { startAfter: "A", messageId: "m" }, title: "Plan" },
+        { title: "Plan", source: { messageId: "m", startAfter: "B" } },
+      ];
+      const toolResults = proposals.map((action, i) => ({
+        toolName,
+        toolCallId: `call-${i}`,
+        output: {
+          ...confirmationOutput(toolName, "Create plan?"),
+          args: { ...action, confirmed: true, [tokenField]: `token-${i}` },
+        },
+      }));
+      // The tool resolves the source. Neither the call label nor the
+      // model's input is enough to identify what approval will save.
+      const toolCalls = toolResults.map(({ toolCallId }) => ({
+        toolName,
+        toolCallId,
+        input: { title: "Plan" },
+      }));
+      const results = extractToolResults([{ toolCalls, toolResults }]);
+      expect(results.pendingConfirmations.map(({ args }) => args)).toEqual([
+        toolResults[0]?.output.args,
+        toolResults[2]?.output.args,
+      ]);
+      expect(
+        results.pendingConfirmations.map((item) => item.toolCallId),
+      ).toEqual(["call-0", "call-2"]);
+      expect(results.cards.map(({ id }) => id)).toEqual(
+        results.pendingConfirmations.map(({ id }) => id),
+      );
+      expect(results.totalToolCalls).toBe(3);
+    },
+  );
+
+  it.each(["", "reused"])(
+    "keeps the decisions separate when both provider call IDs are '%s'",
+    (toolCallId) => {
+      const toolName = "system_delete";
+      const toolCalls = ["one", "two"].map((id) => ({
+        toolCallId,
+        toolName,
+        input: { id },
+      }));
+      const toolResults = toolCalls.map(({ input }) => ({
+        toolCallId,
+        toolName,
+        output: {
+          ...confirmationOutput(toolName, `Delete ${input.id}?`),
+          args: input,
+        },
+      }));
+      const { pendingConfirmations, cards } = extractToolResults([
+        { toolCalls, toolResults },
+      ]);
+      const ids = pendingConfirmations.map(({ id }) => id);
+      expect(new Set(ids).size).toBe(2);
+      expect(cards.map(({ id }) => id)).toEqual(ids);
+      expect(
+        new Set(pendingConfirmations.map((item) => item.toolCallId)).size,
+      ).toBe(2);
+      for (const card of cards) expect(card).not.toHaveProperty("input");
+    },
+  );
+
+  it("still asks for a decision on every send of the same peer message", () => {
+    const toolName = "agent_call";
+    const input = { agent: "partner.example", message: "Are you open?" };
+    const toolCalls = ["one", "two"].map((toolCallId) => ({
+      toolName,
+      toolCallId,
+      input,
+    }));
+    const toolResults = toolCalls.map(({ toolCallId }) => ({
+      toolName,
+      toolCallId,
+      output: { ...confirmationOutput(toolName, "Send?"), args: input },
+    }));
+    const { pendingConfirmations } = extractToolResults([
+      { toolCalls, toolResults },
+    ]);
+    expect(new Set(pendingConfirmations.map(({ id }) => id)).size).toBe(2);
+  });
+
+  it("asks once per action in a step and stops at the step that asked", () => {
     const results = extractToolResults([
       {
         toolCalls: [
@@ -448,12 +660,12 @@ describe("extractToolResults", () => {
           {
             toolCallId: "del-1",
             toolName: "system_delete",
-            output: confirmationOutput("system_delete", "Delete one?"),
+            output: confirmationOutput("system_delete", "Delete plan?"),
           },
           {
             toolCallId: "del-2",
             toolName: "system_delete",
-            output: confirmationOutput("system_delete", "Delete two?"),
+            output: confirmationOutput("system_delete", "Delete the plan?"),
           },
           {
             toolCallId: "upd-1",
@@ -480,12 +692,13 @@ describe("extractToolResults", () => {
     ]);
 
     expect(
-      results.pendingConfirmations.map((confirmation) => confirmation.id),
-    ).toEqual(["approval:del-1", "approval:upd-1"]);
-    expect(results.cards.map((card) => card.id)).toEqual([
-      "approval:del-1",
-      "approval:upd-1",
-    ]);
+      results.pendingConfirmations.map(
+        (confirmation) => confirmation.toolCallId,
+      ),
+    ).toEqual(["del-1", "upd-1"]);
+    expect(results.cards.map((card) => card.id)).toEqual(
+      results.pendingConfirmations.map(({ id }) => id),
+    );
     expect(results.toolResults).toEqual([
       { toolName: "system_get", args: {}, data: { ok: true } },
     ]);
@@ -771,12 +984,13 @@ describe("a confirmation request", () => {
         },
       },
       args: { id: "plan" },
-      toolCallsSoFar: 4,
     });
 
+    const { id } = expectDefined(requested).confirmation;
+    expect(id).toStartWith("approval:");
     expect(requested).toEqual({
       confirmation: {
-        id: "approval:call-1",
+        id,
         toolCallId: "call-1",
         toolName: "system_delete",
         summary: "Delete plan?",
@@ -786,7 +1000,7 @@ describe("a confirmation request", () => {
       },
       card: {
         kind: "tool-approval",
-        id: "approval:call-1",
+        id,
         toolCallId: "call-1",
         toolName: "system_delete",
         summary: "Delete plan?",
@@ -798,32 +1012,38 @@ describe("a confirmation request", () => {
     });
   });
 
-  it("is named by its tool and the calls so far when it has no call id", () => {
-    const requested = confirmationFrom({
-      toolResult: {
-        toolCallId: "",
-        toolName: "system_delete",
-        output: {
-          needsConfirmation: true,
+  it.each(["", "provider-call"])(
+    "uses a new approval ID on every turn even when the call ID repeats (%s)",
+    (toolCallId) => {
+      const proposal = {
+        toolResult: {
+          toolCallId,
           toolName: "system_delete",
-          summary: "Delete?",
-          args: {},
+          output: {
+            needsConfirmation: true,
+            toolName: "system_delete",
+            summary: "Delete?",
+            args: {},
+          },
         },
-      },
-      args: undefined,
-      toolCallsSoFar: 4,
-    });
-
-    expect(requested?.confirmation.id).toBe("approval:system_delete:4");
-    expect(requested?.card).toEqual({
-      kind: "tool-approval",
-      id: "approval:system_delete:4",
-      toolCallId: "",
-      toolName: "system_delete",
-      summary: "Delete?",
-      state: "approval-requested",
-    });
-  });
+        args: undefined,
+      };
+      const requested = expectDefined(confirmationFrom(proposal));
+      const { id } = requested.confirmation;
+      expect(id).toStartWith("approval:");
+      const next = expectDefined(confirmationFrom(proposal));
+      expect(next.confirmation.id).toStartWith("approval:");
+      expect(next.confirmation.id).not.toBe(id);
+      expect(requested.card).toEqual({
+        kind: "tool-approval",
+        id,
+        toolCallId,
+        toolName: "system_delete",
+        summary: "Delete?",
+        state: "approval-requested",
+      });
+    },
+  );
 
   it("is absent from an output that does not ask", () => {
     expect(
@@ -834,7 +1054,6 @@ describe("a confirmation request", () => {
           output: { success: true, data: {} },
         },
         args: undefined,
-        toolCallsSoFar: 1,
       }),
     ).toBeUndefined();
   });
@@ -915,6 +1134,78 @@ describe("a tool's result", () => {
     ]);
   });
 
+  // Whatever a body opens with is text, never a header to cut from its quote.
+  const bodies = [
+    ["a block of key: value lines", "---\nkey: value\n---\nAfter the block."],
+    [
+      "a block naming a title and a status",
+      "---\ntitle: Smuggled\nstatus: published\n---\nAfter the block.",
+    ],
+    [
+      "a horizontal rule and a later rule",
+      "---\n\nPart one.\n\n---\n\nPart two.",
+    ],
+    ["a ---js line", "---js\nconsole.log(1)\n---\nAfter."],
+    ["an empty block", "---\n---\nAfter the empty block."],
+  ] as const;
+  const excerptOf = (
+    outcome: ReturnType<typeof toolResultFrom>,
+  ): string | undefined => outcome?.sources[0]?.citation.excerpt;
+
+  it.each(bodies)(
+    "quotes a body read alone that opens with %s whole",
+    (_case, body) => {
+      const outcome = toolResultFrom({
+        toolResult: {
+          toolCallId: "call-1",
+          toolName: "system_get",
+          output: {
+            success: true,
+            data: {
+              entity: { id: "a-note", entityType: "note", content: body },
+            },
+          },
+        },
+        args: { entityType: "note", id: "a-note", part: "body" },
+        links: undefined,
+      });
+
+      expect(excerptOf(outcome)).toBe(body);
+    },
+  );
+
+  it.each(bodies)(
+    "quotes a search hit of a type read as its body that opens with %s whole",
+    (_case, body) => {
+      const outcome = toolResultFrom({
+        toolResult: {
+          toolCallId: "call-1",
+          toolName: "system_search",
+          output: {
+            success: true,
+            data: {
+              results: [
+                {
+                  entity: {
+                    id: "a-note",
+                    entityType: "note",
+                    content: body,
+                    metadata: {},
+                  },
+                },
+              ],
+            },
+          },
+        },
+        args: { query: "anything", scope: { kind: "all" } },
+        links: undefined,
+        readForm: () => "body",
+      });
+
+      expect(excerptOf(outcome)).toBe(body);
+    },
+  );
+
   it("has no data when a success carries none", () => {
     expect(resultFrom({ success: true }, { id: "x" })).toEqual({
       result: { toolName: "system_get", args: { id: "x" } },
@@ -925,7 +1216,13 @@ describe("a tool's result", () => {
 });
 
 describe("an answer's sources", () => {
-  const hit = (id: string, title: string, score: number): unknown => ({
+  const hit = (
+    id: string,
+    title: string,
+    score: number,
+    excerpt?: string,
+  ): unknown => ({
+    excerpt,
     entity: {
       id,
       entityType: id.startsWith("note") ? "note" : "post",
@@ -945,7 +1242,12 @@ describe("an answer's sources", () => {
             data: {
               results: [
                 hit("note-a", "Institutional memory", 0.9),
-                hit("note-b", "Writing sample", 0.85),
+                hit(
+                  "note-b",
+                  "Writing sample",
+                  0.85,
+                  "Reconsider if the cheaper supplier starts answering calls on Saturdays.",
+                ),
                 hit("note-c", "Analysis notes", 0.8),
                 hit(
                   "a-colleague-without-context",
@@ -996,6 +1298,44 @@ describe("an answer's sources", () => {
     ]);
   });
 
+  it("include a result whose page the answer links, though it names another title", () => {
+    const links = {
+      isCitable: (): boolean => true,
+      urlFor: (entityType: string, slug: string): string =>
+        `/${entityType}s/${slug}`,
+      siteBaseUrl: "example.com",
+    };
+    const linked = (text: string): string[] =>
+      extractToolResults(steps, text, links).cards.flatMap((card) =>
+        card.kind === "sources" ? card.sources.map((source) => source.id) : [],
+      );
+
+    expect(
+      linked(
+        "Read [the piece on heroics](/posts/heroics) or https://example.com/notes/note-c.",
+      ),
+    ).toEqual(["note:note-c", "post:heroics", "post:read-directly"]);
+    expect(linked("See /posts/heroics-revisited and /posts.")).toEqual(
+      linked("A general answer."),
+    );
+  });
+
+  it("prefer a quoted passage to unrelated high scores without losing other citations", () => {
+    expect(
+      sourceIds(
+        "Only if the **cheaper supplier** starts answering calls on Saturdays!",
+      ),
+    ).toEqual(["note:note-b", "post:read-directly"]);
+    expect(
+      sourceIds(
+        "Analysis notes: supplier starts answering calls on Saturdays.",
+      ),
+    ).toEqual(["note:note-b", "note:note-c", "post:read-directly"]);
+    expect(
+      sourceIds("The cheaper supplier starts answering tomorrow."),
+    ).toEqual(sourceIds());
+  });
+
   it("fall back to the best-scored results when the answer names none", () => {
     expect(sourceIds("A general answer.")).toEqual([
       "note:note-a",
@@ -1004,6 +1344,548 @@ describe("an answer's sources", () => {
       "post:read-directly",
     ]);
     expect(sourceIds()).toEqual(sourceIds("A general answer."));
+  });
+
+  it("keeps broad fallback hits about the named subject, not a similar detail about someone else", () => {
+    const call = { toolName: "system_search", toolCallId: "first" };
+    const other = { ...call, toolCallId: "second" };
+    const ids = (
+      answer: string,
+      query = "Beacon gallery opening hours",
+      kind = "all",
+    ): string[] => {
+      const results = [
+        hit("note-one", "Beacon Gallery — summer", 0.66),
+        hit(
+          "note-two",
+          "Holiday schedule",
+          0.64,
+          "The gallery closes for holidays.",
+        ),
+        hit(
+          "note-three",
+          "Museum annex hours",
+          0.63,
+          "Admission starts at ten on weekdays.",
+        ),
+      ];
+      return extractToolResults(
+        [
+          {
+            toolCalls: [
+              { ...call, input: { query, scope: { kind } } },
+              { ...other, input: { query: "parking", scope: { kind: "all" } } },
+            ],
+            toolResults: [
+              { ...call, output: { success: true, data: { results } } },
+              {
+                ...other,
+                output: {
+                  success: true,
+                  data: { results: [hit("note-four", "Parking", 0.62)] },
+                },
+              },
+            ],
+          },
+        ],
+        answer,
+      ).cards.flatMap((card) =>
+        card.kind === "sources" ? card.sources.map((source) => source.id) : [],
+      );
+    };
+    const reply = "The **Beacon Gallery** opening time isn't stated.";
+    expect(ids(reply)).toEqual([
+      "note:note-one",
+      "note:note-two",
+      "note:note-four",
+    ]);
+    const all = ids("No hours are given.");
+    expect(all).toHaveLength(4);
+    expect(ids(reply, "opening times")).toEqual(all);
+    expect(ids(reply, "Beacon Gallery", "type")).toEqual(all);
+    expect(
+      ids(
+        `${reply} Neither is the Museum annex time.`,
+        "Beacon Gallery and Museum annex",
+      ),
+    ).toEqual(all);
+    expect(ids(`${reply} See Museum annex hours.`)).toEqual([
+      "note:note-three",
+    ]);
+    expect(ids(`${reply} Admission starts at ten on weekdays.`)).toEqual([
+      "note:note-three",
+    ]);
+  });
+
+  it("recognizes an adjacent pair inside a prose title and keeps a second named topic", () => {
+    const call = { toolName: "system_search", toolCallId: "s" };
+    const results = [
+      hit("note-walk", "The guide for the bird walk is at the old hide", 0.61),
+      hit("note-club", "Meet by the flag for the river cleanup", 0.59),
+      hit("note-tour", "The footbridge opens at nine", 0.58),
+    ];
+    const ids = (query: string, answer: string): string[] =>
+      extractToolResults(
+        [
+          {
+            toolCalls: [{ ...call, input: { query, scope: { kind: "all" } } }],
+            toolResults: [
+              { ...call, output: { success: true, data: { results } } },
+            ],
+          },
+        ],
+        answer,
+      ).cards.flatMap((card) =>
+        card.kind === "sources" ? card.sources.map((source) => source.id) : [],
+      );
+    const answer = "The bird walk time is not stated.";
+    expect(ids("bird walk time guide", answer)).toEqual(["note:note-walk"]);
+    // A short quote corroborates the topic without being an explicit citation.
+    const directions = "The guide is at the old hide.";
+    expect(ids("bird walk time guide", directions)).toEqual(["note:note-walk"]);
+    expect(ids("time guide", directions)).toHaveLength(3);
+    expect(ids("bird walk time guide", "At the old hide.")).toHaveLength(3);
+    expect(
+      ids(
+        "bird walk and river cleanup",
+        `${answer} Neither is the river cleanup time.`,
+      ),
+    ).toEqual(["note:note-walk", "note:note-club"]);
+    expect(ids("bird and walk", answer)).toHaveLength(3);
+    expect(
+      ids("bird walk", "Ask the bird watchers before the walk."),
+    ).toHaveLength(3);
+    expect(ids("bird walk", `${answer} The footbridge opens at nine.`)).toEqual(
+      ["note:note-tour"],
+    );
+  });
+
+  it("does not back an exact note topic with a distant match for just its category", () => {
+    const call = { toolName: "system_search", toolCallId: "s" };
+    const ids = (query: string, answer: string, score = 0.56): string[] => {
+      const results = [
+        hit("note-a", `Meet at the door for the ${query} tomorrow`, 0.88),
+        hit("note-b", "The drawing workshop is by the door", score),
+        hit("note-c", "Weather update", 0.55, `Bring a coat for the ${query}.`),
+      ];
+      return extractToolResults(
+        [
+          {
+            toolCalls: [{ ...call, input: { query, scope: { kind: "all" } } }],
+            toolResults: [
+              { ...call, output: { success: true, data: { results } } },
+            ],
+          },
+        ],
+        answer,
+      ).cards.flatMap((card) =>
+        card.kind === "sources" ? card.sources.map((source) => source.id) : [],
+      );
+    };
+    const reply = "Meet at the door for the pottery workshop tomorrow.";
+    const expected = ["note:note-a", "note:note-c"];
+    const answer = "The pottery workshop meets at the door.";
+    expect(ids("pottery workshop", answer)).toEqual(expected);
+    expect(ids("naailes", "De naailes is bij de deur.")).toEqual(expected);
+    expect(ids("pottery workshop", answer, 0.87)).toHaveLength(3);
+    expect(ids("naailes", "Bij de deur.")).toHaveLength(3);
+    expect(
+      ids("pottery workshop", `${answer} The drawing workshop is by the door.`),
+    ).toEqual(["note:note-b"]);
+    expect(ids("pottery workshop", reply)).toEqual(["note:note-a"]);
+  });
+
+  it("matches a list of values to its evidence even without a topic in the reply", () => {
+    const call = { toolName: "system_search", toolCallId: "s" };
+    const results = [
+      hit("note-a", "Open day", 0.64, "Meet at 8:10 by the red door."),
+      hit("note-b", "Entry", 0.6, "The fee is $5. Bring gloves."),
+      hit("other", "Archive", 0.59, "The exhibition closes at 5:20."),
+    ];
+    const ids = (answer: string): string[] =>
+      extractToolResults(
+        [
+          {
+            toolCalls: [
+              { ...call, input: { query: "open day", scope: { kind: "all" } } },
+            ],
+            toolResults: [
+              { ...call, output: { success: true, data: { results } } },
+            ],
+          },
+        ],
+        answer,
+      ).cards.flatMap((card) =>
+        card.kind === "sources" ? card.sources.map((source) => source.id) : [],
+      );
+    const details = "- **When**: 8:10\n- Where: by the red door";
+    expect(ids(details)).toEqual(["note:note-a"]);
+    expect(ids(`${details}\n- Cost: $5`)).toEqual([
+      "note:note-a",
+      "note:note-b",
+    ]);
+    expect(ids(`${details}\n- See: Archive`)).toEqual(["post:other"]);
+    expect(ids("- Time: 8:10\n- Location: not stated")).toHaveLength(3);
+    expect(ids("- Where: by the red door\n- Color: red")).toHaveLength(3);
+    expect(ids(`${details}\nCheck the older records too.`)).toHaveLength(3);
+
+    // A time component is not a separate value, but an independent fact
+    // supplied only by the second note still warrants a source.
+    results[1] = hit("note-b", "Travel", 0.6, "Use bus 8.");
+    expect(ids(`${details}\n- Bus: 8`)).toEqual(["note:note-a", "note:note-b"]);
+    results[0] = hit(
+      "note-a",
+      "Open day",
+      0.64,
+      "Doors open at 8. Meet at 8:10 by the red door.",
+    );
+    expect(ids(`${details}\n- Doors: 8`)).toEqual(["note:note-a"]);
+    expect(ids(`${details}\n- Bus: 8`)).toEqual(["note:note-a", "note:note-b"]);
+    expect(ids(`${details}\n- Doors: 8\n- See: Travel`)).toEqual([
+      "note:note-b",
+    ]);
+    results[1] = hit("note-b", "Open day travel", 0.6, "Use bus 8.");
+    expect(ids(`${details}\n- Bus: 8`)).toEqual(["note:note-a", "note:note-b"]);
+  });
+
+  it("checks the short note the model saw, even when a search preview stops before the fee", () => {
+    const call = { toolName: "system_search", toolCallId: "s" };
+    const excerpt = "The workshop starts at 9:40 in the basement...";
+    const content =
+      "The workshop starts at 9:40 in the basement. Admission is €22. Bring a tripod.";
+    const results = [
+      {
+        entity: {
+          id: "film",
+          entityType: "note",
+          metadata: { title: "Film workshop" },
+          content,
+        },
+        excerpt,
+        score: 0.8,
+      },
+      hit("note-2", "Art class", 0.7, "Admission is €32."),
+    ];
+    const ids = (text: string): string[] =>
+      extractToolResults(
+        [
+          {
+            toolCalls: [
+              {
+                ...call,
+                input: { query: "film workshop", scope: { kind: "all" } },
+              },
+            ],
+            toolResults: [
+              { ...call, output: { success: true, data: { results } } },
+            ],
+          },
+        ],
+        text,
+      ).cards.flatMap((card) =>
+        card.kind === "sources" ? card.sources.map((source) => source.id) : [],
+      );
+    expect(ids("- Bring: a tripod\n- Fee: €22")).toEqual(["note:film"]);
+    expect(ids("- Tijd: 9:40\n- Plek: kelder\n- Prijs: €22")).toEqual([
+      "note:film",
+    ]);
+    expect(ids("- Tijd: 9:40\n- Prijs: €32")).toHaveLength(2);
+    expect(ids("- Tijd: 9:40\n- Deur: 22")).toHaveLength(2);
+    expect(
+      ids("- Tijd: 9:40\n- Plek: kelder\n- Prijs: €22\n- See: Art class"),
+    ).toEqual(["note:note-2"]);
+  });
+
+  it("checks clock and price together when the named activity is just below another note", () => {
+    const call = { toolName: "system_search", toolCallId: "s" };
+    const details =
+      "- Time: 8:20\n- Place: by the red pump\n- Teacher: not stated\n- Cost: £14";
+    const ids = (
+      answer: string,
+      score = 0.598,
+      query = "repair clinic time and cost",
+      extra: unknown[] = [],
+    ): string[] => {
+      const results = [
+        hit(
+          "note-a",
+          "Welding",
+          0.6,
+          "The welding lesson starts at 11:20. It costs €38.",
+        ),
+        ...extra,
+        hit(
+          "note-b",
+          "Repairs",
+          score,
+          "The repair clinic starts at 8:20 by the red pump. The fee is £14.",
+        ),
+        hit("note-c", "Workshop", 0.57, "Bring a tripod."),
+      ];
+      return extractToolResults(
+        [
+          {
+            toolCalls: [{ ...call, input: { query, scope: { kind: "all" } } }],
+            toolResults: [
+              { ...call, output: { success: true, data: { results } } },
+            ],
+          },
+        ],
+        answer,
+      ).cards.flatMap((card) =>
+        card.kind === "sources" ? card.sources.map((source) => source.id) : [],
+      );
+    };
+    expect(ids(details)).toEqual(["note:note-b"]);
+    const questions =
+      "- Wanneer begint de les? 8:20\n- Waar? Bij de rode pomp\n- Hoeveel kost het? £14";
+    expect(ids(questions)).toEqual(["note:note-b"]);
+    expect(ids(questions.replace("£14", "£140"))).toHaveLength(3);
+    expect(ids(`${questions}\n- What to bring? a tripod`)).toEqual([
+      "note:note-b",
+      "note:note-c",
+    ]);
+    expect(ids(`${details}\n- Bring: a tripod`)).toEqual([
+      "note:note-b",
+      "note:note-c",
+    ]);
+    expect(ids(`${details}\n- See: Welding`)).toEqual(["note:note-a"]);
+    expect(ids(details.replace("£14", "£4"))).toHaveLength(3);
+    // Do not hide evidence that the answer actually used a different note.
+    expect(ids("- Start: 11:20\n- Cost: €38")).toEqual(["note:note-a"]);
+    expect(
+      ids("- Start: 11:20\n- Cost: €38\n- Place: by the red pump"),
+    ).toEqual(["note:note-a", "note:note-b"]);
+    expect(ids(details, 0.56)).toHaveLength(3);
+    expect(ids(details, 0.598, "start time and cost")).toHaveLength(3);
+    expect(
+      ids(details, 0.598, "repair clinic", [
+        hit("note-d", "Dance class", 0.599, "Bring a friend."),
+        hit("note-e", "Concert", 0.599, "Admission costs £18."),
+      ]),
+    ).toEqual(["note:note-b"]);
+    expect(
+      ids(details, 0.598, "repair clinic", [
+        hit(
+          "note-d",
+          "Second clinic",
+          0.599,
+          "The repair clinic starts at 10:00.",
+        ),
+      ]),
+    ).toHaveLength(3);
+  });
+
+  it("can attribute a named note just below a near-tied unrelated note", () => {
+    const call = { toolName: "system_search", toolCallId: "s" };
+    const ids = (
+      score: number,
+      answer: string,
+      extra: unknown[] = [],
+      query = "rehearsal time",
+    ): string[] => {
+      const results = [
+        hit("note-a", "The dance class meets on Mondays", 0.61),
+        ...extra,
+        hit("note-b", "The rehearsal is by the stage", score),
+        hit("note-c", "Concert tickets", 0.55),
+      ];
+      return extractToolResults(
+        [
+          {
+            toolCalls: [
+              {
+                ...call,
+                input: { query, scope: { kind: "all" } },
+              },
+            ],
+            toolResults: [
+              { ...call, output: { success: true, data: { results } } },
+            ],
+          },
+        ],
+        answer,
+      ).cards.flatMap((card) =>
+        card.kind === "sources" ? card.sources.map((source) => source.id) : [],
+      );
+    };
+    const short = "De spinles begint naast het hek. De les kost €19.";
+    const query = "spinles start tijd en locatie en kostprijs";
+    // The verb in a repeated “activity starts” pair is not a second topic.
+    expect(
+      ids(
+        0.55,
+        short,
+        [
+          hit(
+            "note-s",
+            "De boerderij opent om 8 uur. De spinles begint naast het hek",
+            0.612,
+          ),
+          hit("note-z", "De zwemwedstrijd begint om 9 uur", 0.608),
+        ],
+        "spinles begint tijd en locatie",
+      ),
+    ).toEqual(["note:note-s"]);
+    expect(
+      ids(
+        0.55,
+        short,
+        [
+          hit(
+            "note-s",
+            "De boerderij opent om 8 uur. De spinles begint naast het hek",
+            0.608,
+          ),
+        ],
+        query,
+      ),
+    ).toEqual(["note:note-s"]);
+    expect(
+      ids(0.55, short, [hit("note-s", "De spinles in mei", 0.608)], query),
+    ).toHaveLength(3);
+    const answer = "No rehearsal time is given.";
+    expect(ids(0.608, answer)).toEqual(["note:note-b"]);
+    const close = [
+      hit("note-d", "Choir performance", 0.609),
+      hit("note-e", "River cleanup", 0.609),
+      hit("note-f", "Reading club", 0.609),
+    ];
+    // The named note can be in the tool result but outside the three chips.
+    expect(ids(0.608, answer, close)).toEqual(["note:note-b"]);
+    expect(ids(0.59, answer, close)).toEqual([
+      "note:note-a",
+      "note:note-d",
+      "note:note-e",
+    ]);
+    expect(ids(0.608, "No time is given.")).toHaveLength(3);
+    expect(ids(0.59, answer)).toHaveLength(3);
+    expect(ids(0.608, `${answer} The dance class meets on Mondays.`)).toEqual([
+      "note:note-a",
+    ]);
+  });
+
+  it("keeps a short quoted detail about the named topic alongside an explicitly cited update", () => {
+    const call = { toolName: "system_search", toolCallId: "trip" };
+    const detail = "We meet at Gate B before lunch.";
+    const results = [
+      hit("note-old", "Rail excursion plan", 0.69, detail),
+      hit("note-new", "Rail excursion update", 0.67, "Use Gate D instead."),
+      hit("note-other", "Bus excursion plan", 0.65, detail),
+    ];
+    const ids = (answer: string): string[] =>
+      extractToolResults(
+        [
+          {
+            toolCalls: [
+              {
+                ...call,
+                input: {
+                  query: "rail excursion meeting point",
+                  scope: { kind: "all" },
+                },
+              },
+            ],
+            toolResults: [
+              { ...call, output: { success: true, data: { results } } },
+            ],
+          },
+        ],
+        answer,
+      ).cards.flatMap((card) =>
+        card.kind === "sources" ? card.sources.map((source) => source.id) : [],
+      );
+    const update = "The rail excursion update says to use Gate D.";
+    expect(ids(update)).toEqual(["note:note-new"]);
+    expect(ids(`${update} No longer at Gate B before lunch.`)).toEqual([
+      "note:note-old",
+      "note:note-new",
+    ]);
+    expect(ids(`${update} Not Gate B before lunch.`)).toEqual([
+      "note:note-new",
+    ]);
+  });
+
+  it("recognizes a whole topic word inside a prose title without matching substrings", () => {
+    const call = { toolName: "system_search", toolCallId: "s" };
+    const results = [
+      hit("note-a", "Notre comptable répond le vendredi", 0.86),
+      hit("note-b", "Téléphone", 0.63, "Appelez la comptable au bureau."),
+      hit(
+        "note-c",
+        "Contacts du théâtre",
+        0.62,
+        "Liste des cabinets comptables de la région.",
+      ),
+    ];
+    const ids = (query: string, answer: string): string[] =>
+      extractToolResults(
+        [
+          {
+            toolCalls: [{ ...call, input: { query, scope: { kind: "all" } } }],
+            toolResults: [
+              { ...call, output: { success: true, data: { results } } },
+            ],
+          },
+        ],
+        answer,
+      ).cards.flatMap((card) =>
+        card.kind === "sources" ? card.sources.map((source) => source.id) : [],
+      );
+    const answer = "Le numéro de la **comptable** est indiqué.";
+    expect(ids("comptable", answer)).toEqual(["note:note-a", "note:note-b"]);
+    expect(ids("comptables", answer)).toHaveLength(3);
+    expect(ids("comptable", "Le numéro est indiqué.")).toHaveLength(3);
+    expect(ids("comptable", `${answer} Voir Contacts du théâtre.`)).toEqual([
+      "note:note-c",
+    ]);
+  });
+
+  it("does not cite incidental identity matches by rank alone in a broad search", () => {
+    const profile = {
+      entity: {
+        entityType: "anchor-profile",
+        id: "owner",
+        metadata: { title: "Owner profile" },
+      },
+      score: 0.9,
+    };
+    const character = {
+      entity: {
+        entityType: "brain-character",
+        id: "voice",
+        metadata: { title: "Brain voice" },
+      },
+      score: 0.7,
+    };
+    const ids = (answer: string, typed = false): string[] => {
+      const scope = typed
+        ? { kind: "type", entityType: "anchor-profile" }
+        : { kind: "all" };
+      const results = typed
+        ? [profile]
+        : [profile, hit("note-b", "Order terms", 0.8), character];
+      const call = { toolName: "system_search", toolCallId: "s" };
+      return extractToolResults(
+        [
+          {
+            toolCalls: [{ ...call, input: { scope } }],
+            toolResults: [
+              { ...call, output: { success: true, data: { results } } },
+            ],
+          },
+        ],
+        answer,
+      ).cards.flatMap((card) =>
+        card.kind === "sources" ? card.sources.map((source) => source.id) : [],
+      );
+    };
+    expect(ids("The deposit isn't recorded.")).toEqual(["note:note-b"]);
+    expect(ids("See Owner profile and Brain voice.")).toEqual([
+      "anchor-profile:owner",
+      "brain-character:voice",
+    ]);
+    expect(ids("I found one entry.", true)).toEqual(["anchor-profile:owner"]);
   });
 
   it("keep the sources a tool attributes itself, with their brains", () => {
@@ -1382,9 +2264,51 @@ describe("a retrieved source as the site shows it", () => {
     expect(source?.title).toBe("Ecce homo");
     expect(source?.url).toBeUndefined();
   });
+
+  it("shows a source without a link when its recorded address is not a web page", () => {
+    const recorded = (url: string): Record<string, unknown> => ({
+      id: "venue",
+      entityType: "discussion",
+      metadata: { title: "Venue", url },
+    });
+    for (const url of ["example.com/a", "/posts/a", "javascript:alert(1)"]) {
+      const [source] = sourcesOf(recorded(url));
+      expect(source?.title).toBe("Venue");
+      expect(source?.url).toBeUndefined();
+    }
+    expect(sourcesOf(recorded("https://example.com/a"))).toMatchObject([
+      { url: "https://example.com/a" },
+    ]);
+  });
+
+  it("links the site's page when the recorded address is not a web page", () => {
+    expect(
+      sourcesOf({
+        id: "ecce-homo:8",
+        entityType: "book-section",
+        metadata: { title: "3", slug: "ecce-homo/8", url: "ecce-homo/8" },
+      }),
+    ).toMatchObject([{ url: "https://friedrich.rizom.ai/books/ecce-homo/8" }]);
+  });
 });
 
 describe("a source's excerpt", () => {
+  it("never cites playbook instructions, even beside real sources", () => {
+    const run = {
+      id: "run",
+      source: "active-playbook",
+      content: "Private workflow instructions",
+    };
+    expect(buildSourcesCardFromContextItems([run])).toBeUndefined();
+    const card = buildSourcesCardFromContextItems([
+      run,
+      { id: "note", source: "note", content: "First frost" },
+    ]);
+    expect(card).toMatchObject({
+      sources: [{ id: "note", excerpt: "First frost" }],
+    });
+  });
+
   it("is the text of a source read directly, without its frontmatter", () => {
     const [source] = extractToolResults([
       {
@@ -1411,5 +2335,105 @@ describe("a source's excerpt", () => {
     ]).cards.flatMap((card) => (card.kind === "sources" ? card.sources : []));
 
     expect(source?.excerpt).toBe("Der Text des Abschnitts.");
+  });
+
+  it("is absent for a source whose content is all frontmatter", () => {
+    const [source] = extractToolResults([
+      {
+        toolCalls: [{ toolCallId: "g", toolName: "system_get", input: {} }],
+        toolResults: [
+          {
+            toolCallId: "g",
+            toolName: "system_get",
+            output: {
+              success: true,
+              data: {
+                entity: {
+                  id: "style-guide",
+                  entityType: "style-guide",
+                  content:
+                    "---\nname: Rizom\nvoice:\n  summary: Direct\n---\n\n",
+                  metadata: {},
+                },
+              },
+            },
+          },
+        ],
+      },
+    ]).cards.flatMap((card) => (card.kind === "sources" ? card.sources : []));
+
+    expect(source?.id).toBe("style-guide:style-guide");
+    expect(source?.excerpt).toBeUndefined();
+  });
+
+  it("is absent for a retrieved context item with only whitespace", () => {
+    const card = buildSourcesCardFromContextItems([
+      { id: "blank", source: "agent-context", content: "  \n" },
+    ]);
+    const [source] = card?.kind === "sources" ? card.sources : [];
+
+    expect(source?.id).toBe("blank");
+    expect(source?.excerpt).toBeUndefined();
+  });
+});
+
+describe("a source's link", () => {
+  const notPages = [
+    "javascript:alert(1)",
+    "/posts/a",
+    "data:text/html,<script>alert(1)</script>",
+  ];
+  const fromTool = (
+    url: string,
+  ): Array<{ id: string; url?: string | undefined }> =>
+    extractToolResults(
+      [
+        {
+          toolCalls: [{ toolCallId: "t", toolName: "peer_tool", input: {} }],
+          toolResults: [
+            {
+              toolCallId: "t",
+              toolName: "peer_tool",
+              output: {
+                success: true,
+                data: {
+                  sources: [{ id: "page", title: "Page", source: "web", url }],
+                },
+              },
+            },
+          ],
+        },
+      ],
+      "An answer.",
+    ).cards.flatMap((card) => (card.kind === "sources" ? card.sources : []));
+  const fromContext = (
+    url: string,
+  ): Array<{ id: string; url?: string | undefined }> => {
+    const card = buildSourcesCardFromContextItems([
+      { id: "page", source: "web", content: "Text", provenance: { url } },
+    ]);
+    return card?.kind === "sources" ? card.sources : [];
+  };
+
+  it("is left off a tool's own source that is not a web page", () => {
+    for (const url of notPages) {
+      const [source] = fromTool(url);
+      expect(source?.id).toBe("page");
+      expect(source?.url).toBeUndefined();
+    }
+  });
+
+  it("is left off a retrieved context item that is not a web page", () => {
+    for (const url of notPages) {
+      const [source] = fromContext(url);
+      expect(source?.id).toBe("page");
+      expect(source?.url).toBeUndefined();
+    }
+  });
+
+  it("keeps an https address unchanged", () => {
+    const url = "https://example.com/posts/a?b=1#c";
+    expect(fromTool(url)).toMatchObject([{ url }]);
+    expect(fromContext(url)).toMatchObject([{ url }]);
   });
 });

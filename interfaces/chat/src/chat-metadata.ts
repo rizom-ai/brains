@@ -1,13 +1,14 @@
-import type { AuthPrincipal } from "@brains/auth-service";
+import type { AuthPrincipal } from "@brains/contracts";
 import { createExternalActorId } from "@brains/contracts";
+import type { UserPermissionLevel } from "@brains/sdk/interfaces";
 import {
   buildCoalescedInput,
   buildMessageActorMetadata,
   buildMessageSourceMetadata,
   type ConversationMessageActor,
-} from "@brains/plugins";
+} from "@brains/sdk/internal/interface-runtime";
 import {
-  getChannelName,
+  getSpaceId,
   getThreadIdParts,
   type RoutedThread,
 } from "./discord-routing";
@@ -67,7 +68,9 @@ export function buildChatCoalescedAgentInput(
 export function buildChatUserMessageMetadata(
   platform: string,
   thread: RoutedThread,
+  channelName: string,
   message: ChatMetadataMessage,
+  fromTeam: boolean,
   metadata?: Record<string, unknown>,
   principal?: AuthPrincipal,
 ): Record<string, unknown> {
@@ -84,7 +87,8 @@ export function buildChatUserMessageMetadata(
     ),
     source: buildChatSourceMetadata(thread, {
       messageId: message.id,
-      channelName: getChannelName(thread),
+      channelName,
+      fromTeam,
       ...(metadata ? { metadata } : {}),
     }),
   };
@@ -98,12 +102,40 @@ export function buildChatUserMessageMetadata(
 export function buildChatSpaceMessageMetadata(
   platform: string,
   thread: RoutedThread,
+  channelName: string,
   spaceThreadId: string,
   message: ChatMetadataMessage,
-  principal?: AuthPrincipal,
+  fromTeam: boolean,
+  principal: AuthPrincipal | undefined,
+  placeLevel: UserPermissionLevel,
+  room: {
+    groupId?: string | undefined;
+    kept: boolean;
+    projectPickupId?: string | undefined;
+    /** The entry the room is about. */
+    about?: { entityType: string; entityId: string } | undefined;
+    /** Read only to propose comments on it, to these people. */
+    commentsFor?: string[] | undefined;
+  },
 ): Record<string, unknown> {
   const ids = getThreadIdParts(thread.id);
   return {
+    // Everyone in the place could read it, and only they: a later answer may
+    // use it while the place is held to this level or higher.
+    userPermissionLevel: placeLevel,
+    spaceId: getSpaceId(platform, thread),
+    ...(room.groupId && { groupId: room.groupId }),
+    ...(room.kept && { keptRoom: true }),
+    ...(room.about && {
+      aboutEntry: {
+        entityType: room.about.entityType,
+        entityId: room.about.entityId,
+      },
+    }),
+    ...(room.commentsFor && { commentsFor: room.commentsFor }),
+    ...(room.kept &&
+      platform === "matrix" &&
+      room.projectPickupId && { projectPickupId: room.projectPickupId }),
     actor: buildChatActorMetadata(
       platform,
       {
@@ -117,8 +149,9 @@ export function buildChatSpaceMessageMetadata(
     source: buildMessageSourceMetadata({
       messageId: message.id,
       channelId: spaceThreadId,
-      channelName: getChannelName(thread),
+      channelName,
       ...(ids.threadId ? { threadId: ids.threadId } : {}),
+      fromTeam,
       metadata: {
         ...(ids.guildId ? { guildId: ids.guildId } : {}),
       },
@@ -129,7 +162,9 @@ export function buildChatSpaceMessageMetadata(
 export function buildChatActionEventMetadata(
   platform: string,
   thread: RoutedThread,
+  channelName: string,
   event: ChatMetadataActionEvent,
+  fromTeam: boolean,
   principal?: AuthPrincipal,
 ): Record<string, unknown> {
   return {
@@ -145,7 +180,8 @@ export function buildChatActionEventMetadata(
     ),
     source: buildChatSourceMetadata(thread, {
       messageId: event.messageId,
-      channelName: getChannelName(thread),
+      channelName,
+      fromTeam,
       metadata: {
         actionId: event.actionId,
         ...(event.value ? { actionValue: event.value } : {}),
@@ -189,6 +225,7 @@ function buildChatSourceMetadata(
   input: {
     messageId: string;
     channelName: string;
+    fromTeam: boolean;
     metadata?: Record<string, unknown>;
   },
 ): Record<string, unknown> {
@@ -197,6 +234,7 @@ function buildChatSourceMetadata(
     messageId: input.messageId,
     channelId: thread.id,
     channelName: input.channelName,
+    fromTeam: input.fromTeam,
     ...(ids.threadId ? { threadId: ids.threadId } : {}),
     metadata: {
       ...(input.metadata ?? {}),

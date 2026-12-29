@@ -1,94 +1,105 @@
+import {
+  defineBusContract,
+  storedContentRestateContract,
+} from "@brains/contracts";
 import { afterEach, describe, expect, it, spyOn } from "bun:test";
 import { migrateConversations } from "@brains/conversation-service/migrate";
 import { migrateEntities } from "@brains/entity-service/migrate";
 import {
   type IJobQueueWorker,
-  type JobHandler,
   type JobQueueWorkerStats,
 } from "@brains/job-queue";
 import { migrateJobQueue } from "@brains/job-queue/migrate";
 import { MessageBus } from "@brains/messaging-service";
 import {
+  type ChannelDeliveryResult,
   type Daemon,
-  MessageInterfacePlugin,
-  type MessageInterfacePluginContext,
+  defineChannel,
+  defineInterface,
+  defineServicePlugin,
+  interfaceRuntime,
+  instantiatePluginPackageDefinition,
   type Plugin,
   type PluginCapabilities,
-  type ServicePluginContext,
-  ServicePlugin,
-  type Tool,
+  serviceRuntime,
+  SYSTEM_CHANNELS,
+  type ToolResponse,
+  withAnswers,
+  withChannels,
+  withDaemon,
+  withJobHandlers,
+  withTools,
 } from "@brains/plugins";
 import { migrateRuntimeState } from "@brains/runtime-state/migrate";
-import { createSilentLogger, waitUntil } from "@brains/test-utils";
+import {
+  createMockLogger,
+  createSilentLogger,
+  waitUntil,
+} from "@brains/test-utils";
 import { internalFullScope } from "@brains/entity-service";
 import { BrainCharacterAdapter } from "@brains/identity-service";
-import type { ProgressReporter } from "@brains/utils/progress";
 import { z } from "@brains/utils/zod";
 import { DaemonRegistry } from "../src/daemon-registry";
 import { Shell } from "../src/shell";
 import { createTestShellConfig } from "./helpers/test-config";
 import { createTestDirectory } from "@brains/test-utils";
 
-class ExecutionAuditPlugin extends ServicePlugin<
-  Record<string, never>,
-  Record<string, never>
-> {
-  public readyCalled = false;
+const ordinaryIngress = defineChannel("test:ordinary-ingress", z.unknown());
+const executionDependency = defineChannel(
+  "test:execution-dependency",
+  z.unknown(),
+);
 
-  public constructor() {
-    super(
-      "execution-audit",
-      { name: "@test/execution-audit", version: "1.0.0" },
-      {},
-      z.object({}),
-    );
-  }
-
-  protected override async onRegister(
-    context: ServicePluginContext,
-  ): Promise<void> {
-    await super.onRegister(context);
-    context.messaging.subscribe("test:ordinary-ingress", async () => ({
-      success: true,
-    }));
-    context.messaging.subscribeExecution(
-      "test:execution-dependency",
-      async () => ({ success: true }),
-    );
-  }
-
-  protected override async registerJobHandlers(
-    context: ServicePluginContext,
-  ): Promise<void> {
-    const handler: JobHandler<"execution-audit:execute", { value: string }> = {
-      validateAndParse: (data) => {
-        const parsed = z.object({ value: z.string() }).safeParse(data);
-        return parsed.success ? parsed.data : null;
-      },
-      process: async (
-        _data: { value: string },
-        _jobId: string,
-        _progress: ProgressReporter,
-        _signal: AbortSignal,
-      ): Promise<void> => {},
-    };
-    context.jobs.registerHandler("execute", handler);
-  }
-
-  protected override async getTools(): Promise<Tool[]> {
-    return [
-      {
-        name: "execution_audit_tool",
-        description: "Must not be exposed by the worker process",
-        inputSchema: {},
-        handler: async () => ({ success: true, data: {} }),
-      },
-    ];
-  }
-
-  protected override async onReady(): Promise<void> {
-    this.readyCalled = true;
-  }
+/**
+ * A declared service that hears an ordinary ingress and an execution
+ * dependency, handles a job, serves a tool and runs once ready: the worker
+ * keeps only its execution capabilities.
+ */
+function executionAudit(): { plugin: Plugin; ready: { called: boolean } } {
+  const ready = { called: false };
+  const [plugin] = instantiatePluginPackageDefinition(
+    withTools(
+      withJobHandlers(
+        defineServicePlugin({
+          id: "execution-audit",
+          config: z.object({}),
+          setup: (context) => {
+            const runtime = serviceRuntime(context);
+            runtime.listen(ordinaryIngress, () => {});
+            runtime.listen(executionDependency, () => {}, {
+              mode: "execution",
+            });
+            runtime.ready(() => {
+              ready.called = true;
+            });
+            return {};
+          },
+        }),
+        () => [
+          {
+            type: "execute",
+            input: z.object({ value: z.string() }),
+            process: async (): Promise<void> => {},
+          },
+        ],
+      ),
+      () => [
+        {
+          name: "execution_audit_tool",
+          description: "Must not be exposed by the worker process",
+          inputSchema: {},
+          handler: async (): Promise<ToolResponse> => ({
+            success: true,
+            data: {},
+          }),
+        },
+      ],
+    ),
+    {},
+    { name: "@test/execution-audit", version: "1.0.0" },
+  );
+  if (!plugin) throw new Error("No execution audit service");
+  return { plugin, ready };
 }
 
 function createInterfacePlugin(onRegister: () => void): Plugin {
@@ -109,53 +120,81 @@ function createInterfacePlugin(onRegister: () => void): Plugin {
   };
 }
 
-/** An interface that owns a channel, and also listens and serves. */
-class ChannelInterface extends MessageInterfacePlugin<
-  Record<string, never>,
-  Record<string, never>
-> {
-  public registered = false;
+/** What the channel interface answers for a job: whether it can be reached. */
+const reachContract = defineBusContract({
+  channel: "channel-interface:reach",
+  request: z.object({}),
+  response: z.object({ reached: z.boolean() }),
+  delivery: "request",
+});
 
-  public constructor() {
-    super(
-      "channel-interface",
-      { name: "@test/channel-interface", version: "1.0.0" },
-      {},
-      z.object({}),
-    );
-  }
-
-  protected override createDaemon(): Daemon {
-    return {
-      start: async (): Promise<void> => {},
-      stop: async (): Promise<void> => {},
-    };
-  }
-
-  protected override registerChannels(
-    context: MessageInterfacePluginContext,
-  ): void {
-    context.channels.registerDescriptor({
-      type: "test-channel",
-      displayName: "Test channel",
-      subjectLabel: "Handle",
-    });
-    context.channels.registerDeliveryProvider({
-      channelType: "test-channel",
-      isAvailable: async () => true,
-      send: async () => ({ status: "sent" }),
-    });
-  }
-
-  protected override async onRegister(
-    context: MessageInterfacePluginContext,
-  ): Promise<void> {
-    await super.onRegister(context);
-    this.registered = true;
-    context.messaging.subscribe("test:channel-ingress", async () => ({
-      success: true,
-    }));
-  }
+/**
+ * A declared interface that owns a channel and answers a contract for jobs,
+ * and also sets up, serves a tool and runs a daemon: the worker registers
+ * only its channel, its sender and its answer.
+ */
+function channelInterface(): { plugin: Plugin; setUp: { done: boolean } } {
+  const setUp = { done: false };
+  const [plugin] = instantiatePluginPackageDefinition(
+    withTools(
+      withDaemon(
+        withAnswers(
+          withChannels(
+            defineInterface({
+              id: "channel-interface",
+              config: z.object({}),
+              setup: () => {
+                setUp.done = true;
+                return {};
+              },
+            }),
+            () => [
+              {
+                descriptor: {
+                  type: "test-channel",
+                  displayName: "Test channel",
+                  subjectLabel: "Handle",
+                },
+                delivery: {
+                  isAvailable: async (): Promise<boolean> => true,
+                  send: async (): Promise<ChannelDeliveryResult> => ({
+                    status: "sent",
+                  }),
+                },
+              },
+            ],
+          ),
+          (context) => {
+            interfaceRuntime(context).answer(
+              reachContract,
+              () => ({ reached: true }),
+              { everyProcess: true },
+            );
+          },
+        ),
+        () => ({
+          id: "server",
+          start: async (): Promise<void> => {},
+          stop: async (): Promise<void> => {},
+        }),
+      ),
+      () => [
+        {
+          name: "channel_interface_tool",
+          description: "Served once the interface is fully registered",
+          inputSchema: {},
+          handler: async (): Promise<ToolResponse> => ({
+            success: true,
+            data: {},
+          }),
+        },
+      ],
+    ),
+    {},
+    { name: "@test/channel-interface", version: "1.0.0" },
+  );
+  if (!plugin) throw new Error("No channel interface");
+  return { plugin, setUp };
 }
 
 function createTrackingWorker(onStart: () => void): IJobQueueWorker {
@@ -185,6 +224,50 @@ describe("supervised runtime process roles", () => {
     for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
   });
 
+  it("reaches web readiness while the embedding backfill is still queueing", async () => {
+    const testDirectory = await createTestDirectory();
+    cleanups.push(testDirectory.cleanup);
+    await Promise.all([
+      migrateEntities({ url: `file:${testDirectory.dir}/test.db` }),
+      migrateJobQueue({ url: `file:${testDirectory.dir}/test-jobs.db` }),
+      migrateConversations({ url: `file:${testDirectory.dir}/test-conv.db` }),
+      migrateRuntimeState({
+        url: `file:${testDirectory.dir}/test-runtime-state.db`,
+      }),
+    ]);
+    const shell = Shell.createFresh(
+      createTestShellConfig(testDirectory.dir),
+      {
+        logger: createSilentLogger("web-backfill-test"),
+        jobQueueWorker: createTrackingWorker(() => undefined),
+      },
+      { processRole: "web" },
+    );
+    shells.push(shell);
+    // A brain with thousands of entities to embed queues for a long time.
+    let releaseBackfill = (): void => undefined;
+    let backfillStarted = (): void => undefined;
+    const started = new Promise<void>((resolve) => {
+      backfillStarted = resolve;
+    });
+    spyOn(
+      shell.getEntityService(),
+      "backfillMissingEmbeddings",
+    ).mockImplementation(() => {
+      backfillStarted();
+      return new Promise((resolve) => {
+        releaseBackfill = (): void => resolve({ queued: 0, skipped: 0 });
+      });
+    });
+
+    await shell.initialize();
+
+    expect(shell.isInitialized()).toBe(true);
+    // It still runs, in the background, once the runtime serves.
+    await started;
+    releaseBackfill();
+  });
+
   it("reaches web readiness without starting a queue worker", async () => {
     const testDirectory = await createTestDirectory();
     cleanups.push(testDirectory.cleanup);
@@ -197,11 +280,11 @@ describe("supervised runtime process roles", () => {
       }),
     ]);
 
-    const executionPlugin = new ExecutionAuditPlugin();
+    const execution = executionAudit();
     let workerStarted = false;
     const shell = Shell.createFresh(
       createTestShellConfig(testDirectory.dir, {
-        plugins: [executionPlugin],
+        plugins: [execution.plugin],
       }),
       {
         logger: createSilentLogger("web-process-role-test"),
@@ -230,23 +313,69 @@ describe("supervised runtime process roles", () => {
       order.push("groupings");
       await original();
     });
+    spyOn(shell.getEntityService(), "rewriteRetiredFields").mockImplementation(
+      async () => {
+        order.push("retired fields");
+        return { changed: 0, skipped: 0 };
+      },
+    );
+    spyOn(shell.getEntityService(), "applyFixedVisibility").mockImplementation(
+      async () => {
+        order.push("fixed visibility");
+        return { changed: 0, skipped: 0 };
+      },
+    );
+    spyOn(
+      shell.getEntityService(),
+      "reconcileDeclaredMetadata",
+    ).mockImplementation(async () => {
+      order.push("declared metadata");
+      return { reconciled: 0 };
+    });
+    spyOn(shell.getEntityService(), "rewriteStoredForms").mockImplementation(
+      async () => {
+        order.push("stored forms");
+        return { rewritten: 0, restated: [] };
+      },
+    );
+    shell
+      .getMessageBus()
+      .subscribe(SYSTEM_CHANNELS.pluginsRegistered, async () => {
+        order.push("plugins registered");
+        return { success: true };
+      });
     await shell.initialize();
 
-    expect(order).toEqual(["embeddings", "groupings"]);
+    // Stored entities lose retired frontmatter once groupings are current,
+    // then declared types' metadata is re-derived from what is stored, all
+    // before pluginsRegistered: the initial sync it queues plans its import
+    // against those rows. Stored forms are rewritten once startup content
+    // settles, after that import, so a pending file edit lands first. The
+    // embedding backfill runs off the boot path.
+    expect(order.filter((step) => step !== "embeddings")).toEqual([
+      "groupings",
+      "retired fields",
+      "fixed visibility",
+      "declared metadata",
+      "plugins registered",
+      "stored forms",
+    ]);
     expect(shell.getEntityService().areGroupingsReady()).toBe(true);
     expect(shell.isInitialized()).toBe(true);
     expect(workerStarted).toBe(false);
     expect(
-      shell.getJobQueueService().getHandler("execution-audit:execute"),
+      shell
+        .getJobQueueService()
+        .getHandler("@test/execution-audit:execution-audit:execute"),
     ).toBeUndefined();
     expect(
       shell.getJobQueueService().getExecutionRegistrations(),
     ).toContainEqual({
-      type: "execution-audit:execute",
-      pluginId: "execution-audit",
+      type: "@test/execution-audit:execution-audit:execute",
+      pluginId: "@test/execution-audit:execution-audit",
     });
     const jobId = await shell.getJobQueueService().enqueue({
-      type: "execution-audit:execute",
+      type: "@test/execution-audit:execution-audit:execute",
       data: { value: "queued-by-web" },
       options: {
         source: "test",
@@ -254,6 +383,139 @@ describe("supervised runtime process roles", () => {
       },
     });
     expect(jobId).toBeString();
+  });
+
+  // One stored entity its type will not take back must not stop the brain.
+  it("warns of entities the retired-field rewrite skipped, and boots", async () => {
+    const testDirectory = await createTestDirectory();
+    cleanups.push(testDirectory.cleanup);
+    await Promise.all([
+      migrateEntities({ url: `file:${testDirectory.dir}/test.db` }),
+      migrateJobQueue({ url: `file:${testDirectory.dir}/test-jobs.db` }),
+      migrateConversations({ url: `file:${testDirectory.dir}/test-conv.db` }),
+      migrateRuntimeState({
+        url: `file:${testDirectory.dir}/test-runtime-state.db`,
+      }),
+    ]);
+    const logger = createMockLogger();
+    const shell = Shell.createFresh(
+      createTestShellConfig(testDirectory.dir, { plugins: [] }),
+      { logger, jobQueueWorker: createTrackingWorker(() => {}) },
+      { processRole: "web" },
+    );
+    shells.push(shell);
+    spyOn(shell.getEntityService(), "rewriteRetiredFields").mockImplementation(
+      async () => ({ changed: 3, skipped: 2 }),
+    );
+
+    await shell.initialize();
+
+    expect(shell.isInitialized()).toBe(true);
+    expect(logger.warn).toHaveBeenCalledWith(
+      "Entities keep retired fields their types would not rewrite",
+      { skipped: 2 },
+    );
+  });
+
+  // What derives from a restated row's meaning, keyed by its content hash,
+  // moves to its new hash before anything acts on startup content.
+  it("announces the rows the rewrite restated before startup content settles", async () => {
+    const testDirectory = await createTestDirectory();
+    cleanups.push(testDirectory.cleanup);
+    await Promise.all([
+      migrateEntities({ url: `file:${testDirectory.dir}/test.db` }),
+      migrateJobQueue({ url: `file:${testDirectory.dir}/test-jobs.db` }),
+      migrateConversations({ url: `file:${testDirectory.dir}/test-conv.db` }),
+      migrateRuntimeState({
+        url: `file:${testDirectory.dir}/test-runtime-state.db`,
+      }),
+    ]);
+    const shell = Shell.createFresh(
+      createTestShellConfig(testDirectory.dir, { plugins: [] }),
+      {
+        logger: createSilentLogger("restated-rows-test"),
+        jobQueueWorker: createTrackingWorker(() => {}),
+      },
+      { processRole: "web" },
+    );
+    shells.push(shell);
+    const restated = {
+      entityType: "post",
+      entityId: "one",
+      previousHash: "before",
+      contentHash: "after",
+    };
+    spyOn(shell.getEntityService(), "rewriteStoredForms").mockImplementation(
+      async () => ({ rewritten: 1, restated: [restated] }),
+    );
+    const heard: unknown[] = [];
+    shell
+      .getMessageBus()
+      .subscribe(SYSTEM_CHANNELS.entitiesRestated, async (message) => {
+        heard.push(message.payload);
+        return { success: true };
+      });
+    shell
+      .getMessageBus()
+      .subscribe(SYSTEM_CHANNELS.startupContentSettled, async () => {
+        heard.push("settled");
+        return { success: true };
+      });
+
+    await shell.initialize();
+
+    expect(heard).toEqual([{ entities: [restated] }, "settled"]);
+  });
+
+  // A body its type's codec passes through is laid out by a plugin (a site
+  // section's template): the plugin restates it when asked, and its rows
+  // join the shell's announcement.
+  it("announces the rows a plugin restated with the rewrite's own", async () => {
+    const testDirectory = await createTestDirectory();
+    cleanups.push(testDirectory.cleanup);
+    await Promise.all([
+      migrateEntities({ url: `file:${testDirectory.dir}/test.db` }),
+      migrateJobQueue({ url: `file:${testDirectory.dir}/test-jobs.db` }),
+      migrateConversations({ url: `file:${testDirectory.dir}/test-conv.db` }),
+      migrateRuntimeState({
+        url: `file:${testDirectory.dir}/test-runtime-state.db`,
+      }),
+    ]);
+    const shell = Shell.createFresh(
+      createTestShellConfig(testDirectory.dir, { plugins: [] }),
+      {
+        logger: createSilentLogger("restated-by-plugin-test"),
+        jobQueueWorker: createTrackingWorker(() => {}),
+      },
+      { processRole: "web" },
+    );
+    shells.push(shell);
+    const fromSection = {
+      entityType: "site-content",
+      entityId: "home:hero",
+      previousHash: "sectioned",
+      contentHash: "compact",
+    };
+    spyOn(shell.getEntityService(), "rewriteStoredForms").mockImplementation(
+      async () => ({ rewritten: 0, restated: [] }),
+    );
+    shell
+      .getMessageBus()
+      .subscribe(storedContentRestateContract.name, async () => ({
+        success: true,
+        data: { restated: [fromSection] },
+      }));
+    const heard: unknown[] = [];
+    shell
+      .getMessageBus()
+      .subscribe(SYSTEM_CHANNELS.entitiesRestated, async (message) => {
+        heard.push(message.payload);
+        return { success: true };
+      });
+
+    await shell.initialize();
+
+    expect(heard).toEqual([{ entities: [fromSection] }]);
   });
 
   it("boots only immutable execution capabilities in the worker", async () => {
@@ -271,12 +533,12 @@ describe("supervised runtime process roles", () => {
     const logger = createSilentLogger("runtime-process-role-test");
     const messageBus = MessageBus.createFresh(logger);
     const daemonRegistry = DaemonRegistry.createFresh(logger);
-    const executionPlugin = new ExecutionAuditPlugin();
+    const execution = executionAudit();
     let interfaceRegistered = false;
     let workerStarted = false;
     const config = createTestShellConfig(testDirectory.dir, {
       plugins: [
-        executionPlugin,
+        execution.plugin,
         createInterfacePlugin(() => {
           interfaceRegistered = true;
         }),
@@ -299,25 +561,38 @@ describe("supervised runtime process roles", () => {
       shell.getEntityService(),
       "reprojectRegisteredGroupings",
     );
+    const rewrite = spyOn(shell.getEntityService(), "rewriteRetiredFields");
+    const reconcile = spyOn(
+      shell.getEntityService(),
+      "reconcileDeclaredMetadata",
+    );
+    const storedForms = spyOn(shell.getEntityService(), "rewriteStoredForms");
+    const fixed = spyOn(shell.getEntityService(), "applyFixedVisibility");
     await shell.initialize();
     expect(reproject).not.toHaveBeenCalled();
+    expect(rewrite).not.toHaveBeenCalled();
+    expect(reconcile).not.toHaveBeenCalled();
+    expect(storedForms).not.toHaveBeenCalled();
+    expect(fixed).not.toHaveBeenCalled();
 
     const registrations = shell
       .getJobQueueService()
       .getExecutionRegistrations();
     expect(registrations).toContainEqual({
-      type: "execution-audit:execute",
-      pluginId: "execution-audit",
+      type: "@test/execution-audit:execution-audit:execute",
+      pluginId: "@test/execution-audit:execution-audit",
     });
     expect(
-      shell.getJobQueueService().getHandler("execution-audit:execute"),
+      shell
+        .getJobQueueService()
+        .getHandler("@test/execution-audit:execution-audit:execute"),
     ).toBeDefined();
     expect(messageBus.getHandlerCount("test:ordinary-ingress")).toBe(0);
     expect(messageBus.getHandlerCount("test:execution-dependency")).toBe(1);
     expect(shell.getMCPService().listTools()).toEqual([]);
     expect(daemonRegistry.getAll()).toEqual([]);
     expect(interfaceRegistered).toBe(false);
-    expect(executionPlugin.readyCalled).toBe(false);
+    expect(execution.ready.called).toBe(false);
     expect(workerStarted).toBe(true);
   });
 
@@ -381,7 +656,7 @@ describe("supervised runtime process roles", () => {
     { name: "worker", processRole: "worker", fullyRegistered: false },
     { name: "combined", processRole: undefined, fullyRegistered: true },
   ] as const)(
-    "registers each interface's channels and senders: $name",
+    "registers each interface's channels, senders and answers: $name",
     async ({ processRole, fullyRegistered }) => {
       const directory = await createTestDirectory();
       cleanups.push(directory.cleanup);
@@ -396,9 +671,9 @@ describe("supervised runtime process roles", () => {
       const logger = createSilentLogger();
       const messageBus = MessageBus.createFresh(logger);
       const daemonRegistry = DaemonRegistry.createFresh(logger);
-      const channelInterface = new ChannelInterface();
+      const channels = channelInterface();
       const shell = Shell.createFresh(
-        createTestShellConfig(directory.dir, { plugins: [channelInterface] }),
+        createTestShellConfig(directory.dir, { plugins: [channels.plugin] }),
         {
           logger,
           messageBus,
@@ -410,12 +685,12 @@ describe("supervised runtime process roles", () => {
       shells.push(shell);
       await shell.initialize({ mode: "register-only" });
 
-      const channels = shell.getChannelRegistry();
-      expect(channels.getDescriptor("test-channel")?.displayName).toBe(
+      const registry = shell.getChannelRegistry();
+      expect(registry.getDescriptor("test-channel")?.displayName).toBe(
         "Test channel",
       );
       expect(
-        await channels.getDeliveryProvider("test-channel")?.send({
+        await registry.getDeliveryProvider("test-channel")?.send({
           recipient: "someone",
           subject: "Alert",
           text: "A note arrived.",
@@ -423,10 +698,21 @@ describe("supervised runtime process roles", () => {
           sensitivity: "normal",
         }),
       ).toEqual({ status: "sent" });
-      expect(channelInterface.registered).toBe(fullyRegistered);
-      expect(messageBus.getHandlerCount("test:channel-ingress")).toBe(
-        fullyRegistered ? 1 : 0,
-      );
+      // A job asks from the worker, so its answer is registered there too.
+      expect(
+        await messageBus.send({
+          type: reachContract.name,
+          payload: {},
+          sender: "a-job",
+        }),
+      ).toEqual({ success: true, data: { reached: true } });
+      expect(channels.setUp.done).toBe(fullyRegistered);
+      expect(
+        shell
+          .getMCPService()
+          .listTools()
+          .some((tool) => tool.tool.name === "channel_interface_tool"),
+      ).toBe(fullyRegistered);
       expect(daemonRegistry.getAll().length > 0).toBe(fullyRegistered);
     },
   );

@@ -1,4 +1,8 @@
-import type { ServicePluginContext } from "@brains/plugins";
+import {
+  internalFullScope,
+  type ServiceEntityWrites,
+  type ServiceRuntime,
+} from "@brains/sdk/internal/service-runtime";
 import { computeContentHash } from "@brains/utils/hash";
 import { trafficSnapshotAdapter } from "../entity/adapter";
 import {
@@ -44,25 +48,31 @@ export interface TrafficCaptureDeps {
 /**
  * Snapshots in the brain's entities. Reads pass the restricted scope
  * explicitly: an unscoped read fails closed to public and would never find
- * the snapshots, so every run would fetch everything again.
+ * the snapshots, so every run would fetch everything again. A save writes
+ * the week whether or not it is stored yet.
  */
 export function entitySnapshotStore(
-  entityService: Pick<
-    ServicePluginContext["entityService"],
-    "listEntities" | "upsertEntity"
-  >,
+  reads: Pick<ServiceRuntime["reportEntityService"], "listEntities">,
+  writes: Pick<ServiceEntityWrites, "upsertEntity">,
 ): TrafficSnapshotStore {
   return {
     list: () =>
-      entityService.listEntities(
+      reads.listEntities(
         {
           entityType: "traffic-snapshot",
-          options: { limit: 10_000, filter: { visibilityScope: "restricted" } },
+          options: {
+            limit: 10_000,
+            filter: {
+              visibilityScope: internalFullScope(
+                "traffic snapshot capture bookkeeping",
+              ),
+            },
+          },
         },
         trafficSnapshotSchema,
       ),
     save: async (snapshot): Promise<void> => {
-      await entityService.upsertEntity({ entity: snapshot });
+      await writes.upsertEntity({ entity: snapshot });
     },
   };
 }
@@ -159,15 +169,20 @@ export class TrafficCapture {
     );
     freshDays.forEach((d) => merged.set(d.date, d));
     const frontmatter = {
-      week: week.id,
-      start: week.start,
-      end: week.end,
       days: [...merged.values()].sort((a, b) => a.date.localeCompare(b.date)),
     };
     const content = trafficSnapshotAdapter.createContent(frontmatter);
     const contentHash = computeContentHash(content);
     const prior = existing.get(week.id);
-    if (prior?.contentHash === contentHash) return;
+    // The week's days, whatever form the snapshot is stored in: one stored
+    // in the next form holds no rendered body (docs/external-plugin-authoring.md, The stored format).
+    if (
+      prior &&
+      JSON.stringify(
+        trafficSnapshotAdapter.parseContent(prior.content).days,
+      ) === JSON.stringify(trafficSnapshotAdapter.parseContent(content).days)
+    )
+      return;
 
     const now = (this.deps.now ?? ((): Date => new Date()))().toISOString();
     await this.deps.store.save({

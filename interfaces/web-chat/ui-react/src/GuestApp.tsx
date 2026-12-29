@@ -10,11 +10,12 @@ import { GuestBox } from "./GuestBox";
 import { createWebChatClient } from "./web-chat-client";
 import { openGuestBrowserSession } from "./guest-session";
 import { useGuestGate } from "./use-guest-gate";
-import { useGuestConversations } from "./use-guest-conversations";
+import { takeReview, useGuestConversations } from "./use-guest-conversations";
 import { useGuestSession } from "./use-guest-session";
 import { useGuestTranscript } from "./use-guest-transcript";
 import { useGuestSend } from "./use-guest-send";
 import { useGuestHistoryCheck } from "./use-guest-history-check";
+import { useGuestBoxReopen } from "./use-guest-box-reopen";
 
 const incompleteHistoryNotice =
   "History loaded. The previous answer may still be running or incomplete. Nothing has been replayed; you can reload history later.";
@@ -76,6 +77,7 @@ export function GuestApp({
     status,
     boxState,
     boxNotice,
+    boxReopensAt,
     setStatus,
     setBoxState,
     setBoxNotice,
@@ -119,6 +121,14 @@ export function GuestApp({
     restoredQuestion,
   });
 
+  // A refusal that ends by itself reopens the box when it has: the question
+  // it turned away never ran, so it no longer stands in the way of a new one.
+  useGuestBoxReopen({
+    gate,
+    enabled: !!box,
+    onReopen: (): void => setPending(undefined),
+  });
+
   const restoreFocus = useRef(!!box);
 
   useEffect(() => {
@@ -138,9 +148,10 @@ export function GuestApp({
         const opened = await openSession(lifetime.signal);
         lifetime.signal.throwIfAborted();
         setBoxState(opened.canSend ? "ready" : "unavailable");
-        // The box opens empty on every load; the full chat page picks up the
-        // conversation this tab handed it.
-        const locator = box ? undefined : adoptSavedConversation();
+        // A box opens empty except for an explicit same-tab sign-in return.
+        // The server checks ownership again. Never replay a question or action.
+        const returning = box && opened.consultation ? takeReview() : undefined;
+        const locator = box ? returning : adoptSavedConversation();
         if (locator) {
           const history = await client.getMessages(locator);
           lifetime.signal.throwIfAborted();
@@ -148,7 +159,14 @@ export function GuestApp({
           restoredQuestion.current = history
             .filter((message) => message.role === "user")
             .at(-1)?.id;
-          noteConversation(locator);
+          if (returning) {
+            remember(locator);
+            const last = history.at(-1);
+            if (last?.role === "assistant") {
+              setBoxState("complete");
+              onAnswered?.(last.cards ?? []);
+            }
+          } else noteConversation(locator);
           if (history.at(-1)?.role === "user") {
             setBoxState("incomplete");
             setStatus(incompleteHistoryNotice);
@@ -277,6 +295,11 @@ export function GuestApp({
   if (box)
     return (
       <GuestBox
+        {...(session?.consultation &&
+          id &&
+          window.location.pathname.replace(/\/$/, "") === "/ask" && {
+            consultationId: id,
+          })}
         copy={{
           title: session?.presentation?.title ?? "",
           notice: session?.presentation?.introduction ?? "",
@@ -296,9 +319,10 @@ export function GuestApp({
         canSend={
           canSend &&
           !pending &&
-          ["ready", "complete", "ended"].includes(boxState)
+          ["ready", "complete", "ended", "reopened"].includes(boxState)
         }
         canCheck={!!id && ["incomplete", "limit"].includes(boxState)}
+        reopensAt={boxReopensAt}
         canContinue={
           !busy && !!id && isSavedConversation(id) && boxState !== "expired"
         }

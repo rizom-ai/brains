@@ -1,0 +1,828 @@
+[
+  {
+    "request": "GET localhost/health",
+    "status": 404,
+    "headers": {
+      "content-length": "9",
+      "content-type": "text/plain; charset=UTF-8",
+      "date": "<date>"
+    },
+    "body": "sha256:0019dfc4b32d63c1392aa264aed2253c1e0c2fb09216f8e2cc269bbfb8bb49b5"
+  },
+  {
+    "request": "GET localhost/health/live",
+    "status": 200,
+    "headers": {
+      "content-length": "<length>",
+      "content-type": "application/json",
+      "date": "<date>"
+    },
+    "body": {
+      "status": "alive",
+      "checkedAt": "<string>"
+    }
+  },
+  {
+    "request": "HEAD localhost/health/live",
+    "status": 200,
+    "headers": {
+      "connection": "keep-alive",
+      "content-type": "application/json",
+      "date": "<date>"
+    }
+  },
+  {
+    "request": "POST localhost/health/live",
+    "status": 404,
+    "headers": {
+      "cache-control": "no-cache",
+      "content-encoding": "gzip",
+      "content-length": "29",
+      "content-type": "text/plain; charset=UTF-8",
+      "date": "<date>",
+      "vary": "Accept-Encoding"
+    },
+    "body": "sha256:9ffcf79d60f88a0c44ebd9e028ce69ab44eab081dae308c36ab3dc8ca0ad15d7"
+  },
+  {
+    "request": "GET localhost/health/ready",
+    "status": 200,
+    "headers": {
+      "content-length": "<length>",
+      "content-type": "application/json",
+      "date": "<date>"
+    },
+    "body": {
+      "status": "ready",
+      "operationalStatus": "operational",
+      "checkedAt": "<string>",
+      "checks": [
+        {
+          "name": "entity-database",
+          "status": "healthy"
+        },
+        {
+          "name": "job-queue-database",
+          "status": "healthy"
+        },
+        {
+          "name": "job-worker",
+          "status": "healthy"
+        },
+        {
+          "name": "job-queue-progress",
+          "status": "healthy"
+        },
+        {
+          "name": "job-execution-inventory",
+          "status": "healthy"
+        },
+        {
+          "name": "attempt-leases",
+          "status": "healthy"
+        },
+        {
+          "name": "projection-circuits",
+          "status": "healthy"
+        },
+        {
+          "name": "projection-waves",
+          "status": "healthy"
+        },
+        {
+          "name": "daemons",
+          "status": "healthy"
+        },
+        {
+          "name": "directory-sync:git-broker",
+          "status": "healthy"
+        },
+        {
+          "name": "directory-sync:git-connection",
+          "status": "healthy"
+        },
+        {
+          "name": "directory-sync:git-progress",
+          "status": "healthy"
+        }
+      ],
+      "resources": "<object>"
+    }
+  },
+  {
+    "request": "GET localhost/health/operate",
+    "status": 200,
+    "headers": {
+      "content-length": "<length>",
+      "content-type": "application/json",
+      "date": "<date>"
+    },
+    "body": {
+      "status": "ready",
+      "operationalStatus": "operational",
+      "checkedAt": "<string>",
+      "checks": [
+        {
+          "name": "entity-database",
+          "status": "healthy"
+        },
+        {
+          "name": "job-queue-database",
+          "status": "healthy"
+        },
+        {
+          "name": "job-worker",
+          "status": "healthy"
+        },
+        {
+          "name": "job-queue-progress",
+          "status": "healthy"
+        },
+        {
+          "name": "job-execution-inventory",
+          "status": "healthy"
+        },
+        {
+          "name": "attempt-leases",
+          "status": "healthy"
+        },
+        {
+          "name": "projection-circuits",
+          "status": "healthy"
+        },
+        {
+          "name": "projection-waves",
+          "status": "healthy"
+        },
+        {
+          "name": "daemons",
+          "status": "healthy"
+        },
+        {
+          "name": "directory-sync:git-broker",
+          "status": "healthy"
+        },
+        {
+          "name": "directory-sync:git-connection",
+          "status": "healthy"
+        },
+        {
+          "name": "directory-sync:git-progress",
+          "status": "healthy"
+        }
+      ],
+      "resources": "<object>",
+      "app": {
+        "version": "<string>",
+        "uptime": "<number>",
+        "daemons": [
+          {
+            "name": "shell:recurring-checks",
+            "pluginId": "shell",
+            "status": "running"
+          },
+          {
+            "name": "shell:generation-retention",
+            "pluginId": "shell",
+            "status": "running",
+            "health": {
+              "status": "unknown"
+            }
+          },
+          {
+            "name": "shell:guest-retention",
+            "pluginId": "shell",
+            "status": "running",
+            "health": {
+              "status": "unknown"
+            }
+          },
+          {
+            "name": "webserver:webserver",
+            "pluginId": "webserver",
+            "status": "running",
+            "health": {
+              "status": "healthy",
+              "lastCheck": "<string>"
+            }
+          },
+          {
+            "name": "mcp:mcp",
+            "pluginId": "mcp",
+            "status": "running",
+            "health": {
+              "status": "healthy",
+              "lastCheck": "<string>"
+            }
+          },
+          {
+            "name": "web-chat:guest-maintenance",
+            "pluginId": "web-chat",
+            "status": "running",
+            "health": {
+              "status": "unknown"
+            }
+          },
+          {
+            "name": "a2a:a2a",
+            "pluginId": "a2a",
+            "status": "running"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "request": "GET brain.example.test/health/ready",
+    "status": 200,
+    "headers": {
+      "content-length": "<length>",
+      "content-type": "application/json",
+      "date": "<date>"
+    },
+    "body": {
+      "status": "ready"
+    }
+  },
+  {
+    "request": "GET brain.example.test/health/operate",
+    "status": 200,
+    "headers": {
+      "content-length": "<length>",
+      "content-type": "application/json",
+      "date": "<date>"
+    },
+    "body": {
+      "status": "ready",
+      "operationalStatus": "operational",
+      "checks": [
+        {
+          "name": "entity-database",
+          "status": "healthy"
+        },
+        {
+          "name": "job-queue-database",
+          "status": "healthy"
+        },
+        {
+          "name": "job-worker",
+          "status": "healthy"
+        },
+        {
+          "name": "job-queue-progress",
+          "status": "healthy"
+        },
+        {
+          "name": "job-execution-inventory",
+          "status": "healthy"
+        },
+        {
+          "name": "attempt-leases",
+          "status": "healthy"
+        },
+        {
+          "name": "projection-circuits",
+          "status": "healthy"
+        },
+        {
+          "name": "projection-waves",
+          "status": "healthy"
+        },
+        {
+          "name": "daemons",
+          "status": "healthy"
+        },
+        {
+          "name": "directory-sync:git-broker",
+          "status": "healthy"
+        },
+        {
+          "name": "directory-sync:git-connection",
+          "status": "healthy"
+        },
+        {
+          "name": "directory-sync:git-progress",
+          "status": "healthy"
+        }
+      ],
+      "app": {
+        "version": "<string>",
+        "daemons": [
+          {
+            "name": "shell:recurring-checks",
+            "status": "running"
+          },
+          {
+            "name": "shell:generation-retention",
+            "status": "running",
+            "health": {
+              "status": "unknown"
+            }
+          },
+          {
+            "name": "shell:guest-retention",
+            "status": "running",
+            "health": {
+              "status": "unknown"
+            }
+          },
+          {
+            "name": "webserver:webserver",
+            "status": "running",
+            "health": {
+              "status": "healthy"
+            }
+          },
+          {
+            "name": "mcp:mcp",
+            "status": "running",
+            "health": {
+              "status": "healthy"
+            }
+          },
+          {
+            "name": "web-chat:guest-maintenance",
+            "status": "running",
+            "health": {
+              "status": "unknown"
+            }
+          },
+          {
+            "name": "a2a:a2a",
+            "status": "running"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "request": "GET preview.localhost/health/live",
+    "status": 200,
+    "headers": {
+      "content-length": "<length>",
+      "content-type": "application/json",
+      "date": "<date>"
+    },
+    "body": {
+      "status": "alive",
+      "checkedAt": "<string>"
+    }
+  },
+  {
+    "request": "GET localhost/status",
+    "status": 200,
+    "headers": {
+      "access-control-allow-headers": "Content-Type, Authorization, MCP-Session-Id, MCP-Protocol-Version, Last-Event-ID, Mcp-Method, Mcp-Name",
+      "access-control-allow-methods": "GET, POST, DELETE, OPTIONS",
+      "access-control-allow-origin": "*",
+      "access-control-allow-private-network": "true",
+      "content-length": "<length>",
+      "content-type": "application/json",
+      "date": "<date>",
+      "x-content-type-options": "nosniff"
+    },
+    "body": {
+      "status": "ok",
+      "protocol": "stateless"
+    }
+  },
+  {
+    "request": "POST localhost/mcp {\"content-type\":\"application/json\"}",
+    "status": 401,
+    "headers": {
+      "access-control-allow-headers": "Content-Type, Authorization, MCP-Session-Id, MCP-Protocol-Version, Last-Event-ID, Mcp-Method, Mcp-Name",
+      "access-control-allow-methods": "GET, POST, DELETE, OPTIONS",
+      "access-control-allow-origin": "*",
+      "access-control-allow-private-network": "true",
+      "content-length": "<length>",
+      "content-type": "application/json",
+      "date": "<date>",
+      "www-authenticate": "Bearer resource_metadata=\"http://127.0.0.1:<port>/.well-known/oauth-protected-resource\", realm=\"mcp\"",
+      "x-content-type-options": "nosniff"
+    },
+    "body": {
+      "jsonrpc": "2.0",
+      "error": {
+        "code": -32001,
+        "message": "Unauthorized: Bearer token required"
+      },
+      "id": null
+    }
+  },
+  {
+    "request": "OPTIONS localhost/mcp {\"origin\":\"https://client.example\",\"access-control-request-method\":\"POST\"}",
+    "status": 204,
+    "headers": {
+      "access-control-allow-headers": "Content-Type, Authorization, MCP-Session-Id, MCP-Protocol-Version, Last-Event-ID, Mcp-Method, Mcp-Name",
+      "access-control-allow-methods": "GET, POST, DELETE, OPTIONS",
+      "access-control-allow-origin": "*",
+      "access-control-allow-private-network": "true",
+      "date": "<date>",
+      "x-content-type-options": "nosniff"
+    }
+  },
+  {
+    "request": "GET localhost/.well-known/agent-card.json",
+    "status": 200,
+    "headers": {
+      "access-control-allow-headers": "Content-Type, Signature, Signature-Input, Content-Digest, Date",
+      "access-control-allow-methods": "GET, POST, OPTIONS",
+      "access-control-allow-origin": "*",
+      "content-length": "<length>",
+      "content-type": "application/json",
+      "date": "<date>",
+      "x-content-type-options": "nosniff"
+    },
+    "body": {
+      "name": "Brain",
+      "description": "Brain is Unknown's Knowledge assistant. Its purpose is: Help organize, understand, and retrieve information from your knowledge base.",
+      "url": "http://localhost:8080/a2a",
+      "version": "<string>",
+      "protocolVersion": "0.2.2",
+      "capabilities": {
+        "streaming": true,
+        "pushNotifications": false,
+        "extensions": [
+          {
+            "uri": "https://rizom.ai/ext/anchor-profile/v1",
+            "description": "Anchor identity for this brain",
+            "params": {
+              "name": "Unknown",
+              "kind": "professional",
+              "category": "person"
+            }
+          },
+          {
+            "uri": "https://rizom.ai/ext/entity-sharing/v1",
+            "description": "Serves this brain's shared entities to peers it trusts, one by its type and id"
+          }
+        ]
+      },
+      "skills": [
+        {
+          "id": "network_ask",
+          "name": "network_ask",
+          "description": "Ask the connected brains a question. Picks the approved peers whose skills fit it best (at most three, or the two nearest when none fit), asks them in parallel (each peer answers with its own model turn, so expect to wait up to half a minute), and returns every answer with its sources attributed to the brain that gave it, plus who did not answer. Use only when asked to consult the network. Never substitute it for a named recipient, a draft or a local lookup. Pass the question as asked.",
+          "tags": [],
+          "examples": []
+        },
+        {
+          "id": "chat",
+          "name": "chat",
+          "description": "Talk to the brain for any request, including searching or retrieving content, reasoning across content, and creating, updating, or deleting content.",
+          "tags": [],
+          "examples": []
+        },
+        {
+          "id": "confirm",
+          "name": "confirm",
+          "description": "For needsConfirmation, show the user the summary and preview of each request, including additionalConfirmations. Call once per decision with that request's args.approvalId, args.conversationId and the user's confirmed boolean.",
+          "tags": [],
+          "examples": []
+        },
+        {
+          "id": "system_search",
+          "name": "system_search",
+          "description": "Search entities using semantic search. For multiple named types, issue one scope.kind type call per type in parallel in the same step, without a broad search first. Use scope.kind type only for a requested type. For broad search, make one system_search call with scope.kind all. Applies a default minScore of 0.5 to reduce weak matches; lower minScore only for exploratory or loose recall. An empty result with belowThreshold means weaker matches exist: search again with a lower minScore before concluding that nothing relevant exists. When the question is in a different language from the saved content, also search with the query translated into the content's language before concluding that little exists; the content's language is the language of the search results and of the brain's profile, and matches across languages score lower. Search results include each matched entity's content; a long one's is excerpted to its best-matching sections, which system_get reads whole. When relevant results already contain the complete evidence needed, answer from those results instead of redundantly listing or getting the same entities. When a typed search's results hold that type's entities but not a detail the user asked about, the detail is not saved there: answer from what the results say and name what is missing, rather than searching the same type again with added words or a lower minScore. Never present weak or unrelated candidates as exact matches. For factual lookups give only the requested facts about the subject asked for. Omit unrelated contact details even in the same record. For each new user question about what they have written, mentioned, discussed, or saved, run a fresh search for that turn instead of answering from prior-turn results or memory, including analysis phrasing such as 'How do I discuss X in my writing?'.",
+          "tags": [],
+          "examples": []
+        },
+        {
+          "id": "system_get",
+          "name": "system_get",
+          "description": "Retrieve a specific entity by type and identifier (ID, slug, or title). When the user asks to read, show or verify an entity, call system_get in that turn instead of answering from earlier results in this conversation: stored content can change outside this conversation. If retrieval fails, report the entity as not found rather than describing related generation work as pending.",
+          "tags": [],
+          "examples": []
+        },
+        {
+          "id": "system_list",
+          "name": "system_list",
+          "description": "List entities by a known entity type. Returns metadata only; it answers a request to show or list items of a type, such as titles, dates and descriptions, so answer from it and use system_get only when the user asks about an item's full content. Use system_search, not system_list, for broad or vague lookup requests. For list/show-all requests that name or browse a known type or synonym (essays/articles/blog posts => post), list that type instead of searching; for a whole-type summary such as 'summarize my blog posts', list it first, then summarize the returned entities. Use system_list to inspect metadata dates such as publishedAt when the user asks for the latest item of a known type, such as latest blog post.",
+          "tags": [],
+          "examples": []
+        },
+        {
+          "id": "system_job_status",
+          "name": "system_job_status",
+          "description": "Inspect runtime job status for ready checks only when the prior operation created a job, or for status disputes. Pass jobId for an individual job or batchId for a batch, not both. Without an ID, call this tool with no arguments to list active jobs and batches; do not ask the user for an ID first. Do not argue from the transcript alone.",
+          "tags": [],
+          "examples": []
+        },
+        {
+          "id": "system_status",
+          "name": "system_status",
+          "description": "Get system status and the web surfaces the caller can open, with their paths; trusted callers also get the version, background work, the model and entity totals. Report only the paths it lists; when a surface the user asks about is not listed, say its path was not reported.",
+          "tags": [],
+          "examples": []
+        },
+        {
+          "id": "system_analytics",
+          "name": "system_analytics",
+          "description": "Aggregate metrics and reports over the brain, not its content: for actual content use system_list, system_get or system_search. Reports: overview (Entity counts by type, recent activity, and draft and published totals.); publishing-cadence (Pieces per month, by type: counted in the month they were published, or created when never published.); content-health (Drafts and content not updated for a long time.); topic-distribution (The topics the brain's content covers, most supported first: each topic's title and `sources`, the visible source entities whose current extraction votes support it (a source may support several topics). `coverage` counts the visible source entities topic extraction reads (`sourceEntities`), those it has read in their current version (`attributed`), and those pending extraction (`unattributed`). Entities extraction never reads, such as content outside its visibility or drafts it skips, are left out of `coverage`. With no topics, `unextracted` or `outsideExtraction` carries a hint to answer from `system_search`.).",
+          "tags": [],
+          "examples": []
+        }
+      ],
+      "supportsAuthenticatedExtendedCard": true,
+      "defaultInputModes": ["text/plain"],
+      "defaultOutputModes": ["text/plain"]
+    }
+  },
+  {
+    "request": "GET localhost/.well-known/agent-directory.json",
+    "status": 200,
+    "headers": {
+      "access-control-allow-headers": "Content-Type, Signature, Signature-Input, Content-Digest, Date",
+      "access-control-allow-methods": "GET, POST, OPTIONS",
+      "access-control-allow-origin": "*",
+      "content-length": "13",
+      "content-type": "application/json",
+      "date": "<date>",
+      "x-content-type-options": "nosniff"
+    }
+  },
+  {
+    "request": "OPTIONS localhost/a2a {\"origin\":\"https://client.example\",\"access-control-request-method\":\"POST\"}",
+    "status": 204,
+    "headers": {
+      "access-control-allow-headers": "Content-Type, Signature, Signature-Input, Content-Digest, Date",
+      "access-control-allow-methods": "GET, POST, OPTIONS",
+      "access-control-allow-origin": "*",
+      "date": "<date>",
+      "x-content-type-options": "nosniff"
+    }
+  },
+  {
+    "request": "GET localhost/.well-known/oauth-protected-resource",
+    "status": 200,
+    "headers": {
+      "access-control-allow-headers": "Content-Type, Authorization, MCP-Protocol-Version, MCP-Session-Id, Last-Event-ID",
+      "access-control-allow-methods": "GET, POST, OPTIONS",
+      "access-control-allow-origin": "*",
+      "access-control-allow-private-network": "true",
+      "cache-control": "no-store",
+      "content-length": "<length>",
+      "content-type": "application/json",
+      "date": "<date>",
+      "x-content-type-options": "nosniff"
+    },
+    "body": {
+      "resource": "http://127.0.0.1:<port>",
+      "authorization_servers": ["http://127.0.0.1:<port>"],
+      "bearer_methods_supported": ["header"],
+      "resource_signing_alg_values_supported": ["ES256"],
+      "scopes_supported": ["mcp"]
+    }
+  },
+  {
+    "request": "GET localhost/.well-known/oauth-authorization-server",
+    "status": 200,
+    "headers": {
+      "access-control-allow-headers": "Content-Type, Authorization, MCP-Protocol-Version, MCP-Session-Id, Last-Event-ID",
+      "access-control-allow-methods": "GET, POST, OPTIONS",
+      "access-control-allow-origin": "*",
+      "access-control-allow-private-network": "true",
+      "cache-control": "no-store",
+      "content-length": "<length>",
+      "content-type": "application/json",
+      "date": "<date>",
+      "x-content-type-options": "nosniff"
+    },
+    "body": {
+      "issuer": "http://127.0.0.1:<port>",
+      "authorization_endpoint": "http://127.0.0.1:<port>/authorize",
+      "token_endpoint": "http://127.0.0.1:<port>/token",
+      "userinfo_endpoint": "http://127.0.0.1:<port>/userinfo",
+      "registration_endpoint": "http://127.0.0.1:<port>/register",
+      "revocation_endpoint": "http://127.0.0.1:<port>/revoke",
+      "jwks_uri": "http://127.0.0.1:<port>/.well-known/jwks.json",
+      "response_types_supported": ["code"],
+      "grant_types_supported": ["authorization_code", "refresh_token"],
+      "code_challenge_methods_supported": ["S256"],
+      "token_endpoint_auth_methods_supported": [
+        "none",
+        "client_secret_basic",
+        "client_secret_post"
+      ],
+      "client_id_metadata_document_supported": true,
+      "authorization_response_iss_parameter_supported": true,
+      "scopes_supported": [
+        "openid",
+        "profile",
+        "email",
+        "offline_access",
+        "mcp"
+      ],
+      "subject_types_supported": ["public"],
+      "id_token_signing_alg_values_supported": ["ES256"],
+      "claims_supported": [
+        "iss",
+        "sub",
+        "aud",
+        "exp",
+        "iat",
+        "nonce",
+        "name",
+        "preferred_username",
+        "matrix_user_id"
+      ]
+    }
+  },
+  {
+    "request": "GET localhost/login",
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-length": "11062",
+      "content-type": "text/html; charset=utf-8",
+      "date": "<date>",
+      "x-content-type-options": "nosniff",
+      "x-frame-options": "DENY"
+    }
+  },
+  {
+    "request": "GET localhost/login {\"cookie\":\"brains_auth_session=old\"}",
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-length": "11062",
+      "content-type": "text/html; charset=utf-8",
+      "date": "<date>",
+      "x-content-type-options": "nosniff",
+      "x-frame-options": "DENY"
+    }
+  },
+  {
+    "request": "GET localhost/setup",
+    "status": 404,
+    "headers": {
+      "content-length": "9",
+      "content-type": "text/plain;charset=utf-8",
+      "date": "<date>"
+    }
+  },
+  {
+    "request": "GET localhost/studio",
+    "status": 302,
+    "headers": {
+      "cache-control": "no-store",
+      "content-length": "0",
+      "date": "<date>",
+      "location": "/login?return_to=%2Fstudio"
+    }
+  },
+  {
+    "request": "GET localhost/studio/workspaces/inbox",
+    "status": 302,
+    "headers": {
+      "cache-control": "no-store",
+      "content-length": "0",
+      "date": "<date>",
+      "location": "/login?return_to=%2Fstudio%2Fworkspaces%2Finbox"
+    }
+  },
+  {
+    "request": "GET localhost/chat",
+    "status": 302,
+    "headers": {
+      "cache-control": "no-store",
+      "content-length": "0",
+      "date": "<date>",
+      "location": "/login?return_to=%2Fchat"
+    }
+  },
+  {
+    "request": "GET localhost/ask",
+    "status": 303,
+    "headers": {
+      "cache-control": "no-store",
+      "content-length": "0",
+      "date": "<date>",
+      "location": "/chat"
+    }
+  },
+  {
+    "request": "GET localhost/api/chat/sessions",
+    "status": 403,
+    "headers": {
+      "content-length": "<length>",
+      "content-type": "text/plain;charset=utf-8",
+      "date": "<date>"
+    },
+    "body": "Forbidden"
+  },
+  {
+    "request": "GET localhost/api/console/jump",
+    "status": 401,
+    "headers": {
+      "content-length": "35",
+      "content-type": "application/json;charset=utf-8",
+      "date": "<date>"
+    }
+  },
+  {
+    "request": "GET localhost/favicon.svg",
+    "status": 200,
+    "headers": {
+      "cache-control": "public, max-age=86400",
+      "content-encoding": "gzip",
+      "content-length": "189",
+      "content-type": "image/svg+xml; charset=utf-8",
+      "date": "<date>",
+      "etag": "<etag>",
+      "vary": "Accept-Encoding"
+    },
+    "body": "sha256:6fcf0df9dd0c162c59602d53e8112230a2f80abf338ba848acf2e2fb77839a65"
+  },
+  {
+    "request": "GET localhost/.site-build-manifest.json",
+    "status": 404,
+    "headers": {
+      "cache-control": "no-cache",
+      "content-encoding": "gzip",
+      "content-length": "29",
+      "content-type": "text/plain; charset=UTF-8",
+      "date": "<date>",
+      "vary": "Accept-Encoding"
+    },
+    "body": "sha256:9ffcf79d60f88a0c44ebd9e028ce69ab44eab081dae308c36ab3dc8ca0ad15d7"
+  },
+  {
+    "request": "GET localhost/images/missing.webp",
+    "status": 404,
+    "headers": {
+      "cache-control": "no-cache",
+      "content-encoding": "gzip",
+      "content-length": "29",
+      "content-type": "text/plain; charset=UTF-8",
+      "date": "<date>",
+      "vary": "Accept-Encoding"
+    },
+    "body": "sha256:9ffcf79d60f88a0c44ebd9e028ce69ab44eab081dae308c36ab3dc8ca0ad15d7"
+  },
+  {
+    "request": "GET localhost/missing-page",
+    "status": 404,
+    "headers": {
+      "cache-control": "no-cache",
+      "content-encoding": "gzip",
+      "content-length": "29",
+      "content-type": "text/plain; charset=UTF-8",
+      "date": "<date>",
+      "vary": "Accept-Encoding"
+    },
+    "body": "sha256:9ffcf79d60f88a0c44ebd9e028ce69ab44eab081dae308c36ab3dc8ca0ad15d7"
+  },
+  {
+    "request": "GET localhost/",
+    "status": 200,
+    "headers": {
+      "cache-control": "private, no-store",
+      "content-length": "21357",
+      "content-security-policy": "default-src 'self'; script-src 'self' 'nonce-<nonce>' https://static.cloudflareinsights.com; connect-src 'self' https://cloudflareinsights.com; style-src 'self' 'unsafe-inline' https:; font-src 'self' https: data:; img-src 'self' https: data:; object-src 'none'; frame-src 'none'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "content-type": "text/html; charset=utf-8",
+      "date": "<date>",
+      "x-frame-options": "DENY"
+    }
+  },
+  {
+    "request": "GET preview.localhost/",
+    "status": 200,
+    "headers": {
+      "cache-control": "private, no-store",
+      "content-length": "21367",
+      "content-security-policy": "default-src 'self'; script-src 'self' 'nonce-<nonce>' https://static.cloudflareinsights.com; connect-src 'self' https://cloudflareinsights.com; style-src 'self' 'unsafe-inline' https:; font-src 'self' https: data:; img-src 'self' https: data:; object-src 'none'; frame-src 'none'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "content-type": "text/html; charset=utf-8",
+      "date": "<date>",
+      "x-frame-options": "DENY"
+    }
+  },
+  {
+    "request": "GET localhost/index.html",
+    "status": 200,
+    "headers": {
+      "cache-control": "public, max-age=3600",
+      "content-encoding": "gzip",
+      "content-type": "text/html; charset=utf-8",
+      "date": "<date>",
+      "etag": "<etag>",
+      "transfer-encoding": "chunked",
+      "vary": "Accept-Encoding"
+    },
+    "body": "sha256:72cbdff70d7dd977a3f6249edb20cb0c5b874de6b96ab5d3cf77f17d153151a2"
+  },
+  {
+    "request": "GET preview.localhost/index.html",
+    "status": 200,
+    "headers": {
+      "cache-control": "public, max-age=3600",
+      "content-encoding": "gzip",
+      "content-type": "text/html; charset=utf-8",
+      "date": "<date>",
+      "etag": "<etag>",
+      "transfer-encoding": "chunked",
+      "vary": "Accept-Encoding"
+    },
+    "body": "sha256:72cbdff70d7dd977a3f6249edb20cb0c5b874de6b96ab5d3cf77f17d153151a2"
+  }
+]

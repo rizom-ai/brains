@@ -1,8 +1,9 @@
-import type {
-  EntityPluginContext,
-  IRuntimeStateStore,
-  JobHandler,
-} from "@brains/plugins";
+import {
+  firstPartyJobHandler,
+  type ClassRuntimeStateStore,
+  type FirstPartyJobHandler,
+} from "@brains/sdk/internal/service-runtime";
+import type { TopicsContext } from "./topics-context";
 import type { Logger } from "@brains/utils/logger";
 import { createId } from "@brains/utils/id";
 import { z } from "@brains/utils/zod";
@@ -11,7 +12,6 @@ import {
   TopicExtractionRun,
   topicExtractionDeps,
 } from "./topic-extraction-run";
-import { TOPICS_BATCH_COMPLETED_EVENT } from "./constants";
 
 const EXECUTION_TIMEOUT_MS = 180_000;
 const LEASE_DURATION_MS = EXECUTION_TIMEOUT_MS + 60_000;
@@ -19,12 +19,12 @@ const leaseSchema: z.ZodObject<{
   owner: z.ZodString;
   expiresAt: z.ZodNumber;
 }> = z.object({ owner: z.string(), expiresAt: z.number() });
-const jobDataSchema = z.object({});
+const jobDataSchema: z.ZodType<Record<string, never>, unknown> = z.object({});
 
 type ExtractionLease = z.output<typeof leaseSchema>;
 
 export async function enqueueTopicExtraction(
-  context: EntityPluginContext,
+  context: TopicsContext,
   delayMs = 0,
 ): Promise<string> {
   return context.jobs.enqueue({
@@ -48,8 +48,8 @@ export async function enqueueTopicExtraction(
  * While another attempt holds it, enqueue a successor and return null.
  */
 export async function acquireExtractionLease(
-  context: EntityPluginContext,
-  leases: IRuntimeStateStore<ExtractionLease>,
+  context: TopicsContext,
+  leases: ClassRuntimeStateStore<ExtractionLease>,
 ): Promise<ExtractionLease | null> {
   const lease = {
     owner: createId(),
@@ -63,14 +63,14 @@ export async function acquireExtractionLease(
     (await leases.compareAndSet("lease", previous, lease))
   )
     return lease;
-  // skip deduplication preserves one pending successor even while another
-  // attempt is processing. A lease keeps those attempts from racing.
+  // Jobs run one at a time, so a held lease belongs to an attempt the queue
+  // gave up on. Retry once that holder has had time to finish or expire.
   await enqueueTopicExtraction(context, 30_000);
   return null;
 }
 
 export async function releaseExtractionLease(
-  leases: IRuntimeStateStore<ExtractionLease>,
+  leases: ClassRuntimeStateStore<ExtractionLease>,
   lease: ExtractionLease,
 ): Promise<void> {
   // Claim release atomically before deleting: an expired lease may have
@@ -90,30 +90,31 @@ export interface TopicExtractionResult {
   remaining: number;
 }
 
-export function createRankedTopicJobHandler(
-  context: EntityPluginContext,
+/**
+ * The ranked extraction job, as the class registered it: topics:extract,
+ * one run at a time across every worker, a lease held for the run.
+ */
+export function rankedTopicExtractionJob(
+  context: TopicsContext,
   config: TopicsPluginConfig,
   logger: Logger,
-): JobHandler<"topics:extract", Record<string, never>, TopicExtractionResult> {
+  enabled: () => Promise<boolean>,
+): FirstPartyJobHandler {
   const deps = topicExtractionDeps(context, config, logger);
   const leases = context.runtimeState.scoped({
     namespace: "topics.extraction",
     schema: leaseSchema,
   });
 
-  return {
+  return firstPartyJobHandler<Record<string, never>>({
+    type: "extract",
+    input: jobDataSchema,
     executionTimeoutMs: EXECUTION_TIMEOUT_MS,
-    validateAndParse: (data): Record<string, never> | null => {
-      const parsed = jobDataSchema.safeParse(data);
-      return parsed.success ? parsed.data : null;
-    },
-    process: async (
-      _data,
-      _jobId,
-      _progress,
-      signal,
-    ): Promise<TopicExtractionResult> => {
+    // A job woken during a run waits for it instead of meeting its lease.
+    exclusive: true,
+    process: async ({ signal }): Promise<TopicExtractionResult> => {
       signal.throwIfAborted();
+      if (!(await enabled())) return { calls: 0, remaining: 0 };
       const lease = await acquireExtractionLease(context, leases);
       if (!lease) return { calls: 0, remaining: 0 };
       try {
@@ -125,19 +126,12 @@ export function createRankedTopicJobHandler(
         await run.rescan();
         await run.select();
         const remaining = run.remaining();
-        if (remaining > 0 || run.selectionPending())
+        if ((remaining > 0 || run.selectionPending()) && (await enabled()))
           await enqueueTopicExtraction(context);
-        if (run.changed > 0) {
-          await context.messaging.send({
-            type: TOPICS_BATCH_COMPLETED_EVENT,
-            payload: { changed: run.changed },
-            broadcast: true,
-          });
-        }
         return { calls: run.calls, remaining };
       } finally {
         await releaseExtractionLease(leases, lease);
       }
     },
-  };
+  });
 }

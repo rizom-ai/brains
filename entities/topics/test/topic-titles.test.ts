@@ -1,9 +1,9 @@
 import { describe, expect, it } from "bun:test";
 import { randomUUID } from "node:crypto";
-import { TOPIC_TITLES_MESSAGE } from "@brains/contracts";
+import { topicTitlesContract } from "@brains/contracts";
 import { createPluginHarness } from "@brains/plugins/test";
 import type { ContentVisibility } from "@brains/plugins";
-import { TopicsPlugin } from "../src";
+import { installTopics } from "./topics-plugins";
 
 // Other plugins ask what the brain's public work is about, for example to
 // screen a site visitor's question: the titles of its public topics.
@@ -14,7 +14,7 @@ describe("public topic titles", () => {
     const harness = createPluginHarness({
       dataDir: `/tmp/test-topic-titles-${randomUUID()}`,
     });
-    await harness.installPlugin(new TopicsPlugin());
+    await installTopics(harness);
     for (const [title, visibility] of topics)
       await harness.getEntityService().createEntity({
         entity: {
@@ -34,7 +34,9 @@ describe("public topic titles", () => {
       ["Trust Networks", "public"],
       ["Private Plans", "restricted"],
     ]);
-    const response = await harness.sendMessage(TOPIC_TITLES_MESSAGE, {});
+    const response = topicTitlesContract.response.parse(
+      await harness.sendMessage(topicTitlesContract.name, {}),
+    );
     expect(response).toEqual({
       titles: ["Ecosystem Architecture", "Trust Networks"],
     });
@@ -47,10 +49,9 @@ describe("public topic titles", () => {
         "public",
       ]),
     );
-    const response = await harness.sendMessage<
-      Record<string, never>,
-      { titles: string[] }
-    >(TOPIC_TITLES_MESSAGE, {});
-    expect(response?.titles).toHaveLength(20);
+    const response = topicTitlesContract.response.parse(
+      await harness.sendMessage(topicTitlesContract.name, {}),
+    );
+    expect(response.titles).toHaveLength(20);
   });
 });

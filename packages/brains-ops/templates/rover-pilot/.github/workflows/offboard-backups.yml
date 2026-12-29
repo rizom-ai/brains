@@ -1,0 +1,40 @@
+name: Prune offboard backups
+
+# Offboarding keeps each retired server's final backup as a Hetzner image
+# for 30 days. This deletes the ones whose deletion day has come.
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: offboard-backups-prune
+  cancel-in-progress: false
+
+env:
+  HCLOUD_PROJECT: ${{ vars.HCLOUD_PROJECT }}
+
+jobs:
+  prune:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+
+      - uses: oven-sh/setup-bun@v2
+
+      - name: Install operator tooling
+        run: bun install --frozen-lockfile --ignore-scripts
+
+      - name: Load provider credentials
+        uses: ./.github/actions/varlock-env
+        env:
+          BWS_ACCESS_TOKEN: ${{ secrets.BWS_ACCESS_TOKEN }}
+
+      - name: Delete expired offboard backups
+        run: bunx brains-ops offboard:prune-backups

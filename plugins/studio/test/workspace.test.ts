@@ -1,15 +1,18 @@
+import type { Plugin } from "@brains/plugins";
+import { toSdkError } from "@brains/contracts";
+import { enableChatCapability } from "./fixtures/chat-capability";
 import {
   createMockShell,
   createTempDataDir,
   type MockShell,
 } from "@brains/plugins/test";
 import { afterEach, describe, expect, it } from "bun:test";
-import { AuthServicePlugin } from "@brains/auth-service";
+import { authServiceOf, authServicePlugin } from "@brains/auth-service";
 import {
   BaseEntityAdapter,
-  STUDIO_WORKSPACE_UNREGISTER_MESSAGE,
   DECLARATIVE_STUDIO_WORKSPACE_RENDERER,
   baseEntitySchema,
+  createServicePluginContext,
   type BaseEntity,
   type StudioWorkspaceRegistration,
   type WebRouteDefinition,
@@ -17,13 +20,13 @@ import {
 
 import { PermissionService } from "@brains/templates";
 import { z } from "@brains/utils/zod";
-import { studioPlugin, type StudioPlugin } from "../src";
+import { studioPlugin, type StudioPlugin } from "./studio-plugins";
 
-const authPlugins: AuthServicePlugin[] = [];
+const authPlugins: Plugin[] = [];
 
 afterEach(async () => {
   for (const plugin of authPlugins.splice(0).reverse()) {
-    await plugin.shutdown();
+    await plugin.shutdown?.();
   }
 });
 
@@ -61,21 +64,14 @@ function findRoute(
   return route;
 }
 
-function enableChatCapability(shell: MockShell): void {
-  const getPluginPackageName = shell.getPluginPackageName.bind(shell);
-  shell.getPluginPackageName = (pluginId): string | undefined =>
-    pluginId === "web-chat"
-      ? "@brains/web-chat"
-      : getPluginPackageName(pluginId);
-}
-
 async function createSessionCookie(shell: MockShell): Promise<string> {
-  const authPlugin = new AuthServicePlugin({
+  const authPlugin = authServicePlugin({
     storageDir: await createTempDataDir("brains-studio-workspace-auth-"),
   });
   await authPlugin.register(shell);
   authPlugins.push(authPlugin);
-  return (await authPlugin.getService().createAuthSession()).cookie;
+  return (await authServiceOf(shell.getAuthRegistry()).createAuthSession())
+    .cookie;
 }
 
 function request(
@@ -99,15 +95,22 @@ function request(
   });
 }
 
+/** Register as the plugin would, through its context: the reply or the refusal. */
 async function registerWorkspace(
   shell: MockShell,
   registration: StudioWorkspaceRegistration,
 ): Promise<unknown> {
-  return shell.getMessageBus().send({
-    type: "studio:register-workspace",
-    payload: registration,
-    sender: registration.pluginId,
-  });
+  const { pluginId, ...workspace } = registration;
+  try {
+    const data = await createServicePluginContext(
+      shell,
+      pluginId,
+    ).studio.registerWorkspace(workspace);
+    return { success: true, data };
+  } catch (error) {
+    const refusal = toSdkError(error, "handler_failed").toJSON();
+    return { success: false, error: refusal.message, code: refusal.code };
+  }
 }
 
 async function unregisterWorkspace(
@@ -115,15 +118,14 @@ async function unregisterWorkspace(
   pluginId: string,
   workspaceId?: string,
 ): Promise<unknown> {
-  return shell.getMessageBus().send({
-    type: STUDIO_WORKSPACE_UNREGISTER_MESSAGE,
-    payload: { pluginId, ...(workspaceId ? { workspaceId } : {}) },
-    sender: pluginId,
-  });
+  await createServicePluginContext(shell, pluginId).studio.unregisterWorkspace(
+    workspaceId,
+  );
+  return { success: true };
 }
 
 describe("optional Studio workspaces", () => {
-  it("lists the built-in Overview and Account workspaces when no provider registers", async () => {
+  it("lists the built-in Home, Account, Capacity, Cleanup and History workspaces when no provider registers", async () => {
     const shell = createMockShell({ domain: "yeehaa.io" });
     const cookie = await createSessionCookie(shell);
     const plugin = studioPlugin();
@@ -140,6 +142,9 @@ describe("optional Studio workspaces", () => {
     expect(payload.workspaces).toEqual([
       { id: "studio:overview" },
       { id: "studio:account" },
+      { id: "studio:capacity" },
+      { id: "studio:cleanup" },
+      { id: "studio:history" },
     ]);
   });
 
@@ -211,11 +216,12 @@ describe("optional Studio workspaces", () => {
         href: "/studio/entities/note?mode=create",
         state: {
           studioCreatePrefill: {
-            version: 2,
+            version: 3,
             entityType: "note",
             title: "Review the proposal",
             body: "A collaboration proposal needs an operator decision.",
-            backlink: "entity://note/new",
+            visibility: "restricted",
+            source: { label: "Open the Inbox item", href: "entity://note/new" },
           },
         },
       },
@@ -381,19 +387,16 @@ describe("optional Studio workspaces", () => {
     await plugin.register(shell);
 
     expect(
-      await shell.getMessageBus().send({
-        type: "studio:register-workspace",
-        payload: {
-          id: "email-reply-drafts",
-          pluginId: "email-workflows",
-          label: "Reply drafts",
-          rendererName: "EmailReplyDraftWorkspace",
-          priority: 21,
-          urlQuery: true,
-          accessHandler: () => true,
-          dataProvider: async () => ({ mailItemId: null }),
-        },
-        sender: "email-workflows",
+      await registerWorkspace(shell, {
+        id: "email-reply-drafts",
+        pluginId: "email-workflows",
+        label: "Reply drafts",
+        // @ts-expect-error the retired renderer, as an older plugin still sends it
+        rendererName: "EmailReplyDraftWorkspace",
+        priority: 21,
+        urlQuery: true,
+        accessHandler: () => true,
+        dataProvider: async () => ({ mailItemId: null }),
       }),
     ).toMatchObject({ success: false });
   });
@@ -433,6 +436,9 @@ describe("optional Studio workspaces", () => {
         { id: "studio:account" },
         { id: "inbox", urlQuery: true },
         { id: "publishing" },
+        { id: "studio:capacity" },
+        { id: "studio:cleanup" },
+        { id: "studio:history" },
       ],
     });
     const payload = await findRoute(plugin, "/studio/api/types").handler(
@@ -458,7 +464,22 @@ describe("optional Studio workspaces", () => {
       rendererName: "DeclarativeOperatorWorkspace",
       priority: 40,
       entityTypes: ["post"],
-      publishesEntityTypes: true,
+      lifecycle: {
+        field: "status",
+        initial: "draft",
+        states: [
+          { id: "draft", label: "Draft" },
+          { id: "published", label: "Published" },
+        ],
+        steps: [
+          {
+            action: "publish",
+            label: "Publish now",
+            from: ["draft"],
+            to: "published",
+          },
+        ],
+      },
       accessHandler: () => true,
       dataProvider: async () => ({ queue: [] }),
     });
@@ -482,10 +503,64 @@ describe("optional Studio workspaces", () => {
 
     expect(
       descriptors.find((descriptor) => descriptor["id"] === "publishing"),
-    ).toMatchObject({ entityTypes: ["post"], publishesEntityTypes: true });
+    ).toMatchObject({
+      entityTypes: ["post"],
+      lifecycle: { initial: "draft" },
+    });
     expect(
       descriptors.find((descriptor) => descriptor["id"] === "traffic"),
-    ).not.toHaveProperty("publishesEntityTypes");
+    ).not.toHaveProperty("lifecycle");
+  });
+
+  it("places each workspace in its section, Brain when it names none", async () => {
+    const shell = createMockShell({ domain: "yeehaa.io" });
+    const cookie = await createSessionCookie(shell);
+    const plugin = studioPlugin();
+    await plugin.register(shell);
+    await registerWorkspace(shell, {
+      id: "publishing",
+      pluginId: "content-pipeline",
+      label: "Publishing",
+      rendererName: "DeclarativeOperatorWorkspace",
+      priority: 40,
+      section: "publish",
+      accessHandler: () => true,
+      dataProvider: async () => ({ queue: [] }),
+    });
+    await registerWorkspace(shell, {
+      id: "sync",
+      pluginId: "directory-sync",
+      label: "Content sync",
+      rendererName: "DeclarativeOperatorWorkspace",
+      priority: 50,
+      accessHandler: () => true,
+      dataProvider: async () => ({}),
+    });
+    const rejected = await registerWorkspace(shell, {
+      id: "elsewhere",
+      pluginId: "anywhere",
+      label: "Elsewhere",
+      rendererName: "DeclarativeOperatorWorkspace",
+      priority: 50,
+      // @ts-expect-error a plugin cannot add a section, typed or not
+      section: "attic",
+      accessHandler: () => true,
+      dataProvider: async () => ({}),
+    });
+
+    const response = await findRoute(plugin, "/studio/api/types").handler(
+      request("/studio/api/types", { cookie }),
+    );
+    const descriptors = z
+      .object({ workspaces: z.array(z.record(z.string(), z.unknown())) })
+      .parse(await response.json()).workspaces;
+    const sectionOf = (id: string): unknown =>
+      descriptors.find((descriptor) => descriptor["id"] === id)?.["section"];
+
+    expect(sectionOf("publishing")).toBe("publish");
+    expect(sectionOf("sync")).toBe("brain");
+    // A plugin cannot add a section.
+    expect(rejected).toMatchObject({ success: false });
   });
 
   it("rejects a publication declaration that is not literally true", async () => {
@@ -493,20 +568,17 @@ describe("optional Studio workspaces", () => {
     const plugin = studioPlugin();
     await plugin.register(shell);
 
-    const response = await shell.getMessageBus().send({
-      type: "studio:register-workspace",
-      payload: {
-        id: "publishing",
-        pluginId: "content-pipeline",
-        label: "Publishing",
-        rendererName: "DeclarativeOperatorWorkspace",
-        priority: 40,
-        entityTypes: ["post"],
-        publishesEntityTypes: "yes",
-        accessHandler: () => true,
-        dataProvider: async () => ({ queue: [] }),
-      },
-      sender: "content-pipeline",
+    const response = await registerWorkspace(shell, {
+      id: "publishing",
+      pluginId: "content-pipeline",
+      label: "Publishing",
+      rendererName: "DeclarativeOperatorWorkspace",
+      priority: 40,
+      entityTypes: ["post"],
+      // @ts-expect-error a plugin built against no types can still send it
+      lifecycle: "yes",
+      accessHandler: () => true,
+      dataProvider: async () => ({ queue: [] }),
     });
 
     expect(response).toMatchObject({ success: false });
@@ -538,11 +610,12 @@ describe("optional Studio workspaces", () => {
       {
         id: "studio:overview",
         pluginId: "studio",
-        label: "Overview",
+        label: "Home",
         rendererName: "DeclarativeOperatorWorkspace",
         priority: -100,
         permission: "trusted",
         entityTypes: [],
+        section: "home",
         badge: 0,
       },
       {
@@ -553,6 +626,7 @@ describe("optional Studio workspaces", () => {
         priority: 0,
         permission: "public",
         entityTypes: [],
+        section: "brain",
       },
       {
         id: "publishing",
@@ -562,6 +636,37 @@ describe("optional Studio workspaces", () => {
         priority: 40,
         permission: "trusted",
         entityTypes: ["post"],
+        section: "brain",
+      },
+      {
+        id: "studio:capacity",
+        pluginId: "studio",
+        label: "Capacity",
+        rendererName: "DeclarativeOperatorWorkspace",
+        priority: 900,
+        permission: "admin",
+        entityTypes: [],
+        section: "brain",
+      },
+      {
+        id: "studio:cleanup",
+        pluginId: "studio",
+        label: "Cleanup",
+        rendererName: "DeclarativeOperatorWorkspace",
+        priority: 950,
+        permission: "admin",
+        entityTypes: [],
+        section: "brain",
+      },
+      {
+        id: "studio:history",
+        pluginId: "studio",
+        label: "History",
+        rendererName: "DeclarativeOperatorWorkspace",
+        priority: 1000,
+        permission: "trusted",
+        entityTypes: [],
+        section: "brain",
       },
     ]);
 
@@ -615,6 +720,9 @@ describe("optional Studio workspaces", () => {
       { entityTypes: [] },
       { entityTypes: [] },
       { entityTypes: ["post", "newsletter"] },
+      { entityTypes: [] },
+      { entityTypes: [] },
+      { entityTypes: [] },
     ]);
   });
 
@@ -708,6 +816,9 @@ describe("optional Studio workspaces", () => {
         { id: "studio:account" },
         { id: "inbox", badge: 7 },
         { id: "broken" },
+        { id: "studio:capacity" },
+        { id: "studio:cleanup" },
+        { id: "studio:history" },
       ],
     });
     expect(JSON.stringify(payload)).not.toContain("private badge failure");
@@ -759,6 +870,9 @@ describe("optional Studio workspaces", () => {
         { id: "publishing" },
         { id: "site" },
         { id: "sync" },
+        { id: "studio:capacity" },
+        { id: "studio:cleanup" },
+        { id: "studio:history" },
       ],
     });
   });
@@ -790,6 +904,7 @@ describe("optional Studio workspaces", () => {
     expect(duplicate).toEqual({
       success: false,
       error: "Studio workspace already registered: site",
+      code: "conflict",
     });
   });
 
@@ -847,6 +962,90 @@ describe("optional Studio workspaces", () => {
         isAnchor: true,
       }),
       signal: expect.any(AbortSignal),
+    });
+  });
+});
+
+describe("Studio namespace on the workspace contracts", () => {
+  const publishing = {
+    id: "publishing",
+    label: "Publishing",
+    rendererName: DECLARATIVE_STUDIO_WORKSPACE_RENDERER,
+    priority: 40,
+    accessHandler: (): boolean => true,
+    dataProvider: async (): Promise<unknown> => ({}),
+  } satisfies Omit<StudioWorkspaceRegistration, "pluginId">;
+
+  it("registers a workspace and returns its Studio URL", async () => {
+    const shell = createMockShell({ domain: "yeehaa.io" });
+    await studioPlugin({ routePath: "/studio" }).register(shell);
+    const context = createServicePluginContext(shell, "content-pipeline");
+
+    expect(context.studio.isAvailable()).toBe(true);
+    expect(await context.studio.registerWorkspace(publishing)).toEqual({
+      workspaceUrl: "/studio/workspaces/publishing",
+    });
+  });
+
+  it("serves a workspace placed on the Account as an Account section", async () => {
+    const shell = createMockShell({ domain: "yeehaa.io" });
+    await studioPlugin({ routePath: "/studio" }).register(shell);
+    const context = createServicePluginContext(shell, "matrix-server");
+
+    expect(
+      await context.studio.registerWorkspace({
+        ...publishing,
+        id: "matrix-server:matrix",
+        section: "account",
+      }),
+    ).toEqual({
+      workspaceUrl:
+        "/studio/workspaces/studio%3Aaccount?section=matrix-server%3Amatrix",
+    });
+  });
+
+  it("registers without a Studio, at no URL", async () => {
+    const context = createServicePluginContext(
+      createMockShell({ domain: "yeehaa.io" }),
+      "content-pipeline",
+    );
+
+    expect(context.studio.isAvailable()).toBe(true);
+    expect(await context.studio.registerWorkspace(publishing)).toEqual({});
+    expect(await context.studio.unregisterWorkspace("publishing")).toBe(true);
+  });
+
+  it("throws the host's refusal of a reserved workspace id", async () => {
+    const shell = createMockShell({ domain: "yeehaa.io" });
+    await studioPlugin().register(shell);
+    const context = createServicePluginContext(shell, "content-pipeline");
+
+    const refusal: unknown = await context.studio
+      .registerWorkspace({ ...publishing, id: "studio:account" })
+      .catch((error: unknown) => error);
+    expect(refusal).toMatchObject({
+      code: "invalid_input",
+      publicMessage:
+        "Studio workspace id is reserved by the host: studio:account",
+    });
+  });
+
+  it("unregisters the plugin's workspace so its id is free again", async () => {
+    const shell = createMockShell({ domain: "yeehaa.io" });
+    await studioPlugin().register(shell);
+    const context = createServicePluginContext(shell, "content-pipeline");
+    await context.studio.registerWorkspace(publishing);
+
+    const refusal: unknown = await context.studio
+      .registerWorkspace(publishing)
+      .catch((error: unknown) => error);
+    expect(refusal).toMatchObject({
+      code: "conflict",
+      publicMessage: "Studio workspace already registered: publishing",
+    });
+    expect(await context.studio.unregisterWorkspace("publishing")).toBe(true);
+    expect(await context.studio.registerWorkspace(publishing)).toEqual({
+      workspaceUrl: "/studio/workspaces/publishing",
     });
   });
 });

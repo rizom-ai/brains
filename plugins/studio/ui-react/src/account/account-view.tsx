@@ -1,78 +1,102 @@
 /** @jsxImportSource react */
-import { headStyles } from "../studio-page-head.styles";
+import { ConfirmDialog } from "@brains/app-ui-react";
 import {
-  ConfirmDialog,
-  Tabs,
-  TabsList,
-  TabsTrigger,
-  TabsContent,
-} from "@brains/app-ui-react";
+  STUDIO_AI_TOOLS_SECTION,
+  STUDIO_DRIVE_SECTION,
+  type AuthAccountRole,
+  type AuthAccountSnapshot,
+} from "@brains/contracts";
+import { capitalize } from "@brains/utils/string-utils";
+import { useLayoutEffect, useMemo, useRef, type ReactElement } from "react";
+import { isPlainLinkClick } from "../link-click";
 import {
-  accountClass,
-  accountStyles as accountLayout,
+  accountClass as cx,
+  accountStyles as s,
 } from "../studio-account.styles";
-import type {
-  AuthAccountRole,
-  AuthAccountSnapshot,
-} from "@brains/auth-service/account-contracts";
-import { STUDIO_AI_TOOLS_SECTION } from "@brains/contracts";
-import { useMemo, useState } from "react";
-import { AccountClient } from "./account-api";
-import {
-  AccountIdentitiesTab,
-  AccountProfileTab,
-  AccountSecurityTab,
-  AccountSettingsTab,
-} from "./account-tabs";
-import { AccountAiToolsTab } from "./account-ai-tools";
-import { useAccountActions } from "./use-account-actions";
 import { useStudioApi } from "../studio-api-context";
+import { useClimateChoice } from "../studio-climate";
+import { useStudioInstall } from "../studio-install";
 import { StudioPageHead, studioAccessRequirement } from "../studio-page-head";
+import { headStyles } from "../studio-page-head.styles";
+import { StudioPhoneIcon } from "../studio-phone-icon";
+import { typographyStyles } from "../studio-typography.styles";
+import { useTabletLayout } from "../use-phone-layout";
+import { AccountAiToolsSection } from "./account-ai-tools";
+import { AccountClient } from "./account-api";
+import { AccountDriveSection } from "./account-drive";
+import { channelName, initials } from "./account-format";
+import { ACCOUNT_PANELS } from "./account-panels";
+import { AccountNote, AccountSection } from "./account-primitives";
+import { useAccountPush } from "./account-push";
+import {
+  AccountAppearance,
+  AccountIdentitiesSection,
+  AccountInstall,
+  AccountProfileSection,
+  AccountSettingsSection,
+  AccountSignInSection,
+  AccountLinkedBrainsSection,
+  AccountSignInApprovalsSection,
+  themeLabels,
+} from "./account-sections";
+import type { DriveConnect } from "./drive-connect";
+import {
+  AccountWorkspaceSectionView,
+  accountWorkspaceSectionId,
+  type AccountWorkspaceSection,
+} from "./account-workspace-section";
+import { useAccountActions } from "./use-account-actions";
 
 export interface AccountBootstrap {
   displayName: string;
   role: AuthAccountRole;
+  brandName?: string;
   routePath: string;
   studioPath: string;
-  /** This brain's MCP address, present when the person can connect AI tools. */
   mcpUrl?: string | undefined;
-  /** Tab to open first, from the `section` query parameter. */
+  davUrl?: string | undefined;
   initialSection?: string | undefined;
-}
-
-const ACCOUNT_SECTIONS = [
-  "profile",
-  "security",
-  "identities",
-  "settings",
-  STUDIO_AI_TOOLS_SECTION,
-] as const;
-
-function openingSection(bootstrap: AccountBootstrap): string {
-  const requested = ACCOUNT_SECTIONS.find(
-    (section) => section === bootstrap.initialSection,
-  );
-  if (
-    !requested ||
-    (requested === STUDIO_AI_TOOLS_SECTION && !bootstrap.mcpUrl)
-  ) {
-    return "profile";
-  }
-  return requested;
+  connect?: DriveConnect | undefined;
+  /** Plugins' workspaces placed on the Account, each a section of it. */
+  sections?: readonly AccountWorkspaceSection[] | undefined;
+  /** The URL's query besides `section`, for the opened placed workspace. */
+  sectionQuery?: Readonly<Record<string, string>> | undefined;
 }
 
 export interface AccountAppProps {
   bootstrap: AccountBootstrap;
   initialAccount?: AuthAccountSnapshot;
-  /** Defaults to a client on the provided Studio transport. */
   client?: AccountClient | undefined;
+  onSectionChange?: (query: string | undefined, fromIndex: boolean) => void;
+}
+
+/** External handoffs open the actual form within the corresponding panel. */
+function destination(
+  account: AuthAccountSnapshot,
+  bootstrap: AccountBootstrap,
+): { query: string | undefined; anchor?: string } {
+  const query = bootstrap.connect
+    ? STUDIO_DRIVE_SECTION
+    : bootstrap.initialSection;
+  if (bootstrap.davUrl && query === STUDIO_DRIVE_SECTION)
+    return { query: "apps", anchor: "account-drive" };
+  if (bootstrap.mcpUrl && query === STUDIO_AI_TOOLS_SECTION)
+    return { query: "apps", anchor: "account-ai-tools" };
+  const settings =
+    query === "settings"
+      ? account.pluginSettings[0]
+      : account.pluginSettings.find((item) => query === `settings-${item.id}`);
+  return settings
+    ? { query: "identities", anchor: `account-settings-${settings.id}` }
+    : { query };
 }
 
 export function AccountApp({
   bootstrap,
   initialAccount,
   client: providedClient,
-}: AccountAppProps): React.ReactElement {
+  onSectionChange,
+}: AccountAppProps): ReactElement {
   const api = useStudioApi();
   const client = useMemo(
     () => providedClient ?? new AccountClient({ fetch: api.fetch }),
@@ -84,131 +108,374 @@ export function AccountApp({
     initialDisplayName: bootstrap.displayName,
     routePath: bootstrap.routePath,
   });
-  const { account: current, status, error, busy, confirmation } = actions;
-  const [section, setSection] = useState(() => openingSection(bootstrap));
-  const title = current?.displayName ?? bootstrap.displayName;
-
+  const { account, status, error, busy, confirmation } = actions;
+  const compact = useTabletLayout();
+  const install = useStudioInstall();
+  const climate = useClimateChoice();
+  const push = useAccountPush(
+    bootstrap.studioPath,
+    !!account && account.role !== "public",
+  );
+  const apps = [
+    ...(install
+      ? [
+          {
+            id: "account-install",
+            title: install === "ios" ? "Add to Home Screen" : "Install Studio",
+          },
+        ]
+      : []),
+    ...(bootstrap.mcpUrl
+      ? [{ id: "account-ai-tools", title: "AI tools" }]
+      : []),
+    ...(bootstrap.davUrl ? [{ id: "account-drive", title: "Drive" }] : []),
+  ];
+  // What is linked here, by name, each kind once.
+  const connected = [
+    ...new Set([
+      ...(account?.connectedChannels.map(({ type }) => channelName(type)) ??
+        []),
+      ...(account?.pluginSettings.map((item) => item.title) ?? []),
+    ]),
+  ];
+  const panels = [
+    {
+      query: "profile",
+      id: "account-profile",
+      icon: "profile",
+      label: "Profile",
+      hint: account?.profileEntityId
+        ? "Managed by the Anchor profile"
+        : "Name and role",
+      value: undefined,
+    },
+    ...(push
+      ? [
+          {
+            query: "notifications",
+            id: "account-notifications",
+            icon: "notifications",
+            label: "Notifications",
+            hint: "On this device",
+            value: push.summary,
+          } as const,
+        ]
+      : []),
+    {
+      query: "appearance",
+      id: "account-appearance",
+      icon: "system",
+      label: "Appearance",
+      hint: "Studio and Dashboard",
+      value: themeLabels[climate],
+    },
+    {
+      ...ACCOUNT_PANELS.security,
+      id: "account-sign-in",
+      hint: "Passkeys, sessions, brains",
+      value: undefined,
+    },
+    {
+      ...ACCOUNT_PANELS.identities,
+      id: "account-identities",
+      hint: connected.length ? connected.join(" · ") : "None linked yet",
+      value: undefined,
+    },
+    ...(bootstrap.sections ?? []).map(
+      (workspace) =>
+        ({
+          query: workspace.id,
+          id: accountWorkspaceSectionId(workspace.id),
+          icon: "apps",
+          label: workspace.label,
+          hint: "Yours on this brain",
+          value: undefined,
+        }) as const,
+    ),
+    ...(apps.length
+      ? [
+          {
+            ...ACCOUNT_PANELS.apps,
+            id: "account-apps",
+            hint: apps.map((item) => item.title).join(" · "),
+            value: undefined,
+          } as const,
+        ]
+      : []),
+  ] as const;
+  const target = account && destination(account, bootstrap);
+  const opened = panels.find((panel) => panel.query === target?.query);
+  const selected = opened ?? (compact ? undefined : panels[0]);
+  const detail = compact && !!opened;
+  const previous = useRef<string>(undefined);
+  const anchor = target?.anchor ?? opened?.id;
+  useLayoutEffect(() => {
+    const last = previous.current;
+    previous.current = opened?.id;
+    if (!anchor && !last) return;
+    const top = target?.anchor
+      ? document.getElementById(target.anchor)
+      : document.querySelector(".account-page");
+    top?.scrollIntoView({ block: "start" });
+    if (anchor)
+      document
+        .getElementById(anchor)
+        ?.querySelector("h2")
+        ?.focus({ preventScroll: true });
+    else
+      document
+        .querySelector<HTMLElement>(
+          `[data-account-index] [aria-controls="${last}"]`,
+        )
+        ?.focus();
+  }, [anchor, opened?.id, target?.anchor]);
+  const back = (): void => onSectionChange?.(undefined, false);
   return (
     <>
       <div
-        className={accountClass(
-          "account-shell",
-          accountLayout.shell,
-          headStyles.inset,
-        )}
+        className={cx("account-page account-column", headStyles.inset, s.page)}
       >
-        <StudioPageHead
-          model={{
-            access: studioAccessRequirement("public"),
-            title: "Your account",
-            totals: [],
-          }}
-        />
-        <p className={accountClass("account-scope", accountLayout.description)}>
-          {bootstrap.mcpUrl
-            ? "Your account on this brain. Manage your profile, sign-in security, linked identities, personal settings and AI tools here—not shared services or other people’s access."
-            : "Your account on this brain. Manage your profile, sign-in security, linked identities, and personal settings here—not shared services or other people’s access."}
-        </p>
-        <p
-          className={accountClass(
-            `account-status${error ? " is-error" : ""}`,
-            accountLayout.feedback,
-            error && accountLayout.feedbackError,
+        <div className={cx("", s.pageHead)}>
+          <StudioPageHead
+            model={{
+              access: studioAccessRequirement("public"),
+              title: "Your account",
+              totals: [],
+            }}
+            barTitle="Account"
+            {...(detail && { back: { label: "Account", onBack: back } })}
+          />
+        </div>
+        <div className={cx("", s.layout, !compact && s.split)}>
+          {account && (
+            <div
+              className={cx("", !compact && s.rail, detail && s.detailHeader)}
+            >
+              {detail && (
+                <button
+                  type="button"
+                  aria-label="Back to Account"
+                  className={cx("", s.back)}
+                  onClick={back}
+                >
+                  <StudioPhoneIcon name="back" size={16} />
+                  Account
+                </button>
+              )}
+              <div
+                className={cx(
+                  "account-identity",
+                  s.who,
+                  detail && s.compactWho,
+                )}
+              >
+                <span
+                  className={cx(
+                    "account-avatar",
+                    s.avatar,
+                    detail && s.smallAvatar,
+                  )}
+                  aria-hidden="true"
+                >
+                  {initials(account.displayName)}
+                </span>
+                <div>
+                  <span
+                    className={cx(
+                      "people-detail-name",
+                      s.name,
+                      typographyStyles.secondaryDisplay,
+                    )}
+                  >
+                    {account.displayName}
+                  </span>
+                  <span
+                    className={cx("account-role", s.role)}
+                    data-account-role={account.role}
+                  >
+                    {capitalize(account.role)} ·{" "}
+                    {bootstrap.brandName ?? "Brain"}
+                  </span>
+                </div>
+              </div>
+              {!detail && (
+                <nav
+                  aria-label="Account sections"
+                  data-account-index=""
+                  className={cx(
+                    "account-index",
+                    s.index,
+                    compact && s.compactIndex,
+                  )}
+                >
+                  {panels.map(({ id, query, label, hint, value, icon }) => (
+                    <a
+                      key={id}
+                      href={`?section=${encodeURIComponent(query)}`}
+                      aria-controls={id}
+                      aria-current={selected?.id === id ? "true" : undefined}
+                      className={cx(
+                        "",
+                        s.indexLink,
+                        selected?.id === id && s.selected,
+                      )}
+                      onClick={(event) => {
+                        if (!onSectionChange || !isPlainLinkClick(event))
+                          return;
+                        event.preventDefault();
+                        if (opened?.query !== query || target?.anchor)
+                          onSectionChange(query, !opened);
+                      }}
+                    >
+                      <span className={cx("", s.glyph)}>
+                        <StudioPhoneIcon name={icon} />
+                      </span>
+                      <span className={cx("", s.rowWhat)}>
+                        <span data-account-label="" className={cx("", s.label)}>
+                          {label}
+                        </span>
+                        <small className={cx("", s.hint)}>{hint}</small>
+                      </span>
+                      {value && (
+                        <span className={cx("", s.value)}>{value}</span>
+                      )}
+                      {compact && <StudioPhoneIcon name="next" size={14} />}
+                    </a>
+                  ))}
+                </nav>
+              )}
+            </div>
           )}
-          role="status"
-          aria-live="polite"
-        >
-          {status}
-        </p>
-
-        {!current ? (
-          <p className={accountClass("account-loading", accountLayout.loading)}>
-            Reading your account…
-          </p>
-        ) : (
-          <Tabs
-            className="account-details"
-            value={section}
-            onValueChange={setSection}
-          >
-            <TabsList
-              aria-label="Account sections"
-              className={accountClass("account-tabs", accountLayout.tabs)}
-            >
-              <TabsTrigger value="profile" disabled={busy}>
-                Profile
-              </TabsTrigger>
-              <TabsTrigger value="security" disabled={busy}>
-                Sign-in &amp; sessions
-              </TabsTrigger>
-              <TabsTrigger value="identities" disabled={busy}>
-                Linked identities
-              </TabsTrigger>
-              {current.pluginSettings.length > 0 && (
-                <TabsTrigger value="settings" disabled={busy}>
-                  Personal settings
-                </TabsTrigger>
+          <div className={cx("account-sections", s.panels)}>
+            <p
+              className={cx(
+                `account-status${error ? " is-error" : ""}`,
+                s.feedback,
+                error && s.feedbackError,
               )}
-              {bootstrap.mcpUrl && (
-                <TabsTrigger value={STUDIO_AI_TOOLS_SECTION} disabled={busy}>
-                  AI tools
-                </TabsTrigger>
-              )}
-            </TabsList>
-            <TabsContent
-              value="profile"
-              forceMount
-              hidden={section !== "profile"}
-              className={accountClass(
-                "account-detail-sections",
-                accountLayout.tabPanel,
-              )}
+              role="status"
+              aria-live="polite"
             >
-              <AccountProfileTab
-                account={current}
-                actions={actions}
-                title={title}
-                studioPath={bootstrap.studioPath}
-              />
-            </TabsContent>
-            <TabsContent
-              value="identities"
-              forceMount
-              hidden={section !== "identities"}
-              className={accountClass("", accountLayout.tabPanel)}
-            >
-              <AccountIdentitiesTab account={current} />
-            </TabsContent>
-            {current.pluginSettings.length > 0 && (
-              <TabsContent
-                value="settings"
-                forceMount
-                hidden={section !== "settings"}
-                className={accountClass("", accountLayout.tabPanel)}
-              >
-                <AccountSettingsTab account={current} actions={actions} />
-              </TabsContent>
+              {status}
+            </p>
+            {!account ? (
+              !error && (
+                <p className={cx("account-loading", s.loading)}>
+                  Reading your account…
+                </p>
+              )
+            ) : (
+              <>
+                {/* Keep the same form nodes on every route, including the phone index. */}
+                <div hidden={selected?.query !== "profile"}>
+                  <AccountProfileSection
+                    account={account}
+                    actions={actions}
+                    studioPath={bootstrap.studioPath}
+                  />
+                </div>
+                {push && (
+                  <div hidden={selected?.query !== "notifications"}>
+                    <AccountSection
+                      id="account-notifications"
+                      title="Notifications"
+                    >
+                      {push.control}
+                      <AccountNote>
+                        Reminders continue after your session expires. Turn them
+                        off or sign out to stop them. On supported devices, the
+                        badge clears when you return to Studio.
+                      </AccountNote>
+                    </AccountSection>
+                  </div>
+                )}
+                <div hidden={selected?.query !== "appearance"}>
+                  <AccountAppearance climate={climate} />
+                </div>
+                <div hidden={selected?.query !== "security"}>
+                  <AccountSignInSection account={account} actions={actions} />
+                  <AccountLinkedBrainsSection
+                    account={account}
+                    actions={actions}
+                  />
+                  <AccountSignInApprovalsSection
+                    account={account}
+                    actions={actions}
+                  />
+                </div>
+                <div hidden={selected?.query !== "identities"}>
+                  <AccountIdentitiesSection
+                    account={account}
+                    matrixSection={
+                      bootstrap.sections?.find(
+                        (workspace) => workspace.pluginId === "matrix-server",
+                      )?.id
+                    }
+                  />
+                  {account.pluginSettings.map((settings) => (
+                    <AccountSettingsSection
+                      key={settings.id}
+                      id={`account-settings-${settings.id}`}
+                      settings={settings}
+                      actions={actions}
+                    />
+                  ))}
+                </div>
+                {(bootstrap.sections ?? []).map((workspace) =>
+                  selected?.query === workspace.id ? (
+                    <AccountWorkspaceSectionView
+                      key={workspace.id}
+                      workspace={workspace}
+                      query={bootstrap.sectionQuery ?? {}}
+                      studioPath={bootstrap.studioPath}
+                    />
+                  ) : null,
+                )}
+                {apps.length > 0 && (
+                  <div id="account-apps" hidden={selected?.query !== "apps"}>
+                    {apps.length > 1 && (
+                      <nav
+                        aria-label="Apps & devices"
+                        className={cx("", s.shortcuts)}
+                      >
+                        {apps.map((item) => (
+                          <a
+                            key={item.id}
+                            href={`#${item.id}`}
+                            className={cx("", s.portal)}
+                            onClick={(event) => {
+                              if (!isPlainLinkClick(event)) return;
+                              event.preventDefault();
+                              const section = document.getElementById(item.id);
+                              section?.scrollIntoView({ block: "start" });
+                              section
+                                ?.querySelector("h2")
+                                ?.focus({ preventScroll: true });
+                            }}
+                          >
+                            {item.title}
+                          </a>
+                        ))}
+                      </nav>
+                    )}
+                    {install && <AccountInstall install={install} />}
+                    {bootstrap.mcpUrl && (
+                      <AccountAiToolsSection mcpUrl={bootstrap.mcpUrl} />
+                    )}
+                    {bootstrap.davUrl && (
+                      <AccountDriveSection
+                        davUrl={bootstrap.davUrl}
+                        account={account}
+                        actions={actions}
+                        connect={bootstrap.connect}
+                      />
+                    )}
+                  </div>
+                )}
+              </>
             )}
-            <TabsContent
-              value="security"
-              forceMount
-              hidden={section !== "security"}
-              className={accountClass("", accountLayout.tabPanel)}
-            >
-              <AccountSecurityTab account={current} actions={actions} />
-            </TabsContent>
-            {bootstrap.mcpUrl && (
-              <TabsContent
-                value={STUDIO_AI_TOOLS_SECTION}
-                forceMount
-                hidden={section !== STUDIO_AI_TOOLS_SECTION}
-                className={accountClass("", accountLayout.tabPanel)}
-              >
-                <AccountAiToolsTab mcpUrl={bootstrap.mcpUrl} />
-              </TabsContent>
-            )}
-          </Tabs>
-        )}
+          </div>
+        </div>
       </div>
       {confirmation && (
         <ConfirmDialog
@@ -222,7 +489,7 @@ export function AccountApp({
           onCancel={actions.cancelConfirmation}
           onConfirm={actions.confirm}
         >
-          <p>{confirmation.message}</p>
+          {confirmation.message}
         </ConfirmDialog>
       )}
     </>

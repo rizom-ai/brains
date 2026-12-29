@@ -4,8 +4,8 @@ import { z } from "@brains/utils/zod";
 export const atlasEntityTypeSchema: z.ZodEnum<{
   post: "post";
   deck: "deck";
-  project: "project";
-}> = z.enum(["post", "deck", "project"]);
+  "case-study": "case-study";
+}> = z.enum(["post", "deck", "case-study"]);
 
 export const atlasZoneSchema: z.ZodObject<{
   id: z.ZodString;

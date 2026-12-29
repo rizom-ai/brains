@@ -60,6 +60,31 @@ Body`,
     expect(updated?.content).toContain("platformPostId: 'urn:li:share:123'");
   });
 
+  it("publishes nothing written from another brain's content until its owner clears it", async () => {
+    const context = createServicePluginContext(createMockShell(), "test");
+    const publish = mock(async () => ({ id: "sent" }));
+    const providerRegistry = ProviderRegistry.createFresh();
+    providerRegistry.register("post", { name: "mock-provider", publish });
+    const entity = {
+      id: "post-1",
+      entityType: "post",
+      visibility: "public" as const,
+      content: "---\ntitle: Test Post\nstatus: draft\n---\nBody",
+      metadata: { status: "draft", slug: "post-1" },
+    };
+    await context.entityService.createEntity({
+      entity: { ...entity, fromBrains: ["third.example"] },
+    });
+    const executor = new PublishExecutor({ context, providerRegistry });
+
+    expect(
+      await executor.publish({ entityType: "post", id: "post-1" }),
+    ).toEqual({
+      error: expect.stringContaining("third.example shared with this brain"),
+    });
+    expect(publish).not.toHaveBeenCalled();
+  });
+
   it("preserves an existing publishedAt when republishing a draft", async () => {
     const shell = createMockShell();
     shell

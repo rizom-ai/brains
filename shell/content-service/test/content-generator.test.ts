@@ -1,3 +1,4 @@
+import { CallerAuthorizer } from "../src/caller-authority";
 import { GenerationAuthorizer } from "../src/generation-authorization";
 import { PermissionService } from "@brains/templates";
 import { createMockAIService } from "@brains/ai-service/test";
@@ -36,6 +37,7 @@ describe("ContentService", () => {
     // Create mock DataSourceRegistry
     const mockDataSourceRegistry = createMockDataSourceRegistry();
 
+    const permissions = new PermissionService({});
     mockDependencies = {
       logger: mockLogger,
       entityService: mockEntityService,
@@ -43,8 +45,8 @@ describe("ContentService", () => {
       templateRegistry,
       dataSourceRegistry: mockDataSourceRegistry,
       generationAuthorizer: new GenerationAuthorizer(
-        new PermissionService({}),
-        async () => null,
+        permissions,
+        new CallerAuthorizer(permissions, async () => null),
       ),
     };
 
@@ -128,7 +130,7 @@ describe("ContentService", () => {
         templateWithoutDataSource,
       );
 
-      expect(
+      await expect(
         contentService.generateContent("no-datasource-template"),
       ).rejects.toThrow(
         "Template no-datasource-template doesn't support content generation. Add dataSourceId to enable generation through DataSource pattern.",
@@ -208,7 +210,7 @@ describe("ContentService", () => {
     });
 
     it("should throw error when template not found", async () => {
-      expect(
+      await expect(
         contentService.generateContent("non-existent-template"),
       ).rejects.toThrow("Template not found: non-existent-template");
     });

@@ -4,6 +4,16 @@ import {
   truncateSlug,
   generateIdFromText,
   pluralize,
+  formatLabel,
+  entityTypeLabel,
+  displayTitleFrom,
+  formatByteSize,
+  capitalize,
+  escapeXml,
+  escapeRegExp,
+  closestName,
+  knownNameHint,
+  pluralizeLabel,
   toDisplayName,
   normalizeTag,
   normalizeTags,
@@ -204,8 +214,10 @@ describe("string-utils", () => {
     });
 
     it("should handle hyphenated entity types", () => {
-      expect(toDisplayName("social-post")).toBe("Social Posts");
-      expect(toDisplayName("site-info")).toBe("Site Infos");
+      expect(toDisplayName("social-post")).toBe("Social posts");
+      expect(toDisplayName("site-info")).toBe("Site info");
+      expect(toDisplayName("site-content")).toBe("Site content");
+      expect(toDisplayName("faq")).toBe("FAQs");
     });
 
     it("should handle invariant words", () => {
@@ -213,8 +225,71 @@ describe("string-utils", () => {
     });
 
     it("should only pluralize the last word", () => {
-      expect(toDisplayName("anchor-profile")).toBe("Anchor Profiles");
-      expect(toDisplayName("brain-character")).toBe("Brain Characters");
+      expect(toDisplayName("anchor-profile")).toBe("Anchor profiles");
+      expect(toDisplayName("brain-character")).toBe("Brain characters");
+    });
+  });
+
+  describe("formatLabel", () => {
+    it("writes identifiers in sentence case, as written labels are", () => {
+      expect(formatLabel("social-post")).toBe("Social post");
+      expect(formatLabel("publishedAt")).toBe("Published at");
+      expect(formatLabel("series_name")).toBe("Series name");
+      expect(formatLabel("SiteInfo")).toBe("Site info");
+    });
+
+    it("keeps acronyms and brand names in their usual form", () => {
+      expect(formatLabel("faq")).toBe("FAQ");
+      expect(formatLabel("ogImage")).toBe("OG image");
+      expect(formatLabel("canonicalUrl")).toBe("Canonical URL");
+      expect(formatLabel("atprotoUri")).toBe("AT Protocol URI");
+      expect(formatLabel("cta")).toBe("CTA");
+      expect(formatLabel("conversation-memory-ai-response")).toBe(
+        "Conversation memory AI response",
+      );
+      expect(formatLabel("social-media-linkedin")).toBe(
+        "Social media LinkedIn",
+      );
+    });
+  });
+
+  describe("displayTitleFrom", () => {
+    it("prefers a title, then a name, then a question", () => {
+      expect(displayTitleFrom({ title: "A post", name: "post" })).toBe(
+        "A post",
+      );
+      expect(displayTitleFrom({ name: "Design resilient systems" })).toBe(
+        "Design resilient systems",
+      );
+      expect(displayTitleFrom({ question: "Which posts are published?" })).toBe(
+        "Which posts are published?",
+      );
+    });
+
+    it("has no title when none of them is readable text", () => {
+      expect(displayTitleFrom({ title: "  ", name: 3 })).toBeUndefined();
+      expect(displayTitleFrom({})).toBeUndefined();
+    });
+  });
+
+  describe("pluralizeLabel", () => {
+    it("pluralizes a display label, keeping mass nouns and plurals", () => {
+      expect(pluralizeLabel("Social Post")).toBe("Social Posts");
+      expect(pluralizeLabel("FAQ")).toBe("FAQs");
+      expect(pluralizeLabel("Ask Content")).toBe("Ask Content");
+      expect(pluralizeLabel("Site Info")).toBe("Site Info");
+      expect(pluralizeLabel("Series")).toBe("Series");
+    });
+  });
+
+  describe("formatByteSize", () => {
+    it("reads sizes in bytes, kilobytes and megabytes", () => {
+      expect(formatByteSize(0)).toBe("0 bytes");
+      expect(formatByteSize(1)).toBe("1 byte");
+      expect(formatByteSize(999)).toBe("999 bytes");
+      expect(formatByteSize(1_500)).toBe("1.5 KB");
+      expect(formatByteSize(4_000_000)).toBe("4 MB");
+      expect(formatByteSize(12_345_678)).toBe("12.3 MB");
     });
   });
 
@@ -241,5 +316,94 @@ describe("string-utils", () => {
     it("should drop tags that normalize to an empty string", () => {
       expect(normalizeTags(["", "   ", "design"])).toEqual(["design"]);
     });
+  });
+
+  describe("capitalize", () => {
+    it("upper-cases the first character and keeps the rest as written", () => {
+      expect(capitalize("pending")).toBe("Pending");
+      expect(capitalize("anchor-member")).toBe("Anchor-member");
+      expect(capitalize("site build")).toBe("Site build");
+      expect(capitalize("eMail")).toBe("EMail");
+    });
+
+    it("leaves an empty string empty", () => {
+      expect(capitalize("")).toBe("");
+    });
+
+    it("leaves a string that already starts upper-case unchanged", () => {
+      expect(capitalize("Pending")).toBe("Pending");
+    });
+  });
+
+  describe("escapeXml", () => {
+    it("escapes the five XML special characters", () => {
+      expect(escapeXml(`<a href="x">Tom & Jerry's</a>`)).toBe(
+        "&lt;a href=&quot;x&quot;&gt;Tom &amp; Jerry&apos;s&lt;/a&gt;",
+      );
+    });
+
+    it("escapes an apostrophe, so single-quoted attributes stay closed", () => {
+      expect(escapeXml("it's")).toBe("it&apos;s");
+    });
+
+    it("escapes an ampersand once, before the entities it introduces", () => {
+      expect(escapeXml("&lt;")).toBe("&amp;lt;");
+    });
+
+    it("leaves text without special characters unchanged", () => {
+      expect(escapeXml("Erstes Hauptstück")).toBe("Erstes Hauptstück");
+    });
+  });
+
+  describe("escapeRegExp", () => {
+    it("matches a string holding every special character literally", () => {
+      const text = "a.b*c+d?e^f$g{h}i(j)k|l[m]n\\o";
+      expect(new RegExp(`^${escapeRegExp(text)}$`).test(text)).toBe(true);
+    });
+
+    it("stops a dot from matching any character", () => {
+      expect(new RegExp(escapeRegExp("a.c")).test("abc")).toBe(false);
+    });
+
+    it("leaves text without special characters unchanged", () => {
+      expect(escapeRegExp("plain-text_1")).toBe("plain-text_1");
+    });
+  });
+});
+
+describe("closestName", () => {
+  it("finds the nearest name within the distance", () => {
+    expect(closestName("dry-rn", ["dry-run", "all", "only"])).toBe("dry-run");
+    expect(closestName("enviroment", ["environment", "full"])).toBe(
+      "environment",
+    );
+  });
+
+  it("prefers the nearer of two names", () => {
+    expect(closestName("tokn", ["token", "tool"])).toBe("token");
+  });
+
+  it("finds nothing farther than the distance", () => {
+    expect(closestName("cli", ["startup-check", "child"])).toBeUndefined();
+    expect(closestName("abc", ["abcdef"], 2)).toBeUndefined();
+  });
+});
+
+describe("knownNameHint", () => {
+  it("suggests the near name, else lists every one once", () => {
+    expect(knownNameHint("tokn", ["tool", "token"])).toBe(
+      'Did you mean "token"?',
+    );
+    expect(knownNameHint("retired", ["tool", "chat", "tool"])).toBe(
+      "Known: chat, tool",
+    );
+  });
+});
+
+describe("entityTypeLabel", () => {
+  it("takes the label the site gives a type, else names it in words", () => {
+    expect(entityTypeLabel("post", { label: "Field note" })).toBe("Field note");
+    expect(entityTypeLabel("social-post")).toBe("Social post");
+    expect(entityTypeLabel("note")).toBe("Note");
   });
 });

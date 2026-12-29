@@ -7,6 +7,9 @@ import {
 } from "./cli-operator";
 import type { ToolResponse } from "@brains/mcp-service";
 import { getErrorMessage } from "@brains/utils/error";
+import { withDescribedErrors } from "@brains/utils/describe-error";
+import { formerEnvNames } from "@brains/utils/env-aliases";
+import { withProcessRole } from "@brains/utils/logger";
 
 export interface AppFactory {
   create: typeof AppClass.create;
@@ -24,6 +27,8 @@ export interface AppFactory {
  */
 export interface CliIo {
   argv: readonly string[];
+  /** The environment the brain was started with. */
+  env: Readonly<Record<string, string | undefined>>;
   log: (line: string) => void;
   error: (line: string, ...detail: unknown[]) => void;
   exit: (code: number) => never;
@@ -34,21 +39,36 @@ type InitializeOptions = Parameters<
   ReturnType<typeof AppClass.create>["initialize"]
 >[0];
 
+/**
+ * End the process on a crash, saying so. No logger can be relied on by then,
+ * so the line carries the process's role itself.
+ */
+export function installCrashHandlers(name: string): void {
+  process.on("uncaughtException", (error) => {
+    console.error(
+      withProcessRole(`❌ ${name} crashed:`),
+      withDescribedErrors(error),
+    );
+    process.exit(1);
+  });
+  process.on("unhandledRejection", (reason) => {
+    console.error(
+      withProcessRole(`❌ ${name} unhandled rejection:`),
+      withDescribedErrors(reason),
+    );
+    process.exit(1);
+  });
+}
+
 async function productionIo(config: AppConfig): Promise<CliIo> {
   // Imported here rather than at the top to avoid a circular dependency.
   const { App } = await import("./app");
 
-  process.on("uncaughtException", (error) => {
-    console.error(`❌ ${config.name} crashed:`, error);
-    process.exit(1);
-  });
-  process.on("unhandledRejection", (reason) => {
-    console.error(`❌ ${config.name} unhandled rejection:`, reason);
-    process.exit(1);
-  });
+  installCrashHandlers(config.name);
 
   return {
     argv: process.argv.slice(2),
+    env: process.env,
     log: console.log,
     error: console.error,
     exit: process.exit,
@@ -91,10 +111,12 @@ function parseJsonFlag<T>(
   return value ? schema.parse(JSON.parse(value)) : defaultValue;
 }
 
+/** A one-shot command runs no interface and serves no HTTP. */
 function createHeadlessConfig(config: AppConfig): AppConfig {
   return {
     ...config,
     plugins: (config.plugins ?? []).filter((p) => p.type !== "interface"),
+    http: { ...config.http, enabled: false },
   };
 }
 
@@ -249,8 +271,13 @@ export async function handleCLI(
     // Raw tool invocation: boot, invoke by full tool name, exit
     await runTool(cli, config);
   } else {
-    // Default: run the app
-    cli.log(`🚀 Starting ${config.name} v${config.version}...`);
+    // Default: run the app, saying first which renamed variables it still
+    // reads under a former name.
+    for (const { former, current } of formerEnvNames(cli.env)) {
+      cli.error(
+        `${former} is deprecated: name it ${current}. The former name stops working in 0.3.0.`,
+      );
+    }
     if (runtimeOptions) {
       await cli.app.run(config, undefined, runtimeOptions);
     } else {
@@ -309,8 +336,23 @@ async function runCliCommand(io: CliIo, config: AppConfig): Promise<void> {
     io.exit(1);
   }
 
-  const { mapArgsToInput } = await import("@brains/mcp-service");
-  const toolInput = mapArgsToInput(match.tool.inputSchema, cliArgs, cliFlags);
+  const { cliToolFields, mapArgsToInput, resolveCliToolFlags } =
+    await import("@brains/mcp-service");
+  const resolved = resolveCliToolFlags(
+    commandName,
+    cliToolFields(match.tool.inputSchema),
+    cliFlags,
+  );
+  if ("error" in resolved) {
+    io.error(`❌ ${resolved.error}`);
+    io.exit(1);
+  }
+  const toolInput = mapArgsToInput(
+    match.tool.inputSchema,
+    cliArgs,
+    resolved.flags,
+    match.tool.name,
+  );
   await invokeCliTool(
     io,
     match.tool.handler,
@@ -325,7 +367,7 @@ async function runCliCommand(io: CliIo, config: AppConfig): Promise<void> {
  * Headless mode: boot brain register-only, invoke a tool, print result, exit.
  *
  * Used by `brain list`, `brain get`, `brain sync`, etc.
- * Skips all interface plugins (MCP, Discord, webserver) — only loads
+ * Skips all interface plugins (MCP, Discord) and the HTTP host — only loads
  * entity plugins and service plugins.
  *
  * Register-only, never a full boot: a one-shot process owns no runtime work.
@@ -376,7 +418,6 @@ async function runDiagnostics(
 ): Promise<void> {
   const { ConsoleLogger, LogLevel } = await import("@brains/utils/logger");
   // Suppress plugin registration noise — only show warnings and errors
-  ConsoleLogger.resetInstance();
   ConsoleLogger.getInstance({ level: LogLevel.WARN, useStderr: true });
 
   const subcommand = args[0] ?? "";

@@ -1,20 +1,17 @@
-import { createMockShell } from "@brains/plugins/test";
-import { describe, expect, it } from "bun:test";
 import type {
   AppendAuthAuditEventInput,
   AuthPrincipal,
-} from "@brains/auth-service";
+} from "@brains/contracts";
+import { createMockShell } from "@brains/plugins/test";
+import { describe, expect, it } from "bun:test";
 import type { BaseEntity, WebRouteDefinition } from "@brains/plugins";
-import {
-  BaseEntityAdapter,
-  baseEntitySchema,
-  createServicePluginContext,
-} from "@brains/plugins";
+import { BaseEntityAdapter, baseEntitySchema } from "@brains/plugins";
 import { PermissionService } from "@brains/templates";
 
 import { z } from "@brains/utils/zod";
 import { createEditorRoutes } from "../src/editor-routes";
-import { StudioWorkspaceRegistry } from "../src/workspace-registry";
+import { StudioWorkspaceRegistry } from "@brains/sdk/internal/service-runtime";
+import { studioContextOn } from "./studio-plugins";
 
 const frontmatterSchema = z.object({ title: z.string() });
 
@@ -50,11 +47,11 @@ function principal(permissionLevel: "trusted" | "admin"): AuthPrincipal {
   };
 }
 
-function setup(permissionLevel: "trusted" | "admin"): {
+async function setup(permissionLevel: "trusted" | "admin"): Promise<{
   shell: ReturnType<typeof createMockShell>;
   routes: WebRouteDefinition[];
   events: AppendAuthAuditEventInput[];
-} {
+}> {
   const shell = createMockShell({ domain: "yeehaa.io" });
   const registry = shell.getEntityRegistry();
   registry.registerEntityType("post", baseEntitySchema, new AuditAdapter());
@@ -72,7 +69,7 @@ function setup(permissionLevel: "trusted" | "admin"): {
     },
   });
   shell.getPermissionService = (): PermissionService => permissions;
-  const context = createServicePluginContext(shell, "studio");
+  const context = await studioContextOn(shell);
   const events: AppendAuthAuditEventInput[] = [];
   return {
     shell,
@@ -121,7 +118,7 @@ const createResponseSchema = z.object({ entityId: z.string() });
 
 describe("Studio mutation audit events", () => {
   it("records content-free allowed events for create, update, and delete", async () => {
-    const fixture = setup("admin");
+    const fixture = await setup("admin");
     const created = await route(fixture.routes, "POST").handler(
       request("POST", {
         entityType: "post",
@@ -145,8 +142,17 @@ describe("Studio mutation audit events", () => {
         baseContentHash: entity.contentHash,
       }),
     );
+    const saved = await fixture.shell.getEntityService().getEntity({
+      entityType: "post",
+      id: entityId,
+    });
+    if (!saved) throw new Error("Updated audit entity missing");
     const deleted = await route(fixture.routes, "DELETE").handler(
-      request("DELETE", { confirmed: true }, `?type=post&id=${entityId}`),
+      request(
+        "DELETE",
+        { confirmed: true, baseContentHash: saved.contentHash },
+        `?type=post&id=${entityId}`,
+      ),
     );
 
     expect(created.status).toBe(201);
@@ -171,7 +177,7 @@ describe("Studio mutation audit events", () => {
   });
 
   it("records policy denials without invoking private mutation code", async () => {
-    const fixture = setup("trusted");
+    const fixture = await setup("trusted");
     await fixture.shell.getEntityService().createEntity({
       entity: {
         id: "existing-post",
@@ -205,26 +211,34 @@ describe("Studio mutation audit events", () => {
         }),
       ),
       route(fixture.routes, "DELETE").handler(
-        request("DELETE", { confirmed: true }, `?type=post&id=${existing.id}`),
+        request(
+          "DELETE",
+          { confirmed: true, baseContentHash: existing.contentHash },
+          `?type=post&id=${existing.id}`,
+        ),
       ),
     ]);
 
     expect(responses.map((response) => response.status)).toEqual([
       403, 403, 403,
     ]);
+    // Each denial once; concurrent requests settle in no set order.
+    expect(fixture.events).toHaveLength(3);
     expect(fixture.events).toEqual(
-      ["create", "update", "delete"].map((operation) => ({
-        actorUserId: "usr_trusted_auditor",
-        action: `studio.entity.${operation}.denied`,
-        targetType: "entity",
-        ...(operation === "create" ? {} : { targetId: existing.id }),
-        metadata: {
-          entityType: "post",
-          interfaceType: "studio",
-          outcome: "denied",
-          reason: "entity-action-policy",
-        },
-      })),
+      expect.arrayContaining(
+        ["create", "update", "delete"].map((operation) => ({
+          actorUserId: "usr_trusted_auditor",
+          action: `studio.entity.${operation}.denied`,
+          targetType: "entity",
+          ...(operation === "create" ? {} : { targetId: existing.id }),
+          metadata: {
+            entityType: "post",
+            interfaceType: "studio",
+            outcome: "denied",
+            reason: "entity-action-policy",
+          },
+        })),
+      ),
     );
     const serialized = JSON.stringify(fixture.events);
     expect(serialized).not.toContain("Denied create body");

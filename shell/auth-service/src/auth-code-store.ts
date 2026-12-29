@@ -1,12 +1,41 @@
 import { randomUUID } from "node:crypto";
-import { sha256Base64Url } from "@brains/utils/hash";
+import { hashToken } from "./token-hash";
 import { nowSeconds } from "@brains/utils/date";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, exists, isNull, or, type SQL } from "drizzle-orm";
 import { redirectUriMatches } from "./redirect-uri";
-import type { AuthRuntimeDatabase } from "./runtime-db";
-import { oauthAuthCodes } from "./runtime-schema";
+import type {
+  AuthRuntimeDatabase,
+  AuthRuntimeDB,
+  AuthRuntimeWriter,
+} from "./runtime-db";
+import { authUsers, oauthAuthCodes } from "./runtime-schema";
+import { isLiveSession, isUnrevokedSession } from "./session-store";
 
 const AUTH_CODE_TTL_SECONDS = 10 * 60;
+
+/**
+ * Whether a code's approval still holds, as a condition on its row: the person
+ * is active, and the session they approved it from was not revoked.
+ */
+export function isApprovalStanding(db: AuthRuntimeDB): SQL | undefined {
+  return and(
+    exists(
+      db
+        .select({ id: authUsers.id })
+        .from(authUsers)
+        .where(
+          and(
+            eq(authUsers.id, oauthAuthCodes.userId),
+            eq(authUsers.status, "active"),
+          ),
+        ),
+    ),
+    or(
+      isNull(oauthAuthCodes.sessionId),
+      isUnrevokedSession(db, oauthAuthCodes.sessionId),
+    ),
+  );
+}
 
 export interface AuthorizationCodeRecord {
   code: string;
@@ -15,6 +44,8 @@ export interface AuthorizationCodeRecord {
   code_challenge: string;
   code_challenge_method: "S256";
   scope?: string;
+  /** The OpenID Connect nonce from the authorization request. */
+  nonce?: string;
   subject: string;
   created_at: number;
   expires_at: number;
@@ -26,7 +57,13 @@ export interface CreateAuthorizationCodeInput {
   redirectUri: string;
   codeChallenge: string;
   scope?: string;
+  nonce?: string;
   subject: string;
+  /**
+   * The session that approves: once it has ended, no code is made, and once it
+   * is revoked the code is refused.
+   */
+  sessionId?: string;
 }
 
 export interface ConsumeAuthorizationCodeInput {
@@ -43,6 +80,14 @@ export interface AuthorizationCodePersistence {
   consumeCode(
     input: ConsumeAuthorizationCodeInput,
   ): Promise<AuthorizationCodeRecord>;
+  /**
+   * Ends the codes a person approved, by deleting them: one already redeemed
+   * goes too, so its exchange cannot finish after this.
+   */
+  revokeCodesForSubject(
+    subject: string,
+    writer?: AuthRuntimeWriter,
+  ): Promise<number>;
 }
 
 async function pkceS256(verifier: string): Promise<string> {
@@ -71,20 +116,34 @@ export class RuntimeAuthorizationCodeStore implements AuthorizationCodePersisten
       code_challenge: input.codeChallenge,
       code_challenge_method: "S256",
       ...(input.scope ? { scope: input.scope } : {}),
+      ...(input.nonce ? { nonce: input.nonce } : {}),
       subject: input.subject,
       created_at: issuedAt,
       expires_at: issuedAt + AUTH_CODE_TTL_SECONDS,
     };
-    await this.database.db
-      .insert(oauthAuthCodes)
-      .values(codeToRow(record, input.subject));
+    const { sessionId } = input;
+    await this.database.db.transaction(async (tx) => {
+      if (sessionId !== undefined) {
+        const [live] = await tx
+          .select({ id: authUsers.id })
+          .from(authUsers)
+          .where(
+            and(
+              eq(authUsers.id, input.subject),
+              isLiveSession(this.database.db, sessionId),
+            ),
+          );
+        if (!live) throw new SessionEndedError();
+      }
+      await tx.insert(oauthAuthCodes).values(codeToRow(record, input));
+    });
     return record;
   }
 
   async consumeCode(
     input: ConsumeAuthorizationCodeInput,
   ): Promise<AuthorizationCodeRecord> {
-    const codeHash = hashCode(input.code);
+    const codeHash = hashToken(input.code);
     const [row] = await this.database.db
       .select()
       .from(oauthAuthCodes)
@@ -117,11 +176,12 @@ export class RuntimeAuthorizationCodeStore implements AuthorizationCodePersisten
         and(
           eq(oauthAuthCodes.codeHash, codeHash),
           isNull(oauthAuthCodes.consumedAt),
+          isApprovalStanding(this.database.db),
         ),
       )
       .returning({ codeHash: oauthAuthCodes.codeHash });
     if (consumed.length === 0) {
-      throw new InvalidGrantError("Authorization code already consumed");
+      throw new InvalidGrantError("Authorization code no longer valid");
     }
     return {
       code: input.code,
@@ -130,33 +190,51 @@ export class RuntimeAuthorizationCodeStore implements AuthorizationCodePersisten
       code_challenge: row.pkceChallenge,
       code_challenge_method: "S256",
       ...(row.scope ? { scope: row.scope } : {}),
+      ...(row.nonce ? { nonce: row.nonce } : {}),
       subject: row.userId,
       created_at: row.createdAt,
       expires_at: row.expiresAt,
       consumed_at: now,
     };
   }
+
+  async revokeCodesForSubject(
+    subject: string,
+    writer: AuthRuntimeWriter = this.database.db,
+  ): Promise<number> {
+    const revoked = await writer
+      .delete(oauthAuthCodes)
+      .where(eq(oauthAuthCodes.userId, subject))
+      .returning({ codeHash: oauthAuthCodes.codeHash });
+    return revoked.length;
+  }
 }
 
 function codeToRow(
   record: AuthorizationCodeRecord,
-  userId: string,
+  { subject, sessionId }: CreateAuthorizationCodeInput,
 ): typeof oauthAuthCodes.$inferInsert {
   return {
-    codeHash: hashCode(record.code),
+    codeHash: hashToken(record.code),
     clientId: record.client_id,
-    userId,
+    userId: subject,
     redirectUri: record.redirect_uri,
     pkceChallenge: record.code_challenge,
     scope: record.scope ?? "",
+    nonce: record.nonce ?? null,
+    sessionId: sessionId ?? null,
     expiresAt: record.expires_at,
     consumedAt: record.consumed_at ?? null,
     createdAt: record.created_at,
   };
 }
 
-function hashCode(code: string): string {
-  return sha256Base64Url(code);
+/** The session that asked for a code ended before the code was made. */
+export class SessionEndedError extends Error {
+  constructor() {
+    super("The session that approved this has ended");
+    this.name = "SessionEndedError";
+  }
 }
 
 export class InvalidGrantError extends Error {

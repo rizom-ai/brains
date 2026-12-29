@@ -21,10 +21,10 @@ http://localhost:8080/mcp
 
 ### 2. Start MCP Inspector
 
-For local development, run the Inspector UI without its own UI auth. This does **not** disable the brain's MCP OAuth checks.
+Keep Inspector's own authentication enabled. Use the local URL it prints, including its session token. Keep that URL private. Signing in to the Brain is a separate step.
 
 ```bash
-DANGEROUSLY_OMIT_AUTH=true npx @modelcontextprotocol/inspector
+npx @modelcontextprotocol/inspector
 ```
 
 Open the Inspector UI it prints, usually:
@@ -43,26 +43,27 @@ In Inspector:
 
 The brain advertises OAuth metadata, opens a browser/passkey authorization flow, and issues an access token with the `mcp` scope. Current clients can identify themselves through an HTTPS Client ID Metadata Document; deprecated Dynamic Client Registration remains available as a compatibility fallback.
 
-Once connected, you can list tools/resources. In the default `basic` mode, only `chat` and `confirm` are advertised: every request — reads and writes alike — goes through the brain agent. Raw tools such as `system_search`, `system_get`, `system_list`, and `system_job_status` are only advertised in `debug` mode for local/operator inspection.
+List tools in Inspector. In the default `basic` mode, even Admins see only `chat` and `confirm`. Reads and writes go through the agent; there are no direct resources, resource templates or prompts.
 
-If `chat` returns `needsConfirmation`, call `confirm` with the returned `approvalId` and `conversationId`. Successful `chat`/`confirm` responses may include `readYourWrites` handles with entity IDs and job IDs; in basic mode, ask through `chat` to retrieve or poll those results. Direct `system_get` and `system_job_status` calls require debug mode.
+If `chat` returns `needsConfirmation`, review the summary and preview of each request, including any `additionalConfirmations`. Call `confirm` separately for each user decision with its `args.approvalId`, `args.conversationId` and `confirmed` boolean. Check `isError` before reading the result. After a write, ask through `chat` about entity or job IDs in `data.readYourWrites`.
 
 ## Debug mode
 
-For local/operator inspection, configure MCP with `mode: debug` to advertise raw tools. Debug mode requires `admin` permissions and is refused for unauthenticated HTTP.
+For local/operator inspection, configure MCP with `mode: debug` to advertise raw tools. Keep the default HTTP transport so Inspector can connect as above:
 
 ```yaml
 plugins:
   mcp:
-    transport: stdio
-    mode: debug
+    mode: debug # transport stays http, the default
 ```
+
+Sign in through OAuth as an Admin. You should now see raw tools such as `system_get` and `system_job_status`, plus resources, templates and prompts. Trusted and Public callers still get only `chat` and `confirm`. After changing roles, refresh discovery: a cached listing does not grant access. HTTP debug requires OAuth (`auth-service`) or a local development token, which acts as Admin.
 
 Use `debug` only when you intentionally want to bypass the agent-gated command path for inspection or development.
 
-## Deprecated static-token fallback
+## Static-token mode for local development
 
-Only use this for clients or Inspector versions that cannot complete OAuth.
+The static token is for local development only; a production brain refuses it. Use it against a local brain with clients or Inspector versions that cannot complete OAuth.
 
 1. Configure a fallback token:
 
@@ -94,7 +95,7 @@ For production servers:
 
 - **Server URL**: `https://yourdomain.com/mcp`
 - **Transport**: Streamable HTTP
-- **Authentication**: OAuth/passkey flow preferred
+- **Authentication**: OAuth/passkey flow; a production brain refuses the static token
 
 Always use HTTPS in production. Preserve the deployment volume that backs `/app/data/auth`; losing it invalidates passkeys, sessions, OAuth clients, signing keys, authorization codes, and refresh tokens.
 
@@ -125,6 +126,6 @@ Always use HTTPS in production. Preserve the deployment volume that backs `/app/
 ## Security notes
 
 - Prefer OAuth/passkeys over `MCP_AUTH_TOKEN`
-- Never share production tokens if you use the deprecated static fallback
+- Use the static token only in local development; a production brain refuses it
 - Rotate fallback tokens regularly
 - Keep auth state outside `brain-data`

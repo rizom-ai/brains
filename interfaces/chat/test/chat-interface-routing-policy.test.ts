@@ -1,7 +1,7 @@
 import { describe, it, expect } from "bun:test";
 import { chunkMessage } from "@brains/utils/chunk-message";
 import {
-  ChatInterface,
+  createChatPlugin,
   MockChatSdk,
   baseDiscordConfig,
   baseSlackConfig,
@@ -105,7 +105,7 @@ describe("ChatInterface routing policy", () => {
   });
 
   it("keeps mention policy isolated when Discord and Slack run together", async () => {
-    const plugin = new ChatInterface({
+    const plugin = createChatPlugin({
       adapters: {
         discord: baseDiscordConfig,
         slack: { ...baseSlackConfig, requireMention: false },
@@ -158,6 +158,22 @@ describe("ChatInterface routing policy", () => {
       expect.objectContaining({ interfaceType: "discord" }),
     );
     expect(thread.post).toHaveBeenCalledWith("Agent response text.");
+  });
+
+  it("does not passively capture links from disabled Discord DMs", async () => {
+    await suite.harness.installPlugin(
+      createPlugin({ allowDMs: false, captureUrls: true }),
+    );
+    const message = createMessage({
+      text: "See https://example.com/a",
+      isMention: false,
+    });
+    const handler = MockChatSdk.instances[0]?.handlers.messagePatterns.find(
+      (entry) => entry.pattern.test(message.text),
+    );
+    if (!handler) throw new Error("Missing URL handler");
+    await handler.handler(createThread({ isDM: true }), message);
+    expect(suite.agentService.chat).not.toHaveBeenCalled();
   });
 
   it("does not capture blocked URL domains", async () => {

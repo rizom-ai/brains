@@ -1,4 +1,5 @@
 import { JobContextSchema } from "./schema/types";
+import type { BatchSlot, BatchStore } from "./batch-store";
 import type {
   JobOptions,
   JobContext,
@@ -19,6 +20,8 @@ export type { JobOptions, JobContext, ProjectionJobContext, BatchOperation };
  * Request for enqueueing a job in the core job queue service.
  */
 export interface JobQueueEnqueueRequest {
+  /** Internal: record this operation in the same transaction as enqueue. */
+  readonly batchSlot?: BatchSlot;
   /** Job type to enqueue */
   type: string;
   /** Job payload passed to the registered handler */
@@ -27,11 +30,28 @@ export interface JobQueueEnqueueRequest {
   options?: JobOptions;
 }
 
+/** The types one set of a worker's slots claims. */
+export interface JobLane {
+  readonly types: readonly string[];
+}
+
+/** A type that runs in slots of its own. */
+export interface SlottedType {
+  readonly type: string;
+  readonly slots: number;
+}
+
 /** Ownership attached atomically when a worker dequeues a job. */
 export interface JobClaimOptions {
   workerSlotId: string;
   workerSessionId: string;
   leaseDurationMs: number;
+  /**
+   * The jobs the claiming worker is running right now. It is never handed one
+   * of them again: a process that stalled past a lease (suspend, VM pause)
+   * still holds the handler, and renews the lease instead.
+   */
+  executingJobIds?: readonly string[] | undefined;
   /**
    * Called for an expired attempt the claim fails terminally instead of
    * reclaiming, because its retries are spent. Its handler never ran to the
@@ -55,6 +75,7 @@ type JobInfoSchema = z.ZodObject<{
   retryCount: z.ZodNumber;
   maxRetries: z.ZodNumber;
   lastError: z.ZodNullable<z.ZodString>;
+  lastErrorPublic: z.ZodUnknown;
   createdAt: z.ZodNumber;
   scheduledFor: z.ZodNumber;
   startedAt: z.ZodNullable<z.ZodNumber>;
@@ -86,6 +107,12 @@ export const JobInfoSchema: JobInfoSchema = z.object({
   retryCount: z.number(),
   maxRetries: z.number(),
   lastError: z.string().nullable(),
+  /**
+   * The failure's public form as stored (SdkError data, `{ code, message }`),
+   * or null. Validate it with `sdkErrorSchema` before telling a caller;
+   * lastError stays diagnostic.
+   */
+  lastErrorPublic: z.unknown(),
   createdAt: z.number(),
   scheduledFor: z.number(),
   startedAt: z.number().nullable(),
@@ -145,6 +172,19 @@ export interface JobHandler<
    * second is not claimed while another holds a live lease.
    */
   readonly exclusive?: boolean | undefined;
+
+  /**
+   * This type runs in slots of its own, at most this many at once in each
+   * worker, beside the shared slots: long waits on another service never
+   * hold up the brain's own work, and its work never holds them up.
+   */
+  readonly slots?: number | undefined;
+
+  /**
+   * Failed jobs of this type are read later as lasting state (which work
+   * failed for good), so the retention sweep never deletes them.
+   */
+  readonly retainFailures?: boolean | undefined;
 
   /**
    * Process a job of this type
@@ -222,6 +262,12 @@ export interface JobQueueDiagnostics {
   }>;
   oldestPendingAgeMs: number | null;
   duePending: number;
+  /**
+   * Pending jobs, counted in `totals.pending`, that the reporting brain never
+   * claims: a newer brain version queued them, or no plugin of this brain
+   * declares their type. They wait for a brain that can run them.
+   */
+  unclaimablePending: number;
   oldestDuePendingAgeMs: number | null;
   latestClaimAgeMs: number | null;
   oldestProcessingAgeMs: number | null;
@@ -242,6 +288,8 @@ export interface JobQueueIdleOptions {
  * Job queue service interface
  */
 export interface IJobQueueService {
+  /** Present on database-backed queues; not part of the plugin namespace. */
+  readonly batchStore?: BatchStore;
   /** Settle database readiness work before runtime services start. */
   initialize?(): Promise<void>;
 
@@ -285,10 +333,17 @@ export interface IJobQueueService {
    */
   enqueue(request: JobQueueEnqueueRequest): Promise<string>;
 
-  /** Dequeue and attach explicit attempt ownership. */
-  dequeue(claim?: JobClaimOptions): Promise<JobInfo | null>;
+  /**
+   * Dequeue and attach explicit attempt ownership. Without a lane, the
+   * shared slots' work: every type without slots of its own. With one, only
+   * the lane's types.
+   */
+  dequeue(claim?: JobClaimOptions, lane?: JobLane): Promise<JobInfo | null>;
 
-  /** Register or supersede the live session for a stable worker slot. */
+  /** The registered types that run in slots of their own, and how many. */
+  getSlottedTypes(): SlottedType[];
+
+  /** Register a worker session in its own slot within a stable worker slot. */
   startWorkerSession(
     workerSlotId: string,
     workerSessionId: string,
@@ -332,6 +387,12 @@ export interface IJobQueueService {
   /** Mark job as failed, fenced when an attempt token is supplied. */
   fail(jobId: string, error: Error, attemptId?: string): Promise<boolean>;
 
+  /**
+   * Hand a current attempt's job back to the queue without spending a retry:
+   * the worker stopped it, not the job itself.
+   */
+  release(jobId: string, attemptId: string): Promise<boolean>;
+
   /** Update job data, fenced when an attempt token is supplied. */
   update(jobId: string, data: unknown, attemptId?: string): Promise<boolean>;
 
@@ -369,14 +430,20 @@ export interface IJobQueueService {
   ): Promise<JobRuntimeUpdate[]>;
 
   /**
-   * Clean up old completed jobs
+   * Delete completed jobs that finished more than `olderThanMs` ago and
+   * failed jobs that finished more than `failedOlderThanMs` ago (the same,
+   * when omitted). Failed jobs of a type whose handler sets `retainFailures`
+   * are kept.
    */
-  cleanup(olderThanMs: number): Promise<number>;
+  cleanup(olderThanMs: number, failedOlderThanMs?: number): Promise<number>;
 
   /**
    * Get active jobs (pending or processing)
    */
   getActiveJobs(types?: string[]): Promise<JobInfo[]>;
+
+  /** Exclude queue writes until release; null if in use or not protected. */
+  reserveUnusedArtifact?(id: string): Promise<(() => void) | null>;
 
   /**
    * Get recent jobs of any status, newest first
@@ -392,6 +459,9 @@ export interface IJobQueueService {
    * Get registered job types
    */
   getRegisteredTypes(): string[];
+
+  /** Database-backed queues signal when close starts, before closing the client. */
+  readonly closeSignal?: AbortSignal;
 
   /**
    * Close the underlying database connection.
@@ -418,9 +488,21 @@ export type JobQueueServiceConfig = DbConfig & {
    * Worker-owned claims pass explicit lease and liveness settings.
    */
   claimTimeoutMs?: number;
+  /**
+   * The running brain's semver version. Every job this service queues records
+   * it, and its workers claim no job a newer brain queued and nothing while a
+   * newer brain's worker is live. Omitted, nothing is version-gated.
+   */
+  brainVersion?: string | undefined;
 };
 
 export const DEFAULT_WORKER_SESSION_TIMEOUT_MS = 15_000;
+
+/**
+ * How long a stopping worker waits for its running jobs before it interrupts
+ * them. With the web role's drain it stays under the supervisor's 15 s grace.
+ */
+export const DEFAULT_WORKER_SHUTDOWN_DRAIN_MS = 8_000;
 
 /**
  * Configuration for the JobQueueWorker
@@ -434,7 +516,7 @@ export interface JobQueueWorkerConfig {
   maxJobs?: number;
   /** Whether to start the worker automatically */
   autoStart?: boolean;
-  /** Stable identity for this worker process across restarts. */
+  /** The stable worker this process's sessions run as. */
   workerSlotId?: string;
   /** Default deadline when a handler has no per-type override. */
   defaultExecutionTimeoutMs?: number;
@@ -450,6 +532,11 @@ export interface JobQueueWorkerConfig {
   workerHeartbeatIntervalMs?: number;
   /** Liveness timeout used to reclaim another worker's attempts. */
   workerSessionTimeoutMs?: number;
+  /**
+   * How long stop() waits for running jobs before it interrupts them; see
+   * {@link DEFAULT_WORKER_SHUTDOWN_DRAIN_MS}.
+   */
+  shutdownDrainMs?: number;
   /** Called once when this process can no longer safely execute queue work. */
   onUnhealthy?: (reason: string) => void;
 }
@@ -494,10 +581,10 @@ export interface IJobQueueWorker {
  * Interface for batch job manager
  */
 export interface IBatchJobManager {
-  /** Start periodic cleanup of terminal batch metadata. Idempotent. */
+  /** Start periodic cleanup and reopen batch admission after a stop. */
   start(intervalMs?: number): void | Promise<void>;
 
-  /** Stop periodic cleanup and drain in-flight metadata cleanup. */
+  /** Close admission immediately and drain enqueues, registrations and cleanup. */
   stop(): void | Promise<void>;
 
   /** Register a batch for tracking */
@@ -507,7 +594,7 @@ export interface IBatchJobManager {
     operations: BatchOperation[],
     source: string,
     metadata: JobContext,
-  ): void;
+  ): Promise<void>;
 
   /** Enqueue a batch of operations */
   enqueueBatch(
@@ -519,6 +606,9 @@ export interface IBatchJobManager {
 
   /** Get status of a specific batch */
   getBatchStatus(batchId: string): Promise<BatchJobStatus | null>;
+
+  /** Queue-internal publication, coalesced by explicit membership. */
+  getBatchProgress(jobIds: string[]): Promise<BatchJobStatus[]>;
 
   /** Get all active batches */
   getActiveBatches(): Promise<Batch[]>;

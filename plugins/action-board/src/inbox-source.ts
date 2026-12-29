@@ -1,13 +1,16 @@
-import type {
-  ServicePluginContext,
-  InboxActor,
-  InboxItem,
-  InboxItemDetail,
-  InboxSource,
-} from "@brains/plugins";
-import { truncateText } from "@brains/utils/string-utils";
-import { ACTION_ITEM_ENTITY_TYPE } from "@brains/action-items";
 import {
+  internalFullScope,
+  permissionToVisibilityScope,
+  type InboxActor,
+  type InboxItem,
+  type InboxItemDetail,
+  type InboxSource,
+} from "@brains/sdk/internal/service-runtime";
+import type { BoardContext } from "./board-context";
+import { truncateText } from "@brains/utils/string-utils";
+import {
+  ACTION_ITEM_ENTITY_TYPE,
+  ACTION_ITEM_INBOX_SOURCE,
   actionItemBody,
   actionItemSource,
   actionItemTitle,
@@ -22,12 +25,6 @@ const MOVES: Readonly<Record<string, ActionItemStatus>> = {
   drop: "dropped",
 };
 
-function requireAdmin(actor: InboxActor): void {
-  if (actor.permissionLevel !== "admin") {
-    throw new Error("Action items inbox requires admin permission");
-  }
-}
-
 /** The Inbox holds at most this many blockers, newest first. */
 const LIST_LIMIT = 100;
 
@@ -36,11 +33,12 @@ const LIST_LIMIT = 100;
  * and daily digest. Every action goes through the board's move path.
  */
 export class ActionItemInboxSource implements InboxSource {
-  readonly sourceId: string = "action-items";
-  readonly displayName: string = "Action items";
-  private readonly context: Pick<ServicePluginContext, "entityService">;
+  readonly sourceId: string = ACTION_ITEM_INBOX_SOURCE;
+  readonly watchedEntityType: string = ACTION_ITEM_ENTITY_TYPE;
+  readonly displayName: string = "Blocked tasks";
+  private readonly context: Pick<BoardContext, "entityService">;
 
-  constructor(context: Pick<ServicePluginContext, "entityService">) {
+  constructor(context: Pick<BoardContext, "entityService">) {
     this.context = context;
   }
 
@@ -51,7 +49,9 @@ export class ActionItemInboxSource implements InboxSource {
         options: {
           filter: {
             metadata: { status: "blocked" },
-            visibilityScope: "restricted",
+            visibilityScope: internalFullScope(
+              "action items inbox is admin-only",
+            ),
           },
           sortFields: [{ field: "updated", direction: "desc" }],
           limit: LIST_LIMIT,
@@ -62,19 +62,20 @@ export class ActionItemInboxSource implements InboxSource {
     return blocked.map((entity) => {
       const summary = [
         ...(entity.metadata.assignedTo ?? []).map((assignee) => assignee.name),
-        actionItemSource(entity).place,
+        entity.metadata.dueDate ? `due ${entity.metadata.dueDate}` : "",
+        actionItemSource(entity).place ?? "",
       ].filter((segment) => segment.length > 0);
       return {
         id: entity.id,
         title: truncateText(actionItemTitle(entity), 160),
-        summary: summary.join(" · "),
+        ...(summary.length > 0 ? { summary: summary.join(" · ") } : {}),
         // A blocked card's last change is, as a rule, its blocking.
         receivedAt: entity.updated,
         urgency: "normal",
         entityRef: { entityType: ACTION_ITEM_ENTITY_TYPE, entityId: entity.id },
         actions: [
           { id: "resume", label: "Resume" },
-          { id: "done", label: "Done" },
+          { id: "done", label: "Mark done" },
           { id: "drop", label: "Drop", confirm: true },
         ],
       };
@@ -86,18 +87,17 @@ export class ActionItemInboxSource implements InboxSource {
     actor: InboxActor,
     signal: AbortSignal,
   ): Promise<InboxItemDetail> {
-    requireAdmin(actor);
     signal.throwIfAborted();
     const entity = await this.context.entityService.getEntity(
       {
         entityType: ACTION_ITEM_ENTITY_TYPE,
         id: itemId,
-        visibilityScope: "restricted",
+        visibilityScope: permissionToVisibilityScope(actor.permissionLevel),
       },
       actionItemSchema,
     );
     signal.throwIfAborted();
-    if (!entity) throw new Error("Action item unavailable");
+    if (!entity) throw new Error("Task unavailable");
     const text = actionItemBody(entity.content)
       .trimStart()
       .replace(/^#\s+.+\n+/, "")
@@ -110,16 +110,15 @@ export class ActionItemInboxSource implements InboxSource {
     actionId: string,
     actor: InboxActor,
   ): Promise<void> {
-    requireAdmin(actor);
     const to = MOVES[actionId];
     if (!to) throw new Error("Invalid action-items inbox action");
     const result = await moveActionItem(
       {
         entityService: this.context.entityService,
-        visibilityScope: "restricted",
+        visibilityScope: permissionToVisibilityScope(actor.permissionLevel),
       },
       { id: itemId, from: "blocked", to },
     );
-    if (result.status !== "moved") throw new Error("Action item unavailable");
+    if (result.status !== "moved") throw new Error("Task unavailable");
   }
 }

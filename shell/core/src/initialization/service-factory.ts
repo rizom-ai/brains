@@ -1,11 +1,16 @@
+import { AtprotoProjectionRegistry } from "@brains/atproto-contracts";
 import {
   AIService,
   EmbeddingUsageMeter,
   GenerationUsageMeter,
   OnlineEmbeddingProvider,
+  resolveEmbeddingProfile,
 } from "@brains/ai-service";
-import { ContentService as ContentServiceClass } from "@brains/content-service";
-import { createGenerationAuthorizer } from "./generation-authorization";
+import {
+  ContentService as ContentServiceClass,
+  GenerationAuthorizer,
+} from "@brains/content-service";
+import { createCallerAuthorizer } from "./caller-authorization";
 import {
   ConversationServiceTag,
   createConversationServiceLayer,
@@ -22,17 +27,20 @@ import {
 import { ProfileKindRegistry } from "@brains/identity-service";
 import type { ResettableAmbientScope } from "@brains/job-queue";
 import { MCPService } from "@brains/mcp-service";
-import { MessageBus } from "@brains/messaging-service";
+import { broadcastChannel, MessageBus } from "@brains/messaging-service";
+import { inboxChangedChannel } from "@brains/contracts";
 import {
   AccountSettingsRegistry,
   AttachmentRegistry,
+  AuthRegistry,
   ChannelRegistry,
+  followRecordGroups,
   InboxFollowUpRegistry,
   InboxRegistry,
   OperationalHealthRegistry,
   PluginManager,
   RuntimeUploadRegistry,
-  createScheduledMaintenanceDaemon,
+  StudioWorkspaceRegistry,
 } from "@brains/plugins";
 import { RecurringCheckService } from "@brains/recurring-checks";
 import {
@@ -40,6 +48,7 @@ import {
   createRuntimeStateServiceLayer,
 } from "@brains/runtime-state/effect";
 import { BunSchedulerBackend } from "@brains/scheduler";
+import { createScheduledMaintenanceDaemon } from "@brains/scheduler/maintenance";
 import {
   PermissionService,
   RenderService,
@@ -59,6 +68,12 @@ import {
   type RuntimeProcessRole,
 } from "../runtime-process-role";
 import { relayPeerEvents, type PeerChannel } from "../peer-event-relay";
+import {
+  answerPeerRequests,
+  forwardRequestsToPeer,
+} from "../peer-request-relay";
+import { nightlyBackupHealth } from "../nightly-backup-health";
+import { createProviderKeyGuard } from "../provider-key-guard";
 import { initializeIdentityAndAgentServices } from "./identity-agent-services";
 import { initializeJobServices } from "./job-services";
 import { createRecurringCheckDelivery } from "./recurring-check-delivery";
@@ -68,6 +83,9 @@ import {
   createDatabaseConfig,
   createServiceLogger,
 } from "./service-config";
+
+/** Longer than the web process lets an answer take, so its own failure wins. */
+const PEER_REQUEST_TIMEOUT_MS = 30_000;
 
 export function createShellServices(options: {
   config: ShellConfig;
@@ -98,17 +116,7 @@ export function createShellServices(options: {
   const embeddingUsage = EmbeddingUsageMeter.createFresh(
     !dependencies?.embeddingService,
   );
-  const embeddingService =
-    dependencies?.embeddingService ??
-    OnlineEmbeddingProvider.createFresh({
-      apiKey: config.ai.apiKey,
-      logger,
-      usage: embeddingUsage,
-    });
   const generationUsage = GenerationUsageMeter.createFresh();
-  const aiService =
-    dependencies?.aiService ??
-    AIService.createFresh(createAIModelConfig(config), logger, generationUsage);
   const entityRegistry =
     dependencies?.entityRegistry ?? EntityRegistry.createFresh(logger);
   const messageBus =
@@ -116,7 +124,17 @@ export function createShellServices(options: {
     MessageBus.createFresh(logger, operationContext);
   // A supervised process tells the runtime's other processes what it changed.
   if (peerChannel) {
-    disposables.push(relayPeerEvents(messageBus, peerChannel, logger));
+    lifecycle.addSyncFinalizer(
+      relayPeerEvents(messageBus, peerChannel, logger),
+    );
+    // What only the web process can answer, it answers for the worker too.
+    lifecycle.addSyncFinalizer(
+      role.serves
+        ? answerPeerRequests(messageBus, peerChannel, logger)
+        : forwardRequestsToPeer(messageBus, peerChannel, {
+            timeoutMs: PEER_REQUEST_TIMEOUT_MS,
+          }),
+    );
   }
   const templateRegistry =
     dependencies?.templateRegistry ??
@@ -154,6 +172,10 @@ export function createShellServices(options: {
     dependencies?.operationalHealthRegistry ?? new OperationalHealthRegistry();
   const accountSettingsRegistry =
     dependencies?.accountSettingsRegistry ?? new AccountSettingsRegistry();
+  const studioWorkspaceRegistry =
+    dependencies?.studioWorkspaceRegistry ?? new StudioWorkspaceRegistry();
+  const authRegistry = new AuthRegistry();
+  const atprotoProjectionRegistry = new AtprotoProjectionRegistry();
   const attachmentRegistry =
     dependencies?.attachmentRegistry ?? AttachmentRegistry.createFresh();
   const runtimeUploadRegistry =
@@ -172,6 +194,43 @@ export function createShellServices(options: {
     runtimeStateContext,
     RuntimeStateServiceTag,
   );
+  const guard = createProviderKeyGuard({
+    state: runtimeStateService,
+    keys: config.ai.providerKeys,
+    logger,
+  });
+  disposables.push(
+    operationalHealthRegistry.register(
+      "shell",
+      "ai-credentials",
+      guard.health,
+      { onlyOnFailure: true },
+    ),
+    operationalHealthRegistry.register(
+      "shell",
+      "nightly-backup",
+      nightlyBackupHealth(config.runtimeStateDatabase.url),
+      { onlyOnFailure: true },
+    ),
+  );
+  const embeddingService =
+    dependencies?.embeddingService ??
+    OnlineEmbeddingProvider.createFresh({
+      providerKeys: config.ai.providerKeys,
+      profile: resolveEmbeddingProfile(config.ai.embeddingModel),
+      runtimeUrl: config.ai.modelRuntimeUrl,
+      logger,
+      usage: embeddingUsage,
+      fetchFor: guard.fetchFor,
+    });
+  const aiService =
+    dependencies?.aiService ??
+    AIService.createFresh(
+      createAIModelConfig(config),
+      logger,
+      generationUsage,
+      guard.fetchFor,
+    );
   const projectionRuntimeSupervisor =
     dependencies?.projectionRuntimeSupervisor ??
     ProjectionRuntimeSupervisor.createFresh(operationContext, {
@@ -196,8 +255,13 @@ export function createShellServices(options: {
 
   const jobServices = initializeJobServices({
     dependencies,
-    jobQueueConfig: createDatabaseConfig(config.jobQueueDatabase),
+    jobQueueConfig: {
+      ...createDatabaseConfig(config.jobQueueDatabase),
+      // Gates claims across a rolling deploy's overlapping brain versions.
+      brainVersion: config.version,
+    },
     workerConcurrency: config.jobQueue.workerConcurrency,
+    jobSlots: config.jobQueue.slots,
     messageBus,
     operationContext,
     projectionBatchScope: lateProjectionBatchScope,
@@ -225,6 +289,14 @@ export function createShellServices(options: {
       jobQueue: jobQueueService,
       logger,
       delivery: createRecurringCheckDelivery(messageBus),
+      onInboxAlert: (): void => {
+        void broadcastChannel(
+          messageBus,
+          inboxChangedChannel,
+          { sourceId: "recurring-checks" },
+          "shell.recurring-checks",
+        ).catch(() => logger.warn("Recurring check Inbox signal unavailable"));
+      },
     });
   lifecycle.addSyncFinalizer(() => recurringCheckService.abandon());
   inboxRegistry.registerSource(
@@ -258,6 +330,9 @@ export function createShellServices(options: {
       entityRegistry,
       logger,
       jobQueueService,
+      // The conversation layer below is ready before any cleanup runs.
+      reserveChatArtifact: async (id) =>
+        (await conversationService.reserveUnusedArtifact?.(id)) ?? null,
       messageBus,
       mutationAdmission: projectionRuntimeSupervisor,
       ...(dependencies?.projectionRuntime?.now && {
@@ -287,6 +362,30 @@ export function createShellServices(options: {
     conversationContext,
     ConversationServiceTag,
   );
+  // Only the process that serves the brain writes read grants; what the
+  // worker writes reaches it as a relayed event.
+  if (role.serves)
+    disposables.push(
+      followRecordGroups({
+        messageBus,
+        entityService,
+        auth: authRegistry,
+        logger: logger.child("RecordGroups"),
+      }),
+    );
+  registerShellDaemon(
+    "shell:generation-retention",
+    createScheduledMaintenanceDaemon({
+      intervalMs: 60 * 60 * 1000,
+      logger,
+      run: async (): Promise<void> => {
+        await entityService.expireGenerationStubs(
+          async (id) =>
+            (await conversationService.mentionsArtifact?.(id)) ?? true,
+        );
+      },
+    }),
+  );
   registerShellDaemon(
     "shell:guest-retention",
     createScheduledMaintenanceDaemon({
@@ -308,6 +407,11 @@ export function createShellServices(options: {
     }
   });
 
+  // One requester authorizer: generation and package jobs share it.
+  const callerAuthorizer = createCallerAuthorizer(
+    permissionService,
+    messageBus,
+  );
   const contentService =
     dependencies?.contentService ??
     new ContentServiceClass({
@@ -316,9 +420,9 @@ export function createShellServices(options: {
       aiService,
       templateRegistry,
       dataSourceRegistry,
-      generationAuthorizer: createGenerationAuthorizer(
+      generationAuthorizer: new GenerationAuthorizer(
         permissionService,
-        messageBus,
+        callerAuthorizer,
       ),
     });
 
@@ -340,6 +444,7 @@ export function createShellServices(options: {
     mcpService,
     conversationService,
     runtimeUploadRegistry,
+    authRegistry,
     disposables,
     executionOnly: !role.serves,
   });
@@ -362,6 +467,7 @@ export function createShellServices(options: {
     aiService,
     conversationService,
     contentService,
+    callerAuthorizer,
     jobQueueService,
     jobQueueWorker,
     batchJobManager,
@@ -377,6 +483,9 @@ export function createShellServices(options: {
     inboxFollowUpRegistry,
     operationalHealthRegistry,
     accountSettingsRegistry,
+    studioWorkspaceRegistry,
+    authRegistry,
+    atprotoProjectionRegistry,
     agentService,
     attachmentRegistry,
     runtimeUploadRegistry,

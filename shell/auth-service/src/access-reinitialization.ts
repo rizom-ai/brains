@@ -1,5 +1,6 @@
 import type { RuntimeInterfacePrincipalState } from "@brains/contracts";
 import { AuthAuditStore } from "./audit-store";
+import { RuntimeAuthorizationCodeStore } from "./auth-code-store";
 import {
   InterfacePrincipalStore,
   type ConfiguredInterfacePrincipals,
@@ -19,6 +20,7 @@ interface ReinitializeAuthAccessStores {
   principalStore: InterfacePrincipalStore;
   userStore: AuthUserStore;
   sessionStore: RuntimeAuthSessionStore;
+  authCodeStore: RuntimeAuthorizationCodeStore;
   refreshTokenStore: RuntimeRefreshTokenStore;
   auditStore: AuthAuditStore;
 }
@@ -35,6 +37,7 @@ export async function reinitializeAuthAccessStores(
     revokedSessions += await stores.sessionStore.revokeSessionsForSubject(
       user.id,
     );
+    await stores.authCodeStore.revokeCodesForSubject(user.id);
     revokedRefreshTokens +=
       await stores.refreshTokenStore.revokeTokensForSubject(user.id);
   }
@@ -68,6 +71,7 @@ export async function reinitializeAuthAccessStorage(
     const principalStore = new InterfacePrincipalStore(database.db);
     const userStore = new AuthUserStore(database.db);
     const sessionStore = new RuntimeAuthSessionStore(database);
+    const authCodeStore = new RuntimeAuthorizationCodeStore(database);
     const refreshTokenStore = new RuntimeRefreshTokenStore(database);
     const auditStore = new AuthAuditStore(database.db);
 
@@ -76,6 +80,7 @@ export async function reinitializeAuthAccessStorage(
         principalStore,
         userStore,
         sessionStore,
+        authCodeStore,
         refreshTokenStore,
         auditStore,
       },

@@ -1,67 +1,57 @@
-import type { IShell } from "@brains/plugins";
 import { extendSite } from "@brains/site-composition";
+import {
+  withSiteRuntime,
+  type DataSourceDefinition,
+  type SiteRuntimeDeclaration,
+} from "@brains/sdk/internal/site-runtime";
+import type { Template } from "@brains/sdk/internal/site-runtime";
+import { z } from "@brains/utils/zod";
 import type {
   EntityDisplayEntry,
   RouteDefinitionInput,
   SiteContent,
+  SiteLayoutCopy,
   SiteSectionGroup,
 } from "@rizom/site";
 import { rizomBaseSite } from "./runtime";
-import type {
-  RizomPluginCapabilities,
-  RizomSiteShell,
-  SitePackage,
-} from "./contracts";
-import { buildRizomHeadScript, RizomRuntimePlugin } from "./runtime/plugin";
+import type { SitePackage } from "./contracts";
+import {
+  buildRizomHeadScript,
+  STORY_STYLESHEET_PATH,
+  storyStylesheet,
+} from "./runtime/plugin";
+import type { StorySequence } from "../story/organism";
 
-interface TemplateGroup {
-  namespace: string;
-  templates: Record<string, unknown>;
+/**
+ * The bar's call to action on paper. Light mode's brass is too light for the
+ * button's words, so the brass pages take the deep brass; and hovering
+ * only lifts the button, since lightening it would cost the words their
+ * contrast in any room. Both Rizom sites share the bar.
+ */
+const BAR_STYLES = `[data-theme="light"] [data-room="brain"] .bar__cta {
+  background-color: var(--color-accent-dark);
 }
+[data-theme="light"] .bar__cta:hover {
+  filter: none;
+}
+`;
 
 export interface RizomRuntimeHooks {
   contentNamespace: string;
-  templates?: Record<string, unknown>;
-  dataSources?: unknown[];
-  /** Datasources that need the plugin's runtime, built when it registers. */
-  dataSourceFactories?: Array<(shell: IShell) => unknown>;
+  templates?: Record<string, Template>;
+  /** The site's data sources, registered as `<contentNamespace>:<id>`. */
+  dataSources?: readonly DataSourceDefinition[];
 }
 
-class RizomVariantPlugin extends RizomRuntimePlugin {
-  private readonly templateGroups: TemplateGroup[];
-  private readonly dataSources: unknown[];
-  private readonly dataSourceFactories: Array<(shell: IShell) => unknown>;
-
-  constructor(
-    packageName: string,
-    config: Record<string, unknown>,
-    templateGroups: TemplateGroup[],
-    dataSources: unknown[] = [],
-    dataSourceFactories: Array<(shell: IShell) => unknown> = [],
-  ) {
-    super(packageName, config);
-    this.templateGroups = templateGroups;
-    this.dataSources = dataSources;
-    this.dataSourceFactories = dataSourceFactories;
-  }
-
-  // The shell a plugin registers with is the brain's, scoped to the plugin.
-  override async register(
-    shell: RizomSiteShell & IShell,
-    _context?: unknown,
-  ): Promise<RizomPluginCapabilities> {
-    for (const group of this.templateGroups) {
-      shell.registerTemplates(group.templates, group.namespace);
-    }
-    for (const dataSource of this.dataSources) {
-      shell.getDataSourceRegistry().register(dataSource);
-    }
-    for (const factory of this.dataSourceFactories) {
-      shell.getDataSourceRegistry().register(factory(shell));
-    }
-    return { tools: [], resources: [] };
-  }
-}
+/** What a Rizom site is configured with: a theme it names, when it names one. */
+const rizomSiteConfigSchema = z.object({
+  theme: z
+    .string({
+      error: (issue) =>
+        `Invalid rizom site theme ${JSON.stringify(issue.input)}; expected a package name string`,
+    })
+    .optional(),
+});
 
 export interface CreateRizomSiteOptions {
   packageName: string;
@@ -82,54 +72,48 @@ export interface CreateRizomSiteOptions {
    * surface plugin lists — e.g. `post`→"Essay", `deck`→"Talk" — set it here.
    */
   entityDisplay?: Record<string, EntityDisplayEntry>;
+  guestLinkReplacements?: SitePackage["guestLinkReplacements"];
+  /** Each story contributes its illustration styles to the story stylesheet. */
+  organisms?: readonly StorySequence[];
+  /** The site's own static files, served beside the base's. */
+  staticAssets?: Record<string, string>;
   /** Advanced runtime hooks for in-repo sites that need custom template/data-source wiring. */
   runtime?: RizomRuntimeHooks;
+  /** The layout's own words, kept in the brain (see ../chrome-words). */
+  layoutCopy?: SiteLayoutCopy;
 }
 
-function buildTemplateGroups(options: CreateRizomSiteOptions): TemplateGroup[] {
-  if (!options.runtime?.templates) {
-    return [];
-  }
-  return [
-    {
-      namespace: options.runtime.contentNamespace,
-      templates: options.runtime.templates,
-    },
-  ];
-}
-
-function createRuntimePlugin(
-  options: CreateRizomSiteOptions,
-): SitePackage["plugin"] {
-  if (
-    !options.runtime?.templates &&
-    !options.runtime?.dataSources?.length &&
-    !options.runtime?.dataSourceFactories?.length
-  ) {
-    return undefined;
-  }
-
-  return (config?: Record<string, unknown>): RizomRuntimePlugin =>
-    new RizomVariantPlugin(
-      options.packageName,
-      config ?? {},
-      buildTemplateGroups(options),
-      options.runtime?.dataSources,
-      options.runtime?.dataSourceFactories,
-    );
+function siteRuntime(
+  runtime: RizomRuntimeHooks,
+): SiteRuntimeDeclaration<typeof rizomSiteConfigSchema> {
+  return {
+    id: runtime.contentNamespace,
+    config: rizomSiteConfigSchema,
+    templates: runtime.templates ?? {},
+    dataSources: () => runtime.dataSources ?? [],
+  };
 }
 
 export function createRizomSite(options: CreateRizomSiteOptions): SitePackage {
-  const plugin = createRuntimePlugin(options);
-
-  return extendSite(rizomBaseSite, {
+  const site = extendSite(rizomBaseSite, {
     layouts: { default: options.layout },
     routes: options.routes,
+    guestLinkReplacements: options.guestLinkReplacements,
     ...(options.entityDisplay ? { entityDisplay: options.entityDisplay } : {}),
     ...(options.content ? { content: options.content } : {}),
     ...(options.sections ? { sections: options.sections } : {}),
+    ...(options.layoutCopy ? { layoutCopy: options.layoutCopy } : {}),
     headScripts: [buildRizomHeadScript()],
-    ...(plugin ? { plugin } : {}),
-    ...(options.themeOverride ? { themeOverride: options.themeOverride } : {}),
+    staticAssets: {
+      ...options.staticAssets,
+      ...(options.organisms?.length
+        ? { [STORY_STYLESHEET_PATH]: storyStylesheet(options.organisms) }
+        : {}),
+    },
+    themeOverride: BAR_STYLES + (options.themeOverride ?? ""),
   });
+  const { runtime } = options;
+  return runtime?.templates || runtime?.dataSources?.length
+    ? withSiteRuntime(site, siteRuntime(runtime))
+    : site;
 }

@@ -1,42 +1,24 @@
 import { z } from "@brains/utils/zod";
-
-/**
- * LinkedIn provider configuration
- */
-type LinkedinConfigSchema = z.ZodObject<{
-  accessToken: z.ZodOptional<z.ZodString>;
-  refreshToken: z.ZodOptional<z.ZodString>;
-  organizationId: z.ZodOptional<z.ZodString>;
-  apiVersion: z.ZodOptional<z.ZodString>;
-}>;
-
-export const linkedinConfigSchema: LinkedinConfigSchema = z.object({
-  accessToken: z.string().optional(),
-  refreshToken: z.string().optional(),
-  /** LinkedIn organization ID for posting as an organization (requires w_organization_social scope) */
-  organizationId: z.string().optional(),
-  /** LinkedIn REST API marketing version (YYYYMM) for versioned /rest endpoints */
-  apiVersion: z
-    .string()
-    .regex(/^\d{6}$/)
-    .optional(),
-});
+import { platformsConfigSchema } from "./platforms";
 
 /**
  * Social media plugin configuration schema
  */
-type SocialMediaConfigSchema = z.ZodObject<{
-  linkedin: z.ZodOptional<LinkedinConfigSchema>;
-  publishInterval: z.ZodDefault<z.ZodNumber>;
-  enabled: z.ZodDefault<z.ZodBoolean>;
-  defaultPrompt: z.ZodDefault<z.ZodString>;
-  maxRetries: z.ZodDefault<z.ZodNumber>;
-  autoGenerateOnBlogPublish: z.ZodDefault<z.ZodBoolean>;
-}>;
+type SocialMediaConfigSchema = z.ZodObject<
+  {
+    platforms: z.ZodDefault<typeof platformsConfigSchema>;
+    publishInterval: z.ZodDefault<z.ZodNumber>;
+    enabled: z.ZodDefault<z.ZodBoolean>;
+    defaultPrompt: z.ZodDefault<z.ZodString>;
+    maxRetries: z.ZodDefault<z.ZodNumber>;
+    autoGenerateOnBlogPublish: z.ZodDefault<z.ZodBoolean>;
+  },
+  z.core.$strict
+>;
 
-export const socialMediaConfigSchema: SocialMediaConfigSchema = z.object({
-  /** LinkedIn provider configuration */
-  linkedin: linkedinConfigSchema.optional(),
+export const socialMediaConfigSchema: SocialMediaConfigSchema = z.strictObject({
+  /** The platforms posts publish to, a section each (linkedin, bluesky). */
+  platforms: platformsConfigSchema.default({}),
   /** Interval between publish checks in milliseconds (default: 1 hour) */
   publishInterval: z.number().default(3600000),
   /** Enable automatic publishing (default: true) */
@@ -45,7 +27,7 @@ export const socialMediaConfigSchema: SocialMediaConfigSchema = z.object({
   defaultPrompt: z.string().default("Write a social media post"),
   /** Maximum retry attempts before marking post as failed (default: 3) */
   maxRetries: z.number().default(3),
-  /** Auto-generate social post when a blog post is published (default: false) */
+  /** Auto-generate a social post for the first configured platform when a blog post is published (default: false) */
   autoGenerateOnBlogPublish: z.boolean().default(false),
 });
 
@@ -59,8 +41,13 @@ export type SocialMediaConfig = z.output<typeof socialMediaConfigSchema>;
  */
 export type SocialMediaConfigInput = z.input<typeof socialMediaConfigSchema>;
 
-/**
- * LinkedIn configuration type
- */
-export type LinkedinConfig = z.output<typeof linkedinConfigSchema>;
-export type LinkedinConfigInput = z.input<typeof linkedinConfigSchema>;
+export {
+  linkedinConfigSchema,
+  type LinkedinConfig,
+  type LinkedinConfigInput,
+} from "./platforms/linkedin-config";
+export {
+  blueskyConfigSchema,
+  type BlueskyConfig,
+  type BlueskyConfigInput,
+} from "./platforms/bluesky-config";

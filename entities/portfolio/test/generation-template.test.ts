@@ -1,9 +1,9 @@
 import { describe, expect, it } from "bun:test";
-import { projectGenerationTemplate } from "../src/templates/generation-template";
+import { caseStudyGenerationTemplate } from "../src/templates/generation-template";
 
 describe("projectGenerationTemplate", () => {
   it("leaves voice and tone to the style guide", () => {
-    const prompt = projectGenerationTemplate.basePrompt ?? "";
+    const prompt = caseStudyGenerationTemplate.basePrompt ?? "";
 
     expect(prompt).toContain(
       "Follow the supplied style guide for voice, tone, wording and form",

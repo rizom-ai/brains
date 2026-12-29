@@ -1,121 +1,143 @@
-# Plan: Lead management — inbound qualification on the opportunity lifecycle
+# Plan: Lead management — email intake into the opportunity pipeline
 
 ## Status
 
-**Proposed, gated on the shipped
-[`@brains/email-workflows`](../../plugins/email-workflows/README.md) and on the shared
-`opportunity` entity owned by
-[bd-priority-engine.md](./bd-priority-engine.md).** Decided 2026-08-04: a lead is not a
-separate entity. It is an `opportunity` in the `lead` lifecycle state. This plugin
-consumes only durable mail items; it never subscribes to raw `EMAIL_INBOUND`, owns no
-mailbox cursor, and cannot block later mail.
+**Partial: Part A built and running on the first real mailbox.** This is phase 5 of
+[opportunity-pipeline.md](./opportunity-pipeline.md); the `opportunity` entity it writes
+supports both organizations and individuals. Part A hardened email triage
+(`interfaces/email` + `@brains/email-workflows`), which reading its code (2026-12-10)
+showed would not hold up on a real mailbox. A1–A5 are merged (#1363, #1365, #1368,
+#1369, #1371, plus #1364 keeping prompts out of model-failure logs) and ship in the next
+release. The A6 trial passed: the first run left existing mail alone, and the model
+classified both a bulk newsletter and a large HTML message within its input budget.
+One finding for Part B: an invitation to interview for a community mapping project,
+for example, can be classified as `recruiting`, not `opportunity`. Lead intake that
+reads only `opportunity` would miss it, so phase 1 of Part B must settle which
+categories feed lead candidates. The production mailbox also passed a delivery test.
+Part B, the lead intake itself, starts once triage has run on real mail long enough to
+judge it. A lead is not a separate entity: it is an `opportunity` with status
+`watch` whose sources include mail items. The lead service consumes only durable mail
+items; it never answers raw `email:inbound`, owns no mailbox cursor, and cannot block
+later mail.
 
 ## Goal
 
-Turn qualifying derived mail items into lead-state opportunities that consolidate
-multiple emails about the same deal, remain correctable by an operator, and graduate
-into scored, prioritized states by a confirmation-gated transition on the same record —
-never by copying into a second entity.
+Turn qualifying derived mail items into `watch` opportunities that consolidate
+multiple emails about the same opportunity, remain correctable by an operator, and move
+on through the pipeline by confirmation-gated status changes on the same record — never
+by copying into a second entity.
 
 ## What exists today (fact-check)
 
 - No lead-management service and no `lead` entity exist; none will be added.
 - Email triage persists safe derived `mail-item` records before acknowledging inbound
-  mail, and ships its own operator surfaces (worktree, Phases 0–2A).
-- The `opportunity` entity is in flight on `feat/opportunity-priority-engine` and needs
-  the single-entity rework described in
-  [bd-priority-engine.md](./bd-priority-engine.md): a shared `entities/opportunity`
-  package, a `lead` state, and typed `sources`.
+  mail, and ships its own operator surfaces in `@brains/email-workflows` on main.
+  The `unified-inbox` test app exercises the flow against a dedicated test mailbox.
+- Triage reads the mailbox strictly in order and moves its cursor only past an
+  acknowledged email (`interfaces/email/src/inbound-email.ts`). Today that costs:
+  - **A failing email holds back every later one.** A classification that fails (the
+    model call, its schema, or the copy check) is retried once per poll, three times,
+    before the unclassified fallback is stored, and later mail waits throughout.
+  - **Some failures stop intake for good,** with only a warning in the log: IMAP
+    configured without `email-workflows` (the request finds no owner and returns
+    `unavailable`), a source locator that cannot be recorded, or an item that cannot be
+    stored.
+  - **The classification call has no time limit,** so one hung model call freezes the
+    mailbox.
+  - **Health reports "healthy" whenever IMAP is connected** (`email-interface.ts`),
+    however long mail has been stuck.
+- **A first run reads the whole mailbox history.** With no cursor, intake starts at
+  UID 1, so every old email costs a model call and becomes an item.
+- **The copy check refuses ordinary summaries** (`lib/source-safety.ts`). It refuses any
+  generated field equal to a header value, and any output containing a body fragment of
+  eight or more characters; an HTML body splits into short fragments at every tag. A
+  summary naming the organization, a place or a date is refused, and so is an
+  `organization` equal to the sender's display name — which the item already stores
+  as its `senderLabel`. After three refusals the mail is stored as "Unclassified email",
+  priority high, needs reply.
+- **Newsletters reach the Inbox.** The deterministic filter (`lib/bulk-filter.ts`) needs
+  both `List-Unsubscribe` and `Precedence: bulk|list|junk`, and the classifier is told
+  to discard only spam.
+- **What goes to the model is unbounded:** the full text and the full HTML.
+- The `opportunity` entity is built and running (A58, Pilot).
 - Entity plugins own schemas/adapters but no CRUD tools. Service plugins own background
   jobs, orchestration, narrow tools, and Studio workspaces.
 - `context.ai.generateObject(prompt, schema)` supports bounded structured decisions.
 
 ## Core decisions
 
-1. **One entity, two services.** `entities/opportunity` (`@brains/opportunity`) owns
-   the durable entity. `plugins/lead-management` (`@brains/lead-management`) owns
-   intake, semantic consolidation, and correction of `lead`-state items.
-   `@brains/business-development` owns scoring, ranking, and attention over committed
-   states. The two services never reference each other; both depend only on the entity
-   package.
-2. **A lead is an opportunity in `state=lead`.** There is no promotion copy, no
-   `opportunityId` back-pointer, and no second record: qualification is a state
-   transition on the same entity, and its sources and history remain attached for the
-   deal's whole life. The qualitative `fit` field is dropped — the lifecycle stage and
-   the eventual scores carry that meaning.
+1. **One entity, one intake service.** `entities/opportunity` (`@brains/opportunity`)
+   owns the durable entity and the pipeline views. `plugins/lead-management`
+   (`@brains/lead-management`) owns email intake, semantic consolidation, and
+   correction. It depends only on the entity package.
+2. **A lead is an opportunity in `status=watch`.** There is no promotion copy, no
+   back-pointer, and no second record: moving on is a status change on the same entity,
+   and its sources and history stay attached for the opportunity's whole life.
+   `applicant` comes from the brain's configured default.
 3. **Only configured mail categories are candidates.** Defaults are `opportunity` and
    `recruiting`; operators may narrow or extend the list in `brain.yaml`. Other mail
    remains useful in Email Triage and can be routed manually without changing the
    generic triage contract.
 4. **Processing starts from durable state.** New qualifying mail items enqueue
-   persistent lead-processing jobs. Startup reconciliation can backfill qualifying
-   items not referenced by any opportunity. Job retries never affect the mailbox
-   cursor.
+   persistent processing jobs. Startup reconciliation can backfill qualifying items not
+   referenced by any opportunity. Job retries never affect the mailbox cursor.
 5. **Many sources consolidate into one record; email is only the automatic one.** The
-   entity keeps an ordered list of typed source references (`{ entityType, entityId }`).
-   The schema does not know about email; this service enforces as policy that
-   automatically attached sources are `mail-item` entities. Operators may create a
-   lead-state opportunity manually — in chat, through the ordinary
-   `system_create`/`system_generate` tools — with an empty source list; no bespoke
-   creation tool is added. The record never copies a mail body, exact subject, address,
-   header, or message identifier.
+   entity keeps an ordered list of source entry addresses (`mail-item/<id>`, or
+   `@brain/type/id` for another brain). The schema does not know about email; this
+   service enforces as policy that automatically attached sources are `mail-item`
+   addresses. The record never copies a
+   mail body, exact subject, address, header, or message identifier.
 6. **AI resolves semantic continuity.** Deterministic thread/sender/person/domain facts
    build a bounded candidate set. One structured call per qualifying mail item sees
    only the new derived mail item and candidate summaries, then returns either `create`
-   or `attach` plus the updated derived projection. Same sender is not enough by
-   itself; when uncertain, create separately. Manually created source-less leads enter
-   the candidate set through person/organization matches, so an expected email attaches
-   to the record the operator already opened.
+   or `attach` plus the updated derived fields. Same sender is not enough by itself;
+   when uncertain, create separately. Manually created records enter the candidate set
+   through organization matches, so an expected email attaches to the record the
+   operator already opened.
 7. **Model-selected IDs are constrained.** An `attach` target must be one of the
    supplied candidate IDs. Unknown IDs, invalid output, and failed generation reject
    the job and retry; the model cannot address arbitrary entities.
 8. **Matching indexes are operational, not content.** Rebuildable thread/sender lookup
    maps may live in scoped runtime state and are reconstructed from durable mail items
    and opportunities. Hashes do not inflate frontmatter.
-9. **The lifecycle stage gates write authority.** While `state=lead`, AI may update the
-   derived narrative fields: title, intent, requested outcomes, value context, timing,
-   constraints, `needsReply`, and the summary body. Once the record leaves `lead`, AI
-   writes shrink to append-only facts — new sources, `needsReply`, `lastActivityAt` —
-   and the narrative belongs to the humans working the deal. In every state, AI never
-   writes `state`, scores, owner, or deadline.
-10. **Attach candidacy follows state.** `lead`, `active`, `staged`, and `warm` records
-    are attach candidates — new mail on a worked deal lands on the deal. `closed`
-    records are excluded: the operator said stop, so later qualifying mail creates a
-    fresh lead and everything else stays visible in Email Triage without resurrecting
-    the closed record.
+9. **The status gates write authority.** While `status=watch`, this service may update
+   `title`, `kind`, `organization`, `url`, `amount`, `deadline`, `decisionBy`, and the
+   body. Once the record leaves `watch`, its writes shrink to appending sources. In
+   every status it never writes `status`, `applicant`, `passedReason`, `submittedAt`, or
+   `nextStep`.
+10. **Attach candidacy follows status.** `watch`, `in`, `drafting`, and `submitted`
+    records are attach candidates — new mail on a live opportunity lands on it. `won`,
+    `lost`, and `passed` records are excluded; later qualifying mail creates a fresh
+    `watch` record whose sources include the earlier opportunity, so the history is one
+    link away without reopening a decided record.
 11. **Consolidation is reversible.** Admin actions can merge records, split selected
-    sources into a new lead, or reassign a source. Each operation validates source IDs,
-    prevents duplicate membership, regenerates affected derived summaries, and is
-    confirmation-gated outside the Studio typed workflow. Merge into a committed record
-    keeps that record's state and scores.
-12. **Qualification replaces promotion.** Graduating a lead is the confirmation-gated
-    transition `lead → active|staged|warm` using business-development's scoring
-    confirmation (AI-suggested scores, human accepts or edits — the same card as manual
-    capture). Ignoring a lead sets `state=closed`. Both are operator decisions; neither
-    is ever taken by this service's model calls.
-13. **The operator surface is a Leads Studio workspace.** It shows `state=lead` records
-    with type/reply filters, detail with source-item links, and merge/split/reassign.
-    A compact dashboard card links to it. One narrow `lead_list` tool adds combined
-    filters; ordinary operations stay on the shared system tools. Committed states
-    belong to business-development's stack and focus surfaces.
+    sources into a new record, or reassign a source. Each operation validates source
+    IDs, prevents duplicate membership, regenerates affected summaries, and is
+    confirmation-gated outside the Studio typed workflow. Merging into a record past
+    `watch` keeps that record's status.
+12. **Qualification is a status change.** Pursuing is `watch → in`; declining is
+    `watch → passed` with a reason. Both are operator decisions through the entity's
+    confirmation; neither is ever taken by this service's model calls.
+13. **The operator surface is the opportunity agenda.** Mail-sourced `watch` records
+    land in its Decide section, a row naming the mail it came from (or how many, once
+    several attach); this service adds the merge, split, and reassign actions to the
+    open record and its Move dialog. No separate lead tool or workspace.
 14. **No duplicate attention item.** Email Triage's mail item remains the unified-inbox
-    source. Lead management does not register the same arrival again; it supplies the
-    business view.
+    source. Lead management does not register the same arrival again.
 15. **No automatic push or external action.** Creating and consolidating restricted
-    lead-state records is internal and automatic. Reply sending and qualification
-    remain explicit, separately permissioned workflows.
+    `watch` records is internal and automatic. Reply sending and status changes remain
+    explicit, separately permissioned workflows.
 
 ## Entity
 
-The `opportunity` schema — including the `lead` state, typed `sources`, the derived
-narrative fields this service writes, and the stage-gated refinements — is owned by
-[bd-priority-engine.md](./bd-priority-engine.md). This plan adds no fields; it is a
+The `opportunity` schema is owned by
+[opportunity-pipeline.md](./opportunity-pipeline.md). This plan adds no fields; it is a
 consumer with a defined write set (decision 9).
 
 ## Configuration
 
 ```yaml
-add: [email-workflows, lead-management]
+add: [email-workflows, opportunity, lead-management]
 
 plugins:
   lead-management:
@@ -133,61 +155,110 @@ capability enters the canonical catalog but no fixed bundle and no generated ins
 ## Phased delivery (thin vertical slices, strict TDD)
 
 A phase starts with its behavior matrix committed as failing tests. Implementation does
-not begin until those tests are red for the intended reason. Every phase is gated on
-the reworked `entities/opportunity` package landing first.
+not begin until those tests are red for the intended reason. One PR per phase.
+
+### Part A — Email triage holds up on a real mailbox
+
+The fixes live where the behavior does: `interfaces/email` and
+`@brains/email-workflows`. The rule they keep: an email moves the cursor only once
+something durable stands for it, so no mail is lost.
+
+- **Phase A1 — One email never holds back the rest.** The triage request always
+  resolves in bounded time: the classification call gets a time limit, its retries run
+  inside the request with a short backoff, and when they are spent the unclassified
+  fallback is stored and the email acknowledged. Only a storage failure (the item or
+  the source locator cannot be written) holds intake, because then nothing durable
+  stands for the email. The email interface refuses to start with IMAP configured and
+  no owner for `email:inbound`. Health reports the age of the oldest email intake has
+  not got past, and turns unhealthy past a threshold. _Tests first:_ a failing
+  classification does not delay the next email; a hung model call times out and falls
+  back; a storage failure holds intake and health turns unhealthy; IMAP without
+  `email-workflows` fails at start; no mail content in any log.
+- **Phase A2 — A first run starts from now.** With no cursor, intake starts at the
+  mailbox's next UID. An optional `backfillDays` reads that many days back (IMAP
+  `SEARCH SINCE`). _Tests first:_ first run on a full mailbox triages nothing old;
+  `backfillDays` triages exactly that window; a new UIDVALIDITY follows the same rule.
+- **Phase A3 — The copy check stops copying, not naming.** It refuses runs of eight or
+  more consecutive words from the body and exact addresses, message ids and headers.
+  Names, places, dates and amounts pass, and so does an `organization` equal to the
+  sender's display name. Body fragments are taken from the text after stripping tags,
+  not split at every tag. _Tests first:_ the realistic cases from the review (summary
+  naming the organization, city and date of an HTML invitation) pass; a copied sentence
+  and an exact address still fail.
+- **Phase A4 — Bulk mail is recognized.** `List-Unsubscribe`, `List-Id` or
+  `Precedence: bulk|list|junk` mark mail as bulk. Bulk mail is kept, not discarded:
+  it is classified like any mail (on Phase A5's bounded input), stored with priority
+  `low` and no reply needed, marked bulk, and left out of the default Inbox view. Calls
+  and open rounds often arrive by newsletter, and lead intake (Part B) must see them.
+  _Tests first:_ a Substack-style message (List-Unsubscribe, no Precedence) is bulk; a
+  personal reply with no list headers is not; a bulk item is low priority, needs no
+  reply and is absent from the default Inbox view; a bulk item classified as
+  `opportunity` is still a lead candidate.
+- **Phase A5 — Bounded input to the model.** The prompt carries the text part, or the
+  HTML converted to text when there is none, cut to a fixed size and marked cut.
+  _Tests first:_ a 2 MB HTML newsletter yields a bounded prompt; the cut is stated;
+  classification still runs.
+- **Phase A6 — Live trial.** The `unified-inbox` test app against a test mailbox with
+  a realistic set (an opportunity, a recruiter, a newsletter, a reply in a thread, an
+  oversized marketing mail), then the first brain on its real mailbox.
+
+### Part B — Lead intake
+
+Starts when a brain runs Part A's triage on its real mailbox.
 
 - **Phase 0 — Service skeleton + membership helpers.** Add `@brains/lead-management`
   with candidate-category config, stable source-membership helpers, and catalog entry.
   _Tests first:_ category gate defaults and overrides; membership helpers reject
   duplicate and non-`mail-item` automatic sources; capability activation requires the
   entity package.
-- **Phase 1 — Durable qualification jobs.** Observe qualifying created mail items,
-  enqueue persistent processing, reconcile historical unreferenced candidates, and
-  guarantee idempotent membership. _Tests first:_ non-candidates enqueue nothing;
-  replay creates no duplicate job effect; restart reconciliation backfills once;
-  processing failure cannot affect inbound acknowledgement.
+- **Phase 1 — Durable intake jobs.** Observe qualifying created mail items, enqueue
+  persistent processing, reconcile historical unreferenced candidates, and guarantee
+  idempotent membership. _Tests first:_ non-candidates enqueue nothing; replay creates
+  no duplicate job effect; restart reconciliation backfills once; processing failure
+  cannot affect inbound acknowledgement.
 - **Phase 2 — Candidate resolution + consolidation.** Build bounded candidates and use
-  an injected structured resolver to create or attach. Update only stage-permitted
+  an injected structured resolver to create or attach. Update only status-permitted
   fields and append membership atomically from the service's perspective. _Tests
-  first:_ same deal with a new subject attaches; same sender with unrelated work
+  first:_ same opportunity with a new subject attaches; same sender with unrelated work
   creates; multiple contacts at one organization may attach; common/public domains do
-  not force a merge; a manually created source-less lead is a candidate via
-  person/organization and receives the expected mail; an `active|staged|warm` record
-  attaches new thread mail without narrative rewrites; a `closed` record never enters
-  the candidate set; unknown model-selected IDs reject; uncertain output creates
-  separately; model failure retries; `state`, scores, owner, and deadline survive every
-  service write; source content never enters persistence or logs.
-- **Phase 3 — Operator surfaces and correction.** Add `lead_list`, the admin-only Leads
-  Studio workspace, compact dashboard link/counts, and typed merge/split/reassignment.
-  _Tests first:_ combined filters and empty states; permissions; workspace lifecycle;
-  confirmation boundaries; merge source union and committed-state preservation;
-  split/reassign membership consistency; affected summaries regenerate; no raw mailbox
-  data appears in responses.
-- **Phase 4 — Qualification transition.** Confirmation-gated `lead → active|staged|warm`
-  through business-development's scoring confirmation, and `lead → closed` for ignore.
-  _Tests first:_ transition requires confirmed scores; ignore closes without scores;
-  duplicate qualification is idempotent; failed scoring confirmation leaves the record
-  in `lead`; sources and history survive the transition.
+  not force a merge; a manually created record is a candidate via organization and
+  receives the expected mail; an `in|drafting|submitted` record attaches new mail
+  without field rewrites; `won|lost|passed` records never enter the candidate set and
+  are linked from the fresh record; unknown model-selected IDs reject; uncertain output
+  creates separately; model failure retries; `status`, `applicant`, `passedReason`,
+  `submittedAt`, and `nextStep` survive every service write; source content never
+  enters persistence or logs.
+- **Phase 3 — Correction.** Typed merge/split/reassign on the opportunity agenda.
+  _Tests first:_ permissions; confirmation boundaries; merge source union and status
+  preservation; split/reassign membership consistency; affected summaries regenerate;
+  no raw mailbox data appears in responses.
+
+## Open questions
+
+1. **Which brain runs triage first (A6),** on which mailbox? Decided after A1–A5 are
+   built and the test mailbox trial passes; nothing before it depends on the answer.
+
+Decided 2026-12-10: bulk mail is kept as low-priority items out of the default Inbox
+view (A4), not discarded. A per-sender "always discard" setting waits until a mailbox
+shows the volume that needs it.
 
 ## Out of scope
 
-- Raw email intake, classification, acknowledgement, and mail-item UX —
+- Mail-item UX beyond Part A's fixes —
   [`@brains/email-workflows`](../../plugins/email-workflows/README.md).
-- Reply drafting and delivery — [`@brains/email-workflows`](../../plugins/email-workflows/README.md).
-- Scoring rubric, ranking, focus, and heartbeat —
-  [bd-priority-engine.md](./bd-priority-engine.md).
+- Reply drafting and delivery —
+  [`@brains/email-workflows`](../../plugins/email-workflows/README.md).
+- Pipeline views, status confirmation, and sweep intake —
+  [opportunity-pipeline.md](./opportunity-pipeline.md).
 - Treating every sender/domain match as one record.
-- Automatic non-email intake until a second concrete source exists; the typed `sources`
-  shape already accommodates one without schema migration, and manual creation is in
-  scope now.
 
 ## Related plans
 
-- [`@brains/email-workflows`](../../plugins/email-workflows/README.md) — shipped; required
-  durable source records.
-- [bd-priority-engine.md](./bd-priority-engine.md) — owns the shared `opportunity`
-  entity and the committed-state surfaces.
-- [`@brains/unified-inbox`](../../plugins/unified-inbox/README.md) — attention remains on open mail items to avoid
-  duplicate entries.
-- [`@brains/email-workflows`](../../plugins/email-workflows/README.md) — owns the
-  per-mail-item draft and confirmed send workflow; lead context remains optional.
+- [`@brains/email-workflows`](../../plugins/email-workflows/README.md) — shipped,
+  hardened in Part A; required durable source records.
+- [email-reply-drafts.md](./email-reply-drafts.md) — replies as drafts in the mailbox;
+  not needed for lead intake.
+- [opportunity-pipeline.md](./opportunity-pipeline.md) — owns the `opportunity` entity,
+  its views, and the status lifecycle.
+- [`@brains/unified-inbox`](../../plugins/unified-inbox/README.md) — attention remains
+  on open mail items to avoid duplicate entries.

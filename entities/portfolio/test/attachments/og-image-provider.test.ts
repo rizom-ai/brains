@@ -1,35 +1,35 @@
 import { beforeEach, describe, expect, it, mock } from "bun:test";
 import { createPluginHarness } from "@brains/plugins/test";
-import { PortfolioPlugin } from "../../src/plugin";
-import { createProjectOgImageProvider } from "../../src/attachments/og-image-provider";
-import type { Project } from "../../src/schemas/project";
+import { createCaseStudyOgImageProvider } from "../../src/attachments/og-image-provider";
+import type { CaseStudy } from "../../src/schemas/case-study";
+import {
+  portfolioPlugin,
+  type PortfolioEntityPlugin,
+} from "../portfolio-plugin";
 
-const sampleProject: Project = {
+const sampleCaseStudy: CaseStudy = {
   id: "project-1",
-  entityType: "project",
+  entityType: "case-study",
   visibility: "public",
   contentHash: "project-hash",
   created: "2024-01-01T00:00:00Z",
   updated: "2024-01-01T00:00:00Z",
-  content: `---
-title: Civic Signals
-slug: civic-signals
-status: published
-publishedAt: 2024-02-01T00:00:00.000Z
-description: A civic data project for surfacing slow infrastructure signals.
-year: 2024
-url: https://example.com/projects/civic-signals
----
-## Context
+  // As a declared project reads back: its sections, its frontmatter its
+  // metadata.
+  content: `## Context
 
 City teams needed a shared view of maintenance patterns.
 `,
   metadata: {
     title: "Civic Signals",
     slug: "civic-signals",
+    authoredSlug: true,
     status: "published",
     publishedAt: "2024-02-01T00:00:00.000Z",
+    description:
+      "A civic data project for surfacing slow infrastructure signals.",
     year: 2024,
+    url: "https://example.com/projects/civic-signals",
   },
 };
 
@@ -39,28 +39,30 @@ describe("Project OG image attachment provider", () => {
   beforeEach(() => {});
 
   it("registers a project OG image attachment provider", async () => {
-    const harness = createPluginHarness<PortfolioPlugin>();
-    await harness.installPlugin(new PortfolioPlugin());
+    const harness = createPluginHarness<PortfolioEntityPlugin>();
+    await harness.installPlugin(portfolioPlugin());
 
     const context = harness.getEntityContext("test");
-    expect(context.attachments.hasProvider("project", "og-image")).toBe(true);
+    expect(context.attachments.hasProvider("case-study", "og-image")).toBe(
+      true,
+    );
     expect(context.views.hasRenderer("portfolio:og-image", "image")).toBe(true);
   });
 
   it("resolves a project into a PNG OG image attachment", async () => {
     const screenshotPng = mock(async (url: string, viewport) => {
-      expect(url).toContain("/_media/og/project/project-1/");
+      expect(url).toContain("/_media/og/case-study/project-1/");
       expect(viewport).toEqual({ width: 1200, height: 630 });
       const html = await (await fetch(url)).text();
       expect(html).toContain("Civic Signals");
       expect(html).toContain("slow infrastructure signals");
       return TINY_PNG;
     });
-    const harness = createPluginHarness<PortfolioPlugin>();
-    await harness.installPlugin(new PortfolioPlugin());
-    await harness.getEntityService().createEntity({ entity: sampleProject });
+    const harness = createPluginHarness<PortfolioEntityPlugin>();
+    await harness.installPlugin(portfolioPlugin());
+    await harness.getEntityService().createEntity({ entity: sampleCaseStudy });
 
-    const provider = createProjectOgImageProvider(
+    const provider = createCaseStudyOgImageProvider(
       {
         entityService: harness.getEntityService(),
         themeCSS: "",
@@ -72,7 +74,7 @@ describe("Project OG image attachment provider", () => {
     );
 
     const attachment = await provider.resolve({
-      sourceEntityType: "project",
+      sourceEntityType: "case-study",
       sourceEntityId: "project-1",
       attachmentType: "og-image",
     });

@@ -1,8 +1,8 @@
 import {
   SerialQueue,
-  type BaseEntity,
   type ContentVisibility,
-} from "@brains/plugins";
+} from "@brains/sdk/internal/service-runtime";
+import type { BaseEntity } from "@brains/sdk/internal/entity-runtime";
 import { getErrorMessage } from "@brains/utils/error";
 import type { Logger } from "@brains/utils/logger";
 import type { GitReconciliationCheckpoint, IGitSync } from "../types";
@@ -14,6 +14,10 @@ import {
 } from "./durable-entity-export";
 
 import { EntityPlacementError } from "./entity-placement-error";
+import type {
+  PendingDelete,
+  PendingDeleteTarget,
+} from "./pending-delete-registry";
 
 const DEFAULT_RECONCILIATION_INTERVAL_MS = 5_000;
 const MAX_DRAIN_PASSES = 100;
@@ -28,18 +32,24 @@ export interface DurableEntityExportEntityService {
     entityType: string;
     id: string;
     visibilityScope?: ContentVisibility;
+    source?: true;
   }): Promise<BaseEntity | null>;
 }
 
 export interface DurableEntityExportDirectory {
-  suppressWatchPaths(paths: string[]): void;
-  isPendingDelete(entityType: string, entityId: string): boolean;
-  fileOps: {
-    getEntityConvergencePaths(entity: BaseEntity): string[];
-    writeEntity(entity: BaseEntity): Promise<void>;
-    getEntityDeletePaths(entityType: string, entityId: string): string[];
-    deleteEntityFiles(entityType: string, entityId: string): Promise<void>;
-  };
+  pendingDelete(
+    entityType: string,
+    entityId: string,
+  ): Promise<PendingDelete | undefined>;
+  completePendingDelete(
+    entityType: string,
+    entityId: string,
+    filePath: string,
+  ): Promise<void>;
+  /** Remove the files, and the recorded version, of an entity that is gone. */
+  removeEntityFiles(entityType: string, entityId: string): Promise<void>;
+  /** Write an entity's file, keeping an edit the file holds as a conflict. */
+  writeEntityFile(entity: BaseEntity): Promise<void>;
 }
 
 export interface DurableEntityExportDispatcherOptions {
@@ -108,10 +118,20 @@ export class DurableEntityExportDispatcher {
     );
   }
 
+  /** Only the serving role that reached ready owns a final export pass. */
+  async flushOnShutdown(): Promise<void> {
+    if (!this.started) return;
+    if (await this.entityService.hasPendingEntityExports()) {
+      await this.settleBeforeCleanup();
+    }
+  }
+
   /** Cleanup admission is synchronous with settlement and fails closed. */
   async settleBeforeCleanup(): Promise<void> {
     try {
-      await this.drain();
+      if (!(await this.drain())) {
+        throw new Error("Durable entity exports did not settle");
+      }
     } catch (error) {
       await this.recordFailure(error);
       this.wake();
@@ -124,7 +144,7 @@ export class DurableEntityExportDispatcher {
       signal?.throwIfAborted();
       if (!(await this.entityService.hasPendingEntityExports())) return;
       signal?.throwIfAborted();
-      await this.drain();
+      if (!(await this.drain())) this.wake();
     } catch (error) {
       if (signal?.aborted) return;
       await this.recordFailure(error);
@@ -134,30 +154,40 @@ export class DurableEntityExportDispatcher {
 
   private async attemptDrain(): Promise<void> {
     try {
-      await this.drain();
+      if (!(await this.drain())) this.wake();
     } catch (error) {
       await this.recordFailure(error);
       this.wake();
     }
   }
 
-  private async drain(): Promise<void> {
-    await this.queue.run(() => this.drainPass(MAX_DRAIN_PASSES));
+  /**
+   * True once nothing is pending. False when every pass made progress but
+   * writes kept arriving: a later drain continues, which is not a failure.
+   */
+  private async drain(): Promise<boolean> {
+    return this.queue.run(() => this.drainPass(MAX_DRAIN_PASSES));
   }
 
-  private async drainPass(remainingPasses: number): Promise<void> {
+  private async drainPass(remainingPasses: number): Promise<boolean> {
     const baseDeps = {
       listPendingEntityExports: (): ReturnType<
         DurableEntityExportDispatcherOptions["entityService"]["listPendingEntityExports"]
       > => this.entityService.listPendingEntityExports(),
-      // Exports materialize authored source, never preview-expanded content.
-      getEntity: this.entityService.getEntityRaw.bind(this.entityService),
+      // Exports read authored source, never preview-expanded content, and
+      // asset references rather than materialized bytes.
+      getEntity: (request: {
+        entityType: string;
+        id: string;
+        visibilityScope?: ContentVisibility;
+        source?: true;
+      }): Promise<BaseEntity | null> =>
+        this.entityService.getEntityRaw({
+          ...request,
+        }),
       writeEntity: async (entity: BaseEntity): Promise<void> => {
-        this.directorySync.suppressWatchPaths(
-          this.directorySync.fileOps.getEntityConvergencePaths(entity),
-        );
         try {
-          await this.directorySync.fileOps.writeEntity(entity);
+          await this.directorySync.writeEntityFile(entity);
         } catch (error) {
           if (error instanceof EntityPlacementError) {
             // Persist the standing issue before the helper acknowledges this
@@ -180,16 +210,19 @@ export class DurableEntityExportDispatcher {
         entityType: string,
         entityId: string,
       ): Promise<void> => {
-        this.directorySync.suppressWatchPaths(
-          this.directorySync.fileOps.getEntityDeletePaths(entityType, entityId),
-        );
-        await this.directorySync.fileOps.deleteEntityFiles(
-          entityType,
-          entityId,
-        );
+        await this.directorySync.removeEntityFiles(entityType, entityId);
       },
-      isPendingRemoteDelete: (entityType: string, entityId: string): boolean =>
-        this.directorySync.isPendingDelete(entityType, entityId),
+      pendingRemoteDelete: (
+        entityType: string,
+        entityId: string,
+      ): Promise<PendingDelete | undefined> =>
+        this.directorySync.pendingDelete(entityType, entityId),
+      completeRemoteDelete: (target: PendingDeleteTarget): Promise<void> =>
+        this.directorySync.completePendingDelete(
+          target.entityType,
+          target.entityId,
+          target.filePath,
+        ),
       acknowledgeEntityExports: async (
         request: Parameters<
           DurableEntityExportEntityService["acknowledgeEntityExports"]
@@ -225,15 +258,13 @@ export class DurableEntityExportDispatcher {
 
     if (!(await this.entityService.hasPendingEntityExports())) {
       await this.operationStatus?.clearIssues(["export", "git"]);
-      return;
+      return true;
     }
     if (result.processed === 0) {
       throw new Error("Durable entity exports could not make progress");
     }
-    if (remainingPasses <= 1) {
-      throw new Error("Durable entity exports did not settle");
-    }
-    await this.drainPass(remainingPasses - 1);
+    if (remainingPasses <= 1) return false;
+    return this.drainPass(remainingPasses - 1);
   }
 
   private async recordFailure(error: unknown): Promise<void> {

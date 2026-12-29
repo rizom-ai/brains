@@ -1,11 +1,14 @@
 import type {
+  GitConnectRefusal,
   GitLogEntry,
   GitReconciliationCheckpoint,
   GitReconciliationDelta,
   GitSyncStatus,
+  HistoryPurgeRequest,
+  HistoryPurgeResult,
   PullResult,
 } from "../../types";
-import { BrokerUnavailableError } from "./client";
+import { BrokerUnavailableError } from "./errors";
 import type { BrokerConnection } from "./client";
 import type { StatusMessage } from "./protocol";
 import { isMutatingOperation } from "./operations";
@@ -146,25 +149,6 @@ export class BrokerGitSync {
     }
   }
 
-  /**
-   * What the owner currently holds, for a health check to report on.
-   *
-   * Asked through this client rather than a fresh connection of its own,
-   * so the answer describes the owner this role is actually working
-   * through — and so nothing else has to know where the socket is.
-   */
-  async activity(): Promise<{
-    activeRequestIds: string[];
-    oldestActiveProgressAt: number | null;
-  }> {
-    const connection = await this.#link();
-    const status = await connection.status();
-    return {
-      activeRequestIds: status.activeRequestIds,
-      oldestActiveProgressAt: status.oldestActiveProgressAt,
-    };
-  }
-
   /** Whether the owner is currently willing to change the checkout. */
   async admitsMutations(): Promise<boolean> {
     const connection = await this.#link();
@@ -186,7 +170,7 @@ export class BrokerGitSync {
     return this.#options.remoteUrl.length > 0;
   }
 
-  initialize(): Promise<void> {
+  initialize(): Promise<GitConnectRefusal | undefined> {
     return this.#run({ name: "initialize" });
   }
 
@@ -228,12 +212,30 @@ export class BrokerGitSync {
     );
   }
 
+  async acknowledgePullConflicts(ids: string[]): Promise<void> {
+    if (ids.length === 0) return;
+    await this.#run({ name: "acknowledge-pull-conflicts", ids });
+  }
+
   getReconciliationDelta(
     checkpoint?: GitReconciliationCheckpoint,
   ): Promise<GitReconciliationDelta> {
     return this.#run({
       name: "get-reconciliation-delta",
       ...(checkpoint === undefined ? {} : { checkpoint }),
+    });
+  }
+
+  purgeDeletedHistory(
+    request: HistoryPurgeRequest,
+  ): Promise<HistoryPurgeResult> {
+    return this.#run({
+      name: "purge-deleted-history",
+      directories: request.directories,
+      deletedBefore: request.deletedBefore,
+      ...(request.checkpoint === undefined
+        ? {}
+        : { checkpoint: request.checkpoint }),
     });
   }
 

@@ -5,12 +5,17 @@ import {
   type DashboardWidgetRegistration,
   type DashboardWidgetRenderer,
 } from "../base/dashboard-namespace";
-import type { AnyAccountSettingsDefinition } from "./account-settings-definition-contract";
+import type {
+  AccountSettingsReader,
+  AnyAccountSettingsDefinition,
+} from "./account-settings-definition-contract";
 import type { AccountSettingsRegistration } from "./account-settings-registry";
 import {
   callerVisibilityScope,
   createOperatorContext,
+  type OperatorRunAs,
 } from "./operator-context-runtime";
+import type { EntityReader } from "../entity/entity-definition-contract";
 import type { ContentVisibility } from "@brains/entity-service";
 import {
   getDashboardWidgetLoader,
@@ -24,9 +29,18 @@ import {
   type RuntimeDashboardDigest,
   type RuntimeDashboardOperatorView,
   type RuntimeDashboardWidgetData,
-  type RuntimeOperatorValidationIssue,
 } from "./operator-view-runtime";
+import {
+  callbackFailure,
+  parseOperatorData,
+  reportedFailure,
+  runtimeError,
+  validationDetail,
+  type OperatorRuntimeIdentity,
+} from "./operator-runtime-errors";
 import { meetsPermission } from "./contract-assertions";
+import { createEntityReader } from "../entity/entity-reader";
+import { viewerEntityReads } from "./viewer-entity-reads";
 import type { BasePluginContext } from "../base/context";
 import type { OperatorCaller } from "./operator-context-contract";
 
@@ -34,53 +48,9 @@ type DashboardDigestProviderResult = ReturnType<
   NonNullable<DashboardWidgetRegistration["digestProvider"]>
 >;
 
-interface RuntimeWidgetIdentity {
-  readonly publicServiceId: string;
-  readonly packageName: string;
-  readonly widgetId: string;
-}
-
-function runtimeError(
-  identity: RuntimeWidgetIdentity,
-  stage: string,
-  detail?: string,
-): Error {
-  return new Error(
-    `Service "${identity.publicServiceId}" package "${identity.packageName}" dashboard widget "${identity.widgetId}" ${stage}${detail ? `: ${detail}` : ""}`,
-  );
-}
-
-function validationDetail(
-  issues: readonly RuntimeOperatorValidationIssue[],
-): string {
-  return issues
-    .slice(0, 5)
-    .map((issue) => {
-      const path = issue.path.length > 0 ? issue.path.join(".") : "value";
-      return `${path}: ${issue.message}`;
-    })
-    .join("; ");
-}
-
-function parseWidgetData<TSchema extends z.ZodType<unknown, unknown>>(
-  schema: TSchema,
-  input: unknown,
-  identity: RuntimeWidgetIdentity,
-): z.output<TSchema> {
-  const parsed = schema.safeParse(input);
-  if (!parsed.success) {
-    throw runtimeError(
-      identity,
-      "returned invalid data; return a value matching its data schema",
-      validationDetail(parsed.error.issues),
-    );
-  }
-  return parsed.data;
-}
-
 function parseWidgetView(
   input: unknown,
-  identity: RuntimeWidgetIdentity,
+  identity: OperatorRuntimeIdentity,
 ): RuntimeDashboardOperatorView {
   const parsed = safeParseRuntimeDashboardOperatorView(input);
   if (!parsed.success) {
@@ -88,6 +58,7 @@ function parseWidgetView(
       identity,
       "returned an invalid view; use supported OperatorView blocks and safe links",
       validationDetail(parsed.issues),
+      { code: "invalid_response" },
     );
   }
   return parsed.data;
@@ -95,7 +66,7 @@ function parseWidgetView(
 
 function parseWidgetDigest(
   input: unknown,
-  identity: RuntimeWidgetIdentity,
+  identity: OperatorRuntimeIdentity,
 ): RuntimeDashboardDigest {
   const parsed = safeParseRuntimeDashboardDigest(input);
   if (!parsed.success) {
@@ -103,6 +74,7 @@ function parseWidgetDigest(
       identity,
       "returned an invalid digest; provide at most four bounded lines and a non-negative attention count",
       validationDetail(parsed.issues),
+      { code: "invalid_response" },
     );
   }
   return parsed.data;
@@ -135,12 +107,26 @@ export function createDeclarativeDashboardWidgetRegistration<
    * stays exactly the semantic envelope.
    */
   readonly includeSource?: boolean | undefined;
+  /** A service's own `entities`, which act as the current caller. */
+  readonly entities?: EntityReader | undefined;
+  /** A service's own account settings, read for the current caller. */
+  readonly accountSettings?:
+    AccountSettingsReader<NonNullable<TAccountSettings>> | undefined;
+  /** Runs the loader as its caller, in the declaring package's context. */
+  readonly runAs?: OperatorRunAs | undefined;
+  /**
+   * What a viewer nobody signed in reads with, in place of what the
+   * production site publishes: set only for a type marked
+   * `withUnpublishedDashboardReads`.
+   */
+  readonly anonymousEntities?: EntityReader | undefined;
 }): DashboardWidgetRegistration {
   const definition = input.binding.definition;
-  const identity: RuntimeWidgetIdentity = {
+  const identity: OperatorRuntimeIdentity = {
     publicServiceId: input.publicServiceId,
     packageName: input.packageName,
-    widgetId: definition.id,
+    surface: "dashboard widget",
+    id: definition.id,
   };
   const load = getDashboardWidgetLoader(input.binding);
 
@@ -153,74 +139,13 @@ export function createDeclarativeDashboardWidgetRegistration<
     section: definition.placement,
     priority: definition.priority ?? 50,
     visibility: definition.permission,
-    async dataProvider(
-      provider,
-    ): Promise<RuntimeDashboardWidgetData & { readonly source?: unknown }> {
-      const runtimeProvider: DashboardWidgetProviderContext = {
-        ...provider,
-        signal: AbortSignal.any([provider.signal, input.runtimeSignal]),
-      };
-      const granted = runtimeProvider.caller?.permission ?? "public";
-      if (!meetsPermission(granted, definition.permission)) {
-        throw runtimeError(
-          identity,
-          "was requested below its minimum permission",
-        );
-      }
-      const runtimeContext = await createOperatorContext({
-        config: input.config,
-        state: input.state,
-        ...(input.accountSettingsRegistration
-          ? { accountSettingsRegistration: input.accountSettingsRegistration }
-          : {}),
-        provider: runtimeProvider,
-        context: input.context,
-      });
-      runtimeProvider.signal.throwIfAborted();
-
-      let rawData: unknown;
-      try {
-        rawData = await load(runtimeContext);
-      } catch (error) {
-        if (runtimeProvider.signal.aborted) {
-          throw runtimeProvider.signal.reason ?? error;
-        }
-        throw runtimeError(identity, "data loader failed");
-      }
-      runtimeProvider.signal.throwIfAborted();
-      const data = parseWidgetData(definition.data, rawData, identity);
-
-      let rawView: unknown;
-      try {
-        rawView = definition.view({ data });
-      } catch (error) {
-        if (runtimeProvider.signal.aborted) {
-          throw runtimeProvider.signal.reason ?? error;
-        }
-        throw runtimeError(identity, "view derivation failed");
-      }
-      const view = parseWidgetView(rawView, identity);
-
-      let digest: RuntimeDashboardDigest | undefined;
-      if (definition.digest) {
-        let rawDigest: unknown;
-        try {
-          rawDigest = definition.digest({ data });
-        } catch (error) {
-          if (runtimeProvider.signal.aborted) {
-            throw runtimeProvider.signal.reason ?? error;
-          }
-          throw runtimeError(identity, "digest derivation failed");
-        }
-        digest = parseWidgetDigest(rawDigest, identity);
-      }
-
-      return Object.freeze({
-        view,
-        ...(digest ? { digest } : {}),
-        ...(input.includeSource ? { source: data } : {}),
-      });
-    },
+    dataProvider: (provider) =>
+      input.runAs
+        ? input.runAs(
+            { caller: provider.caller, interfaceType: "dashboard" },
+            () => reported(provider, () => provideData(provider)),
+          )
+        : reported(provider, () => provideData(provider)),
     digestProvider(data): DashboardDigestProviderResult {
       const parsed = safeParseRuntimeDashboardWidgetData(data);
       if (!parsed.success) return {};
@@ -239,6 +164,98 @@ export function createDeclarativeDashboardWidgetRegistration<
       };
     },
   };
+
+  function reported<T>(
+    provider: DashboardWidgetProviderContext,
+    run: () => Promise<T>,
+  ): Promise<T> {
+    return reportedFailure(
+      input.context.logger,
+      [provider.signal, input.runtimeSignal],
+      run,
+    );
+  }
+
+  async function provideData(
+    provider: DashboardWidgetProviderContext,
+  ): Promise<RuntimeDashboardWidgetData & { readonly source?: unknown }> {
+    const runtimeProvider: DashboardWidgetProviderContext = {
+      ...provider,
+      signal: AbortSignal.any([provider.signal, input.runtimeSignal]),
+    };
+    const granted = runtimeProvider.caller?.permission ?? "public";
+    if (!meetsPermission(granted, definition.permission)) {
+      throw runtimeError(
+        identity,
+        "was requested below its minimum permission",
+        undefined,
+        { code: "permission_denied" },
+      );
+    }
+    const runtimeContext = await createOperatorContext({
+      config: input.config,
+      state: input.state,
+      ...(input.accountSettingsRegistration
+        ? { accountSettingsRegistration: input.accountSettingsRegistration }
+        : {}),
+      provider: runtimeProvider,
+      context: input.context,
+      // A viewer nobody signed in reads what the production site publishes,
+      // whatever reader the widget's package brings.
+      entities: runtimeProvider.caller
+        ? input.entities
+        : (input.anonymousEntities ??
+          createEntityReader(
+            viewerEntityReads(input.context.entityService, null),
+            "public",
+          )),
+      accountSettings: input.accountSettings,
+    });
+    runtimeProvider.signal.throwIfAborted();
+
+    let rawData: unknown;
+    try {
+      rawData = await load(runtimeContext);
+    } catch (error) {
+      if (runtimeProvider.signal.aborted) {
+        throw runtimeProvider.signal.reason ?? error;
+      }
+      throw callbackFailure(identity, "data loader failed", error);
+    }
+    runtimeProvider.signal.throwIfAborted();
+    const data = parseOperatorData(definition.data, rawData, identity);
+
+    let rawView: unknown;
+    try {
+      rawView = definition.view({ data });
+    } catch (error) {
+      if (runtimeProvider.signal.aborted) {
+        throw runtimeProvider.signal.reason ?? error;
+      }
+      throw callbackFailure(identity, "view derivation failed", error);
+    }
+    const view = parseWidgetView(rawView, identity);
+
+    let digest: RuntimeDashboardDigest | undefined;
+    if (definition.digest) {
+      let rawDigest: unknown;
+      try {
+        rawDigest = definition.digest({ data });
+      } catch (error) {
+        if (runtimeProvider.signal.aborted) {
+          throw runtimeProvider.signal.reason ?? error;
+        }
+        throw callbackFailure(identity, "digest derivation failed", error);
+      }
+      digest = parseWidgetDigest(rawDigest, identity);
+    }
+
+    return Object.freeze({
+      view,
+      ...(digest ? { digest } : {}),
+      ...(input.includeSource ? { source: data } : {}),
+    });
+  }
 }
 
 const builtInBindingContext = Object.freeze({

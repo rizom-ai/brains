@@ -6,7 +6,7 @@ import {
 import { ensureArray } from "@brains/utils/array";
 import { type Logger } from "@brains/utils/logger";
 import type { BrainDefinition, BrainEnvironment } from "./brain-definition";
-import type { BrainDefinition as DeclarativeBrainDefinition } from "./contracts/brain-definition";
+import type { BrainDefinition as DeclarativeBrainDefinition } from "@brains/sdk";
 import {
   isDeclarativeBrainDefinition,
   normalizeDeclarativeBrainDefinition,
@@ -14,15 +14,21 @@ import {
 import type { AppConfig, AppConfigInput, DeploymentConfigInput } from "./types";
 import {
   getPluginConfigOverrides,
+  type BrainYaml,
   type InstanceOverrides,
 } from "./instance-overrides";
+import {
+  permissionEntityTypes,
+  warnUnknownFields,
+  warnUnusedSelections,
+} from "./brain-yaml-report";
 import type { SitePackage } from "./site-package";
 import { resolveAIConfig } from "./ai-config";
+import { resolveHostDefaults } from "./host-defaults";
 import { defineConfig } from "./config";
 import { logLevelSchema } from "./types";
 import {
   hasActiveCapability,
-  hasActiveInterface,
   isActive,
   resolveBrainSelection,
   type PluginOverrides,
@@ -54,50 +60,25 @@ export { isScopedPackageRef };
  * @param definition - The brain model (what the brain IS)
  * @param env - The deployment environment (secrets)
  * @param overrides - Instance overrides from brain.yaml (optional)
+ * @param logger - Where to say what is skipped or ignored (optional)
+ * @param written - brain.yaml as its author wrote it, when `overrides` holds
+ *   more than that; what it gets wrong is named, never what was added
  * @returns A fully resolved AppConfig ready for handleCLI() or App.create()
  */
 
 function applyPluginDefaults(
   pluginOverrides: PluginOverrides,
   options: {
-    webserverEnabled: boolean;
-    siteBuilderEnabled: boolean;
-    port: number | undefined;
+    mcpTransport: "http" | "stdio";
     site: SitePackage | undefined;
     theme: string | undefined;
     anchor: NonNullable<BrainDefinition["anchor"]>;
-    accountSettingsEncryptionKey: string | undefined;
   },
 ): void {
-  const {
-    webserverEnabled,
-    siteBuilderEnabled,
-    port,
-    site,
-    theme,
-    anchor,
-    accountSettingsEncryptionKey,
-  } = options;
-
-  if (webserverEnabled) {
-    const webserverExplicit = pluginOverrides["webserver"] ?? {};
-    const webserverDefaults: Record<string, unknown> = {
-      enablePreview: siteBuilderEnabled,
-      // brain.yaml's top-level port is the production server port.
-      ...(port !== undefined && { productionPort: port }),
-    };
-
-    pluginOverrides["webserver"] = deepMerge(
-      webserverDefaults,
-      webserverExplicit,
-    );
-  }
+  const { mcpTransport, site, theme, anchor } = options;
 
   const mcpExplicit = pluginOverrides["mcp"] ?? {};
-  pluginOverrides["mcp"] = deepMerge(
-    { transport: webserverEnabled ? "http" : "stdio" },
-    mcpExplicit,
-  );
+  pluginOverrides["mcp"] = deepMerge({ transport: mcpTransport }, mcpExplicit);
 
   if (site || theme !== undefined) {
     const siteBuilderExplicit = pluginOverrides["site-builder"] ?? {};
@@ -107,6 +88,8 @@ function applyPluginDefaults(
         routes: site.routes,
         layouts: site.layouts,
         ...(site.headScripts && { headScripts: site.headScripts }),
+        ...(site.languages && { languages: site.languages }),
+        ...(site.layoutCopy && { layoutCopy: site.layoutCopy }),
       }),
       ...(site?.staticAssets && { staticAssets: site.staticAssets }),
     };
@@ -121,17 +104,7 @@ function applyPluginDefaults(
   pluginOverrides["auth-service"] = {
     ...authServiceExplicit,
     anchor,
-    ...(accountSettingsEncryptionKey ? { accountSettingsEncryptionKey } : {}),
   };
-
-  if (theme !== undefined) {
-    const dashboardDefaults: Record<string, unknown> = { themeCSS: theme };
-    const dashboardExplicit = pluginOverrides["dashboard"] ?? {};
-    pluginOverrides["dashboard"] = deepMerge(
-      dashboardDefaults,
-      dashboardExplicit,
-    );
-  }
 }
 
 function instantiateCapabilities(
@@ -183,7 +156,7 @@ function instantiateInterfaces(
 ): Plugin[] {
   const interfaces: Plugin[] = [];
 
-  for (const [id, ctor, envMapper] of definition.interfaces) {
+  for (const [id, factory, envMapper] of definition.interfaces) {
     if (!isActive(selection.activeIds, id)) continue;
 
     const baseConfig = envMapper(env);
@@ -196,7 +169,7 @@ function instantiateInterfaces(
     const override = pluginOverrides[id];
     const merged = override ? deepMerge(withBundle, override) : withBundle;
     try {
-      interfaces.push(new ctor(merged));
+      interfaces.push(...ensureArray(factory(merged)));
     } catch (error) {
       // Unset required values mean the brain does not configure this plugin;
       // an unknown or mistyped key is a broken brain.yaml and stops the start.
@@ -236,6 +209,7 @@ function buildDeployment(
   if (overrides?.domain) {
     deployment.domain = overrides.domain;
   }
+  // brain.yaml's top-level port is the port the HTTP host listens on.
   if (overrides?.port) {
     deployment.ports = {
       ...(deployment.ports ?? {}),
@@ -249,8 +223,16 @@ function buildDeployment(
 function buildRuntimeOverrides(
   env: BrainEnvironment,
   overrides?: Omit<InstanceOverrides, "brain">,
-): Partial<Pick<AppConfigInput, "database" | "logFile" | "logLevel">> {
+): Partial<
+  Pick<AppConfigInput, "database" | "logFile" | "logLevel" | "encryptionKey">
+> {
   return {
+    // The deployment's encryption key: the shell seals secrets with keys
+    // derived from it, and no plugin receives it.
+    ...(env["BRAIN_ENCRYPTION_KEY"]
+      ? { encryptionKey: env["BRAIN_ENCRYPTION_KEY"] }
+      : {}),
+
     // Log level: yaml overrides > env > undefined
     ...(overrides?.logLevel
       ? { logLevel: overrides.logLevel }
@@ -298,6 +280,24 @@ function applyEmbeddingConfig(
   };
 }
 
+function applyJobQueueConfig(
+  appConfig: AppConfigInput,
+  jobQueue: InstanceOverrides["jobQueue"],
+): void {
+  if (!jobQueue) return;
+
+  appConfig.shellConfig = {
+    ...appConfig.shellConfig,
+    jobQueue: {
+      ...appConfig.shellConfig?.jobQueue,
+      ...(jobQueue.workerConcurrency !== undefined && {
+        workerConcurrency: jobQueue.workerConcurrency,
+      }),
+      ...(jobQueue.slots && { slots: jobQueue.slots }),
+    },
+  };
+}
+
 function applySharedTheme(
   appConfig: AppConfigInput,
   themeCSS: string | undefined,
@@ -320,6 +320,9 @@ function applySiteEntityDisplay(
   const existingEntityDisplay = existingShellConfig.entityDisplay ?? {};
   appConfig.shellConfig = {
     ...existingShellConfig,
+    ...(site.guestLinkReplacements
+      ? { guestLinkReplacements: site.guestLinkReplacements }
+      : {}),
     entityDisplay: {
       ...site.entityDisplay,
       ...existingEntityDisplay,
@@ -349,9 +352,14 @@ function resolveRuntimeDefinition(
   env: BrainEnvironment,
   overrides?: Omit<InstanceOverrides, "brain">,
   logger?: Logger,
+  written: BrainYaml = { overrides: overrides ?? {}, unknownFields: [] },
 ): AppConfig {
   assertBundleContract(definition, overrides);
   const selection = resolveBrainSelection(definition, overrides);
+  if (logger) {
+    warnUnusedSelections(definition, selection, written, logger);
+    warnUnknownFields(written, logger);
+  }
   const activeIds = selection.activeIds;
   const bundlePermissions = resolveBundlePermissionConfig(
     selection.bundleDefinitions,
@@ -365,10 +373,9 @@ function resolveRuntimeDefinition(
     overrides?.reasoningEffort ?? definition.reasoningEffort;
   const effectiveAnchor = overrides?.anchor ?? definition.anchor ?? "person";
   const effectiveProfileKind = overrides?.kind ?? definition.kind;
-  const webserverEnabled = hasActiveInterface(
+  const { httpEnabled, mcpTransport } = resolveHostDefaults(
     definition,
-    activeIds,
-    "webserver",
+    overrides,
   );
   const siteBuilderEnabled = hasActiveCapability(
     definition,
@@ -383,13 +390,10 @@ function resolveRuntimeDefinition(
   const theme = resolveTheme(definition, overrides, site);
 
   applyPluginDefaults(pluginOverrides, {
-    webserverEnabled,
-    siteBuilderEnabled,
-    port: overrides?.port,
+    mcpTransport,
     site,
     theme,
     anchor: effectiveAnchor,
-    accountSettingsEncryptionKey: env["ACCOUNT_SETTINGS_ENCRYPTION_KEY"],
   });
 
   // Instantiate capabilities — each plugin gets only its own
@@ -432,8 +436,20 @@ function resolveRuntimeDefinition(
     plugins: [...capabilities, ...interfaces],
 
     // AI config from environment + brain/instance model
-    ...resolveAIConfig(env, {
+    ai: resolveAIConfig(env, {
       ...(effectiveModel && { model: effectiveModel }),
+      ...(overrides?.embeddingModel && {
+        embeddingModel: overrides.embeddingModel,
+      }),
+      ...(overrides?.modelRuntime && {
+        modelRuntimeUrl: overrides.modelRuntime.url,
+        ...(overrides.modelRuntime.prepareAnchorChat && {
+          prepareAnchorChat: true,
+        }),
+      }),
+      ...(overrides?.answerModel && { answerModel: overrides.answerModel }),
+      ...(overrides?.visionModel && { visionModel: overrides.visionModel }),
+      ...(overrides?.imageModel && { imageModel: overrides.imageModel }),
       ...(effectiveReasoningEffort && {
         reasoningEffort: effectiveReasoningEffort,
       }),
@@ -451,12 +467,24 @@ function resolveRuntimeDefinition(
     ),
     ...(overrides?.spaces ? { spaces: overrides.spaces } : {}),
     deployment,
+    http: {
+      ...overrides?.http,
+      enabled: httpEnabled,
+      preview: overrides?.http?.preview ?? siteBuilderEnabled,
+    },
     ...buildRuntimeOverrides(env, overrides),
+    permissionEntityTypes: permissionEntityTypes(written.overrides),
   };
 
   // Merge any extra config (escape hatch)
   applyExtraConfig(appConfig, definition);
+  if (overrides?.ownerModels)
+    appConfig.shellConfig = {
+      ...appConfig.shellConfig,
+      ownerModels: overrides.ownerModels,
+    };
   applyEmbeddingConfig(appConfig, overrides?.embedding);
+  applyJobQueueConfig(appConfig, overrides?.jobQueue);
   applySharedTheme(appConfig, theme);
   applySiteEntityDisplay(appConfig, site);
 
@@ -468,9 +496,16 @@ export function resolve(
   env: BrainEnvironment,
   overrides?: Omit<InstanceOverrides, "brain">,
   logger?: Logger,
+  written?: BrainYaml,
 ): AppConfig {
   const runtimeDefinition = isDeclarativeBrainDefinition(definition)
     ? normalizeDeclarativeBrainDefinition(definition)
     : definition;
-  return resolveRuntimeDefinition(runtimeDefinition, env, overrides, logger);
+  return resolveRuntimeDefinition(
+    runtimeDefinition,
+    env,
+    overrides,
+    logger,
+    written,
+  );
 }

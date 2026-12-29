@@ -1,5 +1,8 @@
+import {
+  createAgentContent,
+  parseAgentEntity,
+} from "../../src/lib/agent-content";
 import { slugifyUrl } from "@brains/utils/string-utils";
-import { AgentAdapter } from "../../src/adapters/agent-adapter";
 import type {
   AgentEntity,
   AgentSkill,
@@ -7,8 +10,6 @@ import type {
   AgentWithData,
 } from "../../src/schemas/agent";
 import type { AgentView } from "../../src/templates/agent-view";
-
-const adapter = new AgentAdapter();
 
 export const DEFAULT_DISCOVERED_AT = "2026-03-31T00:00:00.000Z";
 
@@ -18,8 +19,10 @@ export interface TestAgentInput {
   kind?: "person" | "team" | "organization";
   organization?: string;
   brainName?: string;
+  /** The name the owner shows this peer under. */
+  shownAs?: string;
   url?: string;
-  did?: string;
+  brainDid?: string;
   status?: AgentStatus;
   discoveredAt?: string;
   introducedBy?: string[];
@@ -37,14 +40,15 @@ export function createTestAgent(input: TestAgentInput = {}): AgentEntity {
   return {
     id: input.id ?? extractDomainId(url),
     entityType: "agent",
-    content: adapter.createAgentContent({
+    content: createAgentContent({
       name,
       kind: input.kind ?? "person",
       ...(input.organization !== undefined
         ? { organization: input.organization }
         : {}),
       brainName: input.brainName ?? `${name}'s Brain`,
-      ...(input.did !== undefined ? { did: input.did } : {}),
+      ...(input.shownAs !== undefined ? { shownAs: input.shownAs } : {}),
+      ...(input.brainDid !== undefined ? { brainDid: input.brainDid } : {}),
       url,
       status: input.status ?? "discovered",
       discoveredAt,
@@ -64,6 +68,7 @@ export function createTestAgent(input: TestAgentInput = {}): AgentEntity {
     }),
     metadata: {
       name,
+      ...(input.shownAs !== undefined ? { shownAs: input.shownAs } : {}),
       url,
       status: input.status ?? "discovered",
       discoveredAt,
@@ -80,7 +85,7 @@ export function createTestAgentWithData(
   input: TestAgentInput = {},
 ): AgentWithData {
   const entity = createTestAgent(input);
-  const parsed = adapter.parseEntity(entity);
+  const parsed = parseAgentEntity(entity);
 
   return {
     ...entity,
@@ -98,33 +103,14 @@ export function createTemplateAgent(input: TestAgentInput = {}): AgentView {
     discoveredAt: agent.metadata.discoveredAt ?? null,
     repoDid: agent.metadata.repoDid ?? null,
     brainDid: agent.metadata.brainDid ?? null,
-    anchorDid: agent.metadata.anchorDid ?? null,
     cardUri: agent.metadata.cardUri ?? null,
-    cardCid: agent.metadata.cardCid ?? null,
-    cardObservedAt: agent.metadata.cardObservedAt ?? null,
-    cardLastCheckedAt: agent.metadata.cardLastCheckedAt ?? null,
-    cardLastError: agent.metadata.cardLastError ?? null,
-    cardFailureCount: agent.metadata.cardFailureCount ?? null,
-    cardUnavailableAt: agent.metadata.cardUnavailableAt ?? null,
-    cardStaleAfter: agent.metadata.cardStaleAfter ?? null,
-    a2aEndpoint: agent.metadata.a2aEndpoint ?? null,
   };
   const nullableFrontmatter = {
     ...agent.frontmatter,
     organization: agent.frontmatter.organization ?? null,
-    did: agent.frontmatter.did ?? null,
     repoDid: agent.frontmatter.repoDid ?? null,
     brainDid: agent.frontmatter.brainDid ?? null,
-    anchorDid: agent.frontmatter.anchorDid ?? null,
     cardUri: agent.frontmatter.cardUri ?? null,
-    cardCid: agent.frontmatter.cardCid ?? null,
-    cardObservedAt: agent.frontmatter.cardObservedAt ?? null,
-    cardLastCheckedAt: agent.frontmatter.cardLastCheckedAt ?? null,
-    cardLastError: agent.frontmatter.cardLastError ?? null,
-    cardFailureCount: agent.frontmatter.cardFailureCount ?? null,
-    cardUnavailableAt: agent.frontmatter.cardUnavailableAt ?? null,
-    cardStaleAfter: agent.frontmatter.cardStaleAfter ?? null,
-    a2aEndpoint: agent.frontmatter.a2aEndpoint ?? null,
     introducedBy: agent.frontmatter.introducedBy ?? null,
     hops: agent.frontmatter.hops ?? null,
   };

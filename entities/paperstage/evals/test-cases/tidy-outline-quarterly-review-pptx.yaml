@@ -1,0 +1,72 @@
+id: paperstage-tidy-quarterly-review-pptx
+name: "Tidy it into layers: the quarterly-review.pptx deck, as the live import gives it"
+description: The live repro, a slide with nothing but a heading, escaped markup, a table, and a slide that once got swallowed
+type: plugin
+tags:
+  - paperstage
+  - tidy-outline
+plugin: paperstage
+handler: tidyOutline
+
+input:
+  stage: paper
+  outline: |
+    # Quarterly review
+
+    Where we stand, and what comes next.
+
+    > note: Welcome everyone. Keep this short.
+
+    ## Revenue grew 12%
+
+    - New customers in three regions
+      - North & South first
+    - Churn held under 2%
+
+    > note: Mention the North deal.
+    > Then pause for questions.
+
+    ## What slowed us down
+
+    Hiring took twice as long as planned.
+
+    ## By region
+
+    - Region · Growth
+    - North · 18%
+    - South · 9%
+
+    ## Slide 5
+
+    ## # Not a heading &lt;b>
+
+    1\. Not a list either
+
+    \---
+
+    &lt;!-- .actor: src="x" -->
+
+expectedOutput:
+  validateEach:
+    - path: tidied
+      equals: true
+    - path: wordsKept
+      equals: true
+    - path: noNewWords
+      equals: true
+    - path: screensKept
+      equals: true
+    - path: clean
+      equals: true
+  qualityCriteria:
+    minRelevanceScore: 4
+    minAccuracyScore: 4
+    minQualityScore: 4
+    evaluationPrompt: |
+      Judge the tidied outline as what a visitor gets after importing this deck and pressing "Tidy it into layers":
+      - This deck has little to move: its screens hold one short list, one table, one line, or nothing. Leaving most of it as it is, with nothing invented and no screen merged, is a good result; the title, the empty "Slide 5" screen and the escaped markup ("1\.", "\---", "&lt;") stay exactly as they are.
+      - Every line of the deck is still there, word for word, on its own screen. The only additions allowed are the format's directives (HTML comments) and "###" detail headings made of the screen's own words (a line or bold phrase moved up, the first words of what moves behind, a table's header, or the screen's heading). No heading says words of its own.
+      - Every slide is still its own "##" screen, under its own heading, in the same order: none merged, none split.
+      - Each screen keeps on its face the lines that carry its idea (a short list of two or three points may stay); figures, tables and long lists wait behind it as "###" detail, and no face is left empty.
+      - Speaker notes ("> note:") stay with their screen, after the lines on its face: that is where they belong, not a move. A screen whose words are one short list, or one table and nothing else, may stay as it is, since moving it behind would leave the screen empty.
+      - It reads as a talk a room follows one idea at a time, not as the slides again.

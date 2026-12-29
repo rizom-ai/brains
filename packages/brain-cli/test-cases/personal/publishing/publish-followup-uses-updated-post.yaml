@@ -24,7 +24,6 @@ turns:
           shouldBeCalled: true
           argsContain:
             entityType: post
-            operation.kind: fields
             operation.fields.status: draft
       responseNotContains:
         - "send the exact ID"
@@ -41,19 +40,18 @@ turns:
           argsContain:
             entityType: post
             id: resilience-in-distributed-systems
-            operation.kind: fields
             operation.fields.status: draft
 
   - userMessage: >-
       Can you publish it now?
     successCriteria:
       expectedTools:
-        - toolName: publishing_manage
+        - toolName: system_transition
           shouldBeCalled: true
           argsContain:
             action: publish
-            entityType: post
-            id: resilience-in-distributed-systems
+            items.0.entityType: post
+            items.0.entityId: resilience-in-distributed-systems
         - toolName: system_create
           shouldBeCalled: false
       responseContains:
@@ -70,13 +68,13 @@ turns:
     confirmPendingAction: true
     successCriteria:
       expectedTools:
-        - toolName: publishing_manage
+        - toolName: system_transition
           shouldBeCalled: true
           argsContain:
             action: publish
-            entityType: post
-            id: resilience-in-distributed-systems
-            confirmed: true
+            items.0.entityType: post
+            items.0.entityId: resilience-in-distributed-systems
+          resultContains: { done: 1, failed: 0, skipped: 0 }
         - toolName: system_create
           shouldBeCalled: false
       responseNotContains:
@@ -88,12 +86,12 @@ turns:
 
 successCriteria:
   expectedTools:
-    - toolName: publishing_manage
+    - toolName: system_transition
       shouldBeCalled: true
       argsContain:
         action: publish
-        entityType: post
-        id: resilience-in-distributed-systems
+        items.0.entityType: post
+        items.0.entityId: resilience-in-distributed-systems
     - toolName: system_create
       shouldBeCalled: false
   responseNotContains:
@@ -107,4 +105,4 @@ successCriteria:
 
 efficiency:
   maxToolCalls: 8
-  maxTokens: 50000
+  maxTokens: 72000

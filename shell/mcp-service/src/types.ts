@@ -1,7 +1,11 @@
-import type { McpServer, ToolAnnotations } from "@modelcontextprotocol/server";
+import type { McpServer } from "@modelcontextprotocol/server";
 import { type ProgressNotification } from "@brains/utils/progress";
 import { z, type ZodRawShape } from "@brains/utils/zod";
-import { actorRefSchema, type ActorRef } from "@brains/contracts";
+import {
+  actorRefSchema,
+  type ActorRef,
+  type AnswerReaders,
+} from "@brains/contracts";
 import type { UserPermissionLevel } from "@brains/templates";
 // Re-exported beside ToolVisibility so consumers can validate an untrusted
 // permission level without reaching past mcp-service for the schema.
@@ -26,35 +30,56 @@ export interface ToolContext {
 
   // Routing metadata for job creation (required for proper context propagation)
   interfaceType: string; // Which interface called the tool (e.g., "mcp", "cli", "matrix")
+  /**
+   * The installed interface the call came through, its plugin id, when the
+   * caller says. Jobs the tool starts carry it so their progress goes back
+   * to that interface even when another one shares its channel type.
+   */
+  interfaceId?: string;
   actor: ActorRef; // Verified user, external, agent, or service actor
   displayName?: string; // Authenticated user's display name when resolved
   conversationId?: string; // Durable conversation/session id for conversation-scoped tools when available
   channelId?: string; // Transport channel/room context (for Matrix, etc.)
   channelName?: string; // Human-readable channel name (for display)
   runId?: string; // Runtime workflow/playbook run context when available
+  playbookStep?: string; // Host-bound step explicitly selected on an approval
   toolCallId?: string; // AI SDK tool call id when invoked by an agent
-  /** Caller's permission level. Tools that read/write entities use this to derive
-   *  the content-visibility scope they are allowed to see. */
+  /** In-process only: agent proposals and their replays must use the peer
+   * message approval gate. Never supplied by a model or direct tool client. */
+  peerMessageReview?: true;
+  /** In-process only: a confirmed retry may replace only this exact failure. */
+  reviewedFailure?: { entityType: string; id: string; proof: string };
+  /** What the call may read and show: the caller's permission level, or a
+   *  shared place's when that is lower. Tools that read/write entities use this
+   *  to derive the content-visibility scope they are allowed to see. */
   userPermissionLevel?: UserPermissionLevel;
+  /** The caller's own level when the answer appears in a shared place. Only
+   *  leave to act goes by it, through actingPermissionLevel: never read or show
+   *  content with it. */
+  actorPermissionLevel?: UserPermissionLevel;
+  /** The people group everyone who reads the answer is in. The brain's own
+   *  read tools then also show what is shared with that group. */
+  readerGroupId?: string;
+  /** Nobody but the asker reads the answer, as the interface said. Absent
+   *  means it may be read by others: only the brain's own read and update
+   *  tools go by it, to reach what is kept for the asker's groups. */
+  onlyAskerReads?: true;
+  /** Who reads what the turn says, as far as the interface said. Kept with
+   *  the jobs a tool starts, so a late result reaches nobody else. */
+  readers?: AnswerReaders;
+  /** In-process only, beside onlyAskerReads: told the groups whose own
+   *  records a tool read, so that what the turn says stays with them. */
+  noteGroupRecords?: (groupIds: readonly string[]) => void;
+  /** In-process only: prefer linkable pages among already public search hits
+   * when a visitor asks for a source. Never an input or an access check. */
+  isGuestPage?: (entity: unknown) => boolean;
   /** Whether the authenticated caller is the brain's configured Anchor. */
   isAnchor?: boolean;
 }
 
-export interface ToolContextRouting {
-  interfaceType: string;
-  actor: ActorRef;
-  displayName?: string | undefined;
-  conversationId?: string | undefined;
-  channelId?: string | undefined;
-  channelName?: string | undefined;
-  runId?: string | undefined;
-  toolCallId?: string | undefined;
-  userPermissionLevel?: UserPermissionLevel | undefined;
-  isAnchor?: boolean | undefined;
-}
-
-interface ToolContextRoutingSchemaShape extends ZodRawShape {
+interface ToolContextRoutingFields {
   interfaceType: z.ZodString;
+  interfaceId: z.ZodOptional<z.ZodString>;
   actor: typeof actorRefSchema;
   displayName: z.ZodOptional<z.ZodString>;
   conversationId: z.ZodOptional<z.ZodString>;
@@ -72,6 +97,9 @@ interface ToolContextRoutingSchemaShape extends ZodRawShape {
   isAnchor: z.ZodOptional<z.ZodBoolean>;
 }
 
+interface ToolContextRoutingSchemaShape
+  extends ZodRawShape, ToolContextRoutingFields {}
+
 /**
  * Schema for ToolContext routing metadata
  * Used to validate routing information in tool execution requests
@@ -79,6 +107,7 @@ interface ToolContextRoutingSchemaShape extends ZodRawShape {
 export const ToolContextRoutingSchema: z.ZodObject<ToolContextRoutingSchemaShape> =
   z.object({
     interfaceType: z.string(),
+    interfaceId: z.string().optional(),
     actor: actorRefSchema,
     displayName: z.string().optional(),
     conversationId: z.string().optional(),
@@ -90,6 +119,44 @@ export const ToolContextRoutingSchema: z.ZodObject<ToolContextRoutingSchemaShape
     isAnchor: z.boolean().optional(),
   });
 
+type SendProgress = (notification: ProgressNotification) => Promise<void>;
+
+interface ToolExecuteFields {
+  toolName: z.ZodString;
+  args: z.ZodUnknown;
+  progressToken: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodNumber]>>;
+  sendProgress: z.ZodOptional<z.ZodCustom<SendProgress, SendProgress>>;
+  signal: z.ZodOptional<z.ZodCustom<AbortSignal, AbortSignal>>;
+}
+
+/** The fields as a plain shape: an interface's index signature would erase them. */
+type ToolExecuteRequestSchemaShape = {
+  [
+    K in keyof (ToolContextRoutingFields & ToolExecuteFields)
+  ]: (ToolContextRoutingFields & ToolExecuteFields)[K];
+};
+
+/**
+ * What the bus carries to the plugin that owns a tool: the tool and its
+ * arguments, who is calling from where, and how the call reports progress
+ * and is cancelled. The one shape both senders build and every plugin parses.
+ */
+export const toolExecuteRequestSchema: z.ZodObject<ToolExecuteRequestSchemaShape> =
+  z.object({
+    ...ToolContextRoutingSchema.shape,
+    toolName: z.string(),
+    args: z.unknown(),
+    progressToken: z.union([z.string(), z.number()]).optional(),
+    sendProgress: z
+      .custom<SendProgress>((value) => typeof value === "function")
+      .optional(),
+    signal: z
+      .custom<AbortSignal>((value) => value instanceof AbortSignal)
+      .optional(),
+  });
+
+export type ToolExecuteRequest = z.input<typeof toolExecuteRequestSchema>;
+
 /**
  * Success response schema
  */
@@ -98,6 +165,7 @@ export const toolSuccessSchema: z.ZodObject<
     success: z.ZodLiteral<true>;
     data: z.ZodOptional<z.ZodUnknown>;
     message: z.ZodOptional<z.ZodString>;
+    completionDetail: z.ZodOptional<z.ZodString>;
     cached: z.ZodOptional<z.ZodLiteral<true>>;
   },
   z.core.$strict
@@ -105,6 +173,8 @@ export const toolSuccessSchema: z.ZodObject<
   success: z.literal(true),
   data: z.unknown().optional(),
   message: z.string().optional(),
+  /** What a confirmed action verified, shown after its completion summary. */
+  completionDetail: z.string().optional(),
   cached: z.literal(true).optional(),
 });
 
@@ -133,13 +203,14 @@ export type ToolErrorResponse = z.output<typeof toolErrorSchema>;
  * Tools return this when an operation needs user approval.
  * The agent service detects this shape and enters the confirmation flow.
  */
-export const toolConfirmationSchema: z.ZodObject<
+const confirmationRequestSchema: z.ZodObject<
   {
     needsConfirmation: z.ZodLiteral<true>;
     toolName: z.ZodString;
     summary: z.ZodString;
     completionSummary: z.ZodOptional<z.ZodString>;
     preview: z.ZodOptional<z.ZodString>;
+    text: z.ZodOptional<z.ZodString>;
     args: z.ZodUnknown;
   },
   z.core.$strict
@@ -149,7 +220,26 @@ export const toolConfirmationSchema: z.ZodObject<
   summary: z.string(),
   completionSummary: z.string().optional(),
   preview: z.string().optional(),
+  /** The reply a chat turn wrote alongside the request it awaits. */
+  text: z.string().optional(),
   args: z.unknown(),
+});
+
+/** A conversational turn may request several independent decisions, including
+ *  follow-ups to a decision that was just resolved. Direct tools ask once. */
+export const toolConfirmationSchema: z.ZodObject<
+  typeof confirmationRequestSchema.shape & {
+    additionalConfirmations: z.ZodOptional<
+      z.ZodArray<typeof confirmationRequestSchema>
+    >;
+    approvalState: z.ZodOptional<
+      z.ZodEnum<{ approved: "approved"; cancelled: "cancelled" }>
+    >;
+  },
+  z.core.$strict
+> = confirmationRequestSchema.extend({
+  additionalConfirmations: z.array(confirmationRequestSchema).min(1).optional(),
+  approvalState: z.enum(["approved", "cancelled"]).optional(),
 });
 
 export type ToolConfirmation = z.output<typeof toolConfirmationSchema>;
@@ -175,24 +265,112 @@ export type ToolOutputSchema = z.ZodType;
 export type MCPProtocolMode = "basic" | "debug";
 
 /**
+ * MCP protocol hints a tool advertises to external clients. Restated from
+ * the MCP SDK so a tool's public type does not import the server SDK, whose
+ * declarations need Node; test/tool-annotations-soundness.ts keeps the two
+ * assignable both ways.
+ */
+export interface ToolAnnotations {
+  title?: string | undefined;
+  readOnlyHint?: boolean | undefined;
+  destructiveHint?: boolean | undefined;
+  idempotentHint?: boolean | undefined;
+  openWorldHint?: boolean | undefined;
+}
+
+/**
  * Tool definition
  * @template TOutput - The output type, defaults to ToolResponse for backward compatibility
  */
 export interface Tool<TOutput = ToolResponse> {
   name: string;
   description: string;
+  /** Shorter guidance for local member models, for this exact tool view only. */
+  localDescription?: string;
   inputSchema: ToolInputSchema;
+  /**
+   * The input a caller at this permission is offered, where it is narrower
+   * than inputSchema, such as only the actions they may run; undefined when
+   * there is nothing they may run, so the tool is not offered. Offering is
+   * not leave to run: the handler checks the caller again.
+   */
+  inputSchemaFor?: (level: UserPermissionLevel) => ToolInputSchema | undefined;
+  /** Keep a catalogue in the description aligned with the caller's input choices. */
+  descriptionFor?: (level: UserPermissionLevel) => string;
   outputSchema?: ToolOutputSchema; // Optional: Zod schema for type-safe outputs
   handler: (input: unknown, context: ToolContext) => Promise<TOutput>;
   visibility?: ToolVisibility; // Default: "admin" for safety - only explicitly marked tools are public
   /** Declares whether this tool is safe to repeat/cache within one model turn. Undefined defaults to not cacheable. */
   sideEffects?: ToolSideEffects;
+  /**
+   * The tool reads and shows at userPermissionLevel and authorizes with
+   * actingPermissionLevel, so in a shared place it runs as it is. Without this,
+   * a call that needs more than the place may see reports only whether it ran.
+   */
+  keepsToPlace?: true;
   /** Whether the LLM agent may receive this tool in its callable tool set. Defaults to true. */
   agentTool?: boolean;
-  /** Direct external MCP protocol exposure. Defaults to debug; basic exposure requires an explicit opt-in. */
+  /** Short purpose shown in place of the full schema until the model requests it. */
+  agentSpecialty?: string;
+  /** A model may request a short final reply on this outcome of a standalone task. */
+  agentReceipt?: "success" | "denial";
+  /** Optional request check for the chat agent, evaluated on the original
+   * turn independently of the tool choice. Not a permission or confirmation. */
+  agentRequest?: (input: Record<string, unknown>) => string | undefined;
+  /** A different catalogue for the agent. Undefined keeps the direct view;
+   * null hides the tool when all permitted operations have other routes. */
+  agentVariant?: (
+    level: UserPermissionLevel,
+  ) =>
+    | Pick<
+        Tool<TOutput>,
+        | "inputSchema"
+        | "description"
+        | "handler"
+        | "modelInput"
+        | "agentRequest"
+      >
+    | null
+    | undefined;
+  /**
+   * Whether the tool can serve a call by a caller of this level now, such as
+   * asking peers when the caller may see some to ask; checked as each agent turn starts, and the agent
+   * is not offered the tool while it resolves false. Absent: always.
+   */
+  isAvailable?: (callerLevel: UserPermissionLevel) => Promise<boolean>;
+  /**
+   * What the agent is offered in this conversation as a turn starts, where
+   * that is narrower than the tool, such as no way to advance a guide that is
+   * not open. Undefined, or a failed read, offers the tool as it is. Offering
+   * is not leave to run: the handler validates the full input again.
+   */
+  turnView?: (turn: {
+    conversationId: string;
+    callerLevel: UserPermissionLevel;
+  }) => Promise<Pick<Tool, "description" | "inputSchema"> | undefined>;
+  /** Defaults to Admin debug. Only the MCP chat and confirm adapters may use basic exposure. */
   directMcpExposure?: DirectMcpExposure;
   /** MCP protocol annotations advertised to external clients. Derived from sideEffects when omitted. */
   annotations?: ToolAnnotations;
+  /**
+   * The input a model held to strict tools writes, when strict mode cannot
+   * hold inputSchema: a shape read from the brain's state as the tool list
+   * is sent, and how a call in it becomes this tool's input, which
+   * inputSchema then validates. Other models, and an absent modelInput,
+   * write inputSchema.
+   */
+  modelInput?: {
+    /**
+     * Reads what inputSchema is built from, such as groupings the brain
+     * loads only when asked, before the tool list is sent.
+     */
+    prepare?: () => Promise<void>;
+    /** A projection of handler-owned schemas: check the wire shape without
+     * applying their defaults, refinements or transforms before execution. */
+    preserveInput?: true;
+    inputSchema: () => ToolInputSchema;
+    toToolInput: (input: Record<string, unknown>) => Record<string, unknown>;
+  };
   /** Optional CLI metadata — makes this tool invocable as a brain CLI command */
   cli?: {
     /** CLI command name (e.g. "list", "sync", "build") */
@@ -260,8 +438,7 @@ export interface Prompt {
       content: { type: "text"; text: string };
     }>;
   }>;
-  /** Default: "admin" — prompt bodies can reference restricted workflows,
-   *  so they ship as admin-only unless explicitly marked. */
+  /** Minimum visibility within the Admin debug surface. */
   visibility?: ToolVisibility;
 }
 
@@ -340,10 +517,13 @@ export interface IMCPService extends IMCPTransport {
   ): Array<{ pluginId: string; tool: Tool }>;
 
   /**
-   * List agent-visible tools filtered by user permission level
+   * List agent-visible tools filtered by user permission level. In a shared
+   * place that is what the place may read, and `actorLevel` is the asker's
+   * own: the tools that act are offered at it.
    */
   listAgentToolsForPermissionLevel(
     userLevel: UserPermissionLevel,
+    actorLevel?: UserPermissionLevel,
   ): Array<{ pluginId: string; tool: Tool }>;
 
   /**

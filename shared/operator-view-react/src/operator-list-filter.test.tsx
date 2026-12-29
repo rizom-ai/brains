@@ -4,7 +4,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { Window } from "happy-dom";
 import { installDomGlobals } from "@brains/test-utils";
-import type { RuntimeStudioOperatorPanelBlock } from "@brains/plugins";
+import type { RuntimeStudioOperatorPanelBlock } from "@brains/sdk/internal/service-runtime";
 import {
   OperatorViewRenderer,
   operatorViewStylexCSS,
@@ -97,5 +97,5 @@ test("list filters preserve source counts, custom all-values, gap emphasis and e
       restoreGlobals();
     }
   }
-  expect(operatorViewStylexCSS).not.toContain(".declarative-filter");
+  expect(operatorViewStylexCSS).not.toContain("[data-filter]");
 });

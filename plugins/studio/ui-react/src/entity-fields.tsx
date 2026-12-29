@@ -1,11 +1,14 @@
 /** @jsxImportSource react */
-import { datetimeLocalValue, errorMessage } from "./ui-utils";
+import { datetimeLocalValue, errorMessage, optionLabel } from "./ui-utils";
 import * as stylex from "@stylexjs/stylex";
 import { fieldStyles as f } from "./studio-fields.styles";
 import { groupingValueLabel } from "./grouping-value";
 import type { GroupingValueRules } from "../../src/grouping-definitions-contract";
 import { GroupingMembershipField } from "./grouping-membership-field";
 import { StudioStatus } from "./studio-status";
+import { SystemReadOnlyValue } from "./read-only-value";
+import { BrainMembersField, PeopleNames } from "./people-fields";
+import { ProvenanceFact } from "./provenance-field";
 import {
   Button,
   Input,
@@ -16,9 +19,26 @@ import {
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState, type ReactElement } from "react";
 import type { FieldDescriptor, ValidationIssue } from "./api";
-import { uploadImage, type UploadImageResult } from "./mutations";
+import { uploadImage, type UploadFileResult } from "./mutations";
 import { invalidateAfterUpload } from "./queries";
 import { useStudioApi } from "./studio-api-context";
+import { StudioImageDetails } from "./studio-image-details";
+import { useFieldIssueOrigin } from "./field-issue-source";
+import {
+  GroupField,
+  GridField,
+  GroupListField,
+  TextListField,
+  MapField,
+  mapValueRenderer,
+  newVariantItem,
+  stackedFields,
+  stackedItemFields,
+  VariantFields,
+  type RenderField,
+} from "./nested-fields";
+import { isRecord } from "@brains/utils/is-record";
+import { TranslationText, useTranslationPlace } from "./translation-mode";
 
 /** Host presentation only: never changes adapter body support or permissions. */
 /**
@@ -74,7 +94,7 @@ function ImageField(props: {
   const queryClient = useQueryClient();
   const api = useStudioApi();
   const uploadMutation = useMutation({
-    mutationFn: (file: File): Promise<UploadImageResult> =>
+    mutationFn: (file: File): Promise<UploadFileResult> =>
       uploadImage(api, file),
     onSuccess: () => {
       void invalidateAfterUpload(queryClient);
@@ -82,6 +102,7 @@ function ImageField(props: {
   });
   const current = typeof value === "string" && value.length > 0 ? value : null;
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
   const uploading = useRef(false);
   const startUpload = (file: File): void => {
     if (uploading.current) return;
@@ -98,51 +119,73 @@ function ImageField(props: {
     });
   };
 
+  // One input serves the empty field's drop area and a chosen image's Change.
+  const fileInput = (
+    <input
+      ref={fileRef}
+      {...stylex.props(f.file)}
+      // With an image chosen, Change opens it: the input takes no tab stop.
+      tabIndex={current ? -1 : undefined}
+      // Outside the drop area's label, it is named for what Change does.
+      aria-label={
+        current ? `Change ${descriptor.label.toLowerCase()}` : undefined
+      }
+      type="file"
+      accept="image/png,image/jpeg,image/gif,image/webp"
+      disabled={uploadMutation.isPending}
+      onChange={(event) => {
+        const file = event.currentTarget.files?.[0];
+        event.currentTarget.value = "";
+        if (file) startUpload(file);
+      }}
+    />
+  );
   return (
     <div {...stylex.props(f.field)} data-studio-field="image">
-      <span {...stylex.props(f.label)}>
-        {descriptor.label}
-        <em {...stylex.props(f.kind)}>image entity</em>
-      </span>
-      {current && (
-        <p {...stylex.props(f.imageRef)}>
-          <code {...stylex.props(f.imageCode)}>{current}</code>
-          <Button
-            type="button"
-            variant="link"
-            size="xs"
-            xstyle={f.clear}
-            disabled={uploadMutation.isPending}
-            onClick={() => {
-              onChange("");
-              setSelectedFile(null);
-              uploadMutation.reset();
-            }}
-          >
-            Clear
-          </Button>
-        </p>
+      <span {...stylex.props(f.label)}>{descriptor.label}</span>
+      {current ? (
+        <>
+          <StudioImageDetails imageId={current} tucked />
+          <p {...stylex.props(f.imageRef)}>
+            <Button
+              type="button"
+              variant="link"
+              size="xs"
+              xstyle={f.clear}
+              disabled={uploadMutation.isPending}
+              onClick={() => fileRef.current?.click()}
+            >
+              Change
+            </Button>
+            {fileInput}
+            <Button
+              type="button"
+              variant="link"
+              size="xs"
+              xstyle={f.clear}
+              disabled={uploadMutation.isPending}
+              onClick={() => {
+                onChange("");
+                setSelectedFile(null);
+                uploadMutation.reset();
+              }}
+            >
+              Remove
+            </Button>
+          </p>
+        </>
+      ) : (
+        <label {...stylex.props(f.upload)}>
+          <span {...stylex.props(f.glyph)} aria-hidden="true">
+            ↑
+          </span>
+          <strong {...stylex.props(f.uploadTitle)}>Choose an image</strong>
+          <small {...stylex.props(f.uploadNote)}>
+            PNG, JPEG, GIF or WebP. Keep files below 10 MiB.
+          </small>
+          {fileInput}
+        </label>
       )}
-      <label {...stylex.props(f.upload)}>
-        <span {...stylex.props(f.glyph)} aria-hidden="true">
-          ↑
-        </span>
-        <strong {...stylex.props(f.uploadTitle)}>Choose an image</strong>
-        <small {...stylex.props(f.uploadNote)}>
-          PNG, JPEG, GIF, WebP, AVIF, or SVG. Keep files below 10 MiB.
-        </small>
-        <input
-          {...stylex.props(f.file)}
-          type="file"
-          accept="image/*"
-          disabled={uploadMutation.isPending}
-          onChange={(event) => {
-            const file = event.currentTarget.files?.[0];
-            event.currentTarget.value = "";
-            if (file) startUpload(file);
-          }}
-        />
-      </label>
       <div role="status" aria-live="polite">
         {uploadMutation.isPending && (
           <StudioStatus>
@@ -152,8 +195,8 @@ function ImageField(props: {
         )}
         {uploadMutation.isSuccess && (
           <StudioStatus tone="good">
-            Uploaded {uploadMutation.variables.name}. Save changes to keep this
-            reference.
+            Uploaded {uploadMutation.variables.name}. It stays once the entry is
+            saved.
           </StudioStatus>
         )}
       </div>
@@ -192,6 +235,26 @@ function ImageField(props: {
   );
 }
 
+/**
+ * One of what a list holds, named from its label: "Topics" adds "a topic",
+ * "Categories" "a category". A label that does not read as a plural
+ * ("Series") adds "an entry in series".
+ */
+export function listItemNoun(label: string): string {
+  const plural = label.trim().toLowerCase();
+  const one = /series$/u.test(plural)
+    ? ""
+    : /[^aeiou]ies$/u.test(plural)
+      ? `${plural.slice(0, -3)}y`
+      : /(ss|x|z|ch|sh)es$/u.test(plural)
+        ? plural.slice(0, -2)
+        : /[^s]s$/u.test(plural)
+          ? plural.slice(0, -1)
+          : "";
+  if (!one) return `an entry in ${plural}`;
+  return `${/^[aeiou]/u.test(one) ? "an" : "a"} ${one}`;
+}
+
 function StringListField(props: {
   descriptor: FieldDescriptor;
   value: unknown;
@@ -210,6 +273,12 @@ function StringListField(props: {
   const values = Array.isArray(props.value)
     ? props.value.filter((item): item is string => typeof item === "string")
     : [];
+  // The + says what it does; the field says what is typed into it.
+  const noun = listItemNoun(props.descriptor.label);
+  const adding = literal ? "Add value" : `Add ${noun}`;
+  const typing = literal
+    ? `Add ${props.descriptor.label.toLowerCase()} value`
+    : `New ${noun.replace(/^an? /u, "")}`;
   const add = (): void => {
     const next = literal ? pending : pending.trim();
     if (next && !values.includes(next)) props.onChange([...values, next]);
@@ -218,10 +287,7 @@ function StringListField(props: {
 
   return (
     <div {...stylex.props(f.field)} data-studio-field="tags">
-      <span {...stylex.props(f.label)}>
-        {props.descriptor.label}
-        <em {...stylex.props(f.kind)}>{literal ? "values" : "tags"}</em>
-      </span>
+      <span {...stylex.props(f.label)}>{props.descriptor.label}</span>
       <div {...stylex.props(f.tags)}>
         {values.map((value) => (
           <span {...stylex.props(f.tag)} key={value}>
@@ -243,12 +309,14 @@ function StringListField(props: {
         <span {...stylex.props(f.tag, f.tagAdd)}>
           <Input
             xstyle={[f.tagInput, literal && f.literalInput]}
+            size={adding.length + 1}
             type="text"
             value={pending}
             list={suggestions.length > 0 ? listId : undefined}
-            aria-label={`Add ${props.descriptor.label.toLowerCase()} ${literal ? "value" : "tag"}`}
+            aria-label={typing}
             aria-describedby={literal ? helpId : undefined}
-            placeholder={literal ? "Add value" : "Add tag"}
+            placeholder={adding}
+            data-studio-list-add=""
             onChange={(event) => setPending(event.currentTarget.value)}
             onKeyDown={(event) => {
               // A composing IME sends Enter to accept a candidate, never to
@@ -265,7 +333,7 @@ function StringListField(props: {
             variant="ghost"
             size="icon-xs"
             xstyle={f.tagButton}
-            aria-label={literal ? "Add value" : "Add tag"}
+            aria-label={adding}
             onClick={add}
           >
             +
@@ -295,7 +363,7 @@ function StringListField(props: {
   );
 }
 
-export type FieldAssistVariant = "summarise" | "tag-suggest";
+export type FieldAssistVariant = "summarize" | "tag-suggest";
 
 export type FieldAssistState =
   | { kind: "idle" }
@@ -311,7 +379,7 @@ export type FieldAssistState =
 export function fieldAssistVariant(
   descriptor: FieldDescriptor,
 ): FieldAssistVariant | null {
-  if (descriptor.widget === "text") return "summarise";
+  if (descriptor.widget === "text") return "summarize";
   if (descriptor.widget === "list" && descriptor.field?.widget === "string") {
     return "tag-suggest";
   }
@@ -377,8 +445,8 @@ export function FieldAssistControls(props: {
       >
         {active && state.kind === "loading"
           ? "Thinking…"
-          : variant === "summarise"
-            ? "Summarise body"
+          : variant === "summarize"
+            ? "Write one for me"
             : `Suggest ${descriptor.label.toLowerCase()}`}
       </Button>
       {active && state.kind === "error" && (
@@ -390,7 +458,7 @@ export function FieldAssistControls(props: {
   );
 }
 
-export function Field(props: {
+interface FieldProps {
   readOnly?: boolean | undefined;
   vocabulary?: GroupingValueRules | undefined;
   literalList?: boolean | undefined;
@@ -399,8 +467,31 @@ export function Field(props: {
   value: unknown;
   onChange: (raw: unknown) => void;
   issues?: ValidationIssue[] | undefined;
-}): ReactElement {
+}
+
+/**
+ * One field of an entry. While a translation is written, a text shows its
+ * original over its translation, and a field with nothing to translate is
+ * left out.
+ */
+export function Field(props: FieldProps): ReactElement | null {
+  const place = useTranslationPlace(props.descriptor, props.value);
+  if (place?.kind === "none") return null;
+  if (place?.kind === "text")
+    return (
+      <TranslationText
+        descriptor={props.descriptor}
+        original={typeof props.value === "string" ? props.value : undefined}
+        path={place.path}
+        readOnly={props.readOnly}
+      />
+    );
+  return <EditableField {...props} />;
+}
+
+function EditableField(props: FieldProps): ReactElement {
   const errorId = useId();
+  const issueOrigin = useFieldIssueOrigin();
   const group = useRef<HTMLDivElement>(null);
   const issues =
     props.issues?.filter((issue) => issue.path[0] === props.descriptor.name) ??
@@ -416,7 +507,8 @@ export function Field(props: {
     const control = node.querySelector<HTMLElement>(
       'input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [role="switch"]:not([disabled])',
     );
-    (control?.getAttribute("aria-describedby") === errorId
+    // The control names its error among what describes it (a hint may too).
+    (control?.getAttribute("aria-describedby")?.split(" ").includes(errorId)
       ? control
       : node
     ).focus();
@@ -445,7 +537,7 @@ export function Field(props: {
       {issues.length > 0 && (
         <div id={errorId}>
           <StudioStatus tone="error">
-            Last save:{" "}
+            {issueOrigin === "save" && "Last save: "}
             {issues
               .map(
                 (issue) =>
@@ -459,6 +551,44 @@ export function Field(props: {
   );
 }
 
+/**
+ * What a field is called, and what it does, in words a writer uses: the
+ * publication switch is whether the entry is on the site, the slug is its
+ * web address, a summary is what lists and shares show.
+ */
+export function plainFieldWords(
+  descriptor: FieldDescriptor,
+  value: unknown,
+): { label: string; hint?: string } {
+  if (descriptor.name === "published" && descriptor.widget === "boolean")
+    return {
+      label: "On the site",
+      hint:
+        value === true
+          ? "Published: anyone can read it on the site."
+          : "Draft: only you and your team see it.",
+    };
+  if (descriptor.name === "slug")
+    return {
+      label: "Web address",
+      hint: "The last part of its address on the site. Changing it changes the address once it is published.",
+    };
+  if (
+    descriptor.widget === "text" &&
+    ["excerpt", "summary", "description"].includes(descriptor.name)
+  )
+    return {
+      label: descriptor.label,
+      hint: "One or two lines that show in lists and when shared.",
+    };
+  return {
+    label: descriptor.label,
+    ...(descriptor.description !== undefined && {
+      hint: descriptor.description,
+    }),
+  };
+}
+
 function FieldControl(props: {
   readOnly?: boolean | undefined;
   vocabulary?: GroupingValueRules | undefined;
@@ -470,16 +600,26 @@ function FieldControl(props: {
   errorId: string | undefined;
 }): ReactElement {
   const { descriptor, value, onChange, errorId } = props;
+  const words = plainFieldWords(descriptor, value);
+  const hintId = useId();
+  const describedBy =
+    [errorId, words.hint ? hintId : undefined].filter(Boolean).join(" ") ||
+    undefined;
+  const hint = words.hint ? (
+    <span id={hintId} {...stylex.props(f.listHelp)}>
+      {words.hint}
+    </span>
+  ) : null;
   const validation = {
     "aria-invalid": errorId ? true : undefined,
-    "aria-describedby": errorId,
+    "aria-describedby": describedBy,
   };
   const required = descriptor.required !== false;
   const text =
     typeof value === "string" || typeof value === "number" ? String(value) : "";
   const label = (
     <span {...stylex.props(f.label)}>
-      {descriptor.label}
+      {words.label}
       {required ? <em {...stylex.props(f.required)}>required</em> : null}
     </span>
   );
@@ -492,16 +632,17 @@ function FieldControl(props: {
 
   if (descriptor.widget === "boolean") {
     return (
-      <label {...stylex.props(f.field, f.inline)} data-studio-field="boolean">
-        <span {...stylex.props(f.label, f.inlineLabel)}>
-          {descriptor.label}
-        </span>
-        <Switch
-          {...validation}
-          checked={value === true}
-          onCheckedChange={(checked) => onChange(checked)}
-        />
-      </label>
+      <div {...stylex.props(f.field)} data-studio-field="boolean">
+        <label {...stylex.props(f.inline)}>
+          <span {...stylex.props(f.label, f.inlineLabel)}>{words.label}</span>
+          <Switch
+            {...validation}
+            checked={value === true}
+            onCheckedChange={(checked) => onChange(checked)}
+          />
+        </label>
+        {hint}
+      </div>
     );
   }
 
@@ -519,29 +660,43 @@ function FieldControl(props: {
           <option value="">—</option>
           {(descriptor.options ?? []).map((option) => (
             <option key={option} value={option}>
-              {option}
+              {descriptor.optionLabels?.[option] ?? optionLabel(option)}
             </option>
           ))}
         </NativeSelect>
+        {hint}
       </label>
     );
   }
 
   if (descriptor.widget === "text") {
     return (
-      <label {...stylex.props(f.field)} data-studio-field="text">
-        {label}
-        <Textarea
-          {...validation}
-          xstyle={f.control}
-          value={text}
-          required={required}
-          rows={4}
-          onChange={(event) => onChange(event.currentTarget.value)}
-        />
-      </label>
+      <>
+        <label {...stylex.props(f.field)} data-studio-field="text">
+          {label}
+          <Textarea
+            {...validation}
+            xstyle={f.control}
+            value={text}
+            required={required}
+            rows={4}
+            onChange={(event) => onChange(event.currentTarget.value)}
+          />
+        </label>
+        {hint}
+      </>
     );
   }
+
+  if (descriptor.widget === "list" && descriptor.field?.widget === "text")
+    return (
+      <TextListField
+        descriptor={descriptor}
+        value={value}
+        onChange={onChange}
+        noun={listItemNoun(descriptor.label)}
+      />
+    );
 
   if (descriptor.widget === "list" && descriptor.field?.widget === "string") {
     if (props.vocabulary)
@@ -567,63 +722,183 @@ function FieldControl(props: {
     );
   }
 
-  if (descriptor.widget === "list" || descriptor.widget === "object") {
-    // Nested structured widgets remain read-only; the value round-trips
-    // untouched because saves only send changed draft keys.
+  if (descriptor.widget === "provenance") {
     return (
-      <label {...stylex.props(f.field)} data-studio-field="structured">
+      <ProvenanceFact
+        name={descriptor.name}
+        label={descriptor.label}
+        value={value}
+      />
+    );
+  }
+
+  if (descriptor.widget === "people") {
+    return <PeopleNames label={descriptor.label} value={value} />;
+  }
+
+  if (descriptor.widget === "members") {
+    return (
+      <BrainMembersField
+        label={descriptor.label}
+        value={value}
+        onChange={onChange}
+        readOnly={props.readOnly}
+      />
+    );
+  }
+
+  // A group or a list of groups whose fields Studio knows is edited in
+  // place, each nested field drawn as any field is.
+  const renderField: RenderField = (nested, nestedValue, nestedChange) => (
+    <Field
+      readOnly={props.readOnly}
+      descriptor={nested}
+      value={nestedValue}
+      onChange={nestedChange}
+    />
+  );
+  if (!props.readOnly && descriptor.widget === "map") {
+    return (
+      <MapField
+        descriptor={descriptor}
+        value={value}
+        onChange={onChange}
+        renderValue={mapValueRenderer(renderField, stackedFields(renderField))}
+      />
+    );
+  }
+  if (!props.readOnly && descriptor.widget === "grid") {
+    return (
+      <GridField
+        descriptor={descriptor}
+        value={value}
+        onChange={onChange}
+        renderValue={mapValueRenderer(renderField, stackedFields(renderField))}
+      />
+    );
+  }
+  if (!props.readOnly && descriptor.widget === "variant") {
+    const current = isRecord(value) ? value : {};
+    return (
+      <div {...stylex.props(f.field)} data-studio-field="variant">
+        <span {...stylex.props(f.label)}>{descriptor.label}</span>
+        <VariantFields
+          descriptor={descriptor}
+          value={current}
+          onChange={onChange}
+          renderFields={stackedFields(renderField)}
+        />
+      </div>
+    );
+  }
+  if (
+    !props.readOnly &&
+    descriptor.widget === "list" &&
+    descriptor.field?.widget === "variant"
+  ) {
+    const kinds = descriptor.field;
+    return (
+      <GroupListField
+        descriptor={descriptor}
+        value={value}
+        onChange={onChange}
+        noun={listItemNoun(descriptor.label)}
+        createItem={() => newVariantItem(kinds)}
+        renderItemFields={(item, change) => (
+          <VariantFields
+            descriptor={kinds}
+            value={item}
+            onChange={change}
+            renderFields={stackedFields(renderField)}
+          />
+        )}
+      />
+    );
+  }
+  if (!props.readOnly && descriptor.fields?.length) {
+    if (descriptor.widget === "object")
+      return (
+        <GroupField
+          descriptor={descriptor}
+          value={value}
+          onChange={onChange}
+          renderField={renderField}
+        />
+      );
+    if (descriptor.widget === "list")
+      return (
+        <GroupListField
+          descriptor={descriptor}
+          value={value}
+          onChange={onChange}
+          renderItemFields={stackedItemFields(descriptor.fields, renderField)}
+          noun={listItemNoun(descriptor.label)}
+        />
+      );
+  }
+
+  if (
+    descriptor.widget === "list" ||
+    descriptor.widget === "object" ||
+    descriptor.widget === "map" ||
+    descriptor.widget === "grid" ||
+    descriptor.widget === "variant"
+  ) {
+    // Structure Studio cannot edit, or may not here, stays read-only; the
+    // value round-trips untouched because saves only send changed draft
+    // keys. It reads as content, never as JSON.
+    return (
+      <div {...stylex.props(f.field)} data-studio-field="structured">
         <span {...stylex.props(f.label)}>
           {descriptor.label}
           <em {...stylex.props(f.kind)}>read-only</em>
         </span>
-        <Textarea
-          {...validation}
-          xstyle={[f.control, f.readOnly]}
-          value={JSON.stringify(value ?? null, null, 2)}
-          disabled
-          rows={4}
-        />
-      </label>
+        <SystemReadOnlyValue value={value} fields={descriptor.fields} />
+      </div>
     );
   }
 
   return (
-    <label {...stylex.props(f.field)} data-studio-field={descriptor.widget}>
-      {label}
-      <Input
-        {...validation}
-        xstyle={[f.control, descriptor.widget === "datetime" && f.date]}
-        type={
-          descriptor.widget === "number"
-            ? "number"
-            : descriptor.widget === "datetime"
-              ? "datetime-local"
-              : "text"
-        }
-        value={
-          descriptor.widget === "datetime" ? datetimeLocalValue(text) : text
-        }
-        required={required}
-        onChange={(event) =>
-          onChange(
-            descriptor.widget === "datetime" && event.currentTarget.value
-              ? new Date(event.currentTarget.value).toISOString()
-              : event.currentTarget.value,
-          )
-        }
-      />
-    </label>
+    <>
+      <label {...stylex.props(f.field)} data-studio-field={descriptor.widget}>
+        {label}
+        <Input
+          {...validation}
+          xstyle={[
+            f.control,
+            (descriptor.widget === "datetime" ||
+              descriptor.widget === "date") &&
+              f.date,
+          ]}
+          type={
+            descriptor.widget === "number"
+              ? "number"
+              : descriptor.widget === "datetime"
+                ? "datetime-local"
+                : descriptor.widget === "date"
+                  ? "date"
+                  : "text"
+          }
+          value={
+            descriptor.widget === "datetime" ? datetimeLocalValue(text) : text
+          }
+          required={required}
+          onChange={(event) => {
+            const next = event.currentTarget.value;
+            // A cleared optional date is no date, not an empty string.
+            if (descriptor.widget === "date" && next === "") {
+              onChange(undefined);
+              return;
+            }
+            onChange(
+              descriptor.widget === "datetime" && next
+                ? new Date(next).toISOString()
+                : next,
+            );
+          }}
+        />
+      </label>
+      {hint}
+    </>
   );
 }
-
-// Navigation and type classification moved to studio-type-navigation.tsx.
-// Re-exported here so the many call sites that reach for them through this
-// module keep working; import from the navigation module in new code.
-export type { StudioEditorPresentation } from "./studio-type-navigation";
-export {
-  StudioBrowseDestinations,
-  TypeSwitcher,
-  studioArea,
-  studioEditorPresentation,
-  studioMobileSelection,
-} from "./studio-type-navigation";

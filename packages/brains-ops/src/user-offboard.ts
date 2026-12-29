@@ -1,13 +1,31 @@
-import { access, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 
+import { cloudflareRequest, hetznerRequest } from "@brains/deploy-support";
 import type { FetchLike } from "@brains/utils/fetch-like";
+import { isRecord } from "@brains/utils/is-record";
 import { isScalar, isSeq, parseDocument } from "yaml";
 
+import { renderContentRepoRef } from "./content-repo-ref";
 import { loadPilotRegistry, type PilotRegistry } from "./load-registry";
+import {
+  createHetznerImageBackups,
+  deletionDate,
+  OFFBOARD_RESTORE_RULE,
+  utcDay,
+  type OffboardBackup,
+  type OffboardBackupStore,
+} from "./offboard-backup";
+import {
+  assertCurrentRetirement,
+  assertWorkflowsDrained,
+  retirementId,
+  retirementRevision,
+} from "./offboard-authorization";
 import { derivePreviewDomain } from "./preview-domain";
 import { writeUsersTable } from "./render-users-table";
 import { cohortSchema, handleSchema } from "./schema";
+import { fileExists } from "./fs-paths";
 
 export interface OffboardPilotUsersOptions {
   handles: string[];
@@ -18,15 +36,21 @@ export interface OffboardPilotUsersOptions {
   logger?: ((message: string) => void) | undefined;
   sleep?: ((delayMs: number) => Promise<void>) | undefined;
   driver?: PilotOffboardDriver | undefined;
+  /** Where each server's final backup is kept until it expires. */
+  backups?: OffboardBackupStore | undefined;
+  now?: (() => Date) | undefined;
 }
 
 export interface PilotOffboardTarget {
   handle: string;
   instanceName: string;
+  serverId: number;
+  project: string;
   domain: string;
   previewDomain: string;
   wwwDomain?: string | undefined;
-  contentRepo: string;
+  /** Absent when the user has no content repository to archive. */
+  contentRepo?: string | undefined;
   cloudflareZoneId: string;
 }
 
@@ -46,6 +70,7 @@ export interface PilotOffboardDnsRecord {
 export interface PilotOffboardInspection {
   server?: PilotOffboardServer | undefined;
   dnsRecords: PilotOffboardDnsRecord[];
+  /** True too when there is no repository to archive. */
   contentRepoArchived: boolean;
 }
 
@@ -65,6 +90,8 @@ export interface PilotOffboardDriver {
 export interface OffboardPilotUserPlan {
   target: PilotOffboardTarget;
   inspection: PilotOffboardInspection;
+  /** The final backup an earlier run already took of this server. */
+  backup?: OffboardBackup | undefined;
 }
 
 export interface OffboardPilotUsersResult {
@@ -72,6 +99,18 @@ export interface OffboardPilotUsersResult {
   handles: string[];
   confirmation: string;
   plans: OffboardPilotUserPlan[];
+}
+
+/**
+ * The exact text an apply run must be confirmed with: the Hetzner project and
+ * each handle's server ID, in handle order. Naming the IDs ties the approval
+ * to the servers the preview showed, not only to the handles.
+ */
+export function offboardConfirmation(
+  project: string,
+  targets: ReadonlyArray<Pick<PilotOffboardTarget, "handle" | "serverId">>,
+): string {
+  return `sunset:${project}:${targets.map((t) => `${t.handle}=${t.serverId}`).join(",")}`;
 }
 
 export async function offboardPilotUsers(
@@ -86,15 +125,29 @@ export async function offboardPilotUsers(
   }
 
   const dryRun = options.dryRun ?? true;
-  const confirmation = `sunset:${handles.join(",")}`;
+  const env = options.env ?? process.env;
+  const logger = options.logger ?? console.info;
+  const project = requireEnv(env, "HCLOUD_PROJECT");
+  const revision = dryRun ? undefined : await retirementRevision(rootDir);
+  const registry = await loadPilotRegistry(rootDir);
+  const targets = await Promise.all(
+    handles.map(async (handle) => {
+      const id = await retirementId(
+        rootDir,
+        `rover-${handle}`,
+        project,
+        revision,
+      );
+      return resolveTarget(registry, handle, env, project, id);
+    }),
+  );
+  const confirmation = offboardConfirmation(project, targets);
   if (!dryRun && options.confirmation !== confirmation) {
     throw new Error(`Exact confirmation required: ${confirmation}`);
   }
-
-  const env = options.env ?? process.env;
-  const logger = options.logger ?? console.info;
-  const registry = await loadPilotRegistry(rootDir);
-  const targets = handles.map((handle) => resolveTarget(registry, handle, env));
+  if (new Set(targets.map((t) => t.serverId)).size !== targets.length) {
+    throw new Error("Retirement targets must have distinct server IDs");
+  }
   const driver =
     options.driver ??
     createPilotOffboardDriver({
@@ -103,32 +156,93 @@ export async function offboardPilotUsers(
       contentRepoTokenName: registry.pilot.contentRepoAdminToken,
     });
 
+  const backups =
+    options.backups ??
+    createHetznerImageBackups({
+      token: requireEnv(env, "HCLOUD_TOKEN"),
+      fetchImpl: options.fetchImpl,
+    });
+  const now = options.now ?? ((): Date => new Date());
+  const deleteAfter = deletionDate(now());
+
   const plans = await Promise.all(
-    targets.map(async (target): Promise<OffboardPilotUserPlan> => ({
-      target,
-      inspection: await driver.inspect(target),
-    })),
+    targets.map(async (target): Promise<OffboardPilotUserPlan> => {
+      const inspection = await driver.inspect(target);
+      const backup = inspection.server ? await backups.find(target) : undefined;
+      return { target, inspection, ...(backup ? { backup } : {}) };
+    }),
   );
   validatePlans(plans);
-  logPlans(plans, dryRun, logger);
+  logPlans(plans, dryRun, logger, backups.kind, deleteAfter, utcDay(now()));
 
-  if (!dryRun) {
+  if (revision !== undefined) {
+    const check = (): Promise<string> =>
+      assertCurrentRetirement(rootDir, revision);
+    // Read from the provider each time, never from the plan: a backup that
+    // expires is pruned by the scheduled workflow, not by offboarding.
+    const ensureBackup = async (
+      target: PilotOffboardTarget,
+    ): Promise<OffboardBackup> => {
+      const found = await backups.find(target);
+      if (found && isCurrentBackup(found, target, utcDay(now()))) return found;
+      if (found)
+        logger(
+          `[${target.handle}] ${found.location} is due for deletion on ${found.deleteAfter}; taking a fresh backup`,
+        );
+      await check();
+      const backup = await backups.capture(target, deletionDate(now()));
+      if (!isCurrentBackup(backup, target, utcDay(now())))
+        throw new Error(
+          `[${target.handle}] ${backup.location} is not a current backup of ${target.instanceName}; the server was not deleted`,
+        );
+      logger(
+        `[${target.handle}] backed up to ${backup.location}; it will be deleted after ${backup.deleteAfter}. ${OFFBOARD_RESTORE_RULE}`,
+      );
+      return backup;
+    };
+    const repo = await check();
+    await assertWorkflowsDrained(repo, env, options.fetchImpl ?? fetch);
+    await check();
+    // Every server is backed up before anything of any user is changed.
+    for (const plan of plans) {
+      if (!plan.inspection.server) continue;
+      const backup = await ensureBackup(plan.target);
+      if (backup.id === plan.backup?.id)
+        logger(
+          `[${plan.target.handle}] keeping ${backup.location} from an earlier run; it will be deleted after ${backup.deleteAfter}. ${OFFBOARD_RESTORE_RULE}`,
+        );
+    }
     // Archiving is reversible, so do it before destructive provider changes.
     for (const plan of plans) {
       if (!plan.inspection.contentRepoArchived) {
+        await check();
         await driver.archiveContentRepo(plan.target);
         logger(`[${plan.target.handle}] archived ${plan.target.contentRepo}`);
       }
     }
     for (const plan of plans) {
-      for (const record of plan.inspection.dnsRecords) {
+      const inspection = await driver.inspect(plan.target);
+      validatePlans([{ target: plan.target, inspection }]);
+      if (!inspection.contentRepoArchived)
+        throw new Error("Content repository archive not confirmed");
+      for (const record of inspection.dnsRecords) {
+        await check();
         await driver.deleteDnsRecord(plan.target, record);
         logger(`[${plan.target.handle}] deleted DNS ${record.name}`);
       }
     }
     for (const plan of plans) {
-      if (plan.inspection.server) {
-        await driver.deleteServer(plan.target, plan.inspection.server);
+      const inspection = await driver.inspect(plan.target);
+      validatePlans([{ target: plan.target, inspection }]);
+      if (!inspection.contentRepoArchived || inspection.dnsRecords.length)
+        throw new Error("Provider cleanup is not ready for server deletion");
+      if (inspection.server) {
+        const backup = await ensureBackup(plan.target);
+        logger(
+          `[${plan.target.handle}] confirmed ${backup.location} before deleting ${plan.target.instanceName}; it will be deleted after ${backup.deleteAfter}`,
+        );
+        await check();
+        await driver.deleteServer(plan.target, inspection.server);
         logger(`[${plan.target.handle}] deleted ${plan.target.instanceName}`);
       }
     }
@@ -140,6 +254,7 @@ export async function offboardPilotUsers(
         ((delayMs): Promise<void> =>
           new Promise((resolve) => setTimeout(resolve, delayMs))),
     );
+    await check();
     await removeDesiredState(rootDir, handles);
     await writeUsersTable(rootDir);
     await assertPilotUsersRemoved(rootDir, handles);
@@ -153,27 +268,37 @@ function resolveTarget(
   registry: PilotRegistry,
   handle: string,
   env: NodeJS.ProcessEnv,
+  project: string,
+  serverId: number,
 ): PilotOffboardTarget {
   const user = registry.users.find((candidate) => candidate.handle === handle);
+  if (!user)
+    throw new Error(
+      `Missing desired state for ${handle}; never infer retirement targets`,
+    );
   const fleetDomain = `${handle}${registry.pilot.domainSuffix}`;
-  const domain = user?.domain ?? fleetDomain;
+  const domain = user.domain;
   const previewDomain = derivePreviewDomain(domain, {
     sharedDomain: registry.pilot.domainSuffix,
   });
-  const zoneId = user?.cloudflareZoneId ?? requireEnv(env, "CF_ZONE_ID");
-  const repoName =
-    user?.contentRepo ?? `${registry.pilot.contentRepoPrefix}${handle}-content`;
-  const contentRepo = repoName.includes("/")
-    ? repoName
-    : `${registry.pilot.githubOrg}/${repoName}`;
+  const zoneId = user.cloudflareZoneId ?? requireEnv(env, "CF_ZONE_ID");
 
   return {
     handle,
     instanceName: `rover-${handle}`,
+    project,
+    serverId,
     domain,
     previewDomain,
     ...(domain === fleetDomain ? {} : { wwwDomain: `www.${domain}` }),
-    contentRepo,
+    ...(user.contentRepo === undefined
+      ? {}
+      : {
+          contentRepo: renderContentRepoRef(
+            user.contentRepo,
+            registry.pilot.githubOrg,
+          ),
+        }),
     cloudflareZoneId: zoneId,
   };
 }
@@ -183,29 +308,42 @@ async function verifyProviderCleanup(
   driver: PilotOffboardDriver,
   sleep: (delayMs: number) => Promise<void>,
 ): Promise<void> {
-  for (const target of targets) {
-    for (let attempt = 1; attempt <= 20; attempt += 1) {
-      const inspection = await driver.inspect(target);
-      if (
-        !inspection.server &&
-        inspection.dnsRecords.length === 0 &&
-        inspection.contentRepoArchived
-      ) {
-        break;
-      }
-      if (attempt === 20) {
-        throw new Error(`[${target.handle}] provider cleanup did not converge`);
-      }
-      await sleep(1_500);
-    }
-  }
+  const converge = async (
+    target: PilotOffboardTarget,
+    attemptsLeft: number,
+  ): Promise<void> => {
+    const inspection = await driver.inspect(target);
+    if (
+      !inspection.server &&
+      inspection.dnsRecords.length === 0 &&
+      inspection.contentRepoArchived
+    )
+      return;
+    if (attemptsLeft <= 1)
+      throw new Error(`[${target.handle}] provider cleanup did not converge`);
+    await sleep(1_500);
+    return converge(target, attemptsLeft - 1);
+  };
+  for (const target of targets) await converge(target, 20);
 }
 
 function validatePlans(plans: OffboardPilotUserPlan[]): void {
   for (const { target, inspection } of plans) {
-    if (inspection.server && inspection.server.name !== target.instanceName) {
+    if (
+      inspection.server &&
+      (inspection.server.name !== target.instanceName ||
+        inspection.server.id !== target.serverId)
+    ) {
       throw new Error(
-        `[${target.handle}] unexpected server name: ${inspection.server.name}`,
+        `[${target.handle}] server differs from retirement binding`,
+      );
+    }
+    if (
+      !inspection.server &&
+      (inspection.dnsRecords.length || !inspection.contentRepoArchived)
+    ) {
+      throw new Error(
+        `[${target.handle}] missing server with outstanding provider resources`,
       );
     }
     const expectedNames = new Set([
@@ -220,9 +358,9 @@ function validatePlans(plans: OffboardPilotUserPlan[]): void {
         );
       }
       if (
-        record.type === "A" &&
-        inspection.server?.ip &&
-        record.content !== inspection.server.ip
+        record.type === "A"
+          ? record.content !== inspection.server?.ip
+          : record.content !== target.domain || record.name === target.domain
       ) {
         throw new Error(
           `[${target.handle}] ${record.name} does not point to the retiring server`,
@@ -232,15 +370,32 @@ function validatePlans(plans: OffboardPilotUserPlan[]): void {
   }
 }
 
+/** A finished backup of exactly this server that is not yet due for deletion. */
+function isCurrentBackup(
+  backup: OffboardBackup,
+  target: PilotOffboardTarget,
+  today: string,
+): boolean {
+  return (
+    backup.serverId === target.serverId &&
+    backup.handle === target.handle &&
+    backup.deleteAfter > today
+  );
+}
+
 function logPlans(
   plans: OffboardPilotUserPlan[],
   dryRun: boolean,
   logger: (message: string) => void,
+  backupKind: string,
+  deleteAfter: string,
+  today: string,
 ): void {
   logger(
     `${dryRun ? "Dry run" : "Apply"}: ${plans.map(({ target }) => target.handle).join(", ")}`,
   );
-  for (const { target, inspection } of plans) {
+  for (const plan of plans) {
+    const { target, inspection } = plan;
     const server = inspection.server
       ? `delete ${target.instanceName}`
       : "already absent";
@@ -250,12 +405,24 @@ function logPlans(
             .map((record) => `${record.type} ${record.name}`)
             .join(", ")
         : "already absent";
-    const repo = inspection.contentRepoArchived
-      ? "already archived"
-      : `archive ${target.contentRepo}`;
-    logger(`[${target.handle}] server: ${server}; DNS: ${dns}; repo: ${repo}`);
+    const repo =
+      target.contentRepo === undefined
+        ? "none"
+        : inspection.contentRepoArchived
+          ? "already archived"
+          : `archive ${target.contentRepo}`;
+    const fresh = `${backupKind} of ${target.instanceName} before deletion, deleted after ${deleteAfter}`;
+    const backup = !inspection.server
+      ? "none (server already absent)"
+      : !plan.backup
+        ? fresh
+        : isCurrentBackup(plan.backup, target, today)
+          ? `keep ${plan.backup.location}, deleted after ${plan.backup.deleteAfter}`
+          : `${fresh}, replacing ${plan.backup.location} due ${plan.backup.deleteAfter}`;
+    logger(
+      `[${target.handle}] server: ${server}; DNS: ${dns}; repo: ${repo}; backup: ${backup}`,
+    );
   }
-  logger("Runtime backups: none");
 }
 
 async function removeDesiredState(
@@ -321,8 +488,10 @@ export function createPilotOffboardDriver(
 
   return {
     async inspect(target): Promise<PilotOffboardInspection> {
-      const [servers, dnsRecords, repository] = await Promise.all([
-        listServers(fetchImpl, hcloudToken, target.instanceName),
+      if (target.project !== requireEnv(options.env, "HCLOUD_PROJECT"))
+        throw new Error("Unexpected retirement project");
+      const [server, dnsRecords, repository] = await Promise.all([
+        inspectServer(fetchImpl, hcloudToken, target),
         Promise.all(
           [
             target.domain,
@@ -337,20 +506,18 @@ export function createPilotOffboardDriver(
             ),
           ),
         ).then((records) => records.flat()),
-        getRepository(fetchImpl, githubToken, target.contentRepo),
+        target.contentRepo === undefined
+          ? { archived: true }
+          : getRepository(fetchImpl, githubToken, target.contentRepo),
       ]);
-      if (servers.length > 1) {
-        throw new Error(
-          `[${target.handle}] expected at most one server, found ${servers.length}`,
-        );
-      }
       return {
-        ...(servers[0] ? { server: servers[0] } : {}),
+        ...(server ? { server } : {}),
         dnsRecords,
         contentRepoArchived: repository.archived,
       };
     },
     async archiveContentRepo(target): Promise<void> {
+      if (target.contentRepo === undefined) return;
       await requestJson(
         fetchImpl,
         `https://api.github.com/repos/${target.contentRepo}`,
@@ -363,65 +530,81 @@ export function createPilotOffboardDriver(
       );
     },
     async deleteDnsRecord(target, record): Promise<void> {
-      const payload = asRecord(
-        await requestJson(
-          fetchImpl,
-          `https://api.cloudflare.com/client/v4/zones/${target.cloudflareZoneId}/dns_records/${record.id}`,
-          {
-            method: "DELETE",
-            headers: cloudflareHeaders(cloudflareToken),
-          },
-          "Cloudflare DNS delete",
-        ),
-      );
-      if (payload["success"] !== true) {
-        throw new Error(`Cloudflare DNS delete failed for ${record.name}`);
-      }
-    },
-    async deleteServer(_target, server): Promise<void> {
-      await requestJson(
-        fetchImpl,
-        `https://api.hetzner.cloud/v1/servers/${server.id}`,
+      await cloudflareRequest(
+        { token: cloudflareToken, fetch: fetchImpl },
+        `zones/${target.cloudflareZoneId}/dns_records/${record.id}`,
         {
           method: "DELETE",
-          headers: { Authorization: `Bearer ${hcloudToken}` },
+          failure: `Cloudflare DNS delete failed for ${record.name}`,
+          timeoutMs: 15_000,
         },
-        "Hetzner server delete",
-        true,
+      );
+    },
+    async deleteServer(target, server): Promise<void> {
+      if (
+        server.id !== target.serverId ||
+        server.name !== target.instanceName ||
+        target.project !== requireEnv(options.env, "HCLOUD_PROJECT")
+      )
+        throw new Error("Unbound server deletion");
+      await hetznerRequest(
+        { token: hcloudToken, fetch: fetchImpl },
+        `servers/${server.id}`,
+        {
+          method: "DELETE",
+          failure: "Hetzner server delete failed",
+          allowEmpty: true,
+          timeoutMs: 15_000,
+        },
       );
     },
   };
 }
 
-async function listServers(
+async function inspectServer(
   fetchImpl: FetchLike,
   token: string,
-  instanceName: string,
-): Promise<PilotOffboardServer[]> {
-  const url = new URL("https://api.hetzner.cloud/v1/servers");
-  url.searchParams.set("label_selector", `brain=${instanceName}`);
+  { instanceName, serverId }: PilotOffboardTarget,
+): Promise<PilotOffboardServer | undefined> {
+  const hetzner = { token, fetch: fetchImpl };
   const payload = asRecord(
-    await requestJson(
-      fetchImpl,
-      url.toString(),
-      { headers: { Authorization: `Bearer ${token}` } },
-      "Hetzner server lookup",
+    await hetznerRequest(
+      hetzner,
+      `servers?label_selector=${encodeURIComponent(`brain=${instanceName}`)}`,
+      { failure: "Hetzner server lookup failed", timeoutMs: 15_000 },
     ),
   );
   const servers = payload["servers"];
   if (!Array.isArray(servers)) {
     throw new Error("Hetzner server lookup returned an invalid payload");
   }
-  return servers.map((value) => {
-    const server = asRecord(value);
-    const publicNet = asOptionalRecord(server["public_net"]);
-    const ipv4 = asOptionalRecord(publicNet?.["ipv4"]);
-    return {
-      id: requireNumber(server["id"], "Hetzner server id"),
-      name: requireString(server["name"], "Hetzner server name"),
-      ...(typeof ipv4?.["ip"] === "string" ? { ip: ipv4["ip"] } : {}),
-    };
-  });
+  // A relabelled machine disappears from the selector without being deleted.
+  if (servers.length === 0) {
+    const failure = "Could not confirm deletion of the bound server ID";
+    const found = await hetznerRequest(hetzner, `servers/${serverId}`, {
+      failure,
+      allowNotFound: true,
+    });
+    if (found === undefined) return undefined;
+    throw new Error(failure);
+  }
+  const server = asRecord(servers[0]);
+  if (
+    servers.length !== 1 ||
+    server["id"] !== serverId ||
+    server["name"] !== instanceName ||
+    asRecord(server["labels"])["brain"] !== instanceName
+  ) {
+    throw new Error("Expected exactly the bound server ID, name and label");
+  }
+  const ipv4 = asOptionalRecord(
+    asOptionalRecord(server["public_net"])?.["ipv4"],
+  );
+  return {
+    id: serverId,
+    name: instanceName,
+    ...(typeof ipv4?.["ip"] === "string" ? { ip: ipv4["ip"] } : {}),
+  };
 }
 
 async function listDnsRecords(
@@ -430,22 +613,13 @@ async function listDnsRecords(
   zoneId: string,
   name: string,
 ): Promise<PilotOffboardDnsRecord[]> {
-  const url = new URL(
-    `https://api.cloudflare.com/client/v4/zones/${zoneId}/dns_records`,
+  const failure = `Cloudflare DNS lookup failed for ${name}`;
+  const records = await cloudflareRequest(
+    { token, fetch: fetchImpl },
+    `zones/${zoneId}/dns_records?${new URLSearchParams({ name })}`,
+    { failure, timeoutMs: 15_000 },
   );
-  url.searchParams.set("name", name);
-  const payload = asRecord(
-    await requestJson(
-      fetchImpl,
-      url.toString(),
-      { headers: cloudflareHeaders(token) },
-      "Cloudflare DNS lookup",
-    ),
-  );
-  const records = payload["result"];
-  if (payload["success"] !== true || !Array.isArray(records)) {
-    throw new Error(`Cloudflare DNS lookup failed for ${name}`);
-  }
+  if (!Array.isArray(records)) throw new Error(failure);
   return records.map((value) => {
     const record = asRecord(value);
     const type = requireString(record["type"], "Cloudflare record type");
@@ -485,14 +659,14 @@ async function requestJson(
   url: string,
   init: RequestInit,
   label: string,
-  allowEmpty = false,
 ): Promise<unknown> {
-  const response = await fetchImpl(url, init);
+  const response = await fetchImpl(url, {
+    ...init,
+    redirect: "error",
+    signal: AbortSignal.timeout(15_000),
+  });
+  if (!response.ok) throw new Error(`${label} failed (${response.status})`);
   const text = await response.text();
-  if (!response.ok) {
-    throw new Error(`${label} failed (${response.status}): ${text}`);
-  }
-  if (!text && allowEmpty) return {};
   try {
     const payload: unknown = JSON.parse(text);
     return payload;
@@ -510,18 +684,10 @@ function githubHeaders(token: string): Record<string, string> {
   };
 }
 
-function cloudflareHeaders(token: string): Record<string, string> {
-  return { Authorization: `Bearer ${token}` };
-}
-
 function requireEnv(env: NodeJS.ProcessEnv, name: string): string {
   const value = env[name];
   if (!value) throw new Error(`Missing required environment variable: ${name}`);
   return value;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function asRecord(value: unknown): Record<string, unknown> {
@@ -540,20 +706,6 @@ function requireString(value: unknown, label: string): string {
     throw new Error(`Missing ${label}`);
   }
   return value;
-}
-
-function requireNumber(value: unknown, label: string): number {
-  if (typeof value !== "number") throw new Error(`Missing ${label}`);
-  return value;
-}
-
-async function fileExists(path: string): Promise<boolean> {
-  try {
-    await access(path);
-    return true;
-  } catch {
-    return false;
-  }
 }
 
 export async function assertPilotUsersRemoved(

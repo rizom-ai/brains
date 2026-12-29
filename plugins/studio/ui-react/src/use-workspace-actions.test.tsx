@@ -30,17 +30,33 @@ function publishingWorkspace(
     priority: 1,
     permission: "trusted",
     entityTypes: ["post"],
-    publishesEntityTypes: true,
+    lifecycle: {
+      field: "status",
+      initial: "draft",
+      states: [
+        { id: "draft", label: "Draft" },
+        { id: "published", label: "Published" },
+      ],
+      steps: [
+        {
+          action: "queue",
+          label: "Add to queue",
+          from: ["draft"],
+          to: "draft",
+        },
+        {
+          action: "publish",
+          label: "Publish now",
+          from: ["draft"],
+          to: "published",
+          confirms: true,
+        },
+      ],
+    },
+    section: "publish",
     ...overrides,
   };
 }
-
-const confirmation = {
-  confirmed: true as const,
-  confirmationToken: "token-1",
-  contentHash: "token-1",
-  expiresAt: "2026-09-19T01:00:00.000Z",
-};
 
 const refreshAction = {
   actionId: "refresh",
@@ -114,6 +130,7 @@ async function renderActions(
       activeWorkspaceId: null,
       entityType: "post",
       mode: editingPost,
+      publishable: true,
       declarativeWorkspaceActionMutation,
       openEntity: (id): void => {
         harness.opened.push(id);
@@ -135,26 +152,34 @@ async function renderActions(
 }
 
 describe("useWorkspaceActions", () => {
-  it("refuses to publish an entity type no workspace claims", async () => {
+  const publish = {
+    action: "publish",
+    label: "Publish now",
+    confirms: true as const,
+  };
+  const queue = { action: "queue", label: "Add to queue" };
+
+  it("refuses a step for an entity type no lifecycle covers", async () => {
     const harness = await renderActions({ success: true });
 
     let caught: unknown;
     try {
-      await harness.actions().performPublishingAction({
-        type: "publish",
+      await harness.actions().performLifecycleStep({
         entityType: "note",
         entityId: "n1",
-        confirmation,
+        step: queue,
       });
     } catch (error) {
       caught = error;
     }
 
-    expect(caughtError(caught).message).toBe("Publishing is unavailable");
+    expect(caughtError(caught).message).toBe(
+      "No workspace moves this entry along",
+    );
     expect(harness.dispatched).toEqual([]);
   });
 
-  it("prepares a confirmation before publishing and does not reopen yet", async () => {
+  it("prepares a confirmation for a step that asks for one, and does not reopen yet", async () => {
     const harness = await renderActions({
       kind: "prepared-confirmation",
       token: "token-1",
@@ -162,19 +187,26 @@ describe("useWorkspaceActions", () => {
       expiresAt: "2026-09-19T01:00:00.000Z",
     });
 
-    const outcome = await harness.actions().performPublishingAction({
-      type: "publish",
+    const outcome = await harness.actions().performLifecycleStep({
       entityType: "post",
       entityId: "p1",
+      step: publish,
     });
 
-    expect(harness.dispatched[0]?.action.invocation).toEqual({
-      mode: "prepare",
+    expect(harness.dispatched[0]?.action).toMatchObject({
+      actionId: "publish",
+      label: "Publish now",
+      input: {
+        entityType: "post",
+        entityId: "p1",
+        expectedContentHash: "hash-1",
+      },
+      invocation: { mode: "prepare" },
     });
-    expect(outcome).toMatchObject({
+    expect(outcome).toEqual({
       needsConfirmation: true,
       summary: "Publish this post?",
-      args: { confirmed: true, confirmationToken: "token-1" },
+      token: "token-1",
     });
     expect(harness.opened).toEqual([]);
   });
@@ -184,30 +216,31 @@ describe("useWorkspaceActions", () => {
 
     let caught: unknown;
     try {
-      await harness.actions().performPublishingAction({
-        type: "publish",
+      await harness.actions().performLifecycleStep({
         entityType: "post",
         entityId: "p1",
+        step: publish,
       });
     } catch (error) {
       caught = error;
     }
 
-    expect(caughtError(caught).message).toBe(
-      "Publishing confirmation is unavailable",
-    );
+    expect(caughtError(caught).message).toBe("The confirmation is unavailable");
   });
 
-  it("executes a confirmed publish and reopens the entity being edited", async () => {
+  it("takes a confirmed step and reopens the entry being edited", async () => {
     const harness = await renderActions({ success: true });
 
-    const outcome = await harness.actions().performPublishingAction({
-      type: "publish",
+    const outcome = await harness.actions().performLifecycleStep({
       entityType: "post",
       entityId: "p1",
-      confirmation,
+      step: publish,
+      confirmationToken: "token-1",
     });
 
+    expect(harness.dispatched[0]?.action.input).toMatchObject({
+      expectedContentHash: "hash-1",
+    });
     expect(harness.dispatched[0]?.action.invocation).toEqual({
       mode: "execute",
       token: "token-1",
@@ -216,18 +249,72 @@ describe("useWorkspaceActions", () => {
     expect(harness.opened).toEqual(["p1"]);
   });
 
-  it("surfaces a failed action and leaves the editor alone", async () => {
+  it("asks a step's fixed question first, then takes it once confirmed", async () => {
+    const harness = await renderActions(
+      { success: true },
+      { publishable: false },
+    );
+    const drop = { action: "drop", label: "Drop", asks: "Drop this card?" };
+
+    const asked = await harness.actions().performLifecycleStep({
+      entityType: "post",
+      entityId: "p1",
+      step: drop,
+    });
+    expect(asked).toEqual({
+      needsConfirmation: true,
+      summary: "Drop this card?",
+      token: "",
+    });
+    expect(harness.dispatched).toEqual([]);
+
+    const outcome = await harness.actions().performLifecycleStep({
+      entityType: "post",
+      entityId: "p1",
+      step: drop,
+      confirmed: true,
+    });
+    expect(harness.dispatched[0]?.action).toEqual({
+      actionId: "drop",
+      label: "Drop",
+      input: { entityType: "post", entityId: "p1" },
+    });
+    expect(outcome).toEqual({ success: true });
+  });
+
+  it("queues only the version open in the editor", async () => {
+    const harness = await renderActions({ success: true });
+
+    const outcome = await harness.actions().performLifecycleStep({
+      entityType: "post",
+      entityId: "p1",
+      step: queue,
+    });
+
+    expect(harness.dispatched[0]?.action).toEqual({
+      actionId: "queue",
+      label: "Add to queue",
+      input: {
+        entityType: "post",
+        entityId: "p1",
+        expectedContentHash: "hash-1",
+      },
+    });
+    expect(outcome).toEqual({ success: true });
+    expect(harness.opened).toEqual(["p1"]);
+  });
+
+  it("surfaces a failed step and leaves the editor alone", async () => {
     const harness = await renderActions({
       success: false,
       error: "Publishing failed",
       code: "conflict",
     });
 
-    const outcome = await harness.actions().performPublishingAction({
-      type: "reorder",
+    const outcome = await harness.actions().performLifecycleStep({
       entityType: "post",
       entityId: "p1",
-      position: 2,
+      step: queue,
     });
 
     expect(outcome).toEqual({
@@ -251,6 +338,28 @@ describe("useWorkspaceActions", () => {
     expect(caughtError(caught).message).toBe(
       "Declarative workspace is unavailable",
     );
+  });
+
+  it("does not refresh project records for a proposal awaiting approval", async () => {
+    const queryClient = createStudioQueryClient();
+    const key = ["studio", "project-home", "alex", "projects"];
+    queryClient.setQueryData(key, []);
+    const prepared = {
+      kind: "prepared-confirmation",
+      summary: "Move one card",
+      token: "review",
+    };
+    const harness = await renderActions(prepared, {
+      activeWorkspaceId: "action-board:board",
+      queryClient,
+    });
+    expect(
+      await harness.actions().performDeclarativeAction({
+        ...refreshAction,
+        invocation: { mode: "prepare" },
+      }),
+    ).toEqual(prepared);
+    expect(queryClient.getQueryState(key)?.isInvalidated).toBe(false);
   });
 
   it("dispatches a declarative action to the active workspace", async () => {

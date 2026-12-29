@@ -4,8 +4,20 @@ import { expectDefined } from "@brains/utils/expect-defined";
 import { deferred } from "@brains/utils/deferred";
 import { setImmediate as nextTurn } from "node:timers/promises";
 import { AgentService } from "../src/agent-service";
+import { AIProviderDeclinedError } from "../src/errors";
 import type { AgentResponse } from "../src";
-import { createSilentLogger, waitUntil } from "@brains/test-utils";
+import type { AgentConfig, ChatContext } from "../src/agent-types";
+import {
+  createMockLogger,
+  createSilentLogger,
+  waitUntil,
+} from "@brains/test-utils";
+import {
+  agentTurnFailedMessage,
+  approvedActionFailedMessage,
+  parseAgentResponse,
+  StaysHereRefusal,
+} from "@brains/contracts";
 import { z } from "@brains/utils/zod";
 import { MCPService, type IMCPService, type Tool } from "@brains/mcp-service";
 import { createMockMessageBus } from "@brains/messaging-service/test";
@@ -132,6 +144,7 @@ const createMockConversationService = (): IConversationService => ({
   listConversations: mock(() => Promise.resolve([])),
   searchConversations: mock(() => Promise.resolve([])),
   updateConversationMetadata: mock(() => Promise.resolve(false)),
+  forgetMessages: mock(() => Promise.resolve(0)),
   deleteConversation: mock(() => Promise.resolve(false)),
   deleteExpiredGuestConversations: mock(() => Promise.resolve(0)),
   close: mock(() => {}),
@@ -524,7 +537,21 @@ describe("AgentService", () => {
       );
 
       expect(response.text).toContain("knowledge base ready");
+      expect(response.error).toBeUndefined();
       expect(response.usage.totalTokens).toBe(0);
+      // Studio keeps the question for another try only when the turn failed.
+      const studio = await service.chat("What comes first?", "studio-chat", {
+        interfaceType: "web-chat",
+      });
+      expect(studio.error).toContain("knowledge base ready");
+      const peer = await service.chat("Check this claim", "peer-conversation", {
+        interfaceType: "a2a",
+      });
+      expect(peer).toMatchObject({
+        text: response.text,
+        error: response.text,
+        usage: { totalTokens: 0 },
+      });
       expect(mockGenerate).not.toHaveBeenCalled();
     });
 
@@ -588,6 +615,12 @@ describe("AgentService", () => {
         "generate() call args",
       );
       const messages = callArgs.messages;
+
+      // The request checks read a short answer beside what it replied to.
+      expect(callArgs.options).toMatchObject({
+        userText: "New message",
+        precedingMessage: "Previous response",
+      });
 
       // Should include history plus new message
       expect(messages.length).toBe(3);
@@ -749,7 +782,7 @@ describe("AgentService", () => {
           {
             type: "text",
             text: expect.stringContaining(
-              '- robot.png; upload: { kind: "upload", id: "upload-123" }; mediaType: image/png',
+              '- robot.png; upload id: "upload-123"; mediaType: image/png',
             ),
           },
           {
@@ -857,7 +890,7 @@ describe("AgentService", () => {
           {
             type: "text",
             text: expect.stringContaining(
-              '- robot.png; upload: { kind: "upload", id: "upload-123" }; mediaType: image/png',
+              '- robot.png; upload id: "upload-123"; mediaType: image/png',
             ),
           },
           {
@@ -1005,7 +1038,7 @@ describe("AgentService", () => {
           {
             type: "text",
             text: expect.stringContaining(
-              '- distributed-systems-primer.pdf; upload: { kind: "upload", id: "upload-pdf" }; mediaType: application/pdf',
+              '- distributed-systems-primer.pdf; upload id: "upload-pdf"; mediaType: application/pdf',
             ),
           },
           {
@@ -1528,7 +1561,7 @@ describe("AgentService", () => {
       expect(messages.at(-1)).toEqual({
         role: "user",
         content: expect.stringContaining(
-          '- durable-notes.md; upload: { kind: "upload", id: "upload-123" }; mediaType: text/markdown',
+          '- durable-notes.md; upload id: "upload-123"; mediaType: text/markdown',
         ),
       });
       expect(mockConversationService.addMessage).toHaveBeenNthCalledWith(
@@ -2218,11 +2251,50 @@ describe("AgentService", () => {
       );
 
       const response = await service.chat("Hello", "test-conversation");
-      expect(response.text).toContain("Agent error");
-      expect(response).toEqual(
-        expect.objectContaining({ error: "Agent error" }),
-      );
+      expect(response.text).toBe(agentTurnFailedMessage);
+      expect(response.error).toBe(agentTurnFailedMessage);
     });
+
+    it.each(["public", "trusted", "admin"] as const)(
+      "tells a %s sender in a room only that the turn failed, and logs why once",
+      async (userPermissionLevel) => {
+        const failure = new Error(
+          "Failed after 3 attempts. Last error: Rate limit reached for gpt-x in organization org-SECRET123",
+        );
+        mockGenerate.mockImplementationOnce(() => Promise.reject(failure));
+        const logged = createMockLogger();
+        const service = AgentService.createFresh(
+          mockMCPService,
+          mockConversationService,
+          mockCharacterService,
+          mockProfileService,
+          logged,
+          { agentFactory: mockAgentFactory },
+        );
+
+        const response = await service.chat("Hello", "matrix:room1", {
+          interfaceType: "matrix",
+          channelId: "room1",
+          userPermissionLevel,
+          source: { messageId: "message-1" },
+        });
+
+        expect(response.text).toBe(agentTurnFailedMessage);
+        // The cause is beside the answer for operator tools such as the
+        // evaluations; what every interface reads of it has no such field.
+        expect(response.failureCause).toBe(failure.message);
+        expect(JSON.stringify(parseAgentResponse(response))).not.toMatch(
+          /org-SECRET|gpt-x|Rate/,
+        );
+        expect(logged.error).toHaveBeenCalledTimes(1);
+        expect(logged.error).toHaveBeenCalledWith("Agent turn failed", {
+          conversationId: "matrix:room1",
+          interfaceType: "matrix",
+          messageId: "message-1",
+          error: failure,
+        });
+      },
+    );
 
     it("keeps failed-turn uploads available to the next agent call", async () => {
       const storedMessages: Message[] = [];
@@ -2276,7 +2348,7 @@ describe("AgentService", () => {
       );
       await service.chat("try again", "test-conversation");
 
-      expect(failedResponse.text).toContain("Agent error");
+      expect(failedResponse.text).toBe(agentTurnFailedMessage);
       expect(uploadAttachmentResolver).toHaveBeenCalledWith({
         kind: "upload",
         id: "upload-pdf",
@@ -2288,7 +2360,7 @@ describe("AgentService", () => {
           {
             type: "text",
             text: expect.stringContaining(
-              '- brief.pdf; upload: { kind: "upload", id: "upload-pdf" }; mediaType: application/pdf',
+              '- brief.pdf; upload id: "upload-pdf"; mediaType: application/pdf',
             ),
           },
           {
@@ -2299,6 +2371,73 @@ describe("AgentService", () => {
           },
         ],
       });
+    });
+
+    it("keeps agent diagnostics out of both fields of a failed peer turn", async () => {
+      mockGenerate.mockImplementation(async () => {
+        throw new Error("private runtime details");
+      });
+      const service = AgentService.createFresh(
+        mockMCPService,
+        mockConversationService,
+        mockCharacterService,
+        mockProfileService,
+        logger,
+        { agentFactory: mockAgentFactory },
+      );
+      const response = await service.chat("hello", "peer-failure", {
+        interfaceType: "a2a",
+      });
+      expect(response.text).toContain("could not answer");
+      expect(response.error).toBe(response.text);
+      expect(JSON.stringify(parseAgentResponse(response))).not.toContain(
+        "private runtime details",
+      );
+    });
+
+    it("tells the user plainly when the AI provider declined the turn", async () => {
+      mockGenerate.mockImplementation(async () => {
+        throw new AIProviderDeclinedError(new Error("flagged"));
+      });
+      const service = AgentService.createFresh(
+        mockMCPService,
+        mockConversationService,
+        mockCharacterService,
+        mockProfileService,
+        logger,
+        { agentFactory: mockAgentFactory },
+      );
+
+      const response = await service.chat("hello", "test-conversation");
+
+      const declined =
+        "The AI provider declined this request. Try rephrasing your message.";
+      expect(response.text).toBe(declined);
+      expect(response.error).toBe(declined);
+    });
+
+    it("reports a refusal after a tool ran as an error, not as an answer", async () => {
+      const declined =
+        "The AI provider declined this request. Try rephrasing your message.";
+      mockGenerate.mockImplementation(async () => ({
+        text: declined,
+        steps: [],
+        usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },
+        declined: true as const,
+      }));
+      const service = AgentService.createFresh(
+        mockMCPService,
+        mockConversationService,
+        mockCharacterService,
+        mockProfileService,
+        logger,
+        { agentFactory: mockAgentFactory },
+      );
+
+      const response = await service.chat("hello", "test-conversation");
+
+      expect(response.text).toBe(declined);
+      expect(response.error).toBe(declined);
     });
 
     it("drains queued messages after a turn errors", async () => {
@@ -2342,7 +2481,7 @@ describe("AgentService", () => {
         second,
       ]);
 
-      expect(firstResponse.text).toContain("Agent error");
+      expect(firstResponse.text).toBe(agentTurnFailedMessage);
       expect(secondResponse.text).toBe("response-2");
       expect(mockGenerate).toHaveBeenCalledTimes(2);
     });
@@ -2369,7 +2508,13 @@ describe("AgentService", () => {
   });
 
   describe("confirmation flow", () => {
-    // Helper: make the agent return a tool result with needsConfirmation
+    function approvalIdOf(response: AgentResponse, index = 0): string {
+      return expectDefined(
+        response.pendingConfirmations?.[index],
+        "pending approval",
+      ).id;
+    }
+
     const adminConfirmationContext = {
       userPermissionLevel: "admin" as const,
       interfaceType: "evaluation",
@@ -2409,6 +2554,419 @@ describe("AgentService", () => {
       };
     };
 
+    it.each(["web-chat", "mcp", "cli", "slack"])(
+      "requires a separate %s decision by the requester per peer message, even if the model repeats ids",
+      async (transport) => {
+        const toolName = "agent_call";
+        const messages = ["First?", "Second?"];
+        const agent = "partner.example";
+        const handler = mock(async (_input: unknown) => ({
+          success: true as const,
+          data: {
+            state: "completed",
+            response: "Saturday.",
+            sources: [
+              {
+                id: "post:rota",
+                title: "Rota",
+                source: "post",
+                url: "https://partner.example/rota",
+              },
+            ],
+          },
+          completionDetail: "Saturday.",
+        }));
+        const tool: Tool = {
+          name: toolName,
+          description: "Ask",
+          inputSchema: { agent: z.string(), message: z.string() },
+          visibility: "trusted",
+          handler,
+        };
+        mockMCPService.listAgentToolsForPermissionLevel = mock(() => [
+          { pluginId: "test", tool },
+        ]);
+        const calls = messages.map((message, i) => ({
+          toolName,
+          toolCallId: `call-${i}`,
+          input: { agent, message },
+        }));
+        mockAgentGenerateResult = {
+          text: "Sent!",
+          steps: [
+            {
+              toolCalls: calls,
+              toolResults: calls.map(({ toolName, toolCallId, input }) => ({
+                toolName,
+                toolCallId,
+                output: {
+                  needsConfirmation: true,
+                  toolName,
+                  summary: `Send this message to ${agent}?`,
+                  preview: input.message,
+                  completionSummary: `Reply from ${agent}`,
+                  args: {
+                    ...input,
+                    confirmed: true,
+                    confirmationToken: "private",
+                  },
+                },
+              })),
+            },
+          ],
+          usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },
+        };
+        const service = AgentService.createFresh(
+          mockMCPService,
+          mockConversationService,
+          mockCharacterService,
+          mockProfileService,
+          logger,
+          { agentFactory: mockAgentFactory },
+        );
+        const user = (
+          userId: string,
+          interfaceType = transport,
+        ): ChatContext => ({
+          interfaceType,
+          channelId: "original",
+          userPermissionLevel: "admin" as const,
+          actor: {
+            identity: { kind: "user" as const, userId, canonicalId: userId },
+            interfaceType,
+            role: "user" as const,
+          },
+        });
+        const owner: ChatContext = {
+          ...user("alice"),
+          userPermissionLevel: "trusted",
+        };
+        const room = "test-conversation";
+        if (!owner.actor) throw new Error("Missing requester");
+        const bot = { ...owner, actor: { ...owner.actor, isBot: true } };
+        const blocked = await service.chat("Ask twice", room, bot);
+        expect(blocked.text).toContain("Nothing sent");
+        expect(blocked.pendingConfirmations ?? []).toHaveLength(0);
+        expect(blocked.cards ?? []).toHaveLength(0);
+        expect(mockGenerate).toHaveBeenCalledTimes(1);
+        mockGenerate.mockClear();
+        const first = await service.chat("Ask twice", room, owner);
+        expect(first.text).toContain("Nothing sent");
+        expect(first.pendingConfirmations).toHaveLength(2);
+        expect(JSON.stringify(first)).not.toContain("confirmationToken");
+        const [one, two] = first.pendingConfirmations ?? [];
+        if (!one || !two) throw new Error("Missing reviews");
+        const decide = (
+          id: string,
+          yes = true,
+          caller = owner,
+        ): Promise<AgentResponse> =>
+          service.confirmPendingAction(room, yes, id, caller);
+        await decide(one.id, false);
+        await service.chat("yes", room, owner);
+        expect(two.id).toStartWith("approval:peer-");
+        await decide(two.id, true, bot);
+        await decide(two.id, true, {
+          ...owner,
+          actor: { ...owner.actor, role: "assistant" },
+        });
+        expect(handler).not.toHaveBeenCalled();
+        const denied = await decide(two.id, true, user("bob"));
+        expect(denied.pendingConfirmations).toEqual([]);
+        expect(
+          (await service.chat("yes", room, user("bob"))).pendingConfirmations,
+        ).toEqual([]);
+        const { channelId: _channel, ...unbound } = owner;
+        await decide(two.id, true, unbound);
+        await decide(two.id, true, {
+          ...owner,
+          userPermissionLevel: "public",
+        });
+        await decide(
+          two.id,
+          true,
+          user("alice", transport === "cli" ? "web-chat" : "cli"),
+        );
+        await decide(two.id, true, { ...owner, channelId: "elsewhere" });
+        await decide(two.id, true, {
+          ...owner,
+          interfaceId: "another-install",
+        });
+        await decide(two.id, true, {
+          ...owner,
+          audience: {
+            permissionLevel: "trusted",
+            directMessages: false,
+            groupId: "different-group",
+          },
+        });
+        expect(handler).not.toHaveBeenCalled();
+        const [sent] = await Promise.all([decide(two.id), decide(two.id)]);
+        expect(sent.text).toBe("Reply from partner.example\n\nSaturday.");
+        expect(sent.cards).toContainEqual(
+          expect.objectContaining({
+            kind: "sources",
+            sources: [expect.objectContaining({ title: "Rota" })],
+          }),
+        );
+        expect(handler).toHaveBeenCalledTimes(1);
+        expect(two.args).toEqual({ agent, message: "Second?" });
+        expect(handler).toHaveBeenCalledWith(
+          {
+            agent,
+            message: "Second?",
+            confirmed: true,
+            confirmationToken: "private",
+          },
+          expect.objectContaining({
+            interfaceType: transport,
+            peerMessageReview: true,
+          }),
+        );
+        expect(mockGenerate).toHaveBeenCalledTimes(1);
+        const fresh = await service.chat("Ask again", room, owner);
+        expect(fresh.pendingConfirmations?.[1]?.id).not.toBe(two.id);
+        await decide(two.id);
+        expect(handler).toHaveBeenCalledTimes(1);
+      },
+    );
+
+    describe("a reply that asks for confirmation with nothing to approve", () => {
+      const usage = { inputTokens: 1, outputTokens: 2, totalTokens: 3 };
+      const claim = (
+        steps: BrainAgentResult["steps"] = [],
+        text = "Confirmation required.",
+      ): BrainAgentResult => ({ text, steps, usage });
+      const call = (
+        toolName: string,
+        output: unknown,
+      ): BrainAgentResult["steps"][number] => ({
+        toolCalls: [{ toolCallId: `call-${toolName}`, toolName, input: {} }],
+        toolResults: [{ toolCallId: `call-${toolName}`, toolName, output }],
+      });
+      const proposal = call("system_update", {
+        needsConfirmation: true,
+        toolName: "system_update",
+        summary: "Update the note?",
+        args: { id: "note" },
+      });
+      const ask = async (
+        ...results: BrainAgentResult[]
+      ): Promise<AgentResponse> => {
+        const remaining = [...results];
+        mockGenerate.mockImplementation(
+          async () => remaining.shift() ?? claim(),
+        );
+        const tool = (
+          name: string,
+          sideEffects: NonNullable<Tool["sideEffects"]>,
+        ): { pluginId: string; tool: Tool } => ({
+          pluginId: "system",
+          tool: {
+            name,
+            description: name,
+            inputSchema: {},
+            handler: async () => ({ success: true, data: {} }),
+            sideEffects,
+          },
+        });
+        mockMCPService.listAgentToolsForPermissionLevel = mock(() => [
+          tool("system_get", "none"),
+          tool("system_update", "writes"),
+        ]);
+        return AgentService.createFresh(
+          mockMCPService,
+          mockConversationService,
+          mockCharacterService,
+          mockProfileService,
+          logger,
+          { agentFactory: mockAgentFactory },
+        ).chat(
+          "replace the note",
+          "test-conversation",
+          adminConfirmationContext,
+        );
+      };
+
+      it("asks the model again and returns the approval it then requests", async () => {
+        const response = await ask(claim(), claim([proposal], ""));
+
+        expect(mockGenerate).toHaveBeenCalledTimes(2);
+        expect(response.text).toBe("Confirmation required.");
+        expect(response.pendingConfirmations).toHaveLength(1);
+        expect(response.usage.totalTokens).toBe(6);
+        expect(mockGenerate.mock.calls[1]?.[0].messages.at(-1)).toMatchObject({
+          role: "user",
+        });
+      });
+
+      it("asks again after reads and after an update that was refused", async () => {
+        const response = await ask(
+          claim(
+            [
+              call("system_get", { success: true, data: {} }),
+              call("system_update", { success: false, error: "Not found" }),
+            ],
+            "Here is the change.\n\nConfirmation required.",
+          ),
+          claim([proposal], ""),
+        );
+
+        expect(mockGenerate).toHaveBeenCalledTimes(2);
+        expect(response.pendingConfirmations).toHaveLength(1);
+      });
+
+      it("says nothing is waiting when the model still requests no approval", async () => {
+        const response = await ask(claim(), claim());
+
+        expect(mockGenerate).toHaveBeenCalledTimes(2);
+        expect(response.pendingConfirmations).toBeUndefined();
+        expect(response.text).not.toContain("Confirmation required");
+        expect(response.text).toContain("Nothing is waiting for your approval");
+      });
+
+      it("does not run the turn again once something was written", async () => {
+        const response = await ask(
+          claim([call("system_update", { success: true, data: {} })]),
+        );
+
+        expect(mockGenerate).toHaveBeenCalledTimes(1);
+        expect(response.text).not.toContain("Confirmation required");
+      });
+    });
+
+    describe("a reply that leaves out what was asked for", () => {
+      const usage = { inputTokens: 1, outputTokens: 2, totalTokens: 3 };
+      const result = (
+        text: string,
+        steps: BrainAgentResult["steps"] = [],
+      ): BrainAgentResult => ({ text, steps, usage });
+      const call = (
+        toolName: string,
+        output: unknown,
+      ): BrainAgentResult["steps"][number] => ({
+        toolCalls: [
+          {
+            toolCallId: `call-${toolName}`,
+            toolName,
+            input: { action: "status" },
+          },
+        ],
+        toolResults: [{ toolCallId: `call-${toolName}`, toolName, output }],
+      });
+      const status = call("playbook_manage", {
+        success: true,
+        data: { activeRun: { id: "run", status: "active" } },
+      });
+      const list = call("action-board_list", {
+        success: true,
+        data: { cards: ["Posters need a room number"] },
+      });
+      const blockers = "The posters need a room number.";
+      const advice = "Confirm the room first, so the posters can be printed.";
+      const ask = async (
+        check: NonNullable<AgentConfig["replyDraftCheck"]>,
+        ...results: BrainAgentResult[]
+      ): Promise<AgentResponse> => {
+        const remaining = [...results];
+        mockGenerate.mockImplementation(
+          async () => remaining.shift() ?? result("Unexpected"),
+        );
+        return AgentService.createFresh(
+          mockMCPService,
+          mockConversationService,
+          mockCharacterService,
+          mockProfileService,
+          logger,
+          { agentFactory: mockAgentFactory, replyDraftCheck: check },
+        ).chat(
+          "Now finish it. What is still blocking us?",
+          "test-conversation",
+          adminConfirmationContext,
+        );
+      };
+
+      it("asks once more, without tools, from what the turn already read", async () => {
+        const addMessage = mock(mockConversationService.addMessage);
+        mockConversationService.addMessage = addMessage;
+        const check = mock(async () => "No first action is recommended.");
+        const response = await ask(
+          check,
+          result(blockers, [status, list]),
+          result(advice),
+        );
+
+        expect(response.text).toBe(advice);
+        expect(response.usage.totalTokens).toBe(6);
+        expect(check).toHaveBeenCalledTimes(1);
+        expect(check).toHaveBeenCalledWith(
+          expect.objectContaining({
+            question: "Now finish it. What is still blocking us?",
+            reply: blockers,
+            userPermissionLevel: "admin",
+          }),
+        );
+        expect(mockGenerate).toHaveBeenCalledTimes(2);
+        const retry = mockGenerate.mock.calls[1]?.[0];
+        expect(retry?.options.disableTools).toBe(true);
+        const reminder = JSON.stringify(retry?.messages.at(-1));
+        expect(reminder).toContain("No first action is recommended.");
+        expect(reminder).toContain("Posters need a room number");
+        // The saved reply keeps the facts of the turn that did the reading.
+        const saved = JSON.stringify(addMessage.mock.calls.at(-1));
+        expect(saved).toContain(advice);
+        expect(saved).not.toContain(blockers);
+        expect(saved).toContain("action-board_list");
+      });
+
+      it("sends the draft as written when nothing is missing", async () => {
+        const response = await ask(
+          async () => undefined,
+          result(blockers, [status, list]),
+        );
+        expect(response.text).toBe(blockers);
+        expect(mockGenerate).toHaveBeenCalledTimes(1);
+      });
+
+      it("sends the draft when the check fails", async () => {
+        const response = await ask(
+          async () => {
+            throw new Error("judge unavailable");
+          },
+          result(blockers, [status, list]),
+        );
+        expect(response.text).toBe(blockers);
+        expect(mockGenerate).toHaveBeenCalledTimes(1);
+      });
+
+      it("keeps the draft when the second answer is empty", async () => {
+        const response = await ask(
+          async () => "No first action is recommended.",
+          result(blockers, [status, list]),
+          result(""),
+        );
+        expect(response.text).toBe(blockers);
+      });
+
+      it("never checks a reply that awaits an approval", async () => {
+        const check = mock(async () => "No first action is recommended.");
+        const response = await ask(
+          check,
+          result("", [
+            call("system_update", {
+              needsConfirmation: true,
+              toolName: "system_update",
+              summary: "Update the note?",
+              args: { id: "note" },
+            }),
+          ]),
+        );
+        expect(response.pendingConfirmations).toHaveLength(1);
+        expect(check).not.toHaveBeenCalled();
+        expect(mockGenerate).toHaveBeenCalledTimes(1);
+      });
+    });
+
     it("implicitly declines an authorized pending confirmation before processing a topic change", async () => {
       setupConfirmationResponse("Please confirm deleting the note.");
 
@@ -2426,7 +2984,9 @@ describe("AgentService", () => {
         "test-conversation",
         adminConfirmationContext,
       );
-      expect(pending.text).toBe("Confirmation required.");
+      expect(pending.text).toBe(
+        "Please confirm deleting the note.\n\nConfirmation required.",
+      );
 
       mockAgentGenerateResult = {
         text: "fresh answer",
@@ -2450,11 +3010,52 @@ describe("AgentService", () => {
           metadata: expect.objectContaining({
             cards: [
               expect.objectContaining({
-                id: "approval:call-1",
+                id: approvalIdOf(pending),
                 state: "output-denied",
               }),
             ],
           }),
+        }),
+      );
+    });
+
+    it("says an approved action's outcome is unknown when recording it fails, and logs why once", async () => {
+      setupConfirmationResponse("Please confirm deleting the note.");
+      const failure = new Error("SQLITE_FULL at /data/brain.db");
+      const logged = createMockLogger();
+      const service = AgentService.createFresh(
+        mockMCPService,
+        mockConversationService,
+        mockCharacterService,
+        mockProfileService,
+        logged,
+        { agentFactory: mockAgentFactory },
+      );
+      const pending = await service.chat(
+        "Delete the note",
+        "test-conversation",
+        adminConfirmationContext,
+      );
+      mockConversationService.addMessage = mock(() => Promise.reject(failure));
+
+      const response = await service.confirmPendingAction(
+        "test-conversation",
+        true,
+        approvalIdOf(pending),
+        adminConfirmationContext,
+      );
+
+      expect(response.text).toBe(
+        "Something went wrong while I was doing this, so I cannot say whether it was done. Check before you ask for it again.",
+      );
+      expect(response.error).toBe(response.text);
+      expect(logged.error).toHaveBeenCalledTimes(1);
+      expect(logged.error).toHaveBeenCalledWith(
+        "Approved action failed",
+        expect.objectContaining({
+          conversationId: "test-conversation",
+          approvalId: approvalIdOf(pending),
+          error: failure,
         }),
       );
     });
@@ -2499,6 +3100,89 @@ describe("AgentService", () => {
       expect(mockGenerate).toHaveBeenCalledTimes(1);
     });
 
+    it("routes the turn and its confirmed tool to the installed interface they came through", async () => {
+      setupConfirmationResponse("Please confirm deleting the note.");
+
+      const deleteHandler = mock(
+        async (_input: unknown, _context: unknown) => ({
+          success: true as const,
+        }),
+      );
+      const deleteTool: Tool = {
+        name: "delete_note",
+        description: "Delete note",
+        inputSchema: { noteId: z.string() },
+        visibility: "trusted",
+        handler: deleteHandler,
+      };
+      mockMCPService.listAgentToolsForPermissionLevel = mock(() => [
+        { pluginId: "test", tool: deleteTool },
+      ]);
+
+      const service = AgentService.createFresh(
+        mockMCPService,
+        mockConversationService,
+        mockCharacterService,
+        mockProfileService,
+        logger,
+        { agentFactory: mockAgentFactory },
+      );
+      const context = {
+        ...adminConfirmationContext,
+        interfaceType: "campfire",
+        interfaceId: "@fixture/campfire:campfire",
+      };
+
+      await service.chat("delete my note", "test-conversation", context);
+      await service.chat("yes", "test-conversation", context);
+
+      expect(mockGenerate.mock.calls[0]?.[0].options).toMatchObject({
+        interfaceType: "campfire",
+        interfaceId: "@fixture/campfire:campfire",
+      });
+      expect(deleteHandler.mock.calls[0]?.[1]).toMatchObject({
+        interfaceType: "campfire",
+        interfaceId: "@fixture/campfire:campfire",
+      });
+    });
+
+    it("hands the confirmed tool whether its caller is the anchor", async () => {
+      setupConfirmationResponse("Please confirm deleting the note.");
+
+      const deleteHandler = mock(
+        async (_input: unknown, _context: unknown) => ({
+          success: true as const,
+        }),
+      );
+      const deleteTool: Tool = {
+        name: "delete_note",
+        description: "Delete note",
+        inputSchema: { noteId: z.string() },
+        visibility: "trusted",
+        handler: deleteHandler,
+      };
+      mockMCPService.listAgentToolsForPermissionLevel = mock(() => [
+        { pluginId: "test", tool: deleteTool },
+      ]);
+
+      const service = AgentService.createFresh(
+        mockMCPService,
+        mockConversationService,
+        mockCharacterService,
+        mockProfileService,
+        logger,
+        { agentFactory: mockAgentFactory },
+      );
+      const context = { ...adminConfirmationContext, isAnchor: true };
+
+      await service.chat("delete my note", "test-conversation", context);
+      await service.chat("yes", "test-conversation", context);
+
+      expect(deleteHandler.mock.calls[0]?.[1]).toMatchObject({
+        isAnchor: true,
+      });
+    });
+
     it("leaves pending confirmation untouched and rejects unauthorized bystander messages", async () => {
       setupConfirmationResponse("Please confirm deleting the note.");
 
@@ -2511,15 +3195,19 @@ describe("AgentService", () => {
         { agentFactory: mockAgentFactory },
       );
 
-      await service.chat("delete my note", "test-conversation", {
-        userPermissionLevel: "admin",
-        interfaceType: "evaluation",
-        actor: {
-          identity: { kind: "user", userId: "alice", canonicalId: "alice" },
+      const request = await service.chat(
+        "delete my note",
+        "test-conversation",
+        {
+          userPermissionLevel: "admin",
           interfaceType: "evaluation",
-          role: "user",
+          actor: {
+            identity: { kind: "user", userId: "alice", canonicalId: "alice" },
+            interfaceType: "evaluation",
+            role: "user",
+          },
         },
-      });
+      );
 
       mockAgentGenerateResult = {
         text: "answer for bob",
@@ -2543,18 +3231,19 @@ describe("AgentService", () => {
         },
       );
 
+      expect(bobResponse.approvalState).toBe("waiting");
       expect(bobResponse.text).toBe(
         "A pending action is awaiting confirmation. Please try again once it has been resolved.",
       );
       expect(bobResponse.pendingConfirmations?.map(({ id }) => id)).toEqual([
-        "approval:call-1",
+        approvalIdOf(request),
       ]);
       expect(mockGenerate).toHaveBeenCalledTimes(1);
 
       const cancelResponse = await service.confirmPendingAction(
         "test-conversation",
         false,
-        "approval:call-1",
+        approvalIdOf(request),
         {
           userPermissionLevel: "admin",
           interfaceType: "evaluation",
@@ -2651,6 +3340,154 @@ describe("AgentService", () => {
       expect(mockGenerate).toHaveBeenCalledTimes(2);
     });
 
+    for (const choice of [
+      "guide",
+      "save-only",
+      "cancel",
+      "other-type",
+      "two-guides",
+    ] as const) {
+      it(`binds only the offered guide decision to the confirmed write: ${choice}`, async () => {
+        const args = { entityType: choice === "other-type" ? "post" : "note" };
+        const toolName = "system_create";
+        const call = { toolCallId: "repeated", toolName };
+        mockAgentGenerateResult = {
+          text: "Confirmation required.",
+          steps: [
+            {
+              toolCalls: [{ ...call, input: args }],
+              toolResults: [
+                {
+                  ...call,
+                  output: {
+                    needsConfirmation: true,
+                    toolName,
+                    summary: "Save this?",
+                    args,
+                  },
+                },
+              ],
+            },
+          ],
+          usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },
+        };
+        const handler = mock(async () => ({ success: true as const }));
+        mockMCPService.listAgentToolsForPermissionLevel = mock(() => [
+          {
+            pluginId: "test",
+            tool: {
+              name: toolName,
+              description: "Save",
+              inputSchema: { entityType: z.string() },
+              visibility: "trusted" as const,
+              handler,
+            },
+          },
+        ]);
+        const service = AgentService.createFresh(
+          mockMCPService,
+          mockConversationService,
+          mockCharacterService,
+          mockProfileService,
+          logger,
+          {
+            agentFactory: mockAgentFactory,
+            agentContextProvider: async ({ phase }) =>
+              phase
+                ? [
+                    {
+                      id: "visit-1",
+                      source: "playbook-receipt",
+                      content: "The handoff is still open.",
+                    },
+                  ]
+                : [
+                    // A paused review beside the guide offers no save.
+                    {
+                      id: "review",
+                      source: "active-playbook",
+                      content: "An unfinished review.",
+                    },
+                    ...(choice === "two-guides"
+                      ? [
+                          {
+                            id: "second",
+                            source: "active-playbook",
+                            content: "Capture an idea.",
+                            writeApproval: {
+                              step: "visit-2",
+                              label: "Save for “Capture”",
+                              targets: [
+                                {
+                                  toolName: "system_create" as const,
+                                  entityType: "note",
+                                },
+                              ],
+                            },
+                          },
+                        ]
+                      : []),
+                    {
+                      id: "run",
+                      source: "active-playbook",
+                      content: "Make a handoff.",
+                      writeApproval: {
+                        step: "visit-1",
+                        label: "Save for “Meeting handoff”",
+                        targets: [
+                          { toolName: "system_create", entityType: "note" },
+                        ],
+                      },
+                    },
+                  ],
+          },
+        );
+        const proposal = await service.chat(
+          "Save this",
+          "approval-choice",
+          adminConfirmationContext,
+        );
+        const pending = proposal.pendingConfirmations?.[0];
+        if (!pending) throw new Error("No pending save");
+        expect(handler).not.toHaveBeenCalled();
+        const applies = choice !== "other-type" && choice !== "two-guides";
+        expect(pending.playbookLabel).toBe(
+          applies ? "Save for “Meeting handoff”" : undefined,
+        );
+        if (applies) {
+          expect(pending.id).not.toBe("approval:repeated");
+          expect(proposal.cards?.[0]).toMatchObject({
+            id: pending.id,
+            playbookLabel: pending.playbookLabel,
+          });
+        }
+        const result = await service.confirmPendingAction(
+          "approval-choice",
+          choice !== "cancel",
+          pending.id,
+          { ...adminConfirmationContext, forPlaybook: choice !== "save-only" },
+        );
+        if (choice === "cancel" || !applies)
+          expect(handler).not.toHaveBeenCalled();
+        else {
+          expect(handler).toHaveBeenCalledTimes(1);
+          expect(handler).toHaveBeenCalledWith(
+            args,
+            choice === "guide"
+              ? expect.objectContaining({ playbookStep: "visit-1" })
+              : expect.not.objectContaining({
+                  playbookStep: expect.anything(),
+                }),
+          );
+          expect(result.text.includes("still open")).toBe(choice === "guide");
+          expect(result.confirmationFollowUp).toBe(
+            choice === "guide" ? "The handoff is still open." : undefined,
+          );
+        }
+        expect(mockGenerate).toHaveBeenCalledTimes(1);
+      });
+    }
+
     it("does not execute the destructive handler before explicit confirmation", async () => {
       setupConfirmationResponse("Deleted.");
 
@@ -2678,6 +3515,138 @@ describe("AgentService", () => {
       await service.chat("delete my note", "test-conversation");
 
       expect(deleteHandler).not.toHaveBeenCalled();
+    });
+
+    const requestShortApproval = async (
+      idleTtlMs?: number,
+    ): Promise<{
+      id: string;
+      service: AgentService;
+      handler: ReturnType<typeof mock>;
+    }> => {
+      setupConfirmationResponse();
+      const handler = mock(async () => ({ success: true as const }));
+      const tool: Tool = {
+        name: "delete_note",
+        description: "Delete note",
+        inputSchema: { noteId: z.string() },
+        visibility: "trusted",
+        handler,
+      };
+      mockMCPService.listAgentToolsForPermissionLevel = mock(() => [
+        { pluginId: "test", tool },
+      ]);
+      const service = AgentService.createFresh(
+        mockMCPService,
+        mockConversationService,
+        mockCharacterService,
+        mockProfileService,
+        logger,
+        {
+          agentFactory: mockAgentFactory,
+          pendingApprovalTtlMs: IDLE_ACTOR_TTL_MS,
+          ...(idleTtlMs !== undefined
+            ? { conversationActorIdleTtlMs: idleTtlMs }
+            : {}),
+        },
+      );
+      const request = await service.chat(
+        "delete my note",
+        "test-conversation",
+        adminConfirmationContext,
+      );
+      return { service, handler, id: approvalIdOf(request) };
+    };
+
+    for (const route of ["button", "yes"] as const) {
+      it(`refuses an expired approval via ${route} without executing or asking the model`, async () => {
+        const { service, handler, id } = await requestShortApproval();
+        await pastIdleActorTtl();
+        const response =
+          route === "button"
+            ? await service.confirmPendingAction(
+                "test-conversation",
+                true,
+                id,
+                adminConfirmationContext,
+              )
+            : await service.chat(
+                "yes",
+                "test-conversation",
+                adminConfirmationContext,
+              );
+        expect(handler).not.toHaveBeenCalled();
+        expect(mockGenerate).toHaveBeenCalledTimes(1);
+        expect(response.text).toContain("expired");
+        expect(mockConversationService.addMessage).toHaveBeenLastCalledWith(
+          expect.objectContaining({
+            metadata: expect.objectContaining({
+              cards: [
+                expect.objectContaining({
+                  id,
+                  state: "output-denied",
+                }),
+              ],
+            }),
+          }),
+        );
+        expect(
+          service
+            .getConversationActors()
+            .peek("test-conversation")
+            ?.getSnapshot()
+            .matches("idle"),
+        ).toBe(true);
+      });
+    }
+
+    it("records expiry at the approval deadline, before normal actor eviction", async () => {
+      const addMessage = mock(mockConversationService.addMessage);
+      mockConversationService.addMessage = addMessage;
+      const { service, handler } = await requestShortApproval();
+      await waitUntil(
+        () =>
+          addMessage.mock.calls.some(([message]) =>
+            message.content.includes("expired"),
+          ),
+        "the deadline to close the card without waiting for a reply or idle eviction",
+      );
+      expect(getConversationActorCount(service)).toBe(1);
+      const response = await service.chat(
+        "yes",
+        "test-conversation",
+        adminConfirmationContext,
+      );
+      expect(response.text).toContain("expired");
+      expect(handler).not.toHaveBeenCalled();
+      expect(mockGenerate).toHaveBeenCalledTimes(1);
+      expect(
+        addMessage.mock.calls.filter(([message]) =>
+          message.content.includes("expired"),
+        ),
+      ).toHaveLength(1);
+    });
+
+    it("releases an abandoned approval even when the idle timeout comes first", async () => {
+      const { service, handler, id } = await requestShortApproval(1);
+      await waitUntil(
+        () => getConversationActorCount(service) === 0,
+        "the abandoned approval to expire and its actor to be evicted",
+      );
+      expect(handler).not.toHaveBeenCalled();
+      expect(mockConversationService.addMessage).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          content: expect.stringContaining("expired"),
+          metadata: expect.objectContaining({
+            cards: [
+              expect.objectContaining({
+                id,
+                state: "output-denied",
+              }),
+            ],
+          }),
+        }),
+      );
     });
 
     it("rejects confirmation when the explicit approval id does not match", async () => {
@@ -2742,15 +3711,19 @@ describe("AgentService", () => {
         { agentFactory: mockAgentFactory },
       );
 
-      await service.chat("delete my note", "test-conversation", {
-        userPermissionLevel: "admin",
-        interfaceType: "evaluation",
-        actor: {
-          identity: { kind: "external", externalActorId: "eval-admin-alice" },
+      const request = await service.chat(
+        "delete my note",
+        "test-conversation",
+        {
+          userPermissionLevel: "admin",
           interfaceType: "evaluation",
-          role: "user",
+          actor: {
+            identity: { kind: "external", externalActorId: "eval-admin-alice" },
+            interfaceType: "evaluation",
+            role: "user",
+          },
         },
-      });
+      );
       // Deliberately under-arity: the point is what happens when a caller
       // omits the context the signature requires, which a direct call cannot
       // express. The annotation states the expected result rather than
@@ -2758,7 +3731,7 @@ describe("AgentService", () => {
       const response: AgentResponse = await Reflect.apply(
         service.confirmPendingAction,
         service,
-        ["test-conversation", true, "approval:call-1"],
+        ["test-conversation", true, approvalIdOf(request)],
       );
 
       expect(response.text).toBe("Confirmation requires caller context.");
@@ -2789,20 +3762,25 @@ describe("AgentService", () => {
         { agentFactory: mockAgentFactory },
       );
 
-      await service.chat("delete my note", "test-conversation", {
-        userPermissionLevel: "admin",
-        interfaceType: "evaluation",
-        actor: {
-          identity: { kind: "user", userId: "alice", canonicalId: "alice" },
+      const request = await service.chat(
+        "delete my note",
+        "test-conversation",
+        {
+          userPermissionLevel: "admin",
           interfaceType: "evaluation",
-          role: "user",
+          actor: {
+            identity: { kind: "user", userId: "alice", canonicalId: "alice" },
+            interfaceType: "evaluation",
+            role: "user",
+          },
         },
-      });
+      );
 
+      const id = approvalIdOf(request);
       const publicResponse = await service.confirmPendingAction(
         "test-conversation",
         true,
-        "approval:call-1",
+        id,
         {
           userPermissionLevel: "public",
           interfaceType: "evaluation",
@@ -2817,15 +3795,15 @@ describe("AgentService", () => {
       expect(publicResponse.text).toBe(
         "You are not authorized to confirm this pending action.",
       );
-      expect(publicResponse.pendingConfirmations?.map(({ id }) => id)).toEqual([
-        "approval:call-1",
-      ]);
+      expect(
+        publicResponse.pendingConfirmations?.map((item) => item.id),
+      ).toEqual([id]);
       expect(deleteHandler).not.toHaveBeenCalled();
 
       const adminResponse = await service.confirmPendingAction(
         "test-conversation",
         true,
-        "approval:call-1",
+        id,
         {
           userPermissionLevel: "admin",
           interfaceType: "evaluation",
@@ -2865,15 +3843,19 @@ describe("AgentService", () => {
         { agentFactory: mockAgentFactory },
       );
 
-      await service.chat("delete my note", "test-conversation", {
-        userPermissionLevel: "admin",
-        interfaceType: "evaluation",
-        actor: {
-          identity: { kind: "user", userId: "alice", canonicalId: "alice" },
+      const request = await service.chat(
+        "delete my note",
+        "test-conversation",
+        {
+          userPermissionLevel: "admin",
           interfaceType: "evaluation",
-          role: "user",
+          actor: {
+            identity: { kind: "user", userId: "alice", canonicalId: "alice" },
+            interfaceType: "evaluation",
+            role: "user",
+          },
         },
-      });
+      );
 
       // A public bystander sends an arbitrary (non-yes/no) message while a
       // confirmation is pending. It must not block the serialized queue while
@@ -2908,14 +3890,19 @@ describe("AgentService", () => {
       );
       expect(
         bystanderResponse.pendingConfirmations?.map(({ id }) => id),
-      ).toEqual(["approval:call-1"]);
+      ).toEqual([approvalIdOf(request)]);
+      const denied = await service.chat("yes", "test-conversation", {
+        userPermissionLevel: "public",
+        interfaceType: "evaluation",
+      });
+      expect(denied.approvalState).toBe("waiting");
       expect(deleteHandler).not.toHaveBeenCalled();
 
       // The Admin can still confirm afterward through the serialized queue.
       const adminResponse = await service.confirmPendingAction(
         "test-conversation",
         true,
-        "approval:call-1",
+        approvalIdOf(request),
         {
           userPermissionLevel: "admin",
           interfaceType: "evaluation",
@@ -2931,8 +3918,10 @@ describe("AgentService", () => {
       expect(deleteHandler).toHaveBeenCalledTimes(1);
     });
 
-    it("does not return or persist misleading model completion text before confirmation", async () => {
-      setupConfirmationResponse("Deleted.");
+    // The agent's text stays in the reply, with the request below it, so an
+    // answer written alongside a proposed save is not lost.
+    it("keeps the agent's text and asks for confirmation below it", async () => {
+      setupConfirmationResponse("Here is the cleanup plan.");
 
       const service = AgentService.createFresh(
         mockMCPService,
@@ -2948,9 +3937,11 @@ describe("AgentService", () => {
         "test-conversation",
       );
 
+      const id = approvalIdOf(response);
+      expect(id).toStartWith("approval:");
       expect(response.pendingConfirmations).toEqual([
         {
-          id: "approval:call-1",
+          id,
           toolCallId: "call-1",
           toolName: "delete_note",
           summary: "Delete note 'Meeting Notes'?",
@@ -2960,7 +3951,7 @@ describe("AgentService", () => {
       expect(response.cards).toEqual([
         {
           kind: "tool-approval",
-          id: "approval:call-1",
+          id,
           toolCallId: "call-1",
           toolName: "delete_note",
           input: { noteId: "123" },
@@ -2968,20 +3959,15 @@ describe("AgentService", () => {
           state: "approval-requested",
         },
       ]);
-      expect(response.text).toBe("Confirmation required.");
+      expect(response.text).toBe(
+        "Here is the cleanup plan.\n\nConfirmation required.",
+      );
       expect(response.toolResults).toEqual([]);
-      expect(response.text).not.toBe("Deleted.");
       expect(mockConversationService.addMessage).toHaveBeenNthCalledWith(
         2,
         expect.objectContaining({
           role: "assistant",
-          content: "Confirmation required.",
-        }),
-      );
-      expect(mockConversationService.addMessage).not.toHaveBeenCalledWith(
-        expect.objectContaining({
-          role: "assistant",
-          content: "Deleted.",
+          content: "Here is the cleanup plan.\n\nConfirmation required.",
         }),
       );
     });
@@ -3010,11 +3996,13 @@ describe("AgentService", () => {
         { agentFactory: mockAgentFactory },
       );
 
-      await service.chat("delete my note", "test-conversation");
+      const id = approvalIdOf(
+        await service.chat("delete my note", "test-conversation"),
+      );
       const response = await service.confirmPendingAction(
         "test-conversation",
         true,
-        "approval:call-1",
+        id,
         adminConfirmationContext,
       );
 
@@ -3025,13 +4013,12 @@ describe("AgentService", () => {
         {
           toolName: "delete_note",
           args: { noteId: "123" },
-          data: { success: true },
         },
       ]);
       expect(response.cards).toEqual([
         {
           kind: "tool-approval",
-          id: "approval:call-1",
+          id,
           toolCallId: "call-1",
           toolName: "delete_note",
           input: { noteId: "123" },
@@ -3111,11 +4098,14 @@ describe("AgentService", () => {
         { agentFactory: mockAgentFactory },
       );
 
-      await service.chat("give it a title", "test-conversation");
+      const request = await service.chat(
+        "give it a title",
+        "test-conversation",
+      );
       const response = await service.confirmPendingAction(
         "test-conversation",
         true,
-        "approval:call-1",
+        approvalIdOf(request),
         adminConfirmationContext,
       );
 
@@ -3214,18 +4204,20 @@ describe("AgentService", () => {
         { agentFactory: mockAgentFactory },
       );
 
-      await service.chat("generate an image", "test-conversation");
+      const id = approvalIdOf(
+        await service.chat("generate an image", "test-conversation"),
+      );
       const response = await service.confirmPendingAction(
         "test-conversation",
         true,
-        "approval:call-1",
+        id,
         adminConfirmationContext,
       );
 
       expect(response.cards).toEqual([
         {
           kind: "tool-approval",
-          id: "approval:call-1",
+          id,
           toolCallId: "call-1",
           toolName: "system_create",
           input: { entityType: "image", prompt: "Generate a mossy robot" },
@@ -3278,24 +4270,30 @@ describe("AgentService", () => {
             toolCalls: [
               {
                 toolCallId: "call-generate-post",
-                toolName: "system_create",
+                toolName: "system_generate",
                 input: {
-                  entityType: "post",
-                  prompt: "Generate a post outline",
+                  operation: {
+                    kind: "prompt",
+                    entityType: "post",
+                    prompt: "Generate a post outline",
+                  },
                 },
               },
             ],
             toolResults: [
               {
                 toolCallId: "call-generate-post",
-                toolName: "system_create",
+                toolName: "system_generate",
                 output: {
                   needsConfirmation: true,
-                  toolName: "system_create",
+                  toolName: "system_generate",
                   summary: "Generate post outline?",
                   args: {
-                    entityType: "post",
-                    prompt: "Generate a post outline",
+                    operation: {
+                      kind: "prompt",
+                      entityType: "post",
+                      prompt: "Generate a post outline",
+                    },
                     confirmed: true,
                     confirmationToken: "token-1",
                   },
@@ -3311,6 +4309,87 @@ describe("AgentService", () => {
         success: true as const,
         data: {
           entityId: "post-outline",
+          status: "generating",
+          jobId: "job-1",
+        },
+      }));
+      const createTool: Tool = {
+        name: "system_generate",
+        description: "Generate entity",
+        inputSchema: { entityType: z.string() },
+        visibility: "trusted",
+        handler: createHandler,
+      };
+      mockMCPService.listAgentToolsForPermissionLevel = mock(() => [
+        { pluginId: "system", tool: createTool },
+      ]);
+      const service = AgentService.createFresh(
+        mockMCPService,
+        mockConversationService,
+        mockCharacterService,
+        mockProfileService,
+        logger,
+        { agentFactory: mockAgentFactory },
+      );
+
+      const request = await service.chat(
+        "generate a post outline",
+        "test-conversation",
+      );
+      const response = await service.confirmPendingAction(
+        "test-conversation",
+        true,
+        approvalIdOf(request),
+        { userPermissionLevel: "admin", interfaceType: "evaluation" },
+      );
+
+      expect(response.text).toContain("Completed: Generate post outline");
+      expect(response.text).toContain("The draft is generating now.");
+      expect(response.text).toContain("ready");
+    });
+
+    it("says a confirmed save is saved, not that a draft is generating", async () => {
+      mockAgentGenerateResult = {
+        text: "Please confirm the note.",
+        steps: [
+          {
+            toolCalls: [
+              {
+                toolCallId: "call-save-note",
+                toolName: "system_create",
+                input: {
+                  entityType: "link",
+                  source: { kind: "url", url: "https://example.com" },
+                },
+              },
+            ],
+            toolResults: [
+              {
+                toolCallId: "call-save-note",
+                toolName: "system_create",
+                output: {
+                  needsConfirmation: true,
+                  toolName: "system_create",
+                  summary: "Create link?",
+                  completionSummary: "Saved link.",
+                  args: {
+                    entityType: "link",
+                    source: { kind: "url", url: "https://example.com" },
+                    confirmed: true,
+                    confirmationToken: "token-1",
+                  },
+                },
+              },
+            ],
+          },
+        ],
+        usage: { inputTokens: 50, outputTokens: 100, totalTokens: 150 },
+      };
+
+      const createHandler = mock(async () => ({
+        success: true as const,
+        data: {
+          entityId: "example-com",
           status: "generating",
           jobId: "job-1",
         },
@@ -3334,17 +4413,20 @@ describe("AgentService", () => {
         { agentFactory: mockAgentFactory },
       );
 
-      await service.chat("generate a post outline", "test-conversation");
+      const request = await service.chat(
+        "save https://example.com",
+        "test-conversation",
+      );
       const response = await service.confirmPendingAction(
         "test-conversation",
         true,
-        "approval:call-generate-post",
+        approvalIdOf(request),
         { userPermissionLevel: "admin", interfaceType: "evaluation" },
       );
 
-      expect(response.text).toContain("Completed: Generate post outline");
-      expect(response.text).toContain("generating");
-      expect(response.text).toContain("ready");
+      expect(response.text).toBe(
+        "Completed: Saved link.\n\nIt is saved; its content is still being processed and will be ready shortly.",
+      );
     });
 
     it("removes confirmation punctuation from completed action text", async () => {
@@ -3368,11 +4450,11 @@ describe("AgentService", () => {
         { agentFactory: mockAgentFactory },
       );
 
-      await service.chat("save image", "test-conversation");
+      const request = await service.chat("save image", "test-conversation");
       const response = await service.confirmPendingAction(
         "test-conversation",
         true,
-        "approval:call-1",
+        approvalIdOf(request),
         adminConfirmationContext,
       );
 
@@ -3418,7 +4500,7 @@ describe("AgentService", () => {
       const response = await service.confirmPendingAction(
         "test-conversation",
         true,
-        "approval:call-1",
+        approvalIdOf(pending),
         adminConfirmationContext,
       );
 
@@ -3432,6 +4514,158 @@ describe("AgentService", () => {
       expect(resolvedCard.summary).toBe("Delete note 'Meeting Notes'?");
       expect(resolvedCard.preview).toBeUndefined();
     });
+
+    for (const scenario of [
+      "answered",
+      "partial",
+      "stale",
+      "other caller",
+      "wrong item",
+    ]) {
+      it(`binds confirmation evidence to one successful action and its request: ${scenario}`, async () => {
+        const question =
+          "Give Mina until Friday and explain what changes for registration.";
+        const toolName = "action-board_act";
+        const action = "update";
+        const items = [{ id: "room", revision: "rev" }];
+        if (scenario === "partial")
+          items.push({ id: "second", revision: "rev2" });
+        const call = {
+          toolName,
+          toolCallId: "change",
+          input: { action, items },
+        };
+        mockGenerate.mockResolvedValueOnce({
+          text: "",
+          usage: mockAgentGenerateResult.usage,
+          steps: [
+            {
+              toolCalls: [call],
+              toolResults: [
+                {
+                  ...call,
+                  output: {
+                    needsConfirmation: true,
+                    toolName,
+                    summary: "Change deadline?",
+                    args: {
+                      action,
+                      items,
+                      confirmed: true,
+                      confirmationToken: "private-token",
+                    },
+                  },
+                },
+              ],
+            },
+          ],
+        });
+        const answer = "Registration still needs venue confirmation.";
+        mockGenerate.mockResolvedValue({
+          text: answer,
+          steps: [],
+          usage: mockAgentGenerateResult.usage,
+        });
+        const handler = mock(async () => ({
+          success: true as const,
+          data: {
+            done: scenario === "stale" ? 0 : 1,
+            skipped: 0,
+            failed: scenario === "stale" || scenario === "partial" ? 1 : 0,
+            results: items.map((_, index) =>
+              scenario === "stale" || index
+                ? { item: index + 1, status: "failed", message: "Changed" }
+                : { item: 1, status: "done" },
+            ),
+          },
+        }));
+        mockMCPService.listAgentToolsForPermissionLevel = mock(() => [
+          {
+            pluginId: "action-board",
+            tool: {
+              name: toolName,
+              description: "Change",
+              inputSchema: {},
+              handler,
+            },
+          },
+        ]);
+        const agentContextProvider = mock(async () => [
+          {
+            source: "confirmation-evidence",
+            id: scenario === "wrong item" ? "other" : "room",
+            content: "Waiting for venue confirmation",
+          },
+        ]);
+        const service = AgentService.createFresh(
+          mockMCPService,
+          mockConversationService,
+          mockCharacterService,
+          mockProfileService,
+          logger,
+          { agentFactory: mockAgentFactory, agentContextProvider },
+        );
+        const user = {
+          userPermissionLevel: "admin" as const,
+          interfaceType: "evaluation",
+        };
+        const proposal = await service.chat(
+          question,
+          "test-conversation",
+          user,
+        );
+        const response = await service.confirmPendingAction(
+          "test-conversation",
+          true,
+          approvalIdOf(proposal),
+          {
+            ...user,
+            ...(scenario === "other caller"
+              ? {
+                  actor: {
+                    identity: { kind: "user" as const, userId: "other" },
+                    interfaceType: "evaluation",
+                    role: "user" as const,
+                  },
+                }
+              : {}),
+          },
+        );
+        expect(handler).toHaveBeenCalledTimes(1);
+        expect(response.toolResults).toHaveLength(1);
+        if (scenario !== "answered") {
+          expect(mockGenerate).toHaveBeenCalledTimes(1);
+          expect(response.confirmationFollowUp).toBeUndefined();
+          if (scenario !== "wrong item")
+            expect(
+              JSON.stringify(agentContextProvider.mock.calls.slice(1)),
+            ).not.toContain(question);
+          return;
+        }
+        expect(agentContextProvider).toHaveBeenLastCalledWith(
+          expect.objectContaining({
+            phase: "confirmation",
+            message: question,
+            confirmedAction: { toolName, action, itemId: "room" },
+          }),
+        );
+        const followUp = mockGenerate.mock.calls[1]?.[0];
+        expect(followUp?.options.disableTools).toBe(true);
+        expect(followUp?.messages).toHaveLength(1);
+        const prompt = JSON.stringify(followUp?.messages);
+        expect(prompt).toContain(question);
+        expect(prompt).toContain("Waiting for venue confirmation");
+        expect(prompt).not.toContain("private-token");
+        expect(response.confirmationFollowUp).toBe(answer);
+        expect(response.text).toBe(`Completed: Change deadline\n\n${answer}`);
+        expect(mockConversationService.addMessage).toHaveBeenLastCalledWith(
+          expect.objectContaining({
+            role: "assistant",
+            content: response.text,
+          }),
+        );
+      });
+    }
 
     it("runs a follow-up assistant turn after a successful confirmed action", async () => {
       mockGenerate.mockImplementationOnce(
@@ -3475,11 +4709,10 @@ describe("AgentService", () => {
           expect(params.options.disableTools).toBe(true);
           expect(params.messages.at(-1)).toEqual({
             role: "user",
-            content:
-              "The operator approved the pending action. The system executed it successfully: Completed: Updated note. Continue the conversation naturally. If an active playbook is underway, use the current playbook context as the source of truth, ask only for what is missing in the current playbook state, and give the next immediate action or question. Do not skip ahead or imply uncompleted playbook steps are done. Do not ask for the same confirmation again. Do not suggest repeating the same collection, save, or create task unless the current playbook context explicitly asks for another item. If the approved action saved, created, or updated an item for a completed playbook collection step, do not ask for another item; follow the refreshed current state instead. Do not offer a completed prior-state task as an alternative to the current playbook task. Do not say you found, retrieved, or showed an entity unless the approved action or latest tool result actually performed retrieval or display; after a save or update, say it was saved or updated.",
+            content: expect.stringContaining("Completed: Updated note."),
           });
           return {
-            text: "Updated. Next, I can show you how I retrieve that note when you need it.",
+            text: "Would you like an outline or a short draft?",
             steps: [],
             usage: { inputTokens: 20, outputTokens: 30, totalTokens: 50 },
           };
@@ -3498,6 +4731,13 @@ describe("AgentService", () => {
         { pluginId: "test", tool: updateTool },
       ]);
 
+      const agentContextProvider = mock(async () => [
+        {
+          id: "guide",
+          source: "active-playbook",
+          content: "Offer an outline or a draft.",
+        },
+      ]);
       const service = AgentService.createFresh(
         mockMCPService,
         mockConversationService,
@@ -3506,41 +4746,40 @@ describe("AgentService", () => {
         logger,
         {
           agentFactory: mockAgentFactory,
-          agentContextProvider: mock(async () => [
-            {
-              id: "active-playbook",
-              source: "playbooks",
-              title: "Active playbook",
-              content:
-                "An active playbook is underway. Current state title: Retrieval demonstration.",
-            },
-          ]),
+          agentContextProvider,
         },
       );
 
-      await service.chat("update my note", "test-conversation");
+      const id = approvalIdOf(
+        await service.chat("update my note", "test-conversation"),
+      );
       const response = await service.confirmPendingAction(
         "test-conversation",
         true,
-        "approval:call-update-note",
+        id,
         { userPermissionLevel: "admin", interfaceType: "evaluation" },
       );
 
       expect(mockGenerate).toHaveBeenCalledTimes(2);
+      expect(agentContextProvider).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          phase: "confirmation",
+          conversationId: "test-conversation",
+        }),
+      );
       expect(response.text).toBe(
-        "Completed: Updated note.\n\nUpdated. Next, I can show you how I retrieve that note when you need it.",
+        "Completed: Updated note.\n\nWould you like an outline or a short draft?",
       );
       expect(response.toolResults).toEqual([
         {
           toolName: "update_note",
           args: { noteId: "123", title: "New title" },
-          data: { success: true },
         },
       ]);
       expect(response.cards).toEqual([
         {
           kind: "tool-approval",
-          id: "approval:call-update-note",
+          id,
           toolCallId: "call-update-note",
           toolName: "update_note",
           input: { noteId: "123", title: "New title" },
@@ -3554,6 +4793,225 @@ describe("AgentService", () => {
         expect.objectContaining({
           role: "assistant",
           content: response.text,
+        }),
+      );
+    });
+
+    const confirmSaveNote = async (
+      followUp:
+        | ((params: { abortSignal?: AbortSignal }) => Promise<BrainAgentResult>)
+        | undefined,
+      signal?: AbortSignal,
+      save: () => Promise<{ success: true }> = async () => ({ success: true }),
+    ): Promise<{
+      id: string;
+      response: Promise<AgentResponse>;
+      service: AgentService;
+      saveHandler: ReturnType<typeof mock>;
+    }> => {
+      mockGenerate.mockImplementationOnce(async () => ({
+        text: "Confirmation required.",
+        steps: [
+          {
+            toolCalls: [
+              {
+                toolCallId: "call-save-note",
+                toolName: "save_note",
+                input: { title: "Roadmap" },
+              },
+            ],
+            toolResults: [
+              {
+                toolCallId: "call-save-note",
+                toolName: "save_note",
+                output: {
+                  needsConfirmation: true,
+                  toolName: "save_note",
+                  summary: "Save note 'Roadmap'?",
+                  completionSummary: 'Saved note "Roadmap".',
+                  args: { title: "Roadmap" },
+                },
+              },
+            ],
+          },
+        ],
+        usage: { inputTokens: 50, outputTokens: 100, totalTokens: 150 },
+      }));
+      if (followUp) mockGenerate.mockImplementationOnce(followUp);
+
+      const saveHandler = mock(save);
+      const saveTool: Tool = {
+        name: "save_note",
+        description: "Save note",
+        inputSchema: { title: z.string() },
+        visibility: "trusted",
+        handler: saveHandler,
+      };
+      mockMCPService.listAgentToolsForPermissionLevel = mock(() => [
+        { pluginId: "test", tool: saveTool },
+      ]);
+
+      const service = AgentService.createFresh(
+        mockMCPService,
+        mockConversationService,
+        mockCharacterService,
+        mockProfileService,
+        logger,
+        {
+          agentFactory: mockAgentFactory,
+          agentContextProvider: mock(async () => [
+            {
+              id: "memory",
+              source: "conversation-memory",
+              content: "Library meeting",
+            },
+            ...(followUp
+              ? [
+                  {
+                    id: "guide",
+                    source: "active-playbook",
+                    content: "Offer a draft or an outline.",
+                  },
+                ]
+              : []),
+          ]),
+        },
+      );
+
+      const id = approvalIdOf(
+        await service.chat("save my note", "test-conversation"),
+      );
+      return {
+        id,
+        service,
+        response: service.confirmPendingAction(
+          "test-conversation",
+          true,
+          id,
+          { userPermissionLevel: "admin", interfaceType: "evaluation" },
+          signal,
+        ),
+        saveHandler,
+      };
+    };
+
+    it("leaves the receipt alone when only conversation memory comes back", async () => {
+      const { response, saveHandler } = await confirmSaveNote(undefined);
+      expect((await response).text).toBe('Completed: Saved note "Roadmap".');
+      expect(saveHandler).toHaveBeenCalledTimes(1);
+      expect(mockGenerate).toHaveBeenCalledTimes(1);
+    });
+
+    for (const [label, followUpError] of [
+      ["fails", new Error("Provider unavailable")],
+      ["is declined by the provider", new AIProviderDeclinedError("refusal")],
+    ] as const) {
+      it(`reports the confirmed action's success when its follow-up reply ${label}`, async () => {
+        const {
+          id,
+          response: pending,
+          saveHandler,
+        } = await confirmSaveNote(async () => {
+          throw followUpError;
+        });
+        const response = await pending;
+
+        expect(mockGenerate).toHaveBeenCalledTimes(2);
+        expect(saveHandler).toHaveBeenCalledTimes(1);
+        expect(response.text).toBe('Completed: Saved note "Roadmap".');
+        expect(response.error).toBeUndefined();
+        expect(response.cards).toEqual([
+          expect.objectContaining({
+            kind: "tool-approval",
+            id,
+            state: "output-available",
+          }),
+        ]);
+        expect(mockConversationService.addMessage).toHaveBeenLastCalledWith(
+          expect.objectContaining({
+            role: "assistant",
+            content: 'Completed: Saved note "Roadmap".',
+          }),
+        );
+      });
+    }
+
+    for (const state of ["output-available", "output-error"] as const) {
+      it(`records ${state} when the caller leaves during the confirmed action`, async () => {
+        const controller = new AbortController();
+        const disconnected = new Error("caller disconnected");
+        const { id, response, service, saveHandler } = await confirmSaveNote(
+          undefined,
+          controller.signal,
+          async () => {
+            controller.abort(disconnected);
+            if (state === "output-error") throw new Error("Storage is full");
+            return { success: true };
+          },
+        );
+        expect(await response.catch((error: unknown) => error)).toBe(
+          disconnected,
+        );
+        // The client returns immediately; the serialized turn still has to drain.
+        await service
+          .getConversationActors()
+          .enqueue("test-conversation", async () => undefined);
+        expect(saveHandler).toHaveBeenCalledTimes(1);
+        expect(mockGenerate).toHaveBeenCalledTimes(1);
+        expect(mockConversationService.addMessage).toHaveBeenLastCalledWith(
+          expect.objectContaining({
+            role: "assistant",
+            content: expect.stringContaining(
+              state === "output-error"
+                ? approvedActionFailedMessage
+                : 'Saved note "Roadmap".',
+            ),
+            metadata: expect.objectContaining({
+              cards: [
+                expect.objectContaining({
+                  id,
+                  state,
+                }),
+              ],
+            }),
+          }),
+        );
+      });
+    }
+
+    it("still stops a confirmed action's turn stopped during its follow-up reply", async () => {
+      const controller = new AbortController();
+      const stopReason = new Error("caller disconnected");
+      const { id, response, service } = await confirmSaveNote(
+        async (params) => {
+          controller.abort(stopReason);
+          throw params.abortSignal?.reason;
+        },
+        controller.signal,
+      );
+
+      let receivedError: unknown;
+      try {
+        await response;
+      } catch (error) {
+        receivedError = error;
+      }
+      expect(receivedError).toBe(stopReason);
+      await service
+        .getConversationActors()
+        .enqueue("test-conversation", async () => undefined);
+      expect(mockConversationService.addMessage).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          role: "assistant",
+          content: 'Completed: Saved note "Roadmap".',
+          metadata: expect.objectContaining({
+            cards: [
+              expect.objectContaining({
+                id,
+                state: "output-available",
+              }),
+            ],
+          }),
         }),
       );
     });
@@ -3585,11 +5043,13 @@ describe("AgentService", () => {
         { agentFactory: mockAgentFactory },
       );
 
-      await service.chat("delete my note", "test-conversation");
+      const id = approvalIdOf(
+        await service.chat("delete my note", "test-conversation"),
+      );
       const response = await service.confirmPendingAction(
         "test-conversation",
         true,
-        "approval:call-1",
+        id,
         adminConfirmationContext,
       );
 
@@ -3602,16 +5062,13 @@ describe("AgentService", () => {
         {
           toolName: "delete_note",
           args: { noteId: "123" },
-          data: {
-            success: false,
-            error: "Entity not found: note/woodchuck-note",
-          },
+          error: { message: "Entity not found: note/woodchuck-note" },
         },
       ]);
       expect(response.cards).toEqual([
         {
           kind: "tool-approval",
-          id: "approval:call-1",
+          id,
           toolCallId: "call-1",
           toolName: "delete_note",
           input: { noteId: "123" },
@@ -3632,8 +5089,55 @@ describe("AgentService", () => {
       );
     });
 
-    it("saves a terminal approval card when the confirmed tool throws", async () => {
+    it("gives the words of a refusal to take a public entry off the site", async () => {
       setupConfirmationResponse("Deleted.");
+      const logged = createMockLogger();
+      mockMCPService.listAgentToolsForPermissionLevel = mock(() => [
+        {
+          pluginId: "test",
+          tool: {
+            name: "delete_note",
+            description: "Delete note",
+            inputSchema: { noteId: z.string() },
+            visibility: "trusted" as const,
+            handler: mock(async () => {
+              throw StaysHereRefusal.of({ entityType: "note", id: "page" }, [
+                "third.example",
+              ]);
+            }),
+          },
+        },
+      ]);
+      const service = AgentService.createFresh(
+        mockMCPService,
+        mockConversationService,
+        mockCharacterService,
+        mockProfileService,
+        logged,
+        { agentFactory: mockAgentFactory },
+      );
+      const id = approvalIdOf(
+        await service.chat("delete my note", "test-conversation"),
+      );
+      const response = await service.confirmPendingAction(
+        "test-conversation",
+        true,
+        id,
+        adminConfirmationContext,
+      );
+
+      expect(response.text).toContain("Nothing was saved");
+      expect(response.text).toContain("third.example");
+      expect(response.text).not.toContain(approvedActionFailedMessage);
+      expect(logged.error).not.toHaveBeenCalled();
+    });
+
+    it("saves a terminal approval card when the confirmed tool throws, and logs why once", async () => {
+      setupConfirmationResponse("Deleted.");
+      const failure = new Error("Database unavailable at /srv/private.db");
+      const logged = createMockLogger();
+      const addMessage = mock(mockConversationService.addMessage);
+      mockConversationService.addMessage = addMessage;
 
       const deleteTool: Tool = {
         name: "delete_note",
@@ -3641,7 +5145,7 @@ describe("AgentService", () => {
         inputSchema: { noteId: z.string() },
         visibility: "trusted",
         handler: mock(async () => {
-          throw new Error("Database unavailable");
+          throw failure;
         }),
       };
       mockMCPService.listAgentToolsForPermissionLevel = mock(() => [
@@ -3653,26 +5157,41 @@ describe("AgentService", () => {
         mockConversationService,
         mockCharacterService,
         mockProfileService,
-        logger,
+        logged,
         { agentFactory: mockAgentFactory },
       );
 
-      await service.chat("delete my note", "test-conversation");
+      const id = approvalIdOf(
+        await service.chat("delete my note", "test-conversation"),
+      );
       const response = await service.confirmPendingAction(
         "test-conversation",
         true,
-        "approval:call-1",
+        id,
         adminConfirmationContext,
       );
 
       expect(response.cards).toContainEqual(
         expect.objectContaining({
           kind: "tool-approval",
-          id: "approval:call-1",
+          id,
           state: "output-error",
-          error: "Database unavailable",
+          error: approvedActionFailedMessage,
         }),
       );
+      expect(response.failureCause).toBe(failure.message);
+      expect(JSON.stringify(parseAgentResponse(response))).not.toContain(
+        "Database",
+      );
+      expect(JSON.stringify(addMessage.mock.calls)).not.toContain("Database");
+      expect(logged.error).toHaveBeenCalledTimes(1);
+      expect(logged.error).toHaveBeenCalledWith("Approved action failed", {
+        conversationId: "test-conversation",
+        interfaceType: adminConfirmationContext.interfaceType,
+        approvalId: id,
+        toolName: "delete_note",
+        error: failure,
+      });
       expect(mockConversationService.addMessage).toHaveBeenLastCalledWith(
         expect.objectContaining({
           conversationId: "test-conversation",
@@ -3680,12 +5199,66 @@ describe("AgentService", () => {
           metadata: expect.objectContaining({
             cards: [
               expect.objectContaining({
-                id: "approval:call-1",
+                id,
                 state: "output-error",
               }),
             ],
           }),
         }),
+      );
+    });
+
+    it("logs why an approved action failed where the place may not hear it", async () => {
+      setupConfirmationResponse("Deleted.");
+      const failure = new Error("Database unavailable at /srv/private.db");
+      const logged = createMockLogger();
+      mockMCPService.listAgentToolsForPermissionLevel = mock(() => [
+        {
+          pluginId: "test",
+          tool: {
+            name: "delete_note",
+            description: "Delete note",
+            inputSchema: { noteId: z.string() },
+            visibility: "admin" as const,
+            handler: mock(async () => {
+              throw failure;
+            }),
+          },
+        },
+      ]);
+      const service = AgentService.createFresh(
+        mockMCPService,
+        mockConversationService,
+        mockCharacterService,
+        mockProfileService,
+        logged,
+        { agentFactory: mockAgentFactory },
+      );
+      const inTeamRoom = {
+        ...adminConfirmationContext,
+        audience: {
+          permissionLevel: "trusted" as const,
+          directMessages: true,
+        },
+      };
+      const id = approvalIdOf(
+        await service.chat("delete my note", "test-conversation", inTeamRoom),
+      );
+
+      const response = await service.confirmPendingAction(
+        "test-conversation",
+        true,
+        id,
+        inTeamRoom,
+      );
+
+      expect(JSON.stringify(parseAgentResponse(response))).not.toContain(
+        "Database",
+      );
+      expect(logged.error).toHaveBeenCalledTimes(1);
+      expect(logged.error).toHaveBeenCalledWith(
+        "Approved action failed",
+        expect.objectContaining({ error: failure }),
       );
     });
 
@@ -3714,13 +5287,17 @@ describe("AgentService", () => {
         { agentFactory: mockAgentFactory },
       );
 
-      await service.chat("delete my note", "test-conversation", {
-        userPermissionLevel: "trusted",
-      });
+      const request = await service.chat(
+        "delete my note",
+        "test-conversation",
+        {
+          userPermissionLevel: "trusted",
+        },
+      );
       const response = await service.confirmPendingAction(
         "test-conversation",
         true,
-        "approval:call-1",
+        approvalIdOf(request),
         adminConfirmationContext,
       );
 
@@ -3756,13 +5333,14 @@ describe("AgentService", () => {
       expect(chatResponse.pendingConfirmations?.[0]?.toolName).toBe(
         "delete_note",
       );
-      expect(chatResponse.cards?.[0]?.id).toBe("approval:call-1");
+      const id = approvalIdOf(chatResponse);
+      expect(chatResponse.cards?.[0]?.id).toBe(id);
 
       // Confirm the action
       const response = await service.confirmPendingAction(
         "test-conversation",
         true,
-        "approval:call-1",
+        id,
         adminConfirmationContext,
       );
 
@@ -3839,11 +5417,14 @@ describe("AgentService", () => {
         { agentFactory: mockAgentFactory },
       );
 
-      await service.chat("update my profile", "test-conversation");
+      const request = await service.chat(
+        "update my profile",
+        "test-conversation",
+      );
       const response = await service.confirmPendingAction(
         "test-conversation",
         true,
-        "approval:call-update-profile",
+        approvalIdOf(request),
         { userPermissionLevel: "admin", interfaceType: "evaluation" },
       );
 
@@ -3871,6 +5452,84 @@ describe("AgentService", () => {
           fields: { name: "Tess Tickel" },
           confirmed: true,
           contentHash: "old-profile-hash",
+        },
+        expect.any(Object),
+      );
+    });
+
+    it("cancels the second create and executes only the first with its original token", async () => {
+      const toolName = "system_create";
+      const toolCalls = ["First", "Second"].map((title) => ({
+        toolName,
+        toolCallId: `create-${title}`,
+        input: { entityType: "note", title },
+      }));
+      const toolResults = toolCalls.map(({ toolCallId, input }) => ({
+        toolName,
+        toolCallId,
+        output: {
+          needsConfirmation: true,
+          toolName,
+          summary: `Create ${input.title}?`,
+          args: {
+            ...input,
+            confirmed: true,
+            confirmationToken: `token-${input.title}`,
+          },
+        },
+      }));
+      mockAgentGenerateResult.steps = [{ toolCalls, toolResults }];
+      const handler = mock(async () => ({ success: true as const }));
+      mockMCPService.listAgentToolsForPermissionLevel = mock(() => [
+        {
+          pluginId: "system",
+          tool: {
+            name: toolName,
+            description: "Create a note",
+            inputSchema: { entityType: z.string(), title: z.string() },
+            visibility: "trusted" as const,
+            handler,
+          },
+        },
+      ]);
+      const service = AgentService.createFresh(
+        mockMCPService,
+        mockConversationService,
+        mockCharacterService,
+        mockProfileService,
+        logger,
+        { agentFactory: mockAgentFactory },
+      );
+      const room = "test-conversation";
+      const pending = await service.chat(
+        "Create both notes",
+        room,
+        adminConfirmationContext,
+      );
+      const [first, second] = pending.pendingConfirmations ?? [];
+      if (!first || !second)
+        throw new Error("Expected two independent approvals");
+      const cancelled = await service.confirmPendingAction(
+        room,
+        false,
+        second.id,
+        adminConfirmationContext,
+      );
+      expect(cancelled.text).toBe("Action cancelled: Create Second?");
+      expect(handler).not.toHaveBeenCalled();
+      await service.confirmPendingAction(
+        room,
+        true,
+        first.id,
+        adminConfirmationContext,
+      );
+      expect(handler).toHaveBeenCalledTimes(1);
+      expect(handler).toHaveBeenCalledWith(
+        {
+          entityType: "note",
+          title: "First",
+          confirmed: true,
+          confirmationToken: "token-First",
         },
         expect.any(Object),
       );
@@ -3955,15 +5614,17 @@ describe("AgentService", () => {
         "test-conversation",
       );
 
+      const deleteId = approvalIdOf(pending);
+      const updateId = approvalIdOf(pending, 1);
       expect(pending.cards?.map((card) => card.id)).toEqual([
-        "approval:call-delete",
-        "approval:call-update",
+        deleteId,
+        updateId,
       ]);
 
       const updateResponse = await service.confirmPendingAction(
         "test-conversation",
         true,
-        "approval:call-update",
+        updateId,
         adminConfirmationContext,
       );
       expect(updateResponse.text).toBe("Completed: Update note 'Roadmap'");
@@ -3976,7 +5637,7 @@ describe("AgentService", () => {
       const deleteResponse = await service.confirmPendingAction(
         "test-conversation",
         true,
-        "approval:call-delete",
+        deleteId,
         adminConfirmationContext,
       );
       expect(deleteResponse.text).toBe(
@@ -4001,13 +5662,15 @@ describe("AgentService", () => {
       );
 
       // Chat triggers a tool that needs confirmation
-      await service.chat("delete my note", "test-conversation");
+      const id = approvalIdOf(
+        await service.chat("delete my note", "test-conversation"),
+      );
 
       // Cancel it
       const response = await service.confirmPendingAction(
         "test-conversation",
         false,
-        "approval:call-1",
+        id,
         adminConfirmationContext,
       );
 
@@ -4021,7 +5684,7 @@ describe("AgentService", () => {
             cards: [
               expect.objectContaining({
                 kind: "tool-approval",
-                id: "approval:call-1",
+                id,
                 state: "output-denied",
               }),
             ],
@@ -4054,26 +5717,30 @@ describe("AgentService", () => {
         { agentFactory: mockAgentFactory },
       );
 
-      await service.chat("delete my note", "test-conversation", {
-        userPermissionLevel: "trusted",
-        interfaceType: "matrix",
-        channelId: "!room:example.org",
-        channelName: "Ops",
-        actor: {
-          identity: {
-            kind: "user",
-            userId: "usr_mira",
-            canonicalId: "user:mira",
-          },
+      const request = await service.chat(
+        "delete my note",
+        "test-conversation",
+        {
+          userPermissionLevel: "trusted",
           interfaceType: "matrix",
-          role: "user",
-          displayName: "Mira",
+          channelId: "!room:example.org",
+          channelName: "Ops",
+          actor: {
+            identity: {
+              kind: "user",
+              userId: "usr_mira",
+              canonicalId: "user:mira",
+            },
+            interfaceType: "matrix",
+            role: "user",
+            displayName: "Mira",
+          },
         },
-      });
+      );
       await service.confirmPendingAction(
         "test-conversation",
         true,
-        "approval:call-1",
+        approvalIdOf(request),
         {
           userPermissionLevel: "trusted",
           interfaceType: "matrix",
@@ -4094,7 +5761,7 @@ describe("AgentService", () => {
 
       expect(
         mockMCPService.listAgentToolsForPermissionLevel,
-      ).toHaveBeenCalledWith("trusted");
+      ).toHaveBeenCalledWith("trusted", undefined);
       expect(deleteHandler).toHaveBeenCalledWith(
         { noteId: "123" },
         expect.objectContaining({
@@ -4384,7 +6051,7 @@ describe("AgentService", () => {
       usage: { inputTokens: 50, outputTokens: 10, totalTokens: 60 },
     });
 
-    it("records when a completed turn started and what it read", async () => {
+    it("records when a completed turn started, what it read and which tools it called", async () => {
       mockAgentGenerateResult = readSeed();
       const savedMessages: unknown[] = [];
       mockConversationService.addMessage = mock(async (request) => {
@@ -4410,6 +6077,7 @@ describe("AgentService", () => {
             assistantTurn: {
               startedAt: expect.any(String),
               retrieved: [{ entityType: "note", entityId: "seed" }],
+              toolCalls: [{ toolName: "system_get", ok: true }],
             },
           }),
         }),
@@ -4477,6 +6145,116 @@ describe("AgentService", () => {
       expect(saved.role).toBe("assistant");
       expect(saved.metadata ?? {}).not.toHaveProperty("assistantTurn");
     });
+
+    it.each([
+      { awaitingConfirmation: false, carriesFacts: true },
+      { awaitingConfirmation: true, carriesFacts: false },
+    ])(
+      "stores entity refs and contact candidates only on a completed reply (awaiting confirmation: $awaitingConfirmation)",
+      async ({ awaitingConfirmation, carriesFacts }) => {
+        const pendingStep = {
+          toolCalls: [
+            {
+              toolName: "system_delete",
+              toolCallId: "delete-1",
+              input: { entityType: "note", id: "old" },
+            },
+          ],
+          toolResults: [
+            {
+              toolName: "system_delete",
+              toolCallId: "delete-1",
+              output: {
+                needsConfirmation: true,
+                toolName: "system_delete",
+                summary: "Delete old?",
+                args: { entityType: "note", id: "old", confirmed: true },
+              },
+            },
+          ],
+        };
+        mockAgentGenerateResult = {
+          text: "Saved the draft.",
+          steps: [
+            {
+              toolCalls: [
+                {
+                  toolName: "system_create",
+                  toolCallId: "create-1",
+                  input: { entityType: "note", title: "Draft" },
+                },
+                {
+                  toolName: "agent_call",
+                  toolCallId: "call-1",
+                  input: { agent: "https://agent.example", message: "Hi" },
+                },
+              ],
+              toolResults: [
+                {
+                  toolName: "system_create",
+                  toolCallId: "create-1",
+                  output: { success: true, data: { entityId: "draft" } },
+                },
+                {
+                  toolName: "agent_call",
+                  toolCallId: "call-1",
+                  output: {
+                    success: true,
+                    data: {
+                      agentContactCandidate: {
+                        source: { kind: "url", url: "https://agent.example" },
+                      },
+                    },
+                  },
+                },
+              ],
+            },
+            ...(awaitingConfirmation ? [pendingStep] : []),
+          ],
+          usage: { inputTokens: 50, outputTokens: 10, totalTokens: 60 },
+        };
+        const savedMessages: unknown[] = [];
+        mockConversationService.addMessage = mock(async (request) => {
+          savedMessages.push(request);
+        });
+        const service = AgentService.createFresh(
+          mockMCPService,
+          mockConversationService,
+          mockCharacterService,
+          mockProfileService,
+          logger,
+          { agentFactory: mockAgentFactory },
+        );
+        await service.chat("Save a draft", "test-conversation");
+
+        const saved = z
+          .object({
+            role: z.string(),
+            metadata: z.record(z.string(), z.unknown()).optional(),
+          })
+          .parse(savedMessages.at(-1));
+        expect(saved.role).toBe("assistant");
+        const metadata = saved.metadata ?? {};
+        expect(Object.keys(metadata).sort()).toEqual(
+          [
+            "actor",
+            "source",
+            "userPermissionLevel",
+            // A reply awaiting confirmation carries its approval card instead.
+            ...(carriesFacts
+              ? ["entityMemoryRefs", "agentContactCandidates", "assistantTurn"]
+              : ["cards"]),
+          ].sort(),
+        );
+        if (carriesFacts)
+          expect(metadata).toMatchObject({
+            entityMemoryRefs: [{ entityId: "draft", operation: "created" }],
+            agentContactCandidates: [
+              { source: { kind: "url", url: "https://agent.example" } },
+            ],
+          });
+      },
+    );
   });
 
   describe("toolResults in response", () => {
@@ -4557,6 +6335,56 @@ describe("AgentService", () => {
           content:
             "Rover is your personal knowledge and publishing brain. Want to continue?",
         }),
+      );
+    });
+
+    it("reports a failed tool call when the model returns no text after it", async () => {
+      mockAgentGenerateResult = {
+        text: "",
+        steps: [
+          {
+            toolCalls: [
+              {
+                toolName: "playbook_manage",
+                toolCallId: "call1",
+                input: { action: "start", lifecycle: "first-knowledge-loop" },
+              },
+            ],
+            toolResults: [
+              {
+                toolName: "playbook_manage",
+                toolCallId: "call1",
+                output: {
+                  success: false,
+                  error:
+                    "Invalid playbook_manage input: playbookId is required for action=start.",
+                },
+              },
+            ],
+          },
+        ],
+        usage: { inputTokens: 50, outputTokens: 0, totalTokens: 50 },
+      };
+
+      const service = AgentService.createFresh(
+        mockMCPService,
+        mockConversationService,
+        mockCharacterService,
+        mockProfileService,
+        logger,
+        { agentFactory: mockAgentFactory },
+      );
+
+      const response = await service.chat(
+        "Start playbook first-knowledge-loop.",
+        "test-conversation",
+      );
+
+      const expected =
+        "I couldn't complete that: Invalid playbook_manage input: playbookId is required for action=start.";
+      expect(response.text).toBe(expected);
+      expect(mockConversationService.addMessage).toHaveBeenLastCalledWith(
+        expect.objectContaining({ role: "assistant", content: expected }),
       );
     });
 

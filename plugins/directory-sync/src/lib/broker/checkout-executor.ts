@@ -4,7 +4,11 @@ import { SerialQueue } from "@brains/utils/serial-queue";
 import { commitGitChanges, pushGitChanges } from "./git-commit";
 import { getFileHistory, showFileAtCommit } from "./git-history";
 import { initializeGitRepository } from "./git-init";
-import { pullGitChanges } from "./git-pull";
+import type { GitNetwork } from "./git-stall";
+import type { OwnerGitTarget } from "../owner-git-policy";
+import { commitWithoutPull, pullGitChanges } from "./git-pull";
+import { purgeDeletedHistory } from "./git-purge";
+import { acknowledgePullConflicts } from "./pull-conflict-spool";
 import {
   getCurrentReconciliationCheckpoint,
   getReconciliationDelta,
@@ -18,6 +22,7 @@ import {
 import { parseGitOperationResult } from "./operations";
 import type { GitOperation, GitOperationResult } from "./operations";
 import type { GitReconciliationCheckpoint } from "../../types";
+import type { WhenBothHaveContent } from "../../types/config";
 
 /**
  * Runs semantic Git operations for exactly one checkout.
@@ -45,11 +50,22 @@ export interface CheckoutExecutorOptions {
    * never reaches `.git/config` or argv. See `git-credentials.ts`.
    */
   authToken?: string | undefined;
+  owner?:
+    | {
+        target: OwnerGitTarget;
+        authorize: NonNullable<GitNetwork["authorize"]>;
+      }
+    | undefined;
   remoteFingerprint: string;
   timeoutMs: number;
   authorName?: string | undefined;
   authorEmail?: string | undefined;
-  /** Deterministic completion-boundary fault used by real-process recovery tests. */
+  /** See `git.whenBothHaveContent`; refuses when absent. */
+  whenBothHaveContent?: WhenBothHaveContent | undefined;
+  /**
+   * Runs inside the turn once the operation itself has returned. In-process
+   * tests hold it to keep a turn owned after its work has landed.
+   */
   afterOperation?: ((operation: GitOperation) => Promise<void>) | undefined;
 }
 
@@ -95,9 +111,8 @@ export class CheckoutOperationExecutor {
     return this.#queue.run(async () => {
       runOptions.onStart?.();
       const value = await this.#dispatch(operation, runOptions);
-      // This seam is after the adapter returned: a fault here reproduces the
-      // affected Bun shape where Git exited and changed the checkout but the
-      // completion observed by the owner never settles.
+      // After the adapter returned, still inside the turn: holding here keeps
+      // the turn owned by an operation that has already changed the checkout.
       await this.#options.afterOperation?.(operation);
       return parseGitOperationResult<TOperation["name"]>(operation.name, value);
     }, runOptions.signal);
@@ -125,20 +140,19 @@ export class CheckoutOperationExecutor {
   /**
    * Network settings for one operation, including its progress signal.
    *
-   * Only `pull` used to carry it, so a clone or a push that ran longer
-   * than the stale-progress policy was terminated for making no progress
-   * while transferring perfectly well.
+   * Only `pull` used to carry it, so a clone or a push that ran long looked
+   * stalled to the role waiting on it while transferring perfectly well.
    */
-  #netFor(runOptions: OperationRunOptions): {
-    baseDir: string;
-    timeoutMs: number;
-    credentialEnv: Record<string, string>;
-    onProgress?: (() => void) | undefined;
-  } {
+  #netFor(runOptions: OperationRunOptions): GitNetwork {
+    // The one way to the network, so local history can never take it.
+    if (!this.#options.remoteUrl) {
+      throw new Error("This Brain has no remote to sync its content with");
+    }
     return {
       baseDir: this.#options.dataDir,
       timeoutMs: this.#options.timeoutMs,
       credentialEnv: this.#credentialEnv,
+      authorize: this.#options.owner?.authorize,
       ...(runOptions.onProgress ? { onProgress: runOptions.onProgress } : {}),
     };
   }
@@ -150,12 +164,13 @@ export class CheckoutOperationExecutor {
     const { logger, branch, remoteUrl } = this.#options;
 
     switch (operation.name) {
-      case "initialize":
-        this.#git = await initializeGitRepository({
+      case "initialize": {
+        const prepared = await initializeGitRepository({
           logger,
           dataDir: this.#options.dataDir,
           remoteUrl,
           credentialEnv: this.#credentialEnv,
+          ownerTarget: this.#options.owner?.target,
           branch,
           timeoutMs: this.#options.timeoutMs,
           ...(runOptions.onProgress
@@ -168,11 +183,23 @@ export class CheckoutOperationExecutor {
           ...(this.#options.authorEmail
             ? { authorEmail: this.#options.authorEmail }
             : {}),
+          ...(this.#options.whenBothHaveContent
+            ? { whenBothHaveContent: this.#options.whenBothHaveContent }
+            : {}),
         });
+        if ("refused" in prepared) return prepared;
+        this.#git = prepared.git;
         return undefined;
+      }
 
       case "get-status":
-        return getGitStatus(this.#client, logger, branch, remoteUrl);
+        return getGitStatus(
+          this.#client,
+          logger,
+          branch,
+          remoteUrl,
+          this.#options.dataDir,
+        );
 
       case "has-local-changes":
         return hasGitLocalChanges(this.#client);
@@ -197,6 +224,7 @@ export class CheckoutOperationExecutor {
           logger,
           branch,
           remoteUrl,
+          this.#options.dataDir,
         );
         if (!status.isRepo) {
           throw new Error("Git repository is unavailable");
@@ -217,14 +245,16 @@ export class CheckoutOperationExecutor {
         if (status.hasChanges) {
           await commitGitChanges(this.#client, logger);
         }
-        await pushGitChanges(
-          logger,
-          branch,
-          this.#netFor(runOptions),
-          runOptions.signal,
-        );
+        if (remoteUrl) {
+          await pushGitChanges(
+            logger,
+            branch,
+            this.#netFor(runOptions),
+            runOptions.signal,
+          );
+        }
         return {
-          pushed: true,
+          pushed: remoteUrl.length > 0,
           checkpoint: await getConfirmedReconciliationCheckpoint(
             this.#client,
             this.identity,
@@ -234,18 +264,38 @@ export class CheckoutOperationExecutor {
       }
 
       case "pull":
+        if (!remoteUrl) {
+          return commitWithoutPull(this.#client, logger, this.#options.dataDir);
+        }
         return pullGitChanges(
           this.#client,
           logger,
           branch,
           this.#netFor(runOptions),
           runOptions.signal,
+          this.#options.whenBothHaveContent,
         );
+
+      case "purge-deleted-history":
+        return purgeDeletedHistory(this.#options.dataDir, {
+          logger,
+          branch,
+          net: remoteUrl ? this.#netFor(runOptions) : undefined,
+          directories: operation.directories,
+          deletedBefore: operation.deletedBefore,
+          checkpoint: operation.checkpoint,
+          signal: runOptions.signal,
+        });
+
+      case "acknowledge-pull-conflicts":
+        await acknowledgePullConflicts(this.#options.dataDir, operation.ids);
+        return undefined;
 
       case "get-reconciliation-delta":
         return getReconciliationDelta(
           this.#client,
           this.identity,
+          this.#options.dataDir,
           operation.checkpoint,
         );
 

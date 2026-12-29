@@ -1,29 +1,17 @@
+import type { DirectorySyncCore } from "../lib/sync-context";
 import { readFile } from "fs/promises";
 import { writeFileAtomic } from "../lib/atomic-write";
-import type { ServicePluginContext } from "@brains/plugins";
 import type { Logger } from "@brains/utils/logger";
-import { BaseJobHandler } from "@brains/plugins";
+import { reportProgress } from "../lib/report-progress";
 import type { ProgressReporter } from "@brains/utils/progress";
 import { fetchImageAsBase64 } from "@brains/image";
 import { getErrorMessage } from "@brains/utils/error";
 import { parseMarkdown, generateMarkdown } from "@brains/utils/markdown";
 import { PROGRESS_STEPS, JobResult } from "@brains/contracts";
 import { z } from "@brains/utils/zod";
-import {
-  parseDataUrl,
-  detectImageFormat,
-  detectImageDimensions,
-} from "@brains/image";
+import { stageImageEntity } from "@brains/image";
 import { coverImageConversionJobSchema } from "../types";
 import type { CoverImageConversionJobData } from "../types";
-
-/**
- * Schema for cover image conversion job data.
- * Alias the canonical schema from types.ts for backward-compatible imports.
- */
-export const coverImageConversionJobDataSchema: typeof coverImageConversionJobSchema =
-  coverImageConversionJobSchema;
-export type { CoverImageConversionJobData };
 
 const frontmatterRecordSchema = z.record(z.string(), z.unknown());
 
@@ -47,25 +35,23 @@ export type ImageFetcher = (url: string) => Promise<string>;
  * 3. Checks for existing image by sourceUrl (deduplication)
  * 4. Fetches image from URL
  * 5. Creates image entity
- * 6. Updates file frontmatter (coverImageUrl → coverImageId)
+ * 6. Re-reads the file again: it may have been saved while the image was fetched
+ * 7. Updates that file's frontmatter (coverImageUrl → coverImageId)
  */
-export class CoverImageConversionJobHandler extends BaseJobHandler<
-  "cover-image-convert",
-  CoverImageConversionJobData,
-  ImageConversionResult
-> {
-  private readonly context: ServicePluginContext;
+export class CoverImageConversionJobHandler {
+  /** The data the queue hands this job, as its schema parses it. */
+  readonly schema: typeof coverImageConversionJobSchema =
+    coverImageConversionJobSchema;
+  private readonly logger: Logger;
+  private readonly context: DirectorySyncCore;
   private readonly fetcher: ImageFetcher;
 
   constructor(
-    context: ServicePluginContext,
+    context: DirectorySyncCore,
     logger: Logger,
     fetcher: ImageFetcher = fetchImageAsBase64,
   ) {
-    super(logger, {
-      schema: coverImageConversionJobDataSchema,
-      jobTypeName: "cover-image-convert",
-    });
+    this.logger = logger;
     this.context = context;
     this.fetcher = fetcher;
   }
@@ -85,7 +71,7 @@ export class CoverImageConversionJobHandler extends BaseJobHandler<
     });
 
     try {
-      await this.reportProgress(progressReporter, {
+      await reportProgress(progressReporter, {
         progress: PROGRESS_STEPS.INIT,
         message: `Reading file: ${filePath}`,
       });
@@ -126,14 +112,14 @@ export class CoverImageConversionJobHandler extends BaseJobHandler<
         this.logger.debug("File already has coverImageId, skipping", {
           filePath,
         });
-        await this.reportProgress(progressReporter, {
+        await reportProgress(progressReporter, {
           progress: PROGRESS_STEPS.COMPLETE,
           message: "Already converted",
         });
         return { success: true, skipped: true };
       }
 
-      await this.reportProgress(progressReporter, {
+      await reportProgress(progressReporter, {
         progress: PROGRESS_STEPS.FETCH,
         message: "Checking for existing image",
       });
@@ -156,13 +142,13 @@ export class CoverImageConversionJobHandler extends BaseJobHandler<
           sourceUrl,
           imageId,
         });
-        await this.reportProgress(progressReporter, {
+        await reportProgress(progressReporter, {
           progress: PROGRESS_STEPS.EXTRACT,
           message: `Reusing existing image: ${imageId}`,
         });
       } else {
         // Step 4: Fetch image from URL
-        await this.reportProgress(progressReporter, {
+        await reportProgress(progressReporter, {
           progress: PROGRESS_STEPS.PROCESS,
           message: `Fetching image from ${sourceUrl}`,
         });
@@ -178,66 +164,79 @@ export class CoverImageConversionJobHandler extends BaseJobHandler<
           return JobResult.failure(error);
         }
 
-        await this.reportProgress(progressReporter, {
+        await reportProgress(progressReporter, {
           progress: PROGRESS_STEPS.GENERATE,
           message: "Creating image entity",
         });
 
-        // Extract format and dimensions
-        const { base64 } = parseDataUrl(dataUrl);
-        const format = detectImageFormat(base64);
-        const dimensions = detectImageDimensions(base64);
-
-        if (!format || !dimensions) {
-          const errorMessage = "Could not detect image format or dimensions";
-          this.logger.error(errorMessage, { sourceUrl });
-          return JobResult.failure(new Error(errorMessage));
+        // Step 5: Stage the fetched bytes and create the image entity
+        const coverId = `${postSlug}-cover`;
+        const imageTitle = `Cover image for ${postTitle}`;
+        let staged: Awaited<ReturnType<typeof stageImageEntity>>;
+        try {
+          staged = await stageImageEntity(
+            this.context.entityService,
+            { dataUrl },
+            { title: imageTitle, alt: customAlt ?? imageTitle, sourceUrl },
+          );
+        } catch (error) {
+          this.logger.error("Fetched image cannot be stored", {
+            sourceUrl,
+            error: getErrorMessage(error),
+          });
+          return JobResult.failure(error);
         }
 
-        // Step 5: Create image entity
-        imageId = `${postSlug}-cover`;
-        const imageTitle = `Cover image for ${postTitle}`;
-        const imageAlt = customAlt ?? imageTitle;
-
-        await this.context.entityService.createEntity({
-          entity: {
-            id: imageId,
-            entityType: "image",
-            content: dataUrl,
-            metadata: {
-              title: imageTitle,
-              alt: imageAlt,
-              format,
-              width: dimensions.width,
-              height: dimensions.height,
-              sourceUrl,
-            },
-          },
+        // An earlier cover of this post may hold the ID, when the cover's
+        // URL changed: that image keeps it, this one takes the next suffix.
+        const created = await this.context.entityService.createEntity({
+          entity: { id: coverId, ...staged.entity },
+          stagedAsset: staged.stagedAsset,
+          options: { deduplicateId: true },
         });
+        imageId = created.entityId;
 
         this.logger.debug("Created image entity", { imageId, sourceUrl });
 
-        await this.reportProgress(progressReporter, {
+        await reportProgress(progressReporter, {
           progress: PROGRESS_STEPS.EXTRACT,
           message: `Created image: ${imageId}`,
         });
       }
 
       // Step 6: Update frontmatter
-      await this.reportProgress(progressReporter, {
+      await reportProgress(progressReporter, {
         progress: PROGRESS_STEPS.SAVE,
         message: "Updating file",
       });
 
-      const newFrontmatter = { ...frontmatter };
-      delete newFrontmatter["coverImageUrl"];
-      delete newFrontmatter["coverImageAlt"];
-      newFrontmatter["coverImageId"] = imageId;
-
-      const updatedContent = generateMarkdown(newFrontmatter, parsed.content);
-
+      // The fetch took time, and the file may have been saved since. The
+      // image goes into the file as it is now, never the text read before
+      // the fetch; a file that no longer names this URL as its cover is
+      // left as it is. What remains is the time the write itself takes,
+      // from this read to the rename that puts the new file in place.
+      let converted: boolean;
       try {
-        await writeFileAtomic(filePath, updatedContent);
+        const current = parseMarkdown(await readFile(filePath, "utf-8"));
+        const currentParsed = frontmatterRecordSchema.safeParse(
+          current.frontmatter,
+        );
+        const currentFrontmatter = currentParsed.success
+          ? currentParsed.data
+          : {};
+        converted =
+          currentFrontmatter["coverImageUrl"] === sourceUrl &&
+          !currentFrontmatter["coverImageId"];
+        if (converted) {
+          const newFrontmatter = { ...currentFrontmatter };
+          delete newFrontmatter["coverImageUrl"];
+          delete newFrontmatter["coverImageAlt"];
+          newFrontmatter["coverImageId"] = imageId;
+          await writeFileAtomic(
+            filePath,
+            generateMarkdown(newFrontmatter, current.content),
+          );
+        }
       } catch (error) {
         this.logger.error("Failed to write file", {
           filePath,
@@ -246,7 +245,19 @@ export class CoverImageConversionJobHandler extends BaseJobHandler<
         return JobResult.failure(error);
       }
 
-      await this.reportProgress(progressReporter, {
+      if (!converted) {
+        this.logger.debug("File no longer names this cover URL, skipping", {
+          filePath,
+          sourceUrl,
+        });
+        await reportProgress(progressReporter, {
+          progress: PROGRESS_STEPS.COMPLETE,
+          message: "Cover image changed while converting",
+        });
+        return { success: true, skipped: true };
+      }
+
+      await reportProgress(progressReporter, {
         progress: PROGRESS_STEPS.COMPLETE,
         message: "Conversion complete",
       });
@@ -268,7 +279,7 @@ export class CoverImageConversionJobHandler extends BaseJobHandler<
     }
   }
 
-  protected override summarizeDataForLog(
+  public summarizeDataForLog(
     data: CoverImageConversionJobData,
   ): Record<string, unknown> {
     return {

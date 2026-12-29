@@ -1,0 +1,28 @@
+id: paperstage-generate-event
+name: Generate a paperstage for an event
+description: The model writes for the named occasion, builds an argument, and turns one screen over for the contrast
+type: plugin
+tags:
+  - paperstage
+  - generation
+plugin: paperstage
+handler: generatePaperstage
+
+input:
+  prompt: "Owned knowledge versus rented platforms"
+  event: "A cooperatives meetup in Utrecht"
+
+expectedOutput:
+  validateEach:
+    - path: clean
+      equals: true
+    - path: screensInRange
+      equals: true
+    - path: hasCounter
+      equals: true
+  qualityCriteria:
+    minRelevanceScore: 4
+    minAccuracyScore: 4
+    minQualityScore: 4
+    evaluationPrompt: |
+      Check that the outline speaks to the named audience (cooperatives) and builds an argument, with the contrast between renting and owning carried by a role="counter" screen and its <!-- .back --> side.

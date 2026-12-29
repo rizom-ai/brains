@@ -1,3 +1,9 @@
+import { contactApprovalStore } from "../src/lib/contact-approvals";
+import {
+  agentDiscoveryPlugins,
+  agentToolsPlugins,
+  installAll,
+} from "./agent-discovery-plugins";
 import { afterEach, describe, it, expect } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -5,12 +11,14 @@ import { join } from "node:path";
 import {
   DECLARATIVE_DASHBOARD_WIDGET_RENDERER,
   SYSTEM_CHANNELS,
+  toolResponseSchema,
 } from "@brains/plugins";
 import {
   createPluginHarness,
   confirmationArgs,
   expectConfirmation,
   expectSuccess,
+  type PluginTestHarness,
 } from "@brains/plugins/test";
 import {
   ATPROTO_BRAIN_CARD_CONFLICT,
@@ -19,24 +27,123 @@ import {
   ATPROTO_BRAIN_CARD_UNAVAILABLE,
   ATPROTO_BRAIN_DISCOVERED,
 } from "@brains/atproto-contracts";
-import {
-  AuthService,
-  AuthServicePlugin,
-  getActiveAuthService,
-} from "@brains/auth-service";
+import { AuthService, authServicePlugin } from "@brains/auth-service";
 import { keyFingerprint } from "@brains/http-signatures";
-import type { DashboardWidgetRegistration, Plugin } from "@brains/plugins";
-import { AgentAdapter } from "../src/adapters/agent-adapter";
-import { AgentDiscoveryPlugin } from "../src/plugins/agent-plugin";
-import { AgentToolsPlugin } from "../src/plugins/agent-tools-plugin";
-import type { FetchFn } from "../src/lib/fetch-agent-card";
+import type {
+  DashboardWidgetRegistration,
+  IRuntimeStateNamespace,
+  Plugin,
+  ToolResponse,
+} from "@brains/plugins";
+import { PLUGIN_CHANNELS, a2aPeerTrustChangedChannel } from "@brains/contracts";
+import type { FetchLike } from "@brains/utils/fetch-like";
+import {
+  CARD_REFRESH_STATE_NAMESPACE,
+  cardRefreshStateSchema,
+  type CardRefreshState,
+} from "../src/lib/atproto-card-events";
 import {
   agentEntitySchema,
   type AgentEntity,
   type AgentStatus,
 } from "../src/schemas/agent";
+import { createAgentContent } from "../src/lib/agent-content";
 import { createTestAgent } from "./fixtures/agent";
 import { z } from "@brains/utils/zod";
+import { requestedUrl } from "@brains/utils/safe-public-fetch";
+
+/**
+ * Call an agent tool the way MCP does: a tool execute message on the bus to
+ * the agent plugin, each call on its own, and its reply's data.
+ */
+async function overTheToolBus(
+  harness: PluginTestHarness<Plugin>,
+  toolName: string,
+  args: unknown,
+): Promise<ToolResponse> {
+  const response = await harness
+    .getMockShell()
+    .getMessageBus()
+    .send({
+      type: PLUGIN_CHANNELS.toolExecute("agent"),
+      payload: {
+        toolName,
+        args,
+        interfaceType: "mcp",
+        actor: { kind: "service", serviceId: "mcp-test" },
+        userPermissionLevel: "admin",
+      },
+      sender: "mcp",
+    });
+  if ("noop" in response || !response.success)
+    throw new Error(
+      `The tool bus refused ${toolName}: ${JSON.stringify(response)}`,
+    );
+  return toolResponseSchema.parse(response.data);
+}
+
+/** The refresh loop's record for one agent, kept outside the entity. */
+function refreshState(
+  runtimeState: IRuntimeStateNamespace,
+  agentId: string,
+): Promise<CardRefreshState | null> {
+  return runtimeState
+    .scoped({
+      namespace: CARD_REFRESH_STATE_NAMESPACE,
+      schema: cardRefreshStateSchema,
+    })
+    .get(agentId);
+}
+
+/** A refresh record an earlier pass of the loop left for one agent. */
+async function recordRefreshState(
+  runtimeState: IRuntimeStateNamespace,
+  agentId: string,
+  state: CardRefreshState,
+): Promise<void> {
+  await runtimeState
+    .scoped({
+      namespace: CARD_REFRESH_STATE_NAMESPACE,
+      schema: cardRefreshStateSchema,
+    })
+    .set(agentId, state);
+}
+
+/** An agent's file as a release that stored its card refresh state wrote it. */
+function agentFileWithCardState(): string {
+  return createAgentContent({
+    name: "Peer Owner",
+    kind: "person",
+    brainName: "Peer Brain",
+    url: "https://peer.example.com",
+    repoDid: testBrainCardPayload.repoDid,
+    cardUri: testBrainCardPayload.uri,
+    status: "discovered",
+    discoveredAt: "2026-03-31T00:00:00.000Z",
+    about: "A peer brain.",
+    skills: [],
+    notes: "Local trust note.",
+  }).replace(
+    "\nstatus:",
+    [
+      "",
+      "cardCid: bafy-old-card",
+      "cardLastError: timeout",
+      "cardFailureCount: 2",
+      "cardUnavailableAt: '2026-06-01T00:00:00.000Z'",
+      "cardStaleAfter: '2026-07-01T00:00:00.000Z'",
+      "status:",
+    ].join("\n"),
+  );
+}
+
+const STORED_CARD_FIELDS = [
+  "cardCid",
+  "cardLastError",
+  "cardFailureCount",
+  "cardUnavailableAt",
+  "cardStaleAfter",
+];
 
 function makeAgentEntity(status: AgentStatus): AgentEntity {
   return createTestAgent({
@@ -120,12 +227,12 @@ afterEach(async () => {
 
 function createMockAgentCardFetch(
   cards: Record<string, Record<string, unknown>>,
-): { fetch: FetchFn; calls: string[] } {
+): { fetch: FetchLike; calls: string[] } {
   const calls: string[] = [];
   return {
     calls,
-    fetch: async (url: string | URL | Request): Promise<Response> => {
-      const urlString = typeof url === "string" ? url : url.toString();
+    fetch: async (url, init): Promise<Response> => {
+      const urlString = requestedUrl(url, init).toString();
       calls.push(urlString);
       const hostname = new URL(urlString).hostname;
       const card = cards[hostname];
@@ -143,12 +250,12 @@ function createMockPdsFetch(input: {
   repoDid: string;
   cid: string;
   record: typeof testBrainCardPayload.record;
-}): { fetch: FetchFn; calls: string[] } {
+}): { fetch: FetchLike; calls: string[] } {
   const calls: string[] = [];
   return {
     calls,
-    fetch: async (url: string | URL | Request): Promise<Response> => {
-      const urlString = typeof url === "string" ? url : url.toString();
+    fetch: async (url, init): Promise<Response> => {
+      const urlString = requestedUrl(url, init).toString();
       calls.push(urlString);
       if (urlString === `https://plc.directory/${input.repoDid}`) {
         return Response.json({
@@ -174,14 +281,14 @@ function createMockPdsFetch(input: {
 }
 
 function createMockJwksFetch(jwksByDomain: Record<string, unknown>): {
-  fetch: FetchFn;
+  fetch: FetchLike;
   calls: string[];
 } {
   const calls: string[] = [];
   return {
     calls,
-    fetch: async (url: string | URL | Request): Promise<Response> => {
-      const urlString = typeof url === "string" ? url : url.toString();
+    fetch: async (url, init): Promise<Response> => {
+      const urlString = requestedUrl(url, init).toString();
       calls.push(urlString);
       const hostname = new URL(urlString).hostname;
       const jwks = jwksByDomain[hostname];
@@ -228,10 +335,9 @@ const testBrainCardPayload = {
 
 describe("AgentDiscoveryPlugin", () => {
   it("should not auto-create agents from a2a call completion events", async () => {
-    const harness = createPluginHarness<AgentDiscoveryPlugin>({});
-    const plugin = new AgentDiscoveryPlugin();
+    const harness = createPluginHarness<Plugin>({});
 
-    await harness.installPlugin(plugin);
+    await installAll(harness, agentDiscoveryPlugins());
 
     await harness.sendMessage(
       "a2a:call:completed",
@@ -251,7 +357,7 @@ describe("AgentDiscoveryPlugin", () => {
   // Brains no longer copy what other brains publish: the pieces a brain kept
   // before are deleted, with their files, when it starts.
   it("deletes the network pieces a brain kept before", async () => {
-    const harness = createPluginHarness<AgentDiscoveryPlugin>({});
+    const harness = createPluginHarness<Plugin>({});
     await harness.getEntityService().createEntity({
       entity: {
         id: "plc-peer--post--a",
@@ -261,7 +367,7 @@ describe("AgentDiscoveryPlugin", () => {
       },
     });
 
-    await harness.installPlugin(new AgentDiscoveryPlugin());
+    await installAll(harness, agentDiscoveryPlugins());
 
     expect(
       await harness.getEntityService().listEntities({
@@ -274,10 +380,9 @@ describe("AgentDiscoveryPlugin", () => {
   });
 
   it("does not register system_create URL interception for agent contacts", async () => {
-    const harness = createPluginHarness<AgentDiscoveryPlugin>({});
-    const plugin = new AgentDiscoveryPlugin();
+    const harness = createPluginHarness<Plugin>({});
 
-    await harness.installPlugin(plugin);
+    await installAll(harness, agentDiscoveryPlugins());
 
     expect(
       harness.getEntityRegistry().getCreateInterceptor("agent"),
@@ -299,7 +404,7 @@ describe("AgentDiscoveryPlugin", () => {
       },
     });
 
-    await harness.installPlugin(new AgentDiscoveryPlugin());
+    await installAll(harness, agentDiscoveryPlugins());
 
     expect(registered).toMatchObject({
       id: "agent-card-refresh",
@@ -340,8 +445,12 @@ describe("AgentDiscoveryPlugin", () => {
       record: updatedRecord,
     });
 
-    await harness.installPlugin(
-      new AgentDiscoveryPlugin(fetchMock.fetch, resolvePublicHostname),
+    await installAll(
+      harness,
+      agentDiscoveryPlugins({
+        fetch: fetchMock.fetch,
+        resolveHostname: resolvePublicHostname,
+      }),
     );
     await harness.getEntityService().createEntity({
       entity: createTestAgent({
@@ -373,9 +482,11 @@ describe("AgentDiscoveryPlugin", () => {
           slug: "peer-example-com",
           repoDid: testBrainCardPayload.repoDid,
           cardUri: testBrainCardPayload.uri,
-          cardCid: "bafy-old-card",
         },
       },
+    });
+    await recordRefreshState(shell.getRuntimeState(), "peer.example.com", {
+      cid: "bafy-old-card",
     });
 
     await run?.({ signal: new AbortController().signal });
@@ -389,13 +500,17 @@ describe("AgentDiscoveryPlugin", () => {
     );
     expect(agent?.metadata.status).toBe("approved");
     expect(agent?.metadata.name).toBe("Updated Peer Owner");
-    expect(agent?.metadata.cardCid).toBe("bafy-updated-card");
-    expect(agent?.metadata.cardObservedAt).toBe("2026-07-22T10:00:00.000Z");
+    expect(
+      (await refreshState(shell.getRuntimeState(), "peer.example.com"))?.cid,
+    ).toBe("bafy-updated-card");
     expect(agent?.content).toContain("Updated remote purpose.");
     expect(agent?.content).toContain("Local trust note.");
-    expect(fetchMock.calls).toContain(
+    // Exactly the card's DID document and its record, through the fetch
+    // the package was given: nothing else is asked of the network.
+    expect(fetchMock.calls).toEqual([
       `https://plc.directory/${testBrainCardPayload.repoDid}`,
-    );
+      expect.stringMatching(/^https:\/\/pds\.example\.com\/xrpc\//),
+    ]);
     await harness.reset();
   });
 
@@ -428,14 +543,20 @@ describe("AgentDiscoveryPlugin", () => {
       ...original.metadata,
       repoDid: testBrainCardPayload.repoDid,
       cardUri: testBrainCardPayload.uri,
-      cardCid: "bafy-peer-card",
     };
     original.updated = "2026-03-31T00:00:00.000Z";
 
-    await harness.installPlugin(
-      new AgentDiscoveryPlugin(fetchMock.fetch, resolvePublicHostname),
+    await installAll(
+      harness,
+      agentDiscoveryPlugins({
+        fetch: fetchMock.fetch,
+        resolveHostname: resolvePublicHostname,
+      }),
     );
     await harness.getEntityService().createEntity({ entity: original });
+    await recordRefreshState(shell.getRuntimeState(), "peer.example.com", {
+      cid: "bafy-peer-card",
+    });
 
     await run?.({ signal: new AbortController().signal });
 
@@ -447,7 +568,11 @@ describe("AgentDiscoveryPlugin", () => {
       agentEntitySchema,
     );
     expect(agent?.updated).toBe("2026-03-31T00:00:00.000Z");
-    expect(agent?.metadata.cardLastCheckedAt).toBeUndefined();
+    expect(
+      await refreshState(shell.getRuntimeState(), "peer.example.com"),
+    ).toEqual({
+      cid: "bafy-peer-card",
+    });
     await harness.reset();
   });
 
@@ -465,8 +590,8 @@ describe("AgentDiscoveryPlugin", () => {
       },
     });
     const calls: string[] = [];
-    const fetchMock: FetchFn = async (url: string | URL | Request) => {
-      calls.push(typeof url === "string" ? url : url.toString());
+    const fetchMock: FetchLike = async (url, init) => {
+      calls.push(requestedUrl(url, init).toString());
       return new Response("unavailable", { status: 503 });
     };
     const original = createTestAgent({
@@ -481,14 +606,19 @@ describe("AgentDiscoveryPlugin", () => {
       ...original.metadata,
       repoDid: testBrainCardPayload.repoDid,
       cardUri: testBrainCardPayload.uri,
-      cardCid: "bafy-last-good-card",
-      cardObservedAt: "2026-06-02T12:30:00.000Z",
     };
 
-    await harness.installPlugin(
-      new AgentDiscoveryPlugin(fetchMock, resolvePublicHostname),
+    await installAll(
+      harness,
+      agentDiscoveryPlugins({
+        fetch: fetchMock,
+        resolveHostname: resolvePublicHostname,
+      }),
     );
     await harness.getEntityService().createEntity({ entity: original });
+    await recordRefreshState(shell.getRuntimeState(), "peer.example.com", {
+      cid: "bafy-last-good-card",
+    });
 
     await run?.({ signal: new AbortController().signal });
 
@@ -499,12 +629,16 @@ describe("AgentDiscoveryPlugin", () => {
       },
       agentEntitySchema,
     );
-    expect(agent?.metadata.cardCid).toBe("bafy-last-good-card");
-    expect(agent?.metadata.cardObservedAt).toBe("2026-06-02T12:30:00.000Z");
-    expect(agent?.metadata.cardLastCheckedAt).toBeDefined();
-    expect(agent?.metadata.cardLastError).toContain("PLC lookup failed");
-    expect(agent?.metadata.cardFailureCount).toBe(1);
-    expect(agent?.metadata.cardUnavailableAt).toBeUndefined();
+    // A failed check changes the refresh record, not the agent.
+    expect(agent?.updated).toBe(original.updated);
+    const failed = await refreshState(
+      shell.getRuntimeState(),
+      "peer.example.com",
+    );
+    expect(failed?.cid).toBe("bafy-last-good-card");
+    expect(failed?.lastError).toContain("PLC lookup failed");
+    expect(failed?.failureCount).toBe(1);
+    expect(failed?.unavailableAt).toBeUndefined();
     expect(agent?.content).toContain("Local trust note.");
     expect(calls).toEqual([
       `https://plc.directory/${testBrainCardPayload.repoDid}`,
@@ -520,8 +654,12 @@ describe("AgentDiscoveryPlugin", () => {
       agentEntitySchema,
     );
     expect(repeatedlyUnavailable?.metadata.status).toBe("approved");
-    expect(repeatedlyUnavailable?.metadata.cardFailureCount).toBe(3);
-    expect(repeatedlyUnavailable?.metadata.cardUnavailableAt).toBeDefined();
+    const unavailable = await refreshState(
+      shell.getRuntimeState(),
+      "peer.example.com",
+    );
+    expect(unavailable?.failureCount).toBe(3);
+    expect(unavailable?.unavailableAt).toBeDefined();
     await harness.reset();
   });
 
@@ -539,8 +677,8 @@ describe("AgentDiscoveryPlugin", () => {
       },
     });
     const calls: string[] = [];
-    const hostileFetch: FetchFn = async (url) => {
-      const value = url.toString();
+    const hostileFetch: FetchLike = async (url, init) => {
+      const value = requestedUrl(url, init).toString();
       calls.push(value);
       if (value.startsWith("https://plc.directory/")) {
         return Response.json({
@@ -563,30 +701,29 @@ describe("AgentDiscoveryPlugin", () => {
       ...original.metadata,
       repoDid: testBrainCardPayload.repoDid,
       cardUri: testBrainCardPayload.uri,
-      cardCid: testBrainCardPayload.cid,
     };
 
     // The safe fetch resolves each hostname before calling the injected fetch,
     // so stub the resolver too: without it this reaches the real DNS resolver
     // for plc.directory. The private PDS endpoint is an IP literal and is
     // rejected without resolution, which is what this test asserts.
-    await harness.installPlugin(
-      new AgentDiscoveryPlugin(hostileFetch, resolvePublicHostname),
+    await installAll(
+      harness,
+      agentDiscoveryPlugins({
+        fetch: hostileFetch,
+        resolveHostname: resolvePublicHostname,
+      }),
     );
     await harness.getEntityService().createEntity({ entity: original });
     await run?.({ signal: new AbortController().signal });
 
-    const agent = await harness.getEntityService().getEntity(
-      {
-        entityType: "agent",
-        id: "peer.example.com",
-      },
-      agentEntitySchema,
-    );
     expect(calls).toEqual([
       `https://plc.directory/${testBrainCardPayload.repoDid}`,
     ]);
-    expect(agent?.metadata.cardLastError).toContain("non-public");
+    expect(
+      (await refreshState(shell.getRuntimeState(), "peer.example.com"))
+        ?.lastError,
+    ).toContain("non-public");
     await harness.reset();
   });
 
@@ -609,7 +746,7 @@ describe("AgentDiscoveryPlugin", () => {
       record: testBrainCardPayload.record,
     });
     let failing = true;
-    const fetchMock: FetchFn = (url, init) =>
+    const fetchMock: FetchLike = (url, init) =>
       failing
         ? Promise.resolve(new Response("unavailable", { status: 503 }))
         : available.fetch(url, init);
@@ -624,13 +761,19 @@ describe("AgentDiscoveryPlugin", () => {
       ...original.metadata,
       repoDid: testBrainCardPayload.repoDid,
       cardUri: testBrainCardPayload.uri,
-      cardCid: testBrainCardPayload.cid,
     };
 
-    await harness.installPlugin(
-      new AgentDiscoveryPlugin(fetchMock, resolvePublicHostname),
+    await installAll(
+      harness,
+      agentDiscoveryPlugins({
+        fetch: fetchMock,
+        resolveHostname: resolvePublicHostname,
+      }),
     );
     await harness.getEntityService().createEntity({ entity: original });
+    await recordRefreshState(shell.getRuntimeState(), "peer.example.com", {
+      cid: testBrainCardPayload.cid,
+    });
     for (let attempt = 0; attempt < 3; attempt += 1) {
       await run?.({ signal: new AbortController().signal });
     }
@@ -645,10 +788,11 @@ describe("AgentDiscoveryPlugin", () => {
       agentEntitySchema,
     );
     expect(recovered?.metadata.status).toBe("approved");
-    expect(recovered?.metadata.cardCid).toBe(testBrainCardPayload.cid);
-    expect(recovered?.metadata.cardFailureCount).toBeUndefined();
-    expect(recovered?.metadata.cardUnavailableAt).toBeUndefined();
-    expect(recovered?.metadata.cardLastError).toBeUndefined();
+    expect(
+      await refreshState(shell.getRuntimeState(), "peer.example.com"),
+    ).toEqual({
+      cid: testBrainCardPayload.cid,
+    });
     await harness.reset();
   });
 
@@ -665,7 +809,7 @@ describe("AgentDiscoveryPlugin", () => {
       },
     });
 
-    await harness.installPlugin(new AgentToolsPlugin());
+    await installAll(harness, agentToolsPlugins());
 
     expect(registered).toMatchObject({
       id: "directory-scan",
@@ -680,8 +824,8 @@ describe("AgentDiscoveryPlugin", () => {
       "connect-followup.example": createAgentCard("connect-followup.example"),
     });
 
-    await harness.installPlugin(new AgentDiscoveryPlugin());
-    await harness.installPlugin(new AgentToolsPlugin(fetchMock.fetch));
+    await installAll(harness, agentDiscoveryPlugins());
+    await installAll(harness, agentToolsPlugins({ fetch: fetchMock.fetch }));
 
     const tool = harness
       .getCapabilities()
@@ -690,11 +834,19 @@ describe("AgentDiscoveryPlugin", () => {
     expect(tool?.sideEffects).toBe("external");
     expect(tool?.description).toContain("/.well-known/agent-card.json");
     expect(tool?.description).toContain(
+      "preserve the full URL including its path",
+    );
+    expect(tool?.description).toContain(
+      "ask what to connect before calling any tool",
+    );
+    expect(tool?.description).toContain(
       "Call this tool without confirmed on the initial request",
     );
     expect(tool?.description).toContain(
       "Never use this tool for a request to approve or archive an existing saved contact",
     );
+    expect(tool?.description).toContain("agent_set_standing");
+    expect(tool?.description).not.toContain("system_update");
     expect(tool?.description).not.toContain("prior conversation turn");
 
     const confirmation = await harness.executeTool("agent_connect", {
@@ -742,23 +894,50 @@ describe("AgentDiscoveryPlugin", () => {
       agentEntitySchema,
     );
     expect(saved?.metadata.status).toBe("approved");
-    expect(saved?.metadata.a2aEndpoint).toBe(
-      "https://connect-followup.example/a2a",
-    );
+    expect(saved?.metadata.url).toBe("https://connect-followup.example/a2a");
     expect(saved?.content).toContain("Research");
 
     await harness.reset();
   });
 
-  it("registers agent_set_trust_level as the explicit inbound trust tool", async () => {
+  it("confirms agent_connect when both calls come over the tool bus, as MCP sends them", async () => {
+    const harness = createPluginHarness<Plugin>({});
+    const fetchMock = createMockAgentCardFetch({
+      "connect-mcp.example": createAgentCard("connect-mcp.example"),
+    });
+
+    await installAll(harness, agentDiscoveryPlugins());
+    await installAll(harness, agentToolsPlugins({ fetch: fetchMock.fetch }));
+
+    const confirmation = await overTheToolBus(harness, "agent_connect", {
+      source: { kind: "url", url: "connect-mcp.example" },
+    });
+    expectConfirmation(confirmation);
+
+    const result = await overTheToolBus(
+      harness,
+      "agent_connect",
+      confirmationArgs(confirmation),
+    );
+
+    expectSuccess(result);
+    expect(result.data).toMatchObject({
+      status: "approved",
+      entityId: "connect-mcp.example",
+      connected: true,
+    });
+    await harness.reset();
+  });
+
+  it("registers agent_set_standing as the explicit inbound trust tool", async () => {
     const harness = createPluginHarness<Plugin>({});
 
-    await harness.installPlugin(new AgentDiscoveryPlugin());
-    await harness.installPlugin(new AgentToolsPlugin());
+    await installAll(harness, agentDiscoveryPlugins());
+    await installAll(harness, agentToolsPlugins());
 
     const tool = harness
       .getCapabilities()
-      .tools.find((candidate) => candidate.name === "agent_set_trust_level");
+      .tools.find((candidate) => candidate.name === "agent_set_standing");
     expect(tool?.visibility).toBe("admin");
     expect(tool?.sideEffects).toBe("external");
     expect(tool?.description).toContain("inbound A2A trust");
@@ -767,9 +946,9 @@ describe("AgentDiscoveryPlugin", () => {
     await harness.reset();
   });
 
-  it("agent_set_trust_level pins a peer key for inbound trusted access", async () => {
+  it("agent_set_standing pins a peer key for inbound trusted access", async () => {
     const harness = createPluginHarness<Plugin>({});
-    const authPlugin = new AuthServicePlugin({
+    const authPlugin = authServicePlugin({
       storageDir: await tempStorageDir(),
       issuer: "https://local.example",
     });
@@ -783,8 +962,8 @@ describe("AgentDiscoveryPlugin", () => {
     const fetchMock = createMockJwksFetch({ "trust.example": remoteJwks });
 
     await harness.installPlugin(authPlugin);
-    await harness.installPlugin(new AgentDiscoveryPlugin());
-    await harness.installPlugin(new AgentToolsPlugin(fetchMock.fetch));
+    await installAll(harness, agentDiscoveryPlugins());
+    await installAll(harness, agentToolsPlugins({ fetch: fetchMock.fetch }));
     await harness.getEntityService().createEntity({
       entity: createTestAgent({
         id: "trust.example",
@@ -794,25 +973,34 @@ describe("AgentDiscoveryPlugin", () => {
       }),
     });
 
-    const confirmation = await harness.executeTool("agent_set_trust_level", {
+    const confirmation = await harness.executeTool("agent_set_standing", {
       agent: "trust.example",
       level: "trusted",
     });
     expectConfirmation(confirmation);
-    expect(confirmation.toolName).toBe("agent_set_trust_level");
+    expect(confirmation.toolName).toBe("agent_set_standing");
     expect(confirmation.summary).toBe(
       "Grant inbound trusted A2A access to trust.example?",
     );
     expect(confirmation.preview).toContain(keyFingerprint(remoteA2AKey));
 
-    const activeAuth = getActiveAuthService();
-    if (!activeAuth) throw new Error("Expected active auth service");
+    const activeAuth = harness.getMockShell().getAuthRegistry().get();
+    if (!(activeAuth instanceof AuthService))
+      throw new Error("Expected active auth service");
     const owner = await activeAuth.createUser({
       displayName: "Owner",
       role: "admin",
     });
+    const trustChanges: unknown[] = [];
+    harness
+      .getMockShell()
+      .getMessageBus()
+      .subscribe(a2aPeerTrustChangedChannel.name, async (message) => {
+        trustChanges.push(message.payload);
+        return { success: true };
+      });
     const result = await harness.executeTool(
-      "agent_set_trust_level",
+      "agent_set_standing",
       confirmationArgs(confirmation),
       { actor: { kind: "user", userId: owner.userId } },
     );
@@ -828,6 +1016,9 @@ describe("AgentDiscoveryPlugin", () => {
       grantedLevel: "trusted",
       keyFingerprint: keyFingerprint(remoteA2AKey),
     });
+    expect(trustChanges).toEqual([
+      { domain: "trust.example", level: "trusted" },
+    ]);
     expect(fetchMock.calls).toEqual([
       "https://trust.example/.well-known/jwks.json",
     ]);
@@ -841,20 +1032,347 @@ describe("AgentDiscoveryPlugin", () => {
       ]),
     );
 
-    await authPlugin.shutdown();
+    await authPlugin.shutdown?.();
     await harness.reset();
   });
 
-  it("agent_set_trust_level revokes inbound trusted access", async () => {
+  it("agent_set_standing fetches no peer key from a host on a private address", async () => {
     const harness = createPluginHarness<Plugin>({});
-    const authPlugin = new AuthServicePlugin({
+    const authPlugin = authServicePlugin({
+      storageDir: await tempStorageDir(),
+      issuer: "https://local.example",
+    });
+    const fetchMock = createMockJwksFetch({ "inside.example": { keys: [] } });
+    await harness.installPlugin(authPlugin);
+    await installAll(harness, agentDiscoveryPlugins());
+    await installAll(
+      harness,
+      agentToolsPlugins({
+        fetch: fetchMock.fetch,
+        resolveHostname: async () => ["169.254.169.254"],
+      }),
+    );
+    await harness.getEntityService().createEntity({
+      entity: createTestAgent({
+        id: "inside.example",
+        name: "Inside",
+        url: "https://inside.example/a2a",
+        status: "approved",
+      }),
+    });
+
+    const result = await harness.executeTool("agent_set_standing", {
+      agent: "inside.example",
+      level: "trusted",
+    });
+
+    expect(result).toMatchObject({ success: false, code: "jwks_unavailable" });
+    expect(fetchMock.calls).toEqual([]);
+
+    await authPlugin.shutdown?.();
+    await harness.reset();
+  });
+
+  async function standingBrain(status: "discovered" | "approved"): Promise<{
+    harness: ReturnType<typeof createPluginHarness<Plugin>>;
+    auth: AuthService;
+    /** Whether runtime state holds an approval for the peer. */
+    approved: () => Promise<boolean>;
+    /** Approve the peer as an admin's tool call would have. */
+    approve: () => Promise<void>;
+    statusOf: () => Promise<unknown>;
+    close: () => Promise<void>;
+  }> {
+    const harness = createPluginHarness<Plugin>({});
+    const authPlugin = authServicePlugin({
+      storageDir: await tempStorageDir(),
+      issuer: "https://local.example",
+    });
+    await harness.installPlugin(authPlugin);
+    await installAll(harness, agentDiscoveryPlugins());
+    await installAll(harness, agentToolsPlugins());
+    await harness.getEntityService().createEntity({
+      entity: createTestAgent({
+        id: "peer.example",
+        name: "Peer",
+        url: "https://peer.example/a2a",
+        status,
+      }),
+    });
+    const auth = harness.getMockShell().getAuthRegistry().get();
+    if (!(auth instanceof AuthService))
+      throw new Error("Expected active auth service");
+    const approvals = contactApprovalStore(
+      harness.getMockShell().getRuntimeState(),
+    );
+    return {
+      harness,
+      auth,
+      approved: () => approvals.has("peer.example"),
+      approve: () =>
+        approvals.set("peer.example", {
+          approvedAt: "2026-11-26T00:00:00.000Z",
+        }),
+      statusOf: async () =>
+        (
+          await harness.getEntityService().getEntity({
+            entityType: "agent",
+            id: "peer.example",
+            visibilityScope: "restricted",
+          })
+        )?.metadata["status"],
+      close: async (): Promise<void> => {
+        await authPlugin.shutdown?.();
+        await harness.reset();
+      },
+    };
+  }
+
+  it("agent_set_standing approves contacting a peer, in runtime state and on its entry", async () => {
+    const brain = await standingBrain("discovered");
+
+    const confirmation = await brain.harness.executeTool("agent_set_standing", {
+      agent: "peer.example",
+      contact: "approved",
+    });
+    expectConfirmation(confirmation);
+    expect(confirmation.summary).toBe("Approve contacting peer.example?");
+    // Asking is not approving.
+    expect(await brain.approved()).toBe(false);
+
+    const result = await brain.harness.executeTool(
+      "agent_set_standing",
+      confirmationArgs(confirmation),
+    );
+
+    expectSuccess(result);
+    expect(result.data).toMatchObject({
+      agent: "peer.example",
+      contact: "approved",
+    });
+    expect(await brain.approved()).toBe(true);
+    expect(await brain.statusOf()).toBe("approved");
+    await brain.close();
+  });
+
+  it("agent_set_standing archives a peer: the approval is revoked and its entry says so", async () => {
+    const brain = await standingBrain("approved");
+    await brain.approve();
+
+    const confirmation = await brain.harness.executeTool("agent_set_standing", {
+      agent: "peer.example",
+      contact: "archived",
+    });
+    expectConfirmation(confirmation);
+    expect(confirmation.summary).toBe(
+      "Archive peer.example and stop contacting it?",
+    );
+    const result = await brain.harness.executeTool(
+      "agent_set_standing",
+      confirmationArgs(confirmation),
+    );
+
+    expectSuccess(result);
+    expect(await brain.approved()).toBe(false);
+    expect(await brain.statusOf()).toBe("archived");
+    await brain.close();
+  });
+
+  it("agent_set_standing archiving a trusted peer revokes its inbound trust, and restoring it does not give it back", async () => {
+    const brain = await standingBrain("approved");
+    await brain.approve();
+    await brain.auth.grantA2APeerTrust({
+      domain: "peer.example",
+      keyFingerprint: "fingerprint-1",
+      grantedLevel: "trusted",
+    });
+    const owner = await brain.auth.createUser({
+      displayName: "Owner",
+      role: "admin",
+    });
+    const trustChanges: unknown[] = [];
+    brain.harness
+      .getMockShell()
+      .getMessageBus()
+      .subscribe(a2aPeerTrustChangedChannel.name, async (message) => {
+        trustChanges.push(message.payload);
+        return { success: true };
+      });
+
+    const confirmation = await brain.harness.executeTool("agent_set_standing", {
+      agent: "peer.example",
+      contact: "archived",
+    });
+    expectConfirmation(confirmation);
+    expect(confirmation.preview).toContain(
+      "Its trusted inbound access is revoked, and restoring it later does not give that back.",
+    );
+    expect(confirmation.preview).not.toContain("inbound trust is not changed");
+    // Asking is not revoking.
+    expect(await brain.auth.getA2APeerTrust("peer.example")).toBeDefined();
+
+    const result = await brain.harness.executeTool(
+      "agent_set_standing",
+      confirmationArgs(confirmation),
+      { actor: { kind: "user", userId: owner.userId } },
+    );
+
+    expectSuccess(result);
+    expect(result.data).toEqual({
+      agent: "peer.example",
+      contact: "archived",
+      trustRevoked: true,
+    });
+    expect(await brain.approved()).toBe(false);
+    expect(await brain.auth.getA2APeerTrust("peer.example")).toBeUndefined();
+    expect(trustChanges).toEqual([{ domain: "peer.example", level: "public" }]);
+    expect(await brain.auth.listAuditEvents()).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          actorUserId: owner.userId,
+          action: "auth.a2a_peer_trust.revoked",
+          targetId: "peer.example",
+        }),
+      ]),
+    );
+
+    const restore = await brain.harness.executeTool("agent_set_standing", {
+      agent: "peer.example",
+      contact: "approved",
+    });
+    expectConfirmation(restore);
+    expectSuccess(
+      await brain.harness.executeTool(
+        "agent_set_standing",
+        confirmationArgs(restore),
+      ),
+    );
+    expect(await brain.approved()).toBe(true);
+    expect(await brain.auth.getA2APeerTrust("peer.example")).toBeUndefined();
+    expect(trustChanges).toHaveLength(1);
+    await brain.close();
+  });
+
+  it("agent_set_standing archiving an untrusted peer changes no trust and says nothing about it", async () => {
+    const brain = await standingBrain("approved");
+    await brain.approve();
+    const trustChanges: unknown[] = [];
+    brain.harness
+      .getMockShell()
+      .getMessageBus()
+      .subscribe(a2aPeerTrustChangedChannel.name, async (message) => {
+        trustChanges.push(message.payload);
+        return { success: true };
+      });
+
+    const confirmation = await brain.harness.executeTool("agent_set_standing", {
+      agent: "peer.example",
+      contact: "archived",
+    });
+    expectConfirmation(confirmation);
+    expect(confirmation.preview).toBe(
+      "This brain will stop contacting peer.example, and its entry will be archived.",
+    );
+    const result = await brain.harness.executeTool(
+      "agent_set_standing",
+      confirmationArgs(confirmation),
+    );
+
+    expectSuccess(result);
+    expect(result.data).toEqual({ agent: "peer.example", contact: "archived" });
+    expect(trustChanges).toEqual([]);
+    await brain.close();
+  });
+
+  it("agent_set_standing approving leaves inbound trust alone, and revoking trust leaves the contact approved", async () => {
+    const brain = await standingBrain("discovered");
+    await brain.auth.grantA2APeerTrust({
+      domain: "peer.example",
+      keyFingerprint: "fingerprint-1",
+      grantedLevel: "trusted",
+    });
+
+    const approval = await brain.harness.executeTool("agent_set_standing", {
+      agent: "peer.example",
+      contact: "approved",
+    });
+    expectConfirmation(approval);
+    await brain.harness.executeTool(
+      "agent_set_standing",
+      confirmationArgs(approval),
+    );
+    expect(await brain.auth.getA2APeerTrust("peer.example")).toMatchObject({
+      grantedLevel: "trusted",
+    });
+
+    const revocation = await brain.harness.executeTool("agent_set_standing", {
+      agent: "peer.example",
+      level: "public",
+    });
+    expectConfirmation(revocation);
+    await brain.harness.executeTool(
+      "agent_set_standing",
+      confirmationArgs(revocation),
+    );
+    expect(await brain.approved()).toBe(true);
+    await brain.close();
+  });
+
+  it("agent_set_standing approves a peer on a brain with no auth service", async () => {
+    // A headless brain has the agent directory and no auth runtime.
+    const harness = createPluginHarness<Plugin>({});
+    await installAll(harness, agentDiscoveryPlugins());
+    await installAll(harness, agentToolsPlugins());
+    await harness.getEntityService().createEntity({
+      entity: createTestAgent({
+        id: "peer.example",
+        name: "Peer",
+        url: "https://peer.example/a2a",
+        status: "discovered",
+      }),
+    });
+
+    const confirmation = await harness.executeTool("agent_set_standing", {
+      agent: "peer.example",
+      contact: "approved",
+    });
+    expectConfirmation(confirmation);
+    expectSuccess(
+      await harness.executeTool(
+        "agent_set_standing",
+        confirmationArgs(confirmation),
+      ),
+    );
+
+    expect(
+      await contactApprovalStore(harness.getMockShell().getRuntimeState()).has(
+        "peer.example",
+      ),
+    ).toBe(true);
+    await harness.reset();
+  });
+
+  it("agent_set_standing refuses a request that sets neither contact nor trust", async () => {
+    const brain = await standingBrain("discovered");
+
+    const result = await brain.harness.executeTool("agent_set_standing", {
+      agent: "peer.example",
+    });
+
+    expect(result).toMatchObject({ success: false });
+    await brain.close();
+  });
+
+  it("agent_set_standing revokes inbound trusted access", async () => {
+    const harness = createPluginHarness<Plugin>({});
+    const authPlugin = authServicePlugin({
       storageDir: await tempStorageDir(),
       issuer: "https://local.example",
     });
 
     await harness.installPlugin(authPlugin);
-    await harness.installPlugin(new AgentDiscoveryPlugin());
-    await harness.installPlugin(new AgentToolsPlugin());
+    await installAll(harness, agentDiscoveryPlugins());
+    await installAll(harness, agentToolsPlugins());
     await harness.getEntityService().createEntity({
       entity: createTestAgent({
         id: "trust.example",
@@ -863,15 +1381,16 @@ describe("AgentDiscoveryPlugin", () => {
         status: "approved",
       }),
     });
-    const activeAuth = getActiveAuthService();
-    if (!activeAuth) throw new Error("Expected active auth service");
+    const activeAuth = harness.getMockShell().getAuthRegistry().get();
+    if (!(activeAuth instanceof AuthService))
+      throw new Error("Expected active auth service");
     await activeAuth.grantA2APeerTrust({
       domain: "trust.example",
       keyFingerprint: "fingerprint-1",
       grantedLevel: "trusted",
     });
 
-    const confirmation = await harness.executeTool("agent_set_trust_level", {
+    const confirmation = await harness.executeTool("agent_set_standing", {
       agent: "trust.example",
       level: "public",
     });
@@ -881,7 +1400,7 @@ describe("AgentDiscoveryPlugin", () => {
     );
 
     const result = await harness.executeTool(
-      "agent_set_trust_level",
+      "agent_set_standing",
       confirmationArgs(confirmation),
     );
 
@@ -892,7 +1411,55 @@ describe("AgentDiscoveryPlugin", () => {
     });
     expect(await activeAuth.getA2APeerTrust("trust.example")).toBeUndefined();
 
-    await authPlugin.shutdown();
+    await authPlugin.shutdown?.();
+    await harness.reset();
+  });
+
+  it("confirms agent_set_standing when both calls come over the tool bus, as MCP sends them", async () => {
+    const harness = createPluginHarness<Plugin>({});
+    const authPlugin = authServicePlugin({
+      storageDir: await tempStorageDir(),
+      issuer: "https://local.example",
+    });
+
+    await harness.installPlugin(authPlugin);
+    await installAll(harness, agentDiscoveryPlugins());
+    await installAll(harness, agentToolsPlugins());
+    await harness.getEntityService().createEntity({
+      entity: createTestAgent({
+        id: "trust-mcp.example",
+        name: "Trusted Peer",
+        url: "https://trust-mcp.example/a2a",
+        status: "approved",
+      }),
+    });
+    const activeAuth = harness.getMockShell().getAuthRegistry().get();
+    if (!(activeAuth instanceof AuthService))
+      throw new Error("Expected active auth service");
+    await activeAuth.grantA2APeerTrust({
+      domain: "trust-mcp.example",
+      keyFingerprint: "fingerprint-1",
+      grantedLevel: "trusted",
+    });
+
+    const confirmation = await overTheToolBus(harness, "agent_set_standing", {
+      agent: "trust-mcp.example",
+      level: "public",
+    });
+    expectConfirmation(confirmation);
+
+    const result = await overTheToolBus(
+      harness,
+      "agent_set_standing",
+      confirmationArgs(confirmation),
+    );
+
+    expectSuccess(result);
+    expect(
+      await activeAuth.getA2APeerTrust("trust-mcp.example"),
+    ).toBeUndefined();
+
+    await authPlugin.shutdown?.();
     await harness.reset();
   });
 
@@ -900,8 +1467,8 @@ describe("AgentDiscoveryPlugin", () => {
     const harness = createPluginHarness<Plugin>({});
     const fetchMock = createMockAgentCardFetch({});
 
-    await harness.installPlugin(new AgentDiscoveryPlugin());
-    await harness.installPlugin(new AgentToolsPlugin(fetchMock.fetch));
+    await installAll(harness, agentDiscoveryPlugins());
+    await installAll(harness, agentToolsPlugins({ fetch: fetchMock.fetch }));
 
     const confirmation = await harness.executeTool("agent_connect", {
       source: { kind: "url", url: "missing.example" },
@@ -928,11 +1495,116 @@ describe("AgentDiscoveryPlugin", () => {
     await harness.reset();
   });
 
+  it("refuses an Agent Card that claims another host, saving and overwriting nothing", async () => {
+    const harness = createPluginHarness<Plugin>({});
+    const fetchMock = createMockAgentCardFetch({
+      "a.example": createAgentCard("b.example"),
+    });
+
+    await installAll(harness, agentDiscoveryPlugins());
+    await installAll(harness, agentToolsPlugins({ fetch: fetchMock.fetch }));
+    const claimed = createTestAgent({
+      id: "b.example",
+      name: "B",
+      url: "https://b.example/a2a",
+      status: "discovered",
+      about: "The real b.example.",
+    });
+    await harness.getEntityService().createEntity({ entity: claimed });
+    const before = await harness.getEntityService().getEntity({
+      entityType: "agent",
+      id: "b.example",
+    });
+
+    const confirmation = await harness.executeTool("agent_connect", {
+      source: { kind: "url", url: "https://a.example" },
+    });
+    expectConfirmation(confirmation);
+    const result = await harness.executeTool(
+      "agent_connect",
+      confirmationArgs(confirmation),
+    );
+
+    expect(result).toEqual({
+      success: false,
+      error:
+        "Agent Card for a.example has an endpoint URL on another host, b.example (https://b.example/a2a). The endpoint must be https:// on a.example.",
+      code: "untrusted_agent_card",
+    });
+    expect(
+      await harness.getEntityService().getEntity({
+        entityType: "agent",
+        id: "a.example",
+      }),
+    ).toBeNull();
+    expect(
+      await harness.getEntityService().getEntity({
+        entityType: "agent",
+        id: "b.example",
+      }),
+    ).toEqual(before);
+
+    await harness.reset();
+  });
+
+  it("refuses an http:// agent URL before confirmation or any request", async () => {
+    const harness = createPluginHarness<Plugin>({});
+    const fetchMock = createMockAgentCardFetch({
+      "plain.example": createAgentCard("plain.example"),
+    });
+
+    await installAll(harness, agentDiscoveryPlugins());
+    await installAll(harness, agentToolsPlugins({ fetch: fetchMock.fetch }));
+
+    const result = await harness.executeTool("agent_connect", {
+      source: { kind: "url", url: "http://plain.example" },
+    });
+
+    expect(result).toEqual({
+      success: false,
+      error: "Invalid agent URL. Agent URLs must use https://.",
+      code: "invalid_agent_url",
+    });
+    expect(fetchMock.calls).toEqual([]);
+
+    await harness.reset();
+  });
+
+  it("bounds the agent_connect card fetch with a timeout signal", async () => {
+    const harness = createPluginHarness<Plugin>({});
+    const signals: Array<AbortSignal | undefined> = [];
+    const card = createMockAgentCardFetch({
+      "bounded.example": createAgentCard("bounded.example"),
+    });
+    const recordingFetch: FetchLike = (url, init) => {
+      signals.push(init?.signal ?? undefined);
+      return card.fetch(url, init);
+    };
+
+    await installAll(harness, agentDiscoveryPlugins());
+    await installAll(harness, agentToolsPlugins({ fetch: recordingFetch }));
+    const confirmation = await harness.executeTool("agent_connect", {
+      source: { kind: "url", url: "bounded.example" },
+    });
+    expectConfirmation(confirmation);
+    expectSuccess(
+      await harness.executeTool(
+        "agent_connect",
+        confirmationArgs(confirmation),
+      ),
+    );
+
+    expect(signals).toHaveLength(1);
+    expect(signals[0]).toBeInstanceOf(AbortSignal);
+
+    await harness.reset();
+  });
+
   it("rejects confirmed agent_connect args that do not match pending approval", async () => {
     const harness = createPluginHarness<Plugin>({});
 
-    await harness.installPlugin(new AgentDiscoveryPlugin());
-    await harness.installPlugin(new AgentToolsPlugin());
+    await installAll(harness, agentDiscoveryPlugins());
+    await installAll(harness, agentToolsPlugins());
 
     const confirmation = await harness.executeTool("agent_connect", {
       source: { kind: "url", url: "connect-original.example" },
@@ -953,54 +1625,14 @@ describe("AgentDiscoveryPlugin", () => {
     await harness.reset();
   });
 
-  it("agent_connect approves an existing discovered agent", async () => {
-    const harness = createPluginHarness<Plugin>({});
-    const fetchMock = createMockAgentCardFetch({
-      "yeehaa.io": createAgentCard("yeehaa.io"),
-    });
-
-    await harness.installPlugin(new AgentDiscoveryPlugin());
-    await harness.installPlugin(new AgentToolsPlugin(fetchMock.fetch));
-    await harness
-      .getEntityService()
-      .createEntity({ entity: makeAgentEntity("discovered") });
-
-    const confirmation = await harness.executeTool("agent_connect", {
-      source: { kind: "url", url: "https://yeehaa.io" },
-    });
-    expectConfirmation(confirmation);
-
-    const result = await harness.executeTool(
-      "agent_connect",
-      confirmationArgs(confirmation),
-    );
-
-    expectSuccess(result);
-    expect(result.data).toMatchObject({
-      status: "approved",
-      entityId: "yeehaa.io",
-      connected: true,
-      created: false,
-    });
-
-    const entities = await harness.getEntityService().listEntities({
-      entityType: "agent",
-    });
-    expect(entities).toHaveLength(1);
-    expect(entities[0]?.metadata["status"]).toBe("approved");
-    expect(entities[0]?.content).toContain("status: approved");
-
-    await harness.reset();
-  });
-
   it("agent_connect refreshes an existing approved agent without downgrading approval", async () => {
     const harness = createPluginHarness<Plugin>({});
     const fetchMock = createMockAgentCardFetch({
       "yeehaa.io": createAgentCard("yeehaa.io"),
     });
 
-    await harness.installPlugin(new AgentDiscoveryPlugin());
-    await harness.installPlugin(new AgentToolsPlugin(fetchMock.fetch));
+    await installAll(harness, agentDiscoveryPlugins());
+    await installAll(harness, agentToolsPlugins({ fetch: fetchMock.fetch }));
     await harness
       .getEntityService()
       .createEntity({ entity: makeAgentEntity("approved") });
@@ -1032,9 +1664,82 @@ describe("AgentDiscoveryPlugin", () => {
     await harness.reset();
   });
 
+  it("agent_connect keeps the name and the notes the owner gave an existing agent", async () => {
+    const harness = createPluginHarness<Plugin>({});
+    const fetchMock = createMockAgentCardFetch({
+      "yeehaa.io": createAgentCard("yeehaa.io"),
+    });
+
+    await installAll(harness, agentDiscoveryPlugins());
+    await installAll(harness, agentToolsPlugins({ fetch: fetchMock.fetch }));
+    await harness.getEntityService().createEntity({
+      entity: createTestAgent({
+        id: "yeehaa.io",
+        name: "Yeehaa",
+        shownAs: "The Professor",
+        url: "https://yeehaa.io/a2a",
+        status: "approved",
+        notes: "Met in Rotterdam.",
+      }),
+    });
+
+    const confirmation = await harness.executeTool("agent_connect", {
+      source: { kind: "url", url: "https://yeehaa.io" },
+    });
+    expectConfirmation(confirmation);
+    expectSuccess(
+      await harness.executeTool(
+        "agent_connect",
+        confirmationArgs(confirmation),
+      ),
+    );
+
+    const agent = await harness
+      .getEntityService()
+      .getEntity({ entityType: "agent", id: "yeehaa.io" }, agentEntitySchema);
+    expect(agent?.metadata.shownAs).toBe("The Professor");
+    expect(agent?.content).toContain("shownAs: The Professor");
+    expect(agent?.content).toContain("Met in Rotterdam.");
+    // The card's own fields are refreshed.
+    expect(agent?.content).toContain("Research topics for collaborators.");
+
+    await harness.reset();
+  });
+
+  it("keeps the name the owner shows an agent under when its ATProto card refreshes", async () => {
+    const harness = createPluginHarness<Plugin>({});
+    await installAll(harness, agentDiscoveryPlugins());
+    await harness.getEntityService().createEntity({
+      entity: createTestAgent({
+        id: "peer.example.com",
+        name: "Peer Brain",
+        shownAs: "The Peer",
+        url: "https://peer.example.com/a2a",
+        status: "approved",
+      }),
+    });
+
+    await harness.sendMessage(
+      ATPROTO_BRAIN_CARD_DISCOVERED,
+      testBrainCardPayload,
+      "atproto",
+    );
+
+    const agent = await harness
+      .getEntityService()
+      .getEntity(
+        { entityType: "agent", id: "peer.example.com" },
+        agentEntitySchema,
+      );
+    expect(agent?.metadata.shownAs).toBe("The Peer");
+    expect(agent?.content).toContain("shownAs: The Peer");
+    expect(agent?.content).toContain("Research");
+
+    await harness.reset();
+  });
+
   it("creates a discovered agent from an ATProto brain card event", async () => {
-    const harness = createPluginHarness<AgentDiscoveryPlugin>({});
-    const plugin = new AgentDiscoveryPlugin();
+    const harness = createPluginHarness<Plugin>({});
     const events: unknown[] = [];
 
     harness.subscribe(ATPROTO_BRAIN_DISCOVERED, async (message) => {
@@ -1042,7 +1747,7 @@ describe("AgentDiscoveryPlugin", () => {
       return { success: true };
     });
 
-    await harness.installPlugin(plugin);
+    await installAll(harness, agentDiscoveryPlugins());
     await harness.sendMessage(
       ATPROTO_BRAIN_CARD_DISCOVERED,
       testBrainCardPayload,
@@ -1061,9 +1766,7 @@ describe("AgentDiscoveryPlugin", () => {
     expect(agent?.metadata.name).toBe("Peer Owner");
     expect(agent?.metadata.repoDid).toBe("did:plc:peer");
     expect(agent?.metadata.brainDid).toBe("did:web:peer.example.com");
-    expect(agent?.metadata.anchorDid).toBe("did:plc:anchor");
     expect(agent?.metadata.cardUri).toBe(testBrainCardPayload.uri);
-    expect(agent?.metadata.a2aEndpoint).toBeUndefined();
     expect(agent?.content).toContain("Research");
     expect(events).toEqual([
       expect.objectContaining({
@@ -1079,10 +1782,9 @@ describe("AgentDiscoveryPlugin", () => {
   });
 
   it("refreshes remote card fields without overwriting local relationship notes", async () => {
-    const harness = createPluginHarness<AgentDiscoveryPlugin>({});
-    const plugin = new AgentDiscoveryPlugin();
+    const harness = createPluginHarness<Plugin>({});
 
-    await harness.installPlugin(plugin);
+    await installAll(harness, agentDiscoveryPlugins());
     await harness.getEntityService().createEntity({
       entity: createTestAgent({
         id: "peer.example.com",
@@ -1110,10 +1812,12 @@ describe("AgentDiscoveryPlugin", () => {
     expect(agent?.metadata.status).toBe("approved");
     expect(agent?.metadata.url).toBe("https://peer.example.com/a2a");
     expect(agent?.metadata.name).toBe("Peer Owner");
-    expect(agent?.metadata.cardCid).toBe("bafy-peer-card");
-    expect(agent?.metadata.cardObservedAt).toBe("2026-06-02T12:30:00.000Z");
-    expect(agent?.metadata.cardLastCheckedAt).toBeDefined();
-    expect(agent?.metadata.cardLastError).toBeUndefined();
+    expect(
+      await refreshState(
+        harness.getMockShell().getRuntimeState(),
+        "peer.example.com",
+      ),
+    ).toEqual({ cid: "bafy-peer-card" });
     expect(agent?.content).toContain("name: Peer Owner");
     expect(agent?.content).toContain("brainName: Peer Brain");
     expect(agent?.content).toContain("Local trust note. Do not overwrite.");
@@ -1122,8 +1826,7 @@ describe("AgentDiscoveryPlugin", () => {
   });
 
   it("enriches an approved agent from an ATProto brain card without downgrading it", async () => {
-    const harness = createPluginHarness<AgentDiscoveryPlugin>({});
-    const plugin = new AgentDiscoveryPlugin();
+    const harness = createPluginHarness<Plugin>({});
     const events: unknown[] = [];
 
     harness.subscribe(ATPROTO_BRAIN_CARD_REFRESHED, async (message) => {
@@ -1131,7 +1834,7 @@ describe("AgentDiscoveryPlugin", () => {
       return { success: true };
     });
 
-    await harness.installPlugin(plugin);
+    await installAll(harness, agentDiscoveryPlugins());
     await harness.getEntityService().createEntity({
       entity: createTestAgent({
         id: "peer.example.com",
@@ -1161,8 +1864,14 @@ describe("AgentDiscoveryPlugin", () => {
     expect(agent?.metadata.url).toBe("https://peer.example.com/a2a");
     expect(agent?.metadata.repoDid).toBe("did:plc:peer");
     expect(agent?.metadata.brainDid).toBe("did:web:peer.example.com");
-    expect(agent?.metadata.anchorDid).toBe("did:plc:anchor");
-    expect(agent?.metadata.cardCid).toBe("bafy-peer-card");
+    expect(
+      (
+        await refreshState(
+          harness.getMockShell().getRuntimeState(),
+          "peer.example.com",
+        )
+      )?.cid,
+    ).toBe("bafy-peer-card");
     // Body is refreshed from the signed card: the card's public skills and
     // purpose replace the stale generated body.
     expect(agent?.content).toContain("Research");
@@ -1184,13 +1893,13 @@ describe("AgentDiscoveryPlugin", () => {
   });
 
   it("fails closed when a different repo DID claims an existing agent domain", async () => {
-    const harness = createPluginHarness<AgentDiscoveryPlugin>({});
+    const harness = createPluginHarness<Plugin>({});
     const conflicts: unknown[] = [];
     harness.subscribe(ATPROTO_BRAIN_CARD_CONFLICT, async (message) => {
       conflicts.push(message.payload);
       return { success: true };
     });
-    await harness.installPlugin(new AgentDiscoveryPlugin());
+    await installAll(harness, agentDiscoveryPlugins());
     await harness.sendMessage(
       ATPROTO_BRAIN_CARD_DISCOVERED,
       testBrainCardPayload,
@@ -1237,7 +1946,14 @@ describe("AgentDiscoveryPlugin", () => {
     );
     expect(after?.metadata.status).toBe("approved");
     expect(after?.metadata.repoDid).toBe("did:plc:peer");
-    expect(after?.metadata.cardCid).toBe("bafy-peer-card");
+    expect(
+      (
+        await refreshState(
+          harness.getMockShell().getRuntimeState(),
+          "peer.example.com",
+        )
+      )?.cid,
+    ).toBe("bafy-peer-card");
     expect(conflicts).toEqual([
       expect.objectContaining({
         domain: "peer.example.com",
@@ -1249,9 +1965,65 @@ describe("AgentDiscoveryPlugin", () => {
     await harness.reset();
   });
 
+  it("skips a brain card for an agent saved above public, announcing nothing", async () => {
+    const harness = createPluginHarness<Plugin>({});
+    const announced: string[] = [];
+    for (const channel of [
+      ATPROTO_BRAIN_DISCOVERED,
+      ATPROTO_BRAIN_CARD_REFRESHED,
+      ATPROTO_BRAIN_CARD_CONFLICT,
+    ]) {
+      harness.subscribe(channel, async () => {
+        announced.push(channel);
+        return { success: true };
+      });
+    }
+    await installAll(harness, agentDiscoveryPlugins());
+    await harness.getEntityService().createEntity({
+      entity: {
+        ...createTestAgent({
+          id: "peer.example.com",
+          name: "Kept",
+          url: "https://peer.example.com",
+          status: "approved",
+        }),
+        visibility: "restricted",
+      },
+    });
+    const readHidden = (): Promise<AgentEntity | null> =>
+      harness.getEntityService().getEntity(
+        {
+          entityType: "agent",
+          id: "peer.example.com",
+          visibilityScope: "restricted",
+        },
+        agentEntitySchema,
+      );
+    const before = await readHidden();
+
+    for (const repoDid of ["did:plc:peer", "did:plc:attacker"]) {
+      await harness.sendMessage(
+        ATPROTO_BRAIN_CARD_DISCOVERED,
+        { ...testBrainCardPayload, repoDid },
+        "atproto",
+      );
+    }
+
+    expect(await readHidden()).toEqual(before);
+    expect(announced).toEqual([]);
+    expect(
+      await refreshState(
+        harness.getMockShell().getRuntimeState(),
+        "peer.example.com",
+      ),
+    ).toBeNull();
+
+    await harness.reset();
+  });
+
   it("marks a deleted remote card unavailable without revoking approval", async () => {
-    const harness = createPluginHarness<AgentDiscoveryPlugin>({});
-    await harness.installPlugin(new AgentDiscoveryPlugin());
+    const harness = createPluginHarness<Plugin>({});
+    await installAll(harness, agentDiscoveryPlugins());
     await harness.sendMessage(
       ATPROTO_BRAIN_CARD_DISCOVERED,
       testBrainCardPayload,
@@ -1297,16 +2069,20 @@ describe("AgentDiscoveryPlugin", () => {
       agentEntitySchema,
     );
     expect(after?.metadata.status).toBe("approved");
-    expect(after?.metadata.cardUnavailableAt).toBe("2026-07-22T13:00:00.000Z");
-    expect(after?.metadata.cardLastError).toContain("deleted");
-    expect(after?.metadata.cardStaleAfter).toBe("2026-07-23T13:00:00.000Z");
+    const marked = await refreshState(
+      harness.getMockShell().getRuntimeState(),
+      "peer.example.com",
+    );
+    expect(marked?.unavailableAt).toBe("2026-07-22T13:00:00.000Z");
+    expect(marked?.lastError).toContain("deleted");
+    expect(marked?.staleAfter).toBe("2026-07-23T13:00:00.000Z");
 
     await harness.reset();
   });
 
   it("keeps the stale deadline when a later unavailable event carries none", async () => {
-    const harness = createPluginHarness<AgentDiscoveryPlugin>({});
-    await harness.installPlugin(new AgentDiscoveryPlugin());
+    const harness = createPluginHarness<Plugin>({});
+    await installAll(harness, agentDiscoveryPlugins());
     await harness.sendMessage(
       ATPROTO_BRAIN_CARD_DISCOVERED,
       testBrainCardPayload,
@@ -1332,26 +2108,13 @@ describe("AgentDiscoveryPlugin", () => {
       "atproto",
     );
 
-    const after = await harness.getEntityService().getEntity(
-      {
-        entityType: "agent",
-        id: "peer.example.com",
-      },
-      agentEntitySchema,
+    const kept = await refreshState(
+      harness.getMockShell().getRuntimeState(),
+      "peer.example.com",
     );
-    expect(after?.metadata.cardUnavailableAt).toBe("2026-07-22T14:00:00.000Z");
-    expect(after?.metadata.cardLastError).toContain("refresh failed");
-    expect(after?.metadata.cardStaleAfter).toBe("2026-07-23T13:00:00.000Z");
-    expect(after?.content).toContain(
-      "cardStaleAfter: '2026-07-23T13:00:00.000Z'",
-    );
-    // The handler writes the kept deadline itself, in its schema position,
-    // rather than leaving the metadata overlay to append it at the end.
-    if (!after) throw new Error("Expected unavailable agent");
-    const adapter = new AgentAdapter();
-    expect(after.content).toBe(
-      adapter.rewriteAgentContent(adapter.parseEntity(after)),
-    );
+    expect(kept?.unavailableAt).toBe("2026-07-22T14:00:00.000Z");
+    expect(kept?.lastError).toContain("refresh failed");
+    expect(kept?.staleAfter).toBe("2026-07-23T13:00:00.000Z");
 
     await harness.reset();
   });
@@ -1369,10 +2132,14 @@ describe("AgentDiscoveryPlugin", () => {
         return () => {};
       },
     });
-    const unavailableFetch: FetchFn = async () =>
+    const unavailableFetch: FetchLike = async () =>
       new Response("unavailable", { status: 503 });
-    await harness.installPlugin(
-      new AgentDiscoveryPlugin(unavailableFetch, resolvePublicHostname),
+    await installAll(
+      harness,
+      agentDiscoveryPlugins({
+        fetch: unavailableFetch,
+        resolveHostname: resolvePublicHostname,
+      }),
     );
     await harness.sendMessage(
       ATPROTO_BRAIN_CARD_DISCOVERED,
@@ -1400,15 +2167,110 @@ describe("AgentDiscoveryPlugin", () => {
       agentEntitySchema,
     );
     expect(expired?.metadata.status).toBe("archived");
-    expect(expired?.metadata.cardCid).toBe("bafy-peer-card");
+    await harness.reset();
+  });
+
+  it("starts an agent's refresh record from nothing its file still carries", async () => {
+    const harness = createPluginHarness<Plugin>({});
+    const shell = harness.getMockShell();
+    let run:
+      ((context: { signal: AbortSignal }) => Promise<unknown>) | undefined;
+    shell.getRecurringChecks = (): ReturnType<
+      typeof shell.getRecurringChecks
+    > => ({
+      register: (check): (() => void) => {
+        if (check.id === "agent-card-refresh") run = check.run;
+        return () => {};
+      },
+    });
+    const unavailableFetch: FetchLike = async () =>
+      new Response("unavailable", { status: 503 });
+    await installAll(
+      harness,
+      agentDiscoveryPlugins({
+        fetch: unavailableFetch,
+        resolveHostname: resolvePublicHostname,
+      }),
+    );
+    // Imported as directory sync imports a file.
+    await harness.getEntityService().createEntityFromMarkdown({
+      input: {
+        entityType: "agent",
+        id: "peer.example.com",
+        markdown: agentFileWithCardState(),
+      },
+    });
+
+    await run?.({ signal: new AbortController().signal });
+
+    // The first failure the loop itself saw, and nothing the file said.
+    expect(
+      await refreshState(shell.getRuntimeState(), "peer.example.com"),
+    ).toEqual({
+      lastError: expect.stringContaining("PLC lookup failed"),
+      failureCount: 1,
+    });
+    // A stale deadline in the file archives no one.
+    const agent = await harness
+      .getEntityService()
+      .getEntity(
+        { entityType: "agent", id: "peer.example.com" },
+        agentEntitySchema,
+      );
+    expect(agent?.metadata.status).toBe("discovered");
+    await harness.reset();
+  });
+
+  it("retires agent frontmatter fields nothing reads", async () => {
+    const harness = createPluginHarness<Plugin>({});
+    await installAll(harness, agentDiscoveryPlugins());
+
+    expect(
+      harness.getEntityRegistry().getEntityTypeConfig("agent").retiredFields,
+    ).toEqual([
+      "cardObservedAt",
+      "cardLastCheckedAt",
+      "a2aEndpoint",
+      "did",
+      "anchorDid",
+      ...STORED_CARD_FIELDS,
+    ]);
+    await harness.reset();
+  });
+
+  it("reads an agent stored with its card refresh state and writes it back without it", async () => {
+    const harness = createPluginHarness<Plugin>({});
+    await installAll(harness, agentDiscoveryPlugins());
+    const file = agentFileWithCardState();
+
+    const read = harness
+      .getEntityRegistry()
+      .getAdapter("agent")
+      .fromMarkdown(file);
+    await harness.getEntityService().createEntityFromMarkdown({
+      input: { entityType: "agent", id: "peer.example.com", markdown: file },
+    });
+    const saved = await harness
+      .getEntityService()
+      .getEntity(
+        { entityType: "agent", id: "peer.example.com" },
+        agentEntitySchema,
+      );
+
+    for (const field of STORED_CARD_FIELDS) {
+      expect(read.metadata).not.toHaveProperty(field);
+      expect(saved?.metadata).not.toHaveProperty(field);
+      expect(saved?.content).not.toContain(`${field}:`);
+    }
+    expect(saved?.metadata.status).toBe("discovered");
+    expect(saved?.content).toContain("Local trust note.");
     await harness.reset();
   });
 
   it("registers agent directory and proximity-map datasources", async () => {
-    const harness = createPluginHarness<AgentDiscoveryPlugin>({});
-    const plugin = new AgentDiscoveryPlugin();
+    const harness = createPluginHarness<Plugin>({});
 
-    await harness.installPlugin(plugin);
+    await installAll(harness, agentDiscoveryPlugins());
 
     expect(Array.from(harness.getDataSources().keys()).sort()).toEqual([
       "agent-discovery:entities",
@@ -1419,10 +2281,9 @@ describe("AgentDiscoveryPlugin", () => {
   });
 
   it("registers site templates under the scoped names routes reference", async () => {
-    const harness = createPluginHarness<AgentDiscoveryPlugin>({});
-    const plugin = new AgentDiscoveryPlugin();
+    const harness = createPluginHarness<Plugin>({});
 
-    await harness.installPlugin(plugin);
+    await installAll(harness, agentDiscoveryPlugins());
 
     // Site routes address templates as `${pluginId}:${key}` — these names are
     // the public contract (sites/rizom-ai routes reference them verbatim).
@@ -1437,8 +2298,7 @@ describe("AgentDiscoveryPlugin", () => {
   });
 
   it("should register dashboard widgets on plugins-registered", async () => {
-    const harness = createPluginHarness<AgentDiscoveryPlugin>({});
-    const plugin = new AgentDiscoveryPlugin();
+    const harness = createPluginHarness<Plugin>({});
     const registrations: Array<{
       id: string;
       group: string;
@@ -1460,8 +2320,14 @@ describe("AgentDiscoveryPlugin", () => {
       },
     );
 
-    await harness.installPlugin(plugin);
-    await harness.sendMessage(SYSTEM_CHANNELS.pluginsRegistered, {}, "shell");
+    await installAll(harness, agentDiscoveryPlugins());
+    // Every hearer, as the shell collects pluginsRegistered.
+    await harness.sendMessage(
+      SYSTEM_CHANNELS.pluginsRegistered,
+      {},
+      "shell",
+      true,
+    );
 
     // The network roster stays declarative; only the proximity map brings
     // its own renderer.
@@ -1484,7 +2350,7 @@ describe("AgentDiscoveryPlugin", () => {
   });
 
   it("provides a valid Agent Network view for every normalized skill tag", async () => {
-    const harness = createPluginHarness<AgentDiscoveryPlugin>({});
+    const harness = createPluginHarness<Plugin>({});
     let networkWidget: DashboardWidgetRegistration | undefined;
 
     harness.subscribe<DashboardWidgetRegistration>(
@@ -1496,9 +2362,11 @@ describe("AgentDiscoveryPlugin", () => {
       },
     );
 
-    await harness.installPlugin(new AgentDiscoveryPlugin());
+    await installAll(harness, agentDiscoveryPlugins());
     await harness.getEntityService().createEntity({
+      // Approved: the public dashboard names approved contacts only.
       entity: createTestAgent({
+        status: "approved",
         skills: [
           {
             name: "Systems identity",
@@ -1508,7 +2376,13 @@ describe("AgentDiscoveryPlugin", () => {
         ],
       }),
     });
-    await harness.sendMessage(SYSTEM_CHANNELS.pluginsRegistered, {}, "shell");
+    // Every hearer, as the shell collects pluginsRegistered.
+    await harness.sendMessage(
+      SYSTEM_CHANNELS.pluginsRegistered,
+      {},
+      "shell",
+      true,
+    );
 
     if (!networkWidget) throw new Error("Agent Network widget not registered");
     const data = await networkWidget.dataProvider({
@@ -1536,6 +2410,91 @@ describe("AgentDiscoveryPlugin", () => {
       "systems",
       "ai-systems",
     ]);
+
+    await harness.reset();
+  });
+
+  it("names only approved contacts to a viewer nobody signed in", async () => {
+    const harness = createPluginHarness<Plugin>({});
+    const widgets = new Map<string, DashboardWidgetRegistration>();
+    harness.subscribe<DashboardWidgetRegistration>(
+      "dashboard:register-widget",
+      async (message) => {
+        widgets.set(message.payload.id, message.payload);
+        return { success: true };
+      },
+    );
+    await installAll(harness, agentDiscoveryPlugins());
+    const contacts = [
+      createTestAgent({ name: "Approvedpeer", status: "approved" }),
+      createTestAgent({ name: "Reviewpeer", status: "discovered" }),
+      createTestAgent({ name: "Archivedpeer", status: "archived" }),
+      createTestAgent({
+        name: "Sightedpeer",
+        status: "discovered",
+        introducedBy: ["approvedpeer.io"],
+      }),
+    ];
+    for (const entity of contacts) {
+      await harness.getEntityService().createEntity({ entity });
+    }
+    // Every contact sits beside the brain, so only the read decides who shows.
+    Object.assign(harness.getEntityService(), {
+      projectSemanticSpace: async (request: { publishedOnly?: boolean }) => ({
+        origin: { kind: "centroid" },
+        points: contacts
+          .filter(
+            (entity) =>
+              request.publishedOnly !== true ||
+              entity.metadata.status === "approved",
+          )
+          .map((entity, index) => ({
+            entityId: entity.id,
+            entityType: "agent",
+            coordinates: [0.1 * (index + 1), 0.1],
+            distanceToOrigin: 0.1,
+          })),
+        neighbors: [],
+        distanceRange: { min: 0, max: 1 },
+      }),
+    });
+    await harness.sendMessage(
+      SYSTEM_CHANNELS.pluginsRegistered,
+      {},
+      "shell",
+      true,
+    );
+    const load = async (
+      id: string,
+      caller: Parameters<
+        DashboardWidgetRegistration["dataProvider"]
+      >[0]["caller"],
+    ): Promise<string> => {
+      const widget = widgets.get(id);
+      if (!widget) throw new Error(`${id} was not registered`);
+      return JSON.stringify(
+        await widget.dataProvider({
+          caller,
+          signal: new AbortController().signal,
+        }),
+      );
+    };
+    const admin = {
+      actor: { id: "owner" },
+      ref: { kind: "user" as const, userId: "owner" },
+      permission: "admin" as const,
+      isAnchor: true,
+    };
+
+    for (const id of ["agent-network", "agent-proximity"]) {
+      const anonymous = await load(id, null);
+      expect(anonymous).toContain("Approvedpeer");
+      for (const hidden of ["Reviewpeer", "Archivedpeer", "Sightedpeer"]) {
+        expect(anonymous).not.toContain(hidden);
+      }
+    }
+    // The owner still sees the contacts under review.
+    expect(await load("agent-network", admin)).toContain("Reviewpeer");
 
     await harness.reset();
   });

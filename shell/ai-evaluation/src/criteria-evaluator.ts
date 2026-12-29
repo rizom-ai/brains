@@ -8,17 +8,32 @@ import type {
   TotalMetrics,
 } from "./schemas";
 
+import type { ToolOrder } from "./turn-meter";
+import {
+  isComingWeekday,
+  mismatchedWeekdays,
+  type Weekday,
+} from "./weekday-dates";
+
 const recordSchema = z.record(z.string(), z.unknown());
 
 export type CriteriaEvaluationResult = FailureDetail & { passed: boolean };
 
+/** A source the reply shows beside its answer. */
+export interface ResponseSource {
+  id: string;
+  url?: string | undefined;
+}
+
 interface ResponseForCriteria {
   text: string;
+  toolOrder?: ToolOrder[];
+  sources?: ResponseSource[];
 }
 
 type EfficiencyMetrics = Pick<
   TotalMetrics,
-  "totalTokens" | "toolCallCount" | "durationMs"
+  "totalTokens" | "referenceTokens" | "toolCallCount" | "durationMs"
 >;
 
 type QualityThresholdScores = Pick<
@@ -33,15 +48,23 @@ export function evaluateCriteria(
   criteria: SuccessCriteria,
   response: ResponseForCriteria,
   toolCalls: ToolCallRecord[],
+  now: Date = new Date(),
 ): CriteriaEvaluationResult[] {
   return [
-    ...evaluateExpectedTools(criteria, toolCalls),
+    ...evaluateExpectedTools(
+      criteria,
+      toolCalls,
+      now,
+      response.toolOrder ?? [],
+    ),
     ...evaluateExpectedAnyTool(criteria, toolCalls),
     ...evaluateToolCountRange(criteria, toolCalls),
+    ...evaluateExpectedSources(criteria, response.sources ?? []),
     ...evaluateResponseEquals(criteria, response.text),
     ...evaluateResponseContains(criteria, response.text),
     ...evaluateResponseContainsAny(criteria, response.text),
     ...evaluateResponseNotContains(criteria, response.text),
+    ...evaluateResponseWeekdays(criteria, response.text, now),
   ];
 }
 
@@ -57,15 +80,15 @@ export function evaluateEfficiency(
 
   if (!efficiency) return failures;
 
-  if (
-    efficiency.maxTokens !== undefined &&
-    metrics.totalTokens > efficiency.maxTokens
-  ) {
+  // A budget holds every model to the same count: the reference tokenizer's,
+  // and the model's own only when the turn's model calls went unseen.
+  const tokens = metrics.referenceTokens ?? metrics.totalTokens;
+  if (efficiency.maxTokens !== undefined && tokens > efficiency.maxTokens) {
     failures.push({
       criterion: "maxTokens",
       expected: efficiency.maxTokens,
-      actual: metrics.totalTokens,
-      message: `Token usage ${metrics.totalTokens} exceeds max ${efficiency.maxTokens}`,
+      actual: tokens,
+      message: `Token usage ${tokens} exceeds max ${efficiency.maxTokens}`,
     });
   }
 
@@ -147,6 +170,8 @@ export function evaluateQualityThresholds(
 function evaluateExpectedTools(
   criteria: SuccessCriteria,
   toolCalls: ToolCallRecord[],
+  now: Date,
+  toolOrder: ToolOrder[],
 ): CriteriaEvaluationResult[] {
   const results: CriteriaEvaluationResult[] = [];
 
@@ -175,11 +200,39 @@ function evaluateExpectedTools(
 
     if (!expected.shouldBeCalled || !wasCalled) continue;
 
+    const prior = expected.afterSingleResultOf;
+    if (prior !== undefined) {
+      const observed = toolOrder.filter(
+        ({ toolName }) => toolName === expected.toolName,
+      );
+      const passed =
+        observed.length === matchingCalls.length &&
+        toolCalls.filter(({ toolName }) => toolName === prior).length === 1 &&
+        observed.every(({ priorResults }) => priorResults.includes(prior));
+      results.push({
+        criterion: "afterSingleResultOf",
+        expected: prior,
+        actual: observed.map(({ priorResults }) => priorResults),
+        passed,
+        message: `${expected.toolName} must follow exactly one completed ${prior} in a later model step`,
+      });
+    }
+
     if (expected.argsContain) {
       results.push(
         ...evaluateArgsContain(
           expected.toolName,
           expected.argsContain,
+          matchingCalls,
+        ),
+      );
+    }
+
+    if (expected.argsMatch) {
+      results.push(
+        ...evaluateArgsMatch(
+          expected.toolName,
+          expected.argsMatch,
           matchingCalls,
         ),
       );
@@ -191,6 +244,17 @@ function evaluateExpectedTools(
           expected.toolName,
           expected.argsAbsent,
           matchingCalls,
+        ),
+      );
+    }
+
+    if (expected.argsWeekday) {
+      results.push(
+        ...evaluateArgsWeekday(
+          expected.toolName,
+          expected.argsWeekday,
+          matchingCalls,
+          now.toISOString().slice(0, 10),
         ),
       );
     }
@@ -290,6 +354,15 @@ function evaluateExpectedAnyTool(
       continue;
     }
 
+    if (expected.shouldBeCalled && expected.resultContains) {
+      results.push(
+        ...evaluateResultContains(
+          toolList,
+          expected.resultContains,
+          argsMatchingCalls,
+        ),
+      );
+    }
     results.push({
       criterion: "expectedAnyTool",
       expected: expected.shouldBeCalled ? "one called" : "none called",
@@ -383,13 +456,43 @@ function evaluateArgsContain(
   return results;
 }
 
+function evaluateArgsMatch(
+  toolName: string,
+  argsMatch: Record<string, string>,
+  matchingCalls: ToolCallRecord[],
+): CriteriaEvaluationResult[] {
+  return Object.entries(argsMatch).flatMap(([key, pattern]) => {
+    const expression = new RegExp(pattern);
+    const anyCallMatches = matchingCalls.some((toolCall) => {
+      const value = toolCall.args && resolveDottedPath(toolCall.args, key);
+      return typeof value === "string" && expression.test(value);
+    });
+    return anyCallMatches
+      ? []
+      : [
+          {
+            criterion: "toolArgsMatch",
+            expected: `${toolName}.${key} matches /${pattern}/`,
+            actual: `${JSON.stringify(collectActualValues(matchingCalls, key))} (across ${matchingCalls.length} calls)`,
+            message: `Tool arg mismatch for ${toolName}.${key}`,
+            passed: false,
+          },
+        ];
+  });
+}
+
 function evaluateResultContains(
   toolName: string,
   expectedValues: Record<string, unknown>,
   matchingCalls: ToolCallRecord[],
 ): CriteriaEvaluationResult[] {
+  // A call the tool refused changed nothing: the calls that took effect are
+  // judged, so a retry after a refused attempt is not failed by the attempt.
+  const effectiveCalls = matchingCalls.filter(
+    (call) => refusalErrorText(call.result) === undefined,
+  );
   return Object.entries(expectedValues).map(([path, expected]) => {
-    const actual = matchingCalls.map((call) => {
+    const actual = effectiveCalls.map((call) => {
       const parsed = recordSchema.safeParse(call.result);
       return parsed.success ? resolveDottedPath(parsed.data, path) : undefined;
     });
@@ -424,9 +527,9 @@ function evaluateResultRefused(
   const errors = matchingCalls.map((toolCall) =>
     refusalErrorText(toolCall.result),
   );
-  const refused =
-    matchingCalls.length > 0 && errors.every((error) => error !== undefined);
-  const passed = matchingCalls.length > 0 && refused === shouldBeRefused;
+  const passed =
+    matchingCalls.length > 0 &&
+    errors.every((error) => (error !== undefined) === shouldBeRefused);
 
   return {
     criterion: "toolResultRefused",
@@ -437,7 +540,7 @@ function evaluateResultRefused(
         : JSON.stringify(errors.map((error) => error ?? "(not refused)")),
     message: passed
       ? `Tool "${toolName}" was ${shouldBeRefused ? "refused" : "not refused"} as expected`
-      : `Tool "${toolName}" was ${refused ? "refused" : "not refused"}`,
+      : `Expected every matching call to "${toolName}" to be ${shouldBeRefused ? "refused" : "not refused"}`,
     passed,
   };
 }
@@ -494,6 +597,30 @@ function evaluateArgsAbsent(
   return results;
 }
 
+function evaluateArgsWeekday(
+  toolName: string,
+  weekdays: Record<string, Weekday>,
+  matchingCalls: ToolCallRecord[],
+  today: string,
+): CriteriaEvaluationResult[] {
+  return Object.entries(weekdays).flatMap(([key, weekday]) => {
+    const values = matchingCalls.map(
+      (toolCall) => toolCall.args && resolveDottedPath(toolCall.args, key),
+    );
+    return values.every((value) => isComingWeekday(value, weekday, today))
+      ? []
+      : [
+          {
+            criterion: "toolArgsWeekday",
+            expected: `${toolName}.${key} on the coming ${weekday}`,
+            actual: `${JSON.stringify(values)} (across ${matchingCalls.length} calls)`,
+            message: `${toolName}.${key} is not the coming ${weekday} (today is ${today})`,
+            passed: false,
+          },
+        ];
+  });
+}
+
 function evaluateToolCountRange(
   criteria: SuccessCriteria,
   toolCalls: ToolCallRecord[],
@@ -547,6 +674,11 @@ function evaluateResponseEquals(
   ];
 }
 
+// Treat typographic apostrophes like straight ones in prose, never in responseEquals.
+function normalizePhrase(text: string): string {
+  return text.toLowerCase().replaceAll("’", "'");
+}
+
 function evaluateResponseContains(
   criteria: SuccessCriteria,
   responseText: string,
@@ -555,10 +687,9 @@ function evaluateResponseContains(
 
   if (!criteria.responseContains) return results;
 
+  const normalizedResponse = normalizePhrase(responseText);
   for (const expected of criteria.responseContains) {
-    const contains = responseText
-      .toLowerCase()
-      .includes(expected.toLowerCase());
+    const contains = normalizedResponse.includes(normalizePhrase(expected));
     if (!contains) {
       results.push({
         criterion: "responseContains",
@@ -581,10 +712,10 @@ function evaluateResponseContainsAny(
 
   if (!criteria.responseContainsAny) return results;
 
-  const normalizedResponse = responseText.toLowerCase();
+  const normalizedResponse = normalizePhrase(responseText);
   for (const alternatives of criteria.responseContainsAny) {
     const matched = alternatives.some((expected) =>
-      normalizedResponse.includes(expected.toLowerCase()),
+      normalizedResponse.includes(normalizePhrase(expected)),
     );
     if (matched) {
       results.push({
@@ -620,10 +751,9 @@ function evaluateResponseNotContains(
 
   if (!criteria.responseNotContains) return results;
 
+  const normalizedResponse = normalizePhrase(responseText);
   for (const notExpected of criteria.responseNotContains) {
-    const contains = responseText
-      .toLowerCase()
-      .includes(notExpected.toLowerCase());
+    const contains = normalizedResponse.includes(normalizePhrase(notExpected));
     if (contains) {
       results.push({
         criterion: "responseNotContains",
@@ -636,6 +766,70 @@ function evaluateResponseNotContains(
   }
 
   return results;
+}
+
+function evaluateResponseWeekdays(
+  criteria: SuccessCriteria,
+  responseText: string,
+  now: Date,
+): CriteriaEvaluationResult[] {
+  if (!criteria.responseWeekdaysMatchDates) return [];
+  return mismatchedWeekdays(responseText, now).map(({ said, falls }) => ({
+    criterion: "responseWeekdaysMatchDates",
+    expected: "Each weekday beside its own date",
+    actual: `"${said}" is a ${falls}`,
+    message: `Response puts a weekday beside another day's date: "${said}" is a ${falls}`,
+    passed: false,
+  }));
+}
+
+function evaluateExpectedSources(
+  criteria: SuccessCriteria,
+  sources: ResponseSource[],
+): CriteriaEvaluationResult[] {
+  return (criteria.expectedSources ?? []).map(
+    (expected): CriteriaEvaluationResult => {
+      const cited = sources.find((source) => source.id === expected.id);
+      const base = { criterion: "expectedSources", expected };
+      if (!expected.cited) {
+        return cited
+          ? {
+              ...base,
+              actual: cited,
+              message: `Source ${expected.id} should not be cited`,
+              passed: false,
+            }
+          : {
+              ...base,
+              actual: sources.map((source) => source.id),
+              message: `Source ${expected.id} not cited`,
+              passed: true,
+            };
+      }
+      if (!cited) {
+        return {
+          ...base,
+          actual: sources.map((source) => source.id),
+          message: `Expected source ${expected.id} was not cited`,
+          passed: false,
+        };
+      }
+      if (expected.url !== undefined && cited.url !== expected.url) {
+        return {
+          ...base,
+          actual: cited.url,
+          message: `Source ${expected.id} was cited without ${expected.url}`,
+          passed: false,
+        };
+      }
+      return {
+        ...base,
+        actual: cited,
+        message: `Source ${expected.id} cited`,
+        passed: true,
+      };
+    },
+  );
 }
 
 function collectActualValues(
@@ -652,16 +846,14 @@ function resolveDottedPath(
   obj: Record<string, unknown>,
   path: string,
 ): unknown {
-  const parts = path.split(".");
-  let current: unknown = obj;
-
-  for (const part of parts) {
+  // A part that is a number names a list's item by its index.
+  return path.split(".").reduce<unknown>((current, part) => {
+    if (Array.isArray(current)) {
+      return /^\d+$/.test(part) ? current[Number(part)] : undefined;
+    }
     const parsed = recordSchema.safeParse(current);
-    if (!parsed.success) return undefined;
-    current = parsed.data[part];
-  }
-
-  return current;
+    return parsed.success ? parsed.data[part] : undefined;
+  }, obj);
 }
 
 function hasNonEmptyValue(value: unknown): boolean {

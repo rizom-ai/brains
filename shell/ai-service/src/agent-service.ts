@@ -1,12 +1,16 @@
 import { type Logger } from "@brains/utils/logger";
 import { isRecord } from "@brains/utils/is-record";
-import { guestInterfaceType } from "@brains/contracts/chat";
+import { guestInterfaceType, isPeerMessageTool } from "@brains/contracts/chat";
+import { toApprovalCardInput } from "./confirmed-action";
+import { consultationInterfaceType } from "@brains/contracts";
+import { coerceConversationMetadata } from "@brains/conversation-service";
 import {
   assertGuestPermission,
   isGuestToolAllowed,
   requireGuestExecutionPolicy,
 } from "./guest-execution";
-import type { AgentConversationStore } from "./turn-processor";
+import { aiProviderDeclinedMessage } from "./errors";
+import type { AgentConversationStore } from "./turn-message-recorder";
 import { parseConfirmationResponse } from "@brains/utils/confirmation-response";
 import type { IMCPService, Tool } from "@brains/mcp-service";
 import type {
@@ -16,7 +20,7 @@ import type {
 } from "@brains/identity-service";
 import type {
   AgentConfig,
-  AgentResponse,
+  AgentTurnResponse,
   BrainAgent,
   ChatContext,
   IAgentService,
@@ -27,6 +31,7 @@ import {
   type ProcessMessageInput,
   type ExecuteActionInput,
 } from "./agent-machine";
+import { turnLevels } from "./shared-place";
 import { createActor, fromPromise, waitFor } from "xstate";
 import { ConversationActorRegistry } from "./conversation-actor-registry";
 import {
@@ -34,7 +39,13 @@ import {
   canConfirmPendingAction,
 } from "./confirmation-coordinator";
 import { TurnProcessor } from "./turn-processor";
+import { agentTurnCompletedChannel } from "./turn-events";
 import { ActiveTurnSupervisor } from "./active-turn-supervisor";
+import {
+  buildAgentInstructions,
+  type AgentInstructionSources,
+} from "./brain-instructions";
+import type { UserPermissionLevel } from "@brains/templates";
 
 /**
  * Default step limit if not specified
@@ -77,8 +88,10 @@ export class AgentService implements IAgentService {
   private logger: Logger;
   private stepLimit: number;
   private agentFactory: AgentConfig["agentFactory"];
+  private readonly entityLinks: AgentConfig["entityLinks"];
   private agentInstructions: AgentConfig["agentInstructions"];
   private indexReadiness: AgentConfig["indexReadiness"];
+  private readonly turnEvents: AgentConfig["turnEvents"];
   private readonly conversationService: AgentConversationStore;
 
   private readonly activeTurns = new ActiveTurnSupervisor();
@@ -87,20 +100,34 @@ export class AgentService implements IAgentService {
   // Provided machine with injected actors (created once, reused per conversation)
   private providedMachine = agentMachine.provide({
     actors: {
-      processMessage: fromPromise<AgentResponse, ProcessMessageInput>(
+      processMessage: fromPromise<AgentTurnResponse, ProcessMessageInput>(
         async ({ input, signal }) =>
-          this.activeTurns.run(
+          this.runTurn(
             (turnSignal) => this.turns.processMessage(input, turnSignal),
             combineAbortSignals(signal, input.signal),
+            "Agent turn failed",
+            {
+              conversationId: input.conversationId,
+              interfaceType: input.interfaceType,
+              messageId: input.source?.messageId,
+            },
           ),
       ),
-      executeConfirmedAction: fromPromise<AgentResponse, ExecuteActionInput>(
-        async ({ input, signal }) =>
-          this.activeTurns.run(
-            (turnSignal) =>
-              this.turns.executeConfirmedAction(input, turnSignal),
-            combineAbortSignals(signal, input.signal),
-          ),
+      executeConfirmedAction: fromPromise<
+        AgentTurnResponse,
+        ExecuteActionInput
+      >(async ({ input, signal }) =>
+        this.runTurn(
+          (turnSignal) => this.turns.executeConfirmedAction(input, turnSignal),
+          combineAbortSignals(signal, input.signal),
+          "Approved action failed",
+          {
+            conversationId: input.conversationId,
+            interfaceType: input.interfaceType,
+            approvalId: input.pendingConfirmation.id,
+            toolName: input.pendingConfirmation.toolName,
+          },
+        ),
       ),
     },
   });
@@ -152,8 +179,10 @@ export class AgentService implements IAgentService {
     this.logger = logger.child("AgentService");
     this.stepLimit = config.stepLimit ?? DEFAULT_STEP_LIMIT;
     this.agentFactory = config.agentFactory;
+    this.entityLinks = config.entityLinks;
     this.agentInstructions = config.agentInstructions;
     this.indexReadiness = config.indexReadiness;
+    this.turnEvents = config.turnEvents;
     this.turns = new TurnProcessor({
       logger: this.logger,
       conversationService,
@@ -162,30 +191,79 @@ export class AgentService implements IAgentService {
       getAgent: (interfaceType): BrainAgent => this.getAgent(interfaceType),
       assistantAgentId: config.assistantAgentId,
       canonicalIdentityResolver: config.canonicalIdentityResolver,
+      memberGroupIds: config.memberGroupIds,
       agentContextProvider: config.agentContextProvider,
+      replyDraftCheck: config.replyDraftCheck,
       uploadAttachmentResolver: config.uploadAttachmentResolver,
       guestAnswerSources: config.guestAnswerSources,
       guestAskedBefore: config.guestAskedBefore,
       entityLinks: config.entityLinks,
+      entityReadForm: config.entityReadForm,
       embeddingUsage: config.embeddingUsage,
       generationUsage: config.generationUsage,
     });
-    this.conversationActors = new ConversationActorRegistry({
+    const idleTtlMs =
+      config.conversationActorIdleTtlMs ??
+      DEFAULT_CONVERSATION_ACTOR_IDLE_TTL_MS;
+    this.conversationActors = new ConversationActorRegistry<ConversationActor>({
       createActor: (): ConversationActor => {
         const actor = createActor(this.providedMachine);
         actor.start();
         return actor;
       },
       isEvictable: (actor): boolean => actor.getSnapshot().matches("idle"),
-      idleTtlMs:
-        config.conversationActorIdleTtlMs ??
-        DEFAULT_CONVERSATION_ACTOR_IDLE_TTL_MS,
+      onRetained: (conversationId, actor): void => {
+        if (!actor.getSnapshot().matches("awaitingConfirmation")) return;
+        // The registry drains queued writes at shutdown and re-arms eviction
+        // after each operation. Never drop an unanswered card at eviction.
+        void this.conversationActors
+          .enqueue(conversationId, () => this.confirmations.expire(actor))
+          .catch((error: unknown) => {
+            this.logger.error("Failed to record approval expiration", {
+              conversationId,
+              error,
+            });
+          });
+      },
+      idleTtlMs: (actor): number => {
+        if (!actor.getSnapshot().matches("awaitingConfirmation"))
+          return idleTtlMs;
+        const remaining = this.confirmations.remainingLifetime(actor);
+        // Zero disables the timer. An approval that fell due during a turn
+        // needs cleanup on the next tick, even if idle eviction is disabled.
+        return Number.isFinite(remaining) ? Math.max(1, remaining) : 0;
+      },
     });
     this.confirmations = new ConfirmationCoordinator(
       this.conversationActors,
-      (conversationId, response, context) =>
-        this.turns.persistCancelledAction(conversationId, response, context),
+      (conversationId, response, context, groupRecordsOf) =>
+        this.turns.persistCancelledAction(
+          conversationId,
+          response,
+          context,
+          groupRecordsOf,
+        ),
+      config.pendingApprovalTtlMs,
     );
+  }
+
+  /**
+   * Run a turn's work and log why it failed. The asker is told only that it
+   * did, so this is the one place the error itself is kept. Work its caller
+   * stopped has not failed.
+   */
+  private async runTurn(
+    work: (signal: AbortSignal) => Promise<AgentTurnResponse>,
+    signal: AbortSignal,
+    failure: string,
+    turn: Record<string, unknown>,
+  ): Promise<AgentTurnResponse> {
+    try {
+      return await this.activeTurns.run(work, signal);
+    } catch (error) {
+      if (!signal.aborted) this.logger.error(failure, { ...turn, error });
+      throw error;
+    }
   }
 
   /**
@@ -216,30 +294,52 @@ export class AgentService implements IAgentService {
     const agent =
       (guest ? this.guestAgent : this.agent) ??
       this.agentFactory({
-        identity: this.identityService.getCharacter(),
-        profile: guest
-          ? publicProfile(this.profileService.getProfile())
-          : this.profileService.getProfile(),
+        ...this.instructionSources(guest),
+        ...(this.entityLinks && { entityLinks: this.entityLinks }),
         tools: guest
           ? guestTools()
           : this.mcpService
               .listAgentToolsForPermissionLevel("admin")
               .map((t) => t.tool),
-        pluginInstructions: this.mcpService.getInstructions(),
-        ...(this.agentInstructions && {
-          agentInstructions: this.agentInstructions,
-        }),
         stepLimit: this.stepLimit,
         getToolsForPermission: guest
           ? guestTools
-          : (level): Tool[] =>
+          : (level, actorLevel): Tool[] =>
               this.mcpService
-                .listAgentToolsForPermissionLevel(level)
+                .listAgentToolsForPermissionLevel(level, actorLevel)
                 .map((t) => t.tool),
       });
     if (guest) this.guestAgent = agent;
     else this.agent = agent;
     return agent;
+  }
+
+  /** What the agent's instructions are built from; guests see no email. */
+  private instructionSources(guest: boolean): AgentInstructionSources {
+    const profile = this.profileService.getProfile();
+    return {
+      identity: this.identityService.getCharacter(),
+      profile: guest ? publicProfile(profile) : profile,
+      pluginInstructions: this.mcpService.getInstructions(),
+      ...(this.agentInstructions && {
+        agentInstructions: this.agentInstructions,
+      }),
+    };
+  }
+
+  /**
+   * The instructions a non-guest turn at this permission level sends the
+   * model, before any retrieved conversation memory. Builds no agent, so a
+   * report can measure the prompt without changing what the agent does.
+   */
+  public instructionsFor(
+    userPermissionLevel: UserPermissionLevel,
+    { isAnchor }: { isAnchor: boolean },
+  ): string {
+    return buildAgentInstructions(this.instructionSources(false), {
+      userPermissionLevel,
+      isAnchor,
+    });
   }
 
   /**
@@ -260,16 +360,25 @@ export class AgentService implements IAgentService {
     conversationId: string,
     context?: ChatContext,
     signal?: AbortSignal,
-  ): Promise<AgentResponse> {
+  ): Promise<AgentTurnResponse> {
     signal?.throwIfAborted();
     if (this.indexReadiness && !this.indexReadiness.isIndexReady()) {
+      const text =
+        "I'm still getting the knowledge base ready. Please try again in a moment.";
+      // A peer must not present this notice as a completed answer or rewrite,
+      // and Studio would clear the question, which was never saved.
+      const failed =
+        context?.interfaceType === "a2a" ||
+        context?.interfaceType === "web-chat";
       return {
-        text: "I'm still getting the knowledge base ready. Please try again in a moment.",
+        text,
+        ...(failed && { error: text }),
         usage: emptyUsage,
       };
     }
 
-    const userPermissionLevel = context?.userPermissionLevel ?? "public";
+    const { userPermissionLevel, sharedPlace, groupReads } =
+      turnLevels(context);
     const interfaceType = context?.interfaceType ?? "agent";
     const channelId = context?.channelId;
     const channelName = context?.channelName ?? channelId ?? conversationId;
@@ -311,6 +420,25 @@ export class AgentService implements IAgentService {
       throw new Error("Guest conversation unavailable");
     }
 
+    // A consultation is a pre-created, person-owned approval channel. It
+    // cannot be opened as an ordinary chat or borrowed from another caller.
+    if (
+      interfaceType === consultationInterfaceType ||
+      conversation?.interfaceType === consultationInterfaceType
+    ) {
+      if (
+        interfaceType !== consultationInterfaceType ||
+        conversation?.interfaceType !== interfaceType ||
+        !conversation.personId ||
+        context?.actor?.identity.kind !== "user" ||
+        coerceConversationMetadata(conversation.metadata)["reviewerId"] !==
+          context.actor.identity.userId ||
+        channelId !== conversationId ||
+        conversation.channelId !== channelId
+      )
+        throw new Error("Consultation unavailable");
+    }
+
     if (!guest)
       this.logger.debug("Processing chat message", {
         conversationId,
@@ -318,20 +446,35 @@ export class AgentService implements IAgentService {
         userPermissionLevel,
       });
 
-    return this.conversationActors.enqueue(
+    const response = await this.conversationActors.enqueue(
       conversationId,
       async (operationSignal) => {
         operationSignal.throwIfAborted();
         const actor = this.conversationActors.acquire(conversationId);
+        await this.confirmations.expire(actor, context ?? {});
+        operationSignal.throwIfAborted();
+        const expired = this.confirmations.expiredReply(actor);
+        if (expired && parseConfirmationResponse(message)) return expired;
         const currentSnapshot = actor.getSnapshot();
 
         if (currentSnapshot.matches("awaitingConfirmation")) {
           if (guest) throw new Error("Guest execution denied");
+          // Only a decision naming this exact approval may complete a site
+          // consultation. Never interpret chat text (including “yes”) as consent.
+          if (interfaceType === consultationInterfaceType)
+            return {
+              text: "Use the review to decide.",
+              approvalState: "waiting" as const,
+              usage: emptyUsage,
+            };
           const confirmationContext = {
             interfaceType,
+            interfaceId: context?.interfaceId,
             channelId,
             channelName,
             userPermissionLevel,
+            sharedPlace,
+            groupReads,
             isAnchor: context?.isAnchor ?? false,
             actor: context?.actor ?? null,
             source: context?.source ?? null,
@@ -344,19 +487,41 @@ export class AgentService implements IAgentService {
               canConfirmPendingAction(confirmation, confirmationContext),
           );
 
+          // A caller who cannot decide must not implicitly decline an action
+          // or receive its preview as a fresh approval request over MCP.
+          if (authorizedConfirmations.length === 0) {
+            return {
+              text: parsedConfirmation
+                ? "You are not authorized to confirm this pending action."
+                : "A pending action is awaiting confirmation. Please try again once it has been resolved.",
+              approvalState: "waiting" as const,
+              pendingConfirmations: pendingConfirmations.filter(
+                (item) => !isPeerMessageTool(item.toolName),
+              ),
+              usage: emptyUsage,
+            };
+          }
+
           if (parsedConfirmation) {
             const [confirmation] = authorizedConfirmations;
             if (authorizedConfirmations.length !== 1 || !confirmation) {
               return {
-                text:
-                  authorizedConfirmations.length === 0
-                    ? "You are not authorized to confirm this pending action."
-                    : "Multiple approvals are pending; include one approval id with yes or no/cancel.",
-                pendingConfirmations,
+                text: "Multiple approvals are pending; include one approval id with yes or no/cancel.",
+                pendingConfirmations: authorizedConfirmations,
                 usage: emptyUsage,
               };
             }
 
+            if (
+              parsedConfirmation.confirmed &&
+              isPeerMessageTool(confirmation.toolName)
+            ) {
+              return {
+                text: "Nothing sent. Review the recipient and message, then approve that specific request.",
+                pendingConfirmations,
+                usage: emptyUsage,
+              };
+            }
             return this.confirmations.resolve(
               conversationId,
               actor,
@@ -367,27 +532,15 @@ export class AgentService implements IAgentService {
             );
           }
 
-          if (authorizedConfirmations.length > 0) {
-            for (const confirmation of authorizedConfirmations) {
-              await this.confirmations.resolve(
-                conversationId,
-                actor,
-                confirmation,
-                false,
-                confirmationContext,
-                operationSignal,
-              );
-            }
-          } else {
-            // A caller who is not authorized for any pending confirmation cannot
-            // resolve it and must not implicitly decline someone else's action.
-            // Return promptly so the serialized queue stays free for the actor
-            // who can confirm; the pending action is left intact.
-            return {
-              text: "A pending action is awaiting confirmation. Please try again once it has been resolved.",
-              pendingConfirmations,
-              usage: emptyUsage,
-            };
+          for (const confirmation of authorizedConfirmations) {
+            await this.confirmations.resolve(
+              conversationId,
+              actor,
+              confirmation,
+              false,
+              confirmationContext,
+              operationSignal,
+            );
           }
         }
 
@@ -396,9 +549,12 @@ export class AgentService implements IAgentService {
           message,
           conversationId,
           interfaceType,
+          interfaceId: context?.interfaceId,
           channelId,
           channelName,
           userPermissionLevel,
+          sharedPlace,
+          groupReads,
           isAnchor: context?.isAnchor ?? false,
           actor: context?.actor ?? null,
           source: context?.source ?? null,
@@ -416,13 +572,16 @@ export class AgentService implements IAgentService {
         );
         operationSignal.throwIfAborted();
         if (guestExecution && snapshot.context.error) {
-          // The visitor is told only that the answer failed; the owner's log
-          // keeps the reason.
-          this.logger.error("Guest turn failed", {
-            conversationId,
-            error: snapshot.context.error,
-          });
-          throw new Error("Guest execution unavailable");
+          // The visitor is told only that the answer failed, or that the
+          // provider declined it and they can rephrase; the owner's log keeps
+          // the reason.
+          if (!snapshot.context.providerDeclined)
+            throw new Error("Guest execution unavailable");
+          return {
+            text: aiProviderDeclinedMessage,
+            error: aiProviderDeclinedMessage,
+            usage: emptyUsage,
+          };
         }
         if (guestExecution && !snapshot.context.response?.text.trim())
           this.logger.warn("Guest turn produced no answer", { conversationId });
@@ -436,6 +595,7 @@ export class AgentService implements IAgentService {
       },
       signal,
     );
+    return this.announceTurn(conversationId, response, interfaceType);
   }
 
   /**
@@ -447,18 +607,23 @@ export class AgentService implements IAgentService {
     approvalId: string,
     context: ChatContext,
     signal?: AbortSignal,
-  ): Promise<AgentResponse> {
+  ): Promise<AgentTurnResponse> {
     signal?.throwIfAborted();
-    if (
-      (isRecord(context) && context["interfaceType"] === guestInterfaceType) ||
-      (await this.conversationService.getConversation(conversationId))
-        ?.interfaceType === guestInterfaceType
-    ) {
+    if (isRecord(context) && context["interfaceType"] === guestInterfaceType)
       throw new Error("Guest execution denied");
-    }
+    const stored =
+      await this.conversationService.getConversation(conversationId);
+    if (stored?.interfaceType === guestInterfaceType)
+      throw new Error("Guest execution denied");
+    if (
+      isRecord(context) &&
+      context["interfaceType"] === consultationInterfaceType &&
+      stored?.interfaceType !== consultationInterfaceType
+    )
+      throw new Error("Consultation unavailable");
     // Route through the serialized queue so confirmations cannot race an
     // in-flight chat() operation on the same conversation actor.
-    return this.conversationActors.enqueue(
+    const response = await this.conversationActors.enqueue(
       conversationId,
       (operationSignal) =>
         this.confirmations.run(
@@ -470,6 +635,36 @@ export class AgentService implements IAgentService {
         ),
       signal,
     );
+    return this.announceTurn(conversationId, response, stored?.interfaceType);
+  }
+
+  /** Tell in-process observers what a finished turn did, then hand it back. */
+  private async announceTurn(
+    conversationId: string,
+    response: AgentTurnResponse,
+    interfaceType: string | undefined,
+  ): Promise<AgentTurnResponse> {
+    if (interfaceType !== consultationInterfaceType)
+      await this.turnEvents?.emit(agentTurnCompletedChannel, {
+        conversationId,
+        toolResults: response.toolResults ?? [],
+      });
+    // Some transports serialize this response directly. Leave replay credentials
+    // only on the machine's pending action, never on its public copy.
+    if (
+      !response.pendingConfirmations?.some(({ toolName }) =>
+        isPeerMessageTool(toolName),
+      )
+    )
+      return response;
+    return {
+      ...response,
+      pendingConfirmations: response.pendingConfirmations.map((item) =>
+        isPeerMessageTool(item.toolName)
+          ? { ...item, args: toApprovalCardInput(item.args) ?? {} }
+          : item,
+      ),
+    };
   }
 
   public shutdown(): Promise<void> {

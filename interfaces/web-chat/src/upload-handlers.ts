@@ -1,25 +1,28 @@
 import { chatUploadResponseSchema } from "@brains/contracts/chat";
 import {
   RuntimeUploadStoreError,
-  formatContentDispositionHeader,
+  defaultMessageUploadFilename,
+  chatAttachmentFromUpload,
+  messageUploadLargestMaxBytes,
+  sanitizeUploadFilename,
+  userContentResponseHeaders,
+  validateMessageUpload,
   type ChatAttachment,
   type ResolvedRuntimeUpload,
   type RuntimeUploadRecord,
   type ScopedRuntimeUploadStore,
-} from "@brains/plugins";
-import {
-  defaultWebChatUploadFilename,
-  sanitizeUploadFilename,
-  validateWebChatUpload,
-  webChatUploadMaxBytes,
-  type ValidatedWebChatUpload,
-} from "./upload-policy";
+  type ValidatedMessageUpload,
+} from "@brains/sdk/internal/interface-runtime";
 import { webChatUploadRefKind } from "./upload-store";
 
 const webChatUploadFormField = "file";
 /* Extra slack over the text-file size limit to cover the multipart envelope
    (boundary, headers) when guarding on Content-Length before buffering. */
 const webChatUploadEnvelopeSlackBytes = 16_384;
+
+/** The largest upload request: the largest file and its envelope. */
+export const webChatUploadMaxBodyBytes: number =
+  messageUploadLargestMaxBytes + webChatUploadEnvelopeSlackBytes;
 
 type AuthSessionResolver = (request: Request) => Promise<boolean>;
 
@@ -38,11 +41,11 @@ export async function handleUploadRequest(
 
   // Reject obviously oversized bodies before buffering the whole upload into
   // memory. Best-effort: Content-Length may be absent, so the post-decode
-  // size check below remains authoritative.
+  // size check below remains authoritative, by the file's own type.
   const declaredSize = Number(request.headers.get("content-length"));
   if (
     Number.isFinite(declaredSize) &&
-    declaredSize > webChatUploadMaxBytes + webChatUploadEnvelopeSlackBytes
+    declaredSize > webChatUploadMaxBodyBytes
   ) {
     return new Response("File upload too large", { status: 400 });
   }
@@ -60,7 +63,7 @@ export async function handleUploadRequest(
   }
 
   const buffer = Buffer.from(await file.arrayBuffer());
-  const validated = validateWebChatUpload({
+  const validated = validateMessageUpload({
     filename: file.name,
     mediaType: file.type,
     content: buffer,
@@ -106,15 +109,15 @@ export async function handleUploadDownloadRequest(
     ? "attachment"
     : "inline";
   const body = new Uint8Array(content).buffer;
+  // By the recorded type, not the one validation would give it now: a record
+  // naming a type a browser runs is never shown, whatever its filename.
   return new Response(body, {
-    headers: {
-      "Content-Type": record.mediaType,
-      "Content-Length": String(content.byteLength),
-      "Content-Disposition": formatContentDispositionHeader({
-        disposition,
-        filename: record.filename,
-      }),
-    },
+    headers: userContentResponseHeaders({
+      mediaType: record.mediaType,
+      filename: record.filename,
+      sizeBytes: content.byteLength,
+      disposition,
+    }),
   });
 }
 
@@ -124,7 +127,7 @@ export function resolveInlineUploadPart(file: {
   url: string;
 }): ChatAttachment | Response {
   const filename = sanitizeUploadFilename(
-    file.filename ?? defaultWebChatUploadFilename,
+    file.filename ?? defaultMessageUploadFilename,
   );
   const decoded = decodeUploadedDataUrl(file.url);
   if (!decoded) {
@@ -133,7 +136,7 @@ export function resolveInlineUploadPart(file: {
     });
   }
 
-  const validated = validateWebChatUpload({
+  const validated = validateMessageUpload({
     filename,
     mediaType: file.mediaType,
     content: decoded.buffer,
@@ -142,7 +145,7 @@ export function resolveInlineUploadPart(file: {
     return new Response(validated.message, { status: 400 });
   }
 
-  return toChatAttachment(validated, decoded.buffer);
+  return uploadAttachment(validated, decoded.buffer);
 }
 
 export async function resolveReferencedUpload(
@@ -156,7 +159,7 @@ export async function resolveReferencedUpload(
   const validated = validateStoredUpload(record, content);
   if (validated instanceof Response) return validated;
 
-  return toChatAttachment(validated, content, {
+  return uploadAttachment(validated, content, {
     kind: webChatUploadRefKind,
     id: uploadId,
   });
@@ -178,9 +181,9 @@ async function readStoredUpload(
 
 function validateStoredUpload(
   record: RuntimeUploadRecord,
-  content: Buffer,
-): ValidatedWebChatUpload | Response {
-  const validated = validateWebChatUpload({
+  content: Uint8Array,
+): ValidatedMessageUpload | Response {
+  const validated = validateMessageUpload({
     filename: record.filename,
     mediaType: record.mediaType,
     content,
@@ -189,32 +192,6 @@ function validateStoredUpload(
     return new Response(validated.message, { status: 400 });
   }
   return validated;
-}
-
-function toChatAttachment(
-  upload: ValidatedWebChatUpload,
-  content: Uint8Array,
-  source?: ChatAttachment["source"],
-): ChatAttachment {
-  if (upload.kind === "text") {
-    return {
-      kind: "text",
-      filename: upload.filename,
-      mediaType: upload.mediaType,
-      content: upload.text,
-      sizeBytes: upload.sizeBytes,
-      ...(source !== undefined ? { source } : {}),
-    };
-  }
-
-  return {
-    kind: "file",
-    filename: upload.filename,
-    mediaType: upload.mediaType,
-    data: new Uint8Array(content),
-    sizeBytes: upload.sizeBytes,
-    ...(source !== undefined ? { source } : {}),
-  };
 }
 
 function uploadStoreErrorToResponse(error: RuntimeUploadStoreError): Response {
@@ -246,4 +223,20 @@ function decodeUploadedDataUrl(
   } catch {
     return null;
   }
+}
+
+/** A validated upload as the agent is handed it, its text as validation read it. */
+function uploadAttachment(
+  upload: ValidatedMessageUpload,
+  content: Uint8Array,
+  source?: ChatAttachment["source"],
+): ChatAttachment {
+  return chatAttachmentFromUpload({
+    filename: upload.filename,
+    mediaType: upload.mediaType,
+    content,
+    sizeBytes: upload.sizeBytes,
+    source,
+    ...(upload.kind === "text" && { text: upload.text }),
+  });
 }

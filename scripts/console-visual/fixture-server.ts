@@ -4,6 +4,9 @@ import { getErrorMessage } from "@brains/utils/error";
 import { studioAssetManifestSchema } from "../../plugins/studio/src/ui-assets";
 import { createAdministrationFixture } from "../fixtures/studio-administration";
 import { createDeliveryViewFixtures } from "../fixtures/studio-delivery-views";
+import { createTrafficViewFixture } from "../fixtures/studio-traffic-view";
+import { createBoardFixture } from "../fixtures/studio-board";
+import { createMemoryFixture } from "../fixtures/studio-memory";
 import { createSyncViewFixture } from "../fixtures/studio-sync-view";
 import { createWorkViewFixtures } from "../fixtures/studio-work-views";
 import {
@@ -46,7 +49,9 @@ async function loadStudioAssets(): Promise<StudioAssets> {
   return { directory, manifest };
 }
 
-export async function startFixtureServer(): Promise<FixtureServer> {
+export async function startFixtureServer(
+  publicFiles?: ReadonlyMap<string, Response>,
+): Promise<FixtureServer> {
   const studio = await loadStudioAssets();
   // Deterministic preview image for the attachment card: a flat verdigris
   // board rendered once at startup.
@@ -55,12 +60,24 @@ export async function startFixtureServer(): Promise<FixtureServer> {
     FIXED_NOW,
     STUDY_STATE,
   );
-  const workViews = await createWorkViewFixtures(STUDY_STATE);
-  const deliveryViews = await createDeliveryViewFixtures(STUDY_STATE);
+  const workViews = await createWorkViewFixtures(STUDY_STATE, FIXED_NOW);
+  // The server's origin, known once it listens; the site preview points at it.
+  let origin = "";
+  const deliveryViews = await createDeliveryViewFixtures(
+    STUDY_STATE,
+    () => origin,
+  );
+  const traffic = await createTrafficViewFixture();
   const syncView = await createSyncViewFixture(STUDY_STATE);
+  const board = await createBoardFixture(FIXED_NOW);
+  const memory = await createMemoryFixture();
   const state: FixtureServerState = {
     reviewingSystem: false,
+    refining: false,
+    remembering: false,
+    fromOtherBrains: false,
     lastSystemSave: undefined,
+    policyViolations: [],
   };
   const routes = createFixtureRoutes({
     studyState: STUDY_STATE,
@@ -70,14 +87,20 @@ export async function startFixtureServer(): Promise<FixtureServer> {
     administration,
     workViews,
     deliveryViews,
+    traffic,
     syncView,
+    board,
+    memory,
   });
   const server = Bun.serve({
     port: 0,
     // Pages and stylesheets load the pinned fonts, never Google's: the
     // baselines are drawn with one exact build of each face.
     async fetch(request) {
-      const font = await servePinnedConsoleFont(new URL(request.url).pathname);
+      const pathname = new URL(request.url).pathname;
+      const file = publicFiles?.get(pathname);
+      if (file) return file.clone();
+      const font = await servePinnedConsoleFont(pathname);
       if (font) return font;
       const response = await routes.fetch(request);
       const type = response.headers.get("content-type") ?? "";
@@ -99,8 +122,9 @@ export async function startFixtureServer(): Promise<FixtureServer> {
       return new Response(getErrorMessage(error), { status: 500 });
     },
   });
+  origin = `http://127.0.0.1:${server.port}`;
   return {
-    origin: `http://127.0.0.1:${server.port}`,
+    origin,
     state,
     async stop(): Promise<void> {
       routes.releasePendingUploads();

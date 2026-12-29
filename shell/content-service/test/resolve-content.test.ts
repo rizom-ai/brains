@@ -1,3 +1,4 @@
+import { CallerAuthorizer } from "../src/caller-authority";
 import { GenerationAuthorizer } from "../src/generation-authorization";
 import { PermissionService } from "@brains/templates";
 import { createMockAIService } from "@brains/ai-service/test";
@@ -35,6 +36,7 @@ describe("ContentService.resolveContent", () => {
     // Create a fresh TemplateRegistry for each test
     templateRegistry = InMemoryTemplateRegistry.createFresh(mockLogger);
 
+    const permissions = new PermissionService({});
     mockDependencies = {
       logger: mockLogger,
       entityService: mockEntityService,
@@ -42,14 +44,14 @@ describe("ContentService.resolveContent", () => {
       templateRegistry,
       dataSourceRegistry: mockDataSourceRegistry,
       generationAuthorizer: new GenerationAuthorizer(
-        new PermissionService({}),
-        async () => null,
+        permissions,
+        new CallerAuthorizer(permissions, async () => null),
       ),
     };
 
     // Set up spies
     dataSourceGetSpy = spyOn(mockDataSourceRegistry, "get");
-    getEntitySpy = spyOn(mockEntityService, "getEntity");
+    getEntitySpy = spyOn(mockEntityService, "getEntityRaw");
 
     contentService = new ContentService(mockDependencies);
   });
@@ -124,6 +126,39 @@ describe("ContentService.resolveContent", () => {
   });
 
   describe("Saved content resolution", () => {
+    // A section's saved content is parsed by its template and rendered by the
+    // site, which maps image references to the images it builds. Read through
+    // the resolving lookup, every reference arrived inlined as a data URL.
+    it("reads saved content raw, so image references stay references", async () => {
+      templateRegistry.register("home:act-one", {
+        name: "home:act-one",
+        description: "Act I",
+        schema: z.object({ photo: z.string() }),
+        formatter: {
+          format: (data) => JSON.stringify(data),
+          parse: (content) => JSON.parse(content),
+        },
+        requiredPermission: "public",
+      });
+      getEntitySpy.mockResolvedValue({
+        id: "home:act-one",
+        entityType: "site-content",
+        content: JSON.stringify({
+          photo: "![A TWTN athlete](entity://image/twtn-athlete)",
+        }),
+      });
+      const resolved = spyOn(mockDependencies.entityService, "getEntity");
+
+      const result = await contentService.resolveContent("home:act-one", {
+        savedContent: { entityType: "site-content", entityId: "home:act-one" },
+      });
+
+      expect(result).toEqual({
+        photo: "![A TWTN athlete](entity://image/twtn-athlete)",
+      });
+      expect(resolved).not.toHaveBeenCalled();
+    });
+
     it("should resolve saved content when formatter is available", async () => {
       const mockTemplate: Template = {
         name: "article",
@@ -159,10 +194,45 @@ describe("ContentService.resolveContent", () => {
       });
 
       expect(result).toEqual(savedArticle);
-      expect(mockDependencies.entityService.getEntity).toHaveBeenCalledWith({
+      expect(mockDependencies.entityService.getEntityRaw).toHaveBeenCalledWith({
         entityType: "site-content-preview",
         id: "article-123",
+        source: true,
       });
+    });
+
+    it("parses saved content as stored, its frontmatter included", async () => {
+      // A declared type reads its body alone; its stored document keeps a
+      // hand-written file's frontmatter, which the formatter always read.
+      const stored = "---\nnote: kept by hand\n---\n# About\n";
+      const parsed: string[] = [];
+      templateRegistry.register("about", {
+        name: "about",
+        description: "About section",
+        schema: z.string(),
+        formatter: {
+          format: (data) => String(data),
+          parse: (content) => {
+            parsed.push(content);
+            return content;
+          },
+        },
+        requiredPermission: "public",
+      });
+      getEntitySpy.mockImplementation(
+        async (request: { source?: boolean }) => ({
+          id: "about:main",
+          entityType: "site-content",
+          content: request.source === true ? stored : "# About\n",
+        }),
+      );
+
+      const result = await contentService.resolveContent("about", {
+        savedContent: { entityType: "site-content", entityId: "about:main" },
+      });
+
+      expect(result).toBe(stored);
+      expect(parsed).toEqual([stored]);
     });
 
     it("should skip saved content when no formatter is available", async () => {
@@ -195,7 +265,9 @@ describe("ContentService.resolveContent", () => {
 
       // Should skip to fallback since no formatter
       expect(result).toEqual({ cpu: 0, memory: 0 });
-      expect(mockDependencies.entityService.getEntity).not.toHaveBeenCalled();
+      expect(
+        mockDependencies.entityService.getEntityRaw,
+      ).not.toHaveBeenCalled();
       // Site builds offer saved content to every section; a template that
       // cannot read it simply does not, which is not worth a warning.
       expect(warn).not.toHaveBeenCalled();
@@ -278,7 +350,9 @@ describe("ContentService.resolveContent", () => {
 
       expect(result).toBe("Fresh data");
       expect(mockDataSource.fetch).toHaveBeenCalled();
-      expect(mockDependencies.entityService.getEntity).not.toHaveBeenCalled(); // Skipped
+      expect(
+        mockDependencies.entityService.getEntityRaw,
+      ).not.toHaveBeenCalled(); // Skipped
     });
 
     it("should prioritize saved content over fallback", async () => {
@@ -309,7 +383,7 @@ describe("ContentService.resolveContent", () => {
       });
 
       expect(result).toBe("Saved data");
-      expect(mockDependencies.entityService.getEntity).toHaveBeenCalled();
+      expect(mockDependencies.entityService.getEntityRaw).toHaveBeenCalled();
     });
   });
 
@@ -344,6 +418,31 @@ describe("ContentService.resolveContent", () => {
       expect(mockDataSource.fetch).toHaveBeenCalled();
     });
 
+    // A section whose data source fails renders empty or from its fallback:
+    // the operator must see why (a homepage rendered empty with nothing in
+    // the log).
+    it("warns that the data source failed, naming the template and the error", async () => {
+      const warn = spyOn(mockDependencies.logger, "warn");
+      templateRegistry.register("error-test", {
+        name: "error-test",
+        description: "Error test template",
+        dataSourceId: "shell:failing-source",
+        schema: z.string(),
+        requiredPermission: "public",
+      });
+      dataSourceGetSpy.mockReturnValue({
+        id: "shell:failing-source",
+        fetch: mock().mockRejectedValue(new Error("Unknown labeled line")),
+      });
+
+      await contentService.resolveContent("error-test");
+
+      expect(warn).toHaveBeenCalledWith(
+        "Data source failed for error-test",
+        expect.objectContaining({ error: "Unknown labeled line" }),
+      );
+    });
+
     it("should continue to next strategy when entity not found", async () => {
       const mockTemplate: Template = {
         name: "entity-error",
@@ -368,7 +467,7 @@ describe("ContentService.resolveContent", () => {
       });
 
       expect(result).toBe("Fallback after missing entity");
-      expect(mockDependencies.entityService.getEntity).toHaveBeenCalled();
+      expect(mockDependencies.entityService.getEntityRaw).toHaveBeenCalled();
     });
   });
 
@@ -1209,10 +1308,11 @@ describe("ContentService.resolveContent", () => {
         visibilityScope: "public",
       });
 
-      expect(mockDependencies.entityService.getEntity).toHaveBeenCalledWith({
+      expect(mockDependencies.entityService.getEntityRaw).toHaveBeenCalledWith({
         entityType: "site-content",
         id: "section-id",
         visibilityScope: "public",
+        source: true,
       });
     });
 
@@ -1422,6 +1522,44 @@ describe("ContentService.resolveContent", () => {
       expect(result).toEqual({ count: 7, heading: "Authored" });
     });
 
+    it("overlays saved content as stored, its frontmatter included", async () => {
+      const stored = '---\nnote: kept by hand\n---\n{"heading":"Authored"}';
+      const read: string[] = [];
+      templateRegistry.register("map-stored", {
+        name: "map-stored",
+        description: "Overlay read from the stored document",
+        dataSourceId: "shell:map-stored-source",
+        schema: overlaySchema,
+        overlayFormatter: {
+          format: (data: unknown): string => JSON.stringify(data),
+          parse: (content: string): unknown => {
+            read.push(content);
+            return JSON.parse(content.replace(/^---\n[\s\S]*?\n---\n/u, ""));
+          },
+        },
+        requiredPermission: "public",
+      });
+      dataSourceGetSpy.mockReturnValue({
+        id: "shell:map-stored-source",
+        fetch: mock().mockResolvedValue({ count: 5 }),
+      });
+      getEntitySpy.mockImplementation(
+        async (request: { source?: boolean }) => ({
+          id: "home:network",
+          entityType: "site-content",
+          content: request.source === true ? stored : '{"heading":"Body"}',
+        }),
+      );
+
+      const result = await contentService.resolveContent("map-stored", {
+        dataParams: {},
+        savedContent: { entityType: "site-content", entityId: "home:network" },
+      });
+
+      expect(result).toEqual({ count: 5, heading: "Authored" });
+      expect(read).toEqual([stored]);
+    });
+
     it("returns the pure datasource base when no saved content exists", async () => {
       const mockTemplate: Template = {
         name: "map-empty",
@@ -1474,7 +1612,9 @@ describe("ContentService.resolveContent", () => {
       });
 
       expect(result).toEqual({ count: 99 });
-      expect(mockDependencies.entityService.getEntity).not.toHaveBeenCalled();
+      expect(
+        mockDependencies.entityService.getEntityRaw,
+      ).not.toHaveBeenCalled();
     });
 
     it("validates the merged result against the template schema", async () => {
@@ -1552,6 +1692,54 @@ describe("ContentService.resolveContent", () => {
       );
 
       expect(result).toBe("Content");
+    });
+  });
+
+  // A saved copy brought to what its template writes now (a site section's
+  // saved copy, at boot); a template without a formatter lays out nothing.
+  describe("layOutContent", () => {
+    it("writes a stored copy as the template's formatter lays it out", () => {
+      templateRegistry.register("upper", {
+        name: "upper",
+        description: "Upper",
+        schema: z.string(),
+        formatter: {
+          format: (data) => String(data).toUpperCase(),
+          parse: (content) => content.trim(),
+          layOut: (content) => content.trim().toUpperCase(),
+        },
+        requiredPermission: "public",
+      });
+      expect(contentService.layOutContent("upper", " old copy \n")).toBe(
+        "OLD COPY",
+      );
+    });
+
+    // A formatter that does not lay out (an older site bundle's) could
+    // drop what it does not read: its copy is left as written.
+    it("lays out nothing through a formatter that does not lay out", () => {
+      templateRegistry.register("older", {
+        name: "older",
+        description: "Older",
+        schema: z.string(),
+        formatter: {
+          format: (data) => String(data).toUpperCase(),
+          parse: (content) => content.trim(),
+        },
+        requiredPermission: "public",
+      });
+      expect(contentService.layOutContent("older", "copy")).toBeUndefined();
+    });
+
+    it("lays out nothing for a template without a formatter", () => {
+      templateRegistry.register("data-only", {
+        name: "data-only",
+        description: "Data only",
+        dataSourceId: "shell:data",
+        schema: z.string(),
+        requiredPermission: "public",
+      });
+      expect(contentService.layOutContent("data-only", "copy")).toBeUndefined();
     });
   });
 });

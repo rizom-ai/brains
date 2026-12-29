@@ -1,11 +1,15 @@
 import type { JSX } from "react";
-import { MarkdownContent } from "@brains/ui-library";
+import { MarkdownContent } from "@rizom/brain-ui";
 import type { DocWithData } from "../schemas/doc";
-import { docsClasses, groupDocs, romanNumeral, sortDocs } from "./docs-design";
+import {
+  DocsPageShell,
+  docsClasses,
+  type DocsChrome,
+} from "@brains/docs-chrome";
+import { groupDocs, romanNumeral, sortDocs } from "./docs-design";
 import {
   DocsBreadcrumb,
   DocsDetailSidebar,
-  DocsPageShell,
   DocsPager,
 } from "./docs-components";
 
@@ -14,6 +18,7 @@ export interface DocDetailProps {
   docs: DocWithData[];
   prevDoc: DocWithData | null;
   nextDoc: DocWithData | null;
+  chrome?: DocsChrome | null | undefined;
 }
 
 export const DocDetailTemplate = ({
@@ -21,6 +26,7 @@ export const DocDetailTemplate = ({
   docs,
   prevDoc,
   nextDoc,
+  chrome,
 }: DocDetailProps): JSX.Element => {
   const groups = groupDocs(docs.length > 0 ? docs : [doc]);
   const orderedDocs = sortDocs(docs.length > 0 ? docs : [doc]);
@@ -40,6 +46,7 @@ export const DocDetailTemplate = ({
       description={doc.metadata.description ?? doc.metadata.section}
       detail
       footer
+      chrome={chrome}
       contentClassName="pt-16"
     >
       <DocsBreadcrumb title={doc.metadata.title} />
@@ -56,7 +63,7 @@ export const DocDetailTemplate = ({
             <p
               className={`${docsClasses.label} m-0 mb-6 flex items-baseline gap-3`}
             >
-              <span className="docs-font-display text-lg leading-none tracking-normal normal-case text-[var(--docs-accent)] italic">
+              <span className="docs-font-display text-lg leading-none tracking-normal normal-case text-[var(--docs-accent-text)] italic">
                 {romanNumeral(activeGroupIndex)}.
               </span>{" "}
               {doc.metadata.section}
@@ -80,7 +87,11 @@ export const DocDetailTemplate = ({
             <MarkdownContent markdown={doc.body} />
           </div>
 
-          <DocsPager prevDoc={prevDoc} nextDoc={nextDoc} />
+          <DocsPager
+            section={doc.metadata.section}
+            prevDoc={prevDoc}
+            nextDoc={nextDoc}
+          />
         </article>
       </div>
     </DocsPageShell>

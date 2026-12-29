@@ -1,4 +1,4 @@
-import type { ServicePluginContext } from "@brains/plugins";
+import type { DirectorySyncCore } from "./sync-context";
 import type { Logger } from "@brains/utils/logger";
 import type { IGitSync, IDirectorySync } from "../types";
 import type { DirectorySyncRuntime } from "./directory-sync-runtime";
@@ -16,12 +16,27 @@ import { getErrorMessage } from "@brains/utils/error";
 export interface PeriodicGitSyncOptions {
   gitSync: IGitSync;
   directorySync: IDirectorySync;
-  context: ServicePluginContext;
+  context: DirectorySyncCore;
   intervalMinutes: number;
   logger: Logger;
   runtime: DirectorySyncRuntime;
-  reconciliation: Pick<GitReconciliationService, "pullAndQueue">;
+  reconciliation: Pick<GitReconciliationService, "pullAndQueue"> &
+    Partial<Pick<GitReconciliationService, "purgeDeletedHistory">>;
+  /**
+   * How long a deleted file of a purged type stays in history before a
+   * purge takes it, and every other deleted one with it. Unset, none runs.
+   */
+  historyPurgeDelayHours?: number | undefined;
+  now?: (() => number) | undefined;
   operationStatus?: DirectorySyncOperationStatusService | undefined;
+}
+
+/** What a cycle that queued no import did, in words. */
+function periodicSummary(remote: boolean, files: number): string {
+  const checked = remote ? "Remote" : "Content folder";
+  return files === 0
+    ? `${checked} checked; no changes found`
+    : `${checked} changes required no imports`;
 }
 
 export function setupPeriodicGitSync(options: PeriodicGitSyncOptions): void {
@@ -34,8 +49,33 @@ export function setupPeriodicGitSync(options: PeriodicGitSyncOptions): void {
     runtime,
     reconciliation,
     operationStatus,
+    historyPurgeDelayHours,
+    now = Date.now,
   } = options;
   if (intervalMinutes <= 0) return;
+
+  // After the pull, so the branch holds everything the remote does: the
+  // rewrite is pushed only over a remote head it already contains.
+  const purge = async (signal: AbortSignal): Promise<void> => {
+    if (!reconciliation.purgeDeletedHistory) return;
+    if (historyPurgeDelayHours === undefined) return;
+    try {
+      const purged = await reconciliation.purgeDeletedHistory({
+        gitSync,
+        context: pluginContext,
+        deletedBefore: now() - historyPurgeDelayHours * 3_600_000,
+      });
+      if (purged.length > 0) {
+        logger.info("Purged deleted files from history", {
+          files: purged.length,
+        });
+      }
+    } catch (error) {
+      if (signal.aborted) return;
+      // Tried again next cycle; syncing goes on meanwhile.
+      logger.error("Purging deleted files from history failed", { error });
+    }
+  };
 
   const intervalMs = intervalMinutes * 60 * 1000;
   const cycle = async (signal: AbortSignal): Promise<void> => {
@@ -70,11 +110,10 @@ export function setupPeriodicGitSync(options: PeriodicGitSyncOptions): void {
       } else if (runId) {
         await operationStatus?.completeRun(
           runId,
-          files.length === 0
-            ? "Remote checked; no changes found"
-            : "Remote changes required no imports",
+          periodicSummary(gitSync.hasRemote(), files.length),
         );
       }
+      await purge(signal);
     } catch (error) {
       if (signal.aborted) {
         if (runId) await operationStatus?.clearRun(runId);

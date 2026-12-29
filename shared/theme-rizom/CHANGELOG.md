@@ -1,5 +1,91 @@
 # @brains/theme-rizom
 
+## 0.2.0-alpha.250
+
+### Patch Changes
+
+- Updated dependencies [[`6e9b143`](https://github.com/rizom-ai/brains/commit/6e9b143ef8f5565c9d221343deb3d2cfe4edebe0)]:
+  - @rizom/theme-default@0.2.0-alpha.242
+
+## 0.2.0-alpha.249
+
+### Patch Changes
+
+- Updated dependencies [[`4e06991`](https://github.com/rizom-ai/brains/commit/4e0699134bf2eab78637ae9deeeb85dda00f9c76)]:
+  - @rizom/theme-default@0.2.0-alpha.241
+
+## 0.2.0-alpha.248
+
+### Patch Changes
+
+- Updated dependencies [[`1d199f9`](https://github.com/rizom-ai/brains/commit/1d199f9a9c43fde18dba1d131c73028c4e59e9bf)]:
+  - @rizom/theme-default@0.2.0-alpha.240
+
+## 0.2.0-alpha.247
+
+### Patch Changes
+
+- Updated dependencies [[`90ac773`](https://github.com/rizom-ai/brains/commit/90ac773dcc8410a0096cafa6d6e1d76b4fa301b8)]:
+  - @rizom/theme-default@0.2.0-alpha.239
+
+## 0.2.0-alpha.246
+
+### Patch Changes
+
+- Updated dependencies [[`ee16357`](https://github.com/rizom-ai/brains/commit/ee1635730fbdd5af35e1a7a41c61a3f935594a09)]:
+  - @rizom/theme-default@0.2.0-alpha.238
+
+## 0.2.0-alpha.245
+
+### Patch Changes
+
+- Updated dependencies [[`1fd0246`](https://github.com/rizom-ai/brains/commit/1fd0246b9ef7af2b5fbb6d27d693687c9fe807c1)]:
+  - @rizom/theme-default@0.2.0-alpha.237
+
+## 0.2.0-alpha.244
+
+### Patch Changes
+
+- [#1275](https://github.com/rizom-ai/brains/pull/1275) [`1fd0246`](https://github.com/rizom-ai/brains/commit/1fd0246b9ef7af2b5fbb6d27d693687c9fe807c1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Words on colored buttons and small colored labels meet WCAG AA contrast (4.5:1):
+
+  - In the Rizom theme's dark mode, words on the bright amber (the public dashboard's Ask button, Studio's buttons, forms) are dark instead of white. In light mode the amber is a shade deeper, so white words on it and amber text on paper both read clearly.
+  - The docs pages' main button sets its words in the theme's ink for the accent instead of always white, which was hard to read on a bright accent.
+  - A site footer's column labels use the full accent color instead of a faded one.
+
+- Updated dependencies []:
+  - @rizom/theme-default@0.2.0-alpha.236
+
+## 0.2.0-alpha.243
+
+### Patch Changes
+
+- [#1268](https://github.com/rizom-ai/brains/pull/1268) [`b3672ac`](https://github.com/rizom-ai/brains/commit/b3672aca42f28facd998fd94601dcc1d3ccddff3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - In the Rizom theme's dark mode, small muted text (dates, labels, counts) is a shade brighter, so it meets WCAG AA contrast (4.5:1) on every dark background, including the public dashboard. Light mode is unchanged.
+- Updated dependencies []:
+  - @rizom/theme-default@0.2.0-alpha.236
+
+## 0.2.0-alpha.242
+
+### Patch Changes
+
+- Updated dependencies [[`b3672ac`](https://github.com/rizom-ai/brains/commit/b3672aca42f28facd998fd94601dcc1d3ccddff3)]:
+  - @rizom/theme-default@0.2.0-alpha.236
+
+## 0.2.0-alpha.241
+
+### Patch Changes
+
+- [#1001](https://github.com/rizom-ai/brains/pull/1001) [`eaccaa1`](https://github.com/rizom-ai/brains/commit/eaccaa13fc1d2cd28e794c206a222bd3021031f7) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio's small text now reads at WCAG AA contrast (4.5:1) in every shipped theme and in both climates. Accent-colored text (the active rail number, links, the "required" marker, chat sessions) uses a new `--console-accent-text` token, the theme's accent pulled toward its text color, so a light accent such as rizom.ai's brass stays legible on paper. In the Rizom theme's paper climate, muted text is darker and success ink is the base's readable green instead of the dark mode's terminal green.
+- Updated dependencies []:
+  - @rizom/theme-default@0.2.0-alpha.235
+
+## 0.2.0-alpha.240
+
+### Patch Changes
+
+- [#809](https://github.com/rizom-ai/brains/pull/809) [`192e9b2`](https://github.com/rizom-ai/brains/commit/192e9b28df271bffbb6b26f9a1460b54a6c00438) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Decks show on sites that use the Rizom theme. The theme's scroll-in utility hid every element with the class `.reveal` until a script added `.visible`, and no site loads that script any more; reveal.js names its presentation container `.reveal`, so every deck rendered as an empty page. The unused scroll-in rules are removed.
+- Updated dependencies []:
+  - @rizom/theme-default@0.2.0-alpha.235
+
 ## 0.2.0-alpha.239
 
 ### Patch Changes

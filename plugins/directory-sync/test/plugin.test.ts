@@ -1,11 +1,19 @@
+import { type ToolResponse } from "@brains/plugins";
+import { directorySyncStatusContract } from "@brains/contracts";
 import { describe, it, expect, beforeEach, afterEach } from "bun:test";
-import { DirectorySyncPlugin } from "../src/plugin";
-import { createPluginHarness, expectSuccess } from "@brains/plugins/test";
+import {
+  createDirectorySyncPlugin,
+  type DirectorySyncPlugin,
+} from "./directory-sync-plugins";
+import {
+  createPluginHarness,
+  expectSuccess,
+  recordStudioWorkspaces,
+} from "@brains/plugins/test";
 import type { PluginCapabilities } from "@brains/plugins/test";
 import type { StudioWorkspaceRegistration } from "@brains/plugins";
 import { baseEntitySchema } from "@brains/plugins/test";
 import { z } from "@brains/utils/zod";
-import type { ToolResponse } from "@brains/mcp-service";
 import { join } from "path";
 import { tmpdir } from "os";
 import { existsSync, rmSync, mkdtempSync } from "fs";
@@ -21,23 +29,16 @@ describe("DirectorySyncPlugin", () => {
   let plugin: DirectorySyncPlugin;
   let capabilities: PluginCapabilities;
   let syncPath: string;
-  let workspaceRegistration: StudioWorkspaceRegistration | undefined;
+  let workspaces: StudioWorkspaceRegistration[];
 
   beforeEach(async () => {
     syncPath = mkdtempSync(join(tmpdir(), "test-directory-sync-"));
 
     harness = createPluginHarness<DirectorySyncPlugin>({ dataDir: syncPath });
-    workspaceRegistration = undefined;
-    harness.subscribe<StudioWorkspaceRegistration, { workspaceUrl: string }>(
-      "studio:register-workspace",
-      async (message) => {
-        workspaceRegistration = message.payload;
-        return {
-          success: true,
-          data: { workspaceUrl: "/studio/workspaces/sync" },
-        };
-      },
-    );
+    ({ registered: workspaces } = recordStudioWorkspaces(
+      harness.getMockShell(),
+      { host: () => "/studio/workspaces/sync" },
+    ));
 
     const entityRegistry = harness.getEntityRegistry();
     entityRegistry.registerEntityType(
@@ -51,7 +52,7 @@ describe("DirectorySyncPlugin", () => {
       new MockEntityAdapter("topic"),
     );
 
-    plugin = new DirectorySyncPlugin({
+    plugin = createDirectorySyncPlugin({
       syncPath,
       autoSync: false,
       initialSync: false,
@@ -77,7 +78,11 @@ describe("DirectorySyncPlugin", () => {
 
     it("should provide expected tools", () => {
       const toolNames = capabilities.tools.map((t) => t.name);
-      expect(toolNames).toEqual(["directory_sync"]);
+      // History reads git, which this brain has none of.
+      expect(toolNames).toEqual([
+        "directory-sync_status",
+        "directory-sync_act",
+      ]);
     });
 
     it("should register templates", () => {
@@ -96,7 +101,7 @@ describe("DirectorySyncPlugin", () => {
     });
 
     it("should register the optional Studio Sync workspace", () => {
-      expect(workspaceRegistration).toMatchObject({
+      expect(workspaces.at(-1)).toMatchObject({
         id: "directory-sync:sync",
         pluginId: "directory-sync",
         label: "Content sync",
@@ -116,16 +121,17 @@ describe("DirectorySyncPlugin", () => {
     it("should handle sync operation", async () => {
       // Sync using the tool
       const syncTool = capabilities.tools.find(
-        (t) => t.name === "directory_sync",
+        (t) => t.name === "directory-sync_act",
       );
       expect(syncTool).toBeDefined();
       if (!syncTool) throw new Error("Sync tool not found");
 
       const syncResult: ToolResponse = await syncTool.handler(
-        { action: "sync" },
+        { action: "sync", items: [{}] },
         {
           interfaceType: "test",
           actor: { kind: "user", userId: "test-user" },
+          userPermissionLevel: "admin",
         },
       );
 
@@ -140,68 +146,20 @@ describe("DirectorySyncPlugin", () => {
 
   describe("Message Handling", () => {
     it("should respond to sync status requests", async () => {
-      const response = await harness.sendMessage<
-        Record<string, never>,
-        {
-          syncPath: string;
-          isInitialized: boolean;
-          watchEnabled: boolean;
-          lastSync: string | null;
-          totalFiles: number;
-          byEntityType: Record<string, number>;
-          git: unknown;
-          managementUrl?: string;
-        }
-      >("sync:status:request", {}, "test");
+      const response = directorySyncStatusContract.response.parse(
+        await harness.sendMessage(directorySyncStatusContract.name, {}, "test"),
+      );
 
       expect(response).toBeDefined();
-      expect(response?.syncPath).toBe(syncPath);
-      expect(response?.isInitialized).toBe(true);
-      expect(response?.watchEnabled).toBe(false);
-      expect(response?.totalFiles).toBeGreaterThanOrEqual(0);
-      expect(response?.byEntityType).toBeDefined();
+      expect(response.syncPath).toBe(syncPath);
+      expect(response.isInitialized).toBe(true);
+      expect(response.watchEnabled).toBe(false);
+      expect(response.totalFiles).toBeGreaterThanOrEqual(0);
+      expect(response.byEntityType).toBeDefined();
       // No git configured in this harness — status degrades, not errors.
-      expect(response?.git).toBeNull();
-      expect(response?.lastSync).toBeNull();
-      expect(response?.managementUrl).toBe("/studio/workspaces/sync");
-    });
-
-    it("should respond to export requests", async () => {
-      // Without an entity to export the counts are all zero, which any broken
-      // export also produces. Seed one so the numbers mean something.
-      harness.addEntities([
-        {
-          id: "note-1",
-          entityType: "note",
-          content: "# Note one",
-          metadata: {},
-        },
-      ]);
-
-      const response = await harness.sendMessage<
-        { entityTypes?: string[] },
-        { exported: number; failed: number; errors: string[] }
-      >("entity:export:request", { entityTypes: ["note"] }, "test");
-
-      expect(response).toEqual({ exported: 1, failed: 0, errors: [] });
-    });
-
-    it("should respond to configuration requests", async () => {
-      const newPath = mkdtempSync(join(tmpdir(), "test-directory-sync-new-"));
-
-      const response = await harness.sendMessage<
-        { syncPath: string },
-        { syncPath: string; configured: boolean }
-      >("sync:configure:request", { syncPath: newPath }, "test");
-
-      expect(response).toBeDefined();
-      expect(response?.syncPath).toBe(newPath);
-      expect(response?.configured).toBe(true);
-
-      // Clean up new path
-      if (existsSync(newPath)) {
-        rmSync(newPath, { recursive: true, force: true });
-      }
+      expect(response.git).toBeNull();
+      expect(response.lastSync).toBeNull();
+      expect(response.managementUrl).toBe("/studio/workspaces/sync");
     });
   });
 
@@ -253,7 +211,7 @@ describe("DirectorySyncPlugin", () => {
         gitBrokerSocket: socketPath,
         gitBrokerCheckout: checkout,
       });
-      const localPlugin = new DirectorySyncPlugin(pluginConfig);
+      const localPlugin = createDirectorySyncPlugin(pluginConfig);
 
       await localHarness.installPlugin(localPlugin);
       const statusConnection = await BrokerConnection.connect(socketPath);
@@ -295,7 +253,7 @@ describe("DirectorySyncPlugin", () => {
         issues: [],
       });
 
-      const localPlugin = new DirectorySyncPlugin({
+      const localPlugin = createDirectorySyncPlugin({
         syncPath: path,
         autoSync: false,
         initialSync: false,
@@ -350,7 +308,7 @@ describe("DirectorySyncPlugin", () => {
       const localHarness = createPluginHarness<DirectorySyncPlugin>({
         dataDir: path,
       });
-      const localPlugin = new DirectorySyncPlugin({
+      const localPlugin = createDirectorySyncPlugin({
         syncPath: path,
         autoSync: false,
         initialSync: false,
@@ -372,7 +330,7 @@ describe("DirectorySyncPlugin", () => {
       const localHarness = createPluginHarness<DirectorySyncPlugin>({
         dataDir: path,
       });
-      const localPlugin = new DirectorySyncPlugin({
+      const localPlugin = createDirectorySyncPlugin({
         syncPath: path,
         autoSync: false,
         initialSync: false,

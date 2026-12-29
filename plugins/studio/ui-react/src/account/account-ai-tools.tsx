@@ -1,8 +1,8 @@
 /** @jsxImportSource react */
 import { Button } from "@brains/app-ui-react";
 import { useState, type ReactElement } from "react";
-import { accountClass } from "../studio-account.styles";
-import { AccountDetailSection } from "./account-primitives";
+import { accountClass, accountStyles } from "../studio-account.styles";
+import { AccountSection } from "./account-primitives";
 import { aiToolsStyles as s } from "../studio-ai-tools.styles";
 import {
   aiToolClients,
@@ -26,7 +26,7 @@ function Text(props: { text: AiToolText }): ReactElement {
   );
 }
 
-function Snippet(props: { label: string; code: string }): ReactElement {
+export function Snippet(props: { label: string; code: string }): ReactElement {
   const [copied, setCopied] = useState<"idle" | "copied" | "unavailable">(
     "idle",
   );
@@ -60,7 +60,10 @@ function Snippet(props: { label: string; code: string }): ReactElement {
   );
 }
 
-function ClientCard(props: { client: AiToolClient }): ReactElement {
+/** One client's connection steps; the Drive section's cards read the same way. */
+export function ClientCard(props: {
+  client: Omit<AiToolClient, "id" | "group">;
+}): ReactElement {
   const { client } = props;
   return (
     <article className={accountClass("ai-tools-client", s.client)}>
@@ -113,45 +116,50 @@ function listInSentence(names: readonly string[]): string {
 }
 
 /** How to connect the AI tools a person already uses to this brain over MCP. */
-export function AccountAiToolsTab(props: { mcpUrl: string }): ReactElement {
+export function AccountAiToolsSection(props: { mcpUrl: string }): ReactElement {
   const clients = aiToolClients(props.mcpUrl);
   const primary = clients.filter((client) => client.group === "primary");
   const developer = clients.filter((client) => client.group === "developer");
   return (
-    <AccountDetailSection
+    <AccountSection
+      id="account-ai-tools"
       title="AI tools"
-      description="Connect AI tools you already use to this brain. A connected tool talks to the brain as you do in chat — asking, saving and updating within your access — after you sign in with your passkey."
+      intro="Connect AI tools you already use to this brain. A connected tool talks to the brain as you do in chat — asking, saving and updating within your access — after you sign in with your passkey."
     >
-      <article className={accountClass("ai-tools-address", s.client)}>
-        <h4 className={accountClass("", s.clientName)}>Your brain’s address</h4>
-        <Snippet label="brain address" code={props.mcpUrl} />
-      </article>
-      <div className={accountClass("ai-tools-clients", s.clients)}>
-        {primary.map((client) => (
-          <ClientCard key={client.id} client={client} />
-        ))}
-      </div>
-      <details className={accountClass("ai-tools-developer", s.developer)}>
-        <summary className={accountClass("", s.developerSummary)}>
-          Developer tools and other clients
-          <span className={accountClass("", s.developerHint)}>
-            {listInSentence(
-              developer.map((client) => client.inlineName ?? client.name),
-            )}
-          </span>
-        </summary>
-        <div
-          className={accountClass(
-            "ai-tools-clients",
-            s.clients,
-            s.developerClients,
-          )}
-        >
-          {developer.map((client) => (
+      <div className={accountClass("", accountStyles.stack)}>
+        <article className={accountClass("ai-tools-address", s.client)}>
+          <h4 className={accountClass("", s.clientName)}>
+            Your brain’s address
+          </h4>
+          <Snippet label="brain address" code={props.mcpUrl} />
+        </article>
+        <div className={accountClass("ai-tools-clients", s.clients)}>
+          {primary.map((client) => (
             <ClientCard key={client.id} client={client} />
           ))}
         </div>
-      </details>
-    </AccountDetailSection>
+        <details className={accountClass("ai-tools-developer", s.developer)}>
+          <summary className={accountClass("", s.developerSummary)}>
+            Developer tools and other clients
+            <span className={accountClass("", s.developerHint)}>
+              {listInSentence(
+                developer.map((client) => client.inlineName ?? client.name),
+              )}
+            </span>
+          </summary>
+          <div
+            className={accountClass(
+              "ai-tools-clients",
+              s.clients,
+              s.developerClients,
+            )}
+          >
+            {developer.map((client) => (
+              <ClientCard key={client.id} client={client} />
+            ))}
+          </div>
+        </details>
+      </div>
+    </AccountSection>
   );
 }

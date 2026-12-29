@@ -12,13 +12,55 @@ module.exports = {
       },
     },
     {
+      name: "public-entries-never-reach-the-first-party-entity-runtime",
+      severity: "error",
+      comment:
+        "entityRuntime(context) and the first-party service and interface runtimes are internal to first-party packages: no public entry of @rizom/brain or the SDK may import them",
+      from: {
+        path: [
+          "^packages/brain-cli/src/entries/",
+          "^packages/brain-sdk/src/(index|entities|services|interfaces)\\.ts$",
+        ],
+      },
+      to: {
+        path: [
+          "^packages/brain-sdk/src/internal/",
+          "^shell/plugins/packages/brain-sdk/src/entity/entity-runtime\\.ts$",
+          "^shell/plugins/src/service/service-runtime\\.ts$",
+          "^shell/plugins/src/interface/interface-runtime\\.ts$",
+        ],
+      },
+    },
+    {
+      name: "only-consent-paths-agree-to-keep-a-public-entry-here",
+      severity: "error",
+      comment:
+        "The entity service refuses a write that takes a public entry off the site unless someone agreed to it. " +
+        "Only what asks a person, or reads a file in which a person states it, may say they did. " +
+        "Handle the refusal anywhere else.",
+      from: {
+        pathNot: [
+          "^shell/entity-service/",
+          "^packages/brain-sdk/src/internal/kept-here-consent\\.ts$",
+          "^shell/core/src/system/peer-content-consent\\.ts$",
+          "^plugins/studio/src/other-brains\\.ts$",
+          "^entities/conflict/src/lib/conflict-store\\.ts$",
+          "^plugins/directory-sync/src/lib/import-persistence\\.ts$",
+          "\\.test\\.(ts|tsx)$",
+        ],
+      },
+      to: { path: "/kept-here-consent\\.ts$" },
+    },
+    {
       name: "not-to-unresolvable",
       severity: "error",
       comment:
-        "Unresolved imports hide dependencies and make boundary checks incomplete",
+        "Unresolved imports hide dependencies and make boundary checks incomplete. " +
+        "The obsidian package holds only types: Obsidian supplies the module to the plugin at runtime.",
       from: {},
       to: {
         couldNotResolve: true,
+        pathNot: "^obsidian$",
       },
     },
     {
@@ -38,7 +80,6 @@ module.exports = {
           "hydration\\.js$", // Client-side hydration entry points
           "^docs/design/", // Design mockups; scripts are loaded by the sibling .html files
           "^docs/studio-workspaces/", // Studio workspace mockups; preview.ts is run directly and study.js is loaded by the sibling .html pages
-          "^scripts/dependency-cruiser-typescript-loader\\.mjs$", // Loaded through node:module.register by the compatibility preload
           "/test-apps/", // Dev fixture apps; src/site.ts is convention-loaded by shell/app
         ],
       },
@@ -70,19 +111,50 @@ module.exports = {
       },
     },
     {
+      name: "declared-packages-import-only-the-sdk",
+      severity: "error",
+      comment:
+        "Every package under entities/, plugins/, interfaces/ and sites/, and the shared libraries they are built from, is a declarative definition: its source imports @brains/sdk and the shared libraries, never a shell package. What a package needs is admitted on the SDK (first-party capabilities through @brains/sdk/internal/*, each tracked in docs/legacy-code-inventory.json) rather than imported from the runtime. Tests may still build their harness through the plugins package.",
+      from: {
+        path: [
+          "^(entities|plugins|interfaces|sites)/[^/]+/src/",
+          "^interfaces/[^/]+/ui-react/src/",
+          "^shared/[^/]+/src/",
+        ],
+        pathNot: ["\\.test\\.(ts|tsx)$", "/src/test/"],
+      },
+      to: {
+        path: "^shell/",
+      },
+    },
+    {
+      name: "plugin-core-stays-in-the-plugin-runtime",
+      severity: "error",
+      comment:
+        "PluginCore is the one internal core the declarative adapters share. No entry exports it, and nothing outside shell/plugins imports it: a package is a definition, never a subclass.",
+      from: {
+        pathNot: "^shell/plugins/",
+      },
+      to: {
+        path: "^shell/plugins/src/plugin-core\\.ts$",
+      },
+    },
+    {
       name: "plugins-can-only-import-shell-and-shared",
       severity: "error",
-      comment: "Plugins can only import from shell/* and shared/* packages",
+      comment:
+        "Plugins can only import from shell/* and shared/* packages, the published component library (packages/ui, @rizom/brain-ui), and the authoring SDK (packages/brain-sdk, @brains/sdk) that converted packages are written against",
       from: {
         path: "^plugins/",
         // Covered by the companion rule below with a wider builtin allowlist
         pathNot: [
           "^plugins/directory-sync/(test/|src/lib/content-remote-bootstrap\\.ts$)",
           "^plugins/studio/scripts/",
+          "^plugins/matrix-server/src/devices/store/device-database\\.ts$",
         ],
       },
       to: {
-        path: "^((?!shell/|shared/|plugins/|node_modules/).)*$",
+        path: "^((?!shell/|shared/|plugins/|packages/ui/|packages/brain-sdk/|node_modules/).)*$",
         pathNot: [
           "\\.(test|spec)\\.(ts|tsx|js|jsx)$", // Allow test files
           "^(bun:test|path|fs|fs/promises|crypto|os|url)$", // Allow Node.js/Bun builtins
@@ -105,6 +177,21 @@ module.exports = {
           "\\.(test|spec)\\.(ts|tsx|js|jsx)$", // Allow test files
           "^(bun:test|path|fs|fs/promises|crypto|os|url|child_process|net)$", // Allow Node.js/Bun builtins
         ],
+      },
+    },
+    {
+      name: "plugins-matrix-device-store-can-use-sqlite",
+      severity: "error",
+      comment:
+        "The Matrix devices keep their keys in SQLite files of their own, " +
+        "outside the brain's process and its databases; otherwise same " +
+        "restrictions as plugins-can-only-import-shell-and-shared",
+      from: {
+        path: "^plugins/matrix-server/src/devices/store/device-database\\.ts$",
+      },
+      to: {
+        path: "^((?!shell/|shared/|plugins/|node_modules/).)*$",
+        pathNot: ["^(bun:sqlite|path|fs)$"],
       },
     },
     {
@@ -131,22 +218,40 @@ module.exports = {
         "Entity packages should not import from other entity packages - use shared packages instead",
       from: {
         path: "^entities/([^/]+)/",
-        pathNot: "\\.(test|spec)\\.(ts|tsx|js|jsx)$", // Allow integration tests
+        pathNot: [
+          "\\.(test|spec)\\.(ts|tsx|js|jsx)$", // Allow integration tests
+          "^entities/[^/]+/src/eval/", // Eval-only entries; see the rule below
+        ],
       },
       to: {
         path: "^entities/(?!$1/)",
       },
     },
     {
+      name: "eval-entries-stay-out-of-production",
+      severity: "error",
+      comment:
+        "An entity's eval-only entry (src/eval/, its ./eval subpath, named by evals/eval.yaml) may compose other entities as devDependencies; nothing but tests imports it, so none of that reaches a brain",
+      from: {
+        pathNot: [
+          "^entities/[^/]+/src/eval/",
+          "\\.(test|spec)\\.(ts|tsx|js|jsx)$",
+        ],
+      },
+      to: {
+        path: "^entities/[^/]+/src/eval/",
+      },
+    },
+    {
       name: "entities-can-only-import-shell-and-shared",
       severity: "error",
       comment:
-        "Entity packages can only import from shell/* and shared/* packages",
+        "Entity packages can only import from shell/* and shared/* packages, the published component library (packages/ui, @rizom/brain-ui), and the authoring SDK (packages/brain-sdk, @brains/sdk) that converted packages are written against",
       from: {
         path: "^entities/",
       },
       to: {
-        path: "^((?!shell/|shared/|entities/|node_modules/).)*$",
+        path: "^((?!shell/|shared/|entities/|packages/ui/|packages/brain-sdk/|node_modules/).)*$",
         pathNot: [
           "\\.(test|spec)\\.(ts|tsx|js|jsx)$", // Allow test files
           "^(bun:test|path|fs|fs/promises|crypto|os|url|dns/promises)$", // Allow Node.js/Bun builtins
@@ -156,17 +261,18 @@ module.exports = {
     {
       name: "interfaces-can-only-import-shell-and-shared",
       severity: "error",
-      comment: "Interfaces can only import from shell/* and shared/* packages",
+      comment:
+        "Interfaces can only import from shell/* and shared/* packages and the authoring SDK (packages/brain-sdk, @brains/sdk) that converted packages are written against",
       from: {
         path: "^interfaces/",
         // Covered by the companion rule below with a wider builtin allowlist
         pathNot: ["^interfaces/web-chat/scripts/"],
       },
       to: {
-        path: "^((?!shell/|shared/|interfaces/|node_modules/).)*$",
+        path: "^((?!shell/|shared/|interfaces/|packages/brain-sdk/|node_modules/).)*$",
         pathNot: [
           "\\.(test|spec)\\.(ts|tsx|js|jsx)$", // Allow test files
-          "^(bun:test|path|fs|fs/promises|crypto|os|url|events|net|tls)$", // Allow Node.js/Bun builtins
+          "^(bun:test|path|fs|fs/promises|crypto|os|url|events|net|tls|async_hooks)$", // Allow Node.js/Bun builtins
         ],
       },
     },

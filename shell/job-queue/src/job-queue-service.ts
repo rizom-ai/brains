@@ -6,6 +6,8 @@ import { DEFAULT_WORKER_SESSION_TIMEOUT_MS } from "./types";
 import type {
   IJobQueueService,
   JobClaimOptions,
+  JobLane,
+  SlottedType,
   JobExecutionRegistration,
   JobHandler,
   JobHandlerRegistrationMode,
@@ -20,15 +22,17 @@ import type {
   JobValidator,
 } from "./types";
 import { JOB_STATUS } from "./schemas";
-import { applySqlitePragmas } from "@brains/db";
+import { peerContentRead } from "@brains/operation-context";
+import { applySqlitePragmas, reserveSqliteCondition } from "@brains/db";
 import { createJobQueueDatabase } from "./db";
 import type { Client } from "@libsql/client";
 import { HandlerRegistry } from "./handler-registry";
+import { BatchStore } from "./batch-store";
 import {
   JobQueueRepository,
-  type AtomicJobData,
   type RetireUnownedActiveJobRequest,
 } from "./job-queue-repository";
+import type { AtomicJobData } from "./job-queue-writes";
 import { getErrorMessage } from "@brains/utils/error";
 import {
   OperationProvenanceSchema,
@@ -36,6 +40,7 @@ import {
 } from "@brains/contracts";
 import { OperationContext } from "@brains/operation-context";
 import type { ProgressNotification } from "@brains/utils/progress";
+import { BrainVersionSchema, type BrainVersion } from "./brain-version";
 
 export interface ProjectionJobAdmissionReservation {
   commit(): void;
@@ -52,6 +57,8 @@ export interface JobQueueServiceRuntimeOptions {
   operationContext?: OperationContext | undefined;
   projectionAdmission?: ProjectionJobAdmission | undefined;
   handlerRegistrationMode?: JobHandlerRegistrationMode | undefined;
+  /** The brain's own slots for a job type, over the type's declared ones. */
+  slots?: Readonly<Record<string, number>> | undefined;
 }
 
 /**
@@ -64,9 +71,11 @@ export class JobQueueService implements IJobQueueService {
 
   private handlerRegistry: HandlerRegistry;
   private repository: JobQueueRepository;
+  public readonly batchStore: BatchStore;
   private walInitialization: Promise<void> | null = null;
   private walInitializationSettled = false;
-  private closeRequested = false;
+  private readonly closing = new AbortController();
+  private inFlightRenewals = 0;
   private clientClosed = false;
   private inFlightEnqueues = 0;
   private readonly databaseUrl: string;
@@ -76,12 +85,17 @@ export class JobQueueService implements IJobQueueService {
   private readonly directWorkerSessionId = createId();
   private readonly directLeaseDurationMs: number;
   private directSessionStart: Promise<void> | null = null;
+  private readonly brainVersion: BrainVersion | undefined;
+
+  public get closeSignal(): AbortSignal {
+    return this.closing.signal;
+  }
 
   /**
    * Close the underlying database connection.
    */
   public close(): void {
-    this.closeRequested = true;
+    this.closing.abort();
     this.closeClientWhenReady();
   }
 
@@ -102,6 +116,10 @@ export class JobQueueService implements IJobQueueService {
     logger: Logger,
     runtimeOptions?: JobQueueServiceRuntimeOptions,
   ) {
+    this.brainVersion =
+      config.brainVersion === undefined
+        ? undefined
+        : BrainVersionSchema.parse(config.brainVersion);
     const { db, client, url } = createJobQueueDatabase(config);
     this.client = client;
     this.databaseUrl = url;
@@ -113,14 +131,19 @@ export class JobQueueService implements IJobQueueService {
     this.handlerRegistry = new HandlerRegistry(
       this.logger,
       runtimeOptions?.handlerRegistrationMode ?? "combined",
+      runtimeOptions?.slots,
     );
     this.repository = new JobQueueRepository(db, client, url, this.logger);
+    this.batchStore = new BatchStore(
+      client,
+      this.repository.write.bind(this.repository),
+    );
     this.directLeaseDurationMs = config.claimTimeoutMs ?? 300_000;
   }
 
   /** Settle non-fatal database readiness work before the shell becomes ready. */
   public initialize(): Promise<void> {
-    if (this.closeRequested) return Promise.resolve();
+    if (this.closeSignal.aborted) return Promise.resolve();
     this.walInitialization ??= this.initializeWALMode();
     return this.walInitialization;
   }
@@ -138,7 +161,8 @@ export class JobQueueService implements IJobQueueService {
 
   private closeClientWhenReady(): void {
     if (
-      !this.closeRequested ||
+      !this.closeSignal.aborted ||
+      this.inFlightRenewals > 0 ||
       this.inFlightEnqueues > 0 ||
       (this.walInitialization !== null && !this.walInitializationSettled)
     ) {
@@ -185,6 +209,10 @@ export class JobQueueService implements IJobQueueService {
     return this.handlerRegistry.getRegisteredTypes();
   }
 
+  public getSlottedTypes(): SlottedType[] {
+    return this.handlerRegistry.getSlottedTypes();
+  }
+
   /**
    * Get a handler for a specific job type
    */
@@ -209,7 +237,7 @@ export class JobQueueService implements IJobQueueService {
    * Enqueue a job for processing
    */
   public async enqueue(request: JobQueueEnqueueRequest): Promise<string> {
-    if (this.closeRequested) {
+    if (this.closeSignal.aborted) {
       throw new Error("Cannot enqueue a job after the queue service is closed");
     }
 
@@ -240,7 +268,9 @@ export class JobQueueService implements IJobQueueService {
     const id = createId();
     const rootJobId =
       options?.rootJobId ??
-      this.operationContext.current()?.provenance.rootJobId ??
+      (options?.detached
+        ? id
+        : this.operationContext.current()?.provenance.rootJobId) ??
       id;
     const provenance = this.createJobProvenance(id, rootJobId, options);
     const metadataInput: JobContextInput = options?.metadata ?? {
@@ -248,6 +278,7 @@ export class JobQueueService implements IJobQueueService {
     };
     const { provenance: _providedProvenance, ...providedMetadata } =
       metadataInput;
+    const fromBrains = peerContentRead();
 
     const jobData: AtomicJobData = {
       id,
@@ -265,6 +296,7 @@ export class JobQueueService implements IJobQueueService {
         }),
         rootJobId,
         provenance,
+        ...(fromBrains.length > 0 && { fromBrains }),
       },
       createdAt: now,
       scheduledFor: options?.delayMs ? now + options.delayMs : now,
@@ -272,6 +304,7 @@ export class JobQueueService implements IJobQueueService {
       lastError: null,
       startedAt: null,
       completedAt: null,
+      brainVersion: this.brainVersion,
     };
 
     let admissionReservation: ProjectionJobAdmissionReservation | undefined;
@@ -283,6 +316,7 @@ export class JobQueueService implements IJobQueueService {
     try {
       const decision = await this.repository.enqueueAtomic({
         jobData,
+        batchSlot: request.batchSlot,
         strategy: options?.deduplication,
         deduplicationKey: options?.deduplicationKey,
         beforeInsert: async () => {
@@ -371,8 +405,18 @@ export class JobQueueService implements IJobQueueService {
    * direct administrative callers receive one service-local fallback session.
    * Jobs without a local execution handler remain pending.
    */
-  public async dequeue(claim?: JobClaimOptions): Promise<JobQueue | null> {
-    const executableTypes = this.handlerRegistry.getRegisteredTypes();
+  public async dequeue(
+    claim?: JobClaimOptions,
+    lane?: JobLane,
+  ): Promise<JobQueue | null> {
+    const slotted = new Set(
+      this.handlerRegistry.getSlottedTypes().map(({ type }) => type),
+    );
+    const executableTypes = this.handlerRegistry
+      .getRegisteredTypes()
+      .filter((type) =>
+        lane ? lane.types.includes(type) : !slotted.has(type),
+      );
     if (executableTypes.length === 0) return null;
 
     const { onTerminalReclaim, ...ownership } =
@@ -380,6 +424,11 @@ export class JobQueueService implements IJobQueueService {
     const now = Date.now();
     const job = await this.repository.claimNextReady({
       ...ownership,
+      workerSlotId: this.sessionSlotId(
+        ownership.workerSlotId,
+        ownership.workerSessionId,
+      ),
+      brainVersion: this.brainVersion,
       now,
       attemptId: createId(),
       executableTypes,
@@ -415,10 +464,12 @@ export class JobQueueService implements IJobQueueService {
     workerSessionTimeoutMs: number = DEFAULT_WORKER_SESSION_TIMEOUT_MS,
   ): Promise<void> {
     await this.repository.startWorkerSession(
-      workerSlotId,
+      this.sessionSlotId(workerSlotId, workerSessionId),
       workerSessionId,
       Date.now(),
       workerSessionTimeoutMs,
+      this.brainVersion,
+      this.versionedSlotId(workerSlotId),
     );
   }
 
@@ -428,7 +479,7 @@ export class JobQueueService implements IJobQueueService {
     workerSessionTimeoutMs: number = DEFAULT_WORKER_SESSION_TIMEOUT_MS,
   ): Promise<boolean> {
     return this.repository.heartbeatWorkerSession(
-      workerSlotId,
+      this.sessionSlotId(workerSlotId, workerSessionId),
       workerSessionId,
       Date.now(),
       workerSessionTimeoutMs,
@@ -439,20 +490,49 @@ export class JobQueueService implements IJobQueueService {
     workerSlotId: string,
     workerSessionId: string,
   ): Promise<boolean> {
-    return this.repository.endWorkerSession(workerSlotId, workerSessionId);
+    return this.repository.endWorkerSession(
+      this.sessionSlotId(workerSlotId, workerSessionId),
+      workerSessionId,
+    );
   }
 
-  public renewAttemptLease(
+  /**
+   * The stable worker a slot name runs as on this brain version.
+   */
+  private versionedSlotId(workerSlotId: string): string {
+    return this.brainVersion
+      ? `${workerSlotId}@${this.brainVersion}`
+      : workerSlotId;
+  }
+
+  /**
+   * Every worker session holds its own slot, `<slot>@<version>#<session>`. A
+   * deploy overlaps two containers on one slot name, of two versions or the
+   * same one; a shared slot would let the newer worker's session supersede the
+   * older one and take its in-flight jobs away instead of letting them finish.
+   */
+  private sessionSlotId(workerSlotId: string, workerSessionId: string): string {
+    return `${this.versionedSlotId(workerSlotId)}#${workerSessionId}`;
+  }
+
+  public async renewAttemptLease(
     jobId: string,
     attemptId: string,
     leaseDurationMs: number,
   ): Promise<boolean> {
-    return this.repository.renewAttemptLease(
-      jobId,
-      attemptId,
-      Date.now(),
-      leaseDurationMs,
-    );
+    if (this.closeSignal.aborted) return false;
+    this.inFlightRenewals++;
+    try {
+      return await this.repository.renewAttemptLease(
+        jobId,
+        attemptId,
+        Date.now(),
+        leaseDurationMs,
+      );
+    } finally {
+      this.inFlightRenewals--;
+      this.closeClientWhenReady();
+    }
   }
 
   public recordAttemptProgress(
@@ -490,6 +570,11 @@ export class JobQueueService implements IJobQueueService {
     return this.repository.fail(jobId, error, attemptId);
   }
 
+  /** Return an interrupted attempt's job to the queue, its retries intact. */
+  public release(jobId: string, attemptId: string): Promise<boolean> {
+    return this.repository.release(jobId, attemptId);
+  }
+
   /** Operator-only recovery for an exact retired job with no attempt owner. */
   public retireUnownedActiveJob(
     request: RetireUnownedActiveJobRequest,
@@ -499,10 +584,11 @@ export class JobQueueService implements IJobQueueService {
 
   private async getDirectClaimOptions(): Promise<JobClaimOptions> {
     this.directSessionStart ??= this.repository.startWorkerSession(
-      this.directWorkerSlotId,
+      this.sessionSlotId(this.directWorkerSlotId, this.directWorkerSessionId),
       this.directWorkerSessionId,
       Date.now(),
       this.directLeaseDurationMs,
+      this.brainVersion,
     );
     await this.directSessionStart;
     return {
@@ -535,11 +621,14 @@ export class JobQueueService implements IJobQueueService {
   }
 
   public getDiagnostics(now?: number): Promise<JobQueueDiagnostics> {
-    return this.repository.getDiagnostics(now);
+    return this.repository.getDiagnostics(now, {
+      types: this.handlerRegistry.getDeclaredTypes(),
+      brainVersion: this.brainVersion,
+    });
   }
 
   /**
-   * Resolve once no work is pending or processing and none has arrived for
+   * Resolve once no claimable work is pending or processing and none has arrived for
    * `quietMs`. Completing a job can enqueue the next one, so a momentarily
    * empty queue is not a finished queue; the quiet window is what separates
    * the two. The durable rows are the source of truth because other processes
@@ -552,13 +641,15 @@ export class JobQueueService implements IJobQueueService {
 
     const settle = async (quietSince: number | null): Promise<void> => {
       options.signal?.throwIfAborted();
-      const { totals } = await this.getDiagnostics();
-      const empty = totals.pending === 0 && totals.processing === 0;
+      const { totals, unclaimablePending } = await this.getDiagnostics();
+      // A job this brain never claims is not work it can settle.
+      const pending = totals.pending - unclaimablePending;
+      const empty = pending === 0 && totals.processing === 0;
       const since = empty ? (quietSince ?? Date.now()) : null;
       if (since !== null && Date.now() - since >= quietMs) return;
       if (Date.now() >= deadline) {
         throw new Error(
-          `Timed out waiting for the job queue to settle: ${totals.pending} pending, ${totals.processing} processing`,
+          `Timed out waiting for the job queue to settle: ${pending} pending, ${totals.processing} processing`,
         );
       }
       await Bun.sleep(pollIntervalMs);
@@ -576,15 +667,24 @@ export class JobQueueService implements IJobQueueService {
   }
 
   /**
-   * Clean up old completed/failed jobs
+   * Delete completed jobs older than `olderThanMs` and failed jobs older than
+   * `failedOlderThanMs`, except failed jobs a handler reads as lasting state.
    */
-  public async cleanup(olderThanMs: number): Promise<number> {
-    const deletedCount = await this.repository.cleanup(olderThanMs);
+  public async cleanup(
+    olderThanMs: number,
+    failedOlderThanMs: number = olderThanMs,
+  ): Promise<number> {
+    const deletedCount = await this.repository.cleanup(
+      olderThanMs,
+      failedOlderThanMs,
+      this.handlerRegistry.getFailureRetainingTypes(),
+    );
 
     if (deletedCount > 0) {
       this.logger.info("Cleaned up old jobs", {
         deletedCount,
         olderThanMs,
+        failedOlderThanMs,
       });
     }
 
@@ -596,6 +696,14 @@ export class JobQueueService implements IJobQueueService {
    */
   public async getActiveJobs(types?: string[]): Promise<JobInfo[]> {
     return this.repository.getActiveJobs(types);
+  }
+
+  public reserveUnusedArtifact(id: string): Promise<(() => void) | null> {
+    return reserveSqliteCondition(
+      this.client,
+      this.databaseUrl,
+      async () => !(await this.repository.activeJobMentions(id)),
+    );
   }
 
   /**

@@ -1,106 +1,95 @@
-import type { ReactNode, JSX } from "react";
-import { Head } from "@brains/ui-library";
+import type { JSX } from "react";
+import { docsClasses } from "@brains/docs-chrome";
+import { markdownSections } from "@brains/utils/markdown";
 import type { DocWithData } from "../schemas/doc";
+import type { DocsHero } from "../config";
 import {
-  DocsDesignStyles,
-  DocsFooter,
-  DocsHeader,
-  docsClasses,
   type GroupedDocs,
   hrefFor,
   romanNumeral,
   sectionId,
 } from "./docs-design";
 
-interface DocsPageShellProps {
-  title: string;
-  description: string;
-  children: ReactNode;
-  detail?: boolean;
-  footer?: boolean;
-  contentClassName?: string;
-}
-
-export const DocsPageShell = ({
-  title,
-  description,
-  children,
-  detail = false,
-  footer = false,
-  contentClassName = "",
-}: DocsPageShellProps): JSX.Element => (
-  <>
-    <Head title={title} description={description} />
-    <DocsDesignStyles />
-    <div className={`docs-handbook${detail ? " docs-handbook--detail" : ""}`}>
-      <DocsHeader />
-      <div className={`${docsClasses.wrap} ${contentClassName}`.trim()}>
-        {children}
-        {footer && <DocsFooter />}
-      </div>
-    </div>
-  </>
-);
-
 interface DocsListHeroProps {
   docsCount: number;
   sectionsCount: number;
   startDoc?: DocWithData | undefined;
   updatedLabel?: string | undefined;
+  /** The configured opening copy; plain "Documentation" without it. */
+  hero?: DocsHero | null | undefined;
 }
+
+const defaultHero: DocsHero = {
+  label: null,
+  title: "Documentation",
+  accent: null,
+  lead: null,
+};
 
 export const DocsListHero = ({
   docsCount,
   sectionsCount,
   startDoc,
   updatedLabel,
-}: DocsListHeroProps): JSX.Element => (
-  <section className="border-b border-[var(--docs-text)] py-14 md:py-24 md:pb-[72px]">
-    <p className={`${docsClasses.label} mb-8`}>Handbook · Brains docs</p>
-    <h1
-      className={`${docsClasses.display} m-0 max-w-[16ch] text-5xl leading-[1.05] tracking-[-0.02em] md:text-7xl`}
-    >
-      Build, run, and publish{" "}
-      <em className="text-[var(--docs-accent)]">brains.</em>
-    </h1>
-    <p className="mt-8 max-w-[52ch] text-lg leading-[1.65] text-[var(--docs-text-muted)]">
-      Documentation for composing brain models, managing markdown entities,
-      wiring interfaces, and shipping generated sites.
-    </p>
-    <dl className="mt-10 flex flex-wrap gap-7 docs-font-label text-xs tracking-[0.06em] text-[var(--docs-text-light)] md:mt-14 md:gap-12">
-      <div>
-        <strong className="mb-0.5 block font-medium text-[var(--docs-text)]">
-          {docsCount}
-        </strong>
-        Documents
-      </div>
-      <div>
-        <strong className="mb-0.5 block font-medium text-[var(--docs-text)]">
-          {sectionsCount}
-        </strong>
-        Sections
-      </div>
-      {updatedLabel && (
-        <div>
-          <strong className="mb-0.5 block font-medium text-[var(--docs-text)]">
-            {updatedLabel}
-          </strong>
-          Updated
+  hero: configured,
+}: DocsListHeroProps): JSX.Element => {
+  const hero = configured ?? defaultHero;
+  return (
+    <section className="docs-opening border-b border-[var(--docs-text)] py-14 md:py-24 md:pb-[72px]">
+      {hero.label && (
+        <p className={`${docsClasses.label} mb-8`}>{hero.label}</p>
+      )}
+      <h1
+        className={`${docsClasses.display} m-0 max-w-[16ch] text-5xl leading-[1.05] tracking-[-0.02em] md:text-7xl`}
+      >
+        {hero.title}
+        {hero.accent && (
+          <>
+            {" "}
+            <em className="text-[var(--docs-accent)]">{hero.accent}</em>
+          </>
+        )}
+      </h1>
+      {hero.lead && (
+        <p className="mt-8 max-w-[52ch] text-lg leading-[1.65] text-[var(--docs-text-muted)]">
+          {hero.lead}
+        </p>
+      )}
+      <dl className="mt-10 flex flex-wrap gap-7 docs-font-label text-xs tracking-[0.06em] text-[var(--docs-text-light)] md:mt-14 md:gap-12">
+        <div className="flex flex-col">
+          <dt className="order-2">Documents</dt>
+          <dd className="order-1 m-0 mb-0.5 font-medium text-[var(--docs-text)]">
+            {docsCount}
+          </dd>
         </div>
-      )}
-    </dl>
-    <div className="mt-9 flex flex-wrap gap-3.5">
-      {startDoc && (
-        <a className={docsClasses.primaryButton} href={hrefFor(startDoc)}>
-          Start reading
+        <div className="flex flex-col">
+          <dt className="order-2">Sections</dt>
+          <dd className="order-1 m-0 mb-0.5 font-medium text-[var(--docs-text)]">
+            {sectionsCount}
+          </dd>
+        </div>
+        {updatedLabel && (
+          <div className="flex flex-col">
+            <dt className="order-2">Updated</dt>
+            <dd className="order-1 m-0 mb-0.5 font-medium text-[var(--docs-text)]">
+              {updatedLabel}
+            </dd>
+          </div>
+        )}
+      </dl>
+      <div className="mt-9 flex flex-wrap gap-3.5">
+        {startDoc && (
+          <a className={docsClasses.primaryButton} href={hrefFor(startDoc)}>
+            Start reading
+          </a>
+        )}
+        <a className={docsClasses.button} href="#sections">
+          Browse sections
         </a>
-      )}
-      <a className={docsClasses.button} href="#sections">
-        Browse sections
-      </a>
-    </div>
-  </section>
-);
+      </div>
+    </section>
+  );
+};
 
 export const DocsSectionIndex = ({
   groups,
@@ -122,7 +111,7 @@ export const DocsSectionIndex = ({
             {romanNumeral(index)}.
           </span>
           <a
-            className="text-[var(--docs-text-muted)] hover:text-[var(--docs-accent)]"
+            className="text-[var(--docs-text-muted)] hover:text-[var(--docs-accent-text)]"
             href={`#${sectionId(index)}`}
           >
             {group.section}
@@ -136,7 +125,9 @@ export const DocsSectionIndex = ({
 export const DocsChapter = ({
   group,
   index,
+  searchable,
 }: {
+  searchable?: boolean;
   group: GroupedDocs[number];
   index: number;
 }): JSX.Element => (
@@ -157,12 +148,15 @@ export const DocsChapter = ({
         <li
           className="border-b border-[var(--docs-border-light)] last:border-b-0"
           key={doc.id}
+          data-sections={
+            searchable ? JSON.stringify(markdownSections(doc.body)) : undefined
+          }
         >
           <a
             className="group block py-[18px] pl-12 md:pl-[68px]"
             href={hrefFor(doc)}
           >
-            <p className="m-0 text-[22px] leading-[1.2] tracking-[-0.005em] transition-colors duration-150 group-hover:text-[var(--docs-accent)]">
+            <p className="m-0 text-[22px] leading-[1.2] tracking-[-0.005em] transition-colors duration-150 group-hover:text-[var(--docs-accent-text)]">
               {doc.metadata.title}
             </p>
             {doc.metadata.description && (
@@ -183,14 +177,14 @@ export const DocsBreadcrumb = ({ title }: { title: string }): JSX.Element => (
     aria-label="Breadcrumb"
   >
     <a
-      className="text-[var(--docs-text-muted)] hover:text-[var(--docs-accent)]"
+      className="text-[var(--docs-text-muted)] hover:text-[var(--docs-accent-text)]"
       href="/"
     >
       Home
     </a>
     <span>/</span>
     <a
-      className="text-[var(--docs-text-muted)] hover:text-[var(--docs-accent)]"
+      className="text-[var(--docs-text-muted)] hover:text-[var(--docs-accent-text)]"
       href="/docs"
     >
       Docs
@@ -231,7 +225,7 @@ export const DocsDetailSidebar = ({
                 className={`mb-2 flex items-baseline gap-2.5 docs-font-label text-[11px] uppercase leading-[1.4] tracking-[0.06em] transition-colors duration-150 hover:text-[var(--docs-text)] ${isActiveGroup ? "text-[var(--docs-text)]" : "text-[var(--docs-text-muted)]"}`}
                 href={`/docs#${sectionId(index)}`}
               >
-                <span className="docs-font-display text-sm text-[var(--docs-accent)] italic">
+                <span className="docs-font-display text-sm text-[var(--docs-accent-text)] italic">
                   {romanNumeral(index)}.
                 </span>{" "}
                 {group.section}
@@ -243,7 +237,7 @@ export const DocsDetailSidebar = ({
                     return (
                       <li key={item.id}>
                         <a
-                          className={`docs-rail__doc relative block py-1.5 docs-font-body text-sm leading-[1.4] tracking-normal transition-[color,padding-left] duration-150 hover:text-[var(--docs-text)] ${active ? "pl-3.5 font-medium text-[var(--docs-accent)]" : "text-[var(--docs-text-muted)]"}`}
+                          className={`docs-rail__doc relative block py-1.5 docs-font-body text-sm leading-[1.4] tracking-normal transition-[color,padding-left] duration-150 hover:text-[var(--docs-text)] ${active ? "pl-3.5 font-medium text-[var(--docs-accent-text)]" : "text-[var(--docs-text-muted)]"}`}
                           href={hrefFor(item)}
                           aria-current={active ? "page" : undefined}
                         >
@@ -263,11 +257,13 @@ export const DocsDetailSidebar = ({
 );
 
 interface DocsPagerProps {
+  section: string;
   prevDoc: DocWithData | null;
   nextDoc: DocWithData | null;
 }
 
 export const DocsPager = ({
+  section,
   prevDoc,
   nextDoc,
 }: DocsPagerProps): JSX.Element | null => {
@@ -281,12 +277,13 @@ export const DocsPager = ({
       {prevDoc ? (
         <a
           className="group border-t border-[var(--docs-border-light)] pt-[18px] transition-colors duration-150 hover:border-[var(--docs-accent)]"
+          data-cross-section={prevDoc.metadata.section !== section || undefined}
           href={hrefFor(prevDoc)}
         >
           <span className="block docs-font-label text-[10.5px] uppercase tracking-[0.22em] text-[var(--docs-text-light)]">
             Previous
           </span>
-          <span className="mt-2 block docs-font-display text-[22px] leading-[1.2] text-[var(--docs-heading)] transition-colors duration-150 group-hover:text-[var(--docs-accent)]">
+          <span className="mt-2 block docs-font-display text-[22px] leading-[1.2] text-[var(--docs-heading)] transition-colors duration-150 group-hover:text-[var(--docs-accent-text)]">
             ← {prevDoc.metadata.title}
           </span>
         </a>
@@ -296,12 +293,13 @@ export const DocsPager = ({
       {nextDoc && (
         <a
           className="group border-t border-[var(--docs-border-light)] pt-[18px] text-left transition-colors duration-150 hover:border-[var(--docs-accent)] md:text-right"
+          data-cross-section={nextDoc.metadata.section !== section || undefined}
           href={hrefFor(nextDoc)}
         >
           <span className="block docs-font-label text-[10.5px] uppercase tracking-[0.22em] text-[var(--docs-text-light)]">
             Next
           </span>
-          <span className="mt-2 block docs-font-display text-[22px] leading-[1.2] text-[var(--docs-heading)] transition-colors duration-150 group-hover:text-[var(--docs-accent)]">
+          <span className="mt-2 block docs-font-display text-[22px] leading-[1.2] text-[var(--docs-heading)] transition-colors duration-150 group-hover:text-[var(--docs-accent-text)]">
             {nextDoc.metadata.title} →
           </span>
         </a>

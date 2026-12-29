@@ -1,18 +1,36 @@
 import {
   actorRefSchema,
   createExternalActorId,
+  namedBrains,
   PLUGIN_CHANNELS,
   type ActorRef,
 } from "@brains/contracts";
-import type { IMessageBus, MessageResponse } from "@brains/messaging-service";
+import type { IMessageBus } from "@brains/messaging-service";
+import {
+  peerContentReadHere,
+  trackPeerContent,
+} from "@brains/operation-context";
+import {
+  toolSuccessSchema,
+  toolErrorSchema,
+  toolConfirmationSchema,
+  type ToolResponse,
+} from "./types";
 import { PermissionService, type UserPermissionLevel } from "@brains/templates";
 import { type Logger } from "@brains/utils/logger";
+import type { ProgressNotification } from "@brains/utils/progress";
 import { z } from "@brains/utils/zod";
 import {
   McpServer,
   ResourceTemplate as MCPResourceTemplate,
 } from "@modelcontextprotocol/server";
-import type { ToolAnnotations } from "@modelcontextprotocol/server";
+import type {
+  StandardSchemaV1,
+  StandardSchemaWithJSON,
+  ToolAnnotations,
+} from "@modelcontextprotocol/server";
+import { isPlainRecord } from "@brains/utils/predicates";
+import { inputCheckOf } from "./input-check";
 import type {
   DirectMcpExposure,
   MCPProtocolMode,
@@ -23,13 +41,15 @@ import type {
 } from "./types";
 import { normalizeToolExecutionMessageResponse } from "./tool-response-validation";
 
+/** The declared CLI command may differ from the scoped MCP tool's suffix. */
+export const CLI_NAME_META_KEY = "rizom.ai/cliName";
+
 const MCP_SERVER_INFO = {
   name: "brain-mcp",
   version: "1.0.0",
 };
 
 const DEFAULT_TOOL_VISIBILITY: UserPermissionLevel = "admin";
-const RESOURCE_VISIBILITY: UserPermissionLevel = "admin";
 const DEFAULT_PROMPT_VISIBILITY: UserPermissionLevel = "admin";
 
 export interface RegisteredTool {
@@ -70,10 +90,69 @@ export function canExposeTool(
   permissionLevel: UserPermissionLevel,
   tool: Tool,
 ): boolean {
-  return PermissionService.hasPermission(
-    permissionLevel,
-    tool.visibility ?? DEFAULT_TOOL_VISIBILITY,
-  );
+  return toolForPermission(permissionLevel, tool) !== undefined;
+}
+
+/**
+ * The tool as a caller at this permission is offered it: undefined below its
+ * visibility or when it offers them no input, otherwise with the input
+ * narrowed to what they may send.
+ */
+export function toolForPermission(
+  permissionLevel: UserPermissionLevel,
+  tool: Tool,
+  agent = false,
+): Tool | undefined {
+  if (
+    !PermissionService.hasPermission(
+      permissionLevel,
+      tool.visibility ?? DEFAULT_TOOL_VISIBILITY,
+    )
+  ) {
+    return undefined;
+  }
+  if (!tool.agentVariant && !tool.inputSchemaFor && !tool.descriptionFor)
+    return tool;
+  // Only the selected view, including its model schema, leaves the registry.
+  // A summary of the full catalogue may describe operations this view omits.
+  const {
+    agentVariant,
+    inputSchemaFor,
+    descriptionFor,
+    localDescription: _summary,
+    agentSpecialty,
+    ...common
+  } = tool;
+  // A full-catalogue specialty may name actions a narrower schema omits.
+  // Offer that caller the projected tool directly, not a broader summary.
+  const base =
+    agent && permissionLevel === "admin" && agentSpecialty
+      ? { ...common, agentSpecialty }
+      : common;
+  const variant = agent ? agentVariant?.(permissionLevel) : undefined;
+  if (variant === null) return undefined;
+  if (variant) return { ...base, ...variant };
+  const inputSchema = inputSchemaFor
+    ? inputSchemaFor(permissionLevel)
+    : base.inputSchema;
+  if (!inputSchema) return undefined;
+  return {
+    ...base,
+    inputSchema,
+    description: descriptionFor?.(permissionLevel) ?? base.description,
+  };
+}
+
+function narrowedFor(
+  tools: RegisteredTool[],
+  userLevel: UserPermissionLevel,
+  offered: (tool: Tool, pluginId: string) => boolean,
+  agent = false,
+): RegisteredTool[] {
+  return tools.flatMap((entry) => {
+    const tool = toolForPermission(userLevel, entry.tool, agent);
+    return tool && offered(tool, entry.pluginId) ? [{ ...entry, tool }] : [];
+  });
 }
 
 function getDirectMcpExposure(tool: Tool): DirectMcpExposure {
@@ -84,47 +163,40 @@ export function canExposeToolToAgent(
   permissionLevel: UserPermissionLevel,
   tool: Tool,
 ): boolean {
-  return canExposeTool(permissionLevel, tool) && tool.agentTool !== false;
+  return (
+    tool.agentTool !== false &&
+    toolForPermission(permissionLevel, tool, true) !== undefined
+  );
+}
+
+/** Debug is an operator option, not a permission granted to every OAuth caller. */
+export function canUseDebug(
+  permissionLevel: UserPermissionLevel,
+  mode: MCPProtocolMode,
+): boolean {
+  return mode === "debug" && permissionLevel === "admin";
 }
 
 export function canExposeToolOnProtocol(
   permissionLevel: UserPermissionLevel,
+  pluginId: string,
   tool: Tool,
   mode: MCPProtocolMode,
 ): boolean {
-  if (!canExposeTool(permissionLevel, tool)) {
-    return false;
-  }
-
   const exposure = getDirectMcpExposure(tool);
-  if (exposure === "none") {
-    return false;
-  }
-  return mode === "debug" || exposure === "basic";
+  if (exposure === "none") return false;
+  // A plugin cannot opt a raw operation into the conversational surface.
+  const adapter =
+    pluginId === "mcp" &&
+    (tool.name === "chat" || tool.name === "confirm") &&
+    exposure === "basic";
+  return (
+    (adapter || canUseDebug(permissionLevel, mode)) &&
+    canExposeTool(permissionLevel, tool)
+  );
 }
 
-export function canExposeResource(
-  permissionLevel: UserPermissionLevel,
-): boolean {
-  return PermissionService.hasPermission(permissionLevel, RESOURCE_VISIBILITY);
-}
-
-/**
- * Resource templates expose entity listing/completion that can leak entity
- * existence even when handler output is filtered by visibility. Pin them to
- * the same admin-only policy as plain resources.
- */
-export function canExposeResourceTemplate(
-  permissionLevel: UserPermissionLevel,
-): boolean {
-  return PermissionService.hasPermission(permissionLevel, RESOURCE_VISIBILITY);
-}
-
-/**
- * Prompts ship as admin-only by default because their bodies can reference
- * restricted workflows, entity names, or operator instructions. Plugins can
- * opt a prompt down to "trusted" / "public" if its template is safe to share.
- */
+/** Prompt bodies can reference restricted workflows or entity names. */
 export function canExposePrompt(
   permissionLevel: UserPermissionLevel,
   prompt: Prompt,
@@ -139,14 +211,41 @@ export function filterToolsForPermission(
   tools: RegisteredTool[],
   userLevel: UserPermissionLevel,
 ): RegisteredTool[] {
-  return tools.filter(({ tool }) => canExposeTool(userLevel, tool));
+  return narrowedFor(tools, userLevel, () => true);
 }
 
+/** A tool declared to change something; an undeclared one may be a read. */
+function acts(tool: Tool): boolean {
+  return tool.sideEffects === "writes" || tool.sideEffects === "external";
+}
+
+/**
+ * The tools an agent turn is offered. In a shared place a tool that reads is
+ * offered at the place's level and one that acts at the asker's own.
+ */
 export function filterAgentToolsForPermission(
   tools: RegisteredTool[],
   userLevel: UserPermissionLevel,
+  actorLevel: UserPermissionLevel = userLevel,
 ): RegisteredTool[] {
-  return tools.filter(({ tool }) => canExposeToolToAgent(userLevel, tool));
+  return tools.flatMap((entry) =>
+    narrowedFor(
+      [entry],
+      acts(entry.tool) ? actorLevel : userLevel,
+      (tool) => tool.agentTool !== false,
+      true,
+    ),
+  );
+}
+
+export function filterProtocolToolsForPermission(
+  tools: RegisteredTool[],
+  userLevel: UserPermissionLevel,
+  mode: MCPProtocolMode,
+): RegisteredTool[] {
+  return narrowedFor(tools, userLevel, (tool, pluginId) =>
+    canExposeToolOnProtocol(userLevel, pluginId, tool, mode),
+  );
 }
 
 export function getToolAnnotations(tool: Tool): ToolAnnotations | undefined {
@@ -184,28 +283,86 @@ export function getToolAnnotations(tool: Tool): ToolAnnotations | undefined {
   return undefined;
 }
 
-export function serializeMessageResponse(response: MessageResponse): string {
-  if ("success" in response && !response.success) {
-    throw new Error(response.error ?? "Operation failed");
-  }
-  return JSON.stringify("data" in response ? response.data : response, null, 2);
+/** What a result says of the other brains whose content the call read. */
+const sharedContentShape = {
+  fromBrains: z.array(z.string()).optional(),
+  sharedContent: z.string().optional(),
+};
+
+const toldResponseSchema = z.union([
+  toolSuccessSchema.extend(sharedContentShape),
+  toolErrorSchema.extend(sharedContentShape),
+  toolConfirmationSchema.extend(sharedContentShape),
+]);
+
+/** The rule for a caller that writes from what this call returned. */
+const sharedContentRule = (brains: readonly string[]): string =>
+  `This uses what ${namedBrains(brains)} shared with this brain only: pass these domains as writtenFrom when you save anything written from it.`;
+
+/** A handler already parsed its data. Advertise the output side of its schema,
+ * but validate only the envelope here: transforms must not run a second time. */
+function protocolOutputSchema(tool: Tool): typeof toldResponseSchema {
+  if (!tool.outputSchema) return toldResponseSchema.meta({ type: "object" });
+  const declared = z.union([
+    toolSuccessSchema.extend({
+      ...sharedContentShape,
+      data: tool.outputSchema,
+    }),
+    toolErrorSchema.extend(sharedContentShape),
+    toolConfirmationSchema.extend(sharedContentShape),
+  ]);
+  return toldResponseSchema.meta({
+    ...z.toJSONSchema(declared, { io: "output", unrepresentable: "any" }),
+    type: "object",
+  });
+}
+
+/**
+ * The protocol checks a call against the tool's schema, but the tool parses
+ * its own input: the call is checked without transforms and passed on as
+ * sent. The listed schema is still the tool's own.
+ */
+function protocolInputSchema(
+  tool: Tool,
+): StandardSchemaWithJSON<Record<string, unknown>> {
+  const schema = z.strictObject(tool.inputSchema);
+  const check = inputCheckOf(schema)["~standard"];
+  return {
+    "~standard": {
+      ...schema["~standard"],
+      validate: async (
+        value,
+      ): Promise<StandardSchemaV1.Result<Record<string, unknown>>> => {
+        const result = await check.validate(value);
+        if (result.issues) return { issues: result.issues };
+        return isPlainRecord(value)
+          ? { value }
+          : { issues: [{ message: "Expected an object" }] };
+      },
+    },
+  };
 }
 
 export function registerToolOnServer(
   server: McpServer,
   pluginId: string,
-  tool: Tool,
+  registered: Tool,
   messageBus: IMessageBus,
   logger: Logger,
   permissionLevel: UserPermissionLevel,
   configuredIsAnchor = false,
 ): void {
+  const offered = toolForPermission(permissionLevel, registered);
+  if (!offered) return;
+  const tool = offered;
   server.registerTool(
     tool.name,
     {
       description: tool.description,
-      inputSchema: z.strictObject(tool.inputSchema),
+      inputSchema: protocolInputSchema(tool),
+      outputSchema: protocolOutputSchema(tool),
       annotations: getToolAnnotations(tool) ?? {},
+      ...(tool.cli && { _meta: { [CLI_NAME_META_KEY]: tool.cli.name } }),
     },
     async (params, ctx) => {
       const interfaceType = ctx.mcpReq._meta?.["interfaceType"] ?? "mcp";
@@ -247,25 +404,45 @@ export function registerToolOnServer(
       });
 
       try {
-        const response = await messageBus.send({
-          type: PLUGIN_CHANNELS.toolExecute(pluginId),
-          payload: {
-            toolName: tool.name,
-            args: params,
-            progressToken,
-            hasProgress: progressToken !== undefined,
-            interfaceType,
-            actor,
-            ...(displayName ? { displayName } : {}),
-            conversationId,
-            channelId,
-            channelName,
-            userPermissionLevel: permissionLevel,
-            isAnchor,
-            signal: ctx.mcpReq.signal,
+        // One call is a turn of its own: what it writes is written from what
+        // it read, as in a chat. Its caller is told of what it read, since
+        // nobody here can see what they write from it next.
+        const { response, fromBrains } = await trackPeerContent(
+          async () => {
+            const response = await messageBus.send({
+              type: PLUGIN_CHANNELS.toolExecute(pluginId),
+              payload: {
+                toolName: tool.name,
+                args: params,
+                progressToken,
+                // The bus is in-process, so the owning plugin reports progress
+                // straight to the calling client.
+                ...(progressToken !== undefined && {
+                  sendProgress: (
+                    notification: ProgressNotification,
+                  ): Promise<void> =>
+                    ctx.mcpReq.notify({
+                      method: "notifications/progress",
+                      params: { progressToken, ...notification },
+                    }),
+                }),
+                interfaceType,
+                actor,
+                ...(displayName ? { displayName } : {}),
+                conversationId,
+                channelId,
+                channelName,
+                userPermissionLevel: permissionLevel,
+                isAnchor,
+                signal: ctx.mcpReq.signal,
+              },
+              sender: "MCPService",
+            });
+            return { response, fromBrains: peerContentReadHere() };
           },
-          sender: "MCPService",
-        });
+          [],
+          "input",
+        );
         const normalizedResponse = normalizeToolExecutionMessageResponse(
           response,
           {
@@ -275,12 +452,22 @@ export function registerToolOnServer(
           },
         );
 
+        const reply: ToolResponse = normalizedResponse.success
+          ? normalizedResponse.data
+          : normalizedResponse;
+        const told =
+          fromBrains.length > 0
+            ? {
+                ...reply,
+                fromBrains,
+                sharedContent: sharedContentRule(fromBrains),
+              }
+            : reply;
         return {
+          ...("success" in reply && !reply.success && { isError: true }),
+          structuredContent: told,
           content: [
-            {
-              type: "text" as const,
-              text: serializeMessageResponse(normalizedResponse),
-            },
+            { type: "text" as const, text: JSON.stringify(told, null, 2) },
           ],
         };
       } catch (error) {

@@ -1,34 +1,28 @@
-import type {
-  BaseEntity,
-  ServicePluginContext,
-  WebRouteDefinition,
-} from "@brains/plugins";
-import { ServicePlugin, SYSTEM_CHANNELS } from "@brains/plugins";
-import { ENTITY_CHANNELS, PUBLISH_CHANNELS } from "@brains/contracts";
+import {
+  entityCreatedChannel,
+  entityDeletedChannel,
+  entityUpdatedChannel,
+  SYSTEM_CHANNELS,
+} from "@brains/sdk/internal/service-runtime";
+import type { Logger } from "@brains/utils/logger";
+import { publishCompletedChannel } from "@brains/contracts";
 import { getErrorMessage } from "@brains/utils/error";
 import { type FetchLike } from "@brains/utils/fetch-like";
 import {
-  assertSafePublicHttpsUrl,
   createSafePublicFetch,
-  UnsafePublicResourceError,
   type ResolveHostname,
+  type GuardedFetch,
 } from "@brains/utils/safe-public-fetch";
-import { z } from "@brains/utils/zod";
 import {
   atprotoConfigSchema,
   type AtprotoConfig,
   type AtprotoConfigInput,
 } from "./config";
-import { AtprotoPdsClient } from "./pds-client";
-import {
-  AtprotoIdentityResolver,
-  DiscoveryRejectionError,
-} from "./identity-resolver";
+import { AtprotoPdsClient } from "@brains/atproto-client";
+import { AtprotoIdentityResolver } from "./identity-resolver";
 import { PublishingTaskQueue } from "./publishing-tasks";
-import { buildAtprotoWebRoutes } from "./web-routes";
-import { EntityUrlGenerator } from "@brains/site-composition";
+import type { AtprotoBus, AtprotoContext } from "./atproto-context";
 import {
-  type DiscoverBrainCardResult,
   type DiscoverBrainCardsOptions,
   type DiscoverBrainCardsResult,
   type PublishBrainCardOptions,
@@ -38,20 +32,25 @@ import {
   type PublishPostOptions,
   type PublishPostResult,
 } from "./publish-contracts";
+import {
+  BRAIN_CARD_COLLECTION,
+  BRAIN_CARD_RKEY,
+  BrainCardDiscovery,
+  brainCardLexicon,
+} from "./brain-card-discovery";
+import {
+  ProjectedRecords,
+  entityTaskKey,
+  type RepoSession,
+} from "./projected-records";
 
 export * from "./publish-contracts";
 import {
-  ATPROTO_BRAIN_CARD_CONFLICT,
-  ATPROTO_BRAIN_CARD_DISCOVERED,
-  ATPROTO_BRAIN_CARD_UNAVAILABLE,
-  ATPROTO_JETSTREAM_GAP,
-  AtprotoProjectionRegistry,
-  atprotoBrainCardDiscoveredPayloadSchema,
-  canonicalAtprotoLexicons,
+  atprotoBrainCardUnavailableChannel,
+  atprotoJetstreamGapChannel,
+  type AtprotoProjectionRegistry,
   listCanonicalAtprotoLexicons,
   validateAtprotoRecord,
-  type AtprotoBrainCardRecord,
-  type AtprotoProjection,
   type AtprotoPdsClientLike,
 } from "@brains/atproto-contracts";
 import { buildBrainCardRecord } from "./records";
@@ -60,28 +59,13 @@ import {
   type CreateJetstreamSocket,
   type JetstreamDiscoveryOutcome,
 } from "./jetstream-consumer";
-import packageJson from "../package.json";
-
-const brainCardLexicon = canonicalAtprotoLexicons["ai.rizom.brain.card"];
-
-const entityTriggerPayloadSchema = z.looseObject({
-  entityType: z.string().min(1),
-  entityId: z.string().min(1),
-  entity: z
-    .looseObject({
-      visibility: z.string(),
-    })
-    .optional(),
-});
-
-type EntityTriggerPayload = z.infer<typeof entityTriggerPayloadSchema>;
 
 export interface AtprotoPluginDeps {
   createPdsClient?: (config: {
     pdsEndpoint: string;
     identifier: string;
     appPassword: string;
-    fetch?: FetchLike | undefined;
+    fetch?: GuardedFetch | undefined;
   }) => AtprotoPdsClientLike;
   projectionRegistry?: AtprotoProjectionRegistry;
   fetch?: FetchLike;
@@ -91,28 +75,28 @@ export interface AtprotoPluginDeps {
   random?: () => number;
 }
 
-function entityTaskKey(payload: EntityTriggerPayload): string {
-  return `${payload.entityType}/${payload.entityId}`;
-}
-
-const BRAIN_CARD_COLLECTION = "ai.rizom.brain.card";
-const BRAIN_CARD_RKEY = "self";
 const LEXICON_SCHEMA_COLLECTION = "com.atproto.lexicon.schema";
-const PUBLISH_COMPLETED = PUBLISH_CHANNELS.completed;
-const MAX_DISCOVERY_REPOS = 50;
+const RECORD_RECONCILE_TASK = "reconcile-records";
 // Identity inputs arrive through SYSTEM_CHANNELS.identityChanged, after the
 // shell's identity caches hold them.
 const BRAIN_CARD_SKILL_ENTITY_TYPE = "skill";
 
-export class AtprotoPlugin extends ServicePlugin<
-  AtprotoConfig,
-  AtprotoConfigInput
-> {
+/**
+ * The brain on the AT Protocol, as its plugin class was: the brain card
+ * published and kept current, the canonical lexicon schemas when the brain
+ * is their authority, projected entities following every publish and
+ * change, and peers' cards discovered from Jetstream. The package's setup
+ * builds it, hands it the bus and starts it once the brain is ready.
+ */
+export class AtprotoService {
   private readonly deps: AtprotoPluginDeps;
-  private readonly projectionRegistry: AtprotoProjectionRegistry;
+  private readonly config: AtprotoConfig;
+  private readonly logger: Logger;
   private readonly publishingTasks: PublishingTaskQueue;
-  private readonly discoveryFetch: FetchLike;
+  private readonly discoveryFetch: GuardedFetch;
   private readonly identity: AtprotoIdentityResolver;
+  private readonly records: ProjectedRecords;
+  private readonly discovery: BrainCardDiscovery;
   private jetstreamConsumer: JetstreamConsumer | undefined;
   private fullBootObserved = false;
   /** A card publish is queued and has not yet read the brain's state. */
@@ -123,11 +107,14 @@ export class AtprotoPlugin extends ServicePlugin<
    */
   private brainCardTriggersArmed = false;
 
-  constructor(config: AtprotoConfigInput = {}, deps: AtprotoPluginDeps = {}) {
-    super("atproto", packageJson, config, atprotoConfigSchema);
+  constructor(
+    config: AtprotoConfigInput = {},
+    deps: AtprotoPluginDeps = {},
+    logger: Logger,
+  ) {
+    this.config = atprotoConfigSchema.parse(config);
     this.deps = deps;
-    this.projectionRegistry =
-      deps.projectionRegistry ?? AtprotoProjectionRegistry.getInstance();
+    this.logger = logger;
     this.discoveryFetch = createSafePublicFetch({
       ...(deps.fetch && { fetchFn: deps.fetch }),
       ...(deps.resolveHostname && { resolveHostname: deps.resolveHostname }),
@@ -144,88 +131,124 @@ export class AtprotoPlugin extends ServicePlugin<
       identifier: this.config.identifier ?? "",
       appPassword: this.config.appPassword ?? "",
       requestTimeoutMs: this.config.jetstream.requestTimeoutMs,
+      resolveHostname: deps.resolveHostname,
       createPdsClient: deps.createPdsClient,
     });
+    this.records = new ProjectedRecords({
+      config: this.config,
+      publishingTasks: this.publishingTasks,
+      host: {
+        openRepo: (): Promise<RepoSession> => this.openRepo(),
+        hasPublishingCredentials: (): boolean =>
+          this.hasPublishingCredentials(),
+      },
+      projectionRegistry: deps.projectionRegistry,
+    });
+    this.discovery = new BrainCardDiscovery(this.identity, this.config);
   }
 
-  protected override async onRegister(
-    context: ServicePluginContext,
-  ): Promise<void> {
-    await super.onRegister(context);
+  /**
+   * Hear what keeps the brain's records current, as the class subscribed
+   * and observed when it registered. A disabled brain hears nothing.
+   */
+  listen(bus: AtprotoBus, context: AtprotoContext): void {
     if (!this.config.enabled) return;
 
     // startup-check boots run ready hooks but never broadcast
     // pluginsRegistered; only a full boot may publish to the PDS.
-    context.messaging.subscribe(SYSTEM_CHANNELS.pluginsRegistered, async () => {
-      this.fullBootObserved = true;
-      return { success: true };
-    });
+    bus.listen(
+      SYSTEM_CHANNELS.pluginsRegistered,
+      () => {
+        this.fullBootObserved = true;
+      },
+      { mode: "subscribe" },
+    );
 
-    // publish:report:success is a request-style message consumed by the
-    // publish pipeline. publish:completed is its broadcast fan-out event.
-    context.messaging.subscribe(PUBLISH_COMPLETED, async (message) => {
-      const payload = entityTriggerPayloadSchema.safeParse(message.payload);
-      if (payload.success) {
-        void this.publishingTasks.run(entityTaskKey(payload.data), () =>
-          this.reconcileProjectedEntity(context, payload.data),
+    // Startup content is in place: the entities are the ones the repo should
+    // mirror. Never earlier — a database still importing holds none, and
+    // every record would look like an orphan.
+    bus.listen(
+      SYSTEM_CHANNELS.startupContentSettled,
+      () => {
+        void this.publishingTasks.run(RECORD_RECONCILE_TASK, () =>
+          this.records.reconcileProjectedRecords(context),
         );
-      }
-      return { success: true };
-    });
+      },
+      { mode: "subscribe" },
+    );
+
+    // publish:completed is the publish pipeline's broadcast after a publish
+    // succeeds.
+    bus.listen(
+      publishCompletedChannel,
+      ({ payload }) => {
+        void this.publishingTasks.run(entityTaskKey(payload), () =>
+          this.records.reconcileProjectedEntity(context, payload),
+        );
+      },
+      { mode: "subscribe" },
+    );
 
     // Entity changes arrive from both processes of the runtime; the
-    // projection follows every one of them.
-    context.messaging.observe(ENTITY_CHANNELS.updated, async (message) => {
-      const payload = entityTriggerPayloadSchema.safeParse(message.payload);
-      if (payload.success) {
-        void this.publishingTasks.run(entityTaskKey(payload.data), () =>
-          this.reconcileProjectedEntity(context, payload.data),
-        );
-      }
-      return { success: true };
-    });
+    // projection follows every one of them. An entity that arrives public,
+    // such as a doc an import creates, is published when it is created.
+    for (const channel of [entityCreatedChannel, entityUpdatedChannel]) {
+      bus.listen(
+        channel,
+        ({ payload }) => {
+          void this.publishingTasks.run(entityTaskKey(payload), () =>
+            this.records.reconcileProjectedEntity(context, payload),
+          );
+        },
+        { mode: "observe" },
+      );
+    }
 
-    context.messaging.observe(ENTITY_CHANNELS.deleted, async (message) => {
-      const payload = entityTriggerPayloadSchema.safeParse(message.payload);
-      if (payload.success) {
-        void this.publishingTasks.run(entityTaskKey(payload.data), () =>
-          this.deleteProjectedEntityFromTrigger(context, payload.data),
+    bus.listen(
+      entityDeletedChannel,
+      ({ payload }) => {
+        void this.publishingTasks.run(entityTaskKey(payload), () =>
+          this.records.deleteProjectedEntityFromTrigger(context, payload),
         );
-      }
-      return { success: true };
-    });
+      },
+      { mode: "observe" },
+    );
 
     // Skills are read from storage when the card is built, so their entity
     // events are safe triggers; every lifecycle change alters the card.
     for (const channel of [
-      ENTITY_CHANNELS.created,
-      ENTITY_CHANNELS.updated,
-      ENTITY_CHANNELS.deleted,
+      entityCreatedChannel,
+      entityUpdatedChannel,
+      entityDeletedChannel,
     ]) {
-      context.messaging.observe(channel, async (message) => {
-        const payload = entityTriggerPayloadSchema.safeParse(message.payload);
-        if (
-          this.brainCardTriggersArmed &&
-          payload.success &&
-          payload.data.entityType === BRAIN_CARD_SKILL_ENTITY_TYPE
-        ) {
-          this.scheduleBrainCardPublish(context);
-        }
-        return { success: true };
-      });
+      bus.listen(
+        channel,
+        ({ payload }) => {
+          if (
+            this.brainCardTriggersArmed &&
+            payload.entityType === BRAIN_CARD_SKILL_ENTITY_TYPE
+          ) {
+            this.scheduleBrainCardPublish(context);
+          }
+        },
+        { mode: "observe" },
+      );
     }
 
-    context.messaging.subscribe(SYSTEM_CHANNELS.identityChanged, async () => {
-      if (this.brainCardTriggersArmed) this.scheduleBrainCardPublish(context);
-      return { success: true };
-    });
+    bus.listen(
+      SYSTEM_CHANNELS.identityChanged,
+      () => {
+        if (this.brainCardTriggersArmed) this.scheduleBrainCardPublish(context);
+      },
+      { mode: "subscribe" },
+    );
   }
 
   /**
    * Queue a card publish unless one is already waiting: a queued publish has
    * not read the brain's state yet, so it already covers this change.
    */
-  private scheduleBrainCardPublish(context: ServicePluginContext): void {
+  private scheduleBrainCardPublish(context: AtprotoContext): void {
     if (this.brainCardPublishPending) return;
     this.brainCardPublishPending = true;
     void this.publishingTasks.run(
@@ -246,9 +269,8 @@ export class AtprotoPlugin extends ServicePlugin<
     );
   }
 
-  protected override async onReady(
-    context: ServicePluginContext,
-  ): Promise<void> {
+  /** Once the brain is ready, as the class's onReady ran. */
+  async ready(context: AtprotoContext): Promise<void> {
     if (!this.config.enabled || !this.fullBootObserved) return;
 
     // Scheduled, not awaited: readyPlugins() is on the boot path, and an
@@ -303,31 +325,26 @@ export class AtprotoPlugin extends ServicePlugin<
                   60 *
                   1000,
             ).toISOString();
-            await context.messaging.send({
-              type: ATPROTO_BRAIN_CARD_UNAVAILABLE,
-              payload: {
+            await context.messaging.broadcast(
+              atprotoBrainCardUnavailableChannel,
+              {
                 repoDid,
                 observedAt,
                 staleAfter,
                 reason: "deleted",
               },
-              broadcast: true,
-            });
+            );
           },
           publishHeartbeat: async (): Promise<void> => {
             if (!this.hasPublishingCredentials()) return;
             await this.publishBrainCard(context);
           },
           reportGap: async (payload): Promise<void> => {
-            await context.messaging.send({
-              type: ATPROTO_JETSTREAM_GAP,
-              payload: {
-                ...payload,
-                observedAt: new Date(
-                  this.deps.now?.() ?? Date.now(),
-                ).toISOString(),
-              },
-              broadcast: true,
+            await context.messaging.broadcast(atprotoJetstreamGapChannel, {
+              ...payload,
+              observedAt: new Date(
+                this.deps.now?.() ?? Date.now(),
+              ).toISOString(),
             });
           },
         },
@@ -341,18 +358,15 @@ export class AtprotoPlugin extends ServicePlugin<
     }
   }
 
-  protected override async onShutdown(): Promise<void> {
+  /** When the package shuts down, as the class's onShutdown ran. */
+  async shutdown(): Promise<void> {
     await this.jetstreamConsumer?.stop();
     this.jetstreamConsumer = undefined;
     await this.publishingTasks.settle();
   }
 
-  override getWebRoutes(): WebRouteDefinition[] {
-    return buildAtprotoWebRoutes(this.config);
-  }
-
   async publishBrainCard(
-    context: ServicePluginContext,
+    context: AtprotoContext,
     options: PublishBrainCardOptions = {},
   ): Promise<PublishBrainCardResult> {
     const configuredRepo = this.config.repoDid;
@@ -404,29 +418,31 @@ export class AtprotoPlugin extends ServicePlugin<
   }
 
   async publishEntity(
-    context: ServicePluginContext,
+    context: AtprotoContext,
     options: PublishEntityOptions,
   ): Promise<PublishEntityResult> {
-    const projection = this.projectionRegistry.get(options.entityType);
+    const projection = this.records
+      .projections(context)
+      .get(options.entityType);
     if (!projection) {
       throw new Error(
         `No AT Protocol projection registered for ${options.entityType}`,
       );
     }
 
-    return this.publishProjectedEntity(context, options, projection);
+    return this.records.publishProjectedEntity(context, options, projection);
   }
 
   async publishPost(
-    context: ServicePluginContext,
+    context: AtprotoContext,
     options: PublishPostOptions,
   ): Promise<PublishPostResult> {
-    const projection = this.projectionRegistry.get("post");
+    const projection = this.records.projections(context).get("post");
     if (!projection) {
       throw new Error("No AT Protocol projection registered for post");
     }
 
-    return this.publishProjectedEntity(
+    return this.records.publishProjectedEntity(
       context,
       { entityType: "post", ...options },
       projection,
@@ -434,132 +450,10 @@ export class AtprotoPlugin extends ServicePlugin<
   }
 
   async discoverBrainCards(
-    context: ServicePluginContext,
+    context: AtprotoContext,
     options: DiscoverBrainCardsOptions,
   ): Promise<DiscoverBrainCardsResult> {
-    const repos = [...new Set(options.repos.map((repo) => repo.trim()))].filter(
-      (repo) => repo.length > 0,
-    );
-    if (repos.length === 0) {
-      throw new Error(
-        "AT Protocol discovery requires at least one repo DID or handle",
-      );
-    }
-    if (repos.length > MAX_DISCOVERY_REPOS) {
-      throw new Error(
-        `AT Protocol discovery accepts at most ${MAX_DISCOVERY_REPOS} repos per batch`,
-      );
-    }
-
-    const seenRecords = new Set<string>();
-    const results: DiscoverBrainCardResult[] = [];
-    for (const repo of repos) {
-      try {
-        const resolved = await this.identity.resolveRepoPdsEndpoint(repo);
-        await assertSafePublicHttpsUrl(
-          resolved.pdsEndpoint,
-          this.deps.resolveHostname,
-        );
-        const client = this.identity.createPublicPdsClient(
-          resolved.pdsEndpoint,
-        );
-        if (!client.getRecord) {
-          throw new DiscoveryRejectionError(
-            "AT Protocol PDS client does not support record reads",
-          );
-        }
-        const record = await client.getRecord({
-          repo: resolved.repoDid,
-          collection: BRAIN_CARD_COLLECTION,
-          rkey: BRAIN_CARD_RKEY,
-        });
-        const returnedRepo = parseAtUriRepo(record.uri);
-        if (returnedRepo !== resolved.repoDid) {
-          throw new DiscoveryRejectionError(
-            `Returned AT URI repo does not match candidate ${resolved.repoDid}`,
-          );
-        }
-        if (
-          record.uri !==
-          `at://${resolved.repoDid}/${BRAIN_CARD_COLLECTION}/${BRAIN_CARD_RKEY}`
-        ) {
-          throw new DiscoveryRejectionError(
-            "Returned AT URI is not the canonical brain-card record",
-          );
-        }
-
-        try {
-          validateAtprotoRecord(brainCardLexicon, record.value);
-        } catch (error) {
-          throw new DiscoveryRejectionError(getErrorMessage(error));
-        }
-        const validatedCard = atprotoBrainCardDiscoveredPayloadSchema.parse({
-          repoDid: resolved.repoDid,
-          uri: record.uri,
-          cid: record.cid,
-          record: record.value,
-        }).record;
-        await this.identity.verifyBrainCardIdentity(
-          resolved.repoDid,
-          validatedCard,
-        );
-        const created = await this.applyDiscoveryAdmission(
-          context,
-          resolved.repoDid,
-          validatedCard,
-          options.allowNewCandidates ?? true,
-        );
-
-        const recordKey = `${resolved.repoDid}:${record.uri}:${record.cid}`;
-        if (seenRecords.has(recordKey)) {
-          results.push({
-            repo,
-            status: "skipped",
-            repoDid: resolved.repoDid,
-            uri: record.uri,
-            cid: record.cid,
-            retryable: false,
-            error: "Duplicate brain card in discovery batch",
-          });
-          continue;
-        }
-        seenRecords.add(recordKey);
-        await context.messaging.send({
-          type: ATPROTO_BRAIN_CARD_DISCOVERED,
-          payload: {
-            repoDid: resolved.repoDid,
-            uri: record.uri,
-            cid: record.cid,
-            record: validatedCard,
-          },
-          broadcast: true,
-        });
-        results.push({
-          repo,
-          status: "discovered",
-          repoDid: resolved.repoDid,
-          uri: record.uri,
-          cid: record.cid,
-          created,
-        });
-      } catch (error) {
-        results.push({
-          repo,
-          status: "skipped",
-          retryable:
-            !(error instanceof DiscoveryRejectionError) &&
-            !(error instanceof UnsafePublicResourceError),
-          error: getErrorMessage(error),
-        });
-      }
-    }
-
-    return {
-      discovered: results.filter((result) => result.status === "discovered")
-        .length,
-      skipped: results.filter((result) => result.status === "skipped").length,
-      results,
-    };
+    return this.discovery.discoverBrainCards(context, options);
   }
 
   async validatePdsCredentials(): Promise<boolean> {
@@ -577,126 +471,8 @@ export class AtprotoPlugin extends ServicePlugin<
     }
   }
 
-  /**
-   * The entity's page on this brain's site: the site's route for its type at
-   * the public domain, when the site gives the type a page at all.
-   */
-  private pageUrlOf(
-    context: ServicePluginContext,
-    entity: BaseEntity,
-  ): string | undefined {
-    const routes = new EntityUrlGenerator(context.entityDisplay);
-    if (!context.siteUrl || !routes.hasRoute(entity.entityType)) {
-      return undefined;
-    }
-    const slug = entity.metadata["slug"];
-    return new URL(
-      routes.generateUrl(
-        entity.entityType,
-        typeof slug === "string" && slug ? slug : entity.id,
-      ),
-      context.siteUrl,
-    ).href;
-  }
-
-  private async publishProjectedEntity<TRecord extends Record<string, unknown>>(
-    context: ServicePluginContext,
-    options: PublishEntityOptions,
-    projection: AtprotoProjection<TRecord>,
-  ): Promise<PublishEntityResult<TRecord>> {
-    const entity = await this.findPublishEntity(context, options);
-    const identifier = options.entityId ?? options.slug;
-    if (!identifier) {
-      throw new Error(
-        `${options.entityType} publish requires entityId or slug`,
-      );
-    }
-    if (!entity) {
-      throw new Error(`${options.entityType} not found: ${identifier}`);
-    }
-    if (entity.visibility !== "public") {
-      throw new Error(
-        `Cannot publish non-public ${options.entityType}: ${identifier}`,
-      );
-    }
-    if (!isProjectionPublishable(projection, entity)) {
-      throw new Error(
-        `Cannot publish non-publishable ${options.entityType}: ${identifier}`,
-      );
-    }
-
-    const repo = this.config.repoDid;
-    const pageUrl = this.pageUrlOf(context, entity);
-
-    if (options.dryRun) {
-      const record = await projection.buildRecord({
-        entity,
-        context,
-        config: this.config,
-        ...(options.topics && { topics: options.topics }),
-        ...(pageUrl && { pageUrl }),
-        dryRun: true,
-      });
-      validateAtprotoRecord(projection.lexicon, record);
-      return {
-        record,
-        dryRun: true,
-        ...(repo && { repo }),
-      };
-    }
-
-    const appPassword = this.resolveAppPassword();
-    if (!this.config.identifier || !appPassword) {
-      throw new Error(
-        "AT Protocol publishing requires identifier and app password configuration",
-      );
-    }
-
-    const client = this.createPdsClient(appPassword);
-    const session = await client.createSession();
-    const targetRepo = repo ?? session.did;
-    const record = await projection.buildRecord({
-      entity,
-      context,
-      config: this.config,
-      client,
-      ...(options.topics && { topics: options.topics }),
-      ...(pageUrl && { pageUrl }),
-    });
-    validateAtprotoRecord(projection.lexicon, record);
-    if (!client.putRecord) {
-      throw new Error("AT Protocol PDS client does not support record upserts");
-    }
-    // Upsert under a stable key derived from the source entity so republishing
-    // the same entity updates its record in place instead of creating a duplicate.
-    const result = await client.putRecord({
-      repo: targetRepo,
-      collection: projection.collection,
-      rkey: deriveAtprotoRecordKey(entity.id),
-      ...(projection.validate !== undefined && {
-        validate: projection.validate,
-      }),
-      record,
-    });
-    await projection.onPublished?.({
-      entity,
-      context,
-      record,
-      uri: result.uri,
-      cid: result.cid,
-    });
-
-    return {
-      record,
-      repo: targetRepo,
-      uri: result.uri,
-      cid: result.cid,
-      dryRun: false,
-    };
-  }
-
   private async publishCanonicalLexiconSchemas(
-    context: ServicePluginContext,
+    context: AtprotoContext,
   ): Promise<void> {
     await this.publishingTasks.runTrigger(
       context,
@@ -749,115 +525,17 @@ export class AtprotoPlugin extends ServicePlugin<
     );
   }
 
-  private async reconcileProjectedEntity(
-    context: ServicePluginContext,
-    payload: EntityTriggerPayload,
-  ): Promise<void> {
-    const projection = this.projectionRegistry.get(payload.entityType);
-    if (!projection || !this.hasPublishingCredentials()) return;
-
-    let entity: BaseEntity | null;
-    try {
-      entity = await context.entityService.getEntity({
-        entityType: payload.entityType,
-        id: payload.entityId,
-      });
-    } catch (error) {
-      await this.publishingTasks.reportFailure(
-        context,
-        {
-          operation: "upsert-record",
-          entityType: payload.entityType,
-          entityId: payload.entityId,
-          collection: projection.collection,
-        },
-        error,
-      );
-      return;
-    }
-
-    if (
-      entity?.visibility === "public" &&
-      isProjectionPublishable(projection, entity)
-    ) {
-      await this.publishingTasks.runTrigger(
-        context,
-        {
-          operation: "upsert-record",
-          entityType: payload.entityType,
-          entityId: payload.entityId,
-          collection: projection.collection,
-        },
-        () =>
-          this.publishEntity(context, {
-            entityType: payload.entityType,
-            entityId: payload.entityId,
-          }),
-      );
-      return;
-    }
-
-    await this.publishingTasks.runTrigger(
-      context,
-      {
-        operation: "delete-record",
-        entityType: payload.entityType,
-        entityId: payload.entityId,
-        collection: projection.collection,
-      },
-      () => this.deleteProjectedRecord(projection, payload.entityId),
-    );
-  }
-
-  private async deleteProjectedEntityFromTrigger(
-    context: ServicePluginContext,
-    payload: EntityTriggerPayload,
-  ): Promise<void> {
-    const projection = this.projectionRegistry.get(payload.entityType);
-    if (
-      !projection ||
-      !this.hasPublishingCredentials() ||
-      (payload.entity && payload.entity.visibility !== "public")
-    ) {
-      return;
-    }
-
-    await this.publishingTasks.runTrigger(
-      context,
-      {
-        operation: "delete-record",
-        entityType: payload.entityType,
-        entityId: payload.entityId,
-        collection: projection.collection,
-      },
-      () => this.deleteProjectedRecord(projection, payload.entityId),
-    );
-  }
-
-  private async deleteProjectedRecord(
-    projection: AtprotoProjection,
-    entityId: string,
-  ): Promise<void> {
+  /** Sign in to the PDS, for the repo the brain's records are written to. */
+  private async openRepo(): Promise<RepoSession> {
     const appPassword = this.resolveAppPassword();
     if (!this.config.identifier || !appPassword) {
       throw new Error(
         "AT Protocol publishing requires identifier and app password configuration",
       );
     }
-
     const client = this.createPdsClient(appPassword);
     const session = await client.createSession();
-    const targetRepo = this.config.repoDid ?? session.did;
-    if (!client.deleteRecord) {
-      throw new Error(
-        "AT Protocol PDS client does not support record deletion",
-      );
-    }
-    await client.deleteRecord({
-      repo: targetRepo,
-      collection: projection.collection,
-      rkey: deriveAtprotoRecordKey(entityId),
-    });
+    return { client, repo: this.config.repoDid ?? session.did };
   }
 
   private hasPublishingCredentials(): boolean {
@@ -866,138 +544,6 @@ export class AtprotoPlugin extends ServicePlugin<
       this.config.identifier &&
       this.resolveAppPassword(),
     );
-  }
-
-  // Full scope: the publish gate names why a non-public entity is refused;
-  // an unscoped read sees public entities only and reports it as missing.
-  private async findPublishEntity(
-    context: ServicePluginContext,
-    options: PublishEntityOptions,
-  ): Promise<BaseEntity | null> {
-    if (options.entityId) {
-      return context.entityService.getEntity({
-        entityType: options.entityType,
-        id: options.entityId,
-        visibilityScope: "restricted",
-      });
-    }
-
-    if (options.slug) {
-      return (
-        (
-          await context.entityService.listEntities({
-            entityType: options.entityType,
-            options: {
-              filter: {
-                metadata: { slug: options.slug },
-                visibilityScope: "restricted",
-              },
-            },
-          })
-        )[0] ?? null
-      );
-    }
-
-    return null;
-  }
-
-  private async applyDiscoveryAdmission(
-    context: ServicePluginContext,
-    repoDid: string,
-    record: AtprotoBrainCardRecord,
-    allowNewCandidate: boolean,
-  ): Promise<boolean> {
-    if (!record.siteUrl) {
-      throw new DiscoveryRejectionError(
-        "Brain card does not advertise a callable web channel",
-      );
-    }
-    const domain = new URL(record.siteUrl).hostname.toLowerCase();
-    const deniedDomain = this.config.jetstream.denyDomains
-      .map((entry) => entry.toLowerCase())
-      .find((entry) => domain === entry || domain.endsWith(`.${entry}`));
-    if (deniedDomain) {
-      throw new DiscoveryRejectionError(
-        `Brain card matched denied domain ${deniedDomain}`,
-      );
-    }
-
-    const skillKeywords = this.config.jetstream.skillKeywords.map((entry) =>
-      entry.toLowerCase(),
-    );
-    if (skillKeywords.length > 0) {
-      const searchable = record.skills
-        .flatMap((skill) => [
-          skill.name,
-          skill.description,
-          ...(skill.tags ?? []),
-        ])
-        .join("\n")
-        .toLowerCase();
-      if (!skillKeywords.some((keyword) => searchable.includes(keyword))) {
-        throw new DiscoveryRejectionError(
-          "Brain card did not match configured skill keywords",
-        );
-      }
-    }
-
-    const agents = await context.entityService.listEntities({
-      entityType: "agent",
-      options: { filter: { visibilityScope: "restricted" } },
-    });
-    const existingByDomain = agents.find((agent) => agent.id === domain);
-    const existingByRepo = agents.find(
-      (agent) => agent.metadata["repoDid"] === repoDid,
-    );
-    const existingDomainRepo = existingByDomain?.metadata["repoDid"];
-    const existingDomainBrain = existingByDomain?.metadata["brainDid"];
-    const hasDomainRepoCollision =
-      typeof existingDomainRepo === "string" && existingDomainRepo !== repoDid;
-    const hasDomainBrainCollision =
-      existingDomainRepo === undefined &&
-      typeof existingDomainBrain === "string" &&
-      existingDomainBrain !== record.brain.did;
-    const hasRepoDomainCollision =
-      existingByRepo !== undefined && existingByRepo.id !== domain;
-    if (
-      hasDomainRepoCollision ||
-      hasDomainBrainCollision ||
-      hasRepoDomainCollision
-    ) {
-      const existingRepoDid =
-        typeof existingDomainRepo === "string" ? existingDomainRepo : undefined;
-      await context.messaging.send({
-        type: ATPROTO_BRAIN_CARD_CONFLICT,
-        payload: {
-          domain,
-          ...(existingRepoDid && { existingRepoDid }),
-          candidateRepoDid: repoDid,
-          observedAt: new Date().toISOString(),
-          reason: "ATProto agent identity collision",
-        },
-        broadcast: true,
-      });
-      throw new DiscoveryRejectionError(
-        `ATProto agent identity collision for ${domain}`,
-      );
-    }
-
-    const existing = existingByDomain ?? existingByRepo;
-    if (existing) return false;
-    if (!allowNewCandidate) {
-      throw new DiscoveryRejectionError(
-        "Jetstream new-agent creation rate cap reached",
-      );
-    }
-    const pendingCount = agents.filter(
-      (agent) => agent.metadata["status"] === "discovered",
-    ).length;
-    if (pendingCount >= this.config.jetstream.pendingCandidateCeiling) {
-      throw new DiscoveryRejectionError(
-        "Jetstream pending-candidate ceiling reached",
-      );
-    }
-    return true;
   }
 
   private createPdsClient(appPassword: string): AtprotoPdsClientLike {
@@ -1019,30 +565,4 @@ export class AtprotoPlugin extends ServicePlugin<
   private resolveAppPassword(): string | undefined {
     return this.config.appPassword;
   }
-}
-
-// AT Protocol record keys allow [A-Za-z0-9._~:-] up to 512 chars. Entity ids are
-// already within that set, but sanitize defensively so any entity type is safe.
-function deriveAtprotoRecordKey(entityId: string): string {
-  const sanitized = entityId.replace(/[^A-Za-z0-9._~:-]/g, "_").slice(0, 512);
-  return sanitized.length > 0 ? sanitized : "self";
-}
-
-function isProjectionPublishable(
-  projection: Pick<AtprotoProjection, "isPublishable">,
-  entity: BaseEntity,
-): boolean {
-  return projection.isPublishable?.(entity) ?? true;
-}
-
-function parseAtUriRepo(uri: string): string | undefined {
-  const match = /^at:\/\/([^/]+)/.exec(uri);
-  return match?.[1];
-}
-
-export function atprotoPlugin(
-  config?: AtprotoConfigInput,
-  deps?: AtprotoPluginDeps,
-): AtprotoPlugin {
-  return new AtprotoPlugin(config, deps);
 }

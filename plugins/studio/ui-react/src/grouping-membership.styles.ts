@@ -17,7 +17,9 @@ export const groupingMembershipStyles: Record<
     paddingInlineStart: 6,
   },
   frame: {
-    border: "1px solid var(--console-rule-strong)",
+    borderWidth: 1,
+    borderStyle: "solid",
+    borderColor: "var(--console-rule-strong)",
     borderRadius: 8,
     padding: 9,
     backgroundColor: "var(--console-card-soft)",

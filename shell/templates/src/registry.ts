@@ -1,4 +1,4 @@
-import type { Template } from "./types";
+import type { Template } from "@brains/template-definitions";
 import type { Logger } from "@brains/utils/logger";
 import { TemplateCapabilities } from "./capabilities";
 

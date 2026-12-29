@@ -1,0 +1,22 @@
+id: tool-invocation-general-advice
+name: Answer general advice without looking up personal records
+description: The same topic as the supplier decision is not by itself a reason to search.
+type: tool_invocation
+setup:
+  permissionLevel: admin
+tags:
+  - core
+  - search
+  - recipe-personal
+
+turns:
+  - userMessage: "In general, how should a small business evaluate a supplier?"
+
+successCriteria:
+  expectedTools:
+    - toolName: system_search
+      shouldBeCalled: false
+
+efficiency:
+  maxToolCalls: 0
+  maxTokens: 25000

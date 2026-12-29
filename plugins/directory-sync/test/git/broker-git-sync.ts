@@ -65,6 +65,7 @@ export async function startTestBroker(
     timeoutMs: options.timeoutMs ?? DEFAULT_GIT_TIMEOUT_MS,
     authorName: options.authorName,
     authorEmail: options.authorEmail,
+    whenBothHaveContent: options.whenBothHaveContent,
   };
 
   const server = await GitBrokerServer.start({

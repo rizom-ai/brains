@@ -1,5 +1,6 @@
 /** @jsxImportSource react */
-import type { InteractionInfo } from "@brains/plugins";
+import type { InteractionInfo } from "@brains/sdk/internal/service-runtime";
+import { endpointsWithoutInteraction } from "./doors";
 import {
   displayLinkLabel,
   formatLabel,
@@ -8,16 +9,19 @@ import {
 import type { JSX } from "react";
 import {
   OperatorSection,
-  OperatorPanel,
-  OperatorPanelGrid,
-  OperatorPanelParagraph,
   OperatorPanelStatus,
   OperatorPanelEmpty,
   OperatorPanelList,
   OperatorPanelListItem,
   OperatorStats,
 } from "@brains/operator-view-react";
-import { findSkills } from "./public-card-data";
+import {
+  findSkills,
+  findTopWishes,
+  READINESS_TONES,
+  readinessState,
+  type ReadinessState,
+} from "./public-card-data";
 import type { DashboardRenderInput } from "./types";
 
 const INTERACTION_KIND_LABELS: Record<InteractionInfo["kind"], string> = {
@@ -39,28 +43,37 @@ function identitySource(input: DashboardRenderInput): string {
   return "brain";
 }
 
-function IdentityCard({ input }: { input: DashboardRenderInput }): JSX.Element {
-  const identityStatement = input.character.role || "A shared digital brain";
+const ALIVE_LABELS: Record<ReadinessState, string> = {
+  ready: "alive",
+  degraded: "degraded",
+  "not ready": "not ready",
+  unknown: "status unknown",
+};
+
+function Identity({ input }: { input: DashboardRenderInput }): JSX.Element {
+  const alive = readinessState(input.readiness);
+  const introduction = input.artwork?.introduction ?? input.profile.description;
   return (
-    <OperatorPanel
-      className="card public-identity-card"
-      heading="What is this"
-      source={identitySource(input)}
-    >
-      <OperatorPanelParagraph lead={input.title}>
-        {" is a brain. "}
-        {identityStatement}.
-        {input.character.purpose ? ` ${input.character.purpose}` : ""}
-      </OperatorPanelParagraph>
-      <OperatorPanelParagraph>
-        It is grown from what {input.profile.name || "its owner"} has chosen to
-        share, and belongs to them. Ask it anything it holds; answers stay in
-        public scope. Private memory and operator activity stay behind Studio.
-      </OperatorPanelParagraph>
-      <OperatorPanelStatus tone="good">
-        alive · public scope only
-      </OperatorPanelStatus>
-    </OperatorPanel>
+    <div className="brain-about">
+      <h3>{identitySource(input)}</h3>
+      {input.character.role && <strong>{input.character.role}</strong>}
+      {introduction && <p>{introduction}</p>}
+      {input.character.purpose && <p>{input.character.purpose}</p>}
+      <p>
+        {input.title === input.profile.name
+          ? `This is ${input.title}’s public brain.`
+          : `${input.title} belongs to ${input.profile.name || "its owner"}.`}{" "}
+        Only what the owner shares publicly appears here.
+      </p>
+      <a
+        href="#system"
+        aria-label={`${ALIVE_LABELS[alive]} · public only — System status`}
+      >
+        <OperatorPanelStatus tone={READINESS_TONES[alive]}>
+          {ALIVE_LABELS[alive]} · public only
+        </OperatorPanelStatus>
+      </a>
+    </div>
   );
 }
 
@@ -131,16 +144,20 @@ function profileDoors(input: DashboardRenderInput): ProfileDoor[] {
   });
 }
 
-function ContactCard({ input }: { input: DashboardRenderInput }): JSX.Element {
+function Contacts({ input }: { input: DashboardRenderInput }): JSX.Element {
+  // A door that is switched off or not open yet is no way to connect.
   const shownInteractions = input.appInfo.interactions
-    .filter((interaction) => interaction.id !== "dashboard")
+    .filter(
+      (interaction) =>
+        interaction.id !== "dashboard" && interaction.status === "available",
+    )
     .slice(0, 5);
   const seenHrefs = new Set(
     shownInteractions.map((interaction) =>
       resolveUrl(interaction.href, input.baseUrl),
     ),
   );
-  const shownEndpoints = input.appInfo.endpoints
+  const shownEndpoints = endpointsWithoutInteraction(input.appInfo)
     .filter((endpoint) => endpoint.pluginId !== "dashboard")
     .filter((endpoint) => {
       const href = resolveUrl(endpoint.url, input.baseUrl);
@@ -159,16 +176,12 @@ function ContactCard({ input }: { input: DashboardRenderInput }): JSX.Element {
     Math.max(0, 5 - shownInteractions.length - shownEndpoints.length),
   );
   return (
-    <OperatorPanel
-      className="card public-contact-card"
-      heading="Ways to connect"
-    >
+    <div className="public-contact-card">
+      <h3>Ways to connect</h3>
       {shownInteractions.length === 0 &&
       shownEndpoints.length === 0 &&
       publicProfileDoors.length === 0 ? (
-        <OperatorPanelEmpty>
-          No public interaction doors are advertised yet.
-        </OperatorPanelEmpty>
+        <OperatorPanelEmpty>No ways to connect yet.</OperatorPanelEmpty>
       ) : (
         <OperatorPanelList>
           {shownInteractions.map((interaction) => (
@@ -211,7 +224,7 @@ function ContactCard({ input }: { input: DashboardRenderInput }): JSX.Element {
           ))}
         </OperatorPanelList>
       )}
-    </OperatorPanel>
+    </div>
   );
 }
 
@@ -220,7 +233,33 @@ function holdingLabel(entityType: string, count: number): string {
   return count === 1 || label.endsWith("s") ? label : `${label}s`;
 }
 
-function HoldingsCard({ input }: { input: DashboardRenderInput }): JSX.Element {
+/** Four cells at most: past four types, the last adds up the rest. */
+function holdingItems(
+  counts: readonly { entityType: string; count: number }[],
+): { label: string; value: number }[] {
+  const named = counts.length > 4 ? counts.slice(0, 3) : counts;
+  const rest = counts.slice(named.length);
+  return [
+    ...named.map((entry) => ({
+      label: holdingLabel(entry.entityType, entry.count),
+      value: entry.count,
+    })),
+    ...(rest.length > 0
+      ? [
+          {
+            label: `${rest.length} more types`,
+            value: rest.reduce((sum, entry) => sum + entry.count, 0),
+          },
+        ]
+      : []),
+  ];
+}
+
+export function Holdings({
+  input,
+}: {
+  input: DashboardRenderInput;
+}): JSX.Element {
   const counts = [...input.appInfo.entityCounts]
     .filter((entry) => entry.count > 0)
     .sort(
@@ -229,55 +268,68 @@ function HoldingsCard({ input }: { input: DashboardRenderInput }): JSX.Element {
         left.entityType.localeCompare(right.entityType),
     );
   return (
-    <OperatorPanel
-      className="card public-holdings-card"
-      heading="What I hold"
-      source="public scope"
-    >
+    <div className="brain-holdings">
+      <h3>What I hold</h3>
       {counts.length === 0 ? (
-        <OperatorPanelEmpty>No public entities yet.</OperatorPanelEmpty>
+        <OperatorPanelEmpty>Nothing public yet.</OperatorPanelEmpty>
       ) : (
         <OperatorStats
           density="compact"
           presentation="ledger"
-          items={counts.slice(0, 4).map((entry) => ({
-            label: holdingLabel(entry.entityType, entry.count),
-            value: entry.count,
-          }))}
+          items={holdingItems(counts)}
         />
       )}
-    </OperatorPanel>
+    </div>
   );
 }
 
-function SkillsCard({ input }: { input: DashboardRenderInput }): JSX.Element {
+function Skills({
+  input,
+}: {
+  input: DashboardRenderInput;
+}): JSX.Element | null {
   const skills = findSkills(input.widgets);
+  if (!skills.length) return null;
   return (
-    <OperatorPanel
-      className="card public-skills-card"
-      heading="Skills"
-      source="the moss marks on the map"
-    >
-      {skills.length === 0 ? (
-        <OperatorPanelEmpty>
-          No public skills advertised yet.
-        </OperatorPanelEmpty>
-      ) : (
-        <OperatorPanelList>
-          {skills.slice(0, 3).map((skill) => (
-            <OperatorPanelListItem
-              key={skill.id}
-              label={skill.title}
-              description={
-                skill.description === "" ? undefined : skill.description
-              }
-              badge="Skill"
-              tone="good"
-            />
-          ))}
-        </OperatorPanelList>
-      )}
-    </OperatorPanel>
+    <div className="public-skills-card">
+      <h3>Skills</h3>
+      <OperatorPanelList>
+        {skills.slice(0, 3).map((skill) => (
+          <OperatorPanelListItem
+            key={skill.id}
+            label={skill.title}
+            description={
+              skill.description === "" ? undefined : skill.description
+            }
+            badge="Skill"
+            tone="good"
+          />
+        ))}
+      </OperatorPanelList>
+    </div>
+  );
+}
+
+function TopWishes({
+  input,
+}: {
+  input: DashboardRenderInput;
+}): JSX.Element | null {
+  const wishes = findTopWishes(input.widgets);
+  if (!wishes.length) return null;
+  return (
+    <div className="public-wishes-card">
+      <h3>Top Wishes</h3>
+      <OperatorPanelList>
+        {wishes.map(({ id, title, count = 0 }) => (
+          <OperatorPanelListItem
+            key={id}
+            label={title}
+            badge={`${count} ${count === 1 ? "request" : "requests"}`}
+          />
+        ))}
+      </OperatorPanelList>
+    </div>
   );
 }
 
@@ -287,20 +339,16 @@ export function OverviewPanel({
   input: DashboardRenderInput;
 }): JSX.Element {
   return (
-    <OperatorSection
-      id="overview"
-      className="dashboard-tab-panel is-active"
-      data-dashboard-tab-panel
-      data-ui-panel="overview"
-      role="tabpanel"
-      aria-labelledby="dashboard-tab-overview"
-    >
-      <OperatorPanelGrid className="public-card-grid">
-        <IdentityCard input={input} />
-        <ContactCard input={input} />
-        <HoldingsCard input={input} />
-        <SkillsCard input={input} />
-      </OperatorPanelGrid>
+    <OperatorSection id="connect" aria-labelledby="connect-heading">
+      <h2 className="brain-heading" id="connect-heading">
+        About &amp; connect
+      </h2>
+      <div className="brain-directory">
+        <Identity input={input} />
+        <Contacts input={input} />
+        <Skills input={input} />
+        <TopWishes input={input} />
+      </div>
     </OperatorSection>
   );
 }

@@ -1,35 +1,58 @@
 {
   "name": "@brains/contracts",
   "license": "Apache-2.0",
-  "version": "0.2.0-alpha.568",
+  "version": "0.2.0-alpha.1281",
   "dependencies": {
+    "@brains/assets": "workspace:*",
     "@brains/utils": "workspace:*"
   },
   "devDependencies": {
-    "@brains/eslint-config": "workspace:*",
+    "@brains/test-utils": "workspace:*",
     "@brains/typescript-config": "workspace:*",
     "@rizom/site": "workspace:*",
     "@types/node": "^24.13.3",
-    "typescript": "^7.0.2"
+    "typescript": "^7.1.2"
   },
   "exports": {
     ".": {
       "types": "./src/index.ts",
       "default": "./src/index.ts"
     },
+    "./dashboard-appearance": {
+      "types": "./src/dashboard-appearance.ts",
+      "default": "./src/dashboard-appearance.ts"
+    },
+    "./owner-capability": {
+      "types": "./src/owner-capability.ts",
+      "default": "./src/owner-capability.ts"
+    },
+    "./owner-models": {
+      "types": "./src/owner-models.ts",
+      "default": "./src/owner-models.ts"
+    },
+    "./owner-connection": {
+      "types": "./src/owner-connection.ts",
+      "default": "./src/owner-connection.ts"
+    },
     "./chat": {
       "types": "./src/chat.ts",
       "default": "./src/chat.ts"
+    },
+    "./studio-entry-context": {
+      "types": "./src/studio-entry-context.ts",
+      "default": "./src/studio-entry-context.ts"
+    },
+    "./studio-page-context": {
+      "types": "./src/studio-page-context.ts",
+      "default": "./src/studio-page-context.ts"
     }
   },
   "main": "./src/index.ts",
   "private": true,
   "scripts": {
     "clean": "rm -rf dist",
-    "lint": "eslint . --max-warnings 0",
-    "lint:fix": "eslint . --max-warnings 0 --fix",
     "test": "bun test",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "bun check --no-script --declaration"
   },
   "type": "module"
 }

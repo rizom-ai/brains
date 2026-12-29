@@ -8,12 +8,22 @@ import {
   setSystemTime,
   spyOn,
 } from "bun:test";
+import { SdkError } from "@brains/contracts";
 import { JobQueueService } from "../src/job-queue-service";
-import type { JobHandler, JobQueueDbConfig } from "../src/types";
+import type {
+  JobHandler,
+  JobHandlerRegistrationMode,
+  JobQueueDbConfig,
+} from "../src/types";
 import type { JobOptions } from "../src/schema/types";
 import { createTestJobQueueDatabase } from "./helpers/test-job-queue-db";
-import { createSilentLogger, waitUntil } from "@brains/test-utils";
+import {
+  createMockLogger,
+  createSilentLogger,
+  waitUntil,
+} from "@brains/test-utils";
 import { createId } from "@brains/utils/id";
+import type { Logger } from "@brains/utils/logger";
 import type { ProgressReporter } from "@brains/utils/progress";
 import { z } from "@brains/utils/zod";
 import { OperationContext } from "@brains/operation-context";
@@ -159,7 +169,7 @@ describe("JobQueueService", () => {
     it("should prevent job enqueuing after handler is unregistered", async () => {
       service.registerHandler("shell:embedding", testHandler);
       service.unregisterHandler("shell:embedding");
-      expect(
+      await expect(
         service.enqueue({
           type: "shell:embedding",
           data: testEntity,
@@ -294,6 +304,33 @@ describe("JobQueueService", () => {
       });
     });
 
+    it("starts a detached job's own operation, though enqueued inside another", async () => {
+      const jobId = await operationContext.run(
+        {
+          rootJobId: "message-1",
+          causationId: "message-1",
+          projectionLineage: [],
+          derivationDepth: 0,
+        },
+        "message-1",
+        () =>
+          service.enqueue({
+            type: "shell:embedding",
+            data: testEntity,
+            options: enqueueOpts({ detached: true }),
+          }),
+      );
+
+      const job = await service.getStatus(jobId);
+      expect(job?.metadata.rootJobId).toBe(jobId);
+      expect(job?.metadata.provenance).toEqual({
+        rootJobId: jobId,
+        causationId: jobId,
+        projectionLineage: [],
+        derivationDepth: 0,
+      });
+    });
+
     it("starts a fresh projection lineage when the root changes", async () => {
       const parentProvenance = {
         rootJobId: "wave-1",
@@ -365,7 +402,7 @@ describe("JobQueueService", () => {
     });
     it("should throw error when enqueueing job with no registered handler", async () => {
       service = JobQueueService.createFresh(config, createSilentLogger());
-      expect(
+      await expect(
         service.enqueue({
           type: "shell:embedding",
           data: testEntity,
@@ -375,7 +412,7 @@ describe("JobQueueService", () => {
     });
     it("should throw error when enqueueing job with invalid data", async () => {
       testHandler.shouldValidationFail = true;
-      expect(
+      await expect(
         service.enqueue({
           type: "shell:embedding",
           data: testEntity,
@@ -442,14 +479,14 @@ describe("JobQueueService", () => {
       expect(job).toMatchObject({
         id: jobId,
         status: "processing",
-        workerSlotId: "worker-a",
+        workerSlotId: "worker-a#session-a",
         workerSessionId: "session-a",
       });
       expect(job?.attemptId).toBeString();
       expect(job?.leaseExpiresAt).toBeGreaterThan(Date.now());
     });
 
-    it("fences an old service attempt after startup supersedes its stable slot", async () => {
+    it("gives each worker session its own slot, so a later session supersedes no earlier one", async () => {
       const jobId = await service.enqueue({
         type: "shell:embedding",
         data: testEntity,
@@ -467,9 +504,47 @@ describe("JobQueueService", () => {
       const first = await service.dequeue(claim);
 
       await service.startWorkerSession("worker-a", "session-b");
+
+      expect(
+        await service.heartbeatWorkerSession("worker-a", "session-a"),
+      ).toBe(true);
+      expect(
+        await service.dequeue({ ...claim, workerSessionId: "session-b" }),
+      ).toBeNull();
+      expect(
+        await service.complete(jobId, { ok: true }, first?.attemptId ?? ""),
+      ).toBe(true);
+      expect(await service.endWorkerSession("worker-a", "session-a")).toBe(
+        true,
+      );
+      expect(await service.endWorkerSession("worker-a", "session-b")).toBe(
+        true,
+      );
+    });
+
+    it("fences an old service attempt after its lease expires and a newer session reclaims it", async () => {
+      const jobId = await service.enqueue({
+        type: "shell:embedding",
+        data: testEntity,
+        options: defaultEnqueueOptions,
+      });
+      const claim = {
+        workerSlotId: "worker-a",
+        workerSessionId: "session-a",
+        leaseDurationMs: 1,
+      };
+      await service.startWorkerSession(
+        claim.workerSlotId,
+        claim.workerSessionId,
+      );
+      const first = await service.dequeue(claim);
+      await Bun.sleep(5);
+
+      await service.startWorkerSession("worker-a", "session-b");
       const second = await service.dequeue({
         ...claim,
         workerSessionId: "session-b",
+        leaseDurationMs: 60_000,
       });
 
       expect(second?.id).toBe(jobId);
@@ -503,13 +578,14 @@ describe("JobQueueService", () => {
       const claim = {
         workerSlotId: "worker-a",
         workerSessionId: "session-a",
-        leaseDurationMs: 60_000,
+        leaseDurationMs: 1,
       };
       await service.startWorkerSession(
         claim.workerSlotId,
         claim.workerSessionId,
       );
       await service.dequeue(claim);
+      await Bun.sleep(5);
       await service.startWorkerSession("worker-a", "session-b");
       const reclaimed: string[] = [];
 
@@ -573,6 +649,109 @@ describe("JobQueueService", () => {
       });
 
       expect((await service.dequeue())?.id).toBe(otherId);
+    });
+
+    it("leaves a type with its own slots to those slots", async () => {
+      service.registerHandler(
+        "shell:slotted",
+        Object.assign(new TestJobHandler(), { slots: 3 }),
+        "shell",
+      );
+      const slottedId = await service.enqueue({
+        type: "shell:slotted",
+        data: testEntity,
+        options: defaultEnqueueOptions,
+      });
+
+      // The shared slots never take it; its own slots do.
+      expect(await service.dequeue()).toBeNull();
+      expect(
+        (await service.dequeue(undefined, { types: ["shell:slotted"] }))?.id,
+      ).toBe(slottedId);
+    });
+
+    it("claims only the types asked for", async () => {
+      const sharedId = await service.enqueue({
+        type: "shell:embedding",
+        data: testEntity,
+        options: defaultEnqueueOptions,
+      });
+
+      expect(
+        await service.dequeue(undefined, { types: ["shell:other"] }),
+      ).toBeNull();
+      expect((await service.dequeue())?.id).toBe(sharedId);
+    });
+
+    it("names the types with slots of their own", () => {
+      service.registerHandler(
+        "shell:slotted",
+        Object.assign(new TestJobHandler(), { slots: 3 }),
+        "shell",
+      );
+
+      expect(service.getSlottedTypes()).toEqual([
+        { type: "shell:slotted", slots: 3 },
+      ]);
+    });
+
+    it("names configured slots no job type has, where the jobs run", () => {
+      const slots = { "shell:slotted": 2, "shell:sloted": 5, retired: 3 };
+      const warningsOf = (
+        registrationMode: JobHandlerRegistrationMode,
+      ): string[] => {
+        const warnings: string[] = [];
+        const logger: Logger = {
+          ...createMockLogger(),
+          warn: (message) => {
+            warnings.push(message);
+          },
+          child: () => logger,
+        };
+        const configured = JobQueueService.createFresh(config, logger, {
+          slots,
+          handlerRegistrationMode: registrationMode,
+        });
+        configured.registerHandler(
+          "shell:slotted",
+          new TestJobHandler(),
+          "shell",
+        );
+        configured.finalizeHandlerRegistrations();
+        return warnings;
+      };
+
+      expect(warningsOf("execution-only")).toEqual([
+        'brain.yaml jobQueue.slots names "shell:sloted", which is not a job type of this brain; it is ignored. Did you mean "shell:slotted"?',
+        'brain.yaml jobQueue.slots names "retired", which is not a job type of this brain; it is ignored. Known: shell:slotted',
+      ]);
+      // The web process declares the same types; the worker has said it.
+      expect(warningsOf("validation-only")).toEqual([]);
+    });
+
+    it("gives a type the slots the brain configures, over its own", () => {
+      const configured = JobQueueService.createFresh(
+        config,
+        createSilentLogger(),
+        { slots: { "shell:slotted": 12, "shell:configured": 2 } },
+      );
+      configured.registerHandler(
+        "shell:slotted",
+        Object.assign(new TestJobHandler(), { slots: 3 }),
+        "shell",
+      );
+      configured.registerHandler(
+        "shell:configured",
+        new TestJobHandler(),
+        "shell",
+      );
+      configured.registerHandler("shell:shared", new TestJobHandler(), "shell");
+
+      expect(configured.getSlottedTypes()).toEqual([
+        { type: "shell:slotted", slots: 12 },
+        { type: "shell:configured", slots: 2 },
+      ]);
+      configured.close();
     });
 
     it("should dequeue next pending job", async () => {
@@ -763,6 +942,50 @@ describe("JobQueueService", () => {
       await service.fail(jobId, new Error("Test error"));
       const job = await service.getStatus(jobId);
       expect(job?.scheduledFor).toBeGreaterThan(originalTime);
+    });
+
+    it("records a failure's public form beside its diagnostic, and clears both on completion", async () => {
+      const coded = await service.enqueue({
+        type: "shell:embedding",
+        data: testEntity,
+        options: enqueueOpts({ maxRetries: 0 }),
+      });
+      await service.fail(
+        coded,
+        new SdkError("not_found", {
+          message: "No bookmark tide-1",
+          publicMessage: "Save the bookmark first",
+        }),
+      );
+      expect(await service.getStatus(coded)).toMatchObject({
+        status: "failed",
+        lastError: "No bookmark tide-1",
+        lastErrorPublic: {
+          code: "not_found",
+          message: "Save the bookmark first",
+        },
+      });
+
+      const plain = await service.enqueue({
+        type: "shell:embedding",
+        data: testEntity,
+        options: defaultEnqueueOptions,
+      });
+      await service.fail(plain, new Error("Socket closed"));
+      expect(await service.getStatus(plain)).toMatchObject({
+        status: "pending",
+        lastError: "Socket closed",
+        lastErrorPublic: {
+          code: "handler_failed",
+          message: "The operation failed",
+        },
+      });
+      await service.complete(plain, { success: true });
+      expect(await service.getStatus(plain)).toMatchObject({
+        status: "completed",
+        lastError: null,
+        lastErrorPublic: null,
+      });
     });
 
     it("does not allow an unfenced caller to overwrite a terminal job", async () => {
@@ -1140,7 +1363,7 @@ describe("JobQueueService", () => {
       });
       testHandler.shouldValidationFail = true;
 
-      void expect(
+      await expect(
         service.enqueue({
           type: "site-build",
           data: { invalid: true },
@@ -1384,7 +1607,7 @@ describe("JobQueueService", () => {
       expect(commitJobAdmission).toHaveBeenCalledTimes(1);
     });
     it("rolls back admission when insertion fails after reservation", async () => {
-      void expect(
+      await expect(
         service.enqueue({
           type: "site-build",
           data: {},
@@ -1408,7 +1631,7 @@ describe("JobQueueService", () => {
         throw new Error("projection budget exhausted");
       });
 
-      void expect(
+      await expect(
         service.enqueue({
           type: "site-build",
           data: {},
@@ -1564,7 +1787,7 @@ describe("JobQueueService", () => {
       await admissionEntered;
 
       service.close();
-      void expect(
+      await expect(
         service.enqueue({
           type: "site-build",
           data: {},
@@ -1735,6 +1958,10 @@ describe("JobQueueService", () => {
       const job1 = await service.getStatus(id1);
       expect(job1?.status).toBe("failed");
       expect(job1?.lastError).toContain("Replaced");
+      expect(job1?.lastErrorPublic).toEqual({
+        code: "cancelled",
+        message: "The operation was cancelled",
+      });
       const job2 = await service.getStatus(id2);
       expect(job2?.status).toBe("pending");
       const activeJobs = await service.getActiveJobs(["site-build"]);
@@ -1962,7 +2189,7 @@ describe("JobQueueService", () => {
       });
       controller.abort();
 
-      expect(idle).rejects.toThrow();
+      await expect(idle).rejects.toThrow();
     });
   });
 });

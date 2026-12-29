@@ -34,7 +34,7 @@ export const Header = ({
       <a
         href={primaryCta.href}
         {...externalLinkProps(primaryCta)}
-        className="font-body text-[13px] font-semibold text-theme border border-theme rounded-[8px] px-4 py-2 transition-colors hover:border-accent hover:text-accent md:px-6 md:py-2.5 md:text-[15px]"
+        className="font-body text-[13px] font-semibold text-theme border border-theme rounded-[8px] px-4 py-2 transition-colors hover:border-accent hover:text-accent-text md:px-6 md:py-2.5 md:text-[15px]"
       >
         {primaryCta.label}
       </a>

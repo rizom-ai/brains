@@ -4,7 +4,7 @@
 2. Run `bunx brains-ops age-key:bootstrap <repo> --push-to gh`.
 3. Fill in `pilot.yaml`.
    - keep your pinned `brainVersion`
-   - confirm shared selectors for `aiApiKey`, `gitSyncToken`, and `contentRepoAdminToken`
+   - confirm shared selectors for `openaiApiKey`, `gitSyncToken`, and `contentRepoAdminToken`
    - use different tokens for `contentRepoAdminToken` and `gitSyncToken`: admin creates/checks content repos; sync is used by runtime directory-sync
    - confirm `agePublicKey`
 4. Run `bunx brains-ops user:add <repo> <handle> --cohort <cohort>`.
@@ -15,7 +15,8 @@
 5. Edit the generated user file if the anchor profile needs richer metadata.
    - Set `setup.delivery: email` and `setup.email` so the user gets the passkey setup email — this is the default onboarding path.
    - For ATProto publishing, add `atproto.identifier` to the user file; put only `atprotoAppPassword` in the per-user secrets file.
-   - Ensure `SETUP_EMAIL_API_KEY` and `SETUP_EMAIL_FROM` exist as GitHub Secrets before deploying any email-setup user.
+   - For a Resend newsletter, put `resendApiKey` in the per-user secrets file and the provider config in the user file (see the operator playbook's Resend newsletter checklist).
+   - Ensure `MAIL_API_KEY` and `MAIL_FROM` exist as GitHub Secrets before deploying any email-setup user.
 6. Run `bunx brains-ops render <repo>`.
 7. Run `bunx brains-ops ssh-key:bootstrap <repo> --push-to gh`.
 8. Run `bunx brains-ops cert:bootstrap <repo> --push-to gh`.

@@ -1,9 +1,14 @@
 import { describe, expect, it, mock } from "bun:test";
-import { createExternalActorId } from "@brains/contracts";
+import { createExternalActorId, type AgentResponse } from "@brains/contracts";
+import { MCPService } from "@brains/mcp-service";
+import { Client } from "@modelcontextprotocol/client";
+import { InMemoryTransport } from "@modelcontextprotocol/server";
+import { createMcpPlugin } from "./mcp-plugin";
 import { z } from "@brains/utils/zod";
 import {
   createInterfacePluginContext,
   createMockShell,
+  createPluginHarness,
   type MockShellOptions,
 } from "@brains/plugins/test";
 import { createSilentLogger } from "@brains/test-utils";
@@ -43,7 +48,12 @@ function createAgentService(conversationIds?: string[]): AgentService {
 
 describe("MCP tools", () => {
   it("creates a chat command tool", () => {
-    const tools = createMCPTools("mcp", () => undefined);
+    const tools = createMCPTools(
+      createInterfacePluginContext(
+        createMockShell({ logger: createSilentLogger("mcp-tools-test") }),
+        "mcp",
+      ),
+    );
 
     expect(tools.map((tool) => tool.name)).toEqual(["chat", "confirm"]);
     expect(tools[0]?.visibility).toBe("public");
@@ -63,7 +73,7 @@ describe("MCP tools", () => {
       agentService,
     });
     const context = createInterfacePluginContext(shell, "mcp");
-    const [chatTool] = createMCPTools("mcp", () => context);
+    const [chatTool] = createMCPTools(context);
 
     if (!chatTool) {
       throw new Error("Expected chat tool");
@@ -100,6 +110,7 @@ describe("MCP tools", () => {
       {
         userPermissionLevel: "admin",
         isAnchor: true,
+        onlyAskerReads: true,
         interfaceType: "mcp",
         channelId: "session-1",
         channelName: "MCP Session",
@@ -117,6 +128,65 @@ describe("MCP tools", () => {
     );
   });
 
+  it("asks as a guest, alone, for a signed-in Public account", async () => {
+    const agentService = createAgentService();
+    const shell = createMockShell({
+      logger: createSilentLogger("mcp-tools-test"),
+      agentService,
+    });
+    const [chatTool] = createMCPTools(
+      createInterfacePluginContext(shell, "mcp"),
+    );
+    if (!chatTool) throw new Error("Expected chat tool");
+    expect(chatTool.visibility).toBe("public");
+    await chatTool.handler(
+      { message: "What did the board decide?" },
+      {
+        interfaceType: "mcp",
+        actor: { kind: "user", userId: "guest-1" },
+        userPermissionLevel: "public",
+      },
+    );
+    expect(agentService.chat).toHaveBeenCalledWith(
+      "What did the board decide?",
+      expect.any(String),
+      expect.objectContaining({
+        userPermissionLevel: "public",
+        onlyAskerReads: true,
+      }),
+    );
+  });
+
+  it("returns a turn that ended in an error as a failed call", async () => {
+    const agentService = createAgentService();
+    const declined =
+      "The AI provider declined this request. Try rephrasing your message.";
+    agentService.chat = mock(async () => ({
+      text: declined,
+      error: declined,
+      usage: { promptTokens: 1, completionTokens: 2, totalTokens: 3 },
+    }));
+    const shell = createMockShell({
+      logger: createSilentLogger("mcp-tools-test"),
+      agentService,
+    });
+    const [chatTool] = createMCPTools(
+      createInterfacePluginContext(shell, "mcp"),
+    );
+    if (!chatTool) throw new Error("Expected chat tool");
+
+    const response = await chatTool.handler(
+      { message: "Summarize my notes" },
+      {
+        interfaceType: "mcp",
+        actor: { kind: "user", userId: "operator-1" },
+        userPermissionLevel: "admin",
+      },
+    );
+
+    expect(response).toEqual({ success: false, error: declined });
+  });
+
   it("scopes MCP session conversation ids to the verified caller", async () => {
     const agentService = createAgentService();
     const shell = createMockShell({
@@ -124,7 +194,7 @@ describe("MCP tools", () => {
       agentService,
     });
     const context = createInterfacePluginContext(shell, "mcp");
-    const [chatTool] = createMCPTools("mcp", () => context);
+    const [chatTool] = createMCPTools(context);
 
     if (!chatTool) {
       throw new Error("Expected chat tool");
@@ -144,6 +214,12 @@ describe("MCP tools", () => {
       expect.stringMatching(/^mcp:[a-f0-9]{16}:session-conversation$/),
       expect.objectContaining({ userPermissionLevel: "trusted" }),
     );
+    // Nobody is known behind the caller, so nor is who reads the answer.
+    expect(agentService.chat).toHaveBeenCalledWith(
+      "Continue",
+      expect.any(String),
+      expect.not.objectContaining({ onlyAskerReads: true }),
+    );
   });
 
   it("creates an isolated conversation when the caller omits one", async () => {
@@ -154,7 +230,7 @@ describe("MCP tools", () => {
       agentService,
     });
     const context = createInterfacePluginContext(shell, "mcp");
-    const [chatTool] = createMCPTools("mcp", () => context);
+    const [chatTool] = createMCPTools(context);
     if (!chatTool) throw new Error("Expected chat tool");
 
     const first = await chatTool.handler(
@@ -187,7 +263,7 @@ describe("MCP tools", () => {
       agentService,
     });
     const context = createInterfacePluginContext(shell, "mcp");
-    const [chatTool] = createMCPTools("mcp", () => context);
+    const [chatTool] = createMCPTools(context);
     if (!chatTool) throw new Error("Expected chat tool");
 
     for (const userId of ["operator-1", "operator-2"]) {
@@ -200,7 +276,7 @@ describe("MCP tools", () => {
     expect(conversationIds[0]).not.toBe(conversationIds[1]);
   });
 
-  it("surfaces tool results and read-your-writes handles", async () => {
+  it("replies with the answer and read-your-writes handles, not raw tool results", async () => {
     const toolResults = [
       {
         toolName: "system_create",
@@ -227,7 +303,7 @@ describe("MCP tools", () => {
       agentService,
     });
     const context = createInterfacePluginContext(shell, "mcp");
-    const [chatTool] = createMCPTools("mcp", () => context);
+    const [chatTool] = createMCPTools(context);
 
     if (!chatTool) {
       throw new Error("Expected chat tool");
@@ -243,7 +319,6 @@ describe("MCP tools", () => {
       data: {
         text: "Created note.",
         conversationId: expect.stringMatching(/^conversation-/),
-        toolResults,
         readYourWrites: [
           {
             toolName: "system_create",
@@ -262,11 +337,56 @@ describe("MCP tools", () => {
     });
   });
 
+  it("shows exact peer reviews over MCP without disclosing replay credentials", async () => {
+    const agentService: AgentService = {
+      ...createAgentService(),
+      chat: async () => ({
+        text: "Nothing sent yet.",
+        pendingConfirmations: ["agent_call", "network_ask"].map(
+          (toolName, index) => ({
+            id: `approval:peer-${index}`,
+            toolName,
+            summary: "To: peer.example",
+            preview: "Exact  message\nnext line",
+            args: {
+              confirmed: true,
+              confirmationToken: "private",
+              message: "Exact  message\nnext line",
+            },
+          }),
+        ),
+        usage: { promptTokens: 0, completionTokens: 0, totalTokens: 0 },
+      }),
+    };
+    const shell = createMockShell({
+      logger: createSilentLogger("peer-review"),
+      agentService,
+    });
+    const [chat] = createMCPTools(createInterfacePluginContext(shell, "mcp"));
+    if (!chat) throw new Error("Expected chat tool");
+    const response = await chat.handler(
+      { message: "Ask" },
+      externalToolContext("operator"),
+    );
+    const preview = {
+      summary: "To: peer.example",
+      preview: "Exact  message\nnext line",
+    };
+    expect(response).toMatchObject({
+      ...preview,
+      args: { approvalId: "approval:peer-0" },
+      additionalConfirmations: [
+        { ...preview, args: { approvalId: "approval:peer-1" } },
+      ],
+    });
+    expect(JSON.stringify(response)).not.toContain("private");
+  });
+
   it("maps pending confirmations to MCP confirmation responses", async () => {
     const agentService: AgentService = {
       ...createAgentService(),
       chat: mock(async () => ({
-        text: "Confirmation required.",
+        text: "Here is the note.\n\nConfirmation required.",
         pendingConfirmations: [
           {
             id: "approval-1",
@@ -284,7 +404,7 @@ describe("MCP tools", () => {
       agentService,
     });
     const context = createInterfacePluginContext(shell, "mcp");
-    const [chatTool] = createMCPTools("mcp", () => context);
+    const [chatTool] = createMCPTools(context);
 
     if (!chatTool) {
       throw new Error("Expected chat tool");
@@ -295,10 +415,12 @@ describe("MCP tools", () => {
       externalToolContext("operator-1"),
     );
 
+    // The reply the agent wrote reaches the MCP client with the request.
     expect(response).toEqual({
       needsConfirmation: true,
       toolName: "system_create",
       summary: "Create note?",
+      text: "Here is the note.\n\nConfirmation required.",
       args: {
         approvalId: "approval-1",
         conversationId: expect.stringMatching(/^conversation-/),
@@ -308,6 +430,157 @@ describe("MCP tools", () => {
     });
   });
 
+  it("carries each decision and its outcome over the protocol without reporting refused or failed approvals as success", async () => {
+    const logger = createSilentLogger("mcp-approvals");
+    const harness = createPluginHarness({ logger });
+    const shell = harness.getMockShell();
+    const service = MCPService.createFresh(shell.getMessageBus(), logger);
+    shell.getMCPService = (): MCPService => service;
+    const usage = { promptTokens: 0, completionTokens: 0, totalTokens: 0 };
+    const first = {
+      id: "first",
+      toolName: "system_create",
+      summary: "Save?",
+      args: {},
+    };
+    const second = {
+      id: "second",
+      toolName: "system_update",
+      summary: "Edit?",
+      preview: "Changes",
+      args: {},
+    };
+    const replies: Record<string, AgentResponse> = {
+      expired: { text: "No pending action.", approvalState: "expired", usage },
+      waiting: {
+        text: "Not authorized.",
+        approvalState: "waiting",
+        pendingConfirmations: [second],
+        usage,
+      },
+      failed: {
+        text: "Action receipt",
+        cards: [
+          {
+            kind: "tool-approval",
+            id: "failed",
+            toolName: "save",
+            summary: "Save?",
+            state: "output-error",
+            error: "Conflict",
+          },
+        ],
+        usage,
+      },
+      first: {
+        text: "Saved",
+        cards: [{ kind: "tool-approval", ...first, state: "output-available" }],
+        usage,
+      },
+      followup: {
+        text: "Saved. Another change needs approval.",
+        cards: [
+          {
+            kind: "tool-approval",
+            ...first,
+            id: "followup",
+            state: "output-available",
+          },
+        ],
+        pendingConfirmations: [second],
+        usage,
+      },
+      second: {
+        text: "Cancelled",
+        cards: [{ kind: "tool-approval", ...second, state: "output-denied" }],
+        usage,
+      },
+    };
+    harness.setAgentService({
+      ...createAgentService(),
+      chat: async () => ({
+        text: "Review both",
+        pendingConfirmations: [first, second],
+        usage,
+      }),
+      confirmPendingAction: async (_conversation, _confirmed, id) => {
+        const reply = replies[id];
+        if (!reply) throw new Error("Unexpected decision");
+        return reply;
+      },
+    });
+    const plugin = createMcpPlugin().createProtocolPlugin();
+    const { tools } = await harness.installPlugin(plugin);
+    for (const tool of tools) service.registerTool(plugin.id, tool);
+    const server = service.createMcpServer("trusted");
+    const [local, remote] = InMemoryTransport.createLinkedPair();
+    const client = new Client({ name: "approval-test", version: "1" });
+    await server.connect(remote);
+    await client.connect(local);
+    try {
+      // Exercise the SDK's validation against the advertised response schemas.
+      await client.listTools();
+      const conversationId = "test-approval";
+      const request = await client.callTool({
+        name: "chat",
+        arguments: { message: "Save and edit", conversationId },
+      });
+      expect(request.structuredContent).toMatchObject({
+        needsConfirmation: true,
+        summary: "Save?",
+        args: { approvalId: "first", conversationId },
+        additionalConfirmations: [
+          {
+            needsConfirmation: true,
+            summary: "Edit?",
+            preview: "Changes",
+            args: { approvalId: "second", conversationId },
+          },
+        ],
+      });
+      const followup = await client.callTool({
+        name: "confirm",
+        arguments: { conversationId, approvalId: "followup", confirmed: true },
+      });
+      expect(followup.structuredContent).toMatchObject({
+        approvalState: "approved",
+        needsConfirmation: true,
+        args: { approvalId: "second", conversationId },
+      });
+      for (const id of ["expired", "waiting", "failed", "second", "first"]) {
+        const result = await client.callTool({
+          name: "confirm",
+          arguments: {
+            conversationId,
+            approvalId: id,
+            confirmed: id !== "second",
+          },
+        });
+        if (id === "first" || id === "second") {
+          expect(result.isError).not.toBe(true);
+          expect(result.structuredContent).toMatchObject({
+            success: true,
+            data: {
+              conversationId,
+              approvalState: id === "first" ? "approved" : "cancelled",
+            },
+          });
+        } else {
+          expect(result.isError).toBe(true);
+          expect(result.structuredContent).toEqual({
+            success: false,
+            code: `approval_${id}`,
+            error: id === "failed" ? "Conflict" : replies[id]?.text,
+          });
+        }
+      }
+    } finally {
+      await client.close();
+      await server.close();
+      await harness.reset();
+    }
+  });
+
   it("resolves pending confirmations through the shared agent entrypoint", async () => {
     const agentService = createAgentService();
     const shell = createMockShell({
@@ -315,7 +588,7 @@ describe("MCP tools", () => {
       agentService,
     });
     const context = createInterfacePluginContext(shell, "mcp");
-    const [, confirmTool] = createMCPTools("mcp", () => context);
+    const [, confirmTool] = createMCPTools(context);
 
     if (!confirmTool) {
       throw new Error("Expected confirm tool");

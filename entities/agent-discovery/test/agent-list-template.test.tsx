@@ -127,6 +127,35 @@ describe("AgentListTemplate", () => {
     expect(html).not.toContain("opacity-70");
   });
 
+  test("archived cards stay readable and carry a visible Archived chip", () => {
+    const html = render(
+      <AgentListTemplate
+        {...listDefaults}
+        agents={[archived]}
+        selectedStatus="all"
+      />,
+    );
+    const card = html.slice(html.indexOf('href="/agents/'));
+
+    expect(card).not.toMatch(/opacity-\d/);
+    expect(card).toMatch(
+      /<span[^>]*data-status-chip="archived"[^>]*>(?:<span[^>]*><\/span>)?archived<\/span>/,
+    );
+  });
+
+  test("non-archived cards carry no Archived chip", () => {
+    const html = render(
+      <AgentListTemplate
+        {...listDefaults}
+        agents={[connected, sighting, savedForReview]}
+        selectedStatus="all"
+      />,
+    );
+
+    expect(html).not.toContain("data-status-chip");
+    expect(html).not.toContain(">archived<");
+  });
+
   test("cards show the agent's domain", () => {
     const html = render(
       <AgentListTemplate

@@ -36,8 +36,8 @@ const mcp = plugins.find(({ id }) => id === "mcp");
 const mcpConfig =
   mcp && "config" in mcp && isRecord(mcp.config) ? mcp.config : undefined;
 
-if (plugins.some(({ id }) => id === "webserver")) {
-  throw new Error("Canonical headless app unexpectedly selected webserver");
+if (config.http.enabled === true) {
+  throw new Error("Canonical headless app unexpectedly serves HTTP");
 }
 if (plugins.some(({ id }) => id === "notifications")) {
   throw new Error("Canonical headless app unexpectedly selected notifications");
@@ -66,22 +66,6 @@ process.once("SIGINT", () => void stop());
 process.once("SIGTERM", () => void stop());
 
 await app.initialize();
-app
-  .getShell()
-  .getRecurringChecks("canonical-headless")
-  .register({
-    id: "failure",
-    cadence: "daily",
-    run: async () => ({
-      alerts: [
-        {
-          dedupeKey: "headless-failure",
-          title: "Headless recurring check failed",
-          body: "The canonical core retained this alert without a notification channel.",
-        },
-      ],
-    }),
-  });
 await app.start();
 process.stdin.resume();
 

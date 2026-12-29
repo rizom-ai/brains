@@ -1,11 +1,12 @@
 import { describe, expect, it } from "bun:test";
 import { createPluginHarness } from "@brains/plugins/test";
+import { answerInboundEmail, createEmailPlugin } from "./email-plugin";
 import { waitUntil } from "@brains/test-utils";
 
 import {
-  EmailInterface,
   type EmailImapConfig,
   type InboundEmailClient,
+  type InboundEmailMailboxStatus,
   type InboundEmailSourceMessage,
 } from "../src";
 import {
@@ -38,10 +39,11 @@ function livenessClient(options: {
         throw new Error("Connection unavailable");
       }
     },
-    selectMailbox: async (): Promise<string> => {
+    selectMailbox: async (): Promise<InboundEmailMailboxStatus> => {
       options.events.push(`${options.name}:select`);
-      return "1";
+      return { uidValidity: "1", uidNext: 1 };
     },
+    findFirstUidSince: async (): Promise<number | undefined> => undefined,
     fetchMessages: async function* (): AsyncGenerator<
       InboundEmailSourceMessage,
       void,
@@ -85,9 +87,10 @@ describe("inbound email liveness", () => {
     const sleep: InboundEmailSleep = async (milliseconds) => {
       sleeps.push(milliseconds);
     };
-    const harness = createPluginHarness<EmailInterface>();
+    const harness = createPluginHarness();
+    answerInboundEmail(harness);
     await harness.installPlugin(
-      new EmailInterface(
+      createEmailPlugin(
         { imap: config },
         {
           imapClientFactory: (): InboundEmailClient => {
@@ -132,9 +135,10 @@ describe("inbound email liveness", () => {
     const events: string[] = [];
     const sleeps: number[] = [];
     let clientCount = 0;
-    const harness = createPluginHarness<EmailInterface>();
+    const harness = createPluginHarness();
+    answerInboundEmail(harness);
     await harness.installPlugin(
-      new EmailInterface(
+      createEmailPlugin(
         { imap: config },
         {
           imapClientFactory: (): InboundEmailClient => {

@@ -1,8 +1,9 @@
 import { readFileSync } from "node:fs";
 
-import { derivePreviewDomain, loadPilotRegistry } from "@rizom/ops";
+import { derivePilotAliases, loadPilotRegistry } from "@rizom/ops";
 
 import {
+  ghcrImageRepository,
   parseEnvFile,
   requireEnv,
   runtimeImageTag,
@@ -25,21 +26,38 @@ if (!brainDomain) {
   throw new Error(`Missing domain in ${brainYamlPath}`);
 }
 
+// The models the runtime beside the brain serves: brain.yaml's local:
+// models, unprefixed. None means the deploy runs no runtime.
+const localModels = [
+  ...new Set(
+    [
+      ...brainYaml.matchAll(
+        /^(?:embeddingModel|answerModel|visionModel|model):\s*['"]?local:([^'"\s]+)/gm,
+      ),
+    ]
+      .map((match) => match[1] ?? "")
+      .filter(Boolean),
+  ),
+].join(",");
+
+// The brain's own Matrix homeserver runs beside it with the matrix bundle.
+const bundlesBlock =
+  brainYaml.match(/^bundles:\s*\n((?:\s+-\s*.+\n?)+)/m)?.[1] ?? "";
+const matrixEnabled = [...bundlesBlock.matchAll(/-\s*['"]?([\w-]+)/g)].some(
+  (match) => match[1] === "matrix",
+);
+
 const registry = await loadPilotRegistry(process.cwd());
 const user = registry.users.find((entry) => entry.handle === handle);
 if (!user) {
   throw new Error(`Unknown user handle: ${handle}`);
 }
-const previewDomain = derivePreviewDomain(brainDomain, {
+const sharedZoneId = process.env["CF_ZONE_ID"] ?? "";
+const cloudflareZoneId = user.cloudflareZoneId ?? sharedZoneId;
+const { previewDomain, wwwDomain } = derivePilotAliases(brainDomain, {
   sharedDomain: registry.pilot.domainSuffix,
+  sharedZone: cloudflareZoneId === sharedZoneId,
 });
-const wwwDomain = isFleetDomain(
-  handle,
-  brainDomain,
-  registry.pilot.domainSuffix,
-)
-  ? ""
-  : `www.${brainDomain}`;
 
 const brainVersion = envEntries["BRAIN_VERSION"] ?? "";
 
@@ -63,12 +81,14 @@ const outputs: Record<string, string> = {
   brain_domain: brainDomain,
   preview_domain: previewDomain,
   www_domain: wwwDomain,
-  cloudflare_zone_id: user.cloudflareZoneId ?? process.env["CF_ZONE_ID"] ?? "",
+  cloudflare_zone_id: cloudflareZoneId,
   brain_yaml_path: brainYamlPath,
   instance_name: `rover-${handle}`,
-  image_repository: `ghcr.io/${repository}`,
+  image_repository: ghcrImageRepository(repository),
   image_tag: imageTag,
   registry_username: repositoryOwner,
+  local_models: localModels,
+  matrix_enabled: String(matrixEnabled),
 };
 
 const required = ["brain_version", "registry_username"];
@@ -80,12 +100,4 @@ for (const key of required) {
 
 for (const [key, value] of Object.entries(outputs)) {
   writeGitHubOutput(key, value);
-}
-
-function isFleetDomain(
-  userHandle: string,
-  domain: string,
-  pilotDomainSuffix: string,
-): boolean {
-  return domain === `${userHandle}${pilotDomainSuffix}`;
 }

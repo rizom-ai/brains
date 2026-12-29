@@ -5,12 +5,7 @@ import type {
   TypeSchema,
   ValidationIssue,
 } from "./api";
-import {
-  studioArea,
-  studioEditorPresentation,
-  typeHasPublicationField,
-  type StudioEditorPresentation,
-} from "./entity-fields";
+import { typeHasPublicationField } from "./entity-fields";
 import {
   systemEditorCopy,
   type SystemEditorCopy,
@@ -20,10 +15,19 @@ import {
   studioAccessRequirement,
   type StudioPageHeadModel,
 } from "./studio-page-head";
-import { folderLabel } from "./studio-hierarchy";
-import { entityPublicationState, entityTitle, singularLabel } from "./ui-utils";
+import {
+  entityPublicationState,
+  entityTitle,
+  sentenceLabel,
+  singularLabel,
+} from "./ui-utils";
 import type { StudioAppViewProps } from "./app-view-props";
 import type { GroupingValueRules } from "../../src/grouping-definitions-contract";
+import { studioArea } from "./studio-areas";
+import {
+  studioEditorPresentation,
+  type StudioEditorPresentation,
+} from "./studio-type-navigation";
 
 const EMPTY_TYPE_SCHEMA: TypeSchema = {
   entityType: "",
@@ -43,15 +47,16 @@ export function workspaceRailBadges(
   );
 }
 
-/** The workspace the server declares as the publisher of a type, if any. */
-export function publicationWorkspaceFor(
+/** The workspace whose lifecycle covers a type, if any: it takes its steps. */
+export function lifecycleWorkspaceFor(
   workspaces: StudioWorkspaceInfo[],
   entityType: string,
 ): StudioWorkspaceInfo | undefined {
-  return workspaces.find(
-    (workspace) =>
-      workspace.publishesEntityTypes === true &&
-      workspace.entityTypes.includes(entityType),
+  return workspaces.find((workspace) =>
+    workspace.lifecycle?.entityType !== undefined
+      ? workspace.lifecycle.entityType === entityType
+      : workspace.lifecycle !== undefined &&
+        workspace.entityTypes.includes(entityType),
   );
 }
 
@@ -62,6 +67,8 @@ export interface EditorCapabilities {
   canDelete: boolean;
   canPublish: boolean;
   canAssist: boolean;
+  /** Whether they can talk about it, which reading it is enough for. */
+  canAsk: boolean;
   namedCreate: boolean;
   fieldIssues: ValidationIssue[] | undefined;
   destinationBlocked: boolean;
@@ -83,10 +90,11 @@ export function deriveEditorCapabilities(
       ? !mode.prefix
       : props.collectionQuery.prefix === null);
   const canCreate = capabilities?.canCreate === true && atCreatableLevel;
+  const frozen = mode.kind === "edit" && mode.entity.frozen;
   const canEdit =
     mode.kind === "create"
       ? canCreate
-      : mode.kind === "edit" && capabilities?.canUpdate === true;
+      : mode.kind === "edit" && !frozen && capabilities?.canUpdate === true;
   const namedCreate = mode.kind === "create" && mode.segment !== undefined;
   const destination = props.creationDestination;
   const destinationIssues =
@@ -96,9 +104,10 @@ export function deriveEditorCapabilities(
   return {
     canCreate,
     canEdit,
-    canDelete: capabilities?.canDelete === true,
-    canPublish: capabilities?.canPublish === true,
+    canDelete: !frozen && capabilities?.canDelete === true,
+    canPublish: !frozen && capabilities?.canPublish === true,
     canAssist: canEdit && capabilities?.canAssist === true,
+    canAsk: mode.kind === "edit" && capabilities?.canRead === true,
     namedCreate,
     fieldIssues:
       saveState.kind === "error" ? saveState.issues : destinationIssues,
@@ -141,10 +150,14 @@ export function deriveListingHead(
     query.scope === "folder" &&
     !query.q &&
     (query.prefix !== null || folders.length > 0);
-  const matching = collectionFiltered ? "matching " : "";
-  const entryCount = directFolderCount
-    ? `${countOf(entityTotal, `${matching}entry`, `${matching}entries`)} here`
-    : countOf(entityTotal, `${matching}entity`, `${matching}entities`);
+  // A filtered count belongs to the filter bar, which states the matches.
+  const entryCount = collectionFiltered
+    ? []
+    : directFolderCount
+      ? entityTotal > 0
+        ? [`${countOf(entityTotal, "entry", "entries")} here`]
+        : []
+      : [countOf(entityTotal, "entry", "entries")];
   const descendantTotal = folders.reduce(
     (sum, folder) => sum + folder.descendantCount,
     entityTotal,
@@ -152,7 +165,7 @@ export function deriveListingHead(
   const levelCount =
     folders.length > 0
       ? [
-          `${countOf(folders.length, hierarchyKind, `${hierarchyKind}s`)} · ${descendantTotal} in total`,
+          `${countOf(folders.length, hierarchyKind, `${hierarchyKind}s`)} · ${countOf(descendantTotal, "entry", "entries")} in total`,
         ]
       : [];
   const scope =
@@ -171,7 +184,7 @@ export function deriveListingHead(
       access: studioAccessRequirement("trusted"),
       title: context.activeType?.label ?? props.entityType ?? "Library",
       metadata: [
-        entryCount,
+        ...entryCount,
         ...levelCount,
         ...scope,
         ...(context.syncPending ? ["Sync pending"] : []),
@@ -203,14 +216,21 @@ export function deriveEditorHead(
   const { mode } = props.editor;
   const { activeType, entitySchema, systemDesign } = context;
   const typeLabel = activeType?.label ?? entityType;
+  const typeEntryLabel =
+    activeType?.singularLabel ?? singularLabel(typeLabel ?? "Entry");
   const singletonLabel = activeType?.isSingleton
-    ? singularLabel(activeType.label)
+    ? activeType.singularLabel
     : undefined;
   const heading =
     mode.kind === "edit"
-      ? (singletonLabel ?? entityTitle(mode.entity))
+      ? (singletonLabel ??
+        // A record named for its type alone (SWOT) is called by the type.
+        entityTitle(
+          mode.entity,
+          mode.entity.id === entityType ? typeEntryLabel : undefined,
+        ))
       : mode.kind === "create"
-        ? `New ${typeLabel}`
+        ? (singletonLabel ?? `New ${sentenceLabel(typeEntryLabel)}`)
         : typeLabel;
   const collectionLabel =
     context.activeWorkspace?.label ??
@@ -218,7 +238,10 @@ export function deriveEditorHead(
     singletonLabel ??
     typeLabel ??
     "Studio";
-  const entryLabel = singularLabel(collectionLabel);
+  const entryLabel =
+    context.activeWorkspace || systemDesign
+      ? singularLabel(collectionLabel)
+      : typeEntryLabel;
   const publicationState =
     mode.kind === "edit" && typeHasPublicationField(entitySchema.fields)
       ? entityPublicationState(mode.entity)
@@ -255,9 +278,8 @@ export interface StudioAppModel
   systemDesign: SystemEditorCopy | undefined;
   editing: boolean;
   hierarchyKind: "page" | "folder";
-  folderContext: string;
   syncPending: boolean;
-  publicationWorkspace: StudioWorkspaceInfo | undefined;
+  lifecycleWorkspace: StudioWorkspaceInfo | undefined;
   pageEnd: number;
   workspaceBadges: Record<string, number>;
   declarativeHead: StudioPageHeadModel | null;
@@ -292,16 +314,6 @@ export function deriveStudioAppModel(
   const systemDesign = systemEditorCopy(selectedEntityType);
   const hierarchyKind = activeType?.hierarchy.kind ?? "folder";
   const syncPending = props.syncStatus?.git?.hasChanges === true;
-  const folderContext =
-    props.collectionQuery.prefix
-      ?.map(
-        (segment, index) =>
-          props.collectionTrail?.[index] ?? folderLabel(segment),
-      )
-      .join(" / ") ??
-    activeType?.label ??
-    entityType ??
-    "Collection";
   return {
     activeType,
     activeWorkspace,
@@ -325,7 +337,6 @@ export function deriveStudioAppModel(
       props.editor.mode.kind !== "browse",
     ...deriveEditorCapabilities(props, activeType),
     hierarchyKind,
-    folderContext,
     ...deriveEditorHead(props, {
       activeType,
       activeWorkspace,
@@ -333,10 +344,7 @@ export function deriveStudioAppModel(
       systemDesign,
     }),
     syncPending,
-    publicationWorkspace: publicationWorkspaceFor(
-      workspaces,
-      selectedEntityType,
-    ),
+    lifecycleWorkspace: lifecycleWorkspaceFor(workspaces, selectedEntityType),
     pageEnd: Math.min(
       entityOffset + (entities?.length ?? entityLimit),
       entityTotal,

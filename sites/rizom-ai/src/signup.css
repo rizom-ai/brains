@@ -1,0 +1,84 @@
+/* The newsletter signup the brain offers, at the foot of every page. The
+   form is the newsletter plugin's; the site gives it its words and its look,
+   in the room's accent. */
+.signup__line {
+  margin: 0.35rem 0 0.9rem;
+  max-width: 26ch;
+  font-family: var(--font-body);
+  font-size: 13.5px;
+  color: var(--color-text-muted);
+}
+.signup--footer {
+  margin-top: 1.8rem;
+  max-width: 22rem;
+}
+.signup--footer .signup__label {
+  margin-bottom: 0;
+}
+
+/* The plugin labels its form for sites that say nothing around it; here
+   the footer label and line name it. */
+.signup .newsletter-signup-form > span {
+  display: none;
+}
+.signup .newsletter-signup {
+  max-width: none;
+}
+/* The field and the button as a pair, shaped like the bar's call to action. */
+.signup .newsletter-signup-form > div {
+  gap: 0.6rem;
+}
+.signup .newsletter-signup-form input[type="email"] {
+  border-radius: 3px;
+  padding: 0.7rem 0.9rem;
+  font-family: var(--font-body);
+  font-size: 15px;
+  color: var(--color-text);
+  background: transparent;
+  border-color: var(--color-border);
+}
+.signup .newsletter-signup-form input[type="email"]:focus {
+  border-color: var(--color-accent);
+}
+.signup .newsletter-signup-form button[type="submit"] {
+  align-self: stretch;
+  height: auto;
+  padding-inline: 1.15rem;
+  border: 0;
+  border-radius: 3px;
+  font-family: var(--font-body);
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: normal;
+  text-transform: none;
+  color: var(--color-on-accent);
+  background: var(--color-accent);
+  transition:
+    filter 0.15s,
+    transform 0.15s;
+}
+/* As the bar's call to action: the same ink on the same accent. */
+.signup .newsletter-signup-form button[type="submit"]:hover {
+  color: var(--color-on-accent);
+  background: var(--color-accent);
+  filter: brightness(1.1);
+  transform: translateY(-1px);
+}
+
+/* Paper's brass is too light for the button's pale words: the deep brass
+   reads at 4.5:1, and hovering only lifts it. The bar's call to action does
+   the same. */
+[data-theme="light"]
+  [data-room="brain"]
+  .signup
+  .newsletter-signup-form
+  button[type="submit"] {
+  color: var(--color-text-inverse);
+  background: var(--color-accent-dark);
+}
+[data-theme="light"]
+  .signup
+  .newsletter-signup-form
+  button[type="submit"]:hover {
+  filter: none;
+}

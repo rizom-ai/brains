@@ -1,0 +1,27 @@
+{
+  "name": "@brains/linkedin-oauth",
+  "license": "AGPL-3.0-only",
+  "version": "0.2.0-alpha.1281",
+  "description": "LinkedIn's OAuth connection for a brain: consent routes, code exchange, the managed broker and the Anchor's stored token",
+  "dependencies": {
+    "@brains/contracts": "workspace:*",
+    "@brains/sdk": "workspace:*",
+    "@brains/utils": "workspace:*"
+  },
+  "devDependencies": {
+    "@brains/test-utils": "workspace:*",
+    "@brains/typescript-config": "workspace:*",
+    "@types/bun": "^1.5.0",
+    "bun-types": "^1.5.0",
+    "typescript": "^7.1.2"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "private": true,
+  "scripts": {
+    "test": "bun test",
+    "typecheck": "bun check --no-script --declaration"
+  },
+  "type": "module"
+}

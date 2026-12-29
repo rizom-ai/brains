@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { isIP } from "node:net";
 import {
   createUIMessageStream,
@@ -16,13 +16,14 @@ import {
   chatMessagesResponseSchema,
   deleteChatSessionResponseSchema,
   guestInterfaceType,
-  getGuestSourceCards,
+  getGuestDisplayCards,
 } from "@brains/contracts/chat";
 import { askedBeforeSchema } from "@brains/contracts";
 import type {
-  InterfacePluginContext,
+  InterfaceRuntime,
+  ClassRuntimeState,
   WebRouteDefinition,
-} from "@brains/plugins";
+} from "@brains/sdk/internal/interface-runtime";
 import { z } from "@brains/utils/zod";
 import { deferred } from "@brains/utils/deferred";
 import {
@@ -69,12 +70,22 @@ import {
 } from "./guest-policy";
 import type { WebChatConversation } from "./conversation-access";
 import { writeTextPart } from "./stream-writer";
+import type { GuestSpend } from "./guest-spend";
+import type { Consultations } from "./consultation";
+import {
+  consultationRequest,
+  consultationResponse,
+} from "./consultation-contract";
 
 import type { AskContent } from "@brains/contracts";
+import { sha256Hex } from "@brains/utils/hash";
 
 export interface GuestHttpOptions {
+  consultations?: Consultations;
   /** Bounded public authored copy, not execution configuration. */
   presentation?: () => Promise<AskContent | undefined>;
+  /** The brain's own name, which the box answers in where its page names no one. */
+  name?: () => string;
   /** What the brain's public work is about: the subjects a question is screened against. */
   subjects?: () => Promise<string[]>;
   /** Trusted host readiness, never browser configuration. Absent means closed.
@@ -83,13 +94,12 @@ export interface GuestHttpOptions {
    */
   ready?: () => boolean;
   now?: () => number;
-  /** Runtime-owned activation gate; never browser or deployment configuration. */
-  requireAuthorization?: boolean;
+  /** The brain's one budget, which a budgeted policy spends from. */
+  spend?: GuestSpend;
 }
-type Services = Pick<
-  InterfacePluginContext,
-  "agent" | "conversations" | "runtimeState"
->;
+type Services = Pick<InterfaceRuntime, "agent" | "conversations"> & {
+  readonly runtimeState: ClassRuntimeState;
+};
 class GuestHttpError extends Error {
   readonly status: number;
   constructor(status: number, message: string) {
@@ -153,9 +163,10 @@ export class GuestHttpHandlers {
   private readonly now: () => number;
   private readonly ready: () => boolean;
   private readonly services: Services;
-  private readonly requireAuthorization: boolean;
   private readonly presentation: GuestHttpOptions["presentation"];
+  private readonly name: GuestHttpOptions["name"];
   private readonly subjects: GuestHttpOptions["subjects"];
+  private readonly consultations: Consultations | undefined;
   constructor(
     services: Services,
     policy: GuestPolicy,
@@ -163,8 +174,9 @@ export class GuestHttpHandlers {
   ) {
     this.services = services;
     this.presentation = options.presentation;
+    this.name = options.name;
     this.subjects = options.subjects;
-    this.requireAuthorization = options.requireAuthorization === true;
+    this.consultations = options.consultations;
     this.policy = guestPolicySchema.parse(policy);
     this.now = options.now ?? Date.now;
     this.ready = options.ready ?? ((): boolean => false);
@@ -177,7 +189,7 @@ export class GuestHttpHandlers {
       ? new GuestAdmission(services.runtimeState, this.policy, {
           now: this.now,
           isEnabled: this.ready,
-          requireAuthorization: this.requireAuthorization,
+          ...(options.spend ? { spend: options.spend } : {}),
         })
       : undefined;
     this.usage = this.policy.enabled
@@ -240,6 +252,18 @@ export class GuestHttpHandlers {
       this.route(paths.sessions, "DELETE", (request, policy) =>
         this.delete(request, policy),
       ),
+      ...(this.consultations
+        ? [
+            {
+              ...this.route(
+                `${createChatApiPaths(apiPath).stream}/consultation`,
+                "POST",
+                (request, policy) => this.consult(request, policy),
+              ),
+              preview: false,
+            },
+          ]
+        : []),
     ];
   }
 
@@ -313,6 +337,37 @@ export class GuestHttpHandlers {
     };
   }
 
+  private async consult(
+    request: Request,
+    policy: EnabledGuestPolicy,
+  ): Promise<Response> {
+    if (
+      !this.ready() ||
+      !this.consultations ||
+      guestRequestOrigin(request, policy) !== policy.origin
+    )
+      throw new GuestHttpError(403, "Consultation unavailable");
+    const parsed = consultationRequest.safeParse(
+      await this.body(request, policy),
+    );
+    if (!parsed.success)
+      throw new GuestHttpError(400, "Invalid consultation request");
+    await this.owned(request, parsed.data.id, policy);
+    if (
+      policy.budgeted &&
+      (await this.admission?.accessStatus())?.enabled !== true &&
+      !(parsed.data.action === "decide" && !parsed.data.confirmed)
+    )
+      throw new GuestHttpError(403, "Consultation unavailable");
+    const result = await this.consultations.handle(
+      request,
+      parsed.data,
+      policy.retention.idleSeconds,
+    );
+    await this.owned(request, parsed.data.id, policy);
+    return Response.json(consultationResponse.parse(result));
+  }
+
   private async session(
     request: Request,
     policy: EnabledGuestPolicy,
@@ -322,8 +377,12 @@ export class GuestHttpHandlers {
       throw new GuestHttpError(400, "Invalid guest session request");
     const canSend =
       this.ready() &&
-      (!this.requireAuthorization ||
-        (await this.admission?.accessStatus())?.enabled === true);
+      // A budgeted door opens a session only while the brain's budget has
+      // money left.
+      (!policy.budgeted ||
+        (await this.admission?.accessStatus())?.enabled === true) &&
+      // A full usage record refuses every question, so none is offered.
+      (await this.usage?.hasRoom()) === true;
     let visitor = await this.visitors.resolve(request);
     let cookie: string | undefined;
     if (!visitor) {
@@ -340,11 +399,23 @@ export class GuestHttpHandlers {
         retention: policy.retention,
         messageCharacters: policy.limits.messageCharacters,
         canSend,
+        ...(canSend &&
+          this.consultations?.available() &&
+          guestRequestOrigin(request, policy) === policy.origin && {
+            consultation: true,
+          }),
         presentation: await this.presentation?.(),
+        ...this.brainName(),
       }),
     );
     if (cookie) response.headers.set("Set-Cookie", cookie);
     return response;
+  }
+
+  /** The brain's name for the session, left out where it has none to give. */
+  private brainName(): { name?: string } {
+    const name = this.name?.().trim().slice(0, 120);
+    return name ? { name } : {};
   }
 
   private async owner(request: Request): Promise<GuestVisitor> {
@@ -369,8 +440,12 @@ export class GuestHttpHandlers {
     request: Request,
     policy: EnabledGuestPolicy,
   ): Promise<Response> {
-    if (!this.ready() || !this.admission || !this.usage)
-      throw new GuestHttpError(503, "Guest access unavailable");
+    if (!this.ready() || !this.admission || !this.usage) {
+      // Turned away before anything runs, and worded as every such refusal
+      // is: the box says asking is unavailable, not that a connection dropped.
+      await this.usage?.deny("closed", undefined);
+      return Response.json({ error: "unavailable" }, { status: 503 });
+    }
     const visitor = await this.owner(request);
     const { id, explicitId, messageId, text } = await this.parseSend(
       request,
@@ -419,9 +494,19 @@ export class GuestHttpHandlers {
       await usage.withdraw(usageId);
     if (reservation.kind === "denied") {
       await usage.deny(reservation.reason, visitor.id);
+      // A refusal that ends by itself says when, in the header and the body.
+      const retryAfterSeconds = reservation.retryAfterSeconds;
       return Response.json(
-        { error: reservation.reason },
-        { status: GUEST_DENIAL_STATUS[reservation.reason] },
+        {
+          error: reservation.reason,
+          ...(retryAfterSeconds !== undefined ? { retryAfterSeconds } : {}),
+        },
+        {
+          status: GUEST_DENIAL_STATUS[reservation.reason],
+          ...(retryAfterSeconds !== undefined
+            ? { headers: { "Retry-After": String(retryAfterSeconds) } }
+            : {}),
+        },
       );
     }
     if (reservation.kind === "duplicate")
@@ -457,6 +542,7 @@ export class GuestHttpHandlers {
         },
       });
     await this.owned(request, id, policy);
+    this.consultations?.forget(id);
     return this.streamAnswer(request, policy, {
       id,
       text,
@@ -485,9 +571,7 @@ export class GuestHttpHandlers {
     // Stable across retries of a first send, but minted using server-owned identity.
     const id =
       parsed.data.id ??
-      `guest-${createHash("sha256")
-        .update(JSON.stringify([visitor.id, message.id]))
-        .digest("hex")}`;
+      `guest-${sha256Hex(JSON.stringify([visitor.id, message.id]))}`;
     if (/[\r\n]/u.test(id))
       throw new GuestHttpError(400, "Invalid guest message");
     return {
@@ -555,6 +639,10 @@ export class GuestHttpHandlers {
                   isAnchor: false,
                   guestExecution: lease.execution,
                   guestScreening: {
+                    ...(this.consultations?.available() &&
+                      guestRequestOrigin(request, policy) === policy.origin && {
+                        assessConsultation: true,
+                      }),
                     topics,
                     ...(content?.introduction
                       ? { introduction: content.introduction }
@@ -572,7 +660,10 @@ export class GuestHttpHandlers {
                 await admission.settle(lease, outcome);
                 throw error;
               });
-            const hasAnswer = response.text.trim().length > 0;
+            // A failed turn the runtime still words for the visitor (a
+            // provider decline) settles as failed; its text is still shown.
+            const hasText = response.text.trim().length > 0;
+            const hasAnswer = hasText && response.error === undefined;
             // The owner's record first: if it cannot be written, the request
             // stays unresolved and its reservation held.
             if (
@@ -594,7 +685,7 @@ export class GuestHttpHandlers {
               ))
             )
               throw new Error("Guest settlement unavailable");
-            if (!hasAnswer) throw new Error("Guest response unavailable");
+            if (!hasText) throw new Error("Guest response unavailable");
             signal.throwIfAborted();
             await this.owned(request, id, policy);
             signal.throwIfAborted();
@@ -602,9 +693,17 @@ export class GuestHttpHandlers {
           });
           const response = await Promise.race([work, stopped.promise]);
           signal.throwIfAborted();
+          if (
+            response.error === undefined &&
+            response.guestScreening?.outcome === "answered" &&
+            response.guestScreening.suggestConsultation &&
+            !response.askedBefore &&
+            guestRequestOrigin(request, policy) === policy.origin
+          )
+            this.consultations?.answered(id, text);
           // Only bounded source projections cross this boundary; never actions,
           // approvals, attachments or raw provenance from the runtime.
-          for (const card of getGuestSourceCards(response.cards)) {
+          for (const card of getGuestDisplayCards(response.cards)) {
             writer.write({ type: "data-sources", id: card.id, data: card });
           }
           // A FAQ answered in the model's place: the box says so by the answer.
@@ -616,7 +715,12 @@ export class GuestHttpHandlers {
             });
           }
           writeTextPart(writer, randomUUID(), response.text);
-          writer.write({ type: "finish", finishReason: "stop" });
+          // A failed turn's words (a provider decline) finish as an error, so
+          // the box never presents them as an answer.
+          writer.write({
+            type: "finish",
+            finishReason: response.error === undefined ? "stop" : "error",
+          });
         } finally {
           signal.removeEventListener("abort", stopWaiting);
         }
@@ -661,7 +765,7 @@ export class GuestHttpHandlers {
           id: message.id,
           role: message.role,
           content: message.content,
-          cards: getGuestSourceCards(message.metadata["cards"]),
+          cards: getGuestDisplayCards(message.metadata["cards"]),
           ...(askedBefore.success ? { askedBefore: askedBefore.data } : {}),
         };
       }),
@@ -682,6 +786,7 @@ export class GuestHttpHandlers {
   ): Promise<Response> {
     const id = this.conversationId(request);
     await this.owned(request, id, policy);
+    this.consultations?.forget(id);
     const deleted = await this.services.conversations.delete(id);
     // Deletion does not cancel or release an active execution reservation.
     return Response.json(deleteChatSessionResponseSchema.parse({ deleted }));

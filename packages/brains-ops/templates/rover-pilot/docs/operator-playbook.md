@@ -12,6 +12,7 @@ Treat these as checked-in deploy artifacts in the pilot repo:
 - `.github/workflows/directory-sync-stress.yml`
 - `.github/workflows/health-watchdog-smoke.yml`
 - `.github/workflows/offboard.yml`
+- `.github/workflows/offboard-backups.yml`
 - `.github/workflows/reconcile.yml`
 
 `.env.schema` is the single source of truth for required and sensitive deploy vars.
@@ -24,9 +25,18 @@ The fleet has one image topology:
 - generated `users/<handle>/.env` carries `BRAIN_VERSION=<brainVersion>`, and `IMAGE_TAG=<tag>` for an instance with site pins
 - build and deploy derive the same effective image tag from the resolved registry
 
+## Moving to a release
+
+```sh
+brains-ops bump . <cohort> --brain <exact-version> [--contains <brains-sha>]
+brains-ops bump . <handle> --site <exact-version>
+```
+
+`bump` works in its own worktree of `origin/main`, so it is safe while another session uses this checkout. It refuses a version that is not published or does not contain `--contains` (checked in the brains checkout at `--brains <dir>`, by default `../brains`). It locks the runtime images with a fresh Bun cache, commits the pin and any new locks, pushes `work/bump-<target>-<brain|site>-<version>` and opens a PR against `main`. It refuses when `main` moved during the run or that branch already exists. Success prints `Proposed <url> at <head>. Not merged or deployed.`: `bump` never merges or deploys. Review the PR's exact head and any new runtime dependencies, then merge it. The merge to `main` starts Build and Reconcile, and Reconcile starts Deploy, as for any change to the pins. Brain versions are pinned per cohort, site versions per user.
+
 ## Reviewed runtime dependencies
 
-Use Bun 1.4.0 to prepare the full dependency graph before building a new image:
+Use Bun 1.5.0 to prepare the full dependency graph before building a new image:
 
 ```sh
 brains-ops images:lock .
@@ -102,7 +112,19 @@ Verified snapshots are finalized atomically under:
 
 Files use mode `0600` and the directory uses `0700`. A `.incomplete` directory is diagnostic evidence, never a rollback point. Checksums and the versioned manifest must verify before finalization. The default retention is five verified snapshots per target; incomplete or unverified directories do not count, and the snapshot created by the current deployment is never pruned.
 
-These are same-server rollback snapshots, not off-host disaster recovery. There is no normal skip and no automatic restore. Restoration requires separate approval: stop replacement/application processes, recheck the selected snapshot's checksums, preserve the current state, restore databases and exact Git state, then validate health, queues, Git checkpoints, durable export intents, preview, and production output before reopening the target.
+These are same-server rollback snapshots, not off-host disaster recovery. Push, reconcile and ordinary manual deploys always take one, and there is no automatic restore.
+
+A runtime whose own startup work keeps its job queue busy never passes the idle gate, so no deploy can replace it. For that case only, a manually dispatched Deploy can skip the snapshot once the operator has confirmed that the target's last verified snapshot stands:
+
+```sh
+gh workflow run Deploy --ref main \
+  -f handle=<handle> \
+  -f skip_predeploy_backup=true
+```
+
+The input is off by default and scoped to one handle; push and reconcile deploys carry no inputs, so their snapshot always runs.
+
+Restoration requires separate approval: stop replacement/application processes, recheck the selected snapshot's checksums, preserve the current state, restore databases and exact Git state, then validate health, queues, Git checkpoints, durable export intents, preview, and production output before reopening the target.
 
 ## Retired projection job recovery
 
@@ -223,25 +245,40 @@ Normal reconcile/deploy changes never imply destruction.
 1. Enter a comma-separated handle list. The command sorts and deduplicates it.
 2. Run with `apply: false` and review the exact servers, DNS records, and content
    repositories in the plan.
-3. Enter the canonical confirmation printed by the dry run, for example
-   `sunset:alice,bob`.
+3. Enter the exact confirmation printed by the dry run. It names the Hetzner
+   project and each handle's server ID, in handle order:
+   `sunset:<project>:<handle>=<server-id>,...`, for example
+   `sunset:pilot:alice=41,bob=42`. A handles-only confirmation is refused.
 4. Rerun with `apply: true`.
 5. Verify the workflow's bot commit removes user YAML, encrypted secrets, generated
    user directories, cohort membership, and rows from `views/users.md`.
 
-The apply path archives each private content repository, deletes the user's main and
-preview DNS records, destroys the dedicated Hetzner server, and removes desired state.
-Custom-domain users also lose their managed `www` record. The operation is idempotent,
-but it deliberately creates **no runtime backup**; obtain separate owner approval and
-backup state before apply when retention is required.
+Before changing anything, the apply path shuts each server down through the Hetzner
+API and keeps a snapshot image of it. The image is labeled with the handle, server ID
+and a deletion day 30 days out, and the log names it. If a shutdown or image fails,
+nothing is archived or deleted. A rerun keeps the image an earlier run took while its
+deletion day is still ahead, and otherwise takes a fresh one with a new 30-day
+deletion day. Right before each server is deleted, apply looks the image up again at
+Hetzner and takes a fresh one if it is gone or due; if that fails, the server is not
+deleted. Only then does it archive each private content repository, delete the user's main and preview
+DNS records, destroy the dedicated Hetzner server, and remove desired state.
+Custom-domain users also lose their managed `www` record. The operation is idempotent.
 
-The equivalent operator-local commands are:
+**Restore a final image only without public networking or behind a deny-all
+firewall:** the brain starts on boot and would otherwise act again. The scheduled
+**Prune offboard backups** workflow deletes images whose deletion day has come;
+offboarding itself never deletes an image.
+
+The equivalent operator-local commands, with `HCLOUD_PROJECT` set to the enrolled
+project, are:
 
 ```sh
 bunx brains-ops user:offboard . alice bob
 bunx brains-ops user:offboard . alice bob \
-  --apply --confirm sunset:alice,bob
+  --apply --confirm sunset:pilot:alice=41,bob=42
 ```
+
+Use the confirmation the preview printed, not this example.
 
 The deploy handle resolver ignores deleted users, so the generated-file deletions in
 the offboarding commit cannot route those handles back through onboarding/deploy.
@@ -249,6 +286,8 @@ the offboarding commit cannot route those handles back through onboarding/deploy
 ## Upgrading operator behavior
 
 The pilot repository pins `@rizom/ops` in `package.json`. The scheduled and manually dispatched Upgrade workflow owns routine upgrades to that pin. It refreshes the scaffold on a branch and opens a reviewable PR; it does not change runtime desired state or authorize a deployment.
+
+A refresh rewrites a scaffold file only when it is a copy that this or an earlier version generated. Any other copy is kept as it is, because it may hold your edits; so is `packageManager` in `package.json`. A kept file takes none of the new version's changes. `brains-ops upgrade` and `brains-ops init` print every kept file, and a `packageManager` that differs from the scaffold's; in CI the list is in the log of the **Upgrade operator tooling** step. To see the new copies, run `bun x brains-ops init <empty-dir>` and diff each listed file against its copy there; carry over what you need by hand. `pilot.yaml` and the example cohort, user and crossover record are yours and never listed.
 
 Because scaffold refreshes can update `.github/workflows/*`, the workflow must not push with its Actions `GITHUB_TOKEN`. Configure a dedicated GitHub App:
 
@@ -370,8 +409,8 @@ Use this for browser/Studio-first users who should receive their own first-passk
    ```
 
 2. Configure these GitHub Secrets before deploy:
-   - `SETUP_EMAIL_API_KEY`
-   - `SETUP_EMAIL_FROM`
+   - `MAIL_API_KEY`
+   - `MAIL_FROM`
 
 3. Reconcile/deploy the user or cohort:
    - `bunx brains-ops onboard . <handle>`
@@ -386,7 +425,7 @@ Notes:
 
 - The setup URL is generated and sent by the running brain; operators should not scrape logs or SSH into the instance to retrieve it.
 - The auth service owns setup email dedupe. It should not resend for the same persisted setup token after restart, but should retry failed delivery and resend after token rotation.
-- `SETUP_EMAIL_FROM` is not marked required because fleets without email setup can omit it, but it is required for users with `setup.delivery: email`.
+- `MAIL_FROM` is not marked required because fleets without email setup can omit it, but it is required for users with `setup.delivery: email`.
 
 ## AT Protocol smoke/config checklist
 
@@ -427,6 +466,45 @@ Notes:
 - The ATProto identifier and authority flag are public instance config and belong in `users/<handle>.yaml`. Only the DNS-designated authority account may set `lexiconAuthority: true`.
 - The ATProto app password is secret and belongs only in the encrypted per-user secret payload.
 - For smoke deployments, pin only the smoke cohort/user to the released brain version that contains ATProto support.
+
+## Resend newsletter checklist
+
+Use this when a pilot user's brain sends its newsletter through Resend.
+
+1. Create a full-access API key in the user's Resend account (the newsletter manages contacts and broadcasts, which a sending-only key cannot).
+2. Put it in `users/<handle>.secrets.yaml`:
+
+   ```yaml
+   resendApiKey: <resend-api-key>
+   ```
+
+3. Encrypt the per-user secret payload:
+   - `bunx brains-ops secrets:encrypt . <handle>`
+4. Add `newsletter` to the user's capabilities and configure the provider in `users/<handle>.yaml`:
+
+   ```yaml
+   plugins:
+     newsletter:
+       provider:
+         type: resend
+         apiKey: ${RESEND_API_KEY}
+         segmentId: <segment-id>
+         from: "Name <sender@verified-domain>"
+   ```
+
+5. Reconcile/deploy the user or cohort, then check the brain lists the segment's contacts with `newsletter_subscribers`.
+
+Notes:
+
+- `secrets:encrypt` takes `resendApiKey` only from the user's secrets file or the existing encrypted payload, never from `RESEND_API_KEY` in the operator environment: that key belongs to the operator's own Resend account.
+- The segment ID and sender are public config and belong in `users/<handle>.yaml`; the sender's domain must be verified in the same Resend account.
+
+## Each brain's encryption key
+
+Every brain has its own `brainEncryptionKey` in `users/<handle>.secrets.yaml.age`. It encrypts every secret the brain stores, such as its account settings and the Matrix keys it holds, and reaches the brain as `BRAIN_ENCRYPTION_KEY`. The Reconcile workflow runs `brains-ops secrets:ensure-keys`, which generates the key for any brain without one and commits the file.
+
+- Never replace or remove the key: what the brain encrypted with it would be lost.
+- `secrets:encrypt` keeps the key from the existing encrypted file, and refuses to rewrite a file it cannot read without the age identity.
 
 ## Discord application credential checklist
 

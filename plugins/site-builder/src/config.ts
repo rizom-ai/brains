@@ -1,7 +1,10 @@
-import type { Template } from "@brains/plugins";
+import type { Template } from "@brains/sdk/internal/presentation";
 import type { LayoutComponent } from "@brains/site-engine";
 import { z } from "@brains/utils/zod";
+import { installableSchema } from "./lib/installable-site";
 import {
+  languageTagSchema,
+  siteLayoutCopySchema,
   RouteDefinitionSchema,
   siteMetadataSchema,
   type EntityDisplayEntry,
@@ -38,6 +41,9 @@ type SiteBuilderConfigSchema = z.ZodObject<{
   autoRebuild: z.ZodDefault<z.ZodBoolean>;
   rebuildDebounce: z.ZodDefault<z.ZodNumber>;
   staticAssets: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>;
+  installable: z.ZodOptional<typeof installableSchema>;
+  languages: z.ZodOptional<z.ZodArray<typeof languageTagSchema>>;
+  layoutCopy: z.ZodOptional<typeof siteLayoutCopySchema>;
 }>;
 
 export const siteBuilderConfigSchema: SiteBuilderConfigSchema = z.object({
@@ -52,7 +58,7 @@ export const siteBuilderConfigSchema: SiteBuilderConfigSchema = z.object({
   sharedImagesDir: z
     .string()
     .describe(
-      "Shared directory for optimized images (used by both preview and production)",
+      "Preview image directory, separate from the production site's own images",
     )
     .default("./dist/images"),
   workingDir: z
@@ -110,6 +116,23 @@ export const siteBuilderConfigSchema: SiteBuilderConfigSchema = z.object({
     .optional()
     .describe(
       "Static files to write to the output directory at build time. Keys are output paths (e.g. '/canvases/tree.js'), values are file contents as strings. Typically supplied by a SitePackage via text imports.",
+    ),
+  installable: installableSchema
+    .optional()
+    .describe(
+      "Makes the site installable: a web app manifest, and a service worker that keeps the pages and files a reader opens so they read again offline. Only what the brain marks as cacheable is kept.",
+    ),
+  languages: z
+    .array(languageTagSchema)
+    .min(1)
+    .optional()
+    .describe(
+      "The site's languages, the first its default. Every other language is built under its lowercased tag from copy saved for it.",
+    ),
+  layoutCopy: siteLayoutCopySchema
+    .optional()
+    .describe(
+      "The layout's own words, kept in the brain per language and handed to the layout. Supplied by a SitePackage.",
     ),
 });
 

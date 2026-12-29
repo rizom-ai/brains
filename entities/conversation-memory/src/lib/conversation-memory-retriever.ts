@@ -4,35 +4,55 @@ import {
   ACTION_ITEM_ENTITY_TYPE,
 } from "@brains/action-items";
 import { actorRefKey, type ActorRef } from "@brains/contracts";
-import type { ContentVisibility, EntityPluginContext } from "@brains/plugins";
+import type { ContentVisibility } from "@brains/sdk/internal/service-runtime";
 import {
   decisionSchema,
+  insightSchema,
   type DecisionEntity,
+  type InsightEntity,
 } from "../schemas/conversation-memory";
 import { summarySchema, type SummaryEntity } from "../schemas/summary";
+import { compareIds } from "@brains/utils/sort";
 import { z } from "@brains/utils/zod";
-import { SummaryAdapter } from "../adapters/summary-adapter";
-import { DECISION_ENTITY_TYPE, SUMMARY_ENTITY_TYPE } from "./constants";
-import { getConversationSpaceId } from "./summary-space-eligibility";
+import { parseSummaryBody } from "./summary-body";
+import type { MemoryContext } from "./memory-context";
+import {
+  DECISION_ENTITY_TYPE,
+  INSIGHT_ENTITY_TYPE,
+  SUMMARY_ENTITY_TYPE,
+} from "./constants";
 import { buildFallbackExcerpt } from "./excerpt";
+
+/** The space a conversation or a memory belongs to, for same-space recall. */
+function getConversationSpaceId(scope: {
+  interfaceType: string;
+  channelId: string;
+}): string {
+  return `${scope.interfaceType}:${scope.channelId}`;
+}
 
 const DEFAULT_MEMORY_LIMIT = 5;
 const CANDIDATE_MULTIPLIER = 4;
 const MEMORY_ENTITY_TYPES = [
   SUMMARY_ENTITY_TYPE,
   DECISION_ENTITY_TYPE,
+  INSIGHT_ENTITY_TYPE,
   ACTION_ITEM_ENTITY_TYPE,
 ];
 const MAX_AGENT_CONTEXT_CONTENT_LENGTH = 1600;
 const MAX_SUMMARY_CONTEXT_ENTRIES = 3;
 const MAX_SUMMARY_CONTEXT_KEY_POINTS = 5;
-const summaryAdapter = new SummaryAdapter();
 
 export const conversationMemorySearchEntitySchema: ReturnType<
   typeof z.union<
-    [typeof summarySchema, typeof decisionSchema, typeof actionItemSchema]
+    [
+      typeof summarySchema,
+      typeof decisionSchema,
+      typeof insightSchema,
+      typeof actionItemSchema,
+    ]
   >
-> = z.union([summarySchema, decisionSchema, actionItemSchema]);
+> = z.union([summarySchema, decisionSchema, insightSchema, actionItemSchema]);
 type ConversationMemorySearchEntity = z.output<
   typeof conversationMemorySearchEntitySchema
 >;
@@ -52,7 +72,7 @@ export interface RetrieveConversationMemoryInput {
 
 export interface RetrievedConversationMemory {
   id: string;
-  entityType: "summary" | "decision" | "action-item";
+  entityType: "summary" | "decision" | "insight" | "action-item";
   conversationId: string;
   spaceId: string;
   channelId: string;
@@ -81,8 +101,11 @@ interface MemoryCandidate {
 }
 
 export class ConversationMemoryRetriever {
-  private readonly context: EntityPluginContext;
-  constructor(context: EntityPluginContext) {
+  private readonly context: Pick<
+    MemoryContext,
+    "entityService" | "conversations"
+  >;
+  constructor(context: Pick<MemoryContext, "entityService" | "conversations">) {
     this.context = context;
   }
 
@@ -99,7 +122,8 @@ export class ConversationMemoryRetriever {
     );
 
     const scopedCandidates = candidates
-      // Action items tracked from the Inbox have no conversation to recall.
+      // An action item tracked from the Inbox and a decision recorded
+      // outside a conversation have no conversation to recall.
       .filter(
         (candidate) => this.conversationOf(candidate.entity) !== undefined,
       )
@@ -121,7 +145,8 @@ export class ConversationMemoryRetriever {
         if (leftSameSpace !== rightSameSpace) return leftSameSpace ? -1 : 1;
         if (right.score !== left.score) return right.score - left.score;
         return (
-          Date.parse(right.entity.updated) - Date.parse(left.entity.updated)
+          Date.parse(right.entity.updated) - Date.parse(left.entity.updated) ||
+          compareIds(left.entity.id, right.entity.id)
         );
       })
       .filter((candidate) => {
@@ -225,7 +250,7 @@ export class ConversationMemoryRetriever {
       ...(entity.entityType === SUMMARY_ENTITY_TYPE
         ? {
             messageCount: entity.metadata.messageCount,
-            entryCount: entity.metadata.entryCount,
+            entryCount: parseSummaryBody(entity.content).entries.length,
           }
         : { status: entity.metadata.status }),
     };
@@ -241,14 +266,20 @@ export class ConversationMemoryRetriever {
 
   /** Every actor id a memory names, aliases included. */
   private identityKeys(entity: ConversationMemorySearchEntity): string[] {
-    if (this.isSummaryEntity(entity) || this.isDecisionEntity(entity)) {
+    if (
+      this.isSummaryEntity(entity) ||
+      this.isDecisionEntity(entity) ||
+      this.isInsightEntity(entity)
+    ) {
       const references: Array<{
         identity?: ActorRef | undefined;
         identityAliases?: ActorRef[] | undefined;
       }> = this.isSummaryEntity(entity)
         ? (entity.metadata.participants ?? [])
         : [
-            ...(entity.metadata.decidedBy ?? []),
+            ...(this.isDecisionEntity(entity)
+              ? (entity.metadata.decidedBy ?? [])
+              : (entity.metadata.statedBy ?? [])),
             ...(entity.metadata.mentionedBy ?? []),
           ];
       return references
@@ -273,7 +304,7 @@ export class ConversationMemoryRetriever {
   ): string {
     if (!this.isSummaryEntity(entity)) return excerpt;
 
-    const entries = summaryAdapter.parseBody(entity.content).entries;
+    const entries = parseSummaryBody(entity.content).entries;
     const content = entries
       .slice(0, MAX_SUMMARY_CONTEXT_ENTRIES)
       .map((entry) => {
@@ -316,11 +347,20 @@ export class ConversationMemoryRetriever {
     return entity.entityType === DECISION_ENTITY_TYPE;
   }
 
+  private isInsightEntity(
+    entity: ConversationMemorySearchEntity,
+  ): entity is InsightEntity {
+    return entity.entityType === INSIGHT_ENTITY_TYPE;
+  }
+
   private getEntitySpaceId(entity: ConversationMemorySearchEntity): string {
     return this.conversationOf(entity)?.spaceId ?? "";
   }
 
-  /** The conversation a memory belongs to; none for an Inbox-tracked action item. */
+  /**
+   * The conversation a memory belongs to; none for an Inbox-tracked action
+   * item or a decision recorded outside a conversation.
+   */
   private conversationOf(entity: ConversationMemorySearchEntity):
     | {
         conversationId: string;
@@ -342,15 +382,21 @@ export class ConversationMemoryRetriever {
       };
     }
     const metadata = entity.metadata;
+    // A summary is its conversation: its id is the conversation id.
+    const conversationId = this.isSummaryEntity(entity)
+      ? entity.id
+      : entity.metadata.conversationId;
+    const { channelId, interfaceType } = metadata;
+    if (!conversationId || !channelId || !interfaceType) return undefined;
     return {
-      conversationId: metadata.conversationId,
+      conversationId,
       spaceId:
         "spaceId" in metadata && typeof metadata.spaceId === "string"
           ? metadata.spaceId
-          : getConversationSpaceId(metadata),
-      channelId: metadata.channelId,
+          : getConversationSpaceId({ interfaceType, channelId }),
+      channelId,
       ...(metadata.channelName ? { channelName: metadata.channelName } : {}),
-      interfaceType: metadata.interfaceType,
+      interfaceType,
     };
   }
 }

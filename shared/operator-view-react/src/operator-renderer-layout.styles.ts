@@ -12,13 +12,23 @@ export const rendererLayoutStyles: Record<
   | "message"
   | "error"
   | "empty"
+  | "cellEmpty"
   | "links"
   | "cell"
-  | "dropAllowed",
+  | "dropAllowed"
+  | "matrixFrame"
+  | "cellFilters"
+  | "cellFilter"
+  | "filterCount"
+  | "cellCount"
+  | "cellMore"
+  | "compactCaption"
+  | "compactMatrix"
+  | "compactCell"
+  | "matrix",
   stylex.StyleXStyles
 > & {
   caption: stylex.StyleXStyles<Record<string, string | number | null>>;
-  matrix: (columns: number) => stylex.StyleXStyles;
 } = stylex.create({
   head: {
     display: "flex",
@@ -47,7 +57,7 @@ export const rendererLayoutStyles: Record<
   kicker: {
     display: "block",
     marginBottom: 6,
-    color: "var(--console-accent)",
+    color: "var(--console-accent-text)",
     fontFamily: "var(--console-mono)",
     fontSize: 9,
     letterSpacing: ".18em",
@@ -110,6 +120,8 @@ export const rendererLayoutStyles: Record<
     fontSize: 12.5,
     overflowWrap: "anywhere",
   },
+  // An empty column says so close under its heading.
+  cellEmpty: { padding: "4px 0 2px" },
   links: {
     display: "flex",
     flexWrap: "wrap",
@@ -125,24 +137,49 @@ export const rendererLayoutStyles: Record<
     },
     minWidth: 0,
   },
-  matrix: (columns: number) => ({
+  // The matrix lays out by its own width in any host: columns hold their
+  // count while each keeps room for a card, then pair up, then stack.
+  matrixFrame: {
+    containerName: "operator-matrix",
+    containerType: "inline-size",
+    minWidth: 0,
+  },
+  matrix: {
     display: "grid",
     gap: 18,
     minWidth: 0,
     gridTemplateColumns: {
-      default: `repeat(${columns}, minmax(0, 1fr))`,
-      "@media (max-width: 720px)": "minmax(0, 1fr)",
+      default: "minmax(0, 1fr)",
+      ':is([data-columns="2"])': "repeat(2, minmax(0, 1fr))",
+      ':is([data-columns="3"])': "repeat(3, minmax(0, 1fr))",
+      ':is([data-columns="4"])': "repeat(4, minmax(0, 1fr))",
+      "@container operator-matrix (min-width: 481px) and (max-width: 900px)": {
+        default: "minmax(0, 1fr)",
+        ':is([data-columns="2"], [data-columns="3"], [data-columns="4"])':
+          "repeat(2, minmax(0, 1fr))",
+      },
+      "@container operator-matrix (max-width: 480px)": {
+        default: "minmax(0, 1fr)",
+        ':is([data-columns="2"], [data-columns="3"], [data-columns="4"])':
+          "minmax(0, 1fr)",
+      },
     },
-  }),
+  },
   cell: {
+    containerName: "operator-cell",
+    containerType: "inline-size",
     minWidth: 0,
     padding: "14px 16px 16px",
     borderWidth: 1,
     borderStyle: "solid",
     borderColor: "var(--console-rule-strong)",
-    borderTopWidth: 2,
+    // A column draws its edge alike all round; one with a tone marks it.
+    borderTopWidth: {
+      default: 1,
+      ':is([data-tone="good"], [data-tone="warn"], [data-tone="error"])': 2,
+    },
     borderTopColor: {
-      default: "var(--console-text-muted)",
+      default: "var(--console-rule-strong)",
       ':is([data-tone="good"])': "var(--console-ok)",
       ':is([data-tone="warn"])': "var(--console-warn)",
       ':is([data-tone="error"])': "var(--console-err)",
@@ -150,6 +187,55 @@ export const rendererLayoutStyles: Record<
     borderRadius: 8,
     backgroundColor: "var(--console-card)",
   },
+  cellFilters: {
+    display: "flex",
+    overflowX: "auto",
+    gap: 2,
+    padding: 4,
+    margin: "-4px -4px 6px",
+    scrollbarWidth: "thin",
+  },
+  cellFilter: {
+    display: "grid",
+    justifyItems: "center",
+    alignContent: "center",
+    gap: 2,
+    flex: "1 0 auto",
+    minHeight: { default: 48, "@media (max-height: 520px)": 44 },
+    minWidth: 44,
+    padding: "4px 6px",
+    borderWidth: 0,
+    borderRadius: 9,
+    fontFamily: "var(--console-ui)",
+    fontSize: 13,
+    fontWeight: 600,
+    lineHeight: 1.2,
+    cursor: "pointer",
+    color: {
+      default: "var(--console-text-muted)",
+      ':is([aria-pressed="true"])': "var(--console-accent-text)",
+    },
+    backgroundColor: {
+      default: "transparent",
+      ':is([aria-pressed="true"])': "var(--console-accent-soft)",
+    },
+    ":focus-visible": {
+      outlineWidth: 2,
+      outlineStyle: "solid",
+      outlineColor: "var(--console-accent)",
+      outlineOffset: 2,
+    },
+  },
+  filterCount: {
+    fontFamily: "var(--console-mono)",
+    fontSize: 12,
+    fontWeight: 500,
+  },
+  cellCount: { fontWeight: 400, letterSpacing: 0 },
+  cellMore: { margin: "11px 0 0" },
+  compactMatrix: { gap: 12 },
+  compactCell: { padding: "10px 10px 4px" },
+  compactCaption: { marginBottom: 0, fontSize: 14, fontWeight: 600 },
   /** A cell the dragged card can move to. */
   dropAllowed: {
     borderStyle: "dashed",

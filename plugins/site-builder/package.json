@@ -1,32 +1,34 @@
 {
   "name": "@brains/site-builder-plugin",
   "license": "AGPL-3.0-only",
-  "version": "0.2.0-alpha.568",
+  "version": "0.2.0-alpha.1281",
   "description": "Static site generation plugin for Brain system",
   "dependencies": {
     "@brains/contracts": "workspace:*",
     "@brains/image": "workspace:*",
-    "@brains/plugins": "workspace:*",
+    "@brains/installable": "workspace:*",
+    "@brains/sdk": "workspace:*",
     "@brains/site-composition": "workspace:*",
     "@brains/site-engine": "workspace:*",
-    "@brains/ui-library": "workspace:*",
     "@brains/utils": "workspace:*",
+    "@brains/webfonts": "workspace:*",
+    "@rizom/brain-ui": "workspace:*",
     "@tailwindcss/typography": "^0.5.20",
     "react": "^19.2.7",
-    "react-dom": "^19.2.7"
+    "react-dom": "^19.2.7",
+    "tailwindcss": "^4.3.1"
   },
   "devDependencies": {
     "@brains/entity-service": "workspace:*",
-    "@brains/eslint-config": "workspace:*",
     "@brains/job-queue": "workspace:*",
+    "@brains/plugins": "workspace:*",
     "@brains/test-utils": "workspace:*",
     "@brains/typescript-config": "workspace:*",
     "@libsql/client": "^0.17.4",
-    "@types/bun": "^1.4.0",
+    "@types/bun": "^1.5.0",
     "@types/react": "^19.2.17",
     "@types/react-dom": "^19.0.3",
-    "eslint": "^10.5.0",
-    "typescript": "^7.0.2"
+    "typescript": "^7.1.2"
   },
   "exports": {
     ".": "./src/index.ts"
@@ -34,10 +36,8 @@
   "private": true,
   "scripts": {
     "clean": "rm -rf dist",
-    "lint": "eslint . --max-warnings 0",
-    "lint:fix": "eslint . --max-warnings 0 --fix",
     "test": "bun test",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "bun check --no-script --declaration"
   },
   "type": "module"
 }

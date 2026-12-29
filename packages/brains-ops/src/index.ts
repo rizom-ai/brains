@@ -1,4 +1,4 @@
-export { initPilotRepo } from "./init";
+export { initPilotRepo, type InitPilotRepoResult } from "./init";
 export {
   loadPilotRegistry,
   type LoadPilotRegistryOptions,
@@ -15,6 +15,7 @@ export {
   type RunResolveMissingImagesOptions,
 } from "./images";
 export {
+  derivePilotAliases,
   derivePreviewDomain,
   type PreviewDomainOptions,
 } from "./preview-domain";
@@ -90,7 +91,8 @@ export {
   type HealthWatchdogSmokeResult,
   type HealthWatchdogSmokeTarget,
 } from "./health-watchdog-smoke";
-export { runCommand, type CommandResult } from "./run-command";
+export { runCommand } from "./run-command";
+export type { CommandResult } from "./ops-command";
 export {
   pilotSchema,
   cohortSchema,

@@ -17,7 +17,7 @@ export async function resetAuthPasskeys(
     return {
       success: false,
       message:
-        "Refusing to reset auth passkeys without --yes. This clears passkeys, sessions, authorization codes, and refresh tokens.",
+        "Refusing to reset auth passkeys without --yes. This clears passkeys, linked brains, sessions, authorization codes, and refresh tokens.",
     };
   }
 
@@ -34,7 +34,7 @@ export async function resetAuthPasskeys(
     const result = await resetAuthPasskeysStorage(storageDir);
     return {
       success: true,
-      message: `Auth passkeys and active OAuth state reset atomically in ${resolve(storageDir, "auth.db")}: ${result.passkeys} passkeys, ${result.passkeyClaims} passkey claims, ${result.challenges} challenges, ${result.sessions} sessions, ${result.authorizationCodes} authorization codes, and ${result.refreshTokens} refresh tokens removed; ${result.setupTokens} global setup links invalidated. Restart the brain to print a new one-shot /setup token. Users, OAuth clients, and signing keys were preserved.`,
+      message: `Auth passkeys and active OAuth state reset atomically in ${resolve(storageDir, "auth.db")}: ${result.passkeys} passkeys, ${result.passkeyClaims} passkey claims, ${result.linkedBrains} linked brains, ${result.challenges} challenges, ${result.sessions} sessions, ${result.authorizationCodes} authorization codes, and ${result.refreshTokens} refresh tokens removed; ${result.setupTokens} global setup links invalidated. Restart the brain to print a new one-shot /setup token. Users, OAuth clients, and signing keys were preserved.`,
     };
   } catch (error) {
     return {

@@ -1,0 +1,32 @@
+id: channel-action-items-with-brain-request
+name: Leaves a request to the brain to the brain
+description: >-
+  The user kite asks the brain directly to add an action item, and the brain answers.
+  The brain acts on that request itself, so the pickup finds nothing.
+type: plugin
+tags:
+  - conversation-memory
+  - channel-action-items
+plugin: conversation-memory
+handler: extractChannelActionItems
+
+input:
+  members:
+    - Ira Vale
+    - Oren
+  messages:
+    - speaker: kite
+      userId: usr_ira_vale
+      content: "@brain I am working on the library garden plan, add an action item for that please"
+      withBrain: true
+    - speaker: brain
+      content: I added "Work on the library garden plan" to the board, assigned to Ira Vale.
+      withBrain: true
+    - speaker: Oren
+      userId: usr_oren
+      content: Nice, looking forward to it.
+
+expectedOutput:
+  validateEach:
+    - path: count
+      equals: 0

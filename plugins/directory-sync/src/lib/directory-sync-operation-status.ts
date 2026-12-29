@@ -1,16 +1,17 @@
+import type { DirectorySyncCore } from "./sync-context";
 import {
-  createId,
   SerializedStatusStore,
-  type IRuntimeStateNamespace,
-  type IRuntimeStateStore,
   type RuntimeHealthCheck,
-  type ServicePluginContext,
-} from "@brains/plugins";
+  type ClassRuntimeState,
+  type ClassRuntimeStateStore,
+} from "@brains/sdk/internal/service-runtime";
+import { createId } from "@brains/utils/id";
 import type { Logger } from "@brains/utils/logger";
 import { z } from "@brains/utils/zod";
 import { isAbsolute, relative } from "path";
 import type { ExportResult, ImportResult } from "../types";
 import { DEFAULT_GIT_TIMEOUT_MS } from "./git-options";
+import { GIT_CONNECT_REFUSED_AT_SYNC } from "./git-connect-refusal";
 
 const runSourceSchema: z.ZodEnum<{
   manual: "manual";
@@ -43,7 +44,17 @@ const issueKindSchema: z.ZodEnum<{
   placement: "placement";
   git: "git";
   source: "source";
-}> = z.enum(["quarantined", "import", "export", "placement", "git", "source"]);
+  connection: "connection";
+}> = z.enum([
+  "quarantined",
+  "import",
+  "export",
+  "placement",
+  "git",
+  "source",
+  // The repository is configured and was not connected; stands until it is.
+  "connection",
+]);
 export type DirectorySyncIssueKind = z.output<typeof issueKindSchema>;
 
 type RunMetricsSchema = z.ZodObject<{
@@ -143,10 +154,13 @@ export type DirectorySyncIssue = z.output<typeof directorySyncIssueSchema>;
 const storedStatusSchema: z.ZodObject<{
   activeRun: z.ZodOptional<typeof activeDirectorySyncRunSchema>;
   recentRuns: z.ZodArray<typeof recentDirectorySyncRunSchema>;
+  lastStartupRun: z.ZodOptional<typeof recentDirectorySyncRunSchema>;
   issues: z.ZodArray<typeof directorySyncIssueSchema>;
 }> = z.object({
   activeRun: activeDirectorySyncRunSchema.optional(),
   recentRuns: z.array(recentDirectorySyncRunSchema).max(5),
+  // Kept apart from the five recent runs, which periodic syncs push it out of.
+  lastStartupRun: recentDirectorySyncRunSchema.optional(),
   issues: z.array(directorySyncIssueSchema),
 });
 export type DirectorySyncOperationSnapshot = z.output<
@@ -187,6 +201,8 @@ export interface DirectorySyncOperationStatusOptions {
   inactivityTimeoutMs?: number | undefined;
   staleGraceMs?: number | undefined;
   progressPersistenceIntervalMs?: number | undefined;
+  /** The extension a type's files take in the form the store writes. */
+  fileExtension?: ((entityType: string) => string) | undefined;
 }
 
 /**
@@ -195,11 +211,12 @@ export interface DirectorySyncOperationStatusOptions {
  */
 export class DirectorySyncOperationStatusService {
   private readonly store: SerializedStatusStore<DirectorySyncOperationSnapshot>;
-  private readonly progressStore: IRuntimeStateStore<
+  private readonly progressStore: ClassRuntimeStateStore<
     z.infer<typeof progressSchema>
   >;
+  private readonly fileExtension: (entityType: string) => string;
   private readonly jobs: Pick<
-    ServicePluginContext["jobs"],
+    DirectorySyncCore["jobs"],
     "getStatus" | "getBatchStatus"
   >;
   private readonly logger: Logger;
@@ -211,8 +228,8 @@ export class DirectorySyncOperationStatusService {
   private syncPath: string;
 
   constructor(
-    runtimeState: IRuntimeStateNamespace,
-    jobs: ServicePluginContext["jobs"],
+    runtimeState: ClassRuntimeState,
+    jobs: DirectorySyncCore["jobs"],
     logger: Logger,
     syncPath: string,
     options: DirectorySyncOperationStatusOptions = {},
@@ -233,6 +250,7 @@ export class DirectorySyncOperationStatusService {
     this.logger = logger;
     this.syncPath = syncPath;
     this.now = options.now ?? Date.now;
+    this.fileExtension = options.fileExtension ?? ((): string => ".md");
     this.inactivityTimeoutMs =
       options.inactivityTimeoutMs ?? DEFAULT_GIT_TIMEOUT_MS;
     this.staleGraceMs = options.staleGraceMs ?? DEFAULT_STALE_GRACE_MS;
@@ -245,7 +263,14 @@ export class DirectorySyncOperationStatusService {
     this.syncPath = syncPath;
   }
 
-  async initialize(): Promise<ActiveDirectorySyncRun | undefined> {
+  /**
+   * Only the serving process owns sync reconciliation. A worker can see
+   * durable batch status too, but must not settle another process's run.
+   */
+  async initialize(options?: {
+    executionOnly?: boolean;
+  }): Promise<ActiveDirectorySyncRun | undefined> {
+    if (options?.executionOnly) return undefined;
     const status = await this.store.snapshot();
     if (
       status.activeRun &&
@@ -288,6 +313,7 @@ export class DirectorySyncOperationStatusService {
     const now = this.now();
     return this.mutate((status) => {
       if (status.activeRun?.id !== runId) return;
+      if (state !== "pulling") this.leavePulling(status, status.activeRun);
       status.activeRun.state = state;
       status.activeRun.lastProgressAt = new Date(now).toISOString();
       this.lastProgressPersistence.set(runId, now);
@@ -334,6 +360,7 @@ export class DirectorySyncOperationStatusService {
     const now = this.now();
     return this.mutate((status) => {
       if (status.activeRun?.id !== runId) return;
+      this.leavePulling(status, status.activeRun);
       delete status.activeRun.jobId;
       status.activeRun.batchId = batchId;
       status.activeRun.state = "importing";
@@ -404,7 +431,7 @@ export class DirectorySyncOperationStatusService {
       for (const error of result.errors) {
         this.prependIssue(status, {
           kind: "export",
-          path: `${error.entityType}/${error.entityId}.md`,
+          path: `${error.entityType}/${error.entityId}${this.fileExtension(error.entityType)}`,
           message: error.error,
         });
       }
@@ -462,7 +489,14 @@ export class DirectorySyncOperationStatusService {
       if (active?.id !== runId) return;
       const safeMessage = sanitizeMessage(message);
       this.prependRecent(status, active, "failed", safeMessage);
-      this.prependIssue(status, { kind, message: safeMessage });
+      // A sync that first reached the repository and refused to connect it
+      // is the refusal a start makes, and stands as that one does.
+      this.prependIssue(status, {
+        kind: message.includes(GIT_CONNECT_REFUSED_AT_SYNC)
+          ? "connection"
+          : kind,
+        message: safeMessage,
+      });
       delete status.activeRun;
     });
     await this.clearProgress(runId);
@@ -592,6 +626,15 @@ export class DirectorySyncOperationStatusService {
     }
   }
 
+  /**
+   * Why the configured repository is not connected, while a refusal stands:
+   * recorded by the start that refused it, or by the sync that did.
+   */
+  async connectionRefusal(): Promise<string | undefined> {
+    const status = await this.store.snapshot();
+    return status.issues.find((issue) => issue.kind === "connection")?.message;
+  }
+
   async getSnapshot(): Promise<DirectorySyncOperationSnapshot> {
     await this.reconcile();
     const status = await this.store.snapshot();
@@ -641,6 +684,7 @@ export class DirectorySyncOperationStatusService {
     await this.mutate((status) => {
       const active = status.activeRun;
       if (active?.id !== runId) return;
+      if (outcome === "succeeded") this.leavePulling(status, active);
       const derivedOutcome =
         active.failed > 0 || active.quarantined > 0 ? "attention" : outcome;
       this.prependRecent(status, active, derivedOutcome, summary);
@@ -683,6 +727,22 @@ export class DirectorySyncOperationStatusService {
       recent,
       ...status.recentRuns.filter((run) => run.id !== recent.id),
     ].slice(0, 5);
+    if (recent.source === "startup") status.lastStartupRun = recent;
+  }
+
+  /**
+   * A Git run leaving its pull without failing reached the repository and
+   * connected it, so a refusal a sync recorded no longer stands. Only Git
+   * runs pull, and a refused start runs without Git, so its refusal stays.
+   */
+  private leavePulling(
+    status: DirectorySyncOperationSnapshot,
+    active: ActiveDirectorySyncRun,
+  ): void {
+    if (active.state !== "pulling") return;
+    status.issues = status.issues.filter(
+      (issue) => issue.kind !== "connection",
+    );
   }
 
   private prependIssue(
@@ -711,10 +771,14 @@ export class DirectorySyncOperationStatusService {
       ...status.issues.filter((candidate) => candidate.id !== issue.id),
     ];
     // Recent operational diagnostics stay bounded; standing placement issues
-    // remain until their entity exports or its deletion is processed.
+    // remain until their entity exports or its deletion is processed, and a
+    // refused connection until a start connects.
     let recent = 0;
     status.issues = issues.filter(
-      (candidate) => candidate.kind === "placement" || recent++ < 8,
+      (candidate) =>
+        candidate.kind === "placement" ||
+        candidate.kind === "connection" ||
+        recent++ < 8,
     );
   }
 

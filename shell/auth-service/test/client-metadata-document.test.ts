@@ -149,6 +149,57 @@ describe("ClientMetadataDocumentResolver", () => {
     expect(fetched).toBe(false);
   });
 
+  it("fetches the document from the address it checked, never from a later lookup", async () => {
+    // DNS rebinding: public when checked, private for any later lookup.
+    let lookups = 0;
+    const sent: { url: string; host: string | null }[] = [];
+    const resolver = new ClientMetadataDocumentResolver({
+      fetch: (input, init): Promise<Response> => {
+        sent.push({
+          url: String(input),
+          host: new Headers(init?.headers).get("host"),
+        });
+        return Promise.resolve(metadataResponse());
+      },
+      resolveAddresses: (): Promise<ResolvedAddress[]> => {
+        lookups += 1;
+        return Promise.resolve(
+          lookups === 1 ? PUBLIC_ADDRESS : [{ address: "10.0.0.1", family: 4 }],
+        );
+      },
+    });
+
+    await resolver.resolve(CLIENT_ID);
+
+    expect(lookups).toBe(1);
+    expect(sent).toEqual([
+      {
+        url: "https://93.184.216.34/oauth/metadata.json",
+        host: "client.example",
+      },
+    ]);
+  });
+
+  it("refuses a host with any non-public address among several", async () => {
+    let fetched = false;
+    const resolver = new ClientMetadataDocumentResolver({
+      fetch: (): Promise<Response> => {
+        fetched = true;
+        return Promise.resolve(metadataResponse());
+      },
+      resolveAddresses: (): Promise<ResolvedAddress[]> =>
+        Promise.resolve([
+          { address: "93.184.216.34", family: 4 },
+          { address: "fd00::1", family: 6 },
+        ]),
+    });
+
+    expect(
+      (await rejectedError(resolver.resolve(CLIENT_ID))).message,
+    ).toContain("non-public network address");
+    expect(fetched).toBe(false);
+  });
+
   it("validates every redirect destination before following it", async () => {
     let fetchCount = 0;
     const resolver = new ClientMetadataDocumentResolver({
@@ -201,6 +252,69 @@ describe("ClientMetadataDocumentResolver", () => {
     expect(
       (await rejectedError(resolver.resolve(CLIENT_ID))).message,
     ).toContain("exceeds 5120 bytes");
+  });
+
+  it("registers a client that can authenticate with none as a public client, whatever it prefers", async () => {
+    // ChatGPT's published document. The singular field is its preference; the
+    // plural field lists what it can use. This server's token endpoint takes
+    // none, so the client is registered as public.
+    const clientId = "https://chatgpt.com/oauth/client.json";
+    const resolver = new ClientMetadataDocumentResolver({
+      fetch: (): Promise<Response> =>
+        Promise.resolve(
+          Response.json({
+            client_id: clientId,
+            client_uri: "https://chatgpt.com/",
+            redirect_uris: [
+              "https://chatgpt.com/connector_platform_oauth_redirect",
+            ],
+            token_endpoint_auth_method: "private_key_jwt",
+            token_endpoint_auth_methods_supported: ["none", "private_key_jwt"],
+            grant_types: [
+              "authorization_code",
+              "refresh_token",
+              "urn:ietf:params:oauth:grant-type:jwt-bearer",
+            ],
+            response_types: ["code"],
+            client_name: "ChatGPT",
+            token_endpoint_auth_signing_alg: "RS256",
+            jwks_uri: "https://chatgpt.com/oauth/jwks.json",
+          }),
+        ),
+      resolveAddresses: (): Promise<ResolvedAddress[]> =>
+        Promise.resolve(PUBLIC_ADDRESS),
+    });
+
+    const client = await resolver.resolve(clientId);
+
+    expect(client.token_endpoint_auth_method).toBe("none");
+    expect(client.redirect_uris).toEqual([
+      "https://chatgpt.com/connector_platform_oauth_redirect",
+    ]);
+  });
+
+  it("rejects a client that cannot authenticate with none", async () => {
+    for (const body of [
+      { token_endpoint_auth_method: "private_key_jwt" },
+      {
+        token_endpoint_auth_method: "private_key_jwt",
+        token_endpoint_auth_methods_supported: ["private_key_jwt"],
+      },
+      {
+        token_endpoint_auth_method: "none",
+        token_endpoint_auth_methods_supported: ["private_key_jwt"],
+      },
+    ]) {
+      const resolver = new ClientMetadataDocumentResolver({
+        fetch: (): Promise<Response> => Promise.resolve(metadataResponse(body)),
+        resolveAddresses: (): Promise<ResolvedAddress[]> =>
+          Promise.resolve(PUBLIC_ADDRESS),
+      });
+
+      expect(
+        (await rejectedError(resolver.resolve(CLIENT_ID))).message,
+      ).toContain("public clients using token_endpoint_auth_method none");
+    }
   });
 
   it("rejects symmetric secrets and unsupported client authentication", async () => {

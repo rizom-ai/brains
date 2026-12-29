@@ -1,35 +1,44 @@
-import type {
-  RuntimeOperatorActionControl,
-  RuntimeStudioOperatorBlock,
-  RuntimeStudioWorkspaceData,
-  ServicePluginContext,
-  StudioWorkspaceActor,
-  StudioWorkspaceRegistration,
-} from "@brains/plugins";
-import { DECLARATIVE_STUDIO_WORKSPACE_RENDERER } from "@brains/plugins";
+import {
+  type ServiceRuntime,
+  type ServiceStudio,
+  type RuntimeOperatorActionControl,
+  type RuntimeStudioOperatorBlock,
+  type RuntimeStudioWorkspaceData,
+  type StudioAttentionItem,
+  type StudioWorkspaceActor,
+  DECLARATIVE_STUDIO_WORKSPACE_RENDERER,
+} from "@brains/sdk/internal/service-runtime";
+import { SdkError } from "@brains/contracts";
 import { queryInteger } from "@brains/utils/query";
 import { z } from "@brains/utils/zod";
 import { createAuditTabSource } from "./audit-workspace";
 import {
   composeInvitationTabSections,
+  createInvitationHandlers,
   createInvitationsTabSource,
+  type InvitationHandlers,
 } from "./invitations-workspace";
 import {
+  createPeerHandlers,
   createPeerTabSource,
   selectPeerTabSections,
+  type PeerHandlers,
 } from "./peer-tab-provider";
 import {
-  composePeopleTabSections,
-  createPeopleTabSource,
-} from "./people-workspace";
+  createGroupHandlers,
+  createGroupsTabSource,
+  type GroupHandlers,
+} from "./groups-tab";
+import { composePeopleTabSections, createPeopleTabSource } from "./people-tab";
+import { createPeopleHandlers, type PeopleHandlers } from "./people-workspace";
 import {
-  requireAuthService,
+  requireAuthBackend,
   type AdminWorkspaceSource,
 } from "./workspace-format";
 import { definedFields } from "@brains/utils/strip-undefined";
 
 const administrationQuerySchema = z.strictObject({
-  tab: z.enum(["people", "invitations", "audit"]).default("people"),
+  tab: z.enum(["people", "groups", "invitations", "audit"]).default("people"),
   selected: z.string().trim().min(1).max(200).optional(),
   state: z.enum(["pending", "history"]).optional(),
   offset: z
@@ -44,7 +53,7 @@ const administrationQuerySchema = z.strictObject({
   action: z.string().trim().min(1).max(200).optional(),
 });
 
-type ChildRegistration = Omit<StudioWorkspaceRegistration, "pluginId">;
+type ChildRegistration = Parameters<ServiceStudio["register"]>[0];
 type AdministrationTabBlock = Exclude<
   RuntimeStudioOperatorBlock,
   { type: "tabs" }
@@ -142,46 +151,125 @@ function actionRoutes(
   return routes;
 }
 
+/** The accounts that wait on an admin: suspended people and open invitations. */
 function administrationAttention(
   users: readonly {
     status: "active" | "invited" | "suspended";
     invitation?: { state: string } | undefined;
   }[],
-): number {
-  const suspended = users.filter((user) => user.status === "suspended").length;
-  const pendingInvitations = users.filter(
-    (user) =>
-      user.invitation !== undefined &&
-      !["claimed", "expired", "cancelled"].includes(user.invitation.state),
-  ).length;
-  return suspended + pendingInvitations;
+): { suspended: number; pendingInvitations: number } {
+  return {
+    suspended: users.filter((user) => user.status === "suspended").length,
+    pendingInvitations: users.filter(
+      (user) =>
+        user.invitation !== undefined &&
+        !["claimed", "expired", "cancelled"].includes(user.invitation.state),
+    ).length,
+  };
+}
+
+/** Each kind of waiting account as one item Home lists, with its tab. */
+function administrationAttentionItems(counts: {
+  suspended: number;
+  pendingInvitations: number;
+}): StudioAttentionItem[] {
+  return [
+    ...(counts.pendingInvitations > 0
+      ? [
+          {
+            id: "invitations",
+            title: `${counts.pendingInvitations} ${counts.pendingInvitations === 1 ? "invitation" : "invitations"} waiting`,
+            detail: "Not yet accepted.",
+            severity: "info" as const,
+            action: {
+              label: "Review invitations",
+              query: { tab: "invitations" },
+            },
+          },
+        ]
+      : []),
+    ...(counts.suspended > 0
+      ? [
+          {
+            id: "suspended",
+            title: `${counts.suspended} ${counts.suspended === 1 ? "person" : "people"} suspended`,
+            severity: "info" as const,
+            action: { label: "Review people", query: { tab: "people" } },
+          },
+        ]
+      : []),
+  ];
+}
+
+/** What Administration and the agent's admin tools run, one place for both. */
+export interface AdminHandlers {
+  readonly people: PeopleHandlers;
+  readonly groups: GroupHandlers;
+  readonly invitations: InvitationHandlers;
+  readonly peers: PeerHandlers;
+}
+
+export function createAdminHandlers(
+  runtime: Pick<ServiceRuntime, "auth" | "messaging">,
+): AdminHandlers {
+  return {
+    people: createPeopleHandlers(runtime),
+    groups: createGroupHandlers(runtime),
+    invitations: createInvitationHandlers(runtime),
+    peers: createPeerHandlers(runtime),
+  };
 }
 
 export async function registerAdministrationWorkspace(
-  context: ServicePluginContext,
+  runtime: ServiceRuntime,
+  handlers: AdminHandlers = createAdminHandlers(runtime),
 ): Promise<string | undefined> {
-  if (context.executionOnly || !context.studio.isAvailable()) return undefined;
-  const peopleSource = createPeopleTabSource(context);
-  const invitationsSource = createInvitationsTabSource(context);
-  const peerSource = createPeerTabSource(context);
-  const auditSource = createAuditTabSource(context);
+  if (!runtime.studio.isAvailable()) return undefined;
+  const peopleSource = createPeopleTabSource(runtime, handlers.people);
+  const groupsSource = createGroupsTabSource(runtime, handlers.groups);
+  const invitationsSource = createInvitationsTabSource(
+    runtime,
+    handlers.invitations,
+  );
+  const peerSource = createPeerTabSource(runtime, handlers.peers);
+  const auditSource = createAuditTabSource(runtime);
   const routes = actionRoutes([
     peopleSource,
+    groupsSource,
     invitationsSource,
     peerSource,
     auditSource,
   ]);
   const people = peopleSource.registration;
+  const groups = groupsSource.registration;
   const invitations = invitationsSource.registration;
   const peers = peerSource.registration;
   const audit = auditSource.registration;
 
-  const result = await context.studio.registerWorkspace({
+  return runtime.studio.register({
     id: "admin:administration",
     label: "Administration",
+    keywords: [
+      "People and access settings",
+      "Groups",
+      "Invitations",
+      "Access activity",
+      "Members",
+    ],
     rendererName: DECLARATIVE_STUDIO_WORKSPACE_RENDERER,
     priority: 10,
     permission: "admin",
+    section: "brain",
+    // ⌘K offers adding a person from anywhere, opening its form here.
+    paletteActions: [
+      {
+        name: "create-invitation",
+        label: "Invite someone",
+        permission: "admin",
+        opens: true,
+        query: { tab: "invitations" },
+      },
+    ],
     urlQuery: true,
     aliases: [
       { id: "admin:people", query: { tab: "people" } },
@@ -195,11 +283,14 @@ export async function registerAdministrationWorkspace(
       const query = administrationQuerySchema.parse(rawQuery ?? {});
       let primaryAction: RuntimeOperatorActionControl | undefined;
       let peopleBlocks = inactiveBlocks("People");
+      let groupBlocks = inactiveBlocks("Groups");
       let invitationBlocks = inactiveBlocks("Invitations");
       let auditBlocks = inactiveBlocks("Audit");
 
       if (query.tab === "people") {
-        const [peopleData, peerData] = await Promise.all([
+        // Adding a person is offered where people are listed; the form is
+        // the Invitations tab's own, so that tab's source supplies it.
+        const [peopleData, peerData, invitationData] = await Promise.all([
           loadChild(
             people,
             actor,
@@ -215,7 +306,9 @@ export async function registerAdministrationWorkspace(
             },
             signal,
           ),
+          loadChild(invitations, actor, {}, signal),
         ]);
+        primaryAction = invitationData.view.primaryAction;
         const peerSections = selectPeerTabSections(peerData.view.blocks);
         const peopleSections = composePeopleTabSections(
           tabBlocks(peopleData.view.blocks, "People"),
@@ -229,6 +322,14 @@ export async function registerAdministrationWorkspace(
           peerSections.people,
         );
         peopleBlocks = [...peopleSections.blocks];
+      } else if (query.tab === "groups") {
+        const groupData = await loadChild(
+          groups,
+          actor,
+          { ...(query.selected ? { selected: query.selected } : {}) },
+          signal,
+        );
+        groupBlocks = tabBlocks(groupData.view.blocks, "Groups");
       } else if (query.tab === "invitations") {
         const [invitationData, peerData] = await Promise.all([
           loadChild(
@@ -295,6 +396,7 @@ export async function registerAdministrationWorkspace(
               queryKey: "tab",
               tabs: [
                 { id: "people", label: "People", blocks: peopleBlocks },
+                { id: "groups", label: "Groups", blocks: groupBlocks },
                 {
                   id: "invitations",
                   label: "Invitations",
@@ -308,15 +410,33 @@ export async function registerAdministrationWorkspace(
       } satisfies RuntimeStudioWorkspaceData;
     },
     actionHandler: async (request, actor, signal) => {
+      // Studio answers a failure in its public form, so a refused request
+      // says why by its code and public message.
       const actionId = requestActionId(request);
-      if (!actionId) throw new Error("Administration action id is required");
+      if (!actionId) {
+        throw new SdkError("invalid_input", {
+          publicMessage: "Administration action id is required",
+        });
+      }
       const source = routes.get(actionId);
-      if (!source)
-        throw new Error(`Unknown Administration action: ${actionId}`);
+      if (!source) {
+        throw new SdkError("not_found", {
+          publicMessage: `Unknown Administration action: ${actionId}`,
+        });
+      }
       return runChildAction(source, request, actor, signal);
     },
-    badgeProvider: async () =>
-      administrationAttention(await requireAuthService().listAdminUsers()),
+    badgeProvider: async () => {
+      const counts = administrationAttention(
+        await requireAuthBackend(runtime).listAdminUsers(),
+      );
+      return counts.suspended + counts.pendingInvitations;
+    },
+    attentionProvider: async () =>
+      administrationAttentionItems(
+        administrationAttention(
+          await requireAuthBackend(runtime).listAdminUsers(),
+        ),
+      ),
   });
-  return result ? result.workspaceUrl : undefined;
 }

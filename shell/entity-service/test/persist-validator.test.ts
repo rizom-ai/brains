@@ -56,7 +56,7 @@ describe("EntityRegistry persist validators", () => {
       throw new Error("nope");
     });
 
-    expect(
+    await expect(
       ctx.entityService.createEntity({
         entity: createNoteInput({
           title: "Blocked",

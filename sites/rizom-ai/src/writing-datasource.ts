@@ -1,71 +1,52 @@
-import type {
-  BaseDataSourceContext,
-  DataSource,
-  DataSourceSchema,
-  IShell,
-} from "@brains/plugins";
+// A published site bundles its declarations; this entry carries no runtime.
+import {
+  defineDataSource,
+  type DataSourceDefinition,
+} from "@brains/sdk/internal/site-runtime";
 import { z } from "@rizom/site";
 import { writingSchema } from "./writing";
-
-/** Where the archive's lists come from: the blog's and the decks' own datasources. */
-export interface WritingSources {
-  posts: () => DataSource | undefined;
-  decks: () => DataSource | undefined;
-}
 
 const LIMIT = 100;
 const postList = z.object({ posts: writingSchema.shape.posts });
 const deckList = z.object({ decks: writingSchema.shape.decks });
+const referenceList = z.object({
+  references: writingSchema.shape.references,
+});
 
 /**
- * The Writing archive's data: every essay and presentation, read through the
- * blog's and the decks' datasources so drafts stay out of production the way
- * their own lists keep them out, and so this site carries neither plugin.
+ * The Writing archive's data: every essay and presentation, and the members'
+ * writing, read through the blog's, the decks' and the references' own
+ * datasources so drafts and withdrawn pieces stay out of production the way
+ * their own lists keep them out, and so this site carries none of the
+ * plugins.
  */
-export class RizomWritingDataSource implements DataSource {
-  public readonly id = "rizom:writing";
-  public readonly name = "Rizom Writing DataSource";
-  public readonly description =
-    "The essays and presentations for the Writing archive";
-
-  private readonly sources: WritingSources;
-
-  constructor(sources: WritingSources) {
-    this.sources = sources;
-  }
-
-  async fetch<T>(
-    _query: unknown,
-    outputSchema: DataSourceSchema<T>,
-    context: BaseDataSourceContext,
-  ): Promise<T> {
-    const posts = this.sources.posts();
-    const decks = this.sources.decks();
-    const [postData, deckData] = await Promise.all([
-      posts?.fetch
-        ? posts.fetch(
-            { entityType: "post", query: { limit: LIMIT } },
-            postList,
-            context,
-          )
-        : postList.parse({}),
-      decks?.fetch
-        ? decks.fetch(
-            { entityType: "deck", query: { limit: LIMIT } },
-            deckList,
-            context,
-          )
-        : deckList.parse({}),
+export const writingDataSource: DataSourceDefinition = defineDataSource({
+  id: "writing",
+  name: "Rizom Writing DataSource",
+  description:
+    "The essays and presentations, and the members' writing, for the Writing archive",
+  fetch: async (_query, _entities, context) => {
+    const [postData, deckData, referenceData] = await Promise.all([
+      context.dataSources.fetch(
+        "@brains/blog:entities",
+        { entityType: "post", query: { limit: LIMIT } },
+        postList,
+      ),
+      context.dataSources.fetch(
+        "@brains/decks:entities",
+        { entityType: "deck", query: { limit: LIMIT } },
+        deckList,
+      ),
+      context.dataSources.fetch(
+        "@brains/reference:entities",
+        { entityType: "reference", query: { limit: LIMIT } },
+        referenceList,
+      ),
     ]);
-    return outputSchema.parse({ posts: postData.posts, decks: deckData.decks });
-  }
-}
-
-/** The datasource on the brain's shell, built when the site's plugin registers. */
-export function writingDataSource(shell: IShell): DataSource {
-  const registry = shell.getDataSourceRegistry();
-  return new RizomWritingDataSource({
-    posts: () => registry.get("blog:entities"),
-    decks: () => registry.get("decks:entities"),
-  });
-}
+    return {
+      posts: (postData ?? postList.parse({})).posts,
+      decks: (deckData ?? deckList.parse({})).decks,
+      references: (referenceData ?? referenceList.parse({})).references,
+    };
+  },
+});

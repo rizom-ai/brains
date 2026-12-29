@@ -1,8 +1,14 @@
+import type { AttachAuthIdentityInput } from "@brains/contracts";
 import { createPrefixedId } from "@brains/utils/id";
-import { and, eq, gt, isNotNull, isNull } from "drizzle-orm";
-import type { AuthIdentityRecord, AuthIdentityStore } from "./identity-store";
+import { and, eq, gt, isNull } from "drizzle-orm";
+import {
+  verifiedEvidence,
+  type AuthIdentityRecord,
+  type AuthIdentityStore,
+} from "./identity-store";
 import { authInvitations } from "./invitation-schema";
 import type { AuthRuntimeDB } from "./runtime-db";
+import { requireAuthUser } from "./user-store";
 import {
   authIdentities,
   authIdentityEvidence,
@@ -19,6 +25,9 @@ export interface CompleteTargetedSetupInput {
   setupTokenId: string;
 }
 
+/** A way to sign in that comes with the setup, and only with it. */
+export type SetupIdentity = Omit<AttachAuthIdentityInput, "userId">;
+
 export interface CompletedTargetedSetup {
   user: AuthUser;
   boundIdentity?: AuthIdentityRecord;
@@ -34,31 +43,32 @@ export class TargetedSetupService {
   }
 
   async validate(input: CompleteTargetedSetupInput): Promise<void> {
-    await requireTargetedSetupContext(this.db, input);
+    await requireTargetedSetupContext(this.db, this.identityStore, input);
   }
 
   async complete(
     input: CompleteTargetedSetupInput,
+    signsInWith?: SetupIdentity,
   ): Promise<CompletedTargetedSetup> {
     const nowSeconds = Math.floor(Date.now() / 1000);
     const now = Date.now();
     const boundIdentityId = await this.db.transaction(async (tx) => {
-      const context = await requireTargetedSetupContext(tx, input);
+      const context = await requireTargetedSetupContext(
+        tx,
+        this.identityStore,
+        input,
+      );
       const claim = context.deliveryClaim;
 
       if (claim) {
-        const [verifiedEvidence] = await tx
+        const [existingEvidence] = await tx
           .select({ id: authIdentityEvidence.id })
           .from(authIdentityEvidence)
           .where(
-            and(
-              eq(authIdentityEvidence.claimId, claim.id),
-              eq(authIdentityEvidence.assurance, "verified"),
-              isNotNull(authIdentityEvidence.verifiedAt),
-            ),
+            and(eq(authIdentityEvidence.claimId, claim.id), verifiedEvidence()),
           )
           .limit(1);
-        if (!verifiedEvidence) {
+        if (!existingEvidence) {
           await tx.insert(authIdentityEvidence).values({
             id: createPrefixedId("aev"),
             claimId: claim.id,
@@ -69,6 +79,13 @@ export class TargetedSetupService {
             createdAt: now,
           });
         }
+      }
+
+      if (signsInWith) {
+        await this.identityStore.attachIdentityIn(tx, {
+          ...signsInWith,
+          userId: context.user.id,
+        });
       }
 
       if (context.user.status === "invited") {
@@ -98,7 +115,7 @@ export class TargetedSetupService {
     });
 
     return {
-      user: await this.requireUser(input.userId),
+      user: await requireAuthUser(this.db, input.userId),
       ...(boundIdentityId
         ? {
             boundIdentity:
@@ -107,20 +124,29 @@ export class TargetedSetupService {
         : {}),
     };
   }
+}
 
-  private async requireUser(userId: string): Promise<AuthUser> {
-    const [user] = await this.db
-      .select()
-      .from(authUsers)
-      .where(eq(authUsers.id, userId))
-      .limit(1);
-    if (!user) throw new Error(`Auth user not found: ${userId}`);
-    return user;
+/** Why a targeted setup link cannot register a passkey. */
+export type TargetedSetupFailure =
+  | "token-invalid"
+  | "user-unavailable"
+  | "delivery-identity-unavailable"
+  | "delivery-unconfirmed";
+
+/** A targeted setup link that cannot register a passkey, and why. */
+export class TargetedSetupError extends Error {
+  readonly reason: TargetedSetupFailure;
+
+  constructor(reason: TargetedSetupFailure, message: string) {
+    super(message);
+    this.name = "TargetedSetupError";
+    this.reason = reason;
   }
 }
 
 async function requireTargetedSetupContext(
   db: Pick<AuthRuntimeDB, "select">,
+  identities: AuthIdentityStore,
   input: CompleteTargetedSetupInput,
 ): Promise<{ user: AuthUser; deliveryClaim?: AuthIdentity }> {
   const nowSeconds = Math.floor(Date.now() / 1000);
@@ -137,7 +163,12 @@ async function requireTargetedSetupContext(
       ),
     )
     .limit(1);
-  if (!setup) throw new Error("Invalid or consumed setup token");
+  if (!setup) {
+    throw new TargetedSetupError(
+      "token-invalid",
+      "Invalid or consumed setup token",
+    );
+  }
 
   const [user] = await db
     .select()
@@ -145,7 +176,10 @@ async function requireTargetedSetupContext(
     .where(eq(authUsers.id, input.userId))
     .limit(1);
   if (!user || user.status === "suspended") {
-    throw new Error("Passkey registration user is unavailable");
+    throw new TargetedSetupError(
+      "user-unavailable",
+      "Passkey registration user is unavailable",
+    );
   }
   if (!setup.deliveryClaimId) return { user };
 
@@ -159,30 +193,78 @@ async function requireTargetedSetupContext(
       ),
     )
     .limit(1);
-  if (!claim) throw new Error("Setup delivery identity is unavailable");
+  if (!claim)
+    throw new TargetedSetupError(
+      "delivery-identity-unavailable",
+      "Setup delivery identity is unavailable",
+    );
   if (claim.personId !== user.personId) {
-    throw new Error("Setup delivery identity does not belong to target user");
+    throw new TargetedSetupError(
+      "delivery-identity-unavailable",
+      "Setup delivery identity does not belong to target user",
+    );
   }
-  if (
-    (claim.type !== "email" && claim.type !== "discord") ||
-    !claim.deliverySubject
-  ) {
-    throw new Error("Setup delivery identity is unavailable");
+  if (!identities.isDeliveryClaim(claim)) {
+    throw new TargetedSetupError(
+      "delivery-identity-unavailable",
+      "Setup delivery identity is unavailable",
+    );
   }
 
+  // Standalone Admin setup links record a handoff, not a delivery attempt.
+  // Do not extend that authority beyond email and Discord: other channels
+  // require the exact invitation accepted by a provider or confirmed by hand.
   const [delivery] = await db
-    .select({ tokenHash: setupTokenDeliveries.tokenHash })
+    .select({ invitationId: authInvitations.id })
     .from(setupTokenDeliveries)
+    .leftJoin(
+      authInvitations,
+      and(
+        eq(
+          authInvitations.currentSetupTokenHash,
+          setupTokenDeliveries.tokenHash,
+        ),
+        eq(authInvitations.userId, user.id),
+        eq(authInvitations.deliveryClaimId, claim.id),
+        eq(authInvitations.state, "sent"),
+      ),
+    )
     .where(
       and(
         eq(setupTokenDeliveries.tokenHash, input.setupTokenId),
         eq(
           setupTokenDeliveries.recipientHash,
-          setupDeliveryRecipientHash(claim.deliverySubject),
+          setupDeliveryRecipientHash(claim.deliverySubject, claim.type),
         ),
       ),
     )
     .limit(1);
-  if (!delivery) throw new Error("Setup delivery was not confirmed");
+  if (
+    !delivery ||
+    (!delivery.invitationId &&
+      claim.type !== "email" &&
+      claim.type !== "discord")
+  ) {
+    throw new TargetedSetupError(
+      "delivery-unconfirmed",
+      "Setup delivery was not confirmed",
+    );
+  }
   return { user, deliveryClaim: claim };
+}
+
+const TARGETED_SETUP_FAILURE_DESCRIPTIONS = {
+  "token-invalid": "Invalid setup token",
+  "user-unavailable": "Passkey registration user is unavailable",
+  "delivery-identity-unavailable":
+    "This setup link's delivery address is no longer valid; ask an admin for a new link",
+  "delivery-unconfirmed":
+    "This setup link has not been confirmed as delivered; ask an admin to confirm it",
+} as const;
+
+/** What a person holding a targeted setup link is told when it is refused. */
+export function targetedSetupFailureDescription(error: unknown): string {
+  return error instanceof TargetedSetupError
+    ? TARGETED_SETUP_FAILURE_DESCRIPTIONS[error.reason]
+    : TARGETED_SETUP_FAILURE_DESCRIPTIONS["user-unavailable"];
 }

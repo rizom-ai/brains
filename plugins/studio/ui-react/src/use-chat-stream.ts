@@ -1,3 +1,8 @@
+import {
+  presentedQuery,
+  type PagePresentation,
+  type PageResults,
+} from "./page-presentation";
 import { useCallback, useRef, useState } from "react";
 import type { Dispatch, RefObject, SetStateAction } from "react";
 import type { QueryClient } from "@tanstack/react-query";
@@ -6,14 +11,18 @@ import {
   type ChatCard,
   type ChatClient,
   type ChatHistoryMessage,
+  type ChatMessagesResponse,
   type ChatMessage,
+  type ChatEditing,
   type ChatUploadResponse,
+  type ChatViewing,
 } from "@brains/contracts/chat";
 import {
   approvalResponseMessage,
   createStudioChatStreamState,
   reduceStudioChatStream,
   streamAssistantMessage,
+  type ChatActivityEvent,
   type StudioChatApproval,
   type StudioChatStreamState,
 } from "./chat-workspace-model";
@@ -32,7 +41,7 @@ export interface InterruptedResponse {
 }
 
 export interface ChatStreamInput {
-  chatClient: Pick<ChatClient, "streamMessages" | "getMessages" | "runAction">;
+  chatClient: Pick<ChatClient, "streamMessages" | "getThread" | "runAction">;
   queryClient: QueryClient;
   sessionId: string | null;
   apiPath: string | undefined;
@@ -47,11 +56,17 @@ export interface ChatStreamInput {
   uploading: boolean;
   uploadAttemptCount: number;
   navigateToSession: (conversationId?: string, preserveWork?: boolean) => void;
+  /** The page the conversation is about, as it stands: every question is about that. */
+  viewing?: ChatViewing | undefined;
+  presentation?: PagePresentation | undefined;
+  onPageRead?: ((session: string, results: PageResults) => void) | undefined;
 }
 
 export interface ChatStream {
   pendingMessages: ChatHistoryMessage[];
   stream: StudioChatStreamState | null;
+  activityByMessage: ReadonlyMap<string, readonly ChatActivityEvent[]>;
+  trackedJobs: { session: string; ids: string[] } | null;
   sending: boolean;
   error: string | null;
   interrupted: InterruptedResponse | null;
@@ -64,8 +79,10 @@ export interface ChatStream {
     messages: ChatMessage[],
     onAccepted?: () => void,
     retry?: InterruptedResponse["retry"],
+    editing?: ChatEditing,
   ) => Promise<boolean>;
-  submitPrompt: (prompt: string) => Promise<void>;
+  /** `editing` says the entry it is about takes what the answer changes. */
+  submitPrompt: (prompt: string, editing?: ChatEditing) => Promise<void>;
   respondToApproval: (
     approval: StudioChatApproval,
     approved: boolean,
@@ -105,11 +122,35 @@ export function useChatStream(input: ChatStreamInput): ChatStream {
     uploading,
     uploadAttemptCount,
     navigateToSession,
+    viewing,
   } = input;
+  // The parent re-renders during streaming. Compare the visit, not callback
+  // identity. Leaving and returning to the same filters is a new visit too.
+  const visitKey = input.presentation
+    ? JSON.stringify([
+        sessionId,
+        input.presentation.tool,
+        input.presentation.query,
+      ])
+    : null;
+  const visit = useRef({ key: visitKey });
+  if (visit.current.key !== visitKey) visit.current = { key: visitKey };
+  const pageReadRef = useRef(input.onPageRead);
+  pageReadRef.current = input.onPageRead;
+  const pageRef = useRef(input.presentation);
+  pageRef.current = input.presentation;
+  const viewingRef = useRef(viewing);
+  viewingRef.current = viewing;
   const [pendingMessages, setPendingMessages] = useState<ChatHistoryMessage[]>(
     [],
   );
   const [stream, setStream] = useState<StudioChatStreamState | null>(null);
+  // History owns the final reply, but does not include transient tool events.
+  const [activityByMessage, setActivityByMessage] = useState<
+    ChatStream["activityByMessage"]
+  >(() => new Map());
+  const [trackedJobs, setTrackedJobs] =
+    useState<ChatStream["trackedJobs"]>(null);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [interrupted, setInterrupted] = useState<InterruptedResponse | null>(
@@ -137,6 +178,8 @@ export function useChatStream(input: ChatStreamInput): ChatStream {
     setSending(false);
     setPendingMessages([]);
     setStream(null);
+    setActivityByMessage(new Map());
+    setTrackedJobs(null);
     setError(null);
     setInterrupted(null);
   }, [abortActiveStream]);
@@ -147,8 +190,17 @@ export function useChatStream(input: ChatStreamInput): ChatStream {
       messages: ChatMessage[],
       onAccepted?: () => void,
       retry?: InterruptedResponse["retry"],
+      editing?: ChatEditing,
     ): Promise<boolean> => {
       activeStreamRef.current?.abort();
+      const stored = queryClient.getQueryData<ChatMessagesResponse>(
+        studioChatKeys.messages(conversationId),
+      );
+      const startedAt = visit.current;
+      const page = pageRef.current;
+      const pageRead = pageReadRef.current;
+      const revision = page?.revision();
+      const results: Array<Parameters<typeof presentedQuery>[1][number]> = [];
       const controller = new AbortController();
       activeStreamRef.current = controller;
       setSending(true);
@@ -160,6 +212,12 @@ export function useChatStream(input: ChatStreamInput): ChatStream {
         messageId: crypto.randomUUID(),
       };
       setStream(next);
+      // Coalesce text deltas, but never delay decisions, errors or completion.
+      let frame: number | undefined;
+      const cancelFrame = (): void => {
+        if (frame !== undefined) window.cancelAnimationFrame(frame);
+        frame = undefined;
+      };
       let accepted = false;
       let retained = false;
       const retainResponse = (): void => {
@@ -175,6 +233,8 @@ export function useChatStream(input: ChatStreamInput): ChatStream {
             id: conversationId,
             messages,
             trigger: "submit-message",
+            ...(editing && { editing }),
+            ...(viewingRef.current && { viewing: viewingRef.current }),
           },
           { signal: controller.signal },
         );
@@ -183,10 +243,40 @@ export function useChatStream(input: ChatStreamInput): ChatStream {
         for await (const event of readChatProtocolEvents(response)) {
           if (activeStreamRef.current !== controller) return accepted;
           if (event.type === "abort") stoppedByServer = true;
+          if ((page || pageRead) && event.type === "data-tool-result")
+            results.push(event.data);
+          // Capture every job before React coalesces consecutive stream events.
+          if (
+            event.type === "data-progress" &&
+            event.data.type === "job" &&
+            event.id?.startsWith("progress:")
+          ) {
+            const id = event.id.slice("progress:".length);
+            if (id)
+              setTrackedJobs((previous) => {
+                const ids =
+                  previous?.session === conversationId ? previous.ids : [];
+                return ids.includes(id)
+                  ? previous
+                  : { session: conversationId, ids: [...ids, id].slice(-12) };
+              });
+          }
           next = reduceStudioChatStream(next, event);
-          setStream(next);
+          if (
+            event.type === "text-delta" &&
+            typeof window.requestAnimationFrame === "function"
+          ) {
+            frame ??= window.requestAnimationFrame(() => {
+              frame = undefined;
+              if (activeStreamRef.current === controller) setStream(next);
+            });
+          } else {
+            cancelFrame();
+            setStream(next);
+          }
         }
         if (activeStreamRef.current !== controller) return accepted;
+        cancelFrame();
         retainResponse();
         if (
           controller.signal.aborted ||
@@ -208,7 +298,7 @@ export function useChatStream(input: ChatStreamInput): ChatStream {
         }
         try {
           const authoritativeMessages =
-            await chatClient.getMessages(conversationId);
+            await chatClient.getThread(conversationId);
           if (activeStreamRef.current !== controller) return accepted;
           queryClient.setQueryData(
             studioChatKeys.messages(conversationId),
@@ -217,7 +307,40 @@ export function useChatStream(input: ChatStreamInput): ChatStream {
           setPendingMessages([]);
           // History now owns the completed turn, including its approvals.
           // Keep the live state only when this read fails.
+          // Stored replies can have a different ID than the live stream. Never
+          // move activity onto an older answer if the new one isn't stored yet.
+          const history = authoritativeMessages.messages;
+          const last = history.at(-1);
+          const reply =
+            history.find(
+              (message) =>
+                message.role === "assistant" && message.id === next.messageId,
+            ) ??
+            (last?.role === "assistant" &&
+            !stored?.messages.some((message) => message.id === last.id)
+              ? last
+              : undefined);
+          if (reply && next.activity.length) {
+            const ids = new Set(history.map((message) => message.id));
+            setActivityByMessage((current) =>
+              new Map([...current].filter(([id]) => ids.has(id))).set(
+                reply.id,
+                next.activity,
+              ),
+            );
+          }
           setStream(null);
+          // The page as it is now: a change the person made meanwhile wins, and
+          // the view the answer is about stays one click away.
+          const now = pageRef.current;
+          if (page && now?.tool === page.tool && mountedRef.current) {
+            const query = presentedQuery(page, results);
+            const unmoved =
+              visit.current === startedAt && revision === page.revision();
+            if (query) (unmoved ? now.show : now.offer)(query);
+          }
+          if (pageRead && mountedRef.current && results.length)
+            pageRead(conversationId, results);
         } catch {
           // The completed response remains visible from the optimistic state;
           // a later session visit can retry the authoritative history read.
@@ -242,9 +365,10 @@ export function useChatStream(input: ChatStreamInput): ChatStream {
                 ),
               }
             : {}),
-          ...(retry ? { retry } : {}),
+          ...(accepted && retry ? { retry } : {}),
         });
       } finally {
+        cancelFrame();
         if (activeStreamRef.current === controller) {
           activeStreamRef.current = null;
           setSending(false);
@@ -256,7 +380,7 @@ export function useChatStream(input: ChatStreamInput): ChatStream {
   );
 
   const submitPrompt = useCallback(
-    async (prompt: string): Promise<void> => {
+    async (prompt: string, editing?: ChatEditing): Promise<void> => {
       const text = prompt.trim();
       if (
         (!text && uploads.length === 0) ||
@@ -324,6 +448,7 @@ export function useChatStream(input: ChatStreamInput): ChatStream {
           }
         },
         { text: prompt, uploads: [...uploads] },
+        editing,
       );
       if (
         !accepted &&
@@ -337,16 +462,10 @@ export function useChatStream(input: ChatStreamInput): ChatStream {
         // anything typed while the request was in flight.
         const key = currentDraftKey.current;
         const current = draftStore.read(key);
-        draftStore.update(key, {
-          ...(sentFromComposer && !current.text ? { text: prompt } : {}),
-          uploads: [
-            ...sentUploads.filter(
-              (upload) =>
-                !current.uploads.some((kept) => kept.id === upload.id),
-            ),
-            ...current.uploads,
-          ],
-        });
+        const refused = { text: prompt, uploads: sentUploads };
+        if (sentFromComposer && !current.text && !current.uploads.length)
+          draftStore.update(key, refused);
+        else draftStore.keepRetry(key, refused);
       }
     },
     [
@@ -389,6 +508,7 @@ export function useChatStream(input: ChatStreamInput): ChatStream {
           action: {
             type: "event",
             event: action.event,
+            ...(action.runId ? { runId: action.runId } : {}),
             ...(action.fromState ? { fromState: action.fromState } : {}),
           },
         });
@@ -406,6 +526,19 @@ export function useChatStream(input: ChatStreamInput): ChatStream {
         if (mountedRef.current && currentDraftKey.current === draftKey)
           setError(errorMessage(cause, "Chat action failed"));
       } finally {
+        // A button can advance the run without appending a stored message.
+        const refreshed = await chatClient
+          .getThread(sessionId)
+          .catch(() => undefined);
+        if (
+          refreshed &&
+          mountedRef.current &&
+          currentDraftKey.current === draftKey
+        )
+          queryClient.setQueryData(
+            studioChatKeys.messages(sessionId),
+            refreshed,
+          );
         if (mountedRef.current && currentDraftKey.current === draftKey)
           setSending(false);
       }
@@ -415,6 +548,7 @@ export function useChatStream(input: ChatStreamInput): ChatStream {
       sessionId,
       sending,
       submitPrompt,
+      queryClient,
       draftKey,
       currentDraftKey,
       mountedRef,
@@ -424,6 +558,8 @@ export function useChatStream(input: ChatStreamInput): ChatStream {
   return {
     pendingMessages,
     stream,
+    activityByMessage,
+    trackedJobs,
     sending,
     error,
     interrupted,

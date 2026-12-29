@@ -1,13 +1,13 @@
 import { describe, it, expect, mock } from "bun:test";
 import { PermissionService } from "@brains/plugins/test";
-import type { IConversationService } from "@brains/plugins";
+import type {
+  IConversationService,
+  RuntimeUploadScopeOptions,
+} from "@brains/plugins";
 import {
-  createCanonicalChatUploadStoreScope,
-  createDiscordChatUploadStoreScope,
-} from "../src/upload-store";
-import {
-  ChatInterface,
+  createChatPlugin,
   MockChatSdk,
+  baseMatrixConfig,
   baseSlackConfig,
   stubFetch,
   createMessage,
@@ -15,6 +15,27 @@ import {
   createThread,
   setupChatInterfaceTest,
 } from "./harness/chat-interface-harness";
+import { matrixRoom } from "./harness/matrix-room";
+import { requestedUrl } from "@brains/utils/safe-public-fetch";
+
+/** The runtime's shared upload store, where chat keeps what it is sent. */
+const sharedUploadStoreScope: RuntimeUploadScopeOptions = {
+  namespace: "upload",
+  refKind: "upload",
+  routePath: "/api/chat/uploads",
+};
+
+/** The Discord upload store chat kept before it wrote the shared one. */
+const retiredDiscordUploadStoreScope: RuntimeUploadScopeOptions = {
+  namespace: "discord-chat",
+  refKind: "discord-chat-upload",
+  routePath: "/api/webhooks/chat/discord/uploads",
+};
+
+type Fetch = (
+  input: string | URL | Request,
+  init?: RequestInit,
+) => Promise<Response>;
 
 describe("ChatInterface uploads", () => {
   const suite = setupChatInterfaceTest();
@@ -34,7 +55,7 @@ describe("ChatInterface uploads", () => {
         ),
       ),
     );
-    const plugin = new ChatInterface({ adapters: { slack: baseSlackConfig } });
+    const plugin = createChatPlugin({ adapters: { slack: baseSlackConfig } });
     await suite.harness.installPlugin(plugin);
     const chat = MockChatSdk.instances[0];
     const thread = createThread({
@@ -67,7 +88,7 @@ describe("ChatInterface uploads", () => {
       }),
     );
     const fetchData = mock(() => Promise.resolve(Buffer.from("secret")));
-    const plugin = new ChatInterface({ adapters: { slack: baseSlackConfig } });
+    const plugin = createChatPlugin({ adapters: { slack: baseSlackConfig } });
     await suite.harness.installPlugin(plugin);
     const chat = MockChatSdk.instances[0];
     const thread = createThread({
@@ -123,7 +144,7 @@ describe("ChatInterface uploads", () => {
 
   it("does not fetch Slack files for public users", async () => {
     const fetchData = mock(() => Promise.resolve(Buffer.from("secret")));
-    const plugin = new ChatInterface({ adapters: { slack: baseSlackConfig } });
+    const plugin = createChatPlugin({ adapters: { slack: baseSlackConfig } });
     await suite.harness.installPlugin(plugin);
     const chat = MockChatSdk.instances[0];
     const thread = createThread({
@@ -151,6 +172,118 @@ describe("ChatInterface uploads", () => {
     expect(
       suite.agentService.chat.mock.calls[0]?.[2]?.attachments,
     ).toBeUndefined();
+  });
+
+  it("stores a trusted person's Matrix file and keeps it for the question that follows", async () => {
+    suite.harness.setPermissionService(
+      new PermissionService({
+        rules: [{ pattern: "matrix:*", level: "trusted" }],
+      }),
+    );
+    const fetchData = mock(() => Promise.resolve(Buffer.from("secret")));
+    await suite.harness.installPlugin(
+      createChatPlugin({ adapters: { matrix: baseMatrixConfig } }),
+    );
+    const chat = MockChatSdk.instances[0];
+    // A chat with the bot and nobody else, as Element makes it.
+    const { thread } = matrixRoom([createMessage().author.userId]);
+
+    await chat?.handlers.directMessages[0]?.(
+      thread,
+      createMessage({
+        text: "",
+        isMention: false,
+        attachments: [
+          { name: "secret.txt", mimeType: "text/plain", size: 6, fetchData },
+        ],
+      }),
+      thread,
+    );
+    await chat?.handlers.directMessages[0]?.(
+      thread,
+      createMessage({ text: "What does it say?", isMention: false }),
+      thread,
+    );
+
+    expect(fetchData).toHaveBeenCalledTimes(1);
+    const file = expect.objectContaining({
+      filename: "secret.txt",
+      source: expect.objectContaining({ kind: "upload" }),
+    });
+    expect(suite.agentService.chat.mock.calls[0]?.[2]?.attachments).toEqual([
+      file,
+    ]);
+    expect(suite.agentService.chat.mock.calls[1]?.[0]).toBe(
+      "What does it say?",
+    );
+    expect(suite.agentService.chat.mock.calls[1]?.[2]?.attachments).toEqual([
+      file,
+    ]);
+  });
+
+  it("does not bring a Matrix file back once a stranger is in the room", async () => {
+    suite.harness.setPermissionService(
+      new PermissionService({
+        rules: [{ pattern: "matrix:*", level: "trusted" }],
+      }),
+    );
+    const fetchData = mock(() => Promise.resolve(Buffer.from("secret")));
+    await suite.harness.installPlugin(
+      createChatPlugin({ adapters: { matrix: baseMatrixConfig } }),
+    );
+    const chat = MockChatSdk.instances[0];
+    const { thread, invite } = matrixRoom([createMessage().author.userId]);
+
+    await chat?.handlers.directMessages[0]?.(
+      thread,
+      createMessage({
+        text: "",
+        isMention: false,
+        attachments: [
+          { name: "secret.txt", mimeType: "text/plain", size: 6, fetchData },
+        ],
+      }),
+      thread,
+    );
+    invite("@sam:elsewhere.example");
+    await chat?.handlers.directMessages[0]?.(
+      thread,
+      createMessage({ text: "What does it say?", isMention: false }),
+      thread,
+    );
+
+    expect(suite.agentService.chat).toHaveBeenCalledTimes(2);
+    expect(
+      suite.agentService.chat.mock.calls[1]?.[2]?.attachments,
+    ).toBeUndefined();
+  });
+
+  it("does not fetch Matrix files for public users", async () => {
+    const fetchData = mock(() => Promise.resolve(Buffer.from("secret")));
+    await suite.harness.installPlugin(
+      createChatPlugin({ adapters: { matrix: baseMatrixConfig } }),
+    );
+    const thread = createThread({
+      id: "matrix:!room%3Abrain.example.com",
+      channelId: "matrix:!room%3Abrain.example.com",
+      isDM: true,
+      adapter: { name: "matrix" },
+    });
+
+    await MockChatSdk.instances[0]?.handlers.directMessages[0]?.(
+      thread,
+      createMessage({
+        text: "Read this",
+        isMention: false,
+        attachments: [
+          { name: "secret.txt", mimeType: "text/plain", size: 6, fetchData },
+        ],
+      }),
+      thread,
+    );
+
+    expect(suite.agentService.chat).toHaveBeenCalledTimes(1);
+    expect(fetchData).not.toHaveBeenCalled();
   });
 
   it("passes trusted text file uploads as durable native attachments", async () => {
@@ -199,7 +332,7 @@ describe("ChatInterface uploads", () => {
     const uploadStore = suite.harness
       .getMockShell()
       .getRuntimeUploadRegistry()
-      .scoped(createCanonicalChatUploadStoreScope());
+      .scoped(sharedUploadStoreScope);
     const record = await uploadStore.readRecord(source?.id ?? "");
     expect(record.metadata).toEqual({
       interfaceType: "discord",
@@ -280,7 +413,7 @@ describe("ChatInterface uploads", () => {
         rules: [{ pattern: "slack:*", level: "trusted" }],
       }),
     );
-    const plugin = new ChatInterface({ adapters: { slack: baseSlackConfig } });
+    const plugin = createChatPlugin({ adapters: { slack: baseSlackConfig } });
     await suite.harness.installPlugin(plugin);
     const chat = MockChatSdk.instances[0];
     const thread = createThread({
@@ -405,7 +538,8 @@ describe("ChatInterface uploads", () => {
     const fetchMock = mock((_url: string) =>
       Promise.resolve(new Response(pdf, { status: 200 })),
     );
-    stubFetch((input) => fetchMock(String(input)));
+    // By name: the download is sent to the address the name was checked at.
+    stubFetch((input, init) => fetchMock(requestedUrl(input, init).toString()));
 
     await chat?.handlers.mentions[0]?.(
       createThread(),
@@ -441,6 +575,130 @@ describe("ChatInterface uploads", () => {
         },
       },
     ]);
+  });
+
+  describe("a URL-only attachment", () => {
+    /** Answers like a real fetch: it follows a redirect unless told not to. */
+    function serve(
+      routes: Record<string, () => Response>,
+    ): ReturnType<typeof mock<Fetch>> {
+      const fetchMock = mock<Fetch>(
+        async (
+          input: string | URL | Request,
+          init?: RequestInit,
+        ): Promise<Response> => {
+          const url = String(input instanceof Request ? input.url : input);
+          const answer =
+            routes[url]?.() ?? new Response("missing", { status: 404 });
+          const location = answer.headers.get("location");
+          if (location && init?.redirect !== "manual") {
+            return fetchMock(location, init);
+          }
+          return answer;
+        },
+      );
+      stubFetch(fetchMock);
+      return fetchMock;
+    }
+
+    async function send(
+      url: string,
+      size?: number,
+    ): Promise<ReturnType<typeof createThread>["post"]> {
+      suite.harness.setPermissionService(
+        new PermissionService({
+          rules: [{ pattern: "discord:*", level: "trusted" }],
+        }),
+      );
+      await suite.harness.installPlugin(createPlugin());
+      const thread = createThread();
+      await MockChatSdk.instances[0]?.handlers.mentions[0]?.(
+        thread,
+        createMessage({
+          text: "Can you summarize this PDF?",
+          attachments: [
+            {
+              name: "primer.pdf",
+              mimeType: "application/pdf",
+              ...(size === undefined ? {} : { size }),
+              url,
+            },
+          ],
+        }),
+      );
+      return thread.post;
+    }
+
+    const pdf = Buffer.from("%PDF-1.7 internal attachment");
+
+    it("is never downloaded from a private address", async () => {
+      const fetchMock = serve({
+        "https://files.internal.example/primer.pdf": () => new Response(pdf),
+      });
+
+      const post = await send("https://files.internal.example/primer.pdf");
+
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(post).toHaveBeenNthCalledWith(
+        1,
+        "Some uploads were skipped:\n- Could not read file upload: primer.pdf",
+      );
+      expect(
+        suite.agentService.chat.mock.calls[0]?.[2]?.attachments,
+      ).toBeUndefined();
+    });
+
+    it("does not follow a redirect to a private address", async () => {
+      const fetchMock = serve({
+        "https://cdn.discordapp.com/attachments/primer.pdf": () =>
+          new Response(null, {
+            status: 302,
+            headers: { location: "https://files.internal.example/primer.pdf" },
+          }),
+        "https://files.internal.example/primer.pdf": () => new Response(pdf),
+      });
+
+      const post = await send(
+        "https://cdn.discordapp.com/attachments/primer.pdf",
+      );
+
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(post).toHaveBeenNthCalledWith(
+        1,
+        "Some uploads were skipped:\n- Could not read file upload: primer.pdf",
+      );
+      expect(
+        suite.agentService.chat.mock.calls[0]?.[2]?.attachments,
+      ).toBeUndefined();
+    });
+
+    it("is cut off at the upload limit when it declares no size", async () => {
+      // 128 chunks of 64 KiB, past the 5,000,000-byte file limit.
+      const chunk = new Uint8Array(64 * 1024);
+      let pulled = 0;
+      serve({
+        "https://cdn.discordapp.com/attachments/primer.pdf": () =>
+          new Response(
+            new ReadableStream<Uint8Array>({
+              pull(controller): void {
+                pulled += 1;
+                if (pulled > 128) controller.close();
+                else controller.enqueue(chunk);
+              },
+            }),
+          ),
+      });
+
+      const post = await send(
+        "https://cdn.discordapp.com/attachments/primer.pdf",
+      );
+
+      expect(pulled).toBeLessThan(80);
+      expect(post).toHaveBeenNthCalledWith(
+        1,
+        "Some uploads were skipped:\n- Could not read file upload: primer.pdf",
+      );
+    });
   });
 
   it("reports unsupported, oversized, and spoofed uploads", async () => {
@@ -792,7 +1050,10 @@ describe("ChatInterface uploads", () => {
     );
   });
 
-  it("restores prior uploads from stored conversation metadata after restart", async () => {
+  async function restoreAfterRestart(
+    scope: RuntimeUploadScopeOptions,
+    teamChannels?: string[],
+  ): Promise<{ image: Buffer; attachments: unknown }> {
     suite.harness.setPermissionService(
       new PermissionService({
         rules: [{ pattern: "discord:*", level: "trusted" }],
@@ -802,7 +1063,7 @@ describe("ChatInterface uploads", () => {
     const uploadStore = suite.harness
       .getMockShell()
       .getRuntimeUploadRegistry()
-      .scoped(createDiscordChatUploadStoreScope());
+      .scoped(scope);
     const record = await uploadStore.save({
       filename: "stored-robot.png",
       mediaType: "image/png",
@@ -840,11 +1101,12 @@ describe("ChatInterface uploads", () => {
         ),
         countMessages: mock(() => Promise.resolve(1)),
         updateConversationMetadata: mock(() => Promise.resolve(false)),
+        forgetMessages: mock(() => Promise.resolve(0)),
         deleteConversation: mock(() => Promise.resolve(false)),
         deleteExpiredGuestConversations: mock(() => Promise.resolve(0)),
         close: mock(() => {}),
       });
-    const plugin = createPlugin();
+    const plugin = createPlugin(teamChannels ? { teamChannels } : {});
     await suite.harness.installPlugin(plugin);
     const chat = MockChatSdk.instances[0];
 
@@ -856,7 +1118,18 @@ describe("ChatInterface uploads", () => {
     expect(suite.agentService.chat.mock.calls[0]?.[0]).toBe(
       "describe stored-robot.png",
     );
-    expect(suite.agentService.chat.mock.calls[0]?.[2]?.attachments).toEqual([
+    return {
+      image,
+      attachments: suite.agentService.chat.mock.calls[0]?.[2]?.attachments,
+    };
+  }
+
+  it("restores prior uploads from stored conversation metadata after restart", async () => {
+    const { image, attachments } = await restoreAfterRestart(
+      sharedUploadStoreScope,
+    );
+
+    expect(attachments).toEqual([
       expect.objectContaining({
         kind: "file",
         filename: "stored-robot.png",
@@ -865,5 +1138,21 @@ describe("ChatInterface uploads", () => {
         source: expect.objectContaining({ kind: "upload" }),
       }),
     ]);
+  });
+
+  it("does not bring earlier uploads back in a channel anyone may read", async () => {
+    const { attachments } = await restoreAfterRestart(sharedUploadStoreScope, [
+      "another-channel",
+    ]);
+
+    expect(attachments).toBeUndefined();
+  });
+
+  it("does not restore prior uploads stored under a platform upload kind", async () => {
+    const { attachments } = await restoreAfterRestart(
+      retiredDiscordUploadStoreScope,
+    );
+
+    expect(attachments).toBeUndefined();
   });
 });

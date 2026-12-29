@@ -76,12 +76,17 @@ export class RemoteAgentService implements IAgentService {
     conversationId: string,
     confirmed: boolean,
     approvalId: string,
-    _context: ChatContext,
+    context: ChatContext,
     signal?: AbortSignal,
   ): Promise<AgentResponse> {
     return this.request(
       "/api/agent/chat/confirm",
-      { conversationId, confirmed, approvalId },
+      {
+        conversationId,
+        confirmed,
+        approvalId,
+        ...(context.forPlaybook ? { forPlaybook: true } : {}),
+      },
       "Remote agent confirm",
       signal,
     );

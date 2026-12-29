@@ -1,20 +1,20 @@
 import { EntityRegistry, EntityService } from "@brains/entity-service";
 import { migrateEntities } from "@brains/entity-service/migrate";
 import { createMockShell } from "@brains/plugins/test";
-import {
-  createSilentLogger,
-  createMockProgressReporter,
-} from "@brains/test-utils";
-import { faqAdapter, faqMetadata } from "../../src/adapters/faq-adapter";
+import { createSilentLogger } from "@brains/test-utils";
+import { faqDocument, faqMetadata } from "../../src/lib/faq-body";
 import { faqSchema, type FaqEntity } from "../../src/schemas/faq";
-import { FaqReconcileHandler } from "../../src/handlers/faq-reconcile-handler";
+import { reconcileFaq } from "../../src/handlers/faq-reconcile-handler";
+import { faqType } from "./faq-type";
+import { createRefusingEmbeddingService } from "@brains/entity-service/test";
 
 export async function openFoldStorage(dir: string): Promise<EntityService> {
   const logger = createSilentLogger();
   const dbConfig = { url: `file:${dir}/entities.db` };
   await migrateEntities(dbConfig, logger);
   const registry = EntityRegistry.createFresh(logger);
-  registry.registerEntityType("faq", faqSchema, faqAdapter, {
+  const { schema, adapter } = faqType();
+  registry.registerEntityType("faq", schema, adapter, {
     publish: { publishStatuses: ["published"] },
   });
   return EntityService.createFresh({
@@ -24,15 +24,7 @@ export async function openFoldStorage(dir: string): Promise<EntityService> {
     logger,
     jobQueueService: createMockShell().getJobQueueService(),
     embeddingsEnabled: false,
-    embeddingService: {
-      dimensions: 1536,
-      generateEmbedding: async () => {
-        throw new Error("Unexpected provider call");
-      },
-      generateEmbeddings: async () => {
-        throw new Error("Unexpected provider call");
-      },
-    },
+    embeddingService: createRefusingEmbeddingService(),
   });
 }
 
@@ -52,35 +44,37 @@ export async function seedFold(service: EntityService): Promise<void> {
         entityType: "faq",
         visibility: "restricted",
         created,
-        content: faqAdapter.createFaqContent(fields, `Answer ${id}`),
+        content: faqDocument(fields, `Answer ${id}`),
         metadata: faqMetadata(fields),
       },
+      options: { contentForm: "document" },
     });
   }
 }
 
+/** The reconcile job of one member of the seeded pair; the other is its match. */
 export function reconcileFold(
   service: EntityService,
-): ReturnType<FaqReconcileHandler["process"]> {
-  const handler = new FaqReconcileHandler(createSilentLogger(), {
-    entityService: service,
-    sameQuestionDistance: 0.2,
-    searchWithDistances: async (): Promise<
-      { entityId: string; entityType: string; distance: number }[]
-    > => [{ entityId: "target", entityType: "faq", distance: 0.01 }],
-    ai: {
-      generateObject: async <T>(
-        _prompt: string,
-        schema: { parse(value: unknown): T },
-      ): Promise<{ object: T }> => ({
-        object: schema.parse({ same: true }),
-      }),
+  entityId: "source" | "target" = "source",
+): ReturnType<typeof reconcileFaq> {
+  const other = entityId === "source" ? "target" : "source";
+  return reconcileFaq(
+    {
+      entityService: service,
+      sameQuestionDistance: 0.2,
+      searchWithDistances: async (): Promise<
+        { entityId: string; entityType: string; distance: number }[]
+      > => [{ entityId: other, entityType: "faq", distance: 0.01 }],
+      ai: {
+        generateObject: async <T>(
+          _prompt: string,
+          schema: { parse(value: unknown): T },
+        ): Promise<{ object: T }> => ({
+          object: schema.parse({ same: true }),
+        }),
+      },
     },
-  });
-  return handler.process(
-    { entityId: "source" },
-    "fold-job",
-    createMockProgressReporter(),
+    { entityId },
   );
 }
 

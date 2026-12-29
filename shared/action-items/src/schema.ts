@@ -1,9 +1,5 @@
-import {
-  actorRefFromLegacy,
-  actorRefKey,
-  actorRefSchema,
-} from "@brains/contracts";
-import { baseEntityParserSchema } from "@brains/plugins";
+import { actorRefSchema } from "@brains/contracts";
+import { baseEntityParserSchema } from "@brains/sdk/internal/entity-runtime";
 import { fillCapturedAt, flattenStoredPerson } from "./stored-shape";
 import { z } from "@brains/utils/zod";
 
@@ -29,14 +25,6 @@ export const memoryActorReferenceSchema: z.ZodObject<{
 });
 
 export type MemoryActorReference = z.output<typeof memoryActorReferenceSchema>;
-
-/** Reads stored actor references, including legacy shapes. */
-export const memoryActorReferenceParserSchema: z.ZodPreprocess<
-  typeof memoryActorReferenceSchema
-> = z.preprocess(
-  (value) => normalizeLegacyMemoryActorReference(value, true),
-  memoryActorReferenceSchema,
-);
 
 /** An actor's canonical id, as `actorRefKey` writes it: `user:usr_…`, `external:ext_…`. */
 const actorIdSchema: z.ZodString = z
@@ -74,73 +62,10 @@ export type ActionItemAssignee = z.output<typeof actionItemAssigneeSchema>;
 export type ActionItemRequester = z.output<typeof actionItemRequesterSchema>;
 
 const storedAssigneeSchema: z.ZodPreprocess<typeof actionItemAssigneeSchema> =
-  z.preprocess(
-    (value) =>
-      flattenStoredPerson(value, (stored) =>
-        normalizeLegacyMemoryActorReference(stored, false),
-      ),
-    actionItemAssigneeSchema,
-  );
+  z.preprocess(flattenStoredPerson, actionItemAssigneeSchema);
 
 const storedRequesterSchema: z.ZodPreprocess<typeof actionItemRequesterSchema> =
-  z.preprocess(
-    (value) =>
-      flattenStoredPerson(value, (stored) =>
-        normalizeLegacyMemoryActorReference(stored, true),
-      ),
-    actionItemRequesterSchema,
-  );
-
-function normalizeLegacyMemoryActorReference(
-  value: unknown,
-  identityRequired: boolean,
-): unknown {
-  if (!isRecord(value) || "identity" in value) return value;
-  const actorId = value["actorId"];
-  if (typeof actorId !== "string") {
-    return identityRequired ? value : { displayName: value["displayName"] };
-  }
-  const separator = actorId.indexOf(":");
-  const canonicalId = value["canonicalId"];
-  const role = actorId.startsWith("brain:") ? "assistant" : "user";
-  const sourceActorIds = Array.isArray(value["sourceActorIds"])
-    ? value["sourceActorIds"].filter(
-        (candidate): candidate is string => typeof candidate === "string",
-      )
-    : [];
-  const identityAliases = Array.from(
-    new Map(
-      [actorId, ...sourceActorIds].map((legacyActorId) => {
-        const sourceSeparator = legacyActorId.indexOf(":");
-        const alias = actorRefFromLegacy({
-          actorId: legacyActorId,
-          interfaceType:
-            sourceSeparator > 0
-              ? legacyActorId.slice(0, sourceSeparator)
-              : "legacy",
-          role,
-        });
-        return [actorRefKey(alias), alias];
-      }),
-    ).values(),
-  );
-  return {
-    identity: actorRefFromLegacy({
-      actorId,
-      interfaceType: separator > 0 ? actorId.slice(0, separator) : "legacy",
-      role,
-      ...(typeof canonicalId === "string" ? { canonicalId } : {}),
-    }),
-    ...(identityAliases.length > 0 ? { identityAliases } : {}),
-    ...(typeof value["displayName"] === "string"
-      ? { displayName: value["displayName"] }
-      : {}),
-  };
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
+  z.preprocess(flattenStoredPerson, actionItemRequesterSchema);
 
 type ActionItemStatusSchema = z.ZodEnum<{
   open: "open";
@@ -165,7 +90,7 @@ type ActionItemSourceRefSchema = z.ZodObject<{
   entityId: z.ZodString;
 }>;
 
-/** The Inbox item a tracked action item came from. */
+/** The source entry behind a tracked item or a manually added board card. */
 export const actionItemSourceRefSchema: ActionItemSourceRefSchema = z.object({
   sourceId: z.string().min(1),
   entityType: z.string().min(1),
@@ -175,7 +100,11 @@ export const actionItemSourceRefSchema: ActionItemSourceRefSchema = z.object({
 type ActionItemMetadataSchema = z.ZodObject<{
   /** Absent on items projected before origins were recorded: a conversation. */
   origin: z.ZodOptional<
-    z.ZodEnum<{ conversation: "conversation"; inbox: "inbox" }>
+    z.ZodEnum<{
+      conversation: "conversation";
+      inbox: "inbox";
+      board: "board";
+    }>
   >;
   conversationId: z.ZodOptional<z.ZodString>;
   interfaceType: z.ZodOptional<z.ZodString>;
@@ -186,7 +115,13 @@ type ActionItemMetadataSchema = z.ZodObject<{
   status: ActionItemStatusSchema;
   assignedTo: z.ZodOptional<z.ZodArray<typeof actionItemAssigneeSchema>>;
   requestedBy: z.ZodOptional<z.ZodArray<typeof actionItemRequesterSchema>>;
+  dueDate: z.ZodOptional<z.ZodISODate>;
+  commitment: z.ZodOptional<z.ZodBoolean>;
+  dependsOn: z.ZodOptional<z.ZodArray<z.ZodString>>;
+  milestone: z.ZodOptional<z.ZodString>;
   projectedBodyHash: z.ZodOptional<z.ZodString>;
+  projectedAssigneeHash: z.ZodOptional<z.ZodString>;
+  projectedDueDate: z.ZodOptional<z.ZodISODate>;
 }>;
 
 const CONVERSATION_FIELDS = [
@@ -195,11 +130,15 @@ const CONVERSATION_FIELDS = [
   "channelId",
 ] as const;
 
-/** A conversation item carries its conversation; an Inbox item, its source. */
+/**
+ * A conversation item carries its conversation; an Inbox item, its source. A
+ * card added on the board needs neither.
+ */
 function requireOriginFields(
   metadata: Record<string, unknown>,
   context: z.RefinementCtx,
 ): void {
+  if (metadata["origin"] === "board") return;
   const required =
     metadata["origin"] === "inbox"
       ? (["sourceRef"] as const)
@@ -218,24 +157,66 @@ function requireOriginFields(
   }
 }
 
+/** Where a card came from: facts Studio shows, never fields it edits. */
+const provenance = { studioWidget: "provenance" } as const;
+/** Ids the origin is routed by; unreadable chat-app ids, so never shown. */
+const routing = { studioWidget: "hidden" } as const;
+
+const reference = z
+  .string()
+  .min(1)
+  .max(500)
+  .refine((id) => id.trim() === id);
+const planningFields = {
+  commitment: z.boolean().optional(),
+  dependsOn: z
+    .array(reference)
+    .max(50)
+    .refine(
+      (ids) => new Set(ids).size === ids.length,
+      "Choose each dependency once.",
+    )
+    .optional(),
+  milestone: reference.optional(),
+};
 const originShape = {
-  origin: z.enum(["conversation", "inbox"]).optional(),
-  conversationId: z.string().optional(),
-  interfaceType: z.string().optional(),
-  channelId: z.string().optional(),
-  channelName: z.string().optional(),
-  sourceRef: actionItemSourceRefSchema.optional(),
-  capturedAt: z.iso.datetime(),
+  origin: z
+    .enum(["conversation", "inbox", "board"])
+    .optional()
+    .meta(provenance),
+  conversationId: z.string().optional().meta(routing),
+  interfaceType: z.string().optional().meta(provenance),
+  channelId: z.string().optional().meta(routing),
+  channelName: z.string().optional().meta(provenance),
+  sourceRef: actionItemSourceRefSchema.optional().meta(provenance),
+  capturedAt: z.iso.datetime().meta(provenance),
 };
 
 export const actionItemMetadataSchema: ActionItemMetadataSchema = z
   .object({
     ...originShape,
+    ...planningFields,
     status: actionItemStatusSchema,
-    assignedTo: z.array(actionItemAssigneeSchema).optional(),
-    requestedBy: z.array(actionItemRequesterSchema).optional(),
+    // Studio assigns from the brain's members and shows people by name.
+    assignedTo: z
+      .array(actionItemAssigneeSchema)
+      .optional()
+      .meta({ studioWidget: "members" }),
+    requestedBy: z
+      .array(actionItemRequesterSchema)
+      .optional()
+      .meta({ studioWidget: "people" }),
+    /** When the work is due, when someone named a date; most cards have none. */
+    dueDate: z.iso.date().optional(),
     /** Body hash when the projector wrote the item; a different body is the board's. */
-    projectedBodyHash: z.string().optional(),
+    projectedBodyHash: z.string().optional().meta({ studioWidget: "hidden" }),
+    /** Owner hash when a finder wrote the item; a different owner is the board's. */
+    projectedAssigneeHash: z
+      .string()
+      .optional()
+      .meta({ studioWidget: "hidden" }),
+    /** Due date when a finder wrote the item; a different one is the board's. */
+    projectedDueDate: z.iso.date().optional().meta({ studioWidget: "hidden" }),
   })
   .superRefine(requireOriginFields);
 
@@ -252,10 +233,20 @@ export const actionItemStoredMetadataSchema: z.ZodPreprocess<
   z
     .object({
       ...originShape,
+      ...planningFields,
       status: actionItemStatusSchema,
       assignedTo: z.array(storedAssigneeSchema).optional(),
       requestedBy: z.array(storedRequesterSchema).optional(),
-      projectedBodyHash: z.string().optional(),
+      dueDate: z.iso.date().optional(),
+      projectedBodyHash: z.string().optional().meta({ studioWidget: "hidden" }),
+      projectedAssigneeHash: z
+        .string()
+        .optional()
+        .meta({ studioWidget: "hidden" }),
+      projectedDueDate: z.iso
+        .date()
+        .optional()
+        .meta({ studioWidget: "hidden" }),
     })
     .superRefine(requireOriginFields),
 );
@@ -277,7 +268,9 @@ export type ActionItemOrigin =
       /** When the conversation it came from ended. */
       capturedAt: string;
     }
-  | { kind: "inbox"; sourceRef: ActionItemSourceRef; capturedAt: string };
+  | { kind: "inbox"; sourceRef: ActionItemSourceRef; capturedAt: string }
+  /** Added on the board by hand; `capturedAt` is when. */
+  | { kind: "board"; capturedAt: string; sourceRef?: ActionItemSourceRef };
 
 /** Where an action item came from; the schema guarantees one complete answer. */
 export function actionItemOrigin(
@@ -292,6 +285,13 @@ export function actionItemOrigin(
     | "capturedAt"
   >,
 ): ActionItemOrigin {
+  if (metadata.origin === "board") {
+    return {
+      kind: "board",
+      capturedAt: metadata.capturedAt,
+      ...(metadata.sourceRef ? { sourceRef: metadata.sourceRef } : {}),
+    };
+  }
   if (metadata.origin === "inbox" && metadata.sourceRef) {
     return {
       kind: "inbox",

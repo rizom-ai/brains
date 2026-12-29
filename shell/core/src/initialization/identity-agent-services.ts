@@ -1,29 +1,33 @@
 import { resolvePrincipalViaBus } from "./principal-resolution";
+import { memberGroupIds } from "./member-groups";
 import {
   AgentService,
   createBrainAgentId,
   createBrainAgentFactory,
+  createMessageBusEmitter,
   openAiGuestPricing,
   type ChatAttachment,
   type EmbeddingUsageMeter,
+  type EntityLinks,
   type GenerationUsageMeter,
   type ChatAttachmentSource,
   type IAgentService,
   type IAIService,
 } from "@brains/ai-service";
 import {
-  AGENT_CONTEXT_REQUEST_CHANNEL,
-  GUEST_ASKED_BEFORE_CHANNEL,
-  firstAskedBeforeHit,
-  ENTITY_CHANNELS,
-  parseAgentContextItems,
   type AgentContextRequest,
+  agentContextContract,
+  askedBeforeContract,
+  replyDraftContract,
 } from "@brains/contracts";
 import type { IConversationService } from "@brains/conversation-service";
-import type {
-  IEntityRegistry,
-  IEntityService,
-  IEmbeddingService,
+import {
+  entityCreatedChannel,
+  entityDeletedChannel,
+  entityUpdatedChannel,
+  type IEntityRegistry,
+  type IEntityService,
+  type IEmbeddingService,
 } from "@brains/entity-service";
 import {
   AnchorProfileService,
@@ -33,10 +37,18 @@ import {
 import type { IMCPService } from "@brains/mcp-service";
 import {
   SYSTEM_CHANNELS,
-  type ResolvedRuntimeUpload,
+  chatAttachmentFromUpload,
+  identityChangedChannel,
+  sharedUploadScope,
+  type AuthRegistry,
   type RuntimeUploadRegistry,
 } from "@brains/plugins";
-import { type IMessageBus, type MessageBus } from "@brains/messaging-service";
+import {
+  broadcastChannel,
+  collectContract,
+  type IMessageBus,
+  type MessageBus,
+} from "@brains/messaging-service";
 import type { Logger } from "@brains/utils/logger";
 import type { ShellConfig } from "../config";
 import { SHELL_ENTITY_TYPES } from "../constants";
@@ -65,6 +77,7 @@ export interface IdentityAndAgentServiceOptions {
   mcpService: IMCPService;
   conversationService: IConversationService;
   runtimeUploadRegistry: RuntimeUploadRegistry;
+  authRegistry: AuthRegistry;
   disposables: Array<() => void>;
   executionOnly?: boolean;
 }
@@ -81,29 +94,23 @@ function subscribeToEntityCacheInvalidation(
   refreshCache: () => Promise<void>,
   logger: Logger,
 ): (() => void)[] {
-  const events = [
-    ENTITY_CHANNELS.created,
-    ENTITY_CHANNELS.updated,
-    ENTITY_CHANNELS.deleted,
-  ] as const;
-
   // Observed, not subscribed: the identity follows writes from the runtime's
   // other process too, such as content the worker syncs from git.
-  return events.map((event) =>
-    messageBus.observe<{ entityType: string; entityId: string }, void>(
-      event,
-      async (message) => {
+  return [entityCreatedChannel, entityUpdatedChannel, entityDeletedChannel].map(
+    (channel) =>
+      messageBus.observe(channel.name, async (message) => {
+        const change = channel.schema.safeParse(message.payload);
         if (
-          message.payload.entityType === entityType &&
-          (entityId === null || message.payload.entityId === entityId)
+          change.success &&
+          change.data.entityType === entityType &&
+          (entityId === null || change.data.entityId === entityId)
         ) {
           await refreshCache();
-          const action = event.replace("entity:", "");
+          const action = channel.name.replace("entity:", "");
           logger.debug(`${entityType} entity ${action}, cache refreshed`);
         }
         return { success: true };
-      },
-    ),
+      }),
   );
 }
 
@@ -124,12 +131,12 @@ export function subscribeToIdentityRefresh(
     entityType,
     async () => {
       await refreshCache();
-      await messageBus.send({
-        type: SYSTEM_CHANNELS.identityChanged,
-        payload: { entityType },
-        sender: "shell",
-        broadcast: true,
-      });
+      await broadcastChannel(
+        messageBus,
+        identityChangedChannel,
+        { entityType },
+        "shell",
+      );
     },
     logger,
   );
@@ -149,7 +156,8 @@ async function resolveRuntimeUploadAttachment(
       refKind: source.kind,
       routePath: "",
     });
-    return toChatAttachment(await store.read(source.id), source);
+    const { record, content } = await store.read(source.id);
+    return chatAttachmentFromUpload({ ...record, content, source });
   } catch (error) {
     // A prior upload may legitimately be gone by now. Skipping it keeps the
     // rest of the conversation's attachments intact.
@@ -163,38 +171,9 @@ async function resolveRuntimeUploadAttachment(
 }
 
 function getRuntimeUploadNamespace(refKind: string): string | null {
-  return refKind === "upload" ? "upload" : null;
-}
-
-function toChatAttachment(
-  resolved: ResolvedRuntimeUpload,
-  source: ChatAttachmentSource,
-): ChatAttachment {
-  const { record, content } = resolved;
-  if (isTextUpload(record.mediaType)) {
-    return {
-      kind: "text",
-      filename: record.filename,
-      mediaType: record.mediaType,
-      content: new TextDecoder("utf-8").decode(content).replace(/^\uFEFF/, ""),
-      sizeBytes: record.sizeBytes,
-      source,
-    };
-  }
-
-  return {
-    kind: "file",
-    filename: record.filename,
-    mediaType: record.mediaType,
-    data: new Uint8Array(content),
-    sizeBytes: record.sizeBytes,
-    source,
-  };
-}
-
-function isTextUpload(mediaType: string): boolean {
-  const normalized = mediaType.toLowerCase();
-  return normalized.startsWith("text/") || normalized === "application/json";
+  return refKind === sharedUploadScope.refKind
+    ? sharedUploadScope.namespace
+    : null;
 }
 
 export function initializeIdentityAndAgentServices(
@@ -209,6 +188,7 @@ export function initializeIdentityAndAgentServices(
     mcpService,
     conversationService,
     runtimeUploadRegistry,
+    authRegistry,
     disposables,
     executionOnly = false,
   } = options;
@@ -257,11 +237,12 @@ export function initializeIdentityAndAgentServices(
     // Guest turns are priced where the model's published rates are known;
     // otherwise their cost is unknown and charged the answer cap.
     guestPricing: openAiGuestPricing(aiService.getConfig().model),
+    judge: (input) => aiService.judge(input),
     model: aiService.getModel(),
+    answerModel: aiService.getAnswerModel?.(),
     modelId: aiService.getConfig().model,
     webSearch: aiService.getConfig().webSearch,
     temperature: aiService.getConfig().temperature,
-    maxTokens: aiService.getConfig().maxTokens,
     reasoningEffort: aiService.getConfig().reasoningEffort,
     messageBus,
   });
@@ -269,12 +250,18 @@ export function initializeIdentityAndAgentServices(
 
   // Entity links and citability, read from the site display the shell resolved.
   const entityUrls = new EntityUrlGenerator(config.entityDisplay);
-  const entityLinks = {
+  const entityLinks: EntityLinks = {
     isCitable: (entityType: string): boolean =>
       entityUrls.isCitable(entityType),
     urlFor: (entityType: string, slug: string): string =>
       entityUrls.generateUrl(entityType, slug),
+    citationPageTypes: Object.keys(config.entityDisplay ?? {}).filter(
+      (type) => config.entityDisplay?.[type]?.citationPages,
+    ),
+    citationPages: (entityType: string) =>
+      config.entityDisplay?.[entityType]?.citationPages,
     siteBaseUrl: config.siteBaseUrl,
+    guestLinkReplacements: config.guestLinkReplacements,
   };
 
   const agentService = AgentService.createFresh(
@@ -285,9 +272,15 @@ export function initializeIdentityAndAgentServices(
     logger,
     {
       agentFactory,
+      turnEvents: createMessageBusEmitter(messageBus),
       canonicalIdentityResolver: canonicalIdentityService,
+      memberGroupIds: (actor) =>
+        memberGroupIds({ authRegistry, messageBus }, actor),
       // A turn's sources link to the pages the site shows them on.
       entityLinks,
+      // and quote a found entity's text in the form its reads hand it back.
+      entityReadForm: (entityType) =>
+        entityService.getEntityReadForm(entityType),
       ...(options.generationUsage
         ? { generationUsage: options.generationUsage }
         : {}),
@@ -298,7 +291,7 @@ export function initializeIdentityAndAgentServices(
       ...(config.embedding.enabled
         ? {
             indexReadiness: entityService,
-            // A visitor's sources are found by meaning, so only with embeddings.
+            // Evidence needs no second search. Related reading uses embeddings.
             guestAnswerSources: createGuestAnswerSources({
               entityService,
               ...entityLinks,
@@ -310,27 +303,38 @@ export function initializeIdentityAndAgentServices(
       // A visitor's question a published FAQ already answers, asked of the
       // plugins that keep FAQs; the hit's data is an answer only when it parses.
       guestAskedBefore: async (request) => {
-        const responses = await messageBus.collect({
-          type: GUEST_ASKED_BEFORE_CHANNEL,
-          sender: "shell:agent-service",
-          payload: request,
-        });
-        return firstAskedBeforeHit(
-          responses.flatMap((response) =>
-            "noop" in response || !response.success ? [] : [response.data],
-          ),
+        const asked = await collectContract(
+          messageBus,
+          askedBeforeContract,
+          request,
+          "shell:agent-service",
         );
+        return asked.status === "answered"
+          ? asked.answers.find((answer) => answer.hit)?.hit
+          : undefined;
       },
       agentContextProvider: async (request: AgentContextRequest) => {
-        const responses = await messageBus.collect({
-          type: AGENT_CONTEXT_REQUEST_CHANNEL,
-          sender: "shell:agent-service",
-          payload: request,
-        });
-        return responses.flatMap((response) => {
-          if ("noop" in response || !response.success) return [];
-          return parseAgentContextItems(response.data);
-        });
+        const context = await collectContract(
+          messageBus,
+          agentContextContract,
+          request,
+          "shell:agent-service",
+        );
+        return context.status === "answered"
+          ? context.answers.flatMap((answer) => answer.items)
+          : [];
+      },
+      replyDraftCheck: async (request) => {
+        const checked = await collectContract(
+          messageBus,
+          replyDraftContract,
+          request,
+          "shell:agent-service",
+        );
+        return checked.status === "answered"
+          ? (checked.answers.find(({ missing }) => missing)?.missing ??
+              undefined)
+          : undefined;
       },
       ...(assistantAgentId ? { assistantAgentId } : {}),
       ...(config.agentInstructions && {

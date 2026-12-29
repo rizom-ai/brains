@@ -1,10 +1,10 @@
 #!/usr/bin/env bun
-import { execSync } from "child_process";
-import { parseArgs } from "./parse-args";
+import { parseCommandLine } from "./parse-args";
 import { runCommand } from "./run-command";
 import { checkBunVersion } from "./lib/preflight";
-import { findLocalBrain } from "./lib/local-reexec";
+import { reexecLocalBrain } from "./lib/local-reexec";
 import { getInvocationCwd } from "./lib/invocation-cwd";
+import { printCommandResult } from "./lib/print-command-result";
 
 const bunCheck = checkBunVersion(Bun.version);
 if (!bunCheck.ok) {
@@ -14,38 +14,14 @@ if (!bunCheck.ok) {
 
 const cwd = getInvocationCwd();
 
-// Local-over-global: if ./node_modules/@rizom/brain exists and isn't us, re-exec
-if (!process.env["BRAIN_SKIP_LOCAL_REEXEC"]) {
-  const localBrain = findLocalBrain(cwd);
-  if (localBrain && localBrain !== __filename) {
-    try {
-      execSync(`bun ${localBrain} ${process.argv.slice(2).join(" ")}`, {
-        cwd,
-        stdio: "inherit",
-        env: { ...process.env, BRAIN_SKIP_LOCAL_REEXEC: "1" },
-      });
-      process.exit(0);
-    } catch (err) {
-      const code =
-        err &&
-        typeof err === "object" &&
-        "status" in err &&
-        typeof err.status === "number"
-          ? err.status
-          : 1;
-      process.exit(code);
-    }
-  }
-}
+// Local over global: a local install that isn't this process runs the command.
+const handedOff = await reexecLocalBrain({ cwd, args: process.argv.slice(2) });
+if (handedOff !== undefined) process.exit(handedOff);
 
-const parsed = parseArgs(process.argv.slice(2));
-const result = await runCommand(parsed, cwd);
-
-if (!result.success) {
-  console.error(result.message);
-  process.exit(1);
-}
-
-if (result.message) {
-  console.log(result.message);
-}
+const commandLine = parseCommandLine(process.argv.slice(2));
+const status = printCommandResult(
+  "failure" in commandLine
+    ? commandLine.failure
+    : await runCommand(commandLine.parsed, cwd),
+);
+if (status !== 0) process.exit(status);

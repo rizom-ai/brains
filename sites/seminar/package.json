@@ -1,0 +1,52 @@
+{
+  "name": "@rizom/site-seminar",
+  "version": "0.2.0-alpha.25",
+  "description": "Site for a brain that holds seminars — every seminar as one page, read top to bottom",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": [
+    "src"
+  ],
+  "scripts": {
+    "typecheck": "bun check --no-script --declaration",
+    "test": "bun test",
+    "prepack": "publish-manifest prepare"
+  },
+  "dependencies": {
+    "@rizom/site": "0.2.0-alpha.267"
+  },
+  "publishPeerDependencies": {
+    "@rizom/brain": ">=0.2.0-alpha.136 <0.3.0",
+    "react": "^19.2.7",
+    "react-dom": "^19.2.7"
+  },
+  "devDependencies": {
+    "@brains/build-tools": "workspace:*",
+    "@brains/typescript-config": "workspace:*",
+    "@types/bun": "^1.5.0",
+    "@types/react": "^19.2.17",
+    "@types/react-dom": "^19.0.3",
+    "react": "^19.2.7",
+    "react-dom": "^19.2.7",
+    "typescript": "^7.1.2"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/rizom-ai/brains.git",
+    "directory": "sites/seminar"
+  },
+  "license": "AGPL-3.0-only",
+  "author": "Yeehaa <yeehaa@rizom.ai> (https://rizom.ai)",
+  "homepage": "https://github.com/rizom-ai/brains/tree/main/sites/seminar#readme",
+  "bugs": {
+    "url": "https://github.com/rizom-ai/brains/issues"
+  },
+  "engines": {
+    "bun": ">=1.5.0"
+  }
+}

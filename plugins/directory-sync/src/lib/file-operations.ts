@@ -1,4 +1,14 @@
-import type { BaseEntity, EntityServiceClient } from "@brains/plugins";
+import { documentOrigin } from "@brains/document";
+import { detectImageFormatFromBytes, imageMediaType } from "@brains/image";
+import {
+  contentOfYamlFile,
+  extractFromBrainsFromMarkdown,
+  extractGroupsFromMarkdown,
+  yamlFileOf,
+} from "@brains/sdk/internal/entity-runtime";
+import type { ServiceEntityMirrorClient } from "@brains/sdk/internal/service-runtime";
+import type { BaseEntity } from "@brains/sdk/internal/entity-runtime";
+import { createHash } from "node:crypto";
 import { basename, dirname, extname } from "path";
 import { resolveInSyncPath, toSyncRelativePath } from "./path-utils";
 import {
@@ -12,6 +22,7 @@ import {
   getDocumentSidecarPath,
   isDocumentFile,
   isDocumentSidecarFile,
+  DOCUMENT_EXTENSIONS,
 } from "./document-file-utils";
 import {
   buildEntityFilePath,
@@ -22,10 +33,30 @@ import {
   type Containment,
 } from "./entity-paths";
 import { EntityPlacementError } from "./entity-placement-error";
-import { mkdir, readFile, unlink, stat, utimes } from "fs/promises";
-import { writeFileAtomic } from "./atomic-write";
+import {
+  mkdir,
+  open,
+  readFile,
+  rename,
+  rmdir,
+  unlink,
+  stat,
+  utimes,
+} from "fs/promises";
+import {
+  atomicWriteTempPath,
+  moveFileWithoutReplacing,
+  writeFileAtomic,
+} from "./atomic-write";
 import { z } from "@brains/utils/zod";
 import { computeContentHash } from "@brains/utils/hash";
+import {
+  assetRefSchema,
+  computeAssetDigest,
+  getAssetDigest,
+  readAssetBytes,
+  type AssetRef,
+} from "@brains/sdk/internal/service-runtime";
 import type { RawEntity, DirectorySyncStatus } from "../types";
 import {
   ensureDirectoryStructure as ensureSyncDirectoryStructure,
@@ -33,16 +64,35 @@ import {
   getAllMarkdownFiles as findMarkdownFiles,
   getAllSyncFiles as findSyncFiles,
 } from "./file-discovery";
-import { pathExists } from "./fs-utils";
+import { fileDigest, pathExists } from "./fs-utils";
+import { isErrnoException } from "@brains/utils/predicates";
 import { OversizedFileError } from "./oversized-file-error";
 import type { PendingDeleteTarget } from "./pending-delete-registry";
 
+/**
+ * A file an export wrote or removed: the SHA-256 of the bytes it left, or
+ * null where it left none.
+ */
+export interface OwnWrite {
+  path: string;
+  digest: string | null;
+}
+
+// Legacy: also reads a YAML type's record from its .md file; removed with stored-form-yaml-type-markdown-files (docs/legacy-code-inventory.json).
+
 export { IMAGE_EXTENSIONS, isImageFile } from "./image-file-utils";
-export { DOCUMENT_EXTENSIONS, isDocumentFile } from "./document-file-utils";
+export { isDocumentFile } from "./document-file-utils";
+export { DOCUMENT_EXTENSIONS, fileDigest };
 
 export type FileOperationsEntityService = Pick<
-  EntityServiceClient,
-  "serializeEntity" | "hasEntityType" | "getEntityTypes" | "getEntityTypeConfig"
+  ServiceEntityMirrorClient,
+  | "serializeEntity"
+  | "hasEntityType"
+  | "getEntityTypes"
+  | "getEntityTypeConfig"
+  | "fileExtension"
+  | "openAsset"
+  | "deserializeEntity"
 >;
 
 const sidecarMetadataSchema = z.record(z.string(), z.unknown());
@@ -53,6 +103,7 @@ const sidecarMetadataSchema = z.record(z.string(), z.unknown());
 export class FileOperations {
   private readonly syncPath: string;
   private readonly entityService: FileOperationsEntityService;
+  private ownWriteListener: ((write: OwnWrite) => void) | undefined;
 
   constructor(syncPath: string, entityService: FileOperationsEntityService) {
     this.syncPath = syncPath;
@@ -61,6 +112,54 @@ export class FileOperations {
 
   parseEntityFromPath(filePath: string): { entityType: string; id: string } {
     return parseEntityPath(this.syncPath, filePath, this.containment());
+  }
+
+  /**
+   * Where a file belongs when it reads as an entity stored elsewhere:
+   * `book-section/zara/x.md` is the section that lives at `book/zara/x.md`,
+   * and `note/x.md` the note that lives at `x.md`. Undefined for a file
+   * already in place, any other type, or a placement refused for its ID, as
+   * for a note in a folder under `note/`.
+   */
+  getMisplacedPath(filePath: string): string | undefined {
+    const containment = this.containment();
+    const { entityType, id } = this.parseEntityFromPath(filePath);
+    if (entityType !== "note" && !containment.has(entityType)) return undefined;
+    const placement = resolveEntityPlacement(
+      entityType,
+      id,
+      extname(filePath),
+      containment,
+    );
+    return placement.writable &&
+      placement.relativePath !== toSyncRelativePath(this.syncPath, filePath)
+      ? placement.relativePath
+      : undefined;
+  }
+
+  /**
+   * Move a file to the path it belongs at, then drop the folders it leaves
+   * empty. False, with nothing moved, when that path already holds a file.
+   */
+  async moveEntityFile(filePath: string, targetPath: string): Promise<boolean> {
+    const source = resolveInSyncPath(this.syncPath, filePath);
+    const moved = await moveFileWithoutReplacing(
+      source,
+      resolveInSyncPath(this.syncPath, targetPath),
+    );
+    if (moved) await this.removeEmptyFolders(dirname(source));
+    return moved;
+  }
+
+  /** Remove a folder inside the sync path and each parent it leaves empty. */
+  private async removeEmptyFolders(folder: string): Promise<void> {
+    const relativeFolder = toSyncRelativePath(this.syncPath, folder);
+    if (relativeFolder === "" || relativeFolder.startsWith("..")) return;
+    const removed = await rmdir(folder).then(
+      () => true,
+      () => false,
+    );
+    if (removed) await this.removeEmptyFolders(dirname(folder));
   }
 
   /** Where contained types live, as the registry holds it now. */
@@ -78,6 +177,7 @@ export class FileOperations {
 
     const isSyncFile =
       entityPath.endsWith(".md") ||
+      (entityPath.endsWith(".yaml") && this.isYamlType(entityType)) ||
       (entityType === "image" && isImageFile(entityPath)) ||
       (entityType === "document" && isDocumentFile(entityPath));
     if (!isSyncFile) return undefined;
@@ -89,7 +189,11 @@ export class FileOperations {
     };
   }
 
-  async readEntity(filePath: string, maxBytes?: number): Promise<RawEntity> {
+  /** An entity file's identity, size and timestamps, without reading it. */
+  async statEntityFile(
+    filePath: string,
+    maxBytes?: number,
+  ): Promise<EntityFileStat> {
     const fullPath = resolveInSyncPath(this.syncPath, filePath);
 
     const stats = await stat(fullPath);
@@ -98,11 +202,98 @@ export class FileOperations {
     }
 
     const { entityType, id } = this.parseEntityFromPath(filePath);
+    return {
+      fullPath,
+      entityType,
+      id,
+      sizeBytes: stats.size,
+      // Fallback to mtime if birthtime is invalid (zero epoch)
+      created: stats.birthtime.getTime() > 0 ? stats.birthtime : stats.mtime,
+      updated: stats.mtime,
+    };
+  }
 
-    // Fallback to mtime if birthtime is invalid (zero epoch)
-    const created =
-      stats.birthtime.getTime() > 0 ? stats.birthtime : stats.mtime;
-    const updated = stats.mtime;
+  /**
+   * The .md file a YAML type's record was stored in before its .yaml, once
+   * the .yaml is written (docs/external-plugin-authoring.md, The stored format):
+   * gone when it reads as the record written, kept when it reads as
+   * anything else, an edit the next import reads.
+   */
+  private async removeOldCopy(
+    entity: BaseEntity,
+    serialized: string,
+  ): Promise<void> {
+    const oldPath = this.getFilePath(entity.id, entity.entityType, ".md");
+    if (!(await pathExists(oldPath))) return;
+    const old = await readFile(oldPath, "utf-8");
+    const read = this.entityService.deserializeEntity(old, entity.entityType);
+    const groups = extractGroupsFromMarkdown(old);
+    const asWritten = this.entityService.serializeEntity({
+      ...entity,
+      ...read,
+      ...(groups && { groups }),
+      fromBrains: extractFromBrainsFromMarkdown(old),
+      content: read.content ?? old,
+    });
+    if (computeContentHash(asWritten) !== computeContentHash(serialized))
+      return;
+    await this.removeOwnFile(oldPath);
+  }
+
+  /** Whether a type stores its records as YAML files in the next form. */
+  isYamlType(entityType: string): boolean {
+    // From the type's config alone: placement never consults the registry.
+    return (
+      this.entityService.getEntityTypeConfig(entityType).storage === "yaml"
+    );
+  }
+
+  /**
+   * Whether a file is an entity's: a markdown file, a YAML file under a
+   * YAML type's folder, or an image or document under its own. A YAML file
+   * under a markdown type's folder is not one and is left alone.
+   */
+  isEntityFile(filePath: string): boolean {
+    if (filePath.endsWith(".md")) return true;
+    const { entityType } = this.parseEntityFromPath(filePath);
+    if (filePath.endsWith(".yaml")) return this.isYamlType(entityType);
+    return (
+      (entityType === "image" && isImageFile(filePath)) ||
+      (entityType === "document" && isDocumentFile(filePath))
+    );
+  }
+
+  /**
+   * A text entity's file as its stored document: a YAML file is the header
+   * of the document it holds (docs/external-plugin-authoring.md, The stored format).
+   */
+  async readStoredText(filePath: string): Promise<string> {
+    const text = await readFile(filePath, "utf-8");
+    return filePath.endsWith(".yaml") ? contentOfYamlFile(text) : text;
+  }
+
+  /**
+   * An asset-backed type's markdown file: export streams the entity's bytes
+   * into it, so they come back as a data URL. A file that already holds a
+   * data URL as text (an image's markdown form) is kept as written.
+   */
+  private async readAssetFile(fullPath: string): Promise<string> {
+    const buffer = await readFile(fullPath);
+    const text = buffer.toString("utf-8");
+    if (text.startsWith("data:")) return text;
+    // An SVG, such as a traced drawing, is text with no magic bytes.
+    const format =
+      detectImageFormatFromBytes(buffer) ??
+      (/^\s*(?:<\?xml[^>]*>\s*)?<svg[\s>]/.test(text) ? "svg" : null);
+    const mediaType = format
+      ? imageMediaType(format)
+      : "application/octet-stream";
+    return `data:${mediaType};base64,${buffer.toString("base64")}`;
+  }
+
+  async readEntity(filePath: string, maxBytes?: number): Promise<RawEntity> {
+    const { fullPath, entityType, id, created, updated } =
+      await this.statEntityFile(filePath, maxBytes);
 
     let content: string;
     let metadata: Record<string, unknown> | undefined;
@@ -117,8 +308,13 @@ export class FileOperations {
       if (isDocumentFile(filePath)) {
         metadata = await this.readDocumentSidecar(fullPath, filePath);
       }
+    } else if (
+      this.entityService.getEntityTypeConfig(entityType).binaryStorage ===
+      "asset"
+    ) {
+      content = await this.readAssetFile(fullPath);
     } else {
-      content = await readFile(fullPath, "utf-8");
+      content = await this.readStoredText(fullPath);
     }
 
     const result: RawEntity = {
@@ -140,29 +336,35 @@ export class FileOperations {
    * dropped in by hand without a sidecar) so the document schema's required
    * filename always has a value.
    */
-  private async readDocumentSidecar(
+  async readDocumentSidecar(
     fullPdfPath: string,
     relativePath: string,
   ): Promise<Record<string, unknown>> {
     const defaults: Record<string, unknown> = {
-      mimeType: "application/pdf",
+      mimeType: getDocumentMimeTypeForExtension(extname(relativePath)),
       filename: basename(relativePath),
     };
     const sidecarPath = getDocumentSidecarPath(fullPdfPath);
 
+    // A file in the folder with no source entry is one a person put there;
+    // a sidecar written before origins were declared reads as its fields imply.
+    const described = (
+      metadata: Record<string, unknown>,
+    ): Record<string, unknown> => ({
+      ...metadata,
+      origin: documentOrigin(metadata),
+    });
     if (!(await pathExists(sidecarPath))) {
-      return defaults;
+      return described(defaults);
     }
 
-    try {
-      const raw = await readFile(sidecarPath, "utf-8");
-      const parsed = sidecarMetadataSchema.safeParse(JSON.parse(raw));
-      return { ...defaults, ...(parsed.success ? parsed.data : {}) };
-    } catch {
-      // Corrupt sidecar shouldn't block import; the schema will still pass
-      // because filename + mimeType come from defaults.
-      return defaults;
-    }
+    // An existing sidecar can carry non-public visibility. Do not treat an
+    // unreadable one like a new file dropped into the folder without one.
+    const raw = await readFile(sidecarPath, "utf-8");
+    return described({
+      ...defaults,
+      ...sidecarMetadataSchema.parse(JSON.parse(raw)),
+    });
   }
 
   /** Shared pure admission for automatic/manual exports and orphan cleanup. */
@@ -170,7 +372,7 @@ export class FileOperations {
     this.assertPlacement(
       entity.entityType,
       entity.id,
-      getEntityFileExtension(entity),
+      this.entityFileExtension(entity),
     );
   }
 
@@ -180,7 +382,6 @@ export class FileOperations {
     extension: string,
   ): void {
     const placement = resolveEntityPlacement(
-      this.syncPath,
       entityType,
       entityId,
       extension,
@@ -200,11 +401,62 @@ export class FileOperations {
    * Write entity to file
    * Skips write if serialized content matches current file content
    */
+  /**
+   * Hear of every file an export writes or removes, as it does: only a write
+   * that happened is reported, with the bytes it left.
+   */
+  onOwnWrite(listener: (write: OwnWrite) => void): void {
+    this.ownWriteListener = listener;
+  }
+
+  private reportOwnWrite(path: string, digest: string | null): void {
+    this.ownWriteListener?.({ path, digest });
+  }
+
+  /** Replace a file with an export's bytes, and report them. */
+  private async writeOwnFile(
+    filePath: string,
+    data: string | Uint8Array,
+  ): Promise<void> {
+    await writeFileAtomic(filePath, data);
+    this.reportOwnWrite(
+      filePath,
+      createHash("sha256").update(data).digest("hex"),
+    );
+  }
+
+  /** Remove a file an export no longer keeps; one already gone is no removal. */
+  private async removeOwnFile(filePath: string): Promise<void> {
+    try {
+      await unlink(filePath);
+    } catch (error) {
+      if (isErrnoException(error) && error.code === "ENOENT") return;
+      throw error;
+    }
+    this.reportOwnWrite(filePath, null);
+  }
+
+  /** A pending or failed binary has no bytes to mirror yet, so no file. */
+  hasNoFileToWrite(entity: BaseEntity): boolean {
+    return (
+      (entity.entityType === "image" || entity.entityType === "document") &&
+      entity.content === ""
+    );
+  }
+
   async writeEntity(entity: BaseEntity): Promise<void> {
     this.assertEntityPlacement(entity);
-    const filePath = this.getEntityFilePath(entity);
+    // A YAML type's record is written in the extension the store writes,
+    // whichever file it was read from.
+    const filePath = this.isYamlType(entity.entityType)
+      ? this.getEntityFilePath(entity)
+      : await this.resolveEntityFilePath(entity);
     const isImage = entity.entityType === "image";
     const isDocument = entity.entityType === "document";
+
+    // Its current file, if any, stays until the bytes it is waiting for
+    // replace it.
+    if (this.hasNoFileToWrite(entity)) return;
 
     // The durable outbox keeps only the latest mutation per (type, id).
     // Image extensions are content-derived, so converge that stable namespace
@@ -213,32 +465,55 @@ export class FileOperations {
       await Promise.all(
         this.getEntityDeletePaths(entity.entityType, entity.id)
           .filter((candidate) => candidate !== filePath)
-          .map(async (candidate) => {
-            try {
-              await unlink(candidate);
-            } catch (error) {
-              if (
-                typeof error === "object" &&
-                error !== null &&
-                "code" in error &&
-                error.code === "ENOENT"
-              ) {
-                return;
-              }
-              throw error;
-            }
-          }),
+          .map((candidate) => this.removeOwnFile(candidate)),
       );
+      // A markdown file keeps the data URL as text, whatever its format.
+      if (filePath.endsWith(".md")) {
+        await this.writeImageMarkdown(entity, filePath);
+        return;
+      }
     }
 
-    if (isImage || isDocument) {
+    // A fresh mirror must see the policy before it can see non-public bytes.
+    const protectedDocument =
+      isDocument &&
+      (entity.visibility !== "public" || Boolean(entity.fromBrains?.length));
+    if (protectedDocument) await this.writeDocumentSidecar(entity, filePath);
+    const assetRef = assetRefSchema.safeParse(entity.content);
+    if (assetRef.success) {
+      // Stored assets stream to the file; an identical file is left alone,
+      // though a document's metadata beside it may still have changed.
+      if (
+        (await pathExists(filePath)) &&
+        (await fileDigest(filePath)) === getAssetDigest(assetRef.data)
+      ) {
+        if (isDocument && !protectedDocument)
+          await this.writeDocumentSidecar(entity, filePath);
+        return;
+      }
+      await this.ensureEntityDirectory(filePath);
+      await writeChunks(
+        filePath,
+        await this.entityService.openAsset(assetRef.data),
+      );
+      this.reportOwnWrite(filePath, getAssetDigest(assetRef.data));
+      if (isDocument && !protectedDocument) {
+        await this.writeDocumentSidecar(entity, filePath);
+      }
+    } else if (isImage || isDocument) {
+      // Text-form files leave a trailing newline, and payloads may wrap.
       const dataUrlPattern = isImage
-        ? /^data:image\/[a-z+]+;base64,(.+)$/i
-        : /^data:application\/pdf;base64,(.+)$/i;
-      const match = entity.content.match(dataUrlPattern);
-      const contentToWrite = match?.[1]
-        ? Buffer.from(match[1], "base64")
-        : Buffer.from(entity.content, "base64");
+        ? /^data:image\/[a-z0-9.+-]+;base64,([\s\S]+)$/i
+        : /^data:application\/pdf;base64,([\s\S]+)$/i;
+      const payload = dataUrlPattern.exec(entity.content.trim())?.[1];
+      // Never decode anything else as base64: that silently drops the
+      // non-base64 characters and writes garbage the next import keeps.
+      if (!payload) {
+        throw new Error(
+          `Refusing to export ${entity.entityType}:${entity.id}: content is not a base64 data URL`,
+        );
+      }
+      const contentToWrite = Buffer.from(payload.replace(/\s/g, ""), "base64");
 
       let binaryUnchanged = false;
       if (await pathExists(filePath)) {
@@ -255,10 +530,10 @@ export class FileOperations {
 
       if (!binaryUnchanged) {
         await this.ensureEntityDirectory(filePath);
-        await writeFileAtomic(filePath, contentToWrite);
+        await this.writeOwnFile(filePath, contentToWrite);
       }
 
-      if (isDocument) {
+      if (isDocument && !protectedDocument) {
         await this.writeDocumentSidecar(entity, filePath);
       }
 
@@ -266,7 +541,11 @@ export class FileOperations {
         return;
       }
     } else {
-      const contentToWrite = this.entityService.serializeEntity(entity);
+      const serialized = this.entityService.serializeEntity(entity);
+      // A YAML type's file is its document's header.
+      const contentToWrite = filePath.endsWith(".yaml")
+        ? yamlFileOf(serialized)
+        : serialized;
 
       if (await pathExists(filePath)) {
         const currentContent = await readFile(filePath, "utf-8");
@@ -279,10 +558,58 @@ export class FileOperations {
       }
 
       await this.ensureEntityDirectory(filePath);
-      await writeFileAtomic(filePath, contentToWrite);
+      await this.writeOwnFile(filePath, contentToWrite);
+      if (filePath.endsWith(".yaml"))
+        await this.removeOldCopy(entity, serialized);
     }
 
     // Preserve entity timestamps on the file to prevent unnecessary re-syncs
+    const updatedTime = new Date(entity.updated);
+    await utimes(filePath, updatedTime, updatedTime);
+  }
+
+  /** Write an image's data URL as the text of its markdown file. */
+  /** A stored asset as the data URL a markdown image file holds. */
+  private async assetDataUrl(
+    entity: BaseEntity,
+    ref: AssetRef,
+  ): Promise<string> {
+    const bytes = await readAssetBytes(this.entityService, ref);
+    const recorded = entity.metadata["mediaType"];
+    const format = entity.metadata["format"];
+    const subtype = typeof format === "string" ? format : "png";
+    const mediaType =
+      typeof recorded === "string"
+        ? recorded
+        : `image/${subtype === "jpg" ? "jpeg" : subtype}`;
+    return `data:${mediaType};base64,${bytes.toString("base64")}`;
+  }
+
+  private async writeImageMarkdown(
+    entity: BaseEntity,
+    filePath: string,
+  ): Promise<void> {
+    const assetRef = assetRefSchema.safeParse(entity.content);
+    const current = (await pathExists(filePath))
+      ? await readFile(filePath, "utf-8")
+      : undefined;
+    if (assetRef.success) {
+      // The file is its bytes: one that decodes to the stored asset is left
+      // byte for byte, however its data URL is wrapped.
+      if (
+        current !== undefined &&
+        dataUrlDigest(current) === getAssetDigest(assetRef.data)
+      ) {
+        return;
+      }
+    } else if (current === entity.content) {
+      return;
+    }
+    const text = assetRef.success
+      ? await this.assetDataUrl(entity, assetRef.data)
+      : entity.content;
+    await this.ensureEntityDirectory(filePath);
+    await this.writeOwnFile(filePath, text);
     const updatedTime = new Date(entity.updated);
     await utimes(filePath, updatedTime, updatedTime);
   }
@@ -294,8 +621,8 @@ export class FileOperations {
   /**
    * Persist document metadata that does not survive in the PDF bytes
    * (filename, page count, dedup key, source provenance) in a sidecar JSON
-   * file. `mimeType` is omitted because it is implicit in the .pdf extension
-   * and would be regenerated from the data URL on read.
+   * file. `mimeType` and `sizeBytes` are omitted: the extension implies
+   * the one and the file's bytes are the other.
    */
   private async writeDocumentSidecar(
     entity: BaseEntity,
@@ -303,8 +630,22 @@ export class FileOperations {
   ): Promise<void> {
     const metadata = entity.metadata;
     const persistable: Record<string, unknown> = {};
+    // Like Markdown frontmatter, who may read the record travels with it.
+    if (entity.visibility !== "public") {
+      persistable["visibility"] = entity.visibility;
+      if (entity.groups?.length) persistable["groups"] = entity.groups;
+    }
+    if (entity.fromBrains?.length)
+      persistable["fromBrains"] = entity.fromBrains;
     for (const [key, value] of Object.entries(metadata)) {
-      if (key === "mimeType") continue;
+      if (
+        key === "fromBrains" ||
+        key === "mimeType" ||
+        key === "sizeBytes" ||
+        key === "visibility" ||
+        key === "groups"
+      )
+        continue;
       if (value === undefined) continue;
       persistable[key] = value;
     }
@@ -320,7 +661,7 @@ export class FileOperations {
     }
 
     await this.ensureEntityDirectory(sidecarPath);
-    await writeFileAtomic(sidecarPath, serialized);
+    await this.writeOwnFile(sidecarPath, serialized);
   }
 
   getFilePath(
@@ -341,7 +682,42 @@ export class FileOperations {
     return this.getFilePath(
       entity.id,
       entity.entityType,
-      getEntityFileExtension(entity),
+      this.entityFileExtension(entity),
+    );
+  }
+
+  /** The extension an entity's file takes in the form the store writes. */
+  private entityFileExtension(entity: BaseEntity): string {
+    return getEntityFileExtension(
+      entity,
+      this.entityService.fileExtension(entity.entityType),
+    );
+  }
+
+  /**
+   * The paths an entity's file may have, the one its content names first.
+   * An image may also be a markdown file holding its data URL, whatever the
+   * format its bytes say.
+   */
+  getEntityFileCandidates(entity: BaseEntity): string[] {
+    const filePath = this.getEntityFilePath(entity);
+    // A YAML type's file may still be in the other form's extension.
+    if (this.isYamlType(entity.entityType)) {
+      const other = filePath.endsWith(".yaml") ? ".md" : ".yaml";
+      return [filePath, this.getFilePath(entity.id, entity.entityType, other)];
+    }
+    if (entity.entityType !== "image") return [filePath];
+    const markdownPath = this.getFilePath(entity.id, entity.entityType, ".md");
+    return filePath === markdownPath ? [filePath] : [filePath, markdownPath];
+  }
+
+  /** The entity's file: the first candidate on disk, else the one its content names. */
+  async resolveEntityFilePath(entity: BaseEntity): Promise<string> {
+    const candidates = this.getEntityFileCandidates(entity);
+    const present = await Promise.all(candidates.map(pathExists));
+    return (
+      candidates.find((_, index) => present[index]) ??
+      this.getEntityFilePath(entity)
     );
   }
 
@@ -352,20 +728,20 @@ export class FileOperations {
       : [filePath];
   }
 
-  /** Every path that may change while converging the latest entity revision. */
-  getEntityConvergencePaths(entity: BaseEntity): string[] {
-    return entity.entityType === "image"
-      ? this.getEntityDeletePaths(entity.entityType, entity.id)
-      : this.getEntityWritePaths(entity);
-  }
-
   getEntityDeletePaths(entityType: string, entityId: string): string[] {
     if (entityType === "document") {
-      const filePath = this.getFilePath(entityId, entityType, ".pdf");
-      return [filePath, getDocumentSidecarPath(filePath)];
+      // A document's file is in one format; either may be on disk.
+      return DOCUMENT_EXTENSIONS.flatMap((extension) => {
+        const filePath = this.getFilePath(entityId, entityType, extension);
+        return [filePath, getDocumentSidecarPath(filePath)];
+      });
     }
     const extensions =
-      entityType === "image" ? [...IMAGE_EXTENSIONS, ".md"] : [".md"];
+      entityType === "image"
+        ? [...IMAGE_EXTENSIONS, ".md"]
+        : this.isYamlType(entityType)
+          ? [".md", ".yaml"]
+          : [".md"];
     return extensions.map((extension) =>
       this.getFilePath(entityId, entityType, extension),
     );
@@ -382,21 +758,9 @@ export class FileOperations {
           : ".md",
     );
     await Promise.all(
-      this.getEntityDeletePaths(entityType, entityId).map(async (filePath) => {
-        try {
-          await unlink(filePath);
-        } catch (error) {
-          if (
-            typeof error === "object" &&
-            error !== null &&
-            "code" in error &&
-            error.code === "ENOENT"
-          ) {
-            return;
-          }
-          throw error;
-        }
-      }),
+      this.getEntityDeletePaths(entityType, entityId).map((filePath) =>
+        this.removeOwnFile(filePath),
+      ),
     );
   }
 
@@ -428,6 +792,18 @@ export class FileOperations {
    * Uses stored contentHash from existing entity for efficiency
    */
   shouldUpdateEntity(existing: BaseEntity, newEntity: RawEntity): boolean {
+    // An image is its bytes: a file whose data URL decodes to the bytes the
+    // row stores, as an asset or inline, is unchanged however it is wrapped.
+    const assetBacked =
+      this.entityService.getEntityTypeConfig(existing.entityType)
+        .binaryStorage === "asset";
+    const stored = assetBacked
+      ? storedBytesDigest(existing.content)
+      : undefined;
+    if (stored !== undefined) {
+      const file = dataUrlDigest(newEntity.content);
+      return file === undefined || file !== stored;
+    }
     const newHash = computeContentHash(newEntity.content);
     return existing.contentHash !== newHash;
   }
@@ -452,5 +828,63 @@ export class FileOperations {
 
   async fileExists(filePath: string): Promise<boolean> {
     return pathExists(filePath);
+  }
+}
+
+/** An entity file's identity, size and timestamps. */
+export interface EntityFileStat {
+  fullPath: string;
+  entityType: string;
+  id: string;
+  sizeBytes: number;
+  created: Date;
+  updated: Date;
+}
+
+const DATA_URL_PAYLOAD = /^data:[^;,]+;base64,([\s\S]*)$/;
+
+/**
+ * The SHA-256 of the bytes a base64 data URL holds, however its payload is
+ * wrapped; undefined for anything else.
+ */
+function dataUrlDigest(content: string): string | undefined {
+  const payload = DATA_URL_PAYLOAD.exec(content.trim())?.[1]?.replace(
+    /\s/g,
+    "",
+  );
+  return payload
+    ? computeAssetDigest(Buffer.from(payload, "base64"))
+    : undefined;
+}
+
+/** The digest of the bytes a row stores: its asset's, or its inline data URL's. */
+export function storedBytesDigest(content: string): string | undefined {
+  const ref = assetRefSchema.safeParse(content);
+  return ref.success ? getAssetDigest(ref.data) : dataUrlDigest(content);
+}
+
+/**
+ * Stream chunks into a hidden temporary file beside the target, then rename
+ * it over the target: a failed stream or a crash never leaves a truncated
+ * file for the next import to take as new bytes. The temporary file is the
+ * one `writeFileAtomic` uses, so sync and the Git exclude both skip it.
+ */
+async function writeChunks(
+  filePath: string,
+  chunks: AsyncIterable<Uint8Array>,
+): Promise<void> {
+  const temporary = atomicWriteTempPath(filePath);
+  try {
+    const handle = await open(temporary, "w");
+    try {
+      for await (const chunk of chunks) await handle.write(chunk);
+    } finally {
+      await handle.close();
+    }
+    await rename(temporary, filePath);
+  } catch (error) {
+    // Best-effort cleanup: the write's own failure is the one to report.
+    await unlink(temporary).catch(() => undefined);
+    throw error;
   }
 }

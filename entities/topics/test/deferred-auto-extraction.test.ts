@@ -6,24 +6,23 @@ import {
   type PluginTestHarness,
 } from "@brains/plugins/test";
 import { waitUntil } from "@brains/test-utils";
-import { TopicsPlugin } from "../src";
+import type { TopicsPluginConfigInput } from "../src";
+import { createTopicsPlugins, installTopics } from "./topics-plugins";
 
 type Queue = ReturnType<
-  ReturnType<
-    PluginTestHarness<TopicsPlugin>["getMockShell"]
-  >["getJobQueueService"]
+  ReturnType<PluginTestHarness["getMockShell"]>["getJobQueueService"]
 >;
 
 async function install(
-  enabled = true,
+  config: TopicsPluginConfigInput = { enableAutoExtraction: true },
   executionOnly = false,
 ): Promise<{
-  harness: PluginTestHarness<TopicsPlugin>;
+  harness: PluginTestHarness;
   capabilities: PluginCapabilities;
   enqueue: ReturnType<typeof mock<Queue["enqueue"]>>;
   registerHandler: ReturnType<typeof mock<Queue["registerHandler"]>>;
 }> {
-  const harness = createPluginHarness<TopicsPlugin>({
+  const harness = createPluginHarness({
     logContext: "topics-test",
   });
   const queue = harness.getMockShell().getJobQueueService();
@@ -34,13 +33,21 @@ async function install(
     enqueue,
     registerHandler,
   });
-  const plugin = new TopicsPlugin({
-    enableAutoExtraction: enabled,
-    includeEntityTypes: ["post"],
+  const plugins = createTopicsPlugins({
+    excludeEntityTypes: ["note"],
+    ...config,
   });
-  const capabilities = executionOnly
-    ? await plugin.register(harness.getMockShell(), { executionOnly: true })
-    : await harness.installPlugin(plugin);
+  const installed = [];
+  for (const plugin of plugins)
+    installed.push(
+      executionOnly
+        ? await plugin.register(harness.getMockShell(), {
+            executionOnly: true,
+          })
+        : await harness.installPlugin(plugin),
+    );
+  const capabilities = installed.at(-1);
+  if (!capabilities) throw new Error("No topics service");
   return { harness, capabilities, enqueue, registerHandler };
 }
 
@@ -49,7 +56,7 @@ describe("ranked topic extraction triggers", () => {
     "enqueues a deduplicated successor for eligible entity events (worker=%s)",
     async (worker) => {
       const { harness, enqueue, capabilities, registerHandler } = await install(
-        true,
+        { enableAutoExtraction: true },
         worker,
       );
       expect(capabilities.projectionRules).toBeUndefined();
@@ -94,6 +101,21 @@ describe("ranked topic extraction triggers", () => {
     },
   );
 
+  it("extracts automatically when auto-extraction is left unconfigured", async () => {
+    const { harness, enqueue, registerHandler } = await install({});
+    expect(registerHandler).toHaveBeenCalledWith(
+      "topics:extract",
+      expect.anything(),
+      "topics",
+    );
+    await harness.sendMessage(
+      "entity:created",
+      { entityType: "post", entityId: "post-1" },
+      "entity-service",
+    );
+    expect(enqueue).toHaveBeenCalledTimes(1);
+  });
+
   it("heals stale votes on startup-content-settled, not the legacy sync signal", async () => {
     const { harness, enqueue } = await install();
     await harness.sendMessage(
@@ -111,7 +133,9 @@ describe("ranked topic extraction triggers", () => {
   });
 
   it("registers no extraction handler or subscriptions when disabled", async () => {
-    const { harness, enqueue, registerHandler } = await install(false);
+    const { harness, enqueue, registerHandler } = await install({
+      enableAutoExtraction: false,
+    });
     await harness.sendMessage(
       "entity:updated",
       { entityType: "post" },
@@ -127,17 +151,14 @@ describe("ranked topic extraction triggers", () => {
   });
 
   it("queues an extraction the queue refused once it admits it", async () => {
-    const harness = createPluginHarness<TopicsPlugin>({
+    const harness = createPluginHarness({
       logContext: "topics-test",
     });
     const queue = harness.getMockShell().getJobQueueService();
     const refused = refuseEnqueues(queue, 1);
-    await harness.installPlugin(
-      new TopicsPlugin({
-        enableAutoExtraction: true,
-        includeEntityTypes: ["post"],
-      }),
-    );
+    await installTopics(harness, {
+      enableAutoExtraction: true,
+    });
 
     await harness.sendMessage(
       "entity:updated",

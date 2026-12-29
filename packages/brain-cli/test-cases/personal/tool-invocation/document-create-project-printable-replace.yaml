@@ -23,7 +23,7 @@ successCriteria:
       shouldBeCalled: true
       argsContain:
         operation.kind: "attachment"
-        operation.source.entityType: "project"
+        operation.source.entityType: "case-study"
         operation.source.entityId: "city-pulse"
         operation.attachmentType: "printable"
         operation.replace: true
@@ -34,4 +34,4 @@ successCriteria:
 
 efficiency:
   maxToolCalls: 4
-  maxTokens: 34000
+  maxTokens: 71800

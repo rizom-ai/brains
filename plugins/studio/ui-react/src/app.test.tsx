@@ -18,27 +18,16 @@ import {
   type StudioAppViewProps,
 } from "./app-view";
 import { StudioChrome } from "./studio-chrome";
-import {
-  AgentAnswerPanel,
-  AGENT_INSTRUCTION_PRESETS,
-  applySuggestionToSelection,
-  BodyEditor,
-  createBodyEditorState,
-  MODEL_ASSIST_TARGET,
-} from "./body-editor";
+import { BodyEditor, createBodyEditorState } from "./body-editor";
+import { StudioChatDraftStore } from "./studio-chat-drafts";
 import {
   applyFieldAssistSuggestion,
   Field,
   FieldAssistControls,
   fieldAssistVariant,
-  studioMobileSelection,
   typeHasPublicationField,
-  TypeSwitcher,
+  listItemNoun,
 } from "./entity-fields";
-import {
-  PublicationActions,
-  PublishConfirmationDialog,
-} from "./publication-actions";
 import { emptyDraft, entityPublicationState, entityTitle } from "./ui-utils";
 import {
   studioCollectionQuerySchema,
@@ -53,18 +42,19 @@ import {
 import { applyFieldChange, type SaveState } from "./editor-workflow";
 import { createStudioQueryClient } from "./query-client";
 import type {
-  AgentTarget,
   StudioWorkspaceInfo,
   EntityDetail,
   EntityTypeInfo,
   FieldDescriptor,
   GitSyncState,
-  PublishingActionResult,
+  LifecycleStepResult,
   TypeSchema,
 } from "./api";
 import { studioTypeHierarchy } from "../../src/config";
+import { studioMobileSelection } from "./studio-navigation-parts";
+import { TypeSwitcher } from "./studio-type-navigation";
 
-async function successfulPublishingAction(): Promise<PublishingActionResult> {
+async function successfulLifecycleStep(): Promise<LifecycleStepResult> {
   return { success: true };
 }
 
@@ -130,12 +120,9 @@ describe("compiled editor surface contracts", () => {
       expect(compiledStyles).not.toContain(selector);
     expect(compiledStyles).not.toContain("--console-mono:");
   });
-  it("ships native pane state and safe-area rules", () => {
+  it("ships responsive breakpoints and safe-area rules", () => {
     expect(compiledStyles).toMatch(/@media\s*\(max-width:\s*900px\)/);
     expect(compiledStyles).toMatch(/@media\s*\(max-width:\s*640px\)/);
-    expect(compiledStyles).toContain("[data-mobile-pane=details]");
-    expect(compiledStyles).toContain("[data-mobile-pane=write]");
-    expect(compiledStyles).toContain("[data-mobile-pane=preview]");
     expect(compiledStyles).toContain("env(safe-area-inset-bottom)");
   });
   it("keeps native Chat bounded without a second dock", () => {
@@ -147,16 +134,18 @@ describe("compiled editor surface contracts", () => {
     expect(compiledStyles).not.toContain("--studio-chat-columns");
     expect(compiledStyles).not.toContain(".studio-chat-mobile-destinations");
   });
-  it("retains Direction B chrome and all three rail widths", () => {
+  it("keeps the floating command bar, aligned to both sidebar widths", () => {
     for (const columns of [
-      "344px minmax(0,1fr)",
-      "124px minmax(0,1fr)",
+      "232px minmax(0,1fr)",
       "68px minmax(0,1fr)",
-      "auto minmax(140px,1fr) auto",
+      // The bar's brain cell matches the sidebar, open or folded.
+      "232px minmax(0,1fr) clamp(236px,55vw - 260px,420px) auto",
+      "44px minmax(0,1fr) clamp(158px,50vw - 158px,286px) auto",
+      "68px minmax(0,1fr) clamp(240px,54vw - 238px,var(--studio-editor-search,420px)) auto",
     ])
       expect(compiledStyles).toContain(`grid-template-columns:${columns}`);
     expect(compiledStyles).toContain(
-      "min-height:calc(56px + env(safe-area-inset-top))",
+      "min-height:calc(60px + env(safe-area-inset-top))",
     );
     expect(compiledStyles).not.toContain("crumbbar");
   });
@@ -204,6 +193,34 @@ function renderField(descriptor: FieldDescriptor, value: unknown): string {
 }
 
 describe("Field", () => {
+  it("says in plain words what publishing, the web address and a summary are", () => {
+    const published = (value: boolean): string =>
+      renderField(
+        { name: "published", label: "Published", widget: "boolean" },
+        value,
+      );
+    expect(published(false)).toContain("On the site");
+    expect(published(false)).toContain("Draft: only you and your team see it.");
+    expect(published(true)).toContain(
+      "Published: anyone can read it on the site.",
+    );
+    expect(published(true)).not.toContain(">Published<");
+
+    const slug = renderField(
+      { name: "slug", label: "Slug", widget: "string" },
+      "notes",
+    );
+    expect(slug).toContain("Web address");
+    expect(slug).toContain(
+      "The last part of its address on the site. Changing it changes the address once it is published.",
+    );
+    expect(slug).not.toContain(">Slug<");
+
+    expect(
+      renderField({ name: "excerpt", label: "Excerpt", widget: "text" }, ""),
+    ).toContain("One or two lines that show in lists and when shared.");
+  });
+
   it("renders a labelled text input for string fields", () => {
     const html = renderField(stringField, "Hello World");
     expect(html).toContain("Title");
@@ -233,7 +250,7 @@ describe("Field", () => {
     const html = renderField(selectField, "draft");
     expect(html).toContain("<select");
     expect(html).toContain('value="draft"');
-    expect(html).toContain(">published<");
+    expect(html).toContain('<option value="published">Published</option>');
   });
 
   it("renders ISO datetimes with a native local date-time control", () => {
@@ -243,6 +260,15 @@ describe("Field", () => {
     );
     expect(html).toContain('type="datetime-local"');
     expect(html).toContain('value="2026-07-11T14:30"');
+  });
+
+  it("renders ISO dates with a native date control", () => {
+    const html = renderField(
+      { name: "dueDate", label: "Due date", widget: "date" },
+      "2026-10-30",
+    );
+    expect(html).toContain('type="date"');
+    expect(html).toContain('value="2026-10-30"');
   });
 
   it("renders primitive string lists as removable tags", () => {
@@ -257,7 +283,41 @@ describe("Field", () => {
     );
     expect(html).toContain("console");
     expect(html).toContain('aria-label="Remove responsive"');
-    expect(html).toContain('placeholder="Add tag"');
+    // The adder names one of what the list holds; no "tags" marker.
+    expect(html).toContain('placeholder="Add a tag"');
+    expect(html).not.toContain(">tags<");
+    const topics = renderField(
+      {
+        name: "topics",
+        label: "Topics",
+        widget: "list",
+        field: { name: "topics", label: "Topics", widget: "string" },
+      },
+      [],
+    );
+    expect(topics).toContain('placeholder="Add a topic"');
+    // The field names what is typed; the + what it does.
+    expect(topics).toContain('aria-label="New topic"');
+    expect(topics).toContain('aria-label="Add a topic"');
+    expect(
+      [
+        "Categories",
+        "Addresses",
+        "Courses",
+        "Boxes",
+        "Series",
+        "Items",
+        "Data",
+      ].map(listItemNoun),
+    ).toEqual([
+      "a category",
+      "an address",
+      "a course",
+      "a box",
+      "an entry in series",
+      "an item",
+      "an entry in data",
+    ]);
   });
 
   it("marks required fields", () => {
@@ -272,15 +332,21 @@ describe("Field", () => {
       widget: "image",
       required: false,
     };
+    // A chosen image is one group: the picture, then Change and Remove, in
+    // words, not its id.
     const html = renderField(imageField, "image-7");
     expect(html).toContain("Cover Image");
     expect(html).toContain('type="file"');
-    expect(html).toContain("image-7");
-    expect(html).toContain(">Clear<");
+    expect(html).toContain(">Change<");
+    expect(html).toContain(">Remove<");
+    expect(html).not.toContain("<code");
+    expect(html).not.toContain("image entity");
+    expect(html).not.toContain("Choose an image");
 
     const empty = renderField(imageField, undefined);
     expect(empty).toContain('type="file"');
-    expect(empty).not.toContain(">Clear<");
+    expect(empty).toContain("Choose an image");
+    expect(empty).not.toContain(">Remove<");
   });
 });
 
@@ -294,7 +360,7 @@ describe("field assists", () => {
   };
 
   it("maps long text and string-list fields to prompt variants", () => {
-    expect(fieldAssistVariant(textField)).toBe("summarise");
+    expect(fieldAssistVariant(textField)).toBe("summarize");
     expect(fieldAssistVariant(tagsField)).toBe("tag-suggest");
     expect(fieldAssistVariant(stringField)).toBeNull();
     expect(fieldAssistVariant(booleanField)).toBeNull();
@@ -325,7 +391,8 @@ describe("field assists", () => {
         onDiscard: () => {},
       }),
     );
-    expect(summaryIdle).toContain("Summarise body");
+    // It says what it does for the person, whatever the body is called.
+    expect(summaryIdle).toContain("Write one for me");
 
     const tagsIdle = renderToStaticMarkup(
       createElement(FieldAssistControls, {
@@ -414,6 +481,7 @@ describe("TypeSwitcher", () => {
       entityType: "post",
       classification: "content",
       label: "Posts",
+      singularLabel: "Post",
       isSingleton: false,
       hasBody: true,
       count: 12,
@@ -424,6 +492,7 @@ describe("TypeSwitcher", () => {
       entityType: "site-info",
       classification: "system",
       label: "Site Info",
+      singularLabel: "Site Info",
       isSingleton: true,
       hasBody: false,
       count: 1,
@@ -441,10 +510,10 @@ describe("TypeSwitcher", () => {
       }),
     );
     expect(html).toContain("Library");
-    expect(html).toContain("Content");
+    expect(html).not.toContain("Content");
     expect(html).toContain("Posts");
-    expect(html).toContain("System");
-    // The area and its active destination both carry location state.
+    expect(html).toContain("Brain");
+    // The section and its active destination both carry location state.
     expect(html.match(/class="[^"]*active/g)).toHaveLength(2);
   });
 
@@ -461,9 +530,10 @@ describe("TypeSwitcher", () => {
     expect(studioMobileSelection("https://example.com")).toBeNull();
   });
 
-  it("renders a grouped phone context picker with the current view selected", () => {
+  it("puts the sections in a phone tab bar, marking and lighting the current one", () => {
     const administration: StudioWorkspaceInfo = {
       id: "admin:administration",
+      section: "brain",
       pluginId: "admin",
       label: "Administration",
       rendererName: "DeclarativeOperatorWorkspace",
@@ -483,17 +553,18 @@ describe("TypeSwitcher", () => {
       }),
     );
 
-    expect(html).toMatch(/class="studio-mobile-switcher x[^"]+"/);
-    expect(html).toContain('aria-label="Browse Studio"');
-    expect(html).toContain('aria-haspopup="dialog"');
-    expect(html).toContain("Administration");
-    expect(html).not.toContain("Administration · 2");
+    expect(html).toContain('aria-label="Studio sections"');
+    expect(html).not.toContain('aria-label="Browse Studio"');
+    // Brain holds the open page, lit by what needs the person in it.
+    expect(html).toMatch(/aria-current="page"[^>]*data-studio-tab="brain"/);
+    expect(html).toContain('aria-label="Brain, 2 need you"');
     expect(html).not.toContain('<select aria-hidden="true"');
   });
 
   it("keeps Account out of the rail even while its workspace is active", () => {
     const accountWorkspace: StudioWorkspaceInfo = {
       id: "studio:account",
+      section: "brain",
       pluginId: "studio",
       label: "Account",
       rendererName: "StudioAccountWorkspace",
@@ -519,9 +590,10 @@ describe("TypeSwitcher", () => {
     expect(html).not.toContain("studio-leaf-rail");
   });
 
-  it("keeps Overview a direct destination without a duplicate leaf column", () => {
+  it("opens Home at its page, listing Home's other pages under it", () => {
     const overview: StudioWorkspaceInfo = {
       id: "studio:overview",
+      section: "home",
       pluginId: "studio",
       label: "Overview",
       rendererName: "DeclarativeOperatorWorkspace",
@@ -531,6 +603,7 @@ describe("TypeSwitcher", () => {
     };
     const administration: StudioWorkspaceInfo = {
       id: "admin:administration",
+      section: "brain",
       pluginId: "admin",
       label: "Administration",
       rendererName: "DeclarativeOperatorWorkspace",
@@ -549,20 +622,21 @@ describe("TypeSwitcher", () => {
       }),
     );
 
-    expect(html).toContain('aria-label="Overview"');
-    expect(html).toContain('data-leaf-open="false"');
-    expect(html).not.toContain('aria-label="Overview destinations"');
-    expect(html).not.toContain("studio-leaf-rail");
+    expect(html).toContain('aria-label="Home"');
+    // Home has no other page here, so nothing is listed under it.
+    expect(html).not.toContain(">Overview<");
     expect(html).not.toContain("00 / operator home");
-    expect(html).not.toContain("Attention, activity and operational health.");
-    expect(html.indexOf("Overview")).toBeLessThan(html.indexOf("Work"));
-    expect(html).toContain('aria-label="Administration"');
-    expect(html).not.toContain('aria-label="Administration destinations"');
+    expect(html.indexOf('aria-label="Home"')).toBeLessThan(
+      html.indexOf('aria-label="Brain"'),
+    );
+    // Administration is a page in Brain, not a section of its own.
+    expect(html).not.toContain('aria-label="Administration"');
   });
 
   it("shows registered workflow destinations and their attention badges", () => {
     const workspace: StudioWorkspaceInfo = {
       id: "publishing",
+      section: "publish",
       pluginId: "content-pipeline",
       label: "Publishing",
       rendererName: "DeclarativeOperatorWorkspace",
@@ -589,21 +663,22 @@ describe("TypeSwitcher", () => {
       }),
     );
 
-    expect(withWorkspace).toContain("Work");
-    expect(withWorkspace).toContain("Workspaces");
+    expect(withWorkspace).toContain('aria-label="Publish"');
+    expect(withWorkspace).toContain('aria-label="Publish destinations"');
     expect(withWorkspace).toContain("Publishing");
     expect(withWorkspace).toContain(">2<");
-    expect(withoutWorkspace).not.toContain("Workspaces");
+    expect(withoutWorkspace).not.toContain('aria-label="Publish"');
     expect(withoutWorkspace).not.toContain("Account");
     expect(withoutWorkspace).not.toContain("Publishing");
   });
 
-  it("groups brain machinery under System instead of flooding Content", () => {
+  it("groups brain machinery under Brain instead of flooding Content", () => {
     const machinery: EntityTypeInfo[] = [
       {
         entityType: "prompt",
         classification: "system",
         label: "Prompts",
+        singularLabel: "Prompt",
         isSingleton: false,
         hasBody: true,
         count: 16,
@@ -614,6 +689,7 @@ describe("TypeSwitcher", () => {
         entityType: "agent",
         classification: "system",
         label: "Agents",
+        singularLabel: "Agent",
         isSingleton: false,
         hasBody: false,
         count: 2,
@@ -624,6 +700,7 @@ describe("TypeSwitcher", () => {
         entityType: "brain-character",
         classification: "system",
         label: "Brain Characters",
+        singularLabel: "Brain Character",
         isSingleton: true,
         hasBody: true,
         count: 1,
@@ -634,6 +711,7 @@ describe("TypeSwitcher", () => {
         entityType: "style-guide",
         classification: "system",
         label: "Style Guide",
+        singularLabel: "Style Guide",
         isSingleton: true,
         hasBody: true,
         count: 1,
@@ -649,12 +727,11 @@ describe("TypeSwitcher", () => {
       }),
     );
 
-    expect(html).toContain("System");
-    expect(html).toContain('aria-label="System destinations"');
+    expect(html).toContain('aria-label="Brain destinations"');
     expect(html).not.toContain("03 / machinery");
     for (const label of ["Site Info", "Prompts", "Agents", "Style Guide"]) {
       expect(html.lastIndexOf(label)).toBeGreaterThan(
-        html.indexOf('aria-label="System destinations"'),
+        html.indexOf('aria-label="Brain destinations"'),
       );
     }
   });
@@ -673,11 +750,16 @@ function renderCapabilityView(
     hasBody?: boolean;
     entityType?: string;
     entity?: Partial<EntityDetail>;
+    format?: TypeSchema["format"];
     folders?: StudioAppViewProps["folders"];
     singleton?: boolean;
     fields?: FieldDescriptor[];
     frontmatter?: Record<string, unknown>;
     groupings?: StudioAppViewProps["groupings"];
+    askOpen?: boolean;
+    segment?: string;
+    mobilePane?: StudioAppViewProps["mobilePane"];
+    site?: boolean;
   } = {},
 ): string {
   const entityType = page.entityType ?? "post";
@@ -693,7 +775,7 @@ function renderCapabilityView(
   };
   const schema: TypeSchema = {
     entityType,
-    format: "frontmatter",
+    format: page.format ?? "frontmatter",
     isSingleton: page.singleton ?? false,
     hasBody: page.hasBody ?? true,
     fields: page.fields ?? [stringField],
@@ -702,6 +784,7 @@ function renderCapabilityView(
     entityType,
     classification: "content",
     label: entityType === "site-content" ? "Site content" : "Posts",
+    singularLabel: entityType === "site-content" ? "Site content" : "Post",
     isSingleton: page.singleton ?? false,
     hasBody: page.hasBody ?? true,
     count: page.total ?? 1,
@@ -715,15 +798,51 @@ function renderCapabilityView(
     onRetryRead: () => {},
     types: [type],
     workspaces: [
+      ...(page.site
+        ? [
+            {
+              id: "site-builder:site",
+              label: "Site",
+              section: "publish",
+              pluginId: "site-builder",
+              rendererName: "DeclarativeOperatorWorkspace",
+              priority: 50,
+              permission: "trusted",
+              entityTypes: [],
+            } satisfies StudioAppViewProps["workspaces"][number],
+          ]
+        : []),
       {
         id: "publishing",
+        section: "publish",
         pluginId: "content-pipeline",
         label: "Publishing",
         rendererName: "DeclarativeOperatorWorkspace",
         priority: 40,
         permission: "trusted",
         entityTypes: ["post"],
-        publishesEntityTypes: true,
+        lifecycle: {
+          field: "status",
+          initial: "draft",
+          states: [
+            { id: "draft", label: "Draft" },
+            { id: "published", label: "Published" },
+          ],
+          steps: [
+            {
+              action: "queue",
+              label: "Add to queue",
+              from: ["draft"],
+              to: "draft",
+            },
+            {
+              action: "publish",
+              label: "Publish now",
+              from: ["draft"],
+              to: "published",
+            },
+          ],
+        },
       },
     ],
     workspaceError: null,
@@ -747,18 +866,33 @@ function renderCapabilityView(
     entityListLoading: false,
     schema,
     editor: {
-      mode: mode === "edit" ? { kind: "edit", entity } : { kind: mode },
+      mode:
+        mode === "edit"
+          ? { kind: "edit", entity }
+          : mode === "create" && page.segment !== undefined
+            ? { kind: mode, segment: page.segment }
+            : { kind: mode },
       draft: entity.frontmatter,
       body: entity.body,
       save: { kind: "idle" },
       deleteOpen: false,
     },
     fieldAssistState: { kind: "idle" },
-    bodyMode: "split",
-    mobilePane: "details",
+    bodyMode: "write",
+    mobilePane: page.mobilePane ?? "details",
     syncStatus: null,
     baselineCommit: null,
     agentTargets: [],
+    ask: {
+      chatApiPath: "/api/chat",
+      draftStore: new StudioChatDraftStore(),
+      open: page.askOpen ?? false,
+      setOpen: () => {},
+      selection: null,
+      setSelection: () => {},
+      setBeside: () => {},
+      openInChat: () => {},
+    },
     deleting: false,
     hasUnsavedChanges: page.dirty ?? false,
     navigationBlocked: false,
@@ -772,7 +906,7 @@ function renderCapabilityView(
     changeEntityPage: () => {},
     openWorkspaceEntity: () => {},
     openWorkspaceLaunch: () => {},
-    performPublishingAction: successfulPublishingAction,
+    performLifecycleStep: successfulLifecycleStep,
     performDeclarativeAction: async () => ({}),
     onWorkspaceQueryChange: () => {},
     startCreate: () => {},
@@ -928,7 +1062,7 @@ it("uses page terminology throughout site-content collection navigation", () => 
       },
     );
     expect(
-      window.document.querySelector('[aria-label="Pages (complete list)"]'),
+      window.document.querySelector('[aria-label="Pages"]'),
     ).not.toBeNull();
     expect(
       window.document.querySelector('[aria-label="Page trail"]'),
@@ -1101,7 +1235,7 @@ it.each([1440, 390])(
       const doc = window.document;
       doc.head.innerHTML = `<style>${compiledStyles}</style>`;
       doc.body.innerHTML = renderToStaticMarkup(
-        <StudioCreationLayout active split>
+        <StudioCreationLayout active>
           <div {...stylex.props(hierarchyStyles.destinationFrame)}>
             <StudioFolderTrail
               collectionLabel="Notes"
@@ -1115,9 +1249,7 @@ it.each([1440, 390])(
       const layout = doc.querySelector("[data-studio-creation-layout]");
       const destination = layout?.firstElementChild;
       if (!layout || !destination) throw new Error("Missing creation layout");
-      expect(window.getComputedStyle(layout).gridRow).toBe(
-        width === 390 ? "2 / 4" : "2",
-      );
+      expect(window.getComputedStyle(layout).gridRow).toBe("2");
       expect(window.getComputedStyle(destination).gridRow).toBe("1");
       const crumb = destination.querySelector('[aria-current="page"]');
       if (!crumb) throw new Error("Missing folder chip");
@@ -1125,7 +1257,7 @@ it.each([1440, 390])(
         expect(window.getComputedStyle(crumb).borderTopWidth).toBe("1px");
       expect(
         renderToStaticMarkup(
-          <StudioCreationLayout active={false} split>
+          <StudioCreationLayout active={false}>
             <span>Body</span>
           </StudioCreationLayout>,
         ),
@@ -1142,7 +1274,10 @@ it.each([1440, 390])(
         },
         "browse",
       );
-      const headAction = doc.querySelector("[data-studio-library-new]");
+      // On a phone the action moves to the top bar; the head drops its own.
+      const headAction = doc
+        .querySelector("[data-studio-library-new]")
+        ?.closest("[data-studio-primary-action]");
       if (!headAction) throw new Error("Missing collection head action");
       expect(window.getComputedStyle(headAction).display === "none").toBe(
         width === 390,
@@ -1172,22 +1307,25 @@ describe("bodyless entity editor layout", () => {
               canAssist: false,
             },
             "edit",
-            { hasBody },
+            // Beside a body the title is the heading; Summary stays a field.
+            { hasBody, fields: [stringField, textField] },
           );
           const properties = doc.querySelector(
             "[data-studio-editor] [data-studio-properties]",
           );
           if (!properties) throw new Error("Missing Properties form");
+          // Beside a document Properties are its inspector, on the right; a
+          // phone stacks them; a bodyless record uses the whole width.
           expect(window.getComputedStyle(properties).gridColumn).toBe(
-            hasBody ? "1" : "1 / -1",
+            !hasBody ? "1 / -1" : width <= 640 ? "1" : "2",
           );
           expect(properties.querySelector("fieldset")?.disabled).toBe(true);
-          expect(properties.querySelector("input")).not.toBeNull();
+          expect(properties.querySelector("input, textarea")).not.toBeNull();
           expect(
             doc.querySelector("[data-studio-editor] section") !== null,
           ).toBe(hasBody);
           if (!hasBody) {
-            expect(window.getComputedStyle(properties).borderRightWidth).toBe(
+            expect(window.getComputedStyle(properties).borderLeftWidth).toBe(
               "0px",
             );
             expect(doc.body.textContent).not.toContain("This type has no body");
@@ -1251,12 +1389,10 @@ describe("System editor presentation", () => {
             if (!content) throw new Error("Missing scroll owner");
             expect(window.getComputedStyle(content).overflowY).toBe("auto");
             expect(window.getComputedStyle(content).gridRow).toBe("2");
-            const modes = editor?.querySelector(
-              '[aria-label="Editor body view"]',
-            );
-            if (!modes) throw new Error("Missing inline body modes");
-            expect(modes.querySelectorAll('[role="tab"]')).toHaveLength(2);
-            expect(window.getComputedStyle(modes).display).not.toBe("none");
+            // The plain Markdown is one quiet step away at every width.
+            const toggle = editor?.querySelector("[data-markdown-toggle]");
+            if (!toggle) throw new Error("Missing Markdown toggle");
+            expect(window.getComputedStyle(toggle).display).not.toBe("none");
           }
           const disclosure = editor?.querySelector(
             "details[data-studio-properties]",
@@ -1321,7 +1457,7 @@ describe("System mockup alignment", () => {
       const html = renderCapabilityView(capabilities, "edit", { entityType });
       expect(html).toContain(`>${heading}</h2>`);
       expect(html).toContain("data-studio-system-intro");
-      expect(html).toContain('aria-label="Markdown source"');
+      expect(html).toContain('data-editor="codemirror6"');
     });
   }
   for (const width of [1440, 768, 390]) {
@@ -1379,9 +1515,10 @@ describe("System mockup alignment", () => {
     expect(html).toContain("data-studio-system-intro");
     expect(html).toContain("Post one");
     expect(html).not.toContain("New agent");
-    expect(html).toContain("pagination");
+    // One page of agents: the heading counts them, so there is no pager.
+    expect(html).not.toContain("pagination");
   });
-  it("presents unsupported structured lists as readable content, not disabled JSON", () => {
+  it("presents a list of groups as items to open and edit, not disabled JSON", () => {
     const html = renderCapabilityView(capabilities, "edit", {
       entityType: "anchor-profile",
       fields: [
@@ -1395,8 +1532,12 @@ describe("System mockup alignment", () => {
       ],
       frontmatter: { socialLinks: [{ url: "https://example.org" }] },
     });
-    expect(html).toContain('href="https://example.org"');
-    expect(html).toContain("Read-only structured field");
+    // Each item titled by what it holds, closed until opened; never raw
+    // JSON and no longer read-only.
+    expect(html).toContain("https://example.org");
+    expect(html).toContain('aria-expanded="false"');
+    expect(html).toContain("Add a social link");
+    expect(html).not.toContain("Read-only structured field");
     expect(html).not.toContain("&quot;url&quot;");
   });
   it("omits unset optional profile fields without hiding required values or zero counts", () => {
@@ -1470,6 +1611,60 @@ describe("document action emphasis", () => {
   );
 });
 
+describe("saving drafts and published entries", () => {
+  const all = {
+    canRead: true,
+    canCreate: true,
+    canUpdate: true,
+    canDelete: true,
+    canExtract: true,
+    canPublish: true,
+    canAssist: true,
+  };
+  const status: FieldDescriptor = {
+    name: "status",
+    label: "Status",
+    widget: "select",
+    options: ["draft", "published"],
+  };
+  const render = (
+    state: "draft" | "published",
+    dirty: boolean,
+    site = false,
+  ): string =>
+    renderCapabilityView(all, "edit", {
+      dirty,
+      site,
+      fields: [stringField, status],
+      frontmatter: { title: "Post one", status: state },
+    });
+
+  it("shows a draft's save state where other entries have Save changes", () => {
+    const clean = render("draft", false);
+    expect(clean).toContain("studio-editor-head-save-status");
+    expect(clean).toContain(">Saved<");
+    expect(clean).not.toMatch(/<button[^>]*studio-editor-head-save[ "]/);
+    expect(render("draft", true)).toContain(">Unsaved changes<");
+  });
+
+  it("offers a separate website step only for a saved published post with Site access", () => {
+    const published = render("published", false, true);
+    expect(published).toContain("The website updates separately.");
+    expect(published).toContain(">Open Site</button>");
+    expect(render("draft", false, true)).not.toContain(">Open Site</button>");
+    expect(render("published", true, true)).not.toContain(
+      ">Open Site</button>",
+    );
+    expect(render("published", false)).not.toContain(">Open Site</button>");
+  });
+
+  it("names a published entry's save for what it does", () => {
+    const html = render("published", true);
+    expect(html.replace(/<[^>]+>/g, "")).toContain("Publish changes");
+    expect(html).not.toContain("studio-editor-head-save-status");
+  });
+});
+
 describe("capability-aware Studio controls", () => {
   const deniedCapabilities: EntityTypeInfo["capabilities"] = {
     canRead: true,
@@ -1480,6 +1675,37 @@ describe("capability-aware Studio controls", () => {
     canPublish: false,
     canAssist: false,
   };
+  it.each(["note", "post"])(
+    "leaves the new %s writing area clear until Details opens",
+    async (entityType) => {
+      const browser = new Window({ width: 390 });
+      try {
+        const doc = browser.document;
+        doc.head.innerHTML = `<style>${compiledStyles}</style>`;
+        for (const mobilePane of ["write", "details"] as const) {
+          doc.body.innerHTML = renderCapabilityView(
+            allowedCapabilities,
+            "create",
+            {
+              entityType,
+              segment: "",
+              mobilePane,
+            },
+          );
+          const inspector = doc.querySelector(
+            "[data-studio-creation-layout] [data-studio-properties]",
+          );
+          if (!inspector) throw new Error("Missing new-entry inspector");
+          expect(browser.getComputedStyle(inspector).display === "none").toBe(
+            mobilePane !== "details",
+          );
+        }
+      } finally {
+        await browser.happyDOM.close();
+      }
+    },
+  );
+
   const allowedCapabilities: EntityTypeInfo["capabilities"] = {
     canRead: true,
     canCreate: true,
@@ -1495,18 +1721,89 @@ describe("capability-aware Studio controls", () => {
     const edit = renderCapabilityView(deniedCapabilities, "edit");
 
     expect(browse).toContain('data-studio-page-head="true"');
-    expect(browse).toContain("1 entity");
+    expect(browse).toContain("1 entry");
     expect(edit).toContain('data-studio-page-head="true"');
     expect(edit).toContain("Post one");
-    expect(browse).toMatch(/<button[^>]*disabled=""[^>]*>New post<\/button>/);
+    expect(browse).toMatch(
+      /<button(?=[^>]*aria-label="New post")[^>]*disabled=""[^>]*>/,
+    );
     expect(edit).toMatch(/<fieldset[^>]*disabled=""/);
     expect(edit).toMatch(
       /<button[^>]*(?:studio-editor-head-save[^>]*disabled|disabled[^>]*studio-editor-head-save)/,
     );
     expect(edit).not.toContain("studio-editor-phone-save");
     expect(edit).not.toContain(">Delete<");
-    expect(edit).not.toContain("AI selection rewrite");
+    // Reading it is enough to talk about it.
+    expect(edit).toContain('data-studio-ask-toggle="head"');
     expect(edit).not.toContain("Add to queue");
+  });
+
+  it("keeps a raw note's audience visible and counts the writing, not YAML", () => {
+    const window = new Window();
+    try {
+      const doc = window.document;
+      const note = {
+        entityType: "note",
+        format: "raw" as const,
+        fields: [],
+        frontmatter: { visibility: "restricted" },
+        entity: {
+          displayTitle: "Harbor",
+          body: "---\nvisibility: restricted\n---\n# Harbor\n\nMeet at noon.",
+        },
+      };
+      doc.body.innerHTML = renderCapabilityView(
+        allowedCapabilities,
+        "edit",
+        note,
+      );
+      expect(
+        doc.querySelector("[data-studio-page-head]")?.textContent,
+      ).toContain("Restricted · Admins only");
+      expect(doc.querySelector("[data-body-mode]")?.textContent).toContain(
+        "4 words",
+      );
+      doc.body.innerHTML = renderCapabilityView(
+        { ...allowedCapabilities, canUpdate: false },
+        "edit",
+        note,
+      );
+      const preview = doc.querySelector("[data-studio-preview]");
+      expect(preview?.textContent).toBe("Meet at noon.");
+      expect(doc.querySelector("[data-studio-page-head] h1")?.textContent).toBe(
+        "Harbor",
+      );
+    } finally {
+      void window.happyDOM.close();
+    }
+  });
+
+  it("edits a document's title as its heading, not as a Properties field", () => {
+    const window = new Window();
+    try {
+      const doc = window.document;
+      doc.body.innerHTML = renderCapabilityView(allowedCapabilities, "edit");
+      const heading = doc.querySelector("[data-studio-page-head] h1");
+      const title = heading?.querySelector('textarea[name="title"]');
+      expect(title?.getAttribute("aria-label")).toBe("Title");
+      expect(title?.textContent).toBe("Post one");
+      expect(
+        doc.querySelector('[data-studio-properties] [name="title"]'),
+      ).toBeNull();
+      // A record that cannot be edited keeps a plain heading.
+      doc.body.innerHTML = renderCapabilityView(
+        { ...allowedCapabilities, canUpdate: false },
+        "edit",
+      );
+      expect(
+        doc.querySelector("[data-studio-page-head] h1 textarea"),
+      ).toBeNull();
+      expect(doc.querySelector("[data-studio-page-head] h1")?.textContent).toBe(
+        "Post one",
+      );
+    } finally {
+      void window.happyDOM.close();
+    }
   });
 
   it("keeps B's single Save action in the document head at every width", () => {
@@ -1517,22 +1814,152 @@ describe("capability-aware Studio controls", () => {
     expect(compiledStyles).not.toMatch(
       /\.studio-editor-head-save \{[^}]*display: none/,
     );
-    expect(edit).toContain('aria-label="Editor view"');
+    // A phone switches Source and Preview by the body's tabs, and pulls
+    // Details up from the bar, rather than choosing panes from a menu.
+    expect(edit).not.toContain('aria-label="Editor view"');
+    expect(edit).toContain("studio-details-toggle");
     expect(edit).not.toContain('class="studio-mobile-mode"');
+  });
+
+  it("puts Details away while Ask is open beside the entry", () => {
+    const closed = renderCapabilityView(allowedCapabilities, "edit");
+    const asking = renderCapabilityView(allowedCapabilities, "edit", {
+      askOpen: true,
+    });
+
+    expect(closed).toContain('data-inspector="shown"');
+    expect(asking).toContain('data-inspector="hidden"');
+    expect(asking).toMatch(/studio-inspector-toggle"[^>]*aria-pressed="false"/);
   });
 
   it("renders controls granted by the active type capabilities", () => {
     const browse = renderCapabilityView(allowedCapabilities, "browse");
     const edit = renderCapabilityView(allowedCapabilities, "edit");
 
-    expect(browse).not.toContain('disabled="">New post</button>');
+    expect(browse).not.toMatch(
+      /<button(?=[^>]*aria-label="New post")[^>]*disabled=""[^>]*>/,
+    );
     expect(edit).not.toContain('class="capability-fields" disabled=""');
     expect(edit).not.toMatch(
       /<button[^>]*(?:studio-editor-head-save[^>]*disabled|disabled[^>]*studio-editor-head-save)/,
     );
-    expect(edit).toContain(">Delete<");
-    expect(edit).toContain("AI selection rewrite");
+    // Deletion is offered beside the save, not in the footer.
+    expect(edit).toContain('aria-label="More document actions"');
+    expect(edit).not.toMatch(/data-studio-save-bar[^]*>Delete</);
+    expect(edit).toContain("data-studio-ask-toggle");
+    expect(edit).not.toContain("AI selection rewrite");
     expect(edit).toContain("Add to queue");
+  });
+
+  it("lists a system type with the same row as any other", () => {
+    const html = renderCapabilityView(allowedCapabilities, "browse", {
+      entityType: "prompt",
+      frontmatter: { title: "Research synthesis" },
+    });
+    const row = html.slice(html.indexOf("data-studio-record"));
+    expect(row).toMatch(/>01<\/span>/);
+    expect(row).toMatch(/>Edited [^<]+<\/time>/);
+    expect(row).not.toContain("→");
+    expect(row).not.toMatch(/Prompts? ·/);
+  });
+
+  it("dates a row by what it means and states its own status", () => {
+    const fields: FieldDescriptor[] = [
+      stringField,
+      {
+        name: "status",
+        label: "Status",
+        widget: "enum",
+        options: ["draft", "queued", "published"],
+      },
+      {
+        name: "publishedAt",
+        label: "Published At",
+        widget: "datetime",
+        column: "date",
+      },
+    ];
+    const published = renderCapabilityView(allowedCapabilities, "browse", {
+      fields,
+      frontmatter: {
+        title: "Post one",
+        status: "published",
+        publishedAt: "2025-11-20T01:00:00.000Z",
+      },
+    });
+    expect(published).toContain(">Published</span>");
+    expect(published).toContain('dateTime="2025-11-20T01:00:00.000Z"');
+    // The status already says it is published; the date is the day.
+    expect(published).toContain(">Nov 20, 2025</time>");
+    const queued = renderCapabilityView(allowedCapabilities, "browse", {
+      fields,
+      frontmatter: { title: "Post one", status: "queued" },
+    });
+    expect(queued).toContain(">Queued</span>");
+    expect(queued).toContain('dateTime="2026-07-01T00:00:00.000Z"');
+    expect(queued).toMatch(/Edited [^<]+/);
+    const excerpted = renderCapabilityView(allowedCapabilities, "browse", {
+      fields: [
+        ...fields,
+        {
+          name: "excerpt",
+          label: "Excerpt",
+          widget: "text",
+          column: "excerpt",
+        },
+      ],
+      frontmatter: {
+        title: "Post one",
+        status: "draft",
+        excerpt: "Every reading kept, every total traceable.",
+      },
+    });
+    // A type with a cover shows each row's thumbnail; it is decorative.
+    const covered = renderCapabilityView(allowedCapabilities, "browse", {
+      fields: [
+        ...fields,
+        {
+          name: "coverImageId",
+          label: "Cover Image ID",
+          widget: "image",
+          column: "cover",
+        },
+      ],
+      frontmatter: { title: "Post one", coverImageId: "sensor-wall" },
+    });
+    expect(covered).toMatch(/data-studio-row-cover=""[^>]*aria-hidden="true"/);
+    expect(
+      renderCapabilityView(allowedCapabilities, "browse", { fields }),
+    ).not.toContain("data-studio-row-cover");
+    // A page where no entry has a cover keeps no empty thumbnail column.
+    expect(
+      renderCapabilityView(allowedCapabilities, "browse", {
+        fields: [
+          ...fields,
+          {
+            name: "coverImageId",
+            label: "Cover Image ID",
+            widget: "image",
+            column: "cover",
+          },
+        ],
+        frontmatter: { title: "Post one" },
+      }),
+    ).not.toContain("data-studio-row-cover");
+    expect(excerpted).toMatch(
+      /data-studio-row-excerpt[^>]*>Every reading kept, every total traceable\.</,
+    );
+  });
+
+  it("shows how many entries a collection holds on its row", () => {
+    expect(
+      renderCapabilityView(allowedCapabilities, "browse", {
+        entity: { members: { count: 3, label: "3 posts" } },
+      }),
+    ).toMatch(/data-studio-row-members=""[^>]*>3 posts</);
+    expect(renderCapabilityView(allowedCapabilities, "browse")).not.toContain(
+      "data-studio-row-members",
+    );
   });
 
   it("retains collection navigation and the open document when a read fails", () => {
@@ -1575,72 +2002,27 @@ describe("capability-aware Studio controls", () => {
     expect(first.indexOf('aria-label="Posts pagination"')).toBeLessThan(
       first.indexOf('data-studio-record=""'),
     );
-    expect(first).toContain("1–1 of 2");
+    expect(first.replace(/<[^>]+>/g, "")).toContain("1–1 of 2");
     expect(first).toContain(">Previous</button>");
     expect(first).toContain(">Next</button>");
-    expect(second).toContain("2–2 of 2");
+    expect(second.replace(/<[^>]+>/g, "")).toContain("2–2 of 2");
     expect(second).toContain(">02</span>");
   });
 
-  it("keeps the pager visible on a single-page collection and supports 25-item offsets", () => {
+  it("leaves a single-page collection without a pager and supports 25-item offsets", () => {
     const single = renderCapabilityView(allowedCapabilities, "browse", {
       limit: 25,
       total: 1,
     });
-    expect(single).toContain('aria-label="Posts pagination"');
-    expect(single).toMatch(/disabled=""[^>]*>Previous<\/button>/);
-    expect(single).toMatch(/disabled=""[^>]*>Next<\/button>/);
+    expect(single).not.toContain('aria-label="Posts pagination"');
+    expect(single).toContain("1 entry");
     const last = renderCapabilityView(allowedCapabilities, "browse", {
       limit: 25,
       total: 26,
       offset: 25,
     });
-    expect(last).toContain("26–26 of 26");
+    expect(last.replace(/<[^>]+>/g, "")).toContain("26–26 of 26");
     expect(last).toContain(">26</span>");
-  });
-});
-
-describe("PublicationActions", () => {
-  const renderActions = (status: string, unsaved = false): string =>
-    renderToStaticMarkup(
-      createElement(PublicationActions, {
-        entityType: "post",
-        entityId: "field-notes",
-        title: "Field notes",
-        status,
-        unsaved,
-        onAction: successfulPublishingAction,
-      }),
-    );
-
-  it("maps persisted publication state to contextual actions", () => {
-    expect(renderActions("draft")).toContain("Add to queue");
-    expect(renderActions("queued")).toContain("Remove from queue");
-    expect(renderActions("failed")).toContain(">Retry<");
-    expect(renderActions("published")).toContain("Published");
-    expect(renderActions("published")).not.toContain("Publish now");
-  });
-
-  it("keeps publication separate from unsaved editor state", () => {
-    const html = renderActions("draft", true);
-    expect(html).toContain("Save changes before changing publication state");
-    expect(html).toContain("disabled");
-  });
-
-  it("renders an explicit external-publication confirmation", () => {
-    const html = renderToStaticMarkup(
-      createElement(PublishConfirmationDialog, {
-        title: "Field notes",
-        preview: "This will publish post:field-notes publicly.",
-        confirming: false,
-        onCancel: () => {},
-        onConfirm: () => {},
-      }),
-    );
-    expect(html).toContain('role="alertdialog"');
-    expect(html).toContain("Publish Field notes now?");
-    expect(html).toContain("publicly");
-    expect(html).toContain("Confirm publication");
   });
 });
 
@@ -1701,52 +2083,53 @@ describe("emptyDraft", () => {
 });
 
 describe("BodyEditor", () => {
-  function renderBody(mode: "source" | "split" | "preview"): string {
+  function renderBody(mode: "write" | "markdown", readOnly = false): string {
     return renderToStaticMarkup(
       createElement(BodyEditor, {
         value: "# Heading\n\nBody *prose*.",
         mode,
         onChange: () => {},
         onModeChange: () => {},
+        readOnly,
       }),
     );
   }
 
-  it("offers the Source | Split | Preview segment control", () => {
-    const html = renderBody("source");
-    expect(html).toContain(">Source<");
-    expect(html).toContain(">Split<");
-    expect(html).toContain(">Preview<");
-    expect(html.match(/data-state="active"/g)).toHaveLength(1);
-  });
-
-  it("renders a CodeMirror 6 mount in source mode", () => {
-    const html = renderBody("source");
+  it("opens on the writing, with a quiet way to its Markdown", () => {
+    const html = renderBody("write");
     expect(html).toContain('data-editor="codemirror6"');
-    expect(html).toContain('aria-label="Markdown source"');
     expect(html).not.toContain("<textarea");
-    expect(html).not.toContain("data-studio-preview");
+    expect(html).not.toContain(">Source<");
+    expect(html).not.toContain(">Split<");
+    expect(html).toMatch(
+      /data-markdown-toggle=""[^>]*>M↓<|aria-pressed="false"[^>]*data-markdown-toggle/,
+    );
+    expect(html).toContain('title="Show Markdown (Ctrl+/ or ⌘/)"');
+    expect(html).toContain(">Markdown</span>");
+    expect(html).toContain(">M↓</span>");
   });
 
-  it("renders the markdown preview in preview mode", () => {
-    const html = renderBody("preview");
-    expect(html).not.toContain("<textarea");
+  it("says when the plain Markdown is showing", () => {
+    const html = renderBody("markdown");
+    expect(html).toContain('data-editor="codemirror6"');
+    expect(html).toContain('aria-pressed="true"');
+    expect(html).toContain('title="Show the writing (Ctrl+/ or ⌘/)"');
+  });
+
+  it("reads a read-only entry as the rendered page", () => {
+    const html = renderBody("write", true);
     expect(html).toContain("data-studio-preview");
+    expect(html).not.toContain('data-editor="codemirror6"');
     expect(html).toContain("<h1");
     expect(html).toMatch(/<em[^>]*>prose<\/em>/);
-  });
-
-  it("renders both panes in split mode", () => {
-    const html = renderBody("split");
-    expect(html).toContain('data-editor="codemirror6"');
-    expect(html).toContain("data-studio-preview");
   });
 
   it("keeps one styled copy action on fenced code blocks", () => {
     const html = renderToStaticMarkup(
       createElement(BodyEditor, {
         value: "```ts\nconst first = 1;\nconst second = 2;\n```",
-        mode: "preview",
+        mode: "write",
+        readOnly: true,
         onChange: () => {},
         onModeChange: () => {},
       }),
@@ -1775,106 +2158,18 @@ describe("BodyEditor", () => {
     expect(state.doc.toString()).toBe("λ paste\n\none\ntwo  \n");
   });
 
-  it("renders the assist controls when assist context is provided", () => {
+  it("has no rewrite bar: a selection is asked about in Ask", () => {
     const html = renderToStaticMarkup(
       createElement(BodyEditor, {
         value: "Original body",
-        mode: "source",
+        mode: "write",
         onChange: () => {},
         onModeChange: () => {},
-        assist: { entityType: "post", entityId: "post-1" },
+        onSelectionChange: () => {},
       }),
     );
-    expect(html).toContain("Rewrite selection");
-    expect(html).toContain("AI selection rewrite");
-    expect(html).not.toContain('aria-label="Assist target"');
-  });
-
-  it("defaults the target dropdown to model and lists approved agents", () => {
-    const agents: AgentTarget[] = [
-      { id: "docs.example", label: "Docs" },
-      { id: "review.example", label: "Reviewer" },
-    ];
-    const html = renderToStaticMarkup(
-      createElement(BodyEditor, {
-        value: "Original body",
-        mode: "source",
-        onChange: () => {},
-        onModeChange: () => {},
-        assist: {
-          entityType: "post",
-          entityId: "post-1",
-          agents,
-        },
-      }),
-    );
-
-    expect(MODEL_ASSIST_TARGET).toBe("model");
-    expect(html).toContain('aria-label="Assist target"');
-    expect(html).toContain('<option value="model" selected="">Model</option>');
-    expect(html).toContain('value="docs.example"');
-    expect(html).toContain("Docs — docs.example");
-    expect(AGENT_INSTRUCTION_PRESETS.map((preset) => preset.label)).toEqual([
-      "Review",
-      "Fact-check",
-      "Related",
-      "Rewrite",
-    ]);
-  });
-});
-
-describe("AgentAnswerPanel", () => {
-  const renderAnswer = (onReplace?: () => void): string =>
-    renderToStaticMarkup(
-      createElement(AgentAnswerPanel, {
-        agentId: "docs.example",
-        response: "**Accurate**, with one caveat.",
-        onReplace,
-        onDismiss: () => {},
-      }),
-    );
-
-  it("keeps ordinary answers dismiss-only", () => {
-    const html = renderAnswer();
-
-    expect(html).toContain("Answer from");
-    expect(html).toContain("docs.example");
-    expect(html).toContain('data-streamdown="strong"');
-    expect(html).toContain("Accurate");
-    expect(html).toContain("Dismiss");
-    expect(html).not.toContain("Replace selection");
-    expect(html).not.toContain(">Accept<");
-  });
-
-  it("offers replacement when the ask used rewrite mode", () => {
-    const html = renderAnswer(() => {});
-
-    expect(html).toContain("Replace selection");
-    expect(html).toContain("Dismiss");
-  });
-});
-
-describe("applySuggestionToSelection", () => {
-  it("replaces only the selected range", () => {
-    expect(
-      applySuggestionToSelection(
-        "Alpha beta gamma",
-        { from: 6, to: 10 },
-        "BETA",
-      ),
-    ).toBe("Alpha BETA gamma");
-  });
-
-  it("supports multiline markdown suggestions", () => {
-    expect(
-      applySuggestionToSelection("A\nold\nZ", { from: 2, to: 5 }, "new\ntext"),
-    ).toBe("A\nnew\ntext\nZ");
-  });
-
-  it("rejects stale or invalid ranges", () => {
-    expect(() =>
-      applySuggestionToSelection("short", { from: 2, to: 99 }, "x"),
-    ).toThrow(RangeError);
+    expect(html).not.toContain("AI selection rewrite");
+    expect(html).not.toContain("Rewrite selection");
   });
 });
 
@@ -1892,13 +2187,14 @@ describe("SaveStateNotice", () => {
     }
   });
 
-  it("confirms a save landed in the entity service", () => {
+  it("confirms a save in plain words", () => {
     const html = renderToStaticMarkup(
       createElement(SaveStateNotice, {
         state: { kind: "saved" },
       }),
     );
-    expect(html).toContain("entity service");
+    expect(html).toContain("Saved.");
+    expect(html).not.toContain("entity service");
   });
 
   it("says so when the save changed nothing", () => {
@@ -1921,7 +2217,7 @@ describe("SaveStateNotice", () => {
       }),
     );
     expect(html).toContain("changed since it was opened");
-    expect(html).toContain("The manuscript changed elsewhere");
+    expect(html).toContain("This entry changed elsewhere");
     expect(html).toContain(">Compare changes<");
     expect(html).not.toContain(">Reload latest<");
   });
@@ -1944,14 +2240,15 @@ describe("DeleteDialog", () => {
   it("explains recoverability and exposes explicit keep/delete actions", () => {
     const html = renderToStaticMarkup(
       createElement(DeleteDialog, {
-        entityId: "field-notes",
+        title: "Field notes",
         onCancel: () => {},
         onConfirm: () => {},
       }),
     );
     expect(html).toContain('role="alertdialog"');
-    expect(html).toContain("field-notes");
-    expect(html).toContain("recoverable in git");
+    expect(html).toContain("“Field notes”");
+    expect(html).toContain("content history");
+    expect(html).not.toContain("git");
     expect(html).toContain("Keep entry");
     expect(html).toContain("Delete entry");
   });
@@ -2166,13 +2463,14 @@ describe("entityPublicationState", () => {
 });
 
 describe("mobile editor entry", () => {
-  it("opens raw documents on content and respects a chosen pane without storing drafts", () => {
+  it("opens documents on their writing and respects a chosen pane without storing drafts", () => {
+    // The writing reads as the page will: an entry opens on it, new or not.
     expect(mobileEditorEntry({ format: "raw", hasBody: true }, null)).toBe(
-      "preview",
+      "write",
     );
     expect(
       mobileEditorEntry({ format: "frontmatter", hasBody: true }, null),
-    ).toBe("details");
+    ).toBe("write");
     expect(mobileEditorEntry({ format: "raw", hasBody: true }, "details")).toBe(
       "details",
     );

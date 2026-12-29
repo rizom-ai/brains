@@ -1,6 +1,7 @@
 import { inboundEmailSchema, type InboundEmail } from "@brains/contracts";
 import { sha256Hex } from "@brains/utils/hash";
 import { mailItemAdapter } from "../entity/adapters/mail-item-adapter";
+import { isBulkMail } from "./bulk-filter";
 import {
   mailThreadOrdinalSchema,
   type MailItemMetadata,
@@ -29,21 +30,24 @@ export function createMailItemProjection(
   const email = inboundEmailSchema.parse(input);
   const classification =
     retainedMailClassificationSchema.parse(rawClassification);
+  const bulk = isBulkMail(email);
   return buildProjection(
     email,
     {
       title: classification.title,
       category: classification.category,
-      priority: classification.priority,
+      // Mail sent to a list waits and asks nothing of the owner, whatever
+      // the model read in it; its category stands, so an opportunity by
+      // newsletter is still one.
+      priority: bulk ? "low" : classification.priority,
       status: "new",
-      needsReply: classification.needsReply,
+      needsReply: bulk ? false : classification.needsReply,
+      ...(bulk ? { bulk } : {}),
       receivedAt: email.receivedAt,
       source: {
         ref: email.sourceRef,
-        senderKey: sha256Hex(email.from.address.toLowerCase()),
         ...(email.threadId ? { threadKey: sha256Hex(email.threadId) } : {}),
         ...(email.sender?.personId ? { personId: email.sender.personId } : {}),
-        ...domainFromAddress(email.from.address),
       },
       ...senderLabelForEmail(email),
       ...(classification.organization
@@ -78,6 +82,46 @@ export function withMailThreadOrdinal(
   return { ...projection, content, metadata };
 }
 
+/**
+ * The item for mail a machine sent, built without a model: administrative,
+ * low priority, no reply needed and marked automated, titled and
+ * summarized by its sender alone.
+ */
+export function createAutomatedMailItemProjection(
+  input: InboundEmail,
+): MailItemProjection {
+  const email = inboundEmailSchema.parse(input);
+  const sender = senderLabelForEmail(email);
+  return buildProjection(
+    email,
+    {
+      // The subject is never stored: the title says only who sent it.
+      title: sender.senderLabel
+        ? [...`Automated email from ${sender.senderLabel}`]
+            .slice(0, 160)
+            .join("")
+            .trim()
+        : "Automated email",
+      category: "administrative",
+      priority: "low",
+      status: "new",
+      needsReply: false,
+      automated: true,
+      receivedAt: email.receivedAt,
+      source: {
+        ref: email.sourceRef,
+        ...(email.threadId ? { threadKey: sha256Hex(email.threadId) } : {}),
+        ...(email.sender?.personId ? { personId: email.sender.personId } : {}),
+      },
+      ...sender,
+      requestedActions: [],
+    },
+    sender.senderLabel
+      ? `Automated message from ${sender.senderLabel}.`
+      : "Automated message.",
+  );
+}
+
 export function createUnclassifiedMailItemProjection(
   input: InboundEmail,
 ): MailItemProjection {
@@ -90,13 +134,12 @@ export function createUnclassifiedMailItemProjection(
       priority: "high",
       status: "new",
       needsReply: true,
+      ...(isBulkMail(email) ? { bulk: true } : {}),
       receivedAt: email.receivedAt,
       source: {
         ref: email.sourceRef,
-        senderKey: sha256Hex(email.from.address.toLowerCase()),
         ...(email.threadId ? { threadKey: sha256Hex(email.threadId) } : {}),
         ...(email.sender?.personId ? { personId: email.sender.personId } : {}),
-        ...domainFromAddress(email.from.address),
       },
       ...senderLabelForEmail(email),
       requestedActions: ["Review the original message in the mailbox"],

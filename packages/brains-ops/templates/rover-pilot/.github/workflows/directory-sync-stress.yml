@@ -29,6 +29,9 @@ on:
         type: boolean
         default: false
 
+env:
+  HCLOUD_PROJECT: ${{ vars.HCLOUD_PROJECT }}
+
 permissions:
   contents: read
 

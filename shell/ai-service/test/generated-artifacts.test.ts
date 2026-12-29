@@ -30,6 +30,7 @@ function createConversationService(): IConversationService {
     listConversations: mock(async () => []),
     searchConversations: mock(async () => []),
     updateConversationMetadata: mock(async () => false),
+    forgetMessages: mock(() => Promise.resolve(0)),
     deleteConversation: mock(async () => false),
     deleteExpiredGuestConversations: mock(async () => 0),
     close: mock(() => undefined),

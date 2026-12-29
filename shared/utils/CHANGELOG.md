@@ -1,5 +1,2991 @@
 # @brains/utils
 
+## 0.2.0-alpha.1281
+
+No changes in this release.
+
+## 0.2.0-alpha.1280
+
+No changes in this release.
+
+## 0.2.0-alpha.1279
+
+No changes in this release.
+
+## 0.2.0-alpha.1278
+
+No changes in this release.
+
+## 0.2.0-alpha.1277
+
+No changes in this release.
+
+## 0.2.0-alpha.1276
+
+No changes in this release.
+
+## 0.2.0-alpha.1275
+
+No changes in this release.
+
+## 0.2.0-alpha.1274
+
+No changes in this release.
+
+## 0.2.0-alpha.1273
+
+No changes in this release.
+
+## 0.2.0-alpha.1272
+
+No changes in this release.
+
+## 0.2.0-alpha.1271
+
+### Patch Changes
+
+- [#2064](https://github.com/rizom-ai/brains/pull/2064) [`38fb9c8`](https://github.com/rizom-ai/brains/commit/38fb9c871d0f5462c6da10dfaee828c4bce47cb3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - When you name a weekday, the brain now uses the right date. In the last week of December it often took "Thursday" for January 1, a Friday, and could save that as a task's deadline.
+
+  When you approve a new deadline for a task, the weekday is shown with the date, so a wrong day is easy to spot.
+
+## 0.2.0-alpha.1270
+
+No changes in this release.
+
+## 0.2.0-alpha.1269
+
+No changes in this release.
+
+## 0.2.0-alpha.1268
+
+No changes in this release.
+
+## 0.2.0-alpha.1267
+
+No changes in this release.
+
+## 0.2.0-alpha.1266
+
+### Patch Changes
+
+- [#2068](https://github.com/rizom-ai/brains/pull/2068) [`48feaed`](https://github.com/rizom-ai/brains/commit/48feaed2260a46a3cda68e48af26f0d0cb110226) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio's Board is now called Tasks, and what stands on it are tasks everywhere: in the menu, on projects, in search, in the Inbox and in the notices the brain posts in a channel. Searching for "board", "kanban" or "cards" still finds the page, and every link to it keeps working. The "Library tools" group is gone from the menu: Tasks, Calendar, Opportunities and Comments are under Home, Memory is with the Library's Insights, and a page a plugin adds is listed with your content under its own name. Chat's Task center is now Background work.
+
+## 0.2.0-alpha.1265
+
+No changes in this release.
+
+## 0.2.0-alpha.1264
+
+No changes in this release.
+
+## 0.2.0-alpha.1263
+
+No changes in this release.
+
+## 0.2.0-alpha.1262
+
+No changes in this release.
+
+## 0.2.0-alpha.1261
+
+### Patch Changes
+
+- [#2060](https://github.com/rizom-ai/brains/pull/2060) [`6337b44`](https://github.com/rizom-ai/brains/commit/6337b441292c78843f4bbf587b24e483fbd5178c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Opportunities have one page. **Agenda**, **Board** and **List** are three ways to see it, and you can move an opportunity in all of them. The list holds every opportunity, won, lost and passed ones included. It finds one by its words, shows one status, and can put the first due on top. The Library no longer has a second, read-only list of the same opportunities, and links to it lead to this page.
+
+  The lens for investments, grants and calls, or partners and clients narrows all three, and its counts follow what you see.
+
+  Ask reads what the list is narrowed to, and the brain can now find won, lost and passed opportunities by their words or status.
+
+  The Library's map and deadline calendar of opportunities are gone. An opportunity's place shows among its facts.
+
+## 0.2.0-alpha.1260
+
+No changes in this release.
+
+## 0.2.0-alpha.1259
+
+No changes in this release.
+
+## 0.2.0-alpha.1258
+
+No changes in this release.
+
+## 0.2.0-alpha.1257
+
+No changes in this release.
+
+## 0.2.0-alpha.1256
+
+No changes in this release.
+
+## 0.2.0-alpha.1255
+
+No changes in this release.
+
+## 0.2.0-alpha.1254
+
+No changes in this release.
+
+## 0.2.0-alpha.1253
+
+No changes in this release.
+
+## 0.2.0-alpha.1252
+
+No changes in this release.
+
+## 0.2.0-alpha.1251
+
+No changes in this release.
+
+## 0.2.0-alpha.1250
+
+No changes in this release.
+
+## 0.2.0-alpha.1249
+
+No changes in this release.
+
+## 0.2.0-alpha.1248
+
+No changes in this release.
+
+## 0.2.0-alpha.1247
+
+No changes in this release.
+
+## 0.2.0-alpha.1246
+
+No changes in this release.
+
+## 0.2.0-alpha.1245
+
+No changes in this release.
+
+## 0.2.0-alpha.1244
+
+### Patch Changes
+
+- [#2032](https://github.com/rizom-ai/brains/pull/2032) [`a305067`](https://github.com/rizom-ai/brains/commit/a3050675012185e7a9f93b1a8400903337c80a33) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A visitor who opens `/health/ready` learns only whether the brain is ready. Queue, memory and process figures, and the uptime, are kept for an admin and for requests made on the brain's own machine. `/health/operate` still names each check and daemon with its status, and the version, which a deploy is verified by. The public dashboard shows the version and uptime to a signed-in admin only. `system_status` tells a public caller only whether the brain is ready and which pages it can open, and the public Agent Card's `version` no longer names the software build. The `brains-ops` stress run reads the queue inside the container.
+
+## 0.2.0-alpha.1243
+
+No changes in this release.
+
+## 0.2.0-alpha.1242
+
+No changes in this release.
+
+## 0.2.0-alpha.1241
+
+No changes in this release.
+
+## 0.2.0-alpha.1240
+
+No changes in this release.
+
+## 0.2.0-alpha.1239
+
+### Patch Changes
+
+- [#2022](https://github.com/rizom-ai/brains/pull/2022) [`cbd4d5a`](https://github.com/rizom-ai/brains/commit/cbd4d5a0952fe53e34b12e1fac46843106495f4f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A key under `plugins` in `brain.yaml` that names no capability or interface of the brain, such as a misspelled one or one a release removed, is now named in the log at start, with the near name if there is one. The brain still starts and ignores the settings, as before. `jobQueue.slots` does the same for a job type the brain does not have, and the existing warning for `add` and `remove` now also reaches the log of a brain started with the published `brain start`.
+
+  The log also names an entity type under `permissions.entityActions` or `permissions.groupActions` that the brain does not have, and a field that `site` or `permissions` does not have; until now such a typo left the permission or setting unset without a word. Settings for a plugin that exists but that no selected bundle brings are named as such, so they are not mistaken for a typo. Only what `brain.yaml` itself says is named.
+
+## 0.2.0-alpha.1238
+
+### Patch Changes
+
+- [#2025](https://github.com/rizom-ai/brains/pull/2025) [`3d25131`](https://github.com/rizom-ai/brains/commit/3d25131b83074cf4707c304b8d4b7e68870234a3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio, Chat in Studio, the public dashboard and the brain's own Ask page now send a full Content-Security-Policy: a script that is not the brain's own does not run, and the page cannot be framed, given another base address or made to post a form elsewhere. Studio still shows the site preview, documents and linked images, and still hands an app password to `brain vault` on your computer. The dashboard and the Ask page still count in Cloudflare Web Analytics. Pages of your site are left as they were, including an Ask page your site brings itself, because they may hold embeds and scripts you chose.
+
+## 0.2.0-alpha.1237
+
+No changes in this release.
+
+## 0.2.0-alpha.1236
+
+No changes in this release.
+
+## 0.2.0-alpha.1235
+
+No changes in this release.
+
+## 0.2.0-alpha.1234
+
+No changes in this release.
+
+## 0.2.0-alpha.1233
+
+No changes in this release.
+
+## 0.2.0-alpha.1232
+
+No changes in this release.
+
+## 0.2.0-alpha.1231
+
+No changes in this release.
+
+## 0.2.0-alpha.1230
+
+No changes in this release.
+
+## 0.2.0-alpha.1229
+
+No changes in this release.
+
+## 0.2.0-alpha.1228
+
+No changes in this release.
+
+## 0.2.0-alpha.1227
+
+No changes in this release.
+
+## 0.2.0-alpha.1226
+
+No changes in this release.
+
+## 0.2.0-alpha.1225
+
+No changes in this release.
+
+## 0.2.0-alpha.1224
+
+No changes in this release.
+
+## 0.2.0-alpha.1223
+
+No changes in this release.
+
+## 0.2.0-alpha.1222
+
+No changes in this release.
+
+## 0.2.0-alpha.1221
+
+No changes in this release.
+
+## 0.2.0-alpha.1220
+
+### Patch Changes
+
+- [#1966](https://github.com/rizom-ai/brains/pull/1966) [`de78a6e`](https://github.com/rizom-ai/brains/commit/de78a6e2a79621aef3c6955e745d0c5fe2f130b3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio has a Comments page under Home, so you hear of a comment without opening the entry. It lists every open thread on an entry you can read, last said first, and what the brain suggests to you from conversations. The number beside it counts what others said since you last opened the page and every suggestion still waiting. Home's "Needs you" names a suggestion, and an answer in a thread you take part in.
+
+## 0.2.0-alpha.1219
+
+No changes in this release.
+
+## 0.2.0-alpha.1218
+
+### Patch Changes
+
+- [#1987](https://github.com/rizom-ai/brains/pull/1987) [`9373eb9`](https://github.com/rizom-ai/brains/commit/9373eb975b00a69391cc91720cccd8d26a4b194c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain refuses a request whose body is over 1 MB with 413, where it used to hold up to 128 MB of anyone's. A body that names no length is cut off at the limit. Routes that need more say how much: a chat conversation 32 MB, a message from another agent 8 MB, MCP calls and Slack events 4 MB, an open entry synced with a chat 2 MB, A2A requests 2 MB, chat uploads 50 MB, Studio saves 32 MB, uploads 25 MB and room files 24 MB. Studio says so when a file for a chat is too large. The drive and the Matrix homeserver still apply limits of their own.
+
+  What another brain answers is read up to a limit too, during sign-in and when asking it for entries or skills, and Paperstage's record of who asked in the last hour holds at most 2,000 networks.
+
+## 0.2.0-alpha.1217
+
+No changes in this release.
+
+## 0.2.0-alpha.1216
+
+No changes in this release.
+
+## 0.2.0-alpha.1215
+
+No changes in this release.
+
+## 0.2.0-alpha.1214
+
+No changes in this release.
+
+## 0.2.0-alpha.1213
+
+No changes in this release.
+
+## 0.2.0-alpha.1212
+
+No changes in this release.
+
+## 0.2.0-alpha.1211
+
+No changes in this release.
+
+## 0.2.0-alpha.1210
+
+No changes in this release.
+
+## 0.2.0-alpha.1209
+
+### Patch Changes
+
+- [#1967](https://github.com/rizom-ai/brains/pull/1967) [`b981ead`](https://github.com/rizom-ai/brains/commit/b981ead656ce702293aeee686945a95a5c23b507) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain that starts during a deploy no longer signs the older one's Matrix bot out while that one still runs, so an answer it is writing arrives. The older start's devices are removed once it has stopped. An "I didn't get to this one" notice that fails during a deploy is sent by the newer brain instead of being given up.
+
+- [#1983](https://github.com/rizom-ai/brains/pull/1983) [`e7004bb`](https://github.com/rizom-ai/brains/commit/e7004bb103ace89107aed2d3c8b2bde005a3441e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The link in a Paperstage sign-in or drawing mail always leads to the brain's own configured address: its domain, the `www` one beside it, or its preview. A request that names another host is refused, so nobody can have the brain mail a person a link to a site of theirs with that person's sign-in token in it.
+
+  `X-Forwarded-Host` is read only from the connection the brain's proxy uses, as the visitor's address already was; from any other it is dropped. A proxy that reaches the brain from a public address must pass `Host` on unchanged.
+
+## 0.2.0-alpha.1208
+
+### Patch Changes
+
+- [#1976](https://github.com/rizom-ai/brains/pull/1976) [`3017966`](https://github.com/rizom-ai/brains/commit/301796612877418df759158f8ddac70731c80eee) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Wrong passwords sent to a brain's Matrix address no longer keep its bot from signing in: the brain refuses them before they reach the homeserver. When the homeserver limits the bot's sign-in or is away, the brain keeps trying instead of leaving the bot without encryption until the next start.
+
+## 0.2.0-alpha.1207
+
+No changes in this release.
+
+## 0.2.0-alpha.1206
+
+No changes in this release.
+
+## 0.2.0-alpha.1205
+
+No changes in this release.
+
+## 0.2.0-alpha.1204
+
+No changes in this release.
+
+## 0.2.0-alpha.1203
+
+No changes in this release.
+
+## 0.2.0-alpha.1202
+
+### Patch Changes
+
+- [#1937](https://github.com/rizom-ai/brains/pull/1937) [`f322445`](https://github.com/rizom-ai/brains/commit/f3224458ade1eda6a6e19d945e5b4c933910e2f4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The brain can suggest comments from conversations. With `captureComments` on for conversation memory (off unless turned on), what people say about a passage of an entry, in the room about that entry or in a channel where they linked to it, is suggested as a comment on it, in their own words and under their own names. Suggestions show beside the entry in Studio, where **Add to comments** makes one a thread and **Dismiss** removes it; until then only the people of that conversation see it. A room about an entry is read for this alone: nothing else is recorded from it. A passage found from words read off the page now takes in the Markdown mark it opens or closes.
+
+- [#1934](https://github.com/rizom-ai/brains/pull/1934) [`2e9beb4`](https://github.com/rizom-ai/brains/commit/2e9beb4fb7dbbf7f019cafe9ae2f44ed944e4d87) Thanks [@yeehaa123](https://github.com/yeehaa123)! - People can comment on a passage of an entry. Select words in Studio and choose Comment: the thread appears beside the entry, with replies, resolving and reopening, and shows for everyone as it is written. A thread stays with its words while the entry is edited and says so when they are gone, so it can be attached to other words. Whoever can read an entry can comment on it, also from the page as it reads; comments are never public. The same threads show in the Obsidian plugin (a Comments panel and marked passages) and in Neovim (`:Brain comments`, `:'<,'>Brain comment`).
+
+## 0.2.0-alpha.1201
+
+No changes in this release.
+
+## 0.2.0-alpha.1200
+
+No changes in this release.
+
+## 0.2.0-alpha.1199
+
+No changes in this release.
+
+## 0.2.0-alpha.1198
+
+No changes in this release.
+
+## 0.2.0-alpha.1197
+
+No changes in this release.
+
+## 0.2.0-alpha.1196
+
+No changes in this release.
+
+## 0.2.0-alpha.1195
+
+No changes in this release.
+
+## 0.2.0-alpha.1194
+
+### Patch Changes
+
+- [#1916](https://github.com/rizom-ai/brains/pull/1916) [`8778dfa`](https://github.com/rizom-ai/brains/commit/8778dfa3ba839467a823f823fe647b0a3a791829) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Use verified source cards instead of duplicate visitor citation lists. Read a uniquely named public section directly when a visitor requests its link, and match search retries to that section.
+
+## 0.2.0-alpha.1193
+
+No changes in this release.
+
+## 0.2.0-alpha.1192
+
+No changes in this release.
+
+## 0.2.0-alpha.1191
+
+No changes in this release.
+
+## 0.2.0-alpha.1190
+
+No changes in this release.
+
+## 0.2.0-alpha.1189
+
+No changes in this release.
+
+## 0.2.0-alpha.1188
+
+No changes in this release.
+
+## 0.2.0-alpha.1187
+
+No changes in this release.
+
+## 0.2.0-alpha.1186
+
+### Patch Changes
+
+- [#1893](https://github.com/rizom-ai/brains/pull/1893) [`2ccf956`](https://github.com/rizom-ai/brains/commit/2ccf9569923ef1893f7f75337e15019e7909803b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Keep usable links in visitor answers' source footers. Omit rejected links and identifiable unlinked titles from those rows without removing labels from ordinary prose or changing source attribution.
+
+## 0.2.0-alpha.1185
+
+No changes in this release.
+
+## 0.2.0-alpha.1184
+
+No changes in this release.
+
+## 0.2.0-alpha.1183
+
+No changes in this release.
+
+## 0.2.0-alpha.1182
+
+No changes in this release.
+
+## 0.2.0-alpha.1181
+
+No changes in this release.
+
+## 0.2.0-alpha.1180
+
+No changes in this release.
+
+## 0.2.0-alpha.1179
+
+No changes in this release.
+
+## 0.2.0-alpha.1178
+
+No changes in this release.
+
+## 0.2.0-alpha.1177
+
+No changes in this release.
+
+## 0.2.0-alpha.1176
+
+No changes in this release.
+
+## 0.2.0-alpha.1175
+
+No changes in this release.
+
+## 0.2.0-alpha.1174
+
+No changes in this release.
+
+## 0.2.0-alpha.1173
+
+### Patch Changes
+
+- [#1857](https://github.com/rizom-ai/brains/pull/1857) [`09430c3`](https://github.com/rizom-ai/brains/commit/09430c3e0a644babb7812055643bb8e08f7b873a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Resolve visitor answer citations from the public records and peer sources retrieved for that turn. Keep exact page sections and source credits, and show unsupported links as text instead of sending visitors to a guessed address.
+
+## 0.2.0-alpha.1172
+
+No changes in this release.
+
+## 0.2.0-alpha.1171
+
+No changes in this release.
+
+## 0.2.0-alpha.1170
+
+No changes in this release.
+
+## 0.2.0-alpha.1169
+
+No changes in this release.
+
+## 0.2.0-alpha.1168
+
+### Patch Changes
+
+- [#1847](https://github.com/rizom-ai/brains/pull/1847) [`52cbc87`](https://github.com/rizom-ai/brains/commit/52cbc87e80e8da297fceebad43ba5625f3730fda) Thanks [@yeehaa123](https://github.com/yeehaa123)! - In a room in Studio's Chat, people reply to a message and mention someone, the brain included, by typing @ and a name. The list shows how many messages are new; what someone read in Studio counts as read in Element, and the other way around. Files of up to 24 MB are sent and opened there too, encrypted as Element does it: images show in place, anything else is downloaded. A conversation also stays at its newest message when an image in it loads.
+
+## 0.2.0-alpha.1167
+
+No changes in this release.
+
+## 0.2.0-alpha.1166
+
+No changes in this release.
+
+## 0.2.0-alpha.1165
+
+No changes in this release.
+
+## 0.2.0-alpha.1164
+
+No changes in this release.
+
+## 0.2.0-alpha.1163
+
+No changes in this release.
+
+## 0.2.0-alpha.1162
+
+No changes in this release.
+
+## 0.2.0-alpha.1161
+
+No changes in this release.
+
+## 0.2.0-alpha.1160
+
+No changes in this release.
+
+## 0.2.0-alpha.1159
+
+No changes in this release.
+
+## 0.2.0-alpha.1158
+
+No changes in this release.
+
+## 0.2.0-alpha.1157
+
+### Patch Changes
+
+- [#1839](https://github.com/rizom-ai/brains/pull/1839) [`4646e0d`](https://github.com/rizom-ai/brains/commit/4646e0d034feb054d1bb72472a33c5d6391599e8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Route network questions to peers with matching expertise rather than generic chat and search tools. Apply site-approved link corrections to generated guest answers, omit pages already linked from related reading, and show each contributing Brain's name only once per source row.
+
+## 0.2.0-alpha.1156
+
+No changes in this release.
+
+## 0.2.0-alpha.1155
+
+No changes in this release.
+
+## 0.2.0-alpha.1154
+
+No changes in this release.
+
+## 0.2.0-alpha.1153
+
+No changes in this release.
+
+## 0.2.0-alpha.1152
+
+No changes in this release.
+
+## 0.2.0-alpha.1151
+
+No changes in this release.
+
+## 0.2.0-alpha.1150
+
+No changes in this release.
+
+## 0.2.0-alpha.1149
+
+No changes in this release.
+
+## 0.2.0-alpha.1148
+
+### Patch Changes
+
+- [#1816](https://github.com/rizom-ai/brains/pull/1816) [`979c660`](https://github.com/rizom-ai/brains/commit/979c66062670b581cc20c549046a3f5a6351f0ec) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Every fetch to an address someone else named now connects to the address that was checked. This covers Agent Cards, peer directories, standing JWKS, atproto discovery and did:web, PLC and PDS refresh, Bluesky web fetches, references, stock-photo images, HTTP-signature key fetches, chat attachments, brain sign-in, and OAuth client metadata documents. Each hop, redirects included, looks its host up once and refuses it unless every address is public. It then connects to the first of those addresses, keeping the name in the Host header and as the TLS server name, so the certificate is still verified against the name. Before, the check and the connection looked the name up separately, so a host whose DNS answer changed between the two could reach a private address.
+
+  Brain sign-in and client metadata documents now use the shared address check. They also refuse the special-purpose ranges it refuses, such as 6to4, Teredo and documentation addresses. A sign-in to a brain whose name cannot be looked up now ends as unreachable instead of failing with an unexplained error.
+
+  A guarded fetch now takes only a URL string or URL. Before, it sent only the URL and `init` of a `Request` it was given, silently dropping the request's method, headers, body and signal. Passing a `Request` is now a type error, and an untyped caller that passes one gets a `TypeError` before anything is sent.
+
+## 0.2.0-alpha.1147
+
+No changes in this release.
+
+## 0.2.0-alpha.1146
+
+### Patch Changes
+
+- [#1815](https://github.com/rizom-ai/brains/pull/1815) [`064180b`](https://github.com/rizom-ai/brains/commit/064180b2b55ce1e43399b332ae72113368d71f14) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A message to another brain, and a one-shot request such as asking a peer for a shared entry or its trusted skills, now goes only to an address checked public as it is sent. The peer's host is looked up once for the request, every address it names is checked, and the connection is made to that address, with the host's name kept for the Host header and for the TLS certificate check. A peer whose name answered a public address while its Agent Card was checked and a private one when the message was sent is refused with "resolved to a non-public address" instead of being reached, and the refusal is not retried. Eval peers are answered at the address their names resolve to.
+
+- [#1815](https://github.com/rizom-ai/brains/pull/1815) [`1bf335e`](https://github.com/rizom-ai/brains/commit/1bf335ed94d2b253519abe30e638ad5eb28bc3e0) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A chat attachment that arrives as a link, and a message interface's linked inbound attachment, are now downloaded only from a public `https` address. A link to a loopback or private address, or one that redirects to one, is skipped with "Could not read file upload" instead of being fetched, and a download stops at the upload limit even when the platform declares no size. Each download gives up after a minute.
+
+## 0.2.0-alpha.1145
+
+No changes in this release.
+
+## 0.2.0-alpha.1144
+
+No changes in this release.
+
+## 0.2.0-alpha.1143
+
+No changes in this release.
+
+## 0.2.0-alpha.1142
+
+No changes in this release.
+
+## 0.2.0-alpha.1141
+
+No changes in this release.
+
+## 0.2.0-alpha.1140
+
+No changes in this release.
+
+## 0.2.0-alpha.1139
+
+### Patch Changes
+
+- [#1799](https://github.com/rizom-ai/brains/pull/1799) [`6bdcc2d`](https://github.com/rizom-ai/brains/commit/6bdcc2dc6ac248182b6610d8e1aae7e7fef21427) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain without mail now deploys. The generated `.env.schema` no longer marks `MAIL_TO`, `MAIL_API_KEY` and `MAIL_FROM` as required, so the Deploy workflow's env validation passes with none of them set, as `brain init` and the getting-started guide already said. Setting `MAIL_API_KEY` turns mail on, and the schema then requires `MAIL_TO` and `MAIL_FROM` too, so a deploy with the key but without the sender or the owner's address stops at validation. `brain secrets:push --dry-run` lists those two as required only when `MAIL_API_KEY` is set.
+
+  `brain init` now writes `HCLOUD_TOKEN` to `.env.example` with the other Hetzner variables. Provisioning and every deploy need it, and it was missing.
+
+  A new personal, professional or team brain now needs `BRAIN_ENCRYPTION_KEY` before its first deploy, as the deployment guide says: the Studio settings its `brain.yaml` enables cannot be saved without it. Its generated `.env.schema` marks the key required, so `brain secrets:push --dry-run` lists it under "Required before first deploy" instead of "Safe to ignore for now", and the deploy and provision workflows stop at env validation without it. A headless brain is unchanged, and an existing brain keeps its `.env.schema`.
+
+## 0.2.0-alpha.1138
+
+No changes in this release.
+
+## 0.2.0-alpha.1137
+
+No changes in this release.
+
+## 0.2.0-alpha.1136
+
+No changes in this release.
+
+## 0.2.0-alpha.1135
+
+No changes in this release.
+
+## 0.2.0-alpha.1134
+
+No changes in this release.
+
+## 0.2.0-alpha.1133
+
+No changes in this release.
+
+## 0.2.0-alpha.1132
+
+No changes in this release.
+
+## 0.2.0-alpha.1131
+
+### Patch Changes
+
+- [#1756](https://github.com/rizom-ai/brains/pull/1756) [`8577cc7`](https://github.com/rizom-ai/brains/commit/8577cc7dccc17516011e4a1dfd5b5c2db7216f54) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Your Brain now fetches another brain's Agent Card, signing key and directory only from a public address. A host on a private, loopback or link-local address is refused, and so is a name that resolves to one or a redirect that points to one. A link to another brain's entry is checked when it is saved, and again each day, only when you are connected with that brain, so text a visitor sends through a form no longer makes your Brain contact anyone. A directory scan checks and saves at most 100 new agents, and reads at most 100 entries from each peer's directory.
+
+## 0.2.0-alpha.1130
+
+No changes in this release.
+
+## 0.2.0-alpha.1129
+
+No changes in this release.
+
+## 0.2.0-alpha.1128
+
+No changes in this release.
+
+## 0.2.0-alpha.1127
+
+No changes in this release.
+
+## 0.2.0-alpha.1126
+
+No changes in this release.
+
+## 0.2.0-alpha.1125
+
+No changes in this release.
+
+## 0.2.0-alpha.1124
+
+No changes in this release.
+
+## 0.2.0-alpha.1123
+
+No changes in this release.
+
+## 0.2.0-alpha.1122
+
+No changes in this release.
+
+## 0.2.0-alpha.1121
+
+No changes in this release.
+
+## 0.2.0-alpha.1120
+
+No changes in this release.
+
+## 0.2.0-alpha.1119
+
+No changes in this release.
+
+## 0.2.0-alpha.1118
+
+No changes in this release.
+
+## 0.2.0-alpha.1117
+
+No changes in this release.
+
+## 0.2.0-alpha.1116
+
+No changes in this release.
+
+## 0.2.0-alpha.1115
+
+No changes in this release.
+
+## 0.2.0-alpha.1114
+
+No changes in this release.
+
+## 0.2.0-alpha.1113
+
+No changes in this release.
+
+## 0.2.0-alpha.1112
+
+No changes in this release.
+
+## 0.2.0-alpha.1111
+
+No changes in this release.
+
+## 0.2.0-alpha.1110
+
+No changes in this release.
+
+## 0.2.0-alpha.1109
+
+### Patch Changes
+
+- [#1589](https://github.com/rizom-ai/brains/pull/1589) [`6982937`](https://github.com/rizom-ai/brains/commit/69829371a0474cd402d24dcfa1eba6a6797a25e4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - When an AI provider rejects a key, the brain logs one actionable warning, backs off requests using that credential, and reports degraded operational health without taking the site offline. A replacement key can be used immediately, and a successful retry clears the warning.
+
+## 0.2.0-alpha.1108
+
+No changes in this release.
+
+## 0.2.0-alpha.1107
+
+No changes in this release.
+
+## 0.2.0-alpha.1106
+
+No changes in this release.
+
+## 0.2.0-alpha.1105
+
+No changes in this release.
+
+## 0.2.0-alpha.1104
+
+No changes in this release.
+
+## 0.2.0-alpha.1103
+
+No changes in this release.
+
+## 0.2.0-alpha.1102
+
+No changes in this release.
+
+## 0.2.0-alpha.1101
+
+No changes in this release.
+
+## 0.2.0-alpha.1100
+
+No changes in this release.
+
+## 0.2.0-alpha.1099
+
+No changes in this release.
+
+## 0.2.0-alpha.1098
+
+No changes in this release.
+
+## 0.2.0-alpha.1097
+
+No changes in this release.
+
+## 0.2.0-alpha.1096
+
+No changes in this release.
+
+## 0.2.0-alpha.1095
+
+No changes in this release.
+
+## 0.2.0-alpha.1094
+
+No changes in this release.
+
+## 0.2.0-alpha.1093
+
+No changes in this release.
+
+## 0.2.0-alpha.1092
+
+No changes in this release.
+
+## 0.2.0-alpha.1091
+
+No changes in this release.
+
+## 0.2.0-alpha.1090
+
+No changes in this release.
+
+## 0.2.0-alpha.1089
+
+No changes in this release.
+
+## 0.2.0-alpha.1088
+
+No changes in this release.
+
+## 0.2.0-alpha.1087
+
+No changes in this release.
+
+## 0.2.0-alpha.1086
+
+No changes in this release.
+
+## 0.2.0-alpha.1085
+
+No changes in this release.
+
+## 0.2.0-alpha.1084
+
+No changes in this release.
+
+## 0.2.0-alpha.1083
+
+No changes in this release.
+
+## 0.2.0-alpha.1082
+
+No changes in this release.
+
+## 0.2.0-alpha.1081
+
+No changes in this release.
+
+## 0.2.0-alpha.1080
+
+No changes in this release.
+
+## 0.2.0-alpha.1079
+
+No changes in this release.
+
+## 0.2.0-alpha.1078
+
+No changes in this release.
+
+## 0.2.0-alpha.1077
+
+No changes in this release.
+
+## 0.2.0-alpha.1076
+
+No changes in this release.
+
+## 0.2.0-alpha.1075
+
+No changes in this release.
+
+## 0.2.0-alpha.1074
+
+No changes in this release.
+
+## 0.2.0-alpha.1073
+
+No changes in this release.
+
+## 0.2.0-alpha.1072
+
+No changes in this release.
+
+## 0.2.0-alpha.1071
+
+No changes in this release.
+
+## 0.2.0-alpha.1070
+
+No changes in this release.
+
+## 0.2.0-alpha.1069
+
+No changes in this release.
+
+## 0.2.0-alpha.1068
+
+No changes in this release.
+
+## 0.2.0-alpha.1067
+
+No changes in this release.
+
+## 0.2.0-alpha.1066
+
+### Patch Changes
+
+- [#1547](https://github.com/rizom-ai/brains/pull/1547) [`f21ca58`](https://github.com/rizom-ai/brains/commit/f21ca589fe5219ef5e0850f33c6175e955716353) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A note, post, link, project, deck or any other entry whose text opens with a horizontal rule (`---`) is now saved exactly as written, including text that opens with a block of `key: value` lines between two rules. Before, that opening block was read as the entry's frontmatter: it disappeared from the body, turned into stray header fields, could change the entry's status or visibility, and a lone opening rule could make the save fail.
+
+  **Breaking for anyone driving a brain through MCP or the tool API:** a whole file (frontmatter and body) sent as `content` to `system_update`, or as a `text` source to `system_create`, is now stored as body text, its frontmatter included. Send it with the document form instead: the `document` operation on `system_update`, or `source.kind: "document"` on `system_create`.
+
+  This changes what a write means. Every write now says whether it hands in a body or a whole document, and the brain no longer guesses from the text:
+
+  - `system_create` with `source.kind: "text"` and `system_update` with the `content` operation take a body. It is stored under the entry's own header and is never read for frontmatter.
+  - To write a complete markdown document, frontmatter included, use `source.kind: "document"` on `system_create` or the new `document` operation on `system_update`. An assistant or script that sent a full document as `content` or as `text` must switch to these, or its frontmatter is stored as body text. A pasted message is read as a document only when it is selected with `boundaryMode: "frontmatter"`.
+  - Plugin code that writes a complete file passes `contentForm: "document"`: in the options of `createEntity`, `updateEntity` and `upsertEntity`, beside `content` in `entities.create` and `entities.update`, and in a create route's `create` answer. Content written without it is a body. A read with `source: true` returns a whole document, so writing it back needs `contentForm: "document"` too.
+  - Files are always whole documents: directory sync, `brain vault`, the Obsidian and Neovim plugins and every other WebDAV client keep working unchanged, because the brain treats what they save as a document on its side. Studio's editor does the same.
+
+  An entry that states no fields and opens with a rule is stored under an empty header (`---`, `{}`, `---`), so a file synced to disk gains those three lines; an entry with no fields and an ordinary body is still stored with no header at all. In a stored file, a leading block that holds prose, a list or a single value rather than fields, or that no second rule closes, is read as body text instead of as a malformed header.
+
+## 0.2.0-alpha.1065
+
+No changes in this release.
+
+## 0.2.0-alpha.1064
+
+### Patch Changes
+
+- [#1565](https://github.com/rizom-ai/brains/pull/1565) [`fe26752`](https://github.com/rizom-ai/brains/commit/fe267520aa91cd58c9c52c692aed36bd878e714b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain set to `plugins.mcp.transport: stdio` now works as a stdio MCP server when a client launches `brain start`. Its stdout carries only MCP messages: the startup banner, the `/setup` URL, the ready lines and every other log line of the supervisor, the migration step, the web process and the worker go to stderr. Requests are answered whenever they are sent, including after the worker has started, where they used to be lost. The brain stops when the client closes its end of the connection.
+
+## 0.2.0-alpha.1063
+
+No changes in this release.
+
+## 0.2.0-alpha.1062
+
+No changes in this release.
+
+## 0.2.0-alpha.1061
+
+No changes in this release.
+
+## 0.2.0-alpha.1060
+
+No changes in this release.
+
+## 0.2.0-alpha.1059
+
+No changes in this release.
+
+## 0.2.0-alpha.1058
+
+No changes in this release.
+
+## 0.2.0-alpha.1057
+
+No changes in this release.
+
+## 0.2.0-alpha.1056
+
+No changes in this release.
+
+## 0.2.0-alpha.1055
+
+No changes in this release.
+
+## 0.2.0-alpha.1054
+
+No changes in this release.
+
+## 0.2.0-alpha.1053
+
+No changes in this release.
+
+## 0.2.0-alpha.1052
+
+No changes in this release.
+
+## 0.2.0-alpha.1051
+
+No changes in this release.
+
+## 0.2.0-alpha.1050
+
+No changes in this release.
+
+## 0.2.0-alpha.1049
+
+No changes in this release.
+
+## 0.2.0-alpha.1048
+
+No changes in this release.
+
+## 0.2.0-alpha.1047
+
+### Patch Changes
+
+- [#1527](https://github.com/rizom-ai/brains/pull/1527) [`5989bc9`](https://github.com/rizom-ai/brains/commit/5989bc94c422c0990e06a233460700ee3e191c99) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Help readers check access, hand over decisions, recover a Brain and verify publication. Include section search data on the docs directory and guide band, and avoid implying every Brain supports every guide.
+
+## 0.2.0-alpha.1046
+
+No changes in this release.
+
+## 0.2.0-alpha.1045
+
+No changes in this release.
+
+## 0.2.0-alpha.1044
+
+No changes in this release.
+
+## 0.2.0-alpha.1043
+
+No changes in this release.
+
+## 0.2.0-alpha.1042
+
+No changes in this release.
+
+## 0.2.0-alpha.1041
+
+No changes in this release.
+
+## 0.2.0-alpha.1040
+
+No changes in this release.
+
+## 0.2.0-alpha.1039
+
+No changes in this release.
+
+## 0.2.0-alpha.1038
+
+No changes in this release.
+
+## 0.2.0-alpha.1037
+
+No changes in this release.
+
+## 0.2.0-alpha.1036
+
+No changes in this release.
+
+## 0.2.0-alpha.1035
+
+No changes in this release.
+
+## 0.2.0-alpha.1034
+
+No changes in this release.
+
+## 0.2.0-alpha.1033
+
+No changes in this release.
+
+## 0.2.0-alpha.1032
+
+No changes in this release.
+
+## 0.2.0-alpha.1031
+
+No changes in this release.
+
+## 0.2.0-alpha.1030
+
+No changes in this release.
+
+## 0.2.0-alpha.1029
+
+No changes in this release.
+
+## 0.2.0-alpha.1028
+
+No changes in this release.
+
+## 0.2.0-alpha.1027
+
+No changes in this release.
+
+## 0.2.0-alpha.1026
+
+No changes in this release.
+
+## 0.2.0-alpha.1025
+
+No changes in this release.
+
+## 0.2.0-alpha.1024
+
+No changes in this release.
+
+## 0.2.0-alpha.1023
+
+No changes in this release.
+
+## 0.2.0-alpha.1022
+
+No changes in this release.
+
+## 0.2.0-alpha.1021
+
+No changes in this release.
+
+## 0.2.0-alpha.1020
+
+No changes in this release.
+
+## 0.2.0-alpha.1019
+
+No changes in this release.
+
+## 0.2.0-alpha.1018
+
+No changes in this release.
+
+## 0.2.0-alpha.1017
+
+No changes in this release.
+
+## 0.2.0-alpha.1016
+
+No changes in this release.
+
+## 0.2.0-alpha.1015
+
+No changes in this release.
+
+## 0.2.0-alpha.1014
+
+No changes in this release.
+
+## 0.2.0-alpha.1013
+
+No changes in this release.
+
+## 0.2.0-alpha.1012
+
+No changes in this release.
+
+## 0.2.0-alpha.1011
+
+### Patch Changes
+
+- [#1434](https://github.com/rizom-ai/brains/pull/1434) [`e98aa6c`](https://github.com/rizom-ai/brains/commit/e98aa6c6724196355561fb802abb6d4419844c7a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Let themes that embed their fonts opt out of remote console font links. Studio can take its mark, selection and writing surface styles from the configured theme. Studio keeps new text typed during a save, makes Markdown easier to find and returns focus when the Details sheet closes. Improve list semantics in the docs index and guide navigation. Fingerprint the final stylesheet and site-provided scripts and styles so returning readers load the assets that match the page.
+
+  Accept spaces within source IDs in references and shared copies, preserving the author's exact ID instead of requiring a slug.
+
+## 0.2.0-alpha.1010
+
+No changes in this release.
+
+## 0.2.0-alpha.1009
+
+### Patch Changes
+
+- [#1460](https://github.com/rizom-ai/brains/pull/1460) [`f0350f4`](https://github.com/rizom-ai/brains/commit/f0350f4cd30eccdacbb04fb72e34359884c1206d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Keep a visitor's console clean on Paperstage pages. Asking on stage tells a visitor who isn't signed in "no" without an error, a new talk's page only keeps it with an email when the browser is signed in, form and Paperstage pages let the site's Cloudflare analytics load so they're counted too, and every site build writes `/favicon.ico` from the site's icon.
+
+## 0.2.0-alpha.1008
+
+No changes in this release.
+
+## 0.2.0-alpha.1007
+
+No changes in this release.
+
+## 0.2.0-alpha.1006
+
+No changes in this release.
+
+## 0.2.0-alpha.1005
+
+No changes in this release.
+
+## 0.2.0-alpha.1004
+
+No changes in this release.
+
+## 0.2.0-alpha.1003
+
+### Patch Changes
+
+- [#1435](https://github.com/rizom-ai/brains/pull/1435) [`5efb898`](https://github.com/rizom-ai/brains/commit/5efb898864de78b70f194505b2c14475d4e3dbb2) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Tell visitors apart behind the brain's own proxy. Routes now get `visitorAddress` beside the socket peer: behind a private proxy it is the address Cloudflare saw, else the address the proxy forwarded. Form limits count per visitor instead of treating everyone behind the proxy as one network, and OAuth client registration no longer trusts address headers from anyone who sends them.
+
+## 0.2.0-alpha.1002
+
+No changes in this release.
+
+## 0.2.0-alpha.1001
+
+No changes in this release.
+
+## 0.2.0-alpha.1000
+
+No changes in this release.
+
+## 0.2.0-alpha.999
+
+No changes in this release.
+
+## 0.2.0-alpha.998
+
+No changes in this release.
+
+## 0.2.0-alpha.997
+
+No changes in this release.
+
+## 0.2.0-alpha.996
+
+No changes in this release.
+
+## 0.2.0-alpha.995
+
+No changes in this release.
+
+## 0.2.0-alpha.994
+
+No changes in this release.
+
+## 0.2.0-alpha.993
+
+No changes in this release.
+
+## 0.2.0-alpha.992
+
+No changes in this release.
+
+## 0.2.0-alpha.991
+
+No changes in this release.
+
+## 0.2.0-alpha.990
+
+No changes in this release.
+
+## 0.2.0-alpha.989
+
+No changes in this release.
+
+## 0.2.0-alpha.988
+
+No changes in this release.
+
+## 0.2.0-alpha.987
+
+No changes in this release.
+
+## 0.2.0-alpha.986
+
+No changes in this release.
+
+## 0.2.0-alpha.985
+
+No changes in this release.
+
+## 0.2.0-alpha.984
+
+No changes in this release.
+
+## 0.2.0-alpha.983
+
+No changes in this release.
+
+## 0.2.0-alpha.982
+
+No changes in this release.
+
+## 0.2.0-alpha.981
+
+No changes in this release.
+
+## 0.2.0-alpha.980
+
+No changes in this release.
+
+## 0.2.0-alpha.979
+
+No changes in this release.
+
+## 0.2.0-alpha.978
+
+No changes in this release.
+
+## 0.2.0-alpha.977
+
+No changes in this release.
+
+## 0.2.0-alpha.976
+
+No changes in this release.
+
+## 0.2.0-alpha.975
+
+No changes in this release.
+
+## 0.2.0-alpha.974
+
+No changes in this release.
+
+## 0.2.0-alpha.973
+
+No changes in this release.
+
+## 0.2.0-alpha.972
+
+No changes in this release.
+
+## 0.2.0-alpha.971
+
+No changes in this release.
+
+## 0.2.0-alpha.970
+
+No changes in this release.
+
+## 0.2.0-alpha.969
+
+No changes in this release.
+
+## 0.2.0-alpha.968
+
+No changes in this release.
+
+## 0.2.0-alpha.967
+
+No changes in this release.
+
+## 0.2.0-alpha.966
+
+No changes in this release.
+
+## 0.2.0-alpha.965
+
+No changes in this release.
+
+## 0.2.0-alpha.964
+
+No changes in this release.
+
+## 0.2.0-alpha.963
+
+No changes in this release.
+
+## 0.2.0-alpha.962
+
+No changes in this release.
+
+## 0.2.0-alpha.961
+
+No changes in this release.
+
+## 0.2.0-alpha.960
+
+No changes in this release.
+
+## 0.2.0-alpha.959
+
+No changes in this release.
+
+## 0.2.0-alpha.958
+
+No changes in this release.
+
+## 0.2.0-alpha.957
+
+No changes in this release.
+
+## 0.2.0-alpha.956
+
+No changes in this release.
+
+## 0.2.0-alpha.955
+
+No changes in this release.
+
+## 0.2.0-alpha.954
+
+No changes in this release.
+
+## 0.2.0-alpha.953
+
+No changes in this release.
+
+## 0.2.0-alpha.952
+
+No changes in this release.
+
+## 0.2.0-alpha.951
+
+No changes in this release.
+
+## 0.2.0-alpha.950
+
+No changes in this release.
+
+## 0.2.0-alpha.949
+
+No changes in this release.
+
+## 0.2.0-alpha.948
+
+No changes in this release.
+
+## 0.2.0-alpha.947
+
+No changes in this release.
+
+## 0.2.0-alpha.946
+
+No changes in this release.
+
+## 0.2.0-alpha.945
+
+No changes in this release.
+
+## 0.2.0-alpha.944
+
+No changes in this release.
+
+## 0.2.0-alpha.943
+
+No changes in this release.
+
+## 0.2.0-alpha.942
+
+No changes in this release.
+
+## 0.2.0-alpha.941
+
+No changes in this release.
+
+## 0.2.0-alpha.940
+
+No changes in this release.
+
+## 0.2.0-alpha.939
+
+No changes in this release.
+
+## 0.2.0-alpha.938
+
+No changes in this release.
+
+## 0.2.0-alpha.937
+
+No changes in this release.
+
+## 0.2.0-alpha.936
+
+No changes in this release.
+
+## 0.2.0-alpha.935
+
+No changes in this release.
+
+## 0.2.0-alpha.934
+
+No changes in this release.
+
+## 0.2.0-alpha.933
+
+No changes in this release.
+
+## 0.2.0-alpha.932
+
+No changes in this release.
+
+## 0.2.0-alpha.931
+
+No changes in this release.
+
+## 0.2.0-alpha.930
+
+### Patch Changes
+
+- [#1322](https://github.com/rizom-ai/brains/pull/1322) [`fe692e7`](https://github.com/rizom-ai/brains/commit/fe692e7ad571a1ebf608480c7cb02cd95c0c7944) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Another brain's entry now has one address everywhere: `@brain/type/id`, as in a link like `[[@yeehaa.io/post/x]]`.
+
+  - **References and shared copies hold that address.** Their `sourceBrain`, `sourceEntityType` and `sourceEntityId` fields are replaced by one `address` field. A reference keeps `sourceUri` as where it came from. Your stored references and shared copies are moved to the new form once, when the brain starts after this update; nothing else about them changes. A reference's brain is the domain its author's `did:web` names, or else the host of its page.
+  - **Shared copies on the drive.** A copy of another brain's entry sits on the drive and in a synced vault at its address, `@brain/type/id.md`, as its owner wrote it. A link to the entry then opens the copy in Obsidian and Neovim, read-only. The drive refuses to save, delete or add anything there, and the vault puts back any edit made there. Connected brains' own records (`agent/`) are no longer on the drive.
+  - **Shared entries resolve between trusted brains.** A link to an entry another brain shares with yours, not only a public one, now resolves when that brain trusts yours. Brains from before this update answer as they did.
+  - **A link that stops resolving is flagged in the Inbox.** When an entry a link points at is gone, or its brain stops answering, the Inbox says so. The link itself is left as you wrote it.
+
+## 0.2.0-alpha.929
+
+No changes in this release.
+
+## 0.2.0-alpha.928
+
+No changes in this release.
+
+## 0.2.0-alpha.927
+
+No changes in this release.
+
+## 0.2.0-alpha.926
+
+No changes in this release.
+
+## 0.2.0-alpha.925
+
+No changes in this release.
+
+## 0.2.0-alpha.924
+
+No changes in this release.
+
+## 0.2.0-alpha.923
+
+No changes in this release.
+
+## 0.2.0-alpha.922
+
+No changes in this release.
+
+## 0.2.0-alpha.921
+
+### Patch Changes
+
+- [#1312](https://github.com/rizom-ai/brains/pull/1312) [`8e790b1`](https://github.com/rizom-ai/brains/commit/8e790b13f6921d899f6e989fc705932e6959329d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The link conversion (`system_convert-links`) now also converts Markdown links that point at one of the brain's own entries, whether written as `[words](type:id)`, as a page path like `/docs/some-page`, or as a full address on the brain's own site. Each becomes `[[type/id|words]]`, keeping its words and any heading. Links to other brains and other sites stay as written. As before, the first call only reports what it would change, and nothing is written until it is confirmed.
+
+## 0.2.0-alpha.920
+
+No changes in this release.
+
+## 0.2.0-alpha.919
+
+No changes in this release.
+
+## 0.2.0-alpha.918
+
+No changes in this release.
+
+## 0.2.0-alpha.917
+
+No changes in this release.
+
+## 0.2.0-alpha.916
+
+No changes in this release.
+
+## 0.2.0-alpha.915
+
+No changes in this release.
+
+## 0.2.0-alpha.914
+
+No changes in this release.
+
+## 0.2.0-alpha.913
+
+No changes in this release.
+
+## 0.2.0-alpha.912
+
+No changes in this release.
+
+## 0.2.0-alpha.911
+
+No changes in this release.
+
+## 0.2.0-alpha.910
+
+No changes in this release.
+
+## 0.2.0-alpha.909
+
+No changes in this release.
+
+## 0.2.0-alpha.908
+
+### Patch Changes
+
+- [#1295](https://github.com/rizom-ai/brains/pull/1295) [`c267c1e`](https://github.com/rizom-ai/brains/commit/c267c1e8df267d8c8f2dc3e1df0913a8ebe2ad5d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A note can link to another brain's entry, and the site links to that entry's page.
+
+  - Write the link as `[[@yeehaa.io/post/scale-without-a-center|words]]`: the brain's domain after `@`, then the entry's type and id, as a link to your own brain's entry is written.
+  - When an entry with such a link is saved, your brain asks that brain where the entry is, and asks again every day. The site links the words to the entry's page there once that brain answers. An entry that brain does not show publicly stays as its words, never a dead link.
+  - Any brain may ask yours where one of your public, published entries is. It gets the title and the page, never the text, and no AI model runs to answer.
+  - Studio shows such a link as its words for now.
+  - A type name is lowercase letters, digits and dashes, starting with a letter, so it is never mistaken for a brain's domain. A plugin registering any other name is refused.
+
+## 0.2.0-alpha.907
+
+No changes in this release.
+
+## 0.2.0-alpha.906
+
+No changes in this release.
+
+## 0.2.0-alpha.905
+
+No changes in this release.
+
+## 0.2.0-alpha.904
+
+No changes in this release.
+
+## 0.2.0-alpha.903
+
+No changes in this release.
+
+## 0.2.0-alpha.902
+
+No changes in this release.
+
+## 0.2.0-alpha.901
+
+No changes in this release.
+
+## 0.2.0-alpha.900
+
+No changes in this release.
+
+## 0.2.0-alpha.899
+
+No changes in this release.
+
+## 0.2.0-alpha.898
+
+No changes in this release.
+
+## 0.2.0-alpha.897
+
+No changes in this release.
+
+## 0.2.0-alpha.896
+
+No changes in this release.
+
+## 0.2.0-alpha.895
+
+No changes in this release.
+
+## 0.2.0-alpha.894
+
+No changes in this release.
+
+## 0.2.0-alpha.893
+
+No changes in this release.
+
+## 0.2.0-alpha.892
+
+No changes in this release.
+
+## 0.2.0-alpha.891
+
+No changes in this release.
+
+## 0.2.0-alpha.890
+
+No changes in this release.
+
+## 0.2.0-alpha.889
+
+No changes in this release.
+
+## 0.2.0-alpha.888
+
+No changes in this release.
+
+## 0.2.0-alpha.887
+
+No changes in this release.
+
+## 0.2.0-alpha.886
+
+No changes in this release.
+
+## 0.2.0-alpha.885
+
+No changes in this release.
+
+## 0.2.0-alpha.884
+
+No changes in this release.
+
+## 0.2.0-alpha.883
+
+No changes in this release.
+
+## 0.2.0-alpha.882
+
+No changes in this release.
+
+## 0.2.0-alpha.881
+
+No changes in this release.
+
+## 0.2.0-alpha.880
+
+No changes in this release.
+
+## 0.2.0-alpha.879
+
+No changes in this release.
+
+## 0.2.0-alpha.878
+
+No changes in this release.
+
+## 0.2.0-alpha.877
+
+No changes in this release.
+
+## 0.2.0-alpha.876
+
+No changes in this release.
+
+## 0.2.0-alpha.875
+
+No changes in this release.
+
+## 0.2.0-alpha.874
+
+No changes in this release.
+
+## 0.2.0-alpha.873
+
+No changes in this release.
+
+## 0.2.0-alpha.872
+
+No changes in this release.
+
+## 0.2.0-alpha.871
+
+No changes in this release.
+
+## 0.2.0-alpha.870
+
+No changes in this release.
+
+## 0.2.0-alpha.869
+
+No changes in this release.
+
+## 0.2.0-alpha.868
+
+No changes in this release.
+
+## 0.2.0-alpha.867
+
+No changes in this release.
+
+## 0.2.0-alpha.866
+
+No changes in this release.
+
+## 0.2.0-alpha.865
+
+No changes in this release.
+
+## 0.2.0-alpha.864
+
+No changes in this release.
+
+## 0.2.0-alpha.863
+
+No changes in this release.
+
+## 0.2.0-alpha.862
+
+No changes in this release.
+
+## 0.2.0-alpha.861
+
+No changes in this release.
+
+## 0.2.0-alpha.860
+
+No changes in this release.
+
+## 0.2.0-alpha.859
+
+No changes in this release.
+
+## 0.2.0-alpha.858
+
+No changes in this release.
+
+## 0.2.0-alpha.857
+
+No changes in this release.
+
+## 0.2.0-alpha.856
+
+No changes in this release.
+
+## 0.2.0-alpha.855
+
+No changes in this release.
+
+## 0.2.0-alpha.854
+
+No changes in this release.
+
+## 0.2.0-alpha.853
+
+No changes in this release.
+
+## 0.2.0-alpha.852
+
+No changes in this release.
+
+## 0.2.0-alpha.851
+
+No changes in this release.
+
+## 0.2.0-alpha.850
+
+No changes in this release.
+
+## 0.2.0-alpha.849
+
+No changes in this release.
+
+## 0.2.0-alpha.848
+
+No changes in this release.
+
+## 0.2.0-alpha.847
+
+No changes in this release.
+
+## 0.2.0-alpha.846
+
+No changes in this release.
+
+## 0.2.0-alpha.845
+
+No changes in this release.
+
+## 0.2.0-alpha.844
+
+No changes in this release.
+
+## 0.2.0-alpha.843
+
+No changes in this release.
+
+## 0.2.0-alpha.842
+
+### Minor Changes
+
+- [#1161](https://github.com/rizom-ai/brains/pull/1161) [`9537af7`](https://github.com/rizom-ai/brains/commit/9537af7ec22a3dc90cb4d302982788bc9c625192) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `system_convert-links` writes a brain's links to entries in the one form, `[[type/id|words]]`. A short `[[id]]` gains its type, and a link without words gains the entry's title. The first call reports every change and every link it cannot place (no such entry, or an id several types share) and writes nothing. Only the confirmed call rewrites, and each entry only if it is unchanged since it was read. Admin only: an admin asks for it in chat, and its report comes as the confirmation.
+
+## 0.2.0-alpha.841
+
+No changes in this release.
+
+## 0.2.0-alpha.840
+
+No changes in this release.
+
+## 0.2.0-alpha.839
+
+No changes in this release.
+
+## 0.2.0-alpha.838
+
+No changes in this release.
+
+## 0.2.0-alpha.837
+
+No changes in this release.
+
+## 0.2.0-alpha.836
+
+No changes in this release.
+
+## 0.2.0-alpha.835
+
+No changes in this release.
+
+## 0.2.0-alpha.834
+
+No changes in this release.
+
+## 0.2.0-alpha.833
+
+No changes in this release.
+
+## 0.2.0-alpha.832
+
+No changes in this release.
+
+## 0.2.0-alpha.831
+
+No changes in this release.
+
+## 0.2.0-alpha.830
+
+No changes in this release.
+
+## 0.2.0-alpha.829
+
+No changes in this release.
+
+## 0.2.0-alpha.828
+
+No changes in this release.
+
+## 0.2.0-alpha.827
+
+No changes in this release.
+
+## 0.2.0-alpha.826
+
+No changes in this release.
+
+## 0.2.0-alpha.825
+
+No changes in this release.
+
+## 0.2.0-alpha.824
+
+No changes in this release.
+
+## 0.2.0-alpha.823
+
+No changes in this release.
+
+## 0.2.0-alpha.822
+
+No changes in this release.
+
+## 0.2.0-alpha.821
+
+No changes in this release.
+
+## 0.2.0-alpha.820
+
+No changes in this release.
+
+## 0.2.0-alpha.819
+
+No changes in this release.
+
+## 0.2.0-alpha.818
+
+No changes in this release.
+
+## 0.2.0-alpha.817
+
+No changes in this release.
+
+## 0.2.0-alpha.816
+
+No changes in this release.
+
+## 0.2.0-alpha.815
+
+No changes in this release.
+
+## 0.2.0-alpha.814
+
+No changes in this release.
+
+## 0.2.0-alpha.813
+
+No changes in this release.
+
+## 0.2.0-alpha.812
+
+No changes in this release.
+
+## 0.2.0-alpha.811
+
+No changes in this release.
+
+## 0.2.0-alpha.810
+
+No changes in this release.
+
+## 0.2.0-alpha.809
+
+No changes in this release.
+
+## 0.2.0-alpha.808
+
+No changes in this release.
+
+## 0.2.0-alpha.807
+
+No changes in this release.
+
+## 0.2.0-alpha.806
+
+No changes in this release.
+
+## 0.2.0-alpha.805
+
+No changes in this release.
+
+## 0.2.0-alpha.804
+
+No changes in this release.
+
+## 0.2.0-alpha.803
+
+No changes in this release.
+
+## 0.2.0-alpha.802
+
+No changes in this release.
+
+## 0.2.0-alpha.801
+
+No changes in this release.
+
+## 0.2.0-alpha.800
+
+No changes in this release.
+
+## 0.2.0-alpha.799
+
+No changes in this release.
+
+## 0.2.0-alpha.798
+
+No changes in this release.
+
+## 0.2.0-alpha.797
+
+No changes in this release.
+
+## 0.2.0-alpha.796
+
+No changes in this release.
+
+## 0.2.0-alpha.795
+
+No changes in this release.
+
+## 0.2.0-alpha.794
+
+No changes in this release.
+
+## 0.2.0-alpha.793
+
+No changes in this release.
+
+## 0.2.0-alpha.792
+
+No changes in this release.
+
+## 0.2.0-alpha.791
+
+No changes in this release.
+
+## 0.2.0-alpha.790
+
+No changes in this release.
+
+## 0.2.0-alpha.789
+
+No changes in this release.
+
+## 0.2.0-alpha.788
+
+No changes in this release.
+
+## 0.2.0-alpha.787
+
+No changes in this release.
+
+## 0.2.0-alpha.786
+
+No changes in this release.
+
+## 0.2.0-alpha.785
+
+No changes in this release.
+
+## 0.2.0-alpha.784
+
+No changes in this release.
+
+## 0.2.0-alpha.783
+
+No changes in this release.
+
+## 0.2.0-alpha.782
+
+No changes in this release.
+
+## 0.2.0-alpha.781
+
+No changes in this release.
+
+## 0.2.0-alpha.780
+
+No changes in this release.
+
+## 0.2.0-alpha.779
+
+No changes in this release.
+
+## 0.2.0-alpha.778
+
+No changes in this release.
+
+## 0.2.0-alpha.777
+
+No changes in this release.
+
+## 0.2.0-alpha.776
+
+No changes in this release.
+
+## 0.2.0-alpha.775
+
+No changes in this release.
+
+## 0.2.0-alpha.774
+
+No changes in this release.
+
+## 0.2.0-alpha.773
+
+No changes in this release.
+
+## 0.2.0-alpha.772
+
+No changes in this release.
+
+## 0.2.0-alpha.771
+
+No changes in this release.
+
+## 0.2.0-alpha.770
+
+No changes in this release.
+
+## 0.2.0-alpha.769
+
+No changes in this release.
+
+## 0.2.0-alpha.768
+
+No changes in this release.
+
+## 0.2.0-alpha.767
+
+No changes in this release.
+
+## 0.2.0-alpha.766
+
+No changes in this release.
+
+## 0.2.0-alpha.765
+
+No changes in this release.
+
+## 0.2.0-alpha.764
+
+No changes in this release.
+
+## 0.2.0-alpha.763
+
+No changes in this release.
+
+## 0.2.0-alpha.762
+
+No changes in this release.
+
+## 0.2.0-alpha.761
+
+No changes in this release.
+
+## 0.2.0-alpha.760
+
+No changes in this release.
+
+## 0.2.0-alpha.759
+
+No changes in this release.
+
+## 0.2.0-alpha.758
+
+No changes in this release.
+
+## 0.2.0-alpha.757
+
+No changes in this release.
+
+## 0.2.0-alpha.756
+
+No changes in this release.
+
+## 0.2.0-alpha.755
+
+No changes in this release.
+
+## 0.2.0-alpha.754
+
+No changes in this release.
+
+## 0.2.0-alpha.753
+
+No changes in this release.
+
+## 0.2.0-alpha.752
+
+No changes in this release.
+
+## 0.2.0-alpha.751
+
+No changes in this release.
+
+## 0.2.0-alpha.750
+
+No changes in this release.
+
+## 0.2.0-alpha.749
+
+No changes in this release.
+
+## 0.2.0-alpha.748
+
+No changes in this release.
+
+## 0.2.0-alpha.747
+
+### Patch Changes
+
+- [#1003](https://github.com/rizom-ai/brains/pull/1003) [`2aaa9d1`](https://github.com/rizom-ai/brains/commit/2aaa9d14fb6facf57d4767663729d8e983428f9a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A file in `brain-data/` edited while its entry also changed in the brain no longer loses silently, and no longer overwrites the newer entry. Directory sync now records the version a file and its entry last agreed on. An edited file over an unchanged entry imports as before; when both changed, the entry stays, the file's text is kept as a conflict in the Inbox, and the file is rewritten with the brain's version. From the Inbox the losing version can be applied over the current one or dismissed, with a diff between the two. A file that was removed while its entry changed deletes nothing and is written back. The new `conflict` entity type is part of the core bundle; it is never public, stays out of search, and cannot be written from Studio, chat or MCP. Directory sync refuses to start in a brain without it.
+
+  A git pull no longer lets the remote overwrite what the brain changed. Changes to different parts of a file merge; where both changed the same lines the brain's version stays and the remote's is kept as a conflict in the Inbox. A file the remote deleted while the brain changed it is kept. A checkout that shares no history with its remote still takes the remote's version.
+
+  A drive save that names no version (rclone, Finder, Explorer) is now based on the version that mount last read or saved. Over a newer version it is kept as a conflict and answered as saved, so the client does not retry it and the newer version is not overwritten; a delete over a newer version is refused with 409. Saves that name their version with `If-Match` still get 412. The drive refuses to start in a brain without the `conflict` type.
+
+  A Studio save over a version that changed since the editor opened it is kept as a conflict in the Inbox before it is refused, so closing the tab no longer loses it. The save and its version check are now one write, and a save that names no version is refused. A save that changes nothing stays a save.
+
+  Background work no longer overwrites an edit made while it was running. Recording a completed or failed publish, setting a stock photo as cover, numbering mail in a thread, refreshing or archiving a discovered agent and merging directory introducers now write only over the version they read, and make their change again on the current version when it moved on. A topic merge synthesized from a version that changed since is dropped and reviewed again on a later run.
+
+  An image file in `brain-data/` or an image saved through the drive never replaces a newer image the brain holds: the file is put back as the brain's image, and the drive refuses the save.
+
+  From the editor's comparison, the person whose save was refused can settle it there: save their kept version over the latest, or take the latest, which removes the conflict from the Inbox. An editor can resolve only a conflict that holds their own save; an admin can resolve any.
+
+## 0.2.0-alpha.746
+
+No changes in this release.
+
+## 0.2.0-alpha.745
+
+No changes in this release.
+
+## 0.2.0-alpha.744
+
+No changes in this release.
+
+## 0.2.0-alpha.743
+
+No changes in this release.
+
+## 0.2.0-alpha.742
+
+No changes in this release.
+
+## 0.2.0-alpha.741
+
+No changes in this release.
+
+## 0.2.0-alpha.740
+
+No changes in this release.
+
+## 0.2.0-alpha.739
+
+No changes in this release.
+
+## 0.2.0-alpha.738
+
+No changes in this release.
+
+## 0.2.0-alpha.737
+
+No changes in this release.
+
+## 0.2.0-alpha.736
+
+No changes in this release.
+
+## 0.2.0-alpha.735
+
+No changes in this release.
+
+## 0.2.0-alpha.734
+
+No changes in this release.
+
+## 0.2.0-alpha.733
+
+No changes in this release.
+
+## 0.2.0-alpha.732
+
+No changes in this release.
+
+## 0.2.0-alpha.731
+
+No changes in this release.
+
+## 0.2.0-alpha.730
+
+No changes in this release.
+
+## 0.2.0-alpha.729
+
+No changes in this release.
+
+## 0.2.0-alpha.728
+
+No changes in this release.
+
+## 0.2.0-alpha.727
+
+No changes in this release.
+
+## 0.2.0-alpha.726
+
+No changes in this release.
+
+## 0.2.0-alpha.725
+
+No changes in this release.
+
+## 0.2.0-alpha.724
+
+No changes in this release.
+
+## 0.2.0-alpha.723
+
+No changes in this release.
+
+## 0.2.0-alpha.722
+
+No changes in this release.
+
+## 0.2.0-alpha.721
+
+No changes in this release.
+
+## 0.2.0-alpha.720
+
+No changes in this release.
+
+## 0.2.0-alpha.719
+
+No changes in this release.
+
+## 0.2.0-alpha.718
+
+No changes in this release.
+
+## 0.2.0-alpha.717
+
+No changes in this release.
+
+## 0.2.0-alpha.716
+
+No changes in this release.
+
+## 0.2.0-alpha.715
+
+No changes in this release.
+
+## 0.2.0-alpha.714
+
+No changes in this release.
+
+## 0.2.0-alpha.713
+
+No changes in this release.
+
+## 0.2.0-alpha.712
+
+No changes in this release.
+
+## 0.2.0-alpha.711
+
+No changes in this release.
+
+## 0.2.0-alpha.710
+
+No changes in this release.
+
+## 0.2.0-alpha.709
+
+No changes in this release.
+
+## 0.2.0-alpha.708
+
+No changes in this release.
+
+## 0.2.0-alpha.707
+
+No changes in this release.
+
+## 0.2.0-alpha.706
+
+No changes in this release.
+
+## 0.2.0-alpha.705
+
+No changes in this release.
+
+## 0.2.0-alpha.704
+
+No changes in this release.
+
+## 0.2.0-alpha.703
+
+No changes in this release.
+
+## 0.2.0-alpha.702
+
+No changes in this release.
+
+## 0.2.0-alpha.701
+
+No changes in this release.
+
+## 0.2.0-alpha.700
+
+No changes in this release.
+
+## 0.2.0-alpha.699
+
+No changes in this release.
+
+## 0.2.0-alpha.698
+
+No changes in this release.
+
+## 0.2.0-alpha.697
+
+No changes in this release.
+
+## 0.2.0-alpha.696
+
+No changes in this release.
+
+## 0.2.0-alpha.695
+
+No changes in this release.
+
+## 0.2.0-alpha.694
+
+No changes in this release.
+
+## 0.2.0-alpha.693
+
+No changes in this release.
+
+## 0.2.0-alpha.692
+
+No changes in this release.
+
+## 0.2.0-alpha.691
+
+No changes in this release.
+
+## 0.2.0-alpha.690
+
+No changes in this release.
+
+## 0.2.0-alpha.689
+
+No changes in this release.
+
+## 0.2.0-alpha.688
+
+No changes in this release.
+
+## 0.2.0-alpha.687
+
+No changes in this release.
+
+## 0.2.0-alpha.686
+
+No changes in this release.
+
+## 0.2.0-alpha.685
+
+No changes in this release.
+
+## 0.2.0-alpha.684
+
+No changes in this release.
+
+## 0.2.0-alpha.683
+
+No changes in this release.
+
+## 0.2.0-alpha.682
+
+No changes in this release.
+
+## 0.2.0-alpha.681
+
+No changes in this release.
+
+## 0.2.0-alpha.680
+
+No changes in this release.
+
+## 0.2.0-alpha.679
+
+No changes in this release.
+
+## 0.2.0-alpha.678
+
+No changes in this release.
+
+## 0.2.0-alpha.677
+
+No changes in this release.
+
+## 0.2.0-alpha.676
+
+No changes in this release.
+
+## 0.2.0-alpha.675
+
+No changes in this release.
+
+## 0.2.0-alpha.674
+
+No changes in this release.
+
+## 0.2.0-alpha.673
+
+No changes in this release.
+
+## 0.2.0-alpha.672
+
+No changes in this release.
+
+## 0.2.0-alpha.671
+
+No changes in this release.
+
+## 0.2.0-alpha.670
+
+No changes in this release.
+
+## 0.2.0-alpha.669
+
+No changes in this release.
+
+## 0.2.0-alpha.668
+
+No changes in this release.
+
+## 0.2.0-alpha.667
+
+No changes in this release.
+
+## 0.2.0-alpha.666
+
+No changes in this release.
+
+## 0.2.0-alpha.665
+
+No changes in this release.
+
+## 0.2.0-alpha.664
+
+No changes in this release.
+
+## 0.2.0-alpha.663
+
+No changes in this release.
+
+## 0.2.0-alpha.662
+
+No changes in this release.
+
+## 0.2.0-alpha.661
+
+No changes in this release.
+
+## 0.2.0-alpha.660
+
+No changes in this release.
+
+## 0.2.0-alpha.659
+
+No changes in this release.
+
+## 0.2.0-alpha.658
+
+No changes in this release.
+
+## 0.2.0-alpha.657
+
+No changes in this release.
+
+## 0.2.0-alpha.656
+
+No changes in this release.
+
+## 0.2.0-alpha.655
+
+No changes in this release.
+
+## 0.2.0-alpha.654
+
+No changes in this release.
+
+## 0.2.0-alpha.653
+
+No changes in this release.
+
+## 0.2.0-alpha.652
+
+No changes in this release.
+
+## 0.2.0-alpha.651
+
+No changes in this release.
+
+## 0.2.0-alpha.650
+
+No changes in this release.
+
+## 0.2.0-alpha.649
+
+No changes in this release.
+
+## 0.2.0-alpha.648
+
+No changes in this release.
+
+## 0.2.0-alpha.647
+
+No changes in this release.
+
+## 0.2.0-alpha.646
+
+No changes in this release.
+
+## 0.2.0-alpha.645
+
+No changes in this release.
+
+## 0.2.0-alpha.644
+
+### Patch Changes
+
+- [#840](https://github.com/rizom-ai/brains/pull/840) [`7963f25`](https://github.com/rizom-ai/brains/commit/7963f256c4c11009fd333643bffc805a0e9119d8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A service writes its own account settings for an account the runtime vouches for. The `tools` and `routes` slots of a service that declares `accountSettings` are given `accountSettings`: `save(values)` writes the current caller's own account, `claim()` returns a single-use state naming the caller's account and, through a browser session, that session's account, and `redeem(state, produce)` consumes a claim before `produce` runs and writes what it returns, from a session of the same account when the claim was made in one. A refused value is named by its field alone. The consent-state lifetime main's LinkedIn import uses, ten minutes and twenty waiting, is now `CONSENT_STATE_LIFETIME` in `@brains/utils/single-use-store`, which the import and the runtime share.
+
+- [#840](https://github.com/rizom-ai/brains/pull/840) [`4a8d3c7`](https://github.com/rizom-ai/brains/commit/4a8d3c708b793f738f7fb95d29b7d9254ccacee6) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A literal returned inline from a `defineTool` `execute` keeps its literal type, with or without parameters, so an enum value in the output no longer needs a cast. A tool's `confirmation` may be a function of its parsed input. A service tool's failure reaches its caller in its public form, `{ success: false, code, error }`: an `SdkError`'s code and `publicMessage`, or else the code's standard message, never the message a failure was thrown with, which stays in the brain's debug log. Refused input is `invalid_input`, and its message names each offending path and why, as main's class tools always have, cut between whole issues to the 1024-character public bound; another error from `execute` is `handler_failed`, an answer outside the output schema is `invalid_response`, and a call whose caller has gone is `cancelled`. Content-generation limits keep their message as `invalid_input`.
+
+## 0.2.0-alpha.643
+
+No changes in this release.
+
+## 0.2.0-alpha.642
+
+No changes in this release.
+
+## 0.2.0-alpha.641
+
+No changes in this release.
+
+## 0.2.0-alpha.640
+
+No changes in this release.
+
+## 0.2.0-alpha.639
+
+No changes in this release.
+
+## 0.2.0-alpha.638
+
+No changes in this release.
+
+## 0.2.0-alpha.637
+
+No changes in this release.
+
+## 0.2.0-alpha.636
+
+No changes in this release.
+
+## 0.2.0-alpha.635
+
+No changes in this release.
+
+## 0.2.0-alpha.634
+
+No changes in this release.
+
+## 0.2.0-alpha.633
+
+### Patch Changes
+
+- [#828](https://github.com/rizom-ai/brains/pull/828) [`a449334`](https://github.com/rizom-ai/brains/commit/a449334d9d2fd31f95a161444008e3ab5b959891) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A new opt-in `oauth-broker` plugin lets brains connect LinkedIn without their own LinkedIn app. One central brain holds the shared app and its single callback; each instance brain configures `plugins.linkedin-import.broker` (`url`, `instanceId`, `secret`, `returnUri` ending at `/linkedin/oauth/broker/return`) in place of `oauth`. Connecting starts at the broker, LinkedIn returns to the broker, and the broker sends the owner back with a two-minute, single-use grant that only that instance can redeem for the token. Each instance may start ten connections per ten minutes.
+
+## 0.2.0-alpha.632
+
+No changes in this release.
+
+## 0.2.0-alpha.631
+
+No changes in this release.
+
+## 0.2.0-alpha.630
+
+No changes in this release.
+
+## 0.2.0-alpha.629
+
+No changes in this release.
+
+## 0.2.0-alpha.628
+
+No changes in this release.
+
+## 0.2.0-alpha.627
+
+No changes in this release.
+
+## 0.2.0-alpha.626
+
+No changes in this release.
+
+## 0.2.0-alpha.625
+
+No changes in this release.
+
+## 0.2.0-alpha.624
+
+No changes in this release.
+
+## 0.2.0-alpha.623
+
+No changes in this release.
+
+## 0.2.0-alpha.622
+
+No changes in this release.
+
+## 0.2.0-alpha.621
+
+No changes in this release.
+
+## 0.2.0-alpha.620
+
+No changes in this release.
+
+## 0.2.0-alpha.619
+
+No changes in this release.
+
+## 0.2.0-alpha.618
+
+No changes in this release.
+
+## 0.2.0-alpha.617
+
+No changes in this release.
+
+## 0.2.0-alpha.616
+
+No changes in this release.
+
+## 0.2.0-alpha.615
+
+No changes in this release.
+
+## 0.2.0-alpha.614
+
+No changes in this release.
+
+## 0.2.0-alpha.613
+
+No changes in this release.
+
+## 0.2.0-alpha.612
+
+No changes in this release.
+
+## 0.2.0-alpha.611
+
+No changes in this release.
+
+## 0.2.0-alpha.610
+
+No changes in this release.
+
+## 0.2.0-alpha.609
+
+No changes in this release.
+
+## 0.2.0-alpha.608
+
+No changes in this release.
+
+## 0.2.0-alpha.607
+
+No changes in this release.
+
+## 0.2.0-alpha.606
+
+No changes in this release.
+
+## 0.2.0-alpha.605
+
+No changes in this release.
+
+## 0.2.0-alpha.604
+
+No changes in this release.
+
+## 0.2.0-alpha.603
+
+No changes in this release.
+
+## 0.2.0-alpha.602
+
+No changes in this release.
+
+## 0.2.0-alpha.601
+
+No changes in this release.
+
+## 0.2.0-alpha.600
+
+No changes in this release.
+
+## 0.2.0-alpha.599
+
+No changes in this release.
+
+## 0.2.0-alpha.598
+
+No changes in this release.
+
+## 0.2.0-alpha.597
+
+No changes in this release.
+
+## 0.2.0-alpha.596
+
+No changes in this release.
+
+## 0.2.0-alpha.595
+
+No changes in this release.
+
+## 0.2.0-alpha.594
+
+No changes in this release.
+
+## 0.2.0-alpha.593
+
+No changes in this release.
+
+## 0.2.0-alpha.592
+
+No changes in this release.
+
+## 0.2.0-alpha.591
+
+No changes in this release.
+
+## 0.2.0-alpha.590
+
+No changes in this release.
+
+## 0.2.0-alpha.589
+
+No changes in this release.
+
+## 0.2.0-alpha.588
+
+No changes in this release.
+
+## 0.2.0-alpha.587
+
+No changes in this release.
+
+## 0.2.0-alpha.586
+
+No changes in this release.
+
+## 0.2.0-alpha.585
+
+No changes in this release.
+
+## 0.2.0-alpha.584
+
+No changes in this release.
+
+## 0.2.0-alpha.583
+
+No changes in this release.
+
+## 0.2.0-alpha.582
+
+No changes in this release.
+
+## 0.2.0-alpha.581
+
+No changes in this release.
+
+## 0.2.0-alpha.580
+
+No changes in this release.
+
+## 0.2.0-alpha.579
+
+No changes in this release.
+
+## 0.2.0-alpha.578
+
+No changes in this release.
+
+## 0.2.0-alpha.577
+
+No changes in this release.
+
+## 0.2.0-alpha.576
+
+No changes in this release.
+
+## 0.2.0-alpha.575
+
+No changes in this release.
+
+## 0.2.0-alpha.574
+
+No changes in this release.
+
+## 0.2.0-alpha.573
+
+No changes in this release.
+
+## 0.2.0-alpha.572
+
+No changes in this release.
+
+## 0.2.0-alpha.571
+
+No changes in this release.
+
+## 0.2.0-alpha.570
+
+No changes in this release.
+
+## 0.2.0-alpha.569
+
+No changes in this release.
+
 ## 0.2.0-alpha.568
 
 No changes in this release.

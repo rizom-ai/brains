@@ -1,14 +1,15 @@
+import { toSdkError } from "@brains/contracts";
 import { describe, expect, it } from "bun:test";
 import {
   baseEntitySchema,
   createMockShell,
   createServicePluginContext,
+  recordStudioWorkspaces,
 } from "@brains/plugins/test";
 import {
   BaseEntityAdapter,
   type BaseEntity,
   type StudioWorkspaceActor,
-  type StudioWorkspaceRegistration,
 } from "@brains/plugins";
 import { z } from "@brains/utils/zod";
 import { ProviderRegistry } from "../src/provider-registry";
@@ -17,6 +18,20 @@ import { RetryTracker } from "../src/retry-tracker";
 import { PublicationQueueService } from "../src/publication-queue-service";
 import { PublishExecutor } from "../src/publish-executor";
 import { registerStudioWorkspace } from "../src/lib/studio-workspace";
+import { pipelineRuntime } from "./pipeline-runtime";
+
+async function expectStaleReview(
+  result: Promise<unknown> | undefined,
+): Promise<void> {
+  const refusal = await result?.catch((error: unknown) =>
+    toSdkError(error).toJSON(),
+  );
+  expect(refusal).toEqual({
+    code: "conflict",
+    message:
+      "This entry changed elsewhere. Reopen it and review the latest version before publishing.",
+  });
+}
 
 const fixtureFrontmatterSchema = z.object({});
 
@@ -62,11 +77,9 @@ const preparedConfirmationSchema = z.object({
 const successResultSchema = z.object({ success: z.literal(true) });
 
 describe("content-pipeline Studio workspace registration", () => {
-  it("shows one rest notice without an empty queue tab", async () => {
-    const context = createServicePluginContext(
-      createMockShell(),
-      "content-pipeline",
-    );
+  it("shows the board's four columns, each saying it is empty, at rest", async () => {
+    const shell = createMockShell();
+    const context = createServicePluginContext(shell, "content-pipeline");
     context.entities.register(
       "social-post",
       baseEntitySchema,
@@ -78,56 +91,143 @@ describe("content-pipeline Studio workspace registration", () => {
       publish: async () => ({ id: "remote" }),
     });
     const queue = QueueManager.createFresh();
-    let registration: StudioWorkspaceRegistration | undefined;
-    context.messaging.subscribe<
-      StudioWorkspaceRegistration,
-      { workspaceUrl: string }
-    >("studio:register-workspace", async (message) => {
-      registration = message.payload;
-      return {
-        success: true,
-        data: { workspaceUrl: "/studio/workspaces/publishing" },
-      };
+    const studio = recordStudioWorkspaces(shell, {
+      host: () => "/studio/workspaces/publishing",
     });
-    await registerStudioWorkspace(context, {
-      providerRegistry: providers,
-      queueManager: queue,
-      publicationQueueService: new PublicationQueueService(context, queue),
-      retryTracker: RetryTracker.createFresh(),
-      publishExecutor: new PublishExecutor({
-        context,
+    await registerStudioWorkspace(
+      (await pipelineRuntime(shell)).studio,
+      context,
+      {
         providerRegistry: providers,
-      }),
-    });
+        queueManager: queue,
+        publicationQueueService: new PublicationQueueService(context, queue),
+        retryTracker: RetryTracker.createFresh(),
+        publishExecutor: new PublishExecutor({
+          context,
+          providerRegistry: providers,
+        }),
+      },
+    );
+    const registration = studio.registered.at(-1);
     if (!registration) throw Error("Workspace was not registered");
     const result = JSON.stringify(await registration.dataProvider(adminActor));
-    expect(result).toContain('"id":"publishing-at-rest"');
-    expect(result).not.toContain('"id":"publishing-queue"');
+    expect(result).toContain('"id":"publishing-board"');
+    for (const empty of [
+      "No drafts.",
+      "Nothing is queued.",
+      "Nothing published yet.",
+      "Nothing failed.",
+    ])
+      expect(result).toContain(empty);
     expect(result).toContain(
       '"status":{"label":"0 published","tone":"neutral"}',
     );
     expect(result).not.toContain('"id":"publishing-summary"');
   });
-  it("is a no-op when the Studio is absent", async () => {
-    const context = createServicePluginContext(
-      createMockShell(),
-      "content-pipeline",
+  it("keeps a draft on Drafts until it has what its type needs", async () => {
+    const shell = createMockShell();
+    const context = createServicePluginContext(shell, "content-pipeline");
+    context.entities.register(
+      "social-post",
+      baseEntitySchema,
+      new FixtureAdapter(),
+      {
+        publish: {
+          publishStatuses: ["queued", "published"],
+          requiredFields: ["excerpt"],
+        },
+      },
     );
+    await context.entityService.createEntity({
+      entity: {
+        id: "unready",
+        entityType: "social-post",
+        content: "Unready",
+        visibility: "public",
+        metadata: { status: "draft", title: "Unready" },
+      },
+    });
+    const providers = ProviderRegistry.createFresh();
+    providers.register("social-post", {
+      name: "linkedin",
+      publish: async () => ({ id: "remote" }),
+    });
+    const queue = QueueManager.createFresh();
+    const studio = recordStudioWorkspaces(shell, {
+      host: () => "/studio/workspaces/publishing",
+    });
+    await registerStudioWorkspace(
+      (await pipelineRuntime(shell)).studio,
+      context,
+      {
+        providerRegistry: providers,
+        queueManager: queue,
+        publicationQueueService: new PublicationQueueService(context, queue),
+        retryTracker: RetryTracker.createFresh(),
+        publishExecutor: new PublishExecutor({
+          context,
+          providerRegistry: providers,
+        }),
+      },
+    );
+    const registration = studio.registered.at(-1);
+    if (!registration) throw Error("Workspace was not registered");
+    const workspace = await registration.dataProvider(adminActor);
+    expect(JSON.stringify(workspace)).not.toContain('"actionId":"queue"');
+    expect(JSON.stringify(workspace)).not.toContain('"actionId":"schedule"');
+    expect(workspace).toMatchObject({
+      view: {
+        blocks: [
+          {
+            id: "publishing-board",
+            cells: [
+              {
+                id: "drafts",
+                items: [
+                  {
+                    title: "Unready",
+                    description: "Needs excerpt",
+                  },
+                ],
+              },
+              { id: "queued" },
+              { id: "scheduled" },
+              { id: "published" },
+              { id: "failed" },
+            ],
+          },
+          { id: "publishing-calendar-card" },
+        ],
+      },
+    });
+  });
+
+  it("registers the workspace for the agent, with no Studio link, when the Studio is absent", async () => {
+    const shell = createMockShell();
+    const context = createServicePluginContext(shell, "content-pipeline");
+    const { registered } = recordStudioWorkspaces(shell, { host: false });
 
     const queueManager = QueueManager.createFresh();
     const providerRegistry = ProviderRegistry.createFresh();
-    const href = await registerStudioWorkspace(context, {
-      providerRegistry,
-      queueManager,
-      publicationQueueService: new PublicationQueueService(
-        context,
+    const href = await registerStudioWorkspace(
+      (await pipelineRuntime(shell)).studio,
+      context,
+      {
+        providerRegistry,
         queueManager,
-      ),
-      retryTracker: RetryTracker.createFresh(),
-      publishExecutor: new PublishExecutor({ context, providerRegistry }),
-    });
+        publicationQueueService: new PublicationQueueService(
+          context,
+          queueManager,
+        ),
+        retryTracker: RetryTracker.createFresh(),
+        publishExecutor: new PublishExecutor({ context, providerRegistry }),
+      },
+    );
 
     expect(href).toBeUndefined();
+    expect(registered.map(({ id }) => id)).toEqual([
+      "content-pipeline:publishing",
+    ]);
   });
 
   it("registers the declarative Publishing workspace backed by the canonical snapshot", async () => {
@@ -168,28 +268,25 @@ describe("content-pipeline Studio workspace registration", () => {
         },
       },
     });
-    let registration: StudioWorkspaceRegistration | undefined;
-    context.messaging.subscribe<
-      StudioWorkspaceRegistration,
-      { workspaceUrl: string }
-    >("studio:register-workspace", async (message) => {
-      registration = message.payload;
-      return {
-        success: true,
-        data: { workspaceUrl: "/studio/workspaces/publishing" },
-      };
+    const studio = recordStudioWorkspaces(shell, {
+      host: () => "/studio/workspaces/publishing",
     });
 
-    const href = await registerStudioWorkspace(context, {
-      providerRegistry: providers,
-      queueManager: queue,
-      publicationQueueService: new PublicationQueueService(context, queue),
-      retryTracker: RetryTracker.createFresh(),
-      publishExecutor: new PublishExecutor({
-        context,
+    const href = await registerStudioWorkspace(
+      (await pipelineRuntime(shell)).studio,
+      context,
+      {
         providerRegistry: providers,
-      }),
-    });
+        queueManager: queue,
+        publicationQueueService: new PublicationQueueService(context, queue),
+        retryTracker: RetryTracker.createFresh(),
+        publishExecutor: new PublishExecutor({
+          context,
+          providerRegistry: providers,
+        }),
+      },
+    );
+    const registration = studio.registered.at(-1);
 
     expect(href).toBe("/studio/workspaces/publishing");
     expect(registration).toMatchObject({
@@ -200,8 +297,20 @@ describe("content-pipeline Studio workspace registration", () => {
       priority: 40,
     });
     if (!registration) throw new Error("Workspace was not registered");
-    // Studio's editor sends publication actions for these types here.
-    expect(registration.publishesEntityTypes).toBe(true);
+    // Studio draws these types' way out from the lifecycle declared here.
+    expect(
+      registration.lifecycle?.steps.map((step) => [
+        step.action,
+        step.to,
+        step.confirms ?? false,
+      ]),
+    ).toEqual([
+      ["queue", "queued", false],
+      ["remove", "draft", false],
+      ["retry", "queued", false],
+      // Publishing asks first, as its action does.
+      ["publish", "published", true],
+    ]);
     // Entity types resolve against the caller so descriptors never disclose
     // types the actor cannot act on.
     expect(
@@ -218,23 +327,25 @@ describe("content-pipeline Studio workspace registration", () => {
     expect(JSON.stringify(workspace)).toContain('"entityType":"social-post"');
     expect(workspace).toMatchObject({
       view: {
-        status: { label: "0 published", tone: "neutral" },
+        status: { label: "1 failed · 0 published", tone: "error" },
         blocks: [
           {
-            id: "publishing-attention",
-            presentation: "disclosure",
-            disclosureLabel: "Review failure",
-            tone: "warn",
-            metadata: ["Failed post · Retries: 0"],
-            blocks: [
+            type: "matrix",
+            id: "publishing-board",
+            cells: [
               {
+                id: "failed",
+                tone: "error",
                 items: [
                   {
+                    title: "Failed post",
                     description:
                       "Provider refused delivery.\nRequest: delivery-123",
+                    metadata: ["Social post", "Retries: 0"],
                     actions: [
                       {
                         actionId: "retry",
+                        dropTarget: "queued",
                         input: {
                           entityType: "social-post",
                           entityId: "failed-post",
@@ -244,32 +355,32 @@ describe("content-pipeline Studio workspace registration", () => {
                   },
                 ],
               },
-            ],
-          },
-          {
-            type: "tabs",
-            tabs: [
+              { id: "drafts", items: [] },
               {
                 id: "queued",
-                blocks: [
+                items: [
                   {
-                    items: [
+                    title: "Queued post",
+                    metadata: ["Social post", "linkedin", "Position 1"],
+                    actionsLabel: "Queue options",
+                    actions: [
+                      { label: "Move up", disabled: true },
+                      { label: "Move down", disabled: true },
+                      { actionId: "schedule", label: "Schedule…" },
                       {
-                        description: "linkedin",
-                        actionsLabel: "Queue options",
-                        metadata: ["Position 1", "Next dispatch"],
-                        actions: [
-                          { label: "Move up", disabled: true },
-                          { label: "Move down", disabled: true },
-                          { actionId: "remove" },
-                        ],
+                        actionId: "remove",
+                        label: "Back to drafts",
+                        dropTarget: "drafts",
                       },
                     ],
                   },
                 ],
               },
+              { id: "scheduled", items: [] },
+              { id: "published", items: [] },
             ],
           },
+          { id: "publishing-calendar-card" },
         ],
       },
     });
@@ -284,6 +395,7 @@ describe("content-pipeline Studio workspace registration", () => {
       new FixtureAdapter(),
     );
     const fixtureEntities: Array<readonly [string, "draft" | "failed"]> = [
+      ["timed", "draft"],
       ["first", "draft"],
       ["second", "draft"],
       ["failed", "failed"],
@@ -308,31 +420,59 @@ describe("content-pipeline Studio workspace registration", () => {
     });
     const queue = QueueManager.createFresh();
     const queueService = new PublicationQueueService(context, queue);
-    let registration: StudioWorkspaceRegistration | undefined;
-    context.messaging.subscribe<
-      StudioWorkspaceRegistration,
-      { workspaceUrl: string }
-    >("studio:register-workspace", async (message) => {
-      registration = message.payload;
-      return {
-        success: true,
-        data: { workspaceUrl: "/studio/workspaces/publishing" },
-      };
+    const studio = recordStudioWorkspaces(shell, {
+      host: () => "/studio/workspaces/publishing",
     });
-    await registerStudioWorkspace(context, {
-      providerRegistry: providers,
-      queueManager: queue,
-      publicationQueueService: queueService,
-      retryTracker: RetryTracker.createFresh(),
-      publishExecutor: new PublishExecutor({
-        context,
+    await registerStudioWorkspace(
+      (await pipelineRuntime(shell)).studio,
+      context,
+      {
         providerRegistry: providers,
-      }),
-    });
+        queueManager: queue,
+        publicationQueueService: queueService,
+        retryTracker: RetryTracker.createFresh(),
+        publishExecutor: new PublishExecutor({
+          context,
+          providerRegistry: providers,
+        }),
+      },
+    );
+    const registration = studio.registered.at(-1);
     const act = registration?.actionHandler;
     expect(act).toBeFunction();
     const actor = adminActor;
 
+    for (const [actionId, entityId] of [
+      ["queue", "first"],
+      ["retry", "failed"],
+    ] as const) {
+      await expectStaleReview(
+        act?.(
+          {
+            actionId,
+            input: {
+              entityType: "social-post",
+              entityId,
+              expectedContentHash: "old",
+            },
+          },
+          actor,
+        ),
+      );
+    }
+    expect(await queue.list("social-post")).toEqual([]);
+
+    await act?.(
+      {
+        actionId: "schedule",
+        input: {
+          entityType: "social-post",
+          entityId: "timed",
+          at: "2999-01-01T09:00:00.000Z",
+        },
+      },
+      actor,
+    );
     await act?.(
       {
         actionId: "queue",
@@ -360,7 +500,17 @@ describe("content-pipeline Studio workspace registration", () => {
     );
     expect(
       (await queue.list("social-post")).map((item) => item.entityId),
-    ).toEqual(["second", "first"]);
+    ).toEqual(["timed", "second", "first"]);
+    const mixed = JSON.stringify(await registration?.dataProvider(actor));
+    expect(mixed).toContain("Position 1");
+    expect(mixed).not.toContain("Position 3");
+    await act?.(
+      {
+        actionId: "remove",
+        input: { entityType: "social-post", entityId: "timed" },
+      },
+      actor,
+    );
 
     await act?.(
       {
@@ -396,7 +546,9 @@ describe("content-pipeline Studio workspace registration", () => {
     if (!(invalidTransitionError instanceof Error)) {
       throw new Error("Expected invalid transition to fail");
     }
-    expect(invalidTransitionError.message).toContain('action "queue" failed');
+    expect(invalidTransitionError.message).toContain(
+      'lifecycle step "queue" was requested from state "failed"',
+    );
 
     await act?.(
       {
@@ -492,27 +644,24 @@ describe("content-pipeline Studio workspace registration", () => {
     const queue = QueueManager.createFresh();
     await queue.add("social-post", "restricted-queued");
     await queue.add("social-post", "shared-queued");
-    let registration: StudioWorkspaceRegistration | undefined;
-    context.messaging.subscribe<
-      StudioWorkspaceRegistration,
-      { workspaceUrl: string }
-    >("studio:register-workspace", async (message) => {
-      registration = message.payload;
-      return {
-        success: true,
-        data: { workspaceUrl: "/studio/workspaces/publishing" },
-      };
+    const studio = recordStudioWorkspaces(shell, {
+      host: () => "/studio/workspaces/publishing",
     });
-    await registerStudioWorkspace(context, {
-      providerRegistry: providers,
-      queueManager: queue,
-      publicationQueueService: new PublicationQueueService(context, queue),
-      retryTracker: RetryTracker.createFresh(),
-      publishExecutor: new PublishExecutor({
-        context,
+    await registerStudioWorkspace(
+      (await pipelineRuntime(shell)).studio,
+      context,
+      {
         providerRegistry: providers,
-      }),
-    });
+        queueManager: queue,
+        publicationQueueService: new PublicationQueueService(context, queue),
+        retryTracker: RetryTracker.createFresh(),
+        publishExecutor: new PublishExecutor({
+          context,
+          providerRegistry: providers,
+        }),
+      },
+    );
+    const registration = studio.registered.at(-1);
     if (!registration?.actionHandler) {
       throw new Error("Workspace was not registered");
     }
@@ -527,6 +676,34 @@ describe("content-pipeline Studio workspace registration", () => {
     const trustedSerialized = JSON.stringify(trustedWorkspace);
     expect(trustedSerialized).toContain("shared-queued");
     expect(trustedSerialized).not.toContain("restricted-queued");
+    expect(trustedSerialized).toContain(
+      "Shared. Only public entries can be published.",
+    );
+    expect(trustedSerialized).not.toContain("Schedule or queue");
+    for (const actionId of ["queue", "schedule"]) {
+      const failure = await registration
+        .actionHandler(
+          {
+            actionId,
+            input: {
+              entityType: "social-post",
+              entityId: "shared-draft",
+              ...(actionId === "schedule"
+                ? { at: "2999-01-01T09:00:00.000Z" }
+                : {}),
+            },
+          },
+          adminActor,
+        )
+        .then(
+          () => null,
+          (error: unknown) => toSdkError(error).toJSON(),
+        );
+      expect(failure).toMatchObject({
+        code: "conflict",
+        message: expect.stringContaining("Review visibility"),
+      });
+    }
     expect(
       await registration.actionHandler(
         {
@@ -545,7 +722,7 @@ describe("content-pipeline Studio workspace registration", () => {
     expect(
       (await queue.list("social-post")).map((entry) => entry.entityId),
     ).toEqual(["restricted-queued", "shared-queued"]);
-    expect(
+    await expect(
       registration.actionHandler(
         {
           actionId: "queue",
@@ -588,27 +765,24 @@ describe("content-pipeline Studio workspace registration", () => {
     });
     const queue = QueueManager.createFresh();
     const queueService = new PublicationQueueService(context, queue);
-    let registration: StudioWorkspaceRegistration | undefined;
-    context.messaging.subscribe<
-      StudioWorkspaceRegistration,
-      { workspaceUrl: string }
-    >("studio:register-workspace", async (message) => {
-      registration = message.payload;
-      return {
-        success: true,
-        data: { workspaceUrl: "/studio/workspaces/publishing" },
-      };
+    const studio = recordStudioWorkspaces(shell, {
+      host: () => "/studio/workspaces/publishing",
     });
-    await registerStudioWorkspace(context, {
-      providerRegistry: providers,
-      queueManager: queue,
-      publicationQueueService: queueService,
-      retryTracker: RetryTracker.createFresh(),
-      publishExecutor: new PublishExecutor({
-        context,
+    await registerStudioWorkspace(
+      (await pipelineRuntime(shell)).studio,
+      context,
+      {
         providerRegistry: providers,
-      }),
-    });
+        queueManager: queue,
+        publicationQueueService: queueService,
+        retryTracker: RetryTracker.createFresh(),
+        publishExecutor: new PublishExecutor({
+          context,
+          providerRegistry: providers,
+        }),
+      },
+    );
+    const registration = studio.registered.at(-1);
     const actor = adminActor;
     const publishInput = {
       entityType: "social-post",
@@ -621,6 +795,7 @@ describe("content-pipeline Studio workspace registration", () => {
       ),
     );
     expect(first.summary).toContain("Draft post");
+    expect(first.summary).toContain("publicly via linkedin");
 
     const entity = await context.entityService.getEntity({
       entityType: "social-post",
@@ -630,7 +805,7 @@ describe("content-pipeline Studio workspace registration", () => {
     await context.entityService.updateEntity({
       entity: { ...entity, content: "Changed after confirmation" },
     });
-    expect(
+    await expect(
       registration?.actionHandler?.(
         {
           actionId: "publish",
@@ -642,9 +817,30 @@ describe("content-pipeline Studio workspace registration", () => {
     ).rejects.toThrow("invalid or stale");
     expect(publishCalls).toBe(0);
 
+    // A fresh token must not authorize content that the editor never showed.
+    await expectStaleReview(
+      registration?.actionHandler?.(
+        {
+          actionId: "publish",
+          input: { ...publishInput, expectedContentHash: entity.contentHash },
+          mode: "prepare",
+        },
+        actor,
+      ),
+    );
+    expect(publishCalls).toBe(0);
+    const latest = await context.entityService.getEntity({
+      entityType: "social-post",
+      id: "draft-post",
+    });
+    if (!latest) throw new Error("Expected updated draft");
+    const reviewed = {
+      ...publishInput,
+      expectedContentHash: latest.contentHash,
+    };
     const fresh = preparedConfirmationSchema.parse(
       await registration?.actionHandler?.(
-        { actionId: "publish", input: publishInput, mode: "prepare" },
+        { actionId: "publish", input: reviewed, mode: "prepare" },
         actor,
       ),
     );
@@ -652,7 +848,7 @@ describe("content-pipeline Studio workspace registration", () => {
       await registration?.actionHandler?.(
         {
           actionId: "publish",
-          input: publishInput,
+          input: reviewed,
           confirmationToken: fresh.token,
         },
         actor,
@@ -660,16 +856,19 @@ describe("content-pipeline Studio workspace registration", () => {
     );
     expect(published.success).toBe(true);
     expect(publishCalls).toBe(1);
-    expect(
+    await expect(
       registration?.actionHandler?.(
         {
           actionId: "publish",
           input: publishInput,
+          // Once published, publishing again is not a step its lifecycle offers.
           confirmationToken: fresh.token,
         },
         actor,
       ),
-    ).rejects.toThrow("invalid or stale");
+    ).rejects.toThrow(
+      'lifecycle step "publish" was requested from state "published"',
+    );
     expect(publishCalls).toBe(1);
     expect(
       (
@@ -679,5 +878,154 @@ describe("content-pipeline Studio workspace registration", () => {
         })
       )?.metadata["status"],
     ).toBe("published");
+
+    // Why a publish cannot be prepared reaches the operator by code.
+    const refusal = async (input: object): Promise<unknown> =>
+      Promise.resolve(
+        registration?.actionHandler?.(
+          { actionId: "publish", input, mode: "prepare" },
+          actor,
+        ),
+      ).then(
+        () => {
+          throw new Error("Expected the publish to be refused");
+        },
+        (error: unknown) => toSdkError(error).toJSON(),
+      );
+    expect(await refusal(publishInput)).toEqual({
+      code: "conflict",
+      message: "Publish now isn't possible while it's published",
+    });
+    expect(
+      await refusal({ entityType: "social-post", entityId: "missing-post" }),
+    ).toEqual({
+      code: "not_found",
+      message: "This entry no longer exists",
+    });
+  });
+});
+
+describe("publishing at a chosen time", () => {
+  it("schedules a draft, shows it under Scheduled, and lets it publish in turn again", async () => {
+    const shell = createMockShell();
+    const context = createServicePluginContext(shell, "content-pipeline");
+    context.entities.register(
+      "social-post",
+      baseEntitySchema,
+      new FixtureAdapter(),
+    );
+    await context.entityService.createEntity({
+      entity: {
+        id: "first",
+        entityType: "social-post",
+        content: "first",
+        visibility: "public",
+        metadata: { status: "draft", title: "First post" },
+      },
+    });
+    const providers = ProviderRegistry.createFresh();
+    providers.register("social-post", {
+      name: "linkedin",
+      publish: async () => ({ id: "remote-post" }),
+    });
+    const queue = QueueManager.createFresh();
+    const studio = recordStudioWorkspaces(shell, {
+      host: () => "/studio/workspaces/publishing",
+    });
+    await registerStudioWorkspace(
+      (await pipelineRuntime(shell)).studio,
+      context,
+      {
+        providerRegistry: providers,
+        queueManager: queue,
+        publicationQueueService: new PublicationQueueService(context, queue),
+        retryTracker: RetryTracker.createFresh(),
+        publishExecutor: new PublishExecutor({
+          context,
+          providerRegistry: providers,
+        }),
+      },
+    );
+    const registration = studio.registered.at(-1);
+    const act = registration?.actionHandler;
+    const target = { entityType: "social-post", entityId: "first" };
+
+    const drafts = JSON.stringify(await registration?.dataProvider(adminActor));
+    expect(drafts).toContain('"actionsLabel":"Schedule or queue"');
+    expect(drafts).toContain('"actionId":"schedule"');
+    expect(drafts).toContain('"label":"Queue for next run"');
+    expect(await queue.list("social-post")).toEqual([]);
+
+    // A time already gone is refused, in words the operator reads.
+    const refused = await Promise.resolve(
+      act?.(
+        {
+          actionId: "schedule",
+          input: { ...target, at: "2000-01-01T00:00:00.000Z" },
+        },
+        adminActor,
+      ),
+    ).then(
+      () => null,
+      (error: unknown) => toSdkError(error).toJSON(),
+    );
+    expect(refused).toEqual({
+      code: "invalid_input",
+      message: "Pick a time still to come",
+    });
+
+    await act?.(
+      {
+        actionId: "schedule",
+        input: { ...target, at: "2999-01-01T09:00:00.000Z" },
+      },
+      adminActor,
+    );
+    expect((await queue.list("social-post"))[0]?.publishAt).toBe(
+      "2999-01-01T09:00:00.000Z",
+    );
+    const board = JSON.stringify(await registration?.dataProvider(adminActor));
+    expect(board).toContain('"id":"scheduled","label":"Scheduled"');
+    expect(board).toContain('"2999-01-01T09:00:00.000Z"');
+    expect(board).not.toContain("Publishes 2999");
+    expect(board).toContain('"control":"datetime"');
+
+    // The calendar reads what is scheduled and what went out, in time order.
+    const view = z
+      .object({
+        view: z.object({
+          blocks: z.array(
+            z
+              .object({
+                id: z.string().optional(),
+                blocks: z
+                  .array(
+                    z
+                      .object({
+                        items: z
+                          .array(z.object({ title: z.string() }))
+                          .optional(),
+                      })
+                      .passthrough(),
+                  )
+                  .optional(),
+              })
+              .passthrough(),
+          ),
+        }),
+      })
+      .parse(await registration?.dataProvider(adminActor));
+    const calendar = view.view.blocks.find(
+      (block) => block.id === "publishing-calendar-card",
+    )?.blocks?.[0];
+    expect(calendar?.items?.map((item) => item.title)).toEqual(["First post"]);
+    expect(
+      JSON.stringify(await registration?.dataProvider(adminActor)),
+    ).toContain('"label":"Scheduled","tone":"neutral"');
+
+    await act?.({ actionId: "unschedule", input: target }, adminActor);
+    expect((await queue.list("social-post"))[0]).not.toHaveProperty(
+      "publishAt",
+    );
   });
 });

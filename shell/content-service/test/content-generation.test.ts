@@ -18,18 +18,18 @@ import {
   PermissionService,
   type Template,
 } from "@brains/templates";
-import {
-  GenerationAuthorizer,
-  type GenerationCaller,
-} from "../src/generation-authorization";
+import { GenerationAuthorizer } from "../src/generation-authorization";
+import { CallerAuthorizer, type Caller } from "../src/caller-authority";
 
-const caller: GenerationCaller = {
+const caller: Caller = {
   actor: { kind: "service", serviceId: "books" },
   permissionLevel: "trusted",
 };
 import { describe, expect, mock, spyOn, test } from "bun:test";
 import { z } from "@brains/utils/zod";
+import { trackPeerContent } from "@brains/operation-context";
 import { ContentService } from "../src/content-service";
+import { submitContentGeneration } from "../src/generation-submission";
 import {
   assertGenerationRequestLimits,
   GenerationLimitError,
@@ -70,6 +70,7 @@ function createFixture(): {
   });
   const templateRegistry = InMemoryTemplateRegistry.createFresh(logger);
   const dataSourceRegistry = createMockDataSourceRegistry();
+  const permissions = new PermissionService({ trusted: ["service:books"] });
   const service = new ContentService({
     logger,
     entityService,
@@ -77,8 +78,8 @@ function createFixture(): {
     templateRegistry,
     dataSourceRegistry,
     generationAuthorizer: new GenerationAuthorizer(
-      new PermissionService({ trusted: ["service:books"] }),
-      async () => null,
+      permissions,
+      new CallerAuthorizer(permissions, async () => null),
     ),
   });
   templateRegistry.register("books:chapter", generationTemplate());
@@ -116,6 +117,27 @@ const jobData: ContentGenerationJobData = {
   },
   expectedRevision: null,
 };
+
+describe("submitContentGeneration", () => {
+  test("queues no public text from another brain's words with nobody to ask later", async () => {
+    const { service } = createFixture();
+    const enqueue = mock(async () => "job-1");
+    const submit = (dryRun: boolean): Promise<unknown> =>
+      trackPeerContent(
+        () =>
+          submitContentGeneration(
+            service,
+            { caller, targets: [chapterTarget], options: { dryRun } },
+            { enqueue },
+          ),
+        ["third.example"],
+        "approval",
+      );
+    await expect(submit(false)).rejects.toThrow("third.example");
+    expect(await submit(true)).toMatchObject({ plannedTargets: 1 });
+    expect(enqueue).not.toHaveBeenCalled();
+  });
+});
 
 describe("ContentService.planGeneration", () => {
   test("plans a structured destination, private ID and absent precondition", async () => {
@@ -259,7 +281,7 @@ describe("ContentService.planGeneration", () => {
         ...(invalid === "unsafe-path" && { idPath: ["../chapter"] as const }),
       },
     };
-    expect(
+    await expect(
       service.planGeneration({
         caller,
         targets: invalid === "duplicate" ? [target, target] : [target],
@@ -297,7 +319,7 @@ describe("ContentGenerationJobHandler", () => {
       service,
       entityService,
     );
-    expect(
+    await expect(
       handler.process(
         jobData,
         "cancelled",
@@ -332,7 +354,7 @@ describe("ContentGenerationJobHandler", () => {
         service,
         entityService,
       );
-      expect(
+      await expect(
         handler.process(
           jobData,
           "cancelled",
@@ -369,7 +391,7 @@ describe("ContentGenerationJobHandler", () => {
         service,
         entityService,
       );
-      expect(
+      await expect(
         handler.process(jobData, "invalid", createMockProgressReporter()),
       ).rejects.toBe(error);
     },
@@ -382,7 +404,7 @@ describe("ContentGenerationJobHandler", () => {
       service,
       entityService,
     );
-    expect(
+    await expect(
       handler.process(
         { ...jobData, templateName: "books:removed" },
         "invalid",
@@ -420,9 +442,9 @@ describe("ContentGenerationJobHandler", () => {
         createMockProgressReporter(),
       );
       if (stage === "formatting") {
-        expect(result).rejects.toMatchObject({ cause: error });
+        await expect(result).rejects.toMatchObject({ cause: error });
       } else {
-        expect(result).rejects.toBe(error);
+        await expect(result).rejects.toBe(error);
       }
       if (stage !== "persistence") expect(create).not.toHaveBeenCalled();
     },
@@ -560,7 +582,7 @@ describe("ContentGenerationJobHandler", () => {
       service,
       entityService,
     );
-    expect(
+    await expect(
       handler.process(
         { ...jobData, expectedRevision: "observed" },
         "job",

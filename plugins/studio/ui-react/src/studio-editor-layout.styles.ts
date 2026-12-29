@@ -8,12 +8,17 @@ type LayoutStyle =
   | "fields"
   | "manuscript"
   | "pipeline"
+  | "dock"
+  | "dockNotice"
+  | "unsaved"
+  | "desktopOnly"
+  | "phoneOnly"
+  | "colophonHidden"
+  | "detailsSheet"
+  | "detailsToggle"
+  | "saveState"
   | "compactStatus"
-  | "compactValue"
-  | "spacer"
-  | "desktop"
-  | "more"
-  | "danger";
+  | "compactValue";
 export const editorLayoutStyles: Record<LayoutStyle, stylex.StyleXStyles> =
   stylex.create({
     body: {
@@ -37,16 +42,19 @@ export const editorLayoutStyles: Record<LayoutStyle, stylex.StyleXStyles> =
     },
     editor: {
       display: "grid",
-      gridTemplateColumns: "clamp(320px, 24vw, 360px) minmax(0, 1fr)",
+      // The document first; its inspector beside it, unless put away.
+      gridTemplateColumns: {
+        default: "minmax(0, 1fr) clamp(320px, 24vw, 360px)",
+        "@media (min-width: 641px) and (max-width: 900px)":
+          "minmax(0, 1fr) 320px",
+        "@media (max-width: 640px)": "minmax(0, 1fr)",
+        ":is([data-inspector=hidden])": "minmax(0, 1fr)",
+      },
       gridTemplateRows: "auto minmax(0, 1fr) auto",
       minHeight: 0,
       minWidth: 0,
-      "@media (min-width: 641px) and (max-width: 900px)": {
-        gridTemplateColumns: "320px minmax(0, 1fr)",
-      },
       "@media (max-width: 640px)": {
-        gridTemplateColumns: "minmax(0, 1fr)",
-        gridTemplateRows: "auto 44px minmax(0, 1fr) auto",
+        gridTemplateRows: "auto minmax(0, 1fr) auto",
         overflow: "hidden",
       },
     },
@@ -55,12 +63,14 @@ export const editorLayoutStyles: Record<LayoutStyle, stylex.StyleXStyles> =
       gridRow: "1",
     },
     colophon: {
-      gridColumn: "1",
+      gridColumn: { default: "2", "@media (max-width: 640px)": "1" },
       gridRow: "2",
       minHeight: 0,
       minWidth: 0,
       overflowY: "auto",
-      borderRight: "1px solid var(--console-rule-strong)",
+      borderLeftWidth: 1,
+      borderLeftStyle: "solid",
+      borderLeftColor: "var(--console-rule-strong)",
       backgroundColor: "var(--console-card-soft)",
       padding: "26px 26px 60px",
       "@media (min-width: 641px) and (max-width: 900px)": {
@@ -68,25 +78,47 @@ export const editorLayoutStyles: Record<LayoutStyle, stylex.StyleXStyles> =
         paddingRight: 20,
       },
       "@media (max-width: 640px)": {
-        gridRow: "3",
-        padding: "18px 18px 88px",
-        borderRightWidth: 0,
-        display: {
-          default: null,
-          ":is([data-studio-editor][data-mobile-pane=write] > *)": "none",
-          ":is([data-studio-editor][data-mobile-pane=preview] > *)": "none",
-        },
+        gridRow: "2",
+        padding: "18px 16px 88px",
+        borderLeftWidth: 0,
+      },
+    },
+    // On a phone, Details pulled up over the writing as a sheet.
+    detailsSheet: {
+      position: { default: null, "@media (max-width: 640px)": "fixed" },
+      left: { default: null, "@media (max-width: 640px)": 0 },
+      right: { default: null, "@media (max-width: 640px)": 0 },
+      bottom: { default: null, "@media (max-width: 640px)": 0 },
+      zIndex: { default: null, "@media (max-width: 640px)": 60 },
+      maxHeight: { default: null, "@media (max-width: 640px)": "85dvh" },
+      // Beside a document the inspector keeps its own scroll and padding.
+      overflowY: { default: "auto", "@media (max-width: 640px)": "auto" },
+      overscrollBehavior: {
+        default: null,
+        "@media (max-width: 640px)": "contain",
+      },
+      borderTopLeftRadius: { default: null, "@media (max-width: 640px)": 16 },
+      borderTopRightRadius: { default: null, "@media (max-width: 640px)": 16 },
+      paddingTop: { default: 26, "@media (max-width: 640px)": 0 },
+      paddingBottom: {
+        default: 60,
+        "@media (max-width: 640px)": "calc(24px + env(safe-area-inset-bottom))",
+      },
+      boxShadow: {
+        default: null,
+        "@media (max-width: 640px)":
+          "0 0 0 100vmax color-mix(in srgb, var(--console-text) 32%, transparent)",
       },
     },
     fullWidthProperties: {
       gridColumn: "1 / -1",
-      borderRightWidth: 0,
+      borderLeftWidth: 0,
     },
     fields: { borderWidth: 0, margin: 0, padding: 0, minInlineSize: 0 },
     manuscript: {
       display: "flex",
       flexDirection: "column",
-      gridColumn: "2",
+      gridColumn: "1",
       gridRow: "2",
       minHeight: 0,
       minWidth: 0,
@@ -95,13 +127,19 @@ export const editorLayoutStyles: Record<LayoutStyle, stylex.StyleXStyles> =
       "@media (min-width: 901px)": { overflow: "hidden" },
       "@media (max-width: 640px)": {
         gridColumn: "1",
-        gridRow: "3",
+        gridRow: "2",
         overflowY: "auto",
-        display: {
-          default: "flex",
-          ":is([data-studio-editor][data-mobile-pane=details] > *)": "none",
-        },
+        display: "flex",
       },
+    },
+    // Desktop preference and phone sheet state are independent, even inside
+    // a new entry's destination grid.
+    colophonHidden: { display: "none" },
+    phoneOnly: {
+      display: { default: "none", "@media (max-width: 640px)": "block" },
+    },
+    desktopOnly: {
+      display: { default: null, "@media (max-width: 640px)": "none" },
     },
     pipeline: {
       gridColumn: "1 / -1",
@@ -113,27 +151,64 @@ export const editorLayoutStyles: Record<LayoutStyle, stylex.StyleXStyles> =
       flexWrap: "wrap",
       padding: "0 20px",
       minHeight: 58,
+      "@media (min-width: 641px) and (max-height: 520px)": {
+        minHeight: 36,
+      },
       "@media (min-width: 641px) and (max-width: 900px)": {
         gap: 10,
         padding: "7px 12px",
       },
       "@media (max-width: 640px)": {
         gridColumn: "1",
-        gridRow: "4",
+        gridRow: "3",
         display: "grid",
-        gridTemplateColumns: "minmax(0, 1fr) auto",
+        gridTemplateColumns: "minmax(0, 1fr) auto auto",
         gap: 10,
         minHeight: 56,
         padding: "6px 12px calc(6px + env(safe-area-inset-bottom))",
       },
-      borderTopColor: {
-        default: "var(--console-rule)",
-        ":is([data-climate=instrument] *)": "var(--console-accent)",
-      },
+      // The same hairline as every other rule, in either climate.
+      borderTopColor: "var(--console-rule)",
       backgroundColor: {
         default: "var(--console-card)",
         ":is([data-climate=instrument] *)": "var(--console-card-soft)",
       },
+    },
+    dock: {
+      minWidth: 0,
+      "@media (max-width: 640px)": { display: "flex", gap: 2 },
+    },
+    dockNotice: {
+      flexBasis: "100%",
+      minWidth: 0,
+      maxHeight: { default: "35dvh", "@media (max-height: 520px)": "24dvh" },
+      overflowY: "auto",
+      display: { default: "block", ":empty": "none" },
+    },
+    unsaved: {
+      display: "inline-flex",
+      alignItems: "center",
+      gap: 6,
+      "::before": {
+        content: '""',
+        width: 7,
+        height: 7,
+        borderRadius: "50%",
+        backgroundColor: "var(--console-accent)",
+      },
+    },
+    detailsToggle: {
+      display: { default: "none", "@media (max-width: 640px)": "inline-flex" },
+      minHeight: 44,
+      paddingInline: { default: 11, "@media (max-width: 380px)": 7 },
+      fontSize: { default: 15, "@media (max-width: 380px)": 14 },
+    },
+    saveState: {
+      display: "flex",
+      flexWrap: "wrap",
+      alignItems: "baseline",
+      columnGap: 10,
+      rowGap: 2,
     },
     compactStatus: {
       display: {
@@ -163,34 +238,5 @@ export const editorLayoutStyles: Record<LayoutStyle, stylex.StyleXStyles> =
       color: "var(--console-ok)",
       fontSize: 9,
       textOverflow: "ellipsis",
-    },
-    spacer: { flex: 1, "@media (max-width: 900px)": { display: "none" } },
-    desktop: {
-      display: { default: null, "@media (max-width: 900px)": "none" },
-    },
-    more: {
-      display: { default: "none", "@media (max-width: 900px)": "inline-flex" },
-    },
-    danger: {
-      borderColor: "color-mix(in srgb, var(--console-bg) 30%, transparent)",
-      color: {
-        default: "color-mix(in srgb, var(--console-bg) 75%, transparent)",
-        ":hover": "var(--console-frame)",
-      },
-      backgroundColor: {
-        default: "transparent",
-        ":hover": "color-mix(in srgb, var(--console-err) 25%, transparent)",
-      },
-      outline: {
-        default: null,
-        ":focus-visible": "2px solid var(--console-accent)",
-      },
-      outlineOffset: 2,
-      "@media (max-width: 640px)": {
-        minHeight: "var(--console-touch)",
-        paddingLeft: 10,
-        paddingRight: 10,
-        fontSize: 11,
-      },
     },
   });

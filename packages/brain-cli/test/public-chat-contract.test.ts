@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { runProcess } from "@brains/utils/run-process";
-import { readFileSync, rmSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const repositoryRoot = join(import.meta.dir, "../../..");
@@ -26,10 +26,12 @@ describe("public headless Chat package boundary", () => {
       join(packageRoot, "src/entries/chat.ts"),
       "utf8",
     );
-    const contractSource = readFileSync(
-      join(repositoryRoot, "shared/contracts/src/chat.ts"),
-      "utf8",
-    );
+    // The Chat contract is chat.ts and the chat-*.ts modules it re-exports.
+    const contractRoot = join(repositoryRoot, "shared/contracts/src");
+    const contractSource = readdirSync(contractRoot)
+      .filter((name) => /^chat(-[a-z-]+)?\.ts$/.test(name))
+      .map((name) => readFileSync(join(contractRoot, name), "utf8"))
+      .join("\n");
 
     expect(entrySource).toContain('from "@brains/contracts/chat"');
     for (const forbidden of [

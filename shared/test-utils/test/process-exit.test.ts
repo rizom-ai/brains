@@ -11,20 +11,20 @@ describe("expectProcessExit", () => {
     expect(settled).toBe("accepted");
   });
 
-  it("reports the actual code when it differs", () => {
-    expect(
+  it("reports the actual code when it differs", async () => {
+    await expect(
       expectProcessExit(Promise.reject(new ProcessExited(1)), 0),
     ).rejects.toThrow("it exited with 1");
   });
 
-  it("reports work that returned instead of exiting", () => {
-    expect(expectProcessExit(Promise.resolve("done"), 0)).rejects.toThrow(
+  it("reports work that returned instead of exiting", async () => {
+    await expect(expectProcessExit(Promise.resolve("done"), 0)).rejects.toThrow(
       "returned normally",
     );
   });
 
-  it("rethrows an unrelated failure as itself", () => {
-    expect(
+  it("rethrows an unrelated failure as itself", async () => {
+    await expect(
       expectProcessExit(Promise.reject(new Error("database is down")), 0),
     ).rejects.toThrow("database is down");
   });

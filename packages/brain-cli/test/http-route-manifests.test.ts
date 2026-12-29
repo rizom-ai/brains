@@ -1,15 +1,19 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { parseInstanceOverrides, resolve } from "@brains/app";
-import { ChatInterface } from "@brains/chat";
-import { newsletter } from "@brains/newsletter";
-import type {
-  ApiRouteDefinition,
-  Plugin,
-  WebRouteDefinition,
+import chatInterface from "@brains/chat";
+import {
+  instantiatePluginPackageDefinition,
+  type ApiRouteDefinition,
+  type Plugin,
+  type WebRouteDefinition,
 } from "@brains/plugins";
 import { canonicalBrain } from "../src/model/canonical-brain";
+import { refuseNetwork } from "./helpers/refuse-network";
+import {
+  resolveTestApp,
+  shellWithIdentityTypes,
+} from "./helpers/route-composition";
 
 interface WebRoutePlugin extends Plugin {
   getWebRoutes(): WebRouteDefinition[];
@@ -80,22 +84,17 @@ function readExpected(name: string): string[] {
   return contents.length > 0 ? contents.split("\n") : [];
 }
 
-function resolveTestApp(name: string): Plugin[] {
-  const source = readFileSync(
-    join(import.meta.dir, "..", "test-apps", name, "brain.yaml"),
-    "utf8",
-  );
-  const {
-    brain: _brain,
-    site: _site,
-    ...overrides
-  } = parseInstanceOverrides(source);
-  return resolve(canonicalBrain, {}, overrides).plugins ?? [];
-}
+const minimal = routeManifest(await resolveTestApp("minimal"));
+const compositionCases: Array<[string, Plugin[]]> = [
+  ["personal", await resolveTestApp("personal")],
+  ["publishing", await resolveTestApp("publishing")],
+  ["team", await resolveTestApp("team")],
+  ["docs", await resolveTestApp("docs")],
+  ["rizom-ai", await resolveTestApp("rizom-ai")],
+];
 
 describe("canonical HTTP route manifests", () => {
-  const minimal = routeManifest(resolveTestApp("minimal"));
-
+  refuseNetwork();
   test("normalizes only content-addressed CSS and JavaScript routes", () => {
     expect(
       normalizeRoutePath(
@@ -117,14 +116,6 @@ describe("canonical HTTP route manifests", () => {
   test("inventories every route in the minimal composition", () => {
     expect(minimal).toEqual(readExpected("minimal"));
   });
-
-  const compositionCases: Array<[string, Plugin[]]> = [
-    ["personal", resolveTestApp("personal")],
-    ["publishing", resolveTestApp("publishing")],
-    ["team", resolveTestApp("team")],
-    ["docs", resolveTestApp("docs")],
-    ["rizom-ai", resolveTestApp("rizom-ai")],
-  ];
 
   for (const [name, plugins] of compositionCases) {
     test(`records the ${name} composition delta`, () => {
@@ -176,21 +167,36 @@ describe("canonical HTTP route manifests", () => {
     }
   });
 
-  test("records configured Chat SDK handler routes", () => {
-    const chat = new ChatInterface({
-      adapters: {
-        discord: {
-          applicationId: "fixture-application",
-          botToken: "fixture-token",
-          publicKey: "fixture-public-key",
+  test("records configured Chat SDK handler routes", async () => {
+    const chat = instantiatePluginPackageDefinition(
+      chatInterface,
+      {
+        adapters: {
+          discord: {
+            applicationId: "fixture-application",
+            botToken: "fixture-token",
+            publicKey: "fixture-public-key",
+          },
         },
       },
-    });
+      { name: "@brains/chat", version: "0.0.0-test" },
+      { pluginId: "chat" },
+    );
+    for (const plugin of chat) await plugin.register(shellWithIdentityTypes());
 
-    expect(routeManifest([chat])).toEqual(readExpected("chat-sdk"));
+    expect(routeManifest(chat)).toEqual(readExpected("chat-sdk"));
   });
 
   test("records configured newsletter provider routes", () => {
+    // The newsletter capability as the canonical brain composes it.
+    const entry = canonicalBrain.capabilities.find(
+      ([id]) => id === "newsletter",
+    );
+    if (!entry) throw new Error("No newsletter capability");
+    const newsletter = (config: Record<string, unknown>): Plugin[] => {
+      const created = entry[1](config);
+      return Array.isArray(created) ? created : [created];
+    };
     expect(
       routeManifest(
         newsletter({

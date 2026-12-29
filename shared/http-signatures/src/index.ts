@@ -7,6 +7,13 @@ import {
   type JsonWebKey,
   type KeyObject,
 } from "node:crypto";
+import { getErrorMessage } from "@brains/utils/error";
+import type { FetchLike } from "@brains/utils/fetch-like";
+import {
+  createSafePublicFetch,
+  type ResolveHostname,
+  type GuardedFetch,
+} from "@brains/utils/safe-public-fetch";
 
 const SIGNATURE_LABEL = "sig1";
 const COVERED_COMPONENTS = [
@@ -18,6 +25,15 @@ const COVERED_COMPONENTS = [
 ] as const;
 const DEFAULT_FRESHNESS_WINDOW_MS = 60_000;
 const DEFAULT_JWKS_TTL_MS = 60 * 60 * 1000;
+const DEFAULT_JWKS_TIMEOUT_MS = 5_000;
+/** Short, so a key a signer just published is found soon after. */
+const JWKS_REFETCH_INTERVAL_MS = 10_000;
+/** A key set is a few hundred bytes per key; this leaves room for rotation. */
+const DEFAULT_JWKS_MAX_BYTES = 64 * 1024;
+const DEFAULT_JWKS_MAX_ENTRIES = 256;
+/** Signatures remembered at once; each is a few hundred bytes. */
+const DEFAULT_REPLAY_MAX_ENTRIES = 10_000;
+const JWKS_MAX_REDIRECTS = 3;
 
 export type HeaderBag = Headers | Record<string, string>;
 export type BodyBytes = string | Uint8Array | ArrayBuffer | null | undefined;
@@ -37,6 +53,8 @@ export interface SignRequestOptions {
 export interface VerifyRequestOptions {
   now?: Date;
   freshnessWindowMs?: number;
+  /** Refuses a signature this verifier has already accepted. */
+  replayGuard?: SignatureReplayGuard;
 }
 
 export interface VerifiedSignature {
@@ -45,11 +63,23 @@ export interface VerifiedSignature {
   keyFingerprint: string;
 }
 
-export type JwksFetch = (url: string) => Promise<Response>;
-
+/**
+ * A key id names a URL its sender chose, so the key set is only ever fetched
+ * from a public address: each hop is checked before it is requested, and the
+ * wait and the answer's size are both capped.
+ */
 export interface JwksResolverOptions {
-  fetch?: JwksFetch;
-  ttlMs?: number;
+  /** The transport under those checks; the global fetch when unset. */
+  fetch?: FetchLike | undefined;
+  /** How a host name becomes addresses; DNS when unset. */
+  resolveHostname?: ResolveHostname | undefined;
+  ttlMs?: number | undefined;
+  timeoutMs?: number | undefined;
+  maxResponseBytes?: number | undefined;
+  /** How many key sets are kept; the oldest is dropped past it. */
+  maxEntries?: number | undefined;
+  /** The clock; the system's when unset. */
+  now?: (() => number) | undefined;
 }
 
 interface JwksDocument {
@@ -87,6 +117,12 @@ interface CachedJwks {
   expiresAt: number;
 }
 
+/** The last time a key set was asked for, and what came of it. */
+interface JwksAttempt {
+  startedAt: number;
+  answer: Promise<JwksDocument>;
+}
+
 interface ParsedSignatureInput {
   params: string;
   components: string[];
@@ -103,13 +139,29 @@ export class HttpSignatureVerificationError extends Error {
 }
 
 export class JwksResolver {
-  private readonly fetchFn: JwksFetch;
+  private readonly fetchFn: GuardedFetch;
   private readonly ttlMs: number;
+  private readonly maxEntries: number;
+  private readonly now: () => number;
   private readonly cache = new Map<string, CachedJwks>();
+  private readonly attempts = new Map<string, JwksAttempt>();
 
   constructor(options: JwksResolverOptions = {}) {
-    this.fetchFn = options.fetch ?? fetch;
+    this.fetchFn = createSafePublicFetch({
+      fetchFn: options.fetch,
+      resolveHostname: options.resolveHostname,
+      timeoutMs: options.timeoutMs ?? DEFAULT_JWKS_TIMEOUT_MS,
+      maxResponseBytes: options.maxResponseBytes ?? DEFAULT_JWKS_MAX_BYTES,
+      maxRedirects: JWKS_MAX_REDIRECTS,
+    });
     this.ttlMs = options.ttlMs ?? DEFAULT_JWKS_TTL_MS;
+    this.maxEntries = options.maxEntries ?? DEFAULT_JWKS_MAX_ENTRIES;
+    this.now = options.now ?? Date.now;
+  }
+
+  /** How many key sets are held now. */
+  get cachedKeySets(): number {
+    return this.cache.size;
   }
 
   async resolveKey(keyId: string): Promise<JsonWebKey> {
@@ -125,17 +177,35 @@ export class JwksResolver {
     throw new HttpSignatureVerificationError(`No JWKS key found for ${keyId}`);
   }
 
-  private async getJwks(
+  /**
+   * The key set at a URL. However many requests name it, and whatever became
+   * of the last attempt, it is asked for once in a while: a sender chooses
+   * the key id, so a burst of bad signatures must not become one of fetches.
+   */
+  private getJwks(
     jwksUrl: string,
     forceRefresh: boolean,
   ): Promise<JwksDocument> {
-    const now = Date.now();
+    const now = this.now();
     const cached = this.cache.get(jwksUrl);
     if (!forceRefresh && cached && cached.expiresAt > now) {
-      return cached.jwks;
+      return Promise.resolve(cached.jwks);
     }
+    const last = this.attempts.get(jwksUrl);
+    if (last && last.startedAt + JWKS_REFETCH_INTERVAL_MS > now) {
+      return last.answer;
+    }
+    const answer = this.fetchJwks(jwksUrl, now);
+    this.remember(this.attempts, jwksUrl, { startedAt: now, answer });
+    return answer;
+  }
 
-    const response = await this.fetchFn(jwksUrl);
+  private async fetchJwks(jwksUrl: string, now: number): Promise<JwksDocument> {
+    const response = await this.fetchFn(jwksUrl).catch((error: unknown) => {
+      throw new HttpSignatureVerificationError(
+        `Could not fetch JWKS from ${jwksUrl}: ${getErrorMessage(error, "request failed")}`,
+      );
+    });
     if (!response.ok) {
       throw new HttpSignatureVerificationError(
         `Could not fetch JWKS from ${jwksUrl}: HTTP ${response.status}`,
@@ -145,8 +215,67 @@ export class JwksResolver {
     const jwks = parseJwksDocument(await response.json(), jwksUrl);
     const ttlMs =
       cacheTtlMs(response.headers.get("cache-control")) ?? this.ttlMs;
-    this.cache.set(jwksUrl, { jwks, expiresAt: now + ttlMs });
+    this.remember(this.cache, jwksUrl, { jwks, expiresAt: now + ttlMs });
     return jwks;
+  }
+
+  /** Newest last, so the first key is always the oldest one to drop. */
+  private remember<T>(
+    entries: Map<string, T>,
+    jwksUrl: string,
+    entry: T,
+  ): void {
+    entries.delete(jwksUrl);
+    entries.set(jwksUrl, entry);
+    const oldest = entries.keys().next();
+    if (entries.size > this.maxEntries && !oldest.done) {
+      entries.delete(oldest.value);
+    }
+  }
+}
+
+/**
+ * The signatures a verifier has accepted, each kept until the freshness window
+ * would refuse it anyway, so the same signed bytes are answered once. Ed25519
+ * signs deterministically and the signed base carries the time and the body's
+ * digest, so a repeated signature is a repeated request. Bounded: past its
+ * size the expired go first, then the oldest.
+ */
+export class SignatureReplayGuard {
+  private readonly maxEntries: number;
+  /** Signature to the moment it stops verifying; oldest first. */
+  private readonly seen = new Map<string, number>();
+
+  constructor(options: { maxEntries?: number | undefined } = {}) {
+    this.maxEntries = options.maxEntries ?? DEFAULT_REPLAY_MAX_ENTRIES;
+  }
+
+  /** How many signatures are held now. */
+  get size(): number {
+    return this.seen.size;
+  }
+
+  /**
+   * Record a signature valid until `expiresAt`; false when it was already
+   * recorded and has not expired.
+   */
+  claim(signature: string, expiresAt: number, now: number): boolean {
+    const known = this.seen.get(signature);
+    if (known !== undefined && known > now) return false;
+    this.seen.delete(signature);
+    if (this.seen.size >= this.maxEntries) this.prune(now);
+    this.seen.set(signature, expiresAt);
+    return true;
+  }
+
+  private prune(now: number): void {
+    this.seen.forEach((expiresAt, signature) => {
+      if (expiresAt <= now) this.seen.delete(signature);
+    });
+    const oldest = this.seen.keys().next();
+    if (this.seen.size >= this.maxEntries && !oldest.done) {
+      this.seen.delete(oldest.value);
+    }
   }
 }
 
@@ -228,10 +357,71 @@ export async function verifyRequest(
       "HTTP signature verification failed",
     );
   }
+  if (
+    options.replayGuard &&
+    !options.replayGuard.claim(
+      signatureHeader,
+      parsed.created * 1000 + windowMs,
+      nowMs,
+    )
+  ) {
+    throw new HttpSignatureVerificationError("HTTP signature already used");
+  }
 
   return {
     keyId: parsed.keyId,
     domain: new URL(parsed.keyId).hostname.toLowerCase(),
+    keyFingerprint: keyFingerprint(jwk),
+  };
+}
+
+/**
+ * Sign a statement with a brain's key: a detached signature, for what a
+ * brain attests outside an HTTP exchange. Returned as base64.
+ */
+export function signStatement(
+  statement: string,
+  privateKey: SigningKey,
+): string {
+  return nodeSign(
+    null,
+    Buffer.from(statement),
+    toPrivateKey(privateKey),
+  ).toString("base64");
+}
+
+/**
+ * Verify a statement's detached signature against the key its key id
+ * names, as the signer publishes it. Throws when it does not verify.
+ */
+export async function verifyStatement(
+  statement: string,
+  signature: string,
+  keyId: string,
+  resolver: JwksResolver,
+): Promise<VerifiedSignature> {
+  const jwk = await resolver.resolveKey(keyId);
+  let ok: boolean;
+  try {
+    ok = nodeVerify(
+      null,
+      Buffer.from(statement),
+      toPublicKey(jwk),
+      Buffer.from(signature, "base64"),
+    );
+  } catch {
+    // A key or signature the verifier cannot even read is a signature
+    // that does not verify: the caller gets the one error for both.
+    ok = false;
+  }
+  if (!ok) {
+    throw new HttpSignatureVerificationError(
+      "Statement signature verification failed",
+    );
+  }
+  return {
+    keyId,
+    domain: new URL(keyId).hostname.toLowerCase(),
     keyFingerprint: keyFingerprint(jwk),
   };
 }

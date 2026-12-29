@@ -1,132 +1,273 @@
 docs:
-  - id: index
-    title: Documentation
-    section: Start here
-    order: 0
-    source: docs/README.md
-
+  # Use a brain: what a brain does and how its content works.
   - id: getting-started
     title: Getting Started
-    section: Start here
-    order: 10
+    section: Use a brain
+    order: 0
+    description: Join a Brain or install your own, save a note and ask about it
     source: packages/brain-cli/docs/getting-started.md
+
+  - id: visibility
+    title: Who can see my information?
+    section: Use a brain
+    order: 2
+    description: Public, Shared and Restricted notes, visibility before import, trusted Brains and private files
+    source: docs/visibility.md
+
+  - id: access
+    title: Sign-in and access recovery
+    section: Get help
+    order: 20
+    description: Recover a lost passkey, replace a device, review permissions or suspend a departing member
+    source: docs/access.md
+
+  - id: troubleshooting
+    title: Troubleshooting
+    section: Get help
+    order: 21
+    description: Fix missing posts, incorrect answers, sync conflicts and missing controls
+    source: docs/troubleshooting.md
+
+  - id: connect-brains
+    title: Ask another Brain
+    section: Work together
+    order: 11
+    description: Ask a peer a question, check its source and decide whether to share trusted material
+    source: docs/connect-brains.md
+
+  - id: index
+    title: Handbook and repository map
+    section: Product and project
+    order: 330
+    description: Documentation, release notes, known issues, security and contributing
+    source: docs/README.md
 
   - id: feature-overview
     title: Feature Overview
-    section: Start here
-    order: 15
+    section: Product and project
+    order: 310
+    description: What a brain does today, from knowledge and publishing to interfaces and integrations
     source: docs/feature-overview.md
 
+  - id: capabilities
+    title: Capabilities
+    section: Product and project
+    order: 320
+    description: Which features are in production, shipped, in pilot or planned
+    source: docs/capabilities.md
+
+  - id: solutions
+    title: Solutions
+    section: Product and project
+    order: 325
+    description: Delivery planning for people evaluating a Brain for their organization
+    source: docs/solutions.md
+
+  - id: handover
+    title: Hand over a decision
+    section: Work together
+    order: 10
+    description: A handover example for leave, onboarding or a change of owner
+    source: docs/handover.md
+
+  - id: content-management
+    title: Content Management
+    section: Use a brain
+    order: 3
+    description: Import files, choose who can read them and publish content
+    source: docs/content-management.md
+
+  - id: studio
+    title: Studio
+    section: Use a brain
+    order: 1
+    description: Sign in with a passkey, write notes, ask questions in Chat and invite people
+    source: docs/studio.md
+
+  - id: drive-and-obsidian
+    title: The Drive and Obsidian
+    section: Use a brain
+    order: 4
+    description: Mount the brain as a network drive and keep an Obsidian vault in step with it
+    source: docs/drive-and-obsidian.md
+
+  - id: calendar
+    title: Calendar
+    section: Use a brain
+    order: 5
+    description: Keep events, follow other calendars and connect Google Calendar
+    source: docs/calendar.md
+
+  - id: entity-types-reference
+    title: Entity Types Reference
+    section: Technical reference
+    order: 275
+    description: The built-in content types and their fields
+    source: docs/entity-types-reference.md
+
+  - id: seminars
+    title: Seminars
+    section: Work together
+    order: 12
+    description: Hold a structured discussion between peer brains and publish it
+    source: docs/seminars.md
+
+  # Run a brain: install, configure, deploy and connect it.
   - id: brain-yaml-reference
     title: brain.yaml Reference
-    section: Start here
-    order: 20
+    section: Run a brain
+    order: 110
+    description: The main configuration file
     source: packages/brain-cli/docs/brain-yaml-reference.md
 
   - id: cli-reference
     title: CLI Reference
-    section: Start here
-    order: 30
+    section: Run a brain
+    order: 120
+    description: Look up brain init, start, vault, chat, tool and other commands
     source: packages/brain-cli/docs/cli-reference.md
 
   - id: deployment-guide
     title: Deployment Guide
-    section: Start here
-    order: 40
+    section: Run a brain
+    order: 130
+    description: Deploy to a server with the generated Docker and Kamal workflow
     source: packages/brain-cli/docs/deployment-guide.md
-
-  - id: content-management
-    title: Content Management
-    section: Content and entities
-    order: 50
-    source: docs/content-management.md
-
-  - id: directory-sync-git
-    title: Directory Sync Git Overview
-    section: Content and entities
-    order: 55
-    source: docs/directory-sync-git.md
-
-  - id: entity-types-reference
-    title: Entity Types Reference
-    section: Content and entities
-    order: 60
-    source: docs/entity-types-reference.md
-
-  - id: entity-model
-    title: Entity Model
-    section: Content and entities
-    order: 70
-    source: docs/entity-model.md
 
   - id: interface-setup
     title: Interface Setup
-    section: Interfaces
-    order: 80
+    section: Run a brain
+    order: 140
+    description: Connect MCP, guest web chat, Discord, Slack and Matrix, email, A2A and the local chat REPL
     source: docs/interface-setup.md
 
-  - id: atproto-lexicons
-    title: ATProto Lexicons
-    section: Interfaces
-    order: 85
-    source: docs/atproto-lexicons.md
+  - id: publishing-integrations
+    title: Publishing Integrations and Site Add-ons
+    section: Publish
+    order: 15
+    description: LinkedIn, newsletters, AT Protocol, analytics and stock photos, plus contact forms, quizzes and other forms
+    source: docs/publishing-integrations.md
+
+  - id: directory-sync-git
+    title: Directory Sync Git Overview
+    section: Run a brain
+    order: 150
+    description: Connect a private GitHub repository, verify sync and resolve conflicts
+    source: docs/directory-sync-git.md
 
   - id: mcp-inspector-guide
     title: MCP Inspector Guide
-    section: Interfaces
-    order: 90
+    section: Technical reference
+    order: 305
+    description: Debug MCP connections and tool calls
     source: docs/mcp-inspector-guide.md
 
+  # Extend a brain: sites, themes, plugins and the framework itself.
   - id: customization-guide
     title: Customization Guide
-    section: Customization
-    order: 100
+    section: Extend a brain
+    order: 200
+    description: Change bundles, content, themes, sites and plugins, smallest layer first
     source: docs/customization-guide.md
 
   - id: site-mockup-migration
     title: Site Mockup Migration
-    section: Customization
-    order: 105
+    section: Extend a brain
+    order: 265
+    description: Prototype a site in an AI coding tool, then move it into a brain
     source: docs/site-mockup-migration.md
 
   - id: theming-guide
     title: Theming Guide
-    section: Customization
-    order: 110
+    section: Extend a brain
+    order: 220
+    description: Theme tokens, CSS layers and custom themes
     source: docs/theming-guide.md
 
   - id: plugin-system
     title: Plugin System
-    section: Customization
-    order: 120
+    section: Extend a brain
+    order: 230
+    description: How built-in and custom plugins are organized
     source: docs/plugin-system.md
 
   - id: plugin-quick-reference
-    title: Plugin Quick Reference
-    section: Customization
-    order: 130
+    title: Package Authoring Quick Reference
+    section: Extend a brain
+    order: 240
+    description: A checklist for choosing a definition family, with import, config, template and lifecycle rules
     source: docs/plugin-quick-reference.md
 
+  - id: package-quickstart
+    title: Package Quickstart
+    section: Extend a brain
+    order: 205
+    description: Write, test and compose one package with the two-stage definition
+    source: docs/package-quickstart.md
+
   - id: external-plugin-authoring
-    title: External Plugin Authoring
-    section: Customization
-    order: 135
+    title: External Package Authoring
+    section: Extend a brain
+    order: 250
+    description: Package, test and load your own plugin packages
     source: docs/external-plugin-authoring.md
 
   - id: external-site-authoring
     title: External Site and Theme Authoring
-    section: Customization
-    order: 140
+    section: Extend a brain
+    order: 260
+    description: Publish site and theme packages through the public npm contract
     source: docs/external-site-authoring.md
+
+  - id: entity-model
+    title: Entity Model
+    section: Technical reference
+    order: 270
+    description: How markdown files, frontmatter and schemas fit together
+    source: docs/entity-model.md
 
   - id: architecture-overview
     title: Architecture Overview
-    section: Architecture
-    order: 150
+    section: Technical reference
+    order: 280
+    description: How the shell, plugins, entities and interfaces fit together
     source: docs/architecture-overview.md
 
   - id: brain-model
-    title: Brain Models
-    section: Architecture
-    order: 160
+    title: Brain definition and bundles
+    section: Technical reference
+    order: 290
+    description: The canonical brain definition, its capability catalog and bundles
     source: docs/brain-model.md
+
+  - id: agent-discovery
+    title: Agent Discovery
+    section: Technical reference
+    order: 300
+    description: How a brain finds capabilities in itself and calls other brains
+    source: docs/agent-discovery.md
+
+  - id: atproto-lexicons
+    title: ATProto Lexicons
+    section: Technical reference
+    order: 308
+    description: The AT Protocol lexicons published under ai.rizom.brain
+    source: docs/atproto-lexicons.md
+
+guides:
+  - id: writer
+    source: docs/guides/writer.md
+  - id: researcher
+    source: docs/guides/researcher.md
+  - id: consultant
+    source: docs/guides/consultant.md
+  - id: team
+    source: docs/guides/team.md
+  - id: obsidian
+    source: docs/guides/obsidian.md
+  - id: neovim
+    source: docs/guides/neovim.md
+  - id: forms
+    source: docs/guides/forms.md
+  - id: self-hosting
+    source: docs/guides/self-hosting.md

@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test";
 import { Effect } from "../src/effect";
 import { TestClock } from "../src/effect-test";
 import {
+  RetryAfterError,
   RetryScope,
   retryWithBackoff,
   type RetryOutcome,
@@ -61,6 +62,40 @@ describe("retryWithBackoff", () => {
       expect(await outcome).toEqual({ kind: "succeeded", value: "job-1" });
       expect(ranAt).toEqual([1_000, 3_000, 6_000, 9_000]);
       expect(delays).toEqual([1_000, 2_000, 3_000, 3_000]);
+    });
+  });
+
+  it("waits as long as a refusal asks when that is longer", async () => {
+    await withTestClock(async (clock) => {
+      const { attempt, ranAt } = refusing(clock, 1);
+      const outcome = retryWithBackoff(
+        attempt,
+        new RetryAfterError("slow down", 90_000),
+        { firstDelayMs: 1_000, maxDelayMs: 60_000, clock },
+      );
+
+      await advance(clock, 89_999);
+      expect(ranAt).toEqual([]);
+      await advance(clock, 1);
+      // The next refusal asked for nothing, so the backoff goes on.
+      await advance(clock, 2_000);
+
+      expect(await outcome).toEqual({ kind: "succeeded", value: "job-1" });
+      expect(ranAt).toEqual([90_000, 92_000]);
+    });
+  });
+
+  it("never waits shorter than the backoff", async () => {
+    await withTestClock(async (clock) => {
+      const { attempt, ranAt } = refusing(clock, 0);
+      const outcome = retryWithBackoff(
+        attempt,
+        new RetryAfterError("slow down", 0),
+        { firstDelayMs: 1_000, maxDelayMs: 60_000, clock },
+      );
+      await advance(clock, 1_000);
+      expect((await outcome).kind).toBe("succeeded");
+      expect(ranAt).toEqual([1_000]);
     });
   });
 

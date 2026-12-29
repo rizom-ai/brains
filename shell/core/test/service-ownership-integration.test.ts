@@ -13,6 +13,7 @@ import { z } from "@brains/utils/zod";
 import type { ShellConfigInput } from "../src/config";
 import { Shell, type ShellDependencies } from "../src/shell";
 import { createTestDirectory } from "@brains/test-utils";
+import { createMockEmbeddingService } from "@brains/entity-service/test";
 
 interface TestDirectory {
   dir: string;
@@ -28,17 +29,7 @@ interface ShellIoRecord {
 
 const logger = createSilentLogger("service-ownership-integration");
 
-const embeddingService: IEmbeddingService = {
-  dimensions: 1536,
-  generateEmbedding: async () => ({
-    embedding: new Float32Array(1536).fill(0.1),
-    usage: { tokens: 1 },
-  }),
-  generateEmbeddings: async (texts) => ({
-    embeddings: texts.map(() => new Float32Array(1536).fill(0.1)),
-    usage: { tokens: texts.length },
-  }),
-};
+const embeddingService: IEmbeddingService = createMockEmbeddingService();
 
 function createTestConfig(dir: string): ShellConfigInput {
   return {
@@ -50,7 +41,11 @@ function createTestConfig(dir: string): ShellConfigInput {
     runtimeStateDatabase: { url: `file:${dir}/runtime-state.db` },
     ai: {
       model: "claude-haiku-4-5",
-      apiKey: "test-key",
+      providerKeys: {
+        anthropic: "test-key",
+        openai: "test-key",
+        google: "test-key",
+      },
     },
     logging: { level: "error" },
   };
@@ -141,7 +136,7 @@ async function writeAndReadShellState(
     shell.getJobQueueService().getStatus(jobId),
   ]);
 
-  expect(entity?.content).toBe(`${label} entity content`);
+  expect(entity?.content).toBe(`${label} entity content\n`);
   expect(messages.map((message) => message.content)).toEqual([
     `${label} conversation content`,
   ]);
@@ -199,6 +194,8 @@ describe("Shell service ownership integration", () => {
     return directory;
   }
 
+  // Three shell boots and two migrations: a loaded CI runner needs more than
+  // the default 5 s.
   it("runs two persistent no-interface shells without sharing service state", async () => {
     const directoryA = await createDirectory();
     const directoryB = await createDirectory();
@@ -283,7 +280,7 @@ describe("Shell service ownership integration", () => {
     expect(
       await reopenedShellA.getJobQueueService().getStatus(recordA.jobId),
     ).not.toBeNull();
-  });
+  }, 30_000);
 
   it("keeps a running shell usable after another shell fails construction and initialization", async () => {
     const directoryA = await createDirectory();

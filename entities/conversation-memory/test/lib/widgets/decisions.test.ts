@@ -1,15 +1,12 @@
 import { createTestEntity } from "@brains/entity-service/test";
-import { createMockEntityPluginContext } from "@brains/plugins/test";
+import {
+  createMockEntityPluginContext,
+  createMockShell,
+} from "@brains/plugins/test";
 import { describe, expect, it } from "bun:test";
-import { DASHBOARD_CHANNELS } from "@brains/contracts";
-import {
-  DECLARATIVE_DASHBOARD_WIDGET_RENDERER,
-  SYSTEM_CHANNELS,
-} from "@brains/plugins";
-import {
-  buildDecisionsWidgetData,
-  registerDecisionsWidget,
-} from "../../../src/lib/widgets/decisions";
+import { DECLARATIVE_DASHBOARD_WIDGET_RENDERER } from "@brains/plugins";
+import { buildDecisionsWidgetData } from "../../../src/lib/widgets/decisions";
+import { installedWidgets } from "../../conversation-memory-plugins";
 import type { DecisionEntity } from "../../../src/schemas/conversation-memory";
 
 function createDecision(overrides: {
@@ -33,11 +30,7 @@ function createDecision(overrides: {
       channelId: "c1-channel",
       channelName: overrides.channelName ?? "design",
       interfaceType: "cli",
-      spaceId: "cli:design",
       timeRange: { start, end },
-      sourceSummaryId: "s1",
-      sourceMessageCount: 4,
-      projectionVersion: 1,
       status,
     },
   });
@@ -80,7 +73,48 @@ describe("buildDecisionsWidgetData", () => {
     expect(first?.name).toBe("Newer active");
     expect(first?.description).toBe("We chose option A.");
     expect(first?.status).toBe("active");
-    expect(first?.meta).toEqual(["#design", "May 9"]);
+    expect(first?.meta).toEqual(["#design", "9 May"]);
+  });
+
+  it("lists a decision recorded by hand by the day it was recorded", async () => {
+    const byHand = createTestEntity<DecisionEntity>("decision", {
+      id: "by-hand",
+      content: "# Recorded by hand\n\nWe chose option B.\n",
+      created: "2026-05-12T09:00:00.000Z",
+      metadata: { status: "active" },
+    });
+    const items: DecisionEntity[] = [
+      createDecision({
+        id: "picked-up",
+        title: "Picked up",
+        start: "2026-05-09T00:00:00.000Z",
+        end: "2026-05-09T01:00:00.000Z",
+      }),
+      byHand,
+    ];
+    const context = createMockEntityPluginContext({
+      listEntitiesImpl: async () => items,
+    });
+
+    const data = await buildDecisionsWidgetData(context, "restricted");
+    expect(data.items.map((item) => item.id)).toEqual(["by-hand", "picked-up"]);
+    expect(data.items[0]?.meta).toEqual(["12 May"]);
+  });
+
+  it("keeps the listed order for decisions that end at the same moment", async () => {
+    const items = ["decision-c", "decision-a", "decision-b"].map((id) =>
+      createDecision({ id, title: id }),
+    );
+    const context = createMockEntityPluginContext({
+      listEntitiesImpl: async () => items,
+    });
+
+    const data = await buildDecisionsWidgetData(context, "restricted");
+    expect(data.items.map((item) => item.id)).toEqual([
+      "decision-c",
+      "decision-a",
+      "decision-b",
+    ]);
   });
 
   it("formats multi-day time ranges with an en-dash", async () => {
@@ -97,36 +131,16 @@ describe("buildDecisionsWidgetData", () => {
     });
 
     const data = await buildDecisionsWidgetData(context, "restricted");
-    expect(data.items[0]?.meta).toContain("Apr 28 – May 1");
+    expect(data.items[0]?.meta).toContain("28 Apr – 1 May");
     expect(data.items[0]?.meta).not.toContain('class="sep"');
   });
 });
 
-describe("registerDecisionsWidget", () => {
-  it("registers a widget on plugins-registered", async () => {
-    const context = createMockEntityPluginContext({
-      listEntitiesImpl: async () => [],
-    });
-    context.messaging.subscribe(
-      DASHBOARD_CHANNELS.registerWidget,
-      async () => ({ success: true }),
+describe("the decisions widget", () => {
+  it("registers once every plugin has registered", async () => {
+    const payload = (await installedWidgets(createMockShell())).find(
+      ({ id }) => id === "decisions",
     );
-
-    registerDecisionsWidget({ context });
-    expect(context.messaging.subscribe).toHaveBeenCalledWith(
-      SYSTEM_CHANNELS.pluginsRegistered,
-      expect.any(Function),
-    );
-
-    // Publish the real message rather than capturing the handler: this is the
-    // path production takes, and the registration below is the evidence.
-    await context.messaging.send({
-      type: SYSTEM_CHANNELS.pluginsRegistered,
-      payload: {},
-    });
-
-    const [registerCall] = context.dashboard.registerWidget.mock.calls;
-    const payload = registerCall?.[0];
     if (!payload) throw new Error("widget was not registered");
 
     expect(payload).toMatchObject({

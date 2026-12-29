@@ -3,6 +3,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -56,6 +57,36 @@ function successData(result: unknown): Record<string, unknown> {
   return payload["success"] === true && isRecord(data) ? data : payload;
 }
 
+const createPrompt = { name: "create", arguments: { type: "note" } };
+const noteUri = "entity://note/headless-proof";
+
+async function expectBasicSurface(client: Client): Promise<void> {
+  expect(
+    (await client.listTools()).tools.map(({ name }) => name).sort(),
+  ).toEqual(["chat", "confirm"]);
+  await expect(
+    client.callTool({ name: "system_list", arguments: { entityType: "note" } }),
+  ).rejects.toThrow("Tool system_list not found");
+  for (const uri of ["entity://types", noteUri]) {
+    await expect(client.readResource({ uri })).rejects.toThrow(
+      "Method not found",
+    );
+  }
+  await expect(client.getPrompt(createPrompt)).rejects.toThrow(
+    "Method not found",
+  );
+  // Exercise the server even if the SDK would return an empty list locally.
+  for (const method of [
+    "resources/list",
+    "resources/templates/list",
+    "prompts/list",
+  ] as const) {
+    await expect(client.request({ method, params: {} })).rejects.toThrow(
+      "Method not found",
+    );
+  }
+}
+
 describe("canonical headless walking skeleton", () => {
   test("hands seeded note content verbatim through canonical chat-only stdio MCP", async () => {
     const instanceDirectory = mkdtempSync(
@@ -96,7 +127,7 @@ plugins:
       cwd: instanceDirectory,
       env: {
         ...getDefaultEnvironment(),
-        AI_API_KEY: "placeholder-headless-test",
+        OPENAI_API_KEY: "placeholder-headless-test",
         XDG_DATA_HOME: join(instanceDirectory, "xdg-data"),
         CANONICAL_HEADLESS_AI_SCENARIO: "read",
       },
@@ -111,11 +142,7 @@ plugins:
     try {
       await client.connect(transport);
       connected = true;
-      const tools = await client.listTools();
-      expect(tools.tools.map(({ name }) => name).sort()).toEqual([
-        "chat",
-        "confirm",
-      ]);
+      await expectBasicSurface(client);
 
       let responseData: Record<string, unknown> = {};
       await waitUntil(
@@ -136,17 +163,8 @@ plugins:
         { timeoutMs: 20_000, intervalMs: 100 },
       );
       expect(responseData["text"]).toBe(VERBATIM_NOTE_BODY);
-      expect(responseData["toolResults"]).toEqual([
-        expect.objectContaining({
-          toolName: "system_get",
-          args: { entityType: "note", id: "headless-proof" },
-          data: {
-            entity: expect.objectContaining({
-              content: VERBATIM_NOTE_BODY,
-            }),
-          },
-        }),
-      ]);
+      // The reply is the answer; the turn's raw tool results stay in the brain.
+      expect(responseData).not.toHaveProperty("toolResults");
     } finally {
       if (connected) await client.close();
       else await transport.close();
@@ -154,6 +172,9 @@ plugins:
     }
   }, 120_000);
 
+  // A brain without a content repo: directory-sync has no git block and the
+  // environment carries no GIT_SYNC_TOKEN (getDefaultEnvironment passes only
+  // HOME, PATH and the like). It still boots and mirrors to brain-data/.
   test("writes, confirms, and reads back through canonical basic MCP", async () => {
     const instanceDirectory = mkdtempSync(
       join(tmpdir(), "brain-canonical-basic-mcp-write-"),
@@ -182,7 +203,7 @@ plugins:
       cwd: instanceDirectory,
       env: {
         ...getDefaultEnvironment(),
-        AI_API_KEY: "placeholder-headless-test",
+        OPENAI_API_KEY: "placeholder-headless-test",
         XDG_DATA_HOME: join(instanceDirectory, "xdg-data"),
         CANONICAL_HEADLESS_AI_SCENARIO: "write-confirm-read",
       },
@@ -247,9 +268,13 @@ plugins:
         }),
       );
       expect(confirmed["text"]).toContain("Completed");
-      expect(JSON.stringify(confirmed["toolResults"])).toContain(
-        "mcp-basic-evidence-note",
-      );
+      expect(confirmed).not.toHaveProperty("toolResults");
+      expect(confirmed["readYourWrites"]).toEqual([
+        expect.objectContaining({
+          toolName: "system_create",
+          entityId: "mcp-basic-evidence-note",
+        }),
+      ]);
 
       const retrieved = successData(
         await client.callTool({
@@ -262,6 +287,20 @@ plugins:
         }),
       );
       expect(retrieved["text"]).toContain(
+        "Protocol write confirmation survived.",
+      );
+
+      const exported = join(
+        instanceDirectory,
+        "brain-data",
+        "mcp-basic-evidence-note.md",
+      );
+      await waitUntil(
+        () => existsSync(exported),
+        "the confirmed note to be mirrored to brain-data/",
+        { timeoutMs: 20_000, intervalMs: 100 },
+      );
+      expect(readFileSync(exported, "utf8")).toContain(
         "Protocol write confirmation survived.",
       );
     } finally {
@@ -312,7 +351,7 @@ plugins:
       cwd: instanceDirectory,
       env: {
         ...getDefaultEnvironment(),
-        AI_API_KEY: "placeholder-headless-test",
+        OPENAI_API_KEY: "placeholder-headless-test",
         XDG_DATA_HOME: join(instanceDirectory, "xdg-data"),
       },
       stderr: "pipe",
@@ -331,7 +370,27 @@ plugins:
       connected = true;
 
       const tools = await client.listTools();
-      expect(tools.tools.map(({ name }) => name)).toContain("system_list");
+      const toolNames = tools.tools.map(({ name }) => name);
+      expect(toolNames).toContain("system_list");
+      expect(
+        (await client.listResources()).resources.map((r) => r.uri),
+      ).toContain("entity://types");
+      expect(
+        (await client.listResourceTemplates()).resourceTemplates.map(
+          (t) => t.uriTemplate,
+        ),
+      ).toContain("entity://{type}/{id}");
+      expect((await client.listPrompts()).prompts.map((p) => p.name)).toContain(
+        createPrompt.name,
+      );
+      expect((await client.getPrompt(createPrompt)).messages).toHaveLength(1);
+      expect(
+        (await client.readResource({ uri: "entity://types" })).contents,
+      ).toHaveLength(1);
+      // Workspaces are the shell's, so a brain without Studio serves them too.
+      expect(toolNames).toEqual(
+        expect.arrayContaining(["workspace_read", "workspace_run"]),
+      );
 
       // The vault is imported by queued jobs after the app reports ready.
       await waitUntil(
@@ -347,6 +406,14 @@ plugins:
         { timeoutMs: 20_000, intervalMs: 100 },
       );
 
+      expect(
+        (await client.readResource({ uri: noteUri })).contents,
+      ).toMatchObject([
+        {
+          uri: noteUri,
+          text: expect.stringContaining("A headless brain imported this note"),
+        },
+      ]);
       const detail = await client.callTool({
         name: "system_get",
         arguments: { entityType: "note", id: "headless-proof" },
@@ -356,48 +423,12 @@ plugins:
         "A headless brain imported this note before serving its first MCP request.",
       );
 
-      let inboxText = "";
-      await waitUntil(
-        async () => {
-          const inbox = await client.callTool({
-            name: "inbox_list",
-            arguments: {},
-          });
-          expect(inbox.isError).not.toBe(true);
-          inboxText = textContent(inbox);
-          return inboxText.includes("Headless recurring check failed");
-        },
-        "the failed recurring check to reach the headless Inbox",
-        { timeoutMs: 10_000, intervalMs: 50 },
-      );
-      expect(JSON.parse(inboxText)).toEqual({
-        success: true,
-        data: {
-          entries: [
-            {
-              source: {
-                sourceId: "recurring-checks",
-                displayName: "Recurring checks",
-              },
-              item: {
-                title: "Headless recurring check failed",
-                summary:
-                  "The canonical core retained this alert without a notification channel.",
-                receivedAt: expect.any(String),
-                urgency: "high",
-              },
-            },
-          ],
-          errors: [],
-          total: 1,
-        },
-      });
       expect(
         existsSync(join(instanceDirectory, "brain-data", "headless-proof.md")),
       ).toBe(true);
       expect(stderr).not.toContain("Production server listening");
       expect(stderr).not.toContain(
-        "MCP HTTP transport requires the webserver interface",
+        "MCP HTTP transport requires the brain to serve HTTP",
       );
     } finally {
       if (connected) await client.close();

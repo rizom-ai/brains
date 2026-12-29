@@ -1,0 +1,4 @@
+plugin: "@brains/paperstage"
+export: default
+pluginId: paperstage
+model: gpt-6-luna

@@ -1,11 +1,11 @@
+import type { AuthPrincipal } from "@brains/contracts";
 import { createMockShell } from "@brains/plugins/test";
 import { describe, expect, it } from "bun:test";
-import type { AuthPrincipal } from "@brains/auth-service";
 import type { StudioWorkspaceActor, WebRouteDefinition } from "@brains/plugins";
-import { createServicePluginContext } from "@brains/plugins";
 
 import { createEditorRoutes } from "../src/editor-routes";
-import { StudioWorkspaceRegistry } from "../src/workspace-registry";
+import { StudioWorkspaceRegistry } from "@brains/sdk/internal/service-runtime";
+import { studioContextOn } from "./studio-plugins";
 
 const principal: AuthPrincipal = {
   userId: "usr_workspace_editor",
@@ -28,14 +28,14 @@ const publicPrincipal: AuthPrincipal = {
   isAnchor: false,
 };
 
-function setup(resolvedPrincipal: AuthPrincipal = principal): {
+async function setup(resolvedPrincipal: AuthPrincipal = principal): Promise<{
   routes: WebRouteDefinition[];
   registry: StudioWorkspaceRegistry;
   actors: StudioWorkspaceActor[];
   privateCalls: { data: number; action: number };
-} {
+}> {
   const shell = createMockShell({ domain: "yeehaa.io" });
-  const context = createServicePluginContext(shell, "studio");
+  const context = await studioContextOn(shell);
   const registry = new StudioWorkspaceRegistry();
   const actors: StudioWorkspaceActor[] = [];
   const privateCalls = { data: 0, action: 0 };
@@ -124,7 +124,7 @@ const expectedActor: StudioWorkspaceActor = {
 
 describe("Studio workspace access", () => {
   it("filters descriptors through provider admission", async () => {
-    const fixture = setup();
+    const fixture = await setup();
     const types = fixture.routes.find(
       (candidate) =>
         candidate.path === "/studio/api/types" && candidate.method === "GET",
@@ -137,14 +137,18 @@ describe("Studio workspace access", () => {
     const body = await response.json();
 
     expect(body).toMatchObject({
-      workspaces: [{ id: "studio:account" }, { id: "trusted-workspace" }],
+      workspaces: [
+        { id: "studio:account" },
+        { id: "studio:shared" },
+        { id: "trusted-workspace" },
+      ],
     });
     expect(JSON.stringify(body)).not.toContain("admin-workspace");
     expect(fixture.privateCalls.data).toBe(0);
   });
 
   it("admits an active Public actor only to an explicitly lowered workspace", async () => {
-    const fixture = setup(publicPrincipal);
+    const fixture = await setup(publicPrincipal);
     fixture.registry.register({
       id: "account-workspace",
       pluginId: "account-provider",
@@ -171,7 +175,11 @@ describe("Studio workspace access", () => {
     );
     expect(await navigation.json()).toMatchObject({
       types: [],
-      workspaces: [{ id: "studio:account" }, { id: "account-workspace" }],
+      workspaces: [
+        { id: "studio:account" },
+        { id: "account-workspace" },
+        { id: "studio:shared" },
+      ],
     });
 
     const read = await route(fixture.routes, "GET").handler(
@@ -192,7 +200,7 @@ describe("Studio workspace access", () => {
   });
 
   it("passes the real actor to admitted reads and actions", async () => {
-    const fixture = setup();
+    const fixture = await setup();
     const read = await route(fixture.routes, "GET").handler(
       new Request(
         "https://yeehaa.io/studio/api/workspace?id=trusted-workspace",
@@ -211,7 +219,7 @@ describe("Studio workspace access", () => {
   });
 
   it("returns 404 before denied provider code", async () => {
-    const fixture = setup();
+    const fixture = await setup();
     const read = await route(fixture.routes, "GET").handler(
       new Request("https://yeehaa.io/studio/api/workspace?id=admin-workspace"),
     );

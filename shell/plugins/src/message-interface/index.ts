@@ -1,14 +1,15 @@
+export type {
+  EditMessageRequest,
+  MessageInterfaceOutput,
+  SendMessageToChannelRequest,
+  SendMessageWithIdRequest,
+} from "./progress-message-coordinator";
 export {
-  MessageInterfacePlugin,
-  type EditMessageRequest,
-  type MessageInterfaceOutput,
-  type MessageJobTrackingInfo,
-  type NativeArtifactDelivery,
-  type NativeArtifactFile,
-  type SendMessageToChannelRequest,
-  type SendMessageWithIdRequest,
   urlCaptureConfigSchema,
-} from "./message-interface-plugin";
+  captureUrlViaAgent,
+  extractCaptureableUrls,
+  type LinkCaptureHost,
+} from "./message-content-utils";
 
 export {
   setupProgressHandler,
@@ -91,6 +92,11 @@ export {
 } from "./content-disposition";
 
 export {
+  userContentResponseHeaders,
+  type UserContentResponseInput,
+} from "./user-content-headers";
+
+export {
   canReceiveNativeArtifactFile,
   collectDeniedArtifactCardIds,
   resolveMessageArtifactAccess,
@@ -113,6 +119,10 @@ export {
 export {
   getArtifactEntityFilename,
   parseArtifactDataUrl,
+  readArtifactContent,
+  createArtifactResponse,
+  type ArtifactContent,
+  type StoredArtifact,
   resolveArtifactEntityRefFromCard,
   resolveArtifactEntityRefFromUrl,
   type ArtifactEntityRef,
@@ -132,6 +142,7 @@ export {
 
 export {
   defaultMessageUploadFilename,
+  chatAttachmentFromUpload,
   getMessageUploadKind,
   isLikelyUtf8Text,
   isMessageUploadDeclaredSizeAllowed,
@@ -143,7 +154,10 @@ export {
   messageTextUploadAccept,
   messageTextUploadMaxBytes,
   messageUploadAccept,
+  messageUploadLargestMaxBytes,
   messageUploadMaxBytes,
+  messageUploadMaxBytesFor,
+  messageVideoUploadMaxBytes,
   normalizeMessageUploadMediaType,
   normalizeTextUploadMediaType,
   sanitizeUploadFilename,

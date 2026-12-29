@@ -50,13 +50,16 @@ async function commitTouching(
     .sort();
 }
 
-function executorFor(dataDir: string): CheckoutOperationExecutor {
+function executorFor(
+  dataDir: string,
+  remoteUrl = "",
+): CheckoutOperationExecutor {
   return new CheckoutOperationExecutor({
     logger: createSilentLogger(),
     dataDir,
     branch: "main",
-    remoteUrl: "",
-    remoteFingerprint: sha256Hex(""),
+    remoteUrl,
+    remoteFingerprint: sha256Hex(remoteUrl),
     timeoutMs: 30_000,
     authorName: "Test",
     authorEmail: "test@example.com",
@@ -136,7 +139,9 @@ describe.skipIf(!LINUX)("checkout operation executor", () => {
     const dataDir = join(scratch, "checkout");
     // One executor is the owner. Two callers reach it, as web and worker will
     // through the broker socket.
-    const executor = executorFor(dataDir);
+    const configured = join(scratch, "remote.git");
+    await git(["init", "--bare", configured], scratch);
+    const executor = executorFor(dataDir, `file://${configured}`);
     await executor.execute({ name: "initialize" });
 
     // The turn is held by a network operation waiting on a remote that
@@ -147,22 +152,26 @@ describe.skipIf(!LINUX)("checkout operation executor", () => {
     const remote = stallingRemote();
     await pointOriginAt(dataDir, remote.gitUrl);
     const held = executor.execute({ name: "pull" }).catch(() => undefined);
-    await Bun.sleep(300);
+    // Only once Git waits on the remote: a pull first commits what it finds,
+    // so a file written earlier would be its own to commit.
+    await remote.connected;
 
     await writeFile(join(dataDir, "worker.md"), "worker work\n");
-    const queued = executor.execute({
-      name: "commit",
-      message: "worker change",
-    });
-    await Bun.sleep(300);
+    let queuedStarted = false;
+    const queued = executor.execute(
+      { name: "commit", message: "worker change" },
+      { onStart: () => void (queuedStarted = true) },
+    );
 
     // Nothing of the second caller's has run while the first holds the turn.
     expect(await commitTouching(dataDir, "worker.md")).toEqual([]);
+    expect(queuedStarted).toBe(false);
 
     remote.release();
     await held;
     await queued;
 
+    expect(queuedStarted).toBe(true);
     expect(await commitTouching(dataDir, "worker.md")).toEqual(["worker.md"]);
   }, 120_000);
 
@@ -183,5 +192,49 @@ describe.skipIf(!LINUX)("checkout operation executor", () => {
     // completion, so the queue must still accept work.
     expect(failed).toBeDefined();
     expect(await executor.execute({ name: "has-local-changes" })).toBe(false);
+  }, 60_000);
+
+  it("holds the turn through `afterOperation`, after the operation has landed", async () => {
+    // The seam in-process tests use to hold a turn: it runs inside the turn,
+    // once Git itself has returned, so what it holds is an operation that has
+    // already changed the checkout.
+    scratch = await mkdtemp(join(tmpdir(), "checkout-executor-after-"));
+    const dataDir = join(scratch, "checkout");
+    const entered = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    const executor = new CheckoutOperationExecutor({
+      logger: createSilentLogger(),
+      dataDir,
+      branch: "main",
+      remoteUrl: "",
+      remoteFingerprint: sha256Hex(""),
+      timeoutMs: 30_000,
+      authorName: "Test",
+      authorEmail: "test@example.com",
+      afterOperation: async (operation): Promise<void> => {
+        if (operation.name !== "commit") return;
+        entered.resolve();
+        await release.promise;
+      },
+    });
+    await executor.execute({ name: "initialize" });
+    await writeFile(join(dataDir, "note.md"), "landed\n");
+
+    const held = executor.execute({ name: "commit" });
+    await entered.promise;
+    expect(await commitTouching(dataDir, "note.md")).toEqual(["note.md"]);
+
+    let queuedStarted = false;
+    const queued = executor.execute(
+      { name: "get-status" },
+      { onStart: () => void (queuedStarted = true) },
+    );
+    await Bun.sleep(25);
+    expect(queuedStarted).toBe(false);
+
+    release.resolve();
+    await held;
+    await queued;
+    expect(queuedStarted).toBe(true);
   }, 60_000);
 });

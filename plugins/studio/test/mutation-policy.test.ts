@@ -1,17 +1,22 @@
+import {
+  recordConflictContract,
+  recordConflictRequestSchema,
+  resolveConflictContract,
+  resolveConflictRequestSchema,
+  type RecordConflictRequest,
+  type ResolveConflictRequest,
+} from "@brains/contracts";
+import type { AuthPrincipal } from "@brains/contracts";
 import { createMockShell, type MockShell } from "@brains/plugins/test";
 import { describe, expect, it } from "bun:test";
-import type { AuthPrincipal } from "@brains/auth-service";
 import type { BaseEntity, WebRouteDefinition } from "@brains/plugins";
-import {
-  BaseEntityAdapter,
-  baseEntitySchema,
-  createServicePluginContext,
-} from "@brains/plugins";
+import { BaseEntityAdapter, baseEntitySchema } from "@brains/plugins";
 import { PermissionService } from "@brains/templates";
 
 import { z } from "@brains/utils/zod";
 import { createEditorRoutes } from "../src/editor-routes";
-import { StudioWorkspaceRegistry } from "../src/workspace-registry";
+import { StudioWorkspaceRegistry } from "@brains/sdk/internal/service-runtime";
+import { studioContextOn } from "./studio-plugins";
 
 const mutationFrontmatterSchema = z.object({
   title: z.string(),
@@ -88,14 +93,14 @@ function fixtureEntity(input: {
   };
 }
 
-function createMutationFixture(
+async function createMutationFixture(
   permissionLevel: FixturePermissionLevel = "trusted",
-): {
+): Promise<{
   shell: MockShell;
   routes: WebRouteDefinition[];
   setPermissionLevel: (level: FixturePermissionLevel) => void;
   permissionService: PermissionService;
-} {
+}> {
   const shell = createMockShell({ domain: "yeehaa.io" });
   const registry = shell.getEntityRegistry();
   for (const entityType of ["post", "secret", "never-note", "smuggle"]) {
@@ -160,7 +165,7 @@ function createMutationFixture(
   shell.getPermissionService = (): PermissionService => permissionService;
 
   let activePermissionLevel = permissionLevel;
-  const context = createServicePluginContext(shell, "studio");
+  const context = await studioContextOn(shell);
   const routes = createEditorRoutes({
     routePath: "/studio",
     getContext: () => context,
@@ -182,12 +187,12 @@ function createMutationFixture(
 function findRoute(
   routes: WebRouteDefinition[],
   method: "POST" | "PUT" | "DELETE",
+  path = "/studio/api/entities",
 ): WebRouteDefinition {
   const route = routes.find(
-    (candidate) =>
-      candidate.path === "/studio/api/entities" && candidate.method === method,
+    (candidate) => candidate.path === path && candidate.method === method,
   );
-  if (!route) throw new Error(`Missing ${method} entity route`);
+  if (!route) throw new Error(`Missing ${method} ${path} route`);
   return route;
 }
 
@@ -232,6 +237,7 @@ function updatePayload(input: {
   id: string;
   status: "draft" | "published";
   visibility?: "public" | "shared" | "restricted";
+  /** The version the edit started from; the fixture's own when not given. */
   baseContentHash?: string;
 }): Record<string, unknown> {
   return {
@@ -243,15 +249,13 @@ function updatePayload(input: {
       visibility: input.visibility ?? "shared",
     },
     body: `${input.id} updated body`,
-    ...(input.baseContentHash
-      ? { baseContentHash: input.baseContentHash }
-      : {}),
+    baseContentHash: input.baseContentHash ?? `${input.id}-hash`,
   };
 }
 
 describe("Studio entity mutation policy", () => {
   it("honours wildcard defaults, type overrides, and never for creates", async () => {
-    const trusted = createMutationFixture("trusted");
+    const trusted = await createMutationFixture("trusted");
     const trustedCreate = findRoute(trusted.routes, "POST");
 
     const allowed = await trustedCreate.handler(
@@ -277,7 +281,7 @@ describe("Studio entity mutation policy", () => {
       ),
     );
 
-    const admin = createMutationFixture("admin");
+    const admin = await createMutationFixture("admin");
     const neverDenied = await findRoute(admin.routes, "POST").handler(
       mutationRequest(
         "/studio/api/entities",
@@ -314,7 +318,7 @@ describe("Studio entity mutation policy", () => {
   });
 
   it("caps adapter-derived visibility and hides unreadable mutation targets", async () => {
-    const { shell, routes } = createMutationFixture("trusted");
+    const { shell, routes } = await createMutationFixture("trusted");
     const createRoute = findRoute(routes, "POST");
     const updateRoute = findRoute(routes, "PUT");
 
@@ -397,7 +401,7 @@ describe("Studio entity mutation policy", () => {
   });
 
   it("requires publish permission when entering or remaining published", async () => {
-    const trusted = createMutationFixture("trusted");
+    const trusted = await createMutationFixture("trusted");
     const route = findRoute(trusted.routes, "PUT");
 
     const draftEdit = await route.handler(
@@ -422,7 +426,7 @@ describe("Studio entity mutation policy", () => {
       ),
     );
 
-    const admin = createMutationFixture("admin");
+    const admin = await createMutationFixture("admin");
     const adminPublish = await findRoute(admin.routes, "PUT").handler(
       mutationRequest(
         "/studio/api/entities",
@@ -437,8 +441,74 @@ describe("Studio entity mutation policy", () => {
     expect(adminPublish.status).toBe(200);
   });
 
+  describe("a save that publishes", () => {
+    /** An admin's save of the shared draft, and the actions it was checked for. */
+    async function publishing(
+      payload: Record<string, unknown>,
+      refuseUpdate = false,
+    ): Promise<{ status: number; checked: string[] }> {
+      const fixture = await createMutationFixture("admin");
+      const assertAllowed =
+        fixture.permissionService.assertEntityActionAllowed.bind(
+          fixture.permissionService,
+        );
+      const checked: string[] = [];
+      fixture.permissionService.assertEntityActionAllowed = (
+        entityType,
+        action,
+        userLevel,
+      ): void => {
+        checked.push(action);
+        // A type its owner publishes and nobody edits.
+        if (refuseUpdate && action === "update")
+          throw new Error("Updating `post` is not allowed");
+        assertAllowed(entityType, action, userLevel);
+      };
+      const response = await findRoute(fixture.routes, "PUT").handler(
+        mutationRequest("/studio/api/entities", "PUT", payload),
+      );
+      return { status: response.status, checked: [...new Set(checked)] };
+    }
+
+    /** The shared draft as stored, with its status alone set to published. */
+    const asItStands = {
+      entityType: "post",
+      id: "shared-draft",
+      frontmatter: {
+        title: "shared-draft",
+        status: "published",
+        visibility: "shared",
+      },
+      body: "shared-draft body",
+      baseContentHash: "shared-draft-hash",
+    };
+
+    it("needs publish alone when it changes nothing else", async () => {
+      expect(await publishing(asItStands, true)).toEqual({
+        status: 200,
+        checked: ["publish"],
+      });
+    });
+
+    it("needs update as well when it changes the body or another field", async () => {
+      for (const payload of [
+        { ...asItStands, body: "Another body" },
+        {
+          ...asItStands,
+          frontmatter: { ...asItStands.frontmatter, title: "Edited" },
+        },
+      ]) {
+        expect(await publishing(payload)).toEqual({
+          status: 200,
+          checked: ["publish", "update"],
+        });
+        expect((await publishing(payload, true)).status).toBe(403);
+      }
+    });
+  });
+
   it("rechecks action policy immediately before persistence", async () => {
-    const fixture = createMutationFixture("trusted");
+    const fixture = await createMutationFixture("trusted");
     const assertAllowed =
       fixture.permissionService.assertEntityActionAllowed.bind(
         fixture.permissionService,
@@ -477,25 +547,276 @@ describe("Studio entity mutation policy", () => {
     ).toContain("shared-draft body");
   });
 
-  it("preserves stale-write checks after authorization", async () => {
-    const { routes } = createMutationFixture("trusted");
-    const response = await findRoute(routes, "PUT").handler(
-      mutationRequest(
-        "/studio/api/entities",
-        "PUT",
-        updatePayload({
-          id: "shared-draft",
-          status: "draft",
-          baseContentHash: "stale-hash",
-        }),
-      ),
-    );
+  describe("a save over a newer version", () => {
+    /** The conflict service, answering on the bus as the real one does. */
+    function keepConflicts(shell: MockShell): RecordConflictRequest[] {
+      const kept: RecordConflictRequest[] = [];
+      shell
+        .getMessageBus()
+        .subscribe(recordConflictContract.name, async (message) => {
+          kept.push(recordConflictRequestSchema.parse(message.payload));
+          return {
+            success: true,
+            data: {
+              conflictId: "post:shared-draft:20261118T102030Z",
+              created: true,
+            },
+          };
+        });
+      return kept;
+    }
+    const save = async (
+      routes: WebRouteDefinition[],
+      baseContentHash?: string,
+    ): Promise<{ status: number; body: Record<string, unknown> }> => {
+      const response = await findRoute(routes, "PUT").handler(
+        mutationRequest(
+          "/studio/api/entities",
+          "PUT",
+          baseContentHash === undefined
+            ? withoutBase(
+                updatePayload({ id: "shared-draft", status: "draft" }),
+              )
+            : updatePayload({
+                id: "shared-draft",
+                status: "draft",
+                baseContentHash,
+              }),
+        ),
+      );
+      return {
+        status: response.status,
+        body: z.record(z.string(), z.unknown()).parse(await response.json()),
+      };
+    };
+    const withoutBase = ({
+      baseContentHash: _base,
+      ...payload
+    }: Record<string, unknown>): Record<string, unknown> => payload;
+    const current = async (shell: MockShell): Promise<BaseEntity> => {
+      const entity = await shell.getEntityService().getEntity({
+        visibilityScope: "restricted",
+        entityType: "post",
+        id: "shared-draft",
+      });
+      if (!entity) throw new Error("No shared draft");
+      return entity;
+    };
 
-    expect(response.status).toBe(409);
+    it("refuses a save that does not name the version it edited", async () => {
+      const { routes, shell } = await createMutationFixture("trusted");
+      const kept = keepConflicts(shell);
+
+      const { status } = await save(routes);
+
+      expect(status).toBe(400);
+      expect(kept).toEqual([]);
+      expect((await current(shell)).content).toContain("shared-draft body");
+    });
+
+    it("keeps a stale save as a conflict and names it in the 409", async () => {
+      const { routes, shell } = await createMutationFixture("trusted");
+      const kept = keepConflicts(shell);
+      const before = await current(shell);
+
+      const { status, body } = await save(routes, "stale-hash");
+
+      expect(status).toBe(409);
+      expect(body).toMatchObject({
+        conflictId: "post:shared-draft:20261118T102030Z",
+        error:
+          "This entry changed since you opened it. Your version was kept separately. Choose Compare changes to review both.",
+        currentContentHash: before.contentHash,
+      });
+      expect(kept).toHaveLength(1);
+      expect(kept[0]).toMatchObject({
+        entityType: "post",
+        entityId: "shared-draft",
+        origin: "studio",
+        actor: "usr_trusted",
+        base: "stale-hash",
+        current: before.contentHash,
+        targetVisibility: "shared",
+      });
+      expect(kept[0]?.text).toContain("shared-draft updated body");
+      expect((await current(shell)).content).toBe(before.content);
+    });
+
+    it("keeps a save that another writer overtook between the check and the write", async () => {
+      const { routes, shell } = await createMutationFixture("trusted");
+      const kept = keepConflicts(shell);
+      const before = await current(shell);
+      const service = shell.getEntityService();
+      const options: Array<string | undefined> = [];
+      service.updateEntity = async (
+        request,
+      ): ReturnType<typeof service.updateEntity> => {
+        options.push(request.options?.expectedContentHash);
+        return {
+          entityId: request.entity.id,
+          jobId: "",
+          skipped: true,
+          skipReason: "content-conflict" as const,
+        };
+      };
+
+      const { status, body } = await save(routes, before.contentHash);
+
+      // The write names the version the editor opened: check and write are one.
+      expect(options).toEqual([before.contentHash]);
+      expect(status).toBe(409);
+      expect(body["conflictId"]).toBe("post:shared-draft:20261118T102030Z");
+      expect(kept).toHaveLength(1);
+    });
+
+    it("still answers 409 when nothing can hold the conflict", async () => {
+      const { routes } = await createMutationFixture("trusted");
+
+      const { status, body } = await save(routes, "stale-hash");
+
+      expect(status).toBe(409);
+      expect(body["conflictId"]).toBeUndefined();
+      expect(body["error"]).toBe(
+        "This entry changed since you opened it. Copy your unsaved edits before leaving this page.",
+      );
+    });
+
+    it("saves over the version the editor opened", async () => {
+      const { routes, shell } = await createMutationFixture("trusted");
+      const kept = keepConflicts(shell);
+
+      const { status } = await save(routes, (await current(shell)).contentHash);
+
+      expect(status).toBe(200);
+      expect(kept).toEqual([]);
+      expect((await current(shell)).content).toContain(
+        "shared-draft updated body",
+      );
+    });
+  });
+
+  describe("resolving a conflict from the editor", () => {
+    const CONFLICT = "post:shared-draft:20261118T102030Z";
+    /** The conflict service: it settles only the caller's own conflict. */
+    function resolveConflicts(shell: MockShell): ResolveConflictRequest[] {
+      const asked: ResolveConflictRequest[] = [];
+      shell
+        .getMessageBus()
+        .subscribe(resolveConflictContract.name, async (message) => {
+          const request = resolveConflictRequestSchema.parse(message.payload);
+          asked.push(request);
+          if (request.userId !== "usr_trusted") {
+            // A refusal, as the bus carries one.
+            return {
+              success: false,
+              error:
+                "Only the person whose edit this is, or an admin, can resolve it",
+            };
+          }
+          return { success: true, data: { resolved: true } };
+        });
+      return asked;
+    }
+    const resolve = (
+      routes: WebRouteDefinition[],
+      body: Record<string, unknown>,
+    ): Response | Promise<Response> =>
+      findRoute(routes, "POST", "/studio/api/conflicts").handler(
+        mutationRequest("/studio/api/conflicts", "POST", body),
+      );
+
+    it("asks the conflict service as the signed-in person", async () => {
+      const { routes, shell } = await createMutationFixture("trusted");
+      const asked = resolveConflicts(shell);
+
+      const response = await resolve(routes, {
+        conflictId: CONFLICT,
+        action: "apply",
+      });
+
+      expect(response.status).toBe(200);
+      expect(asked).toEqual([
+        {
+          conflictId: CONFLICT,
+          action: "apply",
+          userId: "usr_trusted",
+          permissionLevel: "trusted",
+        },
+      ]);
+    });
+
+    it("passes on a refusal, and says so when nothing keeps conflicts", async () => {
+      const admin = await createMutationFixture("admin");
+      resolveConflicts(admin.shell);
+      const refused = await resolve(admin.routes, {
+        conflictId: CONFLICT,
+        action: "keep-current",
+      });
+      expect(refused.status).toBe(409);
+
+      const bare = await createMutationFixture("trusted");
+      const unavailable = await resolve(bare.routes, {
+        conflictId: CONFLICT,
+        action: "keep-current",
+      });
+      expect(unavailable.status).toBe(503);
+    });
+
+    it("asks an Admin first when applying takes a public entry off the site", async () => {
+      const applied = async (
+        level: "admin" | "trusted",
+        keepHere?: true,
+      ): Promise<{ status: number; body: unknown }> => {
+        const { routes, shell } = await createMutationFixture(level);
+        shell
+          .getMessageBus()
+          .subscribe(resolveConflictContract.name, async ({ payload }) => ({
+            success: true,
+            data: resolveConflictRequestSchema.parse(payload).keepHere
+              ? { resolved: true }
+              : { resolved: false, fromBrains: ["third.example"] },
+          }));
+        const response = await resolve(routes, {
+          conflictId: CONFLICT,
+          action: "apply",
+          ...(keepHere && { keepHere }),
+        });
+        return { status: response.status, body: await response.json() };
+      };
+
+      expect(await applied("admin")).toEqual({
+        status: 412,
+        body: {
+          code: "kept-here",
+          acknowledgement: "kept-here",
+          error: expect.stringContaining("the site leaves it out"),
+        },
+      });
+      expect(await applied("trusted")).toEqual({
+        status: 403,
+        body: { error: expect.stringContaining("Only an Admin") },
+      });
+      expect(await applied("admin", true)).toEqual({
+        status: 200,
+        body: { resolved: true },
+      });
+    });
+
+    it("refuses a request that names no conflict or an unknown action", async () => {
+      const { routes, shell } = await createMutationFixture("trusted");
+      const asked = resolveConflicts(shell);
+
+      expect((await resolve(routes, { action: "apply" })).status).toBe(400);
+      expect(
+        (await resolve(routes, { conflictId: CONFLICT, action: "delete" }))
+          .status,
+      ).toBe(400);
+      expect(asked).toEqual([]);
+    });
   });
 
   it("re-resolves changed roles and enforces wildcard delete policy", async () => {
-    const fixture = createMutationFixture("trusted");
+    const fixture = await createMutationFixture("trusted");
     const deleteRoute = findRoute(fixture.routes, "DELETE");
 
     const trustedDelete = await deleteRoute.handler(
@@ -504,6 +825,7 @@ describe("Studio entity mutation policy", () => {
         "DELETE",
         {
           confirmed: true,
+          baseContentHash: "shared-draft-hash",
         },
       ),
     );
@@ -528,7 +850,7 @@ describe("Studio entity mutation policy", () => {
   });
 
   it("requires same-origin JSON and explicit delete confirmation", async () => {
-    const admin = createMutationFixture("admin");
+    const admin = await createMutationFixture("admin");
     const createRoute = findRoute(admin.routes, "POST");
     const deleteRoute = findRoute(admin.routes, "DELETE");
 
@@ -583,6 +905,7 @@ describe("Studio entity mutation policy", () => {
         "DELETE",
         {
           confirmed: true,
+          baseContentHash: "shared-draft-hash",
         },
       ),
     );
@@ -590,7 +913,7 @@ describe("Studio entity mutation policy", () => {
       mutationRequest(
         "/studio/api/entities?type=never-note&id=never-note",
         "DELETE",
-        { confirmed: true },
+        { confirmed: true, baseContentHash: "never-note-hash" },
       ),
     );
 

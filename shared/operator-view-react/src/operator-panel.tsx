@@ -39,7 +39,9 @@ export function OperatorPanel(
       )}
     >
       <header {...stylex.props(s.heading)}>
-        <span {...stylex.props(s.title)}>{heading}</span>
+        <span {...stylex.props(s.title, wash === "good" && s.tintedTitle)}>
+          {heading}
+        </span>
         {source !== undefined && source !== null ? (
           <span {...stylex.props(s.source)}>{source}</span>
         ) : (

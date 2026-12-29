@@ -61,7 +61,7 @@ The framework's threat model assumes:
 - The brain operator is trusted
 - The operator's chosen AI provider is trusted (the brain sends content to it)
 - Content stored in the brain is trusted (the operator controls what enters)
-- Network access to the brain's interfaces (MCP, A2A, webserver) is controlled by the operator (firewall, auth tokens, anchors)
+- Network access to the brain's interfaces (MCP, A2A) and its HTTP host is controlled by the operator (firewall, auth tokens, anchors)
 
 Things that violate these assumptions are bugs, not vulnerabilities (e.g., "an authenticated MCP client can call tools" is intended).
 
@@ -77,7 +77,7 @@ Things that **are** vulnerabilities:
 
 ## Security Updates
 
-Security fixes ship as patch releases (e.g., `0.1.1` → `0.1.2`). Watch the repository's [Releases](https://github.com/rizom-ai/brains/releases) page or subscribe to the security advisories feed.
+Security fixes ship to npm as new versions of the affected packages. During the `0.2.0-alpha` cycle that is the next alpha. Each package's changelog lists what its versions changed: see [`@rizom/brain`](../../packages/brain-cli/CHANGELOG.md), and the `CHANGELOG.md` in the directory of every other published package. `npm view @rizom/brain version` shows the newest published version. This project does not publish GitHub Releases. You can also subscribe to the security advisories feed.
 
 ## Acknowledgements
 

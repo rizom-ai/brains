@@ -1,7 +1,12 @@
+import type {
+  AttachAuthIdentityInput,
+  ResolveAuthIdentityInput,
+} from "@brains/contracts";
 import { sha256Hex } from "@brains/utils/hash";
 import { createPrefixedId } from "@brains/utils/id";
-import { and, eq, isNotNull, isNull, sql } from "drizzle-orm";
-import type { AuthRuntimeDB } from "./runtime-db";
+import { and, eq, isNotNull, isNull, ne, sql, type SQL } from "drizzle-orm";
+import type { AuthRuntimeDB, AuthTransaction } from "./runtime-db";
+import { requireAuthUser } from "./user-store";
 import {
   authIdentities,
   authIdentityEvidence,
@@ -15,6 +20,52 @@ export type AuthIdentityType = AuthIdentity["type"];
 export type AuthIdentitySourceKind = AuthIdentityEvidence["sourceKind"];
 export type AuthIdentityVisibility = AuthIdentity["visibility"];
 
+/** Evidence that verified an identity claim, not one that only asserted it. */
+export function verifiedEvidence(): SQL | undefined {
+  return and(
+    eq(authIdentityEvidence.assurance, "verified"),
+    isNotNull(authIdentityEvidence.verifiedAt),
+  );
+}
+
+/**
+ * The claims of one identity, as a condition. An account on another brain is
+ * matched by its issuer as well as its key: the key joins the two with a
+ * colon, which an issuer's port and a subject can both hold.
+ */
+export function matchesIdentity(
+  input: ResolveAuthIdentityInput,
+): SQL | undefined {
+  const key = eq(
+    authIdentities.identityKeyHash,
+    hashIdentityKey(normalizeIdentityKey(input)),
+  );
+  return input.type === "oauth"
+    ? and(
+        key,
+        eq(authIdentities.type, "oauth"),
+        eq(authIdentities.issuer, input.issuer?.trim() ?? ""),
+      )
+    : and(key, ne(authIdentities.type, "oauth"));
+}
+
+/** Whether a claim’s delivery address is the one its identity key was made from. */
+export function ownsDeliveryAddress(claim: {
+  type: string;
+  deliverySubject: string;
+  identityKeyHash: string;
+}): boolean {
+  return (
+    claim.identityKeyHash ===
+    hashIdentityKey(
+      normalizeIdentityKey({
+        type: claim.type,
+        subject: claim.deliverySubject,
+      }),
+    )
+  );
+}
+
 export const AUTH_RESERVED_IDENTITY_TYPES = [
   "passkey",
   "oauth",
@@ -23,33 +74,15 @@ export const AUTH_RESERVED_IDENTITY_TYPES = [
   "mcp",
 ] as const;
 
-const LEGACY_CHANNEL_IDENTITY_TYPES = ["email", "discord"] as const;
-
 export interface AuthIdentityStoreOptions {
   isChannelTypeRegistered?: (type: string) => boolean;
+  /** Embedded invitation senders can register a provider without a descriptor. */
+  hasDeliveryProvider?: (type: string) => boolean;
 }
 
 export interface AuthIdentityRecord extends AuthIdentity {
   evidence: AuthIdentityEvidence[];
   verifiedAt: number | null;
-}
-
-export interface AttachAuthIdentityInput {
-  userId: string;
-  type: AuthIdentityType;
-  subject: string;
-  issuer?: string;
-  deliverySubject?: string;
-  label?: string;
-  visibility?: AuthIdentityVisibility;
-  verifiedAt?: number;
-  source?: { kind: AuthIdentitySourceKind; id?: string };
-}
-
-export interface ResolveAuthIdentityInput {
-  type: AuthIdentityType;
-  subject: string;
-  issuer?: string;
 }
 
 export type AuthIdentityLookupResult =
@@ -62,24 +95,38 @@ export class AuthIdentityStore {
   private readonly isChannelTypeRegistered:
     ((type: string) => boolean) | undefined;
 
+  private readonly isDeliveryChannel: ((type: string) => boolean) | undefined;
+
   constructor(db: AuthRuntimeDB, options: AuthIdentityStoreOptions = {}) {
     this.db = db;
     this.isChannelTypeRegistered = options.isChannelTypeRegistered;
+    // A provider alone is evidence for delivery, never general identity writes.
+    this.isDeliveryChannel =
+      options.isChannelTypeRegistered ?? options.hasDeliveryProvider;
+  }
+
+  /** Only an installed channel can prove its own delivery address. */
+  isDeliveryClaim(
+    claim: AuthIdentity,
+  ): claim is AuthIdentity & { deliverySubject: string } {
+    const { type, deliverySubject } = claim;
+    if (
+      !deliverySubject?.trim() ||
+      AUTH_RESERVED_IDENTITY_TYPES.some((reserved) => reserved === type) ||
+      !this.isDeliveryChannel?.(type)
+    ) {
+      return false;
+    }
+    return ownsDeliveryAddress({ ...claim, deliverySubject });
   }
 
   async ensureIdentity(
     input: AttachAuthIdentityInput,
   ): Promise<{ identity: AuthIdentityRecord; created: boolean }> {
-    const identityKeyHash = hashIdentityKey(normalizeIdentityKey(input));
     const [existing] = await this.db
       .select({ id: authIdentities.id })
       .from(authIdentities)
-      .where(
-        and(
-          eq(authIdentities.identityKeyHash, identityKeyHash),
-          isNull(authIdentities.revokedAt),
-        ),
-      )
+      .where(and(matchesIdentity(input), isNull(authIdentities.revokedAt)))
       .limit(1);
     return {
       identity: await this.attachIdentity(input),
@@ -90,104 +137,105 @@ export class AuthIdentityStore {
   async attachIdentity(
     input: AttachAuthIdentityInput,
   ): Promise<AuthIdentityRecord> {
+    const claimId = await this.db.transaction((tx) =>
+      this.attachIdentityIn(tx, input),
+    );
+    return this.getIdentity(claimId);
+  }
+
+  /** As part of a larger change, which it stands or falls with. */
+  async attachIdentityIn(
+    tx: AuthTransaction,
+    input: AttachAuthIdentityInput,
+  ): Promise<string> {
     assertValidIdentityType(input.type, this.isChannelTypeRegistered);
-    const user = await this.requireUser(input.userId);
-    const identityKeyHash = hashIdentityKey(normalizeIdentityKey(input));
+    const user = await requireAuthUser(tx, input.userId);
     const sourceKind = input.source?.kind ?? "admin";
     const sourceId = input.source?.id ?? null;
     const verifiedAt =
       sourceKind === "agent" ? null : (input.verifiedAt ?? null);
     const assurance = verifiedAt === null ? "asserted" : "verified";
 
-    const claimId = await this.db.transaction(async (tx) => {
-      const [existing] = await tx
-        .select()
-        .from(authIdentities)
-        .where(
-          and(
-            eq(authIdentities.identityKeyHash, identityKeyHash),
-            isNull(authIdentities.revokedAt),
-          ),
-        )
-        .limit(1);
+    const [existing] = await tx
+      .select()
+      .from(authIdentities)
+      .where(and(matchesIdentity(input), isNull(authIdentities.revokedAt)))
+      .limit(1);
 
-      if (existing && existing.personId !== user.personId) {
-        throw new Error(
-          "Canonical identity claim belongs to another person; reconciliation required",
-        );
-      }
-
-      let currentClaimId: string;
-      if (existing) {
-        if (
-          input.deliverySubject &&
-          existing.deliverySubject &&
-          input.deliverySubject.trim().toLowerCase() !==
-            existing.deliverySubject.trim().toLowerCase()
-        ) {
-          throw new Error("Identity delivery subject does not match the claim");
-        }
-        if (
-          (!existing.deliverySubject && input.deliverySubject) ||
-          (!existing.label && input.label)
-        ) {
-          await tx
-            .update(authIdentities)
-            .set({
-              ...(!existing.deliverySubject && input.deliverySubject
-                ? { deliverySubject: input.deliverySubject }
-                : {}),
-              ...(!existing.label && input.label ? { label: input.label } : {}),
-            })
-            .where(eq(authIdentities.id, existing.id));
-        }
-        currentClaimId = existing.id;
-      } else {
-        const claim = {
-          id: createPrefixedId("aid"),
-          personId: user.personId,
-          type: input.type,
-          issuer: input.issuer ?? null,
-          identityKeyHash,
-          deliverySubject: input.deliverySubject ?? null,
-          label: input.label ?? null,
-          visibility: input.visibility ?? "private",
-          revokedAt: null,
-          createdAt: Date.now(),
-        } satisfies typeof authIdentities.$inferInsert;
-        await tx.insert(authIdentities).values(claim);
-        currentClaimId = claim.id;
-      }
-
-      const evidence = await tx
-        .select()
-        .from(authIdentityEvidence)
-        .where(eq(authIdentityEvidence.claimId, currentClaimId));
-      const duplicate = evidence.some(
-        (item) =>
-          item.sourceKind === sourceKind &&
-          item.sourceId === sourceId &&
-          item.assurance === assurance,
+    if (existing && existing.personId !== user.personId) {
+      throw new Error(
+        "Canonical identity claim belongs to another person; reconciliation required",
       );
-      if (!duplicate) {
-        await tx.insert(authIdentityEvidence).values({
-          id: createPrefixedId("aev"),
-          claimId: currentClaimId,
-          sourceKind,
-          sourceId,
-          assurance,
-          verifiedAt,
-          createdAt: Date.now(),
-        });
-      }
-      return currentClaimId;
-    });
+    }
 
-    return this.getIdentity(claimId);
+    let currentClaimId: string;
+    if (existing) {
+      if (
+        input.deliverySubject &&
+        existing.deliverySubject &&
+        input.deliverySubject.trim().toLowerCase() !==
+          existing.deliverySubject.trim().toLowerCase()
+      ) {
+        throw new Error("Identity delivery subject does not match the claim");
+      }
+      if (
+        (!existing.deliverySubject && input.deliverySubject) ||
+        (!existing.label && input.label)
+      ) {
+        await tx
+          .update(authIdentities)
+          .set({
+            ...(!existing.deliverySubject && input.deliverySubject
+              ? { deliverySubject: input.deliverySubject }
+              : {}),
+            ...(!existing.label && input.label ? { label: input.label } : {}),
+          })
+          .where(eq(authIdentities.id, existing.id));
+      }
+      currentClaimId = existing.id;
+    } else {
+      const claim = {
+        id: createPrefixedId("aid"),
+        personId: user.personId,
+        type: input.type,
+        issuer: input.issuer?.trim() ?? null,
+        identityKeyHash: hashIdentityKey(normalizeIdentityKey(input)),
+        deliverySubject: input.deliverySubject ?? null,
+        label: input.label ?? null,
+        visibility: input.visibility ?? "private",
+        revokedAt: null,
+        createdAt: Date.now(),
+      } satisfies typeof authIdentities.$inferInsert;
+      await tx.insert(authIdentities).values(claim);
+      currentClaimId = claim.id;
+    }
+
+    const evidence = await tx
+      .select()
+      .from(authIdentityEvidence)
+      .where(eq(authIdentityEvidence.claimId, currentClaimId));
+    const duplicate = evidence.some(
+      (item) =>
+        item.sourceKind === sourceKind &&
+        item.sourceId === sourceId &&
+        item.assurance === assurance,
+    );
+    if (!duplicate) {
+      await tx.insert(authIdentityEvidence).values({
+        id: createPrefixedId("aev"),
+        claimId: currentClaimId,
+        sourceKind,
+        sourceId,
+        assurance,
+        verifiedAt,
+        createdAt: Date.now(),
+      });
+    }
+    return currentClaimId;
   }
 
   async listIdentities(userId: string): Promise<AuthIdentityRecord[]> {
-    const user = await this.requireUser(userId);
+    const user = await requireAuthUser(this.db, userId);
     const claims = await this.db
       .select()
       .from(authIdentities)
@@ -221,14 +269,13 @@ export class AuthIdentityStore {
   async detachIdentityBySubject(
     input: ResolveAuthIdentityInput & { userId: string },
   ): Promise<AuthIdentityRecord | undefined> {
-    const user = await this.requireUser(input.userId);
-    const identityKeyHash = hashIdentityKey(normalizeIdentityKey(input));
+    const user = await requireAuthUser(this.db, input.userId);
     const [identity] = await this.db
       .select()
       .from(authIdentities)
       .where(
         and(
-          eq(authIdentities.identityKeyHash, identityKeyHash),
+          matchesIdentity(input),
           eq(authIdentities.personId, user.personId),
           isNull(authIdentities.revokedAt),
         ),
@@ -249,16 +296,50 @@ export class AuthIdentityStore {
     return { ...identity, revokedAt };
   }
 
+  /** Whether some person linked a brain at this issuer and it was verified. */
+  async hasLinkedIssuer(issuer: string): Promise<boolean> {
+    const [row] = await this.db
+      .select({ id: authIdentities.id })
+      .from(authIdentities)
+      .innerJoin(
+        authIdentityEvidence,
+        eq(authIdentityEvidence.claimId, authIdentities.id),
+      )
+      .where(
+        and(
+          eq(authIdentities.type, "oauth"),
+          eq(authIdentities.issuer, issuer),
+          isNull(authIdentities.revokedAt),
+          verifiedEvidence(),
+        ),
+      )
+      .limit(1);
+    return Boolean(row);
+  }
+
   async resolveIdentityAccess(
     input: ResolveAuthIdentityInput,
   ): Promise<AuthIdentityLookupResult> {
-    return this.resolveIdentityHashAccess(
-      hashIdentityKey(normalizeIdentityKey(input)),
+    return this.resolveAccess(matchesIdentity(input));
+  }
+
+  /**
+   * The person behind a channel account, by its key alone. An account on
+   * another brain is never found this way: its key does not say which brain.
+   */
+  async resolveIdentityHashAccess(
+    identityKeyHash: string,
+  ): Promise<AuthIdentityLookupResult> {
+    return this.resolveAccess(
+      and(
+        eq(authIdentities.identityKeyHash, identityKeyHash),
+        ne(authIdentities.type, "oauth"),
+      ),
     );
   }
 
-  async resolveIdentityHashAccess(
-    identityKeyHash: string,
+  private async resolveAccess(
+    identity: SQL | undefined,
   ): Promise<AuthIdentityLookupResult> {
     const [row] = await this.db
       .select({ user: authUsers })
@@ -270,10 +351,9 @@ export class AuthIdentityStore {
       )
       .where(
         and(
-          eq(authIdentities.identityKeyHash, identityKeyHash),
+          identity,
           isNull(authIdentities.revokedAt),
-          eq(authIdentityEvidence.assurance, "verified"),
-          isNotNull(authIdentityEvidence.verifiedAt),
+          verifiedEvidence(),
           eq(authUsers.status, "active"),
         ),
       )
@@ -283,7 +363,7 @@ export class AuthIdentityStore {
     const [knownBinding] = await this.db
       .select({ id: authIdentities.id })
       .from(authIdentities)
-      .where(eq(authIdentities.identityKeyHash, identityKeyHash))
+      .where(identity)
       .limit(1);
     return knownBinding ? { state: "denied" } : { state: "unbound" };
   }
@@ -308,16 +388,6 @@ export class AuthIdentityStore {
       .orderBy(authIdentityEvidence.createdAt, sql`rowid`);
     return identityRecordFromEvidence(claim, evidence);
   }
-
-  private async requireUser(userId: string): Promise<AuthUser> {
-    const [user] = await this.db
-      .select()
-      .from(authUsers)
-      .where(eq(authUsers.id, userId))
-      .limit(1);
-    if (!user) throw new Error(`Auth user not found: ${userId}`);
-    return user;
-  }
 }
 
 function identityRecordFromEvidence(
@@ -341,11 +411,7 @@ export function assertValidIdentityType(
 ): void {
   if (
     AUTH_RESERVED_IDENTITY_TYPES.some((reserved) => reserved === type) ||
-    (isChannelTypeRegistered
-      ? isChannelTypeRegistered(type)
-      : LEGACY_CHANNEL_IDENTITY_TYPES.some(
-          (channelType) => channelType === type,
-        ))
+    (isChannelTypeRegistered?.(type) ?? false)
   ) {
     return;
   }

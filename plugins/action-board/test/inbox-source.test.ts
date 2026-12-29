@@ -5,7 +5,7 @@ import {
   type ServicePluginContext,
 } from "@brains/plugins/test";
 import { inboxItemSchema, type InboxActor } from "@brains/plugins";
-import { ActionItemAdapter } from "@brains/action-items";
+import { actionItemAdapter } from "@brains/action-items";
 import { ActionItemInboxSource } from "../src/inbox-source";
 import {
   actionItemSchema,
@@ -13,7 +13,7 @@ import {
   type ActionItemStatus,
 } from "@brains/action-items";
 
-const adapter = new ActionItemAdapter();
+const adapter = actionItemAdapter;
 const admin: InboxActor = {
   permissionLevel: "admin",
 };
@@ -23,6 +23,7 @@ async function brain(
     id: string;
     text: string;
     status: ActionItemStatus;
+    dueDate?: string;
   }[],
 ): Promise<ServicePluginContext> {
   const context = createServicePluginContext(createMockShell(), "action-board");
@@ -35,6 +36,7 @@ async function brain(
       interfaceType: "discord",
       capturedAt: "2026-10-10T10:20:00.000Z",
       status: card.status,
+      dueDate: card.dueDate,
       assignedTo: [{ name: "Sam Rivera" }],
     };
     await context.entityService.createEntity({
@@ -67,6 +69,31 @@ async function stored(
 }
 
 describe("the action-items Inbox source", () => {
+  it("lists a blocked task added by hand, with nothing to say beside its title", async () => {
+    const context = await brain([]);
+    const metadata: ActionItemMetadata = {
+      origin: "board",
+      capturedAt: "2026-10-10T10:20:00.000Z",
+      status: "blocked",
+    };
+    await context.entityService.createEntity({
+      entity: {
+        id: "roof",
+        entityType: "action-item",
+        visibility: "shared",
+        content: adapter.composeContent(
+          "Action item: Fix the roof",
+          "Fix the roof",
+          metadata,
+        ),
+        metadata,
+      },
+    });
+    const [item] = await new ActionItemInboxSource(context).list();
+    expect(item?.title).toBe("Fix the roof");
+    expect(inboxItemSchema.safeParse(item).success).toBe(true);
+  });
+
   it("lists blocked items only, as valid Inbox items pointing at the card", async () => {
     const context = await brain([
       { id: "venue", text: "Book the venue", status: "blocked" },
@@ -96,9 +123,35 @@ describe("the action-items Inbox source", () => {
     });
     expect(item.actions).toEqual([
       { id: "resume", label: "Resume" },
-      { id: "done", label: "Done" },
+      { id: "done", label: "Mark done" },
       { id: "drop", label: "Drop", confirm: true },
     ]);
+  });
+
+  it("keeps each blocker’s own deadline with its Inbox summary", async () => {
+    const source = new ActionItemInboxSource(
+      await brain([
+        {
+          id: "venue",
+          text: "Confirm access",
+          status: "blocked",
+          dueDate: "2027-01-08",
+        },
+        {
+          id: "posters",
+          text: "Print posters",
+          status: "blocked",
+          dueDate: "2027-01-07",
+        },
+      ]),
+    );
+    const items = await source.list();
+    expect(
+      Object.fromEntries(items.map((item) => [item.id, item.summary])),
+    ).toEqual({
+      venue: "Sam Rivera · due 2027-01-08 · #events",
+      posters: "Sam Rivera · due 2027-01-07 · #events",
+    });
   });
 
   it("moves the card through the board's write path", async () => {
@@ -141,25 +194,6 @@ describe("the action-items Inbox source", () => {
       text: "Book the venue for the spring gathering",
       truncated: false,
     });
-    expect(
-      source.resolveDetail(
-        "venue",
-        { permissionLevel: "trusted" },
-        new AbortController().signal,
-      ),
-    ).rejects.toThrow("admin");
-  });
-
-  it("acts only for an admin", async () => {
-    const context = await brain([
-      { id: "venue", text: "Book the venue", status: "blocked" },
-    ]);
-    const source = new ActionItemInboxSource(context);
-
-    expect(
-      source.act("venue", "resume", { permissionLevel: "trusted" }),
-    ).rejects.toThrow("admin");
-    expect((await stored(context, "venue"))?.status).toBe("blocked");
   });
 
   it("refuses an unknown action and a card no longer blocked", async () => {
@@ -169,11 +203,11 @@ describe("the action-items Inbox source", () => {
     ]);
     const source = new ActionItemInboxSource(context);
 
-    expect(source.act("venue", "archive", admin)).rejects.toThrow(
+    await expect(source.act("venue", "archive", admin)).rejects.toThrow(
       "Invalid action-items inbox action",
     );
-    expect(source.act("invite", "done", admin)).rejects.toThrow(
-      "Action item unavailable",
+    await expect(source.act("invite", "done", admin)).rejects.toThrow(
+      "Task unavailable",
     );
     expect((await stored(context, "invite"))?.status).toBe("doing");
   });

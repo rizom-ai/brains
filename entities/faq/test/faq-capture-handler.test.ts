@@ -7,21 +7,19 @@ import type {
   UserPermissionLevel,
 } from "@brains/plugins";
 import { createPluginHarness } from "@brains/plugins/test";
+import { createMockProgressReporter } from "@brains/test-utils";
 import {
-  createMockProgressReporter,
-  createSilentLogger,
-} from "@brains/test-utils";
-import {
-  FaqCaptureHandler,
-  FaqPlugin,
   capturedReplyStore,
-  faqAdapter,
+  faqDocument,
   faqMetadata,
   faqSchema,
+  readFaq,
   type FaqClassification,
   type FaqEntity,
   SAME_QUESTION_CHECK,
 } from "../src";
+import { createFaqPlugins } from "./faq-plugins";
+import { captureHandler } from "./helpers/jobs";
 
 const CONVERSATION_ID = "conv-1";
 const SLUG = "how-do-i-publish-a-draft-post";
@@ -71,12 +69,13 @@ describe("FaqCaptureHandler", () => {
     { limit?: number; range?: { start: number; end: number } } | undefined
   >;
   let distances: DistanceResult[];
+  let signals: Array<AbortSignal | undefined>;
 
   function createHandler(
     messages: Message[] = transcript,
     sameQuestionDistance = 0.2,
-  ): FaqCaptureHandler {
-    return new FaqCaptureHandler(createSilentLogger(), {
+  ): ReturnType<typeof captureHandler> {
+    return captureHandler({
       entityService: context.entityService,
       replies: capturedReplyStore(context.runtimeState),
       sameQuestionDistance,
@@ -97,7 +96,9 @@ describe("FaqCaptureHandler", () => {
         generateObject: async <T>(
           prompt: string,
           schema: { parse(value: unknown): T },
+          signal?: AbortSignal,
         ): Promise<{ object: T }> => {
+          signals.push(signal);
           if (prompt.includes(SAME_QUESTION_CHECK)) {
             checks.push(prompt);
             return { object: schema.parse({ same: sameVerdict }) };
@@ -110,11 +111,11 @@ describe("FaqCaptureHandler", () => {
   }
 
   function capture(
-    handler: FaqCaptureHandler,
+    handler: ReturnType<typeof captureHandler>,
     userPermissionLevel: UserPermissionLevel,
     messageId = "m4",
     position = 4,
-  ): ReturnType<FaqCaptureHandler["process"]> {
+  ): ReturnType<ReturnType<typeof captureHandler>["process"]> {
     return handler.process(
       {
         conversationId: CONVERSATION_ID,
@@ -147,13 +148,11 @@ describe("FaqCaptureHandler", () => {
       entity: {
         id,
         entityType: "faq",
-        content: faqAdapter.createFaqContent(
-          frontmatter,
-          "Choose Publish in Studio.",
-        ),
+        content: faqDocument(frontmatter, "Choose Publish in Studio."),
         visibility,
         metadata: faqMetadata(frontmatter),
       },
+      options: { contentForm: "document" },
     });
     const faq = (await capturedFaqs()).find((entity) => entity.id === id);
     if (!faq) throw new Error("Expected the seeded FAQ");
@@ -176,7 +175,8 @@ describe("FaqCaptureHandler", () => {
     const harness = createPluginHarness({
       dataDir: `/tmp/test-faq-${randomUUID()}`,
     });
-    await harness.installPlugin(new FaqPlugin());
+    for (const plugin of createFaqPlugins())
+      await harness.installPlugin(plugin);
     context = harness.getEntityContext("faq");
     prompts = [];
     checks = [];
@@ -185,6 +185,7 @@ describe("FaqCaptureHandler", () => {
     searches = [];
     fetches = [];
     distances = [];
+    signals = [];
   });
 
   for (const [level, visibility] of [
@@ -198,7 +199,7 @@ describe("FaqCaptureHandler", () => {
       expect(result).toEqual({ captured: true, entityId: SLUG, merged: false });
       const [faq] = await capturedFaqs();
       expect(faq?.visibility).toBe(visibility);
-      const parsed = faqAdapter.parseFaqContent(faq?.content ?? "");
+      const parsed = readFaq(faq ?? { content: "" }, "body");
       expect(parsed.frontmatter).toEqual({
         question: "How do I publish a draft post?",
         status: "draft",
@@ -251,14 +252,11 @@ describe("FaqCaptureHandler", () => {
       { entityType: "faq", options: { filter: { visibilityScope: "public" } } },
       faqSchema,
     );
-    expect(
-      faqAdapter.parseFaqContent(faq?.content ?? "").frontmatter.sources,
-    ).toEqual([
+    expect(readFaq(faq ?? { content: "" }, "body").sources).toEqual([
       {
         id: "post:handoffs",
         title: "Handoffs between teams",
         url: "https://becca.rizom.ai/essays/handoffs",
-        excerpt: "Before anyone leaves a task we write three things down.",
         brain: { name: "Becca", url: "https://becca.rizom.ai/" },
       },
       {
@@ -276,6 +274,27 @@ describe("FaqCaptureHandler", () => {
     expect(prompts[0]).toContain("how do I publish a draft post?");
     expect(prompts[0]).toContain("Open it in Studio and choose Publish.");
     expect(prompts[0]).not.toContain("hi\n");
+  });
+
+  it("gives every model call the job's signal, so a cancelled job stops", async () => {
+    const seeded = await seed("published-draft", "restricted");
+    distances = [{ entityId: seeded.id, entityType: "faq", distance: 0.05 }];
+    const job = new AbortController();
+
+    await createHandler().process(
+      {
+        conversationId: CONVERSATION_ID,
+        messageId: "m4",
+        userPermissionLevel: "admin",
+        position: 4,
+      },
+      "job-1",
+      createMockProgressReporter(),
+      job.signal,
+    );
+
+    expect(checks).toHaveLength(1);
+    expect(signals).toEqual([job.signal, job.signal]);
   });
 
   it("creates nothing when the pair is not reusable", async () => {
@@ -352,7 +371,7 @@ describe("FaqCaptureHandler", () => {
     await capture(createHandler(), "trusted");
 
     expect(searches).toEqual([
-      faqAdapter.createFaqContent(
+      faqDocument(
         { question: "How do I publish a draft post?", status: "draft" },
         "Open the post in Studio and choose Publish.",
       ),
@@ -372,7 +391,7 @@ describe("FaqCaptureHandler", () => {
     const faqs = await capturedFaqs();
     expect(faqs).toHaveLength(1);
     expect(faqs[0]?.metadata.asked).toBe(2);
-    const parsed = faqAdapter.parseFaqContent(faqs[0]?.content ?? "");
+    const parsed = readFaq(faqs[0] ?? { content: "" }, "body");
     expect(parsed.answer).toBe("Choose Publish in Studio.");
     expect(parsed.alternatives).toEqual([
       { answer: "Open the post in Studio and choose Publish." },
@@ -387,9 +406,7 @@ describe("FaqCaptureHandler", () => {
 
     const [faq] = await capturedFaqs();
     expect(faq?.metadata.asked).toBe(2);
-    expect(faqAdapter.parseFaqContent(faq?.content ?? "").alternatives).toEqual(
-      [],
-    );
+    expect(readFaq(faq ?? { content: "" }, "body").alternatives).toEqual([]);
   });
 
   for (const [existing, level] of [
@@ -449,16 +466,17 @@ describe("FaqCaptureHandler", () => {
         // Another capture job merges its reply into the same FAQ first.
         const [current] = await capturedFaqs();
         if (!current) throw new Error("Expected the seeded FAQ");
-        const parsed = faqAdapter.parseFaqContent(current.content);
+        const parsed = readFaq(current, "body");
         const frontmatter = { ...parsed.frontmatter, asked: 2 };
         await update({
           entity: {
             ...current,
-            content: faqAdapter.createFaqContent(frontmatter, parsed.answer, [
+            content: faqDocument(frontmatter, parsed.answer, [
               { answer: "Another answer." },
             ]),
             metadata: faqMetadata(frontmatter),
           },
+          options: { contentForm: "document" },
         });
       }
       return apply(request);
@@ -473,12 +491,10 @@ describe("FaqCaptureHandler", () => {
     });
     const [faq] = await capturedFaqs();
     expect(faq?.metadata.asked).toBe(3);
-    expect(faqAdapter.parseFaqContent(faq?.content ?? "").alternatives).toEqual(
-      [
-        { answer: "Another answer." },
-        { answer: "Open the post in Studio and choose Publish." },
-      ],
-    );
+    expect(readFaq(faq ?? { content: "" }, "body").alternatives).toEqual([
+      { answer: "Another answer." },
+      { answer: "Open the post in Studio and choose Publish." },
+    ]);
   });
 
   it("finds a reply that newer messages pushed far back", async () => {

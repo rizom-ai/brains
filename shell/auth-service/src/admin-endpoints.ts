@@ -1,10 +1,7 @@
+import { requireSameOriginJson } from "@brains/plugins";
 import { z } from "@brains/utils/zod";
 import { getErrorMessage } from "@brains/utils/error";
-import {
-  privateJsonResponse,
-  readJsonRequest,
-  requireSameOriginJson,
-} from "./http-responses";
+import { privateJsonResponse, readJsonRequest } from "./http-responses";
 import {
   AUTH_ADMIN_MUTATION_ACTIONS,
   AUTH_USER_ROLES,
@@ -21,7 +18,7 @@ import {
   type AuthInvitationSummary,
   type AuthPasskeySummary,
   type AuthSetupDeliveryInput,
-} from "./admin-contracts";
+} from "@brains/contracts";
 import type { AuthIdentityType } from "./identity-store";
 import { AuthRouteTable, type AuthRoute } from "./route-table";
 import type { AuthUserRole, AuthUserStatus } from "./user-store";
@@ -52,7 +49,7 @@ export interface AuthAdminOperations {
     input: {
       idempotencyKey: string;
       displayName: string;
-      role: "admin" | "trusted";
+      role: AuthUserRole;
       delivery: AuthSetupDeliveryInput;
       peerId?: string;
     },
@@ -195,15 +192,17 @@ const adminMutationSchema = z.union([
     invitationId: z.string().min(1),
     deliveryAttemptId: z.string().min(1),
   }),
-  z.strictObject({
-    action: z.literal(AUTH_ADMIN_MUTATION_ACTIONS.createInvitation),
-    confirmation: z.literal(AUTH_ADMIN_MUTATION_ACTIONS.createInvitation),
-    idempotencyKey: z.string().trim().min(1).max(200),
-    displayName: z.string().trim().min(1).max(200),
-    role: z.enum(["admin", "trusted"]),
-    delivery: setupDeliverySchema,
-    peerId: z.string().trim().min(1).max(2_000).optional(),
-  }),
+  z
+    .strictObject({
+      action: z.literal(AUTH_ADMIN_MUTATION_ACTIONS.createInvitation),
+      confirmation: z.literal(AUTH_ADMIN_MUTATION_ACTIONS.createInvitation),
+      idempotencyKey: z.string().trim().min(1).max(200),
+      displayName: z.string().trim().min(1).max(200),
+      role: roleSchema,
+      delivery: setupDeliverySchema,
+      peerId: z.string().trim().min(1).max(2_000).optional(),
+    })
+    .refine(({ role, peerId }) => role !== "public" || peerId === undefined),
   z.strictObject({
     action: z.literal(AUTH_ADMIN_MUTATION_ACTIONS.createUser),
     confirmation: z.literal(AUTH_ADMIN_MUTATION_ACTIONS.createUser),

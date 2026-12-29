@@ -1,0 +1,103 @@
+service: rover
+image: <%= ENV['IMAGE_REPOSITORY'] %>
+
+servers:
+  web:
+    hosts:
+      - <%= ENV['SERVER_IP'] %>
+
+proxy:
+  ssl:
+    certificate_pem: CERTIFICATE_PEM
+    private_key_pem: PRIVATE_KEY_PEM
+  hosts:
+    - <%= ENV['BRAIN_DOMAIN'] %>
+    # <% if ENV['WWW_DOMAIN'] && !ENV['WWW_DOMAIN'].empty? %>
+    - <%= ENV['WWW_DOMAIN'] %>
+    # <% end %>
+    - <%= ENV['PREVIEW_DOMAIN'] %>
+  app_port: 8080
+  healthcheck:
+    path: /health/ready
+  # <% if ENV['MATRIX_ENABLED'] == 'true' %>
+  # A Matrix client holds /sync open for 30 seconds before its headers.
+  response_timeout: 120
+  # <% end %>
+
+registry:
+  server: ghcr.io
+  username: <%= ENV['REGISTRY_USERNAME'] %>
+  password:
+    - KAMAL_REGISTRY_PASSWORD
+
+builder:
+  arch: amd64
+
+env:
+  clear:
+    NODE_ENV: production
+    # <% if ENV['LOCAL_MODELS'] && !ENV['LOCAL_MODELS'].empty? %>
+    MODEL_RUNTIME_URL: http://rover-models:11434
+    # <% end %>
+    # <% if ENV['MATRIX_ENABLED'] == 'true' %>
+    # The brain's own homeserver: the brain writes its configuration and
+    # secrets into the shared directory, so none is set here.
+    MATRIX_HOMESERVER_URL: http://rover-matrix:6167
+    MATRIX_BASE_URL: http://rover-matrix:6167
+    MATRIX_SERVER_NAME: <%= ENV['BRAIN_DOMAIN'] %>
+    MATRIX_USER_ID: "@_brain:<%= ENV['BRAIN_DOMAIN'] %>"
+    MATRIX_DATA_DIR: /app/matrix
+    # <% end %>
+  secret:
+    - OPENAI_API_KEY
+    - ANTHROPIC_API_KEY
+    - GOOGLE_GENERATIVE_AI_API_KEY
+    - GIT_SYNC_TOKEN
+    - DISCORD_BOT_TOKEN
+    - DISCORD_PUBLIC_KEY
+    - DISCORD_APPLICATION_ID
+    - ATPROTO_APP_PASSWORD
+    - RESEND_API_KEY
+    - BRAIN_ENCRYPTION_KEY
+    - MAIL_TO
+    - MAIL_API_KEY
+    - MAIL_FROM
+
+# <% if (ENV['LOCAL_MODELS'] && !ENV['LOCAL_MODELS'].empty?) || ENV['MATRIX_ENABLED'] == 'true' %>
+accessories:
+# <% end %>
+# <% if ENV['LOCAL_MODELS'] && !ENV['LOCAL_MODELS'].empty? %>
+  models:
+    image: ollama/ollama:0.40.18
+    host: <%= ENV['SERVER_IP'] %>
+    env:
+      clear:
+        # Agent prompts run to ~28k tokens; the default context cuts them.
+        OLLAMA_CONTEXT_LENGTH: "32768"
+    volumes:
+      - /opt/brain-models:/root/.ollama
+    options:
+      health-cmd: ollama list
+      health-interval: 30s
+# <% end %>
+# <% if ENV['MATRIX_ENABLED'] == 'true' %>
+  matrix:
+    image: ghcr.io/matrix-construct/tuwunel:v2.0.0
+    host: <%= ENV['SERVER_IP'] %>
+    env:
+      clear:
+        TUWUNEL_CONFIG: /data/tuwunel.toml
+    # Until the brain has written its configuration on the first deploy,
+    # the homeserver exits and Kamal's restart policy starts it again.
+    volumes:
+      - /opt/brain-matrix:/data
+# <% end %>
+
+volumes:
+  - /opt/brain-data:/app/brain-data
+  - /opt/brain-runtime:/app/data
+  - /opt/brain-state:/data
+  - /opt/brain-config:/config
+  - /opt/brain-dist:/app/dist
+  - /opt/brain.yaml:/app/brain.yaml
+  - /opt/brain-matrix:/app/matrix

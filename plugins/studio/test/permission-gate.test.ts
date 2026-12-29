@@ -1,3 +1,5 @@
+import { enableChatCapability } from "./fixtures/chat-capability";
+import { directorySyncStatusContract } from "@brains/contracts";
 import { studioAssetManifestSchema } from "../src/ui-assets";
 import {
   createMockShell,
@@ -5,11 +7,11 @@ import {
   type MockShell,
 } from "@brains/plugins/test";
 import { describe, expect, it, spyOn } from "bun:test";
-import { AuthServicePlugin } from "@brains/auth-service";
+import { authServiceOf, authServicePlugin } from "@brains/auth-service";
 import type { WebRouteDefinition } from "@brains/plugins";
 
 import { z, type ZodType } from "@brains/utils/zod";
-import { studioPlugin, type StudioPlugin } from "../src";
+import { studioPlugin, type StudioPlugin } from "./studio-plugins";
 
 interface SessionMatrix {
   admin: string;
@@ -83,8 +85,294 @@ function uploadRequest(cookie?: string): Request {
 function apiRouteRequests(): RouteRequest[] {
   return [
     {
+      routePath: "/studio/api/push",
+      method: "POST",
+      request: (cookie) =>
+        request("/studio/api/push", {
+          cookie,
+          method: "POST",
+          body: { action: "status", endpoint: null },
+        }),
+    },
+    {
+      routePath: "/studio/api/rooms",
+      request: (cookie) => request("/studio/api/rooms", { cookie }),
+    },
+    {
+      routePath: "/studio/api/room-messages",
+      request: (cookie) => request("/studio/api/room-messages", { cookie }),
+    },
+    {
+      routePath: "/studio/api/room-pickup",
+      method: "POST",
+      request: (cookie) =>
+        request("/studio/api/room-pickup", {
+          cookie,
+          method: "POST",
+          body: {},
+        }),
+    },
+    {
+      routePath: "/studio/api/room-missed",
+      method: "POST",
+      request: (cookie) =>
+        request("/studio/api/room-missed", {
+          cookie,
+          method: "POST",
+          body: {},
+        }),
+    },
+    {
+      routePath: "/studio/api/room-review",
+      method: "POST",
+      request: (cookie) =>
+        request("/studio/api/room-review", {
+          cookie,
+          method: "POST",
+          body: {},
+        }),
+    },
+    {
+      routePath: "/studio/api/room-plan",
+      method: "POST",
+      request: (cookie) =>
+        request("/studio/api/room-plan", {
+          cookie,
+          method: "POST",
+          body: {},
+        }),
+    },
+    {
+      routePath: "/studio/api/room-assignment",
+      method: "POST",
+      request: (cookie) =>
+        request("/studio/api/room-assignment", {
+          cookie,
+          method: "POST",
+          body: {},
+        }),
+    },
+    {
+      routePath: "/studio/api/room-assignment-update",
+      method: "POST",
+      request: (cookie) =>
+        request("/studio/api/room-assignment-update", {
+          cookie,
+          method: "POST",
+          body: {},
+        }),
+    },
+    {
+      routePath: "/studio/api/room-readers",
+      request: (cookie) => request("/studio/api/room-readers", { cookie }),
+    },
+    {
+      routePath: "/studio/api/room-news",
+      request: (cookie) => request("/studio/api/room-news", { cookie }),
+    },
+    {
+      routePath: "/studio/api/room-file",
+      request: (cookie) => request("/studio/api/room-file", { cookie }),
+    },
+    {
+      routePath: "/studio/api/room-files",
+      method: "POST",
+      request: (cookie) =>
+        request("/studio/api/room-files", { cookie, method: "POST", body: {} }),
+    },
+    {
+      routePath: "/studio/api/rooms",
+      method: "POST",
+      request: (cookie) =>
+        request("/studio/api/rooms", { cookie, method: "POST", body: {} }),
+    },
+    {
+      routePath: "/studio/api/room-invitation",
+      method: "POST",
+      request: (cookie) =>
+        request("/studio/api/room-invitation", {
+          cookie,
+          method: "POST",
+          body: {},
+        }),
+    },
+    {
+      routePath: "/studio/api/room-people",
+      method: "POST",
+      request: (cookie) =>
+        request("/studio/api/room-people", {
+          cookie,
+          method: "POST",
+          body: {},
+        }),
+    },
+    {
+      routePath: "/studio/api/room-leave",
+      method: "POST",
+      request: (cookie) =>
+        request("/studio/api/room-leave", { cookie, method: "POST", body: {} }),
+    },
+    {
+      routePath: "/studio/api/room-withdraw",
+      method: "POST",
+      request: (cookie) =>
+        request("/studio/api/room-withdraw", {
+          cookie,
+          method: "POST",
+          body: {},
+        }),
+    },
+    {
+      routePath: "/studio/api/room-doors",
+      request: (cookie) => request("/studio/api/room-doors", { cookie }),
+    },
+    {
+      routePath: "/studio/api/room-notes",
+      request: (cookie) => request("/studio/api/room-notes", { cookie }),
+    },
+    {
+      routePath: "/studio/api/room-doors",
+      method: "POST",
+      request: (cookie) =>
+        request("/studio/api/room-doors", { cookie, method: "POST", body: {} }),
+    },
+    {
+      routePath: "/studio/api/room-activity",
+      method: "POST",
+      request: (cookie) =>
+        request("/studio/api/room-activity", {
+          cookie,
+          method: "POST",
+          body: {},
+        }),
+    },
+    {
+      routePath: "/studio/api/room-seen",
+      method: "POST",
+      request: (cookie) =>
+        request("/studio/api/room-seen", { cookie, method: "POST", body: {} }),
+    },
+    {
+      routePath: "/studio/api/room-messages",
+      method: "POST",
+      request: (cookie) =>
+        request("/studio/api/room-messages", {
+          cookie,
+          method: "POST",
+          body: {},
+        }),
+    },
+    {
+      routePath: "/studio/api/comments",
+      request: (cookie) => request("/studio/api/comments", { cookie }),
+    },
+    {
+      routePath: "/studio/api/comment-news",
+      request: (cookie) => request("/studio/api/comment-news", { cookie }),
+    },
+    {
+      routePath: "/studio/api/comments",
+      method: "POST",
+      request: (cookie) =>
+        request("/studio/api/comments", { cookie, method: "POST", body: {} }),
+    },
+    {
+      routePath: "/studio/api/changes",
+      request: (cookie) => request("/studio/api/changes", { cookie }),
+    },
+    {
+      routePath: "/studio/api/cleanup",
+      request: (cookie) => request("/studio/api/cleanup", { cookie }),
+    },
+    {
+      routePath: "/studio/api/cleanup",
+      method: "POST",
+      request: (cookie) =>
+        request("/studio/api/cleanup", { cookie, method: "POST", body: {} }),
+    },
+    {
+      routePath: "/studio/api/shared-records",
+      request: (cookie) => request("/studio/api/shared-records", { cookie }),
+    },
+    {
+      routePath: "/studio/api/shared-search",
+      method: "POST",
+      request: (cookie) =>
+        request("/studio/api/shared-search", {
+          cookie,
+          method: "POST",
+          body: { mode: "keyword", query: "forecast" },
+        }),
+    },
+    {
+      routePath: "/studio/api/shared-chat",
+      method: "POST",
+      request: (cookie) =>
+        request("/studio/api/shared-chat", {
+          cookie,
+          method: "POST",
+          body: { action: "history" },
+        }),
+    },
+    {
+      routePath: "/studio/api/shared-file",
+      request: (cookie) =>
+        request("/studio/api/shared-file?grant=missing", { cookie }),
+    },
+    {
+      routePath: "/studio/api/published-records",
+      request: (cookie) =>
+        request("/studio/api/published-records?type=missing", { cookie }),
+    },
+    {
+      routePath: "/studio/api/published-file",
+      request: (cookie) =>
+        request("/studio/api/published-file?type=missing&id=x", { cookie }),
+    },
+    {
+      routePath: "/studio/api/record-sharing",
+      method: "POST",
+      request: (cookie) =>
+        request("/studio/api/record-sharing", {
+          cookie,
+          method: "POST",
+          body: {},
+        }),
+    },
+    {
+      routePath: "/studio/api/clear-from-brains",
+      method: "POST",
+      request: (cookie) =>
+        request("/studio/api/clear-from-brains", {
+          cookie,
+          method: "POST",
+          body: {},
+        }),
+    },
+    {
       routePath: "/studio/api/types",
       request: (cookie) => request("/studio/api/types", { cookie }),
+    },
+    {
+      routePath: "/studio/api/palette",
+      request: (cookie) => request("/studio/api/palette?q=", { cookie }),
+    },
+    {
+      routePath: "/studio/api/related-entries",
+      method: "POST",
+      request: (cookie) =>
+        request("/studio/api/related-entries", {
+          cookie,
+          method: "POST",
+          body: { query: "meeting" },
+        }),
+    },
+    {
+      routePath: "/studio/api/entry-link",
+      request: (cookie) =>
+        request("/studio/api/entry-link?address=@yeehaa.io/post/tea", {
+          cookie,
+        }),
     },
     {
       routePath: "/studio/api/workspace",
@@ -97,12 +385,93 @@ function apiRouteRequests(): RouteRequest[] {
         request("/studio/api/workspace", { cookie, method: "POST", body: {} }),
     },
     {
+      routePath: "/studio/api/project-carrier",
+      method: "POST",
+      request: (cookie) =>
+        request("/studio/api/project-carrier", {
+          cookie,
+          method: "POST",
+          body: {},
+        }),
+    },
+    {
+      routePath: "/studio/api/members",
+      request: (cookie) => request("/studio/api/members", { cookie }),
+    },
+    {
+      routePath: "/studio/api/home",
+      request: (cookie) => request("/studio/api/home", { cookie }),
+    },
+    {
+      routePath: "/studio/api/form-trial",
+      method: "POST",
+      request: (cookie) =>
+        request("/studio/api/form-trial", {
+          cookie,
+          method: "POST",
+          body: {},
+        }),
+    },
+    {
+      routePath: "/studio/api/form-file",
+      method: "POST",
+      request: (cookie) =>
+        request("/studio/api/form-file", {
+          cookie,
+          method: "POST",
+          body: {},
+        }),
+    },
+    {
       routePath: "/studio/api/schema",
       request: (cookie) => request("/studio/api/schema", { cookie }),
     },
     {
       routePath: "/studio/api/images",
       request: (cookie) => request("/studio/api/images?id=example", { cookie }),
+    },
+    {
+      routePath: "/studio/api/image-details",
+      request: (cookie) =>
+        request("/studio/api/image-details?id=example", { cookie }),
+    },
+    {
+      routePath: "/studio/api/image-library",
+      request: (cookie) => request("/studio/api/image-library", { cookie }),
+    },
+    {
+      routePath: "/studio/api/image-details",
+      method: "PUT",
+      request: (cookie) =>
+        request("/studio/api/image-details", {
+          cookie,
+          method: "PUT",
+          body: {},
+        }),
+    },
+    {
+      routePath: "/studio/api/document",
+      request: (cookie) =>
+        request("/studio/api/document?id=example", { cookie }),
+    },
+    {
+      routePath: "/studio/api/document-library",
+      request: (cookie) => request("/studio/api/document-library", { cookie }),
+    },
+    {
+      routePath: "/studio/api/document-details",
+      request: (cookie) =>
+        request("/studio/api/document-details?id=example", { cookie }),
+    },
+    {
+      routePath: "/studio/api/document-details",
+      method: "PUT",
+      request: (cookie) =>
+        request("/studio/api/document-details", {
+          cookie,
+          method: "PUT",
+          body: {},
+        }),
     },
     {
       routePath: "/studio/api/destination",
@@ -127,6 +496,25 @@ function apiRouteRequests(): RouteRequest[] {
       request: (cookie) => request("/studio/api/groups/usage", { cookie }),
     },
     {
+      routePath: "/studio/api/collection-members",
+      request: (cookie) =>
+        request("/studio/api/collection-members", { cookie }),
+    },
+    {
+      routePath: "/studio/api/library-context",
+      request: (cookie) => request("/studio/api/library-context", { cookie }),
+    },
+    {
+      routePath: "/studio/api/library-context",
+      method: "POST",
+      request: (cookie) =>
+        request("/studio/api/library-context", {
+          cookie,
+          method: "POST",
+          body: {},
+        }),
+    },
+    {
       routePath: "/studio/api/hierarchy",
       request: (cookie) => request("/studio/api/hierarchy", { cookie }),
     },
@@ -139,6 +527,22 @@ function apiRouteRequests(): RouteRequest[] {
       method: "PUT",
       request: (cookie) =>
         request("/studio/api/entities", { cookie, method: "PUT", body: {} }),
+    },
+    {
+      routePath: "/studio/api/translations",
+      method: "PUT",
+      request: (cookie) =>
+        request("/studio/api/translations", {
+          cookie,
+          method: "PUT",
+          body: {},
+        }),
+    },
+    {
+      routePath: "/studio/api/conflicts",
+      method: "POST",
+      request: (cookie) =>
+        request("/studio/api/conflicts", { cookie, method: "POST", body: {} }),
     },
     {
       routePath: "/studio/api/entities",
@@ -178,6 +582,12 @@ function apiRouteRequests(): RouteRequest[] {
         }),
     },
     {
+      routePath: "/studio/api/refine",
+      method: "POST",
+      request: (cookie) =>
+        request("/studio/api/refine", { cookie, method: "POST", body: {} }),
+    },
+    {
       routePath: "/studio/api/sync-status",
       request: (cookie) => request("/studio/api/sync-status", { cookie }),
     },
@@ -185,11 +595,11 @@ function apiRouteRequests(): RouteRequest[] {
 }
 
 async function createSessionMatrix(shell: MockShell): Promise<SessionMatrix> {
-  const authPlugin = new AuthServicePlugin({
+  const authPlugin = authServicePlugin({
     storageDir: await createTempDataDir("brains-studio-permission-gate-"),
   });
   await authPlugin.register(shell);
-  const service = authPlugin.getService();
+  const service = authServiceOf(shell.getAuthRegistry());
   const admin = await service.createAuthSession();
 
   const trustedUser = await service.createUser({
@@ -228,14 +638,6 @@ async function createSessionMatrix(shell: MockShell): Promise<SessionMatrix> {
     invited: invited.cookie,
     suspended: suspended.cookie,
   };
-}
-
-function enableChatCapability(shell: MockShell): void {
-  const getPluginPackageName = shell.getPluginPackageName.bind(shell);
-  shell.getPluginPackageName = (pluginId): string | undefined =>
-    pluginId === "web-chat"
-      ? "@brains/web-chat"
-      : getPluginPackageName(pluginId);
 }
 
 async function setup(): Promise<{
@@ -285,6 +687,26 @@ describe("Studio active-session gate inversion", () => {
     );
   });
 
+  it("requires encrypted storage even for a Trusted reader with Chat", async () => {
+    const { shell, plugin, sessions } = await setup();
+    enableChatCapability(shell);
+    const path = "/studio/api/shared-chat";
+    const result = await findRoute(plugin, path, "POST").handler(
+      request(path, {
+        cookie: sessions.trusted,
+        method: "POST",
+        body: { action: "history" },
+      }),
+    );
+    expect(result.status).toBe(404);
+    const list = "/studio/api/shared-records";
+    const response = await findRoute(plugin, list).handler(
+      request(list, { cookie: sessions.trusted }),
+    );
+    expect(response.status).toBe(200);
+    expect(await response.text()).not.toContain("canChat");
+  });
+
   it("inventories every API route under its exact capability floor", async () => {
     const { plugin, sessions } = await setup();
     const apiRoutes = apiRouteRequests();
@@ -313,7 +735,15 @@ describe("Studio active-session gate inversion", () => {
         routeCase.request(sessions.trusted),
       );
       expect(trustedResponse.status).not.toBe(401);
-      if (routeCase.routePath === "/studio/api/sync-status") {
+      const adminOnly =
+        routeCase.routePath === "/studio/api/sync-status" ||
+        routeCase.routePath === "/studio/api/cleanup" ||
+        routeCase.routePath === "/studio/api/room-invitation" ||
+        routeCase.routePath === "/studio/api/room-doors" ||
+        routeCase.routePath === "/studio/api/room-notes" ||
+        routeCase.routePath === "/studio/api/record-sharing" ||
+        routeCase.routePath === "/studio/api/clear-from-brains";
+      if (adminOnly) {
         expect(trustedResponse.status).toBe(403);
         expect(await trustedResponse.json()).toEqual({
           error: "Admin Studio capability required",
@@ -326,6 +756,7 @@ describe("Studio active-session gate inversion", () => {
       if (routeCase.routePath === "/studio/api/types") {
         expect(publicResponse.status).toBe(200);
         expect(await publicResponse.json()).toEqual({
+          mediaCounts: {},
           groupings: [],
           types: [],
           workspaces: [
@@ -337,9 +768,32 @@ describe("Studio active-session gate inversion", () => {
               priority: 0,
               permission: "public",
               entityTypes: [],
+              section: "brain",
+            },
+            {
+              id: "studio:shared",
+              pluginId: "studio",
+              label: "Shared with me",
+              rendererName: "StudioSharedWithMe",
+              priority: 1,
+              permission: "public",
+              entityTypes: [],
+              section: "library",
             },
           ],
         });
+      } else if (
+        routeCase.routePath === "/studio/api/shared-records" ||
+        routeCase.routePath === "/studio/api/shared-search"
+      ) {
+        expect(publicResponse.status).toBe(200);
+        expect(await publicResponse.json()).toMatchObject({ records: [] });
+      } else if (
+        routeCase.routePath === "/studio/api/shared-file" ||
+        routeCase.routePath === "/studio/api/published-records" ||
+        routeCase.routePath === "/studio/api/published-file"
+      ) {
+        expect(publicResponse.status).toBe(404);
       } else if (routeCase.routePath === "/studio/api/workspace") {
         // Workspace discovery and execution pass the active-session perimeter;
         // the registry applies each workspace's own floor before providers.
@@ -347,10 +801,9 @@ describe("Studio active-session gate inversion", () => {
       } else {
         expect(publicResponse.status).toBe(403);
         expect(await publicResponse.json()).toEqual({
-          error:
-            routeCase.routePath === "/studio/api/sync-status"
-              ? "Admin Studio capability required"
-              : "Trusted Studio capability required",
+          error: adminOnly
+            ? "Admin Studio capability required"
+            : "Trusted Studio capability required",
         });
       }
 
@@ -364,7 +817,7 @@ describe("Studio active-session gate inversion", () => {
     }
   });
 
-  it("keeps only static assets and legacy redirects as anonymous non-data exceptions", async () => {
+  it("keeps only static assets as an anonymous non-data exception", async () => {
     const { plugin } = await setup();
 
     const manifest = studioAssetManifestSchema.parse(
@@ -376,14 +829,6 @@ describe("Studio active-session gate inversion", () => {
       request(`/studio/assets/${manifest.entrypoints.script}`),
     );
     expect(asset.status).toBe(200);
-
-    const redirect = await findRoute(plugin, "/cms").handler(
-      request("/cms/entities/note/example?view=edit"),
-    );
-    expect(redirect.status).toBe(308);
-    expect(redirect.headers.get("location")).toBe(
-      "/studio/entities/note/example?view=edit",
-    );
   });
 
   it("admits every active session to shell entries", async () => {
@@ -487,27 +932,23 @@ describe("Studio active-session gate inversion", () => {
       assistCalls += 1;
       return { object: schema.parse({ suggestion: "Never reached" }) };
     };
-    await shell.getMessageBus().send({
-      type: "studio:register-workspace",
-      sender: "test-workspace",
-      payload: {
-        id: "test-workspace",
-        pluginId: "test-workspace",
-        label: "Test workspace",
-        rendererName: "DeclarativeOperatorWorkspace",
-        priority: 1,
-        accessHandler: () => {
-          workspaceAccessChecks += 1;
-          return true;
-        },
-        dataProvider: async () => {
-          workspaceReads += 1;
-          return {};
-        },
-        actionHandler: async () => {
-          workspaceActions += 1;
-          return {};
-        },
+    shell.getStudioWorkspaceRegistry().register({
+      id: "test-workspace",
+      pluginId: "test-workspace",
+      label: "Test workspace",
+      rendererName: "DeclarativeOperatorWorkspace",
+      priority: 1,
+      accessHandler: () => {
+        workspaceAccessChecks += 1;
+        return true;
+      },
+      dataProvider: async () => {
+        workspaceReads += 1;
+        return {};
+      },
+      actionHandler: async () => {
+        workspaceActions += 1;
+        return {};
       },
     });
 
@@ -600,10 +1041,12 @@ describe("Studio active-session gate inversion", () => {
   it("keeps repository sync metadata Admin-only after gate inversion", async () => {
     const { shell, plugin, sessions } = await setup();
     let syncReads = 0;
-    shell.getMessageBus().subscribe("sync:status:request", async () => {
-      syncReads += 1;
-      return { success: true, data: {} };
-    });
+    shell
+      .getMessageBus()
+      .subscribe(directorySyncStatusContract.name, async () => {
+        syncReads += 1;
+        return { success: true, data: {} };
+      });
 
     for (const cookie of [sessions.public, sessions.trusted]) {
       const response = await findRoute(
@@ -617,6 +1060,29 @@ describe("Studio active-session gate inversion", () => {
       });
     }
     expect(syncReads).toBe(0);
+  });
+
+  it("requires a same-origin request on every API write and on no read", async () => {
+    const { plugin, sessions } = await setup();
+    const verdicts: string[] = [];
+    for (const routeCase of apiRouteRequests()) {
+      const method = routeCase.method ?? "GET";
+      const route = findRoute(plugin, routeCase.routePath, method);
+      const crossOrigin = routeCase.request(sessions.admin);
+      crossOrigin.headers.set("Origin", "https://evil.example.com");
+      const response = await route.handler(crossOrigin);
+      const refused =
+        response.status === 403 &&
+        (await response.json().catch(() => null))?.error ===
+          "Same-origin request required";
+      verdicts.push(`${method} ${routeCase.routePath} ${refused}`);
+    }
+    expect(verdicts).toEqual(
+      apiRouteRequests().map(
+        (routeCase) =>
+          `${routeCase.method ?? "GET"} ${routeCase.routePath} ${(routeCase.method ?? "GET") !== "GET"}`,
+      ),
+    );
   });
 
   it("rejects cross-origin requests on every cookie-authenticated mutation", async () => {

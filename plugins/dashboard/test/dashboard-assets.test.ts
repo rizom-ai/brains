@@ -6,12 +6,8 @@ describe("DashboardAssetRegistry", () => {
     const first = new DashboardAssetRegistry("/ops/");
     const second = new DashboardAssetRegistry("/ops");
 
-    const firstUrls = first.createRenderUrls({
-      themeCSS: ":root { --accent: lime; }",
-    });
-    const secondUrls = second.createRenderUrls({
-      themeCSS: ":root { --accent: lime; }",
-    });
+    const firstUrls = first.createRenderUrls();
+    const secondUrls = second.createRenderUrls();
 
     expect(firstUrls).toEqual(secondUrls);
     expect(firstUrls.dashboardStyles).toMatch(
@@ -27,7 +23,7 @@ describe("DashboardAssetRegistry", () => {
 
   it("keeps the pre-paint climate bootstrap out of the deferred client asset", async () => {
     const registry = new DashboardAssetRegistry("/dashboard");
-    const urls = registry.createRenderUrls({});
+    const urls = registry.createRenderUrls();
     const route = registry
       .getRoutes()
       .find((candidate) => candidate.path === urls.dashboardScript);
@@ -47,9 +43,7 @@ describe("DashboardAssetRegistry", () => {
 
   it("serves immutable typed theme assets and supports ETag revalidation", async () => {
     const registry = new DashboardAssetRegistry("/dashboard");
-    const urls = registry.createRenderUrls({
-      themeCSS: ".dashboard { color: red; }",
-    });
+    const urls = registry.createRenderUrls();
     const path = urls.themeStyles;
     if (!path) throw new Error("Expected theme stylesheet URL");
     const route = registry
@@ -66,7 +60,7 @@ describe("DashboardAssetRegistry", () => {
       "public, max-age=31536000, immutable",
     );
     expect(response?.headers.get("X-Content-Type-Options")).toBe("nosniff");
-    expect(await response?.text()).toBe(".dashboard { color: red; }");
+    expect(await response?.text()).toContain("Bricolage Grotesque");
 
     const etag = response?.headers.get("ETag") ?? "";
     const notModified = await route?.handler(

@@ -1,3 +1,4 @@
+import { targetedSetupFailureDescription } from "./targeted-setup-service";
 import {
   authenticationResponseSchema,
   registrationResponseSchema,
@@ -5,11 +6,11 @@ import {
 import type {
   PasskeyRegistrationUser,
   PasskeyService,
-  WebAuthnRequestContext,
 } from "./passkey-service";
 import type { AuthSessionPersistence } from "./session-store";
 import type { ResolvedSetupToken, SetupFlow } from "./setup-flow";
-import { issuerFromRequest, isSecureRequest } from "./issuer";
+import { webAuthnRequestContext } from "./issuer";
+import { isSecureRequest } from "./secure-request";
 import { jsonResponse, oauthErrorResponse } from "./http-responses";
 
 /** The passkey operations these endpoints drive. */
@@ -28,7 +29,10 @@ export type EndpointSessions = Pick<AuthSessionPersistence, "createSession">;
 /** The setup-token operations these endpoints perform. */
 export type EndpointSetupFlow = Pick<
   SetupFlow,
-  "resolveSetupToken" | "hasConflictingAccountSession" | "consumeSetupToken"
+  | "resolveSetupToken"
+  | "hasConflictingAccountSession"
+  | "consumeSetupToken"
+  | "isSetUp"
 >;
 
 export interface WebAuthnEndpointsOptions {
@@ -89,74 +93,53 @@ export class WebAuthnEndpoints {
     this.recordAuditEvent = options.recordAuditEvent;
   }
 
+  // The browser may save a passkey as soon as it receives options. Check
+  // delivery before that prompt and again on verify in case access changed.
+  private async registrationUser(
+    setup: ResolvedSetupToken,
+  ): Promise<PasskeyRegistrationUser> {
+    const user = await this.registrationUserProvider(
+      setup.targetUserId ?? undefined,
+    );
+    if (setup.targetUserId) {
+      await this.validateTargetedRegistration?.({
+        ...setup,
+        targetUserId: setup.targetUserId,
+      });
+    }
+    return user;
+  }
+
   async handleRegistrationOptions(request: Request): Promise<Response> {
-    const setup = await this.setupFlow.resolveSetupToken(request);
-    if (
-      (await this.passkeyService.hasCredentials()) &&
-      setup?.targetUserId == null
-    ) {
-      return oauthErrorResponse(
-        "access_denied",
-        "Passkey setup already completed",
-      );
-    }
-    if (!setup) {
-      return oauthErrorResponse("access_denied", "Invalid setup token");
-    }
-    if (await this.setupFlow.hasConflictingAccountSession(request, setup)) {
-      return oauthErrorResponse(
-        "access_denied",
-        "Sign out before using a setup link for another account",
-      );
-    }
+    const setup = await this.resolveRegistrationSetup(request);
+    if (setup instanceof Response) return setup;
 
     try {
       const options = await this.passkeyService.generateRegistrationOptions(
         webAuthnRequestContext(request),
-        await this.registrationUserProvider(setup.targetUserId ?? undefined),
+        await this.registrationUser(setup),
       );
       return jsonResponse(options);
-    } catch {
+    } catch (error) {
       return oauthErrorResponse(
         "access_denied",
-        "Passkey registration user is unavailable",
+        targetedSetupFailureDescription(error),
       );
     }
   }
 
   async handleRegistrationVerify(request: Request): Promise<Response> {
-    const setup = await this.setupFlow.resolveSetupToken(request);
-    if (
-      (await this.passkeyService.hasCredentials()) &&
-      setup?.targetUserId == null
-    ) {
-      return oauthErrorResponse(
-        "access_denied",
-        "Passkey setup already completed",
-      );
-    }
-    if (!setup) {
-      return oauthErrorResponse("access_denied", "Invalid setup token");
-    }
-    if (await this.setupFlow.hasConflictingAccountSession(request, setup)) {
-      return oauthErrorResponse(
-        "access_denied",
-        "Sign out before using a setup link for another account",
-      );
-    }
+    const setup = await this.resolveRegistrationSetup(request);
+    if (setup instanceof Response) return setup;
 
     if (setup.targetUserId) {
       try {
-        await this.registrationUserProvider(setup.targetUserId);
-        await this.validateTargetedRegistration?.({
-          ...setup,
-          targetUserId: setup.targetUserId,
-        });
-      } catch {
+        await this.registrationUser(setup);
+      } catch (error) {
         await this.recordRegistrationFailure(setup.targetUserId);
         return oauthErrorResponse(
           "access_denied",
-          "Passkey registration user is unavailable",
+          targetedSetupFailureDescription(error),
         );
       }
     }
@@ -190,22 +173,51 @@ export class WebAuthnEndpoints {
           ...setup,
           targetUserId: setup.targetUserId,
         });
-      } catch {
+      } catch (error) {
         await this.recordRegistrationFailure(setup.targetUserId);
         return oauthErrorResponse(
           "access_denied",
-          "Passkey registration user is unavailable",
+          targetedSetupFailureDescription(error),
         );
       }
     } else {
       await this.setupFlow.consumeSetupToken(setup.token);
     }
     const session = await this.sessionStore.createSession(result.subject, {
+      browserRequest: request,
       secure: isSecureRequest(request),
+      userAgent: request.headers.get("user-agent"),
     });
     return jsonResponse({ verified: true }, 200, {
       "Set-Cookie": session.cookie,
     });
+  }
+
+  /**
+   * The setup gate both registration endpoints sit behind: a setup token is
+   * required, and once someone can sign in only a targeted token can add one.
+   * Returns the resolved setup, or the refusal to send instead.
+   */
+  private async resolveRegistrationSetup(
+    request: Request,
+  ): Promise<ResolvedSetupToken | Response> {
+    const setup = await this.setupFlow.resolveSetupToken(request);
+    if (setup?.targetUserId == null && (await this.setupFlow.isSetUp())) {
+      return oauthErrorResponse(
+        "access_denied",
+        "Passkey setup already completed",
+      );
+    }
+    if (!setup) {
+      return oauthErrorResponse("access_denied", "Invalid setup token");
+    }
+    if (await this.setupFlow.hasConflictingAccountSession(request, setup)) {
+      return oauthErrorResponse(
+        "access_denied",
+        "Sign out before using a setup link for another account",
+      );
+    }
+    return setup;
   }
 
   private async recordRegistrationFailure(
@@ -259,19 +271,12 @@ export class WebAuthnEndpoints {
     }
 
     const session = await this.sessionStore.createSession(result.subject, {
+      browserRequest: request,
       secure: isSecureRequest(request),
+      userAgent: request.headers.get("user-agent"),
     });
     return jsonResponse({ verified: true }, 200, {
       "Set-Cookie": session.cookie,
     });
   }
-}
-
-function webAuthnRequestContext(request: Request): WebAuthnRequestContext {
-  const issuer = issuerFromRequest(request);
-  const origin = new URL(issuer);
-  return {
-    origin: origin.origin,
-    rpID: origin.hostname,
-  };
 }

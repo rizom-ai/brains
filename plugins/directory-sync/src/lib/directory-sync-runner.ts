@@ -3,6 +3,8 @@ import type { CleanupResult, ImportResult, SyncResult } from "../types";
 
 export interface DirectorySyncRunnerDeps {
   logger: Logger;
+  /** Before importing: a renamed file is otherwise imported as a new one. */
+  settleMovedFiles: () => Promise<void>;
   importEntities: () => Promise<ImportResult>;
   removeOrphanedEntities: () => Promise<CleanupResult>;
   markSynced: (syncedAt: Date) => void;
@@ -20,6 +22,7 @@ export async function runDirectorySync(
   const startTime = Date.now();
   deps.logger.debug("Starting sync (import only)");
 
+  await deps.settleMovedFiles();
   const importResult = await deps.importEntities();
   const cleanupResult = await deps.removeOrphanedEntities();
 

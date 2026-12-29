@@ -1,5 +1,6 @@
 import {
   actorRefSchema,
+  answerReadersSchema,
   OperationProvenanceSchema,
   type ProvenanceEntityReference,
 } from "@brains/contracts";
@@ -32,13 +33,16 @@ type JobContextInputSchema = z.ZodObject<
     operationType: typeof OperationTypeEnum;
     operationTarget: z.ZodOptional<z.ZodString>;
     interfaceType: z.ZodOptional<z.ZodString>;
+    interfaceId: z.ZodOptional<z.ZodString>;
     conversationId: z.ZodOptional<z.ZodString>;
     channelId: z.ZodOptional<z.ZodString>;
+    readers: z.ZodOptional<typeof answerReadersSchema>;
     requestedByActor: z.ZodOptional<typeof actorRefSchema>;
     requestedByUserId: z.ZodOptional<z.ZodString>;
     requestedByInterface: z.ZodOptional<z.ZodString>;
     silent: z.ZodOptional<z.ZodBoolean>;
     provenance: z.ZodOptional<typeof OperationProvenanceSchema>;
+    fromBrains: z.ZodOptional<z.ZodArray<z.ZodString>>;
   },
   z.core.$loose
 >;
@@ -58,8 +62,14 @@ export const JobContextInputSchema: JobContextInputSchema = z.looseObject({
   operationTarget: z.string().optional(),
   // Routing context for progress message delivery
   interfaceType: z.string().optional(), // Which interface triggered the job (e.g., "matrix", "cli")
+  // The installed interface the job's turn came through, its plugin id: the
+  // one whose messages its progress edits, even when another installed
+  // interface shares its channel type
+  interfaceId: z.string().optional(),
   conversationId: z.string().optional(), // Durable conversation/session to route progress messages to
   channelId: z.string().optional(), // Transport channel/room to route progress messages to
+  // Who could read along there when the job was asked for
+  readers: answerReadersSchema.optional(),
   requestedByActor: actorRefSchema.optional(),
   requestedByUserId: z.string().optional(),
   requestedByInterface: z.string().optional(),
@@ -67,6 +77,9 @@ export const JobContextInputSchema: JobContextInputSchema = z.looseObject({
   // embedding jobs that would otherwise spam every subscriber)
   silent: z.boolean().optional(),
   provenance: OperationProvenanceSchema.optional(),
+  // The brains whose shared content was read for whatever queued the job:
+  // what it writes is written from them too.
+  fromBrains: z.array(z.string()).optional(),
 });
 
 export type JobContextInput = z.output<typeof JobContextInputSchema>;
@@ -84,13 +97,16 @@ export const JobContextSchema: z.ZodObject<
   operationType: OperationTypeEnum,
   operationTarget: z.string().optional(),
   interfaceType: z.string().optional(),
+  interfaceId: z.string().optional(),
   conversationId: z.string().optional(),
   channelId: z.string().optional(),
+  readers: answerReadersSchema.optional(),
   requestedByActor: actorRefSchema.optional(),
   requestedByUserId: z.string().optional(),
   requestedByInterface: z.string().optional(),
   silent: z.boolean().optional(),
   provenance: OperationProvenanceSchema.optional(),
+  fromBrains: z.array(z.string()).optional(),
   rootJobId: z.string(), // Added by job queue service when job is created
 });
 
@@ -131,6 +147,12 @@ export interface JobOptions {
   deduplicationKey?: string; // Optional key for fine-grained deduplication
   /** Projection identity used to advance inherited causal provenance. */
   projection?: ProjectionJobContext;
+  /**
+   * Start an operation of its own rather than join the one enqueuing it: the
+   * job is its own root. For background work an event merely wakes up, whose
+   * completion is reported for itself, not as a step of the event's handling.
+   */
+  detached?: boolean;
   /**
    * Override rootJobId for batch child jobs
    * External callers should not use this - it's set automatically by the job queue service

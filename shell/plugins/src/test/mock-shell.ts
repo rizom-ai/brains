@@ -1,11 +1,15 @@
+import { AtprotoProjectionRegistry } from "@brains/atproto-contracts";
+import { createSealing } from "../internal/sealing";
 import {
   AccountSettingsRegistry,
   AttachmentRegistry,
+  AuthRegistry,
   ChannelRegistry,
   InboxFollowUpRegistry,
   InboxRegistry,
   OperationalHealthRegistry,
   RuntimeUploadRegistry,
+  StudioWorkspaceRegistry,
   createAttachmentsNamespace,
   createRuntimeUploadsNamespace,
 } from "../index";
@@ -32,6 +36,7 @@ import type {
   InteractionInfo,
   InteractionInfoInput,
   IDaemonRegistry,
+  IMessageBus,
 } from "../index";
 import type { RegisteredHttpRoute } from "../types/http-routes";
 import type { Template } from "@brains/templates";
@@ -41,16 +46,22 @@ import {
   RenderService,
 } from "@brains/templates";
 import type { Logger } from "@brains/utils/logger";
-import type { DefaultQueryResponse } from "@brains/contracts";
+import type { CapacityReport, DefaultQueryResponse } from "@brains/contracts";
 import { defaultQueryResponseSchema } from "@brains/contracts";
 import { type IEntityService, type BaseEntity } from "@brains/entity-service";
+import type { RecurringCheckDefinition } from "@brains/recurring-checks";
 import { createMockEntityStore } from "./mock-entity-store";
 import { createMockMessageBus } from "./mock-message-bus";
 import { createMockEntityRegistry } from "./mock-entity-registry";
 import { createMockJobQueue } from "./mock-job-queue";
 import { createMockContentServices } from "./mock-content";
+import {
+  CallerAuthorizer,
+  type PrincipalResolver,
+} from "@brains/content-service";
 import { createMockDaemonRegistry } from "./mock-daemon-registry";
 import { createMockAnalyticsRegistry } from "./mock-analytics-registry";
+import { AgentCapabilityRegistry } from "../agent-capability-registry";
 import { createMockEntityService } from "./mock-entity-service";
 import type {
   IRuntimeStateNamespace,
@@ -58,6 +69,8 @@ import type {
   RuntimeStateRecordValue,
   RuntimeStateScopeOptions,
 } from "@brains/runtime-state";
+import { prepareRuntimeStateValue } from "@brains/runtime-state";
+import { isDeepStrictEqual } from "node:util";
 import type { ViewTemplateRegistry } from "@brains/templates";
 import type { IConversationService } from "@brains/conversation-service";
 import { z } from "@brains/utils/zod";
@@ -73,6 +86,7 @@ import type {
   ImageGenerationResult,
   JudgeInput,
   AIGenerationSchema,
+  ImageBytes,
 } from "@brains/ai-service";
 import { createSilentLogger } from "@brains/test-utils";
 
@@ -85,11 +99,18 @@ export interface MockShell extends IShell {
   clearEntities(): void;
   registerPlugin(plugin: Plugin): void;
   addPlugin(plugin: Plugin): void;
+  /**
+   * Serve the brain's HTTP surface, as a web brain does. A plugin reads it
+   * when it registers, so set it before the plugin under test registers.
+   */
+  serveHttp(): void;
   getPlugin(pluginId: string): Plugin | undefined;
   getTemplates(): Map<string, Template>;
   setAgentService(agentService: IAgentService): void;
   setConversationService(conversationService: IConversationService): void;
   getDaemonRegistry(): IDaemonRegistry;
+  /** A registered recurring check, by its `pluginId:checkId`. */
+  getRecurringCheck(checkId: string): RecurringCheckDefinition | undefined;
 }
 
 export interface MockShellOptions {
@@ -107,6 +128,12 @@ export interface MockShellOptions {
   localSiteUrl?: string;
   /** Prefer local runtime URLs over public domain URLs */
   preferLocalUrls?: boolean;
+  /** Run as a production brain rather than local development */
+  production?: boolean;
+  /** Serve the brain's HTTP surface, as a web brain's serving process does */
+  servesHttp?: boolean;
+  /** Open the preview only after a login, as the HTTP host does by default */
+  previewRequiresLogin?: boolean;
   /** Shared conversation spaces */
   spaces?: string[];
   /** Optional composition-selected semantic profile kind */
@@ -115,6 +142,12 @@ export interface MockShellOptions {
   themeCSS?: string;
   /** Replace the stateful in-memory entity fake with canned reads. */
   entityService?: IEntityService;
+  /** Account lookup for requester authority; default: no auth runtime. */
+  resolvePrincipal?: PrincipalResolver;
+  /** The bus plugins built on this shell ride; default: a delivering double. */
+  messageBus?: IMessageBus;
+  /** The deployment's encryption key; default: none, so nothing is sealed. */
+  encryptionKey?: string;
 }
 
 function createDefaultMockAgentService(): IAgentService {
@@ -138,23 +171,23 @@ export function createMemoryRuntimeStateNamespace(): IRuntimeStateNamespace {
   >();
 
   return {
-    scoped: <T>(
-      options: RuntimeStateScopeOptions<T>,
-    ): IRuntimeStateStore<T> => {
+    scoped: <T, TInput = T>(
+      options: RuntimeStateScopeOptions<T, TInput>,
+    ): IRuntimeStateStore<T, TInput> => {
       if (!namespaces.has(options.namespace)) {
         namespaces.set(options.namespace, new Map());
       }
       const records = namespaces.get(options.namespace);
       if (!records) throw new Error("Runtime state namespace missing");
 
-      return {
+      return Object.freeze<IRuntimeStateStore<T, TInput>>({
         get: async (key): Promise<T | null> => {
           const record = records.get(key);
           return record ? options.schema.parse(record.value) : null;
         },
         has: async (key): Promise<boolean> => records.has(key),
         set: async (key, value): Promise<void> => {
-          const parsed = options.schema.parse(value);
+          const parsed = prepareRuntimeStateValue(options.schema, value);
           const existing = records.get(key);
           const now = new Date();
           records.set(key, {
@@ -164,19 +197,18 @@ export function createMemoryRuntimeStateNamespace(): IRuntimeStateNamespace {
           });
         },
         setIfNotExists: async (key, value): Promise<boolean> => {
+          const parsed = prepareRuntimeStateValue(options.schema, value);
           if (records.has(key)) return false;
-          const parsed = options.schema.parse(value);
           const now = new Date();
           records.set(key, { value: parsed, createdAt: now, updatedAt: now });
           return true;
         },
         compareAndSet: async (key, expected, value): Promise<boolean> => {
-          const parsedExpected = options.schema.parse(expected);
-          const parsedValue = options.schema.parse(value);
+          const parsedValue = prepareRuntimeStateValue(options.schema, value);
           const existing = records.get(key);
           if (
             !existing ||
-            JSON.stringify(existing.value) !== JSON.stringify(parsedExpected)
+            !isDeepStrictEqual(options.schema.parse(existing.value), expected)
           )
             return false;
           records.set(key, {
@@ -215,7 +247,7 @@ export function createMemoryRuntimeStateNamespace(): IRuntimeStateNamespace {
           for (const key of keys) records.delete(key);
           return keys.length;
         },
-      };
+      });
     },
   };
 }
@@ -229,8 +261,10 @@ function createDefaultMockConversationService(): IConversationService {
     getConversation: async () => null,
     listConversations: async () => [],
     searchConversations: async () => [],
+    mentionsArtifact: async () => false,
     updateConversationMetadata: async () => false,
     deleteConversation: async () => false,
+    forgetMessages: async () => 0,
     deleteExpiredGuestConversations: async () => 0,
     close: (): void => {},
   };
@@ -253,12 +287,16 @@ export function createMockShell(options: MockShellOptions = {}): MockShell {
     dataDir: options.dataDir ?? "/tmp/mock-shell-test-data",
   });
   const runtimeState = createMemoryRuntimeStateNamespace();
+  const sealing = createSealing(options.encryptionKey);
   const profileKindRegistry = new ProfileKindRegistry(options.profileKind);
   const channelRegistry = new ChannelRegistry();
   const inboxRegistry = new InboxRegistry();
   const inboxFollowUpRegistry = new InboxFollowUpRegistry();
   const operationalHealthRegistry = new OperationalHealthRegistry();
   const accountSettingsRegistry = new AccountSettingsRegistry();
+  const studioWorkspaceRegistry = new StudioWorkspaceRegistry();
+  const authRegistry = new AuthRegistry();
+  const atprotoProjectionRegistry = new AtprotoProjectionRegistry();
 
   // Stateful backing stores. The entity state is one store shared by the
   // service double, the registry double and the message bus; the names below
@@ -268,6 +306,7 @@ export function createMockShell(options: MockShellOptions = {}): MockShell {
   const { entities, types: entityTypes } = entityStore;
   const templates = InMemoryTemplateRegistry.createFresh();
   const plugins = new Map<string, Plugin>();
+  let servesHttp = options.servesHttp ?? false;
 
   let agentService: IAgentService =
     options.agentService ?? createDefaultMockAgentService();
@@ -275,7 +314,7 @@ export function createMockShell(options: MockShellOptions = {}): MockShell {
     options.conversationService ?? createDefaultMockConversationService();
 
   // --- Message Bus (stateful — plugins subscribe during register, tests send) ---
-  const messageBus = createMockMessageBus();
+  const messageBus = options.messageBus ?? createMockMessageBus();
 
   // --- Entity Service (stateful) ---
   const defaultEntityService = createMockEntityService(entityStore);
@@ -301,7 +340,10 @@ export function createMockShell(options: MockShellOptions = {}): MockShell {
   // --- Analytics Registry ---
   // --- Daemon and Analytics registries ---
   const analyticsRegistry = createMockAnalyticsRegistry();
+  const agentCapabilities = new AgentCapabilityRegistry();
   const daemonRegistry = createMockDaemonRegistry();
+  // Recorded, not scheduled, so a test can run a check by hand.
+  const recurringChecks = new Map<string, RecurringCheckDefinition>();
 
   // Advertised by the shell itself, not by either registry.
   const endpoints: EndpointInfo[] = [];
@@ -357,6 +399,13 @@ export function createMockShell(options: MockShellOptions = {}): MockShell {
     // Core services
     getMessageBus: () => messageBus,
     getContentService: () => contentService,
+    // Built per call over the current permission service, which tests may
+    // reassign after a plugin registered.
+    getCallerAuthorizer: () =>
+      new CallerAuthorizer(
+        shell.getPermissionService(),
+        options.resolvePrincipal ?? (async (): Promise<null> => null),
+      ),
     getLogger: () => logger,
     getEntityService: () => entityService,
     getEntityRegistry: () => entityRegistry,
@@ -366,7 +415,20 @@ export function createMockShell(options: MockShellOptions = {}): MockShell {
     getRuntimeUploadRegistry: () =>
       createRuntimeUploadsNamespace(runtimeUploadRegistry),
     getRuntimeState: () => runtimeState,
-    getRecurringChecks: () => ({ register: () => () => {} }),
+    getSealing: () => sealing,
+    getRecurringChecks: (pluginId: string) => ({
+      register: (check: RecurringCheckDefinition): (() => void) => {
+        const checkId = `${pluginId}:${check.id}`;
+        if (recurringChecks.has(checkId)) {
+          throw new Error(`Recurring check already registered: ${checkId}`);
+        }
+        recurringChecks.set(checkId, check);
+        return (): void => {
+          recurringChecks.delete(checkId);
+        };
+      },
+    }),
+    getRecurringCheck: (checkId: string) => recurringChecks.get(checkId),
     getConversationService: () => conversationService,
     getMCPService: () => mcpTransport,
     listToolsForPermissionLevel: (_level: unknown): ToolInfo[] => [],
@@ -391,9 +453,16 @@ export function createMockShell(options: MockShellOptions = {}): MockShell {
     getInboxFollowUpRegistry: () => inboxFollowUpRegistry,
     getOperationalHealthRegistry: () => operationalHealthRegistry,
     getAccountSettingsRegistry: () => accountSettingsRegistry,
+    getStudioWorkspaceRegistry: () => studioWorkspaceRegistry,
+    getAuthRegistry: () => authRegistry,
+    getAtprotoProjectionRegistry: () => atprotoProjectionRegistry,
     getDomain: (): string | undefined => options.domain,
     getLocalSiteUrl: (): string | undefined => options.localSiteUrl,
     shouldPreferLocalUrls: (): boolean => options.preferLocalUrls ?? false,
+    isProduction: (): boolean => options.production ?? false,
+    servesHttp: (): boolean => servesHttp,
+    servesHttpOnLoopbackOnly: (): boolean => false,
+    previewRequiresLogin: (): boolean => options.previewRequiresLogin ?? true,
     getThemeCSS: (): string => options.themeCSS ?? "",
     getSpaces: (): string[] => options.spaces ?? [],
 
@@ -439,6 +508,10 @@ export function createMockShell(options: MockShellOptions = {}): MockShell {
         (a, b) => a.priority - b.priority || a.label.localeCompare(b.label),
       ),
     }),
+    getCapacity: async (): Promise<CapacityReport> => ({
+      limits: [],
+      unanswered: 0,
+    }),
     getRuntimeReadiness: async (): Promise<RuntimeReadiness> => ({
       status: "ready",
       operationalStatus: "operational",
@@ -457,6 +530,7 @@ export function createMockShell(options: MockShellOptions = {}): MockShell {
           latestClaimAgeMs: null,
           oldestProcessingAgeMs: null,
           staleLeaseCount: 0,
+          unclaimablePending: 0,
           workerSessions: {
             total: 1,
             active: 1,
@@ -541,9 +615,23 @@ export function createMockShell(options: MockShellOptions = {}): MockShell {
       return {
         base64: placeholderBase64,
         dataUrl: `data:image/png;base64,${placeholderBase64}`,
+        // A drawing's measured cost, as the AI service reports it.
+        costMicroUsd: 53_530,
       };
     },
     canGenerateImages: () => false,
+    // Image editing: the picture comes back as it went in, at a redraw's cost.
+    editImage: async (image: ImageBytes): Promise<ImageGenerationResult> => {
+      const base64 = Buffer.from(image.bytes).toString("base64");
+      return {
+        base64,
+        dataUrl: `data:${image.mediaType};base64,${base64}`,
+        costMicroUsd: 61_180,
+      };
+    },
+    canEditImages: () => false,
+    canDescribeImages: () => false,
+    describeImage: async () => undefined,
 
     // Templates
     registerTemplates: (tmpls: Record<string, Template>, pluginId?: string) => {
@@ -565,8 +653,6 @@ export function createMockShell(options: MockShellOptions = {}): MockShell {
     registerInstructions: (_pluginId: string, _instructions: string) => {},
 
     // Plugin info
-    getPluginPackageName: (pluginId: string) =>
-      plugins.get(pluginId)?.packageName,
     hasPlugin: (pluginId: string) => plugins.has(pluginId),
 
     // Jobs namespace
@@ -590,6 +676,13 @@ export function createMockShell(options: MockShellOptions = {}): MockShell {
         (a, b) => a.priority - b.priority || a.label.localeCompare(b.label),
       ),
     registerInteraction: (interaction: InteractionInfoInput) => {
+      // As the shell's registry: the same plugin and id replace the last.
+      const index = interactions.findIndex(
+        (existing) =>
+          existing.pluginId === interaction.pluginId &&
+          existing.id === interaction.id,
+      );
+      if (index !== -1) interactions.splice(index, 1);
       interactions.push({
         ...interaction,
         priority: interaction.priority ?? 100,
@@ -609,8 +702,14 @@ export function createMockShell(options: MockShellOptions = {}): MockShell {
       _handler: EvalHandler,
     ) => {},
 
+    // No rule is registered on a mock shell; a test sets the run it needs.
+    runProjectionRule: async (ruleId: string) => {
+      throw new Error(`Unknown projection rule "${ruleId}"`);
+    },
+
     // Analytics registry
     getAnalyticsRegistry: () => analyticsRegistry,
+    getAgentCapabilityRegistry: () => agentCapabilities,
 
     // API routes
     getPluginApiRoutes: (): RegisteredApiRoute[] => {
@@ -654,7 +753,10 @@ export function createMockShell(options: MockShellOptions = {}): MockShell {
     // --- Test helpers ---
     addEntities: (ents: BaseEntity[]) => {
       for (const entity of ents) {
-        entities.set(entity.id, entity);
+        entities.set(
+          entityStore.entityKey(entity.entityType, entity.id),
+          entity,
+        );
         entityTypes.add(entity.entityType);
       }
     },
@@ -666,6 +768,9 @@ export function createMockShell(options: MockShellOptions = {}): MockShell {
     },
     addPlugin: (plugin: Plugin) => {
       plugins.set(plugin.id, plugin);
+    },
+    serveHttp: () => {
+      servesHttp = true;
     },
     getPlugin: (pluginId: string) => plugins.get(pluginId),
     getTemplates: () => templates.getAll(),

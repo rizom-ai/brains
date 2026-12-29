@@ -91,11 +91,13 @@ describe("write tools cap visibility by caller permission", () => {
     input: Record<string, unknown>,
     level: ToolContext["userPermissionLevel"],
   ): Promise<unknown> {
-    const { content, ...rest } = input;
+    const { content, document, ...rest } = input;
     const createInput =
-      typeof content === "string"
-        ? { ...rest, source: { kind: "text", content } }
-        : input;
+      typeof document === "string"
+        ? { ...rest, source: { kind: "document", document } }
+        : typeof content === "string"
+          ? { ...rest, source: { kind: "text", content } }
+          : input;
     const result = await getTool("system_create").handler(
       createInput,
       baseContext(level),
@@ -185,7 +187,7 @@ describe("write tools cap visibility by caller permission", () => {
         {
           entityType: "doc",
           title: "Legacy Shared Note",
-          content:
+          document:
             "---\ntitle: Legacy Shared Note\nvisibility: shared\n---\nBody",
         },
         "trusted",
@@ -202,7 +204,7 @@ describe("write tools cap visibility by caller permission", () => {
           entityType: "doc",
           title: "Conflicted note",
           visibility: "shared",
-          content:
+          document:
             "---\ntitle: Conflicted note\nvisibility: restricted\n---\nBody",
         },
         "admin",
@@ -237,7 +239,7 @@ describe("write tools cap visibility by caller permission", () => {
           {
             entityType: "doc",
             id: "doc-shared",
-            operation: { kind: "fields", fields: { visibility: "restricted" } },
+            operation: { fields: { visibility: "restricted" } },
           },
           "trusted",
         ),
@@ -254,7 +256,7 @@ describe("write tools cap visibility by caller permission", () => {
           {
             entityType: "doc",
             id: "doc-public",
-            operation: { kind: "fields", fields: { visibility: "shared" } },
+            operation: { fields: { visibility: "shared" } },
           },
           "public",
         ),
@@ -272,7 +274,6 @@ describe("write tools cap visibility by caller permission", () => {
             entityType: "doc",
             id: "doc-shared",
             operation: {
-              kind: "fields",
               fields: { visibility: "shared", title: "Shared updated" },
             },
           },
@@ -290,7 +291,7 @@ describe("write tools cap visibility by caller permission", () => {
           {
             entityType: "doc",
             id: "doc-shared",
-            operation: { kind: "fields", fields: { visibility: "restricted" } },
+            operation: { fields: { visibility: "restricted" } },
           },
           "admin",
         ),
@@ -306,7 +307,7 @@ describe("write tools cap visibility by caller permission", () => {
           {
             entityType: "doc",
             id: "doc-public",
-            operation: { kind: "fields", fields: { title: "renamed" } },
+            operation: { fields: { title: "renamed" } },
           },
           "public",
         ),
@@ -325,8 +326,7 @@ describe("write tools cap visibility by caller permission", () => {
             entityType: "doc",
             id: "doc-shared",
             operation: {
-              kind: "content",
-              content:
+              document:
                 "---\ntitle: Promoted\nvisibility: restricted\n---\nNew body",
             },
           },
@@ -350,8 +350,7 @@ describe("write tools cap visibility by caller permission", () => {
             entityType: "doc",
             id: "doc-restricted",
             operation: {
-              kind: "content",
-              content: "---\ntitle: Edited\n---\nNew body",
+              document: "---\ntitle: Edited\n---\nNew body",
             },
           },
           "admin",
@@ -372,8 +371,7 @@ describe("write tools cap visibility by caller permission", () => {
             entityType: "doc",
             id: "doc-restricted",
             operation: {
-              kind: "content",
-              content: "---\ntitle: Edited\nvisibility: public\n---\nNew body",
+              document: "---\ntitle: Edited\nvisibility: public\n---\nNew body",
             },
           },
           "admin",
@@ -394,8 +392,8 @@ describe("write tools cap visibility by caller permission", () => {
             entityType: "doc",
             id: "doc-shared",
             operation: {
-              kind: "content",
-              content: "---\ntitle: Demoted\nvisibility: public\n---\nNew body",
+              document:
+                "---\ntitle: Demoted\nvisibility: public\n---\nNew body",
             },
           },
           "trusted",
@@ -404,6 +402,89 @@ describe("write tools cap visibility by caller permission", () => {
       const result = await runUpdate(confirm.args, "trusted");
       const data = expectSuccess(result, z.object({ updated: z.string() }));
       expect(data.updated).toBe("doc-shared");
+    });
+  });
+
+  describe("in a shared place, for an admin", () => {
+    const inTeamChannel: ToolContext = {
+      ...baseContext("trusted"),
+      actorPermissionLevel: "admin",
+    };
+
+    it("finds nothing above the place, in the words it uses for nothing", async () => {
+      const update = (id: string): Promise<unknown> =>
+        getTool("system_update").handler(
+          { entityType: "doc", id, operation: { fields: { title: "New" } } },
+          inTeamChannel,
+        );
+      const remove = (id: string): Promise<unknown> =>
+        getTool("system_delete").handler(
+          { entityType: "doc", id },
+          inTeamChannel,
+        );
+      const read = (id: string): Promise<unknown> =>
+        getTool("system_get").handler({ entityType: "doc", id }, inTeamChannel);
+      for (const call of [update, remove, read]) {
+        const hidden = expectError(await call("doc-restricted"));
+        const absent = expectError(await call("doc-absent"));
+        expect(hidden.replaceAll("doc-restricted", "ID")).toBe(
+          absent.replaceAll("doc-absent", "ID"),
+        );
+        expect(hidden).toContain("not found");
+        expect(hidden).toContain("offer to do it privately instead");
+      }
+    });
+
+    it("offers no private answer to someone who would find no more there", async () => {
+      const absent = await getTool("system_update").handler(
+        {
+          entityType: "doc",
+          id: "doc-absent",
+          operation: { fields: { title: "New" } },
+        },
+        { ...baseContext("trusted"), actorPermissionLevel: "trusted" },
+      );
+      expect(expectError(absent)).toBe("Entity not found: doc/doc-absent");
+    });
+
+    it("still lets them do what only an admin may, to what the place shows", async () => {
+      expectConfirmation(
+        await getTool("system_delete").handler(
+          { entityType: "doc", id: "doc-shared" },
+          inTeamChannel,
+        ),
+      );
+      const asked = expectConfirmation(
+        await getTool("system_update").handler(
+          {
+            entityType: "doc",
+            id: "doc-shared",
+            operation: { fields: { visibility: "restricted" } },
+          },
+          inTeamChannel,
+        ),
+      );
+      const done = await getTool("system_update").handler(
+        asked.args,
+        inTeamChannel,
+      );
+      expectSuccess(done, z.object({ updated: z.string() }));
+      expect(services.getEntities().get("doc-shared")?.visibility).toBe(
+        "restricted",
+      );
+    });
+
+    it("does not let the place lend anyone a right they lack", async () => {
+      const result = await getTool("system_create").handler(
+        {
+          entityType: "doc",
+          title: "Team note",
+          visibility: "shared",
+          source: { kind: "text", content: "Body" },
+        },
+        { ...baseContext("public"), actorPermissionLevel: "public" },
+      );
+      expect(expectError(result)).toMatch(/visibility/i);
     });
   });
 });

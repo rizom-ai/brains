@@ -10,7 +10,9 @@ import {
 import { join } from "path";
 import { tmpdir } from "os";
 import { parseArgs } from "../src/parse-args";
-import { runCommand } from "../src/run-command";
+import { runCommand, type CommandResult } from "../src/run-command";
+import { authoringReference } from "../src/commands/package-api";
+import ledger from "./fixtures/public-authoring/export-ledger.json" with { type: "json" };
 
 describe("parseArgs", () => {
   it("should parse 'init' with directory as first arg", () => {
@@ -149,6 +151,140 @@ describe("parseArgs", () => {
   it("should default to 'help' with no args", () => {
     const result = parseArgs([]);
     expect(result.command).toBe("help");
+  });
+});
+
+describe("brain package api", () => {
+  it("indexes every stable name and no private names", () => {
+    const index = authoringReference();
+    expect([...index.keys()]).toEqual(Object.keys(ledger.entries));
+    for (const [name, entry] of Object.entries(ledger.entries)) {
+      expect(index.get(name)?.names.sort()).toEqual([...entry.stable].sort());
+    }
+  });
+
+  it("finds the contribution guide by topic and individual contracts by helper or agent name", async () => {
+    const lookup = (query: string): Promise<CommandResult> =>
+      runCommand(parseArgs(["package", "api", query]), tmpdir());
+    const guide = (await lookup("capabilities")).message;
+    expect(guide).toContain("defineAgentCapability");
+    expect(guide).toContain("agentCapabilities(level)");
+    expect(guide).not.toContain("### Actions");
+    for (const [helper, tool, requirement] of [
+      ["analytics.report", "system_analytics", "returning an object"],
+      ["connections.status", "system_connections", "status: string"],
+      ["connections.disconnect", "system_disconnect", "confirmation"],
+      ["transition", "system_transition", "entityId"],
+      ["capacityDetail", "system_capacity", "Admin-only"],
+    ] as const) {
+      expect(guide).toContain(tool);
+      const contract = (await lookup(helper)).message;
+      expect(contract).toContain(helper);
+      expect(contract).toContain(requirement);
+      expect((await lookup(tool)).message).toBe(contract);
+    }
+    const connections = (await lookup("connections")).message;
+    expect(connections).toContain("connections.status");
+    expect(connections).toContain("connections.disconnect");
+  });
+
+  it("searches symbols, entries and prose without a brain", async () => {
+    const lookup = (...query: string[]): Promise<CommandResult> =>
+      runCommand(parseArgs(["package", "api", ...query]), tmpdir());
+    expect((await lookup("definetool")).message).toContain(
+      "@rizom/brain/services: defineTool",
+    );
+    expect((await lookup("@rizom/site")).message).toContain("defineSite");
+    const phrase = await lookup("durable", "jobs");
+    expect(phrase.success).toBeTrue();
+    expect(phrase.message).toContain("declares durable jobs");
+    expect((await lookup("nonexistent-symbol")).success).toBeFalse();
+  });
+});
+
+describe("brain package create", () => {
+  let cwd: string;
+  beforeEach(() => {
+    cwd = mkdtempSync(join(tmpdir(), "brain-package-"));
+  });
+  afterEach(() => rmSync(cwd, { recursive: true, force: true }));
+
+  it("keeps the scope in the manifest and refuses to overwrite a project", async () => {
+    const command = parseArgs([
+      "package",
+      "create",
+      "service",
+      "@example/my-calendar",
+    ]);
+    const created = await runCommand(command, cwd);
+    expect(created.success).toBeTrue();
+    expect(created.message).toContain("brain package api capabilities");
+    const dir = join(cwd, "my-calendar");
+    expect(readFileSync(join(dir, "package.json"), "utf8")).toContain(
+      "@example/my-calendar",
+    );
+    const scripts = JSON.parse(
+      readFileSync(join(dir, "package.json"), "utf8"),
+    ).scripts;
+    expect(scripts.prepack).toBe("bun run build");
+    // Bun's own checker; --no-script keeps it from rerunning this script.
+    expect(scripts.check).toBe(
+      "bun check --no-script --declaration && bun check --no-script --declaration -p tsconfig.test.json",
+    );
+    expect(scripts.build).toBe("tsc -p tsconfig.json");
+    const source = join(dir, "src/index.ts");
+    expect(readFileSync(source, "utf8")).toContain("defineRead(");
+    expect(readFileSync(source, "utf8")).toContain("greet.bind(context,");
+    const test = readFileSync(join(dir, "test/index.test.ts"), "utf8");
+    expect(test).toContain("brain.read(greet, input");
+    expect(test).toContain('brain.agentTool("trusted", "my-calendar_greet"');
+    writeFileSync(source, "// my work");
+    expect((await runCommand(command, cwd)).success).toBeFalse();
+    expect(readFileSync(source, "utf8")).toBe("// my work");
+  });
+
+  // Booting a brain can outlast Bun's 5-second default on a busy machine.
+  it.each(["service", "entity", "interface"])(
+    "gives the %s starter's test time to boot a brain",
+    async (family) => {
+      await runCommand(
+        parseArgs(["package", "create", family, `my-${family}`]),
+        cwd,
+      );
+      const test = readFileSync(
+        join(cwd, `my-${family}`, "test/index.test.ts"),
+        "utf8",
+      );
+      expect(test).toContain("await startTestBrain(");
+      expect(test).toEndWith("\n}, 60_000);\n");
+    },
+  );
+
+  it("requires an npm scope for sites before creating any files, but not for services", async () => {
+    const create = (kind: string, name: string): Promise<CommandResult> =>
+      runCommand(parseArgs(["package", "create", kind, name]), cwd);
+    const refused = await create("site", "my-site");
+    expect(refused.success).toBeFalse();
+    expect(refused.message).toContain("@example/my-site");
+    expect(existsSync(join(cwd, "my-site"))).toBeFalse();
+    expect((await create("site", "@example/my-site")).success).toBeTrue();
+    expect((await create("service", "my-calendar")).success).toBeTrue();
+  });
+
+  it("rejects invalid families, paths and extra arguments", async () => {
+    for (const args of [
+      ["other", "foo"],
+      ["site", "../foo"],
+      ["service"],
+      ["entity", "foo", "bar"],
+    ]) {
+      const result = await runCommand(
+        parseArgs(["package", "create", ...args]),
+        cwd,
+      );
+      expect(result.success).toBeFalse();
+      expect(result.message).toContain("Usage: brain package create");
+    }
   });
 });
 
@@ -440,6 +576,13 @@ describe("brain init (end-to-end)", () => {
     expect(result.message).toContain("directory");
   });
 
+  it("lists both runner commands in diagnostics help", async () => {
+    writeFileSync(join(testDir, "brain.yaml"), "brain: brain\n");
+    const result = await runCommand(parseArgs(["diagnostics"]), testDir);
+    expect(result.message).toMatch(/^\s+search\s/m);
+    expect(result.message).toMatch(/^\s+usage\s/m);
+  });
+
   it("should scaffold files in specified directory", async () => {
     const { runCommand } = await import("../src/run-command");
     const outDir = join(testDir, "mybrain");
@@ -459,7 +602,43 @@ describe("brain init (end-to-end)", () => {
     expect(existsSync(join(outDir, "README.md"))).toBe(true);
   });
 
-  it("should write .env when --ai-api-key is provided non-interactively", async () => {
+  it("scaffolds an absolute target at that path, not under cwd", async () => {
+    const { runCommand } = await import("../src/run-command");
+    const cwd = join(testDir, "elsewhere");
+    mkdirSync(cwd);
+    const outDir = join(testDir, "absolute-brain");
+    const result = await runCommand(
+      {
+        command: "init",
+        flags: { recipe: "personal", "no-interactive": true },
+        args: [outDir],
+      },
+      cwd,
+    );
+
+    expect(result.success).toBe(true);
+    expect(existsSync(join(outDir, "brain.yaml"))).toBe(true);
+    expect(existsSync(join(cwd, outDir))).toBe(false);
+  });
+
+  it("resolves a relative target against cwd", async () => {
+    const { runCommand } = await import("../src/run-command");
+    const result = await runCommand(
+      {
+        command: "init",
+        flags: { recipe: "personal", "no-interactive": true },
+        args: ["nested/../relative-brain"],
+      },
+      testDir,
+    );
+
+    expect(result.success).toBe(true);
+    expect(existsSync(join(testDir, "relative-brain", "brain.yaml"))).toBe(
+      true,
+    );
+  });
+
+  it("should write .env when --openai-api-key is provided non-interactively", async () => {
     const { runCommand } = await import("../src/run-command");
     const outDir = join(testDir, "mybrain");
     const result = await runCommand(
@@ -467,7 +646,7 @@ describe("brain init (end-to-end)", () => {
         command: "init",
         flags: {
           recipe: "personal",
-          "ai-api-key": "sk-test-12345",
+          "openai-api-key": "sk-test-12345",
           "no-interactive": true,
         },
         args: ["mybrain"],
@@ -477,10 +656,10 @@ describe("brain init (end-to-end)", () => {
 
     expect(result.success).toBe(true);
     const env = readFileSync(join(outDir, ".env"), "utf-8");
-    expect(env).toContain("AI_API_KEY=sk-test-12345");
+    expect(env).toContain("OPENAI_API_KEY=sk-test-12345");
   });
 
-  it("should not write .env when --ai-api-key is missing in non-interactive mode", async () => {
+  it("should not write .env when no key flag is given in non-interactive mode", async () => {
     const { runCommand } = await import("../src/run-command");
     const outDir = join(testDir, "mybrain");
     const result = await runCommand(
@@ -496,6 +675,56 @@ describe("brain init (end-to-end)", () => {
     expect(existsSync(join(outDir, ".env"))).toBe(false);
   });
 
+  it("refuses key flags that leave a model without its provider's key", async () => {
+    const { runCommand } = await import("../src/run-command");
+    const result = await runCommand(
+      {
+        command: "init",
+        flags: {
+          recipe: "personal",
+          "anthropic-api-key": "sk-ant-test",
+          model: "claude-sonnet-5",
+          "no-interactive": true,
+        },
+        args: ["mybrain"],
+      },
+      testDir,
+    );
+
+    expect(result.success).toBe(false);
+    expect(result.message).toContain(
+      "openai:text-embedding-3-small needs OPENAI_API_KEY",
+    );
+    expect(existsSync(join(testDir, "mybrain"))).toBe(false);
+  });
+
+  it("writes a key per provider and the chat model they cover", async () => {
+    const { runCommand } = await import("../src/run-command");
+    const outDir = join(testDir, "mybrain");
+    const result = await runCommand(
+      {
+        command: "init",
+        flags: {
+          recipe: "personal",
+          "anthropic-api-key": "sk-ant-test",
+          "openai-api-key": "sk-proj-test",
+          model: "claude-sonnet-5",
+          "no-interactive": true,
+        },
+        args: ["mybrain"],
+      },
+      testDir,
+    );
+
+    expect(result.success).toBe(true);
+    const env = readFileSync(join(outDir, ".env"), "utf-8");
+    expect(env).toContain("ANTHROPIC_API_KEY=sk-ant-test");
+    expect(env).toContain("OPENAI_API_KEY=sk-proj-test");
+    expect(readFileSync(join(outDir, "brain.yaml"), "utf-8")).toContain(
+      "model: claude-sonnet-5",
+    );
+  });
+
   it("should activate git block when --content-repo is provided non-interactively", async () => {
     const { runCommand } = await import("../src/run-command");
     const outDir = join(testDir, "mybrain");
@@ -505,7 +734,7 @@ describe("brain init (end-to-end)", () => {
         flags: {
           recipe: "personal",
           "content-repo": "user/brain-data",
-          "ai-api-key": "sk-test-12345",
+          "openai-api-key": "sk-test-12345",
           "no-interactive": true,
         },
         args: ["mybrain"],
@@ -530,7 +759,7 @@ describe("brain init (end-to-end)", () => {
         flags: {
           recipe: "personal",
           backend: "env",
-          "ai-api-key": "sk-test-12345",
+          "openai-api-key": "sk-test-12345",
           "no-interactive": true,
         },
         args: ["mybrain"],
@@ -587,6 +816,24 @@ describe("secrets push (end-to-end)", () => {
 });
 
 describe("help output", () => {
+  it("uses only the requested command's usage and flags", async () => {
+    const help = async (...args: string[]): Promise<string | undefined> =>
+      (await runCommand(parseArgs(args), tmpdir())).message;
+    const create = await help("package", "create", "--help");
+    expect(create).toContain(
+      "Usage: brain package create <service|entity|interface|site> <name>",
+    );
+    expect(create).toBe(await help("package:create", "-h"));
+    expect(create).toBe(await help("help", "package", "create"));
+    expect(create).not.toContain("--recipe");
+    const init = await help("init", "--help");
+    expect(init).toContain("--recipe");
+    expect(init).not.toContain("{directory}.rizom.ai");
+    expect(await help("diagnostics", "--help")).toContain("usage");
+    expect(await help("package", "--help")).toContain("package:api");
+    expect(await help("start", "--help")).not.toContain("--child");
+  });
+
   it("says brain commands are unavailable when the brain will not start", async () => {
     // Previously the failure was swallowed and help simply printed no brain
     // commands, indistinguishable from a brain that declares none.
@@ -641,5 +888,18 @@ describe("--remote on built-in commands", () => {
     expect(result.message).toContain("--remote");
     expect(result.message).toContain("brain tool");
     expect(existsSync(join(testDir, "data"))).toBe(false);
+  });
+
+  // Which commands a remote brain offers depends on its MCP mode; `help`
+  // lists them in every mode.
+  it("points to the list of commands the remote brain offers", async () => {
+    const result = await runCommand(
+      { command: "start", args: [], flags: { remote: "rover.rizom.ai" } },
+      testDir,
+    );
+
+    expect(result.success).toBe(false);
+    expect(result.message).toContain("`brain --remote rover.rizom.ai help`");
+    expect(result.message).not.toContain("brain status");
   });
 });

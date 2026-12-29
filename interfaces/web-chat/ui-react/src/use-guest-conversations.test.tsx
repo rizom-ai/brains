@@ -10,6 +10,8 @@ import {
 } from "@brains/test-utils";
 import {
   useGuestConversations,
+  rememberReview,
+  takeReview,
   type GuestConversations,
 } from "./use-guest-conversations";
 
@@ -70,6 +72,21 @@ describe("useGuestConversations", () => {
     expect(conversations().id).toBe(one);
     expect(conversations().conversations).toEqual([one]);
     expect(stored().locator).toBe(one);
+  });
+
+  it("hands only a matching locator across sign-in, once, and never restores a different selection", () => {
+    sessionStorage.setItem("brain-ask-conversation", one);
+    expect(rememberReview(two)).toBe(false);
+    expect(rememberReview(one)).toBe(true);
+    expect(sessionStorage.getItem("brain-ask-review")).toBe(one);
+    expect(takeReview()).toBeUndefined();
+    windowInstance.history.replaceState({}, "", "/ask?review=1");
+    expect(rememberReview(one)).toBe(true);
+    expect(takeReview()).toBe(one);
+    expect(takeReview()).toBeUndefined();
+    expect(rememberReview(one)).toBe(true);
+    sessionStorage.setItem("brain-ask-conversation", two);
+    expect(takeReview()).toBeUndefined();
   });
 
   it("adopts what an earlier visit to this tab saved", async () => {

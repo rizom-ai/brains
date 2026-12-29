@@ -1,8 +1,8 @@
-import type { EntityServiceClient } from "@brains/plugins";
+import type { ServiceEntityMirrorClient } from "@brains/sdk/internal/service-runtime";
 import type { FileOperations } from "./file-operations";
 
 export interface ImportPathFilterDeps {
-  entityService: EntityServiceClient;
+  entityService: ServiceEntityMirrorClient;
   fileOperations: FileOperations;
   entityTypes?: string[] | undefined;
 }
@@ -35,6 +35,23 @@ export function getImportPathDecision(
 
   if (!deps.entityService.hasEntityType(entityType)) {
     return { skip: true, countSkipped: true };
+  }
+
+  // A type kept out of the content repo has no files: one placed in its
+  // folder is nobody's record.
+  if (
+    deps.entityService.getEntityTypeConfig(entityType).contentRepo === false
+  ) {
+    return { skip: true, countSkipped: true };
+  }
+
+  // A YAML file under a markdown type's folder is not an entity's: it is
+  // left alone (docs/external-plugin-authoring.md, The stored format).
+  if (
+    filePath.endsWith(".yaml") &&
+    !deps.fileOperations.isEntityFile(filePath)
+  ) {
+    return { skip: true, countSkipped: false };
   }
 
   return { skip: false, countSkipped: false };

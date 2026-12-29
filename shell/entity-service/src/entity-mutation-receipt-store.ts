@@ -7,6 +7,7 @@ import {
   entityMutationReceiptKeySchema,
   entityMutationReceiptSchema,
   type EntityMutationReceipt,
+  type EntityMutationReceiptEntry,
   type EntityMutationReceiptKey,
 } from "./entity-mutation-receipt";
 
@@ -38,19 +39,25 @@ export class EntityMutationReceiptStore {
     transaction: EntityTransaction,
     key: EntityMutationReceiptKey,
   ): Promise<void> {
-    const prior = await this.get(key, transaction);
+    const prior = await this.get(
+      { namespace: key.namespace, key: key.key },
+      transaction,
+    );
     if (prior) throw new EntityMutationAlreadyAppliedError(prior);
   }
 
   async record(
     transaction: EntityTransaction,
-    input: EntityMutationReceiptKey,
+    { followUps, ...input }: EntityMutationReceiptEntry,
     result: EntityMutationReceipt,
   ): Promise<void> {
     const key = entityMutationReceiptKeySchema.parse(input);
     await transaction.insert(entityMutationReceipts).values({
       ...key,
-      result: entityMutationReceiptSchema.parse(result),
+      result: entityMutationReceiptSchema.parse({
+        ...result,
+        ...(followUps && { followUps }),
+      }),
       recordedAt: Date.now(),
     });
   }

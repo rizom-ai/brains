@@ -134,7 +134,9 @@ describe("single canonical crossover", () => {
       "packages/brain-cli/src/lib/definition-registry.ts",
     );
 
-    expect(entrypoint).toContain("setCanonicalDefinition(canonicalBrain)");
+    // Registered as a loader: only a process that boots it loads the graph.
+    expect(entrypoint).toContain("setCanonicalDefinition(async () =>");
+    expect(entrypoint).toContain('import("../src/model/canonical-brain")');
     expect(entrypoint).not.toMatch(/@brains\/(rover|relay|ranger)/);
     expect(entrypoint).not.toContain("registerModel");
     expect(registry).not.toContain("AVAILABLE_MODELS");
@@ -148,7 +150,7 @@ describe("single canonical crossover", () => {
   test("removes runtime preset contracts and eval preset selection", () => {
     for (const path of [
       "shell/app/src/brain-definition.ts",
-      "shell/app/src/contracts/brain-definition.ts",
+      "packages/brain-sdk/src/brain-definition.ts",
       "shell/app/src/brain-resolver.ts",
       "shell/app/src/instance-overrides.ts",
       "shell/ai-evaluation/src/cli-options.ts",

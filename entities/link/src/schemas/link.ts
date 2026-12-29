@@ -1,5 +1,5 @@
 import { z } from "@brains/utils/zod";
-import { baseEntityParserSchema } from "@brains/plugins";
+import { baseEntityParserSchema } from "@brains/sdk/internal/entity-runtime";
 
 /**
  * Source reference for links (where the link was captured from)
@@ -41,7 +41,6 @@ type LinkFrontmatterSchema = z.ZodObject<{
   title: z.ZodString;
   url: z.ZodString;
   description: z.ZodOptional<z.ZodString>;
-  domain: z.ZodString;
   capturedAt: z.ZodString;
   source: LinkSourceSchema;
 }>;
@@ -50,31 +49,20 @@ export const linkFrontmatterSchema: LinkFrontmatterSchema = z.object({
   status: linkStatusSchema,
   title: z.string(),
   url: z.string().url(),
-  description: z.string().optional(),
-  domain: z.string(),
-  capturedAt: z.string().datetime(),
-  source: linkSourceSchema,
+  description: z.string().optional().meta({ studioColumn: "excerpt" }),
+  capturedAt: z.string().datetime().meta({ studioWidget: "provenance" }),
+  source: linkSourceSchema.meta({ studioWidget: "provenance" }),
 });
 
 export type LinkFrontmatter = z.output<typeof linkFrontmatterSchema>;
 
 /**
- * Link metadata schema - derived from frontmatter
- * Only includes fields needed for fast DB queries/filtering
- * Using .pick() ensures metadata stays in sync with frontmatter
+ * A link's metadata: its frontmatter, decoded. A declared link reads back
+ * as its summary, its frontmatter its metadata.
  */
-type LinkMetadataSchema = z.ZodObject<{
-  title: z.ZodString;
-  status: typeof linkStatusSchema;
-  capturedAt: z.ZodString;
-}>;
+type LinkMetadataSchema = LinkFrontmatterSchema;
 
-export const linkMetadataSchema: LinkMetadataSchema =
-  linkFrontmatterSchema.pick({
-    title: true,
-    status: true,
-    capturedAt: true,
-  });
+export const linkMetadataSchema: LinkMetadataSchema = linkFrontmatterSchema;
 
 export type LinkMetadata = z.output<typeof linkMetadataSchema>;
 

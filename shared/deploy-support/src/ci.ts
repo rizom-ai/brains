@@ -1,12 +1,30 @@
 import { appendFileSync, readFileSync } from "node:fs";
+import {
+  isUnconditionallyRequired,
+  parseRequiredWhenSet,
+} from "@brains/utils/env-schema";
 
 export interface EnvSchemaEntry {
   key: string;
+  /** Required whatever else is set. */
   required: boolean;
+  /** Required only once this other variable has a value. */
+  requiredWhenSet?: string;
   sensitive: boolean;
 }
 
 const SECTION_HEADER_RE = /^# ---- .+ ----$/;
+
+interface PendingAnnotations {
+  required: boolean;
+  requiredWhenSet?: string | undefined;
+  sensitive: boolean;
+}
+
+const NO_ANNOTATIONS: PendingAnnotations = {
+  required: false,
+  sensitive: false,
+};
 
 export function parseEnvSchema(
   content: string,
@@ -16,41 +34,47 @@ export function parseEnvSchema(
   const seen = new Set<string>();
   const skipSections = options?.skipSections ?? new Set();
   let inSkippedSection = false;
-  let nextRequired = false;
-  let nextSensitive = false;
+  let pending = NO_ANNOTATIONS;
 
   for (const rawLine of content.split(/\r?\n/)) {
     const line = rawLine.trim();
 
     if (SECTION_HEADER_RE.test(line)) {
       inSkippedSection = skipSections.has(line);
-      nextRequired = false;
-      nextSensitive = false;
+      pending = NO_ANNOTATIONS;
       continue;
     }
 
     if (inSkippedSection) continue;
 
     if (line.startsWith("#")) {
-      if (line.includes("@required")) nextRequired = true;
-      if (line.includes("@sensitive")) nextSensitive = true;
+      pending = {
+        required: pending.required || isUnconditionallyRequired(line),
+        requiredWhenSet: pending.requiredWhenSet ?? parseRequiredWhenSet(line),
+        sensitive: pending.sensitive || line.includes("@sensitive"),
+      };
       continue;
     }
 
     const match = line.match(/^([A-Z][A-Z0-9_]*)=/);
     if (!match?.[1]) {
-      nextRequired = false;
-      nextSensitive = false;
+      pending = NO_ANNOTATIONS;
       continue;
     }
 
     const key = match[1];
     if (!seen.has(key)) {
       seen.add(key);
-      entries.push({ key, required: nextRequired, sensitive: nextSensitive });
+      entries.push({
+        key,
+        required: pending.required,
+        ...(pending.requiredWhenSet
+          ? { requiredWhenSet: pending.requiredWhenSet }
+          : {}),
+        sensitive: pending.sensitive,
+      });
     }
-    nextRequired = false;
-    nextSensitive = false;
+    pending = NO_ANNOTATIONS;
   }
 
   return entries;

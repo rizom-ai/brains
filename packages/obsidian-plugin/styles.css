@@ -1,0 +1,276 @@
+.rizom-brain-status {
+  cursor: pointer;
+}
+
+.rizom-brain-list {
+  max-height: 16em;
+  overflow-y: auto;
+}
+
+.rizom-brain-reason {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+.rizom-brain-conflict-modal {
+  width: min(92vw, 1000px);
+  max-width: min(92vw, 1000px);
+}
+
+.rizom-brain-compare {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-4-4);
+}
+
+/* Side by side where there is room; one above the other on a phone. */
+.rizom-brain-version {
+  flex: 1 1 18em;
+  min-width: 0;
+}
+
+.rizom-brain-version-text {
+  max-height: 45vh;
+  overflow: auto;
+  padding: var(--size-4-2);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-smaller);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* Obsidian's yellow, which every theme defines; its own when one does not. */
+.rizom-brain-differs {
+  background-color: rgba(var(--color-yellow-rgb, 224, 172, 0), 0.3);
+}
+
+/* Marks beside names in the file list: a dot for what is not in step. */
+[data-rizom-brain-mark]::after {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin-inline-start: var(--size-4-1);
+  border-radius: 50%;
+  align-self: center;
+}
+
+[data-rizom-brain-mark="waiting"]::after {
+  background-color: var(--interactive-accent);
+}
+
+[data-rizom-brain-mark="local"]::after {
+  background-color: var(--text-faint);
+}
+
+[data-rizom-brain-mark="conflict"]::after,
+[data-rizom-brain-mark="refused"]::after {
+  background-color: var(--text-error);
+}
+
+/* The side panel of entries the brain relates to the open note. */
+.rizom-brain-related-title {
+  margin-bottom: var(--size-4-2);
+  font-weight: var(--font-semibold);
+}
+
+.rizom-brain-related-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--size-4-2);
+  padding: var(--size-2-2) 0;
+}
+
+.rizom-brain-related-type {
+  flex: none;
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
+}
+
+.rizom-brain-capture-text {
+  width: 100%;
+  margin-bottom: var(--size-4-2);
+  resize: vertical;
+}
+
+/* The Ask panel: the conversation above, the question box below. */
+.rizom-brain-ask {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.rizom-brain-ask-log {
+  flex: 1 1 auto;
+  overflow-y: auto;
+}
+
+.rizom-brain-ask-entry {
+  margin-bottom: var(--size-4-3);
+  user-select: text;
+}
+
+.rizom-brain-ask-you {
+  padding: var(--size-4-2);
+  border-radius: var(--radius-s);
+  background-color: var(--background-modifier-hover);
+  white-space: pre-wrap;
+}
+
+.rizom-brain-ask-plugin,
+.rizom-brain-ask-error {
+  color: var(--text-error);
+}
+
+.rizom-brain-ask-source {
+  padding: var(--size-2-1) 0;
+  font-size: var(--font-ui-small);
+}
+
+.rizom-brain-ask-insert {
+  margin-left: var(--size-4-2);
+  font-size: var(--font-ui-smaller);
+}
+
+.rizom-brain-ask-confirm {
+  margin-top: var(--size-4-2);
+  padding: var(--size-4-2);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+}
+
+.rizom-brain-ask-form {
+  flex: none;
+  padding-top: var(--size-4-2);
+}
+
+.rizom-brain-ask-box {
+  width: 100%;
+  resize: vertical;
+}
+
+.rizom-brain-ask-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--size-4-2);
+  margin-top: var(--size-4-1);
+}
+
+.rizom-brain-ask-about {
+  font-size: var(--font-ui-small);
+}
+
+.rizom-brain-ask-buttons {
+  display: flex;
+  gap: var(--size-4-2);
+  margin-top: var(--size-4-1);
+}
+
+.rizom-brain-warning {
+  border-left: 3px solid var(--text-warning);
+  padding-left: var(--size-4-2);
+}
+
+.rizom-brain-suggestion-note {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+/* Commented passages in the note; the thread being looked at stands out. */
+.rizom-brain-comment {
+  background-color: var(--text-highlight-bg);
+  cursor: pointer;
+}
+
+.rizom-brain-comment-active {
+  background-color: var(--text-highlight-bg-active, var(--text-highlight-bg));
+  box-shadow: 0 2px 0 var(--interactive-accent);
+}
+
+/* The Comments panel: a card per thread. */
+.rizom-brain-comment-thread {
+  margin-bottom: var(--size-4-3);
+  padding: var(--size-4-2);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+  user-select: text;
+}
+
+.rizom-brain-comment-thread-active {
+  border-color: var(--interactive-accent);
+}
+
+/* The words a thread is about; pressing them shows them in the note. */
+.rizom-brain-comment-quote {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 0 0 var(--size-4-2);
+  padding: 0 0 0 var(--size-4-2);
+  border: 0;
+  border-left: 3px solid var(--text-highlight-bg);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  font-style: italic;
+  text-align: start;
+  white-space: normal;
+}
+
+button.rizom-brain-comment-quote {
+  cursor: pointer;
+}
+
+.rizom-brain-comment-remark {
+  margin-bottom: var(--size-4-2);
+}
+
+.rizom-brain-comment-who {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--size-4-2);
+  font-size: var(--font-ui-small);
+  font-weight: var(--font-semibold);
+}
+
+.rizom-brain-comment-said {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.rizom-brain-comment-box {
+  width: 100%;
+  resize: vertical;
+}
+
+/* What the brain suggests as a thread: not one yet, so outlined with dashes. */
+.rizom-brain-comments-suggested-title {
+  margin-bottom: var(--size-4-2);
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  font-weight: var(--font-semibold);
+}
+
+.rizom-brain-comment-suggestion {
+  border-style: dashed;
+}
+
+.rizom-brain-comment-source {
+  margin-bottom: var(--size-4-1);
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
+}
+
+.rizom-brain-comments-resolved > summary {
+  margin-bottom: var(--size-4-2);
+  color: var(--text-muted);
+  cursor: pointer;
+}

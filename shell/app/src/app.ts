@@ -1,21 +1,18 @@
 import { Shell } from "@brains/core";
-import { CLI_OPERATOR_PRINCIPAL } from "./cli-operator";
-import { type AppConfig, type AppConfigInput, appConfigSchema } from "./types";
+import type { AppConfig, AppConfigInput } from "./types";
 import { ConsoleLogger, LogLevel } from "@brains/utils/logger";
 import { MigrationManager } from "./migration-manager";
-import { preferLocalUrlsForRuntime } from "./runtime-env";
+import { warnUnknownEntityTypes } from "./brain-yaml-report";
+import { createCliInterface } from "./cli-interface";
 import {
-  resolveGitBrokerCheckout,
-  resolveGitBrokerSocket,
-  resolveStandardConfig,
-} from "./standard-paths";
+  buildShellConfig,
+  toAppConfig,
+  type InitializeOptions,
+} from "./shell-config";
 import { Effect, Exit, Scope } from "@brains/utils/effect";
 import type { Fiber } from "@brains/utils/effect";
 import type { PeerChannel, RuntimeProcessRole } from "@brains/core";
 import { addProcessSignalListeners } from "@brains/utils/process-signals";
-
-export type ShellConfig = NonNullable<Parameters<typeof Shell.createFresh>[0]>;
-export type InitializeOptions = Parameters<Shell["initialize"]>[0];
 
 export interface AppRuntimeOptions {
   migrationsCompleted?: boolean;
@@ -23,196 +20,19 @@ export interface AppRuntimeOptions {
   /** The line to the runtime's other processes, when supervised. */
   peerChannel?: PeerChannel;
   onRuntimeReady?: () => void;
-}
-
-/**
- * Sentinel API key injected when `--startup-check` runs without a real key
- * configured. Lets the AI client construct without paging the operator for
- * credentials; the smoke path exits before any real request is issued.
- */
-export const STARTUP_CHECK_API_KEY = "startup-check";
-
-/**
- * The plain AppConfig an App runs with, from what a caller passed in.
- *
- * Validates the schema, then attaches the parts the schema does not carry —
- * the Plugin objects and the caller-supplied blocks. Exported so tests of
- * config policy can build a real AppConfig without constructing an App.
- */
-export function toAppConfig(config?: AppConfigInput): AppConfig {
-  const validatedConfig = appConfigSchema.parse(config ?? {});
-
-  // Follow Shell's pattern: validate schema then add full Plugin objects
-  const appConfig: AppConfig = {
-    ...validatedConfig,
-    plugins: config?.plugins ?? [],
-  };
-
-  // Only add optional properties if they're defined
-  if (config?.permissions) appConfig.permissions = config.permissions;
-  if (config?.spaces) appConfig.spaces = config.spaces;
-  if (config?.cliConfig) appConfig.cliConfig = config.cliConfig;
-  if (config?.shellConfig) appConfig.shellConfig = config.shellConfig;
-  return appConfig;
-}
-
-/**
- * The ShellConfig an App hands to Shell.createFresh.
- *
- * A pure function of the AppConfig and the initialize options — no App
- * instance, no Shell. Tests of config policy assert on the returned object
- * instead of spying Shell.createFresh to capture what App passed it.
- */
-export function buildShellConfig(
-  config: AppConfig,
-  options?: InitializeOptions,
-): ShellConfig {
-  const shellConfig: ShellConfig = {
-    plugins: config.plugins ?? [],
-    ...config.shellConfig, // Allow overriding for tests/advanced use
-  };
-
-  applyStandardStorageConfig(shellConfig);
-  applySimpleConfigOverrides(config, shellConfig);
-  applyAIConfig(config, shellConfig, options);
-  applyLoggingConfig(config, shellConfig);
-  applyPermissionConfig(config, shellConfig);
-  applySpacesConfig(config, shellConfig);
-  applyIdentityConfig(config, shellConfig);
-  applyAgentInstructions(config, shellConfig);
-  applyAppMetadata(config, shellConfig);
-
-  return shellConfig;
-}
-
-/**
- * Environment policy lives here, not in core: resolve XDG-based storage
- * paths and pass them as explicit config. Anything the caller already
- * set (tests, advanced use) wins.
- */
-function applyStandardStorageConfig(shellConfig: ShellConfig): void {
-  const standard = resolveStandardConfig();
-  shellConfig.database ??= standard.database;
-  shellConfig.jobQueueDatabase ??= standard.jobQueueDatabase;
-  shellConfig.conversationDatabase ??= standard.conversationDatabase;
-  shellConfig.runtimeStateDatabase ??= standard.runtimeStateDatabase;
-  shellConfig.embeddingDatabase ??= standard.embeddingDatabase;
-  shellConfig.embedding ??= standard.embedding;
-  shellConfig.gitBrokerSocket ??= resolveGitBrokerSocket();
-  shellConfig.gitBrokerCheckout ??= resolveGitBrokerCheckout();
-}
-
-function applySimpleConfigOverrides(
-  config: AppConfig,
-  shellConfig: ShellConfig,
-): void {
-  // Apply simple app config (these override shellConfig if both are provided)
-  if (config.database) {
-    shellConfig.database = { url: config.database };
-  }
-  if (config.profileKind) {
-    shellConfig.profileKind = config.profileKind;
-  }
-
-  // Set feature flags (none currently)
-  shellConfig.features = {};
-}
-
-function applyAIConfig(
-  config: AppConfig,
-  shellConfig: ShellConfig,
-  options?: InitializeOptions,
-): void {
-  const isStartupCheck = options?.mode === "startup-check";
-  if (
-    !config.aiApiKey &&
-    !config.aiImageKey &&
-    !config.aiModel &&
-    !config.aiReasoningEffort &&
-    !isStartupCheck
-  ) {
-    return;
-  }
-
-  shellConfig.ai = {
-    ...shellConfig.ai,
-    ...(isStartupCheck &&
-      !shellConfig.ai?.apiKey && { apiKey: STARTUP_CHECK_API_KEY }),
-    ...(config.aiApiKey && { apiKey: config.aiApiKey }),
-    ...(config.aiImageKey && {
-      imageApiKey: config.aiImageKey,
-    }),
-    ...(config.aiModel && { model: config.aiModel }),
-    ...(config.aiReasoningEffort && {
-      reasoningEffort: config.aiReasoningEffort,
-    }),
-  };
-}
-
-function applyLoggingConfig(config: AppConfig, shellConfig: ShellConfig): void {
-  if (!config.logLevel && !config.logFile) return;
-
-  shellConfig.logging = {
-    level: config.logLevel ?? "info",
-    format: "text",
-    context: config.name,
-    ...(config.logFile && { file: config.logFile }),
-  };
-}
-
-function applyPermissionConfig(
-  config: AppConfig,
-  shellConfig: ShellConfig,
-): void {
-  // The command line is the brain's own interface, granted here rather than
-  // in each brain's config so that authority admitted from the CLI is
-  // re-resolvable when a queued job reaches its write. A rule, not an admin
-  // seed: seeds are written to auth.db once and replaced by its state on
-  // every later start, so a seed would never reach an existing brain.
-  const rules = config.permissions?.rules ?? [];
-  shellConfig.permissions = {
-    ...config.permissions,
-    rules: rules.some((rule) => rule.pattern === CLI_OPERATOR_PRINCIPAL)
-      ? rules
-      : [{ pattern: CLI_OPERATOR_PRINCIPAL, level: "admin" }, ...rules],
-  };
-}
-
-function applySpacesConfig(config: AppConfig, shellConfig: ShellConfig): void {
-  if (config.spaces) {
-    shellConfig.spaces = config.spaces;
-  }
-}
-
-function applyIdentityConfig(
-  config: AppConfig,
-  shellConfig: ShellConfig,
-): void {
-  if (config.identity) {
-    shellConfig.identity = config.identity;
-  }
-}
-
-function applyAgentInstructions(
-  config: AppConfig,
-  shellConfig: ShellConfig,
-): void {
-  if (config.agentInstructions) {
-    shellConfig.agentInstructions = config.agentInstructions;
-  }
-}
-
-function applyAppMetadata(config: AppConfig, shellConfig: ShellConfig): void {
-  shellConfig.name = config.name;
-  shellConfig.version = config.version;
-
-  // Set site base URL from deployment domain for entity link generation
-  if (config.deployment.domain) {
-    shellConfig.siteBaseUrl = config.deployment.domain;
-  }
-
-  shellConfig.localSiteUrl = `http://localhost:${config.deployment.ports.production}`;
-  shellConfig.preferLocalUrls = preferLocalUrlsForRuntime();
+  requestModelRestart?: () => void;
+  /**
+   * Run the terminal chat interface, as `--cli` on the command line does. A
+   * caller whose command line carries no `--cli`, such as a bundled
+   * `brain chat`, asks for it here.
+   */
+  cli?: boolean;
+  /**
+   * Stop gracefully when stdin ends. For a runtime whose stdin is a client's
+   * session, such as MCP over stdio: the client closing it is how it says
+   * the brain it launched is no longer needed.
+   */
+  stopOnStdinEnd?: boolean;
 }
 
 export class App {
@@ -221,6 +41,12 @@ export class App {
   private signalScope: Scope.Closeable | null = null;
   private signalShutdownFiber: Fiber.Fiber<void, never> | null = null;
   private stopPromise: Promise<void> | null = null;
+  private initialization: {
+    options: InitializeOptions;
+    runtime: AppRuntimeOptions;
+    prepared: Promise<void>;
+    result: Promise<void>;
+  } | null = null;
   private hasCLI = false;
 
   public static create(config?: AppConfigInput, shell?: Shell): App {
@@ -238,7 +64,7 @@ export class App {
     }
   }
 
-  public async migrate(): Promise<void> {
+  public async migrate(options?: { activateModels: boolean }): Promise<void> {
     const logger = ConsoleLogger.getInstance();
     const migrationManager = new MigrationManager(logger);
     // Pass database URL overrides from shellConfig or simple config
@@ -248,53 +74,152 @@ export class App {
       conversationDatabase: this.config.shellConfig?.conversationDatabase?.url,
       runtimeStateDatabase: this.config.shellConfig?.runtimeStateDatabase?.url,
     });
+    // The supervisor runs this once, before either child starts. Worker
+    // replacements read the same assignment until the next full restart.
+    if (options?.activateModels && this.config.shellConfig?.ownerModels)
+      await Shell.prepareModels(buildShellConfig(this.config), true);
   }
 
-  private createShell(
-    options?: InitializeOptions,
-    runtimeOptions?: AppRuntimeOptions,
-  ): void {
+  private async createShell(
+    options: InitializeOptions,
+    runtimeOptions: AppRuntimeOptions,
+  ): Promise<void> {
     // Let shellInitializer build the logger from shellConfig.logging so
     // logFile, format, and level take effect. ConsoleLogger.getInstance() ignores
     // options on a pre-existing singleton.
-    this.shell = Shell.createFresh(
-      buildShellConfig(this.config, options),
-      undefined,
-      {
-        ...(runtimeOptions?.processRole && {
-          processRole: runtimeOptions.processRole,
-        }),
-        ...(runtimeOptions?.peerChannel && {
-          peerChannel: runtimeOptions.peerChannel,
-        }),
-      },
+    const config = buildShellConfig(this.config, options);
+    const runtime = {
+      ...(runtimeOptions.requestModelRestart && {
+        requestModelRestart: runtimeOptions.requestModelRestart,
+      }),
+      ...(runtimeOptions.processRole && {
+        processRole: runtimeOptions.processRole,
+      }),
+      ...(runtimeOptions.peerChannel && {
+        peerChannel: runtimeOptions.peerChannel,
+      }),
+    };
+    if (!config.ownerModels) {
+      this.shell = Shell.createFresh(config, undefined, runtime);
+      return;
+    }
+    const create = await Shell.prepareModels(
+      config,
+      // A supervised web start always precedes the worker. After a Studio
+      // restart the schema is already current, but a new assignment is due.
+      (!runtimeOptions.processRole ||
+        (runtimeOptions.processRole === "web" &&
+          !!runtimeOptions.requestModelRestart)) &&
+        !options?.mode &&
+        !this.wantsCLI(runtimeOptions),
     );
+    if (!this.stopPromise) this.shell = create(runtime);
   }
 
-  private async registerCLIInterface(): Promise<void> {
-    if (!this.hasCLI) return;
+  private wantsCLI(runtimeOptions?: AppRuntimeOptions): boolean {
+    return this.hasCLI || runtimeOptions?.cli === true;
+  }
+
+  private async registerCLIInterface(
+    runtimeOptions?: AppRuntimeOptions,
+  ): Promise<void> {
+    if (this.stopPromise || !this.wantsCLI(runtimeOptions)) return;
 
     const pluginManager = this.getShell().getPluginManager();
-    const { CLIInterface } = await import("@brains/chat-repl");
-    const plugin = new CLIInterface(this.config.cliConfig);
-    pluginManager.registerPlugin(plugin);
+    for (const plugin of await createCliInterface(this.config.cliConfig)) {
+      pluginManager.registerPlugin(plugin);
+    }
   }
 
-  public async initialize(
+  public initialize(
     options?: InitializeOptions,
     runtimeOptions?: AppRuntimeOptions,
   ): Promise<void> {
-    // A supervised child starts only after the parent has completed migrations.
-    // Injected shells remain migration-free for tests and embedding applications.
-    if (!this.shell) {
-      if (!runtimeOptions?.migrationsCompleted) await this.migrate();
-      this.createShell(options, runtimeOptions);
+    const owner = this.initialization;
+    if (owner) {
+      if (owner.options?.mode !== options?.mode) {
+        return Promise.reject(new Error("Conflicting app initialization mode"));
+      }
+      if (owner.runtime.processRole !== runtimeOptions?.processRole) {
+        return Promise.reject(new Error("Conflicting app process role"));
+      }
+      if (
+        owner.runtime.requestModelRestart !==
+          runtimeOptions?.requestModelRestart ||
+        owner.runtime.peerChannel !== runtimeOptions?.peerChannel ||
+        this.wantsCLI(owner.runtime) !== this.wantsCLI(runtimeOptions) ||
+        !!owner.runtime.migrationsCompleted !==
+          !!runtimeOptions?.migrationsCompleted
+      ) {
+        return Promise.reject(new Error("Conflicting app runtime options"));
+      }
+      return owner.result;
     }
+    if (this.stopPromise) return this.stopPromise;
 
-    await this.registerCLIInterface();
+    // Publish the owner before any migration or injected code can re-enter.
+    const boot = options && { ...options };
+    const runtime = { ...runtimeOptions };
+    const prepared = Promise.resolve().then(() =>
+      this.stopPromise ? undefined : this.prepareShell(boot, runtime),
+    );
+    const result = this.bootShell(prepared, boot, runtime.processRole);
+    this.initialization = { options: boot, runtime, prepared, result };
+    return result;
+  }
 
-    // Initialize shell (which will initialize all plugins including interfaces)
-    await this.getShell().initialize(options);
+  private async prepareShell(
+    options: InitializeOptions,
+    runtime: AppRuntimeOptions,
+  ): Promise<void> {
+    if (!this.shell) {
+      if (!runtime.migrationsCompleted) await this.migrate();
+      if (this.stopPromise) return;
+      await this.createShell(options, runtime);
+    }
+    await this.registerCLIInterface(runtime);
+  }
+
+  private async bootShell(
+    prepared: Promise<void>,
+    options: InitializeOptions,
+    processRole: RuntimeProcessRole | undefined,
+  ): Promise<void> {
+    try {
+      await prepared;
+      if (!this.stopPromise) {
+        await this.getShell().initialize(options);
+        this.reportUnknownEntityTypes(options, processRole);
+      }
+    } catch (error) {
+      // Registration can fail after construction, before Shell owns boot rollback.
+      await this.stop().catch((cleanupError: unknown) => {
+        ConsoleLogger.getInstance().error(
+          "Failed to stop app after startup failure",
+          cleanupError,
+        );
+      });
+      throw error;
+    }
+    if (this.stopPromise) await this.stopPromise;
+  }
+
+  /**
+   * Once per start: the web process registers the same types as the worker,
+   * and a one-off command starts nothing.
+   */
+  private reportUnknownEntityTypes(
+    options: InitializeOptions,
+    processRole: RuntimeProcessRole | undefined,
+  ): void {
+    const named = this.config.permissionEntityTypes;
+    if (!named || processRole === "web" || options?.mode === "register-only")
+      return;
+    warnUnknownEntityTypes(
+      named,
+      this.getShell().getEntityService().getEntityTypes(),
+      ConsoleLogger.getInstance(),
+    );
   }
 
   public async start(): Promise<void> {
@@ -309,6 +234,11 @@ export class App {
 
   private async stopApp(): Promise<void> {
     await this.closeSignalScope();
+    // Wait for migration and CLI registration, not the app's result: it joins
+    // this stop. Shell.shutdown() itself closes admission and waits out boot.
+    if (this.initialization) {
+      await this.initialization.prepared.catch(() => undefined);
+    }
     await this.shell?.shutdown();
   }
 
@@ -327,19 +257,27 @@ export class App {
     const logLevel =
       logLevelMap[this.config.logLevel ?? "info"] ?? LogLevel.INFO;
 
+    const hasCLI = this.wantsCLI(runtimeOptions);
     const logger = ConsoleLogger.createFresh({
       level: logLevel,
       context: this.config.name,
-      useStderr: this.hasCLI, // Use stderr when CLI is active to avoid interfering with Ink UI
+      useStderr: hasCLI, // Use stderr when CLI is active to avoid interfering with Ink UI
     });
 
     // Configure global logger instance to also use stderr if CLI is active
-    if (this.hasCLI) {
+    if (hasCLI) {
       ConsoleLogger.getInstance().setUseStderr(true);
     }
 
+    logger.info(`🚀 Starting ${this.config.name} v${this.config.version}...`);
+    // Before the boot, not after it: the database lease is taken during
+    // initialize, so a stop that arrives then has to run stop() rather than
+    // end the process with the lease still held.
+    this.setupSignalHandlers(runtimeOptions?.stopOnStdinEnd === true);
     try {
       await this.initialize(undefined, runtimeOptions);
+      // A stop during boot owns the process from here; it exits once done.
+      if (this.stopPromise) return;
       await this.start();
       runtimeOptions?.onRuntimeReady?.();
 
@@ -365,16 +303,22 @@ export class App {
     await app.run(runtimeOptions);
   }
 
-  private setupSignalHandlers(): void {
+  private setupSignalHandlers(stopOnStdinEnd = false): void {
     if (this.signalScope) return;
 
     const scope = Effect.runSync(Scope.make());
     const sigintHandler = (): void => {
-      this.requestGracefulShutdown("SIGINT");
+      this.requestGracefulShutdown("Received SIGINT");
     };
     const sigtermHandler = (): void => {
-      this.requestGracefulShutdown("SIGTERM");
+      this.requestGracefulShutdown("Received SIGTERM");
     };
+    // Listening for the end does not start reading: whoever owns the session
+    // on stdin reads it, and this only learns that it is over.
+    const stdinEndHandler = (): void => {
+      this.requestGracefulShutdown("Stdin closed");
+    };
+    if (stopOnStdinEnd) process.stdin.once("end", stdinEndHandler);
 
     const removeSigint = addProcessSignalListeners(["SIGINT"], sigintHandler);
     const removeSigterm = addProcessSignalListeners(
@@ -387,17 +331,18 @@ export class App {
         Effect.sync(() => {
           removeSigterm();
           removeSigint();
+          process.stdin.removeListener("end", stdinEndHandler);
         }),
       ),
     );
     this.signalScope = scope;
   }
 
-  private requestGracefulShutdown(signal: "SIGINT" | "SIGTERM"): void {
+  private requestGracefulShutdown(reason: string): void {
     if (this.signalShutdownFiber) return;
 
     const logger = ConsoleLogger.getInstance();
-    logger.info(`\nReceived ${signal}, shutting down gracefully...`);
+    logger.info(`\n${reason}, shutting down gracefully...`);
     const shutdown = Effect.tryPromise({
       try: () => this.stop(),
       catch: (error) => error,

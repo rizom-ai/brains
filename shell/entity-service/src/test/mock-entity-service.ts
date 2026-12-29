@@ -1,8 +1,10 @@
 import { genericSpy } from "@brains/test-utils";
 import { mock } from "bun:test";
 import { createTestEntity } from "./fixtures";
+import { createMockAssetStore } from "./mock-asset-store";
 import type {
   BaseEntity,
+  ListEntitiesRequest,
   EntityMutationResult,
   EntityMutationReceipt,
   EntityWriteSnapshot,
@@ -71,7 +73,7 @@ export interface MockEntityServiceOptions {
   /** Pre-configured return values for methods */
   returns?: MockEntityServiceReturns;
   /** Dynamic implementation for listEntities (overrides returns.listEntities) */
-  listEntitiesImpl?: (request: { entityType: string }) => Promise<BaseEntity[]>;
+  listEntitiesImpl?: (request: ListEntitiesRequest) => Promise<BaseEntity[]>;
   /** Dynamic implementation for getEntity (overrides returns.getEntity) */
   getEntityImpl?: (request: {
     entityType: string;
@@ -121,7 +123,7 @@ export function createMockEntityService(
   // restores the type parameters `mock()` erased. Every other member below is
   // fully checked by the `satisfies` at the end of this literal.
   const listEntitiesMock = mock(
-    (request: { entityType: string }): Promise<BaseEntity[]> =>
+    (request: ListEntitiesRequest): Promise<BaseEntity[]> =>
       listEntitiesImpl?.(request) ??
       Promise.resolve(returns.listEntities ?? []),
   );
@@ -137,7 +139,18 @@ export function createMockEntityService(
     Promise.resolve(returns.search ?? []),
   );
 
+  const assetStore = createMockAssetStore();
   const service: IEntityService = {
+    sharingTarget: mock(async () => null),
+    readGrantedEntity: mock(async () => null),
+    listRecordsWithGroups: mock(async () => []),
+    textSimilarity: mock(async () => undefined),
+    stageAsset: mock(assetStore.stageAsset),
+    discardStagedAsset: mock(assetStore.discardStagedAsset),
+    openAsset: mock(assetStore.openAsset),
+    readAsset: mock(assetStore.readAsset),
+    fileTextOf: mock(async () => undefined),
+    statAsset: mock(assetStore.statAsset),
     getEntityMutationReceipt: mock(
       async () => returns.getEntityMutationReceipt ?? null,
     ),
@@ -192,6 +205,7 @@ export function createMockEntityService(
       return mutationResult(returns.updateEntity);
     }),
     deleteEntity: mock(() => Promise.resolve(returns.deleteEntity ?? true)),
+    renameEntity: mock(() => Promise.resolve({ renamed: true })),
     purgeEntityType: mock(() => Promise.resolve(returns.purgeEntityType ?? 0)),
     foldEntity: mock(async (request) => {
       await request.options?.beforeWrite?.(request.entity);
@@ -208,9 +222,12 @@ export function createMockEntityService(
     hasPendingEntityExports: mock(() => Promise.resolve(false)),
     acknowledgeEntityExports: mock(() => Promise.resolve(0)),
     getEntityTypeConfig: mock(() => ({})),
+    getEntityReadForm: mock((): "document" => "document"),
+    fileExtension: mock((): ".md" | ".yaml" => ".md"),
     getWeightMap: mock(() => ({})),
     serializeEntity: mock(() => ""),
     deserializeEntity: mock(() => ({})),
+    unknownFrontmatterKeys: mock(() => []),
     getAsyncJobStatus: mock(() =>
       Promise.resolve({ status: "completed" as const }),
     ),
@@ -218,6 +235,7 @@ export function createMockEntityService(
     getEntityCounts: mock(() => Promise.resolve([])),
     countEmbeddings: mock(() => Promise.resolve(0)),
     storeEmbedding: mock(() => Promise.resolve()),
+    embedSearchQuery: mock(() => Promise.resolve(undefined)),
     searchWithDistances: mock(() => Promise.resolve([])),
     nearestToEntity: mock(() => Promise.resolve([])),
     projectSemanticSpace: mock(() =>
@@ -229,10 +247,35 @@ export function createMockEntityService(
       }),
     ),
     reconcileProjectionTargets: mock(() => Promise.resolve()),
+    backfillMissingReads: mock(async () => ({ queued: 0 })),
+    reviewArtifact: mock(async () => null),
+    expireGenerationStubs: mock(async () => 0),
+    searchTextOf: mock(async (entity: BaseEntity) => entity.content),
     backfillMissingEmbeddings: mock(() =>
       Promise.resolve({ queued: 0, skipped: 0 }),
     ),
+    applyFixedVisibility: mock(() =>
+      Promise.resolve({ changed: 0, skipped: 0 }),
+    ),
+    rewriteRetiredFields: mock(() =>
+      Promise.resolve({ changed: 0, skipped: 0 }),
+    ),
+    reconcileDeclaredMetadata: mock(() => Promise.resolve({ reconciled: 0 })),
+    restateEntity: mock(() => Promise.resolve(null)),
+    rewriteStoredForms: mock(() =>
+      Promise.resolve({ rewritten: 0, restated: [] }),
+    ),
     isIndexReady: mock(() => true),
+    getIndexReadinessStatus: mock(async () => ({
+      ready: true,
+      degraded: false,
+      activeEmbeddingJobs: 0,
+      missingEmbeddings: 0,
+      staleEmbeddings: 0,
+      failedEmbeddings: 0,
+      embeddableEntities: 0,
+      embeddedEntities: 0,
+    })),
     awaitIndexReady: mock(() =>
       Promise.resolve({
         ready: true,

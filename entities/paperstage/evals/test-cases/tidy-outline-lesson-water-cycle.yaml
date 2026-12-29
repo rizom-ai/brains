@@ -1,0 +1,95 @@
+id: paperstage-tidy-lesson-water-cycle
+name: "Tidy it into layers: a secondary-school lesson on the water cycle"
+description: A title slide and six more, with teacher notes, a table of where water is, and a slide that answers the one before
+type: plugin
+tags:
+  - paperstage
+  - tidy-outline
+plugin: paperstage
+handler: tidyOutline
+
+input:
+  stage: paper
+  outline: |
+    # The water cycle
+
+    Year 8 geography, lesson 4
+
+    > note: Start with the glass of water on the desk.
+
+    ## Where is the water on Earth?
+
+    Almost all of it is salty.
+
+    - Place · Share of all water
+    - Oceans · 96.5%
+    - Ice and glaciers · 1.7%
+    - Groundwater · 1.7%
+    - Rivers and lakes · 0.01%
+
+    > note: Ask them to guess before showing the table.
+
+    ## Evaporation
+
+    The sun heats the sea, and water rises as vapour.
+
+    - About 86% of evaporation happens over the oceans
+    - Plants add water too: transpiration
+
+    ## Condensation
+
+    Vapour cools as it rises and becomes tiny droplets.
+
+    Clouds are made of these droplets, not of vapour.
+
+    > note: Breath on a cold window shows the same thing.
+
+    ## Precipitation
+
+    Droplets join until they are heavy enough to fall.
+
+    - Rain
+    - Snow
+    - Hail
+
+    ## Back to the sea
+
+    Rivers carry most of it back.
+
+    - A drop can stay in a lake for 10 years
+    - Or underground for 10,000 years
+
+    ## Your task
+
+    Draw the cycle for your own town.
+
+    - Label the four steps
+    - Mark one place water waits
+
+    > note: Ten minutes, then share in pairs.
+
+expectedOutput:
+  validateEach:
+    - path: tidied
+      equals: true
+    - path: wordsKept
+      equals: true
+    - path: noNewWords
+      equals: true
+    - path: screensKept
+      equals: true
+    - path: clean
+      equals: true
+    - path: hasLayers
+      equals: true
+  qualityCriteria:
+    minRelevanceScore: 4
+    minAccuracyScore: 4
+    minQualityScore: 4
+    evaluationPrompt: |
+      Judge the tidied outline as what a visitor gets after importing this deck and pressing "Tidy it into layers":
+      - Every line of the deck is still there, word for word, on its own screen. The only additions allowed are the format's directives (HTML comments) and "###" detail headings made of the screen's own words (a line or bold phrase moved up, the first words of what moves behind, a table's header, or the screen's heading). No heading says words of its own.
+      - Every slide is still its own "##" screen, under its own heading, in the same order: none merged, none split.
+      - Each screen keeps on its face the lines that carry its idea (a short list of two or three points may stay); figures, tables and long lists wait behind it as "###" detail, and no face is left empty.
+      - Speaker notes ("> note:") stay with their screen, after the lines on its face: that is where they belong, not a move. A screen whose words are one short list, or one table and nothing else, may stay as it is, since moving it behind would leave the screen empty.
+      - It reads as a talk a room follows one idea at a time, not as the slides again.

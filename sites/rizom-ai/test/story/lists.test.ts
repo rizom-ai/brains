@@ -23,12 +23,12 @@ describe("the chapters' lists", () => {
     );
   });
 
-  test("a part that is a room links there as a door: accent underline, accent on hover and focus", () => {
+  test("a part that is a room links there as a door: accent underline, accent text on hover and focus", () => {
     expect(css).toMatch(
       /\.parts dt a \{[^}]*color: inherit;[^}]*text-decoration: underline;[^}]*text-decoration-color: rgb\(from var\(--color-accent\) r g b \/ 0\.5\);[^}]*text-underline-offset: 0\.2em;/,
     );
     expect(css).toMatch(
-      /\.parts dt a:hover,\s*\.parts dt a:focus-visible \{[^}]*color: var\(--color-accent\);/,
+      /\.parts dt a:hover,\s*\.parts dt a:focus-visible \{[^}]*color: var\(--color-accent-text\);/,
     );
   });
 });

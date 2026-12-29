@@ -1,18 +1,19 @@
-import { createMockShell, type MockShell } from "@brains/plugins/test";
+import { createPluginHarness, type MockShell } from "@brains/plugins/test";
 import { describe, it, expect, beforeEach } from "bun:test";
-import { DeckDataSource } from "../src/datasources/deck-datasource";
 import type { DeckEntity } from "../src/schemas/deck";
-import type { BaseEntity, BaseDataSourceContext } from "@brains/plugins";
-import type { Logger } from "@brains/utils/logger";
+import type {
+  BaseEntity,
+  BaseDataSourceContext,
+  DataSource,
+} from "@brains/plugins";
 import { z } from "@brains/utils/zod";
-import { createMockLogger } from "@brains/test-utils";
+import { decksPlugin } from "./decks-plugin";
 
 import { createMockDeckEntity } from "./fixtures/deck-entities";
 
-describe("DeckDataSource", () => {
-  let datasource: DeckDataSource;
+describe("the decks data source", () => {
+  let datasource: DataSource & Required<Pick<DataSource, "fetch">>;
   let shell: MockShell;
-  let mockLogger: Logger;
   let mockContext: BaseDataSourceContext;
 
   const createMockDeck = (
@@ -35,12 +36,15 @@ describe("DeckDataSource", () => {
     });
   };
 
-  beforeEach(() => {
-    mockLogger = createMockLogger();
-    shell = createMockShell();
+  beforeEach(async () => {
+    const harness = createPluginHarness();
+    await harness.installPlugin(decksPlugin());
+    shell = harness.getMockShell();
     mockContext = { entityService: shell.getEntityService() };
 
-    datasource = new DeckDataSource(mockLogger);
+    const registered = harness.getDataSources().get("decks:entities");
+    if (!registered?.fetch) throw new Error("No decks data source");
+    datasource = { ...registered, fetch: registered.fetch.bind(registered) };
   });
 
   describe("fetchDeckList", () => {
@@ -186,14 +190,7 @@ describe("DeckDataSource", () => {
         title: "Deck With Cover",
         status: "published",
         publishedAt: "2025-01-01T10:00:00.000Z",
-        content: `---
-title: Deck With Cover
-slug: deck-with-cover
-status: published
-coverImageId: cover-img-1
----
-
-# Title Slide
+        content: `# Title Slide
 
 ---
 
@@ -203,6 +200,7 @@ coverImageId: cover-img-1
           slug: "deck-with-cover",
           status: "published",
           publishedAt: "2025-01-01T10:00:00.000Z",
+          coverImageId: "cover-img-1",
         },
       });
 
@@ -237,6 +235,58 @@ coverImageId: cover-img-1
       expect(result.markdown.startsWith("<!-- .slide:")).toBe(true);
     });
 
+    it("encodes an asset-backed cover from its bytes, not its reference", async () => {
+      const bytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]);
+      const entityService = shell.getEntityService();
+      const asset = await entityService.stageAsset(bytes);
+      shell.addEntities([
+        createMockDeckEntity({
+          id: "deck-with-asset-cover",
+          title: "Deck With Asset Cover",
+          status: "published",
+          publishedAt: "2025-01-01T10:00:00.000Z",
+          content: `# Title Slide
+
+---
+
+# Slide 2`,
+          metadata: {
+            title: "Deck With Asset Cover",
+            slug: "deck-with-asset-cover",
+            status: "published",
+            publishedAt: "2025-01-01T10:00:00.000Z",
+            coverImageId: "asset-cover",
+          },
+        }),
+        {
+          id: "asset-cover",
+          entityType: "image",
+          content: asset.ref,
+          visibility: "public",
+          metadata: {
+            title: "Cover",
+            format: "png",
+            mediaType: "image/png",
+            width: 1,
+            height: 1,
+          },
+          created: new Date().toISOString(),
+          updated: new Date().toISOString(),
+          contentHash: "asset-cover-hash",
+        },
+      ]);
+
+      const result = await datasource.fetch(
+        { entityType: "deck", query: { id: "deck-with-asset-cover" } },
+        detailSchema,
+        mockContext,
+      );
+
+      expect(result.markdown).toBe(
+        `<!-- .slide: data-background-image="data:image/png;base64,${bytes.toString("base64")}" data-background-opacity="0.4" -->\n# Title Slide\n\n---\n\n# Slide 2`,
+      );
+    });
+
     it("should not inject directive when no coverImageId", async () => {
       shell.addEntities([
         createMockDeck(
@@ -258,7 +308,7 @@ coverImageId: cover-img-1
     });
 
     it("should throw error when deck not found", async () => {
-      expect(
+      await expect(
         datasource.fetch(
           { entityType: "deck", query: { id: "nonexistent-slug" } },
           detailSchema,

@@ -244,3 +244,46 @@ describe("a workspace action form", () => {
     });
   });
 });
+
+describe("destructive actions", () => {
+  const remove = defineWorkspaceAction({
+    name: "delete-thing",
+    label: "Delete",
+    destructive: true,
+    input: z.object({}),
+    output: z.object({}),
+  });
+  const toggle = defineWorkspaceAction({
+    name: "toggle-thing",
+    label: "Suspend",
+    confirmation: { kind: "prepared" },
+    input: z.object({}),
+    output: z.object({}),
+  });
+
+  it("carries an action's flag to its control, and a control may set its own", () => {
+    expect(
+      safeParseRuntimeStudioOperatorView(
+        {
+          blocks: [
+            { type: "action", action: remove, input: {} },
+            { type: "action", action: remove, input: {}, destructive: false },
+            { type: "action", action: toggle, input: {} },
+            { type: "action", action: toggle, input: {}, destructive: true },
+          ],
+        },
+        { actions: [remove, toggle], permission: "admin" },
+      ),
+    ).toMatchObject({
+      success: true,
+      data: {
+        blocks: [
+          { actionId: "delete-thing", destructive: true },
+          { actionId: "delete-thing" },
+          { actionId: "toggle-thing" },
+          { actionId: "toggle-thing", destructive: true },
+        ],
+      },
+    });
+  });
+});

@@ -98,7 +98,7 @@ contentRepoPrefix: rover-
 domainSuffix: .rizom.ai
 bundles:
   - core
-aiApiKey: AI_API_KEY
+openaiApiKey: OPENAI_API_KEY
 gitSyncToken: GIT_SYNC_TOKEN
 contentRepoAdminToken: CONTENT_REPO_ADMIN_TOKEN
 agePublicKey: age1testpublickey
@@ -193,6 +193,40 @@ describe("content repo seeding", () => {
         ({ command, args }) => command === "git" && args[0] === "push",
       ),
     ).toBe(true);
+  });
+
+  it("creates, clones and seeds nothing for a user without a content repo", async () => {
+    const root = await createPilotRepo({
+      ...baseFiles,
+      "users/bob.yaml": `handle: bob
+contentRepoOverride: false
+discord:
+  enabled: false
+anchorProfile:
+  name: Bob Example
+`,
+      "cohorts/canary.yaml": `members:
+  - alice
+  - bob
+`,
+    });
+
+    await onboardUser(root, "bob", undefined, {
+      env: { ...process.env, GIT_SYNC_TOKEN: "sync-token" },
+      fetchImpl: async (input) => {
+        throw new Error(`Unexpected fetch: ${String(input)}`);
+      },
+      runCommand: async (command) => {
+        throw new Error(`Unexpected command: ${command}`);
+      },
+    });
+
+    expect(
+      await readFile(join(root, "users/bob/brain.yaml"), "utf8"),
+    ).not.toContain("git:");
+    expect(await readFile(join(root, "users/bob/.env"), "utf8")).not.toContain(
+      "CONTENT_REPO",
+    );
   });
 
   it("resolves org-qualified contentRepoOverride refs against the override org", async () => {

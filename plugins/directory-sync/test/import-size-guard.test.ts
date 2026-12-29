@@ -22,22 +22,17 @@ describe("directory import size guard", () => {
   });
 
   it("allows text files exactly at the configured limit", async () => {
-    mkdirSync(join(testDir, "note"), { recursive: true });
-    writeFileSync(join(testDir, "note", "exact.md"), "x".repeat(LIMIT_BYTES));
+    writeFileSync(join(testDir, "exact.md"), "x".repeat(LIMIT_BYTES));
     const service = createMockEntityService({ entityTypes: ["note"] });
     const fileOperations = new FileOperations(testDir, service);
 
-    const entity = await fileOperations.readEntity(
-      "note/exact.md",
-      LIMIT_BYTES,
-    );
+    const entity = await fileOperations.readEntity("exact.md", LIMIT_BYTES);
 
     expect(entity.content).toBe("x".repeat(LIMIT_BYTES));
   });
 
   it("rejects oversized text before parsing and leaves the file in place", async () => {
-    mkdirSync(join(testDir, "note"), { recursive: true });
-    const relativePath = "note/oversized.md";
+    const relativePath = "oversized.md";
     const absolutePath = join(testDir, relativePath);
     writeFileSync(absolutePath, "x".repeat(LIMIT_BYTES + 1));
     const service = createMockEntityService({ entityTypes: ["note"] });

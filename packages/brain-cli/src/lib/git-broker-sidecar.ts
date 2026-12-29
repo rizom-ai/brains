@@ -2,7 +2,7 @@ import { spawn, type SpawnOptions } from "node:child_process";
 import {
   GIT_BROKER_CHECKOUT_ENV,
   GIT_BROKER_SOCKET_ENV,
-} from "@brains/directory-sync";
+} from "@brains/directory-sync/broker-paths";
 import type { BrainYamlConfig } from "./brain-yaml";
 import {
   resolveGitBrokerEntrypointPath,

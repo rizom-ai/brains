@@ -36,6 +36,11 @@ export function logMissingSecrets(
 
   logKeyGroup(logger, "Required before first deploy", required);
   logKeyGroup(logger, "Safe to ignore for now", optional);
+  if (skippedKeys.includes("GIT_SYNC_TOKEN")) {
+    logger(
+      "For Git sync, set GIT_SYNC_TOKEN to a token with read and write access to the content repository.",
+    );
+  }
 }
 
 /** Stores each secret as a GitHub Actions secret, where deploy workflows read them. */

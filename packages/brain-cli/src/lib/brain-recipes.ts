@@ -1,5 +1,5 @@
 import type { InstanceOverrides } from "@brains/app";
-import { CANONICAL_BUNDLE_CONTRACT } from "../model/canonical-bundles";
+import { CANONICAL_BUNDLE_CONTRACT } from "../model/bundle-contract";
 
 export const BRAIN_RECIPE_NAMES = [
   "headless",
@@ -59,7 +59,7 @@ const recipes: Record<BrainRecipeName, BrainRecipeExpansion> = {
     anchor: "team",
     kind: "team",
     bundles: ["core", "media", "automation", "web", "chat", "site", "team"],
-    add: ["docs"],
+    add: ["docs", "action-board"],
     site: {
       package: "@brains/site-organization",
       theme: "@brains/theme-rizom",

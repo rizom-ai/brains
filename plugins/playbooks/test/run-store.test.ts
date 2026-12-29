@@ -33,6 +33,23 @@ function verdict(): PlaybookGateVerdict {
 }
 
 describe("PlaybookRunStore", () => {
+  it("keeps the run start for the first visit only, even when the initial write queues", async () => {
+    const store = createStore();
+    const start = "2020-01-01T00:00:00.000Z";
+    const run = await store.upsert({
+      ...createPlaybookRun({
+        playbookId: "guide",
+        playbookVersion: "version-1",
+        initialState: "welcome",
+      }),
+      startedAt: start,
+      stateEnteredAt: start,
+    });
+    expect(run.stateEnteredAt).toBe(start);
+    await store.upsert({ ...run, currentState: "seed" });
+    expect((await store.upsert(run)).stateEnteredAt).not.toBe(start);
+  });
+
   it("appends evidence without reverting newer scalar run state", async () => {
     const store = createStore();
     const run = createPlaybookRun({

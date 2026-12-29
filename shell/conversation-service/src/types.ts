@@ -1,9 +1,10 @@
 import { z } from "@brains/utils/zod";
 import type { GuestConversationOwnership } from "@brains/contracts/chat";
 import {
-  actorRefFromLegacy,
   actorRefSchema,
+  defineChannel,
   messageRoleSchema,
+  type Channel,
   type MessageRole,
 } from "@brains/contracts";
 import type { Message, Conversation } from "./schema";
@@ -23,23 +24,81 @@ export const CONVERSATION_MESSAGE_ADDED_CHANNEL = "conversation:messageAdded";
 export const CONVERSATION_GUEST_MESSAGE_ADDED_CHANNEL =
   "conversation:guestMessageAdded";
 
-/** Bus channel emitted when a new conversation is started. */
-export const CONVERSATION_STARTED_CHANNEL = "conversation:started";
+type ConversationMessageAddedPayloadSchema = z.ZodObject<{
+  conversationId: z.ZodString;
+  messageId: z.ZodString;
+  role: typeof messageRoleSchema;
+  content: z.ZodString;
+  metadata: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
+  timestamp: z.ZodString;
+}>;
 
 /**
- * Configuration for ConversationService
+ * A message was stored, with what it says and the metadata its writer gave
+ * it. Each metadata key belongs to whoever writes it, so a subscriber reads
+ * the keys it knows with their own schemas.
  */
-export interface ConversationServiceConfig {
-  // Digest configuration
-  digestTriggerInterval?: number; // Trigger digest every N messages (default: 10)
-  digestWindowSize?: number; // Size of message window in digest (default: 20)
-}
+export const conversationMessageAddedPayloadSchema: ConversationMessageAddedPayloadSchema =
+  z.object({
+    conversationId: z.string().min(1),
+    messageId: z.string().min(1),
+    role: messageRoleSchema,
+    content: z.string(),
+    metadata: z.record(z.string(), z.unknown()).optional(),
+    timestamp: z.string(),
+  });
+
+export type ConversationMessageAddedPayload = z.output<
+  typeof conversationMessageAddedPayloadSchema
+>;
+
+export const conversationMessageAddedChannel: Channel<
+  ConversationMessageAddedPayload,
+  unknown,
+  typeof CONVERSATION_MESSAGE_ADDED_CHANNEL
+> = defineChannel(
+  CONVERSATION_MESSAGE_ADDED_CHANNEL,
+  conversationMessageAddedPayloadSchema,
+);
+
+type ConversationGuestMessageAddedPayloadSchema = z.ZodObject<{
+  conversationId: z.ZodString;
+  messageId: z.ZodString;
+  role: typeof messageRoleSchema;
+  position: z.ZodNumber;
+}>;
+
+/** A guest message was stored: where it is, never what it says. */
+export const conversationGuestMessageAddedPayloadSchema: ConversationGuestMessageAddedPayloadSchema =
+  z.object({
+    conversationId: z.string().min(1),
+    messageId: z.string().min(1),
+    role: messageRoleSchema,
+    position: z.number().int().positive(),
+  });
+
+export type ConversationGuestMessageAddedPayload = z.output<
+  typeof conversationGuestMessageAddedPayloadSchema
+>;
+
+export const conversationGuestMessageAddedChannel: Channel<
+  ConversationGuestMessageAddedPayload,
+  unknown,
+  typeof CONVERSATION_GUEST_MESSAGE_ADDED_CHANNEL
+> = defineChannel(
+  CONVERSATION_GUEST_MESSAGE_ADDED_CHANNEL,
+  conversationGuestMessageAddedPayloadSchema,
+);
 
 /**
  * Metadata for a conversation
  */
 export interface ConversationMetadata {
   guest?: GuestConversationOwnership;
+  /** Local account that initiated a site consultation, never a guest id. */
+  reviewerId?: string;
+  /** Fixed retention deadline of an account review; activity cannot renew it. */
+  consultationUntil?: string;
   channelName: string; // Human-readable name for the channel/room
   interfaceType: string; // Interface that created the conversation (e.g., 'matrix', 'cli')
   channelId: string; // Original channel/room identifier
@@ -88,61 +147,24 @@ export type ConversationMessageActor = z.output<
   typeof conversationMessageActorSchema
 >;
 
-const conversationMessageActorParserSchema: z.ZodPreprocess<
-  typeof conversationMessageActorSchema
-> = z.preprocess(
-  normalizeLegacyConversationMessageActor,
-  conversationMessageActorSchema,
-);
-
-function normalizeLegacyConversationMessageActor(value: unknown): unknown {
-  if (!isRecord(value) || "identity" in value) return value;
-  const actorId = value["actorId"];
-  const interfaceType = value["interfaceType"];
-  const role = value["role"];
-  if (
-    typeof actorId !== "string" ||
-    typeof interfaceType !== "string" ||
-    (role !== "user" && role !== "assistant")
-  ) {
-    return value;
-  }
-
-  const userId = value["userId"];
-  const canonicalId = value["canonicalId"];
-  const identity = actorRefFromLegacy({
-    actorId,
-    interfaceType,
-    role,
-    ...(typeof userId === "string" ? { userId } : {}),
-    ...(typeof canonicalId === "string" ? { canonicalId } : {}),
-  });
-
-  return {
-    identity,
-    interfaceType,
-    role,
-    ...(typeof value["displayName"] === "string"
-      ? { displayName: value["displayName"] }
-      : {}),
-    ...(typeof value["username"] === "string"
-      ? { username: value["username"] }
-      : {}),
-    ...(typeof value["isBot"] === "boolean" ? { isBot: value["isBot"] } : {}),
-  };
-}
-
 export const conversationMessageSourceSchema: z.ZodObject<{
   messageId: z.ZodOptional<z.ZodString>;
   channelId: z.ZodOptional<z.ZodString>;
   channelName: z.ZodOptional<z.ZodString>;
   threadId: z.ZodOptional<z.ZodString>;
+  fromTeam: z.ZodOptional<z.ZodBoolean>;
   metadata: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
 }> = z.object({
   messageId: z.string().optional(),
   channelId: z.string().optional(),
   channelName: z.string().optional(),
   threadId: z.string().optional(),
+  /**
+   * Whether all of it is what the team said: anyone's words in a place only
+   * the team reads, and elsewhere those of people who are of the team by their
+   * own level. Absent when a guest said any of it, and when nobody looked.
+   */
+  fromTeam: z.boolean().optional(),
   metadata: z.record(z.string(), z.unknown()).optional(),
 });
 
@@ -152,13 +174,36 @@ export type ConversationMessageSource = z.output<
 
 export const conversationMessageMetadataSchema: z.ZodObject<
   {
-    actor: z.ZodOptional<typeof conversationMessageActorParserSchema>;
+    actor: z.ZodOptional<typeof conversationMessageActorSchema>;
     source: z.ZodOptional<typeof conversationMessageSourceSchema>;
+    spaceId: z.ZodOptional<z.ZodString>;
+    groupId: z.ZodOptional<z.ZodString>;
+    keptRoom: z.ZodOptional<z.ZodBoolean>;
+    aboutEntry: z.ZodOptional<
+      z.ZodObject<{ entityType: z.ZodString; entityId: z.ZodString }>
+    >;
+    commentsFor: z.ZodOptional<z.ZodArray<z.ZodString>>;
   },
   z.core.$loose
 > = z.looseObject({
-  actor: conversationMessageActorParserSchema.optional(),
+  actor: conversationMessageActorSchema.optional(),
   source: conversationMessageSourceSchema.optional(),
+  /** The configured space a passively stored message belongs to, e.g. "discord:<channel id>". */
+  spaceId: z.string().min(1).optional(),
+  /** The people group this was said to, and may be the only one to read it. */
+  groupId: z.string().min(1).optional(),
+  /** Said in a room the brain keeps, which is a space without being configured. */
+  keptRoom: z.boolean().optional(),
+  /** The entry the room it was said in is about. */
+  aboutEntry: z
+    .object({ entityType: z.string().min(1), entityId: z.string().min(1) })
+    .optional(),
+  /**
+   * Stored for one use only: proposing comments on that entry to these
+   * people, the ones who could read it being said. Nothing else is recorded
+   * from it.
+   */
+  commentsFor: z.array(z.string().min(1)).min(1).optional(),
 });
 
 export type ConversationMessageMetadata = z.output<
@@ -207,6 +252,13 @@ export interface AddConversationMessageRequest {
   metadata?: Record<string, unknown>;
 }
 
+export interface ForgetMessagesRequest {
+  /** The kind of chat they were said in. */
+  interfaceType: string;
+  /** The chat app's own ids of the messages. */
+  messageIds: readonly string[];
+}
+
 export interface UpdateConversationMetadataRequest {
   conversationId: string;
   metadata: Record<string, unknown>;
@@ -224,6 +276,17 @@ export interface ListConversationsOptions {
   sessionId?: string;
   channelId?: string;
   personId?: string;
+  /** Only what this person has or was given to read. */
+  reader?: ConversationReader;
+}
+
+/** A person as the conversations they may read see them. */
+export interface ConversationReader {
+  personId?: string | undefined;
+  /** The people groups they are in. */
+  groupIds: readonly string[];
+  /** Whether conversations nobody owns are theirs to read. */
+  unowned: boolean;
 }
 
 export interface IConversationService {
@@ -245,8 +308,19 @@ export interface IConversationService {
     request: UpdateConversationMetadataRequest,
   ): Promise<boolean>;
   deleteConversation(conversationId: string): Promise<boolean>;
+  /**
+   * Take out what these messages said and who said it, also where a later
+   * turn carried them along. Each keeps its place, by which others count.
+   * Returns how many were taken out.
+   */
+  forgetMessages(request: ForgetMessagesRequest): Promise<number>;
   /** Trusted host maintenance; never an anonymous conversation action. */
   deleteExpiredGuestConversations(limit?: number): Promise<number>;
+
+  /** Internal retention check for stored attachment cards and links. */
+  mentionsArtifact?(id: string): Promise<boolean>;
+  /** Exclude new messages until release; null if referenced or not protected. */
+  reserveUnusedArtifact?(id: string): Promise<(() => void) | null>;
 
   // Search operations
   searchConversations(
@@ -277,35 +351,6 @@ export const messageSchema: z.ZodObject<{
   timestamp: z.string(),
   metadata: z.string().nullable(),
 });
-
-/**
- * Schema for conversation digest payload validation
- */
-export const conversationDigestPayloadSchema: z.ZodObject<{
-  conversationId: z.ZodString;
-  messageCount: z.ZodNumber;
-  messages: z.ZodArray<typeof messageSchema>;
-  windowStart: z.ZodNumber;
-  windowEnd: z.ZodNumber;
-  windowSize: z.ZodNumber;
-  timestamp: z.ZodString;
-}> = z.object({
-  conversationId: z.string(),
-  messageCount: z.number(),
-  messages: z.array(messageSchema),
-  windowStart: z.number(),
-  windowEnd: z.number(),
-  windowSize: z.number(),
-  timestamp: z.string(),
-});
-
-/**
- * Payload for conversation digest events
- * Broadcast every N messages with overlapping message windows
- */
-export type ConversationDigestPayload = z.output<
-  typeof conversationDigestPayloadSchema
->;
 
 /**
  * Database configuration for conversation service

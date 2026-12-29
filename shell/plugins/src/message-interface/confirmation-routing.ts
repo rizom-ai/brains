@@ -1,4 +1,5 @@
 import { parseConfirmationResponse } from "./confirmation-handler";
+import { escapeRegExp } from "@brains/utils/string-utils";
 
 export type ConfirmationRouteResult =
   | { kind: "not-confirmation" }
@@ -54,6 +55,18 @@ export function routeConfirmationResponse({
     return { kind: "notice", message: "No pending approval to resolve." };
   }
 
+  // The recipient and message belong to one specific review. Never turn a
+  // conversational yes or a quoted instruction into permission to send.
+  if (
+    parsed.confirmed &&
+    approvalId.startsWith("approval:peer-") &&
+    message.trim().toLowerCase() !== `yes ${approvalId.toLowerCase()}`
+  ) {
+    return {
+      kind: "notice",
+      message: `Nothing sent. Review the recipients and message, then reply exactly “yes ${approvalId}” to send.`,
+    };
+  }
   return {
     kind: "confirm",
     approvalId,
@@ -97,7 +110,7 @@ export function containsApprovalIdToken(
   message: string,
   approvalId: string,
 ): boolean {
-  const escapedApprovalId = approvalId.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const escapedApprovalId = escapeRegExp(approvalId);
   return new RegExp(`(^|[^a-z0-9_-])${escapedApprovalId}($|[^a-z0-9_-])`).test(
     message,
   );

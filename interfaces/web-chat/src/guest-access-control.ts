@@ -1,54 +1,41 @@
-import { z } from "@brains/utils/zod";
-import { createChatApiPaths } from "@brains/contracts/chat";
-import type {
-  InterfacePluginContext,
-  WebRouteDefinition,
-} from "@brains/plugins";
+import type { ClassRuntimeState } from "@brains/sdk/internal/interface-runtime";
 import { createDefaultGuestPolicy } from "./guest-preset";
 import { GuestAdmission, type GuestBudgetStatus } from "./guest-admission";
 import type { EnabledGuestPolicy } from "./guest-policy";
-
-function privateJsonResponse(body: unknown, status = 200): Response {
-  return Response.json(body, {
-    status,
-    headers: { "Cache-Control": "no-store", Vary: "Cookie" },
-  });
-}
-
-const activationSchema = z.strictObject({ enabled: z.boolean() });
+import type { GuestSpend } from "./guest-spend";
 
 export interface GuestDoorStatus extends GuestBudgetStatus {
-  /** Switched on, with budget left, and able to answer. */
+  /** The brain's budget has money left, and guest chat can answer. */
   enabled: boolean;
+  /** The brain's budget has money left. */
+  funded: boolean;
   ready: boolean;
   origin: string;
 }
-interface BrowserAccess {
-  hasChatAccess: boolean;
-  permissionLevel: string;
+interface ControlContext {
+  readonly runtimeState: ClassRuntimeState;
+  readonly siteUrl: string | undefined;
+  readonly previewUrl: string | undefined;
+  /** The brain's one budget, which guest chat spends from. */
+  readonly spend: GuestSpend;
 }
-type ControlContext = Pick<
-  InterfacePluginContext,
-  "runtimeState" | "siteUrl" | "previewUrl"
->;
 
-/** Operator authorization of the existing guest runtime, not deployment configuration. */
+/**
+ * Guest chat on the site, managed by the brain itself: open exactly while the
+ * brain's budget, set in Studio under Brain → Spending, has money left and
+ * the guest profile is ready. There is no separate switch.
+ */
 export class GuestAccessControl {
   readonly policy: EnabledGuestPolicy | undefined;
   private readonly admission: GuestAdmission | undefined;
-  private readonly context: ControlContext;
-  private readonly resolveAccess: (request: Request) => Promise<BrowserAccess>;
   private readonly ready: () => boolean;
   constructor(
     context: ControlContext,
-    resolveAccess: (request: Request) => Promise<BrowserAccess>,
     ready: () => boolean,
     available: boolean,
     model: string,
     now?: () => number,
   ) {
-    this.context = context;
-    this.resolveAccess = resolveAccess;
     this.ready = ready;
     // The site itself, and its preview when it has its own host.
     const origin = context.siteUrl;
@@ -62,16 +49,12 @@ export class GuestAccessControl {
     if (!defaults.enabled) return;
     this.policy = { ...defaults, budgeted: true };
     this.admission = new GuestAdmission(context.runtimeState, this.policy, {
-      requireAuthorization: true,
+      spend: context.spend,
       ...(now ? { now } : {}),
     });
   }
 
-  async isAuthorized(): Promise<boolean> {
-    return (await this.admission?.accessStatus())?.authorized === true;
-  }
-
-  /** The owner's view of the door: switched on, answering, and this month's budget. */
+  /** The owner's view of the door: the brain's budget, and whether it answers. */
   async status(): Promise<GuestDoorStatus | undefined> {
     if (!this.policy || !this.admission) return undefined;
     const state = await this.admission.accessStatus();
@@ -79,148 +62,39 @@ export class GuestAccessControl {
     return {
       ...state,
       enabled: state.enabled && this.ready(),
+      funded: state.enabled,
       ready: this.ready(),
       origin: this.policy.origin,
     };
   }
 
-  /**
-   * Opens guest chat with this monthly budget, or with the budget last set
-   * when none is given. Never returns what the month has charged.
-   */
-  async switchOn(
-    monthlyMicroUsd?: number,
-  ): Promise<"on" | "not-ready" | "no-budget" | "unavailable"> {
-    if (!this.admission) return "unavailable";
-    if (!this.ready()) return "not-ready";
-    const budget =
-      monthlyMicroUsd ?? (await this.admission.accessStatus())?.budgetMicroUsd;
-    if (!budget) return "no-budget";
-    return (await this.admission.authorize(budget)) ? "on" : "unavailable";
-  }
-
-  /** Closes guest chat; admissions stop at once. */
-  async switchOff(): Promise<"off" | "unavailable"> {
-    if (!this.admission) return "unavailable";
-    return (await this.admission.applyPolicy(false)) ? "off" : "unavailable";
+  /** Hands a budget guest chat kept itself to the brain, once. */
+  async adoptLegacyBudget(): Promise<void> {
+    await this.admission?.adoptLegacyBudget();
   }
 
   /**
-   * The owner has guest chat switched on with budget left. Unlike isOpen,
-   * this does not wait for the guest profile, which is not ready while the
-   * search index loads after a restart.
+   * The brain has a budget, used up or not: guest pages are served, and say
+   * when they cannot answer.
    */
-  async isSwitchedOn(): Promise<boolean> {
-    return (await this.admission?.accessStatus())?.enabled === true;
+  async hasBudget(): Promise<boolean> {
+    return ((await this.admission?.accessStatus())?.budgetMicroUsd ?? 0) > 0;
   }
 
-  /** Guest chat can answer: authorized, switched on, budget left, guest profile ready. */
+  /**
+   * The brain's budget has money left: the site offers guest chat. Unlike
+   * isOpen, this does not wait for the guest profile, which is not ready
+   * while the search index loads after a restart. Undefined while the budget
+   * cannot be read.
+   */
+  async isFunded(): Promise<boolean | undefined> {
+    if (!this.admission) return false;
+    const state = await this.admission.accessStatus();
+    return state ? state.enabled : undefined;
+  }
+
+  /** Guest chat can answer: the brain's budget has money left and the guest profile is ready. */
   async isOpen(): Promise<boolean> {
-    return (
-      (await this.admission?.accessStatus())?.enabled === true && this.ready()
-    );
-  }
-
-  routes(apiPath: string): WebRouteDefinition[] {
-    const path = `${createChatApiPaths(apiPath).stream}/guest/access`;
-    return (["GET", "POST"] as const).map((method) => ({
-      path,
-      method,
-      public: true,
-      handler: async (request): Promise<Response> => {
-        try {
-          const access = await this.resolveAccess(request);
-          if (!access.hasChatAccess)
-            return privateJsonResponse(
-              { error: "Authentication required" },
-              401,
-            );
-          if (access.permissionLevel !== "admin")
-            return privateJsonResponse({ error: "Forbidden" }, 403);
-          if (!this.policy || !this.admission || !this.context.siteUrl)
-            return privateJsonResponse(
-              { error: "Guest access unavailable" },
-              503,
-            );
-          if (request.method !== method)
-            return privateJsonResponse({ error: "Method not allowed" }, 405);
-          // The management action is on the authenticated primary origin. The
-          // target always comes from deployment context, never forwarding headers.
-          if (new URL(request.url).host !== new URL(this.context.siteUrl).host)
-            return privateJsonResponse(
-              { error: "Guest authorization denied" },
-              403,
-            );
-          if (method === "POST") {
-            if (
-              request.headers.get("origin") !== this.context.siteUrl ||
-              request.headers.get("sec-fetch-site") === "cross-site"
-            )
-              return privateJsonResponse(
-                { error: "Same-origin request required" },
-                403,
-              );
-            if (
-              request.headers
-                .get("content-type")
-                ?.split(";")[0]
-                ?.trim()
-                .toLowerCase() !== "application/json"
-            )
-              return privateJsonResponse({ error: "JSON required" }, 415);
-            let body: unknown;
-            try {
-              body = await request.json();
-            } catch {
-              return privateJsonResponse(
-                { error: "Invalid activation request" },
-                400,
-              );
-            }
-            const parsed = activationSchema.safeParse(body);
-            if (!parsed.success)
-              return privateJsonResponse(
-                { error: "Invalid activation request" },
-                400,
-              );
-            const switched = parsed.data.enabled
-              ? await this.switchOn()
-              : await this.switchOff();
-            if (switched === "no-budget")
-              return privateJsonResponse(
-                { error: "Set a monthly budget in Studio first" },
-                409,
-              );
-            if (switched === "not-ready")
-              return privateJsonResponse(
-                { error: "Guest profile unavailable" },
-                503,
-              );
-            if (switched === "unavailable")
-              return privateJsonResponse(
-                { error: "Guest authorization unavailable" },
-                503,
-              );
-          }
-          const state = await this.admission.accessStatus();
-          if (!state)
-            return privateJsonResponse(
-              { error: "Guest accounting unavailable" },
-              503,
-            );
-          return privateJsonResponse({
-            ...state,
-            enabled: state.enabled && this.ready(),
-            origin: this.policy.origin,
-          });
-        } catch {
-          // Authentication, runtime-state and provider details must stay private.
-          return privateJsonResponse(
-            { error: "Guest authorization unavailable" },
-            503,
-          );
-        }
-      },
-    }));
+    return (await this.isFunded()) === true && this.ready();
   }
 }

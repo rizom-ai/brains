@@ -1,17 +1,14 @@
 /** @jsxImportSource react */
-import { type ReactElement } from "react";
+import type { ReactElement } from "react";
 import type { StudioWorkspaceInfo, EntityTypeInfo } from "./api";
-import type { GroupingNavigation } from "./grouping-url-query";
+import type { GroupingNavigation, MediaNavigation } from "./grouping-url-query";
 import { SITE_ENTITY_TYPES, SYSTEM_TYPE_GROUPS } from "./studio-areas";
-export { studioArea, type StudioArea } from "./studio-areas";
-export {
-  StudioBrowseDestinations,
-  studioMobileSelection,
-} from "./studio-navigation-parts";
-export type { MobileNavigationOption } from "./studio-navigation-parts";
 import { DesktopNavigation } from "./studio-desktop-navigation";
 import { MobileNavigation } from "./studio-mobile-navigation";
-import { deriveNavigationModel } from "./studio-navigation-model";
+import {
+  deriveNavigationModel,
+  sectionHasList,
+} from "./studio-navigation-model";
 import { useNavigationTree } from "./use-navigation-tree";
 
 export type StudioEditorPresentation = "form" | "document" | "split";
@@ -35,6 +32,7 @@ export function studioEditorPresentation(
  */
 export function TypeSwitcher(props: {
   groupings?: GroupingNavigation | undefined;
+  media?: MediaNavigation | undefined;
   types: EntityTypeInfo[];
   active: string | null;
   onSelect: (entityType: string) => void;
@@ -43,17 +41,17 @@ export function TypeSwitcher(props: {
   workspaceBadges?: Record<string, number>;
   onSelectWorkspace?: (workspaceId: string) => void;
   renderMode?: "all" | "mobile" | "desktop";
+  toggleHost?: HTMLSpanElement | null;
+  /** An entry is open: the desktop rail folds unless an area is being browsed. */
+  focus?: boolean;
 }): ReactElement {
   const model = deriveNavigationModel(props);
   const tree = useNavigationTree({
     currentArea: model.currentArea,
     destination: model.destination,
     activeWorkspace: props.activeWorkspace,
-    areaWorkspaces: [
-      model.overviewWorkspace,
-      model.chatWorkspace,
-      model.administrationWorkspace,
-    ],
+    areaWorkspaces: [model.overviewWorkspace, model.chatWorkspace],
+    hasList: (area) => sectionHasList(model, area),
     onSelectWorkspace: props.onSelectWorkspace,
   });
   return (
@@ -64,20 +62,25 @@ export function TypeSwitcher(props: {
           active={model.active}
           onSelect={props.onSelect}
           groupings={props.groupings}
+          media={props.media}
           activeWorkspace={props.activeWorkspace}
           workspaceBadges={props.workspaceBadges}
           onSelectWorkspace={props.onSelectWorkspace}
+          hidden={props.focus === true}
           model={model}
           tree={tree}
         />
       ) : null}
       {props.renderMode !== "mobile" ? (
         <DesktopNavigation
+          toggleHost={props.toggleHost}
           model={model}
           tree={tree}
+          focus={props.focus}
           active={model.active}
           onSelect={props.onSelect}
           groupings={props.groupings}
+          media={props.media}
           activeWorkspace={props.activeWorkspace}
           workspaceBadges={props.workspaceBadges}
           onSelectWorkspace={props.onSelectWorkspace}

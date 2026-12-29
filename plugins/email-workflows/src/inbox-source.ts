@@ -1,12 +1,14 @@
 import {
   inboxItemListSchema,
-  type InboxAction,
-  type InboxActor,
-  type InboxFacetDefinition,
-  type InboxItem,
-  type InboxItemDetail,
   type InboxSource,
-} from "@brains/plugins";
+} from "@brains/sdk/internal/service-runtime";
+import type {
+  InboxAction,
+  InboxActor,
+  InboxFacetDefinition,
+  InboxItem,
+  InboxItemDetail,
+} from "@brains/sdk/entities";
 import type { MailTriageOperatorService } from "./operator-service";
 import {
   mailTriageStatusActionSchema,
@@ -48,6 +50,7 @@ const MAIL_FACETS: InboxFacetDefinition[] = [
 
 export class MailTriageInboxSource implements InboxSource {
   readonly sourceId: string = "mail-items";
+  readonly watchedEntityType: string = "mail-item";
   readonly displayName: string = "Email Triage";
   readonly facets: InboxFacetDefinition[] = MAIL_FACETS;
 
@@ -144,7 +147,7 @@ function toInboxItem(
 
 function inboxActions(): InboxAction[] {
   return [
-    { id: "mark-handled", label: "Done" },
+    { id: "mark-handled", label: "Mark done" },
     { id: "archive", label: "Dismiss", confirm: true },
   ];
 }

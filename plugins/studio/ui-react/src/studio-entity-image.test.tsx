@@ -1,17 +1,18 @@
 /** @jsxImportSource react */
-import { afterEach, beforeEach, expect, test } from "bun:test";
+import { afterEach, beforeEach, expect, spyOn, test } from "bun:test";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { Window } from "happy-dom";
 import { installDomGlobals, type RestoreGlobals } from "@brains/test-utils";
 import { StudioApi } from "./api";
 import { StudioApiProvider } from "./studio-api-context";
+import { StudioEntityImage } from "./studio-entity-image";
 import { StudioMarkdown } from "./studio-markdown";
 
 let window: Window;
 let restore: RestoreGlobals;
 let root: Root;
-const dataUrl = "data:image/png;base64,cHJldmlldy1maXh0dXJl";
+const pngBytes = Buffer.from("preview-fixture");
 beforeEach(() => {
   window = new Window();
   restore = installDomGlobals(window);
@@ -23,8 +24,15 @@ afterEach(async () => {
   window.close();
   restore();
 });
-function imageResponse(body = dataUrl): Response {
-  return Response.json({ source: body });
+function imageResponse(
+  body: BodyInit = pngBytes,
+  type = "image/png",
+): Response {
+  return new Response(body, { headers: { "Content-Type": type } });
+}
+
+function previewSource(): string | null | undefined {
+  return document.querySelector("img")?.getAttribute("src");
 }
 async function render(api: StudioApi, source: string): Promise<void> {
   await act(async () =>
@@ -34,9 +42,6 @@ async function render(api: StudioApi, source: string): Promise<void> {
       </StudioApiProvider>,
     ),
   );
-  await act(async () => {
-    await Bun.sleep(20);
-  });
 }
 
 async function settle(check: () => boolean): Promise<void> {
@@ -60,14 +65,11 @@ test("preview resolves an opaque image reference through its injected mount", as
   });
   const source = "![Body](entity://image/ref%2Fopaque)";
   await render(api, source);
-  await settle(
-    () => document.querySelector("img")?.getAttribute("src") === dataUrl,
-  );
+  await settle(() => previewSource()?.startsWith("blob:") === true);
   expect(calls).toHaveLength(1);
   const url = new URL(calls[0] ?? "", "https://studio.test");
   expect(url.pathname).toBe("/authoring/api/images");
   expect(url.searchParams.get("id")).toBe("ref%2Fopaque");
-  expect(document.querySelector("img")?.getAttribute("src")).toBe(dataUrl);
   expect(document.querySelector("img")?.alt).toBe("Body");
 });
 
@@ -93,10 +95,7 @@ test("a changed API/session never displays or completes the previous session's i
     fetch: async (): Promise<Response> => imageResponse(),
   });
   await render(allowed, "![Private](entity://image/reference)");
-  await settle(
-    () => document.querySelector("img")?.getAttribute("src") === dataUrl,
-  );
-  expect(document.querySelector("img")?.getAttribute("src")).toBe(dataUrl);
+  await settle(() => previewSource()?.startsWith("blob:") === true);
   await render(pending, "![Private](entity://image/reference)");
   expect(document.querySelector("img")).toBeNull();
   expect(finish).toBeDefined();
@@ -118,7 +117,7 @@ test("non-image content is not used as a preview URL and unsafe links remain blo
     basePath: "/authoring",
     fetch: async (): Promise<Response> => {
       calls++;
-      return imageResponse("javascript:alert(1)");
+      return imageResponse("alert(1)", "text/javascript");
     },
   });
   await render(
@@ -155,4 +154,51 @@ test("image references in code examples remain literal and trigger no reads", as
     "studio-entity-image.invalid",
   );
   expect(calls).toBe(0);
+});
+
+test("a preview's object URL is released when it is no longer shown", async () => {
+  const revoke = spyOn(URL, "revokeObjectURL");
+  const api = new StudioApi({
+    basePath: "/authoring",
+    fetch: async (): Promise<Response> => imageResponse(),
+  });
+  await render(api, "![Cover](entity://image/cover)");
+  await settle(() => previewSource()?.startsWith("blob:") === true);
+  const shown = previewSource();
+
+  await render(api, "No image any more.");
+
+  expect(revoke).toHaveBeenCalledWith(shown);
+  revoke.mockRestore();
+});
+
+test("a thumbnail asks for its small size and stays quiet until it arrives", async () => {
+  const calls: string[] = [];
+  let finish: ((response: Response) => void) | undefined;
+  const api = new StudioApi({
+    basePath: "/studio",
+    fetch: (url): Promise<Response> => {
+      calls.push(String(url));
+      return new Promise((resolve) => {
+        finish = resolve;
+      });
+    },
+  });
+  await act(async () =>
+    root.render(
+      <StudioApiProvider api={api}>
+        <StudioEntityImage
+          imageId="cover"
+          thumbnailWidth={160}
+          placeholder={<span data-thumbnail-placeholder="" />}
+        />
+      </StudioApiProvider>,
+    ),
+  );
+  const url = new URL(calls[0] ?? "", "https://studio.test");
+  expect(url.searchParams.get("width")).toBe("160");
+  expect(document.querySelector("[data-thumbnail-placeholder]")).not.toBeNull();
+  expect(document.body.textContent).not.toContain("Loading image");
+  await act(async () => finish?.(imageResponse()));
+  await settle(() => previewSource()?.startsWith("blob:") === true);
 });

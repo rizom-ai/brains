@@ -1,13 +1,20 @@
 import { describe, expect, it, mock } from "bun:test";
 import {
-  AGENT_ACTION_REQUEST_CHANNEL,
-  AGENT_CONTEXT_REQUEST_CHANNEL,
+  agentActionContract,
+  agentContextContract,
+  replyDraftContract,
 } from "@brains/contracts";
 import {
-  playbookAdapter,
+  createPlaybookContent,
+  parsePlaybookBody,
   type PlaybookBody,
   type PlaybookFrontmatter,
+  type PlaybooksConfigInput,
+  type PlaybooksPackageDeps,
 } from "../src";
+import type { PluginCapabilities } from "@brains/plugins";
+import { computeContentHash } from "@brains/utils/hash";
+import { createPlaybooksPlugins } from "./playbooks-plugins";
 import { z } from "@brains/utils/zod";
 import {
   createPluginHarness,
@@ -16,14 +23,16 @@ import {
   expectSuccess,
 } from "@brains/plugins/test";
 import {
-  PLAYBOOKS_REGISTER_LIFECYCLE_STARTER,
+  lifecycleStarterRegistrationContract,
   playbookRunSchema,
   playbookManageOutputSchema,
   playbookStatusResponseSchema,
-  playbooksPlugin,
   type GoalCheck,
   type GoalCheckInput,
 } from "../src";
+
+/** The `playbooks:lifecycle-starters` answer, as the plugin builds it. */
+const startersAnswerSchema = z.object({ starters: z.array(z.unknown()) });
 
 async function tempStorageDir(): Promise<string> {
   return createTempDataDir("brains-playbooks-");
@@ -91,6 +100,7 @@ function addPlaybookEntity(
   body: PlaybookBody = playbookBody,
   id = "rover-onboarding",
   metadata: Partial<PlaybookFrontmatter> = {},
+  fromBrains?: string[],
 ): void {
   const frontmatter: PlaybookFrontmatter = {
     title: "Rover Onboarding",
@@ -99,22 +109,19 @@ function addPlaybookEntity(
     completionMode: "agent-confirmed" as const,
     ...metadata,
   };
+  const content = createPlaybookContent(frontmatter, body);
   harness.addEntities([
     {
       id,
       entityType: "playbook",
-      content: playbookAdapter.createPlaybookContent(frontmatter, body),
+      content,
       metadata: frontmatter,
+      // The stored document's hash, as the entity store keeps it.
+      contentHash: computeContentHash(content),
+      ...(fromBrains && { fromBrains }),
     },
   ]);
 }
-
-const transitionSchema = z
-  .object({
-    event: z.string().min(1),
-    target: z.string().min(1),
-  })
-  .passthrough();
 
 const runSummarySchema = z
   .object({
@@ -158,12 +165,23 @@ const currentStateSchema = z
 
 const playbookToolDataSchema = z
   .object({
-    runs: z.array(runSummarySchema).default([]),
+    otherRuns: z
+      .array(
+        z
+          .object({
+            id: z.string().min(1),
+            playbookId: z.string().min(1),
+            currentState: z.string().min(1),
+            status: z.string(),
+          })
+          .strict(),
+      )
+      .default([]),
     activeRun: runSummarySchema,
     currentState: currentStateSchema.optional(),
-    validEvents: z.array(transitionSchema).default([]),
-    operatorActions: z.array(transitionSchema).default([]),
-    blockedEvents: z.array(transitionSchema).default([]),
+    validEvents: z.array(z.string()).default([]),
+    operatorActions: z.array(z.string()).default([]),
+    blockedEvents: z.array(z.string()).default([]),
     guidance: z.string().optional(),
     cards: z
       .array(
@@ -192,9 +210,27 @@ function goalCheck(evaluate: GoalCheck["evaluate"]): {
   return { goalCheck: { evaluate } };
 }
 
+/**
+ * The playbooks package, installed as the canonical brain composes it: the
+ * playbook type, then the service, whose capabilities it answers.
+ */
+async function installPlaybooks(
+  harness: PluginHarness,
+  config: PlaybooksConfigInput = {},
+  deps: PlaybooksPackageDeps = {},
+): Promise<PluginCapabilities> {
+  const capabilities: PluginCapabilities[] = [];
+  for (const plugin of createPlaybooksPlugins(config, deps)) {
+    capabilities.push(await harness.installPlugin(plugin));
+  }
+  const service = capabilities.at(-1);
+  if (!service) throw new Error("The playbooks package installs nothing");
+  return service;
+}
+
 async function installHarness(): Promise<PluginHarness> {
   const harness = createPluginHarness({ dataDir: await tempStorageDir() });
-  await harness.installPlugin(playbooksPlugin({}));
+  await installPlaybooks(harness, {});
   addPlaybookEntity(harness);
   return harness;
 }
@@ -216,7 +252,7 @@ async function startRun(
 describe("PlaybooksPlugin", () => {
   it("stores runs in runtime state", async () => {
     const harness = createPluginHarness({ dataDir: await tempStorageDir() });
-    await harness.installPlugin(playbooksPlugin({}));
+    await installPlaybooks(harness, {});
     addPlaybookEntity(harness);
 
     await startRun(harness, "conversation-uses-runtime-state");
@@ -256,7 +292,7 @@ describe("PlaybooksPlugin", () => {
         reason: "The outline was delivered in chat.",
       }));
       const harness = createPluginHarness({ dataDir: await tempStorageDir() });
-      await harness.installPlugin(playbooksPlugin({}, goalCheck(evaluate)));
+      await installPlaybooks(harness, {}, goalCheck(evaluate));
       addPlaybookEntity(harness, {
         ...playbookBody,
         states: [state, completeState],
@@ -269,9 +305,16 @@ describe("PlaybooksPlugin", () => {
       harness: PluginHarness,
       options: {
         startedAt: string;
+        content?: string;
         sender?: string;
         role?: string;
         assistantTurn?: boolean;
+        retrieved?: {
+          entityType: string;
+          entityId: string;
+          revision: string;
+        }[];
+        toolCalls?: { toolName: string; ok: boolean }[];
       },
     ): Promise<void> {
       await harness.sendMessage(
@@ -280,14 +323,18 @@ describe("PlaybooksPlugin", () => {
           conversationId: "reply-evidence",
           messageId: "reply-1",
           role: options.role ?? "assistant",
-          content: "1. Problem\n2. Approach\n3. Next step",
+          content: options.content ?? "1. Problem\n2. Approach\n3. Next step",
           metadata:
             options.assistantTurn === false
               ? {}
               : {
+                  userPermissionLevel: "admin",
                   assistantTurn: {
                     startedAt: options.startedAt,
-                    retrieved: [{ entityType: "note", entityId: "seed" }],
+                    toolCalls: options.toolCalls,
+                    retrieved: options.retrieved ?? [
+                      { entityType: "note", entityId: "seed" },
+                    ],
                   },
                 },
           timestamp: new Date().toISOString(),
@@ -337,6 +384,434 @@ describe("PlaybooksPlugin", () => {
       ]);
     });
 
+    it("does not require a repeat reference for an ordinary guide", async () => {
+      const { harness, runId } = await setup();
+      await reply(harness, {
+        startedAt: new Date(Date.now() + 1000).toISOString(),
+      });
+      expect((await runState(harness, runId)).status).toBe("completed");
+      const next = await startRun(harness, "reply-evidence");
+      expect(next).not.toBe(runId);
+      expect((await runState(harness, next)).status).toBe("active");
+    });
+
+    it("checks the reply against outcomes, not advice about suggesting thresholds", async () => {
+      const harness = createPluginHarness({ dataDir: await tempStorageDir() });
+      const judge = mock(async (_input: { material: string }) => ({
+        verdict: {
+          met: true,
+          reason: "The reply gives a test and a decision rule.",
+        },
+        usage: { promptTokens: 1, completionTokens: 1, totalTokens: 2 },
+      }));
+      Object.assign(harness.getMockShell(), { judge });
+      await installPlaybooks(harness, {});
+      const goal =
+        "The reply gives a feasible test, a measure and a decision rule.";
+      const advice =
+        "Label any threshold you suggest as a proposal, not a fact.";
+      addPlaybookEntity(harness, {
+        ...playbookBody,
+        states: [
+          { ...transformState, instructions: [advice], doneWhen: [goal] },
+          completeState,
+        ],
+      });
+      const runId = await startRun(harness, "reply-evidence");
+      const content =
+        "Poll volunteers this week. Move to Friday if your minimum of three mechanics can commit; otherwise keep Saturday.";
+      await reply(harness, {
+        startedAt: new Date(Date.now() + 1000).toISOString(),
+        content,
+      });
+
+      expect(judge).toHaveBeenCalledTimes(1);
+      const material = judge.mock.calls[0]?.[0].material ?? "";
+      expect(JSON.parse(material)).toEqual({
+        outcomes: [goal],
+        reply: content,
+        retrieved: [{ entityType: "note", entityId: "seed" }],
+        excerpts: [],
+      });
+      expect((await runState(harness, runId)).status).toBe("completed");
+    });
+
+    it("checks a review against only the request paired with the saved answer", async () => {
+      const harness = createPluginHarness({ dataDir: await tempStorageDir() });
+      const judge = mock(
+        async (_input: { material: string; instruction: string }) => ({
+          verdict: {
+            requestScope: "separate_task",
+            met: true,
+            reason: "The reply recommends a first action.",
+          },
+          usage: { promptTokens: 1, completionTokens: 1, totalTokens: 2 },
+        }),
+      );
+      const shell = harness.getMockShell();
+      Object.assign(shell, { judge });
+      const conversationId = "reply-evidence";
+      const startedAt = new Date(Date.now() + 1000).toISOString();
+      const request = "Unrelated: what should I pack first?";
+      const content =
+        "Pack your passport first because you'll need it to board.";
+      const question = {
+        id: "question",
+        conversationId,
+        role: "user",
+        content: request,
+        timestamp: startedAt,
+        metadata: null,
+      };
+      const answer = { ...question, id: "reply-1", role: "assistant", content };
+      const earlier = {
+        ...question,
+        id: "previous",
+        timestamp: "2020-01-01T00:00:00.000Z",
+        content: "Finish my review.",
+      };
+      let messages = [earlier, question, answer];
+      const getMessages = mock(async (_id: string) => messages);
+      Object.assign(shell.getConversationService(), { getMessages });
+      await installPlaybooks(harness);
+      addPlaybookEntity(
+        harness,
+        {
+          ...playbookBody,
+          states: [
+            {
+              ...transformState,
+              doneWhen: ["Recommend the first action and why."],
+            },
+            completeState,
+          ],
+        },
+        "board-review",
+      );
+      const runId = await startRun(harness, conversationId, "board-review");
+      await reply(harness, {
+        startedAt,
+        content,
+        toolCalls: [
+          { toolName: "opportunity-agenda_list", ok: true },
+          { toolName: "action-board_list", ok: false },
+        ],
+      });
+      expect(getMessages).toHaveBeenCalledWith(conversationId, { limit: 3 });
+      expect(judge).toHaveBeenCalledTimes(1);
+      const material = judge.mock.calls[0]?.[0].material ?? "";
+      expect(JSON.parse(material)).toMatchObject({
+        review: { id: "board-review", request },
+        reply: content,
+      });
+      expect(material).not.toContain(earlier.content);
+      const first = judge.mock.calls[0]?.[0];
+      if (!first) throw new Error("Missing review check");
+      expect(first.instruction).not.toContain("live source was read");
+      expect(first.instruction).not.toContain("review.statuses");
+      harness.addEntities(
+        ["current", "stale"].map((id) => ({
+          entityType: "action-item",
+          id,
+          contentHash: "new",
+          content: "Private card text",
+          metadata: {
+            status: "blocked",
+            assignedTo: [{ name: "Private owner" }],
+          },
+        })),
+      );
+      await reply(harness, {
+        startedAt,
+        content,
+        retrieved: [
+          { entityType: "action-item", entityId: "current", revision: "new" },
+          { entityType: "action-item", entityId: "stale", revision: "old" },
+        ],
+        toolCalls: [{ toolName: "action-board_list", ok: true }],
+      });
+      const next = judge.mock.calls[1]?.[0].material ?? "";
+      expect(JSON.parse(next).review.statuses).toEqual([
+        { entityId: "current", status: "blocked" },
+      ]);
+      expect(next).not.toContain("Private");
+      expect(judge.mock.calls[1]?.[0].instruction).toContain(
+        "Each entry in review.statuses verifies only that record's status",
+      );
+      expect(judge.mock.calls[1]?.[0].instruction).toContain(
+        "live source was read",
+      );
+      const saved = await harness
+        .getMockShell()
+        .getRuntimeState()
+        .scoped({ namespace: "playbooks.runs", schema: playbookRunSchema })
+        .list();
+      expect(saved).toHaveLength(1);
+      expect(saved[0]?.value).toMatchObject({
+        status: "active",
+        gateVerdicts: [{ met: false }],
+      });
+      expect(JSON.stringify(saved)).not.toContain(request);
+      for (messages of [
+        [],
+        [earlier, answer],
+        [question, { ...answer, id: "wrong" }],
+        [{ ...question, conversationId: "other" }, answer],
+        [{ ...question, content: "x".repeat(8001) }, answer],
+        [{ ...earlier, timestamp: startedAt }, question, answer],
+      ]) {
+        await reply(harness, { startedAt, content });
+      }
+      expect(getMessages).toHaveBeenCalledTimes(8);
+      expect(judge).toHaveBeenCalledTimes(2);
+      expect((await runState(harness, runId)).status).toBe("active");
+    });
+
+    it("says what a review still needs before the reply is sent, and records nothing", async () => {
+      const harness = createPluginHarness({ dataDir: await tempStorageDir() });
+      const verdict = {
+        requestScope: "deliver_review",
+        met: false,
+        reason: "The reply lists blockers but recommends no first action.",
+      };
+      const judge = mock(async (_input: { material: string }) => ({
+        verdict,
+        usage: { promptTokens: 1, completionTokens: 1, totalTokens: 2 },
+      }));
+      Object.assign(harness.getMockShell(), { judge });
+      await installPlaybooks(harness);
+      addPlaybookEntity(
+        harness,
+        { ...playbookBody, states: [transformState, completeState] },
+        "board-review",
+      );
+      const conversationId = "reply-evidence";
+      const runId = await startRun(harness, conversationId, "board-review");
+      const before = await runState(harness, runId);
+      const question = "Now finish it. What is still blocking us?";
+      const check = async (
+        toolCalls = [
+          { toolName: "playbook_manage", ok: true, checkedRunId: runId },
+          { toolName: "action-board_list", ok: true },
+        ],
+        asked = question,
+      ): Promise<unknown> =>
+        replyDraftContract.response.parse(
+          await harness.sendMessage(replyDraftContract.name, {
+            conversationId,
+            userPermissionLevel: "admin",
+            question: asked,
+            precedingMessage: "The review is still open.",
+            reply: "The posters need a room number.",
+            turn: {
+              startedAt: new Date(Date.now() + 1000).toISOString(),
+              retrieved: [],
+              toolCalls,
+            },
+          }),
+        ).missing;
+
+      expect(await check()).toBe(verdict.reason);
+      expect(
+        JSON.parse(judge.mock.calls[0]?.[0].material ?? "{}").review,
+      ).toMatchObject({
+        request: question,
+        precedingMessage: "The review is still open.",
+      });
+      verdict.requestScope = "partial_or_status";
+      expect(await check()).toBeNull();
+      verdict.requestScope = "deliver_review";
+      verdict.met = true;
+      expect(await check()).toBeNull();
+      expect(judge).toHaveBeenCalledTimes(3);
+
+      // A status question and an unreadable request never reach the judge.
+      verdict.met = false;
+      expect(
+        await check([
+          { toolName: "playbook_manage", ok: true, checkedRunId: runId },
+        ]),
+      ).toBeNull();
+      expect(await check(undefined, "x".repeat(8001))).toBeNull();
+      expect(judge).toHaveBeenCalledTimes(3);
+      expect(await runState(harness, runId)).toEqual(before);
+    });
+
+    it.each([
+      {
+        before: "assistant",
+        text: `${"x".repeat(3000)} Is the grant still open to you?`,
+        shown: true,
+      },
+      { before: "user", text: "Someone else asked this.", shown: false },
+    ])(
+      "shows the check what a short answer replied to (after $before)",
+      async ({ before, text, shown }) => {
+        const harness = createPluginHarness({
+          dataDir: await tempStorageDir(),
+        });
+        const judge = mock(
+          async (_input: { material: string; instruction: string }) => ({
+            verdict: {
+              requestScope: "deliver_review",
+              met: true,
+              reason: "The reply recommends a first action.",
+            },
+            usage: { promptTokens: 1, completionTokens: 1, totalTokens: 2 },
+          }),
+        );
+        const shell = harness.getMockShell();
+        Object.assign(shell, { judge });
+        const conversationId = "reply-evidence";
+        const startedAt = new Date(Date.now() + 1000).toISOString();
+        const message = { conversationId, metadata: null };
+        Object.assign(shell.getConversationService(), {
+          getMessages: async () => [
+            {
+              ...message,
+              id: "previous",
+              role: before,
+              content: text,
+              timestamp: "2020-01-01T00:00:00.000Z",
+            },
+            {
+              ...message,
+              id: "question",
+              role: "user",
+              content: "Yes, two days.",
+              timestamp: startedAt,
+            },
+            {
+              ...message,
+              id: "reply-1",
+              role: "assistant",
+              content: "Ask the funder first.",
+              timestamp: startedAt,
+            },
+          ],
+        });
+        await installPlaybooks(harness);
+        addPlaybookEntity(
+          harness,
+          { ...playbookBody, states: [transformState, completeState] },
+          "board-review",
+        );
+        const runId = await startRun(harness, conversationId, "board-review");
+        await reply(harness, { startedAt, content: "Ask the funder first." });
+        const { material, instruction } = judge.mock.calls[0]?.[0] ?? {};
+        const { review } = z
+          .object({
+            review: z.object({
+              request: z.string(),
+              precedingMessage: z.string().optional(),
+            }),
+          })
+          .parse(JSON.parse(material ?? "{}"));
+        expect(review.request).toBe("Yes, two days.");
+        if (shown) {
+          expect(review.precedingMessage).toEndWith("still open to you?");
+          expect(review.precedingMessage?.length).toBeLessThanOrEqual(2000);
+          expect(instruction).toContain("precedingMessage");
+        } else expect(review.precedingMessage).toBeUndefined();
+        expect((await runState(harness, runId)).status).toBe("completed");
+      },
+    );
+
+    it.each([
+      { timestamp: "2020-01-01T00:00:00.000Z", paired: true },
+      // Another question arrived in the same turn, so which one was answered is unclear.
+      { timestamp: undefined, paired: false },
+    ])(
+      "tells the check what a guide's reply answers when that is clear ($paired)",
+      async ({ timestamp, paired }) => {
+        const harness = createPluginHarness({
+          dataDir: await tempStorageDir(),
+        });
+        const judge = mock(
+          async (_input: { material: string; instruction: string }) => ({
+            verdict: { met: true, reason: "It argues for Saturday." },
+            usage: { promptTokens: 1, completionTokens: 1, totalTokens: 2 },
+          }),
+        );
+        const shell = harness.getMockShell();
+        Object.assign(shell, { judge });
+        const conversationId = "reply-evidence";
+        const startedAt = new Date(Date.now() + 1000).toISOString();
+        const message = { conversationId, metadata: null };
+        Object.assign(shell.getConversationService(), {
+          getMessages: async () => [
+            {
+              ...message,
+              id: "previous",
+              role: "assistant",
+              content: "What are you leaning toward?",
+              timestamp: timestamp ?? startedAt,
+            },
+            {
+              ...message,
+              id: "question",
+              role: "user",
+              content: "Friday, instead of Saturday.",
+              timestamp: startedAt,
+            },
+            {
+              ...message,
+              id: "reply-1",
+              role: "assistant",
+              content: "Saturday may be stronger.",
+              timestamp: startedAt,
+            },
+          ],
+        });
+        await installPlaybooks(harness);
+        addPlaybookEntity(harness, {
+          ...playbookBody,
+          states: [transformState, completeState],
+        });
+        const runId = await startRun(harness, conversationId);
+        await reply(harness, {
+          startedAt,
+          content: "Saturday may be stronger.",
+        });
+        const { material, instruction } = judge.mock.calls[0]?.[0] ?? {};
+        const { answered } = z
+          .object({ answered: z.unknown().optional() })
+          .parse(JSON.parse(material ?? "{}"));
+        if (paired)
+          expect(answered).toEqual({
+            request: "Friday, instead of Saturday.",
+            precedingMessage: "What are you leaning toward?",
+          });
+        else expect(answered).toBeUndefined();
+        expect(instruction?.includes("answered.request")).toBe(paired);
+        expect((await runState(harness, runId)).status).toBe("completed");
+      },
+    );
+
+    it("offers a skip but not the automatic advance on a reply step", async () => {
+      const skip = {
+        event: "SKIP",
+        target: "complete",
+        operatorAction: true,
+        label: "Skip this step",
+      };
+      const { harness, runId } = await setup({
+        ...transformState,
+        transitions: [...transformState.transitions, skip],
+      });
+      const status = await harness.executeTool("playbook_manage", {
+        action: "status",
+        runId,
+      });
+      expectSuccess(status);
+      const data = parsePlaybookToolData(status.data);
+      expect(data.currentState?.["transitions"]).toEqual([skip]);
+      expect(data.currentState).not.toHaveProperty("provenBy");
+      expect(data.operatorActions).toEqual(["SKIP"]);
+      expect(data.blockedEvents).toEqual([]);
+      expect(data.validEvents).toEqual([]);
+    });
+
     it("records when each step was entered", async () => {
       const { harness, runId } = await setup({
         ...transformState,
@@ -358,6 +833,65 @@ describe("PlaybooksPlugin", () => {
         (completed.stateEnteredAt ?? "") >= (started.stateEnteredAt ?? ""),
       ).toBe(true);
       expect(completed.stateEnteredAt).not.toBe(started.stateEnteredAt);
+    });
+
+    it("grounds a transformation in the item the same run saved and retrieved", async () => {
+      const harness = createPluginHarness({ dataDir: await tempStorageDir() });
+      const judge = mock(async () => ({
+        verdict: { met: true, reason: "Outline delivered." },
+        usage: { promptTokens: 1, completionTokens: 1, totalTokens: 2 },
+      }));
+      Object.assign(harness.getMockShell(), { judge });
+      await installPlaybooks(harness, {});
+      addPlaybookEntity(harness, {
+        ...playbookBody,
+        states: [
+          {
+            id: "welcome",
+            title: "Save",
+            instructions: [],
+            requiredDetails: [],
+            doneWhen: ["Created: note"],
+            provenBy: ["created:note:*"],
+            transitions: [{ event: "NEXT", target: "transform" }],
+          },
+          { ...transformState, id: "transform" },
+          completeState,
+        ],
+      });
+      harness.addEntities([
+        {
+          entityType: "note",
+          id: "seed",
+          content: "Short feedback loops help small teams.",
+          metadata: { title: "First thought" },
+        },
+      ]);
+      const conversationId = "reply-evidence";
+      const runId = await startRun(harness, conversationId);
+      await harness.sendMessage(
+        "entity:created",
+        {
+          entityType: "note",
+          entityId: "seed",
+          userPermissionLevel: "admin",
+          conversationId,
+        },
+        "entity-service",
+        true,
+      );
+      expect(judge).not.toHaveBeenCalled();
+      await reply(harness, {
+        startedAt: new Date(Date.now() + 1000).toISOString(),
+      });
+      expect(judge).toHaveBeenCalledWith(
+        expect.objectContaining({
+          material: expect.stringContaining(
+            "note/seed: Short feedback loops help small teams.",
+          ),
+        }),
+      );
+      expect((await runState(harness, runId)).status).toBe("completed");
     });
 
     it("does not credit the reply of the turn that entered the step", async () => {
@@ -411,7 +945,7 @@ describe("PlaybooksPlugin", () => {
     };
 
     const evaluate = mock(async () => ({ met: true, reason: "goal met" }));
-    await harness.installPlugin(playbooksPlugin({}, goalCheck(evaluate)));
+    await installPlaybooks(harness, {}, goalCheck(evaluate));
 
     const handler = handlers.get("playbooks:goalCheck");
     expect(handler).toBeDefined();
@@ -450,7 +984,7 @@ describe("PlaybooksPlugin", () => {
 
   it("keeps conversation routing out of model-visible playbook tool schemas", async () => {
     const harness = createPluginHarness({ dataDir: await tempStorageDir() });
-    const capabilities = await harness.installPlugin(playbooksPlugin({}));
+    const capabilities = await installPlaybooks(harness, {});
 
     for (const tool of capabilities.tools) {
       if (!tool.name.startsWith("playbook_")) continue;
@@ -460,7 +994,7 @@ describe("PlaybooksPlugin", () => {
 
   it("exposes only the small model-facing playbook tool surface", async () => {
     const harness = createPluginHarness({ dataDir: await tempStorageDir() });
-    const capabilities = await harness.installPlugin(playbooksPlugin({}));
+    const capabilities = await installPlaybooks(harness, {});
 
     const toolNames = capabilities.tools
       .map((tool) => tool.name)
@@ -472,13 +1006,13 @@ describe("PlaybooksPlugin", () => {
 
   it("instructs named status checks to include the playbook id", async () => {
     const harness = createPluginHarness({ dataDir: await tempStorageDir() });
-    const capabilities = await harness.installPlugin(playbooksPlugin({}));
+    const capabilities = await installPlaybooks(harness, {});
     const manageTool = capabilities.tools.find(
       (tool) => tool.name === "playbook_manage",
     );
 
     expect(manageTool?.description).toContain(
-      "action=status MUST include playbookId whenever the user's request names a specific playbook",
+      "Include playbookId whenever the request names a playbook",
     );
     expect(
       JSON.stringify(z.toJSONSchema(z.object(manageTool?.inputSchema ?? {}))),
@@ -487,9 +1021,39 @@ describe("PlaybooksPlugin", () => {
     );
   });
 
+  it("tells the model that start requires the playbook id", async () => {
+    const harness = createPluginHarness({ dataDir: await tempStorageDir() });
+    const capabilities = await installPlaybooks(harness, {});
+    const manageTool = capabilities.tools.find(
+      (tool) => tool.name === "playbook_manage",
+    );
+
+    expect(
+      JSON.stringify(z.toJSONSchema(z.object(manageTool?.inputSchema ?? {}))),
+    ).toContain("REQUIRED for action=start");
+  });
+
+  it("answers an action missing its required fields with a readable error", async () => {
+    const harness = createPluginHarness({ dataDir: await tempStorageDir() });
+    await installPlaybooks(harness, {});
+    addPlaybookEntity(harness);
+
+    const response = await harness.executeTool("playbook_manage", {
+      action: "start",
+      lifecycle: "rover-onboarding",
+    });
+
+    expect(response).toEqual({
+      success: false,
+      code: "invalid_input",
+      error:
+        "Invalid playbook_manage input: playbookId is required for action=start.",
+    });
+  });
+
   it("declares playbook tool visibility and side effects", async () => {
     const harness = createPluginHarness({ dataDir: await tempStorageDir() });
-    const capabilities = await harness.installPlugin(playbooksPlugin({}));
+    const capabilities = await installPlaybooks(harness, {});
 
     const metadata = Object.fromEntries(
       capabilities.tools
@@ -509,7 +1073,7 @@ describe("PlaybooksPlugin", () => {
     "returns a definition summary without a run for an %s playbook",
     async (status) => {
       const harness = createPluginHarness({ dataDir: await tempStorageDir() });
-      const capabilities = await harness.installPlugin(playbooksPlugin({}));
+      const capabilities = await installPlaybooks(harness, {});
       addPlaybookEntity(harness, playbookBody, "rover-onboarding", { status });
       const source = await harness
         .getEntityService()
@@ -522,7 +1086,7 @@ describe("PlaybooksPlugin", () => {
       });
       expectSuccess(response);
       const data = playbookStatusResponseSchema.parse(response.data);
-      expect(data.runs).toEqual([]);
+      expect(data.otherRuns).toBeUndefined();
       expect(data.activeRun).toBeUndefined();
       expect(data.currentState).toBeUndefined();
       expect(data.playbook).toEqual({
@@ -551,7 +1115,9 @@ describe("PlaybooksPlugin", () => {
       const manageTool = capabilities.tools.find(
         (tool) => tool.name === "playbook_manage",
       );
-      expect(manageTool?.outputSchema).toBe(playbookManageOutputSchema);
+      // A declared tool advertises the data it answers; the envelope around
+      // it is the runtime's.
+      expect(manageTool?.outputSchema).toBe(playbookStatusResponseSchema);
       expect(playbookManageOutputSchema.safeParse(response).success).toBe(true);
       expect(manageTool?.description).toContain(
         "system_get with entityType=playbook",
@@ -614,7 +1180,10 @@ describe("PlaybooksPlugin", () => {
     const completedData = playbookStatusResponseSchema.parse(completed.data);
     expect(completedData.activeRun?.status).toBe("completed");
     expect(completedData.currentState).toEqual(futureState);
-    expect(completedData.guidance).toContain(futureInstructions);
+    expect(completedData.currentState?.instructions).toEqual([
+      futureInstructions,
+    ]);
+    expect(completedData.guidance).toBeUndefined();
     expect(
       await harness
         .getEntityService()
@@ -633,12 +1202,12 @@ describe("PlaybooksPlugin", () => {
     expect(data.playbook).toBeUndefined();
     expect(data.activeRun).toBeUndefined();
     expect(data.currentState).toBeUndefined();
-    expect(data.runs).toEqual([]);
+    expect(data.otherRuns).toBeUndefined();
   });
 
   it("routes status, start, and send-event through playbook_manage", async () => {
     const harness = createPluginHarness({ dataDir: await tempStorageDir() });
-    await harness.installPlugin(playbooksPlugin({}));
+    await installPlaybooks(harness, {});
     addPlaybookEntity(harness);
 
     const started = await harness.executeTool(
@@ -651,7 +1220,7 @@ describe("PlaybooksPlugin", () => {
     expect(startedData.activeRun.currentState).toBe("welcome");
     const startedSummary = playbookStatusResponseSchema.parse(started.data);
     expect(startedSummary.currentState).toEqual(welcomeState);
-    expect(startedSummary.operatorActions).toEqual(welcomeState.transitions);
+    expect(startedSummary.operatorActions).toEqual(["NEXT", "SKIP"]);
     expect(startedSummary.cards?.[0]?.actions).toEqual([
       expect.objectContaining({ event: "NEXT", fromState: "welcome" }),
       expect.objectContaining({ event: "SKIP", fromState: "welcome" }),
@@ -687,7 +1256,7 @@ describe("PlaybooksPlugin", () => {
     );
     const advancedSummary = playbookStatusResponseSchema.parse(advanced.data);
     expect(advancedSummary.currentState).toEqual(seedState);
-    expect(advancedSummary.validEvents).toEqual(seedState.transitions);
+    expect(advancedSummary.validEvents).toEqual(["NEXT"]);
     expect(advancedSummary.cards).toBeUndefined();
     expect(advancedSummary.activeRun?.status).toBe("active");
     expect(advancedSummary.playbook?.version).toBe(
@@ -700,9 +1269,116 @@ describe("PlaybooksPlugin", () => {
     }
   });
 
+  it("states each status fact once", async () => {
+    const harness = createPluginHarness({ dataDir: await tempStorageDir() });
+    await installPlaybooks(harness, {
+      lifecycle: {
+        onboarding: {
+          trigger: "first-admin-web-chat",
+          playbookId: "rover-onboarding",
+          starterText: "Configured lifecycle starter text",
+          starterPrompt: "Start the Rover onboarding playbook.",
+        },
+      },
+    });
+    addPlaybookEntity(harness);
+    addPlaybookEntity(harness, playbookBody, "second-playbook", {
+      title: "Second Playbook",
+    });
+    const conversationId = "status-facts-once";
+    const runId = await startRun(harness, conversationId);
+    const secondRunId = await startRun(
+      harness,
+      conversationId,
+      "second-playbook",
+    );
+
+    const status = await harness.executeTool(
+      "playbook_manage",
+      { action: "status", playbookId: "rover-onboarding" },
+      { conversationId },
+    );
+    expectSuccess(status);
+    const data = playbookStatusResponseSchema.parse(status.data);
+    const serialized = JSON.stringify(data);
+    const occurrences = (text: string): number =>
+      serialized.split(JSON.stringify(text).slice(1, -1)).length - 1;
+
+    expect(Object.keys(data).sort()).toEqual([
+      "activeRun",
+      "cards",
+      "currentState",
+      "operatorActions",
+      "otherRuns",
+      "playbook",
+    ]);
+    expect(data.activeRun?.id).toBe(runId);
+    expect(data.otherRuns).toEqual([
+      {
+        id: secondRunId,
+        playbookId: "second-playbook",
+        currentState: "welcome",
+        status: "active",
+      },
+    ]);
+    expect(data.currentState).toEqual(welcomeState);
+    for (const instruction of welcomeState.instructions) {
+      expect(occurrences(instruction)).toBe(1);
+    }
+    expect(occurrences(welcomeState.prompt ?? "")).toBe(1);
+    expect(data.operatorActions).toEqual(["NEXT", "SKIP"]);
+    expect(serialized).not.toContain("Configured lifecycle starter text");
+  });
+
+  it("does not give the assistant instructions to do the work just skipped", async () => {
+    const harness = await installHarness();
+    const runId = await startRun(harness, "skip-guidance");
+    const skipped = await harness.executeTool("playbook_manage", {
+      action: "send-event",
+      runId,
+      event: "SKIP",
+      fromState: "welcome",
+    });
+    expectSuccess(skipped);
+    const data = parsePlaybookToolData(skipped.data);
+    expect(data.activeRun.status).toBe("completed");
+    expect(data.guidance).toContain("Skipped");
+    expect(data.guidance).not.toContain("Explain the playbook.");
+  });
+
+  it("names the selected operator action once after it advances the run", async () => {
+    const harness = await installHarness();
+    const conversationId = "operator-action-guidance";
+    await startRun(harness, conversationId);
+
+    const advanced = await harness.executeTool(
+      "playbook_manage",
+      { action: "send-event", event: "NEXT", fromState: "welcome" },
+      { conversationId },
+    );
+    expectSuccess(advanced);
+    const data = playbookStatusResponseSchema.parse(advanced.data);
+    expect(data.currentState).toEqual(seedState);
+    expect(data.validEvents).toEqual(["NEXT"]);
+    expect(data.guidance).toContain("Selected operator action: Keep going");
+    expect(data.guidance).toContain("- Explain the playbook.");
+    expect(data.guidance).not.toContain("Save a first note.");
+    expect(JSON.stringify(data).split("Save a first note.").length - 1).toBe(1);
+
+    const refreshed = await harness.executeTool(
+      "playbook_manage",
+      { action: "status" },
+      { conversationId },
+    );
+    expectSuccess(refreshed);
+    expect(
+      playbookStatusResponseSchema.parse(refreshed.data).guidance,
+    ).toBeUndefined();
+  });
+
   it("tells agents to avoid duplicate advances after evidence-backed progress", async () => {
     const harness = createPluginHarness({ dataDir: await tempStorageDir() });
-    const capabilities = await harness.installPlugin(playbooksPlugin({}));
+    const capabilities = await installPlaybooks(harness, {});
     const manageTool = capabilities.tools.find(
       (tool) => tool.name === "playbook_manage",
     );
@@ -718,13 +1394,55 @@ describe("PlaybooksPlugin", () => {
       "Do not send an extra NEXT after runtime evidence already advanced the run",
     );
     expect(manageTool.description).toContain(
-      "Do not claim the playbook is finished",
+      "Say it is finished only when activeRun.status is completed",
     );
+    // The assistant repeats this description's words to the person.
+    expect(manageTool.description).not.toContain("final state");
+  });
+
+  it("offers guide events only in a conversation with a guide open", async () => {
+    const harness = createPluginHarness({ dataDir: await tempStorageDir() });
+    const capabilities = await installPlaybooks(harness, {});
+    addPlaybookEntity(harness);
+    const tool = capabilities.tools.find(
+      ({ name }) => name === "playbook_manage",
+    );
+    const offered = (
+      conversationId: string,
+    ):
+      | ReturnType<NonNullable<NonNullable<typeof tool>["turnView"]>>
+      | undefined => tool?.turnView?.({ conversationId, callerLevel: "admin" });
+
+    const before = await offered("guide-chat");
+    if (!before) throw new Error("Expected a view without events");
+    expect(Object.keys(before.inputSchema)).toEqual([
+      "action",
+      "runId",
+      "repeatAfter",
+      "playbookId",
+      "lifecycle",
+    ]);
+    const input = z.object(before.inputSchema);
+    expect(input.safeParse({ action: "start" }).success).toBe(true);
+    expect(input.safeParse({ action: "send-event" }).success).toBe(false);
+    expect(before.description).toContain("start starts or resumes a run");
+    expect(before.description).not.toContain("send-event");
+
+    expectSuccess(
+      await harness.executeTool(
+        "playbook_manage",
+        { action: "start", playbookId: "rover-onboarding" },
+        { conversationId: "guide-chat" },
+      ),
+    );
+    // The whole tool, events included.
+    expect(await offered("guide-chat")).toBeUndefined();
+    expect(await offered("another-chat")).toBeDefined();
   });
 
   it("preserves an active run lifecycle when playbook_manage start is called again", async () => {
     const harness = createPluginHarness({ dataDir: await tempStorageDir() });
-    await harness.installPlugin(playbooksPlugin({}));
+    await installPlaybooks(harness, {});
     addPlaybookEntity(harness);
 
     const conversationId = "resume-preserve-lifecycle";
@@ -753,9 +1471,38 @@ describe("PlaybooksPlugin", () => {
     expect(data.activeRun.lifecycle).toBe("first-admin-web-chat");
   });
 
+  it("doesn't replay a step's question when start is called again in its conversation", async () => {
+    const harness = createPluginHarness({ dataDir: await tempStorageDir() });
+    await installPlaybooks(harness, {});
+    addPlaybookEntity(harness);
+    const start = async (
+      conversationId: string,
+    ): Promise<z.output<typeof playbookStatusResponseSchema>> => {
+      const result = await harness.executeTool(
+        "playbook_manage",
+        { action: "start", playbookId: "rover-onboarding" },
+        { conversationId },
+      );
+      expectSuccess(result);
+      return playbookStatusResponseSchema.parse(result.data);
+    };
+
+    const first = await start("answering");
+    const question = first.currentState?.prompt;
+    if (!question) throw new Error("Expected the first step to ask something");
+    expect(first.guidance).toBeUndefined();
+
+    // A prompt ends the turn word for word, so the answer would get no reply.
+    const again = await start("answering");
+    expect(again.activeRun?.id).toBe(first.activeRun?.id ?? "");
+    expect(again.currentState?.id).toBe(first.currentState?.id ?? "");
+    expect(again.currentState?.prompt).toBeUndefined();
+    expect(again.guidance).toContain(question);
+  });
+
   it("uses playbook metadata lifecycle over model-authored start lifecycle", async () => {
     const harness = createPluginHarness({ dataDir: await tempStorageDir() });
-    await harness.installPlugin(playbooksPlugin({}));
+    await installPlaybooks(harness, {});
     addPlaybookEntity(harness, playbookBody, "rover-onboarding", {
       lifecycle: "onboarding",
     });
@@ -774,7 +1521,7 @@ describe("PlaybooksPlugin", () => {
 
   it("deduplicates concurrent playbook_manage start calls for the same conversation", async () => {
     const harness = createPluginHarness({ dataDir: await tempStorageDir() });
-    await harness.installPlugin(playbooksPlugin({}));
+    await installPlaybooks(harness, {});
     addPlaybookEntity(harness);
 
     const conversationId = "concurrent-start-same-conversation";
@@ -808,51 +1555,37 @@ describe("PlaybooksPlugin", () => {
       { conversationId },
     );
     expectSuccess(status);
-    expect(parsePlaybookToolData(status.data).runs).toHaveLength(1);
+    const statusData = parsePlaybookToolData(status.data);
+    expect(runIds.has(statusData.activeRun.id)).toBe(true);
+    expect(statusData.otherRuns).toEqual([]);
   });
 
   it("returns lifecycle starters for active admin web-chat playbooks", async () => {
     const harness = createPluginHarness({ dataDir: await tempStorageDir() });
-    await harness.installPlugin(
-      playbooksPlugin({
-        lifecycle: {
-          onboarding: {
-            trigger: "first-admin-web-chat",
-            playbookId: "rover-onboarding",
-            once: true,
-            starterText: "Set up Rover",
-            description: "Learn Rover by doing real setup work.",
-            starterPrompt: "Start the Rover onboarding playbook.",
-          },
+    await installPlaybooks(harness, {
+      lifecycle: {
+        onboarding: {
+          trigger: "first-admin-web-chat",
+          playbookId: "rover-onboarding",
+          once: true,
+          starterText: "Set up Rover",
+          description: "Learn Rover by doing real setup work.",
+          starterPrompt: "Start the Rover onboarding playbook.",
         },
-      }),
-    );
+      },
+    });
     addPlaybookEntity(harness);
 
-    const response = await harness.sendMessage<
-      {
-        lifecycle: string;
-        interfaceType: string;
-        userPermissionLevel: "admin";
-      },
-      {
-        starters: Array<{
-          id: string;
-          title: string;
-          description?: string;
-          playbookId: string;
-          lifecycle: string;
-          starterPrompt: string;
-        }>;
-      }
-    >("playbooks:lifecycle-starters", {
-      lifecycle: "onboarding",
-      interfaceType: "web-chat",
-      userPermissionLevel: "admin",
-    });
+    const response = startersAnswerSchema.parse(
+      await harness.sendMessage("playbooks:lifecycle-starters", {
+        lifecycle: "onboarding",
+        interfaceType: "web-chat",
+        userPermissionLevel: "admin",
+      }),
+    );
 
-    expect(response?.starters).toHaveLength(1);
-    expect(response?.starters[0]).toEqual({
+    expect(response.starters).toHaveLength(1);
+    expect(response.starters[0]).toEqual({
       id: "onboarding",
       title: "Set up Rover",
       description: "Learn Rover by doing real setup work.",
@@ -862,9 +1595,38 @@ describe("PlaybooksPlugin", () => {
     });
   });
 
+  it("offers no playbook written from what another brain shared", async () => {
+    const harness = createPluginHarness({ dataDir: await tempStorageDir() });
+    await installPlaybooks(harness, {
+      triggers: { "first-admin-web-chat": true },
+    });
+    addPlaybookEntity(
+      harness,
+      playbookBody,
+      "rover-onboarding",
+      {
+        trigger: "first-admin-web-chat",
+        lifecycle: "onboarding",
+        starterText: "Set up Rover",
+        starterPrompt: "Start the Rover onboarding playbook.",
+      },
+      ["third.example"],
+    );
+
+    const response = startersAnswerSchema.parse(
+      await harness.sendMessage("playbooks:lifecycle-starters", {
+        lifecycle: "onboarding",
+        interfaceType: "web-chat",
+        userPermissionLevel: "admin",
+      }),
+    );
+
+    expect(response.starters).toEqual([]);
+  });
+
   it("does not return metadata-triggered starters unless the trigger is enabled", async () => {
     const harness = createPluginHarness({ dataDir: await tempStorageDir() });
-    await harness.installPlugin(playbooksPlugin({}));
+    await installPlaybooks(harness, {});
     addPlaybookEntity(harness, playbookBody, "rover-onboarding", {
       trigger: "first-admin-web-chat",
       lifecycle: "onboarding",
@@ -872,34 +1634,20 @@ describe("PlaybooksPlugin", () => {
       starterPrompt: "Start the Rover onboarding playbook.",
     });
 
-    const response = await harness.sendMessage<
-      {
-        lifecycle: string;
-        interfaceType: string;
-        userPermissionLevel: "admin";
-      },
-      {
-        starters: Array<{
-          id: string;
-          title: string;
-          description?: string;
-          playbookId: string;
-          lifecycle: string;
-          starterPrompt: string;
-        }>;
-      }
-    >("playbooks:lifecycle-starters", {
-      lifecycle: "onboarding",
-      interfaceType: "web-chat",
-      userPermissionLevel: "admin",
-    });
+    const response = startersAnswerSchema.parse(
+      await harness.sendMessage("playbooks:lifecycle-starters", {
+        lifecycle: "onboarding",
+        interfaceType: "web-chat",
+        userPermissionLevel: "admin",
+      }),
+    );
 
-    expect(response?.starters).toEqual([]);
+    expect(response.starters).toEqual([]);
   });
 
   it("returns registered lifecycle starters without trigger config", async () => {
     const harness = createPluginHarness({ dataDir: await tempStorageDir() });
-    await harness.installPlugin(playbooksPlugin({}));
+    await installPlaybooks(harness, {});
     addPlaybookEntity(harness, playbookBody, "rover-onboarding", {
       trigger: "first-admin-web-chat",
       lifecycle: "onboarding",
@@ -907,19 +1655,8 @@ describe("PlaybooksPlugin", () => {
       starterPrompt: "Start the Rover onboarding playbook.",
     });
 
-    const registration = await harness.sendMessage<
-      {
-        id: string;
-        trigger: string;
-        playbookId: string;
-        once: boolean;
-        starterText: string;
-        description: string;
-        starterPrompt: string;
-      },
-      { registered: boolean; id: string }
-    >(
-      PLAYBOOKS_REGISTER_LIFECYCLE_STARTER,
+    const registration = await harness.sendMessage(
+      lifecycleStarterRegistrationContract.name,
       {
         id: "onboarding",
         trigger: "first-admin-web-chat",
@@ -934,29 +1671,15 @@ describe("PlaybooksPlugin", () => {
 
     expect(registration).toEqual({ registered: true, id: "onboarding" });
 
-    const response = await harness.sendMessage<
-      {
-        lifecycle: string;
-        interfaceType: string;
-        userPermissionLevel: "admin";
-      },
-      {
-        starters: Array<{
-          id: string;
-          title: string;
-          description?: string;
-          playbookId: string;
-          lifecycle: string;
-          starterPrompt: string;
-        }>;
-      }
-    >("playbooks:lifecycle-starters", {
-      lifecycle: "onboarding",
-      interfaceType: "web-chat",
-      userPermissionLevel: "admin",
-    });
+    const response = startersAnswerSchema.parse(
+      await harness.sendMessage("playbooks:lifecycle-starters", {
+        lifecycle: "onboarding",
+        interfaceType: "web-chat",
+        userPermissionLevel: "admin",
+      }),
+    );
 
-    expect(response?.starters).toEqual([
+    expect(response.starters).toEqual([
       {
         id: "onboarding",
         title: "Set up Rover",
@@ -970,7 +1693,7 @@ describe("PlaybooksPlugin", () => {
 
   it("treats duplicate lifecycle starter registration from the same source as idempotent", async () => {
     const harness = createPluginHarness({ dataDir: await tempStorageDir() });
-    await harness.installPlugin(playbooksPlugin({}));
+    await installPlaybooks(harness, {});
     addPlaybookEntity(harness, playbookBody, "rover-onboarding", {
       trigger: "first-admin-web-chat",
       lifecycle: "onboarding",
@@ -987,37 +1710,38 @@ describe("PlaybooksPlugin", () => {
       starterPrompt: "Start the Rover onboarding playbook.",
     };
 
-    const first = await harness.sendMessage<
-      typeof payload,
-      { registered: boolean; id: string }
-    >(PLAYBOOKS_REGISTER_LIFECYCLE_STARTER, payload, "rover-onboarding");
-    const second = await harness.sendMessage<
-      typeof payload,
-      { registered: boolean; id: string }
-    >(PLAYBOOKS_REGISTER_LIFECYCLE_STARTER, payload, "rover-onboarding");
+    const first = lifecycleStarterRegistrationContract.response.parse(
+      await harness.sendMessage(
+        lifecycleStarterRegistrationContract.name,
+        payload,
+        "rover-onboarding",
+      ),
+    );
+    const second = lifecycleStarterRegistrationContract.response.parse(
+      await harness.sendMessage(
+        lifecycleStarterRegistrationContract.name,
+        payload,
+        "rover-onboarding",
+      ),
+    );
 
     expect(first).toEqual({ registered: true, id: "onboarding" });
     expect(second).toEqual({ registered: true, id: "onboarding" });
 
-    const response = await harness.sendMessage<
-      {
-        lifecycle: string;
-        interfaceType: string;
-        userPermissionLevel: "admin";
-      },
-      { starters: Array<{ id: string }> }
-    >("playbooks:lifecycle-starters", {
-      lifecycle: "onboarding",
-      interfaceType: "web-chat",
-      userPermissionLevel: "admin",
-    });
+    const response = startersAnswerSchema.parse(
+      await harness.sendMessage("playbooks:lifecycle-starters", {
+        lifecycle: "onboarding",
+        interfaceType: "web-chat",
+        userPermissionLevel: "admin",
+      }),
+    );
 
-    expect(response?.starters).toHaveLength(1);
+    expect(response.starters).toHaveLength(1);
   });
 
   it("ignores conflicting lifecycle starter registration for an existing id", async () => {
     const harness = createPluginHarness({ dataDir: await tempStorageDir() });
-    await harness.installPlugin(playbooksPlugin({}));
+    await installPlaybooks(harness, {});
     addPlaybookEntity(harness, playbookBody, "rover-onboarding", {
       trigger: "first-admin-web-chat",
       lifecycle: "onboarding",
@@ -1040,14 +1764,15 @@ describe("PlaybooksPlugin", () => {
     };
 
     await harness.sendMessage(
-      PLAYBOOKS_REGISTER_LIFECYCLE_STARTER,
+      lifecycleStarterRegistrationContract.name,
       firstPayload,
       "rover-onboarding",
     );
-    const conflict = await harness.sendMessage<
-      typeof conflictPayload,
-      { registered: boolean; id: string; ignored?: boolean; reason?: string }
-    >(PLAYBOOKS_REGISTER_LIFECYCLE_STARTER, conflictPayload, "other-plugin");
+    const conflict = await harness.sendMessage(
+      lifecycleStarterRegistrationContract.name,
+      conflictPayload,
+      "other-plugin",
+    );
 
     expect(conflict).toEqual(
       expect.objectContaining({
@@ -1057,20 +1782,15 @@ describe("PlaybooksPlugin", () => {
       }),
     );
 
-    const response = await harness.sendMessage<
-      {
-        lifecycle: string;
-        interfaceType: string;
-        userPermissionLevel: "admin";
-      },
-      { starters: Array<{ title: string; starterPrompt: string }> }
-    >("playbooks:lifecycle-starters", {
-      lifecycle: "onboarding",
-      interfaceType: "web-chat",
-      userPermissionLevel: "admin",
-    });
+    const response = startersAnswerSchema.parse(
+      await harness.sendMessage("playbooks:lifecycle-starters", {
+        lifecycle: "onboarding",
+        interfaceType: "web-chat",
+        userPermissionLevel: "admin",
+      }),
+    );
 
-    expect(response?.starters).toEqual([
+    expect(response.starters).toEqual([
       expect.objectContaining({
         title: "Set up Rover",
         starterPrompt: "Start the Rover onboarding playbook.",
@@ -1080,9 +1800,9 @@ describe("PlaybooksPlugin", () => {
 
   it("derives enabled lifecycle starters from active playbook metadata", async () => {
     const harness = createPluginHarness({ dataDir: await tempStorageDir() });
-    await harness.installPlugin(
-      playbooksPlugin({ triggers: { "first-admin-web-chat": true } }),
-    );
+    await installPlaybooks(harness, {
+      triggers: { "first-admin-web-chat": true },
+    });
     addPlaybookEntity(harness, playbookBody, "rover-onboarding", {
       trigger: "first-admin-web-chat",
       lifecycle: "onboarding",
@@ -1090,29 +1810,15 @@ describe("PlaybooksPlugin", () => {
       starterPrompt: "Start the Rover onboarding playbook.",
     });
 
-    const response = await harness.sendMessage<
-      {
-        lifecycle: string;
-        interfaceType: string;
-        userPermissionLevel: "admin";
-      },
-      {
-        starters: Array<{
-          id: string;
-          title: string;
-          description?: string;
-          playbookId: string;
-          lifecycle: string;
-          starterPrompt: string;
-        }>;
-      }
-    >("playbooks:lifecycle-starters", {
-      lifecycle: "onboarding",
-      interfaceType: "web-chat",
-      userPermissionLevel: "admin",
-    });
+    const response = startersAnswerSchema.parse(
+      await harness.sendMessage("playbooks:lifecycle-starters", {
+        lifecycle: "onboarding",
+        interfaceType: "web-chat",
+        userPermissionLevel: "admin",
+      }),
+    );
 
-    expect(response?.starters).toEqual([
+    expect(response.starters).toEqual([
       {
         id: "onboarding",
         title: "Set up Rover",
@@ -1190,37 +1896,16 @@ describe("PlaybooksPlugin", () => {
     const harness = await installHarness();
     const runId = await startRun(harness, "web-action-next");
 
-    const response = await harness.sendMessage<
-      {
-        conversationId: string;
-        interfaceType: string;
-        channelName: string;
-        userPermissionLevel: "admin";
-        isAnchor: boolean;
-        action: { type: "event"; event: "NEXT" };
-      },
-      {
-        text: string;
-        cards?: unknown[];
-        toolResults?: Array<{
-          toolName: string;
-          args?: Record<string, unknown>;
-          data?: unknown;
-        }>;
-        usage: {
-          promptTokens: number;
-          completionTokens: number;
-          totalTokens: number;
-        };
-      }
-    >(AGENT_ACTION_REQUEST_CHANNEL, {
-      conversationId: "web-action-next",
-      interfaceType: "web-chat",
-      channelName: "Web Chat",
-      userPermissionLevel: "admin",
-      isAnchor: false,
-      action: { type: "event", event: "NEXT" },
-    });
+    const response = agentActionContract.response.parse(
+      await harness.sendMessage(agentActionContract.name, {
+        conversationId: "web-action-next",
+        interfaceType: "web-chat",
+        channelName: "Web Chat",
+        userPermissionLevel: "admin",
+        isAnchor: false,
+        action: { type: "event", event: "NEXT" },
+      }),
+    );
 
     expect(response).toBeDefined();
     expect(response?.text).toBe("What rough idea should Rover remember first?");
@@ -1250,7 +1935,7 @@ describe("PlaybooksPlugin", () => {
 
   it("starts and reports runs within the current conversation", async () => {
     const harness = createPluginHarness({ dataDir: await tempStorageDir() });
-    await harness.installPlugin(playbooksPlugin({}));
+    await installPlaybooks(harness, {});
     addPlaybookEntity(harness);
 
     const first = await harness.executeTool(
@@ -1288,12 +1973,45 @@ describe("PlaybooksPlugin", () => {
     expectSuccess(status);
     const statusData = parsePlaybookToolData(status.data);
     expect(statusData.activeRun.id).toBe(secondRun.id);
-    expect(statusData.runs).toHaveLength(1);
+    expect(statusData.otherRuns).toEqual([]);
+  });
+
+  it("lists no other conversation's run when a run starts or moves", async () => {
+    const harness = createPluginHarness({ dataDir: await tempStorageDir() });
+    await installPlaybooks(harness, {});
+    addPlaybookEntity(harness);
+    await startRun(harness, "someone-else", "rover-onboarding");
+
+    const started = await harness.executeTool(
+      "playbook_manage",
+      {
+        action: "start",
+        playbookId: "rover-onboarding",
+        lifecycle: "onboarding",
+      },
+      { conversationId: "mine" },
+    );
+    expectSuccess(started);
+    const startedData = parsePlaybookToolData(started.data);
+    expect(startedData.otherRuns).toEqual([]);
+
+    const moved = await harness.executeTool(
+      "playbook_manage",
+      {
+        action: "send-event",
+        runId: startedData.activeRun.id,
+        event: "NEXT",
+        context: { operatorReady: true },
+      },
+      { conversationId: "mine" },
+    );
+    expectSuccess(moved);
+    expect(parsePlaybookToolData(moved.data).otherRuns).toEqual([]);
   });
 
   it("tracks playbook transitions and completion", async () => {
     const harness = createPluginHarness({ dataDir: await tempStorageDir() });
-    await harness.installPlugin(playbooksPlugin({}));
+    await installPlaybooks(harness, {});
     addPlaybookEntity(harness);
 
     const started = await harness.executeTool(
@@ -1309,11 +2027,8 @@ describe("PlaybooksPlugin", () => {
     const startedData = parsePlaybookToolData(started.data);
     const runId = startedData.activeRun.id;
     expect(startedData.activeRun.currentState).toBe("welcome");
-    expect(startedData.validEvents.map((event) => event.event)).toEqual([]);
-    expect(startedData.operatorActions.map((event) => event.event)).toEqual([
-      "NEXT",
-      "SKIP",
-    ]);
+    expect(startedData.validEvents).toEqual([]);
+    expect(startedData.operatorActions).toEqual(["NEXT", "SKIP"]);
 
     const transitioned = await harness.executeTool("playbook_manage", {
       action: "send-event",
@@ -1347,7 +2062,7 @@ describe("PlaybooksPlugin", () => {
 
   it("reports the latest completed conversation run when no active run remains", async () => {
     const harness = createPluginHarness({ dataDir: await tempStorageDir() });
-    await harness.installPlugin(playbooksPlugin({}));
+    await installPlaybooks(harness, {});
     addPlaybookEntity(harness);
 
     const started = await harness.executeTool(
@@ -1404,14 +2119,13 @@ describe("PlaybooksPlugin", () => {
 
   it("reports blocked gated NEXT with concise status guidance", async () => {
     const harness = createPluginHarness({ dataDir: await tempStorageDir() });
-    await harness.installPlugin(
-      playbooksPlugin(
-        {},
-        goalCheck(async () => ({
-          met: false,
-          reason: "No matching evidence.",
-        })),
-      ),
+    await installPlaybooks(
+      harness,
+      {},
+      goalCheck(async () => ({
+        met: false,
+        reason: "No matching evidence.",
+      })),
     );
     addPlaybookEntity(harness, {
       ...playbookBody,
@@ -1462,11 +2176,18 @@ describe("PlaybooksPlugin", () => {
     });
     expectSuccess(status);
     const data = parsePlaybookToolData(status.data);
-    expect(data.validEvents.map((event) => event.event)).toEqual(["SKIP"]);
-    expect(data.operatorActions.map((event) => event.event)).toEqual([]);
-    expect(data.blockedEvents.map((event) => event.event)).toEqual(["NEXT"]);
-    expect(data.guidance).toContain("Current state: identity");
-    expect(data.guidance).toContain("No matching evidence.");
+    expect(data.validEvents).toEqual(["SKIP"]);
+    expect(data.operatorActions).toEqual([]);
+    expect(data.blockedEvents).toEqual(["NEXT"]);
+    expect(data.currentState?.id).toBe("identity");
+    expect(data.activeRun.gateVerdicts).toEqual([
+      expect.objectContaining({
+        stateId: "identity",
+        met: false,
+        reason: "No matching evidence.",
+      }),
+    ]);
+    expect(data.guidance).toBeUndefined();
   });
 
   it("uses context judge for production goal checks when no stub is injected", async () => {
@@ -1476,7 +2197,7 @@ describe("PlaybooksPlugin", () => {
       usage: { promptTokens: 1, completionTokens: 1, totalTokens: 2 },
     }));
     Object.assign(harness.getMockShell(), { judge });
-    await harness.installPlugin(playbooksPlugin({}));
+    await installPlaybooks(harness, {});
     addPlaybookEntity(harness, {
       ...playbookBody,
       states: [
@@ -1535,7 +2256,7 @@ describe("PlaybooksPlugin", () => {
         throw new Error("judge unavailable");
       }),
     });
-    await harness.installPlugin(playbooksPlugin({}));
+    await installPlaybooks(harness, {});
     addPlaybookEntity(harness, {
       ...playbookBody,
       states: [
@@ -1580,8 +2301,149 @@ describe("PlaybooksPlugin", () => {
       runId,
     });
     expectSuccess(status);
-    expect(parsePlaybookToolData(status.data).guidance).toContain(
-      "judge unavailable",
+    expect(
+      parsePlaybookToolData(status.data).activeRun.gateVerdicts[0]?.reason,
+    ).toContain("judge unavailable");
+  });
+
+  it("verifies only the current matching save, never a side note plus earlier evidence", async () => {
+    const harness = createPluginHarness({ dataDir: await tempStorageDir() });
+    const garden = "Buy potting soil and basil seeds.";
+    const handoff = "Decision: two branches. Mina sends the rota by Thursday.";
+    const materials: string[] = [];
+    const judge = mock(async ({ material }: { material: string }) => {
+      materials.push(material);
+      return {
+        verdict: { met: material.includes(handoff), reason: "Checked handoff" },
+        usage: { promptTokens: 1, completionTokens: 1, totalTokens: 2 },
+      };
+    });
+    Object.assign(harness.getMockShell(), { judge });
+    await installPlaybooks(harness, {});
+    const outcome =
+      "The note records a decision and an action with an owner and deadline.";
+    addPlaybookEntity(
+      harness,
+      parsePlaybookBody(`Prepare a handoff.
+
+## Handoff
+
+Save the decisions.
+
+Done when:
+- Saved: note
+- ${outcome}
+
+## Finish
+
+Handoff ready.`),
+    );
+    const conversationId = "handoff-outcome";
+    const runId = await startRun(harness, conversationId);
+    const context = agentContextContract.response.parse(
+      await harness.sendMessage(agentContextContract.name, {
+        conversationId,
+        message: "Save the handoff.",
+        interfaceType: "web-chat",
+        userPermissionLevel: "admin",
+      }),
+    );
+    const offer = context.items[0]?.writeApproval;
+    if (!offer) throw new Error("Expected an explicit approval choice");
+    expect(offer.targets).toEqual([
+      { toolName: "system_create", entityType: "note" },
+      { toolName: "system_update", entityType: "note" },
+    ]);
+    expect(offer.label).toBe("Save for “Rover Onboarding”");
+    const status = async (): Promise<z.output<typeof runSummarySchema>> => {
+      const response = await harness.executeTool("playbook_manage", {
+        action: "status",
+        runId,
+      });
+      expectSuccess(response);
+      return parsePlaybookToolData(response.data).activeRun;
+    };
+    const write = async (
+      operation: "created" | "updated",
+      entityType: string,
+      id: string,
+      content?: string,
+      step: string | null = offer.step,
+    ): Promise<void> => {
+      await harness.sendMessage(
+        `entity:${operation}`,
+        {
+          entityType,
+          entityId: id,
+          conversationId,
+          userPermissionLevel: "admin",
+          ...(step ? { playbookStep: step } : {}),
+          ...(content
+            ? {
+                entity: {
+                  id,
+                  entityType,
+                  content,
+                  contentHash: computeContentHash(content),
+                  created: "2026-11-07T00:00:00.000Z",
+                  updated: "2026-11-07T00:00:00.000Z",
+                  visibility: "restricted",
+                  metadata: { title: "Meeting handoff" },
+                },
+              }
+            : {}),
+        },
+        "entity-service",
+        true,
+      );
+    };
+    // Even a perfect handoff must not count on Save only or a stale choice.
+    await write("created", "note", "separate", handoff, null);
+    await write("created", "note", "old", handoff, "previous-visit");
+    expect(judge).not.toHaveBeenCalled();
+    expect(await status()).toMatchObject({ status: "active", evidence: [] });
+    await write("created", "post", "other", handoff);
+    await write("created", "note", "missing");
+    await write("created", "note", "too-long", handoff + "x".repeat(8000));
+    expect(judge).not.toHaveBeenCalled();
+    expect((await status()).status).toBe("active");
+
+    await write("created", "note", "garden", garden);
+    expect((await status()).status).toBe("active");
+    const receipt = agentContextContract.response.parse(
+      await harness.sendMessage(agentContextContract.name, {
+        conversationId,
+        message: "Saved the garden note.",
+        phase: "confirmation",
+        interfaceType: "web-chat",
+        userPermissionLevel: "admin",
+      }),
+    );
+    expect(receipt.items[0]).toMatchObject({
+      source: "playbook-receipt",
+      id: offer.step,
+      content: expect.stringContaining("still open"),
+    });
+    expectError(
+      await harness.executeTool("playbook_manage", {
+        action: "send-event",
+        runId,
+        event: "NEXT",
+        fromState: "handoff",
+      }),
+    );
+    expect(judge).toHaveBeenCalledTimes(1);
+
+    await write("updated", "note", "minutes", handoff);
+    expect(await status()).toMatchObject({
+      status: "completed",
+      currentState: "finish",
+    });
+    expect(materials.map((text) => JSON.parse(text))).toEqual(
+      [garden, handoff].map((content) => ({
+        outcomes: [outcome],
+        record: { content, visibility: "restricted" },
+      })),
     );
   });
 
@@ -1597,7 +2459,7 @@ describe("PlaybooksPlugin", () => {
       return { met: true, reason: "The seed note was recorded." };
     });
     const harness = createPluginHarness({ dataDir: await tempStorageDir() });
-    await harness.installPlugin(playbooksPlugin({}, goalCheck(evaluate)));
+    await installPlaybooks(harness, {}, goalCheck(evaluate));
     addPlaybookEntity(harness, {
       ...playbookBody,
       states: [
@@ -1621,10 +2483,17 @@ describe("PlaybooksPlugin", () => {
       {
         entityType: "note",
         entityId: "seed-note",
+        userPermissionLevel: "admin",
         conversationId,
         entity: {
-          metadata: { title: "Seed note" },
+          id: "seed-note",
+          entityType: "note",
           content: "Rough idea worth remembering.",
+          contentHash: "seed-hash",
+          created: "2026-11-07T00:00:00.000Z",
+          updated: "2026-11-07T00:00:00.000Z",
+          visibility: "public",
+          metadata: { title: "Seed note" },
         },
       },
       "entity-service",
@@ -1653,7 +2522,7 @@ describe("PlaybooksPlugin", () => {
       reason: "The seed note was recorded.",
     }));
     const harness = createPluginHarness({ dataDir: await tempStorageDir() });
-    await harness.installPlugin(playbooksPlugin({}, goalCheck(evaluate)));
+    await installPlaybooks(harness, {}, goalCheck(evaluate));
     addPlaybookEntity(harness, {
       ...playbookBody,
       states: [
@@ -1674,6 +2543,7 @@ describe("PlaybooksPlugin", () => {
     await harness.getMockShell().getMessageBus().deliverPeer("entity:created", {
       entityType: "note",
       entityId: "seed-note",
+      userPermissionLevel: "admin",
       conversationId,
     });
 
@@ -1702,7 +2572,7 @@ describe("PlaybooksPlugin", () => {
       };
     });
     const harness = createPluginHarness({ dataDir: await tempStorageDir() });
-    await harness.installPlugin(playbooksPlugin({}, goalCheck(evaluate)));
+    await installPlaybooks(harness, {}, goalCheck(evaluate));
     addPlaybookEntity(harness, {
       ...playbookBody,
       states: [
@@ -1742,6 +2612,7 @@ describe("PlaybooksPlugin", () => {
       {
         entityType: "anchor-profile",
         entityId: "anchor-profile",
+        userPermissionLevel: "admin",
         conversationId,
       },
       "entity-service",
@@ -1768,14 +2639,13 @@ describe("PlaybooksPlugin", () => {
 
   it("blocks gated NEXT when the goal check returns not met", async () => {
     const harness = createPluginHarness({ dataDir: await tempStorageDir() });
-    await harness.installPlugin(
-      playbooksPlugin(
-        {},
-        goalCheck(async () => ({
-          met: false,
-          reason: "No matching evidence.",
-        })),
-      ),
+    await installPlaybooks(
+      harness,
+      {},
+      goalCheck(async () => ({
+        met: false,
+        reason: "No matching evidence.",
+      })),
     );
     addPlaybookEntity(harness, {
       ...playbookBody,
@@ -1831,14 +2701,13 @@ describe("PlaybooksPlugin", () => {
 
   it("advances gated NEXT when the goal check returns met", async () => {
     const harness = createPluginHarness({ dataDir: await tempStorageDir() });
-    await harness.installPlugin(
-      playbooksPlugin(
-        {},
-        goalCheck(async () => ({
-          met: true,
-          reason: "The profile exists in the KB.",
-        })),
-      ),
+    await installPlaybooks(
+      harness,
+      {},
+      goalCheck(async () => ({
+        met: true,
+        reason: "The profile exists in the KB.",
+      })),
     );
     addPlaybookEntity(harness, {
       ...playbookBody,
@@ -2062,7 +2931,7 @@ describe("PlaybooksPlugin", () => {
       });
     });
     const harness = createPluginHarness({ dataDir: await tempStorageDir() });
-    await harness.installPlugin(playbooksPlugin({}, goalCheck(evaluate)));
+    await installPlaybooks(harness, {}, goalCheck(evaluate));
     addPlaybookEntity(harness, {
       ...playbookBody,
       states: [
@@ -2105,6 +2974,7 @@ describe("PlaybooksPlugin", () => {
       {
         entityType: "anchor-profile",
         entityId: "anchor-profile",
+        userPermissionLevel: "admin",
         conversationId,
       },
       "entity-service",
@@ -2137,6 +3007,69 @@ describe("PlaybooksPlugin", () => {
     expect(evaluate).toHaveBeenCalledTimes(1);
   });
 
+  it("scopes the progress display and exit to the admin's conversation and exact run", async () => {
+    const harness = await installHarness();
+    const conversationId = "progress";
+    const runId = await startRun(harness, conversationId);
+    const progress = { conversationId, userPermissionLevel: "admin" };
+    expect(
+      await harness.sendMessage("playbooks:progress", {
+        ...progress,
+        userPermissionLevel: "trusted",
+      }),
+    ).toBeNull();
+    expect(
+      await harness.sendMessage("playbooks:progress", {
+        ...progress,
+        conversationId: "other",
+      }),
+    ).toBeNull();
+    const action = {
+      type: "event",
+      event: "EXIT_PLAYBOOK",
+      runId,
+      fromState: "welcome",
+    };
+    const request = {
+      ...progress,
+      interfaceType: "web-chat",
+      channelName: "Web Chat",
+      isAnchor: true,
+    };
+    expect(
+      await harness.sendMessage(agentActionContract.name, {
+        ...request,
+        action: { ...action, runId: "different" },
+      }),
+    ).toBeNull();
+    expect(await harness.sendMessage("playbooks:progress", progress)).toEqual({
+      runId,
+      title: "Rover Onboarding",
+      currentState: "welcome",
+      canSkip: true,
+      linear: false,
+      completed: false,
+      steps: [
+        {
+          id: "welcome",
+          title: "Welcome",
+          done: false,
+          skipped: false,
+          optional: true,
+        },
+      ],
+    });
+    expect(
+      await harness.sendMessage(agentActionContract.name, {
+        ...request,
+        action,
+      }),
+    ).toMatchObject({ text: "Playbook closed. Your saved work is unchanged." });
+    expect(
+      await harness.sendMessage("playbooks:progress", progress),
+    ).toBeNull();
+  });
+
   it("rejects a stale structured action after the run advanced", async () => {
     const harness = await installHarness();
     const runId = await startRun(harness, "web-stale-action");
@@ -2148,24 +3081,16 @@ describe("PlaybooksPlugin", () => {
       }),
     );
 
-    const response = await harness.sendMessage<
-      {
-        conversationId: string;
-        interfaceType: string;
-        channelName: string;
-        userPermissionLevel: "admin";
-        isAnchor: boolean;
-        action: { type: "event"; event: "NEXT"; fromState: string };
-      },
-      { text: string }
-    >(AGENT_ACTION_REQUEST_CHANNEL, {
-      conversationId: "web-stale-action",
-      interfaceType: "web-chat",
-      channelName: "Web Chat",
-      userPermissionLevel: "admin",
-      isAnchor: false,
-      action: { type: "event", event: "NEXT", fromState: "welcome" },
-    });
+    const response = agentActionContract.response.parse(
+      await harness.sendMessage(agentActionContract.name, {
+        conversationId: "web-stale-action",
+        interfaceType: "web-chat",
+        channelName: "Web Chat",
+        userPermissionLevel: "admin",
+        isAnchor: false,
+        action: { type: "event", event: "NEXT", fromState: "welcome" },
+      }),
+    );
 
     expect(response?.text).toContain("I couldn't continue the playbook");
     expect(response?.text).toContain("Stale playbook event");
@@ -2243,45 +3168,98 @@ describe("PlaybooksPlugin", () => {
     expectError(ambiguous);
   });
 
+  it("offers the immediate choice on confirmation and restores execution instructions on the next turn", async () => {
+    const harness = createPluginHarness({ dataDir: await tempStorageDir() });
+    await installPlaybooks(harness, {});
+    addPlaybookEntity(harness, {
+      ...playbookBody,
+      states: [
+        {
+          ...welcomeState,
+          doneWhen: ["Saved: note"],
+          provenBy: ["saved:note:*"],
+        },
+        {
+          ...seedState,
+          prompt: undefined,
+          instructions: [
+            "Offer a draft or an outline.",
+            "Retrieve the note.",
+            "After the result, offer personalization.",
+          ],
+        },
+        completeState,
+      ],
+    });
+    const conversationId = "receipt";
+    await startRun(harness, conversationId);
+    await harness.sendMessage(
+      "entity:created",
+      {
+        entityType: "note",
+        entityId: "first-idea",
+        userPermissionLevel: "admin",
+        conversationId,
+      },
+      "entity-service",
+      true,
+    );
+    const request = {
+      conversationId,
+      message: "Approved",
+      interfaceType: "web-chat",
+      userPermissionLevel: "admin",
+    };
+    const receipt = agentContextContract.response.parse(
+      await harness.sendMessage(agentContextContract.name, {
+        ...request,
+        phase: "confirmation",
+      }),
+    );
+    expect(receipt.items[0]?.content).toBe("Offer a draft or an outline.");
+    const next = agentContextContract.response.parse(
+      await harness.sendMessage(agentContextContract.name, {
+        ...request,
+        message: "Make an outline",
+      }),
+    );
+    expect(next.items[0]?.content).toContain("Retrieve the note.");
+    expect(next.items[0]?.content).toContain(
+      "After the result, offer personalization.",
+    );
+  });
+
   it("injects active playbook state as agent context", async () => {
     const harness = await installHarness();
 
     await startRun(harness, "web-agent-context");
 
-    const response = await harness.sendMessage<
-      {
-        conversationId: string;
-        message: string;
-        interfaceType: string;
-        channelId: string;
-        channelName: string;
-        userPermissionLevel: "admin";
-      },
-      { items: Array<{ source: string; content: string }> }
-    >(AGENT_CONTEXT_REQUEST_CHANNEL, {
-      conversationId: "web-agent-context",
-      message: "what next?",
-      interfaceType: "web-chat",
-      channelId: "web-agent-context",
-      channelName: "Web Chat",
-      userPermissionLevel: "admin",
-    });
+    const response = agentContextContract.response.parse(
+      await harness.sendMessage(agentContextContract.name, {
+        conversationId: "web-agent-context",
+        message: "what next?",
+        interfaceType: "web-chat",
+        channelId: "web-agent-context",
+        channelName: "Web Chat",
+        userPermissionLevel: "admin",
+      }),
+    );
 
-    expect(response?.items).toHaveLength(1);
-    expect(response?.items[0]?.source).toBe("active-playbook");
-    expect(response?.items[0]?.content).toContain(
+    expect(response.items).toHaveLength(1);
+    expect(response.items[0]?.source).toBe("active-playbook");
+    expect(response.items[0]?.content).toContain(
       "Current state title: Welcome",
     );
-    expect(response?.items[0]?.content).toContain(
+    expect(response.items[0]?.content).toContain(
       "Current state id (tool use only): welcome",
     );
-    expect(response?.items[0]?.content).toContain(
+    expect(response.items[0]?.content).toContain(
       "Do not mention raw playbook state IDs to the operator",
     );
-    expect(response?.items[0]?.content).toContain(
+    expect(response.items[0]?.content).toContain(
       "pass fromState set to the current state id",
     );
-    expect(response?.items[0]?.content).toContain("NEXT -> seed");
+    expect(response.items[0]?.content).toContain("NEXT -> seed");
   });
 
   it("injects completed playbook states as agent context", async () => {
@@ -2295,27 +3273,19 @@ describe("PlaybooksPlugin", () => {
       }),
     );
 
-    const response = await harness.sendMessage<
-      {
-        conversationId: string;
-        message: string;
-        interfaceType: string;
-        channelId: string;
-        channelName: string;
-        userPermissionLevel: "admin";
-      },
-      { items: Array<{ source: string; content: string }> }
-    >(AGENT_CONTEXT_REQUEST_CHANNEL, {
-      conversationId: "web-agent-context-completed",
-      message: "transform it now",
-      interfaceType: "web-chat",
-      channelId: "web-agent-context-completed",
-      channelName: "Web Chat",
-      userPermissionLevel: "admin",
-    });
+    const response = agentContextContract.response.parse(
+      await harness.sendMessage(agentContextContract.name, {
+        conversationId: "web-agent-context-completed",
+        message: "transform it now",
+        interfaceType: "web-chat",
+        channelId: "web-agent-context-completed",
+        channelName: "Web Chat",
+        userPermissionLevel: "admin",
+      }),
+    );
 
-    const content = response?.items[0]?.content ?? "";
-    expect(response?.items[0]?.source).toBe("active-playbook");
+    const content = response.items[0]?.content ?? "";
+    expect(response.items[0]?.source).toBe("active-playbook");
     expect(content).toContain("Current state title: Seed");
     expect(content).toContain("Current state id (tool use only): seed");
     expect(content).toContain("Completed states:");
@@ -2324,7 +3294,7 @@ describe("PlaybooksPlugin", () => {
 
   it("injects actionable run identity, required details, and unsatisfied Done When gates as agent context", async () => {
     const harness = createPluginHarness({ dataDir: await tempStorageDir() });
-    await harness.installPlugin(playbooksPlugin({}));
+    await installPlaybooks(harness, {});
     addPlaybookEntity(harness, {
       ...playbookBody,
       states: [
@@ -2361,27 +3331,19 @@ describe("PlaybooksPlugin", () => {
       }),
     );
 
-    const response = await harness.sendMessage<
-      {
-        conversationId: string;
-        message: string;
-        interfaceType: string;
-        channelId: string;
-        channelName: string;
-        userPermissionLevel: "admin";
-      },
-      { items: Array<{ source: string; content: string }> }
-    >(AGENT_CONTEXT_REQUEST_CHANNEL, {
-      conversationId: "web-actionable-context",
-      message: "what next?",
-      interfaceType: "web-chat",
-      channelId: "web-actionable-context",
-      channelName: "Web Chat",
-      userPermissionLevel: "admin",
-    });
+    const response = agentContextContract.response.parse(
+      await harness.sendMessage(agentContextContract.name, {
+        conversationId: "web-actionable-context",
+        message: "what next?",
+        interfaceType: "web-chat",
+        channelId: "web-actionable-context",
+        channelName: "Web Chat",
+        userPermissionLevel: "admin",
+      }),
+    );
 
-    expect(response?.items).toHaveLength(1);
-    const content = response?.items[0]?.content ?? "";
+    expect(response.items).toHaveLength(1);
+    const content = response.items[0]?.content ?? "";
     expect(content).toContain(`Run ID: ${runId}`);
     expect(content).toContain("Done when:");
     expect(content).toContain(

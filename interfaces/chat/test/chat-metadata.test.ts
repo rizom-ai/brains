@@ -30,9 +30,16 @@ describe("chat metadata", () => {
       `discord-${thread.id}`,
     );
     expect(
-      buildChatUserMessageMetadata("discord", thread, message, {
-        supersededMessageCount: 1,
-      }),
+      buildChatUserMessageMetadata(
+        "discord",
+        thread,
+        thread.channelId,
+        message,
+        true,
+        {
+          supersededMessageCount: 1,
+        },
+      ),
     ).toEqual({
       actor: {
         identity: {
@@ -50,6 +57,7 @@ describe("chat metadata", () => {
         channelId: thread.id,
         channelName: "discord:guild-123:channel-123",
         threadId: "thread-456",
+        fromTeam: true,
         metadata: {
           supersededMessageCount: 1,
           guildId: "guild-123",
@@ -71,7 +79,15 @@ describe("chat metadata", () => {
       },
     };
 
-    expect(buildChatActionEventMetadata("discord", thread, event)).toEqual({
+    expect(
+      buildChatActionEventMetadata(
+        "discord",
+        thread,
+        thread.channelId,
+        event,
+        false,
+      ),
+    ).toEqual({
       actor: {
         identity: {
           kind: "external",
@@ -116,7 +132,7 @@ describe("chat metadata", () => {
 
     expect(result.message).toContain("- Mira: save the first version");
     expect(result.message).toContain(
-      "Latest message to answer:\nsave the newest version",
+      "Message to answer:\nsave the newest version",
     );
     expect(result.metadata).toEqual({
       supersededMessageCount: 1,

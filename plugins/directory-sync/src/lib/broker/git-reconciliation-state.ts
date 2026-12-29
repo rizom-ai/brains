@@ -1,9 +1,16 @@
+import { join } from "node:path";
 import type { SimpleGit } from "simple-git";
+import { pathExists } from "../fs-utils";
 import type {
   GitReconciliationCheckpoint,
   GitReconciliationDelta,
 } from "../../types";
-import { getChangedPaths, tryResolveRemoteHead } from "./git-pull";
+import {
+  getChangedPaths,
+  getRenamedPaths,
+  tryResolveRemoteHead,
+  withoutKeptFiles,
+} from "./git-pull";
 
 /**
  * Reconciliation state derived from the repository itself.
@@ -79,14 +86,33 @@ async function getRemoteChanges(
   if (!(await isAncestor(git, previousHead, currentHead))) return undefined;
   if (previousHead === currentHead) return { deletedFiles: [] };
   const changes = await getChangedPaths(git, previousHead, currentHead);
-  return { deletedFiles: changes.deletedFiles };
+  return { deletedFiles: await withoutKeptFiles(git, changes.deletedFiles) };
+}
+
+/**
+ * Whether the checkout has a commit of its own. Its `.git` is checked
+ * first: without one, Git would answer for any repository enclosing it.
+ */
+async function hasOwnHistory(
+  git: SimpleGit,
+  dataDir: string,
+): Promise<boolean> {
+  if (!(await pathExists(join(dataDir, ".git")))) return false;
+  // `--quiet` exits non-zero without output, which simple-git returns as
+  // an empty result rather than an error, so the output is what answers.
+  const head = await git
+    .raw(["rev-parse", "--verify", "--quiet", "HEAD^{commit}"])
+    .catch(() => "");
+  return head.trim().length > 0;
 }
 
 export async function getReconciliationDelta(
   git: SimpleGit,
   identity: ReconciliationIdentity,
+  dataDir: string,
   checkpoint?: GitReconciliationCheckpoint,
 ): Promise<GitReconciliationDelta> {
+  if (!(await hasOwnHistory(git, dataDir))) return { mode: "no-history" };
   const current = await getCurrentReconciliationCheckpoint(git, identity);
   if (!checkpoint) {
     return { mode: "full", checkpoint: current, reason: "missing-checkpoint" };
@@ -122,14 +148,14 @@ export async function getReconciliationDelta(
     };
   }
 
-  const localChanges =
-    checkpoint.lastReconciledGitHead === current.lastReconciledGitHead
-      ? { files: [], deletedFiles: [] }
-      : await getChangedPaths(
-          git,
-          checkpoint.lastReconciledGitHead,
-          current.lastReconciledGitHead,
-        );
+  const range = [
+    checkpoint.lastReconciledGitHead,
+    current.lastReconciledGitHead,
+  ] as const;
+  const moved = range[0] !== range[1];
+  const localChanges = moved
+    ? await getChangedPaths(git, ...range)
+    : { files: [], deletedFiles: [] };
   const remoteChanges = await getRemoteChanges(git, checkpoint, current);
   if (!remoteChanges) {
     return {
@@ -139,10 +165,12 @@ export async function getReconciliationDelta(
     };
   }
 
+  const renames = moved ? await getRenamedPaths(git, ...range) : [];
   return {
     mode: "incremental",
     checkpoint: current,
     files: localChanges.files,
     deletedFiles: remoteChanges.deletedFiles,
+    ...(renames.length > 0 && { renames }),
   };
 }

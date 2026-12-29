@@ -6,12 +6,17 @@ describe("@rizom/site-rizom-ai", () => {
   test("exports a Rizom site definition for the AI site", () => {
     expect(site.layouts["default"]).toBeDefined();
     expect(site.routes.map((route) => route.id)).toEqual([
-      "living-memory",
-      "brain",
+      "foundation",
+      "method",
+      "hubs",
+      "activities",
+      "digital-autonomy",
       "public-ask",
       "writing",
-      "work",
-      "foundation",
+      "common-sense",
+      "support",
+      "subscribe-thanks",
+      "subscribe-error",
     ]);
     expect(site.routes[0]?.path).toBe("/");
     // Every page is authored schema-first, so content travels via `sections`.
@@ -21,60 +26,68 @@ describe("@rizom/site-rizom-ai", () => {
         ? [site.sections]
         : [];
     expect(sections.map((group) => group.namespace)).toEqual([
+      "chrome",
       "living-memory",
       "brain",
       "work",
+      "method",
+      "hubs",
+      "activities",
+      "lab",
       "foundation",
-    ]);
-  });
-
-  test("exposes the Brain landing page with stable content IDs", () => {
-    const brain = site.routes.find((route) => route.id === "brain");
-    expect(brain?.path).toBe("/brain");
-    // Told as a story beside its drawing: answers, capabilities, you, team
-    // and network, the collective, ownership and starting points. The old
-    // closing content is retained unrouted.
-    expect(brain?.sections?.map((s) => s.id)).toEqual([
-      "hero",
-      "capture",
-      "ask",
-      "run",
-      "connect",
-      "your-data",
-      "quickstart",
-    ]);
-    expect(brain?.sections?.map((s) => s.template)).toEqual([
-      "brain:hero",
-      "brain:capture",
-      "brain:ask",
-      "brain:run",
-      "brain:connect",
-      "brain:your-data",
-      "brain:quickstart",
-    ]);
-  });
-
-  test("exposes the work and foundation room sections", () => {
-    const byId = (id: string): (typeof site.routes)[number] | undefined =>
-      site.routes.find((route) => route.id === id);
-
-    expect(byId("work")?.sections?.map((s) => s.id)).toEqual([
-      "hero",
-      "problem",
-      "workshop",
-      "personas",
-      "quotes",
-      "roster",
-      "closer",
-    ]);
-    expect(byId("foundation")?.sections?.map((s) => s.id)).toEqual([
-      "hero",
-      "research",
-      "pullquote",
-      "chapters",
+      "reading",
       "support",
-      "follow",
     ]);
+  });
+
+  test("the homepage is the Foundation's home, under the id its words are kept by", () => {
+    const home = site.routes.find((route) => route.path === "/");
+    expect(home?.id).toBe("foundation");
+    expect(site.routes.some((route) => route.id === "brain")).toBe(false);
+    expect(site.routes.some((route) => route.path === "/foundation")).toBe(
+      false,
+    );
+    expect(home?.sections?.map((s) => s.template)).toEqual([
+      "foundation:opening",
+      "foundation:hero",
+      "foundation:brain",
+      "rizom:foundation-writing",
+      "foundation:mission",
+      "foundation:events",
+      "foundation:why",
+      "foundation:support",
+      "foundation:board",
+    ]);
+  });
+
+  test("only maps authored section ids to their own page, never a generated detail page", () => {
+    const sections = site.entityDisplay["site-content"];
+    expect(sections).toMatchObject({ pages: false, citable: true });
+    const pages = Object.entries(sections?.citationPages ?? {});
+    expect(pages).toHaveLength(7);
+    for (const [key, page] of pages) {
+      const [routeId, sectionId] = key.split(":");
+      const route = site.routes.find((route) => route.id === routeId);
+      expect(
+        route?.sections?.some(
+          (section) => section.id === sectionId && !!section.content,
+        ),
+      ).toBe(true);
+      expect(page.path.split("#")[0]).toBe(route?.path);
+    }
+  });
+
+  test("points retired guest links at the published audit, team and setup pages", () => {
+    expect(site.guestLinkReplacements).toEqual({
+      "https://rizom.ai/workshop": `https://rizom.ai${site.entityDisplay["site-content"]?.citationPages?.["method:audit"]?.path}`,
+      "https://rizom.work/teams": "https://rizom.work/#teams",
+      "https://rizom.ai/#quickstart":
+        "https://docs.rizom.ai/docs/getting-started#prerequisites",
+    });
+  });
+
+  test("has no Work page", () => {
+    expect(site.routes.some((route) => route.id === "work")).toBe(false);
   });
 
   test("writing is one archive over the essays and presentations; the network page is gone", () => {
@@ -106,24 +119,7 @@ describe("@rizom/site-rizom-ai", () => {
     expect(head).not.toContain("canvas");
   });
 
-  test("opens the home page on the story, its live network first", () => {
-    const route = site.routes[0];
-    // The opening keeps the hero's content identity; the rest of the story
-    // keeps its section ids. The problem, the system and the proof are told
-    // on /work, /brain and by the opening itself.
-    expect(route?.sections?.map((section) => section.id)).toEqual([
-      "hero",
-      "science",
-      "turn",
-      "growth",
-      "arc",
-      "doors",
-    ]);
-    const opening = route?.sections?.[0];
-    expect(opening?.template).toBe("rizom:opening");
-    expect(opening?.dataQuery).toBeDefined();
-    // The Ask room and "Asked before" live on /ask: the box beside the live
-    // network, then the published FAQs through the site's own datasource.
+  test("tells the Ask room on /ask: the box beside the live network, then what was asked before", () => {
     const ask = site.routes.find((route) => route.path === "/ask");
     expect(
       ask?.sections?.map((section) => [section.id, section.template]),
@@ -134,29 +130,15 @@ describe("@rizom/site-rizom-ai", () => {
     expect(ask?.layout).toBe("default");
     expect(ask?.sections?.every((section) => section.dataQuery)).toBe(true);
   });
-
-  test("home body sections reference their content namespaces by string", () => {
-    const templates = site.routes[0]?.sections?.map(
-      (section) => section.template,
-    );
-
-    expect(templates).toEqual([
-      "rizom:opening",
-      "living-memory:science",
-      "living-memory:turn",
-      "living-memory:growth",
-      "living-memory:arc",
-      "living-memory:doors",
-    ]);
-  });
 });
 
 describe("the site's icon", () => {
-  test("is the lantern, brass on night, served where every page's head points", () => {
+  test("is the shared open joint on a carbon tile, at the existing favicon URL", () => {
     const icon = rizomRuntimeStaticAssets["/favicon.svg"];
     expect(icon).toStartWith("<svg");
-    expect(icon).toContain('fill="#14132b"');
-    expect(icon).toContain("#d4af37");
+    expect(icon).toContain('fill="#20231f"');
+    expect(icon).toContain('stroke="#ef4627"');
+    expect(icon).toContain('stroke="#daed73"');
   });
 });
 
@@ -165,5 +147,39 @@ describe("what a visitor's answer may cite", () => {
     for (const type of ["post", "deck", "agent"]) {
       expect(site.entityDisplay[type]?.citable).toBe(true);
     }
+  });
+});
+
+describe("the newsletter signup's pages", () => {
+  const byId = (id: string): (typeof site.routes)[number] | undefined =>
+    site.routes.find((route) => route.id === id);
+
+  test("a signup without the form's script lands on a page saying how it went", () => {
+    for (const [id, path] of [
+      ["subscribe-thanks", "/subscribe/thanks"],
+      ["subscribe-error", "/subscribe/error"],
+    ] as const) {
+      const route = byId(id);
+      expect(route?.path).toBe(path);
+      expect(route?.navigation).toEqual({ show: false });
+      expect(route?.sections?.map((section) => section.template)).toEqual([
+        "reading:head",
+        "reading:close",
+      ]);
+    }
+  });
+
+  test("they speak of the monthly newsletter, not of essays", () => {
+    const words = JSON.stringify([
+      byId("subscribe-thanks"),
+      byId("subscribe-error"),
+    ]);
+    expect(words).toContain("once a month");
+    expect(words).toContain("the newsletter");
+    expect(words).not.toMatch(/essay/i);
+  });
+
+  test("serves the signup's stylesheet", () => {
+    expect(rizomRuntimeStaticAssets["/styles/signup.css"]).toContain(".signup");
   });
 });

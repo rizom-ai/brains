@@ -1,13 +1,16 @@
 import { describe, expect, it, mock } from "bun:test";
 import { MockLanguageModelV3 } from "ai/test";
 import { APICallError } from "ai";
+import { z } from "@brains/utils/zod";
 import type { GuestPricing } from "../src/openai-guest-pricing";
 import { guestInterfaceType } from "@brains/contracts/chat";
 import { testGuestExecution } from "./fixtures/guest-execution";
 import { createMockMessageBus } from "@brains/messaging-service/test";
 import type { Tool } from "@brains/mcp-service";
 import { createBrainAgentFactory } from "../src/brain-agent";
+import { extractToolResults } from "../src/agent-results";
 import type { BrainAgent, BrainCallOptions } from "../src/agent-types";
+import type { EntityLinks } from "../src/entity-citation";
 import type { GuestScreeningCategory } from "@brains/contracts/chat";
 
 function readTool(overrides: Partial<Tool> = {}): Tool {
@@ -26,6 +29,8 @@ function createAgent(
   model: MockLanguageModelV3,
   tools: Tool[],
   guestPricing?: GuestPricing,
+  stepLimit = 3,
+  entityLinks?: EntityLinks,
 ): BrainAgent {
   return createBrainAgentFactory({
     model,
@@ -45,7 +50,8 @@ function createAgent(
     agentInstructions: ["Owner instructions"],
     tools,
     getToolsForPermission: () => tools,
-    stepLimit: 3,
+    ...(entityLinks && { entityLinks }),
+    stepLimit,
   });
 }
 
@@ -77,7 +83,9 @@ function usage(): ModelResponse["usage"] {
 }
 
 /** The screening judgment's reply: one category for the visitor's question. */
-function verdict(category: GuestScreeningCategory): ModelResponse {
+function verdict(
+  category: GuestScreeningCategory | "in-scope-with-source",
+): ModelResponse {
   return {
     content: [{ type: "text", text: JSON.stringify({ category }) }],
     finishReason: { unified: "stop", raw: "stop" },
@@ -98,10 +106,496 @@ function answer(text: string): ModelResponse {
   };
 }
 
+function lookup(
+  id: string,
+  input: Record<string, string>,
+  toolName = "system_search",
+): ModelResponse {
+  return {
+    content: [
+      {
+        type: "tool-call",
+        toolName,
+        toolCallId: id,
+        input: JSON.stringify(input),
+      },
+    ],
+    finishReason: { unified: "tool-calls", raw: "tool-calls" },
+    usage: usage(),
+    warnings: [],
+  };
+}
+
+describe("guest retrieval stays local (real SDK, mocked provider)", () => {
+  const messages = [
+    { role: "user" as const, content: "How does the audit work?" },
+    { role: "assistant" as const, content: "Start with a team exercise." },
+    {
+      role: "user" as const,
+      content: "Can anyone see my answers when I request an introduction?",
+    },
+  ];
+  const page = {
+    id: "exercise",
+    entityType: "page",
+    content: "Answers stay in this tab.",
+  };
+  const profile = { id: "team.example", entityType: "agent" };
+  function publicSearch(
+    results: readonly {
+      entity: typeof profile;
+      excerpted?: boolean;
+      excerpt?: string;
+    }[] = [],
+  ): Tool {
+    return readTool({
+      inputSchema: { query: z.string() },
+      handler: mock(async ({ query }) => ({
+        success: true as const,
+        data: {
+          results:
+            query === "exercise privacy introduction"
+              ? [{ entity: page }]
+              : results,
+        },
+      })),
+    });
+  }
+
+  for (const [name, results] of [
+    ["an empty result", []],
+    ["only a profile", [{ entity: profile }]],
+  ] as const) {
+    it(`requires a second local search after ${name} without offering peers`, async () => {
+      const model = sequence([
+        verdict("in-scope"),
+        lookup("first", { query: "team exercise" }),
+        lookup("retry", { query: "exercise privacy introduction" }),
+        answer(page.content),
+      ]);
+      const search = publicSearch(results);
+      const peer = readTool({ name: "network_ask" });
+      const result = await createAgent(
+        model,
+        [search, readTool({ name: "system_get" }), peer],
+        undefined,
+        5,
+      ).generate({ messages, options });
+      const [, first, retry, final] = model.doGenerateCalls;
+      expect(first?.tools?.map((t) => t.name)).toEqual([
+        "system_search",
+        "system_get",
+      ]);
+      expect(retry?.tools?.map((t) => t.name)).toEqual(["system_search"]);
+      expect(retry?.toolChoice).toEqual({ type: "required" });
+      expect(JSON.stringify(retry?.prompt)).toContain("the missing detail");
+      expect(final?.tools?.map((t) => t.name)).not.toContain("network_ask");
+      expect(final?.toolChoice).toEqual({ type: "auto" });
+      expect(JSON.stringify(final?.prompt)).toContain(page.content);
+      expect(search.handler).toHaveBeenCalledTimes(2);
+      expect(peer.handler).not.toHaveBeenCalled();
+      expect(result.guestSettlement?.usage.modelCalls).toBe(4);
+    });
+  }
+
+  const request = [
+    {
+      role: "user" as const,
+      content: "Who sees my answers? Please link to the team check.",
+    },
+  ];
+  const links: EntityLinks = {
+    siteBaseUrl: "brain.test",
+    urlFor: (): string => "",
+    isCitable: (type: string): boolean => type === "page",
+    citationPages: () => ({
+      exercise: { title: "Team exercise", path: "/method#exercise" },
+    }),
+  };
+  const team = { ...page, visibility: "public", metadata: {} };
+
+  const namedLinks: EntityLinks = {
+    ...links,
+    citationPageTypes: ["page"],
+    citationPages: () => ({
+      exercise: { title: "Team memory check", path: "/method#exercise" },
+      hub: { title: "Hub memory check", path: "/hubs#check" },
+    }),
+  };
+  const namedQuestion =
+    "Can others see my answers on the two-minute TEAM memory-check? Please link to the check.";
+  const namedMessages = [
+    ...messages.slice(0, 2),
+    { role: "user" as const, content: namedQuestion },
+  ];
+  function pageTool(entity: unknown): Tool {
+    return readTool({
+      name: "system_get",
+      inputSchema: { id: z.string(), entityType: z.string() },
+      handler: mock(async () => ({ success: true as const, data: { entity } })),
+    });
+  }
+
+  it("binds an explicit title to the permitted public read, not a similar page or a model-supplied ID", async () => {
+    const get = pageTool(team);
+    const search = publicSearch([{ entity: { ...team, id: "hub" } }]);
+    const model = sequence([
+      verdict("in-scope-with-source"),
+      lookup("read", {}, "system_get"),
+      answer(team.content),
+    ]);
+    const reply = await createAgent(
+      model,
+      [get, search],
+      undefined,
+      3,
+      namedLinks,
+    ).generate({ messages: namedMessages, options });
+    const [, first, final] = model.doGenerateCalls;
+    expect(first?.tools?.map((t) => t.name)).toEqual(["system_get"]);
+    expect(first?.toolChoice).toEqual({ type: "required" });
+    expect(get.handler).toHaveBeenCalledWith(
+      { entityType: "page", id: "exercise" },
+      expect.objectContaining({
+        userPermissionLevel: "public",
+        isAnchor: false,
+      }),
+    );
+    expect(search.handler).not.toHaveBeenCalled();
+    expect(JSON.stringify(final?.prompt)).toContain("cite:local:page:exercise");
+    expect(JSON.stringify(final?.prompt)).not.toContain("cite:local:page:hub");
+    expect(reply.guestSettlement?.usage.modelCalls).toBe(3);
+    const { cards } = extractToolResults(
+      reply.steps,
+      reply.text,
+      namedLinks,
+      undefined,
+      namedQuestion,
+    );
+    expect(cards).toMatchObject([
+      {
+        kind: "sources",
+        sources: [
+          {
+            title: "Team memory check",
+            url: "https://brain.test/method#exercise",
+            provenance: { toolName: "system_get" },
+          },
+        ],
+      },
+    ]);
+  });
+
+  it("does not turn a declaration, an alias fallback or an ineligible read into evidence", async () => {
+    for (const entity of [
+      { ...team, id: "hub" },
+      { ...team, visibility: "restricted" },
+      { ...team, metadata: { status: "draft" } },
+      null,
+    ]) {
+      const get = pageTool(entity);
+      const model = sequence([
+        verdict("in-scope-with-source"),
+        lookup("read", {}, "system_get"),
+        answer("I cannot verify that page."),
+      ]);
+      const reply = await createAgent(
+        model,
+        [get, publicSearch([])],
+        undefined,
+        3,
+        namedLinks,
+      ).generate({ messages: namedMessages, options });
+      expect(get.handler).toHaveBeenCalledTimes(1);
+      expect(JSON.stringify(model.doGenerateCalls[2]?.prompt)).not.toContain(
+        team.content,
+      );
+      expect(
+        extractToolResults(
+          reply.steps,
+          reply.text,
+          namedLinks,
+          undefined,
+          namedQuestion,
+        ).cards,
+      ).toEqual([]);
+    }
+  });
+
+  it("retries a search-only lookup when a different citable page has identical wording", async () => {
+    const hub = { ...team, id: "hub" };
+    const search = publicSearch([{ entity: hub }]);
+    const model = sequence([
+      verdict("in-scope-with-source"),
+      lookup("search", { query: "privacy" }),
+      lookup("retry", { query: "exercise privacy introduction" }),
+      answer("I couldn't verify that link."),
+    ]);
+    await createAgent(model, [search], undefined, 3, namedLinks).generate({
+      messages: namedMessages,
+      options,
+    });
+    expect(model.doGenerateCalls[2]?.toolChoice).toEqual({ type: "required" });
+    expect(model.doGenerateCalls[2]?.tools?.map((t) => t.name)).toEqual([
+      "system_search",
+    ]);
+    expect(search.handler).toHaveBeenCalledTimes(2);
+    expect(model.doGenerateCalls[3]?.tools ?? []).toHaveLength(0);
+  });
+
+  it("keeps search for ambiguous or partial names, prior-turn titles and unavailable reads", async () => {
+    for (const question of [
+      "Link to the team memory check and Hub memory check.",
+      "Please link the memory check.",
+      "Link to the team memory checklist.",
+      namedQuestion,
+    ]) {
+      const get = pageTool(team);
+      if (question === namedQuestion)
+        get.isAvailable = async (): Promise<boolean> => false;
+      const search = publicSearch([{ entity: team }]);
+      const model = sequence([
+        verdict("in-scope-with-source"),
+        lookup("search", { query: "check" }),
+        answer(team.content),
+      ]);
+      await createAgent(
+        model,
+        [get, search],
+        undefined,
+        3,
+        namedLinks,
+      ).generate({
+        messages: [
+          ...namedMessages,
+          { role: "assistant", content: "Earlier answer" },
+          { role: "user", content: question },
+        ],
+        options,
+      });
+      expect(model.doGenerateCalls[1]?.tools?.map((t) => t.name)).toEqual([
+        "system_search",
+      ]);
+      expect(get.handler).not.toHaveBeenCalled();
+      expect(search.handler).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it("requires a fresh lookup and a retry when matching words have no linkable page", async () => {
+    const hub = { ...team, id: "hub" };
+    const eligible: string[][] = [];
+    const search = readTool({
+      inputSchema: { query: z.string() },
+      handler: mock(async ({ query }, context) => {
+        const entities =
+          query === "privacy"
+            ? [
+                hub,
+                profile,
+                { ...team, metadata: { status: "draft" } },
+                { ...team, visibility: "restricted" },
+              ]
+            : [team];
+        eligible.push(
+          entities
+            .filter((entity) => context.isGuestPage?.(entity))
+            .map((entity) => entity.id),
+        );
+        return {
+          success: true as const,
+          data: { results: entities.map((entity) => ({ entity })) },
+        };
+      }),
+    });
+    const model = sequence([
+      verdict("in-scope-with-source"),
+      lookup("first", { query: "privacy" }),
+      lookup("retry", { query: "team memory exercise" }),
+      answer("[Try it](cite:local:page:exercise)"),
+    ]);
+    const result = await createAgent(
+      model,
+      [search, readTool({ name: "network_ask" })],
+      undefined,
+      4,
+      links,
+    ).generate({ messages: request, options });
+    const [screen, first, retry, final] = model.doGenerateCalls;
+    expect(eligible).toEqual([[], ["exercise"]]);
+    expect(JSON.stringify(screen?.prompt)).toContain("in-scope-with-source");
+    for (const call of [first, retry]) {
+      expect(call?.tools?.map((t) => t.name)).toEqual(["system_search"]);
+      expect(call?.toolChoice).toEqual({ type: "required" });
+    }
+    expect(JSON.stringify(retry?.prompt)).toContain(team.content);
+    expect(JSON.stringify(retry?.prompt)).not.toContain(
+      "cite:local:page:exercise",
+    );
+    expect(JSON.stringify(final?.prompt)).toContain("cite:local:page:exercise");
+    expect(JSON.stringify(final?.prompt)).toContain("Team exercise");
+    expect(final?.toolChoice).toEqual({ type: "auto" });
+    expect(search.handler).toHaveBeenCalledTimes(2);
+    expect(result.guestScreening).toEqual({ outcome: "answered" });
+    expect(result.guestSettlement?.usage.modelCalls).toBe(4);
+  });
+
+  it("does not carry the source request over to a follow-up or force a retry for a citable hit", async () => {
+    const model = sequence([
+      verdict("in-scope-with-source"),
+      lookup("first", { query: "team exercise" }),
+      answer("[Try it](cite:local:page:exercise)"),
+      verdict("in-scope"),
+      answer("In this tab."),
+    ]);
+    const search = publicSearch([{ entity: team }]);
+    const agent = createAgent(model, [search], undefined, 4, links);
+    const result = await agent.generate({ messages: request, options });
+    await agent.generate({
+      messages: [
+        ...request,
+        { role: "assistant", content: result.text },
+        { role: "user", content: "Where do they stay?" },
+      ],
+      options,
+    });
+    expect(model.doGenerateCalls[1]?.toolChoice).toEqual({ type: "required" });
+    expect(model.doGenerateCalls[2]?.toolChoice).toEqual({ type: "auto" });
+    expect(model.doGenerateCalls[4]?.toolChoice).toEqual({ type: "auto" });
+    expect(search.handler).toHaveBeenCalledTimes(1);
+    expect(result.guestSettlement?.usage.modelCalls).toBe(3);
+  });
+
+  it("does not re-enable unavailable tools or spend the last prose step on a requested source", async () => {
+    for (const limit of [1, 3]) {
+      const search = readTool({ isAvailable: async () => limit === 1 });
+      const model = sequence([
+        verdict("in-scope-with-source"),
+        answer("I can’t verify the page."),
+      ]);
+      const result = await createAgent(
+        model,
+        [search],
+        undefined,
+        limit,
+        links,
+      ).generate({ messages: request, options });
+      expect(model.doGenerateCalls[1]?.tools ?? []).toEqual([]);
+      expect(search.handler).not.toHaveBeenCalled();
+      expect(result.guestSettlement?.usage.modelCalls).toBe(2);
+    }
+  });
+
+  it("allows an answer from first-pass evidence without a second search", async () => {
+    const model = sequence([
+      verdict("in-scope"),
+      lookup("first", { query: "privacy" }),
+      answer(page.content),
+    ]);
+    const search = publicSearch([{ entity: page }]);
+    await createAgent(model, [
+      search,
+      readTool({ name: "system_get" }),
+      readTool({ name: "network_ask" }),
+    ]).generate({ messages, options });
+    const next = model.doGenerateCalls[2];
+    expect(next?.toolChoice).toEqual({ type: "auto" });
+    expect(next?.tools?.map((t) => t.name)).toEqual([
+      "system_search",
+      "system_get",
+    ]);
+    expect(search.handler).toHaveBeenCalledTimes(1);
+  });
+
+  it("lets the model read a promising excerpt in full without contacting peers", async () => {
+    const { id, entityType } = page;
+    const search = publicSearch([
+      {
+        entity: { id, entityType },
+        excerpted: true,
+        excerpt: "Take the team exercise.",
+      },
+    ]);
+    const get = readTool({
+      name: "system_get",
+      inputSchema: { id: z.string(), entityType: z.string() },
+      handler: mock(async () => ({
+        success: true as const,
+        data: { entity: page },
+      })),
+    });
+    const model = sequence([
+      verdict("in-scope"),
+      lookup("first", { query: "team exercise" }),
+      lookup("full", { id, entityType }, "system_get"),
+      answer(page.content),
+    ]);
+    await createAgent(model, [
+      search,
+      get,
+      readTool({ name: "network_ask" }),
+    ]).generate({ messages, options });
+    expect(JSON.stringify(model.doGenerateCalls[2]?.prompt)).toContain(
+      "Take the team exercise.",
+    );
+    expect(JSON.stringify(model.doGenerateCalls[2]?.prompt)).not.toContain(
+      page.content,
+    );
+    expect(JSON.stringify(model.doGenerateCalls[3]?.prompt)).toContain(
+      page.content,
+    );
+    expect(get.handler).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not send a visitor's question even if the model attempts a peer call after two misses", async () => {
+    const model = sequence([
+      verdict("in-scope"),
+      lookup("first", { query: "exercise" }),
+      lookup("retry", { query: "exercise privacy" }),
+      lookup(
+        "peer",
+        {
+          question: "Can anyone see my answers when I request an introduction?",
+        },
+        "network_ask",
+      ),
+      answer("Not established."),
+    ]);
+    const search = publicSearch();
+    const peer = readTool({
+      name: "network_ask",
+      inputSchema: { question: z.string() },
+    });
+    const result = await createAgent(
+      model,
+      [search, peer],
+      undefined,
+      4,
+    ).generate({ messages, options });
+    expect(search.handler).toHaveBeenCalledTimes(2);
+    expect(peer.handler).not.toHaveBeenCalled();
+    expect(result.text).toBe("Not established.");
+  });
+
+  it("reserves the last step for the answer even on a miss", async () => {
+    const model = sequence([
+      verdict("in-scope"),
+      lookup("first", { query: "exercise" }),
+      answer("Not established."),
+    ]);
+    const search = publicSearch();
+    await createAgent(model, [search], undefined, 2).generate({
+      messages,
+      options,
+    });
+    expect(model.doGenerateCalls[2]?.tools ?? []).toEqual([]);
+    expect(search.handler).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("guest provider boundary (real SDK, mocked provider)", () => {
-  it("denies oversized visitor input before any provider request", () => {
+  it("denies oversized visitor input before any provider request", async () => {
     const model = new MockLanguageModelV3();
-    expect(
+    await expect(
       createAgent(model, []).generate({
         messages: [
           {
@@ -185,7 +679,7 @@ describe("guest provider boundary (real SDK, mocked provider)", () => {
         });
       },
     });
-    expect(
+    await expect(
       createAgent(model, []).generate({
         messages: [{ role: "user", content: "Question" }],
         options,
@@ -298,7 +792,7 @@ describe("guest provider boundary (real SDK, mocked provider)", () => {
     expect(JSON.stringify(model.doGenerateCalls)).not.toContain("PRIVATE");
   });
 
-  it("rejects system messages, tool history and files before provider processing or URL downloads", () => {
+  it("rejects system messages, tool history and files before provider processing or URL downloads", async () => {
     const model = new MockLanguageModelV3();
     const agent = createAgent(model, [readTool()]);
     for (const messages of [
@@ -330,12 +824,14 @@ describe("guest provider boundary (real SDK, mocked provider)", () => {
       ],
     ]) {
       const input = { messages, options, allowSystemInMessages: true };
-      expect(agent.generate(input)).rejects.toThrow("Guest execution denied");
+      await expect(agent.generate(input)).rejects.toThrow(
+        "Guest execution denied",
+      );
     }
     expect(model.doGenerateCalls).toHaveLength(0);
   });
 
-  it("rejects injected operator context and privilege before contacting the provider", () => {
+  it("rejects injected operator context and privilege before contacting the provider", async () => {
     const model = new MockLanguageModelV3();
     const agent = createAgent(model, [readTool()]);
     for (const escalation of [
@@ -344,7 +840,7 @@ describe("guest provider boundary (real SDK, mocked provider)", () => {
       { agentContextInstructions: "PRIVATE OPERATOR CONTEXT" },
       { enableCreateUpload: true },
     ]) {
-      expect(
+      await expect(
         agent.generate({
           messages: [{ role: "user", content: "hello" }],
           options: { ...options, ...escalation },
@@ -408,6 +904,29 @@ describe("guest question screening (real SDK, mocked provider)", () => {
     expect(result.text).toBe(
       "I can only answer questions about the work on this site.",
     );
+  });
+
+  it("only suggests specialist input through an opted-in, successful screen without another model call", async () => {
+    for (const suggestConsultation of [true, false]) {
+      const model = sequence([
+        answer(JSON.stringify({ category: "in-scope", suggestConsultation })),
+        answer("Public answer"),
+      ]);
+      const result = await createAgent(model, [], pricing).generate({
+        messages: [{ role: "user", content: "How can we share expertise?" }],
+        options: {
+          ...options,
+          guestScreening: { topics: [], assessConsultation: true },
+        },
+      });
+      expect(result.guestScreening).toEqual(
+        suggestConsultation
+          ? { outcome: "answered", suggestConsultation: true }
+          : { outcome: "answered" },
+      );
+      expect(model.doGenerateCalls).toHaveLength(2);
+      expect(result.guestSettlement?.usage.modelCalls).toBe(2);
+    }
   });
 
   it("answers an in-scope question as before", async () => {

@@ -5,6 +5,7 @@ A2A (Agent-to-Agent) interface plugin. Enables brain instances to discover and c
 ## What it does
 
 - Serves an **Agent Card** at `/.well-known/agent-card.json` for discovery
+- Serves a peer it trusts a fuller card, with its shared skills, on a signed `agent/getAuthenticatedExtendedCard` request; any other caller gets the public card
 - Accepts **JSON-RPC 2.0** requests at `/a2a` (message/send, tasks/get, tasks/cancel)
 - Routes tasks through AgentService for AI-powered responses
 - Provides an **agent_call** tool for calling remote A2A agents
@@ -15,7 +16,9 @@ A2A (Agent-to-Agent) interface plugin. Enables brain instances to discover and c
 
 - saved agents are callable only when their saved status is **approved**
 - saved `discovered` or `archived` agents fail closed before network contact
+- saved agents resolve at the caller's access: an agent saved above the caller's level is treated as an unsaved domain, and its saved status stays hidden
 - unsaved exact domains are verified via `/.well-known/agent-card.json` and may be called one-shot without being saved
+- an Agent Card is accepted only when its endpoint is `https://` on the host it was fetched from; `agent_connect` and `agent_scan_directories` apply the same check before saving
 - `agent_call` never auto-saves; save/connect explicitly with `agent_connect`
 - raw URLs and ambiguous display names are not valid `agent_call` targets; connect/save or clarify them first
 
@@ -28,7 +31,7 @@ plugins:
     organization: rizom.ai
 ```
 
-A2A is served on the shared webserver host:
+A2A is served on the runtime's shared HTTP host:
 
 - local: `http://localhost:8080/a2a`
 - deployed: `https://your-domain.com/a2a`

@@ -1,0 +1,160 @@
+/*
+ * Rizom / Independent by nature.
+ *
+ * Opt-in primitives, not a complete site theme. Nothing applies until the
+ * document root has data-brand="rizom". Load after the shared theme base;
+ * data-theme on that same root selects the mode. No element styling, network
+ * requests, font registration, component rules, or theme-base duplication.
+ */
+@layer theme {
+  :root[data-brand="rizom"] {
+    /* Palette: fixed pigments. Use the semantic roles below in components. */
+    --palette-rizom-chalk: #f5f3eb;
+    --palette-rizom-carbon: #20231f;
+    --palette-rizom-vermilion: #ef4627;
+    --palette-rizom-acid: #daed73;
+    --palette-rizom-graphic-ink: #141711;
+
+    --palette-rizom-paper-card: #fdfcf7;
+    --palette-rizom-paper-soft: #ecebe2;
+    --palette-rizom-paper-deep: #e1e2d6;
+    --palette-rizom-paper-rule: #d1d2c5;
+    --palette-rizom-ink-muted: #5d6156;
+    --palette-rizom-ink-subtle: #606458;
+    --palette-rizom-vermilion-ink: #b52f16;
+    --palette-rizom-vermilion-deep: #992a14;
+    --palette-rizom-pale-ink: #fffaf3;
+    --palette-rizom-olive: #526013;
+
+    --palette-rizom-night-card: #282c26;
+    --palette-rizom-night-soft: #30352d;
+    --palette-rizom-night-deep: #171a15;
+    --palette-rizom-night-rule: #4a5044;
+    --palette-rizom-chalk-muted: #b4b9a9;
+    --palette-rizom-chalk-subtle: #a4ab99;
+    --palette-rizom-vermilion-light: #ff896d;
+    --palette-rizom-vermilion-pale: #ff9e85;
+
+    /* Existing site/app semantic contract. Light is the fallback mode. */
+    --color-bg: var(--palette-rizom-chalk);
+    --color-bg-subtle: var(--palette-rizom-paper-card);
+    --color-bg-card: var(--palette-rizom-paper-card);
+    --color-bg-muted: var(--palette-rizom-paper-soft);
+    --color-bg-deep: var(--palette-rizom-paper-deep);
+    --color-bg-dark: var(--palette-rizom-carbon);
+    --color-text: var(--palette-rizom-carbon);
+    --color-text-muted: var(--palette-rizom-ink-muted);
+    --color-text-light: var(--palette-rizom-ink-subtle);
+    --color-text-inverse: var(--palette-rizom-chalk);
+    --color-text-on-dark: var(--palette-rizom-chalk);
+    --color-heading: var(--color-text);
+
+    /* The pigment is artwork; controls and small text take readable inks. */
+    --color-accent: var(--palette-rizom-vermilion-ink);
+    --color-accent-dark: var(--palette-rizom-vermilion-deep);
+    --color-accent-bright: var(--palette-rizom-vermilion-light);
+    --color-accent-text: var(--color-accent);
+    --color-on-accent: var(--palette-rizom-pale-ink);
+    --color-brand: var(--color-accent);
+    --color-brand-dark: var(--color-accent-dark);
+    --color-brand-light: var(--color-accent-bright);
+    --color-brand-hover: var(--color-accent-dark);
+    --color-secondary: var(--palette-rizom-olive);
+    --color-secondary-dark: var(--palette-rizom-olive);
+    --color-secondary-text: var(--color-secondary);
+
+    --color-border: var(--palette-rizom-paper-rule);
+    --color-border-light: var(--palette-rizom-paper-rule);
+    --color-rule: var(--color-border);
+    --color-rule-strong: var(--color-text-muted);
+    --color-footer: var(--color-bg);
+    --color-footer-text: var(--color-text-muted);
+    --color-logo: var(--color-text);
+    --color-selection: var(--color-accent);
+    --color-selection-bg: var(--palette-rizom-acid);
+    --color-selection-text: var(--palette-rizom-carbon);
+
+    /* Status stays with theme-base, not with the brand's red/green pigments. */
+    --color-success: var(--color-status-success-text);
+    --color-warning: var(--color-status-warning-text);
+    --color-error: var(--color-status-danger-text);
+
+    /* Graphic roles are invariant across modes; never use them as status. */
+    --rizom-artwork: var(--palette-rizom-vermilion);
+    --rizom-on-artwork: var(--palette-rizom-graphic-ink);
+    --rizom-highlight: var(--palette-rizom-acid);
+    --rizom-on-highlight: var(--palette-rizom-carbon);
+
+    /* Loading fonts is a separate, explicit decision (see fonts.css). */
+    /* Closer line lengths during font swap, especially for large headlines. */
+    --font-display:
+      "Bricolage Grotesque", Arial, "Liberation Sans", ui-sans-serif, system-ui,
+      sans-serif;
+    --font-body:
+      "Source Sans 3", Arial, "Liberation Sans", ui-sans-serif, system-ui,
+      sans-serif;
+    --font-label: "IBM Plex Mono", ui-monospace, monospace;
+    --font-nav: var(--font-body);
+    --font-sans: var(--font-body);
+    --font-heading: var(--font-display);
+    --font-mono: var(--font-label);
+
+    --text-display-2xl: clamp(4rem, 8vw, 7.125rem);
+    --text-display-xl: clamp(3.75rem, 7.3vw, 6.875rem);
+    --text-display-lg: clamp(3.25rem, 6vw, 6rem);
+    --text-display-md: clamp(2.5rem, 4.5vw, 3.75rem);
+    --text-display-sm: clamp(2rem, 3.5vw, 2.75rem);
+    --text-heading-lg: 2.25rem;
+    --text-heading-md: 1.5rem;
+    --text-heading-sm: 1.125rem;
+    --text-body-xl: 1.4375rem;
+    --text-body-lg: 1.3125rem;
+    --text-body-md: 1.125rem;
+    --text-body-sm: 1rem;
+    --text-body-xs: 0.875rem;
+    --text-label-md: 0.8125rem;
+    --text-label-sm: 0.75rem;
+    --text-label-xs: 0.6875rem;
+    --rizom-display-weight: 600;
+    --rizom-display-leading: 0.98;
+    --rizom-display-tracking: -0.055em;
+    --rizom-body-leading: 1.5;
+    --rizom-label-tracking: 0.12em;
+
+    --layout-max-width: 87.5rem;
+    --spacing-section: clamp(2.75rem, 6vw, 4.375rem);
+    --rizom-radius-control: 3px;
+    --rizom-control-min-height: 44px;
+    --rizom-motion-duration: 180ms;
+    --rizom-motion-easing: cubic-bezier(0.2, 0.7, 0.2, 1);
+    color-scheme: light;
+  }
+
+  :root[data-brand="rizom"][data-theme="dark"] {
+    --color-bg: var(--palette-rizom-carbon);
+    --color-bg-subtle: var(--palette-rizom-night-card);
+    --color-bg-card: var(--palette-rizom-night-card);
+    --color-bg-muted: var(--palette-rizom-night-soft);
+    --color-bg-deep: var(--palette-rizom-night-deep);
+    --color-text: var(--palette-rizom-chalk);
+    --color-text-muted: var(--palette-rizom-chalk-muted);
+    --color-text-light: var(--palette-rizom-chalk-subtle);
+    --color-text-inverse: var(--palette-rizom-carbon);
+    --color-accent: var(--palette-rizom-vermilion-light);
+    --color-accent-dark: var(--palette-rizom-vermilion-pale);
+    --color-accent-bright: var(--palette-rizom-vermilion-pale);
+    --color-on-accent: var(--palette-rizom-carbon);
+    --color-brand-hover: var(--color-accent-bright);
+    --color-secondary: var(--palette-rizom-acid);
+    --color-secondary-dark: var(--palette-rizom-acid);
+    --color-border: var(--palette-rizom-night-rule);
+    --color-border-light: var(--palette-rizom-night-rule);
+    color-scheme: dark;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :root[data-brand="rizom"] {
+      --rizom-motion-duration: 0ms;
+    }
+  }
+}

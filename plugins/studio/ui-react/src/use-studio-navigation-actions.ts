@@ -1,7 +1,6 @@
-import type {
-  RuntimeOperatorLaunchIntent,
-  EntityIdPath,
-} from "@brains/plugins";
+import { isRecord } from "@brains/utils/is-record";
+import type { RuntimeOperatorLaunchIntent } from "@brains/sdk/internal/service-runtime";
+import type { EntityIdPath } from "@brains/sdk/internal/entity-runtime";
 import { useCallback } from "react";
 import {
   studioCollectionPath,
@@ -9,9 +8,16 @@ import {
   studioEntityPath,
   studioWorkspacePath,
 } from "../../src/studio-paths";
-import { createStudioCreatePrefillState } from "../../src/create-prefill-contract";
+import {
+  createStudioCreatePrefillState,
+  inboxSource,
+} from "../../src/create-prefill-contract";
+import { stageInboxNote } from "./create-prefill";
 import type { StudioCollectionQuery } from "../../src/collection-query";
-import { STUDIO_ACCOUNT_WORKSPACE_ID } from "../../src/account-workspace";
+import {
+  STUDIO_ACCOUNT_WORKSPACE_ID,
+  STUDIO_CONNECTIONS_ID,
+} from "../../src/account-workspace";
 import {
   STUDIO_CHAT_WORKSPACE_ID,
   STUDIO_CHAT_WORKSPACE_RENDERER,
@@ -19,15 +25,21 @@ import {
 } from "../../src/chat-workspace";
 import { type FieldAssistState } from "./entity-fields";
 import { type SaveState } from "./editor-workflow";
-import { createStudioChatHandoffState } from "../../src/chat-handoff-contract";
+import {
+  createStudioChatHandoffState,
+  createStudioChatQuestionState,
+} from "../../src/chat-handoff-contract";
 import { type StudioWorkspaceQuery } from "./queries";
 import {
-  replaceWorkspaceUrlQuery,
+  isSamePath,
+  initialWorkspaceUrlQuery,
+  navigateItemQuery,
   workspaceUrlHref,
   workspaceUrlSearch,
 } from "./workspace-url-query";
 
 import { collectionSearch } from "./collection-url-query";
+import { IN_EDITOR } from "./own-page";
 
 import type { WorkspaceQueryState } from "./use-studio-data";
 import type { Dispatch, RefObject, SetStateAction } from "react";
@@ -37,6 +49,12 @@ import type {
   StudioWorkspaceInfo,
   TypeSchema,
 } from "./api";
+
+/** Opens a workspace, at the part of it the query names. */
+export type SelectWorkspace = (
+  workspaceId: string,
+  query?: StudioWorkspaceQuery,
+) => void;
 
 export interface PendingOpenState {
   pathname: string;
@@ -64,7 +82,11 @@ export interface StudioNavigationActionsInput {
 }
 
 export interface StudioNavigationActions {
-  openWorkspaceEntity: (entityType: string, id: string) => void;
+  openWorkspaceEntity: (
+    entityType: string,
+    id: string,
+    threadId?: string,
+  ) => void;
   captureInboxAsNote: (
     title: string,
     summary: string | undefined,
@@ -75,9 +97,10 @@ export interface StudioNavigationActions {
   openWorkspaceLaunch: (launch: RuntimeOperatorLaunchIntent) => void;
   selectEntityType: (entityType: string) => void;
   changeEntityPage: (offset: number) => void;
-  selectWorkspace: (workspaceId: string) => void;
+  selectWorkspace: SelectWorkspace;
   selectFolder: (prefix: EntityIdPath | null) => void;
-  startCreate: () => void;
+  /** Open a new entry, filled from the starter named, if any. */
+  startCreate: (starter?: string) => void;
   backToList: () => void;
   changeWorkspaceQuery: (
     workspaceId: string,
@@ -107,17 +130,26 @@ export function useStudioNavigationActions(
   } = input;
   const listingType = collectionType ?? entityType;
   const openWorkspaceEntity = useCallback(
-    (nextEntityType: string, id: string): void => {
+    (nextEntityType: string, id: string, threadId?: string): void => {
       const pathname = studioEntityPath(studioBasePath, nextEntityType, id);
       pendingOpenState.current = { pathname, save: { kind: "idle" } };
-      history.push(pathname, {
+      // From the entry's own page, a link to it asks for the editor.
+      const own = workspaces.some(
+        (workspace) =>
+          workspace.opens?.entityType === nextEntityType &&
+          isSamePath(
+            studioWorkspacePath(studioBasePath, workspace.id),
+            window.location.pathname,
+          ),
+      );
+      history.push(own || threadId ? `${pathname}?${IN_EDITOR}` : pathname, {
         studioCollectionPath: studioCollectionPath(
           studioBasePath,
           nextEntityType,
         ),
       });
     },
-    [studioBasePath, history],
+    [studioBasePath, history, workspaces],
   );
 
   const captureInboxAsNote = useCallback(
@@ -129,10 +161,15 @@ export function useStudioNavigationActions(
     ): void => {
       history.push(
         studioCreatePath(studioBasePath, "note"),
-        createStudioCreatePrefillState(
-          title,
-          `entity://${encodeURIComponent(entityType)}/${encodeURIComponent(entityId)}`,
-          summary,
+        stageInboxNote(
+          createStudioCreatePrefillState({
+            title,
+            visibility: "restricted",
+            source: inboxSource(
+              `entity://${encodeURIComponent(entityType)}/${encodeURIComponent(entityId)}`,
+            ),
+            body: summary,
+          }),
         ),
       );
     },
@@ -157,6 +194,23 @@ export function useStudioNavigationActions(
     [history, studioBasePath, workspaces],
   );
 
+  const askInChat = useCallback(
+    (question: string): void => {
+      if (
+        workspaces.some(
+          (workspace) =>
+            workspace.rendererName === STUDIO_CHAT_WORKSPACE_RENDERER,
+        )
+      ) {
+        history.push(
+          studioChatWorkspacePath(studioBasePath),
+          createStudioChatQuestionState(question),
+        );
+      }
+    },
+    [history, studioBasePath, workspaces],
+  );
+
   const openWorkspaceLaunch = useCallback(
     (launch: RuntimeOperatorLaunchIntent): void => {
       switch (launch.target) {
@@ -166,6 +220,14 @@ export function useStudioNavigationActions(
           );
           return;
         }
+        case "connection":
+          history.push(
+            workspaceUrlHref(
+              studioWorkspacePath(studioBasePath, STUDIO_CONNECTIONS_ID),
+              { connection: launch.id },
+            ),
+          );
+          return;
         case "invitations":
           history.push(
             workspaceUrlHref(
@@ -222,9 +284,52 @@ export function useStudioNavigationActions(
             studioWorkspacePath(studioBasePath, "analytics:traffic"),
           );
           return;
+        case "opportunity-project":
+          history.push(
+            workspaceUrlHref(
+              studioWorkspacePath(studioBasePath, "studio:projects"),
+              { opportunity: launch.id },
+            ),
+          );
+          return;
+        case "project":
+          history.push(
+            workspaceUrlHref(
+              studioWorkspacePath(studioBasePath, "studio:projects"),
+              { value: launch.value },
+            ),
+          );
+          return;
         case "board":
           history.push(
-            studioWorkspacePath(studioBasePath, "action-board:board"),
+            workspaceUrlHref(
+              studioWorkspacePath(studioBasePath, "action-board:board"),
+              launch.project ? { project: launch.project } : {},
+            ),
+          );
+          return;
+        case "memory":
+          history.push(
+            workspaceUrlHref(
+              studioWorkspacePath(studioBasePath, "conversation-memory:memory"),
+              {
+                ...(launch.channel ? { channel: launch.channel } : {}),
+                ...(launch.selected ? { selected: launch.selected } : {}),
+              },
+            ),
+          );
+          return;
+        case "inbox-track-action-item":
+          // The Board reads these and offers the card, prefilled.
+          history.push(
+            workspaceUrlHref(
+              studioWorkspacePath(studioBasePath, "action-board:board"),
+              {
+                trackSource: launch.sourceId,
+                trackType: launch.entityType,
+                trackId: launch.entityId,
+              },
+            ),
           );
           return;
         case "inbox-open-entity":
@@ -240,9 +345,13 @@ export function useStudioNavigationActions(
           return;
         case "inbox-discuss-in-chat":
           discussInboxInChat(launch.sourceId, launch.itemId, launch.label);
+          return;
+        case "ask-in-chat":
+          askInChat(launch.question);
       }
     },
     [
+      askInChat,
       captureInboxAsNote,
       studioBasePath,
       discussInboxInChat,
@@ -275,11 +384,19 @@ export function useStudioNavigationActions(
   );
 
   const selectWorkspace = useCallback(
-    (workspaceId: string): void => {
+    (workspaceId: string, query: StudioWorkspaceQuery = {}): void => {
       history.push(
         workspaceId === STUDIO_CHAT_WORKSPACE_ID
-          ? studioChatWorkspacePath(studioBasePath)
-          : studioWorkspacePath(studioBasePath, workspaceId),
+          ? studioChatWorkspacePath(
+              studioBasePath,
+              typeof query["session"] === "string"
+                ? query["session"]
+                : undefined,
+            )
+          : workspaceUrlHref(
+              studioWorkspacePath(studioBasePath, workspaceId),
+              query,
+            ),
       );
       window.scrollTo({ top: 0, left: 0 });
     },
@@ -297,26 +414,32 @@ export function useStudioNavigationActions(
     [listingType, studioBasePath, entityCollectionQuery, history],
   );
 
-  const startCreate = useCallback((): void => {
-    if (!schema || !entityType || activeCapabilities?.canCreate !== true)
-      return;
-    const params = new URLSearchParams(collectionSearch(entityCollectionQuery));
-    params.set("mode", "create");
-    history.push(
-      `${studioCollectionPath(studioBasePath, entityType)}?${params.toString()}`,
-      {
-        studioCollectionPath: `${studioCollectionPath(studioBasePath, entityType)}${collectionSearch(entityCollectionQuery)}`,
-      },
-    );
-    setFieldAssistState({ kind: "idle" });
-  }, [
-    activeCapabilities,
-    schema,
-    entityType,
-    entityCollectionQuery,
-    studioBasePath,
-    history,
-  ]);
+  const startCreate = useCallback(
+    (starter?: string): void => {
+      if (!schema || !entityType || activeCapabilities?.canCreate !== true)
+        return;
+      const params = new URLSearchParams(
+        collectionSearch(entityCollectionQuery),
+      );
+      params.set("mode", "create");
+      if (starter !== undefined) params.set("starter", starter);
+      history.push(
+        `${studioCollectionPath(studioBasePath, entityType)}?${params.toString()}`,
+        {
+          studioCollectionPath: `${studioCollectionPath(studioBasePath, entityType)}${collectionSearch(entityCollectionQuery)}`,
+        },
+      );
+      setFieldAssistState({ kind: "idle" });
+    },
+    [
+      activeCapabilities,
+      schema,
+      entityType,
+      entityCollectionQuery,
+      studioBasePath,
+      history,
+    ],
+  );
 
   const backToList = useCallback((): void => {
     if (groupReturnPath) {
@@ -352,13 +475,41 @@ export function useStudioNavigationActions(
       canonicalUrlQuery?: StudioWorkspaceQuery,
     ): void => {
       const workspace = workspaces.find((entry) => entry.id === workspaceId);
+      // A tab can replace its entire provider query. The surrounding project's
+      // identity is not a provider filter and must survive that replacement.
+      if (workspace?.opens?.projectCalendar) {
+        const scope = initialWorkspaceUrlQuery(workspace, routeSearch)[
+          "projectScope"
+        ];
+        if (scope !== undefined) {
+          query = { ...query, projectScope: scope };
+          if (canonicalUrlQuery)
+            canonicalUrlQuery = { ...canonicalUrlQuery, projectScope: scope };
+        }
+      }
+      // Back from an entry leads to where it was opened, not to the list its
+      // page happens to have.
+      const { opens } = workspace ?? {};
+      const state: unknown = history.location.state;
+      if (
+        opens &&
+        query[opens.queryKey] === undefined &&
+        new URLSearchParams(routeSearch).has(opens.queryKey) &&
+        isRecord(state) &&
+        typeof state["studioCollectionPath"] === "string"
+      ) {
+        history.push(state["studioCollectionPath"]);
+        return;
+      }
       let urlSearch = workspace?.urlQuery === true ? routeSearch : undefined;
       if (workspace?.urlQuery === true && canonicalUrlQuery !== undefined) {
         const pathname = studioWorkspacePath(studioBasePath, workspaceId);
         urlSearch = workspaceUrlSearch(canonicalUrlQuery);
-        replaceWorkspaceUrlQuery(
+        navigateItemQuery(
           history,
           pathname,
+          // The key the pages without a kind of their own open an item by.
+          opens?.queryKey ?? "selected",
           canonicalUrlQuery,
           window.location.pathname,
         );

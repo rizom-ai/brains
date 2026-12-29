@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 400">
+  <!-- The owner, standing, facing right; arms are separate pieces. -->
+  <defs><filter id="glow" x="-1" y="-1" width="3" height="3"><feGaussianBlur stdDeviation="9"/></filter><g id="o"><polygon points="68,134 90,130 102,144 107,156 101,158 99,170 85,178 70,172 62,154"/><polygon points="76,176 88,176 88,190 76,190"/><polygon points="62,190 98,188 110,204 114,256 120,326 130,400 30,400 40,326 46,256 52,206"/></g></defs>
+  <use href="#o" fill="#D4AF37" transform="translate(-1.6 -2)"/><use href="#o" fill="#4A2378"/>
+</svg>

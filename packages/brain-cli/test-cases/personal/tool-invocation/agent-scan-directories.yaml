@@ -6,7 +6,7 @@ type: tool_invocation
 setup:
   permissionLevel: admin
 tags:
-  - requires-external-network
+  - recipe-network
   - agent-discovery
   - a2a
   - tool-invocation
@@ -26,4 +26,4 @@ successCriteria:
 
 efficiency:
   maxToolCalls: 2
-  maxTokens: 25000
+  maxTokens: 36800

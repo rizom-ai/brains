@@ -24,6 +24,36 @@ function dashboardInput(
     baseUrl: "http://127.0.0.1",
     dashboardPath: "/dashboard",
     askHref: "/ask",
+    questions: [
+      {
+        id: "travelling-trust",
+        question: "How does trust travel between agents?",
+        answer:
+          "A credential carries a claim. Its recipient decides which issuers to trust.",
+        sources: [
+          {
+            title: "Credential chains",
+            url: "https://rover.example/chains",
+            brain: { name: "Atlas" },
+          },
+          { title: "Portable trust", url: null, brain: { name: "Moss" } },
+          { title: "Trust propagation", url: null, brain: { name: "Atlas" } },
+        ],
+      },
+      {
+        id: "handoff",
+        question: "What changes when a team hands work to an agent?",
+        answer:
+          "The team needs to make the context and limits of the task explicit.",
+        sources: [],
+      },
+      {
+        id: "shared-context",
+        question: "Where does a team keep its shared context?",
+        answer: "In notes and decisions its members can revisit.",
+        sources: [],
+      },
+    ],
     character: {
       role: "A professional brain for the agentic web",
       purpose: "It captures, connects, and publishes what the network learns.",
@@ -32,17 +62,23 @@ function dashboardInput(
     profile: {
       name: "Rover Collective",
       description:
-        "The shared brain of a cooperative agent network — public by choice, private by default.",
+        "We help small teams remember how they work together. The shared brain of a cooperative agent network — public by choice, private by default.",
     },
     appInfo: dashboardAppInfo(),
+    readiness: {
+      status: "ready",
+      operationalStatus: "operational",
+      checkedAt: "2026-09-08T12:30:00.000Z",
+    },
     widgetStyles: [...rendering.widgetStyles],
     widgetScripts: [...rendering.widgetScripts],
     widgets: {
       "agent-discovery:skills": skillsWidget(),
-      "topics:topics-knowledge-map": knowledgeMapWidget(),
+      "knowledge-map:knowledge-map": knowledgeMapWidget(),
       "agent-discovery:agent-proximity": agentProximityWidget(
         rendering.proximityComponent,
       ),
+      "wishlist:top-wishes": topWishesWidget(),
     },
     authAccess: {
       loginUrl: "/login",
@@ -75,13 +111,25 @@ function dashboardAppInfo(): DashboardRenderInput["appInfo"] {
     ],
     interactions: [
       {
-        id: "chat",
-        label: "Chat",
-        description: "Ask about anything held in public scope.",
+        id: "site",
+        label: "Public site",
+        description: "Visit the published public site for this brain.",
+        href: "https://rover.example",
+        kind: "human",
+        pluginId: "webserver",
+        priority: 10,
+        visibility: "public",
+        status: "available",
+      },
+      {
+        // Web Chat's public Ask door, as it registers it while guest chat is on.
+        id: "public-ask",
+        label: "Ask",
+        description: "Ask this brain anything it holds in public scope.",
         href: "/ask",
         kind: "human",
         pluginId: "web-chat",
-        priority: 10,
+        priority: 15,
         visibility: "public",
         status: "available",
       },
@@ -95,6 +143,17 @@ function dashboardAppInfo(): DashboardRenderInput["appInfo"] {
         priority: 20,
         visibility: "public",
         status: "available",
+      },
+      {
+        id: "newsletter",
+        label: "Newsletter",
+        description: "Essays and notes, by email.",
+        href: "/newsletter",
+        kind: "human",
+        pluginId: "newsletter",
+        priority: 40,
+        visibility: "public",
+        status: "coming-soon",
       },
     ],
   });
@@ -125,6 +184,10 @@ function skillsWidget(): DashboardWidget {
                 id: "shared-context",
                 title: "Shared context",
                 description: "Human–AI collaboration",
+                metadata: [
+                  "Help me plan a handoff between a team and an agent.",
+                ],
+                tags: ["collaboration", "agents"],
               },
               {
                 id: "ecosystem-roles",
@@ -144,12 +207,47 @@ function skillsWidget(): DashboardWidget {
   };
 }
 
+/** The wishes asked for most, as the wishlist gives them to a visitor. */
+function topWishesWidget(): DashboardWidget {
+  return {
+    widget: {
+      id: "top-wishes",
+      pluginId: "wishlist",
+      title: "Top Wishes",
+      group: "knowledge",
+      section: "secondary",
+      priority: 30,
+      rendererName: "DeclarativeOperatorWidget",
+      visibility: "public",
+    },
+    data: {
+      view: {
+        blocks: [
+          {
+            type: "list",
+            id: "wishes",
+            empty: "No wishes yet.",
+            items: [
+              {
+                id: "send-text-messages",
+                title: "Send text messages to the people coming to an event",
+                count: 4,
+              },
+              { id: "book-trains", title: "Book trains", count: 1 },
+            ],
+          },
+        ],
+      },
+    },
+  };
+}
+
 /** A cartesian atlas of public knowledge around seven topic territories. */
 function knowledgeMapWidget(): DashboardWidget {
   return {
     widget: {
-      id: "topics-knowledge-map",
-      pluginId: "topics",
+      id: "knowledge-map",
+      pluginId: "knowledge-map",
       title: "Knowledge Map",
       group: "knowledge",
       section: "primary",
@@ -386,7 +484,7 @@ function agentProximityWidget(
     widget: {
       id: "agent-proximity",
       pluginId: "agent-discovery",
-      title: "Agent Proximity",
+      title: "Connected agents",
       group: "network",
       section: "primary",
       priority: 35,
@@ -401,10 +499,10 @@ function agentProximityWidget(
             type: "spatial",
             layout: "radial",
             id: "agent-proximity",
-            label: "Agent proximity map",
+            label: "Connected agents map",
             description:
               "Approved agents arranged by semantic distance from this brain.",
-            centerLabel: "Rover identity",
+            centerLabel: "This brain",
             centerKind: "identity",
             points: [
               {
@@ -426,6 +524,16 @@ function agentProximityWidget(
                 distance: 0.56,
                 bearing: 205,
                 tone: "good",
+              },
+              {
+                id: "agent:reed",
+                label: "Reed",
+                kind: "person",
+                status: "archived",
+                tags: ["archive"],
+                distance: 0.74,
+                bearing: 300,
+                tone: "neutral",
               },
             ],
             clusters: [
@@ -459,6 +567,7 @@ function agentProximityWidget(
         nodes: [
           {
             id: "agent:atlas",
+            slug: "agent:atlas",
             name: "Atlas",
             kind: "team",
             status: "approved",
@@ -468,12 +577,23 @@ function agentProximityWidget(
           },
           {
             id: "agent:moss",
+            slug: "agent:moss",
             name: "Moss",
             kind: "person",
             status: "approved",
             tags: ["publishing", "memory"],
             distance: 0.56,
             bearing: 205,
+          },
+          {
+            id: "agent:reed",
+            slug: "agent:reed",
+            name: "Reed",
+            kind: "person",
+            status: "archived",
+            tags: ["archive"],
+            distance: 0.74,
+            bearing: 300,
           },
         ],
         clusters: [
@@ -484,7 +604,7 @@ function agentProximityWidget(
           },
         ],
         sightings: [],
-        distanceRange: { min: 0.32, max: 0.56 },
+        distanceRange: { min: 0.32, max: 0.74 },
         pendingCount: 0,
       },
     },
@@ -494,7 +614,7 @@ function agentProximityWidget(
 /**
  * The Dashboard input for one `fixture-state` query value: a dense atlas, a
  * declarative network without its registered component, or a waiting brain
- * with no widgets and its chat disabled. Any other value is the default.
+ * with no widgets, its guest chat off, and its readiness degraded. Any other value is the default.
  */
 export function dashboardFixtureInput(
   fixtureState: string | null,
@@ -503,7 +623,7 @@ export function dashboardFixtureInput(
   const input = dashboardInput(rendering);
   if (fixtureState === "dense-map") {
     const block = findCartesianMap(input.widgets);
-    const widget = input.widgets["topics:topics-knowledge-map"];
+    const widget = input.widgets["knowledge-map:knowledge-map"];
     if (!block || !widget || block.zones.length === 0)
       throw new Error("Missing source atlas fixture");
     widget.data = {
@@ -541,12 +661,15 @@ export function dashboardFixtureInput(
   }
   if (fixtureState === "waiting") {
     input.widgets = {};
+    input.questions = [];
     input.appInfo.interactions = input.appInfo.interactions.map(
       (interaction) =>
-        interaction.id === "chat"
+        interaction.id === "public-ask"
           ? { ...interaction, status: "disabled" }
           : interaction,
     );
+    if (input.readiness)
+      input.readiness = { ...input.readiness, operationalStatus: "degraded" };
   }
   return input;
 }

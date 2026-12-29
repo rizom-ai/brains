@@ -6,8 +6,11 @@ import type {
   PublishResult,
   PublishImageData,
   PublishMediaData,
+  PublishVideoData,
 } from "@brains/contracts";
-import type { LinkedinConfig } from "../config";
+import type { LinkedinConfig } from "../platforms/linkedin-config";
+import type { LinkedInCredential } from "./linkedin-token";
+import { uploadLinkedInVideo } from "./linkedin-video-upload";
 
 /**
  * External HTTP dependency for the LinkedIn client.
@@ -16,6 +19,15 @@ import type { LinkedinConfig } from "../config";
  */
 export interface LinkedInClientDeps {
   fetch?: FetchLike;
+  /** The clock and the wait a video upload polls with; real time unless given. */
+  now?: () => number;
+  sleep?: (ms: number) => Promise<void>;
+  /**
+   * The token for this publish, read each time so a new connection applies
+   * to the next post; it throws with the reason when there is none. Without
+   * it the client uses the configured `accessToken` and `organizationId`.
+   */
+  token?: () => Promise<LinkedInCredential>;
 }
 
 const ERROR_BODY_MAX_LENGTH = 200;
@@ -30,6 +42,16 @@ const LINKEDIN_MEDIA_UPLOAD_REQUEST_KEY =
 function summarizeApiError(text: string): string {
   if (text.length <= ERROR_BODY_MAX_LENGTH) return text;
   return `${text.slice(0, ERROR_BODY_MAX_LENGTH)}… (truncated, ${text.length} bytes)`;
+}
+
+/**
+ * The Posts API reads `commentary` as LinkedIn's "little" text, where these
+ * characters are markup unless escaped. A `#` stays, so hashtags still link.
+ *
+ * @see https://learn.microsoft.com/en-us/linkedin/marketing/community-management/shares/little-text-format
+ */
+function escapeCommentary(text: string): string {
+  return text.replace(/[\\|{}@[\]()<>*_~]/g, "\\$&");
 }
 
 const linkedInUserInfoSchema = z.looseObject({
@@ -125,7 +147,11 @@ export class LinkedInClient implements PublishProvider {
   private readonly apiBaseUrl = "https://api.linkedin.com/v2";
   private readonly restApiBaseUrl = "https://api.linkedin.com/rest";
   private readonly fetch: FetchLike;
-  private cachedUserId: string | null = null;
+  private readonly now: () => number;
+  private readonly sleep: (ms: number) => Promise<void>;
+  private readonly token: () => Promise<LinkedInCredential>;
+  /** The member id, for the token it was read with. */
+  private cachedUser: { token: string; id: string } | null = null;
 
   constructor(
     config: LinkedinConfig,
@@ -135,6 +161,24 @@ export class LinkedInClient implements PublishProvider {
     this.config = config;
     this.logger = logger;
     this.fetch = deps.fetch ?? globalThis.fetch.bind(globalThis);
+    this.now = deps.now ?? Date.now;
+    this.sleep =
+      deps.sleep ??
+      ((ms): Promise<void> =>
+        new Promise((resolve) => {
+          setTimeout(resolve, ms);
+        }));
+    this.token =
+      deps.token ??
+      (async (): Promise<LinkedInCredential> => {
+        if (!config.accessToken) {
+          throw new Error("LinkedIn access token not configured");
+        }
+        return {
+          accessToken: config.accessToken,
+          organizationId: config.organizationId,
+        };
+      });
   }
 
   /**
@@ -147,13 +191,43 @@ export class LinkedInClient implements PublishProvider {
     _metadata: Record<string, unknown>,
     imageData?: PublishImageData,
     documentData?: PublishMediaData[],
+    videoData?: PublishVideoData,
   ): Promise<PublishResult> {
-    if (!this.config.accessToken) {
-      throw new Error("LinkedIn access token not configured");
+    if (videoData && videoData.mimeType !== "video/mp4") {
+      throw new Error(
+        `LinkedIn takes MP4 videos only; this one is ${videoData.mimeType}`,
+      );
     }
+    const credential = await this.token();
+    const { accessToken } = credential;
 
     // Get author URN (organization or personal)
-    const author = await this.getAuthor();
+    const author = await this.getAuthor(credential);
+
+    // A video is the post: it goes out alone, and any failure fails the
+    // publish. Like documents, it uses LinkedIn's versioned /rest APIs.
+    if (videoData) {
+      const videoUrn = await uploadLinkedInVideo(
+        {
+          fetch: this.fetch,
+          logger: this.logger,
+          restApiBaseUrl: this.restApiBaseUrl,
+          accessToken,
+          restHeaders: () => this.getRestHeaders(accessToken),
+          now: this.now,
+          sleep: this.sleep,
+        },
+        author,
+        videoData,
+      );
+      return this.publishDocumentPost(
+        accessToken,
+        author,
+        content,
+        videoUrn,
+        videoData.title ?? videoData.filename,
+      );
+    }
 
     const documentAttachment = documentData?.[0];
     if (documentData && documentData.length > 1) {
@@ -168,15 +242,22 @@ export class LinkedInClient implements PublishProvider {
       // so a silent text-only fallback would publish something the caller never
       // asked for. Native document posts use LinkedIn's versioned /rest APIs;
       // keep UGC Posts below for text/image publishing.
-      const documentUrn = await this.uploadDocument(author, documentAttachment);
+      const documentUrn = await this.uploadDocument(
+        accessToken,
+        author,
+        documentAttachment,
+      );
       return this.publishDocumentPost(
+        accessToken,
         author,
         content,
         documentUrn,
-        documentAttachment.filename,
+        ("title" in documentAttachment
+          ? documentAttachment.title
+          : undefined) ?? documentAttachment.filename,
       );
     } else if (imageData) {
-      const assetUrn = await this.uploadImage(author, imageData);
+      const assetUrn = await this.uploadImage(accessToken, author, imageData);
       if (assetUrn) {
         mediaAsset = { category: "IMAGE", urn: assetUrn };
       }
@@ -196,7 +277,7 @@ export class LinkedInClient implements PublishProvider {
     const response = await this.fetch(`${this.apiBaseUrl}/ugcPosts`, {
       method: "POST",
       headers: {
-        Authorization: `Bearer ${this.config.accessToken}`,
+        Authorization: `Bearer ${accessToken}`,
         "Content-Type": "application/json",
         "X-Restli-Protocol-Version": "2.0.0",
       },
@@ -239,9 +320,9 @@ export class LinkedInClient implements PublishProvider {
   /**
    * Headers required by LinkedIn's versioned /rest APIs.
    */
-  private getRestHeaders(): Record<string, string> {
+  private getRestHeaders(accessToken: string): Record<string, string> {
     return {
-      Authorization: `Bearer ${this.config.accessToken}`,
+      Authorization: `Bearer ${accessToken}`,
       "Content-Type": "application/json",
       "Linkedin-Version":
         this.config.apiVersion ?? DEFAULT_LINKEDIN_REST_API_VERSION,
@@ -254,6 +335,7 @@ export class LinkedInClient implements PublishProvider {
    * Returns null if upload fails (allows graceful fallback to text-only)
    */
   private async uploadImage(
+    accessToken: string,
     author: string,
     imageData: PublishImageData,
   ): Promise<string | null> {
@@ -264,7 +346,7 @@ export class LinkedInClient implements PublishProvider {
         {
           method: "POST",
           headers: {
-            Authorization: `Bearer ${this.config.accessToken}`,
+            Authorization: `Bearer ${accessToken}`,
             "Content-Type": "application/json",
             "X-Restli-Protocol-Version": "2.0.0",
           },
@@ -305,7 +387,7 @@ export class LinkedInClient implements PublishProvider {
       const uploadResponse = await this.fetch(uploadUrl, {
         method: "PUT",
         headers: {
-          Authorization: `Bearer ${this.config.accessToken}`,
+          Authorization: `Bearer ${accessToken}`,
           "Content-Type": imageData.mimeType,
         },
         body: new Uint8Array(imageData.data),
@@ -335,6 +417,7 @@ export class LinkedInClient implements PublishProvider {
    * would mislead the caller about what was published.
    */
   private async uploadDocument(
+    accessToken: string,
     author: string,
     documentData: PublishMediaData,
   ): Promise<string> {
@@ -342,7 +425,7 @@ export class LinkedInClient implements PublishProvider {
       `${this.restApiBaseUrl}/documents?action=initializeUpload`,
       {
         method: "POST",
-        headers: this.getRestHeaders(),
+        headers: this.getRestHeaders(accessToken),
         body: JSON.stringify({
           initializeUploadRequest: {
             owner: author,
@@ -366,7 +449,7 @@ export class LinkedInClient implements PublishProvider {
     const uploadResponse = await this.fetch(uploadInfo.uploadUrl, {
       method: "PUT",
       headers: {
-        Authorization: `Bearer ${this.config.accessToken}`,
+        Authorization: `Bearer ${accessToken}`,
         "Content-Type": documentData.mimeType,
       },
       body: new Uint8Array(documentData.data),
@@ -389,6 +472,7 @@ export class LinkedInClient implements PublishProvider {
    * Publish a native LinkedIn document post via the versioned /rest Posts API.
    */
   private async publishDocumentPost(
+    accessToken: string,
     author: string,
     content: string,
     documentUrn: string,
@@ -396,10 +480,10 @@ export class LinkedInClient implements PublishProvider {
   ): Promise<PublishResult> {
     const response = await this.fetch(`${this.restApiBaseUrl}/posts`, {
       method: "POST",
-      headers: this.getRestHeaders(),
+      headers: this.getRestHeaders(accessToken),
       body: JSON.stringify({
         author,
-        commentary: content,
+        commentary: escapeCommentary(content),
         visibility: "PUBLIC",
         distribution: {
           feedDistribution: "MAIN_FEED",
@@ -445,24 +529,29 @@ export class LinkedInClient implements PublishProvider {
    * Validate that credentials are configured and working
    */
   async validateCredentials(): Promise<boolean> {
-    if (!this.config.accessToken) {
+    let credential: LinkedInCredential;
+    try {
+      credential = await this.token();
+    } catch {
+      // No token to check is a token that cannot publish.
       return false;
     }
 
+    const { accessToken, organizationId } = credential;
     try {
-      if (this.config.organizationId) {
+      if (organizationId) {
         const response = await this.fetch(
-          `${this.apiBaseUrl}/organizations/${this.config.organizationId}`,
+          `${this.apiBaseUrl}/organizations/${organizationId}`,
           {
             headers: {
-              Authorization: `Bearer ${this.config.accessToken}`,
+              Authorization: `Bearer ${accessToken}`,
             },
           },
         );
         return response.ok;
       }
 
-      await this.getUserId();
+      await this.getUserId(accessToken);
       return true;
     } catch {
       // Credentials we cannot check are credentials we cannot use, so
@@ -473,26 +562,25 @@ export class LinkedInClient implements PublishProvider {
 
   /**
    * Get the author URN for posting.
-   * Returns organization URN if organizationId is configured, otherwise personal URN.
+   * Returns the organization's URN when the credential posts as one, otherwise the member's.
    */
-  private async getAuthor(): Promise<string> {
-    if (this.config.organizationId) {
-      return `urn:li:organization:${this.config.organizationId}`;
+  private async getAuthor({
+    accessToken,
+    organizationId,
+  }: LinkedInCredential): Promise<string> {
+    if (organizationId) {
+      return `urn:li:organization:${organizationId}`;
     }
-    return this.getUserId();
+    return this.getUserId(accessToken);
   }
 
   /**
    * Get the current user's LinkedIn ID (URN)
    * Tries /v2/userinfo first (requires openid scope), falls back to /v2/me
    */
-  private async getUserId(): Promise<string> {
-    if (this.cachedUserId) {
-      return this.cachedUserId;
-    }
-
-    if (!this.config.accessToken) {
-      throw new Error("LinkedIn access token not configured");
+  private async getUserId(accessToken: string): Promise<string> {
+    if (this.cachedUser?.token === accessToken) {
+      return this.cachedUser.id;
     }
 
     // Try OpenID Connect userinfo endpoint first (requires openid scope)
@@ -501,7 +589,7 @@ export class LinkedInClient implements PublishProvider {
         "https://api.linkedin.com/v2/userinfo",
         {
           headers: {
-            Authorization: `Bearer ${this.config.accessToken}`,
+            Authorization: `Bearer ${accessToken}`,
           },
         },
       );
@@ -511,8 +599,10 @@ export class LinkedInClient implements PublishProvider {
           await userinfoResponse.json(),
         );
         if (parsedUserInfo.success) {
-          this.cachedUserId = `urn:li:person:${parsedUserInfo.data.sub}`;
-          return this.cachedUserId;
+          return this.remember(
+            accessToken,
+            `urn:li:person:${parsedUserInfo.data.sub}`,
+          );
         }
       }
     } catch {
@@ -522,7 +612,7 @@ export class LinkedInClient implements PublishProvider {
     // Fall back to /v2/me endpoint (works with w_member_social)
     const meResponse = await this.fetch("https://api.linkedin.com/v2/me", {
       headers: {
-        Authorization: `Bearer ${this.config.accessToken}`,
+        Authorization: `Bearer ${accessToken}`,
       },
     });
 
@@ -534,8 +624,12 @@ export class LinkedInClient implements PublishProvider {
     }
 
     const meData = linkedInMeSchema.parse(await meResponse.json());
-    this.cachedUserId = `urn:li:person:${meData.id}`;
-    return this.cachedUserId;
+    return this.remember(accessToken, `urn:li:person:${meData.id}`);
+  }
+
+  private remember(token: string, id: string): string {
+    this.cachedUser = { token, id };
+    return id;
   }
 }
 

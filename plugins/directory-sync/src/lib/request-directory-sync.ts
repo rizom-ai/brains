@@ -1,4 +1,5 @@
-import type { ServicePluginContext, ToolContext } from "@brains/plugins";
+import type { DirectorySyncCore } from "./sync-context";
+import type { ToolContext } from "@brains/sdk/internal/service-runtime";
 import type { BatchResult, IDirectorySync, IGitSync } from "../types";
 import type { DirectorySyncOperationStatusService } from "./directory-sync-operation-status";
 import { getErrorMessage } from "@brains/utils/error";
@@ -22,7 +23,7 @@ export type DirectorySyncRequestResult =
     };
 
 export interface RequestDirectorySyncOptions {
-  context: ServicePluginContext;
+  context: DirectorySyncCore;
   directorySync: IDirectorySync;
   source: string;
   interfaceType?: string | undefined;
@@ -30,19 +31,22 @@ export interface RequestDirectorySyncOptions {
   toolContext?: ToolContext | undefined;
   gitSync?: IGitSync | undefined;
   operationStatus?: DirectorySyncOperationStatusService | undefined;
+  /** Git only: rescan every file, not the changes since the checkpoint. */
+  full?: boolean | undefined;
 }
 
 /** Shared manual sync request path used by tools and the Studio workspace. */
 export async function requestDirectorySync(
   options: RequestDirectorySyncOptions,
 ): Promise<DirectorySyncRequestResult> {
+  const remote = options.gitSync?.hasRemote() ?? false;
   const runId = await options.operationStatus?.startRun(
     "manual",
-    options.gitSync ? "pulling" : "scanning",
+    remote ? "pulling" : "scanning",
   );
 
   try {
-    if (options.gitSync) {
+    if (remote) {
       const jobId = await options.context.jobs.enqueue({
         type: "sync-request",
         data: {
@@ -50,6 +54,8 @@ export async function requestDirectorySync(
           runId,
           interfaceType: options.interfaceType,
           channelId: options.channelId,
+          readers: options.toolContext?.readers,
+          ...(options.full ? { full: true } : {}),
         },
         ...(options.toolContext ? { toolContext: options.toolContext } : {}),
       });
@@ -62,12 +68,16 @@ export async function requestDirectorySync(
       };
     }
 
+    // Local history keeps what the files held before the scan imports them.
+    await options.gitSync?.commit();
+    await options.directorySync.settleMovedFiles();
     const result = await options.directorySync.queueSyncBatch(
       options.context,
       options.source,
       {
         interfaceType: options.interfaceType,
         channelId: options.channelId,
+        readers: options.toolContext?.readers,
       },
     );
 
@@ -96,7 +106,7 @@ export async function requestDirectorySync(
       await options.operationStatus?.failRun(
         runId,
         getErrorMessage(error, "Sync request failed"),
-        options.gitSync ? "git" : "source",
+        remote ? "git" : "source",
       );
     }
     throw error;

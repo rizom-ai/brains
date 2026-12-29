@@ -10,6 +10,8 @@ export interface EntityDisplayMap {
     pluralName?: string | undefined;
     /** A source candidate; false always excludes it from answer citations. */
     citable?: boolean | undefined;
+    /** False: the site publishes no pages for the type. */
+    pages?: boolean | undefined;
   };
 }
 
@@ -28,10 +30,12 @@ export class EntityUrlGenerator {
   /**
    * Check if an entity type has a configured display entry (is linkable).
    * @param entityType The entity type to check
-   * @returns true if the entity type has an explicit display entry
+   * @returns true if the entity type has an explicit display entry that
+   * publishes its pages
    */
   hasRoute(entityType: string): boolean {
-    return this.entityDisplay?.[entityType] !== undefined;
+    const entry = this.entityDisplay?.[entityType];
+    return entry !== undefined && entry.pages !== false;
   }
 
   /**
@@ -67,4 +71,26 @@ export class EntityUrlGenerator {
     const pluralName = pluralize(entityType);
     return `/${pluralName}/${slug}`;
   }
+}
+
+/**
+ * An entry's page on its brain's site: the site's route for its type, by its
+ * slug (else its id), at the site's address. Nothing when the site gives the
+ * type no page or the brain has no site.
+ */
+export function entityPageUrl(
+  entityDisplay: EntityDisplayMap | undefined,
+  siteUrl: string | undefined,
+  entry: { entityType: string; id: string; metadata: Record<string, unknown> },
+): string | undefined {
+  const routes = new EntityUrlGenerator(entityDisplay);
+  if (!siteUrl || !routes.hasRoute(entry.entityType)) return undefined;
+  const slug = entry.metadata["slug"];
+  return new URL(
+    routes.generateUrl(
+      entry.entityType,
+      typeof slug === "string" && slug ? slug : entry.id,
+    ),
+    siteUrl,
+  ).href;
 }

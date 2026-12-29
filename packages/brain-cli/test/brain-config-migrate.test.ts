@@ -132,7 +132,7 @@ const recipeExpectations: Record<
     anchor: "team",
     kind: "team",
     bundles: ["core", "media", "automation", "web", "chat", "site", "team"],
-    add: ["docs"],
+    add: ["docs", "action-board"],
     site: {
       package: "@brains/site-organization",
       theme: "@brains/theme-rizom",
@@ -229,12 +229,12 @@ describe("brain config migration preview", () => {
     });
     expectMigrationSelection("rover", "default", {
       bundles: professionalBundles,
-      add: ["obsidian-vault"],
       remove: [
         "series",
         "portfolio",
         "content-pipeline",
         "social-media",
+        "video",
         "newsletter",
         "stock-photo",
       ],
@@ -243,25 +243,24 @@ describe("brain config migration preview", () => {
     });
     expectMigrationSelection("rover", "full", {
       bundles: professionalBundles,
-      add: ["obsidian-vault"],
       anchor: "person",
       kind: "professional",
     });
     expectMigrationSelection("relay", "core", {
       bundles: ["core", "media", "automation", "web", "chat", "team"],
-      add: ["docs"],
+      add: ["docs", "action-board"],
       anchor: "team",
       kind: "team",
     });
     expectMigrationSelection("relay", "default", {
       bundles: teamBundles,
-      add: ["docs"],
+      add: ["docs", "action-board"],
       anchor: "team",
       kind: "team",
     });
     expectMigrationSelection("relay", "full", {
       bundles: teamBundles,
-      add: ["docs"],
+      add: ["docs", "action-board"],
       anchor: "team",
       kind: "team",
     });
@@ -279,6 +278,7 @@ describe("brain config migration preview", () => {
       "portfolio",
       "content-pipeline",
       "social-media",
+      "video",
       "newsletter",
       "stock-photo",
     ]);
@@ -293,7 +293,7 @@ describe("brain config migration preview", () => {
         model: "rover",
         preset: "core",
         legacyMembers: legacyCoreMembers,
-        added: ["unified-inbox"],
+        added: ["conflict", "refined-note", "unified-inbox"],
         removed: [
           "account",
           "admin",
@@ -329,13 +329,41 @@ describe("brain config migration preview", () => {
           "obsidian-vault",
         ],
         added: [
-          "action-board",
+          "ask-content",
+          // Comments on entries come with Studio.
+          "comment",
+          "conflict",
           "conversation-memory",
           "faq",
+          // Forms in content come with every site.
+          "form",
+          // Pamphlets print with the publishing bundle.
+          "pamphlet",
+          // The budget for model calls made for other people, with the web.
+          "public-spend",
+          // Federation points to what other brains publish.
+          "references",
+          "refined-note",
           "studio",
+          // Language versions of what a site translates.
+          "translation",
           "unified-inbox",
+          // Videos come with the social posts that go out with them.
+          ...(preset === "full" ? ["video"] : []),
+          "webdav",
         ],
-        removed: ["account", "assessment", "cms", "wishlist"],
+        // playbook folded into playbooks, which installs the playbook type;
+        // obsidian-vault folded into the Rizom Brain plugin for Obsidian.
+        // The lexicon registry is the authority's alone, added by rizom.ai.
+        removed: [
+          "account",
+          "assessment",
+          "atproto-registry",
+          "cms",
+          "obsidian-vault",
+          "playbook",
+          "wishlist",
+        ],
       })),
       ...(["core", "default", "full"] as const).map((preset) => ({
         model: "relay" as const,
@@ -345,13 +373,27 @@ describe("brain config migration preview", () => {
           ...(preset === "core" ? [] : legacySiteMembers),
           ...legacyTeamMembers,
         ],
-        added: ["action-board", "faq", "studio", "unified-inbox"],
+        added: [
+          "action-board",
+          "ask-content",
+          "comment",
+          "conflict",
+          "faq",
+          ...(preset === "core" ? [] : ["form"]),
+          "public-spend",
+          "refined-note",
+          "studio",
+          ...(preset === "core" ? [] : ["translation"]),
+          "unified-inbox",
+          "webdav",
+        ],
         removed: [
           "account",
           "assessment",
           "atproto-registry",
           "cms",
           "decks",
+          "playbook",
           "wishlist",
         ],
       })),
@@ -363,19 +405,29 @@ describe("brain config migration preview", () => {
           `brain: ${migrationCase.model}\npreset: ${migrationCase.preset}\n`,
         ).output,
       );
-      const members = resolveBundleSelection({
+      const resolution = resolveBundleSelection({
         catalogIds,
         definitions: canonicalBundles,
         selected: migrated.bundles ?? [],
         ...(migrated.add ? { add: migrated.add } : {}),
         ...(migrated.remove ? { remove: migrated.remove } : {}),
-      }).activeMembers;
+      });
+      // The retired webserver member is the runtime's HTTP host now, which a
+      // selected bundle that hosts HTTP keeps serving.
+      const hostsHttp = canonicalBundles.some(
+        ({ id, http }) =>
+          http === true && resolution.activeBundles.includes(id),
+      );
+      const members = [
+        ...resolution.activeMembers,
+        ...(hostsHttp ? ["webserver"] : []),
+      ];
       const legacyMembers = [...new Set(migrationCase.legacyMembers)];
 
       expect(
         members.filter((member) => !legacyMembers.includes(member)).sort(),
         `${migrationCase.model}/${migrationCase.preset} additions`,
-      ).toEqual(["ask-content", ...migrationCase.added].sort());
+      ).toEqual([...migrationCase.added].sort());
       expect(
         legacyMembers.filter((member) => !members.includes(member)).sort(),
         `${migrationCase.model}/${migrationCase.preset} removals`,
@@ -424,13 +476,14 @@ permissions:
     expect(result.output).toContain("${SETUP_EMAIL_API_KEY}");
     expect(result.output).toContain("${SETUP_EMAIL_FROM}");
     expect(parsed.kind).toBe("professional");
-    expect(parsed.add).toEqual(["docs", "onboarding", "obsidian-vault"]);
+    expect(parsed.add).toEqual(["docs", "onboarding"]);
     expect(parsed.remove).toEqual([
       "dashboard",
       "series",
       "portfolio",
       "content-pipeline",
       "social-media",
+      "video",
       "newsletter",
       "stock-photo",
     ]);
@@ -475,7 +528,7 @@ plugins:
 `);
     const parsed = parseInstanceOverrides(result.output);
 
-    expect(parsed.add).toEqual(["assessment", "docs"]);
+    expect(parsed.add).toEqual(["assessment", "docs", "action-board"]);
     expect(parsed.remove).toEqual(["analytics"]);
     expect(parsed.site).toEqual({
       package: "@custom/team-site",

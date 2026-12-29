@@ -1,10 +1,11 @@
 {
   "name": "@brains/plugins",
   "license": "AGPL-3.0-only",
-  "version": "0.2.0-alpha.568",
+  "version": "0.2.0-alpha.1281",
   "description": "Core plugin system implementation for Brains",
   "dependencies": {
     "@brains/ai-service": "workspace:*",
+    "@brains/atproto-contracts": "workspace:*",
     "@brains/content-formatters": "workspace:*",
     "@brains/content-service": "workspace:*",
     "@brains/contracts": "workspace:*",
@@ -14,21 +15,22 @@
     "@brains/job-queue": "workspace:*",
     "@brains/mcp-service": "workspace:*",
     "@brains/messaging-service": "workspace:*",
+    "@brains/operation-context": "workspace:*",
     "@brains/recurring-checks": "workspace:*",
     "@brains/runtime-state": "workspace:*",
-    "@brains/scheduler": "workspace:*",
     "@brains/site-composition": "workspace:*",
     "@brains/templates": "workspace:*",
-    "@brains/utils": "workspace:*"
+    "@brains/utils": "workspace:*",
+    "xstate": "^5.32.1"
   },
   "devDependencies": {
-    "@brains/eslint-config": "workspace:*",
     "@brains/test-utils": "workspace:*",
     "@brains/typescript-config": "workspace:*",
-    "@types/bun": "^1.4.0",
-    "eslint": "^10.5.0",
+    "@modelcontextprotocol/client": "^2.3.1",
+    "@modelcontextprotocol/server": "^2.3.1",
+    "@types/bun": "^1.5.0",
     "ts-pattern": "^5.0.0",
-    "typescript": "^7.0.2"
+    "typescript": "^7.1.2"
   },
   "exports": {
     ".": "./src/index.ts",
@@ -49,20 +51,19 @@
     "./contracts/web-routes": "./src/types/web-routes.ts",
     "./internal/http-routes": "./src/types/http-routes.ts",
     "./internal/http-route-snapshot": "./src/internal/http-route-snapshot.ts",
-    "./internal/same-origin-path": "./src/internal/same-origin-path.ts",
+    "./internal/http-host": "./src/internal/http-host.ts",
+    "./internal/sealing": "./src/internal/sealing.ts",
+    "./internal/owner-setting": "./src/internal/owner-setting.ts",
     "./contracts/daemons": "./src/manager/daemon-types.ts",
-    "./services/base-entity-datasource": "./src/service/base-entity-datasource.ts",
-    "./public/plugin-api": "./src/public/plugin-api.ts",
-    "./test": "./test.ts"
+    "./test": "./test.ts",
+    "./site-declaration": "./src/site/site-declaration-entry.ts"
   },
   "main": "./src/index.ts",
   "private": true,
   "scripts": {
-    "lint": "eslint . --max-warnings 0",
-    "lint:fix": "eslint . --max-warnings 0 --fix",
     "test": "bun test",
     "test:watch": "bun test --watch",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "bun check --no-script --declaration"
   },
   "types": "./src/index.ts"
 }

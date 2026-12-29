@@ -1,5 +1,8 @@
 import { describe, expect, it } from "bun:test";
-import { docAdapter } from "../src/adapters/doc-adapter";
+import { docsPlugin } from "./docs-plugin";
+
+// The adapter the docs register for their type.
+const docAdapter = docsPlugin().adapter;
 
 describe("DocAdapter", () => {
   it("parses doc markdown into metadata", () => {
@@ -7,7 +10,6 @@ describe("DocAdapter", () => {
 title: Getting Started
 section: Start here
 order: 10
-sourcePath: packages/brain-cli/docs/getting-started.md
 description: First steps
 ---
 
@@ -16,7 +18,6 @@ description: First steps
 Hello.
 `);
 
-    expect(parsed.entityType).toBe("doc");
     expect(parsed.metadata).toEqual({
       title: "Getting Started",
       section: "Start here",
@@ -24,6 +25,8 @@ Hello.
       slug: "getting-started",
       description: "First steps",
     });
+    // A declared type reads back its body.
+    expect(parsed.content?.trim()).toBe("# Getting Started\n\nHello.");
   });
 
   it("uses explicit slug when provided", () => {
@@ -31,13 +34,13 @@ Hello.
 title: brain.yaml Reference
 section: Start here
 order: 20
-sourcePath: packages/brain-cli/docs/brain-yaml-reference.md
 slug: brain-yaml-reference
 ---
 
 # brain.yaml Reference
 `);
 
-    expect(parsed.metadata?.slug).toBe("brain-yaml-reference");
+    expect(parsed.metadata?.["slug"]).toBe("brain-yaml-reference");
+    expect(parsed.metadata?.["authoredSlug"]).toBe(true);
   });
 });

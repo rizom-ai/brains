@@ -144,6 +144,25 @@ describe("EntityService", (): void => {
     ]);
   });
 
+  test("queues no file write for a type kept out of the content repo", async () => {
+    entityRegistry.registerEntityType(
+      "note",
+      noteSchema,
+      new NoteSerializerAdapter(),
+      { contentRepo: false },
+    );
+    const entity = createNote({ id: "database-only", content: "Stays here" });
+
+    await entityService.createEntity({ entity });
+    await entityService.updateEntity({
+      entity: { ...entity, content: "Still here" },
+    });
+    expect(await entityService.listPendingEntityExports()).toEqual([]);
+
+    await entityService.deleteEntity({ entityType: "note", id: entity.id });
+    expect(await entityService.listPendingEntityExports()).toEqual([]);
+  });
+
   test("keeps only the latest revision across update and delete mutations", async () => {
     entityRegistry.registerEntityType(
       "note",
@@ -405,6 +424,83 @@ describe("EntityService", (): void => {
       entityType: "note",
       entityId: entity.id,
     });
+  });
+
+  test("wakes projections after delete commits and before publishing the prior entity", async () => {
+    entityRegistry.registerEntityType(
+      "note",
+      sharedNoteSchema,
+      sharedNoteAdapter,
+    );
+    const entity = createNote({ id: "delete-order", content: "before" });
+    const key = { entityType: "note", id: entity.id };
+    await entityService.createEntity({ entity });
+    const prior = await entityService.getEntity(key);
+    expect(prior).not.toBeNull();
+    const events: unknown[] = [];
+    entityService.setProjectionWakeup(async () => {
+      events.push({
+        stored: await entityService.getEntity(key),
+        dirty: await entityService.getProjectionStore().listPendingInputs(),
+        exports: await entityService.listPendingEntityExports(),
+      });
+    });
+    sendEvent.mockImplementation(async (message: unknown) => {
+      events.push(message);
+      return { success: true };
+    });
+
+    expect(await entityService.deleteEntity(key)).toBe(true);
+    expect(await entityService.deleteEntity(key)).toBe(false);
+    expect(events).toMatchObject([
+      {
+        stored: null,
+        dirty: [{ sourceId: entity.id, operation: "delete" }],
+        exports: [{ entityId: entity.id, operation: "delete" }],
+      },
+      {
+        type: ENTITY_CHANNELS.deleted,
+        payload: { entityId: entity.id, entity: prior },
+      },
+    ]);
+    expect(events).toHaveLength(2);
+  });
+
+  test("a rejected delete rolls back both journals and never wakes or publishes", async () => {
+    entityRegistry.registerEntityType(
+      "note",
+      sharedNoteSchema,
+      sharedNoteAdapter,
+    );
+    const entity = createNote({ id: "delete-rollback", content: "still here" });
+    const key = { entityType: "note", id: entity.id };
+    await entityService.createEntity({ entity });
+    const store = entityService.getProjectionStore();
+    const prior = await entityService.getEntity(key);
+    expect(prior).not.toBeNull();
+    const dirtyBefore = await store.listPendingInputs();
+    const exportsBefore = await entityService.listPendingEntityExports();
+    const wake = mock(async () => {});
+    entityService.setProjectionWakeup(wake);
+    sendEvent.mockClear();
+    const client = createClient({ url: entityDbUrl });
+    try {
+      await client.execute(`CREATE TRIGGER refuse_delete_journal BEFORE INSERT ON projection_dirty_inputs
+        BEGIN SELECT RAISE(ABORT, 'refuse dirty input'); END`);
+    } finally {
+      client.close();
+    }
+    const result = await entityService
+      .deleteEntity(key)
+      .catch((error: unknown) => error);
+    expect(result).toBeInstanceOf(Error);
+    expect(await entityService.getEntity(key)).toEqual(prior);
+    expect(await store.listPendingInputs()).toEqual(dirtyBefore);
+    expect(await entityService.listPendingEntityExports()).toEqual(
+      exportsBefore,
+    );
+    expect(wake).not.toHaveBeenCalled();
+    expect(sendEvent).not.toHaveBeenCalled();
   });
 
   test("journals persisted mutations for scheduler waves", async () => {
@@ -698,7 +794,7 @@ describe("EntityService", (): void => {
     });
 
     const markdown = entityService.serializeEntity(testEntity);
-    expect(markdown).toBe("# Test Note\n\nTest content");
+    expect(markdown).toBe("# Test Note\n\nTest content\n");
   });
 
   test("deserializeEntity converts markdown to entities", () => {
@@ -721,9 +817,7 @@ describe("EntityService", (): void => {
     const markdown = "# Test Note\n\nTest content";
     expect(() =>
       entityService.deserializeEntity(markdown, "unknownType"),
-    ).toThrow(
-      "Entity type registration failed for unknownType: No adapter registered for entity type",
-    );
+    ).toThrow("Unknown entity type unknownType: no adapter registered");
   });
 });
 
@@ -749,7 +843,7 @@ describe("EntityService > initialize", () => {
     });
 
     try {
-      expect(service.initialize()).rejects.toThrow();
+      await expect(service.initialize()).rejects.toThrow();
     } finally {
       service.close();
       await testDb.cleanup();
@@ -779,9 +873,9 @@ describe("EntityService > updateEntity", () => {
       ),
     );
 
-    expect(ctx.entityService.updateEntity({ entity: missing })).rejects.toThrow(
-      "Entity not found: note:missing-entity",
-    );
+    await expect(
+      ctx.entityService.updateEntity({ entity: missing }),
+    ).rejects.toThrow("Entity not found: note:missing-entity");
 
     // Nothing should have been persisted for the phantom row
     const after = await ctx.entityService.getEntity({

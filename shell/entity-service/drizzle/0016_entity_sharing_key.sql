@@ -1,0 +1,1 @@
+ALTER TABLE `entities` ADD `sharing_key` text;

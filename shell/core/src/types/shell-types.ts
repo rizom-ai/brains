@@ -1,5 +1,6 @@
+import type { AtprotoProjectionRegistry } from "@brains/atproto-contracts";
 import type { IAgentService, IAIService } from "@brains/ai-service";
-import type { ContentService } from "@brains/content-service";
+import type { CallerAuthorizer, ContentService } from "@brains/content-service";
 import type { IConversationService } from "@brains/conversation-service";
 import type { DaemonRegistry } from "../daemon-registry";
 import type {
@@ -29,12 +30,14 @@ import type {
 import type {
   AccountSettingsRegistry,
   AttachmentRegistry,
+  AuthRegistry,
   ChannelRegistry,
   InboxFollowUpRegistry,
   InboxRegistry,
   OperationalHealthRegistry,
   PluginManager,
   RuntimeUploadRegistry,
+  StudioWorkspaceRegistry,
 } from "@brains/plugins";
 import type { RecurringCheckService } from "@brains/recurring-checks";
 import type { IRuntimeStateService } from "@brains/runtime-state";
@@ -42,7 +45,10 @@ import type { Logger } from "@brains/utils/logger";
 import type { IJobProgressMonitor } from "@brains/utils/progress";
 import type { ProjectionRuntimeSupervisor } from "../projection-runtime-supervisor";
 import type { OperationContext } from "@brains/operation-context";
-import type { ProjectionRuntimeControls } from "../projection-runtime";
+import type {
+  ActiveProjectionRuntime,
+  ProjectionRuntimeControls,
+} from "../projection-runtime";
 
 /**
  * The recurring-check surface the shell wires.
@@ -71,6 +77,8 @@ export interface ShellServices {
   logger: Logger;
   operationContext: OperationContext;
   projectionRuntimeSupervisor: ProjectionRuntimeSupervisor;
+  projectionRuntime?: ActiveProjectionRuntime;
+  closeStartupContent?: () => Promise<void>;
   disposables: Array<() => void>;
   entityRegistry: IEntityRegistry;
   messageBus: MessageBus;
@@ -85,6 +93,8 @@ export interface ShellServices {
   aiService: IAIService;
   conversationService: IConversationService;
   contentService: ContentService;
+  /** Requester authority for generation and package jobs, built once. */
+  callerAuthorizer: CallerAuthorizer;
   jobQueueService: IJobQueueService;
   jobQueueWorker: IJobQueueWorker;
   batchJobManager: IBatchJobManager;
@@ -100,6 +110,9 @@ export interface ShellServices {
   inboxFollowUpRegistry: InboxFollowUpRegistry;
   operationalHealthRegistry: OperationalHealthRegistry;
   accountSettingsRegistry: AccountSettingsRegistry;
+  studioWorkspaceRegistry: StudioWorkspaceRegistry;
+  authRegistry: AuthRegistry;
+  atprotoProjectionRegistry: AtprotoProjectionRegistry;
   agentService: IAgentService;
   attachmentRegistry: AttachmentRegistry;
   runtimeUploadRegistry: RuntimeUploadRegistry;
@@ -140,4 +153,5 @@ export interface ShellDependencies {
   inboxFollowUpRegistry?: InboxFollowUpRegistry;
   operationalHealthRegistry?: OperationalHealthRegistry;
   accountSettingsRegistry?: AccountSettingsRegistry;
+  studioWorkspaceRegistry?: StudioWorkspaceRegistry;
 }

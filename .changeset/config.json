@@ -1,10 +1,19 @@
 {
   "$schema": "https://unpkg.com/@changesets/config@4.0.1/schema.json",
-  "changelog": ["@changesets/changelog-github", { "repo": "rizom-ai/brains" }],
+  "changelog": [
+    "../scripts/changelog-github.ts",
+    { "repo": "rizom-ai/brains" }
+  ],
   "commit": false,
   "privatePackages": { "version": true, "tag": false },
   "fixed": [
-    ["@brains/*", "!@brains/theme-rizom", "@rizom/brain", "@rizom/ops"]
+    [
+      "@brains/*",
+      "!@brains/theme-rizom",
+      "@rizom/brain",
+      "@rizom/brain-ui",
+      "@rizom/ops"
+    ]
   ],
   "linked": [],
   "access": "public",

@@ -70,7 +70,7 @@
     <header class="header">
       <h1>Brains Strategic Roadmap</h1>
       <p>One brain, composed from capability bundles. Posture—from private personal use to public professional publishing or shared team memory—is configuration, not a separate product.</p>
-      <div class="updated">Last updated: 2026-10-08 · generated from docs/roadmap.md</div>
+      <div class="updated">Last updated: 2026-12-16 · generated from docs/roadmap.md</div>
     </header>
     <div class="legend">
         <span class="legend-item"><span class="legend-dot dot-active"></span>Active</span>
@@ -88,32 +88,24 @@
             <span class="card-name">Books — Friedrich, Karl, Sigmund</span>
             <span class="badge badge-active">Active</span>
           </div>
-          <div class="card-desc">a <code>book</code> plugin whose id paths carry book structure, an importer, and three read-only book brains (Friedrich, Karl, Sigmund) holding the authors' German works from openly licensed sources.</div>
+          <div class="card-desc">a <code>book</code> plugin whose id paths carry book structure, an importer, and three read-only book brains (Friedrich, Karl, Sigmund) holding the authors' works from openly licensed sources; all three are live, and reseeding Friedrich with the Philologica and Homer remains.</div>
           <div class="card-file">books.md</div>
         </div>
         <div class="card status-active">
           <div class="card-head">
-            <span class="card-name">Generation voice precedence and prompt freshness</span>
+            <span class="card-name">LinkedIn Import</span>
             <span class="badge badge-active">Active</span>
           </div>
-          <div class="card-desc">make the style guide govern voice and form over templates, send each template once, and keep materialized prompt copies fresh, correctly keyed, and editable without restart.</div>
-          <div class="card-file">generation-voice-and-prompt-freshness.md</div>
+          <div class="card-desc">an opt-in plugin that imports the owner's LinkedIn profile, skills and history into <code>anchor-profile</code> from Studio, through LinkedIn's DMA portability API (EEA) or an uploaded data export, merging without overwriting what the owner wrote; the profile basics are built, skills, history and the export upload remain.</div>
+          <div class="card-file">linkedin-import.md</div>
         </div>
-        <div class="card status-partial">
+        <div class="card status-active">
           <div class="card-head">
-            <span class="card-name">System analytics tool</span>
-            <span class="badge badge-partial">In progress</span>
+            <span class="card-name">The agent works through a plugin's own reads and actions</span>
+            <span class="badge badge-active">Active</span>
           </div>
-          <div class="card-desc">one extensible typed analytics/reporting surface.</div>
-          <div class="card-file">system-analytics-tool.md</div>
-        </div>
-        <div class="card status-partial">
-          <div class="card-head">
-            <span class="card-name">Agent tool surface consolidation</span>
-            <span class="badge badge-partial">In progress</span>
-          </div>
-          <div class="card-desc">keep agent, protocol, and CLI exposure distinct and finish the measured tool-surface/eval closeout.</div>
-          <div class="card-file">agent-tool-surface-consolidation.md</div>
+          <div class="card-desc">the agent works through each plugin's own reads and actions, as typed tools named for the plugin, instead of reading Studio's pages through <code>workspace_read</code> and <code>workspace_run</code>; the Inbox moves first.</div>
+          <div class="card-file">domain-actions.md</div>
         </div>
         <div class="card status-proposed">
           <div class="card-head">
@@ -122,6 +114,46 @@
           </div>
           <div class="card-desc">provider-neutral, permission-gated, audited web search.</div>
           <div class="card-file">web-search-tool.md</div>
+        </div>
+        <div class="card status-proposed">
+          <div class="card-head">
+            <span class="card-name">Seminar proposals — a visitor proposes a question, the owner holds the seminar</span>
+            <span class="badge badge-proposed">Proposed</span>
+          </div>
+          <div class="card-desc">while public Ask is open, a visitor proposes the question just asked as a seminar with one button; it lands in the owner's Inbox, and only the owner holds it.</div>
+          <div class="card-file">seminar-proposals.md</div>
+        </div>
+        <div class="card status-proposed">
+          <div class="card-head">
+            <span class="card-name">Video in LinkedIn posts</span>
+            <span class="badge badge-proposed">Proposed</span>
+          </div>
+          <div class="card-desc">a social post carries a short MP4 video, held in the brain as a <code>video</code> entity, and the brain publishes it to LinkedIn with the post.</div>
+          <div class="card-file">linkedin-video.md</div>
+        </div>
+        <div class="card status-proposed">
+          <div class="card-head">
+            <span class="card-name">LinkedIn publishing connection</span>
+            <span class="badge badge-proposed">Proposed</span>
+          </div>
+          <div class="card-desc">the Anchor connects LinkedIn for publishing from Studio instead of a 60-day token in Bitwarden; the brain uses the stored token without a restart, warns before it expires, and renews in one click.</div>
+          <div class="card-file">linkedin-publishing-connection.md</div>
+        </div>
+        <div class="card status-proposed">
+          <div class="card-head">
+            <span class="card-name">Discussions</span>
+            <span class="badge badge-proposed">Proposed</span>
+          </div>
+          <div class="card-desc">the brain notices when its work is discussed elsewhere and lists the thread in the Inbox; the <code>discussions</code> and <code>hacker-news</code> plugins are built, Reddit, LinkedIn comments and reply drafts are not started.</div>
+          <div class="card-file">discussions.md</div>
+        </div>
+        <div class="card status-parked">
+          <div class="card-head">
+            <span class="card-name">Using external MCP tools from Brain chat</span>
+            <span class="badge badge-parked">Parked</span>
+          </div>
+          <div class="card-desc">parked proposal for a Brain’s agent to call selected tools on an external MCP server, starting with one approved read.</div>
+          <div class="card-file">outbound-mcp-tools.md</div>
         </div>
         </div>
       </details>
@@ -133,7 +165,7 @@
             <span class="card-name">Team-Posture Capabilities</span>
             <span class="badge badge-parked">Parked</span>
           </div>
-          <div class="card-desc">parked, demand-gated team-native capabilities such as meeting notes, decision records, team Q&amp;A, and digest.</div>
+          <div class="card-desc">parked, demand-gated team-native capabilities such as meeting notes, shared drafts and a weekly team digest.</div>
           <div class="card-file">team-posture-capabilities.md</div>
         </div>
         </div>
@@ -141,50 +173,35 @@
       <details class="group" open>
         <summary class="group-title"><span class="group-num">§3</span>Trust and identity</summary>
         <div class="cards">
-        <div class="card status-active">
-          <div class="card-head">
-            <span class="card-name">Onboarding emails and the AI tools page</span>
-            <span class="badge badge-active">Active</span>
-          </div>
-          <div class="card-desc">an Account → AI tools tab with the MCP address and per-client steps, and shorter onboarding emails that greet the person, say what the brain is for, and link there.</div>
-          <div class="card-file">onboarding-ai-tools.md</div>
-        </div>
-        <div class="card status-partial">
-          <div class="card-head">
-            <span class="card-name">Connected channels (extensible channel identity)</span>
-            <span class="badge badge-partial">In progress</span>
-          </div>
-          <div class="card-desc">make Slack's attached identities govern its messages, proving extensibility end to end.</div>
-          <div class="card-file">connected-channels.md</div>
-        </div>
-        <div class="card status-proposed">
-          <div class="card-head">
-            <span class="card-name">Identity &amp; trust architecture</span>
-            <span class="badge badge-proposed">Proposed</span>
-          </div>
-          <div class="card-desc">the shared subject, channel, provenance, and trust model.</div>
-          <div class="card-file">identity-and-trust.md</div>
-        </div>
-        <div class="card status-proposed">
-          <div class="card-head">
-            <span class="card-name">Operator runtime database</span>
-            <span class="badge badge-proposed">Proposed</span>
-          </div>
-          <div class="card-desc">the broader private durable operator/security tier beyond shipped auth state.</div>
-          <div class="card-file">operator-runtime-db.md</div>
-        </div>
+
         </div>
       </details>
       <details class="group" open>
         <summary class="group-title"><span class="group-num">§4</span>Hosting and operations</summary>
         <div class="cards">
+        <div class="card status-active">
+          <div class="card-head">
+            <span class="card-name">Hardening for public traffic</span>
+            <span class="badge badge-active">Active</span>
+          </div>
+          <div class="card-desc">what a brain open to the public needs by default: the visitor's real address behind the proxy, admission limits without a 1,000 ceiling, edge caching the brain owns, a one-command fleet bump, browser code as tested modules, a capacity report, and change notices that name entries.</div>
+          <div class="card-file">public-brain-hardening.md</div>
+        </div>
         <div class="card status-partial">
           <div class="card-head">
-            <span class="card-name">Discord opt-in plan for rover-pilot ops</span>
+            <span class="card-name">Back up and recover a whole brain</span>
             <span class="badge badge-partial">In progress</span>
           </div>
-          <div class="card-desc">make Discord an explicit pilot choice rather than a default.</div>
-          <div class="card-file">discord-opt-in-plan.md</div>
+          <div class="card-desc">restore a whole brain on a new server from one verified, encrypted off-server backup, without relying on Git or the original disk.</div>
+          <div class="card-file">brain-backup-and-recovery.md</div>
+        </div>
+        <div class="card status-partial">
+          <div class="card-head">
+            <span class="card-name">Git sync credentials: optional remotes and GitHub App installs</span>
+            <span class="badge badge-partial">In progress</span>
+          </div>
+          <div class="card-desc">a brain without a content repo needs no Git token and keeps local history. Replacing fleet-wide credentials with repository-scoped GitHub App tokens overlaps the Artifacts move.</div>
+          <div class="card-file">git-sync-credentials.md</div>
         </div>
         <div class="card status-proposed">
           <div class="card-head">
@@ -212,48 +229,72 @@
         </div>
         <div class="card status-proposed">
           <div class="card-head">
-            <span class="card-name">Git sync credentials: optional remotes and GitHub App installs</span>
+            <span class="card-name">Manage the brain’s Git remote in Studio</span>
             <span class="badge badge-proposed">Proposed</span>
           </div>
-          <div class="card-desc">revalidate optional remote configuration and replace fleet-wide static Git credentials with short-lived, repository-scoped GitHub App tokens.</div>
-          <div class="card-file">git-sync-credentials.md</div>
+          <div class="card-desc">keep local history and manage Git in Studio without restarting. Only a personal Anchor can choose without an operator-approved list. A fixed YAML remote is read-only in Studio.</div>
+          <div class="card-file">studio-git-remotes.md</div>
+        </div>
+        <div class="card status-done">
+          <div class="card-head">
+            <span class="card-name">Deploys verify the server they talk to</span>
+            <span class="badge badge-done">Done</span>
+          </div>
+          <div class="card-desc">verify each server before unattended deployments, separate provisioning from releases, and limit credentials to one brain.</div>
+          <div class="card-file">deploy-host-identity.md</div>
         </div>
         </div>
       </details>
       <details class="group" open>
         <summary class="group-title"><span class="group-num">§5</span>Interfaces</summary>
         <div class="cards">
-        <div class="card status-partial">
+        <div class="card status-active">
           <div class="card-head">
-            <span class="card-name">Public Ask — guest chat on a Brain's public pages</span>
-            <span class="badge badge-partial">In progress</span>
+            <span class="card-name">Places and Rights for Groups</span>
+            <span class="badge badge-active">Active</span>
           </div>
-          <div class="card-desc">the whole Ask surface: record and display guest usage before any deployment opens production guest access, then take each site through its own content, door and enablement decisions.</div>
-          <div class="card-file">public-ask.md</div>
+          <div class="card-desc">one brain for an organization whose circles see different things: a group works in its own room, rights are set per group and kind of record, and nothing leaves a room unless someone moves it.</div>
+          <div class="card-file">group-places.md</div>
         </div>
         <div class="card status-partial">
           <div class="card-head">
-            <span class="card-name">Studio UX follow-through</span>
+            <span class="card-name">A site's words live in the brain</span>
             <span class="badge badge-partial">In progress</span>
           </div>
-          <div class="card-desc">the remaining release-candidate and manual accessibility acceptance, and the draft-recovery decision.</div>
-          <div class="card-file">studio-ux-improvements.md</div>
-        </div>
-        <div class="card status-partial">
-          <div class="card-head">
-            <span class="card-name">Studio Grouping Definitions</span>
-            <span class="badge badge-partial">In progress</span>
-          </div>
-          <div class="card-desc">document-owned groupings with convention-first type exclusions, shipped and deployed to smoke; live smoke acceptance remains.</div>
-          <div class="card-file">studio-grouping-definitions.md</div>
+          <div class="card-desc">a site's words live in the brain: the default text is written once, then the brain's is the only one a build reads; every page and menu of The Fourth, rizom.ai and rizom.work is done and the option is gone; only The Fourth's <code>{email}</code> remains.</div>
+          <div class="card-file">site-copy-in-the-brain.md</div>
         </div>
         <div class="card status-proposed">
           <div class="card-head">
-            <span class="card-name">Installable operator-console PWA</span>
+            <span class="card-name">Reply drafts saved to the mailbox</span>
             <span class="badge badge-proposed">Proposed</span>
           </div>
-          <div class="card-desc">optional network-first installable shell without an offline-authoring claim.</div>
-          <div class="card-file">operator-console-pwa.md</div>
+          <div class="card-desc">a reply the brain writes on request is saved into the mailbox's Drafts folder and sent from the mail program; the brain never sends a reply, and the dormant send backend is removed.</div>
+          <div class="card-file">email-reply-drafts.md</div>
+        </div>
+        <div class="card status-proposed">
+          <div class="card-head">
+            <span class="card-name">WhatsApp Interface</span>
+            <span class="badge badge-proposed">Proposed</span>
+          </div>
+          <div class="card-desc">WhatsApp direct messages and groups through our own Baileys adapter in <code>@brains/chat</code>: unofficial, on a dedicated number.</div>
+          <div class="card-file">whatsapp-interface.md</div>
+        </div>
+        <div class="card status-proposed">
+          <div class="card-head">
+            <span class="card-name">Translations as language versions of an entry</span>
+            <span class="badge badge-proposed">Proposed</span>
+          </div>
+          <div class="card-desc">translation as one platform capability: a type marks its translatable fields, a translation is a language version file next to its entry, one merge for every type; replaces the translation blocks of forms and site-info, both live; site copy keeps its own entry per language.</div>
+          <div class="card-file">translations.md</div>
+        </div>
+        <div class="card status-proposed">
+          <div class="card-head">
+            <span class="card-name">A form's tables come in from files</span>
+            <span class="badge badge-proposed">Proposed</span>
+          </div>
+          <div class="card-desc">a form's tables come in from files: Studio hands out a table as CSV and reads it back, or the brain reads the owner's own file and proposes the changes; every change is reviewed beside the current value before it is applied. Phases 1 and 2 built.</div>
+          <div class="card-file">form-from-files.md</div>
         </div>
         <div class="card status-parked">
           <div class="card-head">
@@ -268,7 +309,7 @@
             <span class="card-name">Chat interface structured forms and modals</span>
             <span class="badge badge-parked">Parked</span>
           </div>
-          <div class="card-desc">parked transport-neutral structured forms.</div>
+          <div class="card-desc">parked transport-neutral structured forms in chat, separate from the shipped site forms engine.</div>
           <div class="card-file">chat-interface-forms-modals.md</div>
         </div>
         <div class="card status-parked">
@@ -278,6 +319,14 @@
           </div>
           <div class="card-desc">parked transport-neutral response feedback pending a real sink.</div>
           <div class="card-file">message-feedback.md</div>
+        </div>
+        <div class="card status-done">
+          <div class="card-head">
+            <span class="card-name">Comments on an entry</span>
+            <span class="badge badge-done">Done</span>
+          </div>
+          <div class="card-desc">people who can read an entry comment on a passage of it, answer in the thread and resolve it, in Studio, Obsidian and Neovim; a thread is an entity of its own and stays with its passage while the entry is edited.</div>
+          <div class="card-file">entry-comments.md</div>
         </div>
         </div>
       </details>
@@ -289,24 +338,24 @@
             <span class="card-name">Public authoring API compatibility for <code>v0.2.0</code></span>
             <span class="badge badge-active">Active</span>
           </div>
-          <div class="card-desc">**P0 release gate**, including integration of the completed declarative-boundary/DX branch, final-alpha evidence, release authorization, stable publication, and baseline freezing.</div>
+          <div class="card-desc">the stable release: deployment certification, the soak, release authorization, stable publication and baseline freezing.</div>
           <div class="card-file">public-authoring-api-0.2.md</div>
         </div>
         <div class="card status-active">
           <div class="card-head">
-            <span class="card-name">Opportunity Priority Engine</span>
+            <span class="card-name">Opportunity pipeline</span>
             <span class="badge badge-active">Active</span>
           </div>
-          <div class="card-desc">in-flight opportunity capture, ranking, focus, and state suggestions.</div>
-          <div class="card-file">bd-priority-engine.md</div>
+          <div class="card-desc">one record per opportunity with status, deadline, and decision date; the pipeline as views instead of hand-maintained notes. The entity is built (A58); the board brain runs it first.</div>
+          <div class="card-file">opportunity-pipeline.md</div>
         </div>
         <div class="card status-partial">
           <div class="card-head">
-            <span class="card-name">Durable Binary Asset Storage Plan</span>
+            <span class="card-name">Lead management — email intake into the opportunity pipeline</span>
             <span class="badge badge-partial">In progress</span>
           </div>
-          <div class="card-desc">**P0 release gate**: move image and PDF bytes into same-database content-addressed storage as staged chunk rows published atomically with their entity, cut <code>yeehaa.io</code> over, soak, and remove the legacy bridge before stable <code>0.2.0</code>.</div>
-          <div class="card-file">durable-binary-assets.md</div>
+          <div class="card-desc">email intake into the opportunity pipeline, gated on the opportunity entity.</div>
+          <div class="card-file">lead-management.md</div>
         </div>
         <div class="card status-proposed">
           <div class="card-head">
@@ -323,22 +372,6 @@
           </div>
           <div class="card-desc">proposed asset-catalogue federation, gated on a real external catalogue endpoint.</div>
           <div class="card-file">trustflow-federation-integration.md</div>
-        </div>
-        <div class="card status-proposed">
-          <div class="card-head">
-            <span class="card-name">Cross-brain entity sharing</span>
-            <span class="badge badge-proposed">Proposed</span>
-          </div>
-          <div class="card-desc">proposed one-directional entity sharing between brains: visibility picks the transport, A2A carries <code>shared</code>, ATProto signals <code>public</code>.</div>
-          <div class="card-file">cross-brain-entity-sharing.md</div>
-        </div>
-        <div class="card status-proposed">
-          <div class="card-head">
-            <span class="card-name">Lead management — inbound qualification on the opportunity lifecycle</span>
-            <span class="badge badge-proposed">Proposed</span>
-          </div>
-          <div class="card-desc">inbound qualification over the shared opportunity lifecycle, gated on the opportunity package.</div>
-          <div class="card-file">lead-management.md</div>
         </div>
         <div class="card status-done">
           <div class="card-head">
@@ -361,14 +394,6 @@
           <div class="card-desc">continue security, matching, advertising, and cleanup beyond the shipped normalized registry.</div>
           <div class="card-file">http-route-registry-hardening.md</div>
         </div>
-        <div class="card status-partial">
-          <div class="card-head">
-            <span class="card-name">Directory-sync DB→git auto-export silent permanent stall</span>
-            <span class="badge badge-partial">In progress</span>
-          </div>
-          <div class="card-desc">retain fresh incident attribution/recovery work after the shipped semantic Git broker and health checks.</div>
-          <div class="card-file">directory-sync-export-stall.md</div>
-        </div>
         <div class="card status-proposed">
           <div class="card-head">
             <span class="card-name">Parallel Multi-Model Eval</span>
@@ -382,16 +407,8 @@
             <span class="card-name">Salvage the Turso branch onto libSQL</span>
             <span class="badge badge-proposed">Proposed</span>
           </div>
-          <div class="card-desc">carry the engine-independent parts of the frozen Turso branch onto libSQL; <code>0.3</code> stays on libSQL.</div>
+          <div class="card-desc">carry the engine-independent parts of the frozen Turso branch onto libSQL; the first three phases are built, and <code>0.3</code> stays on libSQL.</div>
           <div class="card-file">turso-salvage.md</div>
-        </div>
-        <div class="card status-proposed">
-          <div class="card-head">
-            <span class="card-name">Local Model Runtime</span>
-            <span class="badge badge-proposed">Proposed</span>
-          </div>
-          <div class="card-desc">per-brain model selection for embeddings, text and images, with a local runtime sidecar; EmbeddingGemma 2 embeddings first.</div>
-          <div class="card-file">local-model-runtime.md</div>
         </div>
         <div class="card status-parked">
           <div class="card-head">

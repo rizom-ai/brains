@@ -11,7 +11,6 @@ import {
   extractVisibilityFromMarkdown,
   hasVisibilityFrontmatter,
   type FrontmatterConfig,
-  markdownBody,
 } from "../src/frontmatter";
 import type { BaseEntity } from "../src/types";
 
@@ -408,7 +407,7 @@ describe("entityTitle", () => {
       metadata: { title: "Aus den Metadaten" },
     });
 
-    expect(entityTitle(entity)).toBe("Aus den Metadaten");
+    expect(entityTitle(entity, "document")).toBe("Aus den Metadaten");
   });
 
   it("falls back to the title in its frontmatter", () => {
@@ -417,31 +416,31 @@ describe("entityTitle", () => {
       metadata: {},
     });
 
-    expect(entityTitle(entity)).toBe("Mitleid");
+    expect(entityTitle(entity, "document")).toBe("Mitleid");
   });
 
   it("has no title where neither names one", () => {
     const entity = createTestEntity("note", { content: "Text.", metadata: {} });
 
-    expect(entityTitle(entity)).toBeNull();
-  });
-});
-
-describe("markdownBody", () => {
-  it("drops the frontmatter block and keeps the text", () => {
-    expect(markdownBody("---\ntitle: A\n---\nThe text.\n")).toBe("The text.");
-    expect(markdownBody("---\r\ntitle: A\r\n---\r\nThe text.")).toBe(
-      "The text.",
-    );
+    expect(entityTitle(entity, "document")).toBeNull();
   });
 
-  it("returns a document without frontmatter as it is", () => {
-    expect(markdownBody("Just text.")).toBe("Just text.");
-  });
+  // A body states no header: its fields are its metadata, whatever it opens with.
+  it.each([
+    ["a block of key: value lines", "---\nkey: value\n---\nAfter the block."],
+    [
+      "a block naming a title and a status",
+      "---\ntitle: Smuggled\nstatus: published\n---\nAfter the block.",
+    ],
+    [
+      "a horizontal rule and a later rule",
+      "---\n\nPart one.\n\n---\n\nPart two.",
+    ],
+    ["a ---js line", "---js\nconsole.log(1)\n---\nAfter."],
+    ["an empty block", "---\n---\nAfter the empty block."],
+  ])("reads no title from a body that opens with %s", (_case, body) => {
+    const entity = createTestEntity("note", { content: body, metadata: {} });
 
-  it("leaves an unclosed block in place rather than guessing", () => {
-    expect(markdownBody("---\ntitle: A\nThe text.")).toBe(
-      "---\ntitle: A\nThe text.",
-    );
+    expect(entityTitle(entity, "body")).toBeNull();
   });
 });

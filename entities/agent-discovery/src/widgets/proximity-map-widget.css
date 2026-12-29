@@ -57,9 +57,18 @@
     transparent 99%
   );
 }
-.proximity-field > svg {
+.proximity-pan {
   position: relative;
   z-index: 1;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: none;
+}
+/* Drawn inside the field, whose clip would cut a ring drawn outside. */
+.proximity-pan:focus-visible {
+  outline: 2px solid var(--console-accent);
+  outline-offset: -2px;
+}
+.proximity-pan > svg {
   display: block;
   width: 100%;
   height: auto;
@@ -104,7 +113,7 @@
   margin-top: 12px;
   color: var(--console-text-muted);
   font-family: var(--console-mono);
-  font-size: 9px;
+  font-size: 11px;
   letter-spacing: 0.22em;
   text-transform: uppercase;
 }
@@ -122,20 +131,29 @@
   display: flex;
   flex-wrap: wrap;
   gap: 7px 18px;
-  color: var(--console-text-muted);
+  /* Dim, not muted: each mark's glow spreads behind its label. */
+  color: var(--console-text-dim);
   font-family: var(--console-mono);
-  font-size: 8.5px;
+  font-size: 11px;
   letter-spacing: 0.09em;
   text-transform: uppercase;
 }
-.proximity-legend span::first-letter {
-  color: var(--console-accent);
+.proximity-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.proximity-legend svg {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  overflow: visible;
 }
 .proximity-pending-note {
   max-width: 28ch;
   margin: 0;
   color: var(--console-text-muted);
-  font-size: 10.5px;
+  font-size: 11px;
   font-style: italic;
   text-align: right;
 }
@@ -144,14 +162,32 @@
   font-style: normal;
   font-weight: 500;
 }
+/* Every label is drawn over a halo of the soil, so it reads at its own
+   color wherever it falls: on a glow, a mist, a ring or a thread. */
+.proximity-node-label,
+.proximity-center-label,
+.proximity-strata-label,
+.proximity-cluster-label {
+  stroke: var(--console-bg-deep);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+  paint-order: stroke;
+}
 .proximity-node-label {
-  fill: var(--console-text-muted);
+  fill: var(--console-text-dim);
   font-family: var(--console-mono);
   font-size: 9px;
   letter-spacing: 0.07em;
 }
+/* A second-order sighting is hearsay: its name is set a step quieter than a
+   met agent's, still at full contrast, and its mark is the half-light. */
+.proximity-sighting .proximity-node-label {
+  fill: var(--console-text-muted);
+}
+/* An archived agent's mark fades; its label keeps full contrast and is set
+   in italic so it still reads as archived. */
 .proximity-agent[data-proximity-status="archived"] .proximity-node-label {
-  opacity: 0.22;
+  font-style: italic;
 }
 .proximity-agent[data-proximity-status="archived"] > path {
   opacity: 0.16;
@@ -171,10 +207,8 @@
   letter-spacing: 0.08em;
 }
 .proximity-cluster-label {
-  fill: var(--console-secondary);
-  stroke: var(--console-bg-deep);
+  fill: var(--console-secondary-text);
   stroke-width: 4px;
-  paint-order: stroke;
   font-family: var(--console-mono);
   font-size: 9px;
   font-weight: 600;
@@ -210,7 +244,7 @@
   box-shadow: 0 18px 40px -18px rgba(0, 0, 0, 0.72);
   color: var(--console-text-dim);
   font-family: var(--console-mono);
-  font-size: 9.5px;
+  font-size: 11px;
   line-height: 1.55;
   letter-spacing: 0.04em;
   pointer-events: none;
@@ -234,21 +268,20 @@
   border: 1px solid var(--console-rule-strong);
   border-radius: 100px;
   color: var(--console-text-dim);
-  font-size: 9px;
+  font-size: 11px;
   letter-spacing: 0.08em;
   text-transform: lowercase;
 }
 /* Past the label budget the field switches to dense mode: labels and their
-   leader lines surface only for the hovered or focused agent. */
+   leader lines surface only for the hovered agent (the list of agents names
+   every one). */
 .proximity-field--dense .proximity-node-label,
 .proximity-field--dense .proximity-label-leader {
   opacity: 0;
   transition: opacity 160ms ease;
 }
 .proximity-field--dense .proximity-agent:hover .proximity-node-label,
-.proximity-field--dense .proximity-agent:focus .proximity-node-label,
-.proximity-field--dense .proximity-agent:hover .proximity-label-leader,
-.proximity-field--dense .proximity-agent:focus .proximity-label-leader {
+.proximity-field--dense .proximity-agent:hover .proximity-label-leader {
   opacity: 1;
 }
 .proximity-empty {
@@ -306,13 +339,33 @@
     filter: none;
   }
 }
+/* A narrow card draws the map at the dashboard maps' phone scale and pans,
+   opening on its centre; the dashboard sizes its labels to the 11px floor.
+   The legend takes the full foot, so it wraps as little as it can. */
 @container operator-panel (max-width: 700px) {
-  .proximity-field > svg {
-    width: 126%;
-    transform: translateX(-13%);
+  .proximity-pan {
+    overflow-x: auto;
+    overflow-y: hidden;
+    scroll-snap-type: x mandatory;
+  }
+  .proximity-pan > svg {
+    width: 200%;
+    max-width: none;
+    scroll-snap-align: center;
+  }
+  .proximity-node-label,
+  .proximity-center-label,
+  .proximity-cluster-label {
+    font-size: 12px;
+  }
+  .proximity-strata-label {
+    font-size: 11px;
+  }
+  .proximity-hud-foot {
+    flex-wrap: wrap;
   }
   .proximity-legend {
-    max-width: 70%;
+    gap: 7px 14px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

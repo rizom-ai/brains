@@ -3,8 +3,15 @@ import {
   DEPLOY_SCRIPT_TEMPLATES,
   TEMPLATE_OWNED,
   compareDeployScripts,
+  findUnrecordedVersions,
+  recordVersions,
+  renderGeneratedFiles,
   type DeployScriptSource,
 } from "./sync-deploy-scripts";
+import {
+  generatedFileHistory,
+  hashGeneratedFile,
+} from "../shared/deploy-support/src/generated-files";
 
 function source(
   canonical: Record<string, string>,
@@ -104,6 +111,39 @@ describe("compareDeployScripts", () => {
     );
 
     expect(result.stale.map((entry) => entry.template)).toEqual(["template-b"]);
+  });
+});
+
+describe("the history of generated files", () => {
+  const recorded = { "config/deploy.yml": [hashGeneratedFile("one")] };
+
+  it("finds a changed version, and a file it has never listed", () => {
+    const files = [
+      { path: "config/deploy.yml", content: "two" },
+      { path: "deploy/scripts/new.ts", content: "new" },
+      { path: "config/deploy.yml", content: "one" },
+    ];
+
+    const unrecorded = findUnrecordedVersions(recorded, files);
+
+    expect(unrecorded).toEqual(files.slice(0, 2));
+    expect(recordVersions(recorded, unrecorded)).toEqual({
+      "config/deploy.yml": [hashGeneratedFile("one"), hashGeneratedFile("two")],
+      "deploy/scripts/new.ts": [hashGeneratedFile("new")],
+    });
+  });
+
+  it("records every version this repository generates", async () => {
+    const files = await renderGeneratedFiles();
+
+    expect(
+      findUnrecordedVersions(generatedFileHistory, files).map(
+        ({ path }) => path,
+      ),
+    ).toEqual([]);
+    expect(files.map(({ path }) => path)).toEqual(
+      expect.arrayContaining(Object.keys(generatedFileHistory)),
+    );
   });
 });
 

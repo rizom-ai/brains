@@ -1,4 +1,5 @@
 import { toolSuccessSchema } from "@brains/mcp-service";
+import { isPeerMessageTool } from "@brains/contracts/chat";
 import { z } from "@brains/utils/zod";
 import type {
   PendingConfirmation,
@@ -7,31 +8,29 @@ import type {
 } from "./agent-types";
 import {
   buildAttachmentCardFromToolData,
-  buildEntityMemoryRefs,
-  type EntityMemoryRef,
+  toolResultFrom,
 } from "./agent-results";
-
-const recordSchema = z.record(z.string(), z.unknown());
-type ParsedRecord = z.output<typeof recordSchema>;
+import {
+  buildEntityMemoryRefs,
+  savedItems,
+  type EntityMemoryRef,
+} from "./entity-memory-refs";
+import { withAnswerSources } from "./answer-sources";
+import { asRecord, readString } from "@brains/utils/record-fields";
 
 const failedToolOutputSchema = z.looseObject({
   success: z.literal(false),
 });
 
-function parseRecord(value: unknown): ParsedRecord | undefined {
-  const parsed = recordSchema.safeParse(value);
-  return parsed.success ? parsed.data : undefined;
-}
-
-function getStringField(value: unknown, field: string): string | undefined {
-  const record = parseRecord(value);
-  const fieldValue = record?.[field];
-  return typeof fieldValue === "string" ? fieldValue : undefined;
-}
-
-function isFailedToolOutput(value: unknown): boolean {
-  return failedToolOutputSchema.safeParse(value).success;
-}
+/** A batch can run successfully without applying its only change. */
+const unappliedActionSchema = z.object({
+  done: z.literal(0),
+  skipped: z.number(),
+  failed: z.number(),
+  results: z.tuple([
+    z.object({ status: z.enum(["skipped", "failed"]), message: z.string() }),
+  ]),
+});
 
 function statementFromConfirmationSummary(summary: string): string {
   return summary.trim().replace(/[?？]+$/u, "");
@@ -40,13 +39,14 @@ function statementFromConfirmationSummary(summary: string): string {
 const INTERNAL_CONFIRMATION_FIELDS = new Set([
   "confirmed",
   "confirmationToken",
+  "keptHereFor",
   "contentHash",
 ]);
 
-function toApprovalCardInput(
+export function toApprovalCardInput(
   args: unknown,
 ): Record<string, unknown> | undefined {
-  const parsedArgs = parseRecord(args);
+  const parsedArgs = asRecord(args);
   if (!parsedArgs) return undefined;
   return Object.fromEntries(
     Object.entries(parsedArgs).filter(
@@ -71,26 +71,47 @@ export function buildConfirmedActionResult(
   pendingConfirmation: PendingConfirmation,
   result: unknown,
 ): ConfirmedActionResult {
-  const failed = isFailedToolOutput(result);
+  const successResult = toolSuccessSchema.safeParse(result);
+  const unapplied = unappliedActionSchema.safeParse(successResult.data?.data);
+  const failed =
+    unapplied.success || failedToolOutputSchema.safeParse(result).success;
   const prefix = failed ? "Failed" : "Completed";
-  const errorMessage = failed
-    ? (getStringField(result, "error") ?? getStringField(result, "message"))
-    : undefined;
+  const errorMessage = unapplied.success
+    ? unapplied.data.results[0].message
+    : failed
+      ? (readString(result, "error") ?? readString(result, "message"))
+      : undefined;
   const actionLabel = statementFromConfirmationSummary(
     failed
       ? pendingConfirmation.summary
       : (pendingConfirmation.completionSummary ?? pendingConfirmation.summary),
   );
-  const resultText = errorMessage
-    ? `${prefix}: ${actionLabel}\n\n${errorMessage}`
-    : `${prefix}: ${actionLabel}`;
-  const pendingArgs = parseRecord(pendingConfirmation.args);
-  const toolResult: ToolResultData = {
-    toolName: pendingConfirmation.toolName,
-    data: result,
-    ...(pendingArgs ? { args: pendingArgs } : {}),
-  };
+  // What the action verified, such as what storage now holds after a write.
+  const detail = errorMessage ?? successResult.data?.completionDetail;
+  const peer = isPeerMessageTool(pendingConfirmation.toolName);
+  const resultText = peer
+    ? failed
+      ? (errorMessage ?? "No reply received.")
+      : `${actionLabel}\n\n${detail ?? ""}`
+    : detail
+      ? `${prefix}: ${actionLabel}\n\n${detail}`
+      : `${prefix}: ${actionLabel}`;
   const approvalInput = toApprovalCardInput(pendingConfirmation.args);
+  const pendingArgs = peer ? approvalInput : asRecord(pendingConfirmation.args);
+  // Recorded the way any turn records a tool's result, so a confirmed write
+  // reads like one the agent made without asking.
+  const outcome = toolResultFrom({
+    toolResult: {
+      toolCallId: pendingConfirmation.toolCallId ?? pendingConfirmation.id,
+      toolName: pendingConfirmation.toolName,
+      output: result,
+    },
+    args: pendingArgs,
+    links: undefined,
+  });
+  const toolResult = outcome?.result ?? {
+    toolName: pendingConfirmation.toolName,
+  };
   const approvalCard: StructuredChatCard = {
     kind: "tool-approval",
     id: pendingConfirmation.id,
@@ -100,31 +121,38 @@ export function buildConfirmedActionResult(
     toolName: pendingConfirmation.toolName,
     ...(approvalInput ? { input: approvalInput } : {}),
     summary: pendingConfirmation.summary,
+    ...(peer &&
+      pendingConfirmation.preview !== undefined && {
+        preview: pendingConfirmation.preview,
+      }),
     ...(pendingConfirmation.completionSummary !== undefined
       ? { completionSummary: pendingConfirmation.completionSummary }
       : {}),
     state: failed ? "output-error" : "output-available",
     output: result,
-    ...(failed
-      ? { error: getStringField(result, "error") ?? "Action failed" }
-      : {}),
+    ...(failed ? { error: errorMessage ?? "Action failed" } : {}),
   };
-  const successResult = toolSuccessSchema.safeParse(result);
-  const attachmentCard = successResult.success
-    ? buildAttachmentCardFromToolData(successResult.data.data)
-    : undefined;
-  const cards: StructuredChatCard[] = [
-    approvalCard,
-    ...(attachmentCard ? [attachmentCard] : []),
-  ];
+  // A save of several files shows each saved file's attachment.
+  const attachmentCards = successResult.success
+    ? [successResult.data.data, ...savedItems(successResult.data.data)].flatMap(
+        (data) => buildAttachmentCardFromToolData(data) ?? [],
+      )
+    : [];
+  const cards: StructuredChatCard[] = [approvalCard, ...attachmentCards];
   const entityMemoryRefs = successResult.success
-    ? buildEntityMemoryRefs([
-        {
-          ...toolResult,
-          data: successResult.data.data,
-        },
-      ])
+    ? buildEntityMemoryRefs([toolResult])
     : [];
 
-  return { resultText, toolResult, cards, entityMemoryRefs };
+  return {
+    resultText,
+    toolResult,
+    cards:
+      peer && !failed && outcome
+        ? withAnswerSources(
+            cards,
+            outcome.sources.map(({ citation }) => citation),
+          )
+        : cards,
+    entityMemoryRefs,
+  };
 }

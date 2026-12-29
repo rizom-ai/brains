@@ -1,7 +1,7 @@
 import {
   defineAnalyticsReport,
   type AnalyticsReportDefinition,
-} from "@brains/plugins";
+} from "@brains/sdk/internal/service-runtime";
 import {
   EntityUrlGenerator,
   type EntityDisplayEntry,
@@ -95,7 +95,9 @@ export function createTrafficByEntityReport(
   deps: TrafficByEntityDeps,
 ): AnalyticsReportDefinition<typeof byEntityParams> {
   const urls = new EntityUrlGenerator(deps.entityDisplay);
-  const routedTypes = Object.keys(deps.entityDisplay ?? {});
+  const routedTypes = Object.keys(deps.entityDisplay ?? {}).filter((type) =>
+    urls.hasRoute(type),
+  );
 
   return defineAnalyticsReport({
     type: "traffic-by-entity",
@@ -104,13 +106,12 @@ export function createTrafficByEntityReport(
     params: byEntityParams,
     minVisibility: "admin",
     handler: async (params, context) => {
-      const types = params.entityType ? [params.entityType] : routedTypes;
-      const unrouted = types.filter((type) => !urls.hasRoute(type));
-      if (unrouted.length > 0) {
+      if (params.entityType && !routedTypes.includes(params.entityType)) {
         throw new Error(
-          `The site has no pages for ${unrouted.join(", ")}. Types with pages: ${routedTypes.join(", ") || "none"}`,
+          `The site has no pages for ${params.entityType}. Types with pages: ${routedTypes.join(", ") || "none"}`,
         );
       }
+      const types = params.entityType ? [params.entityType] : routedTypes;
       const range = rangeOf(params, deps.today());
       const stored = await readStoredDays(context);
       const { byDate, today } = await readDays(context, range, deps, stored);
@@ -165,7 +166,14 @@ export function createTrafficByEntityReport(
             ...(firstDays ? { firstDays } : {}),
           };
         })
-        .sort((a, b) => b.pageviews - a.pageviews)
+        // Busiest first; pieces with the same views by type, then id, so
+        // the order and the limit never follow when the store wrote them.
+        .sort(
+          (a, b) =>
+            b.pageviews - a.pageviews ||
+            a.entityType.localeCompare(b.entityType) ||
+            a.id.localeCompare(b.id),
+        )
         .slice(0, params.limit);
 
       return {

@@ -33,8 +33,7 @@ const it = bunIt.skipIf(!packedCompatibilityEvidenceEnabled());
 
 const runtimeEnv = {
   ...process.env,
-  AI_API_KEY: "packed-hermetic-runtime",
-  BRAIN_SKIP_LOCAL_REEXEC: "1",
+  OPENAI_API_KEY: "packed-hermetic-runtime",
 };
 
 function bookmarkMarkdown(input: {
@@ -188,8 +187,8 @@ describe("public authoring Phase 2 packed entity contract", () => {
           entityType: "bookmark",
           title: "Deep Focus",
           source: {
-            kind: "text",
-            content: bookmarkMarkdown({
+            kind: "document",
+            document: bookmarkMarkdown({
               title: "Deep Focus",
               url: "https://example.com/deep-focus",
               body: "Hermetic quokka reading notes",
@@ -204,15 +203,15 @@ describe("public authoring Phase 2 packed entity contract", () => {
         entityType: "bookmark",
         title: "Deep Focus",
         source: {
-          kind: "text",
-          content: bookmarkMarkdown({
+          kind: "document",
+          document: bookmarkMarkdown({
             title: "Deep Focus copy",
             url: "https://example.com/deep-focus-copy",
             body: "A deliberate duplicate title",
           }),
         },
       };
-      expect(
+      await expect(
         invokeTool(consumerDirectory, "system_create", duplicateInput, {
           confirm: true,
         }),
@@ -232,8 +231,8 @@ describe("public authoring Phase 2 packed entity contract", () => {
           entityType: "bookmark",
           title: "Private Reading",
           source: {
-            kind: "text",
-            content: bookmarkMarkdown({
+            kind: "document",
+            document: bookmarkMarkdown({
               title: "Private Reading",
               url: "https://example.com/private",
               body: "Restricted reading notes",
@@ -277,7 +276,7 @@ describe("public authoring Phase 2 packed entity contract", () => {
       expect(publicList).toContain('"count": 2');
       expect(publicList).not.toContain("private-reading");
 
-      expect(
+      await expect(
         invokeTool(
           consumerDirectory,
           "system_get",
@@ -314,7 +313,6 @@ describe("public authoring Phase 2 packed entity contract", () => {
           entityType: "bookmark",
           id: "deep-focus",
           operation: {
-            kind: "fields",
             fields: { title: "Deep Focus Revised" },
           },
         },

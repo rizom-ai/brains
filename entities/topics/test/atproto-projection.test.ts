@@ -1,8 +1,7 @@
-import { describe, expect, it, beforeEach } from "bun:test";
+import { describe, expect, it } from "bun:test";
 import { createPluginHarness } from "@brains/plugins/test";
-import { AtprotoProjectionRegistry } from "@brains/atproto-contracts";
 import { createTopicAtprotoProjection } from "../src/atproto-projection";
-import { TopicsPlugin } from "../src";
+import { installTopics } from "./topics-plugins";
 import type { TopicEntity } from "../src/schemas/topic";
 
 const topic: TopicEntity = {
@@ -18,10 +17,6 @@ const topic: TopicEntity = {
 };
 
 describe("topic ATProto projection", () => {
-  beforeEach(() => {
-    AtprotoProjectionRegistry.resetInstance();
-  });
-
   it("maps topics to ai.rizom.brain.topic records", async () => {
     const projection = createTopicAtprotoProjection();
 
@@ -68,11 +63,12 @@ describe("topic ATProto projection", () => {
 
   it("registers the topic projection when the topics plugin registers", async () => {
     const harness = createPluginHarness({ dataDir: "/tmp/test-topic-atproto" });
-    await harness.installPlugin(
-      new TopicsPlugin({ enableAutoExtraction: false }),
-    );
+    await installTopics(harness, { enableAutoExtraction: false });
 
-    const projection = AtprotoProjectionRegistry.getInstance().get("topic");
+    const projection = harness
+      .getMockShell()
+      .getAtprotoProjectionRegistry()
+      .get("topic");
 
     expect(projection).toBeDefined();
     expect(projection?.collection).toBe("ai.rizom.brain.topic");

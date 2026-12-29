@@ -1,0 +1,311 @@
+name: Deploy
+
+on:
+  workflow_run:
+    workflows: ["Publish Image"]
+    branches: ["main"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      release_stale_lock:
+        description: Release an operator-confirmed stale Kamal lock before retrying
+        required: false
+        type: boolean
+        default: false
+      skip_predeploy_backup:
+        description: Skip the predeploy backup, operator-confirmed, when the running runtime cannot go idle; its last verified backup stands
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  packages: read
+jobs:
+  deploy:
+    if: |
+      github.event_name == 'workflow_dispatch' ||
+      github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+
+      - run: bun install --frozen-lockfile --ignore-scripts
+
+      - name: Extract config from brain.yaml
+        run: ./scripts/extract-brain-config.rb
+        env:
+          INSTANCE_NAME: ${{ github.event.repository.name }}
+
+      - name: Validate env via varlock
+        env:
+__SECRETS__
+        run: bunx varlock@1.1.0 load --path .env.schema
+
+      - name: Load env via varlock
+        env:
+__SECRETS__
+        run: |
+          for attempt in 1 2 3; do
+            if bunx varlock@1.1.0 load --path .env.schema --format json --compact > /tmp/varlock-env.json; then
+              break
+            fi
+            if [ "$attempt" = "3" ]; then
+              exit 1
+            fi
+            sleep 5
+          done
+          node <<'NODE'
+          import { appendFileSync, readFileSync } from "node:fs";
+          const env = JSON.parse(readFileSync('/tmp/varlock-env.json', 'utf8'));
+          const githubEnvPath = process.env.GITHUB_ENV;
+
+          if (!githubEnvPath) {
+            throw new Error('Missing GITHUB_ENV');
+          }
+
+          const newline = String.fromCharCode(10);
+          const carriageReturn = String.fromCharCode(13);
+          const bootstrapSecrets = new Set([]);
+
+          function normalizeNewlines(value) {
+            return String(value).split(carriageReturn + newline).join(newline);
+          }
+
+          function escapeWorkflowCommand(value) {
+            return value
+              .split('%').join('%25')
+              .split(carriageReturn).join('%0D')
+              .split(newline).join('%0A');
+          }
+
+          function envDelimiter(key, value) {
+            let delimiter = key + '_EOF';
+            while (value.includes(newline + delimiter + newline)) {
+              delimiter = delimiter + '_X';
+            }
+            return delimiter;
+          }
+
+          function appendEnv(key, value) {
+            const text = normalizeNewlines(value);
+            if (text.length > 0) {
+              console.log('::add-mask::' + escapeWorkflowCommand(text));
+            }
+
+            if (text.includes(newline)) {
+              const delimiter = envDelimiter(key, text);
+              appendFileSync(
+                githubEnvPath,
+                key + '<<' + delimiter + newline + text + newline + delimiter + newline,
+              );
+            } else {
+              appendFileSync(githubEnvPath, key + '=' + text + newline);
+            }
+          }
+
+          for (const [key, value] of Object.entries(env)) {
+            if (bootstrapSecrets.has(key) || value === null || value === undefined) {
+              continue;
+            }
+            appendEnv(key, value);
+          }
+          NODE
+
+      - name: Write Kamal SSH key
+        run: |
+          node <<'NODE'
+          import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+          const env = JSON.parse(readFileSync('/tmp/varlock-env.json', 'utf8'));
+          const privateKey = env.KAMAL_SSH_PRIVATE_KEY;
+          if (privateKey === null || privateKey === undefined) {
+            throw new Error('Missing KAMAL_SSH_PRIVATE_KEY');
+          }
+
+          const newline = String.fromCharCode(10);
+          const carriageReturn = String.fromCharCode(13);
+          let privateKeyText = String(privateKey)
+            .split(carriageReturn + newline)
+            .join(newline)
+            .split('\n')
+            .join(newline);
+          if (!privateKeyText.endsWith(newline)) {
+            privateKeyText += newline;
+          }
+
+          const sshDir = process.env.HOME + '/.ssh';
+          mkdirSync(sshDir, { recursive: true });
+          writeFileSync(sshDir + '/id_ed25519', privateKeyText, {
+            encoding: 'utf8',
+            mode: 0o600,
+          });
+          NODE
+
+      - name: Write .kamal/secrets
+        run: |
+          mkdir -p .kamal
+          node <<'NODE'
+          import { readFileSync, writeFileSync } from "node:fs";
+          const deployYaml = readFileSync('config/deploy.yml', 'utf8');
+          const env = JSON.parse(readFileSync('/tmp/varlock-env.json', 'utf8'));
+          const secretNames = new Set([
+            'KAMAL_REGISTRY_PASSWORD',
+            'CERTIFICATE_PEM',
+            'PRIVATE_KEY_PEM',
+          ]);
+
+          let inSecrets = false;
+          for (const line of deployYaml.split(/\r?\n/)) {
+            if (/^\s*secret:\s*$/.test(line)) {
+              inSecrets = true;
+              continue;
+            }
+
+            if (inSecrets) {
+              const match = line.match(/^\s{4}-\s*([A-Z0-9_]+)\s*$/);
+              if (match) {
+                secretNames.add(match[1]);
+                continue;
+              }
+
+              if (/^\S/.test(line)) {
+                break;
+              }
+            }
+          }
+
+          const lines = [];
+          for (const name of secretNames) {
+            const value = env[name];
+            if (value === null || value === undefined) {
+              continue;
+            }
+
+            const text = String(value);
+            const escaped = text.replace(/'/g, "\'");
+            lines.push(name + "='" + escaped + "'");
+          }
+
+          writeFileSync('.kamal/secrets', lines.join('\n') + '\n');
+          NODE
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.3'
+
+      - name: Install Kamal
+        run: |
+          export BUNDLE_GEMFILE="$RUNNER_TEMP/Gemfile"
+          echo "BUNDLE_GEMFILE=$BUNDLE_GEMFILE" >> "$GITHUB_ENV"
+          cat > "$BUNDLE_GEMFILE" <<'GEMS'
+          source "https://rubygems.org"
+          gem "kamal", "2.12.0"
+          gem "net-ssh", "7.3.10"
+          gem "sshkit", "1.25.1"
+          GEMS
+          bundle install
+
+      - name: Validate SSH key
+        run: ssh-keygen -y -f ~/.ssh/id_ed25519 >/dev/null
+
+      - name: Verify enrolled server
+        id: provision
+        env:
+          HCLOUD_PROJECT: ${{ vars.HCLOUD_PROJECT }}
+          KAMAL_DEPLOY_FILE: config/deploy.yml
+        run: |
+          SSH_USER="$(ruby -e 'require "yaml"; config = YAML.load_file("config/deploy.yml") || {}; puts(config.dig("ssh", "user") || "root")')" \
+            bun deploy/scripts/verify-host.ts --refresh-firewall
+
+      - name: Update Cloudflare DNS
+        env:
+          SERVER_IP: ${{ steps.provision.outputs.server_ip }}
+        run: |
+          BRAIN_DOMAIN="$BRAIN_DOMAIN" bun deploy/scripts/update-dns.ts
+          if [ -n "${WWW_DOMAIN:-}" ]; then
+            BRAIN_DOMAIN="$WWW_DOMAIN" bun deploy/scripts/update-dns.ts
+          fi
+          BRAIN_DOMAIN="$PREVIEW_DOMAIN" bun deploy/scripts/update-dns.ts
+
+      - name: Create verified predeploy backup
+        if: ${{ !inputs.skip_predeploy_backup }}
+        env:
+          SERVER_IP: ${{ steps.provision.outputs.server_ip }}
+          TARGET_HANDLE: ${{ github.event.repository.name }}
+          TARGET_VERSION: ${{ github.event.workflow_run.head_sha || github.sha }}
+          SERVICE_NAME: brain
+        run: bun deploy/scripts/create-predeploy-backup.ts
+
+      - name: Pull local models
+        env:
+          SERVER_IP: ${{ steps.provision.outputs.server_ip }}
+        run: |
+          SSH_USER="$(ruby -e 'require "yaml"; config = YAML.load_file("config/deploy.yml") || {}; puts(config.dig("ssh", "user") || "root")')" \
+            bun deploy/scripts/pull-local-models.ts
+
+      - name: Release operator-confirmed stale deploy lock
+        if: ${{ inputs.release_stale_lock }}
+        env:
+          SERVER_IP: ${{ steps.provision.outputs.server_ip }}
+          VERSION: ${{ github.event.workflow_run.head_sha || github.sha }}
+          PREVIEW_DOMAIN: ${{ env.PREVIEW_DOMAIN }}
+        run: bundle exec kamal lock release
+
+      - name: Deploy
+        env:
+          SERVER_IP: ${{ steps.provision.outputs.server_ip }}
+          VERSION: ${{ github.event.workflow_run.head_sha || github.sha }}
+          PREVIEW_DOMAIN: ${{ env.PREVIEW_DOMAIN }}
+        run: bundle exec kamal setup --skip-push
+
+      - name: Restart the homeserver on a new configuration
+        if: env.MATRIX_ENABLED == 'true'
+        env:
+          SERVER_IP: ${{ steps.provision.outputs.server_ip }}
+          SERVICE_NAME: brain
+        run: |
+          SSH_USER="$(ruby -e 'require "yaml"; config = YAML.load_file("config/deploy.yml") || {}; puts(config.dig("ssh", "user") || "root")')" \
+            bun deploy/scripts/reload-homeserver.ts
+
+      - name: Install container health watchdog
+        env:
+          SERVER_IP: ${{ steps.provision.outputs.server_ip }}
+        run: |
+          SSH_USER="$(ruby -e 'require "yaml"; config = YAML.load_file("config/deploy.yml") || {}; puts(config.dig("ssh", "user") || "root")')" \
+            bun deploy/scripts/install-health-watchdog.ts
+
+      - name: Verify origin TLS through Cloudflare
+        # The origin firewall permits web traffic only from Cloudflare. Check
+        # the public route with TLS verification on, including optional aliases.
+        run: |
+          check() {
+            code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 "$1")
+            case "$code" in
+              2??|3??|4??) return 0 ;;
+              *) echo "Origin check failed for $1 (HTTP $code)" >&2; exit 1 ;;
+            esac
+          }
+          curl -fsS -o /dev/null --max-time 20 "https://$BRAIN_DOMAIN/health/live"
+          if [ -n "${WWW_DOMAIN:-}" ]; then
+            check "https://$WWW_DOMAIN/"
+          fi
+          check "https://$PREVIEW_DOMAIN/"
+
+      - name: Dump remote proxy diagnostics
+        if: failure() && steps.provision.outcome == 'success'
+        env:
+          SERVER_IP: ${{ steps.provision.outputs.server_ip }}
+        run: |
+          SSH_USER="$(ruby -e 'require "yaml"; config = YAML.load_file("config/deploy.yml") || {}; puts(config.dig("ssh", "user") || "root")')"
+          ssh -F "$BRAIN_SSH_CONFIG" "$SSH_USER@$SERVER_IP" '
+            docker ps --format "table {{.Names}}	{{.Image}}	{{.Status}}"
+            echo "--- kamal-proxy logs ---"
+            docker logs kamal-proxy --tail 200 || true
+            echo "--- kamal-proxy inspect ---"
+            docker inspect kamal-proxy || true
+          '

@@ -36,7 +36,7 @@ site:
   theme: "@acme/brain-theme"
 
 plugins:
-  # Optional deprecated fallback for MCP clients that cannot use OAuth:
+  # Static MCP token, local development only; a production brain refuses it:
   # mcp:
   #   authToken: ${MCP_AUTH_TOKEN}
 ```
@@ -128,15 +128,15 @@ Read next: [Theming Guide](./theming-guide.md).
 
 ## Site and layout customization
 
-A site package is structural. It provides layouts, hand-written routes, schema-first sections, initial content, entity display metadata, and optional static assets. Themes stay separate. Backend behavior belongs in a separate explicitly composed plugin.
+A site package is structural. It provides layouts, hand-written routes, schema-first sections, initial content, entity display metadata, and optional head scripts, static assets, languages, and data sources. Themes stay separate. Backend behavior belongs in a separate explicitly composed plugin.
 
-Generated standalone instances can include:
+New instances with a site start on the built-in one and include a starter for your own:
 
 ```text
-src/site.tsx
+src/site.example.tsx
 ```
 
-When local `src/site.tsx` exists, the runtime uses it by convention. If `brain.yaml` also selects `site.package`, that package is the structural base and the local file layers layouts, routes, sections, content, and display metadata over it. Local `src/theme.css` still layers as a theme override.
+Rename it to `src/site.tsx` to use it. When local `src/site.tsx` exists, the runtime uses it by convention. If `brain.yaml` also selects `site.package`, that package is the structural base and the local file layers layouts, routes, sections, content, and display metadata over it. Local `src/theme.css` still layers as a theme override.
 
 ### Start from a shipped site
 
@@ -167,7 +167,7 @@ export default defineSite({
       id: "home",
       path: "/",
       title: "Home",
-      sections: [{ id: "hero", template: "home.hero" }],
+      sections: [{ id: "hero", template: "home:hero" }],
     },
   ],
   sections: [sectionGroup("home", { hero })],
@@ -205,9 +205,14 @@ Supported fields:
 - `label`: singular display label
 - `pluralName`: URL/list label override
 - `layout`: layout key for generated routes
+- `detailTemplate`: template for detail pages, in place of the plugin's own `<type>-detail` template
 - `paginate`
 - `pageSize`
+- `citable`: whether a visitor's answer may cite entries of this type as sources
+- `pages`: `false` publishes no pages for the type: no index, no entry pages, nothing in the sitemap, and no links to its entries
+- `index.title`, `index.description`: the index page's title and description (default: the plural of `label`, and "Browse all …")
 - `navigation.show`
+- `navigation.label`: the list's name in the menu and the installed app's shortcuts (default: the plural of `label`)
 - `navigation.slot`: `primary` or `secondary`
 - `navigation.priority`
 
@@ -229,7 +234,7 @@ Each section references a registered template and optional data query/content.
 
 ### Layouts
 
-Layouts are React components rendered to static markup. They receive rendered sections and site metadata.
+Layouts are React components rendered to static markup. They receive rendered sections, page metadata, and site metadata. The full prop type is `SiteLayoutProps` from `@rizom/site`.
 
 Conceptual shape:
 
@@ -242,7 +247,8 @@ type LayoutProps = {
   description: string;
   path: string;
   siteInfo: unknown;
-  slots?: unknown;
+  language?: string; // the page's language tag
+  alternates?: { language: string; path: string }[]; // every language the page is built in
 };
 
 export function MyLayout({ sections }: LayoutProps): JSX.Element {
@@ -256,7 +262,7 @@ export function MyLayout({ sections }: LayoutProps): JSX.Element {
 
 Use existing layouts as references:
 
-- `sites/professional/src/layouts/ProfessionalLayout.tsx`
+- `sites/personal/src/layouts/PersonalLayout.tsx`
 - `sites/rizom-ai/src/rizom/runtime/default-layout.tsx`
 
 ### Static assets
@@ -325,12 +331,12 @@ Start with:
 
 ### Interface plugins
 
-Use an interface plugin for transports: MCP, Discord, A2A, webserver, or future chat platforms.
+Use an interface plugin for transports: MCP, chat platforms such as Discord, Slack, and Matrix, email, or A2A. The runtime hosts HTTP and serves the routes an interface declares.
 
 Rules of thumb:
 
-- use `InterfacePlugin` for HTTP/API-style transports
-- use `MessageInterfacePlugin` for conversational transports
+- use `defineInterface` for HTTP/API-style transports
+- use `defineMessageInterface` for conversational transports
 - track conversations for message-based interfaces
 - check permissions before sensitive actions
 
@@ -372,7 +378,7 @@ For plugin code changes:
 
 ```bash
 bun run typecheck
-bun run lint
+bun run lint  # from the repository root; one run lints every package
 bun test
 ```
 
@@ -384,5 +390,5 @@ Prefer targeted workspace checks first when the change is isolated.
 - [Content Management Guide](./content-management.md)
 - [Entity Types Reference](./entity-types-reference.md)
 - [Plugin System](./plugin-system.md)
-- [Plugin Quick Reference](./plugin-quick-reference.md)
+- [Package Authoring Quick Reference](./plugin-quick-reference.md)
 - [Architecture Overview](./architecture-overview.md)

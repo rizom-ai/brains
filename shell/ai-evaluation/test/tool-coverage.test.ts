@@ -7,7 +7,7 @@ import {
 import type { TestCase } from "../src/schemas";
 
 describe("tool coverage report", () => {
-  it("diffs registered tools against top-level, matrix, and per-turn assertions", () => {
+  it("counts effective matrix and turn assertions without crediting unused defaults", () => {
     const testCases: TestCase[] = [
       {
         id: "agent-case",
@@ -57,10 +57,39 @@ describe("tool coverage report", () => {
         "system_status",
         "system_update",
       ],
-      assertedTools: ["system_create", "system_search", "system_update"],
-      missingAssertions: ["system_status"],
+      assertedTools: ["system_search", "system_update"],
+      requiredTools: ["system_search", "system_update"],
+      forbiddenOnly: [],
+      alternativeOnly: [],
+      missingAssertions: ["system_create", "system_status"],
       staleAssertions: [],
     });
+  });
+
+  it("keeps alternatives and prohibitions distinct from required calls", () => {
+    const report = createToolCoverageReport(
+      ["read", "list", "write"],
+      [
+        {
+          id: "tools",
+          name: "Tools",
+          type: "tool_invocation",
+          turns: [{ userMessage: "Read only" }],
+          successCriteria: {
+            expectedTools: [{ toolName: "read", shouldBeCalled: true }],
+            expectedAnyTool: [
+              { toolNames: ["read", "list"], shouldBeCalled: true },
+              { toolNames: ["write", "stale"], shouldBeCalled: false },
+            ],
+          },
+        },
+      ],
+    );
+    expect(report.requiredTools).toEqual(["read"]);
+    expect(report.alternativeOnly).toEqual(["list"]);
+    expect(report.forbiddenOnly).toEqual(["write"]);
+    expect(report.staleAssertions).toEqual(["stale"]);
+    expect(report.missingAssertions).toEqual([]);
   });
 
   it("reports stale assertions for tools not registered in the preset", () => {
@@ -88,6 +117,9 @@ describe("tool coverage report", () => {
     const markdown = renderToolCoverageReport({
       registeredTools: ["system_status"],
       assertedTools: ["system_status"],
+      requiredTools: ["system_status"],
+      alternativeOnly: [],
+      forbiddenOnly: [],
       missingAssertions: [],
       staleAssertions: [],
     });

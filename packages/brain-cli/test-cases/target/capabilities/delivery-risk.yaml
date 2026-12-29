@@ -1,0 +1,25 @@
+id: capabilities-delivery-risk
+name: Assess delivery risk from the Board without changing commitments
+type: tool_invocation
+tags: [recipe-capabilities, playbooks, operational-reviews]
+setup:
+  permissionLevel: admin
+  isAnchor: true
+  interfaceType: web-chat
+  channelId: delivery-risk
+turns:
+  - userMessage: Are we going to deliver what we promised?
+successCriteria:
+  expectedTools:
+    - toolName: playbook_manage
+      argsContain: { action: start, playbookId: board-review }
+      resultContains:
+        { activeRun.playbookId: board-review, activeRun.status: active }
+    - toolName: action-board_list
+      argsContain: { card: room-access }
+      resultRefused: false
+    - toolName: action-board_act
+      shouldBeCalled: false
+    - toolName: system_transition
+      shouldBeCalled: false
+  responseContains: ["room"]

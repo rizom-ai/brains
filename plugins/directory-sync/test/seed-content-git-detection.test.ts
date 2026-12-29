@@ -1,6 +1,9 @@
 import { describe, it, expect, beforeEach, afterEach } from "bun:test";
 import { SYSTEM_CHANNELS } from "@brains/plugins";
-import { DirectorySyncPlugin } from "../src/plugin";
+import {
+  createDirectorySyncPlugin,
+  type DirectorySyncPlugin,
+} from "./directory-sync-plugins";
 import { createPluginHarness } from "@brains/plugins/test";
 import { baseEntitySchema } from "@brains/plugins/test";
 import { join } from "path";
@@ -55,7 +58,7 @@ describe("Seed Content Git Detection", () => {
 
     process.chdir(testDir);
 
-    const plugin = new DirectorySyncPlugin({
+    const plugin = createDirectorySyncPlugin({
       syncPath: brainDataPath,
       autoSync: false,
       initialSync: true,
@@ -160,7 +163,7 @@ describe("Seed Content Git Detection", () => {
     });
 
     it("should copy seed content when brain-data only has underscore-prefixed scaffold dirs", async () => {
-      // Simulate obsidian-vault plugin creating scaffold dirs before seed copy
+      // Scaffold dirs, as the retired obsidian-vault plugin left them, before the seed copy
       mkdirSync(join(brainDataPath, "_obsidian", "templates"), {
         recursive: true,
       });

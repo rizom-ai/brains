@@ -1,10 +1,10 @@
 # Plan: Team-Posture Capabilities
 
-Last updated: 2026-06-23
+Last updated: 2026-12-05
 
 ## Status
 
-Parked — demand-gated. The [`team` bundle](../brain-model.md) ships the collaboration _substrate_ (conversation-memory `shared`, docs, and the trusted-collaborator permission posture). This plan tracks the team-**native** capabilities that would make the collective posture distinctive — more than "the personal posture minus publishing." None are required for the current POC; build each when real team usage forces it. The former preset/tier mechanics were superseded by the shipped bundle model.
+Parked — demand-gated. The [`team` bundle](../brain-model.md) ships the collaboration _substrate_ (conversation-memory `shared`, docs, and the trusted-collaborator permission posture). This plan tracks the team-**native** capabilities that would make the collective posture distinctive — more than "the personal posture minus publishing." None are required for the current POC; build each when real team usage forces it. The former preset/tier mechanics were superseded by the shipped bundle model. Part of the list below now exists in other shapes; what remains is meeting notes, a team-shaped weekly digest, shared drafts, the Notion and HackMD bridges, and the nav/route policy question.
 
 ## Context
 
@@ -17,21 +17,21 @@ These capabilities assume the §3 trust/identity substrate, which has shipped in
 If the goal is to make the collective posture stand on its own, this is the order that buys differentiation fastest:
 
 1. **`meeting-notes`** — capture and structure meeting transcripts. The most concrete "team" artifact after basic notes.
-2. **`decision-record`** — ADR-style decision logs with rationale. A core team artifact; pairs naturally with conversation-memory's existing `decision` projection.
-3. **`rag-qa`** — conversational Q&A over the brain ("ask the team"). Arguably the single most valuable thing a team brain does.
+2. **`decision-record`** — decision logs with rationale. Decisions, insights and action items are conversation-memory entity types, picked up from team channels and conversations or recorded by hand, and shown on Studio's Memory page. An ADR-style record would extend the `decision` entity rather than add a new type.
+3. **`rag-qa`** — conversational Q&A over the brain ("ask the team"). Roughly covered by the `/ask` page with its `ask-content` presentation and by `network_ask` across peer brains.
 4. **`team-digest`** — scheduled "what the team did this week" rollup. Needs a team-native product shape _before_ reusing the existing content-pipeline/newsletter machinery.
 
 Second tier, clearly team-shaped but heavier or less proven:
 
-- **`knowledge-graph`** — visualize entity connections; a discovery aid for large knowledge bases.
+- **`knowledge-graph`** — a discovery aid for large knowledge bases. Partly covered by `plugins/knowledge-map`, which shows the corpus in semantic space with topic territories as a site section and a Dashboard widget.
 - **`shared-drafts`** — live collaborative editing on entities. Hard, but very team-shaped.
-- **`task-tracker`** — lightweight team tasks, only if it stays entity-shaped rather than becoming a project-management app.
+- **`task-tracker`** — lightweight team tasks. Covered by `plugins/action-board`: action items from team channels on an entity-shaped Board, with blocked items in the Inbox.
 
 ## Source integrations (deferred)
 
 Team source bridges worth adding once the import/sync UX is scoped — read-only bridges first:
 
-- **`obsidian-vault`** — shipped as `plugins/obsidian-vault` (`@brains/obsidian-vault`); no longer deferred.
+- **`obsidian-vault`** — shipped as `plugins/obsidian-vault`, then folded into the Rizom Brain plugin for Obsidian (`packages/obsidian-plugin`); no longer deferred.
 - **`notion`** — useful team source integration; scope the read-only bridge UX first. (The earlier `plugins/notion` MCP bridge and its `shared/mcp-bridge` base were deleted as dead code; recover from git history if useful.)
 - **`hackmd`** — collaborative-doc import bridge; not required for the first POC loop. (The earlier `plugins/hackmd` bridge was likewise deleted; recover from git history if useful.)
 

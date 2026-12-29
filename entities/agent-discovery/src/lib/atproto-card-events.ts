@@ -1,25 +1,33 @@
+import { writeOnCurrent } from "@brains/utils/write-on-current";
 import {
-  ATPROTO_BRAIN_CARD_CONFLICT,
-  ATPROTO_BRAIN_CARD_DISCOVERED,
-  ATPROTO_BRAIN_CARD_REFRESHED,
-  ATPROTO_BRAIN_CARD_UNAVAILABLE,
-  ATPROTO_BRAIN_DISCOVERED,
+  createAgentContent,
+  parseAgentEntity,
+  rewriteAgentContent,
+} from "./agent-content";
+import {
+  atprotoBrainCardConflictChannel,
+  atprotoBrainCardDiscoveredChannel,
   atprotoBrainCardDiscoveredPayloadSchema,
-  atprotoBrainCardUnavailablePayloadSchema,
+  atprotoBrainCardRefreshedChannel,
+  atprotoBrainCardUnavailableChannel,
+  atprotoBrainDiscoveredChannel,
   type AtprotoBrainCardRecord,
   type AtprotoBrainDiscoveryEventPayload,
 } from "@brains/atproto-contracts";
-import type { EntityPluginContext } from "@brains/plugins";
 import { getErrorMessage } from "@brains/utils/error";
 import {
   createSafePublicFetch,
   type ResolveHostname,
+  type GuardedFetch,
 } from "@brains/utils/safe-public-fetch";
 import { slugifyUrl } from "@brains/utils/string-utils";
+import { internalFullScope } from "@brains/sdk/internal/service-runtime";
+import type { AgentContext } from "./agent-context";
+import type { ServiceRuntime } from "@brains/sdk/internal/service-runtime";
+import type { ClassRuntimeStateStore } from "@brains/sdk/internal/service-runtime";
 
 import { z } from "@brains/utils/zod";
-import { AgentAdapter } from "../adapters/agent-adapter";
-import type { FetchFn } from "./fetch-agent-card";
+import type { FetchLike } from "@brains/utils/fetch-like";
 import {
   agentEntitySchema,
   type AgentEntity,
@@ -27,8 +35,46 @@ import {
   type AgentStatus,
 } from "../schemas/agent";
 
-const agentAdapter = new AgentAdapter();
 const CARD_UNAVAILABLE_FAILURE_THRESHOLD = 3;
+
+export const CARD_REFRESH_STATE_NAMESPACE = "agent-discovery.card-refresh";
+
+/** The refresh loop's record for one agent. Nothing else reads it, so it stays out of the entity. */
+export const cardRefreshStateSchema: z.ZodObject<{
+  cid: z.ZodOptional<z.ZodString>;
+  lastError: z.ZodOptional<z.ZodString>;
+  failureCount: z.ZodOptional<z.ZodNumber>;
+  unavailableAt: z.ZodOptional<z.ZodString>;
+  staleAfter: z.ZodOptional<z.ZodString>;
+}> = z.object({
+  /** The card snapshot last applied to the agent. */
+  cid: z.string().optional(),
+  lastError: z.string().optional(),
+  failureCount: z.number().int().nonnegative().optional(),
+  unavailableAt: z.string().optional(),
+  /** When a never-approved unavailable candidate may be archived. */
+  staleAfter: z.string().optional(),
+});
+
+export type CardRefreshState = z.output<typeof cardRefreshStateSchema>;
+
+type CardRefreshStore = ClassRuntimeStateStore<CardRefreshState>;
+
+function cardRefreshStore(context: AgentContext): CardRefreshStore {
+  return context.runtimeState.scoped({
+    namespace: CARD_REFRESH_STATE_NAMESPACE,
+    schema: cardRefreshStateSchema,
+  });
+}
+
+/** An agent's refresh record; none yet means it was never checked. */
+async function readRefreshState(
+  store: CardRefreshStore,
+  agent: AgentEntity,
+): Promise<CardRefreshState> {
+  return (await store.get(agent.id)) ?? {};
+}
+
 const pdsRecordResponseSchema = z.looseObject({
   uri: z.string().min(1),
   cid: z.string().min(1),
@@ -93,20 +139,8 @@ function buildEventPayload(input: {
   };
 }
 
-async function emitDiscoveryEvent(
-  context: EntityPluginContext,
-  type: typeof ATPROTO_BRAIN_DISCOVERED | typeof ATPROTO_BRAIN_CARD_REFRESHED,
-  payload: AtprotoBrainDiscoveryEventPayload,
-): Promise<void> {
-  await context.messaging.send({
-    type,
-    payload,
-    broadcast: true,
-  });
-}
-
 export async function upsertAgentFromCard(
-  context: EntityPluginContext,
+  context: AgentContext,
   input: {
     repoDid: string;
     uri: string;
@@ -114,7 +148,13 @@ export async function upsertAgentFromCard(
     record: AtprotoBrainCardRecord;
   },
   now: string = new Date().toISOString(),
-): Promise<{ agent: AgentEntity; created: boolean; conflict?: boolean }> {
+): Promise<{
+  agent: AgentEntity;
+  created: boolean;
+  conflict?: boolean;
+  /** Already saved above public: left as saved, and nothing announced. */
+  skipped?: boolean;
+}> {
   const { record } = input;
   const siteUrl = record.siteUrl;
   if (!siteUrl) {
@@ -127,114 +167,143 @@ export async function upsertAgentFromCard(
     {
       entityType: "agent",
       id: agentId,
+      visibilityScope: internalFullScope(
+        "a brain card tells a new agent from a saved one; one saved above public is skipped, not read out",
+      ),
     },
     agentEntitySchema,
   );
+  // A public card never rewrites or announces an agent saved above public.
+  if (existing && existing.visibility !== "public") {
+    return { agent: existing, created: false, skipped: true };
+  }
   if (
     existing?.metadata.repoDid &&
     existing.metadata.repoDid !== input.repoDid
   ) {
-    await context.messaging.send({
-      type: ATPROTO_BRAIN_CARD_CONFLICT,
-      payload: {
-        domain: agentId,
-        existingRepoDid: existing.metadata.repoDid,
-        candidateRepoDid: input.repoDid,
-        observedAt: now,
-        reason: "A different repo DID claimed an existing agent domain",
-      },
-      broadcast: true,
+    await context.messaging.broadcast(atprotoBrainCardConflictChannel, {
+      domain: agentId,
+      existingRepoDid: existing.metadata.repoDid,
+      candidateRepoDid: input.repoDid,
+      observedAt: now,
+      reason: "A different repo DID claimed an existing agent domain",
     });
     return { agent: existing, created: false, conflict: true };
   }
 
-  const existingParsed = existing
-    ? agentAdapter.parseEntity(existing)
-    : undefined;
+  /**
+   * The agent as the signed card describes it, over what is saved of it:
+   * local relationship fields stay, the card's own are refreshed.
+   */
+  const project = (
+    saved: AgentEntity | null,
+  ): Pick<AgentEntity, "content" | "metadata"> => {
+    const savedParsed = saved ? parseAgentEntity(saved) : undefined;
 
-  const brainDid = record.brain.did;
-  const anchorDid = record.anchor.did;
-  const cardSkills = toAgentSkills(record);
+    const brainDid = record.brain.did;
+    const cardSkills = toAgentSkills(record);
 
-  // Keep local relationship fields (approval/status, stored endpoint URL,
-  // notes) while refreshing remote-owned identity and public capability
-  // snapshot fields from the signed card.
-  const status: AgentStatus = existing?.metadata.status ?? "discovered";
-  const url = existing?.metadata.url ?? siteUrl;
-  const slug = existing?.metadata.slug ?? slugifyUrl(url);
-  const name = record.anchor.name;
-  const kind = record.anchor.category;
-  const discoveredAt = existing?.metadata.discoveredAt ?? now;
-  const cardObservedAt = record.updatedAt ?? record.createdAt;
-  const about =
-    record.brain.purpose.length > 0
-      ? record.brain.purpose
-      : (existingParsed?.body.about ?? "");
-  const skills =
-    cardSkills.length > 0 ? cardSkills : (existingParsed?.body.skills ?? []);
-  const notes =
-    existingParsed?.body.notes ??
-    buildNotes({
+    // Keep local relationship fields (approval/status, stored endpoint URL,
+    // notes) while refreshing remote-owned identity and public capability
+    // snapshot fields from the signed card.
+    const status: AgentStatus = saved?.metadata.status ?? "discovered";
+    const url = saved?.metadata.url ?? siteUrl;
+    const slug = saved?.metadata.slug ?? slugifyUrl(url);
+    const name = record.anchor.name;
+    const kind = record.anchor.category;
+    const discoveredAt = saved?.metadata.discoveredAt ?? now;
+    const about =
+      record.brain.purpose.length > 0
+        ? record.brain.purpose
+        : (savedParsed?.body.about ?? "");
+    const skills =
+      cardSkills.length > 0 ? cardSkills : (savedParsed?.body.skills ?? []);
+    const notes =
+      savedParsed?.body.notes ??
+      buildNotes({
+        repoDid: input.repoDid,
+        uri: input.uri,
+        cid: input.cid,
+      });
+
+    const metadata = {
+      ...saved?.metadata,
+      name,
+      url,
+      status,
+      discoveredAt,
+      slug,
       repoDid: input.repoDid,
-      uri: input.uri,
-      cid: input.cid,
+      ...(brainDid && { brainDid }),
+      cardUri: input.uri,
+    };
+
+    const content = createAgentContent({
+      name,
+      kind,
+      ...(savedParsed?.frontmatter.organization && {
+        organization: savedParsed.frontmatter.organization,
+      }),
+      brainName: record.brain.name,
+      // The owner's own name for the agent is no part of its card.
+      ...(savedParsed?.frontmatter.shownAs && {
+        shownAs: savedParsed.frontmatter.shownAs,
+      }),
+      url,
+      ...(brainDid && { brainDid }),
+      repoDid: input.repoDid,
+      cardUri: input.uri,
+      status,
+      discoveredAt,
+      about,
+      skills,
+      notes,
     });
-
-  const preservedMetadata = { ...(existing?.metadata ?? {}) };
-  delete preservedMetadata.cardLastError;
-  delete preservedMetadata.cardFailureCount;
-  delete preservedMetadata.cardUnavailableAt;
-  delete preservedMetadata.cardStaleAfter;
-  const metadata = {
-    ...preservedMetadata,
-    name,
-    url,
-    status,
-    discoveredAt,
-    slug,
-    repoDid: input.repoDid,
-    ...(brainDid && { brainDid }),
-    ...(anchorDid && { anchorDid }),
-    cardUri: input.uri,
-    cardCid: input.cid,
-    cardObservedAt,
-    cardLastCheckedAt: now,
+    return { content, metadata };
   };
+  const { content, metadata } = project(existing);
 
-  const content = agentAdapter.createAgentContent({
-    name,
-    kind,
-    ...(existingParsed?.frontmatter.organization && {
-      organization: existingParsed.frontmatter.organization,
-    }),
-    brainName: record.brain.name,
-    url,
-    ...(brainDid && { did: brainDid, brainDid }),
-    ...(anchorDid && { anchorDid }),
-    repoDid: input.repoDid,
-    cardUri: input.uri,
-    cardCid: input.cid,
-    cardObservedAt,
-    cardLastCheckedAt: now,
-    ...(existingParsed?.frontmatter.a2aEndpoint && {
-      a2aEndpoint: existingParsed.frontmatter.a2aEndpoint,
-    }),
-    status,
-    discoveredAt,
-    about,
-    skills,
-    notes,
-  });
+  // Applying a snapshot clears any failure the refresh record held.
+  await cardRefreshStore(context).set(agentId, { cid: input.cid });
 
   if (existing) {
-    const updated: AgentEntity = {
-      ...existing,
-      content,
-      metadata,
-      updated: now,
+    // Over the version read only. An agent that changed meanwhile is
+    // projected again from its current version, so a status or a note set
+    // in between stays; one moved above public, or claimed by another
+    // repo, is left as it is.
+    const written: { agent: AgentEntity } = {
+      agent: { ...existing, content, metadata, updated: now },
     };
-    await context.entityService.updateEntity({ entity: updated });
-    return { agent: updated, created: false };
+    await writeOnCurrent({
+      from: existing,
+      read: () =>
+        context.entityService.getEntity(
+          {
+            entityType: "agent",
+            id: agentId,
+            visibilityScope: internalFullScope(
+              "refresh a saved agent from its card on its current version",
+            ),
+          },
+          agentEntitySchema,
+        ),
+      change: (current) => {
+        if (
+          current.visibility !== "public" ||
+          (current.metadata.repoDid !== undefined &&
+            current.metadata.repoDid !== input.repoDid)
+        )
+          return undefined;
+        written.agent = { ...current, ...project(current), updated: now };
+        return written.agent;
+      },
+      write: (entity, expectedContentHash) =>
+        context.entityService.updateEntity({
+          entity,
+          options: { expectedContentHash, carriesNoReadContent: true },
+        }),
+    });
+    return { agent: written.agent, created: false };
   }
 
   const agent: AgentEntity = {
@@ -247,12 +316,15 @@ export async function upsertAgentFromCard(
     created: now,
     updated: now,
   };
-  await context.entityService.createEntity({ entity: agent });
+  await context.entityService.createEntity({
+    entity: agent,
+    options: { carriesNoReadContent: true },
+  });
   return { agent, created: true };
 }
 
 async function markAgentCardUnavailable(
-  context: EntityPluginContext,
+  store: CardRefreshStore,
   agent: AgentEntity,
   input: {
     observedAt: string;
@@ -261,31 +333,20 @@ async function markAgentCardUnavailable(
     error?: string | undefined;
   },
 ): Promise<void> {
-  const parsed = agentAdapter.parseEntity(agent);
+  const state = await readRefreshState(store, agent);
   const error =
     input.error ??
     (input.reason === "deleted"
       ? "ATProto brain card was deleted"
       : "ATProto brain card refresh failed");
-  // Metadata and frontmatter take the same card state: an event without a
-  // stale deadline keeps the one already recorded in both.
-  const cardState = {
-    cardLastCheckedAt: input.observedAt,
-    cardLastError: error,
-    cardFailureCount: agent.metadata.cardFailureCount ?? 0,
-    cardUnavailableAt: input.observedAt,
-    ...(input.staleAfter && { cardStaleAfter: input.staleAfter }),
-  };
-  const metadata = { ...agent.metadata, ...cardState };
-  const content = agentAdapter.rewriteAgentContent(parsed, cardState);
-
-  await context.entityService.updateEntity({
-    entity: {
-      ...agent,
-      metadata,
-      content,
-      updated: input.observedAt,
-    },
+  // An event without a stale deadline keeps the one already recorded.
+  const staleAfter = input.staleAfter ?? state.staleAfter;
+  await store.set(agent.id, {
+    ...state,
+    lastError: error,
+    failureCount: state.failureCount ?? 0,
+    unavailableAt: input.observedAt,
+    ...(staleAfter && { staleAfter }),
   });
 }
 
@@ -296,7 +357,7 @@ export interface RefreshKnownAgentCardsResult {
   failed: number;
 }
 
-export type AtprotoCardFetch = FetchFn;
+export type AtprotoCardFetch = FetchLike;
 
 function getFetch(fetchFn?: AtprotoCardFetch): AtprotoCardFetch {
   return fetchFn ?? fetch;
@@ -309,7 +370,7 @@ function getRepoDidFromCardUri(uri: string): string | null {
 
 export async function resolvePdsEndpoint(
   repoDid: string,
-  fetchFn: AtprotoCardFetch,
+  fetchFn: GuardedFetch,
   signal?: AbortSignal,
 ): Promise<string> {
   if (!repoDid.startsWith("did:plc:")) {
@@ -337,7 +398,7 @@ export async function resolvePdsEndpoint(
 async function fetchBrainCardSnapshot(input: {
   repoDid: string;
   cardUri: string;
-  fetchFn: AtprotoCardFetch;
+  fetchFn: GuardedFetch;
   signal?: AbortSignal;
 }): Promise<{
   repoDid: string;
@@ -375,63 +436,67 @@ async function fetchBrainCardSnapshot(input: {
 }
 
 async function markAgentCardRefreshFailure(
-  context: EntityPluginContext,
+  store: CardRefreshStore,
   agent: AgentEntity,
+  state: CardRefreshState,
   error: unknown,
   now: string,
 ): Promise<void> {
-  const parsed = agentAdapter.parseEntity(agent);
-  const errorMessage = getErrorMessage(error);
-  const cardFailureCount = (agent.metadata.cardFailureCount ?? 0) + 1;
-  const cardUnavailableAt =
-    cardFailureCount >= CARD_UNAVAILABLE_FAILURE_THRESHOLD
-      ? (agent.metadata.cardUnavailableAt ?? now)
-      : agent.metadata.cardUnavailableAt;
-  const metadata = {
-    ...agent.metadata,
-    cardLastCheckedAt: now,
-    cardLastError: errorMessage,
-    cardFailureCount,
-    ...(cardUnavailableAt && { cardUnavailableAt }),
-  };
-  const content = agentAdapter.rewriteAgentContent(parsed, {
-    cardLastCheckedAt: now,
-    cardLastError: errorMessage,
-    cardFailureCount,
-    cardUnavailableAt,
-  });
-
-  await context.entityService.updateEntity({
-    entity: {
-      ...agent,
-      metadata,
-      content,
-      updated: now,
-    },
+  const failureCount = (state.failureCount ?? 0) + 1;
+  const unavailableAt =
+    failureCount >= CARD_UNAVAILABLE_FAILURE_THRESHOLD
+      ? (state.unavailableAt ?? now)
+      : state.unavailableAt;
+  await store.set(agent.id, {
+    ...state,
+    lastError: getErrorMessage(error),
+    failureCount,
+    ...(unavailableAt && { unavailableAt }),
   });
 }
 
 async function archiveExpiredStaleCandidate(
-  context: EntityPluginContext,
+  context: AgentContext,
   agent: AgentEntity,
   now: string,
 ): Promise<void> {
-  const parsed = agentAdapter.parseEntity(agent);
-  const content = agentAdapter.rewriteAgentContent(parsed, {
-    status: "archived",
-  });
-  await context.entityService.updateEntity({
-    entity: {
-      ...agent,
-      content,
-      metadata: { ...agent.metadata, status: "archived" },
-      updated: now,
-    },
+  // The agent was read before a round of network lookups. One whose status
+  // changed since, approved by a person for instance, is no longer the
+  // stale candidate this was decided for, and stays as it is.
+  await writeOnCurrent({
+    from: agent,
+    read: () =>
+      context.entityService.getEntity(
+        {
+          entityType: "agent",
+          id: agent.id,
+          visibilityScope: internalFullScope(
+            "archive a stale agent on its current version",
+          ),
+        },
+        agentEntitySchema,
+      ),
+    change: (current): AgentEntity | undefined =>
+      current.metadata.status === agent.metadata.status
+        ? {
+            ...current,
+            content: rewriteAgentContent(parseAgentEntity(current), {
+              status: "archived",
+            }),
+            metadata: { ...current.metadata, status: "archived" },
+            updated: now,
+          }
+        : undefined,
+    write: (entity, expectedContentHash) =>
+      context.entityService.updateEntity({
+        entity,
+        options: { expectedContentHash, carriesNoReadContent: true },
+      }),
   });
 }
 
 export async function refreshKnownAgentCards(
-  context: EntityPluginContext,
+  context: AgentContext,
   fetchFn?: AtprotoCardFetch,
   signal?: AbortSignal,
   now: string = new Date().toISOString(),
@@ -457,6 +522,7 @@ export async function refreshKnownAgentCards(
     maxResponseBytes: 256 * 1024,
     maxRedirects: 3,
   });
+  const store = cardRefreshStore(context);
 
   for (const agent of agents) {
     const repoDid = agent.metadata.repoDid;
@@ -464,6 +530,7 @@ export async function refreshKnownAgentCards(
     if (!repoDid || !cardUri) continue;
 
     result.checked += 1;
+    const state = await readRefreshState(store, agent);
     try {
       const snapshot = await fetchBrainCardSnapshot({
         repoDid,
@@ -471,11 +538,11 @@ export async function refreshKnownAgentCards(
         fetchFn: resolvedFetch,
         ...(signal && { signal }),
       });
-      if (snapshot.cid === agent.metadata.cardCid) {
+      if (snapshot.cid === state.cid) {
         if (
-          agent.metadata.cardLastError ||
-          agent.metadata.cardFailureCount !== undefined ||
-          agent.metadata.cardUnavailableAt
+          state.lastError ||
+          state.failureCount !== undefined ||
+          state.unavailableAt
         ) {
           await upsertAgentFromCard(context, snapshot, now);
           result.refreshed += 1;
@@ -488,14 +555,14 @@ export async function refreshKnownAgentCards(
       result.refreshed += 1;
     } catch (error) {
       if (signal?.aborted) throw error;
-      await markAgentCardRefreshFailure(context, agent, error, now);
+      await markAgentCardRefreshFailure(store, agent, state, error, now);
       result.failed += 1;
     }
   }
 
   const nowMs = Date.parse(now);
   for (const agent of agents) {
-    const staleAfter = agent.metadata.cardStaleAfter;
+    const { staleAfter } = await readRefreshState(store, agent);
     if (
       agent.metadata.status === "discovered" &&
       staleAfter !== undefined &&
@@ -508,54 +575,45 @@ export async function refreshKnownAgentCards(
   return result;
 }
 
+/**
+ * The directory's answer to the atproto plugin's card events, heard in the
+ * main process as the agent-discovery class heard them: a discovered card
+ * saves or refreshes its agent and is announced as discovered or refreshed;
+ * an unavailable card marks its agents for the refresh loop.
+ */
 export function registerAtprotoBrainCardHandlers(
-  context: EntityPluginContext,
+  runtime: Pick<ServiceRuntime, "listen">,
+  context: AgentContext,
 ): void {
-  context.messaging.subscribe(
-    ATPROTO_BRAIN_CARD_DISCOVERED,
-    async (message) => {
-      const parsed = atprotoBrainCardDiscoveredPayloadSchema.parse(
-        message.payload,
-      );
-      const result = await upsertAgentFromCard(context, parsed);
-      if (result.conflict) return { success: true };
-      const eventPayload = buildEventPayload({
-        agent: result.agent,
-        repoDid: parsed.repoDid,
-        uri: parsed.uri,
-        cid: parsed.cid,
-        record: parsed.record,
-      });
-      await emitDiscoveryEvent(
-        context,
-        result.created
-          ? ATPROTO_BRAIN_DISCOVERED
-          : ATPROTO_BRAIN_CARD_REFRESHED,
-        eventPayload,
-      );
-      return { success: true, data: eventPayload };
-    },
-  );
+  runtime.listen(atprotoBrainCardDiscoveredChannel, async ({ payload }) => {
+    const result = await upsertAgentFromCard(context, payload);
+    if (result.conflict || result.skipped) return;
+    const eventPayload = buildEventPayload({
+      agent: result.agent,
+      repoDid: payload.repoDid,
+      uri: payload.uri,
+      cid: payload.cid,
+      record: payload.record,
+    });
+    await context.messaging.broadcast(
+      result.created
+        ? atprotoBrainDiscoveredChannel
+        : atprotoBrainCardRefreshedChannel,
+      eventPayload,
+    );
+  });
 
-  context.messaging.subscribe(
-    ATPROTO_BRAIN_CARD_UNAVAILABLE,
-    async (message) => {
-      const parsed = atprotoBrainCardUnavailablePayloadSchema.parse(
-        message.payload,
-      );
-      const agents = await context.entityService.listEntities(
-        {
-          entityType: "agent",
-        },
-        agentEntitySchema,
-      );
-      const matching = agents.filter(
-        (agent) => agent.metadata.repoDid === parsed.repoDid,
-      );
-      for (const agent of matching) {
-        await markAgentCardUnavailable(context, agent, parsed);
-      }
-      return { success: true, data: { updated: matching.length } };
-    },
-  );
+  runtime.listen(atprotoBrainCardUnavailableChannel, async ({ payload }) => {
+    const agents = await context.entityService.listEntities(
+      { entityType: "agent" },
+      agentEntitySchema,
+    );
+    const matching = agents.filter(
+      (agent) => agent.metadata.repoDid === payload.repoDid,
+    );
+    const store = cardRefreshStore(context);
+    for (const agent of matching) {
+      await markAgentCardUnavailable(store, agent, payload);
+    }
+  });
 }

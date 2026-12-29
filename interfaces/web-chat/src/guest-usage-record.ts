@@ -1,8 +1,8 @@
-import { createHash, randomBytes } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import type {
-  IRuntimeStateNamespace,
-  IRuntimeStateStore,
-} from "@brains/plugins";
+  ClassRuntimeState,
+  ClassRuntimeStateStore,
+} from "@brains/sdk/internal/interface-runtime";
 import { z } from "@brains/utils/zod";
 import {
   guestRefusalCategorySchema,
@@ -14,6 +14,7 @@ import {
 import { attempt, retry } from "./cas-retry";
 import { guestAdmissionDenialSchema } from "./guest-admission-state";
 import type { GuestUsageBounds } from "./guest-policy";
+import { digest } from "./guest-digest";
 
 export type { GuestUsageBounds } from "./guest-policy";
 
@@ -50,6 +51,15 @@ const storedBytes = (ledger: Ledger | null): number =>
     (total, place) => total + (place.bytes ?? 0),
     0,
   );
+
+/** How long a record is kept, in the owner's words. */
+function retention(seconds: number): string {
+  if (seconds % 86_400 === 0)
+    return seconds === 86_400 ? "1 day" : `${seconds / 86_400} days`;
+  if (seconds % 3600 === 0)
+    return seconds === 3600 ? "1 hour" : `${seconds / 3600} hours`;
+  return seconds === 1 ? "1 second" : `${seconds} seconds`;
+}
 
 export interface GuestUsageHealth {
   status: "healthy" | "degraded" | "unhealthy";
@@ -203,10 +213,6 @@ function within(text: string, bytes: number): string {
   return kept.text;
 }
 
-function digest(...parts: string[]): string {
-  return createHash("sha256").update(JSON.stringify(parts)).digest("hex");
-}
-
 /**
  * The owner's record of what the public guest endpoint did. A request takes a
  * place before the admission ledger is asked, so a full or unwritable record
@@ -240,7 +246,7 @@ export class GuestUsageRecord {
     );
   }
 
-  private readonly state: IRuntimeStateNamespace;
+  private readonly state: ClassRuntimeState;
   private readonly bounds: GuestUsageBounds;
   private readonly now: () => number;
   /** Counted denials not yet written, by day and reason; flushed on maintenance. */
@@ -252,7 +258,7 @@ export class GuestUsageRecord {
   >();
 
   constructor(
-    state: IRuntimeStateNamespace,
+    state: ClassRuntimeState,
     bounds: GuestUsageBounds,
     now: () => number,
   ) {
@@ -261,28 +267,28 @@ export class GuestUsageRecord {
     this.now = now;
   }
 
-  private ledger(): IRuntimeStateStore<Ledger> {
+  private ledger(): ClassRuntimeStateStore<Ledger> {
     return this.state.scoped({
       namespace: LEDGER_NAMESPACE,
       schema: ledgerSchema,
     });
   }
 
-  private denialLedger(): IRuntimeStateStore<DenialLedger> {
+  private denialLedger(): ClassRuntimeStateStore<DenialLedger> {
     return this.state.scoped({
       namespace: DENIAL_LEDGER_NAMESPACE,
       schema: denialLedgerSchema,
     });
   }
 
-  private denialEvents(): IRuntimeStateStore<GuestUsageDenial> {
+  private denialEvents(): ClassRuntimeStateStore<GuestUsageDenial> {
     return this.state.scoped({
       namespace: DENIALS_NAMESPACE,
       schema: guestUsageDenialSchema,
     });
   }
 
-  private denialCountRows(): IRuntimeStateStore<DenialCounts> {
+  private denialCountRows(): ClassRuntimeStateStore<DenialCounts> {
     return this.state.scoped({
       namespace: COUNTS_NAMESPACE,
       schema: denialCountsSchema,
@@ -304,7 +310,7 @@ export class GuestUsageRecord {
     return created.salt;
   }
 
-  private events(): IRuntimeStateStore<GuestUsageEvent> {
+  private events(): ClassRuntimeStateStore<GuestUsageEvent> {
     return this.state.scoped({
       namespace: EVENTS_NAMESPACE,
       schema: guestUsageEventSchema,
@@ -354,6 +360,20 @@ export class GuestUsageRecord {
       // event was never written.
       this.failing = true;
       return "unavailable";
+    }
+  }
+
+  /**
+   * Whether a new request would get a place. Reads only: it takes none, and
+   * an unreadable record has no room, as it admits nothing.
+   */
+  async hasRoom(): Promise<boolean> {
+    try {
+      const ledger = await this.ledger().get(LEDGER_KEY);
+      return !ledger || !this.isFull(ledger);
+    } catch {
+      // Storage errors can carry recorded values; the answer is only "no".
+      return false;
     }
   }
 
@@ -684,8 +704,8 @@ export class GuestUsageRecord {
     L extends { places: Record<string, { retainUntil: number }> },
     E,
   >(
-    ledgers: IRuntimeStateStore<L>,
-    events: IRuntimeStateStore<E>,
+    ledgers: ClassRuntimeStateStore<L>,
+    events: ClassRuntimeStateStore<E>,
     now: number,
   ): Promise<void> {
     const ledger = await ledgers.get(LEDGER_KEY);
@@ -747,13 +767,12 @@ export class GuestUsageRecord {
       if (ledger && this.isFull(ledger))
         return {
           status: "degraded",
-          message:
-            "Guest usage record is full; new guest questions are refused until retention frees room.",
+          message: `Guest usage record is full. Ask is unavailable to visitors until cleanup removes expired records. Each question is kept for ${retention(this.bounds.retentionSeconds)}.`,
           details,
         };
       return {
         status: "healthy",
-        message: "Guest usage record is recording.",
+        message: "Recording guest questions.",
         details,
       };
     } catch {

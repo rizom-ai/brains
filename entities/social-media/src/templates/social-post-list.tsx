@@ -1,13 +1,8 @@
 import type { JSX } from "react";
 import { truncateText } from "@brains/utils/string-utils";
-import type { PaginationInfo } from "@brains/plugins";
-import {
-  Head,
-  Pagination,
-  StatusBadge,
-  Card,
-  formatDate,
-} from "@brains/ui-library";
+import type { PaginationInfo } from "@brains/sdk/internal/presentation";
+import { Card, formatDate } from "@rizom/brain-ui";
+import { Head, Pagination, StatusBadge } from "@rizom/brain-ui/internal";
 import type { SocialPostView } from "./social-post-view";
 
 export interface SocialPostListProps {
@@ -47,7 +42,7 @@ export const SocialPostListTemplate = ({
                       {post.coverImageUrl && (
                         <img
                           src={post.coverImageUrl}
-                          alt={post.frontmatter.title}
+                          alt={post.coverImageAlt ?? post.frontmatter.title}
                           className="w-full sm:w-24 h-48 sm:h-24 object-cover rounded-lg shrink-0"
                         />
                       )}

@@ -6,7 +6,7 @@ This document outlines the development workflow and best practices for the Brain
 
 ### Prerequisites
 
-- **Bun**: Version 1.4.0 or later
+- **Bun**: Version 1.5.0 or later
 - **Node.js**: Version 24.18+ (repository tooling; application runtime remains Bun)
 - **Git**: For version control
 - **SQLite**: Included with most systems
@@ -26,7 +26,7 @@ bun install
 # `brain init` scaffolds a `.env.example` into the brain directory; copy it to
 # `.env` and fill in your keys.
 cd ~/Documents/yeehaa-io
-cp .env.example .env   # then edit .env and add AI_API_KEY at minimum
+cp .env.example .env   # then edit .env and add OPENAI_API_KEY at minimum
 bunx brain start
 
 # During framework development you can still run the in-tree CLI from another instance dir.
@@ -36,8 +36,7 @@ bunx brain start
 
 Recommended VS Code extensions:
 
-- **ESLint**: For linting support
-- **Prettier**: For code formatting
+- **Prettier**: Format on save; with no Prettier config in the repo its defaults match `bun fmt`
 - **Bun for Visual Studio Code**: Bun runtime support
 - **TypeScript and JavaScript**: Enhanced language support
 
@@ -129,16 +128,16 @@ Do not bypass hooks. Fix the failing checks instead.
 ### Required Environment Variables
 
 ```bash
-# AI Service — single key for all providers (auto-detected from model name)
-AI_API_KEY=your-api-key-here
-
-# Optional: separate key for image generation (defaults to AI_API_KEY)
-# AI_IMAGE_KEY=your-image-key-here
+# AI Service — one key per provider; set the ones your models use.
+# The default chat, image and embedding models are OpenAI's.
+OPENAI_API_KEY=your-openai-key
+# ANTHROPIC_API_KEY=your-anthropic-key
+# GOOGLE_GENERATIVE_AI_API_KEY=your-google-key
 
 # Optional: git-backed sync of brain content
 GIT_SYNC_TOKEN=ghp_...
 
-# Optional deprecated static fallback for MCP HTTP clients that cannot use OAuth/passkeys
+# Optional static token for MCP HTTP clients: local development only; a production brain refuses it
 MCP_AUTH_TOKEN=...
 
 # Optional: Discord interface
@@ -169,9 +168,9 @@ The main workspace areas are:
 ```
 shell/*       # Core runtime, orchestration, and services
 shared/*      # Utilities, themes, UI, test helpers
-entities/*    # EntityPlugin packages
-plugins/*     # ServicePlugin packages
-interfaces/*  # InterfacePlugin packages
+entities/*    # Entity packages (defineEntityPackage)
+plugins/*     # Services (defineServicePlugin)
+interfaces/*  # Interfaces (defineInterface, defineMessageInterface)
 brains/*      # Brain model packages
 sites/*       # Site packages
 packages/*    # Standalone distributable packages
@@ -257,27 +256,86 @@ bun run eval --skip-llm-judge --max-parallel 1
 bun run eval --samples 5 --min-pass-rate 0.8
 ```
 
+`bun run eval` builds the brain first, so a run evaluates the current source rather than the last build. Each suite in `brain.eval.yaml` boots one composition and runs the cases tagged for it (`recipe-<suite>`): `headless`, `personal`, `professional`, `providers`, `network`, `team` and `docs`. `network` uses the eval process's simulated peer brains and saved pages. The model and judge still use their configured providers; `--skip-llm-judge` skips only the judge.
+
+```bash
+bun run eval --suite network
+```
+
+Before changing tool discovery, inspect `bun run eval --suite personal --tool-coverage`. It lists the registered Admin tools individually required by an assertion, those allowed as alternatives, and those only forbidden. Registration does not guarantee availability on a particular turn. A prohibition is not evidence the model can find the tool.
+
+For a paid discovery comparison, use the same model, judge, sample count and pass threshold before and after. From `packages/brain-cli`, run `bun run eval --suite personal --samples 1 --min-pass-rate 1` and repeat for Team. For focused runs use `--test` with the relevant discovery case IDs, not `--tags discovery`: a tag override replaces the suite filter. The discovery cases include role changes, shared conversations, confirmation cancellation, ambiguous requests, Dutch follow-ups and switches between services. The external evaluation actor has no local Admin account; a group write must fail at that boundary. The registered-Admin success path is exercised in `plugins/admin/test/agent-surface.test.ts`.
+
+Archive `eval-results/latest.json` and `eval-results/model-comparison.json` privately after each run. Comparison diagnostics count behavioral and efficiency failures separately; a case can fail both and neither is waived. The first input is the average first model request per observed turn, including its tools and history. Inspect `turnResults[].metrics.modelCalls` for subsequent calls and cache reads. Estimates use the repository's model rates, not an invoice. Missing telemetry or an unpriced call is not free. Compare whole-task tokens, calls and latency as well as the first input; discovery can add a model step.
+
+For MCP parity, run the same cases on fresh direct-agent and in-process basic MCP brains. From `packages/brain-cli`, with provider access approved:
+
+```bash
+compare_eval() {
+  bun run eval --suite "$1" --test "$2" &&
+    bun run eval --suite "$1" --test "$2" --mcp-basic
+}
+compare_eval headless job-status-recovery,tool-invocation-job-status-dispute,tool-invocation-system-job-status
+compare_eval personal confirmation-recovery,mcp-long-note-update,mcp-verbatim-create,mcp-verbatim-update
+compare_eval team team-tool-directory-sync-status,team-permission-public-save-note-denied
+```
+
+Compare case IDs, tool arguments, refusal and confirmation outcomes, and stored changes, not exact prose. An agent error fails its turn; it must not discard later turns. In-process MCP observes the brain's own turn events for tool assertions. A remote `--url` client cannot observe them. Do not use remote MCP for trace assertions or basic MCP for attachment cases.
+
+Cases tagged `requires-supervised-git` need the supervised Git broker, which an in-process eval brain does not run. They run against the publishing test app through its MCP endpoint, authenticated with a local development token:
+
+```bash
+# Terminal 1: needs OPENAI_API_KEY, from the environment or test-apps/publishing/.env;
+# the app seeds itself and creates its local git remote on first boot
+MCP_AUTH_TOKEN=dev-token sh scripts/start-test-app.sh publishing
+
+# Terminal 2
+MCP_AUTH_TOKEN=dev-token bun run eval:git
+```
+
+`--mcp-basic --url` evaluates any running brain this way. Its static token is a non-Anchor Admin, so cases that need another caller are refused.
+
+### Plugin evals
+
+A package's plugin evals live in `evals/` and run with the package's `bun run eval`. `evals/eval.yaml` names the plugin they run against:
+
+```yaml
+plugin: "@brains/faq" # the module to import
+export: default # the export providing the plugin; the default export when omitted
+pluginId: faq # the plugin id the canonical brain installs the package under
+ownedTypePluginId: faq-entity # where a service keeping its type's id installs that type
+model: gpt-5.4-mini
+config: {} # optional, passed to the package, plugin class or factory
+```
+
+The loader takes only the named export, so adding an export never changes which plugin the evals run against. An export that is a plugin package definition, such as a declarative entity package's default export, is instantiated with `config`, as a brain installs it. `pluginId: wishlist` installs a first-party entity package under the plugin id the canonical brain keeps for it. A first-party service that keeps an id its own type has, as faq does, also names where that type installs (`ownedTypePluginId: faq-entity`), as the canonical brain installs it. Each plugin test case addresses its handler by that plugin's id (`plugin: faq`). A plugin that exists only for its evals, such as the SWOT eval plugin, is served from an eval-only `./eval` subpath (`src/eval/`), which production code never imports.
+
 ### Example Unit Tests
 
 Testing a plugin with the provided harness:
 
 ```typescript
 import { describe, it, expect, beforeEach } from "bun:test";
+import { instantiatePluginPackageDefinition } from "@brains/plugins";
 import { createServicePluginHarness } from "@brains/plugins/test";
-import { LinkPlugin } from "../src";
+import faqPackage from "../src";
 
-describe("LinkPlugin", () => {
+describe("the faq package", () => {
   let harness: ReturnType<typeof createServicePluginHarness>;
-  let plugin: LinkPlugin;
 
   beforeEach(async () => {
     harness = createServicePluginHarness();
-    plugin = new LinkPlugin();
-    await harness.installPlugin(plugin);
+    for (const plugin of instantiatePluginPackageDefinition(
+      faqPackage,
+      {},
+      { name: "@brains/faq", version: "0.0.0" },
+      { pluginId: "faq", ownedTypePluginId: "faq-entity" },
+    ))
+      await harness.installPlugin(plugin);
   });
 
-  it("registers the link entity type on install", async () => {
-    expect(harness.getRegisteredEntityTypes()).toContain("link");
+  it("registers the faq entity type on install", async () => {
+    expect(harness.getRegisteredEntityTypes()).toContain("faq");
   });
 });
 ```

@@ -4,6 +4,7 @@ import {
   elementBounds,
   elementDisplay,
   evaluatePage,
+  evaluatePageWith,
   runPageChecks,
 } from "./page";
 import { isStudioAppShellSurface } from "./surfaces";
@@ -61,19 +62,106 @@ export async function checkLayout(
       studioTypeRoles,
       hostedCardHeadings,
       tagPlaceholdersFit,
+      wordsStayWhole,
+      selectedMarkersClear,
     ]);
   if (surface === "studio-overview") await checkOverviewNavigation(page);
+  if (width <= 640 && !STUDY_STATE) {
+    if (surface === "studio-overview")
+      await checkPhoneRow(
+        page,
+        "[data-home-composer] select, [data-home-composer] button",
+        3,
+      );
+    if (surface === "studio-board")
+      await checkPhoneRow(page, '[aria-label="Filter by column"] button', 5);
+    if (surface === "studio-board-open")
+      await checkPhoneRow(
+        page,
+        "[data-operator-detail-pane] form :is(input,button[type=submit])",
+        2,
+      );
+    if (surface === "studio-chat")
+      await checkPhoneRow(
+        page,
+        ".studio-chat-composer-form :is(label,textarea,button[type=submit])",
+        3,
+      );
+  }
   if (surface.startsWith("studio-chat"))
     await checkStudioChatLayout(page, width, viewportHeight);
   if (isStudioAppShellSurface(surface))
     await checkStudioEditorLayout(page, surface, width, viewportHeight);
 }
 
+async function checkPhoneRow(
+  page: Bun.WebView,
+  selector: string,
+  count: number,
+): Promise<void> {
+  const { width, boxes } = await evaluatePageWith(
+    page,
+    (query: string) => ({
+      width: innerWidth,
+      boxes: [...document.querySelectorAll(query)].map((node) => {
+        const { left, right, width, height, bottom } =
+          node.getBoundingClientRect();
+        return { left, right, width, height, bottom };
+      }),
+    }),
+    selector,
+  );
+  const baseline = boxes[0]?.bottom ?? 0;
+  if (
+    boxes.length !== count ||
+    boxes.some(
+      (box) =>
+        box.width < 44 ||
+        box.height < 44 ||
+        Math.abs(box.bottom - baseline) > 1 ||
+        box.left < 0 ||
+        box.right > width,
+    )
+  )
+    throw new Error(
+      `Expected ${count} touch targets on one phone row: ${selector} ${JSON.stringify(boxes)}`,
+    );
+}
+
 async function checkStudioPhoneChrome(page: Bun.WebView): Promise<void> {
   const chrome = await elementBounds(page, ".studio > .studio-chrome");
-  if (!chrome || chrome.height > 64) {
-    throw new Error(`Studio header exceeded the phone chrome budget`);
+  // One row plus the device's top safe area. The fixtures have no notch.
+  if (chrome?.height !== 56) {
+    throw new Error(
+      `Expected a 56px Studio phone header, got ${chrome?.height ?? "none"}`,
+    );
   }
+  await evaluatePage(page, () => {
+    const bar = document.querySelector<HTMLElement>(".studio > .studio-chrome");
+    if (!bar) throw new Error("Missing Studio phone bar");
+    const frame = bar.getBoundingClientRect();
+    for (const control of bar.querySelectorAll<HTMLElement>("a, button")) {
+      if (
+        control.closest(".studio-chrome-mobile-navigation, [role=menu]") ||
+        control.classList.contains("studio-skip-content")
+      )
+        continue;
+      const box = control.getBoundingClientRect();
+      if (!box.height) continue;
+      if (
+        box.width < 44 ||
+        box.height < 44 ||
+        box.left < frame.left ||
+        box.right > frame.right ||
+        box.top < frame.top ||
+        box.bottom > frame.bottom
+      ) {
+        throw new Error(
+          `Phone bar target must fit on one row and be at least 44px: ${control.getAttribute("aria-label") ?? control.textContent} ${JSON.stringify(box)}`,
+        );
+      }
+    }
+  });
   const smallActions = await evaluatePage(page, () =>
     Array.from(
       document.querySelectorAll<HTMLElement>(
@@ -113,6 +201,7 @@ async function checkStudioPhoneDocument(
   }
   const hasOpenActionSheet =
     surface === "studio-administration-invitations-form" ||
+    surface === "studio-refine-confirm" ||
     surface.startsWith("studio-navigation");
   await checkPhoneScrollOwnership(
     page,
@@ -127,8 +216,8 @@ async function checkStudioPhoneDocument(
     const records = await elementBounds(
       page,
       STUDY_STATE === "empty"
-        ? ".declarative-detail-master"
-        : ".declarative-detail-master .operator-record-list",
+        ? "[data-detail-master]"
+        : "[data-detail-master] [data-record-list]",
     );
     if (!records || records.width > width)
       throw new Error(
@@ -158,13 +247,23 @@ async function checkPhoneScrollOwnership(
         const overflowY = getComputedStyle(element).overflowY;
         return (
           (overflowY === "auto" || overflowY === "scroll") &&
-          element.scrollHeight > element.clientHeight + 1
+          element.scrollHeight > element.clientHeight + 1 &&
+          // A sheet pulled up over the page scrolls on its own, as a dialog does.
+          !(
+            element.closest("[data-studio-sheet]") &&
+            getComputedStyle(
+              element.closest<HTMLElement>("[data-studio-sheet]") ?? element,
+            ).position === "fixed"
+          )
         );
       })
       .map((element) => element.className.toString().slice(0, 60)),
   );
   if (hasOpenActionSheet) {
-    const dialog = await elementBounds(page, '[role="dialog"]');
+    const dialog = await elementBounds(
+      page,
+      '[role="dialog"], [role="alertdialog"]',
+    );
     if (!dialog || dialog.y + dialog.height > viewportHeight + 1) {
       throw new Error(`Studio action sheet escaped the phone viewport`);
     }
@@ -198,13 +297,24 @@ async function checkPhonePageHead(
   width: number,
   dimensions: DocumentDimensions,
 ): Promise<void> {
-  const head = await elementBounds(page, ".studio-page-head");
-  if (!head || head.y > 132) {
+  // On a phone the top bar carries the title; what stays of the head (facts,
+  // switches) starts the page, and a head with nothing left is not drawn.
+  const shown = await evaluatePage(page, () => {
+    const element = document.querySelector(".studio-page-head");
+    return element !== null && getComputedStyle(element).display !== "none";
+  });
+  const head = shown
+    ? await elementBounds(page, ".studio-page-head")
+    : { x: 0, y: 0, width: 0, height: 0 };
+  // Measured from the top bar's foot.
+  const bar = await elementBounds(page, ".studio > .studio-chrome");
+  const barFoot = bar ? bar.y + bar.height : 56;
+  if (!head || head.y > barFoot + 76) {
     const chrome = await evaluatePage(page, () =>
       [
         ".console-strip",
         ".rail",
-        ".studio-mobile-switcher",
+        "[data-studio-tab-bar]",
         "[data-studio-body]",
         ".studio-workspace-frame",
         "[data-studio-library]",
@@ -224,16 +334,20 @@ async function checkPhonePageHead(
     surface === "studio-library" ||
     surface.startsWith("studio-administration-invitations");
   if (expectsPrimaryAction) {
-    const action = await elementBounds(page, ".studio-page-head-action");
+    // The page's one action sits in the phone's top bar, on screen.
+    const action = await elementBounds(page, "[data-studio-phone-action]");
+    const bar = await elementBounds(page, ".studio-chrome");
     if (
       !action ||
-      action.y < head.y - 1 ||
-      action.y + action.height > head.y + head.height + 1 ||
+      !bar ||
+      action.width === 0 ||
+      action.y < bar.y - 1 ||
+      action.y + action.height > bar.y + bar.height + 1 ||
       action.x < 11 ||
       action.x + action.width > dimensions.clientWidth - 11
     ) {
       throw new Error(
-        `Studio primary action escaped the phone page head: ${JSON.stringify(action)}`,
+        `Studio primary action is not in the phone top bar: ${JSON.stringify(action)}`,
       );
     }
   }
@@ -243,48 +357,26 @@ async function checkPhoneContextPicker(
   page: Bun.WebView,
   hasOpenActionSheet: boolean,
 ): Promise<void> {
-  const switcherState = await evaluatePage(page, () => {
-    const rail = document.querySelector(".rail");
-    if (!(rail instanceof HTMLElement)) return undefined;
-    if (getComputedStyle(rail).display === "none") {
-      return { visible: false, overflow: false, focusReached: true };
-    }
-    const switcher = rail.querySelector(".studio-mobile-switcher");
-    const desktopTypes = rail.querySelector(".types");
-    if (!(switcher instanceof HTMLButtonElement)) {
-      return { visible: true, overflow: false, focusReached: false };
-    }
-    switcher.focus();
-    const focusReached = document.activeElement === switcher;
-    switcher.blur();
-    const railBounds = rail.getBoundingClientRect();
-    const switcherBounds = switcher.getBoundingClientRect();
-    return {
-      visible: getComputedStyle(switcher).display !== "none",
-      overflow: rail.scrollWidth > rail.clientWidth + 1,
-      focusReached,
-      desktopTypesHidden:
-        desktopTypes instanceof HTMLElement &&
-        getComputedStyle(desktopTypes).display === "none",
-      height: railBounds.height,
-      triggerWidth: switcherBounds.width,
-      availableWidth: railBounds.width - 24,
-    };
+  // The phone's sections: a tab bar that fits the screen and takes focus.
+  const tabBar = await evaluatePage(page, () => {
+    const bar = document.querySelector("[data-studio-tab-bar]");
+    if (
+      !(bar instanceof HTMLElement) ||
+      getComputedStyle(bar).display === "none"
+    )
+      return undefined;
+    const first = bar.querySelector("[data-studio-tab]");
+    if (!(first instanceof HTMLElement))
+      return { overflow: false, focusReached: false };
+    first.focus();
+    const focusReached = document.activeElement === first;
+    first.blur();
+    return { overflow: bar.scrollWidth > bar.clientWidth + 1, focusReached };
   });
-  if (
-    switcherState?.visible &&
-    (switcherState.overflow ||
-      switcherState.desktopTypesHidden !== true ||
-      switcherState.height > 56 ||
-      Math.abs(switcherState.triggerWidth - switcherState.availableWidth) > 1)
-  ) {
-    throw new Error(
-      `Studio phone context picker exceeded its chrome budget: ${JSON.stringify(switcherState)}`,
-    );
-  }
-  if (!hasOpenActionSheet && switcherState?.focusReached === false) {
-    throw new Error(`Studio phone context picker was not keyboard reachable`);
-  }
+  if (tabBar?.overflow)
+    throw new Error("Studio phone tab bar overflows the screen");
+  if (!hasOpenActionSheet && tabBar?.focusReached === false)
+    throw new Error("Studio phone tab bar was not keyboard reachable");
 }
 
 // Page checks: serialized into the page, so each is self-contained.
@@ -292,12 +384,39 @@ async function checkPhoneContextPicker(
 function pageHeadingInsets(): void {
   const head = document.querySelector<HTMLElement>("[data-studio-page-head]");
   const frame = head?.closest<HTMLElement>(
-    "[data-studio-editor], [data-studio-library], .studio-workspace-frame, .studio-chat-workspace, .account-shell",
+    "[data-studio-editor], [data-studio-library], .studio-workspace-frame, .studio-chat-workspace, .account-column",
   );
   if (!head || !frame) return;
+  // A head with nothing left on a phone (a singleton) is not drawn there.
+  if (getComputedStyle(head).display === "none") return;
+  if (
+    innerWidth <= 640 &&
+    head.querySelector('textarea[name="title"]') &&
+    head.offsetHeight === 0
+  ) {
+    const edit = document.querySelector<HTMLElement>(
+      ".studio-chrome-page button",
+    );
+    if (!edit || edit.offsetHeight < 44 || !edit.textContent.trim())
+      throw new Error("The folded title must be editable from the phone bar");
+    return;
+  }
+  // On a phone the top bar names the page; its head keeps only what is left.
+  if (innerWidth <= 640 && head.hasAttribute("data-studio-head-barred")) {
+    const named = document.querySelector(".studio-chrome-page");
+    if (
+      !named ||
+      getComputedStyle(named).display === "none" ||
+      !named.textContent.trim()
+    )
+      throw new Error("The phone top bar does not name the page");
+    if (getComputedStyle(head.querySelector("h1") ?? head).display !== "none")
+      throw new Error("A phone page names itself twice");
+    return;
+  }
   const box = head.getBoundingClientRect();
   const parent = frame.getBoundingClientRect();
-  const inset = innerWidth <= 640 ? 20 : 36;
+  const inset = innerWidth <= 640 ? 16 : 36;
   const left = box.left - parent.left - frame.clientLeft + frame.scrollLeft;
   const right = frame.clientWidth - left - box.width;
   const top = box.top - parent.top - frame.clientTop + frame.scrollTop;
@@ -314,12 +433,13 @@ function pageHeadingInsets(): void {
   if (
     !title ||
     getComputedStyle(title).fontSize !==
-      (innerWidth <= 640 ? "29px" : "36px") ||
+      (innerWidth <= 640 ? "26px" : "36px") ||
     getComputedStyle(title).fontWeight !== "600"
   )
     throw new Error("Page heading display scale diverged");
+  // On a phone the action is in the top bar; the head keeps none to place.
   const action = head.querySelector(".studio-page-head-action");
-  if (action) {
+  if (action && getComputedStyle(action).display !== "none") {
     const control = action.getBoundingClientRect();
     const heading = title.getBoundingClientRect();
     if (
@@ -340,7 +460,8 @@ function pageHeadingInsets(): void {
 function studioTypeRoles(): void {
   const typeRoles = [
     {
-      selector: ".people-detail-name, .studio-leaf-head h2",
+      selector:
+        ".people-detail-name, .account-section-title, .studio-leaf-head h2",
       size: "24px",
       weight: "500",
       tracking: -0.48,
@@ -353,7 +474,7 @@ function studioTypeRoles(): void {
     },
     {
       selector:
-        '.studio-chrome-brand, .studio-area-title, .studio-leaf-label, .studio-mobile-switcher, [data-studio-editor] aside > div > h2, button[aria-label="Editor view"], [aria-label="Publication actions"] header, [aria-label="Publication actions"] b, [data-studio-shell] th',
+        '.studio-leaf-label, [data-studio-editor] aside > div > h2, button[aria-label="Editor view"], [aria-label="Publication actions"] header, [aria-label="Publication actions"] b, [data-studio-shell] th',
       size: "10px",
       weight: "600",
       tracking: 1.2,
@@ -388,9 +509,7 @@ function hostedCardHeadings(): void {
     // Attention disclosures retain the shared control's separate callout role.
     "18px": "500",
   };
-  for (const title of document.querySelectorAll(
-    ".declarative-card > header > h2",
-  )) {
+  for (const title of document.querySelectorAll("[data-card] > header > h2")) {
     if (!title.parentElement) throw new Error("Missing card heading owner");
     const font = getComputedStyle(title);
     const owner = getComputedStyle(title.parentElement);
@@ -420,7 +539,7 @@ function tagPlaceholdersFit(): void {
   const context = document.createElement("canvas").getContext("2d");
   if (!context) throw new Error("Cannot measure tag placeholders");
   for (const input of document.querySelectorAll<HTMLInputElement>(
-    'input[placeholder="Add tag"]',
+    "input[data-studio-list-add]",
   )) {
     if (!input.getBoundingClientRect().width) continue;
     const font = getComputedStyle(input);
@@ -435,24 +554,85 @@ function tagPlaceholdersFit(): void {
   }
 }
 
+/**
+ * Prose words never break across lines: a narrow column that splits "Review"
+ * into "Revie / w" is squeezed, not wrapped. Identifiers and URLs may break.
+ */
+function wordsStayWhole(): void {
+  const root = document.querySelector("main") ?? document.body;
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const text = node.textContent ?? "";
+    for (const match of text.matchAll(
+      /(?<=^|\s)[A-Za-z]{2,}(?=[.,:;!?)]*(?:\s|$))/g,
+    )) {
+      const range = document.createRange();
+      range.setStart(node, match.index);
+      range.setEnd(node, match.index + match[0].length);
+      const tops = new Set(
+        Array.from(range.getClientRects())
+          .filter((rect) => rect.width > 0)
+          .map((rect) => Math.round(rect.top)),
+      );
+      if (tops.size > 1) {
+        // Name the squeezed element, so the failure points at its column.
+        const parent = node.parentElement;
+        const where = parent
+          ? ` in <${parent.tagName.toLowerCase()} class="${parent.className}"> ${Math.round(parent.getBoundingClientRect().width)}px wide`
+          : "";
+        throw new Error(`The word "${match[0]}" breaks across lines${where}`);
+      }
+    }
+  }
+}
+
+/**
+ * An open row's accent edge keeps clear of its text: a marker drawn on a
+ * flush row sits on the first letter of every line it spans.
+ */
+function selectedMarkersClear(): void {
+  for (const row of document.querySelectorAll<HTMLElement>(
+    'main [aria-current="true"]',
+  )) {
+    // A master hidden beside its open detail draws no marker.
+    if (row.getClientRects().length === 0) continue;
+    if (!getComputedStyle(row).boxShadow.includes("inset")) continue;
+    const text = document.evaluate(
+      ".//text()[normalize-space()]",
+      row,
+      null,
+      XPathResult.FIRST_ORDERED_NODE_TYPE,
+      null,
+    ).singleNodeValue;
+    if (!text) continue;
+    const range = document.createRange();
+    range.selectNodeContents(text);
+    const gap =
+      range.getBoundingClientRect().left - row.getBoundingClientRect().left;
+    if (gap < 8)
+      throw new Error(
+        `An open row's marker sits ${Math.round(gap)}px from its text`,
+      );
+  }
+}
+
 async function checkOverviewNavigation(page: Bun.WebView): Promise<void> {
   await evaluatePage(page, () => {
     const navigation =
       document.querySelector<HTMLElement>(".studio-navigation");
+    // Overview is Home's page; Home lists its other pages under it.
     if (
-      navigation?.dataset["leafOpen"] !== "false" ||
-      navigation.querySelector(".studio-leaf-rail")
+      navigation?.dataset["leafOpen"] !== "true" ||
+      !navigation
+        .querySelector('.studio-leaf-rail[aria-label="Home destinations"]')
+        ?.textContent.includes("Inbox")
     )
-      throw new Error(
-        "Overview must remain a direct destination without a leaf column",
-      );
+      throw new Error("Overview must list Home's pages under Home");
     if (
       innerWidth > 900 &&
-      Math.abs(navigation.getBoundingClientRect().width - 124) > 1
+      Math.abs(navigation.getBoundingClientRect().width - 232) > 1
     )
-      throw new Error(
-        "Overview navigation still reserves a duplicate leaf column",
-      );
+      throw new Error("Studio's sidebar is not one 232px column");
   });
 }
 
@@ -461,18 +641,22 @@ async function checkStudioChatLayout(
   width: number,
   viewportHeight: number,
 ): Promise<void> {
-  const destinations = await elementDisplay(
+  // The conversations stay beside the open one; on a phone one screen shows
+  // at a time, the conversations or the one open over them.
+  const conversations = await elementDisplay(
     page,
-    ".studio-chat-session-picker-trigger",
+    ".studio-chat-session-picker",
   );
-  const sessions = await elementDisplay(page, ".studio-chat-sessions");
-  if (
-    destinations === "missing" ||
-    destinations === "none" ||
-    sessions !== "missing"
-  ) {
-    throw new Error(`Studio Chat must keep history on demand at ${width}px`);
+  const thread = await elementDisplay(page, ".studio-chat-thread");
+  const shown = [conversations, thread].filter(
+    (display) => display !== "missing" && display !== "none",
+  ).length;
+  if (conversations === "missing" || shown !== (width <= 640 ? 1 : 2)) {
+    throw new Error(
+      `Studio Chat must show ${width <= 640 ? "one screen" : "its conversations beside the open one"} at ${width}px`,
+    );
   }
+  if (thread === "none") return;
   const workspace = await elementBounds(page, ".studio-chat-room");
   const composer = await elementBounds(page, ".studio-chat-composer");
   const transcript = await elementBounds(page, ".studio-chat-thread-scroll");
@@ -540,13 +724,17 @@ async function checkStudioEditorLayout(
       properties.width < contentWidth - insets - 2
     )
       throw new Error("System Properties must use the available editor width");
-    if (
-      (await elementDisplay(page, '[aria-label="Editor body view"]')) === "none"
-    )
-      throw new Error("Stacked body modes must remain available on phones");
+    if ((await elementDisplay(page, "[data-markdown-toggle]")) === "none")
+      throw new Error("The Markdown toggle must remain available on phones");
   } else {
-    const modes = await elementDisplay(page, ".studio-mobile-tabs");
-    if (width <= 640 !== (modes !== "none"))
+    // On phones Markdown moves beside Details in the bottom bar.
+    const modes = await elementDisplay(page, "[data-markdown-toggle]");
+    const details = await elementDisplay(page, ".studio-details-toggle");
+    if (
+      modes === "none" ||
+      modes === "missing" ||
+      width <= 640 !== (details !== "none" && details !== "missing")
+    )
       throw new Error(`Studio responsive mode mismatch at ${width}px`);
   }
   if (width <= 900) {
@@ -562,18 +750,24 @@ async function checkStudioEditorLayout(
       const readOnlyProfile = systemFixtures.get(
         surface.slice("studio-system-".length),
       )?.readOnly;
+      // A draft saves as it is typed: its save state stands where Save
+      // does for other entries, in view, but it is no control to size.
+      const saveState = await elementBounds(
+        page,
+        ".studio-editor-head-save-status",
+      );
       if (readOnlyProfile) {
         if (save) throw Error("Read-only profiles must not offer Save");
+      } else if (saveState) {
+        if (saveState.y > 220)
+          throw Error(
+            "Phone save state must remain visible in the document head",
+          );
       } else if (!save || save.width < 44 || save.height < 44 || save.y > 220)
         throw Error("Phone Save must remain visible in the document head");
-      if (
-        more &&
-        (pipeline.x + pipeline.width - (more.x + more.width) > 24 ||
-          more.width < 44 ||
-          more.height < 44)
-      )
+      if (more && (more.y > 220 || more.width < 44 || more.height < 44))
         throw Error(
-          `Phone document actions must stay at the end of the save bar: ${JSON.stringify({ pipeline, more })}`,
+          `Phone document actions must sit beside Save in the head: ${JSON.stringify({ more, save })}`,
         );
     }
   }

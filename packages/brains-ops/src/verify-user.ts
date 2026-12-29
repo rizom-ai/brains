@@ -3,6 +3,7 @@ import { z } from "@brains/utils/zod";
 
 import { loadPilotRegistry, type ResolvedUser } from "./load-registry";
 import { getErrorMessage } from "@brains/utils/error";
+import { fetchWithTimeout } from "./fetch-with-timeout";
 
 export interface VerifyPilotUserOptions {
   fetchImpl?: FetchLike;
@@ -21,7 +22,7 @@ export interface VerifyPilotUserResult {
   handle: string;
   bundles: ResolvedUser["bundles"];
   domain: string;
-  contentRepo: string;
+  contentRepo?: string | undefined;
   checks: string[];
   failedChecks: FailedCheck[];
 }
@@ -99,6 +100,7 @@ export async function verifyPilotUser(
         operationalRetryAttempts,
         operationalRetryDelayMs,
         sleep,
+        options.logger,
       ),
     checks,
     failedChecks,
@@ -161,11 +163,15 @@ async function verifyHealthWithRetry(
   attempts: number,
   delayMs: number,
   sleep: (delayMs: number) => Promise<void>,
+  logger: VerifyPilotUserOptions["logger"],
 ): Promise<void> {
   let lastError: unknown;
   for (let attempt = 1; attempt <= attempts; attempt++) {
     try {
-      await verifyHealth(fetchImpl, baseUrl);
+      const warnings = await verifyHealth(fetchImpl, baseUrl);
+      warnings.forEach((name) =>
+        logger?.(`WARN ${name} needs attention: see the brain's log.`),
+      );
       return;
     } catch (error) {
       lastError = error;
@@ -175,12 +181,13 @@ async function verifyHealthWithRetry(
   throw lastError;
 }
 
+/** The checks that warn: they need the operator, not another deploy. */
 async function verifyHealth(
   fetchImpl: FetchLike,
   baseUrl: string,
-): Promise<void> {
+): Promise<string[]> {
   const endpoint = "/health/operate";
-  const response = await fetchWithTimeout(fetchImpl, `${baseUrl}${endpoint}`, {
+  const response = await fetchVerifying(fetchImpl, `${baseUrl}${endpoint}`, {
     method: "GET",
   });
   const payload: unknown = await response.json().catch(() => null);
@@ -225,6 +232,9 @@ async function verifyHealth(
       );
     }
   }
+  return health.checks
+    .filter(({ status }) => status === "warning")
+    .map(({ name }) => name);
 }
 
 function boundedStatusMessage(message: string): string {
@@ -238,7 +248,7 @@ async function verifyMcpAuthGate(
   fetchImpl: FetchLike,
   baseUrl: string,
 ): Promise<void> {
-  const response = await fetchWithTimeout(fetchImpl, `${baseUrl}/mcp`, {
+  const response = await fetchVerifying(fetchImpl, `${baseUrl}/mcp`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize" }),
@@ -256,7 +266,7 @@ async function verifyLoads(
   url: string,
   label: string,
 ): Promise<void> {
-  const response = await fetchWithTimeout(fetchImpl, url, { method: "GET" });
+  const response = await fetchVerifying(fetchImpl, url, { method: "GET" });
   if (response.status >= 400) {
     throw new Error(
       `${label} ${url} returned ${response.status}, expected < 400`,
@@ -264,21 +274,16 @@ async function verifyLoads(
   }
 }
 
-async function fetchWithTimeout(
+/** A verification request: it follows redirects and gives up after twenty seconds. */
+function fetchVerifying(
   fetchImpl: FetchLike,
   input: string,
   init: RequestInit,
 ): Promise<Response> {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 20_000);
-
-  try {
-    return await fetchImpl(input, {
-      ...init,
-      redirect: "follow",
-      signal: controller.signal,
-    });
-  } finally {
-    clearTimeout(timeout);
-  }
+  return fetchWithTimeout(
+    fetchImpl,
+    input,
+    { ...init, redirect: "follow" },
+    20_000,
+  );
 }

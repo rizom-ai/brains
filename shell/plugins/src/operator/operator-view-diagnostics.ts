@@ -34,11 +34,20 @@ function inspectAuthorLinkTarget(
     });
     return;
   }
+  // A widget has no query of its own for a link to change.
+  if (value["query"] !== undefined && profile === "dashboard") {
+    issues.push({
+      path,
+      message: "A query link is available only in Studio workspaces",
+    });
+    return;
+  }
   if (
     value["kind"] === "external" ||
     value["kind"] === "entity" ||
     value["kind"] === "launch" ||
-    value["kind"] === "detail"
+    value["kind"] === "detail" ||
+    value["kind"] === "query"
   ) {
     issues.push({
       path,
@@ -53,7 +62,9 @@ function inspectAuthorLinkTarget(
     isUnknownRecord(launch) &&
     (launch["target"] === "inbox-open-entity" ||
       launch["target"] === "inbox-capture-note" ||
-      launch["target"] === "inbox-discuss-in-chat")
+      launch["target"] === "inbox-track-action-item" ||
+      launch["target"] === "inbox-discuss-in-chat" ||
+      launch["target"] === "ask-in-chat")
   ) {
     issues.push({
       path: [...path, "launch", "target"],

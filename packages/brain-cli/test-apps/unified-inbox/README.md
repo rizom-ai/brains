@@ -15,11 +15,11 @@ Never point it at a personal or production mailbox.
    chmod 600 .env
    ```
 
-2. Add a capped `AI_API_KEY` plus the dedicated synthetic Migadu mailbox's
+2. Add a capped `OPENAI_API_KEY` plus the dedicated synthetic Migadu mailbox's
    `IMAP_USER` and app-specific `IMAP_PASSWORD` to `.env`. The committed
    `imap.migadu.com` host, port, mailbox, poll mode, and interval remain explicit
    in `brain.yaml`.
-3. To exercise actual digest delivery, also configure the three `SETUP_EMAIL_*` values
+3. To exercise actual digest delivery, also configure the three `MAIL_*` values
    in `.env`. They provide the existing Resend transport and notification recipient.
 
 ## Run
@@ -43,7 +43,7 @@ state. Open **Capture as note** and verify the unsaved note contains the safe su
 readable source link. Confirm that Inbox and Studio expose no reply-draft follow-up, workspace,
 or entity collection. Dashboard should expose only a five-entry read-only summary whose **Open Inbox**
 link returns to that workspace;
-`inbox_list` remains the chat read surface. If digest delivery is configured, verify its
+chat reads the Inbox through `workspace_read`. If digest delivery is configured, verify its
 link resolves to the same workspace. Only restricted derived titles and content-safe
 summaries should appear, source-owned actions should remove resolved items from the live
 projection, and restarting must not create duplicates.

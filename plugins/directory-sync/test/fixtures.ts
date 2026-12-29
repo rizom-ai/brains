@@ -12,6 +12,8 @@ import {
   emptyFrontmatterSchema,
 } from "@brains/plugins/test";
 import type {
+  GitReconciliationCheckpoint,
+  GitReconciliationDelta,
   IDirectorySync,
   IGitSync,
   ImportResult,
@@ -120,12 +122,16 @@ export function createMockDirectorySync(
       duration: 0,
     })),
     processEntityExport: mock(async () => ({ success: true })),
+    deleteForRemovedFile: mock(async () => "deleted" as const),
+    recordPullConflicts: mock(async () => []),
     exportEntities: mock(async () => emptyExportResult()),
     importEntitiesWithProgress: mock(async () => emptyImportResult()),
     exportEntitiesWithProgress: mock(async () => emptyExportResult()),
     importEntities: mock(async () => emptyImportResult()),
     removeOrphanedEntities: mock(async () => ({ deleted: 0, errors: [] })),
     fileOps: {
+      isEntityFile: mock(() => true),
+      readStoredText: mock(async () => ""),
       readEntity: mock(async (): Promise<RawEntity> => ({
         entityType: "topic",
         id: "test",
@@ -150,12 +156,13 @@ export function createMockDirectorySync(
     queueSyncBatch: mock(async (): Promise<BatchResult | null> => null),
     startWatching: mock(async () => {}),
     stopWatching: mock(() => Promise.resolve()),
-    suppressWatchPaths: mock(() => {}),
     ignorePulledWatchPaths: mock(() => {}),
     withoutStoredEchoes: mock(async (paths: string[]) => paths),
+    settleRenames: mock(async () => []),
+    settleMovedFiles: mock(async () => {}),
     recordPendingPullDeletes: mock(async () => {}),
-    isPendingDelete: mock(() => false),
-    completePendingDelete: mock(() => {}),
+    pendingDelete: mock(async () => undefined),
+    completePendingDelete: mock(async () => {}),
     setWatchCallback: mock(() => {}),
   };
   return Object.assign(base, overrides);
@@ -163,10 +170,11 @@ export function createMockDirectorySync(
 
 export function createMockGitSync(overrides: Partial<IGitSync> = {}): IGitSync {
   const base: IGitSync = {
-    initialize: mock(async () => {}),
+    initialize: mock(async () => undefined),
     hasRemote: () => true,
     getStatus: mock(async () => ({
       isRepo: true,
+      connected: true,
       hasChanges: false,
       ahead: 0,
       behind: 0,
@@ -187,10 +195,11 @@ export function createMockGitSync(overrides: Partial<IGitSync> = {}): IGitSync {
       }
       if (status.hasChanges) await sync.commit();
       await sync.push();
-      const { checkpoint } = await sync.getReconciliationDelta();
+      const checkpoint = checkpointOf(await sync.getReconciliationDelta());
       return { pushed: true, checkpoint };
     },
     pull: mock(async () => ({ files: [] })),
+    acknowledgePullConflicts: mock(async () => {}),
     getReconciliationDelta: mock(async () => ({
       mode: "full" as const,
       checkpoint: {
@@ -200,10 +209,21 @@ export function createMockGitSync(overrides: Partial<IGitSync> = {}): IGitSync {
       },
       reason: "missing-checkpoint" as const,
     })),
+    purgeDeletedHistory: mock(async () => ({ purged: [], checkpoint: null })),
     log: mock(async () => []),
     show: mock(async () => ""),
     cleanup: async () => {},
   };
   const sync: IGitSync = Object.assign(base, overrides);
   return sync;
+}
+
+/** The checkpoint a delta reports; a test checkout with history always has one. */
+export function checkpointOf(
+  delta: GitReconciliationDelta,
+): GitReconciliationCheckpoint {
+  if (delta.mode === "no-history") {
+    throw new Error("Expected a checkout with history");
+  }
+  return delta.checkpoint;
 }

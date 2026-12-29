@@ -1,9 +1,15 @@
 import { describe, expect, test } from "bun:test";
 import type { BaseEntity } from "@brains/plugins";
 
-import { GroupingDefinitionSource } from "../src/grouping-definition-source";
-import { groupingDefinitionsAdapter } from "../src/entity/grouping-definitions";
+import {
+  GroupingDefinitionSource,
+  type MemberGroup,
+} from "../src/grouping-definition-source";
+
+import { readGroupingDefinitions } from "../src/grouping-definitions";
+import { createStudioPlugins } from "./studio-plugins";
 import { groupingDefinitionsFrontmatterSchema } from "../src/grouping-definitions-contract";
+import { isDeclaredEntityType } from "@brains/plugins/test";
 
 type DefinitionRow = Pick<BaseEntity, "content" | "contentHash">;
 const areas = { label: "Areas", excludeTypes: ["post"], multiple: true };
@@ -47,7 +53,7 @@ describe("grouping definitions contract", () => {
     const definitions = {
       areas: { ...areas, values: [" Acme, Inc. ", "Acme", "acme"] },
     };
-    expect(groupingDefinitionsAdapter.read(document(definitions))).toEqual({
+    expect(readGroupingDefinitions(document(definitions))).toEqual({
       groupings: definitions,
     });
     expect(
@@ -59,20 +65,79 @@ describe("grouping definitions contract", () => {
     ).toBe(false);
   });
   test("keeps even malformed stored documents reconstructable for repair", () => {
+    const type = createStudioPlugins().find((plugin) =>
+      isDeclaredEntityType(plugin),
+    );
+    if (!isDeclaredEntityType(type)) throw new Error("No type plugin");
     const content = "---\ngroupings: [broken\n---\n";
-    expect(groupingDefinitionsAdapter.fromMarkdown(content)).toMatchObject({
+    expect(type.adapter.fromMarkdown(content)).toMatchObject({
       id: "grouping-definitions",
       content,
       metadata: {},
     });
-    expect(() => groupingDefinitionsAdapter.read(content)).toThrow();
-    expect(() => groupingDefinitionsAdapter.read(content)).toThrow();
-    expect(groupingDefinitionsAdapter.hasBody).toBe(false);
-    expect(groupingDefinitionsAdapter.isSingleton).toBe(true);
+    expect(() => readGroupingDefinitions(content)).toThrow();
+    expect(type.adapter.hasBody).toBe(false);
+    expect(type.adapter.isSingleton).toBe(true);
   });
 });
 
 describe("definition source snapshots", () => {
+  test("a project default follows authored overrides and never opens a broken closed grouping", async () => {
+    let content = document({ areas });
+    const source = new GroupingDefinitionSource({
+      projectKey: "initiatives",
+      getContributorTypes: (): string[] => ["note", "post"],
+      read: async (): Promise<DefinitionRow> => ({
+        content,
+        contentHash: content,
+      }),
+      validate: (): void => {},
+      replace: (): void => {},
+    });
+    await source.ensureCurrent();
+    expect(source.getEffectiveSnapshot().groupings).toEqual({
+      areas,
+      initiatives: { label: "Projects", multiple: true },
+    });
+    const override = { ...areas, label: "Clients", values: ["Fleet"] };
+    content = document({ areas, initiatives: override });
+    await source.ensureCurrent({ afterWrite: true });
+    expect(source.getEffectiveSnapshot().groupings).toEqual({
+      areas,
+      initiatives: override,
+    });
+    content = document({ areas, initiatives: { ...override, values: [] } });
+    await source.ensureCurrent();
+    expect(source.getEffectiveSnapshot().groupings).toEqual({ areas });
+    expect(source.getSnapshot().issues.length).toBeGreaterThan(0);
+    content = document({ areas });
+    await source.ensureCurrent();
+    expect(source.getEffectiveSnapshot().groupings["initiatives"]).toEqual({
+      label: "Projects",
+      multiple: true,
+    });
+  });
+  test("an incompatible project key cannot break unrelated groupings", async () => {
+    const source = new GroupingDefinitionSource({
+      projectKey: "title",
+      getContributorTypes: (): string[] => ["note"],
+      read: async (): Promise<DefinitionRow> => ({
+        content: document({ areas }),
+        contentHash: "one",
+      }),
+      validate: (groups): void => {
+        if (groups.some((g) => g.key === "title"))
+          throw new Error("Reserved field");
+      },
+      replace: (groups): void => {
+        expect(groups.map((g) => g.key)).toEqual(["areas"]);
+      },
+    });
+    await source.ensureCurrent();
+    expect(source.getSnapshot().issues).toEqual([
+      { path: ["groupings", "title"], message: "Reserved field" },
+    ]);
+  });
   test("reuses a content revision, publishes removals and cannot be changed through a returned snapshot", async () => {
     let content: string | undefined = document({ areas });
     let reads = 0;
@@ -91,8 +156,17 @@ describe("definition source snapshots", () => {
     await source.ensureCurrent();
     await source.ensureCurrent();
     expect(reads).toBe(2);
+    // Its cardinality is published with it, for a reader that chooses a value.
     expect(replacements).toEqual([
-      [{ key: "areas", field: "areas", label: "Areas", types: ["note"] }],
+      [
+        {
+          key: "areas",
+          field: "areas",
+          label: "Areas",
+          types: ["note"],
+          multiple: true,
+        },
+      ],
     ]);
     const snapshot = source.getSnapshot();
     snapshot.groupings["areas"]?.excludeTypes?.push("note");
@@ -104,6 +178,41 @@ describe("definition source snapshots", () => {
     expect(replacements).toHaveLength(2);
     expect(replacements[1]).toEqual([]);
     expect(source.getSnapshot().groupings).toEqual({});
+  });
+  test("publishes the values a closed grouping allows, as written", async () => {
+    const replacements: unknown[] = [];
+    const source = new GroupingDefinitionSource({
+      getContributorTypes: (): string[] => ["note", "post"],
+      read: async (): Promise<DefinitionRow> => {
+        const content = document({
+          clients: {
+            label: "Clients",
+            multiple: false,
+            values: [" Acme, Inc. ", "Beta"],
+          },
+        });
+        return { content, contentHash: content };
+      },
+      validate: (): void => {},
+      replace: (next): void => {
+        replacements.push(next);
+      },
+    });
+
+    await source.ensureCurrent();
+
+    expect(replacements).toEqual([
+      [
+        {
+          key: "clients",
+          field: "clients",
+          label: "Clients",
+          types: ["note", "post"],
+          multiple: false,
+          values: [" Acme, Inc. ", "Beta"],
+        },
+      ],
+    ]);
   });
   test("drops only invalid entries and explains them without changing valid labels", async () => {
     const source = new GroupingDefinitionSource({
@@ -257,5 +366,67 @@ describe("definition source snapshots", () => {
     await Promise.all([first, second]);
     expect(reads).toBe(2);
     expect(source.getSnapshot().groupings).toEqual({});
+  });
+});
+
+describe("groups a collection type brings with it", () => {
+  test("publishes a member group without an authored definition, which cannot take its key", async () => {
+    const replacements: (readonly unknown[])[] = [];
+    const content = document({
+      series: { label: "My series", multiple: true },
+      areas,
+    });
+    const source = new GroupingDefinitionSource({
+      getContributorTypes: (): string[] => ["note", "post", "series"],
+      // Only types that declare the series field join a series.
+      getMemberGroups: (): MemberGroup[] => [
+        {
+          entityType: "series",
+          label: "Series",
+          multiple: false,
+          types: ["post"],
+        },
+      ],
+      read: async (): Promise<DefinitionRow> => ({
+        content,
+        contentHash: content,
+      }),
+      validate: (): void => {},
+      replace: (next): void => {
+        replacements.push(next);
+      },
+    });
+    await source.ensureCurrent();
+
+    expect(replacements.at(-1)).toEqual([
+      {
+        key: "series",
+        field: "series",
+        label: "Series",
+        types: ["post"],
+        multiple: false,
+      },
+      {
+        key: "areas",
+        field: "areas",
+        label: "Areas",
+        types: ["note", "series"],
+        multiple: true,
+      },
+    ]);
+    expect(source.getSnapshot().issues).toEqual([
+      {
+        path: ["groupings", "series"],
+        message: "Series is built in; it cannot be defined here.",
+      },
+    ]);
+    // What Studio reads offers the built-in group beside the authored ones;
+    // the authored snapshot keeps only what the document defines.
+    expect(source.getEffectiveSnapshot().groupings["series"]).toEqual({
+      label: "Series",
+      multiple: false,
+      excludeTypes: ["note", "series"],
+    });
+    expect(source.getSnapshot().groupings["series"]).toBeUndefined();
   });
 });

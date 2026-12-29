@@ -1,12 +1,12 @@
 import { z } from "@brains/utils/zod";
 import type { AnyEntityDefinition } from "../entity/entity-definition-contract";
-import type { OperatorEntityCatalogDefinition } from "./operator-view-contract";
+import type { OperatorEntityCatalogDefinition } from "./operator-link-contract";
 import {
   operatorIdentifierSchema as identifierSchema,
   operatorRowIdentifierSchema as rowIdentifierSchema,
   operatorLabelSchema as labelSchema,
   operatorShortTextSchema as shortTextSchema,
-} from "./operator-view-contract";
+} from "./operator-view-bounds";
 import type {
   RuntimeOperatorLaunchIntent,
   RuntimeOperatorLinkTarget,
@@ -79,6 +79,7 @@ function entityLinkTarget(input: {
 
 const launchIntentSchema = z.union([
   z.object({ target: z.literal("account-settings") }).strict(),
+  z.object({ target: z.literal("connection"), id: identifierSchema }).strict(),
   z.object({ target: z.literal("invitations") }).strict(),
   z
     .object({
@@ -100,7 +101,28 @@ const launchIntentSchema = z.union([
   z.object({ target: z.literal("publishing") }).strict(),
   z.object({ target: z.literal("site") }).strict(),
   z.object({ target: z.literal("traffic") }).strict(),
-  z.object({ target: z.literal("board") }).strict(),
+  z
+    .object({
+      target: z.literal("opportunity-project"),
+      id: z.string().min(1).max(512),
+    })
+    .strict(),
+  z
+    .object({ target: z.literal("project"), value: z.string().min(1).max(160) })
+    .strict(),
+  z
+    .object({
+      target: z.literal("board"),
+      project: z.string().min(1).max(160).optional(),
+    })
+    .strict(),
+  z
+    .object({
+      target: z.literal("memory"),
+      channel: z.string().trim().min(1).max(300).optional(),
+      selected: rowIdentifierSchema.optional(),
+    })
+    .strict(),
   z
     .object({
       target: z.literal("inbox-open-entity"),
@@ -119,10 +141,26 @@ const launchIntentSchema = z.union([
     .strict(),
   z
     .object({
+      target: z.literal("inbox-track-action-item"),
+      sourceId: identifierSchema,
+      title: shortTextSchema,
+      summary: z.string().trim().min(1).max(1_000).optional(),
+      entityType: identifierSchema,
+      entityId: identifierSchema,
+    })
+    .strict(),
+  z
+    .object({
       target: z.literal("inbox-discuss-in-chat"),
       sourceId: identifierSchema,
       itemId: z.string().trim().min(1).max(300),
       label: z.string().trim().min(1).max(160),
+    })
+    .strict(),
+  z
+    .object({
+      target: z.literal("ask-in-chat"),
+      question: z.string().trim().min(1).max(500),
     })
     .strict(),
 ]);
@@ -139,6 +177,25 @@ function launchLinkTarget(input: {
   readonly launch: RuntimeOperatorLaunchIntent;
 }): RuntimeOperatorLinkTarget {
   return { kind: "launch", launch: input.launch };
+}
+
+/**
+ * The workspace query a link sets: each key to its value, or out of the
+ * query when null. At least one key, so the link always changes something.
+ */
+const queryChangeSchema = z
+  .record(identifierSchema, rowIdentifierSchema.nullable())
+  .refine((query) => Object.keys(query).length > 0, {
+    message: "A query link must set or clear at least one key",
+  })
+  .refine((query) => Object.keys(query).length <= 10, {
+    message: "A query link changes at most ten keys",
+  });
+
+function queryLinkTarget(input: {
+  readonly query: Readonly<Record<string, string | null>>;
+}): RuntimeOperatorLinkTarget {
+  return { kind: "query", query: input.query };
 }
 
 function detailLinkTarget(input: {
@@ -173,6 +230,7 @@ export const linkTargetSchema: z.ZodType<RuntimeOperatorLinkTarget, unknown> =
       .object({ detail: z.object({ itemId: rowIdentifierSchema }).strict() })
       .strict()
       .transform(detailLinkTarget),
+    z.object({ query: queryChangeSchema }).strict().transform(queryLinkTarget),
     z
       .object({ kind: z.literal("external"), href: safeExternalUrlSchema })
       .strict(),
@@ -189,4 +247,5 @@ export const linkTargetSchema: z.ZodType<RuntimeOperatorLinkTarget, unknown> =
     z
       .object({ kind: z.literal("detail"), itemId: rowIdentifierSchema })
       .strict(),
+    z.object({ kind: z.literal("query"), query: queryChangeSchema }).strict(),
   ]);

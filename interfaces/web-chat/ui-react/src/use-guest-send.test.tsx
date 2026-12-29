@@ -214,6 +214,49 @@ describe("useGuestSend", () => {
     expect(reply?.askedBefore).toEqual({ faqId: "how-does-rizom-keep-memory" });
   });
 
+  it("shows a declined turn's message without calling it an answer", async () => {
+    const reported: ChatCard[][] = [];
+    const declined =
+      "The AI provider declined this request. Try rephrasing your message.";
+    const harness = await render({
+      streamMessages: () =>
+        Promise.resolve(
+          stream([
+            { type: "text-start", id: "answer" },
+            { type: "text-delta", id: "answer", delta: declined },
+            { type: "text-end", id: "answer" },
+            { type: "finish", finishReason: "error" },
+          ]),
+        ),
+      onAnswered: (cards): void => {
+        reported.push(cards);
+      },
+    });
+
+    await act(async () => harness.send().send());
+
+    expect(
+      harness.messages().find((entry) => entry.role === "assistant")?.content,
+    ).toBe(declined);
+    // The message says what happened; no status calls it an answer.
+    expect(harness.gate().status).toBe("");
+    expect(reported).toHaveLength(0);
+    // The turn is over: the visitor can rephrase and ask again.
+    expect(harness.gate().boxState).toBe("complete");
+    expect(harness.send().pending).toBeUndefined();
+  });
+
+  it("treats a failure that finished without words as incomplete", async () => {
+    const harness = await render({
+      streamMessages: () =>
+        Promise.resolve(stream([{ type: "finish", finishReason: "error" }])),
+    });
+
+    await act(async () => harness.send().send());
+
+    expect(harness.gate().boxState).toBe("incomplete");
+  });
+
   it("reports nothing for an answer that never finished", async () => {
     const reported: ChatCard[][] = [];
     const harness = await render({
@@ -299,6 +342,90 @@ describe("useGuestSend", () => {
 
     expect(harness.gate().boxState).toBe("limit");
     expect(harness.gate().status).toContain("Nothing will be retried");
+  });
+
+  it.each([
+    ["visitor-busy"],
+    ["deployment-busy"],
+    ["visitor-rate-limit"],
+    ["deployment-rate-limit"],
+  ] as const)(
+    "pauses after %s until the time the brain gave",
+    async (reason) => {
+      const before = Date.now();
+      const harness = await render({
+        streamMessages: () =>
+          Promise.reject(
+            new ChatApiError("send messages", 429, "http", undefined, {
+              error: reason,
+              retryAfterSeconds: 30,
+            }),
+          ),
+      });
+
+      await act(async () => harness.send().send());
+
+      expect(harness.gate().boxState).toBe("paused");
+      expect(harness.gate().boxReopensAt).toBeGreaterThanOrEqual(
+        before + 30_000,
+      );
+      expect(harness.gate().status).toContain("You can ask again in");
+    },
+  );
+
+  it.each([
+    [{ error: "conversation-limit" }, "conversation-limit"],
+    [{ error: "budget-exhausted" }, "closed"],
+    // No time given: a limit of some kind, with the page's own way out.
+    [{ error: "visitor-busy" }, "limit"],
+  ] as const)(
+    "sets no wait for a refusal that names none: %j ends %s",
+    async (refusal, state) => {
+      const harness = await render({
+        streamMessages: () =>
+          Promise.reject(
+            new ChatApiError("send messages", 429, "http", undefined, refusal),
+          ),
+      });
+
+      await act(async () => harness.send().send());
+
+      expect(harness.gate().boxState).toBe(state);
+      expect(harness.gate().boxReopensAt).toBeUndefined();
+    },
+  );
+
+  it("reports asking unavailable when the brain turns a question away before running it, and hands the question back", async () => {
+    const harness = await render({
+      streamMessages: () =>
+        Promise.reject(
+          new ChatApiError("send messages", 503, "http", undefined, {
+            error: "unavailable",
+          }),
+        ),
+    });
+
+    await act(async () => harness.send().send());
+
+    expect(harness.gate().boxState).toBe("unavailable");
+    expect(harness.gate().status).toContain("unavailable right now");
+    expect(harness.gate().status).not.toContain("locator");
+    // Nothing ran, so nothing is pending and the question is theirs to keep.
+    expect(harness.send().pending).toBeUndefined();
+    expect(harness.messages()).toEqual([]);
+    expect(harness.draft()).toBe("A question");
+  });
+
+  it("still cannot confirm a question whose refusal the brain did not word", async () => {
+    const harness = await render({
+      streamMessages: () =>
+        Promise.reject(new ChatApiError("send messages", 503)),
+    });
+
+    await act(async () => harness.send().send());
+
+    expect(harness.gate().boxState).toBe("uncertain");
+    expect(harness.send().pending).toBeDefined();
   });
 
   it("says stopping is not a cancellation guarantee", async () => {

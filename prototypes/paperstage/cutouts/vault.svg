@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 220">
+  <!-- The platform: a strongbox you rent your own knowledge back from. -->
+  <g stroke="#2b2118" stroke-linejoin="round" stroke-width="2.5">
+    <path d="M14 214 L20 56 L130 8 L240 56 L246 214 Z" fill="#fff" stroke="#fff" stroke-width="12"/>
+    <path d="M20 56 L130 8 L240 56 Z" fill="#8a8f99"/>
+    <rect x="20" y="56" width="220" height="158" fill="#a9aeb8"/>
+    <path d="M20 80 h220 M20 190 h220" stroke-width="1.5"/>
+    <g fill="#d9dce2" stroke-width="1.5">
+      <rect x="36" y="92" width="30" height="86"/><rect x="82" y="92" width="30" height="86"/>
+      <rect x="148" y="92" width="30" height="86"/><rect x="194" y="92" width="30" height="86"/>
+    </g>
+    <text x="130" y="74" font-family="Georgia, serif" font-size="17" font-weight="bold" text-anchor="middle" fill="#2b2118" stroke="none" letter-spacing="3">PLATFORM</text>
+    <path d="M116 132 C116 112 144 112 144 132" fill="none" stroke-width="5"/>
+    <rect x="108" y="130" width="44" height="38" rx="4" fill="#c9a24a"/>
+    <circle cx="130" cy="146" r="5" fill="#2b2118"/>
+    <path d="M130 150 v10" stroke-width="3"/>
+    <g transform="rotate(-8 214 30)">
+      <rect x="176" y="16" width="76" height="30" fill="#fffdf4" stroke-width="2"/>
+      <text x="214" y="37" font-family="Georgia, serif" font-size="14" text-anchor="middle" fill="#b5442c" stroke="none" font-style="italic">€ / month</text>
+    </g>
+  </g>
+</svg>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { ENTITY_CHANNELS } from "@brains/contracts";
+import { ENTITY_CHANNELS, inboxChangedChannel } from "@brains/contracts";
 import { MessageBus } from "@brains/messaging-service";
 import { createSilentLogger } from "@brains/test-utils";
 import {
@@ -58,6 +58,23 @@ describe("peer event relay", () => {
     ]);
   });
 
+  it("relays Inbox source signals from a worker without item content", async () => {
+    const bus = MessageBus.createFresh(logger);
+    const channel = fakeChannel();
+    const dispose = relayPeerEvents(bus, channel, logger);
+    const event = {
+      type: inboxChangedChannel.name,
+      payload: { sourceId: "recurring-checks" },
+    };
+    await bus.send({
+      ...event,
+      sender: "shell.recurring-checks",
+      broadcast: true,
+    });
+    expect(channel.sent).toEqual([event]);
+    dispose();
+  });
+
   it("hands a peer's changes to observers, without sending them back", async () => {
     const bus = MessageBus.createFresh(logger);
     const channel = fakeChannel();
@@ -104,6 +121,24 @@ describe("peer event relay", () => {
 
     expect(channel.sent).toEqual([]);
     expect(observed).toEqual([{}]);
+  });
+
+  it("removes outbound subscriptions if the inbound listener cannot attach", async () => {
+    const bus = MessageBus.createFresh(logger);
+    const channel = fakeChannel();
+    channel.onEvent = (): never => {
+      throw new Error("channel closed");
+    };
+    expect(() => relayPeerEvents(bus, channel, logger)).toThrow(
+      "channel closed",
+    );
+    await bus.send({
+      type: ENTITY_CHANNELS.created,
+      payload: { entityType: "note", entityId: "local" },
+      sender: "entity-service",
+      broadcast: true,
+    });
+    expect(channel.sent).toEqual([]);
   });
 
   it("stops relaying once disposed", async () => {

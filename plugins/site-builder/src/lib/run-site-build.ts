@@ -1,5 +1,11 @@
-import { SITE_CHANNELS } from "@brains/contracts";
+import {
+  siteBuildStagingContract,
+  siteEdgePurgeContract,
+  keptHereReason,
+} from "@brains/contracts";
 import { EntityUrlGenerator } from "@brains/site-composition";
+import type { PreparedSiteBuild } from "@brains/site-engine";
+import type { Logger } from "@brains/utils/logger";
 import type { ProgressCallback } from "@brains/utils/progress";
 import { CallbackProgressReporter } from "@brains/utils/progress";
 import { getErrorMessage } from "@brains/utils/error";
@@ -13,13 +19,14 @@ import type {
 } from "../types/site-builder-types";
 import { SiteBuilderOptionsSchema } from "../types/site-builder-types";
 import type { SiteBuildStagingPayload } from "../types/job-types";
-import { collectBuildRoutes } from "./collect-build-routes";
+import { collectBuildRoutes, withGatheredPages } from "./collect-build-routes";
 import { createBuildContext } from "./create-build-context";
 import { createStaticSiteBuilder } from "./create-static-site-builder";
 import { generateSiteRoutes } from "./generate-site-routes";
 import { prepareSiteBuild } from "./prepare-site-build";
 import { prepareSiteImages } from "./prepare-site-images";
 import { runStaticSiteBuild } from "./run-static-site-build";
+import { createFeedMarkdownRenderer } from "./feed-markdown";
 import {
   computeSiteInputFingerprint,
   RENDERER_PROCESS_IDENTITY,
@@ -83,17 +90,33 @@ export async function runSiteBuild(
     });
     options.signal.throwIfAborted();
 
+    const publishedOnly = parsedOptions.environment === "production";
     await generateSiteRoutes({
       pipelineContext: options.pipelineContext,
-      publishedOnly: parsedOptions.environment === "production",
+      publishedOnly,
     });
     options.signal.throwIfAborted();
 
-    const buildRoutes = collectBuildRoutes(
-      options.pipelineContext.routeRegistry,
+    const buildRoutes = await collectBuildRoutes(
+      withGatheredPages(
+        options.pipelineContext.routeRegistry,
+        options.buildOptions.pages,
+      ),
+      {
+        languages: parsedOptions.languages,
+        siteTranslations: parsedOptions.siteConfig.translations,
+        hasSavedCopy: (id) =>
+          options.pipelineContext.services.hasSavedContent(id, publishedOnly),
+      },
     );
     warnings.push(...buildRoutes.warnings);
     const { routes } = buildRoutes;
+    warnings.push(
+      ...(await options.pipelineContext.services.listKeptHereContent()).map(
+        ({ id, fromBrains }) =>
+          `The site leaves out the text of ${id}. ${keptHereReason(fromBrains)}`,
+      ),
+    );
 
     // One resolution for every consumer of the public URL. Staged SEO files
     // used to fall back to `siteConfig.url` while the staging payload passed
@@ -133,16 +156,38 @@ export async function runSiteBuild(
       total: 100,
     });
 
-    const imageBuildService = await prepareSiteImages({
-      pipelineContext: options.pipelineContext,
-      sharedImagesDir: parsedOptions.sharedImagesDir,
+    // Clean staging before resolving any images. The generation switch
+    // publishes the production images with the pages that reference them.
+    const buildId = randomUUID();
+    outputTarget = await outputLifecycle.begin({
+      outputDir: parsedOptions.outputDir,
+      environment: parsedOptions.environment,
+      buildId,
+      configuredWorkingDir: parsedOptions.workingDir,
+    });
+    options.signal.throwIfAborted();
+    const staticSiteBuilder = await createStaticSiteBuilder({
+      logger: options.pipelineContext.logger,
+      outputDir: outputTarget.generationDir,
+      workingDir: outputTarget.workingDir,
+      cleanBeforeBuild: parsedOptions.cleanBeforeBuild,
+      staticSiteBuilderFactory: options.staticSiteBuilderFactory,
       signal: options.signal,
     });
-    const preparationReporter = reporter?.createSub({
-      scale: { start: 25, end: 50 },
+    const imageBuildService = await prepareSiteImages({
+      pipelineContext: options.pipelineContext,
+      routes,
+      publishedOnly,
+      ...(publishedOnly
+        ? {
+            imagesDir: join(outputTarget.generationDir, "images"),
+            previousImagesDir: join(parsedOptions.outputDir, "images"),
+          }
+        : { imagesDir: parsedOptions.sharedImagesDir }),
+      signal: options.signal,
     });
     const preparation = await prepareSiteBuild({
-      buildId: randomUUID(),
+      buildId,
       preparedAt: new Date().toISOString(),
       routes,
       parsedOptions,
@@ -150,46 +195,136 @@ export async function runSiteBuild(
       pipelineContext: options.pipelineContext,
       imageBuildService,
       siteMetadata: parsedOptions.siteConfig,
+      siteUrl: baseUrl,
       publicDir: join(process.cwd(), "public"),
       signal: options.signal,
-      onProgress: (notification) => {
-        preparationReporter?.report(notification).catch(() => {
-          // Ignore progress reporting errors
-        });
-      },
     });
-    diagnostics.push(...preparation.diagnostics);
-    const preparationWarnings = preparation.diagnostics.filter(
-      (diagnostic) => diagnostic.severity === "warning",
+    const { envelope } = preparation;
+    const preparationFailed = collectPreparationDiagnostics(
+      preparation.diagnostics,
+      diagnostics,
+      warnings,
     );
-    warnings.push(...preparationWarnings.map(formatSiteBuildDiagnostic));
-    const preparationErrors = preparation.diagnostics.filter(
-      (diagnostic) => diagnostic.severity === "error",
-    );
-    if (preparationErrors.length > 0) {
+    if (preparationFailed.length > 0) {
+      await abortQuietly(
+        outputLifecycle,
+        outputTarget,
+        options.pipelineContext.logger,
+      );
+      outputTarget = undefined;
       return createFailedBuildResult({
         outputDir: parsedOptions.outputDir,
-        errorMessages: preparationErrors.map(formatSiteBuildDiagnostic),
+        errorMessages: preparationFailed,
+        diagnostics,
+      });
+    }
+
+    options.signal.throwIfAborted();
+    // The pages are prepared as the renderer asks for them, a few at a time,
+    // so the build never holds all of them.
+    const buildContext = createBuildContext({
+      envelope,
+      routes: preparation.routes,
+      definitions: routes,
+      layouts: parsedOptions.layouts,
+      slots: options.buildOptions.slots,
+      pipelineContext: options.pipelineContext,
+    });
+    await reporter?.report({
+      message: "Preparing site extension artifacts",
+      progress: 82,
+      total: 100,
+    });
+    const stagingFailures: string[] = [];
+    const stagingPayload: SiteBuildStagingPayload = {
+      outputDir: outputTarget.generationDir,
+      environment: envelope.environment,
+      routesBuilt: routes.length,
+      siteConfig: {
+        ...envelope.site,
+        url: baseUrl,
+      },
+      generateEntityUrl: (entityType, slug) =>
+        new EntityUrlGenerator(
+          options.pipelineContext.entityDisplay,
+        ).generateUrl(entityType, slug),
+      renderMarkdown: createFeedMarkdownRenderer({
+        links: envelope.links ?? {},
+        images: envelope.images,
+        siteUrl: baseUrl ?? "",
+      }),
+      reportFailure: (detail) => {
+        stagingFailures.push(detail);
+      },
+    };
+    // Every extension hears the command, and it settles once all have run.
+    await options.pipelineContext.services.command(
+      siteBuildStagingContract,
+      stagingPayload,
+    );
+    options.signal.throwIfAborted();
+    if (stagingFailures.length > 0) {
+      failureCode = "staged-artifact-failed";
+      throw new Error(stagingFailures.join("; "));
+    }
+
+    await runStaticSiteBuild({
+      staticSiteBuilder,
+      buildContext,
+      reporter,
+      signal: options.signal,
+    });
+
+    const pages = preparation.pages();
+    const pagesFailed = collectPreparationDiagnostics(
+      pages.diagnostics,
+      diagnostics,
+      warnings,
+    );
+    if (pagesFailed.length > 0) {
+      await abortQuietly(
+        outputLifecycle,
+        outputTarget,
+        options.pipelineContext.logger,
+      );
+      outputTarget = undefined;
+      return createFailedBuildResult({
+        outputDir: parsedOptions.outputDir,
+        errorMessages: pagesFailed,
         diagnostics,
       });
     }
 
     options.signal.throwIfAborted();
     const inputFingerprint = computeSiteInputFingerprint({
-      preparedBuild: preparation.preparedBuild,
+      envelope,
+      routeDigests: pages.digests,
+      imageHashes: imageBuildService.getSourceHashes(),
+      templates: pages.templates,
       layouts: parsedOptions.layouts,
       getViewTemplate: options.pipelineContext.services.getViewTemplate,
       staticSiteBuilderFactory: options.staticSiteBuilderFactory,
-      sendMessage: options.pipelineContext.services.sendMessage,
+      command: options.pipelineContext.services.command,
       rendererIdentity: options.rendererIdentity ?? RENDERER_PROCESS_IDENTITY,
     });
     const currentManifest = await outputLifecycle.getCurrentManifest?.(
       parsedOptions.outputDir,
     );
     options.signal.throwIfAborted();
-    if (currentManifest?.inputFingerprint === inputFingerprint) {
+    if (
+      !options.buildOptions.publishUnchanged &&
+      currentManifest?.inputFingerprint === inputFingerprint
+    ) {
+      // The pages were rendered as they were prepared; their output is the
+      // published one, so the staged generation is dropped unpublished.
+      await abortQuietly(
+        outputLifecycle,
+        outputTarget,
+        options.pipelineContext.logger,
+      );
+      outputTarget = undefined;
       options.pipelineContext.logger.info(
-        "Skipping site render because inputs are unchanged",
+        "Skipping site publication because inputs are unchanged",
         {
           environment: parsedOptions.environment,
           inputFingerprint,
@@ -209,69 +344,10 @@ export async function runSiteBuild(
         skipped: true,
       });
     }
-
-    const buildContext = createBuildContext({
-      preparedBuild: preparation.preparedBuild,
-      layouts: parsedOptions.layouts,
-      slots: options.buildOptions.slots,
-      pipelineContext: options.pipelineContext,
-    });
-    outputTarget = await outputLifecycle.begin({
-      outputDir: parsedOptions.outputDir,
-      environment: parsedOptions.environment,
-      buildId: preparation.preparedBuild.buildId,
-      configuredWorkingDir: parsedOptions.workingDir,
-    });
-    options.signal.throwIfAborted();
-    const staticSiteBuilder = await createStaticSiteBuilder({
-      logger: options.pipelineContext.logger,
-      outputDir: outputTarget.generationDir,
-      workingDir: outputTarget.workingDir,
-      cleanBeforeBuild: parsedOptions.cleanBeforeBuild,
-      staticSiteBuilderFactory: options.staticSiteBuilderFactory,
-      signal: options.signal,
-    });
-    options.signal.throwIfAborted();
-
-    await reporter?.report({
-      message: "Preparing site extension artifacts",
-      progress: 82,
-      total: 100,
-    });
-    const stagingFailures: string[] = [];
-    const stagingPayload: SiteBuildStagingPayload = {
-      outputDir: outputTarget.generationDir,
-      environment: preparation.preparedBuild.environment,
-      routesBuilt: preparation.preparedBuild.routes.length,
-      siteConfig: {
-        ...preparation.preparedBuild.site,
-        url: baseUrl,
-      },
-      generateEntityUrl: (entityType, slug) =>
-        new EntityUrlGenerator(
-          options.pipelineContext.entityDisplay,
-        ).generateUrl(entityType, slug),
-      reportFailure: (detail) => {
-        stagingFailures.push(detail);
-      },
+    const preparedBuild: PreparedSiteBuild = {
+      ...envelope,
+      routes: pages.routes,
     };
-    await options.pipelineContext.services.sendMessage({
-      type: SITE_CHANNELS.buildStaging,
-      payload: stagingPayload,
-      broadcast: true,
-    });
-    options.signal.throwIfAborted();
-    if (stagingFailures.length > 0) {
-      failureCode = "staged-artifact-failed";
-      throw new Error(stagingFailures.join("; "));
-    }
-
-    await runStaticSiteBuild({
-      staticSiteBuilder,
-      buildContext,
-      reporter,
-      signal: options.signal,
-    });
 
     await reporter?.report({
       message: "Generating SEO artifacts",
@@ -280,7 +356,7 @@ export async function runSiteBuild(
     });
     await writeSiteBuildSeoFiles({
       outputDir: outputTarget.generationDir,
-      preparedBuild: preparation.preparedBuild,
+      preparedBuild,
       logger: options.pipelineContext.logger,
       siteUrl: baseUrl,
       signal: options.signal,
@@ -298,11 +374,25 @@ export async function runSiteBuild(
     commitStarted = true;
     const commitResult = await outputLifecycle.commit({
       target: outputTarget,
-      preparedBuild: preparation.preparedBuild,
+      preparedBuild,
       inputFingerprint,
       warnings,
     });
     outputTarget = undefined;
+
+    if (parsedOptions.environment === "production") {
+      // Published already: an edge that keeps the old pages only delays them.
+      await options.pipelineContext.services
+        .command(siteEdgePurgeContract, {
+          ...(baseUrl ? { siteUrl: baseUrl } : {}),
+        })
+        .catch((error: unknown) => {
+          options.pipelineContext.logger.warn(
+            "Edge purge failed; cached pages expire on their own",
+            { error: getErrorMessage(error) },
+          );
+        });
+    }
 
     await reporter
       ?.report({
@@ -323,14 +413,11 @@ export async function runSiteBuild(
     });
   } catch (error) {
     if (outputTarget) {
-      try {
-        await outputLifecycle.abort(outputTarget);
-      } catch (abortError) {
-        options.pipelineContext.logger.warn(
-          "Failed to clean aborted site build output",
-          { error: abortError },
-        );
-      }
+      await abortQuietly(
+        outputLifecycle,
+        outputTarget,
+        options.pipelineContext.logger,
+      );
     }
     if (options.signal.aborted && !commitStarted) {
       const reason = getErrorMessage(options.signal.reason ?? error);
@@ -367,6 +454,41 @@ export async function runSiteBuild(
       outputDir: parsedOptions.outputDir,
       errorMessages: [formatSiteBuildDiagnostic(diagnostic)],
       diagnostics: [...diagnostics, diagnostic],
+    });
+  }
+}
+
+/**
+ * Add what preparation reported to the build's diagnostics and warnings, and
+ * return its errors as messages: any error fails the build.
+ */
+function collectPreparationDiagnostics(
+  reported: readonly SiteBuildDiagnostic[],
+  diagnostics: SiteBuildDiagnostic[],
+  warnings: string[],
+): string[] {
+  diagnostics.push(...reported);
+  warnings.push(
+    ...reported
+      .filter((diagnostic) => diagnostic.severity === "warning")
+      .map(formatSiteBuildDiagnostic),
+  );
+  return reported
+    .filter((diagnostic) => diagnostic.severity === "error")
+    .map(formatSiteBuildDiagnostic);
+}
+
+/** Drop a staged generation; failing to clean it up must not change the build's result. */
+async function abortQuietly(
+  outputLifecycle: SiteBuildOutputLifecycle,
+  target: SiteBuildOutputTarget,
+  logger: Logger,
+): Promise<void> {
+  try {
+    await outputLifecycle.abort(target);
+  } catch (abortError) {
+    logger.warn("Failed to clean aborted site build output", {
+      error: abortError,
     });
   }
 }

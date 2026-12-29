@@ -1,27 +1,34 @@
-import { BaseJobHandler } from "@brains/plugins";
-import { SITE_CHANNELS } from "@brains/contracts";
-import type { ServicePluginContext } from "@brains/plugins";
+import type { Installable } from "../lib/installable-site";
+import {
+  firstPartyJobHandler,
+  type FirstPartyJobHandler,
+  type ServiceClassMessaging,
+} from "@brains/sdk/internal/service-runtime";
 import type { Logger } from "@brains/utils/logger";
 import type { ProgressReporter } from "@brains/utils/progress";
 import type { ISiteBuilder } from "../types/site-builder-types";
 import type { LayoutComponent, LayoutSlots } from "@brains/site-engine";
-import type { EntityDisplayMap, SiteBuilderConfig } from "../config";
+import type { SiteBuilderConfig } from "../config";
 import {
   siteBuildJobSchema,
   type SiteBuildJobData,
   type SiteBuildJobResult,
 } from "../types/job-types";
-import { EntityUrlGenerator } from "@brains/site-composition";
+import type { RouteDefinition, SiteLayoutCopy } from "@brains/site-composition";
 import { resolveSiteMetadata } from "../lib/site-metadata";
-import type { SiteBuildStatusService } from "../lib/site-build-status";
+import type {
+  SiteBuildEnvironment,
+  SiteBuildStatusService,
+} from "../lib/site-build-status";
 
 /**
- * The four transitions this handler records. The service does more; asking for
- * all of it meant a test could not record a subset without asserting it was
- * the whole service.
+ * The transitions this handler records, and whether the last build failed. The
+ * service does more; asking for all of it meant a test could not record a
+ * subset without asserting it was the whole service.
  */
 export type BuildStatusRecorder = Pick<
   SiteBuildStatusService,
+  | "hasUnresolvedFailure"
   | "markBuilding"
   | "markSuccess"
   | "markSkipped"
@@ -32,8 +39,6 @@ import { getErrorMessage } from "@brains/utils/error";
 
 export interface SiteBuildJobHandlerConfig {
   siteBuilder: ISiteBuilder;
-  /** The site's entity display as the shell resolved it, for entity URLs. */
-  entityDisplay?: EntityDisplayMap | undefined;
   layouts: Record<string, LayoutComponent>;
   defaultSiteConfig: SiteBuilderConfig["siteInfo"];
   sharedImagesDir: string;
@@ -48,35 +53,60 @@ export interface SiteBuildJobHandlerConfig {
   getSlots?: (() => Promise<LayoutSlots>) | undefined;
   /** Asked on every build: the site package's scripts plus plugins' answers. */
   getHeadScripts?: (() => Promise<string[]>) | undefined;
+  getEntryLinks?: (() => Promise<Record<string, string>>) | undefined;
+  getPages?: (() => Promise<RouteDefinition[]>) | undefined;
   /** Inline static assets supplied by the SitePackage (e.g. canvas scripts) */
   staticAssets?: Record<string, string> | undefined;
+  /** An installable site: its manifest's settings. */
+  installable?: Installable | undefined;
+  /** The site's languages, the first its default. */
+  languages?: string[] | undefined;
+  /** The layout's own words, read from the brain per language. */
+  layoutCopy?: SiteLayoutCopy | undefined;
   statusService?: BuildStatusRecorder | undefined;
 }
 
+/** What a build asks the bus: the site metadata. */
+type SiteBuildMessaging = Pick<ServiceClassMessaging, "request">;
+
 /**
- * Job handler for site building operations
+ * The site build job, queued under site-builder:site-build: one build at a
+ * time, rendering the site for the environment it names and recording the
+ * outcome in the build status.
  */
-export class SiteBuildJobHandler extends BaseJobHandler<
-  "site-build",
-  SiteBuildJobData,
-  SiteBuildJobResult
-> {
-  private sendMessage: ServicePluginContext["messaging"]["send"];
-  private cfg: SiteBuildJobHandlerConfig;
+export function siteBuildJob(
+  logger: Logger,
+  messaging: SiteBuildMessaging,
+  cfg: SiteBuildJobHandlerConfig,
+): FirstPartyJobHandler {
+  return firstPartyJobHandler({
+    type: "site-build",
+    input: siteBuildJobSchema,
+    // One build at a time: two builds' memory peaks would add up.
+    exclusive: true,
+    // A book brain builds thousands of pages: Karl's 4,198 took 11 minutes.
+    executionTimeoutMs: 30 * 60_000,
+    summarize: (data) => ({
+      environment: data.environment,
+      outputDir: data.outputDir,
+    }),
+    process: ({ input, jobId, progress }) =>
+      new SiteBuild(logger, messaging, cfg).process(input, jobId, progress),
+  });
+}
+
+/** One build of the site, as the job runs it. */
+export class SiteBuild {
+  private readonly logger: Logger;
+  private readonly messaging: SiteBuildMessaging;
+  private readonly cfg: SiteBuildJobHandlerConfig;
   constructor(
     logger: Logger,
-    sendMessage: ServicePluginContext["messaging"]["send"],
+    messaging: SiteBuildMessaging,
     cfg: SiteBuildJobHandlerConfig,
   ) {
-    super(logger, {
-      schema: siteBuildJobSchema,
-      jobTypeName: "site-build",
-      // One build at a time: two builds' memory peaks would add up.
-      exclusive: true,
-      // A book brain builds thousands of pages: Karl's 4,198 took 11 minutes.
-      executionTimeoutMs: 30 * 60_000,
-    });
-    this.sendMessage = sendMessage;
+    this.logger = logger;
+    this.messaging = messaging;
     this.cfg = cfg;
   }
 
@@ -89,6 +119,9 @@ export class SiteBuildJobHandler extends BaseJobHandler<
     const environment = data.environment ?? "preview";
     const enableContentGeneration = data.enableContentGeneration ?? false;
 
+    // Unchanged inputs would skip the render, but after a failure the output
+    // is rebuilt rather than trusted.
+    const publishUnchanged = await this.lastBuildFailed(environment);
     await this.recordStatus(
       () => this.cfg.statusService?.markBuilding(environment, jobId),
       "building",
@@ -114,7 +147,7 @@ export class SiteBuildJobHandler extends BaseJobHandler<
       });
 
       const siteConfig = await resolveSiteMetadata(
-        this.sendMessage,
+        this.messaging,
         data.siteConfig ?? this.cfg.defaultSiteConfig,
       );
       const configuredSiteUrl =
@@ -140,9 +173,15 @@ export class SiteBuildJobHandler extends BaseJobHandler<
           themeCSS: this.cfg.themeCSS,
           slots: await this.cfg.getSlots?.(),
           headScripts: await this.cfg.getHeadScripts?.(),
+          entryLinks: await this.cfg.getEntryLinks?.(),
+          pages: await this.cfg.getPages?.(),
           ...(this.cfg.staticAssets && {
             staticAssets: this.cfg.staticAssets,
           }),
+          ...(this.cfg.installable && { installable: this.cfg.installable }),
+          ...(this.cfg.languages && { languages: this.cfg.languages }),
+          ...(this.cfg.layoutCopy && { layoutCopy: this.cfg.layoutCopy }),
+          publishUnchanged,
         },
         buildProgressReporter.toCallback(),
       );
@@ -207,36 +246,15 @@ export class SiteBuildJobHandler extends BaseJobHandler<
         cancelled: result.cancelled ?? false,
       });
 
-      // A skipped build publishes nothing, so completion hooks must not run.
-      if (result.success && !result.skipped) {
-        this.logger.info(
-          `Emitting site:build:completed event for ${environment} environment`,
-        );
-
-        await this.sendMessage({
-          type: SITE_CHANNELS.buildCompleted,
-          payload: {
-            outputDir: data.outputDir,
-            environment,
-            routesBuilt: result.routesBuilt,
-            siteConfig: {
-              ...siteConfig,
-              url: siteUrl,
-            },
-            generateEntityUrl: (entityType: string, slug: string) =>
-              new EntityUrlGenerator(this.cfg.entityDisplay).generateUrl(
-                entityType,
-                slug,
-              ),
-          },
-          broadcast: true,
-        });
-      }
-
       // A superseded build's request is served by the build that replaced
       // it, so its job is done; any other cancellation is retried.
+      const completed = result.success || result.superseded === true;
       return {
-        success: result.success || result.superseded === true,
+        success: completed,
+        // The queue records this as the failure, which Site then shows.
+        ...(!completed && {
+          error: result.errors?.join("; ") ?? "Site build failed",
+        }),
         ...(result.cancelled && { cancelled: true }),
         ...(result.skipped && { skipped: true }),
         routesBuilt: result.routesBuilt,
@@ -261,6 +279,23 @@ export class SiteBuildJobHandler extends BaseJobHandler<
     }
   }
 
+  private async lastBuildFailed(
+    environment: SiteBuildEnvironment,
+  ): Promise<boolean> {
+    try {
+      return (
+        (await this.cfg.statusService?.hasUnresolvedFailure(environment)) ??
+        false
+      );
+    } catch (error) {
+      // Unreadable status costs at most a skipped render; the build goes on.
+      this.logger.error("Failed to read the last site build outcome", {
+        error,
+      });
+      return false;
+    }
+  }
+
   private async recordStatus(
     update: () => Promise<void> | undefined,
     state: string,
@@ -274,14 +309,5 @@ export class SiteBuildJobHandler extends BaseJobHandler<
         error,
       });
     }
-  }
-
-  protected override summarizeDataForLog(
-    data: SiteBuildJobData,
-  ): Record<string, unknown> {
-    return {
-      environment: data.environment,
-      outputDir: data.outputDir,
-    };
   }
 }

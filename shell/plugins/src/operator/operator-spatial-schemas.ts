@@ -6,7 +6,7 @@ import {
   operatorTextSchema as textSchema,
   operatorToneSchema as toneSchema,
   operatorCoordinateSchema as coordinateSchema,
-} from "./operator-view-contract";
+} from "./operator-view-bounds";
 import {
   addDuplicateIssues,
   type OperatorIssueContext,

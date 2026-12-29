@@ -1,3 +1,9 @@
+import {
+  keptHereNotice,
+  SdkError,
+  WRITE_APART_REMEDY,
+} from "@brains/contracts";
+import { peerContentAsk, peerContentRead } from "@brains/operation-context";
 import { createId } from "@brains/utils/id";
 import type {
   ContentGenerationRequestInput,
@@ -40,6 +46,20 @@ export async function submitContentGeneration(
   signal?.throwIfAborted();
 
   const queueing = plan.planned.length > 0 && !request.options?.dryRun;
+  // The job would keep public texts here for what this turn read, and nobody
+  // is there to ask by then.
+  const brains = peerContentRead();
+  if (
+    queueing &&
+    brains.length > 0 &&
+    peerContentAsk() &&
+    plan.planned.some(
+      ({ jobData }) => jobData.destination.visibility === "public",
+    )
+  )
+    throw new SdkError("invalid_input", {
+      publicMessage: `Nothing was generated. ${keptHereNotice(brains)} ${WRITE_APART_REMEDY}`,
+    });
   const batchId = queueing ? (binding.batchId ?? createId()) : undefined;
   // Once admission starts the queue owns the work, not the caller's signal.
   const jobIds = batchId

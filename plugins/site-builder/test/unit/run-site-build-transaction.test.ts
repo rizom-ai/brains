@@ -1,6 +1,19 @@
 import { createTestPipelineContext } from "../pipeline-context";
-import { afterEach, beforeEach, describe, expect, it, mock } from "bun:test";
-import { SITE_CHANNELS } from "@brains/contracts";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  mock,
+  spyOn,
+} from "bun:test";
+import { createTestEntity } from "@brains/entity-service/test";
+import { createHash } from "crypto";
+import {
+  siteBuildStagingContract,
+  siteEdgePurgeContract,
+} from "@brains/contracts";
 import { promises as fs } from "fs";
 import { tmpdir } from "os";
 import { dirname, join } from "path";
@@ -20,6 +33,12 @@ function createPipelineContext(): BuildPipelineContext {
 // The real builder writes the prepared static assets (the default icon among
 // them) before anything can fail late; the mocks do the same, so the output
 // commit finds every asset the build declared.
+/** Every path under a directory, sorted: what a build left behind. */
+async function listTree(directory: string): Promise<string[]> {
+  const entries = await fs.readdir(directory, { recursive: true });
+  return entries.map(String).sort();
+}
+
 async function writeStaticAssets(
   context: SiteBuildContext,
   outputDir: string,
@@ -159,7 +178,7 @@ describe("runSiteBuild transactional output", () => {
     expect(generations).toHaveLength(1);
   });
 
-  it("skips rendering when the prepared site input fingerprint is unchanged", async () => {
+  it("publishes nothing new when the site input fingerprint is unchanged", async () => {
     let renderCount = 0;
     const factory: StaticSiteBuilderFactory = (options) => ({
       clean: mock(async () => undefined),
@@ -195,6 +214,9 @@ describe("runSiteBuild transactional output", () => {
       staticSiteBuilderFactory: factory,
       signal: new AbortController().signal,
     });
+    const manifestPath = join(outputDir, ".site-build-manifest.json");
+    const published = await fs.readFile(manifestPath, "utf8");
+    const generations = await listTree(testDir);
     const second = await runSiteBuild({
       buildOptions,
       progress: undefined,
@@ -205,12 +227,59 @@ describe("runSiteBuild transactional output", () => {
 
     expect(first.success).toBe(true);
     expect(second).toMatchObject({ success: true, skipped: true });
-    expect(renderCount).toBe(1);
+    // Pages are rendered as they are prepared, so the second build renders
+    // into staging; its output is discarded and the first stays published.
+    expect(renderCount).toBe(2);
+    expect(await fs.readFile(manifestPath, "utf8")).toBe(published);
+    expect(await listTree(testDir)).toEqual(generations);
     expect(
       JSON.parse(
         await fs.readFile(join(outputDir, ".site-build-manifest.json"), "utf8"),
       ).inputFingerprint,
     ).toMatch(/^[a-f0-9]{64}$/);
+  });
+
+  it("publishes unchanged inputs again when asked to", async () => {
+    const factory: StaticSiteBuilderFactory = (options) => ({
+      clean: mock(async () => undefined),
+      build: mock(async (context: SiteBuildContext) => {
+        await writeStaticAssets(context, options.outputDir);
+        await fs.mkdir(join(options.outputDir, "styles"), { recursive: true });
+        await fs.writeFile(join(options.outputDir, "index.html"), "stable");
+        await fs.writeFile(
+          join(options.outputDir, "styles/main.css"),
+          "body{}",
+        );
+      }),
+    });
+    const buildOptions = {
+      environment: "preview" as const,
+      outputDir,
+      sharedImagesDir: join(testDir, "images"),
+      enableContentGeneration: false,
+      cleanBeforeBuild: true,
+      siteConfig: { title: "Retried Site", description: "Retry fixture" },
+      siteUrl: "https://retried.example",
+      layouts: { default: TestLayout },
+    };
+    const build = (
+      publishUnchanged: boolean,
+    ): ReturnType<typeof runSiteBuild> =>
+      runSiteBuild({
+        buildOptions: { ...buildOptions, publishUnchanged },
+        progress: undefined,
+        pipelineContext: createPipelineContext(),
+        staticSiteBuilderFactory: factory,
+        signal: new AbortController().signal,
+      });
+
+    await build(false);
+    const before = await fs.readlink(outputDir);
+    const republished = await build(true);
+
+    expect(republished.success).toBe(true);
+    expect(republished.skipped).not.toBe(true);
+    expect(await fs.readlink(outputDir)).not.toBe(before);
   });
 
   it("renders again after a restart, which may bring new renderer code", async () => {
@@ -494,12 +563,11 @@ describe("runSiteBuild transactional output", () => {
       ...baseContext,
       services: {
         ...baseContext.services,
-        sendMessage: async (request) => {
-          if (request.type === SITE_CHANNELS.buildStaging) {
+        command: async (contract, payload) => {
+          if (contract.name === siteBuildStagingContract.name) {
             // Checked rather than asserted: the staging payload carries a
             // callback, and a build that stopped supplying one would otherwise
             // fail here with "not a function" rather than saying so.
-            const payload = request.payload;
             if (typeof payload !== "object" || payload === null) {
               throw new Error("Expected a staging payload object");
             }
@@ -509,7 +577,7 @@ describe("runSiteBuild transactional output", () => {
             }
             reportFailure("RSS feed generation failed: ENOENT");
           }
-          return baseContext.services.sendMessage(request);
+          return baseContext.services.command(contract, payload);
         },
       },
     };
@@ -537,5 +605,171 @@ describe("runSiteBuild transactional output", () => {
     expect(
       await fs.readdir(join(testDir, ".site-builds", "preview")),
     ).toHaveLength(1);
+  });
+
+  describe("publishing site generations", () => {
+    const stableFactory: StaticSiteBuilderFactory = (options) => ({
+      clean: mock(async () => undefined),
+      build: mock(async (context: SiteBuildContext) => {
+        await writeStaticAssets(context, options.outputDir);
+        await fs.mkdir(join(options.outputDir, "styles"), { recursive: true });
+        await fs.writeFile(join(options.outputDir, "index.html"), "stable");
+        await fs.writeFile(
+          join(options.outputDir, "styles/main.css"),
+          "body{}",
+        );
+      }),
+    });
+    const optionsFor = (
+      environment: "preview" | "production",
+    ): Parameters<typeof runSiteBuild>[0]["buildOptions"] => ({
+      environment,
+      outputDir,
+      sharedImagesDir: join(testDir, "images"),
+      enableContentGeneration: false,
+      cleanBeforeBuild: true,
+      siteConfig: { title: "Edge Site", description: "Edge fixture" },
+      siteUrl: "https://edge.example",
+      layouts: { default: TestLayout },
+    });
+    const purging = (
+      purge: () => Promise<void> = async (): Promise<void> => undefined,
+    ): { context: BuildPipelineContext; purges: () => number } => {
+      const base = createPipelineContext();
+      let count = 0;
+      return {
+        purges: (): number => count,
+        context: {
+          ...base,
+          services: {
+            ...base.services,
+            command: async (contract, payload): Promise<void> => {
+              if (contract.name === siteEdgePurgeContract.name) {
+                count += 1;
+                return purge();
+              }
+              return base.services.command(contract, payload);
+            },
+          },
+        },
+      };
+    };
+    const build = (
+      environment: "preview" | "production",
+      context: BuildPipelineContext,
+    ): ReturnType<typeof runSiteBuild> =>
+      runSiteBuild({
+        buildOptions: optionsFor(environment),
+        progress: undefined,
+        pipelineContext: context,
+        staticSiteBuilderFactory: stableFactory,
+        signal: new AbortController().signal,
+      });
+
+    it("publishes only live image references, including shared ones, independently of preview", async () => {
+      const { context } = purging();
+      const reads = context.services.entityService;
+      const draft = createTestEntity("post", {
+        id: "draft",
+        metadata: { status: "draft" },
+        content:
+          "---\ncoverImageId: cover\nogImageId: card\n---\n![Photo](entity://image/photo) ![Shared](entity://image/shared)",
+      });
+      const live = createTestEntity("post", {
+        id: "live",
+        metadata: { status: "published" },
+        content: "![Shared](entity://image/shared)",
+      });
+      const tiny = Buffer.from(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+        "base64",
+      );
+      const photo = Buffer.from(
+        await new Bun.Image(tiny).resize(960, 480).png().bytes(),
+      );
+      const hash = createHash("sha256")
+        .update(photo)
+        .digest("hex")
+        .slice(0, 16);
+      let published = false;
+      let shared = tiny;
+      spyOn(reads, "getEntityTypes").mockReturnValue(["post", "image"]);
+      spyOn(reads, "listEntities").mockImplementation(async ({ options }) =>
+        options?.publishedOnly && !published ? [live] : [live, draft],
+      );
+      spyOn(reads, "getEntity").mockImplementation(
+        async ({ entityType, id }) => {
+          if (entityType !== "image") return null;
+          const bytes = id === "photo" ? photo : shared;
+          return createTestEntity("image", {
+            id,
+            content: `data:image/png;base64,${bytes.toString("base64")}`,
+          });
+        },
+      );
+      const previewImages = join(testDir, "images");
+      const production = join(testDir, "site-production");
+      const images = join(production, "images");
+      const names = [
+        "card.png",
+        "cover.png",
+        "photo.png",
+        "shared.png",
+        `${hash}-480w.webp`,
+        `${hash}-960w.webp`,
+      ].sort();
+      expect((await build("preview", context)).success).toBe(true);
+      expect(await listTree(previewImages)).toEqual(names);
+      outputDir = production;
+      expect((await build("production", context)).success).toBe(true);
+      const manifest = join(production, ".site-build-manifest.json");
+      expect(await fs.readFile(manifest, "utf8")).not.toContain("photo.png");
+      expect(await listTree(images)).toEqual(["shared.png"]);
+      published = true;
+      expect((await build("production", context)).success).toBe(true);
+      expect(await listTree(images)).toEqual(names);
+      published = false;
+      expect((await build("production", context)).success).toBe(true);
+      expect(await listTree(images)).toEqual(["shared.png"]);
+      shared = Buffer.from(
+        await new Bun.Image(tiny).resize(2, 2).png().bytes(),
+      );
+      outputDir = join(testDir, "site-preview");
+      expect((await build("preview", context)).success).toBe(true);
+      expect(await fs.readFile(join(images, "shared.png"))).toEqual(tiny);
+      outputDir = production;
+      expect((await build("production", context)).success).toBe(true);
+      expect(await fs.readFile(join(images, "shared.png"))).toEqual(shared);
+    });
+
+    it("asks once, after a production build publishes", async () => {
+      const { context, purges } = purging();
+      expect((await build("production", context)).success).toBe(true);
+      expect(purges()).toBe(1);
+    });
+
+    it("does not ask after a preview build", async () => {
+      const preview = purging();
+      expect((await build("preview", preview.context)).success).toBe(true);
+      expect(preview.purges()).toBe(0);
+    });
+
+    it("does not ask when nothing new was published", async () => {
+      // One context for both: the fingerprint includes its command.
+      const { context, purges } = purging();
+      await build("production", context);
+      expect(await build("production", context)).toMatchObject({
+        skipped: true,
+      });
+      expect(purges()).toBe(1);
+    });
+
+    it("keeps a published build a success when the purge fails", async () => {
+      const { context, purges } = purging(async () => {
+        throw new Error("zone unreachable");
+      });
+      expect((await build("production", context)).success).toBe(true);
+      expect(purges()).toBe(1);
+    });
   });
 });

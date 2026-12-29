@@ -25,6 +25,7 @@ const CHECKPOINT = {
 
 const STATUS = {
   isRepo: true,
+  connected: true,
   hasChanges: false,
   ahead: 0,
   behind: 0,
@@ -42,6 +43,7 @@ describe("git operation results", () => {
       push: undefined,
       "has-local-changes": true,
       "show-file": "hello\n",
+      "acknowledge-pull-conflicts": undefined,
       "get-status": STATUS,
       "get-checkpoint": CHECKPOINT,
       "commit-and-push": { pushed: true, checkpoint: CHECKPOINT },
@@ -54,6 +56,10 @@ describe("git operation results", () => {
       "log-file": [
         { sha: "c".repeat(40), date: "2026-01-01", message: "hello" },
       ],
+      "purge-deleted-history": {
+        purged: ["talk/gone.md"],
+        checkpoint: CHECKPOINT,
+      },
     };
 
     for (const name of GIT_OPERATIONS) {

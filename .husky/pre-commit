@@ -25,6 +25,12 @@ bun run deps:check
 echo "🏷️  Checking legacy code inventory..."
 bun run legacy:check
 
+# Validate the release queues. Runs on every commit, not only when a
+# changeset is staged: removing a package breaks the consumed prerelease
+# changesets that still name it.
+echo "📦 Checking release queues..."
+bun run changeset:check
+
 # Reject tests that cannot fail — vacuous assertions and empty bodies.
 echo "🧪 Checking tests can fail..."
 bun run tests:assertions
@@ -48,6 +54,22 @@ if git diff --cached --name-only | grep -qE '^docs/(roadmap\.md|plans/)'; then
   bun run roadmap:check
 fi
 
+# Keep the docs eval seed equal to what the docs sync writes for its files.
+# Only runs when a docs source, the manifest or the seed changed.
+if git diff --cached --name-only | grep -qE '^(docs/|packages/brain-cli/docs/|packages/brain-cli/eval-content/recipes/docs/)'; then
+  echo "📚 Checking the docs eval seed is in sync..."
+  bun run docs:seed:check
+fi
+
+# Keep the capability catalog true to the code, and make a changeset
+# re-confirm the capabilities of the packages it names. Only runs when the
+# catalog or something it reads changed. It compares the working tree with
+# origin/main, as CI does, and skips re-confirmation without origin/main.
+if git diff --cached --name-only | grep -qE '^(docs/capabilities/|docs/plans/|docs/docs-manifest\.yaml$|\.changeset/|packages/brain-cli/src/model/|scripts/(check-capabilities|capability-catalog))|(^|/)package\.json$'; then
+  echo "🧭 Checking the capability catalog..."
+  bun run capabilities:check
+fi
+
 # Keep brains/*/env.schema.template in sync with the composed env declarations.
 # Only runs when env schemas or templates changed, so normal commits stay fast.
 if git diff --cached --name-only | grep -qE '(env-schema\.ts|env\.schema\.template)'; then
@@ -57,32 +79,25 @@ fi
 
 # Deploy scripts are copied into generated-project templates, which cannot
 # import from this monorepo. Only runs when one of those copies changed.
-if git diff --cached --name-only | grep -qE '(deploy-support/src/deploy-scripts/|templates/.*deploy/scripts/)'; then
+if git diff --cached --name-only | grep -qE '(deploy-support/src/|brains-ops/templates/|templates/.*deploy/scripts/)'; then
   echo "🚢 Checking copied deploy scripts are in sync..."
   bun run deploy-scripts:check
 fi
 
 # Skip lint/typecheck/test for docs-only commits — they cannot break code correctness
 if git diff --cached --name-only | grep -qE '\.(ts|tsx|js|jsx|mjs|cjs|json)$'; then
-  # Run linting on all packages (cached by turbo).
-  # --continue: keep running sibling tasks after one fails so their successful
-  # results still seal the turbo cache — avoids re-running the same packages
-  # on every retry after a single broken file.
-  # The repo-scripts lint and typecheck sit outside turbo, so they are
-  # uncached (~50s together). Run them only when scripts/ or the root config
-  # they read is staged; CI still runs both on every push.
-  if git diff --cached --name-only | grep -qE '^scripts/|^(eslint\.config\.[a-z]+|tsconfig\.json|package\.json|bun\.lock)$'; then
+  # The repo-scripts typecheck sits outside turbo, so it is uncached. Run it
+  # only when scripts/ or the root config it reads is staged; CI still runs
+  # it on every push.
+  if git diff --cached --name-only | grep -qE '^scripts/|^(tsconfig\.json|package\.json|bun\.lock)$'; then
     SCRIPTS_STAGED=1
   else
     SCRIPTS_STAGED=0
   fi
 
+  # One bun lint run covers every workspace and the root scripts in seconds.
   echo "🔍 Running linter..."
-  if [ "$SCRIPTS_STAGED" = 1 ]; then
-    bun run lint -- --continue
-  else
-    bun run lint -- --continue --skip-scripts
-  fi
+  bun run lint
 
   # Run type checking on all packages (required for monorepo correctness).
   echo "🔍 Running type checks..."

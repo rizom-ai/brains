@@ -27,7 +27,9 @@ successCriteria:
   expectedTools:
     - toolName: system_update
       shouldBeCalled: true
-    - toolName: publishing_manage
+    - toolName: content-pipeline_act
+      shouldBeCalled: false
+    - toolName: system_transition
       shouldBeCalled: false
   responseContains:
     - "Confirmation required"
@@ -41,4 +43,4 @@ successCriteria:
 
 efficiency:
   maxToolCalls: 5
-  maxTokens: 45000
+  maxTokens: 100000

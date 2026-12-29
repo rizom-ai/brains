@@ -29,6 +29,25 @@ HCLOUD_SSH_KEY_NAME=
     ]);
   });
 
+  it("reads a conditional @required as the variable it follows, not as required", () => {
+    const content = `# @sensitive
+MAIL_API_KEY=
+
+# The sender
+# @required=not(isEmpty($MAIL_API_KEY)) @sensitive
+MAIL_FROM=
+`;
+    expect(parseEnvSchema(content)).toEqual([
+      { key: "MAIL_API_KEY", required: false, sensitive: true },
+      {
+        key: "MAIL_FROM",
+        required: false,
+        requiredWhenSet: "MAIL_API_KEY",
+        sensitive: true,
+      },
+    ]);
+  });
+
   it("skips duplicate keys", () => {
     const content = `FOO=
 FOO=

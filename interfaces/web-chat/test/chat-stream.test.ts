@@ -114,6 +114,7 @@ describe("chat stream", () => {
         conversationId: "conversation-1",
         message: "Yeehaa",
         permissionLevel: "admin",
+        isShared: false,
         attachments: [],
         interfaceType: "web-chat",
       },
@@ -141,6 +142,7 @@ describe("chat stream", () => {
         conversationId: "conversation-1",
         message: "Hello",
         permissionLevel: "admin",
+        isShared: false,
         principal: {
           userId: "usr_mira",
           canonicalId: "user:mira",
@@ -224,6 +226,7 @@ describe("chat stream", () => {
         conversationId: "conversation-1",
         message: "show me the files",
         permissionLevel: "public",
+        isShared: false,
         attachments: [],
         interfaceType: "web-chat",
       },
@@ -233,6 +236,34 @@ describe("chat stream", () => {
     const streamed = attachmentEvents(writes);
     expect(streamed).toContain("card-visible");
     expect(streamed).not.toContain("card-restricted");
+  });
+
+  it("passes the guide decision, not a client-provided step, to the agent", async () => {
+    const { writer } = createWriter();
+    const confirmPendingAction = mock(async () => ({
+      text: "Saved.",
+      usage: { promptTokens: 0, completionTokens: 0, totalTokens: 0 },
+    }));
+    await handleStreamedConfirmations(
+      {
+        writer,
+        conversationId: "conversation-1",
+        approvalResponses: [
+          { id: "approval-save", approved: true, forPlaybook: true },
+        ],
+        permissionLevel: "admin",
+        isShared: false,
+        interfaceType: "web-chat",
+      },
+      createDeps({ confirmPendingAction }),
+    );
+    expect(confirmPendingAction).toHaveBeenCalledWith(
+      "conversation-1",
+      true,
+      "approval-save",
+      expect.objectContaining({ forPlaybook: true }),
+      undefined,
+    );
   });
 
   it("terminally resolves an expired approval response", async () => {
@@ -250,6 +281,7 @@ describe("chat stream", () => {
         conversationId: "conversation-1",
         approvalResponses: [{ id: "approval:expired-call", approved: true }],
         permissionLevel: "admin",
+        isShared: false,
         interfaceType: "web-chat",
       },
       deps,
@@ -280,6 +312,7 @@ describe("chat stream", () => {
         conversationId: "conversation-1",
         approvalResponses: [{ id: "approval-1", approved: true }],
         permissionLevel: "admin",
+        isShared: false,
         interfaceType: "web-chat",
       },
       deps,

@@ -54,7 +54,7 @@ input:
       metadata:
         title: Urban Sensing Networks
 
-    - entityType: project
+    - entityType: case-study
       content: |
         ---
         title: Governance Dashboard

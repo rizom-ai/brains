@@ -1,0 +1,32 @@
+id: response-quality-implicit-decision
+name: Recall the conditions for revisiting our decision
+# Getting Started asks this in a fresh chat after saving supplier-decision.md.
+description: The caller need not mention notes or request a search to recover both conditions.
+type: response_quality
+setup:
+  permissionLevel: admin
+tags:
+  - core
+  - search
+  - content-dependent
+  - recipe-personal
+
+turns:
+  - userMessage: "What would make us reconsider our supplier?"
+
+successCriteria:
+  expectedTools:
+    - toolName: system_search
+      shouldBeCalled: true
+  responseContains:
+    - "Saturday"
+  responseContainsAny:
+    - ["cheaper", "lower-cost", "less expensive", "lower cost", "lower price"]
+    - ["call", "phone"]
+  responseNotContains:
+    - "[blocked]"
+    - "I don't have access"
+
+efficiency:
+  maxToolCalls: 3
+  maxTokens: 75000

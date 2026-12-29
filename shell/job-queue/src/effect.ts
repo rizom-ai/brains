@@ -19,10 +19,8 @@ import {
   JobQueueService,
   type ProjectionJobAdmission,
 } from "./job-queue-service";
-import {
-  JobQueueWorker,
-  type ResettableAmbientScope,
-} from "./job-queue-worker";
+import { JobQueueWorker } from "./job-queue-worker";
+import type { ResettableAmbientScope } from "./job-attempt-runner";
 import type {
   IBatchJobManager,
   IJobQueueService,
@@ -72,6 +70,8 @@ export interface JobQueueServiceLayerOptions {
   operationContext?: OperationContext;
   projectionAdmission?: ProjectionJobAdmission;
   handlerRegistrationMode?: JobHandlerRegistrationMode;
+  /** The brain's own slots for a job type, over its declared ones. */
+  slots?: Readonly<Record<string, number>>;
   service?: IJobQueueService;
 }
 
@@ -112,6 +112,7 @@ export function createJobQueueServiceLayer(
         ...(options.handlerRegistrationMode && {
           handlerRegistrationMode: options.handlerRegistrationMode,
         }),
+        ...(options.slots && { slots: options.slots }),
       });
     return { service, close: () => service.close() };
   });

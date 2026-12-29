@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { bookAdapter, bookSectionAdapter } from "@brains/book";
+import { bookFields, sectionFields } from "./helpers/book-fields";
 import { germanSlug, renderBook, type BookSource } from "../src/render-book";
 
 const source: BookSource = {
@@ -45,14 +45,11 @@ const source: BookSource = {
 };
 
 function bookOf(markdown: string): Record<string, unknown> {
-  return bookAdapter.parseFrontMatter(markdown, bookAdapter.frontmatterSchema);
+  return bookFields(markdown);
 }
 
 function frontmatterOf(markdown: string): Record<string, unknown> {
-  return bookSectionAdapter.parseFrontMatter(
-    markdown,
-    bookSectionAdapter.frontmatterSchema,
-  );
+  return sectionFields(markdown);
 }
 
 describe("renderBook", () => {
@@ -70,6 +67,32 @@ describe("renderBook", () => {
     expect(title?.markdown).toContain(
       "[Erstes Hauptstück](/books/erfundenes-buch/2)",
     );
+  });
+
+  it("lists a title again where a later section repeats it, as a note numbered like a chapter", () => {
+    const unit = (
+      title: string,
+      order: number,
+    ): BookSource["units"][number] => ({
+      parents: [],
+      title,
+      section: `EB-${order}`,
+      page: null,
+      source: `https://example.org/eb/${order}`,
+      paragraphs: [`Absatz ${order}.`],
+    });
+    const [title] = renderBook({
+      ...source,
+      units: [
+        unit("I.", 1),
+        unit("II.", 2),
+        unit("Anmerkungen. I.", 3),
+        unit("II.", 4),
+      ],
+    });
+
+    expect(title?.markdown).toContain("[II.](/books/erfundenes-buch/2)");
+    expect(title?.markdown).toContain("[II.](/books/erfundenes-buch/4)");
   });
 
   it("measures the book by its sections", () => {
@@ -106,6 +129,50 @@ describe("renderBook", () => {
     expect(files[1]?.markdown).toContain(
       "Erster erfundener Absatz.\n\nZweiter erfundener Absatz.",
     );
+  });
+
+  it("names a section with a title too long for a file name by as much of it as fits", () => {
+    const title =
+      "Das Zusammenwirken der beiden Autoren begann volle zehn Jahre vor ihrer ersten Veröffentlichung, und in den Studien finden wir ausdrücklich bestätigt, daß einer der mitgeteilten Fälle vierzehn Jahre vor der Publikation nach der kathartischen Methode behandelt wurde";
+    const files = renderBook({
+      ...source,
+      units: source.units.slice(0, 1).map((unit) => ({ ...unit, title })),
+    });
+    const name = files[1]?.path.split("/").at(-1) ?? "";
+
+    expect(name.length).toBeLessThanOrEqual(255);
+    expect(name).toStartWith("00001-das-zusammenwirken-der-beiden-autoren");
+    expect(name).toEndWith(".md");
+  });
+
+  it("names a section with a Greek title by as many of its letters as a name's bytes hold", () => {
+    // Greek letters take two or three bytes each, so a title short in letters
+    // can be too long in bytes.
+    const title =
+      "ὅμηρος μὴ κερδαίνειν ἀπὸ τῶν αἰσχρῶν ἐθέλοιεν ἀγαθοὶ ἄνδρες ἀλλὰ καὶ τῶν καλῶν ἀπέχεσθαι τοὺς ἀγαθοὺς λέγει πολλάκις ἐν τοῖς ἔπεσιν";
+    const files = renderBook({
+      ...source,
+      units: source.units.slice(0, 1).map((unit) => ({ ...unit, title })),
+    });
+    const name = files[1]?.path.split("/").at(-1) ?? "";
+
+    expect(Buffer.byteLength(name, "utf8")).toBeLessThanOrEqual(255);
+    expect(name).toStartWith("00001-ὅμηρος-μὴ-κερδαίνειν");
+    expect(name).toEndWith(".md");
+  });
+
+  it("names a section by its whole title where the name holds it", () => {
+    const title = ["abcdef", ...Array.from({ length: 40 }, () => "abcde")].join(
+      " ",
+    );
+    const files = renderBook({
+      ...source,
+      units: source.units.slice(0, 1).map((unit) => ({ ...unit, title })),
+    });
+    const name = files[1]?.path.split("/").at(-1) ?? "";
+
+    expect(name).toBe(`00001-${title.replaceAll(" ", "-")}.md`);
+    expect(name.length).toBe(255);
   });
 
   it("records each section's headings, outermost first", () => {
@@ -204,11 +271,9 @@ describe("renderBook", () => {
   it("writes only files their schemas accept", () => {
     const [book, ...sections] = renderBook(source);
 
-    expect(() => bookAdapter.fromMarkdown(book?.markdown ?? "")).not.toThrow();
+    expect(() => bookFields(book?.markdown ?? "")).not.toThrow();
     for (const file of sections) {
-      expect(() =>
-        bookSectionAdapter.fromMarkdown(file.markdown),
-      ).not.toThrow();
+      expect(() => sectionFields(file.markdown)).not.toThrow();
     }
   });
 

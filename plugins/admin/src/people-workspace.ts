@@ -1,325 +1,54 @@
-import type { AuthService } from "@brains/auth-service";
+import type {
+  AuthBackend,
+  ServiceRuntime,
+} from "@brains/sdk/internal/service-runtime";
+import { type OperatorCaller } from "@brains/sdk/services";
+import { capitalize } from "@brains/utils/string-utils";
+import type { z } from "@brains/utils/zod";
 import {
-  createBuiltInStudioWorkspaceRegistration,
-  defineStudioWorkspace,
-  defineWorkspaceAction,
-  type OperatorCaller,
-  type OperatorRegionBlock,
-  type OperatorViewBlock,
-  type RuntimeStudioOperatorBlock,
-  type RuntimeStudioOperatorPanelBlock,
-  type RuntimeStudioOperatorRegionBlock,
-  type ServicePluginContext,
-} from "@brains/plugins";
-import { z } from "@brains/utils/zod";
-import {
-  setupResultPresentation as setupResultPresentationFor,
-  setupResultSchema,
-  statusResultSchema,
-} from "./setup-forms";
-import {
-  adminWorkspaceSource,
-  formatWorkspaceDate,
-  peerOriginLabel,
-  requireAuthService,
-  type AdminWorkspaceSource,
+  announcePeople,
+  mutationContext,
+  requireAuthBackend,
+  type PreparedConfirmation,
+  type StatusResultSchema,
 } from "./workspace-format";
+import type {
+  identityIdInputSchema,
+  identityInputSchema,
+  passkeyInputSchema,
+  roleInputSchema,
+  statusInputSchema,
+  unlinkPeerInputSchema,
+} from "./people-actions";
+import {
+  type PeopleData,
+  type SelectedSchema,
+  type UserInputSchema,
+} from "./people-actions";
 
-function requiredPeopleBlock(
-  blocks: readonly RuntimeStudioOperatorBlock[],
-  id: string,
-): RuntimeStudioOperatorBlock {
-  const matches = blocks.filter((block) => block.id === id);
-  if (matches.length !== 1 || !matches[0]) {
-    throw new Error(
-      `People tab composition requires block "${id}" exactly once`,
-    );
-  }
-  return matches[0];
+/** Channels that recognize a person; passkeys are listed under Sign-in. */
+export function isLinkedIdentity(identity: {
+  type: string;
+  revokedAt?: number | undefined;
+}): boolean {
+  return identity.revokedAt === undefined && identity.type !== "passkey";
 }
 
-/** Keep people primary; relationships and access facts remain available on demand. */
-export function composePeopleTabSections(
-  blocks: readonly RuntimeStudioOperatorBlock[],
-  peerNote: RuntimeStudioOperatorRegionBlock,
-  peerSections: readonly RuntimeStudioOperatorRegionBlock[],
-): {
-  readonly blocks: readonly Exclude<
-    RuntimeStudioOperatorBlock,
-    { type: "tabs" }
-  >[];
-} {
-  const totals = requiredPeopleBlock(blocks, "people-summary");
-  if (totals.type !== "stats") {
-    throw new Error(
-      'People tab composition block "people-summary" must be stats',
-    );
-  }
-  const roster = requiredPeopleBlock(blocks, "people");
-  if (roster.type !== "detail") {
-    throw new Error('People tab composition block "people" must be a detail');
-  }
-  const anchor = requiredPeopleBlock(blocks, "brain-anchor");
-  if (anchor.type !== "card")
-    throw new Error(
-      'People tab composition block "brain-anchor" must be a card',
-    );
-  const peerPanels = [
-    peerNote,
-    ...peerSections,
-  ].flatMap<RuntimeStudioOperatorPanelBlock>((block) =>
-    block.type === "card" ? [...block.blocks] : [block],
-  );
-  return {
-    blocks: [
-      roster,
-      {
-        type: "card",
-        id: "people-peers",
-        label: "External brains",
-        presentation: "disclosure",
-        blocks: peerPanels,
-      },
-      {
-        ...anchor,
-        label: "Access reference",
-        presentation: "disclosure",
-        blocks: [totals, ...anchor.blocks],
-      },
-    ],
-  };
+/** A brain the person signs in through, which more than a channel ends with. */
+function isLinkedBrain(identity: { type: string }): boolean {
+  return identity.type === "oauth";
 }
 
-const peopleQuerySchema = z.strictObject({
-  selected: z.string().trim().min(1).max(200).optional(),
-});
-const userInputSchema = z.strictObject({ userId: z.string().min(1) });
-const roleInputSchema = z.strictObject({
-  userId: z.string().min(1),
-  role: z.enum(["admin", "trusted", "public"]),
-});
-const statusInputSchema = z.strictObject({
-  userId: z.string().min(1),
-  status: z.enum(["active", "suspended"]),
-});
-const passkeyInputSchema = z.strictObject({
-  userId: z.string().min(1),
-  credentialId: z.string().min(1),
-});
-const identityInputSchema = z.strictObject({
-  userId: z.string().min(1),
-  type: z.string().trim().min(1).max(64),
-  subject: z.string().trim().min(1).max(2_000),
-  issuer: z.string().trim().min(1).max(2_000).optional(),
-  label: z.string().trim().min(1).max(200).optional(),
-});
-const identityIdInputSchema = z.strictObject({
-  userId: z.string().min(1),
-  identityId: z.string().min(1),
-});
-const unlinkPeerInputSchema = z.strictObject({
-  userId: z.string().min(1),
-  peerId: z.string().trim().min(1).max(2_000),
-});
-
-const updateRole = defineWorkspaceAction({
-  name: "update-person-role",
-  label: "Change role",
-  permission: "admin",
-  confirmation: { kind: "prepared" },
-  input: roleInputSchema,
-  output: statusResultSchema,
-});
-const updateStatus = defineWorkspaceAction({
-  name: "update-person-status",
-  label: "Suspend person",
-  permission: "admin",
-  catalog: true,
-  confirmation: { kind: "prepared" },
-  input: statusInputSchema,
-  output: statusResultSchema,
-});
-const deletePerson = defineWorkspaceAction({
-  name: "delete-person",
-  label: "Delete person",
-  permission: "admin",
-  confirmation: { kind: "prepared" },
-  input: userInputSchema,
-  output: statusResultSchema,
-});
-const revokePasskey = defineWorkspaceAction({
-  name: "revoke-person-passkey",
-  label: "Revoke passkey",
-  permission: "admin",
-  confirmation: { kind: "prepared" },
-  input: passkeyInputSchema,
-  output: statusResultSchema,
-});
-const startPasskeyRegistration = defineWorkspaceAction({
-  name: "start-person-passkey-registration",
-  label: "Create setup link",
-  permission: "admin",
-  confirmation: {
-    kind: "static",
-    message: "Create a single-use passkey setup link for this person?",
-  },
-  input: userInputSchema,
-  output: setupResultSchema,
-});
-const revokeSessions = defineWorkspaceAction({
-  name: "revoke-person-sessions",
-  label: "Revoke all sessions",
-  permission: "admin",
-  confirmation: { kind: "prepared" },
-  input: userInputSchema,
-  output: statusResultSchema,
-});
-const attachIdentity = defineWorkspaceAction({
-  name: "attach-person-identity",
-  label: "Attach channel",
-  permission: "admin",
-  confirmation: {
-    kind: "static",
-    message: "Attach this verified channel identity to the selected person?",
-  },
-  input: identityInputSchema,
-  output: statusResultSchema,
-});
-const detachIdentity = defineWorkspaceAction({
-  name: "detach-person-identity",
-  label: "Detach channel",
-  permission: "admin",
-  confirmation: { kind: "prepared" },
-  input: identityIdInputSchema,
-  output: statusResultSchema,
-});
-const unlinkExternalPeer = defineWorkspaceAction({
-  name: "unlink-external-peer",
-  label: "Unlink peer",
-  permission: "admin",
-  confirmation: { kind: "prepared" },
-  input: unlinkPeerInputSchema,
-  output: statusResultSchema,
-});
-
-const personSchema = z.strictObject({
-  userId: z.string(),
-  displayName: z.string(),
-  role: z.enum(["admin", "trusted", "public"]),
-  status: z.enum(["active", "suspended"]),
-  isAnchor: z.boolean(),
-  isSelf: z.boolean(),
-  profileEntityId: z.string().optional(),
-  passkeys: z.array(
-    z.strictObject({
-      id: z.string(),
-      kind: z.string(),
-      createdAt: z.number(),
-    }),
-  ),
-  identities: z.array(
-    z.strictObject({
-      id: z.string(),
-      type: z.string(),
-      displayName: z.string(),
-      label: z.string(),
-      verified: z.boolean(),
-    }),
-  ),
-  peers: z.array(
-    z.strictObject({
-      peerId: z.string(),
-      verificationStatus: z.enum(["unverified", "verified"]),
-    }),
-  ),
-});
-const peopleDataSchema = z.strictObject({
-  query: peopleQuerySchema,
-  anchor: z.strictObject({
-    kind: z.enum(["person", "collective"]),
-    configuredKind: z.enum(["person", "team", "organization"]),
-    displayName: z.string(),
-    administeredBy: z.number().int().nonnegative(),
-  }),
-  people: z.array(personSchema),
-  activeCount: z.number().int().nonnegative(),
-  activeAdminCount: z.number().int().nonnegative(),
-  suspendedCount: z.number().int().nonnegative(),
-  channelTypes: z.array(
-    z.strictObject({ type: z.string(), displayName: z.string() }),
-  ),
-});
-
-type PeopleAction =
-  | typeof updateRole
-  | typeof updateStatus
-  | typeof deletePerson
-  | typeof revokePasskey
-  | typeof startPasskeyRegistration
-  | typeof revokeSessions
-  | typeof attachIdentity
-  | typeof detachIdentity
-  | typeof unlinkExternalPeer;
-type PeopleBlock = OperatorViewBlock<PeopleAction>;
-type PeopleRegion = OperatorRegionBlock<PeopleAction>;
-type PeoplePanel = Exclude<PeopleRegion, { type: "card" }>;
-
-const setupResultPresentation = setupResultPresentationFor("Passkey setup");
-
-function accountLinkBlock(): PeoplePanel {
-  return {
-    type: "links",
-    items: [
-      {
-        label: "Manage your own credentials and sessions",
-        target: { launch: { target: "account-settings" } },
-      },
-    ],
-  };
-}
-
-function warningBlock(text: string): PeoplePanel {
-  return { type: "notice", tone: "warn", text };
-}
-
-function setupActionBlock(userId: string): PeoplePanel {
-  return {
-    type: "action",
-    action: startPasskeyRegistration,
-    input: { userId },
-    result: setupResultPresentation,
-  };
-}
-
-function attachIdentityActionBlock(
-  userId: string,
-  channels: readonly { type: string; displayName: string }[],
-): PeoplePanel {
-  return {
-    type: "action",
-    action: attachIdentity,
-    input: { userId },
-    form: {
-      submitLabel: "Attach channel",
-      fields: {
-        type: {
-          label: "Channel type",
-          control: "select",
-          options: channels.map((channel) => ({
-            value: channel.type,
-            label: channel.displayName,
-          })),
-        },
-        subject: { label: "Channel subject", control: "text" },
-        issuer: { label: "Issuer (optional)", control: "url" },
-        label: { label: "Display label (optional)", control: "text" },
-      },
-    },
-  };
-}
-
-function titleCase(value: string): string {
-  return `${value.slice(0, 1).toUpperCase()}${value.slice(1)}`;
+/**
+ * The same names Account gives a person's own passkeys: the one they chose,
+ * or its kind until they name it.
+ */
+export function passkeyKindLabel(passkey: {
+  name?: string | undefined;
+  credentialBackedUp: boolean;
+}): string {
+  if (passkey.name) return passkey.name;
+  return passkey.credentialBackedUp ? "Synced passkey" : "Device passkey";
 }
 
 function defaultAnchor(
@@ -339,392 +68,16 @@ function defaultAnchor(
   };
 }
 
-const peopleWorkspace = defineStudioWorkspace({
-  id: "people",
-  label: "People",
-  priority: 10,
-  permission: "admin",
-  query: peopleQuerySchema,
-  data: peopleDataSchema,
-  actions: [
-    updateRole,
-    updateStatus,
-    deletePerson,
-    revokePasskey,
-    startPasskeyRegistration,
-    revokeSessions,
-    attachIdentity,
-    detachIdentity,
-    unlinkExternalPeer,
-  ],
-  badge: ({ data }) => data.suspendedCount,
-  view: ({ data }) => {
-    const selected = data.people.find(
-      (person) => person.userId === data.query.selected,
-    );
-    const openBlocks: PeopleRegion[] = [];
-    if (selected) {
-      const protectsLastAdmin =
-        selected.role === "admin" &&
-        selected.status === "active" &&
-        data.activeAdminCount <= 1;
-      const roleProtection = selected.isAnchor
-        ? "The protected brain identity must remain an active Admin."
-        : selected.status === "suspended"
-          ? "Reactivate this person before changing access."
-          : protectsLastAdmin
-            ? "Add another active Admin before changing this role."
-            : undefined;
-      const suspensionProtection = selected.isAnchor
-        ? "The protected brain identity cannot be suspended."
-        : protectsLastAdmin
-          ? "Add another active Admin before suspending this person."
-          : undefined;
-      openBlocks.push({
-        type: "key-values",
-        id: "person-summary",
-        items: [
-          { label: "Role", value: titleCase(selected.role) },
-          { label: "Status", value: titleCase(selected.status) },
-          { label: "Protected brain identity", value: selected.isAnchor },
-          {
-            label: "Brain relationship",
-            value:
-              selected.peers.length > 0
-                ? "External peer + local member"
-                : "Hosted member",
-          },
-        ],
-      });
-      if (roleProtection) {
-        openBlocks.push({ type: "notice", tone: "warn", text: roleProtection });
-      } else {
-        openBlocks.push({
-          type: "card",
-          id: "person-role",
-          label: "Permission role",
-          blocks: [
-            {
-              type: "action",
-              action: updateRole,
-              input: { userId: selected.userId, role: selected.role },
-              form: {
-                submitLabel: "Change role",
-                fields: {
-                  role: {
-                    label: "Role",
-                    control: "select",
-                    options: [
-                      { value: "admin", label: "Admin" },
-                      { value: "trusted", label: "Trusted" },
-                      { value: "public", label: "Public" },
-                    ],
-                  },
-                },
-              },
-            },
-          ],
-        });
-      }
-      openBlocks.push({
-        type: "card",
-        id: "person-access",
-        label: "Access",
-        blocks: [
-          {
-            type: "actions",
-            items: [
-              {
-                action: updateStatus,
-                input: {
-                  userId: selected.userId,
-                  status:
-                    selected.status === "suspended" ? "active" : "suspended",
-                },
-                capability: {
-                  id:
-                    selected.status === "suspended"
-                      ? "reactivate-person"
-                      : "suspend-person",
-                  label:
-                    selected.status === "suspended"
-                      ? "Reactivate person"
-                      : "Suspend person",
-                },
-                disabled:
-                  selected.status === "active" &&
-                  suspensionProtection !== undefined,
-              },
-              ...(selected.status === "active" && !selected.isSelf
-                ? [
-                    {
-                      action: revokeSessions,
-                      input: { userId: selected.userId },
-                    },
-                  ]
-                : []),
-              ...(selected.status === "suspended"
-                ? [
-                    {
-                      action: deletePerson,
-                      input: { userId: selected.userId },
-                    },
-                  ]
-                : []),
-            ],
-          },
-          ...(selected.isSelf ? [accountLinkBlock()] : []),
-          ...(suspensionProtection && selected.status === "active"
-            ? [warningBlock(suspensionProtection)]
-            : []),
-        ],
-      });
-      openBlocks.push({
-        type: "card",
-        id: "person-sign-in",
-        label: "Sign-in",
-        blocks: [
-          {
-            type: "table",
-            id: "person-passkeys",
-            empty: "No passkeys registered.",
-            columns: [
-              { key: "kind", label: "Passkey" },
-              { key: "created", label: "Added" },
-            ],
-            rows: selected.passkeys.map((passkey) => ({
-              id: passkey.id,
-              cells: {
-                kind: passkey.kind,
-                created: formatWorkspaceDate(passkey.createdAt),
-              },
-              compact: {
-                title: passkey.kind,
-                metadata: [`Added ${formatWorkspaceDate(passkey.createdAt)}`],
-              },
-              actions:
-                selected.status === "active" && !selected.isSelf
-                  ? [
-                      {
-                        action: revokePasskey,
-                        input: {
-                          userId: selected.userId,
-                          credentialId: passkey.id,
-                        },
-                      },
-                    ]
-                  : [],
-            })),
-          },
-          ...(selected.status === "active" && !selected.isSelf
-            ? selected.identities.some((identity) => identity.verified)
-              ? [setupActionBlock(selected.userId)]
-              : [
-                  warningBlock(
-                    "A verified channel is required for setup delivery.",
-                  ),
-                ]
-            : []),
-        ],
-      });
-      openBlocks.push({
-        type: "card",
-        id: "person-channels",
-        label: "Linked identities",
-        blocks: [
-          {
-            type: "table",
-            id: "person-identities",
-            empty: "No linked identity.",
-            columns: [
-              { key: "channel", label: "Channel" },
-              { key: "identity", label: "Identity" },
-              { key: "assurance", label: "Assurance" },
-            ],
-            rows: selected.identities.map((identity) => ({
-              id: identity.id,
-              cells: {
-                channel: identity.displayName,
-                identity: identity.label,
-                assurance: identity.verified ? "Verified" : "Asserted",
-              },
-              compact: {
-                title: identity.label,
-                metadata: [identity.displayName],
-                badges: [
-                  {
-                    label: identity.verified ? "Verified" : "Asserted",
-                    tone: identity.verified ? "good" : "neutral",
-                  },
-                ],
-              },
-              actions: [
-                {
-                  action: detachIdentity,
-                  input: {
-                    userId: selected.userId,
-                    identityId: identity.id,
-                  },
-                },
-              ],
-            })),
-          },
-          ...(data.channelTypes.length > 0
-            ? [attachIdentityActionBlock(selected.userId, data.channelTypes)]
-            : [warningBlock("No attachable channel type is configured.")]),
-        ],
-      });
-      openBlocks.push({
-        type: "notice",
-        tone: "neutral",
-        text: "External peer links record provenance from another brain. They do not grant or change this person's local access.",
-      });
-      openBlocks.push({
-        type: "list",
-        id: "person-peers",
-        empty: "No external peer linked; this person is hosted locally.",
-        items: selected.peers.map((peer) => ({
-          id: peer.peerId,
-          title: peerOriginLabel(peer.peerId),
-          description: `Vouched in by ${peerOriginLabel(peer.peerId)} · ${peer.peerId}`,
-          metadata: [titleCase(peer.verificationStatus)],
-          actions: [
-            {
-              action: unlinkExternalPeer,
-              input: { userId: selected.userId, peerId: peer.peerId },
-            },
-          ],
-        })),
-      });
-    }
-
-    const blocks: PeopleBlock[] = [
-      {
-        type: "stats",
-        id: "people-summary",
-        items: [
-          { label: "Active members", value: data.activeCount },
-          { label: "Active Admins", value: data.activeAdminCount },
-          {
-            label: "Suspended",
-            value: data.suspendedCount,
-            tone: data.suspendedCount > 0 ? "warn" : "neutral",
-          },
-        ],
-      },
-      {
-        type: "card",
-        id: "brain-anchor",
-        label: "Brain identity",
-        blocks: [
-          {
-            type: "key-values",
-            items: [
-              { label: "Name", value: data.anchor.displayName },
-              { label: "Kind", value: data.anchor.configuredKind },
-              { label: "Ownership", value: data.anchor.kind },
-              { label: "Administered by", value: data.anchor.administeredBy },
-            ],
-          },
-        ],
-      },
-      {
-        type: "detail",
-        id: "people",
-        queryKey: "selected",
-        empty: "Select a person to inspect their access.",
-        master: {
-          type: "list",
-          id: "people-roster",
-          presentation: "standard",
-          empty: "No people are available.",
-          items: [...data.people]
-            .sort(
-              (left, right) =>
-                Number(right.isSelf) - Number(left.isSelf) ||
-                Number(left.isAnchor) - Number(right.isAnchor) ||
-                left.displayName.localeCompare(right.displayName),
-            )
-            .map((person) => ({
-              id: person.userId,
-              title: person.displayName,
-              description: [
-                titleCase(person.role),
-                titleCase(person.status),
-                ...(person.isSelf ? ["You"] : []),
-                ...(person.isAnchor ? ["Protected brain identity"] : []),
-              ].join(" · "),
-              metadata: [
-                person.identities.length === 0
-                  ? "No linked identities"
-                  : person.identities.length === 1
-                    ? "One linked identity"
-                    : `${person.identities.length} linked identities`,
-                ...(person.peers.length > 0
-                  ? [`Arrived via ${peerOriginLabel(person.peers[0]?.peerId)}`]
-                  : []),
-              ],
-              // Self-service opens Account. The linked name retains access inspection
-              // without presenting credential management outside Account.
-              ...(person.isSelf
-                ? { link: { detail: { itemId: person.userId } } }
-                : {}),
-              links: [
-                {
-                  label: person.isSelf
-                    ? "Account →"
-                    : person.isAnchor
-                      ? "View protection"
-                      : "Manage person",
-                  target: person.isSelf
-                    ? { launch: { target: "account-settings" } }
-                    : { detail: { itemId: person.userId } },
-                },
-              ],
-            })),
-        },
-        ...(selected
-          ? {
-              open: {
-                forId: selected.userId,
-                title: selected.displayName,
-                blocks: openBlocks,
-              },
-            }
-          : {}),
-      },
-    ];
-    return {
-      kicker: "Access administration",
-      title: "People",
-      description:
-        "Manage people’s access to this brain, linked identities, and account recovery. Use Account for your own profile and sign-in settings.",
-      status: {
-        label: `${data.activeCount} active`,
-        tone: data.suspendedCount > 0 ? "warn" : "neutral",
-      },
-      blocks,
-    };
-  },
-});
-
-function mutationContext(caller: OperatorCaller | null): {
-  actorUserId: string;
-} {
-  if (!caller) throw new Error("People action requires a signed-in actor");
-  return { actorUserId: caller.actor.id };
-}
-
 function personName(
-  users: Awaited<ReturnType<AuthService["listAdminUsers"]>>,
+  users: Awaited<ReturnType<AuthBackend["listAdminUsers"]>>,
   userId: string,
 ): string {
   return users.find((user) => user.userId === userId)?.displayName ?? "person";
 }
 
 async function loadBrainAnchor(
-  authService: AuthService,
-): Promise<Awaited<ReturnType<AuthService["getBrainAnchor"]>> | undefined> {
+  authService: AuthBackend,
+): Promise<Awaited<ReturnType<AuthBackend["getBrainAnchor"]>> | undefined> {
   try {
     return await authService.getBrainAnchor();
   } catch (error) {
@@ -738,251 +91,260 @@ async function loadBrainAnchor(
   }
 }
 
-export function createPeopleTabSource(
-  context: ServicePluginContext,
-): AdminWorkspaceSource {
-  const authService = requireAuthService();
-  const registration = createBuiltInStudioWorkspaceRegistration({
-    context,
-    definition: peopleWorkspace,
-    bind: (bindingContext) => {
-      const role = updateRole.bind(
-        bindingContext,
-        async ({ input, caller }) => {
-          await authService.updateUserRole(
-            input.userId,
-            input.role,
-            mutationContext(caller),
-          );
-          return { status: `Role changed to ${titleCase(input.role)}.` };
-        },
-        async ({ input }) => {
-          const users = await authService.listAdminUsers();
-          return {
-            summary: `Change ${personName(users, input.userId)}’s role to ${titleCase(input.role)}?`,
-            revision: `${input.userId}:${input.role}`,
-          };
-        },
+type StatusResult = z.output<StatusResultSchema>;
+
+/** What the People tab and the agent's admin tools run, one place for both. */
+export interface PeopleHandlers {
+  read(
+    caller: OperatorCaller | null,
+    input: z.output<SelectedSchema>,
+  ): Promise<PeopleData>;
+  updateRole(
+    caller: OperatorCaller | null,
+    input: z.output<typeof roleInputSchema>,
+  ): Promise<StatusResult>;
+  prepareUpdateRole(
+    input: z.output<typeof roleInputSchema>,
+  ): Promise<PreparedConfirmation>;
+  updateStatus(
+    caller: OperatorCaller | null,
+    input: z.output<typeof statusInputSchema>,
+  ): Promise<StatusResult>;
+  prepareUpdateStatus(
+    input: z.output<typeof statusInputSchema>,
+  ): Promise<PreparedConfirmation>;
+  remove(
+    caller: OperatorCaller | null,
+    input: z.output<UserInputSchema>,
+  ): Promise<StatusResult>;
+  prepareRemove(
+    input: z.output<UserInputSchema>,
+  ): Promise<PreparedConfirmation>;
+  revokePasskey(
+    caller: OperatorCaller | null,
+    input: z.output<typeof passkeyInputSchema>,
+  ): Promise<StatusResult>;
+  prepareRevokePasskey(
+    input: z.output<typeof passkeyInputSchema>,
+  ): PreparedConfirmation;
+  revokeSessions(
+    caller: OperatorCaller | null,
+    input: z.output<UserInputSchema>,
+  ): Promise<StatusResult>;
+  prepareRevokeSessions(
+    input: z.output<UserInputSchema>,
+  ): Promise<PreparedConfirmation>;
+  attachIdentity(
+    caller: OperatorCaller | null,
+    input: z.output<typeof identityInputSchema>,
+  ): Promise<StatusResult>;
+  detachIdentity(
+    caller: OperatorCaller | null,
+    input: z.output<typeof identityIdInputSchema>,
+  ): Promise<StatusResult>;
+  prepareDetachIdentity(
+    input: z.output<typeof identityIdInputSchema>,
+  ): Promise<PreparedConfirmation>;
+  unlinkPeer(
+    caller: OperatorCaller | null,
+    input: z.output<typeof unlinkPeerInputSchema>,
+  ): Promise<StatusResult>;
+  prepareUnlinkPeer(
+    input: z.output<typeof unlinkPeerInputSchema>,
+  ): PreparedConfirmation;
+}
+
+export function createPeopleHandlers(
+  runtime: Pick<ServiceRuntime, "auth" | "messaging">,
+): PeopleHandlers {
+  const auth = (): AuthBackend => requireAuthBackend(runtime);
+  const nameOf = async (userId: string): Promise<string> =>
+    personName(await auth().listAdminUsers(), userId);
+  return {
+    read: async (caller, normalized): Promise<PeopleData> => {
+      const authService = auth();
+      const [configuredAnchor, users, channels, groups] = await Promise.all([
+        loadBrainAnchor(authService),
+        authService.listAdminUsers(),
+        authService.listInvitationChannels(),
+        authService.peopleGroups.list(),
+      ]);
+      const userIds = new Map(
+        users.map((user) => [user.personId, user.userId]),
       );
-      const status = updateStatus.bind(
-        bindingContext,
-        async ({ input, caller }) => {
-          await authService.updateUserStatus(
-            input.userId,
-            input.status,
-            mutationContext(caller),
-          );
-          return { status: `Person ${input.status}.` };
-        },
-        async ({ input }) => {
-          const users = await authService.listAdminUsers();
-          return {
-            summary: `${input.status === "active" ? "Reactivate" : "Suspend"} ${personName(users, input.userId)}?`,
-            revision: `${input.userId}:${input.status}`,
-          };
-        },
+      const people = users.filter((user) => user.status !== "invited");
+      const fallbackAnchor =
+        people.find((user) => user.isAnchor) ??
+        people.find(
+          (user) => user.role === "admin" && user.status === "active",
+        );
+      const anchor =
+        configuredAnchor ??
+        defaultAnchor(
+          fallbackAnchor?.displayName ?? "Brain owner",
+          people.filter(
+            (user) => user.role === "admin" && user.status === "active",
+          ).length,
+        );
+      const active = people.filter((user) => user.status === "active");
+      const channelNames = new Map(
+        channels.map((channel) => [channel.type, channel.displayName]),
       );
-      const remove = deletePerson.bind(
-        bindingContext,
-        async ({ input, caller }) => {
-          await authService.deleteSuspendedUser(
-            input.userId,
-            mutationContext(caller),
-          );
-          return { status: "Suspended person permanently deleted." };
+      return {
+        query: normalized,
+        anchor: {
+          kind: anchor.kind,
+          configuredKind: anchor.configuredKind,
+          displayName: anchor.displayName,
+          administeredBy: anchor.administeredBy,
         },
-        async ({ input }) => {
-          const users = await authService.listAdminUsers();
-          return {
-            summary: `Permanently delete ${personName(users, input.userId)}? Audit history is retained.`,
-            revision: input.userId,
-          };
-        },
-      );
-      const passkey = revokePasskey.bind(
-        bindingContext,
-        async ({ input, caller }) => {
-          await authService.revokePasskey(
-            input.credentialId,
-            mutationContext(caller),
-          );
-          return { status: "Passkey revoked." };
-        },
-        ({ input }) => ({
-          summary: "Revoke this passkey immediately?",
-          revision: `${input.userId}:${input.credentialId}`,
-        }),
-      );
-      const setup = startPasskeyRegistration.bind(
-        bindingContext,
-        async ({ input, caller }) => {
-          const registration =
-            await authService.startPasskeyRegistrationForUser(
-              input.userId,
-              mutationContext(caller),
-            );
-          return {
-            status: `Bound to ${registration.delivery.label}. Deliver only through that confirmed private channel.`,
-            setupUrl: registration.setupUrl,
-            expiresAt: new Date(registration.expiresAt * 1_000).toISOString(),
-          };
-        },
-      );
-      const sessions = revokeSessions.bind(
-        bindingContext,
-        async ({ input, caller }) => {
-          const revoked = await authService.revokeUserSessionsAndRefreshTokens(
-            input.userId,
-            mutationContext(caller),
-          );
-          return {
-            status: `Revoked ${revoked.sessions} sessions and ${revoked.refreshTokens} refresh tokens.`,
-          };
-        },
-        async ({ input }) => {
-          const users = await authService.listAdminUsers();
-          return {
-            summary: `Sign ${personName(users, input.userId)} out everywhere?`,
-            revision: input.userId,
-          };
-        },
-      );
-      const attach = attachIdentity.bind(
-        bindingContext,
-        async ({ input, caller }) => {
-          await authService.attachIdentity(
+        people: people.flatMap((user) => {
+          if (user.status === "invited") return [];
+          return [
             {
-              userId: input.userId,
-              type: input.type,
-              subject: input.subject,
-              ...(input.issuer ? { issuer: input.issuer } : {}),
-              ...(input.label ? { label: input.label } : {}),
-              verifiedAt: Date.now(),
-              source: { kind: "admin" },
+              userId: user.userId,
+              displayName: user.displayName,
+              role: user.role,
+              status: user.status,
+              isAnchor: user.isAnchor,
+              isSelf: caller?.actor.id === user.userId,
+              ...(user.profileEntityId
+                ? { profileEntityId: user.profileEntityId }
+                : {}),
+              passkeys: user.passkeys.map((passkey) => ({
+                id: passkey.id,
+                kind: passkeyKindLabel(passkey),
+                createdAt: passkey.createdAt,
+              })),
+              identities: user.identities
+                .filter(isLinkedIdentity)
+                .map((identity) => ({
+                  id: identity.id,
+                  type: identity.type,
+                  displayName: isLinkedBrain(identity)
+                    ? "Linked brain"
+                    : (channelNames.get(identity.type) ??
+                      capitalize(identity.type)),
+                  label: identity.label ?? "Connected identity",
+                  verified: identity.verifiedAt !== undefined,
+                })),
+              peers: user.externalPeers.map((peer) => ({
+                peerId: peer.peerId,
+                verificationStatus: peer.verificationStatus,
+              })),
             },
-            mutationContext(caller),
-          );
-          return { status: "Verified channel attached." };
-        },
-      );
-      const detach = detachIdentity.bind(
-        bindingContext,
-        async ({ input, caller }) => {
-          await authService.detachIdentity(
-            input.identityId,
-            mutationContext(caller),
-          );
-          return { status: "Channel detached." };
-        },
-        ({ input }) => ({
-          summary: "Detach this channel identity?",
-          revision: `${input.userId}:${input.identityId}`,
+          ];
         }),
-      );
-      const unlink = unlinkExternalPeer.bind(
-        bindingContext,
-        async ({ input, caller }) => {
-          await authService.unlinkExternalPeer(input, mutationContext(caller));
-          return { status: "External peer unlinked from the local person." };
-        },
-        ({ input }) => ({
-          summary: `Unlink ${input.peerId}? Local access will not change.`,
-          revision: `${input.peerId}:${input.userId}`,
-        }),
-      );
-      return peopleWorkspace.bind(bindingContext, {
-        actions: [
-          role,
-          status,
-          remove,
-          passkey,
-          setup,
-          sessions,
-          attach,
-          detach,
-          unlink,
-        ],
-        load: async ({ query, caller }) => {
-          const normalized = query.get(peopleQuerySchema);
-          const [configuredAnchor, users, channels] = await Promise.all([
-            loadBrainAnchor(authService),
-            authService.listAdminUsers(),
-            authService.listInvitationChannels(),
-          ]);
-          const people = users.filter((user) => user.status !== "invited");
-          const fallbackAnchor =
-            people.find((user) => user.isAnchor) ??
-            people.find(
-              (user) => user.role === "admin" && user.status === "active",
-            );
-          const anchor =
-            configuredAnchor ??
-            defaultAnchor(
-              fallbackAnchor?.displayName ?? "Brain owner",
-              people.filter(
-                (user) => user.role === "admin" && user.status === "active",
-              ).length,
-            );
-          const active = people.filter((user) => user.status === "active");
-          const channelNames = new Map(
-            channels.map((channel) => [channel.type, channel.displayName]),
-          );
-          return {
-            query: normalized,
-            anchor: {
-              kind: anchor.kind,
-              configuredKind: anchor.configuredKind,
-              displayName: anchor.displayName,
-              administeredBy: anchor.administeredBy,
-            },
-            people: people.flatMap((user) => {
-              if (user.status === "invited") return [];
-              return [
-                {
-                  userId: user.userId,
-                  displayName: user.displayName,
-                  role: user.role,
-                  status: user.status,
-                  isAnchor: user.isAnchor,
-                  isSelf: caller?.actor.id === user.userId,
-                  ...(user.profileEntityId
-                    ? { profileEntityId: user.profileEntityId }
-                    : {}),
-                  passkeys: user.passkeys.map((passkey) => ({
-                    id: passkey.id,
-                    kind: passkey.credentialDeviceType ?? "Passkey",
-                    createdAt: passkey.createdAt,
-                  })),
-                  identities: user.identities
-                    .filter((identity) => identity.revokedAt === undefined)
-                    .map((identity) => ({
-                      id: identity.id,
-                      type: identity.type,
-                      displayName:
-                        channelNames.get(identity.type) ??
-                        titleCase(identity.type),
-                      label: identity.label ?? "Connected identity",
-                      verified: identity.verifiedAt !== undefined,
-                    })),
-                  peers: user.externalPeers.map((peer) => ({
-                    peerId: peer.peerId,
-                    verificationStatus: peer.verificationStatus,
-                  })),
-                },
-              ];
-            }),
-            activeCount: active.length,
-            activeAdminCount: active.filter((user) => user.role === "admin")
-              .length,
-            suspendedCount: people.length - active.length,
-            channelTypes: channels.map((channel) => ({
-              type: channel.type,
-              displayName: channel.displayName,
-            })),
-          };
-        },
-      });
+        groups: groups.map((group) => ({
+          groupId: group.id,
+          name: group.name,
+          memberUserIds: group.memberPersonIds.flatMap(
+            (personId) => userIds.get(personId) ?? [],
+          ),
+        })),
+        activeCount: active.length,
+        activeAdminCount: active.filter((user) => user.role === "admin").length,
+        suspendedCount: people.length - active.length,
+        channelTypes: channels.map((channel) => ({
+          type: channel.type,
+          displayName: channel.displayName,
+        })),
+      };
     },
-  });
-  return adminWorkspaceSource(registration, peopleWorkspace.actions);
+    updateRole: async (caller, input): Promise<StatusResult> => {
+      await auth().updateUserRole(
+        input.userId,
+        input.role,
+        mutationContext(caller),
+      );
+      await announcePeople(runtime);
+      return { status: `Role changed to ${capitalize(input.role)}.` };
+    },
+    prepareUpdateRole: async (input): Promise<PreparedConfirmation> => ({
+      summary: `Change ${await nameOf(input.userId)}’s role to ${capitalize(input.role)}?`,
+      revision: `${input.userId}:${input.role}`,
+    }),
+    updateStatus: async (caller, input): Promise<StatusResult> => {
+      await auth().updateUserStatus(
+        input.userId,
+        input.status,
+        mutationContext(caller),
+      );
+      await announcePeople(runtime);
+      return { status: `Person ${input.status}.` };
+    },
+    prepareUpdateStatus: async (input): Promise<PreparedConfirmation> => ({
+      summary: `${input.status === "active" ? "Reactivate" : "Suspend"} ${await nameOf(input.userId)}?`,
+      revision: `${input.userId}:${input.status}`,
+    }),
+    remove: async (caller, input): Promise<StatusResult> => {
+      await auth().deleteSuspendedUser(input.userId, mutationContext(caller));
+      await announcePeople(runtime);
+      return { status: "Suspended person permanently deleted." };
+    },
+    prepareRemove: async (input): Promise<PreparedConfirmation> => ({
+      summary: `Permanently delete ${await nameOf(input.userId)}? Audit history is retained.`,
+      revision: input.userId,
+    }),
+    revokePasskey: async (caller, input): Promise<StatusResult> => {
+      await auth().revokePasskey(input.credentialId, mutationContext(caller));
+      return { status: "Passkey revoked." };
+    },
+    prepareRevokePasskey: (input): PreparedConfirmation => ({
+      summary: "Revoke this passkey immediately?",
+      revision: `${input.userId}:${input.credentialId}`,
+    }),
+    revokeSessions: async (caller, input): Promise<StatusResult> => {
+      const revoked = await auth().revokeUserSessionsAndRefreshTokens(
+        input.userId,
+        mutationContext(caller),
+      );
+      return {
+        status: `Revoked ${revoked.sessions} sessions and ${revoked.refreshTokens} refresh tokens.`,
+      };
+    },
+    prepareRevokeSessions: async (input): Promise<PreparedConfirmation> => ({
+      summary: `Sign ${await nameOf(input.userId)} out everywhere?`,
+      revision: input.userId,
+    }),
+    attachIdentity: async (caller, input): Promise<StatusResult> => {
+      await auth().attachIdentity(
+        {
+          userId: input.userId,
+          type: input.type,
+          subject: input.subject,
+          ...(input.issuer ? { issuer: input.issuer } : {}),
+          ...(input.label ? { label: input.label } : {}),
+          verifiedAt: Date.now(),
+          source: { kind: "admin" },
+        },
+        mutationContext(caller),
+      );
+      return { status: "Verified channel attached." };
+    },
+    detachIdentity: async (caller, input): Promise<StatusResult> => {
+      await auth().detachIdentity(input.identityId, mutationContext(caller));
+      return { status: "Identity detached." };
+    },
+    prepareDetachIdentity: async (input): Promise<PreparedConfirmation> => {
+      const identity = (await auth().listUserIdentities(input.userId)).find(
+        (candidate) => candidate.id === input.identityId,
+      );
+      return {
+        summary:
+          identity && isLinkedBrain(identity)
+            ? `Remove ${identity.label ?? "this linked brain"} as a way for ${await nameOf(input.userId)} to sign in? This ends all their sessions, Claude connections and app passwords, and unlinks the Matrix account that came with it.`
+            : "Detach this channel identity?",
+        revision: `${input.userId}:${input.identityId}`,
+      };
+    },
+    unlinkPeer: async (caller, input): Promise<StatusResult> => {
+      await auth().unlinkExternalPeer(input, mutationContext(caller));
+      return { status: "External peer unlinked from the local person." };
+    },
+    prepareUnlinkPeer: (input): PreparedConfirmation => ({
+      summary: `Unlink ${input.peerId}? Local access will not change.`,
+      revision: `${input.peerId}:${input.userId}`,
+    }),
+  };
 }

@@ -1,12 +1,27 @@
 import {
+  defineEntityCatalog,
   defineStudioWorkspace,
-  defineEntity,
-  defineWorkspaceAction,
-  registerBuiltInStudioWorkspace,
+  defineAction,
+  workspaceActionOf,
+  type ActionDefinition,
+  type OperatorCaller,
   type OperatorRegionBlock,
   type OperatorViewBlock,
-  type ServicePluginContext,
-} from "@brains/plugins";
+  type StudioWorkspaceDefinition,
+  type WorkspaceActionDefinition,
+} from "@brains/sdk/services";
+import {
+  AUTH_USER_ROLES,
+  previewLoginAdmits,
+  type AuthAdminRole,
+} from "@brains/contracts";
+import { defineEntity, type EntityDefinition } from "@brains/sdk/entities";
+import type {
+  ServiceClassMessaging,
+  ServiceRuntime,
+  ServiceStudio,
+} from "@brains/sdk/internal/service-runtime";
+import type { BaseEntity } from "@brains/sdk/internal/entity-runtime";
 import type { RouteRegistry } from "@brains/site-engine";
 import { z } from "@brains/utils/zod";
 import type { SiteBuilderConfig } from "../config";
@@ -22,6 +37,13 @@ import {
   sitePublicationStatusSchema,
 } from "./site-publication-status";
 import { resolveSiteMetadata } from "./site-metadata";
+import { publicationFacts, renderDetailFacts } from "./site-workspace-facts";
+import {
+  buildHistory,
+  siteChanges,
+  siteHeadline,
+  type SiteEntryCandidate,
+} from "./site-overview";
 
 export const siteWorkspaceActionSchema: z.ZodDiscriminatedUnion<
   [
@@ -50,6 +72,36 @@ const buildEnvironmentSchema: z.ZodObject<
   ...siteBuildEnvironmentStatusSchema.shape,
   publication: sitePublicationStatusSchema,
 });
+const siteChangesSchema: z.ZodObject<{
+  total: z.ZodNumber;
+  entries: z.ZodArray<
+    z.ZodObject<{
+      entityType: z.ZodString;
+      typeLabel: z.ZodString;
+      id: z.ZodString;
+      title: z.ZodString;
+      change: z.ZodEnum<{ new: "new"; edited: "edited" }>;
+    }>
+  >;
+}> = z.object({
+  total: z.number().int().nonnegative(),
+  entries: z.array(
+    z.object({
+      entityType: z.string().min(1),
+      typeLabel: z.string(),
+      id: z.string().min(1),
+      title: z.string(),
+      change: z.enum(["new", "edited"]),
+    }),
+  ),
+});
+
+/** The entries a site shows, which its changes link to in Studio. */
+const siteEntries = defineEntityCatalog({
+  id: "site-entries",
+  label: "Site entries",
+});
+
 const siteWorkspaceDataSchema: z.ZodObject<{
   site: z.ZodObject<{
     title: z.ZodString;
@@ -66,6 +118,7 @@ const siteWorkspaceDataSchema: z.ZodObject<{
   routes: z.ZodArray<
     z.ZodObject<{ id: z.ZodString; path: z.ZodString; title: z.ZodString }>
   >;
+  changes: typeof siteChangesSchema;
 }> = z.object({
   site: z.object({
     title: z.string().min(1),
@@ -82,24 +135,57 @@ const siteWorkspaceDataSchema: z.ZodObject<{
   routes: z.array(
     z.object({ id: z.string().min(1), path: z.string(), title: z.string() }),
   ),
+  changes: siteChangesSchema,
 });
 
 export type SiteWorkspaceSnapshot = z.output<typeof siteWorkspaceDataSchema>;
 
-const actionOutputSchema = z.object({
+const actionOutputSchema: z.ZodObject<{
+  accepted: z.ZodLiteral<true>;
+  environment: z.ZodEnum<{ preview: "preview"; production: "production" }>;
+}> = z.object({
   accepted: z.literal(true),
   environment: z.enum(["preview", "production"]),
 });
-const buildPreviewAction = defineWorkspaceAction({
-  name: "build-preview",
-  label: "Build preview",
-  permission: "trusted",
-  input: z.object({}),
-  output: actionOutputSchema,
-});
-const buildProductionAction = defineWorkspaceAction({
+type BuildOutcome = z.output<typeof actionOutputSchema>;
+type BuildAction<TName extends string> = ActionDefinition<
+  TName,
+  z.ZodObject<Record<never, never>>,
+  typeof actionOutputSchema
+>;
+
+const BUILD_ROUTING =
+  "Run it whenever the user asks to build, rebuild or publish the site; every repeated request, such as 'build it again', needs a fresh run. Never say a build was started unless this turn ran it. On success report only that the build was requested. It runs in the background; accepted does not mean built or published.";
+
+/**
+ * Who may build the preview: whoever can open it. A preview behind the login
+ * opens only for the roles the login admits, so only they are offered its
+ * build; a public preview is every Trusted member's to build.
+ */
+function previewBuildPermission(previewRequiresLogin: boolean): AuthAdminRole {
+  if (!previewRequiresLogin) return "trusted";
+  return (
+    [...AUTH_USER_ROLES]
+      .reverse()
+      .find((role) => role !== "public" && previewLoginAdmits(role)) ?? "admin"
+  );
+}
+
+/** The preview build, offered to and run for who {@link previewBuildPermission} names. */
+function buildPreviewFor(
+  previewRequiresLogin: boolean,
+): BuildAction<"build-preview"> {
+  return defineAction({
+    name: "build-preview",
+    description: `Build the preview site from the brain's current content. ${BUILD_ROUTING}`,
+    permission: previewBuildPermission(previewRequiresLogin),
+    input: z.object({}),
+    output: actionOutputSchema,
+  });
+}
+export const buildProduction: BuildAction<"build-production"> = defineAction({
   name: "build-production",
-  label: "Build production",
+  description: `Build and publish the production site. ${BUILD_ROUTING} With a preview, build-preview is the default; production only when asked.`,
   permission: "admin",
   confirmation: {
     kind: "static",
@@ -108,15 +194,66 @@ const buildProductionAction = defineWorkspaceAction({
   input: z.object({}),
   output: actionOutputSchema,
 });
-type SiteActionDefinition =
-  typeof buildPreviewAction | typeof buildProductionAction;
+
+/** A preview build, for a caller who may change the site's settings. */
+export function requestPreviewBuild(
+  requestBuild: (environment: SiteBuildEnvironment) => void,
+  permissions: {
+    allows(entity: typeof siteInfoEntity, operation: "update"): boolean;
+  },
+): BuildOutcome {
+  if (!permissions.allows(siteInfoEntity, "update")) {
+    throw new Error("Preview site build requires update permission");
+  }
+  requestBuild("preview");
+  return { accepted: true, environment: "preview" };
+}
+
+/** A production build; its action has asked first. */
+export function requestProductionBuild(
+  requestBuild: (environment: SiteBuildEnvironment) => void,
+): BuildOutcome {
+  requestBuild("production");
+  return { accepted: true, environment: "production" };
+}
+
+// Offered in ⌘K, from any page.
+function buildPreviewActionOf(
+  buildPreview: BuildAction<"build-preview">,
+): BuildPreviewAction {
+  return workspaceActionOf(buildPreview, {
+    label: "Build preview",
+    palette: true,
+  });
+}
+type BuildPreviewAction = WorkspaceActionDefinition<
+  "build-preview",
+  z.ZodObject<Record<never, never>>,
+  typeof actionOutputSchema
+>;
+const buildProductionAction = workspaceActionOf(buildProduction, {
+  label: "Build production",
+});
+type SiteActionDefinition = BuildPreviewAction | typeof buildProductionAction;
+type SiteWorkspaceDefinition = StudioWorkspaceDefinition<
+  "site",
+  typeof siteWorkspaceDataSchema,
+  readonly [BuildPreviewAction, typeof buildProductionAction]
+>;
 type SiteRegionBlock = OperatorRegionBlock<SiteActionDefinition>;
-type SiteCardBlock = Extract<SiteRegionBlock, { type: "card" }>;
 
 /** How many routes the workspace shows before summarising the remainder. */
 const ROUTE_PREVIEW_COUNT = 8;
 
-const siteInfoEntity = defineEntity({
+/**
+ * A handle to the site-info record, for the settings link and the permission
+ * checks below: never registered and never read through. Its stored form is
+ * the one @brains/site-info declares.
+ */
+const siteInfoEntity: EntityDefinition<
+  "site-info",
+  z.ZodObject<Record<never, never>>
+> = defineEntity({
   type: "site-info",
   purpose: "Site identity and navigation settings",
   metadata: z.object({}),
@@ -169,327 +306,365 @@ function buildFailureNotice(
   ];
 }
 
-function environmentCard(
-  environment: SiteWorkspaceSnapshot["environments"][number],
-  href: string | undefined,
-): SiteCardBlock {
-  const isPreview = environment.environment === "preview";
-  const publication = environment.publication;
-  const publicationFacts =
-    publication.state === "published"
-      ? [
-          { label: "Published generation", value: publication.buildId },
-          { label: "Published at", value: publication.publishedAt },
-          {
-            label: "Published result",
-            value: `${publication.routesBuilt} routes`,
-          },
-        ]
-      : [
-          {
-            label: "Published generation",
-            value:
-              publication.state === "unreadable"
-                ? publication.message
-                : "not published",
-          },
-        ];
-  return {
-    type: "card",
-    id: `site-${environment.environment}-card`,
-    label:
-      publication.state === "published"
-        ? "Published"
-        : publication.state === "unreadable"
-          ? "Publication unavailable"
-          : "Not published yet",
-    presentation: "section",
-    metadata: [isPreview ? "Preview" : "Production"],
-    tone: publication.state === "unreadable" ? "warn" : "neutral",
-    blocks: [
-      {
-        type: "key-values",
-        id: `${environment.environment}-facts`,
-        items: [...publicationFacts],
-      },
-      ...(href
-        ? [
-            {
-              type: "links" as const,
-              id: `${environment.environment}-open`,
-              items: [
-                {
-                  label: isPreview ? "Open preview" : "Open live site",
-                  target: { external: href },
-                },
-              ],
-            },
-          ]
-        : []),
-      {
-        type: "actions",
-        id: `${environment.environment}-actions`,
-        items: [
-          isPreview
-            ? {
-                action: buildPreviewAction,
-                input: {},
-                disabled: Boolean(environment.active),
-              }
-            : {
-                action: buildProductionAction,
-                input: {},
-                disabled: Boolean(environment.active),
-              },
-        ],
-      },
-    ],
-  };
-}
-
-function renderDetailsCard(
-  environment: SiteWorkspaceSnapshot["environments"][number],
-): SiteCardBlock {
-  return {
-    type: "card",
-    id: `${environment.environment}-render-details`,
-    label: "Render details",
-    presentation: "disclosure",
-    blocks: [
-      {
-        type: "key-values",
-        items: [
-          {
-            label: "Last successful render",
-            value: environment.lastSuccess?.completedAt ?? "—",
-          },
-          {
-            label: "Rendered result",
-            value: environment.lastSuccess
-              ? `${environment.lastSuccess.routesBuilt} routes · ${environment.lastSuccess.jobId}`
-              : "no successful render",
-          },
-          ...(environment.lastFailure
-            ? [
-                {
-                  label: "Last failed attempt",
-                  value: environment.lastFailure.completedAt,
-                },
-                { label: "Failed job", value: environment.lastFailure.jobId },
-              ]
-            : []),
-        ],
-      },
-    ],
-  };
-}
-
-const siteWorkspace = defineStudioWorkspace({
-  id: "site",
-  label: "Site",
-  permission: "trusted",
-  data: siteWorkspaceDataSchema,
-  actions: [buildPreviewAction, buildProductionAction],
-  refresh: ({ data }) =>
-    data.environments.some((environment) => environment.active)
-      ? 1_000
-      : undefined,
-  view: ({ data }) => {
-    const links: Extract<OperatorViewBlock, { type: "links" }>["items"] = [
-      ...(data.site.previewUrl
-        ? [
-            {
-              label: "Open preview",
-              target: { external: data.site.previewUrl },
-            },
-          ]
-        : []),
-      ...(data.site.liveUrl
-        ? [
-            {
-              label: "Open live site",
-              target: { external: data.site.liveUrl },
-            },
-          ]
-        : []),
-      {
-        label: "Edit site settings",
-        target: { entity: siteInfoEntity, id: "site-info" },
-      },
-    ];
-    const routeRemainder: Extract<OperatorViewBlock, { type: "notice" }>[] =
-      data.routes.length > ROUTE_PREVIEW_COUNT
-        ? [
-            {
-              type: "notice",
-              id: "routes-remainder",
-              text: `${data.routes.length - ROUTE_PREVIEW_COUNT} further routes are configured.`,
-            },
-          ]
-        : [];
-    const routesCard: SiteCardBlock = {
-      type: "card",
-      id: "site-routes",
-      label: "Configured routes",
-      presentation: "disclosure",
-      metadata: [`${data.routes.length} configured`],
-      blocks: [
-        {
-          type: "table",
-          id: "routes",
-          empty: "No site routes are configured.",
-          columns: [
-            { key: "title", label: "Route" },
-            { key: "path", label: "Path" },
-          ],
-          rows: data.routes.slice(0, ROUTE_PREVIEW_COUNT).map((route) => ({
-            id: route.id,
-            cells: { title: route.title, path: route.path },
-            compact: { title: route.title, metadata: [route.path] },
-          })),
-        },
-        ...routeRemainder,
-      ],
-    };
-    return {
-      title: "Site",
-      blocks: [
-        {
-          type: "tabs",
-          id: "site-environments",
-          label: "Environment",
-          defaultTab: "preview",
-          tabs: data.environments.map((environment) => ({
-            id: environment.environment,
-            label:
-              environment.environment === "preview" ? "Preview" : "Production",
-            blocks: [
-              ...buildFailureNotice(environment),
-              ...(environment.active ? [activeBuildProgress(environment)] : []),
+/** The Site page, offering the preview build as the brain permits it. */
+function defineSiteWorkspace(
+  buildPreviewAction: BuildPreviewAction,
+): SiteWorkspaceDefinition {
+  return defineStudioWorkspace({
+    id: "site",
+    label: "Site",
+    keywords: ["Site settings", "Website preview", "Live site"],
+    permission: "trusted",
+    section: "publish",
+    entityCatalog: siteEntries,
+    data: siteWorkspaceDataSchema,
+    actions: [buildPreviewAction, buildProductionAction],
+    refresh: ({ data }) =>
+      data.environments.some((environment) => environment.active)
+        ? 1_000
+        : undefined,
+    view: ({ data }) => {
+      const active = data.environments.some(
+        (environment) => environment.active,
+      );
+      const hasPreview = data.environments.some(
+        (environment) => environment.environment === "preview",
+      );
+      const hasProduction = data.environments.some(
+        (environment) => environment.environment === "production",
+      );
+      const previewUrl = hasPreview ? data.site.previewUrl : undefined;
+      const shown = previewUrl ?? data.site.liveUrl;
+      const headline = siteHeadline(
+        data.environments.map((environment) => ({
+          environment: environment.environment,
+          publishedAt:
+            environment.publication.state === "published"
+              ? environment.publication.publishedAt
+              : undefined,
+        })),
+        data.changes.total,
+      );
+      const live = data.environments.find(
+        (environment) => environment.environment === "production",
+      )?.publication;
+      // When the live site last changed, under the sentence that compares it.
+      const liveSince =
+        live?.state === "published"
+          ? `Last published ${new Date(live.publishedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })}.`
+          : "Publishing makes eligible public entries live. Drafts stay in preview.";
+      const links: Extract<OperatorViewBlock, { type: "links" }>["items"] = [
+        ...(previewUrl
+          ? [
               {
-                type: "columns",
-                id: "site-body",
-                primary: [
-                  environmentCard(
-                    environment,
-                    environment.environment === "preview"
-                      ? data.site.previewUrl
-                      : data.site.liveUrl,
-                  ),
-                  renderDetailsCard(environment),
-                  routesCard,
+                label: "Open preview",
+                target: { external: previewUrl },
+              },
+            ]
+          : []),
+        ...(data.site.liveUrl
+          ? [
+              {
+                label: "Open live site",
+                target: { external: data.site.liveUrl },
+              },
+            ]
+          : []),
+        {
+          label: "Edit site settings",
+          target: { entity: siteInfoEntity, id: "site-info" },
+        },
+      ];
+      const routesTable: Extract<OperatorViewBlock, { type: "table" }> = {
+        type: "table",
+        id: "routes",
+        empty: "No site routes are configured.",
+        columns: [
+          { key: "title", label: "Route" },
+          { key: "path", label: "Path" },
+        ],
+        rows: data.routes.slice(0, ROUTE_PREVIEW_COUNT).map((route) => ({
+          id: route.id,
+          cells: { title: route.title, path: route.path },
+          compact: { title: route.title, metadata: [route.path] },
+        })),
+      };
+      return {
+        title: "Site",
+        ...(data.site.liveUrl
+          ? { facts: [{ label: new URL(data.site.liveUrl).host }] }
+          : {}),
+        ...(hasProduction
+          ? {
+              primaryAction: {
+                action: buildProductionAction,
+                label: "Publish site",
+                input: {},
+                disabled: active,
+              },
+            }
+          : {}),
+        blocks: [
+          {
+            type: "columns",
+            id: "site-hero",
+            primary: shown
+              ? [
                   {
-                    type: "card",
-                    id: "site-recent-builds",
-                    label: "Recent builds",
-                    blocks: [
-                      {
-                        type: "list",
-                        id: "recent-builds",
-                        presentation: "activity",
-                        empty: "No site builds have completed yet.",
-                        items: data.recentBuilds
-                          .filter(
-                            (build) =>
-                              build.environment === environment.environment,
-                          )
-                          .map((build) => ({
-                            id: build.jobId,
-                            title: `${build.environment} · ${build.outcome}`,
-                            description: build.message,
-                            tone:
-                              build.outcome === "succeeded"
-                                ? "good"
-                                : build.outcome === "failed"
-                                  ? "error"
-                                  : "neutral",
-                            metadata: [
-                              `Completed: ${build.completedAt}`,
-                              ...(build.routesBuilt === undefined
-                                ? []
-                                : [`Routes: ${build.routesBuilt}`]),
-                              ...(build.warnings?.length
-                                ? [`Warnings: ${build.warnings.length}`]
-                                : []),
-                            ],
-                          })),
-                      },
-                    ],
+                    type: "webpage",
+                    id: "site-page",
+                    title: `${previewUrl ? "Preview" : "Live site"} of ${data.site.title}`,
+                    url: shown,
+                    caption: new URL(shown).hostname,
+                    tag: previewUrl ? "Preview" : "Live",
                   },
-                ],
-                aside: [
-                  {
-                    type: "card",
-                    id: "site-automation-card",
-                    label: "Automation",
-                    blocks: [
-                      {
-                        type: "key-values",
-                        id: "automation",
-                        items: [
-                          {
-                            label: "Automatic rebuild",
-                            value: data.automation.autoRebuild,
-                          },
-                          {
-                            label: "Debounce",
-                            value: `${data.automation.debounceMs} ms`,
-                          },
-                          {
-                            label: "Default environment",
-                            value: data.automation.defaultEnvironment,
-                          },
+                ]
+              : [],
+            aside: [
+              {
+                type: "notice",
+                id: "site-headline",
+                title: headline,
+                text: liveSince,
+              },
+              ...(data.changes.entries.length > 0
+                ? [
+                    {
+                      type: "list" as const,
+                      id: "site-changes",
+                      presentation: "activity" as const,
+                      empty: "Nothing has changed since the live site.",
+                      items: data.changes.entries.map((entry) => ({
+                        id: `${entry.entityType}:${entry.id}`,
+                        title: entry.title,
+                        metadata: [
+                          entry.change === "new"
+                            ? `New · ${entry.typeLabel}`
+                            : `Edited · ${entry.typeLabel}`,
                         ],
-                      },
-                    ],
-                  },
-                  {
-                    type: "card",
-                    id: "site-automation-links",
-                    label: "Site links",
-                    presentation: "disclosure",
-                    blocks: [{ type: "links", id: "site-links", items: links }],
-                  },
-                ],
+                        tone:
+                          entry.change === "new"
+                            ? ("good" as const)
+                            : ("neutral" as const),
+                        link: {
+                          catalog: siteEntries,
+                          entityType: entry.entityType,
+                          id: entry.id,
+                        },
+                      })),
+                    },
+                  ]
+                : []),
+              { type: "links", id: "site-links", items: links },
+              ...(hasPreview
+                ? [
+                    {
+                      type: "actions" as const,
+                      id: "site-preview-actions",
+                      items: [
+                        {
+                          action: buildPreviewAction,
+                          input: {},
+                          disabled: active,
+                        },
+                      ],
+                    },
+                  ]
+                : []),
+            ],
+          },
+          ...data.environments.flatMap((environment) => [
+            ...buildFailureNotice(environment),
+            ...(environment.active ? [activeBuildProgress(environment)] : []),
+          ]),
+          {
+            type: "card",
+            id: "site-builds",
+            label: "Builds",
+            blocks: [
+              {
+                type: "list",
+                id: "site-build-history",
+                presentation: "activity",
+                empty: "No site builds have completed yet.",
+                items: buildHistory(data.recentBuilds),
               },
             ],
-          })),
-        },
-      ],
-    };
-  },
-});
+          },
+          {
+            type: "card",
+            id: "site-technical",
+            label: "Technical",
+            presentation: "disclosure",
+            metadata: ["Routes, automatic rebuild, environments"],
+            blocks: [
+              ...data.environments.map(
+                (
+                  environment,
+                ): Extract<OperatorViewBlock, { type: "key-values" }> => ({
+                  type: "key-values",
+                  id: `${environment.environment}-render-details`,
+                  items: [
+                    {
+                      label: "Environment",
+                      value:
+                        environment.environment === "preview"
+                          ? "Preview"
+                          : "Live site",
+                    },
+                    ...publicationFacts(environment.publication),
+                    ...renderDetailFacts(environment),
+                  ],
+                }),
+              ),
+              {
+                type: "key-values",
+                id: "automation",
+                items: [
+                  {
+                    label: "Automatic rebuild",
+                    value: data.automation.autoRebuild,
+                  },
+                  {
+                    label: "Debounce",
+                    value: `${data.automation.debounceMs} ms`,
+                  },
+                  {
+                    label: "Default environment",
+                    value: data.automation.defaultEnvironment,
+                  },
+                ],
+              },
+              routesTable,
+              ...(data.routes.length > ROUTE_PREVIEW_COUNT
+                ? [
+                    {
+                      type: "notice" as const,
+                      id: "routes-remainder",
+                      text: `${data.routes.length - ROUTE_PREVIEW_COUNT} further routes are configured.`,
+                    },
+                  ]
+                : []),
+            ],
+          },
+        ],
+      };
+    },
+  });
+}
 
 export interface SiteWorkspaceProviderOptions {
-  context: ServicePluginContext;
+  /** The bus the site's metadata is asked over. */
+  messaging: Pick<ServiceClassMessaging, "request">;
+  siteUrl: string | undefined;
+  previewUrl: string | undefined;
+  /** Whether the preview opens only after a login, so only for who it admits. */
+  previewRequiresLogin: boolean;
+  /** Studio, which hosts the workspace once the brain is ready. */
+  studio: ServiceStudio;
   config: SiteBuilderConfig;
   routeRegistry: RouteRegistry;
   statusService: SiteBuildStatusService;
   requestBuild: (environment: SiteBuildEnvironment) => void;
+  /** The brain's entries, read for what changed since the live site. */
+  entityReads: Pick<
+    ServiceRuntime["entityReads"],
+    "getEntityTypes" | "getEntityTypeConfig" | "listEntities"
+  >;
+  /** An entry's title as Studio shows it. */
+  displayTitle: (entity: BaseEntity) => string | undefined;
+  /** What the site calls each type ("Field note" for posts). */
+  entityDisplay?:
+    Readonly<Record<string, { label?: string | undefined }>> | undefined;
 }
+
+/** How many of each type's latest entries are read for changes. */
+const CHANGE_CANDIDATES_PER_TYPE = 20;
 
 export class SiteWorkspaceProvider {
   private readonly options: SiteWorkspaceProviderOptions;
-  private registered = false;
+  /** The preview build, as this brain's preview login permits it. */
+  readonly buildPreview: BuildAction<"build-preview">;
+  private readonly buildPreviewAction: BuildPreviewAction;
+  private readonly workspace: SiteWorkspaceDefinition;
 
   constructor(options: SiteWorkspaceProviderOptions) {
     this.options = options;
+    this.buildPreview = buildPreviewFor(options.previewRequiresLogin);
+    this.buildPreviewAction = buildPreviewActionOf(this.buildPreview);
+    this.workspace = defineSiteWorkspace(this.buildPreviewAction);
   }
 
-  async getSnapshot(): Promise<SiteWorkspaceSnapshot> {
-    const { context, config, routeRegistry, statusService } = this.options;
-    const [metadata, status, previewPublication, productionPublication] =
-      await Promise.all([
-        resolveSiteMetadata(context.messaging.send, config.siteInfo),
-        statusService.getSnapshot(),
-        readSitePublicationStatus(config.previewOutputDir, "preview"),
-        readSitePublicationStatus(config.productionOutputDir, "production"),
-      ]);
+  /** The types whose entries a site shows: content, kept as text. */
+  siteEntryTypes(): string[] {
+    const { entityReads } = this.options;
+    return entityReads.getEntityTypes().filter((type) => {
+      const config = entityReads.getEntityTypeConfig(type);
+      return config.classification !== "system" && !config.binaryStorage;
+    });
+  }
+
+  /** Public entries, the latest of each site type, as changes are read from. */
+  private async changeCandidates(): Promise<SiteEntryCandidate[]> {
+    const { entityReads, displayTitle } = this.options;
+    const lists = await Promise.all(
+      this.siteEntryTypes().map((entityType) =>
+        entityReads
+          .listEntities({
+            entityType,
+            options: {
+              limit: CHANGE_CANDIDATES_PER_TYPE,
+              sortFields: [{ field: "updated", direction: "desc" }],
+              filter: { visibility: "public" },
+            },
+          })
+          // A type that cannot be read adds no changes; the page still shows.
+          .catch((): BaseEntity[] => []),
+      ),
+    );
+    return lists.flat().map((entity) => ({
+      entityType: entity.entityType,
+      id: entity.id,
+      title: displayTitle(entity) ?? entity.id,
+      created: entity.created,
+      updated: entity.updated,
+    }));
+  }
+
+  /** The preview is offered only to a caller who could open it. */
+  async getSnapshot(
+    caller: OperatorCaller | null,
+  ): Promise<SiteWorkspaceSnapshot> {
+    const {
+      messaging,
+      previewRequiresLogin,
+      siteUrl,
+      config,
+      routeRegistry,
+      statusService,
+    } = this.options;
+    const [
+      metadata,
+      status,
+      previewPublication,
+      productionPublication,
+      candidates,
+    ] = await Promise.all([
+      resolveSiteMetadata(messaging, config.siteInfo),
+      statusService.getSnapshot(),
+      readSitePublicationStatus(config.previewOutputDir, "preview"),
+      readSitePublicationStatus(config.productionOutputDir, "production"),
+      this.changeCandidates(),
+    ]);
+    const previewUrl =
+      !previewRequiresLogin || previewLoginAdmits(caller?.permission)
+        ? this.options.previewUrl
+        : undefined;
     return siteWorkspaceDataSchema.parse({
       site: {
         title: metadata.title,
-        ...(context.previewUrl ? { previewUrl: context.previewUrl } : {}),
-        ...(context.siteUrl ? { liveUrl: context.siteUrl } : {}),
+        ...(previewUrl ? { previewUrl } : {}),
+        ...(siteUrl ? { liveUrl: siteUrl } : {}),
       },
       automation: {
         autoRebuild: config.autoRebuild,
@@ -509,45 +684,43 @@ export class SiteWorkspaceProvider {
         path: route.path,
         title: route.title,
       })),
+      changes: siteChanges(
+        candidates,
+        productionPublication.state === "published"
+          ? productionPublication.publishedAt
+          : undefined,
+        this.options.entityDisplay,
+      ),
     });
   }
 
   async registerStudioWorkspace(): Promise<string | undefined> {
-    const result = await registerBuiltInStudioWorkspace({
-      context: this.options.context,
-      definition: siteWorkspace,
+    const { studio } = this.options;
+    if (!studio.isAvailable()) return undefined;
+    const { workspace } = this;
+    const registration = studio.source({
+      definition: workspace,
       bind: (context) =>
-        siteWorkspace.bind(context, {
+        workspace.bind(context, {
           authorize: ({ caller, permissions }) =>
             caller?.permission === "admin" ||
             permissions.allows(siteInfoEntity, "update"),
-          load: () => this.getSnapshot(),
+          listEntityTypes: () => this.siteEntryTypes(),
+          load: ({ caller }) => this.getSnapshot(caller),
           actions: [
-            buildPreviewAction.bind(context, ({ permissions }) => {
-              if (!permissions.allows(siteInfoEntity, "update")) {
-                throw new Error(
-                  "Preview site build requires update permission",
-                );
-              }
-              this.options.requestBuild("preview");
-              return { accepted: true, environment: "preview" };
-            }),
-            buildProductionAction.bind(context, () => {
-              this.options.requestBuild("production");
-              return { accepted: true, environment: "production" };
-            }),
+            this.buildPreviewAction.bind(context, ({ permissions }) =>
+              requestPreviewBuild(this.options.requestBuild, permissions),
+            ),
+            buildProductionAction.bind(context, () =>
+              requestProductionBuild(this.options.requestBuild),
+            ),
           ],
         }),
     });
-    this.registered = result !== false;
-    return result === false ? undefined : result.workspaceUrl;
+    return studio.register(registration);
   }
 
   async unregisterStudioWorkspace(): Promise<void> {
-    if (!this.registered) return;
-    await this.options.context.studio.unregisterWorkspace(
-      `${this.options.context.pluginId}:site`,
-    );
-    this.registered = false;
+    await this.options.studio.unregister(`site-builder:${this.workspace.id}`);
   }
 }

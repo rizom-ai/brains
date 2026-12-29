@@ -81,6 +81,13 @@ export function createMockAIService(
       }),
     ),
     canGenerateImages: mock(() => false),
+    editImage: mock(() =>
+      Promise.resolve({
+        base64: "",
+        dataUrl: "data:image/png;base64,",
+      }),
+    ),
+    canEditImages: mock(() => false),
     updateConfig: mock(() => {}),
     getConfig: mock(() => configReturn),
     // Throws rather than returning an empty object asserted into a language

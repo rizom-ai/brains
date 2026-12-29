@@ -1,4 +1,7 @@
 import { afterEach, describe, expect, it } from "bun:test";
+import type { Sealer } from "@brains/plugins";
+import { createSealing } from "@brains/plugins/internal/sealing";
+
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -7,12 +10,15 @@ import {
   defineAccountSettings,
 } from "@brains/plugins";
 import { z } from "@brains/utils/zod";
-import {
-  AuthCredentialStore,
-  AuthRuntimeDatabase,
-  AuthService,
-  authServicePlugin,
-} from "../src";
+import { AuthCredentialStore, AuthRuntimeDatabase, AuthService } from "../src";
+import { installedRoutes } from "./installed-routes";
+import { registeredTestChannels } from "./fixtures/registered-channels";
+
+function sealerWith(key: string): Sealer {
+  const sealer = createSealing(key).forPurpose("account-settings");
+  if (!sealer) throw new Error("expected a sealer");
+  return sealer;
+}
 
 const ISSUER = "https://brain.example.com";
 const tempDirs: string[] = [];
@@ -36,7 +42,11 @@ async function createService(): Promise<{
 }> {
   const storageDir = await mkdtemp(join(tmpdir(), "brains-auth-account-"));
   tempDirs.push(storageDir);
-  const service = new AuthService({ storageDir, issuer: ISSUER });
+  const service = new AuthService({
+    ...registeredTestChannels,
+    storageDir,
+    issuer: ISSUER,
+  });
   await service.initialize();
   return { service, storageDir };
 }
@@ -86,8 +96,8 @@ afterEach(async () => {
 });
 
 describe("auth account API", () => {
-  it("registers only account APIs and leaves browser presentation to Studio", () => {
-    const routes = authServicePlugin().getWebRoutes();
+  it("registers only account APIs and leaves browser presentation to Studio", async () => {
+    const routes = await installedRoutes();
     expect(routes.some((route) => route.path === "/account")).toBe(false);
     expect(routes).toEqual(
       expect.arrayContaining([
@@ -138,6 +148,32 @@ describe("auth account API", () => {
     await service.close();
   });
 
+  it("names each session by its browser and system when known", async () => {
+    const { service } = await createService();
+    const user = await service.createUser({
+      displayName: "Mira",
+      role: "trusted",
+    });
+    const session = await service.createAuthSession(user.userId, {
+      userAgent:
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:133.0) Gecko/20100101 Firefox/133.0",
+    });
+    await service.createAuthSession(user.userId);
+
+    const response = await service.handleRequest(
+      accountRequest("/auth/account", session.cookie),
+    );
+    expect(await response.json()).toMatchObject({
+      account: {
+        sessions: [
+          { current: true, device: "Firefox on macOS" },
+          expect.not.objectContaining({ device: expect.anything() }),
+        ],
+      },
+    });
+    await service.close();
+  });
+
   it("stores schema-validated plugin settings and never returns secret values", async () => {
     const storageDir = await mkdtemp(join(tmpdir(), "brains-auth-account-"));
     tempDirs.push(storageDir);
@@ -145,7 +181,9 @@ describe("auth account API", () => {
     const service = new AuthService({
       storageDir,
       issuer: ISSUER,
-      accountSettingsEncryptionKey: "test-account-settings-encryption-key-0001",
+      accountSettingsSealer: sealerWith(
+        "test-account-settings-encryption-key-0001",
+      ),
       accountSettingsRegistry: registry,
     });
     await service.initialize();
@@ -383,7 +421,8 @@ describe("auth account API", () => {
     );
     expect(last.status).toBe(400);
     expect(await last.json()).toEqual({
-      error: "The last passkey cannot be revoked",
+      error:
+        "This is the only way to sign in to this account. Add a passkey or link another brain first.",
     });
     expect(await service.listUserPasskeys(admin.userId)).toEqual([
       expect.objectContaining({ id: "admin-passkey" }),
@@ -393,6 +432,81 @@ describe("auth account API", () => {
         actorUserId: member.userId,
         action: "auth.account.passkey_revoked",
         targetId: "member-passkey-1",
+      }),
+    );
+    await service.close();
+  });
+
+  it("renames only the caller's own passkey, to a name of 1 to 60 characters", async () => {
+    const { service, storageDir } = await createService();
+    const admin = await service.createUser({
+      displayName: "Anchor",
+      role: "admin",
+    });
+    const member = await service.createUser({
+      displayName: "Mira",
+      role: "trusted",
+    });
+    await addPasskey(storageDir, admin.userId, "admin-passkey");
+    await addPasskey(storageDir, member.userId, "member-passkey");
+    const session = await service.createAuthSession(member.userId);
+    const rename = (
+      credentialId: string,
+      name: string,
+      origin?: string,
+    ): Promise<Response> =>
+      service.handleRequest(
+        accountRequest(
+          "/auth/account/mutations",
+          session.cookie,
+          {
+            action: "renamePasskey",
+            confirmation: "renamePasskey",
+            credentialId,
+            name,
+          },
+          origin,
+        ),
+      );
+
+    const forged = await rename("admin-passkey", "Mine now");
+    expect(forged.status).toBe(400);
+    expect(await forged.json()).toEqual({ error: "Passkey not found" });
+
+    const crossOrigin = await rename(
+      "member-passkey",
+      "MacBook",
+      "https://evil.example.com",
+    );
+    expect(crossOrigin.status).toBe(403);
+
+    for (const name of ["", "   ", "x".repeat(61)]) {
+      const invalid = await rename("member-passkey", name);
+      expect(invalid.status).toBe(400);
+      expect(await invalid.json()).toEqual({
+        error: "Invalid or unconfirmed account mutation",
+      });
+    }
+
+    const renamed = await rename("member-passkey", "  MacBook passkey  ");
+    expect(renamed.status).toBe(200);
+    expect((await renamed.json()).account.passkeys).toEqual([
+      expect.objectContaining({
+        id: "member-passkey",
+        name: "MacBook passkey",
+      }),
+    ]);
+    const longest = await rename("member-passkey", "x".repeat(60));
+    expect(longest.status).toBe(200);
+
+    expect(await service.listUserPasskeys(admin.userId)).toEqual([
+      expect.not.objectContaining({ name: expect.anything() }),
+    ]);
+    expect(await service.listAuditEvents()).toContainEqual(
+      expect.objectContaining({
+        actorUserId: member.userId,
+        action: "auth.account.passkey_renamed",
+        targetId: "member-passkey",
       }),
     );
     await service.close();
@@ -494,7 +608,9 @@ describe("auth account API", () => {
       }),
     );
     expect(all.status).toBe(200);
-    expect(all.headers.get("set-cookie")).toContain("Max-Age=0");
+    expect(all.headers.getSetCookie()).toEqual([
+      "__Host-brains_auth_session=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0; Secure",
+    ]);
     expect(await all.json()).toMatchObject({ signedOut: true });
     expect(
       (
@@ -586,7 +702,7 @@ describe("auth account API", () => {
     );
     expect(forgedVerification.status).toBe(400);
     expect(await forgedVerification.json()).toEqual({
-      error: "Invalid passkey response",
+      error: "Passkey registration failed",
     });
 
     const invalidVerification = await service.handleRequest(
@@ -615,6 +731,92 @@ describe("auth account API", () => {
         action: "auth.account.passkey_registration_failed",
         targetId: member.userId,
       }),
+    );
+    await service.close();
+  });
+
+  it("checks the passkey response shape before verifying it", async () => {
+    const { service } = await createService();
+    const member = await service.createUser({
+      displayName: "Mira",
+      role: "trusted",
+    });
+    const session = await service.createAuthSession(member.userId);
+    const verify = async (body: unknown): Promise<unknown> => {
+      const response = await service.handleRequest(
+        new Request(`${ISSUER}/auth/account/passkeys/verify`, {
+          method: "POST",
+          headers: {
+            cookie: cookieHeader(session.cookie),
+            "content-type": "application/json",
+            origin: ISSUER,
+          },
+          body: JSON.stringify(body),
+        }),
+      );
+      expect(response.status).toBe(400);
+      return response.json();
+    };
+    const attestation = {
+      clientDataJSON: "client-data",
+      attestationObject: "attestation",
+    };
+    const valid = {
+      id: "credential",
+      rawId: "credential",
+      type: "public-key",
+      clientExtensionResults: {},
+      response: attestation,
+    };
+
+    // A well-formed body reaches verification, which fails on its contents.
+    const verificationFailed = { error: "Passkey registration failed" };
+    expect(await verify(valid)).toEqual(verificationFailed);
+    expect(
+      await verify({
+        ...valid,
+        authenticatorAttachment: "cross-platform",
+        response: {
+          ...attestation,
+          authenticatorData: "authenticator-data",
+          transports: ["usb", "hybrid"],
+          publicKeyAlgorithm: -7,
+          publicKey: "public-key",
+        },
+      }),
+    ).toEqual(verificationFailed);
+    // Unknown fields are dropped, not forwarded: the session account is
+    // still the only one a registration can target.
+    expect(
+      await verify({
+        ...valid,
+        userId: "someone-else",
+        response: { ...attestation, extra: true },
+      }),
+    ).toEqual(verificationFailed);
+
+    const malformed: unknown[] = [
+      null,
+      "credential",
+      [],
+      { ...valid, id: undefined },
+      { ...valid, rawId: 1 },
+      { ...valid, type: "password" },
+      { ...valid, clientExtensionResults: undefined },
+      { ...valid, clientExtensionResults: null },
+      { ...valid, authenticatorAttachment: "roaming" },
+      { ...valid, response: undefined },
+      { ...valid, response: null },
+      { ...valid, response: { ...attestation, clientDataJSON: undefined } },
+      { ...valid, response: { ...attestation, attestationObject: 1 } },
+      { ...valid, response: { ...attestation, transports: "usb" } },
+      { ...valid, response: { ...attestation, transports: ["bluetooth"] } },
+      { ...valid, response: { ...attestation, authenticatorData: 1 } },
+      { ...valid, response: { ...attestation, publicKey: 1 } },
+      { ...valid, response: { ...attestation, publicKeyAlgorithm: "-7" } },
+    ];
+    expect(await Promise.all(malformed.map(verify))).toEqual(
+      malformed.map(() => ({ error: "Invalid passkey response" })),
     );
     await service.close();
   });

@@ -1,6 +1,8 @@
 import type { DefaultQueryResponse } from "@brains/contracts";
 import type { ZodType } from "@brains/utils/zod";
 import type {
+  ImageBytes,
+  ImageEditOptions,
   ImageGenerationOptions,
   ImageGenerationResult,
 } from "@brains/ai-service";
@@ -34,4 +36,17 @@ export interface IEntityAINamespace {
     options?: ImageGenerationOptions,
   ) => Promise<ImageGenerationResult>;
   canGenerateImages: () => boolean;
+  /** Redraw a picture following the prompt; throws when the image model cannot edit. */
+  editImage: (
+    image: ImageBytes,
+    prompt: string,
+    options?: ImageEditOptions,
+  ) => Promise<ImageGenerationResult>;
+  canEditImages: () => boolean;
+  /** What the brain's image-reading model sees, following the instruction. */
+  describeImage: (
+    image: ImageBytes,
+    instruction: string,
+  ) => Promise<string | undefined>;
+  canDescribeImages: () => boolean;
 }

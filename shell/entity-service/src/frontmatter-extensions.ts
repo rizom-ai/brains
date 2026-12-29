@@ -1,20 +1,15 @@
 import {
   generateMarkdown,
+  headerlessDocument,
   readMarkdownFrontmatter,
 } from "@brains/utils/markdown-frontmatter";
+import { isRecord } from "@brains/utils/is-record";
 import { z } from "@brains/utils/zod";
+import { ENTITY_SYSTEM_FIELDS } from "./frontmatter";
 import type { FrontmatterSchema } from "./types";
 
 const recordSchema = z.record(z.string(), z.unknown());
-const policyKeys = new Set([
-  "id",
-  "entityType",
-  "content",
-  "contentHash",
-  "created",
-  "updated",
-  "visibility",
-]);
+const policyKeys: ReadonlySet<string> = new Set(ENTITY_SYSTEM_FIELDS);
 
 /** How a registered field whose stored value fails its own schema is treated. */
 export type InvalidFieldPolicy = "reject" | "omit";
@@ -63,8 +58,11 @@ export function preserveSourceFrontmatter(
   ownerSchema: FrontmatterSchema | undefined,
   extensions: readonly FrontmatterSchema[],
   groupingFields: readonly string[] = [],
+  retiredFields: readonly string[] = [],
 ): string {
   if (!ownerSchema) return serializedContent;
+  // A nested path retires a key inside its object, never the object itself.
+  const retired = new Set(retiredFields.filter((path) => !path.includes(".")));
   const source = readMarkdownFrontmatter(sourceContent);
   const serialized = readMarkdownFrontmatter(serializedContent);
   const sourceFields = recordSchema.parse(source.data);
@@ -76,20 +74,182 @@ export function preserveSourceFrontmatter(
   const additions = Object.entries(sourceFields).filter(
     ([key, value]) =>
       !policyKeys.has(key) &&
+      !retired.has(key) &&
       (!Object.hasOwn(ownerSchema.shape, key) || extensionKeys.has(key)) &&
       (!Object.hasOwn(serializedFields, key) ||
         JSON.stringify(serializedFields[key]) !== JSON.stringify(value)),
   );
-  const removals = [...extensionKeys].filter(
-    (key) =>
-      !Object.hasOwn(sourceFields, key) && Object.hasOwn(serializedFields, key),
-  );
-  if (additions.length === 0 && removals.length === 0) return serializedContent;
-  const result = { ...serializedFields };
-  for (const key of removals) delete result[key];
-  for (const [key, value] of additions) result[key] = value;
+  const removals = [
+    ...[...extensionKeys].filter(
+      (key) =>
+        !Object.hasOwn(sourceFields, key) &&
+        Object.hasOwn(serializedFields, key),
+    ),
+    ...[...retired].filter((key) => Object.hasOwn(serializedFields, key)),
+  ];
+  const merged = { ...serializedFields };
+  for (const key of removals) delete merged[key];
+  for (const [key, value] of additions) merged[key] = value;
+  // An object the type owns keeps a key inside it the type does not name,
+  // as the top level keeps one: an author's `cta.subtitle` is not deleted
+  // because the schema strips it on read.
+  const nested = Object.entries(sourceFields).flatMap(([key, value]) => {
+    const written = merged[key];
+    const shape = Object.hasOwn(ownerSchema.shape, key)
+      ? objectShapeOf(ownerSchema.shape[key])
+      : undefined;
+    if (!shape || !isRecord(value) || !isRecord(written)) return [];
+    const kept = Object.entries(value).filter(
+      ([inner]) =>
+        !Object.hasOwn(shape, inner) && !Object.hasOwn(written, inner),
+    );
+    return kept.length > 0
+      ? [[key, { ...written, ...Object.fromEntries(kept) }] as const]
+      : [];
+  });
+  for (const [key, value] of nested) merged[key] = value;
+  const result = dropFields(merged, retiredFields) ?? merged;
+  if (
+    additions.length === 0 &&
+    removals.length === 0 &&
+    nested.length === 0 &&
+    result === merged
+  )
+    return serializedContent;
   // Unlike the domain formatter, preserve explicit null in unclaimed fields.
   return Object.keys(result).length > 0
     ? generateMarkdown(result, serialized.content)
-    : serialized.content;
+    : headerlessDocument(serialized.content);
+}
+
+/**
+ * The shape of the object a field holds, through the optional, default and
+ * nullable wrappers around it; none for a field that holds no object.
+ */
+export function objectShapeOf(
+  schema: unknown,
+): Readonly<Record<string, unknown>> | undefined {
+  if (schema instanceof z.ZodObject) return schema.shape;
+  if (!(schema instanceof z.ZodType)) return undefined;
+  const inner: unknown = Reflect.get(schema._zod.def, "innerType");
+  return inner === undefined ? undefined : objectShapeOf(inner);
+}
+
+/** Keys a type never writes: its retired and its translated fields. */
+export function unwrittenFields(config: {
+  retiredFields?: readonly string[] | undefined;
+  translatedFields?: readonly string[] | undefined;
+}): readonly string[] {
+  return [...(config.retiredFields ?? []), ...(config.translatedFields ?? [])];
+}
+
+/**
+ * The record without the given fields: a top-level key, or a key one level
+ * down as `parent.key`. Undefined when the record holds none of them.
+ */
+export function dropFields(
+  record: Record<string, unknown>,
+  paths: readonly string[],
+): Record<string, unknown> | undefined {
+  const result = paths.reduce<Record<string, unknown>>((current, path) => {
+    const [parent, key] = path.split(".", 2);
+    if (parent === undefined || !Object.hasOwn(current, parent)) return current;
+    if (key === undefined) {
+      const { [parent]: _dropped, ...rest } = current;
+      return rest;
+    }
+    const nested = current[parent];
+    if (!isRecord(nested) || !Object.hasOwn(nested, key)) return current;
+    const { [key]: _dropped, ...kept } = nested;
+    return { ...current, [parent]: kept };
+  }, record);
+  return result === record ? undefined : result;
+}
+
+/** The fields a type guards that a write was not given leave to set. */
+export function withheldFields(
+  config: { guardedFields?: readonly string[] | undefined },
+  options:
+    { guardedFields?: readonly string[] | "all" | undefined } | undefined,
+): readonly string[] {
+  const given = options?.guardedFields ?? [];
+  return given === "all"
+    ? []
+    : (config.guardedFields ?? []).filter((field) => !given.includes(field));
+}
+
+/** A record with these keys as another holds them: absent where it has none. */
+function withKeysOf(
+  record: Record<string, unknown>,
+  keys: readonly string[],
+  source: Record<string, unknown>,
+): Record<string, unknown> | undefined {
+  const changed = keys.filter(
+    (key) => JSON.stringify(record[key]) !== JSON.stringify(source[key]),
+  );
+  if (changed.length === 0) return undefined;
+  return Object.fromEntries(
+    Object.entries({
+      ...record,
+      ...Object.fromEntries(changed.map((key) => [key, source[key]])),
+    }).filter(([key, value]) => value !== undefined || !changed.includes(key)),
+  );
+}
+
+/**
+ * A written record with the given fields as the stored one has them, in its
+ * metadata and in the header of its document: absent where nothing is stored.
+ */
+export function withStoredFields<
+  T extends { content: string; metadata: Record<string, unknown> },
+>(
+  written: T,
+  fields: readonly string[],
+  stored?: { content: string; metadata: Record<string, unknown> },
+): T {
+  if (fields.length === 0) return written;
+  const metadata = withKeysOf(written.metadata, fields, stored?.metadata ?? {});
+  const document = readMarkdownFrontmatter(written.content);
+  const header = recordSchema.safeParse(document.data);
+  // A body alone states no header: its fields are the metadata's to write.
+  const kept =
+    header.success && Object.keys(header.data).length > 0
+      ? withKeysOf(header.data, fields, storedHeader(stored))
+      : undefined;
+  return {
+    ...written,
+    ...(metadata && { metadata }),
+    ...(kept && {
+      content:
+        Object.keys(kept).length > 0
+          ? generateMarkdown(kept, document.content)
+          : headerlessDocument(document.content),
+    }),
+  };
+}
+
+function storedHeader(
+  stored: { content: string } | undefined,
+): Record<string, unknown> {
+  if (!stored) return {};
+  const header = recordSchema.safeParse(
+    readMarkdownFrontmatter(stored.content).data,
+  );
+  return header.success ? header.data : {};
+}
+
+/** Markdown with the given frontmatter keys removed; unchanged when it has none of them. */
+export function withoutFrontmatterFields(
+  content: string,
+  fields: readonly string[],
+): string {
+  if (fields.length === 0) return content;
+  const parsed = readMarkdownFrontmatter(content);
+  const data = recordSchema.safeParse(parsed.data);
+  if (!data.success) return content;
+  const kept = dropFields(data.data, fields);
+  if (!kept) return content;
+  return Object.keys(kept).length > 0
+    ? generateMarkdown(kept, parsed.content)
+    : headerlessDocument(parsed.content);
 }

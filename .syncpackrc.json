@@ -8,9 +8,17 @@
         "@rizom/site-books",
         "@rizom/site-docs",
         "@rizom/site-rizom-ai",
+        "@rizom/site-rizom-work",
+        "@rizom/site-seminar",
+        "@rizom/site-paperstage",
+        "@rizom/site-thefourth",
         "@rizom/theme-rizom-ai"
       ],
-      "dependencies": ["@rizom/site", "@rizom/theme-default"],
+      "dependencies": [
+        "@rizom/site",
+        "@rizom/site-rizom-ai",
+        "@rizom/theme-default"
+      ],
       "dependencyTypes": ["local", "prod"]
     },
     {
@@ -29,6 +37,12 @@
       "label": "Sync TypeScript versions",
       "dependencies": ["typescript"],
       "dependencyTypes": ["dev"],
+      "policy": "sameRange"
+    },
+    {
+      "label": "Hold the Chat SDK core at the version its adapters use: the root override pins it, since the Matrix adapter's looser range would otherwise lift it past the Discord, Slack and state adapters",
+      "dependencies": ["chat"],
+      "dependencyTypes": ["prod", "overrides"],
       "policy": "sameRange"
     },
     {
@@ -56,9 +70,17 @@
         "@rizom/site-books",
         "@rizom/site-docs",
         "@rizom/site-rizom-ai",
+        "@rizom/site-rizom-work",
+        "@rizom/site-seminar",
+        "@rizom/site-paperstage",
+        "@rizom/site-thefourth",
         "@rizom/theme-rizom-ai"
       ],
-      "dependencies": ["@rizom/site", "@rizom/theme-default"],
+      "dependencies": [
+        "@rizom/site",
+        "@rizom/site-rizom-ai",
+        "@rizom/theme-default"
+      ],
       "dependencyTypes": ["prod"],
       "range": ""
     },
@@ -66,6 +88,13 @@
       "label": "Pin the private Effect runtime; upgrades are deliberate",
       "packages": ["@brains/utils"],
       "dependencies": ["effect", "@effect/platform-bun"],
+      "dependencyTypes": ["prod"],
+      "range": ""
+    },
+    {
+      "label": "Pin the Matrix crypto library: people's devices keep their keys through it, and each upgrade runs the crash sweep of plugins/matrix-server first",
+      "packages": ["@brains/matrix-server", "@rizom/brain"],
+      "dependencies": ["@matrix-org/matrix-sdk-crypto-wasm"],
       "dependencyTypes": ["prod"],
       "range": ""
     },

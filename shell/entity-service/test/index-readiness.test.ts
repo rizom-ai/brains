@@ -11,6 +11,8 @@ import {
   type EntityServiceTestContext,
 } from "./helpers/setup-entity-service";
 import { MOCK_DIMENSIONS } from "./helpers/mock-services";
+import { createEntityDatabase } from "../src/db";
+import { entities } from "../src/schema/entities";
 
 async function createCurrentEmbeddedNote(
   ctx: EntityServiceTestContext,
@@ -220,5 +222,34 @@ describe("EntityService index readiness", () => {
     expect(status.ready).toBe(false);
     expect(status.missingEmbeddings).toBe(0);
     expect(status.staleEmbeddings).toBe(1);
+  });
+
+  test("a stored entry of a type this brain does not load leaves the index ready", async () => {
+    await createCurrentEmbeddedNote(ctx, "loaded-note");
+    // Written while a plugin that registered the type was loaded.
+    const connection = createEntityDatabase(ctx.dbConfig);
+    await connection.db.insert(entities).values({
+      id: "left-behind",
+      entityType: "unloaded",
+      content: "# Left behind",
+      contentHash: "hash-left-behind",
+      metadata: {},
+      visibility: "public",
+      created: 1,
+      updated: 2,
+    });
+    connection.client.close();
+
+    const backfill = await ctx.entityService.backfillMissingEmbeddings();
+    const status = await ctx.entityService.awaitIndexReady({
+      timeoutMs: 50,
+      intervalMs: 5,
+    });
+
+    expect(backfill.queued).toBe(0);
+    expect(status.ready).toBe(true);
+    expect(status.missingEmbeddings).toBe(0);
+    expect(status.embeddableEntities).toBe(1);
+    expect(ctx.entityService.isIndexReady()).toBe(true);
   });
 });

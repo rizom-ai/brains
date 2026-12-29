@@ -10,6 +10,6 @@ describe("the professional site's answer sources", () => {
       .filter(([, display]) => display.citable === true)
       .map(([entityType]) => entityType)
       .sort();
-    expect(citable).toEqual(["deck", "post", "project"]);
+    expect(citable).toEqual(["case-study", "deck", "post"]);
   });
 });

@@ -1,7 +1,11 @@
 import type { JSX } from "react";
 import type { BlogPostView } from "./blog-view-schema";
-import type { PaginationInfo } from "@brains/plugins";
-import { ContentArchive, type ContentItem, Head } from "@brains/ui-library";
+import type { PaginationInfo } from "@brains/sdk/internal/presentation";
+import {
+  ContentArchive,
+  type ContentItem,
+  Head,
+} from "@rizom/brain-ui/internal";
 
 export interface BlogListProps {
   posts: BlogPostView[];
@@ -14,6 +18,25 @@ export interface BlogListProps {
 const BLOG_DISPLAY_LABEL = "Essays";
 
 /**
+ * Maps a post to the list item both the essay archive and site homepages
+ * render.
+ */
+export const blogPostToContentItem = (post: BlogPostView): ContentItem => ({
+  id: post.id,
+  url: post.url,
+  title: post.metadata.title,
+  date: post.metadata.publishedAt ?? post.created,
+  description: post.frontmatter.excerpt,
+  series:
+    post.frontmatter.seriesName && post.frontmatter.seriesIndex
+      ? {
+          name: post.frontmatter.seriesName,
+          index: post.frontmatter.seriesIndex,
+        }
+      : undefined,
+});
+
+/**
  * Blog list template - clean, minimal design for reading-focused content
  */
 export const BlogListTemplate = ({
@@ -23,21 +46,7 @@ export const BlogListTemplate = ({
   pagination,
   baseUrl,
 }: BlogListProps): JSX.Element => {
-  // Map posts to ContentItem format
-  const postItems: ContentItem[] = posts.map((post) => ({
-    id: post.id,
-    url: post.url,
-    title: post.metadata.title,
-    date: post.metadata.publishedAt ?? post.created,
-    description: post.frontmatter.excerpt,
-    series:
-      post.frontmatter.seriesName && post.frontmatter.seriesIndex
-        ? {
-            name: post.frontmatter.seriesName,
-            index: post.frontmatter.seriesIndex,
-          }
-        : undefined,
-  }));
+  const postItems = posts.map(blogPostToContentItem);
 
   const label =
     pageLabel && pageLabel !== "Posts" ? pageLabel : BLOG_DISPLAY_LABEL;

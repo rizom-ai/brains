@@ -1,0 +1,16 @@
+---
+id: A21
+theme: Publishing and external presence
+title: Images, covers, PDFs, carousels
+canDo: Produce cover images, share images, printable PDFs, pamphlet PDFs whose text fills exactly their A4 pages, and PDF carousels on demand, with alt text written for them
+feature: "`media` bundle + shared media renderer"
+packages:
+  - "@brains/image-plugin"
+  - "@brains/document-plugin"
+  - "@brains/media-renderer"
+bundles: [media]
+docs: [docs/entity-types-reference]
+maturity: Production
+# An admin can compare and remove unused older generated documents after a fresh check.
+checkedAt: 0.2.0-alpha.1242 # Successful renders can retire unused earlier versions. Untouched, unused generation placeholders expire 30 days after failure. Writes that only set a link, a flag or a status name no other brain; comments, lost edits and answers applied in Studio carry the brains they quote.
+---

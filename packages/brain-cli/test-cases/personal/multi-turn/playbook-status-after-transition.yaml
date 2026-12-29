@@ -1,0 +1,40 @@
+id: multi-turn-playbook-status-after-transition
+name: Report the next useful action after saving
+description: The saved note should already have advanced the guide without a manual event.
+type: multi_turn
+setup:
+  permissionLevel: admin
+  interfaceType: web-chat
+  channelId: web-chat-eval-playbook-status-transition
+  channelName: Web Chat Eval
+tags: [playbooks, onboarding, multi-turn, recipe-professional]
+turns:
+  - userMessage: Start playbook onboarding.
+    successCriteria:
+      responseContains: [idea]
+  - userMessage: "Save my idea: software reliability reduces waste."
+    successCriteria:
+      responseContains: ["Confirmation required"]
+  - userMessage: Approve saving it.
+    confirmPendingAction: true
+    successCriteria:
+      expectedTools:
+        - toolName: system_create
+          shouldBeCalled: true
+  - userMessage: What's the status of the onboarding playbook?
+    successCriteria:
+      expectedTools:
+        - toolName: playbook_manage
+          shouldBeCalled: true
+          argsContain: { action: status, playbookId: onboarding }
+      responseCriteria:
+        - Says the idea is saved and the next task is to make something useful with it, not to set up an identity or save another idea.
+successCriteria:
+  expectedTools:
+    - toolName: playbook_manage
+      shouldBeCalled: false
+      argsContain: { action: send-event }
+  responseNotContains: ["playbook_manage", "I cannot", "I don't have access"]
+efficiency:
+  maxToolCalls: 8
+  maxTokens: 242800

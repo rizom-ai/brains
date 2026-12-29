@@ -1,24 +1,29 @@
-import type {
-  EntityPluginContext,
-  ServicePluginContext,
-} from "@brains/plugins";
-import type { Tool, ToolResponse } from "@brains/mcp-service";
+import { writeOnCurrent } from "@brains/utils/write-on-current";
+import {
+  agentFromMarkdown,
+  parseAgentEntity,
+  rewriteAgentContent,
+} from "../lib/agent-content";
+import { createSafePublicFetch } from "@brains/utils/safe-public-fetch";
 import { z } from "@brains/utils/zod";
-import { AgentAdapter } from "../adapters/agent-adapter";
 import { AGENT_ENTITY_TYPE } from "../lib/constants";
 import { buildAgentFromCard } from "../lib/build-agent-content";
-import {
-  extractDomain,
-  fetchAgentCard,
-  type FetchFn,
-} from "../lib/fetch-agent-card";
+import { extractDomain } from "../lib/extract-domain";
 import { agentEntitySchema } from "../schemas/agent";
 import { getErrorMessage } from "@brains/utils/error";
+import {
+  DEFAULT_AGENT_CARD_TIMEOUT_MS,
+  fetchVerifiedAgentCard,
+  internalFullScope,
+  type Tool,
+  type ToolResponse,
+} from "@brains/sdk/internal/service-runtime";
+import type { AgentContext, AgentNetwork } from "../lib/agent-context";
 
 const agentScanDirectoriesInputSchema = z.object({});
 
 export type AgentScanContext = Pick<
-  EntityPluginContext | ServicePluginContext,
+  AgentContext,
   "entityService" | "permissions" | "domain"
 >;
 
@@ -34,20 +39,45 @@ export interface AgentScanDirectoriesResult {
   observedAt: string;
 }
 
+/**
+ * What one scan takes from what peers list, so no directory can make an
+ * unbounded number of sightings: the first entries of each peer's
+ * directory, and as many new agents, their cards checked and saved, as the
+ * sightings Inbox lists. New agents past that wait for a later scan.
+ */
+const MAX_DIRECTORY_ENTRIES = 100;
+const MAX_NEW_SIGHTINGS_PER_SCAN = 100;
+
+/** A directory names agents by name and URL; a few hundred fit in this. */
+const DIRECTORY_MAX_BYTES = 256 * 1024;
+const DIRECTORY_MAX_REDIRECTS = 3;
+
 const remoteDirectorySchema = z.object({
   agents: z.array(z.object({ name: z.string(), url: z.string() })),
 });
 
-const agentAdapter = new AgentAdapter();
-
+/**
+ * A peer whose directory takes longer than an Agent Card would is
+ * unreachable, and so is one on a private address, or redirecting to one.
+ */
 async function fetchAgentDirectory(
   domain: string,
-  fetchFn: FetchFn,
+  network: AgentNetwork,
   signal?: AbortSignal,
 ): Promise<z.infer<typeof remoteDirectorySchema> | null> {
   const url = `https://${domain}/.well-known/agent-directory.json`;
+  const timeout = AbortSignal.timeout(DEFAULT_AGENT_CARD_TIMEOUT_MS);
+  const publicFetch = createSafePublicFetch({
+    fetchFn: network.fetch,
+    resolveHostname: network.resolveHostname,
+    timeoutMs: DEFAULT_AGENT_CARD_TIMEOUT_MS,
+    maxResponseBytes: DIRECTORY_MAX_BYTES,
+    maxRedirects: DIRECTORY_MAX_REDIRECTS,
+  });
   try {
-    const response = await fetchFn(url, signal ? { signal } : undefined);
+    const response = await publicFetch(url, {
+      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+    });
     if (!response.ok) return null;
 
     const parsed = remoteDirectorySchema.safeParse(await response.json());
@@ -60,17 +90,29 @@ async function fetchAgentDirectory(
 
 export async function scanAgentDirectories(
   context: AgentScanContext,
-  fetchFn: FetchFn = globalThis.fetch,
+  network: AgentNetwork = {},
   signal?: AbortSignal,
 ): Promise<AgentScanDirectoriesResult> {
+  // Every saved agent, so a sighting already saved at any visibility is
+  // known rather than created again.
   const allAgents = await context.entityService.listEntities(
     {
       entityType: AGENT_ENTITY_TYPE,
+      options: {
+        filter: {
+          visibilityScope: internalFullScope(
+            "the directory scan tells new sightings from saved agents; it saves only public sightings naming public peers",
+          ),
+        },
+      },
     },
     agentEntitySchema,
   );
+  // Only public peers are walked: a sighting is saved public and names the
+  // peers that introduced it.
   const peers = allAgents.filter(
-    (agent) => agent.metadata.status === "approved",
+    (agent) =>
+      agent.visibility === "public" && agent.metadata.status === "approved",
   );
   const selfDomain = context.domain?.toLowerCase();
 
@@ -80,12 +122,12 @@ export async function scanAgentDirectories(
   let unreachablePeers = 0;
   for (const peer of peers) {
     signal?.throwIfAborted();
-    const directory = await fetchAgentDirectory(peer.id, fetchFn, signal);
+    const directory = await fetchAgentDirectory(peer.id, network, signal);
     if (!directory) {
       unreachablePeers += 1;
       continue;
     }
-    for (const entry of directory.agents) {
+    for (const entry of directory.agents.slice(0, MAX_DIRECTORY_ENTRIES)) {
       const domain = extractDomain(entry.url).toLowerCase();
       if (!domain || domain === selfDomain || domain === peer.id) continue;
       const introducers = introducersByDomain.get(domain) ?? new Set();
@@ -107,7 +149,12 @@ export async function scanAgentDirectories(
     signal?.throwIfAborted();
     const existing = agentsById.get(domain);
     if (existing) {
-      const parsed = agentAdapter.parseEntity(existing);
+      // Saved above public: known, and left as it was saved.
+      if (existing.visibility !== "public") {
+        alreadyKnown += 1;
+        continue;
+      }
+      const parsed = parseAgentEntity(existing);
       const { frontmatter } = parsed;
       const prior = frontmatter.introducedBy ?? [];
       // Only sightings accumulate introducers. Agents known first-hand
@@ -117,38 +164,75 @@ export async function scanAgentDirectories(
         alreadyKnown += 1;
         continue;
       }
-      const merged = [
-        ...prior,
-        ...[...introducers].filter((id) => !prior.includes(id)),
-      ];
-      if (merged.length === prior.length) continue;
+      if ([...introducers].every((id) => prior.includes(id))) continue;
 
-      await context.entityService.updateEntity({
-        entity: {
-          ...existing,
-          content: agentAdapter.rewriteAgentContent(parsed, {
-            introducedBy: merged,
-          }),
-          updated: now,
+      // The agent was read before the directories were fetched. Over a
+      // version that changed since, the introducers are merged into that
+      // one; an agent no longer a public sighting is left as it is.
+      const outcome = await writeOnCurrent({
+        from: existing,
+        read: () =>
+          context.entityService.getEntity(
+            {
+              entityType: AGENT_ENTITY_TYPE,
+              id: domain,
+              visibilityScope: internalFullScope(
+                "merge introducers into a sighting on its current version",
+              ),
+            },
+            agentEntitySchema,
+          ),
+        change: (current) => {
+          const currentParsed = parseAgentEntity(current);
+          const known = currentParsed.frontmatter.introducedBy ?? [];
+          const merged = [
+            ...known,
+            ...[...introducers].filter((id) => !known.includes(id)),
+          ];
+          if (
+            current.visibility !== "public" ||
+            currentParsed.frontmatter.status !== "discovered" ||
+            known.length === 0 ||
+            merged.length === known.length
+          )
+            return undefined;
+          return {
+            ...current,
+            content: rewriteAgentContent(currentParsed, {
+              introducedBy: merged,
+            }),
+            updated: now,
+          };
         },
+        write: (entity, expectedContentHash) =>
+          context.entityService.updateEntity({
+            entity,
+            options: { expectedContentHash, carriesNoReadContent: true },
+          }),
       });
-      updated += 1;
+      if (outcome === "written") updated += 1;
       continue;
     }
 
+    if (created + unverified >= MAX_NEW_SIGHTINGS_PER_SCAN) continue;
+
     // The pointee's own card is the source of truth — the peer only
-    // vouches that it exists.
-    const card = await fetchAgentCard(domain, fetchFn, signal);
-    if (!card) {
+    // vouches that it exists. A card naming another host is no proof.
+    const verified = await fetchVerifiedAgentCard(domain, {
+      fetch: network.fetch ?? globalThis.fetch,
+      resolveHostname: network.resolveHostname,
+      signal,
+    });
+    if (!verified.ok) {
       unverified += 1;
       continue;
     }
 
-    const built = buildAgentFromCard(card, {
+    const built = buildAgentFromCard(verified.card, {
       status: "discovered",
       provenance: { introducedBy: [...introducers], hops: 2 },
     });
-    const parsedContent = agentAdapter.fromMarkdown(built.content);
+    const parsedContent = agentFromMarkdown(built.content);
     await context.entityService.createEntity({
       entity: {
         id: domain,
@@ -159,6 +243,7 @@ export async function scanAgentDirectories(
         created: now,
         updated: now,
       },
+      options: { carriesNoReadContent: true },
     });
     created += 1;
     createdDomains.push(domain);
@@ -180,12 +265,13 @@ export async function scanAgentDirectories(
 
 export function createAgentScanDirectoriesTool(
   context: AgentScanContext,
-  fetchFn: FetchFn = globalThis.fetch,
+  network: AgentNetwork = {},
 ): Tool {
   return {
     name: "agent_scan_directories",
+    agentReceipt: "success",
     description:
-      "Walk each approved agent's public directory at /.well-known/agent-directory.json and record second-order sightings: agents your peers list that you are not connected to. A sighting is saved as a discovered agent with provenance (which peers introduced it, hop count) and data from its own verified Agent Card. Re-scanning is idempotent: connected agents are skipped and repeat sightings only merge new introducers. Never approves anything; promotion stays with agent_connect.",
+      "Scan approved peers' public /.well-known/agent-directory.json. Skip connected agents; save discoveries with verified Agent Cards, introducers and hop count. Repeat sightings only merge new introducers. Never approves contacts; use agent_set_standing for approval.",
     inputSchema: agentScanDirectoriesInputSchema.shape,
     visibility: "trusted",
     sideEffects: "external",
@@ -213,7 +299,7 @@ export function createAgentScanDirectoriesTool(
 
       const result = await scanAgentDirectories(
         context,
-        fetchFn,
+        network,
         toolContext.signal,
       );
       return {

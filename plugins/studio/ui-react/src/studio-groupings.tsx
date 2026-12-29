@@ -11,6 +11,9 @@ import {
   type StudioGroupingQuery,
 } from "../../src/grouping-query";
 import type { EntityTypeInfo, GroupingPage } from "./api";
+import { studioEntityPath } from "../../src/studio-paths";
+import { isPlainLinkClick } from "./link-click";
+import { getStudioRouterBasePath } from "./studio-router";
 import { useStudioApi } from "./studio-api-context";
 import {
   groupingQueryOptions,
@@ -26,7 +29,7 @@ import { editorClassName, editorStyles } from "./studio-editor.styles";
 import { libraryStyles } from "./studio-library.styles";
 import { groupingStyles } from "./studio-groupings.styles";
 import { headStyles } from "./studio-page-head.styles";
-import { entityTitle, formatUpdated, singularLabel } from "./ui-utils";
+import { entityTitle, formatUpdated } from "./ui-utils";
 import { studioGroupingPath } from "../../src/studio-paths";
 import { groupingSearch } from "./grouping-url-query";
 
@@ -292,13 +295,7 @@ export function StudioGroupingContent(
                   groupingStyles.valueLink,
                 )}
                 onClick={(event) => {
-                  if (
-                    event.metaKey ||
-                    event.ctrlKey ||
-                    event.shiftKey ||
-                    event.altKey
-                  )
-                    return;
+                  if (!isPlainLinkClick(event)) return;
                   event.preventDefault();
                   props.onChange(
                     studioGroupingQuerySchema.parse({ value: entry.value }),
@@ -321,16 +318,25 @@ export function StudioGroupingContent(
             ))}
           {page?.kind === "members" &&
             page.entities.map((entity, index) => (
-              <button
-                type="button"
+              <a
                 key={JSON.stringify([entity.entityType, entity.id])}
+                href={studioEntityPath(
+                  getStudioRouterBasePath(),
+                  entity.entityType,
+                  entity.id,
+                )}
                 data-studio-record=""
                 className={editorClassName(
                   "",
                   libraryStyles.row,
+                  libraryStyles.recordLink,
                   editorStyles.listingRow,
                 )}
-                onClick={() => props.onOpen(entity.entityType, entity.id)}
+                onClick={(event) => {
+                  if (!isPlainLinkClick(event)) return;
+                  event.preventDefault();
+                  props.onOpen(entity.entityType, entity.id);
+                }}
               >
                 <span className={editorClassName("", libraryStyles.index)}>
                   {String(query.offset + index + 1).padStart(2, "0")}
@@ -341,11 +347,9 @@ export function StudioGroupingContent(
                 >
                   {entityTitle(entity, entity.path?.at(-1))}
                   <span className={editorClassName("", groupingStyles.badge)}>
-                    {singularLabel(
-                      props.types.find(
-                        (type) => type.entityType === entity.entityType,
-                      )?.label ?? formatLabel(entity.entityType),
-                    )}
+                    {props.types.find(
+                      (type) => type.entityType === entity.entityType,
+                    )?.singularLabel ?? formatLabel(entity.entityType)}
                   </span>
                 </span>
                 <time
@@ -354,7 +358,7 @@ export function StudioGroupingContent(
                 >
                   {formatUpdated(entity.updated)}
                 </time>
-              </button>
+              </a>
             ))}
           {page && total === 0 && (
             <StudioStatus className={editorClassName("", libraryStyles.empty)}>

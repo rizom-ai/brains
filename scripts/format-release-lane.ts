@@ -38,7 +38,13 @@ const files = tracked.stdout
 
 for (let index = 0; index < files.length; index += 200) {
   const child = Bun.spawn(
-    ["bunx", "prettier", "--check", ...files.slice(index, index + 200)],
+    [
+      "bun",
+      "fmt",
+      "--check",
+      "--no-script",
+      ...files.slice(index, index + 200),
+    ],
     {
       cwd: repositoryRoot,
       env: process.env,

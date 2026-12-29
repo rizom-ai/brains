@@ -2,8 +2,11 @@ import { expectToolError } from "@brains/mcp-service/test";
 import { beforeEach, describe, expect, it } from "bun:test";
 import { expectDefined } from "@brains/utils/expect-defined";
 import { createSystemTools } from "../../src/system/tools";
-import { createMockSystemServices } from "./mock-services";
-import { updateInputSchema } from "../../src/system/schemas";
+import { createMockSystemServices, postFrontmatter } from "./mock-services";
+import {
+  updateInputSchema,
+  updateOperationInputSchema,
+} from "../../src/system/schemas";
 import type { Tool, ToolResponse } from "@brains/mcp-service";
 import {
   BaseEntityAdapter,
@@ -108,6 +111,7 @@ const updateEntityRequestSchema = z.looseObject({
           channelId: z.string().optional(),
           runId: z.string().optional(),
           toolCallId: z.string().optional(),
+          userPermissionLevel: z.string().optional(),
         })
         .optional(),
     })
@@ -118,6 +122,17 @@ describe("system_update tool", () => {
   it("describes id as accepting entity id, slug, or title", () => {
     expect(updateInputSchema.shape.id.description).toContain(
       "Entity ID, slug, or title",
+    );
+  });
+
+  // A read before a fields change costs a full agent step and adds nothing:
+  // the tool resolves the entity and refuses what the caller may not change.
+  it("sends a fields change for a named entity without reading it first", () => {
+    const tool = createSystemTools(createMockSystemServices()).find(
+      (candidate) => candidate.name === "system_update",
+    );
+    expect(tool?.description).toContain(
+      "For a fields change to an entity the user names, call this tool directly without reading the entity first.",
     );
   });
 
@@ -282,22 +297,22 @@ describe("system_update tool", () => {
     { fields: { title: "New" } },
     { content: "replacement" },
     { edits: [{ oldText: "Woodchucks", newText: "Groundhogs" }] },
-    { operation: { kind: "unknown", fields: {} } },
-    { operation: { kind: "fields", fields: {}, content: "replacement" } },
-    { operation: { kind: "content", content: "replacement", fields: {} } },
+    { operation: { unknown: {} } },
+    { operation: { kind: "fields", fields: {} } },
+    { operation: { fields: {}, content: "replacement" } },
+    { operation: { content: "replacement", fields: {} } },
     {
       operation: {
-        kind: "edits",
         edits: [{ oldText: "Woodchucks", newText: "Groundhogs" }],
         fields: {},
       },
     },
     {
-      operation: { kind: "fields", fields: {} },
+      operation: { fields: {} },
       content: "legacy replacement",
     },
   ])(
-    "rejects missing, flat, unknown, or mixed update contracts without writing: %j",
+    "rejects missing, flat, unknown, kind-tagged, or mixed update contracts without writing: %j",
     async (input) => {
       expect(
         await exec({ entityType: "base", id: "woodchuck-note", ...input }),
@@ -309,6 +324,76 @@ describe("system_update tool", () => {
     },
   );
 
+  it.each([
+    {
+      operation: { edit: [{ oldText: "Woodchucks", newText: "Groundhogs" }] },
+      says: [
+        "edit",
+        "exactly one of `fields`, `content`, `document`, `edits` or `source`",
+      ],
+    },
+    {
+      operation: {
+        kind: "edits",
+        edits: [{ oldText: "Woodchucks", newText: "Groundhogs" }],
+      },
+      says: ["has no `kind`", "{ edits: [...] }"],
+    },
+    {
+      operation: {
+        kind: "user-message",
+        boundaryMode: "lines",
+        startAfter: "BEGIN EXACT CONTENT",
+        endBefore: "END EXACT CONTENT",
+      },
+      says: [
+        "A user-message source is the source operation",
+        '{ source: { kind: "user-message", ... } }',
+      ],
+    },
+    {
+      operation: { fields: { title: "New" }, content: "replacement" },
+      says: [
+        "exactly one of `fields`, `content`, `document`, `edits` or `source`",
+      ],
+    },
+  ])(
+    "says what an update operation should be: %j",
+    async ({ operation, says }) => {
+      const result = await exec({
+        entityType: "base",
+        id: "woodchuck-note",
+        operation,
+      });
+      expect(result).toMatchObject({ success: false });
+      const error = "error" in result ? String(result.error) : "";
+      for (const text of says) expect(error).toContain(text);
+    },
+  );
+
+  it.each([
+    ["fields", "Update partial frontmatter or metadata fields."],
+    ["content", "Replace the body."],
+    ["document", "Replace the whole stored document:"],
+    ["edits", "Apply exact text replacements to the stored Markdown."],
+    ["source", "Replace the stored Markdown with user-supplied text."],
+  ] as const)("describes the %s operation as itself", (field, purpose) => {
+    const description = updateOperationInputSchema.shape[field].description;
+    expect(description?.startsWith(purpose)).toBe(true);
+  });
+
+  it("names only the field an operation got wrong", async () => {
+    const result = await exec({
+      entityType: "base",
+      id: "woodchuck-note",
+      operation: { edits: [{ oldText: "Woodchucks" }] },
+    });
+    const error = "error" in result ? String(result.error) : "";
+    expect(error).toContain("operation.edits.0.newText");
+    expect(error).not.toContain("fields");
+    expect(error).not.toContain("source");
+  });
+
   it("passes separate conversation, channel, run, and tool call provenance to confirmed entity updates", async () => {
     const tool = tools.find((candidate) => candidate.name === "system_update");
     if (!tool) throw new Error("system_update not found");
@@ -316,7 +401,7 @@ describe("system_update tool", () => {
     const confirmation = await exec({
       entityType: "agent",
       id: "old-agent.io",
-      operation: { kind: "fields", fields: { status: "approved" } },
+      operation: { fields: { status: "approved" } },
     });
     const args = expectConfirmationArgs(confirmation);
 
@@ -339,6 +424,7 @@ describe("system_update tool", () => {
       channelId: "channel-1",
       runId: "run-1",
       toolCallId: "call-1",
+      userPermissionLevel: "admin",
     });
   });
 
@@ -346,7 +432,7 @@ describe("system_update tool", () => {
     const result = await exec({
       entityType: "agent",
       id: "old-agent.io",
-      operation: { kind: "fields", fields: { status: "approved" } },
+      operation: { fields: { status: "approved" } },
       confirmed: true,
       contentHash: "hash-1",
     });
@@ -361,13 +447,13 @@ describe("system_update tool", () => {
     const confirmation = await exec({
       entityType: "agent",
       id: "old-agent.io",
-      operation: { kind: "fields", fields: { status: "approved" } },
+      operation: { fields: { status: "approved" } },
     });
     const args = expectConfirmationArgs(confirmation);
 
     const result = await exec({
       ...args,
-      operation: { kind: "fields", fields: { status: "retired" } },
+      operation: { fields: { status: "retired" } },
     });
 
     expect(result).toMatchObject({ success: false });
@@ -376,11 +462,65 @@ describe("system_update tool", () => {
     );
   });
 
+  it("refuses a confirmed update that names no version it was reviewed against", async () => {
+    const confirmation = await exec({
+      entityType: "agent",
+      id: "old-agent.io",
+      operation: { fields: { status: "approved" } },
+    });
+    const { contentHash: _reviewed, ...args } =
+      expectConfirmationArgs(confirmation);
+
+    const result = await exec(args);
+
+    expect(result).toMatchObject({ success: false });
+    // The approval was given for arguments that name the reviewed version.
+    expect(expectToolError(result).error).toContain(
+      "do not match the pending approval",
+    );
+    expect(services.getEntities().get("old-agent.io")?.metadata["status"]).toBe(
+      "active",
+    );
+  });
+
+  it("does not replace a caller's stale hash with the current one when proposing an update", async () => {
+    const result = await exec({
+      entityType: "agent",
+      id: "old-agent.io",
+      operation: { fields: { status: "approved" } },
+      contentHash: "older-hash",
+    });
+    expect(expectToolError(result).error).toContain("modified");
+    expect(services.getLastUpdateRequest()).toBeUndefined();
+  });
+
+  it("refuses a confirmed update when the entity changed since the review", async () => {
+    const confirmation = await exec({
+      entityType: "agent",
+      id: "old-agent.io",
+      operation: { fields: { status: "approved" } },
+    });
+    const reviewed = expectDefined(services.getEntities().get("old-agent.io"));
+    services
+      .getEntities()
+      .set("old-agent.io", { ...reviewed, contentHash: "hash-after-studio" });
+
+    const result = await exec(expectConfirmationArgs(confirmation));
+
+    expect(result).toMatchObject({ success: false });
+    expect(expectToolError(result).error).toContain(
+      "modified since you reviewed",
+    );
+    expect(services.getEntities().get("old-agent.io")?.metadata["status"]).toBe(
+      "active",
+    );
+  });
+
   it("uses non-title metadata as the display label in update confirmations", async () => {
     const result = await exec({
       entityType: "newsletter",
       id: "newsletter-1",
-      operation: { kind: "fields", fields: { status: "queued" } },
+      operation: { fields: { status: "queued" } },
     });
 
     expect(result).toMatchObject({
@@ -396,7 +536,6 @@ describe("system_update tool", () => {
       entityType: "base",
       id: "woodchuck-note",
       operation: {
-        kind: "content",
         content:
           "Woodchucks and woodpeckers are different animals. The distinction is useful.",
       },
@@ -455,6 +594,55 @@ describe("system_update tool", () => {
     expect(services.getEntities().get("newsletter-1")).toBeDefined();
   });
 
+  it("refuses to propose a deletion based on a stale read", async () => {
+    const result = await execDelete({
+      entityType: "newsletter",
+      id: "newsletter-1",
+      contentHash: "older-hash",
+    });
+    expect(expectToolError(result).error).toContain("modified");
+    expect(services.getEntities().has("newsletter-1")).toBe(true);
+  });
+
+  it("refuses to delete a version that changed after preview", async () => {
+    const args = expectConfirmationArgs(
+      await execDelete({ entityType: "newsletter", id: "newsletter-1" }),
+    );
+    const reviewed = expectDefined(services.getEntities().get("newsletter-1"));
+    const edited = { ...reviewed, contentHash: "new-hash", content: "Edited" };
+    services.addEntities([edited]);
+    const result = await execDelete(args);
+    expect(expectToolError(result).error).toContain("modified");
+    expect(services.getEntities().get("newsletter-1")).toEqual(edited);
+  });
+
+  it("binds the reviewed hash to the deletion approval", async () => {
+    const args = expectConfirmationArgs(
+      await execDelete({ entityType: "newsletter", id: "newsletter-1" }),
+    );
+    const { contentHash, ...withoutHash } = args;
+    expect(contentHash).toBe("hash-4");
+    const result = await execDelete(withoutHash);
+    expect(expectToolError(result).error).toContain("pending approval");
+    expect(services.getEntities().has("newsletter-1")).toBe(true);
+  });
+
+  it("passes the reviewed hash to storage and reports a lost delete race", async () => {
+    const args = expectConfirmationArgs(
+      await execDelete({ entityType: "newsletter", id: "newsletter-1" }),
+    );
+    let requestedHash: string | undefined;
+    services.entityService.deleteEntity = async ({
+      options,
+    }): Promise<boolean> => {
+      requestedHash = options?.expectedContentHash;
+      return false;
+    };
+    const result = await execDelete(args);
+    expect(requestedHash).toBe("hash-4");
+    expect(expectToolError(result).error).toContain("modified");
+  });
+
   it("deletes after the pending confirmation args are submitted", async () => {
     const confirmation = await execDelete({
       entityType: "newsletter",
@@ -505,14 +693,14 @@ describe("system_update tool", () => {
       const proposal = await exec({
         entityType: "base",
         id: "woodchuck-note",
-        operation: { kind: "edits", edits },
+        operation: { edits },
       });
       expect(proposal).toMatchObject({
         needsConfirmation: true,
         preview: "- Review: monthly.\n+ Review: weekly.",
       });
       const args = expectConfirmationArgs(proposal);
-      expect(args["operation"]).toEqual({ kind: "edits", edits });
+      expect(args["operation"]).toEqual({ edits });
       expect(args).not.toHaveProperty("content");
       expect(args["operation"]).not.toHaveProperty("content");
       expect(services.getLastUpdateRequest()).toBeUndefined();
@@ -535,7 +723,6 @@ describe("system_update tool", () => {
         entityType: "base",
         id: "woodchuck-note",
         operation: {
-          kind: "edits",
           edits: [
             { oldText: "alpha", newText: "beta" },
             { oldText: "beta", newText: "$&\\gamma" },
@@ -555,7 +742,6 @@ describe("system_update tool", () => {
           entityType: "base",
           id: "woodchuck-note",
           operation: {
-            kind: "edits",
             edits: [{ oldText: "Remove me\n", newText: "" }],
           },
         }),
@@ -596,7 +782,7 @@ describe("system_update tool", () => {
           await exec({
             entityType: "base",
             id: "woodchuck-note",
-            operation: { kind: "edits", edits },
+            operation: { edits },
           }),
         ).toMatchObject({ success: false });
         expect(services.getLastUpdateRequest()).toBeUndefined();
@@ -618,7 +804,6 @@ describe("system_update tool", () => {
           entityType: "base",
           id: "woodchuck-note",
           operation: {
-            kind: "edits",
             edits: [{ oldText: "alpha", newText: "beta" }],
             ...other,
           },
@@ -634,7 +819,6 @@ describe("system_update tool", () => {
           entityType: "base",
           id: "woodchuck-note",
           operation: {
-            kind: "edits",
             edits: [{ oldText: "alpha", newText: "beta" }],
           },
         }),
@@ -643,7 +827,6 @@ describe("system_update tool", () => {
         await exec({
           ...args,
           operation: {
-            kind: "edits",
             edits: [{ oldText: "alpha", newText: "tampered" }],
           },
         }),
@@ -658,7 +841,6 @@ describe("system_update tool", () => {
           entityType: "base",
           id: "woodchuck-note",
           operation: {
-            kind: "edits",
             edits: [{ oldText: "alpha", newText: "beta" }],
           },
         }),
@@ -688,7 +870,6 @@ describe("system_update tool", () => {
           entityType: "base",
           id: "woodchuck-note",
           operation: {
-            kind: "edits",
             edits: [{ oldText: "alpha", newText: "beta" }],
           },
         }),
@@ -719,7 +900,6 @@ describe("system_update tool", () => {
             entityType: "social-post",
             id: "linkedin-update",
             operation: {
-              kind: "edits",
               edits: [
                 { oldText: "status: draft", newText: "status: published" },
               ],
@@ -748,7 +928,7 @@ describe("system_update tool", () => {
         const result = await exec({
           entityType: "base",
           id: original.id,
-          operation: { kind: "fields", ...input },
+          operation: { ...input },
         });
 
         expect(result).toMatchObject({
@@ -782,13 +962,10 @@ describe("system_update tool", () => {
         const proposal = await exec({
           entityType: "base",
           id: original.id,
-          operation: { kind: "content", content: replacement },
+          operation: { content: replacement },
         });
         const args = expectConfirmationArgs(proposal);
-        expect(args["operation"]).toEqual({
-          kind: "content",
-          content: replacement,
-        });
+        expect(args["operation"]).toEqual({ content: replacement });
         expect(services.getLastUpdateRequest()).toBeUndefined();
         expect(services.getEntities().get(original.id)?.content).toBe(
           originalContent,
@@ -831,7 +1008,7 @@ describe("system_update tool", () => {
         const result = await exec({
           entityType: "base",
           id: original.id,
-          operation: { kind: "content", content: after },
+          operation: { content: after },
         });
 
         expect(result).toMatchObject({ needsConfirmation: true, preview });
@@ -854,7 +1031,6 @@ describe("system_update tool", () => {
         entityType: "base",
         id: original.id,
         operation: {
-          kind: "content",
           content: `# Note\nOne inserted line\n${suffix}`,
         },
       });
@@ -873,7 +1049,7 @@ describe("system_update tool", () => {
       await execConfirmed({
         entityType: "base",
         id: "woodchuck-note",
-        operation: { kind: "content", content },
+        operation: { content },
       }),
     ).toMatchObject({ success: true });
     const updated = expectDefined(services.getEntities().get("woodchuck-note"));
@@ -885,7 +1061,7 @@ describe("system_update tool", () => {
     const result = await execConfirmed({
       entityType: "agent",
       id: "old-agent.io",
-      operation: { kind: "fields", fields: { visibility: "private" } },
+      operation: { fields: { visibility: "private" } },
     });
 
     expect(result).toEqual({
@@ -903,6 +1079,7 @@ describe("system_update tool", () => {
   });
 
   it("removes optional metadata fields when a field update sets them to null", async () => {
+    services.registerEntityTypes(["post"], { post: postFrontmatter });
     services.addEntities([
       {
         id: "resilience-in-distributed-systems",
@@ -947,7 +1124,6 @@ describe("system_update tool", () => {
       entityType: "post",
       id: "resilience-in-distributed-systems",
       operation: {
-        kind: "fields",
         fields: { status: "draft", publishedAt: null },
       },
     });
@@ -955,6 +1131,8 @@ describe("system_update tool", () => {
     expect(result).toEqual({
       success: true,
       data: { updated: "resilience-in-distributed-systems" },
+      completionDetail:
+        "Stored now:\n> status: draft\n> publishedAt: (removed)",
     });
 
     const updated = expectDefined(
@@ -976,7 +1154,7 @@ describe("system_update tool", () => {
     const result = await exec({
       entityType: "agent",
       id: "old-agent.io",
-      operation: { kind: "fields", fields: { coverImageId: "hero-banner" } },
+      operation: { fields: { coverImageId: "hero-banner" } },
     });
 
     expect(result).toMatchObject({
@@ -989,7 +1167,7 @@ describe("system_update tool", () => {
     const result = await exec({
       entityType: "social-post",
       id: "linkedin-update",
-      operation: { kind: "fields", fields: { coverImageId: "__PENDING__" } },
+      operation: { fields: { coverImageId: "__PENDING__" } },
     });
 
     expect(result).toMatchObject({
@@ -1003,7 +1181,6 @@ describe("system_update tool", () => {
       entityType: "social-post",
       id: "linkedin-update",
       operation: {
-        kind: "fields",
         fields: {
           coverImageId: "upload-00000000-0000-4000-8000-000000000912",
         },
@@ -1020,12 +1197,13 @@ describe("system_update tool", () => {
     const result = await execConfirmed({
       entityType: "social-post",
       id: "linkedin-update",
-      operation: { kind: "fields", fields: { coverImageId: "hero-banner" } },
+      operation: { fields: { coverImageId: "hero-banner" } },
     });
 
     expect(result).toEqual({
       success: true,
       data: { updated: "linkedin-update" },
+      completionDetail: "Stored now:\n> coverImageId: hero-banner",
     });
     const updated = expectDefined(
       services.getEntities().get("linkedin-update"),
@@ -1039,12 +1217,13 @@ describe("system_update tool", () => {
     const result = await execConfirmed({
       entityType: "social-post",
       id: "linkedin-update",
-      operation: { kind: "fields", fields: { ogImageId: "social-card" } },
+      operation: { fields: { ogImageId: "social-card" } },
     });
 
     expect(result).toEqual({
       success: true,
       data: { updated: "linkedin-update" },
+      completionDetail: "Stored now:\n> ogImageId: social-card",
     });
     const updated = expectDefined(
       services.getEntities().get("linkedin-update"),
@@ -1072,12 +1251,13 @@ describe("system_update tool", () => {
     const result = await execConfirmed({
       entityType: "social-post",
       id: "covered-post",
-      operation: { kind: "fields", fields: { coverImageId: null } },
+      operation: { fields: { coverImageId: null } },
     });
 
     expect(result).toEqual({
       success: true,
       data: { updated: "covered-post" },
+      completionDetail: "No longer stored:\n> coverImageId: hero-banner",
     });
     expect(services.getEntities().get("covered-post")?.content).not.toContain(
       "coverImageId",
@@ -1091,12 +1271,13 @@ describe("system_update tool", () => {
     const result = await execConfirmed({
       entityType: "agent",
       id: "old-agent.io",
-      operation: { kind: "content", content: newMarkdown },
+      operation: { document: newMarkdown },
     });
 
     expect(result).toEqual({
       success: true,
       data: { updated: "old-agent.io" },
+      completionDetail: "Stored now:\n> visibility: private",
     });
 
     const updated = expectDefined(
@@ -1129,7 +1310,7 @@ describe("system_update tool", () => {
     const result = await execConfirmed({
       entityType: "agent",
       id: "old-agent.io",
-      operation: { kind: "content", content: newMarkdown },
+      operation: { document: newMarkdown },
     });
 
     expect(result).toEqual({
@@ -1151,7 +1332,7 @@ describe("system_update tool", () => {
       await execConfirmed({
         entityType: "base",
         id: "woodchuck-note",
-        operation: { kind: "content", content },
+        operation: { content },
       }),
     ).toMatchObject({ success: true });
     const updated = expectDefined(services.getEntities().get("woodchuck-note"));
@@ -1166,12 +1347,12 @@ describe("system_update tool", () => {
       await exec({
         entityType: "agent",
         id,
-        operation: { kind: "fields", fields: { status: "approved" } },
+        operation: { fields: { status: "approved" } },
       }),
     );
   }
 
-  it.each([undefined, { kind: "content", content: " " }])(
+  it.each([undefined, { content: " " }])(
     "rejects omitted or blank operations rather than repairing an approval (%p)",
     async (operation) => {
       const args = await proposeAgentApproval("pending-agent.io");
@@ -1194,12 +1375,81 @@ describe("system_update tool", () => {
     },
   );
 
+  it("reports a confirmed edit's changed text as storage now holds it", async () => {
+    const store = services.entityService;
+    const read = store.getEntity.bind(store);
+    // Storage normalizes what it is given, so only a read-back sees "(kept)".
+    store.getEntity = async (
+      request: Parameters<typeof read>[0],
+    ): ReturnType<typeof read> => {
+      const entity = await read(request);
+      return entity?.content.startsWith("Groundhogs")
+        ? { ...entity, content: `${entity.content} (kept)` }
+        : entity;
+    };
+
+    const confirmed = await execConfirmed({
+      entityType: "base",
+      id: "woodchuck-note",
+      operation: {
+        edits: [{ oldText: "Woodchucks", newText: "Groundhogs" }],
+      },
+    });
+
+    expect(confirmed).toMatchObject({
+      success: true,
+      completionDetail:
+        "Stored now:\n> Groundhogs and woodpeckers are different animals. (kept)",
+    });
+  });
+
+  it("reports the lines a confirmed edit removed", async () => {
+    services.addEntities([
+      {
+        id: "two-line-note",
+        entityType: "base",
+        content: "Keep this line.\nDrop this line.",
+        contentHash: "hash-two-line",
+        visibility: "public",
+        metadata: { title: "Two lines" },
+        created: new Date("2026-03-12T10:00:00.000Z").toISOString(),
+        updated: new Date("2026-03-12T10:00:00.000Z").toISOString(),
+      },
+    ]);
+
+    const confirmed = await execConfirmed({
+      entityType: "base",
+      id: "two-line-note",
+      operation: {
+        edits: [{ oldText: "\nDrop this line.", newText: "" }],
+      },
+    });
+
+    expect(confirmed).toMatchObject({
+      success: true,
+      completionDetail: "No longer stored:\n> Drop this line.",
+    });
+  });
+
+  it("reports a confirmed field change as storage now holds it", async () => {
+    const confirmed = await execConfirmed({
+      entityType: "agent",
+      id: "pending-agent.io",
+      operation: { fields: { status: "approved" } },
+    });
+
+    expect(confirmed).toMatchObject({
+      success: true,
+      completionDetail: "Stored now:\n> status: approved",
+    });
+  });
+
   it("replays an approved note field operation exactly", async () => {
     const args = expectConfirmationArgs(
       await exec({
         entityType: "base",
         id: "woodchuck-note",
-        operation: { kind: "fields", fields: { title: "New title" } },
+        operation: { fields: { title: "New title" } },
       }),
     );
     expect(await exec(args)).toMatchObject({ success: true });
@@ -1209,9 +1459,8 @@ describe("system_update tool", () => {
   });
 
   it.each([
-    { kind: "content", content: "A complete replacement." },
+    { content: "A complete replacement." },
     {
-      kind: "edits",
       edits: [{ oldText: "Woodchucks", newText: "Groundhogs" }],
     },
   ])(
@@ -1270,7 +1519,7 @@ describe("system_update tool", () => {
       await exec({
         entityType: "agent",
         id: "pending-agent.io",
-        operation: { kind: "fields", fields: { status: "approved" } },
+        operation: { fields: { status: "approved" } },
         confirmed: true,
       }),
     ).toMatchObject({
@@ -1304,7 +1553,7 @@ describe("system_update tool", () => {
       {
         entityType: "agent",
         id: "old-agent.io",
-        operation: { kind: "fields", fields: { status: "archived" } },
+        operation: { fields: { status: "archived" } },
       },
       "trusted",
     );
@@ -1317,7 +1566,7 @@ describe("system_update tool", () => {
   });
 
   // Locks the policy check above the confirmation branch: if a future refactor
-  // hoisted `confirmed: true` ahead of checkEntityActionPermission, this would catch it.
+  // hoisted `confirmed: true` ahead of entityActionRefusal, this would catch it.
   it("rejects trusted updates with confirmed: true when policy requires Admin", async () => {
     services.permissionService = new PermissionService({
       entityActions: {
@@ -1329,7 +1578,7 @@ describe("system_update tool", () => {
       {
         entityType: "agent",
         id: "old-agent.io",
-        operation: { kind: "fields", fields: { status: "archived" } },
+        operation: { fields: { status: "archived" } },
         confirmed: true,
       },
       "trusted",
@@ -1360,7 +1609,7 @@ describe("system_update tool", () => {
       {
         entityType: "social-post",
         id: "linkedin-update",
-        operation: { kind: "fields", fields: { status: "queued" } },
+        operation: { fields: { status: "queued" } },
       },
       "trusted",
     );
@@ -1390,7 +1639,7 @@ describe("system_update tool", () => {
       {
         entityType: "social-post",
         id: "linkedin-update",
-        operation: { kind: "fields", fields: { status: "failed" } },
+        operation: { fields: { status: "failed" } },
       },
       "trusted",
     );
@@ -1420,7 +1669,7 @@ describe("system_update tool", () => {
       {
         entityType: "social-post",
         id: "linkedin-update",
-        operation: { kind: "fields", fields: { status: "queued" } },
+        operation: { fields: { status: "queued" } },
       },
       "trusted",
     );
@@ -1443,7 +1692,7 @@ describe("system_update tool", () => {
       {
         entityType: "workflow-card",
         id: "workflow-card",
-        operation: { kind: "fields", fields: { status: "queued" } },
+        operation: { fields: { status: "queued" } },
       },
       "trusted",
     );
@@ -1466,8 +1715,7 @@ describe("system_update tool", () => {
         entityType: "social-post",
         id: "linkedin-update",
         operation: {
-          kind: "content",
-          content:
+          document:
             "---\ntitle: LinkedIn Update\nstatus: queued\n---\n\nPost body.",
         },
       },
@@ -1478,6 +1726,63 @@ describe("system_update tool", () => {
       success: false,
       error:
         "Publishing `social-post` requires Admin permission; your current permission is Trusted.",
+    });
+  });
+
+  describe("a type nobody may update and an admin may publish", () => {
+    const refused = {
+      success: false,
+      error:
+        "Updating `social-post` is not allowed through system tools. A workspace that owns it may: find its actions with workspace_read, then use workspace_run.",
+    };
+    const published = (operation: Record<string, unknown>): Promise<unknown> =>
+      exec(
+        { entityType: "social-post", id: "linkedin-update", operation },
+        "admin",
+      );
+
+    beforeEach(() => {
+      services.permissionService = new PermissionService({
+        entityActions: {
+          "social-post": { update: "never", publish: "admin" },
+        },
+      });
+    });
+
+    it("is published as it stands, by its status alone", async () => {
+      expect(await published({ fields: { status: "queued" } })).toMatchObject({
+        needsConfirmation: true,
+      });
+      expect(
+        await published({
+          document:
+            "---\ntitle: LinkedIn Update\nstatus: queued\n---\n\nPost body.",
+        }),
+      ).toMatchObject({ needsConfirmation: true });
+    });
+
+    it("refuses a write that publishes it and changes its body", async () => {
+      expect(
+        await published({
+          document:
+            "---\ntitle: LinkedIn Update\nstatus: queued\n---\n\nAnother body.",
+        }),
+      ).toEqual(refused);
+    });
+
+    it("refuses a write that publishes it and changes another field", async () => {
+      expect(
+        await published({ fields: { status: "queued", title: "Edited" } }),
+      ).toEqual(refused);
+      expect(
+        await published({
+          content: "---\ntitle: Edited\nstatus: queued\n---\n\nPost body.",
+        }),
+      ).toEqual(refused);
+    });
+
+    it("refuses an edit that leaves it a draft", async () => {
+      expect(await published({ fields: { title: "Edited" } })).toEqual(refused);
     });
   });
 
@@ -1522,7 +1827,8 @@ describe("system_update tool", () => {
 
     expect(result).toEqual({
       success: false,
-      error: "Deleting `newsletter` is not allowed through system tools.",
+      error:
+        "Deleting `newsletter` is not allowed through system tools. A workspace that owns it may: find its actions with workspace_read, then use workspace_run.",
     });
     expect(services.getEntities().has("newsletter-1")).toBe(true);
   });
@@ -1606,7 +1912,7 @@ describe("system_update tool", () => {
     const result = await exec({
       entityType: "anchor-profile",
       id: "anchor-profile",
-      operation: { kind: "fields", fields: { name: "Research partner" } },
+      operation: { fields: { name: "Research partner" } },
     });
     expect(result).toMatchObject({
       success: false,
@@ -1620,7 +1926,7 @@ describe("system_update tool", () => {
     const proposal = await exec({
       entityType: "anchor-profile",
       id: "anchor-profile",
-      operation: { kind: "fields", fields: { visibility: "shared" } },
+      operation: { fields: { visibility: "shared" } },
     });
     const result = await exec(expectConfirmationArgs(proposal));
     expect(result).toMatchObject({ success: true });
@@ -1636,20 +1942,35 @@ describe("system_update tool", () => {
       entityType: "brain-character",
       id: "brain-character",
       operation: {
-        kind: "fields",
-        fields: {
-          role: "Research partner",
-          purpose: "Accelerate research",
-        },
+        fields: { role: "Research partner" },
       },
     });
 
     expect(result).toEqual({
       success: false,
       error:
-        "brain-character does not persist role, purpose through 'fields'. " +
+        "brain-character does not persist role through 'fields'. " +
         "The update would report success without changing anything. " +
-        "Provide full markdown with frontmatter via 'content' instead.",
+        "Provide the whole document, frontmatter included, via 'document' instead.",
+    });
+    expect(services.getLastUpdateRequest()).toBeUndefined();
+  });
+
+  // In its stored form the character's purpose is a body section, which no
+  // field names (docs/external-plugin-authoring.md, The stored format).
+  it("names no field for what a body-backed adapter keeps in its body", async () => {
+    useBrainCharacterAdapter();
+
+    const result = await exec({
+      entityType: "brain-character",
+      id: "brain-character",
+      operation: { fields: { purpose: "Accelerate research" } },
+    });
+
+    expect(result).toEqual({
+      success: false,
+      error:
+        'A brain-character has no field "purpose" a caller can set; its fields are name, role.',
     });
     expect(services.getLastUpdateRequest()).toBeUndefined();
   });
@@ -1676,7 +1997,7 @@ describe("system_update tool", () => {
     const result = await exec({
       entityType: adapter.entityType,
       id: "source-owned",
-      operation: { kind: "fields", fields: { title: "Changed" } },
+      operation: { fields: { title: "Changed" } },
     });
 
     expect(result).toEqual({
@@ -1684,7 +2005,7 @@ describe("system_update tool", () => {
       error:
         "source-owned-test does not persist title through 'fields'. " +
         "The update would report success without changing anything. " +
-        "Provide full markdown with frontmatter via 'content' instead.",
+        "Provide the whole document, frontmatter included, via 'document' instead.",
     });
     expect(services.getLastUpdateRequest()).toBeUndefined();
   });
@@ -1696,8 +2017,7 @@ describe("system_update tool", () => {
         entityType: "metadata-backed-test",
         id: "metadata-backed-1",
         operation: {
-          kind: "content",
-          content: "---\ntitle: New title\n---\n\nNew body.",
+          document: "---\ntitle: New title\n---\n\nNew body.",
         },
       }),
     ).toMatchObject({ success: true });
@@ -1715,7 +2035,7 @@ describe("system_update tool", () => {
       await execConfirmed({
         entityType: "metadata-backed-test",
         id: "metadata-backed-1",
-        operation: { kind: "content", content: "New body.\n" },
+        operation: { content: "New body.\n" },
       }),
     ).toMatchObject({ success: true });
     const updated = services.getLastUpdateRequest()?.entity;
@@ -1744,7 +2064,7 @@ describe("system_update tool", () => {
       await execConfirmed({
         entityType: "base",
         id: note.id,
-        operation: { kind: "content", content: "Replacement body." },
+        operation: { content: "Replacement body." },
       }),
     ).toMatchObject({ success: true });
     const updated = services.getLastUpdateRequest()?.entity;
@@ -1777,12 +2097,12 @@ describe("system_update tool", () => {
       await exec({
         entityType: adapter.entityType,
         id: "source-owned",
-        operation: { kind: "content", content: "title: Changed" },
+        operation: { content: "title: Changed" },
       }),
     ).toEqual({
       success: false,
       error:
-        "source-owned-test has no body. Replace its full markdown, including frontmatter.",
+        "source-owned-test has no body. Replace its whole document, frontmatter included, with the document operation.",
     });
     expect(services.getLastUpdateRequest()).toBeUndefined();
   });
@@ -1801,7 +2121,6 @@ describe("system_update tool", () => {
         entityType: entity.entityType,
         id: entity.id,
         operation: {
-          kind: "edits",
           edits: [{ oldText: "Body.", newText: "Edited body." }],
         },
       }),
@@ -1817,7 +2136,7 @@ describe("system_update tool", () => {
     const result = await exec({
       entityType: "metadata-backed-test",
       id: "metadata-backed-1",
-      operation: { kind: "fields", fields: { title: "Updated title" } },
+      operation: { fields: { title: "Updated title" } },
     });
 
     expect(() => expectConfirmationArgs(result)).not.toThrow();
@@ -1829,12 +2148,13 @@ describe("system_update tool", () => {
     const result = await execConfirmed({
       entityType: "metadata-backed-test",
       id: "metadata-backed-1",
-      operation: { kind: "fields", fields: { publishedAt: null } },
+      operation: { fields: { publishedAt: null } },
     });
 
     expect(result).toEqual({
       success: true,
       data: { updated: "metadata-backed-1" },
+      completionDetail: "Stored now:\n> publishedAt: (removed)",
     });
     const updateRequest = services.getLastUpdateRequest();
     if (!updateRequest) throw new Error("Expected an update to be recorded");
@@ -1847,7 +2167,7 @@ describe("system_update tool", () => {
     const result = await exec({
       entityType: "metadata-backed-test",
       id: "metadata-backed-1",
-      operation: { kind: "fields", fields: { title: "Updated title" } },
+      operation: { fields: { title: "Updated title" } },
     });
 
     expect(() => expectConfirmationArgs(result)).not.toThrow();
@@ -1891,8 +2211,7 @@ describe("system_update tool", () => {
       entityType: "anchor-profile",
       id: "anchor-profile",
       operation: {
-        kind: "content",
-        content:
+        document:
           "---\nname: Yeehaa\nkind: person\nrole: \naudience: \nexpertise:\n  - \navailability: \n---\n",
       },
     });
@@ -1900,16 +2219,130 @@ describe("system_update tool", () => {
     expect(result).toEqual({
       success: false,
       error:
-        "Invalid content replacement for this entity type. Provide full markdown with valid frontmatter, or use 'fields' for partial updates.",
+        "Invalid replacement for this entity type. Provide the whole document with valid frontmatter in 'document', or use 'fields' for partial updates.",
     });
     expect(services.getLastUpdateRequest()).toBeUndefined();
+  });
+
+  describe("a content replacement for a type whose metadata is decoded from its file", () => {
+    // A social post's metadata holds a slug derived from its platform and
+    // title, which its file never states.
+    const metadata = z.object({
+      title: z.string(),
+      platform: z.enum(["linkedin"]),
+      slug: z.string(),
+    });
+
+    function withDecodedType(): void {
+      services.addEntities([
+        {
+          id: "policy-draft",
+          entityType: "social-post",
+          // Its content is the body; its frontmatter is decoded into metadata.
+          content: "Old copy.\n",
+          contentHash: "hash-policy-draft",
+          visibility: "public",
+          metadata: {
+            title: "Policy Draft",
+            platform: "linkedin",
+            slug: "linkedin-policy-draft",
+          },
+          created: new Date("2026-03-16T10:00:00.000Z").toISOString(),
+          updated: new Date("2026-03-16T10:00:00.000Z").toISOString(),
+        },
+      ]);
+      const originalRegistry = services.entityRegistry;
+      const originalAdapter = originalRegistry.getAdapter("social-post");
+      const effectiveSchema =
+        originalRegistry.getEffectiveFrontmatterSchema.bind(originalRegistry);
+      const adapterOf = originalRegistry.getAdapter.bind(originalRegistry);
+      Object.assign(services.entityRegistry, {
+        getEffectiveFrontmatterSchema: (type: string) =>
+          type === "social-post" ? metadata : effectiveSchema(type),
+        getAdapter: (type: string) =>
+          type === "social-post"
+            ? {
+                ...originalAdapter,
+                metadataFromFrontmatter: true,
+                // The type decodes its file: the slug comes from platform
+                // and title, then the metadata is checked.
+                fromMarkdown: (
+                  markdown: string,
+                ): { content: string; metadata: z.output<typeof metadata> } => {
+                  const frontmatter = z.looseObject({}).parse(
+                    Object.fromEntries(
+                      (markdown.match(/^---\n([\s\S]*?)\n---/)?.[1] ?? "")
+                        .split("\n")
+                        .filter((line) => line.includes(": "))
+                        .map((line) => line.split(": ")),
+                    ),
+                  );
+                  return {
+                    content: markdown,
+                    metadata: metadata.parse({
+                      ...frontmatter,
+                      slug: `${String(frontmatter["platform"])}-x`,
+                    }),
+                  };
+                },
+              }
+            : adapterOf(type),
+      });
+      tools = createSystemTools(services);
+    }
+
+    it("is checked as the file will be stored, its derived fields not asked of the file", async () => {
+      withDecodedType();
+
+      const result = await exec({
+        entityType: "social-post",
+        id: "policy-draft",
+        operation: {
+          document:
+            "---\ntitle: Policy Draft\nplatform: linkedin\n---\nNew copy.\n",
+        },
+      });
+
+      expect(result).toMatchObject({ needsConfirmation: true });
+    });
+
+    it("is an edit of the body, its metadata kept as stored", async () => {
+      withDecodedType();
+
+      const result = await exec({
+        entityType: "social-post",
+        id: "policy-draft",
+        operation: { edits: [{ oldText: "Old copy.", newText: "New copy." }] },
+      });
+
+      expect(result).toMatchObject({ needsConfirmation: true });
+    });
+
+    it("is still refused when the file it states does not decode", async () => {
+      withDecodedType();
+
+      const result = await exec({
+        entityType: "social-post",
+        id: "policy-draft",
+        operation: {
+          document:
+            "---\ntitle: Policy Draft\nplatform: myspace\n---\nNew copy.\n",
+        },
+      });
+
+      expect(result).toEqual({
+        success: false,
+        error:
+          "Invalid replacement for this entity type. Provide the whole document with valid frontmatter in 'document', or use 'fields' for partial updates.",
+      });
+    });
   });
 
   it("rejects blank content replacement for frontmatter entities", async () => {
     const result = await exec({
       entityType: "agent",
       id: "old-agent.io",
-      operation: { kind: "content", content: " " },
+      operation: { content: " " },
       confirmed: true,
     });
 

@@ -1,8 +1,11 @@
-import type { BaseEntity, ServicePluginContext } from "@brains/plugins";
+import { writeOnCurrent } from "@brains/utils/write-on-current";
+import { internalFullScope } from "@brains/sdk/internal/service-runtime";
+import type { BaseEntity } from "@brains/sdk/internal/entity-runtime";
 import type { PublishResult } from "@brains/contracts";
 import { updateFrontmatterField } from "@brains/utils/markdown";
-
-const FRONTMATTER_BLOCK = /^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/;
+import { FRONTMATTER_BLOCK } from "@brains/utils/markdown-frontmatter";
+import type { PipelineContext } from "./lib/pipeline-context";
+import type { PublishAttempt } from "./publish-attempts";
 
 export interface MarkPublishedOptions {
   publishedAt?: string;
@@ -13,18 +16,15 @@ export interface MarkPublishedOptions {
 /**
  * Centralizes durable publish state updates.
  *
- * Metadata is always updated. Markdown frontmatter is updated only when the
- * entity already has a frontmatter block, so plain-text publishable entities do
- * not gain YAML as a side effect.
+ * Metadata is always updated. Only a document's existing header is edited;
+ * a body can open with a block of fields that belongs to the author.
  */
-export async function markEntityPublished<
-  TMetadata extends Record<string, unknown>,
->(
-  context: Pick<ServicePluginContext, "entityService">,
-  entity: BaseEntity<TMetadata>,
+export async function markEntityPublished(
+  context: Pick<PipelineContext, "entityService">,
+  entity: BaseEntity,
   result: PublishResult,
   options: MarkPublishedOptions = {},
-): Promise<BaseEntity<TMetadata>> {
+): Promise<BaseEntity> {
   const publishTimestampField = options.publishTimestampField ?? "publishedAt";
   const existingPublishedAt = entity.metadata[publishTimestampField];
   const publishedAt =
@@ -33,28 +33,83 @@ export async function markEntityPublished<
       ? existingPublishedAt
       : undefined) ??
     new Date().toISOString();
-  const metadata = {
-    ...entity.metadata,
-    status: "published",
-    [publishTimestampField]: publishedAt,
-    platformId: result.id,
-    ...getPublishResultMetadata(result.id, options.publishResultIdField),
-  };
+  const contentForm = context.entityService.getEntityReadForm(
+    entity.entityType,
+  );
+  const asPublished = (current: BaseEntity): BaseEntity => ({
+    ...current,
+    content:
+      contentForm === "body"
+        ? current.content
+        : updatePublishFrontmatter(
+            current.content,
+            publishedAt,
+            result.id,
+            options.publishResultIdField,
+            publishTimestampField,
+          ),
+    metadata: {
+      ...current.metadata,
+      status: "published",
+      [publishTimestampField]: publishedAt,
+      platformId: result.id,
+      ...getPublishResultMetadata(result.id, options.publishResultIdField),
+    },
+  });
 
-  const updated = {
-    ...entity,
-    content: updatePublishFrontmatter(
-      entity.content,
-      publishedAt,
-      result.id,
-      options.publishResultIdField,
-      publishTimestampField,
-    ),
-    metadata,
+  // The post is out already, so this result is never dropped: over a
+  // version that changed while the provider published, the publish fields
+  // are set on that version and its text stays.
+  const written: { entity: BaseEntity } = {
+    entity: asPublished(entity),
   };
+  await writeOnCurrent({
+    from: entity,
+    read: () =>
+      context.entityService.getEntity({
+        entityType: entity.entityType,
+        id: entity.id,
+        visibilityScope: internalFullScope("record a completed publish"),
+      }),
+    change: (current) => {
+      written.entity = asPublished(current);
+      return written.entity;
+    },
+    // It records where the post went.
+    write: (changed, expectedContentHash) =>
+      context.entityService.updateEntity({
+        entity: changed,
+        options: {
+          expectedContentHash,
+          contentForm,
+          carriesNoReadContent: true,
+        },
+      }),
+  });
+  return written.entity;
+}
 
-  await context.entityService.updateEntity({ entity: updated });
-  return updated;
+/**
+ * Record a publish the provider answered on an attempt that was kept: the
+ * entity is marked published with that answer, and nothing is sent.
+ */
+export async function recordSentPublish(
+  context: Pick<PipelineContext, "entityService">,
+  entity: BaseEntity,
+  attempt: Pick<
+    PublishAttempt,
+    "publishResultIdField" | "publishTimestampField"
+  >,
+  result: PublishResult,
+): Promise<BaseEntity> {
+  return markEntityPublished(context, entity, result, {
+    ...(attempt.publishResultIdField
+      ? { publishResultIdField: attempt.publishResultIdField }
+      : {}),
+    ...(attempt.publishTimestampField
+      ? { publishTimestampField: attempt.publishTimestampField }
+      : {}),
+  });
 }
 
 export function updatePublishFrontmatter(

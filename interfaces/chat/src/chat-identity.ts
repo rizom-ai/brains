@@ -1,8 +1,10 @@
-import type { AuthPrincipal } from "@brains/auth-service";
-import type {
-  PermissionLookupContext,
-  UserPermissionLevel,
-} from "@brains/plugins";
+import {
+  isDoorAccount,
+  type AuthPrincipal,
+  type DoorSpeaker,
+} from "@brains/contracts";
+import type { UserPermissionLevel } from "@brains/sdk/interfaces";
+import type { PermissionLookupContext } from "@brains/sdk/internal/interface-runtime";
 import type { ChatPlatform } from "./types";
 
 /**
@@ -53,9 +55,9 @@ export interface ChatIdentityResolution {
  * revocation cannot be undone by a channel-wide grant. Only unbound speakers
  * fall through to permission rules.
  *
- * Slack does not consult auth identities yet: the chat interface registers a
- * Slack descriptor, so an Admin can attach a Slack identity, but only Discord
- * subjects resolve here (docs/plans/connected-channels.md, Phase 4).
+ * Each platform resolves under its own channel type: the chat interface
+ * registers a `discord` and a `slack` descriptor, and the adapter hands over
+ * the same user id an Admin attaches.
  */
 export async function resolveChatIdentity(
   permissions: ChatPermissionLookup,
@@ -64,21 +66,19 @@ export async function resolveChatIdentity(
   permissionContext: PermissionLookupContext,
   identityAccess: ChatIdentityAccess | undefined,
 ): Promise<ChatIdentityResolution> {
-  if (platform === "discord") {
-    const resolution = await identityAccess?.resolveIdentityAccess({
-      type: "discord",
-      subject: userId,
-    });
-    if (resolution?.state === "resolved") {
-      return {
-        permissionLevel: resolution.principal.permissionLevel,
-        isAnchor: resolution.principal.isAnchor,
-        principal: resolution.principal,
-      };
-    }
-    if (resolution?.state === "denied") {
-      return { permissionLevel: "public", isAnchor: false };
-    }
+  const resolution = await identityAccess?.resolveIdentityAccess({
+    type: platform,
+    subject: userId,
+  });
+  if (resolution?.state === "resolved") {
+    return {
+      permissionLevel: resolution.principal.permissionLevel,
+      isAnchor: resolution.principal.isAnchor,
+      principal: resolution.principal,
+    };
+  }
+  if (resolution?.state === "denied") {
+    return { permissionLevel: "public", isAnchor: false };
   }
 
   return {
@@ -89,4 +89,60 @@ export async function resolveChatIdentity(
     ),
     isAnchor: permissions.isAnchor(platform, userId),
   };
+}
+
+/**
+ * Resolve who someone is wherever they are: as a linked person, or as an
+ * account the brain's configuration names. What a configured space grants
+ * whoever speaks in it does not say who they are, so it is left out: the
+ * permission rules grant that only for a channel, and none is given.
+ */
+export function resolveOwnIdentity(
+  permissions: ChatPermissionLookup,
+  platform: ChatPlatform,
+  userId: string,
+  identityAccess: ChatIdentityAccess | undefined,
+): Promise<ChatIdentityResolution> {
+  return resolveChatIdentity(permissions, platform, userId, {}, identityAccess);
+}
+
+/** Whether someone's own identity makes them one of the team, not a guest. */
+export function isOfTeam(own: ChatIdentityResolution): boolean {
+  return own.isAnchor || own.permissionLevel !== "public";
+}
+
+/**
+ * Resolve who is speaking, also through a channel connected to a room. Such
+ * a person keeps in the room what they may do in their channel: connecting it
+ * gives nobody more rights, or fewer. An account that speaks for nobody has
+ * none, whatever the rules say of Matrix users.
+ */
+export async function resolveSpeaker(
+  deps: {
+    permissions: ChatPermissionLookup;
+    identityAccess: ChatIdentityAccess | undefined;
+    doorSpeaker: (account: string) => Promise<DoorSpeaker | undefined>;
+  },
+  platform: ChatPlatform,
+  userId: string,
+  context: PermissionLookupContext,
+): Promise<ChatIdentityResolution> {
+  const { permissions, identityAccess } = deps;
+  if (platform !== "matrix" || !isDoorAccount(userId))
+    return resolveChatIdentity(
+      permissions,
+      platform,
+      userId,
+      context,
+      identityAccess,
+    );
+  const speaker = await deps.doorSpeaker(userId);
+  if (!speaker) return { permissionLevel: "public", isAnchor: false };
+  return resolveChatIdentity(
+    permissions,
+    speaker.platform,
+    speaker.person,
+    { channelId: speaker.channelId, isBot: false },
+    identityAccess,
+  );
 }

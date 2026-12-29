@@ -1,7 +1,4 @@
-import { z } from "@brains/utils/zod";
-import type { AnyEntityDefinition } from "../entity/entity-definition-contract";
-import { assertIdentifier } from "../package-definition";
-import { assertText } from "./contract-assertions";
+import type { z } from "@brains/utils/zod";
 import type { OperatorSchema } from "./operator-context-contract";
 import type {
   OperatorFieldControl,
@@ -11,467 +8,30 @@ import type {
   AnyWorkspaceActionDefinition,
   WorkspaceActionInput,
 } from "./workspace-action-definition-contract";
-
-/**
- * The bounds every operator view is measured against.
- *
- * These are the contract, not an implementation detail of validating it. An
- * author reading `readonly title?: string` cannot see that the string is
- * trimmed and capped at 160 characters; they find out when the runtime
- * rejects a view, which for an outside plugin is after they have shipped.
- */
-
-/** An identifier an author chooses: trimmed, 1–120 characters. */
-export const operatorIdentifierSchema: z.ZodString = z
-  .string()
-  .trim()
-  .min(1)
-  .max(120);
-
-/**
- * Row identity is opaque data, not an authored name: a collection row may be
- * keyed by a composite source identity, so it is bounded more loosely than the
- * identifiers an author chooses.
- */
-export const operatorRowIdentifierSchema: z.ZodString = z
-  .string()
-  .trim()
-  .min(1)
-  .max(400);
-
-/** A visible name: trimmed, 1–160 characters. */
-export const operatorLabelSchema: z.ZodString = z
-  .string()
-  .trim()
-  .min(1)
-  .max(160);
-
-/**
- * Body text, in three sizes. Unlike identifiers and labels these are content
- * rather than names, so they are neither trimmed nor required to be non-empty.
- */
-export const operatorShortTextSchema: z.ZodString = z.string().max(500);
-export const operatorTextSchema: z.ZodString = z.string().max(4_000);
-export const operatorLongTextSchema: z.ZodString = z.string().max(100_000);
-
-/** A position within a view, as a fraction of its extent. */
-export const operatorCoordinateSchema: z.ZodNumber = z
-  .number()
-  .finite()
-  .min(0)
-  .max(1);
-
-/**
- * Tone and scalar, and the leaf blocks built from them.
- *
- * Each type below is the output of the schema beside it rather than a second
- * declaration of the same shape. The annotation `--isolatedDeclarations`
- * requires names the Zod kinds, not the bounds, so a limit still lives in
- * exactly one place — and an author can import the schema to check against it
- * rather than learning the limit from a rejected view.
- */
-
-export const operatorToneSchema: z.ZodEnum<{
-  good: "good";
-  warn: "warn";
-  neutral: "neutral";
-  error: "error";
-}> = z.enum(["good", "warn", "neutral", "error"]);
-export type OperatorTone = z.output<typeof operatorToneSchema>;
-
-export const operatorScalarSchema: z.ZodUnion<
-  readonly [z.ZodString, z.ZodNumber, z.ZodBoolean, z.ZodNull]
-> = z.union([
-  z.string().max(2_000),
-  z.number().finite(),
-  z.boolean(),
-  z.null(),
-]);
-export type OperatorScalar = z.output<typeof operatorScalarSchema>;
-
-export const operatorStatItemSchema: z.ZodObject<
-  {
-    label: z.ZodString;
-    value: z.ZodUnion<readonly [z.ZodString, z.ZodNumber]>;
-    caption: z.ZodOptional<z.ZodString>;
-    tone: z.ZodOptional<typeof operatorToneSchema>;
-  },
-  z.core.$strict
-> = z
-  .object({
-    label: operatorLabelSchema,
-    value: z.union([z.string().max(500), z.number().finite()]),
-    /** What the number counts, under the value. */
-    caption: operatorShortTextSchema.optional(),
-    tone: operatorToneSchema.optional(),
-  })
-  .strict();
-export type OperatorStatItem = z.output<typeof operatorStatItemSchema>;
-
-export const operatorStatsBlockSchema: z.ZodObject<
-  {
-    type: z.ZodLiteral<"stats">;
-    id: z.ZodOptional<z.ZodString>;
-    items: z.ZodReadonly<z.ZodArray<typeof operatorStatItemSchema>>;
-  },
-  z.core.$strict
-> = z
-  .object({
-    type: z.literal("stats"),
-    id: operatorIdentifierSchema.optional(),
-    items: z.array(operatorStatItemSchema).max(20).readonly(),
-  })
-  .strict();
-export type OperatorStatsBlock = z.output<typeof operatorStatsBlockSchema>;
-
-export const operatorKeyValueItemSchema: z.ZodObject<
-  { label: z.ZodString; value: typeof operatorScalarSchema },
-  z.core.$strict
-> = z
-  .object({ label: operatorLabelSchema, value: operatorScalarSchema })
-  .strict();
-export type OperatorKeyValueItem = z.output<typeof operatorKeyValueItemSchema>;
-
-export const operatorKeyValuesBlockSchema: z.ZodObject<
-  {
-    type: z.ZodLiteral<"key-values">;
-    id: z.ZodOptional<z.ZodString>;
-    items: z.ZodReadonly<z.ZodArray<typeof operatorKeyValueItemSchema>>;
-  },
-  z.core.$strict
-> = z
-  .object({
-    type: z.literal("key-values"),
-    id: operatorIdentifierSchema.optional(),
-    items: z.array(operatorKeyValueItemSchema).max(40).readonly(),
-  })
-  .strict();
-export type OperatorKeyValuesBlock = z.output<
-  typeof operatorKeyValuesBlockSchema
->;
-
-export const operatorNoticeBlockSchema: z.ZodObject<
-  {
-    type: z.ZodLiteral<"notice">;
-    id: z.ZodOptional<z.ZodString>;
-    title: z.ZodOptional<z.ZodString>;
-    text: z.ZodString;
-    details: z.ZodOptional<z.ZodReadonly<z.ZodArray<z.ZodString>>>;
-    tone: z.ZodOptional<typeof operatorToneSchema>;
-  },
-  z.core.$strict
-> = z
-  .object({
-    type: z.literal("notice"),
-    id: operatorIdentifierSchema.optional(),
-    title: operatorLabelSchema.optional(),
-    text: operatorTextSchema,
-    /** Complete supporting records, disclosed without repeating the heading. */
-    details: z.array(operatorLongTextSchema).max(50).readonly().optional(),
-    tone: operatorToneSchema.optional(),
-  })
-  .strict();
-export type OperatorNoticeBlock = z.output<typeof operatorNoticeBlockSchema>;
-
-export const operatorTextBlockSchema: z.ZodObject<
-  {
-    type: z.ZodLiteral<"text">;
-    id: z.ZodOptional<z.ZodString>;
-    label: z.ZodOptional<z.ZodString>;
-    text: z.ZodString;
-    truncated: z.ZodOptional<z.ZodBoolean>;
-  },
-  z.core.$strict
-> = z
-  .object({
-    type: z.literal("text"),
-    id: operatorIdentifierSchema.optional(),
-    label: operatorLabelSchema.optional(),
-    text: operatorLongTextSchema,
-    truncated: z.boolean().optional(),
-  })
-  .strict();
-export type OperatorTextBlock = z.output<typeof operatorTextBlockSchema>;
-
-export interface OperatorGroupItem {
-  readonly id: string;
-  readonly label: string;
-  readonly value?: OperatorScalar | undefined;
-  readonly description?: string | undefined;
-  readonly tone?: OperatorTone | undefined;
-}
-
-export interface OperatorGroupBlock {
-  readonly type: "group";
-  readonly id: string;
-  readonly label: string;
-  readonly items: readonly OperatorGroupItem[];
-}
-
-export interface OperatorFlowStep {
-  readonly id: string;
-  readonly label: string;
-  readonly status: "idle" | "active" | "complete" | "failed";
-  readonly detail?: string | undefined;
-}
-
-export interface OperatorFlowBlock {
-  readonly type: "flow";
-  readonly id: string;
-  readonly label: string;
-  readonly direction?: "forward" | "bidirectional" | undefined;
-  readonly steps: readonly OperatorFlowStep[];
-}
-
-export const operatorMeterItemSchema: z.ZodObject<
-  {
-    id: z.ZodString;
-    label: z.ZodString;
-    value: z.ZodNumber;
-    max: z.ZodOptional<z.ZodNumber>;
-    unit: z.ZodOptional<z.ZodString>;
-    tone: z.ZodOptional<typeof operatorToneSchema>;
-  },
-  z.core.$strict
-> = z
-  .object({
-    id: operatorIdentifierSchema,
-    label: operatorLabelSchema,
-    value: z.number().finite().nonnegative(),
-    max: z.number().finite().positive().optional(),
-    unit: operatorLabelSchema.optional(),
-    tone: operatorToneSchema.optional(),
-  })
-  .strict()
-  .superRefine((item, context) => {
-    // The one rule here that relates two fields, so no type can carry it.
-    if (item.max !== undefined && item.value > item.max) {
-      context.addIssue({
-        code: "custom",
-        message: "Meter value cannot exceed its maximum",
-        path: ["value"],
-      });
-    }
-  });
-export type OperatorMeterItem = z.output<typeof operatorMeterItemSchema>;
-
-export const operatorMeterBlockSchema: z.ZodObject<
-  {
-    type: z.ZodLiteral<"meters">;
-    id: z.ZodString;
-    items: z.ZodReadonly<z.ZodArray<typeof operatorMeterItemSchema>>;
-  },
-  z.core.$strict
-> = z
-  .object({
-    type: z.literal("meters"),
-    id: operatorIdentifierSchema,
-    items: z.array(operatorMeterItemSchema).max(30).readonly(),
-  })
-  .strict();
-export type OperatorMeterBlock = z.output<typeof operatorMeterBlockSchema>;
-
-export const operatorProgressBlockSchema: z.ZodObject<
-  {
-    type: z.ZodLiteral<"progress">;
-    id: z.ZodString;
-    label: z.ZodString;
-    state: z.ZodString;
-    detail: z.ZodOptional<z.ZodString>;
-    startedAt: z.ZodOptional<z.ZodString>;
-    updatedAt: z.ZodOptional<z.ZodString>;
-    progress: z.ZodOptional<z.ZodNumber>;
-    tone: z.ZodOptional<typeof operatorToneSchema>;
-  },
-  z.core.$strict
-> = z
-  .object({
-    type: z.literal("progress"),
-    id: operatorIdentifierSchema,
-    label: operatorLabelSchema,
-    state: operatorLabelSchema,
-    detail: operatorTextSchema.optional(),
-    startedAt: z.string().datetime().optional(),
-    updatedAt: z.string().datetime().optional(),
-    progress: operatorCoordinateSchema.optional(),
-    tone: operatorToneSchema.optional(),
-  })
-  .strict();
-export type OperatorProgressBlock = z.output<
-  typeof operatorProgressBlockSchema
->;
-
-export const operatorSeriesPointSchema: z.ZodObject<
-  {
-    id: z.ZodString;
-    label: z.ZodString;
-    value: z.ZodNullable<z.ZodNumber>;
-    marker: z.ZodOptional<z.ZodString>;
-    tone: z.ZodOptional<typeof operatorToneSchema>;
-  },
-  z.core.$strict
-> = z
-  .object({
-    id: operatorIdentifierSchema,
-    label: operatorLabelSchema,
-    /** None when there is no reading for the point, unlike a zero. */
-    value: z.number().finite().nonnegative().nullable(),
-    /** An event at the point, e.g. what was published that day. */
-    marker: operatorLabelSchema.optional(),
-    tone: operatorToneSchema.optional(),
-  })
-  .strict();
-export type OperatorSeriesPoint = z.output<typeof operatorSeriesPointSchema>;
-
-/** Values over ordered points, drawn as bars: a day per bar for a year. */
-export const operatorSeriesBlockSchema: z.ZodObject<
-  {
-    type: z.ZodLiteral<"series">;
-    id: z.ZodString;
-    label: z.ZodString;
-    unit: z.ZodOptional<z.ZodString>;
-    points: z.ZodReadonly<z.ZodArray<typeof operatorSeriesPointSchema>>;
-  },
-  z.core.$strict
-> = z
-  .object({
-    type: z.literal("series"),
-    id: operatorIdentifierSchema,
-    label: operatorLabelSchema,
-    unit: operatorLabelSchema.optional(),
-    points: z.array(operatorSeriesPointSchema).min(1).max(370).readonly(),
-  })
-  .strict();
-export type OperatorSeriesBlock = z.output<typeof operatorSeriesBlockSchema>;
-
-export interface OperatorQueryOption {
-  readonly value: string;
-  readonly label: string;
-  readonly count?: number | undefined;
-}
-
-export interface OperatorQuerySelectControl {
-  readonly key: string;
-  readonly label: string;
-  readonly value?: string | undefined;
-  readonly allLabel?: string | undefined;
-  readonly options: readonly OperatorQueryOption[];
-}
-
-export interface OperatorQueryDefinition {
-  readonly controls: readonly OperatorQuerySelectControl[];
-  readonly pagination?:
-    | {
-        readonly offset: number;
-        readonly limit: number;
-        readonly total: number;
-        readonly label?: string | undefined;
-      }
-    | undefined;
-}
-
-export interface OperatorQueryBlock extends OperatorQueryDefinition {
-  readonly type: "query";
-  readonly id: string;
-}
-
-export interface OperatorEntityCatalogDefinition {
-  readonly kind: "rizom-entity-catalog";
-  readonly id: string;
-  readonly label: string;
-}
-
-export function defineEntityCatalog(definition: {
-  readonly id: string;
-  readonly label: string;
-}): OperatorEntityCatalogDefinition {
-  assertIdentifier(definition.id, "Entity catalog id");
-  assertText(definition.label, `Entity catalog "${definition.id}" label`);
-  return Object.freeze({ kind: "rizom-entity-catalog", ...definition });
-}
-
-export interface OperatorExternalLinkTarget {
-  readonly external: string;
-}
-
-export interface OperatorEntityLinkTarget {
-  readonly entity: AnyEntityDefinition;
-  readonly id: string;
-}
-
-export type OperatorLaunchIntent =
-  | { readonly target: "account-settings" }
-  | { readonly target: "invitations" }
-  | {
-      readonly target: "admin-peer-invite";
-      readonly peerId: string;
-      readonly displayName: string;
-    }
-  | { readonly target: "inbox" }
-  | {
-      readonly target: "inbox";
-      readonly source: "mail";
-      readonly filter?:
-        "high-priority" | "needs-reply" | "unclassified" | undefined;
-    }
-  | { readonly target: "publishing" }
-  | { readonly target: "site" }
-  | { readonly target: "traffic" }
-  | { readonly target: "board" }
-  | {
-      readonly target: "inbox-open-entity";
-      readonly entityType: string;
-      readonly entityId: string;
-    }
-  | {
-      readonly target: "inbox-capture-note";
-      readonly title: string;
-      readonly summary?: string | undefined;
-      readonly entityType: string;
-      readonly entityId: string;
-    }
-  | {
-      readonly target: "inbox-discuss-in-chat";
-      readonly sourceId: string;
-      readonly itemId: string;
-      readonly label: string;
-    };
-
-export interface OperatorCatalogEntityLinkTarget {
-  readonly catalog: OperatorEntityCatalogDefinition;
-  readonly entityType: string;
-  readonly id: string;
-}
-
-export interface OperatorLaunchLinkTarget {
-  readonly launch: OperatorLaunchIntent;
-}
-
-/**
- * Opens a row of the enclosing detail block's master. Legal only on rows of
- * that master, so it names no block and cannot dangle across the view.
- */
-export interface OperatorDetailLinkTarget {
-  readonly detail: { readonly itemId: string };
-}
-
-export type OperatorLinkTarget =
-  | OperatorExternalLinkTarget
-  | OperatorEntityLinkTarget
-  | OperatorCatalogEntityLinkTarget
-  | OperatorLaunchLinkTarget
-  | OperatorDetailLinkTarget;
-
-export interface OperatorLinkItem {
-  readonly label: string;
-  readonly target: OperatorLinkTarget;
-}
-
-export interface OperatorLinksBlock {
-  readonly type: "links";
-  readonly id?: string | undefined;
-  readonly items: readonly OperatorLinkItem[];
-}
+import type { OperatorTone, OperatorScalar } from "./operator-view-bounds";
+import type {
+  OperatorStatItem,
+  OperatorStatsBlock,
+  OperatorKeyValuesBlock,
+  OperatorNoticeBlock,
+  OperatorWebpageBlock,
+  OperatorTextBlock,
+  OperatorGroupBlock,
+  OperatorFlowBlock,
+  OperatorMeterBlock,
+  OperatorProgressBlock,
+  OperatorSeriesBlock,
+  OperatorTimelineBlock,
+} from "./operator-display-blocks";
+import type {
+  OperatorQuerySelectControl,
+  OperatorQueryDefinition,
+  OperatorQueryBlock,
+  OperatorLinkTarget,
+  OperatorLinkItem,
+  OperatorLinksBlock,
+} from "./operator-link-contract";
+import type { OperatorSpatialBlock } from "./operator-spatial-contract";
 
 export interface OperatorCapabilityDefinition {
   readonly id: string;
@@ -488,6 +48,13 @@ export interface WorkspaceActionFormOption {
 }
 
 export interface WorkspaceActionFormFieldDefinition extends OperatorFieldDefinitionBase<WorkspaceActionFormControl> {
+  /** One line under the field on what it is for. */
+  readonly hint?: string | undefined;
+  /**
+   * Required in the form though the schema leaves it optional, as a lifecycle
+   * step's value must be: its action also takes the record alone.
+   */
+  readonly required?: true | undefined;
   readonly options?: readonly WorkspaceActionFormOption[] | undefined;
   /** Replace this field's label from the selected value of another form field. */
   readonly labelBy?:
@@ -510,7 +77,11 @@ export type WorkspaceActionFormFieldMap<TSchema extends OperatorSchema> =
 export interface WorkspaceActionFormDefinition<
   TSchema extends OperatorSchema = OperatorSchema,
 > {
-  readonly presentation?: "inline" | "disclosure" | undefined;
+  /**
+   * Where the form is: on the page, behind its button, or in place of the
+   * text it edits, which is read there until someone edits it.
+   */
+  readonly presentation?: "inline" | "disclosure" | "in-place" | undefined;
   readonly submitLabel?: string | undefined;
   readonly fields: WorkspaceActionFormFieldMap<TSchema>;
 }
@@ -545,6 +116,11 @@ interface OperatorActionControlBase<
   readonly label?: string | undefined;
   readonly capability?: OperatorCapabilityDefinition | undefined;
   readonly disabled?: boolean | undefined;
+  /**
+   * This control destroys or revokes, where its action may not always do
+   * (one action that suspends or reactivates). Overrides the action's flag.
+   */
+  readonly destructive?: boolean | undefined;
   readonly result?:
     WorkspaceActionResultDefinition<TDefinition["output"]> | undefined;
 }
@@ -612,9 +188,9 @@ export interface OperatorListItem<
   readonly id: string;
   readonly title: string;
   readonly description?: string | undefined;
-  /** @deprecated Use metadata for multiple semantic values. */
-  readonly meta?: string | undefined;
   readonly metadata?: readonly string[] | undefined;
+  /** When the item happened, as an ISO timestamp; a log groups rows by it. */
+  readonly at?: string | undefined;
   readonly tags?: readonly string[] | undefined;
   readonly count?: number | undefined;
   readonly badges?: readonly OperatorBadge[] | undefined;
@@ -625,6 +201,18 @@ export interface OperatorListItem<
   readonly actions?: readonly OperatorActionControl<TAction>[] | undefined;
   /** Trigger copy for a grouped row-action menu. */
   readonly actionsLabel?: string | undefined;
+  /**
+   * How many of the actions show as buttons before the menu holds the rest,
+   * such as a row's one next move beside More.
+   */
+  readonly leadActions?: number | undefined;
+  /**
+   * Where the badges show: beside the moves (the default) or under the copy,
+   * where a toned date reads as the row’s fact.
+   */
+  readonly badgePlacement?: "trailing" | "copy" | undefined;
+  /** A picture the brain serves, by its path (`/…`), that leads the item. */
+  readonly picture?: { readonly src: string; readonly alt: string } | undefined;
 }
 
 export interface OperatorListFilterOption {
@@ -649,7 +237,17 @@ export interface OperatorListBlock<
   readonly empty: string;
   /** Reading hierarchy, independent of the workspace or transport rendering it. */
   readonly presentation?:
-    "standard" | "editorial" | "attention" | "activity" | undefined;
+    | "standard"
+    | "editorial"
+    | "attention"
+    | "activity"
+    | "log"
+    | "ranked"
+    | "chips"
+    | "gallery"
+    | undefined;
+  /** What each count counts, written after it, such as "%". */
+  readonly unit?: string | undefined;
   readonly filter?: OperatorListFilter | undefined;
   readonly items: readonly OperatorListItem<TAction>[];
 }
@@ -730,8 +328,13 @@ export interface OperatorMatrixCell<
   readonly id: string;
   readonly label: string;
   readonly tone?: OperatorTone | undefined;
+  /** How many it holds, when it shows fewer or to say so beside its name. */
+  readonly count?: number | undefined;
   readonly empty: string;
   readonly items: readonly OperatorMatrixItem<TAction>[];
+  /** Where the rest are, under the items shown. Studio only. */
+  readonly more?:
+    { readonly label: string; readonly target: OperatorLinkTarget } | undefined;
 }
 
 export interface OperatorMatrixBlock<
@@ -743,91 +346,39 @@ export interface OperatorMatrixBlock<
   readonly cells: readonly OperatorMatrixCell<TAction>[];
 }
 
-export interface OperatorSpatialLegendItem {
-  readonly label: string;
-  readonly tone?: OperatorTone | undefined;
-}
-
-export interface OperatorSpatialRelationship {
-  readonly sourceId: string;
-  readonly targetId: string;
+/** One event on a day of a month. */
+export interface OperatorMonthItem {
+  readonly id: string;
+  /** The day it is on: `2027-03-15`. */
+  readonly day: string;
+  readonly title: string;
+  /** When on that day, as the view words it, such as `09:30`. */
+  readonly time?: string | undefined;
+  /** What the day is to it, when it is a date and no event: `Due`. */
   readonly label?: string | undefined;
   readonly tone?: OperatorTone | undefined;
+  /** What choosing the event opens. */
+  readonly link?: OperatorLinkTarget | undefined;
+  /** A row elsewhere in the view to mark, for an event with no link. */
+  readonly target?: string | undefined;
 }
 
-export interface OperatorCartesianPoint {
+/**
+ * A month as a calendar: whole weeks from Monday, each event on its day. The
+ * view places events by day, so it decides the time zone.
+ */
+export interface OperatorMonthBlock {
+  readonly type: "month";
   readonly id: string;
   readonly label: string;
-  readonly category: string;
-  readonly x: number;
-  readonly y: number;
-  readonly zoneId?: string | undefined;
-  readonly tone?: OperatorTone | undefined;
-  readonly details?: readonly string[] | undefined;
+  /** The month shown: `2027-03`. */
+  readonly month: string;
+  /** The day to mark as today, where the view's reader is. */
+  readonly today?: string | undefined;
+  /** The day a narrow month lists the events of, until its reader picks one. */
+  readonly chosen?: string | undefined;
+  readonly items: readonly OperatorMonthItem[];
 }
-
-export interface OperatorCartesianZone {
-  readonly id: string;
-  readonly label: string;
-  readonly x: number;
-  readonly y: number;
-  readonly memberIds: readonly string[];
-}
-
-export interface OperatorCartesianSpatialBlock {
-  readonly type: "spatial";
-  readonly layout: "cartesian";
-  readonly id: string;
-  readonly label: string;
-  readonly description: string;
-  readonly points: readonly OperatorCartesianPoint[];
-  readonly zones: readonly OperatorCartesianZone[];
-  readonly relationships?: readonly OperatorSpatialRelationship[] | undefined;
-  readonly legend: readonly OperatorSpatialLegendItem[];
-}
-
-export interface OperatorRadialPoint {
-  readonly id: string;
-  readonly label: string;
-  readonly kind: string;
-  readonly status: string;
-  readonly tags?: readonly string[] | undefined;
-  readonly distance: number;
-  readonly bearing: number;
-  readonly relatedIds?: readonly string[] | undefined;
-  readonly tone?: OperatorTone | undefined;
-  readonly details?: readonly string[] | undefined;
-}
-
-export interface OperatorSpatialCluster {
-  readonly id: string;
-  readonly label: string;
-  readonly memberIds: readonly string[];
-}
-
-export interface OperatorRadialStratum {
-  readonly id: string;
-  readonly label: string;
-  readonly maxDistance: number;
-}
-
-export interface OperatorRadialSpatialBlock {
-  readonly type: "spatial";
-  readonly layout: "radial";
-  readonly id: string;
-  readonly label: string;
-  readonly description: string;
-  readonly centerLabel: string;
-  readonly centerKind: "identity" | "centroid";
-  readonly points: readonly OperatorRadialPoint[];
-  readonly clusters?: readonly OperatorSpatialCluster[] | undefined;
-  readonly relationships?: readonly OperatorSpatialRelationship[] | undefined;
-  readonly strata: readonly OperatorRadialStratum[];
-  readonly legend: readonly OperatorSpatialLegendItem[];
-}
-
-export type OperatorSpatialBlock =
-  OperatorCartesianSpatialBlock | OperatorRadialSpatialBlock;
 
 export type OperatorPanelBlock<
   TAction extends AnyWorkspaceActionDefinition = never,
@@ -835,12 +386,15 @@ export type OperatorPanelBlock<
   | OperatorStatsBlock
   | OperatorKeyValuesBlock
   | OperatorNoticeBlock
+  | OperatorWebpageBlock
   | OperatorTextBlock
   | OperatorGroupBlock
   | OperatorFlowBlock
   | OperatorMeterBlock
   | OperatorProgressBlock
   | OperatorSeriesBlock
+  | OperatorTimelineBlock
+  | OperatorMonthBlock
   | OperatorQueryBlock
   | OperatorLinksBlock
   | OperatorActionBlock<TAction>
@@ -877,8 +431,14 @@ export interface OperatorTabsBlock<
   readonly tabs: readonly OperatorTabPanel<TAction>[];
 }
 
+/** One stored record, by type and id. */
+export interface OperatorRecordRef {
+  readonly entityType: string;
+  readonly id: string;
+}
+
 /**
- * One collection plus the panels of whichever row is open. The open row is
+ * One collection, or a page of them, plus the panels of whichever row is open. The open row is
  * identified by `forId` rather than flagged per item, so the host derives
  * selection from the content it is actually showing.
  */
@@ -894,11 +454,16 @@ export interface OperatorDetailBlock<
   readonly master:
     | OperatorListBlock<TAction>
     | StudioOperatorTableBlock<TAction>
-    | OperatorMatrixBlock<TAction>;
+    | OperatorMatrixBlock<TAction>
+    /** Sections beside standing facts, which make way for the open row. */
+    | OperatorColumnsBlock<TAction>;
   readonly open?:
     | {
         readonly forId: string;
         readonly title: string;
+        /** The record this item is, so the host can offer record actions
+         * such as Share. A reference only: the host checks its own access. */
+        readonly record?: OperatorRecordRef | undefined;
         readonly blocks: readonly OperatorRegionBlock<TAction>[];
       }
     | undefined;
@@ -915,6 +480,8 @@ export interface OperatorCardBlock<
   readonly presentation?: "section" | "disclosure" | "feature" | undefined;
   /** Separate disclosure trigger; keeps the card heading visible when closed. */
   readonly disclosureLabel?: string | undefined;
+  /** Figures a closed disclosure shows beside its label. */
+  readonly summary?: readonly OperatorStatItem[] | undefined;
   readonly tone?: OperatorTone | undefined;
   readonly blocks: readonly OperatorPanelBlock<TAction>[];
 }
@@ -962,6 +529,13 @@ export interface OperatorView<
   readonly status?: OperatorViewStatus | undefined;
   /** The one host-positioned action; in-flow actions remain in blocks. */
   readonly primaryAction?: OperatorActionControl<TAction> | undefined;
+  /** One choice shown as a switch in the head, such as a period. */
+  readonly headQuery?: OperatorQuerySelectControl | undefined;
+  /**
+   * How the page shows what it holds, such as Board or List: the first
+   * switch in the head.
+   */
+  readonly viewQuery?: OperatorQuerySelectControl | undefined;
   readonly blocks: readonly OperatorViewBlock<TAction>[];
 }
 
@@ -972,118 +546,3 @@ export type StudioWorkspaceView<
 export type StudioWorkspaceViewBlock<
   TAction extends AnyWorkspaceActionDefinition = never,
 > = OperatorViewBlock<TAction>;
-
-export type DashboardOperatorLaunchIntent = Exclude<
-  OperatorLaunchIntent,
-  {
-    readonly target:
-      "inbox-open-entity" | "inbox-capture-note" | "inbox-discuss-in-chat";
-  }
->;
-
-export type DashboardOperatorLinkTarget =
-  | Exclude<
-      OperatorLinkTarget,
-      OperatorLaunchLinkTarget | OperatorDetailLinkTarget
-    >
-  | { readonly launch: DashboardOperatorLaunchIntent };
-
-export interface DashboardOperatorLinkItem {
-  readonly label: string;
-  readonly target: DashboardOperatorLinkTarget;
-}
-
-export interface DashboardOperatorLinksBlock extends Omit<
-  OperatorLinksBlock,
-  "items"
-> {
-  readonly items: readonly DashboardOperatorLinkItem[];
-}
-
-export interface DashboardOperatorListItem extends Omit<
-  OperatorListItem<never>,
-  "actions" | "actionsLabel" | "link" | "links"
-> {
-  readonly link?: DashboardOperatorLinkTarget | undefined;
-  readonly links?: readonly DashboardOperatorLinkItem[] | undefined;
-}
-
-export interface DashboardOperatorListBlock extends Omit<
-  OperatorListBlock<never>,
-  "items"
-> {
-  readonly items: readonly DashboardOperatorListItem[];
-}
-
-export interface DashboardOperatorTableRow extends Omit<
-  OperatorTableRow<never>,
-  "actions" | "link"
-> {
-  readonly link?: DashboardOperatorLinkTarget | undefined;
-}
-
-export interface DashboardOperatorTableBlock extends Omit<
-  OperatorTableBlock<never>,
-  "rows"
-> {
-  readonly rows: readonly DashboardOperatorTableRow[];
-}
-
-export interface DashboardOperatorMatrixCell extends Omit<
-  OperatorMatrixCell<never>,
-  "items"
-> {
-  readonly items: readonly DashboardOperatorListItem[];
-}
-
-export interface DashboardOperatorMatrixBlock extends Omit<
-  OperatorMatrixBlock<never>,
-  "cells"
-> {
-  readonly cells: readonly DashboardOperatorMatrixCell[];
-}
-
-export type DashboardOperatorPanelBlock =
-  | OperatorStatsBlock
-  | OperatorKeyValuesBlock
-  | OperatorNoticeBlock
-  | OperatorGroupBlock
-  | OperatorFlowBlock
-  | OperatorMeterBlock
-  | OperatorProgressBlock
-  | OperatorSeriesBlock
-  | DashboardOperatorLinksBlock
-  | DashboardOperatorListBlock
-  | DashboardOperatorTableBlock
-  | DashboardOperatorMatrixBlock
-  | OperatorSpatialBlock;
-
-export interface DashboardOperatorTabsBlock {
-  readonly type: "tabs";
-  readonly id: string;
-  readonly label: string;
-  readonly defaultTab: string;
-  readonly tabs: readonly {
-    readonly id: string;
-    readonly label: string;
-    readonly count?: number | undefined;
-    readonly blocks: readonly DashboardOperatorPanelBlock[];
-  }[];
-}
-
-export type DashboardOperatorViewBlock =
-  DashboardOperatorPanelBlock | DashboardOperatorTabsBlock;
-
-export interface DashboardOperatorView {
-  readonly title?: string | undefined;
-  readonly blocks: readonly DashboardOperatorViewBlock[];
-}
-
-export interface DashboardDigest {
-  readonly items: readonly {
-    readonly label: string;
-    readonly value: string;
-    readonly tone?: "good" | "warn" | undefined;
-  }[];
-  readonly attention?: number | undefined;
-}

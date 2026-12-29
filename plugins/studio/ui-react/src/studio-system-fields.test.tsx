@@ -71,7 +71,7 @@ test("retains populated and required read-only fields", () => {
   );
   expect(html).toContain("Access");
   expect(html).toContain("Visibility");
-  expect(html).toContain("shared");
+  expect(html).toContain("Shared");
   expect(html).toContain("Title");
   expect(html).toContain("Not set");
 });
@@ -97,3 +97,44 @@ test("retains absent optional fields in the editable form", () => {
   expect(html).toContain("Summary");
   expect(html).toContain("<textarea");
 });
+
+test("a select's hint is on the page it points to", () => {
+  const html = renderToStaticMarkup(
+    <StudioSystemFields
+      fields={[{ ...visibility, description: "Who can read this entry." }]}
+      draft={{ visibility: "shared" }}
+      title="Access"
+      readOnly={false}
+      onChange={() => {}}
+    />,
+  );
+  const described = /aria-describedby="([^"]+)"/.exec(html)?.[1];
+  expect(described).toBeDefined();
+  for (const id of (described ?? "").split(" ")) {
+    expect(html).toContain(`id="${id}"`);
+  }
+  expect(html).toContain("Who can read this entry.");
+});
+
+test.each([false, true])(
+  "names a group's own level for the group (readOnly=%p)",
+  (readOnly) => {
+    const html = renderToStaticMarkup(
+      <StudioSystemFields
+        fields={[
+          {
+            ...visibility,
+            options: ["restricted", "shared"],
+            optionLabels: { restricted: "Only Board" },
+          },
+        ]}
+        draft={{ visibility: "restricted" }}
+        title="Access"
+        readOnly={readOnly}
+        onChange={() => {}}
+      />,
+    );
+    expect(html).toContain("Only Board");
+    expect(html).not.toContain("Restricted");
+  },
+);

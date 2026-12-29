@@ -1,7 +1,7 @@
 import {
   defineAnalyticsReport,
   type AnalyticsReportDefinition,
-} from "@brains/plugins";
+} from "@brains/sdk/internal/service-runtime";
 import { z } from "@brains/utils/zod";
 import { addDays, datesBetween, isoWeekOf } from "../lib/iso-week";
 import {
@@ -20,7 +20,7 @@ import {
  */
 const OWNER_PATH_PREFIXES = [
   "/studio",
-  // Studio's path before it was renamed; old links and bookmarks still use it.
+  // Studio's path before it was renamed: old owner bookmarks still request it.
   "/cms",
   "/login",
   "/logout",
@@ -86,7 +86,7 @@ export function createTrafficReports(deps: TrafficReportsDeps): TrafficReports {
   const overview = defineAnalyticsReport({
     type: "traffic-overview",
     description:
-      "Site traffic over a period from the brain's daily snapshots: pageviews and visits against the period before, top pages (the owner's own pages counted apart), referrers and countries.",
+      "Site traffic from daily snapshots. For consecutive equal periods, request only the later period: pageviews and visits include the preceding period automatically. For last week use the last completed Monday–Sunday, not through today. Also returns top pages (owner's pages separate), referrers and countries.",
     params: overviewParams,
     // Traffic is operational data, kept in restricted snapshots.
     minVisibility: "admin",

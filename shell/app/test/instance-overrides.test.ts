@@ -17,10 +17,13 @@ import {
 } from "../src/instance-overrides";
 import {
   PluginConfigValidationError,
+  createTemplate,
+  withSiteRuntime,
   type Plugin,
   type IShell,
   type PluginCapabilities,
 } from "@brains/plugins";
+import { createPluginHarness } from "@brains/plugins/test";
 import {
   EntityActionPermissionError,
   PermissionService,
@@ -57,26 +60,11 @@ function createMockFactory(id: string): [PluginFactory, PluginConfig[]] {
   return [factory, configs];
 }
 
-class MockWebserver implements Plugin {
-  public readonly id = "webserver";
+class MockInterface implements Plugin {
+  public readonly id = "sample-interface";
   public readonly version = "1.0.0";
-  public readonly description = "Mock webserver";
-  public readonly packageName = "@brains/webserver";
-  public readonly type = "interface" as const;
-  public config: PluginConfig;
-  constructor(config: PluginConfig) {
-    this.config = config;
-  }
-  async register(_shell: IShell): Promise<PluginCapabilities> {
-    return { tools: [], resources: [] };
-  }
-}
-
-class MockMcp implements Plugin {
-  public readonly id = "mcp";
-  public readonly version = "1.0.0";
-  public readonly description = "Mock MCP";
-  public readonly packageName = "@brains/mcp";
+  public readonly description = "Mock interface";
+  public readonly packageName = "@brains/sample-interface";
   public readonly type = "interface" as const;
   public config: PluginConfig;
   constructor(config: PluginConfig) {
@@ -147,6 +135,48 @@ describe("parseInstanceOverrides", () => {
     expect(result.reasoningEffort).toBe("low");
   });
 
+  test("should parse the embedding model", () => {
+    const result = parseInstanceOverrides(
+      'brain: "brain"\nembeddingModel: openai:text-embedding-3-large',
+    );
+    expect(result.embeddingModel).toBe("openai:text-embedding-3-large");
+  });
+
+  test("should parse the answer model", () => {
+    const result = parseInstanceOverrides(
+      'brain: "brain"\nanswerModel: local:qwen3:30b-a3b-instruct',
+    );
+    expect(result.answerModel).toBe("local:qwen3:30b-a3b-instruct");
+  });
+
+  test("should parse the vision model", () => {
+    const result = parseInstanceOverrides(
+      'brain: "brain"\nvisionModel: local:qwen3-vl:8b',
+    );
+    expect(result.visionModel).toBe("local:qwen3-vl:8b");
+  });
+
+  test("should parse the image model", () => {
+    const result = parseInstanceOverrides(
+      'brain: "brain"\nimageModel: local:z-image-turbo',
+    );
+    expect(result.imageModel).toBe("local:z-image-turbo");
+  });
+
+  test("should parse the model runtime URL", () => {
+    const result = parseInstanceOverrides(
+      'brain: "brain"\nmodelRuntime:\n  url: http://models:11434',
+    );
+    expect(result.modelRuntime?.url).toBe("http://models:11434");
+    expect(result.modelRuntime?.prepareAnchorChat).toBeUndefined();
+    const yaml =
+      'brain: "brain"\nmodelRuntime:\n  url: http://127.0.0.1:8080\n  prepareAnchorChat: ';
+    expect(
+      parseInstanceOverrides(yaml + "true").modelRuntime?.prepareAnchorChat,
+    ).toBe(true);
+    expect(() => parseInstanceOverrides(yaml + '"false"')).toThrow();
+  });
+
   test("should parse port as number", () => {
     const result = parseInstanceOverrides('brain: "brain"\nport: 9090');
     expect(result.port).toBe(9090);
@@ -175,19 +205,19 @@ describe("parseInstanceOverrides", () => {
 
   test("should parse plugins section with flat config", () => {
     const result = parseInstanceOverrides(
-      'brain: "brain"\nplugins:\n  webserver:\n    productionPort: 9090',
+      'brain: "brain"\nplugins:\n  mcp:\n    port: 9090',
     );
     expect(result.plugins).toEqual({
-      webserver: { productionPort: 9090 },
+      mcp: { port: 9090 },
     });
   });
 
   test("should parse plugins section with multiple plugins", () => {
     const result = parseInstanceOverrides(
-      'brain: "brain"\nplugins:\n  webserver:\n    productionPort: 9090\n  git-sync:\n    autoSync: false',
+      'brain: "brain"\nplugins:\n  mcp:\n    port: 9090\n  git-sync:\n    autoSync: false',
     );
     expect(result.plugins).toEqual({
-      webserver: { productionPort: 9090 },
+      mcp: { port: 9090 },
       "git-sync": { autoSync: false },
     });
   });
@@ -401,6 +431,40 @@ permissions:
     );
   });
 
+  test("should parse group actions in permissions", () => {
+    const result = parseInstanceOverrides(`brain: "brain"
+permissions:
+  groupActions:
+    Team:
+      note: [create, update]
+    Board:
+      "*": [create, update]
+`);
+    expect(result.permissions?.groupActions).toEqual({
+      Team: { note: ["create", "update"] },
+      Board: { "*": ["create", "update"] },
+    });
+  });
+
+  test.each([
+    ["an unknown action", "[approve]"],
+    ["a value that is not a list", "update"],
+    ["publish without update", "[publish]"],
+  ])("should reject group actions with %s", (_case, actions) => {
+    const yaml = `brain: "brain"
+permissions:
+  groupActions:
+    Team:
+      note: ${actions}
+`;
+    expect(() => parseInstanceOverrides(yaml)).toThrow(
+      InstanceOverridesParseError,
+    );
+    expect(() => parseInstanceOverrides(yaml)).toThrow(
+      "permissions.groupActions.Team.note",
+    );
+  });
+
   test("should parse shared conversation spaces", () => {
     const yaml = `brain: relay
 spaces:
@@ -483,14 +547,14 @@ plugins:
     // disappear, leaving only the real entries.
     const yaml = `brain: "brain"
 plugins:
-  webserver:
+  sample:
     extraHosts:
       - first.example.com
       -
       - second.example.com
 `;
     const result = parseInstanceOverrides(yaml);
-    expect(result.plugins?.["webserver"]?.["extraHosts"]).toEqual([
+    expect(result.plugins?.["sample"]?.["extraHosts"]).toEqual([
       "first.example.com",
       "second.example.com",
     ]);
@@ -685,6 +749,38 @@ describe("resolve with instance overrides", () => {
     expect(config.shellConfig?.embedding?.enabled).toBe(false);
   });
 
+  test("sets the job queue's shared slots and each type's own", () => {
+    const def = defineBrain({
+      name: "test",
+      version: "1.0.0",
+      capabilities: [],
+      interfaces: [],
+    });
+
+    const config = resolve(
+      def,
+      {},
+      {
+        jobQueue: {
+          workerConcurrency: 6,
+          slots: { "paperstage:draw-piece": 12 },
+        },
+      },
+    );
+    expect(config.shellConfig?.jobQueue).toEqual({
+      workerConcurrency: 6,
+      slots: { "paperstage:draw-piece": 12 },
+    });
+  });
+
+  test("refuses a job type with no slots", () => {
+    expect(() =>
+      parseInstanceOverrides(
+        "jobQueue:\n  slots:\n    paperstage:draw-piece: 0\n",
+      ),
+    ).toThrow(/slots/);
+  });
+
   test("should override domain in deployment", () => {
     const def = defineBrain({
       name: "test",
@@ -827,8 +923,8 @@ describe("resolve with instance overrides", () => {
       capabilities: [],
       interfaces: [
         [
-          "webserver",
-          MockWebserver,
+          "sample-interface",
+          (config: PluginConfig): Plugin => new MockInterface(config),
           (): PluginConfig => ({ productionPort: 8080 }),
         ],
       ],
@@ -838,13 +934,13 @@ describe("resolve with instance overrides", () => {
       def,
       {},
       {
-        plugins: { webserver: { productionPort: 9090 } },
+        plugins: { "sample-interface": { productionPort: 9090 } },
       },
     );
 
-    const webserver = config.plugins?.find((p) => p.id === "webserver");
-    expect(webserver).toBeDefined();
-    expect(getConfig(webserver)).toMatchObject({ productionPort: 9090 });
+    const sample = config.plugins?.find((p) => p.id === "sample-interface");
+    expect(sample).toBeDefined();
+    expect(getConfig(sample)).toMatchObject({ productionPort: 9090 });
   });
 
   test("should apply targeted override after construction", () => {
@@ -854,20 +950,26 @@ describe("resolve with instance overrides", () => {
       name: "test",
       version: "1.0.0",
       capabilities: [],
-      interfaces: [["webserver", MockWebserver, (): PluginConfig => ({})]],
+      interfaces: [
+        [
+          "sample-interface",
+          (config: PluginConfig): Plugin => new MockInterface(config),
+          (): PluginConfig => ({}),
+        ],
+      ],
     });
 
     const config = resolve(
       def,
       {},
       {
-        plugins: { webserver: { productionPort: 9090 } },
+        plugins: { "sample-interface": { productionPort: 9090 } },
       },
     );
 
-    const webserver = config.plugins?.find((p) => p.id === "webserver");
-    expect(webserver).toBeDefined();
-    expect(getConfig(webserver)).toMatchObject({ productionPort: 9090 });
+    const sample = config.plugins?.find((p) => p.id === "sample-interface");
+    expect(sample).toBeDefined();
+    expect(getConfig(sample)).toMatchObject({ productionPort: 9090 });
   });
 
   test("should not bleed overrides between plugins", () => {
@@ -1290,13 +1392,13 @@ permissions:
     const configs: unknown[] = [];
     const factory: PluginFactory = (config) => {
       configs.push(config);
-      return createMockPlugin("webserver", config);
+      return createMockPlugin("sample", config);
     };
 
     const def = defineBrain({
       name: "test",
       version: "1.0.0",
-      capabilities: [["webserver", factory, {}]],
+      capabilities: [["sample", factory, {}]],
       interfaces: [],
     });
 
@@ -1305,13 +1407,13 @@ permissions:
       {},
       {
         plugins: {
-          webserver: { port: 9090, title: "My Site" },
+          sample: { port: 9090, title: "My Site" },
         },
       },
     );
 
-    const webserver = config.plugins?.find((p) => p.id === "webserver");
-    expect(getConfig(webserver)).toMatchObject({
+    const sample = config.plugins?.find((p) => p.id === "sample");
+    expect(getConfig(sample)).toMatchObject({
       port: 9090,
       title: "My Site",
     });
@@ -1320,21 +1422,52 @@ permissions:
 
 // --- site package resolution ---
 
+/** The config each site's carried runtime was registered with, by its id. */
+const siteRuntimeConfigs = new Map<string, Record<string, unknown>>();
+
+/** A site carrying a runtime that registers one template and keeps its config. */
 function createMockSitePackage(
-  pluginId: string,
+  siteId: string,
   overrides?: Partial<SitePackage>,
 ): SitePackage {
-  return {
-    layouts: { default: () => null },
-    routes: [{ id: "home", path: "/", title: "Home" }],
-    plugin: (config) => createMockPlugin(pluginId, config ?? {}),
-    entityDisplay: { post: { label: "Post" } },
-    ...overrides,
-  };
+  return withSiteRuntime(
+    {
+      layouts: { default: () => null },
+      routes: [{ id: "home", path: "/", title: "Home" }],
+      entityDisplay: { post: { label: "Post" } },
+      ...overrides,
+    },
+    {
+      id: siteId,
+      config: z.looseObject({}),
+      templates: ({ config }) => {
+        siteRuntimeConfigs.set(siteId, config);
+        return {
+          marker: createTemplate({
+            name: "marker",
+            description: siteId,
+            schema: z.object({}),
+            requiredPermission: "public",
+          }),
+        };
+      },
+    },
+  );
+}
+
+/** Register the resolved site package plugin; the templates its runtime registered. */
+async function registeredSiteTemplates(
+  plugins: Plugin[] | undefined,
+): Promise<string[]> {
+  const sitePackage = plugins?.find((plugin) => plugin.id === "site-package");
+  if (!sitePackage) throw new Error("No site package plugin was resolved");
+  const harness = createPluginHarness();
+  await harness.installPlugin(sitePackage);
+  return [...harness.getTemplates().keys()];
 }
 
 describe("resolve with site package", () => {
-  test("should use theme from brain definition as default", () => {
+  test("should use theme from brain definition as default", async () => {
     const [siteBuilderFactory] = createMockFactory("site-builder");
     const [dashboardFactory] = createMockFactory("dashboard");
     const site = createMockSitePackage("personal-site");
@@ -1352,15 +1485,16 @@ describe("resolve with site package", () => {
     });
 
     const config = resolve(def, {});
-    const pluginIds = config.plugins?.map((p) => p.id) ?? [];
     const expectedThemeCSS = withThemeBase("body { color: pink; }");
 
-    expect(pluginIds).toContain("personal-site");
+    expect(await registeredSiteTemplates(config.plugins)).toContain(
+      "personal-site:marker",
+    );
     expect(config.shellConfig?.themeCSS).toBe(expectedThemeCSS);
     const siteBuilder = config.plugins?.find((p) => p.id === "site-builder");
     expect(getConfig(siteBuilder)["themeCSS"]).toBe(expectedThemeCSS);
     const dashboard = config.plugins?.find((p) => p.id === "dashboard");
-    expect(getConfig(dashboard)["themeCSS"]).toBe(expectedThemeCSS);
+    expect(getConfig(dashboard)["themeCSS"]).toBeUndefined();
   });
 
   test("does not inject theme into the retired dashboard-root capability", () => {
@@ -1392,6 +1526,9 @@ describe("resolve with site package", () => {
         { id: "home", path: "/", title: "Home" },
         { id: "about", path: "/about", title: "About" },
       ],
+      guestLinkReplacements: {
+        "https://example.org/old": "https://example.org/about",
+      },
       entityDisplay: { post: { label: "Essay" } },
     });
 
@@ -1408,6 +1545,9 @@ describe("resolve with site package", () => {
     const sbConfig = getConfig(siteBuilder);
 
     expect(sbConfig["routes"]).toHaveLength(2);
+    expect(config.shellConfig?.guestLinkReplacements).toEqual({
+      "https://example.org/old": "https://example.org/about",
+    });
     // The shell holds the one entity display every reader takes.
     expect(sbConfig["entityDisplay"]).toBeUndefined();
     expect(config.shellConfig?.entityDisplay).toEqual({
@@ -1415,7 +1555,7 @@ describe("resolve with site package", () => {
     });
   });
 
-  test("should merge a structurally complete plugin-less conventional site override with the brain site", () => {
+  test("should merge a structurally complete plugin-less conventional site override with the brain site", async () => {
     const [siteBuilderFactory] = createMockFactory("site-builder");
     const site = createMockSitePackage("professional-site", {
       layouts: { default: "base-layout", article: "article-layout" },
@@ -1454,11 +1594,12 @@ describe("resolve with site package", () => {
       },
     );
 
-    const sitePlugin = config.plugins?.find(
-      (p) => p.id === "professional-site",
+    expect(await registeredSiteTemplates(config.plugins)).toContain(
+      "professional-site:marker",
     );
-    expect(sitePlugin).toBeDefined();
-    expect(getConfig(sitePlugin)["themeProfile"]).toBe("product");
+    expect(siteRuntimeConfigs.get("professional-site")?.["themeProfile"]).toBe(
+      "product",
+    );
 
     const siteBuilder = config.plugins?.find((p) => p.id === "site-builder");
     const siteBuilderConfig = getConfig(siteBuilder);
@@ -1474,134 +1615,6 @@ describe("resolve with site package", () => {
       post: { label: "Essay" },
       note: { label: "Note" },
     });
-  });
-
-  test("derives MCP transport from webserver presence and preserves overrides", () => {
-    const def = defineBrain({
-      name: "test",
-      version: "1.0.0",
-      bundles: [
-        { id: "core", members: ["mcp"] },
-        { id: "web", members: ["webserver"] },
-      ],
-      capabilities: [],
-      interfaces: [
-        ["mcp", MockMcp, (): PluginConfig => ({ mode: "basic" })],
-        ["webserver", MockWebserver, (): PluginConfig => ({})],
-      ],
-    });
-
-    const headless = resolve(def, {}, { bundles: ["core"] });
-    expect(getConfig(headless.plugins?.find((p) => p.id === "mcp"))).toEqual({
-      mode: "basic",
-      transport: "stdio",
-    });
-
-    const withWeb = resolve(def, {}, { bundles: ["core", "web"] });
-    expect(getConfig(withWeb.plugins?.find((p) => p.id === "mcp"))).toEqual({
-      mode: "basic",
-      transport: "http",
-    });
-
-    const explicit = resolve(
-      def,
-      {},
-      {
-        bundles: ["core", "web"],
-        plugins: { mcp: { transport: "stdio" } },
-      },
-    );
-    expect(getConfig(explicit.plugins?.find((p) => p.id === "mcp"))).toEqual({
-      mode: "basic",
-      transport: "stdio",
-    });
-  });
-
-  test("should disable webserver preview when site-builder is not active", () => {
-    const def = defineBrain({
-      name: "test",
-      version: "1.0.0",
-      bundles: [
-        { id: "core", members: ["webserver"] },
-        { id: "site", members: ["site-builder", "webserver"] },
-      ],
-      capabilities: [
-        ["site-builder", createMockFactory("site-builder")[0], {}],
-      ],
-      interfaces: [["webserver", MockWebserver, (): PluginConfig => ({})]],
-    });
-
-    const config = resolve(def, {}, { bundles: ["core"] });
-    const webserver = config.plugins?.find((p) => p.id === "webserver");
-
-    expect(getConfig(webserver)["enablePreview"]).toBe(false);
-  });
-
-  test("should keep webserver preview when site-builder is active", () => {
-    const def = defineBrain({
-      name: "test",
-      version: "1.0.0",
-      bundles: [
-        { id: "core", members: ["webserver"] },
-        { id: "site", members: ["site-builder", "webserver"] },
-      ],
-      capabilities: [
-        ["site-builder", createMockFactory("site-builder")[0], {}],
-      ],
-      interfaces: [["webserver", MockWebserver, (): PluginConfig => ({})]],
-    });
-
-    const config = resolve(def, {}, { bundles: ["site"] });
-    const webserver = config.plugins?.find((p) => p.id === "webserver");
-
-    expect(getConfig(webserver)["enablePreview"]).toBe(true);
-  });
-
-  test("should disable webserver preview when webserver is enabled without site-builder", () => {
-    const def = defineBrain({
-      name: "test",
-      version: "1.0.0",
-      capabilities: [],
-      interfaces: [["webserver", MockWebserver, (): PluginConfig => ({})]],
-    });
-
-    const config = resolve(def, {});
-    const webserver = config.plugins?.find((p) => p.id === "webserver");
-
-    expect(getConfig(webserver)["enablePreview"]).toBe(false);
-  });
-
-  test("should serve production on the port brain.yaml sets", () => {
-    const def = defineBrain({
-      name: "test",
-      version: "1.0.0",
-      capabilities: [],
-      interfaces: [["webserver", MockWebserver, (): PluginConfig => ({})]],
-    });
-
-    const config = resolve(def, {}, { port: 8090 });
-    const webserver = config.plugins?.find((p) => p.id === "webserver");
-
-    expect(getConfig(webserver)["productionPort"]).toBe(8090);
-    expect(config.deployment.ports.production).toBe(8090);
-  });
-
-  test("should let an explicit webserver productionPort win over port", () => {
-    const def = defineBrain({
-      name: "test",
-      version: "1.0.0",
-      capabilities: [],
-      interfaces: [["webserver", MockWebserver, (): PluginConfig => ({})]],
-    });
-
-    const config = resolve(
-      def,
-      {},
-      { port: 8090, plugins: { webserver: { productionPort: 9000 } } },
-    );
-    const webserver = config.plugins?.find((p) => p.id === "webserver");
-
-    expect(getConfig(webserver)["productionPort"]).toBe(9000);
   });
 
   test("should keep entityDisplay in shell config instead of injecting it into studio", () => {
@@ -1692,6 +1705,27 @@ describe("resolve with site package", () => {
     ]);
   });
 
+  test("should inject the site package's languages into site-builder", () => {
+    const [siteBuilderFactory] = createMockFactory("site-builder");
+    const site = createMockSitePackage("bilingual-site", {
+      languages: ["en", "zh-TW"],
+    });
+    const def = defineBrain({
+      name: "test",
+      version: "1.0.0",
+      site,
+      capabilities: [["site-builder", siteBuilderFactory, {}]],
+      interfaces: [],
+    });
+
+    const config = resolve(def, {});
+    const siteBuilder = config.plugins?.find(
+      (plugin) => plugin.id === "site-builder",
+    );
+
+    expect(getConfig(siteBuilder)["languages"]).toEqual(["en", "zh-TW"]);
+  });
+
   test("should inject staticAssets from site package into site-builder", () => {
     // Site packages can ship static files (canvas scripts, fonts, etc.)
     // via a `staticAssets` map of output-path → file-contents-string.
@@ -1774,7 +1808,7 @@ describe("resolve with site package", () => {
     expect(layouts["minimal"]).toBe(mockMinimal);
   });
 
-  test("should override brain definition site with brain.yaml site without changing theme", () => {
+  test("should override brain definition site with brain.yaml site without changing theme", async () => {
     const [siteBuilderFactory] = createMockFactory("site-builder");
     const defaultSite = createMockSitePackage("professional-site");
     const overrideSite = createMockSitePackage("personal-site");
@@ -1795,10 +1829,10 @@ describe("resolve with site package", () => {
       {},
       { site: { package: "@brains/site-override" } },
     );
-    const pluginIds = config.plugins?.map((p) => p.id) ?? [];
+    const templates = await registeredSiteTemplates(config.plugins);
 
-    expect(pluginIds).toContain("personal-site");
-    expect(pluginIds).not.toContain("professional-site");
+    expect(templates).toContain("personal-site:marker");
+    expect(templates).not.toContain("professional-site:marker");
 
     const siteBuilder = config.plugins?.find((p) => p.id === "site-builder");
     expect(getConfig(siteBuilder)["themeCSS"]).toBe(
@@ -1993,19 +2027,12 @@ site:
     });
   });
 
-  test("should pass entityDisplay to site plugin", () => {
+  test("should pass entityDisplay to the site's runtime", async () => {
     const [siteBuilderFactory] = createMockFactory("site-builder");
-    const pluginConfigs: PluginConfig[] = [];
-    const site: SitePackage = {
-      layouts: { default: () => null },
+    const site = createMockSitePackage("article-site", {
       routes: [],
-      plugin: (config) => {
-        const cfg = config ?? {};
-        pluginConfigs.push(cfg);
-        return createMockPlugin("personal-site", cfg);
-      },
       entityDisplay: { post: { label: "Article" } },
-    };
+    });
 
     const def = defineBrain({
       name: "test",
@@ -2015,28 +2042,18 @@ site:
       interfaces: [],
     });
 
-    const config = resolve(def, {});
+    await registeredSiteTemplates(resolve(def, {}).plugins);
 
-    expect(pluginConfigs).toHaveLength(1);
-    const sitePlugin = config.plugins?.find((p) => p.id === "personal-site");
-    expect(sitePlugin).toBeDefined();
-    expect(getConfig(sitePlugin)["entityDisplay"]).toEqual({
+    expect(siteRuntimeConfigs.get("article-site")?.["entityDisplay"]).toEqual({
       post: { label: "Article" },
     });
   });
 
-  test("should spread site variant into the site plugin config but keep theme separate", () => {
+  test("should spread site variant into the site's runtime config but keep theme separate", async () => {
     // Site selection and theme selection stay colocated in brain.yaml,
-    // but theme resolution is a resolver concern, not a site-plugin concern.
+    // but theme resolution is a resolver concern, not the site's.
     const [siteBuilderFactory] = createMockFactory("site-builder");
-    const pluginConfigs: PluginConfig[] = [];
-    const site = createMockSitePackage("rizom-site", {
-      plugin: (config) => {
-        const cfg = config ?? {};
-        pluginConfigs.push(cfg);
-        return createMockPlugin("rizom-site", cfg);
-      },
-    });
+    const site = createMockSitePackage("variant-site");
 
     const def = defineBrain({
       name: "test",
@@ -2046,45 +2063,31 @@ site:
       interfaces: [],
     });
 
-    const config = resolve(
-      def,
-      {},
-      {
-        site: {
-          variant: "editorial",
-          theme: "@brains/theme-foundation",
+    await registeredSiteTemplates(
+      resolve(
+        def,
+        {},
+        {
+          site: {
+            variant: "editorial",
+            theme: "@brains/theme-foundation",
+          },
         },
-      },
+      ).plugins,
     );
 
-    expect(pluginConfigs).toHaveLength(1);
-    const sitePlugin = config.plugins?.find((p) => p.id === "rizom-site");
-    expect(sitePlugin).toBeDefined();
-    const cfg = getConfig(sitePlugin);
-    expect(cfg["variant"]).toBe("editorial");
-    expect(cfg["theme"]).toBeUndefined();
-    expect(cfg["package"]).toBeUndefined();
+    const cfg = siteRuntimeConfigs.get("variant-site");
+    expect(cfg?.["variant"]).toBe("editorial");
+    expect(cfg?.["theme"]).toBeUndefined();
+    expect(cfg?.["package"]).toBeUndefined();
   });
 
-  test("should not spread package field into site plugin config", () => {
+  test("should not spread package field into the site's runtime config", async () => {
     // package is consumed at package-resolution time and stripped before
-    // being forwarded to the plugin factory.
+    // the site's runtime is configured.
     const [siteBuilderFactory] = createMockFactory("site-builder");
-    const pluginConfigs: PluginConfig[] = [];
-    const defaultSite = createMockSitePackage("default-site", {
-      plugin: (config) => {
-        const cfg = config ?? {};
-        pluginConfigs.push(cfg);
-        return createMockPlugin("default-site", cfg);
-      },
-    });
-    const overrideSite = createMockSitePackage("override-site", {
-      plugin: (config) => {
-        const cfg = config ?? {};
-        pluginConfigs.push(cfg);
-        return createMockPlugin("override-site", cfg);
-      },
-    });
+    const defaultSite = createMockSitePackage("default-site");
+    const overrideSite = createMockSitePackage("leakcheck-site");
     registerPackage("@brains/site-leakcheck", overrideSite);
 
     const def = defineBrain({
@@ -2095,15 +2098,16 @@ site:
       interfaces: [],
     });
 
-    resolve(
-      def,
-      {},
-      { site: { package: "@brains/site-leakcheck", variant: "x" } },
+    await registeredSiteTemplates(
+      resolve(
+        def,
+        {},
+        { site: { package: "@brains/site-leakcheck", variant: "x" } },
+      ).plugins,
     );
 
-    // The override-site plugin was called with { variant: "x" } — no `package`
-    const overrideConfig = pluginConfigs.find((c) => c["variant"] === "x");
-    expect(overrideConfig).toBeDefined();
+    const overrideConfig = siteRuntimeConfigs.get("leakcheck-site");
+    expect(overrideConfig?.["variant"]).toBe("x");
     expect(overrideConfig?.["package"]).toBeUndefined();
   });
 });

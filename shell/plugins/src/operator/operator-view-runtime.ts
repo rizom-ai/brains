@@ -39,6 +39,10 @@ export type {
   RuntimeOperatorProgressBlock,
   RuntimeOperatorSeriesPoint,
   RuntimeOperatorSeriesBlock,
+  RuntimeOperatorTimelineBlock,
+  RuntimeOperatorTimelineItem,
+  RuntimeOperatorMonthBlock,
+  RuntimeOperatorMonthItem,
   RuntimeOperatorQueryOption,
   RuntimeOperatorQueryDefinition,
   RuntimeOperatorQueryBlock,
@@ -90,6 +94,7 @@ export type {
   RuntimeStudioOperatorColumnsBlock,
   RuntimeStudioOperatorBlock,
   RuntimeStudioOperatorViewStatus,
+  RuntimeStudioOperatorViewFact,
   RuntimeStudioOperatorView,
   RuntimeStudioWorkspaceData,
   RuntimeDashboardDigest,
@@ -155,9 +160,12 @@ export function safeParseRuntimeStudioOperatorView(
         ? { description: parsed.data.description }
         : {}),
       ...(parsed.data.status ? { status: parsed.data.status } : {}),
+      ...(parsed.data.facts ? { facts: parsed.data.facts } : {}),
       ...(primaryAction.controls[0]
         ? { primaryAction: primaryAction.controls[0] }
         : {}),
+      ...(parsed.data.headQuery ? { headQuery: parsed.data.headQuery } : {}),
+      ...(parsed.data.viewQuery ? { viewQuery: parsed.data.viewQuery } : {}),
       blocks: Object.freeze(blocks),
     }),
   };

@@ -2,6 +2,12 @@
   "$schema": "https://turbo.build/schema.json",
   "extends": ["//"],
   "tasks": {
+    "build": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/docs/public-release/AUTHORING_API_0.2.md"
+      ]
+    },
     "test": {
       "dependsOn": ["^build", "build"],
       "inputs": [

@@ -1,6 +1,9 @@
 import { getErrorMessage } from "@brains/utils/error";
-import type { BaseEntity, ContentVisibility } from "@brains/plugins";
-import { internalFullScope } from "@brains/plugins";
+import type { BaseEntity } from "@brains/sdk/internal/entity-runtime";
+import {
+  type ContentVisibility,
+  internalFullScope,
+} from "@brains/sdk/internal/service-runtime";
 import type { Logger } from "@brains/utils/logger";
 import type { ExportResult } from "../types";
 
@@ -19,6 +22,7 @@ export interface ExportPipelineDeps {
       options?: {
         limit?: number;
         filter?: { visibilityScope?: ContentVisibility };
+        source?: true;
       };
     }): Promise<BaseEntity[]>;
     deleteEntity(request: { entityType: string; id: string }): Promise<boolean>;
@@ -26,20 +30,25 @@ export interface ExportPipelineDeps {
   logger: Logger;
   fileOperations: {
     assertEntityPlacement(entity: BaseEntity): void;
-    getEntityFilePath(entity: BaseEntity): string;
+    resolveEntityFilePath(entity: BaseEntity): Promise<string>;
     fileExists(filePath: string): Promise<boolean>;
     writeEntity(entity: BaseEntity): Promise<void>;
   };
   deleteOnFileRemoval: boolean;
   entityTypes?: string[] | undefined;
+  /** Whether a type is kept out of the content repo: it has no files. */
+  keptOutOfRepo?: ((entityType: string) => boolean) | undefined;
 }
 
 export async function exportEntities(
   deps: ExportPipelineDeps,
   entityTypes?: string[],
 ): Promise<ExportResult> {
-  const typesToExport =
-    entityTypes ?? deps.entityTypes ?? deps.entityService.getEntityTypes();
+  const typesToExport = (
+    entityTypes ??
+    deps.entityTypes ??
+    deps.entityService.getEntityTypes()
+  ).filter((entityType) => !deps.keptOutOfRepo?.(entityType));
 
   deps.logger.debug("Exporting entities to directory", {
     entityTypes: typesToExport,
@@ -52,6 +61,9 @@ export async function exportEntities(
       entityType: entityType,
       options: {
         limit: 1000,
+        // As stored: a declared type reads back its body alone, and the file
+        // is its stored document, frontmatter it does not write included.
+        source: true,
         filter: {
           visibilityScope: internalFullScope(
             "directory sync exports entities across all visibility tiers",
@@ -79,21 +91,26 @@ export async function processEntityExport(
   deps: ExportPipelineDeps,
   entity: BaseEntity,
 ): Promise<EntityExportResult> {
+  // A type kept out of the repo has no file to write, and none whose
+  // absence could mean a deletion.
+  if (deps.keptOutOfRepo?.(entity.entityType)) return { success: true };
   try {
     // A refused ID has no exportable file; absence must not delete its row.
     deps.fileOperations.assertEntityPlacement(entity);
-    const filePath = deps.fileOperations.getEntityFilePath(entity);
+    const filePath = await deps.fileOperations.resolveEntityFilePath(entity);
     if (!(await deps.fileOperations.fileExists(filePath))) {
       if (deps.deleteOnFileRemoval) {
         deps.logger.debug("File missing, deleting entity from DB", {
           entityId: entity.id,
           entityType: entity.entityType,
         });
-        await deps.entityService.deleteEntity({
+        const deleted = await deps.entityService.deleteEntity({
           entityType: entity.entityType,
           id: entity.id,
         });
-        return { success: true, deleted: true };
+        // An entity that changed since its file was last written stays,
+        // and its file has been written back.
+        return deleted ? { success: true, deleted: true } : { success: true };
       }
     }
 

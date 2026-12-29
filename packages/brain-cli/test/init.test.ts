@@ -1,19 +1,37 @@
 import { describe, it, expect, beforeEach, afterEach } from "bun:test";
+import { BRAIN_RECIPE_NAMES } from "../src/lib/brain-recipes";
 import {
   mkdirSync,
   mkdtempSync,
   existsSync,
+  readdirSync,
   readFileSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from "fs";
-import { basename, join } from "path";
+import { join } from "path";
 import { tmpdir } from "os";
 import { scaffold } from "../src/commands/init";
+import { promptInitOptions } from "../src/lib/init-prompts";
+import cliPackage from "../package.json" with { type: "json" };
 import { buildInstanceEnvSchema } from "../src/lib/env-schema";
 import { renderDockerfile } from "@brains/deploy-support";
+import { runCommand } from "@brains/build-tools";
+import { z } from "@brains/utils/zod";
 
-const legacyEnvExample = `# Required
+const packedTarballsSchema = z.tuple([
+  z.looseObject({ files: z.array(z.looseObject({ path: z.string() })) }),
+]);
+
+/** Every document the team recipe ships as an example; all are fictional. */
+const teamExampleFiles = [
+  "Keep the Binder.md",
+  "Quillfern Brand Book.md",
+  "Quillfern Business Brief.md",
+];
+
+const priorEnvExample = `# Required
 AI_API_KEY=
 
 # Optional: separate key for image generation (defaults to AI_API_KEY)
@@ -116,6 +134,38 @@ volumes:
   - /opt/brain.yaml:/app/brain.yaml
 `;
 
+/**
+ * The files `docker build .` sends, by `.dockerignore`'s rules: a pattern
+ * matches a path or any directory above it, `!` takes a match back, and the
+ * last matching line decides.
+ */
+function dockerBuildContext(dir: string): string[] {
+  const rules = readFileSync(join(dir, ".dockerignore"), "utf-8")
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line && !line.startsWith("#"))
+    .map((line) => ({
+      keep: line.startsWith("!"),
+      glob: new Bun.Glob(line.replace(/^!/, "")),
+    }));
+  const withParents = (path: string): string[] =>
+    path
+      .split("/")
+      .map((_, index, parts) => parts.slice(0, index + 1).join("/"));
+  return [...new Bun.Glob("**/*").scanSync({ cwd: dir, dot: true })]
+    .filter(
+      (path) =>
+        !rules.reduce(
+          (ignored, rule) =>
+            withParents(path).some((part) => rule.glob.match(part))
+              ? !rule.keep
+              : ignored,
+          false,
+        ),
+    )
+    .sort();
+}
+
 describe("brain init", () => {
   let testDir: string;
 
@@ -137,6 +187,20 @@ describe("brain init", () => {
       expect(yaml).toContain("brain: brain");
       expect(yaml).toContain("bundles:");
       expect(yaml).toContain("domain: mybrain.rizom.ai");
+      expect(yaml).toContain("ownerDiscord: true");
+      expect(yaml).toContain("ownerSlack: true");
+      expect(yaml.match(/ownerAutomation: enabled/g)).toHaveLength(3);
+      expect(yaml).toContain("ownerResend: true");
+      expect(yaml).toContain("ownerModels:");
+      expect(yaml).toContain("allowRestart: true");
+      expect(yaml).toContain("openai:*");
+      expect(yaml).toContain("local:*");
+      expect(yaml).toContain("anthropic:*");
+      expect(yaml).toContain("google:*");
+      expect(yaml).toContain("ownerLettermint: true");
+      expect(yaml).not.toContain("ownerSmtp:");
+      expect(yaml).not.toContain("ownerDelivery:");
+      expect(yaml).not.toContain("ownerSchedule:");
     });
 
     it("should declare each recipe's anchor flavor and semantic profile kind", () => {
@@ -162,11 +226,52 @@ describe("brain init", () => {
       expect(yaml).not.toContain("kind:");
     });
 
-    it("should default domain from the target directory", () => {
-      scaffold(testDir, { recipe: "personal" });
+    it("asks for a domain only for a new brain with no domain flag", async () => {
+      const options = {
+        recipe: "personal",
+        apiKeys: {},
+        contentRepo: "org/content",
+      } as const;
+      const unexpected = async (): Promise<string> => {
+        throw new Error("Unexpected domain prompt");
+      };
+      const prompted = await promptInitOptions(
+        options,
+        testDir,
+        async () => " brain.example.com ",
+      );
+      expect(prompted.domain).toBe("brain.example.com");
+      const flagged = await promptInitOptions(
+        { ...options, domain: "chosen.example.com" },
+        testDir,
+        unexpected,
+      );
+      expect(flagged.domain).toBe("chosen.example.com");
+      scaffold(testDir, flagged);
+      const again = await promptInitOptions(options, testDir, unexpected);
+      scaffold(testDir, again);
+      expect(readFileSync(join(testDir, "brain.yaml"), "utf8")).toContain(
+        "domain: chosen.example.com",
+      );
+    });
 
+    it("leaves a local brain without a domain instead of inventing one", () => {
+      scaffold(testDir, { recipe: "personal" });
       const yaml = readFileSync(join(testDir, "brain.yaml"), "utf-8");
-      expect(yaml).toContain(`domain: ${basename(testDir)}.rizom.ai`);
+      expect(yaml).not.toMatch(/^domain:/m);
+      expect(yaml).not.toContain(".rizom.ai");
+    });
+
+    it("documents the encryption key and the Git sync credential without generating secrets", () => {
+      scaffold(testDir, { recipe: "personal", contentRepo: "org/content" });
+      const example = readFileSync(join(testDir, ".env.example"), "utf8");
+      expect(example).toMatch(/^BRAIN_ENCRYPTION_KEY=$/m);
+      expect(example).toContain("GIT_SYNC_TOKEN=");
+      const readme = readFileSync(join(testDir, "README.md"), "utf8");
+      expect(readme).toContain("BRAIN_ENCRYPTION_KEY");
+      expect(readme).toContain("32 characters");
+      expect(readme).toContain("GIT_SYNC_TOKEN");
+      expect(existsSync(join(testDir, ".env"))).toBe(false);
     });
 
     it("should include content repo when provided", () => {
@@ -187,20 +292,6 @@ describe("brain init", () => {
         "bundles:\n  - core\n  - media\n  - web\n  - chat",
       );
       expect(yaml).not.toContain("preset:");
-    });
-
-    it("should wire personal first-passkey setup email", () => {
-      scaffold(testDir, { recipe: "personal" });
-
-      const yaml = readFileSync(join(testDir, "brain.yaml"), "utf-8");
-      expect(yaml).toContain("auth-service:");
-      expect(yaml).toContain("setupEmail: ${SETUP_EMAIL_TO}");
-      expect(yaml).toContain("notifications:");
-      expect(yaml).toContain("address: ${SETUP_EMAIL_TO}");
-      expect(yaml).toContain("email:");
-      expect(yaml).toContain("transport: resend");
-      expect(yaml).toContain("apiKey: ${SETUP_EMAIL_API_KEY}");
-      expect(yaml).toContain("from: ${SETUP_EMAIL_FROM}");
     });
 
     it("should leave git sync disabled when no contentRepo is provided", () => {
@@ -235,6 +326,8 @@ describe("brain init", () => {
       scaffold(testDir, { recipe: "professional" });
 
       const yaml = readFileSync(join(testDir, "brain.yaml"), "utf-8");
+      expect(yaml).toContain("ownerDelivery: true");
+      expect(yaml).toContain("ownerSchedule: true");
       expect(yaml).toContain('package: "@brains/site-default"');
       expect(yaml).toContain('theme: "@rizom/theme-default"');
     });
@@ -243,6 +336,9 @@ describe("brain init", () => {
       scaffold(testDir, { recipe: "headless" });
 
       const yaml = readFileSync(join(testDir, "brain.yaml"), "utf-8");
+      expect(yaml).not.toMatch(
+        /owner(Discord|Slack|Resend|Delivery|Schedule|Automation):/,
+      );
       expect(yaml).toContain("bundles:\n  - core\n");
     });
 
@@ -254,6 +350,100 @@ describe("brain init", () => {
       expect(yaml).toContain('theme: "@brains/theme-rizom"');
     });
   });
+
+  it("keeps example publications and reference notes out of first-boot content", () => {
+    const samples = {
+      professional: [
+        "post/my-first-post.md",
+        "deck/my-first-deck.md",
+        "case-study/sample-project.md",
+      ],
+      team: teamExampleFiles,
+    };
+    for (const recipe of ["professional", "team"] as const) {
+      const dir = join(testDir, recipe);
+      scaffold(dir, { recipe });
+      expect(readFileSync(join(dir, "README.md"), "utf8")).toContain(
+        "examples/",
+      );
+      for (const path of samples[recipe]) {
+        expect(existsSync(join(dir, "examples", path))).toBe(true);
+        expect(existsSync(join(dir, "seed-content", path))).toBe(false);
+      }
+      const chosen = join(dir, "seed-content", "Quillfern Business Brief.md");
+      writeFileSync(chosen, "Our own work");
+      scaffold(dir, { recipe });
+      expect(readFileSync(chosen, "utf8")).toBe("Our own work");
+    }
+  });
+
+  // Every Markdown file at the root of the seed becomes a public note.
+  it.each([...BRAIN_RECIPE_NAMES])(
+    "explains the %s seed content outside of it, not as a note",
+    (recipe) => {
+      const dir = join(testDir, recipe);
+      scaffold(dir, { recipe });
+
+      expect(
+        readdirSync(join(dir, "seed-content"), { withFileTypes: true })
+          .filter((entry) => entry.isFile())
+          .map((entry) => entry.name),
+      ).toEqual([]);
+      expect(readFileSync(join(dir, "README.md"), "utf8")).toContain(
+        "- `seed-content/`",
+      );
+    },
+  );
+
+  it("ships only fictional sample documents in recipe templates", () => {
+    const recipesDir = join(import.meta.dir, "..", "templates", "recipes");
+    const files = readdirSync(recipesDir, { recursive: true })
+      .map(String)
+      .filter((path) => path.endsWith(".md"));
+    const teamExamplesDir = join(recipesDir, "team", "examples");
+
+    // The exact set, so a real organization's file cannot return unnoticed.
+    expect(
+      readdirSync(teamExamplesDir, { recursive: true }).map(String).sort(),
+    ).toEqual(teamExampleFiles);
+    expect(
+      teamExampleFiles.filter(
+        (path) =>
+          !readFileSync(join(teamExamplesDir, path), "utf8").includes(
+            "Quillfern is a fictional company made up for this example",
+          ),
+      ),
+    ).toEqual([]);
+    // Notion exports carry the author and edit history as body lines.
+    const exportByline =
+      /^(Created by|Last edited by|Last edited time|Created time):/m;
+    expect(
+      files.filter((path) =>
+        exportByline.test(readFileSync(join(recipesDir, path), "utf8")),
+      ),
+    ).toEqual([]);
+  });
+
+  it("packs exactly the fictional team examples", async () => {
+    // --ignore-scripts: prepack would rewrite the manifest for a dry run.
+    const [tarball] = packedTarballsSchema.parse(
+      JSON.parse(
+        await runCommand(
+          ["npm", "pack", "--dry-run", "--json", "--ignore-scripts"],
+          join(import.meta.dir, ".."),
+        ),
+      ),
+    );
+    const prefix = "templates/recipes/team/examples/";
+
+    expect(
+      tarball.files
+        .map(({ path }) => path)
+        .filter((path) => path.startsWith(prefix))
+        .map((path) => path.slice(prefix.length))
+        .sort(),
+    ).toEqual(teamExampleFiles);
+  }, 60_000);
 
   describe("base scaffold (default personal recipe)", () => {
     it("should create brain.yaml", () => {
@@ -292,6 +482,23 @@ describe("brain init", () => {
       expect(envExample).not.toContain("SERVER_IP=");
     });
 
+    it("should leave GIT_SYNC_TOKEN out of .env.example without a content repo", () => {
+      scaffold(testDir, { recipe: "personal" });
+
+      const envExample = readFileSync(join(testDir, ".env.example"), "utf-8");
+      expect(envExample).not.toContain("GIT_SYNC_TOKEN");
+    });
+
+    it("should list GIT_SYNC_TOKEN in .env.example with a content repo", () => {
+      scaffold(testDir, {
+        recipe: "personal",
+        contentRepo: "github:user/brain-data",
+      });
+
+      const envExample = readFileSync(join(testDir, ".env.example"), "utf-8");
+      expect(envExample).toContain("GIT_SYNC_TOKEN=");
+    });
+
     it("should create .env.schema with no-plugin default (env-vars only)", () => {
       // Default is --backend none: no @plugin directive, no bootstrap
       // section. varlock load resolves every value from process.env, which
@@ -308,9 +515,9 @@ describe("brain init", () => {
       expect(envSchema).toContain("HCLOUD_TOKEN=");
       expect(envSchema).toContain("ATPROTO_APP_PASSWORD=");
       expect(envSchema).not.toContain("ATPROTO_IDENTIFIER=");
-      expect(envSchema).toContain("SETUP_EMAIL_TO=");
-      expect(envSchema).toContain("SETUP_EMAIL_API_KEY=");
-      expect(envSchema).toContain("SETUP_EMAIL_FROM=");
+      expect(envSchema).toContain("MAIL_TO=");
+      expect(envSchema).toContain("MAIL_API_KEY=");
+      expect(envSchema).toContain("MAIL_FROM=");
       expect(envSchema).toContain("IMAP_USER=");
       expect(envSchema).toContain("IMAP_PASSWORD=");
       expect(envSchema).not.toContain("IMAP_HOST=");
@@ -325,13 +532,15 @@ describe("brain init", () => {
     it("should generate built-in .env.schema content without workspace model resolution", () => {
       const envSchema = buildInstanceEnvSchema("brain", "demo");
 
-      expect(envSchema).toContain("AI_API_KEY=");
-      expect(envSchema).toContain("GIT_SYNC_TOKEN=");
+      expect(envSchema).toContain("OPENAI_API_KEY=");
+      expect(envSchema).not.toMatch(/^AI_API_KEY=/m);
+      expect(envSchema).toContain("# @sensitive\nGIT_SYNC_TOKEN=");
+      expect(envSchema).not.toContain("@required @sensitive\nGIT_SYNC_TOKEN=");
       expect(envSchema).not.toContain("CMS_CONTENT_REPO_PAT=");
       expect(envSchema).not.toContain("STUDIO_CONTENT_REPO_PAT=");
       expect(envSchema).toContain("ATPROTO_APP_PASSWORD=");
       expect(envSchema).not.toContain("ATPROTO_IDENTIFIER=");
-      expect(envSchema).toContain("SETUP_EMAIL_API_KEY=");
+      expect(envSchema).toContain("MAIL_API_KEY=");
       expect(envSchema).toContain("IMAP_USER=");
       expect(envSchema).toContain("IMAP_PASSWORD=");
       expect(envSchema).not.toContain("IMAP_HOST=");
@@ -371,11 +580,14 @@ describe("brain init", () => {
       }
     });
 
-    it("should create src/site.tsx and src/theme.css for professional", () => {
+    it("should create an inactive starter site and src/theme.css for professional", () => {
       scaffold(testDir, { recipe: "professional" });
 
+      // src/site.tsx is always used when present, so the starter must not
+      // take that name: a new brain serves the recipe's built-in site.
+      expect(existsSync(join(testDir, "src", "site.tsx"))).toBe(false);
       const siteSource = readFileSync(
-        join(testDir, "src", "site.tsx"),
+        join(testDir, "src", "site.example.tsx"),
         "utf-8",
       );
       expect(siteSource).toContain('from "@rizom/site"');
@@ -394,6 +606,17 @@ describe("brain init", () => {
       expect(themeSource).toContain("@theme inline");
     });
 
+    it("adds no starter site next to a site the owner already has", () => {
+      mkdirSync(join(testDir, "src"), { recursive: true });
+      writeFileSync(join(testDir, "src", "site.tsx"), "export default {};\n");
+      scaffold(testDir, { recipe: "professional" });
+
+      expect(existsSync(join(testDir, "src", "site.example.tsx"))).toBe(false);
+      expect(readFileSync(join(testDir, "src", "site.tsx"), "utf-8")).toBe(
+        "export default {};\n",
+      );
+    });
+
     it("should NOT create .env when no apiKey provided", () => {
       scaffold(testDir, { recipe: "personal" });
       expect(existsSync(join(testDir, ".env"))).toBe(false);
@@ -406,7 +629,7 @@ describe("brain init", () => {
       const pkg = JSON.parse(
         readFileSync(join(testDir, "package.json"), "utf-8"),
       );
-      expect(pkg.dependencies["@rizom/brain"]).toMatch(/^[\^~]?\d+\.\d+\.\d+/);
+      expect(pkg.dependencies["@rizom/brain"]).toBe(cliPackage.version);
     });
 
     it("should pin the independent site SDK exactly", () => {
@@ -462,10 +685,36 @@ describe("brain init", () => {
   });
 
   describe("README.md", () => {
-    it("should reference the bunx brain start command", () => {
-      scaffold(testDir, { recipe: "personal" });
+    it.each(["personal", "professional", "team"] as const)(
+      "explains first sign-in for the %s recipe",
+      (recipe) => {
+        scaffold(testDir, { recipe });
+        const readme = readFileSync(join(testDir, "README.md"), "utf-8");
+        expect(readme).toContain("bunx brain start");
+        expect(readme).toContain("/setup");
+        expect(readme).toContain("passkey");
+        expect(readme).toContain(
+          recipe === "team"
+            ? "new notes start as **Shared**"
+            : "new notes start as **Public**",
+        );
+        expect(readme).toContain(
+          "imported without `visibility` default to **Public**",
+        );
+        expect(readme).toContain("visibility: restricted");
+      },
+    );
+
+    it("directs headless users to an MCP client instead of browser setup", () => {
+      scaffold(testDir, { recipe: "headless" });
       const readme = readFileSync(join(testDir, "README.md"), "utf-8");
-      expect(readme).toContain("bunx brain start");
+      expect(readme).toContain("MCP client");
+      expect(readme).toContain("stdio");
+      expect(readme).toContain("brain start");
+      expect(readme).not.toMatch(
+        /\/setup|passkey|data\/auth\/|Studio|deploying/,
+      );
+      expect(readme).toContain("visibility: restricted");
     });
 
     it("should reference @rizom/brain", () => {
@@ -475,37 +724,77 @@ describe("brain init", () => {
     });
   });
 
-  describe(".env file (when apiKey provided)", () => {
-    it("should create .env with AI_API_KEY when apiKey is provided", () => {
-      scaffold(testDir, { recipe: "personal", apiKey: "sk-test-12345" });
+  describe(".env file (when provider keys are provided)", () => {
+    it("writes each provider key to .env and the models to brain.yaml", () => {
+      scaffold(testDir, {
+        recipe: "personal",
+        apiKeys: {
+          ANTHROPIC_API_KEY: "sk-ant-test",
+          OPENAI_API_KEY: "sk-proj-test",
+        },
+        model: "claude-sonnet-5",
+        imageModel: "gemini-3-pro-image-preview",
+      });
+
+      const env = readFileSync(join(testDir, ".env"), "utf-8");
+      expect(env).toContain("ANTHROPIC_API_KEY=sk-ant-test");
+      expect(env).toContain("OPENAI_API_KEY=sk-proj-test");
+      expect(env).not.toMatch(/^AI_API_KEY=/m);
+      const brainYaml = readFileSync(join(testDir, "brain.yaml"), "utf-8");
+      expect(brainYaml).toContain("model: claude-sonnet-5");
+      expect(brainYaml).toContain("imageModel: gemini-3-pro-image-preview");
+    });
+
+    it("should create .env with OPENAI_API_KEY when an OpenAI key is provided", () => {
+      scaffold(testDir, {
+        recipe: "personal",
+        apiKeys: { OPENAI_API_KEY: "sk-test-12345" },
+      });
 
       const envPath = join(testDir, ".env");
-      expect(existsSync(envPath)).toBe(true);
+      expect(statSync(envPath).mode & 0o777).toBe(0o600);
       const env = readFileSync(envPath, "utf-8");
-      expect(env).toContain("AI_API_KEY=sk-test-12345");
+      expect(env).toContain("OPENAI_API_KEY=sk-test-12345");
+    });
+
+    it("keeps an existing .env and its permissions when keys are supplied again", () => {
+      const envPath = join(testDir, ".env");
+      writeFileSync(envPath, "OPENAI_API_KEY=original\n", { mode: 0o400 });
+      scaffold(testDir, {
+        recipe: "personal",
+        apiKeys: { OPENAI_API_KEY: "replacement" },
+      });
+      expect(readFileSync(envPath, "utf8")).toBe("OPENAI_API_KEY=original\n");
+      expect(statSync(envPath).mode & 0o777).toBe(0o400);
     });
 
     it("should include GIT_SYNC_TOKEN placeholder when contentRepo is set", () => {
       scaffold(testDir, {
         recipe: "personal",
-        apiKey: "sk-test-12345",
+        apiKeys: { OPENAI_API_KEY: "sk-test-12345" },
         contentRepo: "user/brain-data",
       });
 
       const env = readFileSync(join(testDir, ".env"), "utf-8");
-      expect(env).toContain("AI_API_KEY=sk-test-12345");
+      expect(env).toContain("OPENAI_API_KEY=sk-test-12345");
       expect(env).toContain("GIT_SYNC_TOKEN=");
     });
 
     it("should NOT include GIT_SYNC_TOKEN when contentRepo is absent", () => {
-      scaffold(testDir, { recipe: "personal", apiKey: "sk-test-12345" });
+      scaffold(testDir, {
+        recipe: "personal",
+        apiKeys: { OPENAI_API_KEY: "sk-test-12345" },
+      });
 
       const env = readFileSync(join(testDir, ".env"), "utf-8");
       expect(env).not.toContain("GIT_SYNC_TOKEN");
     });
 
     it("should still create .env.example as a template", () => {
-      scaffold(testDir, { recipe: "personal", apiKey: "sk-test-12345" });
+      scaffold(testDir, {
+        recipe: "personal",
+        apiKeys: { OPENAI_API_KEY: "sk-test-12345" },
+      });
       expect(existsSync(join(testDir, ".env.example"))).toBe(true);
     });
 
@@ -595,6 +884,7 @@ describe("brain init", () => {
         existsSync(join(testDir, ".github", "workflows", "publish-image.yml")),
       ).toBe(true);
       expect(existsSync(join(testDir, "deploy", "Dockerfile"))).toBe(true);
+      expect(existsSync(join(testDir, ".dockerignore"))).toBe(true);
     });
 
     it("should derive generated artifact content from existing brain.yaml", () => {
@@ -628,7 +918,7 @@ describe("brain init", () => {
           "",
         ].join("\n"),
       );
-      writeFileSync(join(testDir, ".env.example"), legacyEnvExample);
+      writeFileSync(join(testDir, ".env.example"), priorEnvExample);
       mkdirSync(join(testDir, "config"), { recursive: true });
       writeFileSync(
         join(testDir, "config", "deploy.yml"),
@@ -637,21 +927,21 @@ describe("brain init", () => {
       mkdirSync(join(testDir, "deploy"), { recursive: true });
       writeFileSync(
         join(testDir, "deploy", "Dockerfile"),
-        renderDockerfile()
-          .replace("curl ca-certificates git tini", "curl ca-certificates git")
-          .replace('ENTRYPOINT ["/usr/bin/tini", "--"]\n', "")
-          .replace(
-            'CMD ["bun", "--no-orphans", "./node_modules/@rizom/brain/dist/brain.js", "start"]',
-            'CMD ["./node_modules/.bin/brain", "start"]',
+        readFileSync(
+          join(
+            import.meta.dir,
+            "fixtures/deploy-vintages/dockerfile.before-lockfile.txt",
           ),
+          "utf-8",
+        ),
       );
 
       scaffold(testDir, { recipe: "personal", deploy: true });
 
-      const envExample = readFileSync(join(testDir, ".env.example"), "utf-8");
-      expect(envExample).toContain("HCLOUD_SSH_KEY_NAME=");
-      expect(envExample).not.toContain("SERVER_IP=");
-      expect(envExample).not.toContain("CLOUDFLARE_API_TOKEN=");
+      // An .env.example from an old init version is no longer recognized.
+      expect(readFileSync(join(testDir, ".env.example"), "utf-8")).toBe(
+        priorEnvExample,
+      );
 
       const deploy = readFileSync(
         join(testDir, "config", "deploy.yml"),
@@ -670,6 +960,7 @@ describe("brain init", () => {
         join(testDir, "deploy", "Dockerfile"),
         "utf-8",
       );
+      expect(dockerfile).toBe(renderDockerfile());
       expect(dockerfile).toContain("EXPOSE 8080");
       expect(dockerfile).toContain("curl ca-certificates git tini");
       expect(dockerfile).toContain('ENTRYPOINT ["/usr/bin/tini", "--"]');
@@ -689,54 +980,81 @@ describe("brain init", () => {
       expect(workflow).not.toContain("SERVER_IP: ${{ secrets.SERVER_IP }}");
     });
 
-    it("should reconcile prior generated deploy scripts when --deploy is used", () => {
-      writeFileSync(
-        join(testDir, "brain.yaml"),
-        [
-          "brain: brain",
-          "bundleContract: capability-bundles-v1",
-          "bundles: [core, site, publishing]",
-          "domain: mylittlephoney.com",
-          "",
-        ].join("\n"),
-      );
+    it("leaves a deploy.yml from the first init version as it is", () => {
+      const firstDeployYml = `service: brain
+image: rizom-ai/<%= ENV['BRAIN_MODEL'] %>
+
+servers:
+  web:
+    hosts:
+      - <%= ENV['SERVER_IP'] %>
+
+proxy:
+  ssl: true
+  hosts:
+    - <%= ENV['BRAIN_DOMAIN'] %>:80
+    - preview.<%= ENV['BRAIN_DOMAIN'] %>:81
+  app_port: 80
+  healthcheck:
+    path: /health
+
+registry:
+  server: ghcr.io
+  username: rizom-ai
+  password:
+    - KAMAL_REGISTRY_PASSWORD
+
+builder:
+  arch: amd64
+
+env:
+  clear:
+    NODE_ENV: production
+  secret:
+    - AI_API_KEY
+    - GIT_SYNC_TOKEN
+    - MCP_AUTH_TOKEN
+    - DISCORD_BOT_TOKEN
+
+volumes:
+  - /opt/brain-data:/app/brain-data
+  - /opt/brain-dist:/app/dist
+  - /opt/brain.yaml:/app/brain.yaml
+`;
+      mkdirSync(join(testDir, "config"), { recursive: true });
+      writeFileSync(join(testDir, "config", "deploy.yml"), firstDeployYml);
 
       scaffold(testDir, { recipe: "personal", deploy: true });
 
-      const watchdogPath = join(
-        testDir,
-        "deploy",
-        "scripts",
-        "install-health-watchdog.ts",
+      expect(readFileSync(join(testDir, "config", "deploy.yml"), "utf-8")).toBe(
+        firstDeployYml,
       );
-      const helpersPath = join(testDir, "deploy", "scripts", "helpers.ts");
-      const canonicalWatchdog = readFileSync(watchdogPath, "utf-8");
-      const canonicalHelpers = readFileSync(helpersPath, "utf-8");
+    });
 
-      // The pre-alpha.260 installer: no ownership-label constants, generic
-      // service-label selection.
-      const preLabelWatchdog = canonicalWatchdog
-        .replace(/export const BRAIN_WATCHDOG_LABEL[^]*?\n\n/, "")
-        .replace(
-          "--filter label=${BRAIN_WATCHDOG_LABEL_FILTER}",
-          "--filter label=service",
+    it("upgrades the standalone SSH paths together without rewriting enrollment", () => {
+      scaffold(testDir, { recipe: "personal", deploy: true });
+      const paths = [
+        ".github/workflows/deploy.yml",
+        ".kamal/hooks/pre-deploy",
+        "config/deploy.yml",
+        "deploy/scripts/create-predeploy-backup.ts",
+      ];
+      const pin = join(testDir, "deploy/hosts");
+      mkdirSync(pin, { recursive: true });
+      writeFileSync(join(pin, "test.json"), "operator-owned");
+      for (const path of paths)
+        writeFileSync(join(testDir, path), "old scaffold");
+      scaffold(testDir, { recipe: "personal", deploy: true, regen: true });
+      for (const path of paths) {
+        const source = readFileSync(join(testDir, path), "utf8");
+        expect(source).toContain("BRAIN_SSH_CONFIG");
+        expect(source).not.toMatch(
+          /StrictHostKeyChecking[= ]no|ssh-keyscan|KnownHostsFile[= ]\/dev\/null/,
         );
-      expect(preLabelWatchdog).toContain("--filter label=service");
-      writeFileSync(watchdogPath, preLabelWatchdog);
-      writeFileSync(
-        helpersPath,
-        `${canonicalHelpers}\n// prior generated vintage\n`,
+      }
+      expect(readFileSync(join(pin, "test.json"), "utf8")).toBe(
+        "operator-owned",
       );
-
-      const customScript = '#!/usr/bin/env bun\nconsole.log("custom");\n';
-      const dnsPath = join(testDir, "deploy", "scripts", "update-dns.ts");
-      writeFileSync(dnsPath, customScript);
-
-      scaffold(testDir, { recipe: "personal", deploy: true });
-
-      expect(readFileSync(watchdogPath, "utf-8")).toBe(canonicalWatchdog);
-      expect(readFileSync(helpersPath, "utf-8")).toBe(canonicalHelpers);
-      expect(readFileSync(dnsPath, "utf-8")).toBe(customScript);
     });
 
     it("should reconcile stale standalone deploy mounts when --deploy is used", () => {
@@ -952,9 +1270,62 @@ describe("brain init", () => {
       expect(deploy).toContain("arch: amd64");
       expect(deploy).toContain("- ATPROTO_APP_PASSWORD");
       expect(deploy).not.toContain("- ATPROTO_IDENTIFIER");
-      expect(deploy).toContain("- SETUP_EMAIL_TO");
-      expect(deploy).toContain("- SETUP_EMAIL_API_KEY");
-      expect(deploy).toContain("- SETUP_EMAIL_FROM");
+      expect(deploy).toContain("- MAIL_TO");
+      expect(deploy).toContain("- MAIL_API_KEY");
+      expect(deploy).toContain("- MAIL_FROM");
+    });
+
+    it("keeps Git, env files and local state out of the image build context", () => {
+      scaffold(testDir, { recipe: "professional", deploy: true });
+      const local = {
+        "bun.lock": "{}\n",
+        ".git/config": "[http]\n\textraheader = AUTHORIZATION: basic token\n",
+        ".env": "OPENAI_API_KEY=sk-local\n",
+        ".env.local": "HCLOUD_TOKEN=local\n",
+        ".kamal/secrets": 'KAMAL_REGISTRY_PASSWORD="local"\n',
+        "node_modules/left-pad/index.js": "\n",
+        "data/brain.db": "",
+        "brain-data/note.md": "\n",
+        "cache/page.html": "\n",
+        "dist/index.html": "\n",
+        "brain.log": "\n",
+        "origin.key": "key\n",
+        "origin.pem": "cert\n",
+      };
+      for (const [path, content] of Object.entries(local)) {
+        mkdirSync(join(testDir, path, ".."), { recursive: true });
+        writeFileSync(join(testDir, path), content);
+      }
+
+      const context = dockerBuildContext(testDir);
+
+      for (const needed of [
+        "package.json",
+        "bun.lock",
+        "brain.yaml",
+        "tsconfig.json",
+        "src/site.example.tsx",
+        "src/theme.css",
+        ".env.schema",
+        ".env.example",
+      ]) {
+        expect(context).toContain(needed);
+      }
+      expect(context.some((path) => path.startsWith("seed-content/"))).toBe(
+        true,
+      );
+      for (const kept of [
+        ...Object.keys(local).filter((p) => p !== "bun.lock"),
+      ]) {
+        expect(context).not.toContain(kept);
+      }
+      expect(
+        context.filter((path) =>
+          /^(\.git|\.github|\.kamal|node_modules|data|brain-data|cache|dist)\//.test(
+            path,
+          ),
+        ),
+      ).toEqual([]);
     });
 
     it("should create pre-deploy hook when deploy is true", () => {
@@ -968,7 +1339,8 @@ describe("brain init", () => {
       expect(hook).toContain("scp");
       expect(hook).toContain('YAML.load_file("config/deploy.yml")');
       expect(hook).toContain('dig("ssh", "user") || "root"');
-      expect(hook).toContain("StrictHostKeyChecking=no");
+      expect(hook).toContain('scp -F "${BRAIN_SSH_CONFIG:?');
+      expect(hook).not.toContain("/dev/null");
       expect(hook).not.toContain("deploy@");
     });
 
@@ -1006,14 +1378,24 @@ describe("brain init", () => {
       expect(workflow).not.toContain("npx -y varlock");
       expect(workflow).not.toContain("--show-all");
       expect(workflow).not.toContain("secrets.OP_TOKEN");
-      expect(workflow).toContain("secrets.AI_API_KEY");
+      expect(workflow).toContain("secrets.OPENAI_API_KEY");
+      expect(workflow).toContain("secrets.ANTHROPIC_API_KEY");
+      expect(workflow).toContain("secrets.GOOGLE_GENERATIVE_AI_API_KEY");
+      expect(workflow).not.toContain("secrets.AI_API_KEY");
       expect(workflow).toContain("secrets.GIT_SYNC_TOKEN");
       expect(workflow).not.toContain("secrets.MCP_AUTH_TOKEN");
       expect(workflow).toContain("KAMAL_SSH_PRIVATE_KEY");
       expect(workflow).toContain("HCLOUD_SERVER_TYPE");
       expect(workflow).toContain("HCLOUD_LOCATION");
       expect(workflow).toContain(".kamal/secrets");
-      expect(workflow).toContain("bun deploy/scripts/provision-server.ts");
+      expect(workflow).not.toContain("provision-server.ts");
+      const provision = readFileSync(
+        join(testDir, ".github/workflows/provision.yml"),
+        "utf8",
+      );
+      expect(provision).toContain("workflow_dispatch:");
+      expect(provision).not.toContain("workflow_run:");
+      expect(provision).toContain("bun deploy/scripts/provision-server.ts");
       expect(workflow).toContain("bun deploy/scripts/update-dns.ts");
       expect(workflow).toContain(
         'BRAIN_DOMAIN="$WWW_DOMAIN" bun deploy/scripts/update-dns.ts',
@@ -1025,27 +1407,24 @@ describe("brain init", () => {
       expect(workflow).not.toContain(
         "printf '%s\\n' \"$KAMAL_SSH_PRIVATE_KEY\"",
       );
-      expect(workflow).toContain("Provision server");
+      expect(workflow).toContain("Verify enrolled server");
       expect(workflow).toContain("Update Cloudflare DNS");
       expect(workflow).toContain("steps.provision.outputs.server_ip");
-      expect(workflow).toMatch(
-        /- name: Provision server\n\s+id: provision\n\s+run:/,
+      const verify = workflow.indexOf(
+        "bun deploy/scripts/verify-host.ts --refresh-firewall",
       );
+      expect(verify).toBeGreaterThan(0);
+      expect(verify).toBeLessThan(workflow.indexOf("Update Cloudflare DNS"));
       expect(workflow).toMatch(
         /- name: Update Cloudflare DNS\n\s+env:\n\s+SERVER_IP: \$\{\{ steps\.provision\.outputs\.server_ip \}\}\n\s+run:/,
       );
-      expect(workflow).toContain("gem install --user-install kamal");
+      expect(workflow).toContain('gem "kamal", "2.12.0"');
+      expect(workflow).toContain('gem "net-ssh", "7.3.10"');
+      expect(workflow).toContain('ssh -F "$BRAIN_SSH_CONFIG"');
       expect(workflow).toContain(
-        'ruby -r rubygems -e \'puts Gem.user_dir + "/bin"\' >> "$GITHUB_PATH"',
+        "failure() && steps.provision.outcome == 'success'",
       );
-      expect(workflow).toContain("Configure SSH client");
-      expect(workflow).toContain("IdentityFile ~/.ssh/id_ed25519");
-      expect(workflow).toContain("IdentitiesOnly yes");
-      expect(workflow).toContain("BatchMode yes");
-      expect(workflow).toContain("Wait for SSH access");
-      expect(workflow).toContain(
-        'ssh "$SSH_USER@$SERVER_IP" true >/dev/null 2>&1',
-      );
+      expect(workflow).not.toMatch(/StrictHostKeyChecking[= ]no|ssh-keyscan/);
       expect(workflow).toContain("Validate SSH key");
       expect(workflow).toContain(
         "ssh-keygen -y -f ~/.ssh/id_ed25519 >/dev/null",
@@ -1061,12 +1440,12 @@ describe("brain init", () => {
         "TARGET_VERSION: ${{ github.event.workflow_run.head_sha || github.sha }}",
       );
       expect(workflow).toContain("SERVICE_NAME: brain");
-      expect(workflow).toContain("Release stale Kamal deploy lock");
-      expect(workflow).toContain("kamal lock release || true");
+      expect(workflow).toContain("if: ${{ inputs.release_stale_lock }}");
+      expect(workflow).not.toContain("kamal lock release || true");
       const backupIndex = workflow.indexOf(
         "bun deploy/scripts/create-predeploy-backup.ts",
       );
-      const lockIndex = workflow.indexOf("kamal lock release || true");
+      const lockIndex = workflow.indexOf("bundle exec kamal lock release");
       const deployIndex = workflow.indexOf("kamal setup --skip-push");
       const watchdogIndex = workflow.indexOf(
         "bun deploy/scripts/install-health-watchdog.ts",
@@ -1084,7 +1463,9 @@ describe("brain init", () => {
       expect(workflow).toContain("Verify origin TLS");
       expect(workflow).toContain("Dump remote proxy diagnostics");
       expect(workflow).toContain("docker logs kamal-proxy --tail 200");
-      expect(workflow).toContain("curl -I -k --max-time 20 --resolve");
+      expect(workflow).not.toContain("--resolve");
+      expect(workflow).toContain('"https://$BRAIN_DOMAIN/health/live"');
+      expect(workflow).toContain('check "https://$PREVIEW_DOMAIN/"');
 
       const script = readFileSync(
         join(testDir, "scripts", "extract-brain-config.rb"),
@@ -1107,11 +1488,16 @@ describe("brain init", () => {
       expect(existsSync(join(testDir, "deploy", "scripts", "helpers.ts"))).toBe(
         true,
       );
-      expect(
-        existsSync(
-          join(testDir, "deploy", "scripts", "create-predeploy-backup.ts"),
-        ),
-      ).toBe(true);
+      for (const script of [
+        "create-predeploy-backup.ts",
+        "predeploy-backup-capture.ts",
+        "predeploy-backup-remote-steps.ts",
+        "predeploy-backup-report.ts",
+      ]) {
+        expect(existsSync(join(testDir, "deploy", "scripts", script))).toBe(
+          true,
+        );
+      }
       expect(
         existsSync(
           join(testDir, "deploy", "scripts", "install-health-watchdog.ts"),
@@ -1126,6 +1512,38 @@ describe("brain init", () => {
       expect(
         existsSync(join(testDir, "deploy", "scripts", "write-ssh-key.ts")),
       ).toBe(true);
+    });
+
+    it("resolves the generated predeploy backup and its standalone capture program", () => {
+      scaffold(testDir, { recipe: "personal", deploy: true });
+      const env = { PATH: process.env["PATH"] ?? "" };
+
+      const backup = Bun.spawnSync(
+        [process.execPath, "deploy/scripts/create-predeploy-backup.ts"],
+        { cwd: testDir, env, stdout: "pipe", stderr: "pipe" },
+      );
+      expect(backup.exitCode).not.toBe(0);
+      expect(backup.stderr.toString()).toContain(
+        "SERVER_IP contains unsupported characters",
+      );
+
+      // The container receives only the capture program's source on stdin.
+      const capture = Bun.spawnSync(
+        [process.execPath, "run", "-", "--capture"],
+        {
+          cwd: tmpdir(),
+          env,
+          stdin: Buffer.from(
+            readFileSync(
+              join(testDir, "deploy", "scripts", "predeploy-backup-capture.ts"),
+            ),
+          ),
+          stdout: "pipe",
+          stderr: "pipe",
+        },
+      );
+      expect(capture.exitCode).not.toBe(0);
+      expect(capture.stderr.toString()).toContain("Missing BACKUP_DIR");
     });
 
     it("should map every generated env schema key into the deploy workflow", () => {

@@ -1,10 +1,19 @@
 import { afterEach, describe, expect, it, mock, spyOn } from "bun:test";
+import type { Sealer } from "@brains/plugins";
+import { createSealing } from "@brains/plugins/internal/sealing";
+
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { deferred } from "@brains/utils/deferred";
 import { AuthRuntime, type AuthRuntimeOptions } from "../src/auth-runtime";
 import { AuthService } from "../src/auth-service";
+
+function sealerWith(key: string): Sealer {
+  const sealer = createSealing(key).forPurpose("account-settings");
+  if (!sealer) throw new Error("expected a sealer");
+  return sealer;
+}
 
 const tempDirs: string[] = [];
 const runtimes: AuthRuntime[] = [];
@@ -33,7 +42,7 @@ function expectReleased(runtime: AuthRuntime): void {
   expect(() => runtime.getUserStore()).toThrow(
     "Auth service has not been initialized",
   );
-  expect(runtime["invitationDeliverySupervisor"]).toBeUndefined();
+  expect(runtime["services"]?.invitationDeliverySupervisor).toBeUndefined();
   expect(runtime["accountSettingsStore"]).toBeUndefined();
   expect(() => runtime["runtimeDatabase"].db).toThrow(
     "Auth runtime database has not been started",
@@ -57,7 +66,9 @@ afterEach(async () => {
 describe("AuthRuntime lifecycle", () => {
   it("shares service construction across concurrent lifecycle callers", async () => {
     const runtime = await createRuntime();
-    const getInvitations = spyOn(runtime, "getInvitationService");
+    const create = runtime["createServices"];
+    const createServices = mock(create.bind(runtime));
+    runtime["createServices"] = createServices;
     const project = runtime["projectConfiguredBrainAnchor"];
     const projectAnchor = mock(project.bind(runtime));
     runtime["projectConfiguredBrainAnchor"] = projectAnchor;
@@ -68,10 +79,10 @@ describe("AuthRuntime lifecycle", () => {
         runtime.ensureStarted(),
         runtime.ensureStarted(),
       ]);
-      expect(getInvitations).toHaveBeenCalledTimes(2); // Construction and recovery.
+      expect(createServices).toHaveBeenCalledTimes(1);
       expect(projectAnchor).toHaveBeenCalledTimes(1);
     } finally {
-      getInvitations.mockRestore();
+      runtime["createServices"] = create;
       runtime["projectConfiguredBrainAnchor"] = project;
     }
   });
@@ -279,7 +290,7 @@ describe("AuthRuntime lifecycle", () => {
   it("continues releasing resources when a supervisor close fails", async () => {
     const runtime = await createRuntime();
     await runtime.initialize();
-    const supervisor = runtime["invitationDeliverySupervisor"];
+    const supervisor = runtime["services"]?.invitationDeliverySupervisor;
     if (!supervisor) throw new Error("Missing invitation supervisor");
     const closeInvitations = spyOn(supervisor, "close");
     const stopDatabase = spyOn(runtime["runtimeDatabase"], "stop");
@@ -311,7 +322,7 @@ describe("AuthRuntime lifecycle", () => {
   it("reports all supervisor shutdown failures after releasing the database", async () => {
     const runtime = await createRuntime();
     await runtime.initialize();
-    const supervisor = runtime["invitationDeliverySupervisor"];
+    const supervisor = runtime["services"]?.invitationDeliverySupervisor;
     if (!supervisor) throw new Error("Missing invitation supervisor");
     const maintenanceFailure = new Error("Maintenance close failed");
     const invitationFailure = new Error("Invitation close failed");
@@ -350,7 +361,7 @@ describe("AuthRuntime lifecycle", () => {
       autoStartInvitationDeliveryRecovery: false,
     });
     await runtime.initialize();
-    const supervisor = runtime["invitationDeliverySupervisor"];
+    const supervisor = runtime["services"]?.invitationDeliverySupervisor;
     if (!supervisor) throw new Error("Missing invitation supervisor");
     const entered = deferred();
     const release = deferred();
@@ -399,19 +410,17 @@ describe("AuthRuntime lifecycle", () => {
   it("rolls back failed lazy service construction before retry", async () => {
     const runtime = await createRuntime();
     const failure = new Error("Service construction failed");
-    const invitations = spyOn(
-      runtime,
-      "getInvitationService",
-    ).mockImplementation((): never => {
+    const create = runtime["createServices"];
+    runtime["createServices"] = (): never => {
       throw failure;
-    });
+    };
     try {
       expect(
         await runtime.ensureStarted().catch((error: unknown) => error),
       ).toBe(failure);
       expectReleased(runtime);
     } finally {
-      invitations.mockRestore();
+      runtime["createServices"] = create;
     }
     await runtime.ensureStarted();
     expect(runtime.getAdministrationService()).toBeDefined();
@@ -599,7 +608,9 @@ describe("AuthRuntime lifecycle", () => {
 
   it("recreates database-bound account settings after restart", async () => {
     const runtime = await createRuntime({
-      accountSettingsEncryptionKey: "test-account-settings-encryption-key-0001",
+      accountSettingsSealer: sealerWith(
+        "test-account-settings-encryption-key-0001",
+      ),
     });
     await runtime.initialize();
     const settings = runtime.getAccountSettingsStore();

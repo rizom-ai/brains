@@ -1,4 +1,4 @@
-import { ENTITY_CHANNELS } from "@brains/contracts";
+import { ENTITY_CHANNELS, inboxChangedChannel } from "@brains/contracts";
 import type { IMessageBus } from "@brains/messaging-service";
 import type { Logger } from "@brains/utils/logger";
 
@@ -14,11 +14,13 @@ export interface PeerChannel {
   onEvent(listener: (event: PeerEvent) => void): () => void;
 }
 
-/** The changes a peer must hear about: every entity write. */
+/** Entity writes and Inbox changes made outside the entity store. */
 const RELAYED_CHANNELS: readonly string[] = [
   ENTITY_CHANNELS.created,
   ENTITY_CHANNELS.updated,
   ENTITY_CHANNELS.deleted,
+  ENTITY_CHANNELS.renamed,
+  inboxChangedChannel.name,
 ];
 
 /**
@@ -32,20 +34,40 @@ export function relayPeerEvents(
   channel: PeerChannel,
   logger: Logger,
 ): () => void {
-  const outbound = RELAYED_CHANNELS.map((type) =>
-    messageBus.subscribe(type, (message) => {
-      channel.send({ type, payload: message.payload });
-      return { success: true };
-    }),
-  );
-  const inbound = channel.onEvent((event) => {
-    if (!RELAYED_CHANNELS.includes(event.type)) return;
-    void messageBus.deliverPeer(event.type, event.payload).catch((error) => {
-      logger.warn(`Failed to deliver peer event ${event.type}`, { error });
-    });
-  });
-  return () => {
-    for (const unsubscribe of outbound) unsubscribe();
-    inbound();
+  const subscriptions: Array<() => void> = [];
+  const dispose = (): void => {
+    for (const unsubscribe of subscriptions.splice(0)) {
+      try {
+        unsubscribe();
+      } catch (error) {
+        logger.warn("Failed to detach peer subscription", { error });
+      }
+    }
   };
+  try {
+    for (const type of RELAYED_CHANNELS) {
+      subscriptions.push(
+        messageBus.subscribe(type, (message) => {
+          channel.send({ type, payload: message.payload });
+          return { success: true };
+        }),
+      );
+    }
+    subscriptions.push(
+      channel.onEvent((event) => {
+        if (!RELAYED_CHANNELS.includes(event.type)) return;
+        void messageBus
+          .deliverPeer(event.type, event.payload)
+          .catch((error) => {
+            logger.warn(`Failed to deliver peer event ${event.type}`, {
+              error,
+            });
+          });
+      }),
+    );
+    return dispose;
+  } catch (error) {
+    dispose();
+    throw error;
+  }
 }

@@ -1,8 +1,6 @@
 import { chmod, link, lstat, mkdir, mkdtemp, rm, unlink } from "fs/promises";
-import { tmpdir } from "os";
-import { dirname, join, resolve } from "path";
+import { dirname, join } from "path";
 import { createId } from "@brains/utils/id";
-import { sha256Hex } from "@brains/utils/hash";
 import { getErrorMessage } from "@brains/utils/error";
 import { deferred } from "@brains/utils/deferred";
 import { Effect, Exit, Layer, Scope } from "@brains/utils/effect";
@@ -17,14 +15,16 @@ import type {
   RegisterCheckoutPayload,
 } from "./rpc-contract";
 import { brokerRpcServerProtocol } from "./rpc-server-protocol";
-import { ActiveRequests } from "./active-requests";
 import { canonicalCheckoutPath } from "./checkout-identity";
-import type { ActivitySnapshot } from "./active-requests";
 import { CheckoutOperationExecutor } from "./checkout-executor";
 import { isMutatingOperation } from "./operations";
 import type { GitOperationName } from "./operations";
 import type { CheckoutExecutorOptions } from "./checkout-executor";
+import { removeAbandonedLocks } from "./git-locks";
 import { MAX_PAYLOAD_BYTES } from "./protocol";
+import { gitBrokerSocketPath } from "./paths";
+
+export { gitBrokerRuntimeDir, gitBrokerSocketPath } from "./paths";
 import { BrokerJournal } from "./journal";
 import type { AmbiguousRequest, JournalStart } from "./journal";
 
@@ -53,8 +53,6 @@ export interface GitBrokerServerOptions {
   /** Instance-owned runtime directory; never inside a checkout. */
   runtimeDir: string;
   brokerId?: string | undefined;
-  /** Injected so supervision facts can be asserted without waiting. */
-  now?: (() => number) | undefined;
   /** How many answered reads stay replayable; mutations are never dropped. */
   answeredWindow?: number | undefined;
   /** Durable record override for failure-boundary tests. */
@@ -66,37 +64,6 @@ export interface GitBrokerServerOptions {
   resolveCheckout: (
     checkoutPath: string,
   ) => CheckoutExecutorOptions | undefined;
-}
-
-/**
- * The one place this path is spelled. The supervisor hands it to every role
- * and the broker binds it, so a second derivation would be a way for owner
- * and clients to disagree about which socket is the singleton boundary.
- */
-/** Linux allows 108 bytes including the terminating NUL. */
-const MAX_UNIX_SOCKET_PATH = 107;
-
-/**
- * The instance-owned runtime directory: journal, and the socket when it fits.
- * Derived here for the supervisor and the broker child alike; it is never
- * inside a checkout, which the supervisor verifies against the sync path.
- */
-export function gitBrokerRuntimeDir(cwd: string): string {
-  return join(cwd, ".brain-runtime");
-}
-
-export function gitBrokerSocketPath(runtimeDir: string): string {
-  const instanceSocket = join(runtimeDir, "git-broker.sock");
-  if (Buffer.byteLength(instanceSocket) <= MAX_UNIX_SOCKET_PATH) {
-    return instanceSocket;
-  }
-  // A unix socket address is bounded and the kernel truncates rather than
-  // refusing, so a deep instance directory cannot hold its own socket. The
-  // address then lives in the OS temp dir, named by the instance: still one
-  // socket per instance, never inside a checkout, and bound to 0600 like the
-  // in-instance one.
-  const instance = sha256Hex(resolve(runtimeDir)).slice(0, 24);
-  return join(tmpdir(), `brain-git-broker-${instance}.sock`);
 }
 
 /**
@@ -151,10 +118,7 @@ export class GitBrokerServer {
   readonly brokerId: string;
 
   readonly #executors = new Map<string, CheckoutOperationExecutor>();
-  /** Request id to when that operation last showed it was still moving. */
-  readonly #active = new ActiveRequests();
   readonly #resolveCheckout: GitBrokerServerOptions["resolveCheckout"];
-  readonly #now: () => number;
   /**
    * Every request this generation has been asked to run, by id.
    *
@@ -183,14 +147,12 @@ export class GitBrokerServer {
     socketPath: string,
     brokerId: string,
     resolveCheckout: GitBrokerServerOptions["resolveCheckout"],
-    now: () => number,
     journal: GitBrokerJournal | null,
     answeredWindow: number,
   ) {
     this.socketPath = socketPath;
     this.brokerId = brokerId;
     this.#resolveCheckout = resolveCheckout;
-    this.#now = now;
     this.#journal = journal;
     this.#answeredWindow = answeredWindow;
     // A settled broker record proves only that Git returned to the broker. It
@@ -206,8 +168,8 @@ export class GitBrokerServer {
     this.#admitsMutations = true;
   }
 
-  /** A durable-boundary or supervisor failure makes mutation unsafe. */
-  closeAdmission(): void {
+  /** Stopping, or a durable-boundary failure, makes mutation unsafe. */
+  #closeAdmission(): void {
     this.#recoveryPending = true;
     this.#admitsMutations = false;
   }
@@ -221,24 +183,6 @@ export class GitBrokerServer {
    */
   get ambiguousRequests(): readonly AmbiguousRequest[] {
     return this.#journal?.ambiguous ?? [];
-  }
-
-  /**
-   * What supervision reads to tell a wedged owner from a busy one.
-   *
-   * A wedged broker does not exit, so there is no process event to wait for.
-   * These are the durable facts instead.
-   */
-  /**
-   * What supervision reads to tell a wedged owner from a busy one.
-   *
-   * A wedged broker does not exit, so there is no process event to wait
-   * for. These are the durable facts instead — and they separate the one
-   * request holding the checkout from those still waiting for it, because
-   * a queue that is waiting is not a broker that is stuck.
-   */
-  get activity(): ActivitySnapshot {
-    return this.#active.snapshot();
   }
 
   static async start(
@@ -270,15 +214,21 @@ export class GitBrokerServer {
       if (current) await unlink(socketPath);
     }
 
+    const journal =
+      options.journal ?? (await BrokerJournal.open(options.runtimeDir));
+    // Before anyone can reach this owner: its predecessor is gone, and died
+    // inside these, so a lock one of them held has nobody left to release it.
+    for (const request of journal.ambiguous) {
+      const checkoutPath = await canonicalCheckoutPath(request.checkoutPath);
+      if (options.resolveCheckout(checkoutPath)) {
+        await removeAbandonedLocks(checkoutPath);
+      }
+    }
     const broker = new GitBrokerServer(
       socketPath,
       options.brokerId ?? createId(10),
       options.resolveCheckout,
-      options.now ?? Date.now,
-      options.journal ??
-        (await BrokerJournal.open(options.runtimeDir, {
-          ...(options.now ? { now: options.now } : {}),
-        })),
+      journal,
       options.answeredWindow ?? ANSWERED_WINDOW,
     );
     try {
@@ -292,7 +242,7 @@ export class GitBrokerServer {
 
   stop(): Promise<void> {
     if (this.#stopping) return this.#stopping;
-    this.closeAdmission();
+    this.#closeAdmission();
     this.#stopping = this.#stopTransport();
     return this.#stopping;
   }
@@ -370,7 +320,6 @@ export class GitBrokerServer {
     return {
       brokerId: this.brokerId,
       checkouts: this.registeredCheckouts,
-      ...this.activity,
       ambiguousRequestIds: this.ambiguousRequests.map(
         (request) => request.requestId,
       ),
@@ -522,94 +471,80 @@ export class GitBrokerServer {
     executor: CheckoutOperationExecutor,
     progress: (event: BrokerRpcEvent) => void,
   ): Promise<Settled> {
-    // Accepted, not started: it may sit behind another operation, and that
-    // wait must not read as this broker failing to make progress.
-    this.#active.accept(message.operationId, message.checkoutPath, this.#now());
+    try {
+      await this.#journal?.recordStart({
+        requestId: message.operationId,
+        checkoutPath: message.checkoutPath,
+        operation: message.operation.name,
+      });
+    } catch (error) {
+      // Nothing may execute unless ownership is durable. More importantly,
+      // the correlated error keeps the caller from waiting forever on a
+      // request the broker silently abandoned.
+      this.#closeAdmission();
+      return {
+        ok: false,
+        error: new Error(
+          `Git broker journal start failed; mutation admission is closed: ${getErrorMessage(error)}`,
+        ),
+      };
+    }
+
+    // Keeps the caller's operation-status heartbeat fresh from the moment the
+    // operation holds the turn and through a long clone or pull; without it a
+    // healthy slow operation looks stalled to the role that asked for it.
+    const running = (): void => {
+      progress({
+        _tag: "Progress",
+        phase: "running",
+        observedAt: new Date().toISOString(),
+      });
+    };
+    let settled: Settled;
+    try {
+      const value = await executor.execute(message.operation, {
+        onStart: running,
+        onProgress: running,
+      });
+      // Checked before it is recorded. An oversized answer used to be
+      // remembered first and found unsendable second, which left a stored
+      // value that every retry re-derived and re-failed on.
+      const json = JSON.stringify(value ?? null);
+      const encoded = Buffer.byteLength(json);
+      if (encoded > MAX_PAYLOAD_BYTES) {
+        throw new Error(
+          `Operation ${message.operation.name} produced ${encoded} bytes; the limit is ${MAX_PAYLOAD_BYTES}`,
+        );
+      }
+      // Match the actual JSON wire value before Effect's JSON codec sees it;
+      // adapter objects may contain optional properties set to undefined.
+      const wireValue: unknown = JSON.parse(json);
+      settled = { ok: true, value: wireValue };
+    } catch (error) {
+      // Terminal for this id. A caller that wants another attempt asks with
+      // a new one: whether this attempt mutated is not knowable from here.
+      settled = { ok: false, error };
+    }
 
     try {
-      try {
-        await this.#journal?.recordStart({
-          requestId: message.operationId,
-          checkoutPath: message.checkoutPath,
-          operation: message.operation.name,
-        });
-      } catch (error) {
-        // Nothing may execute unless ownership is durable. More importantly,
-        // the correlated error keeps the caller from waiting forever on a
-        // request the broker silently abandoned.
-        this.closeAdmission();
-        return {
-          ok: false,
-          error: new Error(
-            `Git broker journal start failed; mutation admission is closed: ${getErrorMessage(error)}`,
-          ),
-        };
-      }
-
-      let settled: Settled;
-      try {
-        const value = await executor.execute(message.operation, {
-          onStart: (): void => {
-            this.#active.start(message.operationId, this.#now());
-            progress({
-              _tag: "Progress",
-              phase: "running",
-              observedAt: new Date().toISOString(),
-            });
-          },
-          // Keeps the caller's operation-status heartbeat fresh through a long
-          // clone or pull; without it a healthy slow operation looks stalled.
-          onProgress: (): void => {
-            this.#active.progress(message.operationId, this.#now());
-            progress({
-              _tag: "Progress",
-              phase: "running",
-              observedAt: new Date().toISOString(),
-            });
-          },
-        });
-        // Checked before it is recorded. An oversized answer used to be
-        // remembered first and found unsendable second, which left a stored
-        // value that every retry re-derived and re-failed on.
-        const json = JSON.stringify(value ?? null);
-        const encoded = Buffer.byteLength(json);
-        if (encoded > MAX_PAYLOAD_BYTES) {
-          throw new Error(
-            `Operation ${message.operation.name} produced ${encoded} bytes; the limit is ${MAX_PAYLOAD_BYTES}`,
-          );
-        }
-        // Match the actual JSON wire value before Effect's JSON codec sees it;
-        // adapter objects may contain optional properties set to undefined.
-        const wireValue: unknown = JSON.parse(json);
-        settled = { ok: true, value: wireValue };
-      } catch (error) {
-        // Terminal for this id. A caller that wants another attempt asks with
-        // a new one: whether this attempt mutated is not knowable from here.
-        settled = { ok: false, error };
-      }
-
-      try {
-        await this.#journal?.recordSettled(
-          message.operationId,
-          settled.ok ? "ok" : "error",
-        );
-      } catch (error) {
-        // Git may already have changed the checkout. Without a durable settle
-        // record its outcome is ambiguous, so fail closed and make that fact a
-        // terminal correlated answer rather than losing completion again.
-        this.closeAdmission();
-        return {
-          ok: false,
-          error: new Error(
-            `Git broker journal settled write failed; mutation admission is closed: ${getErrorMessage(error)}`,
-          ),
-        };
-      }
-
-      return settled;
-    } finally {
-      this.#active.finish(message.operationId);
+      await this.#journal?.recordSettled(
+        message.operationId,
+        settled.ok ? "ok" : "error",
+      );
+    } catch (error) {
+      // Git may already have changed the checkout. Without a durable settle
+      // record its outcome is ambiguous, so fail closed and make that fact a
+      // terminal correlated answer rather than losing completion again.
+      this.#closeAdmission();
+      return {
+        ok: false,
+        error: new Error(
+          `Git broker journal settled write failed; mutation admission is closed: ${getErrorMessage(error)}`,
+        ),
+      };
     }
+
+    return settled;
   }
 
   /**

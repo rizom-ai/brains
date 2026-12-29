@@ -1,10 +1,73 @@
 export {
+  entityContentFormSchema,
+  entityWriteConditionSchema,
+  type EntityContentForm,
+  type EntityJobOptions,
+  type EntityMutationEventContext,
+  type EntityMutationResult,
+  type EntityPersistenceOrigin,
+  type EntityReadOptions,
+  type EntityGetter,
+  type EntityUpdater,
+  type EntitySchema,
+  type EntityWriteCondition,
+  type GetEntityRequest,
+  type SourceReadOption,
+  type UpdateEntityOptions,
+  type UpdateEntityRequest,
+} from "./entity-requests";
+export {
+  baseEntityParserSchema,
+  baseEntitySchema,
+  supersessionFields,
+  type BaseEntity,
+} from "./base-entity";
+export {
+  canWriteVisibility,
+  canonicalContentVisibilitySchema,
+  contentVisibilitySchema,
+  getVisibleContentVisibilities,
+  isVisibleWithinScope,
+  narrowerVisibilityScope,
+  normalizeContentVisibility,
+  permissionToVisibilityScope,
+  type ContentVisibility,
+  type RawContentVisibility,
+} from "./content-visibility";
+export {
+  canWriteGroups,
+  entityGroupsSchema,
+  groupsAtVisibility,
+  peopleGroupNameKey,
+  peopleGroupNameSchema,
+  sameGroups,
+} from "./entity-groups";
+export {
+  ALLOW_SHARING_REMEDY,
+  StaysHereRefusal,
+  UNNAMED_BRAIN,
+  WRITE_APART_REMEDY,
+  brainNameSchema,
+  distinctBrains,
+  fromBrainsSchema,
+  keptHereNotice,
+  keptHereQuestion,
+  keptHereReason,
+  leavesTheSite,
+  namedBrains,
+  onlyAdminKeepsHere,
+  readFromBrains,
+  sameBrains,
+  staysHereRefusalIn,
+} from "./entity-brains";
+export {
   askContentSchema,
   askContentFrontmatterSchema,
   type AskContent,
   type AskContentFrontmatter,
 } from "./ask-content";
-export { parseAskContent } from "./ask-content-markdown";
+export { askContentFromRecord } from "./ask-content-markdown";
+export { studioApprovalRequested } from "./studio-approval";
 export {
   ASK_BOX_ATTRIBUTE,
   ASK_COVER_ATTRIBUTE,
@@ -12,12 +75,12 @@ export {
   ASK_CLOSING_ATTRIBUTE,
   ASK_DOCK_ATTRIBUTE,
   ASK_BOX_SCRIPT_PATH,
-  ASK_BOX_STATE_KEY,
-  ASK_BOX_STATE_NAMESPACE,
   ASK_KEYBOARD_ATTRIBUTE,
   ASK_NAME_ATTRIBUTE,
   ASK_PAGE_LOCK_ATTRIBUTE,
   ASK_PLACEHOLDER_ATTRIBUTE,
+  ASK_FILL_ATTRIBUTE,
+  ASK_DRAFT_KEY,
   ASK_SHEET_HISTORY_KEY,
   ASK_READY_ATTRIBUTE,
   ASK_SEND_ATTRIBUTE,
@@ -40,20 +103,80 @@ export {
   ASK_AIMED_EVENT,
   ASK_STATUS_ATTRIBUTE,
   ASK_STYLED_ATTRIBUTE,
-  askBoxAvailabilitySchema,
   answeredBy,
-  askSourcesDetailSchema,
   sourceBrainSchema,
-  type AskBoxAvailability,
-  type AskSourcesDetail,
-  type SourceBrain,
 } from "./ask-box";
 export {
-  AGENT_ACTION_REQUEST_CHANNEL,
+  A2A_CONTACT_APPROVALS_NAMESPACE,
+  A2A_EXTENDED_CARD_METHOD,
+  ENTITY_SHARING_EXTENSION_URI,
+  entitySharingRequestSchema,
+  sharedEntitySchema,
+  sharedEntityAttestationSchema,
+  sharedEntityListingSchema,
+  sharedEntityListAskResponseSchema,
+  a2aSharedEntityListContract,
+  a2aTrustedSkillsContract,
+  trustedSkillsAskResponseSchema,
+  type TrustedSkill,
+  type TrustedSkillsAskResponse,
+  a2aEntryResolveContract,
+  a2aEntrySearchContract,
+  entrySearchAcrossBrainsContract,
+  connectedBrainsContract,
+  consultationPeersContract,
+  consultationInterfaceType,
+  entryLinkResolveContract,
+  type ConnectedBrains,
+  type EntryLinkResolution,
+  entrySearchAnswerSchema,
+  entrySearchResponseSchema,
+  entrySearchResultSchema,
+  MAX_ENTRY_SEARCH_QUERY,
+  MAX_ENTRY_SEARCH_RESULTS,
+  MAX_ENTRY_SEARCH_VECTOR_DIMENSIONS,
+  entrySearchVectorSchema,
+  type EntrySearchVector,
+  type EntrySearchAcrossBrainsResponse,
+  type EntrySearchAnswer,
+  type EntrySearchResponse,
+  type EntrySearchResult,
+  entryResolveResponseSchema,
+  resolvedEntrySchema,
+  type EntryResolveResponse,
+  type ResolvedEntry,
+  type SharedEntityListing,
+  type SharedEntityListAskResponse,
+  sharedEntityStatement,
+  SHARED_COPY_ENTITY_TYPE,
+  type SharedEntityAttestation,
+  a2aSharedEntityContract,
+  sharedEntityAskResponseSchema,
+  type SharedEntityAskResponse,
+  type EntitySharingRequest,
+  type SharedEntity,
+  a2aContactApprovalSchema,
+  type A2AContactApproval,
+  a2aAgentsContract,
+  a2aAskContract,
+  networkAskMessage,
+  a2aCallContract,
+  a2aPeerAnswerSchema,
+  a2aTurnContract,
+  type A2ADirectoryAgent,
+  type A2APeerAnswer,
+  a2aPeerTrustChangedChannel,
+  a2aPeerTrustChangedPayloadSchema,
+  type A2APeerTrustChangedPayload,
+} from "./a2a";
+export {
+  linkedInPublishingTokenContract,
+  type LinkedInPublishingToken,
+} from "./linkedin-publishing";
+export {
+  agentActionContract,
   agentActionRequestSchema,
-  agentEventActionSchema,
   type AgentActionRequest,
-  type AgentEventAction,
 } from "./agent-action";
 export {
   AgentResponseSchema,
@@ -64,6 +187,7 @@ export {
   AttachmentCardDataSchema,
   AttachmentCardSchema,
   SourceCitationSchema,
+  addressedPeerSource,
   SourcesCardSchema,
   PromptChatActionSchema,
   EventChatActionSchema,
@@ -78,6 +202,8 @@ export {
   type AttachmentCardSource,
   type AttachmentCardData,
   type AttachmentCard,
+  agentTurnFailedMessage,
+  approvedActionFailedMessage,
   askedBeforeSchema,
   type AskedBefore,
   type SourceCitation,
@@ -91,58 +217,212 @@ export {
   type ToolResultData,
 } from "./agent-response";
 export {
-  GUEST_ASKED_BEFORE_CHANNEL,
+  publishedQuestionsContract,
+  type PublishedQuestion,
+} from "./published-questions";
+export {
+  askedBeforeContract,
   askedBeforeRequestSchema,
-  askedBeforeHitSchema,
   askedBeforeResponseSchema,
-  firstAskedBeforeHit,
   type AskedBeforeRequest,
-  type AskedBeforeHit,
   type AskedBeforeResponse,
 } from "./asked-before";
 export {
-  AGENT_CONTEXT_REQUEST_CHANNEL,
+  COMMENT_CONTEXT_LENGTH,
+  COMMENT_ENTITY_TYPE,
+  COMMENT_FOLLOWING_INTERFACES,
+  COMMENT_PASSAGE_LENGTH,
+  COMMENT_PROPOSAL_LENGTH,
+  COMMENT_TEXT_LENGTH,
+  COMMENT_THREAD_LENGTH,
+  commentActContract,
+  commentActionSchema,
+  commentFollowContract,
+  commentListContract,
+  commentMarkSchema,
+  commentPassageSchema,
+  commentPersonSchema,
+  commentProposalSchema,
+  commentOpenThreadsContract,
+  commentProposeContract,
+  commentRoomsContract,
+  commentRemarkSchema,
+  commentThreadSchema,
+  commentWaitContract,
+  type CommentActRequest,
+  type CommentActResponse,
+  type CommentAction,
+  type CommentFollowRequest,
+  type CommentListRequest,
+  type CommentListResponse,
+  type CommentMark,
+  type CommentPassage,
+  type CommentPerson,
+  type CommentProposal,
+  type CommentProposalOutcome,
+  type CommentRemark,
+  type CommentThread,
+  type CommentWaitRequest,
+} from "./comments";
+export {
+  CONFLICT_ENTITY_TYPE,
+  conflictActionSchema,
+  resolveConflictContract,
+  resolveConflictRequestSchema,
+  resolveConflictResponseSchema,
+  type ResolveConflictResponse,
+  type ResolveConflictRequest,
+  conflictOriginSchema,
+  recordConflictContract,
+  recordConflictRequestSchema,
+  recordConflictResponseSchema,
+  type ConflictOrigin,
+  type RecordConflictRequest,
+  type RecordConflictResponse,
+} from "./conflict";
+export {
+  agentContextContract,
   agentContextPermissionLevelSchema,
+  type AgentContextPermissionLevel,
   agentContextRequestSchema,
-  agentContextItemSchema,
-  agentContextResponseSchema,
-  parseAgentContextItems,
   type AgentContextRequest,
   type AgentContextItem,
   type AgentContextResponse,
 } from "./agent-context";
+export { replyDraftContract, type ReplyDraftRequest } from "./reply-draft";
+export {
+  PRECEDING_MESSAGE_INSTRUCTION,
+  precedingAssistantMessage,
+} from "./preceding-message";
 export {
   ASSISTANT_TURN_METADATA_KEY,
   assistantTurnSchema,
   type AssistantTurn,
 } from "./assistant-turn";
+export { answerReadersSchema, type AnswerReaders } from "./answer-readers";
 export {
-  actorRefFromLegacy,
   actorRefKey,
   actorRefSchema,
   authenticatedUserId,
   createExternalActorId,
   type ActorRef,
-  type LegacyActorIdentity,
 } from "./actor-ref";
 export {
-  AUTH_PRINCIPAL_RESOLVE_CHANNEL,
-  authPrincipalAttributionSchema,
+  authPrincipalResolveContract,
   authPrincipalResolveRequestSchema,
   authPrincipalResolveResponseSchema,
   type AuthPrincipalAttribution,
-  type AuthPrincipalResolveRequest,
   type AuthPrincipalResolveResponse,
 } from "./auth-principal";
 export {
-  EMAIL_INBOUND,
+  assignableMembers,
+  type A2APeerTrustRecord,
+  type A2APrivateJwk,
+  type A2APublicJwk,
+  type A2ASigningKey,
+  type AppendAuthAuditEventInput,
+  type AssignableMember,
+  type AttachAuthIdentityInput,
+  type AuthAuditEvent,
+  type AuthAuditQuery,
+  type AuthAuditQueryResult,
+  type AuthAppPasswordAccess,
+  type AuthAppPasswordGrant,
+  type AuthBearerGrant,
+  type AuthExternalPeerInvitationAccess,
+  type AuthIdentityAccessResolution,
+  type AuthInvitationAccess,
+  type AuthMutationContext,
+  type AuthPrincipal,
+  type EntitySharingTarget,
+  type EntityReadGrantOperation,
+  entityReadGrantOperationSchema,
+  entitySharingTargetSchema,
+  type EntityReadGrantAccess,
+  type EntityReadGrantReader,
+  type PeopleGroup,
+  type PeopleGroupAccess,
+  type PeopleGroupOperation,
+  peopleChangedChannel,
+  peopleGroupOperationSchema,
+  type CreateInvitationRequest,
+  type GrantA2APeerTrustInput,
+  type InviteExternalPeerPersonRequest,
+  type LinkExternalPeerRequest,
+  type ResolveAuthIdentityInput,
+  type UnlinkExternalPeerRequest,
+  type UserPasskeyRegistration,
+  type VerifiedAccessToken,
+} from "./auth-access";
+export {
+  oauthClientIdentityClaimSchema,
+  provisionOAuthClientInputSchema,
+  type OAuthClientIdentityClaim,
+  type ProvisionOAuthClientInput,
+} from "./oauth-client";
+export {
+  AUTH_ADMIN_MUTATION_ACTIONS,
+  AUTH_BRAIN_ANCHOR_CONFIG_KINDS,
+  AUTH_USER_ROLES,
+  AUTH_USER_STATUSES,
+  previewLoginAdmits,
+  type AuthAdminMutationAction,
+  type AuthAdminPrincipal,
+  type AuthAdminRole,
+  type AuthAdminStatus,
+  type AuthAdminUserSummary,
+  type AuthAuditEventSummary,
+  type AuthBrainAnchorConfigKind,
+  type AuthBrainAnchorSummary,
+  type AuthExternalPeerSummary,
+  type AuthIdentityProposalInput,
+  type AuthIdentityReconciliationResponse,
+  type AuthIdentityDetail,
+  type AuthIdentitySummary,
+  type AuthInvitationChannelSummary,
+  type AuthInvitationSummary,
+  type AuthPasskeySummary,
+  type AuthSetupDeliveryInput,
+} from "./auth-admin";
+export {
+  AUTH_ACCOUNT_MUTATION_ACTIONS,
+  type AuthAccountAppPassword,
+  type AuthAccountAppPasswordSecret,
+  type AuthAccountConnectedChannel,
+  type AuthAccountLinkedBrain,
+  type AuthAccountSignInApproval,
+  type AuthAccountMutation,
+  type AuthAccountPasskey,
+  type AuthAccountPluginSettingsField,
+  type AuthAccountPluginSettingsForm,
+  type AuthAccountPluginSettingsMutation,
+  type AuthAccountRole,
+  type AuthAccountSessionSummary,
+  type AuthAccountSnapshot,
+} from "./auth-account";
+export {
+  inboundEmailContract,
   inboundEmailSchema,
   type InboundEmail,
   type InboundEmailAddress,
   type InboundEmailSender,
 } from "./inbound-email";
 export {
-  EMAIL_SOURCE_READ,
+  discussionCommentSchema,
+  discussionDetailContract,
+  discussionDetailRequestSchema,
+  discussionDetailResponseSchema,
+  discussionObservationSchema,
+  discussionObservedAckSchema,
+  discussionObservedContract,
+  discussionSourceIdSchema,
+  type DiscussionComment,
+  type DiscussionDetailRequest,
+  type DiscussionDetailResponse,
+  type DiscussionObservation,
+} from "./discussion";
+export {
+  emailSourceReadContract,
   emailSourceReadRequestSchema,
   emailSourceReadResponseSchema,
   type EmailSourceMessage,
@@ -151,11 +431,7 @@ export {
 } from "./email-source-read";
 export {
   hashInterfacePrincipal,
-  normalizeInterfacePrincipal,
   parseConfiguredInterfacePrincipal,
-  type InterfaceAnchorBindingState,
-  type InterfacePrincipalGrantState,
-  type InterfacePrincipalRef,
   type RuntimeInterfacePrincipalState,
 } from "./interface-principal";
 export { dbConfigSchema, type DbConfig } from "./db-config";
@@ -165,9 +441,20 @@ export {
 } from "./generation-result";
 export { JobResult } from "./job-result";
 export {
+  SDK_ERROR_MESSAGE_MAX_LENGTH,
+  SdkError,
+  clipPublicMessage,
+  sdkErrorFrom,
+  sdkErrorCodeSchema,
+  sdkErrorSchema,
+  toSdkError,
+  sdkErrorHttpStatus,
+  type SdkErrorCode,
+  type SdkErrorData,
+} from "./sdk-error";
+export {
   jsonObjectSchema,
   jsonValueSchema,
-  type IsJsonValue,
   type JsonObject,
   type JsonObjectOutputGuard,
   type JsonPrimitive,
@@ -176,41 +463,84 @@ export {
 export { messageRoleSchema, type MessageRole } from "./message-role";
 export {
   OperationProvenanceSchema,
-  ProvenanceEntityReferenceSchema,
   type OperationProvenance,
   type ProvenanceEntityReference,
 } from "./operation-provenance";
 export {
-  A2A_CHANNELS,
-  BUTTONDOWN_CHANNELS,
-  CONVERSATION_CHANNELS,
-  DASHBOARD_CHANNELS,
-  DIRECTORY_SYNC_CHANNELS,
+  SPACE_NOTICE_ITEM_LIMIT,
+  SPACE_NOTICE_VALUE_LIMIT,
+  spaceNoticeActionContract,
+  spaceNoticeContract,
+  spaceNoticeContentSchema,
+  type SpaceNoticeAction,
+  type SpaceNoticeContent,
+  type SpaceNoticeRequest,
+  type SpaceNoticeResult,
+} from "./space-notice";
+export {
   ENTITY_CHANNELS,
-  GENERATE_CHANNELS,
-  IMAGE_CHANNELS,
   JOB_CHANNELS,
   NEWSLETTER_CHANNELS,
   PLUGIN_CHANNELS,
-  PROJECT_CHANNELS,
-  PROJECTION_CHANNELS,
-  PUBLISH_ASSET_CHANNELS,
   PUBLISH_CHANNELS,
   SHELL_CHANNELS,
-  SITE_BUILDER_CHANNELS,
-  SITE_CHANNELS,
-  SOCIAL_CHANNELS,
+  inboxChangedChannel,
+  publishCompletedChannel,
+  publishFailedChannel,
+  type PublishCompletedPayload,
+  type PublishFailedPayload,
 } from "./message-channels";
+export { defineChannel, isChannel, type Channel } from "./channel";
 export {
+  authIdentityLinkedChannel,
+  authIdentityLinkedPayloadSchema,
+  type AuthIdentityLinkedPayload,
+  peopleGroupCreatedChannel,
+  peopleGroupCreatedPayloadSchema,
+  type PeopleGroupCreatedPayload,
+} from "./auth-events";
+export {
+  ASK_BOX_STATE_KEY,
+  askBoxAvailabilityState,
+  type AskBoxAvailability,
+} from "./ask-box-state";
+export {
+  defineSharedState,
+  isSharedState,
+  sharedStateNamespace,
+  type SharedState,
+} from "./shared-state";
+export {
+  directorySyncPathContract,
   directorySyncPathRequestSchema,
   directorySyncPathResponseSchema,
-  type DirectorySyncPathRequest,
 } from "./directory-sync-path";
-export { PROGRESS_STEPS, type ProgressStep } from "./progress-steps";
+export {
+  siteSectionOfTextContract,
+  siteSectionOfTextRequestSchema,
+  siteSectionOfTextResponseSchema,
+  siteSectionOfTextSchema,
+  type SiteSectionOfText,
+  sitePageTextsContract,
+  sitePageTextsRequestSchema,
+  sitePageTextsResponseSchema,
+  sitePageTextsSchema,
+  type SitePageTexts,
+} from "./site-section-of-text";
+export {
+  directorySyncStatusContract,
+  type DirectorySyncStatusResponse,
+} from "./directory-sync-status";
+export { PROGRESS_STEPS } from "./progress-steps";
 export {
   ProjectionWaveReadySchema,
+  projectionWaveReadyContract,
   type ProjectionWaveReady,
 } from "./projection-wave";
+export {
+  storedContentRestateContract,
+  type StoredContentRestateAnswer,
+} from "./stored-content-restate";
 export {
   DEFAULT_STYLE_GUIDE,
   fetchStyleGuide,
@@ -218,7 +548,10 @@ export {
   formatStyleGuidance,
   formatVisualGuidance,
   formatVoiceGuidance,
-  parseStyleGuideContent,
+  recordFields,
+  storedDocumentParts,
+  styleGuideFromRecord,
+  type FrontmatterRecord,
   type StyleGuideEntityReader,
   styleGuideFrontmatterSchema,
   styleGuideMessagingSchema,
@@ -231,22 +564,134 @@ export {
   type StyleGuideVisual,
   type StyleGuideVoice,
 } from "./style-guide";
+export { siteHeadScriptsContract } from "./site-head-scripts";
+export {
+  capacityLimitSchema,
+  capacityReportContract,
+  capacityReportSchema,
+  type CapacityLimit,
+  type CapacityReport,
+} from "./capacity";
+export {
+  siteEntryLinksContract,
+  siteEntryLinksResponseSchema,
+} from "./site-entry-links";
+export {
+  entityStarterSchema,
+  entityStartersContract,
+  entityStartersRequestSchema,
+  entityStartersResponseSchema,
+  type EntityStarter,
+} from "./entity-starters";
+export {
+  formTrialContract,
+  formTrialRequestSchema,
+  formTrialResponseSchema,
+  formTrialScoredSchema,
+  type FormTrialRequest,
+  type FormTrialResponse,
+  type FormTrialScored,
+} from "./form-trial";
 export {
   SITE_BUILD_MANIFEST_FILE,
   SITE_BUILD_MANIFEST_PATH,
-  type SiteBuildCompletedPayload,
+  siteBuildRequestContract,
+  siteBuildStagingContract,
+  siteEdgePurgeContract,
   type SiteBuildStagingPayload,
 } from "./site-build";
 export {
-  PLAYBOOKS_REGISTER_LIFECYCLE_STARTER,
-  lifecycleStarterRegistrationSchema,
+  lifecycleStarterRegistrationContract,
+  type LifecycleStarterRegistrationResult,
   type LifecycleStarterRegistration,
 } from "./playbook-lifecycle-starter";
+export {
+  playbookProgressContract,
+  type PlaybookProgress,
+} from "./playbook-progress";
+export {
+  playbookSeedContract,
+  type PlaybookSeed,
+  type PlaybookSeedResult,
+} from "./playbook-seed";
+export {
+  profileImportApplyContract,
+  profileImportFieldNameSchema,
+  profileImportFieldNames,
+  profileImportFieldSchema,
+  profileImportFieldsSchema,
+  profileImportOutcomeSchema,
+  profileImportPreviewContract,
+  type ProfileImportField,
+  type ProfileImportFieldName,
+  type ProfileImportFields,
+  type ProfileImportOutcome,
+} from "./profile-import";
+export {
+  SOURCES_PER_TOPIC,
+  ownTopicSources,
+  topicSourceKey,
+  type NearSource,
+  type TopicNeighbourhood,
+} from "./topic-ownership";
+export {
+  publishAssetDefinitionSchema,
+  publishAssetRegisterContract,
+  publishRegisterContract,
+  type PublishAssetDefinition,
+  type PublishAssetTargetField,
+  type PublishConfig,
+  type PublishExecutionMode,
+} from "./publish-register";
+export {
+  publishRequestContract,
+  publishRequestSchema,
+  publishRequestResponseSchema,
+  type PublishRequest,
+  type PublishRequestResponse,
+} from "./publish-request";
+export {
+  ASKED_ENTRY_MAX_LENGTH,
+  ASK_ID_MAX_LENGTH,
+  agentAskConfirmContract,
+  agentAskConfirmRequestSchema,
+  agentAskConfirmResponseSchema,
+  agentAskContract,
+  agentAskRequestSchema,
+  agentAskResponseSchema,
+  askedEntrySchema,
+  askerSchema,
+  type AgentAskConfirmRequest,
+  type AgentAskRequest,
+  type AgentAskResponse,
+  type AskedEntry,
+  type Asker,
+} from "./agent-ask";
+export {
+  generateExecuteContract,
+  generateReportFailureContract,
+  generateReportSuccessContract,
+  type GenerateReportFailurePayload,
+  type GenerateReportSuccessPayload,
+} from "./generation-commands";
+export {
+  internalPublishProvider,
+  publishVideoMediaTypes,
+} from "./publish-types";
+export {
+  generateFromSourcesContract,
+  generateFromSourcesRequestSchema,
+  generateFromSourcesResponseSchema,
+  type GenerateFromSourcesRequest,
+  type GenerateFromSourcesResponse,
+} from "./generation-from-sources";
 export type {
   PublishResult,
   PublishProvider,
   PublishImageData,
   PublishMediaData,
+  PublishVideoData,
+  PublishVideoMediaType,
 } from "./publish-types";
 export {
   defaultQueryResponseSchema,
@@ -259,50 +704,117 @@ export {
   type UpdateEntityResponse,
 } from "./response-types";
 export {
-  NOTIFICATIONS_SEND,
+  notificationsSendContract,
   NOTIFICATION_FAILURES,
-  notificationFailureCode,
+  notificationTransportCodeSchema,
   notificationRecipientSchema,
   sendNotificationResultSchema,
   sendNotificationSchema,
-  type EmailNotificationRecipient,
   type NotificationRecipient,
-  type NotificationSensitivity,
-  type ParsedSendNotification,
   type SendNotificationInput,
   type SendNotificationResult,
 } from "./notification";
 export {
-  TOPIC_TITLES_MESSAGE,
-  topicTitlesResponseSchema,
-  type TopicTitlesResponse,
-} from "./topic-titles";
+  newsletterSubscribersContract,
+  newsletterSubscriberChangeSchema,
+  newsletterSubscriberChangeResultSchema,
+  type NewsletterSubscriberChange,
+  type NewsletterSubscriberChangeResult,
+} from "./newsletter-subscribers";
+export { topicTitlesContract, topicTitlesResponseSchema } from "./topic-titles";
 export {
-  TOPIC_SOURCE_TYPES_MESSAGE,
-  topicSourceTypesResponseSchema,
+  collectionMembersContract,
+  collectionTypesContract,
+} from "./collection-members";
+export {
+  DEFAULT_PROJECT_GROUPING,
+  projectGroupingContract,
+} from "./project-grouping";
+export {
+  STUDIO_ENTRY_CONTEXT_SOURCE,
+  STUDIO_PROJECT_SOURCE,
+  projectEntryItem,
+  parseStudioEntryContextItemId,
+  studioEntryContextContract,
+  entryCommentText,
+  ENTRY_COMMENT_REMARKS,
+  ENTRY_CHANGED_BY_ACTIONS,
+  ENTRY_COMMENT_THREADS,
+  type StudioEntryComment,
+  studioEntryContextItemId,
+  studioEntryAttachment,
+  type StudioEntryContext,
+} from "./studio-entry-context";
+export {
+  STUDIO_LIBRARY_SOURCE,
+  studioLibraryContextContract,
+} from "./studio-library-context";
+export {
+  STUDIO_PAGE_CONTEXT_SOURCE,
+  studioPageContextContract,
+  type StudioPageContext,
+} from "./studio-page-context";
+export {
+  topicSourceTypesContract,
   type TopicSourceTypesResponse,
 } from "./topic-source-types";
 export {
-  NOTE_CAPTURE_MESSAGE,
+  noteCaptureContract,
   noteCaptureRequestSchema,
   noteCaptureResponseSchema,
   type NoteCaptureRequest,
   type NoteCaptureResponse,
 } from "./note-capture";
+export {
+  OAUTH_BROKER_PATHS,
+  oauthBrokerAuthorizationRequestSchema,
+  oauthBrokerAuthorizationResponseSchema,
+  oauthBrokerCallbackPath,
+  oauthBrokerGrantRedemptionRequestSchema,
+  oauthBrokerGrantRedemptionResponseSchema,
+  oauthBrokerProviderIdSchema,
+  oauthBrokerReturnSchema,
+  type OAuthBrokerAuthorizationResponse,
+  type OAuthBrokerGrantRedemptionResponse,
+  type OAuthBrokerProvider,
+  type OAuthBrokerReturnError,
+} from "./oauth-broker";
 export type {
   HeadCollectorInterface,
   HeadProps,
   ImageRenderer,
   RenderedImageRef,
+  WikiLinkResolver,
 } from "./render";
-export type { ConsoleSurface, SurfacePermissionLevel } from "./console";
+export type {
+  ConsoleJumpDestination,
+  ConsoleSurface,
+  SurfacePermissionLevel,
+} from "./console";
+export { consoleJumpDestinationsContract } from "./console";
+export type {
+  KnowledgeMapCategory,
+  KnowledgeMapCategoryId,
+  KnowledgeMapKind,
+  KnowledgeMapPointCategoryId,
+} from "./knowledge-map";
+export {
+  KNOWLEDGE_MAP_CATEGORIES,
+  knowledgeMapCategory,
+  knowledgeMapCategoryOfKind,
+  knowledgeMapPointCategory,
+} from "./knowledge-map";
 export { MCP_INTERACTION_ID } from "./mcp";
+export { WEBDAV_INTERACTION_ID } from "./webdav";
 export {
   CHAT_INTERACTION_ID,
   STUDIO_ACCOUNT_WORKSPACE_ID,
   STUDIO_AI_TOOLS_SECTION,
+  STUDIO_DRIVE_SECTION,
   STUDIO_INTERACTION_ID,
+  STUDIO_SHARED_WORKSPACE_ID,
   studioAiToolsHref,
+  studioSharedHref,
 } from "./studio-links";
 
 export {
@@ -310,3 +822,175 @@ export {
   DEFAULT_FAVICON_PATH,
   DEFAULT_FAVICON_SVG,
 } from "./favicon";
+export type { WebRouteRole } from "./web-route-role";
+export {
+  SOCIAL_LINK_PLATFORM_LABELS,
+  socialLinkPlatformSchema,
+  socialLinkSchema,
+  type SocialLink,
+  type SocialLinkPlatform,
+  contactEmailOf,
+} from "./social-link";
+export {
+  defineBusContract,
+  type BusAnswerMeta,
+  type BusCollection,
+  type BusContract,
+  type BusResult,
+} from "./bus-contract";
+export { defineJobContract, type JobContract } from "./job-contract";
+export {
+  imageAspectRatioSchema,
+  imageDescribeJobContract,
+  imageDescribeJobInputSchema,
+  imageGenerateJobContract,
+  imageGenerateJobInputSchema,
+  imageRenderSourceJobContract,
+  imageRenderSourceJobInputSchema,
+  type ImageAspectRatio,
+  type ImageDescribeJobInput,
+  type ImageGenerateJobInput,
+  type ImageRenderSourceJobInput,
+} from "./image-jobs";
+export {
+  documentDescribeJobContract,
+  documentDescribeJobInputSchema,
+  documentKeepJobContract,
+  documentKeepJobInputSchema,
+  type DocumentDescribeJobInput,
+  type DocumentKeepJobInput,
+} from "./document-jobs";
+export {
+  reasoningEffortSchema,
+  type ReasoningEffort,
+} from "./reasoning-effort";
+export {
+  ROOM_FILE_MAX_BYTES,
+  ROOM_IMAGE_TYPES,
+  ROOM_MESSAGE_MAX_LENGTH,
+  roomFileContract,
+  roomGroupContract,
+  roomFileSendContract,
+  roomPageSchema,
+  projectNoticesContract,
+  ROOM_ENTRY_STATE,
+  roomEntrySchema,
+  type RoomEntry,
+  type RoomDoorPlate,
+  roomReadersContract,
+  type RoomReadersRequest,
+  type RoomReadersView,
+  roomMissedContract,
+  roomMissedInputSchema,
+  type RoomMissedInput,
+  type RoomMissedRequest,
+  type RoomMissedView,
+  roomReadContract,
+  roomSchema,
+  roomSendContract,
+  roomSendInputSchema,
+  roomActivityContract,
+  roomActivityInputSchema,
+  type RoomActivityInput,
+  type RoomActivityState,
+  type RoomActivityView,
+  roomSeenContract,
+  roomSeenInputSchema,
+  roomAddContract,
+  roomAddInputSchema,
+  roomInvitationContract,
+  roomPersonSchema,
+  roomInvitationInputSchema,
+  ROOM_NOTE_MARK,
+  type RoomInvitation,
+  type RoomInvitationInput,
+  type RoomInvitationRequest,
+  type RoomInvitedView,
+  type RoomOpenedView,
+  type RoomTeam,
+  roomLeaveContract,
+  roomLeaveInputSchema,
+  roomWithdrawContract,
+  roomWithdrawInputSchema,
+  type RoomWithdrawInput,
+  type RoomWithdrawRequest,
+  roomOpenContract,
+  roomOpenInputSchema,
+  ROOM_NAME_MAX_LENGTH,
+  ROOM_WINDOW,
+  roomsListContract,
+  roomWaitContract,
+  type Room,
+  type RoomAccess,
+  type RoomFile,
+  type RoomFileRequest,
+  type RoomFileSendRequest,
+  type RoomMessageView,
+  type RoomPageView,
+  type RoomEditView,
+  type RoomMark,
+  type RoomMarkEvent,
+  type RoomMarkInput,
+  ROOM_MARKS,
+  roomMarkSchema,
+  roomMarkContract,
+  type RoomPerson,
+  type RoomReadRequest,
+  type RoomSeenInput,
+  type RoomSeenRequest,
+  type RoomSendInput,
+  type RoomSendRequest,
+  type RoomWaitRequest,
+  type RoomAddInput,
+  type RoomAddRequest,
+  type RoomKind,
+  type RoomLeaveInput,
+  type RoomLeaveRequest,
+  type RoomOpenInput,
+  type RoomOpenRequest,
+  type RoomsView,
+} from "./rooms";
+export * from "./room-doors";
+export {
+  BRAIN_BOT_LOCALPART,
+  matrixEncryptContract,
+  type MatrixEncryptAnswer,
+  type MatrixEncryptRequest,
+  isBrainBotUserId,
+  MATRIX_USER_ID_PATTERN,
+  matrixUserIdSchema,
+  matrixBotCredentialsContract,
+  matrixBotCredentialsSchema,
+  type MatrixBotCredentials,
+} from "./matrix";
+export {
+  CANONICAL_BUNDLE_IDS,
+  type CanonicalBundleId,
+} from "./capability-bundles";
+export {
+  compareBySeriesPosition,
+  getSeriesName,
+  parseSeriesFields,
+  type SeriesSourceFields,
+} from "./series-membership";
+export {
+  DEFAULT_PUBLIC_TURN_MICRO_USD,
+  spendAdoptBudgetContract,
+  spendAdoptRequestSchema,
+  spendAdoptedSchema,
+  spendFeatureSchema,
+  spendRefusalSchema,
+  spendReserveContract,
+  spendReserveRequestSchema,
+  spendReservationSchema,
+  spendSettleContract,
+  spendSettleRequestSchema,
+  spendSettledChannel,
+  spendSettledSchema,
+  spendStatusContract,
+  spendStatusSchema,
+  type SpendFeature,
+  type SpendRefusal,
+  type SpendReservation,
+  type SpendStatus,
+} from "./spend";

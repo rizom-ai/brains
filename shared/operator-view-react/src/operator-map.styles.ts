@@ -7,24 +7,24 @@ export const mapStyles: Record<
   | "ambient"
   | "canvas"
   | "coordinates"
+  | "pan"
   | "graphic"
   | "tallGraphic"
   | "empty"
   | "summary"
+  | "summaryPair"
   | "metric"
   | "value"
   | "valueCell"
   | "label"
   | "status"
-  | "statusDot"
-  | "good"
-  | "warn",
+  | "statusDot",
   stylex.StyleXStyles
 > = stylex.create({
   frame: {
     position: "relative",
     minWidth: 0,
-    minHeight: { default: 360, "@media (max-width: 700px)": 260 },
+    minHeight: { default: 360, "@media (max-width: 720px)": 260 },
     overflow: "hidden",
     isolation: "isolate",
     borderWidth: 1,
@@ -41,9 +41,10 @@ export const mapStyles: Record<
     display: "grid",
     gridTemplateColumns: {
       default: "minmax(0,2.25fr) minmax(250px,.75fr)",
-      "@media (max-width: 700px)": "minmax(0,1fr)",
+      // On a tablet the index goes under the map, so the map keeps its size.
+      "@media (max-width: 900px)": "minmax(0,1fr)",
     },
-    minHeight: { default: 480, "@media (max-width: 700px)": 0 },
+    minHeight: { default: 480, "@media (max-width: 900px)": 0 },
   },
   joined: { borderRadius: "4px 4px 8px 8px" },
   ambient: {
@@ -53,7 +54,9 @@ export const mapStyles: Record<
   canvas: {
     position: "relative",
     minWidth: 0,
-    minHeight: { default: 0, "@media (max-width: 700px)": 320 },
+    // On a phone the axis has its own band, so no label runs under it.
+    paddingTop: { default: 0, "@media (max-width: 720px)": 34 },
+    minHeight: { default: 0, "@media (max-width: 720px)": 320 },
     overflow: "hidden",
     backgroundImage:
       "linear-gradient(color-mix(in srgb, var(--console-secondary) 4%, transparent) 1px,transparent 1px),linear-gradient(90deg,color-mix(in srgb, var(--console-secondary) 4%, transparent) 1px,transparent 1px)",
@@ -71,46 +74,59 @@ export const mapStyles: Record<
   coordinates: {
     position: "absolute",
     zIndex: 2,
-    inset: "15px 18px auto",
+    inset: {
+      default: "15px 18px auto",
+      "@media (max-width: 720px)": "12px 14px auto",
+    },
     display: "flex",
     justifyContent: "space-between",
     gap: 8,
     color: "var(--console-text-faint)",
     fontFamily: "var(--console-mono)",
-    fontSize: 7,
+    fontSize: 11,
     letterSpacing: ".12em",
     textTransform: "uppercase",
     overflowWrap: "anywhere",
   },
-  graphic: {
-    display: "block",
-    width: { default: "100%", "@media (max-width: 700px)": "155%" },
-    height: "auto",
-    minHeight: { default: 360, "@media (max-width: 700px)": 260 },
-    maxWidth: { default: null, "@media (max-width: 700px)": "none" },
-    transform: {
-      default: "none",
-      "@media (max-width: 700px)": "translateX(-18%)",
-    },
-  },
-  tallGraphic: {
+  pan: {
     position: "relative",
     zIndex: 1,
-    width: { default: "100%", "@media (max-width: 700px)": "140%" },
-    minHeight: { default: 480, "@media (max-width: 700px)": 320 },
-    transform: {
+    minWidth: 0,
+    overflowX: { default: "visible", "@media (max-width: 720px)": "auto" },
+    overflowY: { default: "visible", "@media (max-width: 720px)": "hidden" },
+    overscrollBehaviorInline: "contain",
+    scrollSnapType: {
       default: "none",
-      "@media (max-width: 700px)": "translateX(-15%)",
+      "@media (max-width: 720px)": "x mandatory",
     },
+    scrollbarWidth: "none",
+    // Inside the frame, whose rounded clip would cut a ring drawn outside.
+    outlineStyle: { default: "none", ":focus-visible": "solid" },
+    outlineWidth: 2,
+    outlineColor: "var(--console-accent)",
+    outlineOffset: -2,
+  },
+  // Both maps share one phone scale, so their labels read alike (about 8px).
+  graphic: {
+    display: "block",
+    width: { default: "100%", "@media (max-width: 720px)": "200%" },
+    height: "auto",
+    minHeight: { default: 360, "@media (max-width: 720px)": 260 },
+    maxWidth: { default: null, "@media (max-width: 720px)": "none" },
+    scrollSnapAlign: { default: "none", "@media (max-width: 720px)": "center" },
+  },
+  tallGraphic: {
+    minHeight: { default: 480, "@media (max-width: 720px)": 320 },
   },
   empty: {
     display: "grid",
     gridColumn: "1 / -1",
     minWidth: 0,
-    minHeight: { default: 360, "@media (max-width: 700px)": 260 },
+    minHeight: { default: 360, "@media (max-width: 720px)": 260 },
     placeItems: "center",
     padding: 28,
-    color: "var(--console-text-muted)",
+    // Full text: the map's centre glow darkens the field behind it.
+    color: "var(--console-text)",
     fontFamily: "var(--console-display)",
     fontSize: 17,
     fontStyle: "italic",
@@ -121,7 +137,7 @@ export const mapStyles: Record<
     display: "grid",
     gridTemplateColumns: {
       default: "minmax(0,1.15fr) minmax(0,1fr) minmax(0,1fr) fit-content(35%)",
-      "@media (max-width: 700px)": "repeat(3,minmax(0,1fr))",
+      "@media (max-width: 720px)": "repeat(3,minmax(0,1fr))",
     },
     alignItems: "center",
     minWidth: 0,
@@ -135,12 +151,20 @@ export const mapStyles: Record<
     backgroundColor:
       "color-mix(in srgb, var(--console-bg-deep) 64%, transparent)",
   },
+  // Two figures: the same strip with a column fewer.
+  summaryPair: {
+    gridTemplateColumns: {
+      default: "minmax(0,1.15fr) minmax(0,1fr) fit-content(35%)",
+      "@media (max-width: 720px)": "repeat(2,minmax(0,1fr))",
+    },
+  },
   metric: {
     display: "flex",
     flexDirection: "column-reverse",
     minWidth: 0,
     margin: 0,
-    padding: { default: "0 18px", "@media (max-width: 700px)": "0 10px" },
+    // Off the strip's rules: a figure never sits on a line.
+    padding: { default: "10px 18px", "@media (max-width: 720px)": "10px 10px" },
     borderRightWidth: 1,
     borderRightStyle: "solid",
     borderRightColor: "var(--console-rule)",
@@ -151,7 +175,7 @@ export const mapStyles: Record<
     margin: 0,
     color: "var(--console-text)",
     fontFamily: "var(--console-display)",
-    fontSize: { default: 23, "@media (max-width: 700px)": 20 },
+    fontSize: { default: 23, "@media (max-width: 720px)": 20 },
     fontVariationSettings: '"opsz" 72, "SOFT" 20',
     fontWeight: 430,
     lineHeight: 1,
@@ -160,26 +184,27 @@ export const mapStyles: Record<
     marginTop: 6,
     color: "var(--console-text-muted)",
     fontFamily: "var(--console-mono)",
-    fontSize: { default: 8, "@media (max-width: 700px)": 6.5 },
-    lineHeight: { default: 1.5, "@media (max-width: 700px)": 1.4 },
-    letterSpacing: ".13em",
+    fontSize: 11,
+    lineHeight: { default: 1.5, "@media (max-width: 720px)": 1.4 },
+    // Tracking eases on a phone, so a three-up label keeps whole words.
+    letterSpacing: { default: ".13em", "@media (max-width: 720px)": ".06em" },
     textTransform: "uppercase",
   },
   status: {
     display: "flex",
     alignItems: "center",
     gap: 9,
-    margin: { default: "0 18px", "@media (max-width: 700px)": 0 },
-    padding: { default: 0, "@media (max-width: 700px)": "0 10px" },
+    margin: { default: "0 18px", "@media (max-width: 720px)": 0 },
+    padding: { default: 0, "@media (max-width: 720px)": "0 10px" },
     minWidth: 0,
-    minHeight: { default: 0, "@media (max-width: 700px)": 36 },
-    gridColumn: { default: "auto", "@media (max-width: 700px)": "1 / -1" },
-    borderTopWidth: { default: 0, "@media (max-width: 700px)": 1 },
+    minHeight: { default: 0, "@media (max-width: 720px)": 36 },
+    gridColumn: { default: "auto", "@media (max-width: 720px)": "1 / -1" },
+    borderTopWidth: { default: 0, "@media (max-width: 720px)": 1 },
     borderTopStyle: "solid",
     borderTopColor: "var(--console-rule)",
     color: "var(--console-text-muted)",
     fontFamily: "var(--console-mono)",
-    fontSize: 9,
+    fontSize: 11,
     letterSpacing: ".12em",
     textTransform: "uppercase",
     overflowWrap: "anywhere",
@@ -192,6 +217,4 @@ export const mapStyles: Record<
     backgroundColor: "currentColor",
     boxShadow: "0 0 0 5px color-mix(in srgb, currentColor 9%, transparent)",
   },
-  good: { color: "var(--console-ok)" },
-  warn: { color: "var(--console-warn)" },
 });

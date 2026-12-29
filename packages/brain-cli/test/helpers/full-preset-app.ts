@@ -1,10 +1,13 @@
 import defaultSite from "@brains/site-default";
 import {
   App,
+  type AppConfigInput,
+  buildShellConfig,
   parseInstanceOverrides,
   registerPackage,
   resolve,
 } from "@brains/app";
+import { Shell, type ShellDependencies } from "@brains/core";
 import defaultTheme from "@rizom/theme-default";
 import { canonicalBrain } from "../../src/model/canonical-brain";
 
@@ -26,17 +29,33 @@ plugins:
     seedContent: false
 `;
 
-/** A brain with every bundle, its databases and content under one directory. */
+/**
+ * A brain with every bundle, its databases and content under one directory.
+ * `adjust` has the last word on its config, such as a plugin given a test's
+ * own collaborators. `services` stand in for the shell's own.
+ */
 export function createFullPresetApp(
   dataDir: string,
   presetYaml: string = fullPresetYaml,
+  adjust: (config: AppConfigInput) => AppConfigInput = (config) => config,
+  services?: ShellDependencies,
 ): App {
+  const overrides = parseInstanceOverrides(presetYaml);
   const config = resolve(
     canonicalBrain,
-    { AI_API_KEY: "test-key" },
-    parseInstanceOverrides(presetYaml),
+    { OPENAI_API_KEY: "test-key" },
+    {
+      ...overrides,
+      plugins: {
+        ...overrides.plugins,
+        "auth-service": {
+          ...overrides.plugins?.["auth-service"],
+          storageDir: `${dataDir}/auth`,
+        },
+      },
+    },
   );
-  return App.create({
+  const adjusted = adjust({
     ...config,
     shellConfig: {
       ...config.shellConfig,
@@ -50,4 +69,16 @@ export function createFullPresetApp(
       logging: { level: "error" },
     },
   });
+  return App.create(
+    adjusted,
+    services &&
+      Shell.createFresh(
+        buildShellConfig({
+          ...config,
+          ...adjusted,
+          deployment: config.deployment,
+        }),
+        services,
+      ),
+  );
 }

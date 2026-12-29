@@ -25,6 +25,7 @@ import { createSilentLogger, createTestDirectory } from "@brains/test-utils";
 import type { ShellConfigInput } from "../src/config";
 import { DaemonRegistry } from "../src/daemon-registry";
 import { Shell, type ShellDependencies } from "../src/shell";
+import { createMockEmbeddingService } from "@brains/entity-service/test";
 
 interface TestDirectory {
   dir: string;
@@ -72,21 +73,12 @@ const dependencyAudit: Record<keyof ShellDependencies, DependencyAuditEntry> = {
   inboxFollowUpRegistry: { honoredByCore: true, cleanup: "none" },
   operationalHealthRegistry: { honoredByCore: true, cleanup: "none" },
   accountSettingsRegistry: { honoredByCore: true, cleanup: "none" },
+  studioWorkspaceRegistry: { honoredByCore: true, cleanup: "none" },
 };
 
 const logger = createSilentLogger("service-ownership");
 
-const embeddingService: IEmbeddingService = {
-  dimensions: 1536,
-  generateEmbedding: async () => ({
-    embedding: new Float32Array(1536).fill(0.1),
-    usage: { tokens: 1 },
-  }),
-  generateEmbeddings: async (texts) => ({
-    embeddings: texts.map(() => new Float32Array(1536).fill(0.1)),
-    usage: { tokens: texts.length },
-  }),
-};
+const embeddingService: IEmbeddingService = createMockEmbeddingService();
 
 function createTestConfig(dir: string): ShellConfigInput {
   return {
@@ -98,7 +90,11 @@ function createTestConfig(dir: string): ShellConfigInput {
     runtimeStateDatabase: { url: `file:${dir}/runtime-state.db` },
     ai: {
       model: "claude-haiku-4-5",
-      apiKey: "test-key",
+      providerKeys: {
+        anthropic: "test-key",
+        openai: "test-key",
+        google: "test-key",
+      },
     },
     logging: { level: "error" },
   };
@@ -181,12 +177,10 @@ describe("Shell service ownership", () => {
     // outlives shutdown and leaks between tests, so the ban is repo-wide
     // rather than a grep over three known files.
     //
-    // Logger, AtprotoProjectionRegistry, and EvalHandlerRegistry are
-    // deliberate ambient registries with real production callers; they are
-    // not shell-owned services.
+    // Logger and EvalHandlerRegistry are deliberate ambient registries with
+    // real production callers; they are not shell-owned services.
     const allowed = new Set([
       "shared/utils/src/logger.ts",
-      "shared/atproto-contracts/src/projection-registry.ts",
       "shell/ai-evaluation/src/eval-handler-registry.ts",
     ]);
     const declaring = (

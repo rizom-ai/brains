@@ -2,14 +2,13 @@
 import type { JSX } from "react";
 import {
   OperatorSection,
-  OperatorSectionHeading,
   OperatorPanel,
   OperatorMapFrame,
   OperatorMapGraphic,
   OperatorMapEmpty,
   OperatorMapLegend,
-  OperatorMapLegendItem,
-  OperatorMapLegendNote,
+  OperatorMapList,
+  type OperatorMapListEntry,
   OperatorMapGroup,
   OperatorMapPath,
   OperatorMapCircle,
@@ -17,7 +16,15 @@ import {
 } from "@brains/operator-view-react";
 import { type RadialMapBlock, widgetSourceData } from "./public-card-data";
 import type { RenderableWidgetData } from "./types";
-import { mapLegendPresentation } from "./map-legend";
+import {
+  MapLegendItems,
+  MapMark,
+  PROXIMITY_CATEGORIES,
+  PROXIMITY_CONSTELLATION,
+  markBulb,
+  markDimmed,
+  proximityPointCategory,
+} from "./map-marks";
 
 const WIDTH = 980;
 const HEIGHT = 560;
@@ -30,6 +37,10 @@ interface PointPosition {
   y: number;
 }
 
+function stratumRadius(maxDistance: number): number {
+  return 56 + Math.max(0, Math.min(1, maxDistance)) * (MAX_RADIUS - 56);
+}
+
 function radialPosition(distance: number, bearing: number): PointPosition {
   const angle = bearing * (Math.PI / 180);
   const radius = 56 + Math.max(0, Math.min(1, distance)) * (MAX_RADIUS - 56);
@@ -39,29 +50,66 @@ function radialPosition(distance: number, bearing: number): PointPosition {
   };
 }
 
-function nodePresentation(
-  status: string,
-  kind: string,
-): {
-  tone: "neutral" | "warn" | "secondary";
-  dimmed: boolean;
-  shape: "bulb" | "diamond" | "circle";
-} {
-  if (kind === "sighting")
-    return { tone: "secondary", dimmed: false, shape: "diamond" };
-  if (status === "approved")
-    return { tone: "warn", dimmed: false, shape: "bulb" };
-  if (status === "discovered")
-    return { tone: "secondary", dimmed: false, shape: "circle" };
-  return { tone: "neutral", dimmed: status === "archived", shape: "circle" };
+function drawnProximityCategories(
+  block: RadialMapBlock | undefined,
+): Set<string> {
+  const drawn = new Set(
+    (block?.points ?? []).map(
+      (point) => proximityPointCategory(point.status, point.kind).id,
+    ),
+  );
+  if ((block?.clusters ?? []).length > 0) drawn.add(PROXIMITY_CONSTELLATION.id);
+  return drawn;
+}
+
+/** The map in words: each agent, nearest first, with its status and ring. */
+function proximityListEntries(block: RadialMapBlock): OperatorMapListEntry[] {
+  const strata = [...block.strata].sort(
+    (left, right) => left.maxDistance - right.maxDistance,
+  );
+  const clusterLabels = new Map<string, string>();
+  for (const cluster of block.clusters ?? [])
+    for (const id of cluster.memberIds) clusterLabels.set(id, cluster.label);
+  const names = new Map(block.points.map((point) => [point.id, point.label]));
+  return [...block.points]
+    .sort((left, right) => left.distance - right.distance)
+    .map((point) => {
+      const sighting = point.kind === "sighting";
+      const ring = strata.find(
+        (stratum) => point.distance <= stratum.maxDistance,
+      );
+      const via = (point.relatedIds ?? []).flatMap((id) => {
+        const name = names.get(id);
+        return name ? [name] : [];
+      });
+      const cluster = clusterLabels.get(point.id);
+      return {
+        id: point.id,
+        name: point.label,
+        facts: [
+          sighting ? "sighting" : proximityStatusLabel(point.status),
+          ...(sighting ? [] : [point.kind]),
+          ...(ring ? [ring.label.toLowerCase()] : []),
+          `distance ${point.distance.toFixed(2)}`,
+          ...(sighting && via.length > 0 ? [`via ${via.join(", ")}`] : []),
+          ...(cluster ? [cluster] : []),
+        ],
+      };
+    });
+}
+
+function proximityStatusLabel(status: string): string {
+  return status === "discovered" ? "pending review" : status;
 }
 
 export function ProximityMapPanel({
   block,
   widget,
+  count,
 }: {
   block: RadialMapBlock | undefined;
   widget?: RenderableWidgetData | undefined;
+  count?: number;
 }): JSX.Element {
   if (!widget?.component) {
     return <DeclarativeProximityMapPanel block={block} />;
@@ -71,22 +119,16 @@ export function ProximityMapPanel({
   return (
     <OperatorSection
       id="network"
-      className="dashboard-tab-panel card-map-panel"
-      data-dashboard-tab-panel
       data-card-map="network"
-      data-ui-panel="network"
-      role="tabpanel"
-      aria-labelledby="dashboard-tab-network"
+      aria-labelledby="network-heading"
     >
-      <OperatorSectionHeading>Network</OperatorSectionHeading>
-      <OperatorPanel
-        className="card map-card"
-        heading="Agent proximity"
-        source="public directory · semantic distance"
-        inset="tight"
-      >
-        <RegisteredVisualization data={widgetSourceData(widget.data)} />
-      </OperatorPanel>
+      <h2 className="brain-heading" id="network-heading">
+        Network{" "}
+        {count !== undefined && (
+          <sup aria-label={`${count} approved connections`}>{count}</sup>
+        )}
+      </h2>
+      <RegisteredVisualization data={widgetSourceData(widget.data)} />
     </OperatorSection>
   );
 }
@@ -100,29 +142,26 @@ function DeclarativeProximityMapPanel({
   for (const point of block?.points ?? []) {
     positions.set(point.id, radialPosition(point.distance, point.bearing));
   }
-  const activeCount =
-    block?.points.filter((point) => point.status !== "archived").length ?? 0;
 
   return (
     <OperatorSection
       id="network"
-      className="dashboard-tab-panel card-map-panel"
-      data-dashboard-tab-panel
       data-card-map="network"
-      data-ui-panel="network"
-      role="tabpanel"
-      aria-labelledby="dashboard-tab-network"
+      aria-labelledby="network-heading"
     >
-      <OperatorSectionHeading>Network</OperatorSectionHeading>
+      <h2 className="brain-heading" id="network-heading">
+        Network
+      </h2>
       <OperatorPanel
         className="card map-card"
-        heading="Agent proximity"
-        source="public directory · semantic distance"
+        heading="Connected agents"
+        source="public directory · closer means more alike"
         inset="tight"
       >
         <OperatorMapFrame className="proximity-map-field map-field" ambient>
           {block ? (
             <OperatorMapGraphic
+              panLabel="Connected agents map"
               viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
               role="img"
               aria-labelledby="proximity-map-title proximity-map-description"
@@ -169,10 +208,7 @@ function DeclarativeProximityMapPanel({
               {[...block.strata]
                 .sort((left, right) => right.maxDistance - left.maxDistance)
                 .map((stratum) => {
-                  const radius =
-                    56 +
-                    Math.max(0, Math.min(1, stratum.maxDistance)) *
-                      (MAX_RADIUS - 56);
+                  const radius = stratumRadius(stratum.maxDistance);
                   return (
                     <g className="proximity-stratum" key={stratum.id}>
                       <OperatorMapCircle
@@ -181,13 +217,6 @@ function DeclarativeProximityMapPanel({
                         cy={CENTER_Y}
                         r={radius}
                       />
-                      <OperatorMapText
-                        presentation="distance"
-                        x={CENTER_X + radius + 6}
-                        y={CENTER_Y + 3}
-                      >
-                        {stratum.label}
-                      </OperatorMapText>
                     </g>
                   );
                 })}
@@ -210,11 +239,11 @@ function DeclarativeProximityMapPanel({
                   ) + 27;
                 return (
                   <g className="proximity-cluster" key={cluster.id}>
-                    <OperatorMapCircle
-                      presentation="region"
-                      cx={x}
-                      cy={y}
-                      r={radius}
+                    <MapMark
+                      category={PROXIMITY_CONSTELLATION}
+                      x={x}
+                      y={y}
+                      radius={radius}
                     />
                     <OperatorMapText
                       presentation="group"
@@ -265,19 +294,36 @@ function DeclarativeProximityMapPanel({
                   {block.centerLabel}
                 </OperatorMapText>
               </g>
+              {/* The rings' names sit above the constellations and threads
+                  that cross them, as every label on the map does. */}
+              {block.strata.map((stratum) => (
+                <OperatorMapText
+                  presentation="distance"
+                  className="proximity-stratum-label"
+                  key={stratum.id}
+                  x={CENTER_X + stratumRadius(stratum.maxDistance) + 6}
+                  y={CENTER_Y + 3}
+                >
+                  {stratum.label}
+                </OperatorMapText>
+              ))}
               {block.points.map((point) => {
                 const location = positions.get(point.id);
                 if (!location) return null;
-                const appearance = nodePresentation(point.status, point.kind);
+                const category = proximityPointCategory(
+                  point.status,
+                  point.kind,
+                );
+                // Only the mark fades, as in the legend; the label keeps
+                // full contrast and turns italic for an archived agent.
                 return (
                   <OperatorMapGroup
-                    dimmed={appearance.dimmed}
                     className="proximity-node"
                     data-proximity-status={point.status}
                     key={point.id}
                   >
                     <title>{`${point.label} · ${point.status}${point.tags?.length ? ` · ${point.tags.join(", ")}` : ""}`}</title>
-                    {appearance.shape === "bulb" ? (
+                    {markBulb(category.mark) && (
                       <>
                         <OperatorMapCircle
                           presentation="glow"
@@ -292,34 +338,19 @@ function DeclarativeProximityMapPanel({
                           className="proximity-node-stem"
                           d={`M ${location.x} ${location.y + 5} Q ${location.x - 7} ${location.y + 15}, ${location.x - 1} ${location.y + 23}`}
                         />
-                        <OperatorMapCircle
-                          presentation="node"
-                          tone={appearance.tone}
-                          className="proximity-node-mark"
-                          cx={location.x}
-                          cy={location.y}
-                          r="5.5"
-                        />
                       </>
-                    ) : appearance.shape === "diamond" ? (
-                      <OperatorMapPath
-                        presentation="node"
-                        tone={appearance.tone}
-                        className="proximity-node-mark"
-                        d={`M ${location.x} ${location.y - 5} L ${location.x + 5} ${location.y} L ${location.x} ${location.y + 5} L ${location.x - 5} ${location.y} Z`}
-                      />
-                    ) : (
-                      <OperatorMapCircle
-                        presentation="node"
-                        tone={appearance.tone}
-                        className="proximity-node-mark"
-                        cx={location.x}
-                        cy={location.y}
-                        r="4.5"
-                      />
                     )}
+                    <OperatorMapGroup dimmed={markDimmed(category.mark)}>
+                      <MapMark
+                        category={category}
+                        x={location.x}
+                        y={location.y}
+                        className={{ mark: "proximity-node-mark" }}
+                      />
+                    </OperatorMapGroup>
                     <OperatorMapText
                       presentation="node"
+                      retired={point.status === "archived"}
                       x={location.x + 10}
                       y={location.y - 8}
                     >
@@ -331,34 +362,28 @@ function DeclarativeProximityMapPanel({
             </OperatorMapGraphic>
           ) : (
             <OperatorMapEmpty className="map-empty">
-              The public agent network will appear as approved peers are
-              indexed.
+              No connected agents yet. To connect one, add another brain's
+              address in Studio, under Network.
             </OperatorMapEmpty>
           )}
         </OperatorMapFrame>
-        <OperatorMapLegend
-          className="map-legend"
-          aria-label="Agent proximity legend"
-        >
-          {(
-            block?.legend ?? [
-              { label: "Approved", tone: "good" },
-              { label: "Discovered", tone: "warn" },
-            ]
-          ).map((item) => (
-            <OperatorMapLegendItem
-              key={item.label}
-              label={item.label}
-              {...mapLegendPresentation(item)}
+        {block && block.points.length > 0 && (
+          <OperatorMapLegend
+            className="map-legend"
+            aria-label="Connected agents legend"
+          >
+            <MapLegendItems
+              categories={PROXIMITY_CATEGORIES}
+              drawn={drawnProximityCategories(block)}
             />
-          ))}
-          <OperatorMapLegendNote className="map-live">
-            {activeCount} {activeCount === 1 ? "agent" : "agents"} ·{" "}
-            {block?.clusters?.length ?? 0}{" "}
-            {block?.clusters?.length === 1 ? "constellation" : "constellations"}
-            {" discovered · federation open"}
-          </OperatorMapLegendNote>
-        </OperatorMapLegend>
+          </OperatorMapLegend>
+        )}
+        {block && block.points.length > 0 && (
+          <OperatorMapList
+            label="List of agents"
+            entries={proximityListEntries(block)}
+          />
+        )}
       </OperatorPanel>
     </OperatorSection>
   );

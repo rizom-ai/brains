@@ -1,17 +1,20 @@
 import { describe, expect, it, beforeEach, afterEach } from "bun:test";
-import { PortfolioPlugin } from "../src/plugin";
+import {
+  portfolioPlugin,
+  type PortfolioEntityPlugin,
+} from "./portfolio-plugin";
 import { createPluginHarness } from "@brains/plugins/test";
 import type { PluginCapabilities } from "@brains/plugins/test";
 
-describe("PortfolioPlugin", () => {
+describe("the portfolio plugin", () => {
   let harness: ReturnType<typeof createPluginHarness>;
-  let plugin: PortfolioPlugin;
+  let plugin: PortfolioEntityPlugin;
   let capabilities: PluginCapabilities;
 
   beforeEach(async () => {
     harness = createPluginHarness({ dataDir: "/tmp/test-datadir" });
 
-    plugin = new PortfolioPlugin({});
+    plugin = portfolioPlugin();
     capabilities = await harness.installPlugin(plugin);
   });
 
@@ -36,7 +39,7 @@ describe("PortfolioPlugin", () => {
 
     it("registers projects as secondary topic sources", () => {
       expect(
-        harness.getEntityRegistry().getEntityTypeConfig("project"),
+        harness.getEntityRegistry().getEntityTypeConfig("case-study"),
       ).toMatchObject({ projectionSourceRole: "secondary" });
     });
 
@@ -44,32 +47,47 @@ describe("PortfolioPlugin", () => {
       const localHarness = createPluginHarness({
         dataDir: "/tmp/test-datadir-portfolio-enqueue",
         logContext: "portfolio-plugin-test",
+        // The caller who creates through system_create is signed in.
+        resolvePrincipal: async () => ({
+          userId: "test-user",
+          permissionLevel: "admin",
+        }),
       });
       try {
         const mockShell = localHarness.getMockShell();
         const origJobQueue = mockShell.getJobQueueService();
-        const enqueued: Array<{ type: string; data: unknown }> = [];
+        const enqueued: Array<{
+          type: string;
+          data: unknown;
+          source: unknown;
+          operationType: unknown;
+        }> = [];
         mockShell.getJobQueueService = (): ReturnType<
           typeof mockShell.getJobQueueService
         > => ({
           ...origJobQueue,
-          enqueue: async ({ type, data }): Promise<string> => {
-            enqueued.push({ type, data });
+          enqueue: async ({ type, data, options }): Promise<string> => {
+            enqueued.push({
+              type,
+              data,
+              source: options?.source,
+              operationType: options?.metadata.operationType,
+            });
             return "job-123";
           },
         });
 
-        await localHarness.installPlugin(new PortfolioPlugin({}));
+        await localHarness.installPlugin(portfolioPlugin());
 
         const interceptor = localHarness
           .getEntityRegistry()
-          .getCreateInterceptor("project");
+          .getCreateInterceptor("case-study");
         if (!interceptor)
           throw new Error("Expected project create interceptor");
 
         const result = await interceptor(
           {
-            entityType: "project",
+            entityType: "case-study",
             prompt:
               "Create a portfolio case study for my API Gateway project from 2024",
             title: "API Gateway",
@@ -77,6 +95,7 @@ describe("PortfolioPlugin", () => {
           {
             interfaceType: "test",
             actor: { kind: "user", userId: "test-user" },
+            userPermissionLevel: "admin",
           },
         );
 
@@ -90,13 +109,23 @@ describe("PortfolioPlugin", () => {
 
         expect(enqueued).toEqual([
           {
-            type: "project:generation",
+            type: "case-study:generation",
             data: {
-              prompt:
-                "Create a portfolio case study for my API Gateway project from 2024",
-              title: "API Gateway",
-              year: 2024,
+              authority: {
+                actor: { kind: "user", userId: "test-user" },
+                permissionCeiling: "admin",
+                principalId: "test-user",
+              },
+              input: {
+                prompt:
+                  "Create a portfolio case study for my API Gateway project from 2024",
+                title: "API Gateway",
+                year: 2024,
+              },
             },
+            // As the class queued it: the portfolio's content work.
+            source: "portfolio",
+            operationType: "content_operations",
           },
         ]);
       } finally {
@@ -107,11 +136,11 @@ describe("PortfolioPlugin", () => {
     it("should continue when no year can be parsed", async () => {
       const interceptor = harness
         .getEntityRegistry()
-        .getCreateInterceptor("project");
+        .getCreateInterceptor("case-study");
       if (!interceptor) throw new Error("Expected project create interceptor");
 
       const input = {
-        entityType: "project",
+        entityType: "case-study",
         prompt: "Create a portfolio case study for my API Gateway project",
       };
       const result = await interceptor(input, {

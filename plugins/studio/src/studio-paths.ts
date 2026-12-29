@@ -1,6 +1,10 @@
+import { STUDIO_ACCOUNT_WORKSPACE_ID } from "@brains/contracts";
+
 export type StudioPathTarget =
   | { kind: "home" }
   | { kind: "grouping"; grouping: string }
+  | { kind: "images" }
+  | { kind: "documents" }
   | { kind: "collection"; entityType: string }
   | { kind: "entity"; entityType: string; id: string }
   | { kind: "workspace"; workspaceId: string }
@@ -28,6 +32,17 @@ export function studioGroupingPath(
   return `${normalizeStudioBasePath(routePath)}/groups/${encodeURIComponent(grouping)}`;
 }
 
+/** The page that shows the brain's images. */
+export function studioImagesPath(routePath: string): string {
+  return `${normalizeStudioBasePath(routePath)}/images`;
+}
+
+/** The page that shows the brain's documents, opened on one when named. */
+export function studioDocumentsPath(routePath: string, id?: string): string {
+  const path = `${normalizeStudioBasePath(routePath)}/documents`;
+  return id === undefined ? path : `${path}?id=${encodeURIComponent(id)}`;
+}
+
 export function studioEntityPath(
   routePath: string,
   entityType: string,
@@ -36,15 +51,18 @@ export function studioEntityPath(
   return `${studioCollectionPath(routePath, entityType)}/${encodeURIComponent(id)}`;
 }
 
+/** A new entry of a type, from the starter it names, if any. */
 export function studioCreatePath(
   routePath: string,
   entityType: string,
+  starter?: string,
 ): string {
   const url = new URL(
     studioCollectionPath(routePath, entityType),
     "https://brains.invalid",
   );
   url.searchParams.set("mode", "create");
+  if (starter !== undefined) url.searchParams.set("starter", starter);
   return `${url.pathname}${url.search}`;
 }
 
@@ -53,6 +71,20 @@ export function studioWorkspacePath(
   workspaceId: string,
 ): string {
   return `${normalizeStudioBasePath(routePath)}/workspaces/${encodeURIComponent(workspaceId)}`;
+}
+
+/**
+ * Where Studio serves a workspace: a workspace placed on the Account is one
+ * of its sections; any other has its own page.
+ */
+export function studioPlacedWorkspacePath(
+  routePath: string,
+  workspaceId: string,
+  section: string,
+): string {
+  return section === "account"
+    ? `${studioWorkspacePath(routePath, STUDIO_ACCOUNT_WORKSPACE_ID)}?section=${encodeURIComponent(workspaceId)}`
+    : studioWorkspacePath(routePath, workspaceId);
 }
 
 /** Parse one canonical Studio pathname, decoding every route value exactly once. */
@@ -71,6 +103,8 @@ export function parseStudioPath(
   const relative = pathname.slice(prefix.length);
 
   try {
+    if (relative === "/images") return { kind: "images" };
+    if (relative === "/documents") return { kind: "documents" };
     const groupingMatch = /^\/groups\/([^/]+)$/.exec(relative);
     if (groupingMatch?.[1])
       return {

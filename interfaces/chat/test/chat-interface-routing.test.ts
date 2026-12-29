@@ -4,7 +4,7 @@ import type { IConversationService } from "@brains/plugins";
 import { PermissionService } from "@brains/plugins/test";
 import type { DiscordChatAdapterConfig } from "../src/config";
 import {
-  ChatInterface,
+  createChatPlugin,
   MockChatSdk,
   authState,
   baseSlackConfig,
@@ -51,8 +51,63 @@ describe("ChatInterface message routing", () => {
     expect(thread.post).toHaveBeenCalledWith("Agent response text.");
   });
 
+  it("adds a playbook line to a Discord direct message only on step changes", async () => {
+    authState.resolveIdentityAccess = mock(async () => ({
+      state: "resolved" as const,
+      principal: {
+        userId: "usr_mira",
+        personId: "per_mira",
+        displayName: "Mira",
+        role: "admin" as const,
+        status: "active" as const,
+        permissionLevel: "admin" as const,
+        isAnchor: true,
+        canonicalId: "user:mira",
+      },
+    }));
+    let completed = false;
+    suite.harness.subscribe("playbooks:progress", async () => ({
+      success: true,
+      data: {
+        runId: "first",
+        title: "Welcome",
+        currentState: completed ? "finish" : "idea",
+        linear: true,
+        completed,
+        canSkip: false,
+        steps: [
+          {
+            id: "idea",
+            title: "Capture an idea",
+            optional: false,
+            skipped: false,
+            done: completed,
+          },
+        ],
+      },
+    }));
+    await suite.harness.installPlugin(createPlugin());
+    const mention = MockChatSdk.instances[0]?.handlers.mentions[0];
+    const thread = createThread({
+      id: "discord:@me:dm-1",
+      channelId: "discord:@me:dm-1",
+      isDM: true,
+    });
+    await mention?.(thread, createMessage());
+    expect(thread.post).toHaveBeenLastCalledWith(
+      "Agent response text.\n\nWelcome · 1/1 · Capture an idea",
+    );
+    await mention?.(thread, createMessage({ id: "second" }));
+    expect(thread.post).toHaveBeenLastCalledWith("Agent response text.");
+    completed = true;
+    await mention?.(thread, createMessage({ id: "third" }));
+    expect(thread.post).toHaveBeenLastCalledWith(
+      "Agent response text.\n\n✓ Welcome · Complete",
+    );
+  });
+
   it("routes Slack mentions with Slack conversation and permission context", async () => {
-    const plugin = new ChatInterface({ adapters: { slack: baseSlackConfig } });
+    const plugin = createChatPlugin({ adapters: { slack: baseSlackConfig } });
     await suite.harness.installPlugin(plugin);
     const chat = MockChatSdk.instances[0];
     const thread = createThread({
@@ -88,7 +143,7 @@ describe("ChatInterface message routing", () => {
   });
 
   it("routes subscribed Slack thread follow-ups after an app mention", async () => {
-    const plugin = new ChatInterface({ adapters: { slack: baseSlackConfig } });
+    const plugin = createChatPlugin({ adapters: { slack: baseSlackConfig } });
     await suite.harness.installPlugin(plugin);
     const chat = MockChatSdk.instances[0];
     const thread = createThread({
@@ -117,7 +172,7 @@ describe("ChatInterface message routing", () => {
   });
 
   it("enforces Slack allowed-channel and DM policies", async () => {
-    const plugin = new ChatInterface({
+    const plugin = createChatPlugin({
       adapters: {
         slack: {
           ...baseSlackConfig,
@@ -182,7 +237,7 @@ describe("ChatInterface message routing", () => {
       }),
     );
     expect(suite.agentService.chat.mock.calls[0]?.[0]).toContain(
-      "Latest message to answer:\nactually, save the newest version",
+      "Message to answer:\nactually, save the newest version",
     );
   });
 
@@ -485,6 +540,7 @@ describe("ChatInterface message routing", () => {
         getMessages: mock(() => Promise.resolve([])),
         countMessages: mock(() => Promise.resolve(0)),
         updateConversationMetadata: mock(() => Promise.resolve(true)),
+        forgetMessages: mock(() => Promise.resolve(0)),
         deleteConversation: mock(() => Promise.resolve(true)),
         deleteExpiredGuestConversations: mock(() => Promise.resolve(0)),
         close: mock(() => undefined),
@@ -561,10 +617,46 @@ describe("ChatInterface message routing", () => {
             messageId: "message-123",
             channelId: "discord:guild-123:channel-123",
           }),
+          // The configured space the message belongs to, as selectors name it.
+          spaceId: "discord:channel-123",
         }),
       });
       expect(suite.agentService.chat).not.toHaveBeenCalled();
       expect(thread.post).not.toHaveBeenCalled();
+    });
+
+    it("records a space message under the channel's name, as the chat app gives it", async () => {
+      const conversationService = createConversationService();
+      await installWithSpaces(["discord:channel-123"], conversationService);
+      const chat = MockChatSdk.instances[0];
+      const thread = {
+        ...createThread(channelThread),
+        channel: {
+          fetchMetadata: async (): Promise<{ name: string }> => ({
+            name: "executive-room",
+          }),
+        },
+      };
+      const message = createMessage({
+        text: "Team update for summary",
+        isMention: false,
+        threadId: "discord:guild-123:channel-123",
+      });
+
+      await findCatchAllHandler(chat, message.text)?.(thread, message);
+
+      expect(conversationService.startConversation).toHaveBeenCalledWith(
+        expect.objectContaining({
+          metadata: expect.objectContaining({ channelName: "executive-room" }),
+        }),
+      );
+      expect(conversationService.addMessage).toHaveBeenCalledWith(
+        expect.objectContaining({
+          metadata: expect.objectContaining({
+            source: expect.objectContaining({ channelName: "executive-room" }),
+          }),
+        }),
+      );
     });
 
     it("attributes passive space messages to linked canonical users", async () => {

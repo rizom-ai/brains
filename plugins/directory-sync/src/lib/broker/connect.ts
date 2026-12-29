@@ -1,6 +1,7 @@
 import type { Logger } from "@brains/utils/logger";
 import { getGitRemoteFingerprint } from "../git-options";
-import { BrokerConnection } from "./client";
+import type { BrokerConnection } from "./client";
+import { connectBroker } from "./load-client";
 import { BrokerGitSync } from "./git-sync-client";
 
 /**
@@ -13,11 +14,9 @@ import { BrokerGitSync } from "./git-sync-client";
  * checkout, which is the failure this whole design exists to remove.
  */
 
-/** Where the supervisor tells every role its checkout owner is listening. */
-export const GIT_BROKER_SOCKET_ENV = "BRAIN_GIT_BROKER_SOCKET";
+import { GIT_BROKER_SOCKET_ENV } from "./env";
 
-/** The absolute checkout path owned by that broker. */
-export const GIT_BROKER_CHECKOUT_ENV = "BRAIN_GIT_BROKER_CHECKOUT";
+export { GIT_BROKER_CHECKOUT_ENV, GIT_BROKER_SOCKET_ENV } from "./env";
 
 export interface ConnectGitSyncOptions {
   /** From `context.gitBrokerSocket`; absent when this Brain has no owner. */
@@ -46,8 +45,7 @@ export async function connectGitSync(
   const gitSync = new BrokerGitSync({
     // Re-opened rather than held: a proven-safe broker replacement leaves this
     // role running, and it has to be able to find the new owner.
-    connect: (): Promise<BrokerConnection> =>
-      BrokerConnection.connect(socketPath),
+    connect: (): Promise<BrokerConnection> => connectBroker(socketPath),
     checkoutPath: options.checkoutPath,
     branch: options.branch,
     remoteFingerprint: getGitRemoteFingerprint(options.remoteUrl),

@@ -1,3 +1,4 @@
+import { JOB_CHANNELS, defineChannel, type Channel } from "@brains/contracts";
 import { z } from "@brains/utils/zod";
 // Import JobContextSchema from types file (no Drizzle dependencies)
 import { JobContextSchema } from "./schema/types";
@@ -96,6 +97,7 @@ export type JobResult = z.output<typeof JobResultSchema>;
 type HandlerFailureSchema = z.ZodObject<{
   success: z.ZodLiteral<false>;
   error: z.ZodOptional<z.ZodString>;
+  refused: z.ZodOptional<z.ZodLiteral<true>>;
 }>;
 
 /**
@@ -105,6 +107,8 @@ type HandlerFailureSchema = z.ZodObject<{
 export const HandlerFailureSchema: HandlerFailureSchema = z.object({
   success: z.literal(false),
   error: z.string().optional(),
+  /** Its write was refused for the entry's sake: another try changes nothing. */
+  refused: z.literal(true).optional(),
 });
 
 export type HandlerFailure = z.output<typeof HandlerFailureSchema>;
@@ -189,3 +193,10 @@ export const JobProgressEventSchema: JobProgressEventSchema = z.object({
 
 /** Derived from the schema so the two can never drift. */
 export type JobProgressEvent = z.output<typeof JobProgressEventSchema>;
+
+/** Broadcast by the job progress monitor as a job or batch moves on. */
+export const jobProgressChannel: Channel<
+  JobProgressEvent,
+  unknown,
+  typeof JOB_CHANNELS.progress
+> = defineChannel(JOB_CHANNELS.progress, JobProgressEventSchema);

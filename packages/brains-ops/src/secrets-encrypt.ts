@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { access, rm, writeFile } from "node:fs/promises";
+import { rm, writeFile } from "node:fs/promises";
 import { join, relative } from "node:path";
 
 import { Decrypter, Encrypter, armor } from "age-encryption";
@@ -10,30 +10,41 @@ import {
 } from "@brains/deploy-support";
 import { fromYaml, toYaml } from "@brains/utils/yaml";
 import { objectKeys } from "@brains/utils/object-keys";
+import { isNotFoundError } from "@brains/utils/predicates";
 import { z } from "@brains/utils/zod";
 
 import { extractAgeIdentity } from "./age-key-bootstrap";
 import { findUser } from "./reconcile-lib";
 import { getErrorMessage } from "@brains/utils/error";
+import { fileExists, normalizePath } from "./fs-paths";
 
 const encryptedUserSecretsSchema: z.ZodObject<{
   gitSyncToken: z.ZodOptional<z.ZodString>;
   discordBotToken: z.ZodOptional<z.ZodString>;
   discordPublicKey: z.ZodOptional<z.ZodString>;
   discordApplicationId: z.ZodOptional<z.ZodString>;
-  aiApiKey: z.ZodOptional<z.ZodString>;
+  openaiApiKey: z.ZodOptional<z.ZodString>;
   atprotoAppPassword: z.ZodOptional<z.ZodString>;
+  resendApiKey: z.ZodOptional<z.ZodString>;
   certificatePem: z.ZodOptional<z.ZodString>;
   privateKeyPem: z.ZodOptional<z.ZodString>;
+  brainEncryptionKey: z.ZodOptional<z.ZodString>;
 }> = z.strictObject({
   gitSyncToken: z.string().min(1).optional(),
   discordBotToken: z.string().min(1).optional(),
   discordPublicKey: z.string().min(1).optional(),
   discordApplicationId: z.string().min(1).optional(),
-  aiApiKey: z.string().min(1).optional(),
+  openaiApiKey: z.string().min(1).optional(),
   atprotoAppPassword: z.string().min(1).optional(),
+  resendApiKey: z.string().min(1).optional(),
   certificatePem: z.string().min(1).optional(),
   privateKeyPem: z.string().min(1).optional(),
+  /**
+   * The brain's own encryption key, for account settings and the Matrix keys
+   * it holds. `secrets:ensure-keys` generates it; nothing here ever replaces
+   * it, since data the brain encrypted with it would be lost.
+   */
+  brainEncryptionKey: z.string().min(32).optional(),
 });
 
 export type EncryptedUserSecrets = z.output<typeof encryptedUserSecretsSchema>;
@@ -74,9 +85,9 @@ export async function encryptPilotSecrets(
   );
   const deletedPlaintext = await fileExists(plaintextPath);
   const secretResolutionOptions = {
-    sharedAiApiKeySelector: registry.pilot.aiApiKey,
+    sharedOpenaiApiKeySelector: registry.pilot.openaiApiKey,
     sharedGitSyncTokenSelector: registry.pilot.gitSyncToken,
-    effectiveAiApiKeySelector: user.effectiveAiApiKey,
+    effectiveOpenaiApiKeySelector: user.effectiveOpenaiApiKey,
     effectiveGitSyncTokenSelector: user.effectiveGitSyncToken,
     discordEnabled: user.discordEnabled,
   };
@@ -164,22 +175,22 @@ function buildEncryptedUserSecrets(
   plaintextSecrets: Partial<EncryptedUserSecrets> | undefined,
   existingSecrets: Partial<EncryptedUserSecrets> | undefined,
   options: {
-    sharedAiApiKeySelector: string;
+    sharedOpenaiApiKeySelector: string;
     sharedGitSyncTokenSelector: string;
-    effectiveAiApiKeySelector: string;
+    effectiveOpenaiApiKeySelector: string;
     effectiveGitSyncTokenSelector: string;
     discordEnabled: boolean;
   },
 ): EncryptedUserSecrets {
-  const aiApiKey = resolveOverrideSecretValue(
+  const openaiApiKey = resolveOverrideSecretValue(
     rootDir,
     env,
     localEnvValues,
     plaintextSecrets,
     existingSecrets,
-    "aiApiKey",
-    options.effectiveAiApiKeySelector,
-    options.sharedAiApiKeySelector,
+    "openaiApiKey",
+    options.effectiveOpenaiApiKeySelector,
+    options.sharedOpenaiApiKeySelector,
   );
   const gitSyncToken = resolveOverrideSecretValue(
     rootDir,
@@ -233,38 +244,62 @@ function buildEncryptedUserSecrets(
     "atprotoAppPassword",
     "ATPROTO_APP_PASSWORD",
   );
-  const certificatePem = normalizePemSecret(
-    resolveOptionalSecretValue(
-      rootDir,
-      env,
-      localEnvValues,
-      plaintextSecrets,
-      existingSecrets,
-      "certificatePem",
-      "CERTIFICATE_PEM",
-    ),
+  // A newsletter's Resend key grants its whole account, so it is only ever
+  // the user's own: no fallback to the operator's RESEND_API_KEY, which the
+  // operator keeps for fleet-wide contact syncs.
+  const resendApiKey = resolveUserOnlySecretValue(
+    plaintextSecrets,
+    existingSecrets,
+    "resendApiKey",
   );
-  const privateKeyPem = normalizePemSecret(
-    resolveOptionalSecretValue(
-      rootDir,
-      env,
-      localEnvValues,
-      plaintextSecrets,
-      existingSecrets,
-      "privateKeyPem",
+  // A TLS override is a pair, never two independently resolved defaults.
+  // An unrelated edit keeps the user's pair even in a fleet operator shell.
+  const tls =
+    plaintextSecrets?.certificatePem !== undefined ||
+    plaintextSecrets?.privateKeyPem !== undefined
+      ? plaintextSecrets
+      : existingSecrets;
+  const certificatePem = normalizePemSecret(tls?.certificatePem);
+  const privateKeyPem = normalizePemSecret(tls?.privateKeyPem);
+  if (certificatePem !== undefined || privateKeyPem !== undefined) {
+    if (
+      !certificatePem?.replaceAll("\\n", "").trim() ||
+      !privateKeyPem?.replaceAll("\\n", "").trim()
+    ) {
+      throw new Error(
+        "Stage both certificatePem and privateKeyPem in the user's secrets file.",
+      );
+    }
+  } else if (
+    [
+      "CERTIFICATE_PEM",
       "PRIVATE_KEY_PEM",
-    ),
+      "CERTIFICATE_PEM_FILE",
+      "PRIVATE_KEY_PEM_FILE",
+    ].some((key) => resolveLocalEnvValue(key, env, localEnvValues)?.trim())
+  ) {
+    throw new Error(
+      "Fleet credentials are not per-user TLS inputs. Clear the certificate and key variables (including _FILE) or stage both values in the user's secrets file.",
+    );
+  }
+
+  const brainEncryptionKey = resolveUserOnlySecretValue(
+    plaintextSecrets,
+    existingSecrets,
+    "brainEncryptionKey",
   );
 
   return encryptedUserSecretsSchema.parse({
-    ...(aiApiKey ? { aiApiKey } : {}),
+    ...(openaiApiKey ? { openaiApiKey } : {}),
     ...(gitSyncToken ? { gitSyncToken } : {}),
     ...(discordBotToken ? { discordBotToken } : {}),
     ...(discordPublicKey ? { discordPublicKey } : {}),
     ...(discordApplicationId ? { discordApplicationId } : {}),
     ...(atprotoAppPassword ? { atprotoAppPassword } : {}),
+    ...(resendApiKey ? { resendApiKey } : {}),
     ...(certificatePem ? { certificatePem } : {}),
     ...(privateKeyPem ? { privateKeyPem } : {}),
+    ...(brainEncryptionKey ? { brainEncryptionKey } : {}),
   });
 }
 
@@ -344,6 +379,17 @@ function resolveOptionalSecretValue(
   );
 }
 
+/** The user's staged value, else the one already encrypted; never the environment. */
+function resolveUserOnlySecretValue(
+  plaintextSecrets: Partial<EncryptedUserSecrets> | undefined,
+  existingSecrets: Partial<EncryptedUserSecrets> | undefined,
+  key: keyof EncryptedUserSecrets,
+): string | undefined {
+  return [plaintextSecrets?.[key], existingSecrets?.[key]].find(
+    (value): value is string => value !== undefined && value.trim().length > 0,
+  );
+}
+
 function resolveSecretValue(
   plaintextSecrets: Partial<EncryptedUserSecrets> | undefined,
   existingSecrets: Partial<EncryptedUserSecrets> | undefined,
@@ -386,8 +432,9 @@ function readPlaintextUserSecrets(
   let contents: string;
   try {
     contents = readFileSync(plaintextPath, "utf8");
-  } catch {
-    return undefined;
+  } catch (error) {
+    if (isNotFoundError(error)) return undefined;
+    throw error;
   }
 
   try {
@@ -410,9 +457,15 @@ async function readExistingEncryptedUserSecrets(
     return undefined;
   }
 
+  // Re-encrypting without the secrets already stored would drop them, the
+  // brain's own encryption key among them, and with it what the brain
+  // encrypted.
+  const unreadable = new Error(
+    `${encryptedPath} exists but cannot be read without the pilot's age identity (AGE_SECRET_KEY, AGE_SECRET_KEY_FILE or .brains-ops/age/identity.txt); refusing to replace it`,
+  );
   const identity = readAgeIdentity(rootDir, env, localEnvValues);
   if (!identity) {
-    return undefined;
+    throw unreadable;
   }
 
   let plaintext: string;
@@ -422,8 +475,8 @@ async function readExistingEncryptedUserSecrets(
     const decrypter = new Decrypter();
     decrypter.addIdentity(identity);
     plaintext = await decrypter.decrypt(decoded, "text");
-  } catch {
-    return undefined;
+  } catch (error) {
+    throw new Error(unreadable.message, { cause: error });
   }
 
   // The file decrypted, so we hold the right identity: a parse failure here
@@ -439,7 +492,7 @@ async function readExistingEncryptedUserSecrets(
   }
 }
 
-function readAgeIdentity(
+export function readAgeIdentity(
   rootDir: string,
   env: NodeJS.ProcessEnv,
   localEnvValues: Record<string, string>,
@@ -469,7 +522,9 @@ function readAgeIdentity(
   }
 }
 
-function parseUserSecrets(contents: string): Partial<EncryptedUserSecrets> {
+export function parseUserSecrets(
+  contents: string,
+): Partial<EncryptedUserSecrets> {
   const parsed = fromYaml(contents);
   const mapping: Record<string, string> = {};
   if (parsed !== null && typeof parsed === "object" && !Array.isArray(parsed)) {
@@ -477,6 +532,11 @@ function parseUserSecrets(contents: string): Partial<EncryptedUserSecrets> {
       // Tolerate template keys left blank (`key: ` parses to null).
       if (typeof value === "string") {
         mapping[key] = value;
+      } else if (
+        value !== null &&
+        (key === "certificatePem" || key === "privateKeyPem")
+      ) {
+        throw new Error("Expected a string for each per-user TLS value");
       }
     }
   }
@@ -487,7 +547,7 @@ function parseUserSecrets(contents: string): Partial<EncryptedUserSecrets> {
 // A writer/reader format mismatch here once truncated stored PEM secrets to
 // stubs, which only surfaced later as a failed deploy. Refuse to write any
 // payload whose emitted YAML does not parse back to the exact same values.
-function assertPlaintextRoundTrip(
+export function assertPlaintextRoundTrip(
   plaintext: string,
   secrets: EncryptedUserSecrets,
 ): void {
@@ -506,15 +566,16 @@ function assertPlaintextRoundTrip(
 }
 
 function listExpectedSecretKeys(options: {
-  sharedAiApiKeySelector: string;
+  sharedOpenaiApiKeySelector: string;
   sharedGitSyncTokenSelector: string;
-  effectiveAiApiKeySelector: string;
+  effectiveOpenaiApiKeySelector: string;
   effectiveGitSyncTokenSelector: string;
   discordEnabled: boolean;
 }): Array<keyof EncryptedUserSecrets> {
   return [
-    ...(options.effectiveAiApiKeySelector !== options.sharedAiApiKeySelector
-      ? ["aiApiKey" as const]
+    ...(options.effectiveOpenaiApiKeySelector !==
+    options.sharedOpenaiApiKeySelector
+      ? ["openaiApiKey" as const]
       : []),
     ...(options.effectiveGitSyncTokenSelector !==
     options.sharedGitSyncTokenSelector
@@ -541,17 +602,4 @@ async function writePlaintextSecretsTemplate(
     "",
   ].join("\n");
   await writeFile(plaintextPath, template, { flag: "wx" });
-}
-
-async function fileExists(path: string): Promise<boolean> {
-  try {
-    await access(path);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-function normalizePath(path: string): string {
-  return path.replaceAll("\\", "/");
 }

@@ -1,12 +1,15 @@
 import type { JSX } from "react";
 import { z } from "@brains/utils/zod";
-import { OgCard } from "@brains/ui-library";
-import { createTemplate, type Template } from "@brains/plugins";
+import { OgCard } from "@rizom/brain-ui/internal";
+import {
+  createTemplate,
+  type Template,
+} from "@brains/sdk/internal/presentation";
 
-export const PROJECT_OG_IMAGE_ATTACHMENT_TYPE = "og-image";
-export const PROJECT_OG_IMAGE_TEMPLATE_NAME = "portfolio:og-image";
+export const CASE_STUDY_OG_IMAGE_ATTACHMENT_TYPE = "og-image";
+export const CASE_STUDY_OG_IMAGE_TEMPLATE_NAME = "portfolio:og-image";
 
-export const projectOgImageTemplateSchema: z.ZodObject<{
+export const caseStudyOgImageTemplateSchema: z.ZodObject<{
   title: z.ZodString;
   description: z.ZodDefault<z.ZodNullable<z.ZodString>>;
   year: z.ZodDefault<z.ZodNullable<z.ZodNumber>>;
@@ -20,25 +23,27 @@ export const projectOgImageTemplateSchema: z.ZodObject<{
   coverImageUrl: z.string().nullable().default(null),
 });
 
-export type ProjectOgImageTemplateData = z.output<
-  typeof projectOgImageTemplateSchema
+export type CaseStudyOgImageTemplateData = z.output<
+  typeof caseStudyOgImageTemplateSchema
 >;
 
 /** What a provider builds; absent fields render as null. */
-export type ProjectOgImageTemplateInput = z.input<
-  typeof projectOgImageTemplateSchema
+export type CaseStudyOgImageTemplateInput = z.input<
+  typeof caseStudyOgImageTemplateSchema
 >;
 
-export const projectOgImageTemplate: Template =
-  createTemplate<ProjectOgImageTemplateData>({
+export const caseStudyOgImageTemplate: Template =
+  createTemplate<CaseStudyOgImageTemplateData>({
     name: "og-image",
     description: "Open Graph image for a project",
-    schema: projectOgImageTemplateSchema,
+    schema: caseStudyOgImageTemplateSchema,
     requiredPermission: "public",
-    layout: { formats: { image: renderProjectOgImage } },
+    layout: { formats: { image: renderCaseStudyOgImage } },
   });
 
-function renderProjectOgImage(data: ProjectOgImageTemplateData): JSX.Element {
+function renderCaseStudyOgImage(
+  data: CaseStudyOgImageTemplateData,
+): JSX.Element {
   return (
     <OgCard
       brandLabel={data.brandLabel ?? data.title}

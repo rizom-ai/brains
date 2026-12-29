@@ -1,58 +1,97 @@
 /** @jsxImportSource react */
+import { tabBarStyles } from "./studio-tab-bar.styles";
 import { libraryStyles as library } from "./studio-library.styles";
-import { Button, useAppFetch, useFollowTail } from "@brains/app-ui-react";
+import { useAppFetch, useFollowTail } from "@brains/app-ui-react";
 import { chatClass, chatLayout } from "./studio-chat-layout.styles";
 import type {
   StudioChatDraftStore,
   StudioChatNavigationState,
 } from "./studio-chat-drafts";
 import { createChatClient } from "@brains/contracts/chat";
+import {
+  pendingApprovalCount,
+  resolvedApprovalRequests,
+} from "./chat-workspace-model";
+import type { Room } from "@brains/contracts";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   useEffect,
   useMemo,
   useRef,
-  type FormEvent,
+  useState,
+  type ComponentProps,
   type ReactElement,
 } from "react";
-import { STUDIO_CHAT_WORKSPACE_ID } from "../../src/chat-workspace";
-import type { EntityTypeInfo, StudioWorkspaceInfo } from "./api";
-import type { StudioChatHandoff } from "../../src/chat-handoff-contract";
-import { TypeSwitcher } from "./entity-fields";
+import {
+  STUDIO_CHAT_WORKSPACE_ID,
+  studioEntryRoomPath,
+  studioRoomPath,
+} from "../../src/chat-workspace";
 import { useStudioNavigationCollapsed } from "./studio-navigation-state";
 import { StudioChrome } from "./studio-chrome";
+import { StudioChatConversation } from "./studio-chat-conversation";
+import { ChatRailRooms } from "./studio-chat-rail-rooms";
+import { ChatRoomDialogs } from "./studio-chat-room-dialogs";
+import { useChatCanvas } from "./use-chat-canvas";
+import { useChatRooms } from "./use-chat-rooms";
+import { useChatTurnJump } from "./use-chat-turn-jump";
 import {
   navigationClassName as navClass,
   navigationStyles as nav,
 } from "./studio-navigation.styles";
 import { workspaceRailBadges } from "./studio-app-model";
-import { ChatEmptyState, ChatTurn, ApprovalCard } from "./studio-chat-thread";
-import { Composer } from "./studio-chat-composer";
-import { StudioChatInterruption } from "./studio-chat-interruption";
-import { StudioChatThreadHead } from "./studio-chat-thread-head";
+import { StudioLinkNavigationProvider } from "./studio-markdown";
+import { studioChatDraftKey } from "./studio-chat-draft-key";
 import { useChatDraft } from "./use-chat-draft";
 import { useChatSessions } from "./use-chat-sessions";
+import { useChatPage, type ChatPageProps } from "./chat-page";
+import { ProjectFollowup } from "./project-followup";
+import { Collaboration, useCollaboration } from "./chat-collaboration";
 import { useChatStream } from "./use-chat-stream";
 import { useChatUploads } from "./use-chat-uploads";
 import { useChatArchive } from "./use-chat-archive";
 import { useChatDelete } from "./use-chat-delete";
 import { useChatHandoff } from "./use-chat-handoff";
+import { useChatQuestion } from "./use-chat-question";
+import { useChatReaders } from "./use-chat-readers";
+import { studioCreatePath } from "../../src/studio-paths";
+import { createStudioCreatePrefillState } from "../../src/create-prefill-contract";
 import { useChatThread } from "./use-chat-thread";
+import { useChatViewport } from "./use-chat-viewport";
 import { useChatNavigationState } from "./use-chat-navigation-state";
+import { TypeSwitcher } from "./studio-type-navigation";
+import type { LibraryNavigation } from "./grouping-url-query";
+import { ChatEntryTools } from "./studio-chat-document";
+import { studioPrincipalId } from "./ui-utils";
+import { wikiLinkMarkdown } from "@brains/utils/wiki-link";
+import { SessionRail } from "./studio-chat-rail";
+import { RoomAlert } from "./room-list";
+import { StudioRoom } from "./studio-room";
+import {
+  focusNextApproval,
+  focusThreadComposer,
+} from "./studio-chat-thread-focus";
+import { useChatShortcuts } from "./use-chat-shortcuts";
+import { uncitedLookup } from "./studio-chat-uncited-lookup";
 
-export interface StudioChatWorkspaceProps {
+export interface StudioChatWorkspaceProps extends ChatPageProps {
+  libraryNavigation?: LibraryNavigation;
   apiPath?: string | undefined;
+  canSearchEntries?: boolean;
+  /** Whether they may connect rooms to other chat apps. */
+  isAdmin?: boolean;
+  noteAudiences?: string[];
   draftStore?: StudioChatDraftStore | undefined;
   onNavigationStateChange?:
     ((state: StudioChatNavigationState) => void) | undefined;
-  studioBasePath: string;
-  sessionId: string | null;
-  types: EntityTypeInfo[];
-  workspaces: StudioWorkspaceInfo[];
-  handoff: StudioChatHandoff | null;
-  navigate: (href: string, options?: { preserveWork?: boolean }) => void;
+
+  /** The message in it to show first. */
+  roomMessageId?: string | undefined;
+
+  /** A question carried in from another page, to put in the composer. */
+  question?: string | null;
+  onQuestionHandled?: () => void;
   selectEntityType: (entityType: string) => void;
-  selectWorkspace: (workspaceId: string) => void;
 }
 
 export function StudioChatWorkspace(
@@ -64,6 +103,11 @@ export function StudioChatWorkspace(
     () => createChatClient({ apiPath: props.apiPath, fetch: appFetch }),
     [props.apiPath, appFetch],
   );
+  const composer = useChatDraft({
+    draftStore: props.draftStore,
+    apiPath: props.apiPath,
+    sessionId: props.sessionId,
+  });
   const {
     draftStore,
     draftKey,
@@ -72,46 +116,41 @@ export function StudioChatWorkspace(
     uploads,
     setDraft,
     setUploads,
-  } = useChatDraft({
-    draftStore: props.draftStore,
-    apiPath: props.apiPath,
-    sessionId: props.sessionId,
+  } = composer;
+  const uploader = useChatUploads({
+    chatClient,
+    draftKey,
+    currentDraftKey,
+    setUploads,
   });
-  const {
-    uploading,
-    uploadAttempts,
-    runUploads,
-    uploadFiles,
-    dismissAttempt,
-    reset: resetUploads,
-  } = useChatUploads({ chatClient, draftKey, currentDraftKey, setUploads });
+  const { uploading, uploadAttempts, reset: resetUploads } = uploader;
   const navigationCollapsed = useStudioNavigationCollapsed();
+  const [toggleHost, setToggleHost] = useState<HTMLSpanElement | null>(null);
   const chatSessions = useChatSessions({
     chatClient,
     queryClient,
     sessionId: props.sessionId,
+    roomOpen: Boolean(props.roomId),
     studioBasePath: props.studioBasePath,
     navigate: props.navigate,
   });
   const { navigateToSession, closeDisclosures } = chatSessions;
+  const readers = useChatReaders({ chatClient, sessionId: props.sessionId });
+  const beside = useChatPage(
+    props,
+    chatSessions.currentSession,
+    !!readers.readers && !readers.readers.sharing,
+    chatSessions.conversationsOpen,
+  );
   const mountedRef = useRef(false);
   const adoptedSessionRef = useRef<string | null>(null);
-  const {
-    pendingMessages,
-    stream,
-    sending,
-    error,
-    interrupted,
-    setSending,
-    setError,
-    submitPrompt,
-    respondToApproval,
-    runSuggestedAction,
-    hasActiveStream,
-    stopActiveStream,
-    abortActiveStream,
-    reset: resetStream,
-  } = useChatStream({
+  const work = useCollaboration();
+  const run = useChatStream({
+    viewing: beside.viewing,
+    onPageRead: (session, results) => {
+      beside.onPageRead?.(session, results);
+      work.receive(session, results);
+    },
     chatClient,
     queryClient,
     sessionId: props.sessionId,
@@ -126,6 +165,17 @@ export function StudioChatWorkspace(
     uploadAttemptCount: uploadAttempts.length,
     navigateToSession,
   });
+  const {
+    pendingMessages,
+    stream,
+    sending,
+    error,
+    interrupted,
+    setSending,
+    setError,
+    abortActiveStream,
+    reset: resetStream,
+  } = run;
 
   useChatHandoff({
     chatClient,
@@ -140,16 +190,58 @@ export function StudioChatWorkspace(
     setError,
     navigateToSession,
   });
+  useChatQuestion({
+    question: props.question,
+    sessionId: props.sessionId,
+    setDraft: (question) => {
+      if (question) draftStore.offerQuestion(draftKey, question);
+      chatSessions.setConversationsOpen(false);
+      props.onQuestionHandled?.();
+    },
+  });
   // Text or uploads in the composer, which restoring a failed request would replace.
   const composerHasContent = Boolean(draft) || uploads.length > 0;
   // Anything the composer holds, including uploads still being retried.
   const draftPending = composerHasContent || uploadAttempts.length > 0;
-  const archiveBlocked = sending || uploading || draftPending;
-  const {
-    archiving,
-    archiveCurrent,
-    reset: resetArchive,
-  } = useChatArchive({
+  const principal = studioPrincipalId();
+  const [projectsOpen, showProjects] = useState(false);
+  const chatRooms = useChatRooms(principal);
+  const { roomsQuery, rooms, team, teams, canStartMore, setStarting } =
+    chatRooms;
+  const showRoom = (id: string, messageId?: string): void => {
+    props.navigate(studioRoomPath(id, messageId));
+    chatSessions.setConversationsOpen(false);
+    closeDisclosures();
+  };
+  const canMakeNotes = props.types.some(
+    (type) => type.entityType === "note" && type.capabilities.canCreate,
+  );
+  const openRoom = rooms.find(({ id }) => id === props.roomId);
+  const entryOf = ({
+    id,
+    about,
+  }: Room): ComponentProps<typeof StudioRoom>["entry"] => {
+    const type = props.types.find(
+      ({ entityType, capabilities }) =>
+        entityType === about?.entityType && capabilities.canRead,
+    );
+    return (
+      about &&
+      type && {
+        typeLabel: type.singularLabel.toLowerCase(),
+        onOpen: (): void =>
+          props.navigate(studioEntryRoomPath(props.studioBasePath, about, id)),
+      }
+    );
+  };
+  const chatCanvas = useChatCanvas({
+    chatClient,
+    principal,
+    session: props.sessionId,
+  });
+  const { canvas, canvasOpen, dirtyCanvas } = chatCanvas;
+  const archiveBlocked = sending || uploading || draftPending || canvasOpen;
+  const archive = useChatArchive({
     chatClient,
     queryClient,
     sessionId: props.sessionId,
@@ -161,6 +253,7 @@ export function StudioChatWorkspace(
     setError,
     navigateToSession,
   });
+  const { reset: resetArchive } = archive;
   const deletion = useChatDelete({
     chatClient,
     queryClient,
@@ -182,26 +275,35 @@ export function StudioChatWorkspace(
   useChatNavigationState({
     onChange: props.onNavigationStateChange,
     draft,
+    dirtyCanvas,
     uploadCount: uploads.length,
     uploadAttemptCount: uploadAttempts.length,
     sending,
     uploading,
   });
 
-  const {
-    visibleMessages,
-    contextCards,
-    historyFailed,
-    historyOpening,
-    historyReading,
-    hasStoredHistory,
-    retryHistory,
-  } = useChatThread({
+  const thread = useChatThread({
     chatClient,
     sessionId: props.sessionId,
     sending,
     pendingMessages,
     stream,
+    isShared: Boolean(readers.readers?.sharing),
+  });
+  const { visibleMessages, playbook, historyFailed, historyOpening } = thread;
+  useEffect(() => {
+    if (!historyOpening && !historyFailed) return canvas.connect();
+    return undefined;
+  }, [canvas, historyOpening, historyFailed]);
+  const resolvedApprovals = resolvedApprovalRequests(visibleMessages);
+  const lookup = uncitedLookup({
+    canSearchEntries: props.canSearchEntries,
+    playbook,
+    sending,
+    historyFailed,
+    interrupted,
+    error,
+    visibleMessages,
   });
   const {
     ref: threadScrollRef,
@@ -210,10 +312,21 @@ export function StudioChatWorkspace(
     jumpToLatest,
   } = useFollowTail({
     resetKey: props.sessionId,
-    contentKey: `${visibleMessages.length}:${stream?.text.length ?? -1}`,
+    contentKey: `${visibleMessages.length}:${stream?.text.length ?? -1}:${lookup.length}:${stream?.activity.length ?? 0}:${stream?.approvals.length ?? 0}`,
   });
 
+  const { jump, selectSession } = useChatTurnJump({
+    threadScrollRef,
+    sessionId: props.sessionId,
+    sessions: chatSessions,
+    historyOpening,
+    visibleMessages,
+  });
+  const lastReviewed = useRef<HTMLElement | null>(null);
+  const [reviewPrompt, setReviewPrompt] = useState<string | null>(null);
   useEffect(() => {
+    lastReviewed.current = null;
+    setReviewPrompt(null);
     closeDisclosures();
     if (props.sessionId && adoptedSessionRef.current === props.sessionId) {
       adoptedSessionRef.current = null;
@@ -225,219 +338,286 @@ export function StudioChatWorkspace(
     deletion.reset();
   }, [props.sessionId]);
 
-  const submit = (event: FormEvent<HTMLFormElement>): void => {
-    event.preventDefault();
-    void submitPrompt(draft);
-  };
-
+  const focusComposer = (): void => focusThreadComposer(threadScrollRef);
+  const pendingCount =
+    pendingApprovalCount(visibleMessages, resolvedApprovals) +
+    (stream?.approvals.length ?? 0);
+  const needsApproval = pendingCount > 0;
+  const jumpToApproval = (): void =>
+    focusNextApproval(threadScrollRef, lastReviewed);
+  const shell = useChatViewport();
+  useChatShortcuts({
+    shell,
+    sending,
+    uploading,
+    needsApproval,
+    navigateToSession,
+    setConversationsOpen: chatSessions.setConversationsOpen,
+    jumpToApproval,
+  });
   const workspaceBadges = workspaceRailBadges(props.workspaces);
 
-  return (
-    <div
-      className={chatClass("studio", library.frame, chatLayout.root)}
-      data-view="chat"
-      data-studio-shell=""
-    >
-      <StudioChrome
-        contextLabel="Chat"
-        navigation={{
-          types: props.types,
-          workspaces: props.workspaces,
-          activeEntityType: null,
-          activeWorkspaceId: STUDIO_CHAT_WORKSPACE_ID,
-          workspaceBadges,
-          selectEntityType: props.selectEntityType,
-          selectWorkspace: props.selectWorkspace,
-        }}
-      />
+  const workspace = (
+    <StudioLinkNavigationProvider value={(href) => props.navigate(href)}>
       <div
-        className={navClass(
-          "studio-chat-shell",
-          chatLayout.shell,
-          nav.shell,
-          navigationCollapsed && nav.shellCollapsed,
+        className={chatClass(
+          "studio",
+          library.frame,
+          chatLayout.root,
+          tabBarStyles.space,
         )}
+        ref={shell}
+        data-view="chat"
+        data-studio-shell=""
       >
-        <aside className={navClass("rail studio-chat-studio-rail", nav.rail)}>
-          <TypeSwitcher
-            renderMode="desktop"
-            types={props.types}
-            active={null}
-            onSelect={props.selectEntityType}
-            workspaces={props.workspaces}
-            activeWorkspace={STUDIO_CHAT_WORKSPACE_ID}
-            workspaceBadges={workspaceBadges}
-            onSelectWorkspace={props.selectWorkspace}
-          />
-        </aside>
-        <main className={chatClass("studio-chat-workspace", chatLayout.frame)}>
-          <div className={chatClass("studio-chat-room", chatLayout.room)}>
-            <section
-              className={chatClass("studio-chat-thread", chatLayout.thread)}
-              aria-label="Conversation"
+        <StudioChrome
+          contextLabel="Chat"
+          navigation={{
+            toggleRef: setToggleHost,
+            ...props.libraryNavigation,
+            types: props.types,
+            workspaces: props.workspaces,
+            activeEntityType: null,
+            activeWorkspaceId: STUDIO_CHAT_WORKSPACE_ID,
+            workspaceBadges,
+            selectEntityType: props.selectEntityType,
+            selectWorkspace: props.selectWorkspace,
+          }}
+        />
+        <div
+          className={navClass(
+            "studio-chat-shell",
+            chatLayout.shell,
+            nav.shell,
+            navigationCollapsed && nav.shellCollapsed,
+          )}
+        >
+          <aside className={navClass("rail studio-chat-studio-rail", nav.rail)}>
+            <TypeSwitcher
+              renderMode="desktop"
+              toggleHost={toggleHost}
+              {...props.libraryNavigation}
+              types={props.types}
+              active={null}
+              onSelect={props.selectEntityType}
+              workspaces={props.workspaces}
+              activeWorkspace={STUDIO_CHAT_WORKSPACE_ID}
+              workspaceBadges={workspaceBadges}
+              onSelectWorkspace={props.selectWorkspace}
+            />
+          </aside>
+          <main
+            className={chatClass("studio-chat-workspace", chatLayout.frame)}
+          >
+            <RoomAlert
+              key={principal}
+              rooms={rooms}
+              active={props.roomId ?? null}
+              open={showRoom}
+            />
+            <div
+              className={chatClass(
+                "studio-chat-room",
+                chatLayout.room,
+                beside.showPage && chatLayout.withPage,
+              )}
             >
-              <StudioChatThreadHead
-                sessionId={props.sessionId}
-                sessions={chatSessions}
-                archiving={archiving}
-                archiveBlocked={archiveBlocked}
-                draftPending={draftPending}
-                onArchive={() => void archiveCurrent()}
-                deletion={deletion}
-                contextCards={contextCards}
-                progress={stream?.progress ?? []}
-              />
-              <div
-                ref={threadScrollRef}
-                tabIndex={0}
-                role="region"
-                aria-label="Conversation messages"
-                onScroll={onThreadScroll}
-                className={chatClass(
-                  "studio-chat-thread-scroll",
-                  chatLayout.threadScroll,
-                )}
-              >
-                <div
-                  className={chatClass(
-                    "studio-chat-manuscript",
-                    chatLayout.manuscript,
-                  )}
-                >
-                  {historyFailed && (
-                    <section role="alert">
-                      <p>
-                        {hasStoredHistory
-                          ? "Showing previously loaded messages. "
-                          : ""}
-                        Conversation could not be loaded.
-                      </p>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        disabled={historyReading}
-                        onClick={retryHistory}
-                      >
-                        Retry conversation
-                      </Button>
-                    </section>
-                  )}
-                  {historyOpening &&
-                  props.sessionId &&
-                  visibleMessages.length === 0 ? (
-                    <p
-                      className={chatClass(
-                        "studio-chat-empty",
-                        chatLayout.empty,
-                      )}
-                    >
-                      Opening conversation…
-                    </p>
-                  ) : null}
-                  {!historyFailed &&
-                  (!props.sessionId || !historyOpening) &&
-                  visibleMessages.length === 0 ? (
-                    <ChatEmptyState />
-                  ) : null}
-                  {visibleMessages.map((message) => (
-                    <ChatTurn
-                      key={message.id}
-                      message={message}
-                      client={chatClient}
-                      disabled={sending}
-                      onAction={runSuggestedAction}
-                      onApproval={respondToApproval}
-                    />
-                  ))}
-                  {stream?.approvals.map((approval) => (
-                    <ApprovalCard
-                      key={approval.approvalId}
-                      approval={approval}
-                      disabled={sending}
-                      onDecision={respondToApproval}
-                    />
-                  ))}
-                  {stream && stream.progress.length > 0 && (
-                    <details
-                      className={chatClass(
-                        "studio-chat-progress",
-                        chatLayout.card,
-                      )}
-                    >
-                      <summary>
-                        Activity · {stream.progress.length} updates
-                      </summary>
-                      <pre className={chatClass("", chatLayout.source)}>
-                        {JSON.stringify(stream.progress, null, 2)}
-                      </pre>
-                    </details>
-                  )}
-                  {sending ? (
-                    <p
-                      className={chatClass(
-                        "studio-chat-stream-status",
-                        chatLayout.empty,
-                      )}
-                      role="status"
-                    >
-                      Responding…
-                    </p>
-                  ) : null}
-                  {interrupted && (
-                    <StudioChatInterruption
-                      interrupted={interrupted}
-                      draftPending={composerHasContent}
-                      restoreBlocked={sending || uploading}
-                      onRestore={(retry) => {
-                        setDraft(retry.text);
-                        setUploads([...retry.uploads]);
-                        threadScrollRef.current
-                          ?.closest(".studio-chat-thread")
-                          ?.querySelector<HTMLTextAreaElement>("textarea")
-                          ?.focus();
+              {beside.page}
+              {!beside.hidesList && (
+                <SessionRail
+                  {...chatSessions.sessionControls}
+                  activeSessionId={props.sessionId}
+                  hasDraft={(id) => {
+                    const local = draftStore.read(
+                      studioChatDraftKey(props.apiPath, id),
+                    );
+                    return Boolean(local.text || local.uploads.length);
+                  }}
+                  activeStatus={
+                    sending
+                      ? "In progress"
+                      : interrupted || error
+                        ? "Needs attention"
+                        : needsApproval
+                          ? "Needs approval"
+                          : undefined
+                  }
+                  loading={chatSessions.sessionsLoading}
+                  sessions={chatSessions.sessions}
+                  above={
+                    <ChatRailRooms
+                      principal={principal}
+                      apiPath={props.apiPath}
+                      types={props.types}
+                      roomId={props.roomId}
+                      draftStore={draftStore}
+                      rooms={chatRooms}
+                      showRoom={showRoom}
+                      projectsOpen={projectsOpen}
+                      showProjects={showProjects}
+                      navigateToSession={navigateToSession}
+                      onOpened={() => {
+                        chatSessions.setConversationsOpen(false);
+                        closeDisclosures();
                       }}
                     />
-                  )}
-                  {error ? (
-                    <p
-                      className={chatClass(
-                        "studio-chat-error",
-                        chatLayout.empty,
-                        chatLayout.error,
-                      )}
-                      role="alert"
-                    >
-                      {error}
-                    </p>
-                  ) : null}
-                  {/* Trailing anchor; the thread scrolls to its own end. */}
-                  <div />
-                </div>
-              </div>
-              <Composer
-                onJumpToLatest={showJumpToLatest ? jumpToLatest : undefined}
-                draft={draft}
-                sending={sending}
-                uploading={uploading}
-                uploads={uploads}
-                uploadAttempts={uploadAttempts}
-                onRetryUpload={(attempt) => void runUploads([attempt])}
-                onDismissUpload={dismissAttempt}
-                onDraft={setDraft}
-                locked={archiving || deletion.deleting}
-                onRemoveUpload={(id) =>
-                  setUploads((current) =>
-                    current.filter((upload) => upload.id !== id),
-                  )
-                }
-                onFiles={uploadFiles}
-                onSubmit={submit}
-                onStop={hasActiveStream() ? stopActiveStream : undefined}
+                  }
+                  startsMore={canStartMore}
+                  onNew={() =>
+                    canStartMore ? setStarting(true) : navigateToSession()
+                  }
+                  onSelect={selectSession}
+                  phoneHidden={!chatSessions.conversationsOpen}
+                />
+              )}
+              <ChatRoomDialogs
+                rooms={chatRooms}
+                showRoom={showRoom}
+                navigateToSession={navigateToSession}
               />
-            </section>
-          </div>
-        </main>
+              {props.roomId ? (
+                openRoom ? (
+                  <StudioRoom
+                    room={openRoom}
+                    isAdmin={props.isAdmin}
+                    messageId={props.roomMessageId}
+                    entry={entryOf(openRoom)}
+                    onMakeNote={
+                      canMakeNotes
+                        ? (note): void =>
+                            props.navigate(
+                              studioCreatePath(props.studioBasePath, "note"),
+                              { state: createStudioCreatePrefillState(note) },
+                            )
+                        : undefined
+                    }
+                    team={team}
+                    teams={teams}
+                    onChanged={() => roomsQuery.refetch()}
+                    onLeft={() => {
+                      navigateToSession();
+                      chatSessions.setConversationsOpen(true);
+                      void roomsQuery.refetch();
+                    }}
+                    phoneHidden={chatSessions.conversationsOpen}
+                    onBack={() => chatSessions.setConversationsOpen(true)}
+                    onSeen={() => void roomsQuery.refetch()}
+                  />
+                ) : (
+                  <section
+                    className={chatClass(
+                      "studio-chat-thread",
+                      chatLayout.thread,
+                    )}
+                    aria-label="Room"
+                  >
+                    <p
+                      role="status"
+                      className={chatClass("", chatLayout.empty)}
+                    >
+                      {roomsQuery.isPending
+                        ? "Opening the room…"
+                        : roomsQuery.isError
+                          ? "The rooms cannot be reached. Trying again…"
+                          : "This room is not open to you."}
+                    </p>
+                  </section>
+                )
+              ) : (
+                <section
+                  className={chatClass(
+                    "studio-chat-thread",
+                    chatLayout.thread,
+                    chatSessions.conversationsOpen && chatLayout.threadHidden,
+                    beside.hideThread && chatLayout.pageHidden,
+                  )}
+                  aria-label="Conversation"
+                >
+                  {beside.notice}
+                  <StudioChatConversation
+                    projectWork={
+                      props.sessionId &&
+                      readers.readers &&
+                      !readers.readers.sharing && (
+                        <>
+                          <ProjectFollowup
+                            key={props.sessionId}
+                            session={props.sessionId}
+                          />
+                          {work.offer?.session === props.sessionId && (
+                            <Collaboration
+                              key={work.offer.key}
+                              offer={work.offer}
+                              chatClient={chatClient}
+                              canvas={chatCanvas}
+                              dismiss={work.dismiss}
+                            />
+                          )}
+                        </>
+                      )
+                    }
+                    sessionId={props.sessionId}
+                    roomId={props.roomId}
+                    types={props.types}
+                    workspaces={props.workspaces}
+                    studioBasePath={props.studioBasePath}
+                    navigate={props.navigate}
+                    selectWorkspace={props.selectWorkspace}
+                    canSearchEntries={props.canSearchEntries}
+                    noteAudiences={props.noteAudiences}
+                    chatClient={chatClient}
+                    queryClient={queryClient}
+                    mountedRef={mountedRef}
+                    chatSessions={chatSessions}
+                    readers={readers}
+                    beside={beside}
+                    composer={composer}
+                    uploading={uploader}
+                    run={run}
+                    thread={thread}
+                    canvas={chatCanvas}
+                    archive={archive}
+                    deletion={deletion}
+                    archiveBlocked={archiveBlocked}
+                    composerHasContent={composerHasContent}
+                    draftPending={draftPending}
+                    canMakeNotes={canMakeNotes}
+                    lookup={lookup}
+                    resolvedApprovals={resolvedApprovals}
+                    pendingCount={pendingCount}
+                    needsApproval={needsApproval}
+                    jumpToApproval={jumpToApproval}
+                    reviewPrompt={reviewPrompt}
+                    setReviewPrompt={setReviewPrompt}
+                    threadScrollRef={threadScrollRef}
+                    onThreadScroll={onThreadScroll}
+                    onJumpToLatest={showJumpToLatest ? jumpToLatest : undefined}
+                    jump={jump}
+                    focusComposer={focusComposer}
+                  />
+                </section>
+              )}
+            </div>
+          </main>
+        </div>
       </div>
-    </div>
+    </StudioLinkNavigationProvider>
+  );
+  return (
+    <ChatEntryTools.Provider
+      value={{
+        types: props.types,
+        canvasOpen,
+        openCanvas: canvas.open,
+        reference: (type, id, words) => {
+          setDraft(
+            `${draft}${draft && !/\s$/.test(draft) ? " " : ""}${wikiLinkMarkdown({ type, id, words })} `,
+          );
+          focusComposer();
+        },
+      }}
+    >
+      {workspace}
+    </ChatEntryTools.Provider>
   );
 }

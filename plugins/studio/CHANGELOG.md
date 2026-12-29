@@ -1,5 +1,10317 @@
 # @brains/studio
 
+## 0.2.0-alpha.1281
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1281
+  - @brains/app-ui-react@0.2.0-alpha.1281
+  - @brains/brand-rizom@0.2.0-alpha.1281
+  - @brains/console-theme@0.2.0-alpha.1281
+  - @brains/contracts@0.2.0-alpha.1281
+  - @brains/document@0.2.0-alpha.1281
+  - @brains/installable@0.2.0-alpha.1281
+  - @brains/operator-view-react@0.2.0-alpha.1281
+  - @brains/utils@0.2.0-alpha.1281
+
+## 0.2.0-alpha.1280
+
+### Patch Changes
+
+- [#2103](https://github.com/rizom-ai/brains/pull/2103) [`dae4710`](https://github.com/rizom-ai/brains/commit/dae47107f43bea8127ea9c5a7cdfe7059edc0d8c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Protect task edits in Chat and comment drafts beside an entry. Recognise retries after a lost comment confirmation and follow live comments without a second initial read. Open feedback at its passage, make commenting accessible on phones and improve highlight contrast. Restore Calendar and writing position, remove revoked Library results and surface assigned tasks and accessible unfinished edits on Home.
+- Updated dependencies [[`dae4710`](https://github.com/rizom-ai/brains/commit/dae47107f43bea8127ea9c5a7cdfe7059edc0d8c)]:
+  - @brains/contracts@0.2.0-alpha.1280
+  - @brains/sdk@0.2.0-alpha.1280
+  - @brains/document@0.2.0-alpha.1280
+  - @brains/operator-view-react@0.2.0-alpha.1280
+  - @brains/app-ui-react@0.2.0-alpha.1280
+  - @brains/brand-rizom@0.2.0-alpha.1280
+  - @brains/console-theme@0.2.0-alpha.1280
+  - @brains/installable@0.2.0-alpha.1280
+  - @brains/utils@0.2.0-alpha.1280
+
+## 0.2.0-alpha.1279
+
+### Patch Changes
+
+- Updated dependencies [[`2bdee85`](https://github.com/rizom-ai/brains/commit/2bdee85435b05d9cd307fdf6a98b2d77dc89d64a)]:
+  - @brains/sdk@0.2.0-alpha.1279
+  - @brains/operator-view-react@0.2.0-alpha.1279
+  - @brains/document@0.2.0-alpha.1279
+  - @brains/app-ui-react@0.2.0-alpha.1279
+  - @brains/brand-rizom@0.2.0-alpha.1279
+  - @brains/console-theme@0.2.0-alpha.1279
+  - @brains/contracts@0.2.0-alpha.1279
+  - @brains/installable@0.2.0-alpha.1279
+  - @brains/utils@0.2.0-alpha.1279
+
+## 0.2.0-alpha.1278
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1278
+  - @brains/app-ui-react@0.2.0-alpha.1278
+  - @brains/brand-rizom@0.2.0-alpha.1278
+  - @brains/console-theme@0.2.0-alpha.1278
+  - @brains/contracts@0.2.0-alpha.1278
+  - @brains/document@0.2.0-alpha.1278
+  - @brains/installable@0.2.0-alpha.1278
+  - @brains/operator-view-react@0.2.0-alpha.1278
+  - @brains/utils@0.2.0-alpha.1278
+
+## 0.2.0-alpha.1277
+
+### Patch Changes
+
+- [#2090](https://github.com/rizom-ai/brains/pull/2090) [`44e999c`](https://github.com/rizom-ai/brains/commit/44e999c6cf8a3bb44ca63ec4c98a90769f024933) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Search older project evidence, distinguish conflicting sources from superseded decisions, compare private reviews and revise an application draft in the original conversation. No automatic submission or shared edits.
+
+- [#2090](https://github.com/rizom-ai/brains/pull/2090) [`6aa24f1`](https://github.com/rizom-ai/brains/commit/6aa24f16402b7c3b1c7c2d5ec8c26358beb57a10) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Ask about a project by its name across linked records, compare a specific opportunity’s requirements with quoted evidence, and prepare an application draft in conversation. Missing evidence stays visible for review, and what no record says is left out. The project review does not save, send or submit anything.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1277
+  - @brains/app-ui-react@0.2.0-alpha.1277
+  - @brains/brand-rizom@0.2.0-alpha.1277
+  - @brains/console-theme@0.2.0-alpha.1277
+  - @brains/contracts@0.2.0-alpha.1277
+  - @brains/document@0.2.0-alpha.1277
+  - @brains/installable@0.2.0-alpha.1277
+  - @brains/operator-view-react@0.2.0-alpha.1277
+  - @brains/utils@0.2.0-alpha.1277
+
+## 0.2.0-alpha.1276
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1276
+  - @brains/app-ui-react@0.2.0-alpha.1276
+  - @brains/brand-rizom@0.2.0-alpha.1276
+  - @brains/console-theme@0.2.0-alpha.1276
+  - @brains/contracts@0.2.0-alpha.1276
+  - @brains/document@0.2.0-alpha.1276
+  - @brains/installable@0.2.0-alpha.1276
+  - @brains/operator-view-react@0.2.0-alpha.1276
+  - @brains/utils@0.2.0-alpha.1276
+
+## 0.2.0-alpha.1275
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1275
+  - @brains/operator-view-react@0.2.0-alpha.1275
+  - @brains/app-ui-react@0.2.0-alpha.1275
+  - @brains/brand-rizom@0.2.0-alpha.1275
+  - @brains/console-theme@0.2.0-alpha.1275
+  - @brains/contracts@0.2.0-alpha.1275
+  - @brains/document@0.2.0-alpha.1275
+  - @brains/installable@0.2.0-alpha.1275
+  - @brains/utils@0.2.0-alpha.1275
+
+## 0.2.0-alpha.1274
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1274
+  - @brains/app-ui-react@0.2.0-alpha.1274
+  - @brains/brand-rizom@0.2.0-alpha.1274
+  - @brains/console-theme@0.2.0-alpha.1274
+  - @brains/contracts@0.2.0-alpha.1274
+  - @brains/document@0.2.0-alpha.1274
+  - @brains/installable@0.2.0-alpha.1274
+  - @brains/operator-view-react@0.2.0-alpha.1274
+  - @brains/utils@0.2.0-alpha.1274
+
+## 0.2.0-alpha.1273
+
+### Patch Changes
+
+- [#2074](https://github.com/rizom-ai/brains/pull/2074) [`2d3559d`](https://github.com/rizom-ai/brains/commit/2d3559d0a48717e86dead2d70497f5e90524db01) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Open Tasks and Calendar alongside private Studio Chat or narrow them from Ask. Tasks counts matching cards and entry next steps before display limits. Calendar keeps deadlines distinct from events and counts each occurrence in the requested month. It opens although a calendar could not be read, and the brain then says what is missing. Asking for another page replaces the one beside the conversation. A project there is none of is refused with the names there are.
+
+- [#2074](https://github.com/rizom-ai/brains/pull/2074) [`01914a6`](https://github.com/rizom-ai/brains/commit/01914a6b14396b94c8421a632471cc5c2414d741) Thanks [@yeehaa123](https://github.com/yeehaa123)! - In private Chat and Ask, say “the first one” or “those” about the page beside it: the brain goes by the order you have on screen, and when rows moved in the meantime it names the one it takes you to mean and asks first. The page can change while you talk. Type “Go back” on its own to return to an earlier view without changing records.
+- Updated dependencies [[`01914a6`](https://github.com/rizom-ai/brains/commit/01914a6b14396b94c8421a632471cc5c2414d741)]:
+  - @brains/contracts@0.2.0-alpha.1273
+  - @brains/sdk@0.2.0-alpha.1273
+  - @brains/document@0.2.0-alpha.1273
+  - @brains/operator-view-react@0.2.0-alpha.1273
+  - @brains/app-ui-react@0.2.0-alpha.1273
+  - @brains/brand-rizom@0.2.0-alpha.1273
+  - @brains/console-theme@0.2.0-alpha.1273
+  - @brains/installable@0.2.0-alpha.1273
+  - @brains/utils@0.2.0-alpha.1273
+
+## 0.2.0-alpha.1272
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1272
+  - @brains/document@0.2.0-alpha.1272
+  - @brains/operator-view-react@0.2.0-alpha.1272
+  - @brains/app-ui-react@0.2.0-alpha.1272
+  - @brains/brand-rizom@0.2.0-alpha.1272
+  - @brains/console-theme@0.2.0-alpha.1272
+  - @brains/contracts@0.2.0-alpha.1272
+  - @brains/installable@0.2.0-alpha.1272
+  - @brains/utils@0.2.0-alpha.1272
+
+## 0.2.0-alpha.1271
+
+### Patch Changes
+
+- [#2077](https://github.com/rizom-ai/brains/pull/2077) [`72a4b02`](https://github.com/rizom-ai/brains/commit/72a4b0222cc3234acc1393d446c439f6153be1a2) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Keep Recent private to each signed-in tab and check access before showing titles. Preserve unconfirmed Chat requests separately from later messages. Restore writing focus after Keep editing, respect the link shortcut, and reduce repeated note layout requests. Calendar remembers the selected day on Back and fits the month, year and day controls on small phones.
+- Updated dependencies [[`5fab596`](https://github.com/rizom-ai/brains/commit/5fab596504979290360ac4f17f8cc21118beea8a), [`72a4b02`](https://github.com/rizom-ai/brains/commit/72a4b0222cc3234acc1393d446c439f6153be1a2), [`38fb9c8`](https://github.com/rizom-ai/brains/commit/38fb9c871d0f5462c6da10dfaee828c4bce47cb3)]:
+  - @brains/contracts@0.2.0-alpha.1271
+  - @brains/operator-view-react@0.2.0-alpha.1271
+  - @brains/utils@0.2.0-alpha.1271
+  - @brains/sdk@0.2.0-alpha.1271
+  - @brains/document@0.2.0-alpha.1271
+  - @brains/app-ui-react@0.2.0-alpha.1271
+  - @brains/console-theme@0.2.0-alpha.1271
+  - @brains/brand-rizom@0.2.0-alpha.1271
+  - @brains/installable@0.2.0-alpha.1271
+
+## 0.2.0-alpha.1270
+
+### Patch Changes
+
+- [#2075](https://github.com/rizom-ai/brains/pull/2075) [`4f6d4ca`](https://github.com/rizom-ai/brains/commit/4f6d4ca25808d292818f755a64e71070fd103755) Thanks [@yeehaa123](https://github.com/yeehaa123)! - In Studio Cleanup, **See where used** now lets admins show more than five readable references per file. Drafts on later pages have the same attachment review as the first five. Loading more keeps earlier entries and selections in place.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1270
+  - @brains/document@0.2.0-alpha.1270
+  - @brains/operator-view-react@0.2.0-alpha.1270
+  - @brains/app-ui-react@0.2.0-alpha.1270
+  - @brains/brand-rizom@0.2.0-alpha.1270
+  - @brains/console-theme@0.2.0-alpha.1270
+  - @brains/contracts@0.2.0-alpha.1270
+  - @brains/installable@0.2.0-alpha.1270
+  - @brains/utils@0.2.0-alpha.1270
+
+## 0.2.0-alpha.1269
+
+### Patch Changes
+
+- [#2070](https://github.com/rizom-ai/brains/pull/2070) [`3774451`](https://github.com/rizom-ai/brains/commit/3774451027fc8cabd3566fc2e4bb388d7865a04a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Filter Opportunities by project and ask the brain beside the page to show a Board or a due-first List. Counts include matches beyond the first 500 per status. You can narrow the page, widen it again or switch to another project. On a narrow screen, or while you are typing on the page, Ask offers a link instead of moving it.
+
+- [#2071](https://github.com/rizom-ai/brains/pull/2071) [`2ead0d0`](https://github.com/rizom-ai/brains/commit/2ead0d024242effe14bad40ce68f3263f81f5b20) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Ask to open Opportunities in a private Chat and keep talking in the same conversation. Changing the project or view by hand updates the next question. What you are writing on the page stays when the view changes or a refresh fails. On a phone, choose when to open the page, and return to the conversation or to all of them.
+- Updated dependencies [[`2ead0d0`](https://github.com/rizom-ai/brains/commit/2ead0d024242effe14bad40ce68f3263f81f5b20)]:
+  - @brains/contracts@0.2.0-alpha.1269
+  - @brains/sdk@0.2.0-alpha.1269
+  - @brains/document@0.2.0-alpha.1269
+  - @brains/operator-view-react@0.2.0-alpha.1269
+  - @brains/app-ui-react@0.2.0-alpha.1269
+  - @brains/brand-rizom@0.2.0-alpha.1269
+  - @brains/console-theme@0.2.0-alpha.1269
+  - @brains/installable@0.2.0-alpha.1269
+  - @brains/utils@0.2.0-alpha.1269
+
+## 0.2.0-alpha.1268
+
+### Patch Changes
+
+- [#2067](https://github.com/rizom-ai/brains/pull/2067) [`1930b86`](https://github.com/rizom-ai/brains/commit/1930b868b0775ad18ef17321408e0c6e026b34d0) Thanks [@yeehaa123](https://github.com/yeehaa123)! - In Studio → Brain → Upkeep → Cleanup, admins can compare an older attachment with a newer copy and confirm the change for one social post draft. Both files stay. Published posts and other references are untouched. If the draft or either file changes, review them again.
+- Updated dependencies [[`1930b86`](https://github.com/rizom-ai/brains/commit/1930b868b0775ad18ef17321408e0c6e026b34d0)]:
+  - @brains/contracts@0.2.0-alpha.1268
+  - @brains/sdk@0.2.0-alpha.1268
+  - @brains/document@0.2.0-alpha.1268
+  - @brains/operator-view-react@0.2.0-alpha.1268
+  - @brains/app-ui-react@0.2.0-alpha.1268
+  - @brains/brand-rizom@0.2.0-alpha.1268
+  - @brains/console-theme@0.2.0-alpha.1268
+  - @brains/installable@0.2.0-alpha.1268
+  - @brains/utils@0.2.0-alpha.1268
+
+## 0.2.0-alpha.1267
+
+### Patch Changes
+
+- [#2069](https://github.com/rizom-ai/brains/pull/2069) [`8c5c688`](https://github.com/rizom-ai/brains/commit/8c5c688a2675fb5bdc134175da030e0e088126f9) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Tasks also shows the next step of each opportunity you pursue, under To do, to whoever may read that opportunity; choosing it opens the opportunity. A project started from an opportunity no longer gets that step a second time as a task. Home counts a blocked task once: for whoever has an Inbox it is in the Inbox line, which now says what it holds. An entity type can declare `nextStep` to have its entries' next steps shown in Tasks, and a dashboard widget can name the Inbox source that holds what it counts with `attentionInInbox`.
+
+  The `globalShortcut` setting of a Studio workspace is gone, with the row of buttons on Home and Projects it filled; the menu leads to the same pages.
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1267
+  - @brains/document@0.2.0-alpha.1267
+  - @brains/operator-view-react@0.2.0-alpha.1267
+  - @brains/app-ui-react@0.2.0-alpha.1267
+  - @brains/brand-rizom@0.2.0-alpha.1267
+  - @brains/console-theme@0.2.0-alpha.1267
+  - @brains/contracts@0.2.0-alpha.1267
+  - @brains/installable@0.2.0-alpha.1267
+  - @brains/utils@0.2.0-alpha.1267
+
+## 0.2.0-alpha.1266
+
+### Patch Changes
+
+- [#2068](https://github.com/rizom-ai/brains/pull/2068) [`48feaed`](https://github.com/rizom-ai/brains/commit/48feaed2260a46a3cda68e48af26f0d0cb110226) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio's Board is now called Tasks, and what stands on it are tasks everywhere: in the menu, on projects, in search, in the Inbox and in the notices the brain posts in a channel. Searching for "board", "kanban" or "cards" still finds the page, and every link to it keeps working. The "Library tools" group is gone from the menu: Tasks, Calendar, Opportunities and Comments are under Home, Memory is with the Library's Insights, and a page a plugin adds is listed with your content under its own name. Chat's Task center is now Background work.
+- Updated dependencies [[`48feaed`](https://github.com/rizom-ai/brains/commit/48feaed2260a46a3cda68e48af26f0d0cb110226)]:
+  - @brains/contracts@0.2.0-alpha.1266
+  - @brains/utils@0.2.0-alpha.1266
+  - @brains/sdk@0.2.0-alpha.1266
+  - @brains/document@0.2.0-alpha.1266
+  - @brains/operator-view-react@0.2.0-alpha.1266
+  - @brains/app-ui-react@0.2.0-alpha.1266
+  - @brains/console-theme@0.2.0-alpha.1266
+  - @brains/brand-rizom@0.2.0-alpha.1266
+  - @brains/installable@0.2.0-alpha.1266
+
+## 0.2.0-alpha.1265
+
+### Patch Changes
+
+- [#2066](https://github.com/rizom-ai/brains/pull/2066) [`a3067b0`](https://github.com/rizom-ai/brains/commit/a3067b084fb57983006c3882a0e027d95fbbe4a9) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Board prevents duplicate notes after an interrupted submission and checks the saved text when a reply is lost. Studio no longer offers to discard an edit while it is saving, and Keep editing restores keyboard focus and selection.
+- Updated dependencies [[`a3067b0`](https://github.com/rizom-ai/brains/commit/a3067b084fb57983006c3882a0e027d95fbbe4a9)]:
+  - @brains/operator-view-react@0.2.0-alpha.1265
+  - @brains/sdk@0.2.0-alpha.1265
+  - @brains/app-ui-react@0.2.0-alpha.1265
+  - @brains/brand-rizom@0.2.0-alpha.1265
+  - @brains/console-theme@0.2.0-alpha.1265
+  - @brains/contracts@0.2.0-alpha.1265
+  - @brains/document@0.2.0-alpha.1265
+  - @brains/installable@0.2.0-alpha.1265
+  - @brains/utils@0.2.0-alpha.1265
+
+## 0.2.0-alpha.1264
+
+### Patch Changes
+
+- [#2063](https://github.com/rizom-ai/brains/pull/2063) [`48ff4e2`](https://github.com/rizom-ai/brains/commit/48ff4e2d182b91c3a53046f107a8144536003adb) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio Cleanup distinguishes same-title files created seconds apart, prevents a delayed retry preview from interrupting removal, and returns keyboard focus to the button that opened a cancelled review.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1264
+  - @brains/app-ui-react@0.2.0-alpha.1264
+  - @brains/brand-rizom@0.2.0-alpha.1264
+  - @brains/console-theme@0.2.0-alpha.1264
+  - @brains/contracts@0.2.0-alpha.1264
+  - @brains/document@0.2.0-alpha.1264
+  - @brains/installable@0.2.0-alpha.1264
+  - @brains/operator-view-react@0.2.0-alpha.1264
+  - @brains/utils@0.2.0-alpha.1264
+
+## 0.2.0-alpha.1263
+
+### Patch Changes
+
+- [#2062](https://github.com/rizom-ai/brains/pull/2062) [`a9d90a1`](https://github.com/rizom-ai/brains/commit/a9d90a165e2febf39c750ad97b3cfa6ed11b0fb6) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The Calendar shows everything that has a day. Next to events you now see when cards and assignments are due, the deadlines and decision days of opportunities, and the targets of milestones, each marked when it is overdue. Choose one to open it on its own page. **Month** and **List** are two ways to see the same days, and you can show everything, only events or only deadlines. A project's Calendar shows the same for that project.
+
+  You see a deadline when you may read its entry, and a card kept for a group shows to that group only. Deadlines never go to calendars outside the brain.
+
+  A month shows whole titles where there is room, and a full day opens in place. The list can go to another month.
+
+  A plugin's type of entry can put its own dates on the Calendar with `dates`.
+
+- Updated dependencies [[`a9d90a1`](https://github.com/rizom-ai/brains/commit/a9d90a165e2febf39c750ad97b3cfa6ed11b0fb6)]:
+  - @brains/operator-view-react@0.2.0-alpha.1263
+  - @brains/sdk@0.2.0-alpha.1263
+  - @brains/document@0.2.0-alpha.1263
+  - @brains/app-ui-react@0.2.0-alpha.1263
+  - @brains/brand-rizom@0.2.0-alpha.1263
+  - @brains/console-theme@0.2.0-alpha.1263
+  - @brains/contracts@0.2.0-alpha.1263
+  - @brains/installable@0.2.0-alpha.1263
+  - @brains/utils@0.2.0-alpha.1263
+
+## 0.2.0-alpha.1262
+
+### Patch Changes
+
+- [#2061](https://github.com/rizom-ai/brains/pull/2061) [`b1e7c22`](https://github.com/rizom-ai/brains/commit/b1e7c220d85346d9a6c0f2e2e06fc024876c1c63) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio asks before leaving unfinished card edits. Live updates preserve the writing cursor and selection in unchanged passages, and Library boards keep their column and keyboard focus. Card views avoid duplicate reads and hovered Library titles are easier to read in both climates.
+- Updated dependencies [[`b1e7c22`](https://github.com/rizom-ai/brains/commit/b1e7c220d85346d9a6c0f2e2e06fc024876c1c63)]:
+  - @brains/operator-view-react@0.2.0-alpha.1262
+  - @brains/sdk@0.2.0-alpha.1262
+  - @brains/app-ui-react@0.2.0-alpha.1262
+  - @brains/brand-rizom@0.2.0-alpha.1262
+  - @brains/console-theme@0.2.0-alpha.1262
+  - @brains/contracts@0.2.0-alpha.1262
+  - @brains/document@0.2.0-alpha.1262
+  - @brains/installable@0.2.0-alpha.1262
+  - @brains/utils@0.2.0-alpha.1262
+
+## 0.2.0-alpha.1261
+
+### Patch Changes
+
+- [#2060](https://github.com/rizom-ai/brains/pull/2060) [`6337b44`](https://github.com/rizom-ai/brains/commit/6337b441292c78843f4bbf587b24e483fbd5178c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Opportunities have one page. **Agenda**, **Board** and **List** are three ways to see it, and you can move an opportunity in all of them. The list holds every opportunity, won, lost and passed ones included. It finds one by its words, shows one status, and can put the first due on top. The Library no longer has a second, read-only list of the same opportunities, and links to it lead to this page.
+
+  The lens for investments, grants and calls, or partners and clients narrows all three, and its counts follow what you see.
+
+  Ask reads what the list is narrowed to, and the brain can now find won, lost and passed opportunities by their words or status.
+
+  The Library's map and deadline calendar of opportunities are gone. An opportunity's place shows among its facts.
+
+- Updated dependencies [[`6337b44`](https://github.com/rizom-ai/brains/commit/6337b441292c78843f4bbf587b24e483fbd5178c)]:
+  - @brains/utils@0.2.0-alpha.1261
+  - @brains/sdk@0.2.0-alpha.1261
+  - @brains/contracts@0.2.0-alpha.1261
+  - @brains/document@0.2.0-alpha.1261
+  - @brains/operator-view-react@0.2.0-alpha.1261
+  - @brains/app-ui-react@0.2.0-alpha.1261
+  - @brains/console-theme@0.2.0-alpha.1261
+  - @brains/brand-rizom@0.2.0-alpha.1261
+  - @brains/installable@0.2.0-alpha.1261
+
+## 0.2.0-alpha.1260
+
+### Patch Changes
+
+- [#2058](https://github.com/rizom-ai/brains/pull/2058) [`78f02d9`](https://github.com/rizom-ai/brains/commit/78f02d910c3954a86c50db53ce26827e46d58dcb) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Cards have one page. **Board** and **List** are two ways to see it, and you can move a card in both. The list finds a card by its words, shows one status, dropped cards included, and can put the cards due first on top. The Library no longer has a second, read-only list of the same cards, and links to it lead to this page.
+
+  A project's Board is that same page with only the project's cards. The project's name and tabs stay in view when you open a card, and Back returns you to where you were.
+
+  Each column says how many cards it holds, for everyone or for you alone, and leads to the rest when it shows only some.
+
+  After you move a card from a list, the **Move** window closes by itself. It stays open when the move did not work, and says why.
+
+- Updated dependencies [[`78f02d9`](https://github.com/rizom-ai/brains/commit/78f02d910c3954a86c50db53ce26827e46d58dcb), [`cfeac43`](https://github.com/rizom-ai/brains/commit/cfeac436d4cf4c4d0f76afa8deccc2a80ddd81c8)]:
+  - @brains/operator-view-react@0.2.0-alpha.1260
+  - @brains/app-ui-react@0.2.0-alpha.1260
+  - @brains/contracts@0.2.0-alpha.1260
+  - @brains/sdk@0.2.0-alpha.1260
+  - @brains/document@0.2.0-alpha.1260
+  - @brains/brand-rizom@0.2.0-alpha.1260
+  - @brains/console-theme@0.2.0-alpha.1260
+  - @brains/installable@0.2.0-alpha.1260
+  - @brains/utils@0.2.0-alpha.1260
+
+## 0.2.0-alpha.1259
+
+### Patch Changes
+
+- [#2057](https://github.com/rizom-ai/brains/pull/2057) [`d672f95`](https://github.com/rizom-ai/brains/commit/d672f9591f5e48231b3bd74950600e0b6268a5b2) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Cards, notes and opportunities stay in their project when their file is changed outside Studio, for example in Obsidian or on the drive. Entries that had dropped out return when the brain restarts.
+
+  A project shows its own next step to everyone. Without one, an opportunity's step still shows, with the opportunity named.
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1259
+  - @brains/operator-view-react@0.2.0-alpha.1259
+  - @brains/app-ui-react@0.2.0-alpha.1259
+  - @brains/brand-rizom@0.2.0-alpha.1259
+  - @brains/console-theme@0.2.0-alpha.1259
+  - @brains/contracts@0.2.0-alpha.1259
+  - @brains/document@0.2.0-alpha.1259
+  - @brains/installable@0.2.0-alpha.1259
+  - @brains/utils@0.2.0-alpha.1259
+
+## 0.2.0-alpha.1258
+
+### Patch Changes
+
+- [#2056](https://github.com/rizom-ai/brains/pull/2056) [`82ccb25`](https://github.com/rizom-ai/brains/commit/82ccb255cbac10e6e554c8e58832b8de7c9be931) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Open the global Board, Calendar and Opportunity agenda from Home or Projects. Find their full workspaces in Library, with the same access rules and direct links. Plugins can offer an unfiltered shortcut with `opens.globalShortcut`.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1258
+  - @brains/operator-view-react@0.2.0-alpha.1258
+  - @brains/app-ui-react@0.2.0-alpha.1258
+  - @brains/brand-rizom@0.2.0-alpha.1258
+  - @brains/console-theme@0.2.0-alpha.1258
+  - @brains/contracts@0.2.0-alpha.1258
+  - @brains/document@0.2.0-alpha.1258
+  - @brains/installable@0.2.0-alpha.1258
+  - @brains/utils@0.2.0-alpha.1258
+
+## 0.2.0-alpha.1257
+
+### Patch Changes
+
+- [#2055](https://github.com/rizom-ai/brains/pull/2055) [`243a4e0`](https://github.com/rizom-ai/brains/commit/243a4e0a2648ded52e107c97d03df4512b2b5a13) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Ask in Chat about a filtered Library selection. Use its private views, ask to see the same entries on a calendar and reopen them in Library. Studio rechecks access on each turn. Selection references are account-bound, encrypted and short-lived; they cannot be shared as a team conversation.
+- Updated dependencies [[`243a4e0`](https://github.com/rizom-ai/brains/commit/243a4e0a2648ded52e107c97d03df4512b2b5a13)]:
+  - @brains/contracts@0.2.0-alpha.1257
+  - @brains/sdk@0.2.0-alpha.1257
+  - @brains/document@0.2.0-alpha.1257
+  - @brains/operator-view-react@0.2.0-alpha.1257
+  - @brains/app-ui-react@0.2.0-alpha.1257
+  - @brains/brand-rizom@0.2.0-alpha.1257
+  - @brains/console-theme@0.2.0-alpha.1257
+  - @brains/installable@0.2.0-alpha.1257
+  - @brains/utils@0.2.0-alpha.1257
+
+## 0.2.0-alpha.1256
+
+### Patch Changes
+
+- [#2054](https://github.com/rizom-ai/brains/pull/2054) [`890bbc4`](https://github.com/rizom-ai/brains/commit/890bbc4674e11f782c2632c051ac1e432201db68) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Find Memory and Comments in Library. Filter opportunities by place, follow deadlines on a Timeline, or see supplied coordinates on a Map with an accessible list. Records without a deadline or coordinates stay available. Plugins can offer these views without adding actions.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1256
+  - @brains/operator-view-react@0.2.0-alpha.1256
+  - @brains/app-ui-react@0.2.0-alpha.1256
+  - @brains/brand-rizom@0.2.0-alpha.1256
+  - @brains/console-theme@0.2.0-alpha.1256
+  - @brains/contracts@0.2.0-alpha.1256
+  - @brains/document@0.2.0-alpha.1256
+  - @brains/installable@0.2.0-alpha.1256
+  - @brains/utils@0.2.0-alpha.1256
+
+## 0.2.0-alpha.1255
+
+### Patch Changes
+
+- [#2053](https://github.com/rizom-ai/brains/pull/2053) [`5b8dabe`](https://github.com/rizom-ai/brains/commit/5b8dabe3a5e315aca44851cdef7e030f232466d1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Move between a project's overview, private conversation, knowledge, Board and Calendar without losing its context. The Calendar shows only linked events. Project summaries now separate blocked work from work in progress, and show unclaimed cards as part of To do.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1255
+  - @brains/operator-view-react@0.2.0-alpha.1255
+  - @brains/app-ui-react@0.2.0-alpha.1255
+  - @brains/brand-rizom@0.2.0-alpha.1255
+  - @brains/console-theme@0.2.0-alpha.1255
+  - @brains/contracts@0.2.0-alpha.1255
+  - @brains/document@0.2.0-alpha.1255
+  - @brains/installable@0.2.0-alpha.1255
+  - @brains/utils@0.2.0-alpha.1255
+
+## 0.2.0-alpha.1254
+
+### Patch Changes
+
+- [#2052](https://github.com/rizom-ai/brains/pull/2052) [`73cd91a`](https://github.com/rizom-ai/brains/commit/73cd91a4e108e1e8e2c5cff5a6dee1029e7a0713) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Browse a project's action items and opportunities in the Library without losing the project when switching views. Open a card on its project Board to act on it, then return to the same selection. Unavailable project links no longer open an unfiltered Board.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1254
+  - @brains/document@0.2.0-alpha.1254
+  - @brains/operator-view-react@0.2.0-alpha.1254
+  - @brains/app-ui-react@0.2.0-alpha.1254
+  - @brains/brand-rizom@0.2.0-alpha.1254
+  - @brains/console-theme@0.2.0-alpha.1254
+  - @brains/contracts@0.2.0-alpha.1254
+  - @brains/installable@0.2.0-alpha.1254
+  - @brains/utils@0.2.0-alpha.1254
+
+## 0.2.0-alpha.1253
+
+### Patch Changes
+
+- [#2050](https://github.com/rizom-ai/brains/pull/2050) [`d841daf`](https://github.com/rizom-ai/brains/commit/d841dafd75d5d2fbb69c5abb770778531a271277) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Ask the brain about a whole page. On the Board, Opportunities and Calendar, **Ask** with nothing open is about everything the page shows, at the filters you chose: "What is stuck here?" It can change several items at once, and one approval names each item and what happens to it. Moving cards and giving them an owner or a date is now one change. Lists in the brain's answers no longer lose their marks at the edge of the panel, an approval you gave is no longer offered again there, and a page opened from a link with a plain colon in its address follows your clicks.
+
+  A plugin's page can take part with `ask: workspaceAskOf(read, (query) => input)` on its Studio workspace.
+
+- Updated dependencies [[`d841daf`](https://github.com/rizom-ai/brains/commit/d841dafd75d5d2fbb69c5abb770778531a271277)]:
+  - @brains/contracts@0.2.0-alpha.1253
+  - @brains/sdk@0.2.0-alpha.1253
+  - @brains/document@0.2.0-alpha.1253
+  - @brains/operator-view-react@0.2.0-alpha.1253
+  - @brains/app-ui-react@0.2.0-alpha.1253
+  - @brains/brand-rizom@0.2.0-alpha.1253
+  - @brains/console-theme@0.2.0-alpha.1253
+  - @brains/installable@0.2.0-alpha.1253
+  - @brains/utils@0.2.0-alpha.1253
+
+## 0.2.0-alpha.1252
+
+### Patch Changes
+
+- [#2047](https://github.com/rizom-ai/brains/pull/2047) [`bbf7281`](https://github.com/rizom-ai/brains/commit/bbf7281984406392616e5fc58bf056e32e05ef43) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Switch between List and Board in the Library for action items and opportunities. Browse opportunity deadlines by month without creating events, and find entries without deadlines alongside the calendar. The existing Board and Opportunity agenda keep their actions.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1252
+  - @brains/operator-view-react@0.2.0-alpha.1252
+  - @brains/app-ui-react@0.2.0-alpha.1252
+  - @brains/brand-rizom@0.2.0-alpha.1252
+  - @brains/console-theme@0.2.0-alpha.1252
+  - @brains/contracts@0.2.0-alpha.1252
+  - @brains/document@0.2.0-alpha.1252
+  - @brains/installable@0.2.0-alpha.1252
+  - @brains/utils@0.2.0-alpha.1252
+
+## 0.2.0-alpha.1251
+
+### Patch Changes
+
+- [#2049](https://github.com/rizom-ai/brains/pull/2049) [`ba614a4`](https://github.com/rizom-ai/brains/commit/ba614a491da1d0cae7d1155ca048335cf542b19e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Start Inbox notes as Restricted and keep subjects and summaries out of handoff URLs. Show the Board audience before tracking. Offer browser recovery on Home, prevent stale editor link selections, and let people save a Chat reply as a note or unpublished post after choosing its audience.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1251
+  - @brains/app-ui-react@0.2.0-alpha.1251
+  - @brains/brand-rizom@0.2.0-alpha.1251
+  - @brains/console-theme@0.2.0-alpha.1251
+  - @brains/contracts@0.2.0-alpha.1251
+  - @brains/document@0.2.0-alpha.1251
+  - @brains/installable@0.2.0-alpha.1251
+  - @brains/operator-view-react@0.2.0-alpha.1251
+  - @brains/utils@0.2.0-alpha.1251
+
+## 0.2.0-alpha.1250
+
+### Patch Changes
+
+- [#2048](https://github.com/rizom-ai/brains/pull/2048) [`2b6b5e0`](https://github.com/rizom-ai/brains/commit/2b6b5e022d4f2d47862c78a1b19f5dee095f3540) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Tell Ask what to change in an open note, post or any other entry, and the brain changes the text itself, with **Undo**. It works on what you have not saved yet, and leaves the text alone when you changed it meanwhile. Ideas still wait for **Apply**, now replace only the passage they are about, and can be undone too. An event has one page as well: it opens beside the calendar, is edited or cancelled there, and follows when someone else or the brain changes it; the brain changes its title, notes, place, link and repeating directly instead of asking for approval. The Calendar page no longer fails in a month with events on more than 30 days. For plugin authors, a workspace that `opens` an entity type now refreshes when an entry of that type changes, and a month block takes the `chosen` day. In `calendar_list`, each time an event happens is told apart by `occurrence` instead of `id`; `event` is the id a change names.
+- Updated dependencies [[`2b6b5e0`](https://github.com/rizom-ai/brains/commit/2b6b5e022d4f2d47862c78a1b19f5dee095f3540)]:
+  - @brains/operator-view-react@0.2.0-alpha.1250
+  - @brains/contracts@0.2.0-alpha.1250
+  - @brains/sdk@0.2.0-alpha.1250
+  - @brains/document@0.2.0-alpha.1250
+  - @brains/app-ui-react@0.2.0-alpha.1250
+  - @brains/brand-rizom@0.2.0-alpha.1250
+  - @brains/console-theme@0.2.0-alpha.1250
+  - @brains/installable@0.2.0-alpha.1250
+  - @brains/utils@0.2.0-alpha.1250
+
+## 0.2.0-alpha.1249
+
+### Patch Changes
+
+- A Board card and an opportunity each have one page in Studio, shared by you, others and the brain. A link or search result opens it there, beside the list it belongs to, and the page follows when someone else or the brain changes it. Edit its title and text where they stand; if someone changed the text meanwhile, Studio says so and keeps your words. Ask is one button for whatever is open, and the brain moves or rewrites a card or an opportunity itself when you ask. Selecting an opportunity in the agenda opens it instead of the editor, **Start triage** uses the same page, and **Close** brings the overview back. Plugin authors can make a workspace the page of an entity type with `opens`, edit text with an `in-place` form, and open an item beside a page of sections.
+- Updated dependencies []:
+  - @brains/operator-view-react@0.2.0-alpha.1249
+  - @brains/contracts@0.2.0-alpha.1249
+  - @brains/sdk@0.2.0-alpha.1249
+  - @brains/document@0.2.0-alpha.1249
+  - @brains/app-ui-react@0.2.0-alpha.1249
+  - @brains/brand-rizom@0.2.0-alpha.1249
+  - @brains/console-theme@0.2.0-alpha.1249
+  - @brains/installable@0.2.0-alpha.1249
+  - @brains/utils@0.2.0-alpha.1249
+
+## 0.2.0-alpha.1248
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1248
+  - @brains/document@0.2.0-alpha.1248
+  - @brains/operator-view-react@0.2.0-alpha.1248
+  - @brains/app-ui-react@0.2.0-alpha.1248
+  - @brains/brand-rizom@0.2.0-alpha.1248
+  - @brains/console-theme@0.2.0-alpha.1248
+  - @brains/contracts@0.2.0-alpha.1248
+  - @brains/installable@0.2.0-alpha.1248
+  - @brains/utils@0.2.0-alpha.1248
+
+## 0.2.0-alpha.1247
+
+### Patch Changes
+
+- [#2043](https://github.com/rizom-ai/brains/pull/2043) [`07fa07c`](https://github.com/rizom-ai/brains/commit/07fa07c8fe2fc192b3ec9cfd7829cd73d66f71be) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Brain's menu in Studio groups its pages by what you come to do: Identity, Intelligence, Site & dashboard, People & access, Services and Upkeep. The brain's alert address is now under Alerts, and the public Dashboard's settings under Dashboard appearance, so neither shares a name with your own settings in Account. The account menu opens Security, Connected accounts and Apps & devices directly, and Account says what is linked.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1247
+  - @brains/app-ui-react@0.2.0-alpha.1247
+  - @brains/brand-rizom@0.2.0-alpha.1247
+  - @brains/console-theme@0.2.0-alpha.1247
+  - @brains/contracts@0.2.0-alpha.1247
+  - @brains/document@0.2.0-alpha.1247
+  - @brains/installable@0.2.0-alpha.1247
+  - @brains/operator-view-react@0.2.0-alpha.1247
+  - @brains/utils@0.2.0-alpha.1247
+
+## 0.2.0-alpha.1246
+
+### Patch Changes
+
+- [#2044](https://github.com/rizom-ai/brains/pull/2044) [`1a97837`](https://github.com/rizom-ai/brains/commit/1a97837a0b77c861bd998974f5cbdd6bc3d157c3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Admins can compare older generated files in Studio → Brain → Operations → Cleanup, confirm removal of selected unused copies and see why other files are kept. Cleanup rechecks each file before removal and leaves draft and published links alone.
+
+  Remove verified empty generation attempts without waiting 30 days, or retry eligible recent Studio refinements after a fresh confirmation. Saved history and submitted work no longer appear in Cleanup.
+
+- Updated dependencies [[`1a97837`](https://github.com/rizom-ai/brains/commit/1a97837a0b77c861bd998974f5cbdd6bc3d157c3)]:
+  - @brains/document@0.2.0-alpha.1246
+  - @brains/contracts@0.2.0-alpha.1246
+  - @brains/sdk@0.2.0-alpha.1246
+  - @brains/operator-view-react@0.2.0-alpha.1246
+  - @brains/app-ui-react@0.2.0-alpha.1246
+  - @brains/brand-rizom@0.2.0-alpha.1246
+  - @brains/console-theme@0.2.0-alpha.1246
+  - @brains/installable@0.2.0-alpha.1246
+  - @brains/utils@0.2.0-alpha.1246
+
+## 0.2.0-alpha.1245
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1245
+  - @brains/app-ui-react@0.2.0-alpha.1245
+  - @brains/brand-rizom@0.2.0-alpha.1245
+  - @brains/console-theme@0.2.0-alpha.1245
+  - @brains/contracts@0.2.0-alpha.1245
+  - @brains/document@0.2.0-alpha.1245
+  - @brains/installable@0.2.0-alpha.1245
+  - @brains/operator-view-react@0.2.0-alpha.1245
+  - @brains/utils@0.2.0-alpha.1245
+
+## 0.2.0-alpha.1244
+
+### Patch Changes
+
+- Updated dependencies [[`a305067`](https://github.com/rizom-ai/brains/commit/a3050675012185e7a9f93b1a8400903337c80a33)]:
+  - @brains/utils@0.2.0-alpha.1244
+  - @brains/sdk@0.2.0-alpha.1244
+  - @brains/contracts@0.2.0-alpha.1244
+  - @brains/document@0.2.0-alpha.1244
+  - @brains/operator-view-react@0.2.0-alpha.1244
+  - @brains/app-ui-react@0.2.0-alpha.1244
+  - @brains/console-theme@0.2.0-alpha.1244
+  - @brains/brand-rizom@0.2.0-alpha.1244
+  - @brains/installable@0.2.0-alpha.1244
+
+## 0.2.0-alpha.1243
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1243
+  - @brains/operator-view-react@0.2.0-alpha.1243
+  - @brains/app-ui-react@0.2.0-alpha.1243
+  - @brains/brand-rizom@0.2.0-alpha.1243
+  - @brains/console-theme@0.2.0-alpha.1243
+  - @brains/contracts@0.2.0-alpha.1243
+  - @brains/document@0.2.0-alpha.1243
+  - @brains/installable@0.2.0-alpha.1243
+  - @brains/utils@0.2.0-alpha.1243
+
+## 0.2.0-alpha.1242
+
+### Patch Changes
+
+- [#2041](https://github.com/rizom-ai/brains/pull/2041) [`f94daa9`](https://github.com/rizom-ai/brains/commit/f94daa943c04f49ae34409c1b0a64203064183d0) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Return to the same Library position, document passage, Inbox message and filtered Conversations list in Studio. Home counts each summary once and identifies temporarily stale conversations. Chat and entries open faster, conversation pins are easier to tap, and editor sidebars have distinct accessible names.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1242
+  - @brains/app-ui-react@0.2.0-alpha.1242
+  - @brains/brand-rizom@0.2.0-alpha.1242
+  - @brains/console-theme@0.2.0-alpha.1242
+  - @brains/contracts@0.2.0-alpha.1242
+  - @brains/document@0.2.0-alpha.1242
+  - @brains/installable@0.2.0-alpha.1242
+  - @brains/operator-view-react@0.2.0-alpha.1242
+  - @brains/utils@0.2.0-alpha.1242
+
+## 0.2.0-alpha.1241
+
+### Patch Changes
+
+- [#2033](https://github.com/rizom-ai/brains/pull/2033) [`3bfbfda`](https://github.com/rizom-ai/brains/commit/3bfbfda5af1345f06aa10c23b86b1960b8fbbd22) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Prepare private project briefings while Studio is closed. Review deadline risks, prerequisite chains, project memory and shared milestones, draft playbooks for current events, and start private analysis from an assignment you coordinate.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1241
+  - @brains/app-ui-react@0.2.0-alpha.1241
+  - @brains/brand-rizom@0.2.0-alpha.1241
+  - @brains/console-theme@0.2.0-alpha.1241
+  - @brains/contracts@0.2.0-alpha.1241
+  - @brains/document@0.2.0-alpha.1241
+  - @brains/installable@0.2.0-alpha.1241
+  - @brains/operator-view-react@0.2.0-alpha.1241
+  - @brains/utils@0.2.0-alpha.1241
+
+## 0.2.0-alpha.1240
+
+### Patch Changes
+
+- [#2029](https://github.com/rizom-ai/brains/pull/2029) [`b902400`](https://github.com/rizom-ai/brains/commit/b9024005f5e045a92931aae51bdaa476546bb817) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Ask in Studio no longer uploads a selected passage over and over when the upload fails. It says that the selection could not be attached and offers to try again; a question can still be asked without it. A chat that could not be opened from another page no longer puts its first text back over what you typed.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1240
+  - @brains/app-ui-react@0.2.0-alpha.1240
+  - @brains/brand-rizom@0.2.0-alpha.1240
+  - @brains/console-theme@0.2.0-alpha.1240
+  - @brains/contracts@0.2.0-alpha.1240
+  - @brains/document@0.2.0-alpha.1240
+  - @brains/installable@0.2.0-alpha.1240
+  - @brains/operator-view-react@0.2.0-alpha.1240
+  - @brains/utils@0.2.0-alpha.1240
+
+## 0.2.0-alpha.1239
+
+### Patch Changes
+
+- Updated dependencies [[`cbd4d5a`](https://github.com/rizom-ai/brains/commit/cbd4d5a0952fe53e34b12e1fac46843106495f4f)]:
+  - @brains/utils@0.2.0-alpha.1239
+  - @brains/sdk@0.2.0-alpha.1239
+  - @brains/contracts@0.2.0-alpha.1239
+  - @brains/document@0.2.0-alpha.1239
+  - @brains/operator-view-react@0.2.0-alpha.1239
+  - @brains/app-ui-react@0.2.0-alpha.1239
+  - @brains/console-theme@0.2.0-alpha.1239
+  - @brains/brand-rizom@0.2.0-alpha.1239
+  - @brains/installable@0.2.0-alpha.1239
+
+## 0.2.0-alpha.1238
+
+### Patch Changes
+
+- [#2025](https://github.com/rizom-ai/brains/pull/2025) [`3d25131`](https://github.com/rizom-ai/brains/commit/3d25131b83074cf4707c304b8d4b7e68870234a3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio, Chat in Studio, the public dashboard and the brain's own Ask page now send a full Content-Security-Policy: a script that is not the brain's own does not run, and the page cannot be framed, given another base address or made to post a form elsewhere. Studio still shows the site preview, documents and linked images, and still hands an app password to `brain vault` on your computer. The dashboard and the Ask page still count in Cloudflare Web Analytics. Pages of your site are left as they were, including an Ask page your site brings itself, because they may hold embeds and scripts you chose.
+- Updated dependencies [[`3d25131`](https://github.com/rizom-ai/brains/commit/3d25131b83074cf4707c304b8d4b7e68870234a3)]:
+  - @brains/console-theme@0.2.0-alpha.1238
+  - @brains/utils@0.2.0-alpha.1238
+  - @brains/brand-rizom@0.2.0-alpha.1238
+  - @brains/sdk@0.2.0-alpha.1238
+  - @brains/contracts@0.2.0-alpha.1238
+  - @brains/document@0.2.0-alpha.1238
+  - @brains/operator-view-react@0.2.0-alpha.1238
+  - @brains/app-ui-react@0.2.0-alpha.1238
+  - @brains/installable@0.2.0-alpha.1238
+
+## 0.2.0-alpha.1237
+
+### Patch Changes
+
+- [#2021](https://github.com/rizom-ai/brains/pull/2021) [`a150aa4`](https://github.com/rizom-ai/brains/commit/a150aa4a29a3b76193ad691e29ea8d5b99a8e348) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An entry the brain writes from what another brain shared now stays in this brain. This protection follows what the brain reads and writes; it is not a guarantee about text. It covers an entry created, changed or generated after reading a shared copy, a peer's text or a peer's answer, one written from such an entry, a comment or a lost edit that quotes one, and an answer put into an entry from Studio's Ask panel. A write that only sets a link, a flag or a status marks nothing, so a post keeps its place on the site when its cover is made or it is published. Your own people read it as before; other brains, public pages, feeds, published posts and topics do not get it, whatever its visibility. The entry names the brains it came from in its `fromBrains` header, Studio shows them, and an admin can choose Allow sharing for that entry, which the audit log records. Before a public entry would leave the site for this, the approval says so and names the brains; a direct tool call is refused until it passes `keepHere`. Nothing else takes a public entry off the site: a job, a file saved from a drive or any other write that would is refused, writes nothing and says why. Studio and the Inbox ask an Admin before a lost edit that would is applied, and a FAQ kept here is not merged into a public one that asks the same. A site build warns about a section text it leaves out. The brain's own profile, character and site details cannot be written from another brain's content. A tool result that used such content names the brains, and an outside assistant passes them on as `writtenFrom`, which takes contacts of this brain only and needs an Admin on an entry that is public already. Not covered: text a person types or pastes, an answer the brain repeats after the last read has left the conversation's 50 messages, titles, and what a question to another brain says. Entries written before this update are not marked.
+- Updated dependencies [[`a150aa4`](https://github.com/rizom-ai/brains/commit/a150aa4a29a3b76193ad691e29ea8d5b99a8e348)]:
+  - @brains/sdk@0.2.0-alpha.1237
+  - @brains/contracts@0.2.0-alpha.1237
+  - @brains/operator-view-react@0.2.0-alpha.1237
+  - @brains/document@0.2.0-alpha.1237
+  - @brains/app-ui-react@0.2.0-alpha.1237
+  - @brains/brand-rizom@0.2.0-alpha.1237
+  - @brains/console-theme@0.2.0-alpha.1237
+  - @brains/installable@0.2.0-alpha.1237
+  - @brains/utils@0.2.0-alpha.1237
+
+## 0.2.0-alpha.1236
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1236
+  - @brains/app-ui-react@0.2.0-alpha.1236
+  - @brains/brand-rizom@0.2.0-alpha.1236
+  - @brains/console-theme@0.2.0-alpha.1236
+  - @brains/contracts@0.2.0-alpha.1236
+  - @brains/document@0.2.0-alpha.1236
+  - @brains/installable@0.2.0-alpha.1236
+  - @brains/operator-view-react@0.2.0-alpha.1236
+  - @brains/utils@0.2.0-alpha.1236
+
+## 0.2.0-alpha.1235
+
+### Patch Changes
+
+- Updated dependencies [[`2897cec`](https://github.com/rizom-ai/brains/commit/2897cec266fa6c849ebbbf5cd258bac26e6cd799)]:
+  - @brains/contracts@0.2.0-alpha.1235
+  - @brains/sdk@0.2.0-alpha.1235
+  - @brains/document@0.2.0-alpha.1235
+  - @brains/operator-view-react@0.2.0-alpha.1235
+  - @brains/app-ui-react@0.2.0-alpha.1235
+  - @brains/brand-rizom@0.2.0-alpha.1235
+  - @brains/console-theme@0.2.0-alpha.1235
+  - @brains/installable@0.2.0-alpha.1235
+  - @brains/utils@0.2.0-alpha.1235
+
+## 0.2.0-alpha.1234
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1234
+  - @brains/app-ui-react@0.2.0-alpha.1234
+  - @brains/brand-rizom@0.2.0-alpha.1234
+  - @brains/console-theme@0.2.0-alpha.1234
+  - @brains/contracts@0.2.0-alpha.1234
+  - @brains/document@0.2.0-alpha.1234
+  - @brains/installable@0.2.0-alpha.1234
+  - @brains/operator-view-react@0.2.0-alpha.1234
+  - @brains/utils@0.2.0-alpha.1234
+
+## 0.2.0-alpha.1233
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1233
+  - @brains/app-ui-react@0.2.0-alpha.1233
+  - @brains/brand-rizom@0.2.0-alpha.1233
+  - @brains/console-theme@0.2.0-alpha.1233
+  - @brains/contracts@0.2.0-alpha.1233
+  - @brains/document@0.2.0-alpha.1233
+  - @brains/installable@0.2.0-alpha.1233
+  - @brains/operator-view-react@0.2.0-alpha.1233
+  - @brains/utils@0.2.0-alpha.1233
+
+## 0.2.0-alpha.1232
+
+### Patch Changes
+
+- [#2006](https://github.com/rizom-ai/brains/pull/2006) [`44fdb8c`](https://github.com/rizom-ai/brains/commit/44fdb8c9616c1566021d407d11414f7c0501d465) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The generated Deploy workflow now sets up live and nightly backups, which before needed scripts that nothing could run. With the repository variable `BRAIN_VOLUME_DEVICE` the first deploy puts a new server's data on a backup volume; `move_to_backup_volume` on a dispatched Deploy does it for a brain that already runs; `BRAIN_NIGHTLY_BACKUP` installs the nightly backup. New instances' `.env.schema` names the settings it needs. Run `brain init . --deploy` to update the workflow of an existing instance.
+
+  A brain with nightly backups warns when the newest stored backup is more than 50 hours old. Studio Home tells an admin from when it is, and so does the log. `/health/operate` lists the check as `warning`, a new status that leaves the brain operational and the answer 200, so a deploy still goes out; `brains-ops verify-user` prints it. The nightly backup is not installed for a brain with Matrix, which no backup covers yet.
+
+  A second deploy waits for the one that is running, instead of failing on its locks.
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1232
+  - @brains/app-ui-react@0.2.0-alpha.1232
+  - @brains/brand-rizom@0.2.0-alpha.1232
+  - @brains/console-theme@0.2.0-alpha.1232
+  - @brains/contracts@0.2.0-alpha.1232
+  - @brains/document@0.2.0-alpha.1232
+  - @brains/installable@0.2.0-alpha.1232
+  - @brains/operator-view-react@0.2.0-alpha.1232
+  - @brains/utils@0.2.0-alpha.1232
+
+## 0.2.0-alpha.1231
+
+### Patch Changes
+
+- [#2012](https://github.com/rizom-ai/brains/pull/2012) [`056580c`](https://github.com/rizom-ai/brains/commit/056580cf2c3fe6fc47cf3e7718d2952d5fac4772) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Removing what someone wrote from a connected Discord or Slack channel now says what stays. The dialog in Studio says that decisions, insights and action items made from the messages stay, and where to delete them. The note in a newly connected channel tells its people the same.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1231
+  - @brains/app-ui-react@0.2.0-alpha.1231
+  - @brains/brand-rizom@0.2.0-alpha.1231
+  - @brains/console-theme@0.2.0-alpha.1231
+  - @brains/contracts@0.2.0-alpha.1231
+  - @brains/document@0.2.0-alpha.1231
+  - @brains/installable@0.2.0-alpha.1231
+  - @brains/operator-view-react@0.2.0-alpha.1231
+  - @brains/utils@0.2.0-alpha.1231
+
+## 0.2.0-alpha.1230
+
+### Patch Changes
+
+- [#2003](https://github.com/rizom-ai/brains/pull/2003) [`61a511b`](https://github.com/rizom-ai/brains/commit/61a511bb57dbbf073d19ade81d8b1cd648b734eb) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A room in Studio shows an edited message as edited however much was said in between. Before, a message showed its first wording when its edit came more than 50 events later, or came while the message was already on screen among the earlier messages.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1230
+  - @brains/app-ui-react@0.2.0-alpha.1230
+  - @brains/brand-rizom@0.2.0-alpha.1230
+  - @brains/console-theme@0.2.0-alpha.1230
+  - @brains/contracts@0.2.0-alpha.1230
+  - @brains/document@0.2.0-alpha.1230
+  - @brains/installable@0.2.0-alpha.1230
+  - @brains/operator-view-react@0.2.0-alpha.1230
+  - @brains/utils@0.2.0-alpha.1230
+
+## 0.2.0-alpha.1229
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1229
+  - @brains/app-ui-react@0.2.0-alpha.1229
+  - @brains/brand-rizom@0.2.0-alpha.1229
+  - @brains/console-theme@0.2.0-alpha.1229
+  - @brains/contracts@0.2.0-alpha.1229
+  - @brains/document@0.2.0-alpha.1229
+  - @brains/installable@0.2.0-alpha.1229
+  - @brains/operator-view-react@0.2.0-alpha.1229
+  - @brains/utils@0.2.0-alpha.1229
+
+## 0.2.0-alpha.1228
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1228
+  - @brains/app-ui-react@0.2.0-alpha.1228
+  - @brains/brand-rizom@0.2.0-alpha.1228
+  - @brains/console-theme@0.2.0-alpha.1228
+  - @brains/contracts@0.2.0-alpha.1228
+  - @brains/document@0.2.0-alpha.1228
+  - @brains/installable@0.2.0-alpha.1228
+  - @brains/operator-view-react@0.2.0-alpha.1228
+  - @brains/utils@0.2.0-alpha.1228
+
+## 0.2.0-alpha.1227
+
+### Patch Changes
+
+- Updated dependencies [[`3554ee1`](https://github.com/rizom-ai/brains/commit/3554ee11a4d77ce51548dec37c2b3ecf9018ebce)]:
+  - @brains/sdk@0.2.0-alpha.1227
+  - @brains/operator-view-react@0.2.0-alpha.1227
+  - @brains/document@0.2.0-alpha.1227
+  - @brains/app-ui-react@0.2.0-alpha.1227
+  - @brains/brand-rizom@0.2.0-alpha.1227
+  - @brains/console-theme@0.2.0-alpha.1227
+  - @brains/contracts@0.2.0-alpha.1227
+  - @brains/installable@0.2.0-alpha.1227
+  - @brains/utils@0.2.0-alpha.1227
+
+## 0.2.0-alpha.1226
+
+### Patch Changes
+
+- [#2019](https://github.com/rizom-ai/brains/pull/2019) [`d673e7f`](https://github.com/rizom-ai/brains/commit/d673e7fe641893df0f50567fd75d3a0dbf92f40a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Someone with a Public account who is in a people group, such as an advisor or a partner, now reads the records kept for that group when they ask the brain over MCP or in a direct message, beside what is public. What is shared with everyone invited in stays out of their reach, and nothing changes for a Public account in no group or a visitor. Rights a brain grants a group through `permissions.groupActions` now hold for such a member too; without them they only read. Studio's editor, Studio Chat and the drive still need a Trusted account.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1226
+  - @brains/document@0.2.0-alpha.1226
+  - @brains/operator-view-react@0.2.0-alpha.1226
+  - @brains/app-ui-react@0.2.0-alpha.1226
+  - @brains/brand-rizom@0.2.0-alpha.1226
+  - @brains/console-theme@0.2.0-alpha.1226
+  - @brains/contracts@0.2.0-alpha.1226
+  - @brains/installable@0.2.0-alpha.1226
+  - @brains/utils@0.2.0-alpha.1226
+
+## 0.2.0-alpha.1225
+
+### Patch Changes
+
+- [#2020](https://github.com/rizom-ai/brains/pull/2020) [`e934570`](https://github.com/rizom-ai/brains/commit/e93457061fed259f8256bf2a77e065b171c1d3f0) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Who carries a project, and who asked to, now changes only through the carrier actions: asking, and an Admin's decision. Before, a Trusted member could name themselves by saving the brief on the drive. Any other save keeps the carrier as it was, and a new brief made on the drive has none. The brief's file in the content folder still holds the carrier, so a brain restored from its files keeps it, and an operator who edits that file still changes it.
+
+  A member of a group can take a Board card that is kept for their group, from the project's page. The Board now lists, opens and counts such a card for them too, and lets them move it, plan it, write a note on it and change its project if they may edit cards. Nobody outside the group sees or counts it, and the assistant's Board tools leave it out. Take, and asking to carry a project, now need the right to edit cards or projects, by role or through a group, and are shown only to people who have it.
+
+  On a project's page, a card added with **Review as card** appears at once. **Review as card** is offered only where the card can be linked: for an active decision shared with the team, on a Board whose cards are shared. A card assigned to someone without an account counts as theirs, not as unclaimed or to take.
+
+  On the Board, a project's Done count is every finished card rather than at most 20, the project's counts and blocked cards stay those of the whole project while **Assigned to me** is on, and an empty Done column no longer speaks of the last 14 days. A card whose title is too long for its heading keeps the whole title in its text.
+
+- [#2020](https://github.com/rizom-ai/brains/pull/2020) [`3ee6d24`](https://github.com/rizom-ai/brains/commit/3ee6d24d506ea81520f6337481157659bde7c903) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Private room work is no longer lost. An assignment's result stays when the room talks on, scheduled analyses are kept for a day and remind you when they are ready, and watches and schedules wait while your rooms start after a restart. A topic watch reads everything said since its last check, or says that it could not. Meeting minutes survive a failed update and keep to their meeting, and an update you are editing stays when the assignment finishes.
+- Updated dependencies [[`e934570`](https://github.com/rizom-ai/brains/commit/e93457061fed259f8256bf2a77e065b171c1d3f0), [`a9d457e`](https://github.com/rizom-ai/brains/commit/a9d457e472a1bf1eb62de518983cf9815ac7beaa), [`3ee6d24`](https://github.com/rizom-ai/brains/commit/3ee6d24d506ea81520f6337481157659bde7c903)]:
+  - @brains/contracts@0.2.0-alpha.1225
+  - @brains/sdk@0.2.0-alpha.1225
+  - @brains/document@0.2.0-alpha.1225
+  - @brains/operator-view-react@0.2.0-alpha.1225
+  - @brains/app-ui-react@0.2.0-alpha.1225
+  - @brains/brand-rizom@0.2.0-alpha.1225
+  - @brains/console-theme@0.2.0-alpha.1225
+  - @brains/installable@0.2.0-alpha.1225
+  - @brains/utils@0.2.0-alpha.1225
+
+## 0.2.0-alpha.1224
+
+### Patch Changes
+
+- [#2014](https://github.com/rizom-ai/brains/pull/2014) [`d3144a1`](https://github.com/rizom-ai/brains/commit/d3144a1573eb34ab00e63e44180083f9a8002e33) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Admins can review earlier renders, failed placeholders and superseded records in Studio → Brain → Operations → Cleanup. The list is read-only.
+
+  The brain removes unused generation placeholders 30 days after failure, only when it can verify they were never edited. Older unverified failures, uploads and finished work whose publication failed stay in place.
+
+  Refine keeps the original notes as history. Existing links still work, and Studio links to the refined note when it can. Search and agent listings omit superseded entries and frozen applications unless you ask for history.
+
+  Local notes and refined notes linked as applications are read-only while their opportunity is submitted, won or lost. Make a copy for revisions. References to other brains are unaffected.
+
+  After a successful render, the brain removes unused older versions of the same attachment. Files referenced in saved entries or chat, shared directly, or kept under a fixed name stay in place. Rendering does not change a published post's attachments.
+
+- Updated dependencies [[`d3144a1`](https://github.com/rizom-ai/brains/commit/d3144a1573eb34ab00e63e44180083f9a8002e33)]:
+  - @brains/contracts@0.2.0-alpha.1224
+  - @brains/sdk@0.2.0-alpha.1224
+  - @brains/document@0.2.0-alpha.1224
+  - @brains/operator-view-react@0.2.0-alpha.1224
+  - @brains/app-ui-react@0.2.0-alpha.1224
+  - @brains/brand-rizom@0.2.0-alpha.1224
+  - @brains/console-theme@0.2.0-alpha.1224
+  - @brains/installable@0.2.0-alpha.1224
+  - @brains/utils@0.2.0-alpha.1224
+
+## 0.2.0-alpha.1223
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1223
+  - @brains/app-ui-react@0.2.0-alpha.1223
+  - @brains/brand-rizom@0.2.0-alpha.1223
+  - @brains/console-theme@0.2.0-alpha.1223
+  - @brains/contracts@0.2.0-alpha.1223
+  - @brains/document@0.2.0-alpha.1223
+  - @brains/installable@0.2.0-alpha.1223
+  - @brains/operator-view-react@0.2.0-alpha.1223
+  - @brains/utils@0.2.0-alpha.1223
+
+## 0.2.0-alpha.1222
+
+### Patch Changes
+
+- [#2018](https://github.com/rizom-ai/brains/pull/2018) [`dd62252`](https://github.com/rizom-ai/brains/commit/dd6225264a79699cc594a7b734646fb3c9f925c1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Keep Chat's message field and Send button above the landscape keyboard. Browser Back now returns from an Inbox item to the filtered list. Studio also gives screen readers clearer page headings, landmarks and Home status updates.
+- Updated dependencies [[`dd62252`](https://github.com/rizom-ai/brains/commit/dd6225264a79699cc594a7b734646fb3c9f925c1)]:
+  - @brains/operator-view-react@0.2.0-alpha.1222
+  - @brains/sdk@0.2.0-alpha.1222
+  - @brains/app-ui-react@0.2.0-alpha.1222
+  - @brains/brand-rizom@0.2.0-alpha.1222
+  - @brains/console-theme@0.2.0-alpha.1222
+  - @brains/contracts@0.2.0-alpha.1222
+  - @brains/document@0.2.0-alpha.1222
+  - @brains/installable@0.2.0-alpha.1222
+  - @brains/utils@0.2.0-alpha.1222
+
+## 0.2.0-alpha.1221
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1221
+  - @brains/app-ui-react@0.2.0-alpha.1221
+  - @brains/brand-rizom@0.2.0-alpha.1221
+  - @brains/console-theme@0.2.0-alpha.1221
+  - @brains/contracts@0.2.0-alpha.1221
+  - @brains/document@0.2.0-alpha.1221
+  - @brains/installable@0.2.0-alpha.1221
+  - @brains/operator-view-react@0.2.0-alpha.1221
+  - @brains/utils@0.2.0-alpha.1221
+
+## 0.2.0-alpha.1220
+
+### Patch Changes
+
+- [#1957](https://github.com/rizom-ai/brains/pull/1957) [`6597fdd`](https://github.com/rizom-ai/brains/commit/6597fdd9c58684dd53fe208aaa666aea85f81656) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The brain reads and writes comments for you. With an entry open in Studio, or in the room about it, the brain is given the entry's open comments, so you can ask what is still open. Ask it to comment on a passage, reply in a thread, or resolve or reopen one, and it does so in your words under your name. It reads only what you may read, and removes nothing.
+
+- [#2015](https://github.com/rizom-ai/brains/pull/2015) [`524f7bf`](https://github.com/rizom-ai/brains/commit/524f7bf0a6817014a9ec1149ebbbb22ecce8febd) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Track commitments, dependencies and milestones in Projects. Store reviews and brain assignments as shared or restricted Markdown records, check personal follow-ups in For you, review cross-project work and turn a weekly pulse into a draft playbook.
+- Updated dependencies [[`6597fdd`](https://github.com/rizom-ai/brains/commit/6597fdd9c58684dd53fe208aaa666aea85f81656), [`de78a6e`](https://github.com/rizom-ai/brains/commit/de78a6e2a79621aef3c6955e745d0c5fe2f130b3)]:
+  - @brains/contracts@0.2.0-alpha.1220
+  - @brains/utils@0.2.0-alpha.1220
+  - @brains/sdk@0.2.0-alpha.1220
+  - @brains/document@0.2.0-alpha.1220
+  - @brains/operator-view-react@0.2.0-alpha.1220
+  - @brains/app-ui-react@0.2.0-alpha.1220
+  - @brains/console-theme@0.2.0-alpha.1220
+  - @brains/brand-rizom@0.2.0-alpha.1220
+  - @brains/installable@0.2.0-alpha.1220
+
+## 0.2.0-alpha.1219
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1219
+  - @brains/app-ui-react@0.2.0-alpha.1219
+  - @brains/brand-rizom@0.2.0-alpha.1219
+  - @brains/console-theme@0.2.0-alpha.1219
+  - @brains/contracts@0.2.0-alpha.1219
+  - @brains/document@0.2.0-alpha.1219
+  - @brains/installable@0.2.0-alpha.1219
+  - @brains/operator-view-react@0.2.0-alpha.1219
+  - @brains/utils@0.2.0-alpha.1219
+
+## 0.2.0-alpha.1218
+
+### Patch Changes
+
+- [#1987](https://github.com/rizom-ai/brains/pull/1987) [`9373eb9`](https://github.com/rizom-ai/brains/commit/9373eb975b00a69391cc91720cccd8d26a4b194c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain refuses a request whose body is over 1 MB with 413, where it used to hold up to 128 MB of anyone's. A body that names no length is cut off at the limit. Routes that need more say how much: a chat conversation 32 MB, a message from another agent 8 MB, MCP calls and Slack events 4 MB, an open entry synced with a chat 2 MB, A2A requests 2 MB, chat uploads 50 MB, Studio saves 32 MB, uploads 25 MB and room files 24 MB. Studio says so when a file for a chat is too large. The drive and the Matrix homeserver still apply limits of their own.
+
+  What another brain answers is read up to a limit too, during sign-in and when asking it for entries or skills, and Paperstage's record of who asked in the last hour holds at most 2,000 networks.
+
+- Updated dependencies [[`9373eb9`](https://github.com/rizom-ai/brains/commit/9373eb975b00a69391cc91720cccd8d26a4b194c)]:
+  - @brains/utils@0.2.0-alpha.1218
+  - @brains/sdk@0.2.0-alpha.1218
+  - @brains/contracts@0.2.0-alpha.1218
+  - @brains/document@0.2.0-alpha.1218
+  - @brains/operator-view-react@0.2.0-alpha.1218
+  - @brains/app-ui-react@0.2.0-alpha.1218
+  - @brains/console-theme@0.2.0-alpha.1218
+  - @brains/brand-rizom@0.2.0-alpha.1218
+  - @brains/installable@0.2.0-alpha.1218
+
+## 0.2.0-alpha.1217
+
+### Patch Changes
+
+- Updated dependencies [[`11fc963`](https://github.com/rizom-ai/brains/commit/11fc96353b60baad22721fa74f4f55fd82ccfab2)]:
+  - @brains/contracts@0.2.0-alpha.1217
+  - @brains/sdk@0.2.0-alpha.1217
+  - @brains/document@0.2.0-alpha.1217
+  - @brains/operator-view-react@0.2.0-alpha.1217
+  - @brains/app-ui-react@0.2.0-alpha.1217
+  - @brains/brand-rizom@0.2.0-alpha.1217
+  - @brains/console-theme@0.2.0-alpha.1217
+  - @brains/installable@0.2.0-alpha.1217
+  - @brains/utils@0.2.0-alpha.1217
+
+## 0.2.0-alpha.1216
+
+### Patch Changes
+
+- [#1996](https://github.com/rizom-ai/brains/pull/1996) [`945d600`](https://github.com/rizom-ai/brains/commit/945d600c1782ade0bfa2696cb7534d75bf216f25) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Review commitments and follow up on decisions in Studio. Draft plans, reminders and retrospectives, find relevant contributions, share reviewed assignment updates and see workload and risks in Projects.
+- Updated dependencies [[`46b3c97`](https://github.com/rizom-ai/brains/commit/46b3c979433de0f9a076d8b27b10f186638debf3)]:
+  - @brains/contracts@0.2.0-alpha.1216
+  - @brains/sdk@0.2.0-alpha.1216
+  - @brains/document@0.2.0-alpha.1216
+  - @brains/operator-view-react@0.2.0-alpha.1216
+  - @brains/app-ui-react@0.2.0-alpha.1216
+  - @brains/brand-rizom@0.2.0-alpha.1216
+  - @brains/console-theme@0.2.0-alpha.1216
+  - @brains/installable@0.2.0-alpha.1216
+  - @brains/utils@0.2.0-alpha.1216
+
+## 0.2.0-alpha.1215
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1215
+  - @brains/app-ui-react@0.2.0-alpha.1215
+  - @brains/brand-rizom@0.2.0-alpha.1215
+  - @brains/console-theme@0.2.0-alpha.1215
+  - @brains/contracts@0.2.0-alpha.1215
+  - @brains/document@0.2.0-alpha.1215
+  - @brains/installable@0.2.0-alpha.1215
+  - @brains/operator-view-react@0.2.0-alpha.1215
+  - @brains/utils@0.2.0-alpha.1215
+
+## 0.2.0-alpha.1214
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1214
+  - @brains/app-ui-react@0.2.0-alpha.1214
+  - @brains/brand-rizom@0.2.0-alpha.1214
+  - @brains/console-theme@0.2.0-alpha.1214
+  - @brains/contracts@0.2.0-alpha.1214
+  - @brains/document@0.2.0-alpha.1214
+  - @brains/installable@0.2.0-alpha.1214
+  - @brains/operator-view-react@0.2.0-alpha.1214
+  - @brains/utils@0.2.0-alpha.1214
+
+## 0.2.0-alpha.1213
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1213
+  - @brains/document@0.2.0-alpha.1213
+  - @brains/operator-view-react@0.2.0-alpha.1213
+  - @brains/app-ui-react@0.2.0-alpha.1213
+  - @brains/brand-rizom@0.2.0-alpha.1213
+  - @brains/console-theme@0.2.0-alpha.1213
+  - @brains/contracts@0.2.0-alpha.1213
+  - @brains/installable@0.2.0-alpha.1213
+  - @brains/utils@0.2.0-alpha.1213
+
+## 0.2.0-alpha.1212
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1212
+  - @brains/app-ui-react@0.2.0-alpha.1212
+  - @brains/brand-rizom@0.2.0-alpha.1212
+  - @brains/console-theme@0.2.0-alpha.1212
+  - @brains/contracts@0.2.0-alpha.1212
+  - @brains/document@0.2.0-alpha.1212
+  - @brains/installable@0.2.0-alpha.1212
+  - @brains/operator-view-react@0.2.0-alpha.1212
+  - @brains/utils@0.2.0-alpha.1212
+
+## 0.2.0-alpha.1211
+
+### Patch Changes
+
+- [#1985](https://github.com/rizom-ai/brains/pull/1985) [`6c20885`](https://github.com/rizom-ai/brains/commit/6c20885ebed88e5dac4bdd81384bf5eb6c2e06b6) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A new brain no longer starts with a public note about its own seed content. `brain init` explains `seed-content/` in the project's `README.md` instead. A brain that already has the note ("Personal Brain Seed Content", "Brain Seed Content", "Headless Brain Seed Content" or "Team seed content") keeps it; delete it like any other note.
+
+  The professional home page links an area of expertise only when the site has a topic page for it, and shows the others as text instead of dead links.
+
+  Saving an image's or document's details in Studio while someone else changes it is reported as a conflict instead of as saved.
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1211
+  - @brains/app-ui-react@0.2.0-alpha.1211
+  - @brains/brand-rizom@0.2.0-alpha.1211
+  - @brains/console-theme@0.2.0-alpha.1211
+  - @brains/contracts@0.2.0-alpha.1211
+  - @brains/document@0.2.0-alpha.1211
+  - @brains/installable@0.2.0-alpha.1211
+  - @brains/operator-view-react@0.2.0-alpha.1211
+  - @brains/utils@0.2.0-alpha.1211
+
+## 0.2.0-alpha.1210
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1210
+  - @brains/app-ui-react@0.2.0-alpha.1210
+  - @brains/brand-rizom@0.2.0-alpha.1210
+  - @brains/console-theme@0.2.0-alpha.1210
+  - @brains/contracts@0.2.0-alpha.1210
+  - @brains/document@0.2.0-alpha.1210
+  - @brains/installable@0.2.0-alpha.1210
+  - @brains/operator-view-react@0.2.0-alpha.1210
+  - @brains/utils@0.2.0-alpha.1210
+
+## 0.2.0-alpha.1209
+
+### Patch Changes
+
+- Updated dependencies [[`b981ead`](https://github.com/rizom-ai/brains/commit/b981ead656ce702293aeee686945a95a5c23b507), [`d449229`](https://github.com/rizom-ai/brains/commit/d44922915f6fd935979de1084d472337866f52e1), [`e7004bb`](https://github.com/rizom-ai/brains/commit/e7004bb103ace89107aed2d3c8b2bde005a3441e)]:
+  - @brains/utils@0.2.0-alpha.1209
+  - @brains/contracts@0.2.0-alpha.1209
+  - @brains/sdk@0.2.0-alpha.1209
+  - @brains/document@0.2.0-alpha.1209
+  - @brains/operator-view-react@0.2.0-alpha.1209
+  - @brains/app-ui-react@0.2.0-alpha.1209
+  - @brains/console-theme@0.2.0-alpha.1209
+  - @brains/brand-rizom@0.2.0-alpha.1209
+  - @brains/installable@0.2.0-alpha.1209
+
+## 0.2.0-alpha.1208
+
+### Patch Changes
+
+- Updated dependencies [[`3017966`](https://github.com/rizom-ai/brains/commit/301796612877418df759158f8ddac70731c80eee)]:
+  - @brains/utils@0.2.0-alpha.1208
+  - @brains/sdk@0.2.0-alpha.1208
+  - @brains/contracts@0.2.0-alpha.1208
+  - @brains/document@0.2.0-alpha.1208
+  - @brains/operator-view-react@0.2.0-alpha.1208
+  - @brains/app-ui-react@0.2.0-alpha.1208
+  - @brains/console-theme@0.2.0-alpha.1208
+  - @brains/brand-rizom@0.2.0-alpha.1208
+  - @brains/installable@0.2.0-alpha.1208
+
+## 0.2.0-alpha.1207
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1207
+  - @brains/operator-view-react@0.2.0-alpha.1207
+  - @brains/app-ui-react@0.2.0-alpha.1207
+  - @brains/brand-rizom@0.2.0-alpha.1207
+  - @brains/console-theme@0.2.0-alpha.1207
+  - @brains/contracts@0.2.0-alpha.1207
+  - @brains/document@0.2.0-alpha.1207
+  - @brains/installable@0.2.0-alpha.1207
+  - @brains/utils@0.2.0-alpha.1207
+
+## 0.2.0-alpha.1206
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1206
+  - @brains/app-ui-react@0.2.0-alpha.1206
+  - @brains/brand-rizom@0.2.0-alpha.1206
+  - @brains/console-theme@0.2.0-alpha.1206
+  - @brains/contracts@0.2.0-alpha.1206
+  - @brains/document@0.2.0-alpha.1206
+  - @brains/installable@0.2.0-alpha.1206
+  - @brains/operator-view-react@0.2.0-alpha.1206
+  - @brains/utils@0.2.0-alpha.1206
+
+## 0.2.0-alpha.1205
+
+### Patch Changes
+
+- [#1977](https://github.com/rizom-ai/brains/pull/1977) [`0e391cb`](https://github.com/rizom-ai/brains/commit/0e391cb129ffcc1ac467eb378979346da15fbd63) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A record kept for a group stays with it. Its file names the group in `groups`, beside `visibility`, so an edit outside Studio, a rename or a rebuild from the content repository no longer ends the group's access. An Admin places many records at once by writing `groups` in their files. A member cannot change it. Images keep their group through edits in the brain, but not through a rebuild from files, which cannot name one.
+- Updated dependencies [[`0e391cb`](https://github.com/rizom-ai/brains/commit/0e391cb129ffcc1ac467eb378979346da15fbd63)]:
+  - @brains/contracts@0.2.0-alpha.1205
+  - @brains/sdk@0.2.0-alpha.1205
+  - @brains/document@0.2.0-alpha.1205
+  - @brains/operator-view-react@0.2.0-alpha.1205
+  - @brains/app-ui-react@0.2.0-alpha.1205
+  - @brains/brand-rizom@0.2.0-alpha.1205
+  - @brains/console-theme@0.2.0-alpha.1205
+  - @brains/installable@0.2.0-alpha.1205
+  - @brains/utils@0.2.0-alpha.1205
+
+## 0.2.0-alpha.1204
+
+### Patch Changes
+
+- [#1947](https://github.com/rizom-ai/brains/pull/1947) [`79ac61b`](https://github.com/rizom-ai/brains/commit/79ac61b4fc40345bd1bf7d6d5be574a5f6092f8e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - In Studio, a member can write a note for a group they are in. Only that group's members read and edit it. A note made from a group's room is written for that group.
+
+- [#1970](https://github.com/rizom-ai/brains/pull/1970) [`7d303cf`](https://github.com/rizom-ai/brains/commit/7d303cf6a7d22bde65209f430da2d00af4cd9a1f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A member finds the records kept for their groups where they work: in Studio's Library, folders, search and Home, on the drive, and when they ask the brain in a chat only they read. An answer made from a group's records stays with that group if the chat is shared later.
+
+- [#1972](https://github.com/rizom-ai/brains/pull/1972) [`4763cdd`](https://github.com/rizom-ai/brains/commit/4763cddbaa69c5ae18eb07bd7d806c020c7d5e64) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The actions a brain grants a people group under `permissions.groupActions` now apply to its members in Studio, through the brain's own tools and on the drive, and a member can move a group's entry to Shared in Studio. Making an entry public now takes the right to publish its type: a Trusted person without it saves new entries as shared, and is told to ask an Admin.
+
+- [#1949](https://github.com/rizom-ai/brains/pull/1949) [`91686fa`](https://github.com/rizom-ai/brains/commit/91686fa7cc0e943c3f3e789b54a8123adb15b51b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Open For you from Studio Chat or Unified Inbox to brief yourself, review personal alerts, watch discussion topics and schedule private assignments. Draft decisions and live meeting minutes with source links and optional approved preferences.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1204
+  - @brains/document@0.2.0-alpha.1204
+  - @brains/operator-view-react@0.2.0-alpha.1204
+  - @brains/app-ui-react@0.2.0-alpha.1204
+  - @brains/brand-rizom@0.2.0-alpha.1204
+  - @brains/console-theme@0.2.0-alpha.1204
+  - @brains/contracts@0.2.0-alpha.1204
+  - @brains/installable@0.2.0-alpha.1204
+  - @brains/utils@0.2.0-alpha.1204
+
+## 0.2.0-alpha.1203
+
+### Patch Changes
+
+- [#1943](https://github.com/rizom-ai/brains/pull/1943) [`ae877dc`](https://github.com/rizom-ai/brains/commit/ae877dc1edc8b3982a54b7c5383d11f9c536124b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio keeps edits made while a save is in progress. Restoring a browser draft based on an older version pauses autosave and asks before replacing newer work.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1203
+  - @brains/operator-view-react@0.2.0-alpha.1203
+  - @brains/app-ui-react@0.2.0-alpha.1203
+  - @brains/brand-rizom@0.2.0-alpha.1203
+  - @brains/console-theme@0.2.0-alpha.1203
+  - @brains/contracts@0.2.0-alpha.1203
+  - @brains/document@0.2.0-alpha.1203
+  - @brains/installable@0.2.0-alpha.1203
+  - @brains/utils@0.2.0-alpha.1203
+
+## 0.2.0-alpha.1202
+
+### Patch Changes
+
+- [#1937](https://github.com/rizom-ai/brains/pull/1937) [`f322445`](https://github.com/rizom-ai/brains/commit/f3224458ade1eda6a6e19d945e5b4c933910e2f4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The brain can suggest comments from conversations. With `captureComments` on for conversation memory (off unless turned on), what people say about a passage of an entry, in the room about that entry or in a channel where they linked to it, is suggested as a comment on it, in their own words and under their own names. Suggestions show beside the entry in Studio, where **Add to comments** makes one a thread and **Dismiss** removes it; until then only the people of that conversation see it. A room about an entry is read for this alone: nothing else is recorded from it. A passage found from words read off the page now takes in the Markdown mark it opens or closes.
+
+- [#1934](https://github.com/rizom-ai/brains/pull/1934) [`2e9beb4`](https://github.com/rizom-ai/brains/commit/2e9beb4fb7dbbf7f019cafe9ae2f44ed944e4d87) Thanks [@yeehaa123](https://github.com/yeehaa123)! - People can comment on a passage of an entry. Select words in Studio and choose Comment: the thread appears beside the entry, with replies, resolving and reopening, and shows for everyone as it is written. A thread stays with its words while the entry is edited and says so when they are gone, so it can be attached to other words. Whoever can read an entry can comment on it, also from the page as it reads; comments are never public. The same threads show in the Obsidian plugin (a Comments panel and marked passages) and in Neovim (`:Brain comments`, `:'<,'>Brain comment`).
+- Updated dependencies [[`f322445`](https://github.com/rizom-ai/brains/commit/f3224458ade1eda6a6e19d945e5b4c933910e2f4), [`2e9beb4`](https://github.com/rizom-ai/brains/commit/2e9beb4fb7dbbf7f019cafe9ae2f44ed944e4d87)]:
+  - @brains/contracts@0.2.0-alpha.1202
+  - @brains/utils@0.2.0-alpha.1202
+  - @brains/sdk@0.2.0-alpha.1202
+  - @brains/document@0.2.0-alpha.1202
+  - @brains/operator-view-react@0.2.0-alpha.1202
+  - @brains/app-ui-react@0.2.0-alpha.1202
+  - @brains/console-theme@0.2.0-alpha.1202
+  - @brains/brand-rizom@0.2.0-alpha.1202
+  - @brains/installable@0.2.0-alpha.1202
+
+## 0.2.0-alpha.1201
+
+### Patch Changes
+
+- [#1939](https://github.com/rizom-ai/brains/pull/1939) [`65deb5c`](https://github.com/rizom-ai/brains/commit/65deb5c2554c8a43dc266dea598cb4c04fdcdea0) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Search earlier room history in cancellable batches. On brains with server encryption, sync room notification settings across devices and recover private assignment results after a restart without replaying work.
+
+- [#1940](https://github.com/rizom-ai/brains/pull/1940) [`5f36ffb`](https://github.com/rizom-ai/brains/commit/5f36ffb2d5777da2453206ac56d23f6dad0c134e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio refreshes recent mentions when messages become readable or linked accounts change. Room summaries and assignments say when they cover only part of the conversation. If no new messages could be read, you can retry the summary.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1201
+  - @brains/app-ui-react@0.2.0-alpha.1201
+  - @brains/brand-rizom@0.2.0-alpha.1201
+  - @brains/console-theme@0.2.0-alpha.1201
+  - @brains/contracts@0.2.0-alpha.1201
+  - @brains/document@0.2.0-alpha.1201
+  - @brains/installable@0.2.0-alpha.1201
+  - @brains/operator-view-react@0.2.0-alpha.1201
+  - @brains/utils@0.2.0-alpha.1201
+
+## 0.2.0-alpha.1200
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1200
+  - @brains/app-ui-react@0.2.0-alpha.1200
+  - @brains/brand-rizom@0.2.0-alpha.1200
+  - @brains/console-theme@0.2.0-alpha.1200
+  - @brains/contracts@0.2.0-alpha.1200
+  - @brains/document@0.2.0-alpha.1200
+  - @brains/installable@0.2.0-alpha.1200
+  - @brains/operator-view-react@0.2.0-alpha.1200
+  - @brains/utils@0.2.0-alpha.1200
+
+## 0.2.0-alpha.1199
+
+### Patch Changes
+
+- [#1935](https://github.com/rizom-ai/brains/pull/1935) [`adb4260`](https://github.com/rizom-ai/brains/commit/adb4260db07b4565f5fdeb73b6cf034a3b6ef35d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - In Studio Chat, find recent mentions, choose room alerts, react, pin messages, search and follow threads. In rooms with the brain, catch up on demand, watch a topic by choice and delegate a private background analysis.
+- Updated dependencies [[`adb4260`](https://github.com/rizom-ai/brains/commit/adb4260db07b4565f5fdeb73b6cf034a3b6ef35d)]:
+  - @brains/contracts@0.2.0-alpha.1199
+  - @brains/sdk@0.2.0-alpha.1199
+  - @brains/document@0.2.0-alpha.1199
+  - @brains/operator-view-react@0.2.0-alpha.1199
+  - @brains/app-ui-react@0.2.0-alpha.1199
+  - @brains/brand-rizom@0.2.0-alpha.1199
+  - @brains/console-theme@0.2.0-alpha.1199
+  - @brains/installable@0.2.0-alpha.1199
+  - @brains/utils@0.2.0-alpha.1199
+
+## 0.2.0-alpha.1198
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1198
+  - @brains/operator-view-react@0.2.0-alpha.1198
+  - @brains/app-ui-react@0.2.0-alpha.1198
+  - @brains/brand-rizom@0.2.0-alpha.1198
+  - @brains/console-theme@0.2.0-alpha.1198
+  - @brains/contracts@0.2.0-alpha.1198
+  - @brains/document@0.2.0-alpha.1198
+  - @brains/installable@0.2.0-alpha.1198
+  - @brains/utils@0.2.0-alpha.1198
+
+## 0.2.0-alpha.1197
+
+### Patch Changes
+
+- Updated dependencies [[`b85dd62`](https://github.com/rizom-ai/brains/commit/b85dd620b03c5b724ff3f9ad51acc4b90d6d0647)]:
+  - @brains/contracts@0.2.0-alpha.1197
+  - @brains/sdk@0.2.0-alpha.1197
+  - @brains/document@0.2.0-alpha.1197
+  - @brains/operator-view-react@0.2.0-alpha.1197
+  - @brains/app-ui-react@0.2.0-alpha.1197
+  - @brains/brand-rizom@0.2.0-alpha.1197
+  - @brains/console-theme@0.2.0-alpha.1197
+  - @brains/installable@0.2.0-alpha.1197
+  - @brains/utils@0.2.0-alpha.1197
+
+## 0.2.0-alpha.1196
+
+### Patch Changes
+
+- [#1924](https://github.com/rizom-ai/brains/pull/1924) [`3e986f0`](https://github.com/rizom-ai/brains/commit/3e986f0ea3890f8f3f8d9cd15fe322781aa08446) Thanks [@yeehaa123](https://github.com/yeehaa123)! - On a phone turned sideways, Studio Search shows full-width results directly below the search field. Choose where to search from a single selector beside the query. Rotating the phone keeps your text, filter and selection.
+- Updated dependencies [[`3e986f0`](https://github.com/rizom-ai/brains/commit/3e986f0ea3890f8f3f8d9cd15fe322781aa08446)]:
+  - @brains/app-ui-react@0.2.0-alpha.1196
+  - @brains/operator-view-react@0.2.0-alpha.1196
+  - @brains/sdk@0.2.0-alpha.1196
+  - @brains/brand-rizom@0.2.0-alpha.1196
+  - @brains/console-theme@0.2.0-alpha.1196
+  - @brains/contracts@0.2.0-alpha.1196
+  - @brains/document@0.2.0-alpha.1196
+  - @brains/installable@0.2.0-alpha.1196
+  - @brains/utils@0.2.0-alpha.1196
+
+## 0.2.0-alpha.1195
+
+### Patch Changes
+
+- [#1920](https://github.com/rizom-ai/brains/pull/1920) [`23b1085`](https://github.com/rizom-ai/brains/commit/23b1085581c0705f0cd04c60262a76ccef5486e7) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An admin can link someone who writes in a room from Discord or Slack to a person on the team right there, instead of copying their ID to the People page. Opening a room says what is still missing.
+
+- [#1920](https://github.com/rizom-ai/brains/pull/1920) [`8e4bafd`](https://github.com/rizom-ai/brains/commit/8e4bafd3bd679250feef454e2ae155435b3343ab) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Rooms explain themselves better. Mentions stand out, Studio shows which brain you are waiting for, and a room says so while another team has not answered its invitation. Connecting a channel names the permission the bot is missing and says to tick the box first, and someone not linked yet is shown with the ID to link. Other teams go by the name their brain gives instead of its address. A notice about a recorded decision or insight no longer says so twice.
+
+- [#1920](https://github.com/rizom-ai/brains/pull/1920) [`cd1a4b6`](https://github.com/rizom-ai/brains/commit/cd1a4b6ddc9a0e4869cd8075f6f7118fdbfa4dd5) Thanks [@yeehaa123](https://github.com/yeehaa123)! - In a room with another team, Studio says how to ask the other brain, marks the brains when you type @, and lets the team's name stand for its brain. Someone whose Matrix app holds the keys to their messages is told that their rooms are there, in the list and when they answer an invitation.
+
+- [#1920](https://github.com/rizom-ai/brains/pull/1920) [`cd1a4b6`](https://github.com/rizom-ai/brains/commit/cd1a4b6ddc9a0e4869cd8075f6f7118fdbfa4dd5) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An invitation to another team can be withdrawn while they have not answered it: open **Who is here** in the room and choose **Withdraw invitation**.
+- Updated dependencies [[`23b1085`](https://github.com/rizom-ai/brains/commit/23b1085581c0705f0cd04c60262a76ccef5486e7), [`8e4bafd`](https://github.com/rizom-ai/brains/commit/8e4bafd3bd679250feef454e2ae155435b3343ab), [`cd1a4b6`](https://github.com/rizom-ai/brains/commit/cd1a4b6ddc9a0e4869cd8075f6f7118fdbfa4dd5)]:
+  - @brains/contracts@0.2.0-alpha.1195
+  - @brains/sdk@0.2.0-alpha.1195
+  - @brains/document@0.2.0-alpha.1195
+  - @brains/operator-view-react@0.2.0-alpha.1195
+  - @brains/app-ui-react@0.2.0-alpha.1195
+  - @brains/brand-rizom@0.2.0-alpha.1195
+  - @brains/console-theme@0.2.0-alpha.1195
+  - @brains/installable@0.2.0-alpha.1195
+  - @brains/utils@0.2.0-alpha.1195
+
+## 0.2.0-alpha.1194
+
+### Patch Changes
+
+- [#1922](https://github.com/rizom-ai/brains/pull/1922) [`eef6bca`](https://github.com/rizom-ai/brains/commit/eef6bcae218846d2edd27305e24d80d8d52aa3df) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Mention joined people with @everyone or active participants with @here in Studio rooms. Live activity lets you share presence, typing and read receipts independently for the current room visit. Sharing is off by default.
+- Updated dependencies [[`3c64e6b`](https://github.com/rizom-ai/brains/commit/3c64e6b67126529558824658dbbfaedea4be1bb2), [`8778dfa`](https://github.com/rizom-ai/brains/commit/8778dfa3ba839467a823f823fe647b0a3a791829), [`2cbd04e`](https://github.com/rizom-ai/brains/commit/2cbd04e1daf5cd3c14a2c5c724492b421d739e3e), [`eef6bca`](https://github.com/rizom-ai/brains/commit/eef6bcae218846d2edd27305e24d80d8d52aa3df)]:
+  - @brains/contracts@0.2.0-alpha.1194
+  - @brains/utils@0.2.0-alpha.1194
+  - @brains/sdk@0.2.0-alpha.1194
+  - @brains/document@0.2.0-alpha.1194
+  - @brains/operator-view-react@0.2.0-alpha.1194
+  - @brains/app-ui-react@0.2.0-alpha.1194
+  - @brains/console-theme@0.2.0-alpha.1194
+  - @brains/brand-rizom@0.2.0-alpha.1194
+  - @brains/installable@0.2.0-alpha.1194
+
+## 0.2.0-alpha.1193
+
+### Patch Changes
+
+- [#1913](https://github.com/rizom-ai/brains/pull/1913) [`756795d`](https://github.com/rizom-ai/brains/commit/756795d1805a07293c072e00013a3bec3fc02eb6) Thanks [@yeehaa123](https://github.com/yeehaa123)! - After a failed publishing confirmation, Review again loads the latest saved entry in Studio without overwriting unfinished edits or repeating publication.
+- Updated dependencies [[`756795d`](https://github.com/rizom-ai/brains/commit/756795d1805a07293c072e00013a3bec3fc02eb6)]:
+  - @brains/app-ui-react@0.2.0-alpha.1193
+  - @brains/operator-view-react@0.2.0-alpha.1193
+  - @brains/sdk@0.2.0-alpha.1193
+  - @brains/brand-rizom@0.2.0-alpha.1193
+  - @brains/console-theme@0.2.0-alpha.1193
+  - @brains/contracts@0.2.0-alpha.1193
+  - @brains/document@0.2.0-alpha.1193
+  - @brains/installable@0.2.0-alpha.1193
+  - @brains/utils@0.2.0-alpha.1193
+
+## 0.2.0-alpha.1192
+
+### Patch Changes
+
+- [#1912](https://github.com/rizom-ai/brains/pull/1912) [`5896e25`](https://github.com/rizom-ai/brains/commit/5896e25b6b690888b02b4ed2e92e05653cf786c6) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The brain is guided to ask what you want to connect when the target is unclear, use the matching Studio form for setup, and avoid looking for private account information in saved content. If a setup link uses the wrong field, the reply names eligible fields and their labels without repeating the submitted values. For members, the brain is also guided to give general advice without searching personal records and to run independent lookups together.
+- Updated dependencies [[`d7d725c`](https://github.com/rizom-ai/brains/commit/d7d725c5c1079f31bdd590dfa8b24b875a733c34)]:
+  - @brains/contracts@0.2.0-alpha.1192
+  - @brains/sdk@0.2.0-alpha.1192
+  - @brains/document@0.2.0-alpha.1192
+  - @brains/operator-view-react@0.2.0-alpha.1192
+  - @brains/app-ui-react@0.2.0-alpha.1192
+  - @brains/brand-rizom@0.2.0-alpha.1192
+  - @brains/console-theme@0.2.0-alpha.1192
+  - @brains/installable@0.2.0-alpha.1192
+  - @brains/utils@0.2.0-alpha.1192
+
+## 0.2.0-alpha.1191
+
+### Patch Changes
+
+- [#1903](https://github.com/rizom-ai/brains/pull/1903) [`8c774f9`](https://github.com/rizom-ai/brains/commit/8c774f9c4e8896fa86ef4933d7b65a1b97ae25ad) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Refresh available task counts in Opportunities after Board changes. Refresh Board and Memory after a project room pickup or Undo, and reject inconsistent project totals rather than showing misleading progress.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1191
+  - @brains/app-ui-react@0.2.0-alpha.1191
+  - @brains/brand-rizom@0.2.0-alpha.1191
+  - @brains/console-theme@0.2.0-alpha.1191
+  - @brains/contracts@0.2.0-alpha.1191
+  - @brains/document@0.2.0-alpha.1191
+  - @brains/installable@0.2.0-alpha.1191
+  - @brains/operator-view-react@0.2.0-alpha.1191
+  - @brains/utils@0.2.0-alpha.1191
+
+## 0.2.0-alpha.1190
+
+### Patch Changes
+
+- [#1902](https://github.com/rizom-ai/brains/pull/1902) [`b61d2b9`](https://github.com/rizom-ai/brains/commit/b61d2b9e52fee08251882a73d85497a521f2f43b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Rooms connected to Discord and Slack hold up better. Removing a person's messages also removes what they changed them to, and one that was still waiting for the brain is not stored afterwards. A message that cannot cross no longer blocks the ones after it. Long messages arrive whole after an interruption, captions come along with files, nobody can change someone else's words in the channel, and reading Slack misses nothing that is said meanwhile. Studio says so when the bot may not read a Discord channel back. In rooms shared with another team, everyone chosen gets in, an invitation is taken back when the trust ends, labels cannot be faked, and an admin can always leave with the whole team.
+- Updated dependencies [[`b61d2b9`](https://github.com/rizom-ai/brains/commit/b61d2b9e52fee08251882a73d85497a521f2f43b)]:
+  - @brains/contracts@0.2.0-alpha.1190
+  - @brains/sdk@0.2.0-alpha.1190
+  - @brains/document@0.2.0-alpha.1190
+  - @brains/operator-view-react@0.2.0-alpha.1190
+  - @brains/app-ui-react@0.2.0-alpha.1190
+  - @brains/brand-rizom@0.2.0-alpha.1190
+  - @brains/console-theme@0.2.0-alpha.1190
+  - @brains/installable@0.2.0-alpha.1190
+  - @brains/utils@0.2.0-alpha.1190
+
+## 0.2.0-alpha.1189
+
+### Patch Changes
+
+- [#1897](https://github.com/rizom-ai/brains/pull/1897) [`8b5e2f3`](https://github.com/rizom-ai/brains/commit/8b5e2f321154042370fcea27f5b18231ff8cfc45) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Talk beside a project in Studio. When starting a team-readable project's room, explicitly opt in to collecting decisions, insights and tasks under the project. Undo a pickup from the room, see overturned decisions on the project page and filter Memory by project.
+- Updated dependencies [[`8b5e2f3`](https://github.com/rizom-ai/brains/commit/8b5e2f321154042370fcea27f5b18231ff8cfc45)]:
+  - @brains/contracts@0.2.0-alpha.1189
+  - @brains/sdk@0.2.0-alpha.1189
+  - @brains/document@0.2.0-alpha.1189
+  - @brains/operator-view-react@0.2.0-alpha.1189
+  - @brains/app-ui-react@0.2.0-alpha.1189
+  - @brains/brand-rizom@0.2.0-alpha.1189
+  - @brains/console-theme@0.2.0-alpha.1189
+  - @brains/installable@0.2.0-alpha.1189
+  - @brains/utils@0.2.0-alpha.1189
+
+## 0.2.0-alpha.1188
+
+### Patch Changes
+
+- [#1895](https://github.com/rizom-ai/brains/pull/1895) [`7552b5f`](https://github.com/rizom-ai/brains/commit/7552b5fadf8d6b330a7ac6e41d10534d2b8a14f6) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Two teams can share a room, each from its own brain. Someone opens a room and invites a team whose brain theirs trusts. An admin of that team sees the invitation in their own Studio and chooses who takes part. Both brains are in the room and say there only what both teams may see. Studio shows people under their own team. An admin can leave with the whole team, who can still read what was said until then.
+- Updated dependencies [[`7552b5f`](https://github.com/rizom-ai/brains/commit/7552b5fadf8d6b330a7ac6e41d10534d2b8a14f6)]:
+  - @brains/contracts@0.2.0-alpha.1188
+  - @brains/sdk@0.2.0-alpha.1188
+  - @brains/document@0.2.0-alpha.1188
+  - @brains/operator-view-react@0.2.0-alpha.1188
+  - @brains/app-ui-react@0.2.0-alpha.1188
+  - @brains/brand-rizom@0.2.0-alpha.1188
+  - @brains/console-theme@0.2.0-alpha.1188
+  - @brains/installable@0.2.0-alpha.1188
+  - @brains/utils@0.2.0-alpha.1188
+
+## 0.2.0-alpha.1187
+
+### Patch Changes
+
+- [#1891](https://github.com/rizom-ai/brains/pull/1891) [`d8aaab0`](https://github.com/rizom-ai/brains/commit/d8aaab0e7d9adda94218c1287c190425116644e0) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A Slack channel can lead into a room, as a Discord channel can. An admin connects it in Studio under **Who is here**: from then on messages, replies, files, edits and deletions go both ways, and everyone appears under their own name. What is said in a Slack thread answers the message the thread is about, and an answer from the room goes into that thread. The brain's answers now go where the question was asked, on Discord too. A channel shared with another organization cannot be connected. The Slack app needs the bot scope `chat:write.customize`.
+- Updated dependencies [[`d8aaab0`](https://github.com/rizom-ai/brains/commit/d8aaab0e7d9adda94218c1287c190425116644e0)]:
+  - @brains/contracts@0.2.0-alpha.1187
+  - @brains/sdk@0.2.0-alpha.1187
+  - @brains/document@0.2.0-alpha.1187
+  - @brains/operator-view-react@0.2.0-alpha.1187
+  - @brains/app-ui-react@0.2.0-alpha.1187
+  - @brains/brand-rizom@0.2.0-alpha.1187
+  - @brains/console-theme@0.2.0-alpha.1187
+  - @brains/installable@0.2.0-alpha.1187
+  - @brains/utils@0.2.0-alpha.1187
+
+## 0.2.0-alpha.1186
+
+### Patch Changes
+
+- [#1892](https://github.com/rizom-ai/brains/pull/1892) [`eb32c42`](https://github.com/rizom-ai/brains/commit/eb32c42253d4ba3aa7c705fae24c5a8d0e0e147b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio now requests a fixed 1 on the app icon so reminders can appear on devices that hide numberless badges. It is not an unread count and clears when you return to Studio.
+- Updated dependencies [[`2ccf956`](https://github.com/rizom-ai/brains/commit/2ccf9569923ef1893f7f75337e15019e7909803b)]:
+  - @brains/utils@0.2.0-alpha.1186
+  - @brains/sdk@0.2.0-alpha.1186
+  - @brains/contracts@0.2.0-alpha.1186
+  - @brains/document@0.2.0-alpha.1186
+  - @brains/operator-view-react@0.2.0-alpha.1186
+  - @brains/app-ui-react@0.2.0-alpha.1186
+  - @brains/console-theme@0.2.0-alpha.1186
+  - @brains/brand-rizom@0.2.0-alpha.1186
+  - @brains/installable@0.2.0-alpha.1186
+
+## 0.2.0-alpha.1185
+
+### Patch Changes
+
+- [#1890](https://github.com/rizom-ai/brains/pull/1890) [`df54a6a`](https://github.com/rizom-ai/brains/commit/df54a6a24ecc1e99761e81fb29446f63ff21aa02) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Start a project from a watched opportunity after reviewing its goal, carrier, first tasks and audience. The agenda links to projects and shows cards to take. Projects use the next step from the nearest in-play opportunity.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1185
+  - @brains/operator-view-react@0.2.0-alpha.1185
+  - @brains/app-ui-react@0.2.0-alpha.1185
+  - @brains/brand-rizom@0.2.0-alpha.1185
+  - @brains/console-theme@0.2.0-alpha.1185
+  - @brains/contracts@0.2.0-alpha.1185
+  - @brains/document@0.2.0-alpha.1185
+  - @brains/installable@0.2.0-alpha.1185
+  - @brains/utils@0.2.0-alpha.1185
+
+## 0.2.0-alpha.1184
+
+### Patch Changes
+
+- A Discord channel can lead into a room. In Studio, an admin opens **Who is here** in a room and chooses **Connect a channel**: from then on messages, replies, files, edits and deletions go both ways, everyone appears under their own name, and the brain answers once for both. The room says that the channel reads along. Only a channel marked as the team's can be connected, and it stops when that changes. What someone may ask of the brain stays what it is in that channel. An admin can remove what one person wrote on Discord from the room and from the brain's memory, and on disconnecting chooses to keep or delete what came from there. The bot needs Manage Webhooks and Read Message History in the channel.
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1184
+  - @brains/sdk@0.2.0-alpha.1184
+  - @brains/document@0.2.0-alpha.1184
+  - @brains/operator-view-react@0.2.0-alpha.1184
+  - @brains/app-ui-react@0.2.0-alpha.1184
+  - @brains/brand-rizom@0.2.0-alpha.1184
+  - @brains/console-theme@0.2.0-alpha.1184
+  - @brains/installable@0.2.0-alpha.1184
+  - @brains/utils@0.2.0-alpha.1184
+
+## 0.2.0-alpha.1183
+
+### Patch Changes
+
+- [#1885](https://github.com/rizom-ai/brains/pull/1885) [`f8f4cdf`](https://github.com/rizom-ai/brains/commit/f8f4cdf37a598425b599bf3609b7eea68ff91448) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Open Projects under Home to see who carries each project, its next step and progress across all visible cards. Take an unassigned task without overwriting another person's claim, add a card in context, or return from a filtered Board. Chat keeps its Projects shortcut.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1183
+  - @brains/operator-view-react@0.2.0-alpha.1183
+  - @brains/document@0.2.0-alpha.1183
+  - @brains/app-ui-react@0.2.0-alpha.1183
+  - @brains/brand-rizom@0.2.0-alpha.1183
+  - @brains/console-theme@0.2.0-alpha.1183
+  - @brains/contracts@0.2.0-alpha.1183
+  - @brains/installable@0.2.0-alpha.1183
+  - @brains/utils@0.2.0-alpha.1183
+
+## 0.2.0-alpha.1182
+
+### Patch Changes
+
+- [#1881](https://github.com/rizom-ai/brains/pull/1881) [`84bd71b`](https://github.com/rizom-ai/brains/commit/84bd71b0de75a05e6a2b8094f3c06e540cc77782) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Setting up LinkedIn posting is one flow: **Save and connect LinkedIn** under **Brain → Connections** saves the app and goes straight to LinkedIn's approval, and the LinkedIn page under Publish links to the app's form. Ask the brain, in Chat or over MCP, to set up a connection and it answers with a link to the right form, with details such as a client ID or sender address filled in. Secrets are still only entered in Studio, and the link changes nothing until an Admin saves.
+
+- [#1882](https://github.com/rizom-ai/brains/pull/1882) [`498468a`](https://github.com/rizom-ai/brains/commit/498468a33207f247329331e8811d64ee64bf45ca) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An unfinished review explains what still needs checking and why. Checking progress alone no longer counts as delivering a review. Studio describes activity in plain language while you wait and when you reopen the chat.
+- Updated dependencies [[`84bd71b`](https://github.com/rizom-ai/brains/commit/84bd71b0de75a05e6a2b8094f3c06e540cc77782)]:
+  - @brains/contracts@0.2.0-alpha.1182
+  - @brains/sdk@0.2.0-alpha.1182
+  - @brains/document@0.2.0-alpha.1182
+  - @brains/operator-view-react@0.2.0-alpha.1182
+  - @brains/app-ui-react@0.2.0-alpha.1182
+  - @brains/brand-rizom@0.2.0-alpha.1182
+  - @brains/console-theme@0.2.0-alpha.1182
+  - @brains/installable@0.2.0-alpha.1182
+  - @brains/utils@0.2.0-alpha.1182
+
+## 0.2.0-alpha.1181
+
+### Patch Changes
+
+- [#1880](https://github.com/rizom-ai/brains/pull/1880) [`8138b5f`](https://github.com/rizom-ai/brains/commit/8138b5fe584a86e58547204be311a051a90213af) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Send a private test notification from Your account → Notifications. Studio waits five seconds so you can leave the app, then sends only to this device. The test doesn’t create an Inbox item or a Chat approval.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1181
+  - @brains/app-ui-react@0.2.0-alpha.1181
+  - @brains/brand-rizom@0.2.0-alpha.1181
+  - @brains/console-theme@0.2.0-alpha.1181
+  - @brains/contracts@0.2.0-alpha.1181
+  - @brains/document@0.2.0-alpha.1181
+  - @brains/installable@0.2.0-alpha.1181
+  - @brains/operator-view-react@0.2.0-alpha.1181
+  - @brains/utils@0.2.0-alpha.1181
+
+## 0.2.0-alpha.1180
+
+### Patch Changes
+
+- [#1879](https://github.com/rizom-ai/brains/pull/1879) [`346533a`](https://github.com/rizom-ai/brains/commit/346533a069fb93d873a40f62587bf9450fe99f54) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Create and edit Board cards by project. A filtered Board carries the project into new cards. Track a record with its existing projects, and review project changes requested in Chat before they run.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1180
+  - @brains/operator-view-react@0.2.0-alpha.1180
+  - @brains/app-ui-react@0.2.0-alpha.1180
+  - @brains/brand-rizom@0.2.0-alpha.1180
+  - @brains/console-theme@0.2.0-alpha.1180
+  - @brains/contracts@0.2.0-alpha.1180
+  - @brains/document@0.2.0-alpha.1180
+  - @brains/installable@0.2.0-alpha.1180
+  - @brains/utils@0.2.0-alpha.1180
+
+## 0.2.0-alpha.1179
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1179
+  - @brains/app-ui-react@0.2.0-alpha.1179
+  - @brains/brand-rizom@0.2.0-alpha.1179
+  - @brains/console-theme@0.2.0-alpha.1179
+  - @brains/contracts@0.2.0-alpha.1179
+  - @brains/document@0.2.0-alpha.1179
+  - @brains/installable@0.2.0-alpha.1179
+  - @brains/operator-view-react@0.2.0-alpha.1179
+  - @brains/utils@0.2.0-alpha.1179
+
+## 0.2.0-alpha.1178
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1178
+  - @brains/app-ui-react@0.2.0-alpha.1178
+  - @brains/brand-rizom@0.2.0-alpha.1178
+  - @brains/console-theme@0.2.0-alpha.1178
+  - @brains/contracts@0.2.0-alpha.1178
+  - @brains/document@0.2.0-alpha.1178
+  - @brains/installable@0.2.0-alpha.1178
+  - @brains/operator-view-react@0.2.0-alpha.1178
+  - @brains/utils@0.2.0-alpha.1178
+
+## 0.2.0-alpha.1177
+
+### Patch Changes
+
+- [#1875](https://github.com/rizom-ai/brains/pull/1875) [`0179618`](https://github.com/rizom-ai/brains/commit/01796188ed33509de671460386b1e550a43fa290) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Enable Projects by default wherever Studio Chat is installed, including existing brains. Start a brief without an administrator setup step. Use the Board's configured key, preserve authored grouping rules and never create projects or rewrite settings automatically.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1177
+  - @brains/app-ui-react@0.2.0-alpha.1177
+  - @brains/brand-rizom@0.2.0-alpha.1177
+  - @brains/console-theme@0.2.0-alpha.1177
+  - @brains/contracts@0.2.0-alpha.1177
+  - @brains/document@0.2.0-alpha.1177
+  - @brains/installable@0.2.0-alpha.1177
+  - @brains/operator-view-react@0.2.0-alpha.1177
+  - @brains/utils@0.2.0-alpha.1177
+
+## 0.2.0-alpha.1176
+
+### Patch Changes
+
+- [#1862](https://github.com/rizom-ai/brains/pull/1862) [`79e3545`](https://github.com/rizom-ai/brains/commit/79e35456c0ba8121942c209e10422f7845d89cac) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Open Projects directly from Chat. Create a shared or restricted work brief for a grouping value, see its cards and resources, and start or privately link conversations. Existing collection conversations retain their original context. Before upgrading a legacy portfolio, migrate its Markdown to `case-study/` and update typed references; `project/` now holds work briefs.
+- Updated dependencies [[`79e3545`](https://github.com/rizom-ai/brains/commit/79e35456c0ba8121942c209e10422f7845d89cac)]:
+  - @brains/contracts@0.2.0-alpha.1176
+  - @brains/sdk@0.2.0-alpha.1176
+  - @brains/document@0.2.0-alpha.1176
+  - @brains/operator-view-react@0.2.0-alpha.1176
+  - @brains/app-ui-react@0.2.0-alpha.1176
+  - @brains/brand-rizom@0.2.0-alpha.1176
+  - @brains/console-theme@0.2.0-alpha.1176
+  - @brains/installable@0.2.0-alpha.1176
+  - @brains/utils@0.2.0-alpha.1176
+
+## 0.2.0-alpha.1175
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1175
+  - @brains/app-ui-react@0.2.0-alpha.1175
+  - @brains/brand-rizom@0.2.0-alpha.1175
+  - @brains/console-theme@0.2.0-alpha.1175
+  - @brains/contracts@0.2.0-alpha.1175
+  - @brains/document@0.2.0-alpha.1175
+  - @brains/installable@0.2.0-alpha.1175
+  - @brains/operator-view-react@0.2.0-alpha.1175
+  - @brains/utils@0.2.0-alpha.1175
+
+## 0.2.0-alpha.1174
+
+### Patch Changes
+
+- [#1859](https://github.com/rizom-ai/brains/pull/1859) [`fd149b7`](https://github.com/rizom-ai/brains/commit/fd149b7495e5d4ae625dba28122a2aac36d744a8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - On a phone turned sideways, Studio Search shows matches beside the search field and filters. More results fit above the keyboard, and rotating the phone keeps your query and selected filter.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1174
+  - @brains/app-ui-react@0.2.0-alpha.1174
+  - @brains/brand-rizom@0.2.0-alpha.1174
+  - @brains/console-theme@0.2.0-alpha.1174
+  - @brains/contracts@0.2.0-alpha.1174
+  - @brains/document@0.2.0-alpha.1174
+  - @brains/installable@0.2.0-alpha.1174
+  - @brains/operator-view-react@0.2.0-alpha.1174
+  - @brains/utils@0.2.0-alpha.1174
+
+## 0.2.0-alpha.1173
+
+### Patch Changes
+
+- Updated dependencies [[`09430c3`](https://github.com/rizom-ai/brains/commit/09430c3e0a644babb7812055643bb8e08f7b873a), [`54ac68a`](https://github.com/rizom-ai/brains/commit/54ac68a06f48ce8c4e63133f9ef09e7af2fd8bb5)]:
+  - @brains/utils@0.2.0-alpha.1173
+  - @brains/contracts@0.2.0-alpha.1173
+  - @brains/sdk@0.2.0-alpha.1173
+  - @brains/document@0.2.0-alpha.1173
+  - @brains/operator-view-react@0.2.0-alpha.1173
+  - @brains/app-ui-react@0.2.0-alpha.1173
+  - @brains/console-theme@0.2.0-alpha.1173
+  - @brains/brand-rizom@0.2.0-alpha.1173
+  - @brains/installable@0.2.0-alpha.1173
+
+## 0.2.0-alpha.1172
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1172
+  - @brains/app-ui-react@0.2.0-alpha.1172
+  - @brains/brand-rizom@0.2.0-alpha.1172
+  - @brains/console-theme@0.2.0-alpha.1172
+  - @brains/contracts@0.2.0-alpha.1172
+  - @brains/document@0.2.0-alpha.1172
+  - @brains/installable@0.2.0-alpha.1172
+  - @brains/operator-view-react@0.2.0-alpha.1172
+  - @brains/utils@0.2.0-alpha.1172
+
+## 0.2.0-alpha.1171
+
+### Patch Changes
+
+- [#1853](https://github.com/rizom-ai/brains/pull/1853) [`e2b12cb`](https://github.com/rizom-ai/brains/commit/e2b12cbb0d32d9537d9c5dd9c2dff821fc22f29f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Rename the portfolio entity to `case-study` and move existing portfolio rows and search indexes without rewriting their bodies. Before upgrading a content checkout, move `project/` to `case-study/` and update typed references. Sites can set the `case-study` display to `label: Project` and `pluralName: projects` to keep existing public paths. This does not rename the Board's `projects` grouping or the published AT Protocol collection.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1171
+  - @brains/document@0.2.0-alpha.1171
+  - @brains/operator-view-react@0.2.0-alpha.1171
+  - @brains/app-ui-react@0.2.0-alpha.1171
+  - @brains/brand-rizom@0.2.0-alpha.1171
+  - @brains/console-theme@0.2.0-alpha.1171
+  - @brains/contracts@0.2.0-alpha.1171
+  - @brains/installable@0.2.0-alpha.1171
+  - @brains/utils@0.2.0-alpha.1171
+
+## 0.2.0-alpha.1170
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1170
+  - @brains/app-ui-react@0.2.0-alpha.1170
+  - @brains/brand-rizom@0.2.0-alpha.1170
+  - @brains/console-theme@0.2.0-alpha.1170
+  - @brains/contracts@0.2.0-alpha.1170
+  - @brains/document@0.2.0-alpha.1170
+  - @brains/installable@0.2.0-alpha.1170
+  - @brains/operator-view-react@0.2.0-alpha.1170
+  - @brains/utils@0.2.0-alpha.1170
+
+## 0.2.0-alpha.1169
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1169
+  - @brains/app-ui-react@0.2.0-alpha.1169
+  - @brains/brand-rizom@0.2.0-alpha.1169
+  - @brains/console-theme@0.2.0-alpha.1169
+  - @brains/contracts@0.2.0-alpha.1169
+  - @brains/document@0.2.0-alpha.1169
+  - @brains/installable@0.2.0-alpha.1169
+  - @brains/operator-view-react@0.2.0-alpha.1169
+  - @brains/utils@0.2.0-alpha.1169
+
+## 0.2.0-alpha.1168
+
+### Patch Changes
+
+- [#1847](https://github.com/rizom-ai/brains/pull/1847) [`6efcee2`](https://github.com/rizom-ai/brains/commit/6efcee2bff413db77f45147a5fc3dc30dbfe61d6) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Every team has a room: _Everyone_, an encrypted Matrix room with the brain and each active Trusted and Admin person. Its members follow the People page. Someone who leaves it by themselves is not brought back. People read and write in it in Studio's Chat, beside those who use Element.
+
+- [#1847](https://github.com/rizom-ai/brains/pull/1847) [`52cbc87`](https://github.com/rizom-ai/brains/commit/52cbc87e80e8da297fceebad43ba5625f3730fda) Thanks [@yeehaa123](https://github.com/yeehaa123)! - In a room in Studio's Chat, people reply to a message and mention someone, the brain included, by typing @ and a name. The list shows how many messages are new; what someone read in Studio counts as read in Element, and the other way around. Files of up to 24 MB are sent and opened there too, encrypted as Element does it: images show in place, anything else is downloaded. A conversation also stays at its newest message when an image in it loads.
+- Updated dependencies [[`6efcee2`](https://github.com/rizom-ai/brains/commit/6efcee2bff413db77f45147a5fc3dc30dbfe61d6), [`52cbc87`](https://github.com/rizom-ai/brains/commit/52cbc87e80e8da297fceebad43ba5625f3730fda)]:
+  - @brains/contracts@0.2.0-alpha.1168
+  - @brains/utils@0.2.0-alpha.1168
+  - @brains/app-ui-react@0.2.0-alpha.1168
+  - @brains/sdk@0.2.0-alpha.1168
+  - @brains/document@0.2.0-alpha.1168
+  - @brains/operator-view-react@0.2.0-alpha.1168
+  - @brains/console-theme@0.2.0-alpha.1168
+  - @brains/brand-rizom@0.2.0-alpha.1168
+  - @brains/installable@0.2.0-alpha.1168
+
+## 0.2.0-alpha.1167
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1167
+  - @brains/operator-view-react@0.2.0-alpha.1167
+  - @brains/app-ui-react@0.2.0-alpha.1167
+  - @brains/brand-rizom@0.2.0-alpha.1167
+  - @brains/console-theme@0.2.0-alpha.1167
+  - @brains/contracts@0.2.0-alpha.1167
+  - @brains/document@0.2.0-alpha.1167
+  - @brains/installable@0.2.0-alpha.1167
+  - @brains/utils@0.2.0-alpha.1167
+
+## 0.2.0-alpha.1166
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1166
+  - @brains/operator-view-react@0.2.0-alpha.1166
+  - @brains/app-ui-react@0.2.0-alpha.1166
+  - @brains/brand-rizom@0.2.0-alpha.1166
+  - @brains/console-theme@0.2.0-alpha.1166
+  - @brains/contracts@0.2.0-alpha.1166
+  - @brains/document@0.2.0-alpha.1166
+  - @brains/installable@0.2.0-alpha.1166
+  - @brains/utils@0.2.0-alpha.1166
+
+## 0.2.0-alpha.1165
+
+### Patch Changes
+
+- Updated dependencies [[`7a5a795`](https://github.com/rizom-ai/brains/commit/7a5a7953dbb8f0212fdbc6a2189a72071afa4212)]:
+  - @brains/contracts@0.2.0-alpha.1165
+  - @brains/sdk@0.2.0-alpha.1165
+  - @brains/document@0.2.0-alpha.1165
+  - @brains/operator-view-react@0.2.0-alpha.1165
+  - @brains/app-ui-react@0.2.0-alpha.1165
+  - @brains/brand-rizom@0.2.0-alpha.1165
+  - @brains/console-theme@0.2.0-alpha.1165
+  - @brains/installable@0.2.0-alpha.1165
+  - @brains/utils@0.2.0-alpha.1165
+
+## 0.2.0-alpha.1164
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1164
+  - @brains/app-ui-react@0.2.0-alpha.1164
+  - @brains/brand-rizom@0.2.0-alpha.1164
+  - @brains/console-theme@0.2.0-alpha.1164
+  - @brains/contracts@0.2.0-alpha.1164
+  - @brains/document@0.2.0-alpha.1164
+  - @brains/installable@0.2.0-alpha.1164
+  - @brains/operator-view-react@0.2.0-alpha.1164
+  - @brains/utils@0.2.0-alpha.1164
+
+## 0.2.0-alpha.1163
+
+### Patch Changes
+
+- [#1846](https://github.com/rizom-ai/brains/pull/1846) [`73707b2`](https://github.com/rizom-ai/brains/commit/73707b2391673b8e778e191cea4f32d602857d03) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Open a project workspace inside a collection. Start separate conversations with the saved collection as a permission-checked brief, choose member references for a draft, and return to pinned chats, bookmarked decisions, pending approvals and tracked jobs.
+- Updated dependencies [[`73707b2`](https://github.com/rizom-ai/brains/commit/73707b2391673b8e778e191cea4f32d602857d03)]:
+  - @brains/contracts@0.2.0-alpha.1163
+  - @brains/sdk@0.2.0-alpha.1163
+  - @brains/document@0.2.0-alpha.1163
+  - @brains/operator-view-react@0.2.0-alpha.1163
+  - @brains/app-ui-react@0.2.0-alpha.1163
+  - @brains/brand-rizom@0.2.0-alpha.1163
+  - @brains/console-theme@0.2.0-alpha.1163
+  - @brains/installable@0.2.0-alpha.1163
+  - @brains/utils@0.2.0-alpha.1163
+
+## 0.2.0-alpha.1162
+
+### Patch Changes
+
+- Updated dependencies [[`0ab7739`](https://github.com/rizom-ai/brains/commit/0ab77395c6168312a1d9008cea940bd318ee0e76)]:
+  - @brains/contracts@0.2.0-alpha.1162
+  - @brains/sdk@0.2.0-alpha.1162
+  - @brains/document@0.2.0-alpha.1162
+  - @brains/operator-view-react@0.2.0-alpha.1162
+  - @brains/app-ui-react@0.2.0-alpha.1162
+  - @brains/brand-rizom@0.2.0-alpha.1162
+  - @brains/console-theme@0.2.0-alpha.1162
+  - @brains/installable@0.2.0-alpha.1162
+  - @brains/utils@0.2.0-alpha.1162
+
+## 0.2.0-alpha.1161
+
+### Patch Changes
+
+- [#1843](https://github.com/rizom-ai/brains/pull/1843) [`a166ff7`](https://github.com/rizom-ai/brains/commit/a166ff7ce2944883ae588ea9bfb6688737b37501) Thanks [@yeehaa123](https://github.com/yeehaa123)! - In a Discord or Slack channel or a Matrix room, the brain now keeps to what everyone there may see, whoever asks. Restricted content no longer appears in any shared place, only in a direct message.
+
+  What teams will notice: in a channel that is not one of the brain's configured spaces, the brain uses public content only, for admins too. It no longer brings back earlier uploads there, and approvals for anything above the channel's level move to a direct message. Memory kept as restricted, the default outside the team bundle, is recalled in direct messages only. Playbook guidance for admins appears in direct messages only. In a Matrix room the level follows from the members: one person the brain does not know, even if only invited, makes the room public.
+
+  What an admin can set: **Studio → Brain → Connections → Team channel IDs** (or `teamChannels` on the Discord or Slack adapter) lists the channels only the team can read, where shared content may be used. Left empty, the configured spaces count as the team's. Keep direct messages on so people can ask there for what a channel may not show.
+
+- Updated dependencies [[`a166ff7`](https://github.com/rizom-ai/brains/commit/a166ff7ce2944883ae588ea9bfb6688737b37501)]:
+  - @brains/contracts@0.2.0-alpha.1161
+  - @brains/sdk@0.2.0-alpha.1161
+  - @brains/document@0.2.0-alpha.1161
+  - @brains/operator-view-react@0.2.0-alpha.1161
+  - @brains/app-ui-react@0.2.0-alpha.1161
+  - @brains/brand-rizom@0.2.0-alpha.1161
+  - @brains/console-theme@0.2.0-alpha.1161
+  - @brains/installable@0.2.0-alpha.1161
+  - @brains/utils@0.2.0-alpha.1161
+
+## 0.2.0-alpha.1160
+
+### Patch Changes
+
+- [#1814](https://github.com/rizom-ai/brains/pull/1814) [`e29e759`](https://github.com/rizom-ai/brains/commit/e29e7596905e368abd145a07da2863355c7ec213) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Admins can share a record with a group of people at once. Create a group such as Board under **Administration → Groups** and add its members, then choose the group in a record's **Share** dialog, which lists who is in it. Membership is live: someone added to the group later reads everything already shared with it, and someone removed from it stops reading those records. Current members are sent the same private notice as individual readers.
+- Updated dependencies [[`e29e759`](https://github.com/rizom-ai/brains/commit/e29e7596905e368abd145a07da2863355c7ec213)]:
+  - @brains/contracts@0.2.0-alpha.1160
+  - @brains/sdk@0.2.0-alpha.1160
+  - @brains/document@0.2.0-alpha.1160
+  - @brains/operator-view-react@0.2.0-alpha.1160
+  - @brains/app-ui-react@0.2.0-alpha.1160
+  - @brains/brand-rizom@0.2.0-alpha.1160
+  - @brains/console-theme@0.2.0-alpha.1160
+  - @brains/installable@0.2.0-alpha.1160
+  - @brains/utils@0.2.0-alpha.1160
+
+## 0.2.0-alpha.1159
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1159
+  - @brains/app-ui-react@0.2.0-alpha.1159
+  - @brains/brand-rizom@0.2.0-alpha.1159
+  - @brains/console-theme@0.2.0-alpha.1159
+  - @brains/contracts@0.2.0-alpha.1159
+  - @brains/document@0.2.0-alpha.1159
+  - @brains/installable@0.2.0-alpha.1159
+  - @brains/operator-view-react@0.2.0-alpha.1159
+  - @brains/utils@0.2.0-alpha.1159
+
+## 0.2.0-alpha.1158
+
+### Patch Changes
+
+- [#1840](https://github.com/rizom-ai/brains/pull/1840) [`cd0f4b8`](https://github.com/rizom-ai/brains/commit/cd0f4b89a6353f67e75a15d5ae52a9f4bc7e96a5) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Keep valid Chat conversations visible when a row is unreadable, report incomplete pages, and retry temporary session, history and draft sync failures without resending messages or actions. Distinguish access problems from connection failures and record signed-in read outcomes without logging conversation data.
+- Updated dependencies [[`cd0f4b8`](https://github.com/rizom-ai/brains/commit/cd0f4b89a6353f67e75a15d5ae52a9f4bc7e96a5)]:
+  - @brains/contracts@0.2.0-alpha.1158
+  - @brains/sdk@0.2.0-alpha.1158
+  - @brains/document@0.2.0-alpha.1158
+  - @brains/operator-view-react@0.2.0-alpha.1158
+  - @brains/app-ui-react@0.2.0-alpha.1158
+  - @brains/brand-rizom@0.2.0-alpha.1158
+  - @brains/console-theme@0.2.0-alpha.1158
+  - @brains/installable@0.2.0-alpha.1158
+  - @brains/utils@0.2.0-alpha.1158
+
+## 0.2.0-alpha.1157
+
+### Patch Changes
+
+- Updated dependencies [[`4646e0d`](https://github.com/rizom-ai/brains/commit/4646e0d034feb054d1bb72472a33c5d6391599e8)]:
+  - @brains/utils@0.2.0-alpha.1157
+  - @brains/sdk@0.2.0-alpha.1157
+  - @brains/contracts@0.2.0-alpha.1157
+  - @brains/document@0.2.0-alpha.1157
+  - @brains/operator-view-react@0.2.0-alpha.1157
+  - @brains/app-ui-react@0.2.0-alpha.1157
+  - @brains/console-theme@0.2.0-alpha.1157
+  - @brains/brand-rizom@0.2.0-alpha.1157
+  - @brains/installable@0.2.0-alpha.1157
+
+## 0.2.0-alpha.1156
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1156
+  - @brains/app-ui-react@0.2.0-alpha.1156
+  - @brains/brand-rizom@0.2.0-alpha.1156
+  - @brains/console-theme@0.2.0-alpha.1156
+  - @brains/contracts@0.2.0-alpha.1156
+  - @brains/document@0.2.0-alpha.1156
+  - @brains/installable@0.2.0-alpha.1156
+  - @brains/operator-view-react@0.2.0-alpha.1156
+  - @brains/utils@0.2.0-alpha.1156
+
+## 0.2.0-alpha.1155
+
+### Patch Changes
+
+- Updated dependencies [[`df9e349`](https://github.com/rizom-ai/brains/commit/df9e349f3cb9951c72f1e43c932d72c1ed696bb3), [`6e0fe03`](https://github.com/rizom-ai/brains/commit/6e0fe030802edf1f045296e187b50584aa3bfb9b)]:
+  - @brains/contracts@0.2.0-alpha.1155
+  - @brains/sdk@0.2.0-alpha.1155
+  - @brains/document@0.2.0-alpha.1155
+  - @brains/operator-view-react@0.2.0-alpha.1155
+  - @brains/app-ui-react@0.2.0-alpha.1155
+  - @brains/brand-rizom@0.2.0-alpha.1155
+  - @brains/console-theme@0.2.0-alpha.1155
+  - @brains/installable@0.2.0-alpha.1155
+  - @brains/utils@0.2.0-alpha.1155
+
+## 0.2.0-alpha.1154
+
+### Patch Changes
+
+- [#1823](https://github.com/rizom-ai/brains/pull/1823) [`48f574a`](https://github.com/rizom-ai/brains/commit/48f574acc80d018643d21594943331578a47d79c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A person can remove a brain they sign in through, under Account → Security, and an admin can on the People page. Removing it ends the person's sessions, Claude connections and app passwords. A person keeps at least one passkey or linked brain, so the last passkey can now go while a linked brain remains.
+
+  Linking a brain, or signing in through one already linked, also links the person's Matrix account on that brain and invites it to the rooms they share with the bot. Only an account on that brain's own homeserver is accepted. It goes when the brain is removed, unless the person also linked it by hand. The one-time link stays for Matrix accounts that are not on a linked brain.
+
+  `brain auth reset-passkeys` now removes linked brains too.
+
+- Updated dependencies [[`48f574a`](https://github.com/rizom-ai/brains/commit/48f574acc80d018643d21594943331578a47d79c)]:
+  - @brains/contracts@0.2.0-alpha.1154
+  - @brains/sdk@0.2.0-alpha.1154
+  - @brains/document@0.2.0-alpha.1154
+  - @brains/operator-view-react@0.2.0-alpha.1154
+  - @brains/app-ui-react@0.2.0-alpha.1154
+  - @brains/brand-rizom@0.2.0-alpha.1154
+  - @brains/console-theme@0.2.0-alpha.1154
+  - @brains/installable@0.2.0-alpha.1154
+  - @brains/utils@0.2.0-alpha.1154
+
+## 0.2.0-alpha.1153
+
+### Patch Changes
+
+- Updated dependencies [[`d668be6`](https://github.com/rizom-ai/brains/commit/d668be68fc590862c52c0966ca1c7cf93e6a9f3a), [`6e15aac`](https://github.com/rizom-ai/brains/commit/6e15aace95c190464b0c43e8c500871d18c94acc)]:
+  - @brains/contracts@0.2.0-alpha.1153
+  - @brains/sdk@0.2.0-alpha.1153
+  - @brains/document@0.2.0-alpha.1153
+  - @brains/operator-view-react@0.2.0-alpha.1153
+  - @brains/app-ui-react@0.2.0-alpha.1153
+  - @brains/brand-rizom@0.2.0-alpha.1153
+  - @brains/console-theme@0.2.0-alpha.1153
+  - @brains/installable@0.2.0-alpha.1153
+  - @brains/utils@0.2.0-alpha.1153
+
+## 0.2.0-alpha.1152
+
+### Patch Changes
+
+- Updated dependencies [[`baa9006`](https://github.com/rizom-ai/brains/commit/baa90060913e39ca0e3c22d5fd45ca5cf7ecc504)]:
+  - @brains/contracts@0.2.0-alpha.1152
+  - @brains/sdk@0.2.0-alpha.1152
+  - @brains/document@0.2.0-alpha.1152
+  - @brains/operator-view-react@0.2.0-alpha.1152
+  - @brains/app-ui-react@0.2.0-alpha.1152
+  - @brains/brand-rizom@0.2.0-alpha.1152
+  - @brains/console-theme@0.2.0-alpha.1152
+  - @brains/installable@0.2.0-alpha.1152
+  - @brains/utils@0.2.0-alpha.1152
+
+## 0.2.0-alpha.1151
+
+### Patch Changes
+
+- [#1821](https://github.com/rizom-ai/brains/pull/1821) [`9847eae`](https://github.com/rizom-ai/brains/commit/9847eaed30cac8f9aa9507d7cd498a2b1a67cb43) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A new Matrix device now appears on the Matrix page by itself. Before, the page had to be reloaded to show the emoji, while the request expires after minutes. The page asks again every three seconds while it is visible, and at once when you return to the tab. Studio now applies a plugin page's declared refresh wherever the page is drawn, on the Account too, and keeps refreshing when an answer brings nothing new.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1151
+  - @brains/app-ui-react@0.2.0-alpha.1151
+  - @brains/brand-rizom@0.2.0-alpha.1151
+  - @brains/console-theme@0.2.0-alpha.1151
+  - @brains/contracts@0.2.0-alpha.1151
+  - @brains/document@0.2.0-alpha.1151
+  - @brains/installable@0.2.0-alpha.1151
+  - @brains/operator-view-react@0.2.0-alpha.1151
+  - @brains/utils@0.2.0-alpha.1151
+
+## 0.2.0-alpha.1150
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1150
+  - @brains/operator-view-react@0.2.0-alpha.1150
+  - @brains/app-ui-react@0.2.0-alpha.1150
+  - @brains/brand-rizom@0.2.0-alpha.1150
+  - @brains/console-theme@0.2.0-alpha.1150
+  - @brains/contracts@0.2.0-alpha.1150
+  - @brains/document@0.2.0-alpha.1150
+  - @brains/installable@0.2.0-alpha.1150
+  - @brains/utils@0.2.0-alpha.1150
+
+## 0.2.0-alpha.1149
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1149
+  - @brains/app-ui-react@0.2.0-alpha.1149
+  - @brains/brand-rizom@0.2.0-alpha.1149
+  - @brains/console-theme@0.2.0-alpha.1149
+  - @brains/contracts@0.2.0-alpha.1149
+  - @brains/document@0.2.0-alpha.1149
+  - @brains/installable@0.2.0-alpha.1149
+  - @brains/operator-view-react@0.2.0-alpha.1149
+  - @brains/utils@0.2.0-alpha.1149
+
+## 0.2.0-alpha.1148
+
+### Patch Changes
+
+- Updated dependencies [[`979c660`](https://github.com/rizom-ai/brains/commit/979c66062670b581cc20c549046a3f5a6351f0ec)]:
+  - @brains/utils@0.2.0-alpha.1148
+  - @brains/sdk@0.2.0-alpha.1148
+  - @brains/contracts@0.2.0-alpha.1148
+  - @brains/document@0.2.0-alpha.1148
+  - @brains/operator-view-react@0.2.0-alpha.1148
+  - @brains/app-ui-react@0.2.0-alpha.1148
+  - @brains/console-theme@0.2.0-alpha.1148
+  - @brains/brand-rizom@0.2.0-alpha.1148
+  - @brains/installable@0.2.0-alpha.1148
+
+## 0.2.0-alpha.1147
+
+### Patch Changes
+
+- [#1813](https://github.com/rizom-ai/brains/pull/1813) [`c9accbc`](https://github.com/rizom-ai/brains/commit/c9accbc4a724827b2ebf6665434efdec970c5f62) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio no longer keeps a browser's notification subscription forever when its push service refuses every delivery with a status other than 404 or 410. A subscription refused five times in a row over at least a day is dropped, as a gone one already was; a delivery accepted in between starts the count again. The count survives a restart and is kept apart from the browser registrations, which an earlier release still reads unchanged. A push service that is briefly unavailable (408, 429 or a 5xx answer) never drops a subscription.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1147
+  - @brains/app-ui-react@0.2.0-alpha.1147
+  - @brains/brand-rizom@0.2.0-alpha.1147
+  - @brains/console-theme@0.2.0-alpha.1147
+  - @brains/contracts@0.2.0-alpha.1147
+  - @brains/document@0.2.0-alpha.1147
+  - @brains/installable@0.2.0-alpha.1147
+  - @brains/operator-view-react@0.2.0-alpha.1147
+  - @brains/utils@0.2.0-alpha.1147
+
+## 0.2.0-alpha.1146
+
+### Patch Changes
+
+- Updated dependencies [[`064180b`](https://github.com/rizom-ai/brains/commit/064180b2b55ce1e43399b332ae72113368d71f14), [`1bf335e`](https://github.com/rizom-ai/brains/commit/1bf335ed94d2b253519abe30e638ad5eb28bc3e0)]:
+  - @brains/utils@0.2.0-alpha.1146
+  - @brains/sdk@0.2.0-alpha.1146
+  - @brains/contracts@0.2.0-alpha.1146
+  - @brains/document@0.2.0-alpha.1146
+  - @brains/operator-view-react@0.2.0-alpha.1146
+  - @brains/app-ui-react@0.2.0-alpha.1146
+  - @brains/console-theme@0.2.0-alpha.1146
+  - @brains/brand-rizom@0.2.0-alpha.1146
+  - @brains/installable@0.2.0-alpha.1146
+
+## 0.2.0-alpha.1145
+
+### Patch Changes
+
+- [#1811](https://github.com/rizom-ai/brains/pull/1811) [`24a2bc0`](https://github.com/rizom-ai/brains/commit/24a2bc0673beb5215f1142b1aef47ba4902d6e67) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio and the dashboard can no longer be shown inside another site's frame, so no page can trick a signed-in user into a hidden click on them.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1145
+  - @brains/app-ui-react@0.2.0-alpha.1145
+  - @brains/brand-rizom@0.2.0-alpha.1145
+  - @brains/console-theme@0.2.0-alpha.1145
+  - @brains/contracts@0.2.0-alpha.1145
+  - @brains/document@0.2.0-alpha.1145
+  - @brains/installable@0.2.0-alpha.1145
+  - @brains/operator-view-react@0.2.0-alpha.1145
+  - @brains/utils@0.2.0-alpha.1145
+
+## 0.2.0-alpha.1144
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1144
+  - @brains/document@0.2.0-alpha.1144
+  - @brains/operator-view-react@0.2.0-alpha.1144
+  - @brains/app-ui-react@0.2.0-alpha.1144
+  - @brains/brand-rizom@0.2.0-alpha.1144
+  - @brains/console-theme@0.2.0-alpha.1144
+  - @brains/contracts@0.2.0-alpha.1144
+  - @brains/installable@0.2.0-alpha.1144
+  - @brains/utils@0.2.0-alpha.1144
+
+## 0.2.0-alpha.1143
+
+### Patch Changes
+
+- [#1809](https://github.com/rizom-ai/brains/pull/1809) [`2cde43a`](https://github.com/rizom-ai/brains/commit/2cde43af9e53561d2d02474bc5ce5ff372b39c60) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An entry whose body opens with a `---` line (a block of `key: value` lines, a horizontal rule, a `---js` line or an empty `---` pair) is no longer read for a header when it is read as its body. Before, `system_create` from an entry, search excerpts, cited answers and Studio cards cut that block; its `title:` named the entry in embeddings, wiki links, related entries, Studio's Home and History and the site's page titles; and a `---js` line made embedding, link conversion, route generation, an Open Graph image, the starter character and saving a field throw. A refined note whose body was updated alone, or a generated record filling a placed stub, is no longer refused for losing its project, and a filled stub keeps the order of its fields. `entityTitle` takes the form of the entry it is handed.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1143
+  - @brains/document@0.2.0-alpha.1143
+  - @brains/operator-view-react@0.2.0-alpha.1143
+  - @brains/app-ui-react@0.2.0-alpha.1143
+  - @brains/brand-rizom@0.2.0-alpha.1143
+  - @brains/console-theme@0.2.0-alpha.1143
+  - @brains/contracts@0.2.0-alpha.1143
+  - @brains/installable@0.2.0-alpha.1143
+  - @brains/utils@0.2.0-alpha.1143
+
+## 0.2.0-alpha.1142
+
+### Patch Changes
+
+- Updated dependencies [[`1ae8c96`](https://github.com/rizom-ai/brains/commit/1ae8c962fcdfe7eecd76daf680d12cd0471e4f7b)]:
+  - @brains/contracts@0.2.0-alpha.1142
+  - @brains/sdk@0.2.0-alpha.1142
+  - @brains/document@0.2.0-alpha.1142
+  - @brains/operator-view-react@0.2.0-alpha.1142
+  - @brains/app-ui-react@0.2.0-alpha.1142
+  - @brains/brand-rizom@0.2.0-alpha.1142
+  - @brains/console-theme@0.2.0-alpha.1142
+  - @brains/installable@0.2.0-alpha.1142
+  - @brains/utils@0.2.0-alpha.1142
+
+## 0.2.0-alpha.1141
+
+### Patch Changes
+
+- [#1804](https://github.com/rizom-ai/brains/pull/1804) [`6b1cc70`](https://github.com/rizom-ai/brains/commit/6b1cc700006e64ddc0b16456d98daaed363725b4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A Studio Inbox notification no longer waits behind a source that cannot be read or delivered. Before, while one Inbox source waited for its retry (up to five minutes), a new item in any other source was held until that retry ran. Now each source backs off on its own: a healthy source's new item is pushed within a second, and a failing source is read again on its own retry schedule.
+- Updated dependencies [[`c036206`](https://github.com/rizom-ai/brains/commit/c03620658bbe190cc79be72d94ac5dfda12305be)]:
+  - @brains/contracts@0.2.0-alpha.1141
+  - @brains/sdk@0.2.0-alpha.1141
+  - @brains/document@0.2.0-alpha.1141
+  - @brains/operator-view-react@0.2.0-alpha.1141
+  - @brains/app-ui-react@0.2.0-alpha.1141
+  - @brains/brand-rizom@0.2.0-alpha.1141
+  - @brains/console-theme@0.2.0-alpha.1141
+  - @brains/installable@0.2.0-alpha.1141
+  - @brains/utils@0.2.0-alpha.1141
+
+## 0.2.0-alpha.1140
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1140
+  - @brains/document@0.2.0-alpha.1140
+  - @brains/operator-view-react@0.2.0-alpha.1140
+  - @brains/app-ui-react@0.2.0-alpha.1140
+  - @brains/brand-rizom@0.2.0-alpha.1140
+  - @brains/console-theme@0.2.0-alpha.1140
+  - @brains/contracts@0.2.0-alpha.1140
+  - @brains/installable@0.2.0-alpha.1140
+  - @brains/utils@0.2.0-alpha.1140
+
+## 0.2.0-alpha.1139
+
+### Patch Changes
+
+- [#1781](https://github.com/rizom-ai/brains/pull/1781) [`e34ddcd`](https://github.com/rizom-ai/brains/commit/e34ddcd5c0aab89fee3e407c98928c67ef64ec54) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio's Matrix page moved from Brain to the person's Account: your Matrix account, recovery key, devices waiting for approval and linked Matrix accounts are yours, so they now sit beside your profile and passkeys. A plugin workspace can now name the section `"account"`. Such a workspace is one section of the Account page, with its own `?section=` link, and is listed under no navigation area. Its old address opens the Account section, and the link a linked Matrix account opens returns there. Connected accounts still lists your Matrix ids and points to the Matrix section for linking them.
+- Updated dependencies [[`74531c2`](https://github.com/rizom-ai/brains/commit/74531c2e8065435f03fc8485cc1593c53a71ee8e), [`6bdcc2d`](https://github.com/rizom-ai/brains/commit/6bdcc2dc6ac248182b6610d8e1aae7e7fef21427)]:
+  - @brains/contracts@0.2.0-alpha.1139
+  - @brains/utils@0.2.0-alpha.1139
+  - @brains/sdk@0.2.0-alpha.1139
+  - @brains/document@0.2.0-alpha.1139
+  - @brains/operator-view-react@0.2.0-alpha.1139
+  - @brains/app-ui-react@0.2.0-alpha.1139
+  - @brains/console-theme@0.2.0-alpha.1139
+  - @brains/brand-rizom@0.2.0-alpha.1139
+  - @brains/installable@0.2.0-alpha.1139
+
+## 0.2.0-alpha.1138
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1138
+  - @brains/app-ui-react@0.2.0-alpha.1138
+  - @brains/brand-rizom@0.2.0-alpha.1138
+  - @brains/console-theme@0.2.0-alpha.1138
+  - @brains/contracts@0.2.0-alpha.1138
+  - @brains/document@0.2.0-alpha.1138
+  - @brains/installable@0.2.0-alpha.1138
+  - @brains/operator-view-react@0.2.0-alpha.1138
+  - @brains/utils@0.2.0-alpha.1138
+
+## 0.2.0-alpha.1137
+
+### Patch Changes
+
+- [#1769](https://github.com/rizom-ai/brains/pull/1769) [`51276da`](https://github.com/rizom-ai/brains/commit/51276da9d951df529c0589121dd7c35c881245b8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Deleting an entry or an image in Studio no longer removes a newer version you have not seen. If an agent, a sync or another person changed it after you opened it, Studio refuses the delete and says the entry changed, as it does for a save. Review the latest version, then delete again if you still want to. Clearing a language version that changed since you opened it is refused the same way.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1137
+  - @brains/app-ui-react@0.2.0-alpha.1137
+  - @brains/brand-rizom@0.2.0-alpha.1137
+  - @brains/console-theme@0.2.0-alpha.1137
+  - @brains/contracts@0.2.0-alpha.1137
+  - @brains/document@0.2.0-alpha.1137
+  - @brains/installable@0.2.0-alpha.1137
+  - @brains/operator-view-react@0.2.0-alpha.1137
+  - @brains/utils@0.2.0-alpha.1137
+
+## 0.2.0-alpha.1136
+
+### Patch Changes
+
+- Updated dependencies [[`1c1efd4`](https://github.com/rizom-ai/brains/commit/1c1efd4f76e2bfc6f198cee0447dddd9df067ea6)]:
+  - @brains/contracts@0.2.0-alpha.1136
+  - @brains/sdk@0.2.0-alpha.1136
+  - @brains/document@0.2.0-alpha.1136
+  - @brains/operator-view-react@0.2.0-alpha.1136
+  - @brains/app-ui-react@0.2.0-alpha.1136
+  - @brains/brand-rizom@0.2.0-alpha.1136
+  - @brains/console-theme@0.2.0-alpha.1136
+  - @brains/installable@0.2.0-alpha.1136
+  - @brains/utils@0.2.0-alpha.1136
+
+## 0.2.0-alpha.1135
+
+### Patch Changes
+
+- [#1778](https://github.com/rizom-ai/brains/pull/1778) [`354aefd`](https://github.com/rizom-ai/brains/commit/354aefdd72cb9d89e828a57803dbcb3344bbb357) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A person can sign in to a brain through another brain they have an account on, with no passkey there. On the Account page they link their brain by its domain: that brain asks "Sign in to <host> as <name>?", and the link records their account there. Afterwards, the login page's "Sign in with your brain" signs them in, and Studio and Claude continue from that sign-in. The brain they sign in through remembers each approval and lists it on their Account page, where they can remove it. A sign-in starts only toward a brain someone here has linked, every request goes to a public address only, and the ID token's issuer, audience, nonce, signature and expiry are verified.
+- Updated dependencies [[`354aefd`](https://github.com/rizom-ai/brains/commit/354aefdd72cb9d89e828a57803dbcb3344bbb357)]:
+  - @brains/contracts@0.2.0-alpha.1135
+  - @brains/sdk@0.2.0-alpha.1135
+  - @brains/document@0.2.0-alpha.1135
+  - @brains/operator-view-react@0.2.0-alpha.1135
+  - @brains/app-ui-react@0.2.0-alpha.1135
+  - @brains/brand-rizom@0.2.0-alpha.1135
+  - @brains/console-theme@0.2.0-alpha.1135
+  - @brains/installable@0.2.0-alpha.1135
+  - @brains/utils@0.2.0-alpha.1135
+
+## 0.2.0-alpha.1134
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1134
+  - @brains/app-ui-react@0.2.0-alpha.1134
+  - @brains/brand-rizom@0.2.0-alpha.1134
+  - @brains/console-theme@0.2.0-alpha.1134
+  - @brains/contracts@0.2.0-alpha.1134
+  - @brains/document@0.2.0-alpha.1134
+  - @brains/installable@0.2.0-alpha.1134
+  - @brains/operator-view-react@0.2.0-alpha.1134
+  - @brains/utils@0.2.0-alpha.1134
+
+## 0.2.0-alpha.1133
+
+### Patch Changes
+
+- [#1792](https://github.com/rizom-ai/brains/pull/1792) [`4e39f9d`](https://github.com/rizom-ai/brains/commit/4e39f9dadfc2c34692109613f9954759ac7353d8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Select a passage in the Studio Chat canvas and ask for a rewrite. Review each change and apply only the ones you accept to the working draft. Saving the library entry remains a separate step.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1133
+  - @brains/document@0.2.0-alpha.1133
+  - @brains/operator-view-react@0.2.0-alpha.1133
+  - @brains/app-ui-react@0.2.0-alpha.1133
+  - @brains/brand-rizom@0.2.0-alpha.1133
+  - @brains/console-theme@0.2.0-alpha.1133
+  - @brains/contracts@0.2.0-alpha.1133
+  - @brains/installable@0.2.0-alpha.1133
+  - @brains/utils@0.2.0-alpha.1133
+
+## 0.2.0-alpha.1132
+
+### Patch Changes
+
+- [#1786](https://github.com/rizom-ai/brains/pull/1786) [`1c08192`](https://github.com/rizom-ai/brains/commit/1c08192d9e5f5352ed79292cda8455b145042a3a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A saved agent's about and skills now come only from that brain's verified card. Studio edits an agent's body as three fields instead of markdown text: it shows about and skills read-only, keeps their stored values on save whatever the request carries, and leaves your notes yours to edit.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1132
+  - @brains/document@0.2.0-alpha.1132
+  - @brains/operator-view-react@0.2.0-alpha.1132
+  - @brains/app-ui-react@0.2.0-alpha.1132
+  - @brains/brand-rizom@0.2.0-alpha.1132
+  - @brains/console-theme@0.2.0-alpha.1132
+  - @brains/contracts@0.2.0-alpha.1132
+  - @brains/installable@0.2.0-alpha.1132
+  - @brains/utils@0.2.0-alpha.1132
+
+## 0.2.0-alpha.1131
+
+### Patch Changes
+
+- [#1767](https://github.com/rizom-ai/brains/pull/1767) [`9362e48`](https://github.com/rizom-ai/brains/commit/9362e48da46239fd88c9c5ca9a391205f70cb434) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A saved agent's name, kind, organization, brain name and endpoint now come only from that brain's verified card. Studio shows them read-only and `system_update` refuses to set them; the name you show the agent under, its status and your notes stay yours to edit. A Studio save also keeps the stored value of every read-only field, whatever the request carries.
+
+- [#1772](https://github.com/rizom-ai/brains/pull/1772) [`7935bb5`](https://github.com/rizom-ai/brains/commit/7935bb50888ac201c1da9b8c88d88290670865f7) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Open the public Dashboard on a mobile-first overview with direct paths to Knowledge, Network and Skills. Ask stays within reach when available, and Knowledge shows where public records share a word. Studio’s existing featured choices carry over to the overview.
+
+- [#1782](https://github.com/rizom-ai/brains/pull/1782) [`4390df3`](https://github.com/rizom-ai/brains/commit/4390df39df87dd07ee33bfa26535d443b5ea4d49) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Reopen a private document draft alongside its Studio Chat conversation after a reload or on another device. Review conflicting drafts before choosing one. The library entry changes only when you save it.
+- Updated dependencies [[`8577cc7`](https://github.com/rizom-ai/brains/commit/8577cc7dccc17516011e4a1dfd5b5c2db7216f54), [`fc15364`](https://github.com/rizom-ai/brains/commit/fc15364400d7064c7dee6750833197b5d54dbfbe), [`4390df3`](https://github.com/rizom-ai/brains/commit/4390df39df87dd07ee33bfa26535d443b5ea4d49)]:
+  - @brains/utils@0.2.0-alpha.1131
+  - @brains/contracts@0.2.0-alpha.1131
+  - @brains/sdk@0.2.0-alpha.1131
+  - @brains/document@0.2.0-alpha.1131
+  - @brains/operator-view-react@0.2.0-alpha.1131
+  - @brains/app-ui-react@0.2.0-alpha.1131
+  - @brains/console-theme@0.2.0-alpha.1131
+  - @brains/brand-rizom@0.2.0-alpha.1131
+  - @brains/installable@0.2.0-alpha.1131
+
+## 0.2.0-alpha.1130
+
+### Patch Changes
+
+- [#1749](https://github.com/rizom-ai/brains/pull/1749) [`b3e1258`](https://github.com/rizom-ai/brains/commit/b3e1258e7909f202fe856d213cf92e0877331290) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A link to another brain's entry now opens only a web page (`http:` or `https:`). When that brain names any other kind of address, such as a `javascript:` or `data:` one, Studio, the site and the editor plugins refuse it and treat the brain as not answering. Before, Studio opened such an address in a tab that ran with your Studio session.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1130
+  - @brains/app-ui-react@0.2.0-alpha.1130
+  - @brains/brand-rizom@0.2.0-alpha.1130
+  - @brains/console-theme@0.2.0-alpha.1130
+  - @brains/contracts@0.2.0-alpha.1130
+  - @brains/document@0.2.0-alpha.1130
+  - @brains/installable@0.2.0-alpha.1130
+  - @brains/operator-view-react@0.2.0-alpha.1130
+  - @brains/utils@0.2.0-alpha.1130
+
+## 0.2.0-alpha.1129
+
+### Patch Changes
+
+- [#1751](https://github.com/rizom-ai/brains/pull/1751) [`8fa17ec`](https://github.com/rizom-ai/brains/commit/8fa17ec9e1ac7a1069534746719f9eccc976285d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Choose **Save only** to keep a side note separate, or **Save for** the named guide to check the saved record against its requirements. If the record falls short, it stays saved and the guide stays open. Authors can opt in by adding outcome bullets after a write condition. A write condition on its own still advances without an AI check.
+
+- [#1768](https://github.com/rizom-ai/brains/pull/1768) [`7b7d651`](https://github.com/rizom-ai/brains/commit/7b7d6516c49002ebde9b91ccebe0e86198584ac6) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Keep an entry open while chatting, compare edits with the original, and review tracked jobs and approvals across conversations. Studio can suggest unfinished conversations, prepare a memory request from a quote and turn recent requests into a restricted draft playbook. You can also dictate a draft in supported browsers, drop files, paste images and play MP4 results.
+- Updated dependencies [[`8fa17ec`](https://github.com/rizom-ai/brains/commit/8fa17ec9e1ac7a1069534746719f9eccc976285d)]:
+  - @brains/contracts@0.2.0-alpha.1129
+  - @brains/sdk@0.2.0-alpha.1129
+  - @brains/document@0.2.0-alpha.1129
+  - @brains/operator-view-react@0.2.0-alpha.1129
+  - @brains/app-ui-react@0.2.0-alpha.1129
+  - @brains/brand-rizom@0.2.0-alpha.1129
+  - @brains/console-theme@0.2.0-alpha.1129
+  - @brains/installable@0.2.0-alpha.1129
+  - @brains/utils@0.2.0-alpha.1129
+
+## 0.2.0-alpha.1128
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1128
+  - @brains/app-ui-react@0.2.0-alpha.1128
+  - @brains/brand-rizom@0.2.0-alpha.1128
+  - @brains/console-theme@0.2.0-alpha.1128
+  - @brains/contracts@0.2.0-alpha.1128
+  - @brains/document@0.2.0-alpha.1128
+  - @brains/installable@0.2.0-alpha.1128
+  - @brains/operator-view-react@0.2.0-alpha.1128
+  - @brains/utils@0.2.0-alpha.1128
+
+## 0.2.0-alpha.1127
+
+### Patch Changes
+
+- Updated dependencies [[`62e82c3`](https://github.com/rizom-ai/brains/commit/62e82c3e9f373e29f7fa914806a7c6b47712d8c7)]:
+  - @brains/sdk@0.2.0-alpha.1127
+  - @brains/document@0.2.0-alpha.1127
+  - @brains/operator-view-react@0.2.0-alpha.1127
+  - @brains/app-ui-react@0.2.0-alpha.1127
+  - @brains/brand-rizom@0.2.0-alpha.1127
+  - @brains/console-theme@0.2.0-alpha.1127
+  - @brains/contracts@0.2.0-alpha.1127
+  - @brains/installable@0.2.0-alpha.1127
+  - @brains/utils@0.2.0-alpha.1127
+
+## 0.2.0-alpha.1126
+
+### Patch Changes
+
+- [#1758](https://github.com/rizom-ai/brains/pull/1758) [`1efdb89`](https://github.com/rizom-ai/brains/commit/1efdb894973da76825f1fc0af3404fef9701b201) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The public Dashboard now follows the site’s colors and typography across Canopy, Threads and both maps. Brains without a site theme keep the Rizom design. Studio keeps its own styling and removes the separate accent picker without changing saved introductions, images or featured records.
+- Updated dependencies [[`1efdb89`](https://github.com/rizom-ai/brains/commit/1efdb894973da76825f1fc0af3404fef9701b201)]:
+  - @brains/operator-view-react@0.2.0-alpha.1126
+  - @brains/contracts@0.2.0-alpha.1126
+  - @brains/brand-rizom@0.2.0-alpha.1126
+  - @brains/sdk@0.2.0-alpha.1126
+  - @brains/document@0.2.0-alpha.1126
+  - @brains/app-ui-react@0.2.0-alpha.1126
+  - @brains/console-theme@0.2.0-alpha.1126
+  - @brains/installable@0.2.0-alpha.1126
+  - @brains/utils@0.2.0-alpha.1126
+
+## 0.2.0-alpha.1125
+
+### Patch Changes
+
+- [#1745](https://github.com/rizom-ai/brains/pull/1745) [`94ee058`](https://github.com/rizom-ai/brains/commit/94ee058231e92005ebaf20d9603afc57936f9e68) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Open Your account to see your name, role and Brain alongside the settings available to you. Phones show a settings list with a way back from each screen. Larger screens keep it alongside the forms. Check notification status and theme at a glance, and find installation, Drive and AI tools under Apps & devices.
+
+- [#1744](https://github.com/rizom-ai/brains/pull/1744) [`6188cd5`](https://github.com/rizom-ai/brains/commit/6188cd52294372ad4808deffd07f5edb6a945f77) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio’s Site preview now loads protected styles, fonts and images. The embedded preview is script-free. Use Open preview to interact with the site.
+- Updated dependencies [[`6188cd5`](https://github.com/rizom-ai/brains/commit/6188cd52294372ad4808deffd07f5edb6a945f77)]:
+  - @brains/operator-view-react@0.2.0-alpha.1125
+  - @brains/sdk@0.2.0-alpha.1125
+  - @brains/app-ui-react@0.2.0-alpha.1125
+  - @brains/brand-rizom@0.2.0-alpha.1125
+  - @brains/console-theme@0.2.0-alpha.1125
+  - @brains/contracts@0.2.0-alpha.1125
+  - @brains/document@0.2.0-alpha.1125
+  - @brains/installable@0.2.0-alpha.1125
+  - @brains/utils@0.2.0-alpha.1125
+
+## 0.2.0-alpha.1124
+
+### Patch Changes
+
+- [#1742](https://github.com/rizom-ai/brains/pull/1742) [`bd301a3`](https://github.com/rizom-ai/brains/commit/bd301a3972aceadedcbd3199222e8019c200555b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Review proposed chat actions together or individually, inspect recorded tool outcomes, and preview cited entries and documents. Search and bookmark messages, check the conversation recap, edit entries beside a reply, or reconnect to background jobs. Copy, edit, resend, or branch from a message. Studio now syncs bookmarks, pins, reading position, and draft text across devices for the signed-in account. Uploads stay on the originating device.
+- Updated dependencies [[`bd301a3`](https://github.com/rizom-ai/brains/commit/bd301a3972aceadedcbd3199222e8019c200555b)]:
+  - @brains/contracts@0.2.0-alpha.1124
+  - @brains/sdk@0.2.0-alpha.1124
+  - @brains/document@0.2.0-alpha.1124
+  - @brains/operator-view-react@0.2.0-alpha.1124
+  - @brains/app-ui-react@0.2.0-alpha.1124
+  - @brains/brand-rizom@0.2.0-alpha.1124
+  - @brains/console-theme@0.2.0-alpha.1124
+  - @brains/installable@0.2.0-alpha.1124
+  - @brains/utils@0.2.0-alpha.1124
+
+## 0.2.0-alpha.1123
+
+### Patch Changes
+
+- [#1740](https://github.com/rizom-ai/brains/pull/1740) [`040b21f`](https://github.com/rizom-ai/brains/commit/040b21f4a609c1513a5e55ceb37b23b522d54549) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The public Dashboard now introduces a Brain through its own words, public topics, skills, connections and published work. Visitors can follow shared words in Threads, explore the Knowledge terrain and Network branches, and open Ask without starting a guest session just to browse. Admins can choose featured records in Studio → Brain → Appearance. Only approved Brains count as connections.
+- Updated dependencies [[`040b21f`](https://github.com/rizom-ai/brains/commit/040b21f4a609c1513a5e55ceb37b23b522d54549)]:
+  - @brains/contracts@0.2.0-alpha.1123
+  - @brains/sdk@0.2.0-alpha.1123
+  - @brains/document@0.2.0-alpha.1123
+  - @brains/operator-view-react@0.2.0-alpha.1123
+  - @brains/app-ui-react@0.2.0-alpha.1123
+  - @brains/brand-rizom@0.2.0-alpha.1123
+  - @brains/console-theme@0.2.0-alpha.1123
+  - @brains/installable@0.2.0-alpha.1123
+  - @brains/utils@0.2.0-alpha.1123
+
+## 0.2.0-alpha.1122
+
+### Patch Changes
+
+- [#1738](https://github.com/rizom-ai/brains/pull/1738) [`143a1f9`](https://github.com/rizom-ai/brains/commit/143a1f9712905c54aa6e147626777ff6cbc6033b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Write playbooks as short Markdown guides, track confirmed saves, and let people skip optional steps or leave a guide. New onboarding guides start with a real idea and make personalization optional. Existing saved guides are not overwritten.
+
+  Studio shows progress above the composer and presents sources as footnotes. Discord, Slack and Matrix report step changes. Confirmation replies offer the next task without asking for the saved content again.
+
+- Updated dependencies [[`143a1f9`](https://github.com/rizom-ai/brains/commit/143a1f9712905c54aa6e147626777ff6cbc6033b)]:
+  - @brains/contracts@0.2.0-alpha.1122
+  - @brains/sdk@0.2.0-alpha.1122
+  - @brains/document@0.2.0-alpha.1122
+  - @brains/operator-view-react@0.2.0-alpha.1122
+  - @brains/app-ui-react@0.2.0-alpha.1122
+  - @brains/brand-rizom@0.2.0-alpha.1122
+  - @brains/console-theme@0.2.0-alpha.1122
+  - @brains/installable@0.2.0-alpha.1122
+  - @brains/utils@0.2.0-alpha.1122
+
+## 0.2.0-alpha.1121
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1121
+  - @brains/app-ui-react@0.2.0-alpha.1121
+  - @brains/brand-rizom@0.2.0-alpha.1121
+  - @brains/console-theme@0.2.0-alpha.1121
+  - @brains/contracts@0.2.0-alpha.1121
+  - @brains/document@0.2.0-alpha.1121
+  - @brains/installable@0.2.0-alpha.1121
+  - @brains/operator-view-react@0.2.0-alpha.1121
+  - @brains/utils@0.2.0-alpha.1121
+
+## 0.2.0-alpha.1120
+
+### Patch Changes
+
+- [#1591](https://github.com/rizom-ai/brains/pull/1591) [`e64652c`](https://github.com/rizom-ai/brains/commit/e64652c543620aabba56c6672b5f1f6bfa37e5f4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - HTTP MCP now requires authentication unless you explicitly bind the brain to loopback for direct local access. Passkey login and setup pages restrict which scripts can run, expired challenges are cleaned up, and signing out requires a same-origin POST instead of following a link.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1120
+  - @brains/operator-view-react@0.2.0-alpha.1120
+  - @brains/app-ui-react@0.2.0-alpha.1120
+  - @brains/brand-rizom@0.2.0-alpha.1120
+  - @brains/console-theme@0.2.0-alpha.1120
+  - @brains/contracts@0.2.0-alpha.1120
+  - @brains/document@0.2.0-alpha.1120
+  - @brains/installable@0.2.0-alpha.1120
+  - @brains/utils@0.2.0-alpha.1120
+
+## 0.2.0-alpha.1119
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1119
+  - @brains/app-ui-react@0.2.0-alpha.1119
+  - @brains/brand-rizom@0.2.0-alpha.1119
+  - @brains/console-theme@0.2.0-alpha.1119
+  - @brains/contracts@0.2.0-alpha.1119
+  - @brains/document@0.2.0-alpha.1119
+  - @brains/installable@0.2.0-alpha.1119
+  - @brains/operator-view-react@0.2.0-alpha.1119
+  - @brains/utils@0.2.0-alpha.1119
+
+## 0.2.0-alpha.1118
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1118
+  - @brains/app-ui-react@0.2.0-alpha.1118
+  - @brains/brand-rizom@0.2.0-alpha.1118
+  - @brains/console-theme@0.2.0-alpha.1118
+  - @brains/contracts@0.2.0-alpha.1118
+  - @brains/document@0.2.0-alpha.1118
+  - @brains/installable@0.2.0-alpha.1118
+  - @brains/operator-view-react@0.2.0-alpha.1118
+  - @brains/utils@0.2.0-alpha.1118
+
+## 0.2.0-alpha.1117
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1117
+  - @brains/app-ui-react@0.2.0-alpha.1117
+  - @brains/brand-rizom@0.2.0-alpha.1117
+  - @brains/console-theme@0.2.0-alpha.1117
+  - @brains/contracts@0.2.0-alpha.1117
+  - @brains/document@0.2.0-alpha.1117
+  - @brains/installable@0.2.0-alpha.1117
+  - @brains/operator-view-react@0.2.0-alpha.1117
+  - @brains/utils@0.2.0-alpha.1117
+
+## 0.2.0-alpha.1116
+
+### Patch Changes
+
+- Updated dependencies [[`74c4996`](https://github.com/rizom-ai/brains/commit/74c49968932f9957858d3a8c3e9c32e7704ae0ec)]:
+  - @brains/contracts@0.2.0-alpha.1116
+  - @brains/sdk@0.2.0-alpha.1116
+  - @brains/document@0.2.0-alpha.1116
+  - @brains/operator-view-react@0.2.0-alpha.1116
+  - @brains/app-ui-react@0.2.0-alpha.1116
+  - @brains/brand-rizom@0.2.0-alpha.1116
+  - @brains/console-theme@0.2.0-alpha.1116
+  - @brains/installable@0.2.0-alpha.1116
+  - @brains/utils@0.2.0-alpha.1116
+
+## 0.2.0-alpha.1115
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1115
+  - @brains/operator-view-react@0.2.0-alpha.1115
+  - @brains/app-ui-react@0.2.0-alpha.1115
+  - @brains/brand-rizom@0.2.0-alpha.1115
+  - @brains/console-theme@0.2.0-alpha.1115
+  - @brains/contracts@0.2.0-alpha.1115
+  - @brains/document@0.2.0-alpha.1115
+  - @brains/installable@0.2.0-alpha.1115
+  - @brains/utils@0.2.0-alpha.1115
+
+## 0.2.0-alpha.1114
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1114
+  - @brains/operator-view-react@0.2.0-alpha.1114
+  - @brains/app-ui-react@0.2.0-alpha.1114
+  - @brains/brand-rizom@0.2.0-alpha.1114
+  - @brains/console-theme@0.2.0-alpha.1114
+  - @brains/contracts@0.2.0-alpha.1114
+  - @brains/document@0.2.0-alpha.1114
+  - @brains/installable@0.2.0-alpha.1114
+  - @brains/utils@0.2.0-alpha.1114
+
+## 0.2.0-alpha.1113
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1113
+  - @brains/app-ui-react@0.2.0-alpha.1113
+  - @brains/brand-rizom@0.2.0-alpha.1113
+  - @brains/console-theme@0.2.0-alpha.1113
+  - @brains/contracts@0.2.0-alpha.1113
+  - @brains/document@0.2.0-alpha.1113
+  - @brains/installable@0.2.0-alpha.1113
+  - @brains/operator-view-react@0.2.0-alpha.1113
+  - @brains/utils@0.2.0-alpha.1113
+
+## 0.2.0-alpha.1112
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1112
+  - @brains/operator-view-react@0.2.0-alpha.1112
+  - @brains/app-ui-react@0.2.0-alpha.1112
+  - @brains/brand-rizom@0.2.0-alpha.1112
+  - @brains/console-theme@0.2.0-alpha.1112
+  - @brains/contracts@0.2.0-alpha.1112
+  - @brains/document@0.2.0-alpha.1112
+  - @brains/installable@0.2.0-alpha.1112
+  - @brains/utils@0.2.0-alpha.1112
+
+## 0.2.0-alpha.1111
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1111
+  - @brains/document@0.2.0-alpha.1111
+  - @brains/operator-view-react@0.2.0-alpha.1111
+  - @brains/app-ui-react@0.2.0-alpha.1111
+  - @brains/brand-rizom@0.2.0-alpha.1111
+  - @brains/console-theme@0.2.0-alpha.1111
+  - @brains/contracts@0.2.0-alpha.1111
+  - @brains/installable@0.2.0-alpha.1111
+  - @brains/utils@0.2.0-alpha.1111
+
+## 0.2.0-alpha.1110
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1110
+  - @brains/document@0.2.0-alpha.1110
+  - @brains/operator-view-react@0.2.0-alpha.1110
+  - @brains/app-ui-react@0.2.0-alpha.1110
+  - @brains/brand-rizom@0.2.0-alpha.1110
+  - @brains/console-theme@0.2.0-alpha.1110
+  - @brains/contracts@0.2.0-alpha.1110
+  - @brains/installable@0.2.0-alpha.1110
+  - @brains/utils@0.2.0-alpha.1110
+
+## 0.2.0-alpha.1109
+
+### Patch Changes
+
+- Updated dependencies [[`6982937`](https://github.com/rizom-ai/brains/commit/69829371a0474cd402d24dcfa1eba6a6797a25e4)]:
+  - @brains/utils@0.2.0-alpha.1109
+  - @brains/sdk@0.2.0-alpha.1109
+  - @brains/document@0.2.0-alpha.1109
+  - @brains/contracts@0.2.0-alpha.1109
+  - @brains/operator-view-react@0.2.0-alpha.1109
+  - @brains/app-ui-react@0.2.0-alpha.1109
+  - @brains/console-theme@0.2.0-alpha.1109
+  - @brains/brand-rizom@0.2.0-alpha.1109
+  - @brains/installable@0.2.0-alpha.1109
+
+## 0.2.0-alpha.1108
+
+### Patch Changes
+
+- [#1693](https://github.com/rizom-ai/brains/pull/1693) [`111f47a`](https://github.com/rizom-ai/brains/commit/111f47add9650235d7aad8bf18a8e90ea0899f89) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Group Inbox reminders per browser for ten minutes and avoid repeating reminders for recent items that are still open. Chat approvals remain immediate. On supported devices, a dot on the installed Studio icon signals a new reminder until you return to Studio.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1108
+  - @brains/app-ui-react@0.2.0-alpha.1108
+  - @brains/brand-rizom@0.2.0-alpha.1108
+  - @brains/console-theme@0.2.0-alpha.1108
+  - @brains/contracts@0.2.0-alpha.1108
+  - @brains/document@0.2.0-alpha.1108
+  - @brains/installable@0.2.0-alpha.1108
+  - @brains/operator-view-react@0.2.0-alpha.1108
+  - @brains/utils@0.2.0-alpha.1108
+
+## 0.2.0-alpha.1107
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1107
+  - @brains/app-ui-react@0.2.0-alpha.1107
+  - @brains/brand-rizom@0.2.0-alpha.1107
+  - @brains/console-theme@0.2.0-alpha.1107
+  - @brains/contracts@0.2.0-alpha.1107
+  - @brains/document@0.2.0-alpha.1107
+  - @brains/installable@0.2.0-alpha.1107
+  - @brains/operator-view-react@0.2.0-alpha.1107
+  - @brains/utils@0.2.0-alpha.1107
+
+## 0.2.0-alpha.1106
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1106
+  - @brains/app-ui-react@0.2.0-alpha.1106
+  - @brains/brand-rizom@0.2.0-alpha.1106
+  - @brains/console-theme@0.2.0-alpha.1106
+  - @brains/contracts@0.2.0-alpha.1106
+  - @brains/document@0.2.0-alpha.1106
+  - @brains/installable@0.2.0-alpha.1106
+  - @brains/operator-view-react@0.2.0-alpha.1106
+  - @brains/utils@0.2.0-alpha.1106
+
+## 0.2.0-alpha.1105
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1105
+  - @brains/app-ui-react@0.2.0-alpha.1105
+  - @brains/brand-rizom@0.2.0-alpha.1105
+  - @brains/console-theme@0.2.0-alpha.1105
+  - @brains/contracts@0.2.0-alpha.1105
+  - @brains/document@0.2.0-alpha.1105
+  - @brains/installable@0.2.0-alpha.1105
+  - @brains/operator-view-react@0.2.0-alpha.1105
+  - @brains/utils@0.2.0-alpha.1105
+
+## 0.2.0-alpha.1104
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1104
+  - @brains/app-ui-react@0.2.0-alpha.1104
+  - @brains/brand-rizom@0.2.0-alpha.1104
+  - @brains/console-theme@0.2.0-alpha.1104
+  - @brains/contracts@0.2.0-alpha.1104
+  - @brains/document@0.2.0-alpha.1104
+  - @brains/installable@0.2.0-alpha.1104
+  - @brains/operator-view-react@0.2.0-alpha.1104
+  - @brains/utils@0.2.0-alpha.1104
+
+## 0.2.0-alpha.1103
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1103
+  - @brains/document@0.2.0-alpha.1103
+  - @brains/operator-view-react@0.2.0-alpha.1103
+  - @brains/app-ui-react@0.2.0-alpha.1103
+  - @brains/brand-rizom@0.2.0-alpha.1103
+  - @brains/console-theme@0.2.0-alpha.1103
+  - @brains/contracts@0.2.0-alpha.1103
+  - @brains/installable@0.2.0-alpha.1103
+  - @brains/utils@0.2.0-alpha.1103
+
+## 0.2.0-alpha.1102
+
+### Patch Changes
+
+- [#1670](https://github.com/rizom-ai/brains/pull/1670) [`4177c2b`](https://github.com/rizom-ai/brains/commit/4177c2b94498881e362361963f42a55033a76dbd) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A Board card and a post drafted from the same note now start from the same writing. Both cut the note's header where the brain reads it, drop Studio's Inbox source link and an opening heading that repeats the title, and refuse a note whose opening header is unfinished or unreadable. Before, a card kept the Inbox link and an empty header, and a post refused a note that opens with prose or a list between two rules.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1102
+  - @brains/app-ui-react@0.2.0-alpha.1102
+  - @brains/brand-rizom@0.2.0-alpha.1102
+  - @brains/console-theme@0.2.0-alpha.1102
+  - @brains/contracts@0.2.0-alpha.1102
+  - @brains/document@0.2.0-alpha.1102
+  - @brains/installable@0.2.0-alpha.1102
+  - @brains/operator-view-react@0.2.0-alpha.1102
+  - @brains/utils@0.2.0-alpha.1102
+
+## 0.2.0-alpha.1101
+
+### Patch Changes
+
+- [#1633](https://github.com/rizom-ai/brains/pull/1633) [`a78f4bb`](https://github.com/rizom-ai/brains/commit/a78f4bb964ac6f9ce27b3fb5ccf6c90131eb4faf) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio private chat keeps the conversation, your question and the selected items when an answer fails or a background refresh drops. It shows the error and lets you ask again. It still closes the chat when your access or the conversation changed, and a failed refresh no longer cancels an answer that is on its way.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1101
+  - @brains/app-ui-react@0.2.0-alpha.1101
+  - @brains/brand-rizom@0.2.0-alpha.1101
+  - @brains/console-theme@0.2.0-alpha.1101
+  - @brains/contracts@0.2.0-alpha.1101
+  - @brains/document@0.2.0-alpha.1101
+  - @brains/installable@0.2.0-alpha.1101
+  - @brains/operator-view-react@0.2.0-alpha.1101
+  - @brains/utils@0.2.0-alpha.1101
+
+## 0.2.0-alpha.1100
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1100
+  - @brains/app-ui-react@0.2.0-alpha.1100
+  - @brains/brand-rizom@0.2.0-alpha.1100
+  - @brains/console-theme@0.2.0-alpha.1100
+  - @brains/contracts@0.2.0-alpha.1100
+  - @brains/document@0.2.0-alpha.1100
+  - @brains/installable@0.2.0-alpha.1100
+  - @brains/operator-view-react@0.2.0-alpha.1100
+  - @brains/utils@0.2.0-alpha.1100
+
+## 0.2.0-alpha.1099
+
+### Patch Changes
+
+- [#1632](https://github.com/rizom-ai/brains/pull/1632) [`a7562b8`](https://github.com/rizom-ai/brains/commit/a7562b8f2376be13122bbbea845185cac91b3602) Thanks [@yeehaa123](https://github.com/yeehaa123)! - When a Trusted editor narrows the visibility of a record that is shared with individual readers, Studio now says that only an Admin can do this (403). It used to answer "Could not verify who will see your edits. Try again." on every retry.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1099
+  - @brains/operator-view-react@0.2.0-alpha.1099
+  - @brains/app-ui-react@0.2.0-alpha.1099
+  - @brains/brand-rizom@0.2.0-alpha.1099
+  - @brains/console-theme@0.2.0-alpha.1099
+  - @brains/contracts@0.2.0-alpha.1099
+  - @brains/document@0.2.0-alpha.1099
+  - @brains/installable@0.2.0-alpha.1099
+  - @brains/utils@0.2.0-alpha.1099
+
+## 0.2.0-alpha.1098
+
+### Patch Changes
+
+- [#1626](https://github.com/rizom-ai/brains/pull/1626) [`65e69c4`](https://github.com/rizom-ai/brains/commit/65e69c42403f14eea3704d737bbc2ecf11d5e1fb) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Keep a private chat reply that runs past 4,000 characters, cut at a word, instead of failing with "Private chat is unavailable" on every retry. An empty reply now says so and asks to rephrase.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1098
+  - @brains/app-ui-react@0.2.0-alpha.1098
+  - @brains/brand-rizom@0.2.0-alpha.1098
+  - @brains/console-theme@0.2.0-alpha.1098
+  - @brains/contracts@0.2.0-alpha.1098
+  - @brains/document@0.2.0-alpha.1098
+  - @brains/installable@0.2.0-alpha.1098
+  - @brains/operator-view-react@0.2.0-alpha.1098
+  - @brains/utils@0.2.0-alpha.1098
+
+## 0.2.0-alpha.1097
+
+### Patch Changes
+
+- [#1628](https://github.com/rizom-ai/brains/pull/1628) [`5b47dec`](https://github.com/rizom-ai/brains/commit/5b47dec4a6aaedd923d7bdfaad793af6d57b3167) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Retry a refused, timed-out or unread Studio Inbox notification on its own, about 1 s, 4 s, 16 s and so on up to 5 minutes apart, for up to eight attempts. Previously it waited for an unrelated Inbox change. An accepted notification is never sent again.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1097
+  - @brains/app-ui-react@0.2.0-alpha.1097
+  - @brains/brand-rizom@0.2.0-alpha.1097
+  - @brains/console-theme@0.2.0-alpha.1097
+  - @brains/contracts@0.2.0-alpha.1097
+  - @brains/document@0.2.0-alpha.1097
+  - @brains/installable@0.2.0-alpha.1097
+  - @brains/operator-view-react@0.2.0-alpha.1097
+  - @brains/utils@0.2.0-alpha.1097
+
+## 0.2.0-alpha.1096
+
+### Patch Changes
+
+- [#1638](https://github.com/rizom-ai/brains/pull/1638) [`d0b0767`](https://github.com/rizom-ai/brains/commit/d0b076729ae7f61e36ee3aaf03aeb2b24fcd59de) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio now directs writers to compare conflicting edits in the editor instead of reloading. It explains when to copy unsaved work and when replacing a local draft also dismisses the conflict in the Admin Inbox.
+
+- [#1638](https://github.com/rizom-ai/brains/pull/1638) [`d0b0767`](https://github.com/rizom-ai/brains/commit/d0b076729ae7f61e36ee3aaf03aeb2b24fcd59de) Thanks [@yeehaa123](https://github.com/yeehaa123)! - On a phone turned sideways, Studio Search puts the filters beside the search field and group labels beside the results. More matches fit above the keyboard without shrinking the buttons.
+
+- [#1638](https://github.com/rizom-ai/brains/pull/1638) [`d0b0767`](https://github.com/rizom-ai/brains/commit/d0b076729ae7f61e36ee3aaf03aeb2b24fcd59de) Thanks [@yeehaa123](https://github.com/yeehaa123)! - If an entry changes elsewhere, Studio asks you to reopen it before you publish, queue or retry from the editor. A new confirmation can no longer approve text you haven’t seen.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1096
+  - @brains/app-ui-react@0.2.0-alpha.1096
+  - @brains/brand-rizom@0.2.0-alpha.1096
+  - @brains/console-theme@0.2.0-alpha.1096
+  - @brains/contracts@0.2.0-alpha.1096
+  - @brains/document@0.2.0-alpha.1096
+  - @brains/installable@0.2.0-alpha.1096
+  - @brains/operator-view-react@0.2.0-alpha.1096
+  - @brains/utils@0.2.0-alpha.1096
+
+## 0.2.0-alpha.1095
+
+### Patch Changes
+
+- [#1630](https://github.com/rizom-ai/brains/pull/1630) [`444ae30`](https://github.com/rizom-ai/brains/commit/444ae30723cd0f8c9ad6cc986dbff90ddb3fc472) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio's related-entries search now refuses cross-site and non-JSON requests, like every other Studio write route. Another site can no longer make a signed-in member's browser run these searches.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1095
+  - @brains/app-ui-react@0.2.0-alpha.1095
+  - @brains/brand-rizom@0.2.0-alpha.1095
+  - @brains/console-theme@0.2.0-alpha.1095
+  - @brains/contracts@0.2.0-alpha.1095
+  - @brains/document@0.2.0-alpha.1095
+  - @brains/installable@0.2.0-alpha.1095
+  - @brains/operator-view-react@0.2.0-alpha.1095
+  - @brains/utils@0.2.0-alpha.1095
+
+## 0.2.0-alpha.1094
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1094
+  - @brains/app-ui-react@0.2.0-alpha.1094
+  - @brains/brand-rizom@0.2.0-alpha.1094
+  - @brains/console-theme@0.2.0-alpha.1094
+  - @brains/contracts@0.2.0-alpha.1094
+  - @brains/document@0.2.0-alpha.1094
+  - @brains/installable@0.2.0-alpha.1094
+  - @brains/operator-view-react@0.2.0-alpha.1094
+  - @brains/utils@0.2.0-alpha.1094
+
+## 0.2.0-alpha.1093
+
+### Patch Changes
+
+- [#1622](https://github.com/rizom-ai/brains/pull/1622) [`ab1fd96`](https://github.com/rizom-ai/brains/commit/ab1fd96c42f48a1c0e02feff73ec3ac0c72a23fb) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Keep the original proposal visible in Studio Chat without offering to approve or decline it again after a result. A later request with a reused call ID still gets its own review.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1093
+  - @brains/operator-view-react@0.2.0-alpha.1093
+  - @brains/document@0.2.0-alpha.1093
+  - @brains/app-ui-react@0.2.0-alpha.1093
+  - @brains/brand-rizom@0.2.0-alpha.1093
+  - @brains/console-theme@0.2.0-alpha.1093
+  - @brains/contracts@0.2.0-alpha.1093
+  - @brains/installable@0.2.0-alpha.1093
+  - @brains/utils@0.2.0-alpha.1093
+
+## 0.2.0-alpha.1092
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1092
+  - @brains/app-ui-react@0.2.0-alpha.1092
+  - @brains/brand-rizom@0.2.0-alpha.1092
+  - @brains/console-theme@0.2.0-alpha.1092
+  - @brains/contracts@0.2.0-alpha.1092
+  - @brains/document@0.2.0-alpha.1092
+  - @brains/installable@0.2.0-alpha.1092
+  - @brains/operator-view-react@0.2.0-alpha.1092
+  - @brains/utils@0.2.0-alpha.1092
+
+## 0.2.0-alpha.1091
+
+### Patch Changes
+
+- [#1619](https://github.com/rizom-ai/brains/pull/1619) [`2fbf281`](https://github.com/rizom-ai/brains/commit/2fbf2812e3e129a298747881047d27c142f980ee) Thanks [@yeehaa123](https://github.com/yeehaa123)! - After you apply a suggestion, Studio Ask confirms what changed in the draft. It no longer tells you to save after the editor has already saved your changes.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1091
+  - @brains/app-ui-react@0.2.0-alpha.1091
+  - @brains/brand-rizom@0.2.0-alpha.1091
+  - @brains/console-theme@0.2.0-alpha.1091
+  - @brains/contracts@0.2.0-alpha.1091
+  - @brains/document@0.2.0-alpha.1091
+  - @brains/installable@0.2.0-alpha.1091
+  - @brains/operator-view-react@0.2.0-alpha.1091
+  - @brains/utils@0.2.0-alpha.1091
+
+## 0.2.0-alpha.1090
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1090
+  - @brains/app-ui-react@0.2.0-alpha.1090
+  - @brains/brand-rizom@0.2.0-alpha.1090
+  - @brains/console-theme@0.2.0-alpha.1090
+  - @brains/contracts@0.2.0-alpha.1090
+  - @brains/document@0.2.0-alpha.1090
+  - @brains/installable@0.2.0-alpha.1090
+  - @brains/operator-view-react@0.2.0-alpha.1090
+  - @brains/utils@0.2.0-alpha.1090
+
+## 0.2.0-alpha.1089
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1089
+  - @brains/app-ui-react@0.2.0-alpha.1089
+  - @brains/brand-rizom@0.2.0-alpha.1089
+  - @brains/console-theme@0.2.0-alpha.1089
+  - @brains/contracts@0.2.0-alpha.1089
+  - @brains/document@0.2.0-alpha.1089
+  - @brains/installable@0.2.0-alpha.1089
+  - @brains/operator-view-react@0.2.0-alpha.1089
+  - @brains/utils@0.2.0-alpha.1089
+
+## 0.2.0-alpha.1088
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1088
+  - @brains/app-ui-react@0.2.0-alpha.1088
+  - @brains/brand-rizom@0.2.0-alpha.1088
+  - @brains/console-theme@0.2.0-alpha.1088
+  - @brains/contracts@0.2.0-alpha.1088
+  - @brains/document@0.2.0-alpha.1088
+  - @brains/installable@0.2.0-alpha.1088
+  - @brains/operator-view-react@0.2.0-alpha.1088
+  - @brains/utils@0.2.0-alpha.1088
+
+## 0.2.0-alpha.1087
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1087
+  - @brains/app-ui-react@0.2.0-alpha.1087
+  - @brains/brand-rizom@0.2.0-alpha.1087
+  - @brains/console-theme@0.2.0-alpha.1087
+  - @brains/contracts@0.2.0-alpha.1087
+  - @brains/document@0.2.0-alpha.1087
+  - @brains/installable@0.2.0-alpha.1087
+  - @brains/operator-view-react@0.2.0-alpha.1087
+  - @brains/utils@0.2.0-alpha.1087
+
+## 0.2.0-alpha.1086
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1086
+  - @brains/app-ui-react@0.2.0-alpha.1086
+  - @brains/brand-rizom@0.2.0-alpha.1086
+  - @brains/console-theme@0.2.0-alpha.1086
+  - @brains/contracts@0.2.0-alpha.1086
+  - @brains/document@0.2.0-alpha.1086
+  - @brains/installable@0.2.0-alpha.1086
+  - @brains/operator-view-react@0.2.0-alpha.1086
+  - @brains/utils@0.2.0-alpha.1086
+
+## 0.2.0-alpha.1085
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1085
+  - @brains/app-ui-react@0.2.0-alpha.1085
+  - @brains/brand-rizom@0.2.0-alpha.1085
+  - @brains/console-theme@0.2.0-alpha.1085
+  - @brains/contracts@0.2.0-alpha.1085
+  - @brains/document@0.2.0-alpha.1085
+  - @brains/installable@0.2.0-alpha.1085
+  - @brains/operator-view-react@0.2.0-alpha.1085
+  - @brains/utils@0.2.0-alpha.1085
+
+## 0.2.0-alpha.1084
+
+### Patch Changes
+
+- [#1607](https://github.com/rizom-ai/brains/pull/1607) [`c1c60bc`](https://github.com/rizom-ai/brains/commit/c1c60bc22b8615add5486534f3c74ec547ad28ee) Thanks [@yeehaa123](https://github.com/yeehaa123)! - On publishing-enabled Brains, create an editable post draft from a saved note. Choose its audience, keep the original intact and return to the source from Studio without adding a link to the article.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1084
+  - @brains/app-ui-react@0.2.0-alpha.1084
+  - @brains/brand-rizom@0.2.0-alpha.1084
+  - @brains/console-theme@0.2.0-alpha.1084
+  - @brains/contracts@0.2.0-alpha.1084
+  - @brains/document@0.2.0-alpha.1084
+  - @brains/installable@0.2.0-alpha.1084
+  - @brains/operator-view-react@0.2.0-alpha.1084
+  - @brains/utils@0.2.0-alpha.1084
+
+## 0.2.0-alpha.1083
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1083
+  - @brains/app-ui-react@0.2.0-alpha.1083
+  - @brains/brand-rizom@0.2.0-alpha.1083
+  - @brains/console-theme@0.2.0-alpha.1083
+  - @brains/contracts@0.2.0-alpha.1083
+  - @brains/document@0.2.0-alpha.1083
+  - @brains/installable@0.2.0-alpha.1083
+  - @brains/operator-view-react@0.2.0-alpha.1083
+  - @brains/utils@0.2.0-alpha.1083
+
+## 0.2.0-alpha.1082
+
+### Patch Changes
+
+- [#1605](https://github.com/rizom-ai/brains/pull/1605) [`1f17b89`](https://github.com/rizom-ai/brains/commit/1f17b8915c79a253386e1b5e748605dcf6c07117) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Admins can share a note, reference page, PDF or EPUB with an individual reader without changing the reader’s role or the item’s visibility. Readers can open and search those items in **Account → Shared with me**. Readers who already have Chat access can ask about selected items in a separate private conversation when encryption is configured. Revoking access also hides replies and summaries that depended on it.
+- Updated dependencies [[`1f17b89`](https://github.com/rizom-ai/brains/commit/1f17b8915c79a253386e1b5e748605dcf6c07117)]:
+  - @brains/contracts@0.2.0-alpha.1082
+  - @brains/document@0.2.0-alpha.1082
+  - @brains/sdk@0.2.0-alpha.1082
+  - @brains/operator-view-react@0.2.0-alpha.1082
+  - @brains/app-ui-react@0.2.0-alpha.1082
+  - @brains/brand-rizom@0.2.0-alpha.1082
+  - @brains/console-theme@0.2.0-alpha.1082
+  - @brains/installable@0.2.0-alpha.1082
+  - @brains/utils@0.2.0-alpha.1082
+
+## 0.2.0-alpha.1081
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1081
+  - @brains/operator-view-react@0.2.0-alpha.1081
+  - @brains/app-ui-react@0.2.0-alpha.1081
+  - @brains/brand-rizom@0.2.0-alpha.1081
+  - @brains/console-theme@0.2.0-alpha.1081
+  - @brains/contracts@0.2.0-alpha.1081
+  - @brains/document@0.2.0-alpha.1081
+  - @brains/installable@0.2.0-alpha.1081
+  - @brains/utils@0.2.0-alpha.1081
+
+## 0.2.0-alpha.1080
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1080
+  - @brains/app-ui-react@0.2.0-alpha.1080
+  - @brains/brand-rizom@0.2.0-alpha.1080
+  - @brains/console-theme@0.2.0-alpha.1080
+  - @brains/contracts@0.2.0-alpha.1080
+  - @brains/document@0.2.0-alpha.1080
+  - @brains/installable@0.2.0-alpha.1080
+  - @brains/operator-view-react@0.2.0-alpha.1080
+  - @brains/utils@0.2.0-alpha.1080
+
+## 0.2.0-alpha.1079
+
+### Patch Changes
+
+- [#1598](https://github.com/rizom-ai/brains/pull/1598) [`5a625dc`](https://github.com/rizom-ai/brains/commit/5a625dcce7fe6b486ce3ccba3c3b43bd1be859eb) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Keep New card beside the assignment filter on wider Studio Boards instead of wrapping the button onto a second line.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1079
+  - @brains/app-ui-react@0.2.0-alpha.1079
+  - @brains/brand-rizom@0.2.0-alpha.1079
+  - @brains/console-theme@0.2.0-alpha.1079
+  - @brains/contracts@0.2.0-alpha.1079
+  - @brains/document@0.2.0-alpha.1079
+  - @brains/installable@0.2.0-alpha.1079
+  - @brains/operator-view-react@0.2.0-alpha.1079
+  - @brains/utils@0.2.0-alpha.1079
+
+## 0.2.0-alpha.1078
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1078
+  - @brains/app-ui-react@0.2.0-alpha.1078
+  - @brains/brand-rizom@0.2.0-alpha.1078
+  - @brains/console-theme@0.2.0-alpha.1078
+  - @brains/contracts@0.2.0-alpha.1078
+  - @brains/document@0.2.0-alpha.1078
+  - @brains/installable@0.2.0-alpha.1078
+  - @brains/operator-view-react@0.2.0-alpha.1078
+  - @brains/utils@0.2.0-alpha.1078
+
+## 0.2.0-alpha.1077
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1077
+  - @brains/app-ui-react@0.2.0-alpha.1077
+  - @brains/brand-rizom@0.2.0-alpha.1077
+  - @brains/console-theme@0.2.0-alpha.1077
+  - @brains/contracts@0.2.0-alpha.1077
+  - @brains/document@0.2.0-alpha.1077
+  - @brains/installable@0.2.0-alpha.1077
+  - @brains/operator-view-react@0.2.0-alpha.1077
+  - @brains/utils@0.2.0-alpha.1077
+
+## 0.2.0-alpha.1076
+
+### Patch Changes
+
+- [#1587](https://github.com/rizom-ai/brains/pull/1587) [`3f10a30`](https://github.com/rizom-ai/brains/commit/3f10a3024d1f7cf1b24226d0da188e153b81440b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Start new Studio notes at Shared on Team brains. Turn a saved note into an editable Board draft linked to its source, find cards assigned to you and keep the explanation when a teammate's change prevents your move.
+- Updated dependencies [[`3f10a30`](https://github.com/rizom-ai/brains/commit/3f10a3024d1f7cf1b24226d0da188e153b81440b)]:
+  - @brains/operator-view-react@0.2.0-alpha.1076
+  - @brains/sdk@0.2.0-alpha.1076
+  - @brains/app-ui-react@0.2.0-alpha.1076
+  - @brains/brand-rizom@0.2.0-alpha.1076
+  - @brains/console-theme@0.2.0-alpha.1076
+  - @brains/contracts@0.2.0-alpha.1076
+  - @brains/document@0.2.0-alpha.1076
+  - @brains/installable@0.2.0-alpha.1076
+  - @brains/utils@0.2.0-alpha.1076
+
+## 0.2.0-alpha.1075
+
+### Patch Changes
+
+- [#1579](https://github.com/rizom-ai/brains/pull/1579) [`5530236`](https://github.com/rizom-ai/brains/commit/5530236eb8245ffe55c2ed1e5bae9fc8daaa96e0) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Resume unfinished Board cards and see the outcome of Home note saves after navigating away. Publishing shows unresolved failures first, and a failed confirmation explains what happened instead of letting you repeat the same request.
+- Updated dependencies [[`5530236`](https://github.com/rizom-ai/brains/commit/5530236eb8245ffe55c2ed1e5bae9fc8daaa96e0)]:
+  - @brains/operator-view-react@0.2.0-alpha.1075
+  - @brains/app-ui-react@0.2.0-alpha.1075
+  - @brains/sdk@0.2.0-alpha.1075
+  - @brains/brand-rizom@0.2.0-alpha.1075
+  - @brains/console-theme@0.2.0-alpha.1075
+  - @brains/contracts@0.2.0-alpha.1075
+  - @brains/document@0.2.0-alpha.1075
+  - @brains/installable@0.2.0-alpha.1075
+  - @brains/utils@0.2.0-alpha.1075
+
+## 0.2.0-alpha.1074
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1074
+  - @brains/app-ui-react@0.2.0-alpha.1074
+  - @brains/brand-rizom@0.2.0-alpha.1074
+  - @brains/console-theme@0.2.0-alpha.1074
+  - @brains/contracts@0.2.0-alpha.1074
+  - @brains/document@0.2.0-alpha.1074
+  - @brains/installable@0.2.0-alpha.1074
+  - @brains/operator-view-react@0.2.0-alpha.1074
+  - @brains/utils@0.2.0-alpha.1074
+
+## 0.2.0-alpha.1073
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1073
+  - @brains/app-ui-react@0.2.0-alpha.1073
+  - @brains/brand-rizom@0.2.0-alpha.1073
+  - @brains/console-theme@0.2.0-alpha.1073
+  - @brains/contracts@0.2.0-alpha.1073
+  - @brains/document@0.2.0-alpha.1073
+  - @brains/installable@0.2.0-alpha.1073
+  - @brains/operator-view-react@0.2.0-alpha.1073
+  - @brains/utils@0.2.0-alpha.1073
+
+## 0.2.0-alpha.1072
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1072
+  - @brains/app-ui-react@0.2.0-alpha.1072
+  - @brains/brand-rizom@0.2.0-alpha.1072
+  - @brains/console-theme@0.2.0-alpha.1072
+  - @brains/contracts@0.2.0-alpha.1072
+  - @brains/document@0.2.0-alpha.1072
+  - @brains/installable@0.2.0-alpha.1072
+  - @brains/operator-view-react@0.2.0-alpha.1072
+  - @brains/utils@0.2.0-alpha.1072
+
+## 0.2.0-alpha.1071
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1071
+  - @brains/app-ui-react@0.2.0-alpha.1071
+  - @brains/brand-rizom@0.2.0-alpha.1071
+  - @brains/console-theme@0.2.0-alpha.1071
+  - @brains/contracts@0.2.0-alpha.1071
+  - @brains/document@0.2.0-alpha.1071
+  - @brains/installable@0.2.0-alpha.1071
+  - @brains/operator-view-react@0.2.0-alpha.1071
+  - @brains/utils@0.2.0-alpha.1071
+
+## 0.2.0-alpha.1070
+
+### Patch Changes
+
+- [#1571](https://github.com/rizom-ai/brains/pull/1571) [`9e7bb91`](https://github.com/rizom-ai/brains/commit/9e7bb91dee33b854b15b57813728184b483050bc) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Keep Notes first in Studio's Library, even when empty. On desktop and phone, find writing under Your content, documents and images under Media, and topics, opportunities and references under Insights. Opening a type no longer changes its place. The desktop sidebar toggle now sits beside the page title instead of taking a row above Home.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1070
+  - @brains/app-ui-react@0.2.0-alpha.1070
+  - @brains/brand-rizom@0.2.0-alpha.1070
+  - @brains/console-theme@0.2.0-alpha.1070
+  - @brains/contracts@0.2.0-alpha.1070
+  - @brains/document@0.2.0-alpha.1070
+  - @brains/installable@0.2.0-alpha.1070
+  - @brains/operator-view-react@0.2.0-alpha.1070
+  - @brains/utils@0.2.0-alpha.1070
+
+## 0.2.0-alpha.1069
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1069
+  - @brains/app-ui-react@0.2.0-alpha.1069
+  - @brains/brand-rizom@0.2.0-alpha.1069
+  - @brains/console-theme@0.2.0-alpha.1069
+  - @brains/contracts@0.2.0-alpha.1069
+  - @brains/document@0.2.0-alpha.1069
+  - @brains/installable@0.2.0-alpha.1069
+  - @brains/operator-view-react@0.2.0-alpha.1069
+  - @brains/utils@0.2.0-alpha.1069
+
+## 0.2.0-alpha.1068
+
+### Patch Changes
+
+- [#1567](https://github.com/rizom-ai/brains/pull/1567) [`ce22989`](https://github.com/rizom-ai/brains/commit/ce22989793927184f25e0b755df7cb52dfb73d7a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Offer a separate search of saved entries after an uncited Chat reply. Search the original question only on request, let the reader refine the search and open the matching entries without sending a new message or replacing a draft.
+
+- [#1567](https://github.com/rizom-ai/brains/pull/1567) [`ce22989`](https://github.com/rizom-ai/brains/commit/ce22989793927184f25e0b755df7cb52dfb73d7a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Place changing conversation memory after the stable instructions on admin and trusted local search turns so compatible runtimes can reuse the tool prompt. Guide local models to check saved details and distinguish what a source states from what it leaves out. Give local models the site’s own citation URLs for public, published entries and ask them to distinguish missing details when exchanging answers with another Brain. Stop treating incidental profile and character matches in broad searches as sources solely because of their rank. Open typed inline references in Studio when their type and ID match a unique source on that answer.
+
+- [#1567](https://github.com/rizom-ai/brains/pull/1567) [`ce22989`](https://github.com/rizom-ai/brains/commit/ce22989793927184f25e0b755df7cb52dfb73d7a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Show sources when asking a connected Brain from the editor. Keep retries on the original passage and recipient, preserve the next draft and ask for a shorter passage instead of silently truncating one. Report failed or warming peer replies as unavailable rather than offering them as rewrites.
+
+- [#1567](https://github.com/rizom-ai/brains/pull/1567) [`ce22989`](https://github.com/rizom-ai/brains/commit/ce22989793927184f25e0b755df7cb52dfb73d7a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio Chat shows the exact message and recipients before asking another Brain. Send approves that message once, Decline sends nothing, and the answer keeps the peer's source links. A changed contact or recipient list requires a fresh review.
+- Updated dependencies [[`ce22989`](https://github.com/rizom-ai/brains/commit/ce22989793927184f25e0b755df7cb52dfb73d7a)]:
+  - @brains/contracts@0.2.0-alpha.1068
+  - @brains/sdk@0.2.0-alpha.1068
+  - @brains/operator-view-react@0.2.0-alpha.1068
+  - @brains/document@0.2.0-alpha.1068
+  - @brains/app-ui-react@0.2.0-alpha.1068
+  - @brains/brand-rizom@0.2.0-alpha.1068
+  - @brains/console-theme@0.2.0-alpha.1068
+  - @brains/installable@0.2.0-alpha.1068
+  - @brains/utils@0.2.0-alpha.1068
+
+## 0.2.0-alpha.1067
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1067
+  - @brains/document@0.2.0-alpha.1067
+  - @brains/operator-view-react@0.2.0-alpha.1067
+  - @brains/app-ui-react@0.2.0-alpha.1067
+  - @brains/brand-rizom@0.2.0-alpha.1067
+  - @brains/console-theme@0.2.0-alpha.1067
+  - @brains/contracts@0.2.0-alpha.1067
+  - @brains/installable@0.2.0-alpha.1067
+  - @brains/utils@0.2.0-alpha.1067
+
+## 0.2.0-alpha.1066
+
+### Patch Changes
+
+- [#1547](https://github.com/rizom-ai/brains/pull/1547) [`f21ca58`](https://github.com/rizom-ai/brains/commit/f21ca589fe5219ef5e0850f33c6175e955716353) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A note, post, link, project, deck or any other entry whose text opens with a horizontal rule (`---`) is now saved exactly as written, including text that opens with a block of `key: value` lines between two rules. Before, that opening block was read as the entry's frontmatter: it disappeared from the body, turned into stray header fields, could change the entry's status or visibility, and a lone opening rule could make the save fail.
+
+  **Breaking for anyone driving a brain through MCP or the tool API:** a whole file (frontmatter and body) sent as `content` to `system_update`, or as a `text` source to `system_create`, is now stored as body text, its frontmatter included. Send it with the document form instead: the `document` operation on `system_update`, or `source.kind: "document"` on `system_create`.
+
+  This changes what a write means. Every write now says whether it hands in a body or a whole document, and the brain no longer guesses from the text:
+
+  - `system_create` with `source.kind: "text"` and `system_update` with the `content` operation take a body. It is stored under the entry's own header and is never read for frontmatter.
+  - To write a complete markdown document, frontmatter included, use `source.kind: "document"` on `system_create` or the new `document` operation on `system_update`. An assistant or script that sent a full document as `content` or as `text` must switch to these, or its frontmatter is stored as body text. A pasted message is read as a document only when it is selected with `boundaryMode: "frontmatter"`.
+  - Plugin code that writes a complete file passes `contentForm: "document"`: in the options of `createEntity`, `updateEntity` and `upsertEntity`, beside `content` in `entities.create` and `entities.update`, and in a create route's `create` answer. Content written without it is a body. A read with `source: true` returns a whole document, so writing it back needs `contentForm: "document"` too.
+  - Files are always whole documents: directory sync, `brain vault`, the Obsidian and Neovim plugins and every other WebDAV client keep working unchanged, because the brain treats what they save as a document on its side. Studio's editor does the same.
+
+  An entry that states no fields and opens with a rule is stored under an empty header (`---`, `{}`, `---`), so a file synced to disk gains those three lines; an entry with no fields and an ordinary body is still stored with no header at all. In a stored file, a leading block that holds prose, a list or a single value rather than fields, or that no second rule closes, is read as body text instead of as a malformed header.
+
+- Updated dependencies [[`f21ca58`](https://github.com/rizom-ai/brains/commit/f21ca589fe5219ef5e0850f33c6175e955716353)]:
+  - @brains/utils@0.2.0-alpha.1066
+  - @brains/sdk@0.2.0-alpha.1066
+  - @brains/contracts@0.2.0-alpha.1066
+  - @brains/document@0.2.0-alpha.1066
+  - @brains/operator-view-react@0.2.0-alpha.1066
+  - @brains/app-ui-react@0.2.0-alpha.1066
+  - @brains/console-theme@0.2.0-alpha.1066
+  - @brains/brand-rizom@0.2.0-alpha.1066
+  - @brains/installable@0.2.0-alpha.1066
+
+## 0.2.0-alpha.1065
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1065
+  - @brains/app-ui-react@0.2.0-alpha.1065
+  - @brains/brand-rizom@0.2.0-alpha.1065
+  - @brains/console-theme@0.2.0-alpha.1065
+  - @brains/contracts@0.2.0-alpha.1065
+  - @brains/document@0.2.0-alpha.1065
+  - @brains/installable@0.2.0-alpha.1065
+  - @brains/operator-view-react@0.2.0-alpha.1065
+  - @brains/utils@0.2.0-alpha.1065
+
+## 0.2.0-alpha.1064
+
+### Patch Changes
+
+- Updated dependencies [[`fe26752`](https://github.com/rizom-ai/brains/commit/fe267520aa91cd58c9c52c692aed36bd878e714b)]:
+  - @brains/utils@0.2.0-alpha.1064
+  - @brains/sdk@0.2.0-alpha.1064
+  - @brains/contracts@0.2.0-alpha.1064
+  - @brains/document@0.2.0-alpha.1064
+  - @brains/operator-view-react@0.2.0-alpha.1064
+  - @brains/app-ui-react@0.2.0-alpha.1064
+  - @brains/console-theme@0.2.0-alpha.1064
+  - @brains/brand-rizom@0.2.0-alpha.1064
+  - @brains/installable@0.2.0-alpha.1064
+
+## 0.2.0-alpha.1063
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1063
+  - @brains/app-ui-react@0.2.0-alpha.1063
+  - @brains/brand-rizom@0.2.0-alpha.1063
+  - @brains/console-theme@0.2.0-alpha.1063
+  - @brains/contracts@0.2.0-alpha.1063
+  - @brains/document@0.2.0-alpha.1063
+  - @brains/installable@0.2.0-alpha.1063
+  - @brains/operator-view-react@0.2.0-alpha.1063
+  - @brains/utils@0.2.0-alpha.1063
+
+## 0.2.0-alpha.1062
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1062
+  - @brains/app-ui-react@0.2.0-alpha.1062
+  - @brains/brand-rizom@0.2.0-alpha.1062
+  - @brains/console-theme@0.2.0-alpha.1062
+  - @brains/contracts@0.2.0-alpha.1062
+  - @brains/document@0.2.0-alpha.1062
+  - @brains/installable@0.2.0-alpha.1062
+  - @brains/operator-view-react@0.2.0-alpha.1062
+  - @brains/utils@0.2.0-alpha.1062
+
+## 0.2.0-alpha.1061
+
+### Patch Changes
+
+- [#1557](https://github.com/rizom-ai/brains/pull/1557) [`1b4d6b5`](https://github.com/rizom-ai/brains/commit/1b4d6b553ff1d30436c773aaf927f4d9a7636ab8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Find recent content in Library and browse shared settings by category in Brain. Chat opens personal conversations directly. Admins can find Visitor questions under Brain instead. Personal profile, security, connected accounts and preferences stay under the avatar, and switching between them preserves unfinished edits.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1061
+  - @brains/app-ui-react@0.2.0-alpha.1061
+  - @brains/brand-rizom@0.2.0-alpha.1061
+  - @brains/console-theme@0.2.0-alpha.1061
+  - @brains/contracts@0.2.0-alpha.1061
+  - @brains/document@0.2.0-alpha.1061
+  - @brains/installable@0.2.0-alpha.1061
+  - @brains/operator-view-react@0.2.0-alpha.1061
+  - @brains/utils@0.2.0-alpha.1061
+
+## 0.2.0-alpha.1060
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1060
+  - @brains/app-ui-react@0.2.0-alpha.1060
+  - @brains/brand-rizom@0.2.0-alpha.1060
+  - @brains/console-theme@0.2.0-alpha.1060
+  - @brains/contracts@0.2.0-alpha.1060
+  - @brains/document@0.2.0-alpha.1060
+  - @brains/installable@0.2.0-alpha.1060
+  - @brains/operator-view-react@0.2.0-alpha.1060
+  - @brains/utils@0.2.0-alpha.1060
+
+## 0.2.0-alpha.1059
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1059
+  - @brains/app-ui-react@0.2.0-alpha.1059
+  - @brains/brand-rizom@0.2.0-alpha.1059
+  - @brains/console-theme@0.2.0-alpha.1059
+  - @brains/contracts@0.2.0-alpha.1059
+  - @brains/document@0.2.0-alpha.1059
+  - @brains/installable@0.2.0-alpha.1059
+  - @brains/operator-view-react@0.2.0-alpha.1059
+  - @brains/utils@0.2.0-alpha.1059
+
+## 0.2.0-alpha.1058
+
+### Patch Changes
+
+- [#1542](https://github.com/rizom-ai/brains/pull/1542) [`1bbfe78`](https://github.com/rizom-ai/brains/commit/1bbfe7852ee4d3d3b847453387a2695fdaf594bf) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Turn on notifications in Studio Account for new Inbox items (Admins) and your own Chat approval requests. Notifications hide the details and open Studio for review. Notifications are opt-in per browser, survive session expiry, and stop on sign-out or revocation. They require a supported browser and deployment encryption key.
+- Updated dependencies [[`1bbfe78`](https://github.com/rizom-ai/brains/commit/1bbfe7852ee4d3d3b847453387a2695fdaf594bf)]:
+  - @brains/contracts@0.2.0-alpha.1058
+  - @brains/sdk@0.2.0-alpha.1058
+  - @brains/operator-view-react@0.2.0-alpha.1058
+  - @brains/document@0.2.0-alpha.1058
+  - @brains/app-ui-react@0.2.0-alpha.1058
+  - @brains/brand-rizom@0.2.0-alpha.1058
+  - @brains/console-theme@0.2.0-alpha.1058
+  - @brains/installable@0.2.0-alpha.1058
+  - @brains/utils@0.2.0-alpha.1058
+
+## 0.2.0-alpha.1057
+
+### Patch Changes
+
+- [#1538](https://github.com/rizom-ai/brains/pull/1538) [`1de862a`](https://github.com/rizom-ai/brains/commit/1de862a0d78b2df0553fd20ebb12be54d603b2a0) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Keep the newest Chat message in view while editing multiline drafts on phones. Improve the contrast of Inbox and workspace record links when a tap leaves them highlighted.
+- Updated dependencies [[`1de862a`](https://github.com/rizom-ai/brains/commit/1de862a0d78b2df0553fd20ebb12be54d603b2a0)]:
+  - @brains/operator-view-react@0.2.0-alpha.1057
+  - @brains/sdk@0.2.0-alpha.1057
+  - @brains/app-ui-react@0.2.0-alpha.1057
+  - @brains/brand-rizom@0.2.0-alpha.1057
+  - @brains/console-theme@0.2.0-alpha.1057
+  - @brains/contracts@0.2.0-alpha.1057
+  - @brains/document@0.2.0-alpha.1057
+  - @brains/installable@0.2.0-alpha.1057
+  - @brains/utils@0.2.0-alpha.1057
+
+## 0.2.0-alpha.1056
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1056
+  - @brains/app-ui-react@0.2.0-alpha.1056
+  - @brains/brand-rizom@0.2.0-alpha.1056
+  - @brains/console-theme@0.2.0-alpha.1056
+  - @brains/contracts@0.2.0-alpha.1056
+  - @brains/document@0.2.0-alpha.1056
+  - @brains/installable@0.2.0-alpha.1056
+  - @brains/operator-view-react@0.2.0-alpha.1056
+  - @brains/utils@0.2.0-alpha.1056
+
+## 0.2.0-alpha.1055
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1055
+  - @brains/operator-view-react@0.2.0-alpha.1055
+  - @brains/app-ui-react@0.2.0-alpha.1055
+  - @brains/brand-rizom@0.2.0-alpha.1055
+  - @brains/console-theme@0.2.0-alpha.1055
+  - @brains/contracts@0.2.0-alpha.1055
+  - @brains/document@0.2.0-alpha.1055
+  - @brains/installable@0.2.0-alpha.1055
+  - @brains/utils@0.2.0-alpha.1055
+
+## 0.2.0-alpha.1054
+
+### Patch Changes
+
+- [#1536](https://github.com/rizom-ai/brains/pull/1536) [`4d0a9e5`](https://github.com/rizom-ai/brains/commit/4d0a9e5e3f49e661e69637d944938af909b8ded3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Search Studio above the phone keyboard, narrow matches to entries, pages or actions, and retry failed lookups without retyping. Filter the Inbox by high priority, see urgent items at a glance, and clear filters in one tap. Jump to a Brain group or account section, reach administration controls more easily, and hear notification counts in the mobile picker.
+- Updated dependencies [[`4d0a9e5`](https://github.com/rizom-ai/brains/commit/4d0a9e5e3f49e661e69637d944938af909b8ded3)]:
+  - @brains/operator-view-react@0.2.0-alpha.1054
+  - @brains/app-ui-react@0.2.0-alpha.1054
+  - @brains/sdk@0.2.0-alpha.1054
+  - @brains/brand-rizom@0.2.0-alpha.1054
+  - @brains/console-theme@0.2.0-alpha.1054
+  - @brains/contracts@0.2.0-alpha.1054
+  - @brains/document@0.2.0-alpha.1054
+  - @brains/installable@0.2.0-alpha.1054
+  - @brains/utils@0.2.0-alpha.1054
+
+## 0.2.0-alpha.1053
+
+### Patch Changes
+
+- [#1535](https://github.com/rizom-ai/brains/pull/1535) [`0f8094a`](https://github.com/rizom-ai/brains/commit/0f8094a989821504cbb775a748d419cf5c31083f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio opens unambiguous inline citations at their source card destinations and keeps manual invitation links available to copy after creation. Published posts show the supplied author. New professional and team Brains keep optional examples outside first-boot content.
+- Updated dependencies [[`0f8094a`](https://github.com/rizom-ai/brains/commit/0f8094a989821504cbb775a748d419cf5c31083f)]:
+  - @brains/app-ui-react@0.2.0-alpha.1053
+  - @brains/operator-view-react@0.2.0-alpha.1053
+  - @brains/sdk@0.2.0-alpha.1053
+  - @brains/brand-rizom@0.2.0-alpha.1053
+  - @brains/console-theme@0.2.0-alpha.1053
+  - @brains/contracts@0.2.0-alpha.1053
+  - @brains/document@0.2.0-alpha.1053
+  - @brains/installable@0.2.0-alpha.1053
+  - @brains/utils@0.2.0-alpha.1053
+
+## 0.2.0-alpha.1052
+
+### Patch Changes
+
+- [#1534](https://github.com/rizom-ai/brains/pull/1534) [`8ab9e4e`](https://github.com/rizom-ai/brains/commit/8ab9e4e4342d5ce815f4766fed2f81320c3467dc) Thanks [@yeehaa123](https://github.com/yeehaa123)! - On phones, Chat grows from one line and keeps the latest reply in view above the keyboard. Home puts the audience and capture actions on one row and opens attention items with a tap. Filter the Board by column, move cards and add notes with less scrolling. A returned action result no longer gets a misleading completion message.
+- Updated dependencies [[`8ab9e4e`](https://github.com/rizom-ai/brains/commit/8ab9e4e4342d5ce815f4766fed2f81320c3467dc)]:
+  - @brains/operator-view-react@0.2.0-alpha.1052
+  - @brains/app-ui-react@0.2.0-alpha.1052
+  - @brains/sdk@0.2.0-alpha.1052
+  - @brains/brand-rizom@0.2.0-alpha.1052
+  - @brains/console-theme@0.2.0-alpha.1052
+  - @brains/contracts@0.2.0-alpha.1052
+  - @brains/document@0.2.0-alpha.1052
+  - @brains/installable@0.2.0-alpha.1052
+  - @brains/utils@0.2.0-alpha.1052
+
+## 0.2.0-alpha.1051
+
+### Patch Changes
+
+- [#1533](https://github.com/rizom-ai/brains/pull/1533) [`b72d435`](https://github.com/rizom-ai/brains/commit/b72d43582574311d41c3adc117aedd8dcdf70193) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Install Studio from a supported browser and launch it in its own window. Studio still needs a connection. Its offline page offers a retry without storing authenticated pages, conversations, or edits.
+- Updated dependencies [[`b72d435`](https://github.com/rizom-ai/brains/commit/b72d43582574311d41c3adc117aedd8dcdf70193)]:
+  - @brains/installable@0.2.0-alpha.1051
+  - @brains/console-theme@0.2.0-alpha.1051
+  - @brains/brand-rizom@0.2.0-alpha.1051
+  - @brains/sdk@0.2.0-alpha.1051
+  - @brains/app-ui-react@0.2.0-alpha.1051
+  - @brains/contracts@0.2.0-alpha.1051
+  - @brains/document@0.2.0-alpha.1051
+  - @brains/operator-view-react@0.2.0-alpha.1051
+  - @brains/utils@0.2.0-alpha.1051
+
+## 0.2.0-alpha.1050
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1050
+  - @brains/app-ui-react@0.2.0-alpha.1050
+  - @brains/brand-rizom@0.2.0-alpha.1050
+  - @brains/console-theme@0.2.0-alpha.1050
+  - @brains/contracts@0.2.0-alpha.1050
+  - @brains/document@0.2.0-alpha.1050
+  - @brains/operator-view-react@0.2.0-alpha.1050
+  - @brains/utils@0.2.0-alpha.1050
+
+## 0.2.0-alpha.1049
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1049
+  - @brains/app-ui-react@0.2.0-alpha.1049
+  - @brains/brand-rizom@0.2.0-alpha.1049
+  - @brains/console-theme@0.2.0-alpha.1049
+  - @brains/contracts@0.2.0-alpha.1049
+  - @brains/document@0.2.0-alpha.1049
+  - @brains/operator-view-react@0.2.0-alpha.1049
+  - @brains/utils@0.2.0-alpha.1049
+
+## 0.2.0-alpha.1048
+
+### Patch Changes
+
+- [#1529](https://github.com/rizom-ai/brains/pull/1529) [`04022a4`](https://github.com/rizom-ai/brains/commit/04022a4358388b61c9c5b39d1d3fba7d50fc441f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Give the phone Library more room for entries, with trailing covers, compact filters and paging together with the entry count. Put the word count and Markdown switch in the phone editor’s bottom bar, keeping Markdown available beside formatting tools while typing.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1048
+  - @brains/app-ui-react@0.2.0-alpha.1048
+  - @brains/brand-rizom@0.2.0-alpha.1048
+  - @brains/console-theme@0.2.0-alpha.1048
+  - @brains/contracts@0.2.0-alpha.1048
+  - @brains/document@0.2.0-alpha.1048
+  - @brains/operator-view-react@0.2.0-alpha.1048
+  - @brains/utils@0.2.0-alpha.1048
+
+## 0.2.0-alpha.1047
+
+### Patch Changes
+
+- Updated dependencies [[`5989bc9`](https://github.com/rizom-ai/brains/commit/5989bc94c422c0990e06a233460700ee3e191c99)]:
+  - @brains/utils@0.2.0-alpha.1047
+  - @brains/sdk@0.2.0-alpha.1047
+  - @brains/contracts@0.2.0-alpha.1047
+  - @brains/document@0.2.0-alpha.1047
+  - @brains/operator-view-react@0.2.0-alpha.1047
+  - @brains/app-ui-react@0.2.0-alpha.1047
+  - @brains/console-theme@0.2.0-alpha.1047
+  - @brains/brand-rizom@0.2.0-alpha.1047
+
+## 0.2.0-alpha.1046
+
+### Patch Changes
+
+- [#1526](https://github.com/rizom-ai/brains/pull/1526) [`8e308d7`](https://github.com/rizom-ai/brains/commit/8e308d7a83e82858fd8c42be6eca003d154fde72) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Give Studio a single-row mobile header with larger touch targets, a tappable document title and a new conversation shortcut. Keep Search and Account available under More while editing or chatting, and give page titles more space on tablets and small desktops.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1046
+  - @brains/app-ui-react@0.2.0-alpha.1046
+  - @brains/brand-rizom@0.2.0-alpha.1046
+  - @brains/console-theme@0.2.0-alpha.1046
+  - @brains/contracts@0.2.0-alpha.1046
+  - @brains/document@0.2.0-alpha.1046
+  - @brains/operator-view-react@0.2.0-alpha.1046
+  - @brains/utils@0.2.0-alpha.1046
+
+## 0.2.0-alpha.1045
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/brand-rizom@0.2.0-alpha.1045
+  - @brains/console-theme@0.2.0-alpha.1045
+  - @brains/sdk@0.2.0-alpha.1045
+  - @brains/app-ui-react@0.2.0-alpha.1045
+  - @brains/contracts@0.2.0-alpha.1045
+  - @brains/document@0.2.0-alpha.1045
+  - @brains/operator-view-react@0.2.0-alpha.1045
+  - @brains/utils@0.2.0-alpha.1045
+
+## 0.2.0-alpha.1044
+
+### Patch Changes
+
+- [#1523](https://github.com/rizom-ai/brains/pull/1523) [`9ffaed7`](https://github.com/rizom-ai/brains/commit/9ffaed71bdeed11ed8561714aa939d8a6f7b9c25) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Allow admins to connect an approved empty private GitHub repository in Studio, with explicit consent to sync restricted files, encrypted credentials and destination checks before transfers. Deployment-managed Git retains precedence.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1044
+  - @brains/app-ui-react@0.2.0-alpha.1044
+  - @brains/brand-rizom@0.2.0-alpha.1044
+  - @brains/console-theme@0.2.0-alpha.1044
+  - @brains/contracts@0.2.0-alpha.1044
+  - @brains/document@0.2.0-alpha.1044
+  - @brains/operator-view-react@0.2.0-alpha.1044
+  - @brains/utils@0.2.0-alpha.1044
+
+## 0.2.0-alpha.1043
+
+### Patch Changes
+
+- [#1525](https://github.com/rizom-ai/brains/pull/1525) [`a48b5fb`](https://github.com/rizom-ai/brains/commit/a48b5fb00680c1c259ef1bb4f8233b6fde8f4604) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Give Studio and Dashboard a shared Rizom design independent of website themes. Admins can preview and save a Dashboard introduction, accent, logo and cover in Brain → Appearance using public Library images.
+- Updated dependencies [[`a48b5fb`](https://github.com/rizom-ai/brains/commit/a48b5fb00680c1c259ef1bb4f8233b6fde8f4604)]:
+  - @brains/brand-rizom@0.2.0-alpha.1043
+  - @brains/contracts@0.2.0-alpha.1043
+  - @brains/operator-view-react@0.2.0-alpha.1043
+  - @brains/sdk@0.2.0-alpha.1043
+  - @brains/document@0.2.0-alpha.1043
+  - @brains/app-ui-react@0.2.0-alpha.1043
+  - @brains/console-theme@0.2.0-alpha.1043
+  - @brains/utils@0.2.0-alpha.1043
+
+## 0.2.0-alpha.1042
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1042
+  - @brains/app-ui-react@0.2.0-alpha.1042
+  - @brains/console-theme@0.2.0-alpha.1042
+  - @brains/contracts@0.2.0-alpha.1042
+  - @brains/document@0.2.0-alpha.1042
+  - @brains/operator-view-react@0.2.0-alpha.1042
+  - @brains/utils@0.2.0-alpha.1042
+
+## 0.2.0-alpha.1041
+
+### Patch Changes
+
+- [#1522](https://github.com/rizom-ai/brains/pull/1522) [`6573005`](https://github.com/rizom-ai/brains/commit/65730055d6d84430c1a4187c59398fb7d0bf06e6) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Home keeps long first lines intact, names the audience on Save and lets Shift+Enter insert a line break. On phones, new notes and posts open with the writing area clear and the formatting bar keeps Done in reach. An unset guest budget no longer counts as a task. Published posts link to Site where available, without triggering a website build.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1041
+  - @brains/app-ui-react@0.2.0-alpha.1041
+  - @brains/console-theme@0.2.0-alpha.1041
+  - @brains/contracts@0.2.0-alpha.1041
+  - @brains/document@0.2.0-alpha.1041
+  - @brains/operator-view-react@0.2.0-alpha.1041
+  - @brains/utils@0.2.0-alpha.1041
+
+## 0.2.0-alpha.1040
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1040
+  - @brains/app-ui-react@0.2.0-alpha.1040
+  - @brains/console-theme@0.2.0-alpha.1040
+  - @brains/contracts@0.2.0-alpha.1040
+  - @brains/document@0.2.0-alpha.1040
+  - @brains/operator-view-react@0.2.0-alpha.1040
+  - @brains/utils@0.2.0-alpha.1040
+
+## 0.2.0-alpha.1039
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1039
+  - @brains/app-ui-react@0.2.0-alpha.1039
+  - @brains/console-theme@0.2.0-alpha.1039
+  - @brains/contracts@0.2.0-alpha.1039
+  - @brains/document@0.2.0-alpha.1039
+  - @brains/operator-view-react@0.2.0-alpha.1039
+  - @brains/utils@0.2.0-alpha.1039
+
+## 0.2.0-alpha.1038
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1038
+  - @brains/app-ui-react@0.2.0-alpha.1038
+  - @brains/console-theme@0.2.0-alpha.1038
+  - @brains/contracts@0.2.0-alpha.1038
+  - @brains/document@0.2.0-alpha.1038
+  - @brains/operator-view-react@0.2.0-alpha.1038
+  - @brains/utils@0.2.0-alpha.1038
+
+## 0.2.0-alpha.1037
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1037
+  - @brains/app-ui-react@0.2.0-alpha.1037
+  - @brains/console-theme@0.2.0-alpha.1037
+  - @brains/contracts@0.2.0-alpha.1037
+  - @brains/document@0.2.0-alpha.1037
+  - @brains/operator-view-react@0.2.0-alpha.1037
+  - @brains/utils@0.2.0-alpha.1037
+
+## 0.2.0-alpha.1036
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1036
+  - @brains/app-ui-react@0.2.0-alpha.1036
+  - @brains/console-theme@0.2.0-alpha.1036
+  - @brains/contracts@0.2.0-alpha.1036
+  - @brains/document@0.2.0-alpha.1036
+  - @brains/operator-view-react@0.2.0-alpha.1036
+  - @brains/utils@0.2.0-alpha.1036
+
+## 0.2.0-alpha.1035
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1035
+  - @brains/app-ui-react@0.2.0-alpha.1035
+  - @brains/console-theme@0.2.0-alpha.1035
+  - @brains/contracts@0.2.0-alpha.1035
+  - @brains/document@0.2.0-alpha.1035
+  - @brains/operator-view-react@0.2.0-alpha.1035
+  - @brains/utils@0.2.0-alpha.1035
+
+## 0.2.0-alpha.1034
+
+### Patch Changes
+
+- [#1512](https://github.com/rizom-ai/brains/pull/1512) [`6f089a5`](https://github.com/rizom-ai/brains/commit/6f089a5b1d833ab86913bdb33e2db8138f839797) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Keep unfinished Home and Board notes in the current tab, including the Home audience. Ask opens an editable question in Chat without replacing earlier drafts. Short screens keep conversation history readable, editor errors reveal the correct field, and Back closes the phone picker first.
+- Updated dependencies [[`6f089a5`](https://github.com/rizom-ai/brains/commit/6f089a5b1d833ab86913bdb33e2db8138f839797)]:
+  - @brains/operator-view-react@0.2.0-alpha.1034
+  - @brains/app-ui-react@0.2.0-alpha.1034
+  - @brains/sdk@0.2.0-alpha.1034
+  - @brains/console-theme@0.2.0-alpha.1034
+  - @brains/contracts@0.2.0-alpha.1034
+  - @brains/document@0.2.0-alpha.1034
+  - @brains/utils@0.2.0-alpha.1034
+
+## 0.2.0-alpha.1033
+
+### Patch Changes
+
+- [#1508](https://github.com/rizom-ai/brains/pull/1508) [`5507ad0`](https://github.com/rizom-ai/brains/commit/5507ad0ffbcfd06c26f6e6e428c3be6fc00882e3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Put shared settings first in the Brain menu on desktop and phone. Find pages by what you want to manage, including people, access, passkeys, automation, guest AI budget and site settings.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1033
+  - @brains/operator-view-react@0.2.0-alpha.1033
+  - @brains/app-ui-react@0.2.0-alpha.1033
+  - @brains/console-theme@0.2.0-alpha.1033
+  - @brains/contracts@0.2.0-alpha.1033
+  - @brains/document@0.2.0-alpha.1033
+  - @brains/utils@0.2.0-alpha.1033
+
+## 0.2.0-alpha.1032
+
+### Patch Changes
+
+- [#1505](https://github.com/rizom-ai/brains/pull/1505) [`aa1bdd0`](https://github.com/rizom-ai/brains/commit/aa1bdd078ecdbff83ac28939ebd62b9f50eaf558) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Schedule a draft directly in Publishing without first making it eligible for the next queue run. Explain visibility restrictions before publication, separate scheduled and queued positions, and distinguish publication in the Brain from updating a live website.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1032
+  - @brains/app-ui-react@0.2.0-alpha.1032
+  - @brains/console-theme@0.2.0-alpha.1032
+  - @brains/contracts@0.2.0-alpha.1032
+  - @brains/document@0.2.0-alpha.1032
+  - @brains/operator-view-react@0.2.0-alpha.1032
+  - @brains/utils@0.2.0-alpha.1032
+
+## 0.2.0-alpha.1031
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1031
+  - @brains/document@0.2.0-alpha.1031
+  - @brains/operator-view-react@0.2.0-alpha.1031
+  - @brains/app-ui-react@0.2.0-alpha.1031
+  - @brains/console-theme@0.2.0-alpha.1031
+  - @brains/contracts@0.2.0-alpha.1031
+  - @brains/utils@0.2.0-alpha.1031
+
+## 0.2.0-alpha.1030
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1030
+  - @brains/app-ui-react@0.2.0-alpha.1030
+  - @brains/console-theme@0.2.0-alpha.1030
+  - @brains/contracts@0.2.0-alpha.1030
+  - @brains/document@0.2.0-alpha.1030
+  - @brains/operator-view-react@0.2.0-alpha.1030
+  - @brains/utils@0.2.0-alpha.1030
+
+## 0.2.0-alpha.1029
+
+### Patch Changes
+
+- [#1501](https://github.com/rizom-ai/brains/pull/1501) [`5c4b24f`](https://github.com/rizom-ai/brains/commit/5c4b24f91139c45aa5aa93d361888511e5a2538d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Write plain notes in Studio without seeing YAML as prose or the same heading twice. The saved audience stays visible. Switch to Markdown to edit the full file without losing undo history.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1029
+  - @brains/app-ui-react@0.2.0-alpha.1029
+  - @brains/console-theme@0.2.0-alpha.1029
+  - @brains/contracts@0.2.0-alpha.1029
+  - @brains/document@0.2.0-alpha.1029
+  - @brains/operator-view-react@0.2.0-alpha.1029
+  - @brains/utils@0.2.0-alpha.1029
+
+## 0.2.0-alpha.1028
+
+### Patch Changes
+
+- [#1495](https://github.com/rizom-ai/brains/pull/1495) [`39930d0`](https://github.com/rizom-ai/brains/commit/39930d0555572a99774ca141f12c38eeb7017ff0) Thanks [@yeehaa123](https://github.com/yeehaa123)! - On phones, Studio now shows a section's pages on the first tap instead of opening the first page. Single destinations still open directly. Tabs have equal touch targets, and the picker groups destinations and marks the current page. On desktop, you can fold a sidebar list without leaving the page.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1028
+  - @brains/app-ui-react@0.2.0-alpha.1028
+  - @brains/console-theme@0.2.0-alpha.1028
+  - @brains/contracts@0.2.0-alpha.1028
+  - @brains/document@0.2.0-alpha.1028
+  - @brains/operator-view-react@0.2.0-alpha.1028
+  - @brains/utils@0.2.0-alpha.1028
+
+## 0.2.0-alpha.1027
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1027
+  - @brains/app-ui-react@0.2.0-alpha.1027
+  - @brains/console-theme@0.2.0-alpha.1027
+  - @brains/contracts@0.2.0-alpha.1027
+  - @brains/document@0.2.0-alpha.1027
+  - @brains/operator-view-react@0.2.0-alpha.1027
+  - @brains/utils@0.2.0-alpha.1027
+
+## 0.2.0-alpha.1026
+
+### Patch Changes
+
+- [#1496](https://github.com/rizom-ai/brains/pull/1496) [`83f2980`](https://github.com/rizom-ai/brains/commit/83f2980325e209eb7316e4e6600f3610c892f237) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio search prioritizes matching pages and entries over starting a chat. Admins can find providers and automations by name. On phones, browse Library, Publish and Brain without opening an unrelated page. Home now explains why guest AI spending is paused.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1026
+  - @brains/app-ui-react@0.2.0-alpha.1026
+  - @brains/console-theme@0.2.0-alpha.1026
+  - @brains/contracts@0.2.0-alpha.1026
+  - @brains/document@0.2.0-alpha.1026
+  - @brains/operator-view-react@0.2.0-alpha.1026
+  - @brains/utils@0.2.0-alpha.1026
+
+## 0.2.0-alpha.1025
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1025
+  - @brains/app-ui-react@0.2.0-alpha.1025
+  - @brains/console-theme@0.2.0-alpha.1025
+  - @brains/contracts@0.2.0-alpha.1025
+  - @brains/document@0.2.0-alpha.1025
+  - @brains/operator-view-react@0.2.0-alpha.1025
+  - @brains/utils@0.2.0-alpha.1025
+
+## 0.2.0-alpha.1024
+
+### Patch Changes
+
+- [#1491](https://github.com/rizom-ai/brains/pull/1491) [`9b9302f`](https://github.com/rizom-ai/brains/commit/9b9302f552afc2f80387ec3e162d425e4d287b54) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Manage AI providers only in Studio’s Models workspace and search models across connected providers. New web scaffolds discover supported model families from provider catalogs. Existing exact `ownerModels` lists remain restrictive unless the operator opts into discovery.
+- Updated dependencies [[`9b9302f`](https://github.com/rizom-ai/brains/commit/9b9302f552afc2f80387ec3e162d425e4d287b54)]:
+  - @brains/contracts@0.2.0-alpha.1024
+  - @brains/sdk@0.2.0-alpha.1024
+  - @brains/operator-view-react@0.2.0-alpha.1024
+  - @brains/document@0.2.0-alpha.1024
+  - @brains/app-ui-react@0.2.0-alpha.1024
+  - @brains/console-theme@0.2.0-alpha.1024
+  - @brains/utils@0.2.0-alpha.1024
+
+## 0.2.0-alpha.1023
+
+### Patch Changes
+
+- [#1489](https://github.com/rizom-ai/brains/pull/1489) [`46eec78`](https://github.com/rizom-ai/brains/commit/46eec78f15d95e670f33b5970236c292dc768b50) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Choose models by task and connect providers without leaving Studio’s Models page. Review data sharing and search rebuilds before saving. Supervised Brains with `ownerModels.allowRestart` can apply saved changes by restarting web and worker together.
+- Updated dependencies [[`46eec78`](https://github.com/rizom-ai/brains/commit/46eec78f15d95e670f33b5970236c292dc768b50)]:
+  - @brains/contracts@0.2.0-alpha.1023
+  - @brains/sdk@0.2.0-alpha.1023
+  - @brains/operator-view-react@0.2.0-alpha.1023
+  - @brains/document@0.2.0-alpha.1023
+  - @brains/app-ui-react@0.2.0-alpha.1023
+  - @brains/console-theme@0.2.0-alpha.1023
+  - @brains/utils@0.2.0-alpha.1023
+
+## 0.2.0-alpha.1022
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1022
+  - @brains/app-ui-react@0.2.0-alpha.1022
+  - @brains/console-theme@0.2.0-alpha.1022
+  - @brains/contracts@0.2.0-alpha.1022
+  - @brains/document@0.2.0-alpha.1022
+  - @brains/operator-view-react@0.2.0-alpha.1022
+  - @brains/utils@0.2.0-alpha.1022
+
+## 0.2.0-alpha.1021
+
+### Patch Changes
+
+- [#1486](https://github.com/rizom-ai/brains/pull/1486) [`3987c2c`](https://github.com/rizom-ai/brains/commit/3987c2c7143f1f9190dd14085ef73e2675d47918) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Connect AI providers in Studio and select operator-approved models for the next full restart. Model changes are shared by the web process and its workers. Embedding changes require explicit confirmation and show search indexing progress.
+- Updated dependencies [[`3987c2c`](https://github.com/rizom-ai/brains/commit/3987c2c7143f1f9190dd14085ef73e2675d47918)]:
+  - @brains/contracts@0.2.0-alpha.1021
+  - @brains/sdk@0.2.0-alpha.1021
+  - @brains/document@0.2.0-alpha.1021
+  - @brains/operator-view-react@0.2.0-alpha.1021
+  - @brains/app-ui-react@0.2.0-alpha.1021
+  - @brains/console-theme@0.2.0-alpha.1021
+  - @brains/utils@0.2.0-alpha.1021
+
+## 0.2.0-alpha.1020
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1020
+  - @brains/app-ui-react@0.2.0-alpha.1020
+  - @brains/console-theme@0.2.0-alpha.1020
+  - @brains/contracts@0.2.0-alpha.1020
+  - @brains/document@0.2.0-alpha.1020
+  - @brains/operator-view-react@0.2.0-alpha.1020
+  - @brains/utils@0.2.0-alpha.1020
+
+## 0.2.0-alpha.1019
+
+### Patch Changes
+
+- [#1483](https://github.com/rizom-ai/brains/pull/1483) [`69f451a`](https://github.com/rizom-ai/brains/commit/69f451abdf85faa4e62784b3d98be576de990dee) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Choose Lettermint, Resend or an operator-approved SMTP relay for outgoing email in Studio. Test authentication without sending mail. Existing deployments retain control of their senders and explicitly select any new provider options.
+- Updated dependencies [[`69f451a`](https://github.com/rizom-ai/brains/commit/69f451abdf85faa4e62784b3d98be576de990dee)]:
+  - @brains/contracts@0.2.0-alpha.1019
+  - @brains/sdk@0.2.0-alpha.1019
+  - @brains/operator-view-react@0.2.0-alpha.1019
+  - @brains/document@0.2.0-alpha.1019
+  - @brains/app-ui-react@0.2.0-alpha.1019
+  - @brains/console-theme@0.2.0-alpha.1019
+  - @brains/utils@0.2.0-alpha.1019
+
+## 0.2.0-alpha.1018
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1018
+  - @brains/app-ui-react@0.2.0-alpha.1018
+  - @brains/console-theme@0.2.0-alpha.1018
+  - @brains/contracts@0.2.0-alpha.1018
+  - @brains/document@0.2.0-alpha.1018
+  - @brains/operator-view-react@0.2.0-alpha.1018
+  - @brains/utils@0.2.0-alpha.1018
+
+## 0.2.0-alpha.1017
+
+### Patch Changes
+
+- [#1478](https://github.com/rizom-ai/brains/pull/1478) [`e30222b`](https://github.com/rizom-ai/brains/commit/e30222bd3016aec284cdc161a3117bacede3914c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Add shared accounts from a catalog supplied by installed plugins. Review access before saving, manage named Discord bots independently, and find publishing schedules under Capabilities.
+- Updated dependencies [[`e30222b`](https://github.com/rizom-ai/brains/commit/e30222bd3016aec284cdc161a3117bacede3914c)]:
+  - @brains/contracts@0.2.0-alpha.1017
+  - @brains/sdk@0.2.0-alpha.1017
+  - @brains/operator-view-react@0.2.0-alpha.1017
+  - @brains/document@0.2.0-alpha.1017
+  - @brains/app-ui-react@0.2.0-alpha.1017
+  - @brains/console-theme@0.2.0-alpha.1017
+  - @brains/utils@0.2.0-alpha.1017
+
+## 0.2.0-alpha.1016
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1016
+  - @brains/document@0.2.0-alpha.1016
+  - @brains/operator-view-react@0.2.0-alpha.1016
+  - @brains/app-ui-react@0.2.0-alpha.1016
+  - @brains/console-theme@0.2.0-alpha.1016
+  - @brains/contracts@0.2.0-alpha.1016
+  - @brains/utils@0.2.0-alpha.1016
+
+## 0.2.0-alpha.1015
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1015
+  - @brains/app-ui-react@0.2.0-alpha.1015
+  - @brains/console-theme@0.2.0-alpha.1015
+  - @brains/contracts@0.2.0-alpha.1015
+  - @brains/document@0.2.0-alpha.1015
+  - @brains/operator-view-react@0.2.0-alpha.1015
+  - @brains/utils@0.2.0-alpha.1015
+
+## 0.2.0-alpha.1014
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1014
+  - @brains/app-ui-react@0.2.0-alpha.1014
+  - @brains/console-theme@0.2.0-alpha.1014
+  - @brains/contracts@0.2.0-alpha.1014
+  - @brains/document@0.2.0-alpha.1014
+  - @brains/operator-view-react@0.2.0-alpha.1014
+  - @brains/utils@0.2.0-alpha.1014
+
+## 0.2.0-alpha.1013
+
+### Patch Changes
+
+- [#1472](https://github.com/rizom-ai/brains/pull/1472) [`a1107a0`](https://github.com/rizom-ai/brains/commit/a1107a0b7fbb1ff9f70f9c654732113c8a589f16) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Let admins enable and pause delegated topic discovery, public FAQ capture and shared space memory in Studio. Both scheduling and job execution respect the saved setting without uninstalling capabilities or changing access to content.
+- Updated dependencies [[`a1107a0`](https://github.com/rizom-ai/brains/commit/a1107a0b7fbb1ff9f70f9c654732113c8a589f16)]:
+  - @brains/sdk@0.2.0-alpha.1013
+  - @brains/contracts@0.2.0-alpha.1013
+  - @brains/operator-view-react@0.2.0-alpha.1013
+  - @brains/document@0.2.0-alpha.1013
+  - @brains/app-ui-react@0.2.0-alpha.1013
+  - @brains/console-theme@0.2.0-alpha.1013
+  - @brains/utils@0.2.0-alpha.1013
+
+## 0.2.0-alpha.1012
+
+### Patch Changes
+
+- [#1469](https://github.com/rizom-ai/brains/pull/1469) [`c375c00`](https://github.com/rizom-ai/brains/commit/c375c006135f3d1e87b65e7f3334de9b4721d415) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Let admins manage delegated Slack Socket Mode, Matrix bots, outgoing Resend mail, Buttondown or Resend newsletter delivery and publishing schedules in Studio. Pause and resume approved connections, including Discord, without removing their credentials. Existing deployments retain control unless explicitly delegated.
+- Updated dependencies [[`c375c00`](https://github.com/rizom-ai/brains/commit/c375c006135f3d1e87b65e7f3334de9b4721d415)]:
+  - @brains/sdk@0.2.0-alpha.1012
+  - @brains/contracts@0.2.0-alpha.1012
+  - @brains/operator-view-react@0.2.0-alpha.1012
+  - @brains/document@0.2.0-alpha.1012
+  - @brains/app-ui-react@0.2.0-alpha.1012
+  - @brains/console-theme@0.2.0-alpha.1012
+  - @brains/utils@0.2.0-alpha.1012
+
+## 0.2.0-alpha.1011
+
+### Patch Changes
+
+- [#1434](https://github.com/rizom-ai/brains/pull/1434) [`e98aa6c`](https://github.com/rizom-ai/brains/commit/e98aa6c6724196355561fb802abb6d4419844c7a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Let themes that embed their fonts opt out of remote console font links. Studio can take its mark, selection and writing surface styles from the configured theme. Studio keeps new text typed during a save, makes Markdown easier to find and returns focus when the Details sheet closes. Improve list semantics in the docs index and guide navigation. Fingerprint the final stylesheet and site-provided scripts and styles so returning readers load the assets that match the page.
+
+  Accept spaces within source IDs in references and shared copies, preserving the author's exact ID instead of requiring a slug.
+
+- Updated dependencies [[`e98aa6c`](https://github.com/rizom-ai/brains/commit/e98aa6c6724196355561fb802abb6d4419844c7a)]:
+  - @brains/utils@0.2.0-alpha.1011
+  - @brains/console-theme@0.2.0-alpha.1011
+  - @brains/sdk@0.2.0-alpha.1011
+  - @brains/contracts@0.2.0-alpha.1011
+  - @brains/document@0.2.0-alpha.1011
+  - @brains/operator-view-react@0.2.0-alpha.1011
+  - @brains/app-ui-react@0.2.0-alpha.1011
+
+## 0.2.0-alpha.1010
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1010
+  - @brains/operator-view-react@0.2.0-alpha.1010
+  - @brains/app-ui-react@0.2.0-alpha.1010
+  - @brains/console-theme@0.2.0-alpha.1010
+  - @brains/contracts@0.2.0-alpha.1010
+  - @brains/document@0.2.0-alpha.1010
+  - @brains/utils@0.2.0-alpha.1010
+
+## 0.2.0-alpha.1009
+
+### Patch Changes
+
+- [#1463](https://github.com/rizom-ai/brains/pull/1463) [`04ff979`](https://github.com/rizom-ai/brains/commit/04ff979c91c7d27c02f775d86623f58515f59264) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Let admins connect and manage an encrypted shared Discord bot under Studio → Brain → Connections when the operator delegates it. New web-enabled scaffolds opt in. Existing deployment credentials remain authoritative. Changes to the Studio connection do not require a restart or interrupt Slack and Matrix.
+- Updated dependencies [[`04ff979`](https://github.com/rizom-ai/brains/commit/04ff979c91c7d27c02f775d86623f58515f59264), [`f0350f4`](https://github.com/rizom-ai/brains/commit/f0350f4cd30eccdacbb04fb72e34359884c1206d)]:
+  - @brains/contracts@0.2.0-alpha.1009
+  - @brains/utils@0.2.0-alpha.1009
+  - @brains/sdk@0.2.0-alpha.1009
+  - @brains/document@0.2.0-alpha.1009
+  - @brains/operator-view-react@0.2.0-alpha.1009
+  - @brains/app-ui-react@0.2.0-alpha.1009
+  - @brains/console-theme@0.2.0-alpha.1009
+
+## 0.2.0-alpha.1008
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1008
+  - @brains/app-ui-react@0.2.0-alpha.1008
+  - @brains/console-theme@0.2.0-alpha.1008
+  - @brains/contracts@0.2.0-alpha.1008
+  - @brains/document@0.2.0-alpha.1008
+  - @brains/operator-view-react@0.2.0-alpha.1008
+  - @brains/utils@0.2.0-alpha.1008
+
+## 0.2.0-alpha.1007
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1007
+  - @brains/app-ui-react@0.2.0-alpha.1007
+  - @brains/console-theme@0.2.0-alpha.1007
+  - @brains/contracts@0.2.0-alpha.1007
+  - @brains/document@0.2.0-alpha.1007
+  - @brains/operator-view-react@0.2.0-alpha.1007
+  - @brains/utils@0.2.0-alpha.1007
+
+## 0.2.0-alpha.1006
+
+### Patch Changes
+
+- [#1455](https://github.com/rizom-ai/brains/pull/1455) [`8bb4781`](https://github.com/rizom-ai/brains/commit/8bb4781a2fa446651c2febb7065a431cb7e2ac9b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Flush pending Markdown exports on graceful shutdown and let people choose note visibility on Studio Home. New instances pin the CLI version. Global installs can build the starter site without a local Tailwind install, Studio links to the local site and preview during development, and the professional homepage no longer needs a call to action. Background actions that report acceptance no longer claim the work is complete.
+- Updated dependencies [[`8bb4781`](https://github.com/rizom-ai/brains/commit/8bb4781a2fa446651c2febb7065a431cb7e2ac9b)]:
+  - @brains/operator-view-react@0.2.0-alpha.1006
+  - @brains/sdk@0.2.0-alpha.1006
+  - @brains/app-ui-react@0.2.0-alpha.1006
+  - @brains/console-theme@0.2.0-alpha.1006
+  - @brains/contracts@0.2.0-alpha.1006
+  - @brains/document@0.2.0-alpha.1006
+  - @brains/utils@0.2.0-alpha.1006
+
+## 0.2.0-alpha.1005
+
+### Patch Changes
+
+- [#1453](https://github.com/rizom-ai/brains/pull/1453) [`4a30f40`](https://github.com/rizom-ai/brains/commit/4a30f40e7a3ace0af2d7b2a7bc0a1a9e6d948ca4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio shows the capacity report under Brain → Capacity, for admins only: every limit with its setting, how much is in use, and where to change it, with a warning when a plugin did not report. Plugins can read the report through `capacity()` on their runtime.
+- Updated dependencies [[`841b5b3`](https://github.com/rizom-ai/brains/commit/841b5b384dc7c0d8e66898d3ed51060bc9235292), [`4a30f40`](https://github.com/rizom-ai/brains/commit/4a30f40e7a3ace0af2d7b2a7bc0a1a9e6d948ca4)]:
+  - @brains/contracts@0.2.0-alpha.1005
+  - @brains/sdk@0.2.0-alpha.1005
+  - @brains/operator-view-react@0.2.0-alpha.1005
+  - @brains/document@0.2.0-alpha.1005
+  - @brains/app-ui-react@0.2.0-alpha.1005
+  - @brains/console-theme@0.2.0-alpha.1005
+  - @brains/utils@0.2.0-alpha.1005
+
+## 0.2.0-alpha.1004
+
+### Patch Changes
+
+- Updated dependencies [[`c10e3b5`](https://github.com/rizom-ai/brains/commit/c10e3b57b4c195c067ad8988cf9534a93d9f6d83)]:
+  - @brains/contracts@0.2.0-alpha.1004
+  - @brains/sdk@0.2.0-alpha.1004
+  - @brains/operator-view-react@0.2.0-alpha.1004
+  - @brains/document@0.2.0-alpha.1004
+  - @brains/app-ui-react@0.2.0-alpha.1004
+  - @brains/console-theme@0.2.0-alpha.1004
+  - @brains/utils@0.2.0-alpha.1004
+
+## 0.2.0-alpha.1003
+
+### Patch Changes
+
+- Updated dependencies [[`5efb898`](https://github.com/rizom-ai/brains/commit/5efb898864de78b70f194505b2c14475d4e3dbb2)]:
+  - @brains/utils@0.2.0-alpha.1003
+  - @brains/sdk@0.2.0-alpha.1003
+  - @brains/contracts@0.2.0-alpha.1003
+  - @brains/document@0.2.0-alpha.1003
+  - @brains/operator-view-react@0.2.0-alpha.1003
+  - @brains/app-ui-react@0.2.0-alpha.1003
+  - @brains/console-theme@0.2.0-alpha.1003
+
+## 0.2.0-alpha.1002
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1002
+  - @brains/app-ui-react@0.2.0-alpha.1002
+  - @brains/console-theme@0.2.0-alpha.1002
+  - @brains/contracts@0.2.0-alpha.1002
+  - @brains/document@0.2.0-alpha.1002
+  - @brains/operator-view-react@0.2.0-alpha.1002
+  - @brains/utils@0.2.0-alpha.1002
+
+## 0.2.0-alpha.1001
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1001
+  - @brains/app-ui-react@0.2.0-alpha.1001
+  - @brains/console-theme@0.2.0-alpha.1001
+  - @brains/contracts@0.2.0-alpha.1001
+  - @brains/document@0.2.0-alpha.1001
+  - @brains/operator-view-react@0.2.0-alpha.1001
+  - @brains/utils@0.2.0-alpha.1001
+
+## 0.2.0-alpha.1000
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1000
+  - @brains/operator-view-react@0.2.0-alpha.1000
+  - @brains/document@0.2.0-alpha.1000
+  - @brains/app-ui-react@0.2.0-alpha.1000
+  - @brains/console-theme@0.2.0-alpha.1000
+  - @brains/contracts@0.2.0-alpha.1000
+  - @brains/utils@0.2.0-alpha.1000
+
+## 0.2.0-alpha.999
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.999
+  - @brains/app-ui-react@0.2.0-alpha.999
+  - @brains/console-theme@0.2.0-alpha.999
+  - @brains/contracts@0.2.0-alpha.999
+  - @brains/document@0.2.0-alpha.999
+  - @brains/operator-view-react@0.2.0-alpha.999
+  - @brains/utils@0.2.0-alpha.999
+
+## 0.2.0-alpha.998
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.998
+  - @brains/app-ui-react@0.2.0-alpha.998
+  - @brains/console-theme@0.2.0-alpha.998
+  - @brains/contracts@0.2.0-alpha.998
+  - @brains/document@0.2.0-alpha.998
+  - @brains/operator-view-react@0.2.0-alpha.998
+  - @brains/utils@0.2.0-alpha.998
+
+## 0.2.0-alpha.997
+
+### Patch Changes
+
+- Updated dependencies [[`20c0126`](https://github.com/rizom-ai/brains/commit/20c012601fb2161db2d272ffff544c889f207ea0)]:
+  - @brains/sdk@0.2.0-alpha.997
+  - @brains/operator-view-react@0.2.0-alpha.997
+  - @brains/document@0.2.0-alpha.997
+  - @brains/app-ui-react@0.2.0-alpha.997
+  - @brains/console-theme@0.2.0-alpha.997
+  - @brains/contracts@0.2.0-alpha.997
+  - @brains/utils@0.2.0-alpha.997
+
+## 0.2.0-alpha.996
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.996
+  - @brains/app-ui-react@0.2.0-alpha.996
+  - @brains/console-theme@0.2.0-alpha.996
+  - @brains/contracts@0.2.0-alpha.996
+  - @brains/document@0.2.0-alpha.996
+  - @brains/operator-view-react@0.2.0-alpha.996
+  - @brains/utils@0.2.0-alpha.996
+
+## 0.2.0-alpha.995
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.995
+  - @brains/app-ui-react@0.2.0-alpha.995
+  - @brains/console-theme@0.2.0-alpha.995
+  - @brains/contracts@0.2.0-alpha.995
+  - @brains/document@0.2.0-alpha.995
+  - @brains/operator-view-react@0.2.0-alpha.995
+  - @brains/utils@0.2.0-alpha.995
+
+## 0.2.0-alpha.994
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.994
+  - @brains/app-ui-react@0.2.0-alpha.994
+  - @brains/console-theme@0.2.0-alpha.994
+  - @brains/contracts@0.2.0-alpha.994
+  - @brains/document@0.2.0-alpha.994
+  - @brains/operator-view-react@0.2.0-alpha.994
+  - @brains/utils@0.2.0-alpha.994
+
+## 0.2.0-alpha.993
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.993
+  - @brains/document@0.2.0-alpha.993
+  - @brains/operator-view-react@0.2.0-alpha.993
+  - @brains/app-ui-react@0.2.0-alpha.993
+  - @brains/console-theme@0.2.0-alpha.993
+  - @brains/contracts@0.2.0-alpha.993
+  - @brains/utils@0.2.0-alpha.993
+
+## 0.2.0-alpha.992
+
+### Patch Changes
+
+- [#1427](https://github.com/rizom-ai/brains/pull/1427) [`ffd7c90`](https://github.com/rizom-ai/brains/commit/ffd7c90945c1ab9ed22b1d0f4149b3950746f517) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Build starter packages on pack, search the offline authoring reference with `brain package api`, and show focused command help. Test tools by definition with inferred input and output. Omit source maps from the installed Brain and Studio bundles.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.992
+  - @brains/operator-view-react@0.2.0-alpha.992
+  - @brains/app-ui-react@0.2.0-alpha.992
+  - @brains/console-theme@0.2.0-alpha.992
+  - @brains/contracts@0.2.0-alpha.992
+  - @brains/document@0.2.0-alpha.992
+  - @brains/utils@0.2.0-alpha.992
+
+## 0.2.0-alpha.991
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.991
+  - @brains/app-ui-react@0.2.0-alpha.991
+  - @brains/console-theme@0.2.0-alpha.991
+  - @brains/contracts@0.2.0-alpha.991
+  - @brains/document@0.2.0-alpha.991
+  - @brains/operator-view-react@0.2.0-alpha.991
+  - @brains/utils@0.2.0-alpha.991
+
+## 0.2.0-alpha.990
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.990
+  - @brains/app-ui-react@0.2.0-alpha.990
+  - @brains/console-theme@0.2.0-alpha.990
+  - @brains/contracts@0.2.0-alpha.990
+  - @brains/document@0.2.0-alpha.990
+  - @brains/operator-view-react@0.2.0-alpha.990
+  - @brains/utils@0.2.0-alpha.990
+
+## 0.2.0-alpha.989
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.989
+  - @brains/operator-view-react@0.2.0-alpha.989
+  - @brains/app-ui-react@0.2.0-alpha.989
+  - @brains/console-theme@0.2.0-alpha.989
+  - @brains/contracts@0.2.0-alpha.989
+  - @brains/document@0.2.0-alpha.989
+  - @brains/utils@0.2.0-alpha.989
+
+## 0.2.0-alpha.988
+
+### Patch Changes
+
+- Updated dependencies [[`89375d2`](https://github.com/rizom-ai/brains/commit/89375d258ea637a3fffea3a60672d6abc8823c2d)]:
+  - @brains/sdk@0.2.0-alpha.988
+  - @brains/operator-view-react@0.2.0-alpha.988
+  - @brains/app-ui-react@0.2.0-alpha.988
+  - @brains/console-theme@0.2.0-alpha.988
+  - @brains/contracts@0.2.0-alpha.988
+  - @brains/document@0.2.0-alpha.988
+  - @brains/utils@0.2.0-alpha.988
+
+## 0.2.0-alpha.987
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.987
+  - @brains/document@0.2.0-alpha.987
+  - @brains/operator-view-react@0.2.0-alpha.987
+  - @brains/app-ui-react@0.2.0-alpha.987
+  - @brains/console-theme@0.2.0-alpha.987
+  - @brains/contracts@0.2.0-alpha.987
+  - @brains/utils@0.2.0-alpha.987
+
+## 0.2.0-alpha.986
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.986
+  - @brains/app-ui-react@0.2.0-alpha.986
+  - @brains/console-theme@0.2.0-alpha.986
+  - @brains/contracts@0.2.0-alpha.986
+  - @brains/document@0.2.0-alpha.986
+  - @brains/operator-view-react@0.2.0-alpha.986
+  - @brains/utils@0.2.0-alpha.986
+
+## 0.2.0-alpha.985
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.985
+  - @brains/document@0.2.0-alpha.985
+  - @brains/operator-view-react@0.2.0-alpha.985
+  - @brains/app-ui-react@0.2.0-alpha.985
+  - @brains/console-theme@0.2.0-alpha.985
+  - @brains/contracts@0.2.0-alpha.985
+  - @brains/utils@0.2.0-alpha.985
+
+## 0.2.0-alpha.984
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.984
+  - @brains/document@0.2.0-alpha.984
+  - @brains/operator-view-react@0.2.0-alpha.984
+  - @brains/app-ui-react@0.2.0-alpha.984
+  - @brains/console-theme@0.2.0-alpha.984
+  - @brains/contracts@0.2.0-alpha.984
+  - @brains/utils@0.2.0-alpha.984
+
+## 0.2.0-alpha.983
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.983
+  - @brains/app-ui-react@0.2.0-alpha.983
+  - @brains/console-theme@0.2.0-alpha.983
+  - @brains/contracts@0.2.0-alpha.983
+  - @brains/document@0.2.0-alpha.983
+  - @brains/operator-view-react@0.2.0-alpha.983
+  - @brains/utils@0.2.0-alpha.983
+
+## 0.2.0-alpha.982
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.982
+  - @brains/app-ui-react@0.2.0-alpha.982
+  - @brains/console-theme@0.2.0-alpha.982
+  - @brains/contracts@0.2.0-alpha.982
+  - @brains/document@0.2.0-alpha.982
+  - @brains/operator-view-react@0.2.0-alpha.982
+  - @brains/utils@0.2.0-alpha.982
+
+## 0.2.0-alpha.981
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.981
+  - @brains/app-ui-react@0.2.0-alpha.981
+  - @brains/console-theme@0.2.0-alpha.981
+  - @brains/contracts@0.2.0-alpha.981
+  - @brains/document@0.2.0-alpha.981
+  - @brains/operator-view-react@0.2.0-alpha.981
+  - @brains/utils@0.2.0-alpha.981
+
+## 0.2.0-alpha.980
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.980
+  - @brains/app-ui-react@0.2.0-alpha.980
+  - @brains/console-theme@0.2.0-alpha.980
+  - @brains/contracts@0.2.0-alpha.980
+  - @brains/document@0.2.0-alpha.980
+  - @brains/operator-view-react@0.2.0-alpha.980
+  - @brains/utils@0.2.0-alpha.980
+
+## 0.2.0-alpha.979
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.979
+  - @brains/app-ui-react@0.2.0-alpha.979
+  - @brains/console-theme@0.2.0-alpha.979
+  - @brains/contracts@0.2.0-alpha.979
+  - @brains/document@0.2.0-alpha.979
+  - @brains/operator-view-react@0.2.0-alpha.979
+  - @brains/utils@0.2.0-alpha.979
+
+## 0.2.0-alpha.978
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.978
+  - @brains/app-ui-react@0.2.0-alpha.978
+  - @brains/console-theme@0.2.0-alpha.978
+  - @brains/contracts@0.2.0-alpha.978
+  - @brains/document@0.2.0-alpha.978
+  - @brains/operator-view-react@0.2.0-alpha.978
+  - @brains/utils@0.2.0-alpha.978
+
+## 0.2.0-alpha.977
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.977
+  - @brains/app-ui-react@0.2.0-alpha.977
+  - @brains/console-theme@0.2.0-alpha.977
+  - @brains/contracts@0.2.0-alpha.977
+  - @brains/document@0.2.0-alpha.977
+  - @brains/operator-view-react@0.2.0-alpha.977
+  - @brains/utils@0.2.0-alpha.977
+
+## 0.2.0-alpha.976
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.976
+  - @brains/app-ui-react@0.2.0-alpha.976
+  - @brains/console-theme@0.2.0-alpha.976
+  - @brains/contracts@0.2.0-alpha.976
+  - @brains/document@0.2.0-alpha.976
+  - @brains/operator-view-react@0.2.0-alpha.976
+  - @brains/utils@0.2.0-alpha.976
+
+## 0.2.0-alpha.975
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.975
+  - @brains/app-ui-react@0.2.0-alpha.975
+  - @brains/console-theme@0.2.0-alpha.975
+  - @brains/contracts@0.2.0-alpha.975
+  - @brains/document@0.2.0-alpha.975
+  - @brains/operator-view-react@0.2.0-alpha.975
+  - @brains/utils@0.2.0-alpha.975
+
+## 0.2.0-alpha.974
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.974
+  - @brains/app-ui-react@0.2.0-alpha.974
+  - @brains/console-theme@0.2.0-alpha.974
+  - @brains/contracts@0.2.0-alpha.974
+  - @brains/document@0.2.0-alpha.974
+  - @brains/operator-view-react@0.2.0-alpha.974
+  - @brains/utils@0.2.0-alpha.974
+
+## 0.2.0-alpha.973
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.973
+  - @brains/app-ui-react@0.2.0-alpha.973
+  - @brains/console-theme@0.2.0-alpha.973
+  - @brains/contracts@0.2.0-alpha.973
+  - @brains/document@0.2.0-alpha.973
+  - @brains/operator-view-react@0.2.0-alpha.973
+  - @brains/utils@0.2.0-alpha.973
+
+## 0.2.0-alpha.972
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.972
+  - @brains/app-ui-react@0.2.0-alpha.972
+  - @brains/console-theme@0.2.0-alpha.972
+  - @brains/contracts@0.2.0-alpha.972
+  - @brains/document@0.2.0-alpha.972
+  - @brains/operator-view-react@0.2.0-alpha.972
+  - @brains/utils@0.2.0-alpha.972
+
+## 0.2.0-alpha.971
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.971
+  - @brains/app-ui-react@0.2.0-alpha.971
+  - @brains/console-theme@0.2.0-alpha.971
+  - @brains/contracts@0.2.0-alpha.971
+  - @brains/document@0.2.0-alpha.971
+  - @brains/operator-view-react@0.2.0-alpha.971
+  - @brains/utils@0.2.0-alpha.971
+
+## 0.2.0-alpha.970
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.970
+  - @brains/app-ui-react@0.2.0-alpha.970
+  - @brains/console-theme@0.2.0-alpha.970
+  - @brains/contracts@0.2.0-alpha.970
+  - @brains/document@0.2.0-alpha.970
+  - @brains/operator-view-react@0.2.0-alpha.970
+  - @brains/utils@0.2.0-alpha.970
+
+## 0.2.0-alpha.969
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.969
+  - @brains/app-ui-react@0.2.0-alpha.969
+  - @brains/console-theme@0.2.0-alpha.969
+  - @brains/contracts@0.2.0-alpha.969
+  - @brains/document@0.2.0-alpha.969
+  - @brains/operator-view-react@0.2.0-alpha.969
+  - @brains/utils@0.2.0-alpha.969
+
+## 0.2.0-alpha.968
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.968
+  - @brains/document@0.2.0-alpha.968
+  - @brains/operator-view-react@0.2.0-alpha.968
+  - @brains/app-ui-react@0.2.0-alpha.968
+  - @brains/console-theme@0.2.0-alpha.968
+  - @brains/contracts@0.2.0-alpha.968
+  - @brains/utils@0.2.0-alpha.968
+
+## 0.2.0-alpha.967
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.967
+  - @brains/app-ui-react@0.2.0-alpha.967
+  - @brains/console-theme@0.2.0-alpha.967
+  - @brains/contracts@0.2.0-alpha.967
+  - @brains/document@0.2.0-alpha.967
+  - @brains/operator-view-react@0.2.0-alpha.967
+  - @brains/utils@0.2.0-alpha.967
+
+## 0.2.0-alpha.966
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.966
+  - @brains/app-ui-react@0.2.0-alpha.966
+  - @brains/console-theme@0.2.0-alpha.966
+  - @brains/contracts@0.2.0-alpha.966
+  - @brains/document@0.2.0-alpha.966
+  - @brains/operator-view-react@0.2.0-alpha.966
+  - @brains/utils@0.2.0-alpha.966
+
+## 0.2.0-alpha.965
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.965
+  - @brains/app-ui-react@0.2.0-alpha.965
+  - @brains/console-theme@0.2.0-alpha.965
+  - @brains/contracts@0.2.0-alpha.965
+  - @brains/document@0.2.0-alpha.965
+  - @brains/operator-view-react@0.2.0-alpha.965
+  - @brains/utils@0.2.0-alpha.965
+
+## 0.2.0-alpha.964
+
+### Patch Changes
+
+- Updated dependencies [[`5d6b22d`](https://github.com/rizom-ai/brains/commit/5d6b22db490292a703dbf9cb70bc241010d1674b)]:
+  - @brains/contracts@0.2.0-alpha.964
+  - @brains/sdk@0.2.0-alpha.964
+  - @brains/operator-view-react@0.2.0-alpha.964
+  - @brains/document@0.2.0-alpha.964
+  - @brains/app-ui-react@0.2.0-alpha.964
+  - @brains/console-theme@0.2.0-alpha.964
+  - @brains/utils@0.2.0-alpha.964
+
+## 0.2.0-alpha.963
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.963
+  - @brains/app-ui-react@0.2.0-alpha.963
+  - @brains/console-theme@0.2.0-alpha.963
+  - @brains/contracts@0.2.0-alpha.963
+  - @brains/document@0.2.0-alpha.963
+  - @brains/operator-view-react@0.2.0-alpha.963
+  - @brains/utils@0.2.0-alpha.963
+
+## 0.2.0-alpha.962
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.962
+  - @brains/app-ui-react@0.2.0-alpha.962
+  - @brains/console-theme@0.2.0-alpha.962
+  - @brains/contracts@0.2.0-alpha.962
+  - @brains/document@0.2.0-alpha.962
+  - @brains/operator-view-react@0.2.0-alpha.962
+  - @brains/utils@0.2.0-alpha.962
+
+## 0.2.0-alpha.961
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.961
+  - @brains/app-ui-react@0.2.0-alpha.961
+  - @brains/console-theme@0.2.0-alpha.961
+  - @brains/contracts@0.2.0-alpha.961
+  - @brains/document@0.2.0-alpha.961
+  - @brains/operator-view-react@0.2.0-alpha.961
+  - @brains/utils@0.2.0-alpha.961
+
+## 0.2.0-alpha.960
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.960
+  - @brains/app-ui-react@0.2.0-alpha.960
+  - @brains/console-theme@0.2.0-alpha.960
+  - @brains/contracts@0.2.0-alpha.960
+  - @brains/document@0.2.0-alpha.960
+  - @brains/operator-view-react@0.2.0-alpha.960
+  - @brains/utils@0.2.0-alpha.960
+
+## 0.2.0-alpha.959
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.959
+  - @brains/app-ui-react@0.2.0-alpha.959
+  - @brains/console-theme@0.2.0-alpha.959
+  - @brains/contracts@0.2.0-alpha.959
+  - @brains/document@0.2.0-alpha.959
+  - @brains/operator-view-react@0.2.0-alpha.959
+  - @brains/utils@0.2.0-alpha.959
+
+## 0.2.0-alpha.958
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.958
+  - @brains/app-ui-react@0.2.0-alpha.958
+  - @brains/console-theme@0.2.0-alpha.958
+  - @brains/contracts@0.2.0-alpha.958
+  - @brains/document@0.2.0-alpha.958
+  - @brains/operator-view-react@0.2.0-alpha.958
+  - @brains/utils@0.2.0-alpha.958
+
+## 0.2.0-alpha.957
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.957
+  - @brains/app-ui-react@0.2.0-alpha.957
+  - @brains/console-theme@0.2.0-alpha.957
+  - @brains/contracts@0.2.0-alpha.957
+  - @brains/document@0.2.0-alpha.957
+  - @brains/operator-view-react@0.2.0-alpha.957
+  - @brains/utils@0.2.0-alpha.957
+
+## 0.2.0-alpha.956
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.956
+  - @brains/app-ui-react@0.2.0-alpha.956
+  - @brains/console-theme@0.2.0-alpha.956
+  - @brains/contracts@0.2.0-alpha.956
+  - @brains/document@0.2.0-alpha.956
+  - @brains/operator-view-react@0.2.0-alpha.956
+  - @brains/utils@0.2.0-alpha.956
+
+## 0.2.0-alpha.955
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.955
+  - @brains/app-ui-react@0.2.0-alpha.955
+  - @brains/console-theme@0.2.0-alpha.955
+  - @brains/contracts@0.2.0-alpha.955
+  - @brains/document@0.2.0-alpha.955
+  - @brains/operator-view-react@0.2.0-alpha.955
+  - @brains/utils@0.2.0-alpha.955
+
+## 0.2.0-alpha.954
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.954
+  - @brains/app-ui-react@0.2.0-alpha.954
+  - @brains/console-theme@0.2.0-alpha.954
+  - @brains/contracts@0.2.0-alpha.954
+  - @brains/document@0.2.0-alpha.954
+  - @brains/operator-view-react@0.2.0-alpha.954
+  - @brains/utils@0.2.0-alpha.954
+
+## 0.2.0-alpha.953
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.953
+  - @brains/app-ui-react@0.2.0-alpha.953
+  - @brains/console-theme@0.2.0-alpha.953
+  - @brains/contracts@0.2.0-alpha.953
+  - @brains/document@0.2.0-alpha.953
+  - @brains/operator-view-react@0.2.0-alpha.953
+  - @brains/utils@0.2.0-alpha.953
+
+## 0.2.0-alpha.952
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.952
+  - @brains/app-ui-react@0.2.0-alpha.952
+  - @brains/console-theme@0.2.0-alpha.952
+  - @brains/contracts@0.2.0-alpha.952
+  - @brains/document@0.2.0-alpha.952
+  - @brains/operator-view-react@0.2.0-alpha.952
+  - @brains/utils@0.2.0-alpha.952
+
+## 0.2.0-alpha.951
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.951
+  - @brains/app-ui-react@0.2.0-alpha.951
+  - @brains/console-theme@0.2.0-alpha.951
+  - @brains/contracts@0.2.0-alpha.951
+  - @brains/document@0.2.0-alpha.951
+  - @brains/operator-view-react@0.2.0-alpha.951
+  - @brains/utils@0.2.0-alpha.951
+
+## 0.2.0-alpha.950
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.950
+  - @brains/app-ui-react@0.2.0-alpha.950
+  - @brains/console-theme@0.2.0-alpha.950
+  - @brains/contracts@0.2.0-alpha.950
+  - @brains/document@0.2.0-alpha.950
+  - @brains/operator-view-react@0.2.0-alpha.950
+  - @brains/utils@0.2.0-alpha.950
+
+## 0.2.0-alpha.949
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.949
+  - @brains/app-ui-react@0.2.0-alpha.949
+  - @brains/console-theme@0.2.0-alpha.949
+  - @brains/contracts@0.2.0-alpha.949
+  - @brains/document@0.2.0-alpha.949
+  - @brains/operator-view-react@0.2.0-alpha.949
+  - @brains/utils@0.2.0-alpha.949
+
+## 0.2.0-alpha.948
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.948
+  - @brains/app-ui-react@0.2.0-alpha.948
+  - @brains/console-theme@0.2.0-alpha.948
+  - @brains/contracts@0.2.0-alpha.948
+  - @brains/document@0.2.0-alpha.948
+  - @brains/operator-view-react@0.2.0-alpha.948
+  - @brains/utils@0.2.0-alpha.948
+
+## 0.2.0-alpha.947
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.947
+  - @brains/app-ui-react@0.2.0-alpha.947
+  - @brains/console-theme@0.2.0-alpha.947
+  - @brains/contracts@0.2.0-alpha.947
+  - @brains/document@0.2.0-alpha.947
+  - @brains/operator-view-react@0.2.0-alpha.947
+  - @brains/utils@0.2.0-alpha.947
+
+## 0.2.0-alpha.946
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.946
+  - @brains/app-ui-react@0.2.0-alpha.946
+  - @brains/console-theme@0.2.0-alpha.946
+  - @brains/contracts@0.2.0-alpha.946
+  - @brains/document@0.2.0-alpha.946
+  - @brains/operator-view-react@0.2.0-alpha.946
+  - @brains/utils@0.2.0-alpha.946
+
+## 0.2.0-alpha.945
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.945
+  - @brains/app-ui-react@0.2.0-alpha.945
+  - @brains/console-theme@0.2.0-alpha.945
+  - @brains/contracts@0.2.0-alpha.945
+  - @brains/document@0.2.0-alpha.945
+  - @brains/operator-view-react@0.2.0-alpha.945
+  - @brains/utils@0.2.0-alpha.945
+
+## 0.2.0-alpha.944
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.944
+  - @brains/app-ui-react@0.2.0-alpha.944
+  - @brains/console-theme@0.2.0-alpha.944
+  - @brains/contracts@0.2.0-alpha.944
+  - @brains/document@0.2.0-alpha.944
+  - @brains/operator-view-react@0.2.0-alpha.944
+  - @brains/utils@0.2.0-alpha.944
+
+## 0.2.0-alpha.943
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.943
+  - @brains/app-ui-react@0.2.0-alpha.943
+  - @brains/console-theme@0.2.0-alpha.943
+  - @brains/contracts@0.2.0-alpha.943
+  - @brains/document@0.2.0-alpha.943
+  - @brains/operator-view-react@0.2.0-alpha.943
+  - @brains/utils@0.2.0-alpha.943
+
+## 0.2.0-alpha.942
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.942
+  - @brains/app-ui-react@0.2.0-alpha.942
+  - @brains/console-theme@0.2.0-alpha.942
+  - @brains/contracts@0.2.0-alpha.942
+  - @brains/document@0.2.0-alpha.942
+  - @brains/operator-view-react@0.2.0-alpha.942
+  - @brains/utils@0.2.0-alpha.942
+
+## 0.2.0-alpha.941
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.941
+  - @brains/app-ui-react@0.2.0-alpha.941
+  - @brains/console-theme@0.2.0-alpha.941
+  - @brains/contracts@0.2.0-alpha.941
+  - @brains/document@0.2.0-alpha.941
+  - @brains/operator-view-react@0.2.0-alpha.941
+  - @brains/utils@0.2.0-alpha.941
+
+## 0.2.0-alpha.940
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.940
+  - @brains/app-ui-react@0.2.0-alpha.940
+  - @brains/console-theme@0.2.0-alpha.940
+  - @brains/contracts@0.2.0-alpha.940
+  - @brains/document@0.2.0-alpha.940
+  - @brains/operator-view-react@0.2.0-alpha.940
+  - @brains/utils@0.2.0-alpha.940
+
+## 0.2.0-alpha.939
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.939
+  - @brains/app-ui-react@0.2.0-alpha.939
+  - @brains/console-theme@0.2.0-alpha.939
+  - @brains/contracts@0.2.0-alpha.939
+  - @brains/document@0.2.0-alpha.939
+  - @brains/operator-view-react@0.2.0-alpha.939
+  - @brains/utils@0.2.0-alpha.939
+
+## 0.2.0-alpha.938
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.938
+  - @brains/app-ui-react@0.2.0-alpha.938
+  - @brains/console-theme@0.2.0-alpha.938
+  - @brains/contracts@0.2.0-alpha.938
+  - @brains/document@0.2.0-alpha.938
+  - @brains/operator-view-react@0.2.0-alpha.938
+  - @brains/utils@0.2.0-alpha.938
+
+## 0.2.0-alpha.937
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.937
+  - @brains/app-ui-react@0.2.0-alpha.937
+  - @brains/console-theme@0.2.0-alpha.937
+  - @brains/contracts@0.2.0-alpha.937
+  - @brains/document@0.2.0-alpha.937
+  - @brains/operator-view-react@0.2.0-alpha.937
+  - @brains/utils@0.2.0-alpha.937
+
+## 0.2.0-alpha.936
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.936
+  - @brains/app-ui-react@0.2.0-alpha.936
+  - @brains/console-theme@0.2.0-alpha.936
+  - @brains/contracts@0.2.0-alpha.936
+  - @brains/document@0.2.0-alpha.936
+  - @brains/operator-view-react@0.2.0-alpha.936
+  - @brains/utils@0.2.0-alpha.936
+
+## 0.2.0-alpha.935
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.935
+  - @brains/app-ui-react@0.2.0-alpha.935
+  - @brains/console-theme@0.2.0-alpha.935
+  - @brains/contracts@0.2.0-alpha.935
+  - @brains/document@0.2.0-alpha.935
+  - @brains/operator-view-react@0.2.0-alpha.935
+  - @brains/utils@0.2.0-alpha.935
+
+## 0.2.0-alpha.934
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.934
+  - @brains/app-ui-react@0.2.0-alpha.934
+  - @brains/console-theme@0.2.0-alpha.934
+  - @brains/contracts@0.2.0-alpha.934
+  - @brains/document@0.2.0-alpha.934
+  - @brains/operator-view-react@0.2.0-alpha.934
+  - @brains/utils@0.2.0-alpha.934
+
+## 0.2.0-alpha.933
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.933
+  - @brains/app-ui-react@0.2.0-alpha.933
+  - @brains/console-theme@0.2.0-alpha.933
+  - @brains/contracts@0.2.0-alpha.933
+  - @brains/document@0.2.0-alpha.933
+  - @brains/operator-view-react@0.2.0-alpha.933
+  - @brains/utils@0.2.0-alpha.933
+
+## 0.2.0-alpha.932
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.932
+  - @brains/app-ui-react@0.2.0-alpha.932
+  - @brains/console-theme@0.2.0-alpha.932
+  - @brains/contracts@0.2.0-alpha.932
+  - @brains/document@0.2.0-alpha.932
+  - @brains/operator-view-react@0.2.0-alpha.932
+  - @brains/utils@0.2.0-alpha.932
+
+## 0.2.0-alpha.931
+
+### Patch Changes
+
+- [#1327](https://github.com/rizom-ai/brains/pull/1327) [`3cf043c`](https://github.com/rizom-ai/brains/commit/3cf043c60185e58aeb478b449903af4ad6a804f0) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Following a link to another brain's entry now opens what your brain can show you, not only a page.
+
+  - **A copy your brain holds opens from here.** When your brain keeps a shared copy of the entry a link names, following the link opens that copy without asking the other brain: in Studio, the copy's entry, read-only; in Obsidian and Neovim, its file at `@brain/type/id.md`. A copy whose owner stopped sharing it does not count, and the copy's own visibility decides who sees it.
+  - **An entry a trusted brain shares with yours opens as its text.** When a brain that trusts yours shares an entry with it and your brain keeps no copy, following a link to it shows the entry's text, read-only: in Neovim, in a buffer named `brain://@brain/type/id`; in Obsidian, in a window over your note; in Studio, in a new tab. Only people at trusted or above see it, as with shared copies. Nothing of it is kept.
+  - **Older editors keep working as before.** The drive's `.brain/resolve` gives copies and shared text only to an editor that asks for them with `readable=1`. An older Obsidian or Neovim plugin, or an older `brain vault`, gets the same answers as before: a page, or that there is none.
+
+- Updated dependencies [[`3cf043c`](https://github.com/rizom-ai/brains/commit/3cf043c60185e58aeb478b449903af4ad6a804f0)]:
+  - @brains/contracts@0.2.0-alpha.931
+  - @brains/sdk@0.2.0-alpha.931
+  - @brains/operator-view-react@0.2.0-alpha.931
+  - @brains/document@0.2.0-alpha.931
+  - @brains/app-ui-react@0.2.0-alpha.931
+  - @brains/console-theme@0.2.0-alpha.931
+  - @brains/utils@0.2.0-alpha.931
+
+## 0.2.0-alpha.930
+
+### Patch Changes
+
+- Updated dependencies [[`fe692e7`](https://github.com/rizom-ai/brains/commit/fe692e7ad571a1ebf608480c7cb02cd95c0c7944)]:
+  - @brains/utils@0.2.0-alpha.930
+  - @brains/contracts@0.2.0-alpha.930
+  - @brains/sdk@0.2.0-alpha.930
+  - @brains/document@0.2.0-alpha.930
+  - @brains/operator-view-react@0.2.0-alpha.930
+  - @brains/app-ui-react@0.2.0-alpha.930
+  - @brains/console-theme@0.2.0-alpha.930
+
+## 0.2.0-alpha.929
+
+### Patch Changes
+
+- Updated dependencies [[`5577ad7`](https://github.com/rizom-ai/brains/commit/5577ad76cc46eec0a5209dbbcb7f7201a5c299c8)]:
+  - @brains/contracts@0.2.0-alpha.929
+  - @brains/sdk@0.2.0-alpha.929
+  - @brains/operator-view-react@0.2.0-alpha.929
+  - @brains/document@0.2.0-alpha.929
+  - @brains/app-ui-react@0.2.0-alpha.929
+  - @brains/console-theme@0.2.0-alpha.929
+  - @brains/utils@0.2.0-alpha.929
+
+## 0.2.0-alpha.928
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.928
+  - @brains/app-ui-react@0.2.0-alpha.928
+  - @brains/console-theme@0.2.0-alpha.928
+  - @brains/contracts@0.2.0-alpha.928
+  - @brains/document@0.2.0-alpha.928
+  - @brains/operator-view-react@0.2.0-alpha.928
+  - @brains/utils@0.2.0-alpha.928
+
+## 0.2.0-alpha.927
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.927
+  - @brains/app-ui-react@0.2.0-alpha.927
+  - @brains/console-theme@0.2.0-alpha.927
+  - @brains/contracts@0.2.0-alpha.927
+  - @brains/document@0.2.0-alpha.927
+  - @brains/operator-view-react@0.2.0-alpha.927
+  - @brains/utils@0.2.0-alpha.927
+
+## 0.2.0-alpha.926
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.926
+  - @brains/app-ui-react@0.2.0-alpha.926
+  - @brains/console-theme@0.2.0-alpha.926
+  - @brains/contracts@0.2.0-alpha.926
+  - @brains/document@0.2.0-alpha.926
+  - @brains/operator-view-react@0.2.0-alpha.926
+  - @brains/utils@0.2.0-alpha.926
+
+## 0.2.0-alpha.925
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.925
+  - @brains/app-ui-react@0.2.0-alpha.925
+  - @brains/console-theme@0.2.0-alpha.925
+  - @brains/contracts@0.2.0-alpha.925
+  - @brains/document@0.2.0-alpha.925
+  - @brains/operator-view-react@0.2.0-alpha.925
+  - @brains/utils@0.2.0-alpha.925
+
+## 0.2.0-alpha.924
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.924
+  - @brains/app-ui-react@0.2.0-alpha.924
+  - @brains/console-theme@0.2.0-alpha.924
+  - @brains/contracts@0.2.0-alpha.924
+  - @brains/document@0.2.0-alpha.924
+  - @brains/operator-view-react@0.2.0-alpha.924
+  - @brains/utils@0.2.0-alpha.924
+
+## 0.2.0-alpha.923
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.923
+  - @brains/app-ui-react@0.2.0-alpha.923
+  - @brains/console-theme@0.2.0-alpha.923
+  - @brains/contracts@0.2.0-alpha.923
+  - @brains/document@0.2.0-alpha.923
+  - @brains/operator-view-react@0.2.0-alpha.923
+  - @brains/utils@0.2.0-alpha.923
+
+## 0.2.0-alpha.922
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.922
+  - @brains/app-ui-react@0.2.0-alpha.922
+  - @brains/console-theme@0.2.0-alpha.922
+  - @brains/contracts@0.2.0-alpha.922
+  - @brains/document@0.2.0-alpha.922
+  - @brains/operator-view-react@0.2.0-alpha.922
+  - @brains/utils@0.2.0-alpha.922
+
+## 0.2.0-alpha.921
+
+### Patch Changes
+
+- Updated dependencies [[`8e790b1`](https://github.com/rizom-ai/brains/commit/8e790b13f6921d899f6e989fc705932e6959329d), [`b37a06c`](https://github.com/rizom-ai/brains/commit/b37a06c5f4564d78e836d79186fa8201f0a50aac)]:
+  - @brains/utils@0.2.0-alpha.921
+  - @brains/contracts@0.2.0-alpha.921
+  - @brains/sdk@0.2.0-alpha.921
+  - @brains/document@0.2.0-alpha.921
+  - @brains/operator-view-react@0.2.0-alpha.921
+  - @brains/app-ui-react@0.2.0-alpha.921
+  - @brains/console-theme@0.2.0-alpha.921
+
+## 0.2.0-alpha.920
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.920
+  - @brains/app-ui-react@0.2.0-alpha.920
+  - @brains/console-theme@0.2.0-alpha.920
+  - @brains/contracts@0.2.0-alpha.920
+  - @brains/document@0.2.0-alpha.920
+  - @brains/operator-view-react@0.2.0-alpha.920
+  - @brains/utils@0.2.0-alpha.920
+
+## 0.2.0-alpha.919
+
+### Patch Changes
+
+- [#1304](https://github.com/rizom-ai/brains/pull/1304) [`054803d`](https://github.com/rizom-ai/brains/commit/054803de949b11759e2bda080d304f053d0b0843) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Opening Ask beside an entry no longer rebuilds the editor, so the writing keeps its cursor, scroll and undo history. Ask now puts the cursor in its message box when you open it, and gives focus back to the Ask button when you close it. A dropdown's hint in an entry's fields now shows below it, as other fields' hints do. On the dashboard, the empty network message, the topic list's numbers and counts, and the network map's key are easier to read, and screen readers read each map label once.
+- Updated dependencies [[`054803d`](https://github.com/rizom-ai/brains/commit/054803de949b11759e2bda080d304f053d0b0843)]:
+  - @brains/app-ui-react@0.2.0-alpha.919
+  - @brains/operator-view-react@0.2.0-alpha.919
+  - @brains/sdk@0.2.0-alpha.919
+  - @brains/console-theme@0.2.0-alpha.919
+  - @brains/contracts@0.2.0-alpha.919
+  - @brains/document@0.2.0-alpha.919
+  - @brains/utils@0.2.0-alpha.919
+
+## 0.2.0-alpha.918
+
+### Patch Changes
+
+- Updated dependencies [[`19122c2`](https://github.com/rizom-ai/brains/commit/19122c27d0473ac7363131f02daeb9b8e4291cdc)]:
+  - @brains/contracts@0.2.0-alpha.918
+  - @brains/sdk@0.2.0-alpha.918
+  - @brains/operator-view-react@0.2.0-alpha.918
+  - @brains/document@0.2.0-alpha.918
+  - @brains/app-ui-react@0.2.0-alpha.918
+  - @brains/console-theme@0.2.0-alpha.918
+  - @brains/utils@0.2.0-alpha.918
+
+## 0.2.0-alpha.917
+
+### Patch Changes
+
+- [#1305](https://github.com/rizom-ai/brains/pull/1305) [`f9c463e`](https://github.com/rizom-ai/brains/commit/f9c463ea0e8609c0912f941c0fe5ba7306f64cc2) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A source your brain's answer drew from another brain now opens as a link to that brain's entry does.
+
+  - When your brain asks a brain it is connected with, each source that brain cites carries its address, `@yeehaa.io/post/scale`, made from that brain's domain and the entry's type and id.
+  - In Neovim's Ask pane such a source shows its address. Enter opens it as `gf` opens a link to it: its page in the browser, or why it cannot open. `i` on it inserts `[[@yeehaa.io/post/scale|Its Title]]` at the cursor in the note beside the pane.
+  - In Obsidian's Ask panel a click on such a source opens it the same way, and **Insert link** puts that link at the cursor in your note.
+  - In Studio's chat a source with a page still opens that page. One without a page opens through its address, in a new tab.
+  - The drive's Ask answer gives such a source as `address` beside its `url`, never as a file of yours; `brain vault --json` passes it on.
+
+- Updated dependencies [[`f9c463e`](https://github.com/rizom-ai/brains/commit/f9c463ea0e8609c0912f941c0fe5ba7306f64cc2)]:
+  - @brains/contracts@0.2.0-alpha.917
+  - @brains/sdk@0.2.0-alpha.917
+  - @brains/console-theme@0.2.0-alpha.917
+  - @brains/operator-view-react@0.2.0-alpha.917
+  - @brains/document@0.2.0-alpha.917
+  - @brains/app-ui-react@0.2.0-alpha.917
+  - @brains/utils@0.2.0-alpha.917
+
+## 0.2.0-alpha.916
+
+### Patch Changes
+
+- [#1299](https://github.com/rizom-ai/brains/pull/1299) [`db7735f`](https://github.com/rizom-ai/brains/commit/db7735f58704c5b911775c6e31f5799203036fdf) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Link to an entry of a brain yours is connected with, from your editor: `[[@yeehaa.io/post/scale|Scale Without a Center]]`.
+
+  - In Neovim, type `[[@` and completion offers the brains yours is connected with. Pick one and type a few words: completion offers that brain's entries, and picking one writes the link with its title. `gf` on such a link opens the entry's page in the browser, or says that its brain does not answer or shows no such entry.
+  - In Obsidian, the same after `[[@`. Clicking such a link opens the entry's page in the browser, where Obsidian would otherwise make a new file of it.
+  - In Studio's editor, a ⌘-click on such a link opens the entry's page in a new tab.
+  - The page comes from what your brain last heard of a link you saved, or from asking that brain now. Only the words you type are sent to it.
+  - The drive answers `.brain/brains` with the brains you may link to and `.brain/resolve?address=@brain/type/id` with an entry's title and page; `brain vault --json` passes both on as `brains` and `resolve` lines.
+
+- Updated dependencies [[`db7735f`](https://github.com/rizom-ai/brains/commit/db7735f58704c5b911775c6e31f5799203036fdf)]:
+  - @brains/contracts@0.2.0-alpha.916
+  - @brains/sdk@0.2.0-alpha.916
+  - @brains/operator-view-react@0.2.0-alpha.916
+  - @brains/document@0.2.0-alpha.916
+  - @brains/app-ui-react@0.2.0-alpha.916
+  - @brains/console-theme@0.2.0-alpha.916
+  - @brains/utils@0.2.0-alpha.916
+
+## 0.2.0-alpha.915
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/console-theme@0.2.0-alpha.915
+  - @brains/sdk@0.2.0-alpha.915
+  - @brains/app-ui-react@0.2.0-alpha.915
+  - @brains/contracts@0.2.0-alpha.915
+  - @brains/document@0.2.0-alpha.915
+  - @brains/operator-view-react@0.2.0-alpha.915
+  - @brains/utils@0.2.0-alpha.915
+
+## 0.2.0-alpha.914
+
+### Patch Changes
+
+- Updated dependencies [[`1afee20`](https://github.com/rizom-ai/brains/commit/1afee20a470570468962b7dc922215e0d53ee551)]:
+  - @brains/contracts@0.2.0-alpha.914
+  - @brains/sdk@0.2.0-alpha.914
+  - @brains/operator-view-react@0.2.0-alpha.914
+  - @brains/document@0.2.0-alpha.914
+  - @brains/app-ui-react@0.2.0-alpha.914
+  - @brains/console-theme@0.2.0-alpha.914
+  - @brains/utils@0.2.0-alpha.914
+
+## 0.2.0-alpha.913
+
+### Patch Changes
+
+- [#1300](https://github.com/rizom-ai/brains/pull/1300) [`222bd53`](https://github.com/rizom-ai/brains/commit/222bd532d3b5cf4eb706b40d2382dab4af06da9f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The board declares the lifecycle of action items:
+
+  - A lifecycle can name the one entity type it governs, for a workspace that links every type; the shell refuses its steps on any other type.
+  - A step whose action asks a fixed question carries it, and Studio asks it before taking the step.
+  - The board declares To do → Doing → Blocked → Done, with Dropped off the path, and its steps as their own actions (start, block, finish, reopen, drop) in place of `move`. A card's moves and drop targets come from the declaration, and an action item's own page in Studio offers the same steps.
+  - `@rizom/brain/services` exports `entityLifecycleSchema`, `lifecycleStepsFrom` and their types.
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.913
+  - @brains/operator-view-react@0.2.0-alpha.913
+  - @brains/app-ui-react@0.2.0-alpha.913
+  - @brains/console-theme@0.2.0-alpha.913
+  - @brains/contracts@0.2.0-alpha.913
+  - @brains/document@0.2.0-alpha.913
+  - @brains/utils@0.2.0-alpha.913
+
+## 0.2.0-alpha.912
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.912
+  - @brains/app-ui-react@0.2.0-alpha.912
+  - @brains/console-theme@0.2.0-alpha.912
+  - @brains/contracts@0.2.0-alpha.912
+  - @brains/document@0.2.0-alpha.912
+  - @brains/operator-view-react@0.2.0-alpha.912
+  - @brains/utils@0.2.0-alpha.912
+
+## 0.2.0-alpha.911
+
+### Patch Changes
+
+- Updated dependencies [[`7606608`](https://github.com/rizom-ai/brains/commit/76066082b68edb22bd50ec9c4d0441424247b8e2)]:
+  - @brains/contracts@0.2.0-alpha.911
+  - @brains/operator-view-react@0.2.0-alpha.911
+  - @brains/sdk@0.2.0-alpha.911
+  - @brains/document@0.2.0-alpha.911
+  - @brains/app-ui-react@0.2.0-alpha.911
+  - @brains/console-theme@0.2.0-alpha.911
+  - @brains/utils@0.2.0-alpha.911
+
+## 0.2.0-alpha.910
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.910
+  - @brains/app-ui-react@0.2.0-alpha.910
+  - @brains/console-theme@0.2.0-alpha.910
+  - @brains/contracts@0.2.0-alpha.910
+  - @brains/document@0.2.0-alpha.910
+  - @brains/operator-view-react@0.2.0-alpha.910
+  - @brains/utils@0.2.0-alpha.910
+
+## 0.2.0-alpha.909
+
+### Patch Changes
+
+- Updated dependencies [[`ad7eec6`](https://github.com/rizom-ai/brains/commit/ad7eec601ed0f88066c6fa6cc128b4ebf87b0753)]:
+  - @brains/contracts@0.2.0-alpha.909
+  - @brains/sdk@0.2.0-alpha.909
+  - @brains/operator-view-react@0.2.0-alpha.909
+  - @brains/document@0.2.0-alpha.909
+  - @brains/app-ui-react@0.2.0-alpha.909
+  - @brains/console-theme@0.2.0-alpha.909
+  - @brains/utils@0.2.0-alpha.909
+
+## 0.2.0-alpha.908
+
+### Patch Changes
+
+- [#1295](https://github.com/rizom-ai/brains/pull/1295) [`c267c1e`](https://github.com/rizom-ai/brains/commit/c267c1e8df267d8c8f2dc3e1df0913a8ebe2ad5d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A note can link to another brain's entry, and the site links to that entry's page.
+
+  - Write the link as `[[@yeehaa.io/post/scale-without-a-center|words]]`: the brain's domain after `@`, then the entry's type and id, as a link to your own brain's entry is written.
+  - When an entry with such a link is saved, your brain asks that brain where the entry is, and asks again every day. The site links the words to the entry's page there once that brain answers. An entry that brain does not show publicly stays as its words, never a dead link.
+  - Any brain may ask yours where one of your public, published entries is. It gets the title and the page, never the text, and no AI model runs to answer.
+  - Studio shows such a link as its words for now.
+  - A type name is lowercase letters, digits and dashes, starting with a letter, so it is never mistaken for a brain's domain. A plugin registering any other name is refused.
+
+- Updated dependencies [[`c267c1e`](https://github.com/rizom-ai/brains/commit/c267c1e8df267d8c8f2dc3e1df0913a8ebe2ad5d)]:
+  - @brains/utils@0.2.0-alpha.908
+  - @brains/contracts@0.2.0-alpha.908
+  - @brains/sdk@0.2.0-alpha.908
+  - @brains/document@0.2.0-alpha.908
+  - @brains/operator-view-react@0.2.0-alpha.908
+  - @brains/app-ui-react@0.2.0-alpha.908
+  - @brains/console-theme@0.2.0-alpha.908
+
+## 0.2.0-alpha.907
+
+### Patch Changes
+
+- [#1294](https://github.com/rizom-ai/brains/pull/1294) [`ab81d6b`](https://github.com/rizom-ai/brains/commit/ab81d6bd3a4d7c85db86b630dbab5515925879cb) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Entity types declare their lifecycle:
+
+  - A Studio workspace declares `lifecycle`: its entity types' states in path order and the steps its actions take between them. It replaces `publishesEntityTypes`.
+  - The shell runs the declaration as a state machine (xstate) and refuses a step the entry's current state does not allow, before the action runs.
+  - content-pipeline declares draft → queued → published, with failed off the path; its own per-action status checks are gone.
+  - Studio draws the path on the entry, with the steps open from where it stands, and asks first for a step whose action needs a confirmation.
+
+- Updated dependencies [[`1316e87`](https://github.com/rizom-ai/brains/commit/1316e8753c4ca20e845f589989d29f68a2087552)]:
+  - @brains/operator-view-react@0.2.0-alpha.907
+  - @brains/sdk@0.2.0-alpha.907
+  - @brains/app-ui-react@0.2.0-alpha.907
+  - @brains/console-theme@0.2.0-alpha.907
+  - @brains/contracts@0.2.0-alpha.907
+  - @brains/document@0.2.0-alpha.907
+  - @brains/utils@0.2.0-alpha.907
+
+## 0.2.0-alpha.906
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.906
+  - @brains/app-ui-react@0.2.0-alpha.906
+  - @brains/console-theme@0.2.0-alpha.906
+  - @brains/contracts@0.2.0-alpha.906
+  - @brains/document@0.2.0-alpha.906
+  - @brains/operator-view-react@0.2.0-alpha.906
+  - @brains/utils@0.2.0-alpha.906
+
+## 0.2.0-alpha.905
+
+### Patch Changes
+
+- [#1290](https://github.com/rizom-ai/brains/pull/1290) [`7847d0b`](https://github.com/rizom-ai/brains/commit/7847d0be6b21cd4461f7413aff70241036f0c47c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The Publish page has a Calendar under its board: what is scheduled and what went out, in time order, each marked Scheduled or Published and shown in the reader's own time.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.905
+  - @brains/app-ui-react@0.2.0-alpha.905
+  - @brains/console-theme@0.2.0-alpha.905
+  - @brains/contracts@0.2.0-alpha.905
+  - @brains/document@0.2.0-alpha.905
+  - @brains/operator-view-react@0.2.0-alpha.905
+  - @brains/utils@0.2.0-alpha.905
+
+## 0.2.0-alpha.904
+
+### Patch Changes
+
+- [#1291](https://github.com/rizom-ai/brains/pull/1291) [`e701740`](https://github.com/rizom-ai/brains/commit/e70174088cdd090f6155438b51d486f41ae9c629) Thanks [@yeehaa123](https://github.com/yeehaa123)! - ⌘K does more:
+
+  - Before anything is typed, a Recent group lists the entries last opened in this browser.
+  - An action that asks for something can be offered too: choosing it opens its page with its form showing. Invite someone opens Administration's Invitations with Add a person open.
+  - With an entry open whose type can be published, Publish this goes through the entry's own confirmation; Ask about it shows only where it can be asked about.
+
+- Updated dependencies [[`7a19f30`](https://github.com/rizom-ai/brains/commit/7a19f3084838b1361370435e536bb7aa756b15eb)]:
+  - @brains/console-theme@0.2.0-alpha.904
+  - @brains/operator-view-react@0.2.0-alpha.904
+  - @brains/sdk@0.2.0-alpha.904
+  - @brains/app-ui-react@0.2.0-alpha.904
+  - @brains/contracts@0.2.0-alpha.904
+  - @brains/document@0.2.0-alpha.904
+  - @brains/utils@0.2.0-alpha.904
+
+## 0.2.0-alpha.903
+
+### Patch Changes
+
+- [#1288](https://github.com/rizom-ai/brains/pull/1288) [`f5966b0`](https://github.com/rizom-ai/brains/commit/f5966b00a044f94e4593bf3469f8135733d9e344) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An entry can be published at a chosen time. On the Publish board, Schedule… on a draft or a queued entry asks for a date and time, in the browser's own time; the entry then waits under Scheduled and goes out when its time comes, whatever its type's usual schedule. A scheduled entry can change its time, go back to publishing in its turn, or back to drafts. The time is kept across restarts. Action forms gain a date-and-time control.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.903
+  - @brains/app-ui-react@0.2.0-alpha.903
+  - @brains/console-theme@0.2.0-alpha.903
+  - @brains/contracts@0.2.0-alpha.903
+  - @brains/document@0.2.0-alpha.903
+  - @brains/operator-view-react@0.2.0-alpha.903
+  - @brains/utils@0.2.0-alpha.903
+
+## 0.2.0-alpha.902
+
+### Patch Changes
+
+- [#1286](https://github.com/rizom-ai/brains/pull/1286) [`bafe2fb`](https://github.com/rizom-ai/brains/commit/bafe2fb9a71912058324cae5d5a52cdea858f9c4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Open items and lists read well on a phone:
+
+  - An open Inbox, Memory or Board item has the screen to itself: the list's counts, filters and pager step aside, and the top bar leads back without offering the page's own action.
+  - An open Inbox item shows who it is from, when it came and its priority; Inbox actions say "Mark done".
+  - An open Board card can be moved, dropped, opened in the editor and traced to its conversation, and no longer repeats its title as its text.
+  - Entries without an editable title keep their name on the page.
+  - While entries are picked for Refine, the top bar says how many.
+  - List pages lose the empty band under the top bar; Library's Compact moves into the filter panel and the pager stops repeating the total.
+  - Ask's send button sits at the end of the composer; Save and Publish are shorter in the top bar.
+  - Chat's link to an entry names it; Memory's kind filter reads "All kinds".
+  - The Library sheet counts images and documents.
+  - A chart with marked days names them under it, and the marks show in dark mode.
+
+- [#1287](https://github.com/rizom-ai/brains/pull/1287) [`b0159e6`](https://github.com/rizom-ai/brains/commit/b0159e6652af514f72a7e1b7951bf9298f27cebf) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio lays out well on a tablet and a desktop:
+
+  - Filter panels in Library and Chat open in place instead of floating over the results; a pressed control such as Compact is filled, not ringed like focus.
+  - The conflict card folds to its title and offers Use latest version and Keep mine directly, each confirmed first.
+  - Add a person uses Studio's own selects, and its Delivery label and mode say what they are for; action forms can carry a hint per field.
+  - Tag chips sit in line, at one height.
+  - Images: the open image is ringed without crossing its title, the grid leaves no empty columns, the details are titled, and an image no entry uses can be deleted.
+  - Forms are capped at a readable width and list rows keep their actions near their titles.
+  - Home's badge counts each item once.
+  - An entry's cover image keeps its own title and alt text folded away.
+  - Chat's header links the entry it is about in one pill, so the title keeps its room.
+  - The format bar wraps instead of overlapping in a narrow editor.
+  - The anchor profile's fields are described in plain words.
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.902
+  - @brains/app-ui-react@0.2.0-alpha.902
+  - @brains/console-theme@0.2.0-alpha.902
+  - @brains/contracts@0.2.0-alpha.902
+  - @brains/document@0.2.0-alpha.902
+  - @brains/operator-view-react@0.2.0-alpha.902
+  - @brains/utils@0.2.0-alpha.902
+
+## 0.2.0-alpha.901
+
+### Patch Changes
+
+- Updated dependencies [[`c0aade0`](https://github.com/rizom-ai/brains/commit/c0aade0dc08fee0879b3e0d159c6cb10dc94fceb)]:
+  - @brains/operator-view-react@0.2.0-alpha.901
+  - @brains/sdk@0.2.0-alpha.901
+  - @brains/app-ui-react@0.2.0-alpha.901
+  - @brains/console-theme@0.2.0-alpha.901
+  - @brains/contracts@0.2.0-alpha.901
+  - @brains/document@0.2.0-alpha.901
+  - @brains/utils@0.2.0-alpha.901
+
+## 0.2.0-alpha.900
+
+### Patch Changes
+
+- [#1283](https://github.com/rizom-ai/brains/pull/1283) [`1aaa75b`](https://github.com/rizom-ai/brains/commit/1aaa75b771b0541bcfaedaaec427174a4bc17c20) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio speaks in plain words, one vocabulary throughout:
+
+  - Labels Studio makes from field and type names read in sentence case, as written labels do ("Published at", "Site info"), keeping acronyms ("OG image"). Prompt titles the brain generated in the old case are corrected at start; Obsidian base files keep their names.
+  - Publishing and Site name a type as Library does, from the site's labels ("Field note", not "post").
+  - A read-only field shows a date as a date, a choice in words and a field's label rather than its key.
+  - A field's schema description shows under it.
+  - Skill examples are written one sentence to a box, not as tags.
+  - Chat's conversation details name the entry a conversation is about, with a link to open it, and list the files sent in it.
+  - The Properties summary names the fields people see, never hidden ones, and counts the rest.
+  - Directory sync says "Modified" or "New file" and "Needs attention", not Git codes.
+  - The Inbox calls it priority throughout; Memory says Holds and Overturned throughout; every date is written day first.
+  - A save says "Saved.", and the conflict card says "This entry changed elsewhere".
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.900
+  - @brains/app-ui-react@0.2.0-alpha.900
+  - @brains/console-theme@0.2.0-alpha.900
+  - @brains/contracts@0.2.0-alpha.900
+  - @brains/document@0.2.0-alpha.900
+  - @brains/operator-view-react@0.2.0-alpha.900
+  - @brains/utils@0.2.0-alpha.900
+
+## 0.2.0-alpha.899
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.899
+  - @brains/app-ui-react@0.2.0-alpha.899
+  - @brains/console-theme@0.2.0-alpha.899
+  - @brains/contracts@0.2.0-alpha.899
+  - @brains/document@0.2.0-alpha.899
+  - @brains/operator-view-react@0.2.0-alpha.899
+  - @brains/utils@0.2.0-alpha.899
+
+## 0.2.0-alpha.898
+
+### Patch Changes
+
+- Updated dependencies [[`cf08c46`](https://github.com/rizom-ai/brains/commit/cf08c46051d6499bb3331d0b2ae4716079f8e0d4)]:
+  - @brains/operator-view-react@0.2.0-alpha.898
+  - @brains/contracts@0.2.0-alpha.898
+  - @brains/sdk@0.2.0-alpha.898
+  - @brains/document@0.2.0-alpha.898
+  - @brains/app-ui-react@0.2.0-alpha.898
+  - @brains/console-theme@0.2.0-alpha.898
+  - @brains/utils@0.2.0-alpha.898
+
+## 0.2.0-alpha.897
+
+### Patch Changes
+
+- Updated dependencies [[`9eea980`](https://github.com/rizom-ai/brains/commit/9eea9806e435e286f42e4680210c97a4e86cc5a3)]:
+  - @brains/sdk@0.2.0-alpha.897
+  - @brains/operator-view-react@0.2.0-alpha.897
+  - @brains/app-ui-react@0.2.0-alpha.897
+  - @brains/console-theme@0.2.0-alpha.897
+  - @brains/contracts@0.2.0-alpha.897
+  - @brains/document@0.2.0-alpha.897
+  - @brains/utils@0.2.0-alpha.897
+
+## 0.2.0-alpha.896
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.896
+  - @brains/app-ui-react@0.2.0-alpha.896
+  - @brains/console-theme@0.2.0-alpha.896
+  - @brains/contracts@0.2.0-alpha.896
+  - @brains/document@0.2.0-alpha.896
+  - @brains/operator-view-react@0.2.0-alpha.896
+  - @brains/utils@0.2.0-alpha.896
+
+## 0.2.0-alpha.895
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.895
+  - @brains/app-ui-react@0.2.0-alpha.895
+  - @brains/console-theme@0.2.0-alpha.895
+  - @brains/contracts@0.2.0-alpha.895
+  - @brains/document@0.2.0-alpha.895
+  - @brains/operator-view-react@0.2.0-alpha.895
+  - @brains/utils@0.2.0-alpha.895
+
+## 0.2.0-alpha.894
+
+### Patch Changes
+
+- [#1274](https://github.com/rizom-ai/brains/pull/1274) [`5f9aeef`](https://github.com/rizom-ai/brains/commit/5f9aeefade4641efb103844faaab0db75cb55070) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A form's tables can be filled in from a file in the owner's own layout. Each table in Studio's form editor now offers "Read your own file": the brain reads a spreadsheet saved as CSV, or a text or Markdown file, and proposes the changes it finds for that table, in the language the editor is showing.
+
+  The review lists each change beside the current value, with a box to leave it out, and lists under "Not placed" anything the brain found but could not match to a row and column. Nothing changes until "Apply". Every review of a sheet brought back now has the same boxes.
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.894
+  - @brains/app-ui-react@0.2.0-alpha.894
+  - @brains/console-theme@0.2.0-alpha.894
+  - @brains/contracts@0.2.0-alpha.894
+  - @brains/document@0.2.0-alpha.894
+  - @brains/operator-view-react@0.2.0-alpha.894
+  - @brains/utils@0.2.0-alpha.894
+
+## 0.2.0-alpha.893
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.893
+  - @brains/app-ui-react@0.2.0-alpha.893
+  - @brains/console-theme@0.2.0-alpha.893
+  - @brains/contracts@0.2.0-alpha.893
+  - @brains/document@0.2.0-alpha.893
+  - @brains/operator-view-react@0.2.0-alpha.893
+  - @brains/utils@0.2.0-alpha.893
+
+## 0.2.0-alpha.892
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.892
+  - @brains/app-ui-react@0.2.0-alpha.892
+  - @brains/console-theme@0.2.0-alpha.892
+  - @brains/contracts@0.2.0-alpha.892
+  - @brains/document@0.2.0-alpha.892
+  - @brains/operator-view-react@0.2.0-alpha.892
+  - @brains/utils@0.2.0-alpha.892
+
+## 0.2.0-alpha.891
+
+### Patch Changes
+
+- [#1264](https://github.com/rizom-ai/brains/pull/1264) [`76b316a`](https://github.com/rizom-ai/brains/commit/76b316a3cbe467a7b9a30b8a0ba7b3ab95722ebe) Thanks [@yeehaa123](https://github.com/yeehaa123)! - All of a form's tables can be filled in in a spreadsheet, as its points can. In Studio's form editor:
+
+  - **Results:** "Download texts" gives a row per type of each part with the text a visitor reads.
+  - **Lines:** "Download lines" gives a row per type and a column per type it meets.
+  - **Comparisons:** each table offers "Download values".
+
+  Lines and texts come and go in the language the editor is showing, so a translation can be written in a spreadsheet too. A table of distances is refused when a pair holds different values both ways, or a type is not 0 from itself. Every sheet brought back lists its changes beside the current values, and nothing changes until "Apply".
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.891
+  - @brains/app-ui-react@0.2.0-alpha.891
+  - @brains/console-theme@0.2.0-alpha.891
+  - @brains/contracts@0.2.0-alpha.891
+  - @brains/document@0.2.0-alpha.891
+  - @brains/operator-view-react@0.2.0-alpha.891
+  - @brains/utils@0.2.0-alpha.891
+
+## 0.2.0-alpha.890
+
+### Patch Changes
+
+- Updated dependencies [[`5dec89e`](https://github.com/rizom-ai/brains/commit/5dec89e9d64958b7289b535a081bc1f28263f638)]:
+  - @brains/console-theme@0.2.0-alpha.890
+  - @brains/operator-view-react@0.2.0-alpha.890
+  - @brains/sdk@0.2.0-alpha.890
+  - @brains/app-ui-react@0.2.0-alpha.890
+  - @brains/contracts@0.2.0-alpha.890
+  - @brains/document@0.2.0-alpha.890
+  - @brains/utils@0.2.0-alpha.890
+
+## 0.2.0-alpha.889
+
+### Patch Changes
+
+- [#1262](https://github.com/rizom-ai/brains/pull/1262) [`71c3b45`](https://github.com/rizom-ai/brains/commit/71c3b45f96868407af5a064c3c09370b5f57e0b4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A form's points per answer can be filled in in any spreadsheet app. In Studio's form editor, Questions offers "Download points": a CSV with a row per answer and a column per type, each keyed, holding today's points. "Bring in points" reads a filled-in sheet back and lists every change beside the current value; nothing changes until "Apply". Applying puts the changes in the unsaved form, so Try it shows their effect before the form is saved. A sheet that doesn't fit the form, such as one with a missing answer, an unknown type or a cell that is no number, is refused whole, naming each problem. Sheets saved with semicolons or tabs are read too.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.889
+  - @brains/app-ui-react@0.2.0-alpha.889
+  - @brains/console-theme@0.2.0-alpha.889
+  - @brains/contracts@0.2.0-alpha.889
+  - @brains/document@0.2.0-alpha.889
+  - @brains/operator-view-react@0.2.0-alpha.889
+  - @brains/utils@0.2.0-alpha.889
+
+## 0.2.0-alpha.888
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.888
+  - @brains/app-ui-react@0.2.0-alpha.888
+  - @brains/console-theme@0.2.0-alpha.888
+  - @brains/contracts@0.2.0-alpha.888
+  - @brains/document@0.2.0-alpha.888
+  - @brains/operator-view-react@0.2.0-alpha.888
+  - @brains/utils@0.2.0-alpha.888
+
+## 0.2.0-alpha.887
+
+### Patch Changes
+
+- Updated dependencies [[`59d822e`](https://github.com/rizom-ai/brains/commit/59d822e80f82fdedf64ffbd6a38c91632d2e4011)]:
+  - @brains/operator-view-react@0.2.0-alpha.887
+  - @brains/sdk@0.2.0-alpha.887
+  - @brains/app-ui-react@0.2.0-alpha.887
+  - @brains/console-theme@0.2.0-alpha.887
+  - @brains/contracts@0.2.0-alpha.887
+  - @brains/document@0.2.0-alpha.887
+  - @brains/utils@0.2.0-alpha.887
+
+## 0.2.0-alpha.886
+
+### Patch Changes
+
+- [#1258](https://github.com/rizom-ai/brains/pull/1258) [`bc9a8b4`](https://github.com/rizom-ai/brains/commit/bc9a8b4f4f7cccf5aabe003d32ef3ed753787a20) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio's form editor splits its Page part in two, following the visitor's path. Start holds what the visitor finds before the first question: the address, the name and the introduction. End holds what happens when they send it: the button, the thanks page, the owner's alert and where submissions go. End sits after Lines, before Report.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.886
+  - @brains/app-ui-react@0.2.0-alpha.886
+  - @brains/console-theme@0.2.0-alpha.886
+  - @brains/contracts@0.2.0-alpha.886
+  - @brains/document@0.2.0-alpha.886
+  - @brains/operator-view-react@0.2.0-alpha.886
+  - @brains/utils@0.2.0-alpha.886
+
+## 0.2.0-alpha.885
+
+### Patch Changes
+
+- [#1256](https://github.com/rizom-ai/brains/pull/1256) [`fa887ff`](https://github.com/rizom-ai/brains/commit/fa887ff3af9052cd4d6f7d5ff1803b1be93ad9e1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A person can rename their own passkeys, such as "MacBook" or "Phone", to tell them apart. On Studio's account page each passkey has a quiet Rename link beside its name: it turns the name into a field, Enter saves and Escape puts it back. A name is 1 to 60 characters. Nobody can rename another person's passkey. Administration shows the same name in People. A passkey that was never renamed keeps "Synced passkey" or "Device passkey".
+- Updated dependencies [[`fa887ff`](https://github.com/rizom-ai/brains/commit/fa887ff3af9052cd4d6f7d5ff1803b1be93ad9e1)]:
+  - @brains/contracts@0.2.0-alpha.885
+  - @brains/sdk@0.2.0-alpha.885
+  - @brains/operator-view-react@0.2.0-alpha.885
+  - @brains/document@0.2.0-alpha.885
+  - @brains/app-ui-react@0.2.0-alpha.885
+  - @brains/console-theme@0.2.0-alpha.885
+  - @brains/utils@0.2.0-alpha.885
+
+## 0.2.0-alpha.884
+
+### Patch Changes
+
+- [#1255](https://github.com/rizom-ai/brains/pull/1255) [`a147aaf`](https://github.com/rizom-ai/brains/commit/a147aafb11ad32ec8bfa53fd8e1845bac803aefd) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Signed-in sessions are named by the browser and system they signed in from, such as "Firefox on macOS" or "Chrome on Android". The brain keeps only that short name, never the full browser identification string. Studio's account page shows the name on each session, and the current session shows it next to its sign-in date. Sessions from before this change, or from a browser the brain doesn't recognize, keep today's wording.
+- Updated dependencies [[`a147aaf`](https://github.com/rizom-ai/brains/commit/a147aafb11ad32ec8bfa53fd8e1845bac803aefd)]:
+  - @brains/contracts@0.2.0-alpha.884
+  - @brains/sdk@0.2.0-alpha.884
+  - @brains/operator-view-react@0.2.0-alpha.884
+  - @brains/document@0.2.0-alpha.884
+  - @brains/app-ui-react@0.2.0-alpha.884
+  - @brains/console-theme@0.2.0-alpha.884
+  - @brains/utils@0.2.0-alpha.884
+
+## 0.2.0-alpha.883
+
+### Minor Changes
+
+- [#1246](https://github.com/rizom-ai/brains/pull/1246) [`48788ee`](https://github.com/rizom-ai/brains/commit/48788ee6cc001d0f1ed10af781249220483cd13c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Your account in Studio is now one page you scroll instead of four tabs: Profile, Sign-in, Linked identities, then each personal setting such as your mailbox, then AI tools and Drive where the brain offers them. An index beside the page jumps between the sections and marks the one you are reading; on a tablet or phone it is a row of short buttons. The page says once what it is for, dates read "Added 1 Jan 2025", your current browser is marked "You're here", and linked identities read "Email" or "Discord" with a note that an admin links them. Save stays outlined until there is something to save, and disconnecting a mailbox now asks first. The top bar names the page "Your account".
+
+### Patch Changes
+
+- Updated dependencies [[`48788ee`](https://github.com/rizom-ai/brains/commit/48788ee6cc001d0f1ed10af781249220483cd13c)]:
+  - @brains/app-ui-react@0.2.0-alpha.883
+  - @brains/operator-view-react@0.2.0-alpha.883
+  - @brains/sdk@0.2.0-alpha.883
+  - @brains/console-theme@0.2.0-alpha.883
+  - @brains/contracts@0.2.0-alpha.883
+  - @brains/document@0.2.0-alpha.883
+  - @brains/utils@0.2.0-alpha.883
+
+## 0.2.0-alpha.882
+
+### Patch Changes
+
+- [#1253](https://github.com/rizom-ai/brains/pull/1253) [`ce3954c`](https://github.com/rizom-ai/brains/commit/ce3954cd797ae3c6d9bd37d0bd18cc77eff52cb1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio's form editor writes translations through the same parts. In another language each part shows its texts, each original over its translation, and each part's tab counts the texts it has left to translate. A page text's translation, such as the form's title, is now written under that text's own name; before, it could land in the wrong place.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.882
+  - @brains/app-ui-react@0.2.0-alpha.882
+  - @brains/console-theme@0.2.0-alpha.882
+  - @brains/contracts@0.2.0-alpha.882
+  - @brains/document@0.2.0-alpha.882
+  - @brains/operator-view-react@0.2.0-alpha.882
+  - @brains/utils@0.2.0-alpha.882
+
+## 0.2.0-alpha.881
+
+### Patch Changes
+
+- [#1250](https://github.com/rizom-ai/brains/pull/1250) [`d1a9a78`](https://github.com/rizom-ai/brains/commit/d1a9a78845e7e824dce561eebdca415021ce4d09) Thanks [@yeehaa123](https://github.com/yeehaa123)! - In Studio's form editor, Comparisons writes each comparison out with choices from the form's own parts and tables: what it compares, what it looks up and in which table, what a profile is drawn from. Each comparison's bands are named with the least each starts from, and a profile's axes and values are edited in place. A table's rows and columns are the types of the parts it is read with, and a table of distances is entered once per pair, both halves and the zero diagonal kept for it. Types can be added and removed in Types: a new type joins every part beside it, and removing one first names the answers, table rows and lines it takes with it.
+
+- [#1252](https://github.com/rizom-ai/brains/pull/1252) [`f567749`](https://github.com/rizom-ai/brains/commit/f567749b865fc1c1d6b91274b039e24cac15e704) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio's form editor can try the test. "Try it" opens a panel beside the parts: choose answers, or answer at random, and the brain scores the form as it is being edited, the way the site scores a submission. The panel shows each part's result with every type's points, each comparison's band and value, and the line a visitor would get. Nothing is saved or sent. When the draft breaks a rule the site needs, the panel names it. The forms package that takes the form's submissions does the scoring. Lines and the trial now read a comparison's bands as the site does: from the top, the first band whose least the value reaches.
+- Updated dependencies [[`f567749`](https://github.com/rizom-ai/brains/commit/f567749b865fc1c1d6b91274b039e24cac15e704)]:
+  - @brains/contracts@0.2.0-alpha.881
+  - @brains/sdk@0.2.0-alpha.881
+  - @brains/operator-view-react@0.2.0-alpha.881
+  - @brains/document@0.2.0-alpha.881
+  - @brains/app-ui-react@0.2.0-alpha.881
+  - @brains/console-theme@0.2.0-alpha.881
+  - @brains/utils@0.2.0-alpha.881
+
+## 0.2.0-alpha.880
+
+### Patch Changes
+
+- [#1248](https://github.com/rizom-ai/brains/pull/1248) [`daa7e2e`](https://github.com/rizom-ai/brains/commit/daa7e2e825fa7550a2e795c9e8d7def62e62102e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - In Studio's form editor, Questions shows each step and question as the visitor answers it. Every answer shows what it counts for by name, such as "Brand type: The Cartographer +2"; the type is picked from the form's own types and the points change with − and +. Answers, questions and steps can be added, moved and removed in place, and new ones take the next free id. How each part decides between close types is now set in words: the question that settles a tie, the type when no answer counts, and the shares as percentages.
+- Updated dependencies [[`39e18a1`](https://github.com/rizom-ai/brains/commit/39e18a11d87bb343645f7112684561335d64e5af)]:
+  - @brains/contracts@0.2.0-alpha.880
+  - @brains/sdk@0.2.0-alpha.880
+  - @brains/operator-view-react@0.2.0-alpha.880
+  - @brains/document@0.2.0-alpha.880
+  - @brains/app-ui-react@0.2.0-alpha.880
+  - @brains/console-theme@0.2.0-alpha.880
+  - @brains/utils@0.2.0-alpha.880
+
+## 0.2.0-alpha.879
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.879
+  - @brains/app-ui-react@0.2.0-alpha.879
+  - @brains/console-theme@0.2.0-alpha.879
+  - @brains/contracts@0.2.0-alpha.879
+  - @brains/document@0.2.0-alpha.879
+  - @brains/operator-view-react@0.2.0-alpha.879
+  - @brains/utils@0.2.0-alpha.879
+
+## 0.2.0-alpha.878
+
+### Patch Changes
+
+- [#1244](https://github.com/rizom-ai/brains/pull/1244) [`82d7c41`](https://github.com/rizom-ai/brains/commit/82d7c41b6d0526803856118bfa69dd9a2604f077) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio edits a form as the test it is, part by part: Page, Types, Questions, Results, Comparisons, Lines and Report, each shown only when the form has it. Types shows parts that share their types side by side, each with its own name, and every name is edited in place. Results shows what a visitor reads for each type. Lines picks one row type and shows its lines in full, each with its column type and the rating its table gives. A refused save names the part and the titles that lead to the problem, and goes there.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.878
+  - @brains/app-ui-react@0.2.0-alpha.878
+  - @brains/console-theme@0.2.0-alpha.878
+  - @brains/contracts@0.2.0-alpha.878
+  - @brains/document@0.2.0-alpha.878
+  - @brains/operator-view-react@0.2.0-alpha.878
+  - @brains/utils@0.2.0-alpha.878
+
+## 0.2.0-alpha.877
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.877
+  - @brains/operator-view-react@0.2.0-alpha.877
+  - @brains/app-ui-react@0.2.0-alpha.877
+  - @brains/console-theme@0.2.0-alpha.877
+  - @brains/contracts@0.2.0-alpha.877
+  - @brains/document@0.2.0-alpha.877
+  - @brains/utils@0.2.0-alpha.877
+
+## 0.2.0-alpha.876
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.876
+  - @brains/operator-view-react@0.2.0-alpha.876
+  - @brains/app-ui-react@0.2.0-alpha.876
+  - @brains/console-theme@0.2.0-alpha.876
+  - @brains/contracts@0.2.0-alpha.876
+  - @brains/document@0.2.0-alpha.876
+  - @brains/utils@0.2.0-alpha.876
+
+## 0.2.0-alpha.875
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.875
+  - @brains/app-ui-react@0.2.0-alpha.875
+  - @brains/console-theme@0.2.0-alpha.875
+  - @brains/contracts@0.2.0-alpha.875
+  - @brains/document@0.2.0-alpha.875
+  - @brains/operator-view-react@0.2.0-alpha.875
+  - @brains/utils@0.2.0-alpha.875
+
+## 0.2.0-alpha.874
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.874
+  - @brains/app-ui-react@0.2.0-alpha.874
+  - @brains/console-theme@0.2.0-alpha.874
+  - @brains/contracts@0.2.0-alpha.874
+  - @brains/document@0.2.0-alpha.874
+  - @brains/operator-view-react@0.2.0-alpha.874
+  - @brains/utils@0.2.0-alpha.874
+
+## 0.2.0-alpha.873
+
+### Patch Changes
+
+- [#1235](https://github.com/rizom-ai/brains/pull/1235) [`7f4ae9f`](https://github.com/rizom-ai/brains/commit/7f4ae9f7b750c18379e290519dfcc8398c5bdc2f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A failed job on Home links to its plugin's page, "See what failed", where it can be read and run again. A failed site build opens the Site page with its diagnostics and the build actions. It used to lead to History, which only repeated the failure. A job whose plugin has no page still links to History. History's job lines now keep the job type they came from.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.873
+  - @brains/app-ui-react@0.2.0-alpha.873
+  - @brains/console-theme@0.2.0-alpha.873
+  - @brains/contracts@0.2.0-alpha.873
+  - @brains/document@0.2.0-alpha.873
+  - @brains/operator-view-react@0.2.0-alpha.873
+  - @brains/utils@0.2.0-alpha.873
+
+## 0.2.0-alpha.872
+
+### Patch Changes
+
+- [#1234](https://github.com/rizom-ai/brains/pull/1234) [`d9bf1aa`](https://github.com/rizom-ai/brains/commit/d9bf1aaa37aeb4a12bc83f265ad07f9a8aa62a39) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio's desktop navigation keeps its current-page mark on the section you are in. Opening another section to look at its list no longer moves the mark there, and the collapsed rail points at the section you are in. The current section carries `aria-current="page"`.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.872
+  - @brains/app-ui-react@0.2.0-alpha.872
+  - @brains/console-theme@0.2.0-alpha.872
+  - @brains/contracts@0.2.0-alpha.872
+  - @brains/document@0.2.0-alpha.872
+  - @brains/operator-view-react@0.2.0-alpha.872
+  - @brains/utils@0.2.0-alpha.872
+
+## 0.2.0-alpha.871
+
+### Patch Changes
+
+- [#1233](https://github.com/rizom-ai/brains/pull/1233) [`0a55d84`](https://github.com/rizom-ai/brains/commit/0a55d84b2b51f8650f1f7d5974acf9ebdb617804) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A refused save says what to do in plain words. The footer reads "1 field needs a change; your edits are still here." instead of the server's "Validation failed" glued to "Your draft is unchanged". The title's issue says "Last save:", as the fields' issues do.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.871
+  - @brains/app-ui-react@0.2.0-alpha.871
+  - @brains/console-theme@0.2.0-alpha.871
+  - @brains/contracts@0.2.0-alpha.871
+  - @brains/document@0.2.0-alpha.871
+  - @brains/operator-view-react@0.2.0-alpha.871
+  - @brains/utils@0.2.0-alpha.871
+
+## 0.2.0-alpha.870
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.870
+  - @brains/app-ui-react@0.2.0-alpha.870
+  - @brains/console-theme@0.2.0-alpha.870
+  - @brains/contracts@0.2.0-alpha.870
+  - @brains/document@0.2.0-alpha.870
+  - @brains/operator-view-react@0.2.0-alpha.870
+  - @brains/utils@0.2.0-alpha.870
+
+## 0.2.0-alpha.869
+
+### Patch Changes
+
+- Updated dependencies [[`22db4dc`](https://github.com/rizom-ai/brains/commit/22db4dc0b507720924d040aa9184144678c57d76)]:
+  - @brains/operator-view-react@0.2.0-alpha.869
+  - @brains/sdk@0.2.0-alpha.869
+  - @brains/app-ui-react@0.2.0-alpha.869
+  - @brains/console-theme@0.2.0-alpha.869
+  - @brains/contracts@0.2.0-alpha.869
+  - @brains/document@0.2.0-alpha.869
+  - @brains/utils@0.2.0-alpha.869
+
+## 0.2.0-alpha.868
+
+### Patch Changes
+
+- [#1223](https://github.com/rizom-ai/brains/pull/1223) [`385a578`](https://github.com/rizom-ai/brains/commit/385a578865e1706851a6b1f074204c58c7d8d4b4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Deleting a conversation reads as destructive: "Delete conversation" and "Delete permanently" are red destructive buttons, no longer ghost buttons beside Rename and Archive. When an unsent draft blocks archiving and deleting, the reason is on screen and describes both buttons, instead of a tooltip.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.868
+  - @brains/app-ui-react@0.2.0-alpha.868
+  - @brains/console-theme@0.2.0-alpha.868
+  - @brains/contracts@0.2.0-alpha.868
+  - @brains/document@0.2.0-alpha.868
+  - @brains/operator-view-react@0.2.0-alpha.868
+  - @brains/utils@0.2.0-alpha.868
+
+## 0.2.0-alpha.867
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.867
+  - @brains/app-ui-react@0.2.0-alpha.867
+  - @brains/console-theme@0.2.0-alpha.867
+  - @brains/contracts@0.2.0-alpha.867
+  - @brains/document@0.2.0-alpha.867
+  - @brains/operator-view-react@0.2.0-alpha.867
+  - @brains/utils@0.2.0-alpha.867
+
+## 0.2.0-alpha.866
+
+### Patch Changes
+
+- [#1221](https://github.com/rizom-ai/brains/pull/1221) [`c52078c`](https://github.com/rizom-ai/brains/commit/c52078cf6cae8266577ce0ef76aa9df2aa6b04f4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Refine's confirmation is the red destructive button, since refining removes the entries it uses. A picked entry that is on the site is marked "on the site", and the dialog says refining takes it off the site.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.866
+  - @brains/app-ui-react@0.2.0-alpha.866
+  - @brains/console-theme@0.2.0-alpha.866
+  - @brains/contracts@0.2.0-alpha.866
+  - @brains/document@0.2.0-alpha.866
+  - @brains/operator-view-react@0.2.0-alpha.866
+  - @brains/utils@0.2.0-alpha.866
+
+## 0.2.0-alpha.865
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.865
+  - @brains/app-ui-react@0.2.0-alpha.865
+  - @brains/console-theme@0.2.0-alpha.865
+  - @brains/contracts@0.2.0-alpha.865
+  - @brains/document@0.2.0-alpha.865
+  - @brains/operator-view-react@0.2.0-alpha.865
+  - @brains/utils@0.2.0-alpha.865
+
+## 0.2.0-alpha.864
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.864
+  - @brains/app-ui-react@0.2.0-alpha.864
+  - @brains/console-theme@0.2.0-alpha.864
+  - @brains/contracts@0.2.0-alpha.864
+  - @brains/document@0.2.0-alpha.864
+  - @brains/operator-view-react@0.2.0-alpha.864
+  - @brains/utils@0.2.0-alpha.864
+
+## 0.2.0-alpha.863
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.863
+  - @brains/app-ui-react@0.2.0-alpha.863
+  - @brains/console-theme@0.2.0-alpha.863
+  - @brains/contracts@0.2.0-alpha.863
+  - @brains/document@0.2.0-alpha.863
+  - @brains/operator-view-react@0.2.0-alpha.863
+  - @brains/utils@0.2.0-alpha.863
+
+## 0.2.0-alpha.862
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.862
+  - @brains/app-ui-react@0.2.0-alpha.862
+  - @brains/console-theme@0.2.0-alpha.862
+  - @brains/contracts@0.2.0-alpha.862
+  - @brains/document@0.2.0-alpha.862
+  - @brains/operator-view-react@0.2.0-alpha.862
+  - @brains/utils@0.2.0-alpha.862
+
+## 0.2.0-alpha.861
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.861
+  - @brains/app-ui-react@0.2.0-alpha.861
+  - @brains/console-theme@0.2.0-alpha.861
+  - @brains/contracts@0.2.0-alpha.861
+  - @brains/document@0.2.0-alpha.861
+  - @brains/operator-view-react@0.2.0-alpha.861
+  - @brains/utils@0.2.0-alpha.861
+
+## 0.2.0-alpha.860
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.860
+  - @brains/operator-view-react@0.2.0-alpha.860
+  - @brains/app-ui-react@0.2.0-alpha.860
+  - @brains/console-theme@0.2.0-alpha.860
+  - @brains/contracts@0.2.0-alpha.860
+  - @brains/document@0.2.0-alpha.860
+  - @brains/utils@0.2.0-alpha.860
+
+## 0.2.0-alpha.859
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.859
+  - @brains/app-ui-react@0.2.0-alpha.859
+  - @brains/console-theme@0.2.0-alpha.859
+  - @brains/contracts@0.2.0-alpha.859
+  - @brains/document@0.2.0-alpha.859
+  - @brains/operator-view-react@0.2.0-alpha.859
+  - @brains/utils@0.2.0-alpha.859
+
+## 0.2.0-alpha.858
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.858
+  - @brains/app-ui-react@0.2.0-alpha.858
+  - @brains/console-theme@0.2.0-alpha.858
+  - @brains/contracts@0.2.0-alpha.858
+  - @brains/document@0.2.0-alpha.858
+  - @brains/operator-view-react@0.2.0-alpha.858
+  - @brains/utils@0.2.0-alpha.858
+
+## 0.2.0-alpha.857
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.857
+  - @brains/app-ui-react@0.2.0-alpha.857
+  - @brains/console-theme@0.2.0-alpha.857
+  - @brains/contracts@0.2.0-alpha.857
+  - @brains/document@0.2.0-alpha.857
+  - @brains/operator-view-react@0.2.0-alpha.857
+  - @brains/utils@0.2.0-alpha.857
+
+## 0.2.0-alpha.856
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.856
+  - @brains/app-ui-react@0.2.0-alpha.856
+  - @brains/console-theme@0.2.0-alpha.856
+  - @brains/contracts@0.2.0-alpha.856
+  - @brains/document@0.2.0-alpha.856
+  - @brains/operator-view-react@0.2.0-alpha.856
+  - @brains/utils@0.2.0-alpha.856
+
+## 0.2.0-alpha.855
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.855
+  - @brains/app-ui-react@0.2.0-alpha.855
+  - @brains/console-theme@0.2.0-alpha.855
+  - @brains/contracts@0.2.0-alpha.855
+  - @brains/document@0.2.0-alpha.855
+  - @brains/operator-view-react@0.2.0-alpha.855
+  - @brains/utils@0.2.0-alpha.855
+
+## 0.2.0-alpha.854
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.854
+  - @brains/app-ui-react@0.2.0-alpha.854
+  - @brains/console-theme@0.2.0-alpha.854
+  - @brains/contracts@0.2.0-alpha.854
+  - @brains/document@0.2.0-alpha.854
+  - @brains/operator-view-react@0.2.0-alpha.854
+  - @brains/utils@0.2.0-alpha.854
+
+## 0.2.0-alpha.853
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.853
+  - @brains/app-ui-react@0.2.0-alpha.853
+  - @brains/console-theme@0.2.0-alpha.853
+  - @brains/contracts@0.2.0-alpha.853
+  - @brains/document@0.2.0-alpha.853
+  - @brains/operator-view-react@0.2.0-alpha.853
+  - @brains/utils@0.2.0-alpha.853
+
+## 0.2.0-alpha.852
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.852
+  - @brains/app-ui-react@0.2.0-alpha.852
+  - @brains/console-theme@0.2.0-alpha.852
+  - @brains/contracts@0.2.0-alpha.852
+  - @brains/document@0.2.0-alpha.852
+  - @brains/operator-view-react@0.2.0-alpha.852
+  - @brains/utils@0.2.0-alpha.852
+
+## 0.2.0-alpha.851
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.851
+  - @brains/app-ui-react@0.2.0-alpha.851
+  - @brains/console-theme@0.2.0-alpha.851
+  - @brains/contracts@0.2.0-alpha.851
+  - @brains/document@0.2.0-alpha.851
+  - @brains/operator-view-react@0.2.0-alpha.851
+  - @brains/utils@0.2.0-alpha.851
+
+## 0.2.0-alpha.850
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.850
+  - @brains/app-ui-react@0.2.0-alpha.850
+  - @brains/console-theme@0.2.0-alpha.850
+  - @brains/contracts@0.2.0-alpha.850
+  - @brains/document@0.2.0-alpha.850
+  - @brains/operator-view-react@0.2.0-alpha.850
+  - @brains/utils@0.2.0-alpha.850
+
+## 0.2.0-alpha.849
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.849
+  - @brains/app-ui-react@0.2.0-alpha.849
+  - @brains/console-theme@0.2.0-alpha.849
+  - @brains/contracts@0.2.0-alpha.849
+  - @brains/document@0.2.0-alpha.849
+  - @brains/operator-view-react@0.2.0-alpha.849
+  - @brains/utils@0.2.0-alpha.849
+
+## 0.2.0-alpha.848
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.848
+  - @brains/app-ui-react@0.2.0-alpha.848
+  - @brains/console-theme@0.2.0-alpha.848
+  - @brains/contracts@0.2.0-alpha.848
+  - @brains/document@0.2.0-alpha.848
+  - @brains/operator-view-react@0.2.0-alpha.848
+  - @brains/utils@0.2.0-alpha.848
+
+## 0.2.0-alpha.847
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.847
+  - @brains/app-ui-react@0.2.0-alpha.847
+  - @brains/console-theme@0.2.0-alpha.847
+  - @brains/contracts@0.2.0-alpha.847
+  - @brains/document@0.2.0-alpha.847
+  - @brains/operator-view-react@0.2.0-alpha.847
+  - @brains/utils@0.2.0-alpha.847
+
+## 0.2.0-alpha.846
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.846
+  - @brains/app-ui-react@0.2.0-alpha.846
+  - @brains/console-theme@0.2.0-alpha.846
+  - @brains/contracts@0.2.0-alpha.846
+  - @brains/document@0.2.0-alpha.846
+  - @brains/operator-view-react@0.2.0-alpha.846
+  - @brains/utils@0.2.0-alpha.846
+
+## 0.2.0-alpha.845
+
+### Minor Changes
+
+- [#1171](https://github.com/rizom-ai/brains/pull/1171) [`242f039`](https://github.com/rizom-ai/brains/commit/242f039872a39fc5fc50a536342e693d473c03a6) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Drafts save as you type in Studio. A second and a half after the last change, a draft saves itself, and the head says Saving…, Saved, Unsaved changes or Not saved where Save changes stood. Ctrl+S or ⌘S saves at once. A refused save waits for the next change, and a conflict waits for you to settle it. A published entry changes on the site only through its button, now named **Publish changes**. Types without publication, such as settings, keep Save changes.
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.845
+  - @brains/app-ui-react@0.2.0-alpha.845
+  - @brains/console-theme@0.2.0-alpha.845
+  - @brains/contracts@0.2.0-alpha.845
+  - @brains/document@0.2.0-alpha.845
+  - @brains/operator-view-react@0.2.0-alpha.845
+  - @brains/utils@0.2.0-alpha.845
+
+## 0.2.0-alpha.844
+
+### Minor Changes
+
+- [#1170](https://github.com/rizom-ai/brains/pull/1170) [`30de608`](https://github.com/rizom-ai/brains/commit/30de6083789106cb49e014ced559087c336409fb) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio's Details say what each thing does, in a writer's words:
+
+  - The publication switch reads **On the site**, with what its state means: "Draft: only you and your team see it." or "Published: anyone can read it on the site."
+  - The slug is the **Web address**, "the last part of its address on the site".
+  - A summary says it is "one or two lines that show in lists and when shared", and its assist reads **Write one for me**.
+  - A list adds one of what it holds ("Add a topic") without a "tags" marker.
+  - A cover image is one group, the picture with **Change** and **Remove**, without its id or an "image entity" marker.
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.844
+  - @brains/app-ui-react@0.2.0-alpha.844
+  - @brains/console-theme@0.2.0-alpha.844
+  - @brains/contracts@0.2.0-alpha.844
+  - @brains/document@0.2.0-alpha.844
+  - @brains/operator-view-react@0.2.0-alpha.844
+  - @brains/utils@0.2.0-alpha.844
+
+## 0.2.0-alpha.843
+
+### Patch Changes
+
+- Updated dependencies [[`19896e0`](https://github.com/rizom-ai/brains/commit/19896e02417d44a40fb954ad2a67ffa23493e95b)]:
+  - @brains/contracts@0.2.0-alpha.843
+  - @brains/sdk@0.2.0-alpha.843
+  - @brains/operator-view-react@0.2.0-alpha.843
+  - @brains/document@0.2.0-alpha.843
+  - @brains/app-ui-react@0.2.0-alpha.843
+  - @brains/console-theme@0.2.0-alpha.843
+  - @brains/utils@0.2.0-alpha.843
+
+## 0.2.0-alpha.842
+
+### Patch Changes
+
+- Updated dependencies [[`9537af7`](https://github.com/rizom-ai/brains/commit/9537af7ec22a3dc90cb4d302982788bc9c625192)]:
+  - @brains/utils@0.2.0-alpha.842
+  - @brains/sdk@0.2.0-alpha.842
+  - @brains/contracts@0.2.0-alpha.842
+  - @brains/document@0.2.0-alpha.842
+  - @brains/operator-view-react@0.2.0-alpha.842
+  - @brains/app-ui-react@0.2.0-alpha.842
+  - @brains/console-theme@0.2.0-alpha.842
+
+## 0.2.0-alpha.841
+
+### Minor Changes
+
+- [#1159](https://github.com/rizom-ai/brains/pull/1159) [`20470e1`](https://github.com/rizom-ai/brains/commit/20470e18a37d7fc60d82f184b414f2bd8f373a27) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Links to entries are written one way everywhere, `[[type/id|words]]`, the form Obsidian follows to the entry's file:
+
+  - **Writing in Studio.** ⌘K, or the formatting bar's link button, searches the brain's entries by title, or takes a web address. A chosen entry is written as `[[type/id|words]]`. Live preview draws it as its words, and ⌘-click opens the entry.
+  - **Reading in Studio.** Rendered Markdown links each entry to its Studio page. A short `[[id]]` is found when it is followed.
+  - **The site.** Each link to an entry with a page becomes a link to that page. A link to one without a page shows as its words, and no `[[…]]` reaches a reader.
+  - **Refine.** When Refine uses up an entry, links to it, short or full, point at what it wrote, in the full form.
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.841
+  - @brains/app-ui-react@0.2.0-alpha.841
+  - @brains/console-theme@0.2.0-alpha.841
+  - @brains/contracts@0.2.0-alpha.841
+  - @brains/document@0.2.0-alpha.841
+  - @brains/operator-view-react@0.2.0-alpha.841
+  - @brains/utils@0.2.0-alpha.841
+
+## 0.2.0-alpha.840
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.840
+  - @brains/app-ui-react@0.2.0-alpha.840
+  - @brains/console-theme@0.2.0-alpha.840
+  - @brains/contracts@0.2.0-alpha.840
+  - @brains/document@0.2.0-alpha.840
+  - @brains/operator-view-react@0.2.0-alpha.840
+  - @brains/utils@0.2.0-alpha.840
+
+## 0.2.0-alpha.839
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.839
+  - @brains/app-ui-react@0.2.0-alpha.839
+  - @brains/console-theme@0.2.0-alpha.839
+  - @brains/contracts@0.2.0-alpha.839
+  - @brains/document@0.2.0-alpha.839
+  - @brains/operator-view-react@0.2.0-alpha.839
+  - @brains/utils@0.2.0-alpha.839
+
+## 0.2.0-alpha.838
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.838
+  - @brains/app-ui-react@0.2.0-alpha.838
+  - @brains/console-theme@0.2.0-alpha.838
+  - @brains/contracts@0.2.0-alpha.838
+  - @brains/document@0.2.0-alpha.838
+  - @brains/operator-view-react@0.2.0-alpha.838
+  - @brains/utils@0.2.0-alpha.838
+
+## 0.2.0-alpha.837
+
+### Minor Changes
+
+- [#1154](https://github.com/rizom-ai/brains/pull/1154) [`7a1cd82`](https://github.com/rizom-ai/brains/commit/7a1cd823509b4fa5a7a0ece5d16290a792cb7aa1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Images go into Studio's writing by pasting or dropping them, by the formatting bar's image button, or by Image… in the / menu: Add an image offers the brain's recent images, upload from this device, and on a phone a photo taken now. Each is saved as an image entry and written as `![words](entity://image/<id>)` on its own line.
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.837
+  - @brains/app-ui-react@0.2.0-alpha.837
+  - @brains/console-theme@0.2.0-alpha.837
+  - @brains/contracts@0.2.0-alpha.837
+  - @brains/document@0.2.0-alpha.837
+  - @brains/operator-view-react@0.2.0-alpha.837
+  - @brains/utils@0.2.0-alpha.837
+
+## 0.2.0-alpha.836
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.836
+  - @brains/app-ui-react@0.2.0-alpha.836
+  - @brains/console-theme@0.2.0-alpha.836
+  - @brains/contracts@0.2.0-alpha.836
+  - @brains/document@0.2.0-alpha.836
+  - @brains/operator-view-react@0.2.0-alpha.836
+  - @brains/utils@0.2.0-alpha.836
+
+## 0.2.0-alpha.835
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.835
+  - @brains/app-ui-react@0.2.0-alpha.835
+  - @brains/console-theme@0.2.0-alpha.835
+  - @brains/contracts@0.2.0-alpha.835
+  - @brains/document@0.2.0-alpha.835
+  - @brains/operator-view-react@0.2.0-alpha.835
+  - @brains/utils@0.2.0-alpha.835
+
+## 0.2.0-alpha.834
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.834
+  - @brains/app-ui-react@0.2.0-alpha.834
+  - @brains/console-theme@0.2.0-alpha.834
+  - @brains/contracts@0.2.0-alpha.834
+  - @brains/document@0.2.0-alpha.834
+  - @brains/operator-view-react@0.2.0-alpha.834
+  - @brains/utils@0.2.0-alpha.834
+
+## 0.2.0-alpha.833
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.833
+  - @brains/operator-view-react@0.2.0-alpha.833
+  - @brains/app-ui-react@0.2.0-alpha.833
+  - @brains/console-theme@0.2.0-alpha.833
+  - @brains/contracts@0.2.0-alpha.833
+  - @brains/document@0.2.0-alpha.833
+  - @brains/utils@0.2.0-alpha.833
+
+## 0.2.0-alpha.832
+
+### Patch Changes
+
+- Updated dependencies [[`6d12a5d`](https://github.com/rizom-ai/brains/commit/6d12a5d3938c48f47957e2f85ab8c4209e20c973)]:
+  - @brains/contracts@0.2.0-alpha.832
+  - @brains/sdk@0.2.0-alpha.832
+  - @brains/operator-view-react@0.2.0-alpha.832
+  - @brains/document@0.2.0-alpha.832
+  - @brains/app-ui-react@0.2.0-alpha.832
+  - @brains/console-theme@0.2.0-alpha.832
+  - @brains/utils@0.2.0-alpha.832
+
+## 0.2.0-alpha.831
+
+### Minor Changes
+
+- [#1143](https://github.com/rizom-ai/brains/pull/1143) [`c708da4`](https://github.com/rizom-ai/brains/commit/c708da45ee6e7e5d5c820340443758b68e62a305) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio's editor gets its writing tools: a formatting bar (style, bold, italic, strikethrough, code, lists, checklist, quote, divider) beside the writing, and above the keyboard on a phone; a / menu at the start of a line for headings, lists, a checklist, a quote, code, a table or a divider; a small bar beside selected words (bold, italic, quote, Ask); ⌘B, ⌘I, ⌘E and ⌘⇧X; and undo and redo, which the editor did not have.
+
+### Patch Changes
+
+- [#1142](https://github.com/rizom-ai/brains/pull/1142) [`e685f5c`](https://github.com/rizom-ai/brains/commit/e685f5c8509e05b72559537b02d1dfa1afc3f480) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio's upload answers a file its type refuses, such as a file that is not what its name says, with 422 and the reason instead of 500.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.831
+  - @brains/app-ui-react@0.2.0-alpha.831
+  - @brains/console-theme@0.2.0-alpha.831
+  - @brains/contracts@0.2.0-alpha.831
+  - @brains/document@0.2.0-alpha.831
+  - @brains/operator-view-react@0.2.0-alpha.831
+  - @brains/utils@0.2.0-alpha.831
+
+## 0.2.0-alpha.830
+
+### Minor Changes
+
+- [#1140](https://github.com/rizom-ai/brains/pull/1140) [`cd99d1d`](https://github.com/rizom-ai/brains/commit/cd99d1d0e49c5eecdacd6524ff12745469d3e04c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio's editor opens on the writing, with live preview: headings, emphasis, links, quotes, lists, checklists, images, code and tables read as they will on the page, their Markdown marks showing faintly only on the line being written, and the file kept exactly as typed. The plain Markdown is one quiet step away: M↓ at the body's head, ⌘/, or "Show Markdown" in the ••• menu, remembered in this browser.
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.830
+  - @brains/app-ui-react@0.2.0-alpha.830
+  - @brains/console-theme@0.2.0-alpha.830
+  - @brains/contracts@0.2.0-alpha.830
+  - @brains/document@0.2.0-alpha.830
+  - @brains/operator-view-react@0.2.0-alpha.830
+  - @brains/utils@0.2.0-alpha.830
+
+## 0.2.0-alpha.829
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.829
+  - @brains/app-ui-react@0.2.0-alpha.829
+  - @brains/console-theme@0.2.0-alpha.829
+  - @brains/contracts@0.2.0-alpha.829
+  - @brains/document@0.2.0-alpha.829
+  - @brains/operator-view-react@0.2.0-alpha.829
+  - @brains/utils@0.2.0-alpha.829
+
+## 0.2.0-alpha.828
+
+### Minor Changes
+
+- [#1133](https://github.com/rizom-ai/brains/pull/1133) [`95fd69f`](https://github.com/rizom-ai/brains/commit/95fd69f39222756c4eb4c81655543fef97a6d0b9) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio's top bar is a floating command: the brain named once at the head of the sidebar, the page as a path, one capsule for search, commands and Ask, a light and dark switch, and an account menu with Appearance and the public pages. Search, Ask and the account are within reach on every page and at every width.
+
+### Patch Changes
+
+- Updated dependencies [[`95fd69f`](https://github.com/rizom-ai/brains/commit/95fd69f39222756c4eb4c81655543fef97a6d0b9)]:
+  - @brains/app-ui-react@0.2.0-alpha.828
+  - @brains/operator-view-react@0.2.0-alpha.828
+  - @brains/sdk@0.2.0-alpha.828
+  - @brains/console-theme@0.2.0-alpha.828
+  - @brains/contracts@0.2.0-alpha.828
+  - @brains/document@0.2.0-alpha.828
+  - @brains/utils@0.2.0-alpha.828
+
+## 0.2.0-alpha.827
+
+### Minor Changes
+
+- [#1132](https://github.com/rizom-ai/brains/pull/1132) [`2b36e22`](https://github.com/rizom-ai/brains/commit/2b36e229352a1627e4141d3f5d37eff40e2fcfa3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Documents can be EPUBs as well as PDFs. An `.epub` in the `document` folder is taken from Studio's upload, the drive, Obsidian and a synced folder, checked by its bytes (a zip whose first entry is the EPUB media type, with a readable package), and stored with the sections of its spine. A file that is not what its name says is refused with the reason. Studio lists an EPUB with its format and sections and opens it with its table of contents and Download. A post's document attachments stay PDFs.
+
+### Patch Changes
+
+- Updated dependencies [[`2b36e22`](https://github.com/rizom-ai/brains/commit/2b36e229352a1627e4141d3f5d37eff40e2fcfa3)]:
+  - @brains/document@0.2.0-alpha.827
+  - @brains/sdk@0.2.0-alpha.827
+  - @brains/operator-view-react@0.2.0-alpha.827
+  - @brains/app-ui-react@0.2.0-alpha.827
+  - @brains/console-theme@0.2.0-alpha.827
+  - @brains/contracts@0.2.0-alpha.827
+  - @brains/utils@0.2.0-alpha.827
+
+## 0.2.0-alpha.826
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.826
+  - @brains/operator-view-react@0.2.0-alpha.826
+  - @brains/app-ui-react@0.2.0-alpha.826
+  - @brains/console-theme@0.2.0-alpha.826
+  - @brains/contracts@0.2.0-alpha.826
+  - @brains/utils@0.2.0-alpha.826
+
+## 0.2.0-alpha.825
+
+### Minor Changes
+
+- [#1129](https://github.com/rizom-ai/brains/pull/1129) [`ff3596f`](https://github.com/rizom-ai/brains/commit/ff3596f31013f1b0a2da9670f640255f967b0f5d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio has a Documents page under Library › Media: the brain's PDFs as a list, upload from the page, and each one opened with its file, an editable title, its facts, the posts that attach it and the entry it was made from. A document's address opens there instead of the editor. Uploads take up to 25 MB for documents, record their page count, and an entity's `create.fromUpload` may name its own `maxBytes`.
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.825
+  - @brains/operator-view-react@0.2.0-alpha.825
+  - @brains/app-ui-react@0.2.0-alpha.825
+  - @brains/console-theme@0.2.0-alpha.825
+  - @brains/contracts@0.2.0-alpha.825
+  - @brains/utils@0.2.0-alpha.825
+
+## 0.2.0-alpha.824
+
+### Patch Changes
+
+- Updated dependencies [[`06dfac6`](https://github.com/rizom-ai/brains/commit/06dfac6aa51c01a53612b55148a3092ac04f5582)]:
+  - @brains/operator-view-react@0.2.0-alpha.824
+  - @brains/console-theme@0.2.0-alpha.824
+  - @brains/sdk@0.2.0-alpha.824
+  - @brains/app-ui-react@0.2.0-alpha.824
+  - @brains/contracts@0.2.0-alpha.824
+  - @brains/utils@0.2.0-alpha.824
+
+## 0.2.0-alpha.823
+
+### Minor Changes
+
+- [#1127](https://github.com/rizom-ai/brains/pull/1127) [`d536ca5`](https://github.com/rizom-ai/brains/commit/d536ca5bf0842f2b731b17d5b9b888406f41eadb) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio's screens, one by one, made consistent on a phone.
+
+  - An open item (an inbox message, a board card) is a screen of its own on a phone: the top bar leads back to the list, and the item sits at the page's gutter without a card around it. Hosts can carry a detail's way back in their own bar through the renderer's new `onDetailChange`.
+  - The top bar stays at the top of long screens as they scroll; the Studio frame no longer stops at the screen's height.
+  - Agents and skills are called by their name rather than their id; a record named for its type (SWOT) by the type.
+  - A chosen image's details are a sheet over the grid, with Done; its preview is as wide as its fields.
+  - Account's tabs are one row that scrolls, keeping the open tab in view, and a tab no longer repeats its own name as a heading.
+  - A page head keeps its height whether a tab offers an action or not.
+  - A text block (a card's text, notes, a message) reads in the interface face rather than mono.
+  - A column's edge is one weight all round; only a column with a tone marks its top.
+  - In Chat, Filter stays beside the search when it opens, and an empty list offers no search.
+  - Traffic's share bars sit under their own rows, each row opening its entry; a published day stays visible in the dark climate.
+  - Open and Download on a chat attachment read as buttons, without an underline.
+
+### Patch Changes
+
+- Updated dependencies [[`d536ca5`](https://github.com/rizom-ai/brains/commit/d536ca5bf0842f2b731b17d5b9b888406f41eadb)]:
+  - @brains/operator-view-react@0.2.0-alpha.823
+  - @brains/sdk@0.2.0-alpha.823
+  - @brains/app-ui-react@0.2.0-alpha.823
+  - @brains/console-theme@0.2.0-alpha.823
+  - @brains/contracts@0.2.0-alpha.823
+  - @brains/utils@0.2.0-alpha.823
+
+## 0.2.0-alpha.822
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.822
+  - @brains/app-ui-react@0.2.0-alpha.822
+  - @brains/console-theme@0.2.0-alpha.822
+  - @brains/contracts@0.2.0-alpha.822
+  - @brains/operator-view-react@0.2.0-alpha.822
+  - @brains/utils@0.2.0-alpha.822
+
+## 0.2.0-alpha.821
+
+### Minor Changes
+
+- [#1125](https://github.com/rizom-ai/brains/pull/1125) [`8326e5f`](https://github.com/rizom-ai/brains/commit/8326e5f04f7311a3ef2451acc277dc465bea50de) Thanks [@yeehaa123](https://github.com/yeehaa123)! - On a phone, everything that opens over a page is the same sheet.
+
+  - The tab bar's section sheet is the shared sheet: the same backdrop, a title in the display face and the same 44px close as dialogs, confirmations and forms.
+  - Sheets keep the phone's 16px gutter.
+  - Fields in a sheet or an action form read as fields on a page: sans labels, inputs on the card, and 16px text on a phone so it does not zoom in on focus.
+  - Deleting an entry marks its confirmation with ⌫ rather than a ×, which read as a close.
+
+### Patch Changes
+
+- Updated dependencies [[`8326e5f`](https://github.com/rizom-ai/brains/commit/8326e5f04f7311a3ef2451acc277dc465bea50de)]:
+  - @brains/operator-view-react@0.2.0-alpha.821
+  - @brains/app-ui-react@0.2.0-alpha.821
+  - @brains/sdk@0.2.0-alpha.821
+  - @brains/console-theme@0.2.0-alpha.821
+  - @brains/contracts@0.2.0-alpha.821
+  - @brains/utils@0.2.0-alpha.821
+
+## 0.2.0-alpha.820
+
+### Minor Changes
+
+- [#1121](https://github.com/rizom-ai/brains/pull/1121) [`6706e59`](https://github.com/rizom-ai/brains/commit/6706e595caeec513970f926893998d7dd059bd55) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio on a phone shares one set of foundations.
+
+  - One 16px gutter on every phone screen, as the mockups set (pages, the editor, Brain's pages, the preview, collection members, the chat composer, the tab bar's sheet).
+  - No scrollbars drawn on a phone, so a page's right edge and the tab bar stay put between screens.
+  - A finger's width for row actions (Open in editor, Move, Done, Review…), the header's mark and tag removal; small buttons read at the same size as the rest.
+  - Folds read alike: Properties, Sync details and folded cards are one ruled row with a semibold summary.
+  - Borders and outlines written as a shorthand never drew. Tag chips have their border again, the rule under Source and Preview runs the full width, quotes have their accent bar, and focus rings are the accent ring rather than the browser's. A test keeps them written longhand.
+  - Filter and sort is on in the accent, as Compact is; keyboard hints are hidden on a phone; the editor's footer rule is the same hairline in both climates; Brain's fields sit closer together.
+
+### Patch Changes
+
+- Updated dependencies [[`6706e59`](https://github.com/rizom-ai/brains/commit/6706e595caeec513970f926893998d7dd059bd55)]:
+  - @brains/operator-view-react@0.2.0-alpha.820
+  - @brains/app-ui-react@0.2.0-alpha.820
+  - @brains/console-theme@0.2.0-alpha.820
+  - @brains/sdk@0.2.0-alpha.820
+  - @brains/contracts@0.2.0-alpha.820
+  - @brains/utils@0.2.0-alpha.820
+
+## 0.2.0-alpha.819
+
+### Minor Changes
+
+- [#1120](https://github.com/rizom-ai/brains/pull/1120) [`0486d53`](https://github.com/rizom-ai/brains/commit/0486d53ce932c784da722bf5f290154a299b3fc0) Thanks [@yeehaa123](https://github.com/yeehaa123)! - On a phone, the editor is the writing with Details pulled up when needed.
+
+  - The top bar leads back to the collection and holds Save and the document menu. The back link and actions no longer take a row of their own above the title.
+  - Source and Preview are the body's own tabs, as on every other width, instead of a Properties / Source / Preview menu.
+  - Details opens as a sheet over the writing from the bottom bar, beside Ask, and Done puts it away. Opening Details is no longer remembered as where the next entry opens.
+  - Brain's single pages (Style Guide, Anchor profile, Brain character, Site info) are pages, not open entries: the tab bar stays below them, and their name is in the top bar instead of repeated as a title.
+  - Fixed: a page with a way back made the desktop brand mark wrap, and Details' sheet styles reached the desktop inspector.
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.819
+  - @brains/app-ui-react@0.2.0-alpha.819
+  - @brains/console-theme@0.2.0-alpha.819
+  - @brains/contracts@0.2.0-alpha.819
+  - @brains/operator-view-react@0.2.0-alpha.819
+  - @brains/utils@0.2.0-alpha.819
+
+## 0.2.0-alpha.818
+
+### Patch Changes
+
+- [#1118](https://github.com/rizom-ai/brains/pull/1118) [`7f1381d`](https://github.com/rizom-ai/brains/commit/7f1381d535c40842ed8eea9294ae208669745069) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `brain vault` connects to a brain the way Obsidian does: with `--connect`, or on a terminal when no app password is kept, the brain opens in the browser on Account → Drive, and once you confirm there, Studio hands `brain vault` an app password of its own. It waits on this computer only (`127.0.0.1`, a free port), and the password goes over in a form post, never in an address. In Neovim, `:Brain connect` does it. Studio's Connect card now takes requests from Obsidian and from `brain vault`.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.818
+  - @brains/app-ui-react@0.2.0-alpha.818
+  - @brains/console-theme@0.2.0-alpha.818
+  - @brains/contracts@0.2.0-alpha.818
+  - @brains/operator-view-react@0.2.0-alpha.818
+  - @brains/utils@0.2.0-alpha.818
+
+## 0.2.0-alpha.817
+
+### Minor Changes
+
+- [#1117](https://github.com/rizom-ai/brains/pull/1117) [`8ec2ede`](https://github.com/rizom-ai/brains/commit/8ec2edefad8f0499218000299d1ad719855b8234) Thanks [@yeehaa123](https://github.com/yeehaa123)! - On a phone, Studio's top bar carries the page.
+
+  - The bar shows the page's name, its one primary action in the accent, and, under another page, a back chevron. The large title no longer repeats it below.
+  - Library's New field note shows on a phone again; the tab bar had covered the old bottom bar it lived in. The entry count shows there too.
+  - Chat's thread has one bar: back to the conversations, its title, Open entry and its details. While the conversations are the screen, the bar is theirs, with New.
+  - Board's New card is the page's primary action, in the head on every screen.
+  - A collection names its section in the bar ("Brain · Agents"), as Library's already did.
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.817
+  - @brains/app-ui-react@0.2.0-alpha.817
+  - @brains/console-theme@0.2.0-alpha.817
+  - @brains/contracts@0.2.0-alpha.817
+  - @brains/operator-view-react@0.2.0-alpha.817
+  - @brains/utils@0.2.0-alpha.817
+
+## 0.2.0-alpha.816
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.816
+  - @brains/app-ui-react@0.2.0-alpha.816
+  - @brains/console-theme@0.2.0-alpha.816
+  - @brains/contracts@0.2.0-alpha.816
+  - @brains/operator-view-react@0.2.0-alpha.816
+  - @brains/utils@0.2.0-alpha.816
+
+## 0.2.0-alpha.815
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.815
+  - @brains/app-ui-react@0.2.0-alpha.815
+  - @brains/console-theme@0.2.0-alpha.815
+  - @brains/contracts@0.2.0-alpha.815
+  - @brains/operator-view-react@0.2.0-alpha.815
+  - @brains/utils@0.2.0-alpha.815
+
+## 0.2.0-alpha.814
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.814
+  - @brains/app-ui-react@0.2.0-alpha.814
+  - @brains/console-theme@0.2.0-alpha.814
+  - @brains/contracts@0.2.0-alpha.814
+  - @brains/operator-view-react@0.2.0-alpha.814
+  - @brains/utils@0.2.0-alpha.814
+
+## 0.2.0-alpha.813
+
+### Minor Changes
+
+- [#1111](https://github.com/rizom-ai/brains/pull/1111) [`2187e01`](https://github.com/rizom-ai/brains/commit/2187e01eeedcb642ba62917dad1ca07c1a14fad4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Chat keeps its conversations in view.
+
+  - The conversations sit beside the open one, by day (Today, Yesterday, This week, Earlier). One about an entry carries the entry's title under its own; the others say when ("2 hours ago", "Thursday").
+  - The head says what a conversation is about ("About: Notes from the rhizome"), with Open entry to go to it. History and its dialog are gone.
+  - Your brain's answers read in the manuscript face, marked as your brain's, as in Ask.
+  - Ways to start sit just above the composer while a conversation is empty.
+  - On a phone the conversations are their own screen, which Chat opens on when no conversation is open; a conversation opens over them, with a way back.
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.813
+  - @brains/app-ui-react@0.2.0-alpha.813
+  - @brains/console-theme@0.2.0-alpha.813
+  - @brains/contracts@0.2.0-alpha.813
+  - @brains/operator-view-react@0.2.0-alpha.813
+  - @brains/utils@0.2.0-alpha.813
+
+## 0.2.0-alpha.812
+
+### Minor Changes
+
+- [#1109](https://github.com/rizom-ai/brains/pull/1109) [`dfac03d`](https://github.com/rizom-ai/brains/commit/dfac03d683045ff29739080e53cfb802c8a39dff) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Traffic reads as a page, not four tables.
+
+  - One sentence says how the period went against the one before ("1,240 readers in the last 30 days, 12% more than the month before."), with your own visits named and left out.
+  - The period is a switch in the head: 7, 30 or 90 days, or All. All now really covers every recorded day; it used to fall back to 30.
+  - The chart marks its busiest day and names it under the bars.
+  - Most read lists your entries by title, each opening the entry; other pages follow by path. Where readers came from shows as shares, and countries as chips by name.
+  - Views can put one choice in the head (`headQuery`), and lists gain `ranked` (bars that keep their links) and `chips` presentations, with an optional count `unit`.
+  - The dates under a chart are muted rather than faint, so they stay readable in the dark climate.
+
+### Patch Changes
+
+- Updated dependencies [[`bcc97a0`](https://github.com/rizom-ai/brains/commit/bcc97a0dec23b6c283bbec9ffe365490c4ef2662), [`d23cae4`](https://github.com/rizom-ai/brains/commit/d23cae458380fee94c98efd06f25c297f5b86635), [`dfac03d`](https://github.com/rizom-ai/brains/commit/dfac03d683045ff29739080e53cfb802c8a39dff)]:
+  - @brains/contracts@0.2.0-alpha.812
+  - @brains/operator-view-react@0.2.0-alpha.812
+  - @brains/sdk@0.2.0-alpha.812
+  - @brains/app-ui-react@0.2.0-alpha.812
+  - @brains/console-theme@0.2.0-alpha.812
+  - @brains/utils@0.2.0-alpha.812
+
+## 0.2.0-alpha.811
+
+### Minor Changes
+
+- [#1107](https://github.com/rizom-ai/brains/pull/1107) [`1a339c7`](https://github.com/rizom-ai/brains/commit/1a339c72e4ecf6554503ccb51479d73bfd9e592b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Site leads with the site itself.
+
+  - The preview is drawn beside how it stands against the live site ("The preview is 3 changes ahead of your live site."), with the entries changed since the last publish listed as links that open them.
+  - Publish site is the page's one head action; Build preview sits beside the preview it rebuilds.
+  - Builds are a short history in words with lights; builds that changed nothing are left out. Routes, rebuild timing and environment details fold under Technical.
+  - A new `webpage` view block shows a web page as it renders: drawn at a desktop width and scaled into its frame, sandboxed apart from Studio and out of the tab order. Only http and https addresses are accepted.
+
+### Patch Changes
+
+- Updated dependencies [[`1a339c7`](https://github.com/rizom-ai/brains/commit/1a339c72e4ecf6554503ccb51479d73bfd9e592b)]:
+  - @brains/operator-view-react@0.2.0-alpha.811
+  - @brains/sdk@0.2.0-alpha.811
+  - @brains/app-ui-react@0.2.0-alpha.811
+  - @brains/console-theme@0.2.0-alpha.811
+  - @brains/contracts@0.2.0-alpha.811
+  - @brains/utils@0.2.0-alpha.811
+
+## 0.2.0-alpha.810
+
+### Minor Changes
+
+- [#1106](https://github.com/rizom-ai/brains/pull/1106) [`b7ef250`](https://github.com/rizom-ai/brains/commit/b7ef2508ab1bb5ecd4d1679cc58fe60da493a89c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - On a phone, Studio's sections are a tab bar along the bottom, replacing the Browse sheet.
+
+  - Home, Library, Publish, Chat and Brain each open their first page; the tab of the section you are in is marked, and a light shows when anything in it needs you.
+  - Tapping the tab you are in opens that section's other pages in a short sheet, with counts and what needs you.
+  - An open entry keeps its own bar and way back, so the tab bar steps aside while editing.
+  - The header keeps the brand mark where Browse was.
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.810
+  - @brains/app-ui-react@0.2.0-alpha.810
+  - @brains/console-theme@0.2.0-alpha.810
+  - @brains/contracts@0.2.0-alpha.810
+  - @brains/operator-view-react@0.2.0-alpha.810
+  - @brains/utils@0.2.0-alpha.810
+
+## 0.2.0-alpha.809
+
+### Patch Changes
+
+- [#1100](https://github.com/rizom-ai/brains/pull/1100) [`48670e2`](https://github.com/rizom-ai/brains/commit/48670e28fe180895962135ceef9e4ec3734b70ba) Thanks [@yeehaa123](https://github.com/yeehaa123)! - One side panel at a time beside an entry: opening Ask puts Details away, and showing Details closes Ask. Details comes back when Ask closes, as it was.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.809
+  - @brains/app-ui-react@0.2.0-alpha.809
+  - @brains/console-theme@0.2.0-alpha.809
+  - @brains/contracts@0.2.0-alpha.809
+  - @brains/operator-view-react@0.2.0-alpha.809
+  - @brains/utils@0.2.0-alpha.809
+
+## 0.2.0-alpha.808
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.808
+  - @brains/app-ui-react@0.2.0-alpha.808
+  - @brains/console-theme@0.2.0-alpha.808
+  - @brains/contracts@0.2.0-alpha.808
+  - @brains/operator-view-react@0.2.0-alpha.808
+  - @brains/utils@0.2.0-alpha.808
+
+## 0.2.0-alpha.807
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.807
+  - @brains/app-ui-react@0.2.0-alpha.807
+  - @brains/console-theme@0.2.0-alpha.807
+  - @brains/contracts@0.2.0-alpha.807
+  - @brains/operator-view-react@0.2.0-alpha.807
+  - @brains/utils@0.2.0-alpha.807
+
+## 0.2.0-alpha.806
+
+### Minor Changes
+
+- [#1093](https://github.com/rizom-ai/brains/pull/1093) [`53ff509`](https://github.com/rizom-ai/brains/commit/53ff5094be9e95fbfa5ff39d1e0b153dac72b736) Thanks [@yeehaa123](https://github.com/yeehaa123)! - ⌘K runs the actions a page offers, from any page.
+
+  - A workspace action can be offered in Studio's palette with `palette: true`, when it needs no input and asks for no confirmation. Studio lists it for whoever the workspace admits at the action's permission.
+  - Site's Build preview (trusted) and Content sync's Sync now (admin) are offered. Choosing one runs it and opens its page; if it fails, the palette stays open and says why.
+
+### Patch Changes
+
+- [#1094](https://github.com/rizom-ai/brains/pull/1094) [`5b50c1c`](https://github.com/rizom-ai/brains/commit/5b50c1cbfc2c686db2eb85db628a694f3c9d8247) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The page a palette action belongs to ("Site") reads at full contrast in both themes.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.806
+  - @brains/operator-view-react@0.2.0-alpha.806
+  - @brains/app-ui-react@0.2.0-alpha.806
+  - @brains/console-theme@0.2.0-alpha.806
+  - @brains/contracts@0.2.0-alpha.806
+  - @brains/utils@0.2.0-alpha.806
+
+## 0.2.0-alpha.805
+
+### Minor Changes
+
+- [#1091](https://github.com/rizom-ai/brains/pull/1091) [`7bbb709`](https://github.com/rizom-ai/brains/commit/7bbb7098ebba7af06fd004e70001ee6754d70cd3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - ⌘K lives in Studio and answers trusted members, not only admins.
+
+  - The palette opens with ⌘K or the chrome's search chip. It leads with what is open (Ask about this entry, ⌘J), then what can be done (start a new entry of a type you may create, ask your brain what you typed, switch light and dark), then the pages and entries you may open.
+  - Studio answers the pages and entries itself, for any trusted member or admin, reading entries at the caller's visibility. It no longer depends on the dashboard plugin or its admin-only jump route.
+  - The dashboard keeps its own palette.
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.805
+  - @brains/app-ui-react@0.2.0-alpha.805
+  - @brains/console-theme@0.2.0-alpha.805
+  - @brains/contracts@0.2.0-alpha.805
+  - @brains/operator-view-react@0.2.0-alpha.805
+  - @brains/utils@0.2.0-alpha.805
+
+## 0.2.0-alpha.804
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.804
+  - @brains/app-ui-react@0.2.0-alpha.804
+  - @brains/console-theme@0.2.0-alpha.804
+  - @brains/contracts@0.2.0-alpha.804
+  - @brains/operator-view-react@0.2.0-alpha.804
+  - @brains/utils@0.2.0-alpha.804
+
+## 0.2.0-alpha.803
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.803
+  - @brains/app-ui-react@0.2.0-alpha.803
+  - @brains/console-theme@0.2.0-alpha.803
+  - @brains/contracts@0.2.0-alpha.803
+  - @brains/operator-view-react@0.2.0-alpha.803
+  - @brains/utils@0.2.0-alpha.803
+
+## 0.2.0-alpha.802
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.802
+  - @brains/app-ui-react@0.2.0-alpha.802
+  - @brains/console-theme@0.2.0-alpha.802
+  - @brains/contracts@0.2.0-alpha.802
+  - @brains/operator-view-react@0.2.0-alpha.802
+  - @brains/utils@0.2.0-alpha.802
+
+## 0.2.0-alpha.801
+
+### Minor Changes
+
+- [#1083](https://github.com/rizom-ai/brains/pull/1083) [`5e2c373`](https://github.com/rizom-ai/brains/commit/5e2c3736ff82b900ecfb6f689fe067b94cb4766c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Ask beside the editor, and the selection bar folds into it.
+
+  - Ask (⌘J, or the Ask button in the editor's head; on a phone, in the bar below the writing) opens Chat beside the open entry, already about it. The conversation is the entry's own: one per person and entry, and full-page Chat shows it too.
+  - Selecting a passage makes Ask about the selection. Review, Fact-check, Related and Rewrite are starters, as the rewrite bar's presets were, and the bar above the body is gone.
+  - Who to ask is picked in the panel: your brain, or a brain you are connected to, which answers from what it has published.
+  - An answer can propose text for one of the entry's fields, the body or the selection. A proposal is a card with Apply or Replace selection; it puts the text in the draft, and nothing is stored until you save.
+  - Web Chat takes an open entry as a conversation's context, read through Studio as the asker may read it, and tells the model how to propose a field's text.
+
+### Patch Changes
+
+- Updated dependencies [[`5e2c373`](https://github.com/rizom-ai/brains/commit/5e2c3736ff82b900ecfb6f689fe067b94cb4766c)]:
+  - @brains/contracts@0.2.0-alpha.801
+  - @brains/sdk@0.2.0-alpha.801
+  - @brains/operator-view-react@0.2.0-alpha.801
+  - @brains/app-ui-react@0.2.0-alpha.801
+  - @brains/console-theme@0.2.0-alpha.801
+  - @brains/utils@0.2.0-alpha.801
+
+## 0.2.0-alpha.800
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.800
+  - @brains/app-ui-react@0.2.0-alpha.800
+  - @brains/console-theme@0.2.0-alpha.800
+  - @brains/contracts@0.2.0-alpha.800
+  - @brains/operator-view-react@0.2.0-alpha.800
+  - @brains/utils@0.2.0-alpha.800
+
+## 0.2.0-alpha.799
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.799
+  - @brains/app-ui-react@0.2.0-alpha.799
+  - @brains/console-theme@0.2.0-alpha.799
+  - @brains/contracts@0.2.0-alpha.799
+  - @brains/operator-view-react@0.2.0-alpha.799
+  - @brains/utils@0.2.0-alpha.799
+
+## 0.2.0-alpha.798
+
+### Patch Changes
+
+- [#1079](https://github.com/rizom-ai/brains/pull/1079) [`4c69639`](https://github.com/rizom-ai/brains/commit/4c6963952a1f77602a93f2a47b425b3caa80cf96) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A source another brain gave in Chat opens on that brain and names it, instead of linking to an entry this Studio does not have. Its title in the answer stays plain text.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.798
+  - @brains/app-ui-react@0.2.0-alpha.798
+  - @brains/console-theme@0.2.0-alpha.798
+  - @brains/contracts@0.2.0-alpha.798
+  - @brains/operator-view-react@0.2.0-alpha.798
+  - @brains/utils@0.2.0-alpha.798
+
+## 0.2.0-alpha.797
+
+### Minor Changes
+
+- [#1078](https://github.com/rizom-ai/brains/pull/1078) [`ffbdddc`](https://github.com/rizom-ai/brains/commit/ffbdddcfbbf7ac874cf8bfb4afeb9bd22a996d5a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Chat links what it names, and a new conversation offers ways to start.
+
+  - An answer that names an entry it drew on links that name to the entry in Studio, and its sources are chips that open each entry in place. A source that is not an entry opens where it lives, in a new tab.
+  - A new conversation offers up to four ways to start, from what the brain has: its inbox, its publishing, its posts and notes. Choosing one fills the composer; nothing is sent until you send it.
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.797
+  - @brains/app-ui-react@0.2.0-alpha.797
+  - @brains/console-theme@0.2.0-alpha.797
+  - @brains/contracts@0.2.0-alpha.797
+  - @brains/operator-view-react@0.2.0-alpha.797
+  - @brains/utils@0.2.0-alpha.797
+
+## 0.2.0-alpha.796
+
+### Minor Changes
+
+- [#1077](https://github.com/rizom-ai/brains/pull/1077) [`bc2a12d`](https://github.com/rizom-ai/brains/commit/bc2a12dd42e5b90b532d2212f1b5ca92e23ca5d8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Publishing is one board, a post starts as a draft, and Site leads with the site itself.
+
+  - Studio starts a new entry of a publishable type as a draft, and leaves the fields its type needs to publish empty instead of required, so creating a post asks only for its title and body. Stored posts are read as before.
+  - An entity type's `publish` declaration can name `requiredFields`. Posts name excerpt and author. content-pipeline refuses to queue or publish an entry until those are filled, saying what to add ("Add excerpt and author before publishing.").
+  - In Studio the status field is read-only for types a publishing workspace handles: the publish control moves it. That control names what a draft still needs, and keeps Queue and Publish unavailable until it is filled.
+  - Publishing is a board: Drafts, Queued, Published and Failed. A card moves on by its button or by dragging it to the next column: a draft is queued, a queued entry goes back to drafts, and a failure is retried. Each card shows its type and destination, a draft shows what it still needs, and a publication shows when it went out. The pipeline snapshot lists recent drafts and publications instead of only counting them.
+  - Site leads with one sentence on how the preview stands against the live site, the links to open either, and Build preview and Publish site. Build details, routes and automation follow under Technical.
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.796
+  - @brains/operator-view-react@0.2.0-alpha.796
+  - @brains/app-ui-react@0.2.0-alpha.796
+  - @brains/console-theme@0.2.0-alpha.796
+  - @brains/contracts@0.2.0-alpha.796
+  - @brains/utils@0.2.0-alpha.796
+
+## 0.2.0-alpha.795
+
+### Minor Changes
+
+- [#1076](https://github.com/rizom-ai/brains/pull/1076) [`fd4b85e`](https://github.com/rizom-ai/brains/commit/fd4b85e54f30fdfdfb84a8485d23c0d95dc480c9) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio opens on Home, and the event log moves to History.
+
+  - Home replaces Overview. It opens on one sentence that says how much needs you, and a box that saves a note or asks Chat. Below are three bands. "Needs you" lists only what waits, each item with the verb that clears it. "Continue" brings back recent drafts and conversations, and "Recently published" lists what went out. The brain's health is one line at the bottom, linking to History.
+  - Workspaces can say what needs the person. A registration's `attentionProvider` (or a declarative workspace's `attention`) returns items with a title, detail, severity and the verb that opens the page that clears them. The inbox and Administration provide theirs. A plugin that provides its own items keeps its dashboard widget out of "Needs you". Home's sidebar count is the number of items it lists.
+  - History, under Brain, keeps what happened over the last week instead of the last day. Repeated saves of one entry read once, and a run of the same change reads as one line.
+  - Overview's 24-hour timeline and its column of widgets are gone.
+
+### Patch Changes
+
+- Updated dependencies [[`fd4b85e`](https://github.com/rizom-ai/brains/commit/fd4b85e54f30fdfdfb84a8485d23c0d95dc480c9)]:
+  - @brains/sdk@0.2.0-alpha.795
+  - @brains/operator-view-react@0.2.0-alpha.795
+  - @brains/app-ui-react@0.2.0-alpha.795
+  - @brains/console-theme@0.2.0-alpha.795
+  - @brains/contracts@0.2.0-alpha.795
+  - @brains/utils@0.2.0-alpha.795
+
+## 0.2.0-alpha.794
+
+### Minor Changes
+
+- [#1075](https://github.com/rizom-ai/brains/pull/1075) [`6cf28c6`](https://github.com/rizom-ai/brains/commit/6cf28c6fe5e38b4569b4ff0dc9b328cff20c0205) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio lists what a collection holds.
+
+  - A series or a topic lists its entries when opened, and its row in the list says how many it holds ("12 posts"). A series' members are the entries in its Series group. A topic's are worked out by the topics plugin from extraction's votes, the same sources the topic distribution counts.
+  - Which types are collections now comes from their registrations: a type with a member group, or one whose plugin answers the new `collectionTypesContract` and `collectionMembersContract`. The hardcoded name list is gone, so projects are no longer treated as a collection.
+  - Library lists its types as one list ordered by recent use, without the Content and Collections headings.
+
+### Patch Changes
+
+- Updated dependencies [[`6cf28c6`](https://github.com/rizom-ai/brains/commit/6cf28c6fe5e38b4569b4ff0dc9b328cff20c0205)]:
+  - @brains/contracts@0.2.0-alpha.794
+  - @brains/sdk@0.2.0-alpha.794
+  - @brains/operator-view-react@0.2.0-alpha.794
+  - @brains/app-ui-react@0.2.0-alpha.794
+  - @brains/console-theme@0.2.0-alpha.794
+  - @brains/utils@0.2.0-alpha.794
+
+## 0.2.0-alpha.793
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.793
+  - @brains/app-ui-react@0.2.0-alpha.793
+  - @brains/console-theme@0.2.0-alpha.793
+  - @brains/contracts@0.2.0-alpha.793
+  - @brains/operator-view-react@0.2.0-alpha.793
+  - @brains/utils@0.2.0-alpha.793
+
+## 0.2.0-alpha.792
+
+### Patch Changes
+
+- Updated dependencies [[`a52afd8`](https://github.com/rizom-ai/brains/commit/a52afd851a87a7333c51dfec485d59136dbf418e)]:
+  - @brains/contracts@0.2.0-alpha.792
+  - @brains/sdk@0.2.0-alpha.792
+  - @brains/operator-view-react@0.2.0-alpha.792
+  - @brains/app-ui-react@0.2.0-alpha.792
+  - @brains/console-theme@0.2.0-alpha.792
+  - @brains/utils@0.2.0-alpha.792
+
+## 0.2.0-alpha.791
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.791
+  - @brains/app-ui-react@0.2.0-alpha.791
+  - @brains/console-theme@0.2.0-alpha.791
+  - @brains/contracts@0.2.0-alpha.791
+  - @brains/operator-view-react@0.2.0-alpha.791
+  - @brains/utils@0.2.0-alpha.791
+
+## 0.2.0-alpha.790
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.790
+  - @brains/app-ui-react@0.2.0-alpha.790
+  - @brains/console-theme@0.2.0-alpha.790
+  - @brains/contracts@0.2.0-alpha.790
+  - @brains/operator-view-react@0.2.0-alpha.790
+  - @brains/utils@0.2.0-alpha.790
+
+## 0.2.0-alpha.789
+
+### Minor Changes
+
+- [#1070](https://github.com/rizom-ai/brains/pull/1070) [`a5be1aa`](https://github.com/rizom-ai/brains/commit/a5be1aa11f9f800c98551ee091ac3ef6fb397158) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A post joins a series through the Series group.
+
+  - A post holds `series`, a list of one series name, in place of `seriesName` and `seriesIndex`. Content with the old fields must be converted: `seriesName: X` becomes `series: [X]`, and `seriesIndex` is removed. The old fields are no longer read.
+  - A post's place in its series is worked out, not stored: published posts in order of publication, then drafts in the order they were made. The series page, "Part X of N", the blog lists and the Bluesky record all use this order.
+  - A collection type can bring its own group with `memberGroup`. The series type brings Series, offered over the types that declare `series` as a list of names, so Studio lists each series with its member count, and choosing a post's series is the same as choosing any group.
+  - A type's `list` view can read other entries, so a listed post knows its place in its series.
+
+### Patch Changes
+
+- Updated dependencies [[`a5be1aa`](https://github.com/rizom-ai/brains/commit/a5be1aa11f9f800c98551ee091ac3ef6fb397158)]:
+  - @brains/contracts@0.2.0-alpha.789
+  - @brains/sdk@0.2.0-alpha.789
+  - @brains/operator-view-react@0.2.0-alpha.789
+  - @brains/app-ui-react@0.2.0-alpha.789
+  - @brains/console-theme@0.2.0-alpha.789
+  - @brains/utils@0.2.0-alpha.789
+
+## 0.2.0-alpha.788
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.788
+  - @brains/app-ui-react@0.2.0-alpha.788
+  - @brains/console-theme@0.2.0-alpha.788
+  - @brains/contracts@0.2.0-alpha.788
+  - @brains/operator-view-react@0.2.0-alpha.788
+  - @brains/utils@0.2.0-alpha.788
+
+## 0.2.0-alpha.787
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.787
+  - @brains/app-ui-react@0.2.0-alpha.787
+  - @brains/console-theme@0.2.0-alpha.787
+  - @brains/contracts@0.2.0-alpha.787
+  - @brains/operator-view-react@0.2.0-alpha.787
+  - @brains/utils@0.2.0-alpha.787
+
+## 0.2.0-alpha.786
+
+### Minor Changes
+
+- [#1066](https://github.com/rizom-ai/brains/pull/1066) [`d7c683c`](https://github.com/rizom-ai/brains/commit/d7c683c94c2b1dce52ff205736602f34ce94e043) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio's navigation is one sidebar with five sections: Home, Library, Publish, Chat and Brain.
+
+  - A Studio workspace names its section with `section` (`home`, `library`, `publish`, `chat` or `brain`). It is Brain when none is named, and an unknown section is refused, so plugins place their pages without adding sections:
+    - Inbox and Board are in Home.
+    - Publishing, Site and Traffic are in Publish.
+    - Guest chat is in Chat, listed under it beside Chat itself.
+    - LinkedIn import is in Library.
+    - Content sync and Administration are in Brain.
+  - The section you are in lists its destinations under its heading. Library, Publish and Brain open in place to browse without leaving the page; Home and Chat open their pages. The ordinals and the second column are gone, and Administration is no longer a special case.
+  - Library lists the types that hold something, the ones opened most recently first. Empty types are under All types.
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.786
+  - @brains/operator-view-react@0.2.0-alpha.786
+  - @brains/app-ui-react@0.2.0-alpha.786
+  - @brains/console-theme@0.2.0-alpha.786
+  - @brains/contracts@0.2.0-alpha.786
+  - @brains/utils@0.2.0-alpha.786
+
+## 0.2.0-alpha.785
+
+### Minor Changes
+
+- [#1065](https://github.com/rizom-ai/brains/pull/1065) [`cb60a08`](https://github.com/rizom-ai/brains/commit/cb60a08f9fce15bc93c936eec65a5b34fd5f979a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio's lists say more about each entry:
+
+  - A row states its entry's own status (Draft, Queued, Published) and its meaningful date. That is the day it was published, or when it was last edited ("Edited 2 days ago"), not the import time.
+  - A row shows its entry's excerpt and, for types with covers, a cover thumbnail. Thumbnails are served at 160px, so a page of rows never loads full images.
+  - A Compact toggle lists one line per entry. The choice is kept in this browser.
+  - Prompts, Skills and Agents use the same row as the Library.
+  - A schema names the fields a row shows with `.meta({ studioColumn: "date" | "excerpt" })`. Covers come from the adapter's cover support, read through the new `hasCoverImage` entity shape.
+  - The Library has an Images page. It is a grid of the brain's images, each marked when it has no alt text. Opening one shows its title and alt text to edit, and the entries that use it. Images can be uploaded there.
+  - A note whose body starts with `# Untitled` is named by the prose under it.
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.785
+  - @brains/operator-view-react@0.2.0-alpha.785
+  - @brains/app-ui-react@0.2.0-alpha.785
+  - @brains/console-theme@0.2.0-alpha.785
+  - @brains/contracts@0.2.0-alpha.785
+  - @brains/utils@0.2.0-alpha.785
+
+## 0.2.0-alpha.784
+
+### Minor Changes
+
+- [#1064](https://github.com/rizom-ai/brains/pull/1064) [`428d4ca`](https://github.com/rizom-ai/brains/commit/428d4caa4a9162dc49f48d462a9581b3d85f3e50) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio's editor is built around writing:
+
+  - An open entry folds the navigation to its rail, and Properties sit beside the document as an inspector. Ctrl/⌘+\ puts them away for that type, and ? lists the editor's shortcuts.
+  - A document's title is its heading, edited in place. A new entry's file is named after its title, shown as "Saves as …" with a Change link.
+  - Entries open in Source, which reads like the document: the reading face, headings at their size, and only code in monospace. Phones open an entry on its writing.
+  - Unsaved edits are kept in this browser for a week, for each person and entry, and are offered back after a reload. Saving, Discard and signing out clear them, and fields that hold credentials are never kept.
+  - The footer is one line. Delete and sync details are in the ••• menu.
+  - A new entry says what it still needs: an empty required field is named as required, and the file name shows only its own issues.
+  - Ctrl/⌘+S saves wherever focus is while an entry is open.
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.784
+  - @brains/app-ui-react@0.2.0-alpha.784
+  - @brains/console-theme@0.2.0-alpha.784
+  - @brains/contracts@0.2.0-alpha.784
+  - @brains/operator-view-react@0.2.0-alpha.784
+  - @brains/utils@0.2.0-alpha.784
+
+## 0.2.0-alpha.783
+
+### Patch Changes
+
+- [#1063](https://github.com/rizom-ai/brains/pull/1063) [`375b33c`](https://github.com/rizom-ai/brains/commit/375b33c14e11cbef1e3caef02fced51f2fd6039b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Permission to publish is no longer permission to edit. A write that moves a record into one of its publish statuses, or writes a record already in one, needed only the `publish` action, so it could change the record's body or other fields on a type whose `update` was refused. Such a write now needs `update` as well when it changes anything besides the status, on every path: `system_update`, a Studio save, a save on the drive, a conflict resolution and a generation over a published destination. A type nobody may update is published as it stands.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.783
+  - @brains/operator-view-react@0.2.0-alpha.783
+  - @brains/app-ui-react@0.2.0-alpha.783
+  - @brains/console-theme@0.2.0-alpha.783
+  - @brains/contracts@0.2.0-alpha.783
+  - @brains/utils@0.2.0-alpha.783
+
+## 0.2.0-alpha.782
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.782
+  - @brains/app-ui-react@0.2.0-alpha.782
+  - @brains/console-theme@0.2.0-alpha.782
+  - @brains/contracts@0.2.0-alpha.782
+  - @brains/operator-view-react@0.2.0-alpha.782
+  - @brains/utils@0.2.0-alpha.782
+
+## 0.2.0-alpha.781
+
+### Patch Changes
+
+- Updated dependencies [[`b1b08de`](https://github.com/rizom-ai/brains/commit/b1b08de76f5779cbb32b6f0d0e5e5f20a798f7ab)]:
+  - @brains/contracts@0.2.0-alpha.781
+  - @brains/sdk@0.2.0-alpha.781
+  - @brains/operator-view-react@0.2.0-alpha.781
+  - @brains/app-ui-react@0.2.0-alpha.781
+  - @brains/console-theme@0.2.0-alpha.781
+  - @brains/utils@0.2.0-alpha.781
+
+## 0.2.0-alpha.780
+
+### Patch Changes
+
+- Updated dependencies [[`f9aae55`](https://github.com/rizom-ai/brains/commit/f9aae553b12c1de03839ef758e1321cf6b86c5cc)]:
+  - @brains/contracts@0.2.0-alpha.780
+  - @brains/sdk@0.2.0-alpha.780
+  - @brains/operator-view-react@0.2.0-alpha.780
+  - @brains/app-ui-react@0.2.0-alpha.780
+  - @brains/console-theme@0.2.0-alpha.780
+  - @brains/utils@0.2.0-alpha.780
+
+## 0.2.0-alpha.779
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.779
+  - @brains/app-ui-react@0.2.0-alpha.779
+  - @brains/console-theme@0.2.0-alpha.779
+  - @brains/contracts@0.2.0-alpha.779
+  - @brains/operator-view-react@0.2.0-alpha.779
+  - @brains/utils@0.2.0-alpha.779
+
+## 0.2.0-alpha.778
+
+### Patch Changes
+
+- [#1057](https://github.com/rizom-ai/brains/pull/1057) [`04e551f`](https://github.com/rizom-ai/brains/commit/04e551ff5ecff57754f8aba1dccd26df56db55d4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio fixes from the UX review:
+
+  - Library rows, group members and navigation destinations are links, so they open in a new tab, middle-click and copy like any other link; a plain click still navigates in place.
+  - The browser tab names the open page, such as "Event Sourcing for Sustainability Metrics — Posts — Alex Chen", instead of "Content Studio" everywhere.
+  - Studio follows the system color scheme until a climate is chosen. The Dashboard and the guest Ask page keep their own.
+  - Overview's activity survives a restart and names entries by their title. Topics now name themselves by their header's title everywhere, including ⌘K.
+  - A note body's leftover frontmatter previews as YAML instead of a large heading.
+  - An unfiltered empty Inbox no longer blames its filters, the first Groupings visit no longer asks for types, and the save state and why it cannot save no longer run together.
+
+- Updated dependencies [[`04e551f`](https://github.com/rizom-ai/brains/commit/04e551ff5ecff57754f8aba1dccd26df56db55d4)]:
+  - @brains/console-theme@0.2.0-alpha.778
+  - @brains/sdk@0.2.0-alpha.778
+  - @brains/app-ui-react@0.2.0-alpha.778
+  - @brains/contracts@0.2.0-alpha.778
+  - @brains/operator-view-react@0.2.0-alpha.778
+  - @brains/utils@0.2.0-alpha.778
+
+## 0.2.0-alpha.777
+
+### Patch Changes
+
+- Updated dependencies [[`0a8b563`](https://github.com/rizom-ai/brains/commit/0a8b5632c175ac618101aed5ae9fa727a6408743)]:
+  - @brains/contracts@0.2.0-alpha.777
+  - @brains/sdk@0.2.0-alpha.777
+  - @brains/operator-view-react@0.2.0-alpha.777
+  - @brains/app-ui-react@0.2.0-alpha.777
+  - @brains/console-theme@0.2.0-alpha.777
+  - @brains/utils@0.2.0-alpha.777
+
+## 0.2.0-alpha.776
+
+### Patch Changes
+
+- Updated dependencies [[`fab1f73`](https://github.com/rizom-ai/brains/commit/fab1f73985b8fc7f63f332f252d233b20c5f4be5)]:
+  - @brains/contracts@0.2.0-alpha.776
+  - @brains/sdk@0.2.0-alpha.776
+  - @brains/operator-view-react@0.2.0-alpha.776
+  - @brains/app-ui-react@0.2.0-alpha.776
+  - @brains/console-theme@0.2.0-alpha.776
+  - @brains/utils@0.2.0-alpha.776
+
+## 0.2.0-alpha.775
+
+### Patch Changes
+
+- Updated dependencies [[`8158b6a`](https://github.com/rizom-ai/brains/commit/8158b6a3d2153258161cc3781a5fe31de74e94a2)]:
+  - @brains/contracts@0.2.0-alpha.775
+  - @brains/sdk@0.2.0-alpha.775
+  - @brains/operator-view-react@0.2.0-alpha.775
+  - @brains/app-ui-react@0.2.0-alpha.775
+  - @brains/console-theme@0.2.0-alpha.775
+  - @brains/utils@0.2.0-alpha.775
+
+## 0.2.0-alpha.774
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.774
+  - @brains/operator-view-react@0.2.0-alpha.774
+  - @brains/app-ui-react@0.2.0-alpha.774
+  - @brains/console-theme@0.2.0-alpha.774
+  - @brains/contracts@0.2.0-alpha.774
+  - @brains/utils@0.2.0-alpha.774
+
+## 0.2.0-alpha.773
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.773
+  - @brains/operator-view-react@0.2.0-alpha.773
+  - @brains/app-ui-react@0.2.0-alpha.773
+  - @brains/console-theme@0.2.0-alpha.773
+  - @brains/contracts@0.2.0-alpha.773
+  - @brains/utils@0.2.0-alpha.773
+
+## 0.2.0-alpha.772
+
+### Patch Changes
+
+- Updated dependencies [[`08e8ee5`](https://github.com/rizom-ai/brains/commit/08e8ee536d674ee23a1abb5fd0d0a8205a12a3d4), [`74901a1`](https://github.com/rizom-ai/brains/commit/74901a1e43935e5e64ecaab090c0824689bf0631)]:
+  - @brains/contracts@0.2.0-alpha.772
+  - @brains/sdk@0.2.0-alpha.772
+  - @brains/operator-view-react@0.2.0-alpha.772
+  - @brains/app-ui-react@0.2.0-alpha.772
+  - @brains/console-theme@0.2.0-alpha.772
+  - @brains/utils@0.2.0-alpha.772
+
+## 0.2.0-alpha.771
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.771
+  - @brains/operator-view-react@0.2.0-alpha.771
+  - @brains/app-ui-react@0.2.0-alpha.771
+  - @brains/console-theme@0.2.0-alpha.771
+  - @brains/contracts@0.2.0-alpha.771
+  - @brains/utils@0.2.0-alpha.771
+
+## 0.2.0-alpha.770
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.770
+  - @brains/operator-view-react@0.2.0-alpha.770
+  - @brains/app-ui-react@0.2.0-alpha.770
+  - @brains/console-theme@0.2.0-alpha.770
+  - @brains/contracts@0.2.0-alpha.770
+  - @brains/utils@0.2.0-alpha.770
+
+## 0.2.0-alpha.769
+
+### Patch Changes
+
+- [#1028](https://github.com/rizom-ai/brains/pull/1028) [`c475d9e`](https://github.com/rizom-ai/brains/commit/c475d9e6506b3634cde295dd421d615cad00cf58) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The Drive section says how to use the brain in Obsidian, and connects the Rizom Brain plugin without a pasted password: when Obsidian opens the page to connect, the section shows a Connect Obsidian card; confirming creates an app password named Obsidian that may save changes and hands it to Obsidian through an `obsidian://` link, without showing it.
+
+- [#1028](https://github.com/rizom-ai/brains/pull/1028) [`1ed8b56`](https://github.com/rizom-ai/brains/commit/1ed8b5685b7e582c85cdc076457238e39ce8a63c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Connect Obsidian hands over only the app password it created: one made by hand and still shown when Connect is chosen stays on the page.
+- Updated dependencies [[`f388015`](https://github.com/rizom-ai/brains/commit/f3880158840d002dfd99e8f776302f36b63b2a76)]:
+  - @brains/contracts@0.2.0-alpha.769
+  - @brains/sdk@0.2.0-alpha.769
+  - @brains/operator-view-react@0.2.0-alpha.769
+  - @brains/app-ui-react@0.2.0-alpha.769
+  - @brains/console-theme@0.2.0-alpha.769
+  - @brains/utils@0.2.0-alpha.769
+
+## 0.2.0-alpha.768
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.768
+  - @brains/app-ui-react@0.2.0-alpha.768
+  - @brains/console-theme@0.2.0-alpha.768
+  - @brains/contracts@0.2.0-alpha.768
+  - @brains/operator-view-react@0.2.0-alpha.768
+  - @brains/utils@0.2.0-alpha.768
+
+## 0.2.0-alpha.767
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.767
+  - @brains/app-ui-react@0.2.0-alpha.767
+  - @brains/console-theme@0.2.0-alpha.767
+  - @brains/contracts@0.2.0-alpha.767
+  - @brains/operator-view-react@0.2.0-alpha.767
+  - @brains/utils@0.2.0-alpha.767
+
+## 0.2.0-alpha.766
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.766
+  - @brains/app-ui-react@0.2.0-alpha.766
+  - @brains/console-theme@0.2.0-alpha.766
+  - @brains/contracts@0.2.0-alpha.766
+  - @brains/operator-view-react@0.2.0-alpha.766
+  - @brains/utils@0.2.0-alpha.766
+
+## 0.2.0-alpha.765
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.765
+  - @brains/app-ui-react@0.2.0-alpha.765
+  - @brains/console-theme@0.2.0-alpha.765
+  - @brains/contracts@0.2.0-alpha.765
+  - @brains/operator-view-react@0.2.0-alpha.765
+  - @brains/utils@0.2.0-alpha.765
+
+## 0.2.0-alpha.764
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.764
+  - @brains/app-ui-react@0.2.0-alpha.764
+  - @brains/console-theme@0.2.0-alpha.764
+  - @brains/contracts@0.2.0-alpha.764
+  - @brains/operator-view-react@0.2.0-alpha.764
+  - @brains/utils@0.2.0-alpha.764
+
+## 0.2.0-alpha.763
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.763
+  - @brains/app-ui-react@0.2.0-alpha.763
+  - @brains/console-theme@0.2.0-alpha.763
+  - @brains/contracts@0.2.0-alpha.763
+  - @brains/operator-view-react@0.2.0-alpha.763
+  - @brains/utils@0.2.0-alpha.763
+
+## 0.2.0-alpha.762
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.762
+  - @brains/app-ui-react@0.2.0-alpha.762
+  - @brains/console-theme@0.2.0-alpha.762
+  - @brains/contracts@0.2.0-alpha.762
+  - @brains/operator-view-react@0.2.0-alpha.762
+  - @brains/utils@0.2.0-alpha.762
+
+## 0.2.0-alpha.761
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.761
+  - @brains/app-ui-react@0.2.0-alpha.761
+  - @brains/console-theme@0.2.0-alpha.761
+  - @brains/contracts@0.2.0-alpha.761
+  - @brains/operator-view-react@0.2.0-alpha.761
+  - @brains/utils@0.2.0-alpha.761
+
+## 0.2.0-alpha.760
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.760
+  - @brains/app-ui-react@0.2.0-alpha.760
+  - @brains/console-theme@0.2.0-alpha.760
+  - @brains/contracts@0.2.0-alpha.760
+  - @brains/operator-view-react@0.2.0-alpha.760
+  - @brains/utils@0.2.0-alpha.760
+
+## 0.2.0-alpha.759
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.759
+  - @brains/app-ui-react@0.2.0-alpha.759
+  - @brains/console-theme@0.2.0-alpha.759
+  - @brains/contracts@0.2.0-alpha.759
+  - @brains/operator-view-react@0.2.0-alpha.759
+  - @brains/utils@0.2.0-alpha.759
+
+## 0.2.0-alpha.758
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.758
+  - @brains/app-ui-react@0.2.0-alpha.758
+  - @brains/console-theme@0.2.0-alpha.758
+  - @brains/contracts@0.2.0-alpha.758
+  - @brains/operator-view-react@0.2.0-alpha.758
+  - @brains/utils@0.2.0-alpha.758
+
+## 0.2.0-alpha.757
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.757
+  - @brains/app-ui-react@0.2.0-alpha.757
+  - @brains/console-theme@0.2.0-alpha.757
+  - @brains/contracts@0.2.0-alpha.757
+  - @brains/operator-view-react@0.2.0-alpha.757
+  - @brains/utils@0.2.0-alpha.757
+
+## 0.2.0-alpha.756
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.756
+  - @brains/app-ui-react@0.2.0-alpha.756
+  - @brains/console-theme@0.2.0-alpha.756
+  - @brains/contracts@0.2.0-alpha.756
+  - @brains/operator-view-react@0.2.0-alpha.756
+  - @brains/utils@0.2.0-alpha.756
+
+## 0.2.0-alpha.755
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.755
+  - @brains/app-ui-react@0.2.0-alpha.755
+  - @brains/console-theme@0.2.0-alpha.755
+  - @brains/contracts@0.2.0-alpha.755
+  - @brains/operator-view-react@0.2.0-alpha.755
+  - @brains/utils@0.2.0-alpha.755
+
+## 0.2.0-alpha.754
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.754
+  - @brains/app-ui-react@0.2.0-alpha.754
+  - @brains/console-theme@0.2.0-alpha.754
+  - @brains/contracts@0.2.0-alpha.754
+  - @brains/operator-view-react@0.2.0-alpha.754
+  - @brains/utils@0.2.0-alpha.754
+
+## 0.2.0-alpha.753
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.753
+  - @brains/app-ui-react@0.2.0-alpha.753
+  - @brains/console-theme@0.2.0-alpha.753
+  - @brains/contracts@0.2.0-alpha.753
+  - @brains/operator-view-react@0.2.0-alpha.753
+  - @brains/utils@0.2.0-alpha.753
+
+## 0.2.0-alpha.752
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.752
+  - @brains/operator-view-react@0.2.0-alpha.752
+  - @brains/app-ui-react@0.2.0-alpha.752
+  - @brains/console-theme@0.2.0-alpha.752
+  - @brains/contracts@0.2.0-alpha.752
+  - @brains/utils@0.2.0-alpha.752
+
+## 0.2.0-alpha.751
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.751
+  - @brains/app-ui-react@0.2.0-alpha.751
+  - @brains/console-theme@0.2.0-alpha.751
+  - @brains/contracts@0.2.0-alpha.751
+  - @brains/operator-view-react@0.2.0-alpha.751
+  - @brains/utils@0.2.0-alpha.751
+
+## 0.2.0-alpha.750
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.750
+  - @brains/operator-view-react@0.2.0-alpha.750
+  - @brains/app-ui-react@0.2.0-alpha.750
+  - @brains/console-theme@0.2.0-alpha.750
+  - @brains/contracts@0.2.0-alpha.750
+  - @brains/utils@0.2.0-alpha.750
+
+## 0.2.0-alpha.749
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.749
+  - @brains/app-ui-react@0.2.0-alpha.749
+  - @brains/console-theme@0.2.0-alpha.749
+  - @brains/contracts@0.2.0-alpha.749
+  - @brains/operator-view-react@0.2.0-alpha.749
+  - @brains/utils@0.2.0-alpha.749
+
+## 0.2.0-alpha.748
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.748
+  - @brains/app-ui-react@0.2.0-alpha.748
+  - @brains/console-theme@0.2.0-alpha.748
+  - @brains/contracts@0.2.0-alpha.748
+  - @brains/operator-view-react@0.2.0-alpha.748
+  - @brains/utils@0.2.0-alpha.748
+
+## 0.2.0-alpha.747
+
+### Patch Changes
+
+- [#1003](https://github.com/rizom-ai/brains/pull/1003) [`2aaa9d1`](https://github.com/rizom-ai/brains/commit/2aaa9d14fb6facf57d4767663729d8e983428f9a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A file in `brain-data/` edited while its entry also changed in the brain no longer loses silently, and no longer overwrites the newer entry. Directory sync now records the version a file and its entry last agreed on. An edited file over an unchanged entry imports as before; when both changed, the entry stays, the file's text is kept as a conflict in the Inbox, and the file is rewritten with the brain's version. From the Inbox the losing version can be applied over the current one or dismissed, with a diff between the two. A file that was removed while its entry changed deletes nothing and is written back. The new `conflict` entity type is part of the core bundle; it is never public, stays out of search, and cannot be written from Studio, chat or MCP. Directory sync refuses to start in a brain without it.
+
+  A git pull no longer lets the remote overwrite what the brain changed. Changes to different parts of a file merge; where both changed the same lines the brain's version stays and the remote's is kept as a conflict in the Inbox. A file the remote deleted while the brain changed it is kept. A checkout that shares no history with its remote still takes the remote's version.
+
+  A drive save that names no version (rclone, Finder, Explorer) is now based on the version that mount last read or saved. Over a newer version it is kept as a conflict and answered as saved, so the client does not retry it and the newer version is not overwritten; a delete over a newer version is refused with 409. Saves that name their version with `If-Match` still get 412. The drive refuses to start in a brain without the `conflict` type.
+
+  A Studio save over a version that changed since the editor opened it is kept as a conflict in the Inbox before it is refused, so closing the tab no longer loses it. The save and its version check are now one write, and a save that names no version is refused. A save that changes nothing stays a save.
+
+  Background work no longer overwrites an edit made while it was running. Recording a completed or failed publish, setting a stock photo as cover, numbering mail in a thread, refreshing or archiving a discovered agent and merging directory introducers now write only over the version they read, and make their change again on the current version when it moved on. A topic merge synthesized from a version that changed since is dropped and reviewed again on a later run.
+
+  An image file in `brain-data/` or an image saved through the drive never replaces a newer image the brain holds: the file is put back as the brain's image, and the drive refuses the save.
+
+  From the editor's comparison, the person whose save was refused can settle it there: save their kept version over the latest, or take the latest, which removes the conflict from the Inbox. An editor can resolve only a conflict that holds their own save; an admin can resolve any.
+
+- Updated dependencies [[`2aaa9d1`](https://github.com/rizom-ai/brains/commit/2aaa9d14fb6facf57d4767663729d8e983428f9a)]:
+  - @brains/contracts@0.2.0-alpha.747
+  - @brains/utils@0.2.0-alpha.747
+  - @brains/sdk@0.2.0-alpha.747
+  - @brains/operator-view-react@0.2.0-alpha.747
+  - @brains/app-ui-react@0.2.0-alpha.747
+  - @brains/console-theme@0.2.0-alpha.747
+
+## 0.2.0-alpha.746
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.746
+  - @brains/app-ui-react@0.2.0-alpha.746
+  - @brains/console-theme@0.2.0-alpha.746
+  - @brains/contracts@0.2.0-alpha.746
+  - @brains/operator-view-react@0.2.0-alpha.746
+  - @brains/utils@0.2.0-alpha.746
+
+## 0.2.0-alpha.745
+
+### Patch Changes
+
+- [#1001](https://github.com/rizom-ai/brains/pull/1001) [`1b0d534`](https://github.com/rizom-ai/brains/commit/1b0d534a0effa5198b08058b7a955b79dbd62bd1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio opens the image an image field refers to, with its preview, title and alt text, and says who wrote the alt text: not described yet, the brain's vision model, or you. Saving makes the alt text the owner's, so the brain never replaces it. The editor reads and saves through `GET` and `PUT /studio/api/image-details`, which leave the image's bytes as stored and refuse a save against an older version.
+
+- [#1001](https://github.com/rizom-ai/brains/pull/1001) [`eaccaa1`](https://github.com/rizom-ai/brains/commit/eaccaa13fc1d2cd28e794c206a222bd3021031f7) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio's small text now reads at WCAG AA contrast (4.5:1) in every shipped theme and in both climates. Accent-colored text (the active rail number, links, the "required" marker, chat sessions) uses a new `--console-accent-text` token, the theme's accent pulled toward its text color, so a light accent such as rizom.ai's brass stays legible on paper. In the Rizom theme's paper climate, muted text is darker and success ink is the base's readable green instead of the dark mode's terminal green.
+- Updated dependencies [[`0875c14`](https://github.com/rizom-ai/brains/commit/0875c14c126c95e76cc5c9df7401a44412a4ef9b), [`eaccaa1`](https://github.com/rizom-ai/brains/commit/eaccaa13fc1d2cd28e794c206a222bd3021031f7)]:
+  - @brains/contracts@0.2.0-alpha.745
+  - @brains/console-theme@0.2.0-alpha.745
+  - @brains/operator-view-react@0.2.0-alpha.745
+  - @brains/app-ui-react@0.2.0-alpha.745
+  - @brains/sdk@0.2.0-alpha.745
+  - @brains/utils@0.2.0-alpha.745
+
+## 0.2.0-alpha.744
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.744
+  - @brains/app-ui-react@0.2.0-alpha.744
+  - @brains/console-theme@0.2.0-alpha.744
+  - @brains/contracts@0.2.0-alpha.744
+  - @brains/operator-view-react@0.2.0-alpha.744
+  - @brains/utils@0.2.0-alpha.744
+
+## 0.2.0-alpha.743
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.743
+  - @brains/app-ui-react@0.2.0-alpha.743
+  - @brains/console-theme@0.2.0-alpha.743
+  - @brains/contracts@0.2.0-alpha.743
+  - @brains/operator-view-react@0.2.0-alpha.743
+  - @brains/utils@0.2.0-alpha.743
+
+## 0.2.0-alpha.742
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.742
+  - @brains/operator-view-react@0.2.0-alpha.742
+  - @brains/app-ui-react@0.2.0-alpha.742
+  - @brains/console-theme@0.2.0-alpha.742
+  - @brains/contracts@0.2.0-alpha.742
+  - @brains/utils@0.2.0-alpha.742
+
+## 0.2.0-alpha.741
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.741
+  - @brains/app-ui-react@0.2.0-alpha.741
+  - @brains/console-theme@0.2.0-alpha.741
+  - @brains/contracts@0.2.0-alpha.741
+  - @brains/operator-view-react@0.2.0-alpha.741
+  - @brains/utils@0.2.0-alpha.741
+
+## 0.2.0-alpha.740
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.740
+  - @brains/app-ui-react@0.2.0-alpha.740
+  - @brains/console-theme@0.2.0-alpha.740
+  - @brains/contracts@0.2.0-alpha.740
+  - @brains/operator-view-react@0.2.0-alpha.740
+  - @brains/utils@0.2.0-alpha.740
+
+## 0.2.0-alpha.739
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.739
+  - @brains/app-ui-react@0.2.0-alpha.739
+  - @brains/console-theme@0.2.0-alpha.739
+  - @brains/contracts@0.2.0-alpha.739
+  - @brains/operator-view-react@0.2.0-alpha.739
+  - @brains/utils@0.2.0-alpha.739
+
+## 0.2.0-alpha.738
+
+### Patch Changes
+
+- [#995](https://github.com/rizom-ai/brains/pull/995) [`555a07f`](https://github.com/rizom-ai/brains/commit/555a07fc1a8e945870d1a73bcd78552a6ddb37a0) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Account → Drive leads with the file managers people have: a card each for macOS (Finder → Connect to Server), Windows (File Explorer → Map network drive) and GNOME Files, with the drive's address to paste. rclone moves into a closed Command line section.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.738
+  - @brains/app-ui-react@0.2.0-alpha.738
+  - @brains/console-theme@0.2.0-alpha.738
+  - @brains/contracts@0.2.0-alpha.738
+  - @brains/operator-view-react@0.2.0-alpha.738
+  - @brains/utils@0.2.0-alpha.738
+
+## 0.2.0-alpha.737
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.737
+  - @brains/app-ui-react@0.2.0-alpha.737
+  - @brains/console-theme@0.2.0-alpha.737
+  - @brains/contracts@0.2.0-alpha.737
+  - @brains/operator-view-react@0.2.0-alpha.737
+  - @brains/utils@0.2.0-alpha.737
+
+## 0.2.0-alpha.736
+
+### Patch Changes
+
+- [#990](https://github.com/rizom-ai/brains/pull/990) [`1692317`](https://github.com/rizom-ai/brains/commit/16923178f2424787d96961720f56f0a0ebaa1ab2) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain can be mounted as a network drive. The new opt-in `webdav` plugin (`add: [webdav]`) serves the brain's entities over WebDAV on `/dav`, as the folders and files `brain-data/` holds, at the visibility of the person signed in: anything they may not see is not listed and answers 404. A mount signs in with an app password, created in Studio under Account → Drive: a generated username and password shown once, read-only unless saving is allowed when it is created, valid for the drive only, expiring after a year, revocable, and refused over plain HTTP except on localhost. Saving, creating and deleting a markdown file through the drive go through the type's validation, the entity action and visibility policies and a stale-write check, as a Studio edit does; an image file in `image/` is stored as an asset with its image entity, as a file imported from `brain-data/` is; editors' temporary files and new empty folders are held per person in memory and never become entities. The drive offers WebDAV class 2 locks, which macOS Finder and Windows need to mount it writable. Renaming files and saving documents are not offered. The tab shows the drive address and the steps for GNOME Files and rclone. Web routes may now declare `HEAD` and the WebDAV methods, and entity file placement moved from directory-sync into the shared `@brains/entity-placement` package with no change to any path.
+- Updated dependencies [[`1692317`](https://github.com/rizom-ai/brains/commit/16923178f2424787d96961720f56f0a0ebaa1ab2)]:
+  - @brains/contracts@0.2.0-alpha.736
+  - @brains/sdk@0.2.0-alpha.736
+  - @brains/operator-view-react@0.2.0-alpha.736
+  - @brains/app-ui-react@0.2.0-alpha.736
+  - @brains/console-theme@0.2.0-alpha.736
+  - @brains/utils@0.2.0-alpha.736
+
+## 0.2.0-alpha.735
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.735
+  - @brains/app-ui-react@0.2.0-alpha.735
+  - @brains/console-theme@0.2.0-alpha.735
+  - @brains/contracts@0.2.0-alpha.735
+  - @brains/operator-view-react@0.2.0-alpha.735
+  - @brains/utils@0.2.0-alpha.735
+
+## 0.2.0-alpha.734
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.734
+  - @brains/app-ui-react@0.2.0-alpha.734
+  - @brains/console-theme@0.2.0-alpha.734
+  - @brains/contracts@0.2.0-alpha.734
+  - @brains/operator-view-react@0.2.0-alpha.734
+  - @brains/utils@0.2.0-alpha.734
+
+## 0.2.0-alpha.733
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.733
+  - @brains/app-ui-react@0.2.0-alpha.733
+  - @brains/console-theme@0.2.0-alpha.733
+  - @brains/contracts@0.2.0-alpha.733
+  - @brains/operator-view-react@0.2.0-alpha.733
+  - @brains/utils@0.2.0-alpha.733
+
+## 0.2.0-alpha.732
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.732
+  - @brains/app-ui-react@0.2.0-alpha.732
+  - @brains/console-theme@0.2.0-alpha.732
+  - @brains/contracts@0.2.0-alpha.732
+  - @brains/operator-view-react@0.2.0-alpha.732
+  - @brains/utils@0.2.0-alpha.732
+
+## 0.2.0-alpha.731
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.731
+  - @brains/app-ui-react@0.2.0-alpha.731
+  - @brains/console-theme@0.2.0-alpha.731
+  - @brains/contracts@0.2.0-alpha.731
+  - @brains/operator-view-react@0.2.0-alpha.731
+  - @brains/utils@0.2.0-alpha.731
+
+## 0.2.0-alpha.730
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.730
+  - @brains/app-ui-react@0.2.0-alpha.730
+  - @brains/console-theme@0.2.0-alpha.730
+  - @brains/contracts@0.2.0-alpha.730
+  - @brains/operator-view-react@0.2.0-alpha.730
+  - @brains/utils@0.2.0-alpha.730
+
+## 0.2.0-alpha.729
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.729
+  - @brains/operator-view-react@0.2.0-alpha.729
+  - @brains/app-ui-react@0.2.0-alpha.729
+  - @brains/console-theme@0.2.0-alpha.729
+  - @brains/contracts@0.2.0-alpha.729
+  - @brains/utils@0.2.0-alpha.729
+
+## 0.2.0-alpha.728
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.728
+  - @brains/operator-view-react@0.2.0-alpha.728
+  - @brains/app-ui-react@0.2.0-alpha.728
+  - @brains/console-theme@0.2.0-alpha.728
+  - @brains/contracts@0.2.0-alpha.728
+  - @brains/utils@0.2.0-alpha.728
+
+## 0.2.0-alpha.727
+
+### Patch Changes
+
+- [#966](https://github.com/rizom-ai/brains/pull/966) [`a57b365`](https://github.com/rizom-ai/brains/commit/a57b365b06adc462b6c4323d17e7046119f0a90b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Notes come in two levels. A `refined-note` is one worked-out note written from one or more plain notes, which it replaces: `system_generate` with `prompt-from-source`, `entityType: "refined-note"` and the note as source writes a title, a one-sentence summary and a body from the note's text, saves it under `refined-note/`, no more visibly than the note, and then deletes the note. The confirmation names the note and says it will be removed; a caller who may not delete notes gets the delete permission error, and a failed generation keeps the note. A refined note must state its `title` and `summary`. It is in the `core` bundle; on a team brain creating and updating one needs Trusted, deleting one Admin, as for a note.
+
+  `prompt` is optional on `prompt-from-source` for every type: without it the entity is written from the source alone, and its id is taken from the source's id. A type that uses its sources up is named after its first source with a prompt too, since there the prompt directs the writing and names nothing. The operation also takes `additionalSourceIds`, further sources of the same type, so one entity can be written from several: one refined note from three notes, with one confirmation that names all three.
+
+  A type declares the source types its generation uses up with `config.consumesSources`. The runtime deletes those sources after the generated entity is saved, as the requester and under their delete policy, and `system_generate` refuses a source of any other type for it. A source that could not be deleted fails the job, which keeps what it wrote and names the source.
+
+  A type declares that its records must belong somewhere with `config.requiresGroupingMembership`. Where at least one grouping applies to the type, every create and update is refused unless the file states a value in one of them; a brain with no grouping for the type asks nothing more, and a generation's placeholder is exempt. A generation of such a type that states no membership is placed by the runtime: the brain chooses one grouping and one value, from the values a closed grouping allows or the values an open one holds. A refined note declares it. A grouping in the registry now carries `multiple` and `values`, which Studio publishes from its definitions.
+
+  Studio's library refines by hand. In a collection whose entries can be refined, each row's number is the mark it is picked with; while entries are picked the page's action is Refine instead of New, and one confirmation lists the picked entries, takes an optional direction and says they will be removed. Studio then moves to where the refined entry is written and says so until it is, and a refusal is shown in the brain's words with nothing changed. `POST /studio/api/refine` carries it, and the type list states `refinesInto` for a collection the signed-in person may refine. The system answers `generate:from-sources` on the bus with the same confirmation and refusals as `system_generate`; an approval runs only the request it was given for, so a direction stated after the confirmation opened is asked for again before it runs.
+
+  An entity named by the name it was saved under is found when that name survives only as its id: `system_get`, `system_update`, `system_delete` and a generation's source resolve "Dashboard drop-off" to the plain note `dashboard-drop-off`, whose file states no title. An entry titled exactly so still wins.
+
+- Updated dependencies [[`a57b365`](https://github.com/rizom-ai/brains/commit/a57b365b06adc462b6c4323d17e7046119f0a90b)]:
+  - @brains/contracts@0.2.0-alpha.727
+  - @brains/sdk@0.2.0-alpha.727
+  - @brains/operator-view-react@0.2.0-alpha.727
+  - @brains/app-ui-react@0.2.0-alpha.727
+  - @brains/console-theme@0.2.0-alpha.727
+  - @brains/utils@0.2.0-alpha.727
+
+## 0.2.0-alpha.726
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.726
+  - @brains/app-ui-react@0.2.0-alpha.726
+  - @brains/console-theme@0.2.0-alpha.726
+  - @brains/contracts@0.2.0-alpha.726
+  - @brains/operator-view-react@0.2.0-alpha.726
+  - @brains/utils@0.2.0-alpha.726
+
+## 0.2.0-alpha.725
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.725
+  - @brains/app-ui-react@0.2.0-alpha.725
+  - @brains/console-theme@0.2.0-alpha.725
+  - @brains/contracts@0.2.0-alpha.725
+  - @brains/operator-view-react@0.2.0-alpha.725
+  - @brains/utils@0.2.0-alpha.725
+
+## 0.2.0-alpha.724
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.724
+  - @brains/app-ui-react@0.2.0-alpha.724
+  - @brains/console-theme@0.2.0-alpha.724
+  - @brains/contracts@0.2.0-alpha.724
+  - @brains/operator-view-react@0.2.0-alpha.724
+  - @brains/utils@0.2.0-alpha.724
+
+## 0.2.0-alpha.723
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.723
+  - @brains/app-ui-react@0.2.0-alpha.723
+  - @brains/console-theme@0.2.0-alpha.723
+  - @brains/contracts@0.2.0-alpha.723
+  - @brains/operator-view-react@0.2.0-alpha.723
+  - @brains/utils@0.2.0-alpha.723
+
+## 0.2.0-alpha.722
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.722
+  - @brains/app-ui-react@0.2.0-alpha.722
+  - @brains/console-theme@0.2.0-alpha.722
+  - @brains/contracts@0.2.0-alpha.722
+  - @brains/operator-view-react@0.2.0-alpha.722
+  - @brains/utils@0.2.0-alpha.722
+
+## 0.2.0-alpha.721
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.721
+  - @brains/app-ui-react@0.2.0-alpha.721
+  - @brains/console-theme@0.2.0-alpha.721
+  - @brains/contracts@0.2.0-alpha.721
+  - @brains/operator-view-react@0.2.0-alpha.721
+  - @brains/utils@0.2.0-alpha.721
+
+## 0.2.0-alpha.720
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.720
+  - @brains/app-ui-react@0.2.0-alpha.720
+  - @brains/console-theme@0.2.0-alpha.720
+  - @brains/contracts@0.2.0-alpha.720
+  - @brains/operator-view-react@0.2.0-alpha.720
+  - @brains/utils@0.2.0-alpha.720
+
+## 0.2.0-alpha.719
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.719
+  - @brains/app-ui-react@0.2.0-alpha.719
+  - @brains/console-theme@0.2.0-alpha.719
+  - @brains/contracts@0.2.0-alpha.719
+  - @brains/operator-view-react@0.2.0-alpha.719
+  - @brains/utils@0.2.0-alpha.719
+
+## 0.2.0-alpha.718
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.718
+  - @brains/app-ui-react@0.2.0-alpha.718
+  - @brains/console-theme@0.2.0-alpha.718
+  - @brains/contracts@0.2.0-alpha.718
+  - @brains/operator-view-react@0.2.0-alpha.718
+  - @brains/utils@0.2.0-alpha.718
+
+## 0.2.0-alpha.717
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.717
+  - @brains/app-ui-react@0.2.0-alpha.717
+  - @brains/console-theme@0.2.0-alpha.717
+  - @brains/contracts@0.2.0-alpha.717
+  - @brains/operator-view-react@0.2.0-alpha.717
+  - @brains/utils@0.2.0-alpha.717
+
+## 0.2.0-alpha.716
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.716
+  - @brains/app-ui-react@0.2.0-alpha.716
+  - @brains/console-theme@0.2.0-alpha.716
+  - @brains/contracts@0.2.0-alpha.716
+  - @brains/operator-view-react@0.2.0-alpha.716
+  - @brains/utils@0.2.0-alpha.716
+
+## 0.2.0-alpha.715
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.715
+  - @brains/app-ui-react@0.2.0-alpha.715
+  - @brains/console-theme@0.2.0-alpha.715
+  - @brains/contracts@0.2.0-alpha.715
+  - @brains/operator-view-react@0.2.0-alpha.715
+  - @brains/utils@0.2.0-alpha.715
+
+## 0.2.0-alpha.714
+
+### Patch Changes
+
+- [#954](https://github.com/rizom-ai/brains/pull/954) [`9bd95ad`](https://github.com/rizom-ai/brains/commit/9bd95ade782101ba4ead0e9686ba866c80c91bd9) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Image readers read stored references and load bytes explicitly, only for a record read at the caller's scope. Chat delivery, the Studio preview, the ATProto and social cover, site image preparation, OG composition and entity-reference expansion read the image's reference and then its bytes; a restricted image is never served through another image that shares its bytes. Studio previews stream from storage into object URLs, and its image field offers only PNG, JPEG, GIF and WebP. System reads, listings and insights that mask or ignore content no longer load image bytes.
+
+  Directory sync exports an asset-backed image by streaming its chunks to a temporary file renamed into place, and leaves a file that already holds those bytes untouched. A markdown image file stays the image's only file: left byte for byte when it decodes to the stored bytes, rewritten as a data URL only when they change. An image awaiting its bytes writes no file, and content that is not a base64 data URL is refused instead of being decoded into a corrupt file.
+
+- Updated dependencies [[`0741d0b`](https://github.com/rizom-ai/brains/commit/0741d0bf34ec3f086221ced6f212b57256fc4ca8), [`9bd95ad`](https://github.com/rizom-ai/brains/commit/9bd95ade782101ba4ead0e9686ba866c80c91bd9), [`178a524`](https://github.com/rizom-ai/brains/commit/178a524e797981b5435c8bdec297ee48bd374651), [`3e82a18`](https://github.com/rizom-ai/brains/commit/3e82a18e9850f3257ba1683919e877110d75bdcc)]:
+  - @brains/sdk@0.2.0-alpha.714
+  - @brains/operator-view-react@0.2.0-alpha.714
+  - @brains/app-ui-react@0.2.0-alpha.714
+  - @brains/console-theme@0.2.0-alpha.714
+  - @brains/contracts@0.2.0-alpha.714
+  - @brains/utils@0.2.0-alpha.714
+
+## 0.2.0-alpha.713
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.713
+  - @brains/app-ui-react@0.2.0-alpha.713
+  - @brains/console-theme@0.2.0-alpha.713
+  - @brains/contracts@0.2.0-alpha.713
+  - @brains/operator-view-react@0.2.0-alpha.713
+  - @brains/utils@0.2.0-alpha.713
+
+## 0.2.0-alpha.712
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.712
+  - @brains/app-ui-react@0.2.0-alpha.712
+  - @brains/console-theme@0.2.0-alpha.712
+  - @brains/contracts@0.2.0-alpha.712
+  - @brains/operator-view-react@0.2.0-alpha.712
+  - @brains/utils@0.2.0-alpha.712
+
+## 0.2.0-alpha.711
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.711
+  - @brains/app-ui-react@0.2.0-alpha.711
+  - @brains/console-theme@0.2.0-alpha.711
+  - @brains/contracts@0.2.0-alpha.711
+  - @brains/operator-view-react@0.2.0-alpha.711
+  - @brains/utils@0.2.0-alpha.711
+
+## 0.2.0-alpha.710
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.710
+  - @brains/app-ui-react@0.2.0-alpha.710
+  - @brains/console-theme@0.2.0-alpha.710
+  - @brains/contracts@0.2.0-alpha.710
+  - @brains/operator-view-react@0.2.0-alpha.710
+  - @brains/utils@0.2.0-alpha.710
+
+## 0.2.0-alpha.709
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.709
+  - @brains/app-ui-react@0.2.0-alpha.709
+  - @brains/console-theme@0.2.0-alpha.709
+  - @brains/contracts@0.2.0-alpha.709
+  - @brains/operator-view-react@0.2.0-alpha.709
+  - @brains/utils@0.2.0-alpha.709
+
+## 0.2.0-alpha.708
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.708
+  - @brains/app-ui-react@0.2.0-alpha.708
+  - @brains/console-theme@0.2.0-alpha.708
+  - @brains/contracts@0.2.0-alpha.708
+  - @brains/operator-view-react@0.2.0-alpha.708
+  - @brains/utils@0.2.0-alpha.708
+
+## 0.2.0-alpha.707
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.707
+  - @brains/app-ui-react@0.2.0-alpha.707
+  - @brains/console-theme@0.2.0-alpha.707
+  - @brains/contracts@0.2.0-alpha.707
+  - @brains/operator-view-react@0.2.0-alpha.707
+  - @brains/utils@0.2.0-alpha.707
+
+## 0.2.0-alpha.706
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.706
+  - @brains/app-ui-react@0.2.0-alpha.706
+  - @brains/console-theme@0.2.0-alpha.706
+  - @brains/contracts@0.2.0-alpha.706
+  - @brains/operator-view-react@0.2.0-alpha.706
+  - @brains/utils@0.2.0-alpha.706
+
+## 0.2.0-alpha.705
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.705
+  - @brains/app-ui-react@0.2.0-alpha.705
+  - @brains/console-theme@0.2.0-alpha.705
+  - @brains/contracts@0.2.0-alpha.705
+  - @brains/operator-view-react@0.2.0-alpha.705
+  - @brains/utils@0.2.0-alpha.705
+
+## 0.2.0-alpha.704
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.704
+  - @brains/app-ui-react@0.2.0-alpha.704
+  - @brains/console-theme@0.2.0-alpha.704
+  - @brains/contracts@0.2.0-alpha.704
+  - @brains/operator-view-react@0.2.0-alpha.704
+  - @brains/utils@0.2.0-alpha.704
+
+## 0.2.0-alpha.703
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.703
+  - @brains/app-ui-react@0.2.0-alpha.703
+  - @brains/console-theme@0.2.0-alpha.703
+  - @brains/contracts@0.2.0-alpha.703
+  - @brains/operator-view-react@0.2.0-alpha.703
+  - @brains/utils@0.2.0-alpha.703
+
+## 0.2.0-alpha.702
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.702
+  - @brains/app-ui-react@0.2.0-alpha.702
+  - @brains/console-theme@0.2.0-alpha.702
+  - @brains/contracts@0.2.0-alpha.702
+  - @brains/operator-view-react@0.2.0-alpha.702
+  - @brains/utils@0.2.0-alpha.702
+
+## 0.2.0-alpha.701
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.701
+  - @brains/app-ui-react@0.2.0-alpha.701
+  - @brains/console-theme@0.2.0-alpha.701
+  - @brains/contracts@0.2.0-alpha.701
+  - @brains/operator-view-react@0.2.0-alpha.701
+  - @brains/utils@0.2.0-alpha.701
+
+## 0.2.0-alpha.700
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.700
+  - @brains/app-ui-react@0.2.0-alpha.700
+  - @brains/console-theme@0.2.0-alpha.700
+  - @brains/contracts@0.2.0-alpha.700
+  - @brains/operator-view-react@0.2.0-alpha.700
+  - @brains/utils@0.2.0-alpha.700
+
+## 0.2.0-alpha.699
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.699
+  - @brains/app-ui-react@0.2.0-alpha.699
+  - @brains/console-theme@0.2.0-alpha.699
+  - @brains/contracts@0.2.0-alpha.699
+  - @brains/operator-view-react@0.2.0-alpha.699
+  - @brains/utils@0.2.0-alpha.699
+
+## 0.2.0-alpha.698
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.698
+  - @brains/app-ui-react@0.2.0-alpha.698
+  - @brains/console-theme@0.2.0-alpha.698
+  - @brains/contracts@0.2.0-alpha.698
+  - @brains/operator-view-react@0.2.0-alpha.698
+  - @brains/utils@0.2.0-alpha.698
+
+## 0.2.0-alpha.697
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.697
+  - @brains/app-ui-react@0.2.0-alpha.697
+  - @brains/console-theme@0.2.0-alpha.697
+  - @brains/contracts@0.2.0-alpha.697
+  - @brains/operator-view-react@0.2.0-alpha.697
+  - @brains/utils@0.2.0-alpha.697
+
+## 0.2.0-alpha.696
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.696
+  - @brains/app-ui-react@0.2.0-alpha.696
+  - @brains/console-theme@0.2.0-alpha.696
+  - @brains/contracts@0.2.0-alpha.696
+  - @brains/operator-view-react@0.2.0-alpha.696
+  - @brains/utils@0.2.0-alpha.696
+
+## 0.2.0-alpha.695
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.695
+  - @brains/app-ui-react@0.2.0-alpha.695
+  - @brains/console-theme@0.2.0-alpha.695
+  - @brains/contracts@0.2.0-alpha.695
+  - @brains/operator-view-react@0.2.0-alpha.695
+  - @brains/utils@0.2.0-alpha.695
+
+## 0.2.0-alpha.694
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.694
+  - @brains/app-ui-react@0.2.0-alpha.694
+  - @brains/console-theme@0.2.0-alpha.694
+  - @brains/contracts@0.2.0-alpha.694
+  - @brains/operator-view-react@0.2.0-alpha.694
+  - @brains/utils@0.2.0-alpha.694
+
+## 0.2.0-alpha.693
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.693
+  - @brains/app-ui-react@0.2.0-alpha.693
+  - @brains/console-theme@0.2.0-alpha.693
+  - @brains/contracts@0.2.0-alpha.693
+  - @brains/operator-view-react@0.2.0-alpha.693
+  - @brains/utils@0.2.0-alpha.693
+
+## 0.2.0-alpha.692
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.692
+  - @brains/app-ui-react@0.2.0-alpha.692
+  - @brains/console-theme@0.2.0-alpha.692
+  - @brains/contracts@0.2.0-alpha.692
+  - @brains/operator-view-react@0.2.0-alpha.692
+  - @brains/utils@0.2.0-alpha.692
+
+## 0.2.0-alpha.691
+
+### Patch Changes
+
+- Updated dependencies [[`dd6b1c7`](https://github.com/rizom-ai/brains/commit/dd6b1c722f7502a7fcfb2915a35dbf578a136298)]:
+  - @brains/contracts@0.2.0-alpha.691
+  - @brains/sdk@0.2.0-alpha.691
+  - @brains/operator-view-react@0.2.0-alpha.691
+  - @brains/app-ui-react@0.2.0-alpha.691
+  - @brains/console-theme@0.2.0-alpha.691
+  - @brains/utils@0.2.0-alpha.691
+
+## 0.2.0-alpha.690
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.690
+  - @brains/app-ui-react@0.2.0-alpha.690
+  - @brains/console-theme@0.2.0-alpha.690
+  - @brains/contracts@0.2.0-alpha.690
+  - @brains/operator-view-react@0.2.0-alpha.690
+  - @brains/utils@0.2.0-alpha.690
+
+## 0.2.0-alpha.689
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.689
+  - @brains/app-ui-react@0.2.0-alpha.689
+  - @brains/console-theme@0.2.0-alpha.689
+  - @brains/contracts@0.2.0-alpha.689
+  - @brains/operator-view-react@0.2.0-alpha.689
+  - @brains/utils@0.2.0-alpha.689
+
+## 0.2.0-alpha.688
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.688
+  - @brains/app-ui-react@0.2.0-alpha.688
+  - @brains/console-theme@0.2.0-alpha.688
+  - @brains/contracts@0.2.0-alpha.688
+  - @brains/operator-view-react@0.2.0-alpha.688
+  - @brains/utils@0.2.0-alpha.688
+
+## 0.2.0-alpha.687
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app-ui-react@0.2.0-alpha.687
+  - @brains/console-theme@0.2.0-alpha.687
+  - @brains/contracts@0.2.0-alpha.687
+  - @brains/operator-view-react@0.2.0-alpha.687
+  - @brains/utils@0.2.0-alpha.687
+  - @brains/plugins@0.2.0-alpha.687
+
+## 0.2.0-alpha.686
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app-ui-react@0.2.0-alpha.686
+  - @brains/console-theme@0.2.0-alpha.686
+  - @brains/contracts@0.2.0-alpha.686
+  - @brains/operator-view-react@0.2.0-alpha.686
+  - @brains/utils@0.2.0-alpha.686
+  - @brains/plugins@0.2.0-alpha.686
+
+## 0.2.0-alpha.685
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app-ui-react@0.2.0-alpha.685
+  - @brains/console-theme@0.2.0-alpha.685
+  - @brains/contracts@0.2.0-alpha.685
+  - @brains/operator-view-react@0.2.0-alpha.685
+  - @brains/utils@0.2.0-alpha.685
+  - @brains/plugins@0.2.0-alpha.685
+
+## 0.2.0-alpha.684
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app-ui-react@0.2.0-alpha.684
+  - @brains/console-theme@0.2.0-alpha.684
+  - @brains/contracts@0.2.0-alpha.684
+  - @brains/operator-view-react@0.2.0-alpha.684
+  - @brains/utils@0.2.0-alpha.684
+  - @brains/plugins@0.2.0-alpha.684
+
+## 0.2.0-alpha.683
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app-ui-react@0.2.0-alpha.683
+  - @brains/console-theme@0.2.0-alpha.683
+  - @brains/contracts@0.2.0-alpha.683
+  - @brains/operator-view-react@0.2.0-alpha.683
+  - @brains/utils@0.2.0-alpha.683
+  - @brains/plugins@0.2.0-alpha.683
+
+## 0.2.0-alpha.682
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app-ui-react@0.2.0-alpha.682
+  - @brains/console-theme@0.2.0-alpha.682
+  - @brains/contracts@0.2.0-alpha.682
+  - @brains/operator-view-react@0.2.0-alpha.682
+  - @brains/utils@0.2.0-alpha.682
+  - @brains/plugins@0.2.0-alpha.682
+
+## 0.2.0-alpha.681
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app-ui-react@0.2.0-alpha.681
+  - @brains/console-theme@0.2.0-alpha.681
+  - @brains/contracts@0.2.0-alpha.681
+  - @brains/operator-view-react@0.2.0-alpha.681
+  - @brains/utils@0.2.0-alpha.681
+  - @brains/plugins@0.2.0-alpha.681
+
+## 0.2.0-alpha.680
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/plugins@0.2.0-alpha.680
+  - @brains/operator-view-react@0.2.0-alpha.680
+  - @brains/app-ui-react@0.2.0-alpha.680
+  - @brains/console-theme@0.2.0-alpha.680
+  - @brains/contracts@0.2.0-alpha.680
+  - @brains/utils@0.2.0-alpha.680
+
+## 0.2.0-alpha.679
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app-ui-react@0.2.0-alpha.679
+  - @brains/console-theme@0.2.0-alpha.679
+  - @brains/contracts@0.2.0-alpha.679
+  - @brains/operator-view-react@0.2.0-alpha.679
+  - @brains/utils@0.2.0-alpha.679
+  - @brains/plugins@0.2.0-alpha.679
+
+## 0.2.0-alpha.678
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app-ui-react@0.2.0-alpha.678
+  - @brains/console-theme@0.2.0-alpha.678
+  - @brains/contracts@0.2.0-alpha.678
+  - @brains/operator-view-react@0.2.0-alpha.678
+  - @brains/utils@0.2.0-alpha.678
+  - @brains/plugins@0.2.0-alpha.678
+
+## 0.2.0-alpha.677
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app-ui-react@0.2.0-alpha.677
+  - @brains/console-theme@0.2.0-alpha.677
+  - @brains/contracts@0.2.0-alpha.677
+  - @brains/operator-view-react@0.2.0-alpha.677
+  - @brains/utils@0.2.0-alpha.677
+  - @brains/plugins@0.2.0-alpha.677
+
+## 0.2.0-alpha.676
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app-ui-react@0.2.0-alpha.676
+  - @brains/console-theme@0.2.0-alpha.676
+  - @brains/contracts@0.2.0-alpha.676
+  - @brains/operator-view-react@0.2.0-alpha.676
+  - @brains/utils@0.2.0-alpha.676
+  - @brains/plugins@0.2.0-alpha.676
+
+## 0.2.0-alpha.675
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app-ui-react@0.2.0-alpha.675
+  - @brains/console-theme@0.2.0-alpha.675
+  - @brains/contracts@0.2.0-alpha.675
+  - @brains/operator-view-react@0.2.0-alpha.675
+  - @brains/utils@0.2.0-alpha.675
+  - @brains/plugins@0.2.0-alpha.675
+
+## 0.2.0-alpha.674
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app-ui-react@0.2.0-alpha.674
+  - @brains/console-theme@0.2.0-alpha.674
+  - @brains/contracts@0.2.0-alpha.674
+  - @brains/operator-view-react@0.2.0-alpha.674
+  - @brains/utils@0.2.0-alpha.674
+  - @brains/plugins@0.2.0-alpha.674
+
+## 0.2.0-alpha.673
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app-ui-react@0.2.0-alpha.673
+  - @brains/console-theme@0.2.0-alpha.673
+  - @brains/contracts@0.2.0-alpha.673
+  - @brains/operator-view-react@0.2.0-alpha.673
+  - @brains/utils@0.2.0-alpha.673
+  - @brains/plugins@0.2.0-alpha.673
+
+## 0.2.0-alpha.672
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app-ui-react@0.2.0-alpha.672
+  - @brains/console-theme@0.2.0-alpha.672
+  - @brains/contracts@0.2.0-alpha.672
+  - @brains/operator-view-react@0.2.0-alpha.672
+  - @brains/utils@0.2.0-alpha.672
+  - @brains/plugins@0.2.0-alpha.672
+
+## 0.2.0-alpha.671
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app-ui-react@0.2.0-alpha.671
+  - @brains/console-theme@0.2.0-alpha.671
+  - @brains/contracts@0.2.0-alpha.671
+  - @brains/operator-view-react@0.2.0-alpha.671
+  - @brains/utils@0.2.0-alpha.671
+  - @brains/plugins@0.2.0-alpha.671
+
+## 0.2.0-alpha.670
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app-ui-react@0.2.0-alpha.670
+  - @brains/console-theme@0.2.0-alpha.670
+  - @brains/contracts@0.2.0-alpha.670
+  - @brains/operator-view-react@0.2.0-alpha.670
+  - @brains/utils@0.2.0-alpha.670
+  - @brains/plugins@0.2.0-alpha.670
+
+## 0.2.0-alpha.669
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app-ui-react@0.2.0-alpha.669
+  - @brains/console-theme@0.2.0-alpha.669
+  - @brains/contracts@0.2.0-alpha.669
+  - @brains/operator-view-react@0.2.0-alpha.669
+  - @brains/utils@0.2.0-alpha.669
+  - @brains/plugins@0.2.0-alpha.669
+
+## 0.2.0-alpha.668
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app-ui-react@0.2.0-alpha.668
+  - @brains/console-theme@0.2.0-alpha.668
+  - @brains/contracts@0.2.0-alpha.668
+  - @brains/operator-view-react@0.2.0-alpha.668
+  - @brains/utils@0.2.0-alpha.668
+  - @brains/plugins@0.2.0-alpha.668
+
+## 0.2.0-alpha.667
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/plugins@0.2.0-alpha.667
+  - @brains/operator-view-react@0.2.0-alpha.667
+  - @brains/app-ui-react@0.2.0-alpha.667
+  - @brains/console-theme@0.2.0-alpha.667
+  - @brains/contracts@0.2.0-alpha.667
+  - @brains/utils@0.2.0-alpha.667
+
+## 0.2.0-alpha.666
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app-ui-react@0.2.0-alpha.666
+  - @brains/console-theme@0.2.0-alpha.666
+  - @brains/contracts@0.2.0-alpha.666
+  - @brains/operator-view-react@0.2.0-alpha.666
+  - @brains/utils@0.2.0-alpha.666
+  - @brains/plugins@0.2.0-alpha.666
+
+## 0.2.0-alpha.665
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app-ui-react@0.2.0-alpha.665
+  - @brains/console-theme@0.2.0-alpha.665
+  - @brains/contracts@0.2.0-alpha.665
+  - @brains/operator-view-react@0.2.0-alpha.665
+  - @brains/utils@0.2.0-alpha.665
+  - @brains/plugins@0.2.0-alpha.665
+
+## 0.2.0-alpha.664
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app-ui-react@0.2.0-alpha.664
+  - @brains/console-theme@0.2.0-alpha.664
+  - @brains/contracts@0.2.0-alpha.664
+  - @brains/operator-view-react@0.2.0-alpha.664
+  - @brains/utils@0.2.0-alpha.664
+  - @brains/plugins@0.2.0-alpha.664
+
+## 0.2.0-alpha.663
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app-ui-react@0.2.0-alpha.663
+  - @brains/console-theme@0.2.0-alpha.663
+  - @brains/contracts@0.2.0-alpha.663
+  - @brains/operator-view-react@0.2.0-alpha.663
+  - @brains/utils@0.2.0-alpha.663
+  - @brains/plugins@0.2.0-alpha.663
+
+## 0.2.0-alpha.662
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app-ui-react@0.2.0-alpha.662
+  - @brains/console-theme@0.2.0-alpha.662
+  - @brains/contracts@0.2.0-alpha.662
+  - @brains/operator-view-react@0.2.0-alpha.662
+  - @brains/utils@0.2.0-alpha.662
+  - @brains/plugins@0.2.0-alpha.662
+
+## 0.2.0-alpha.661
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app-ui-react@0.2.0-alpha.661
+  - @brains/console-theme@0.2.0-alpha.661
+  - @brains/contracts@0.2.0-alpha.661
+  - @brains/operator-view-react@0.2.0-alpha.661
+  - @brains/utils@0.2.0-alpha.661
+  - @brains/plugins@0.2.0-alpha.661
+
+## 0.2.0-alpha.660
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app-ui-react@0.2.0-alpha.660
+  - @brains/console-theme@0.2.0-alpha.660
+  - @brains/contracts@0.2.0-alpha.660
+  - @brains/operator-view-react@0.2.0-alpha.660
+  - @brains/utils@0.2.0-alpha.660
+  - @brains/plugins@0.2.0-alpha.660
+
+## 0.2.0-alpha.659
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app-ui-react@0.2.0-alpha.659
+  - @brains/console-theme@0.2.0-alpha.659
+  - @brains/contracts@0.2.0-alpha.659
+  - @brains/operator-view-react@0.2.0-alpha.659
+  - @brains/utils@0.2.0-alpha.659
+  - @brains/plugins@0.2.0-alpha.659
+
+## 0.2.0-alpha.658
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app-ui-react@0.2.0-alpha.658
+  - @brains/console-theme@0.2.0-alpha.658
+  - @brains/contracts@0.2.0-alpha.658
+  - @brains/operator-view-react@0.2.0-alpha.658
+  - @brains/utils@0.2.0-alpha.658
+  - @brains/plugins@0.2.0-alpha.658
+
+## 0.2.0-alpha.657
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app-ui-react@0.2.0-alpha.657
+  - @brains/console-theme@0.2.0-alpha.657
+  - @brains/contracts@0.2.0-alpha.657
+  - @brains/operator-view-react@0.2.0-alpha.657
+  - @brains/utils@0.2.0-alpha.657
+  - @brains/plugins@0.2.0-alpha.657
+
+## 0.2.0-alpha.656
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app-ui-react@0.2.0-alpha.656
+  - @brains/console-theme@0.2.0-alpha.656
+  - @brains/contracts@0.2.0-alpha.656
+  - @brains/operator-view-react@0.2.0-alpha.656
+  - @brains/utils@0.2.0-alpha.656
+  - @brains/plugins@0.2.0-alpha.656
+
+## 0.2.0-alpha.655
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app-ui-react@0.2.0-alpha.655
+  - @brains/console-theme@0.2.0-alpha.655
+  - @brains/contracts@0.2.0-alpha.655
+  - @brains/operator-view-react@0.2.0-alpha.655
+  - @brains/utils@0.2.0-alpha.655
+  - @brains/plugins@0.2.0-alpha.655
+
+## 0.2.0-alpha.654
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app-ui-react@0.2.0-alpha.654
+  - @brains/console-theme@0.2.0-alpha.654
+  - @brains/contracts@0.2.0-alpha.654
+  - @brains/operator-view-react@0.2.0-alpha.654
+  - @brains/utils@0.2.0-alpha.654
+  - @brains/plugins@0.2.0-alpha.654
+
+## 0.2.0-alpha.653
+
+### Patch Changes
+
+- Updated dependencies [[`8db0c6d`](https://github.com/rizom-ai/brains/commit/8db0c6dec369bceb061939f3633f3b9846ba483f)]:
+  - @brains/plugins@0.2.0-alpha.653
+  - @brains/operator-view-react@0.2.0-alpha.653
+  - @brains/app-ui-react@0.2.0-alpha.653
+  - @brains/console-theme@0.2.0-alpha.653
+  - @brains/contracts@0.2.0-alpha.653
+  - @brains/utils@0.2.0-alpha.653
+
+## 0.2.0-alpha.652
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app-ui-react@0.2.0-alpha.652
+  - @brains/operator-view-react@0.2.0-alpha.652
+  - @brains/console-theme@0.2.0-alpha.652
+  - @brains/contracts@0.2.0-alpha.652
+  - @brains/utils@0.2.0-alpha.652
+  - @brains/plugins@0.2.0-alpha.652
+
+## 0.2.0-alpha.651
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app-ui-react@0.2.0-alpha.651
+  - @brains/console-theme@0.2.0-alpha.651
+  - @brains/contracts@0.2.0-alpha.651
+  - @brains/operator-view-react@0.2.0-alpha.651
+  - @brains/utils@0.2.0-alpha.651
+  - @brains/plugins@0.2.0-alpha.651
+
+## 0.2.0-alpha.650
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app-ui-react@0.2.0-alpha.650
+  - @brains/operator-view-react@0.2.0-alpha.650
+  - @brains/console-theme@0.2.0-alpha.650
+  - @brains/contracts@0.2.0-alpha.650
+  - @brains/utils@0.2.0-alpha.650
+  - @brains/plugins@0.2.0-alpha.650
+
+## 0.2.0-alpha.649
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app-ui-react@0.2.0-alpha.649
+  - @brains/console-theme@0.2.0-alpha.649
+  - @brains/contracts@0.2.0-alpha.649
+  - @brains/operator-view-react@0.2.0-alpha.649
+  - @brains/utils@0.2.0-alpha.649
+  - @brains/plugins@0.2.0-alpha.649
+
+## 0.2.0-alpha.648
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app-ui-react@0.2.0-alpha.648
+  - @brains/console-theme@0.2.0-alpha.648
+  - @brains/contracts@0.2.0-alpha.648
+  - @brains/operator-view-react@0.2.0-alpha.648
+  - @brains/utils@0.2.0-alpha.648
+  - @brains/plugins@0.2.0-alpha.648
+
+## 0.2.0-alpha.647
+
+### Patch Changes
+
+- [#846](https://github.com/rizom-ai/brains/pull/846) [`52e956e`](https://github.com/rizom-ai/brains/commit/52e956e691d81534c8b95fcbc944ec9bc5c08f57) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An operator surface's failure reaches Studio in its public form, `{ error, code }`, with the HTTP status its code names. A workspace callback's `SdkError` keeps its code and public message, any other error is `handler_failed`, input or query state its schema refuses is `invalid_input` naming the offending paths, an undeclared action is `not_found`, a request below its permission is `permission_denied`, a stale prepared confirmation is `conflict`, and an answer outside what the surface declares is `invalid_response`. The diagnostic and its cause stay in the declaring package's log; Studio no longer shows the operator a message naming the package and surface, and a callback's own public message is no longer dropped. The Administration workspace refuses an action it does not route by code.
+- Updated dependencies [[`5be493b`](https://github.com/rizom-ai/brains/commit/5be493b073fdffbfa34d0e7cbb5c56b3755d4710), [`881a78d`](https://github.com/rizom-ai/brains/commit/881a78d94b08a4118f9b48adb5df7af50b275476), [`52e956e`](https://github.com/rizom-ai/brains/commit/52e956e691d81534c8b95fcbc944ec9bc5c08f57), [`a2e7db7`](https://github.com/rizom-ai/brains/commit/a2e7db724ee73b295aab8270caf39559ca462242), [`8a8ff2b`](https://github.com/rizom-ai/brains/commit/8a8ff2b51b74e71441aeebff7057a768152fc0de), [`468104b`](https://github.com/rizom-ai/brains/commit/468104beef91e82a3635e582396ee4d3f0d0d47b)]:
+  - @brains/plugins@0.2.0-alpha.647
+  - @brains/operator-view-react@0.2.0-alpha.647
+  - @brains/app-ui-react@0.2.0-alpha.647
+  - @brains/console-theme@0.2.0-alpha.647
+  - @brains/contracts@0.2.0-alpha.647
+  - @brains/utils@0.2.0-alpha.647
+
+## 0.2.0-alpha.646
+
+### Patch Changes
+
+- Updated dependencies [[`d17741e`](https://github.com/rizom-ai/brains/commit/d17741ee9a90fe7a93ee10aed0fcb7e3d326a620), [`e2c6e83`](https://github.com/rizom-ai/brains/commit/e2c6e8328fb9ba84dfed78bd63933ed33efd50b0), [`74f58e6`](https://github.com/rizom-ai/brains/commit/74f58e6a99d1b60d5323a0da623db98a43a8a8ff), [`8429386`](https://github.com/rizom-ai/brains/commit/84293863b22d4be8a5cf1ac2341fd28bd13d8573), [`0e95b92`](https://github.com/rizom-ai/brains/commit/0e95b92f0a40a3b0943d8650c77321431a04b5e9)]:
+  - @brains/plugins@0.2.0-alpha.646
+  - @brains/operator-view-react@0.2.0-alpha.646
+  - @brains/app-ui-react@0.2.0-alpha.646
+  - @brains/console-theme@0.2.0-alpha.646
+  - @brains/contracts@0.2.0-alpha.646
+  - @brains/utils@0.2.0-alpha.646
+
+## 0.2.0-alpha.645
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app-ui-react@0.2.0-alpha.645
+  - @brains/console-theme@0.2.0-alpha.645
+  - @brains/contracts@0.2.0-alpha.645
+  - @brains/operator-view-react@0.2.0-alpha.645
+  - @brains/utils@0.2.0-alpha.645
+  - @brains/plugins@0.2.0-alpha.645
+
+## 0.2.0-alpha.644
+
+### Patch Changes
+
+- [#840](https://github.com/rizom-ai/brains/pull/840) [`916c62b`](https://github.com/rizom-ai/brains/commit/916c62b52017fe7c34a1ee46bd7d07f3d3d28763) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A bus contract's failure reaches the asker in its public form. `BusResult`'s `failed` carries `error: SdkErrorData` (`{ code, message }`) and `BusCollection.failures` is `SdkErrorData[]`: an owner that throws an `SdkError` keeps its code and public message, any other error is `handler_failed`, an answer outside the contract is `invalid_response` and an invalid request `invalid_input`. The message a failure was thrown with stays in the owner's log. Askers that pass a failure on raise it again with `sdkErrorFrom`, keeping its code. The A2A ask and call owners report a directory refusal as `permission_denied`, a timeout as `deadline_exceeded` and a peer's refusal in its own words, cut to the public bound with `clipPublicMessage`; Studio's workspace host refuses a reserved id as `invalid_input` and a taken one as `conflict`. Studio's ask-agent route answers a failure with `{ error, code }` and the code's HTTP status, and `network_ask` gives each unanswered peer's public message as its reason.
+- Updated dependencies [[`916c62b`](https://github.com/rizom-ai/brains/commit/916c62b52017fe7c34a1ee46bd7d07f3d3d28763), [`8d9a2e1`](https://github.com/rizom-ai/brains/commit/8d9a2e1dcd4135d25c71763af4d5587e9e825c98), [`fbee77b`](https://github.com/rizom-ai/brains/commit/fbee77b9444be83e8f1282a249430da4c907ced7), [`309fed6`](https://github.com/rizom-ai/brains/commit/309fed693c3ae04ad23a279d06bca8058c1d480b), [`c33189f`](https://github.com/rizom-ai/brains/commit/c33189f0b2527fbf7419a17fca015ff418652639), [`d697803`](https://github.com/rizom-ai/brains/commit/d697803dd88bad270aeca682009b91e3ba678fcd), [`ec7c939`](https://github.com/rizom-ai/brains/commit/ec7c939a4b4389478ac4b0fe0fc7c73347356db1), [`29ac442`](https://github.com/rizom-ai/brains/commit/29ac442e4f090c25f28b1e87228a2a5fb8f467bc), [`7963f25`](https://github.com/rizom-ai/brains/commit/7963f256c4c11009fd333643bffc805a0e9119d8), [`e18c7c2`](https://github.com/rizom-ai/brains/commit/e18c7c25309f4c489f295c00890d6af9a61828e9), [`a7178d0`](https://github.com/rizom-ai/brains/commit/a7178d0d135ba4222d8d5c62736786550e1e0403), [`8e4928d`](https://github.com/rizom-ai/brains/commit/8e4928d751ff6addabfbb4b463e20dcc5543aa06), [`2302529`](https://github.com/rizom-ai/brains/commit/230252986476b8752489a681a87da122ebd6eb51), [`04b829a`](https://github.com/rizom-ai/brains/commit/04b829a4586ac2cf75a0e48d7175e73307346c30), [`4a8d3c7`](https://github.com/rizom-ai/brains/commit/4a8d3c708b793f738f7fb95d29b7d9254ccacee6), [`4f8e07e`](https://github.com/rizom-ai/brains/commit/4f8e07ea9afdd7aea384403373287698ae4371e0), [`b46228c`](https://github.com/rizom-ai/brains/commit/b46228cfa648da9e988fe4e66ad1c21876fcd135)]:
+  - @brains/contracts@0.2.0-alpha.644
+  - @brains/plugins@0.2.0-alpha.644
+  - @brains/utils@0.2.0-alpha.644
+  - @brains/operator-view-react@0.2.0-alpha.644
+  - @brains/app-ui-react@0.2.0-alpha.644
+  - @brains/console-theme@0.2.0-alpha.644
+
+## 0.2.0-alpha.643
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app-ui-react@0.2.0-alpha.643
+  - @brains/console-theme@0.2.0-alpha.643
+  - @brains/contracts@0.2.0-alpha.643
+  - @brains/operator-view-react@0.2.0-alpha.643
+  - @brains/utils@0.2.0-alpha.643
+  - @brains/plugins@0.2.0-alpha.643
+
+## 0.2.0-alpha.642
+
+### Patch Changes
+
+- Updated dependencies [[`53da557`](https://github.com/rizom-ai/brains/commit/53da557991ad676545a4674600f0aca4c00fa1ba), [`fa7dd0e`](https://github.com/rizom-ai/brains/commit/fa7dd0e07df1d9d4fd74c8e9d9255220a5cfb628), [`2e10c13`](https://github.com/rizom-ai/brains/commit/2e10c1388c32a44d301dbf115dd169a4328b5acf), [`72403d7`](https://github.com/rizom-ai/brains/commit/72403d7d7ff7422f0a59db708955c267225ab7a3), [`386fc50`](https://github.com/rizom-ai/brains/commit/386fc505b04e29932e70cbda82171dacd915d494), [`821fdf7`](https://github.com/rizom-ai/brains/commit/821fdf7451ec6fb80ff3cd70d7164cd672aee288)]:
+  - @brains/plugins@0.2.0-alpha.642
+  - @brains/operator-view-react@0.2.0-alpha.642
+  - @brains/app-ui-react@0.2.0-alpha.642
+  - @brains/console-theme@0.2.0-alpha.642
+  - @brains/contracts@0.2.0-alpha.642
+  - @brains/utils@0.2.0-alpha.642
+
+## 0.2.0-alpha.641
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app-ui-react@0.2.0-alpha.641
+  - @brains/console-theme@0.2.0-alpha.641
+  - @brains/contracts@0.2.0-alpha.641
+  - @brains/operator-view-react@0.2.0-alpha.641
+  - @brains/utils@0.2.0-alpha.641
+  - @brains/plugins@0.2.0-alpha.641
+
+## 0.2.0-alpha.640
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app-ui-react@0.2.0-alpha.640
+  - @brains/console-theme@0.2.0-alpha.640
+  - @brains/contracts@0.2.0-alpha.640
+  - @brains/operator-view-react@0.2.0-alpha.640
+  - @brains/utils@0.2.0-alpha.640
+  - @brains/plugins@0.2.0-alpha.640
+
+## 0.2.0-alpha.639
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app-ui-react@0.2.0-alpha.639
+  - @brains/console-theme@0.2.0-alpha.639
+  - @brains/contracts@0.2.0-alpha.639
+  - @brains/operator-view-react@0.2.0-alpha.639
+  - @brains/utils@0.2.0-alpha.639
+  - @brains/plugins@0.2.0-alpha.639
+
+## 0.2.0-alpha.638
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app-ui-react@0.2.0-alpha.638
+  - @brains/console-theme@0.2.0-alpha.638
+  - @brains/contracts@0.2.0-alpha.638
+  - @brains/operator-view-react@0.2.0-alpha.638
+  - @brains/utils@0.2.0-alpha.638
+  - @brains/plugins@0.2.0-alpha.638
+
+## 0.2.0-alpha.637
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app-ui-react@0.2.0-alpha.637
+  - @brains/console-theme@0.2.0-alpha.637
+  - @brains/contracts@0.2.0-alpha.637
+  - @brains/operator-view-react@0.2.0-alpha.637
+  - @brains/utils@0.2.0-alpha.637
+  - @brains/plugins@0.2.0-alpha.637
+
+## 0.2.0-alpha.636
+
+### Patch Changes
+
+- Updated dependencies [[`11b7280`](https://github.com/rizom-ai/brains/commit/11b72805aacd377e1ea1db3b36109c57c541eca5)]:
+  - @brains/contracts@0.2.0-alpha.636
+  - @brains/plugins@0.2.0-alpha.636
+  - @brains/operator-view-react@0.2.0-alpha.636
+  - @brains/app-ui-react@0.2.0-alpha.636
+  - @brains/console-theme@0.2.0-alpha.636
+  - @brains/utils@0.2.0-alpha.636
+
+## 0.2.0-alpha.635
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app-ui-react@0.2.0-alpha.635
+  - @brains/console-theme@0.2.0-alpha.635
+  - @brains/contracts@0.2.0-alpha.635
+  - @brains/operator-view-react@0.2.0-alpha.635
+  - @brains/utils@0.2.0-alpha.635
+  - @brains/plugins@0.2.0-alpha.635
+
+## 0.2.0-alpha.634
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app-ui-react@0.2.0-alpha.634
+  - @brains/console-theme@0.2.0-alpha.634
+  - @brains/contracts@0.2.0-alpha.634
+  - @brains/operator-view-react@0.2.0-alpha.634
+  - @brains/utils@0.2.0-alpha.634
+  - @brains/plugins@0.2.0-alpha.634
+
+## 0.2.0-alpha.633
+
+### Patch Changes
+
+- Updated dependencies [[`a449334`](https://github.com/rizom-ai/brains/commit/a449334d9d2fd31f95a161444008e3ab5b959891)]:
+  - @brains/contracts@0.2.0-alpha.633
+  - @brains/utils@0.2.0-alpha.633
+  - @brains/plugins@0.2.0-alpha.633
+  - @brains/operator-view-react@0.2.0-alpha.633
+  - @brains/app-ui-react@0.2.0-alpha.633
+  - @brains/console-theme@0.2.0-alpha.633
+
+## 0.2.0-alpha.632
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app-ui-react@0.2.0-alpha.632
+  - @brains/console-theme@0.2.0-alpha.632
+  - @brains/contracts@0.2.0-alpha.632
+  - @brains/operator-view-react@0.2.0-alpha.632
+  - @brains/utils@0.2.0-alpha.632
+  - @brains/plugins@0.2.0-alpha.632
+
+## 0.2.0-alpha.631
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app-ui-react@0.2.0-alpha.631
+  - @brains/console-theme@0.2.0-alpha.631
+  - @brains/contracts@0.2.0-alpha.631
+  - @brains/operator-view-react@0.2.0-alpha.631
+  - @brains/utils@0.2.0-alpha.631
+  - @brains/plugins@0.2.0-alpha.631
+
+## 0.2.0-alpha.630
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app-ui-react@0.2.0-alpha.630
+  - @brains/console-theme@0.2.0-alpha.630
+  - @brains/contracts@0.2.0-alpha.630
+  - @brains/operator-view-react@0.2.0-alpha.630
+  - @brains/utils@0.2.0-alpha.630
+  - @brains/auth-service@0.2.0-alpha.630
+  - @brains/entity-service@0.2.0-alpha.630
+  - @brains/plugins@0.2.0-alpha.630
+
+## 0.2.0-alpha.629
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app-ui-react@0.2.0-alpha.629
+  - @brains/console-theme@0.2.0-alpha.629
+  - @brains/contracts@0.2.0-alpha.629
+  - @brains/operator-view-react@0.2.0-alpha.629
+  - @brains/utils@0.2.0-alpha.629
+  - @brains/auth-service@0.2.0-alpha.629
+  - @brains/entity-service@0.2.0-alpha.629
+  - @brains/plugins@0.2.0-alpha.629
+
+## 0.2.0-alpha.628
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app-ui-react@0.2.0-alpha.628
+  - @brains/console-theme@0.2.0-alpha.628
+  - @brains/contracts@0.2.0-alpha.628
+  - @brains/operator-view-react@0.2.0-alpha.628
+  - @brains/utils@0.2.0-alpha.628
+  - @brains/auth-service@0.2.0-alpha.628
+  - @brains/entity-service@0.2.0-alpha.628
+  - @brains/plugins@0.2.0-alpha.628
+
+## 0.2.0-alpha.627
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/entity-service@0.2.0-alpha.627
+  - @brains/plugins@0.2.0-alpha.627
+  - @brains/operator-view-react@0.2.0-alpha.627
+  - @brains/auth-service@0.2.0-alpha.627
+  - @brains/app-ui-react@0.2.0-alpha.627
+  - @brains/console-theme@0.2.0-alpha.627
+  - @brains/contracts@0.2.0-alpha.627
+  - @brains/utils@0.2.0-alpha.627
+
+## 0.2.0-alpha.626
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/plugins@0.2.0-alpha.626
+  - @brains/operator-view-react@0.2.0-alpha.626
+  - @brains/auth-service@0.2.0-alpha.626
+  - @brains/app-ui-react@0.2.0-alpha.626
+  - @brains/console-theme@0.2.0-alpha.626
+  - @brains/contracts@0.2.0-alpha.626
+  - @brains/utils@0.2.0-alpha.626
+  - @brains/entity-service@0.2.0-alpha.626
+
+## 0.2.0-alpha.625
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app-ui-react@0.2.0-alpha.625
+  - @brains/console-theme@0.2.0-alpha.625
+  - @brains/contracts@0.2.0-alpha.625
+  - @brains/operator-view-react@0.2.0-alpha.625
+  - @brains/utils@0.2.0-alpha.625
+  - @brains/auth-service@0.2.0-alpha.625
+  - @brains/entity-service@0.2.0-alpha.625
+  - @brains/plugins@0.2.0-alpha.625
+
+## 0.2.0-alpha.624
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app-ui-react@0.2.0-alpha.624
+  - @brains/console-theme@0.2.0-alpha.624
+  - @brains/contracts@0.2.0-alpha.624
+  - @brains/operator-view-react@0.2.0-alpha.624
+  - @brains/utils@0.2.0-alpha.624
+  - @brains/auth-service@0.2.0-alpha.624
+  - @brains/entity-service@0.2.0-alpha.624
+  - @brains/plugins@0.2.0-alpha.624
+
+## 0.2.0-alpha.623
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app-ui-react@0.2.0-alpha.623
+  - @brains/console-theme@0.2.0-alpha.623
+  - @brains/contracts@0.2.0-alpha.623
+  - @brains/operator-view-react@0.2.0-alpha.623
+  - @brains/utils@0.2.0-alpha.623
+  - @brains/auth-service@0.2.0-alpha.623
+  - @brains/entity-service@0.2.0-alpha.623
+  - @brains/plugins@0.2.0-alpha.623
+
+## 0.2.0-alpha.622
+
+### Patch Changes
+
+- Updated dependencies [[`adb2416`](https://github.com/rizom-ai/brains/commit/adb241616ff6bcc28b92a00d9538c6a2668fb8ad)]:
+  - @brains/entity-service@0.2.0-alpha.622
+  - @brains/plugins@0.2.0-alpha.622
+  - @brains/operator-view-react@0.2.0-alpha.622
+  - @brains/auth-service@0.2.0-alpha.622
+  - @brains/app-ui-react@0.2.0-alpha.622
+  - @brains/console-theme@0.2.0-alpha.622
+  - @brains/contracts@0.2.0-alpha.622
+  - @brains/utils@0.2.0-alpha.622
+
+## 0.2.0-alpha.621
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/entity-service@0.2.0-alpha.621
+  - @brains/plugins@0.2.0-alpha.621
+  - @brains/operator-view-react@0.2.0-alpha.621
+  - @brains/auth-service@0.2.0-alpha.621
+  - @brains/app-ui-react@0.2.0-alpha.621
+  - @brains/console-theme@0.2.0-alpha.621
+  - @brains/contracts@0.2.0-alpha.621
+  - @brains/utils@0.2.0-alpha.621
+
+## 0.2.0-alpha.620
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app-ui-react@0.2.0-alpha.620
+  - @brains/console-theme@0.2.0-alpha.620
+  - @brains/contracts@0.2.0-alpha.620
+  - @brains/operator-view-react@0.2.0-alpha.620
+  - @brains/utils@0.2.0-alpha.620
+  - @brains/auth-service@0.2.0-alpha.620
+  - @brains/entity-service@0.2.0-alpha.620
+  - @brains/plugins@0.2.0-alpha.620
+
+## 0.2.0-alpha.619
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app-ui-react@0.2.0-alpha.619
+  - @brains/console-theme@0.2.0-alpha.619
+  - @brains/contracts@0.2.0-alpha.619
+  - @brains/operator-view-react@0.2.0-alpha.619
+  - @brains/utils@0.2.0-alpha.619
+  - @brains/auth-service@0.2.0-alpha.619
+  - @brains/entity-service@0.2.0-alpha.619
+  - @brains/plugins@0.2.0-alpha.619
+
+## 0.2.0-alpha.618
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app-ui-react@0.2.0-alpha.618
+  - @brains/console-theme@0.2.0-alpha.618
+  - @brains/contracts@0.2.0-alpha.618
+  - @brains/operator-view-react@0.2.0-alpha.618
+  - @brains/utils@0.2.0-alpha.618
+  - @brains/auth-service@0.2.0-alpha.618
+  - @brains/entity-service@0.2.0-alpha.618
+  - @brains/plugins@0.2.0-alpha.618
+
+## 0.2.0-alpha.617
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app-ui-react@0.2.0-alpha.617
+  - @brains/console-theme@0.2.0-alpha.617
+  - @brains/contracts@0.2.0-alpha.617
+  - @brains/operator-view-react@0.2.0-alpha.617
+  - @brains/utils@0.2.0-alpha.617
+  - @brains/auth-service@0.2.0-alpha.617
+  - @brains/entity-service@0.2.0-alpha.617
+  - @brains/plugins@0.2.0-alpha.617
+
+## 0.2.0-alpha.616
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/plugins@0.2.0-alpha.616
+  - @brains/operator-view-react@0.2.0-alpha.616
+  - @brains/auth-service@0.2.0-alpha.616
+  - @brains/entity-service@0.2.0-alpha.616
+  - @brains/app-ui-react@0.2.0-alpha.616
+  - @brains/console-theme@0.2.0-alpha.616
+  - @brains/contracts@0.2.0-alpha.616
+  - @brains/utils@0.2.0-alpha.616
+
+## 0.2.0-alpha.615
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/plugins@0.2.0-alpha.615
+  - @brains/operator-view-react@0.2.0-alpha.615
+  - @brains/auth-service@0.2.0-alpha.615
+  - @brains/app-ui-react@0.2.0-alpha.615
+  - @brains/console-theme@0.2.0-alpha.615
+  - @brains/contracts@0.2.0-alpha.615
+  - @brains/utils@0.2.0-alpha.615
+  - @brains/entity-service@0.2.0-alpha.615
+
+## 0.2.0-alpha.614
+
+### Patch Changes
+
+- Updated dependencies [[`e32ef03`](https://github.com/rizom-ai/brains/commit/e32ef03b11da06ded05a1a039be2ad64dd715706)]:
+  - @brains/plugins@0.2.0-alpha.614
+  - @brains/entity-service@0.2.0-alpha.614
+  - @brains/operator-view-react@0.2.0-alpha.614
+  - @brains/auth-service@0.2.0-alpha.614
+  - @brains/app-ui-react@0.2.0-alpha.614
+  - @brains/console-theme@0.2.0-alpha.614
+  - @brains/contracts@0.2.0-alpha.614
+  - @brains/utils@0.2.0-alpha.614
+
+## 0.2.0-alpha.613
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/plugins@0.2.0-alpha.613
+  - @brains/operator-view-react@0.2.0-alpha.613
+  - @brains/auth-service@0.2.0-alpha.613
+  - @brains/app-ui-react@0.2.0-alpha.613
+  - @brains/console-theme@0.2.0-alpha.613
+  - @brains/contracts@0.2.0-alpha.613
+  - @brains/utils@0.2.0-alpha.613
+  - @brains/entity-service@0.2.0-alpha.613
+
+## 0.2.0-alpha.612
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/plugins@0.2.0-alpha.612
+  - @brains/operator-view-react@0.2.0-alpha.612
+  - @brains/auth-service@0.2.0-alpha.612
+  - @brains/entity-service@0.2.0-alpha.612
+  - @brains/app-ui-react@0.2.0-alpha.612
+  - @brains/console-theme@0.2.0-alpha.612
+  - @brains/contracts@0.2.0-alpha.612
+  - @brains/utils@0.2.0-alpha.612
+
+## 0.2.0-alpha.611
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app-ui-react@0.2.0-alpha.611
+  - @brains/console-theme@0.2.0-alpha.611
+  - @brains/contracts@0.2.0-alpha.611
+  - @brains/operator-view-react@0.2.0-alpha.611
+  - @brains/utils@0.2.0-alpha.611
+  - @brains/auth-service@0.2.0-alpha.611
+  - @brains/entity-service@0.2.0-alpha.611
+  - @brains/plugins@0.2.0-alpha.611
+
+## 0.2.0-alpha.610
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/auth-service@0.2.0-alpha.610
+  - @brains/app-ui-react@0.2.0-alpha.610
+  - @brains/console-theme@0.2.0-alpha.610
+  - @brains/contracts@0.2.0-alpha.610
+  - @brains/operator-view-react@0.2.0-alpha.610
+  - @brains/utils@0.2.0-alpha.610
+  - @brains/entity-service@0.2.0-alpha.610
+  - @brains/plugins@0.2.0-alpha.610
+
+## 0.2.0-alpha.609
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app-ui-react@0.2.0-alpha.609
+  - @brains/console-theme@0.2.0-alpha.609
+  - @brains/contracts@0.2.0-alpha.609
+  - @brains/operator-view-react@0.2.0-alpha.609
+  - @brains/utils@0.2.0-alpha.609
+  - @brains/auth-service@0.2.0-alpha.609
+  - @brains/entity-service@0.2.0-alpha.609
+  - @brains/plugins@0.2.0-alpha.609
+
+## 0.2.0-alpha.608
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app-ui-react@0.2.0-alpha.608
+  - @brains/console-theme@0.2.0-alpha.608
+  - @brains/contracts@0.2.0-alpha.608
+  - @brains/operator-view-react@0.2.0-alpha.608
+  - @brains/utils@0.2.0-alpha.608
+  - @brains/auth-service@0.2.0-alpha.608
+  - @brains/entity-service@0.2.0-alpha.608
+  - @brains/plugins@0.2.0-alpha.608
+
+## 0.2.0-alpha.607
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app-ui-react@0.2.0-alpha.607
+  - @brains/console-theme@0.2.0-alpha.607
+  - @brains/contracts@0.2.0-alpha.607
+  - @brains/operator-view-react@0.2.0-alpha.607
+  - @brains/utils@0.2.0-alpha.607
+  - @brains/auth-service@0.2.0-alpha.607
+  - @brains/entity-service@0.2.0-alpha.607
+  - @brains/plugins@0.2.0-alpha.607
+
+## 0.2.0-alpha.606
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app-ui-react@0.2.0-alpha.606
+  - @brains/console-theme@0.2.0-alpha.606
+  - @brains/contracts@0.2.0-alpha.606
+  - @brains/operator-view-react@0.2.0-alpha.606
+  - @brains/utils@0.2.0-alpha.606
+  - @brains/auth-service@0.2.0-alpha.606
+  - @brains/entity-service@0.2.0-alpha.606
+  - @brains/plugins@0.2.0-alpha.606
+
+## 0.2.0-alpha.605
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app-ui-react@0.2.0-alpha.605
+  - @brains/console-theme@0.2.0-alpha.605
+  - @brains/contracts@0.2.0-alpha.605
+  - @brains/operator-view-react@0.2.0-alpha.605
+  - @brains/utils@0.2.0-alpha.605
+  - @brains/auth-service@0.2.0-alpha.605
+  - @brains/entity-service@0.2.0-alpha.605
+  - @brains/plugins@0.2.0-alpha.605
+
+## 0.2.0-alpha.604
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app-ui-react@0.2.0-alpha.604
+  - @brains/console-theme@0.2.0-alpha.604
+  - @brains/contracts@0.2.0-alpha.604
+  - @brains/operator-view-react@0.2.0-alpha.604
+  - @brains/utils@0.2.0-alpha.604
+  - @brains/auth-service@0.2.0-alpha.604
+  - @brains/entity-service@0.2.0-alpha.604
+  - @brains/plugins@0.2.0-alpha.604
+
+## 0.2.0-alpha.603
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app-ui-react@0.2.0-alpha.603
+  - @brains/console-theme@0.2.0-alpha.603
+  - @brains/contracts@0.2.0-alpha.603
+  - @brains/operator-view-react@0.2.0-alpha.603
+  - @brains/utils@0.2.0-alpha.603
+  - @brains/auth-service@0.2.0-alpha.603
+  - @brains/entity-service@0.2.0-alpha.603
+  - @brains/plugins@0.2.0-alpha.603
+
+## 0.2.0-alpha.602
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app-ui-react@0.2.0-alpha.602
+  - @brains/console-theme@0.2.0-alpha.602
+  - @brains/contracts@0.2.0-alpha.602
+  - @brains/operator-view-react@0.2.0-alpha.602
+  - @brains/utils@0.2.0-alpha.602
+  - @brains/auth-service@0.2.0-alpha.602
+  - @brains/entity-service@0.2.0-alpha.602
+  - @brains/plugins@0.2.0-alpha.602
+
+## 0.2.0-alpha.601
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app-ui-react@0.2.0-alpha.601
+  - @brains/console-theme@0.2.0-alpha.601
+  - @brains/contracts@0.2.0-alpha.601
+  - @brains/operator-view-react@0.2.0-alpha.601
+  - @brains/utils@0.2.0-alpha.601
+  - @brains/auth-service@0.2.0-alpha.601
+  - @brains/entity-service@0.2.0-alpha.601
+  - @brains/plugins@0.2.0-alpha.601
+
+## 0.2.0-alpha.600
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app-ui-react@0.2.0-alpha.600
+  - @brains/console-theme@0.2.0-alpha.600
+  - @brains/contracts@0.2.0-alpha.600
+  - @brains/operator-view-react@0.2.0-alpha.600
+  - @brains/utils@0.2.0-alpha.600
+  - @brains/auth-service@0.2.0-alpha.600
+  - @brains/entity-service@0.2.0-alpha.600
+  - @brains/plugins@0.2.0-alpha.600
+
+## 0.2.0-alpha.599
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app-ui-react@0.2.0-alpha.599
+  - @brains/console-theme@0.2.0-alpha.599
+  - @brains/contracts@0.2.0-alpha.599
+  - @brains/operator-view-react@0.2.0-alpha.599
+  - @brains/utils@0.2.0-alpha.599
+  - @brains/auth-service@0.2.0-alpha.599
+  - @brains/entity-service@0.2.0-alpha.599
+  - @brains/plugins@0.2.0-alpha.599
+
+## 0.2.0-alpha.598
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app-ui-react@0.2.0-alpha.598
+  - @brains/console-theme@0.2.0-alpha.598
+  - @brains/contracts@0.2.0-alpha.598
+  - @brains/operator-view-react@0.2.0-alpha.598
+  - @brains/utils@0.2.0-alpha.598
+  - @brains/auth-service@0.2.0-alpha.598
+  - @brains/entity-service@0.2.0-alpha.598
+  - @brains/plugins@0.2.0-alpha.598
+
+## 0.2.0-alpha.597
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app-ui-react@0.2.0-alpha.597
+  - @brains/console-theme@0.2.0-alpha.597
+  - @brains/contracts@0.2.0-alpha.597
+  - @brains/operator-view-react@0.2.0-alpha.597
+  - @brains/utils@0.2.0-alpha.597
+  - @brains/auth-service@0.2.0-alpha.597
+  - @brains/entity-service@0.2.0-alpha.597
+  - @brains/plugins@0.2.0-alpha.597
+
+## 0.2.0-alpha.596
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app-ui-react@0.2.0-alpha.596
+  - @brains/console-theme@0.2.0-alpha.596
+  - @brains/contracts@0.2.0-alpha.596
+  - @brains/operator-view-react@0.2.0-alpha.596
+  - @brains/utils@0.2.0-alpha.596
+  - @brains/auth-service@0.2.0-alpha.596
+  - @brains/entity-service@0.2.0-alpha.596
+  - @brains/plugins@0.2.0-alpha.596
+
+## 0.2.0-alpha.595
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app-ui-react@0.2.0-alpha.595
+  - @brains/console-theme@0.2.0-alpha.595
+  - @brains/contracts@0.2.0-alpha.595
+  - @brains/operator-view-react@0.2.0-alpha.595
+  - @brains/utils@0.2.0-alpha.595
+  - @brains/auth-service@0.2.0-alpha.595
+  - @brains/entity-service@0.2.0-alpha.595
+  - @brains/plugins@0.2.0-alpha.595
+
+## 0.2.0-alpha.594
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app-ui-react@0.2.0-alpha.594
+  - @brains/console-theme@0.2.0-alpha.594
+  - @brains/contracts@0.2.0-alpha.594
+  - @brains/operator-view-react@0.2.0-alpha.594
+  - @brains/utils@0.2.0-alpha.594
+  - @brains/auth-service@0.2.0-alpha.594
+  - @brains/entity-service@0.2.0-alpha.594
+  - @brains/plugins@0.2.0-alpha.594
+
+## 0.2.0-alpha.593
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app-ui-react@0.2.0-alpha.593
+  - @brains/console-theme@0.2.0-alpha.593
+  - @brains/contracts@0.2.0-alpha.593
+  - @brains/operator-view-react@0.2.0-alpha.593
+  - @brains/utils@0.2.0-alpha.593
+  - @brains/auth-service@0.2.0-alpha.593
+  - @brains/entity-service@0.2.0-alpha.593
+  - @brains/plugins@0.2.0-alpha.593
+
+## 0.2.0-alpha.592
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app-ui-react@0.2.0-alpha.592
+  - @brains/console-theme@0.2.0-alpha.592
+  - @brains/contracts@0.2.0-alpha.592
+  - @brains/operator-view-react@0.2.0-alpha.592
+  - @brains/utils@0.2.0-alpha.592
+  - @brains/auth-service@0.2.0-alpha.592
+  - @brains/entity-service@0.2.0-alpha.592
+  - @brains/plugins@0.2.0-alpha.592
+
+## 0.2.0-alpha.591
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app-ui-react@0.2.0-alpha.591
+  - @brains/console-theme@0.2.0-alpha.591
+  - @brains/contracts@0.2.0-alpha.591
+  - @brains/operator-view-react@0.2.0-alpha.591
+  - @brains/utils@0.2.0-alpha.591
+  - @brains/auth-service@0.2.0-alpha.591
+  - @brains/entity-service@0.2.0-alpha.591
+  - @brains/plugins@0.2.0-alpha.591
+
+## 0.2.0-alpha.590
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app-ui-react@0.2.0-alpha.590
+  - @brains/console-theme@0.2.0-alpha.590
+  - @brains/contracts@0.2.0-alpha.590
+  - @brains/operator-view-react@0.2.0-alpha.590
+  - @brains/utils@0.2.0-alpha.590
+  - @brains/auth-service@0.2.0-alpha.590
+  - @brains/entity-service@0.2.0-alpha.590
+  - @brains/plugins@0.2.0-alpha.590
+
+## 0.2.0-alpha.589
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app-ui-react@0.2.0-alpha.589
+  - @brains/console-theme@0.2.0-alpha.589
+  - @brains/contracts@0.2.0-alpha.589
+  - @brains/operator-view-react@0.2.0-alpha.589
+  - @brains/utils@0.2.0-alpha.589
+  - @brains/auth-service@0.2.0-alpha.589
+  - @brains/entity-service@0.2.0-alpha.589
+  - @brains/plugins@0.2.0-alpha.589
+
+## 0.2.0-alpha.588
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app-ui-react@0.2.0-alpha.588
+  - @brains/console-theme@0.2.0-alpha.588
+  - @brains/contracts@0.2.0-alpha.588
+  - @brains/operator-view-react@0.2.0-alpha.588
+  - @brains/utils@0.2.0-alpha.588
+  - @brains/auth-service@0.2.0-alpha.588
+  - @brains/entity-service@0.2.0-alpha.588
+  - @brains/plugins@0.2.0-alpha.588
+
+## 0.2.0-alpha.587
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app-ui-react@0.2.0-alpha.587
+  - @brains/console-theme@0.2.0-alpha.587
+  - @brains/contracts@0.2.0-alpha.587
+  - @brains/operator-view-react@0.2.0-alpha.587
+  - @brains/utils@0.2.0-alpha.587
+  - @brains/auth-service@0.2.0-alpha.587
+  - @brains/entity-service@0.2.0-alpha.587
+  - @brains/plugins@0.2.0-alpha.587
+
+## 0.2.0-alpha.586
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app-ui-react@0.2.0-alpha.586
+  - @brains/console-theme@0.2.0-alpha.586
+  - @brains/contracts@0.2.0-alpha.586
+  - @brains/operator-view-react@0.2.0-alpha.586
+  - @brains/utils@0.2.0-alpha.586
+  - @brains/auth-service@0.2.0-alpha.586
+  - @brains/entity-service@0.2.0-alpha.586
+  - @brains/plugins@0.2.0-alpha.586
+
+## 0.2.0-alpha.585
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app-ui-react@0.2.0-alpha.585
+  - @brains/console-theme@0.2.0-alpha.585
+  - @brains/contracts@0.2.0-alpha.585
+  - @brains/operator-view-react@0.2.0-alpha.585
+  - @brains/utils@0.2.0-alpha.585
+  - @brains/auth-service@0.2.0-alpha.585
+  - @brains/entity-service@0.2.0-alpha.585
+  - @brains/plugins@0.2.0-alpha.585
+
+## 0.2.0-alpha.584
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app-ui-react@0.2.0-alpha.584
+  - @brains/console-theme@0.2.0-alpha.584
+  - @brains/contracts@0.2.0-alpha.584
+  - @brains/operator-view-react@0.2.0-alpha.584
+  - @brains/utils@0.2.0-alpha.584
+  - @brains/auth-service@0.2.0-alpha.584
+  - @brains/entity-service@0.2.0-alpha.584
+  - @brains/plugins@0.2.0-alpha.584
+
+## 0.2.0-alpha.583
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app-ui-react@0.2.0-alpha.583
+  - @brains/console-theme@0.2.0-alpha.583
+  - @brains/contracts@0.2.0-alpha.583
+  - @brains/operator-view-react@0.2.0-alpha.583
+  - @brains/utils@0.2.0-alpha.583
+  - @brains/auth-service@0.2.0-alpha.583
+  - @brains/entity-service@0.2.0-alpha.583
+  - @brains/plugins@0.2.0-alpha.583
+
+## 0.2.0-alpha.582
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app-ui-react@0.2.0-alpha.582
+  - @brains/console-theme@0.2.0-alpha.582
+  - @brains/contracts@0.2.0-alpha.582
+  - @brains/operator-view-react@0.2.0-alpha.582
+  - @brains/utils@0.2.0-alpha.582
+  - @brains/auth-service@0.2.0-alpha.582
+  - @brains/entity-service@0.2.0-alpha.582
+  - @brains/plugins@0.2.0-alpha.582
+
+## 0.2.0-alpha.581
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app-ui-react@0.2.0-alpha.581
+  - @brains/console-theme@0.2.0-alpha.581
+  - @brains/contracts@0.2.0-alpha.581
+  - @brains/operator-view-react@0.2.0-alpha.581
+  - @brains/utils@0.2.0-alpha.581
+  - @brains/auth-service@0.2.0-alpha.581
+  - @brains/entity-service@0.2.0-alpha.581
+  - @brains/plugins@0.2.0-alpha.581
+
+## 0.2.0-alpha.580
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app-ui-react@0.2.0-alpha.580
+  - @brains/console-theme@0.2.0-alpha.580
+  - @brains/contracts@0.2.0-alpha.580
+  - @brains/operator-view-react@0.2.0-alpha.580
+  - @brains/utils@0.2.0-alpha.580
+  - @brains/auth-service@0.2.0-alpha.580
+  - @brains/entity-service@0.2.0-alpha.580
+  - @brains/plugins@0.2.0-alpha.580
+
+## 0.2.0-alpha.579
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app-ui-react@0.2.0-alpha.579
+  - @brains/console-theme@0.2.0-alpha.579
+  - @brains/contracts@0.2.0-alpha.579
+  - @brains/operator-view-react@0.2.0-alpha.579
+  - @brains/utils@0.2.0-alpha.579
+  - @brains/auth-service@0.2.0-alpha.579
+  - @brains/entity-service@0.2.0-alpha.579
+  - @brains/plugins@0.2.0-alpha.579
+
+## 0.2.0-alpha.578
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app-ui-react@0.2.0-alpha.578
+  - @brains/console-theme@0.2.0-alpha.578
+  - @brains/contracts@0.2.0-alpha.578
+  - @brains/operator-view-react@0.2.0-alpha.578
+  - @brains/utils@0.2.0-alpha.578
+  - @brains/auth-service@0.2.0-alpha.578
+  - @brains/entity-service@0.2.0-alpha.578
+  - @brains/plugins@0.2.0-alpha.578
+
+## 0.2.0-alpha.577
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app-ui-react@0.2.0-alpha.577
+  - @brains/console-theme@0.2.0-alpha.577
+  - @brains/contracts@0.2.0-alpha.577
+  - @brains/operator-view-react@0.2.0-alpha.577
+  - @brains/utils@0.2.0-alpha.577
+  - @brains/auth-service@0.2.0-alpha.577
+  - @brains/entity-service@0.2.0-alpha.577
+  - @brains/plugins@0.2.0-alpha.577
+
+## 0.2.0-alpha.576
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app-ui-react@0.2.0-alpha.576
+  - @brains/console-theme@0.2.0-alpha.576
+  - @brains/contracts@0.2.0-alpha.576
+  - @brains/operator-view-react@0.2.0-alpha.576
+  - @brains/utils@0.2.0-alpha.576
+  - @brains/auth-service@0.2.0-alpha.576
+  - @brains/entity-service@0.2.0-alpha.576
+  - @brains/plugins@0.2.0-alpha.576
+
+## 0.2.0-alpha.575
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app-ui-react@0.2.0-alpha.575
+  - @brains/console-theme@0.2.0-alpha.575
+  - @brains/contracts@0.2.0-alpha.575
+  - @brains/operator-view-react@0.2.0-alpha.575
+  - @brains/utils@0.2.0-alpha.575
+  - @brains/auth-service@0.2.0-alpha.575
+  - @brains/entity-service@0.2.0-alpha.575
+  - @brains/plugins@0.2.0-alpha.575
+
+## 0.2.0-alpha.574
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app-ui-react@0.2.0-alpha.574
+  - @brains/console-theme@0.2.0-alpha.574
+  - @brains/contracts@0.2.0-alpha.574
+  - @brains/operator-view-react@0.2.0-alpha.574
+  - @brains/utils@0.2.0-alpha.574
+  - @brains/auth-service@0.2.0-alpha.574
+  - @brains/entity-service@0.2.0-alpha.574
+  - @brains/plugins@0.2.0-alpha.574
+
+## 0.2.0-alpha.573
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app-ui-react@0.2.0-alpha.573
+  - @brains/console-theme@0.2.0-alpha.573
+  - @brains/contracts@0.2.0-alpha.573
+  - @brains/operator-view-react@0.2.0-alpha.573
+  - @brains/utils@0.2.0-alpha.573
+  - @brains/auth-service@0.2.0-alpha.573
+  - @brains/entity-service@0.2.0-alpha.573
+  - @brains/plugins@0.2.0-alpha.573
+
+## 0.2.0-alpha.572
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app-ui-react@0.2.0-alpha.572
+  - @brains/console-theme@0.2.0-alpha.572
+  - @brains/contracts@0.2.0-alpha.572
+  - @brains/operator-view-react@0.2.0-alpha.572
+  - @brains/utils@0.2.0-alpha.572
+  - @brains/auth-service@0.2.0-alpha.572
+  - @brains/entity-service@0.2.0-alpha.572
+  - @brains/plugins@0.2.0-alpha.572
+
+## 0.2.0-alpha.571
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app-ui-react@0.2.0-alpha.571
+  - @brains/console-theme@0.2.0-alpha.571
+  - @brains/contracts@0.2.0-alpha.571
+  - @brains/operator-view-react@0.2.0-alpha.571
+  - @brains/utils@0.2.0-alpha.571
+  - @brains/auth-service@0.2.0-alpha.571
+  - @brains/entity-service@0.2.0-alpha.571
+  - @brains/plugins@0.2.0-alpha.571
+
+## 0.2.0-alpha.570
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app-ui-react@0.2.0-alpha.570
+  - @brains/console-theme@0.2.0-alpha.570
+  - @brains/contracts@0.2.0-alpha.570
+  - @brains/operator-view-react@0.2.0-alpha.570
+  - @brains/utils@0.2.0-alpha.570
+  - @brains/auth-service@0.2.0-alpha.570
+  - @brains/entity-service@0.2.0-alpha.570
+  - @brains/plugins@0.2.0-alpha.570
+
+## 0.2.0-alpha.569
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app-ui-react@0.2.0-alpha.569
+  - @brains/console-theme@0.2.0-alpha.569
+  - @brains/contracts@0.2.0-alpha.569
+  - @brains/operator-view-react@0.2.0-alpha.569
+  - @brains/utils@0.2.0-alpha.569
+  - @brains/auth-service@0.2.0-alpha.569
+  - @brains/entity-service@0.2.0-alpha.569
+  - @brains/plugins@0.2.0-alpha.569
+
 ## 0.2.0-alpha.568
 
 ### Patch Changes

@@ -1,25 +1,53 @@
 import { describe, it, expect, beforeEach, mock } from "bun:test";
-import {
-  resolvePrompt,
-  resetPromptMaterialization,
-} from "../../src/entity/prompt-resolver";
-import type { IEntityService } from "@brains/entity-service";
+import { resolvePrompt } from "../../src/entity/prompt-resolver";
+import type {
+  BaseEntity,
+  ContentVisibility,
+  IEntityService,
+} from "@brains/entity-service";
+import { getVisibleContentVisibilities } from "@brains/entity-service";
+import { createTestEntity } from "@brains/entity-service/test";
 
 describe("resolvePrompt", () => {
   let mockGetEntity: ReturnType<typeof mock>;
   let mockCreateEntity: ReturnType<typeof mock>;
-  let mockEntityService: Pick<IEntityService, "getEntity" | "createEntity">;
+  let mockEntityService: Pick<
+    IEntityService,
+    "getEntity" | "createEntity" | "getEntityReadForm"
+  >;
 
   beforeEach(() => {
-    resetPromptMaterialization();
     mockGetEntity = mock();
     mockCreateEntity = mock(() =>
       Promise.resolve({ entityId: "test", jobId: "" }),
     );
+    // The copies here are whole documents, as a read of a document type is.
     mockEntityService = {
       getEntity: mockGetEntity,
       createEntity: mockCreateEntity,
+      getEntityReadForm: (): "document" => "document",
     };
+  });
+
+  it("materializes a missing default in each brain's own store", async () => {
+    const store = (): Pick<
+      IEntityService,
+      "getEntity" | "createEntity" | "getEntityReadForm"
+    > => ({
+      getEntity: mock(() => Promise.resolve(null)),
+      getEntityReadForm: () => "document",
+      createEntity: mock(() =>
+        Promise.resolve({ entityId: "x", jobId: "", skipped: false }),
+      ),
+    });
+    const first = store();
+    const second = store();
+
+    await resolvePrompt(first, "blog:generation", "Default");
+    await resolvePrompt(second, "blog:generation", "Default");
+
+    expect(first.createEntity).toHaveBeenCalledTimes(1);
+    expect(second.createEntity).toHaveBeenCalledTimes(1);
   });
 
   it("should return entity body when prompt entity exists", async () => {
@@ -41,6 +69,7 @@ describe("resolvePrompt", () => {
     expect(mockGetEntity).toHaveBeenCalledWith({
       entityType: "prompt",
       id: "blog-generation",
+      visibilityScope: "restricted",
     });
   });
 
@@ -114,7 +143,38 @@ describe("resolvePrompt", () => {
     expect(mockGetEntity).toHaveBeenCalledWith({
       entityType: "prompt",
       id: "social-media-linkedin",
+      visibilityScope: "restricted",
     });
+  });
+
+  it("uses a Shared prompt and leaves its default unwritten", async () => {
+    // Reads as the entity service does: an unscoped read fails closed to public.
+    mockGetEntity.mockImplementation(
+      async ({
+        visibilityScope,
+      }: {
+        visibilityScope?: ContentVisibility;
+      }): Promise<BaseEntity | null> =>
+        getVisibleContentVisibilities(visibilityScope ?? "public").includes(
+          "shared",
+        )
+          ? createTestEntity("prompt", {
+              id: "blog-generation",
+              visibility: "shared",
+              content:
+                "---\ntitle: Blog\ntarget: blog:generation\n---\nShared prompt.",
+            })
+          : null,
+    );
+
+    const result = await resolvePrompt(
+      mockEntityService,
+      "blog:generation",
+      "fallback",
+    );
+
+    expect(result).toBe("Shared prompt.");
+    expect(mockCreateEntity).not.toHaveBeenCalled();
   });
 
   describe("auto-materialization", () => {
@@ -133,10 +193,11 @@ describe("resolvePrompt", () => {
           id: "blog-generation",
           entityType: "prompt",
           metadata: expect.objectContaining({
-            title: "Blog Generation",
+            title: "Blog generation",
             target: "blog:generation",
           }),
         }),
+        options: { contentForm: "document", carriesNoReadContent: true },
       });
     });
 
@@ -152,6 +213,7 @@ describe("resolvePrompt", () => {
             defaultHash: expect.any(String),
           }),
         }),
+        options: { contentForm: "document", carriesNoReadContent: true },
       });
     });
 
@@ -192,6 +254,25 @@ describe("resolvePrompt", () => {
       expect(result).toBe("fallback prompt");
     });
 
+    it("keeps acronyms in titles derived from a target", async () => {
+      mockGetEntity.mockResolvedValue(null);
+
+      await resolvePrompt(
+        mockEntityService,
+        "conversation-memory:ai-response",
+        "fallback",
+      );
+
+      expect(mockCreateEntity).toHaveBeenCalledWith({
+        entity: expect.objectContaining({
+          metadata: expect.objectContaining({
+            title: "Conversation memory AI response",
+          }),
+        }),
+        options: { contentForm: "document", carriesNoReadContent: true },
+      });
+    });
+
     it("should generate correct title from target", async () => {
       mockGetEntity.mockResolvedValue(null);
 
@@ -204,9 +285,10 @@ describe("resolvePrompt", () => {
       expect(mockCreateEntity).toHaveBeenCalledWith({
         entity: expect.objectContaining({
           metadata: expect.objectContaining({
-            title: "Social Media Linkedin",
+            title: "Social media LinkedIn",
           }),
         }),
+        options: { contentForm: "document", carriesNoReadContent: true },
       });
     });
   });

@@ -4,7 +4,7 @@ import {
   ChatApiError,
   CHAT_CONVERSATION_ID_HEADER,
   readChatProtocolEvents,
-  getGuestSourceCards,
+  getGuestDisplayCards,
   type ChatCard,
   type ChatClient,
   type ChatHistoryMessage,
@@ -12,6 +12,7 @@ import {
   type GuestChatSessionResponse,
 } from "@brains/contracts/chat";
 import type { GuestGate } from "./use-guest-gate";
+import { guestRefusalOutcome } from "./guest-refusal";
 
 export interface GuestSendInput {
   client: Pick<ChatClient, "streamMessages" | "getMessages">;
@@ -25,7 +26,7 @@ export interface GuestSendInput {
   setMessages: Dispatch<SetStateAction<ChatHistoryMessage[]>>;
   showHistory: (history: ChatHistoryMessage[]) => void;
   draft: string;
-  setDraft: (text: string) => void;
+  setDraft: Dispatch<SetStateAction<string>>;
   /** Called once a submission is accepted, before the request goes out. */
   onStart: () => void;
   /** Shared with the session reopen, so one Stop can abort either. */
@@ -79,7 +80,7 @@ export function useGuestSend(input: GuestSendInput): GuestSend {
     onAnswered,
   } = input;
   const [pending, setPending] = useState<ChatMessageRequest>();
-  const { setBoxState, setBoxNotice, setStatus } = gate;
+  const { setBoxState, setBoxNotice, setBoxReopensAt, setStatus } = gate;
 
   const send = useCallback(
     async (retry?: ChatMessageRequest): Promise<void> => {
@@ -127,7 +128,9 @@ export function useGuestSend(input: GuestSendInput): GuestSend {
         const abort = new AbortController();
         controller.current = abort;
         const answerId = crypto.randomUUID();
-        let finished = false;
+        // An answer finishes with `stop`; a failure the brain worded for the
+        // visitor (a provider decline) finishes with `error`.
+        let ending: "answer" | "failure" | undefined;
         let locatorReceived = false;
         let responseText = "";
         let responseCards: ChatCard[] = [];
@@ -149,7 +152,7 @@ export function useGuestSend(input: GuestSendInput): GuestSend {
               throw new Error("Response unavailable");
             if (event.type === "text-delta") responseText += event.delta;
             if (event.type === "data-sources")
-              responseCards = getGuestSourceCards([
+              responseCards = getGuestDisplayCards([
                 ...responseCards,
                 event.data,
               ]);
@@ -174,16 +177,26 @@ export function useGuestSend(input: GuestSendInput): GuestSend {
               ]);
             }
             if (event.type === "finish")
-              finished = event.finishReason === "stop";
+              ending =
+                event.finishReason === "stop"
+                  ? "answer"
+                  : event.finishReason === "error"
+                    ? "failure"
+                    : undefined;
           }
-          if (!finished || !responseText.trim())
+          if (!ending || !responseText.trim())
             throw new Error("Incomplete response");
           setPending(undefined);
           setBoxState("complete");
-          onAnswered?.(responseCards);
-          setStatus(
-            "Answer received. Check important claims against the original sources.",
-          );
+          if (ending === "failure") {
+            // The message says what happened and what to do; it is no answer.
+            setStatus("");
+          } else {
+            onAnswered?.(responseCards);
+            setStatus(
+              "Answer received. Check important claims against the original sources.",
+            );
+          }
         } catch (error) {
           if (error instanceof ChatApiError && error.guestSubmission) {
             const receipt = error.guestSubmission;
@@ -219,11 +232,43 @@ export function useGuestSend(input: GuestSendInput): GuestSend {
                 "The request was received, but its conversation is unavailable or expired.",
               );
             }
+          } else if (
+            error instanceof ChatApiError &&
+            error.guestRefusal?.error === "unavailable"
+          ) {
+            // The brain could not take the question at all. That is no lost
+            // connection: asking is unavailable, as when the box cannot open.
+            setBoxState("unavailable");
+            if (retry) {
+              // An earlier attempt at this submission may still have run.
+              setStatus(
+                "Asking is unavailable right now. Nothing was sent again.",
+              );
+            } else {
+              // A first send turned away never ran: the question goes back
+              // to the composer, unless the visitor has written on since.
+              setPending(undefined);
+              setMessages((previous) =>
+                previous.filter(
+                  (message) => message.id !== submission.messages[0]?.id,
+                ),
+              );
+              setDraft((current) => current || text);
+              setStatus(
+                "Asking is unavailable right now. Your question was not sent.",
+              );
+            }
           } else if (error instanceof ChatApiError && error.status === 429) {
-            setBoxState("limit");
-            setStatus(
-              "A guest limit has been reached, or another request is still running. Nothing will be retried automatically.",
+            // The brain turned the question away and says why: the way out
+            // follows the reason.
+            const refused = guestRefusalOutcome(error.guestRefusal);
+            setBoxReopensAt(
+              refused.waitSeconds === undefined
+                ? undefined
+                : Date.now() + refused.waitSeconds * 1000,
             );
+            setBoxState(refused.state);
+            setStatus(refused.status);
           } else if (!submission.id && !locatorReceived) {
             setBoxState("uncertain");
             setStatus(
@@ -260,6 +305,7 @@ export function useGuestSend(input: GuestSendInput): GuestSend {
       onAnswered,
       setBoxState,
       setBoxNotice,
+      setBoxReopensAt,
       setStatus,
     ],
   );

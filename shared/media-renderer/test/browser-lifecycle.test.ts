@@ -7,22 +7,7 @@ import type {
   MediaBrowser,
   MediaPage,
 } from "../src/browser-types";
-
-interface Deferred<T> {
-  promise: Promise<T>;
-  resolve(value: T): void;
-}
-
-function deferred<T>(): Deferred<T> {
-  let settle: ((value: T) => void) | undefined;
-  const promise = new Promise<T>((resolve) => {
-    settle = resolve;
-  });
-  return {
-    promise,
-    resolve: (value: T): void => settle?.(value),
-  };
-}
+import { deferred } from "@brains/utils/deferred";
 
 function browserFactory(browser: MediaBrowser): BrowserFactory {
   return {
@@ -34,6 +19,7 @@ const page: MediaPage = {
   goto: async (): Promise<void> => undefined,
   screenshot: async (): Promise<Buffer> => Buffer.alloc(0),
   pdf: async (): Promise<Buffer> => Buffer.alloc(0),
+  evaluate: async (): Promise<unknown> => null,
 };
 
 describe("browser lifecycle", () => {

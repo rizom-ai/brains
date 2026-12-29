@@ -68,7 +68,7 @@ for (const width of [1440, 768, 390]) {
         expect(style.borderLeftWidth).toBe(width <= 640 ? "0px" : "1px");
         expect(style.borderTopWidth).toBe("1px");
         expect(window.getComputedStyle(canvas).paddingLeft).toBe(
-          width <= 640 ? "14px" : "26px",
+          width <= 640 ? "16px" : "26px",
         );
         expect(window.getComputedStyle(sections).gap).toBe(
           width <= 640 ? "24px" : "42px",

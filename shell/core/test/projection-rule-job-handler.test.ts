@@ -14,6 +14,16 @@ import {
   type ProjectionExecutionContext,
   type ProjectionInputContext,
 } from "@brains/plugins";
+import { migrateConversations } from "@brains/conversation-service/migrate";
+import { baseEntitySchema } from "@brains/entity-service";
+import { migrateEntities } from "@brains/entity-service/migrate";
+import {
+  createTestEntity,
+  createTestEntityAdapter,
+} from "@brains/entity-service/test";
+import { migrateJobQueue } from "@brains/job-queue/migrate";
+import { migrateRuntimeState } from "@brains/runtime-state/migrate";
+import { createSilentLogger, createTestDirectory } from "@brains/test-utils";
 import { CallbackProgressReporter } from "@brains/utils/progress";
 import { z } from "@brains/utils/zod";
 import {
@@ -22,6 +32,8 @@ import {
   type ProjectionRuleExecutionStore,
   type ProjectionWaveCoordinator,
 } from "../src/projection-rule-job-handler";
+import { Shell } from "../src/shell";
+import { createTestShellConfig } from "./helpers/test-config";
 
 const inputContext: ProjectionInputContext = {
   entities: {
@@ -30,6 +42,7 @@ const inputContext: ProjectionInputContext = {
     getEntityTypes: () => [],
     hasEntityType: () => false,
     getEntityTypeConfig: () => ({}),
+    getEntityReadForm: () => "body",
     isProjectionOwnedEntity: async () => false,
   },
   resolvePrompt: async (_reference, fallback) => fallback,
@@ -58,6 +71,12 @@ class MemoryExecutionStore implements ProjectionRuleExecutionStore {
   staleBeforeSelection = false;
   staleAtApply = false;
   waveStatus: ProjectionWave["status"] = "running";
+  waveGraphFingerprint = "graph";
+  waveCompletedAt: number | null = null;
+  readonly supersededWaves: Array<{ waveId: string; supersededAt: number }> =
+    [];
+  /** The scheduler's sweep supersedes the wave right after a handler reads it. */
+  sweepSupersedesAfterRead = false;
 
   constructor(inputCount: number) {
     this.inputs = Array.from({ length: inputCount }, (_unused, index) => ({
@@ -71,15 +90,35 @@ class MemoryExecutionStore implements ProjectionRuleExecutionStore {
   }
 
   getWave(): Promise<ProjectionWave> {
-    return Promise.resolve({
+    const wave = this.currentWave();
+    if (this.sweepSupersedesAfterRead && this.waveStatus === "running") {
+      this.waveStatus = "superseded";
+      this.waveCompletedAt = 15;
+    }
+    return Promise.resolve(wave);
+  }
+
+  supersedeWave(waveId: string, supersededAt: number): Promise<ProjectionWave> {
+    // Like the durable store: only a running wave transitions, so a wave the
+    // sweep already superseded comes back as the sweep left it.
+    if (this.waveStatus === "running") {
+      this.waveStatus = "superseded";
+      this.waveCompletedAt = supersededAt;
+      this.supersededWaves.push({ waveId, supersededAt });
+    }
+    return Promise.resolve(this.currentWave());
+  }
+
+  private currentWave(): ProjectionWave {
+    return {
       id: "wave-1",
       cutoffGeneration: this.inputs.length,
-      graphFingerprint: "graph",
+      graphFingerprint: this.waveGraphFingerprint,
       admissionEpoch: 0,
       status: this.waveStatus,
       startedAt: 10,
-      completedAt: null,
-    });
+      completedAt: this.waveCompletedAt,
+    };
   }
 
   listPendingInputs(): Promise<ProjectionDirtyInput[]> {
@@ -216,6 +255,7 @@ describe("ProjectionRuleJobHandler", () => {
       onDiagnostic: (diagnostic): void => {
         diagnostics.push(diagnostic);
       },
+      graphFingerprint: "graph",
       now: (): number => 20,
     });
 
@@ -272,6 +312,138 @@ describe("ProjectionRuleJobHandler", () => {
     );
   });
 
+  it("gives a rule nothing written from what another brain shared", async () => {
+    const directory = await createTestDirectory("projection-input");
+    const url = (name: string): { url: string } => ({
+      url: `file:${directory.dir}/${name}.db`,
+    });
+    await Promise.all([
+      migrateEntities(url("test")),
+      migrateJobQueue(url("test-jobs")),
+      migrateConversations(url("test-conv")),
+      migrateRuntimeState(url("test-runtime-state")),
+    ]);
+    const shell = Shell.createFresh(
+      createTestShellConfig(directory.dir),
+      { logger: createSilentLogger("projection-input") },
+      { processRole: "worker" },
+    );
+    shell
+      .getEntityRegistry()
+      .registerEntityType(
+        "document",
+        baseEntitySchema,
+        createTestEntityAdapter("document", { hasBody: true }),
+      );
+    const service = shell.getEntityService();
+    await service.createEntity({
+      entity: createTestEntity("document", { id: "own", content: "Own" }),
+    });
+    await service.createEntity({
+      entity: {
+        ...createTestEntity("document", { id: "told", content: "Told" }),
+        fromBrains: ["third.example"],
+      },
+    });
+    const list = async (): Promise<string[]> =>
+      (
+        await service.listEntities({
+          entityType: "document",
+          options: { filter: { visibilityScope: "restricted" } },
+        })
+      )
+        .map(({ id }) => id)
+        .sort();
+    const selected: string[][] = [];
+    const store = new MemoryExecutionStore(1);
+    const handler = new ProjectionRuleJobHandler({
+      rules: [
+        defineProjectionRule({
+          id: "topics",
+          version: "1",
+          sources: [{ kind: "entity", types: ["document"] }],
+          targetType: "topic",
+          inputSchema: z.object({}),
+          selectInput: async () => {
+            selected.push(await list());
+            return {};
+          },
+          derive: async () => [],
+        }),
+      ],
+      store,
+      coordinator: new MemoryCoordinator(),
+      inputContext,
+      executionContext,
+      reconcileTargets: async (): Promise<void> => {},
+      graphFingerprint: "graph",
+      now: (): number => 20,
+    });
+    await handler.process(
+      { waveId: "wave-1", ruleId: "topics" },
+      "job-1",
+      progressReporter,
+      new AbortController().signal,
+    );
+    expect(selected).toEqual([["own"]]);
+    expect(await list()).toEqual(["own", "told"]);
+    await shell.shutdown();
+    await directory.cleanup();
+  });
+
+  for (const stage of [
+    "memo-resolved",
+    "derive",
+    "derive-completed",
+  ] as const) {
+    it(`does not apply a late result after cancellation at ${stage}`, async () => {
+      const attempt = new AbortController();
+      const cancel = (): void => attempt.abort(new Error("attempt expired"));
+      const store = new MemoryExecutionStore(1);
+      const coordinator = new MemoryCoordinator();
+      const events: string[] = [];
+      const rule = defineProjectionRule({
+        id: "topics",
+        version: "1",
+        sources: [{ kind: "entity", types: ["document"] }],
+        targetType: "topic",
+        inputSchema: z.object({}),
+        selectInput: async () => ({}),
+        derive: async () => {
+          if (stage === "derive") cancel();
+          return [{ operation: "delete", entityType: "topic", id: "old" }];
+        },
+      });
+      const handler = new ProjectionRuleJobHandler({
+        rules: [rule],
+        store,
+        coordinator,
+        inputContext,
+        executionContext,
+        reconcileTargets: async (): Promise<void> => {},
+        onDiagnostic: ({ event }): void => {
+          events.push(event);
+          if (event === stage) cancel();
+        },
+        graphFingerprint: "graph",
+        now: (): number => 20,
+      });
+      await expect(
+        handler.process(
+          { waveId: "wave-1", ruleId: "topics" },
+          "job-1",
+          progressReporter,
+          attempt.signal,
+        ),
+      ).rejects.toThrow("attempt expired");
+      expect(store.applied).toBeNull();
+      expect(coordinator.advancedWaveIds).toEqual([]);
+      if (stage === "memo-resolved")
+        expect(events).not.toContain("derive-started");
+      if (stage === "derive") expect(events).toContain("derive-cancelled");
+    });
+  }
+
   it("skips selection and derive when the wave is already stale", async () => {
     const selectInput = mock(async () => ({ sourceCount: 1 }));
     const derive = mock(async () => []);
@@ -294,6 +466,7 @@ describe("ProjectionRuleJobHandler", () => {
       inputContext,
       executionContext,
       reconcileTargets: async (): Promise<void> => {},
+      graphFingerprint: "graph",
       now: (): number => 20,
     });
 
@@ -331,6 +504,7 @@ describe("ProjectionRuleJobHandler", () => {
       inputContext,
       executionContext,
       reconcileTargets: async (): Promise<void> => {},
+      graphFingerprint: "graph",
       now: (): number => 20,
     });
 
@@ -345,6 +519,147 @@ describe("ProjectionRuleJobHandler", () => {
     expect(selectInput).not.toHaveBeenCalled();
     expect(coordinator.continuedWaveIds).toEqual([]);
     expect(coordinator.incidents).toEqual([]);
+  });
+
+  it("settles a superseded wave's job for a rule its plugin no longer provides", async () => {
+    const store = new MemoryExecutionStore(1);
+    store.waveStatus = "superseded";
+    const coordinator = new MemoryCoordinator();
+    const handler = new ProjectionRuleJobHandler({
+      rules: [],
+      store,
+      coordinator,
+      inputContext,
+      executionContext,
+      reconcileTargets: async (): Promise<void> => {},
+      graphFingerprint: "graph",
+      now: (): number => 20,
+    });
+
+    const result = await handler.process(
+      { waveId: "wave-1", ruleId: "topics" },
+      "job-removed-plugin",
+      progressReporter,
+      new AbortController().signal,
+    );
+
+    expect(result).toEqual({
+      waveId: "wave-1",
+      ruleId: "topics",
+      outcome: "superseded",
+      inputFingerprint: null,
+      changedTargets: [],
+    });
+    expect(coordinator.continuedWaveIds).toEqual([]);
+    expect(coordinator.incidents).toEqual([]);
+  });
+
+  it("supersedes a running wave on a retired graph when its rule left the composition", async () => {
+    const store = new MemoryExecutionStore(1);
+    store.waveGraphFingerprint = "retired-graph";
+    const coordinator = new MemoryCoordinator();
+    const handler = new ProjectionRuleJobHandler({
+      rules: [],
+      store,
+      coordinator,
+      inputContext,
+      executionContext,
+      reconcileTargets: async (): Promise<void> => {},
+      graphFingerprint: "graph",
+      now: (): number => 20,
+    });
+
+    const result = await handler.process(
+      { waveId: "wave-1", ruleId: "topics" },
+      "job-removed-plugin",
+      progressReporter,
+      new AbortController().signal,
+    );
+
+    expect(result).toEqual({
+      waveId: "wave-1",
+      ruleId: "topics",
+      outcome: "superseded",
+      inputFingerprint: null,
+      changedTargets: [],
+    });
+    expect(store.supersededWaves).toEqual([
+      { waveId: "wave-1", supersededAt: 20 },
+    ]);
+    expect(await store.getWave()).toEqual(
+      expect.objectContaining({ status: "superseded", completedAt: 20 }),
+    );
+    expect(coordinator.continuedWaveIds).toEqual(["wave-1"]);
+    expect(coordinator.incidents).toEqual([]);
+  });
+
+  it("settles as superseded when the sweep supersedes the retired-graph wave first", async () => {
+    const store = new MemoryExecutionStore(1);
+    store.waveGraphFingerprint = "retired-graph";
+    store.sweepSupersedesAfterRead = true;
+    const coordinator = new MemoryCoordinator();
+    const handler = new ProjectionRuleJobHandler({
+      rules: [],
+      store,
+      coordinator,
+      inputContext,
+      executionContext,
+      reconcileTargets: async (): Promise<void> => {},
+      graphFingerprint: "graph",
+      now: (): number => 20,
+    });
+
+    const result = await handler.process(
+      { waveId: "wave-1", ruleId: "topics" },
+      "job-removed-plugin",
+      progressReporter,
+      new AbortController().signal,
+    );
+
+    expect(result).toEqual({
+      waveId: "wave-1",
+      ruleId: "topics",
+      outcome: "superseded",
+      inputFingerprint: null,
+      changedTargets: [],
+    });
+    expect(store.supersededWaves).toEqual([]);
+    expect(await store.getWave()).toEqual(
+      expect.objectContaining({ status: "superseded", completedAt: 15 }),
+    );
+    expect(coordinator.continuedWaveIds).toEqual(["wave-1"]);
+    expect(coordinator.incidents).toEqual([]);
+  });
+
+  it("refuses a running wave's job on the current graph for a rule that is not executable", async () => {
+    const store = new MemoryExecutionStore(1);
+    const handler = new ProjectionRuleJobHandler({
+      rules: [],
+      store,
+      coordinator: new MemoryCoordinator(),
+      inputContext,
+      executionContext,
+      reconcileTargets: async (): Promise<void> => {},
+      graphFingerprint: "graph",
+      now: (): number => 20,
+    });
+
+    const failure = await handler
+      .process(
+        { waveId: "wave-1", ruleId: "topics" },
+        "job-unknown-rule",
+        progressReporter,
+        new AbortController().signal,
+      )
+      .catch((error: unknown) => error);
+
+    expect(failure).toEqual(
+      new Error('Projection rule "topics" is not executable'),
+    );
+    expect(store.supersededWaves).toEqual([]);
+    expect(await store.getWave()).toEqual(
+      expect.objectContaining({ status: "running" }),
+    );
   });
 
   it("does not reconcile intents when the epoch changes during derive", async () => {
@@ -371,6 +686,7 @@ describe("ProjectionRuleJobHandler", () => {
       inputContext,
       executionContext,
       reconcileTargets,
+      graphFingerprint: "graph",
       now: (): number => 20,
     });
 
@@ -406,6 +722,7 @@ describe("ProjectionRuleJobHandler", () => {
       inputContext,
       executionContext,
       reconcileTargets: async (): Promise<void> => {},
+      graphFingerprint: "graph",
       now: (): number => 20,
     });
 
@@ -458,6 +775,7 @@ describe("ProjectionRuleJobHandler", () => {
       inputContext,
       executionContext,
       reconcileTargets: async (): Promise<void> => {},
+      graphFingerprint: "graph",
       now: (): number => 20,
     });
 

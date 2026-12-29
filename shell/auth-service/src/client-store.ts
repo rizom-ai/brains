@@ -1,6 +1,11 @@
 import { randomUUID, timingSafeEqual } from "node:crypto";
-import { sha256Base64Url } from "@brains/utils/hash";
-import { and, eq, lt, notExists } from "drizzle-orm";
+import { hashToken } from "./token-hash";
+import { and, eq, lt, notExists, sql } from "drizzle-orm";
+import {
+  oauthClientIdentityClaimSchema,
+  provisionOAuthClientInputSchema,
+  type OAuthClientIdentityClaim,
+} from "@brains/contracts";
 import { nowSeconds } from "@brains/utils/date";
 import { z } from "@brains/utils/zod";
 import type { AuthRuntimeDatabase } from "./runtime-db";
@@ -10,6 +15,7 @@ import {
   oauthRefreshTokens,
 } from "./runtime-schema";
 import type { RegisteredOAuthClient } from "./types";
+import { applicationTypeRedirectRefusal } from "./redirect-uri";
 import { definedFields } from "@brains/utils/strip-undefined";
 
 const tokenEndpointAuthMethodSchema: z.ZodEnum<{
@@ -54,9 +60,6 @@ const clientRegistrationRequestSchema: z.ZodObject<{
 });
 
 export type ClientRegistrationRequest = z.input<
-  typeof clientRegistrationRequestSchema
->;
-type ParsedClientRegistrationRequest = z.output<
   typeof clientRegistrationRequestSchema
 >;
 
@@ -153,6 +156,64 @@ export class RuntimeOAuthClientStore implements OAuthClientPersistence {
     return client;
   }
 
+  /**
+   * Register or update a confidential client under the id and secret the
+   * caller chose. Provisioning again replaces the secret, name and redirect
+   * URIs, so a plugin can re-provision on every start.
+   */
+  async provisionClient(input: unknown): Promise<RegisteredOAuthClient> {
+    const parsed = provisionOAuthClientInputSchema.safeParse(input);
+    if (!parsed.success) {
+      throw new InvalidClientMetadataError(parsed.error.message);
+    }
+    const existing = await this.getPersistedClient(parsed.data.clientId);
+    const client: RegisteredOAuthClient = {
+      client_id: parsed.data.clientId,
+      client_id_issued_at: existing?.client.client_id_issued_at ?? nowSeconds(),
+      redirect_uris: parsed.data.redirectUris,
+      token_endpoint_auth_method: "client_secret_post",
+      grant_types: ["authorization_code", "refresh_token"],
+      response_types: ["code"],
+      client_name: parsed.data.clientName,
+      client_secret: parsed.data.clientSecret,
+      client_secret_expires_at: 0,
+    };
+    const row = clientToRow(client, {
+      method: "provisioned",
+      ...(parsed.data.identityClaim
+        ? { identityClaim: parsed.data.identityClaim }
+        : {}),
+    });
+    await this.database.db
+      .insert(oauthClients)
+      .values(row)
+      .onConflictDoUpdate({
+        target: oauthClients.clientId,
+        set: {
+          secretHash: row.secretHash,
+          metadataJson: row.metadataJson,
+          updatedAt: nowSeconds(),
+        },
+      });
+    return client;
+  }
+
+  /** Whether a plugin provisioned this client, rather than a visitor registering it. */
+  async isProvisioned(clientId: string): Promise<boolean> {
+    return (
+      (await this.getPersistedClient(clientId))?.registration.method ===
+      "provisioned"
+    );
+  }
+
+  /** The identity a sign-in through this client proves, if it declares one. */
+  async getIdentityClaim(
+    clientId: string,
+  ): Promise<OAuthClientIdentityClaim | undefined> {
+    return (await this.getPersistedClient(clientId))?.registration
+      .identityClaim;
+  }
+
   async upsertClientMetadataDocument(
     client: RegisteredOAuthClient,
   ): Promise<RegisteredOAuthClient> {
@@ -211,7 +272,7 @@ export class RuntimeOAuthClientStore implements OAuthClientPersistence {
     if (!row.secretHash) return undefined;
     if (
       !clientSecret ||
-      !constantTimeEqual(row.secretHash, hashSecret(clientSecret))
+      !constantTimeEqual(row.secretHash, hashToken(clientSecret))
     ) {
       return "Invalid client secret";
     }
@@ -233,7 +294,7 @@ export class RuntimeOAuthClientStore implements OAuthClientPersistence {
     persisted: PersistedOAuthClient,
     issuer?: string,
   ): boolean {
-    if (!issuer || persisted.registration.method === "metadata_document") {
+    if (!issuer || persisted.registration.method !== "dynamic") {
       return true;
     }
     const registrationIssuer =
@@ -247,6 +308,9 @@ export class RuntimeOAuthClientStore implements OAuthClientPersistence {
       .where(
         and(
           lt(oauthClients.createdAt, createdBefore),
+          // A provisioned client belongs to a plugin, not to a visitor
+          // who may never come back.
+          sql`coalesce(json_extract(${oauthClients.metadataJson}, '$._brains_registration.method'), '') != 'provisioned'`,
           notExists(
             this.database.db
               .select({ clientId: oauthAuthCodes.clientId })
@@ -273,7 +337,8 @@ function createRegisteredClient(input: unknown): RegisteredOAuthClient {
   }
 
   const metadata = parsed.data;
-  validateApplicationTypeRedirectUris(metadata);
+  const redirectRefusal = applicationTypeRedirectRefusal(metadata);
+  if (redirectRefusal) throw new InvalidClientMetadataError(redirectRefusal);
   const issuedAt = nowSeconds();
   const clientId = `oc_${randomUUID()}`;
   const isPublicClient = metadata.token_endpoint_auth_method === "none";
@@ -308,7 +373,7 @@ function clientToRow(
   const { client_secret: secret, ...metadata } = client;
   return {
     clientId: client.client_id,
-    secretHash: secret ? hashSecret(secret) : null,
+    secretHash: secret ? hashToken(secret) : null,
     metadataJson: JSON.stringify({
       ...metadata,
       _brains_registration: registration,
@@ -319,8 +384,9 @@ function clientToRow(
 }
 
 interface OAuthClientRegistration {
-  method: "dynamic" | "metadata_document";
+  method: "dynamic" | "metadata_document" | "provisioned";
   issuer?: string;
+  identityClaim?: OAuthClientIdentityClaim;
 }
 
 interface PersistedOAuthClient {
@@ -329,8 +395,9 @@ interface PersistedOAuthClient {
 }
 
 const oauthClientRegistrationSchema = z.object({
-  method: z.enum(["dynamic", "metadata_document"]),
+  method: z.enum(["dynamic", "metadata_document", "provisioned"]),
   issuer: z.string().optional(),
+  identityClaim: oauthClientIdentityClaimSchema.optional(),
 });
 
 function parsePersistedClient(metadataJson: string): PersistedOAuthClient {
@@ -354,47 +421,12 @@ function parsePersistedClient(metadataJson: string): PersistedOAuthClient {
           ...(storedRegistration.issuer
             ? { issuer: storedRegistration.issuer }
             : {}),
+          ...(storedRegistration.identityClaim
+            ? { identityClaim: storedRegistration.identityClaim }
+            : {}),
         }
       : { method: "dynamic" },
   };
-}
-
-function validateApplicationTypeRedirectUris(
-  metadata: ParsedClientRegistrationRequest,
-): void {
-  if (!metadata.application_type) return;
-
-  for (const redirectUri of metadata.redirect_uris) {
-    const url = new URL(redirectUri);
-    if (metadata.application_type === "web" && url.protocol !== "https:") {
-      throw new InvalidClientMetadataError(
-        "web application redirect_uris must use HTTPS",
-      );
-    }
-    if (
-      metadata.application_type === "native" &&
-      url.protocol === "http:" &&
-      !isLoopbackHostname(url.hostname)
-    ) {
-      throw new InvalidClientMetadataError(
-        "native application HTTP redirect_uris must use a loopback host",
-      );
-    }
-  }
-}
-
-function isLoopbackHostname(hostname: string): boolean {
-  const normalized = hostname.toLowerCase();
-  return (
-    normalized === "localhost" ||
-    normalized === "[::1]" ||
-    normalized === "::1" ||
-    normalized.startsWith("127.")
-  );
-}
-
-function hashSecret(secret: string): string {
-  return sha256Base64Url(secret);
 }
 
 function constantTimeEqual(left: string, right: string): boolean {

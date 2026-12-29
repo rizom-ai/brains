@@ -27,8 +27,10 @@ export interface ChatHandoffInput {
  *
  * One handoff is acted on once. The source and item make the key, so a rerender
  * with the same handoff object — or a different one — is distinguished by what
- * it points at rather than by identity. A failure clears the key, so the reader
- * can retry; a success leaves it set, because the draft has moved and
+ * it points at rather than by identity. After a failure the reader can retry by
+ * opening the item again: the key is cleared once the failed handoff is gone, as
+ * clearing it at once would repeat the request, and replace the composer's text,
+ * on the next render. A success leaves it set, because the draft has moved and
  * reopening the same item would seed a second conversation.
  */
 export function useChatHandoff(input: ChatHandoffInput): void {
@@ -46,12 +48,18 @@ export function useChatHandoff(input: ChatHandoffInput): void {
     navigateToSession,
   } = input;
   const handledRef = useRef<string | null>(null);
+  const failedRef = useRef(false);
 
   useEffect(() => {
+    if (!handoff && failedRef.current) {
+      failedRef.current = false;
+      handledRef.current = null;
+    }
     if (!handoff || sessionId) return;
     const handoffKey = `${handoff.sourceId}\u0000${handoff.itemId}`;
     if (handledRef.current === handoffKey) return;
     handledRef.current = handoffKey;
+    failedRef.current = false;
     setDraft(handoff.prompt);
     setError(null);
     const stillOurs = (): boolean =>
@@ -72,7 +80,7 @@ export function useChatHandoff(input: ChatHandoffInput): void {
       })
       .catch((cause: unknown) => {
         if (!stillOurs()) return;
-        handledRef.current = null;
+        failedRef.current = true;
         setError(errorMessage(cause, "Context could not be attached"));
       });
   }, [

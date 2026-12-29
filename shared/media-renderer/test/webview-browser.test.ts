@@ -1,7 +1,9 @@
 import { expect, it } from "bun:test";
 import { readdir, readFile } from "node:fs/promises";
 import { basename } from "node:path";
-import { renderPdf, screenshotPng } from "../src";
+import { z } from "@brains/utils/zod";
+import { readWebfontFiles, WEBFONTS_PATH } from "@brains/webfonts";
+import { createChromiumBrowserFactory, renderPdf, screenshotPng } from "../src";
 
 const chromePath = process.env["BUN_WEBVIEW_TEST_CHROME_PATH"];
 
@@ -174,3 +176,68 @@ async function chromiumProcessCount(executableName: string): Promise<number> {
   );
   return count;
 }
+
+it.skipIf(!chromePath)(
+  "renders again just after the shared browser shut down",
+  async () => {
+    if (!chromePath) throw new Error("WebView test Chrome path is missing");
+    const originalChromePath = process.env["BUN_CHROME_PATH"];
+    process.env["BUN_CHROME_PATH"] = chromePath;
+    const server = Bun.serve({
+      port: 0,
+      fetch: () =>
+        new Response("<p>again</p>", {
+          headers: { "content-type": "text/html" },
+        }),
+    });
+    try {
+      const url = `http://localhost:${server.port}/`;
+      // A render a few milliseconds after the last one finished starts while
+      // the browser it used is still exiting.
+      const outcomes = await [1, 2, 3].reduce<Promise<string[]>>(
+        async (previous) => {
+          const done = await previous;
+          await Bun.sleep(5);
+          const pdf = await renderPdf(url);
+          return [...done, pdf.subarray(0, 4).toString("ascii")];
+        },
+        Promise.resolve([]),
+      );
+      expect(outcomes).toEqual(["%PDF", "%PDF", "%PDF"]);
+    } finally {
+      await server.stop(true);
+      if (originalChromePath === undefined) {
+        delete process.env["BUN_CHROME_PATH"];
+      } else {
+        process.env["BUN_CHROME_PATH"] = originalChromePath;
+      }
+    }
+  },
+  60_000,
+);
+
+it.skipIf(!chromePath)(
+  "places letters at their exact widths, not on whole pixels",
+  async () => {
+    if (!chromePath) throw new Error("WebView test Chrome path is missing");
+    const browser = await createChromiumBrowserFactory({
+      executablePath: chromePath,
+    }).launch();
+    try {
+      const page = await browser.newPage();
+      const fonts = await readWebfontFiles();
+      const barlow = fonts[`${WEBFONTS_PATH}/barlow-400.woff2`];
+      const width = await page.evaluate(`(async () => {
+        const face = new FontFace("Barlow", "url(data:font/woff2;base64,${barlow})");
+        document.fonts.add(await face.load());
+        document.body.innerHTML = '<span style="font:13px Barlow">by tools</span>';
+        return document.querySelector("span").getBoundingClientRect().width;
+      })()`);
+      // The letters' own widths add up to a fraction; rounded ones never do.
+      expect(Number.isInteger(z.number().parse(width))).toBe(false);
+    } finally {
+      await browser.close();
+    }
+  },
+  30_000,
+);

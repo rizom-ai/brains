@@ -1,0 +1,205 @@
+/* Additions for the three-site mockups. Everything else is the live rizom.ai build (main.css, story.css).
+   Only the theme's own variables are used, so light and dark follow the live toggle. */
+
+/* The three domains above the bar. Quiet: plain text, each dot in its own site's accent. */
+.sites-strip {
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-bg-subtle);
+  font-family: var(--font-body);
+  font-size: 13.5px;
+}
+.sites-strip__inner {
+  max-width: 80rem;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 1.6rem;
+  min-height: 2.1rem;
+  padding: 0 1rem;
+  overflow-x: auto;
+  white-space: nowrap;
+}
+@media (min-width: 640px) { .sites-strip__inner { padding: 0 1.5rem; } }
+@media (min-width: 768px) { .sites-strip__inner { padding: 0 2.5rem; } }
+@media (min-width: 1280px) { .sites-strip__inner { padding: 0 5rem; } }
+.sites-strip a { color: var(--color-text-light); text-decoration: none; }
+.sites-strip a:hover, .sites-strip a:focus-visible { color: var(--color-text); }
+.sites-strip a[aria-current="true"] { color: var(--color-text); }
+.sites-strip__dot { color: var(--color-accent); }
+.sites-strip__note { margin-left: auto; color: var(--color-text-light); font-style: italic; }
+
+/* rizom.<suffix>: the dot carries the site's accent, the suffix stays quiet. */
+.wordmark__suffix { color: var(--color-text-light); font-weight: 500; }
+
+/* An open decision: shown, never filled in. */
+.open-decision {
+  display: block;
+  margin-top: 1.5rem;
+  padding: 0.9rem 1.1rem;
+  border: 1px dashed var(--color-rule-strong);
+  border-radius: 3px;
+  font-family: var(--font-body);
+  font-size: 14.5px;
+  line-height: 1.55;
+  color: var(--color-text-muted);
+}
+.open-decision::before {
+  content: "Open decision";
+  display: block;
+  margin-bottom: 0.3rem;
+  font-family: var(--font-label);
+  font-size: 10.5px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--color-text-light);
+}
+
+/* Docs on rizom.ai, in the site's own chrome. */
+.docs-page__inner {
+  max-width: 80rem;
+  margin: 0 auto;
+  padding: 3rem clamp(1rem, 5vw, 5rem) 6rem;
+  display: grid;
+  grid-template-columns: 15rem minmax(0, 1fr);
+  gap: clamp(2rem, 4vw, 4rem);
+}
+.docs-nav { position: sticky; top: 6rem; align-self: start; font-family: var(--font-body); font-size: 15px; }
+.docs-nav h4 { margin: 1.6rem 0 0.5rem; font-family: var(--font-label); font-size: 11px; font-weight: 500; letter-spacing: 0.16em; text-transform: uppercase; color: var(--color-accent); }
+.docs-nav h4:first-child { margin-top: 0; }
+.docs-nav a { display: block; padding: 0.18rem 0; color: var(--color-text-muted); text-decoration: none; }
+.docs-nav a:hover, .docs-nav a[aria-current="page"] { color: var(--color-text); }
+.docs-nav a[aria-current="page"] { font-weight: 500; }
+.doc { max-width: 44rem; min-width: 0; font-family: var(--font-body); font-size: 17px; line-height: 1.7; color: var(--color-text-muted); }
+.doc h1, .doc h2, .doc h3 { font-family: var(--font-display); font-weight: 400; color: var(--color-heading, var(--color-text)); font-variation-settings: "SOFT" 70; line-height: 1.1; }
+.doc h1 { font-size: clamp(2.4rem, 3.6vw, 3.4rem); margin: 0.4rem 0 1.5rem; }
+.doc h2 { font-size: 1.75rem; margin: 2.6rem 0 0.8rem; }
+.doc code { font-family: var(--font-mono); font-size: 0.88em; color: var(--color-text); }
+.doc pre { margin: 1.2rem 0; padding: 1.1rem 1.3rem; overflow-x: auto; background: var(--color-bg-subtle); border: 1px solid var(--color-border); border-radius: 3px; font-size: 14px; line-height: 1.7; }
+.doc table { display: block; overflow-x: auto; width: 100%; margin: 1.2rem 0; border-collapse: collapse; font-size: 14px; }
+.doc th, .doc td { padding: 0.5rem 0.7rem; border-bottom: 1px solid var(--color-border); text-align: left; vertical-align: top; }
+.doc th { font-family: var(--font-label); font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: var(--color-accent); }
+.doc .eyebrow { font-family: var(--font-label); font-size: 0.72rem; letter-spacing: 0.18em; text-transform: uppercase; color: var(--color-accent); margin: 0; }
+.doc ul { list-style: disc; padding-left: 1.3rem; margin: 0.8rem 0; }
+.doc ol { list-style: decimal; padding-left: 1.3rem; margin: 0.8rem 0; }
+.doc p { margin: 0.9rem 0; }
+.doc__crumbs { font-family: var(--font-label); font-size: 12px; letter-spacing: 0.06em; color: var(--color-text-light); }
+.doc__contents { display: none; }
+@media (max-width: 60rem) {
+  .docs-page__inner { grid-template-columns: minmax(0, 1fr); }
+  .docs-nav { display: none; }
+  .doc__contents { display: inline-block; margin-bottom: 0.5rem; font-family: var(--font-label); font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--color-accent); }
+}
+
+/* Common Sense as a reading page: one serif column, set for reading rather than scanning. */
+.reading-page { padding: clamp(3.5rem, 8vw, 6.5rem) clamp(1rem, 5vw, 5rem) 6rem; }
+.reading {
+  max-width: 38rem;
+  margin: 0 auto;
+  font-family: var(--font-display);
+  font-weight: 350;
+  font-size: 19px;
+  line-height: 1.75;
+  color: var(--color-text-muted);
+  font-variation-settings: "opsz" 24;
+}
+.reading__head { margin-bottom: 3rem; }
+.reading h1 {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: clamp(3rem, 6vw, 5rem);
+  line-height: 1;
+  color: var(--color-text);
+  font-variation-settings: "SOFT" 70, "opsz" 96;
+  margin: 0;
+}
+.reading__sub { margin: 0.8rem 0 0; font-style: italic; font-size: 1.35rem; color: var(--color-accent); }
+.reading h2 {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 1.85rem;
+  line-height: 1.15;
+  color: var(--color-text);
+  font-variation-settings: "SOFT" 70, "opsz" 72;
+  margin: 3.2rem 0 0.9rem;
+}
+.reading h3 { font-family: var(--font-display); font-weight: 500; font-size: 1.2rem; color: var(--color-text); margin: 1.8rem 0 0.4rem; }
+.reading p { margin: 0 0 1.1rem; }
+.reading strong { font-weight: 500; color: var(--color-text); }
+.reading__mission { font-size: 1.3rem; line-height: 1.6; color: var(--color-text); border-left: 2px solid var(--color-accent); padding-left: 1.2rem; }
+.reading__assumptions { margin: 0 0 1.2rem; padding-left: 1.6rem; }
+.reading__assumptions li { margin: 0 0 0.7rem; padding-left: 0.3rem; }
+.reading__assumptions li::marker { color: var(--color-accent); font-family: var(--font-label); font-size: 0.8em; }
+.reading__goals { margin: 0; }
+.reading__goals dt { margin-top: 1.2rem; font-weight: 500; color: var(--color-text); }
+.reading__goals dd { margin: 0.2rem 0 0; }
+.reading__close { margin-top: 3.2rem; padding-top: 1.6rem; border-top: 1px solid var(--color-border); font-style: italic; }
+.reading__doors { margin-top: 2rem; }
+.reading .open-decision { font-family: var(--font-body); }
+@media (prefers-reduced-motion: reduce) { .sites-strip a { transition: none; } }
+
+/* The page's background is --color-bg with the --bg-noise texture (on html). Layers that painted plain
+   --color-bg over it showed as flat bands with an edge against the textured sides. The chapters column
+   painted it only to keep the drawing's wash from showing behind the text; the wash now fades out toward
+   the text instead (the profile the chapters gradient gave it), so the column paints nothing. The bar keeps
+   its fade but carries the texture, and the strip shows the page itself. */
+/* As in @rizom/site-rizom-ai (PR #1037): on the full grid only. Below it the drawing runs under the words,
+   the column starts at the page's edge, and the backing stays. */
+@media (min-width: 80.0625rem) {
+  .story .chapters { background: none; }
+  .story .figure::before {
+    mask-image: linear-gradient(90deg, transparent 0 23%, rgb(0 0 0 / 0.3) 39%, #000 57%);
+  }
+}
+.bar.bg-nav-fade {
+  background-image:
+    var(--bg-noise),
+    linear-gradient(180deg, rgb(from var(--color-bg) r g b / 0.95) 0%, rgb(from var(--color-bg) r g b / 0.75) 100%);
+}
+.sites-strip { background: transparent; }
+
+/* A phone is narrower than the quick start's code block, and a grid column is never narrower than its
+   content: the column grew to the block's width and every chapter's text ran off the screen (the live
+   /brain does the same). The column may now shrink, and the block scrolls inside itself. */
+.story .chapters { min-width: 0; }
+.story .chapter pre { max-width: 100%; overflow-x: auto; }
+
+/* The reading thread is fixed to the screen and ran through the footer's wordmark and text (as on the live
+   site). The footer now lies over it, carrying the page's own texture so no band shows. */
+.site-footer {
+  z-index: 60;
+  background-color: var(--color-bg);
+  background-image: var(--bg-noise);
+}
+
+/* The bar's call to action in full where it fits, in one word beside the wordmark on a phone. */
+.cta-short { display: none; }
+@media (max-width: 39.9375rem) {
+  .cta-long { display: none; }
+  .cta-short { display: inline; }
+}
+
+/* Figures that carry a claim: the number in the display face at reading size, what it counts beside it. */
+.figures { margin: 2rem 0 0; display: grid; gap: 1.1rem; }
+.figures div { display: grid; grid-template-columns: 8.5rem minmax(0, 1fr); align-items: baseline; gap: 1.2rem; padding-top: 1.1rem; border-top: 1px solid var(--color-border); }
+.figures dt { font-family: var(--font-display); font-weight: 400; font-size: clamp(2.2rem, 3.4vw, 3rem); line-height: 1; color: var(--color-accent); font-variation-settings: "SOFT" 70, "opsz" 96; }
+.figures dd { margin: 0; font-family: var(--font-body); font-size: 15px; line-height: 1.55; color: var(--color-text-muted); }
+.figures dd b { display: block; font-family: var(--font-display); font-weight: 500; font-size: 1.15rem; color: var(--color-text); }
+.figures dd a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+
+/* The reading pages' closing links: two doors side by side, not one run of text. */
+.reading__doors { display: flex; flex-wrap: wrap; gap: 0.6rem 1.8rem; font-style: italic; }
+.reading__doors a { color: var(--color-accent); text-decoration: none; }
+.reading__doors a:hover, .reading__doors a:focus-visible { text-decoration: underline; text-underline-offset: 3px; }
+
+/* The five assumptions, numbered large in the margin: each is a claim that gets its own test. */
+.reading__assumptions { list-style: none; padding: 0; counter-reset: assumption; }
+.reading__assumptions li { counter-increment: assumption; display: grid; grid-template-columns: 2.6rem minmax(0, 1fr); gap: 0.4rem; margin: 0; padding: 0.9rem 0; border-top: 1px solid var(--color-border); color: var(--color-text); }
+.reading__assumptions li::before { content: counter(assumption); font-size: 1.9rem; line-height: 1; color: var(--color-accent); font-variation-settings: "SOFT" 70, "opsz" 96; }
+.reading__assumptions li:last-child { border-bottom: 1px solid var(--color-border); margin-bottom: 1.2rem; }
+
+/* The goals as a ledger: what is promised on the left, what would show it on the right. */
+@media (min-width: 48rem) {
+  .reading__goals { display: grid; grid-template-columns: 11rem minmax(0, 1fr); column-gap: 1.6rem; }
+  .reading__goals dt, .reading__goals dd { margin: 0; padding: 0.9rem 0; border-top: 1px solid var(--color-border); }
+}
+@media (max-width: 39.9375rem) { .figures div { grid-template-columns: 5.5rem minmax(0, 1fr); } }

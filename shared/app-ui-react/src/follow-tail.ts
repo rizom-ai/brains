@@ -32,6 +32,11 @@ export interface FollowTail {
   showFrom: (element: HTMLElement) => void;
 }
 
+function scrollToEnd(scroll: HTMLElement): number {
+  scroll.scrollTop = scroll.scrollHeight;
+  return scroll.scrollTop;
+}
+
 function isElement(node: Node): node is Element {
   return node.nodeType === 1;
 }
@@ -46,6 +51,8 @@ export function useFollowTail(input: FollowTailInput): FollowTail {
   const { resetKey, contentKey, paused = false } = input;
   const ref = useRef<HTMLDivElement | null>(null);
   const followingRef = useRef(true);
+  /** Where following last put the region. */
+  const endRef = useRef<number | undefined>(undefined);
   const pausedRef = useRef(paused);
   pausedRef.current = paused;
   const [awayFromLatest, setAwayFromLatest] = useState(false);
@@ -62,10 +69,13 @@ export function useFollowTail(input: FollowTailInput): FollowTail {
     if (!scroll) return;
     const follow = (): void => {
       if (followingRef.current && !pausedRef.current)
-        scroll.scrollTop = scroll.scrollHeight;
+        endRef.current = scrollToEnd(scroll);
     };
     follow();
     const observer = new ResizeObserver(follow);
+    // A growing composer or an on-screen keyboard can shrink the scrollport
+    // without changing any message. Keep the end in view only if following.
+    observer.observe(scroll);
     Array.from(scroll.children).forEach((item) => observer.observe(item));
     const added =
       typeof MutationObserver === "function"
@@ -86,7 +96,7 @@ export function useFollowTail(input: FollowTailInput): FollowTail {
   useEffect(() => {
     if (followingRef.current && !pausedRef.current) {
       const scroll = ref.current;
-      if (scroll) scroll.scrollTop = scroll.scrollHeight;
+      if (scroll) endRef.current = scrollToEnd(scroll);
     }
   }, [contentKey]);
 
@@ -96,6 +106,15 @@ export function useFollowTail(input: FollowTailInput): FollowTail {
     const nearBottom =
       scroll.scrollHeight - scroll.clientHeight - scroll.scrollTop <=
       FOLLOW_TAIL_THRESHOLD_PX;
+    // Its own scroll, reported after the content grew: nobody scrolled away.
+    if (
+      !nearBottom &&
+      followingRef.current &&
+      scroll.scrollTop === endRef.current
+    ) {
+      endRef.current = scrollToEnd(scroll);
+      return;
+    }
     followingRef.current = nearBottom;
     setAwayFromLatest(!nearBottom);
   }, []);
@@ -110,7 +129,7 @@ export function useFollowTail(input: FollowTailInput): FollowTail {
     const scroll = ref.current;
     if (scroll) {
       scroll.focus({ preventScroll: true });
-      scroll.scrollTop = scroll.scrollHeight;
+      endRef.current = scrollToEnd(scroll);
     }
   }, [follow]);
 

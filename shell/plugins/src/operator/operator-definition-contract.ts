@@ -3,6 +3,12 @@ import type { z } from "@brains/utils/zod";
 import { freeze } from "@brains/utils/freeze";
 import type { AnyEntityDefinition } from "../entity/entity-definition-contract";
 import { assertIdentifier } from "../package-definition";
+import {
+  STUDIO_SECTIONS,
+  studioWorkspaceKeywordsSchema,
+  type StudioAttentionItem,
+  type StudioSection,
+} from "../contracts/studio-workspace-contracts";
 import type { AnyAccountSettingsDefinition } from "./account-settings-definition-contract";
 import {
   assertOptionalText,
@@ -16,18 +22,29 @@ import type {
   OperatorBindingBrand,
   OperatorBindingContext,
   OperatorQueryReader,
+  OperatorReading,
   OperatorSchema,
 } from "./operator-context-contract";
+import type { StudioWorkspaceView } from "./operator-view-contract";
 import type {
-  StudioWorkspaceView,
+  LibrarySelectionRead,
+  StudioWorkspaceOpens,
+} from "../contracts/studio-workspace-contracts";
+import type { AnyReadDefinition } from "./read-definition-contract";
+import type {
   DashboardDigest,
   DashboardOperatorView,
-  OperatorEntityCatalogDefinition,
-} from "./operator-view-contract";
+} from "./dashboard-operator-view-contract";
+import type { OperatorEntityCatalogDefinition } from "./operator-link-contract";
 import type {
   AnyWorkspaceActionDefinition,
   BoundWorkspaceAction,
 } from "./workspace-action-definition-contract";
+import {
+  assertEntityLifecycle,
+  entityLifecycleSchema,
+  type EntityLifecycleInput,
+} from "./entity-lifecycle";
 
 export interface DashboardWidgetDefinition<
   TId extends string = string,
@@ -163,30 +180,86 @@ export function defineDashboardWidget<
   return Object.freeze(widget);
 }
 
+/**
+ * What the brain reads to answer about a page: one of the package's own
+ * reads, and the input for what the page shows at its URL state.
+ */
+export interface StudioWorkspaceAsk {
+  /** This read can return a validated pageView for explicit present requests. */
+  readonly presents?: true;
+  readonly read: AnyReadDefinition;
+  input(query: OperatorQueryReader): Readonly<Record<string, unknown>>;
+}
+
+/** A page's {@link StudioWorkspaceAsk}, its input held to what the read takes. */
+export function workspaceAskOf<TRead extends AnyReadDefinition>(
+  read: TRead,
+  input: (query: OperatorQueryReader) => z.input<TRead["input"]>,
+  options?: { presents: true },
+): StudioWorkspaceAsk {
+  return Object.freeze({ read, input, ...options });
+}
+
 export interface StudioWorkspaceDefinition<
   TId extends string = string,
   TDataSchema extends OperatorSchema = OperatorSchema,
   TActions extends readonly AnyWorkspaceActionDefinition[] =
     readonly AnyWorkspaceActionDefinition[],
+  TQuerySchema extends OperatorSchema | undefined = OperatorSchema | undefined,
 > {
   readonly kind: "rizom-studio-workspace";
   readonly id: TId;
   readonly label: string;
+  /** Public search terms shown alongside the label, never private workspace data. */
+  readonly keywords?: readonly string[] | undefined;
   readonly description?: string | undefined;
   readonly priority?: number | undefined;
   readonly permission: UserPermissionLevel;
   readonly entities?: readonly AnyEntityDefinition[] | undefined;
   readonly entityCatalog?: OperatorEntityCatalogDefinition | undefined;
   /**
-   * Studio publishes the covered entity types through this workspace: the
-   * editor sends its publication actions here instead of guessing a host.
+   * The covered entity types' lifecycle: their states and the steps this
+   * workspace's actions take between them. Studio draws the path and the
+   * steps on an entry from it, and the shell refuses a step the entry's
+   * state does not allow. Each step's action takes `{ entityType, entityId }`.
    */
-  readonly publishesEntityTypes?: true | undefined;
-  readonly query?: OperatorSchema | undefined;
+  readonly lifecycle?: EntityLifecycleInput | undefined;
+  /**
+   * The kind of entry this workspace is the page for, and the query field that
+   * names the open one. Studio then opens such an entry here wherever it is
+   * opened from, so it has one page; its text is still edited in the editor.
+   */
+  readonly opens?: StudioWorkspaceOpens | undefined;
+  /**
+   * What the brain reads for a question about this page. Studio then offers
+   * Ask on it, about everything it shows and at the filters it stands on.
+   */
+  readonly ask?: StudioWorkspaceAsk | undefined;
+  /**
+   * The Studio section the workspace belongs to; Brain when none is named.
+   * Studio fixes the sections, so a plugin places its page in one of them.
+   */
+  readonly section?: StudioSection | undefined;
+  /**
+   * Kept from `workspace_read` and `workspace_run`: set on a page whose
+   * package offers the agent its reads and actions as its own tools.
+   */
+  readonly agent?: false | undefined;
+  /**
+   * The workspace's URL state, read through `query.get(schema)`; a route
+   * that returns the browser here answers with this schema's input.
+   */
+  readonly query?: TQuerySchema | undefined;
   readonly data: TDataSchema;
   readonly actions: TActions;
   readonly badge?:
     ((context: { readonly data: z.output<TDataSchema> }) => number) | undefined;
+  /** What needs the person now, from the workspace's data; Home lists it. */
+  readonly attention?:
+    | ((context: {
+        readonly data: z.output<TDataSchema>;
+      }) => readonly StudioAttentionItem[])
+    | undefined;
   readonly refresh?:
     | ((context: {
         readonly data: z.output<TDataSchema>;
@@ -199,8 +272,9 @@ export interface StudioWorkspaceDefinition<
     TConfig,
     TState extends object,
     TAccountSettings extends AnyAccountSettingsDefinition | undefined,
+    TOwned extends AnyEntityDefinition = never,
   >(
-    context: OperatorBindingContext<TConfig, TState, TAccountSettings>,
+    context: OperatorBindingContext<TConfig, TState, TAccountSettings, TOwned>,
     input: {
       readonly authorize?:
         | ((
@@ -212,8 +286,14 @@ export interface StudioWorkspaceDefinition<
       readonly load: (
         context: OperatorBaseContext<TConfig, TState, TAccountSettings> & {
           readonly query: OperatorQueryReader;
+          readonly reading: OperatorReading;
         },
       ) => z.input<TDataSchema> | Promise<z.input<TDataSchema>>;
+      readonly loadLibrary?: (
+        context: OperatorBaseContext<TConfig, TState, TAccountSettings> & {
+          readonly read: LibrarySelectionRead;
+        },
+      ) => Promise<void>;
       readonly listEntityTypes?:
         | ((
             context: OperatorBaseContext<TConfig, TState, TAccountSettings> & {
@@ -225,21 +305,24 @@ export interface StudioWorkspaceDefinition<
         TActions[number],
         TConfig,
         TState,
-        TAccountSettings
+        TAccountSettings,
+        TOwned
       >[];
     },
   ): BoundStudioWorkspace<
-    StudioWorkspaceDefinition<TId, TDataSchema, TActions>,
+    StudioWorkspaceDefinition<TId, TDataSchema, TActions, TQuerySchema>,
     TConfig,
     TState,
-    TAccountSettings
+    TAccountSettings,
+    TOwned
   >;
 }
 
 export type AnyStudioWorkspaceDefinition = StudioWorkspaceDefinition<
   string,
   OperatorSchema,
-  readonly AnyWorkspaceActionDefinition[]
+  readonly AnyWorkspaceActionDefinition[],
+  OperatorSchema | undefined
 >;
 
 const studioWorkspaceExecutor: unique symbol = Symbol(
@@ -262,8 +345,14 @@ interface StudioWorkspaceExecutor<
   readonly load: (
     context: OperatorBaseContext<TConfig, TState, TAccountSettings> & {
       readonly query: OperatorQueryReader;
+      readonly reading: OperatorReading;
     },
   ) => z.input<TDefinition["data"]> | Promise<z.input<TDefinition["data"]>>;
+  readonly loadLibrary?: (
+    context: OperatorBaseContext<TConfig, TState, TAccountSettings> & {
+      readonly read: LibrarySelectionRead;
+    },
+  ) => Promise<void>;
   readonly listEntityTypes?:
     | ((
         context: OperatorBaseContext<TConfig, TState, TAccountSettings> & {
@@ -280,6 +369,7 @@ export interface StudioWorkspaceBinding<
   TState extends object = object,
   TAccountSettings extends AnyAccountSettingsDefinition | undefined =
     AnyAccountSettingsDefinition | undefined,
+  TOwned extends AnyEntityDefinition = never,
 > {
   readonly kind: "rizom-studio-workspace-binding";
   readonly definition: TDefinition;
@@ -287,7 +377,8 @@ export interface StudioWorkspaceBinding<
     TDefinition["actions"][number],
     TConfig,
     TState,
-    TAccountSettings
+    TAccountSettings,
+    TOwned
   >[];
   readonly [studioWorkspaceExecutor]?:
     | StudioWorkspaceExecutor<TDefinition, TConfig, TState, TAccountSettings>
@@ -301,7 +392,14 @@ export type BoundStudioWorkspace<
   TState extends object = object,
   TAccountSettings extends AnyAccountSettingsDefinition | undefined =
     AnyAccountSettingsDefinition | undefined,
-> = StudioWorkspaceBinding<TDefinition, TConfig, TState, TAccountSettings> &
+  TOwned extends AnyEntityDefinition = never,
+> = StudioWorkspaceBinding<
+  TDefinition,
+  TConfig,
+  TState,
+  TAccountSettings,
+  TOwned
+> &
   OperatorBindingBrand<TConfig, TState, TAccountSettings>;
 
 export function getStudioWorkspaceExecutor<
@@ -309,8 +407,15 @@ export function getStudioWorkspaceExecutor<
   TConfig,
   TState extends object,
   TAccountSettings extends AnyAccountSettingsDefinition | undefined,
+  TOwned extends AnyEntityDefinition,
 >(
-  binding: BoundStudioWorkspace<TDefinition, TConfig, TState, TAccountSettings>,
+  binding: BoundStudioWorkspace<
+    TDefinition,
+    TConfig,
+    TState,
+    TAccountSettings,
+    TOwned
+  >,
 ): StudioWorkspaceExecutor<TDefinition, TConfig, TState, TAccountSettings> {
   const executor = binding[studioWorkspaceExecutor];
   if (!executor) {
@@ -321,34 +426,40 @@ export function getStudioWorkspaceExecutor<
   return executor;
 }
 
-/** The actions Studio's editor sends to the workspace that publishes a type. */
-const STUDIO_PUBLICATION_ACTION_NAMES = [
-  "queue",
-  "remove",
-  "retry",
-  "reorder",
-  "publish",
-] as const;
-
-function assertPublicationWorkspace(
+/** A lifecycle that can run: its steps' actions take an entry as their target. */
+function assertLifecycleWorkspace(
   definition: Pick<
     StudioWorkspaceDefinition,
-    "id" | "entities" | "entityCatalog"
+    "id" | "entities" | "entityCatalog" | "actions"
   >,
+  lifecycle: EntityLifecycleInput,
   actionNames: ReadonlySet<string>,
 ): void {
   if (!definition.entities?.length && !definition.entityCatalog) {
     throw new Error(
-      `Studio workspace "${definition.id}" publishes entity types but declares neither entities nor an entity catalog`,
+      `Studio workspace "${definition.id}" declares a lifecycle but neither entities nor an entity catalog`,
     );
   }
-  const missing = STUDIO_PUBLICATION_ACTION_NAMES.find(
-    (name) => !actionNames.has(name),
-  );
-  if (missing) {
+  const parsed = entityLifecycleSchema.safeParse(lifecycle);
+  if (!parsed.success) {
     throw new Error(
-      `Studio workspace "${definition.id}" publishes entity types without declaring the "${missing}" action`,
+      `Studio workspace "${definition.id}" declares an invalid lifecycle: ${parsed.error.issues.map((issue) => `${issue.path.join(".")} ${issue.message}`).join("; ")}`,
     );
+  }
+  assertEntityLifecycle(definition.id, parsed.data, actionNames);
+  for (const step of parsed.data.steps) {
+    const action = definition.actions.find(
+      (candidate) => candidate.name === step.action,
+    );
+    if (
+      action &&
+      !action.input.safeParse({ entityType: "entry", entityId: "entry" })
+        .success
+    ) {
+      throw new Error(
+        `Studio workspace "${definition.id}" lifecycle step "${step.label}" runs action "${step.action}", which does not take an entry's entityType and entityId`,
+      );
+    }
   }
 }
 
@@ -356,12 +467,13 @@ export function defineStudioWorkspace<
   const TId extends string,
   TDataSchema extends OperatorSchema,
   const TActions extends readonly AnyWorkspaceActionDefinition[],
+  TQuerySchema extends OperatorSchema | undefined = undefined,
 >(
   definition: Omit<
-    StudioWorkspaceDefinition<TId, TDataSchema, TActions>,
+    StudioWorkspaceDefinition<TId, TDataSchema, TActions, TQuerySchema>,
     "kind" | "bind"
   >,
-): StudioWorkspaceDefinition<TId, TDataSchema, TActions> {
+): StudioWorkspaceDefinition<TId, TDataSchema, TActions, TQuerySchema> {
   assertIdentifier(definition.id, "Studio workspace id");
   assertText(definition.label, `Studio workspace "${definition.id}" label`);
   assertOptionalText(
@@ -390,13 +502,29 @@ export function defineStudioWorkspace<
       );
     }
   }
-  if (definition.publishesEntityTypes) {
-    assertPublicationWorkspace(definition, actionNames);
+  if (definition.lifecycle) {
+    assertLifecycleWorkspace(definition, definition.lifecycle, actionNames);
+  }
+  if (
+    definition.section !== undefined &&
+    !STUDIO_SECTIONS.includes(definition.section)
+  ) {
+    throw new Error(
+      `Studio workspace "${definition.id}" names an unknown section "${String(definition.section)}"`,
+    );
   }
 
-  const workspace: StudioWorkspaceDefinition<TId, TDataSchema, TActions> = {
+  const workspace: StudioWorkspaceDefinition<
+    TId,
+    TDataSchema,
+    TActions,
+    TQuerySchema
+  > = {
     kind: "rizom-studio-workspace",
     ...definition,
+    ...(definition.keywords !== undefined
+      ? { keywords: studioWorkspaceKeywordsSchema.parse(definition.keywords) }
+      : {}),
     ...(definition.entities
       ? { entities: Object.freeze([...definition.entities]) }
       : {}),
@@ -405,6 +533,13 @@ export function defineStudioWorkspace<
     // the tuple type instead of asserting a copy back to it.
     actions: freeze(definition.actions),
     bind(_context, input) {
+      if (
+        Boolean(workspace.lifecycle?.libraryViews) !==
+        Boolean(input.loadLibrary)
+      )
+        throw new Error(
+          `Studio workspace "${workspace.id}" must bind its declared Library views`,
+        );
       if (
         (workspace.entityCatalog !== undefined) !==
         (input.listEntityTypes !== undefined)
@@ -442,6 +577,7 @@ export function defineStudioWorkspace<
         [studioWorkspaceExecutor]: Object.freeze({
           ...(input.authorize ? { authorize: input.authorize } : {}),
           load: input.load,
+          ...(input.loadLibrary && { loadLibrary: input.loadLibrary }),
           ...(input.listEntityTypes
             ? { listEntityTypes: input.listEntityTypes }
             : {}),

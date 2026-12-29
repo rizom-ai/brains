@@ -181,6 +181,43 @@ describe("PublicationQueueService", () => {
     expect(entity?.content).toContain("status: failed");
   });
 
+  it.each([
+    ["a bare fence", "\n", "---"],
+    ["a fence with a trailing space", "\n", "--- "],
+    ["a fence with a trailing tab", "\n", "---\t"],
+    ["a CRLF file", "\r\n", "---"],
+    ["a CRLF file with a trailing space", "\r\n", "--- "],
+  ])(
+    "writes queue status into frontmatter behind %s",
+    async (_l, eol, fence) => {
+      const { context, service } = await createFixture();
+      await context.entityService.createEntity({
+        entity: {
+          id: "fenced",
+          entityType: "social-post",
+          content: [
+            "---",
+            "title: Fenced",
+            "status: draft",
+            fence,
+            "Body",
+          ].join(eol),
+          metadata: { title: "Fenced", status: "draft" },
+        },
+      });
+
+      await service.enqueue("social-post", "fenced");
+
+      const entity = await context.entityService.getEntity({
+        entityType: "social-post",
+        id: "fenced",
+      });
+      expect(entity?.content).toBe(
+        "---\ntitle: Fenced\nstatus: queued\n---\nBody\n",
+      );
+    },
+  );
+
   it("reconciles a fresh in-memory queue from entities and runtime ordering", async () => {
     const { context, service } = await createFixture();
     await service.enqueue("social-post", "first");
@@ -231,7 +268,7 @@ describe("PublicationQueueService", () => {
     ).toEqual(["members-only"]);
   });
 
-  it("repairs missing and orphaned runtime records from entity intent", async () => {
+  it("holds a queued entity whose runtime record is missing and drops orphaned records", async () => {
     const { context, queueManager, service } = await createFixture();
     await service.enqueue("social-post", "first");
     await service.enqueue("social-post", "second");
@@ -254,11 +291,172 @@ describe("PublicationQueueService", () => {
 
     await service.reconcile(["social-post"]);
 
-    expect(
-      (await queueManager.list("social-post")).map((entry) => entry.entityId),
-    ).toEqual(["second"]);
-    expect(await service.listStored("social-post")).toEqual([
-      expect.objectContaining({ entityId: "second", rank: 1024 }),
+    // Without its record, second's chosen time (if any) is unknown.
+    expect(await queueManager.list("social-post")).toEqual([]);
+    expect(await service.listStored("social-post")).toEqual([]);
+    const second = await context.entityService.getEntity({
+      entityType: "social-post",
+      id: "second",
+    });
+    expect(second?.metadata).toMatchObject({ status: "failed" });
+    expect(second?.content).toContain("status: failed");
+  });
+});
+
+// What a type needs before it can be published is checked when it is
+// queued, not when it is written: a draft may leave it empty.
+describe("publish requirements", () => {
+  it("refuses to queue an entry missing what its type needs to publish", async () => {
+    const context = createServicePluginContext(
+      createMockShell(),
+      "content-pipeline",
+    );
+    context.entities.register(
+      "post",
+      baseEntitySchema,
+      createTestEntityAdapter("post"),
+      {
+        publish: {
+          publishStatuses: ["queued", "published"],
+          requiredFields: ["excerpt", "author"],
+        },
+      },
+    );
+    await context.entityService.createEntity({
+      entity: {
+        id: "unready",
+        entityType: "post",
+        content: "---\ntitle: Unready\nstatus: draft\n---\n\nBody",
+        metadata: {
+          title: "Unready",
+          status: "draft",
+          excerpt: "",
+          author: "",
+        },
+      },
+    });
+    const service = new PublicationQueueService(
+      context,
+      QueueManager.createFresh(),
+    );
+    await expect(service.enqueue("post", "unready")).rejects.toThrow(
+      "Add excerpt and author before publishing.",
+    );
+    const unready = await context.entityService.getEntity({
+      entityType: "post",
+      id: "unready",
+    });
+    if (!unready) throw new Error("The draft was not written");
+    await context.entityService.updateEntity({
+      entity: {
+        ...unready,
+        metadata: {
+          title: "Unready",
+          status: "draft",
+          excerpt: "Ready now.",
+          author: "Alex",
+        },
+      },
+    });
+    expect((await service.enqueue("post", "unready")).position).toBe(1);
+  });
+});
+
+describe("PublicationQueueService with a publish time", () => {
+  it("never exposes a draft to the next run before installing its time", async () => {
+    const { service, queueManager } = await createFixture();
+    const add = queueManager.add.bind(queueManager);
+    const at = "2999-01-01T09:00:00.000Z";
+    let inspected = false;
+    queueManager.add = async (...args): Promise<{ position: number }> => {
+      const added = await add(...args);
+      expect(await queueManager.getNext("social-post")).toBeNull();
+      expect((await service.listStored())[0]?.publishAt).toBe(at);
+      inspected = true;
+      return added;
+    };
+    await service.schedule("social-post", "first", at);
+    expect(inspected).toBe(true);
+    await service.remove("social-post", "first");
+    expect(await service.listStored()).toEqual([]);
+    expect(await queueManager.list("social-post")).toEqual([]);
+  });
+
+  it("does not admit a private draft or revive a staged date on a later queue request", async () => {
+    const { context, service, queueManager } = await createFixture();
+    const draft = await context.entityService.getEntity({
+      entityType: "social-post",
+      id: "first",
+    });
+    if (!draft) throw new Error("Missing draft");
+    await context.entityService.updateEntity({
+      entity: { ...draft, visibility: "restricted" },
+    });
+    await expect(
+      service.schedule("social-post", "first", "2999-01-01T09:00:00.000Z"),
+    ).rejects.toThrow("draft changed");
+    expect(await queueManager.getNext("social-post")).toBeNull();
+    expect(await queueManager.list("social-post")).toEqual([]);
+    await context.entityService.updateEntity({
+      entity: { ...draft, visibility: "public" },
+    });
+    await service.enqueue("social-post", "first");
+    expect((await service.listStored())[0]).not.toHaveProperty("publishAt");
+    expect((await queueManager.getNext("social-post"))?.entityId).toBe("first");
+  });
+
+  it("does not schedule what was written from another brain's content", async () => {
+    const { context, service, queueManager } = await createFixture();
+    const draft = await context.entityService.getEntity({
+      entityType: "social-post",
+      id: "first",
+    });
+    if (!draft) throw new Error("Missing draft");
+    await context.entityService.updateEntity({
+      entity: { ...draft, fromBrains: ["third.example"] },
+    });
+    await expect(
+      service.schedule("social-post", "first", "2999-01-01T09:00:00.000Z"),
+    ).rejects.toThrow("draft changed");
+    expect(await queueManager.list("social-post")).toEqual([]);
+  });
+
+  it("queues a draft for a chosen time, keeps the time across a restart, and can take it away", async () => {
+    const { context, queueManager, service } = await createFixture();
+
+    await service.schedule("social-post", "first", "2026-12-10T09:00:00.000Z");
+
+    expect(await queueManager.list("social-post")).toEqual([
+      expect.objectContaining({
+        entityId: "first",
+        publishAt: "2026-12-10T09:00:00.000Z",
+      }),
     ]);
+    const entity = await context.entityService.getEntity({
+      entityType: "social-post",
+      id: "first",
+    });
+    expect(entity?.metadata).toMatchObject({ status: "queued" });
+    expect(await service.listStored()).toEqual([
+      expect.objectContaining({ publishAt: "2026-12-10T09:00:00.000Z" }),
+    ]);
+
+    // A restart rebuilds the queue from what was kept.
+    const restarted = QueueManager.createFresh();
+    await new PublicationQueueService(context, restarted).reconcile([
+      "social-post",
+    ]);
+    expect(await restarted.list("social-post")).toEqual([
+      expect.objectContaining({
+        entityId: "first",
+        publishAt: "2026-12-10T09:00:00.000Z",
+      }),
+    ]);
+
+    await service.schedule("social-post", "first", undefined);
+    expect((await queueManager.list("social-post"))[0]).not.toHaveProperty(
+      "publishAt",
+    );
+    expect((await service.listStored())[0]).not.toHaveProperty("publishAt");
   });
 });

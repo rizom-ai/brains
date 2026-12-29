@@ -19,6 +19,8 @@
   color: var(--ask-text);
   font-family: var(--ask-body);
   line-height: 1.6;
+  /* Inherited by every scroller in the box: a quiet thumb on a clear track. */
+  scrollbar-color: var(--ask-rule) transparent;
 }
 :where([data-ask-styled] button, [data-ask-styled] textarea) {
   font: inherit;
@@ -35,6 +37,63 @@
 :where([data-ask-styled] :focus-visible) {
   outline: 2px solid var(--ask-accent);
   outline-offset: 3px;
+}
+:where([data-ask-styled] .brain-consult) {
+  margin: 1.25rem 0;
+  padding-block: 1.2rem;
+  border-block: 1px solid var(--ask-rule);
+  overflow-wrap: anywhere;
+  scroll-margin-block: 5rem 2rem;
+}
+:where([data-ask-styled] .consult-label) {
+  font: 500 0.75rem/1.4 var(--ask-label);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-accent-text, var(--ask-accent));
+  margin-bottom: 0.6rem;
+}
+:where([data-ask-styled] .consult-message) {
+  white-space: pre-wrap;
+  padding-inline-start: 1rem;
+  border-inline-start: 2px solid var(--ask-accent);
+}
+:where([data-ask-styled] .brain-consult :is(section, ul)) {
+  margin-block: 1rem;
+}
+:where([data-ask-styled] .brain-consult small) {
+  color: var(--ask-muted);
+}
+:where([data-ask-styled] .brain-consult section a) {
+  display: block;
+}
+:where([data-ask-styled] .consult-actions) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  margin-block: 1rem 0.5rem;
+}
+:where([data-ask-styled] .consult-actions :is(button, a)) {
+  display: inline-flex;
+  align-items: center;
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 0;
+  min-height: 44px;
+  text-decoration: underline;
+  text-underline-offset: 0.24em;
+}
+:where([data-ask-styled] .consult-actions .consult-primary) {
+  padding: 0.55rem 1rem;
+  color: var(--ask-on-accent);
+  background: var(--ask-accent);
+  border-radius: 3px;
+  font-weight: 600;
+  text-decoration: none;
+}
+:where([data-ask-styled] .consult-actions .consult-primary:hover) {
+  text-decoration: underline;
 }
 :where([data-ask-styled] .brain-box-header-actions) {
   display: flex;
@@ -241,6 +300,7 @@
   padding: 8px;
   background: transparent;
   font-size: 16px;
+  scrollbar-width: thin;
 }
 :where([data-ask-styled] .prompt-row textarea::placeholder) {
   color: var(--ask-muted);
@@ -386,6 +446,17 @@
   color: var(--ask-muted);
   cursor: pointer;
 }
+:where([data-ask-styled] .brain-box-reading) {
+  padding-top: 0;
+}
+:where([data-ask-styled] .brain-box-reading > summary) {
+  padding-block: 12px;
+  font-size: 14px;
+  line-height: 20px;
+}
+:where([data-ask-styled] .brain-box-reading .brain-box-sources) {
+  margin-top: 0;
+}
 :where([data-ask-styled] .web-chat-sources-kicker) {
   font-family: var(--ask-label);
   font-size: 10px;
@@ -412,10 +483,6 @@
 :where([data-ask-styled] .web-chat-source-meta) {
   color: var(--ask-muted);
   font-size: 11px;
-}
-:where([data-ask-styled] .web-chat-source-excerpt) {
-  margin: 4px 0 0;
-  color: var(--ask-muted);
 }
 :where([data-ask-styled] .brain-box-sr-only) {
   position: absolute;

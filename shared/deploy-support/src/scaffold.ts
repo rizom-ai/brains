@@ -21,7 +21,7 @@ BRAIN_FILE="${brainYamlPath}"
 SSH_USER="$(ruby -e 'require "yaml"; config = YAML.load_file("${deployConfigPath}") || {}; puts(config.dig("ssh", "user") || "root")')"
 IFS=',' read -ra HOSTS <<< "$KAMAL_HOSTS"
 for host in "\${HOSTS[@]}"; do
-  scp -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "$BRAIN_FILE" "\${SSH_USER}@\${host}:/opt/brain.yaml"
+  scp -F "\${BRAIN_SSH_CONFIG:?Verify the deployment host first}" "$BRAIN_FILE" "\${SSH_USER}@\${host}:/opt/brain.yaml"
 done
 `;
 }
@@ -38,6 +38,15 @@ raise "Missing brain in brain.yaml" if brain_model.nil? || brain_model.to_s.stri
 raise "Missing domain in brain.yaml" if brain_domain.nil? || brain_domain.to_s.strip.empty?
 
 brain_domain = brain_domain.to_s.strip
+# The models a local runtime serves: brain.yaml's local: models, unprefixed.
+local_models = [config["embeddingModel"], config["model"], config["answerModel"], config["visionModel"]]
+  .map(&:to_s)
+  .select { |model| model.start_with?("local:") }
+  .map { |model| model.delete_prefix("local:") }
+  .uniq
+  .join(",")
+# The brain's own Matrix homeserver runs beside it with the matrix bundle.
+matrix_enabled = Array(config["bundles"]).map(&:to_s).include?("matrix")
 labels = brain_domain.split(".")
 preview_domain = "preview.#{brain_domain}"
 www_domain = if labels.length == 2
@@ -62,16 +71,30 @@ raise "Missing GITHUB_REPOSITORY" if repository.nil? || repository.empty?
 repository_name = repository.split("/", 2).last
 raise "Missing repository name" if repository_name.nil? || repository_name.empty?
 
+# GHCR names are lowercase only; the publish workflow pushes this same name.
+image_repository = "ghcr.io/#{registry_username}/#{repository_name}".downcase
+
 File.open(github_env, "a") do |file|
   file.puts("INSTANCE_NAME=#{instance_name}")
   file.puts("BRAIN_MODEL=#{brain_model}")
   file.puts("BRAIN_DOMAIN=#{brain_domain}")
   file.puts("PREVIEW_DOMAIN=#{preview_domain}")
   file.puts("WWW_DOMAIN=#{www_domain}")
-  file.puts("IMAGE_REPOSITORY=ghcr.io/#{registry_username}/#{repository_name}")
+  file.puts("IMAGE_REPOSITORY=#{image_repository}")
   file.puts("REGISTRY_USERNAME=#{registry_username}")
+  file.puts("LOCAL_MODELS=#{local_models}")
+  file.puts("MATRIX_ENABLED=#{matrix_enabled}")
 end
 `;
+}
+
+/**
+ * The GHCR image for a GitHub `owner/name` repository. GHCR accepts only
+ * lowercase names, and docker/metadata-action lowercases the image it pushes,
+ * so every script that pulls or probes the image must lowercase it too.
+ */
+export function ghcrImageRepository(githubRepository: string): string {
+  return `ghcr.io/${githubRepository.toLowerCase()}`;
 }
 
 export function renderPublishImageWorkflow(): string {
@@ -127,13 +150,92 @@ jobs:
 `;
 }
 
+/**
+ * The operator-confirmed skip of the verified predeploy snapshot, for a
+ * runtime whose own startup work keeps its job queue busy and so never
+ * passes the idle gate. It is a `workflow_dispatch` input, off by default:
+ * a deploy started by a push or another workflow carries no inputs, so its
+ * snapshot always runs. Both Deploy workflows (a standalone brain's, which
+ * `renderDeployWorkflow` renders, and the rover-pilot template's) use these
+ * lines verbatim, the input under `workflow_dispatch.inputs` and the
+ * condition on the "Create verified predeploy backup" step.
+ */
+export const predeployBackupSkipInput = `      skip_predeploy_backup:
+        description: Skip the predeploy backup, operator-confirmed, when the running runtime cannot go idle; its last verified backup stands
+        required: false
+        type: boolean
+        default: false`;
+
+export const predeployBackupSkipCondition =
+  "        if: ${{ !inputs.skip_predeploy_backup }}";
+
+/** Off by default: a deploy Publish Image started carries no inputs. */
+const moveToBackupVolumeInput = `      move_to_backup_volume:
+        description: Move the running brain into a volume for live backups; it is down for the last part of the copy
+        required: false
+        type: boolean
+        default: false`;
+
+function secretsEnv(names: string[]): string {
+  return names
+    .map((name) => `          ${name}: \${{ secrets.${name} }}`)
+    .join("\n");
+}
+
+export const installKamal = `      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.3'
+
+      - name: Install Kamal
+        run: |
+          export BUNDLE_GEMFILE="$RUNNER_TEMP/Gemfile"
+          echo "BUNDLE_GEMFILE=$BUNDLE_GEMFILE" >> "$GITHUB_ENV"
+          cat > "$BUNDLE_GEMFILE" <<'GEMS'
+          source "https://rubygems.org"
+          gem "kamal", "2.12.0"
+          gem "net-ssh", "7.3.10"
+          gem "sshkit", "1.25.1"
+          GEMS
+          bundle install`;
+
+export function renderProvisionWorkflow(
+  options: DeployWorkflowTemplateOptions,
+): string {
+  return `name: Provision new server
+on:
+  workflow_dispatch:
+    inputs:
+      confirmation:
+        description: Type create:<repository-name> to create a new billable server
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency: provision-\${{ github.repository }}
+jobs:
+  provision:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    # Server creation waits at most five minutes for the machine to run.
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile --ignore-scripts
+      - name: Create an untrusted server without deploying
+        env:
+${secretsEnv(options.secretNames)}
+          INSTANCE_NAME: \${{ github.event.repository.name }}
+          CONFIRM_PROVISION: \${{ inputs.confirmation }}
+        run: bunx varlock@1.1.0 run --path .env.schema -- bun deploy/scripts/provision-server.ts
+`;
+}
+
 export function renderDeployWorkflow(
   options: DeployWorkflowTemplateOptions,
 ): string {
   const { secretNames, bootstrapSecrets } = options;
-  const workflowSecretsEnv = secretNames
-    .map((name) => `          ${name}: \${{ secrets.${name} }}`)
-    .join("\n");
+  const workflowSecretsEnv = secretsEnv(secretNames);
   const bootstrapSecretsLiteral = JSON.stringify(bootstrapSecrets);
   return `name: Deploy
 
@@ -143,13 +245,32 @@ on:
     branches: ["main"]
     types: [completed]
   workflow_dispatch:
+    inputs:
+      release_stale_lock:
+        description: Release an operator-confirmed stale Kamal lock before retrying
+        required: false
+        type: boolean
+        default: false
+${moveToBackupVolumeInput}
+${predeployBackupSkipInput}
 
+permissions:
+  contents: read
+  packages: read
 jobs:
   deploy:
     if: |
       github.event_name == 'workflow_dispatch' ||
       github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
+    # A deploy takes about four minutes; the predeploy backup's SSH session
+    # stops at twenty, and a first model pull needs the rest.
+    timeout-minutes: 40
+    # A second push waits for the running deploy instead of failing on its
+    # locks, and never cancels it halfway.
+    concurrency:
+      group: deploy-\${{ github.repository }}
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v5
         with:
@@ -157,6 +278,8 @@ jobs:
 
       - name: Set up Bun
         uses: oven-sh/setup-bun@v2
+
+      - run: bun install --frozen-lockfile --ignore-scripts
 
       - name: Extract config from brain.yaml
         run: ./scripts/extract-brain-config.rb
@@ -267,71 +390,30 @@ ${workflowSecretsEnv}
           });
           NODE
 
-      - name: Configure SSH client
-        run: |
-          mkdir -p ~/.ssh
-          cat > ~/.ssh/config <<'EOF'
-          Host *
-            IdentityFile ~/.ssh/id_ed25519
-            IdentitiesOnly yes
-            BatchMode yes
-            ConnectTimeout 5
-            StrictHostKeyChecking no
-            UserKnownHostsFile /dev/null
-          EOF
-          chmod 600 ~/.ssh/config
-
       - name: Write .kamal/secrets
-        run: |
-          mkdir -p .kamal
-          node <<'NODE'
-          import { readFileSync, writeFileSync } from "node:fs";
-          const deployYaml = readFileSync('config/deploy.yml', 'utf8');
-          const env = JSON.parse(readFileSync('/tmp/varlock-env.json', 'utf8'));
-          const secretNames = new Set([
-            'KAMAL_REGISTRY_PASSWORD',
-            'CERTIFICATE_PEM',
-            'PRIVATE_KEY_PEM',
-          ]);
+        run: bun deploy/scripts/write-kamal-secrets.ts --deploy-config config/deploy.yml
 
-          let inSecrets = false;
-          for (const line of deployYaml.split(/\\r?\\n/)) {
-            if (/^\\s*secret:\\s*$/.test(line)) {
-              inSecrets = true;
-              continue;
-            }
+${installKamal}
 
-            if (inSecrets) {
-              const match = line.match(/^\\s{4}-\\s*([A-Z0-9_]+)\\s*$/);
-              if (match) {
-                secretNames.add(match[1]);
-                continue;
-              }
+      - name: Validate SSH key
+        run: ssh-keygen -y -f ~/.ssh/id_ed25519 >/dev/null
 
-              if (/^\\S/.test(line)) {
-                break;
-              }
-            }
-          }
-
-          const lines = [];
-          for (const name of secretNames) {
-            const value = env[name];
-            if (value === null || value === undefined) {
-              continue;
-            }
-
-            const text = String(value);
-            const escaped = text.replace(/'/g, "\\'");
-            lines.push(name + "='" + escaped + "'");
-          }
-
-          writeFileSync('.kamal/secrets', lines.join('\\n') + '\\n');
-          NODE
-
-      - name: Provision server
+      - name: Verify enrolled server
         id: provision
-        run: bun deploy/scripts/provision-server.ts
+        env:
+          HCLOUD_PROJECT: \${{ vars.HCLOUD_PROJECT }}
+          KAMAL_DEPLOY_FILE: config/deploy.yml
+        run: |
+          SSH_USER="$(ruby -e 'require "yaml"; config = YAML.load_file("config/deploy.yml") || {}; puts(config.dig("ssh", "user") || "root")')" \\
+            bun deploy/scripts/verify-host.ts --refresh-firewall
+
+      # On a new server only, and before anything runs there. Once prepared, it
+      # changes nothing.
+      - name: Prepare the volume for live backups
+        if: vars.BRAIN_VOLUME_DEVICE != ''
+        env:
+          BRAIN_VOLUME_DEVICE: \${{ vars.BRAIN_VOLUME_DEVICE }}
+        run: bun deploy/scripts/prepare-brain-volume.ts
 
       - name: Update Cloudflare DNS
         env:
@@ -343,31 +425,8 @@ ${workflowSecretsEnv}
           fi
           BRAIN_DOMAIN="$PREVIEW_DOMAIN" bun deploy/scripts/update-dns.ts
 
-      - name: Install Kamal
-        run: |
-          gem install --user-install kamal
-          ruby -r rubygems -e 'puts Gem.user_dir + "/bin"' >> "$GITHUB_PATH"
-
-      - name: Validate SSH key
-        run: ssh-keygen -y -f ~/.ssh/id_ed25519 >/dev/null
-
-      - name: Wait for SSH access
-        env:
-          SERVER_IP: \${{ steps.provision.outputs.server_ip }}
-        run: |
-          SSH_USER="$(ruby -e 'require "yaml"; config = YAML.load_file("config/deploy.yml") || {}; puts(config.dig("ssh", "user") || "root")')"
-          for attempt in $(seq 1 18); do
-            if ssh "$SSH_USER@$SERVER_IP" true >/dev/null 2>&1; then
-              exit 0
-            fi
-            echo "SSH not ready yet (attempt $attempt/18); retrying in 5s..."
-            sleep 5
-          done
-          echo "SSH never became ready for $SSH_USER@$SERVER_IP; last attempt output:" >&2
-          ssh "$SSH_USER@$SERVER_IP" true >&2 || true
-          exit 1
-
       - name: Create verified predeploy backup
+${predeployBackupSkipCondition}
         env:
           SERVER_IP: \${{ steps.provision.outputs.server_ip }}
           TARGET_HANDLE: \${{ github.event.repository.name }}
@@ -375,19 +434,42 @@ ${workflowSecretsEnv}
           SERVICE_NAME: brain
         run: bun deploy/scripts/create-predeploy-backup.ts
 
-      - name: Release stale Kamal deploy lock
+      - name: Move the brain to a volume for live backups
+        if: \${{ inputs.move_to_backup_volume }}
+        env:
+          BRAIN_VOLUME_SIZE_GB: \${{ vars.BRAIN_VOLUME_SIZE_GB || '10' }}
+        run: bun deploy/scripts/move-brain-volume.ts
+
+      - name: Pull local models
+        env:
+          SERVER_IP: \${{ steps.provision.outputs.server_ip }}
+        run: |
+          SSH_USER="$(ruby -e 'require "yaml"; config = YAML.load_file("config/deploy.yml") || {}; puts(config.dig("ssh", "user") || "root")')" \\
+            bun deploy/scripts/pull-local-models.ts
+
+      - name: Release operator-confirmed stale deploy lock
+        if: \${{ inputs.release_stale_lock }}
         env:
           SERVER_IP: \${{ steps.provision.outputs.server_ip }}
           VERSION: \${{ github.event.workflow_run.head_sha || github.sha }}
           PREVIEW_DOMAIN: \${{ env.PREVIEW_DOMAIN }}
-        run: kamal lock release || true
+        run: bundle exec kamal lock release
 
       - name: Deploy
         env:
           SERVER_IP: \${{ steps.provision.outputs.server_ip }}
           VERSION: \${{ github.event.workflow_run.head_sha || github.sha }}
           PREVIEW_DOMAIN: \${{ env.PREVIEW_DOMAIN }}
-        run: kamal setup --skip-push
+        run: bundle exec kamal setup --skip-push
+
+      - name: Restart the homeserver on a new configuration
+        if: env.MATRIX_ENABLED == 'true'
+        env:
+          SERVER_IP: \${{ steps.provision.outputs.server_ip }}
+          SERVICE_NAME: brain
+        run: |
+          SSH_USER="$(ruby -e 'require "yaml"; config = YAML.load_file("config/deploy.yml") || {}; puts(config.dig("ssh", "user") || "root")')" \\
+            bun deploy/scripts/reload-homeserver.ts
 
       - name: Install container health watchdog
         env:
@@ -396,23 +478,35 @@ ${workflowSecretsEnv}
           SSH_USER="$(ruby -e 'require "yaml"; config = YAML.load_file("config/deploy.yml") || {}; puts(config.dig("ssh", "user") || "root")')" \\
             bun deploy/scripts/install-health-watchdog.ts
 
-      - name: Verify origin TLS
-        env:
-          SERVER_IP: \${{ steps.provision.outputs.server_ip }}
+      - name: Verify origin TLS through Cloudflare
+        # The origin firewall permits web traffic only from Cloudflare. Check
+        # the public route with TLS verification on, including optional aliases.
         run: |
-          curl -I -k --max-time 20 --resolve "$BRAIN_DOMAIN:443:$SERVER_IP" "https://$BRAIN_DOMAIN"
+          check() {
+            code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 "$1")
+            case "$code" in
+              2??|3??|4??) return 0 ;;
+              *) echo "Origin check failed for $1 (HTTP $code)" >&2; exit 1 ;;
+            esac
+          }
+          curl -fsS -o /dev/null --max-time 20 "https://$BRAIN_DOMAIN/health/live"
           if [ -n "\${WWW_DOMAIN:-}" ]; then
-            curl -I -k --max-time 20 --resolve "$WWW_DOMAIN:443:$SERVER_IP" "https://$WWW_DOMAIN"
+            check "https://$WWW_DOMAIN/"
           fi
-          curl -I -k --max-time 20 --resolve "$PREVIEW_DOMAIN:443:$SERVER_IP" "https://$PREVIEW_DOMAIN"
+          check "https://$PREVIEW_DOMAIN/"
+
+      # Last: a wrong bucket setting must not hide the checks above.
+      - name: Install nightly backups off the server
+        if: vars.BRAIN_NIGHTLY_BACKUP == 'true'
+        run: bun deploy/scripts/install-nightly-backup.ts
 
       - name: Dump remote proxy diagnostics
-        if: failure()
+        if: failure() && steps.provision.outcome == 'success'
         env:
           SERVER_IP: \${{ steps.provision.outputs.server_ip }}
         run: |
           SSH_USER="$(ruby -e 'require "yaml"; config = YAML.load_file("config/deploy.yml") || {}; puts(config.dig("ssh", "user") || "root")')"
-          ssh "$SSH_USER@$SERVER_IP" '
+          ssh -F "$BRAIN_SSH_CONFIG" "$SSH_USER@$SERVER_IP" '
             docker ps --format "table {{.Names}}\t{{.Image}}\t{{.Status}}"
             echo "--- kamal-proxy logs ---"
             docker logs kamal-proxy --tail 200 || true

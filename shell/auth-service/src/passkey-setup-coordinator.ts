@@ -1,25 +1,21 @@
+import type { AuthMutationContext } from "@brains/contracts";
+import type { UserPasskeyRegistration } from "@brains/contracts";
 import type { ChannelDescriptor } from "@brains/plugins";
-import type { AuthSetupDeliveryInput } from "./admin-contracts";
+import type { AuthSetupDeliveryInput } from "@brains/contracts";
 import type { AuthAuditStore } from "./audit-store";
 import type { AuthIdentityRecord, AuthIdentityStore } from "./identity-store";
-import { auditActor, type AuthMutationContext } from "./mutation-context";
+import { auditActor } from "./mutation-context";
 import type {
   PasskeySetupRequired,
   ResolvedSetupToken,
   SetupFlow,
 } from "./setup-flow";
-import { setupTokenId } from "./setup-state-store";
-import type { TargetedSetupService } from "./targeted-setup-service";
+import { setupTokenId, type HandedOutSetupLink } from "./setup-state-store";
+import type {
+  SetupIdentity,
+  TargetedSetupService,
+} from "./targeted-setup-service";
 import type { AuthUserStore } from "./user-store";
-
-export interface UserPasskeyRegistration {
-  setupUrl: string;
-  expiresAt: number;
-  delivery: {
-    type: string;
-    label: string;
-  };
-}
 
 export interface PasskeySetupCoordinatorOptions {
   issuer: string;
@@ -109,12 +105,16 @@ export class PasskeySetupCoordinator {
 
   async completeTargetedRegistration(
     setup: ResolvedSetupToken & { targetUserId: string },
+    signsInWith?: SetupIdentity,
   ): Promise<void> {
     const before = await this.users.getUser(setup.targetUserId);
-    const completed = await this.targetedSetup.complete({
-      userId: setup.targetUserId,
-      setupTokenId: setupTokenId(setup.token),
-    });
+    const completed = await this.targetedSetup.complete(
+      {
+        userId: setup.targetUserId,
+        setupTokenId: setupTokenId(setup.token),
+      },
+      signsInWith,
+    );
     if (before?.status === "invited" && completed.user.status === "active") {
       await this.audit.append({
         actorUserId: completed.user.id,
@@ -143,10 +143,14 @@ export class PasskeySetupCoordinator {
     });
   }
 
-  getPasskeySetupRequiredForDelivery(
+  replaceSetupLink(
     issuer: string = this.issuer,
   ): Promise<PasskeySetupRequired | undefined> {
-    return this.setupFlow.getPasskeySetupRequired(issuer);
+    return this.setupFlow.replaceSetupLink(issuer);
+  }
+
+  handedOutSetupLink(): Promise<HandedOutSetupLink | undefined> {
+    return this.setupFlow.handedOutSetupLink();
   }
 
   hasSetupEmailDelivery(

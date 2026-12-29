@@ -4,6 +4,7 @@ type RuntimeHealthCheckSchema = z.ZodObject<{
   name: z.ZodString;
   status: z.ZodEnum<{
     healthy: "healthy";
+    warning: "warning";
     degraded: "degraded";
     unhealthy: "unhealthy";
   }>;
@@ -11,9 +12,14 @@ type RuntimeHealthCheckSchema = z.ZodObject<{
   details: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
 }>;
 
+/**
+ * `warning`: an operator should act, but the brain works. It is listed and
+ * logged, and leaves the brain operational, so nothing that decides on
+ * `/health/operate` (a deploy above all) stops on it.
+ */
 export const RuntimeHealthCheckSchema: RuntimeHealthCheckSchema = z.object({
   name: z.string().min(1),
-  status: z.enum(["healthy", "degraded", "unhealthy"]),
+  status: z.enum(["healthy", "warning", "degraded", "unhealthy"]),
   message: z.string().optional(),
   details: z.record(z.string(), z.unknown()).optional(),
 });
@@ -55,6 +61,7 @@ type RuntimeQueueSignalsSchema = z.ZodObject<{
   >;
   oldestPendingAgeMs: z.ZodNullable<z.ZodNumber>;
   duePending: z.ZodNumber;
+  unclaimablePending: z.ZodNumber;
   oldestDuePendingAgeMs: z.ZodNullable<z.ZodNumber>;
   latestClaimAgeMs: z.ZodNullable<z.ZodNumber>;
   oldestProcessingAgeMs: z.ZodNullable<z.ZodNumber>;
@@ -78,6 +85,7 @@ export const RuntimeQueueSignalsSchema: RuntimeQueueSignalsSchema = z.object({
   ),
   oldestPendingAgeMs: z.number().nonnegative().nullable(),
   duePending: z.number().int().nonnegative(),
+  unclaimablePending: z.number().int().nonnegative(),
   oldestDuePendingAgeMs: z.number().nonnegative().nullable(),
   latestClaimAgeMs: z.number().nonnegative().nullable(),
   oldestProcessingAgeMs: z.number().nonnegative().nullable(),

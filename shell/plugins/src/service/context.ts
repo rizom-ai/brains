@@ -1,9 +1,6 @@
+import { findRouteByRole } from "../types/web-routes";
 import type { BasePluginContext } from "../base/context";
 import { createBasePluginContext } from "../base/context";
-import type {
-  BasePluginContext as PublicBasePluginContext,
-  ServicePluginContext as PublicServicePluginContext,
-} from "../public/types";
 import type { IShell, PluginRegistrationContext } from "../interfaces";
 import type { IWebRoutesNamespace } from "../interface/context";
 import { createAINamespace } from "../entity/context";
@@ -26,9 +23,9 @@ import type {
 } from "@brains/entity-service";
 import {
   scopeTemplateName,
+  type Caller,
   type ContentGenerationBatchResult,
   type ContentGenerationTargetInput,
-  type GenerationCaller,
   type ResolutionOptions,
 } from "@brains/content-service";
 import {
@@ -36,8 +33,10 @@ import {
   type RuntimeInterfacePrincipalState,
 } from "@brains/contracts";
 import { createEnqueueJobFn } from "@brains/job-queue";
+import { serviceCaller, toolCaller } from "./job-authority";
 import type { ToolContext } from "@brains/mcp-service";
 import { TemplateCapabilities } from "@brains/templates";
+import type { z } from "@brains/utils/zod";
 import type { ConfiguredPrincipalSeeds, Template } from "@brains/templates";
 
 /**
@@ -53,6 +52,15 @@ export interface IServiceTemplatesNamespace {
 
   /** Parsed by the template's own formatter; callers narrow what they read. */
   parse: (templateName: string, content: string) => unknown;
+
+  /** A stored copy as the template's formatter writes it now; none without one. */
+  layOut: (templateName: string, content: string) => string | undefined;
+
+  /**
+   * The schema of the content a template stores as text; none for a template
+   * without a formatter, or that nobody registered.
+   */
+  textSchema: (templateName: string) => z.ZodType | undefined;
 
   /**
    * Resolve content from a template. Returns `unknown`: resolution validates
@@ -106,16 +114,17 @@ export type ServiceEntityService = EntityServiceClient;
  * members are already checked by BasePluginContext's own extends), so a
  * published service capability the runtime lacks fails to compile here.
  */
-export interface ServicePluginContext
-  extends
-    BasePluginContext,
-    Omit<PublicServicePluginContext, keyof PublicBasePluginContext> {
+export interface ServicePluginContext extends BasePluginContext {
   /** Auth-runtime projection hooks available only to service plugins. */
   readonly permissions: BasePluginContext["permissions"] &
     IServiceRuntimePermissionsNamespace;
 
   /** Full entity service with write operations */
   readonly entityService: ServiceEntityService;
+  /** Studio's cross-store check, without disclosing private conversations. */
+  reviewArtifact(
+    request: Parameters<ServiceEntityService["reviewArtifact"]>[0],
+  ): ReturnType<ServiceEntityService["reviewArtifact"]>;
 
   /**
    * Durable bulk-mutation coordination, for plugins that own a projection and
@@ -183,12 +192,25 @@ export function createServicePluginContext(
 
     entityService,
 
+    reviewArtifact: (
+      request,
+    ): ReturnType<ServiceEntityService["reviewArtifact"]> => {
+      if (pluginId !== "studio")
+        throw new Error("Only Studio reviews cleanup candidates");
+      return entityService.reviewArtifact(request, async (id) => {
+        const chats = shell.getConversationService();
+        if (!chats.mentionsArtifact)
+          throw new Error("Saved conversations unavailable");
+        return chats.mentionsArtifact(id);
+      });
+    },
     bulkMutations: entityService,
 
     entities: createEntitiesNamespace(shell),
 
     webRoutes: {
       getRoutes: () => shell.getPluginWebRoutes(),
+      findByRole: (role) => findRouteByRole(shell.getPluginWebRoutes(), role),
     },
 
     content: {
@@ -202,18 +224,9 @@ export function createServicePluginContext(
         signal?.throwIfAborted();
         // The tool context is the trusted caller; without one, this plugin's
         // own configured service authority applies.
-        const caller: GenerationCaller = toolContext
-          ? {
-              actor: toolContext.actor,
-              permissionLevel: toolContext.userPermissionLevel ?? "public",
-            }
-          : {
-              actor: { kind: "service", serviceId: pluginId },
-              permissionLevel: permissionService.determineUserLevel(
-                "service",
-                pluginId,
-              ),
-            };
+        const caller: Caller = toolContext
+          ? toolCaller(toolContext)
+          : serviceCaller(pluginId, permissionService);
         const enqueueJob = createEnqueueJobFn(
           shell.getJobQueueService(),
           pluginId,
@@ -263,6 +276,14 @@ export function createServicePluginContext(
       },
       parse: (templateName: string, content: string): unknown =>
         contentService.parseContent(templateName, content, pluginId),
+      layOut: (templateName: string, content: string): string | undefined =>
+        contentService.layOutContent(templateName, content, pluginId),
+      textSchema: (templateName: string): z.ZodType | undefined => {
+        const template = shell.getTemplate(
+          scopeTemplateName(templateName, pluginId),
+        );
+        return template?.formatter ? template.schema : undefined;
+      },
       resolve: async (
         templateName: string,
         options?: ResolutionOptions,

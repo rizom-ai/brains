@@ -1,18 +1,29 @@
 import { sha256Base64Url } from "@brains/utils/hash";
+import { capitalize } from "@brains/utils/string-utils";
 import type {
   PublicKeyCredentialCreationOptionsJSON,
   RegistrationResponseJSON,
 } from "@simplewebauthn/server";
 import type {
+  AuthAccountAppPassword,
+  AuthAccountAppPasswordSecret,
   AuthAccountConnectedChannel,
-  AuthAccountPasskey,
+  AuthAccountLinkedBrain,
   AuthAccountSnapshot,
   AuthAccountSessionSummary,
-} from "./account-contracts";
+  AuthAppPasswordAccess,
+} from "@brains/contracts";
+import type {
+  AppPasswordPersistence,
+  AppPasswordRecord,
+} from "./app-password-store";
+import type { AuthorizationCodePersistence } from "./auth-code-store";
 import type { AuthAuditStore } from "./audit-store";
-import type { AuthCredentialStore, StoredPasskey } from "./credential-store";
+import type { AuthCredentialStore } from "./credential-store";
 import type { AuthIdentityRecord, AuthIdentityStore } from "./identity-store";
 import type { PasskeyService, WebAuthnRequestContext } from "./passkey-service";
+import { appPasswordUsername } from "./app-password-store";
+import { passkeySummary } from "./passkey-summary";
 import type { RuntimeRefreshTokenStore } from "./refresh-token-store";
 import type {
   AuthSessionRecord,
@@ -20,6 +31,9 @@ import type {
 } from "./session-store";
 import type { AuthUser } from "./runtime-schema";
 import type { AuthUserStore } from "./user-store";
+import { nowSeconds } from "@brains/utils/date";
+import type { SignInApprovalStore } from "./sign-in-approval-store";
+import type { LinkedBrainRemoval, LinkedBrains } from "./linked-brains";
 
 export interface AuthAccountContext {
   userId: string;
@@ -32,8 +46,14 @@ export interface AuthAccountServiceOptions {
   credentials: AuthCredentialStore;
   sessions: RuntimeAuthSessionStore;
   refreshTokens: RuntimeRefreshTokenStore;
+  authCodes: Pick<AuthorizationCodePersistence, "revokeCodesForSubject">;
+  /** Ends what they started with another brain and have not finished. */
+  endPendingBrainSignIns(userId: string): void;
+  appPasswords: AppPasswordPersistence;
   passkeys: PasskeyService;
   audit: AuthAuditStore;
+  signInApprovals: Pick<SignInApprovalStore, "list" | "forget">;
+  linkedBrains: Pick<LinkedBrains, "remove">;
   isChannelTypeRegistered?: (channelType: string) => boolean;
 }
 
@@ -43,8 +63,19 @@ export class AuthAccountService {
   private readonly credentials: AuthCredentialStore;
   private readonly sessions: RuntimeAuthSessionStore;
   private readonly refreshTokens: RuntimeRefreshTokenStore;
+  private readonly authCodes: Pick<
+    AuthorizationCodePersistence,
+    "revokeCodesForSubject"
+  >;
+  private readonly endPendingBrainSignIns: (userId: string) => void;
+  private readonly appPasswords: AppPasswordPersistence;
   private readonly passkeys: PasskeyService;
   private readonly audit: AuthAuditStore;
+  private readonly signInApprovals: Pick<
+    SignInApprovalStore,
+    "list" | "forget"
+  >;
+  private readonly linkedBrains: Pick<LinkedBrains, "remove">;
   private readonly isChannelTypeRegistered:
     ((channelType: string) => boolean) | undefined;
 
@@ -54,29 +85,48 @@ export class AuthAccountService {
     this.credentials = options.credentials;
     this.sessions = options.sessions;
     this.refreshTokens = options.refreshTokens;
+    this.authCodes = options.authCodes;
+    this.endPendingBrainSignIns = options.endPendingBrainSignIns;
+    this.appPasswords = options.appPasswords;
     this.passkeys = options.passkeys;
     this.audit = options.audit;
+    this.signInApprovals = options.signInApprovals;
+    this.linkedBrains = options.linkedBrains;
     this.isChannelTypeRegistered = options.isChannelTypeRegistered;
   }
 
   async getSnapshot(context: AuthAccountContext): Promise<AuthAccountSnapshot> {
     const user = await this.requireActiveUser(context.userId);
-    const [identities, passkeys, sessions, profileEntityId] = await Promise.all(
-      [
-        this.identities.listIdentities(user.id),
-        this.credentials.listPasskeys(user.id),
-        this.sessions.listActiveSessionsForSubject(user.id),
-        this.anchorProfileEntityId(user.personId),
-      ],
-    );
+    const [
+      identities,
+      passkeys,
+      sessions,
+      profileEntityId,
+      appPasswords,
+      signInApprovals,
+    ] = await Promise.all([
+      this.identities.listIdentities(user.id),
+      this.credentials.listPasskeys(user.id),
+      this.sessions.listAccountSessionsForSubject(user.id),
+      this.anchorProfileEntityId(user.personId),
+      this.appPasswords.list(user.id),
+      this.signInApprovals.list(user.id),
+    ]);
     return {
       displayName: user.displayName,
       role: user.role,
       ...(profileEntityId ? { profileEntityId } : {}),
       passkeys: passkeys.map(passkeySummary),
+      appPasswords: appPasswords.map(appPasswordSummary),
       connectedChannels: identities.flatMap((identity) =>
         connectedChannelSummary(identity, this.isChannelTypeRegistered),
       ),
+      linkedBrains: identities.flatMap(linkedBrainSummary),
+      signInApprovals: signInApprovals.map((approval) => ({
+        clientId: approval.clientId,
+        host: hostOf(approval.clientId),
+        approvedAt: approval.approvedAt,
+      })),
       pluginSettings: [],
       sessions: sessions.map((session) =>
         sessionSummary(session, context.sessionId),
@@ -119,12 +169,32 @@ export class AuthAccountService {
     return this.getSnapshot(context);
   }
 
+  async renamePasskey(
+    context: AuthAccountContext,
+    credentialId: string,
+    name: string,
+  ): Promise<AuthAccountSnapshot> {
+    await this.requireActiveUser(context.userId);
+    await this.credentials.renameOwnedPasskey(
+      credentialId,
+      context.userId,
+      name,
+    );
+    await this.audit.append({
+      actorUserId: context.userId,
+      action: "auth.account.passkey_renamed",
+      targetType: "passkey",
+      targetId: credentialId,
+    });
+    return this.getSnapshot(context);
+  }
+
   async revokePasskey(
     context: AuthAccountContext,
     credentialId: string,
   ): Promise<AuthAccountSnapshot> {
     await this.requireActiveUser(context.userId);
-    await this.credentials.revokeOwnedPasskeyIfAnotherRemains(
+    await this.credentials.revokeOwnedPasskeyIfWayInRemains(
       credentialId,
       context.userId,
     );
@@ -142,12 +212,105 @@ export class AuthAccountService {
     return this.getSnapshot(context);
   }
 
+  /**
+   * A username and password for a client that cannot sign in with a passkey.
+   * The password is returned here and nowhere else. A public-level account
+   * has nothing such a client may reach, so it cannot create one.
+   */
+  async createAppPassword(
+    context: AuthAccountContext,
+    input: { label: string; access: AuthAppPasswordAccess },
+  ): Promise<{
+    account: AuthAccountSnapshot;
+    appPassword: AuthAccountAppPasswordSecret;
+  }> {
+    const user = await this.requireActiveUser(context.userId);
+    if (user.role === "public") {
+      throw new Error("This account cannot create app passwords");
+    }
+    const issued = await this.appPasswords.create({
+      userId: user.id,
+      label: input.label,
+      access: input.access,
+      sessionId: context.sessionId,
+    });
+    await this.audit.append({
+      actorUserId: user.id,
+      action: "auth.account.app_password_created",
+      targetType: "app_password",
+      targetId: issued.record.id,
+      metadata: { access: issued.record.access },
+    });
+    return {
+      account: await this.getSnapshot(context),
+      appPassword: { username: issued.username, password: issued.password },
+    };
+  }
+
+  async revokeAppPassword(
+    context: AuthAccountContext,
+    appPasswordId: string,
+  ): Promise<AuthAccountSnapshot> {
+    await this.requireActiveUser(context.userId);
+    if (!(await this.appPasswords.revoke(context.userId, appPasswordId))) {
+      throw new Error("App password not found");
+    }
+    await this.audit.append({
+      actorUserId: context.userId,
+      action: "auth.account.app_password_revoked",
+      targetType: "app_password",
+      targetId: appPasswordId,
+    });
+    return this.getSnapshot(context);
+  }
+
+  async forgetSignInApproval(
+    context: AuthAccountContext,
+    clientId: string,
+  ): Promise<AuthAccountSnapshot> {
+    await this.requireActiveUser(context.userId);
+    if (!(await this.signInApprovals.forget(context.userId, clientId))) {
+      throw new Error("Sign-in approval not found");
+    }
+    await this.audit.append({
+      actorUserId: context.userId,
+      action: "auth.account.sign_in_approval_forgotten",
+      targetType: "oauth_client",
+      targetId: clientId,
+    });
+    return this.getSnapshot(context);
+  }
+
+  /**
+   * Removes a brain the person signs in through. It ends all their access,
+   * this session included: the brain may be what started it.
+   */
+  async removeLinkedBrain(
+    context: AuthAccountContext,
+    linkedBrainId: string,
+  ): Promise<LinkedBrainRemoval> {
+    await this.requireActiveUser(context.userId);
+    const removal = await this.linkedBrains.remove({
+      userId: context.userId,
+      linkId: linkedBrainId,
+    });
+    if (!removal) throw new Error("Linked brain not found");
+    await this.audit.append({
+      actorUserId: context.userId,
+      action: "auth.account.linked_brain_removed",
+      targetType: "identity",
+      targetId: linkedBrainId,
+      metadata: { ...removal },
+    });
+    return removal;
+  }
+
   async revokeSession(
     context: AuthAccountContext,
     sessionId: string,
   ): Promise<AuthAccountSnapshot> {
     await this.requireActiveUser(context.userId);
-    const sessions = await this.sessions.listActiveSessionsForSubject(
+    const sessions = await this.sessions.listAccountSessionsForSubject(
       context.userId,
     );
     const session = sessions.find(
@@ -158,7 +321,7 @@ export class AuthAccountService {
       throw new Error("Use revoke all sessions to sign out this session");
     }
     if (
-      !(await this.sessions.revokeActiveSessionForSubject(
+      !(await this.sessions.revokeAccountSessionForSubject(
         context.userId,
         session.id,
       ))
@@ -195,10 +358,15 @@ export class AuthAccountService {
     context: AuthAccountContext,
   ): Promise<{ sessions: number; refreshTokens: number }> {
     await this.requireActiveUser(context.userId);
-    const [sessions, refreshTokens] = await Promise.all([
-      this.sessions.revokeActiveSessionsForSubject(context.userId),
-      this.refreshTokens.revokeTokensForSubject(context.userId),
-    ]);
+    this.endPendingBrainSignIns(context.userId);
+    const sessions = await this.sessions.revokeActiveSessionsForSubject(
+      context.userId,
+    );
+    // Codes before tokens: a code still there could give a token after.
+    await this.authCodes.revokeCodesForSubject(context.userId);
+    const refreshTokens = await this.refreshTokens.revokeTokensForSubject(
+      context.userId,
+    );
     await this.audit.append({
       actorUserId: context.userId,
       action: "auth.account.all_sessions_revoked",
@@ -270,21 +438,50 @@ export class AuthAccountService {
   }
 }
 
+function appPasswordSummary(record: AppPasswordRecord): AuthAccountAppPassword {
+  return {
+    id: record.id,
+    username: appPasswordUsername(record.id),
+    label: record.label,
+    access: record.access,
+    createdAt: record.createdAt,
+    expiresAt: record.expiresAt,
+    ...(record.lastUsedAt !== undefined
+      ? { lastUsedAt: record.lastUsedAt }
+      : {}),
+  };
+}
+
 export function accountSessionId(internalSessionId: string): string {
   return sha256Base64Url(internalSessionId);
 }
 
-function passkeySummary(passkey: StoredPasskey): AuthAccountPasskey {
-  return {
-    id: passkey.id,
-    ...(passkey.transports ? { transports: passkey.transports } : {}),
-    ...(passkey.credentialDeviceType
-      ? { credentialDeviceType: passkey.credentialDeviceType }
-      : {}),
-    credentialBackedUp: passkey.credentialBackedUp,
-    createdAt: passkey.createdAt,
-    updatedAt: passkey.updatedAt,
-  };
+/** A verified brain the person linked, as their Account page lists it. */
+function linkedBrainSummary(
+  identity: AuthIdentityRecord,
+): AuthAccountLinkedBrain[] {
+  if (
+    identity.type !== "oauth" ||
+    !identity.issuer ||
+    identity.revokedAt !== null ||
+    identity.verifiedAt === null
+  ) {
+    return [];
+  }
+  const host = hostOf(identity.issuer);
+  return [
+    {
+      id: identity.id,
+      issuer: identity.issuer,
+      host,
+      label: identity.label?.trim() ? identity.label.trim() : host,
+      linkedAt: identity.verifiedAt,
+    },
+  ];
+}
+
+function hostOf(url: string): string {
+  return URL.canParse(url) ? new URL(url).host : url;
 }
 
 function connectedChannelSummary(
@@ -292,6 +489,8 @@ function connectedChannelSummary(
   isChannelTypeRegistered?: (channelType: string) => boolean,
 ): AuthAccountConnectedChannel[] {
   if (
+    // A linked brain is listed with the linked brains.
+    identity.type === "oauth" ||
     identity.revokedAt !== null ||
     identity.verifiedAt === null ||
     (isChannelTypeRegistered
@@ -312,11 +511,7 @@ function connectedChannelSummary(
 function connectedChannelLabel(identity: AuthIdentityRecord): string {
   const value = identity.label ?? identity.deliverySubject;
   if (value?.trim()) return value.trim();
-  return `${titleCase(identity.type)} account`;
-}
-
-function titleCase(value: string): string {
-  return value.length > 0 ? `${value[0]?.toUpperCase()}${value.slice(1)}` : "";
+  return `${capitalize(identity.type)} account`;
 }
 
 function sessionSummary(
@@ -328,5 +523,7 @@ function sessionSummary(
     current: session.id === currentSessionId,
     createdAt: session.createdAt,
     expiresAt: session.expiresAt,
+    ...(session.expiresAt <= nowSeconds() ? { notificationsOnly: true } : {}),
+    ...(session.device ? { device: session.device } : {}),
   };
 }

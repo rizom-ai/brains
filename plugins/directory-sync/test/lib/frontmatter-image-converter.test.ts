@@ -50,6 +50,22 @@ Post content here.`;
       expect(mockFetcher).toHaveBeenCalledWith("https://example.com/image.png");
     });
 
+    test.each([
+      ["text between two rules", "---\nSome intro\n---\n\n# Title\n\nRest."],
+      ["fields between two rules", "---\nstatus: draft\n---\nRest."],
+      ["a lone opening rule", "---\nSome intro\n\n# Title: one\n\nRest."],
+      ["only a rule", "---"],
+    ])("keeps a body that opens with a rule whole: %s", async (_, body) => {
+      const result = await converter.convert(
+        `---\ntitle: Test Post\ncoverImageUrl: https://example.com/image.png\n---\n${body}\n`,
+      );
+
+      expect(result.converted).toBe(true);
+      expect(result.content).toBe(
+        `---\ntitle: Test Post\ncoverImageId: generated-image-id\n---\n${body}\n`,
+      );
+    });
+
     test("should skip if coverImageId already exists", async () => {
       const content = `---
 title: Test Post
@@ -178,6 +194,8 @@ Post content here.`;
       await converter.convert(content);
 
       expect(mockEntityService.createEntity).toHaveBeenCalledWith({
+        stagedAsset: expect.anything(),
+        options: { deduplicateId: true },
         entity: expect.objectContaining({
           id: "my-awesome-post-cover",
           entityType: "image",
@@ -197,6 +215,8 @@ Post content here.`;
       await converter.convert(content);
 
       expect(mockEntityService.createEntity).toHaveBeenCalledWith({
+        stagedAsset: expect.anything(),
+        options: { deduplicateId: true },
         entity: expect.objectContaining({
           metadata: expect.objectContaining({
             title: "Cover image for My Awesome Post",
@@ -220,6 +240,8 @@ Post content here.`;
       await converter.convert(content);
 
       expect(mockEntityService.createEntity).toHaveBeenCalledWith({
+        stagedAsset: expect.anything(),
+        options: { deduplicateId: true },
         entity: expect.objectContaining({
           metadata: expect.objectContaining({
             title: "Cover image for My Awesome Post",

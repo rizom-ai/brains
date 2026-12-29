@@ -1,12 +1,14 @@
 import type { SimpleGit } from "simple-git";
 import type { Logger } from "@brains/utils/logger";
 import type { GitSyncStatus } from "../../types";
+import { awaitsRepository } from "./git-first-contact";
 
 export async function getGitStatus(
   git: SimpleGit,
   logger: Logger,
   branch: string,
   remoteUrl: string,
+  dataDir: string,
 ): Promise<GitSyncStatus> {
   try {
     const status = await git.status();
@@ -17,9 +19,11 @@ export async function getGitStatus(
     } catch {
       // No commits yet
     }
+    // Without a remote nothing is ahead or behind, whatever branch of a
+    // former one the checkout still tracks.
     const divergence = remoteUrl
       ? await getExplicitRemoteDivergence(git, branch)
-      : undefined;
+      : { ahead: 0, behind: 0 };
     return {
       isRepo: true,
       hasChanges: !status.isClean(),
@@ -28,6 +32,7 @@ export async function getGitStatus(
       branch: status.current ?? branch,
       lastCommit,
       remote: remoteUrl || undefined,
+      connected: !remoteUrl || !(await awaitsRepository(dataDir)),
       files: status.files.map((f) => ({
         path: f.path,
         status: f.working_dir + f.index,
@@ -41,6 +46,7 @@ export async function getGitStatus(
       ahead: 0,
       behind: 0,
       branch,
+      connected: false,
       files: [],
     };
   }

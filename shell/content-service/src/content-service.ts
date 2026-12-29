@@ -16,14 +16,13 @@ import {
 } from "./generation-submission";
 import { planContentGeneration } from "./generation-planner";
 import { createGenerationReadContext } from "./generation-read-context";
-import type {
-  GenerationAccess,
-  GenerationAuthorizer,
-} from "./generation-authorization";
+import type { CallerAccess } from "./caller-authority";
+import type { GenerationAuthorizer } from "./generation-authorization";
 import { authorizeGenerationWrite } from "./generation-write-authorization";
 import { scopeTemplateName } from "./template-scope";
 import type { BaseEntity, IEntityService } from "@brains/entity-service";
 import type { IAIService } from "@brains/ai-service";
+import { getErrorMessage } from "@brains/utils/error";
 import { isPlainRecord } from "@brains/utils/predicates";
 import type { Logger } from "@brains/utils/logger";
 import type { ContentService as IContentService } from "./types";
@@ -87,7 +86,7 @@ export class ContentService implements IContentService {
   authorizeGenerationWrite(
     data: ContentGenerationJobData,
     persisted?: Readonly<BaseEntity>,
-  ): Promise<GenerationAccess> {
+  ): Promise<CallerAccess> {
     return authorizeGenerationWrite(
       {
         ...this.dependencies,
@@ -210,9 +209,11 @@ export class ContentService implements IContentService {
             }
           }
         } catch (error) {
-          this.dependencies.logger.debug(
-            `DataSource operation failed for ${scopedTemplateName}`,
-            { error },
+          // The section falls back to saved or static content, or renders
+          // empty: the operator sees why.
+          this.dependencies.logger.warn(
+            `Data source failed for ${scopedTemplateName}`,
+            { error: getErrorMessage(error) },
           );
         }
       }
@@ -229,9 +230,15 @@ export class ContentService implements IContentService {
         );
       } else {
         try {
-          const entity = await scopedEntityService.getEntity({
+          // Raw: the template parses the stored markdown itself, and the site
+          // maps image references to the images it builds. The resolving
+          // lookup would inline every image as a data URL. As stored: a
+          // declared type's ordinary read is its body alone, and the
+          // formatter reads the document, frontmatter and all.
+          const entity = await scopedEntityService.getEntityRaw({
             entityType: options.savedContent.entityType,
             id: options.savedContent.entityId,
+            source: true,
           });
           if (entity?.content) {
             this.dependencies.logger.debug(
@@ -288,9 +295,11 @@ export class ContentService implements IContentService {
     scopedEntityService: IEntityService,
   ): Promise<unknown> {
     try {
-      const entity = await scopedEntityService.getEntity({
+      // Raw and as stored, for the same reasons as saved content.
+      const entity = await scopedEntityService.getEntityRaw({
         entityType: savedContent.entityType,
         id: savedContent.entityId,
+        source: true,
       });
       if (!entity?.content) {
         return base;
@@ -386,6 +395,24 @@ export class ContentService implements IContentService {
     const result = await dataSource.generate(request, template.schema, signal);
     signal?.throwIfAborted();
     return result;
+  }
+
+  /**
+   * A template's stored copy as its formatter lays it out now; none for a
+   * template whose formatter does not lay out. Throws when the formatter
+   * refuses the copy.
+   */
+  layOutContent(
+    templateName: string,
+    content: string,
+    pluginId?: string,
+  ): string | undefined {
+    const template = this.getTemplate(
+      scopeTemplateName(templateName, pluginId),
+    );
+    // Only a formatter that lays out decides what it writes: one that does
+    // not (an older site bundle's) could drop what it does not read.
+    return template?.formatter?.layOut?.(content);
   }
 
   /**

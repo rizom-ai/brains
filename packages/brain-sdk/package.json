@@ -1,0 +1,41 @@
+{
+  "name": "@brains/sdk",
+  "license": "AGPL-3.0-only",
+  "version": "0.2.0-alpha.1281",
+  "description": "Layer 1 authoring surface: the plugin, entity and interface contract that @rizom/brain re-exports and in-repo packages import directly",
+  "dependencies": {
+    "@brains/contracts": "workspace:*",
+    "@brains/entity-service": "workspace:*",
+    "@brains/plugins": "workspace:*",
+    "@brains/scheduler": "workspace:*",
+    "@brains/templates": "workspace:*",
+    "@brains/utils": "workspace:*"
+  },
+  "devDependencies": {
+    "@brains/typescript-config": "workspace:*",
+    "@rizom/site": "workspace:*",
+    "bun-types": "^1.5.0",
+    "typescript": "^7.1.2"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./internal/brain-config": "./src/brain-config.ts",
+    "./internal/configured-plugin": "./src/configured-plugin.ts",
+    "./internal/entity-runtime": "./src/internal/entity-runtime.ts",
+    "./internal/interface-runtime": "./src/internal/interface-runtime.ts",
+    "./internal/kept-here-consent": "./src/internal/kept-here-consent.ts",
+    "./internal/message-display": "./src/internal/message-display.ts",
+    "./internal/presentation": "./src/internal/presentation.ts",
+    "./internal/service-runtime": "./src/internal/service-runtime.ts",
+    "./internal/site-runtime": "./src/internal/site-runtime.ts",
+    "./entities": "./src/entities.ts",
+    "./services": "./src/services.ts",
+    "./interfaces": "./src/interfaces.ts"
+  },
+  "private": true,
+  "scripts": {
+    "test": "bun test",
+    "typecheck": "bun check --no-script --declaration"
+  },
+  "type": "module"
+}

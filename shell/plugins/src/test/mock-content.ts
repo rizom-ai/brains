@@ -1,4 +1,5 @@
 import {
+  CallerAuthorizer,
   GenerationAuthorizer,
   authorizeGenerationWrite,
   planContentGeneration,
@@ -67,8 +68,13 @@ export function createMockContentServices(
     return contentTemplate;
   };
 
-  const generationAuthorizer = (): GenerationAuthorizer =>
-    new GenerationAuthorizer(deps.getPermissionService(), async () => null);
+  const generationAuthorizer = (): GenerationAuthorizer => {
+    const permissions = deps.getPermissionService();
+    return new GenerationAuthorizer(
+      permissions,
+      new CallerAuthorizer(permissions, async (): Promise<null> => null),
+    );
+  };
   const contentService: IContentService = {
     submitGeneration: (request, binding, signal) =>
       submitContentGeneration(contentService, request, binding, signal),
@@ -104,11 +110,15 @@ export function createMockContentServices(
       sources: [],
       ...context,
     }),
-    formatContent: <T = unknown>(_templateName: string, data: T) =>
+    // A template's own formatter writes and reads its text, as in a brain.
+    formatContent: <T = unknown>(templateName: string, data: T) =>
+      deps.templates.get(templateName)?.formatter?.format(data) ??
       `Formatted: ${JSON.stringify(data)}`,
-    parseContent: (_templateName: string, content: string): unknown => ({
-      parsed: content,
-    }),
+    parseContent: (templateName: string, content: string): unknown => {
+      const formatter = deps.templates.get(templateName)?.formatter;
+      return formatter ? formatter.parse(content) : { parsed: content };
+    },
+    layOutContent: (): string | undefined => undefined,
     getTemplate: (name: string): ContentTemplate<unknown> | null => {
       const template = deps.templates.get(name);
       return template ? toContentTemplate(template) : null;
@@ -143,9 +153,6 @@ export function createMockContentServices(
       }),
     find: (predicate: (dataSource: DataSource) => boolean): DataSource[] =>
       Array.from(dataSources.values()).filter(predicate),
-    clear: (): void => {
-      dataSources.clear();
-    },
     unregister: (id: string): void => {
       dataSources.delete(id);
     },

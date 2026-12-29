@@ -1,3 +1,6 @@
+import type { EntitySharingTarget } from "@brains/contracts";
+import { outsidePeerContent } from "@brains/operation-context";
+import { noteEntryRead } from "./peer-content-reads";
 import type {
   BaseEntity,
   ContentVisibility,
@@ -32,34 +35,69 @@ export interface EntityLookupReads {
 /** How an identifier lookup reads: cancellation, and whether only published work counts. */
 export interface EntityLookupOptions extends EntityReadOptions {
   publishedOnly?: boolean;
+  /** Read the stored document, as `source` reads do. */
+  source?: boolean;
+}
+
+/** The entity a lookup names: its type, and an id, slug or title. */
+export interface EntityIdentifierRef {
+  entityType: string;
+  identifier: string;
+}
+
+/** Who is looking: the scope is required, so no caller reads public-only by omission. */
+export interface EntityLookupScope {
+  visibilityScope: ContentVisibility;
+  /** Records kept for the caller's groups, admitted beside the scope. */
+  keptTargets?: readonly EntitySharingTarget[];
+  logger?: Logger;
+  read?: EntityLookupOptions;
+}
+
+/** A lookup that reports a miss as an error message, prefixed by `label`. */
+export interface ResolveEntityOptions extends EntityLookupScope {
+  /** Prefix for the error message, e.g. "Entity" (default) or "Target entity". */
+  label?: string;
 }
 
 /**
- * Find an entity by trying ID, slug, then title lookups.
+ * Find an entity by trying ID, slug, title, then the name as an id.
  *
  * Propagates the visibility scope to every lookup path so the slug/title
  * fallbacks cannot leak entities the caller is not allowed to see.
- * Defaults to "public" when no scope is provided. `publishedOnly` holds on
- * every path too, so a draft is not reachable by its slug or title either.
+ * `publishedOnly` holds on every path too, so a draft is not reachable by its
+ * slug or title either. Only the entry it finds was read, not those it was
+ * looked for among.
  */
 export async function findEntityByIdentifier(
   entityService: EntityLookupReads,
-  entityType: string,
-  identifier: string,
-  logger?: Logger,
-  visibilityScope: ContentVisibility = "public",
-  options: EntityLookupOptions = {},
+  ref: EntityIdentifierRef,
+  scope: EntityLookupScope,
 ): Promise<BaseEntity | null> {
+  const found = await outsidePeerContent(() =>
+    lookUp(entityService, ref, scope),
+  );
+  if (found) noteEntryRead(found);
+  return found;
+}
+
+async function lookUp(
+  entityService: EntityLookupReads,
+  { entityType, identifier }: EntityIdentifierRef,
+  { visibilityScope, keptTargets, logger, read = {} }: EntityLookupScope,
+): Promise<BaseEntity | null> {
+  const scope = { visibilityScope, ...(keptTargets && { keptTargets }) };
   const readOptions: EntityLookupOptions = {
-    ...(options.signal && { signal: options.signal }),
-    ...(options.publishedOnly && { publishedOnly: true }),
+    ...(read.signal && { signal: read.signal }),
+    ...(read.publishedOnly && { publishedOnly: true }),
+    ...(read.source && { source: true }),
   };
   try {
     readOptions.signal?.throwIfAborted();
     const byId = await entityService.getEntityRaw({
       entityType,
       id: identifier,
-      visibilityScope,
+      ...scope,
       ...readOptions,
     });
     readOptions.signal?.throwIfAborted();
@@ -69,7 +107,7 @@ export async function findEntityByIdentifier(
       entityType,
       options: {
         limit: 1,
-        filter: { metadata: { slug: identifier }, visibilityScope },
+        filter: { metadata: { slug: identifier }, ...scope },
         ...readOptions,
       },
     });
@@ -80,18 +118,32 @@ export async function findEntityByIdentifier(
       entityType,
       options: {
         limit: 1,
-        filter: { metadata: { title: identifier }, visibilityScope },
+        filter: { metadata: { title: identifier }, ...scope },
         ...readOptions,
       },
     });
     readOptions.signal?.throwIfAborted();
     if (byTitle[0]) return byTitle[0];
 
+    // The name an entry was saved under, when it survives only as its id: a
+    // plain note states no title, so its id is where the name was kept.
+    const nameAsId = slugify(identifier);
+    if (nameAsId !== "" && nameAsId !== identifier) {
+      const byNameAsId = await entityService.getEntityRaw({
+        entityType,
+        id: nameAsId,
+        ...scope,
+        ...readOptions,
+      });
+      readOptions.signal?.throwIfAborted();
+      if (byNameAsId) return byNameAsId;
+    }
+
     const bySlugifiedTitle = await entityService.listEntities({
       entityType,
       options: {
         limit: 1,
-        filter: { metadata: { title: slugify(identifier) }, visibilityScope },
+        filter: { metadata: { title: slugify(identifier) }, ...scope },
         ...readOptions,
       },
     });
@@ -100,7 +152,7 @@ export async function findEntityByIdentifier(
 
     const entities = await entityService.listEntities({
       entityType,
-      options: { limit: 200, filter: { visibilityScope }, ...readOptions },
+      options: { limit: 200, filter: scope, ...readOptions },
     });
     readOptions.signal?.throwIfAborted();
     const normalizedIdentifier = slugify(identifier);
@@ -128,30 +180,17 @@ export async function findEntityByIdentifier(
 /**
  * Resolve an entity by identifier or return a formatted error message.
  * Wraps findEntityByIdentifier with the common null-check + error-string pattern.
- *
- * @param label - Prefix for the error message, e.g. "Entity" (default) or "Target entity"
  */
 export async function resolveEntityOrError(
   entityService: EntityLookupReads,
-  entityType: string,
-  identifier: string,
-  logger?: Logger,
-  label = "Entity",
-  visibilityScope: ContentVisibility = "public",
-  readOptions: EntityLookupOptions = {},
+  ref: EntityIdentifierRef,
+  { label = "Entity", ...scope }: ResolveEntityOptions,
 ): Promise<ResolvedEntity> {
-  const entity = await findEntityByIdentifier(
-    entityService,
-    entityType,
-    identifier,
-    logger,
-    visibilityScope,
-    readOptions,
-  );
+  const entity = await findEntityByIdentifier(entityService, ref, scope);
   if (!entity) {
     return {
       ok: false,
-      error: `${label} not found: ${entityType}/${identifier}`,
+      error: `${label} not found: ${ref.entityType}/${ref.identifier}`,
     };
   }
   return { ok: true, entity };

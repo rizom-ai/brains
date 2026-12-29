@@ -1,69 +1,71 @@
-import type { ActorRef } from "@brains/contracts";
+import {
+  issuerFromRequest,
+  isLoopbackIssuer,
+  normalizeIssuer,
+} from "@brains/plugins";
 import type {
-  AuthIdentityStore,
   ResolveAuthIdentityInput,
-} from "./identity-store";
-import { issuerFromRequest, isLoopbackIssuer, normalizeIssuer } from "./issuer";
+  VerifiedAccessToken,
+} from "@brains/contracts";
+import type {
+  AuthAppPasswordGrant,
+  AuthPrincipal,
+  AuthIdentityAccessResolution,
+  AuthBearerGrant,
+} from "@brains/contracts";
+import type { ActorRef } from "@brains/contracts";
+import type { AppPasswordPersistence } from "./app-password-store";
+import type { AuthAuditStore } from "./audit-store";
+import type { AuthIdentityStore } from "./identity-store";
 import type { AuthBrainAnchor, AuthUser } from "./runtime-schema";
 import type {
   AuthSessionPersistence,
   AuthSessionRecord,
+  CreateAuthSessionOptions,
   CreateAuthSessionResult,
 } from "./session-store";
-import { getBearerToken, verifyAccessToken } from "./token-verifier";
-import type { VerifiedAccessToken } from "./token-verifier";
+import type { RefreshTokenPersistence } from "./refresh-token-store";
+import { getBearerToken, verifyLiveAccessToken } from "./token-verifier";
 import type { JwksResponse } from "./types";
 import type { AuthUserStore } from "./user-store";
 
-export interface AuthPrincipal {
-  userId: string;
-  personId: string;
-  displayName: string;
-  role: "admin" | "trusted" | "public";
-  status: "active" | "invited" | "suspended";
-  permissionLevel: "admin" | "trusted" | "public";
-  isAnchor: boolean;
-  canonicalId?: string;
-}
-
-export type AuthIdentityAccessResolution =
-  | { state: "resolved"; principal: AuthPrincipal }
-  | { state: "denied" }
-  | { state: "unbound" };
-
-export interface AuthBearerGrant {
-  principal: AuthPrincipal;
-  token: VerifiedAccessToken;
-}
-
 export interface AuthPrincipalServiceOptions {
+  appPasswords: AppPasswordPersistence;
+  audit: Pick<AuthAuditStore, "append">;
   issuer: string;
   trustedIssuers: Iterable<string>;
   allowLocalhostIssuers: boolean;
   users: AuthUserStore;
   identities: AuthIdentityStore;
   sessions: AuthSessionPersistence;
+  refreshTokens: Pick<RefreshTokenPersistence, "isConnectionLive">;
   ensureFirstAdminUser: () => Promise<AuthUser>;
   getJwks: () => Promise<JwksResponse>;
 }
 
 export class AuthPrincipalService {
+  private readonly appPasswords: AppPasswordPersistence;
+  private readonly audit: Pick<AuthAuditStore, "append">;
   private readonly issuer: string;
   private readonly trustedIssuers: Set<string>;
   private readonly allowLocalhostIssuers: boolean;
   private readonly users: AuthUserStore;
   private readonly identities: AuthIdentityStore;
   private readonly sessions: AuthSessionPersistence;
+  private readonly refreshTokens: AuthPrincipalServiceOptions["refreshTokens"];
   private readonly ensureFirstAdminUser: () => Promise<AuthUser>;
   private readonly getJwks: () => Promise<JwksResponse>;
 
   constructor(options: AuthPrincipalServiceOptions) {
+    this.appPasswords = options.appPasswords;
+    this.audit = options.audit;
     this.issuer = options.issuer;
     this.trustedIssuers = new Set(options.trustedIssuers);
     this.allowLocalhostIssuers = options.allowLocalhostIssuers;
     this.users = options.users;
     this.identities = options.identities;
     this.sessions = options.sessions;
+    this.refreshTokens = options.refreshTokens;
     this.ensureFirstAdminUser = options.ensureFirstAdminUser;
     this.getJwks = options.getJwks;
   }
@@ -106,7 +108,7 @@ export class AuthPrincipalService {
 
   async createSession(
     subject?: string,
-    options: { secure?: boolean } = {},
+    options: CreateAuthSessionOptions = {},
   ): Promise<CreateAuthSessionResult> {
     const sessionSubject = subject ?? (await this.ensureFirstAdminUser()).id;
     return this.sessions.createSession(sessionSubject, options);
@@ -119,7 +121,12 @@ export class AuthPrincipalService {
   async resolveActiveSession(
     request: Request,
   ): Promise<{ session: AuthSessionRecord; user: AuthUser } | undefined> {
-    const session = await this.getSession(request);
+    return this.activeSession(await this.getSession(request));
+  }
+
+  async activeSession(
+    session: AuthSessionRecord | undefined,
+  ): Promise<{ session: AuthSessionRecord; user: AuthUser } | undefined> {
     if (!session) return undefined;
 
     const user = await this.users.getUser(session.subject);
@@ -131,6 +138,7 @@ export class AuthPrincipalService {
     return resolved ? this.principalFromUser(resolved.user) : undefined;
   }
 
+  /** The request's access token, while the connection it belongs to stands. */
   async verifyBearerToken(
     request: Request,
     options: { issuer?: string; audience?: string } = {},
@@ -142,10 +150,15 @@ export class AuthPrincipalService {
       ? normalizeIssuer(options.issuer)
       : this.resolveRequestIssuer(request);
 
-    return verifyAccessToken(token, await this.getJwks(), {
-      issuer,
-      ...(options.audience ? { audience: options.audience } : {}),
-    });
+    return verifyLiveAccessToken(
+      token,
+      await this.getJwks(),
+      this.refreshTokens,
+      {
+        issuer,
+        ...(options.audience ? { audience: options.audience } : {}),
+      },
+    );
   }
 
   async resolveBearerGrant(
@@ -159,6 +172,49 @@ export class AuthPrincipalService {
     return user?.status === "active"
       ? { principal: await this.principalFromUser(user), token }
       : undefined;
+  }
+
+  /**
+   * The person behind a request's HTTP Basic app password. Basic credentials
+   * travel on every request, so they are refused over plain HTTP anywhere but
+   * loopback. The owner's standing is read on every call: a suspended or
+   * public-level owner stops their app passwords at once.
+   */
+  async resolveAppPassword(
+    request: Request,
+  ): Promise<AuthAppPasswordGrant | undefined> {
+    const credentials = getBasicCredentials(request);
+    if (!credentials) return undefined;
+
+    // No configured-issuer fallback: a request that does not say how it
+    // arrived is judged by its own URL, never assumed to be HTTPS.
+    const issuer = issuerFromRequest(request);
+    if (!issuer.startsWith("https://") && !isLoopbackIssuer(issuer)) {
+      return undefined;
+    }
+
+    const resolved = await this.appPasswords.resolve(
+      credentials.username,
+      credentials.password,
+    );
+    if (!resolved) return undefined;
+
+    const user = await this.users.getUser(resolved.record.userId);
+    if (user?.status !== "active" || user.role === "public") return undefined;
+
+    if (resolved.firstUse) {
+      await this.audit.append({
+        actorUserId: user.id,
+        action: "auth.app_password.first_used",
+        targetType: "app_password",
+        targetId: resolved.record.id,
+      });
+    }
+    return {
+      principal: await this.principalFromUser(user),
+      access: resolved.record.access,
+      appPasswordId: resolved.record.id,
+    };
   }
 
   async resolveBearerToken(
@@ -181,6 +237,24 @@ export class AuthPrincipalService {
       `Request issuer ${requestIssuer} is not in trusted issuers`,
     );
   }
+}
+
+/** The username and password of an HTTP Basic `Authorization` header. */
+function getBasicCredentials(
+  request: Request,
+): { username: string; password: string } | undefined {
+  const match = /^Basic\s+([A-Za-z0-9+/]+={0,2})$/i.exec(
+    request.headers.get("authorization")?.trim() ?? "",
+  );
+  if (!match?.[1]) return undefined;
+
+  const decoded = Buffer.from(match[1], "base64").toString("utf8");
+  const separator = decoded.indexOf(":");
+  if (separator < 1) return undefined;
+  return {
+    username: decoded.slice(0, separator),
+    password: decoded.slice(separator + 1),
+  };
 }
 
 export function principalFromUser(

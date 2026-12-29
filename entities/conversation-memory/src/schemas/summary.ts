@@ -1,11 +1,7 @@
 import { memoryTimeRangeSchema } from "@brains/action-items";
-import {
-  actorRefFromLegacy,
-  actorRefKey,
-  actorRefSchema,
-} from "@brains/contracts";
+import { actorRefSchema } from "@brains/contracts";
 import { z } from "@brains/utils/zod";
-import { baseEntityParserSchema } from "@brains/plugins";
+import { baseEntityParserSchema } from "@brains/sdk/internal/entity-runtime";
 
 /** A summary covers the same span as the memories captured from it. */
 export const summaryTimeRangeSchema: typeof memoryTimeRangeSchema =
@@ -54,106 +50,54 @@ export const summaryParticipantSchema: z.ZodObject<{
 export type SummaryParticipant = z.output<typeof summaryParticipantSchema>;
 
 type SummaryMetadataSchema = z.ZodObject<{
-  conversationId: z.ZodString;
   channelId: z.ZodString;
   channelName: z.ZodOptional<z.ZodString>;
   interfaceType: z.ZodString;
   timeRange: z.ZodOptional<typeof summaryTimeRangeSchema>;
   messageCount: z.ZodNumber;
-  entryCount: z.ZodNumber;
   participants: z.ZodOptional<z.ZodArray<typeof summaryParticipantSchema>>;
   sourceHash: z.ZodString;
-  projectionVersion: z.ZodNumber;
 }>;
 
+/**
+ * Summary fields an earlier release wrote: conversationId repeats the id,
+ * entryCount is the body's entry count, and projectionVersion is folded into
+ * sourceHash. Stored summaries may still carry them.
+ */
+export const SUMMARY_RETIRED_FIELDS: readonly string[] = [
+  "conversationId",
+  "entryCount",
+  "projectionVersion",
+];
+
+/** Studio shows a summary's origin as facts and hides its projection hash. */
 export const summaryMetadataSchema: SummaryMetadataSchema = z.object({
-  conversationId: z.string(),
+  // A routing id, unreadable for chat apps: never shown; channelName is.
+  channelId: z.string().meta({ studioWidget: "hidden" }),
+  channelName: z.string().optional().meta({ studioWidget: "provenance" }),
+  interfaceType: z.string().meta({ studioWidget: "provenance" }),
+  timeRange: summaryTimeRangeSchema
+    .optional()
+    .meta({ studioWidget: "provenance" }),
+  messageCount: z.number().int().min(0).meta({ studioWidget: "provenance" }),
+  participants: z
+    .array(summaryParticipantSchema)
+    .optional()
+    .meta({ studioWidget: "people" }),
+  sourceHash: z.string().meta({ studioWidget: "hidden" }),
+});
+
+const summaryEntityMetadataParserSchema: SummaryMetadataSchema = z.object({
   channelId: z.string(),
   channelName: z.string().optional(),
   interfaceType: z.string(),
   timeRange: summaryTimeRangeSchema.optional(),
   messageCount: z.number().int().min(0),
-  entryCount: z.number().int().min(0),
   participants: z.array(summaryParticipantSchema).optional(),
   sourceHash: z.string(),
-  projectionVersion: z.number().int().min(1),
 });
 
-const summaryParticipantParserSchema: z.ZodPreprocess<
-  typeof summaryParticipantSchema
-> = z.preprocess(
-  (value) => normalizeLegacySummaryParticipant(value),
-  summaryParticipantSchema,
-);
-
-function normalizeLegacySummaryParticipant(value: unknown): unknown {
-  if (!isRecord(value) || "identity" in value) return value;
-  const actorId = value["actorId"];
-  const roles = value["roles"];
-  if (typeof actorId !== "string" || !Array.isArray(roles)) return value;
-  const canonicalId = value["canonicalId"];
-  const role = roles.includes("assistant") ? "assistant" : "user";
-  const sourceActorIds = Array.isArray(value["sourceActorIds"])
-    ? value["sourceActorIds"].filter(
-        (candidate): candidate is string => typeof candidate === "string",
-      )
-    : [];
-  const identityAliases = Array.from(
-    new Map(
-      [actorId, ...sourceActorIds].map((legacyActorId) => {
-        const alias = actorRefFromLegacy({
-          actorId: legacyActorId,
-          interfaceType: sourceFromLegacyActorId(legacyActorId),
-          role,
-        });
-        return [actorRefKey(alias), alias];
-      }),
-    ).values(),
-  );
-  return {
-    identity: actorRefFromLegacy({
-      actorId,
-      interfaceType: sourceFromLegacyActorId(actorId),
-      role,
-      ...(typeof canonicalId === "string" ? { canonicalId } : {}),
-    }),
-    ...(identityAliases.length > 0 ? { identityAliases } : {}),
-    ...(typeof value["displayName"] === "string"
-      ? { displayName: value["displayName"] }
-      : {}),
-    roles,
-  };
-}
-
-function sourceFromLegacyActorId(actorId: string): string {
-  const separator = actorId.indexOf(":");
-  return separator > 0 ? actorId.slice(0, separator) : "legacy";
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-const summaryEntityMetadataParserSchema: z.ZodObject<
-  Omit<SummaryMetadataSchema["shape"], "participants"> & {
-    participants: z.ZodOptional<
-      z.ZodArray<typeof summaryParticipantParserSchema>
-    >;
-  }
-> = z.object({
-  conversationId: z.string(),
-  channelId: z.string(),
-  channelName: z.string().optional(),
-  interfaceType: z.string(),
-  timeRange: summaryTimeRangeSchema.optional(),
-  messageCount: z.number().int().min(0),
-  entryCount: z.number().int().min(0),
-  participants: z.array(summaryParticipantParserSchema).optional(),
-  sourceHash: z.string(),
-  projectionVersion: z.number().int().min(1),
-});
-
-/** Summary entity metadata, as parsed from stored (possibly legacy) records. */
+/** Summary entity metadata, as parsed from stored records. */
 export type SummaryMetadata = z.output<
   typeof summaryEntityMetadataParserSchema
 >;

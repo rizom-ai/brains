@@ -1,20 +1,24 @@
-import { dirname, resolve } from "path";
+import { dirname } from "path";
 import { canonicalCheckoutPath } from "./checkout-identity";
 import type { CheckoutExecutorOptions } from "./checkout-executor";
-import type { GitOperation } from "./operations";
 import type { Logger } from "@brains/utils/logger";
-import { directorySyncConfigSchema } from "../../types/config";
+import {
+  directorySyncConfigSchema,
+  directorySyncGitConfigSchema,
+} from "../../types/config";
 import {
   DEFAULT_GIT_TIMEOUT_MS,
   getGitRemoteFingerprint,
   resolveGitCredential,
   resolveGitRemoteUrl,
 } from "../git-options";
-import {
-  BrokerStartupError,
-  GitBrokerServer,
-  gitBrokerSocketPath,
-} from "./server";
+import { BrokerStartupError, GitBrokerServer } from "./server";
+import type { ReadOwnerGit } from "../owner-git-policy";
+import { approvedCheckout } from "./owner-checkout";
+import { checkoutBranch } from "../local-checkout";
+import { gitBrokerSocketPath, resolveCheckoutPath } from "./paths";
+
+export { resolveCheckoutPath };
 
 /**
  * What the broker child process runs.
@@ -40,18 +44,8 @@ export interface GitBrokerHostOptions {
   dataDir: string;
   /** `plugins.directory-sync` from `brain.yaml`, unvalidated. */
   pluginConfig: unknown;
+  readOwnerGit?: ReadOwnerGit | undefined;
   logger: Logger;
-  /** Internal real-process fault: withhold after Git itself has returned. */
-  testWithholdCompletionAfter?: string | undefined;
-}
-
-/** The checkout this Brain's directory-sync configuration points at. */
-export function resolveCheckoutPath(options: {
-  cwd: string;
-  dataDir: string;
-  syncPath?: string | undefined;
-}): string {
-  return resolve(options.cwd, options.syncPath ?? options.dataDir);
 }
 
 export async function startGitBrokerHost(
@@ -69,11 +63,10 @@ export async function startGitBrokerHost(
   const remoteUrl = git ? resolveGitRemoteUrl(configured) : "";
   // Wherever it was configured, the credential travels per process.
   const authToken = git ? resolveGitCredential(configured) : undefined;
-  if (!git || remoteUrl.length === 0) {
-    throw new BrokerStartupError(
-      "This Brain configures no Git remote, so there is no checkout to own",
-    );
-  }
+  const delegated =
+    !git && config.ownerGit && options.readOwnerGit
+      ? { policy: config.ownerGit, read: options.readOwnerGit }
+      : undefined;
 
   const checkoutPath = await canonicalCheckoutPath(
     resolveCheckoutPath({
@@ -82,25 +75,28 @@ export async function startGitBrokerHost(
       syncPath: config.syncPath,
     }),
   );
-  const checkout = {
+  const base = {
     logger: options.logger.child("GitBroker"),
     dataDir: checkoutPath,
-    branch: git.branch,
-    remoteUrl,
-    ...(authToken === undefined ? {} : { authToken }),
-    remoteFingerprint: getGitRemoteFingerprint(remoteUrl),
     timeoutMs: DEFAULT_GIT_TIMEOUT_MS,
-    authorName: git.authorName,
-    authorEmail: git.authorEmail,
-    ...(options.testWithholdCompletionAfter === undefined
-      ? {}
-      : {
-          afterOperation: async (operation: GitOperation): Promise<void> => {
-            if (operation.name !== options.testWithholdCompletionAfter) return;
-            await new Promise<void>(() => {});
-          },
-        }),
   };
+  const local = git ?? directorySyncGitConfigSchema.parse({});
+  const checkout = delegated
+    ? await approvedCheckout(base, delegated.policy, delegated.read)
+    : {
+        ...base,
+        // Without a remote the checkout keeps local history, on the branch
+        // it is on.
+        branch: remoteUrl
+          ? local.branch
+          : await checkoutBranch(checkoutPath, local.branch),
+        remoteUrl,
+        ...(authToken === undefined ? {} : { authToken }),
+        remoteFingerprint: getGitRemoteFingerprint(remoteUrl),
+        authorName: local.authorName,
+        authorEmail: local.authorEmail,
+        whenBothHaveContent: local.whenBothHaveContent,
+      };
 
   // The broker binds the address its runtime dir derives. A handed socket
   // that does not match would leave the owner and its clients on different

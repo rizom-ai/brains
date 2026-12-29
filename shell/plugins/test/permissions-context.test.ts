@@ -54,4 +54,26 @@ describe("plugin context permissions", () => {
       }),
     ).not.toThrow();
   });
+
+  it("passes the caller's groups to the policy", () => {
+    const shell = createMockShell();
+    shell.getPermissionService = (): PermissionService =>
+      new PermissionService({
+        entityActions: { note: { update: "admin" } },
+        groupActions: { Team: { note: ["update"] } },
+      });
+    const context = createServicePluginContext(shell, "content-pipeline");
+
+    expect(() =>
+      context.permissions.assertEntityActionAllowed("note", "update", {
+        userPermissionLevel: "trusted",
+        groups: ["Team"],
+      }),
+    ).not.toThrow();
+    expect(() =>
+      context.permissions.assertEntityActionAllowed("note", "update", {
+        userPermissionLevel: "trusted",
+      }),
+    ).toThrow(EntityActionPermissionError);
+  });
 });

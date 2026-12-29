@@ -1,7 +1,7 @@
 import type {
-  IRuntimeStateNamespace,
-  IRuntimeStateStore,
-} from "@brains/runtime-state";
+  ClassRuntimeState,
+  ClassRuntimeStateStore,
+} from "@brains/sdk/internal/service-runtime";
 import { createPrefixedId } from "@brains/utils/id";
 import { SerialQueue } from "@brains/utils/serial-queue";
 import { z } from "@brains/utils/zod";
@@ -71,6 +71,7 @@ export const playbookRunSchema: z.ZodObject<
     currentState: z.ZodString;
     stateEnteredAt: z.ZodOptional<z.ZodString>;
     completedStates: z.ZodDefault<z.ZodArray<z.ZodString>>;
+    skippedStates: z.ZodOptional<z.ZodArray<z.ZodString>>;
     snapshot: z.ZodOptional<z.ZodUnknown>;
     context: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
     evidence: z.ZodDefault<z.ZodArray<typeof playbookRunEvidenceSchema>>;
@@ -92,6 +93,7 @@ export const playbookRunSchema: z.ZodObject<
     /** When the run entered its current state; absent on runs stored before it was tracked. */
     stateEnteredAt: z.string().datetime().optional(),
     completedStates: z.array(z.string().min(1)).default([]),
+    skippedStates: z.array(z.string().min(1)).optional(),
     /** Legacy XState snapshot. No longer read or written; kept so stored runs still parse. */
     snapshot: z.unknown().optional(),
     context: z.record(z.string(), z.unknown()).default({}),
@@ -109,11 +111,11 @@ export type PlaybookRunInput = z.input<typeof playbookRunSchema>;
 const playbookRunsNamespace = "playbooks.runs";
 
 export class PlaybookRunStore {
-  private readonly store: IRuntimeStateStore<PlaybookRun>;
+  private readonly store: ClassRuntimeStateStore<PlaybookRun, PlaybookRunInput>;
   private readonly writeQueue = new SerialQueue();
 
-  constructor(runtimeState: IRuntimeStateNamespace) {
-    this.store = runtimeState.scoped<PlaybookRun>({
+  constructor(runtimeState: ClassRuntimeState) {
+    this.store = runtimeState.scoped<PlaybookRun, PlaybookRunInput>({
       namespace: playbookRunsNamespace,
       schema: playbookRunSchema,
     });
@@ -129,33 +131,14 @@ export class PlaybookRunStore {
     return (await this.store.get(runId)) ?? undefined;
   }
 
-  async findActiveByPlaybook(
-    playbookId: string,
-  ): Promise<PlaybookRun | undefined> {
-    return (await this.list()).find(
-      (run) =>
-        run.playbookId === playbookId &&
-        (run.status === "active" || run.status === "offered"),
-    );
-  }
-
+  /** The run a lifecycle offer depends on: an open one before a closed one. */
   async findByLifecycle(lifecycle: string): Promise<PlaybookRun | undefined> {
-    return (await this.list()).find((run) => run.lifecycle === lifecycle);
-  }
-
-  async findActiveByConversation(
-    conversationId: string,
-  ): Promise<PlaybookRun | undefined> {
-    return (await this.listActiveByConversation(conversationId))[0];
-  }
-
-  async listActiveByConversation(
-    conversationId: string,
-  ): Promise<PlaybookRun[]> {
-    return (await this.list()).filter(
-      (run) =>
-        run.conversationId === conversationId &&
-        (run.status === "active" || run.status === "offered"),
+    const runs = (await this.list()).filter(
+      (run) => run.lifecycle === lifecycle,
+    );
+    return (
+      runs.find(({ status }) => status === "active" || status === "offered") ??
+      runs[0]
     );
   }
 
@@ -168,9 +151,13 @@ export class PlaybookRunStore {
         (existing.status !== "active" && run.status === "active");
       const nextRun = playbookRunSchema.parse({
         ...run,
-        stateEnteredAt: enteredState
-          ? now
-          : (existing.stateEnteredAt ?? run.stateEnteredAt),
+        // The first visit began when the run was created, not when this
+        // queued write reached the store. Later visits use a fresh timestamp.
+        stateEnteredAt: !existing
+          ? (run.stateEnteredAt ?? now)
+          : enteredState
+            ? now
+            : (existing.stateEnteredAt ?? run.stateEnteredAt),
         evidence: mergeEvidence(existing?.evidence ?? [], run.evidence),
         gateVerdicts: mergeGateVerdicts(
           existing?.gateVerdicts ?? [],

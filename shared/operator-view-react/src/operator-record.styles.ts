@@ -4,6 +4,10 @@ export const recordStyles: Record<
   | "title"
   | "compactTitle"
   | "editorial"
+  | "narrowCopy"
+  | "narrowTitle"
+  | "narrowDescription"
+  | "narrowMetadata"
   | "attention"
   | "primaryAttention"
   | "activity"
@@ -17,10 +21,20 @@ export const recordStyles: Record<
   | "link"
   | "titleLink"
   | "quietLink"
+  | "rowAction"
   | "stretchedLink",
   stylex.StyleXStyles
 > = stylex.create({
-  copy: { minWidth: 0, flex: "1 1 0%" },
+  // On a phone the copy keeps a readable measure: trailing controls that
+  // leave less wrap under it rather than squeeze it to a word a line.
+  copy: {
+    minWidth: {
+      default: 0,
+      "@media (max-width: 640px)": "min(100%, 14rem)",
+      "@container operator (max-width: 640px)": "min(100%, 14rem)",
+    },
+    flex: "1 1 0%",
+  },
   title: {
     display: "block",
     fontFamily: "var(--console-ui)",
@@ -29,7 +43,7 @@ export const recordStyles: Record<
     lineHeight: 1.4,
     letterSpacing: 0,
     color: "var(--console-text)",
-    overflowWrap: "anywhere",
+    overflowWrap: "break-word",
   },
   compactTitle: {
     fontFamily: "var(--console-display)",
@@ -42,6 +56,20 @@ export const recordStyles: Record<
     fontWeight: 400,
     lineHeight: 1.35,
     letterSpacing: "-0.15px",
+  },
+  narrowCopy: { minWidth: "min(100%, 12rem)" },
+  narrowTitle: { fontSize: 17, fontWeight: 600, lineHeight: 1.25 },
+  narrowDescription: {
+    marginTop: 3,
+    fontSize: 14,
+    lineHeight: 1.4,
+    color: "var(--console-text-muted)",
+  },
+  narrowMetadata: {
+    marginTop: 4,
+    fontSize: 12,
+    fontFamily: "var(--console-ui)",
+    lineHeight: 1.4,
   },
   attention: {
     fontSize: 18,
@@ -89,7 +117,7 @@ export const recordStyles: Record<
     padding: 0,
     borderWidth: 0,
     backgroundColor: "transparent",
-    color: "var(--console-accent)",
+    color: "var(--console-accent-text)",
     fontFamily: "inherit",
     fontSize: "inherit",
     fontWeight: "inherit",
@@ -100,13 +128,16 @@ export const recordStyles: Record<
     textDecorationColor: "var(--console-rule-accent)",
     cursor: "pointer",
     overflowWrap: "anywhere",
-    outlineOffset: 4,
+    outlineOffset: 2,
     outlineStyle: { default: "none", ":focus-visible": "solid" },
     outlineWidth: 2,
     outlineColor: "var(--console-accent)",
   },
+  // The title opens its whole row, so the row draws the focus ring; the
+  // title's own ring would be clipped by its two-line clamp.
   stretchedLink: {
     position: "static",
+    outlineStyle: "none",
     "::after": {
       content: '""',
       position: "absolute",
@@ -115,12 +146,20 @@ export const recordStyles: Record<
     },
   },
   titleLink: {
-    color: { default: "inherit", ":hover": "var(--console-accent-dim)" },
+    color: { default: "inherit", ":hover": "var(--console-accent-text)" },
+  },
+  // A row's own action (Open in editor, Move, Done) is a finger's width on a
+  // phone, as quiet links are; a title's target is its whole row.
+  rowAction: {
+    display: { default: null, "@media (max-width: 640px)": "inline-flex" },
+    alignItems: { default: null, "@media (max-width: 640px)": "center" },
+    minHeight: { default: null, "@media (max-width: 640px)": 44 },
+    minWidth: { default: null, "@media (max-width: 640px)": 44 },
   },
   quietLink: {
     color: {
       default: "var(--console-text-dim)",
-      ":hover": "var(--console-accent-dim)",
+      ":hover": "var(--console-accent-text)",
     },
     "@media (max-width: 640px)": {
       display: "inline-flex",

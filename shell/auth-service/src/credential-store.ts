@@ -1,34 +1,15 @@
-import { sha256Base64Url } from "@brains/utils/hash";
+import { hashToken } from "./token-hash";
 import type { AuthenticatorTransportFuture } from "@simplewebauthn/server";
-import { and, eq, exists, gt, isNull, ne, sql } from "drizzle-orm";
+import { and, eq, exists, gt, isNull, lte, ne, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import type { AuthRuntimeDB } from "./runtime-db";
 import { passkeyCredentials, webauthnChallenges } from "./runtime-schema";
 import { AuthIdentityStore } from "./identity-store";
 import { AuthAuditStore } from "./audit-store";
+import { hasLinkedBrain, lastWayInError } from "./linked-brains";
 import type { AuthRuntimeDatabase } from "./runtime-db";
 
 export type WebAuthnChallengeKind = "registration" | "authentication";
-
-export interface StoredPasskeyCredential {
-  id: string;
-  public_key: string;
-  counter: number;
-  transports?: AuthenticatorTransportFuture[];
-  subject: string;
-  user_name: string;
-  credential_device_type: string;
-  credential_backed_up: boolean;
-  created_at: number;
-  updated_at: number;
-}
-
-export interface StoredWebAuthnChallenge {
-  challenge: string;
-  subject: string;
-  created_at: number;
-  expires_at: number;
-}
 
 export interface SaveWebAuthnChallengeInput {
   challenge: string;
@@ -63,6 +44,7 @@ export interface StoredPasskey {
   userId: string;
   publicKey: string;
   counter: number;
+  name?: string;
   transports?: AuthenticatorTransportFuture[];
   credentialDeviceType?: string;
   credentialBackedUp: boolean;
@@ -72,7 +54,6 @@ export interface StoredPasskey {
 }
 
 const CHALLENGE_TTL_MS = 10 * 60 * 1000;
-const AUTHENTICATION_CHALLENGE_SUBJECT = "passkey-authentication";
 
 export class RuntimePasskeyStore {
   private readonly database: AuthRuntimeDatabase;
@@ -85,42 +66,29 @@ export class RuntimePasskeyStore {
     return (await this.store().listPasskeys()).length > 0;
   }
 
-  async listCredentials(subject?: string): Promise<StoredPasskeyCredential[]> {
-    return (await this.store().listPasskeys(subject)).map(toLegacyPasskeyShape);
+  listCredentials(userId?: string): Promise<StoredPasskey[]> {
+    return this.store().listPasskeys(userId);
   }
 
-  async getCredential(
-    id: string,
-  ): Promise<StoredPasskeyCredential | undefined> {
-    const credential = await this.store().getPasskey(id);
-    return credential ? toLegacyPasskeyShape(credential) : undefined;
+  getCredential(id: string): Promise<StoredPasskey | undefined> {
+    return this.store().getPasskey(id);
   }
 
-  async addCredential(credential: StoredPasskeyCredential): Promise<void> {
-    await this.store().addPasskey({
-      id: credential.id,
-      userId: credential.subject,
-      publicKey: credential.public_key,
-      counter: credential.counter,
-      ...(credential.transports ? { transports: credential.transports } : {}),
-      credentialDeviceType: credential.credential_device_type,
-      credentialBackedUp: credential.credential_backed_up,
-      createdAt: timestampToMilliseconds(credential.created_at),
-      updatedAt: timestampToMilliseconds(credential.updated_at),
-    });
+  async addCredential(input: AddPasskeyInput): Promise<void> {
+    const credential = await this.store().addPasskey(input);
     await new AuthIdentityStore(this.database.db).ensureIdentity({
-      userId: credential.subject,
+      userId: credential.userId,
       type: "passkey",
       subject: credential.id,
       label: "Passkey credential",
-      verifiedAt: timestampToMilliseconds(credential.created_at),
+      verifiedAt: credential.createdAt,
       source: { kind: "provider", id: "webauthn" },
     });
     await new AuthAuditStore(this.database.db).append({
       action: "auth.passkey.registered",
       targetType: "passkey",
       targetId: credential.id,
-      metadata: { userId: credential.subject },
+      metadata: { userId: credential.userId },
     });
   }
 
@@ -140,14 +108,10 @@ export class RuntimePasskeyStore {
     });
   }
 
-  async consumeRegistrationChallenge(
+  consumeRegistrationChallenge(
     challenge: string,
-  ): Promise<StoredWebAuthnChallenge | undefined> {
-    const stored = await this.store().consumeChallenge(
-      challenge,
-      "registration",
-    );
-    return stored ? toLegacyChallengeShape(challenge, stored) : undefined;
+  ): Promise<StoredAuthChallenge | undefined> {
+    return this.store().consumeChallenge(challenge, "registration");
   }
 
   async saveAuthenticationChallenge(challenge: string): Promise<void> {
@@ -158,20 +122,10 @@ export class RuntimePasskeyStore {
     });
   }
 
-  async consumeAuthenticationChallenge(
+  consumeAuthenticationChallenge(
     challenge: string,
-  ): Promise<StoredWebAuthnChallenge | undefined> {
-    const stored = await this.store().consumeChallenge(
-      challenge,
-      "authentication",
-    );
-    return stored
-      ? toLegacyChallengeShape(
-          challenge,
-          stored,
-          AUTHENTICATION_CHALLENGE_SUBJECT,
-        )
-      : undefined;
+  ): Promise<StoredAuthChallenge | undefined> {
+    return this.store().consumeChallenge(challenge, "authentication");
   }
 
   private store(): AuthCredentialStore {
@@ -259,6 +213,27 @@ export class AuthCredentialStore {
     }
   }
 
+  /** Names a person's own active passkey; another's reads as not found. */
+  async renameOwnedPasskey(
+    id: string,
+    userId: string,
+    name: string,
+  ): Promise<StoredPasskey> {
+    const [renamed] = await this.db
+      .update(passkeyCredentials)
+      .set({ name, updatedAt: Date.now() })
+      .where(
+        and(
+          eq(passkeyCredentials.id, id),
+          eq(passkeyCredentials.userId, userId),
+          isNull(passkeyCredentials.revokedAt),
+        ),
+      )
+      .returning();
+    if (!renamed) throw new Error("Passkey not found");
+    return passkeyFromRow(renamed);
+  }
+
   async revokePasskey(id: string): Promise<void> {
     await this.db
       .update(passkeyCredentials)
@@ -271,7 +246,11 @@ export class AuthCredentialStore {
       );
   }
 
-  async revokeOwnedPasskeyIfAnotherRemains(
+  /**
+   * Revokes a person's own passkey while another passkey or a linked brain
+   * still lets them in; the one statement checks and revokes.
+   */
+  async revokeOwnedPasskeyIfWayInRemains(
     id: string,
     userId: string,
   ): Promise<StoredPasskey> {
@@ -285,17 +264,20 @@ export class AuthCredentialStore {
           eq(passkeyCredentials.id, id),
           eq(passkeyCredentials.userId, userId),
           isNull(passkeyCredentials.revokedAt),
-          exists(
-            this.db
-              .select({ id: otherPasskey.id })
-              .from(otherPasskey)
-              .where(
-                and(
-                  eq(otherPasskey.userId, userId),
-                  ne(otherPasskey.id, id),
-                  isNull(otherPasskey.revokedAt),
+          or(
+            exists(
+              this.db
+                .select({ id: otherPasskey.id })
+                .from(otherPasskey)
+                .where(
+                  and(
+                    eq(otherPasskey.userId, userId),
+                    ne(otherPasskey.id, id),
+                    isNull(otherPasskey.revokedAt),
+                  ),
                 ),
-              ),
+            ),
+            hasLinkedBrain(this.db, userId),
           ),
         ),
       )
@@ -306,17 +288,22 @@ export class AuthCredentialStore {
     if (owned?.userId !== userId) {
       throw new Error("Passkey not found");
     }
-    throw new Error("The last passkey cannot be revoked");
+    throw lastWayInError();
   }
 
   async saveChallenge(input: SaveWebAuthnChallengeInput): Promise<void> {
+    // Issuance is the one path even an abandoned sign-in takes.
+    const now = Date.now();
+    await this.db
+      .delete(webauthnChallenges)
+      .where(lte(webauthnChallenges.expiresAt, now));
     await this.db.insert(webauthnChallenges).values({
-      challengeHash: hashChallenge(input.challenge),
+      challengeHash: hashToken(input.challenge),
       userId: input.userId ?? null,
       kind: input.kind,
       expiresAt: input.expiresAt,
       consumedAt: null,
-      createdAt: Date.now(),
+      createdAt: now,
     });
   }
 
@@ -330,7 +317,7 @@ export class AuthCredentialStore {
       .set({ consumedAt: now })
       .where(
         and(
-          eq(webauthnChallenges.challengeHash, hashChallenge(challenge)),
+          eq(webauthnChallenges.challengeHash, hashToken(challenge)),
           eq(webauthnChallenges.kind, kind),
           isNull(webauthnChallenges.consumedAt),
           gt(webauthnChallenges.expiresAt, now),
@@ -350,40 +337,6 @@ export class AuthCredentialStore {
   }
 }
 
-function toLegacyPasskeyShape(
-  credential: StoredPasskey,
-): StoredPasskeyCredential {
-  return {
-    id: credential.id,
-    public_key: credential.publicKey,
-    counter: credential.counter,
-    ...(credential.transports ? { transports: credential.transports } : {}),
-    subject: credential.userId,
-    user_name: "",
-    credential_device_type: credential.credentialDeviceType ?? "unknown",
-    credential_backed_up: credential.credentialBackedUp,
-    created_at: Math.floor(credential.createdAt / 1000),
-    updated_at: Math.floor(credential.updatedAt / 1000),
-  };
-}
-
-function toLegacyChallengeShape(
-  challenge: string,
-  stored: StoredAuthChallenge,
-  fallbackSubject = "",
-): StoredWebAuthnChallenge {
-  return {
-    challenge,
-    subject: stored.userId ?? fallbackSubject,
-    created_at: Math.floor(stored.createdAt / 1000),
-    expires_at: Math.floor(stored.expiresAt / 1000),
-  };
-}
-
-function timestampToMilliseconds(timestamp: number): number {
-  return timestamp < 1_000_000_000_000 ? timestamp * 1000 : timestamp;
-}
-
 function passkeyFromRow(
   row: typeof passkeyCredentials.$inferSelect,
 ): StoredPasskey {
@@ -392,6 +345,7 @@ function passkeyFromRow(
     userId: row.userId,
     publicKey: row.publicKey,
     counter: row.counter,
+    ...(row.name ? { name: row.name } : {}),
     ...(row.transportsJson
       ? { transports: parseTransports(row.transportsJson) }
       : {}),
@@ -413,8 +367,4 @@ function parseTransports(value: string): AuthenticatorTransportFuture[] {
           typeof transport === "string",
       )
     : [];
-}
-
-function hashChallenge(challenge: string): string {
-  return sha256Base64Url(challenge);
 }

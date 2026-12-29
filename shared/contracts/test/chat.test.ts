@@ -17,6 +17,22 @@ import {
 } from "../src/chat";
 
 describe("public headless Chat contract", () => {
+  it("reports omitted rows without changing the session array or trusting an invalid count", async () => {
+    const counts: number[] = [];
+    for (const raw of ["1", "-1", "26", "NaN", "0"]) {
+      const client = createChatClient({
+        fetch: async () =>
+          Response.json(
+            { sessions: [] },
+            { headers: { "X-Chat-Omitted": raw } },
+          ),
+      });
+      expect(
+        await client.listSessions({}, (count) => counts.push(count)),
+      ).toEqual([]);
+    }
+    expect(counts).toEqual([1]);
+  });
   it("serializes bounded session search and archive pages without widening the transport scope", async () => {
     const requests: string[] = [];
     const client = createChatClient({
@@ -56,12 +72,15 @@ describe("public headless Chat contract", () => {
       stream: "/custom/chat",
       actions: "/custom/chat/actions",
       sessions: "/custom/chat/sessions",
+      continuity: "/custom/chat/continuity",
       sessionArchive: "/custom/chat/sessions/archive",
+      sessionSharing: "/custom/chat/sessions/sharing",
       messages: "/custom/chat/messages",
       uploads: "/custom/chat/uploads",
       contextSessions: "/custom/chat/context-sessions",
       documentAttachments: "/custom/chat/attachments/document",
       imageAttachments: "/custom/chat/attachments/image",
+      videoAttachments: "/custom/chat/attachments/video",
       jobStatus: "/custom/chat/jobs/status",
     });
     expect(() => createChatApiPaths("https://example.com/chat")).toThrow(
@@ -242,11 +261,14 @@ describe("public headless Chat contract", () => {
     ]);
 
     const malformed = new Response('data: {"type":"private-view-state"}\n\n');
-    expect(async () => {
+    const consume = async (): Promise<void> => {
       for await (const _event of readChatProtocolEvents(malformed)) {
         // Consume the stream to force validation.
       }
-    }).toThrow("Chat API could not read stream (502)");
+    };
+    await expect(consume()).rejects.toThrow(
+      "Chat API could not read stream (502)",
+    );
   });
 
   it("uses the public schemas for headless client operations", async () => {
@@ -426,6 +448,59 @@ describe("public headless Chat contract", () => {
         ],
       },
     });
+  });
+
+  it("carries why a guest question was turned away, and when that ends", async () => {
+    const client = createChatClient({
+      fetch: async (): Promise<Response> =>
+        Response.json(
+          { error: "visitor-busy", retryAfterSeconds: 42 },
+          { status: 429 },
+        ),
+    });
+    const error = await client
+      .streamMessages({ messages: [{ role: "user", content: "Hello" }] })
+      .catch((failure: unknown): unknown => failure);
+    if (!(error instanceof ChatApiError))
+      throw new Error("Expected HTTP error");
+    expect(error.status).toBe(429);
+    expect(error.guestRefusal).toEqual({
+      error: "visitor-busy",
+      retryAfterSeconds: 42,
+    });
+  });
+
+  it("carries a refusal of a question the brain could not take at all", async () => {
+    const client = createChatClient({
+      fetch: async (): Promise<Response> =>
+        Response.json({ error: "unavailable" }, { status: 503 }),
+    });
+    const error = await client
+      .streamMessages({ messages: [{ role: "user", content: "Hello" }] })
+      .catch((failure: unknown): unknown => failure);
+    if (!(error instanceof ChatApiError))
+      throw new Error("Expected HTTP error");
+    expect(error.status).toBe(503);
+    expect(error.guestRefusal).toEqual({ error: "unavailable" });
+  });
+
+  it.each([
+    "private diagnostic",
+    JSON.stringify({ error: "private diagnostic" }),
+    JSON.stringify({ error: "visitor-busy", retryAfterSeconds: -1 }),
+    JSON.stringify({ error: "visitor-busy", detail: "private diagnostic" }),
+  ])("does not expose unvalidated refusal bodies: %s", async (body) => {
+    const client = createChatClient({
+      fetch: async (): Promise<Response> => new Response(body, { status: 429 }),
+    });
+    const error = await client
+      .streamMessages({ messages: [{ role: "user", content: "Hello" }] })
+      .catch((failure: unknown): unknown => failure);
+    if (!(error instanceof ChatApiError))
+      throw new Error("Expected HTTP error");
+    expect(error.status).toBe(429);
+    expect(error.guestRefusal).toBeUndefined();
+    expect(String(error)).not.toContain("private diagnostic");
   });
 
   it.each([

@@ -1,4 +1,5 @@
 /** @jsxImportSource react */
+import { AppFetchProvider, type AppFetch } from "@brains/app-ui-react";
 import { installDomGlobals, type RestoreGlobals } from "@brains/test-utils";
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { act, createElement, useState, type ReactElement } from "react";
@@ -13,6 +14,16 @@ import { StudioSystemFields } from "./studio-system-fields";
 import { applyFieldChange } from "./editor-workflow";
 import { Field } from "./entity-fields";
 import { BodyEditor } from "./body-editor";
+import { StudioHomeView } from "./studio-home";
+import { askFields } from "./ask-panel-model";
+import { StudioAskPanel } from "./studio-ask-panel";
+import { StudioChatDraftStore } from "./studio-chat-drafts";
+import { NotePostDraft, WritingDialog } from "./note-post-draft";
+import { draftKey, keepDraft } from "./draft-store";
+import { PICK_LINK_EVENT, type LinkableEntry } from "./body-link-picker";
+import { draftAudiences } from "../../src/note-draft-contract";
+import { LifecycleActions, TAKE_PRIMARY_STEP_EVENT } from "./lifecycle-actions";
+import { NoteDraftContext, StudioNoteDrafts } from "./studio-note-drafts";
 import { SaveStateNotice } from "./editor-status";
 import { createStudioQueryClient } from "./query-client";
 import {
@@ -22,6 +33,8 @@ import {
 import { StudioApiProvider } from "./studio-api-context";
 import { createStudioRouter } from "./studio-router";
 import { studioTypeHierarchy } from "../../src/config";
+import { readStudioStylesheet } from "../../test/ui-asset-fixture";
+import { untilIdle } from "../../test/fixtures/settled";
 
 let restoreGlobals: RestoreGlobals;
 let windowInstance: Window;
@@ -40,6 +53,7 @@ const recordingFetch: FetchLike = (input) => {
           {
             entityType: "post",
             label: "Posts",
+            singularLabel: "Post",
             isSingleton: false,
             hasBody: true,
             count: 0,
@@ -89,6 +103,10 @@ beforeEach(() => {
     localStorage: windowInstance.localStorage,
     Event: windowInstance.Event,
     CustomEvent: windowInstance.CustomEvent,
+    KeyboardEvent: windowInstance.KeyboardEvent,
+    NodeFilter: windowInstance.NodeFilter,
+    HTMLInputElement: windowInstance.HTMLInputElement,
+    HTMLTextAreaElement: windowInstance.HTMLTextAreaElement,
     MutationObserver: windowInstance.MutationObserver,
     ResizeObserver: windowInstance.ResizeObserver,
     requestAnimationFrame:
@@ -109,14 +127,86 @@ afterEach(async () => {
   restoreGlobals();
 });
 
+const SAMPLE = {
+  kind: "entry",
+  entityType: "post",
+  entityId: "sample",
+} as const;
+
 describe("System Properties disclosure", () => {
-  it("names the source textbox and keeps it keyboard-focusable in single-pane mode", async () => {
+  it("retires link choices while typing and distinguishes an outage from no matches", async () => {
+    const edits: string[] = [];
+    const links = {
+      open: (): void => {},
+      findEntries: async (query: string): Promise<LinkableEntry[]> => {
+        if (query === "offline") throw new Error("offline");
+        return query === "field"
+          ? [
+              {
+                type: "post",
+                id: "one",
+                title: "Field notes",
+                typeLabel: "Post",
+              },
+            ]
+          : [];
+      },
+    };
+    await act(async () =>
+      root.render(
+        <BodyEditor
+          links={links}
+          value="Writing"
+          mode="write"
+          onChange={(text) => edits.push(text)}
+          onModeChange={() => {}}
+        />,
+      ),
+    );
+    await act(async () => {
+      document
+        .querySelector(".cm-content")
+        ?.dispatchEvent(new Event(PICK_LINK_EVENT, { bubbles: true }));
+    });
+    const box = document.querySelector<HTMLInputElement>(
+      "[data-link-picker] input",
+    );
+    if (!box) throw new Error("Missing link picker");
+    const fill = async (value: string): Promise<void> =>
+      act(async () => {
+        Object.getOwnPropertyDescriptor(
+          HTMLInputElement.prototype,
+          "value",
+        )?.set?.call(box, value);
+        box.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+    const picker = (): string =>
+      document.querySelector("[data-link-picker]")?.textContent ?? "";
+    await fill("field");
+    await waitFor(() => picker().includes("Field notes"), 80);
+    await fill("other");
+    expect(picker()).toContain("Searching");
+    expect(
+      document.querySelector("[data-link-picker] [role=option]"),
+    ).toBeNull();
+    await act(async () => {
+      box.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Enter", bubbles: true }),
+      );
+    });
+    expect(edits).toEqual([]);
+    await waitFor(() => picker().includes("No matching entries"), 80);
+    await fill("offline");
+    await waitFor(() => picker().includes("Search unavailable"), 80);
+    expect(document.activeElement).toBe(box);
+  });
+
+  it("names the writing and the Markdown, and keeps both keyboard-focusable", async () => {
     await act(async () =>
       root.render(
         <BodyEditor
           value="Unchanged source"
-          mode="source"
-          singlePane
+          mode="markdown"
           onChange={() => {}}
           onModeChange={() => {}}
         />,
@@ -125,9 +215,23 @@ describe("System Properties disclosure", () => {
     const source = document.querySelector('.cm-content[role="textbox"]');
     expect(source?.getAttribute("aria-label")).toBe("Markdown source");
     expect(source?.getAttribute("tabindex")).toBe("0");
+    const toggle = document.querySelector("[data-markdown-toggle]");
+    expect(toggle?.getAttribute("aria-pressed")).toBe("true");
+    await act(async () =>
+      root.render(
+        <BodyEditor
+          value="Unchanged source"
+          mode="write"
+          onChange={() => {}}
+          onModeChange={() => {}}
+        />,
+      ),
+    );
     expect(
-      document.querySelectorAll('[aria-label="Editor body view"] [role="tab"]'),
-    ).toHaveLength(2);
+      document
+        .querySelector('.cm-content[role="textbox"]')
+        ?.getAttribute("aria-label"),
+    ).toBe("Writing");
   });
 
   function renderProperties(reveal: boolean): void {
@@ -230,8 +334,7 @@ describe("System grouped field editing", () => {
         </button>
         <BodyEditor
           value="# Existing guidance"
-          mode={preview ? "preview" : "source"}
-          singlePane
+          mode={preview ? "markdown" : "write"}
           onChange={() => {}}
           onModeChange={() => {}}
         />
@@ -286,6 +389,578 @@ describe("System grouped field editing", () => {
 });
 
 describe("Studio App transport", () => {
+  it("keeps Ask’s edit receipt separate from the editor’s save status", async () => {
+    const client = createStudioQueryClient();
+    const draftStore = new StudioChatDraftStore();
+    const fetch: AppFetch = async (input) => {
+      if (String(input) === "/api/chat/context-sessions")
+        return Response.json({ conversationId: "sample" });
+      if (String(input).startsWith("/api/chat/messages?id=sample"))
+        return Response.json({
+          messages: [
+            {
+              id: "answer",
+              role: "assistant",
+              content:
+                "```proposal body\nNew body\n```\n```proposal selection\nReplacement\n```",
+            },
+          ],
+        });
+      throw new Error(`Unexpected Ask request: ${String(input)}`);
+    };
+    const render = async (unsaved: boolean): Promise<void> =>
+      act(async () =>
+        root.render(
+          <AppFetchProvider fetch={fetch}>
+            <QueryClientProvider client={client}>
+              <StudioAskPanel
+                chatApiPath="/api/chat"
+                draftStore={draftStore}
+                subject={SAMPLE}
+                title="Sample"
+                typeLabel="post"
+                draft={{
+                  read: () => "Old body",
+                  saved: () => (unsaved ? "Old body" : "New body"),
+                  write: () => {},
+                }}
+                selection={null}
+                fields={askFields([])}
+                agents={[]}
+                onClose={() => {}}
+                onClearSelection={() => {}}
+              />
+            </QueryClientProvider>
+          </AppFetchProvider>,
+        ),
+      );
+    const apply = async (field: string): Promise<void> => {
+      const button = document.querySelector<HTMLButtonElement>(
+        `[data-studio-chat-proposal="${field}"] button`,
+      );
+      if (!button) throw new Error(`Missing ${field} proposal`);
+      await act(async () => button.click());
+    };
+    const notice = (): string | null | undefined =>
+      document.querySelector('[data-studio-ask-panel] [role="status"]')
+        ?.textContent;
+    await render(true);
+    await waitFor(
+      () =>
+        document.querySelector('[data-studio-chat-proposal="body"]') !== null,
+    );
+    await apply("body");
+    expect(notice()).toStartWith("Updated the draft’s body.");
+    await render(false);
+    expect(notice()).toStartWith("Updated the draft’s body.");
+    // Nothing was selected when it was asked, so there is nothing to replace.
+    await apply("selection");
+    expect(notice()).toStartWith("The selected passage has changed.");
+  });
+
+  it("requires an audience, sends no note text, and never retries an unconfirmed draft", async () => {
+    const allowed = ["public", "shared", "restricted"];
+    expect(draftAudiences("restricted", allowed)).toEqual(["restricted"]);
+    expect(draftAudiences(undefined, allowed)).toEqual([]);
+    expect(draftAudiences("public", undefined)).toEqual([]);
+    const api = new StudioApi({
+      basePath: "/studio",
+      fetch: async (_input, init): Promise<Response> => {
+        requests.push(String(init?.body));
+        return Response.json({});
+      },
+    });
+    const opened: string[] = [];
+    await act(async () =>
+      root.render(
+        <QueryClientProvider client={createStudioQueryClient()}>
+          <StudioApiProvider api={api}>
+            <NotePostDraft
+              title="Friday"
+              note={{
+                id: "secret-plan",
+                entityType: "note",
+                frontmatter: { visibility: "shared" },
+                contentHash: "saved",
+                body: "Not for history",
+                created: "today",
+                updated: "today",
+              }}
+              audiences={draftAudiences("shared", allowed)}
+              cancel={() => {}}
+              open={(id) => opened.push(id)}
+            />
+          </StudioApiProvider>
+        </QueryClientProvider>,
+      ),
+    );
+    const confirm = Array.from(document.querySelectorAll("button")).find(
+      (button) => button.textContent === "Create draft",
+    );
+    const select = document.querySelector("select");
+    if (!confirm || !select) throw new Error("Draft controls missing");
+    expect(Array.from(select.options, (option) => option.value)).toEqual([
+      "",
+      "shared",
+      "restricted",
+    ]);
+    await act(async () => confirm.click());
+    expect(requests).toHaveLength(0);
+    expect(document.body.textContent).toContain(
+      "Choose who can read the draft",
+    );
+    await act(async () => {
+      select.value = "shared";
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await act(async () => confirm.click());
+    await waitFor(() =>
+      document.body.textContent.includes("Check Posts before trying again"),
+    );
+    expect(requests.map((body): unknown => JSON.parse(body))).toEqual([
+      {
+        entityType: "post",
+        idPath: ["friday"],
+        frontmatter: { title: "Friday", visibility: "shared" },
+        fromNote: {
+          id: "secret-plan",
+          contentHash: "saved",
+          visibility: "shared",
+        },
+      },
+    ]);
+    expect(opened).toEqual([]);
+    expect(document.body.contains(confirm)).toBe(false);
+  });
+  it.each(["note", "post"] as const)(
+    "copies reply Markdown only after choosing the %s audience",
+    async (entityType) => {
+      const body = "**Time** and [space](https://example.org)";
+      const api = new StudioApi({
+        basePath: "/studio",
+        fetch: async (_input, init): Promise<Response> => {
+          requests.push(String(init?.body));
+          return Response.json({ entityId: "writing" });
+        },
+      });
+      const opened: string[] = [];
+      await act(async () =>
+        root.render(
+          <QueryClientProvider client={createStudioQueryClient()}>
+            <StudioApiProvider api={api}>
+              <WritingDialog
+                title="Writing"
+                reply={{ entityType, body }}
+                audiences={["restricted"]}
+                cancel={() => {}}
+                open={(id) => opened.push(id)}
+              />
+            </StudioApiProvider>
+          </QueryClientProvider>,
+        ),
+      );
+      const button = (name: string): HTMLButtonElement | undefined =>
+        Array.from(document.querySelectorAll("button")).find(
+          (b) => b.textContent === name,
+        );
+      const confirm = button(
+        entityType === "note" ? "Save note" : "Create draft",
+      );
+      const select = document.querySelector("select");
+      if (!confirm || !select) throw new Error("Missing reply controls");
+      await act(async () => confirm.click());
+      expect(requests).toHaveLength(0);
+      await act(async () => {
+        select.value = "restricted";
+        select.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+      await act(async () => confirm.click());
+      const label = entityType === "note" ? "Open note" : "Open draft";
+      await waitFor(() => Boolean(button(label)));
+      expect(opened).toEqual([]);
+      await act(async () => button(label)?.click());
+      expect(opened).toEqual(["writing"]);
+      expect(requests.map((text): unknown => JSON.parse(text))).toEqual([
+        {
+          entityType,
+          idPath: ["writing"],
+          frontmatter: {
+            title: "Writing",
+            visibility: "restricted",
+            ...(entityType === "post" && {
+              status: "draft",
+              author: "",
+              excerpt: "",
+            }),
+          },
+          body,
+        },
+      ]);
+    },
+  );
+
+  it("Home only names a recoverable entry after an authorised read and leaves its content in storage", async () => {
+    const now = new Date().toISOString();
+    const host = document.createElement("div");
+    host.dataset["studioRoot"] = "";
+    host.dataset["studioPrincipalId"] = "alex";
+    document.body.append(host);
+    for (const [user, id] of [
+      ["alex", "denied"],
+      ["alex", "ok"],
+      ["other", "private"],
+    ] as const)
+      keepDraft(localStorage, draftKey(user, `post:${id}`), {
+        body: "Hidden prose",
+        draft: { title: "Hidden title" },
+        savedAt: Date.now(),
+        secretFields: [],
+      });
+    const api = new StudioApi({
+      basePath: "/studio",
+      fetch: async (input): Promise<Response> => {
+        const url = String(input);
+        if (url.endsWith("/home"))
+          return Response.json({
+            now,
+            needsYou: [],
+            drafts: [],
+            published: [],
+            status: {
+              tone: "good",
+              text: "Ready",
+              history: { label: "History", href: "/studio/history" },
+            },
+          });
+        requests.push(url);
+        if (url.includes("denied"))
+          return Response.json({ error: "Denied" }, { status: 403 });
+        return Response.json({
+          entity: {
+            id: "ok",
+            entityType: "post",
+            frontmatter: { title: "Saved title" },
+            body: "",
+            updated: now,
+            created: now,
+            contentHash: "hash",
+          },
+        });
+      },
+    });
+    await act(async () =>
+      root.render(
+        <QueryClientProvider client={createStudioQueryClient()}>
+          <StudioApiProvider api={api}>
+            <NoteDraftContext.Provider value={new StudioNoteDrafts()}>
+              <StudioHomeView
+                role="trusted"
+                types={[
+                  {
+                    entityType: "post",
+                    label: "Posts",
+                    singularLabel: "Post",
+                    classification: "content",
+                    isSingleton: false,
+                    hasBody: true,
+                    count: 1,
+                    hierarchy: studioTypeHierarchy("post"),
+                    capabilities: {
+                      canRead: true,
+                      canCreate: true,
+                      canUpdate: true,
+                      canDelete: false,
+                      canExtract: false,
+                      canPublish: false,
+                      canAssist: false,
+                    },
+                  },
+                ]}
+                onNavigate={() => {}}
+                onAsk={() => {}}
+              />
+            </NoteDraftContext.Provider>
+          </StudioApiProvider>
+        </QueryClientProvider>,
+      ),
+    );
+    await waitFor(() => document.body.textContent.includes("Saved title"));
+    expect(
+      document
+        .querySelector('[aria-labelledby="home-unfinished"] a')
+        ?.getAttribute("href"),
+    ).toBe("/studio/entities/post/ok");
+    expect(document.body.textContent).not.toContain("Hidden");
+    expect(requests).toHaveLength(2);
+    expect(requests.join()).not.toContain("private");
+    expect(localStorage.getItem(draftKey("alex", "post:denied"))).toContain(
+      "Hidden prose",
+    );
+  });
+
+  it("distinguishes temporary Home conversation failures from revoked access and empty results", async () => {
+    const now = "2026-07-11T10:00:00Z";
+    const api = new StudioApi({
+      basePath: "/studio",
+      fetch: async (): Promise<Response> =>
+        Response.json({
+          now,
+          needsYou: [],
+          drafts: [],
+          published: [],
+          status: {
+            tone: "good",
+            text: "Ready",
+            history: { label: "History", href: "/studio/history" },
+          },
+        }),
+    });
+    const client = createStudioQueryClient();
+    let status = 200;
+    const fetch: AppFetch = async () =>
+      Response.json(
+        {
+          sessions:
+            status === 200
+              ? [{ id: "sample", title: "Saved discussion", lastActiveAt: now }]
+              : [],
+        },
+        { status },
+      );
+    await act(async () => {
+      root.render(
+        <QueryClientProvider client={client}>
+          <AppFetchProvider fetch={fetch}>
+            <StudioApiProvider api={api}>
+              <NoteDraftContext.Provider value={new StudioNoteDrafts()}>
+                <StudioHomeView
+                  role="trusted"
+                  chatApiPath="/api/chat"
+                  onAsk={() => {}}
+                  onNavigate={() => {}}
+                />
+              </NoteDraftContext.Provider>
+            </StudioApiProvider>
+          </AppFetchProvider>
+        </QueryClientProvider>,
+      );
+    });
+    const shown = (): string => document.body.textContent;
+    const refresh = async (code: number): Promise<void> => {
+      status = code;
+      await act(async () => {
+        await client.invalidateQueries({
+          queryKey: ["studio", "home", "conversations"],
+        });
+      });
+    };
+    await waitFor(() => shown().includes("Saved discussion"));
+    await refresh(503);
+    await waitFor(() => shown().includes("Showing earlier conversations"));
+    expect(shown()).toContain("Saved discussion");
+    await refresh(403);
+    await waitFor(() => shown().includes("Conversations unavailable"));
+    expect(shown()).not.toContain("Saved discussion");
+    await refresh(201);
+    await waitFor(() => !shown().includes("Conversations unavailable"));
+    expect(document.getElementById("home-continue")).toBeNull();
+  });
+
+  it("keeps a pending save, the next thought and the receipt across Home remounts", async () => {
+    const pending = Promise.withResolvers<Response>();
+    const home = {
+      role: "trusted",
+      onAsk: (): void => {},
+      onNavigate: (): void => {},
+    } as const;
+    const api = new StudioApi({
+      basePath: "/studio",
+      fetch: async (input, init): Promise<Response> => {
+        if (init?.method === "POST") {
+          requests.push(String(input));
+          return pending.promise;
+        }
+        return Response.json({
+          now: "2026-07-11T10:00:00Z",
+          needsYou: [],
+          drafts: [],
+          published: [],
+          status: {
+            tone: "good",
+            text: "Ready",
+            history: { label: "History", href: "/studio/history" },
+          },
+        });
+      },
+    });
+    const client = createStudioQueryClient();
+    const drafts = new StudioNoteDrafts();
+    const showHome = async (visible: boolean): Promise<void> =>
+      act(async () => {
+        root.render(
+          <QueryClientProvider client={client}>
+            <StudioApiProvider api={api}>
+              <NoteDraftContext.Provider value={drafts}>
+                {visible && <StudioHomeView {...home} />}
+              </NoteDraftContext.Provider>
+            </StudioApiProvider>
+          </QueryClientProvider>,
+        );
+      });
+    await showHome(true);
+    await waitFor(
+      () => document.querySelector("[data-home-composer] textarea") !== null,
+    );
+    const field = document.querySelector<HTMLTextAreaElement>(
+      "[data-home-composer] textarea",
+    );
+    if (!field) throw new Error("Home composer missing");
+    expect(field.placeholder).not.toContain("ask");
+    const type = async (text: string): Promise<void> => {
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(
+          HTMLTextAreaElement.prototype,
+          "value",
+        )?.set?.call(field, text);
+        field.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+    };
+    await type("Saturday cover");
+    const newline = new KeyboardEvent("keydown", {
+      key: "Enter",
+      shiftKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    await act(async () => {
+      field.dispatchEvent(newline);
+    });
+    expect(newline.defaultPrevented).toBe(false);
+    expect(requests).toHaveLength(0);
+    const save = document.querySelector<HTMLButtonElement>(
+      "[data-home-composer] button",
+    );
+    if (!save) throw new Error("Home save button missing");
+    expect(save.textContent).toBe("Save public note");
+    await act(async () => save.click());
+    await waitFor(() => save.textContent === "Saving…");
+    await type("Ask about opening times");
+    await showHome(false);
+    await showHome(true);
+    const returned = document.querySelector<HTMLButtonElement>(
+      "[data-home-composer] button",
+    );
+    if (!returned) throw new Error("Home save button missing after navigation");
+    expect(returned.textContent).toBe("Saving…");
+    expect(returned.disabled).toBe(true);
+    await act(async () => returned.click());
+    expect(requests).toHaveLength(1);
+    await showHome(false);
+    pending.resolve(
+      Response.json({ entityId: "saturday-cover", jobId: "saved" }),
+    );
+    await waitFor(() => drafts.readHomeSave()?.kind === "saved");
+    await showHome(true);
+    await waitFor(
+      () =>
+        document.querySelector("[data-home-composer] a")?.textContent ===
+        "Open Saturday cover",
+    );
+    expect(
+      document.querySelector<HTMLTextAreaElement>(
+        "[data-home-composer] textarea",
+      )?.value,
+    ).toBe("Ask about opening times");
+  });
+
+  it("retires a failed publish token until the author reviews a fresh confirmation", async () => {
+    const requests: string[] = [];
+    let reads = 0;
+    const show = async (unsaved = false): Promise<void> =>
+      act(async () =>
+        root.render(
+          <LifecycleActions
+            entityType="post"
+            entityId="quiet"
+            title="Quiet Fridays"
+            state="draft"
+            unsaved={unsaved}
+            onReview={async () => {
+              if (++reads === 1) throw new Error("Offline");
+            }}
+            lifecycle={{
+              field: "status",
+              initial: "draft",
+              states: [{ id: "draft", label: "Draft" }],
+              steps: [
+                {
+                  action: "publish",
+                  label: "Publish now",
+                  from: ["draft"],
+                  to: "published",
+                  primary: true,
+                  confirms: true,
+                },
+              ],
+            }}
+            onStep={async (request) => {
+              requests.push(request.confirmationToken ?? "prepare");
+              if (request.confirmed) throw new Error("The entry changed.");
+              return {
+                needsConfirmation: true,
+                summary: `Review ${requests.length}`,
+                token: `token-${requests.length}`,
+              };
+            }}
+          />,
+        ),
+      );
+    const click = async (label: string): Promise<void> => {
+      const button = [...document.querySelectorAll("button")].find(
+        (node) => node.textContent === label,
+      );
+      if (!button) throw new Error(`Missing action: ${label}`);
+      await act(async () => button.click());
+    };
+    await show();
+    await click("Publish now");
+    await click("Review again");
+    expect(reads).toBe(0);
+    requests.length = 0;
+    await click("Publish now");
+    await click("Confirm");
+    const dialog = document.querySelector('[role="alertdialog"]');
+    if (!dialog) throw new Error("Publication failure lost the dialog");
+    expect(dialog.querySelector('[role="alert"]')?.textContent).toContain(
+      "The entry changed.",
+    );
+    expect(
+      [...dialog.querySelectorAll("button")].map(
+        (button) => button.textContent,
+      ),
+    ).toEqual(["Close", "Review again"]);
+    await act(async () => {
+      window.dispatchEvent(new Event(TAKE_PRIMARY_STEP_EVENT));
+    });
+    expect(requests).toEqual(["prepare", "token-1"]);
+    await click("Review again");
+    expect(reads).toBe(1);
+    expect(dialog.textContent).toContain("Offline");
+    expect(dialog.textContent).not.toContain("Confirm");
+    await show(true);
+    expect(dialog.textContent).not.toContain("Review again");
+    await show();
+    await click("Review again");
+    expect(reads).toBe(2);
+    expect(document.querySelector('[role="alertdialog"]')).toBeNull();
+    expect(requests).toEqual(["prepare", "token-1"]);
+    await click("Publish now");
+    expect(
+      document.querySelector('[role="alertdialog"]')?.textContent,
+    ).toContain("Review 3");
+    expect(requests).toEqual(["prepare", "token-1", "prepare"]);
+  });
+
   it("does not inherit a historical folder from a note creation URL", async () => {
     const destinations: unknown[] = [];
     const api = new StudioApi({
@@ -299,6 +974,7 @@ describe("Studio App transport", () => {
               {
                 entityType: "note",
                 label: "Notes",
+                singularLabel: "Note",
                 isSingleton: false,
                 hasBody: false,
                 count: 1,
@@ -392,6 +1068,7 @@ describe("Studio App transport", () => {
               {
                 entityType: "section",
                 label: "Book sections",
+                singularLabel: "Book section",
                 isSingleton: false,
                 hasBody: false,
                 count: conflict ? 2 : 3,
@@ -414,7 +1091,7 @@ describe("Studio App transport", () => {
             entityType: "section",
             format: "frontmatter",
             isSingleton: false,
-            hasBody: false,
+            hasBody: true,
             fields: [],
           });
         if (url.pathname.endsWith("/hierarchy"))
@@ -494,6 +1171,8 @@ describe("Studio App transport", () => {
       () => document.querySelector('[aria-label="Folder trail"]') !== null,
     );
     expect(document.querySelector("h1")?.textContent).toBe("Book sections");
+    // The browser tab names the page, so tabs and history entries differ.
+    expect(document.title).toBe("Book sections — Brain");
     expect(history.location.search).toContain("prefix=%5B%22book-1%22%5D");
     await act(async () => history.back());
     await waitFor(
@@ -519,6 +1198,79 @@ describe("Studio App transport", () => {
     );
     if (!segment) throw new Error("Missing Segment");
     expect(segment.closest("[data-studio-creation-layout]")).not.toBeNull();
+    // A new entry starts where it is written, says it does not exist yet, and
+    // says why it cannot be created before it has a file name.
+    expect(
+      document
+        .querySelector("[data-body-mode]")
+        ?.getAttribute("data-body-mode"),
+    ).toBe("write");
+    expect(document.body.textContent).toContain("Not created yet");
+    expect(document.body.textContent).not.toContain("Unsaved changes");
+    expect(document.body.textContent).toContain(
+      "Name the file to create this entry.",
+    );
+    expect(document.title).toBe("New book section — Book sections — Brain");
+    // Where the save stands and why it cannot happen read as two phrases,
+    // not one run-together line.
+    const saveState = document.querySelector("[data-studio-save-state]");
+    expect(saveState?.querySelector('[role="status"]')?.textContent).toBe(
+      "Not created yet",
+    );
+    expect(saveState?.querySelector("#studio-save-reason")?.textContent).toBe(
+      "Name the file to create this entry.",
+    );
+    const sheet = document.createElement("style");
+    sheet.textContent = await readStudioStylesheet();
+    document.head.append(sheet);
+    if (!saveState) throw new Error("Missing save state");
+    expect(getComputedStyle(saveState).display).toBe("flex");
+    expect(getComputedStyle(saveState).columnGap).toBe("10px");
+    // An open entry has the room: the navigation folds to its rail.
+    const shell = document.querySelector("[data-studio-body]");
+    if (!shell) throw new Error("Missing Studio body");
+    expect(
+      document
+        .querySelector(".studio-navigation")
+        ?.getAttribute("data-collapsed"),
+    ).toBe("true");
+    expect(getComputedStyle(shell).gridTemplateColumns).toBe(
+      "68px minmax(0,1fr)",
+    );
+    // Properties are an inspector beside the document, on its right.
+    const editorForm = document.querySelector<HTMLFormElement>(
+      "form[data-studio-editor]",
+    );
+    const inspector = document.querySelector("aside[data-studio-properties]");
+    if (!editorForm || !inspector) throw new Error("Missing editor parts");
+    expect(getComputedStyle(inspector).gridColumn).toBe("2");
+    // ⌘\ hides it for this type and gives the document the width, wherever
+    // focus is on the page.
+    const toggleInspector = async (): Promise<void> => {
+      await act(async () => {
+        document.body.dispatchEvent(
+          new KeyboardEvent("keydown", {
+            key: "\\",
+            metaKey: true,
+            bubbles: true,
+          }),
+        );
+      });
+    };
+    await toggleInspector();
+    expect(editorForm.getAttribute("data-inspector")).toBe("hidden");
+    expect(getComputedStyle(inspector).display).toBe("none");
+    expect(getComputedStyle(editorForm).gridTemplateColumns).toBe(
+      "minmax(0,1fr)",
+    );
+    expect(localStorage.getItem("studio.inspector.section")).toBe("hidden");
+    await toggleInspector();
+    expect(editorForm.getAttribute("data-inspector")).toBe("shown");
+    expect(
+      [...document.querySelectorAll("button")].some(
+        (button) => button.textContent === "Create",
+      ),
+    ).toBe(true);
     await act(async () => {
       Object.getOwnPropertyDescriptor(
         windowInstance.HTMLInputElement.prototype,
@@ -542,6 +1294,7 @@ describe("Studio App transport", () => {
       entityType: "section",
       idPath: ["book-1", "intro"],
       frontmatter: {},
+      body: "",
     });
     await waitFor(() =>
       document.body.textContent.includes("Choose a different segment."),
@@ -574,6 +1327,230 @@ describe("Studio App transport", () => {
     expect(history.location.search).toBe("?prefix=%5B%22book-1%22%5D");
   });
 
+  it("opens the brain's images at their own address", async () => {
+    const api = new StudioApi({
+      basePath: "/studio",
+      fetch: async (input): Promise<Response> => {
+        const url = new URL(String(input), "http://brain.test");
+        if (url.pathname.endsWith("/types"))
+          return Response.json({
+            types: [
+              {
+                entityType: "post",
+                label: "Posts",
+                singularLabel: "Post",
+                isSingleton: false,
+                hasBody: true,
+                count: 0,
+                hierarchy: studioTypeHierarchy("post"),
+                capabilities: {
+                  canRead: true,
+                  canCreate: false,
+                  canUpdate: false,
+                  canDelete: false,
+                  canAssist: false,
+                  canPublish: false,
+                  canExtract: false,
+                },
+              },
+            ],
+            workspaces: [],
+          });
+        if (url.pathname.endsWith("/image-library"))
+          return Response.json({ total: 0, images: [] });
+        return Response.json({ directorySync: false, git: null });
+      },
+    });
+    const router = createStudioRouter(
+      "/studio",
+      App,
+      createMemoryHistory({ initialEntries: ["/studio/images"] }),
+    );
+    await act(async () =>
+      root.render(
+        <QueryClientProvider client={createStudioQueryClient()}>
+          <StudioApiProvider api={api}>
+            <RouterProvider router={router} />
+          </StudioApiProvider>
+        </QueryClientProvider>,
+      ),
+    );
+    await waitFor(
+      () => document.querySelector("[data-studio-images]") !== null,
+    );
+    expect(document.querySelector("[data-studio-images] h1")?.textContent).toBe(
+      "Images",
+    );
+  });
+
+  it("opens the brain's documents at their own address, on the one named", async () => {
+    const requests: string[] = [];
+    const api = new StudioApi({
+      basePath: "/studio",
+      fetch: async (input): Promise<Response> => {
+        const url = new URL(String(input), "http://brain.test");
+        requests.push(`${url.pathname}${url.search}`);
+        if (url.pathname.endsWith("/types"))
+          return Response.json({ types: [], workspaces: [] });
+        if (url.pathname.endsWith("/document-library"))
+          return Response.json({
+            total: 1,
+            documents: [
+              {
+                id: "field-report",
+                title: "Field report",
+                format: "PDF",
+                updated: "2026-07-01T00:00:00.000Z",
+              },
+            ],
+          });
+        if (url.pathname.endsWith("/document-details"))
+          return Response.json({
+            id: "field-report",
+            title: "Field report",
+            format: "PDF",
+            filename: "field-report.pdf",
+            updated: "2026-07-01T00:00:00.000Z",
+            contentHash: "hash",
+            usedIn: [],
+          });
+        return Response.json({ directorySync: false, git: null });
+      },
+    });
+    const history = createMemoryHistory({
+      // A link to the entry, as search, the palette and other pages make.
+      initialEntries: ["/studio/entities/document/field-report"],
+    });
+    const router = createStudioRouter("/studio", App, history);
+    await act(async () =>
+      root.render(
+        <QueryClientProvider client={createStudioQueryClient()}>
+          <StudioApiProvider api={api}>
+            <RouterProvider router={router} />
+          </StudioApiProvider>
+        </QueryClientProvider>,
+      ),
+    );
+    // The panel and the list load apart; wait for both.
+    await waitFor(
+      () =>
+        document.querySelector("[data-studio-document-details]") !== null &&
+        document.querySelector('[data-studio-document="field-report"]') !==
+          null,
+    );
+    expect(history.location.pathname).toBe("/studio/documents");
+    expect(history.location.search).toBe("?id=field-report");
+    expect(
+      document.querySelector("[data-studio-documents] h1")?.textContent,
+    ).toBe("Documents");
+    expect(
+      document
+        .querySelector('[data-studio-document="field-report"]')
+        ?.getAttribute("aria-pressed"),
+    ).toBe("true");
+    // The document is never read as an editor entry.
+    expect(requests.some((entry) => entry.includes("/entities?"))).toBe(false);
+  });
+
+  it("opens an entry on the writing, its Markdown one quiet step away", async () => {
+    const entity = {
+      id: "field-notes",
+      entityType: "post",
+      frontmatter: { title: "Field notes" },
+      body: "# Field notes\n\nWritten here.",
+      contentHash: "hash",
+      created: "2026-09-13T00:00:00Z",
+      updated: "2026-09-13T00:00:00Z",
+    };
+    const api = new StudioApi({
+      basePath: "/studio",
+      fetch: async (input): Promise<Response> => {
+        const url = new URL(String(input), "http://brain.test");
+        if (url.pathname.endsWith("/types"))
+          return Response.json({
+            types: [
+              {
+                entityType: "post",
+                label: "Posts",
+                singularLabel: "Post",
+                isSingleton: false,
+                hasBody: true,
+                count: 1,
+                hierarchy: studioTypeHierarchy("post"),
+                capabilities: {
+                  canRead: true,
+                  canCreate: true,
+                  canUpdate: true,
+                  canDelete: false,
+                  canAssist: false,
+                  canPublish: false,
+                  canExtract: false,
+                },
+              },
+            ],
+            workspaces: [],
+          });
+        if (url.pathname.endsWith("/schema"))
+          return Response.json({
+            entityType: "post",
+            format: "frontmatter",
+            isSingleton: false,
+            hasBody: true,
+            fields: [{ name: "title", label: "Title", widget: "string" }],
+          });
+        if (url.pathname.endsWith("/entities"))
+          return Response.json({ entity });
+        return Response.json({ directorySync: false, git: null });
+      },
+    });
+    const router = createStudioRouter(
+      "/studio",
+      App,
+      createMemoryHistory({
+        initialEntries: ["/studio/entities/post/field-notes"],
+      }),
+    );
+    await act(async () =>
+      root.render(
+        <QueryClientProvider client={createStudioQueryClient()}>
+          <StudioApiProvider api={api}>
+            <RouterProvider router={router} />
+          </StudioApiProvider>
+        </QueryClientProvider>,
+      ),
+    );
+    await waitFor(() => document.querySelector("[data-body-mode]") !== null);
+    expect(
+      document
+        .querySelector("[data-body-mode]")
+        ?.getAttribute("data-body-mode"),
+    ).toBe("write");
+    expect(
+      document
+        .querySelector("[data-markdown-toggle]")
+        ?.getAttribute("aria-pressed"),
+    ).toBe("false");
+    // ? lists the editor's keyboard shortcuts; typed into a field, it is text.
+    const press = async (target: EventTarget): Promise<void> => {
+      await act(async () => {
+        target.dispatchEvent(
+          new KeyboardEvent("keydown", { key: "?", bubbles: true }),
+        );
+      });
+    };
+    const title = document.querySelector('[name="title"]');
+    if (!title) throw new Error("Missing title");
+    await press(title);
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    await press(document.body);
+    await waitFor(() => document.querySelector('[role="dialog"]') !== null);
+    const shortcuts = document.querySelector('[role="dialog"]')?.textContent;
+    expect(shortcuts).toContain("Keyboard shortcuts");
+    expect(shortcuts).toContain("Save changes");
+    expect(shortcuts).toContain("Show or hide Details");
+    expect(shortcuts).toContain("Search or do anything");
+  });
+
   it("opens an existing singleton regardless of its stored ID depth", async () => {
     const entity = {
       id: "profile:singleton",
@@ -595,6 +1572,7 @@ describe("Studio App transport", () => {
               {
                 entityType: "profile",
                 label: "Profile",
+                singularLabel: "Profile",
                 isSingleton: true,
                 hasBody: false,
                 count: 1,
@@ -855,6 +1833,7 @@ describe("Studio App transport", () => {
                 {
                   entityType: "post",
                   label: "Posts",
+                  singularLabel: "Post",
                   count: 2,
                   hierarchy: studioTypeHierarchy("post"),
                   isSingleton: false,
@@ -919,7 +1898,7 @@ describe("Studio App transport", () => {
       await waitFor(() => document.querySelector("input")?.value === "first");
       await act(async () => {
         document
-          .querySelector("form")
+          .querySelector("form[data-studio-editor]")
           ?.dispatchEvent(
             new Event("submit", { bubbles: true, cancelable: true }),
           );
@@ -942,7 +1921,7 @@ describe("Studio App transport", () => {
           ),
         ),
       );
-      await settle();
+      await untilIdle(() => client.isMutating() + client.isFetching() > 0);
       expect(history.location.pathname).toBe("/studio/entities/post/second");
       expect(document.querySelector("input")?.value).toBe("second");
       expect(document.querySelector('[data-studio-status="error"]')).toBeNull();
@@ -955,7 +1934,16 @@ describe("Studio App transport", () => {
     const changes: unknown[] = [];
     const api = new StudioApi({
       basePath: "/studio",
-      fetch: async (): Promise<Response> => {
+      fetch: async (_url, init): Promise<Response> => {
+        // The field also reads the current image's details; only uploads count.
+        if (init?.method !== "POST")
+          return Response.json({
+            id: "old-image",
+            title: "Old",
+            alt: "Old",
+            altSource: "owner",
+            contentHash: "v1",
+          });
         uploads += 1;
         return uploads === 1
           ? Response.json({ error: "Connection interrupted" }, { status: 503 })
@@ -989,7 +1977,9 @@ describe("Studio App transport", () => {
       document.body.textContent.includes("Connection interrupted"),
     );
     expect(changes).toEqual([]);
-    expect(document.body.textContent).toContain("old-image");
+    // The previous image is still the one chosen: its details, and Remove.
+    expect(document.body.textContent).toContain("Old");
+    expect(document.body.textContent).toContain("Remove");
     expect(document.body.textContent).toContain("cover.png");
     const retry = [...document.querySelectorAll("button")].find(
       (button) => button.textContent === "Retry upload",
@@ -1002,7 +1992,7 @@ describe("Studio App transport", () => {
     expect(changes).toEqual(["new-image"]);
     expect(uploads).toBe(2);
     expect(document.body.textContent).toContain(
-      "Save changes to keep this reference",
+      "It stays once the entry is saved",
     );
     client.clear();
   });
@@ -1012,10 +2002,13 @@ describe("Studio App transport", () => {
     const changes: unknown[] = [];
     const api = new StudioApi({
       basePath: "/studio",
-      fetch: (): Promise<Response> =>
-        new Promise<Response>((resolve) => {
-          pending.resolve = resolve;
-        }),
+      // Only the upload waits; a record's own image is a request too.
+      fetch: async (input): Promise<Response> =>
+        String(input).endsWith("/upload")
+          ? new Promise<Response>((resolve) => {
+              pending.resolve = resolve;
+            })
+          : Response.json({}, { status: 404 }),
     });
     const client = createStudioQueryClient();
     const render = (record: string): void =>
@@ -1048,9 +2041,12 @@ describe("Studio App transport", () => {
     await act(async () =>
       pending.resolve(Response.json({ entityId: "late-image" })),
     );
-    await settle();
+    await untilIdle(() => client.isMutating() > 0);
     expect(changes).toEqual([]);
-    expect(document.body.textContent).toContain("second");
+    // The second record keeps its own image: the late upload is not shown
+    // as its own.
+    expect(document.body.textContent).not.toContain("Uploaded cover.png");
+    expect(document.body.textContent).toContain("Remove");
     client.clear();
   });
   it("restores collection position across page navigation, editor return, and Back", async () => {
@@ -1074,6 +2070,7 @@ describe("Studio App transport", () => {
               {
                 entityType: "post",
                 label: "Posts",
+                singularLabel: "Post",
                 isSingleton: false,
                 hasBody: false,
                 count: 76,
@@ -1137,11 +2134,13 @@ describe("Studio App transport", () => {
       `/studio/api/hierarchy?type=post&offset=25&limit=25&${filters}`,
     );
     expect(document.body.textContent).toContain("26–26 of 76");
-    await act(async () =>
-      document
-        .querySelector<HTMLButtonElement>("[data-studio-record]")
-        ?.click(),
+    // A row is a link to its entry, so it opens in a new tab or copies like
+    // any other; a plain click still opens it in place.
+    const row = document.querySelector<HTMLAnchorElement>(
+      "a[data-studio-record]",
     );
+    expect(row?.getAttribute("href")).toMatch(/^\/studio\/entities\/post\/./);
+    await act(async () => row?.click());
     await waitFor(
       () =>
         document.querySelector(
@@ -1158,8 +2157,11 @@ describe("Studio App transport", () => {
         .querySelector<HTMLButtonElement>(".studio-skip-content")
         ?.click(),
     );
-    expect(document.activeElement).toBe(form);
-    expect(form.getAttribute("role")).toBe("main");
+    const main = form.closest("main");
+    expect(form.getAttribute("aria-label")).toBe("Document editor");
+    expect(main).not.toBeNull();
+    expect(document.activeElement).toBe(main);
+    expect(form.hasAttribute("role")).toBe(false);
     let submissions = 0;
     form.requestSubmit = (): void => {
       submissions += 1;

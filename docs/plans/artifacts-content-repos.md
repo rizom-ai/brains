@@ -87,7 +87,7 @@ Reconcile renders `directory-sync.git.gitUrl: <contentRemote>`,
 Each phase is one capability, ships with its tests written first and an `@rizom/ops`
 changeset, and is accepted on the running smoke fleet before the next starts.
 Validation per phase: `bun test` in the touched workspaces, `bun run typecheck`, and
-`bun scripts/lint.mjs --force --filter <pkg>`.
+`bun run lint`.
 
 ### Phase 1 — a new smoke brain syncs through Artifacts
 

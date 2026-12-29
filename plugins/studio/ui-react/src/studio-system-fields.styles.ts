@@ -15,14 +15,13 @@ type SystemFieldStyle =
   | "value"
   | "list"
   | "collectionIntro"
-  | "collectionRow"
-  | "collectionTitle"
-  | "collectionMeta"
   | "onlyField"
   | "link";
 export const systemFieldStyles: Record<SystemFieldStyle, stylex.StyleXStyles> =
   stylex.create({
-    root: { minWidth: 0 },
+    // A form a person reads across: wide enough for two columns of fields,
+    // never the whole of a 1440 screen.
+    root: { minWidth: 0, maxWidth: 960 },
     collectionIntro: {
       margin: "20px 0 24px",
       color: "var(--console-text-dim)",
@@ -30,39 +29,19 @@ export const systemFieldStyles: Record<SystemFieldStyle, stylex.StyleXStyles> =
       lineHeight: 1.65,
       maxWidth: "75ch",
     },
-    collectionRow: {
-      gridTemplateColumns: "minmax(0, 1fr) auto",
-      alignItems: "center",
-      paddingBlock: 22,
-      "@media (max-width: 640px)": {
-        gridTemplateColumns: "minmax(0, 1fr) auto",
-        paddingBlock: 20,
-      },
-    },
-    collectionTitle: {
-      fontSize: 23,
-      fontWeight: 500,
-      "@media (max-width: 640px)": { fontSize: 21 },
-    },
-    collectionMeta: {
-      display: "block",
-      fontFamily: "var(--console-ui)",
-      fontSize: 12,
-      fontWeight: 400,
-      color: "var(--console-text-dim)",
-      marginTop: 7,
-    },
     grid: {
       display: "grid",
       gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)",
-      gap: "22px 28px",
-      "@media (max-width: 1000px)": { gridTemplateColumns: "minmax(0, 1fr)" },
+      gap: { default: "22px 28px", "@media (max-width: 640px)": "16px" },
+      "@media (max-width: 900px)": { gridTemplateColumns: "minmax(0, 1fr)" },
     },
     wide: { gridColumn: "1 / -1", minWidth: 0 },
     onlyField: { gridColumn: { default: null, ":only-child": "1 / -1" } },
     link: { color: "var(--console-text)", textUnderlineOffset: 3 },
     section: {
-      borderTop: "1px solid var(--console-rule-strong)",
+      borderTopWidth: 1,
+      borderTopStyle: "solid",
+      borderTopColor: "var(--console-rule-strong)",
       marginTop: 28,
       paddingTop: 24,
       minWidth: 0,
@@ -80,11 +59,11 @@ export const systemFieldStyles: Record<SystemFieldStyle, stylex.StyleXStyles> =
       lineHeight: 1.65,
       maxWidth: "75ch",
       margin: "24px 36px 0",
-      "@media (max-width: 640px)": { margin: "22px 20px 0" },
+      "@media (max-width: 640px)": { margin: "22px 16px 0" },
     },
     bodyHeading: {
       padding: "26px 36px 0",
-      "@media (max-width: 640px)": { padding: "22px 20px 0" },
+      "@media (max-width: 640px)": { padding: "22px 16px 0" },
     },
     description: {
       color: "var(--console-text-dim)",
@@ -100,7 +79,9 @@ export const systemFieldStyles: Record<SystemFieldStyle, stylex.StyleXStyles> =
       gridTemplateColumns: "minmax(120px, 160px) minmax(0, 1fr)",
       gap: "8px 24px",
       paddingBlock: 18,
-      borderTop: "1px solid var(--console-rule-strong)",
+      borderTopWidth: 1,
+      borderTopStyle: "solid",
+      borderTopColor: "var(--console-rule-strong)",
       "@media (max-width: 640px)": { gridTemplateColumns: "minmax(0, 1fr)" },
     },
     term: {

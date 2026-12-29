@@ -22,13 +22,14 @@ function dashboardFixtureInput(
 
 const widgetIds = [
   "agent-discovery:skills",
-  "topics:topics-knowledge-map",
+  "knowledge-map:knowledge-map",
   "agent-discovery:agent-proximity",
+  "wishlist:top-wishes",
 ];
 
 function chatStatus(fixtureState: string | null): string | undefined {
   return dashboardFixtureInput(fixtureState).appInfo.interactions.find(
-    (interaction) => interaction.id === "chat",
+    (interaction) => interaction.id === "public-ask",
   )?.status;
 }
 
@@ -43,7 +44,7 @@ describe("dashboardFixtureInput", () => {
     expect(input.widgetScripts).toEqual(["/* proximity */"]);
     expect(chatStatus(null)).toBe("available");
     // The proximity widget draws itself from the source beside its view.
-    for (const id of ["agent-discovery:skills", "topics:topics-knowledge-map"])
+    for (const id of ["agent-discovery:skills", "knowledge-map:knowledge-map"])
       expect(
         safeParseRuntimeDashboardWidgetData(input.widgets[id]?.data).success,
       ).toBe(true);
@@ -92,6 +93,8 @@ describe("dashboardFixtureInput", () => {
     const input = dashboardFixtureInput("waiting");
     expect(input.widgets).toEqual({});
     expect(chatStatus("waiting")).toBe("disabled");
+    // Waiting on its projection, the brain reports itself degraded.
+    expect(input.readiness?.operationalStatus).toBe("degraded");
     expect(
       input.appInfo.interactions.find((interaction) => interaction.id === "a2a")
         ?.status,

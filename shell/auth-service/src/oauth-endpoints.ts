@@ -1,8 +1,9 @@
+import { MATRIX_USER_ID_CLAIM } from "./openid-claims";
 import { randomUUID } from "node:crypto";
-import { isIP } from "node:net";
 import type { Clock } from "@brains/utils/effect";
 import {
   InvalidGrantError,
+  SessionEndedError,
   type AuthorizationCodePersistence,
 } from "./auth-code-store";
 import {
@@ -22,6 +23,13 @@ import type { AuthKeyStore } from "./key-store";
 import type { AuthSessionRecord } from "./session-store";
 import { signJwt } from "./jwt";
 import {
+  CONNECTION_CLAIM,
+  getBearerToken,
+  verifyLiveAccessToken,
+} from "./token-verifier";
+import { hashToken } from "./token-hash";
+import type { JwksResponse } from "./types";
+import {
   hasMatchingClientMetadataRedirectUri,
   hasMatchingRedirectUri,
 } from "./redirect-uri";
@@ -32,15 +40,20 @@ import {
   parseRequestBody,
   stringEntries,
 } from "./http-responses";
-import { htmlResponse } from "./http-responses";
+import { htmlResponse, redirectTargetSource } from "./http-responses";
+import { AttemptLimiter, type AttemptLimits } from "./attempt-limiter";
 import { OAuthClientMaintenanceSupervisor } from "./oauth-client-maintenance-supervisor";
+import { normalizeIssuer } from "@brains/plugins";
 import { renderAuthorizePage, unauthorizedHtmlResponse } from "./pages";
 import type { ValidAuthorizationRequest } from "./types";
+import type { SignInApprovalStore } from "./sign-in-approval-store";
 
 const AUTHORIZATION_APPROVAL_TOKEN_TTL_SECONDS = 10 * 60;
-const CLIENT_REGISTRATION_RATE_LIMIT = 30;
-const CLIENT_REGISTRATION_GLOBAL_RATE_LIMIT = 300;
-const CLIENT_REGISTRATION_RATE_WINDOW_SECONDS = 60;
+const CLIENT_REGISTRATION_LIMITS: AttemptLimits = {
+  perSource: 30,
+  overall: 300,
+  windowSeconds: 60,
+};
 const UNKNOWN_CLIENT_REGISTRATION_SOURCE = "unknown";
 const UNCONSENTED_CLIENT_RETENTION_SECONDS = 7 * 24 * 60 * 60;
 const DEFAULT_CLIENT_PRUNE_INTERVAL_MS = 60 * 60 * 1000;
@@ -54,6 +67,7 @@ interface AuthorizationApprovalTokenState {
   codeChallenge: string;
   scope?: string;
   state?: string;
+  nonce?: string;
   expiresAt: number;
 }
 
@@ -67,6 +81,23 @@ export interface OAuthEndpointsOptions {
    * nominal, so nothing could stand in for it without being asserted into one.
    */
   keyStore: Pick<AuthKeyStore, "getPrivateJwk">;
+  /** Verifies the access tokens presented to `/userinfo`. */
+  getJwks: () => Promise<JwksResponse>;
+  /**
+   * The profile of a token subject, or undefined when the subject is not an
+   * active user. Called only for `openid` requests.
+   */
+  resolveProfile: (subject: string) => Promise<OpenIdProfile | undefined>;
+  /**
+   * Sign-ins this brain approved for another brain, remembered per person
+   * and client. Without it every sign-in asks.
+   */
+  signInApprovals?: Pick<SignInApprovalStore, "remember" | "isRemembered">;
+  /** Told when a client redeems a sign-in code for a subject. */
+  onCodeRedeemed?: (input: {
+    clientId: string;
+    subject: string;
+  }) => Promise<void>;
   clientMetadataDocumentResolver?: ClientMetadataDocumentResolver;
   clientMaintenanceIntervalMs?: number;
   /** Package-private deterministic clock for maintenance lifecycle tests. */
@@ -76,18 +107,62 @@ export interface OAuthEndpointsOptions {
   runClientMaintenance?: (operation: () => Promise<void>) => Promise<void>;
 }
 
-function clientRegistrationSource(request: Request): string {
-  // Hosted brains run behind a proxy that canonicalizes these headers. Direct
-  // requests without one share a conservative fallback bucket.
-  for (const header of ["cf-connecting-ip", "x-forwarded-for", "x-real-ip"]) {
-    const value = request.headers.get(header);
-    if (!value) continue;
-    for (const candidate of value.split(",")) {
-      const address = candidate.trim();
-      if (isIP(address) !== 0) return address.toLowerCase();
-    }
-  }
-  return UNKNOWN_CLIENT_REGISTRATION_SOURCE;
+/** The profile claims an ID token and `/userinfo` carry for one subject. */
+export interface OpenIdProfile {
+  name: string;
+  preferredUsername: string;
+  /** Their account on this brain's own homeserver, once they proved it. */
+  matrixUserId?: string;
+}
+
+/**
+ * A request from another brain that only signs a person in: a client named
+ * by its metadata document, asking for openid and at most their profile.
+ */
+export function isSignInOnlyRequest(
+  params: ValidAuthorizationRequest,
+): boolean {
+  const scopes = params.scope?.split(/\s+/).filter(Boolean) ?? [];
+  return (
+    isClientMetadataDocumentId(params.clientId) &&
+    scopes.includes("openid") &&
+    scopes.every((scope) => scope === "openid" || scope === "profile")
+  );
+}
+
+function hasScope(scope: string | undefined, name: string): boolean {
+  return scope?.split(/\s+/).includes(name) ?? false;
+}
+
+function profileClaims(
+  profile: OpenIdProfile | undefined,
+  scope: string | undefined,
+): Record<string, string> {
+  return profile && hasScope(scope, "profile")
+    ? {
+        name: profile.name,
+        preferred_username: profile.preferredUsername,
+        ...(profile.matrixUserId
+          ? { [MATRIX_USER_ID_CLAIM]: profile.matrixUserId }
+          : {}),
+      }
+    : {};
+}
+
+function bearerError(
+  status: 401 | 403,
+  error: "invalid_token" | "insufficient_scope",
+  description: string,
+): Response {
+  return jsonResponse({ error, error_description: description }, status, {
+    "WWW-Authenticate": `Bearer error="${error}", error_description="${description}"`,
+  });
+}
+
+/** The host-resolved visitor address picks the bucket; headers never do.
+ * Callers without one share a conservative fallback bucket. */
+function clientRegistrationSource(visitorAddress: string | undefined): string {
+  return visitorAddress?.toLowerCase() ?? UNKNOWN_CLIENT_REGISTRATION_SOURCE;
 }
 
 /**
@@ -103,6 +178,15 @@ export class OAuthEndpoints {
     request: Request,
   ) => Promise<AuthSessionRecord | undefined>;
   private readonly keyStore: Pick<AuthKeyStore, "getPrivateJwk">;
+  private readonly getJwks: () => Promise<JwksResponse>;
+  private readonly resolveProfile: (
+    subject: string,
+  ) => Promise<OpenIdProfile | undefined>;
+  private readonly onCodeRedeemed:
+    | ((input: { clientId: string; subject: string }) => Promise<void>)
+    | undefined;
+  private readonly signInApprovals:
+    Pick<SignInApprovalStore, "remember" | "isRemembered"> | undefined;
   private readonly clientMetadataDocumentResolver: ClientMetadataDocumentResolver;
   private readonly clientMaintenanceIntervalMs: number;
   private readonly clientMaintenanceClock: Clock.Clock | undefined;
@@ -114,8 +198,9 @@ export class OAuthEndpoints {
     string,
     AuthorizationApprovalTokenState
   >();
-  private readonly clientRegistrationAttempts = new Map<string, number[]>();
-  private globalClientRegistrationAttempts: number[] = [];
+  private readonly clientRegistrations = new AttemptLimiter(
+    CLIENT_REGISTRATION_LIMITS,
+  );
   private clientMaintenanceSupervisor:
     OAuthClientMaintenanceSupervisor | undefined;
   private clientMaintenanceStopPromise: Promise<void> | undefined;
@@ -126,6 +211,10 @@ export class OAuthEndpoints {
     this.refreshTokenStore = options.refreshTokenStore;
     this.resolveSession = options.resolveSession;
     this.keyStore = options.keyStore;
+    this.getJwks = options.getJwks;
+    this.resolveProfile = options.resolveProfile;
+    this.onCodeRedeemed = options.onCodeRedeemed;
+    this.signInApprovals = options.signInApprovals;
     this.clientMetadataDocumentResolver =
       options.clientMetadataDocumentResolver ??
       new ClientMetadataDocumentResolver();
@@ -160,11 +249,44 @@ export class OAuthEndpoints {
       return new Response(validation.error, { status: 400 });
     }
 
+    const signIn = isSignInOnlyRequest(validation.params);
+    if (
+      signIn &&
+      (await this.signInApprovals?.isRemembered(
+        session.subject,
+        validation.params.clientId,
+      ))
+    ) {
+      return this.codeResponse(request, validation.params, issuer, session);
+    }
+
     const approvalToken = this.createAuthorizationApprovalToken(
       session,
       validation.params,
     );
-    return htmlResponse(renderAuthorizePage(validation.params, approvalToken));
+    const signInPrompt = signIn
+      ? {
+          // The host the client id names, never the name it declares.
+          host: new URL(validation.params.clientId).host,
+          name:
+            (await this.resolveProfile(session.subject))?.name ??
+            "your account",
+        }
+      : undefined;
+    // The approval post redirects to the client, and Chrome checks that hop
+    // against form-action too.
+    const redirectSource = redirectTargetSource(validation.params.redirectUri);
+    return htmlResponse(
+      (nonce) =>
+        renderAuthorizePage(
+          validation.params,
+          approvalToken,
+          nonce,
+          signInPrompt,
+        ),
+      200,
+      { formActionSources: redirectSource ? [redirectSource] : [] },
+    );
   }
 
   async handleAuthorizeApproval(
@@ -177,10 +299,8 @@ export class OAuthEndpoints {
     }
 
     const form = await request.formData();
-    const validation = await this.validateAuthorizationRequest(
-      new URLSearchParams(stringEntries(form)),
-      issuer,
-    );
+    const asked = new URLSearchParams(stringEntries(form));
+    const validation = await this.validateAuthorizationRequest(asked, issuer);
     if (!validation.success) {
       return new Response(validation.error, { status: 400 });
     }
@@ -196,26 +316,86 @@ export class OAuthEndpoints {
         validation.params,
       )
     ) {
-      return new Response("Invalid authorization approval token", {
-        status: 400,
+      // Pressed twice, too late, or the brain started again in between: it is
+      // approved nowhere, so they are asked again rather than left there.
+      asked.delete("approval_token");
+      return new Response(null, {
+        status: 303,
+        headers: {
+          location: `/authorize?${asked}`,
+          "cache-control": "no-store",
+        },
       });
     }
-
-    const code = await this.authCodeStore.createCode({
-      clientId: validation.params.clientId,
-      redirectUri: validation.params.redirectUri,
-      codeChallenge: validation.params.codeChallenge,
-      ...(validation.params.scope ? { scope: validation.params.scope } : {}),
-      subject: session.subject,
-    });
-
-    const redirect = new URL(validation.params.redirectUri);
-    redirect.searchParams.set("code", code.code);
-    if (validation.params.state) {
-      redirect.searchParams.set("state", validation.params.state);
+    if (isSignInOnlyRequest(validation.params)) {
+      await this.signInApprovals?.remember(
+        session.subject,
+        validation.params.clientId,
+      );
     }
 
-    return Response.redirect(redirect.toString(), 302);
+    return this.codeResponse(request, validation.params, issuer, session);
+  }
+
+  /**
+   * Authorize a request for a subject without a browser: the caller has
+   * already decided the subject may use the client. Returns the client's
+   * callback carrying the code, as an approval at the authorize page does.
+   */
+  async authorizeForSubject(
+    params: URLSearchParams,
+    issuer: string,
+    subject: string,
+  ): Promise<string> {
+    const validation = await this.validateAuthorizationRequest(params, issuer);
+    if (!validation.success) throw new Error(validation.error);
+    return this.issueCodeRedirect(validation.params, issuer, { subject });
+  }
+
+  /** Sends the code to the client, or the person to the login once signed out. */
+  private async codeResponse(
+    request: Request,
+    params: ValidAuthorizationRequest,
+    issuer: string,
+    session: AuthSessionRecord,
+  ): Promise<Response> {
+    try {
+      return Response.redirect(
+        await this.issueCodeRedirect(params, issuer, session),
+        302,
+      );
+    } catch (error) {
+      if (error instanceof SessionEndedError) {
+        return unauthorizedHtmlResponse(request);
+      }
+      throw error;
+    }
+  }
+
+  /** A session's id makes the code depend on that session still standing. */
+  private async issueCodeRedirect(
+    params: ValidAuthorizationRequest,
+    issuer: string,
+    { subject, id: sessionId }: { subject: string; id?: string },
+  ): Promise<string> {
+    const code = await this.authCodeStore.createCode({
+      clientId: params.clientId,
+      redirectUri: params.redirectUri,
+      codeChallenge: params.codeChallenge,
+      ...(params.scope ? { scope: params.scope } : {}),
+      ...(params.nonce ? { nonce: params.nonce } : {}),
+      subject,
+      ...(sessionId ? { sessionId } : {}),
+    });
+
+    const redirect = new URL(params.redirectUri);
+    redirect.searchParams.set("code", code.code);
+    if (params.state) {
+      redirect.searchParams.set("state", params.state);
+    }
+    // Who answers, so a client of several cannot take one for another.
+    redirect.searchParams.set("iss", normalizeIssuer(issuer));
+    return redirect.toString();
   }
 
   private createAuthorizationApprovalToken(
@@ -233,6 +413,7 @@ export class OAuthEndpoints {
       codeChallenge: params.codeChallenge,
       ...(params.scope ? { scope: params.scope } : {}),
       ...(params.state ? { state: params.state } : {}),
+      ...(params.nonce ? { nonce: params.nonce } : {}),
       expiresAt:
         Math.floor(Date.now() / 1000) +
         AUTHORIZATION_APPROVAL_TOKEN_TTL_SECONDS,
@@ -257,7 +438,8 @@ export class OAuthEndpoints {
       stored.redirectUri === params.redirectUri &&
       stored.codeChallenge === params.codeChallenge &&
       stored.scope === params.scope &&
-      stored.state === params.state
+      stored.state === params.state &&
+      stored.nonce === params.nonce
     );
   }
 
@@ -287,6 +469,7 @@ export class OAuthEndpoints {
     const codeChallengeMethod = params.get("code_challenge_method");
     const requestedScope = params.get("scope") ?? undefined;
     const state = params.get("state") ?? undefined;
+    const nonce = params.get("nonce") ?? undefined;
 
     if (responseType !== "code") {
       return { success: false, error: "Unsupported response_type" };
@@ -333,6 +516,7 @@ export class OAuthEndpoints {
         codeChallenge,
         ...(scope ? { scope } : {}),
         ...(state ? { state } : {}),
+        ...(nonce ? { nonce } : {}),
         clientName: client.client_name ?? client.client_id,
       },
     };
@@ -353,15 +537,18 @@ export class OAuthEndpoints {
   async handleClientRegistration(
     request: Request,
     issuer: string,
+    visitorAddress?: string,
   ): Promise<Response> {
-    if (!this.consumeClientRegistrationAttempt(request)) {
+    if (
+      !this.clientRegistrations.admit(clientRegistrationSource(visitorAddress))
+    ) {
       return jsonResponse(
         {
           error: "temporarily_unavailable",
           error_description: "Client registration rate limit exceeded",
         },
         429,
-        { "Retry-After": String(CLIENT_REGISTRATION_RATE_WINDOW_SECONDS) },
+        { "Retry-After": String(CLIENT_REGISTRATION_LIMITS.windowSeconds) },
       );
     }
 
@@ -384,43 +571,6 @@ export class OAuthEndpoints {
       }
       throw error;
     }
-  }
-
-  private consumeClientRegistrationAttempt(request: Request): boolean {
-    const now = Math.floor(Date.now() / 1000);
-    const windowStart = now - CLIENT_REGISTRATION_RATE_WINDOW_SECONDS;
-    this.globalClientRegistrationAttempts =
-      this.globalClientRegistrationAttempts.filter(
-        (attemptedAt) => attemptedAt > windowStart,
-      );
-    if (
-      this.globalClientRegistrationAttempts.length >=
-      CLIENT_REGISTRATION_GLOBAL_RATE_LIMIT
-    ) {
-      return false;
-    }
-
-    for (const [source, attempts] of this.clientRegistrationAttempts) {
-      const activeAttempts = attempts.filter(
-        (attemptedAt) => attemptedAt > windowStart,
-      );
-      if (activeAttempts.length === 0) {
-        this.clientRegistrationAttempts.delete(source);
-      } else if (activeAttempts.length !== attempts.length) {
-        this.clientRegistrationAttempts.set(source, activeAttempts);
-      }
-    }
-
-    const source = clientRegistrationSource(request);
-    const attempts = this.clientRegistrationAttempts.get(source) ?? [];
-    if (attempts.length >= CLIENT_REGISTRATION_RATE_LIMIT) {
-      return false;
-    }
-
-    attempts.push(now);
-    this.clientRegistrationAttempts.set(source, attempts);
-    this.globalClientRegistrationAttempts.push(now);
-    return true;
   }
 
   async startClientMaintenance(): Promise<void> {
@@ -541,11 +691,14 @@ export class OAuthEndpoints {
         redirectUri,
         codeVerifier,
       });
+      await this.onCodeRedeemed?.({ clientId, subject: consumed.subject });
       return await this.createTokenResponse({
         issuer,
         clientId,
         subject: consumed.subject,
         ...(consumed.scope ? { scope: consumed.scope } : {}),
+        ...(consumed.nonce ? { nonce: consumed.nonce } : {}),
+        redeemedCode: code,
       });
     } catch (error) {
       if (error instanceof InvalidGrantError) {
@@ -590,18 +743,12 @@ export class OAuthEndpoints {
     clientId: string;
     subject: string;
     scope?: string;
+    nonce?: string;
     refreshToken?: string;
+    redeemedCode?: string;
   }): Promise<Response> {
     const issuedAt = Math.floor(Date.now() / 1000);
     const expiresIn = 15 * 60;
-    const accessToken = await signJwt(await this.keyStore.getPrivateJwk(), {
-      iss: options.issuer,
-      sub: options.subject,
-      aud: options.clientId,
-      iat: issuedAt,
-      exp: issuedAt + expiresIn,
-      ...(options.scope ? { scope: options.scope } : {}),
-    });
     const refreshToken =
       options.refreshToken ??
       (
@@ -609,8 +756,35 @@ export class OAuthEndpoints {
           clientId: options.clientId,
           subject: options.subject,
           ...(options.scope ? { scope: options.scope } : {}),
+          ...(options.redeemedCode
+            ? { redeemedCode: options.redeemedCode }
+            : {}),
         })
       ).token;
+    const accessToken = await signJwt(await this.keyStore.getPrivateJwk(), {
+      iss: options.issuer,
+      sub: options.subject,
+      aud: options.clientId,
+      iat: issuedAt,
+      exp: issuedAt + expiresIn,
+      [CONNECTION_CLAIM]: hashToken(refreshToken),
+      ...(options.scope ? { scope: options.scope } : {}),
+    });
+
+    const idToken = hasScope(options.scope, "openid")
+      ? await signJwt(await this.keyStore.getPrivateJwk(), {
+          iss: options.issuer,
+          sub: options.subject,
+          aud: options.clientId,
+          iat: issuedAt,
+          exp: issuedAt + expiresIn,
+          ...(options.nonce ? { nonce: options.nonce } : {}),
+          ...profileClaims(
+            await this.resolveProfile(options.subject),
+            options.scope,
+          ),
+        })
+      : undefined;
 
     return jsonResponse({
       access_token: accessToken,
@@ -618,6 +792,50 @@ export class OAuthEndpoints {
       expires_in: expiresIn,
       ...(options.scope ? { scope: options.scope } : {}),
       refresh_token: refreshToken,
+      ...(idToken ? { id_token: idToken } : {}),
+    });
+  }
+
+  /** OpenID Connect UserInfo: the profile behind an `openid` access token. */
+  async handleUserinfoRequest(
+    request: Request,
+    issuer: string,
+  ): Promise<Response> {
+    const token = getBearerToken(request);
+    if (!token) {
+      return bearerError(401, "invalid_token", "A bearer token is required");
+    }
+
+    let verified;
+    try {
+      verified = await verifyLiveAccessToken(
+        token,
+        await this.getJwks(),
+        this.refreshTokenStore,
+        { issuer },
+      );
+    } catch {
+      // Any verification failure is the caller's token, not a server fault.
+      return bearerError(401, "invalid_token", "The access token is invalid");
+    }
+    if (!verified) {
+      return bearerError(401, "invalid_token", "The access token was revoked");
+    }
+    if (!verified.scope.includes("openid")) {
+      return bearerError(
+        403,
+        "insufficient_scope",
+        "The access token was issued without openid",
+      );
+    }
+
+    const profile = await this.resolveProfile(verified.subject);
+    if (!profile) {
+      return bearerError(401, "invalid_token", "The account is not active");
+    }
+    return jsonResponse({
+      sub: verified.subject,
+      ...profileClaims(profile, verified.scope.join(" ")),
     });
   }
 

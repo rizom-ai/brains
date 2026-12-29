@@ -50,12 +50,6 @@ describe("command routing", () => {
       expect(result.command).toBe("sync");
     });
 
-    it("should route 'build' with --preview flag", () => {
-      const result = parseArgs(["build", "--preview"]);
-      expect(result.command).toBe("build");
-      expect(result.flags["preview"]).toBe(true);
-    });
-
     it("should route unknown commands to registry", () => {
       const result = parseArgs(["foobar"]);
       expect(result.command).toBe("foobar");

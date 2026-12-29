@@ -1,5 +1,6 @@
+import { DEFAULT_PUBLIC_TURN_MICRO_USD } from "@brains/contracts";
 import { z } from "@brains/utils/zod";
-import { resolveTextProvider } from "@brains/plugins";
+import { resolveTextProvider } from "@brains/sdk/internal/interface-runtime";
 import { guestPolicySchema, type GuestPolicy } from "./guest-policy";
 
 const localOriginSchema: z.ZodString = z.string().refine((value) => {
@@ -35,8 +36,8 @@ const providerNames: Readonly<Record<string, string>> = {
 };
 
 /**
- * Shared execution defaults. A hosted policy still needs explicit authorization,
- * and its owner's budget is the ceiling: these counts only stop floods, sized
+ * Shared execution defaults. A hosted policy opens only on the brain's budget,
+ * which is the ceiling: these counts only stop floods, sized
  * well above what one site's visitors ask.
  */
 export function createDefaultGuestPolicy(
@@ -70,7 +71,10 @@ export function createDefaultGuestPolicy(
     retention: { idleSeconds: 3600, maxAgeSeconds: 3600 },
     // An answer whose cost cannot be measured is charged maxTurnUsd. The daily
     // budget bounds a configured policy only.
-    budget: { dailyUsd: 4, maxTurnUsd: 0.05 },
+    budget: {
+      dailyUsd: 4,
+      maxTurnUsd: DEFAULT_PUBLIC_TURN_MICRO_USD / 1_000_000,
+    },
     usageRecord: {
       maxRecords: 1000,
       maxDenialRecords: 1000,
@@ -94,11 +98,12 @@ export const guestPresetSchema: z.ZodUnion<
   [z.ZodLiteral<false>, z.ZodLiteral<"local-test">, typeof localPresetSchema]
 > = z.union([z.literal(false), z.literal("local-test"), localPresetSchema]);
 
+/** The guest policy a configured preset resolves to; unset, guest chat is off. */
 export function resolveGuestPreset(
-  input: z.output<typeof guestPresetSchema>,
+  input: z.output<typeof guestPresetSchema> | undefined,
   model: string,
 ): GuestPolicy {
-  if (input === false) return { enabled: false };
+  if (input === undefined || input === false) return { enabled: false };
   return createDefaultGuestPolicy(
     localPresetSchema.parse(input === "local-test" ? { preset: input } : input)
       .origin,

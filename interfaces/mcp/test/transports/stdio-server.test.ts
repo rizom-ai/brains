@@ -37,7 +37,7 @@ describe("StdioMCPServer", () => {
     });
 
     it("should throw when starting without MCP server", async () => {
-      expect(stdioServer.start()).rejects.toThrow(
+      await expect(stdioServer.start()).rejects.toThrow(
         "MCP server not connected. Call connectMCPServer() first.",
       );
     });
@@ -45,7 +45,9 @@ describe("StdioMCPServer", () => {
     it("should throw when starting already running server", async () => {
       stdioServer.connectMCPServer(mockMcpServer);
       await stdioServer.start();
-      expect(stdioServer.start()).rejects.toThrow("Server is already running");
+      await expect(stdioServer.start()).rejects.toThrow(
+        "Server is already running",
+      );
     });
 
     it("should stop server", async () => {

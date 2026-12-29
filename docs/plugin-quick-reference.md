@@ -4,13 +4,13 @@ Use this checklist when choosing a declarative extension family. For package and
 
 ## Choose a definition family
 
-| Need                                                          | Entry point               | Use                                                             |
-| ------------------------------------------------------------- | ------------------------- | --------------------------------------------------------------- |
-| Durable markdown-backed entities and deterministic derivation | `@rizom/brain/entities`   | `defineEntity()`, `defineProjection()`, `defineEntityPackage()` |
-| Tools, resources, prompts, templates, views, or durable jobs  | `@rizom/brain/services`   | `defineServicePlugin()`, `defineTool()`, `defineJob()`          |
-| HTTP routes or supervised event listeners                     | `@rizom/brain/interfaces` | `defineInterface()`, `defineRoute()`, `defineDaemon()`          |
-| Conversational or outbound channels                           | `@rizom/brain/interfaces` | `defineMessageInterface()`                                      |
-| Site layouts, routes, sections, content, and assets           | `@rizom/site`             | `defineSite()`, `defineSection()`, `sectionGroup()`             |
+| Need                                                           | Entry point               | Use                                                                      |
+| -------------------------------------------------------------- | ------------------------- | ------------------------------------------------------------------------ |
+| Durable markdown-backed entities and deterministic derivation  | `@rizom/brain/entities`   | `defineEntity()`, `defineProjection()`, `defineEntityPackage()`          |
+| Reads, actions, resources, prompts, templates, or durable jobs | `@rizom/brain/services`   | `defineServicePlugin()`, `defineRead()`, `defineAction()`, `defineJob()` |
+| HTTP routes or supervised event listeners                      | `@rizom/brain/interfaces` | `defineInterface()`, `defineRoute()`, `defineDaemon()`                   |
+| Conversational or outbound channels                            | `@rizom/brain/interfaces` | `defineMessageInterface()`                                               |
+| Site layouts, routes, sections, content, and assets            | `@rizom/site`             | `defineSite()`, `defineSection()`, `sectionGroup()`                      |
 
 Every extension package default-exports one definition. A package with several concerns composes focused packages rather than exposing runtime classes.
 
@@ -21,7 +21,7 @@ Import helpers and the blessed `z` from one family entry point:
 <!-- public-authoring-example: quick-service-import -->
 
 ```ts
-import { defineServicePlugin, defineTool, z } from "@rizom/brain/services";
+import { defineRead, defineServicePlugin, z } from "@rizom/brain/services";
 ```
 
 Do not import:
@@ -38,40 +38,57 @@ Declare one config schema. `use()` and `brain.yaml` accept its inferred input; d
 <!-- public-authoring-example: quick-service-definition -->
 
 ```ts
-import { defineServicePlugin, defineTool, z } from "@rizom/brain/services";
+import { defineRead, defineServicePlugin, z } from "@rizom/brain/services";
 
-export default defineServicePlugin({
-  id: "demo",
-  config: z.object({ greeting: z.string().default("Hello") }),
-  setup: ({ config }) => ({
-    greet: (name: string) => `${config.greeting}, ${name}`,
-  }),
-  tools: ({ state }) => [
-    defineTool({
-      name: "greet",
-      description: "Return a greeting.",
-      input: z.object({ name: z.string() }),
-      output: z.object({ message: z.string() }),
-      execute: ({ input }) => ({ message: state.greet(input.name) }),
-    }),
-  ],
+const greet = defineRead({
+  name: "greet",
+  description: "Return a greeting.",
+  permission: "trusted",
+  input: z.object({ name: z.string() }),
+  output: z.object({ message: z.string() }),
 });
+
+export default defineServicePlugin(
+  {
+    id: "demo",
+    config: z.object({ greeting: z.string().default("Hello") }),
+    setup: ({ config }) => ({
+      greet: (name: string) => `${config.greeting}, ${name}`,
+    }),
+  },
+  {
+    operations: (context) => [
+      greet.bind(context, ({ input, state }) => ({
+        message: state.greet(input.name),
+      })),
+    ],
+  },
+);
 ```
 
-Package name, version, and runtime capability scoping are loader-owned.
+The first argument says what the package is and sets up the `state` it holds; the second says what it does with that state. Package name, version, and runtime capability scoping are loader-owned.
+
+Use `defineRead` for a query and `defineAction` for a change. Bind both in `operations`. Use `brain package api capabilities` to see which shared tools accept them. Keep `defineTool` for a specific tool contract that does not fit an operation, such as a write with an existing non-batch input.
 
 ## Templates and entity data
 
-Entity definitions do not directly declare presentation templates. Read an
-entity through a service job, transform it into a schema-backed render value,
-and call the service-local formatter:
+An entity type can declare presentation `templates` and a `feed` of its own
+through `defineEntity()`; the entity fixture's
+[presentation canary](../packages/brain-cli/test/fixtures/public-authoring/entity/src/presentation-type-canary.ts)
+shows both. Formatting that a service's work produces belongs in that service's
+`templates`: read the entity through a service job, transform it into a
+schema-backed render value, and call the service-local formatter:
 
 <!-- public-authoring-example: quick-template-flow source=packages/brain-cli/test/fixtures/public-authoring/service/src/index.tsx -->
 
 ```ts
 const saved = await entities.get(bookmark, input.bookmarkId);
 if (!saved) {
-  throw new Error(`Bookmark not found: ${input.bookmarkId}`);
+  // The code reaches whoever reads the job's status; the message stays
+  // with the brain's diagnostics.
+  throw new SdkError("not_found", {
+    message: `Bookmark not found: ${input.bookmarkId}`,
+  });
 }
 
 const result = state.summarize(saved.id, saved.metadata.title, saved.content);
@@ -82,21 +99,20 @@ await progress.report({
   message: "Digest ready",
 });
 // Entity data reaches the template only through the declared render schema.
-await messaging.publish({
-  topic: "digest-ready",
-  data: { ...result, markdown: templates.format("digest", result) },
+await messaging.publish(digestReady, {
+  ...result,
+  markdown: templates.format("digest", result),
 });
 ```
 
 Declare `digest` under the owning service's `templates` field. The runtime
-validates `value` against that template's schema before formatting it. A service
-`view` adds web rendering and must reuse the exact schema object when it shares
-the template key.
+validates `value` against that template's schema before formatting it. The same
+template renders on the web when it declares `renderers.web`, a component given
+the parsed value as props.
 
 Do not confuse service templates with an entity's persistence `markdown` codec
-or a site's `namespace.section` route template. The generic
-`@rizom/brain/templates` subpath remains an advanced exact-version API. See
-[Entity data, templates, and views](./external-plugin-authoring.md#entity-data-templates-and-views)
+or a site's `namespace:section` route template. See
+[Entity data and templates](./external-plugin-authoring.md#entity-data-and-templates)
 for the complete rules and checked reference.
 
 ## Lifecycle ownership

@@ -40,6 +40,7 @@ const validReport: RuntimeReadiness = {
       latestClaimAgeMs: 10,
       oldestProcessingAgeMs: 10,
       staleLeaseCount: 0,
+      unclaimablePending: 0,
       workerSessions: {
         total: 1,
         active: 1,

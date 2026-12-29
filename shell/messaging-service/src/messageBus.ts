@@ -16,7 +16,10 @@ import {
   type MessageValidationSchema,
 } from "./message-validator";
 import { OperationProvenanceSchema } from "@brains/contracts";
-import { OperationContext } from "@brains/operation-context";
+import {
+  OperationContext,
+  outsidePeerContent,
+} from "@brains/operation-context";
 
 /**
  * Message bus for handling messages between components
@@ -87,24 +90,30 @@ export class MessageBus implements IMessageBus {
   /**
    * Send a message and get response (implements IMessageBus interface)
    */
-  async send<T = unknown, R = unknown>(
+  async send<T = unknown>(
     request: MessageBusSendRequest<T>,
-  ): Promise<MessageResponse<R>> {
-    const response = await this.dispatchWithProvenance(request, (message) =>
-      this.publisher.publish(message, request.broadcast),
-    );
-    return toMessageResponse<R>(request.type, response);
+  ): Promise<MessageResponse> {
+    const dispatch = (): ReturnType<MessagePublisher["publish"]> =>
+      this.dispatchWithProvenance(request, (message) =>
+        this.publisher.publish(message, request.broadcast),
+      );
+    // Whoever hears of an event works on its own account; whoever answers a
+    // request works for the one that sent it.
+    const response = await (request.broadcast
+      ? outsidePeerContent(dispatch)
+      : dispatch());
+    return toMessageResponse(request.type, response);
   }
 
   /** Collect one response from every matching handler in registration order. */
-  async collect<T = unknown, R = unknown>(
+  async collect<T = unknown>(
     request: MessageBusSendRequest<T>,
-  ): Promise<MessageResponse<R>[]> {
+  ): Promise<MessageResponse[]> {
     const responses = await this.dispatchWithProvenance(request, (message) =>
       this.publisher.collect(message),
     );
     return responses.map((response) =>
-      toMessageResponse<R>(request.type, response),
+      toMessageResponse(request.type, response),
     );
   }
 

@@ -31,6 +31,7 @@ import {
 } from "@brains/deploy-support/push-target";
 import { type RunCommand } from "@brains/deploy-support/run-subprocess";
 import { getErrorMessage } from "@brains/utils/error";
+import { escapeRegExp } from "@brains/utils/string-utils";
 
 export interface SecretsPushOptions {
   env?: NodeJS.ProcessEnv | undefined;
@@ -136,7 +137,12 @@ export async function pushSecrets(
     if (pushedSecretNames.length > 0) {
       logger(`Secrets: ${pushedSecretNames.join(", ")}`);
     }
-    logMissingSchemaSecrets(logger, skippedKeys, schemaSecretInfo);
+    logMissingSchemaSecrets(
+      logger,
+      skippedKeys,
+      schemaSecretInfo,
+      pushedSecretNames,
+    );
 
     return {
       target,
@@ -160,7 +166,12 @@ export async function pushSecrets(
     );
     updateSchemaWithBitwardenMappings(schemaPath, bitwarden.mappings);
     logBitwardenPush(logger, bitwarden);
-    logMissingSchemaSecrets(logger, skippedKeys, schemaSecretInfo);
+    logMissingSchemaSecrets(
+      logger,
+      skippedKeys,
+      schemaSecretInfo,
+      pushedSecretNames,
+    );
 
     return {
       target,
@@ -175,7 +186,12 @@ export async function pushSecrets(
     logger,
   });
 
-  logMissingSchemaSecrets(logger, skippedKeys, schemaSecretInfo);
+  logMissingSchemaSecrets(
+    logger,
+    skippedKeys,
+    schemaSecretInfo,
+    pushedSecretNames,
+  );
 
   return {
     target,
@@ -287,12 +303,18 @@ function logMissingSchemaSecrets(
   logger: (message: string) => void,
   skippedKeys: string[],
   schemaSecrets: Map<string, EnvSchemaEntry>,
+  pushedKeys: readonly string[],
 ): void {
-  logMissingSecrets(
-    logger,
-    skippedKeys,
-    (key) => schemaSecrets.get(key)?.required ?? false,
-  );
+  logMissingSecrets(logger, skippedKeys, (key) => {
+    const entry = schemaSecrets.get(key);
+    if (!entry) return false;
+    // A conditional variable is required once the one it follows is set.
+    return (
+      entry.required ||
+      (entry.requiredWhenSet !== undefined &&
+        pushedKeys.includes(entry.requiredWhenSet))
+    );
+  });
 }
 
 function logBitwardenPush(
@@ -376,10 +398,6 @@ function ensureBitwardenRootDecorators(content: string): string {
   }
 
   return lines.join("\n");
-}
-
-function escapeRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
 function collectSecretValues(

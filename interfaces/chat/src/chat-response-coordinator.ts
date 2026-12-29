@@ -1,3 +1,9 @@
+import type { ChatHost } from "./chat-host";
+import type { AgentResponse, StructuredChatCard } from "@brains/contracts";
+import { playbookProgressContract } from "@brains/contracts";
+import { isPeerMessageTool } from "@brains/contracts/chat";
+import { PlaybookNotices } from "./playbook-notices";
+import type { InterfaceRuntime } from "@brains/sdk/internal/interface-runtime";
 import {
   buildConfirmationResponseParts,
   buildResponsePlan,
@@ -8,16 +14,13 @@ import {
   PendingApprovalTracker,
   parseConfirmationIntent,
   routeConfirmationResponse,
-  type AgentResponse,
-  type InterfacePluginContext,
   type JobProgressEvent,
   type MessageInterfaceOutput,
   type ResponsePlan,
-  type StructuredChatCard,
-  type UserPermissionLevel,
-} from "@brains/plugins";
+} from "@brains/sdk/internal/interface-runtime";
 import type { FileUpload, SentMessage } from "chat";
 import { ApprovalCardTracker } from "./approval-card-tracker";
+import { postBudgetRefusal, withPublicChatBudget } from "./public-chat-budget";
 import { ArtifactDeliveryResolver } from "./artifact-delivery";
 import { ChatCardBuilder } from "./chat-cards";
 import { chunkForChannel, toPlatformText } from "./chat-platform";
@@ -26,20 +29,38 @@ import {
   toChatCardOutput,
   toPlatformPostOutput,
 } from "./chat-output";
+import {
+  readersFor,
+  contentLevel,
+  stillFits,
+  type Asker,
+  type Place,
+  type PlacedThread,
+} from "./place-level";
 import type { ThreadRegistry } from "./thread-registry";
 import type { ChatThread } from "./types";
 
 const GENERIC_APPROVAL_TEXT =
   /^(?:(?:confirmation|approval) required|please confirm(?: this action)?)\.?$/i;
 
+/** Said in place of an answer written for a smaller circle than reads it now. */
+const PLACE_CHANGED =
+  "Who can read this conversation changed while I was working, so I kept my answer back. Please ask again.";
+const PLACE_CHANGED_CONFIRMED =
+  "Who can read this conversation changed while I was working, so I kept the result back.";
+/** The same of a job, which may not say who could read when it started. */
+const PLACE_CHANGED_JOB =
+  "A job asked for here has ended. Who can read this conversation may have changed since, so I kept the result back. Whoever asked for it can ask me for it.";
+
 interface PendingJobArtifactDelivery {
   card: Extract<StructuredChatCard, { kind: "attachment" }>;
   channelId: string;
-  userPermissionLevel: UserPermissionLevel;
+  asker: Asker;
 }
 
 interface ChatResponseCoordinatorDeps {
-  getContext: () => InterfacePluginContext | undefined;
+  host: ChatHost;
+  request: InterfaceRuntime["request"];
   getDisplayBaseUrl: () => string | undefined;
   registerPromptAction: (
     threadId: string,
@@ -63,6 +84,11 @@ interface ChatResponseCoordinatorDeps {
     channelId: string,
   ) => void;
   threadRegistry: ThreadRegistry;
+  /** The thread by its id, also when the registry has forgotten it. */
+  findThread: (threadId: string) => Promise<ChatThread | undefined>;
+  /** Who can read along, read anew for everything posted. */
+  placeOf: (thread: PlacedThread) => Promise<Place>;
+  jobStartedIn: (jobId: string, place: Place) => void;
   logger: {
     debug: (message: string, context?: Record<string, unknown>) => void;
     error: (message: string, context?: Record<string, unknown>) => void;
@@ -86,6 +112,7 @@ export class ChatResponseCoordinator {
   private readonly cardBuilder: ChatCardBuilder;
   private readonly artifactDelivery: ArtifactDeliveryResolver;
   private readonly approvalCards: ApprovalCardTracker;
+  private readonly notices = new PlaybookNotices();
 
   constructor(deps: ChatResponseCoordinatorDeps) {
     this.deps = deps;
@@ -94,7 +121,7 @@ export class ChatResponseCoordinator {
       registerPromptAction: deps.registerPromptAction,
     });
     this.artifactDelivery = new ArtifactDeliveryResolver({
-      getContext: deps.getContext,
+      host: deps.host,
       getDisplayBaseUrl: deps.getDisplayBaseUrl,
       logger: deps.logger,
     });
@@ -104,11 +131,9 @@ export class ChatResponseCoordinator {
     });
     this.pendingApprovals = new PendingApprovalTracker({
       loadMessages: async (conversationId): Promise<readonly unknown[]> => {
-        return (
-          (await deps
-            .getContext()
-            ?.conversations.getMessages(conversationId, { limit: 50 })) ?? []
-        );
+        return deps.host.conversations.getMessages(conversationId, {
+          limit: 50,
+        });
       },
       onRestoreError: (error, conversationId): void => {
         deps.logger.debug("Failed to load pending chat approvals", {
@@ -121,6 +146,7 @@ export class ChatResponseCoordinator {
 
   clear(): void {
     this.pendingJobArtifacts.clear();
+    this.notices.clear();
   }
 
   isActiveSlackConfirmation(conversationId: string): boolean {
@@ -136,7 +162,8 @@ export class ChatResponseCoordinator {
     conversationId: string;
     thread: ChatThread;
     approvalIds: Set<string>;
-    userPermissionLevel: UserPermissionLevel;
+    asker: Asker;
+    place: Place;
     isAnchor: boolean;
     metadata?: Record<string, unknown>;
   }): Promise<boolean> {
@@ -168,12 +195,18 @@ export class ChatResponseCoordinator {
       return true;
     }
 
+    const reply = input.message.trim().toLowerCase();
+    const forPlaybook =
+      reply === "yes for guide" ||
+      reply === `yes for guide ${routed.approvalId.toLowerCase()}`;
     await this.confirmApproval({
       thread: input.thread,
       conversationId: input.conversationId,
       approvalId: routed.approvalId,
       confirmed: routed.confirmed,
-      userPermissionLevel: input.userPermissionLevel,
+      ...(forPlaybook ? { forPlaybook: true } : {}),
+      asker: input.asker,
+      place: input.place,
       isAnchor: input.isAnchor,
       ...(input.metadata ? { metadata: input.metadata } : {}),
     });
@@ -185,7 +218,9 @@ export class ChatResponseCoordinator {
     conversationId: string;
     approvalId: string;
     confirmed: boolean;
-    userPermissionLevel: UserPermissionLevel;
+    forPlaybook?: boolean;
+    asker: Asker;
+    place: Place;
     isAnchor: boolean;
     metadata?: Record<string, unknown>;
   }): Promise<void> {
@@ -195,33 +230,63 @@ export class ChatResponseCoordinator {
       this.activeSlackConfirmationConversations.add(input.conversationId);
     }
     try {
-      const response = await this.deps
-        .getContext()
-        ?.agent.confirmPendingAction(
+      const resolve = (): Promise<AgentResponse> =>
+        this.deps.host.agent.confirmPendingAction(
           input.conversationId,
           input.confirmed,
           input.approvalId,
           {
-            userPermissionLevel: input.userPermissionLevel,
+            userPermissionLevel: input.asker.permissionLevel,
+            ...readersFor(input.place, input.asker.userId),
             isAnchor: input.isAnchor,
             interfaceType: platform,
             channelId: input.thread.id,
             channelName: input.thread.isDM ? "DM" : input.thread.channelId,
             ...input.metadata,
+            ...(input.forPlaybook ? { forPlaybook: true } : {}),
           },
         );
+      // A confirmed action may generate a follow-up. Declining never does.
+      const response = input.confirmed
+        ? await withPublicChatBudget(
+            this.deps.host,
+            {
+              permissionLevel: input.asker.permissionLevel,
+              isAnchor: input.isAnchor,
+            },
+            resolve,
+          )
+        : await resolve();
+      if (!response) {
+        await postBudgetRefusal(input.thread);
+        return;
+      }
+      // Nothing came of the answer, so there is no receipt to show.
+      if (response.approvalState !== undefined) {
+        if (response.approvalState === "expired") {
+          this.pendingApprovals.removeApproval(
+            input.conversationId,
+            input.approvalId,
+          );
+          await this.approvalCards.expire(
+            input.conversationId,
+            input.approvalId,
+          );
+        }
+        await input.thread.post(toPlatformText(input.thread.id, response.text));
+        return;
+      }
       this.pendingApprovals.removeApproval(
         input.conversationId,
         input.approvalId,
       );
-      if (!response) return;
-
       await this.renderAgentResponse({
         thread: input.thread,
         channelId: input.thread.id,
         conversationId: input.conversationId,
         response,
-        userPermissionLevel: input.userPermissionLevel,
+        asker: input.asker,
+        place: input.place,
         confirmation: {
           approvalId: input.approvalId,
           confirmed: input.confirmed,
@@ -239,9 +304,12 @@ export class ChatResponseCoordinator {
     channelId: string;
     conversationId: string;
     response: AgentResponse;
-    userPermissionLevel: UserPermissionLevel;
+    asker: Asker;
+    /** The place as it was when the answer was written. */
+    place: Place;
     confirmation?: { approvalId: string; confirmed: boolean };
   }): Promise<void> {
+    const userPermissionLevel = contentLevel(input.place, input.asker);
     if (input.confirmation) {
       this.pendingApprovals.syncFromResponse(
         input.conversationId,
@@ -258,9 +326,18 @@ export class ChatResponseCoordinator {
       input.response,
       input.conversationId,
     );
+    if (!stillFits(await this.deps.placeOf(input.thread), input.place)) {
+      await input.thread.post(
+        toPlatformText(
+          input.thread.id,
+          input.confirmation ? PLACE_CHANGED_CONFIRMED : PLACE_CHANGED,
+        ),
+      );
+      return;
+    }
     const artifactDelivery = await this.artifactDelivery.resolve(
       input.response.cards,
-      input.userPermissionLevel,
+      { content: userPermissionLevel, asker: input.asker.permissionLevel },
     );
     const plan = buildResponsePlan(input.response, {
       deniedCardIds: artifactDelivery.deniedCardIds,
@@ -268,10 +345,11 @@ export class ChatResponseCoordinator {
     this.rememberPendingJobArtifacts(
       plan,
       input.channelId,
-      input.userPermissionLevel,
+      input.asker,
       artifactDelivery.deliveredCardIds,
       artifactDelivery.deniedCardIds,
     );
+    for (const jobId of plan.jobIds) this.deps.jobStartedIn(jobId, input.place);
     let resolvedNativeApproval = false;
     if (input.confirmation) {
       const display = formatConfirmationResult(
@@ -292,6 +370,9 @@ export class ChatResponseCoordinator {
     );
     const confirmations = approvals?.confirmations;
     const isSlack = input.thread.adapter.name === "slack";
+    // Matrix shows a card as one more message, so there the answer says it.
+    const sourcesInAnswer =
+      input.thread.adapter.name === "matrix" && !input.confirmation;
     const hasArtifact = plan.directives.some(
       (directive) => directive.kind === "artifact",
     );
@@ -324,6 +405,31 @@ export class ChatResponseCoordinator {
     const suppressPrimaryMessage =
       suppressGenericConfirmation || suppressConfirmationResult;
 
+    const progress =
+      userPermissionLevel === "admin"
+        ? await this.deps.request(playbookProgressContract, {
+            conversationId: input.conversationId,
+            userPermissionLevel,
+          })
+        : undefined;
+    // A native receipt must not replace the peer's answer or a guide's follow-up.
+    const peerReply =
+      input.confirmation?.confirmed &&
+      input.response.cards?.some(
+        (card) =>
+          card.kind === "tool-approval" &&
+          card.id === input.confirmation?.approvalId &&
+          card.state === "output-available" &&
+          isPeerMessageTool(card.toolName),
+      );
+    const notice = [
+      peerReply && input.response.text,
+      input.confirmation?.confirmed && input.response.confirmationFollowUp,
+      progress?.status === "answered" &&
+        this.notices.change(input.conversationId, progress.data),
+    ]
+      .filter(Boolean)
+      .join("\n\n");
     const message = input.confirmation
       ? this.formatConfirmationResponsePayload(
           input.response,
@@ -333,16 +439,24 @@ export class ChatResponseCoordinator {
             input.response,
           ),
           artifactDelivery.deniedCardIds,
+          notice,
         )
-      : this.formatAgentResponseText(plan, artifactDelivery.deniedCardIds);
-    const messageId = suppressPrimaryMessage
-      ? undefined
-      : await this.sendAgentResponseWithFiles({
-          thread: input.thread,
-          channelId: input.channelId,
-          message,
-          files: artifactDelivery.files,
-        });
+      : [
+          this.formatAgentResponseText(plan, artifactDelivery.deniedCardIds),
+          sourcesInAnswer && namedSources(plan),
+          notice,
+        ]
+          .filter(Boolean)
+          .join("\n\n");
+    const messageId =
+      suppressPrimaryMessage && !notice
+        ? undefined
+        : await this.sendAgentResponseWithFiles({
+            thread: input.thread,
+            channelId: input.channelId,
+            message: suppressPrimaryMessage && notice ? notice : message,
+            files: artifactDelivery.files,
+          });
     const artifactMessageId = await this.sendArtifactCards(
       input.thread,
       plan,
@@ -351,7 +465,9 @@ export class ChatResponseCoordinator {
     await this.sendSupplementalCards(
       input.thread,
       plan,
-      suppressConfirmationResult,
+      (card) =>
+        (suppressConfirmationResult && card.kind === "tool-approval") ||
+        (sourcesInAnswer && card.kind === "sources"),
     );
     if (isSlack && confirmations && confirmations.length > 1) {
       const approvalHelp = formatPendingConfirmationHelp(confirmations);
@@ -376,6 +492,12 @@ export class ChatResponseCoordinator {
     }
   }
 
+  /** Says that a job ended and nothing of what came of it. */
+  async holdBackJob(jobId: string, thread: ChatThread): Promise<void> {
+    this.pendingJobArtifacts.delete(jobId);
+    await thread.post(toPlatformText(thread.id, PLACE_CHANGED_JOB));
+  }
+
   async deliverCompletedJobArtifacts(
     event: Pick<JobProgressEvent, "id" | "status">,
   ): Promise<void> {
@@ -390,13 +512,16 @@ export class ChatResponseCoordinator {
     this.pendingJobArtifacts.delete(event.id);
 
     for (const delivery of pending) {
-      const thread = this.deps.threadRegistry.get(delivery.channelId);
+      const thread = await this.deps.findThread(delivery.channelId);
       if (!thread) continue;
       try {
-        const resolved = await this.artifactDelivery.resolve(
-          [delivery.card],
-          delivery.userPermissionLevel,
-        );
+        const resolved = await this.artifactDelivery.resolve([delivery.card], {
+          content: contentLevel(
+            await this.deps.placeOf(thread),
+            delivery.asker,
+          ),
+          asker: delivery.asker.permissionLevel,
+        });
         if (resolved.files.length === 0) continue;
         const sent = await thread.post(
           thread.adapter.name === "slack"
@@ -420,7 +545,7 @@ export class ChatResponseCoordinator {
   private rememberPendingJobArtifacts(
     plan: ResponsePlan,
     channelId: string,
-    userPermissionLevel: UserPermissionLevel,
+    asker: Asker,
     deliveredCardIds: ReadonlySet<string>,
     deniedCardIds: ReadonlySet<string>,
   ): void {
@@ -435,7 +560,7 @@ export class ChatResponseCoordinator {
       const pending = this.pendingJobArtifacts.get(directive.card.jobId) ?? [];
       this.pendingJobArtifacts.set(directive.card.jobId, [
         ...pending.filter((entry) => entry.card.id !== directive.card.id),
-        { card: directive.card, channelId, userPermissionLevel },
+        { card: directive.card, channelId, asker },
       ]);
     }
   }
@@ -466,6 +591,7 @@ export class ChatResponseCoordinator {
     confirmed: boolean,
     remainingApprovalHelp?: string,
     deniedCardIds?: Set<string>,
+    notice?: string,
   ): MessageInterfaceOutput {
     const result = buildConfirmationResponseParts({
       response,
@@ -477,6 +603,7 @@ export class ChatResponseCoordinator {
       formatPendingConfirmationHelp,
     });
 
+    if (notice) result.parts.push(notice);
     return {
       card: {
         type: "card",
@@ -560,13 +687,11 @@ export class ChatResponseCoordinator {
   private async sendSupplementalCards(
     thread: ChatThread,
     plan: ResponsePlan,
-    suppressToolApproval = false,
+    isSkipped: (card: StructuredChatCard) => boolean,
   ): Promise<void> {
     for (const directive of plan.directives) {
       if (directive.kind !== "supplemental") continue;
-      if (suppressToolApproval && directive.card.kind === "tool-approval") {
-        continue;
-      }
+      if (isSkipped(directive.card)) continue;
       const built = this.cardBuilder.buildSupplementalCard(
         thread.id,
         directive.card,
@@ -584,4 +709,14 @@ export class ChatResponseCoordinator {
       this.deps.threadRegistry.trackMessage(thread.id, sent);
     }
   }
+}
+
+/** Where an answer comes from, in one line. */
+function namedSources(plan: ResponsePlan): string {
+  const names = plan.directives.flatMap((directive) =>
+    directive.kind === "supplemental" && directive.card.kind === "sources"
+      ? directive.card.sources.map(({ title, source }) => title ?? source)
+      : [],
+  );
+  return names.length > 0 ? `Sources: ${[...new Set(names)].join(", ")}` : "";
 }

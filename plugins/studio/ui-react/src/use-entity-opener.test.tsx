@@ -22,6 +22,7 @@ import {
   initialEditorWorkflowState,
   type EditorWorkflowAction,
 } from "./editor-workflow";
+import { studioKeys } from "./queries";
 import { createStudioQueryClient } from "./query-client";
 import type { MobileEditorPane } from "./app-view";
 import {
@@ -29,6 +30,10 @@ import {
   type EntityOpener,
   type EntityOpenerInput,
 } from "./use-entity-opener";
+import { deferred, type Deferred } from "@brains/utils/deferred";
+import { watchRequests } from "../../test/fixtures/settled";
+
+const { watch, held, settle } = watchRequests();
 
 const capabilities: StudioTypeCapabilities = {
   canRead: true,
@@ -44,6 +49,7 @@ const noteType: EntityTypeInfo = {
   entityType: "note",
   classification: "content",
   label: "Notes",
+  singularLabel: "Note",
   isSingleton: false,
   hasBody: true,
   count: 1,
@@ -63,22 +69,10 @@ function entity(id: string): EntityDetail {
   };
 }
 
-interface Deferred {
-  resolve: () => void;
-  promise: Promise<void>;
-}
-
-function deferred(): Deferred {
-  let resolve: () => void = () => undefined;
-  const promise = new Promise<void>((done) => {
-    resolve = done;
-  });
-  return { resolve, promise };
-}
-
 interface Transport {
   api: StudioApi;
   entityFetches: string[];
+  schemaFetches: string[];
   /** Hold an entity response until released. */
   hold: (id: string) => Deferred;
 }
@@ -88,7 +82,7 @@ it("opens a missing singleton as a clean creation draft through the route lifecy
   const harness = createHarness(transport, "/studio/grouping-definitions");
   const api = new StudioApi({
     basePath: "/studio",
-    fetch: async (input): Promise<Response> => {
+    fetch: watch(async (input): Promise<Response> => {
       const url = new URL(String(input), "http://brain.test");
       if (url.pathname.endsWith("/schema"))
         return Response.json({
@@ -108,7 +102,7 @@ it("opens a missing singleton as a clean creation draft through the route lifecy
       if (url.pathname.endsWith("/hierarchy"))
         return Response.json({ entities: [], folders: [], total: 0 });
       return Response.json({}, { status: 404 });
-    },
+    }),
   });
   await harness.render({
     api,
@@ -150,14 +144,87 @@ it("starts a new entry in the open folder only when its type nests", async () =>
   expect(await created(true)).toEqual(["a"]);
 });
 
-function createTransport(): Transport {
+it("starts a new entry from the starter its route names, filed under the starter's title", async () => {
+  const formType: EntityTypeInfo = {
+    ...noteType,
+    entityType: "form",
+    hasBody: false,
+    hierarchy: { kind: "folder", nested: false },
+    starters: [
+      {
+        id: "quiz",
+        label: "Quiz — scored questions with results",
+        description: "Two scored questions.",
+        fields: { title: "Quick quiz", target: "quiz-result" },
+      },
+    ],
+  };
+  const api = new StudioApi({
+    basePath: "/studio",
+    fetch: watch(async (input): Promise<Response> => {
+      const url = new URL(String(input), "http://brain.test");
+      if (url.pathname.endsWith("/schema"))
+        return Response.json({
+          entityType: "form",
+          format: "frontmatter",
+          isSingleton: false,
+          hasBody: false,
+          fields: [
+            { name: "title", label: "Title", widget: "text", required: true },
+            { name: "target", label: "Target", widget: "text", required: true },
+            {
+              name: "visibility",
+              label: "Visibility",
+              widget: "select",
+              required: true,
+              default: "public",
+              options: ["public"],
+            },
+          ],
+        });
+      return Response.json({}, { status: 404 });
+    }),
+  });
+  const started = async (routeSearch: string): Promise<unknown> => {
+    const harness = createHarness(createTransport(), "/studio/entities/form");
+    await harness.render({
+      api,
+      createMode: true,
+      entityType: "form",
+      routeTarget: { kind: "collection", entityType: "form" },
+      routeSearch,
+      activeType: formType,
+    });
+    return harness.dispatches.reduce(
+      editorWorkflowReducer,
+      initialEditorWorkflowState,
+    );
+  };
+
+  expect(await started("?mode=create&starter=quiz")).toMatchObject({
+    mode: { kind: "create", segment: "quick-quiz", segmentFollowsTitle: true },
+    draft: { title: "Quick quiz", target: "quiz-result", visibility: "public" },
+    body: "",
+  });
+  // A starter nobody offers, or none, opens an empty editor as before.
+  for (const search of ["?mode=create&starter=gone", "?mode=create"])
+    expect(await started(search)).toMatchObject({
+      mode: { kind: "create", segment: "" },
+      draft: { visibility: "public" },
+    });
+});
+
+function createTransport(schemaGate?: Deferred): Transport {
   const entityFetches: string[] = [];
+  const schemaFetches: string[] = [];
   const holds = new Map<string, Deferred>();
   const api = new StudioApi({
     basePath: "/studio",
-    fetch: async (input): Promise<Response> => {
+    fetch: watch(async (input): Promise<Response> => {
       const url = new URL(String(input), "http://brain.test");
-      if (url.pathname.endsWith("/schema"))
+      if (url.pathname.endsWith("/schema")) {
+        schemaFetches.push(url.searchParams.get("id") ?? "type");
+        if (schemaGate) await held(schemaGate.promise);
         return Response.json({
           entityType: "note",
           format: "frontmatter",
@@ -165,18 +232,26 @@ function createTransport(): Transport {
           hasBody: true,
           fields: [],
         });
+      }
       if (url.pathname.endsWith("/entities")) {
         const id = url.searchParams.get("id") ?? "";
         entityFetches.push(id);
-        await holds.get(id)?.promise;
+        if (id === "withdrawn" || id === "unreachable")
+          return Response.json(
+            { error: "Unavailable" },
+            { status: id === "withdrawn" ? 404 : 503 },
+          );
+        const gate = holds.get(id);
+        if (gate) await held(gate.promise);
         return Response.json({ entity: entity(id) });
       }
       return Response.json({}, { status: 404 });
-    },
+    }),
   });
   return {
     api,
     entityFetches,
+    schemaFetches,
     hold: (id): Deferred => {
       const gate = deferred();
       holds.set(id, gate);
@@ -238,7 +313,6 @@ function createHarness(transport: Transport, initialPath: string): Harness {
       dispatches.push(action);
     },
     setMobilePane: () => undefined,
-    setBodyMode: () => undefined,
     setFieldAssistState: () => undefined,
   });
   return {
@@ -255,9 +329,7 @@ function createHarness(transport: Transport, initialPath: string): Harness {
           createElement(QueryClientProvider, { client }, createElement(Probe)),
         );
       });
-      await act(async () => {
-        await new Promise((resolve) => setTimeout(resolve, 20));
-      });
+      await settle();
     },
     opener: (): EntityOpener => {
       if (!latest) throw new Error("hook did not render");
@@ -273,6 +345,32 @@ function openedIds(dispatches: EditorWorkflowAction[]): string[] {
 }
 
 describe("useEntityOpener", () => {
+  it("withdraws denied entries and their count from cached results, but not on a temporary failure", async () => {
+    for (const id of ["withdrawn", "unreachable"]) {
+      const client = createStudioQueryClient();
+      const page = studioKeys.entityPage(
+        "note",
+        studioCollectionQuerySchema.parse({}),
+      );
+      const keep = { id: "other" };
+      const initial = { entities: [keep, { id }], total: 2 };
+      client.setQueryData(page, initial);
+      const harness = createHarness(
+        createTransport(),
+        `/studio/entities/note/${id}`,
+      );
+      await harness.render({
+        queryClient: client,
+        routeTarget: { kind: "entity", entityType: "note", id },
+      });
+      expect(harness.opener().loadError).not.toBeNull();
+      expect(client.getQueryData(page)).toEqual(
+        id === "withdrawn" ? { entities: [keep], total: 1 } : initial,
+      );
+      client.clear();
+    }
+  });
+
   it("opens the route's entity into the editor", async () => {
     const transport = createTransport();
     const harness = createHarness(transport, "/studio/entities/note/n1");
@@ -284,6 +382,53 @@ describe("useEntityOpener", () => {
     expect(transport.entityFetches).toEqual(["n1"]);
     expect(openedIds(harness.dispatches)).toEqual(["n1"]);
     expect(harness.opener().loadError).toBeNull();
+  });
+
+  it("reuses only a signed-in reader's common note layout, not entries, creation defaults or individual fields", async () => {
+    const shell = document.createElement("div");
+    shell.dataset["studioRoot"] = "";
+    shell.dataset["studioPrincipalId"] = "first";
+    document.body.append(shell);
+    const transport = createTransport();
+    const harness = createHarness(transport, "/studio/entities/note/n1");
+    const open = (fieldsPerEntry = false): Promise<void> =>
+      harness.render({
+        routeTarget: { kind: "entity", entityType: "note", id: "n1" },
+        activeType: { ...noteType, fieldsPerEntry },
+      });
+    await open();
+    await harness.render();
+    await open();
+    expect(transport.schemaFetches).toEqual(["type"]);
+    expect(transport.entityFetches).toEqual(["n1", "n1"]);
+    shell.dataset["studioPrincipalId"] = "second";
+    await open();
+    await harness.render({ createMode: true });
+    await open(true);
+    await open(true);
+    expect(transport.schemaFetches).toEqual([
+      "type",
+      "type",
+      "type",
+      "n1",
+      "n1",
+    ]);
+  });
+
+  it("reads an entry alongside its schema but waits for both to open", async () => {
+    const schema = deferred();
+    const transport = createTransport(schema);
+    const harness = createHarness(transport, "/studio/entities/note/n1");
+    await harness.render({
+      routeTarget: { kind: "entity", entityType: "note", id: "n1" },
+    });
+    const started = [...transport.entityFetches];
+    const early = openedIds(harness.dispatches);
+    schema.resolve();
+    await settle();
+    expect(started).toEqual(["n1"]);
+    expect(early).toEqual([]);
+    expect(openedIds(harness.dispatches)).toEqual(["n1"]);
   });
 
   it("drops a superseded open when a later route wins the race", async () => {
@@ -300,9 +445,7 @@ describe("useEntityOpener", () => {
       currentStudioPathname: "/studio/entities/note/n2",
     });
     slow.resolve();
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 20));
-    });
+    await settle();
 
     expect(transport.entityFetches).toEqual(["n1", "n2"]);
     expect(openedIds(harness.dispatches)).toEqual(["n2"]);
@@ -352,9 +495,7 @@ describe("useEntityOpener", () => {
     await act(async () => harness.opener().retryOpen());
     await act(async () => harness.opener().supersedeOpen());
     slow.resolve();
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 20));
-    });
+    await settle();
 
     expect(transport.entityFetches).toEqual(["n1", "n1"]);
     expect(openedIds(harness.dispatches)).toEqual(["n1"]);

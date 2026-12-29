@@ -1,18 +1,29 @@
-import type { ContentVisibility, ServicePluginContext } from "@brains/plugins";
+import type { ContentVisibility } from "@brains/sdk/internal/service-runtime";
+import { contentVisibilitySchema } from "@brains/sdk/internal/presentation";
 import {
-  contentVisibilitySchema,
+  entityGroupsSchema,
+  extractGroupsFromMarkdown,
+  groupsAtVisibility,
   parseMarkdownWithFrontmatter,
-} from "@brains/plugins";
+} from "@brains/sdk/internal/entity-runtime";
 import { z } from "@brains/utils/zod";
 import { parseMarkdown } from "@brains/utils/markdown-frontmatter";
 import { GROUPING_DEFINITIONS_TYPE } from "./grouping-definitions-contract";
 import { isRawEntityType } from "./config";
 import { jsonResponse } from "./editor-response";
+import { editorValidationResponse } from "./editor-validation";
+import type { StudioContext } from "./studio-context";
 
 export function stripStudioPolicyMetadata(
   metadata: Record<string, unknown>,
 ): Record<string, unknown> {
-  const { visibility: _visibility, ...rest } = metadata;
+  const {
+    visibility: _visibility,
+    forGroup: _forGroup,
+    groups: _groups,
+    fromBrains: _fromBrains,
+    ...rest
+  } = metadata;
   return rest;
 }
 
@@ -34,22 +45,70 @@ export function resolveStudioVisibility(
       };
 }
 
-export function withStudioVisibility(
+/** A header with who may read the entry, where the store writes it. */
+export function withStudioPolicy(
   frontmatter: Record<string, unknown>,
   visibility: ContentVisibility,
+  groups: readonly string[] | undefined,
 ): Record<string, unknown> {
-  const { visibility: _untrustedVisibility, ...fields } = frontmatter;
-  return visibility === "public" ? fields : { ...fields, visibility };
+  const {
+    visibility: _untrustedVisibility,
+    groups: _untrustedGroups,
+    ...fields
+  } = frontmatter;
+  const named = groupsAtVisibility(groups, visibility);
+  return {
+    ...fields,
+    ...(visibility !== "public" && { visibility }),
+    ...(named.length > 0 && { groups: named }),
+  };
+}
+
+/**
+ * The people groups a save names, in its fields or in the document it is:
+ * nothing when it names none, which changes none. Whether the person may
+ * name them is the save's to check.
+ */
+export function statedGroups(
+  frontmatter: Record<string, unknown>,
+  document?: string,
+): { groups?: string[] } | Response {
+  try {
+    const groups = Object.hasOwn(frontmatter, "groups")
+      ? entityGroupsSchema.parse(frontmatter["groups"])
+      : document === undefined
+        ? undefined
+        : extractGroupsFromMarkdown(document);
+    return groups ? { groups } : {};
+  } catch (error) {
+    const invalid = editorValidationResponse(error);
+    if (invalid) return invalid;
+    throw error;
+  }
+}
+
+/**
+ * Whether a type's entries have a body edited as text: none for a type
+ * without a body, and none for a type that presents its body as fields,
+ * whose save writes the body from them.
+ */
+export function hasBodyText(
+  context: StudioContext,
+  entityType: string,
+): boolean {
+  return (
+    context.shapes.hasBody(entityType) &&
+    context.shapes.bodyFields(entityType) === undefined
+  );
 }
 
 export function rejectBodyForBodylessType(
-  context: ServicePluginContext,
+  context: StudioContext,
   entityType: string,
   body: string | undefined,
 ): Response | null {
   if (body === undefined) return null;
-  const adapter = context.entities.getAdapter(entityType);
-  if (adapter?.hasBody === false) {
+  if (!context.shapes.hasBody(entityType)) {
     return jsonResponse(
       { error: `Entity type ${entityType} does not have a body` },
       400,
@@ -61,7 +120,7 @@ export function rejectBodyForBodylessType(
 export function splitEntityContent(
   entityType: string,
   content: string,
-  context: ServicePluginContext,
+  context: StudioContext,
 ): {
   frontmatter: Record<string, unknown>;
   body: string;
@@ -87,8 +146,17 @@ export function splitEntityContent(
       content,
       z.record(z.string(), z.unknown()),
     );
-    return { frontmatter: parsed.metadata, body: parsed.content };
+    // The groups an entry is kept for are shown as the editor's own field and
+    // in its Share panel, never among the fields of its type; the brains it
+    // was written from, beside its title.
+    const {
+      groups: _groups,
+      fromBrains: _fromBrains,
+      ...frontmatter
+    } = parsed.metadata;
+    return { frontmatter, body: parsed.content };
   } catch {
+    // A header that does not parse stays in the body, whole, to be repaired.
     return { frontmatter: {}, body: content };
   }
 }

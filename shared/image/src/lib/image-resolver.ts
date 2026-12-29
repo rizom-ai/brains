@@ -1,12 +1,15 @@
-import type { ICoreEntityService, BaseEntity } from "@brains/entity-service";
+import type {
+  ICoreEntityService,
+  BaseEntity,
+  EntityContentForm,
+} from "@brains/sdk/internal/entity-runtime";
 import { updateFrontmatterField } from "@brains/utils/markdown";
+import { FRONTMATTER_BLOCK } from "@brains/utils/markdown-frontmatter";
 import { fromYaml } from "@brains/utils/yaml";
 import { z } from "@brains/utils/zod";
 import { imageSchema, type ResolvedImage } from "../schemas/image";
+import { imageDataUrl } from "./image-bytes";
 
-// Matches the leading `---\n…\n---` frontmatter block. Capture group 1 is
-// the inner YAML, so callers can parse just that slice and skip the body.
-const FRONTMATTER_BLOCK = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/;
 const frontmatterRecordSchema = z.record(z.string(), z.unknown());
 
 /**
@@ -29,92 +32,120 @@ export async function resolveImage(
     return undefined;
   }
 
+  // A pending or failed image has no bytes, so nothing to render yet.
+  const { width, height } = image.metadata;
+  if (width === undefined || height === undefined) return undefined;
+
+  // Inline rendering needs a data URL; an asset is encoded here explicitly.
+  const url = await imageDataUrl(entityService, image);
+  if (!url) return undefined;
+
   return {
-    url: image.content,
+    url,
     alt: image.metadata.alt ?? "",
     title: image.metadata.title ?? "",
-    width: image.metadata.width,
-    height: image.metadata.height,
+    width,
+    height,
   };
 }
 
+/** A record as an image field is read from it: its content and its fields. */
+interface ImageSource {
+  readonly content: string;
+  readonly metadata?: Readonly<Record<string, unknown>> | undefined;
+}
+
 /**
- * Extract coverImageId from entity content frontmatter
- *
- * This works for any entity type that stores coverImageId in YAML frontmatter.
- * No adapter-specific implementation needed.
- *
- * @param entity - The entity to extract coverImageId from
- * @returns The coverImageId string, or undefined if not found
+ * A string field of a record in the form its reader holds it: a body's
+ * fields are its metadata, whatever the body opens with; a document's are
+ * the ones its header states.
  */
-function extractFrontmatterStringField(
-  entity: { content: string },
-  field: string,
+function imageField(
+  entity: ImageSource,
+  field: "coverImageId" | "ogImageId",
+  form: EntityContentForm,
 ): string | undefined {
+  const value =
+    form === "body" ? entity.metadata?.[field] : headerField(entity, field);
+  return typeof value === "string" ? value : undefined;
+}
+
+function headerField(entity: ImageSource, field: string): unknown {
+  // Group 1 is the inner YAML, so only that slice is parsed, not the body.
   const match = FRONTMATTER_BLOCK.exec(entity.content);
   if (!match?.[1]) return undefined;
   try {
     const parsed = frontmatterRecordSchema.safeParse(fromYaml(match[1]));
-    if (parsed.success) {
-      const value = parsed.data[field];
-      return typeof value === "string" ? value : undefined;
-    }
+    return parsed.success ? parsed.data[field] : undefined;
   } catch {
     // fromYaml raises on a malformed frontmatter block. There is no field
     // to read out of one, which is the same answer as a missing field.
     return undefined;
   }
-  return undefined;
 }
 
-export function extractCoverImageId(entity: {
-  content: string;
-}): string | undefined {
-  return extractFrontmatterStringField(entity, "coverImageId");
+/** The cover image a record names, read in the form its reader holds. */
+export function extractCoverImageId(
+  entity: ImageSource,
+  form: EntityContentForm,
+): string | undefined {
+  return imageField(entity, "coverImageId", form);
 }
 
-export function extractOgImageId(entity: {
-  content: string;
-}): string | undefined {
-  return extractFrontmatterStringField(entity, "ogImageId");
+/** The Open Graph image a record names, read in the form its reader holds. */
+export function extractOgImageId(
+  entity: ImageSource,
+  form: EntityContentForm,
+): string | undefined {
+  return imageField(entity, "ogImageId", form);
 }
 
-export function setCoverImageId<T extends { content: string }>(
+type ImageTarget = Pick<BaseEntity, "content" | "metadata">;
+
+/** A body has no header to edit, even if its opening text looks like one. */
+function setImageId<T extends ImageTarget>(
+  entity: T,
+  key: "coverImageId" | "ogImageId",
+  imageId: string | null,
+  form: EntityContentForm,
+): T {
+  if (form === "document")
+    return {
+      ...entity,
+      content: updateFrontmatterField(entity.content, key, imageId),
+    };
+  const metadata = { ...entity.metadata };
+  if (imageId === null) delete metadata[key];
+  else metadata[key] = imageId;
+  return { ...entity, metadata };
+}
+
+export function setCoverImageId<T extends ImageTarget>(
   entity: T,
   imageId: string | null,
+  form: EntityContentForm,
 ): T {
-  return {
-    ...entity,
-    content: updateFrontmatterField(entity.content, "coverImageId", imageId),
-  };
+  return setImageId(entity, "coverImageId", imageId, form);
 }
 
-export function setOgImageId<T extends { content: string }>(
+export function setOgImageId<T extends ImageTarget>(
   entity: T,
   imageId: string | null,
+  form: EntityContentForm,
 ): T {
-  return {
-    ...entity,
-    content: updateFrontmatterField(entity.content, "ogImageId", imageId),
-  };
+  return setImageId(entity, "ogImageId", imageId, form);
 }
 
 /**
- * Resolve cover image for any entity with coverImageId in frontmatter
- *
- * This utility provides a unified way to resolve cover images for any entity type.
- * It extracts coverImageId from the entity's YAML frontmatter and resolves it.
- * No adapter-specific implementation needed.
- *
- * @param entity - The entity to resolve cover image for
- * @param entityService - Entity service for fetching the image
- * @returns ResolvedImage with url, alt, title, width, height - or undefined if not found
+ * The cover image a record names, resolved for display: read from its
+ * fields or its header by the form its reader holds it in.
  */
 export async function resolveEntityCoverImage(
   entity: BaseEntity,
   entityService: ICoreEntityService,
+  form: EntityContentForm,
 ): Promise<ResolvedImage | undefined> {
-  const coverImageId = extractCoverImageId(entity);
+  const coverImageId = extractCoverImageId(entity, form);
   if (!coverImageId) {
     return undefined;
   }

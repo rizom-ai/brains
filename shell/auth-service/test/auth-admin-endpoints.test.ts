@@ -8,11 +8,8 @@ import type {
   ChannelDeliveryResult,
   ChannelDescriptor,
 } from "@brains/plugins";
-import {
-  AuthService,
-  authServicePlugin,
-  type AuthServiceOptions,
-} from "../src";
+import { AuthService, type AuthServiceOptions } from "../src";
+import { installedRoutes } from "./installed-routes";
 import { seedRuntimePasskeyCredential } from "./runtime-passkey-fixture";
 import { z } from "@brains/utils/zod";
 
@@ -216,9 +213,9 @@ afterEach(async () => {
 });
 
 describe("auth admin API", () => {
-  it("registers only non-agent HTTP management routes", () => {
-    const plugin = authServicePlugin();
-    expect(plugin.getWebRoutes()).toEqual(
+  it("registers only non-agent HTTP management routes", async () => {
+    const routes = await installedRoutes();
+    expect(routes).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ path: "/auth/admin/users", method: "GET" }),
         expect.objectContaining({ path: "/auth/admin/anchor", method: "GET" }),
@@ -232,15 +229,11 @@ describe("auth admin API", () => {
         }),
       ]),
     );
+    expect(routes.some((route) => route.path.includes("representations"))).toBe(
+      false,
+    );
     expect(
-      plugin
-        .getWebRoutes()
-        .some((route) => route.path.includes("representations")),
-    ).toBe(false);
-    expect(
-      plugin
-        .getWebRoutes()
-        .some((route) => route.path === "/auth/admin/interface-grants"),
+      routes.some((route) => route.path === "/auth/admin/interface-grants"),
     ).toBe(false);
   });
 
@@ -307,6 +300,18 @@ describe("auth admin API", () => {
       identity: { type: "slack", label: "U123ABC" },
     });
 
+    // A name for it is no substitute for the account itself.
+    await service.attachIdentity({
+      userId: member.userId,
+      type: "slack",
+      subject: "U456DEF",
+      label: "Mira at work",
+    });
+    expect(await service.listUserIdentities(member.userId)).toMatchObject([
+      { type: "slack", subject: "U123ABC", label: "U123ABC" },
+      { type: "slack", subject: "U456DEF", label: "Mira at work" },
+    ]);
+
     const invalidSubject = await service.handleRequest(
       adminRequest("/auth/admin/mutations", session.cookie, {
         action: "attachIdentity",
@@ -334,6 +339,62 @@ describe("auth admin API", () => {
     expect(await unknown.json()).toEqual({
       error: 'Unsupported auth identity type: "unknown-channel"',
     });
+  });
+
+  it("labels an identity that only carries its channel's generic label differently per surface", async () => {
+    // The administration read surfaces (roster, identity list) fall back to
+    // the generic channel label; the identity mutation responses omit it.
+    const service = await createService();
+    const admin = await service.createUser({
+      displayName: "Anchor",
+      role: "admin",
+    });
+    const member = await service.createUser({
+      displayName: "Mira",
+      role: "trusted",
+    });
+    const identity = await service.attachIdentity(
+      {
+        userId: member.userId,
+        type: "discord",
+        subject: "1442828818493735015",
+        deliverySubject: "   ",
+        label: "Discord user ID",
+        verifiedAt: 1_735_689_600_000,
+      },
+      { actorUserId: admin.userId },
+    );
+    const session = await service.createAuthSession(admin.userId);
+
+    expect(await service.listUserIdentities(member.userId)).toEqual([
+      expect.objectContaining({ id: identity.id, label: "Discord user ID" }),
+    ]);
+    const roster = rosterWithIdentitiesSchema.parse(
+      await (
+        await service.handleRequest(
+          adminRequest("/auth/admin/users", session.cookie),
+        )
+      ).json(),
+    );
+    expect(
+      roster.users.find((user) => user.userId === member.userId)?.identities,
+    ).toEqual([
+      expect.objectContaining({ id: identity.id, label: "Discord user ID" }),
+    ]);
+
+    const detached = await service.handleRequest(
+      adminRequest("/auth/admin/mutations", session.cookie, {
+        action: "detachIdentity",
+        confirmation: "detachIdentity",
+        identityId: identity.id,
+      }),
+    );
+    expect(detached.status).toBe(200);
+    const body = z
+      .looseObject({ identity: z.looseObject({ id: z.string() }) })
+      .parse(await detached.json());
+    expect(body.identity.id).toBe(identity.id);
+    expect(body.identity).not.toHaveProperty("label");
   });
 
   it("shows retained verified email addresses to active Admins", async () => {
@@ -378,6 +439,69 @@ describe("auth admin API", () => {
         }),
       ]),
     });
+  });
+
+  it("invites and resends to Public readers without sharing or permitting either peer path", async () => {
+    const deliveries: ChannelDeliveryInput[] = [];
+    const service = await createService({
+      getInvitationDeliveryProvider: getEmailDeliveryProvider(async (input) => {
+        deliveries.push(input);
+        return { status: "sent" };
+      }),
+    });
+    const admin = await service.createUser({
+      displayName: "Admin",
+      role: "admin",
+    });
+    const { cookie } = await service.createAuthSession(admin.userId);
+    const invite = {
+      displayName: "Reader",
+      role: "public",
+      delivery: { type: "email", subject: "reader@example.test" },
+    };
+    const mutate = (
+      action: string,
+      body: Record<string, unknown>,
+    ): Promise<Response> =>
+      service.handleRequest(
+        adminRequest("/auth/admin/mutations", cookie, {
+          action,
+          confirmation: action,
+          ...body,
+        }),
+      );
+    const peer = { ...invite, peerId: "peer:reader" };
+    expect((await mutate("inviteExternalPeerPerson", peer)).status).toBe(400);
+    expect(
+      (await mutate("createInvitation", { ...peer, idempotencyKey: "peer" }))
+        .status,
+    ).toBe(400);
+    expect(deliveries).toHaveLength(0);
+    const response = await mutate("createInvitation", {
+      ...invite,
+      idempotencyKey: "reader",
+    });
+    expect(response.status).toBe(200);
+    const { invitation, user } = invitationCreatedSchema
+      .extend({
+        user: z.looseObject({
+          personId: z.string(),
+          status: z.literal("invited"),
+          role: z.literal("public"),
+        }),
+      })
+      .parse(await response.json());
+    expect(
+      (await mutate("resendInvitation", { invitationId: invitation.id }))
+        .status,
+    ).toBe(200);
+    expect(deliveries).toHaveLength(2);
+    for (const { text } of deliveries)
+      expect(text).toContain("Nothing has been shared with you yet");
+    expect(await service.entityReadGrants.forPerson(user.personId)).toEqual([]);
+    expect(
+      (await service.listUsers()).filter((person) => person.role === "public"),
+    ).toHaveLength(1);
   });
 
   it("creates one invitation for concurrent requests with one idempotency key", async () => {
@@ -869,6 +993,45 @@ describe("auth admin API", () => {
     });
   });
 
+  it("does not treat a standalone peer setup link as confirmed Matrix delivery", async () => {
+    const service = await createService({
+      getChannelDescriptor: (type): ChannelDescriptor | undefined =>
+        type === "matrix"
+          ? { type, displayName: "Matrix", subjectLabel: "Matrix user ID" }
+          : undefined,
+    });
+    const admin = await service.createUser({
+      displayName: "Admin",
+      role: "admin",
+    });
+    const invited = await service.inviteExternalPeerPerson(
+      {
+        peerId: "did:web:reader.example",
+        displayName: "Reader",
+        role: "trusted",
+        delivery: { type: "matrix", subject: "@reader:example.com" },
+      },
+      { actorUserId: admin.userId },
+    );
+    const token = new URL(invited.registration.setupUrl).searchParams.get(
+      "token",
+    );
+    if (!token) throw new Error("Expected an admin-issued setup link");
+    for (const step of ["options", "verify"]) {
+      const response = await service.handleRequest(
+        new Request(
+          `${ISSUER}/webauthn/register/${step}?setup_token=${encodeURIComponent(token)}`,
+          { method: "POST", body: "{}" },
+        ),
+      );
+      expect(response.status).toBe(400);
+      expect(await response.text()).toContain(
+        "not been confirmed as delivered",
+      );
+    }
+    await service.close();
+  });
+
   it("invites a person from an independent external peer", async () => {
     const service = await createService();
     const admin = await service.createUser({
@@ -1142,11 +1305,15 @@ describe("auth admin API", () => {
       new Request(registration.setupUrl, { headers: { cookie } }),
     );
     expect(setupPage.status).toBe(409);
+    expect(setupPage.headers.get("x-frame-options")).toBe("DENY");
+    expect(setupPage.headers.get("content-security-policy")).toContain(
+      "frame-ancestors 'none'",
+    );
     const setupPageHtml = await setupPage.text();
     expect(setupPageHtml).toContain("Another account is already signed in");
     expect(setupPageHtml).toContain("private window");
     expect(setupPageHtml).toContain(
-      `/logout?return_to=${encodeURIComponent(`/setup?token=${token}`)}`,
+      `<form method="post" action="/logout?return_to=${encodeURIComponent(`/setup?token=${token}`)}">`,
     );
 
     for (const path of ["options", "verify"]) {

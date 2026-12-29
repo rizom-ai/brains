@@ -1,19 +1,7 @@
 import { z } from "@brains/utils/zod";
+import { registrationOwner } from "./utils/registration-owner";
 
 const channelTypePattern = /^[a-z][a-z0-9-]*$/;
-
-export interface ChannelSubjectPattern {
-  source: string;
-  flags?: string | undefined;
-}
-
-export interface ChannelDescriptor {
-  type: string;
-  displayName: string;
-  subjectLabel: string;
-  subjectPattern?: ChannelSubjectPattern | undefined;
-  manualDelivery?: boolean | undefined;
-}
 
 export type ChannelDeliverySensitivity = "normal" | "secret";
 
@@ -36,6 +24,8 @@ export interface ChannelDeliveryInput {
   sensitivity?: ChannelDeliverySensitivity | undefined;
   /** Optional transport threading metadata. Unsupported channels may ignore it. */
   threading?: ChannelDeliveryThreading | undefined;
+  /** Where the recipient's answer goes. Channels without replies may ignore it. */
+  replyTo?: string | undefined;
 }
 
 export type ChannelDeliveryResult =
@@ -72,21 +62,43 @@ interface ProviderRegistration {
   provider: ChannelDeliveryProvider;
 }
 
-const channelSubjectPatternSchema = z.strictObject({
-  source: z.string().min(1).max(500),
-  flags: z
-    .string()
-    .regex(/^[imu]*$/)
-    .optional(),
-});
+type ChannelSubjectPatternSchema = z.ZodObject<
+  { source: z.ZodString; flags: z.ZodOptional<z.ZodString> },
+  z.core.$strict
+>;
 
-const channelDescriptorSchema = z.strictObject({
+const channelSubjectPatternSchema: ChannelSubjectPatternSchema = z.strictObject(
+  {
+    source: z.string().min(1).max(500),
+    flags: z
+      .string()
+      .regex(/^[imu]*$/)
+      .optional(),
+  },
+);
+
+export type ChannelSubjectPattern = z.output<
+  typeof channelSubjectPatternSchema
+>;
+
+const channelDescriptorSchema: z.ZodObject<
+  {
+    type: z.ZodString;
+    displayName: z.ZodString;
+    subjectLabel: z.ZodString;
+    subjectPattern: z.ZodOptional<ChannelSubjectPatternSchema>;
+    manualDelivery: z.ZodOptional<z.ZodBoolean>;
+  },
+  z.core.$strict
+> = z.strictObject({
   type: z.string().trim().regex(channelTypePattern),
   displayName: z.string().trim().min(1).max(100),
   subjectLabel: z.string().trim().min(1).max(100),
   subjectPattern: channelSubjectPatternSchema.optional(),
   manualDelivery: z.boolean().optional(),
 });
+
+export type ChannelDescriptor = z.output<typeof channelDescriptorSchema>;
 
 /** App-scoped channel metadata and operational delivery-provider registry. */
 export class ChannelRegistry implements IChannelRegistry {
@@ -104,7 +116,7 @@ export class ChannelRegistry implements IChannelRegistry {
 
   registerDescriptor(pluginId: string, descriptor: ChannelDescriptor): void {
     this.assertRegistrationOpen();
-    const owner = normalizePluginId(pluginId);
+    const owner = registrationOwner(pluginId, "Channel");
     const parsed = channelDescriptorSchema.parse(descriptor);
     if (parsed.subjectPattern) {
       new RegExp(parsed.subjectPattern.source, parsed.subjectPattern.flags);
@@ -132,7 +144,7 @@ export class ChannelRegistry implements IChannelRegistry {
     provider: ChannelDeliveryProvider,
   ): void {
     this.assertRegistrationOpen();
-    const owner = normalizePluginId(pluginId);
+    const owner = registrationOwner(pluginId, "Channel");
     const channelType = normalizeChannelType(provider.channelType);
     if (
       typeof provider.isAvailable !== "function" ||
@@ -254,13 +266,6 @@ export class ChannelRegistry implements IChannelRegistry {
   private assertFinalized(): void {
     if (!this.finalized) throw new Error("Channel registry is not finalized");
   }
-}
-
-function normalizePluginId(pluginId: string): string {
-  const normalized = pluginId.trim();
-  if (!normalized)
-    throw new Error("Channel registration plugin id is required");
-  return normalized;
 }
 
 function normalizeChannelType(channelType: string): string {

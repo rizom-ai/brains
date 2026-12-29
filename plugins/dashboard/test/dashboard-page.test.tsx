@@ -7,6 +7,86 @@ import {
 } from "../src/dashboard-page";
 
 describe("renderDashboardPageHtml", () => {
+  it("renders kept answers as text and preserves only safe citation destinations without starting chat", () => {
+    const html = renderDashboardPageHtml({
+      title: "Test Brain",
+      baseUrl: "https://brain.test",
+      widgets: {},
+      character: { role: "", purpose: "", values: [] },
+      profile: { name: "Test Brain" },
+      appInfo: createMockAppInfo(),
+      questions: [
+        {
+          id: "who-shared",
+          question: "Who shared this?",
+          answer: "**The team.**\n\n<script>bad()</script>",
+          sources: [
+            {
+              title: "Team notes",
+              url: "https://team.test/notes",
+              brain: { name: "Moss" },
+            },
+            { title: "Unsafe link", url: "javascript:bad()", brain: null },
+            { title: "Unlinked <source>", url: null, brain: null },
+          ],
+        },
+      ],
+    });
+    expect(html).toContain('href="#questions-0"');
+    expect(html).toContain('data-source="Moss"');
+    expect(html).toContain('href="https://team.test/notes"');
+    expect(html).toContain("Unlinked &lt;source&gt;");
+    expect(html).toContain("<p>The team.</p>");
+    expect(html).not.toContain("javascript:bad()");
+    expect(html).not.toContain("<script>bad()");
+    expect(html).not.toContain("data-guest-dashboard");
+  });
+
+  it("keeps a full public topic list navigable before a map exists", () => {
+    const html = renderDashboardPageHtml({
+      title: "Test Brain",
+      baseUrl: undefined,
+      character: { role: "", purpose: "", values: [] },
+      profile: { name: "Test Brain" },
+      appInfo: createMockAppInfo(),
+      widgets: {
+        "topics:topics": {
+          widget: {
+            id: "topics",
+            pluginId: "topics",
+            title: "Topics",
+            group: "knowledge",
+            section: "secondary",
+            priority: 20,
+            rendererName: "DeclarativeOperatorWidget",
+            visibility: "public",
+          },
+          data: {
+            view: {
+              blocks: [
+                {
+                  type: "list",
+                  id: "topics",
+                  empty: "No topics",
+                  items: Array.from({ length: 200 }, (_, i) => ({
+                    id: `topic-${i}`,
+                    title: `Topic ${i}`,
+                    description: `Overview ${i}`,
+                  })),
+                },
+              ],
+            },
+          },
+        },
+      },
+    });
+    expect(html).toContain('href="#topics-199"');
+    expect(html).toContain('aria-label="Find topics"');
+    expect(html).toContain("<p>Overview 199</p>");
+    expect(html).not.toContain('data-topic-link="');
+    expect(html).not.toContain('href="#peers"');
+  });
+
   it("renders the anonymous card without restricted-access affordances", () => {
     const input: DashboardRenderInput = {
       title: "Test Owner",
@@ -15,6 +95,11 @@ describe("renderDashboardPageHtml", () => {
       profile: { name: "Test Owner" },
       appInfo: createMockAppInfo({ uptime: 100 }),
       widgets: {},
+      readiness: {
+        status: "ready",
+        operationalStatus: "operational",
+        checkedAt: "2026-09-08T12:30:00.000Z",
+      },
       authAccess: {
         loginUrl: "/login?return_to=%2Fdashboard",
         logoutUrl: "/logout?return_to=%2Fdashboard",
@@ -26,7 +111,7 @@ describe("renderDashboardPageHtml", () => {
     expect(html).not.toContain("Restricted access");
     expect(html).not.toContain("private console widget");
     expect(html).toContain('href="/login?return_to=%2Fdashboard"');
-    expect(html).toContain("What is this");
+    expect(html).toContain("<h1>Test Owner</h1>");
     expect(html).toContain('href="#knowledge"');
     expect(html).toContain('href="#network"');
     const stableHtml = html
@@ -87,7 +172,7 @@ describe("renderDashboardPageHtml", () => {
     expect(html).not.toContain("Restricted access");
     expect(html).not.toContain("private console widget");
     expect(html).not.toContain("Mira");
-    expect(html).toContain("What is this");
+    expect(html).toContain("<h1>Test Brain</h1>");
   });
 
   it("keeps People administration out of the monitoring dashboard", () => {
@@ -127,13 +212,23 @@ describe("renderDashboardPageHtml", () => {
       profile: { name: "Test Owner" },
       appInfo: createMockAppInfo({ uptime: 100 }),
       widgets: {},
-      themeCSS: ":root { --color-accent: #c6ff00; }",
+      artwork: {
+        introduction: "Hello <script>!",
+        logo: "/logo.png",
+        cover: "/cover.png",
+      },
     };
 
     const html = renderDashboardPageHtml(input);
 
-    expect(html).toContain(":root { --color-accent: #c6ff00; }");
-    expect(html.indexOf("--color-accent: #c6ff00")).toBeLessThan(
+    expect(html).not.toMatch(/fonts\.(googleapis|gstatic)\.com/);
+    expect(html).not.toContain("data-profile-accent");
+    expect(html).toContain('aria-label="Test Owner · Public brain home"');
+    expect(html).toContain('src="/logo.png"');
+    expect(html).toContain('src="/cover.png"');
+    expect(html).toContain("Hello &lt;script&gt;!");
+    expect(html).toContain("Bricolage Grotesque");
+    expect(html.indexOf("Bricolage Grotesque")).toBeLessThan(
       html.indexOf("data-dashboard-styles"),
     );
   });
@@ -146,7 +241,6 @@ describe("renderDashboardPageHtml", () => {
       profile: { name: "Test Owner" },
       appInfo: createMockAppInfo({ uptime: 100 }),
       widgets: {},
-      themeCSS: ":root { --private-theme: lime; }",
       assetUrls: {
         themeStyles: "/dashboard/assets/theme.hash.css",
         dashboardStyles: "/dashboard/assets/dashboard.hash.css",
@@ -161,12 +255,12 @@ describe("renderDashboardPageHtml", () => {
     expect(themeIndex).toBeGreaterThan(-1);
     expect(themeIndex).toBeLessThan(dashboardIndex);
     expect(html).toContain("/dashboard/assets/dashboard.hash.js");
-    expect(html).not.toContain("--private-theme");
+    expect(html).not.toContain("data:font/woff2");
     expect(html).not.toContain("data-dashboard-widget-styles");
     expect(html).not.toContain("data-dashboard-widget-script");
   });
 
-  it("renders exactly the public card tabs regardless of widget groups", () => {
+  it("offers public section links regardless of widget groups", () => {
     const input: DashboardRenderInput = {
       title: "Test Owner",
       baseUrl: "https://brain.test",
@@ -206,10 +300,11 @@ describe("renderDashboardPageHtml", () => {
 
     const html = renderDashboardPageHtml(input);
 
-    const tabIds = [...html.matchAll(/data-dashboard-tab-link="([^"]+)"/g)].map(
-      (match) => match[1],
-    );
-    expect(tabIds).toEqual(["overview", "knowledge", "network", "system"]);
+    const index = html.match(/<nav class="brain-index".*?<\/nav>/s)?.[0] ?? "";
+    expect(
+      [...index.matchAll(/href="#([^"]+)"/g)].map((match) => match[1]),
+    ).toEqual(["overview", "knowledge", "network", "connect"]);
+    expect(html).not.toContain('role="tabpanel"');
     expect(html).not.toContain('href="#publishing"');
     expect(html).toContain('href="#system"');
     expect(html).not.toContain('data-dashboard-group="publishing"');
@@ -283,9 +378,9 @@ describe("renderDashboardPageHtml", () => {
 
     const html = renderDashboardPageHtml(input);
 
-    expect(html).toContain("What is this");
+    expect(html).toContain("The shared brain of the rizom network.");
     expect(html).toContain("A shared memory keeper");
-    expect(html).toContain("belongs to them");
+    expect(html).toContain("Only what the owner shares publicly");
     expect(html).toContain("public scope");
     expect(html).toContain("Ways to connect");
     expect(html).toContain('href="https://brain.test/chat"');
@@ -310,10 +405,10 @@ describe("renderDashboardPageHtml", () => {
         entityCounts: [{ entityType: "post", count: 2 }],
       }),
       widgets: {
-        "topics:topics-knowledge-map": {
+        "knowledge-map:knowledge-map": {
           widget: {
-            id: "topics-knowledge-map",
-            pluginId: "topics",
+            id: "knowledge-map",
+            pluginId: "knowledge-map",
             title: "Knowledge Map",
             group: "knowledge",
             section: "primary",
@@ -409,9 +504,10 @@ describe("renderDashboardPageHtml", () => {
     expect(html).toContain('data-card-map="knowledge"');
     expect(html).toContain('class="knowledge-map-field map-field ');
     expect(html).toContain('class="knowledge-atlas-summary ');
-    expect(html).toContain("mapped sources");
-    expect(html).toContain("Territories");
+    expect(html).toContain("public entries mapped");
+    expect(html).toContain('class="atlas-terrain"');
     expect(html).toContain("Trust networks");
+    expect(html).toContain('href="#knowledge" data-topic-link="topic:trust"');
     expect(html).toContain('data-knowledge-zone="topic:trust"');
     expect(html).toContain('data-knowledge-zone-ref="topic:trust"');
     expect(html).not.toContain("knowledge-point-glow");
@@ -420,7 +516,7 @@ describe("renderDashboardPageHtml", () => {
     expect(html).toContain("Agent One");
   });
 
-  it("keeps the public entry header outside the framed Dashboard", () => {
+  it("leads with identity, then maps, contact and a collapsed health disclosure", () => {
     const input: DashboardRenderInput = {
       title: "Test Owner",
       baseUrl: "https://brain.test",
@@ -432,25 +528,26 @@ describe("renderDashboardPageHtml", () => {
 
     const html = renderDashboardPageHtml(input);
 
-    expect(html).toContain('class="frame ');
-    expect(html).toContain('class="canvas ');
-    // Public entry actions sit outside the frame; identity and sections remain
-    // inside it. The obsolete cross-product console switcher is absent.
-    const frameIndex = html.indexOf('class="frame ');
-    expect(frameIndex).toBeGreaterThan(-1);
-    expect(html.indexOf('class="public-header ')).toBeLessThan(frameIndex);
-    expect(html).not.toContain('class="console-strip"');
-    expect(frameIndex).toBeLessThan(html.indexOf('class="masthead '));
-    expect(frameIndex).toBeLessThan(html.indexOf('class="dashboard-tabs '));
-    expect(frameIndex).toBeLessThan(
-      html.indexOf('class="dashboard-tab-panels '),
-    );
-    expect(html).toMatch(
-      /<div class="canvas [^"]+">.*<footer class="colophon [^"]+">.*<\/footer><\/div><\/div><\/main>/s,
-    );
+    const landmarks = [
+      'class="public-header ',
+      "<main ",
+      "<h1>",
+      'id="knowledge"',
+      'id="network"',
+      'id="connect"',
+      '<details class="brain-health">',
+      'id="system"',
+      "<footer ",
+    ];
+    let previous = -1;
+    for (const landmark of landmarks) {
+      const position = html.indexOf(landmark);
+      expect(position).toBeGreaterThan(previous);
+      previous = position;
+    }
   });
 
-  it("keeps protocol data behind the mockup's fixed Overview composition", () => {
+  it("does not append arbitrary widgets to the public page", () => {
     const input: DashboardRenderInput = {
       title: "Test Owner",
       baseUrl: "https://brain.test",
@@ -484,22 +581,15 @@ describe("renderDashboardPageHtml", () => {
     };
 
     const html = renderDashboardPageHtml(input);
-    const overviewPanel = html.slice(
-      html.indexOf('id="overview"'),
-      html.indexOf('id="knowledge"'),
-    );
-
-    expect(overviewPanel).not.toContain("Public releases");
-    expect(overviewPanel).not.toContain("Published");
-    expect(overviewPanel.match(/<article class="card public-/g)).toHaveLength(
-      4,
-    );
+    expect(html).not.toContain("Public releases");
+    expect(html).not.toContain("Published");
+    expect(html).not.toContain('class="public-card-grid');
     expect(html).not.toContain('href="#publishing"');
     expect(html).not.toContain("Runtime vitals");
     expect(html).not.toContain("Activity");
   });
 
-  it("renders all four card panels in the no-JS HTML output", () => {
+  it("renders the full native document without requiring JavaScript navigation", () => {
     const input: DashboardRenderInput = {
       title: "Test Owner",
       baseUrl: "https://brain.test",
@@ -515,12 +605,57 @@ describe("renderDashboardPageHtml", () => {
     expect(html).toContain('id="knowledge"');
     expect(html).toContain('id="network"');
     expect(html).toContain('id="system"');
-    expect(html).toContain("dashboard-tabs-ready");
-    expect(html).toContain('data-ui-tabs-default="overview"');
-    expect(html).toContain('data-ui-panel="knowledge"');
-    expect(html).toContain('data-ui-panel="network"');
-    expect(html).toContain('data-ui-panel="system"');
-    expect(html).not.toContain('hidden=""');
+    expect(html).toContain('id="connect"');
+    expect(html).not.toMatch(/<nav[^>]+role="tablist"/);
+    expect(html).not.toContain('data-ui-tabs-default="overview"');
+    expect(html.split("<footer ")[0]).not.toContain('hidden=""');
+    const footer = html.match(/<footer [\s\S]*?<\/footer>/)?.[0];
+    expect(footer).toContain('href="#connect"');
+    expect(footer).toContain('href="#overview"');
+    expect(footer).toContain('aria-label="Back to top" hidden=""');
+    expect(footer).not.toContain('href="https://brain.test');
+  });
+
+  it("links the available public site and keeps the runtime version in System only", () => {
+    const render = (href: string, status: "available" | "disabled"): string =>
+      renderDashboardPageHtml({
+        title: "Test Owner",
+        baseUrl: "https://brain.test",
+        character: { role: "", purpose: "", values: [] },
+        profile: { name: "Test Owner" },
+        runtime: { version: "1.2.3-test", uptime: 100 },
+        appInfo: createMockAppInfo({
+          interactions: [
+            {
+              id: "site",
+              pluginId: "webserver",
+              href,
+              status,
+              label: "Public site",
+              kind: "human",
+              priority: 10,
+              visibility: "public",
+            },
+          ],
+        }),
+        widgets: {},
+      });
+    const html = render("https://site.example/reading/", "available");
+    const footer = html.match(/<footer [\s\S]*?<\/footer>/)?.[0];
+    expect(footer).toContain('href="https://site.example/reading/"');
+    expect(footer).toContain('rel="noopener noreferrer"');
+    expect(footer).toContain(">site.example</span>");
+    expect(footer).not.toContain("Test Owner");
+    expect(html.match(/1\.2\.3-test/g)).toHaveLength(1);
+    expect(html).toMatch(
+      /<details class="brain-health">[\s\S]*v1\.2\.3-test[\s\S]*<\/details>/,
+    );
+    expect(render("https://site.example/", "disabled")).not.toContain(
+      'class="brain-site"',
+    );
+    expect(render("https://private@site.example/", "available")).not.toContain(
+      'class="brain-site"',
+    );
   });
 
   it("shows public system metadata without private runtime diagnostics", () => {
@@ -559,6 +694,7 @@ describe("renderDashboardPageHtml", () => {
       baseUrl: "https://brain.test",
       dashboardPath: "/console",
       askHref: "/ask",
+      askEnabled: true,
       character: { role: "", purpose: "", values: [] },
       profile: { name: "Test Owner" },
       appInfo: createMockAppInfo({ uptime: 100 }),
@@ -573,7 +709,7 @@ describe("renderDashboardPageHtml", () => {
 
     expect(html).toContain('class="public-header ');
     expect(html).toContain('href="/console"');
-    expect(html).toContain('href="/ask"');
+    expect(html).toContain('href="#ask"');
     expect(html).toContain('href="/login?return_to=%2Fstudio"');
     expect(html).not.toContain('class="console-strip"');
     expect(html).not.toContain('class="surface-nav"');
@@ -617,6 +753,47 @@ describe("renderDashboardPageHtml", () => {
     expect(html).not.toContain('href="/ask"');
   });
 
+  it("offers Ask only while chat is on for the public", () => {
+    const chat = (
+      status: "available" | "disabled",
+    ): DashboardRenderInput["appInfo"]["interactions"][number] => ({
+      id: "chat",
+      label: "Chat",
+      href: "/ask",
+      kind: "human",
+      pluginId: "web-chat",
+      priority: 10,
+      visibility: "public",
+      status,
+    });
+    const page = (
+      overrides: Partial<DashboardRenderInput>,
+      interactions: DashboardRenderInput["appInfo"]["interactions"] = [],
+    ): string =>
+      renderDashboardPageHtml({
+        title: "Test Owner",
+        baseUrl: "https://brain.test",
+        askHref: "/ask",
+        character: { role: "", purpose: "", values: [] },
+        profile: { name: "Test Owner" },
+        appInfo: createMockAppInfo({ uptime: 100, interactions }),
+        widgets: {},
+        ...overrides,
+      });
+    const offersAsk = (html: string): boolean =>
+      html.includes('class="public-header-ask ');
+
+    // The route exists, but neither the Dashboard nor a public door offers it.
+    expect(offersAsk(page({}))).toBe(false);
+    // Chat is switched off: its door and Ask both go.
+    const off = page({}, [chat("disabled")]);
+    expect(offersAsk(off)).toBe(false);
+    expect(off).not.toContain('href="https://brain.test/ask"');
+    // Chat is on, as a public door or as the Dashboard's own Ask.
+    expect(offersAsk(page({}, [chat("available")]))).toBe(true);
+    expect(offersAsk(page({ askEnabled: true }))).toBe(true);
+  });
+
   it("should align the initial theme mode and apply stored climate before styles", () => {
     const input: DashboardRenderInput = {
       title: "Test Owner",
@@ -625,7 +802,6 @@ describe("renderDashboardPageHtml", () => {
       profile: { name: "Test Owner" },
       appInfo: createMockAppInfo({ uptime: 100 }),
       widgets: {},
-      themeCSS: ":root { --color-bg: black; }",
     };
 
     const html = renderDashboardPageHtml(input);
@@ -674,14 +850,61 @@ describe("renderDashboardPageHtml", () => {
       html.indexOf('class="public-header '),
       html.indexOf("</header>"),
     );
+    expect(publicHeader).toContain('aria-label="Menu"');
+    expect(publicHeader).not.toContain('href="#threads"');
+    expect(publicHeader).not.toContain("Canopy");
     expect(publicHeader).toContain('id="climateToggle"');
     expect(publicHeader).toContain('class="public-header-climate ');
     const masthead = html.slice(
-      html.indexOf('class="masthead '),
-      html.indexOf('class="dashboard-tabs '),
+      html.indexOf('id="overview"'),
+      html.indexOf('id="knowledge"'),
     );
     expect(masthead).not.toContain('id="climateToggle"');
     expect(html).toContain('href="/login?return_to=%2Fdashboard"');
+  });
+
+  it("lists a plugin's door once: its interaction, not also its raw endpoint", () => {
+    const html = renderDashboardPageHtml({
+      title: "Test Owner",
+      baseUrl: "https://brain.test",
+      character: { role: "Research brain", purpose: "Help", values: [] },
+      profile: { name: "Test Owner" },
+      appInfo: createMockAppInfo({
+        uptime: 100,
+        interactions: [
+          {
+            id: "a2a",
+            label: "A2A",
+            description: "This brain's agent card.",
+            href: "/.well-known/agent-card.json",
+            kind: "agent",
+            pluginId: "a2a",
+            priority: 25,
+            visibility: "public",
+            status: "available",
+          },
+        ],
+        endpoints: [
+          {
+            label: "A2A",
+            url: "/a2a",
+            priority: 25,
+            pluginId: "a2a",
+            visibility: "public",
+          },
+        ],
+      }),
+      widgets: {},
+      authAccess: {
+        loginUrl: "/login?return_to=%2Fdashboard",
+        logoutUrl: "/logout?return_to=%2Fdashboard",
+      },
+    });
+    expect(html).toContain(
+      'href="https://brain.test/.well-known/agent-card.json"',
+    );
+    // /a2a answers only agents: a browser sent there gets an error.
+    expect(html).not.toContain('href="https://brain.test/a2a"');
   });
 
   it("renders identity and interaction entry points on Overview", () => {
@@ -719,7 +942,7 @@ describe("renderDashboardPageHtml", () => {
 
     const html = renderDashboardPageHtml(input);
 
-    expect(html).toContain('class="card public-identity-card ');
+    expect(html).toContain('class="brain-about"');
     expect(html).toContain("Research brain");
     expect(html).not.toContain('class="public-values"');
     expect(html).not.toContain(">clarity</span>");
@@ -727,8 +950,8 @@ describe("renderDashboardPageHtml", () => {
     expect(html).toContain("Ways to connect");
     expect(html).toContain("Let other agents talk to this brain.");
     expect(html).toContain('href="https://brain.test/a2a"');
-    expect(html.indexOf("Ways to connect")).toBeLessThan(
-      html.indexOf('id="knowledge"'),
+    expect(html.indexOf("Ways to connect")).toBeGreaterThan(
+      html.indexOf('id="connect"'),
     );
   });
 });

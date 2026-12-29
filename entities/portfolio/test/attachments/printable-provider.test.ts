@@ -1,26 +1,22 @@
 import { beforeEach, describe, expect, it, mock } from "bun:test";
 import { createPluginHarness } from "@brains/plugins/test";
-import { PortfolioPlugin } from "../../src/plugin";
-import { createProjectPrintableProvider } from "../../src/attachments/printable-provider";
-import type { Project } from "../../src/schemas/project";
+import { createCaseStudyPrintableProvider } from "../../src/attachments/printable-provider";
+import type { CaseStudy } from "../../src/schemas/case-study";
+import {
+  portfolioPlugin,
+  type PortfolioEntityPlugin,
+} from "../portfolio-plugin";
 
-const sampleProject: Project = {
+const sampleCaseStudy: CaseStudy = {
   id: "project-1",
-  entityType: "project",
+  entityType: "case-study",
   visibility: "public",
   contentHash: "project-hash",
   created: "2024-01-01T00:00:00Z",
   updated: "2024-01-01T00:00:00Z",
-  content: `---
-title: Civic Signals
-slug: civic-signals
-status: published
-publishedAt: 2024-02-01T00:00:00.000Z
-description: A civic data project for surfacing slow infrastructure signals.
-year: 2024
-url: https://example.com/projects/civic-signals
----
-## Context
+  // As a declared project reads back: its sections, its frontmatter its
+  // metadata.
+  content: `## Context
 
 City teams needed a shared view of maintenance patterns.
 
@@ -39,9 +35,13 @@ Teams spotted patterns earlier.
   metadata: {
     title: "Civic Signals",
     slug: "civic-signals",
+    authoredSlug: true,
     status: "published",
     publishedAt: "2024-02-01T00:00:00.000Z",
+    description:
+      "A civic data project for surfacing slow infrastructure signals.",
     year: 2024,
+    url: "https://example.com/projects/civic-signals",
   },
 };
 
@@ -49,30 +49,32 @@ describe("Project printable attachment provider", () => {
   beforeEach(() => {});
 
   it("registers a project printable attachment provider", async () => {
-    const harness = createPluginHarness<PortfolioPlugin>();
-    await harness.installPlugin(new PortfolioPlugin());
+    const harness = createPluginHarness<PortfolioEntityPlugin>();
+    await harness.installPlugin(portfolioPlugin());
 
     const context = harness.getEntityContext("test");
-    expect(context.attachments.hasProvider("project", "printable")).toBe(true);
+    expect(context.attachments.hasProvider("case-study", "printable")).toBe(
+      true,
+    );
     expect(
-      context.views.hasRenderer("portfolio:project-printable", "pdf"),
+      context.views.hasRenderer("portfolio:case-study-printable", "pdf"),
     ).toBe(true);
   });
 
   it("resolves a project into a printable PDF attachment", async () => {
     const renderPdf = mock(async (url: string) => {
-      expect(url).toContain("/_media/printable/project/project-1/");
+      expect(url).toContain("/_media/printable/case-study/project-1/");
       const html = await (await fetch(url)).text();
       expect(html).toContain("Civic Signals");
       expect(html).toContain("City teams needed a shared view");
       expect(html).toContain("https://example.com/projects/civic-signals");
       return Buffer.from("%PDF-project-printable");
     });
-    const harness = createPluginHarness<PortfolioPlugin>();
-    await harness.installPlugin(new PortfolioPlugin());
-    await harness.getEntityService().createEntity({ entity: sampleProject });
+    const harness = createPluginHarness<PortfolioEntityPlugin>();
+    await harness.installPlugin(portfolioPlugin());
+    await harness.getEntityService().createEntity({ entity: sampleCaseStudy });
 
-    const provider = createProjectPrintableProvider(
+    const provider = createCaseStudyPrintableProvider(
       {
         entityService: harness.getEntityService(),
         themeCSS: "",
@@ -84,7 +86,7 @@ describe("Project printable attachment provider", () => {
     );
 
     const attachment = await provider.resolve({
-      sourceEntityType: "project",
+      sourceEntityType: "case-study",
       sourceEntityId: "project-1",
       attachmentType: "printable",
     });

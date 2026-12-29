@@ -1,579 +1,27 @@
-import { Database } from "bun:sqlite";
 import { Buffer } from "node:buffer";
-import { appendFileSync } from "node:fs";
-
-const getPrototypeOf: (value: object) => object | null = Object.getPrototypeOf;
-
-function isPlainRecord(value: unknown): value is Record<string, unknown> {
-  if (value === null || typeof value !== "object" || Array.isArray(value)) {
-    return false;
-  }
-
-  const prototype = getPrototypeOf(value);
-  return prototype === Object.prototype || prototype === null;
-}
-
-/**
- * The slice of `@libsql/client` this script uses.
- *
- * Declared here because the import is dynamic — the package is optional, and
- * only the libsql quick-check driver needs it.
- */
-interface LibsqlModule {
-  createClient(options: { url: string }): {
-    execute(sql: string): Promise<{
-      rows: Array<Record<string | number, unknown>>;
-    }>;
-    close(): void;
-  };
-}
+import {
+  capturePredeployBackup,
+  captureConfigFromEnvironment,
+} from "./predeploy-backup-capture";
+import {
+  RESTORED_RECORD,
+  renderHomeserverBackupStep,
+  renderPredeployReadinessProgram,
+  renderRestoredPointFunction,
+} from "./predeploy-backup-remote-steps";
+import {
+  appendWorkflowResult,
+  parsePredeployBackupOutput,
+  predeployBackupFailureLines,
+  predeployBackupLogLines,
+  predeployBackupNotices,
+  type PredeployBackupResult,
+} from "./predeploy-backup-report";
 
 export const DEFAULT_PREDEPLOY_BACKUP_RETENTION_COUNT = 5;
+/** Four times the longest capture seen on the fleet (about five minutes). */
+export const DEFAULT_PREDEPLOY_BACKUP_TIMEOUT_SECONDS = 1200;
 export const PREDEPLOY_BACKUP_TOOL_VERSION = "brains-predeploy-backup-v1";
-
-type DatabaseCaptureMethod = "vacuum" | "serialize";
-type QuickCheckDriver = "bun" | "libsql";
-
-export interface PredeployDatabaseSource {
-  source: string;
-  name: string;
-  method: DatabaseCaptureMethod;
-  quickCheck: QuickCheckDriver;
-  logicalVector: boolean;
-}
-
-export interface PredeployBackupMetadata {
-  snapshotId: string;
-  targetHandle: string;
-  host: string;
-  startedAt: string;
-  sourceVersion: string;
-  targetVersion: string;
-  toolVersion: string;
-  containerId: string;
-  imageId: string;
-  imageDigest: string;
-}
-
-export interface PredeployCaptureConfig {
-  backupDir: string;
-  contentRoot: string;
-  databases: PredeployDatabaseSource[];
-  metadata: PredeployBackupMetadata;
-}
-
-export type PredeployBackupResult =
-  | { applicable: false }
-  | {
-      applicable: true;
-      snapshotId: string;
-      backupPath: string;
-      sourceVersion: string;
-      targetVersion: string;
-      totalBytes: number;
-      durationSeconds: number;
-      verification: "passed";
-    };
-
-interface CommandResult {
-  stdout: Uint8Array;
-  stderr: Uint8Array;
-}
-
-interface DatabaseCaptureRecord extends Omit<
-  PredeployDatabaseSource,
-  "quickCheck"
-> {
-  status: "captured";
-  required: true;
-  startedAt: string;
-  completedAt: string;
-  bytes: number;
-  sha256: string;
-  quickCheckDriver: QuickCheckDriver;
-  quickCheck: string;
-}
-
-interface GitCaptureRecord {
-  head: string;
-  tree: string;
-  branch: string;
-  upstream: string;
-  observedRemoteHead: string;
-  aheadBehind: string;
-  clean: boolean;
-  stagedPatchBytes: number;
-  unstagedPatchBytes: number;
-  untrackedFiles: number;
-  ignoredFiles: number;
-  bundleVerified: true;
-}
-
-async function runCommand(
-  command: string,
-  args: string[],
-  cwd?: string,
-  env?: Record<string, string | undefined>,
-): Promise<CommandResult> {
-  const options = {
-    ...(cwd ? { cwd } : {}),
-    ...(env ? { env } : {}),
-    stdout: "pipe" as const,
-    stderr: "pipe" as const,
-  };
-  const child = Bun.spawn([command, ...args], options);
-  const [exitCode, stdout, stderr] = await Promise.all([
-    child.exited,
-    new Response(child.stdout).bytes(),
-    new Response(child.stderr).bytes(),
-  ]);
-  if (exitCode !== 0) {
-    throw new Error(`${command} ${args[0] ?? ""} failed with exit ${exitCode}`);
-  }
-  return { stdout, stderr };
-}
-
-function text(bytes: Uint8Array): string {
-  return new TextDecoder().decode(bytes).trim();
-}
-
-async function sha256(path: string): Promise<string> {
-  const hasher = new Bun.CryptoHasher("sha256");
-  for await (const chunk of Bun.file(path).stream()) {
-    hasher.update(chunk);
-  }
-  return hasher.digest("hex");
-}
-
-function nullDelimitedCount(bytes: Uint8Array): number {
-  let count = 0;
-  for (const byte of bytes) {
-    if (byte === 0) count += 1;
-  }
-  return count;
-}
-
-function bytesEqual(left: Uint8Array, right: Uint8Array): boolean {
-  if (left.length !== right.length) return false;
-  for (let index = 0; index < left.length; index += 1) {
-    if (left[index] !== right[index]) return false;
-  }
-  return true;
-}
-
-function gitRemoteEnvironment():
-  Record<string, string | undefined> | undefined {
-  const token = process.env["GIT_SYNC_TOKEN"];
-  if (!token) return undefined;
-  const currentCount = Number(process.env["GIT_CONFIG_COUNT"] ?? 0);
-  const index =
-    Number.isSafeInteger(currentCount) && currentCount >= 0 ? currentCount : 0;
-  return {
-    ...process.env,
-    GIT_CONFIG_COUNT: String(index + 1),
-    [`GIT_CONFIG_KEY_${index}`]: "http.extraHeader",
-    [`GIT_CONFIG_VALUE_${index}`]: `AUTHORIZATION: basic ${Buffer.from(`x-access-token:${token}`).toString("base64")}`,
-  };
-}
-
-async function quickCheck(
-  path: string,
-  driver: QuickCheckDriver,
-): Promise<string> {
-  if (driver === "bun") {
-    const database = new Database(path, { readonly: true });
-    try {
-      const result: unknown = database.query("PRAGMA quick_check").get();
-      const row = isPlainRecord(result) ? result : null;
-      return String(row?.["quick_check"] ?? row?.["0"] ?? "");
-    } finally {
-      database.close(false);
-    }
-  }
-
-  const moduleName = "@libsql/client";
-  // Annotated rather than asserted: a dynamic import of an optional dependency
-  // resolves to `any`, so naming the slice this script uses is a checked
-  // assignment instead of a claim about the whole module.
-  const libsql: LibsqlModule = await import(moduleName);
-  const client = libsql.createClient({ url: `file:${path}` });
-  try {
-    const result = await client.execute("PRAGMA quick_check");
-    return String(result.rows[0]?.["quick_check"] ?? result.rows[0]?.[0] ?? "");
-  } finally {
-    client.close();
-  }
-}
-
-function vectorDigestDatabase(database: Database): {
-  counts: Record<string, number>;
-  sha256: string;
-} {
-  const hasher = new Bun.CryptoHasher("sha256");
-  // A vector index keeps its entries in libSQL shadow tables. They exist only
-  // while an index does: a retired index drops its own shadow table, and a
-  // database that never had one has neither. The embeddings rows always count.
-  const existing = new Set(
-    database
-      .query("SELECT name FROM sqlite_master WHERE type = 'table'")
-      .all()
-      .filter(isPlainRecord)
-      .map((row) => String(row["name"])),
-  );
-  const tables = (
-    [
-      ["embeddings", "entity_id, entity_type"],
-      ["embeddings_embedding_idx_shadow", "index_key"],
-      ["libsql_vector_meta_shadow", "name"],
-    ] as const
-  ).filter(([table]) => table === "embeddings" || existing.has(table));
-  const counts: Record<string, number> = {};
-  for (const [table, order] of tables) {
-    hasher.update(`table:${table}\n`);
-    const selected: unknown[] = database
-      .query(`SELECT * FROM ${table} ORDER BY ${order}`)
-      .all();
-    const rows = selected.filter(isPlainRecord);
-    counts[table] = rows.length;
-    for (const row of rows) {
-      for (const [key, value] of Object.entries(row)) {
-        hasher.update(`${key}:`);
-        if (value instanceof Uint8Array) hasher.update(value);
-        else hasher.update(`${typeof value}:${String(value)}`);
-        hasher.update("\0");
-      }
-      hasher.update("\n");
-    }
-  }
-  return { counts, sha256: hasher.digest("hex") };
-}
-
-function vectorDigest(path: string): {
-  counts: Record<string, number>;
-  sha256: string;
-} {
-  const database = new Database(path, { readonly: true });
-  try {
-    return vectorDigestDatabase(database);
-  } finally {
-    database.close(false);
-  }
-}
-
-async function captureDatabases(
-  config: PredeployCaptureConfig,
-): Promise<DatabaseCaptureRecord[]> {
-  const captures: DatabaseCaptureRecord[] = [];
-
-  for (const source of config.databases) {
-    if (!(await Bun.file(source.source).exists())) {
-      throw new Error(`Required database missing: ${source.source}`);
-    }
-    const destination = `${config.backupDir}/${source.name}`;
-    if (await Bun.file(destination).exists()) {
-      throw new Error(`Snapshot destination already exists: ${source.name}`);
-    }
-
-    const startedAt = new Date().toISOString();
-    const database = new Database(source.source, { readonly: true });
-    let originalVectorDigest:
-      { counts: Record<string, number>; sha256: string } | undefined;
-    if (source.method === "serialize") {
-      if (source.logicalVector) {
-        database.run("BEGIN");
-        originalVectorDigest = vectorDigestDatabase(database);
-      }
-      const bytes = database.serialize();
-      if (source.logicalVector) database.run("COMMIT");
-      database.close(false);
-      await Bun.write(destination, bytes);
-    } else {
-      const escapedDestination = destination.replaceAll("'", "''");
-      database.run(`VACUUM INTO '${escapedDestination}'`);
-      database.close(false);
-    }
-
-    const check = await quickCheck(destination, source.quickCheck);
-    if (check !== "ok") {
-      throw new Error(`${source.name}: PRAGMA quick_check=${check}`);
-    }
-    if (source.logicalVector) {
-      if (!originalVectorDigest) {
-        throw new Error(`${source.name}: source vector digest missing`);
-      }
-      const snapshot = vectorDigest(destination);
-      if (
-        originalVectorDigest.sha256 !== snapshot.sha256 ||
-        JSON.stringify(originalVectorDigest.counts) !==
-          JSON.stringify(snapshot.counts)
-      ) {
-        throw new Error(`${source.name}: logical vector verification failed`);
-      }
-      await Bun.write(
-        `${config.backupDir}/${source.name}.logical-verify.json`,
-        `${JSON.stringify({ original: originalVectorDigest, snapshot, exact: true }, null, 2)}\n`,
-      );
-    }
-
-    const file = Bun.file(destination);
-    const { quickCheck: quickCheckDriver, ...sourceMetadata } = source;
-    captures.push({
-      ...sourceMetadata,
-      status: "captured",
-      required: true,
-      startedAt,
-      completedAt: new Date().toISOString(),
-      bytes: file.size,
-      sha256: await sha256(destination),
-      quickCheckDriver,
-      quickCheck: check,
-    });
-  }
-
-  await Bun.write(
-    `${config.backupDir}/database-captures.json`,
-    `${JSON.stringify(captures, null, 2)}\n`,
-  );
-  return captures;
-}
-
-async function captureGitCheckout(
-  contentRoot: string,
-  backupDir: string,
-): Promise<GitCaptureRecord> {
-  const git = async (args: string[]): Promise<CommandResult> =>
-    runCommand("git", args, contentRoot);
-  const head = text((await git(["rev-parse", "HEAD"])).stdout);
-  const tree = text((await git(["rev-parse", "HEAD^{tree}"])).stdout);
-  const branch = text((await git(["branch", "--show-current"])).stdout);
-  const upstream = text(
-    (await git(["rev-parse", "--abbrev-ref", "@{upstream}"])).stdout,
-  );
-  const remoteBranch = upstream.replace(/^[^/]+\//, "");
-  if (!remoteBranch) throw new Error("Content checkout has no remote branch");
-  const observedRemote = text(
-    (
-      await runCommand(
-        "git",
-        ["ls-remote", "origin", `refs/heads/${remoteBranch}`],
-        contentRoot,
-        gitRemoteEnvironment(),
-      )
-    ).stdout,
-  ).split(/\s+/)[0];
-  if (!observedRemote) throw new Error("Content remote head is unavailable");
-  const aheadBehind = text(
-    (await git(["rev-list", "--left-right", "--count", `HEAD...${upstream}`]))
-      .stdout,
-  );
-  const status = await git([
-    "status",
-    "--porcelain=v1",
-    "--branch",
-    "--untracked-files=all",
-  ]);
-  const dirtyStatus = await git([
-    "status",
-    "--porcelain=v1",
-    "--untracked-files=all",
-  ]);
-  const staged = await git(["diff", "--cached", "--binary", "--full-index"]);
-  const unstaged = await git(["diff", "--binary", "--full-index"]);
-  const untracked = await git([
-    "ls-files",
-    "--others",
-    "--exclude-standard",
-    "-z",
-  ]);
-  const ignored = await git([
-    "ls-files",
-    "--others",
-    "--ignored",
-    "--exclude-standard",
-    "-z",
-  ]);
-  const refs = await git(["show-ref"]);
-
-  await Promise.all([
-    Bun.write(`${backupDir}/content-status.txt`, status.stdout),
-    Bun.write(`${backupDir}/content-staged.patch`, staged.stdout),
-    Bun.write(`${backupDir}/content-unstaged.patch`, unstaged.stdout),
-    Bun.write(`${backupDir}/content-untracked.zlist`, untracked.stdout),
-    Bun.write(`${backupDir}/content-ignored.zlist`, ignored.stdout),
-    Bun.write(`${backupDir}/content-head.txt`, `${head}\n`),
-    Bun.write(`${backupDir}/content-tree.txt`, `${tree}\n`),
-    Bun.write(
-      `${backupDir}/content-observed-remote.txt`,
-      `${observedRemote}\n`,
-    ),
-    Bun.write(`${backupDir}/content-ahead-behind.txt`, `${aheadBehind}\n`),
-  ]);
-
-  await git(["bundle", "create", `${backupDir}/content.bundle`, "--all"]);
-  const bundleVerify = await git([
-    "bundle",
-    "verify",
-    `${backupDir}/content.bundle`,
-  ]);
-  await Bun.write(
-    `${backupDir}/content-bundle-verify.txt`,
-    `${new TextDecoder().decode(bundleVerify.stdout)}${new TextDecoder().decode(bundleVerify.stderr)}`,
-  );
-  await Bun.write(`${backupDir}/content-refs.txt`, refs.stdout);
-
-  for (const [listName, archiveName] of [
-    ["content-untracked.zlist", "content-untracked.tar"],
-    ["content-ignored.zlist", "content-ignored.tar"],
-  ] as const) {
-    const archivePath = `${backupDir}/${archiveName}`;
-    await runCommand("tar", [
-      "--null",
-      "--no-recursion",
-      "-C",
-      contentRoot,
-      "-cf",
-      archivePath,
-      `--files-from=${backupDir}/${listName}`,
-    ]);
-    await runCommand("tar", [
-      "--compare",
-      `--file=${archivePath}`,
-      "-C",
-      contentRoot,
-    ]);
-  }
-
-  const [
-    postHead,
-    postStatus,
-    postStaged,
-    postUnstaged,
-    postUntracked,
-    postIgnored,
-    postRefs,
-  ] = await Promise.all([
-    git(["rev-parse", "HEAD"]),
-    git(["status", "--porcelain=v1", "--branch", "--untracked-files=all"]),
-    git(["diff", "--cached", "--binary", "--full-index"]),
-    git(["diff", "--binary", "--full-index"]),
-    git(["ls-files", "--others", "--exclude-standard", "-z"]),
-    git(["ls-files", "--others", "--ignored", "--exclude-standard", "-z"]),
-    git(["show-ref"]),
-  ]);
-  const stable =
-    text(postHead.stdout) === head &&
-    bytesEqual(postStatus.stdout, status.stdout) &&
-    bytesEqual(postStaged.stdout, staged.stdout) &&
-    bytesEqual(postUnstaged.stdout, unstaged.stdout) &&
-    bytesEqual(postUntracked.stdout, untracked.stdout) &&
-    bytesEqual(postIgnored.stdout, ignored.stdout) &&
-    bytesEqual(postRefs.stdout, refs.stdout);
-  if (!stable) {
-    throw new Error("Content checkout changed during snapshot capture");
-  }
-
-  return {
-    head,
-    tree,
-    branch,
-    upstream,
-    observedRemoteHead: observedRemote,
-    aheadBehind,
-    clean: dirtyStatus.stdout.length === 0,
-    stagedPatchBytes: staged.stdout.length,
-    unstagedPatchBytes: unstaged.stdout.length,
-    untrackedFiles: nullDelimitedCount(untracked.stdout),
-    ignoredFiles: nullDelimitedCount(ignored.stdout),
-    bundleVerified: true,
-  };
-}
-
-export async function capturePredeployBackup(
-  config: PredeployCaptureConfig,
-): Promise<void> {
-  const databases = await captureDatabases(config);
-  const git = await captureGitCheckout(config.contentRoot, config.backupDir);
-  const manifest = {
-    schemaVersion: 1,
-    outcome: "verified",
-    ...config.metadata,
-    completedAt: new Date().toISOString(),
-    databases,
-    git,
-  };
-  await Bun.write(
-    `${config.backupDir}/manifest.json`,
-    `${JSON.stringify(manifest, null, 2)}\n`,
-  );
-}
-
-function captureConfigFromEnvironment(): PredeployCaptureConfig {
-  const value = (name: string): string => {
-    const result = process.env[name];
-    if (!result) throw new Error(`Missing ${name}`);
-    return result;
-  };
-  return {
-    backupDir: value("BACKUP_DIR"),
-    contentRoot: "/app/brain-data",
-    databases: [
-      {
-        source: "/data/brain.db",
-        name: "brain.db",
-        method: "vacuum",
-        quickCheck: "bun",
-        logicalVector: false,
-      },
-      {
-        source: "/data/brain-jobs.db",
-        name: "brain-jobs.db",
-        method: "vacuum",
-        quickCheck: "bun",
-        logicalVector: false,
-      },
-      {
-        source: "/data/conversations.db",
-        name: "conversations.db",
-        method: "vacuum",
-        quickCheck: "bun",
-        logicalVector: false,
-      },
-      {
-        source: "/data/embeddings.db",
-        name: "embeddings.db",
-        method: "serialize",
-        quickCheck: "libsql",
-        logicalVector: true,
-      },
-      {
-        source: "/data/runtime-state.db",
-        name: "runtime-state.db",
-        method: "vacuum",
-        quickCheck: "bun",
-        logicalVector: false,
-      },
-      {
-        source: "/app/data/auth/auth.db",
-        name: "auth.db",
-        method: "vacuum",
-        quickCheck: "bun",
-        logicalVector: false,
-      },
-    ],
-    metadata: {
-      snapshotId: value("SNAPSHOT_ID"),
-      targetHandle: value("TARGET_HANDLE"),
-      host: value("HOST_IDENTIFIER"),
-      startedAt: value("STARTED_AT"),
-      sourceVersion: value("SOURCE_VERSION"),
-      targetVersion: value("TARGET_VERSION"),
-      toolVersion: value("TOOL_VERSION"),
-      containerId: value("CONTAINER_ID"),
-      imageId: value("SOURCE_IMAGE_ID"),
-      imageDigest: value("SOURCE_IMAGE_DIGEST"),
-    },
-  };
-}
 
 function shellSafe(value: string, name: string): string {
   if (!/^[A-Za-z0-9._-]+$/.test(value)) {
@@ -582,58 +30,15 @@ function shellSafe(value: string, name: string): string {
   return value;
 }
 
-/**
- * Run inside the current runtime before capture. The snapshot proves itself
- * (transactional copies, quick_check, checksums), so it needs a serving
- * runtime with no queued work, not a healthy one: a deploy is often the fix
- * for whatever a plugin reports as degraded. Degradation is named, not refused.
- * A job whose lease expired is abandoned, not running: the next worker
- * reclaims and reruns it, so it is named and backed up as it stands.
- */
-export function renderPredeployReadinessProgram(
-  healthUrl: string = "http://127.0.0.1:8080/health/ready",
-): string {
-  return `const response = await fetch(${JSON.stringify(healthUrl)});
-const health = await response.json();
-const queue = health.resources?.queue;
-if (response.status !== 200 || health.status !== "ready") {
-  console.error("pre-deploy snapshot: current runtime is not ready");
-  process.exit(1);
-}
-const abandoned = queue?.staleLeaseCount ?? 0;
-if (queue && (queue.totals?.pending !== 0 || queue.totals?.processing !== abandoned)) {
-  console.error("pre-deploy snapshot: job queue is not idle (" + (queue.totals?.pending ?? "?") + " pending, " + (queue.totals?.processing ?? "?") + " processing, " + abandoned + " abandoned); rerun once it drains");
-  process.exit(1);
-}
-if (abandoned > 0) {
-  console.error("pre-deploy snapshot: " + abandoned + " abandoned job(s) will rerun after the deploy");
-}
-if (health.operationalStatus !== "operational") {
-  const degraded = (health.checks ?? []).filter((check) => check.status !== "healthy").map((check) => check.name);
-  console.error("pre-deploy snapshot: runtime is degraded (" + degraded.join(", ") + "); backing it up anyway");
-}
-`;
-}
-
-/** The runtime's own notices from a successful capture, as workflow warnings;
- * other remote output (ssh host notes) stays out of the log. */
-export function predeployBackupNotices(stderr: string): string[] {
-  const prefix = "pre-deploy snapshot: ";
-  return stderr
-    .split("\n")
-    .filter((line) => line.startsWith(prefix))
-    .map(
-      (line) =>
-        `::warning title=Pre-deploy backup::${line.slice(prefix.length).trim()}`,
-    );
-}
-
 export function renderPredeployBackupRemoteScript(options?: {
   captureProgramBase64?: string;
+  /** Where the brain's host paths live; tests point it at a scratch directory. */
+  hostRoot?: string;
 }): string {
   const captureProgramBase64 =
     options?.captureProgramBase64 ??
     Buffer.from("capture-program").toString("base64");
+  const hostRoot = options?.hostRoot ?? "/opt";
   return `#!/usr/bin/env bash
 set -euo pipefail
 umask 077
@@ -644,10 +49,13 @@ SERVICE_NAME="$3"
 DEFAULT_RETENTION_COUNT="$4"
 TOOL_VERSION="${PREDEPLOY_BACKUP_TOOL_VERSION}"
 CAPTURE_PROGRAM_BASE64="${captureProgramBase64}"
-state_root="/opt/brain-state"
-runtime_root="/opt/brain-runtime"
-content_root="/opt/brain-data"
+host_root="${hostRoot}"
+state_root="\${host_root}/brain-state"
+runtime_root="\${host_root}/brain-runtime"
+content_root="\${host_root}/brain-data"
 backup_root="\${state_root}/backups"
+
+${renderRestoredPointFunction()}
 
 mapfile -t containers < <(docker ps --filter "label=service=\${SERVICE_NAME}" --filter label=role=web --format '{{.ID}}')
 if [ "\${#containers[@]}" -gt 1 ]; then
@@ -656,13 +64,18 @@ if [ "\${#containers[@]}" -gt 1 ]; then
 fi
 if [ "\${#containers[@]}" -eq 0 ]; then
   has_state=false
-  for path in "$state_root" "$runtime_root" "$content_root" /opt/brain.yaml /opt/brain-dist; do
+  for path in "$state_root" "$runtime_root" "$content_root" "$host_root/brain.yaml" "$host_root/brain-dist"; do
     if [ -f "$path" ] || { [ -d "$path" ] && find "$path" -mindepth 1 -print -quit 2>/dev/null | grep -q .; }; then
       has_state=true
       break
     fi
   done
   if [ "$has_state" = true ]; then
+    # Nothing ran on it yet, so the recovery point still holds all of it.
+    if point="$(restored_point)"; then
+      echo "pre-deploy snapshot: not applicable (restored from $point)"
+      exit 0
+    fi
     echo "pre-deploy snapshot: persistent state exists without an identifiable runtime" >&2
     exit 1
   fi
@@ -676,7 +89,9 @@ if [ "$status" != running ] || [ "$health" != healthy ]; then
   echo "pre-deploy snapshot: current runtime is not healthy" >&2
   exit 1
 fi
+rm -f "$host_root/${RESTORED_RECORD}"
 
+${renderHomeserverBackupStep()}
 docker exec "$container" bun -e '
 ${renderPredeployReadinessProgram()}'
 
@@ -694,15 +109,19 @@ for database in "\${required_databases[@]}"; do
     exit 1
   fi
 done
-if [ ! -d "$content_root/.git" ]; then
-  echo "pre-deploy snapshot: content checkout missing" >&2
+if [ ! -d "$content_root" ]; then
+  echo "pre-deploy snapshot: content directory missing" >&2
   exit 1
 fi
 
+# Oldest first by capture time: a name ends in the capture's UTC stamp, after
+# a target label that is usually a commit hash, so the whole name does not
+# sort by age. A name without a stamp is never counted or removed.
 prune_verified() {
   local limit="$1"
   local preserve="\${2:-}"
   local candidates=()
+  local candidate captured
   shopt -s nullglob
   for candidate in "$backup_root"/predeploy-"$TARGET_HANDLE"-*; do
     case "$candidate" in *.incomplete) continue ;; esac
@@ -710,11 +129,13 @@ prune_verified() {
     [ -f "$candidate/manifest.json" ] || continue
     [ -f "$candidate/manifest.sha256" ] || continue
     grep -q '"outcome": "verified"' "$candidate/manifest.json" || continue
-    candidates+=("$candidate")
+    captured="\${candidate##*-}"
+    [[ "$captured" =~ ^[0-9]{8}T[0-9]{6}Z$ ]] || continue
+    candidates+=("$captured $candidate")
   done
   shopt -u nullglob
   if [ "\${#candidates[@]}" -le "$limit" ]; then return; fi
-  mapfile -t candidates < <(printf '%s\n' "\${candidates[@]}" | sort)
+  mapfile -t candidates < <(printf '%s\n' "\${candidates[@]}" | sort | cut -d' ' -f2-)
   local remove_count=$((\${#candidates[@]} - limit))
   for candidate in "\${candidates[@]}"; do
     [ "$remove_count" -gt 0 ] || break
@@ -725,6 +146,18 @@ prune_verified() {
 }
 
 install -d -m 700 "$backup_root"
+# One capture at a time per server. The lock ends with the run that holds it,
+# so while it is held, every half-written snapshot is from a run that died.
+exec 9> "$backup_root/.predeploy.lock"
+if ! flock -n 9; then
+  echo "pre-deploy snapshot: another capture is running on this server" >&2
+  exit 1
+fi
+shopt -s nullglob
+for abandoned in "$backup_root"/predeploy-*.incomplete; do
+  rm -rf -- "$abandoned"
+done
+shopt -u nullglob
 prune_verified "$DEFAULT_RETENTION_COUNT"
 state_bytes=0
 for database in "\${required_databases[@]}"; do
@@ -748,6 +181,12 @@ final="\${backup_root}/\${snapshot_id}"
 container_backup="/data/backups/\${snapshot_id}.incomplete"
 test ! -e "$incomplete"
 test ! -e "$final"
+# A failed or interrupted run removes its own half-written copy; once the
+# snapshot is finalized there is nothing left to remove.
+trap 'rm -rf -- "$incomplete"' EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
 install -d -m 700 "$incomplete"
 
 source_version="$(docker exec "$container" bun -e 'const pkg = await Bun.file("/app/node_modules/@rizom/brain/package.json").json(); process.stdout.write(pkg.version)')"
@@ -759,7 +198,7 @@ docker inspect "$container" --format '{{json .Mounts}}' > "$incomplete/container
 printf '%s\n' "$container" > "$incomplete/container-id.txt"
 printf '%s\n' "$source_image_id" > "$incomplete/container-image-id.txt"
 printf '%s\n' "$source_image_digest" > "$incomplete/container-image-digest.txt"
-cp /opt/brain.yaml "$incomplete/brain.yaml"
+cp "$host_root/brain.yaml" "$incomplete/brain.yaml"
 
 printf '%s' "$CAPTURE_PROGRAM_BASE64" | base64 -d | docker exec -i \
   -e BACKUP_DIR="$container_backup" \
@@ -809,69 +248,6 @@ echo "VERIFICATION=passed"
 `;
 }
 
-export function parsePredeployBackupOutput(
-  output: string,
-): PredeployBackupResult {
-  if (output.includes("pre-deploy snapshot: not applicable (new server)")) {
-    return { applicable: false };
-  }
-  const values = new Map<string, string>();
-  for (const line of output.split(/\r?\n/)) {
-    const index = line.indexOf("=");
-    if (index > 0) values.set(line.slice(0, index), line.slice(index + 1));
-  }
-  const snapshotId = values.get("SNAPSHOT_ID");
-  const backupPath = values.get("BACKUP");
-  const sourceVersion = values.get("SOURCE_VERSION");
-  const targetVersion = values.get("TARGET_VERSION");
-  const totalBytes = Number(values.get("TOTAL_BYTES"));
-  const durationSeconds = Number(values.get("DURATION_SECONDS"));
-  if (
-    !snapshotId ||
-    !backupPath ||
-    !sourceVersion ||
-    !targetVersion ||
-    !Number.isSafeInteger(totalBytes) ||
-    totalBytes < 0 ||
-    !Number.isSafeInteger(durationSeconds) ||
-    durationSeconds < 0 ||
-    values.get("VERIFICATION") !== "passed"
-  ) {
-    throw new Error("Incomplete predeploy backup result");
-  }
-  return {
-    applicable: true,
-    snapshotId,
-    backupPath,
-    sourceVersion,
-    targetVersion,
-    totalBytes,
-    durationSeconds,
-    verification: "passed",
-  };
-}
-
-function appendWorkflowResult(result: PredeployBackupResult): void {
-  const outputPath = process.env["GITHUB_OUTPUT"];
-  const summaryPath = process.env["GITHUB_STEP_SUMMARY"];
-  if (outputPath) {
-    appendFileSync(
-      outputPath,
-      result.applicable
-        ? `applicable=true\nsnapshot_id=${result.snapshotId}\nbackup_path=${result.backupPath}\n`
-        : "applicable=false\n",
-    );
-  }
-  if (summaryPath) {
-    appendFileSync(
-      summaryPath,
-      result.applicable
-        ? `### Verified pre-deploy snapshot\n- Snapshot: \`${result.snapshotId}\`\n- Path: \`${result.backupPath}\`\n- Bytes: \`${result.totalBytes}\`\n- Duration: \`${result.durationSeconds}s\`\n- Verification: passed\n`
-        : "### Pre-deploy snapshot\nNot applicable: new server with no persistent state.\n",
-    );
-  }
-}
-
 export async function runPredeployBackup(): Promise<PredeployBackupResult> {
   const serverIp = shellSafe(process.env["SERVER_IP"] ?? "", "SERVER_IP");
   const targetHandle = shellSafe(
@@ -897,13 +273,36 @@ export async function runPredeployBackup(): Promise<PredeployBackupResult> {
     );
   }
 
-  const source = await Bun.file(import.meta.path).arrayBuffer();
+  // The whole session, homeserver backup and capture included; a hung SSH
+  // connection or container command would otherwise hold the deploy job.
+  const timeoutSeconds = Number(
+    process.env["PREDEPLOY_BACKUP_TIMEOUT_SECONDS"] ??
+      DEFAULT_PREDEPLOY_BACKUP_TIMEOUT_SECONDS,
+  );
+  if (
+    !Number.isInteger(timeoutSeconds) ||
+    timeoutSeconds < 1 ||
+    timeoutSeconds > 3600
+  ) {
+    throw new Error(
+      "PREDEPLOY_BACKUP_TIMEOUT_SECONDS must be between 1 and 3600",
+    );
+  }
+
+  const sshConfig = process.env["BRAIN_SSH_CONFIG"];
+  if (!sshConfig) throw new Error("Verify the deployment host before backup");
+  // The capture program runs in the container, where only its own source is.
+  const source = await Bun.file(
+    new URL("./predeploy-backup-capture.ts", import.meta.url),
+  ).arrayBuffer();
   const remoteScript = renderPredeployBackupRemoteScript({
     captureProgramBase64: Buffer.from(source).toString("base64"),
   });
   const child = Bun.spawn(
     [
       "ssh",
+      "-F",
+      sshConfig,
       `${sshUser}@${serverIp}`,
       "bash",
       "-s",
@@ -913,16 +312,35 @@ export async function runPredeployBackup(): Promise<PredeployBackupResult> {
       serviceName,
       String(retention),
     ],
-    { stdin: "pipe", stdout: "pipe", stderr: "pipe" },
+    {
+      stdin: "pipe",
+      stdout: "pipe",
+      stderr: "pipe",
+      timeout: timeoutSeconds * 1000,
+      killSignal: "SIGTERM",
+    },
   );
   await child.stdin.write(remoteScript);
   await child.stdin.end();
-  const [exitCode, stdout, stderr] = await Promise.all([
-    child.exited,
+  const output = Promise.all([
     new Response(child.stdout).text(),
     new Response(child.stderr).text(),
   ]);
+  const exitCode = await child.exited;
+  if (child.signalCode !== null) {
+    // Nothing is finalized: the next capture removes a half-written
+    // snapshot, and refuses while a capture left behind still holds the
+    // server's lock. Output is not awaited: a process the session started
+    // may still hold it open.
+    throw new Error(
+      `Predeploy backup did not finish within ${timeoutSeconds} seconds; its SSH session was stopped`,
+    );
+  }
+  const [stdout, stderr] = await output;
   if (exitCode !== 0) {
+    for (const line of predeployBackupFailureLines(stdout, stderr)) {
+      console.log(line);
+    }
     const diagnostic = stderr.trim().slice(0, 1000);
     throw new Error(
       `Predeploy backup failed${diagnostic ? `: ${diagnostic}` : ""}`,
@@ -931,11 +349,7 @@ export async function runPredeployBackup(): Promise<PredeployBackupResult> {
   for (const notice of predeployBackupNotices(stderr)) console.log(notice);
   const result = parsePredeployBackupOutput(stdout);
   appendWorkflowResult(result);
-  console.log(
-    result.applicable
-      ? `pre-deploy snapshot verified: ${result.snapshotId}`
-      : "pre-deploy snapshot: not applicable (new server)",
-  );
+  for (const line of predeployBackupLogLines(result)) console.log(line);
   return result;
 }
 

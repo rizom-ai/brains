@@ -1,37 +1,12 @@
 import { listCanonicalAtprotoLexicons } from "@brains/atproto-contracts";
-import type {
-  RizomPluginCapabilities,
-  RizomRuntimeConfig,
-  RizomSiteShell,
-} from "../contracts";
 import bootScript from "./boot/boot.boot.js" with { type: "text" };
 import storyStyles from "../../story.css" with { type: "text" };
 import writingStyles from "../../writing.css" with { type: "text" };
-import favicon from "../../favicon.svg" with { type: "text" };
-import { brainOrganism } from "../../story/brain-organism";
-import { foundationOrganism } from "../../story/foundation-organism";
-import { livingOrganism } from "../../story/living-organism";
-import { workOrganism } from "../../story/work-organism";
+import signupStyles from "../../signup.css" with { type: "text" };
+import { RIZOM_BRAND_ASSETS } from "@brains/brand-rizom";
+import type { StorySequence } from "../../story/organism";
 import { storyRuntimeScript } from "../../story/runtime";
 import { ASK_ROOM_STYLES } from "@brains/site-atlas";
-
-export type { RizomRuntimeConfig } from "../contracts";
-
-function parseRuntimeConfig(
-  config: Record<string, unknown>,
-): RizomRuntimeConfig {
-  const theme = config["theme"];
-
-  if (theme !== undefined && typeof theme !== "string") {
-    throw new Error(
-      `Invalid rizom site theme ${JSON.stringify(theme)}; expected a package name string`,
-    );
-  }
-
-  return {
-    ...(theme !== undefined ? { theme } : {}),
-  };
-}
 
 export function buildRizomHeadScript(): string {
   return `<script src="/boot.js" defer></script><script src="/story.js" defer></script>`;
@@ -51,48 +26,35 @@ export const rizomAtprotoLexiconStaticAssets: Record<string, string> =
     ]),
   );
 
-export const rizomRuntimeStaticAssets: Record<string, string> = {
-  ...rizomAtprotoLexiconStaticAssets,
-  // The site's icon: the lantern the drawings use for a brain.
-  "/favicon.svg": favicon,
-  "/boot.js": bootScript,
-  "/story.js": storyRuntimeScript,
-  // The story pages: the page shape, the drawings and the reading thread.
-  "/styles/story.css":
+export const STORY_STYLESHEET_PATH = "/styles/story.css";
+
+/** The story pages' stylesheet: the page shape, the reading thread and the given drawings. */
+export function storyStylesheet(
+  organisms: readonly StorySequence[] = [],
+): string {
+  return (
     storyStyles +
     ASK_ROOM_STYLES +
-    livingOrganism.css() +
-    brainOrganism.css() +
-    workOrganism.css() +
-    foundationOrganism.css(),
-  "/styles/writing.css": writingStyles,
-};
-
-export class RizomRuntimePlugin {
-  public readonly id = "rizom-site";
-  public readonly version = "0.1.0";
-  public readonly type = "service" as const;
-  public readonly packageName: string;
-  public readonly description: string;
-  public readonly config: RizomRuntimeConfig;
-
-  constructor(packageName: string, config: Record<string, unknown> = {}) {
-    this.packageName = packageName;
-    this.description = `${packageName} plugin`;
-    this.config = parseRuntimeConfig(config);
-  }
-
-  async register(
-    shell: RizomSiteShell,
-    _context?: unknown,
-  ): Promise<RizomPluginCapabilities> {
-    await this.onRegister(shell);
-    return { tools: [], resources: [] };
-  }
-
-  // The head scripts reach every build through the site package's
-  // `headScripts` (see create-site.ts), which the worker reads from config.
-  protected async onRegister(shell: RizomSiteShell): Promise<void> {
-    shell.getLogger().info("Rizom runtime plugin registered");
-  }
+    organisms.map((drawing) => drawing.css()).join("")
+  );
 }
+
+/**
+ * What every Rizom site serves. A site's own drawings join the story
+ * stylesheet through `createRizomSite`; the ATProto lexicons are rizom.ai's
+ * alone, as their authority.
+ */
+export const rizomRuntimeStaticAssets: Record<string, string> = {
+  "/favicon.svg": RIZOM_BRAND_ASSETS.favicon,
+  "/brand/mark.svg": RIZOM_BRAND_ASSETS.mark,
+  "/brand/mark-inverse.svg": RIZOM_BRAND_ASSETS.markInverse,
+  "/brand/wordmark.svg": RIZOM_BRAND_ASSETS.wordmark,
+  "/brand/wordmark-inverse.svg": RIZOM_BRAND_ASSETS.wordmarkInverse,
+  "/boot.js": bootScript,
+  "/story.js": storyRuntimeScript,
+  // The story pages: the page shape and the reading thread.
+  [STORY_STYLESHEET_PATH]: storyStylesheet(),
+  "/styles/writing.css": writingStyles,
+  // The newsletter signup, wherever the layout places it.
+  "/styles/signup.css": signupStyles,
+};

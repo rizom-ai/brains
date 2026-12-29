@@ -1,79 +1,46 @@
 import { describe, expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { brainOrganism } from "../../src/story/brain-organism";
-import { livingOrganism } from "../../src/story/living-organism";
-import { workOrganism } from "../../src/story/work-organism";
+import { foundationOrganism } from "../../src/foundation/organism";
+import { Sources } from "../../src/story/interludes";
 
-describe("the room drawings", () => {
-  test("the homepage drawing opens on the whole organism at rest, which the science then takes apart", () => {
-    expect(livingOrganism.stageCount).toBe(6);
-    const css = livingOrganism.css();
-    // Stage 0: the brain to the left, the practice small at the centre, the
-    // network to the right, joined but still; no agent yet, no labels.
-    expect(css).toContain(
-      '.living-org[data-stage="0"] #living-org-n-L { cx: 110px; cy: 300px; r: 10px; opacity: 1; }',
-    );
-    expect(css).toContain(
-      '.living-org[data-stage="0"] #living-org-n-T1 { cx: 300px; cy: 227px; r: 5px; opacity: 1; }',
-    );
-    expect(css).toContain(
-      '.living-org[data-stage="0"] #living-org-n-N1 { cx: 478px; cy: 248px; r: 5px; opacity: 1; }',
-    );
-    expect(css).toMatch(
-      /\.living-org\[data-stage="0"\] #living-org-n-A \{[^}]*opacity: 0;/,
-    );
-    expect(css).toMatch(
-      /\.living-org\[data-stage="0"\] #living-org-l-you-team \{[^}]*opacity: 1;/,
-    );
-    expect(css).toMatch(
-      /\.living-org\[data-stage="0"\] #living-org-f-you-team \{[^}]*opacity: 0;/,
-    );
-    // The science: the team's pyramid pulls out of it, the brain to the centre.
-    expect(css).toContain(
-      '.living-org[data-stage="1"] #living-org-n-L { cx: 300px; cy: 300px; r: 8px; opacity: 1; }',
-    );
-    expect(livingOrganism.css()).toContain(
-      '.living-org[data-stage="5"] #living-org-n-L',
-    );
-    expect(livingOrganism.css()).not.toContain('[data-stage="6"]');
-  });
-
-  test("the Brain's drawing grows from one lantern through six stages", () => {
-    expect(brainOrganism.stageCount).toBe(6);
-    const svg = renderToStaticMarkup(brainOrganism.svg());
-    expect(svg.match(/class="o-lantern"/g)).toHaveLength(1);
-    expect(svg.match(/class="o-doc"/g)).toHaveLength(8);
+describe("illustration belongs to the story it explains", () => {
+  test("the Brain stages its inline artwork without shipping a hidden desktop drawing", () => {
+    expect(brainOrganism.stageCount).toBe(8);
+    expect(brainOrganism.svg).toBeUndefined();
     const css = brainOrganism.css();
-    // The files gather into the brain, then ring it at the end.
-    expect(css).toContain('.brain-org[data-stage="1"] #brain-org-n-D0');
-    expect(css).toContain('.brain-org[data-stage="5"] #brain-org-n-D0');
-    // The peers light at the collective and stay, faint, after.
-    expect(css).toMatch(
-      /\.brain-org\[data-stage="4"\] #brain-org-n-P0 \{[^}]*opacity: 1;/,
+    expect(css).not.toMatch(
+      /studio-mirror|opening-voice|#brain-org-n-|commons-org/,
     );
-    expect(css).toMatch(
-      /\.brain-org\[data-stage="5"\] #brain-org-n-P0 \{[^}]*opacity: 0\.25;/,
-    );
-    expect(svg).toContain("your team");
-    expect(svg).toContain("a light on the map");
+    expect(css).toContain(".source-folding");
+    expect(css).toContain(".exchange");
   });
 
-  test("the Work drawing takes a team from confusion to its map through six stages", () => {
-    expect(workOrganism.stageCount).toBe(6);
-    const svg = renderToStaticMarkup(workOrganism.svg());
-    expect(svg.match(/class="o-node hollow"/g)).toHaveLength(1);
-    expect(svg).toContain("the same work, three times");
-    expect(svg).toContain("a half-day in the room");
-    const css = workOrganism.css();
-    // AI has no place in the team at the opening, and a place on the map.
-    expect(css).toMatch(
-      /\.work-org\[data-stage="0"\] #work-org-n-AI \{[^}]*opacity: 1;/,
+  test("two marked pages gather under one editable draft", () => {
+    const svg = renderToStaticMarkup(Sources());
+    expect(svg.match(/class="leaf\b/g)).toHaveLength(2);
+    expect(svg.match(/class="draft-sheet"/g)).toHaveLength(1);
+    const css = brainOrganism.css();
+    expect(css).toContain("animation-timeline: --gather");
+    expect(css).toContain("animation-timeline: --sources");
+    expect(css).toContain("prefers-reduced-motion: no-preference");
+  });
+
+  test("the question travels to the peer, the replies return, and the private turn closes the route", () => {
+    const css = brainOrganism.css();
+    expect(css).toContain(".exchange:has(.reply:checked) .tip");
+    expect(css).toContain(".exchange:has(.private:checked) .withheld");
+    expect(css).toContain(
+      ".exchange:has(.private:checked) :is(.own-mark, .peer-mark, g.trace)",
     );
-    expect(css).toMatch(
-      /\.work-org\[data-stage="2"\] #work-org-n-AI \{[^}]*opacity: 0;/,
+    expect(css).toContain("animation-timeline: --send");
+  });
+
+  test("the Foundation retains its own continuous eight-stage drawing", () => {
+    expect(foundationOrganism.stageCount).toBe(8);
+    expect(renderToStaticMarkup(foundationOrganism.svg())).toContain(
+      "commons-org",
     );
-    expect(css).toMatch(
-      /\.work-org\[data-stage="4"\] #work-org-n-AI \{[^}]*opacity: 1;/,
-    );
+    expect(foundationOrganism.css()).not.toContain(".exchange");
   });
 });

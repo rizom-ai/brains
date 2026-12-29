@@ -1,4 +1,5 @@
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it, spyOn } from "bun:test";
+import { deferred } from "@brains/utils/deferred";
 import type {
   ApplyProjectionRuleResultInput,
   ClaimProjectionWaveInput,
@@ -32,6 +33,20 @@ class MemoryRuntimeStore implements ProjectionRuntimeStore {
   private rules: ProjectionWaveRule[] = [];
   setPending(pending: boolean): void {
     this.pending = pending;
+  }
+
+  /** A wave a previous run left running, claimed against `graphFingerprint`. */
+  leaveRunningWave(waveId: string, graphFingerprint: string): void {
+    this.pending = false;
+    this.active = {
+      id: waveId,
+      cutoffGeneration: 1,
+      graphFingerprint,
+      admissionEpoch: 0,
+      status: "running",
+      startedAt: 0,
+      completedAt: null,
+    };
   }
 
   getWave(waveId: string): Promise<ProjectionWave | null> {
@@ -149,6 +164,22 @@ class MemoryRuntimeStore implements ProjectionRuntimeStore {
     return this.failWave(input.waveId, input.failedAt);
   }
 
+  supersedeWave(
+    _waveId: string,
+    supersededAt: number,
+  ): Promise<ProjectionWave> {
+    if (!this.active) throw new Error("missing wave");
+    const superseded: ProjectionWave = {
+      ...this.active,
+      status: "superseded",
+      completedAt: supersededAt,
+    };
+    this.active = null;
+    this.pending = true;
+    this.rules = [];
+    return Promise.resolve(superseded);
+  }
+
   completeWave(_waveId: string, completedAt: number): Promise<ProjectionWave> {
     if (!this.active) throw new Error("missing wave");
     const completed: ProjectionWave = {
@@ -263,6 +294,7 @@ const inputContext: ProjectionInputContext = {
     getEntityTypes: () => [],
     hasEntityType: () => false,
     getEntityTypeConfig: () => ({}),
+    getEntityReadForm: () => "body",
     isProjectionOwnedEntity: async () => false,
   },
   resolvePrompt: async (_reference, fallback) => fallback,
@@ -300,14 +332,12 @@ const inputContext: ProjectionInputContext = {
 
 const executionContext: ProjectionExecutionContext = {
   ai: {
-    query: async () => ({ message: "" }),
     generate: async <T>(): Promise<T> => {
       throw new Error("not used by activation test");
     },
     generateObject: async <T>(): Promise<{ object: T }> => {
       throw new Error("not used by activation test");
     },
-    generateImage: async () => ({ base64: "", dataUrl: "" }),
   },
   logger: createSilentLogger(),
 };
@@ -359,27 +389,21 @@ describe("activateProjectionRuntime", () => {
       { waveId: "wave-swept", ruleId: "document-summary" },
     ]);
 
-    runtime.dispose();
+    await runtime.dispose();
     expect(sweepCancelled).toBe(true);
   });
 
-  it("does not overlap projection coordination sweeps", async () => {
+  it("activates past a wave left running under a different plugin set", async () => {
     const store = new MemoryRuntimeStore();
-    store.setPending(false);
-    let scheduledSweep: (() => Promise<void>) | undefined;
-    let reconciliations = 0;
-    let releaseReconciliation = (): void => {};
-    const blockedReconciliation = new Promise<void>((resolve) => {
-      releaseReconciliation = resolve;
-    });
-    let markReconciliationStarted = (): void => {};
-    const reconciliationStarted = new Promise<void>((resolve) => {
-      markReconciliationStarted = resolve;
-    });
+    store.leaveRunningWave("wave-before-plugin-removed", "retired-graph");
+    const requests: JobQueueEnqueueRequest[] = [];
     const runtime = await activateProjectionRuntime({
       store,
       queue: {
-        enqueue: async () => "unused",
+        enqueue: async (request): Promise<string> => {
+          requests.push(request);
+          return "job-replanned";
+        },
         getStatus: async () => null,
         registerHandler: (): void => {},
         unregisterHandler: (): void => {},
@@ -392,13 +416,62 @@ describe("activateProjectionRuntime", () => {
       reconcileTargets: async () => {},
       beforeWaveCompletion: async () => {},
       logger: createSilentLogger(),
+      createWaveId: () => "wave-replanned",
+      now: () => 10,
+      scheduleSweep: (): (() => void) => () => {},
+    });
+
+    expect(await store.getWave("wave-replanned")).toEqual(
+      expect.objectContaining({ status: "running" }),
+    );
+    expect(requests.map(({ data }) => data)).toEqual([
+      { waveId: "wave-replanned", ruleId: "document-summary" },
+    ]);
+    await runtime.dispose();
+  });
+
+  it("joins outstanding wakeups and sweeps without admitting another sweep", async () => {
+    const store = new MemoryRuntimeStore();
+    store.setPending(false);
+    let scheduledSweep: (() => Promise<void>) | undefined;
+    let reconciliations = 0;
+    const reconciliationStarted = deferred();
+    const releaseReconciliation = deferred();
+    const batchCheck = deferred<boolean>();
+    const check = spyOn(store, "hasActiveProjectionBatch").mockReturnValue(
+      batchCheck.promise,
+    );
+    const reads = spyOn(store, "getActiveWave");
+    let wakeup: (() => Promise<void>) | undefined;
+    let unregistered = 0;
+    const runtime = await activateProjectionRuntime({
+      store,
+      queue: {
+        enqueue: async () => "unused",
+        getStatus: async () => null,
+        registerHandler: (): void => {},
+        unregisterHandler: (): void => {
+          unregistered++;
+        },
+      },
+      setWakeup: (callback): (() => void) => {
+        wakeup = callback;
+        return () => {};
+      },
+      graph,
+      rules: [projectionRule],
+      inputContext,
+      executionContext,
+      reconcileTargets: async () => {},
+      beforeWaveCompletion: async () => {},
+      logger: createSilentLogger(),
       createWaveId: () => "unused-wave",
       now: () => 10,
       reconcileBatches: async (): Promise<void> => {
         reconciliations++;
         if (reconciliations !== 2) return;
-        markReconciliationStarted();
-        await blockedReconciliation;
+        reconciliationStarted.resolve();
+        await releaseReconciliation.promise;
       },
       scheduleSweep: (_intervalMs, sweep): (() => void) => {
         scheduledSweep = sweep;
@@ -406,15 +479,26 @@ describe("activateProjectionRuntime", () => {
       },
     });
 
+    const checking = wakeup?.();
     const first = scheduledSweep?.();
-    await reconciliationStarted;
+    await reconciliationStarted.promise;
     const overlapping = scheduledSweep?.();
     await Promise.resolve();
     expect(reconciliations).toBe(2);
 
-    releaseReconciliation();
+    const closing = runtime.dispose();
+    expect(runtime.dispose()).toBe(closing);
+    releaseReconciliation.resolve();
     await Promise.all([first, overlapping]);
-    runtime.dispose();
+    expect(unregistered).toBe(0);
+    batchCheck.resolve(false);
+    await Promise.all([closing, checking]);
+    expect(unregistered).toBe(1);
+    await scheduledSweep?.();
+    await wakeup?.();
+    expect(check).toHaveBeenCalledTimes(1);
+    expect(reconciliations).toBe(2);
+    expect(reads).toHaveBeenCalledTimes(1);
   });
 
   it("does not deadlock when recovery awaits its own wakeup", async () => {
@@ -452,7 +536,7 @@ describe("activateProjectionRuntime", () => {
       Bun.sleep(50).then(() => null),
     ]);
     expect(runtime).not.toBeNull();
-    runtime?.dispose();
+    await runtime?.dispose();
   });
 
   it("defers 350 live-root wakeups and schedules one wave after final closure", async () => {
@@ -536,7 +620,7 @@ describe("activateProjectionRuntime", () => {
       claimAttempts: 1,
       queuedRules: 1,
     });
-    runtime.dispose();
+    await runtime.dispose();
   });
 
   it("registers the framework handler before recovering pending work", async () => {
@@ -593,7 +677,7 @@ describe("activateProjectionRuntime", () => {
       ruleId: "document-summary",
     });
 
-    runtime.dispose();
+    await runtime.dispose();
     expect(wakeup).toBeUndefined();
     expect(order.at(-1)).toBe(`unregister:${PROJECTION_RULE_JOB_TYPE}`);
   });

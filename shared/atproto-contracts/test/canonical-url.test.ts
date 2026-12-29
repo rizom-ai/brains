@@ -12,7 +12,22 @@ const PROJECTED = [
   "ai.rizom.brain.series",
   "ai.rizom.brain.topic",
   "ai.rizom.brain.socialPost",
+  "ai.rizom.brain.book",
+  "ai.rizom.brain.doc",
+  "ai.rizom.brain.guide",
+  "ai.rizom.brain.newsletter",
 ] as const;
+
+describe("a post's page on its author's brain", () => {
+  it("ai.rizom.brain.post declares an optional pageUrl", () => {
+    const main = canonicalAtprotoLexicons["ai.rizom.brain.post"].defs["main"];
+    expect(main.record.properties["pageUrl"]).toMatchObject({
+      type: "string",
+      format: "uri",
+    });
+    expect(main.record.required ?? []).not.toContain("pageUrl");
+  });
+});
 
 describe("a projected record's page address", () => {
   for (const id of PROJECTED) {

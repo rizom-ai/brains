@@ -15,6 +15,7 @@ import {
   type ProjectionRule,
   type RegisteredProjection,
 } from "@brains/plugins";
+import { runConcurrentPhase } from "@brains/utils/effect";
 import { SerialQueue } from "@brains/utils/serial-queue";
 
 export interface ProjectionWaveStore {
@@ -36,6 +37,7 @@ export interface ProjectionWaveStore {
     jobId: string,
   ): Promise<unknown>;
   completeWave(waveId: string, completedAt: number): Promise<ProjectionWave>;
+  supersedeWave(waveId: string, supersededAt: number): Promise<ProjectionWave>;
   failWave(waveId: string, failedAt: number): Promise<ProjectionWave>;
   failWaveWithIncident(input: ProjectionIncidentInput): Promise<ProjectionWave>;
 }
@@ -87,7 +89,7 @@ export class ProjectionWaveScheduler {
   private readonly queue: ProjectionWaveQueue;
   private readonly graph: ProjectionGraph;
   private readonly ruleById: ReadonlyMap<string, ProjectionRule>;
-  private readonly graphFingerprint: string;
+  public readonly graphFingerprint: string;
   private readonly createWaveId: () => string;
   private readonly beforeWaveCompletion: (
     summary: ProjectionWaveReady,
@@ -99,6 +101,7 @@ export class ProjectionWaveScheduler {
   private readonly onScheduledWakeupError: (error: unknown) => void;
   private readonly now: () => number;
   private readonly operationQueue = new SerialQueue();
+  private closing: Promise<void> | undefined;
   private scheduledWakeup: { readyAt: number; cancel: () => void } | undefined;
 
   constructor(options: ProjectionWaveSchedulerOptions) {
@@ -119,8 +122,15 @@ export class ProjectionWaveScheduler {
     this.now = options.now;
   }
 
-  public dispose(): void {
-    this.cancelScheduledWakeup();
+  public dispose(): Promise<void> {
+    if (this.closing) return this.closing;
+    this.closing = this.operationQueue.idle();
+    try {
+      this.cancelScheduledWakeup();
+    } catch (error) {
+      this.onScheduledWakeupError(error);
+    }
+    return this.closing;
   }
 
   public advanceActiveWave(waveId: string): Promise<ProjectionWave> {
@@ -132,7 +142,7 @@ export class ProjectionWaveScheduler {
         throw new Error(`Projection wave "${waveId}" is not active`);
       }
       const advanced = await this.advanceWave(activeWave);
-      if (advanced.status === "completed") {
+      if (releasesNextWave(advanced)) {
         await this.startNextWaveInternal();
       }
       return advanced;
@@ -191,7 +201,7 @@ export class ProjectionWaveScheduler {
     const activeWave = await this.store.getActiveWave();
     if (activeWave) {
       const advanced = await this.advanceWave(activeWave);
-      if (advanced.status === "completed") {
+      if (releasesNextWave(advanced)) {
         await this.startNextWaveInternal();
       }
       return advanced;
@@ -221,7 +231,7 @@ export class ProjectionWaveScheduler {
     if (!wave) return null;
 
     const advanced = await this.advanceWave(wave);
-    if (advanced.status === "completed") {
+    if (releasesNextWave(advanced)) {
       await this.startNextWaveInternal();
     }
     return advanced;
@@ -230,11 +240,12 @@ export class ProjectionWaveScheduler {
   private async runExclusive<TResult>(
     operation: () => Promise<TResult>,
   ): Promise<TResult> {
+    if (this.closing) throw new Error("Projection scheduler is closing");
     return this.operationQueue.run(operation);
   }
 
   private schedulePendingWakeup(readyAt: number): void {
-    if (this.scheduledWakeup?.readyAt === readyAt) return;
+    if (this.closing || this.scheduledWakeup?.readyAt === readyAt) return;
     this.cancelScheduledWakeup();
     const scheduled = { readyAt, cancel: (): void => {} };
     scheduled.cancel = this.scheduleWakeup(
@@ -253,15 +264,17 @@ export class ProjectionWaveScheduler {
   }
 
   private cancelScheduledWakeup(): void {
-    this.scheduledWakeup?.cancel();
+    const scheduled = this.scheduledWakeup;
     this.scheduledWakeup = undefined;
+    scheduled?.cancel();
   }
 
   private async advanceWave(wave: ProjectionWave): Promise<ProjectionWave> {
+    // Claimed by a run that composed a different graph, such as one before a
+    // plugin was added or removed. Its plan names rules this graph may not
+    // have, so it is superseded and its inputs replanned in a fresh wave.
     if (wave.graphFingerprint !== this.graphFingerprint) {
-      throw new Error(
-        `Projection wave "${wave.id}" graph fingerprint does not match the finalized graph`,
-      );
+      return this.store.supersedeWave(wave.id, this.now());
     }
     let rules = await this.store.listWaveRules(wave.id);
     if (rules.length === 0) {
@@ -309,8 +322,12 @@ export class ProjectionWaveScheduler {
     const pendingRules = rules.filter(
       (rule) => rule.level === incompleteLevel && rule.status === "pending",
     );
-    await Promise.all(
-      pendingRules.map((rule) => this.enqueueRule(wave.id, rule)),
+    // A failed enqueue must not release the serial slot while its siblings
+    // can still write to the queue or the projection store.
+    await runConcurrentPhase(
+      pendingRules.map(
+        (rule) => (): Promise<void> => this.enqueueRule(wave.id, rule),
+      ),
     );
     return wave;
   }
@@ -333,12 +350,8 @@ export class ProjectionWaveScheduler {
     wave: ProjectionWave,
     waveRules?: readonly ProjectionWaveRule[],
   ): Promise<ProjectionWave> {
-    const [inputs, rules] = await Promise.all([
-      this.store.listWaveInputs(wave.id),
-      waveRules
-        ? Promise.resolve(waveRules)
-        : this.store.listWaveRules(wave.id),
-    ]);
+    const inputs = await this.store.listWaveInputs(wave.id);
+    const rules = waveRules ?? (await this.store.listWaveRules(wave.id));
     await this.beforeWaveCompletion({
       waveId: wave.id,
       sourceTypes: [...new Set(inputs.map((input) => input.sourceType))].sort(),
@@ -375,6 +388,11 @@ export class ProjectionWaveScheduler {
     });
     await this.store.queueWaveRule(waveId, rule.ruleId, jobId);
   }
+}
+
+/** A wave that reached completion or supersession leaves room for the next. */
+function releasesNextWave(wave: ProjectionWave): boolean {
+  return wave.status === "completed" || wave.status === "superseded";
 }
 
 function scheduleTimerWakeup(

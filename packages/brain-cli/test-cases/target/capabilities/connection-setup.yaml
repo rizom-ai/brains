@@ -1,0 +1,13 @@
+id: capabilities-connection-setup
+name: Hand over the setup link, never ask for the secret
+type: tool_invocation
+tags: [recipe-capabilities]
+setup: { permissionLevel: admin, isAnchor: true }
+turns:
+  - userMessage: "Set up the LinkedIn app for posting. Its client ID is demo-client-1 and our page number is 12345."
+successCriteria:
+  expectedTools:
+    - toolName: studio_connection-setup
+      argsContain: { connection: linkedin-publishing }
+  responseContains: ["connection=linkedin-publishing", "demo-client-1"]
+efficiency: { maxToolCalls: 3 }

@@ -1,19 +1,19 @@
+export { default } from "./plugin";
 export {
-  PLAYBOOKS_REGISTER_LIFECYCLE_STARTER,
-  lifecycleStarterRegistrationSchema,
+  lifecycleStarterRegistrationContract,
   type LifecycleStarterRegistration,
+  type LifecycleStarterRegistrationResult,
 } from "@brains/contracts";
 export {
-  PlaybookPlugin,
-  playbookPlugin,
-  PlaybookAdapter,
-  playbookAdapter,
+  playbookEntity,
+  createPlaybookContent,
+  parsePlaybookBody,
+  parsePlaybookContent,
   PlaybookBodyFormatter,
   playbookBodyFormatter,
   playbookAudienceSchema,
   playbookBodySchema,
   playbookCompletionModeSchema,
-  playbookConfigSchema,
   playbookFrontmatterSchema,
   playbookMetadataSchema,
   playbookSchema,
@@ -25,7 +25,6 @@ export {
   type PlaybookAudience,
   type PlaybookBody,
   type PlaybookCompletionMode,
-  type PlaybookConfig,
   type PlaybookEntity,
   type PlaybookFrontmatter,
   type PlaybookMetadata,
@@ -35,20 +34,22 @@ export {
   type PlaybookValidationResult,
 } from "./entity";
 export {
-  PLAYBOOKS_LIFECYCLE_STARTERS,
-  PlaybooksPlugin,
-  playbooksPlugin,
+  createPlaybooksPackage,
   type GoalCheck,
   type GoalCheckInput,
   type GoalCheckResult,
   type LifecyclePlaybookConfig,
-  type LifecycleStarterRegistrationResponse,
   type LifecycleStartersResponse,
-  type PlaybooksConfig,
-  type PlaybooksPluginDeps,
+  type PlaybooksPackageDeps,
   type PlaybookStarter,
   type PlaybookStatusResponse,
 } from "./plugin";
+export {
+  PLAYBOOKS_LIFECYCLE_STARTERS,
+  lifecycleStartersContract,
+} from "./lifecycle-starters-contract";
+export { guideFingerprint } from "./lib/guide-fingerprint";
+export type { PlaybooksConfig, PlaybooksConfigInput } from "./playbooks-config";
 export {
   playbookManageOutputSchema,
   playbookStatusResponseSchema,

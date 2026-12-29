@@ -10,17 +10,19 @@ on:
       - "!docs/**"
       - "!**/*.md"
       - "!.claude/**"
+      - "!sites/books/**"
       - "!sites/docs/**"
-      - "!sites/rizom/**"
+      - "!sites/paperstage/**"
       - "!sites/rizom-ai/**"
-      - "!sites/rizom-foundation/**"
       - "!sites/rizom-work/**"
+      - "!sites/seminar/**"
       - "!sites/smoke-canary/**"
+      - "!sites/thefourth/**"
+      - "!shared/theme-books/**"
       - "!shared/theme-default/**"
       - "!shared/theme-rizom-ai/**"
-      - "!shared/theme-signal/**"
+      - "!shared/theme-thefourth/**"
       - "!packages/site/**"
-      - "!packages/site-sections/**"
       - "!.github/workflows/site-ci.yml"
       - "!.github/workflows/site-release.yml"
       - ".changeset/core--*.md"
@@ -36,21 +38,27 @@ on:
       - "!docs/**"
       - "!**/*.md"
       - "!.claude/**"
+      - "!sites/books/**"
       - "!sites/docs/**"
-      - "!sites/rizom/**"
+      - "!sites/paperstage/**"
       - "!sites/rizom-ai/**"
-      - "!sites/rizom-foundation/**"
       - "!sites/rizom-work/**"
+      - "!sites/seminar/**"
       - "!sites/smoke-canary/**"
+      - "!sites/thefourth/**"
+      - "!shared/theme-books/**"
       - "!shared/theme-default/**"
       - "!shared/theme-rizom-ai/**"
-      - "!shared/theme-signal/**"
+      - "!shared/theme-thefourth/**"
       - "!packages/site/**"
-      - "!packages/site-sections/**"
       - "!.github/workflows/site-ci.yml"
       - "!.github/workflows/site-release.yml"
       - ".changeset/core--*.md"
       - "!.changeset/site--*.md"
+
+# Every job only reads the repository. A job that needs more declares it.
+permissions:
+  contents: read
 
 # Turbo Remote Cache: populated by Vercel-hosted cache server. TURBO_TOKEN
 # is a Vercel CLI token; TURBO_TEAM is the Vercel team slug. With both set,
@@ -86,17 +94,10 @@ jobs:
       - name: Install dependencies
         run: bun install
 
-      - name: Cache Turbo
-        uses: actions/cache@v5
-        with:
-          path: .turbo
-          key: turbo-lint-${{ runner.os }}-${{ github.sha }}
-          restore-keys: |
-            turbo-lint-${{ runner.os }}-
-            turbo-${{ runner.os }}-
-
-      - name: Lint core packages
-        run: bun scripts/lint.mjs --filter='!@rizom/site*' --filter='!@rizom/theme*'
+      # One bun lint run covers every workspace and the root scripts in a few
+      # seconds, so it needs neither turbo nor its cache.
+      - name: Lint
+        run: bun run lint
 
       - name: Check legacy code inventory
         run: bun run legacy:check
@@ -109,8 +110,8 @@ jobs:
 
       # Runs here rather than as its own job so it reuses this job's checkout,
       # install and cache. lint-staged only formats staged files, so without
-      # this nothing ever re-checks a file that stops matching prettier after a
-      # version bump.
+      # this nothing ever re-checks a file that stops matching bun fmt after a
+      # Bun upgrade.
       - name: Format core files
         run: bun run format:check:core
 
@@ -119,7 +120,7 @@ jobs:
 
   typecheck:
     name: Type check
-    timeout-minutes: 20
+    timeout-minutes: 45
     runs-on: ubuntu-latest
     steps:
       - name: Check out code
@@ -142,22 +143,37 @@ jobs:
       - name: Install dependencies
         run: bun install
 
-      - name: Cache Turbo
-        uses: actions/cache@v5
+      - name: Restore Turbo
+        id: turbo
+        uses: actions/cache/restore@v5
         with:
           path: .turbo
-          key: turbo-typecheck-${{ runner.os }}-${{ github.sha }}
+          key: turbo-typecheck-${{ runner.os }}-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
+            turbo-typecheck-${{ runner.os }}-${{ github.sha }}-
             turbo-typecheck-${{ runner.os }}-
             turbo-${{ runner.os }}-
 
+      # Four at once matches the cores; each bun check already uses them all.
+      # With tsc each check peaked near 2 GB, and turbo's default of ten at
+      # once ran a 16 GB runner out of memory, shutting it down mid-run, often
+      # without a log. Keep the cap if a package ever goes back to tsc. The
+      # step limit leaves time before the job's to save completed tasks.
       - name: Type check core packages
-        run: bunx turbo run typecheck --filter='!@rizom/site*' --filter='!@rizom/theme*'
+        timeout-minutes: 38
+        run: bunx turbo run typecheck --concurrency=4 --filter='!@rizom/site*' --filter='!@rizom/theme*'
 
       # Repo scripts sit outside the workspaces glob, so turbo never reaches
       # them. Without this they carry no type coverage at all.
       - name: Type check repo scripts
         run: bun run typecheck:scripts
+
+      - name: Save Turbo
+        if: always() && steps.turbo.outcome == 'success'
+        uses: actions/cache/save@v5
+        with:
+          path: .turbo
+          key: ${{ steps.turbo.outputs.cache-primary-key }}
 
   test:
     name: Test
@@ -184,14 +200,29 @@ jobs:
       - name: Install dependencies
         run: bun install
 
-      - name: Cache Turbo
-        uses: actions/cache@v5
+      - name: Restore Turbo
+        id: turbo
+        uses: actions/cache/restore@v5
         with:
           path: .turbo
-          key: turbo-test-${{ runner.os }}-${{ github.sha }}
+          key: turbo-test-${{ runner.os }}-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
+            turbo-test-${{ runner.os }}-${{ github.sha }}-
             turbo-test-${{ runner.os }}-
             turbo-${{ runner.os }}-
+
+      # For the Neovim plugin's tests. The release publishes no checksums,
+      # so the archive is pinned as first downloaded.
+      - name: Install Neovim
+        env:
+          NVIM_VERSION: v0.11.4
+          NVIM_SHA256: a74740047e73b2b380d63a474282814063d10650cd6cc95efa16d1713c7e616c
+        run: |
+          curl -sSL -o "$RUNNER_TEMP/nvim.tar.gz" \
+            "https://github.com/neovim/neovim/releases/download/$NVIM_VERSION/nvim-linux-x86_64.tar.gz"
+          echo "$NVIM_SHA256  $RUNNER_TEMP/nvim.tar.gz" | sha256sum --check
+          tar -xzf "$RUNNER_TEMP/nvim.tar.gz" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/nvim-linux-x86_64/bin" >> "$GITHUB_PATH"
 
       - name: Test core packages
         run: bunx turbo run test --concurrency="$(nproc)" --filter='!@rizom/site*' --filter='!@rizom/theme*'
@@ -201,6 +232,13 @@ jobs:
       # here instead.
       - name: Test canonical eval suites
         run: bunx turbo run test:evals --filter @rizom/brain
+
+      - name: Save Turbo
+        if: always() && steps.turbo.outcome == 'success'
+        uses: actions/cache/save@v5
+        with:
+          path: .turbo
+          key: ${{ steps.turbo.outputs.cache-primary-key }}
 
   build:
     name: Build
@@ -227,12 +265,14 @@ jobs:
       - name: Install dependencies
         run: bun install
 
-      - name: Cache Turbo
-        uses: actions/cache@v5
+      - name: Restore Turbo
+        id: turbo
+        uses: actions/cache/restore@v5
         with:
           path: .turbo
-          key: turbo-build-${{ runner.os }}-${{ github.sha }}
+          key: turbo-build-${{ runner.os }}-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
+            turbo-build-${{ runner.os }}-${{ github.sha }}-
             turbo-build-${{ runner.os }}-
             turbo-${{ runner.os }}-
 
@@ -240,6 +280,11 @@ jobs:
       # fails to build is caught here, not at release time.
       - name: Build core packages
         run: bunx turbo run build --filter='!@rizom/site*' --filter='!@rizom/theme*'
+
+      # The hoisted workspace install resolves any import, so only the
+      # published manifest says whether a consumer can.
+      - name: Check published declarations declare their imports
+        run: bun scripts/check-published-declarations.ts core
 
       # What we publish, checked against the build we just made: every public
       # subpath resolves, generated declarations leak no internals, the docs'
@@ -254,9 +299,16 @@ jobs:
       - name: Run packed compatibility matrix
         run: bun run test:packed:compat
 
+      - name: Save Turbo
+        if: always() && steps.turbo.outcome == 'success'
+        uses: actions/cache/save@v5
+        with:
+          path: .turbo
+          key: ${{ steps.turbo.outputs.cache-primary-key }}
+
   console-visual:
     name: Console visual regression
-    timeout-minutes: 20
+    timeout-minutes: 25
     runs-on: ubuntu-latest
     steps:
       - name: Check out code
@@ -289,12 +341,17 @@ jobs:
           bun run --filter @brains/web-chat build
           bun run --filter @brains/studio build
 
-      - name: Compare console baselines
+      - name: Audit Studio in every site theme, and test the axe helper and the capture settle
+        env:
+          CONSOLE_CHROMIUM_PATH: ${{ steps.chrome.outputs.chrome-path }}
+        run: bun test scripts/accessibility scripts/console-visual/capture.test.ts
+
+      - name: Compare console baselines and audit accessibility
         env:
           CONSOLE_CHROMIUM_PATH: ${{ steps.chrome.outputs.chrome-path }}
           # Use the same reviewed RGB rendering as local baseline comparisons.
           FONTCONFIG_FILE: ${{ github.workspace }}/test/visual/console/fontconfig-rgb.conf
-        run: bun run visual:console
+        run: bun run visual:console -- --a11y
 
       - name: Upload failed console captures
         if: failure()

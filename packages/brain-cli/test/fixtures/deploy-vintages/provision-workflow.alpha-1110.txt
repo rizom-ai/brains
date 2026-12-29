@@ -1,0 +1,25 @@
+name: Provision new server
+on:
+  workflow_dispatch:
+    inputs:
+      confirmation:
+        description: Type create:<repository-name> to create a new billable server
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency: provision-${{ github.repository }}
+jobs:
+  provision:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile --ignore-scripts
+      - name: Create an untrusted server without deploying
+        env:
+__SECRETS__
+          INSTANCE_NAME: ${{ github.event.repository.name }}
+          CONFIRM_PROVISION: ${{ inputs.confirmation }}
+        run: bunx varlock@1.1.0 run --path .env.schema -- bun deploy/scripts/provision-server.ts

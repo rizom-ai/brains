@@ -1,5 +1,3018 @@
 # @brains/ops
 
+## 0.2.0-alpha.1281
+
+### Patch Changes
+
+- [#2104](https://github.com/rizom-ai/brains/pull/2104) [`5947ca9`](https://github.com/rizom-ai/brains/commit/5947ca9691745dd57ab035363c8546670dc67133) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A fleet user can have no content repository: set `contentRepoOverride: false`. The generated `brain.yaml` then names no Git remote, so the brain keeps its content's history on its own server, and no command creates, clones, seeds or archives a repository for that user. Setting it for a user who had a repository leaves that repository as it is.
+
+## 0.2.0-alpha.1280
+
+No changes in this release.
+
+## 0.2.0-alpha.1279
+
+No changes in this release.
+
+## 0.2.0-alpha.1278
+
+No changes in this release.
+
+## 0.2.0-alpha.1277
+
+No changes in this release.
+
+## 0.2.0-alpha.1276
+
+No changes in this release.
+
+## 0.2.0-alpha.1275
+
+No changes in this release.
+
+## 0.2.0-alpha.1274
+
+No changes in this release.
+
+## 0.2.0-alpha.1273
+
+No changes in this release.
+
+## 0.2.0-alpha.1272
+
+No changes in this release.
+
+## 0.2.0-alpha.1271
+
+No changes in this release.
+
+## 0.2.0-alpha.1270
+
+No changes in this release.
+
+## 0.2.0-alpha.1269
+
+No changes in this release.
+
+## 0.2.0-alpha.1268
+
+No changes in this release.
+
+## 0.2.0-alpha.1267
+
+No changes in this release.
+
+## 0.2.0-alpha.1266
+
+No changes in this release.
+
+## 0.2.0-alpha.1265
+
+No changes in this release.
+
+## 0.2.0-alpha.1264
+
+No changes in this release.
+
+## 0.2.0-alpha.1263
+
+No changes in this release.
+
+## 0.2.0-alpha.1262
+
+No changes in this release.
+
+## 0.2.0-alpha.1261
+
+No changes in this release.
+
+## 0.2.0-alpha.1260
+
+No changes in this release.
+
+## 0.2.0-alpha.1259
+
+No changes in this release.
+
+## 0.2.0-alpha.1258
+
+No changes in this release.
+
+## 0.2.0-alpha.1257
+
+No changes in this release.
+
+## 0.2.0-alpha.1256
+
+No changes in this release.
+
+## 0.2.0-alpha.1255
+
+No changes in this release.
+
+## 0.2.0-alpha.1254
+
+No changes in this release.
+
+## 0.2.0-alpha.1253
+
+No changes in this release.
+
+## 0.2.0-alpha.1252
+
+No changes in this release.
+
+## 0.2.0-alpha.1251
+
+No changes in this release.
+
+## 0.2.0-alpha.1250
+
+No changes in this release.
+
+## 0.2.0-alpha.1249
+
+No changes in this release.
+
+## 0.2.0-alpha.1248
+
+No changes in this release.
+
+## 0.2.0-alpha.1247
+
+No changes in this release.
+
+## 0.2.0-alpha.1246
+
+No changes in this release.
+
+## 0.2.0-alpha.1245
+
+No changes in this release.
+
+## 0.2.0-alpha.1244
+
+### Patch Changes
+
+- [#2032](https://github.com/rizom-ai/brains/pull/2032) [`a305067`](https://github.com/rizom-ai/brains/commit/a3050675012185e7a9f93b1a8400903337c80a33) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A visitor who opens `/health/ready` learns only whether the brain is ready. Queue, memory and process figures, and the uptime, are kept for an admin and for requests made on the brain's own machine. `/health/operate` still names each check and daemon with its status, and the version, which a deploy is verified by. The public dashboard shows the version and uptime to a signed-in admin only. `system_status` tells a public caller only whether the brain is ready and which pages it can open, and the public Agent Card's `version` no longer names the software build. The `brains-ops` stress run reads the queue inside the container.
+
+## 0.2.0-alpha.1243
+
+No changes in this release.
+
+## 0.2.0-alpha.1242
+
+No changes in this release.
+
+## 0.2.0-alpha.1241
+
+No changes in this release.
+
+## 0.2.0-alpha.1240
+
+No changes in this release.
+
+## 0.2.0-alpha.1239
+
+No changes in this release.
+
+## 0.2.0-alpha.1238
+
+No changes in this release.
+
+## 0.2.0-alpha.1237
+
+No changes in this release.
+
+## 0.2.0-alpha.1236
+
+No changes in this release.
+
+## 0.2.0-alpha.1235
+
+No changes in this release.
+
+## 0.2.0-alpha.1234
+
+No changes in this release.
+
+## 0.2.0-alpha.1233
+
+No changes in this release.
+
+## 0.2.0-alpha.1232
+
+### Minor Changes
+
+- [#2006](https://github.com/rizom-ai/brains/pull/2006) [`44fdb8c`](https://github.com/rizom-ai/brains/commit/44fdb8c9616c1566021d407d11414f7c0501d465) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The generated Deploy workflow now sets up live and nightly backups, which before needed scripts that nothing could run. With the repository variable `BRAIN_VOLUME_DEVICE` the first deploy puts a new server's data on a backup volume; `move_to_backup_volume` on a dispatched Deploy does it for a brain that already runs; `BRAIN_NIGHTLY_BACKUP` installs the nightly backup. New instances' `.env.schema` names the settings it needs. Run `brain init . --deploy` to update the workflow of an existing instance.
+
+  A brain with nightly backups warns when the newest stored backup is more than 50 hours old. Studio Home tells an admin from when it is, and so does the log. `/health/operate` lists the check as `warning`, a new status that leaves the brain operational and the answer 200, so a deploy still goes out; `brains-ops verify-user` prints it. The nightly backup is not installed for a brain with Matrix, which no backup covers yet.
+
+  A second deploy waits for the one that is running, instead of failing on its locks.
+
+## 0.2.0-alpha.1231
+
+No changes in this release.
+
+## 0.2.0-alpha.1230
+
+No changes in this release.
+
+## 0.2.0-alpha.1229
+
+No changes in this release.
+
+## 0.2.0-alpha.1228
+
+No changes in this release.
+
+## 0.2.0-alpha.1227
+
+No changes in this release.
+
+## 0.2.0-alpha.1226
+
+No changes in this release.
+
+## 0.2.0-alpha.1225
+
+No changes in this release.
+
+## 0.2.0-alpha.1224
+
+No changes in this release.
+
+## 0.2.0-alpha.1223
+
+No changes in this release.
+
+## 0.2.0-alpha.1222
+
+No changes in this release.
+
+## 0.2.0-alpha.1221
+
+No changes in this release.
+
+## 0.2.0-alpha.1220
+
+No changes in this release.
+
+## 0.2.0-alpha.1219
+
+No changes in this release.
+
+## 0.2.0-alpha.1218
+
+No changes in this release.
+
+## 0.2.0-alpha.1217
+
+No changes in this release.
+
+## 0.2.0-alpha.1216
+
+No changes in this release.
+
+## 0.2.0-alpha.1215
+
+No changes in this release.
+
+## 0.2.0-alpha.1214
+
+No changes in this release.
+
+## 0.2.0-alpha.1213
+
+No changes in this release.
+
+## 0.2.0-alpha.1212
+
+No changes in this release.
+
+## 0.2.0-alpha.1211
+
+No changes in this release.
+
+## 0.2.0-alpha.1210
+
+No changes in this release.
+
+## 0.2.0-alpha.1209
+
+No changes in this release.
+
+## 0.2.0-alpha.1208
+
+No changes in this release.
+
+## 0.2.0-alpha.1207
+
+### Patch Changes
+
+- [#1968](https://github.com/rizom-ai/brains/pull/1968) [`7d9ec44`](https://github.com/rizom-ai/brains/commit/7d9ec449604847d05b2279f768eae1c8b39a65bf) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `brain init --deploy`, `brains-ops init` and `brains-ops upgrade` no longer replace a deploy file you changed. Before, an added `env.secret` entry in `deploy.yml`, or an edit to a deploy script or workflow, was reverted without a word, and the next deploy ran without that secret. Now a file is upgraded in place only when it is exactly what an earlier version generated. That now includes files that used to stay out of date: a standalone brain's workflows, Dockerfile and `extract-brain-config.rb`, and every pilot workflow and guide. `brain init --deploy` prints one line for each file it keeps; `--regen` replaces them.
+
+## 0.2.0-alpha.1206
+
+No changes in this release.
+
+## 0.2.0-alpha.1205
+
+No changes in this release.
+
+## 0.2.0-alpha.1204
+
+No changes in this release.
+
+## 0.2.0-alpha.1203
+
+### Minor Changes
+
+- [#1948](https://github.com/rizom-ai/brains/pull/1948) [`5c5055d`](https://github.com/rizom-ai/brains/commit/5c5055d957ff4c2326eba3ddf4fa6ea28cd20188) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `deploy/scripts/move-brain-volume.ts` moves a running brain into a live backup volume on the server's own disk, so `brain backup --live` works without an extra disk. It puts everything back if the brain does not become ready. You run it by hand; no existing server changes.
+
+## 0.2.0-alpha.1202
+
+No changes in this release.
+
+## 0.2.0-alpha.1201
+
+### Minor Changes
+
+- [#1938](https://github.com/rizom-ai/brains/pull/1938) [`c22de27`](https://github.com/rizom-ai/brains/commit/c22de276bf715c7812b256a1fafcf51e912369f3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `deploy/scripts/install-nightly-backup.ts` installs a nightly job on a server with a live backup volume: it captures the running brain, stores the encrypted recovery point in your S3 bucket and retries a failed upload. You run it by hand; no existing server changes.
+
+### Patch Changes
+
+- [#1941](https://github.com/rizom-ai/brains/pull/1941) [`919a84e`](https://github.com/rizom-ai/brains/commit/919a84ebf4e88f09c9c3b705d2c23f3842130ea0) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The nightly backup installer now passes the optional S3 region to uploads. The timer reports a failure if it cannot acquire the lock for reasons other than contention, check the latest point's age, or find a new point after capture. Run the updated installer to apply these changes to a server.
+
+## 0.2.0-alpha.1200
+
+No changes in this release.
+
+## 0.2.0-alpha.1199
+
+No changes in this release.
+
+## 0.2.0-alpha.1198
+
+No changes in this release.
+
+## 0.2.0-alpha.1197
+
+No changes in this release.
+
+## 0.2.0-alpha.1196
+
+No changes in this release.
+
+## 0.2.0-alpha.1195
+
+No changes in this release.
+
+## 0.2.0-alpha.1194
+
+No changes in this release.
+
+## 0.2.0-alpha.1193
+
+No changes in this release.
+
+## 0.2.0-alpha.1192
+
+No changes in this release.
+
+## 0.2.0-alpha.1191
+
+No changes in this release.
+
+## 0.2.0-alpha.1190
+
+No changes in this release.
+
+## 0.2.0-alpha.1189
+
+No changes in this release.
+
+## 0.2.0-alpha.1188
+
+No changes in this release.
+
+## 0.2.0-alpha.1187
+
+No changes in this release.
+
+## 0.2.0-alpha.1186
+
+No changes in this release.
+
+## 0.2.0-alpha.1185
+
+No changes in this release.
+
+## 0.2.0-alpha.1184
+
+No changes in this release.
+
+## 0.2.0-alpha.1183
+
+No changes in this release.
+
+## 0.2.0-alpha.1182
+
+No changes in this release.
+
+## 0.2.0-alpha.1181
+
+No changes in this release.
+
+## 0.2.0-alpha.1180
+
+No changes in this release.
+
+## 0.2.0-alpha.1179
+
+No changes in this release.
+
+## 0.2.0-alpha.1178
+
+### Patch Changes
+
+- [#1876](https://github.com/rizom-ai/brains/pull/1876) [`d5d2c0f`](https://github.com/rizom-ai/brains/commit/d5d2c0fb45936244f6407b66fea7b4dbbe9544ef) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Deploy projects gain `deploy/scripts/prepare-brain-volume.ts`. Run by an operator before a new server's first deploy, it formats an empty extra disk as btrfs and keeps the brain's durable directories in one subvolume, which `brain backup --live --runtime` needs. It refuses a disk that holds anything and a server that already has a brain. If the disk is missing after a reboot, Docker stays stopped instead of starting the brain on empty directories. No deploy runs it on its own.
+
+## 0.2.0-alpha.1177
+
+### Patch Changes
+
+- [#1874](https://github.com/rizom-ai/brains/pull/1874) [`8851193`](https://github.com/rizom-ai/brains/commit/885119395dcd4e0de2b86fb7ea36b8e7bc15e05a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `brain backup --live --runtime /app` backs up a deployed brain while it runs, when the directories its deploy configuration mounts share one btrfs subvolume. A separate container from the brain's own image runs it without network access or extra privileges, and the recovery point restores like any other. Unknown storage refuses by name, and a brain with Matrix is not supported yet. The deploy image now includes `btrfs-progs`. Deploys do not create such a volume yet.
+
+- [#1869](https://github.com/rizom-ai/brains/pull/1869) [`a753986`](https://github.com/rizom-ai/brains/commit/a75398617f4c94c3a833c07b03172510aaeac642) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The LinkedIn app a brain publishes with is entered in Studio, under **Brain → Connections → LinkedIn posting**: its client ID, its secret and, to post on a page, the page's number. They are kept encrypted on the brain and apply without a restart. `linkedin-publishing` no longer takes `oauth` or `organizationId` in `brain.yaml`, and `LINKEDIN_PUBLISHING_CLIENT_ID`, `LINKEDIN_PUBLISHING_CLIENT_SECRET` and a fleet user's `linkedinPublishingClientSecret` are gone: a brain that set them removes them and enters the app in Studio.
+
+## 0.2.0-alpha.1176
+
+No changes in this release.
+
+## 0.2.0-alpha.1175
+
+No changes in this release.
+
+## 0.2.0-alpha.1174
+
+No changes in this release.
+
+## 0.2.0-alpha.1173
+
+No changes in this release.
+
+## 0.2.0-alpha.1172
+
+No changes in this release.
+
+## 0.2.0-alpha.1171
+
+No changes in this release.
+
+## 0.2.0-alpha.1170
+
+No changes in this release.
+
+## 0.2.0-alpha.1169
+
+### Patch Changes
+
+- [#1851](https://github.com/rizom-ai/brains/pull/1851) [`f403d21`](https://github.com/rizom-ai/brains/commit/f403d2193f18103e26b9fc9e3528bde37ccec80f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The files people send in Matrix rooms are now part of the homeserver's backup before each deploy. A new deploy script, `restore-homeserver.ts`, puts the last backup back, and the brain's health says when its homeserver does not answer.
+
+## 0.2.0-alpha.1168
+
+No changes in this release.
+
+## 0.2.0-alpha.1167
+
+No changes in this release.
+
+## 0.2.0-alpha.1166
+
+No changes in this release.
+
+## 0.2.0-alpha.1165
+
+No changes in this release.
+
+## 0.2.0-alpha.1164
+
+No changes in this release.
+
+## 0.2.0-alpha.1163
+
+No changes in this release.
+
+## 0.2.0-alpha.1162
+
+No changes in this release.
+
+## 0.2.0-alpha.1161
+
+No changes in this release.
+
+## 0.2.0-alpha.1160
+
+No changes in this release.
+
+## 0.2.0-alpha.1159
+
+No changes in this release.
+
+## 0.2.0-alpha.1158
+
+No changes in this release.
+
+## 0.2.0-alpha.1157
+
+No changes in this release.
+
+## 0.2.0-alpha.1156
+
+No changes in this release.
+
+## 0.2.0-alpha.1155
+
+No changes in this release.
+
+## 0.2.0-alpha.1154
+
+No changes in this release.
+
+## 0.2.0-alpha.1153
+
+### Patch Changes
+
+- [#1836](https://github.com/rizom-ai/brains/pull/1836) [`6e15aac`](https://github.com/rizom-ai/brains/commit/6e15aace95c190464b0c43e8c500871d18c94acc) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain can post to an organization's LinkedIn page through Studio's **Connect LinkedIn**. Set `plugins.linkedin-publishing.organizationId` and use a LinkedIn app with the Community Management API; the person connecting must be an admin of the page. Fleet users keep the app's client secret as `linkedinPublishingClientSecret` in their encrypted secrets.
+
+  LinkedIn posts with a document or a video keep parentheses, asterisks and other characters LinkedIn reads as markup; hashtags still link.
+
+## 0.2.0-alpha.1152
+
+No changes in this release.
+
+## 0.2.0-alpha.1151
+
+No changes in this release.
+
+## 0.2.0-alpha.1150
+
+No changes in this release.
+
+## 0.2.0-alpha.1149
+
+No changes in this release.
+
+## 0.2.0-alpha.1148
+
+No changes in this release.
+
+## 0.2.0-alpha.1147
+
+No changes in this release.
+
+## 0.2.0-alpha.1146
+
+No changes in this release.
+
+## 0.2.0-alpha.1145
+
+No changes in this release.
+
+## 0.2.0-alpha.1144
+
+No changes in this release.
+
+## 0.2.0-alpha.1143
+
+No changes in this release.
+
+## 0.2.0-alpha.1142
+
+No changes in this release.
+
+## 0.2.0-alpha.1141
+
+No changes in this release.
+
+## 0.2.0-alpha.1140
+
+No changes in this release.
+
+## 0.2.0-alpha.1139
+
+### Patch Changes
+
+- [#1801](https://github.com/rizom-ai/brains/pull/1801) [`93ab6fa`](https://github.com/rizom-ai/brains/commit/93ab6fabfd68f6f4a4e07e5dfe0dd1c0671d23a1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A deploy secret that contains a single quote now reaches the brain unchanged. Before, the standalone Deploy workflow wrote it into `.kamal/secrets` with an escape that changed nothing, and the fleet's writer used shell quoting that Kamal's parser does not read, so the brain got a different value; a value with a quote and `$(...)` even ran that command on the runner. Both workflows now run the same writer, `deploy/scripts/write-kamal-secrets.ts`, which writes every value so Kamal reads it back exactly: quotes, `$`, backslashes, `#`, spaces, `=` and line breaks included, so PEM values stay multi-line. A value with a carriage return that is not part of a CRLF line break stops the deploy, because no `.kamal/secrets` line can carry it. An existing standalone brain gets the new workflow step from `brain init . --deploy --regen`.
+
+  A standalone brain's image now installs exactly what the committed `bun.lock` pins, as the Deploy job does, instead of resolving its dependencies afresh on every build. A build without `bun.lock` stops with "bun.lock is missing: run bun install and commit bun.lock", and one whose lockfile no longer matches `package.json` stops too. `brain init --deploy` now writes a `.dockerignore`, so the checkout's `.git`, `.env` files, `.kamal/secrets`, `node_modules`, local data and the origin certificate files no longer end up in the image pushed to GHCR. Running `brain init . --deploy` in an existing instance adds the `.dockerignore` and updates an unchanged generated `deploy/Dockerfile`.
+
+  A hung deploy no longer holds a GitHub runner for six hours. Every job of the generated Deploy (40 minutes) and Provision (15 minutes) workflows, and of the fleet's Deploy workflow, now has a time limit. The predeploy backup's SSH session stops after 20 minutes, which `PREDEPLOY_BACKUP_TIMEOUT_SECONDS` can raise, and the backup refuses a runtime that does not answer its readiness check within 15 seconds.
+
+  `brain init --deploy` now refuses a brain that starts no HTTP listener, such as the `headless` recipe or an existing `brain.yaml` with only `core`, and says why: such a brain serves MCP over stdio and exits when stdin closes, so its container would restart forever and never pass `/health/ready`. The message points to the `personal`, `professional` and `team` recipes or the `web` bundle. The other recipes deploy as before.
+
+- [#1797](https://github.com/rizom-ai/brains/pull/1797) [`d8b5fd4`](https://github.com/rizom-ai/brains/commit/d8b5fd49d2cf9c75b1f13566af42ccb52bcc3a46) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An offboarding rerun no longer deletes a server whose final backup has expired. Before, a rerun on or after the deletion day of the image an earlier run took deleted that image as expired, still trusted it, and went on to archive, DNS and server deletion with no backup left. `user:offboard` no longer deletes any image; the scheduled `offboard:prune-backups` workflow does. A rerun keeps the earlier image only while its deletion day is still ahead, and otherwise takes a fresh one with a new 30-day deletion day. Right before each server is deleted, the image is looked up again at Hetzner and must be a finished image of that server that is not yet due; if it is missing or due, a fresh one is taken, and if that fails the server is not deleted. The dry run no longer lists expired images of other servers.
+
+- [#1798](https://github.com/rizom-ai/brains/pull/1798) [`497c4e9`](https://github.com/rizom-ai/brains/commit/497c4e935363b9772f07bd27252eea3a97e88aee) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A repo scaffolded by `brains-ops init` now installs. Its `package.json` declared `@brains/utils` as `workspace:*`, a package that exists only inside the brains monorepo, so `bun install` failed in every new repo and with it every scaffolded workflow. The scaffold no longer declares it; nothing in the repo used it. An existing repo that still has the line keeps it: remove `"@brains/utils": "workspace:*"` from its `package.json`.
+
+  The operator playbook a pilot repo gets now matches the CLI. Its offboarding example showed `sunset:alice,bob`, which apply refuses; it now shows the form the dry run prints, `sunset:<project>:<handle>=<server-id>,...`. It said `brains-ops bump` merges the PR and reports the deploys; `bump` only opens the PR, and the playbook now says so.
+
+  `brains-ops init` and `brains-ops upgrade` now say which scaffold files they kept. A file that is neither this version's copy nor one an earlier version generated is left as it is, because it may hold the operator's edits, so it took no later changes, silently: `verify-runtime-image.ts`, the offboard-backups workflow, the Varlock action and the docs among them. Each kept file is now listed, as is a `packageManager` in `package.json` that differs from the scaffold's, with how to see the new copies (`bun x brains-ops init <empty-dir>`, then diff). Nothing is overwritten. `initPilotRepo` returns the same report.
+
+## 0.2.0-alpha.1138
+
+No changes in this release.
+
+## 0.2.0-alpha.1137
+
+No changes in this release.
+
+## 0.2.0-alpha.1136
+
+No changes in this release.
+
+## 0.2.0-alpha.1135
+
+No changes in this release.
+
+## 0.2.0-alpha.1134
+
+No changes in this release.
+
+## 0.2.0-alpha.1133
+
+### Patch Changes
+
+- [#1766](https://github.com/rizom-ai/brains/pull/1766) [`d233195`](https://github.com/rizom-ai/brains/commit/d23319576bc4e8ab420add5fdc2b91ae4a92088e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The pre-deploy snapshot now keeps the five most recent verified snapshots by capture time. Before, it sorted them by name, which starts with the target commit hash, so it could delete the newest snapshots and keep older ones. A capture that fails or is interrupted now removes its own `.incomplete` copy, and the next capture removes any copy left by a run that crashed. A second capture started on a server while one is running now stops with "another capture is running on this server".
+
+## 0.2.0-alpha.1132
+
+No changes in this release.
+
+## 0.2.0-alpha.1131
+
+### Patch Changes
+
+- [#1773](https://github.com/rizom-ai/brains/pull/1773) [`71bd37e`](https://github.com/rizom-ai/brains/commit/71bd37ef360e9a8c0c5e80ed411fb6ecf5ebbe83) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `@rizom/ops` no longer reads a brain's encryption key under its earlier name, `accountSettingsEncryptionKey`. Every brain's key moved to `brainEncryptionKey`, and the deploy script now passes `BRAIN_ENCRYPTION_KEY` from that field alone. A secrets file that still uses the old name is refused. Fleets with the deploy script that fell back to the old name are upgraded to the current one.
+
+## 0.2.0-alpha.1130
+
+No changes in this release.
+
+## 0.2.0-alpha.1129
+
+No changes in this release.
+
+## 0.2.0-alpha.1128
+
+No changes in this release.
+
+## 0.2.0-alpha.1127
+
+No changes in this release.
+
+## 0.2.0-alpha.1126
+
+No changes in this release.
+
+## 0.2.0-alpha.1125
+
+No changes in this release.
+
+## 0.2.0-alpha.1124
+
+No changes in this release.
+
+## 0.2.0-alpha.1123
+
+No changes in this release.
+
+## 0.2.0-alpha.1122
+
+No changes in this release.
+
+## 0.2.0-alpha.1121
+
+### Patch Changes
+
+- [#1734](https://github.com/rizom-ai/brains/pull/1734) [`017c3e7`](https://github.com/rizom-ai/brains/commit/017c3e7e5e9177fe1df2c30dbbbcda6517e6bdbb) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Generated deploy repos get the predeploy backup as four scripts: `create-predeploy-backup.ts` plus its `predeploy-backup-capture.ts`, `predeploy-backup-remote-steps.ts` and `predeploy-backup-report.ts` parts. `brain init --deploy` and `brains-ops init`/reconcile write all four. The backup itself behaves as before; the program it sends into the runtime is now the standalone `predeploy-backup-capture.ts` rather than the whole script.
+
+## 0.2.0-alpha.1120
+
+No changes in this release.
+
+## 0.2.0-alpha.1119
+
+### Patch Changes
+
+- [#1588](https://github.com/rizom-ai/brains/pull/1588) [`025fbd6`](https://github.com/rizom-ai/brains/commit/025fbd639edf89d5def68715da049cade84c20f8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain without a Git content repository can redeploy after a verified backup. The snapshot includes the local content directory in `content.tar`, even when empty. A missing configured checkout or a failed Git verification still stops the deploy.
+
+## 0.2.0-alpha.1118
+
+### Patch Changes
+
+- [#1586](https://github.com/rizom-ai/brains/pull/1586) [`3334a36`](https://github.com/rizom-ai/brains/commit/3334a3671c62448ed6a37ae0746276de37c9cb4a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `brain init` asks for a production domain instead of inventing one from the directory name. You can leave it blank for local use. Setup now explains the encryption key and Git sync token, `brain package create site` requires a scoped name that the brain can load, and diagnostics help lists both `search` and `usage`.
+
+## 0.2.0-alpha.1117
+
+No changes in this release.
+
+## 0.2.0-alpha.1116
+
+No changes in this release.
+
+## 0.2.0-alpha.1115
+
+No changes in this release.
+
+## 0.2.0-alpha.1114
+
+No changes in this release.
+
+## 0.2.0-alpha.1113
+
+No changes in this release.
+
+## 0.2.0-alpha.1112
+
+No changes in this release.
+
+## 0.2.0-alpha.1111
+
+No changes in this release.
+
+## 0.2.0-alpha.1110
+
+No changes in this release.
+
+## 0.2.0-alpha.1109
+
+No changes in this release.
+
+## 0.2.0-alpha.1108
+
+No changes in this release.
+
+## 0.2.0-alpha.1107
+
+No changes in this release.
+
+## 0.2.0-alpha.1106
+
+### Patch Changes
+
+- [#1688](https://github.com/rizom-ai/brains/pull/1688) [`1d199f9`](https://github.com/rizom-ai/brains/commit/1d199f9a9c43fde18dba1d131c73028c4e59e9bf) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Brains now need Bun 1.5.0 or later. Every `brain` command stops on an older Bun and names the version it found, and the packages declare `bun >=1.5.0` in `engines`. Packages from `brain package create` typecheck with `bun check`, Bun's built-in type checker: their `check` script is `bun check --no-script --declaration && bun check --no-script --declaration -p tsconfig.test.json`. Their `build` still runs `tsc`, which writes the declarations. To move an existing package over, copy the new `check` script.
+
+## 0.2.0-alpha.1105
+
+### Patch Changes
+
+- [#1678](https://github.com/rizom-ai/brains/pull/1678) [`3c01ebb`](https://github.com/rizom-ai/brains/commit/3c01ebb82c224a7e30e8bf52eea18ff80746f9c8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Offboarding now keeps a final backup of each server before it destroys anything. `user:offboard --apply` shuts the server down through the Hetzner API and keeps a snapshot image, labeled with the handle, server ID and a deletion day 30 days out. If the shutdown or image fails, nothing is archived or deleted, and a rerun keeps the image an earlier run took. The log names each image and its deletion day. Restore an image only without public networking or behind a deny-all firewall, because the brain starts on boot. The new `brains-ops offboard:prune-backups` command deletes expired images. A new scheduled `offboard-backups.yml` workflow runs it, and every offboarding runs it too.
+
+- [#1679](https://github.com/rizom-ai/brains/pull/1679) [`be8d9fd`](https://github.com/rizom-ai/brains/commit/be8d9fde8b220ce764f278026ec8b393d254bcc9) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `brains-ops images:lock` keeps a runtime lock an earlier Bun resolved as the record of the image built from it, instead of failing the run on the fleet's Bun 1.4.0 locks. A build from such a lock is refused with the remedy: remove it and lock it again with Bun 1.5.0.
+
+## 0.2.0-alpha.1104
+
+### Patch Changes
+
+- [#1669](https://github.com/rizom-ai/brains/pull/1669) [`0fa6e9f`](https://github.com/rizom-ai/brains/commit/0fa6e9f87625501b4a8003729147d24684ec9153) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Run on Bun 1.5. The generated standalone and fleet Docker images, the repository toolchain and the rover-pilot build workflow move to Bun 1.5.0, and runtime dependency locks must now be generated with it. A bundled Brain keeps Zod's English validation messages: Bun 1.5's bundler drops the side effect that installs them, which turned every refused value into a bare "Invalid input", so the Brain now installs them itself.
+
+  Studio's link search stays by the cursor: it no longer stays where the line sat before it redrew as the search took focus.
+
+## 0.2.0-alpha.1103
+
+No changes in this release.
+
+## 0.2.0-alpha.1102
+
+No changes in this release.
+
+## 0.2.0-alpha.1101
+
+No changes in this release.
+
+## 0.2.0-alpha.1100
+
+No changes in this release.
+
+## 0.2.0-alpha.1099
+
+### Patch Changes
+
+- [#1661](https://github.com/rizom-ai/brains/pull/1661) [`1a51345`](https://github.com/rizom-ai/brains/commit/1a513452f2631e9cf1087a737c7872d0eb956aca) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `deploy/scripts/provision-server.ts` now waits at most five minutes of real time for a new server to come up, instead of a fixed count of polls that slow responses could stretch. The wait is shared with operator provisioning through `waitForHetzner` in `deploy/scripts/hetzner-api.ts`.
+
+## 0.2.0-alpha.1098
+
+No changes in this release.
+
+## 0.2.0-alpha.1097
+
+### Patch Changes
+
+- [#1648](https://github.com/rizom-ai/brains/pull/1648) [`6bd9a41`](https://github.com/rizom-ai/brains/commit/6bd9a41c10342cdc836bad5dfd3d6e18d34d01dd) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Deploy scripts and operator commands now reach the Cloudflare API through one client, `deploy/scripts/cloudflare-api.ts`, which `brain init` and `brains-ops init` add to generated projects. DNS updates during deploys now have a timeout and refuse redirects, as does setting a zone's SSL mode to strict. A failed Cloudflare request reports the step, the status and Cloudflare's own error messages, and no longer echoes the raw response.
+
+- [#1643](https://github.com/rizom-ai/brains/pull/1643) [`13adda6`](https://github.com/rizom-ai/brains/commit/13adda676a6ffd8d1ff598c84dc939aca544bf01) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Deploy scripts and operator commands now reach the Hetzner API through one client, `deploy/scripts/hetzner-api.ts`, which `brain init` and `brains-ops init` add to generated projects. Every Hetzner request now has a timeout and refuses redirects, including server provisioning and SSH key registration, which had neither. Failure messages name the step and status but never echo the response body.
+
+- [#1635](https://github.com/rizom-ai/brains/pull/1635) [`a296041`](https://github.com/rizom-ai/brains/commit/a2960412d4873a1296ff59b8a931ddd37040cd44) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Validate a pilot's decrypted TLS override before exporting any deployment secrets. Only a record with neither field can use shared defaults. Reject empty, malformed, mismatched or mixed-key pairs before Kamal can receive them.
+
+- [#1616](https://github.com/rizom-ai/brains/pull/1616) [`78f0c01`](https://github.com/rizom-ai/brains/commit/78f0c01c609ff0f21b43a62953bd193cf689937c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Ship an opt-in `verify-origin.ts` check for dedicated origin certificates. Check the TLS listener through verified SSH for every configured hostname, with independently pinned CA and leaf fingerprints, exact names and an expiry margin. This does not issue certificates or activate the check on existing deployments.
+
+## 0.2.0-alpha.1096
+
+No changes in this release.
+
+## 0.2.0-alpha.1095
+
+No changes in this release.
+
+## 0.2.0-alpha.1094
+
+### Patch Changes
+
+- [#1620](https://github.com/rizom-ai/brains/pull/1620) [`8219d30`](https://github.com/rizom-ai/brains/commit/8219d30db2b3e9ddd38dfe4235bad435385acb15) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `cert:bootstrap --handle` now requests only the pilot user's deployed names and verifies the returned certificate against the new key and a pinned RSA Origin CA. Supply the shared `CF_ZONE_ID`, `ORIGIN_CA_FILE` and `ORIGIN_CA_SHA256`. A per-user request no longer changes zone settings or overwrites a previous attempt. Shared and standalone bootstrap still request wildcards.
+
+## 0.2.0-alpha.1093
+
+### Patch Changes
+
+- [#1622](https://github.com/rizom-ai/brains/pull/1622) [`315ad99`](https://github.com/rizom-ai/brains/commit/315ad9900256ebab02d8c9ffd548008349d58a94) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Allow contact forms to take a single choice as the message. Operators can stage verified ownership and a setup and notification email together for a new pilot user without creating a server or sending mail.
+
+## 0.2.0-alpha.1092
+
+### Patch Changes
+
+- [#1621](https://github.com/rizom-ai/brains/pull/1621) [`ed7ee81`](https://github.com/rizom-ai/brains/commit/ed7ee818398e72efacefe49f354d81d7b1ce61ed) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Time out each Hetzner request in `verify-host.ts --refresh-firewall` and server provisioning after 10 seconds. A hung provider call now fails the step instead of holding the deploy until the job limit.
+
+## 0.2.0-alpha.1091
+
+No changes in this release.
+
+## 0.2.0-alpha.1090
+
+### Patch Changes
+
+- [#1617](https://github.com/rizom-ai/brains/pull/1617) [`8e2dffe`](https://github.com/rizom-ai/brains/commit/8e2dffedf8a9e06d7141e85a97ffcb8b2caf22e2) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Keep pilot TLS overrides scoped to one user. Stage `certificatePem` and `privateKeyPem` together in the user's local secrets file instead of using fleet environment variables or `_FILE` inputs. Unrelated edits preserve an existing pair. `cert:bootstrap --handle` cannot publish to fleet secrets.
+
+## 0.2.0-alpha.1089
+
+### Patch Changes
+
+- [#1613](https://github.com/rizom-ai/brains/pull/1613) [`1a95c0d`](https://github.com/rizom-ai/brains/commit/1a95c0d3072d7cca77f851b615420e7ad51d707c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Add `verify-host.ts --check-firewall` for operators who maintain Hetzner firewalls separately. Verify the authenticated server's dedicated firewall and current Cloudflare ranges without changing provider resources. Existing workflows do not switch modes automatically.
+
+## 0.2.0-alpha.1088
+
+No changes in this release.
+
+## 0.2.0-alpha.1087
+
+No changes in this release.
+
+## 0.2.0-alpha.1086
+
+### Patch Changes
+
+- [#1609](https://github.com/rizom-ai/brains/pull/1609) [`dbc5892`](https://github.com/rizom-ai/brains/commit/dbc589220047208d3b11af8ae8dcc27d68177d2f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Refuse in-place `init` and `upgrade` when the pilot Deploy workflow references `snapshot_id`. Compare a separate starter instead of replacing operator-owned backup gates and companion scripts.
+
+## 0.2.0-alpha.1085
+
+### Patch Changes
+
+- [#1608](https://github.com/rizom-ai/brains/pull/1608) [`73d2216`](https://github.com/rizom-ai/brains/commit/73d2216777eb2513394662772ab992d42e8f5a13) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Stop `brains-ops bump` at a scoped pull request. It no longer merges its own dependency changes, deletes branches or reports deployment success from unrelated workflow runs. A successful command means the proposal is ready for independent review. Approved merges still use the fleet's automatic deployment workflows.
+
+## 0.2.0-alpha.1084
+
+No changes in this release.
+
+## 0.2.0-alpha.1083
+
+No changes in this release.
+
+## 0.2.0-alpha.1082
+
+No changes in this release.
+
+## 0.2.0-alpha.1081
+
+No changes in this release.
+
+## 0.2.0-alpha.1080
+
+### Patch Changes
+
+- [#1600](https://github.com/rizom-ai/brains/pull/1600) [`245d428`](https://github.com/rizom-ai/brains/commit/245d428c781d0c63c91b73a27a33b888d3fad417) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Operators can rehearse recovery of a stopped, standard local brain with `brain backup` and `brain restore`. The encrypted point includes five durable databases, local files, configuration and any self-contained Git history. Restore checks the domain, software version, keys and file integrity before publishing a new directory. It never starts the brain. This local drill does not replace off-server backups or change deployment policy.
+
+## 0.2.0-alpha.1079
+
+No changes in this release.
+
+## 0.2.0-alpha.1078
+
+No changes in this release.
+
+## 0.2.0-alpha.1077
+
+No changes in this release.
+
+## 0.2.0-alpha.1076
+
+No changes in this release.
+
+## 0.2.0-alpha.1075
+
+No changes in this release.
+
+## 0.2.0-alpha.1074
+
+### Patch Changes
+
+- [#1577](https://github.com/rizom-ai/brains/pull/1577) [`2a72d31`](https://github.com/rizom-ai/brains/commit/2a72d311f541f4614d86b02c11ce9fb907903631) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Let private pilot operators opt into automatic first-use SSH enrollment for a newly created server. Require a creation-time firewall, a five-minute proof and a checked pin-only PR. Existing servers, replacements and ordinary deploys cannot enroll. The pilot provisioning workflow now requires explicit policy configuration; upgrade verifiers before using the new binding method.
+
+## 0.2.0-alpha.1073
+
+No changes in this release.
+
+## 0.2.0-alpha.1072
+
+No changes in this release.
+
+## 0.2.0-alpha.1071
+
+### Patch Changes
+
+- [#1570](https://github.com/rizom-ai/brains/pull/1570) [`383c139`](https://github.com/rizom-ai/brains/commit/383c13992f9f4207a440d0834b2174ab3cd44af1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Require a reviewed revocation on current main, drained workflows and explicit project and server IDs before retiring pilot users. Verify deletion by ID and retain the revoked record across retries. Replace handles-only confirmations with the exact confirmation printed by preview.
+
+## 0.2.0-alpha.1070
+
+No changes in this release.
+
+## 0.2.0-alpha.1069
+
+No changes in this release.
+
+## 0.2.0-alpha.1068
+
+No changes in this release.
+
+## 0.2.0-alpha.1067
+
+No changes in this release.
+
+## 0.2.0-alpha.1066
+
+No changes in this release.
+
+## 0.2.0-alpha.1065
+
+No changes in this release.
+
+## 0.2.0-alpha.1064
+
+No changes in this release.
+
+## 0.2.0-alpha.1063
+
+### Patch Changes
+
+- [#1553](https://github.com/rizom-ai/brains/pull/1553) [`b103b32`](https://github.com/rizom-ai/brains/commit/b103b3258057e3268fba0579438e7d142a25b359) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The `@rizom/ops` package from npm carries its license text (the AGPL-3.0 `LICENSE` file), and its type declarations resolve in a TypeScript project: the types of `@rizom/ops` and `@rizom/ops/deploy` are bundled into `dist/index.d.ts` and `dist/deploy.d.ts` and no longer import `@brains/*` packages, which do not exist on npm. The schema types come from `zod`, which is now a dependency. `@rizom/ops/deploy` types now cover everything the entry exports, including `verifyRuntimeImage` and the image helpers.
+
+## 0.2.0-alpha.1062
+
+No changes in this release.
+
+## 0.2.0-alpha.1061
+
+### Patch Changes
+
+- [#1558](https://github.com/rizom-ai/brains/pull/1558) [`5cc8283`](https://github.com/rizom-ai/brains/commit/5cc8283f646a4898a8c19b895a20e2f4474aeab5) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain deployed from a GitHub repository whose owner or name has capitals (such as `MyOrg/Brain`) now deploys. The image was pushed to GHCR under its lowercase name, but the deploy asked for the capitalized one, which GHCR refuses. The scaffolded deploy config and the fleet's image scripts now always name the image in lowercase; existing projects pick this up by running `brain init <dir> --deploy --regen`.
+
+  `brain pin` now pins the version of the CLI you ran it with. The published CLI looked its version up at a path that existed only on the machine that built it, so it wrote `"@rizom/brain": "0.1.0"` and the install that followed failed.
+
+## 0.2.0-alpha.1060
+
+No changes in this release.
+
+## 0.2.0-alpha.1059
+
+No changes in this release.
+
+## 0.2.0-alpha.1058
+
+No changes in this release.
+
+## 0.2.0-alpha.1057
+
+No changes in this release.
+
+## 0.2.0-alpha.1056
+
+### Patch Changes
+
+- [#1539](https://github.com/rizom-ai/brains/pull/1539) [`7987814`](https://github.com/rizom-ai/brains/commit/7987814bcf8b8e9be6c3e751135ca97c7513cdc8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Allow a public deployment repository to verify a private server enrollment against a reviewed digest, without publishing the provider identity. Keep the independent fingerprint and current-main connection checks.
+
+## 0.2.0-alpha.1055
+
+No changes in this release.
+
+## 0.2.0-alpha.1054
+
+No changes in this release.
+
+## 0.2.0-alpha.1053
+
+No changes in this release.
+
+## 0.2.0-alpha.1052
+
+No changes in this release.
+
+## 0.2.0-alpha.1051
+
+### Patch Changes
+
+- [#1532](https://github.com/rizom-ai/brains/pull/1532) [`d3e2735`](https://github.com/rizom-ai/brains/commit/d3e2735cac478f03b15d90e16902bafcf6b83391) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Require an enrolled server identity for unattended deployments, backup, watchdog and stress checks. Server creation moves to a separate, explicitly confirmed workflow. Before adopting the new deployment files, configure HCLOUD_PROJECT, review the operator-owned host pins and migrate customized hooks and maintenance workflows. An unenrolled target fails closed.
+
+## 0.2.0-alpha.1050
+
+No changes in this release.
+
+## 0.2.0-alpha.1049
+
+No changes in this release.
+
+## 0.2.0-alpha.1048
+
+No changes in this release.
+
+## 0.2.0-alpha.1047
+
+No changes in this release.
+
+## 0.2.0-alpha.1046
+
+No changes in this release.
+
+## 0.2.0-alpha.1045
+
+No changes in this release.
+
+## 0.2.0-alpha.1044
+
+No changes in this release.
+
+## 0.2.0-alpha.1043
+
+No changes in this release.
+
+## 0.2.0-alpha.1042
+
+No changes in this release.
+
+## 0.2.0-alpha.1041
+
+No changes in this release.
+
+## 0.2.0-alpha.1040
+
+No changes in this release.
+
+## 0.2.0-alpha.1039
+
+No changes in this release.
+
+## 0.2.0-alpha.1038
+
+No changes in this release.
+
+## 0.2.0-alpha.1037
+
+No changes in this release.
+
+## 0.2.0-alpha.1036
+
+No changes in this release.
+
+## 0.2.0-alpha.1035
+
+No changes in this release.
+
+## 0.2.0-alpha.1034
+
+No changes in this release.
+
+## 0.2.0-alpha.1033
+
+No changes in this release.
+
+## 0.2.0-alpha.1032
+
+### Patch Changes
+
+- [#1506](https://github.com/rizom-ai/brains/pull/1506) [`3f5c9c8`](https://github.com/rizom-ai/brains/commit/3f5c9c8c86a58c13d08b3662b6fe5ba3493ffdd4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Pilot deploys no longer create a nested `www` alias for a shared-zone subdomain when its name differs from the brain's handle. The shared wildcard certificate does not cover that extra label. The zone apex and dedicated zones keep their `www` aliases.
+
+## 0.2.0-alpha.1031
+
+No changes in this release.
+
+## 0.2.0-alpha.1030
+
+No changes in this release.
+
+## 0.2.0-alpha.1029
+
+No changes in this release.
+
+## 0.2.0-alpha.1028
+
+No changes in this release.
+
+## 0.2.0-alpha.1027
+
+No changes in this release.
+
+## 0.2.0-alpha.1026
+
+No changes in this release.
+
+## 0.2.0-alpha.1025
+
+No changes in this release.
+
+## 0.2.0-alpha.1024
+
+No changes in this release.
+
+## 0.2.0-alpha.1023
+
+No changes in this release.
+
+## 0.2.0-alpha.1022
+
+No changes in this release.
+
+## 0.2.0-alpha.1021
+
+No changes in this release.
+
+## 0.2.0-alpha.1020
+
+No changes in this release.
+
+## 0.2.0-alpha.1019
+
+No changes in this release.
+
+## 0.2.0-alpha.1018
+
+No changes in this release.
+
+## 0.2.0-alpha.1017
+
+No changes in this release.
+
+## 0.2.0-alpha.1016
+
+No changes in this release.
+
+## 0.2.0-alpha.1015
+
+No changes in this release.
+
+## 0.2.0-alpha.1014
+
+No changes in this release.
+
+## 0.2.0-alpha.1013
+
+No changes in this release.
+
+## 0.2.0-alpha.1012
+
+No changes in this release.
+
+## 0.2.0-alpha.1011
+
+No changes in this release.
+
+## 0.2.0-alpha.1010
+
+No changes in this release.
+
+## 0.2.0-alpha.1009
+
+No changes in this release.
+
+## 0.2.0-alpha.1008
+
+No changes in this release.
+
+## 0.2.0-alpha.1007
+
+No changes in this release.
+
+## 0.2.0-alpha.1006
+
+No changes in this release.
+
+## 0.2.0-alpha.1005
+
+No changes in this release.
+
+## 0.2.0-alpha.1004
+
+No changes in this release.
+
+## 0.2.0-alpha.1003
+
+No changes in this release.
+
+## 0.2.0-alpha.1002
+
+### Patch Changes
+
+- [#1440](https://github.com/rizom-ai/brains/pull/1440) [`37e29c0`](https://github.com/rizom-ai/brains/commit/37e29c05c55367de9ef543d0284fc91a6af4c78d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Add `brains-ops bump <repo> <cohort|handle> (--brain <version> | --site <version>)`: moves a cohort to a brain release or a user to a site release from a fresh worktree of `origin/main`, checks the release (and `--contains`), locks runtime images with a fresh Bun cache, merges the PR, watches Build, Reconcile and Deploy, and reads each instance's readiness.
+
+- [#1445](https://github.com/rizom-ai/brains/pull/1445) [`c5770b3`](https://github.com/rizom-ai/brains/commit/c5770b3bff6e25b339849fbde2807ae72439ee56) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Provisioning now gives each brain's server a Hetzner firewall: SSH stays open, and ports 80 and 443 answer only Cloudflare's address ranges, refreshed on every deploy. A request can no longer skip the edge and name its own visitor address. The rover-pilot deploy workflow checks origin TLS through Cloudflare instead of at the server's address.
+
+## 0.2.0-alpha.1001
+
+No changes in this release.
+
+## 0.2.0-alpha.1000
+
+No changes in this release.
+
+## 0.2.0-alpha.999
+
+No changes in this release.
+
+## 0.2.0-alpha.998
+
+No changes in this release.
+
+## 0.2.0-alpha.997
+
+No changes in this release.
+
+## 0.2.0-alpha.996
+
+No changes in this release.
+
+## 0.2.0-alpha.995
+
+No changes in this release.
+
+## 0.2.0-alpha.994
+
+No changes in this release.
+
+## 0.2.0-alpha.993
+
+No changes in this release.
+
+## 0.2.0-alpha.992
+
+No changes in this release.
+
+## 0.2.0-alpha.991
+
+No changes in this release.
+
+## 0.2.0-alpha.990
+
+No changes in this release.
+
+## 0.2.0-alpha.989
+
+No changes in this release.
+
+## 0.2.0-alpha.988
+
+No changes in this release.
+
+## 0.2.0-alpha.987
+
+No changes in this release.
+
+## 0.2.0-alpha.986
+
+No changes in this release.
+
+## 0.2.0-alpha.985
+
+No changes in this release.
+
+## 0.2.0-alpha.984
+
+No changes in this release.
+
+## 0.2.0-alpha.983
+
+No changes in this release.
+
+## 0.2.0-alpha.982
+
+No changes in this release.
+
+## 0.2.0-alpha.981
+
+No changes in this release.
+
+## 0.2.0-alpha.980
+
+No changes in this release.
+
+## 0.2.0-alpha.979
+
+No changes in this release.
+
+## 0.2.0-alpha.978
+
+No changes in this release.
+
+## 0.2.0-alpha.977
+
+No changes in this release.
+
+## 0.2.0-alpha.976
+
+No changes in this release.
+
+## 0.2.0-alpha.975
+
+No changes in this release.
+
+## 0.2.0-alpha.974
+
+No changes in this release.
+
+## 0.2.0-alpha.973
+
+No changes in this release.
+
+## 0.2.0-alpha.972
+
+No changes in this release.
+
+## 0.2.0-alpha.971
+
+No changes in this release.
+
+## 0.2.0-alpha.970
+
+No changes in this release.
+
+## 0.2.0-alpha.969
+
+No changes in this release.
+
+## 0.2.0-alpha.968
+
+No changes in this release.
+
+## 0.2.0-alpha.967
+
+No changes in this release.
+
+## 0.2.0-alpha.966
+
+No changes in this release.
+
+## 0.2.0-alpha.965
+
+No changes in this release.
+
+## 0.2.0-alpha.964
+
+No changes in this release.
+
+## 0.2.0-alpha.963
+
+No changes in this release.
+
+## 0.2.0-alpha.962
+
+No changes in this release.
+
+## 0.2.0-alpha.961
+
+No changes in this release.
+
+## 0.2.0-alpha.960
+
+No changes in this release.
+
+## 0.2.0-alpha.959
+
+No changes in this release.
+
+## 0.2.0-alpha.958
+
+No changes in this release.
+
+## 0.2.0-alpha.957
+
+No changes in this release.
+
+## 0.2.0-alpha.956
+
+No changes in this release.
+
+## 0.2.0-alpha.955
+
+No changes in this release.
+
+## 0.2.0-alpha.954
+
+No changes in this release.
+
+## 0.2.0-alpha.953
+
+No changes in this release.
+
+## 0.2.0-alpha.952
+
+No changes in this release.
+
+## 0.2.0-alpha.951
+
+No changes in this release.
+
+## 0.2.0-alpha.950
+
+No changes in this release.
+
+## 0.2.0-alpha.949
+
+No changes in this release.
+
+## 0.2.0-alpha.948
+
+No changes in this release.
+
+## 0.2.0-alpha.947
+
+No changes in this release.
+
+## 0.2.0-alpha.946
+
+No changes in this release.
+
+## 0.2.0-alpha.945
+
+No changes in this release.
+
+## 0.2.0-alpha.944
+
+No changes in this release.
+
+## 0.2.0-alpha.943
+
+No changes in this release.
+
+## 0.2.0-alpha.942
+
+No changes in this release.
+
+## 0.2.0-alpha.941
+
+No changes in this release.
+
+## 0.2.0-alpha.940
+
+No changes in this release.
+
+## 0.2.0-alpha.939
+
+No changes in this release.
+
+## 0.2.0-alpha.938
+
+No changes in this release.
+
+## 0.2.0-alpha.937
+
+No changes in this release.
+
+## 0.2.0-alpha.936
+
+No changes in this release.
+
+## 0.2.0-alpha.935
+
+No changes in this release.
+
+## 0.2.0-alpha.934
+
+No changes in this release.
+
+## 0.2.0-alpha.933
+
+No changes in this release.
+
+## 0.2.0-alpha.932
+
+No changes in this release.
+
+## 0.2.0-alpha.931
+
+No changes in this release.
+
+## 0.2.0-alpha.930
+
+No changes in this release.
+
+## 0.2.0-alpha.929
+
+No changes in this release.
+
+## 0.2.0-alpha.928
+
+No changes in this release.
+
+## 0.2.0-alpha.927
+
+No changes in this release.
+
+## 0.2.0-alpha.926
+
+No changes in this release.
+
+## 0.2.0-alpha.925
+
+No changes in this release.
+
+## 0.2.0-alpha.924
+
+No changes in this release.
+
+## 0.2.0-alpha.923
+
+No changes in this release.
+
+## 0.2.0-alpha.922
+
+No changes in this release.
+
+## 0.2.0-alpha.921
+
+No changes in this release.
+
+## 0.2.0-alpha.920
+
+No changes in this release.
+
+## 0.2.0-alpha.919
+
+No changes in this release.
+
+## 0.2.0-alpha.918
+
+No changes in this release.
+
+## 0.2.0-alpha.917
+
+No changes in this release.
+
+## 0.2.0-alpha.916
+
+No changes in this release.
+
+## 0.2.0-alpha.915
+
+No changes in this release.
+
+## 0.2.0-alpha.914
+
+No changes in this release.
+
+## 0.2.0-alpha.913
+
+No changes in this release.
+
+## 0.2.0-alpha.912
+
+No changes in this release.
+
+## 0.2.0-alpha.911
+
+No changes in this release.
+
+## 0.2.0-alpha.910
+
+No changes in this release.
+
+## 0.2.0-alpha.909
+
+No changes in this release.
+
+## 0.2.0-alpha.908
+
+No changes in this release.
+
+## 0.2.0-alpha.907
+
+No changes in this release.
+
+## 0.2.0-alpha.906
+
+No changes in this release.
+
+## 0.2.0-alpha.905
+
+No changes in this release.
+
+## 0.2.0-alpha.904
+
+No changes in this release.
+
+## 0.2.0-alpha.903
+
+No changes in this release.
+
+## 0.2.0-alpha.902
+
+No changes in this release.
+
+## 0.2.0-alpha.901
+
+No changes in this release.
+
+## 0.2.0-alpha.900
+
+No changes in this release.
+
+## 0.2.0-alpha.899
+
+No changes in this release.
+
+## 0.2.0-alpha.898
+
+No changes in this release.
+
+## 0.2.0-alpha.897
+
+No changes in this release.
+
+## 0.2.0-alpha.896
+
+### Patch Changes
+
+- [#1280](https://github.com/rizom-ai/brains/pull/1280) [`26fff80`](https://github.com/rizom-ai/brains/commit/26fff802dbf25518ea7b5f1d9cd38731bf301bc0) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Each fleet brain's encryption key is now named `brainEncryptionKey` in its encrypted secrets, and reaches the brain as `BRAIN_ENCRYPTION_KEY`. The key encrypts every secret the brain stores, not only account settings. `secrets:ensure-keys` moves a key stored as `accountSettingsEncryptionKey` to the new name, keeping its value. Until a brain's file is moved, deploys read the key under its earlier name.
+
+## 0.2.0-alpha.895
+
+No changes in this release.
+
+## 0.2.0-alpha.894
+
+No changes in this release.
+
+## 0.2.0-alpha.893
+
+No changes in this release.
+
+## 0.2.0-alpha.892
+
+No changes in this release.
+
+## 0.2.0-alpha.891
+
+No changes in this release.
+
+## 0.2.0-alpha.890
+
+### Patch Changes
+
+- [#1265](https://github.com/rizom-ai/brains/pull/1265) [`f61db53`](https://github.com/rizom-ai/brains/commit/f61db533114f0aed741da7bfa6b8ad298d6b9b3f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Every fleet brain gets its own encryption key, for its account settings and the Matrix keys it holds. The new `brains-ops secrets:ensure-keys` command, run by the Reconcile workflow with the pilot's age identity, generates the key for any brain that lacks one and stores it in that brain's encrypted secrets file. Deploys pass it to the brain as `ACCOUNT_SETTINGS_ENCRYPTION_KEY`, and the Kamal secret list includes it. `secrets:encrypt` keeps an existing key. It now refuses to rewrite an encrypted secrets file it cannot read, where it used to drop that file's stored secrets without a word.
+
+## 0.2.0-alpha.889
+
+No changes in this release.
+
+## 0.2.0-alpha.888
+
+No changes in this release.
+
+## 0.2.0-alpha.887
+
+No changes in this release.
+
+## 0.2.0-alpha.886
+
+No changes in this release.
+
+## 0.2.0-alpha.885
+
+No changes in this release.
+
+## 0.2.0-alpha.884
+
+No changes in this release.
+
+## 0.2.0-alpha.883
+
+No changes in this release.
+
+## 0.2.0-alpha.882
+
+No changes in this release.
+
+## 0.2.0-alpha.881
+
+No changes in this release.
+
+## 0.2.0-alpha.880
+
+No changes in this release.
+
+## 0.2.0-alpha.879
+
+No changes in this release.
+
+## 0.2.0-alpha.878
+
+No changes in this release.
+
+## 0.2.0-alpha.877
+
+No changes in this release.
+
+## 0.2.0-alpha.876
+
+No changes in this release.
+
+## 0.2.0-alpha.875
+
+No changes in this release.
+
+## 0.2.0-alpha.874
+
+No changes in this release.
+
+## 0.2.0-alpha.873
+
+No changes in this release.
+
+## 0.2.0-alpha.872
+
+No changes in this release.
+
+## 0.2.0-alpha.871
+
+No changes in this release.
+
+## 0.2.0-alpha.870
+
+No changes in this release.
+
+## 0.2.0-alpha.869
+
+No changes in this release.
+
+## 0.2.0-alpha.868
+
+No changes in this release.
+
+## 0.2.0-alpha.867
+
+No changes in this release.
+
+## 0.2.0-alpha.866
+
+No changes in this release.
+
+## 0.2.0-alpha.865
+
+No changes in this release.
+
+## 0.2.0-alpha.864
+
+No changes in this release.
+
+## 0.2.0-alpha.863
+
+No changes in this release.
+
+## 0.2.0-alpha.862
+
+No changes in this release.
+
+## 0.2.0-alpha.861
+
+No changes in this release.
+
+## 0.2.0-alpha.860
+
+No changes in this release.
+
+## 0.2.0-alpha.859
+
+No changes in this release.
+
+## 0.2.0-alpha.858
+
+No changes in this release.
+
+## 0.2.0-alpha.857
+
+No changes in this release.
+
+## 0.2.0-alpha.856
+
+No changes in this release.
+
+## 0.2.0-alpha.855
+
+No changes in this release.
+
+## 0.2.0-alpha.854
+
+No changes in this release.
+
+## 0.2.0-alpha.853
+
+No changes in this release.
+
+## 0.2.0-alpha.852
+
+No changes in this release.
+
+## 0.2.0-alpha.851
+
+No changes in this release.
+
+## 0.2.0-alpha.850
+
+### Patch Changes
+
+- [#1183](https://github.com/rizom-ai/brains/pull/1183) [`6cd4829`](https://github.com/rizom-ai/brains/commit/6cd4829a97740a5e7ce960b0f736414cb63c3f39) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain's Resend newsletter key now reaches the deployed brain. The deploy config passes `RESEND_API_KEY` to the container, and a fleet keeps it per user: `resendApiKey` in `users/<handle>.secrets.yaml` is encrypted with the user's other secrets and set at deploy time. `secrets:encrypt` takes it only from that file or the existing encrypted secrets, never from the operator's own `RESEND_API_KEY`. `brains-ops upgrade` adds the key to fleet files generated before it existed, including an `.env.schema` that never had an optional block.
+
+## 0.2.0-alpha.849
+
+No changes in this release.
+
+## 0.2.0-alpha.848
+
+No changes in this release.
+
+## 0.2.0-alpha.847
+
+No changes in this release.
+
+## 0.2.0-alpha.846
+
+No changes in this release.
+
+## 0.2.0-alpha.845
+
+No changes in this release.
+
+## 0.2.0-alpha.844
+
+No changes in this release.
+
+## 0.2.0-alpha.843
+
+No changes in this release.
+
+## 0.2.0-alpha.842
+
+No changes in this release.
+
+## 0.2.0-alpha.841
+
+No changes in this release.
+
+## 0.2.0-alpha.840
+
+### Patch Changes
+
+- [#1158](https://github.com/rizom-ai/brains/pull/1158) [`83ae431`](https://github.com/rizom-ai/brains/commit/83ae431754874ae1ad4eee85f9f27698b4631925) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The mail settings are named for what they carry: `MAIL_TO`, `MAIL_API_KEY` and `MAIL_FROM` replace `SETUP_EMAIL_TO`, `SETUP_EMAIL_API_KEY` and `SETUP_EMAIL_FROM`. `brain init`, the deploy files and the fleet templates use the new names. Until 0.3.0 a brain reads each under either name, so an existing `.env` or `brain.yaml` keeps working, and a brain started with only a former name set says so once. A regenerated `.env.schema` asks for the new names.
+
+## 0.2.0-alpha.839
+
+No changes in this release.
+
+## 0.2.0-alpha.838
+
+No changes in this release.
+
+## 0.2.0-alpha.837
+
+No changes in this release.
+
+## 0.2.0-alpha.836
+
+No changes in this release.
+
+## 0.2.0-alpha.835
+
+No changes in this release.
+
+## 0.2.0-alpha.834
+
+No changes in this release.
+
+## 0.2.0-alpha.833
+
+No changes in this release.
+
+## 0.2.0-alpha.832
+
+No changes in this release.
+
+## 0.2.0-alpha.831
+
+No changes in this release.
+
+## 0.2.0-alpha.830
+
+No changes in this release.
+
+## 0.2.0-alpha.829
+
+No changes in this release.
+
+## 0.2.0-alpha.828
+
+No changes in this release.
+
+## 0.2.0-alpha.827
+
+No changes in this release.
+
+## 0.2.0-alpha.826
+
+No changes in this release.
+
+## 0.2.0-alpha.825
+
+No changes in this release.
+
+## 0.2.0-alpha.824
+
+No changes in this release.
+
+## 0.2.0-alpha.823
+
+No changes in this release.
+
+## 0.2.0-alpha.822
+
+No changes in this release.
+
+## 0.2.0-alpha.821
+
+No changes in this release.
+
+## 0.2.0-alpha.820
+
+No changes in this release.
+
+## 0.2.0-alpha.819
+
+No changes in this release.
+
+## 0.2.0-alpha.818
+
+No changes in this release.
+
+## 0.2.0-alpha.817
+
+No changes in this release.
+
+## 0.2.0-alpha.816
+
+No changes in this release.
+
+## 0.2.0-alpha.815
+
+No changes in this release.
+
+## 0.2.0-alpha.814
+
+No changes in this release.
+
+## 0.2.0-alpha.813
+
+No changes in this release.
+
+## 0.2.0-alpha.812
+
+No changes in this release.
+
+## 0.2.0-alpha.811
+
+No changes in this release.
+
+## 0.2.0-alpha.810
+
+No changes in this release.
+
+## 0.2.0-alpha.809
+
+No changes in this release.
+
+## 0.2.0-alpha.808
+
+No changes in this release.
+
+## 0.2.0-alpha.807
+
+No changes in this release.
+
+## 0.2.0-alpha.806
+
+No changes in this release.
+
+## 0.2.0-alpha.805
+
+No changes in this release.
+
+## 0.2.0-alpha.804
+
+No changes in this release.
+
+## 0.2.0-alpha.803
+
+No changes in this release.
+
+## 0.2.0-alpha.802
+
+No changes in this release.
+
+## 0.2.0-alpha.801
+
+No changes in this release.
+
+## 0.2.0-alpha.800
+
+No changes in this release.
+
+## 0.2.0-alpha.799
+
+No changes in this release.
+
+## 0.2.0-alpha.798
+
+No changes in this release.
+
+## 0.2.0-alpha.797
+
+No changes in this release.
+
+## 0.2.0-alpha.796
+
+No changes in this release.
+
+## 0.2.0-alpha.795
+
+No changes in this release.
+
+## 0.2.0-alpha.794
+
+No changes in this release.
+
+## 0.2.0-alpha.793
+
+No changes in this release.
+
+## 0.2.0-alpha.792
+
+No changes in this release.
+
+## 0.2.0-alpha.791
+
+No changes in this release.
+
+## 0.2.0-alpha.790
+
+### Patch Changes
+
+- [#1071](https://github.com/rizom-ai/brains/pull/1071) [`cb6b480`](https://github.com/rizom-ai/brains/commit/cb6b48053df482998b19859cf60c0c406bbf668b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The model runtime a brain with `local:` models deploys beside it is Ollama 0.40.18 (was 0.40.11), the first release that runs Inkling 2 Mini (`local:inkling-2-mini`) on Linux. The models a brain already names keep working on it.
+
+## 0.2.0-alpha.789
+
+No changes in this release.
+
+## 0.2.0-alpha.788
+
+No changes in this release.
+
+## 0.2.0-alpha.787
+
+No changes in this release.
+
+## 0.2.0-alpha.786
+
+No changes in this release.
+
+## 0.2.0-alpha.785
+
+No changes in this release.
+
+## 0.2.0-alpha.784
+
+No changes in this release.
+
+## 0.2.0-alpha.783
+
+No changes in this release.
+
+## 0.2.0-alpha.782
+
+No changes in this release.
+
+## 0.2.0-alpha.781
+
+No changes in this release.
+
+## 0.2.0-alpha.780
+
+### Patch Changes
+
+- [#1061](https://github.com/rizom-ai/brains/pull/1061) [`f9aae55`](https://github.com/rizom-ai/brains/commit/f9aae553b12c1de03839ef758e1321cf6b86c5cc) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A fleet cohort can name the `matrix` bundle. The canonical bundle ids now live in one list in `@brains/contracts`, which the brain's model is pinned to by a test and the fleet's cohort schema reads, so a new bundle is named in one place. `brains-ops init` scaffolds `deploy/scripts/reload-homeserver.ts`.
+
+## 0.2.0-alpha.779
+
+### Patch Changes
+
+- [#1059](https://github.com/rizom-ai/brains/pull/1059) [`5f2fa43`](https://github.com/rizom-ai/brains/commit/5f2fa435c684147d32220794384f721868a21892) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A fleet brain whose bundles include `matrix` runs its own Matrix homeserver: `resolve-user-config` outputs `matrix_enabled`, the deploy passes it to Kamal so the homeserver accessory and its settings render, and after `kamal setup` the deploy restarts the homeserver when the brain has written it a new configuration.
+
+## 0.2.0-alpha.778
+
+No changes in this release.
+
+## 0.2.0-alpha.777
+
+No changes in this release.
+
+## 0.2.0-alpha.776
+
+No changes in this release.
+
+## 0.2.0-alpha.775
+
+No changes in this release.
+
+## 0.2.0-alpha.774
+
+No changes in this release.
+
+## 0.2.0-alpha.773
+
+No changes in this release.
+
+## 0.2.0-alpha.772
+
+No changes in this release.
+
+## 0.2.0-alpha.771
+
+No changes in this release.
+
+## 0.2.0-alpha.770
+
+No changes in this release.
+
+## 0.2.0-alpha.769
+
+### Patch Changes
+
+- [#1028](https://github.com/rizom-ai/brains/pull/1028) [`ef6d11f`](https://github.com/rizom-ai/brains/commit/ef6d11f90a9949768cc2409e13460f41844e75fd) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The `obsidian-vault` capability is retired: the Rizom Brain plugin for Obsidian writes the templates, fileClasses and bases into the vault itself, from a description of the brain's types the drive gives sync clients (`.brain/vault-shapes.json`). A brain no longer writes `_obsidian/` into `brain-data/`; files already there are left as they are. A `brain.yaml` that still adds `obsidian-vault` boots with a warning that the name is ignored, and `brain config migrate` no longer adds it.
+
+## 0.2.0-alpha.768
+
+No changes in this release.
+
+## 0.2.0-alpha.767
+
+No changes in this release.
+
+## 0.2.0-alpha.766
+
+No changes in this release.
+
+## 0.2.0-alpha.765
+
+No changes in this release.
+
+## 0.2.0-alpha.764
+
+No changes in this release.
+
+## 0.2.0-alpha.763
+
+No changes in this release.
+
+## 0.2.0-alpha.762
+
+No changes in this release.
+
+## 0.2.0-alpha.761
+
+No changes in this release.
+
+## 0.2.0-alpha.760
+
+No changes in this release.
+
+## 0.2.0-alpha.759
+
+No changes in this release.
+
+## 0.2.0-alpha.758
+
+No changes in this release.
+
+## 0.2.0-alpha.757
+
+No changes in this release.
+
+## 0.2.0-alpha.756
+
+No changes in this release.
+
+## 0.2.0-alpha.755
+
+No changes in this release.
+
+## 0.2.0-alpha.754
+
+No changes in this release.
+
+## 0.2.0-alpha.753
+
+No changes in this release.
+
+## 0.2.0-alpha.752
+
+No changes in this release.
+
+## 0.2.0-alpha.751
+
+No changes in this release.
+
+## 0.2.0-alpha.750
+
+No changes in this release.
+
+## 0.2.0-alpha.749
+
+No changes in this release.
+
+## 0.2.0-alpha.748
+
+No changes in this release.
+
+## 0.2.0-alpha.747
+
+No changes in this release.
+
+## 0.2.0-alpha.746
+
+No changes in this release.
+
+## 0.2.0-alpha.745
+
+No changes in this release.
+
+## 0.2.0-alpha.744
+
+No changes in this release.
+
+## 0.2.0-alpha.743
+
+No changes in this release.
+
+## 0.2.0-alpha.742
+
+No changes in this release.
+
+## 0.2.0-alpha.741
+
+No changes in this release.
+
+## 0.2.0-alpha.740
+
+No changes in this release.
+
+## 0.2.0-alpha.739
+
+No changes in this release.
+
+## 0.2.0-alpha.738
+
+No changes in this release.
+
+## 0.2.0-alpha.737
+
+### Patch Changes
+
+- [#994](https://github.com/rizom-ai/brains/pull/994) [`18d3e1d`](https://github.com/rizom-ai/brains/commit/18d3e1d134f551e2fb1af4d53a8e0a01e3635412) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Both scaffolded Deploy workflows take an operator-confirmed `skip_predeploy_backup` input. They are the rover-pilot workflow from `brains-ops init` and the standalone brain workflow from `brain init`. When a manually dispatched deploy sets the input, the verified predeploy snapshot is skipped. That is for a runtime whose own startup work keeps its job queue busy, so it can never pass the idle gate. The input is off by default, and a deploy started by a push or another workflow carries no inputs, so its snapshot always runs. Both workflows render the input and the step condition from one shared definition. `brains-ops init` now keeps the input that pilot repos added by hand instead of dropping it on every upgrade. The operator playbook and the deployment guide document the skip.
+
+## 0.2.0-alpha.736
+
+No changes in this release.
+
+## 0.2.0-alpha.735
+
+No changes in this release.
+
+## 0.2.0-alpha.734
+
+No changes in this release.
+
+## 0.2.0-alpha.733
+
+### Patch Changes
+
+- [#989](https://github.com/rizom-ai/brains/pull/989) [`454af05`](https://github.com/rizom-ai/brains/commit/454af05264d1b93f3b10f5d3e945045abdc92b79) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The pre-deploy backup prints its asset verification in the deploy log: `pre-deploy snapshot assets: N referenced, N verified, N failed` after the verified snapshot line, and the same counts in the step summary. Every referenced asset is checked, not only up to the first bad one. When any fails, the log shows the counts reached and one error per failed asset, naming its digest, the entities that reference it (`type/id`) and why it failed, and the backup still blocks the deploy. `brain.db.asset-verify.json` records the same counts and failures. Regenerate `deploy/scripts/create-predeploy-backup.ts` in existing deployments to adopt it.
+
+## 0.2.0-alpha.732
+
+No changes in this release.
+
+## 0.2.0-alpha.731
+
+No changes in this release.
+
+## 0.2.0-alpha.730
+
+No changes in this release.
+
+## 0.2.0-alpha.729
+
+No changes in this release.
+
+## 0.2.0-alpha.728
+
+No changes in this release.
+
+## 0.2.0-alpha.727
+
+No changes in this release.
+
+## 0.2.0-alpha.726
+
+No changes in this release.
+
+## 0.2.0-alpha.725
+
+No changes in this release.
+
+## 0.2.0-alpha.724
+
+No changes in this release.
+
+## 0.2.0-alpha.723
+
+No changes in this release.
+
+## 0.2.0-alpha.722
+
+No changes in this release.
+
+## 0.2.0-alpha.721
+
+No changes in this release.
+
+## 0.2.0-alpha.720
+
+No changes in this release.
+
+## 0.2.0-alpha.719
+
+No changes in this release.
+
+## 0.2.0-alpha.718
+
+No changes in this release.
+
+## 0.2.0-alpha.717
+
+No changes in this release.
+
+## 0.2.0-alpha.716
+
+No changes in this release.
+
+## 0.2.0-alpha.715
+
+No changes in this release.
+
+## 0.2.0-alpha.714
+
+### Patch Changes
+
+- [#954](https://github.com/rizom-ai/brains/pull/954) [`5b12579`](https://github.com/rizom-ai/brains/commit/5b12579dd395a093fc5b4d140a054eaa0321730b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Offline tools move images stored as inline data URLs into durable assets. Each runs only against a local entity database no other process holds open, detected from open file handles, and never takes a lock.
+
+  - `brain assets:migrate --dry-run` decodes every inline image one row at a time and classifies it as ready, or blocked as SVG, malformed, double-encoded, unsupported or oversized, reporting distinct and duplicate bytes, the full-text rows and content hashes that change, and the peak disk the migration needs. It fails while anything is blocked.
+  - `brain assets:migrate` brings the entity schema forward, refuses while anything is blocked, then migrates one row at a time: the bytes are staged in committed chunks and published with the row's new reference, binary metadata and content hash, and its full-text row is removed. Identity, visibility and timestamps are kept; a markdown seed's stored newline is tolerated; a rerun skips migrated rows; the placeholder a pending or failed image held is cleared, while a completed image with the same bytes migrates as any other. Each run is appended to a manifest that never holds bytes.
+  - `brain assets:verify` checks that every reference resolves to an intact asset, that no inline image or image full-text row remains and, with `--brain-data`, that each mirrored file holds the stored bytes, a markdown image file compared by the bytes it decodes to.
+  - `brain assets:reconcile` restores absent rows and lost assets from `brain-data`, repairs inline rows whose bytes were lost from their file, and reports references that disagree with their file without changing them.
+
+  The pre-deploy backup verifies the image assets in its `brain.db` snapshot, every referenced asset intact and hashing to its digest, or the backup fails and blocks the deploy; it records the asset inventory and orphan uploads beside the snapshot. Regenerate `deploy/scripts/create-predeploy-backup.ts` in existing deployments to adopt it.
+
+## 0.2.0-alpha.713
+
+No changes in this release.
+
+## 0.2.0-alpha.712
+
+No changes in this release.
+
+## 0.2.0-alpha.711
+
+No changes in this release.
+
+## 0.2.0-alpha.710
+
+No changes in this release.
+
+## 0.2.0-alpha.709
+
+No changes in this release.
+
+## 0.2.0-alpha.708
+
+No changes in this release.
+
+## 0.2.0-alpha.707
+
+No changes in this release.
+
+## 0.2.0-alpha.706
+
+No changes in this release.
+
+## 0.2.0-alpha.705
+
+No changes in this release.
+
+## 0.2.0-alpha.704
+
+No changes in this release.
+
+## 0.2.0-alpha.703
+
+No changes in this release.
+
+## 0.2.0-alpha.702
+
+No changes in this release.
+
+## 0.2.0-alpha.701
+
+No changes in this release.
+
+## 0.2.0-alpha.700
+
+No changes in this release.
+
+## 0.2.0-alpha.699
+
+No changes in this release.
+
+## 0.2.0-alpha.698
+
+No changes in this release.
+
+## 0.2.0-alpha.697
+
+No changes in this release.
+
+## 0.2.0-alpha.696
+
+No changes in this release.
+
+## 0.2.0-alpha.695
+
+No changes in this release.
+
+## 0.2.0-alpha.694
+
+No changes in this release.
+
+## 0.2.0-alpha.693
+
+No changes in this release.
+
+## 0.2.0-alpha.692
+
+No changes in this release.
+
+## 0.2.0-alpha.691
+
+No changes in this release.
+
+## 0.2.0-alpha.690
+
+No changes in this release.
+
+## 0.2.0-alpha.689
+
+### Minor Changes
+
+- [#927](https://github.com/rizom-ai/brains/pull/927) [`da9fe21`](https://github.com/rizom-ai/brains/commit/da9fe213e87876c49b87c8c8bfbb8b8fb6a69415) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Each AI provider now reads its own key: `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` and `GOOGLE_GENERATIVE_AI_API_KEY`. `AI_API_KEY` and `AI_IMAGE_KEY` are no longer read. Rename them to the variable of the provider your models use; the default chat, image and embedding models are OpenAI's, so for most brains `AI_API_KEY` becomes `OPENAI_API_KEY`. A brain with only the old names stops at `brain start`, naming the variable it needs.
+
+  `brain start` checks every model in `brain.yaml` before boot and names each missing key; a missing image key only turns image generation off. A key only ever reaches its own provider. `brain init` asks for one key per distinct provider and takes `--openai-api-key`, `--anthropic-api-key`, `--google-api-key`, `--model` and `--image-model` in place of `--ai-api-key`.
+
+  Pilot repos: before deploying this version, run `brains-ops migrate:provider-keys <repo>`, then `brains-ops init <repo>`. `pilot.yaml` takes `openaiApiKey` (overrides: `openaiApiKeyOverride`), and deploys pass `OPENAI_API_KEY`.
+
+## 0.2.0-alpha.688
+
+No changes in this release.
+
+## 0.2.0-alpha.687
+
+No changes in this release.
+
+## 0.2.0-alpha.686
+
+No changes in this release.
+
+## 0.2.0-alpha.685
+
+No changes in this release.
+
+## 0.2.0-alpha.684
+
+No changes in this release.
+
+## 0.2.0-alpha.683
+
+No changes in this release.
+
+## 0.2.0-alpha.682
+
+No changes in this release.
+
+## 0.2.0-alpha.681
+
+No changes in this release.
+
+## 0.2.0-alpha.680
+
+### Patch Changes
+
+- [#786](https://github.com/rizom-ai/brains/pull/786) [`1b68a6a`](https://github.com/rizom-ai/brains/commit/1b68a6aca508ce1b8bbfe2368ef28fc73f20123b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain opts into a local model runtime by naming a `local:` model in `brain.yaml`; every other brain deploys as before. For such a brain, the generated Kamal deploy pulls its local models into `/opt/brain-models` before Kamal starts it, runs a `models` accessory (`ollama/ollama:0.40.11`) beside it, and passes `MODEL_RUNTIME_URL`, which the brain uses when `brain.yaml` sets no `modelRuntime.url`. Fleet users opt in with `embeddingModel` in the registry. Deploy configs generated before the accessory are reconciled on rerun.
+
+  The `models` accessory serves a 32,768-token context, so a local text model receives whole agent prompts.
+
+## 0.2.0-alpha.679
+
+No changes in this release.
+
+## 0.2.0-alpha.678
+
+No changes in this release.
+
+## 0.2.0-alpha.677
+
+No changes in this release.
+
+## 0.2.0-alpha.676
+
+No changes in this release.
+
+## 0.2.0-alpha.675
+
+No changes in this release.
+
+## 0.2.0-alpha.674
+
+No changes in this release.
+
+## 0.2.0-alpha.673
+
+No changes in this release.
+
+## 0.2.0-alpha.672
+
+No changes in this release.
+
+## 0.2.0-alpha.671
+
+No changes in this release.
+
+## 0.2.0-alpha.670
+
+No changes in this release.
+
+## 0.2.0-alpha.669
+
+No changes in this release.
+
+## 0.2.0-alpha.668
+
+No changes in this release.
+
+## 0.2.0-alpha.667
+
+No changes in this release.
+
+## 0.2.0-alpha.666
+
+No changes in this release.
+
+## 0.2.0-alpha.665
+
+No changes in this release.
+
+## 0.2.0-alpha.664
+
+No changes in this release.
+
+## 0.2.0-alpha.663
+
+No changes in this release.
+
+## 0.2.0-alpha.662
+
+No changes in this release.
+
+## 0.2.0-alpha.661
+
+No changes in this release.
+
+## 0.2.0-alpha.660
+
+No changes in this release.
+
+## 0.2.0-alpha.659
+
+No changes in this release.
+
+## 0.2.0-alpha.658
+
+No changes in this release.
+
+## 0.2.0-alpha.657
+
+No changes in this release.
+
+## 0.2.0-alpha.656
+
+No changes in this release.
+
+## 0.2.0-alpha.655
+
+No changes in this release.
+
+## 0.2.0-alpha.654
+
+No changes in this release.
+
+## 0.2.0-alpha.653
+
+No changes in this release.
+
+## 0.2.0-alpha.652
+
+### Patch Changes
+
+- [#859](https://github.com/rizom-ai/brains/pull/859) [`92b3bb7`](https://github.com/rizom-ai/brains/commit/92b3bb74eeffc14b522eb91f55e9fe9f159af195) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Every package a release publishes lands on the `latest` dist-tag, the tag third parties install. In prerelease mode changesets chose each package's tag from its registry history: `latest` while every published version was an alpha, `alpha` once any other version existed. The `0.0.0-stage` placeholder left by `@rizom/brain-ui`'s trusted-publishing bootstrap sent it to `alpha` at alpha.650 while `@rizom/brain` and `@rizom/ops` went to `latest`, so `npm install @rizom/brain-ui` got alpha.649. The publish wrapper now sets the prerelease state aside for the publish in both lanes, which leaves `latest` for every package; the thefourth site and theme, whose `latest` stayed at alpha.1 the same way, follow from their next site release.
+
+## 0.2.0-alpha.651
+
+No changes in this release.
+
+## 0.2.0-alpha.650
+
+No changes in this release.
+
+## 0.2.0-alpha.649
+
+No changes in this release.
+
+## 0.2.0-alpha.648
+
+No changes in this release.
+
+## 0.2.0-alpha.647
+
+No changes in this release.
+
+## 0.2.0-alpha.646
+
+No changes in this release.
+
+## 0.2.0-alpha.645
+
+No changes in this release.
+
+## 0.2.0-alpha.644
+
+No changes in this release.
+
+## 0.2.0-alpha.643
+
+No changes in this release.
+
+## 0.2.0-alpha.642
+
+No changes in this release.
+
+## 0.2.0-alpha.641
+
+### Patch Changes
+
+- [#838](https://github.com/rizom-ai/brains/pull/838) [`c3a41f5`](https://github.com/rizom-ai/brains/commit/c3a41f5bbb13935e88fd7b3fc2bb4431eac5617e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The predeploy backup waits for the running brain instead of failing on its database lock: every snapshot read opens with a busy timeout, so a writer's lock or a WAL recovery in progress delays the copy rather than aborting the deploy.
+
+## 0.2.0-alpha.640
+
+No changes in this release.
+
+## 0.2.0-alpha.639
+
+No changes in this release.
+
+## 0.2.0-alpha.638
+
+No changes in this release.
+
+## 0.2.0-alpha.637
+
+### Patch Changes
+
+- [#832](https://github.com/rizom-ai/brains/pull/832) [`8cdcb18`](https://github.com/rizom-ai/brains/commit/8cdcb18e64f300529c56fd5b10e2d738d0b58436) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An anchor profile's social links can name a podcast: `platform: podcast` sits next to GitHub, Instagram, LinkedIn, email and website. The anchor profile, site-info, the site build and the fleet registry read one shared list of platforms, and the shared social icons draw a microphone for a podcast.
+
+## 0.2.0-alpha.636
+
+No changes in this release.
+
+## 0.2.0-alpha.635
+
+No changes in this release.
+
+## 0.2.0-alpha.634
+
+No changes in this release.
+
+## 0.2.0-alpha.633
+
+No changes in this release.
+
+## 0.2.0-alpha.632
+
+No changes in this release.
+
+## 0.2.0-alpha.631
+
+No changes in this release.
+
+## 0.2.0-alpha.630
+
+No changes in this release.
+
+## 0.2.0-alpha.629
+
+No changes in this release.
+
+## 0.2.0-alpha.628
+
+No changes in this release.
+
+## 0.2.0-alpha.627
+
+No changes in this release.
+
+## 0.2.0-alpha.626
+
+No changes in this release.
+
+## 0.2.0-alpha.625
+
+No changes in this release.
+
+## 0.2.0-alpha.624
+
+No changes in this release.
+
+## 0.2.0-alpha.623
+
+No changes in this release.
+
+## 0.2.0-alpha.622
+
+No changes in this release.
+
+## 0.2.0-alpha.621
+
+No changes in this release.
+
+## 0.2.0-alpha.620
+
+No changes in this release.
+
+## 0.2.0-alpha.619
+
+No changes in this release.
+
+## 0.2.0-alpha.618
+
+No changes in this release.
+
+## 0.2.0-alpha.617
+
+No changes in this release.
+
+## 0.2.0-alpha.616
+
+No changes in this release.
+
+## 0.2.0-alpha.615
+
+No changes in this release.
+
+## 0.2.0-alpha.614
+
+No changes in this release.
+
+## 0.2.0-alpha.613
+
+No changes in this release.
+
+## 0.2.0-alpha.612
+
+No changes in this release.
+
+## 0.2.0-alpha.611
+
+No changes in this release.
+
+## 0.2.0-alpha.610
+
+No changes in this release.
+
+## 0.2.0-alpha.609
+
+No changes in this release.
+
+## 0.2.0-alpha.608
+
+No changes in this release.
+
+## 0.2.0-alpha.607
+
+No changes in this release.
+
+## 0.2.0-alpha.606
+
+No changes in this release.
+
+## 0.2.0-alpha.605
+
+No changes in this release.
+
+## 0.2.0-alpha.604
+
+No changes in this release.
+
+## 0.2.0-alpha.603
+
+No changes in this release.
+
+## 0.2.0-alpha.602
+
+No changes in this release.
+
+## 0.2.0-alpha.601
+
+No changes in this release.
+
+## 0.2.0-alpha.600
+
+No changes in this release.
+
+## 0.2.0-alpha.599
+
+No changes in this release.
+
+## 0.2.0-alpha.598
+
+No changes in this release.
+
+## 0.2.0-alpha.597
+
+No changes in this release.
+
+## 0.2.0-alpha.596
+
+No changes in this release.
+
+## 0.2.0-alpha.595
+
+### Patch Changes
+
+- [#724](https://github.com/rizom-ai/brains/pull/724) [`3045b2f`](https://github.com/rizom-ai/brains/commit/3045b2f645076186cffe3d6edbd0cb20e0bce032) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A fleet user file can name shared conversation `spaces` (for example `discord:<channel id>`), rendered into the brain's `brain.yaml`. People in a space are trusted, and the brain keeps the space's conversations as team memory.
+
+## 0.2.0-alpha.594
+
+No changes in this release.
+
+## 0.2.0-alpha.593
+
+No changes in this release.
+
+## 0.2.0-alpha.592
+
+No changes in this release.
+
+## 0.2.0-alpha.591
+
+No changes in this release.
+
+## 0.2.0-alpha.590
+
+No changes in this release.
+
+## 0.2.0-alpha.589
+
+No changes in this release.
+
+## 0.2.0-alpha.588
+
+No changes in this release.
+
+## 0.2.0-alpha.587
+
+No changes in this release.
+
+## 0.2.0-alpha.586
+
+No changes in this release.
+
+## 0.2.0-alpha.585
+
+No changes in this release.
+
+## 0.2.0-alpha.584
+
+No changes in this release.
+
+## 0.2.0-alpha.583
+
+No changes in this release.
+
+## 0.2.0-alpha.582
+
+No changes in this release.
+
+## 0.2.0-alpha.581
+
+No changes in this release.
+
+## 0.2.0-alpha.580
+
+No changes in this release.
+
+## 0.2.0-alpha.579
+
+No changes in this release.
+
+## 0.2.0-alpha.578
+
+No changes in this release.
+
+## 0.2.0-alpha.577
+
+No changes in this release.
+
+## 0.2.0-alpha.576
+
+No changes in this release.
+
+## 0.2.0-alpha.575
+
+No changes in this release.
+
+## 0.2.0-alpha.574
+
+No changes in this release.
+
+## 0.2.0-alpha.573
+
+No changes in this release.
+
+## 0.2.0-alpha.572
+
+No changes in this release.
+
+## 0.2.0-alpha.571
+
+No changes in this release.
+
+## 0.2.0-alpha.570
+
+No changes in this release.
+
+## 0.2.0-alpha.569
+
+No changes in this release.
+
 ## 0.2.0-alpha.568
 
 No changes in this release.

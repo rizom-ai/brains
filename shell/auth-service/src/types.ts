@@ -1,3 +1,4 @@
+import type { A2APublicJwk } from "@brains/contracts";
 import type { JsonObject } from "@brains/contracts";
 
 export type { JsonObject, JsonPrimitive, JsonValue } from "@brains/contracts";
@@ -16,19 +17,6 @@ export interface OAuthPrivateJwk extends OAuthPublicJwk {
   d: string;
 }
 
-export interface A2APublicJwk extends JsonObject {
-  kty: "OKP";
-  crv: "Ed25519";
-  x: string;
-  kid: string;
-  use: "sig";
-  alg: "EdDSA";
-}
-
-export interface A2APrivateJwk extends A2APublicJwk {
-  d: string;
-}
-
 export type PublicJwk = OAuthPublicJwk | A2APublicJwk;
 export type PrivateJwk = OAuthPrivateJwk;
 
@@ -40,6 +28,7 @@ export interface AuthorizationServerMetadata extends JsonObject {
   issuer: string;
   authorization_endpoint: string;
   token_endpoint: string;
+  userinfo_endpoint: string;
   registration_endpoint: string;
   revocation_endpoint: string;
   jwks_uri: string;
@@ -48,9 +37,11 @@ export interface AuthorizationServerMetadata extends JsonObject {
   code_challenge_methods_supported: string[];
   token_endpoint_auth_methods_supported: string[];
   client_id_metadata_document_supported: boolean;
+  authorization_response_iss_parameter_supported: boolean;
   scopes_supported: string[];
   subject_types_supported: string[];
   id_token_signing_alg_values_supported: string[];
+  claims_supported: string[];
 }
 
 export interface ProtectedResourceMetadata extends JsonObject {
@@ -71,6 +62,7 @@ export interface ValidAuthorizationRequest {
   codeChallenge: string;
   scope?: string;
   state?: string;
+  nonce?: string;
   clientName: string;
 }
 

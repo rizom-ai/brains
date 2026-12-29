@@ -1,52 +1,63 @@
 import type { RouteDefinitionInput } from "@rizom/site";
+import { activitiesRoute, digitalAutonomyRoute } from "./activities/copy";
+import { homeCopy } from "./foundation/home-copy";
+import { commonSenseParts, supportParts } from "./foundation/reading-copy";
+import { hubsRoute } from "./hubs/copy";
+import { methodRoute } from "./method/copy";
+
+type Sections = NonNullable<RouteDefinitionInput["sections"]>;
+
+// The Foundation's home: its chapters in order. The ids are content identity
+// (site-content/foundation/<chapter>.md). The eight illustrated chapters end
+// at the founding supporters; the board takes the full width after the drawing, and the layout
+// closes the page with the newsletter.
+const FOUNDATION_CHAPTERS = [
+  "opening",
+  "hero",
+  "brain",
+  "writing",
+  "mission",
+  "events",
+  "why",
+  "support",
+  "board",
+];
 
 /**
- * The consolidated Rizom site routes. The home page composes the living-memory
- * content namespace; the layout owns navigation (the one bar), so routes stay out of the entity nav.
+ * rizom.ai's routes: the Rizom Foundation's site. The homepage is the
+ * Foundation's home; the layout owns navigation (the one bar), so routes
+ * stay out of the entity nav.
  */
+// Every page's words live in the brain: each section's copy below is
+// written there once, then only the brain's is shown
+// (docs/plans/site-copy-in-the-brain.md).
 export const aiRoutes: RouteDefinitionInput[] = [
   {
-    // The homepage, told as a story: the opening is the live network under the
-    // authored words with the Ask box, then the science, the shift, the
-    // organism, where this goes, what was asked before and the two ways in. The problem, the system
-    // and the proof are told on /work, /brain and by the opening itself. Copy
-    // for every section belongs to the separate content repo under
-    // site-content/living-memory/; keep that content identity stable.
-    id: "living-memory",
+    // The homepage: the Foundation's home, told beside its drawing. The route
+    // keeps its id, which is where the brain holds its words. Every
+    // chapter starts from the copy the package carries (./foundation); the
+    // writing chapter shows the newest of /writing (./foundation/writing-chapter).
+    id: "foundation",
     path: "/",
     title: "Rizom",
     description:
-      "Distributed living memory for hybrid human–AI teams: brains each team owns, connected from one team to an economy.",
+      "The case for collective intelligence: memory that people and organizations own, connections no one in the middle owns, held as a commons that cannot be sold.",
     layout: "default",
     navigation: { show: false },
-    sections: [
-      { id: "hero", template: "rizom:opening", dataQuery: {} },
-      { id: "science", template: "living-memory:science" },
-      { id: "turn", template: "living-memory:turn" },
-      { id: "growth", template: "living-memory:growth" },
-      { id: "arc", template: "living-memory:arc" },
-      { id: "doors", template: "living-memory:doors" },
-    ],
+    sections: FOUNDATION_CHAPTERS.flatMap((id): Sections => {
+      if (id === "writing") {
+        return [{ id, template: "rizom:foundation-writing", dataQuery: {} }];
+      }
+      const content = homeCopy[id];
+      return content ? [{ id, template: `foundation:${id}`, content }] : [];
+    }),
   },
-  {
-    // The Brain room, told as a story beside its drawing. The section ids
-    // are content identity; the order follows the drawing's stages.
-    id: "brain",
-    path: "/brain",
-    title: "Rizom Brain",
-    description: "Build the agent that represents you",
-    layout: "default",
-    navigation: { show: false },
-    sections: [
-      { id: "hero", template: "brain:hero" },
-      { id: "capture", template: "brain:capture" },
-      { id: "ask", template: "brain:ask" },
-      { id: "run", template: "brain:run" },
-      { id: "connect", template: "brain:connect" },
-      { id: "your-data", template: "brain:your-data" },
-      { id: "quickstart", template: "brain:quickstart" },
-    ],
-  },
+  methodRoute,
+  // The method told for a hub (./hubs).
+  hubsRoute,
+  // What the Foundation does with other people, and its first lab (./activities).
+  activitiesRoute,
+  digitalAutonomyRoute,
   {
     // The Ask room: the guest box beside the live network, and what
     // visitors asked before, answered and kept by the owner, read live from
@@ -63,50 +74,93 @@ export const aiRoutes: RouteDefinitionInput[] = [
     ],
   },
   {
-    // Everything published, in one index — essays (post) + talks (deck),
-    // rendered by the blog and decks plugins' own list templates. This custom
+    // The Foundation's writing, in one index: its own essays (post) and
+    // presentations (deck) and its members' writing (reference), read through
+    // the plugins' own datasources (see ./writing-datasource). This custom
     // path stands alongside the auto-generated /essays and /talks indexes.
     id: "writing",
     path: "/writing",
-    title: "Writing — Rizom",
-    description: "Everything published, in one index",
+    title: "Writing — Rizom Foundation",
+    description:
+      "The Rizom Foundation's essays and presentations, and its members' writing",
     layout: "default",
     navigation: { show: false },
-    // The archive: essays and presentations on one thread, newest first.
+    // The archive: everything on one thread, newest first.
     sections: [{ id: "archive", template: "rizom:writing", dataQuery: {} }],
   },
   {
-    id: "work",
-    path: "/work",
-    title: "Rizom Work",
-    description: "Coordination for the AI era",
+    id: "common-sense",
+    path: "/common-sense",
+    title: "Common Sense — Rizom Foundation",
+    description:
+      "Common Sense: the case for collective intelligence, by the Rizom Foundation.",
+    layout: "default",
+    navigation: { show: false },
+    sections: commonSenseParts,
+  },
+  {
+    id: "support",
+    path: "/support",
+    title: "Become a founding supporter — Rizom Foundation",
+    description:
+      "The Rizom Foundation takes no investors. Its first year is started by founding supporters.",
+    layout: "default",
+    navigation: { show: false },
+    sections: supportParts,
+  },
+  // Where the newsletter signup lands when its form's script did not run:
+  // the newsletter plugin redirects here once it has the address, or not.
+  {
+    id: "subscribe-thanks",
+    path: "/subscribe/thanks",
+    title: "Thanks for signing up — Rizom",
+    description: "The newsletter signup was received.",
     layout: "default",
     navigation: { show: false },
     sections: [
-      { id: "hero", template: "work:hero" },
-      { id: "problem", template: "work:problem" },
-      { id: "workshop", template: "work:workshop" },
-      { id: "personas", template: "work:personas" },
-      { id: "quotes", template: "work:quotes" },
-      { id: "roster", template: "work:roster" },
-      { id: "closer", template: "work:closer" },
+      {
+        id: "head",
+        template: "reading:head",
+        content: {
+          title: "Thanks for signing up",
+          subtitle:
+            "If we need you to confirm your address, an email with a link is on its way. The newsletter arrives once a month after that.",
+        },
+      },
+      {
+        id: "close",
+        template: "reading:close",
+        content: {
+          text: "Until the first one arrives, the writing so far is in one place.",
+          doors: [{ label: "Read the writing →", href: "/writing" }],
+        },
+      },
     ],
   },
   {
-    id: "foundation",
-    path: "/foundation",
-    title: "Rizom Foundation",
-    description:
-      "Essays, gatherings, and stewardship of open AI infrastructure",
+    id: "subscribe-error",
+    path: "/subscribe/error",
+    title: "That didn't go through — Rizom",
+    description: "The newsletter signup did not go through.",
     layout: "default",
     navigation: { show: false },
     sections: [
-      { id: "hero", template: "foundation:hero" },
-      { id: "research", template: "foundation:research" },
-      { id: "pullquote", template: "foundation:pullquote" },
-      { id: "chapters", template: "foundation:chapters" },
-      { id: "support", template: "foundation:support" },
-      { id: "follow", template: "foundation:follow" },
+      {
+        id: "head",
+        template: "reading:head",
+        content: {
+          title: "That didn't go through",
+          subtitle: "Your address wasn't added to the newsletter.",
+        },
+      },
+      {
+        id: "close",
+        template: "reading:close",
+        content: {
+          text: "Try again from the form at the foot of any page, or write to yeehaa@rizom.ai.",
+          doors: [{ label: "Back to the writing →", href: "/writing" }],
+        },
+      },
     ],
   },
 ];

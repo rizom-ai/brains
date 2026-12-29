@@ -1,7 +1,7 @@
 import type { StudioStudyState } from "../fixtures/studio-study-state";
 import {
   type VisualCase,
-  auditStudioAccessibility,
+  auditAccessibility,
   recordVisualCapture,
   screenshot,
   settleVisualCapture,
@@ -29,7 +29,7 @@ export async function runStudyStateCase(
   await settleVisualCapture(page);
   await verifyStudyStateSource(page, surface, studyState);
   await checkLayout(page, surface, viewport.width, viewport.height);
-  await auditStudioAccessibility(
+  await auditAccessibility(
     page,
     `${surface}-${studyState}-${viewport.width}x${viewport.height}-${climate}`,
   );
@@ -51,10 +51,10 @@ export async function runStudyStateCase(
 }
 
 const emptyCopy: Record<string, string> = {
-  "studio-overview": "Nothing needs your attention.",
+  "studio-overview": "Nothing is waiting on you.",
   "studio-chat":
     "No messages yet. Your draft stays in the composer until you send it.",
-  "studio-inbox": "Nothing needs attention for these filters.",
+  "studio-inbox": "Nothing needs you right now.",
   "studio-publishing": "Nothing is in flight",
   "studio-site": "Not published yet",
   "studio-content-sync": "No directory sync runs have completed yet.",
@@ -73,11 +73,11 @@ async function verifyStudyStateSource(
     if (!expected) throw Error(`No empty-state assertion for ${surface}`);
     await waitForText(page, expected);
     if (surface === "studio-overview")
-      await waitForText(page, "No recent activity is available.");
+      await waitForText(page, "Brain running.");
     if (surface === "studio-inbox")
       await waitForText(
         page,
-        "Change Source or Urgency to inspect other incoming work.",
+        "Incoming messages from your sources appear here as they arrive.",
       );
     if (surface === "studio-site")
       await evaluatePage(page, () => {
@@ -100,7 +100,7 @@ async function verifyStudyStateSource(
           buttons.some(
             (b) =>
               b.textContent.trim() === "Save name" ||
-              b.textContent.trim() === "Revoke",
+              b.textContent.trim() === "Remove",
           )
         )
           throw Error("Anchor/final-passkey protections lost");
@@ -121,7 +121,7 @@ async function verifyStudyStateSource(
     await waitForText(page, "Stop");
   } else if (studyState === "busy") {
     await waitForText(page, "Build preview");
-    await waitForText(page, "Published generation");
+    await waitForText(page, "Published at");
     await evaluatePage(page, () => {
       const build = Array.from(document.querySelectorAll("button")).find(
         (b) => b.textContent.trim() === "Build preview",
@@ -133,7 +133,7 @@ async function verifyStudyStateSource(
     await waitForText(page, "Unavailable sources are not an all-clear.");
   else if (studyState === "failure") {
     await waitForText(page, "The latest completed build failed");
-    await waitForText(page, "Published generation");
+    await waitForText(page, "Published at");
     await evaluatePage(page, () => {
       const panel = document.querySelector('[role="tabpanel"]');
       const notice = panel?.querySelector('aside[data-tone="warn"]');
@@ -159,8 +159,7 @@ async function verifyStudyStateSource(
     });
   } else if (studyState === "restart") {
     await waitForText(page, "Needs you");
-    await waitForText(page, "Recent activity");
-    await waitForText(page, "No recent autonomous activity.");
+    await waitForText(page, "Brain running.");
   } else await waitForText(page, "unexpected-native-status");
 }
 

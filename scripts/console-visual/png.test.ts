@@ -39,6 +39,39 @@ describe("changedPixelRatio", () => {
     expect(changedPixelRatio(actual, baseline)).toBe(0);
   });
 
+  // Chrome smooths a glyph's edge in color (subpixel) or in grey depending on
+  // how the text was layered; the edge pixel's brightness stays the same.
+  const dark: Pixel = [20, 20, 20, 255];
+  const light: Pixel = [230, 230, 230, 255];
+
+  it("ignores a change of smoothing on an edge that keeps its brightness", () => {
+    const baseline = encode(3, 1, [dark, [120, 120, 120, 255], light]);
+    const actual = encode(3, 1, [dark, [150, 112, 98, 255], light]);
+    expect(changedPixelRatio(actual, baseline)).toBe(0);
+  });
+
+  it("counts a brightness change on an edge", () => {
+    const baseline = encode(3, 1, [dark, [120, 120, 120, 255], light]);
+    const actual = encode(3, 1, [dark, [160, 150, 140, 255], light]);
+    expect(changedPixelRatio(actual, baseline)).toBeCloseTo(1 / 3);
+  });
+
+  it("counts a recolor of a flat area even at the same brightness", () => {
+    const baseline = encode(3, 1, [ink, ink, ink]);
+    const actual = encode(
+      3,
+      1,
+      Array.from({ length: 3 }, () => [107, 61, 92, 255] as const),
+    );
+    expect(changedPixelRatio(actual, baseline)).toBe(1);
+  });
+
+  it("counts a color change on an edge only one of the images has", () => {
+    const baseline = encode(3, 1, [ink, ink, ink]);
+    const actual = encode(3, 1, [dark, [107, 61, 92, 255], light]);
+    expect(changedPixelRatio(actual, baseline)).toBe(1);
+  });
+
   it("counts alpha changes", () => {
     const baseline = encode(1, 2, [ink, ink]);
     const actual = encode(1, 2, [ink, [61, 107, 92, 0]]);

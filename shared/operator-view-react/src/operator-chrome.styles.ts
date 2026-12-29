@@ -14,6 +14,9 @@ export const chromeStyles: Record<
   | "icon"
   | "desktopOnly"
   | "focus"
+  | "cover"
+  | "avatar"
+  | "identity"
   | "masthead"
   | "title"
   | "description"
@@ -38,7 +41,7 @@ export const chromeStyles: Record<
       "color-mix(in srgb, var(--console-frame) 94%, transparent)",
     "@media (max-width: 640px)": {
       minHeight: "calc(58px + env(safe-area-inset-top))",
-      padding: "max(4px, env(safe-area-inset-top)) 12px 4px",
+      padding: "max(4px, env(safe-area-inset-top)) 16px 4px",
       gap: 12,
     },
   },
@@ -61,7 +64,7 @@ export const chromeStyles: Record<
     borderStyle: "solid",
     borderColor: "var(--console-accent)",
     borderRadius: "50%",
-    color: "var(--console-accent)",
+    color: "var(--console-accent-text)",
     fontFamily: "var(--console-display)",
     fontSize: 12,
     fontWeight: 620,
@@ -78,7 +81,7 @@ export const chromeStyles: Record<
     whiteSpace: "nowrap",
   },
   accent: {
-    color: "var(--console-accent)",
+    color: "var(--console-accent-text)",
     fontStyle: "italic",
     fontWeight: 470,
   },
@@ -96,7 +99,7 @@ export const chromeStyles: Record<
     justifyContent: "center",
     borderRadius: 7,
     fontFamily: "var(--console-mono)",
-    fontSize: { default: 10, "@media (max-width: 640px)": 9 },
+    fontSize: 11,
     fontWeight: 600,
     letterSpacing: "0.07em",
     textDecorationLine: "none",
@@ -141,23 +144,49 @@ export const chromeStyles: Record<
     display: { default: "inline-flex", "@media (max-width: 640px)": "none" },
   },
   focus: {
-    outlineOffset: 3,
+    outlineOffset: 2,
     ":focus-visible": {
-      outline: "2px solid var(--console-accent)",
-      outlineOffset: 3,
+      outlineWidth: 2,
+      outlineStyle: "solid",
+      outlineColor: "var(--console-accent)",
+      outlineOffset: 2,
     },
+  },
+  cover: {
+    flexBasis: "100%",
+    minWidth: 0,
+    width: "100%",
+    height: "clamp(88px, 16vh, 184px)",
+    objectFit: "cover",
+    borderRadius: 6,
+  },
+  avatar: {
+    width: { default: 64, "@media (max-width: 640px)": 48 },
+    aspectRatio: "1",
+    objectFit: "cover",
+    flexShrink: 0,
+    borderRadius: "50%",
+    boxShadow:
+      "0 0 0 2px var(--console-frame), 0 0 0 3px var(--console-accent)",
+  },
+  identity: {
+    display: "flex",
+    minWidth: 0,
+    alignItems: "center",
+    gap: 16,
   },
   masthead: {
     display: "flex",
+    flexWrap: "wrap",
     minWidth: 0,
-    alignItems: "flex-end",
-    gap: 24,
+    alignItems: "center",
+    gap: "16px 24px",
     padding: "26px 26px 0",
-    "@media (max-width: 900px)": { flexWrap: "wrap", gap: "12px 24px" },
+    "@media (max-width: 900px)": { gap: "12px 24px" },
     "@media (max-width: 640px)": {
       alignItems: "center",
       gap: "8px 12px",
-      padding: "18px 14px 0",
+      padding: "18px 16px 0",
     },
   },
   title: {
@@ -180,14 +209,15 @@ export const chromeStyles: Record<
     minWidth: 0,
     overflowWrap: "anywhere",
     color: "var(--console-text-muted)",
-    fontSize: 13.5,
-    paddingBottom: { default: 5, "@media (max-width: 640px)": 0 },
+    fontSize: 16,
+    lineHeight: 1.4,
+    whiteSpace: "pre-line",
     maxWidth: "44ch",
     "@media (max-width: 640px)": {
       order: 3,
       width: "100%",
       maxWidth: "50ch",
-      fontSize: 12.5,
+      fontSize: 15,
     },
   },
   tabs: {
@@ -197,8 +227,16 @@ export const chromeStyles: Record<
     gap: 2,
     padding: {
       default: "18px 26px 0",
-      "@media (max-width: 640px)": "12px 14px 0",
+      "@media (max-width: 640px)": "12px 16px 0",
     },
+    // Scrolled sideways on a narrow screen, the row ends at the gutter and
+    // fades out where more tabs wait.
+    maskImage: {
+      default: null,
+      "@media (max-width: 640px)":
+        "linear-gradient(to right, #000 calc(100% - 28px), transparent)",
+    },
+    "::after": { content: '""', flex: "0 0 16px" },
     borderBottomWidth: 1,
     borderBottomStyle: "solid",
     borderBottomColor: "var(--console-rule-strong)",
@@ -233,14 +271,14 @@ export const chromeStyles: Record<
     },
     "@media (max-width: 640px)": {
       minHeight: "var(--console-touch)",
-      marginRight: 18,
+      marginRight: 14,
       padding: "8px 2px 10px",
-      fontSize: 10.5,
+      fontSize: 11,
     },
   },
   badge: {
     fontFamily: "var(--console-mono)",
-    fontSize: 10,
+    fontSize: 11,
     borderRadius: 999,
     padding: "0 6px",
     borderWidth: 1,

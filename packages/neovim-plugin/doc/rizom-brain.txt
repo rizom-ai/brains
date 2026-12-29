@@ -1,0 +1,281 @@
+*rizom-brain.txt*  Keep folders in step with your Rizom brains
+
+==============================================================================
+CONTENTS                                                 *rizom-brain-contents*
+
+  1. Setup ........................................... |rizom-brain-setup|
+  2. Commands ........................................ |rizom-brain-commands|
+  3. Statusline ...................................... |rizom-brain-statusline|
+  4. Conflicts ....................................... |rizom-brain-conflicts|
+  5. Telescope ....................................... |rizom-brain-telescope|
+  6. Ask ............................................. |rizom-brain-ask|
+  7. Capture ......................................... |rizom-brain-capture|
+  8. Publish ......................................... |rizom-brain-publish|
+  9. Links ........................................... |rizom-brain-links|
+  10. New entries .................................... |rizom-brain-create|
+  11. Related ........................................ |rizom-brain-related|
+  12. Search ......................................... |rizom-brain-search|
+  13. Comments ....................................... |rizom-brain-comments|
+
+==============================================================================
+1. SETUP                                                    *rizom-brain-setup*
+
+The plugin runs `brain vault <folder> --json`, from `@rizom/brain`, as a job
+for each folder. A folder syncs with one brain.
+>lua
+    require("rizom-brain").setup({
+      vaults = {
+        -- folder: kept in step; address: its brain, the first time only;
+        -- name: shown when there are several, the folder's own unless set
+        { folder = "~/brains/mine", address = "yourname.rizom.ai" },
+        { folder = "~/brains/team", address = "team.rizom.ai", name = "team" },
+      },
+      cmd = { "brain" },  -- how `brain` is started
+      autostart = true,   -- start a folder when a file in it is opened
+      -- the related pane; other_brains: ask connected brains too (off)
+      related = { other_brains = false },
+    })
+<
+A folder inside another, or set twice, is refused. Run |:Brain| connect in a
+file of each folder once, to get its app password in the browser.
+
+==============================================================================
+2. COMMANDS                                              *rizom-brain-commands*
+
+                                                                       *:Brain*
+Each command acts on the folder of the file you are in. Outside the folders,
+with several set, it asks which one.
+
+:Brain status         Where it is; outside the folders, where each is.
+:Brain start          Start following the brain.
+:Brain stop           Stop following it.
+:Brain sync           Compare everything now.
+:Brain connect        Get a new app password, confirmed in the browser. The
+                      brain's Connect card shows a code and a port; connect
+                      only if both match what Neovim shows.
+:Brain conflicts      Pick a conflict and see it in a tab of its own.
+:Brain keep mine      Keep your version of the conflict shown.
+:Brain keep brain     Keep the brain's version of the conflict shown.
+
+Before syncing each folder, the plugin checks `brain --version`. If the
+command is missing or too old, Neovim explains how to update it. If
+`brain vault` fails, check |:messages| for the exit code and recent errors.
+After three failed starts in a row, opening another file no longer starts
+sync automatically. Run |:Brain| start to try again.
+
+The first sync and deletion prompts offer No first. If you decline deletions,
+nothing is deleted. Run |:Brain| stop then |:Brain| start to review them again.
+
+==============================================================================
+3. STATUSLINE                                          *rizom-brain-statusline*
+
+`require("rizom-brain").status()`, for the folder of the window's file, reads
+"Brain: in step", "Brain: syncing", "Brain: away", "Brain: a sync failed,
+retrying" or "Brain: stopped", with the conflicts waiting, as in "Brain: in
+step, 1 conflict". With one folder it shows in every window; with several it
+names the folder, as in "Brain team: in step", and is empty outside them.
+`require("rizom-brain").statuses()` lists every folder's, one each.
+
+==============================================================================
+4. CONFLICTS                                            *rizom-brain-conflicts*
+
+When a note changed in both places, the brain's version goes into the file and
+yours into `Conflicts/`. |:Brain| conflicts opens one in a tab: yours on the
+left, the brain's on the right, as a diff. Merge into either side, then keep
+one with |:Brain| keep mine or keep brain: keeping yours saves what you merged
+into your side first. Keeping yours waits while the file holds unsaved
+changes, and nothing is replaced when the file changed since it was shown.
+
+==============================================================================
+5. TELESCOPE                                            *rizom-brain-telescope*
+
+With telescope.nvim, after `require("telescope").load_extension("rizom_brain")`:
+
+:Telescope rizom_brain brains   Every brain, with its address and where its
+                                run is. Enter picks a note in its folder;
+                                <C-g> starts it, <C-x> stops it, <C-y> syncs
+                                it, <C-o> connects it, <C-e> picks one of its
+                                conflicts.
+:Telescope rizom_brain notes    A note by name, across every folder.
+:Telescope rizom_brain grep     What the notes of every folder say.
+:Telescope rizom_brain related  The entries your brain holds nearest to the
+                                open note, with a preview; Enter opens one the
+                                folder holds. It needs a brain that indexes
+                                by meaning, and a `brain` command recent
+                                enough to ask.
+
+The pickers are built on `require("rizom-brain").vaults()`,
+`.act(folder, action)` and `.related(callback)`.
+
+==============================================================================
+6. ASK                                                        *rizom-brain-ask*
+
+:Brain ask {question}   Ask the brain of the folder you are in, about the
+                        note you asked from. Without a question, it is asked
+                        for. The answer opens in a pane beside, as Markdown,
+                        with its sources and the changes the brain waits to
+                        make, numbered.
+:'<,'>Brain ask {question}
+                        Ask about the lines selected: they go quoted under
+                        the question.
+:Brain approve [n]      Say yes to change n, or the first that waits.
+:Brain decline [n]      Say no to change n, or the first that waits.
+:Brain new              Start a new conversation.
+
+In the pane, <CR> on a source the folder holds opens it, and a asks the next
+question in the same conversation. A source from another brain shows its
+address, @yeehaa.io/post/x: <CR> on it opens it as gf opens a link to it, and
+i inserts it as a link, [[@yeehaa.io/post/x|Title]], at the cursor in the
+note beside the pane. While the brain answers, nothing new is
+taken: wait for its answer. It needs a brain with chat turned on, and
+a `brain` command recent enough to ask.
+
+==============================================================================
+7. CAPTURE                                                *rizom-brain-capture*
+
+:Brain capture {text}   Send a thought to the brain of the folder you are in,
+                        as a note at the top of the folder. Without a text,
+                        it is asked for.
+:'<,'>Brain capture     Send the lines selected.
+
+The title offered is the text's first line that says something; the note
+takes the next free name when it is taken, and goes up at once. A web address
+on its own is asked of the brain to save as a link, in the Ask pane.
+
+==============================================================================
+8. PUBLISH                                                *rizom-brain-publish*
+
+:Brain publish          Publish the entry the file is, after one yes: a post,
+                        a deck or a project, in its type's folder. Save it
+                        first; what changed goes up before the brain is
+                        asked. The brain decides whether it is ready, and
+                        says why when it is not.
+
+==============================================================================
+9. LINKS                                                    *rizom-brain-links*
+
+Your brain links its entries as [[type/id|words]]. In a note of a folder:
+
+[[ {typing}             Completion offers the folder's entries by title. With
+                        nvim-cmp, add { name = "rizom_brain" } to its sources;
+                        without it, CTRL-X CTRL-O completes the same.
+gf                      On a link, open the entry's file; off one, Neovim's gf.
+:Brain backlinks        What links to the note here, in the quickfix list.
+:Telescope rizom_brain backlinks
+                        The same, picked with a preview.
+
+A link to an entry of a brain yours is connected with names that brain first:
+[[@yeehaa.io/post/x|words]].
+
+[[@ {typing}            Completion offers the brains yours is connected with;
+                        after one and its /, that brain's entries for the
+                        words typed (two or more), searched once you pause.
+                        Picking one writes the link with its title.
+gf                      On such a link, open the entry's copy in the folder,
+                        read-only, when your brain keeps one; else its page
+                        in the browser; else, for an entry that brain shares
+                        with yours, its text, read-only, in a buffer named
+                        brain://@brain/type/id. Or say that its brain does
+                        not answer or shows no such entry.
+
+`links = false` in the setup leaves links alone.
+
+==============================================================================
+10. NEW ENTRIES                                            *rizom-brain-create*
+
+:Brain create [type]    Make a new entry from the brain's template for its
+                        type. Without a type, pick one. The title asked for
+                        names the file: a note at the top of the folder, any
+                        other entry in its type's folder, the next free name
+                        when taken. It opens, and goes up at once.
+
+==============================================================================
+11. RELATED                                               *rizom-brain-related*
+
+:Brain related          Open, or close, a pane beside the note you are in with
+                        the entries the brain holds nearest to it. It follows
+                        you from note to note and asks again when you save;
+                        <CR> on an entry the folder holds opens it.
+
+                                              *rizom-brain-related-other-brains*
+With `related = { other_brains = true }` in setup, the pane also asks the
+brains yours is connected with what they hold near the note, and lists it
+under "Other brains", each entry marked with its brain. <CR> on one opens it
+by its address, as |gf| opens a link to it. It is off unless turned on. When
+on, it asks only after 2 s on a note, and once until the note is saved; what
+leaves your brain is the note's title and its opening, never the whole note.
+A brain that is busy or does not answer is named, and not asked again for
+now.
+
+==============================================================================
+12. SEARCH                                                 *rizom-brain-search*
+
+:Brain search {query}   Search the brain, by meaning where it keeps an index of
+                        it, else by words. What the folder holds goes to the
+                        quickfix list; the rest is counted.
+:Brain search! {query}  The same, and the brains yours is connected with too.
+                        Their entries follow yours in the quickfix list, each
+                        marked with its brain: "@yeehaa.io  Title". <CR> on one
+                        opens its page in the browser, or says it has none. A
+                        brain that did not answer in time, or is busy, is
+                        named in a notice. Only the words you typed leave
+                        your brain.
+:Telescope rizom_brain search
+                        The same, picked with a preview.
+:Telescope rizom_brain search across=true
+                        Across brains, picked with a preview.
+
+==============================================================================
+13. COMMENTS                                             *rizom-brain-comments*
+
+The people of a brain comment on a passage of a note, answer in the thread
+and resolve it, as in a shared document. A thread is on the words selected:
+the brain finds them again after the note changed, and lists the thread as
+lost when they are gone.
+
+:'<,'>Brain comment [text]
+                        Open a thread on the words selected. Characters
+                        selected with v are taken as they are; lines selected
+                        with V, a block, or a range typed by hand, as whole
+                        lines. Without a text, it is asked for. The note need
+                        not be saved first. The list below then opens.
+:Brain comments         List the threads of the note you are in, in a pane
+                        beside it, in the order of their passages: the lost
+                        ones after them, the resolved ones under a heading of
+                        their own. Each has its passage, quoted, and what was
+                        said, with who said it and when. The passage of each
+                        open thread is highlighted in the note while the list
+                        is open. What the brain suggests as a comment, from
+                        what people said in a conversation, is listed above
+                        the threads under "Suggested from conversations",
+                        with where it was said. The list is read again after
+                        each of its keys, and when the brain says comments
+                        changed.
+
+In the list, on a thread:
+
+<CR>                    Go to its passage in the note.
+r                       Reply: the text is asked for.
+x                       Resolve it, or reopen it when it is resolved.
+a                       Attach a lost thread to the words last selected in
+                        the note: select them there first, then press a here.
+D                       Remove it for everyone, after a yes. For whoever
+                        opened it, or an admin; the brain says so otherwise.
+q                       Close the list. The highlights go with it.
+
+On a suggestion:
+
+<CR>                    Go to its passage in the note, and highlight it.
++                       Add it to the comments: a thread from then on, for
+                        everyone who can read the note.
+-                       Dismiss it.
+
+                                                        *hl-RizomBrainComment*
+The passages are highlighted with RizomBrainComment, linked to |hl-DiffText|
+unless your colorscheme or config sets it: >vim
+    highlight RizomBrainComment guibg=#3a3a00
+<
+It needs a brain recent enough to keep comments, and a `brain` command recent
+enough to ask: an older one says so.
+
+ vim:tw=78:ts=8:ft=help:norl:

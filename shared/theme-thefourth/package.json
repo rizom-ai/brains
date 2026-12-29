@@ -1,0 +1,58 @@
+{
+  "name": "@rizom/theme-thefourth",
+  "version": "0.2.0-alpha.10",
+  "description": "The Fourth theme — paper and ink, a red keyhole, mint and mustard, Inter Tight with Playfair Display italics",
+  "license": "Apache-2.0",
+  "author": "Yeehaa <yeehaa@rizom.ai> (https://rizom.ai)",
+  "type": "module",
+  "exports": {
+    ".": {
+      "bun": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./types": "./src/types.d.ts"
+  },
+  "publishExports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "publishPeerDependencies": {
+    "@rizom/brain": ">=0.2.0-alpha.217 <0.3.0"
+  },
+  "scripts": {
+    "build": "bun scripts/build.ts",
+    "prepack": "publish-manifest prepare",
+    "test": "bun test",
+    "typecheck": "bun check --no-script --declaration",
+    "prepublishOnly": "bun scripts/build.ts"
+  },
+  "devDependencies": {
+    "@brains/build-tools": "workspace:*",
+    "@brains/typescript-config": "workspace:*",
+    "@brains/utils": "workspace:*",
+    "typescript": "^7.1.2"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/rizom-ai/brains.git",
+    "directory": "shared/theme-thefourth"
+  },
+  "homepage": "https://github.com/rizom-ai/brains/tree/main/shared/theme-thefourth#readme",
+  "bugs": {
+    "url": "https://github.com/rizom-ai/brains/issues"
+  },
+  "engines": {
+    "bun": ">=1.5.0"
+  }
+}

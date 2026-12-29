@@ -1,29 +1,27 @@
-import { createMockShell } from "@brains/plugins/test";
+import { createMockShell, recordStudioWorkspaces } from "@brains/plugins/test";
 import { describe, expect, it } from "bun:test";
-import { AuthServicePlugin } from "@brains/auth-service";
+import { authServicePlugin } from "@brains/auth-service";
 import {
-  STUDIO_OVERVIEW_REGISTER_MESSAGE,
-  STUDIO_WORKSPACE_REGISTER_MESSAGE,
+  studioOverviewContributionRegisterContract,
   type StudioOverviewContributionRegistration,
-  type StudioWorkspaceRegistration,
 } from "@brains/plugins";
 import { createTempDir } from "@brains/test-utils";
-import { adminPlugin } from "../src";
+import { createAdminPlugin } from "./admin-plugin";
 
 describe("administration workspace provider", () => {
   it("rejects retired browser-route configuration", () => {
-    expect(() => adminPlugin({ routePath: "/admin" })).toThrow(
+    expect(() => createAdminPlugin({ routePath: "/admin" })).toThrow(
       /unrecognized key.*routePath/i,
     );
   });
 
   it("is headless and registers no independent console surface", async () => {
     const shell = createMockShell({ domain: "brain.test" });
-    const plugin = adminPlugin();
+    const plugin = createAdminPlugin();
 
     await plugin.register(shell);
 
-    expect(plugin.getWebRoutes()).toEqual([]);
+    expect(plugin.getWebRoutes?.()).toEqual([]);
     expect(
       shell.listEndpoints().filter((endpoint) => endpoint.pluginId === "admin"),
     ).toEqual([]);
@@ -36,39 +34,25 @@ describe("administration workspace provider", () => {
 
   it("retains source ownership of one administration workspace", async () => {
     const shell = createMockShell({ domain: "brain.test" });
-    const authPlugin = new AuthServicePlugin({
+    const authPlugin = authServicePlugin({
       storageDir: await createTempDir("brains-admin-workspace-provider-"),
     });
     await authPlugin.register(shell);
-    const registrations: StudioWorkspaceRegistration[] = [];
     const overviewContributions: StudioOverviewContributionRegistration[] = [];
     shell
       .getMessageBus()
       .subscribe<StudioOverviewContributionRegistration>(
-        STUDIO_OVERVIEW_REGISTER_MESSAGE,
+        studioOverviewContributionRegisterContract.name,
         (message) => {
           overviewContributions.push(message.payload);
           return { success: true };
         },
       );
-    shell
-      .getMessageBus()
-      .subscribe<StudioWorkspaceRegistration, { workspaceUrl: string }>(
-        STUDIO_WORKSPACE_REGISTER_MESSAGE,
-        async (message) => {
-          registrations.push(message.payload);
-          return {
-            success: true,
-            data: {
-              workspaceUrl: `/studio/workspaces/${encodeURIComponent(message.payload.id)}`,
-            },
-          };
-        },
-      );
-    const plugin = adminPlugin();
+    const { registered: registrations } = recordStudioWorkspaces(shell);
+    const plugin = createAdminPlugin();
 
     await plugin.register(shell);
-    await plugin.finalizeRegistration();
+    await plugin.finalizeRegistration?.();
 
     expect(registrations).toHaveLength(1);
     expect(registrations[0]).toMatchObject({
@@ -96,6 +80,7 @@ describe("administration workspace provider", () => {
       await contribution.dataProvider({
         caller: {
           actor: { id: "admin-user" },
+          ref: { kind: "user", userId: "admin-user" },
           permission: "admin",
           isAnchor: true,
         },

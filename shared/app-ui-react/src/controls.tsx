@@ -146,23 +146,25 @@ const styles = stylex.create({
   link: {
     backgroundColor: "transparent",
     borderColor: "transparent",
-    color: "var(--console-accent)",
+    color: "var(--console-accent-text)",
     minHeight: "auto",
     paddingBlock: "2px",
     paddingInline: 0,
     ":hover": { textDecoration: "underline" },
   },
+  // On a phone every button reads alike and is a finger tall, whatever
+  // size it is on a desk.
   sizeXs: {
     borderRadius: "6px",
-    fontSize: "11px",
+    fontSize: { default: "11px", "@media (max-width: 640px)": "13px" },
     gap: "5px",
-    minHeight: "28px",
+    minHeight: { default: "28px", "@media (max-width: 640px)": "44px" },
     paddingBlock: "5px",
     paddingInline: "9px",
   },
   sizeSm: {
-    fontSize: "12px",
-    minHeight: "32px",
+    fontSize: { default: "12px", "@media (max-width: 640px)": "13px" },
+    minHeight: { default: "32px", "@media (max-width: 640px)": "44px" },
     paddingBlock: "6px",
     paddingInline: "11px",
   },
@@ -172,28 +174,39 @@ const styles = stylex.create({
     paddingBlock: "10px",
     paddingInline: "20px",
   },
+  // Icon buttons often carry a glyph label such as "•••"; it must never wrap
+  // inside the fixed square, including the wider phone touch target.
   icon: {
     height: "36px",
     minHeight: "36px",
-    padding: 0,
+    paddingBlock: 0,
+    // The long form, as the base sets it: a short one loses to it.
+    paddingInline: 0,
+    whiteSpace: "nowrap",
     width: "36px",
   },
   iconXs: {
     height: "28px",
     minHeight: "28px",
-    padding: 0,
+    paddingBlock: 0,
+    paddingInline: 0,
+    whiteSpace: "nowrap",
     width: "28px",
   },
   iconSm: {
     height: "32px",
     minHeight: "32px",
-    padding: 0,
+    paddingBlock: 0,
+    paddingInline: 0,
+    whiteSpace: "nowrap",
     width: "32px",
   },
   iconLg: {
     height: "42px",
     minHeight: "42px",
-    padding: 0,
+    whiteSpace: "nowrap",
+    paddingBlock: 0,
+    paddingInline: 0,
     width: "42px",
   },
   touchIcon: {
@@ -212,7 +225,13 @@ const styles = stylex.create({
     boxSizing: "border-box",
     color: "var(--console-text)",
     fontFamily: "var(--console-ui)",
-    fontSize: "16px",
+    // The UI's own size on desktop; 16px where a touch browser would zoom
+    // into a smaller field on focus.
+    fontSize: {
+      default: "13px",
+      "@media (max-width: 640px)": "16px",
+      "@media (pointer: coarse)": "16px",
+    },
     lineHeight: 1.35,
     minHeight: "40px",
     minWidth: 0,

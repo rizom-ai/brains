@@ -1,0 +1,57 @@
+id: paperstage-tidy-cut-heading
+name: "Tidy it into layers: a detail heading is a whole line or phrase, never one cut off"
+description: The live fault, where a detail was headed "New customers in three" from a list item cut off mid-phrase
+type: plugin
+tags:
+  - paperstage
+  - tidy-outline
+plugin: paperstage
+handler: tidyOutline
+
+input:
+  stage: paper
+  outline: |
+    # Quarterly review
+
+    Where we stand, and what comes next.
+
+    ## Revenue grew 12%
+
+    - New customers in three regions
+      - North & South first
+    - Churn held under 2%
+    - Average deal size up 8%, to 14,200 euros
+    - Renewals at 94%, against 91% a year ago
+
+    ## What slowed us down
+
+    Hiring took twice as long as planned.
+
+    - Average time to hire: 71 days
+    - Offers declined: 6 of 19
+
+    ## What we change
+
+    Hire in pairs, starting in the North.
+
+expectedOutput:
+  validateEach:
+    - path: tidied
+      equals: true
+    - path: wordsKept
+      equals: true
+    - path: noNewWords
+      equals: true
+    - path: headingsWhole
+      equals: true
+    - path: screensKept
+      equals: true
+  qualityCriteria:
+    minRelevanceScore: 4
+    minAccuracyScore: 4
+    minQualityScore: 4
+    evaluationPrompt: |
+      Judge the tidied outline as what a visitor gets after importing this deck and pressing "Tidy it into layers":
+      - Every "###" detail heading is a whole line or a whole phrase of its screen: a line moved up, the phrase before a colon ("Average time to hire"), or the screen's own heading. A heading that cuts a line off mid-phrase, such as "New customers in three" from "New customers in three regions", is a fault.
+      - Every line of the deck is still there, word for word, on its own screen, and every slide is still its own "##" screen, in the same order.
+      - Each screen keeps on its face the line that carries its idea; figures wait behind as detail, and no face is left empty.

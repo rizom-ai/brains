@@ -16,6 +16,7 @@ describe("Slack app manifest", () => {
       "channels:history",
       "channels:read",
       "chat:write",
+      "chat:write.customize",
       "files:read",
       "files:write",
       "groups:history",

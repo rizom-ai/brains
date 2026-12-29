@@ -5,6 +5,7 @@ import { createMockShell } from "./helpers/mock-shell";
 import { App } from "../src/app";
 import { defineConfig } from "../src/config";
 import type { ToolResponse } from "@brains/mcp-service";
+import { z } from "@brains/utils/zod";
 
 /**
  * handleCLI takes everything it touches outside its arguments — argv, output,
@@ -28,11 +29,16 @@ interface FakeIo extends CliIo {
   errored: string[];
 }
 
-function fakeIo(argv: string[], app: Partial<CliIo["app"]> = {}): FakeIo {
+function fakeIo(
+  argv: string[],
+  app: Partial<CliIo["app"]> = {},
+  env: CliIo["env"] = {},
+): FakeIo {
   const logged: string[] = [];
   const errored: string[] = [];
   return {
     argv,
+    env,
     logged,
     errored,
     log: (line): void => {
@@ -65,7 +71,7 @@ async function exitCodeOf(run: Promise<void>): Promise<number | null> {
 const testConfig = defineConfig({
   name: "test-app",
   version: "2.1.0",
-  aiApiKey: "test-key",
+  ai: { providerKeys: { openai: "test-key" } },
   plugins: [],
 });
 
@@ -77,6 +83,26 @@ describe("handleCLI", () => {
     const code = await exitCodeOf(handleCLI(testConfig, undefined, io));
 
     expect(code).toBeNull();
+    expect(run).toHaveBeenCalledWith(testConfig);
+  });
+
+  it("says once, as it starts, which former variable names the brain still relies on", async () => {
+    const run = mock(async (): Promise<void> => undefined);
+    const io = fakeIo(
+      [],
+      { run },
+      {
+        SETUP_EMAIL_FROM: "brain@example.com",
+        SETUP_EMAIL_TO: "me@example.com",
+        MAIL_TO: "me@example.com",
+      },
+    );
+
+    await exitCodeOf(handleCLI(testConfig, undefined, io));
+
+    expect(io.errored).toEqual([
+      "SETUP_EMAIL_FROM is deprecated: name it MAIL_FROM. The former name stops working in 0.3.0.",
+    ]);
     expect(run).toHaveBeenCalledWith(testConfig);
   });
 
@@ -215,6 +241,30 @@ describe("handleCLI", () => {
     expect(io.logged).toEqual(["ok"]);
   });
 
+  it("runs a one-shot tool without the brain's interfaces or HTTP host", async () => {
+    const handler = mock(async (): Promise<ToolResponse> => ({
+      success: true,
+      message: "ok",
+    }));
+    const config = defineConfig({
+      ...testConfig,
+      http: { enabled: true, preview: true },
+    });
+    const app = App.create(
+      config,
+      createMockShell([{ name: "probe", handler }]),
+    );
+    spyOn(app, "initialize").mockResolvedValue(undefined);
+    const create = mock((_config: Parameters<typeof App.create>[0]) => app);
+    const io = fakeIo(["--tool", "probe"], { create });
+
+    expect(await exitCodeOf(handleCLI(config, undefined, io))).toBe(0);
+
+    expect(create.mock.calls[0]?.[0]).toMatchObject({
+      http: { enabled: false, preview: true },
+    });
+  });
+
   it("invokes --cli-command through the same register-only boot", async () => {
     const handler = mock(
       async (_input: unknown, _context: unknown): Promise<ToolResponse> => ({
@@ -236,6 +286,61 @@ describe("handleCLI", () => {
     expect(code).toBe(0);
     expect(initialize).toHaveBeenCalledWith({ mode: "register-only" });
     expect(io.logged).toEqual(["listed"]);
+  });
+
+  /** Run `--cli-command build` against a build tool with an environment. */
+  async function runBuild(cliFlags: Record<string, unknown>): Promise<{
+    code: number | null;
+    errored: string;
+    input: unknown;
+  }> {
+    const handler = mock(
+      async (_input: unknown, _context: unknown): Promise<ToolResponse> => ({
+        success: true,
+        message: "built",
+      }),
+    );
+    const app = App.create(
+      testConfig,
+      createMockShell([
+        {
+          name: "site-builder_build-site",
+          handler,
+          cli: { name: "build" },
+          inputSchema: {
+            environment: z.enum(["preview", "production"]).optional(),
+          },
+        },
+      ]),
+    );
+    spyOn(app, "initialize").mockResolvedValue(undefined);
+    const io = fakeIo(
+      ["--cli-command", "build", "--cli-flags", JSON.stringify(cliFlags)],
+      { create: mock(() => app) },
+    );
+    const code = await exitCodeOf(handleCLI(testConfig, undefined, io));
+    return {
+      code,
+      errored: io.errored.join("\n"),
+      input: handler.mock.calls[0]?.[0],
+    };
+  }
+
+  it("sets a --cli-command input field from the flag that names it", async () => {
+    const result = await runBuild({ environment: "preview" });
+
+    expect(result.code).toBe(0);
+    expect(result.input).toEqual({ environment: "preview" });
+  });
+
+  it("rejects a --cli-command flag that names no input field", async () => {
+    const result = await runBuild({ enviroment: "preview" });
+
+    expect(result.code).toBe(1);
+    expect(result.errored).toContain(
+      "Unknown flag --enviroment for `brain build`. Did you mean --environment?",
+    );
+    expect(result.input).toBeUndefined();
   });
 
   it("rejects --tool-input that is not JSON with exit 1", async () => {

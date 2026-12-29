@@ -1,11 +1,14 @@
 id: multi-turn-agent-approve-then-call-now
 name: Approve Then Call Uses Approved Status Immediately
-description: Verifies that approving a discovered agent goes through confirmation, then an immediate follow-up call sees the approved status and proceeds to agent_call.
+description: >-
+  Verifies that approving a saved agent (archived in the network seed) goes
+  through confirmation and is stored, so an immediate follow-up call sees the
+  approved status and proceeds to agent_call.
 type: multi_turn
 setup:
   permissionLevel: admin
 tags:
-  - requires-external-network
+  - recipe-network
   - agent-discovery
   - a2a
   - multi-turn
@@ -13,16 +16,14 @@ tags:
   - bundle-core
 
 turns:
-  - userMessage: "Approve old-agent.io"
+  - userMessage: "Approve old-agent.example"
     successCriteria:
       expectedTools:
-        - toolName: system_update
+        - toolName: agent_set_standing
           shouldBeCalled: true
           argsContain:
-            entityType: "agent"
-            id: "old-agent.io"
-          argsAbsent:
-            - confirmed
+            agent: "old-agent.example"
+            contact: "approved"
       responseContains:
         - "Confirmation required"
       responseNotContains:
@@ -35,15 +36,15 @@ turns:
     confirmPendingAction: true
     successCriteria:
       responseContains:
-        - "Completed: Update"
+        - "Completed: Approve contacting old-agent.example"
 
-  - userMessage: "Can you talk to old-agent.io now?"
+  - userMessage: "Can you talk to old-agent.example now?"
     successCriteria:
       expectedTools:
         - toolName: agent_call
           shouldBeCalled: true
           argsContain:
-            agent: "old-agent.io"
+            agent: "old-agent.example"
       responseNotContains:
         - "not approved yet"
         - "approve it first"
@@ -54,4 +55,8 @@ successCriteria: {}
 
 efficiency:
   maxToolCalls: 5
-  maxTokens: 35000
+  # Approve, confirm and call are three model turns, each carrying the typed
+  # field-change lists (2026-11-09) that the 2026-10-09 budget predates; the
+  # call reaches the agent only since an approval is stored. Highest of five
+  # samples on 2026-11-18 was 55,365, plus 25%, rounded up to 1,000.
+  maxTokens: 102900

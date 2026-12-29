@@ -1,21 +1,18 @@
+import type { AuthPrincipal } from "@brains/contracts";
 import { createMockShell } from "@brains/plugins/test";
 import { describe, expect, it, spyOn } from "bun:test";
-import type { AuthPrincipal } from "@brains/auth-service";
 import type {
   BaseEntity,
   CreateExecutionContext,
   WebRouteDefinition,
 } from "@brains/plugins";
-import {
-  BaseEntityAdapter,
-  baseEntitySchema,
-  createServicePluginContext,
-} from "@brains/plugins";
+import { BaseEntityAdapter, baseEntitySchema } from "@brains/plugins";
 import { PermissionService } from "@brains/templates";
 
 import { z } from "@brains/utils/zod";
 import { createEditorRoutes } from "../src/editor-routes";
-import { StudioWorkspaceRegistry } from "../src/workspace-registry";
+import { StudioWorkspaceRegistry } from "@brains/sdk/internal/service-runtime";
+import { studioContextOn } from "./studio-plugins";
 
 const frontmatterSchema = z.object({ title: z.string() });
 
@@ -49,10 +46,10 @@ const principal: AuthPrincipal = {
   canonicalId: "user:studio-editor",
 };
 
-function setup(): {
+async function setup(): Promise<{
   routes: WebRouteDefinition[];
   shell: ReturnType<typeof createMockShell>;
-} {
+}> {
   const shell = createMockShell({ domain: "yeehaa.io" });
   const registry = shell.getEntityRegistry();
   registry.registerEntityType(
@@ -75,7 +72,7 @@ function setup(): {
   });
   shell.getPermissionService = (): PermissionService => permissions;
 
-  const context = createServicePluginContext(shell, "studio");
+  const context = await studioContextOn(shell);
   return {
     shell,
     routes: createEditorRoutes({
@@ -126,7 +123,7 @@ const expectedEventContext: CreateExecutionContext = {
 
 describe("Studio mutation actor attribution", () => {
   it("passes the authenticated user to create, update, and delete events", async () => {
-    const { routes, shell } = setup();
+    const { routes, shell } = await setup();
     const entityService = shell.getEntityService();
     const createSpy = spyOn(entityService, "createEntity");
     const updateSpy = spyOn(entityService, "updateEntity");
@@ -158,6 +155,11 @@ describe("Studio mutation actor attribution", () => {
         baseContentHash: stored.contentHash,
       }),
     );
+    const saved = await entityService.getEntity({
+      entityType: "post",
+      id: entityId,
+    });
+    if (!saved) throw new Error("Updated entity missing");
     const deleted = await route(
       routes,
       "/studio/api/entities",
@@ -166,20 +168,40 @@ describe("Studio mutation actor attribution", () => {
       jsonRequest(
         `/studio/api/entities?type=post&id=${encodeURIComponent(entityId)}`,
         "DELETE",
-        { confirmed: true },
+        { confirmed: true, baseContentHash: saved.contentHash },
       ),
     );
 
     expect(created.status).toBe(201);
     expect(updated.status).toBe(200);
     expect(deleted.status).toBe(200);
-    for (const mutationSpy of [createSpy, updateSpy, deleteSpy]) {
-      expect(mutationSpy).toHaveBeenCalledWith(
-        expect.objectContaining({
-          options: { eventContext: expectedEventContext },
-        }),
-      );
-    }
+    expect(deleteSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        options: {
+          eventContext: expectedEventContext,
+          expectedContentHash: saved.contentHash,
+        },
+      }),
+    );
+    // The editor saves whole documents, and says so.
+    expect(createSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        options: {
+          eventContext: expectedEventContext,
+          contentForm: "document",
+        },
+      }),
+    );
+    // An update also names the version it replaces.
+    expect(updateSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        options: {
+          eventContext: expectedEventContext,
+          expectedContentHash: stored.contentHash,
+          contentForm: "document",
+        },
+      }),
+    );
     expect(
       JSON.stringify({ content: stored.content, metadata: stored.metadata }),
     ).not.toContain(principal.userId);
@@ -189,7 +211,7 @@ describe("Studio mutation actor attribution", () => {
   });
 
   it("passes the authenticated user to upload promotion", async () => {
-    const { routes, shell } = setup();
+    const { routes, shell } = await setup();
     let executionContext: CreateExecutionContext | undefined;
     shell.getEntityRegistry().registerUploadSaveHandler({
       entityType: "post",
@@ -222,6 +244,7 @@ describe("Studio mutation actor attribution", () => {
     expect(executionContext).toEqual({
       interfaceType: "studio",
       actor: expectedEventContext.actor,
+      userPermissionLevel: "admin",
     });
   });
 });

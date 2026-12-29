@@ -1,0 +1,14 @@
+---
+id: A22
+theme: Publishing and external presence
+title: Newsletter and subscribers
+canDo: Draft, schedule and send a newsletter
+feature: "`@brains/newsletter` (Buttondown or Resend, optionally managed in Studio)"
+packages:
+  - "@brains/newsletter"
+bundles: [publishing]
+docs: [docs/publishing-integrations]
+maturity: Shipped
+note: needs a Buttondown or Resend account
+checkedAt: 0.2.0-alpha.1218 # Confirmed sign-up review: with Resend the brain mails a link and nothing changes on the list until it is confirmed, so the sign-up form also needs the brain's outgoing email; drafting, scheduling and sending are unchanged. Buttondown API review: unsubscribing keeps the reader on record, paying subscribers are listed, and an address that never confirmed is mailed again.
+---

@@ -1,27 +1,51 @@
-import type { ServicePluginContext } from "@brains/plugins";
+import { canWriteVisibility } from "@brains/sdk/internal/entity-runtime";
+import { contentVisibilitySchema } from "@brains/sdk/internal/presentation";
 import {
+  makingPublicDenied,
   recordStudioMutationAudit,
   requireEntityAction,
 } from "./editor-access";
+import { defaultVisibility } from "./editor-entity-create";
 import type {
   StudioRequestAccess,
   EditorRouteOptions,
 } from "./editor-contracts";
 import { jsonResponse } from "./editor-response";
+import type { StudioContext } from "./studio-context";
 
 const UPLOAD_FORM_FIELD = "file";
-const UPLOAD_MAX_BYTES = 10 * 1024 * 1024;
+const MB = 1024 * 1024;
+/** What a type takes unless it names its own limit. */
+const UPLOAD_DEFAULT_MAX_BYTES = 10 * MB;
+/** The most Studio takes for any type; a type's own limit stays under it. */
+const UPLOAD_CEILING_BYTES = 25 * MB;
+/** Room for the form's boundaries and headers around the file. */
+const MULTIPART_ALLOWANCE_BYTES = 64 * 1024;
+
+/** The largest upload request. */
+export const UPLOAD_MAX_BODY_BYTES: number =
+  UPLOAD_CEILING_BYTES + MULTIPART_ALLOWANCE_BYTES;
+
+function tooLarge(limitBytes: number): Response {
+  return jsonResponse(
+    {
+      error: `This file is too large: the limit is ${Math.floor(limitBytes / MB)} MB.`,
+    },
+    413,
+  );
+}
 
 export async function handleUpload(
-  context: ServicePluginContext,
+  context: StudioContext,
   request: Request,
   routePath: string,
   access: StudioRequestAccess,
   recordAuditEvent: EditorRouteOptions["recordAuditEvent"],
 ): Promise<Response> {
   const declaredSize = Number(request.headers.get("content-length"));
-  if (Number.isFinite(declaredSize) && declaredSize > UPLOAD_MAX_BYTES) {
-    return jsonResponse({ error: "Upload too large" }, 400);
+  // Refused before the body is read: no type takes more than the ceiling.
+  if (Number.isFinite(declaredSize) && declaredSize > UPLOAD_MAX_BODY_BYTES) {
+    return tooLarge(UPLOAD_CEILING_BYTES);
   }
 
   let form: FormData;
@@ -35,9 +59,6 @@ export async function handleUpload(
   if (!(file instanceof File)) {
     return jsonResponse({ error: "Missing upload file" }, 400);
   }
-  if (file.size > UPLOAD_MAX_BYTES) {
-    return jsonResponse({ error: "Upload too large" }, 400);
-  }
 
   const registration = context.entities.getUploadSaveHandler(file.type);
   if (!registration) {
@@ -46,7 +67,12 @@ export async function handleUpload(
       415,
     );
   }
-  const actionError = requireEntityAction(
+  const limit = Math.min(
+    registration.maxBytes ?? UPLOAD_DEFAULT_MAX_BYTES,
+    UPLOAD_CEILING_BYTES,
+  );
+  if (file.size > limit) return tooLarge(limit);
+  const actionError = await requireEntityAction(
     context,
     registration.entityType,
     "create",
@@ -65,11 +91,34 @@ export async function handleUpload(
     return actionError;
   }
 
-  const store = context.uploads.scoped({
-    namespace: "upload",
-    refKind: "upload",
-    routePath,
-  });
+  // Set the audience on creation, never by narrowing an already public file.
+  const requested = form.getAll("visibility");
+  const visibility = contentVisibilitySchema.optional().safeParse(requested[0]);
+  if (
+    !visibility.success ||
+    requested.length > 1 ||
+    (requested.length && registration.entityType !== "document")
+  )
+    return jsonResponse({ error: "Invalid upload visibility" }, 400);
+  if (
+    visibility.data &&
+    !canWriteVisibility(access.permissionLevel, visibility.data)
+  )
+    return jsonResponse({ error: "Cannot create at this visibility" }, 403);
+  // Public only from someone who may publish the type, asked for or not.
+  const level =
+    visibility.data ??
+    (await defaultVisibility(context, access, registration.entityType));
+  if (visibility.data === "public") {
+    const denied = await makingPublicDenied(
+      context,
+      registration.entityType,
+      access,
+    );
+    if (denied) return denied.response;
+  }
+
+  const store = context.sharedUploads({ routePath });
   const record = await store.save({
     filename: file.name,
     mediaType: file.type,
@@ -79,10 +128,16 @@ export async function handleUpload(
   let result: Awaited<ReturnType<typeof registration.handler>>;
   try {
     result = await registration.handler(
-      { upload: { kind: "upload", id: record.id } },
+      {
+        upload: { kind: "upload", id: record.id },
+        ...((visibility.data !== undefined || level !== "public") && {
+          visibility: level,
+        }),
+      },
       {
         interfaceType: "studio",
         actor: access.actor,
+        userPermissionLevel: access.permissionLevel,
       },
     );
   } catch {
@@ -96,7 +151,9 @@ export async function handleUpload(
 
   if (!result.success) {
     await store.remove(record.id);
-    return jsonResponse({ error: result.error }, 500);
+    // The type read the file and would not keep it: the request is what is
+    // wrong, and the reason is the type's to give.
+    return jsonResponse({ error: result.error }, 422);
   }
   await recordStudioMutationAudit(
     recordAuditEvent,

@@ -1,4 +1,6 @@
-import type { IEntityService } from "@brains/plugins";
+import { writeOnCurrent } from "@brains/utils/write-on-current";
+import type { BaseEntity } from "@brains/sdk/internal/entity-runtime";
+import type { ServiceEntityWrites } from "@brains/sdk/internal/service-runtime";
 
 /**
  * Set an image entity as the cover image on a target entity.
@@ -9,13 +11,18 @@ import type { IEntityService } from "@brains/plugins";
 /**
  * The entity reads and writes stock-photo performs.
  *
- * IEntityService is a large surface; asking for all of it meant a test could
+ * The entity service is a large surface; asking for all of it meant a test could
  * not supply three methods without asserting it was the whole service.
  */
-export type StockPhotoEntityWriter = Pick<
-  IEntityService,
-  "createEntity" | "getEntity" | "updateEntity"
->;
+export interface StockPhotoEntityWriter extends Pick<
+  ServiceEntityWrites,
+  "createEntity" | "updateEntity" | "stageAsset" | "discardStagedAsset"
+> {
+  getEntity(request: {
+    entityType: string;
+    id: string;
+  }): Promise<BaseEntity | null>;
+}
 
 export async function setCoverImage(
   entityService: StockPhotoEntityWriter,
@@ -23,20 +30,19 @@ export async function setCoverImage(
   entityId: string,
   imageEntityId: string,
 ): Promise<boolean> {
-  const target = await entityService.getEntity({
-    entityType,
-    id: entityId,
-  });
-  if (!target) return false;
-
-  await entityService.updateEntity({
-    entity: {
+  // Over the version read only: an edit made meanwhile keeps its text and
+  // gets the cover set on top of it.
+  const outcome = await writeOnCurrent({
+    read: () => entityService.getEntity({ entityType, id: entityId }),
+    change: (target) => ({
       ...target,
-      metadata: {
-        ...target.metadata,
-        coverImageId: imageEntityId,
-      },
-    },
+      metadata: { ...target.metadata, coverImageId: imageEntityId },
+    }),
+    write: (entity, expectedContentHash) =>
+      entityService.updateEntity({
+        entity,
+        options: { expectedContentHash, carriesNoReadContent: true },
+      }),
   });
-  return true;
+  return outcome === "written";
 }

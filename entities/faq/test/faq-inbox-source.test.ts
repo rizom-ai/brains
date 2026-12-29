@@ -8,13 +8,14 @@ import type {
 } from "@brains/plugins";
 import { createPluginHarness } from "@brains/plugins/test";
 import {
-  FaqPlugin,
-  faqAdapter,
+  faqDocument,
   faqMetadata,
   faqSchema,
+  readFaq,
   type FaqAlternative,
   type FaqStatus,
 } from "../src";
+import { createFaqPlugins } from "./faq-plugins";
 
 const owner: InboxActor = { permissionLevel: "admin" };
 
@@ -24,6 +25,7 @@ const owner: InboxActor = { permissionLevel: "admin" };
 describe("FAQ inbox", () => {
   let context: EntityPluginContext;
   let source: InboxSource;
+  let harness: ReturnType<typeof createPluginHarness>;
 
   async function seed(
     id: string,
@@ -40,14 +42,11 @@ describe("FAQ inbox", () => {
       entity: {
         id,
         entityType: "faq",
-        content: faqAdapter.createFaqContent(
-          frontmatter,
-          `Answer ${id}.`,
-          alternatives,
-        ),
+        content: faqDocument(frontmatter, `Answer ${id}.`, alternatives),
         visibility,
         metadata: faqMetadata(frontmatter),
       },
+      options: { contentForm: "document" },
     });
   }
 
@@ -61,7 +60,7 @@ describe("FAQ inbox", () => {
       faqSchema,
     );
     if (!faq) return null;
-    const parsed = faqAdapter.parseFaqContent(faq.content);
+    const parsed = readFaq(faq, "body");
     return {
       status: parsed.frontmatter.status,
       answer: parsed.answer,
@@ -70,10 +69,11 @@ describe("FAQ inbox", () => {
   }
 
   beforeEach(async () => {
-    const harness = createPluginHarness({
+    harness = createPluginHarness({
       dataDir: `/tmp/test-faq-inbox-${randomUUID()}`,
     });
-    await harness.installPlugin(new FaqPlugin());
+    for (const plugin of createFaqPlugins())
+      await harness.installPlugin(plugin);
     await harness.finalizeRegistration();
     context = harness.getEntityContext("faq");
     const registered = harness
@@ -106,6 +106,25 @@ describe("FAQ inbox", () => {
     expect(items.map((item) => item.id)).not.toContain("settled");
   });
 
+  it("says why a question kept here is not merged with a public one", async () => {
+    await context.entityService.createEntity({
+      entity: {
+        id: "kept-here",
+        entityType: "faq",
+        content: "Theirs.",
+        visibility: "public",
+        metadata: { question: "Kept here?", status: "draft", asked: 1 },
+        fromBrains: ["third.example"],
+      },
+    });
+    const items = await source.list();
+    const summaryOf = (id: string): string =>
+      items.find((item) => item.id === id)?.summary ?? "";
+    expect(summaryOf("kept-here")).toContain("third.example");
+    expect(summaryOf("kept-here")).toContain("not merged into a public FAQ");
+    expect(summaryOf("visitor-draft")).toBe("New question. Asked 1 time.");
+  });
+
   it("brings a FAQ answered differently, to settle on one answer", async () => {
     const items = await source.list();
     expect(items.find((item) => item.id === "answered-twice")).toMatchObject({
@@ -115,6 +134,28 @@ describe("FAQ inbox", () => {
         { id: "keep-current", label: "Keep current answer" },
       ],
     });
+  });
+
+  it("lists the others past a FAQ whose body does not read", async () => {
+    // Stored before its body was checked: a section the layout does not name.
+    harness.addEntities([
+      {
+        id: "unreadable",
+        entityType: "faq",
+        content:
+          "---\nquestion: Unreadable?\nstatus: draft\nasked: 1\n---\n## Answer\n\nText.\n\n## Notes\n\nHand-written.\n",
+        metadata: faqMetadata({
+          question: "Unreadable?",
+          status: "draft",
+          asked: 1,
+        }),
+      },
+    ]);
+
+    const ids = (await source.list()).map((item) => item.id);
+
+    expect(ids).toContain("visitor-draft");
+    expect(ids).not.toContain("unreadable");
   });
 
   it("shows the answer and its alternatives", async () => {
@@ -160,9 +201,9 @@ describe("FAQ inbox", () => {
 
   it("acts only for the owner", async () => {
     const trusted: InboxActor = { permissionLevel: "trusted" };
-    expect(source.act("visitor-draft", "publish", trusted)).rejects.toThrow(
-      "admin",
-    );
+    await expect(
+      source.act("visitor-draft", "publish", trusted),
+    ).rejects.toThrow("admin");
     expect((await read("visitor-draft"))?.status).toBe("draft");
   });
 });

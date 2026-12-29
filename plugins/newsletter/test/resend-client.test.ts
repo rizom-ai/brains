@@ -275,8 +275,8 @@ describe("ResendNewsletterClient", () => {
       text: "Hello",
     });
 
-    expect(promise).rejects.toBeInstanceOf(ResendApiError);
-    expect(promise).rejects.toMatchObject({
+    await expect(promise).rejects.toBeInstanceOf(ResendApiError);
+    await expect(promise).rejects.toMatchObject({
       status: 422,
       code: "validation_error",
     });

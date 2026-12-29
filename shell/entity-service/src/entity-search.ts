@@ -1,39 +1,55 @@
 import type { EntitySearchDB } from "./db";
 import {
-  getVisibleContentVisibilities,
   type BaseEntity,
   type ContentVisibility,
   type SearchResult,
   type SearchOptions,
+  type SearchQueryVector,
+  type NearestEntity,
   type NearestToEntityRequest,
   type ProjectSemanticSpaceRequest,
   type SemanticSpaceProjection,
 } from "./types";
 import type { IEmbeddingService } from "./embedding-types";
-import { markdownBody } from "./frontmatter";
+import { markdownBody } from "@brains/utils/markdown-frontmatter";
 import type { EntitySerializer } from "./entity-serializer";
 import { type Logger } from "@brains/utils/logger";
 import { z } from "@brains/utils/zod";
 import { sql, and, asc, desc, inArray, type SQL } from "drizzle-orm";
 import { entities } from "./schema/entities";
+import type { SharingTarget } from "./entity-sharing";
+import { admitKept, keptTargetsSchema } from "./kept-targets";
+import { readerConditions, withheldFromPeerBrain } from "./reader-conditions";
+import type { FreezeRegistry } from "./entity-type-config";
+import { currentEntities, frozenColumn } from "./current-entities";
+import { noteEntryRead } from "./peer-content-reads";
 import { SemanticIndexingDisabledError } from "./errors";
-import { publishedAcrossTypesCondition } from "./published-condition";
+import {
+  publishedAcrossTypesCondition,
+  type PublishGate,
+} from "./published-condition";
 import {
   buildSemanticSpaceProjection,
   type SemanticEmbedding,
 } from "./semantic-space";
 
 /**
- * The one embedding call search makes: it embeds the prepared query.
+ * The one embedding call search makes, embedding the prepared query, and the
+ * identity that says whether a vector made elsewhere compares with the index.
  *
- * IEmbeddingService also generates in batches and reports its dimensions;
- * asking for all of it meant a test could not supply one function without
- * asserting it was the whole service.
+ * IEmbeddingService also embeds documents; asking for all of it meant a test
+ * could not supply one function without asserting it was the whole service.
  */
-export type QueryEmbedder = Pick<IEmbeddingService, "generateEmbedding">;
+export type QueryEmbedder = Pick<IEmbeddingService, "embedQuery" | "identity">;
 
 export const MAX_SEARCH_QUERY_CHARS = 12_000;
-const MAX_VECTOR_DISTANCE = 0.82;
+export const MAX_VECTOR_DISTANCE = 0.82;
+
+/**
+ * Results that rank equal list by id, then type, so an offset page never
+ * follows the order rows were written. Ranking itself is untouched.
+ */
+const EQUAL_RANK_ORDER: SQL[] = [asc(entities.id), asc(entities.entityType)];
 
 function prepareSearchQuery(
   query: string,
@@ -64,10 +80,15 @@ const searchOptionsSchema = z.object({
   excludeTypes: z.array(z.string()).optional().default([]),
   weight: z.record(z.string(), z.number()).optional(),
   visibilityScope: z.enum(["public", "shared", "restricted"]).optional(),
+  keptTargets: keptTargetsSchema.optional(),
   includeUngenerated: z.boolean().optional().default(false),
+  includeHistory: z.boolean().optional().default(false),
   publishedOnly: z.boolean().optional().default(false),
   minScore: z.number().min(0).optional(),
   signal: z.instanceof(AbortSignal).optional(),
+  // Checked against this brain's model where it is used, not here: an
+  // unsound vector is set aside and the query embedded, never refused.
+  vector: z.custom<SearchQueryVector>().optional(),
 });
 
 const entityMetadataSchema = z.preprocess(
@@ -82,6 +103,11 @@ const entityMetadataSchema = z.preprocess(
  * EntitySearch handles all search operations for entities
  * Extracted from EntityService for single responsibility
  */
+/** The text read from the files of these hits, by content hash; hits not found by a file's text are left out. */
+export type FileTextLookup = (
+  hits: ReadonlyArray<{ entityType: string; contentHash: string }>,
+) => Promise<Map<string, string>>;
+
 export class EntitySearch {
   private db: EntitySearchDB;
   private embeddingService: QueryEmbedder;
@@ -89,7 +115,19 @@ export class EntitySearch {
   private logger: Logger;
   private readonly embeddingsEnabled: boolean;
   /** Published statuses by entity type, for the types that declare them. */
-  private readonly publishGates: () => Record<string, string[]>;
+  private readonly publishGates: () => Record<string, PublishGate>;
+  /**
+   * The types this brain loads. Rows of any other type, left by a plugin the
+   * brain no longer runs, cannot be read back, so search never returns them.
+   */
+  private readonly registeredTypes: (() => readonly string[]) | undefined;
+  /**
+   * The text read from the files of the hits found by it, by content hash.
+   * Such a hit's content is its file's reference: its excerpt comes from
+   * the text instead.
+   */
+  private readonly fileTexts: FileTextLookup | undefined;
+  private readonly registry: FreezeRegistry | undefined;
 
   constructor(
     db: EntitySearchDB,
@@ -97,7 +135,10 @@ export class EntitySearch {
     serializer: EntitySerializer,
     logger: Logger,
     embeddingsEnabled = true,
-    publishGates: () => Record<string, string[]> = () => ({}),
+    publishGates: () => Record<string, PublishGate> = () => ({}),
+    registeredTypes?: () => readonly string[],
+    fileTexts?: FileTextLookup,
+    registry?: FreezeRegistry,
   ) {
     this.db = db;
     this.embeddingService = embeddingService;
@@ -105,6 +146,17 @@ export class EntitySearch {
     this.logger = logger.child("EntitySearch");
     this.embeddingsEnabled = embeddingsEnabled;
     this.publishGates = publishGates;
+    this.registeredTypes = registeredTypes;
+    this.fileTexts = fileTexts;
+    this.registry = registry;
+  }
+
+  /** The requested types, or every type, narrowed to those the brain loads. */
+  private searchableTypes(requested: string[]): string[] {
+    const registered = this.registeredTypes?.();
+    if (!registered) return requested;
+    const candidates = requested.length > 0 ? requested : registered;
+    return candidates.filter((type) => registered.includes(type));
   }
 
   /**
@@ -117,17 +169,22 @@ export class EntitySearch {
     const validatedOptions = searchOptionsSchema.parse(options ?? {});
     const {
       offset,
-      types,
+      types: requestedTypes,
       excludeTypes,
       weight,
       visibilityScope,
+      keptTargets,
       includeUngenerated,
+      includeHistory,
       publishedOnly,
       minScore,
       signal,
       limit,
+      vector: suppliedVector,
     } = validatedOptions;
     signal?.throwIfAborted();
+    const types = this.searchableTypes(requestedTypes);
+    if (this.registeredTypes && types.length === 0) return [];
 
     // Check if we have weights to apply
     const hasWeights = weight && Object.keys(weight).length > 0;
@@ -145,19 +202,24 @@ export class EntitySearch {
         excludeTypes,
         weight,
         visibilityScope,
+        keptTargets,
         includeUngenerated,
+        includeHistory,
         publishedOnly,
         minScore,
         signal,
       });
     }
 
-    // Generate embedding for the query
-    const vector = (
-      await (signal
-        ? this.embeddingService.generateEmbedding(preparedQuery, signal)
-        : this.embeddingService.generateEmbedding(preparedQuery))
-    ).embedding;
+    // A vector of this brain's own model is compared as it came; any other
+    // query is embedded here.
+    const vector =
+      this.comparableValues(suppliedVector) ??
+      (
+        await (signal
+          ? this.embeddingService.embedQuery(preparedQuery, signal)
+          : this.embeddingService.embedQuery(preparedQuery))
+      ).embedding;
     signal?.throwIfAborted();
 
     // Convert Float32Array to JSON array for SQL
@@ -191,16 +253,66 @@ export class EntitySearch {
       weightMultiplier,
       [
         ...typeConditions,
-        ...this.buildVisibilityConditions(visibilityScope),
+        ...readerConditions(
+          visibilityScope,
+          keptTargets,
+          types.length > 0 ? types : undefined,
+        ),
         ...this.buildGenerationStatusConditions(includeUngenerated),
-        ...this.buildPublishedConditions(publishedOnly),
+        ...(includeHistory ? [] : [currentEntities(this.registry)]),
+        ...this.buildPublishedConditions(publishedOnly, keptTargets),
       ],
       limit,
       offset,
       preparedQuery,
       minScore,
+      includeHistory,
       signal,
     );
+  }
+
+  /**
+   * The values of a vector made elsewhere, when they compare with this
+   * brain's index: the same model, size and prompt revision, and that many
+   * finite numbers. Nothing otherwise.
+   */
+  private comparableValues(
+    vector: SearchQueryVector | undefined,
+  ): number[] | undefined {
+    if (!vector) return undefined;
+    const { model, dimensions, promptRevision } =
+      this.embeddingService.identity;
+    const comparable =
+      vector.model === model &&
+      vector.dimensions === dimensions &&
+      vector.promptRevision === promptRevision &&
+      Array.isArray(vector.values) &&
+      vector.values.length === dimensions &&
+      vector.values.every((value) => Number.isFinite(value));
+    if (!comparable) {
+      this.logger.debug("Embedding a query whose vector does not compare", {
+        model: vector.model,
+        dimensions: vector.dimensions,
+      });
+    }
+    return comparable ? vector.values : undefined;
+  }
+
+  /**
+   * A query's vector exactly as this brain's search embeds it, with the
+   * model, size and prompt revision that made it; none when the brain
+   * indexes no meaning or the query is empty.
+   */
+  public async embedSearchQuery(
+    query: string,
+  ): Promise<SearchQueryVector | undefined> {
+    if (!this.embeddingsEnabled) return undefined;
+    const preparedQuery = prepareSearchQuery(query, this.logger);
+    if (!preparedQuery) return undefined;
+    const { embedding } = await this.embeddingService.embedQuery(preparedQuery);
+    const { model, dimensions, promptRevision } =
+      this.embeddingService.identity;
+    return { model, dimensions, promptRevision, values: Array.from(embedding) };
   }
 
   private async searchLexically(
@@ -212,7 +324,9 @@ export class EntitySearch {
       readonly excludeTypes: string[];
       readonly weight: Record<string, number> | undefined;
       readonly visibilityScope: ContentVisibility | undefined;
+      readonly keptTargets: readonly SharingTarget[] | undefined;
       readonly includeUngenerated: boolean;
+      readonly includeHistory: boolean;
       readonly publishedOnly: boolean;
       readonly minScore: number | undefined;
       readonly signal: AbortSignal | undefined;
@@ -233,9 +347,17 @@ export class EntitySearch {
       );
     }
     conditions.push(
-      ...this.buildVisibilityConditions(options.visibilityScope),
+      ...readerConditions(
+        options.visibilityScope,
+        options.keptTargets,
+        options.types.length > 0 ? options.types : undefined,
+      ),
       ...this.buildGenerationStatusConditions(options.includeUngenerated),
-      ...this.buildPublishedConditions(options.publishedOnly),
+      ...(options.includeHistory ? [] : [currentEntities(this.registry)]),
+      ...this.buildPublishedConditions(
+        options.publishedOnly,
+        options.keptTargets,
+      ),
     );
 
     // bm25() returns lower-is-better negative relevance. Map it to (0.5, 1)
@@ -253,9 +375,12 @@ export class EntitySearch {
         content: entities.content,
         contentHash: entities.contentHash,
         visibility: entities.visibility,
+        groups: entities.groups,
+        fromBrains: entities.fromBrains,
         created: entities.created,
         updated: entities.updated,
         metadata: entities.metadata,
+        ...(options.includeHistory && frozenColumn(this.registry)),
         weighted_score: weightedScore.as("weighted_score"),
       })
       .from(entities)
@@ -264,22 +389,11 @@ export class EntitySearch {
         sql`entity_fts.entity_id = ${entities.id} AND entity_fts.entity_type = ${entities.entityType}`,
       )
       .where(and(...conditions))
-      .orderBy(sql`weighted_score DESC`)
+      .orderBy(sql`weighted_score DESC`, ...EQUAL_RANK_ORDER)
       .limit(options.limit)
       .offset(options.offset);
     options.signal?.throwIfAborted();
     return this.mapSearchResults(results, query);
-  }
-
-  private buildVisibilityConditions(
-    visibilityScope?: ContentVisibility,
-  ): SQL[] {
-    // Fail closed: undefined scope filters to public-only.
-    const scope: ContentVisibility = visibilityScope ?? "public";
-    if (scope === "restricted") {
-      return [];
-    }
-    return [inArray(entities.visibility, getVisibleContentVisibilities(scope))];
   }
 
   private buildGenerationStatusConditions(includeUngenerated: boolean): SQL[] {
@@ -289,9 +403,18 @@ export class EntitySearch {
     ];
   }
 
-  private buildPublishedConditions(publishedOnly: boolean): SQL[] {
+  /** A kept record is admitted as a draft too: its group works on it. */
+  private buildPublishedConditions(
+    publishedOnly: boolean,
+    keptTargets: readonly SharingTarget[] | undefined,
+  ): SQL[] {
     return publishedOnly
-      ? [publishedAcrossTypesCondition(this.publishGates())]
+      ? [
+          admitKept(
+            publishedAcrossTypesCondition(this.publishGates()),
+            keptTargets,
+          ),
+        ]
       : [];
   }
 
@@ -334,6 +457,7 @@ export class EntitySearch {
     offset: number,
     query: string,
     minScore: number | undefined,
+    includeHistory: boolean,
     signal?: AbortSignal,
   ): Promise<SearchResult<BaseEntity>[]> {
     const alpha = EntitySearch.FTS_ALPHA;
@@ -342,13 +466,14 @@ export class EntitySearch {
     const vectorScore = sql<number>`(1.0 - vector_distance_cos(emb_e.embedding, vector32(${embeddingArray})) / 2.0) * (${weightMultiplier})`;
     const distanceExpr = sql<number>`vector_distance_cos(emb_e.embedding, vector32(${embeddingArray}))`;
 
-    // FTS5 keyword boost via subquery: 1.0 when matched, 0.0 when not.
+    // FTS5 keyword boost: 1.0 when matched, 0.0 when not. The matches are a
+    // list SQLite builds once per statement; a subquery correlated with the
+    // candidate reruns the match for every entity, seconds on a book corpus.
     // Wrap in double quotes for phrase matching — prevents special characters
     // (?, *, OR, AND, etc.) from being parsed as FTS5 operators.
     const ftsQuery = '"' + query.replace(/"/g, '""') + '"';
-    const ftsBoost = sql<number>`CASE WHEN EXISTS (
-      SELECT 1 FROM entity_fts WHERE entity_fts MATCH ${ftsQuery}
-        AND entity_id = ${entities.id} AND entity_type = ${entities.entityType}
+    const ftsBoost = sql<number>`CASE WHEN (${entities.entityType}, ${entities.id}) IN (
+      SELECT entity_type, entity_id FROM entity_fts WHERE entity_fts MATCH ${ftsQuery}
     ) THEN 1.0 ELSE 0.0 END`;
 
     // Combined score: (1-α)*vector + α*keyword_match
@@ -361,10 +486,13 @@ export class EntitySearch {
         content: entities.content,
         contentHash: entities.contentHash,
         visibility: entities.visibility,
+        groups: entities.groups,
+        fromBrains: entities.fromBrains,
         created: entities.created,
         updated: entities.updated,
         metadata: entities.metadata,
         distance: distanceExpr,
+        ...(includeHistory && frozenColumn(this.registry)),
         weighted_score: combinedScore,
       })
       .from(entities)
@@ -381,7 +509,7 @@ export class EntitySearch {
           ...typeConditions,
         ),
       )
-      .orderBy(desc(combinedScore))
+      .orderBy(desc(combinedScore), ...EQUAL_RANK_ORDER)
       .limit(limit)
       .offset(offset);
     signal?.throwIfAborted();
@@ -432,6 +560,8 @@ export class EntitySearch {
         pointTypes ? Array.from(pointTypes) : undefined,
         request.visibilityScope,
         request.entities?.map(({ entityId }) => entityId),
+        request.publishedOnly === true,
+        request.keptTargets,
       )
     ).filter((embedding) => !listed || listed.has(referenceKey(embedding)));
     const originReference = request.origin;
@@ -449,6 +579,8 @@ export class EntitySearch {
                 [originReference.entityType],
                 request.visibilityScope,
                 [originReference.entityId],
+                request.publishedOnly === true,
+                request.keptTargets,
               )
             )[0]
           : undefined))
@@ -469,15 +601,26 @@ export class EntitySearch {
     });
   }
 
-  /** Read and decode vectors from the attached embedding database. */
+  /**
+   * Read and decode vectors from the attached embedding database, of
+   * published entities only when asked.
+   */
   private async readEmbeddings(
     types?: string[],
     visibilityScope?: ContentVisibility,
     entityIds?: readonly string[],
+    publishedOnly = false,
+    keptTargets?: readonly SharingTarget[],
   ): Promise<SemanticEmbedding[]> {
-    const conditions = this.buildVisibilityConditions(visibilityScope);
-    if (types && types.length > 0) {
-      conditions.push(inArray(entities.entityType, types));
+    const conditions = [
+      ...readerConditions(visibilityScope, keptTargets, types),
+      ...this.buildPublishedConditions(publishedOnly, keptTargets),
+    ];
+    // Only the types the brain loads: a row of a type it no longer loads
+    // keeps its embedding, and no reader can parse it.
+    const loaded = this.searchableTypes(types ?? []);
+    if (loaded.length > 0 || this.registeredTypes) {
+      conditions.push(inArray(entities.entityType, loaded));
     }
     if (entityIds !== undefined) {
       conditions.push(inArray(entities.id, [...entityIds]));
@@ -530,9 +673,7 @@ export class EntitySearch {
    */
   public async nearestToEntity(
     request: NearestToEntityRequest,
-  ): Promise<
-    Array<{ entityId: string; entityType: string; distance: number }>
-  > {
+  ): Promise<NearestEntity[]> {
     if (!this.embeddingsEnabled) {
       throw new SemanticIndexingDisabledError();
     }
@@ -540,6 +681,8 @@ export class EntitySearch {
       [request.origin.entityType],
       request.visibilityScope,
       [request.origin.entityId],
+      false,
+      request.keptTargets,
     );
     if (!origin || request.types.length === 0) return [];
 
@@ -550,6 +693,7 @@ export class EntitySearch {
         entityId: entities.id,
         entityType: entities.entityType,
         distance: distanceExpr,
+        metadata: entities.metadata,
       })
       .from(entities)
       .innerJoin(
@@ -558,16 +702,30 @@ export class EntitySearch {
       )
       .where(
         and(
-          ...this.buildVisibilityConditions(request.visibilityScope),
+          ...readerConditions(
+            request.visibilityScope,
+            request.keptTargets,
+            request.types,
+          ),
           inArray(entities.entityType, request.types),
+          ...this.buildPublishedConditions(
+            request.publishedOnly === true,
+            request.keptTargets,
+          ),
           sql`NOT (${entities.id} = ${request.origin.entityId} AND ${entities.entityType} = ${request.origin.entityType})`,
           request.maxDistance !== undefined
             ? sql`${distanceExpr} <= ${request.maxDistance}`
             : undefined,
         ),
       )
-      .orderBy(sql`${distanceExpr} ASC`);
-    return request.limit !== undefined ? query.limit(request.limit) : query;
+      .orderBy(sql`${distanceExpr} ASC`, ...EQUAL_RANK_ORDER);
+    const rows =
+      request.limit !== undefined
+        ? await query.limit(request.limit)
+        : await query;
+    return rows.map(({ metadata, ...nearest }) =>
+      request.includeMetadata ? { ...nearest, metadata } : nearest,
+    );
   }
 
   /**
@@ -590,9 +748,10 @@ export class EntitySearch {
     }
     const preparedQuery = prepareSearchQuery(query, this.logger);
     const { embedding: queryEmbedding } =
-      await this.embeddingService.generateEmbedding(preparedQuery);
+      await this.embeddingService.embedQuery(preparedQuery);
     const embeddingArray = JSON.stringify(Array.from(queryEmbedding));
 
+    const loaded = this.searchableTypes(filters.types ?? []);
     const distanceExpr = sql<number>`vector_distance_cos(emb_e.embedding, vector32(${embeddingArray}))`;
 
     const results = await this.db
@@ -608,15 +767,18 @@ export class EntitySearch {
       )
       .where(
         and(
-          filters.types && filters.types.length > 0
-            ? inArray(entities.entityType, filters.types)
+          ...withheldFromPeerBrain(),
+          currentEntities(this.registry),
+          // Only the types the brain loads, as every embedding read.
+          loaded.length > 0 || this.registeredTypes
+            ? inArray(entities.entityType, loaded)
             : undefined,
           filters.maxDistance !== undefined
             ? sql`${distanceExpr} <= ${filters.maxDistance}`
             : undefined,
         ),
       )
-      .orderBy(sql`${distanceExpr} ASC`);
+      .orderBy(sql`${distanceExpr} ASC`, ...EQUAL_RANK_ORDER);
 
     return results;
   }
@@ -624,32 +786,41 @@ export class EntitySearch {
   /**
    * Transform raw query rows into SearchResult objects
    */
-  private mapSearchResults(
+  private async mapSearchResults(
     results: Array<{
       id: string;
       entityType: string;
       content: string;
       contentHash: string;
       visibility: ContentVisibility;
+      groups: string[] | null;
+      fromBrains: string[] | null;
       created: number;
       updated: number;
       metadata: unknown;
+      frozen?: boolean;
       weighted_score: number;
     }>,
     query: string,
-  ): SearchResult<BaseEntity>[] {
+  ): Promise<SearchResult<BaseEntity>[]> {
     const searchResults: SearchResult<BaseEntity>[] = [];
+    const texts =
+      (await this.fileTexts?.(results)) ?? new Map<string, string>();
 
     for (const row of results) {
+      noteEntryRead(row);
       try {
         const metadata = entityMetadataSchema.parse(row.metadata);
 
         const entity = this.serializer.reconstructEntity({
+          ...(row.frozen && { frozen: true }),
           id: row.id,
           entityType: row.entityType,
           content: row.content,
           contentHash: row.contentHash,
           visibility: row.visibility,
+          groups: row.groups,
+          fromBrains: row.fromBrains,
           created: row.created,
           updated: row.updated,
           metadata,
@@ -658,7 +829,10 @@ export class EntitySearch {
         searchResults.push({
           entity,
           score: row.weighted_score,
-          excerpt: this.createExcerpt(row.content, query),
+          excerpt: this.createExcerpt(
+            texts.get(row.contentHash) ?? row.content,
+            query,
+          ),
         });
       } catch (error) {
         this.logger.error(`Failed to parse entity during search: ${error}`);
@@ -679,7 +853,10 @@ export class EntitySearch {
    */
   private createExcerpt(markdown: string, query: string): string {
     // A reader of the result sees its text, not its frontmatter.
-    const content = markdownBody(markdown);
+    const content = markdownBody(markdown, {
+      trim: true,
+      keepEmptyBlock: true,
+    });
     const maxLength = 200;
     const queryLower = query.toLowerCase();
     const contentLower = content.toLowerCase();

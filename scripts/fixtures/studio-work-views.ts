@@ -1,28 +1,32 @@
-import { createMockShell } from "@brains/plugins/test";
+import { createMockShell, recordStudioWorkspaces } from "@brains/plugins/test";
 import {
   DECLARATIVE_DASHBOARD_WIDGET_RENDERER,
-  createServicePluginContext,
-  STUDIO_WORKSPACE_REGISTER_MESSAGE,
+  instantiatePluginPackageDefinition,
   type StudioWorkspaceActor,
-  type StudioWorkspaceRegistration,
 } from "@brains/plugins";
 import {
   StudioOverviewRegistry,
-  createStudioOverviewWorkspace,
+  createStudioHistoryWorkspace,
+  createStudioHomeWorkspace,
 } from "../../plugins/studio/src/overview-workspace";
-import {
-  InboxDataSource,
-  InboxOperatorService,
-  registerUnifiedInboxStudioWorkspace,
-} from "../../plugins/unified-inbox/src";
+import { composeStudioHome } from "../../plugins/studio/src/home";
+import type { StudioHome } from "../../plugins/studio/src/home-contract";
+import { studioContextOn } from "../../plugins/studio/test/studio-plugins";
+import unifiedInboxPackage from "../../plugins/unified-inbox/src";
 
 import type { StudioStudyState } from "./studio-study-state";
 
+const MINUTE = 60 * 1000;
+const HOUR = 60 * MINUTE;
+
 /** Seed source inputs; the production providers own all view composition. */
+/** Activity is recorded at fixed offsets from `now`, the harness clock. */
 export async function createWorkViewFixtures(
   state?: StudioStudyState,
+  now: number = Date.now(),
 ): Promise<{
-  overview: () => Promise<unknown>;
+  home: () => Promise<StudioHome>;
+  history: () => Promise<unknown>;
   overviewBadge: () => Promise<number>;
   inbox: (query: Record<string, string>) => Promise<unknown>;
 }> {
@@ -35,7 +39,8 @@ export async function createWorkViewFixtures(
     visibilityScope: "restricted",
     isAnchor: false,
   };
-  const registry = new StudioOverviewRegistry();
+  let clock = now;
+  const registry = new StudioOverviewRegistry({ now: (): number => clock });
   registry.register({
     id: "publishing",
     pluginId: "content-pipeline",
@@ -79,10 +84,29 @@ export async function createWorkViewFixtures(
     }),
   });
   if (state !== "empty" && state !== "restart") {
-    registry.recordEntity("updated", {
+    clock = now - 7 * HOUR;
+    await registry.recordEntity("created", {
+      entityType: "post",
+      entityId: "notes-on-stewardship",
+    });
+    clock = now - 5 * HOUR;
+    registry.recordJob({
+      id: "directory-sync",
+      type: "job",
+      status: "completed",
+      message: "Pulled 14 changes from git.",
+      jobDetails: { jobType: "directory-sync", priority: 0, retryCount: 0 },
+      metadata: {
+        rootJobId: "directory-sync",
+        operationType: "data_processing",
+      },
+    });
+    clock = now - 12 * MINUTE;
+    await registry.recordEntity("updated", {
       entityType: "note",
       entityId: "quiet-infrastructure",
     });
+    clock = now;
     registry.recordJob({
       id: "preview-build",
       type: "job",
@@ -90,12 +114,16 @@ export async function createWorkViewFixtures(
       message:
         "Preview render failed. Inspect the retained build diagnostics before retrying.",
       jobDetails: { jobType: "site-build", priority: 0, retryCount: 0 },
+      metadata: {
+        rootJobId: "preview-build",
+        operationType: "data_processing",
+      },
     });
   }
-  const overview = createStudioOverviewWorkspace({
-    context: createServicePluginContext(shell, "studio"),
-    registry,
-  });
+  const context = await studioContextOn(shell);
+  // Home reads what each workspace says needs the person, as Studio does.
+  const workspaces = shell.getStudioWorkspaceRegistry();
+  const history = createStudioHistoryWorkspace({ context, registry });
   const inboxSources = shell.getInboxRegistry();
   const closed = new Set<string>();
   inboxSources.registerSource("email", {
@@ -112,7 +140,7 @@ export async function createWorkViewFixtures(
           summary: "Grace Hopper asked to reuse your notes.",
           receivedAt: "2026-07-11T09:15:00.000Z",
           urgency: "high" as const,
-          actions: [{ id: "done", label: "Done" }],
+          actions: [{ id: "done", label: "Mark done" }],
         },
         {
           id: "next-gathering",
@@ -120,7 +148,7 @@ export async function createWorkViewFixtures(
           summary: "Alex Morgan asked about the September dates.",
           receivedAt: "2026-07-11T09:02:00.000Z",
           urgency: "normal" as const,
-          actions: [{ id: "done", label: "Done" }],
+          actions: [{ id: "done", label: "Mark done" }],
         },
         {
           id: "quiet-infrastructure",
@@ -128,7 +156,7 @@ export async function createWorkViewFixtures(
           summary: "Sam Rivera shared comments on the draft.",
           receivedAt: "2026-07-11T08:40:00.000Z",
           urgency: "normal" as const,
-          actions: [{ id: "done", label: "Done" }],
+          actions: [{ id: "done", label: "Mark done" }],
         },
       ].filter((item) => !closed.has(item.id));
     },
@@ -143,32 +171,93 @@ export async function createWorkViewFixtures(
   });
   inboxSources.finalize();
   shell.getInboxFollowUpRegistry().finalize();
-  let inbox: StudioWorkspaceRegistration | undefined;
-  shell
-    .getMessageBus()
-    .subscribe<StudioWorkspaceRegistration, { workspaceUrl: string }>(
-      STUDIO_WORKSPACE_REGISTER_MESSAGE,
-      async (message) => {
-        inbox = message.payload;
-        return {
-          success: true,
-          data: { workspaceUrl: "/studio/workspaces/unified-inbox%3Ainbox" },
-        };
-      },
-    );
-  await registerUnifiedInboxStudioWorkspace(
-    createServicePluginContext(shell, "unified-inbox"),
-    new InboxOperatorService(
-      inboxSources,
-      new InboxDataSource(inboxSources),
-      shell.getInboxFollowUpRegistry(),
-    ),
+  const { registered } = recordStudioWorkspaces(shell, {
+    host: () => "/studio/workspaces/unified-inbox%3Ainbox",
+  });
+  // The unified inbox as the canonical brain composes it.
+  const [unifiedInbox] = instantiatePluginPackageDefinition(
+    unifiedInboxPackage,
+    {},
+    { name: "@brains/unified-inbox", version: "0.0.0-visual" },
+    { pluginId: "unified-inbox" },
   );
-  const workspace = inbox;
+  if (!unifiedInbox) throw new Error("The unified inbox installs no plugin");
+  await unifiedInbox.register(shell);
+  await unifiedInbox.finalizeRegistration?.();
+  const workspace = registered.find(({ id }) => id === "unified-inbox:inbox");
   if (!workspace) throw new Error("Inbox fixture did not register");
+  const home = createStudioHomeWorkspace({ context, registry, workspaces });
+  const entries = state === "empty" ? [] : homeEntries(now);
   return {
-    overview: () => overview.dataProvider(actor, {}),
-    overviewBadge: async () => (await overview.badgeProvider?.(actor)) ?? 0,
+    home: async () =>
+      composeStudioHome({
+        now: new Date(now),
+        workspaceAttention: await workspaces.listAttention(actor),
+        pluginsWithAttention: workspaces.pluginsWithAttention(),
+        contributions: await registry.load(actor),
+        failedJobs: registry
+          .listActivity()
+          .filter((item) => item.tone === "error"),
+        drafts: entries.filter((entry) => "updated" in entry),
+        published: entries.filter((entry) => "publishedAt" in entry),
+        facts: {
+          runtime: "operational",
+          degraded: false,
+          activeJobs: 0,
+          failedJobs: 0,
+          version: "1.0.0",
+          interactions: 0,
+          channels: 0,
+          inboxSources: 1,
+          entityTypes: 4,
+        },
+        paths: {
+          workspace: (id, query) =>
+            `/studio/workspaces/${encodeURIComponent(id)}${query ? `?${new URLSearchParams(query)}` : ""}`,
+          pluginPage: (pluginId) =>
+            pluginId === "content-pipeline"
+              ? "/studio/workspaces/content-pipeline%3Apublishing"
+              : undefined,
+          history: "/studio/workspaces/studio%3Ahistory",
+        },
+      }),
+    history: () => history.dataProvider(actor, {}),
+    overviewBadge: async () => (await home.badgeProvider?.(actor)) ?? 0,
     inbox: (query) => workspace.dataProvider(actor, query),
   };
+}
+
+/** Drafts and published posts, dated from the harness clock. */
+function homeEntries(
+  now: number,
+): (StudioHome["drafts"][number] | StudioHome["published"][number])[] {
+  const at = (offset: number): string => new Date(now - offset).toISOString();
+  const post = (
+    id: string,
+    title: string,
+  ): Omit<StudioHome["drafts"][number], "updated"> => ({
+    id,
+    entityType: "posts",
+    typeLabel: "Field note",
+    title,
+    href: `/studio/entities/posts/${id}`,
+  });
+  return [
+    {
+      ...post("field-notes", "Notes from the rhizome"),
+      updated: at(2 * HOUR),
+    },
+    {
+      ...post("quiet-infrastructure", "Quiet infrastructure"),
+      updated: at(26 * HOUR),
+    },
+    {
+      ...post("responsive-console", "A console that travels well"),
+      publishedAt: at(6 * 24 * HOUR),
+    },
+    {
+      ...post("release-log", "Alpha release log"),
+      publishedAt: at(8 * 24 * HOUR),
+    },
+  ];
 }

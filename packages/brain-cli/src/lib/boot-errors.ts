@@ -1,9 +1,24 @@
-import { getErrorMessage } from "@brains/utils/error";
+import { join } from "node:path";
+import { getErrorMessage, InvalidSettingsError } from "@brains/utils/error";
+import { formatZodIssueLines } from "@brains/utils/zod-issues";
+import { z } from "@brains/utils/zod";
+import pkg from "../../package.json" with { type: "json" };
 
 /**
- * Classify boot errors into user-friendly messages.
+ * Classify the errors that end a boot of the brain in `cwd` into
+ * user-friendly messages.
  */
-export function formatBootError(error: unknown): string {
+export function formatBootError(error: unknown, cwd: string): string {
+  // Before the classes below, which look for words a setting may contain.
+  if (error instanceof InvalidSettingsError) {
+    return error.settings.some((setting) => setting.inBrainYaml)
+      ? `${error.message}\n\nFile: ${join(cwd, "brain.yaml")}`
+      : error.message;
+  }
+  if (error instanceof z.ZodError) {
+    return `Boot failed:\n${formatZodIssueLines(error)}`;
+  }
+
   const msg = getErrorMessage(error);
 
   // Database lock — another instance running
@@ -13,12 +28,19 @@ export function formatBootError(error: unknown): string {
 
   // Database errors
   if (msg.includes("SQLITE") || msg.includes("database")) {
-    return `Database error: ${msg}\n\nCheck that the data directory is writable and not corrupted.\nTry deleting ./data/ and restarting.`;
+    return [
+      `Database error: ${msg}`,
+      "",
+      "The data directory was left untouched.",
+      "- Check that it is writable and that its disk has free space.",
+      "- Make a copy of the data directory before trying anything else.",
+      `- If the error persists, report it at ${pkg.bugs}`,
+    ].join("\n");
   }
 
   // Missing API key (shouldn't reach here due to preflight, but just in case)
   if (msg.includes("API_KEY") || msg.includes("api key")) {
-    return `API key error: ${msg}\n\nSet AI_API_KEY in your .env file.`;
+    return `API key error: ${msg}\n\nSet the provider key it names in your .env file.`;
   }
 
   // Plugin config errors
@@ -37,7 +59,7 @@ export function formatBootError(error: unknown): string {
 
   // Git sync errors
   if (msg.includes("git") || msg.includes("GIT_SYNC_TOKEN")) {
-    return `Git sync error: ${msg}\n\nCheck GIT_SYNC_TOKEN in .env and the git repo URL in brain.yaml.`;
+    return `Git sync error: ${msg}\n\nCheck the repository URL in brain.yaml. For Git sync, set GIT_SYNC_TOKEN in .env to a token with read and write access to the content repository.`;
   }
 
   // Generic

@@ -1,4 +1,7 @@
-import type { EntityServiceClient } from "@brains/plugins";
+import type { SyncGuard } from "./sync-guard";
+import type { SyncConflicts } from "./sync-base";
+import type { ImportLimits } from "./directory-options";
+import type { ServiceEntityMirrorClient } from "@brains/sdk/internal/service-runtime";
 import type { Logger } from "@brains/utils/logger";
 import type { JobRequest } from "../types";
 import { DirectoryBatchQueue } from "./directory-batch-queue";
@@ -21,7 +24,7 @@ export interface DirectorySyncDependencies {
 
 export function createDirectorySyncDependencies(
   logger: Logger,
-  entityService: EntityServiceClient,
+  entityService: ServiceEntityMirrorClient,
   syncPath: string,
   deleteOnFileRemoval: boolean,
 ): DirectorySyncDependencies {
@@ -48,13 +51,15 @@ export function createDirectorySyncDependencies(
 
 export function createDirectoryOperationDeps(
   logger: Logger,
-  entityService: EntityServiceClient,
+  entityService: ServiceEntityMirrorClient,
   syncPath: string,
   dependencies: DirectorySyncDependencies,
-  maxImportFileBytes: number,
+  importLimits: ImportLimits,
   pendingDeletes: PendingDeleteRegistry,
   getJobQueueCallback: () =>
     ((job: JobRequest) => Promise<string | undefined>) | undefined,
+  conflicts?: SyncConflicts,
+  guard?: SyncGuard,
 ): DirectoryOperationDeps {
   return new DirectoryOperationDeps({
     entityService,
@@ -64,8 +69,10 @@ export function createDirectoryOperationDeps(
     quarantine: dependencies.quarantine,
     coverImageConverter: dependencies.coverImageConverter,
     inlineImageConverter: dependencies.inlineImageConverter,
-    maxImportFileBytes,
+    ...importLimits,
     pendingDeletes,
     getJobQueueCallback,
+    conflicts,
+    guard,
   });
 }

@@ -1,7 +1,13 @@
-import { siteMetadataSchema } from "@brains/site-composition";
+import {
+  languageTagSchema,
+  siteLayoutCopySchema,
+  siteMetadataSchema,
+  type RouteDefinition,
+} from "@brains/site-composition";
 import { type ProgressCallback } from "@brains/utils/progress";
 import { z } from "@brains/utils/zod";
 import type { LayoutComponent, LayoutSlots } from "@brains/site-engine";
+import type { Installable } from "../lib/installable-site";
 
 /**
  * Site builder options schema
@@ -19,6 +25,8 @@ export const SiteBuilderOptionsSchema: z.ZodObject<{
     z.ZodCustom<LayoutComponent, LayoutComponent>
   >;
   themeCSS: z.ZodOptional<z.ZodString>;
+  languages: z.ZodOptional<z.ZodArray<typeof languageTagSchema>>;
+  layoutCopy: z.ZodOptional<typeof siteLayoutCopySchema>;
 }> = z.object({
   environment: z.enum(["preview", "production"]),
   outputDir: z.string(),
@@ -29,6 +37,10 @@ export const SiteBuilderOptionsSchema: z.ZodObject<{
   siteConfig: siteMetadataSchema,
   layouts: z.record(z.string(), z.custom<LayoutComponent>()),
   themeCSS: z.string().optional(),
+  /** The site's languages, the first its default (see collectBuildRoutes). */
+  languages: z.array(languageTagSchema).min(1).optional(),
+  /** The layout's own words, read from the brain per language. */
+  layoutCopy: siteLayoutCopySchema.optional(),
 });
 
 export type SiteBuilderOptionsSchemaOutput = z.output<
@@ -43,6 +55,10 @@ export interface SiteBuilderOptions extends SiteBuilderOptionsSchemaInput {
   slots?: LayoutSlots | undefined;
   // Head scripts registered by other plugins (e.g., analytics beacon)
   headScripts?: string[] | undefined;
+  /** Pages of other brains' entries this brain links to, by address. */
+  entryLinks?: Record<string, string> | undefined;
+  /** Pages plugins add to this build, asked for when it runs. */
+  pages?: RouteDefinition[] | undefined;
   /**
    * Static assets to write into the output directory at build time.
    * Keys are output paths relative to outputDir (e.g. `/canvases/tree.js`),
@@ -50,10 +66,17 @@ export interface SiteBuilderOptions extends SiteBuilderOptionsSchemaInput {
    * text imports.
    */
   staticAssets?: Record<string, string> | undefined;
+  /** An installable site: its manifest's settings (see installable-site.ts). */
+  installable?: Installable | undefined;
   /** Environment-specific public URL used for staged SEO extension artifacts. */
   siteUrl: string | undefined;
   /** Optional caller cancellation combined with the builder-owned signal. */
   signal?: AbortSignal | undefined;
+  /**
+   * Publish even when the inputs match the published output. A build after a
+   * failed one renders in full rather than trusting that nothing changed.
+   */
+  publishUnchanged?: boolean | undefined;
 }
 
 /**

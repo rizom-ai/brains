@@ -41,7 +41,7 @@ Run `bun docs/studio-workspaces/preview.ts` from the repository root and open `h
 - Overview: signed-in access, with each contribution separately admitted.
 - Chat and Account: authenticated actor and host admission; no guest-chat controls are implied.
 - Inbox: host/provider admission, then each source/action's permission and capability checks.
-- Publishing and Site: Trusted or Admin. Site production build is Admin-only with confirmation.
+- Publishing and Site: Trusted or Admin. Site preview build is for whoever can open the preview: Admin while it requires login, Trusted when it is public. Site production build is Admin-only with confirmation.
 - Content sync and Administration: Admin-only.
 - Hidden or denied workspaces/actions must not be presented as available to a lower-permission actor. These pages deliberately show the Admin sample rather than pretending to exercise a real auth session.
 

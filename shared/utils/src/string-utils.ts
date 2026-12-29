@@ -2,6 +2,8 @@
  * String utility functions
  */
 
+import { envValueOf } from "./env-aliases";
+
 const ENV_VAR_PATTERN = /\$\{[^}]+\}/g;
 
 type Environment = Readonly<Record<string, string | undefined>>;
@@ -21,9 +23,10 @@ export function interpolateEnvVar(
   let result = value;
   for (const match of matches) {
     const varName = match.slice(2, -1); // strip ${ and }
-    const envValue = env[varName];
-    // An empty variable is how deploy tooling passes an unset secret.
-    if (envValue === undefined || envValue === "") return undefined;
+    // An empty variable is how deploy tooling passes an unset secret; a
+    // renamed variable is read under either of its names.
+    const envValue = envValueOf(env, varName);
+    if (envValue === undefined) return undefined;
     result = result.replace(match, envValue);
   }
   return result;
@@ -179,32 +182,89 @@ export function pluralize(word: string): string {
   return word + "s";
 }
 
+/** Upper-case the first character and keep the rest as written: "site build" → "Site build". */
+export function capitalize(value: string): string {
+  return `${value.slice(0, 1).toUpperCase()}${value.slice(1)}`;
+}
+
 /**
- * Convert a camelCase, snake_case, or kebab-case identifier to a
- * Title Case human-readable label. Collapses runs of whitespace.
- * Every word is title-cased (not just the first).
+ * Convert a camelCase, snake_case, or kebab-case identifier to a label in
+ * sentence case, as Studio's written labels are: "publishedAt" →
+ * "Published at". Acronyms and brand names keep their usual form ("OG
+ * image", "Social media LinkedIn"). Collapses runs of whitespace.
  */
 export function formatLabel(name: string): string {
   return name
     .replace(/[-_]/g, " ")
     .replace(/([A-Z])/g, " $1")
-    .replace(/\b\w/g, (c) => c.toUpperCase())
-    .replace(/\s+/g, " ")
-    .trim();
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((word, index) => {
+      const usual = LABEL_WORDS[word.toLowerCase()];
+      if (usual !== undefined) return usual;
+      const lower = word.toLowerCase();
+      return index === 0
+        ? lower.charAt(0).toUpperCase() + lower.slice(1)
+        : lower;
+    })
+    .join(" ");
+}
+
+/** Metadata keys that name an entry, in the order people expect to read them. */
+const TITLE_KEYS = ["title", "name", "question"] as const;
+
+/** The readable name in an entry's metadata, if it has one. */
+export function displayTitleFrom(
+  metadata: Record<string, unknown>,
+): string | undefined {
+  for (const key of TITLE_KEYS) {
+    const value = metadata[key];
+    if (typeof value === "string" && value.trim()) return value.trim();
+  }
+  return undefined;
+}
+
+/** Words whose usual written form is not plain title case. */
+const LABEL_WORDS: Record<string, string> = {
+  ai: "AI",
+  api: "API",
+  atproto: "AT Protocol",
+  css: "CSS",
+  cta: "CTA",
+  faq: "FAQ",
+  github: "GitHub",
+  html: "HTML",
+  id: "ID",
+  json: "JSON",
+  linkedin: "LinkedIn",
+  og: "OG",
+  pdf: "PDF",
+  rss: "RSS",
+  seo: "SEO",
+  ui: "UI",
+  uri: "URI",
+  url: "URL",
+};
+
+/** Words a label names as an amount, not as countable items. */
+const MASS_NOUNS = new Set(["content", "info", "information", "data", "media"]);
+
+/**
+ * Pluralize a display label for people, not for paths: a label already
+ * plural or ending in a mass noun ("Ask Content", "Site Info") stays as is.
+ */
+export function pluralizeLabel(label: string): string {
+  const last = label.split(" ").at(-1)?.toLowerCase() ?? "";
+  if (label.endsWith("s") || MASS_NOUNS.has(last)) return label;
+  return pluralize(label);
 }
 
 /**
- * Convert a kebab-case entity type to a human-friendly display name.
- * Splits on hyphens, title-cases each word, pluralizes the last word.
+ * Convert a kebab-case entity type to a human-friendly collection name:
+ * "social-post" → "Social posts", "faq" → "FAQs", "site-info" → "Site info".
  */
 export function toDisplayName(entityType: string): string {
-  const words = entityType.split("-");
-  const titleCased = words.map((w) => w.charAt(0).toUpperCase() + w.slice(1));
-  const lastWord = titleCased.pop();
-  if (lastWord) {
-    titleCased.push(pluralize(lastWord));
-  }
-  return titleCased.join(" ");
+  return pluralizeLabel(formatLabel(entityType));
 }
 
 const LINK_LABEL_CANONICAL: Record<string, string> = {
@@ -280,6 +340,13 @@ export function truncateText(text: string, maxLength: number): string {
 }
 
 /**
+ * Escape a string so it matches itself literally inside a `RegExp` source.
+ */
+export function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/**
  * Escape a string for safe interpolation into HTML text or
  * double/single-quoted attribute values.
  */
@@ -292,6 +359,19 @@ export function escapeHtml(value: string): string {
     .replaceAll("'", "&#39;");
 }
 
+/**
+ * Escape a string for safe interpolation into XML text or double/single-quoted
+ * attribute values, using XML's predefined entities.
+ */
+export function escapeXml(value: string): string {
+  return value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&apos;");
+}
+
 /** 32-bit FNV-1a of the text in base 36: short, stable, browser-safe. */
 function textHash(text: string): string {
   const hash = Array.from(text).reduce(
@@ -300,4 +380,78 @@ function textHash(text: string): string {
     0x811c9dc5,
   );
   return hash.toString(36);
+}
+
+/** A size as people read it: bytes, then decimal kilobytes and megabytes. */
+export function formatByteSize(bytes: number): string {
+  if (bytes < 1_000) return `${bytes} ${bytes === 1 ? "byte" : "bytes"}`;
+  const [size, unit] =
+    bytes < 1_000_000 ? [bytes / 1_000, "KB"] : [bytes / 1_000_000, "MB"];
+  return `${Number(size.toFixed(1))} ${unit}`;
+}
+
+/** Levenshtein distance: single-character inserts, deletes and swaps. */
+function editDistance(a: string, b: string): number {
+  const firstRow = Array.from({ length: b.length + 1 }, (_, j) => j);
+  const lastRow = [...a].reduce(
+    (previous, charA, i) =>
+      [...b].reduce<number[]>(
+        (row, charB, j) => [
+          ...row,
+          Math.min(
+            (previous[j + 1] ?? 0) + 1,
+            (row[j] ?? 0) + 1,
+            (previous[j] ?? 0) + (charA === charB ? 0 : 1),
+          ),
+        ],
+        [i + 1],
+      ),
+    firstRow,
+  );
+  return lastRow[b.length] ?? 0;
+}
+
+/**
+ * The candidate nearest to a mistyped name, within `maxDistance` edits; the
+ * earlier candidate on a tie. Undefined when none is that near.
+ */
+export function closestName(
+  name: string,
+  candidates: readonly string[],
+  maxDistance = 2,
+): string | undefined {
+  return candidates
+    .map((candidate) => ({
+      candidate,
+      distance: editDistance(name, candidate),
+    }))
+    .filter(({ distance }) => distance <= maxDistance)
+    .sort((a, b) => a.distance - b.distance)[0]?.candidate;
+}
+
+/**
+ * What to tell someone whose `name` is none of `known`: the near one it was
+ * probably meant to be, else every one there is.
+ */
+export function knownNameHint(name: string, known: readonly string[]): string {
+  const near = closestName(name, known);
+  return near
+    ? `Did you mean "${near}"?`
+    : `Known: ${[...new Set(known)].sort().join(", ")}`;
+}
+
+/**
+ * What people call an entry type: the label the brain's site gives it
+ * ("Field note" for posts), else its name in words. An action item is a "Task",
+ * as its page and its projects call it.
+ * Every surface that names a type, Library or Publishing, names it so.
+ */
+export function entityTypeLabel(
+  entityType: string,
+  display?: { label?: string | undefined },
+): string {
+  return (
+    display?.label ??
+    (entityType === "action-item" ? "Task" : formatLabel(entityType))
+  );
 }

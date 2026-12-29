@@ -16,7 +16,7 @@ const baseUser: ResolvedUser = {
   discordEnabled: false,
   dnsStatus: "unknown",
   domain: "rizom.ai",
-  effectiveAiApiKey: "AI_API_KEY",
+  effectiveOpenaiApiKey: "OPENAI_API_KEY",
   effectiveGitSyncToken: "GIT_SYNC_TOKEN",
   handle: "rizom-ai",
   mcpStatus: "unknown",
@@ -75,6 +75,41 @@ describe("createDefaultUserRunner", () => {
     expect(result.contentRepoFiles?.[0]?.content).not.toContain("kind:");
   });
 
+  it("gives a user without a content repo no Git remote and nothing to seed", async () => {
+    const { contentRepo: _repo, ...user } = baseUser;
+
+    const result = await createDefaultUserRunner("rizom-ai")(user);
+
+    expect(fromYaml(result.brainYaml ?? "")).not.toHaveProperty([
+      "plugins",
+      "directory-sync",
+    ]);
+    expect(result.brainYaml).not.toContain("GIT_SYNC_TOKEN");
+    expect(result.envFile).not.toContain("CONTENT_REPO");
+    expect(result.contentRepoFiles).toEqual([]);
+  });
+
+  it("renders the user's shared conversation spaces", async () => {
+    const runner = createDefaultUserRunner("rizom-team");
+
+    const result = await runner({
+      ...baseUser,
+      spaces: ["discord:1466324999475429386"],
+    });
+
+    expect(fromYaml(result.brainYaml ?? "")).toMatchObject({
+      spaces: ["discord:1466324999475429386"],
+    });
+  });
+
+  it("renders no spaces when the user names none", async () => {
+    const runner = createDefaultUserRunner("rizom-ai");
+
+    const result = await runner(baseUser);
+
+    expect(fromYaml(result.brainYaml ?? "")).not.toHaveProperty("spaces");
+  });
+
   it("renders the composition profile kind from the user override", async () => {
     const runner = createDefaultUserRunner("rizom-ai");
 
@@ -104,6 +139,24 @@ describe("createDefaultUserRunner", () => {
     const result = await runner({ ...baseUser, profileKind: "organization" });
 
     expect(fromYaml(result.brainYaml ?? "")).not.toHaveProperty("anchor");
+  });
+
+  it("renders the embedding model a user opts into", async () => {
+    const runner = createDefaultUserRunner("rizom-ai");
+
+    const local = await runner({
+      ...baseUser,
+      embeddingModel: "local:embeddinggemma-2:270m",
+    });
+    const standard = await runner(baseUser);
+
+    expect(fromYaml(local.brainYaml ?? "")).toHaveProperty(
+      "embeddingModel",
+      "local:embeddinggemma-2:270m",
+    );
+    expect(fromYaml(standard.brainYaml ?? "")).not.toHaveProperty(
+      "embeddingModel",
+    );
   });
 
   it("renders a hermetic directory-sync performance posture", async () => {

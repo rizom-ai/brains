@@ -53,7 +53,7 @@ bun install
 
 Requirements:
 
-- **Bun** `>= 1.4.0`
+- **Bun** `>= 1.5.0`
 - macOS or Linux, or Windows via WSL2
 
 ## Required checks
@@ -97,13 +97,13 @@ High-level structure:
 
 - `shell/` — runtime, orchestration, services, plugin framework
 - `shared/` — utilities, themes, UI components, test helpers
-- `entities/` — `EntityPlugin` packages
-- `plugins/` — `ServicePlugin` packages
-- `interfaces/` — `InterfacePlugin` packages
+- `entities/` — entity packages (`defineEntityPackage`)
+- `plugins/` — services (`defineServicePlugin`)
+- `interfaces/` — interfaces (`defineInterface`, `defineMessageInterface`)
 - `packages/brain-cli/src/model/` — canonical definition and bundle catalog
 - `sites/` — site composition packages
 - `packages/brain-cli/` — published `@rizom/brain` package
-- `apps/` — lightweight instance packages, not workspace members
+- `packages/brain-cli/test-apps/` — brain instances used for local runs and tests
 - `docs/` — architecture, roadmap, plans, and guides
 
 For the fuller package map, see [docs/architecture/package-structure.md](docs/architecture/package-structure.md).
@@ -141,8 +141,8 @@ Follow the existing project rules:
 Every commit must carry a `Signed-off-by:` line matching the commit author
 (`git commit -s` adds it). By signing off, you certify the
 [Developer Certificate of Origin v1.1](DCO) for your contribution, and you
-agree that your contribution is licensed to Rizom B.V. and its successors and
-assigns, for release under the repository's licenses: AGPL-3.0-only for the
+agree that your contribution is licensed to Stichting Rizom Foundation and its
+successors and assigns, for release under the repository's licenses: AGPL-3.0-only for the
 core, Apache-2.0 for the SDK and contract packages (see the License section
 of the [README](README.md)).
 
@@ -157,6 +157,8 @@ A good PR has:
 - tests for behavior changes
 - updated docs when public behavior changes
 - a changeset when users will notice the change
+
+Name the branch `work/<topic>`, with a short kebab-case topic (for example `work/per-provider-ai-keys`). The commit type goes in the commit and PR title, not the branch name.
 
 Use conventional commits when possible:
 

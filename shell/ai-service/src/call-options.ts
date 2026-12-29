@@ -8,25 +8,37 @@ import type { BrainCallOptions } from "./brain-agent";
  */
 export function buildBrainCallOptions(params: {
   hasAccessibleUploads: boolean;
+  userText?: string;
+  precedingMessage?: string | undefined;
   guestExecution?: ChatContext["guestExecution"];
   guestScreening?: ChatContext["guestScreening"];
   userPermissionLevel: NonNullable<ChatContext["userPermissionLevel"]>;
+  sharedPlace?: BrainCallOptions["sharedPlace"];
+  groupReads?: BrainCallOptions["groupReads"];
   isAnchor?: boolean;
   conversationId: string;
   channelId: string | undefined;
   channelName: string;
   interfaceType: string;
+  interfaceId?: string | undefined;
   actor?: ChatContext["actor"];
   agentContextInstructions?: string;
   hasPriorResponseCandidate?: boolean;
 }): BrainCallOptions {
   return {
     userPermissionLevel: params.userPermissionLevel,
+    ...(params.userText && { userText: params.userText }),
+    ...(params.precedingMessage && {
+      precedingMessage: params.precedingMessage,
+    }),
+    ...(params.sharedPlace ? { sharedPlace: params.sharedPlace } : {}),
+    ...(params.groupReads ? { groupReads: params.groupReads } : {}),
     ...(params.isAnchor !== undefined ? { isAnchor: params.isAnchor } : {}),
     conversationId: params.conversationId,
     ...(params.channelId ? { channelId: params.channelId } : {}),
     channelName: params.channelName,
     interfaceType: params.interfaceType,
+    ...(params.interfaceId ? { interfaceId: params.interfaceId } : {}),
     ...(params.guestExecution ? { guestExecution: params.guestExecution } : {}),
     ...(params.guestScreening ? { guestScreening: params.guestScreening } : {}),
     ...(params.actor

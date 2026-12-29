@@ -11,6 +11,9 @@ import { installDomGlobals, type RestoreGlobals } from "@brains/test-utils";
 import {
   Button,
   ConfirmDialog,
+  Dialog,
+  DialogContent,
+  DialogTitle,
   DisclosureSheet,
   Input,
   NativeSelect,
@@ -66,6 +69,27 @@ describe("app control vocabulary", () => {
     expect(html).not.toContain("@stylexjs");
   });
 
+  it("offers full-screen layout without losing dialog semantics or leaking the prop", async () => {
+    const render = async (fullScreen: boolean): Promise<string> => {
+      await act(async () =>
+        root.render(
+          <Dialog open>
+            <DialogContent fullScreen={fullScreen} aria-describedby={undefined}>
+              <DialogTitle>Find a page</DialogTitle>
+            </DialogContent>
+          </Dialog>,
+        ),
+      );
+      const content = document.querySelector('[role="dialog"]');
+      if (!content) throw new Error("Missing dialog");
+      expect(content.hasAttribute("fullscreen")).toBe(false);
+      expect(content.querySelector('[aria-label="Close"]')).not.toBeNull();
+      expect(content.textContent).toContain("Find a page");
+      return content.className;
+    };
+    expect(await render(true)).not.toBe(await render(false));
+  });
+
   it("retains the accent/on-accent paint pair on primary hover", () => {
     const source = readFileSync(
       new URL("../src/controls.tsx", import.meta.url),
@@ -82,6 +106,36 @@ describe("app control vocabulary", () => {
     );
     expect(primary).not.toMatch(/borderColor: "var\(--console-accent-dim\)"/);
     expect(primary).toContain('color: "var(--console-on-accent)"');
+  });
+
+  it("sets fields in the UI's type size, 16px only where touch browsers zoom", () => {
+    const source = readFileSync(
+      new URL("../src/controls.tsx", import.meta.url),
+      "utf8",
+    );
+    const control = source.slice(
+      source.indexOf("  control: {"),
+      source.indexOf("  select: {"),
+    );
+    const fontSize = control.slice(control.indexOf("fontSize: {"));
+    expect(fontSize).toContain('default: "13px"');
+    expect(fontSize).toContain('"@media (max-width: 640px)": "16px"');
+    expect(fontSize).toContain('"@media (pointer: coarse)": "16px"');
+  });
+
+  it("casts overlay shadows in the climate's ink, not a paper-light halo", () => {
+    const source = readFileSync(
+      new URL("../src/interactive.styles.ts", import.meta.url),
+      "utf8",
+    );
+    for (const surface of ["  dialog: {", "  popup: {"]) {
+      const block = source.slice(source.indexOf(surface));
+      const shadow = block.slice(
+        block.indexOf("boxShadow:"),
+        block.indexOf("color:"),
+      );
+      expect(shadow).toContain("var(--console-shadow-ink,");
+    }
   });
 
   it("keeps a hover cue when motion is reduced and the lift is disabled", () => {
@@ -181,6 +235,61 @@ describe("app control vocabulary", () => {
       ),
     );
     expect(document.querySelector('[role="dialog"]')).toBeNull();
+  });
+
+  it("shuts the page behind a confirmation out of the accessibility tree", async () => {
+    const page = document.body.firstElementChild;
+    await act(async () => {
+      root.render(
+        <ConfirmDialog
+          mark="!"
+          title="Confirm"
+          titleId="isolation-title"
+          cancelLabel="Keep"
+          confirmLabel="Apply"
+          onCancel={() => {}}
+          onConfirm={() => {}}
+        >
+          <p>Exact policy</p>
+        </ConfirmDialog>,
+      );
+    });
+    const dialog = document.querySelector('[role="alertdialog"]');
+    expect(
+      dialog?.getAttribute("aria-modal") === "true" ||
+        page?.getAttribute("aria-hidden") === "true",
+    ).toBe(true);
+  });
+
+  it("leaves only the return action when a confirmation is spent", async () => {
+    let returned = false;
+    await act(async () =>
+      root.render(
+        <ConfirmDialog
+          mark="!"
+          title="Review"
+          titleId="review"
+          cancelLabel="Return"
+          confirmLabel={null}
+          onCancel={() => {
+            returned = true;
+          }}
+          onConfirm={() => {
+            throw new Error("Already submitted");
+          }}
+        >
+          <p>Check the result.</p>
+        </ConfirmDialog>,
+      ),
+    );
+    const buttons = document.querySelectorAll<HTMLButtonElement>(
+      '[role="alertdialog"] button',
+    );
+    expect([...buttons].map((button) => button.textContent)).toEqual([
+      "Return",
+    ]);
+    await act(async () => buttons[0]?.click());
+    expect(returned).toBe(true);
   });
 
   it("keeps outside dismissal caller-owned and blocks it while pending", async () => {

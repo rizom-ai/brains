@@ -1,5 +1,462 @@
 # @rizom/site-rizom-ai
 
+## 0.2.0-alpha.344
+
+### Patch Changes
+
+- [#1997](https://github.com/rizom-ai/brains/pull/1997) [`11fc963`](https://github.com/rizom-ai/brains/commit/11fc96353b60baad22721fa74f4f55fd82ccfab2) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Distinguish review, sending and replies on the Ask map. Keep local evidence visible and highlight responding Brains only after they answer.
+
+## 0.2.0-alpha.343
+
+### Patch Changes
+
+- [#1982](https://github.com/rizom-ai/brains/pull/1982) [`d449229`](https://github.com/rizom-ai/brains/commit/d44922915f6fd935979de1084d472337866f52e1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The page after a newsletter sign-up no longer says you are on the list before you confirmed your address.
+
+## 0.2.0-alpha.342
+
+### Patch Changes
+
+- [#1942](https://github.com/rizom-ai/brains/pull/1942) [`c57e7d0`](https://github.com/rizom-ai/brains/commit/c57e7d047fda0ba924b0cba389a2073551b97c15) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The activities page lists the brain's public events from its calendar, upcoming above previous, with a link to subscribe to them. The hand-written list is gone; the brain needs the `calendar` add-on and its events as public `event` records.
+
+## 0.2.0-alpha.341
+
+### Patch Changes
+
+- [#1916](https://github.com/rizom-ai/brains/pull/1916) [`8778dfa`](https://github.com/rizom-ai/brains/commit/8778dfa3ba839467a823f823fe647b0a3a791829) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Use the Team memory check's full section title for Ask citations so visitors can request it by name.
+
+## 0.2.0-alpha.340
+
+### Patch Changes
+
+- Updated dependencies [[`ff707c6`](https://github.com/rizom-ai/brains/commit/ff707c6273d39ea61db41e119b9f15220446cbe5)]:
+  - @rizom/site@0.2.0-alpha.267
+
+## 0.2.0-alpha.339
+
+### Patch Changes
+
+- Updated dependencies [[`7a6653e`](https://github.com/rizom-ai/brains/commit/7a6653e1a401121be784d355f8705cbbd8c2df7c)]:
+  - @rizom/site@0.2.0-alpha.266
+
+## 0.2.0-alpha.338
+
+### Patch Changes
+
+- Updated dependencies [[`5297ef1`](https://github.com/rizom-ai/brains/commit/5297ef1e232e88c940cc038f94185c7dc0719ed5)]:
+  - @rizom/site@0.2.0-alpha.265
+
+## 0.2.0-alpha.337
+
+### Patch Changes
+
+- [#1839](https://github.com/rizom-ai/brains/pull/1839) [`4646e0d`](https://github.com/rizom-ai/brains/commit/4646e0d034feb054d1bb72472a33c5d6391599e8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Let sites specify exact HTTPS replacements for retired guest answer links. Point Rizom's audit, team and setup links at their published destinations and avoid repeated contributor names in saved answers.
+- Updated dependencies [[`4646e0d`](https://github.com/rizom-ai/brains/commit/4646e0d034feb054d1bb72472a33c5d6391599e8)]:
+  - @rizom/site@0.2.0-alpha.264
+
+## 0.2.0-alpha.336
+
+### Patch Changes
+
+- [#1837](https://github.com/rizom-ai/brains/pull/1837) [`328178b`](https://github.com/rizom-ai/brains/commit/328178b959446829c83900950882ecd5724b7f32) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The homepage explains what a Brain is, with one real question and answer, puts "Why a foundation" before the ask, and gives the first year's cost as the one figure.
+
+## 0.2.0-alpha.335
+
+### Patch Changes
+
+- [#1835](https://github.com/rizom-ai/brains/pull/1835) [`292de8b`](https://github.com/rizom-ai/brains/commit/292de8bb3b891858513e7297fabfd4ffb5d520ff) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Add an Activities page that lists labs, events and the newest writing, with what is planned above what has been. It takes Writing's place in the menu; the archive stays at `/writing`. The first lab, Digital Autonomy, gets a page of its own at `/labs/digital-autonomy` with the challenge form. `/events`, `/challenge` and `/foundation` now send visitors on to the pages that replaced them.
+
+## 0.2.0-alpha.334
+
+### Patch Changes
+
+- [#1825](https://github.com/rizom-ai/brains/pull/1825) [`baa9006`](https://github.com/rizom-ai/brains/commit/baa90060913e39ca0e3c22d5fd45ca5cf7ecc504) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Allow sites to map individual public records to named sections of a page. Rizom's Ask room can cite seven Foundation and Method sections at their actual anchors.
+- Updated dependencies [[`baa9006`](https://github.com/rizom-ai/brains/commit/baa90060913e39ca0e3c22d5fd45ca5cf7ecc504)]:
+  - @rizom/site@0.2.0-alpha.263
+
+## 0.2.0-alpha.333
+
+### Patch Changes
+
+- [#1819](https://github.com/rizom-ai/brains/pull/1819) [`dda9d39`](https://github.com/rizom-ai/brains/commit/dda9d398bf986fd84698f054d7fb2bb0ae3bc80c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The hubs page no longer names a location for the lab meetings, and the homepage and founding supporters page no longer mention ANBI status or tax deductions.
+
+## 0.2.0-alpha.332
+
+### Patch Changes
+
+- [#1805](https://github.com/rizom-ai/brains/pull/1805) [`7e9bc8a`](https://github.com/rizom-ai/brains/commit/7e9bc8a7352037ad228f293515d398d21d400a1c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The package declares `zod`, which its type declarations import. Before, a consumer's type checker found `zod` only because `@rizom/site` happened to install it.
+
+## 0.2.0-alpha.331
+
+### Patch Changes
+
+- [#1789](https://github.com/rizom-ai/brains/pull/1789) [`7f5eba9`](https://github.com/rizom-ai/brains/commit/7f5eba98fecd316cb4b78391bfb279f8d6c6d2e0) Thanks [@yeehaa123](https://github.com/yeehaa123)! - rizom.ai's homepage is now the Rizom Foundation's home. It opens with "Independent by nature. Connected by choice." in the mark's two brackets, beside the fourteen Brains standing apart; they join as the case begins. The product page and the `/foundation` address are gone, the bar leads with the Foundation and links the code on GitHub, and every page asks for founding support. The homepage closes with the newsletter as a section of its own. On a phone the drawing appears once the case is reached, and the menu is the icon alone.
+
+- [#1793](https://github.com/rizom-ai/brains/pull/1793) [`77681f6`](https://github.com/rizom-ai/brains/commit/77681f682a2537ae9194fbc7f058c4551d279475) Thanks [@yeehaa123](https://github.com/yeehaa123)! - rizom.ai has a page for hubs and networks at `/hubs`: how a hub remembers, drawn as members around a staff desk, with a two-minute hub memory check, a hub exercise to download, what a Knowledge Audit shows a hub and what a lab at a hub is. Its "Bring a challenge" button opens a form at `/challenge`, where an organization describes what it depends on. Both the audit request and the challenge arrive as contact requests in the Inbox; the challenge's message opens with the organization's name. A new site starts with Hubs in the bar after Foundation, "Hubs and networks" first in the footer's rizom.ai column and a door to the page on the homepage. A site that already saved its menu, footer or homepage words keeps them, so add the three links in Studio.
+
+- [#1794](https://github.com/rizom-ai/brains/pull/1794) [`b1ab761`](https://github.com/rizom-ai/brains/commit/b1ab761009f79f2a0fa124606aa9ce2ebc337d8c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The founding-supporters page (`/support`) is rebuilt around the ask: the €50,000 beside the opening, the four promises as a numbered row, each further part with its heading on the left, and a pledge form at the foot of the page in place of the email link. The form sends a contact request through the brain's `/contact`, with who the visitor writes for and their fund or organization as the first lines of the message, so a brain serving this site needs the `contact` plugin; without script the page links to `/contact` instead. The page's sections use new `support:*` templates: `opening`, `goals`, `gets`, `trust`, `ways` and `pledge` keep their ids with a new shape, `why` replaces `why-now`, and `head` is gone, so copy already kept in the brain under `site-content/support/` has to be rewritten to match.
+
+## 0.2.0-alpha.330
+
+### Patch Changes
+
+- [#1771](https://github.com/rizom-ai/brains/pull/1771) [`fc15364`](https://github.com/rizom-ai/brains/commit/fc15364400d7064c7dee6750833197b5d54dbfbe) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Show cited profiles separately from responding Brains in Ask, repair saved profile links, and keep crowded network labels and tap targets clear on small screens.
+
+## 0.2.0-alpha.329
+
+### Patch Changes
+
+- [#1764](https://github.com/rizom-ai/brains/pull/1764) [`f05da15`](https://github.com/rizom-ai/brains/commit/f05da15a33eced1736e7aa9e3e85c7e7a7192fb7) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Add the Rizom method at `/method` with an interactive research map, a browser-only team memory check, a downloadable worksheet and a separate opt-in request for a Knowledge Audit introduction.
+
+## 0.2.0-alpha.328
+
+### Patch Changes
+
+- [#1739](https://github.com/rizom-ai/brains/pull/1739) [`0fb3cc2`](https://github.com/rizom-ai/brains/commit/0fb3cc25697cd7c313e62d6c74b6d1f52e94a6e5) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Center the question in an animated network on rizom.ai/ask. The network moves beside the first answer, or folds into a compact header on phones. Readers can explore Brain profiles and trace listed sources back to contributing Brains with a pointer or keyboard. The animation can be paused and respects reduced motion.
+
+## 0.2.0-alpha.327
+
+### Patch Changes
+
+- [#1688](https://github.com/rizom-ai/brains/pull/1688) [`1d199f9`](https://github.com/rizom-ai/brains/commit/1d199f9a9c43fde18dba1d131c73028c4e59e9bf) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Sites and themes now declare `bun >=1.5.0` in `engines`, matching the Bun that Brains need.
+- Updated dependencies [[`1d199f9`](https://github.com/rizom-ai/brains/commit/1d199f9a9c43fde18dba1d131c73028c4e59e9bf)]:
+  - @rizom/site@0.2.0-alpha.262
+
+## 0.2.0-alpha.326
+
+### Patch Changes
+
+- [#1553](https://github.com/rizom-ai/brains/pull/1553) [`b103b32`](https://github.com/rizom-ai/brains/commit/b103b3258057e3268fba0579438e7d142a25b359) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Each of these packages from npm carries its license text in a `LICENSE` file: AGPL-3.0 for the site packages, Apache-2.0 for the themes. `@rizom/site-rizom-ai` is also a third of its former download size: it ships the built `dist` its exports resolve to, without the source map and without the `src` files that import packages npm does not have.
+
+## 0.2.0-alpha.325
+
+### Patch Changes
+
+- [#1434](https://github.com/rizom-ai/brains/pull/1434) [`e98aa6c`](https://github.com/rizom-ai/brains/commit/e98aa6c6724196355561fb802abb6d4419844c7a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Apply the open-joint identity and locally served type to Rizom, Work and the standalone docs site. Give the handover inline illustrations, editable Studio views, alternative replies and an inspectable Markdown worksheet. Keep the Foundation drawing through governance and connect the filterable Writing archive to its essays. Keep the handbook and guides on docs.rizom.ai. The new homepage text and images are separate Brain content.
+
+## 0.2.0-alpha.324
+
+### Patch Changes
+
+- Updated dependencies [[`0008a90`](https://github.com/rizom-ai/brains/commit/0008a902859c794a6803696b65cff2ddd72f3e7e)]:
+  - @rizom/site@0.2.0-alpha.261
+
+## 0.2.0-alpha.323
+
+### Patch Changes
+
+- Updated dependencies [[`ffd7c90`](https://github.com/rizom-ai/brains/commit/ffd7c90945c1ab9ed22b1d0f4149b3950746f517)]:
+  - @rizom/site@0.2.0-alpha.260
+
+## 0.2.0-alpha.322
+
+### Patch Changes
+
+- [#1423](https://github.com/rizom-ai/brains/pull/1423) [`9dbc3bf`](https://github.com/rizom-ai/brains/commit/9dbc3bf0833b7002e18c39beae986fb26187240a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The documentation moves to its own brain at docs.rizom.ai. rizom.ai's bar ("Docs") and footer ("Documentation") link there, also from rizom.work's footer, and rizom.ai builds no `/docs` page and no doc or guide pages. Deploy it once docs.rizom.ai serves the docs, and drop the `docs` and `guides` plugins from rizom.ai's brain with it.
+- Updated dependencies [[`d4323db`](https://github.com/rizom-ai/brains/commit/d4323db8c986e4cb71fa3842dd0401bf3aee9c6b)]:
+  - @rizom/site@0.2.0-alpha.259
+
+## 0.2.0-alpha.321
+
+### Patch Changes
+
+- [#1424](https://github.com/rizom-ai/brains/pull/1424) [`042f4db`](https://github.com/rizom-ai/brains/commit/042f4db6864da928b83e6937aca9390789d1edbe) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Make `languagePath`, `SOCIAL_LINK_PLATFORM_LABELS` and `SiteDefinitionOverrides` stable. Remove the experimental validators, `NavigationSlots` and `SiteContent*Definition` types from site authoring exports. Migrate site packages to `defineSite`, `defineSection` and `sectionGroup`; existing instance `src/site-content.ts` files continue to load.
+- Updated dependencies [[`042f4db`](https://github.com/rizom-ai/brains/commit/042f4db6864da928b83e6937aca9390789d1edbe)]:
+  - @rizom/site@0.2.0-alpha.258
+
+## 0.2.0-alpha.320
+
+### Patch Changes
+
+- Updated dependencies [[`89375d2`](https://github.com/rizom-ai/brains/commit/89375d258ea637a3fffea3a60672d6abc8823c2d)]:
+  - @rizom/site@0.2.0-alpha.257
+
+## 0.2.0-alpha.319
+
+### Patch Changes
+
+- [#1357](https://github.com/rizom-ai/brains/pull/1357) [`587524b`](https://github.com/rizom-ai/brains/commit/587524b56cc36aee55761fa5475227d5bbed4bc8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - paperstage.tech gets an Ask page at /ask, in the menu: the brain's Ask copy over the Ask box, questions to start from, and the published FAQs under "Asked before". rizom.ai's Ask room offers its questions the same way.
+- Updated dependencies [[`587524b`](https://github.com/rizom-ai/brains/commit/587524b56cc36aee55761fa5475227d5bbed4bc8)]:
+  - @rizom/site@0.2.0-alpha.256
+
+## 0.2.0-alpha.318
+
+### Patch Changes
+
+- Updated dependencies [[`191aeeb`](https://github.com/rizom-ai/brains/commit/191aeeb5a90fe3fefb57c74e91a206d639e6b278)]:
+  - @rizom/site@0.2.0-alpha.255
+
+## 0.2.0-alpha.317
+
+### Patch Changes
+
+- [#1302](https://github.com/rizom-ai/brains/pull/1302) [`454aee9`](https://github.com/rizom-ai/brains/commit/454aee97746485f80e31525f1f61c5bce1316be3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - On rizom.ai in light mode, small brass words (section labels, links, dates, guide and docs labels, agent names) are a deeper brass, so they are easy to read on the paper backgrounds. Brass buttons, borders, lines and large headings keep their brass. Dark mode looks the same, except that the header row of a table in the docs is now readable.
+
+## 0.2.0-alpha.316
+
+### Patch Changes
+
+- Updated dependencies [[`1afee20`](https://github.com/rizom-ai/brains/commit/1afee20a470570468962b7dc922215e0d53ee551)]:
+  - @rizom/site@0.2.0-alpha.254
+
+## 0.2.0-alpha.315
+
+### Patch Changes
+
+- [#1275](https://github.com/rizom-ai/brains/pull/1275) [`1fd0246`](https://github.com/rizom-ai/brains/commit/1fd0246b9ef7af2b5fbb6d27d693687c9fe807c1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Small colored text and the words on colored buttons are easier to read, in light and dark mode, and each theme keeps its colors:
+
+  - The default theme's amber is a shade deeper on paper, so tag labels and links in amber read clearly on every paper background.
+  - On rizom.ai in light mode, buttons on the plain brass (the public dashboard's Ask, Studio's buttons, forms) set their words in the dark night ink instead of pale ink, and a hovered button keeps its brass. Buttons in the Work and Foundation rooms and on the deep brass keep their pale words. The Foundation's moss is a shade deeper on paper, so moss labels read on every paper surface.
+  - The Fourth's site keeps its mint. In Studio and on the public dashboard in the light look, small mint labels use a deeper mint of the same hue that reads on white.
+
+## 0.2.0-alpha.314
+
+### Patch Changes
+
+- [#1238](https://github.com/rizom-ai/brains/pull/1238) [`295e382`](https://github.com/rizom-ai/brains/commit/295e382c05f216c28e6c25e9e60be2792169fa6d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A route no longer opts its words into the brain with `copy: "brain"`: every page's words live there by default, and the setting is deprecated and ignored. The Fourth's, rizom.ai's and rizom.work's pages drop it and need brain 0.2.0-alpha.875 or later.
+- Updated dependencies [[`295e382`](https://github.com/rizom-ai/brains/commit/295e382c05f216c28e6c25e9e60be2792169fa6d)]:
+  - @rizom/site@0.2.0-alpha.253
+
+## 0.2.0-alpha.313
+
+### Patch Changes
+
+- [#1236](https://github.com/rizom-ai/brains/pull/1236) [`089efc4`](https://github.com/rizom-ai/brains/commit/089efc4f198d4b29d391c7ce9ae28c7a9de25c66) Thanks [@yeehaa123](https://github.com/yeehaa123)! - rizom.ai's and rizom.work's bar, call to action, own footer columns, footer note and newsletter words live in each site's brain, edited in Studio under the chrome's section. The links between the two sites stay in the shared chrome. `createSiteLayout` takes a site's starting words (`words`) and its structure; `rizomFooter` becomes `ownColumns` and `otherSiteColumns`. Needs brain 0.2.0-alpha.865 or later.
+
+## 0.2.0-alpha.312
+
+### Patch Changes
+
+- [#1230](https://github.com/rizom-ai/brains/pull/1230) [`6f1ec04`](https://github.com/rizom-ai/brains/commit/6f1ec042fe6f89cd931dba149572514e1de01d51) Thanks [@yeehaa123](https://github.com/yeehaa123)! - rizom.ai keeps its words in the brain: every page with hand-written sections (the home, the Foundation, Common Sense, Support, Events and the newsletter signup's two landing pages) has each section's copy written there once from the site's starting copy, and from then on the brain's text is the only one shown, edited in Studio. Needs brain 0.2.0-alpha.859 or later.
+
+## 0.2.0-alpha.311
+
+### Patch Changes
+
+- Updated dependencies [[`e26df4d`](https://github.com/rizom-ai/brains/commit/e26df4db77dbcbe3e1e35f2a7cf70f770da45897)]:
+  - @rizom/site@0.2.0-alpha.252
+
+## 0.2.0-alpha.310
+
+### Patch Changes
+
+- [#1208](https://github.com/rizom-ai/brains/pull/1208) [`c2e1fc8`](https://github.com/rizom-ai/brains/commit/c2e1fc8cb3b90f51ce5950b915574bf23a550f55) Thanks [@yeehaa123](https://github.com/yeehaa123)! - rizom.ai offers its own monthly newsletter, not essays by email. The footer's signup reads "Newsletter" and "The Rizom newsletter, once a month." The band at the end of an essay is gone, along with the layout's option that placed it, and the thanks and error pages speak of the monthly newsletter.
+
+## 0.2.0-alpha.309
+
+### Patch Changes
+
+- Updated dependencies [[`a7b9bcb`](https://github.com/rizom-ai/brains/commit/a7b9bcbf3b33566fbbe98aa12ba1afb5681f079a)]:
+  - @rizom/site@0.2.0-alpha.251
+
+## 0.2.0-alpha.308
+
+### Patch Changes
+
+- [`63d6072`](https://github.com/rizom-ai/brains/commit/63d6072fe92e2e284d00aa807ddf77f05ecc287e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - In light mode, the text buttons on the Rizom sites keep their words readable. On brass pages the bar's call to action, the newsletter's Subscribe and the story pages' links wear the theme's deep brass, at 4.5:1 or better. Hovering the call to action or Subscribe only lifts it, where it used to lighten it below that. Dark mode is unchanged.
+
+## 0.2.0-alpha.307
+
+### Patch Changes
+
+- [#1199](https://github.com/rizom-ai/brains/pull/1199) [`0e3ca33`](https://github.com/rizom-ai/brains/commit/0e3ca3392f28d481fc0c5e312ed558499885171b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The homepage's quick start takes one or two ways to start instead of exactly two, so rizom.ai can leave out the hosted Brain, which is the company's service, and keep running it yourself.
+
+## 0.2.0-alpha.306
+
+### Patch Changes
+
+- [#1198](https://github.com/rizom-ai/brains/pull/1198) [`b8ef410`](https://github.com/rizom-ai/brains/commit/b8ef4105a518ac10e1d92fbf825343ed8ac32cd9) Thanks [@yeehaa123](https://github.com/yeehaa123)! - rizom.ai is the Rizom Foundation's own site, the platform it holds among its pages, and its chrome says so. Every page carries the same bar: Docs, Ask, Writing, Events and Foundation. GitHub moves to the footer, beside the docs that already link the code. rizom.ai has no strip naming rizom.work above its bar, and its footer leaves out rizom.work's column, so the Foundation's site sends no one to the company. rizom.work keeps its strip and all three footer columns. `createSiteLayout` takes `strip: false` to leave the strip out, and the footer grid fits two columns as well as three.
+
+## 0.2.0-alpha.305
+
+### Patch Changes
+
+- [#1196](https://github.com/rizom-ai/brains/pull/1196) [`5f3d452`](https://github.com/rizom-ai/brains/commit/5f3d452987b936c5e76158666f4a834291db75bc) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The Rizom Foundation's writing and events get pages of their own on rizom.ai. `/writing` puts the Foundation's own essays and presentations and its members' writing on one thread, newest first: a member's piece comes from the brain's references, marked with its author and series, and leads to the piece on its author's own site; the filter gains "Members' writing". `/events` holds the one calendar.
+
+  On the Foundation's home, the writing chapter shows the three newest pieces from `/writing` and the events chapter leads to `/events`. The Foundation's pages, `/writing` and `/events` among them, carry its own links in the bar: the Foundation, Common Sense, Writing and Events. The shared footer's Foundation column links Writing and Events, on rizom.ai and on rizom.work.
+
+## 0.2.0-alpha.304
+
+### Patch Changes
+
+- [#1185](https://github.com/rizom-ai/brains/pull/1185) [`7bf513f`](https://github.com/rizom-ai/brains/commit/7bf513f877b031fa3a685ae501393fa8b294aec5) Thanks [@yeehaa123](https://github.com/yeehaa123)! - rizom.ai offers its newsletter where readers are: each essay ends with "The next essay, by email" and the signup, and every other page carries it in the footer under the site's description. It appears only when the brain has a newsletter configured, in the site's own type and the room's accent, and a signup without the form's script lands on `/subscribe/thanks` or `/subscribe/error`. Site layouts now receive the brain's `slots` in their props, so a layout can place what plugins offer.
+- Updated dependencies [[`7bf513f`](https://github.com/rizom-ai/brains/commit/7bf513f877b031fa3a685ae501393fa8b294aec5)]:
+  - @rizom/site@0.2.0-alpha.250
+
+## 0.2.0-alpha.303
+
+### Patch Changes
+
+- [#1173](https://github.com/rizom-ai/brains/pull/1173) [`45147c9`](https://github.com/rizom-ai/brains/commit/45147c9d712b146d49b9b5b93e4c528ec766c92e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The Rizom Foundation's pages move to rizom.ai: its home at `/foundation`, told beside its drawing, with Common Sense at `/common-sense` and the founding-supporters page at `/support`. They wear the Foundation's moss and ask for founding support in the bar.
+
+  The shared chrome now names two sites, rizom.ai and rizom.work. Its footer has three columns: rizom.ai's platform, the Rizom Foundation's pages on rizom.ai, and rizom.work. rizom.ai's footer names the Foundation as publisher, and its bar links the Foundation.
+
+  rizom.work and the hub link the Foundation on rizom.ai. `@rizom/site-rizom-foundation` is no longer built; its pages, drawing and reading layout are part of `@rizom/site-rizom-ai`.
+
+## 0.2.0-alpha.302
+
+### Patch Changes
+
+- [#1165](https://github.com/rizom-ai/brains/pull/1165) [`b5f7b9a`](https://github.com/rizom-ai/brains/commit/b5f7b9a597b8827ee87a7afbc7de9543517aac57) Thanks [@yeehaa123](https://github.com/yeehaa123)! - rizom.ai's homepage tells why before what: after the opening comes "Why a Brain", a chapter at `#why` whose copy lives at `brain:why` in the content repository. Beside it the drawing has a stage of its own, the files drawn as a home with your lantern lit inside, before they gather into your brain at Answers; the drawing now has eight stages.
+
+## 0.2.0-alpha.301
+
+### Patch Changes
+
+- Updated dependencies [[`20470e1`](https://github.com/rizom-ai/brains/commit/20470e18a37d7fc60d82f184b414f2bd8f373a27)]:
+  - @rizom/site@0.2.0-alpha.249
+
+## 0.2.0-alpha.300
+
+### Patch Changes
+
+- [#1151](https://github.com/rizom-ai/brains/pull/1151) [`ddff8c1`](https://github.com/rizom-ai/brains/commit/ddff8c1571f1c455d70b1c5ea4e4d641cbfa9cd7) Thanks [@yeehaa123](https://github.com/yeehaa123)! - rizom.ai's footer says the code is open source, held by the Rizom Foundation: runtime AGPL-3.0, SDK and contracts Apache-2.0.
+
+## 0.2.0-alpha.299
+
+### Patch Changes
+
+- [#1146](https://github.com/rizom-ai/brains/pull/1146) [`a9a595e`](https://github.com/rizom-ai/brains/commit/a9a595e64a11e1b3c75b0c5026af586b27d4245b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - rizom.ai's homepage tells the Brain story: answers, capabilities, you, team and network, the collective, where this goes, ownership and the quick start, beside a drawing that opens on the network at rest and passes through one brain among many. `/brain` is no longer a page of its own. rizom.ai becomes one of the three sites, with the strip above its bar and the three-column footer. Its bar links the docs, the Ask room and GitHub, and "Get started" goes to the quick start on the homepage. On all three sites, the footer's rizom.ai column links the homepage and `rizom.ai/docs` instead of `docs.rizom.ai`, and "where this goes" points to rizom.foundation for the research behind it.
+
+## 0.2.0-alpha.298
+
+### Patch Changes
+
+- [#1103](https://github.com/rizom-ai/brains/pull/1103) [`0d8278c`](https://github.com/rizom-ai/brains/commit/0d8278cdf14e8f5c05cf02d3dc4cd226b5130c29) Thanks [@yeehaa123](https://github.com/yeehaa123)! - rizom.ai sends its readers to rizom.work: the bar's Work link and the footer's practice column (For hubs, For teams, Talk to us) point there, and rizom.ai no longer has a /work page or its drawing. The bar's call to action is "Get started", to the quick start, instead of "Book an audit". The room's section templates stay registered while its copy is still in the content repo.
+- Updated dependencies [[`127222c`](https://github.com/rizom-ai/brains/commit/127222c3e8256a3e650355284a87cfe7b7673bc4)]:
+  - @rizom/site@0.2.0-alpha.248
+
+## 0.2.0-alpha.297
+
+### Patch Changes
+
+- [#1095](https://github.com/rizom-ai/brains/pull/1095) [`79aa6ec`](https://github.com/rizom-ai/brains/commit/79aa6ec953442f375ac390cac2f5f93cb282d5b4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - rizom.ai sends its readers to rizom.foundation: the bar's Foundation link and the footer's Foundation column (Common Sense, Events, Support) point there, and rizom.ai no longer has a /foundation page or its drawing. The room's section templates stay registered while its copy is still in the content repo.
+
+## 0.2.0-alpha.296
+
+### Patch Changes
+
+- [#1041](https://github.com/rizom-ai/brains/pull/1041) [`9b70264`](https://github.com/rizom-ai/brains/commit/9b7026465521694d1d69a334aed9cd20a271a07f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `@rizom/site-rizom-work` returns as rizom.work's own site, built on `@rizom/site-rizom-ai`. Its home is told in eight chapters beside Rizom Work's drawing: heroics, the science of a team's memory, why now, the offer to hubs and to teams in steps, public bodies, partners and the way in. Both offers end on the contact form with their topic set. Every chapter starts from copy of its own. The three-site footer's work column lists the offer (for hubs, for teams, partners, talk to us), and the Foundation's headings use the shared highlight helper.
+
+## 0.2.0-alpha.295
+
+### Patch Changes
+
+- [#1042](https://github.com/rizom-ai/brains/pull/1042) [`0d7e6c0`](https://github.com/rizom-ai/brains/commit/0d7e6c0f530fed8faf65951156eb89198cb1fa51) Thanks [@yeehaa123](https://github.com/yeehaa123)! - rizom.ai can carry the documentation that lives on docs.rizom.ai. With the docs and guides plugins on the brain, `/docs` is the docs index (its opening, the guides, then every section's docs) and each doc and guide has its own page at `/docs/<slug>` and `/guides/<slug>`, inside rizom.ai's chrome; a visitor's answer may cite them. The docs' own footer, which carries docs.rizom.ai's theme toggle, stays hidden under rizom.ai's. Without the plugins nothing changes.
+
+## 0.2.0-alpha.294
+
+### Patch Changes
+
+- [#1040](https://github.com/rizom-ai/brains/pull/1040) [`ee3e97f`](https://github.com/rizom-ai/brains/commit/ee3e97f6290f7c1cfc1955a7c640257a2b85472c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The Foundation's column in the three-site footer links "The board"; it named an ANBI page that does not exist yet.
+
+## 0.2.0-alpha.293
+
+### Patch Changes
+
+- [#1039](https://github.com/rizom-ai/brains/pull/1039) [`bc355b4`](https://github.com/rizom-ai/brains/commit/bc355b43c9192c5a6840d1ac5566795d34b557d8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Another Rizom site can now be built on this package. It exports the story page and reading thread (`StoryPage`, `ReadingThread`), the drawing builder (`organism`, `placed`, `gathered`, `ring`, `scatter`), `emphasize`, and `createSiteLayout`, which makes a site's chrome from its bar links, call to action, footer columns and drawings. One of the three sites (`site: "ai" | "work" | "foundation"`) gets the strip naming the three above its bar, its domain in the wordmark, and `threeSiteFooter` gives it a column per site. `createRizomSite` takes a site's `organisms`, whose styles join the story stylesheet, and its own `staticAssets`. A site built on the base no longer serves rizom.ai's drawings or the ATProto lexicons; rizom.ai serves both as before and its pages are unchanged.
+
+## 0.2.0-alpha.292
+
+### Patch Changes
+
+- [#1038](https://github.com/rizom-ai/brains/pull/1038) [`997251c`](https://github.com/rizom-ai/brains/commit/997251cec2d440a30e404da954512dff06083b54) Thanks [@yeehaa123](https://github.com/yeehaa123)! - On a phone the story pages' text no longer runs off the screen: the quick start's code block widened the chapters column past the screen, and the column may now shrink while the block scrolls inside itself. The reading thread no longer crosses the footer's wordmark and text: the footer lies over it and carries the page's texture.
+
+## 0.2.0-alpha.291
+
+### Patch Changes
+
+- [#1037](https://github.com/rizom-ai/brains/pull/1037) [`8f301c0`](https://github.com/rizom-ai/brains/commit/8f301c03350a716f012169c8eef64e2e08841750) Thanks [@yeehaa123](https://github.com/yeehaa123)! - On screens wider than rizom.ai's page frame the sides no longer read lighter than the middle. The page's background carries a fine texture, and the story pages' chapters column and the bar painted plain background colour over it, so they showed as flat bands with an edge against the textured sides. On the full grid the chapters column now paints nothing and the drawing's wash fades out toward the words instead; below it, where the drawing runs under the words, the backing stays. The theme's fade behind the bar keeps the texture.
+
+## 0.2.0-alpha.290
+
+### Patch Changes
+
+- [#1030](https://github.com/rizom-ai/brains/pull/1030) [`e8df84c`](https://github.com/rizom-ai/brains/commit/e8df84c44976e84c1c81c7da40d68a01e77e9a07) Thanks [@yeehaa123](https://github.com/yeehaa123)! - rizom.ai's section templates write the compact layout, and at start the brain brings each section's saved copy to it, quietly and in one export. Copy with a heading its section no longer names is left as written, still read as before, and reported for its author to settle.
+
+## 0.2.0-alpha.289
+
+### Patch Changes
+
+- [#1018](https://github.com/rizom-ai/brains/pull/1018) [`51aca2f`](https://github.com/rizom-ai/brains/commit/51aca2fa07b0ad49521e7399940ef2a8ab2ea600) Thanks [@yeehaa123](https://github.com/yeehaa123)! - rizom.ai's site reads its section copy in either stored layout, the sectioned one and the compact one with titled items, so its content moves to the next stored form without a change to the site.
+
+## 0.2.0-alpha.288
+
+### Patch Changes
+
+- Updated dependencies [[`d3c1582`](https://github.com/rizom-ai/brains/commit/d3c158253cce4346b1bb95e17083d2a47e30e725)]:
+  - @rizom/site@0.2.0-alpha.247
+
+## 0.2.0-alpha.287
+
+### Patch Changes
+
+- [#1001](https://github.com/rizom-ai/brains/pull/1001) [`3ef8609`](https://github.com/rizom-ai/brains/commit/3ef86095ddf65f1bd00eed786c64d10342af23f0) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain's mark in the Ask room's network drawing opens its agent page again; it linked to `/agents/<domain>`, which answered 404. The marks also leave the tab order: the drawing is hidden from assistive technology, so keyboard users reached links that screen readers were told do not exist. `/agents` lists the same brains.
+
+## 0.2.0-alpha.286
+
+### Patch Changes
+
+- [#943](https://github.com/rizom-ai/brains/pull/943) [`e03139d`](https://github.com/rizom-ai/brains/commit/e03139d9cd539ff13a6800680b7a3208aa49ca43) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The site builds its templates with `createTemplate` from the SDK's runtime-free site entry rather than the templates package directly; what it renders is unchanged.
+
+- [#943](https://github.com/rizom-ai/brains/pull/943) [`5e76027`](https://github.com/rizom-ai/brains/commit/5e76027684223b0d29aa9e704a5d164b17d20149) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The rizom.ai site carries its templates and data sources beside its structural definition instead of an embedded runtime plugin. Its opening, writing and asked sources read agent-discovery's map, the blog's, decks' and FAQ lists by `<package name>:<local id>` and the Ask box's availability from the record Web Chat shares, through the public data source context.
+- Updated dependencies [[`a6da1fa`](https://github.com/rizom-ai/brains/commit/a6da1fa75278644cf8217d8ddceedcddb5154003)]:
+  - @rizom/site@0.2.0-alpha.246
+
+## 0.2.0-alpha.285
+
+### Patch Changes
+
+- Updated dependencies [[`b48235b`](https://github.com/rizom-ai/brains/commit/b48235b1589bfcfe46398086b35a678ae0ac7863)]:
+  - @rizom/site@0.2.0-alpha.245
+
+## 0.2.0-alpha.284
+
+### Patch Changes
+
+- [#851](https://github.com/rizom-ai/brains/pull/851) [`a42bab8`](https://github.com/rizom-ai/brains/commit/a42bab8d76fb7dad5821d9fb7b3fff2199bfb24a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The site bundles its components from `@rizom/brain-ui`, the published name of the component library that was `@brains/ui-library`. Its pages render the same.
+
+- [#851](https://github.com/rizom-ai/brains/pull/851) [`3737da6`](https://github.com/rizom-ai/brains/commit/3737da657d6bb6599f543347b45aa238f017a73a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Answers in the "Asked before" chapter render the images they reference through the brain's image pipeline, as the brain's own pages do, on a brain at this release or later.
+- Updated dependencies [[`60bd903`](https://github.com/rizom-ai/brains/commit/60bd90309108aaa24bf8597d8245260dbc479e39)]:
+  - @rizom/site@0.2.0-alpha.244
+
+## 0.2.0-alpha.283
+
+### Patch Changes
+
+- Updated dependencies [[`804a82c`](https://github.com/rizom-ai/brains/commit/804a82c4759f9301bf3fc38948d4529b7c877251)]:
+  - @rizom/site@0.2.0-alpha.243
+
+## 0.2.0-alpha.282
+
+### Patch Changes
+
+- [#832](https://github.com/rizom-ai/brains/pull/832) [`e760242`](https://github.com/rizom-ai/brains/commit/e76024214dbe73dda4eb588cfb487fee6ab190c4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `@rizom/site` exports `SocialLinkPlatform` and `SOCIAL_LINK_PLATFORM_LABELS`, and a layout's social links can name a podcast. The docs and Rizom sites name their links from that one list.
+
+  The Fourth's homepage follows Sam's one-page design. Act I has one way on, "How it works", and no thread on the key's tag. Act III names each program in bold. Act IV pins the clients' words on paper beside the stories, Rizom's on the right and TWTN's on the left, with no links on the cards. The epilogue introduces the team: each guide's portrait, name, bio and areas of expertise, stacked on a phone, with no button. The footer lists the brain's profiles (each in a new tab) and credits Rizom in place of the city line.
+
+- Updated dependencies [[`e760242`](https://github.com/rizom-ai/brains/commit/e76024214dbe73dda4eb588cfb487fee6ab190c4)]:
+  - @rizom/site@0.2.0-alpha.242
+
+## 0.2.0-alpha.281
+
+### Patch Changes
+
+- Updated dependencies [[`86b4c58`](https://github.com/rizom-ai/brains/commit/86b4c582c2cb4982aef3995f38f054e6cea34d70)]:
+  - @rizom/site@0.2.0-alpha.241
+
+## 0.2.0-alpha.280
+
+### Patch Changes
+
+- Updated dependencies [[`66de6ee`](https://github.com/rizom-ai/brains/commit/66de6ee6c8c1a29d5b4d9220dcc7375dd5e679b0)]:
+  - @rizom/site@0.2.0-alpha.240
+
+## 0.2.0-alpha.279
+
+### Patch Changes
+
+- [#710](https://github.com/rizom-ai/brains/pull/710) [`8ea6226`](https://github.com/rizom-ai/brains/commit/8ea62265d48981a2f25c5c21909ded6fdc4245fb) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The Asked chapter lists each kept source by brain and title, with no quoted excerpt; FAQ sources no longer carry one. Deploy together with the brain release that drops FAQ excerpts.
+
 ## 0.2.0-alpha.278
 
 ### Patch Changes

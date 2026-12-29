@@ -121,9 +121,22 @@ export type RecurringCheckJobQueue = Pick<
   "enqueue" | "registerHandler" | "unregisterHandler"
 >;
 
+/** How one alert is delivered, the same on every attempt. */
+export interface RecurringAlertDeliveryOptions {
+  /**
+   * Stable for the alert's episode, so a run that dies after the send and
+   * before recording it resends under the same key, which the provider
+   * answers without sending twice.
+   */
+  idempotencyKey: string;
+}
+
 export interface RecurringCheckDelivery {
   /** Return false when no delivery channel is currently registered. */
-  deliver(alert: RecurringAlert): Promise<boolean | void>;
+  deliver(
+    alert: RecurringAlert,
+    options: RecurringAlertDeliveryOptions,
+  ): Promise<boolean | void>;
 }
 
 export interface RecurringCheckServiceOptions {
@@ -132,11 +145,10 @@ export interface RecurringCheckServiceOptions {
   runtimeState: IRuntimeStateNamespace;
   jobQueue: RecurringCheckJobQueue;
   delivery: RecurringCheckDelivery;
+  onInboxAlert?: () => void;
   logger: Logger;
   /** Effect clock shared with scheduler tests. Defaults to the live clock. */
   clock?: Clock.Clock | undefined;
-  /** @deprecated Prefer an Effect clock. */
-  now?: (() => Date) | undefined;
 }
 
 export interface RecurringCheckSchedule {
@@ -152,9 +164,9 @@ export class RecurringCheckService {
   private readonly state: IRuntimeStateStore<RecurringCheckState>;
   private readonly jobQueue: RecurringCheckJobQueue;
   private readonly delivery: RecurringCheckDelivery;
+  private readonly onInboxAlert: (() => void) | undefined;
   private readonly logger: Logger;
   private readonly clock: Clock.Clock | undefined;
-  private readonly nowFallback: () => Date;
   private readonly checks = new Map<string, RegisteredCheck>();
   private readonly pluginChecks = new Map<string, Set<RegisteredCheck>>();
   private readonly alertOperations = new KeyedSerialQueue();
@@ -167,9 +179,9 @@ export class RecurringCheckService {
     this.scheduler = options.scheduler;
     this.jobQueue = options.jobQueue;
     this.delivery = options.delivery;
+    this.onInboxAlert = options.onInboxAlert;
     this.logger = options.logger.child("RecurringCheckService");
     this.clock = options.clock;
-    this.nowFallback = options.now ?? ((): Date => new Date());
     this.state = options.runtimeState.scoped({
       namespace: "shell.recurring-checks",
       schema: recurringCheckStateSchema,
@@ -209,7 +221,7 @@ export class RecurringCheckService {
   }
 
   register(pluginId: string, definition: RecurringCheckDefinition): () => void {
-    assertValidIdentifier(pluginId, "plugin ID");
+    assertValidPluginId(pluginId);
     assertValidIdentifier(definition.id, "check ID");
     const checkId = `${pluginId}:${definition.id}`;
     if (this.checks.has(checkId)) {
@@ -697,7 +709,11 @@ export class RecurringCheckService {
           prior.includeInInbox === options.includeInInbox
             ? prior
             : { ...prior, includeInInbox: options.includeInInbox };
-        if (current !== prior) await this.state.set(key, current);
+        if (current !== prior) {
+          await this.state.set(key, current);
+          if (current.includeInInbox && current.status !== "resolved")
+            this.onInboxAlert?.();
+        }
         if (current.status === "delivered" || current.status === "resolved") {
           return;
         }
@@ -715,6 +731,7 @@ export class RecurringCheckService {
         includeInInbox: options.includeInInbox,
       };
       await this.state.set(key, pending);
+      if (pending.includeInInbox) this.onInboxAlert?.();
       if (options.deliver) await this.deliverStoredAlert(key, pending);
     });
   }
@@ -723,7 +740,9 @@ export class RecurringCheckService {
     key: string,
     state: Extract<RecurringCheckState, { kind: "alert" }>,
   ): Promise<void> {
-    const delivered = await this.delivery.deliver(state.alert);
+    const delivered = await this.delivery.deliver(state.alert, {
+      idempotencyKey: alertDeliveryKey(key, state.observedAt),
+    });
     if (delivered === false) return;
     await this.state.set(key, {
       ...state,
@@ -735,7 +754,7 @@ export class RecurringCheckService {
   private currentTime(): Date {
     return this.clock
       ? new Date(this.clock.currentTimeMillisUnsafe())
-      : this.nowFallback();
+      : new Date();
   }
 
   private lastSuccessKey(checkId: string): string {
@@ -749,6 +768,14 @@ export class RecurringCheckService {
   private alertKey(checkId: string, dedupeKey: string): string {
     return `${this.alertKeyPrefix(checkId)}${computeContentHash(dedupeKey)}`;
   }
+}
+
+/**
+ * The idempotency key of one alert episode's delivery: its stored key and
+ * the time the episode was first observed, both durable before any send.
+ */
+function alertDeliveryKey(alertKey: string, observedAt: string): string {
+  return `recurring-alert:${computeContentHash(`${alertKey}\0${observedAt}`)}`;
 }
 
 export function createRecurringCheckSchedule(
@@ -787,6 +814,17 @@ export function getPreviousOccurrence(
   let occurrence = periodStart + schedule.offsetMs;
   if (occurrence > timestamp) occurrence -= schedule.periodMs;
   return new Date(occurrence);
+}
+
+// A declared plugin is named by its package and local id, such as
+// "@scope/package:type". Check ids are hashed before they key any state, so
+// the wider form is safe wherever a plain identifier is.
+const packageScopedPluginId =
+  /^(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*:[a-z][a-z0-9-]*$/;
+
+function assertValidPluginId(value: string): void {
+  if (value.length <= 200 && packageScopedPluginId.test(value)) return;
+  assertValidIdentifier(value, "plugin ID");
 }
 
 function assertValidIdentifier(value: string, label: string): void {

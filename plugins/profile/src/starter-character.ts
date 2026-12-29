@@ -1,19 +1,20 @@
-import type {
-  BaseEntity,
-  ProfileCategory,
-  IEntityAINamespace,
-  ServiceEntityService,
-} from "@brains/plugins";
-import { parseMarkdownWithFrontmatter } from "@brains/plugins";
+import { readAnchorProfileDocument } from "@brains/sdk/internal/service-runtime";
+import { type BaseEntity } from "@brains/sdk/internal/entity-runtime";
+import {
+  type ServiceAI,
+  type ServiceEntityReads,
+  internalFullScope,
+  type ProfileCategory,
+} from "@brains/sdk/internal/service-runtime";
+import { recordFields, type EntityContentForm } from "@brains/contracts";
 import { z } from "@brains/utils/zod";
+import { isRecord } from "@brains/utils/is-record";
 
 const MAX_CAPABILITIES = 50;
 const MAX_CONTENT_SIGNALS = 12;
 const MAX_CONTEXT_SIGNALS = 12;
 const MAX_SIGNAL_LENGTH = 160;
 const NON_IDENTITY_MODEL_LABEL_PATTERN = /\b(?:ranger|relay|rover)\b/iu;
-
-const rawFrontmatterSchema = z.record(z.string(), z.unknown());
 
 const CONTENT_SIGNAL_KEYS = [
   "title",
@@ -147,16 +148,32 @@ function toSignalValues(value: unknown): string[] {
   return [];
 }
 
-function parseFrontmatter(content: string): Record<string, unknown> | null {
+/** The anchor profile's fields, from its document in either stored form. */
+function anchorProfileFields(content: string): Record<string, unknown> | null {
   try {
-    return parseMarkdownWithFrontmatter(content, rawFrontmatterSchema).metadata;
+    return readAnchorProfileDocument(content).header;
   } catch {
     return null;
   }
 }
 
-function isUnknownRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
+/**
+ * A declared record's fields: its metadata, whatever form its file is in
+ * (docs/external-plugin-authoring.md, The stored format). A body read is
+ * text, never read for a header.
+ */
+function recordFrontmatter(
+  entity: Pick<BaseEntity, "content" | "metadata">,
+  form: EntityContentForm,
+): Record<string, unknown> | null {
+  try {
+    const { fields } = recordFields(entity, form);
+    return isRecord(fields) ? { ...fields } : null;
+  } catch {
+    // Unparseable authored frontmatter gives no signals, as parseFrontmatter
+    // treats it.
+    return null;
+  }
 }
 
 function readPath(
@@ -165,7 +182,7 @@ function readPath(
 ): unknown {
   let value: unknown = metadata;
   for (const key of path) {
-    if (!isUnknownRecord(value)) return undefined;
+    if (!isRecord(value)) return undefined;
     value = value[key];
   }
   return value;
@@ -185,8 +202,12 @@ function collectPathSignals(
   return signals;
 }
 
-function extractContentSignal(entity: BaseEntity): string | null {
-  const metadata = parseFrontmatter(entity.content);
+function extractContentSignal(
+  entity: BaseEntity,
+  form: EntityContentForm,
+): string | null {
+  // A record's fields in whatever form its file is in.
+  const metadata = recordFrontmatter(entity, form);
   if (!metadata) return null;
 
   const parts: string[] = [];
@@ -207,7 +228,7 @@ function contentTypePriority(entityType: string): number {
 }
 
 async function collectContentSignals(
-  entityService: ServiceEntityService,
+  entityService: ServiceEntityReads,
   counts: ReadonlyMap<string, number>,
 ): Promise<StarterCharacterContentSignal[]> {
   const candidateTypes = [...counts.entries()]
@@ -229,12 +250,19 @@ async function collectContentSignals(
       options: {
         limit: MAX_CONTENT_SIGNALS,
         sortFields: [{ field: "updated", direction: "desc" }],
-        filter: { visibilityScope: "restricted" },
+        filter: {
+          // The character is published (agent card, Dashboard, guest chat),
+          // so only public content may shape it.
+          visibilityScope: "public",
+        },
       },
     });
 
     for (const entity of entities) {
-      const label = extractContentSignal(entity);
+      const label = extractContentSignal(
+        entity,
+        entityService.getEntityReadForm(entityType),
+      );
       if (!label || NON_IDENTITY_MODEL_LABEL_PATTERN.test(label)) continue;
       signals.push({ entityType, label });
       if (signals.length >= MAX_CONTENT_SIGNALS) return signals;
@@ -245,7 +273,7 @@ async function collectContentSignals(
 }
 
 export async function buildStarterCharacterBrief(options: {
-  entityService: ServiceEntityService;
+  entityService: ServiceEntityReads;
   profileKind?: string | undefined;
   profileCategory?: ProfileCategory | undefined;
   anchorEntity: BaseEntity | null;
@@ -258,7 +286,7 @@ export async function buildStarterCharacterBrief(options: {
     anchorEntity,
     includeAnchor,
   } = options;
-  const entityCounts = await entityService.getEntityCounts("restricted");
+  const entityCounts = await entityService.getEntityCounts("public");
   const counts = new Map(
     entityCounts.map(({ entityType, count }) => [entityType, count]),
   );
@@ -271,7 +299,7 @@ export async function buildStarterCharacterBrief(options: {
 
   const anchorMetadata =
     includeAnchor && anchorEntity
-      ? parseFrontmatter(anchorEntity.content)
+      ? anchorProfileFields(anchorEntity.content)
       : null;
   const anchorSignals = anchorMetadata
     ? collectPathSignals(anchorMetadata, ANCHOR_SIGNAL_PATHS)
@@ -280,10 +308,15 @@ export async function buildStarterCharacterBrief(options: {
   const styleEntity = await entityService.getEntity({
     entityType: "style-guide",
     id: "style-guide",
-    visibilityScope: "restricted",
+    visibilityScope: internalFullScope(
+      "starter character brief reads the owner's style guide",
+    ),
   });
   const styleMetadata = styleEntity
-    ? parseFrontmatter(styleEntity.content)
+    ? recordFrontmatter(
+        styleEntity,
+        entityService.getEntityReadForm(styleEntity.entityType),
+      )
     : null;
   const styleSignals = styleMetadata
     ? collectPathSignals(styleMetadata, STYLE_SIGNAL_PATHS)
@@ -321,7 +354,7 @@ ${JSON.stringify(brief, null, 2)}`;
 }
 
 export async function generateStarterCharacter(
-  ai: IEntityAINamespace,
+  ai: Pick<ServiceAI, "generateObject">,
   brief: StarterCharacterBrief,
 ): Promise<GeneratedStarterCharacter> {
   const result = await ai.generateObject(

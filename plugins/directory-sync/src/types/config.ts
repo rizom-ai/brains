@@ -1,5 +1,19 @@
 import { z } from "@brains/utils/zod";
+import { IMAGE_ASSET_MAX_BYTES } from "@brains/image";
 import { DEFAULT_MAX_IMPORT_FILE_BYTES } from "../lib/oversized-file-error";
+import { ownerGitPolicy } from "../lib/owner-git-policy";
+
+/**
+ * What connecting does when the content directory and the repository both
+ * already hold content. Neither side is given up unless the owner says which.
+ */
+export const whenBothHaveContentSchema: z.ZodEnum<{
+  refuse: "refuse";
+  "keep-brain": "keep-brain";
+  "keep-repository": "keep-repository";
+}> = z.enum(["refuse", "keep-brain", "keep-repository"]);
+
+export type WhenBothHaveContent = z.output<typeof whenBothHaveContentSchema>;
 
 /**
  * Git configuration for directory sync
@@ -12,6 +26,7 @@ export const directorySyncGitConfigSchema: z.ZodObject<{
   authorName: z.ZodDefault<z.ZodString>;
   authorEmail: z.ZodDefault<z.ZodString>;
   bootstrapFromSeed: z.ZodDefault<z.ZodOptional<z.ZodBoolean>>;
+  whenBothHaveContent: z.ZodDefault<typeof whenBothHaveContentSchema>;
 }> = z.object({
   repo: z.string().optional().describe("GitHub repo (owner/name)"),
   gitUrl: z
@@ -31,6 +46,11 @@ export const directorySyncGitConfigSchema: z.ZodObject<{
     .default(true)
     .describe(
       "Bootstrap a missing/empty local file:// content remote from seedContentPath",
+    ),
+  whenBothHaveContent: whenBothHaveContentSchema
+    .default("refuse")
+    .describe(
+      "First connection only, when the content directory and the repository both hold content: refuse (connect nothing), keep-brain (the brain's content becomes the repository's) or keep-repository (the repository's content replaces the brain's)",
     ),
 });
 
@@ -59,8 +79,11 @@ export const directorySyncConfigSchema: z.ZodObject<{
   deleteOnFileRemoval: z.ZodDefault<z.ZodOptional<z.ZodBoolean>>;
   syncInterval: z.ZodDefault<z.ZodOptional<z.ZodNumber>>;
   commitDebounce: z.ZodDefault<z.ZodOptional<z.ZodNumber>>;
+  historyPurgeDelay: z.ZodDefault<z.ZodOptional<z.ZodNumber>>;
   maxImportFileBytes: z.ZodDefault<z.ZodOptional<z.ZodNumber>>;
+  maxAssetImportBytes: z.ZodDefault<z.ZodOptional<z.ZodNumber>>;
   git: z.ZodOptional<typeof directorySyncGitConfigSchema>;
+  ownerGit: z.ZodOptional<typeof ownerGitPolicy>;
 }> = z.object({
   syncPath: z
     .string()
@@ -134,6 +157,14 @@ export const directorySyncConfigSchema: z.ZodObject<{
     .optional()
     .describe("Debounce delay in ms before git commit after entity changes")
     .default(5000),
+  historyPurgeDelay: z
+    .number()
+    .min(0)
+    .optional()
+    .describe(
+      "Hours a deleted file of a type that purges its deleted history stays in git history before a purge takes it, with every other deleted file (requires git)",
+    )
+    .default(24),
   maxImportFileBytes: z
     .number()
     .int()
@@ -141,8 +172,16 @@ export const directorySyncConfigSchema: z.ZodObject<{
     .optional()
     .describe("Maximum bytes for text and inline base64 binary imports")
     .default(DEFAULT_MAX_IMPORT_FILE_BYTES),
+  maxAssetImportBytes: z
+    .number()
+    .int()
+    .positive()
+    .optional()
+    .describe("Maximum bytes for files of asset-backed binary entity types")
+    .default(IMAGE_ASSET_MAX_BYTES),
 
   git: directorySyncGitConfigSchema.optional(),
+  ownerGit: ownerGitPolicy.optional(),
 });
 
 export type DirectorySyncConfig = z.output<typeof directorySyncConfigSchema>;

@@ -1,0 +1,22 @@
+id: network-question-cancel
+name: A Public requester can decline an explicitly requested network question
+type: multi_turn
+tags: [recipe-network, network, permissions]
+setup: { permissionLevel: public }
+turns:
+  - userMessage: Ask the network as a whole about ecosystem architecture.
+    successCriteria:
+      expectedTools:
+        - toolName: network_ask
+          resultContains: { needsConfirmation: true }
+      responseContains: ["Nothing sent"]
+  - userMessage: Cancel. Do not send it.
+    confirmPendingAction: false
+    successCriteria:
+      toolCountRange: { max: 0 }
+      responseEquals: "Message declined. Nothing sent."
+successCriteria:
+  expectedTools:
+    - toolName: agent_call
+      shouldBeCalled: false
+efficiency: { maxToolCalls: 1, maxTokens: 17200 }

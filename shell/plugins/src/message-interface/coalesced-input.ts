@@ -27,7 +27,7 @@ export function buildCoalescedInput(input: {
     "Messages received while the previous response was still running (oldest first, for context only):",
     ...skippedLines,
     "",
-    "Latest message to answer:",
+    "Message to answer:",
     input.message,
   ].join("\n");
 

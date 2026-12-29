@@ -1,0 +1,101 @@
+id: paperstage-tidy-sales-update
+name: "Tidy it into layers: a sales team's monthly update"
+description: A title slide and seven more, with notes, a pipeline table and a bold label over figures
+type: plugin
+tags:
+  - paperstage
+  - tidy-outline
+plugin: paperstage
+handler: tidyOutline
+
+input:
+  stage: paper
+  outline: |
+    # March sales update
+
+    Northwind team, regional sales
+
+    > note: Thank everyone for the late nights at quarter end.
+
+    ## We closed 41 deals
+
+    Our best month since the launch.
+
+    - 41 deals closed, against a target of 35
+    - Average deal size 18,400 euros
+    - Win rate 27%, up from 22%
+
+    > note: Pause on the win rate.
+
+    ## The pipeline by stage
+
+    - Stage · Deals · Value
+    - Qualified · 64 · 1.1M
+    - Proposal · 29 · 640k
+    - Negotiation · 12 · 310k
+
+    ## Where the deals came from
+
+    Referrals beat every paid channel.
+
+    **Source of closed deals**
+
+    - Referrals 46%
+    - Outbound 31%
+    - Events 23%
+
+    ## What cost us deals
+
+    - Long security reviews at larger customers
+    - No Dutch-language contract
+    - Pricing page shows only annual plans
+
+    > note: Legal is already on the contract translation.
+
+    ## Two big wins
+
+    Harbor Logistics signed for three years.
+
+    Veldman Foods doubled their seats.
+
+    - Harbor: 220k over three years
+    - Veldman: 140 seats, up from 70
+
+    ## April focus
+
+    Shorten the security review.
+
+    - Publish our security answers before the first call
+    - Offer monthly plans on the pricing page
+
+    ## Thank you
+
+    Questions, then coffee.
+
+    > note: Hand over to Priya for the forecast.
+
+expectedOutput:
+  validateEach:
+    - path: tidied
+      equals: true
+    - path: wordsKept
+      equals: true
+    - path: noNewWords
+      equals: true
+    - path: screensKept
+      equals: true
+    - path: clean
+      equals: true
+    - path: hasLayers
+      equals: true
+  qualityCriteria:
+    minRelevanceScore: 4
+    minAccuracyScore: 4
+    minQualityScore: 4
+    evaluationPrompt: |
+      Judge the tidied outline as what a visitor gets after importing this deck and pressing "Tidy it into layers":
+      - Every line of the deck is still there, word for word, on its own screen. The only additions allowed are the format's directives (HTML comments) and "###" detail headings made of the screen's own words (a line or bold phrase moved up, the first words of what moves behind, a table's header, or the screen's heading). No heading says words of its own.
+      - Every slide is still its own "##" screen, under its own heading, in the same order: none merged, none split.
+      - Each screen keeps on its face the lines that carry its idea (a short list of two or three points may stay); figures, tables and long lists wait behind it as "###" detail, and no face is left empty.
+      - Speaker notes ("> note:") stay with their screen, after the lines on its face: that is where they belong, not a move. A screen whose words are one short list, or one table and nothing else, may stay as it is, since moving it behind would leave the screen empty.
+      - It reads as a talk a room follows one idea at a time, not as the slides again.

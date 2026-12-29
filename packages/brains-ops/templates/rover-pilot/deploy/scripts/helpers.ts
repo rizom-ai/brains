@@ -1,4 +1,6 @@
 export {
+  ghcrImageRepository,
+  prepareDeployHost,
   readJsonResponse,
   parseEnvFile,
   parseEnvSchema,

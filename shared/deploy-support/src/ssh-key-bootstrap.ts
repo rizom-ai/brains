@@ -9,13 +9,13 @@ import {
 import { dirname, join } from "node:path";
 import { homedir } from "node:os";
 import { z } from "@brains/utils/zod";
-import { parseJsonResponse } from "@brains/utils/http-response";
 import {
   readLocalEnvValues,
   resolveLocalEnvValue,
   resolveLocalPath,
 } from "./local-env";
 import type { FetchLike } from "@brains/utils/fetch-like";
+import { hetznerRequest } from "./deploy-scripts/hetzner-api";
 import { pushSecretsToGitHub } from "./push-secrets";
 import { normalizePushTarget } from "./push-target";
 import { runSubprocess, type RunCommand } from "./run-subprocess";
@@ -191,20 +191,17 @@ async function ensureHetznerSshKey(options: {
   publicKey: string;
   sshKeyName: string;
 }): Promise<boolean> {
-  const listUrl = new URL("https://api.hetzner.cloud/v1/ssh_keys");
-  listUrl.searchParams.set("name", options.sshKeyName);
-
-  const listResponse = await options.fetchImpl(listUrl.toString(), {
-    headers: {
-      Authorization: `Bearer ${options.hcloudToken}`,
-      "Content-Type": "application/json",
-    },
-  });
-  const { ssh_keys } = await parseJsonResponse(
-    listResponse,
-    hetznerSshKeysResponseSchema,
-    { label: "Hetzner SSH key lookup failed" },
+  const hetzner = { token: options.hcloudToken, fetch: options.fetchImpl };
+  const listed = hetznerSshKeysResponseSchema.safeParse(
+    await hetznerRequest(
+      hetzner,
+      `ssh_keys?name=${encodeURIComponent(options.sshKeyName)}`,
+      { failure: "Hetzner SSH key lookup failed" },
+    ),
   );
+  if (!listed.success)
+    throw new Error("Hetzner SSH key lookup failed: unexpected response");
+  const { ssh_keys } = listed.data;
   // Hetzner filters server-side by ?name=, which is an exact match
   const [existingKey] = ssh_keys;
 
@@ -217,25 +214,15 @@ async function ensureHetznerSshKey(options: {
     return false;
   }
 
-  const createResponse = await options.fetchImpl(
-    "https://api.hetzner.cloud/v1/ssh_keys",
-    {
+  const created = z.object({ ssh_key: hetznerSshKeySchema }).safeParse(
+    await hetznerRequest(hetzner, "ssh_keys", {
       method: "POST",
-      headers: {
-        Authorization: `Bearer ${options.hcloudToken}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        name: options.sshKeyName,
-        public_key: options.publicKey,
-      }),
-    },
+      body: { name: options.sshKeyName, public_key: options.publicKey },
+      failure: "Hetzner SSH key create failed",
+    }),
   );
-  await parseJsonResponse(
-    createResponse,
-    z.object({ ssh_key: hetznerSshKeySchema }),
-    { label: "Hetzner SSH key create failed" },
-  );
+  if (!created.success)
+    throw new Error("Hetzner SSH key create failed: unexpected response");
 
   return true;
 }

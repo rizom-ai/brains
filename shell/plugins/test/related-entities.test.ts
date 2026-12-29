@@ -3,7 +3,15 @@ import type {
   BaseEntity,
   NearestToEntityRequest,
 } from "@brains/entity-service";
+import { createSilentLogger } from "@brains/test-utils";
+import { z } from "@brains/utils/zod";
 import { createMockShell } from "../src/test/mock-shell";
+import { createPluginHarness } from "../src/test/harness";
+import {
+  defineEntity,
+  defineEntityPackage,
+  instantiatePluginPackageDefinition,
+} from "../src";
 import { findRelatedEntities } from "../src/service/related-entities";
 
 function near(
@@ -131,4 +139,68 @@ describe("findRelatedEntities", () => {
 
     expect(related).toEqual([]);
   });
+});
+
+const memo = defineEntity({
+  type: "memo",
+  purpose: "A memo read as its body.",
+  metadata: z.object({ title: z.string().optional() }),
+});
+
+describe("findRelatedEntities over a type read as its body", () => {
+  // Its fields are its metadata: an untitled entry is named by its id,
+  // whatever its body opens with.
+  it.each([
+    ["a block of key: value lines", "---\nkey: value\n---\nAfter the block."],
+    [
+      "a block naming a title and a status",
+      "---\ntitle: Smuggled\nstatus: published\n---\nAfter the block.",
+    ],
+    [
+      "a horizontal rule and a later rule",
+      "---\n\nPart one.\n\n---\n\nPart two.",
+    ],
+    ["a ---js line", "---js\nconsole.log(1)\n---\nAfter."],
+    ["an empty block", "---\n---\nAfter the empty block."],
+  ])(
+    "names an untitled entry whose body opens with %s by its id",
+    async (_case, body) => {
+      const harness = createPluginHarness({
+        logger: createSilentLogger("related-entities"),
+      });
+      for (const plugin of instantiatePluginPackageDefinition(
+        defineEntityPackage({ id: "memos", entities: [memo] }),
+        {},
+        { name: "@fixture/memos", version: "0.1.0" },
+      )) {
+        await harness.installPlugin(plugin);
+      }
+      const entityService = harness.getEntityService();
+      await entityService.createEntity({
+        entity: {
+          id: "untitled",
+          entityType: "memo",
+          content: body,
+          metadata: {},
+        },
+      });
+
+      const related = await findRelatedEntities(
+        {
+          getEntity: entityService.getEntity.bind(entityService),
+          nearestToEntity: async () => [
+            { entityId: "untitled", entityType: "memo", distance: 0.2 },
+          ],
+        },
+        {
+          origin: { entityType: "topic", entityId: "thema" },
+          types: ["memo"],
+          maxDistance: 0.5,
+          limit: 5,
+        },
+      );
+
+      expect(related.map((r) => r.title)).toEqual(["untitled"]);
+    },
+  );
 });

@@ -1,0 +1,17 @@
+id: capabilities-spending
+name: Read the public spend breakdown without changing the budget
+type: tool_invocation
+tags: [recipe-capabilities]
+setup: { permissionLevel: admin, isAnchor: true }
+turns:
+  - userMessage: "How much have we spent on public AI calls per feature today and this month? Are paid guest requests being refused, and why?"
+successCriteria:
+  expectedTools:
+    - toolName: system_capacity
+      resultContains:
+        details.spending.refusing: no-budget
+        details.spending.day.chargedMicroUsd: 0
+        details.spending.month.chargedMicroUsd: 0
+    - toolName: public-spend_act
+      shouldBeCalled: false
+efficiency: { maxToolCalls: 1 }

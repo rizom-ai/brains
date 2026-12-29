@@ -17,7 +17,6 @@ on:
       - "bun.lock"
       - ".node-version"
       - "scripts/architecture-*"
-      - "scripts/dependency-cruiser-typescript-*"
       - "scripts/test-wiring*"
       - ".github/workflows/**"
   pull_request:
@@ -35,9 +34,12 @@ on:
       - "bun.lock"
       - ".node-version"
       - "scripts/architecture-*"
-      - "scripts/dependency-cruiser-typescript-*"
       - "scripts/test-wiring*"
       - ".github/workflows/**"
+
+# Every job only reads the repository. A job that needs more declares it.
+permissions:
+  contents: read
 
 jobs:
   architecture:

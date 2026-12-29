@@ -1,3 +1,6 @@
+import { escapeXml } from "@brains/utils/string-utils";
+import { NOT_FOUND_ROUTE_PATH } from "./route-output-file";
+
 export interface SitemapRoute {
   path: string;
 }
@@ -11,20 +14,6 @@ interface SitemapEntry {
 }
 
 /**
- * Escape special XML characters
- */
-function escapeXml(text: string): string {
-  const map: Record<string, string> = {
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    '"': "&quot;",
-    "'": "&apos;",
-  };
-  return text.replace(/[&<>"']/g, (m) => map[m] ?? m);
-}
-
-/**
  * Generate sitemap.xml content from routes
  */
 export function generateSitemap(
@@ -32,14 +21,16 @@ export function generateSitemap(
   baseUrl: string,
   lastmod: string = new Date().toISOString(),
 ): string {
-  const entries: SitemapEntry[] = routes.map((route) => ({
-    url: `${baseUrl}${route.path}`,
-    lastmod,
-    // Homepage changes more frequently
-    changefreq: route.path === "/" ? "daily" : "weekly",
-    // Homepage has highest priority
-    priority: route.path === "/" ? 1.0 : 0.8,
-  }));
+  const entries: SitemapEntry[] = routes
+    .filter((route) => route.path !== NOT_FOUND_ROUTE_PATH)
+    .map((route) => ({
+      url: `${baseUrl}${route.path}`,
+      lastmod,
+      // Homepage changes more frequently
+      changefreq: route.path === "/" ? "daily" : "weekly",
+      // Homepage has highest priority
+      priority: route.path === "/" ? 1.0 : 0.8,
+    }));
 
   const urlEntries = entries
     .map(

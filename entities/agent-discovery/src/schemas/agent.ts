@@ -1,11 +1,11 @@
 import { z } from "@brains/utils/zod";
-import {
-  anchorProfileKindSchema,
-  baseEntityParserSchema,
-  baseEntitySchema,
-} from "@brains/plugins";
 import { AGENT_ENTITY_TYPE } from "../lib/constants";
 import { skillTagsSchema } from "./skill";
+import { anchorProfileKindSchema } from "@brains/sdk/internal/service-runtime";
+import {
+  baseEntityParserSchema,
+  baseEntitySchema,
+} from "@brains/sdk/internal/entity-runtime";
 
 /**
  * Shared parser sub-schema — used by body/template parsing.
@@ -45,20 +45,11 @@ export type AgentFrontmatterSchema = z.ZodObject<{
   kind: AgentKindSchema;
   organization: z.ZodOptional<z.ZodString>;
   brainName: z.ZodString;
+  shownAs: z.ZodOptional<z.ZodString>;
   url: z.ZodString;
-  did: z.ZodOptional<z.ZodString>;
   repoDid: z.ZodOptional<z.ZodString>;
   brainDid: z.ZodOptional<z.ZodString>;
-  anchorDid: z.ZodOptional<z.ZodString>;
   cardUri: z.ZodOptional<z.ZodString>;
-  cardCid: z.ZodOptional<z.ZodString>;
-  cardObservedAt: z.ZodOptional<z.ZodString>;
-  cardLastCheckedAt: z.ZodOptional<z.ZodString>;
-  cardLastError: z.ZodOptional<z.ZodString>;
-  cardFailureCount: z.ZodOptional<z.ZodNumber>;
-  cardUnavailableAt: z.ZodOptional<z.ZodString>;
-  cardStaleAfter: z.ZodOptional<z.ZodString>;
-  a2aEndpoint: z.ZodOptional<z.ZodString>;
   status: AgentStatusSchema;
   discoveredAt: z.ZodString;
   introducedBy: z.ZodOptional<z.ZodArray<z.ZodString>>;
@@ -71,95 +62,106 @@ export type AgentFrontmatterSchema = z.ZodObject<{
  * Skills live in the body as markdown sections to keep frontmatter short.
  */
 export const agentFrontmatterSchema: AgentFrontmatterSchema = z.object({
+  // The fields below marked as provenance are the peer's card: read from
+  // it, refreshed from it, never set by a caller.
   // Anchor fields
-  name: z.string(),
-  kind: agentKindSchema,
-  organization: z.string().optional(),
+  name: z.string().meta({ studioWidget: "provenance" }),
+  kind: agentKindSchema.meta({ studioWidget: "provenance" }),
+  organization: z.string().optional().meta({ studioWidget: "provenance" }),
 
   // Brain (what)
-  brainName: z.string().describe("Name of the brain instance"),
-  url: z.string().url().describe("Brain endpoint URL"),
-  did: z.string().optional().describe("Decentralized identifier (public)"),
-  repoDid: z.string().optional().describe("ATProto repo DID"),
-  brainDid: z.string().optional().describe("ATProto brain DID"),
-  anchorDid: z.string().optional().describe("ATProto anchor DID"),
-  cardUri: z.string().optional().describe("ATProto brain card URI"),
-  cardCid: z.string().optional().describe("ATProto brain card CID"),
-  cardObservedAt: z
+  brainName: z.string().meta({
+    description: "Name of the brain instance",
+    studioWidget: "provenance",
+  }),
+
+  // The owner's own
+  shownAs: z
     .string()
-    .datetime()
+    .min(1)
     .optional()
-    .describe("When the ATProto brain card snapshot last changed"),
-  cardLastCheckedAt: z
+    .describe(
+      "The name this brain shows the agent under, in place of its own name",
+    ),
+
+  // The peer's card: where the brain answers
+  url: z
     .string()
-    .datetime()
-    .optional()
-    .describe("When the ATProto brain card was last checked"),
-  cardLastError: z
+    .url()
+    .meta({ description: "Brain endpoint URL", studioWidget: "provenance" }),
+  repoDid: z
     .string()
     .optional()
-    .describe("Last ATProto brain card refresh error"),
-  cardFailureCount: z
-    .number()
-    .int()
-    .nonnegative()
-    .optional()
-    .describe("Consecutive ATProto brain card refresh failures"),
-  cardUnavailableAt: z
+    .meta({ description: "ATProto repo DID", studioWidget: "provenance" }),
+  brainDid: z
     .string()
-    .datetime()
     .optional()
-    .describe("When the remote ATProto brain card became unavailable"),
-  cardStaleAfter: z
-    .string()
-    .datetime()
-    .optional()
-    .describe("When a never-approved unavailable card may be archived"),
-  a2aEndpoint: z.string().url().optional().describe("A2A endpoint URL"),
+    .meta({ description: "ATProto brain DID", studioWidget: "provenance" }),
+  cardUri: z.string().optional().meta({
+    description: "ATProto brain card URI",
+    studioWidget: "provenance",
+  }),
 
   // Relationship
   status: agentStatusSchema,
-  discoveredAt: z
-    .string()
-    .datetime()
-    .describe("When this agent was first discovered"),
+  discoveredAt: z.string().datetime().meta({
+    description: "When this agent was first discovered",
+    studioWidget: "provenance",
+  }),
 
   // Sighting provenance — present on second-order agents discovered
   // through a connected peer's directory. A discovered agent with
   // introducers charts as a sighting on the proximity map; approval
   // promotes it to a first-order contact and drops the provenance.
-  introducedBy: z
-    .array(z.string())
-    .optional()
-    .describe("Agent ids of the peers whose directories reported this agent"),
-  hops: z
-    .number()
-    .int()
-    .min(2)
-    .optional()
-    .describe("Discovery order: 2 = sighted through a first-order peer"),
+  introducedBy: z.array(z.string()).optional().meta({
+    description: "Agent ids of the peers whose directories reported this agent",
+    studioWidget: "provenance",
+  }),
+  hops: z.number().int().min(2).optional().meta({
+    description: "Discovery order: 2 = sighted through a first-order peer",
+    studioWidget: "provenance",
+  }),
 });
 
 export type AgentFrontmatter = z.infer<typeof agentFrontmatterSchema>;
 
+export type AgentBodyFieldsSchema = z.ZodObject<{
+  about: z.ZodString;
+  skills: z.ZodArray<AgentSkillSchema>;
+  notes: z.ZodOptional<z.ZodString>;
+}>;
+
+/**
+ * Agent body fields schema — the sections of the markdown body, as an
+ * editor presents them beside the header. About and skills are the peer's
+ * card, marked as provenance like the card's header fields: read from it,
+ * refreshed from it, never set by a caller. Notes are the owner's own.
+ */
+export const agentBodyFieldsSchema: AgentBodyFieldsSchema = z.object({
+  about: z.string().meta({
+    description: "What the agent says about itself, from its card",
+    studioWidget: "provenance",
+  }),
+  skills: z.array(agentSkillSchema).meta({
+    description: "The skills the agent's card advertises",
+    studioWidget: "provenance",
+  }),
+  notes: z.string().optional().meta({
+    description: "The owner's own notes on the agent",
+    studioWidget: "text",
+  }),
+});
+
 export type AgentMetadataSchema = z.ZodObject<{
   name: z.ZodString;
+  shownAs: z.ZodOptional<z.ZodString>;
   url: z.ZodString;
   status: AgentStatusSchema;
   discoveredAt: z.ZodOptional<z.ZodString>;
   slug: z.ZodString;
   repoDid: z.ZodOptional<z.ZodString>;
   brainDid: z.ZodOptional<z.ZodString>;
-  anchorDid: z.ZodOptional<z.ZodString>;
   cardUri: z.ZodOptional<z.ZodString>;
-  cardCid: z.ZodOptional<z.ZodString>;
-  cardObservedAt: z.ZodOptional<z.ZodString>;
-  cardLastCheckedAt: z.ZodOptional<z.ZodString>;
-  cardLastError: z.ZodOptional<z.ZodString>;
-  cardFailureCount: z.ZodOptional<z.ZodNumber>;
-  cardUnavailableAt: z.ZodOptional<z.ZodString>;
-  cardStaleAfter: z.ZodOptional<z.ZodString>;
-  a2aEndpoint: z.ZodOptional<z.ZodString>;
 }>;
 
 /**
@@ -167,22 +169,14 @@ export type AgentMetadataSchema = z.ZodObject<{
  */
 export const agentMetadataSchema: AgentMetadataSchema = z.object({
   name: z.string(),
+  shownAs: z.string().min(1).optional(),
   url: z.string().url(),
   status: agentStatusSchema,
   discoveredAt: z.string().datetime().optional(),
   slug: z.string(),
   repoDid: z.string().optional(),
   brainDid: z.string().optional(),
-  anchorDid: z.string().optional(),
   cardUri: z.string().optional(),
-  cardCid: z.string().optional(),
-  cardObservedAt: z.string().datetime().optional(),
-  cardLastCheckedAt: z.string().datetime().optional(),
-  cardLastError: z.string().optional(),
-  cardFailureCount: z.number().int().nonnegative().optional(),
-  cardUnavailableAt: z.string().datetime().optional(),
-  cardStaleAfter: z.string().datetime().optional(),
-  a2aEndpoint: z.string().url().optional(),
 });
 
 export type AgentMetadata = z.infer<typeof agentMetadataSchema>;

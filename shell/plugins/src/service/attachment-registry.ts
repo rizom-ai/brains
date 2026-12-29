@@ -16,6 +16,16 @@ export interface AttachmentProvider {
   resolve(
     request: AttachmentResolveRequest,
   ): Promise<PublishMediaData | undefined> | PublishMediaData | undefined;
+  /**
+   * What the attachment is made from beyond the source record itself, as one
+   * string that changes when any of it does: a book's EPUB names its
+   * sections. Whoever keeps the attachment makes it again when the key
+   * changes. A provider whose output follows its source record alone names
+   * none.
+   */
+  key?(
+    request: AttachmentResolveRequest,
+  ): Promise<string | undefined> | string | undefined;
 }
 
 /**
@@ -34,6 +44,9 @@ export interface IAttachmentsNamespace {
   resolve: (
     request: AttachmentResolveRequest,
   ) => Promise<PublishMediaData | undefined>;
+
+  /** The key a provider names for what its attachment depends on, if any. */
+  key: (request: AttachmentResolveRequest) => Promise<string | undefined>;
 
   /** Check whether a provider exists for the requested source/attachment type. */
   hasProvider: (sourceEntityType: string, attachmentType: string) => boolean;
@@ -60,6 +73,9 @@ export function createAttachmentsNamespace(
       request: AttachmentResolveRequest,
     ): Promise<PublishMediaData | undefined> => {
       return registry.resolve(request);
+    },
+    key: (request: AttachmentResolveRequest): Promise<string | undefined> => {
+      return registry.key(request);
     },
     hasProvider: (
       sourceEntityType: string,
@@ -122,6 +138,14 @@ export class AttachmentRegistry {
       return undefined;
     }
     return provider.resolve(request);
+  }
+
+  public async key(
+    request: AttachmentResolveRequest,
+  ): Promise<string | undefined> {
+    return this.get(request.sourceEntityType, request.attachmentType)?.key?.(
+      request,
+    );
   }
 
   public get(

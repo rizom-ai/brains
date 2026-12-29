@@ -9,7 +9,10 @@ import type { QueryEmbedder } from "../src/entity-search";
 import { z } from "@brains/utils/zod";
 import { baseEntitySchema } from "../src/types";
 import { BaseEntityAdapter } from "../src/adapters/base-entity-adapter";
-import { MOCK_DIMENSIONS } from "./helpers/mock-services";
+import {
+  MOCK_DIMENSIONS,
+  mockEmbeddingService as mockService,
+} from "./helpers/mock-services";
 
 const testEntitySchema = baseEntitySchema.extend({
   entityType: z.string(),
@@ -94,9 +97,10 @@ describe("EntitySearch weight behavior", () => {
       new TestAdapter("deck"),
     );
 
-    // generateEmbedding is the whole surface search uses.
+    // embedQuery is the whole surface search uses.
     const mockEmbeddingService = {
-      generateEmbedding: mock(() =>
+      identity: mockService.identity,
+      embedQuery: mock(() =>
         Promise.resolve({
           embedding: new Float32Array(MOCK_DIMENSIONS).fill(0.1),
           usage: { tokens: 10 },

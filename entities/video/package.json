@@ -1,0 +1,29 @@
+{
+  "name": "@brains/video",
+  "license": "AGPL-3.0-only",
+  "version": "0.2.0-alpha.1281",
+  "description": "Video entity type: uploaded MP4s that social posts go out with",
+  "dependencies": {
+    "@brains/sdk": "workspace:*",
+    "@brains/utils": "workspace:*"
+  },
+  "devDependencies": {
+    "@brains/entity-service": "workspace:*",
+    "@brains/plugins": "workspace:*",
+    "@brains/test-utils": "workspace:*",
+    "@brains/typescript-config": "workspace:*",
+    "@types/bun": "^1.5.0",
+    "typescript": "^7.1.2"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./test": "./test/mp4-fixture.ts"
+  },
+  "main": "./src/index.ts",
+  "private": true,
+  "scripts": {
+    "test": "bun test",
+    "typecheck": "bun check --no-script --declaration"
+  },
+  "type": "module"
+}

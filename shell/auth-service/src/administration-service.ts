@@ -1,29 +1,42 @@
+import type {
+  AttachAuthIdentityInput,
+  AuthAuditEvent,
+  AuthMutationContext,
+  AuthPrincipal,
+  UserPasskeyRegistration,
+} from "@brains/contracts";
+import type {
+  AuthExternalPeerInvitationAccess,
+  AuthInvitationAccess,
+  CreateInvitationRequest,
+  InviteExternalPeerPersonRequest,
+  LinkExternalPeerRequest,
+  UnlinkExternalPeerRequest,
+} from "@brains/contracts";
 import type { ChannelDescriptor } from "@brains/plugins";
 import type {
   AuthAdminUserSummary,
   AuthBrainAnchorConfigKind,
   AuthBrainAnchorSummary,
-  AuthIdentitySummary,
+  AuthIdentityDetail,
   AuthInvitationSummary,
   AuthPasskeySummary,
   AuthSetupDeliveryInput,
-} from "./admin-contracts";
-import type { AuthAuditEvent, AuthAuditStore } from "./audit-store";
-import type { AuthCredentialStore, StoredPasskey } from "./credential-store";
-import type {
-  AttachAuthIdentityInput,
-  AuthIdentityRecord,
-  AuthIdentityStore,
-} from "./identity-store";
+} from "@brains/contracts";
+import type { AuthAuditStore } from "./audit-store";
+import type { AuthCredentialStore } from "./credential-store";
+import type { AuthIdentityRecord, AuthIdentityStore } from "./identity-store";
+import { identityDetail, identitySummary } from "./identity-summary";
 import type { AuthInvitationService } from "./invitation-service";
 import type { AuthInvitation } from "./invitation-schema";
-import { auditActor, type AuthMutationContext } from "./mutation-context";
-import type { UserPasskeyRegistration } from "./passkey-setup-coordinator";
+import { auditActor } from "./mutation-context";
+import { ownedPasskeySummary } from "./passkey-summary";
 import type { PersonExternalPeerStore } from "./person-external-peer-store";
-import { principalFromUser, type AuthPrincipal } from "./principal-service";
+import { principalFromUser } from "./principal-service";
 import { resolveProfileDisplayNameSafely } from "./profile-display-name";
 import type { AuthBrainAnchor, PersonExternalPeer } from "./runtime-schema";
 import type { AuthUserManagementService } from "./user-management-service";
+import type { LinkedBrains } from "./linked-brains";
 import type {
   AuthUserRole,
   AuthUserStatus,
@@ -31,46 +44,12 @@ import type {
   CreateAuthUserInput,
 } from "./user-store";
 
-export interface CreateInvitationRequest {
-  idempotencyKey: string;
-  displayName: string;
-  role: "admin" | "trusted";
-  delivery: AuthSetupDeliveryInput;
-  peerId?: string;
-}
-
-export interface CreatedInvitationAccess {
-  invitation: AuthInvitationSummary;
-  user: AuthPrincipal;
+export interface CreatedInvitationAccess extends AuthInvitationAccess {
   peer?: PersonExternalPeer;
-  registration?: {
-    setupUrl: string;
-    expiresAt: number;
-    deliveryAttemptId: string;
-  };
 }
 
-export interface InviteExternalPeerPersonRequest {
-  peerId: string;
-  displayName: string;
-  role: "admin" | "trusted";
-  delivery: AuthSetupDeliveryInput;
-}
-
-export interface LinkExternalPeerRequest {
-  peerId: string;
-  userId: string;
-}
-
-export interface UnlinkExternalPeerRequest {
-  peerId: string;
-  userId: string;
-}
-
-export interface InvitedExternalPeerAccess {
-  user: AuthPrincipal;
+export interface InvitedExternalPeerAccess extends AuthExternalPeerInvitationAccess {
   peer: PersonExternalPeer;
-  registration: UserPasskeyRegistration;
 }
 
 export interface AuthAdministrationServiceOptions {
@@ -85,6 +64,7 @@ export interface AuthAdministrationServiceOptions {
   invitations: AuthInvitationService;
   audit: AuthAuditStore;
   management: AuthUserManagementService;
+  linkedBrains: Pick<LinkedBrains, "remove">;
   getChannelDescriptor?: (channelType: string) => ChannelDescriptor | undefined;
   startPasskeyRegistration: (
     userId: string,
@@ -104,6 +84,7 @@ export class AuthAdministrationService {
   private readonly invitations: AuthInvitationService;
   private readonly audit: AuthAuditStore;
   private readonly management: AuthUserManagementService;
+  private readonly linkedBrains: Pick<LinkedBrains, "remove">;
   private readonly getChannelDescriptor:
     ((channelType: string) => ChannelDescriptor | undefined) | undefined;
   private readonly startPasskeyRegistration: (
@@ -122,6 +103,7 @@ export class AuthAdministrationService {
     this.invitations = options.invitations;
     this.audit = options.audit;
     this.management = options.management;
+    this.linkedBrains = options.linkedBrains;
     this.getChannelDescriptor = options.getChannelDescriptor;
     this.startPasskeyRegistration = options.startPasskeyRegistration;
   }
@@ -384,9 +366,14 @@ export class AuthAdministrationService {
             : {}),
           identities: (identitiesByPersonId.get(user.personId) ?? []).map(
             (identity) =>
-              identitySummary(identity, user.id, this.getChannelDescriptor),
+              identitySummary(identity, user.id, {
+                genericChannelLabel: "keep",
+                getChannelDescriptor: this.getChannelDescriptor,
+              }),
           ),
-          passkeys: (passkeysByUserId.get(user.id) ?? []).map(passkeySummary),
+          passkeys: (passkeysByUserId.get(user.id) ?? []).map(
+            ownedPasskeySummary,
+          ),
           externalPeers: externalPeersByPersonId.get(user.personId) ?? [],
         };
       }),
@@ -397,14 +384,19 @@ export class AuthAdministrationService {
     return this.externalPeers.listByPersonId(personId);
   }
 
-  async listUserIdentities(userId: string): Promise<AuthIdentitySummary[]> {
+  async listUserIdentities(userId: string): Promise<AuthIdentityDetail[]> {
     return (await this.identities.listIdentities(userId)).map((identity) =>
-      identitySummary(identity, userId, this.getChannelDescriptor),
+      identityDetail(identity, userId, {
+        genericChannelLabel: "keep",
+        getChannelDescriptor: this.getChannelDescriptor,
+      }),
     );
   }
 
   async listUserPasskeys(userId: string): Promise<AuthPasskeySummary[]> {
-    return (await this.credentials.listPasskeys(userId)).map(passkeySummary);
+    return (await this.credentials.listPasskeys(userId)).map(
+      ownedPasskeySummary,
+    );
   }
 
   async updateUserRole(
@@ -471,13 +463,55 @@ export class AuthAdministrationService {
     return identity;
   }
 
+  /**
+   * A person removes an identity of their own, such as a Matrix account they
+   * linked. Unlike an administrator's removal it leaves their sessions and
+   * tokens alone: the identity never signed them in.
+   */
+  async detachOwnIdentity(input: {
+    userId: string;
+    identityId: string;
+  }): Promise<AuthIdentityRecord> {
+    const user = await this.users.getUser(input.userId);
+    const identity = await this.identities.getIdentity(input.identityId);
+    if (user?.personId !== identity.personId) {
+      throw new Error("This identity is not yours to remove");
+    }
+    // What signs a person in has its own removal, which ends their access
+    // and keeps them one way in.
+    if (identity.type === "oauth" || identity.type === "passkey") {
+      throw new Error("Remove how you sign in under Account → Security");
+    }
+    const detached = await this.identities.detachIdentity(identity.id);
+    await this.audit.append({
+      actorUserId: input.userId,
+      action: "auth.identity.unlinked",
+      targetType: "identity",
+      targetId: identity.id,
+      metadata: { type: identity.type, userId: input.userId },
+    });
+    return detached;
+  }
+
   async detachIdentity(
     identityId: string,
     context: AuthMutationContext = {},
   ): Promise<AuthIdentityRecord> {
-    const identity = await this.identities.detachIdentity(identityId);
-    const user = await this.users.getUserByPersonId(identity.personId);
-    if (user) await this.management.revokeGrants(user.id);
+    const current = await this.identities.getIdentity(identityId);
+    const user = await this.users.getUserByPersonId(current.personId);
+    // A linked brain signs its person in: more ends with it, and it stays
+    // while it is their only way in.
+    const removal =
+      user && current.type === "oauth"
+        ? await this.linkedBrains.remove({
+            userId: user.id,
+            linkId: identityId,
+          })
+        : undefined;
+    const identity = removal
+      ? await this.identities.getIdentity(identityId)
+      : await this.identities.detachIdentity(identityId);
+    if (user && !removal) await this.management.revokeGrants(user.id);
     await this.audit.append({
       ...auditActor(context),
       action: "auth.identity.detached",
@@ -546,51 +580,6 @@ function brainAnchorSummary(
   };
 }
 
-function identitySummary(
-  identity: AuthIdentityRecord,
-  userId: string,
-  getChannelDescriptor?: (channelType: string) => ChannelDescriptor | undefined,
-): AuthIdentitySummary {
-  const label = adminIdentityLabel(identity, getChannelDescriptor);
-  return {
-    id: identity.id,
-    personId: identity.personId,
-    userId,
-    type: identity.type,
-    visibility: identity.visibility,
-    evidence: identity.evidence.map((item) => ({
-      sourceKind: item.sourceKind,
-      ...(item.sourceId ? { sourceId: item.sourceId } : {}),
-      assurance: item.assurance,
-      ...(item.verifiedAt !== null ? { verifiedAt: item.verifiedAt } : {}),
-    })),
-    ...(identity.issuer ? { issuer: identity.issuer } : {}),
-    ...(label ? { label } : {}),
-    ...(identity.verifiedAt !== null
-      ? { verifiedAt: identity.verifiedAt }
-      : {}),
-    ...(identity.revokedAt !== null ? { revokedAt: identity.revokedAt } : {}),
-    createdAt: identity.createdAt,
-  };
-}
-
-function adminIdentityLabel(
-  identity: AuthIdentityRecord,
-  getChannelDescriptor?: (channelType: string) => ChannelDescriptor | undefined,
-): string | undefined {
-  const label = identity.label?.trim();
-  const deliverySubject = identity.deliverySubject?.trim();
-  if (
-    label &&
-    label.length > 0 &&
-    label !== getChannelDescriptor?.(identity.type)?.subjectLabel
-  ) {
-    return label;
-  }
-  if (deliverySubject && deliverySubject.length > 0) return deliverySubject;
-  return label && label.length > 0 ? label : undefined;
-}
-
 function invitationSummary(
   invitation: AuthInvitation,
   expiresAt?: number,
@@ -613,19 +602,5 @@ function invitationSummary(
     ...(invitation.cancelledAt !== null
       ? { cancelledAt: invitation.cancelledAt }
       : {}),
-  };
-}
-
-function passkeySummary(passkey: StoredPasskey): AuthPasskeySummary {
-  return {
-    id: passkey.id,
-    userId: passkey.userId,
-    ...(passkey.transports ? { transports: passkey.transports } : {}),
-    ...(passkey.credentialDeviceType
-      ? { credentialDeviceType: passkey.credentialDeviceType }
-      : {}),
-    credentialBackedUp: passkey.credentialBackedUp,
-    createdAt: passkey.createdAt,
-    updatedAt: passkey.updatedAt,
   };
 }

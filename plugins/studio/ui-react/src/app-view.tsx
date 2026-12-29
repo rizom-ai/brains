@@ -1,6 +1,17 @@
 /** @jsxImportSource react */
+import type { SelectWorkspace } from "./use-studio-navigation-actions";
+import { tabBarStyles } from "./studio-tab-bar.styles";
+import * as stylex from "@stylexjs/stylex";
+import { askStyles } from "./studio-ask-panel.styles";
+import { askFields, type AskDraft } from "./ask-panel-model";
 import { Button, ConfirmDialog } from "@brains/app-ui-react";
-import type { ReactElement, ReactNode } from "react";
+import {
+  lazy,
+  Suspense,
+  useState,
+  type ReactElement,
+  type ReactNode,
+} from "react";
 import { typographyStyles } from "./studio-typography.styles";
 import { libraryStyles as library } from "./studio-library.styles";
 import { StudioStatus } from "./studio-status";
@@ -12,8 +23,8 @@ import {
 import { useStudioNavigationCollapsed } from "./studio-navigation-state";
 import { editorClassName as editorClass } from "./studio-editor.styles";
 import type { EntityTypeInfo, StudioWorkspaceInfo, TypeSchema } from "./api";
-import { TypeSwitcher } from "./entity-fields";
 import { DeleteDialog } from "./editor-status";
+import { entityTitle } from "./ui-utils";
 import { StudioChrome } from "./studio-chrome";
 import {
   navigationClassName as navClass,
@@ -21,20 +32,31 @@ import {
 } from "./studio-navigation.styles";
 
 import type { MobileEditorPane, StudioAppViewProps } from "./app-view-props";
+import {
+  STUDIO_MEDIA_PAGES,
+  type LibraryNavigation,
+} from "./grouping-url-query";
 import { deriveStudioAppModel, workspaceRailBadges } from "./studio-app-model";
+import { menuWorkspace } from "./studio-navigation-model";
 
 import { StudioEditorPane } from "./studio-editor-pane";
 import { StudioLibraryPane } from "./studio-library-pane";
 import { StudioWorkspacePane } from "./studio-workspace-pane";
+import { TypeSwitcher } from "./studio-type-navigation";
 export type { MobileEditorPane, StudioAppViewProps } from "./app-view-props";
 
 /** Pane preferences are presentation-only and stay in the mounted app. */
+/**
+ * Where a phone opens an entry: on what it says, or where a new one is
+ * written. Properties are one tap away; a bodyless record has only them.
+ */
 export function mobileEditorEntry(
   schema: Pick<TypeSchema, "format" | "hasBody">,
   preferred: MobileEditorPane | null,
 ): MobileEditorPane {
   if (!schema.hasBody) return "details";
-  return preferred ?? (schema.format === "raw" ? "preview" : "details");
+  // The writing reads as the page will: an entry opens on it, new or not.
+  return preferred ?? "write";
 }
 
 export function StudioAppStatus(props: {
@@ -50,6 +72,7 @@ export function StudioAppStatus(props: {
         "studio",
         library.frame,
         typographyStyles.operatorRoles,
+        tabBarStyles.space,
       )}
       data-studio-shell=""
     >
@@ -79,28 +102,34 @@ export function StudioAppStatus(props: {
   );
 }
 
-export function StudioAccountWorkspaceView(props: {
+export function StudioPrivateWorkspaceView(props: {
+  libraryNavigation: LibraryNavigation;
+  label: string;
   types: EntityTypeInfo[];
   workspaces: StudioWorkspaceInfo[];
   workspaceId: string;
   selectEntityType: (entityType: string) => void;
-  selectWorkspace: (workspaceId: string) => void;
+  selectWorkspace: SelectWorkspace;
   children: ReactNode;
 }): ReactElement {
   const navigationCollapsed = useStudioNavigationCollapsed();
+  const [toggleHost, setToggleHost] = useState<HTMLSpanElement | null>(null);
   return (
     <div
       className={editorClass(
         "studio",
         library.frame,
         typographyStyles.operatorRoles,
+        tabBarStyles.space,
       )}
       data-view="account"
       data-studio-shell=""
     >
       <StudioChrome
-        contextLabel="Account"
+        contextLabel={props.label}
         navigation={{
+          toggleRef: setToggleHost,
+          ...props.libraryNavigation,
           types: props.types,
           workspaces: props.workspaces,
           activeEntityType: null,
@@ -122,6 +151,8 @@ export function StudioAccountWorkspaceView(props: {
         <aside className={navClass("rail", nav.rail)}>
           <TypeSwitcher
             renderMode="desktop"
+            toggleHost={toggleHost}
+            {...props.libraryNavigation}
             types={props.types}
             active={null}
             onSelect={props.selectEntityType}
@@ -143,6 +174,7 @@ export function StudioAccountWorkspaceView(props: {
 
 export function StudioAppView(props: StudioAppViewProps): ReactElement {
   const navigationCollapsed = useStudioNavigationCollapsed();
+  const [toggleHost, setToggleHost] = useState<HTMLSpanElement | null>(null);
   const {
     activeWorkspaceId,
     types,
@@ -160,43 +192,57 @@ export function StudioAppView(props: StudioAppViewProps): ReactElement {
   } = props;
   const { mode, deleteOpen } = editor;
   const model = deriveStudioAppModel(props);
+  const askPanel = askPanelFor(props, model) ?? commentsPanelFor(props);
   const { editing, canDelete, collectionLabel, workspaceBadges } = model;
+  const menuPage = menuWorkspace(activeWorkspaceId, props.workspaceQuery);
   return (
     <div
       className={editorClass(
         "studio",
         library.frame,
         typographyStyles.operatorRoles,
+        tabBarStyles.space,
       )}
       data-studio-shell=""
       data-view={
         props.groupingView
           ? "grouping"
-          : activeWorkspaceId
-            ? "workspace"
-            : editing
-              ? "editor"
-              : "listing"
+          : props.mediaView
+            ? (props.media?.active ?? "images")
+            : activeWorkspaceId
+              ? "workspace"
+              : editing
+                ? "editor"
+                : "listing"
       }
     >
       <StudioChrome
+        pageTitle={editing ? model.editorHead.title : undefined}
         contextLabel={
           props.groupReturnLabel ??
+          STUDIO_MEDIA_PAGES.find((page) => page.key === props.media?.active)
+            ?.label ??
           props.groupings?.items.find(
             (grouping) => grouping.key === props.groupings?.active,
           )?.label ??
           collectionLabel
         }
         navigation={{
+          toggleRef: setToggleHost,
           groupings: props.groupings,
+          media: props.media,
           types,
           workspaces,
           activeEntityType:
-            activeWorkspaceId || props.groupings?.active ? null : entityType,
-          activeWorkspaceId,
+            activeWorkspaceId || props.groupings?.active || props.media?.active
+              ? null
+              : entityType,
+          activeWorkspaceId: menuPage,
           workspaceBadges,
           selectEntityType,
           selectWorkspace,
+          // A singleton is a page of its own: the tab bar stays below it.
+          editing: editing && !model.entitySchema.isSingleton,
         }}
       />
       <div
@@ -208,33 +254,54 @@ export function StudioAppView(props: StudioAppViewProps): ReactElement {
         )}
         data-studio-body=""
       >
-        <aside className={navClass("rail", nav.rail)}>
+        <aside
+          className={navClass("rail", nav.rail)}
+          aria-label="Studio navigation"
+        >
           <TypeSwitcher
             renderMode="desktop"
+            toggleHost={toggleHost}
+            focus={editing}
             groupings={props.groupings}
+            media={props.media}
             types={types}
             active={
-              activeWorkspaceId || props.groupings?.active ? null : entityType
+              activeWorkspaceId ||
+              props.groupings?.active ||
+              props.media?.active
+                ? null
+                : entityType
             }
             onSelect={selectEntityType}
             workspaces={workspaces}
-            activeWorkspace={activeWorkspaceId}
+            activeWorkspace={menuPage}
             workspaceBadges={workspaceRailBadges(workspaces)}
             onSelectWorkspace={selectWorkspace}
           />
         </aside>
         {props.groupingView ??
+          props.mediaView ??
+          props.homeView ??
           (activeWorkspaceId ? (
             <StudioWorkspacePane {...props} model={model} />
           ) : !editing ? (
             <StudioLibraryPane {...props} model={model} />
           ) : (
-            <StudioEditorPane {...props} model={model} />
+            // One shape with Ask open or closed: opening it must not
+            // rebuild the editor, its caret, scroll and undo history.
+            <div
+              {...stylex.props(askStyles.row, !askPanel && askStyles.closed)}
+            >
+              <main {...stylex.props(askStyles.grow)}>
+                <StudioEditorPane {...props} model={model} />
+              </main>
+              {askPanel}
+            </div>
           ))}
       </div>
       {deleteOpen && mode.kind === "edit" && canDelete && (
         <DeleteDialog
-          entityId={mode.entity.id}
+          title={entityTitle(mode.entity)}
           deleting={deleting}
           onCancel={() => dispatchEditor({ type: "deleteCancelled" })}
           onConfirm={remove}
@@ -252,11 +319,92 @@ export function StudioAppView(props: StudioAppViewProps): ReactElement {
           onConfirm={onNavigationProceed}
         >
           <p>
-            This draft has not been saved. Continue only if you want to leave it
-            behind.
+            Leaving discards your unsaved changes. It won’t undo anything
+            already saved.
           </p>
         </ConfirmDialog>
       )}
     </div>
+  );
+}
+
+// Comments load with their first opening, as Ask does.
+const LazyCommentsPanel = lazy(async () => {
+  const module = await import("./studio-comments-beside");
+  return { default: module.StudioCommentsBeside };
+});
+
+/** Comments beside the open entry, when they are open. */
+function commentsPanelFor(props: StudioAppViewProps): ReactElement | null {
+  const { comments, editor } = props;
+  const { mode } = editor;
+  if (!comments?.open || mode.kind !== "edit") return null;
+  return (
+    <Suspense fallback={null}>
+      <LazyCommentsPanel
+        comments={comments}
+        entry={{ entityType: mode.entity.entityType, entityId: mode.entity.id }}
+        text={editor.body}
+        onClose={() => comments.setOpen(false)}
+      />
+    </Suspense>
+  );
+}
+
+/**
+ * Ask beside the open entry, when it is open and the entry can be assisted.
+ * A proposal goes into the draft through the editor's own changes, so it is
+ * saved, discarded or kept for recovery like any other edit.
+ */
+// Ask loads with its first opening, so editing never waits on Chat.
+const LazyAskPanel = lazy(async () => {
+  const module = await import("./studio-ask-beside");
+  return { default: module.StudioAskBeside };
+});
+
+function askPanelFor(
+  props: StudioAppViewProps,
+  model: ReturnType<typeof deriveStudioAppModel>,
+): ReactElement | null {
+  const { ask, editor, dispatchEditor } = props;
+  const { mode, body } = editor;
+  if (!ask?.open || mode.kind !== "edit" || !model.canAsk) return null;
+  const descriptors = model.entitySchema.fields;
+  const { entity } = mode;
+  const words = (value: unknown): string =>
+    typeof value === "string" ? value : "";
+  const draft: AskDraft = {
+    read: (field) => (field === "body" ? body : words(editor.draft[field])),
+    saved: (field) =>
+      field === "body" ? entity.body : words(entity.frontmatter[field]),
+    write: (field, text, fromBrains) => {
+      const descriptor = descriptors.find(({ name }) => name === field);
+      if (field === "body") dispatchEditor({ type: "bodyChanged", body: text });
+      else if (descriptor)
+        dispatchEditor({ type: "fieldChanged", descriptor, raw: text });
+      dispatchEditor({ type: "answerApplied", brains: fromBrains });
+    },
+  };
+  return (
+    <Suspense fallback={null}>
+      <LazyAskPanel
+        key={`${model.selectedEntityType}:${mode.entity.id}:${ask.roomId ?? ""}`}
+        roomId={ask.roomId}
+        onOpenInChat={ask.openInChat}
+        onMakeNote={ask.makeNote}
+        chatApiPath={ask.chatApiPath}
+        draftStore={ask.draftStore}
+        entityType={model.selectedEntityType}
+        entityId={mode.entity.id}
+        title={model.editorHead.title}
+        typeLabel={model.entryLabel.toLowerCase()}
+        draft={draft}
+        selection={ask.selection}
+        onClearSelection={() => ask.setSelection(null)}
+        fields={model.canAssist ? askFields(descriptors) : []}
+        agents={props.agentTargets}
+        onClose={() => ask.setOpen(false)}
+      />
+    </Suspense>
   );
 }

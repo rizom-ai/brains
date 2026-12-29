@@ -124,7 +124,7 @@ const enabledPolicySchema: Strict<{
       isGuestOrigin,
       "Guest origin must be canonical HTTPS (or loopback HTTP)",
     ),
-  /** The site's preview, served under the same switch, budget and limits. */
+  /** The site's preview, served under the same budget and limits. */
   previewOrigin: z
     .string()
     .refine(
@@ -132,7 +132,7 @@ const enabledPolicySchema: Strict<{
       "Guest preview origin must be canonical HTTPS",
     )
     .optional(),
-  /** The owner authorizes it with a monthly budget; admission needs that authorization. */
+  /** It spends from the brain's budget, and is open only while that has money left. */
   budgeted: z.literal(true).optional(),
   issuance: guestIssuanceLimitsSchema,
   limits: limitsSchema,

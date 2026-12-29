@@ -1,15 +1,17 @@
+import { parseAgentEntity } from "../src/lib/agent-content";
+import {
+  agentDiscoveryPlugins,
+  agentToolsPlugins,
+  installAll,
+} from "./agent-discovery-plugins";
 import { describe, expect, it } from "bun:test";
 import { createPluginHarness, expectSuccess } from "@brains/plugins/test";
 import type { Plugin } from "@brains/plugins";
-import { AgentDiscoveryPlugin } from "../src/plugins/agent-plugin";
-import {
-  AgentToolsPlugin,
-  type AgentToolsConfigInput,
-} from "../src/plugins/agent-tools-plugin";
-import { AgentAdapter } from "../src/adapters/agent-adapter";
-import type { FetchFn } from "../src/lib/fetch-agent-card";
+import type { AgentToolsConfigInput } from "../src";
+import type { FetchLike } from "@brains/utils/fetch-like";
 import { agentEntitySchema } from "../src/schemas/agent";
 import { createTestAgent } from "./fixtures/agent";
+import { requestedUrl } from "@brains/utils/safe-public-fetch";
 
 interface MockHost {
   directory?: unknown;
@@ -17,14 +19,14 @@ interface MockHost {
 }
 
 function createMockNetwork(hosts: Record<string, MockHost>): {
-  fetch: FetchFn;
+  fetch: FetchLike;
   calls: string[];
 } {
   const calls: string[] = [];
   return {
     calls,
-    fetch: async (url: string | URL | Request): Promise<Response> => {
-      const urlString = typeof url === "string" ? url : url.toString();
+    fetch: async (url, init): Promise<Response> => {
+      const urlString = requestedUrl(url, init).toString();
       calls.push(urlString);
       const { hostname, pathname } = new URL(urlString);
       const host = hosts[hostname];
@@ -74,11 +76,11 @@ function directoryOf(...urls: string[]): unknown {
 }
 
 async function setupHarness(network: {
-  fetch: FetchFn;
+  fetch: FetchLike;
 }): Promise<ReturnType<typeof createPluginHarness<Plugin>>> {
   const harness = createPluginHarness<Plugin>({ domain: "self.brain" });
-  await harness.installPlugin(new AgentDiscoveryPlugin());
-  await harness.installPlugin(new AgentToolsPlugin(network.fetch));
+  await installAll(harness, agentDiscoveryPlugins());
+  await installAll(harness, agentToolsPlugins({ fetch: network.fetch }));
   return harness;
 }
 
@@ -91,7 +93,7 @@ type CapturedRecurringCheck = Parameters<
 >[0];
 
 async function setupRecurringCheck(
-  network: { fetch: FetchFn },
+  network: { fetch: FetchLike },
   config: AgentToolsConfigInput = {},
 ): Promise<{
   harness: AgentDiscoveryTestHarness;
@@ -109,14 +111,38 @@ async function setupRecurringCheck(
     },
   });
 
-  await harness.installPlugin(new AgentDiscoveryPlugin());
-  await harness.installPlugin(new AgentToolsPlugin(network.fetch, config));
+  await installAll(harness, agentDiscoveryPlugins());
+  await installAll(
+    harness,
+    agentToolsPlugins({ fetch: network.fetch }, config),
+  );
   const check = registered.check;
   if (!check) throw new Error("Directory recurring check was not registered");
   return { harness, check };
 }
 
 describe("agent_scan_directories", () => {
+  it("asks only the saved peers' directories and the sighted agents' cards", async () => {
+    const network = createMockNetwork({
+      "kai.example": {
+        directory: directoryOf("https://vale.example/a2a"),
+      },
+      "vale.example": { card: createAgentCard("vale.example", "Vale") },
+    });
+    const { harness, check } = await setupRecurringCheck(network);
+    await harness.getEntityService().createEntity({
+      entity: createTestAgent({ id: "kai.example", status: "approved" }),
+    });
+
+    await check.run({ signal: new AbortController().signal });
+
+    // Through the fetch the package was given, on .example hosts only.
+    expect(network.calls).toEqual([
+      "https://kai.example/.well-known/agent-directory.json",
+      "https://vale.example/.well-known/agent-card.json",
+    ]);
+  });
+
   it("reports new agents while suppressing notification delivery by default", async () => {
     const network = createMockNetwork({
       "kai.brain": {
@@ -205,6 +231,8 @@ describe("agent_scan_directories", () => {
     expect(tool?.visibility).toBe("trusted");
     expect(tool?.sideEffects).toBe("external");
     expect(tool?.description).toContain("/.well-known/agent-directory.json");
+    expect(tool?.description).toContain("agent_set_standing");
+    expect(tool?.description).not.toContain("agent_connect");
 
     await harness.reset();
   });
@@ -216,7 +244,7 @@ describe("agent_scan_directories", () => {
     const started = new Promise<void>((resolve) => {
       markStarted = resolve;
     });
-    const fetchFn: FetchFn = (_url, init) =>
+    const fetchFn: FetchLike = (_url, init) =>
       new Promise((_resolve, reject) => {
         markStarted?.();
         init?.signal?.addEventListener(
@@ -246,8 +274,33 @@ describe("agent_scan_directories", () => {
 
     controller.abort(abortReason);
 
-    expect(run).rejects.toBe(abortReason);
+    await expect(run).rejects.toBe(abortReason);
     await run.catch(() => undefined);
+    await harness.reset();
+  });
+
+  it("bounds every directory and card request with a timeout signal", async () => {
+    const network = createMockNetwork({
+      "kai.brain": { directory: directoryOf("https://vale.example/a2a") },
+      "vale.example": { card: createAgentCard("vale.example", "Vale") },
+    });
+    const signals: Array<AbortSignal | undefined> = [];
+    const harness = await setupHarness({
+      fetch: (url, init) => {
+        signals.push(init?.signal ?? undefined);
+        return network.fetch(url, init);
+      },
+    });
+    await harness.getEntityService().createEntity({
+      entity: createTestAgent({ id: "kai.brain", status: "approved" }),
+    });
+
+    // No caller signal: each request still carries one, its timeout.
+    expectSuccess(await harness.executeTool("agent_scan_directories", {}));
+
+    expect(signals).toHaveLength(2);
+    for (const signal of signals) expect(signal).toBeInstanceOf(AbortSignal);
+
     await harness.reset();
   });
 
@@ -311,7 +364,7 @@ describe("agent_scan_directories", () => {
     expect(sighted?.metadata.name).toBe("Vale");
     expect(sighted?.visibility).toBe("public");
     if (!sighted) throw new Error("Expected sighted agent");
-    const parsed = new AgentAdapter().parseEntity(sighted);
+    const parsed = parseAgentEntity(sighted);
     // Sighting provenance rides on the agent entity.
     expect(parsed.frontmatter.introducedBy).toEqual([
       "kai.brain",
@@ -381,7 +434,7 @@ describe("agent_scan_directories", () => {
       agentEntitySchema,
     );
     if (!sighted) throw new Error("Expected sighted agent");
-    const parsed = new AgentAdapter().parseEntity(sighted);
+    const parsed = parseAgentEntity(sighted);
     expect(parsed.frontmatter.introducedBy).toEqual([
       "kai.brain",
       "lumen.brain",
@@ -391,6 +444,62 @@ describe("agent_scan_directories", () => {
     expect(network.calls.some((url) => url.includes("vale.example"))).toBe(
       false,
     );
+
+    await harness.reset();
+  });
+
+  it("leaves a sighting a person approved while the directories were being fetched", async () => {
+    const network = createMockNetwork({
+      "lumen.brain": {
+        directory: directoryOf("https://vale.example/a2a"),
+      },
+    });
+    const harness = await setupHarness(network);
+    const entityService = harness.getEntityService();
+    await entityService.createEntity({
+      entity: createTestAgent({ id: "lumen.brain", status: "approved" }),
+    });
+    await entityService.createEntity({
+      entity: createTestAgent({
+        id: "vale.example",
+        name: "Vale",
+        url: "https://vale.example/a2a",
+        status: "discovered",
+        introducedBy: ["kai.brain"],
+        hops: 2,
+      }),
+    });
+    const approved = createTestAgent({
+      id: "vale.example",
+      name: "Vale",
+      url: "https://vale.example/a2a",
+      status: "approved",
+    });
+    // The approval lands after the scan read the agent, before it writes.
+    const updateEntity = entityService.updateEntity.bind(entityService);
+    let raced = false;
+    entityService.updateEntity = async (
+      request,
+    ): ReturnType<typeof updateEntity> => {
+      if (!raced) {
+        raced = true;
+        await updateEntity({ entity: approved });
+      }
+      return updateEntity(request);
+    };
+
+    const result = await harness.executeTool("agent_scan_directories", {});
+
+    expectSuccess(result);
+    expect(result.data).toMatchObject({ updated: 0 });
+    const stored = await entityService.getEntity(
+      { entityType: "agent", id: "vale.example" },
+      agentEntitySchema,
+    );
+    if (!stored) throw new Error("Expected the agent");
+    const parsed = parseAgentEntity(stored);
+    expect(parsed.frontmatter.status).toBe("approved");
+    expect(parsed.frontmatter.introducedBy).toBeUndefined();
 
     await harness.reset();
   });
@@ -430,7 +539,7 @@ describe("agent_scan_directories", () => {
       agentEntitySchema,
     );
     if (!noor) throw new Error("Expected noor agent");
-    const parsed = new AgentAdapter().parseEntity(noor);
+    const parsed = parseAgentEntity(noor);
     expect(parsed.frontmatter.introducedBy).toBeUndefined();
 
     await harness.reset();
@@ -480,8 +589,165 @@ describe("agent_scan_directories", () => {
     );
     expect(after?.updated).toBe(before?.updated ?? "");
     if (!after) throw new Error("Expected agent after rescan");
-    const parsed = new AgentAdapter().parseEntity(after);
+    const parsed = parseAgentEntity(after);
     expect(parsed.frontmatter.introducedBy).toEqual(["kai.brain"]);
+
+    await harness.reset();
+  });
+  it("asks no directory or card on a private address, nor where a redirect points inside", async () => {
+    const asked: string[] = [];
+    const fetch: FetchLike = async (input, init) => {
+      const url = requestedUrl(input, init).toString();
+      asked.push(url);
+      const { hostname, pathname } = new URL(url);
+      if (pathname === "/.well-known/agent-directory.json") {
+        return hostname === "bouncer.example"
+          ? new Response(null, {
+              status: 307,
+              headers: { location: "https://169.254.169.254/latest/" },
+            })
+          : Response.json(
+              directoryOf("https://127.0.0.1:8443/a2a", "https://[::1]/a2a"),
+            );
+      }
+      // A fetch that follows redirects itself would ask here.
+      if (init?.redirect !== "manual") asked.push("followed");
+      return new Response("not found", { status: 404 });
+    };
+    const harness = createPluginHarness<Plugin>({ domain: "self.brain" });
+    await installAll(harness, agentDiscoveryPlugins());
+    await installAll(
+      harness,
+      agentToolsPlugins({
+        fetch,
+        resolveHostname: async (hostname) =>
+          hostname === "inside.example" ? ["10.0.0.7"] : ["93.184.215.14"],
+      }),
+    );
+    for (const id of ["kai.brain", "bouncer.example", "inside.example"]) {
+      await harness.getEntityService().createEntity({
+        entity: createTestAgent({ id, status: "approved" }),
+      });
+    }
+
+    const result = await harness.executeTool("agent_scan_directories", {});
+
+    expectSuccess(result);
+    expect(result.data).toMatchObject({
+      unreachablePeers: 2,
+      created: 0,
+      unverified: 2,
+    });
+    expect(asked.sort()).toEqual([
+      "https://bouncer.example/.well-known/agent-directory.json",
+      "https://kai.brain/.well-known/agent-directory.json",
+    ]);
+
+    await harness.reset();
+  });
+
+  it("reads at most 100 entries of one peer's directory in a scan", async () => {
+    // The first 100 entries name agents saved already; the rest are new.
+    const known = Array.from({ length: 100 }, (_, i) => `known${i}.example`);
+    const fresh = Array.from({ length: 50 }, (_, i) => `fresh${i}.example`);
+    const network = createMockNetwork({
+      "kai.brain": {
+        directory: directoryOf(
+          ...[...known, ...fresh].map((host) => `https://${host}/a2a`),
+        ),
+      },
+      ...Object.fromEntries(
+        fresh.map((host) => [host, { card: createAgentCard(host, "Fresh") }]),
+      ),
+    });
+    const harness = await setupHarness(network);
+    const entityService = harness.getEntityService();
+    await entityService.createEntity({
+      entity: createTestAgent({ id: "kai.brain", status: "approved" }),
+    });
+    for (const id of known) {
+      await entityService.createEntity({
+        entity: {
+          ...createTestAgent({ id, status: "approved" }),
+          visibility: "restricted",
+        },
+      });
+    }
+
+    const result = await harness.executeTool("agent_scan_directories", {});
+
+    expectSuccess(result);
+    expect(result.data).toMatchObject({ created: 0, alreadyKnown: 100 });
+    expect(
+      network.calls.filter((url) => url.endsWith("/agent-card.json")),
+    ).toEqual([]);
+
+    await harness.reset();
+  });
+
+  it("checks and saves at most 100 new agents in a scan, whatever the directories list", async () => {
+    const listed = (prefix: string): string[] =>
+      Array.from({ length: 80 }, (_, i) => `${prefix}${i}.example`);
+    const hosts = [...listed("a"), ...listed("b")];
+    const network = createMockNetwork({
+      "kai.brain": {
+        directory: directoryOf(...listed("a").map((h) => `https://${h}/a2a`)),
+      },
+      "lea.brain": {
+        directory: directoryOf(...listed("b").map((h) => `https://${h}/a2a`)),
+      },
+      ...Object.fromEntries(
+        hosts.map((host) => [host, { card: createAgentCard(host, "Listed") }]),
+      ),
+    });
+    const harness = await setupHarness(network);
+    for (const id of ["kai.brain", "lea.brain"]) {
+      await harness.getEntityService().createEntity({
+        entity: createTestAgent({ id, status: "approved" }),
+      });
+    }
+
+    const result = await harness.executeTool("agent_scan_directories", {});
+
+    expectSuccess(result);
+    expect(result.data).toMatchObject({ created: 100 });
+    expect(
+      network.calls.filter((url) => url.endsWith("/agent-card.json")),
+    ).toHaveLength(100);
+    expect(
+      await harness.getEntityService().listEntities({ entityType: "agent" }),
+    ).toHaveLength(102);
+
+    await harness.reset();
+  });
+
+  it("leaves a sighting unverified when its card points at another host", async () => {
+    const network = createMockNetwork({
+      "kai.brain": {
+        directory: directoryOf("https://vale.example/a2a"),
+      },
+      "vale.example": {
+        card: {
+          ...createAgentCard("vale.example", "Vale"),
+          url: "https://elsewhere.example/a2a",
+        },
+      },
+    });
+    const harness = await setupHarness(network);
+    const entityService = harness.getEntityService();
+    await entityService.createEntity({
+      entity: createTestAgent({ id: "kai.brain", status: "approved" }),
+    });
+
+    const result = await harness.executeTool("agent_scan_directories", {});
+
+    expectSuccess(result);
+    expect(result.data).toMatchObject({ created: 0, unverified: 1 });
+    for (const id of ["vale.example", "elsewhere.example"]) {
+      expect(
+        await entityService.getEntity({ entityType: "agent", id }),
+      ).toBeNull();
+    }
 
     await harness.reset();
   });

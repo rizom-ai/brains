@@ -1,5 +1,8 @@
 import { describe, expect, test, spyOn } from "bun:test";
-import { createTestEntity } from "@brains/entity-service/test";
+import {
+  createMockAssetStore,
+  createTestEntity,
+} from "@brains/entity-service/test";
 import type { BaseEntity } from "@brains/plugins";
 import {
   createMockServicePluginContext,
@@ -34,7 +37,10 @@ async function fixture(): Promise<{
   const files = new FileOperations(dir, {
     serializeEntity: (e): string => e.content,
     hasEntityType: (): boolean => true,
+    openAsset: createMockAssetStore().openAsset,
     getEntityTypes: (): string[] => [],
+    fileExtension: (): ".md" | ".yaml" => ".md",
+    deserializeEntity: (): Record<string, never> => ({}),
     getEntityTypeConfig: (): { containedIn?: string } => ({}),
   });
   let pending: DurableEntityExportIntent[] = [];
@@ -44,9 +50,11 @@ async function fixture(): Promise<{
     logger: context.logger,
     debounceMs: 60_000,
     directorySync: {
-      fileOps: files,
-      suppressWatchPaths: (): void => {},
-      isPendingDelete: (): boolean => false,
+      writeEntityFile: (entity): Promise<void> => files.writeEntity(entity),
+      removeEntityFiles: (entityType, id): Promise<void> =>
+        files.deleteEntityFiles(entityType, id),
+      pendingDelete: async (): Promise<undefined> => undefined,
+      completePendingDelete: async (): Promise<void> => {},
     },
     entityService: {
       listPendingEntityExports: async (): Promise<

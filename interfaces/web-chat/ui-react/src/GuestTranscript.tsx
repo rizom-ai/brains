@@ -3,7 +3,8 @@ import type { ReactElement } from "react";
 import { Streamdown } from "streamdown";
 import { ASK_SOURCE_ATTRIBUTE, answeredBy } from "@brains/contracts";
 import {
-  getGuestSourceCards,
+  getGuestDisplayCards,
+  RELATED_READING_ID,
   type ChatCard,
   type ChatHistoryMessage,
 } from "@brains/contracts/chat";
@@ -88,9 +89,11 @@ function SourceLinks({
           {...(source.brain ? { "data-ask-brain": source.brain.name } : {})}
         >
           <span className="brain-box-source-mark" aria-hidden="true" />
-          {source.brain && (
+          {source.brain && source.brain.name !== source.title ? (
             <b className="brain-box-source-brain">{source.brain.name}</b>
-          )}
+          ) : !source.brain && source.entityType === "agent" ? (
+            <span className="brain-box-source-brain">Profile</span>
+          ) : null}
           {source.url ? (
             <a href={source.url} target="_blank" rel="noopener noreferrer">
               {source.title}
@@ -108,7 +111,9 @@ export function GuestTranscript({
   messages,
   assistantLabel = "Brain",
   sourceLinks = false,
+  afterAnswer,
 }: {
+  afterAnswer?: (index: number) => ReactElement | null;
   messages: ChatHistoryMessage[];
   /** Who answers, e.g. the site owner's name. */
   assistantLabel?: string;
@@ -117,7 +122,7 @@ export function GuestTranscript({
 }): ReactElement {
   return (
     <section className="guest-messages" aria-label="Conversation">
-      {messages.map((message) => (
+      {messages.map((message, index) => (
         <article
           key={message.id}
           className={`guest-message guest-${message.role}`}
@@ -132,13 +137,36 @@ export function GuestTranscript({
             <p className="brain-box-asked-before">Asked before</p>
           )}
           {message.role === "assistant" &&
-            getGuestSourceCards(message.cards).map((card) =>
-              sourceLinks ? (
+            getGuestDisplayCards(message.cards).map((card) =>
+              card.id === RELATED_READING_ID ? (
+                <details
+                  key={card.id}
+                  className="web-chat-sources-card brain-box-reading"
+                >
+                  <summary className="web-chat-sources-summary">
+                    {card.title}
+                  </summary>
+                  <ul className="brain-box-sources">
+                    {card.sources.map((item) => (
+                      <li key={item.id}>
+                        <a
+                          href={item.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          {item.title}
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              ) : sourceLinks ? (
                 <SourceLinks key={card.id} card={card} owner={assistantLabel} />
               ) : (
                 <SourcesPart key={card.id} data={card} openInNewTab />
               ),
             )}
+          {message.role === "assistant" && afterAnswer?.(index)}
         </article>
       ))}
     </section>

@@ -1,3 +1,11 @@
+import { AUTH_USER_ROLES, studioSharedHref } from "@brains/contracts";
+import {
+  MAIL_FONT,
+  MAIL_INK,
+  MAIL_MONO,
+  MAIL_MUTED,
+  renderMailFrame,
+} from "@brains/utils/mail-frame";
 import { escapeHtml } from "@brains/utils/string-utils";
 import { z } from "@brains/utils/zod";
 
@@ -37,7 +45,7 @@ const invitationEmailInputSchema: z.ZodObject<{
   setupUrl: z.ZodURL;
   expiresAt: z.ZodNumber;
   brainName: z.ZodString;
-  role: z.ZodEnum<{ admin: "admin"; trusted: "trusted" }>;
+  role: z.ZodEnum<{ admin: "admin"; trusted: "trusted"; public: "public" }>;
   inviterName: z.ZodOptional<z.ZodString>;
   purpose: z.ZodOptional<z.ZodString>;
   links: typeof onboardingLinksSchema;
@@ -47,7 +55,7 @@ const invitationEmailInputSchema: z.ZodObject<{
   /** Unix seconds, as stored on the setup token. */
   expiresAt: z.number().int().positive(),
   brainName: z.string().trim().min(1),
-  role: z.enum(["admin", "trusted"]),
+  role: z.enum(AUTH_USER_ROLES),
   inviterName: z.string().trim().min(1).optional(),
   /** The brain character's purpose, and where the brain serves chat, Studio and AI tools. */
   ...onboardingDetailsSchema.shape,
@@ -127,6 +135,7 @@ const PASSKEY_NOTE =
 const ROLE_PHRASES = {
   admin: "an admin",
   trusted: "a trusted member",
+  public: "a Public reader",
 } as const;
 
 export function renderOnboardingEmail(
@@ -152,14 +161,17 @@ export function renderOnboardingEmail(
       PASSKEY_NOTE,
       `This link works once and expires on ${formatExpiry(parsed.expiresAt)}. ${opening.forwardNote}`,
     ],
-    sections: onboardingSections(
-      {
-        chat: resolve(parsed.links.chat),
-        studio: resolve(parsed.links.studio),
-        aiTools: resolve(parsed.links.aiTools),
-      },
-      parsed.kind === "anchor-setup" ? "your brain" : "the brain",
-    ),
+    sections:
+      parsed.kind === "invitation" && parsed.role === "public"
+        ? readerSections(sharedWithMeUrl(url.origin, parsed.links.studio))
+        : onboardingSections(
+            {
+              chat: resolve(parsed.links.chat),
+              studio: resolve(parsed.links.studio),
+              aiTools: resolve(parsed.links.aiTools),
+            },
+            parsed.kind === "anchor-setup" ? "your brain" : "the brain",
+          ),
     footer: [
       "Lost access to your passkey? Ask whoever runs this brain for a new setup link.",
       "Didn’t expect this email? Ignore it — the link expires on its own.",
@@ -210,9 +222,10 @@ function invitationOpening(
       { strong: url.host },
       ` as ${ROLE_PHRASES[input.role]}. Set up your passkey to accept.`,
     ],
-    purpose: input.purpose
-      ? `What it’s for: ${sentence(input.purpose)}`
-      : undefined,
+    purpose:
+      input.role !== "public" && input.purpose
+        ? `What it’s for: ${sentence(input.purpose)}`
+        : undefined,
     buttonLabel: "Accept and set up your passkey",
     forwardNote: "Don’t forward it — it’s tied to you.",
   };
@@ -223,7 +236,32 @@ function sentence(text: string): string {
   return /[.!?…]$/.test(text) ? text : `${text}.`;
 }
 
-/** The onboarding both recipients get once they are signed in. */
+/** Only point readers to a mounted Studio on this brain, never an external host. */
+export function sharedWithMeUrl(
+  issuer: string,
+  studio?: string,
+): string | undefined {
+  if (!studio?.startsWith("/") || /[?#]/.test(studio)) return undefined;
+  const url = new URL(studioSharedHref(studio), issuer);
+  return url.origin === new URL(issuer).origin ? url.href : undefined;
+}
+
+function readerSections(href: string | undefined): Section[] {
+  const label = "Library → Shared with me";
+  return [
+    {
+      heading: "After you sign in",
+      paragraphs: [
+        [
+          "This invitation sets up your account. Nothing has been shared with you yet. An Admin can share individual items with you after you accept.",
+        ],
+        ...(href ? [["Find them in ", { link: { label, href } }, "."]] : []),
+      ],
+    },
+  ];
+}
+
+/** Onboarding for the anchor and team members. */
 function onboardingSections(
   links: {
     chat?: string | undefined;
@@ -308,11 +346,10 @@ function renderText(copy: EmailCopy): string {
     .concat("\n");
 }
 
-const FONT = "-apple-system,'Segoe UI',Helvetica,Arial,sans-serif";
-const MONO = "ui-monospace,SFMono-Regular,Menlo,Consolas,monospace";
-const INK = "#1d2126";
-const MUTED = "#5f6873";
-const FAINT = "#7a838d";
+const FONT = MAIL_FONT;
+const MONO = MAIL_MONO;
+const INK = MAIL_INK;
+const MUTED = MAIL_MUTED;
 
 function runHtml(run: Run): string {
   if (typeof run === "string") return escapeHtml(run);
@@ -363,25 +400,19 @@ function renderHtml(copy: EmailCopy): string {
     )
     .join("");
 
-  return `<!doctype html>
-<html lang="en">
-<head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><title>${escapeHtml(copy.subject)}</title></head>
-<body style="margin:0;padding:0;background:#f6f7f8;">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f6f7f8;"><tr><td align="center" style="padding:32px 16px;">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border:1px solid #e1e4e8;border-radius:8px;">
-<tr><td style="padding:32px 32px 8px;font-family:${FONT};color:${INK};">
+  return renderMailFrame({
+    title: copy.subject,
+    rows: [
+      `<tr><td style="padding:32px 32px 8px;font-family:${FONT};color:${INK};">
 <p style="margin:0 0 6px;font-size:13px;color:${MUTED};">${escapeHtml(copy.host)}</p>
 <h1 style="margin:0 0 16px;font-size:22px;line-height:1.3;font-weight:600;">${escapeHtml(copy.heading)}</h1>
 <p style="margin:0 0 24px;font-size:15px;line-height:1.6;">${copy.intro.map(runHtml).join("")}</p>
 ${copy.purpose ? `<p style="margin:-8px 0 24px;padding:10px 14px;border-left:3px solid ${INK};background:#f6f7f8;font-size:14px;line-height:1.5;color:${INK};">${escapeHtml(copy.purpose)}</p>` : ""}
 <table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="background:${INK};border-radius:6px;"><a href="${setupHref}" style="display:inline-block;padding:12px 22px;font-size:15px;font-weight:600;color:#ffffff;text-decoration:none;">${escapeHtml(copy.buttonLabel)}</a></td></tr></table>
 ${notes}
-</td></tr>
-${copy.sections.map(sectionHtml).join("\n")}
-<tr><td style="padding:24px 32px 32px;font-family:${FONT};font-size:12px;line-height:1.5;color:${FAINT};">${footer}</td></tr>
-</table>
-</td></tr></table>
-</body>
-</html>
-`;
+</td></tr>`,
+      ...copy.sections.map(sectionHtml),
+    ],
+    footer,
+  });
 }

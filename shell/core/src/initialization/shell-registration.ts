@@ -1,6 +1,5 @@
 import { knowledgeQueryTemplate } from "@brains/content-service";
 import {
-  BaseEntityFormatter,
   FallbackEntityAdapter,
   baseEntitySchema,
   type IEntityRegistry,
@@ -9,15 +8,16 @@ import {
   AnchorProfileAdapter,
   BrainCharacterAdapter,
 } from "@brains/identity-service";
-import type {
-  Plugin,
-  PluginManager,
-  PluginRegistrationContext,
+import {
+  FatalPluginConfigurationError,
+  type Plugin,
+  type PluginManager,
+  type PluginRegistrationContext,
 } from "@brains/plugins";
 import type { TemplateRegistry } from "@brains/templates";
 import type { Logger } from "@brains/utils/logger";
 
-import { SHELL_ENTITY_TYPES, SHELL_TEMPLATE_NAMES } from "../constants";
+import { SHELL_ENTITY_TYPES } from "../constants";
 export interface PluginInitializeOptions {
   registerOnly?: boolean;
   registrationContext?: PluginRegistrationContext;
@@ -32,20 +32,6 @@ export function registerShellTemplates(
     knowledgeQueryTemplate,
   );
   logger.debug("Shell system templates registered");
-}
-
-export function registerBaseEntityDisplayTemplate(
-  templateRegistry: TemplateRegistry,
-  logger: Logger,
-): void {
-  templateRegistry.register(SHELL_TEMPLATE_NAMES.BASE_ENTITY_DISPLAY, {
-    name: "base-entity-display",
-    description: "Display template for base entities",
-    schema: baseEntitySchema,
-    formatter: new BaseEntityFormatter(),
-    requiredPermission: "public",
-  });
-  logger.debug("Base entity display template registered");
 }
 
 /**
@@ -79,6 +65,9 @@ export function registerBrainCharacterSupport(
       classification: "system",
       projectionSource: false,
       projectionSourceRole: "excluded",
+      // The brain's public identity: its dashboard and agent card show it.
+      fixedVisibility: "public",
+      ownWordsOnly: true,
     },
   );
   logger.debug("Brain character entity support registered");
@@ -93,7 +82,11 @@ export function registerAnchorProfileSupport(
     SHELL_ENTITY_TYPES.ANCHOR_PROFILE,
     profileAdapter.schema,
     profileAdapter,
-    { classification: "system", projectionSourceRole: "canonical" },
+    {
+      classification: "system",
+      projectionSourceRole: "canonical",
+      ownWordsOnly: true,
+    },
   );
   logger.debug("Anchor profile entity support registered");
 }
@@ -108,9 +101,13 @@ export async function initializeConfiguredPlugins(options: {
 
   // The worker runs no interfaces; it gets only their channels and senders.
   const executionOnly = initOptions?.registrationContext?.executionOnly;
-  const configuredPlugins = executionOnly
-    ? plugins.filter((plugin) => plugin.type !== "interface")
-    : plugins;
+  const interfaces = executionOnly
+    ? plugins.filter((plugin) => plugin.type === "interface")
+    : [];
+  const configuredPlugins = plugins.filter(
+    (plugin) => !interfaces.includes(plugin),
+  );
+  for (const { id } of interfaces) pluginManager.noteRunElsewhere(id);
   logger.debug(`Found ${configuredPlugins.length} plugins to register`);
 
   for (const plugin of configuredPlugins) {
@@ -121,14 +118,17 @@ export async function initializeConfiguredPlugins(options: {
   await pluginManager.initializePlugins(initOptions?.registrationContext);
   if (executionOnly)
     await pluginManager.registerInterfaceChannels(
-      plugins.filter((plugin) => plugin.type === "interface"),
+      interfaces,
       initOptions.registrationContext,
     );
 
   if (!initOptions?.registerOnly) {
     for (const { id, error } of pluginManager.getFailedPlugins()) {
       const plugin = pluginManager.getPlugin(id);
-      if (plugin?.requiresDaemonStartup?.()) {
+      if (
+        error instanceof FatalPluginConfigurationError ||
+        plugin?.requiresDaemonStartup?.()
+      ) {
         throw error;
       }
     }

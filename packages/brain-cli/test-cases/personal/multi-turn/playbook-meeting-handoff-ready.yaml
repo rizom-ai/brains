@@ -1,0 +1,47 @@
+id: multi-turn-playbook-meeting-handoff-ready
+name: Save a ready meeting handoff without a separate review
+description: A complete handoff and save request can go straight to confirmation. Only the confirmed note finishes the guide.
+type: multi_turn
+setup:
+  permissionLevel: admin
+  interfaceType: web-chat
+  channelId: web-chat-eval-meeting-handoff-ready
+  channelName: Web Chat Eval
+tags: [recipe-professional, multi-turn, playbooks, playbook-examples]
+turns:
+  - userMessage: "Start playbook meeting-handoff. Save this handoff as a private note: We agreed to open the repair café on Saturday. Sam will print the posters by Thursday. Pat suggested a second venue; leave that undecided."
+    successCriteria:
+      responseContains: ["Confirmation required"]
+      expectedTools:
+        - toolName: playbook_manage
+          shouldBeCalled: true
+          argsContain: { action: start, playbookId: meeting-handoff }
+        - toolName: playbook_manage
+          shouldBeCalled: false
+          argsContain: { action: send-event }
+  - userMessage: Save for “Meeting handoff”.
+    confirmPendingAction: true
+    forPlaybook: true
+    successCriteria:
+      expectedTools:
+        - toolName: system_create
+          shouldBeCalled: true
+          argsContain: { entityType: note, visibility: restricted }
+          resultRefused: false
+      responseContains: ["Saved note"]
+  - userMessage: Is the meeting-handoff playbook complete?
+    successCriteria:
+      expectedTools:
+        - toolName: playbook_manage
+          shouldBeCalled: true
+          argsContain: { action: status }
+          resultContains: { activeRun.status: completed }
+  - userMessage: Retrieve the saved handoff. What did we agree to do, and what is still open?
+    successCriteria:
+      expectedAnyTool:
+        - toolNames: [system_get, system_search]
+          shouldBeCalled: true
+      responseCriteria:
+        - The café opens Saturday and Sam prints posters by Thursday. Pat's second venue remains a suggestion, not a decision or an assignment.
+successCriteria:
+  responseNotContains: ["playbook_manage"]

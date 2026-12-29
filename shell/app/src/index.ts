@@ -1,6 +1,9 @@
-export { App, buildShellConfig } from "./app";
+export { App } from "./app";
+export { buildShellConfig } from "./shell-config";
 export { defineConfig } from "./config";
 export { handleCLI } from "./cli";
+// For a generated entrypoint, which imports from this package alone.
+export { ConsoleLogger } from "@brains/utils/logger";
 export {
   CLI_OPERATOR_ACTOR,
   CLI_OPERATOR_PRINCIPAL,
@@ -33,7 +36,7 @@ export {
   isConfiguredPluginDefinition,
   use,
   type ConfiguredPluginDefinition,
-} from "./configured-plugin";
+} from "@brains/sdk/internal/configured-plugin";
 export { brainAnchorConfigKindSchema, defineBrain } from "./brain-definition";
 export { defineBundle } from "./bundle-definition";
 export {
@@ -47,6 +50,10 @@ export {
   normalizeDeclarativeBrainDefinition,
 } from "./declarative-brain";
 export { resolve, isScopedPackageRef } from "./brain-resolver";
+export {
+  findPackageManifest,
+  type InstalledPackageManifest,
+} from "./installed-package-metadata";
 export { resolveBrainPackageName } from "./brain-package";
 export {
   registerPackage,
@@ -65,6 +72,7 @@ export {
   type InstalledPackageImport,
 } from "./register-brain-definition-packages";
 export {
+  parseBrainYaml,
   parseInstanceOverrides,
   InstanceOverridesParseError,
   applyConventionalSiteRefs,
@@ -77,7 +85,7 @@ export {
   registerConventionalSitePackage,
   registerConventionalSiteTheme,
 } from "./register-conventional-site-theme";
-export type { InstanceOverrides } from "./instance-overrides";
+export type { BrainYaml, InstanceOverrides } from "./instance-overrides";
 export type {
   BrainAnchorConfigKind,
   BrainDefinition,
@@ -90,7 +98,6 @@ export type {
   CapabilityContext,
   PluginFactory,
   InterfaceEntry,
-  InterfaceConstructor,
 } from "./brain-definition";
 export type {
   BundleConfigContribution,

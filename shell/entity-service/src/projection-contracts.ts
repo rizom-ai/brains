@@ -5,7 +5,10 @@ import {
   type JsonValue,
 } from "@brains/contracts";
 import { z } from "@brains/utils/zod";
-import { contentVisibilitySchema, type ContentVisibility } from "./visibility";
+import {
+  contentVisibilitySchema,
+  type ContentVisibility,
+} from "@brains/contracts";
 
 export type ProjectionJsonValue = JsonValue;
 export type ProjectionJsonObject = JsonObject;

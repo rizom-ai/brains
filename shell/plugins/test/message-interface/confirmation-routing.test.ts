@@ -13,6 +13,28 @@ describe("routeConfirmationResponse", () => {
     ).toEqual({ kind: "not-confirmation" });
   });
 
+  it("requires an exact addressed yes for an outgoing message", () => {
+    const approvalId = "approval:peer-123";
+    const approvalIds = new Set([approvalId]);
+    for (const message of [
+      "yes",
+      `do not say yes ${approvalId}`,
+      `yes ${approvalId} please`,
+    ]) {
+      expect(routeConfirmationResponse({ message, approvalIds }).kind).toBe(
+        "notice",
+      );
+    }
+    expect(
+      routeConfirmationResponse({ message: `yes ${approvalId}`, approvalIds }),
+    ).toEqual({ kind: "confirm", approvalId, confirmed: true });
+    expect(routeConfirmationResponse({ message: "no", approvalIds })).toEqual({
+      kind: "confirm",
+      approvalId,
+      confirmed: false,
+    });
+  });
+
   it("confirms a single pending approval with yes", () => {
     expect(
       routeConfirmationResponse({

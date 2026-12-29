@@ -1,9 +1,7 @@
-import { createMockShell } from "@brains/plugins/test";
+import { toSdkError } from "@brains/contracts";
+import { createMockShell, recordStudioWorkspaces } from "@brains/plugins/test";
 import { describe, expect, it } from "bun:test";
 import {
-  STUDIO_WORKSPACE_REGISTER_MESSAGE,
-  InboxRegistry,
-  createServicePluginContext,
   type StudioWorkspaceActor,
   type StudioWorkspaceRegistration,
   type InboxActor,
@@ -11,11 +9,7 @@ import {
 } from "@brains/plugins";
 
 import { z } from "@brains/utils/zod";
-import {
-  InboxDataSource,
-  InboxOperatorService,
-  registerUnifiedInboxStudioWorkspace,
-} from "../src";
+import { createUnifiedInboxPlugin } from "./unified-inbox-plugin";
 
 const admin: StudioWorkspaceActor = {
   interfaceType: "studio",
@@ -34,14 +28,27 @@ it("does not mistake an unavailable source for an all-clear", async () => {
   expect(result).not.toContain("Nothing needs attention for these filters.");
 });
 
-it("gives an empty collection actionable guidance without a redundant pager", async () => {
+it("says an unfiltered empty inbox is clear, without blaming filters or a redundant pager", async () => {
   const { workspace } = await setup({ empty: true });
   const result = JSON.stringify(await workspace.dataProvider(admin, {}));
   expect(result).toContain('"id":"inbox-empty"');
+  expect(result).toContain("Nothing needs you right now.");
   expect(result).toContain(
-    "Change Source or Urgency to inspect other incoming work.",
+    "Incoming messages from your sources appear here as they arrive.",
   );
+  expect(result).not.toContain("these filters");
+  expect(result).not.toContain("Change Source or Priority");
   expect(result).not.toContain('"id":"inbox-pagination"');
+});
+it("points a filtered empty inbox at its filters", async () => {
+  const { workspace } = await setup({ empty: true });
+  const result = JSON.stringify(
+    await workspace.dataProvider(admin, { urgency: "high" }),
+  );
+  expect(result).toContain("Nothing needs attention for these filters.");
+  expect(result).toContain(
+    "Change Source or Priority to inspect other incoming work.",
+  );
 });
 it("keeps selected source content when filtering leaves no matching rows", async () => {
   const { workspace } = await setup();
@@ -54,6 +61,34 @@ it("keeps selected source content when filtering leaves no matching rows", async
   expect(result).toContain('"id":"inbox-detail"');
   expect(result).toContain("Original request");
   expect(result).not.toContain('"id":"inbox-empty"');
+});
+
+describe("an Inbox action run from Studio", () => {
+  it("does not run an action its source confirms without that confirmation", async () => {
+    const { workspace, actors } = await setup();
+
+    // Archive confirms at its source; a run that brings no confirmation is
+    // refused there, whatever the button claimed.
+    const outcome = await workspace
+      .actionHandler?.(
+        {
+          actionId: "run",
+          input: {
+            sourceId: "mail-items",
+            itemId: "mail-1",
+            actionId: "archive",
+          },
+        },
+        admin,
+      )
+      .then(
+        () => "ran",
+        () => "refused",
+      );
+
+    expect(outcome).toBe("refused");
+    expect(actors).toEqual([]);
+  });
 });
 
 const preparedConfirmationSchema = z.object({
@@ -75,6 +110,7 @@ const item: InboxItem = {
 };
 
 async function setup(options?: {
+  item?: InboxItem;
   failAction?: boolean;
   sourceUnavailable?: boolean;
   empty?: boolean;
@@ -98,30 +134,20 @@ async function setup(options?: {
       visibility: "admin",
     });
   }
-  let workspace: StudioWorkspaceRegistration | undefined;
-  shell
-    .getMessageBus()
-    .subscribe<StudioWorkspaceRegistration, { workspaceUrl: string }>(
-      STUDIO_WORKSPACE_REGISTER_MESSAGE,
-      async (message) => {
-        workspace = message.payload;
-        return {
-          success: true,
-          data: { workspaceUrl: "/studio/workspaces/inbox" },
-        };
-      },
-    );
+  const { registered } = recordStudioWorkspaces(shell, {
+    host: () => "/studio/workspaces/inbox",
+  });
   let open = true;
   const actors: InboxActor[] = [];
   const detailActors: InboxActor[] = [];
-  const registry = new InboxRegistry();
+  const registry = shell.getInboxRegistry();
   registry.registerSource("mail-plugin", {
     sourceId: "mail-items",
     displayName: "Email Triage",
     list: async () => {
       if (options?.sourceUnavailable)
         throw new Error("private mailbox failure");
-      return open && !options?.empty ? [item] : [];
+      return open && !options?.empty ? [options?.item ?? item] : [];
     },
     resolveDetail: async (_itemId, actor) => {
       detailActors.push(actor);
@@ -169,16 +195,37 @@ async function setup(options?: {
     applies: ({ item: candidate }) => candidate.entityRef !== undefined,
     resolve: () => ({ href: "/private/create/path" }),
   });
+  followUps.registerKind("action-board", {
+    kind: "track-as-action-item",
+    label: "Track as action item",
+    priority: 15,
+    mode: "universal",
+    permissionLevel: "trusted",
+    applies: ({ item: candidate }) => candidate.entityRef !== undefined,
+    resolve: () => ({ href: "/private/board/path" }),
+  });
+  followUps.registerKind("conversation-memory", {
+    kind: "open-in-memory",
+    label: "Open in Memory",
+    priority: 12,
+    mode: "declared",
+    permissionLevel: "trusted",
+    contextSchema: z.record(z.string(), z.string()),
+    applies: () => true,
+    resolve: () => ({ href: "/private/memory/path" }),
+  });
   followUps.finalize();
-  const operator = new InboxOperatorService(
-    registry,
-    new InboxDataSource(registry),
-    followUps,
-  );
-  const context = createServicePluginContext(shell, "unified-inbox");
-  expect(await registerUnifiedInboxStudioWorkspace(context, operator)).toBe(
-    "/studio/workspaces/inbox",
-  );
+  const plugin = createUnifiedInboxPlugin();
+  await plugin.register(shell);
+  await plugin.finalizeRegistration?.();
+  await plugin.ready?.();
+  // Studio's URL for the workspace is where the Inbox's way in points.
+  expect(
+    (await shell.getAppInfo()).interactions.find(
+      ({ id }) => id === "unified-inbox",
+    )?.href,
+  ).toBe("/studio/workspaces/inbox");
+  const [workspace] = registered;
   if (!workspace) throw new Error("Unified inbox workspace was not registered");
   return {
     workspace,
@@ -236,6 +283,7 @@ describe("unified inbox Studio registration", () => {
               type: "list",
               items: [
                 {
+                  tone: "warn",
                   metadata: ["Email Triage", item.receivedAt, "high priority"],
                 },
               ],
@@ -278,7 +326,7 @@ describe("unified inbox Studio registration", () => {
     expect(fixture.detailActors).toEqual([{ permissionLevel: "admin" }]);
     expect(await fixture.workspace.badgeProvider?.(admin)).toBe(1);
 
-    expect(
+    await expect(
       fixture.workspace.dataProvider(admin, {
         sourceId: "missing-source",
         urgency: "urgent",
@@ -287,6 +335,35 @@ describe("unified inbox Studio registration", () => {
         "facet.category": "orphaned",
       }),
     ).rejects.toThrow("invalid query state");
+  });
+
+  it("opens an item with who it is from, when it came and its priority, as its row showed", async () => {
+    const fixture = await setup();
+    const workspace = await fixture.workspace.dataProvider(admin, {
+      selected: "mail-items:mail-1",
+    });
+    expect(workspace).toMatchObject({
+      view: {
+        blocks: expect.arrayContaining([
+          expect.objectContaining({
+            type: "detail",
+            open: expect.objectContaining({
+              blocks: expect.arrayContaining([
+                {
+                  type: "key-values",
+                  id: "inbox-detail-facts",
+                  items: [
+                    { label: "From", value: "Email Triage" },
+                    { label: "Received", value: item.receivedAt },
+                    { label: "Priority", value: "High" },
+                  ],
+                },
+              ]),
+            }),
+          }),
+        ]),
+      },
+    });
   });
 
   it("uses typed contact links without depending on an Admin URL", async () => {
@@ -298,6 +375,59 @@ describe("unified inbox Studio registration", () => {
     });
     expect(JSON.stringify(workspace)).toContain('"entityType":"person"');
     expect(JSON.stringify(workspace)).not.toContain("/access/people");
+  });
+
+  it("offers to track an item on the Board, as the Board's follow-up says", async () => {
+    const fixture = await setup();
+
+    const opened = JSON.stringify(
+      await fixture.workspace.dataProvider(admin, {
+        selected: "mail-items:mail-1",
+      }),
+    );
+
+    expect(opened).toContain(
+      '{"label":"Track as action item","target":{"kind":"launch","launch":{"target":"inbox-track-action-item","sourceId":"mail-items","title":"Time-sensitive request","summary":"A content-safe routing summary.","entityType":"mail-item","entityId":"mail-1"}}}',
+    );
+    expect(opened).not.toContain("/private/");
+  });
+
+  it("opens Memory where an item says its entries are", async () => {
+    const fixture = await setup({
+      item: {
+        ...item,
+        followUps: [
+          {
+            kind: "open-in-memory",
+            context: {
+              channel: "discord:guild:product",
+              selected: "product-decision-42-1",
+            },
+          },
+        ],
+      },
+    });
+
+    const opened = JSON.stringify(
+      await fixture.workspace.dataProvider(admin, {
+        selected: "mail-items:mail-1",
+      }),
+    );
+
+    expect(opened).toContain(
+      '{"label":"Open in Memory","target":{"kind":"launch","launch":{"target":"memory","channel":"discord:guild:product","selected":"product-decision-42-1"}}}',
+    );
+    expect(opened).not.toContain("/private/");
+
+    // An item that declares nothing gets no way into Memory.
+    const plain = await setup();
+    expect(
+      JSON.stringify(
+        await plain.workspace.dataProvider(admin, {
+          selected: "mail-items:mail-1",
+        }),
+      ),
+    ).not.toContain('"target":"memory"');
   });
 
   it("keeps follow-ups out of the collection until an item is opened", async () => {
@@ -319,15 +449,11 @@ describe("unified inbox Studio registration", () => {
     const input = {
       sourceId: "mail-items",
       itemId: "mail-1",
-      capability: {
-        id: "archive",
-        label: "Archive",
-        confirmation: "prepared",
-      },
+      actionId: "archive",
     };
     const prepared = preparedConfirmationSchema.parse(
       await fixture.workspace.actionHandler(
-        { actionId: "run-inbox-action", input, mode: "prepare" },
+        { actionId: "run", input, mode: "prepare" },
         admin,
       ),
     );
@@ -335,10 +461,10 @@ describe("unified inbox Studio registration", () => {
     expect(fixture.actors).toEqual([]);
 
     fixture.withdraw();
-    expect(
+    await expect(
       fixture.workspace.actionHandler(
         {
-          actionId: "run-inbox-action",
+          actionId: "run",
           input,
           confirmationToken: prepared.token,
         },
@@ -346,6 +472,15 @@ describe("unified inbox Studio registration", () => {
       ),
     ).rejects.toThrow("invalid or stale");
     expect(fixture.actors).toEqual([]);
+    // A withdrawn action cannot be prepared again, and Studio says why.
+    expect(
+      await fixture.workspace
+        .actionHandler({ actionId: "run", input, mode: "prepare" }, admin)
+        .then(
+          () => "prepared",
+          (error: unknown) => toSdkError(error).toJSON(),
+        ),
+    ).toEqual({ code: "not_found", message: "Inbox item or action not found" });
   });
 
   it("maps only the Studio permission and fixes source exceptions", async () => {
@@ -356,30 +491,26 @@ describe("unified inbox Studio registration", () => {
     const input = {
       sourceId: "mail-items",
       itemId: "mail-1",
-      capability: {
-        id: "archive",
-        label: "Archive",
-        confirmation: "prepared",
-      },
+      actionId: "archive",
     };
     const prepared = preparedConfirmationSchema.parse(
       await fixture.workspace.actionHandler(
-        { actionId: "run-inbox-action", input, mode: "prepare" },
+        { actionId: "run", input, mode: "prepare" },
         admin,
       ),
     );
-    expect(
+    await expect(
       fixture.workspace.actionHandler(
         {
-          actionId: "run-inbox-action",
+          actionId: "run",
           input,
           confirmationToken: prepared.token,
         },
         admin,
       ),
-    ).rejects.toThrow('action "run-inbox-action" failed');
+    ).rejects.toThrow('action "run" failed');
     expect(fixture.actors).toEqual([{ permissionLevel: "admin" }]);
-    expect(
+    await expect(
       fixture.workspace.actionHandler({ type: "private" }, admin),
     ).rejects.toThrow("invalid action request");
   });

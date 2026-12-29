@@ -1,10 +1,16 @@
 /** @jsxImportSource react */
-import { useEffect, useRef, type ReactElement, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ReactElement,
+  type ReactNode,
+} from "react";
 import * as stylex from "@stylexjs/stylex";
 import { saveStyles as s } from "./studio-save.styles";
 import { StudioStatus } from "./studio-status";
 import type { GitSyncState } from "./api";
-import { ConfirmDialog } from "@brains/app-ui-react";
+import { Button, ConfirmDialog } from "@brains/app-ui-react";
 import type { SaveState } from "./editor-workflow";
 
 export function SaveStateNotice(props: {
@@ -13,6 +19,9 @@ export function SaveStateNotice(props: {
 }): ReactElement | null {
   const { state } = props;
   const summary = useRef<HTMLDivElement>(null);
+  // A conflict card can fold to its title, so it never stays over the fields
+  // being compared.
+  const [folded, setFolded] = useState(false);
   useEffect(() => {
     if (
       state.kind === "error" &&
@@ -33,7 +42,7 @@ export function SaveStateNotice(props: {
       </StudioStatus>
     ) : (
       <StudioStatus tone="good" save>
-        Saved through the entity service.
+        Saved.
       </StudioStatus>
     );
   }
@@ -44,11 +53,26 @@ export function SaveStateNotice(props: {
         role="alert"
         data-studio-conflict=""
       >
-        <h4 {...stylex.props(s.conflictTitle)}>
-          The manuscript changed elsewhere
-        </h4>
-        <p {...stylex.props(s.conflictCopy)}>{state.message}</p>
-        {props.conflictActions}
+        <div {...stylex.props(s.conflictHead)}>
+          <h4 {...stylex.props(s.conflictTitle)}>
+            This entry changed elsewhere
+          </h4>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            aria-expanded={!folded}
+            onClick={() => setFolded(!folded)}
+          >
+            {folded ? "Show" : "Hide"}
+          </Button>
+        </div>
+        {!folded && (
+          <>
+            <p {...stylex.props(s.conflictCopy)}>{state.message}</p>
+            {props.conflictActions}
+          </>
+        )}
       </section>
     );
   }
@@ -62,8 +86,9 @@ export function SaveStateNotice(props: {
         aria-label="Save failed"
       >
         <StudioStatus tone="error" save>
-          {state.message}
-          {state.issues?.length ? " Your draft is unchanged." : ""}
+          {state.issues?.length
+            ? `${state.issues.length === 1 ? "1 field needs" : `${state.issues.length} fields need`} a change; your edits are still here.`
+            : state.message}
         </StudioStatus>
         {state.issues && state.issues.length > 0 && (
           <details>
@@ -95,10 +120,16 @@ export function SaveStateNotice(props: {
   return null;
 }
 
-export function editorSaveLabel(state: SaveState, dirty: boolean): string {
+export function editorSaveLabel(
+  state: SaveState,
+  dirty: boolean,
+  mode: "create" | "first-save" | "edit" = "edit",
+): string {
   if (state.kind === "saving") return "Saving…";
   if (state.kind === "conflict") return "Conflict — your changes are not saved";
   if (state.kind === "error") return "Save failed — your changes are not saved";
+  if (mode === "create") return "Not created yet";
+  if (mode === "first-save") return "Not saved yet";
   return dirty ? "Unsaved changes" : "Saved";
 }
 
@@ -219,14 +250,15 @@ export function PipelineStations(props: {
 }
 
 export function DeleteDialog(props: {
-  entityId: string;
+  /** What the entry is called, as its heading shows it. */
+  title: string;
   deleting?: boolean;
   onCancel: () => void;
   onConfirm: () => void;
 }): ReactElement {
   return (
     <ConfirmDialog
-      mark="×"
+      mark="⌫"
       title="Delete this entry?"
       titleId="delete-title"
       cancelLabel="Keep entry"
@@ -237,8 +269,8 @@ export function DeleteDialog(props: {
       onConfirm={props.onConfirm}
     >
       <p>
-        The exported file for <code>{props.entityId}</code> will be removed. Its
-        history remains recoverable in git.
+        This removes “{props.title}” and its file. Earlier versions stay in the
+        content history.
       </p>
     </ConfirmDialog>
   );

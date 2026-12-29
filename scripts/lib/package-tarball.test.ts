@@ -45,7 +45,7 @@ describe("readPackageManifestFromTarball", () => {
       "package/README.md": "# Missing manifest",
     });
 
-    expect(
+    await expect(
       readPackageManifestFromTarball(tarball, "@rizom/site-missing@1.0.0"),
     ).rejects.toThrow(
       "@rizom/site-missing@1.0.0 tarball does not contain package/package.json",
@@ -57,7 +57,7 @@ describe("readPackageManifestFromTarball", () => {
       "package/package.json": '{"name":',
     });
 
-    expect(
+    await expect(
       readPackageManifestFromTarball(tarball, "@rizom/site-invalid@1.0.0"),
     ).rejects.toThrow(
       "Could not parse package/package.json from @rizom/site-invalid@1.0.0 tarball",
@@ -69,15 +69,15 @@ describe("readPackageManifestFromTarball", () => {
       "package/package.json": JSON.stringify(["not", "an", "object"]),
     });
 
-    expect(
+    await expect(
       readPackageManifestFromTarball(tarball, "@rizom/site-array@1.0.0"),
     ).rejects.toThrow(
       "package/package.json from @rizom/site-array@1.0.0 tarball is not an object",
     );
   });
 
-  it("reports a corrupt archive", () => {
-    expect(
+  it("reports a corrupt archive", async () => {
+    await expect(
       readPackageManifestFromTarball(
         new Blob(["not a tar archive"]),
         "@rizom/site-corrupt@1.0.0",

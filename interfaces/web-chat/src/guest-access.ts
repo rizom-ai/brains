@@ -1,9 +1,9 @@
-import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import {
   coerceConversationMetadata,
-  type IRuntimeStateNamespace,
-  type IRuntimeStateStore,
-} from "@brains/plugins";
+  type ClassRuntimeState,
+  type ClassRuntimeStateStore,
+} from "@brains/sdk/internal/interface-runtime";
 import { z } from "@brains/utils/zod";
 import type { WebChatConversation } from "./conversation-access";
 import {
@@ -19,6 +19,7 @@ import {
   guestInterfaceType,
   guestConversationOwnershipSchema,
 } from "@brains/contracts/chat";
+import { sha256Hex } from "@brains/utils/hash";
 
 const visitorSchema: z.ZodObject<
   {
@@ -54,13 +55,13 @@ type StoredVisitor = z.output<typeof storedVisitorSchema>;
  * Leases are fixed and bounded by idle expiry; reads never extend them.
  */
 export class GuestVisitorStore {
-  private readonly store: IRuntimeStateStore<StoredVisitor>;
+  private readonly store: ClassRuntimeStateStore<StoredVisitor>;
   private readonly issuance: GuestIssuance;
   private readonly policy: GuestPolicy;
   private readonly now: () => number;
 
   constructor(
-    runtimeState: IRuntimeStateNamespace,
+    runtimeState: ClassRuntimeState,
     policy: GuestPolicy,
     now: () => number = Date.now,
   ) {
@@ -281,9 +282,7 @@ export class GuestVisitorStore {
   }
 
   private key(token: string, policy: EnabledGuestPolicy): string {
-    return createHash("sha256")
-      .update(`${policy.origin}\0${token}`)
-      .digest("hex");
+    return sha256Hex(`${policy.origin}\0${token}`);
   }
 
   private secure(policy: EnabledGuestPolicy): boolean {

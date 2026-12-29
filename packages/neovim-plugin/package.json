@@ -1,0 +1,19 @@
+{
+  "name": "@brains/neovim-plugin",
+  "license": "AGPL-3.0-only",
+  "version": "0.2.0-alpha.1281",
+  "devDependencies": {
+    "@brains/typescript-config": "workspace:*",
+    "@brains/utils": "workspace:*",
+    "@brains/vault-sync": "workspace:*",
+    "@types/node": "^24.13.3",
+    "bun-types": "^1.5.0",
+    "typescript": "^7.1.2"
+  },
+  "private": true,
+  "scripts": {
+    "test": "sh test/run.sh",
+    "typecheck": "bun check --no-script --declaration"
+  },
+  "type": "module"
+}

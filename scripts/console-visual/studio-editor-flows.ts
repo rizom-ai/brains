@@ -1,23 +1,18 @@
-import { isRecord } from "@brains/utils/is-record";
-import { systemFixtures } from "../fixtures/studio-system";
 import {
   type VisualCase,
-  auditStudioAccessibility,
+  auditAccessibility,
   recordVisualCapture,
   saveArtifactScreenshot,
   screenshot,
   settleVisualCapture,
 } from "./capture";
-import type { FixtureServerState } from "./fixture-routes";
 import {
-  activateWorkspaceTab,
-  blurLabel,
+  ESCAPE_KEY,
   clickSelector,
   clickText,
   elementBounds,
   evaluatePage,
   evaluatePageWith,
-  fillLabel,
   pointerDownSelector,
   pressKey,
   runPageChecks,
@@ -26,66 +21,36 @@ import {
   waitForText,
   waitForVisualStability,
 } from "./page";
-import { entity } from "./studio-fixtures";
+import {
+  verifyImagePicker,
+  verifyLinkPicker,
+} from "./studio-body-picker-flows";
 import { verifyNativeDateFits } from "./studio-checks";
 
-const studioSaveSelector = ".studio-editor-head-save";
-
-/** Phone System editors switch body modes without hiding Properties. */
-export async function exerciseSystemBodyModes(
-  page: Bun.WebView,
-): Promise<void> {
-  for (const label of ["Preview", "Source"]) {
-    await evaluatePage(page, () => {
-      document
-        .querySelector('[aria-label="Editor body view"]')
-        ?.scrollIntoView({ block: "center" });
-    });
-    await activateWorkspaceTab(page, label);
-    await waitForPage(`inline ${label} mode`, () =>
-      evaluatePageWith(
-        page,
-        (expected) => {
-          const selected = document.querySelector(
-            '[aria-label="Editor body view"] [aria-selected="true"]',
-          );
-          return selected?.textContent.trim() === expected;
-        },
-        label,
-      ),
-    );
-    if (!(await elementBounds(page, "[data-studio-properties]")))
-      throw new Error("Body mode changes must not hide System Properties");
-  }
-  await evaluatePage(page, () => {
-    const content = document.querySelector<HTMLElement>(
-      "[data-studio-editor-content]",
-    );
-    if (content) content.scrollTop = 0;
-  });
-}
-
 /**
- * Opens the delete confirmation. Phone tucks the control behind the •••
- * disclosure; wider widths show it in the pipeline bar.
+ * An open entry folds the navigation to its rail. Browsing an area opens it
+ * without leaving the entry, and the fold control ends the browse.
  */
-export async function exerciseStudioDelete({
-  page,
-  viewport,
-}: VisualCase): Promise<void> {
-  if (viewport.width <= 640) {
-    await pointerDownSelector(
-      page,
-      'button[aria-label="More document actions"]',
+async function verifyEditorFocus(page: Bun.WebView): Promise<void> {
+  const railWidth = (width: number): Promise<boolean> =>
+    page.evaluate<boolean>(
+      `Math.round(document.querySelector(".rail").getBoundingClientRect().width) === ${width}`,
     );
-    await clickSelector(page, '[role="menuitem"]');
-  } else {
-    await clickSelector(
-      page,
-      '[data-studio-save-bar] [data-slot="button"][data-variant="danger"]',
-    );
-  }
-  await waitForSelector(page, ".delete-modal");
+  await waitForPage(
+    "an open entry folds the navigation",
+    async () =>
+      (await railWidth(68)) &&
+      !(await page.evaluate<boolean>(
+        'Boolean(document.querySelector(".studio-leaf-rail"))',
+      )),
+  );
+  const entryPath = await page.evaluate<string>("location.pathname");
+  await clickText(page, ".studio-area-link", "Publish");
+  await waitForPage("browsing opens the navigation", () => railWidth(232));
+  if ((await page.evaluate<string>("location.pathname")) !== entryPath)
+    throw new Error("Browsing Publish left the open entry");
+  await clickSelector(page, ".studio-navigation-collapse");
+  await waitForPage("the fold control ends the browse", () => railWidth(68));
 }
 
 /**
@@ -97,53 +62,51 @@ export async function exerciseStudioEditor({
   viewport,
   climate,
 }: VisualCase): Promise<void> {
+  if (viewport.width > 900) await verifyEditorFocus(page);
   if (viewport.width <= 640) {
-    await pointerDownSelector(page, ".studio-mobile-tabs button");
-    await clickText(page, '[role="menuitem"]', "Preview");
-    await waitForSelector(page, '[data-mobile-pane="preview"]');
+    await evaluatePage(page, () => {
+      const dock = document.querySelector("[data-studio-save-bar]");
+      const pane = document
+        .querySelector(".cm-scroller")
+        ?.getBoundingClientRect();
+      if (
+        !dock?.querySelector("[data-markdown-toggle]") ||
+        !dock.textContent.includes("words")
+      )
+        throw Error("Phone editor must keep the count and Markdown together");
+      if (
+        dock.querySelector("[data-studio-save-state]") ||
+        !pane ||
+        pane.top > 57 ||
+        pane.bottom < dock.getBoundingClientRect().top - 1
+      )
+        throw Error(
+          "The saved writing must use the space between both phone bars",
+        );
+    });
   }
-  await runPageChecks(page, [
-    codeTokensHighlighted,
-    codeTokensContrast,
-    interceptCodeCopies,
-  ]);
-  await clickSelector(page, '[data-streamdown="code-block-copy-button"]');
-  await waitForPage("code copied without line numbers or token markup", () =>
-    evaluatePageWith(
-      page,
-      (expected) => document.documentElement.dataset["copiedCode"] === expected,
-      entity.body.split("```ts\n")[1]?.split("\n```")[0] ?? "",
-    ),
+  // An entry opens on the writing, drawn as it reads.
+  await verifyLivePreview(
+    page,
+    `${viewport.width}x${viewport.height}-${climate}`,
   );
-  await waitForPage("copy action restored", () =>
-    evaluatePage(
-      page,
-      () =>
-        document.querySelector('[data-streamdown="code-block-copy-button"]')
-          ?.innerHTML === document.documentElement.dataset["copyIcon"],
-    ),
-  );
-  await verifyMarkdownKeyboardScrolling(page);
   await waitForVisualStability(page);
   await evaluatePage(page, () => {
-    document
-      .querySelectorAll<HTMLElement>(
-        '[data-streamdown="code-block-body"], [data-streamdown="table-wrapper"]',
-      )
-      .forEach((region) => {
-        region.scrollLeft = 0;
-        region.blur();
-      });
-    const preview = document.querySelector("[data-studio-preview]");
-    if (preview) preview.scrollTop = 0;
+    const content = document.querySelector<HTMLElement>(
+      "[data-studio-editor-content], .cm-scroller",
+    );
+    if (content) content.scrollTop = 0;
+    (document.activeElement as HTMLElement | null)?.blur();
+    // The editor pins its frame; nothing above it should stay scrolled.
+    window.scrollTo(0, 0);
+    document.scrollingElement?.scrollTo(0, 0);
   });
   await saveArtifactScreenshot(
     page,
     `studio-markdown-${viewport.width}x${viewport.height}-${climate}.png`,
   );
   if (viewport.width <= 640) {
-    await pointerDownSelector(page, ".studio-mobile-tabs button");
-    await clickText(page, '[role="menuitem"]', "Properties");
+    await pullUpPhoneDetails(page);
   }
   await clickText(page, "summary", "Sync details");
   await evaluatePage(page, () => {
@@ -157,31 +120,43 @@ export async function exerciseStudioEditor({
       throw new Error("Sync diagnostics must remain visible on every viewport");
   });
   await clickText(page, "summary", "Sync details");
+  // On a phone the capture shows the writing: Details goes back down.
+  if (viewport.width <= 640)
+    await clickText(page, "[data-studio-details-sheet] button", "Done");
 }
 
 // Page checks: serialized into the page, so each is self-contained.
 
-function codeTokensHighlighted(): void {
-  const keyword = document.querySelector<HTMLElement>(
-    '[data-code-token="keyword"]',
-  );
-  const plain = document.querySelector<HTMLElement>(
-    '[data-code-token="plain"]',
-  );
+function liveWritingDrawn(): void {
+  const writing = document.querySelector('.cm-content[aria-label="Writing"]');
+  if (!writing) throw new Error("The editor must open on the writing");
+  const text = writing.textContent;
+  if (text.includes("](https") || text.includes("## Responsive"))
+    throw new Error("Live preview left Markdown marks in the writing");
+  if (document.querySelectorAll(".cm-live-bullet").length < 3)
+    throw new Error("Live preview must draw bullets");
+  if (!document.querySelector(".cm-live-quote"))
+    throw new Error("Live preview must draw the quote");
+  if (document.querySelector(".cm-live-link")?.textContent !== "field notes")
+    throw new Error("Live preview must draw the link as its words");
+  const table = document.querySelector(".cm-live-table th");
+  if (table?.textContent !== "Surface")
+    throw new Error("Live preview must draw the table");
+  const code = [...document.querySelectorAll(".cm-live-code span")];
+  const line = document.querySelector(".cm-live-code");
   if (
-    !keyword ||
-    !plain ||
-    getComputedStyle(keyword).color === getComputedStyle(plain).color
+    !line ||
+    !code.some(
+      (span) => getComputedStyle(span).color !== getComputedStyle(line).color,
+    )
   )
-    throw new Error("Code tokens lost theme-aware highlighting");
+    throw new Error("Code in the writing lost its highlighting");
 }
 
-function codeTokensContrast(): void {
+function liveCodeContrast(): void {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 1;
-  const context = canvas.getContext("2d", {
-    willReadFrequently: true,
-  });
+  const context = canvas.getContext("2d", { willReadFrequently: true });
   if (!context) throw new Error("Cannot measure syntax contrast");
   const luminance = (pixel: Uint8ClampedArray): number => {
     const linear = (index: number): number => {
@@ -193,8 +168,9 @@ function codeTokensContrast(): void {
     return 0.2126 * linear(0) + 0.7152 * linear(1) + 0.0722 * linear(2);
   };
   for (const token of document.querySelectorAll<HTMLElement>(
-    "[data-code-token]",
+    ".cm-live-code span",
   )) {
+    if (!token.textContent.trim()) continue;
     const ancestors: Element[] = [];
     for (let node: Element | null = token; node; node = node.parentElement)
       ancestors.unshift(node);
@@ -215,213 +191,168 @@ function codeTokensContrast(): void {
         (Math.min(background, foreground) + 0.05) <
       4.5
     )
-      throw new Error(
-        `Insufficient ${token.dataset["codeToken"]} syntax contrast`,
-      );
-  }
-}
-
-/** Records clipboard writes and the copy icon, to verify the copy action. */
-function interceptCodeCopies(): void {
-  Object.defineProperty(navigator, "clipboard", {
-    configurable: true,
-    value: {
-      writeText: async (text: string): Promise<void> => {
-        document.documentElement.dataset["copiedCode"] = text;
-      },
-    },
-  });
-  const copy = document.querySelector(
-    '[data-streamdown="code-block-copy-button"]',
-  );
-  if (copy) document.documentElement.dataset["copyIcon"] = copy.innerHTML;
-}
-
-async function verifyMarkdownKeyboardScrolling(
-  page: Bun.WebView,
-): Promise<void> {
-  for (const slot of ["code-block-body", "table-wrapper"]) {
-    const overflowing = await evaluatePageWith(
-      page,
-      (name) => {
-        const region = document.querySelector<HTMLElement>(
-          `[data-streamdown="${name}"]`,
-        );
-        if (region?.tabIndex !== 0 || !region.getAttribute("aria-label"))
-          throw new Error("Markdown overflow is not keyboard accessible");
-        region.focus();
-        return region.scrollWidth > region.clientWidth;
-      },
-      slot,
-    );
-    if (overflowing) {
-      await pressKey(page, {
-        key: "ArrowRight",
-        code: "ArrowRight",
-        windowsVirtualKeyCode: 39,
-      });
-      await waitForPage("markdown keyboard scrolling", () =>
-        evaluatePageWith(
-          page,
-          (name) =>
-            (document.querySelector(`[data-streamdown="${name}"]`)
-              ?.scrollLeft ?? 0) > 0,
-          slot,
-        ),
-      );
-    }
+      throw new Error(`Insufficient code contrast for "${token.textContent}"`);
   }
 }
 
 /**
- * Saves with an unchanged title: the fixture answers 409, raising the
- * reconcile card above the save bar; comparing must keep the draft.
+ * The writing's tools: the formatting bar beside it on a wide screen, the /
+ * menu on a new line, and undo taking the document back to what it was.
  */
-export async function exerciseStudioConflict(page: Bun.WebView): Promise<void> {
-  await clickSelector(page, studioSaveSelector);
-  await waitForSelector(page, "[data-studio-conflict]");
-  await clickText(page, "button", "Compare changes");
-  await waitForSelector(page, '[role="dialog"]');
-  await waitForPage("latest conflict version loaded", () =>
-    evaluatePage(page, () => {
-      const fields = document.querySelectorAll<HTMLTextAreaElement>(
-        '[role="dialog"] textarea',
-      );
-      return (
-        fields.length === 2 &&
-        fields[1]?.value.includes("Notes from the rhizome") === true
-      );
-    }),
+async function verifyWritingTools(
+  page: Bun.WebView,
+  capture: string,
+): Promise<void> {
+  const lines = (): Promise<number> =>
+    evaluatePage(page, () => document.querySelectorAll(".cm-line").length);
+  const before = await lines();
+  if (
+    (await evaluatePage(page, () => innerWidth > 640)) &&
+    !(await elementBounds(page, '[role="toolbar"][aria-label="Formatting"]'))
+  )
+    throw new Error("The formatting bar must sit beside the writing");
+  await evaluatePage(page, () => {
+    document
+      .querySelector<HTMLElement>('.cm-content[aria-label="Writing"]')
+      ?.focus();
+  });
+  await pressKey(page, {
+    key: "End",
+    code: "End",
+    windowsVirtualKeyCode: 35,
+    modifiers: 2,
+  });
+  await pressKey(page, {
+    key: "Enter",
+    code: "Enter",
+    windowsVirtualKeyCode: 13,
+    text: "\r",
+  });
+  await pressKey(page, {
+    key: "/",
+    code: "Slash",
+    windowsVirtualKeyCode: 191,
+    text: "/",
+  });
+  await waitForText(page, "Heading");
+  await waitForSelector(page, ".cm-tooltip-autocomplete");
+  await evaluatePage(page, () => {
+    if (innerWidth > 640) return;
+    const bar = document.querySelector("[data-format-bar]");
+    if (
+      !bar?.querySelector('[aria-label="Show Markdown"]') ||
+      bar.scrollWidth > bar.clientWidth + 1
+    )
+      throw Error("Phone formatting tools must fit alongside the mode switch");
+    for (const button of bar.querySelectorAll("button")) {
+      const { width, height } = button.getBoundingClientRect();
+      if (width && (width < 44 || height < 44))
+        throw Error("Phone formatting controls need 44px targets");
+    }
+  });
+  await waitForVisualStability(page);
+  await recordVisualCapture(
+    `studio-editor-slash-${capture}.png`,
+    await screenshot(page),
   );
-  await clickText(page, '[role="dialog"] button', "Use latest version");
-  await waitForText(page, "Replace your local draft?");
-  await clickText(page, "button", "Keep my draft");
-  await clickSelector(page, '[role="dialog"] [aria-label="Close"]');
-  await waitForPage("comparison closed without replacing draft", () =>
-    evaluatePage(
+  await pressKey(page, ESCAPE_KEY);
+  // Undo, as many steps as the typing took, leaves the document as it was.
+  for (const _step of [1, 2, 3]) {
+    if ((await lines()) === before) break;
+    await pressKey(page, {
+      key: "z",
+      code: "KeyZ",
+      windowsVirtualKeyCode: 90,
+      modifiers: 2,
+    });
+  }
+  if ((await lines()) !== before)
+    throw new Error("Undo must take the writing back to what it was");
+  await verifyImagePicker(page, capture);
+  await verifyLinkPicker(page, capture);
+  // The selection belongs to the editor. The window shortcut must not
+  // replace its link picker with Search after CodeMirror handles the key.
+  await evaluatePage(page, () =>
+    document
+      .querySelector<HTMLElement>('.cm-content[aria-label="Writing"]')
+      ?.focus(),
+  );
+  await pressKey(page, {
+    key: "Home",
+    code: "Home",
+    windowsVirtualKeyCode: 36,
+    modifiers: 2,
+  });
+  await pressKey(page, {
+    key: "ArrowRight",
+    code: "ArrowRight",
+    windowsVirtualKeyCode: 39,
+    modifiers: 8,
+  });
+  await pressKey(page, {
+    key: "k",
+    code: "KeyK",
+    windowsVirtualKeyCode: 75,
+    modifiers: 2,
+  });
+  await waitForSelector(page, '[data-link-picker] input[aria-label="Link to"]');
+  if (
+    !(await evaluatePage(
       page,
       () =>
-        !document.querySelector('[role="dialog"]') &&
-        !!document.querySelector("[data-studio-conflict]"),
-    ),
-  );
-  await evaluatePage(page, () => {
-    const active = document.activeElement;
-    if (
-      !(active instanceof HTMLElement) ||
-      active.textContent !== "Compare changes"
-    )
-      throw new Error("Comparison did not restore trigger focus");
-    active.blur();
-  });
+        document.activeElement?.getAttribute("aria-label") === "Link to" &&
+        !document.querySelector("[data-studio-palette]"),
+    ))
+  )
+    throw new Error("Search took over the link shortcut");
+  await pressKey(page, ESCAPE_KEY);
 }
 
 /**
- * Two validation aspects in one frame: a server-rejected save (the fixture
- * 400s on "!!") pins the pipeline error line, then an emptied required title
- * pins the :user-invalid outline.
+ * The writing reads as the page will: its marks drawn away off the cursor's
+ * line, its code in color, its table drawn; ⌘/ shows the Markdown and back.
  */
-export async function exerciseStudioInvalid({
-  page,
-  viewport,
-}: VisualCase): Promise<void> {
-  await fillLabel(page, "Title", "Notes from the rhizome!!");
-  if (viewport.width <= 640) {
-    await pointerDownSelector(page, ".studio-mobile-tabs button");
-    await clickText(page, '[role="menuitem"]', "Source");
-    await waitForSelector(page, '[data-mobile-pane="write"]');
-  }
-  await clickSelector(page, studioSaveSelector);
-  await waitForSelector(page, '[aria-invalid="true"]');
+async function verifyLivePreview(
+  page: Bun.WebView,
+  capture: string,
+): Promise<void> {
+  await showBodyMode(page, "write");
+  await waitForSelector(page, ".cm-live-table");
+  await runPageChecks(page, [liveWritingDrawn, liveCodeContrast]);
   await evaluatePage(page, () => {
-    const input = document.querySelector<HTMLInputElement>(
-      '[aria-invalid="true"]',
-    );
-    if (
-      !input ||
-      document.activeElement !== input ||
-      !input.value.endsWith("!!")
-    )
-      throw new Error(
-        "Server validation must focus the rejected field without changing its draft",
-      );
-    if (
-      !document
-        .getElementById(input.getAttribute("aria-describedby") ?? "")
-        ?.textContent.includes("Title may not contain")
-    )
-      throw new Error("Field error has no accessible description");
+    document
+      .querySelector<HTMLElement>('.cm-content[aria-label="Writing"]')
+      ?.focus();
   });
-  await fillLabel(page, "Title", "");
-  if (viewport.width <= 640) {
-    await pointerDownSelector(page, ".studio-mobile-tabs button");
-    await clickText(page, '[role="menuitem"]', "Preview");
-    await waitForSelector(page, '[data-mobile-pane="preview"]');
-    await clickSelector(page, studioSaveSelector);
-    await waitForSelector(page, '[data-mobile-pane="details"]');
-    await waitForPage("native validation focuses the revealed property", () =>
-      evaluatePage(
-        page,
-        () =>
-          document.activeElement instanceof HTMLInputElement &&
-          !document.activeElement.validity.valid,
-      ),
+  await pressKey(page, {
+    key: "/",
+    code: "Slash",
+    windowsVirtualKeyCode: 191,
+    modifiers: 2,
+  });
+  await waitForSelector(page, '[data-body-mode="markdown"]');
+  await evaluatePage(page, () => {
+    const source = document.querySelector(
+      '.cm-content[aria-label="Markdown source"]',
     );
-  }
-  await blurLabel(page, "Title");
-  await waitForPage("invalid title field", () =>
-    page.evaluate<boolean>(
-      'document.querySelector("[data-studio-field] input:user-invalid") !== null',
-    ),
+    if (!source?.textContent.includes("```ts"))
+      throw new Error("The Markdown view must show the plain Markdown");
+  });
+  await showBodyMode(page, "write");
+  await verifyWritingTools(page, capture);
+  // Pressing the table opens its Markdown where it is.
+  await pointerDownSelector(page, ".cm-live-table");
+  await waitForPage("the table opens as Markdown", () =>
+    evaluatePage(page, () => document.querySelector(".cm-live-table") === null),
   );
-}
-
-/** Exercises explicit recovery before leaving a second upload pending. */
-export async function exerciseStudioUpload(page: Bun.WebView): Promise<void> {
-  for (const name of ["retry-cover.png", "verdigris-board.png"]) {
-    const selected = await evaluatePageWith(
-      page,
-      async ({ selector, url, name, mediaType }) => {
-        const input = document.querySelector(selector);
-        if (!(input instanceof HTMLInputElement)) return false;
-        const response = await fetch(url);
-        const file = new File([await response.arrayBuffer()], name, {
-          type: mediaType,
-        });
-        const transfer = new DataTransfer();
-        transfer.items.add(file);
-        input.files = transfer.files;
-        input.dispatchEvent(new Event("input", { bubbles: true }));
-        input.dispatchEvent(new Event("change", { bubbles: true }));
-        return true;
-      },
-      {
-        selector: '[data-studio-field="image"] input[type="file"]',
-        url: "/fixture/verdigris.png",
-        name,
-        mediaType: "image/png",
-      },
-    );
-    if (!selected) throw new Error("Could not select Studio upload input");
-    if (name === "retry-cover.png") {
-      await waitForText(page, "Fixture upload interrupted");
-      await clickText(
-        page,
-        '[data-studio-field="image"] button',
-        "Retry upload",
-      );
-      await waitForText(page, "Save changes to keep this reference");
-      await waitForText(page, "image/recovered-cover");
-    } else {
-      await waitForText(page, "Uploading verdigris-board.png");
-      await evaluatePage(page, () => {
-        const status = document.querySelector(
-          '[data-studio-field="image"] [role="status"]',
-        );
-        status?.scrollIntoView({ block: "nearest" });
-      });
-    }
-  }
+  // Back to the top: the table is drawn again once the cursor leaves it.
+  await pressKey(page, {
+    key: "Home",
+    code: "Home",
+    windowsVirtualKeyCode: 36,
+    modifiers: 2,
+  });
+  await waitForSelector(page, ".cm-live-table");
 }
 
 /** The editor's Properties after the main capture: date and upload note. */
@@ -430,10 +361,15 @@ export async function captureEditorProperties({
   viewport,
   climate,
 }: VisualCase): Promise<void> {
-  if (viewport.width <= 640) {
-    await pointerDownSelector(page, 'button[aria-label="Editor view"]');
-    await clickText(page, '[role="menuitem"]', "Properties");
-  }
+  // The main capture may have left Details up already.
+  if (
+    viewport.width <= 640 &&
+    !(await evaluatePage(
+      page,
+      () => document.querySelector("[data-studio-details-sheet]") !== null,
+    ))
+  )
+    await pullUpPhoneDetails(page);
   await evaluatePage(page, () => {
     const properties = document.querySelector<HTMLElement>(
       "[data-studio-properties]",
@@ -448,93 +384,50 @@ export async function captureEditorProperties({
     const date = document.querySelector<HTMLInputElement>(
       'input[type="datetime-local"]',
     );
+    // An empty image field shows the upload guidance, which must wrap; a
+    // chosen image offers Change in its place.
     const note = document.querySelector<HTMLElement>(
       'label:has(input[type="file"]) small',
     );
+    const change = Array.from(
+      document.querySelectorAll<HTMLElement>(
+        '[data-studio-field="image"] button',
+      ),
+    ).some((button) => button.textContent.trim() === "Change");
     if (
       date?.value !== "2026-07-14T09:00" ||
-      !note ||
-      note.scrollWidth > note.clientWidth + 1
+      (!note && !change) ||
+      (note !== null && note.scrollWidth > note.clientWidth + 1)
     )
       throw Error(
-        "Properties must retain the date value and wrap the full upload guidance",
+        "Properties must retain the date value, and wrap the upload guidance or offer Change",
       );
   });
   const propertiesName = `studio-editor-properties-${viewport.width}x${viewport.height}-${climate}`;
-  await auditStudioAccessibility(page, propertiesName);
+  await auditAccessibility(page, propertiesName);
   await recordVisualCapture(`${propertiesName}.png`, await screenshot(page));
 }
 
-/** System documents also capture their body in Source mode. */
-export async function captureSystemBody({
-  page,
-  surface,
-  viewport,
-  climate,
-}: VisualCase): Promise<void> {
-  await evaluatePage(page, () =>
-    document
-      .querySelector("[data-studio-editor-content] > section > header")
-      ?.scrollIntoView({ block: "start" }),
+/** The writing, or its Markdown, by the quiet toggle at the body's head. */
+export async function showBodyMode(
+  page: Bun.WebView,
+  mode: "write" | "markdown",
+): Promise<void> {
+  await evaluatePageWith(
+    page,
+    (wanted) => {
+      const body = document.querySelector("[data-body-mode]");
+      body?.scrollIntoView({ block: "nearest" });
+      if (body?.getAttribute("data-body-mode") !== wanted)
+        document.querySelector<HTMLElement>("[data-markdown-toggle]")?.click();
+    },
+    mode,
   );
-  await activateWorkspaceTab(page, "Source");
-  await settleVisualCapture(page);
-  const bodyName = `${surface}-body-${viewport.width}x${viewport.height}-${climate}`;
-  await auditStudioAccessibility(page, bodyName);
-  await recordVisualCapture(`${bodyName}.png`, await screenshot(page));
+  await waitForSelector(page, `[data-body-mode="${mode}"]`);
 }
 
-/**
- * Nested validation focuses its field, and a save after mode changes sends
- * the edited value beside its siblings with the exact body bytes.
- */
-export async function verifySystemSavePayload(
-  page: Bun.WebView,
-  state: FixtureServerState,
-): Promise<void> {
-  const original = systemFixtures.get("style-guide")?.entity;
-  if (!original || !isRecord(original.frontmatter["voice"]))
-    throw Error("Missing real Style guide fixture");
-  await fillLabel(page, "Summary", "!!");
-  await clickSelector(page, studioSaveSelector);
-  await waitForText(page, "Review this summary.");
-  if (
-    !(await evaluatePage(
-      page,
-      () => document.activeElement?.getAttribute("aria-invalid") === "true",
-    ))
-  )
-    throw Error("Nested validation must focus its field");
-  const summary = "A revised voice, kept only in this fixture.";
-  await fillLabel(page, "Summary", summary);
-  for (const label of ["Preview", "Source"]) {
-    await evaluatePage(page, () =>
-      document
-        .querySelector('[aria-label="Editor body view"]')
-        ?.scrollIntoView({ block: "center" }),
-    );
-    await activateWorkspaceTab(page, label);
-  }
-  await clickSelector(page, studioSaveSelector);
-  const expected = {
-    ...original.frontmatter,
-    voice: { ...original.frontmatter["voice"], summary },
-  };
-  await waitForPage(
-    "System save payload",
-    async () =>
-      JSON.stringify(state.lastSystemSave?.frontmatter) ===
-      JSON.stringify(expected),
-  );
-  if (
-    JSON.stringify(state.lastSystemSave?.frontmatter) !==
-      JSON.stringify(expected) ||
-    state.lastSystemSave?.body !== original.body
-  )
-    throw Error(
-      "Nested edits and mode changes must preserve siblings and exact body bytes",
-    );
-  console.log(
-    "✓ System nested validation, draft handoff and unchanged body payload",
-  );
+/** A phone pulls Details up over the writing from the bottom bar. */
+export async function pullUpPhoneDetails(page: Bun.WebView): Promise<void> {
+  await clickSelector(page, ".studio-details-toggle");
+  await waitForSelector(page, "[data-studio-details-sheet]");
 }

@@ -8,7 +8,7 @@ on:
         required: true
         type: string
       confirm:
-        description: Exact confirmation (sunset:<sorted-comma-separated-handles>)
+        description: Exact preview confirmation (sunset:<project>:<handle>=<server-id>,...)
         required: true
         type: string
       apply:
@@ -18,7 +18,11 @@ on:
         default: false
 
 permissions:
+  actions: read
   contents: write
+
+env:
+  HCLOUD_PROJECT: ${{ vars.HCLOUD_PROJECT }}
 
 concurrency:
   group: offboard-pilot-users
@@ -26,6 +30,7 @@ concurrency:
 
 jobs:
   offboard:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -36,7 +41,7 @@ jobs:
       - uses: oven-sh/setup-bun@v2
 
       - name: Install operator tooling
-        run: bun install
+        run: bun install --frozen-lockfile --ignore-scripts
 
       - name: Load provider credentials
         uses: ./.github/actions/varlock-env
@@ -71,6 +76,7 @@ jobs:
       - name: Apply offboarding plan
         if: inputs.apply
         env:
+          GH_TOKEN: ${{ github.token }}
           OFFBOARD_CONFIRM: ${{ inputs.confirm }}
           OFFBOARD_HANDLES_JSON: ${{ steps.handles.outputs.json }}
         run: |
@@ -103,5 +109,4 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -m "chore(ops): sunset pilot brains" \
             -m "Retired handles: $OFFBOARD_HANDLES"
-          git pull --rebase origin main
           git push origin HEAD:main

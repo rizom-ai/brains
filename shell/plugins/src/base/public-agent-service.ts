@@ -22,8 +22,11 @@ function toRuntimeChatContext(
     ...(context.userPermissionLevel && {
       userPermissionLevel: context.userPermissionLevel,
     }),
+    ...(context.audience && { audience: context.audience }),
+    ...(context.onlyAskerReads && { onlyAskerReads: true }),
     ...(context.isAnchor !== undefined && { isAnchor: context.isAnchor }),
     ...(context.interfaceType && { interfaceType: context.interfaceType }),
+    ...(context.interfaceId && { interfaceId: context.interfaceId }),
     ...(context.channelId && { channelId: context.channelId }),
     ...(context.channelName && { channelName: context.channelName }),
     ...(context.actor && { actor: context.actor }),
@@ -69,6 +72,8 @@ export function createPublicAgentNamespace(
       if (!runtimeContext) {
         throw new Error("Confirmation requires caller context.");
       }
+      if (confirmed && context.forPlaybook === true)
+        runtimeContext.forPlaybook = true;
       const response = signal
         ? await agentService.confirmPendingAction(
             conversationId,

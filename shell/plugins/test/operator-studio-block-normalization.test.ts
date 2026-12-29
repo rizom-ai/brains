@@ -26,7 +26,6 @@ describe("normalizeStudioListItem", () => {
       id: "a",
       title: "First",
       description: "About it",
-      meta: "Yesterday",
       metadata: ["one"],
       tags: ["tag"],
       count: 0,
@@ -170,6 +169,39 @@ describe("studio list and matrix items", () => {
         ],
       },
     });
+  });
+
+  it("let a column say how many it holds and where the rest are", () => {
+    const column = {
+      id: "done",
+      label: "Done",
+      count: 27,
+      empty: "Empty",
+      items: [],
+      more: {
+        label: "All 27",
+        target: { kind: "query", query: { status: "done" } },
+      },
+    };
+    const blocks = [{ type: "matrix", id: "m", cells: [column] }];
+    expect(
+      safeParseRuntimeStudioOperatorView(
+        { blocks },
+        { actions: [], permission: "trusted" },
+      ),
+    ).toEqual({
+      success: true,
+      data: expect.objectContaining({ blocks }),
+    });
+  });
+
+  it("refuse the retired meta field; detail lines go in metadata", () => {
+    const result = safeParseRuntimeStudioOperatorView(
+      listAndMatrix({ id: "a", title: "First", meta: "Yesterday" }),
+      { actions: [], permission: "trusted" },
+    );
+
+    expect(result.success).toBe(false);
   });
 
   it("report action issues under their own paths", () => {

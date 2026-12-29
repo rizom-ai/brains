@@ -1,17 +1,19 @@
 import {
   defineEntityCatalog,
   defineStudioWorkspace,
-  permissionToVisibilityScope,
-  registerBuiltInStudioWorkspace,
-  type AnalyticsReportContext,
-  type ServicePluginContext,
-} from "@brains/plugins";
+} from "@brains/sdk/services";
+import { permissionToVisibilityScope } from "@brains/sdk/internal/interface-runtime";
+import type {
+  AnalyticsReportContext,
+  ServiceRuntime,
+} from "@brains/sdk/internal/service-runtime";
 import { z } from "@brains/utils/zod";
 import { shortDate } from "../lib/short-date";
 import { addDays } from "../lib/iso-week";
 import { readStoredDays } from "../lib/traffic-days";
 import type { TrafficReports } from "../reports/traffic-reports";
 import type { createTrafficByEntityReport } from "../reports/traffic-by-entity";
+import { countryName, shares, trafficHeadline } from "../lib/traffic-headline";
 
 export interface TrafficWorkspaceReports extends TrafficReports {
   byEntity: ReturnType<typeof createTrafficByEntityReport>;
@@ -19,10 +21,10 @@ export interface TrafficWorkspaceReports extends TrafficReports {
   today: () => string;
 }
 
-const RANGES = ["7", "30", "90"] as const;
+const RANGES = ["today", "7", "30", "90"] as const;
 
 /**
- * "All" in Studio's select is an empty value; the rest are day counts. Not
+ * "All" is an empty value, "today" is live; numbers mean completed days. Not
  * strict: Studio keeps its own keys in the query too, such as a list's offset.
  */
 const querySchema = z.object({ days: z.string().optional() });
@@ -57,6 +59,7 @@ const overviewSchema = z.object({
   countries: z.array(z.object({ country: z.string(), visits: z.number() })),
   missingDays: z.array(z.string()),
   estimated: z.boolean(),
+  today: z.enum(["partial", "unavailable"]).optional(),
 });
 
 const seriesSchema = z.object({
@@ -88,29 +91,24 @@ const dataSchema = z.object({
   series: seriesSchema,
   pieces: byEntitySchema,
 });
-type TrafficWorkspaceData = z.output<typeof dataSchema>;
 
 const publishedWork = defineEntityCatalog({
   id: "traffic-published-work",
   label: "Published work",
 });
 
-function changeCaption(change: number | null): string {
-  if (change === null) return "nothing to compare with";
-  return `${change > 0 ? "+" : ""}${change}% on the period before`;
+/** A path as a reader knows it: the home page by name. */
+function pageTitle(path: string): string {
+  return path === "/" ? "/ (home)" : path;
 }
 
-function busiestDay(
-  points: TrafficWorkspaceData["series"]["points"],
-): { label: string; pageviews: number } | undefined {
-  return points.reduce<{ label: string; pageviews: number } | undefined>(
-    (best, point) =>
-      point.pageviews !== null && point.pageviews > (best?.pageviews ?? 0)
-        ? { label: shortDate(point.period), pageviews: point.pageviews }
-        : best,
-    undefined,
-  );
+/** A path without its trailing slash, so `/a/` and `/a` are one page. */
+function samePath(path: string): string {
+  return path.length > 1 ? path.replace(/\/+$/, "") : path;
 }
+
+/** How many countries show by name before the rest are counted. */
+const COUNTRIES_SHOWN = 4;
 
 const trafficWorkspace = defineStudioWorkspace({
   id: "traffic",
@@ -118,12 +116,42 @@ const trafficWorkspace = defineStudioWorkspace({
   description: "What readers read, from the brain's daily traffic snapshots.",
   priority: 60,
   permission: "admin",
+  section: "publish",
   entityCatalog: publishedWork,
   query: querySchema,
   data: dataSchema,
   actions: [],
   view: ({ data }) => {
     const { overview, series, pieces } = data;
+    const today = data.days === "today";
+    const headQuery = {
+      key: "days",
+      label: "Period",
+      value: data.days === "all" ? undefined : data.days,
+      allLabel: "All",
+      options: RANGES.map((days) => ({
+        value: days,
+        label: days === "today" ? "Today" : `${days} days`,
+      })),
+    };
+    const description = today
+      ? `${shortDate(overview.range.startDate)} · UTC`
+      : `${shortDate(overview.range.startDate)} – ${shortDate(overview.range.endDate)}`;
+    if (today && overview.today !== "partial") {
+      return {
+        title: "Traffic",
+        description,
+        headQuery,
+        blocks: [
+          {
+            type: "notice" as const,
+            id: "traffic-unavailable",
+            title: "Today’s traffic is unavailable.",
+            text: "Cloudflare hasn’t returned a live count. Try again later or choose a period of completed days.",
+          },
+        ],
+      };
+    }
     const publishedOn = new Map(
       pieces.entities.flatMap((piece) =>
         piece.publishedAt
@@ -131,12 +159,34 @@ const trafficWorkspace = defineStudioWorkspace({
           : [],
       ),
     );
-    const busiest = busiestDay(series.points);
     const read = pieces.entities.filter((piece) => piece.pageviews > 0);
+    const entryPaths = new Set(
+      pieces.entities.map((piece) => samePath(piece.path)),
+    );
+    const otherPages = overview.topPaths.filter(
+      (page) => !entryPaths.has(samePath(page.path)),
+    );
+    const referrerShares = shares(
+      overview.referrers.map((referrer) => ({
+        id: referrer.host,
+        count: referrer.visits,
+      })),
+      overview.visits,
+    );
+    const countryShares = shares(
+      overview.countries.map((country) => ({
+        id: country.country,
+        count: country.visits,
+      })),
+      overview.visits,
+    );
+    const moreCountries = countryShares.length - COUNTRIES_SHOWN;
     const gaps = [
       ...(overview.missingDays.length > 0
         ? [
-            `${overview.missingDays.length} ${overview.missingDays.length === 1 ? "day has" : "days have"} no snapshot yet.`,
+            overview.missingDays.length === 1
+              ? "One day in this period has no traffic collected yet."
+              : `${overview.missingDays.length} days in this period have no traffic collected yet.`,
           ]
         : []),
       ...(overview.estimated
@@ -145,53 +195,31 @@ const trafficWorkspace = defineStudioWorkspace({
     ];
     return {
       title: "Traffic",
-      description: `${shortDate(overview.range.startDate)} – ${shortDate(overview.range.endDate)}`,
+      description,
+      headQuery,
       blocks: [
         {
-          type: "stats",
-          id: "traffic-figures",
-          items: [
-            {
-              label: "Pageviews",
-              value: overview.pageviews,
-              caption: changeCaption(overview.change.pageviews),
-            },
-            {
-              label: "Visits",
-              value: overview.visits,
-              caption: changeCaption(overview.change.visits),
-            },
-            ...(busiest
+          type: "notice",
+          id: "traffic-headline",
+          title:
+            data.days === "today"
+              ? `${overview.visits.toLocaleString("en-GB")} ${overview.visits === 1 ? "visit" : "visits"} and ${overview.pageviews.toLocaleString("en-GB")} ${overview.pageviews === 1 ? "pageview" : "pageviews"} so far today.`
+              : trafficHeadline({
+                  period: data.days,
+                  visits: overview.visits,
+                  change: overview.change.visits,
+                  startDate: overview.range.startDate,
+                }),
+          text: [
+            today
+              ? "Since midnight UTC. Cloudflare counts may lag. Refresh for an update."
+              : "Counted without cookies or personal data.",
+            ...(overview.ownerPageviews > 0
               ? [
-                  {
-                    label: "Busiest day",
-                    value: busiest.label,
-                    caption: `${busiest.pageviews} pageviews`,
-                  },
+                  `${overview.ownerPageviews.toLocaleString("en-GB")} ${overview.ownerPageviews === 1 ? "view" : "views"} of Studio and sign-in included in totals but excluded from the page rankings.`,
                 ]
               : []),
-            {
-              label: "Your own pages",
-              value: overview.ownerPageviews,
-              caption: "Studio and sign-in, kept out of the lists",
-            },
-          ],
-        },
-        {
-          type: "query",
-          id: "traffic-range",
-          controls: [
-            {
-              key: "days",
-              label: "Period",
-              value: data.days === "all" ? undefined : data.days,
-              allLabel: "All recorded days",
-              options: RANGES.map((days) => ({
-                value: days,
-                label: `Last ${days} days`,
-              })),
-            },
-          ],
+          ].join(" "),
         },
         ...(gaps.length > 0
           ? [
@@ -203,23 +231,27 @@ const trafficWorkspace = defineStudioWorkspace({
               },
             ]
           : []),
-        {
-          type: "series",
-          id: "traffic-daily",
-          label: "Pageviews per day",
-          unit: "pageviews",
-          points: series.points.map((point) => {
-            const published = publishedOn.get(point.period);
-            return {
-              id: point.period,
-              label: point.estimated
-                ? `${shortDate(point.period)} (estimated)`
-                : shortDate(point.period),
-              value: point.pageviews,
-              ...(published ? { marker: `Published: ${published}` } : {}),
-            };
-          }),
-        },
+        ...(today
+          ? []
+          : [
+              {
+                type: "series" as const,
+                id: "traffic-daily",
+                label: "Pageviews per day",
+                unit: "pageviews",
+                points: series.points.map((point) => {
+                  const published = publishedOn.get(point.period);
+                  return {
+                    id: point.period,
+                    label: point.estimated
+                      ? `${shortDate(point.period)} (estimated)`
+                      : shortDate(point.period),
+                    value: point.pageviews,
+                    ...(published ? { marker: `Published: ${published}` } : {}),
+                  };
+                }),
+              },
+            ]),
         {
           type: "columns",
           id: "traffic-detail",
@@ -233,11 +265,11 @@ const trafficWorkspace = defineStudioWorkspace({
                 {
                   type: "list",
                   id: "traffic-pieces",
+                  presentation: "ranked",
                   empty: "No published piece was read in this period.",
-                  items: read.slice(0, 10).map((piece) => ({
+                  items: read.slice(0, 8).map((piece) => ({
                     id: `${piece.entityType}:${piece.id}`,
                     title: piece.title,
-                    description: piece.path,
                     count: piece.pageviews,
                     link: {
                       catalog: publishedWork,
@@ -251,16 +283,17 @@ const trafficWorkspace = defineStudioWorkspace({
             {
               type: "card",
               id: "traffic-pages-section",
-              label: "Top pages",
+              label: "Other pages",
               presentation: "section",
               blocks: [
                 {
                   type: "list",
                   id: "traffic-pages",
-                  empty: "No pages read in this period.",
-                  items: overview.topPaths.map((page) => ({
+                  presentation: "ranked",
+                  empty: "No other pages read in this period.",
+                  items: otherPages.slice(0, 6).map((page) => ({
                     id: page.path,
-                    title: page.path,
+                    title: pageTitle(page.path),
                     count: page.pageviews,
                   })),
                 },
@@ -271,17 +304,19 @@ const trafficWorkspace = defineStudioWorkspace({
             {
               type: "card",
               id: "traffic-referrers-section",
-              label: "Referrers",
+              label: "Where readers came from",
               presentation: "section",
               blocks: [
                 {
                   type: "list",
                   id: "traffic-referrers",
+                  presentation: "ranked",
+                  unit: "%",
                   empty: "No referrers in this period.",
-                  items: overview.referrers.map((referrer) => ({
-                    id: referrer.host,
-                    title: referrer.host,
-                    count: referrer.visits,
+                  items: referrerShares.map((referrer) => ({
+                    id: referrer.id,
+                    title: referrer.id === "(direct)" ? "Direct" : referrer.id,
+                    count: referrer.share,
                   })),
                 },
               ],
@@ -295,12 +330,21 @@ const trafficWorkspace = defineStudioWorkspace({
                 {
                   type: "list",
                   id: "traffic-countries",
+                  presentation: "chips",
+                  unit: "%",
                   empty: "No countries in this period.",
-                  items: overview.countries.map((country) => ({
-                    id: country.country,
-                    title: country.country,
-                    count: country.visits,
-                  })),
+                  items: [
+                    ...countryShares
+                      .slice(0, COUNTRIES_SHOWN)
+                      .map((country) => ({
+                        id: country.id,
+                        title: countryName(country.id),
+                        count: country.share,
+                      })),
+                    ...(moreCountries > 0
+                      ? [{ id: "more", title: `${moreCountries} more` }]
+                      : []),
+                  ],
                 },
               ],
             },
@@ -317,6 +361,10 @@ async function rangeFor(
   context: AnalyticsReportContext,
   today: () => string,
 ): Promise<{ days: number } | { startDate: string; endDate: string }> {
+  if (period === "today") {
+    const date = today();
+    return { startDate: date, endDate: date };
+  }
   if (period !== "all") return { days: Number(period) };
   const endDate = addDays(today(), -1);
   const first = (await readStoredDays(context))
@@ -333,20 +381,24 @@ async function rangeFor(
 
 /** Registers the Traffic workspace; a no-op where Studio does not run. */
 export async function registerTrafficWorkspace(
-  context: ServicePluginContext,
+  runtime: Pick<
+    ServiceRuntime,
+    "studio" | "entityDisplay" | "reportEntityService"
+  >,
   reports: TrafficWorkspaceReports,
 ): Promise<string | undefined> {
-  const result = await registerBuiltInStudioWorkspace({
-    context,
+  const { studio } = runtime;
+  if (!studio.isAvailable()) return undefined;
+  const registration = studio.source({
     definition: trafficWorkspace,
     bind: (bindingContext) =>
       trafficWorkspace.bind(bindingContext, {
-        listEntityTypes: () => Object.keys(context.entityDisplay ?? {}),
+        listEntityTypes: () => Object.keys(runtime.entityDisplay ?? {}),
         load: async ({ caller, query }) => {
           if (!caller) throw new Error("Traffic requires authentication");
           const days = periodOf(query.get(querySchema).days);
           const reportContext = {
-            entityService: context.entityService,
+            entityService: runtime.reportEntityService,
             visibilityScope: permissionToVisibilityScope(caller.permission),
           };
           const range = await rangeFor(days, reportContext, reports.today);
@@ -355,10 +407,12 @@ export async function registerTrafficWorkspace(
               reports.overview.params.parse({ ...range, limit: 10 }),
               reportContext,
             ),
-            reports.series.handler(
-              reports.series.params.parse({ ...range, interval: "day" }),
-              reportContext,
-            ),
+            days === "today"
+              ? { points: [] }
+              : reports.series.handler(
+                  reports.series.params.parse({ ...range, interval: "day" }),
+                  reportContext,
+                ),
             reports.byEntity.handler(
               reports.byEntity.params.parse({ ...range, limit: 100 }),
               reportContext,
@@ -374,5 +428,5 @@ export async function registerTrafficWorkspace(
         actions: [],
       }),
   });
-  return result === false ? undefined : result.workspaceUrl;
+  return studio.register(registration);
 }

@@ -1,15 +1,27 @@
-import { parseMarkdown } from "@brains/utils/markdown-frontmatter";
 import {
   askContentFrontmatterSchema,
   askContentSchema,
   type AskContent,
 } from "./ask-content";
+import type { EntityContentForm } from "./entity-requests";
+import { recordFields, type FrontmatterRecord } from "./style-guide";
 
-/** Server-side authoring parser. Keep markdown dependencies out of the browser Chat contract. */
-export function parseAskContent(markdown: string): AskContent {
-  const { frontmatter, content } = parseMarkdown(markdown);
+function askContent(fields: unknown, body: string): AskContent {
   return askContentSchema.parse({
-    ...askContentFrontmatterSchema.parse(frontmatter),
-    ...(content.trim() ? { introduction: content.trim() } : {}),
+    ...askContentFrontmatterSchema.parse(fields),
+    ...(body.trim() ? { introduction: body.trim() } : {}),
   });
+}
+
+/**
+ * The Ask presentation a stored ask-content record holds, in the form its
+ * reader holds it: an ordinary read's form is its type's read form, a
+ * declared record's body; a read as stored is its document.
+ */
+export function askContentFromRecord(
+  record: FrontmatterRecord,
+  form: EntityContentForm,
+): AskContent {
+  const { fields, body } = recordFields(record, form);
+  return askContent(fields, body);
 }

@@ -73,8 +73,8 @@ describe("smoke-to-fleet promotion", () => {
     expect(verified).toEqual([image]);
   });
 
-  it("rejects reuse of an existing image that lacks its own packages", () => {
-    void expect(
+  it("rejects reuse of an existing image that lacks its own packages", async () => {
+    await expect(
       resolveImageBuilds({
         users: promoted,
         imageExists: async () => true,
@@ -199,12 +199,12 @@ describe("runtime image inventory gate", () => {
     await check(manifests);
   });
 
-  it("rejects missing packages", () => {
-    void expect(check({})).rejects.toThrow("refusing image reuse");
+  it("rejects missing packages", async () => {
+    await expect(check({})).rejects.toThrow("refusing image reuse");
   });
 
-  it("rejects a mismatched package version", () => {
-    void expect(
+  it("rejects a mismatched package version", async () => {
+    await expect(
       check({
         ...manifests,
         "/app/node_modules/@rizom/site-docs/package.json": {
@@ -215,8 +215,8 @@ describe("runtime image inventory gate", () => {
     ).rejects.toThrow("refusing image reuse");
   });
 
-  it("rejects a mismatched Brain version", () => {
-    void expect(
+  it("rejects a mismatched Brain version", async () => {
+    await expect(
       check({
         ...manifests,
         "/app/node_modules/@rizom/brain/package.json": {
@@ -227,8 +227,8 @@ describe("runtime image inventory gate", () => {
     ).rejects.toThrow("refusing image reuse");
   });
 
-  it("fails closed on pull or execution errors", () => {
-    void expect(
+  it("fails closed on pull or execution errors", async () => {
+    await expect(
       verifyRuntimeImage("registry/fleet", image, async () => {
         throw new Error("Registry unavailable");
       }),

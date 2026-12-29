@@ -1,5 +1,6 @@
 export {
   ACTION_ITEM_ENTITY_TYPE,
+  ACTION_ITEM_INBOX_SOURCE,
   CONVERSATION_SUMMARY_ENTITY_TYPE,
 } from "./constants";
 export {
@@ -11,7 +12,6 @@ export {
   actionItemSourceRefSchema,
   actionItemStatusSchema,
   actionItemStoredMetadataSchema,
-  memoryActorReferenceParserSchema,
   memoryActorReferenceSchema,
   memoryTimeRangeSchema,
   type ActionItemAssignee,
@@ -23,16 +23,28 @@ export {
   type ActionItemStatus,
   type MemoryActorReference,
 } from "./schema";
-export { ACTION_ITEM_RETIRED_FIELDS } from "./stored-shape";
-export { ActionItemAdapter, MemoryEntityAdapter } from "./adapter";
 export {
+  ACTION_ITEM_RETIRED_FIELDS,
+  ACTION_ITEM_TRANSLATED_FIELDS,
+} from "./stored-shape";
+export { actionItemAdapter, type ActionItemAdapter } from "./adapter";
+export {
+  actionItemAssigneeHash,
   actionItemBody,
+  actionItemParts,
+  actionItemFrontmatter,
   actionItemBodyHash,
   actionItemCapturedAt,
   actionItemSource,
+  actionItemText,
   actionItemTitle,
   applyMove,
   applyNote,
+  actionItemRevision,
+  actionItemWordsHash,
+  actionItemNotesHash,
+  isActionItemRevision,
+  applyWords,
   isBoardOwned,
   StaleActionItemStatusError,
   type ActionItemMove,
@@ -41,16 +53,50 @@ export {
 } from "./board";
 export {
   addActionItemNote,
+  rewordActionItem,
+  createActionItem,
+  type ActionItemAssigneeMember,
+  boardCardId,
+  flatId,
   inboxCardId,
   moveActionItem,
+  reviseActionItem,
   trackInboxItem,
+  updateActionItemPlan,
   type ActionItemMoveDeps,
   type ActionItemMoveRequest,
   type ActionItemMoveResult,
   type ActionItemNoteRequest,
   type ActionItemNoteResult,
+  type CreateActionItemOrigin,
+  type CreateActionItemRequest,
+  type CreateActionItemResult,
+  type ReviseActionItemDeps,
+  type ReviseActionItemRequest,
+  type ReviseActionItemResult,
   type TrackInboxItemDeps,
   type TrackInboxItemRequest,
   type TrackInboxItemResult,
+  withdrawActionItem,
+  type WithdrawActionItemDeps,
+  type WithdrawActionItemResult,
 } from "./write";
 export { channelLabel, formatAge, formatShortDate } from "./format";
+export {
+  ACTION_ITEM_PLACES,
+  actionItemNextHeaderSchema,
+  inCurrentShape,
+  inNextForm,
+} from "./stored-form";
+export {
+  isActorRefText,
+  peopleFromIndex,
+  peopleIndex,
+  peopleSection,
+  readMemoryPeople,
+  splitPeopleSection,
+  writeMemoryPeople,
+  type MemoryPerson,
+  type PeopleList,
+  type StoredPerson,
+} from "./people-section";

@@ -4,7 +4,7 @@ import {
   InMemoryTemplateRegistry,
   type TemplateRegistry,
 } from "../src/registry";
-import { createTemplate } from "../src/types";
+import { createTemplate } from "@brains/template-definitions";
 import { z } from "@brains/utils/zod";
 import { createElement as h } from "react";
 import { createSilentLogger } from "@brains/test-utils";

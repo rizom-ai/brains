@@ -380,15 +380,13 @@ function collectEvalDisable(
 }
 
 /**
- * Resolve immutable bundle data into an ordered, resource-free selection.
- * This function never constructs plugins and is not called by the production resolver
- * until the Phase 1B integration.
+ * Membership alone, for a caller that needs to know whether a particular
+ * interface runs without loading the definition or resolving plugin config.
  */
-export function resolveBundleSelection(
-  input: BundleSelectionInput,
-): BundleSelectionResolution {
-  const definitions = validateDefinitions(input.catalogIds, input.definitions);
-  const activeDefinitions = selectedDefinitions(definitions, input.selected);
+export function resolveBundleMembers(
+  activeDefinitions: readonly CapabilityBundleDefinition[],
+  input: Omit<BundleSelectionInput, "definitions" | "selected">,
+): Pick<BundleSelectionResolution, "activeMembers" | "evalDisable"> {
   const catalog = new Set(input.catalogIds);
   const selectedMembers = new Set(
     activeDefinitions.flatMap((definition) => definition.members),
@@ -416,6 +414,19 @@ export function resolveBundleSelection(
   for (const member of input.remove ?? []) active.delete(member);
 
   const activeMembers = input.catalogIds.filter((member) => active.has(member));
+  return { activeMembers, evalDisable };
+}
+
+/** Resolve immutable bundle data without constructing plugins. */
+export function resolveBundleSelection(
+  input: BundleSelectionInput,
+): BundleSelectionResolution {
+  const definitions = validateDefinitions(input.catalogIds, input.definitions);
+  const activeDefinitions = selectedDefinitions(definitions, input.selected);
+  const { activeMembers, evalDisable } = resolveBundleMembers(
+    activeDefinitions,
+    input,
+  );
   const activeMemberSet = new Set(activeMembers);
   const configNodes = composeConfig(activeDefinitions, activeMemberSet, false);
   const configByMember = Object.fromEntries(

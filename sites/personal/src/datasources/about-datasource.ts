@@ -1,34 +1,20 @@
 import { fetchAnchorProfileData } from "@brains/profile";
-import type {
-  BaseDataSourceContext,
-  DataSource,
-  DataSourceSchema,
-} from "@brains/plugins";
-import { personalProfileSchema, type PersonalProfile } from "../schemas";
+import {
+  defineDataSource,
+  type DataSourceDefinition,
+} from "@brains/sdk/entities";
+import { siteDataSourceRuntime } from "@brains/sdk/internal/site-runtime";
+import { personalProfileSchema } from "../schemas";
 
-interface AboutDataSourceOutput {
-  profile: PersonalProfile;
-}
-
-/**
- * About page datasource — fetches full profile
- */
-export class AboutDataSource implements DataSource {
-  public readonly id = "personal:about";
-  public readonly name = "About Page DataSource";
-  public readonly description = "Fetches full profile data for the about page";
-
-  async fetch<T>(
-    _query: unknown,
-    outputSchema: DataSourceSchema<T>,
-    context: BaseDataSourceContext,
-  ): Promise<T> {
-    const profile = await fetchAnchorProfileData(
-      context.entityService,
+/** About page datasource — fetches full profile */
+export const aboutDataSource: DataSourceDefinition = defineDataSource({
+  id: "about",
+  name: "About Page DataSource",
+  description: "Fetches full profile data for the about page",
+  fetch: async (_query, _entities, context) => ({
+    profile: await fetchAnchorProfileData(
+      siteDataSourceRuntime(context).entityService,
       personalProfileSchema,
-    );
-
-    const data: AboutDataSourceOutput = { profile };
-    return outputSchema.parse(data);
-  }
-}
+    ),
+  }),
+});

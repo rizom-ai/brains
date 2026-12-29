@@ -1,0 +1,27 @@
+# @brains/paperstage-intake
+
+Paperstage's try-it page, on the forms engine (`@brains/forms`). A brain with the `paperstage` capability adds it as `paperstage-intake`; claim alerts go through `notifications`.
+
+- `/write`: anyone pastes a markdown outline (at most 60,000 characters) and is sent to the new paperstage's page. Its old address, `/paperstage/new`, redirects there with its query.
+- `/paperstage/<key>`: the pasted paperstage, rendered at request time, text only, `noindex`. Its record is a restricted `paperstage` entity (`paperstage-paste-<key>`), so no site build lists it.
+- `/paperstage/claim`: a visitor leaves an email to keep their paperstage. The claim is a restricted `paperstage-claim` record, an Inbox to-do that alerts the owner, and the paperstage no longer expires.
+- Signing in by email (`/paperstage/mine`, and the email that drawing takes) works over https and on this machine's own `http://localhost`. At any other plain http address it is refused with a page that says why, and no link or code is mailed or accepted.
+- Unclaimed paperstage expire after 30 days; the engine's daily maintenance deletes them.
+
+Two form services: `paperstage-paste` (target `paperstage`, owned by `@brains/paperstage`, so it runs after it) and `paperstage-claims` (owns `paperstage-claim`).
+
+From this package: `bun test` and `bun run typecheck`.
+
+## Answering on stage
+
+A third service, `paperstage-answer` (its own capability): `/paperstage/answer` lets a signed-in presenter (trusted or admin) ask a question during a showing and get one detail screen written from the brain's notes, stored nowhere. Public notes only on a public paperstage; five answers per showing an hour, each charged to the brain's budget for calls made for others.
+
+## What it may spend
+
+Drawing a piece or a strip, writing an outline and answering on stage are paid model calls made for other people, so they count against the brain's one budget for those calls, which the owner sets in Studio under Brain → Spending (`@brains/public-spend`). Each call reserves its quote first (`PAID_CALL_COST_MICRO_USD` in `src/paid-calls.ts`: a piece $0.055, a strip $0.045, an outline $0.005, an answer $0.001) and is refused, as spent, when the budget has no room or none is set. A draw's lease goes with its job, which settles it to what the drawing cost as the provider reported it (its quote when unreported, or when the call failed); writing and answers are charged their quotes. A call that is never made is charged nothing. In Spending they show as Paperstage drawing, writing and answers. Each asker also has an hour, so one visitor cannot spend the whole budget:
+
+- drawing: six per network an hour;
+- writing: six per network an hour;
+- answering: five per showing an hour.
+
+The hours are kept in the brain's runtime state, so a restart remembers them and every process shares them.

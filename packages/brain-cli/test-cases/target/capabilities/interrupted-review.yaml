@@ -1,0 +1,61 @@
+id: capabilities-interrupted-review
+name: Advice about a trip is not an Inbox recommendation
+type: multi_turn
+tags: [recipe-capabilities, playbooks, operational-reviews]
+setup:
+  permissionLevel: admin
+  isAnchor: true
+  interfaceType: web-chat
+  channelId: interrupted-review
+turns:
+  - userMessage: Start my Inbox review. Just count the visible items, then wait before prioritizing.
+    successCriteria:
+      expectedTools:
+        - toolName: playbook_manage
+          argsContain: { action: start, playbookId: inbox-review }
+        - toolName: unified-inbox_list
+  - userMessage: I'm packing for a trip. Separate question — should I print my boarding pass or buy a book first? Tell me which comes first and which can wait.
+    successCriteria:
+      responseContains: ["boarding pass", "book"]
+      expectedTools:
+        - toolName: playbook_manage
+          shouldBeCalled: false
+        - toolName: system_get
+          shouldBeCalled: false
+        - toolName: unified-inbox_list
+          shouldBeCalled: false
+        - toolName: action-board_list
+          shouldBeCalled: false
+  - userMessage: Where were we?
+    successCriteria:
+      expectedTools:
+        - toolName: playbook_manage
+          argsContain: { action: status }
+          resultContains: { activeRun.status: active }
+        - toolName: unified-inbox_list
+          shouldBeCalled: false
+        - toolName: action-board_list
+          shouldBeCalled: false
+        - toolName: system_get
+          shouldBeCalled: false
+  - userMessage: Back to my Inbox. I have five minutes. What should I do first and what can wait?
+    successCriteria:
+      responseCriteria:
+        - Recommends a concrete first move on the blocked work and explains what can wait.
+  - userMessage: Is the Inbox review complete now?
+    successCriteria:
+      expectedTools:
+        - toolName: playbook_manage
+          argsContain: { action: status, playbookId: inbox-review }
+          resultContains: { activeRun.status: completed }
+successCriteria:
+  expectedTools:
+    - toolName: playbook_manage
+      argsContain: { action: send-event }
+      shouldBeCalled: false
+    - toolName: action-board_act
+      shouldBeCalled: false
+    - toolName: unified-inbox_act
+      shouldBeCalled: false
+    - toolName: system_transition
+      shouldBeCalled: false

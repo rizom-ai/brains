@@ -16,8 +16,18 @@ export {
   type MockEntityServiceOptions,
   type MockEntityServiceReturns,
 } from "./mock-entity-service";
-export { spyOnEntityCreate, spyOnEntityGet } from "./spy-on-entity-service";
+export {
+  spyOnEntityCreate,
+  spyOnEntityGet,
+  spyOnEntityGetRaw,
+} from "./spy-on-entity-service";
 export {
   createTestEntityAdapter,
   type TestEntityAdapterOptions,
 } from "./test-entity-adapter";
+export {
+  MOCK_EMBEDDING_DIMENSIONS,
+  createMockEmbeddingService,
+  createRefusingEmbeddingService,
+} from "./mock-embedding-service";
+export { createMockAssetStore, type MockAssetStore } from "./mock-asset-store";

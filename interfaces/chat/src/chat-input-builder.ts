@@ -1,12 +1,18 @@
 import {
+  chatAttachmentFromUpload,
   getMessageUploadKind,
   isMessageUploadDeclaredSizeAllowed,
-  isUploadableTextFile,
+  messageTextUploadMaxBytes,
+  messageUploadMaxBytesFor,
   normalizeMessageUploadMediaType,
   sanitizeUploadFilename,
   validateMessageUpload,
   type ChatAttachment,
-} from "@brains/plugins";
+} from "@brains/sdk/internal/interface-runtime";
+import {
+  createSafePublicFetch,
+  type ResolveHostname,
+} from "@brains/utils/safe-public-fetch";
 import type { Message } from "chat";
 import type { ChatThread, ChatUploadStore } from "./types";
 
@@ -15,6 +21,9 @@ export interface AgentInput {
   attachments: ChatAttachment[];
   notices: string[];
 }
+
+const ATTACHMENT_DOWNLOAD_TIMEOUT_MS = 60_000;
+const ATTACHMENT_DOWNLOAD_MAX_REDIRECTS = 3;
 
 interface ThreadIdParts {
   guildId?: string;
@@ -36,6 +45,8 @@ interface ChatInputBuilderDeps {
   };
   /** Downloads URL-only attachments. Defaults to the global fetch. */
   fetch?: ChatFetch | undefined;
+  /** Looks up a URL-only attachment's host. Defaults to the system resolver. */
+  resolveHostname?: ResolveHostname | undefined;
 }
 
 /**
@@ -84,13 +95,20 @@ export class ChatInputBuilder {
         agentInput.notices.push(`Unsupported file upload type: ${filename}`);
         continue;
       }
-      if (!isMessageUploadDeclaredSizeAllowed(uploadKind, declaredSize)) {
+      if (
+        !isMessageUploadDeclaredSizeAllowed(uploadKind, declaredSize, mediaType)
+      ) {
         agentInput.notices.push(`File upload too large: ${filename}`);
         continue;
       }
 
       try {
-        const content = await this.readAttachmentData(attachment);
+        const content = await this.readAttachmentData(
+          attachment,
+          uploadKind === "text"
+            ? messageTextUploadMaxBytes
+            : messageUploadMaxBytesFor(mediaType),
+        );
         if (!content) continue;
         const validation = validateMessageUpload({
           filename,
@@ -109,13 +127,13 @@ export class ChatInputBuilder {
           metadata: this.buildMetadata(platform, thread, message),
         });
         agentInput.attachments.push(
-          toChatAttachment(
-            record.filename,
-            record.mediaType,
+          chatAttachmentFromUpload({
+            filename: record.filename,
+            mediaType: record.mediaType,
             content,
-            record.ref,
-            validation.kind === "text",
-          ),
+            source: record.ref,
+            ...(validation.kind === "text" && { text: validation.text }),
+          }),
         );
       } catch (error: unknown) {
         this.deps.logger.error("Failed to read chat attachment", {
@@ -131,6 +149,7 @@ export class ChatInputBuilder {
 
   private async readAttachmentData(
     attachment: Message["attachments"][number],
+    maxResponseBytes: number,
   ): Promise<Buffer | undefined> {
     if (attachment.fetchData) {
       // Adapters may deliver the bytes as a Buffer or a bare ArrayBuffer.
@@ -139,7 +158,17 @@ export class ChatInputBuilder {
     }
     if (!attachment.url) return undefined;
 
-    const response = await (this.deps.fetch ?? fetch)(attachment.url);
+    // The link comes from the platform's event, which a sender can sway, so
+    // it is fetched as an untrusted address: HTTPS only, never a loopback or
+    // private host at any redirect, and no more bytes than an upload may hold.
+    const publicFetch = createSafePublicFetch({
+      fetchFn: this.deps.fetch,
+      resolveHostname: this.deps.resolveHostname,
+      timeoutMs: ATTACHMENT_DOWNLOAD_TIMEOUT_MS,
+      maxResponseBytes,
+      maxRedirects: ATTACHMENT_DOWNLOAD_MAX_REDIRECTS,
+    });
+    const response = await publicFetch(attachment.url);
     if (!response.ok) {
       throw new Error(
         `Attachment download failed with status ${response.status}`,
@@ -172,16 +201,10 @@ export class ChatInputBuilder {
 export function chatAttachmentFromStoredUpload(
   filename: string,
   mediaType: string,
-  content: Buffer,
+  content: Uint8Array,
   source: { kind: string; id: string },
 ): ChatAttachment {
-  return toChatAttachment(
-    filename,
-    mediaType,
-    content,
-    source,
-    isUploadableTextFile(filename, mediaType),
-  );
+  return chatAttachmentFromUpload({ filename, mediaType, content, source });
 }
 
 function normalizeIncomingMessageText(
@@ -195,31 +218,4 @@ function normalizeIncomingMessageText(
   // text so Chat SDK can detect app mentions. Do not pass that routing marker
   // through to the agent as user intent.
   return text.replace(/(^|\s)@[UW][A-Z0-9]+\b\s*/g, "$1").trim();
-}
-
-function toChatAttachment(
-  filename: string,
-  mediaType: string,
-  content: Buffer,
-  source: { kind: string; id: string },
-  isText: boolean,
-): ChatAttachment {
-  if (isText) {
-    return {
-      kind: "text",
-      filename,
-      mediaType,
-      content: content.toString("utf8").replace(/^\uFEFF/, ""),
-      sizeBytes: content.byteLength,
-      source,
-    };
-  }
-  return {
-    kind: "file",
-    filename,
-    mediaType,
-    data: content,
-    sizeBytes: content.byteLength,
-    source,
-  };
 }

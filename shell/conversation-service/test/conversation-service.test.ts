@@ -1,17 +1,24 @@
-import { describe, it, expect, beforeEach, afterEach, spyOn } from "bun:test";
-import { setTimeout as sleep } from "node:timers/promises";
+import {
+  describe,
+  it,
+  expect,
+  beforeEach,
+  afterEach,
+  setSystemTime,
+  spyOn,
+} from "bun:test";
 import { guestInterfaceType } from "@brains/contracts/chat";
 import { ConversationService } from "../src/conversation-service";
 import {
   CONVERSATION_GUEST_MESSAGE_ADDED_CHANNEL,
   CONVERSATION_MESSAGE_ADDED_CHANNEL,
 } from "../src/types";
-import { createSilentLogger } from "@brains/test-utils";
+import { createSilentLogger, waitUntil } from "@brains/test-utils";
 import type { Logger } from "@brains/utils/logger";
 import type { ConversationDB } from "../src/database";
 import type {
-  ConversationServiceConfig,
   ConversationMetadata,
+  ConversationReader,
   StartConversationRequest,
 } from "../src/types";
 import { createTestConversationDatabase } from "./helpers/test-conversation-db";
@@ -31,7 +38,6 @@ describe("ConversationService", () => {
   let db: ConversationDB;
   let client: Client;
   let logger: Logger;
-  let config: ConversationServiceConfig;
   let messageBus: MessageBus;
   let cleanup: () => Promise<void>;
   let dbPath: string;
@@ -57,11 +63,8 @@ describe("ConversationService", () => {
     // Create MessageBus for tests
     messageBus = MessageBus.createFresh(logger);
 
-    // Create config
-    config = {};
-
     // Create service with real database
-    service = ConversationService.createFresh(db, logger, messageBus, config);
+    service = ConversationService.createFresh(db, logger, messageBus);
   });
 
   afterEach(async () => {
@@ -100,12 +103,15 @@ describe("ConversationService", () => {
             () => ({ completed: true }),
             (error: unknown) => ({ error }),
           );
-        await sleep(25);
+        // The write has met the lock once it reconnects to try again.
+        await waitUntil(
+          () => reconnect.mock.calls.length > 0,
+          "the write to meet the lock",
+        );
         await held.commit();
         const outcome = await pending;
         if ("error" in outcome) throw outcome.error;
         expect(outcome.completed).toBe(true);
-        expect(reconnect.mock.calls.length).toBeGreaterThan(0);
         expect(await service.countMessages(guestRequest.sessionId)).toBe(1);
         expect(await service.getMessages(guestRequest.sessionId)).toHaveLength(
           1,
@@ -183,6 +189,21 @@ describe("ConversationService", () => {
       ]);
     });
 
+    it("protects attachments in saved cards and links even outside searchable conversations", async () => {
+      await service.startConversation(guestRequest);
+      await service.addMessage({
+        conversationId: guestRequest.sessionId,
+        role: "assistant",
+        content: `/api/chat/attachments/document?id=${encodeURIComponent("old-文書")}`,
+        metadata: {
+          cards: [{ attachment: { source: { entityId: "card-file" } } }],
+        },
+      });
+      expect(await service.mentionsArtifact("old-文書")).toBe(true);
+      expect(await service.mentionsArtifact("card-file")).toBe(true);
+      expect(await service.mentionsArtifact("other-file")).toBe(false);
+    });
+
     it("excludes guests from general search and enumeration even when explicitly filtered", async () => {
       await service.startConversation(guestRequest);
       await service.addMessage({
@@ -222,14 +243,14 @@ describe("ConversationService", () => {
 
     it("rejects scope changes and authenticated ownership on guest creation", async () => {
       await service.startConversation(guestRequest);
-      expect(
+      await expect(
         service.startConversation({
           ...guestRequest,
           interfaceType: "web-chat",
           personId: "owner",
         }),
       ).rejects.toThrow("Conversation scope mismatch");
-      expect(
+      await expect(
         service.startConversation({
           ...guestRequest,
           sessionId: "other",
@@ -243,17 +264,17 @@ describe("ConversationService", () => {
         sessionId: "operator",
         interfaceType: "web-chat",
       });
-      expect(
+      await expect(
         service.startConversation({ ...guestRequest, sessionId: "operator" }),
       ).rejects.toThrow("Conversation scope mismatch");
     });
 
     it("rejects missing ownership and prevents metadata updates from changing owners", async () => {
-      expect(
+      await expect(
         service.startConversation({ ...guestRequest, metadata: testMetadata }),
       ).rejects.toThrow("Guest ownership required");
       await service.startConversation(guestRequest);
-      expect(
+      await expect(
         service.updateConversationMetadata({
           conversationId: guestRequest.sessionId,
           metadata: {
@@ -286,7 +307,7 @@ describe("ConversationService", () => {
         }),
       ).toEqual([]);
       expect(await service.countMessages(guestRequest.sessionId)).toBe(0);
-      expect(
+      await expect(
         service.addMessage({
           conversationId: guestRequest.sessionId,
           role: "assistant",
@@ -299,7 +320,7 @@ describe("ConversationService", () => {
           metadata: { title: "late title" },
         }),
       ).toBe(false);
-      expect(service.startConversation(guestRequest)).rejects.toThrow(
+      await expect(service.startConversation(guestRequest)).rejects.toThrow(
         "Guest conversation unavailable",
       );
       expect(await service.deleteConversation(guestRequest.sessionId)).toBe(
@@ -368,7 +389,7 @@ describe("ConversationService", () => {
       expect(after?.lastActive).not.toBe(before?.lastActive);
       const guest = guestRequest.metadata.guest;
       if (!guest) throw new Error("Expected guest metadata");
-      expect(
+      await expect(
         service.startConversation({
           ...guestRequest,
           metadata: {
@@ -387,7 +408,7 @@ describe("ConversationService", () => {
       await client.execute(
         "CREATE TRIGGER reject_guest_activity BEFORE UPDATE OF last_active ON conversations BEGIN SELECT RAISE(ABORT, 'PRIVATE storage details'); END",
       );
-      expect(
+      await expect(
         service.addMessage({
           conversationId: guestRequest.sessionId,
           role: "assistant",
@@ -460,7 +481,7 @@ describe("ConversationService", () => {
           );
           try {
             if (operation === "write")
-              expect(
+              await expect(
                 service.addMessage({
                   conversationId: id,
                   role: "assistant",
@@ -539,7 +560,7 @@ describe("ConversationService", () => {
         },
       );
       try {
-        expect(
+        await expect(
           service.addMessage({
             conversationId: guestRequest.sessionId,
             role: "assistant",
@@ -569,7 +590,7 @@ describe("ConversationService", () => {
       try {
         await other.initialize();
         await other.deleteConversation(guestRequest.sessionId);
-        expect(
+        await expect(
           service.addMessage({
             conversationId: guestRequest.sessionId,
             role: "assistant",
@@ -884,6 +905,48 @@ describe("ConversationService", () => {
       expect(result[2]?.content).toBe("Third message");
     });
 
+    describe("messages that share a timestamp", () => {
+      const contents = ["First message", "Second message", "Third message"];
+
+      beforeEach(async () => {
+        // Messages added within one millisecond share their timestamp.
+        setSystemTime(new Date("2026-11-02T12:00:00.000Z"));
+        await service.startConversation({
+          sessionId: "conv-same-instant",
+          interfaceType: "cli",
+          channelId: "test-channel",
+          metadata: testMetadata,
+        });
+        for (const [index, content] of contents.entries()) {
+          await service.addMessage({
+            conversationId: "conv-same-instant",
+            role: index % 2 === 0 ? "user" : "assistant",
+            content,
+          });
+        }
+      });
+
+      afterEach(() => {
+        setSystemTime();
+      });
+
+      it("returns the most recent ones in the order they were added", async () => {
+        const result = await service.getMessages("conv-same-instant");
+
+        expect(result.map((message) => message.content)).toEqual(contents);
+      });
+
+      it("returns a range in the order they were added", async () => {
+        const result = await service.getMessages("conv-same-instant", {
+          range: { start: 2, end: 3 },
+        });
+
+        expect(result.map((message) => message.content)).toEqual(
+          contents.slice(1),
+        );
+      });
+    });
+
     it("should limit the number of messages retrieved", async () => {
       const conversationId = "conv-123";
       const limit = 2;
@@ -950,6 +1013,51 @@ describe("ConversationService", () => {
   });
 
   describe("listConversations", () => {
+    it("lists for a reader what is theirs and what was shared with them", async () => {
+      const chats: [string, string | undefined, unknown][] = [
+        ["mine", "prsn_ada", undefined],
+        ["private", "prsn_bob", undefined],
+        ["team", "prsn_bob", { kind: "team" }],
+        ["group", "prsn_bob", { kind: "group", groupId: "grp_board" }],
+        ["people", "prsn_bob", { kind: "people", personIds: ["prsn_ada"] }],
+        ["others", "prsn_bob", { kind: "people", personIds: ["prsn_cy"] }],
+        ["ended", "prsn_bob", null],
+        ["nobodys", undefined, undefined],
+      ];
+      for (const [id, personId, sharedWith] of chats) {
+        await service.startConversation({
+          sessionId: id,
+          interfaceType: "web-chat",
+          channelId: id,
+          ...(personId && { personId }),
+          metadata: testMetadata,
+        });
+        if (sharedWith !== undefined)
+          await service.updateConversationMetadata({
+            conversationId: id,
+            metadata: { sharedWith },
+          });
+      }
+      const listed = async (reader: ConversationReader): Promise<string[]> =>
+        (await service.listConversations({ reader }))
+          .map(({ id }) => id)
+          .sort();
+      expect(
+        await listed({ personId: "prsn_ada", groupIds: [], unowned: false }),
+      ).toEqual(["mine", "people", "team"]);
+      expect(
+        await listed({
+          personId: "prsn_ada",
+          groupIds: ["grp_other", "grp_board"],
+          unowned: true,
+        }),
+      ).toEqual(["group", "mine", "nobodys", "people", "team"]);
+      expect(await listed({ groupIds: [], unowned: true })).toEqual([
+        "nobodys",
+        "team",
+      ]);
+    });
+
     it("filters archive state and literal search before paging without crossing person or interface boundaries", async () => {
       for (const [id, personId, interfaceType, archived] of [
         ["a", "owner", "web-chat", false],
@@ -1149,6 +1257,104 @@ describe("ConversationService", () => {
         channelId: "web-channel",
         title: "Renamed thread",
       });
+    });
+
+    it("keeps independent metadata edits when a rename and archive overlap a sharing change", async () => {
+      const conversationId = "conv-parallel";
+      await service.startConversation({
+        sessionId: conversationId,
+        interfaceType: "web-chat",
+        channelId: "web-channel",
+        personId: "prsn_owner",
+        metadata: testMetadata,
+      });
+      await service.updateConversationMetadata({
+        conversationId,
+        metadata: { sharedWith: { kind: "team" } },
+      });
+      const edits = [
+        { sharedWith: null },
+        { title: "Renamed thread", titleTyped: true },
+        { archivedAt: "2026-12-20T12:00:00.000Z" },
+      ];
+      const results = await Promise.all(
+        edits.map((metadata) =>
+          service.updateConversationMetadata({ conversationId, metadata }),
+        ),
+      );
+      expect(results).toEqual([true, true, true]);
+      const saved = await service.getConversation(conversationId);
+      expect(coerceConversationMetadata(saved?.metadata)).toEqual({
+        ...testMetadata,
+        sharedWith: null,
+        title: "Renamed thread",
+        titleTyped: true,
+        archivedAt: "2026-12-20T12:00:00.000Z",
+      });
+    });
+
+    it("does not carry a pending metadata edit over a change of owner", async () => {
+      const conversationId = "conv-replaced";
+      await service.startConversation({
+        sessionId: conversationId,
+        interfaceType: "web-chat",
+        channelId: "web-channel",
+        personId: "prsn_owner",
+        metadata: testMetadata,
+      });
+      const original = await service.getConversation(conversationId);
+      await db
+        .update(conversations)
+        .set({ personId: "prsn_other" })
+        .where(eq(conversations.id, conversationId));
+      const lookup = spyOn(service, "getConversation").mockResolvedValueOnce(
+        original,
+      );
+      try {
+        expect(
+          await service.updateConversationMetadata({
+            conversationId,
+            metadata: { title: "Late rename" },
+          }),
+        ).toBe(false);
+      } finally {
+        lookup.mockRestore();
+      }
+      const saved = await service.getConversation(conversationId);
+      expect(coerceConversationMetadata(saved?.metadata)).toEqual({
+        ...testMetadata,
+      });
+    });
+
+    it("reports repeated conflicts without overwriting the newer metadata", async () => {
+      const conversationId = "conv-busy";
+      await service.startConversation({
+        sessionId: conversationId,
+        interfaceType: "web-chat",
+        channelId: "web-channel",
+        metadata: testMetadata,
+      });
+      const stale = await service.getConversation(conversationId);
+      await service.updateConversationMetadata({
+        conversationId,
+        metadata: { title: "Latest" },
+      });
+      const lookup = spyOn(service, "getConversation").mockResolvedValue(stale);
+      try {
+        expect(
+          await service.updateConversationMetadata({
+            conversationId,
+            metadata: { title: "Late rename" },
+          }),
+        ).toBe(false);
+        expect(lookup).toHaveBeenCalledTimes(3);
+      } finally {
+        lookup.mockRestore();
+      }
+      const saved = await service.getConversation(conversationId);
+      expect(coerceConversationMetadata(saved?.metadata)["title"]).toBe(
+        "Latest",
+      );
     });
 
     it("should report false when updating metadata for a missing conversation", async () => {
@@ -1385,17 +1591,13 @@ describe("ConversationService", () => {
     });
   });
 
-  describe("digest window calculations", () => {
+  describe("reading a range of messages", () => {
     it("should calculate correct window ranges for small conversations", async () => {
       // Create a service that can access private methods for testing
       const testService = ConversationService.createFresh(
         db,
         logger,
         messageBus,
-        {
-          digestTriggerInterval: 2,
-          digestWindowSize: 5,
-        },
       );
 
       const conversationId = "test-window";
@@ -1423,7 +1625,6 @@ describe("ConversationService", () => {
         content: "Message 3",
       });
 
-      // Test getMessages with range (this is the same logic digest uses)
       const window1to2 = await testService.getMessages(conversationId, {
         range: { start: 1, end: 2 },
       });
@@ -1443,10 +1644,6 @@ describe("ConversationService", () => {
         db,
         logger,
         messageBus,
-        {
-          digestTriggerInterval: 10,
-          digestWindowSize: 20,
-        },
       );
 
       const conversationId = "test-large-window";

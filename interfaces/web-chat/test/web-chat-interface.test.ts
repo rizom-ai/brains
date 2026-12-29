@@ -1,8 +1,13 @@
+import type { AuthPrincipal } from "@brains/contracts";
+import { contextConversationId } from "../src/context-session-handler";
 import {
-  AGENT_ACTION_REQUEST_CHANNEL,
+  agentActionContract,
   createExternalActorId,
+  studioLibraryContextContract,
+  studioEntryContextContract,
+  studioPageContextContract,
+  studioApprovalRequested,
 } from "@brains/contracts";
-import type { AuthPrincipal } from "@brains/auth-service";
 import { coerceConversationMetadata } from "@brains/plugins";
 import { readChatProtocolEvents } from "@brains/contracts/chat";
 import { describe, expect, it, beforeEach, afterEach, spyOn } from "bun:test";
@@ -19,7 +24,7 @@ import {
 } from "@brains/plugins/test";
 import { join } from "path";
 import { mkdir, rm, utimes, writeFile } from "fs/promises";
-import { WebChatInterface } from "../src";
+import { createWebChatPlugin, type WebChatPlugin } from "./web-chat-plugin";
 import { z } from "@brains/utils/zod";
 
 /**
@@ -78,6 +83,10 @@ function makeJobStatus(
     retryCount: 0,
     maxRetries: 3,
     lastError,
+    lastErrorPublic:
+      lastError === null
+        ? null
+        : { code: "handler_failed", message: "The operation failed" },
     createdAt: Date.now(),
     scheduledFor: Date.now(),
     startedAt: status === "pending" ? null : Date.now(),
@@ -205,6 +214,10 @@ function makeFixedConversationService(input: {
               c.interfaceType === options.interfaceType) &&
             (options?.personId === undefined ||
               c.personId === options.personId) &&
+            (options?.reader === undefined ||
+              (c.personId === null
+                ? options.reader.unowned
+                : c.personId === options.reader.personId)) &&
             (options?.archived === undefined ||
               (typeof metadata["archivedAt"] === "string") ===
                 options.archived) &&
@@ -229,6 +242,7 @@ function makeFixedConversationService(input: {
       (input.messagesByConversation[conversationId] ?? []).length,
     updateConversationMetadata:
       input.updateConversationMetadata ?? (async (): Promise<boolean> => true),
+    forgetMessages: async (): Promise<number> => 0,
     deleteConversation:
       input.deleteConversation ?? (async (): Promise<boolean> => true),
     deleteExpiredGuestConversations: async (): Promise<number> => 0,
@@ -236,12 +250,12 @@ function makeFixedConversationService(input: {
   };
 }
 
-function adminPlugin(): WebChatInterface {
-  return new WebChatInterface({}, { resolveAuthSession: async () => true });
+function adminPlugin(): WebChatPlugin {
+  return createWebChatPlugin({}, { resolveAuthSession: async () => true });
 }
 
-function trustedPlugin(): WebChatInterface {
-  return new WebChatInterface(
+function trustedPlugin(): WebChatPlugin {
+  return createWebChatPlugin(
     {},
     { resolvePermissionLevel: async () => "trusted" },
   );
@@ -263,8 +277,8 @@ function trustedPrincipal(
   };
 }
 
-function trustedAuthPlugin(): WebChatInterface {
-  return new WebChatInterface(
+function trustedAuthPlugin(): WebChatPlugin {
+  return createWebChatPlugin(
     {},
     { resolveAuthPrincipal: async () => trustedPrincipal() },
   );
@@ -280,12 +294,36 @@ function pngBytes(): Uint8Array<ArrayBuffer> {
   return bytes;
 }
 
+/** A stored upload as the shared store keeps it, written without its policy. */
+async function seedStoredUpload(input: {
+  filename: string;
+  mediaType: string;
+  content: Uint8Array;
+}): Promise<string> {
+  const id = `upload-${crypto.randomUUID()}`;
+  const dir = join("/tmp/mock-shell-test-data", "upload", "uploads", id);
+  await mkdir(dir, { recursive: true });
+  await writeFile(join(dir, "content"), input.content);
+  await writeFile(
+    join(dir, "metadata.json"),
+    JSON.stringify({
+      id,
+      ref: { kind: "upload", id },
+      filename: input.filename,
+      mediaType: input.mediaType,
+      sizeBytes: input.content.byteLength,
+      createdAt: new Date().toISOString(),
+    }),
+  );
+  return id;
+}
+
 function pngDataUrl(bytes = pngBytes()): string {
   return `data:image/png;base64,${Buffer.from(bytes).toString("base64")}`;
 }
 
 function getRoute(
-  plugin: WebChatInterface,
+  plugin: WebChatPlugin,
   path: string,
   method: WebRouteMethod,
 ): WebRouteDefinition | undefined {
@@ -301,7 +339,7 @@ function getRoute(
 }
 
 function requireRoute(
-  plugin: WebChatInterface,
+  plugin: WebChatPlugin,
   path: string,
   method: WebRouteMethod,
 ): WebRouteDefinition {
@@ -310,11 +348,11 @@ function requireRoute(
   return route;
 }
 
-describe("WebChatInterface", () => {
-  let harness: PluginTestHarness<WebChatInterface>;
+describe("WebChatPlugin", () => {
+  let harness: PluginTestHarness<WebChatPlugin>;
 
   beforeEach(() => {
-    harness = createPluginHarness<WebChatInterface>();
+    harness = createPluginHarness<WebChatPlugin>();
     const conversations: Conversation[] = [];
     harness.getMockShell().setConversationService(
       makeFixedConversationService({
@@ -341,7 +379,7 @@ describe("WebChatInterface", () => {
   });
 
   it("registers as the web-chat interface", async () => {
-    const plugin = new WebChatInterface();
+    const plugin = createWebChatPlugin();
 
     await harness.installPlugin(plugin);
 
@@ -351,10 +389,16 @@ describe("WebChatInterface", () => {
   });
 
   it("leaves operator Chat navigation to Studio", async () => {
-    const plugin = new WebChatInterface({ routePath: "/talk" });
+    const plugin = createWebChatPlugin({ routePath: "/talk" });
     await harness.installPlugin(plugin);
     await harness.finalizeRegistration();
-    expect(harness.getMockShell().listInteractions()).toEqual([]);
+    // Its one interaction is the public Ask door at its own route; no Chat.
+    expect(
+      harness
+        .getMockShell()
+        .listInteractions()
+        .map(({ id, href }) => ({ id, href })),
+    ).toEqual([{ id: "public-ask", href: "/talk" }]);
     expect(harness.getMockShell().listEndpoints()).toEqual([]);
     expect(
       harness
@@ -485,6 +529,452 @@ describe("WebChatInterface", () => {
     });
   });
 
+  it("rechecks a private selection on each turn and stops before the agent when access is lost", async () => {
+    const agent = createSpyAgentService();
+    harness.setAgentService(agent);
+    const actor = trustedPrincipal();
+    const handoff = {
+      version: 1 as const,
+      sourceId: "studio-library",
+      itemId: crypto.randomUUID(),
+      titleSeed: "Library",
+    };
+    const id = contextConversationId(actor.personId, handoff);
+    harness.getMockShell().setConversationService(
+      makeFixedConversationService({
+        conversations: [
+          makeConversation(id, "web-chat", {
+            personId: actor.personId,
+            metadata: JSON.stringify({ contextHandoff: handoff }),
+          }),
+        ],
+        messagesByConversation: { [id]: [] },
+      }),
+    );
+    const plugin = trustedAuthPlugin();
+    await harness.installPlugin(plugin);
+    const reads: unknown[] = [];
+    harness.subscribe(studioLibraryContextContract.name, async (message) => {
+      reads.push(message.payload);
+      return {
+        success: true,
+        data:
+          reads.length === 1
+            ? {
+                entityType: "exhibition",
+                total: 2,
+                undated: 1,
+                dateLabel: "Opening",
+                modes: ["list", "calendar"],
+              }
+            : null,
+      };
+    });
+    await harness.finalizeRegistration();
+    const turn = async (): Promise<Response> =>
+      requireRoute(plugin, "/api/chat", "POST").handler(
+        new Request("http://brain/api/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            id,
+            messages: [
+              {
+                role: "user",
+                parts: [{ type: "text", text: "Show those on a calendar" }],
+              },
+            ],
+          }),
+        }),
+      );
+    const response = await turn();
+    expect(response.status).toBe(200);
+    await response.text();
+    expect(agent.chatCalls[0]?.context?.attachments).toMatchObject([
+      {
+        filename: "private-selection.md",
+        content: expect.stringContaining('"undated":1'),
+      },
+    ]);
+    expect((await turn()).status).toBe(409);
+    const expected = {
+      userId: actor.userId,
+      personId: actor.personId,
+      id: handoff.itemId,
+    };
+    expect(reads).toEqual([expected, expected]);
+    expect(agent.chatCalls).toHaveLength(1);
+  });
+
+  // Chat beside an open entry reads it through Studio on every turn.
+  async function entryTurn(
+    entry: unknown,
+    project?: string,
+  ): Promise<{
+    response: Response;
+    agent: ReturnType<typeof createSpyAgentService>;
+    asked: unknown[];
+  }> {
+    const agent = createSpyAgentService();
+    harness.setAgentService(agent);
+    harness.getMockShell().setConversationService(
+      makeFixedConversationService({
+        conversations: [
+          makeConversation("entry-context", "web-chat", {
+            metadata: JSON.stringify({
+              contextHandoff: {
+                version: 1,
+                sourceId:
+                  project === undefined ? "studio-entry" : "studio-project",
+                itemId: project ?? "post:commons",
+                titleSeed: "The Commons",
+              },
+            }),
+          }),
+        ],
+        messagesByConversation: { "entry-context": [] },
+      }),
+    );
+    const plugin = adminPlugin();
+    await harness.installPlugin(plugin);
+    const asked: unknown[] = [];
+    harness.subscribe(studioEntryContextContract.name, async (message) => {
+      asked.push(message.payload);
+      return { success: true, data: entry };
+    });
+    await harness.finalizeRegistration();
+    const response = await requireRoute(plugin, "/api/chat", "POST").handler(
+      new Request("http://brain/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: "entry-context",
+          messages: [
+            {
+              role: "user",
+              parts: [{ type: "text", text: "Draft an excerpt." }],
+            },
+          ],
+        }),
+      }),
+    );
+    return { response, agent, asked };
+  }
+
+  it("gives a turn about an open entry that entry, read as the asker may", async () => {
+    const { response, agent, asked } = await entryTurn({
+      entityType: "post",
+      entityId: "the-commons",
+      title: "The Commons",
+      typeLabel: "post",
+      markdown: "---\ntitle: The Commons\n---\nA commons starts here.",
+      fields: [{ name: "excerpt", label: "Excerpt" }],
+    });
+
+    expect(response.status).toBe(200);
+    expect(asked).toEqual([
+      {
+        entityType: "post",
+        entityId: "commons",
+        visibilityScope: "restricted",
+      },
+      // Whether the team may read it too, once its answers are shared.
+      {
+        entityType: "post",
+        entityId: "commons",
+        visibilityScope: "shared",
+      },
+    ]);
+    expect(agent.chatCalls[0]?.context?.attachments?.[0]).toMatchObject({
+      filename: "open-entry.md",
+      content: expect.stringContaining("A commons starts here."),
+    });
+  });
+
+  it("reads the saved project brief at turn time, without using the thread key as an entry id", async () => {
+    const { response, agent, asked } = await entryTurn(
+      {
+        entityType: "series",
+        entityId: "trust",
+        title: "Trust",
+        typeLabel: "series",
+        markdown: "A saved project brief.",
+        fields: [],
+      },
+      `${crypto.randomUUID()}:series:trust`,
+    );
+    expect(response.status).toBe(200);
+    expect(asked).toEqual([
+      {
+        entityType: "series",
+        entityId: "trust",
+        visibilityScope: "restricted",
+      },
+      {
+        entityType: "series",
+        entityId: "trust",
+        visibilityScope: "shared",
+      },
+    ]);
+    expect(agent.chatCalls[0]?.context?.attachments).toMatchObject([
+      {
+        filename: "open-entry.md",
+        content: expect.stringContaining("A saved project brief."),
+      },
+    ]);
+  });
+  it("does not run the assistant after collection access is revoked", async () => {
+    const { response, agent } = await entryTurn(
+      null,
+      `${crypto.randomUUID()}:series:trust`,
+    );
+    expect(response.status).toBe(409);
+    expect(agent.chatCalls).toHaveLength(0);
+  });
+  it("rejects malformed project handoffs before reading content", async () => {
+    const { response, agent, asked } = await entryTurn(null, "series:trust");
+    expect(response.status).toBe(409);
+    expect(asked).toEqual([]);
+    expect(agent.chatCalls).toHaveLength(0);
+  });
+
+  it("refuses a turn about an entry the asker cannot read", async () => {
+    const { response, agent } = await entryTurn(null);
+
+    expect(response.status).toBe(409);
+    expect(agent.chatCalls).toHaveLength(0);
+  });
+
+  // Chat beside a page of Studio is told what to read, at the page's filters.
+  async function pageTurn(
+    page: unknown,
+    viewing?: {
+      page?: string;
+      pageVersion?: string;
+      query: Record<string, string>;
+    },
+    ordinary = false,
+    shared = false,
+  ): Promise<{
+    response: Response;
+    agent: ReturnType<typeof createSpyAgentService>;
+    asked: unknown[];
+  }> {
+    const agent = createSpyAgentService();
+    harness.setAgentService(agent);
+    harness.getMockShell().setConversationService(
+      makeFixedConversationService({
+        conversations: [
+          makeConversation("page-context", "web-chat", {
+            ...(ordinary && { personId: trustedPrincipal().personId }),
+            metadata: ordinary
+              ? JSON.stringify(shared ? { sharedWith: { kind: "team" } } : {})
+              : JSON.stringify({
+                  contextHandoff: {
+                    version: 1,
+                    sourceId: "studio-page",
+                    itemId: "action-board:board",
+                    titleSeed: "Board",
+                  },
+                }),
+          }),
+        ],
+        messagesByConversation: { "page-context": [] },
+      }),
+    );
+    const plugin = ordinary ? trustedAuthPlugin() : adminPlugin();
+    await harness.installPlugin(plugin);
+    const asked: unknown[] = [];
+    harness.subscribe(studioPageContextContract.name, async (message) => {
+      asked.push(message.payload);
+      return { success: true, data: page };
+    });
+    await harness.finalizeRegistration();
+    const response = await requireRoute(plugin, "/api/chat", "POST").handler(
+      new Request("http://brain/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: "page-context",
+          ...(viewing && { viewing }),
+          messages: [
+            {
+              role: "user",
+              parts: [{ type: "text", text: "What is stuck here?" }],
+            },
+          ],
+        }),
+      }),
+    );
+    return { response, agent, asked };
+  }
+
+  it("reads a page beside an ordinary private conversation without a handoff", async () => {
+    const query = { project: "River + Voices", view: "board" };
+    const { response, agent, asked } = await pageTurn(
+      {
+        label: "Exhibitions",
+        tool: "fixture_read",
+        input: query,
+        pageVersion: "a".repeat(64),
+        order: [[{ id: "show-2", title: "Lamps" }, { id: "show-1" }]],
+      },
+      { page: "fixture:exhibitions", query, pageVersion: "a".repeat(64) },
+      true,
+    );
+    expect(response.status).toBe(200);
+    expect(asked).toEqual([
+      {
+        page: "fixture:exhibitions",
+        query,
+        // The one they had on screen, so that Studio can say what stood where.
+        seen: "a".repeat(64),
+        level: "trusted",
+        beside: {
+          userId: trustedPrincipal().userId,
+          personId: trustedPrincipal().personId,
+        },
+      },
+    ]);
+    expect(agent.chatCalls[0]?.context?.attachments?.[0]).toMatchObject({
+      content: expect.stringContaining("River + Voices"),
+    });
+    expect(agent.chatCalls[0]?.context?.attachments?.[0]).toMatchObject({
+      content: expect.stringContaining(
+        '[[{"row":1,"id":"show-2","title":"Lamps"},{"row":2,"id":"show-1"}]]',
+      ),
+    });
+    expect(agent.chatCalls[0]?.context?.attachments?.[0]).toMatchObject({
+      content: expect.not.stringContaining("changed after they last saw it"),
+    });
+  });
+  it("asks which row they mean when rows moved after they looked", async () => {
+    const { agent } = await pageTurn(
+      {
+        label: "Shows",
+        tool: "fixture_read",
+        input: {},
+        pageVersion: "a".repeat(64),
+        order: [[{ id: "seen" }]],
+        moved: true,
+      },
+      { page: "fixture:shows", query: {}, pageVersion: "a".repeat(64) },
+      true,
+    );
+    const content = agent.chatCalls[0]?.context?.attachments?.[0];
+    expect(content).toMatchObject({
+      content: expect.stringContaining("before they confirm that one by name"),
+    });
+    expect(content).toMatchObject({
+      content: expect.not.stringContaining("changed after they last saw it"),
+    });
+  });
+  it("answers about a page that changed meanwhile, and says so for what is meant by position", async () => {
+    const { response, agent } = await pageTurn(
+      {
+        label: "Shows",
+        tool: "fixture_read",
+        input: {},
+        pageVersion: "b".repeat(64),
+        order: [[{ id: "different" }]],
+      },
+      { page: "fixture:shows", query: {}, pageVersion: "a".repeat(64) },
+      true,
+    );
+    expect(response.status).toBe(200);
+    const content = agent.chatCalls[0]?.context?.attachments?.[0];
+    expect(content).toMatchObject({
+      content: expect.stringContaining("changed after they last saw it"),
+    });
+    expect(content).toMatchObject({
+      content: expect.stringContaining('[[{"row":1,"id":"different"}]]'),
+    });
+  });
+  it("does not let an attached page replace an existing handoff", async () => {
+    const { response, agent } = await pageTurn(
+      { label: "Other", tool: "other", input: {} },
+      { page: "new", query: {} },
+    );
+    expect(response.status).toBe(409);
+    expect(agent.chatCalls).toHaveLength(0);
+  });
+  it("refuses shared conversation page context before querying the provider", async () => {
+    const { response, agent, asked } = await pageTurn(
+      { label: "Shows", tool: "fixture_read", input: {} },
+      { page: "fixture:shows", query: {} },
+      true,
+      true,
+    );
+    expect(response.status).toBe(409);
+    expect(asked).toHaveLength(0);
+    expect(agent.chatCalls).toHaveLength(0);
+  });
+  it("stops a private follow-up before the agent when the open page disappears", async () => {
+    const { response, agent } = await pageTurn(
+      null,
+      { page: "withdrawn", query: {} },
+      true,
+    );
+    expect(response.status).toBe(409);
+    expect(agent.chatCalls).toHaveLength(0);
+  });
+
+  it("tells a turn about a page what to read, at the filters it stands on", async () => {
+    const { response, agent, asked } = await pageTurn(
+      {
+        label: "Board",
+        tool: "action-board_list",
+        input: { assigned: "me" },
+      },
+      { query: { assigned: "me" } },
+    );
+
+    expect(response.status).toBe(200);
+    expect(asked[0]).toEqual({
+      page: "action-board:board",
+      query: { assigned: "me" },
+      level: "admin",
+    });
+    const [attachment] = agent.chatCalls[0]?.context?.attachments ?? [];
+    expect(attachment).toMatchObject({
+      filename: "open-page.md",
+      content: expect.stringContaining(
+        'action-board_list, input {"assigned":"me"}',
+      ),
+    });
+  });
+
+  it.each([true, undefined] as const)(
+    "says how to show another view only where the page can: %p",
+    async (presents) => {
+      const { agent } = await pageTurn({
+        label: "Shows",
+        tool: "shows_list",
+        input: { view: "list" },
+        ...(presents && { presents }),
+      });
+      const told = JSON.stringify(agent.chatCalls[0]?.context?.attachments);
+      expect(told).toContain("shows_list");
+      expect(told.includes("present:true")).toBe(presents === true);
+    },
+  );
+
+  it("is about the whole page when it is asked from Chat itself", async () => {
+    const { asked } = await pageTurn({
+      label: "Board",
+      tool: "action-board_list",
+      input: {},
+    });
+    expect(asked[0]).toMatchObject({ query: {} });
+  });
+
+  it("refuses a turn about a page the asker may not open", async () => {
+    const { response, agent } = await pageTurn(null);
+
+    expect(response.status).toBe(409);
+    expect(agent.chatCalls).toHaveLength(0);
+  });
+
   it("fails closed when stored Inbox context cannot be resolved", async () => {
     const agent = createSpyAgentService();
     harness.setAgentService(agent);
@@ -577,7 +1067,14 @@ describe("WebChatInterface", () => {
       }),
     );
     const sourceReads: string[] = [];
-    const plugin = trustedAuthPlugin();
+    // An Inbox item's detail is an admin's; the Inbox refuses anyone else.
+    const plugin = createWebChatPlugin(
+      {},
+      {
+        resolveAuthPrincipal: async () =>
+          trustedPrincipal({ role: "admin", permissionLevel: "admin" }),
+      },
+    );
     await harness.installPlugin(plugin);
     harness
       .getMockShell()
@@ -691,17 +1188,168 @@ describe("WebChatInterface", () => {
     expect(await response.text()).toBe("Source context is unavailable");
   });
 
+  it("syncs drafts and restores canvases through the HTTPS proxy without accepting foreign origins", async () => {
+    harness.getMockShell().setConversationService(
+      makeFixedConversationService({
+        conversations: [
+          makeConversation("web-a", "web-chat", {
+            personId: trustedPrincipal().personId,
+          }),
+        ],
+        messagesByConversation: { "web-a": [] },
+      }),
+    );
+    const plugin = trustedAuthPlugin();
+    await harness.installPlugin(plugin);
+    const route = getRoute(plugin, "/api/chat/continuity", "POST");
+    if (!route) throw new Error("No continuity route");
+    const sync = async (
+      body: object,
+      origin = "https://studio.example",
+    ): Promise<Response> =>
+      route.handler(
+        new Request("http://brain:8080/api/chat/continuity", {
+          method: "POST",
+          headers: {
+            cookie: "session=test",
+            origin,
+            "x-forwarded-proto": "https",
+            "x-forwarded-host": "studio.example",
+            "content-type": "application/json",
+          },
+          body: JSON.stringify({
+            expectedUserId: trustedPrincipal().userId,
+            session: "web-a",
+            ...body,
+          }),
+        }),
+      );
+    expect((await sync({}, "https://other.example")).status).toBe(403);
+    expect((await sync({ canvas: null }, "http://brain:8080")).status).toBe(
+      403,
+    );
+    const draft = await sync({
+      draft: { text: "Private draft", revision: "" },
+    });
+    const canvas = await sync({ canvas: null });
+    expect([draft.status, canvas.status]).toEqual([200, 200]);
+    expect(await (await sync({})).json()).toMatchObject({
+      draft: { text: "Private draft" },
+    });
+    expect(await canvas.json()).toMatchObject({ value: null, conflict: false });
+  });
+
+  it("shares reading position, pins and draft text without overwriting another device's changes", async () => {
+    const plugin = trustedAuthPlugin();
+    await harness.installPlugin(plugin);
+    const route = getRoute(plugin, "/api/chat/continuity", "POST");
+    if (!route) throw new Error("No continuity route");
+    const sync = async (body: object): Promise<Response> =>
+      route.handler(
+        new Request("http://brain/api/chat/continuity", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            expectedUserId: trustedPrincipal().userId,
+            session: "web-a",
+            ...body,
+          }),
+        }),
+      );
+    const at = "2026-09-19T00:00:00.000Z";
+    expect(
+      (
+        await sync({
+          pin: { id: "web-a", pinned: true },
+          bookmark: {
+            conversationId: "web-a",
+            messageId: "answer",
+            saved: true,
+          },
+          read: { id: "web-a", at },
+          draft: { text: "Private", revision: "" },
+        })
+      ).status,
+    ).toBe(200);
+    const stale = await sync({ draft: { text: "Other", revision: "" } });
+    expect(await stale.json()).toMatchObject({
+      pins: ["web-a"],
+      read: [["web-a", at]],
+      conflict: true,
+      bookmarks: [["web-a", "answer"]],
+      draft: { text: "Private" },
+    });
+    expect(await (await sync({ session: "web-b" })).json()).toMatchObject({
+      draft: { text: "" },
+    });
+    expect((await sync({ userId: "other" })).status).toBe(400);
+    expect(
+      (
+        await sync({
+          expectedUserId: "different-account",
+          pin: { id: "other", pinned: true },
+        })
+      ).status,
+    ).toBe(403);
+    const newDraft = await sync({
+      session: null,
+      draft: { revision: "", text: "Unsent new conversation" },
+    });
+    expect(await newDraft.json()).toMatchObject({
+      draft: { text: "Unsent new conversation" },
+    });
+    const marks = await sync({
+      session: undefined,
+      read: { id: "web-a", at: "2026-09-18T00:00:00.000Z" },
+    });
+    expect(await marks.json()).toMatchObject({
+      pins: ["web-a"],
+      read: [["web-a", at]],
+      draft: { text: "" },
+    });
+    const { draft } = await (await sync({})).json();
+    const cleared = await sync({
+      draft: { revision: draft.revision, text: "" },
+    });
+    expect(await cleared.json()).toMatchObject({
+      conflict: false,
+      draft: { text: "" },
+    });
+    const delayed = await sync({
+      draft: { revision: "", text: "Stale autosave" },
+    });
+    expect(await delayed.json()).toMatchObject({
+      conflict: true,
+      draft: { text: "" },
+    });
+  });
+
   it("exposes chat page, AI SDK endpoint, and UI asset routes", async () => {
-    const plugin = new WebChatInterface();
+    const plugin = createWebChatPlugin();
     await harness.installPlugin(plugin);
 
-    const routes = plugin.getWebRoutes();
-
-    expect(routes).toHaveLength(22);
-    expect(routes.slice(-2)).toMatchObject([
-      { path: "/api/chat/guest/access", method: "GET", public: true },
-      { path: "/api/chat/guest/access", method: "POST", public: true },
+    const registered = plugin.getWebRoutes();
+    expect(registered).toHaveLength(25);
+    // Everything else is held to the host's default.
+    expect(
+      registered.flatMap(({ path, maxBodyBytes }) =>
+        maxBodyBytes ? [[path, maxBodyBytes]] : [],
+      ),
+    ).toEqual([
+      ["/api/chat", 32 * 1024 * 1024],
+      ["/api/chat/continuity", 2 * 1024 * 1024],
+      ["/api/chat/uploads", 50 * 1024 * 1024 + 16_384],
+      ["/api/agent/chat", 8 * 1024 * 1024],
     ]);
+    expect(registered[3]).toMatchObject({
+      path: "/api/chat/continuity",
+      method: "POST",
+      public: true,
+    });
+    const routes = registered.filter(
+      (route) => route.path !== "/api/chat/continuity",
+    );
+    expect(routes).toHaveLength(24);
     expect(routes[0]).toMatchObject({
       path: "/ask",
       method: "GET",
@@ -724,60 +1372,74 @@ describe("WebChatInterface", () => {
     });
     expect(routes[4]).toMatchObject({
       path: "/api/chat/sessions",
-      method: "DELETE",
+      method: "POST",
       public: true,
     });
     expect(routes[5]).toMatchObject({
       path: "/api/chat/sessions",
-      method: "PUT",
+      method: "DELETE",
       public: true,
     });
     expect(routes[6]).toMatchObject({
-      path: "/api/chat/sessions/archive",
+      path: "/api/chat/sessions",
       method: "PUT",
       public: true,
     });
     expect(routes[7]).toMatchObject({
+      path: "/api/chat/sessions/archive",
+      method: "PUT",
+      public: true,
+    });
+    expect(routes.slice(8, 10)).toMatchObject([
+      { path: "/api/chat/sessions/sharing", method: "GET", public: true },
+      { path: "/api/chat/sessions/sharing", method: "PUT", public: true },
+    ]);
+    expect(routes[10]).toMatchObject({
       path: "/api/chat/messages",
       method: "GET",
       public: true,
     });
-    expect(routes[8]).toMatchObject({
+    expect(routes[11]).toMatchObject({
       path: "/api/chat/context-sessions",
       method: "POST",
       public: true,
     });
-    expect(routes[9]).toMatchObject({
+    expect(routes[12]).toMatchObject({
       path: "/api/chat/attachments/document",
       method: "GET",
       public: true,
     });
-    expect(routes[10]).toMatchObject({
+    expect(routes[13]).toMatchObject({
       path: "/api/chat/attachments/image",
       method: "GET",
       public: true,
     });
-    expect(routes[11]).toMatchObject({
+    expect(routes[14]).toMatchObject({
+      path: "/api/chat/attachments/video",
+      method: "GET",
+      public: true,
+    });
+    expect(routes[15]).toMatchObject({
       path: "/api/chat/jobs/status",
       method: "GET",
       public: true,
     });
-    expect(routes[12]).toMatchObject({
+    expect(routes[16]).toMatchObject({
       path: "/api/chat/uploads",
       method: "POST",
       public: true,
     });
-    expect(routes[13]).toMatchObject({
+    expect(routes[17]).toMatchObject({
       path: "/api/chat/uploads",
       method: "GET",
       public: true,
     });
-    expect(routes[14]).toMatchObject({
+    expect(routes[18]).toMatchObject({
       path: "/api/agent/chat",
       method: "POST",
       public: true,
     });
-    expect(routes[15]).toMatchObject({
+    expect(routes[19]).toMatchObject({
       path: "/api/agent/chat/confirm",
       method: "POST",
       public: true,
@@ -800,7 +1462,7 @@ describe("WebChatInterface", () => {
     harness.setAgentService(agent);
     await harness.installPlugin(plugin);
     const received: unknown[] = [];
-    harness.subscribe(AGENT_ACTION_REQUEST_CHANNEL, async (message) => {
+    harness.subscribe(agentActionContract.name, async (message) => {
       received.push(message.payload);
       return {
         success: true,
@@ -868,7 +1530,7 @@ describe("WebChatInterface", () => {
     const plugin = trustedAuthPlugin();
     await harness.installPlugin(plugin);
     const received: unknown[] = [];
-    harness.subscribe(AGENT_ACTION_REQUEST_CHANNEL, async (message) => {
+    harness.subscribe(agentActionContract.name, async (message) => {
       received.push(message.payload);
       return { success: true, data: { text: "Must not run" } };
     });
@@ -939,6 +1601,164 @@ describe("WebChatInterface", () => {
         },
       },
     ]);
+  });
+
+  describe("a signed-in browser's requests from another origin", () => {
+    const sessionCookie = "__Host-brains_auth_session=session-token";
+    const chatBody = JSON.stringify({
+      id: "attacker-chosen",
+      messages: [
+        {
+          role: "user",
+          parts: [{ type: "text", text: "attacker instruction" }],
+        },
+      ],
+    });
+    const agentBody = JSON.stringify({
+      message: "attacker instruction",
+      conversationId: "attacker-chosen",
+    });
+
+    /** Signed in by the session cookie alone, as auth-service resolves it. */
+    function cookieSessionPlugin(): WebChatPlugin {
+      return createWebChatPlugin(
+        {},
+        {
+          resolveAuthPrincipal: async (request) =>
+            request.headers.get("cookie")?.includes(sessionCookie)
+              ? trustedPrincipal({ role: "admin", permissionLevel: "admin" })
+              : undefined,
+        },
+      );
+    }
+
+    /** What a page on a sibling subdomain can send without a preflight. */
+    function siblingSubdomainPost(path: string, body: string): Request {
+      return new Request(`https://brain.example.com${path}`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "text/plain",
+          Origin: "https://evil.example.com",
+          Host: "brain.example.com",
+          Cookie: sessionCookie,
+        },
+        body,
+      });
+    }
+
+    it("refuses a chat turn posted from a sibling subdomain", async () => {
+      const plugin = cookieSessionPlugin();
+      const agent = createSpyAgentService();
+      harness.setAgentService(agent);
+      await harness.installPlugin(plugin);
+
+      const response = await requireRoute(plugin, "/api/chat", "POST").handler(
+        siblingSubdomainPost("/api/chat", chatBody),
+      );
+      await response.text();
+
+      expect(response.status).toBe(403);
+      expect(agent.chatCalls).toEqual([]);
+    });
+
+    it("refuses a remote-agent turn posted from a sibling subdomain", async () => {
+      const plugin = cookieSessionPlugin();
+      const agent = createSpyAgentService();
+      harness.setAgentService(agent);
+      await harness.installPlugin(plugin);
+
+      const response = await requireRoute(
+        plugin,
+        "/api/agent/chat",
+        "POST",
+      ).handler(siblingSubdomainPost("/api/agent/chat", agentBody));
+
+      expect(response.status).toBe(403);
+      expect(agent.chatCalls).toEqual([]);
+    });
+
+    it("refuses a same-origin chat turn whose body is not declared JSON", async () => {
+      const plugin = cookieSessionPlugin();
+      const agent = createSpyAgentService();
+      harness.setAgentService(agent);
+      await harness.installPlugin(plugin);
+
+      const response = await requireRoute(plugin, "/api/chat", "POST").handler(
+        new Request("https://brain.example.com/api/chat", {
+          method: "POST",
+          headers: {
+            "Content-Type": "text/plain",
+            Origin: "https://brain.example.com",
+            Host: "brain.example.com",
+            Cookie: sessionCookie,
+          },
+          body: chatBody,
+        }),
+      );
+
+      expect(response.status).toBe(415);
+      expect(agent.chatCalls).toEqual([]);
+    });
+
+    it("runs the turn the brain's own page posts", async () => {
+      const plugin = cookieSessionPlugin();
+      const agent = createSpyAgentService();
+      harness.setAgentService(agent);
+      await harness.installPlugin(plugin);
+
+      const response = await requireRoute(plugin, "/api/chat", "POST").handler(
+        new Request("http://brain.internal:8080/api/chat", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Origin: "https://brain.example.com",
+            "X-Forwarded-Host": "brain.example.com",
+            "X-Forwarded-Proto": "https",
+            Cookie: sessionCookie,
+          },
+          body: chatBody,
+        }),
+      );
+      await response.text();
+
+      expect(response.status).toBe(200);
+      expect(agent.chatCalls.map((call) => call.message)).toEqual([
+        "attacker instruction",
+      ]);
+    });
+
+    it("leaves a client that sends no cookie to the handler's own check", async () => {
+      const plugin = createWebChatPlugin(
+        {},
+        {
+          resolvePermissionLevel: async (request) =>
+            request.headers.get("authorization") === "Bearer eval-token"
+              ? "admin"
+              : "public",
+        },
+      );
+      const agent = createSpyAgentService();
+      harness.setAgentService(agent);
+      await harness.installPlugin(plugin);
+      const route = requireRoute(plugin, "/api/agent/chat", "POST");
+      const post = (authorization?: string): Promise<Response> =>
+        Promise.resolve(
+          route.handler(
+            new Request("http://brain/api/agent/chat", {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                ...(authorization ? { Authorization: authorization } : {}),
+              },
+              body: agentBody,
+            }),
+          ),
+        );
+
+      expect((await post("Bearer eval-token")).status).toBe(200);
+      expect((await post()).status).toBe(403);
+      expect(agent.chatCalls).toHaveLength(1);
+    });
   });
 
   it("creates remote-agent conversations with the server-derived person owner", async () => {
@@ -1104,7 +1924,7 @@ describe("WebChatInterface", () => {
   });
 
   it("rejects remote-agent JSON requests without an auth session", async () => {
-    const plugin = new WebChatInterface(
+    const plugin = createWebChatPlugin(
       {},
       { resolveAuthSession: async (): Promise<boolean> => false },
     );
@@ -1303,7 +2123,7 @@ describe("WebChatInterface", () => {
   });
 
   it("denies suspended Trusted principals", async () => {
-    const plugin = new WebChatInterface(
+    const plugin = createWebChatPlugin(
       {},
       {
         resolveAuthPrincipal: async (): Promise<AuthPrincipal> =>
@@ -1325,7 +2145,7 @@ describe("WebChatInterface", () => {
   });
 
   it("denies active Public principals", async () => {
-    const plugin = new WebChatInterface(
+    const plugin = createWebChatPlugin(
       {},
       {
         resolveAuthPrincipal: async (): Promise<AuthPrincipal> =>
@@ -1348,7 +2168,7 @@ describe("WebChatInterface", () => {
 
   it("resolves the default browser principal once per request", async () => {
     let resolutionCount = 0;
-    const plugin = new WebChatInterface(
+    const plugin = createWebChatPlugin(
       {},
       {
         resolveAuthPrincipal: async (): Promise<undefined> => {
@@ -1415,7 +2235,7 @@ describe("WebChatInterface", () => {
     harness.setAgentService(agent);
     await harness.installPlugin(plugin);
     const received: unknown[] = [];
-    harness.subscribe(AGENT_ACTION_REQUEST_CHANNEL, async (message) => {
+    harness.subscribe(agentActionContract.name, async (message) => {
       received.push(message.payload);
       return {
         success: true,
@@ -1450,12 +2270,47 @@ describe("WebChatInterface", () => {
     ]);
   });
 
+  for (const [owner, answer, status] of [
+    ["no runtime", undefined, 404],
+    ["a runtime with nothing for it", { success: true, data: null }, 404],
+    ["a runtime that fails", { success: false, error: "boom" }, 500],
+  ] as const) {
+    it(`answers an action that reaches ${owner} with ${status}`, async () => {
+      harness.getMockShell().setConversationService(
+        makeFixedConversationService({
+          conversations: [makeConversation("web-session", "web-chat")],
+          messagesByConversation: { "web-session": [] },
+        }),
+      );
+      const plugin = adminPlugin();
+      await harness.installPlugin(plugin);
+      if (answer)
+        harness.subscribe(agentActionContract.name, async () => answer);
+
+      const response = await requireRoute(
+        plugin,
+        "/api/chat/actions",
+        "POST",
+      ).handler(
+        new Request("http://brain/api/chat/actions", {
+          method: "POST",
+          body: JSON.stringify({
+            conversationId: "web-session",
+            action: { type: "event", event: "NEXT" },
+          }),
+        }),
+      );
+
+      expect(response.status).toBe(status);
+    });
+  }
+
   for (const authenticated of [false, true]) {
     for (const studio of [false, true]) {
       it(`redirects operator Ask only when Studio is registered (authenticated=${authenticated}, studio=${studio})`, async () => {
         const plugin = authenticated
           ? trustedAuthPlugin()
-          : new WebChatInterface();
+          : createWebChatPlugin();
         await harness.installPlugin(plugin);
         spyOn(harness.getMockShell(), "getPluginWebRoutes").mockReturnValue([
           {
@@ -1464,6 +2319,7 @@ describe("WebChatInterface", () => {
             definition: {
               path: "/chat",
               method: "GET",
+              ...(studio ? { role: "studio-chat" as const } : {}),
               handler: async (): Promise<Response> => new Response("Studio"),
             },
           },
@@ -1492,7 +2348,7 @@ describe("WebChatInterface", () => {
   });
 
   it("does not register retired operator bundle routes", async () => {
-    const plugin = new WebChatInterface();
+    const plugin = createWebChatPlugin();
     await harness.installPlugin(plugin);
     const paths = plugin.getWebRoutes().map((route) => route.path);
     expect(paths).not.toContain("/ask/assets/app.js");
@@ -1502,7 +2358,7 @@ describe("WebChatInterface", () => {
   it("rejects chat POSTs without an auth session", async () => {
     const agent = createSpyAgentService();
     harness.setAgentService(agent);
-    const plugin = new WebChatInterface();
+    const plugin = createWebChatPlugin();
     await harness.installPlugin(plugin);
     const route = getRoute(plugin, "/api/chat", "POST");
 
@@ -1608,6 +2464,14 @@ describe("WebChatInterface", () => {
       );
       expect(JSON.stringify(events)).not.toContain("Private provider failure");
       expect(events.some((event) => event.type === "finish")).toBe(false);
+      // What the agent said about the failure is the person's to read.
+      if (outcome === "reported-error")
+        expect(events).toContainEqual(
+          expect.objectContaining({
+            type: "text-delta",
+            delta: "Partial response",
+          }),
+        );
     });
   }
 
@@ -1654,7 +2518,12 @@ describe("WebChatInterface", () => {
     expect(events.at(-1)?.type).toBe("finish");
   });
 
-  it("streams approval cards as AI SDK native tool chunks", async () => {
+  it("streams native approval cards and signals only the authenticated caller's id", async () => {
+    const signals: unknown[] = [];
+    harness.subscribe(studioApprovalRequested.name, async (message) => {
+      signals.push({ sender: message.source, data: message.payload });
+      return { success: true };
+    });
     const agent = createSpyAgentService({
       text: "Confirmation required.",
       cards: [
@@ -1680,7 +2549,7 @@ describe("WebChatInterface", () => {
       usage: { promptTokens: 1, completionTokens: 1, totalTokens: 2 },
     });
     harness.setAgentService(agent);
-    const plugin = adminPlugin();
+    const plugin = trustedAuthPlugin();
     await harness.installPlugin(plugin);
     const route = getRoute(plugin, "/api/chat", "POST");
 
@@ -1706,6 +2575,9 @@ describe("WebChatInterface", () => {
     expect(body).toContain("tool-approval-request");
     expect(body).toContain("approval:call-1");
     expect(body).not.toContain("data-approval-card");
+    expect(signals).toEqual([
+      { sender: "web-chat", data: { userId: trustedPrincipal().userId } },
+    ]);
   });
 
   it("streams progress notifications as structured data parts", async () => {
@@ -1846,6 +2718,7 @@ describe("WebChatInterface", () => {
           toolName: "playbook_manage",
           conversationId,
           interfaceType: "web-chat",
+          actor: { kind: "agent", agentId: "brain-agent" },
           channelId: conversationId,
         });
         return {
@@ -1895,12 +2768,14 @@ describe("WebChatInterface", () => {
           toolName: "system_create",
           conversationId,
           interfaceType: "web-chat",
+          actor: { kind: "agent", agentId: "brain-agent" },
           channelId: conversationId,
         });
         await harness.sendMessage("tool:completed", {
           toolName: "system_create",
           conversationId,
           interfaceType: "web-chat",
+          actor: { kind: "agent", agentId: "brain-agent" },
           channelId: conversationId,
         });
         return {
@@ -1958,6 +2833,7 @@ describe("WebChatInterface", () => {
           toolName: "background_tool",
           conversationId: "other-conversation",
           interfaceType: "web-chat",
+          actor: { kind: "agent", agentId: "brain-agent" },
           channelId: "other-conversation",
         });
         return {
@@ -2341,6 +3217,77 @@ describe("WebChatInterface", () => {
     );
   });
 
+  it("streams an asset-backed document from its stored bytes, read as a reference", async () => {
+    const plugin = adminPlugin();
+    const bytes = new Uint8Array(Buffer.from("%PDF-1.7\n%stored\n"));
+    const asset = await harness.getEntityService().stageAsset(bytes);
+    harness.addEntities([
+      {
+        id: "stored-carousel",
+        entityType: "document",
+        content: asset.ref,
+        metadata: {
+          filename: "stored-carousel.pdf",
+          mimeType: "application/pdf",
+          sizeBytes: bytes.byteLength,
+        },
+      },
+    ]);
+    await harness.installPlugin(plugin);
+    const route = getRoute(plugin, "/api/chat/attachments/document", "GET");
+
+    const response = await route?.handler(
+      new Request(
+        "http://brain/api/chat/attachments/document?id=stored-carousel&download=1",
+      ),
+    );
+    const body = await response?.arrayBuffer();
+
+    expect(response?.status).toBe(200);
+    expect(response?.headers.get("content-type")).toBe("application/pdf");
+    expect(response?.headers.get("content-length")).toBe(
+      String(bytes.byteLength),
+    );
+    expect(response?.headers.get("content-disposition")).toBe(
+      "attachment; filename=\"stored-carousel.pdf\"; filename*=UTF-8''stored-carousel.pdf",
+    );
+    expect(new Uint8Array(body ?? new ArrayBuffer(0))).toEqual(bytes);
+  });
+
+  it("streams a stored video from its bytes, as an MP4", async () => {
+    const plugin = adminPlugin();
+    const bytes = new Uint8Array(
+      Buffer.from("\0\0\0\x18ftypisom-stored-video"),
+    );
+    const asset = await harness.getEntityService().stageAsset(bytes);
+    harness.addEntities([
+      {
+        id: "launch",
+        entityType: "video",
+        content: asset.ref,
+        metadata: {
+          filename: "launch.mp4",
+          mimeType: "video/mp4",
+          sizeBytes: bytes.byteLength,
+        },
+      },
+    ]);
+    await harness.installPlugin(plugin);
+    const route = getRoute(plugin, "/api/chat/attachments/video", "GET");
+
+    const response = await route?.handler(
+      new Request("http://brain/api/chat/attachments/video?id=launch"),
+    );
+    const body = await response?.arrayBuffer();
+
+    expect(response?.status).toBe(200);
+    expect(response?.headers.get("content-type")).toBe("video/mp4");
+    expect(response?.headers.get("content-disposition")).toBe(
+      "inline; filename=\"launch.mp4\"; filename*=UTF-8''launch.mp4",
+    );
+    expect(new Uint8Array(body ?? new ArrayBuffer(0))).toEqual(bytes);
+  });
+
   it("does not serve restricted document attachments to trusted callers", async () => {
     const plugin = trustedPlugin();
     harness.addEntities([
@@ -2401,8 +3348,120 @@ describe("WebChatInterface", () => {
     );
   });
 
+  it("streams an asset-backed image from its stored bytes, read as a reference", async () => {
+    const plugin = trustedPlugin();
+    const bytes = pngBytes();
+    const asset = await harness.getEntityService().stageAsset(bytes);
+    harness.addEntities([
+      {
+        id: "stored-robot",
+        entityType: "image",
+        content: asset.ref,
+        metadata: {
+          title: "Stored robot",
+          format: "png",
+          mediaType: "image/png",
+          sizeBytes: bytes.byteLength,
+          width: 1,
+          height: 1,
+        },
+      },
+    ]);
+    await harness.installPlugin(plugin);
+    const route = getRoute(plugin, "/api/chat/attachments/image", "GET");
+
+    const response = await route?.handler(
+      new Request("http://brain/api/chat/attachments/image?id=stored-robot"),
+    );
+    const body = await response?.arrayBuffer();
+
+    expect(response?.status).toBe(200);
+    expect(response?.headers.get("content-type")).toBe("image/png");
+    expect(response?.headers.get("content-length")).toBe(
+      String(bytes.byteLength),
+    );
+    expect(response?.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(new Uint8Array(body ?? new ArrayBuffer(0))).toEqual(bytes);
+  });
+
+  it("serves a hidden image's bytes by no path, even when a visible image shares them", async () => {
+    const plugin = trustedPlugin();
+    const bytes = pngBytes();
+    const asset = await harness.getEntityService().stageAsset(bytes);
+    const metadata = {
+      format: "png",
+      mediaType: "image/png",
+      sizeBytes: bytes.byteLength,
+      width: 1,
+      height: 1,
+    };
+    harness.addEntities([
+      {
+        id: "private-robot",
+        entityType: "image",
+        content: asset.ref,
+        metadata: { ...metadata, title: "Private" },
+        visibility: "restricted",
+      },
+      {
+        id: "public-robot",
+        entityType: "image",
+        content: asset.ref,
+        metadata: { ...metadata, title: "Public" },
+      },
+    ]);
+    await harness.installPlugin(plugin);
+    const route = getRoute(plugin, "/api/chat/attachments/image", "GET");
+    const get = (id: string): Promise<Response | undefined> =>
+      Promise.resolve(
+        route?.handler(
+          new Request(
+            `http://brain/api/chat/attachments/image?id=${encodeURIComponent(id)}`,
+          ),
+        ),
+      );
+
+    // By the hidden image's id, and by its reference: nothing.
+    expect((await get("private-robot"))?.status).toBe(404);
+    expect((await get(asset.ref))?.status).toBe(404);
+    // The visible image serves its own bytes, under its own name.
+    const visible = await get("public-robot");
+    expect(visible?.status).toBe(200);
+    expect(visible?.headers.get("content-disposition")).toContain(
+      "public-robot",
+    );
+  });
+
+  it("refuses an asset-backed image to unauthenticated callers", async () => {
+    const plugin = createWebChatPlugin();
+    const asset = await harness.getEntityService().stageAsset(pngBytes());
+    harness.addEntities([
+      {
+        id: "public-asset-robot",
+        entityType: "image",
+        content: asset.ref,
+        metadata: {
+          format: "png",
+          mediaType: "image/png",
+          width: 1,
+          height: 1,
+        },
+      },
+    ]);
+    await harness.installPlugin(plugin);
+    const route = getRoute(plugin, "/api/chat/attachments/image", "GET");
+
+    const response = await route?.handler(
+      new Request(
+        "http://brain/api/chat/attachments/image?id=public-asset-robot",
+      ),
+    );
+
+    expect(response?.status).toBe(401);
+  });
+
   it("rejects image attachment requests from unauthenticated callers", async () => {
-    const plugin = new WebChatInterface();
+    const plugin = createWebChatPlugin();
     await harness.installPlugin(plugin);
     const route = getRoute(plugin, "/api/chat/attachments/image", "GET");
 
@@ -2414,7 +3473,7 @@ describe("WebChatInterface", () => {
   });
 
   it("rejects document attachment requests from unauthenticated callers", async () => {
-    const plugin = new WebChatInterface();
+    const plugin = createWebChatPlugin();
     await harness.installPlugin(plugin);
     const route = getRoute(plugin, "/api/chat/attachments/document", "GET");
 
@@ -2445,7 +3504,7 @@ describe("WebChatInterface", () => {
   });
 
   it("rejects artifact job status requests from unauthenticated callers", async () => {
-    const plugin = new WebChatInterface();
+    const plugin = createWebChatPlugin();
     await harness.installPlugin(plugin);
     const route = getRoute(plugin, "/api/chat/jobs/status", "GET");
 
@@ -2508,10 +3567,10 @@ describe("WebChatInterface", () => {
   it("stores multipart uploads in runtime data, not content brain-data", async () => {
     const root = "/tmp/web-chat-file-upload-path-test";
     await rm(root, { recursive: true, force: true });
-    const scopedHarness = createPluginHarness<WebChatInterface>({
+    const scopedHarness = createPluginHarness<WebChatPlugin>({
       dataDir: join(root, "brain-data"),
     });
-    const plugin = new WebChatInterface(
+    const plugin = createWebChatPlugin(
       {},
       { resolveAuthSession: async (): Promise<boolean> => true },
     );
@@ -2570,7 +3629,9 @@ describe("WebChatInterface", () => {
     );
 
     expect(response?.status).toBe(200);
-    expect(response?.headers.get("Content-Type")).toBe("text/markdown");
+    expect(response?.headers.get("Content-Type")).toBe(
+      "text/plain; charset=utf-8",
+    );
     expect(response?.headers.get("Content-Disposition")).toBe(
       "inline; filename=\"notes.md\"; filename*=UTF-8''notes.md",
     );
@@ -2616,8 +3677,98 @@ describe("WebChatInterface", () => {
     expect(new Uint8Array(await response.arrayBuffer())).toEqual(image);
   });
 
+  it("stores a text upload under the type it was accepted as", async () => {
+    // Holds whether the runtime's form parser passes the part's declared type
+    // on or names one from the filename; the policy's own test covers both.
+    const plugin = trustedAuthPlugin();
+    await harness.installPlugin(plugin);
+    const route = getRoute(plugin, "/api/chat/uploads", "POST");
+    const form = new FormData();
+    form.set(
+      "file",
+      new File(["<script>alert(1)</script>"], "x.md", { type: "text/html" }),
+    );
+
+    const response = await route?.handler(
+      new Request("http://brain/api/chat/uploads", {
+        method: "POST",
+        body: form,
+      }),
+    );
+    const body = uploadResponseSchema.parse(await response?.json());
+
+    expect(response?.status).toBe(201);
+    expect(body.mediaType).toBe("text/markdown");
+  });
+
+  it("serves text and image uploads inline as types a browser does not run", async () => {
+    const plugin = adminPlugin();
+    await harness.installPlugin(plugin);
+    const downloadRoute = getRoute(plugin, "/api/chat/uploads", "GET");
+    const noteId = await seedStoredUpload({
+      filename: "notes.md",
+      mediaType: "text/markdown",
+      content: Buffer.from("# Notes"),
+    });
+    const imageId = await seedStoredUpload({
+      filename: "robot.png",
+      mediaType: "image/png",
+      content: pngBytes(),
+    });
+
+    const note = await downloadRoute?.handler(
+      new Request(`http://brain/api/chat/uploads?id=${noteId}`),
+    );
+    const image = await downloadRoute?.handler(
+      new Request(`http://brain/api/chat/uploads?id=${imageId}`),
+    );
+
+    expect(note?.status).toBe(200);
+    expect(note?.headers.get("Content-Type")).toBe("text/plain; charset=utf-8");
+    expect(note?.headers.get("Content-Disposition")).toStartWith("inline;");
+    expect(note?.headers.get("X-Content-Type-Options")).toBe("nosniff");
+    expect(image?.status).toBe(200);
+    expect(image?.headers.get("Content-Type")).toBe("image/png");
+    expect(image?.headers.get("Content-Disposition")).toStartWith("inline;");
+    expect(image?.headers.get("X-Content-Type-Options")).toBe("nosniff");
+  });
+
+  it("serves a stored upload of a type a browser would run as a download", async () => {
+    const plugin = adminPlugin();
+    await harness.installPlugin(plugin);
+    const downloadRoute = getRoute(plugin, "/api/chat/uploads", "GET");
+    const content = Buffer.from("<script>alert(1)</script>");
+    const ids = await Promise.all(
+      ["text/html", "image/svg+xml", "application/xhtml+xml"].map((mediaType) =>
+        seedStoredUpload({ filename: "x.md", mediaType, content }),
+      ),
+    );
+
+    const responses = await Promise.all(
+      ids.map(async (id) =>
+        downloadRoute?.handler(
+          new Request(`http://brain/api/chat/uploads?id=${id}`),
+        ),
+      ),
+    );
+
+    responses.forEach((response) => {
+      expect(response?.status).toBe(200);
+      expect(response?.headers.get("Content-Type")).toBe(
+        "application/octet-stream",
+      );
+      expect(response?.headers.get("Content-Disposition")).toBe(
+        "attachment; filename=\"x.md\"; filename*=UTF-8''x.md",
+      );
+      expect(response?.headers.get("X-Content-Type-Options")).toBe("nosniff");
+      expect(response?.headers.get("Content-Security-Policy")).toBe(
+        "sandbox; default-src 'none'",
+      );
+    });
+  });
+
   it("rejects stored upload downloads from unauthenticated callers", async () => {
-    const plugin = new WebChatInterface();
+    const plugin = createWebChatPlugin();
     await harness.installPlugin(plugin);
     const route = getRoute(plugin, "/api/chat/uploads", "GET");
 
@@ -2631,7 +3782,7 @@ describe("WebChatInterface", () => {
   });
 
   it("rejects multipart uploads from unauthenticated callers", async () => {
-    const plugin = new WebChatInterface();
+    const plugin = createWebChatPlugin();
     await harness.installPlugin(plugin);
     const route = getRoute(plugin, "/api/chat/uploads", "POST");
     const form = new FormData();
@@ -2689,6 +3840,35 @@ describe("WebChatInterface", () => {
     expect(await response?.text()).toContain("File upload too large");
   });
 
+  it("accepts a 50 MB MP4 video upload", async () => {
+    const plugin = trustedAuthPlugin();
+    await harness.installPlugin(plugin);
+    const route = getRoute(plugin, "/api/chat/uploads", "POST");
+    const video = new Uint8Array(50 * 1024 * 1024);
+    video.set(new TextEncoder().encode("ftypisom"), 4);
+    const form = new FormData();
+    form.set("file", new File([video], "launch.mp4", { type: "video/mp4" }));
+    const request = new Request("http://brain/api/chat/uploads", {
+      method: "POST",
+      body: form,
+    });
+
+    const response = await route?.handler(
+      new Request(request, {
+        headers: {
+          "content-length": String(
+            (await request.clone().arrayBuffer()).byteLength,
+          ),
+        },
+      }),
+    );
+    const body = uploadResponseSchema.parse(await response?.json());
+
+    expect(response?.status).toBe(201);
+    expect(body.mediaType).toBe("video/mp4");
+    expect(body.sizeBytes).toBe(50 * 1024 * 1024);
+  });
+
   it("rejects oversized uploads via Content-Length before buffering", async () => {
     const plugin = adminPlugin();
     await harness.installPlugin(plugin);
@@ -2702,7 +3882,7 @@ describe("WebChatInterface", () => {
         // Declared length far exceeds the upload limit + envelope slack, so the
         // guard rejects before the multipart body is buffered. No filename is
         // known yet, so the message carries no filename suffix.
-        headers: { "content-length": "6000000" },
+        headers: { "content-length": "60000000" },
         body: form,
       }),
     );
@@ -3340,7 +4520,7 @@ describe("WebChatInterface", () => {
   it("propagates authenticated Admin and Anchor facets independently", async () => {
     const agent = createSpyAgentService();
     harness.setAgentService(agent);
-    const plugin = new WebChatInterface(
+    const plugin = createWebChatPlugin(
       {},
       {
         resolveAuthPrincipal: async (): Promise<AuthPrincipal> => ({
@@ -3600,7 +4780,7 @@ describe("WebChatInterface", () => {
         },
       }),
     );
-    const plugin = new WebChatInterface();
+    const plugin = createWebChatPlugin();
     await harness.installPlugin(plugin);
     const route = getRoute(plugin, "/api/chat/sessions", "GET");
 
@@ -3669,6 +4849,110 @@ describe("WebChatInterface", () => {
     });
   });
 
+  it("restores only public tool outcomes and branches authorized text without replaying cards", async () => {
+    const owner = "prsn_collaborator";
+    const conversations = [
+      makeConversation("source", "web-chat", { personId: owner }),
+      makeConversation("foreign", "web-chat", { personId: "other" }),
+    ];
+    const writes: unknown[] = [];
+    const toolCalls = [{ toolName: "system_search", ok: true }];
+    harness.getMockShell().setConversationService(
+      makeFixedConversationService({
+        conversations,
+        messagesByConversation: {
+          source: [
+            makeMessage(
+              "m1",
+              "source",
+              "user",
+              "Question",
+              JSON.stringify({ userPermissionLevel: "trusted" }),
+            ),
+            makeMessage(
+              "m2",
+              "source",
+              "assistant",
+              "Answer",
+              JSON.stringify({
+                userPermissionLevel: "trusted",
+                fromSharedCopy: ["atlas.example"],
+                readSharedCopy: ["atlas.example"],
+                assistantTurn: {
+                  startedAt: "2026-05-24T00:00:00.000Z",
+                  retrieved: [{ entityType: "note", entityId: "private-id" }],
+                  toolCalls,
+                },
+                cards: [
+                  {
+                    kind: "tool-approval",
+                    id: "approval",
+                    toolName: "system_delete",
+                    summary: "Delete?",
+                    state: "approval-requested",
+                  },
+                ],
+              }),
+            ),
+            makeMessage(
+              "m3",
+              "source",
+              "assistant",
+              "Later",
+              JSON.stringify({ userPermissionLevel: "admin" }),
+            ),
+          ],
+        },
+        startConversation: async (input) => {
+          conversations.push(
+            makeConversation(input.sessionId, "web-chat", { personId: owner }),
+          );
+          return input.sessionId;
+        },
+        addMessage: async (input) => {
+          writes.push(input);
+        },
+      }),
+    );
+    const plugin = trustedAuthPlugin();
+    await harness.installPlugin(plugin);
+    const read = await requireRoute(
+      plugin,
+      "/api/chat/messages",
+      "GET",
+    ).handler(new Request("http://brain/api/chat/messages?id=source"));
+    const text = await read.text();
+    expect(text).toContain(JSON.stringify(toolCalls));
+    expect(text).not.toContain("private-id");
+    // Who puts the answer in an entry says whose content it holds.
+    expect(text).toContain('"fromBrains":["atlas.example"]');
+    const list = await requireRoute(
+      plugin,
+      "/api/chat/sessions",
+      "GET",
+    ).handler(new Request("http://brain/api/chat/sessions"));
+    expect(await list.text()).toContain('"pendingApprovals":1');
+    const branch = async (id: string, messageId: string): Promise<Response> =>
+      requireRoute(plugin, "/api/chat/sessions", "POST").handler(
+        new Request(`http://brain/api/chat/sessions?id=${id}`, {
+          method: "POST",
+          body: JSON.stringify({ messageId }),
+        }),
+      );
+    expect((await branch("foreign", "m1")).status).toBe(404);
+    expect((await branch("source", "unknown")).status).toBe(404);
+    expect((await branch("source", "m3")).status).toBe(403);
+    expect((await branch("source", "m2")).status).toBe(200);
+    expect(writes).toHaveLength(2);
+    expect(JSON.stringify(writes)).not.toContain("approval");
+    expect(writes[1]).toMatchObject({
+      metadata: {
+        fromSharedCopy: ["atlas.example"],
+        readSharedCopy: ["atlas.example"],
+      },
+    });
+  });
+
   it("lists web chat sessions for a Trusted user", async () => {
     const shell = harness.getMockShell();
     shell.setConversationService(
@@ -3711,6 +4995,141 @@ describe("WebChatInterface", () => {
           title: "What did Rover do today?",
           lastActiveAt: "2026-05-24T00:01:00.000Z",
         },
+      ],
+    });
+  });
+
+  it("keeps the opening topic as the automatic title and returns a matching message excerpt", async () => {
+    const messages = [
+      makeMessage(
+        "opening",
+        "web-session",
+        "user",
+        "Could you please review [[note/launch|Launch notes]]?",
+      ),
+      ...Array.from({ length: 8 }, (_, index) =>
+        makeMessage(
+          `next-${index}`,
+          "web-session",
+          "user",
+          `Follow up ${index}`,
+        ),
+      ),
+      makeMessage(
+        "match",
+        "web-session",
+        "assistant",
+        "The deadline is Tuesday.",
+      ),
+    ];
+    harness.getMockShell().setConversationService(
+      makeFixedConversationService({
+        conversations: [
+          makeConversation("web-session", "web-chat", {
+            personId: "prsn_collaborator",
+          }),
+        ],
+        messagesByConversation: { "web-session": messages },
+      }),
+    );
+    const plugin = trustedAuthPlugin();
+    await harness.installPlugin(plugin);
+    const response = await getRoute(
+      plugin,
+      "/api/chat/sessions",
+      "GET",
+    )?.handler(new Request("http://brain/api/chat/sessions?q=DEADLINE"));
+    expect(await response?.json()).toMatchObject({
+      sessions: [
+        {
+          title: "Review Launch notes?",
+          match: { messageId: "match", excerpt: "The deadline is Tuesday." },
+        },
+      ],
+    });
+  });
+
+  it("isolates corrupt sessions, falls back to valid dates and does not follow a trimmed identity", async () => {
+    const service = makeFixedConversationService({
+      conversations: [
+        makeConversation("good", "web-chat", { lastActive: "broken" }),
+        makeConversation(" good ", "web-chat"),
+        makeConversation("failed", "web-chat"),
+        makeConversation("missing-dates", "web-chat", {
+          lastActive: "",
+          started: "",
+          created: "",
+          updated: "",
+        }),
+      ],
+      messagesByConversation: {
+        good: [makeMessage("msg", "good", "user", "Valid subject")],
+      },
+    });
+    const read = service.getMessages;
+    const seen: string[] = [];
+    service.getMessages = async (id, opts): Promise<Message[]> => {
+      seen.push(id);
+      if (id === "failed") throw new Error("private detail");
+      return read(id, opts);
+    };
+    harness.getMockShell().setConversationService(service);
+    const plugin = adminPlugin();
+    await harness.installPlugin(plugin);
+    const route = getRoute(plugin, "/api/chat/sessions", "GET");
+    if (!route) throw new Error("No session route");
+    const response = await route.handler(
+      new Request("http://brain/api/chat/sessions"),
+    );
+    expect(response.status).toBe(200);
+    expect(response.headers.get("X-Chat-Omitted")).toBe("3");
+    expect(await response.json()).toEqual({
+      sessions: [
+        {
+          id: "good",
+          title: "Valid subject",
+          lastActiveAt: "2026-05-24T00:01:00.000Z",
+        },
+      ],
+    });
+    expect(seen).toEqual(["good", "failed"]);
+    const unavailable = await route.handler(
+      new Request("http://brain/api/chat/sessions?offset=2"),
+    );
+    expect(unavailable.status).toBe(503);
+    expect(await unavailable.text()).not.toContain("private detail");
+  });
+
+  it("lists every session when a stored title exceeds the display limit", async () => {
+    const prefix = "x".repeat(46);
+    const titles = [
+      `${prefix}🌱 longer stored title`,
+      "a".repeat(48),
+      "Renamed thread",
+    ];
+    harness.getMockShell().setConversationService(
+      makeFixedConversationService({
+        conversations: titles.map((title, index) =>
+          makeConversation(`web-${index}`, "web-chat", {
+            metadata: JSON.stringify({ title }),
+          }),
+        ),
+        messagesByConversation: {},
+      }),
+    );
+    const plugin = adminPlugin();
+    await harness.installPlugin(plugin);
+    const route = getRoute(plugin, "/api/chat/sessions", "GET");
+    if (!route) throw new Error("Missing session list route");
+    const response = await route.handler(
+      new Request("http://brain/api/chat/sessions"),
+    );
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      sessions: [
+        { title: `${prefix}…` },
+        { title: titles[1] },
+        { title: titles[2] },
       ],
     });
   });
@@ -3887,7 +5306,7 @@ describe("WebChatInterface", () => {
     expect(deleteCalls).toEqual([]);
   });
 
-  it("lets Admins read and mutate web-chat sessions across person owners", async () => {
+  it("keeps one person's sessions from Admins", async () => {
     const updateCalls: unknown[] = [];
     const deleteCalls: string[] = [];
     harness.getMockShell().setConversationService(
@@ -3966,9 +5385,10 @@ describe("WebChatInterface", () => {
       renamed.status,
       archived.status,
       deleted.status,
-    ]).toEqual([200, 200, 200, 200, 200]);
-    expect(updateCalls).toHaveLength(2);
-    expect(deleteCalls).toEqual(["member-session"]);
+    ]).toEqual([200, 404, 404, 404, 404]);
+    expect(await sessions.json()).toEqual({ sessions: [] });
+    expect(updateCalls).toEqual([]);
+    expect(deleteCalls).toEqual([]);
   });
 
   it("rejects session deletes from unauthenticated callers", async () => {
@@ -3979,7 +5399,7 @@ describe("WebChatInterface", () => {
         messagesByConversation: {},
       }),
     );
-    const plugin = new WebChatInterface();
+    const plugin = createWebChatPlugin();
     await harness.installPlugin(plugin);
     const route = getRoute(plugin, "/api/chat/sessions", "DELETE");
 
@@ -4068,7 +5488,7 @@ describe("WebChatInterface", () => {
         messagesByConversation: {},
       }),
     );
-    const plugin = new WebChatInterface();
+    const plugin = createWebChatPlugin();
     await harness.installPlugin(plugin);
     const route = getRoute(plugin, "/api/chat/sessions", "PUT");
 
@@ -4115,7 +5535,10 @@ describe("WebChatInterface", () => {
     expect(response?.status).toBe(200);
     expect(body).toEqual({ renamed: true, title: "Renamed thread" });
     expect(updateCalls).toEqual([
-      { conversationId: "web-session", metadata: { title: "Renamed thread" } },
+      {
+        conversationId: "web-session",
+        metadata: { title: "Renamed thread", titleTyped: true },
+      },
     ]);
   });
 
@@ -4179,7 +5602,7 @@ describe("WebChatInterface", () => {
         messagesByConversation: {},
       }),
     );
-    const plugin = new WebChatInterface();
+    const plugin = createWebChatPlugin();
     await harness.installPlugin(plugin);
     const route = getRoute(plugin, "/api/chat/sessions/archive", "PUT");
 
@@ -4265,7 +5688,7 @@ describe("WebChatInterface", () => {
         },
       }),
     );
-    const plugin = new WebChatInterface();
+    const plugin = createWebChatPlugin();
     await harness.installPlugin(plugin);
     const route = getRoute(plugin, "/api/chat/messages", "GET");
 
@@ -4274,6 +5697,55 @@ describe("WebChatInterface", () => {
     );
 
     expect(response?.status).toBe(403);
+  });
+
+  it("shows what a person attached to a question, not what the brain read along with it", async () => {
+    const passage = {
+      kind: "text",
+      filename: "selection.md",
+      mediaType: "text/markdown",
+      sizeBytes: 12,
+      source: {
+        kind: "upload",
+        id: "upload-6f1d2c3b-8a4e-4d5f-9b6a-7c8d9e0f1a2b",
+      },
+    };
+    harness.getMockShell().setConversationService(
+      makeFixedConversationService({
+        conversations: [makeConversation("web-session", "web-chat")],
+        messagesByConversation: {
+          "web-session": [
+            makeMessage(
+              "message-1",
+              "web-session",
+              "user",
+              "Shorten this.",
+              JSON.stringify({
+                attachments: [
+                  {
+                    kind: "text",
+                    filename: "open-entry.md",
+                    mediaType: "text/markdown",
+                    sizeBytes: 900,
+                  },
+                  passage,
+                ],
+              }),
+            ),
+          ],
+        },
+      }),
+    );
+    const plugin = adminPlugin();
+    await harness.installPlugin(plugin);
+    const response = await getRoute(
+      plugin,
+      "/api/chat/messages",
+      "GET",
+    )?.handler(new Request("http://brain/api/chat/messages?id=web-session"));
+    expect(await response?.json()).toMatchObject({
+      messages: [{ attachments: [{ filename: "selection.md" }] }],
+    });
   });
 
   it("loads stored generated attachment, source citation, and action cards for an Admin", async () => {
@@ -4360,6 +5832,54 @@ describe("WebChatInterface", () => {
         },
       ],
     });
+  });
+
+  it("includes current playbook progress only for an authorized admin thread", async () => {
+    harness.getMockShell().setConversationService(
+      makeFixedConversationService({
+        conversations: [makeConversation("web-session", "web-chat")],
+        messagesByConversation: { "web-session": [] },
+      }),
+    );
+    const plugin = adminPlugin();
+    await harness.installPlugin(plugin);
+    const progress = {
+      runId: "first",
+      title: "Welcome",
+      currentState: "idea",
+      linear: true,
+      completed: false,
+      canSkip: false,
+      steps: [
+        {
+          id: "idea",
+          title: "Capture an idea",
+          optional: false,
+          skipped: false,
+          done: false,
+        },
+      ],
+    };
+    const requests: unknown[] = [];
+    harness.subscribe("playbooks:progress", async (message) => {
+      requests.push(message.payload);
+      return { success: true, data: progress };
+    });
+    const route = getRoute(plugin, "/api/chat/messages", "GET");
+    await route?.handler(
+      new Request("http://brain/api/chat/messages?id=other"),
+    );
+    expect(requests).toHaveLength(0);
+    const response = await route?.handler(
+      new Request("http://brain/api/chat/messages?id=web-session"),
+    );
+    expect(await response?.json()).toEqual({
+      messages: [],
+      playbook: progress,
+    });
+    expect(requests).toEqual([
+      { conversationId: "web-session", userPermissionLevel: "admin" },
+    ]);
   });
 
   it("loads web chat session messages for an Admin", async () => {

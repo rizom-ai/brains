@@ -1,7 +1,8 @@
+import { permissionToVisibilityScope } from "@brains/sdk/internal/interface-runtime";
 import {
+  internalFullScope,
   assertStudioWorkspaceAdmin,
-  type ServicePluginContext,
-} from "@brains/plugins";
+} from "@brains/sdk/internal/service-runtime";
 import { mailItemAdapter } from "./entity/adapters/mail-item-adapter";
 import {
   mailItemSchema,
@@ -9,23 +10,23 @@ import {
   type MailStatus,
 } from "./entity/schemas/mail-item";
 import {
+  mailTriageFilterSchema,
   mailTriageListItemSchema,
   mailTriageListResultSchema,
   mailTriageStatusActionResultSchema,
   mailTriageStatusActionSchema,
   type MailTriageFilter,
+  type MailTriageFilterInput,
   type MailTriageListItem,
   type MailTriageListResult,
   type MailTriageStatusActionResult,
 } from "./schemas/operator";
 import { definedFields } from "@brains/utils/strip-undefined";
+import type { EmailContext } from "./lib/email-context";
 
 const INBOX_ITEM_LIMIT = 100;
 
-type OperatorContext = Pick<
-  ServicePluginContext,
-  "entityService" | "permissions"
->;
+type OperatorContext = Pick<EmailContext, "entityService" | "permissions">;
 
 interface OperatorActor {
   userPermissionLevel?: "admin" | "trusted" | "public" | undefined;
@@ -38,7 +39,8 @@ export class MailTriageOperatorService {
     this.context = context;
   }
 
-  async list(filters: MailTriageFilter): Promise<MailTriageListResult> {
+  async list(input: MailTriageFilterInput): Promise<MailTriageListResult> {
+    const filters = mailTriageFilterSchema.parse(input);
     const metadata = metadataFilter(filters);
     const [entities, total] = await Promise.all([
       this.context.entityService.listEntities(
@@ -49,7 +51,9 @@ export class MailTriageOperatorService {
             sortFields: [{ field: "receivedAt", direction: "desc" }],
             filter: {
               metadata,
-              visibilityScope: "restricted",
+              visibilityScope: internalFullScope(
+                "mail triage list is admin-only",
+              ),
             },
           },
         },
@@ -60,7 +64,9 @@ export class MailTriageOperatorService {
         options: {
           filter: {
             metadata,
-            visibilityScope: "restricted",
+            visibilityScope: internalFullScope(
+              "mail triage count is admin-only",
+            ),
           },
         },
       }),
@@ -85,7 +91,9 @@ export class MailTriageOperatorService {
       {
         entityType: "mail-item",
         id,
-        visibilityScope: "restricted",
+        visibilityScope: permissionToVisibilityScope(
+          actor.userPermissionLevel ?? "public",
+        ),
       },
       mailItemSchema,
     );
@@ -110,7 +118,9 @@ export class MailTriageOperatorService {
       {
         entityType: "mail-item",
         id: action.id,
-        visibilityScope: "restricted",
+        visibilityScope: permissionToVisibilityScope(
+          actor.userPermissionLevel ?? "public",
+        ),
       },
       mailItemSchema,
     );
@@ -138,6 +148,7 @@ export class MailTriageOperatorService {
         content,
         metadata: { ...parsedEntity.metadata, status },
       },
+      options: { carriesNoReadContent: true },
     });
 
     return mailTriageStatusActionResultSchema.parse({ id: action.id, status });
@@ -148,10 +159,10 @@ export function assertMailTriageAdmin(actor: OperatorActor): void {
   assertStudioWorkspaceAdmin(actor, "Email triage");
 }
 
-function metadataFilter(
-  filters: Omit<MailTriageFilter, "limit"> | MailTriageFilter,
-): Record<string, unknown> {
+function metadataFilter(filters: MailTriageFilter): Record<string, unknown> {
   return {
+    bulk: filters.bulk,
+    automated: filters.automated,
     ...definedFields({
       category: filters.category,
       priority: filters.priority,

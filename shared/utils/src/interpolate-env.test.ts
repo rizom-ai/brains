@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from "bun:test";
+import { formerEnvNames } from "./env-aliases";
 import { interpolateEnvVar, interpolateEnv } from "./string-utils";
 
 describe("interpolateEnvVar", () => {
@@ -114,5 +115,41 @@ describe("interpolateEnv", () => {
     expect(interpolateEnv(42)).toBe(42);
     expect(interpolateEnv(true)).toBe(true);
     expect(interpolateEnv(null)).toBeNull();
+  });
+});
+
+describe("a renamed variable", () => {
+  it("is read under either name, whichever is set", () => {
+    expect(
+      interpolateEnvVar("${MAIL_FROM}", { SETUP_EMAIL_FROM: "old@x.y" }),
+    ).toBe("old@x.y");
+    expect(
+      interpolateEnvVar("${SETUP_EMAIL_FROM}", { MAIL_FROM: "new@x.y" }),
+    ).toBe("new@x.y");
+    expect(
+      interpolateEnvVar("${MAIL_FROM}", {
+        MAIL_FROM: "new@x.y",
+        SETUP_EMAIL_FROM: "old@x.y",
+      }),
+    ).toBe("new@x.y");
+    // An empty name is unset, as an unset secret is passed.
+    expect(
+      interpolateEnvVar("${MAIL_TO}", {
+        MAIL_TO: "",
+        SETUP_EMAIL_TO: "me@x.y",
+      }),
+    ).toBe("me@x.y");
+    expect(interpolateEnvVar("${MAIL_API_KEY}", {})).toBeUndefined();
+  });
+
+  it("names each former name in use, with the name to use instead", () => {
+    expect(
+      formerEnvNames({
+        SETUP_EMAIL_TO: "me@x.y",
+        SETUP_EMAIL_FROM: "",
+        MAIL_API_KEY: "k",
+        SETUP_EMAIL_API_KEY: "k",
+      }),
+    ).toEqual([{ former: "SETUP_EMAIL_TO", current: "MAIL_TO" }]);
   });
 });

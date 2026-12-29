@@ -62,8 +62,15 @@
   --color-brand: var(--color-brand);
   --color-brand-dark: var(--color-brand-dark);
   --color-brand-light: var(--color-brand-light);
+  /* A brand fill under the pointer (see the [data-theme] defaults below). */
+  --color-brand-hover: var(--color-brand-hover);
   --color-accent: var(--color-accent);
   --color-accent-dark: var(--color-accent-dark);
+  /* The accent as small text: the accent itself unless a theme names a
+     deeper color of the same hue (see the [data-theme] defaults below). */
+  --color-accent-text: var(--color-accent-text);
+  /* The ink that reads on an accent or brand fill. */
+  --color-on-accent: var(--color-on-accent);
 
   /* Selection colors */
   --color-selection: var(--color-selection);
@@ -154,7 +161,7 @@
   /* Prose/Typography colors - for @tailwindcss/typography plugin */
   --tw-prose-body: var(--color-text);
   --tw-prose-headings: var(--color-heading);
-  --tw-prose-links: var(--color-brand);
+  --tw-prose-links: var(--color-accent-text);
   --tw-prose-bold: var(--color-text);
   --tw-prose-code: var(--color-text);
   --tw-prose-quotes: var(--color-text-muted);
@@ -203,6 +210,22 @@
     --color-warning: var(--color-status-warning-text);
     --color-error: var(--color-status-danger-text);
     --color-on-accent: var(--color-text-inverse);
+    /* The secondary set as small text: a theme whose secondary is a light
+       rather than an ink names a deeper color of the same hue here. */
+    --color-secondary-text: var(--color-secondary);
+    /* The accent as small text, likewise: a theme whose accent is too light
+       for small words on its ground names a deeper color of the same hue. */
+    --color-accent-text: var(--color-accent);
+    /* A hovered brand fill moves away from the ink on it: darker under pale
+       words here, lighter under dark-mode's dark words. A theme whose ink
+       runs the other way names its own. */
+    --color-brand-hover: var(--color-brand-dark);
+    /* What deserves a second look, and a field of graphic color, for print
+       and media pages: from the accent, unless a theme names its own. */
+    --color-highlight: color-mix(in srgb, var(--color-accent) 24%, var(--color-bg));
+    --color-on-highlight: var(--color-text);
+    --color-artwork: var(--color-accent);
+    --color-on-artwork: var(--color-on-accent);
   }
 
   [data-theme="dark"] {
@@ -222,6 +245,15 @@
     --color-warning: var(--color-status-warning-text);
     --color-error: var(--color-status-danger-text);
     --color-on-accent: var(--color-text-inverse);
+    --color-secondary-text: var(--color-secondary);
+    --color-accent-text: var(--color-accent);
+    --color-brand-hover: var(--color-brand-light);
+    /* What deserves a second look, and a field of graphic color, for print
+       and media pages: from the accent, unless a theme names its own. */
+    --color-highlight: color-mix(in srgb, var(--color-accent) 24%, var(--color-bg));
+    --color-on-highlight: var(--color-text);
+    --color-artwork: var(--color-accent);
+    --color-on-artwork: var(--color-on-accent);
   }
 }
 

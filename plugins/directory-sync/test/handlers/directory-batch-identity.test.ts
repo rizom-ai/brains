@@ -11,6 +11,7 @@ import {
 import { DirectorySync } from "../../src/lib/directory-sync";
 import { DirectoryImportJobHandler } from "../../src/handlers/directoryImportJobHandler";
 import { DirectoryCleanupJobHandler } from "../../src/handlers/directoryCleanupJobHandler";
+import { DirectoryDeleteJobHandler } from "../../src/handlers/directoryDeleteJobHandler";
 
 // Exercise the real DirectorySync behind the handlers: a mocked DirectorySync
 // hides the second runBulkMutation boundary that caused production imports to fail.
@@ -96,8 +97,8 @@ describe("directory job projection-batch identity", () => {
   });
 
   it("runs orphan cleanup under the same durable root", async () => {
-    const { sync, context, logger, identities } = setup();
-    const handler = new DirectoryCleanupJobHandler(logger, context, sync);
+    const { sync, context, identities } = setup();
+    const handler = new DirectoryCleanupJobHandler(context, sync);
     await handler.process(
       {
         projectionBatch: {
@@ -113,6 +114,31 @@ describe("directory job projection-batch identity", () => {
     ]);
   });
 
+  it("keeps a record another of its files holds under the durable job's identity", async () => {
+    const { sync, context, logger, identities } = setup();
+    // The removal was seen, but the file is back (git removes and
+    // recreates a pulled file), so the record is imported, not deleted.
+    writeFileSync(join(path, "plan.md"), "# Team plan\n");
+    const handler = new DirectoryDeleteJobHandler(logger, context, sync);
+    await handler.process(
+      {
+        deletions: [
+          {
+            entityType: "note",
+            entityId: "plan",
+            filePath: join(path, "plan.md"),
+          },
+        ],
+        projectionBatch: { ...projectionBatch, childKey: "1:directory-delete" },
+      },
+      "delete-job",
+      createMockProgressReporter(),
+    );
+    expect(identities).toEqual([
+      { source: "directory-sync", operationId: "root-sync" },
+    ]);
+  });
+
   it("still creates independent callback batches for standalone operations", async () => {
     const { sync, context, logger, identities } = setup();
     const reporter = createMockProgressReporter();
@@ -121,7 +147,7 @@ describe("directory job projection-batch identity", () => {
       "standalone-import",
       reporter,
     );
-    await new DirectoryCleanupJobHandler(logger, context, sync).process(
+    await new DirectoryCleanupJobHandler(context, sync).process(
       {},
       "standalone-cleanup",
       reporter,

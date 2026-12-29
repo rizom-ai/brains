@@ -1,8 +1,8 @@
-import type { MessageInterfaceOutput } from "@brains/plugins";
+import type { MessageInterfaceOutput } from "@brains/sdk/internal/interface-runtime";
 import { z } from "@brains/utils/zod";
 import type { CardElement } from "chat";
-import { parseChatPlatform } from "./chat-platform";
-import { getErrorMessage } from "@brains/utils/error";
+import { rendersCards } from "./chat-platform";
+import { agentTurnFailedMessage } from "@brains/contracts";
 
 export interface ChatCardOutput {
   card: CardElement;
@@ -41,7 +41,7 @@ export function toPlatformPostOutput(
   if (typeof output === "string") return undefined;
   const cardOutput = toChatCardOutput(output);
   if (!cardOutput) return undefined;
-  if (parseChatPlatform(channelId) === "slack" && cardOutput.fallbackText) {
+  if (!rendersCards(channelId) && cardOutput.fallbackText) {
     return cardOutput.fallbackText;
   }
   return cardOutput;
@@ -61,14 +61,14 @@ export function formatChatNoticePayload(
   };
 }
 
-export function formatChatErrorPayload(error: unknown): MessageInterfaceOutput {
-  const message = getErrorMessage(error, "Unknown error");
+/** Says only that it failed: the error itself belongs in the log. */
+export function formatChatErrorPayload(): MessageInterfaceOutput {
   return {
     card: {
       type: "card",
       title: "Message failed",
-      children: [{ type: "text", content: message }],
+      children: [{ type: "text", content: agentTurnFailedMessage }],
     },
-    fallbackText: `Message failed: ${message}`,
+    fallbackText: agentTurnFailedMessage,
   };
 }

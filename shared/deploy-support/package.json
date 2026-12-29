@@ -1,16 +1,15 @@
 {
   "name": "@brains/deploy-support",
   "license": "AGPL-3.0-only",
-  "version": "0.2.0-alpha.568",
+  "version": "0.2.0-alpha.1281",
   "dependencies": {
     "@brains/utils": "workspace:*"
   },
   "devDependencies": {
-    "@brains/eslint-config": "workspace:*",
     "@brains/test-utils": "workspace:*",
     "@brains/typescript-config": "workspace:*",
-    "@types/bun": "^1.4.0",
-    "typescript": "^7.0.2"
+    "@types/bun": "^1.5.0",
+    "typescript": "^7.1.2"
   },
   "exports": {
     ".": {
@@ -20,6 +19,10 @@
     "./cli-kit": {
       "types": "./src/cli-kit.ts",
       "default": "./src/cli-kit.ts"
+    },
+    "./database-snapshot": {
+      "types": "./src/deploy-scripts/predeploy-backup-capture.ts",
+      "default": "./src/deploy-scripts/predeploy-backup-capture.ts"
     },
     "./deploy-scripts/*": {
       "types": "./src/deploy-scripts/*",
@@ -32,6 +35,10 @@
     "./origin-ca": {
       "types": "./src/origin-ca.ts",
       "default": "./src/origin-ca.ts"
+    },
+    "./predeploy-readiness": {
+      "types": "./src/deploy-scripts/predeploy-backup-remote-steps.ts",
+      "default": "./src/deploy-scripts/predeploy-backup-remote-steps.ts"
     },
     "./push-target": {
       "types": "./src/push-target.ts",
@@ -54,10 +61,8 @@
   "private": true,
   "scripts": {
     "clean": "rm -rf dist",
-    "lint": "eslint . --max-warnings 0",
-    "lint:fix": "eslint . --max-warnings 0 --fix",
     "test": "bun test",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "bun check --no-script --declaration"
   },
   "type": "module"
 }

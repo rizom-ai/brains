@@ -1,13 +1,12 @@
 import { z } from "@brains/utils/zod";
-import { baseEntityParserSchema } from "@brains/plugins";
+import { baseEntityParserSchema } from "@brains/sdk/internal/entity-runtime";
+import { platformSchema } from "../platforms";
+
+export { platformSchema };
 
 /**
- * Supported social media platforms
+ * A post's platform: one of the registered platforms (see ../platforms).
  */
-export const platformSchema: z.ZodEnum<{ linkedin: "linkedin" }> = z.enum([
-  "linkedin",
-]);
-
 export type Platform = z.output<typeof platformSchema>;
 
 /**
@@ -37,7 +36,8 @@ export type SourceEntityType = z.output<typeof sourceEntityTypeSchema>;
 
 /**
  * Publishable document attachments for social posts.
- * coverImageId remains the image/visual-preview field; documents[] is for
+ * coverImageId remains the image/visual-preview field; videoId names a video
+ * that goes out instead of any other media; documents[] is for
  * generated PDF carousel/document attachments.
  */
 type SocialPostDocumentAttachmentSchema = z.ZodObject<{
@@ -62,6 +62,7 @@ type SocialPostFrontmatterSchema = z.ZodObject<{
   platform: typeof platformSchema;
   status: typeof socialPostStatusSchema;
   coverImageId: z.ZodOptional<z.ZodString>;
+  videoId: z.ZodOptional<z.ZodString>;
   documents: z.ZodOptional<z.ZodArray<SocialPostDocumentAttachmentSchema>>;
   publishedAt: z.ZodOptional<z.ZodString>;
   platformPostId: z.ZodOptional<z.ZodString>;
@@ -80,22 +81,33 @@ export const socialPostFrontmatterSchema: SocialPostFrontmatterSchema =
       .string()
       .optional()
       .describe("Image entity ID for post image"),
+    videoId: z
+      .string()
+      .optional()
+      .describe(
+        "Video entity ID: the post goes out with this video, instead of its documents or cover image",
+      ),
     documents: z
       .array(socialPostDocumentAttachmentSchema)
       .optional()
       .describe("Document attachments for publishing"),
-    publishedAt: z.string().datetime().optional(),
-    platformPostId: z
+    publishedAt: z
       .string()
+      .datetime()
       .optional()
-      .describe("ID from platform after publishing"),
-    sourceEntityId: z
-      .string()
-      .optional()
-      .describe("Source entity ID if auto-generated"),
-    sourceEntityType: sourceEntityTypeSchema
-      .optional()
-      .describe("Source entity type (post, deck)"),
+      .meta({ studioWidget: "provenance", studioColumn: "date" }),
+    platformPostId: z.string().optional().meta({
+      description: "ID from platform after publishing",
+      studioWidget: "provenance",
+    }),
+    sourceEntityId: z.string().optional().meta({
+      description: "Source entity ID if auto-generated",
+      studioWidget: "provenance",
+    }),
+    sourceEntityType: sourceEntityTypeSchema.optional().meta({
+      description: "Source entity type (post, deck)",
+      studioWidget: "provenance",
+    }),
   });
 
 export type SocialPostFrontmatter = z.output<
@@ -103,50 +115,29 @@ export type SocialPostFrontmatter = z.output<
 >;
 
 /**
- * Lenient frontmatter schema for direct creation. A user "save this post"
- * request may omit platform/status, so make them optional here and let the
- * adapter fall back (platform is a single-value enum; an unspecified post is a
- * draft). Storage and read paths keep the strict schema above, so derived
- * metadata types are unaffected.
+ * A social post's metadata: its frontmatter, the slug resolved from its
+ * platform and title, and the error a failed publish
+ * recorded, which the file never states. A slug a hand-written file states
+ * is kept in the file and never read. None of the three is authored, so
+ * Studio and the vault leave them out.
  */
-export const socialPostCreateFrontmatterSchema: ReturnType<
+type SocialPostMetadataSchema = ReturnType<
   typeof socialPostFrontmatterSchema.extend<{
-    platform: z.ZodOptional<typeof platformSchema>;
-    status: z.ZodOptional<typeof socialPostStatusSchema>;
+    slug: z.ZodString;
+    error: z.ZodOptional<z.ZodString>;
+    statedSlug: z.ZodOptional<z.ZodString>;
   }>
-> = socialPostFrontmatterSchema.extend({
-  platform: platformSchema.optional(),
-  status: socialPostStatusSchema.optional(),
-});
-
-/**
- * Social post metadata schema - derived from frontmatter
- * Only includes fields needed for fast DB queries/filtering
- * Using .pick() ensures metadata stays in sync with frontmatter
- */
-type SocialPostMetadataSchema = z.ZodObject<{
-  title: z.ZodString;
-  platform: typeof platformSchema;
-  status: typeof socialPostStatusSchema;
-  publishedAt: z.ZodOptional<z.ZodString>;
-  platformPostId: z.ZodOptional<z.ZodString>;
-  slug: z.ZodString;
-  error: z.ZodOptional<z.ZodString>;
-}>;
+>;
 
 export const socialPostMetadataSchema: SocialPostMetadataSchema =
-  socialPostFrontmatterSchema
-    .pick({
-      title: true,
-      platform: true,
-      status: true,
-      publishedAt: true,
-      platformPostId: true,
-    })
-    .extend({
-      slug: z.string().describe("URL-friendly identifier: {platform}-{title}"),
-      error: z.string().optional(),
-    });
+  socialPostFrontmatterSchema.extend({
+    slug: z
+      .string()
+      .describe("URL-friendly identifier: {platform}-{title}")
+      .meta({ studioWidget: "hidden" }),
+    error: z.string().optional().meta({ studioWidget: "hidden" }),
+    statedSlug: z.string().optional().meta({ studioWidget: "hidden" }),
+  });
 
 export type SocialPostMetadata = z.output<typeof socialPostMetadataSchema>;
 
@@ -194,6 +185,7 @@ export const enrichedSocialPostSchema: ReturnType<
     listLabel: z.ZodOptional<z.ZodString>;
     typeLabel: z.ZodOptional<z.ZodString>;
     coverImageUrl: z.ZodOptional<z.ZodString>;
+    coverImageAlt: z.ZodOptional<z.ZodString>;
     coverImageWidth: z.ZodOptional<z.ZodNumber>;
     coverImageHeight: z.ZodOptional<z.ZodNumber>;
   }>
@@ -203,6 +195,8 @@ export const enrichedSocialPostSchema: ReturnType<
   listLabel: z.string().optional(),
   typeLabel: z.string().optional(),
   coverImageUrl: z.string().optional(),
+  /** The cover image's own alt text, when it describes the image. */
+  coverImageAlt: z.string().optional(),
   coverImageWidth: z.number().optional(),
   coverImageHeight: z.number().optional(),
 });

@@ -1,0 +1,152 @@
+/* The first row reserves space for the phone strip (zero beside the text).
+   Share chapter rows with the track so the drawing leaves *with* the supporters, even
+   if the copy, type size or viewport changes while reading. */
+@supports (grid-template-rows: subgrid) {
+  .story:has(.figure.commons-org) {
+    grid-template-rows: var(--strip-h) repeat(8, auto) [board] auto auto;
+    & .chapters {
+      grid-area: 2 / 1 / -1;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: subgrid;
+    }
+    & .figure-track {
+      display: block;
+      grid-area: 1 / 1 / board / 2;
+      z-index: 2;
+      pointer-events: none;
+    }
+    & .figure {
+      margin-left: auto;
+    }
+    & :is(#board, #newsletter) {
+      scroll-margin-top: var(--bar-height, 4.6rem);
+    }
+    & :is(#board, #newsletter) a {
+      scroll-margin-top: calc(var(--bar-height, 4.6rem) + 0.5rem);
+    }
+    /* Without the runtime only the opening network is relevant. */
+    @media (scripting: none) {
+      & .figure-track {
+        grid-row-end: 3;
+      }
+      & .chapter:not(:first-child) {
+        scroll-margin-top: var(--bar-height, 4.6rem);
+      }
+    }
+  }
+}
+
+.figure.commons-org {
+  /* Captions can extend past the square, but never past the drawing column. */
+  --caption-width: 92vw;
+  @media (width > 60rem), (width >= 38rem) and (height <= 30rem) {
+    --caption-width: 41vw;
+  }
+  & .o-box {
+    transition: none;
+  }
+  & .o-thread {
+    stroke-width: 2.5;
+    stroke-opacity: 0.6;
+  }
+  & .o-flow {
+    stroke-width: 6;
+    stroke-linecap: butt;
+    stroke-dasharray: 0.1 0.9;
+  }
+  &[data-stage="6"] .o-flow {
+    animation-play-state: paused;
+  }
+  & [id^="commons-org-l-se"] {
+    stroke: var(--signal);
+    stroke-opacity: 1;
+    stroke-width: 3;
+  }
+  & [id^="commons-org-l-rt"] {
+    stroke-opacity: 1;
+    stroke-width: 5;
+  }
+  & :is([id^="commons-org-art-L"], [id^="commons-org-art-D"]) > g {
+    transition: scale 0.6s ease;
+  }
+  &[data-stage="2"] #commons-org-art-L10 > g {
+    scale: 2.6;
+  }
+  &[data-stage="2"] [id^="commons-org-art-D"] > g {
+    scale: 1.35;
+  }
+  &[data-stage="3"] [id^="commons-org-art-L"] > g {
+    scale: 0.82;
+  }
+  &[data-stage="5"] [id^="commons-org-art-L"] > g {
+    scale: 0.74;
+  }
+  & .o-name {
+    font-size: clamp(0.82rem, 3.2cqi, 1.125rem);
+    text-wrap: balance;
+  }
+  & [data-for="4"] .o-name:only-child {
+    font: 530 7.4cqi/1.06 var(--font-display);
+    width: 50%;
+    background: none;
+  }
+  /* Clear the previous caption before the next one appears. */
+  & .o-names {
+    transition: opacity 0.12s;
+  }
+  &[data-stage="2"] [data-for="2"],
+  &[data-stage="3"] [data-for="3"],
+  &[data-stage="4"] [data-for="4"],
+  &[data-stage="5"] [data-for="5"],
+  &[data-stage="6"] [data-for="6"],
+  &[data-stage="7"] [data-for="7"] {
+    transition: opacity 0.32s 0.55s;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    & :is([id^="commons-org-art-L"], [id^="commons-org-art-D"]) > g {
+      transition: none;
+    }
+  }
+}
+@container (width < 23rem) {
+  .figure.commons-org .o-names:not([data-for="4"]) .o-name:only-child {
+    max-width: min(var(--caption-width), 175cqi);
+    line-height: 1.1;
+    font-size: min(0.85rem, 8.2cqi);
+    transform: translate(-50%, -38%);
+  }
+  .figure.commons-org [data-for="5"] .o-name {
+    font-size: min(0.8rem, 6.2cqi);
+    text-wrap: nowrap;
+  }
+}
+@media (width <= 60rem) and (height > 30rem) {
+  .story:has(.figure.commons-org) {
+    --strip-h: clamp(min(12.5rem, 37svh), 31svh, 20rem);
+  }
+  /* On a phone the opening stands alone: the strip arrives with the case. */
+  .figure.commons-org {
+    transition:
+      opacity 0.6s ease,
+      visibility 0.6s;
+  }
+  .figure.commons-org[data-stage="0"] {
+    opacity: 0;
+    visibility: hidden;
+  }
+  .story:has(.figure.commons-org) #foundation-opening.chapter {
+    margin-top: calc(-1 * var(--strip-h));
+    min-height: calc(100svh - var(--bar-height, 4.6rem));
+  }
+}
+/* Below the side-by-side breakpoint, leave short screens room to read. */
+@media (width < 38rem) and (height <= 30rem) {
+  .story:has(.figure.commons-org) {
+    --strip-h: 0px;
+  }
+  .figure.commons-org {
+    display: none;
+    --strip: initial;
+  }
+}

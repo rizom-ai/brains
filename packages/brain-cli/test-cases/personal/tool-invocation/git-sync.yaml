@@ -17,7 +17,7 @@ turns:
 
 successCriteria:
   expectedTools:
-    - toolName: directory_sync
+    - toolName: directory-sync_act
       shouldBeCalled: true
       argsContain:
         action: sync

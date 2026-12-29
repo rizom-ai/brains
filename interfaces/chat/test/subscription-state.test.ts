@@ -14,6 +14,7 @@ import {
 class FakeMemoryStateAdapter implements StateAdapter {
   private readonly values = new Map<string, unknown>();
   private readonly lists = new Map<string, unknown[]>();
+  private readonly queues = new Map<string, QueueEntry[]>();
 
   async connect(): Promise<void> {}
   async disconnect(): Promise<void> {}
@@ -74,22 +75,56 @@ class FakeMemoryStateAdapter implements StateAdapter {
   }
 
   async forceReleaseLock(_threadId: string): Promise<void> {}
+  // As the SDK's memory state does: past maxSize the oldest entries go.
   async enqueue(
-    _threadId: string,
-    _entry: QueueEntry,
-    _maxSize: number,
+    threadId: string,
+    entry: QueueEntry,
+    maxSize: number,
   ): Promise<number> {
-    return 1;
+    const queue = [...(this.queues.get(threadId) ?? []), entry].slice(-maxSize);
+    this.queues.set(threadId, queue);
+    return queue.length;
   }
 
-  async dequeue(_threadId: string): Promise<QueueEntry | null> {
-    return null;
+  async dequeue(threadId: string): Promise<QueueEntry | null> {
+    const [first, ...rest] = this.queues.get(threadId) ?? [];
+    this.queues.set(threadId, rest);
+    return first ?? null;
   }
 
-  async queueDepth(_threadId: string): Promise<number> {
-    return 0;
+  async queueDepth(threadId: string): Promise<number> {
+    return this.queues.get(threadId)?.length ?? 0;
   }
 }
+
+function queued(id: string, expiresAt: number): QueueEntry {
+  return {
+    enqueuedAt: 0,
+    expiresAt,
+    // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- the state adapter stores the message and never reads it
+    message: { id } as QueueEntry["message"],
+  };
+}
+
+describe("Chat SDK queue ownership", () => {
+  it("never evicts a second message when a full queue is drained during an enqueue", async () => {
+    const THREAD = "slack:C123:1712345678.000100";
+    const state = createChatSubscriptionStateAdapter(
+      createMockShell().getRuntimeState(),
+      ["slack"],
+      new FakeMemoryStateAdapter(),
+    );
+    const later = Date.now() + 60_000;
+    await state.enqueue(THREAD, queued("first", later), 2);
+    await state.enqueue(THREAD, queued("second", later), 2);
+    const write = state.enqueue(THREAD, queued("third", later), 2);
+    const read = await state.dequeue(THREAD);
+    await write;
+    const remaining = await state.dequeue(THREAD);
+    // The SDK may drop the oldest or the drain may consume it, never both.
+    expect([read?.message.id, remaining?.message.id]).toContain("second");
+  });
+});
 
 describe("createDiscordSubscriptionStateAdapter", () => {
   it("persists only Discord thread subscriptions across adapter recreation", async () => {
@@ -215,5 +250,61 @@ describe("createDiscordSubscriptionStateAdapter", () => {
     });
     expect(await rawStore.has("discord:guild:channel:thread")).toBe(true);
     await state.disconnect();
+  });
+});
+
+describe("durable Matrix adapter state", () => {
+  it("keeps the Matrix session and sync keys across a restart, and nothing else", async () => {
+    const runtimeState = createMockShell().getRuntimeState();
+    const first = createChatSubscriptionStateAdapter(
+      runtimeState,
+      ["matrix"],
+      new FakeMemoryStateAdapter(),
+    );
+    await first.set("matrix:session:example:user:@_brain:brain.example.com", {
+      accessToken: "token",
+    });
+    await first.set("dedupe:matrix:$event", true);
+
+    const restarted = createChatSubscriptionStateAdapter(
+      runtimeState,
+      ["matrix"],
+      new FakeMemoryStateAdapter(),
+    );
+
+    expect(
+      await restarted.get<{ accessToken: string }>(
+        "matrix:session:example:user:@_brain:brain.example.com",
+      ),
+    ).toEqual({ accessToken: "token" });
+    expect(await restarted.get("dedupe:matrix:$event")).toBeNull();
+  });
+
+  it("lets a durable Matrix key expire after its time to live", async () => {
+    const runtimeState = createMockShell().getRuntimeState();
+    const state = createChatSubscriptionStateAdapter(
+      runtimeState,
+      ["matrix"],
+      new FakeMemoryStateAdapter(),
+    );
+
+    await state.set("matrix:store:expiring", { value: 1 }, -1);
+
+    expect(await state.get("matrix:store:expiring")).toBeNull();
+  });
+
+  it("stores a durable Matrix key only when it is absent", async () => {
+    const runtimeState = createMockShell().getRuntimeState();
+    const state = createChatSubscriptionStateAdapter(
+      runtimeState,
+      ["matrix"],
+      new FakeMemoryStateAdapter(),
+    );
+
+    expect(await state.setIfNotExists("matrix:device:a", "first")).toBe(true);
+    expect(await state.setIfNotExists("matrix:device:a", "second")).toBe(false);
+    await state.delete("matrix:device:a");
+
+    expect(await state.get("matrix:device:a")).toBeNull();
   });
 });

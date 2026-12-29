@@ -1,12 +1,17 @@
+import type { ChatAttachment } from "../contracts/agent";
 export const defaultMessageUploadFilename = "upload.txt";
 export const messageTextUploadAccept =
   ".md,.txt,.markdown,text/plain,text/markdown,text/x-markdown";
 export const messageBinaryUploadAccept =
-  ".png,.jpg,.jpeg,.webp,.gif,.pdf,image/png,image/jpeg,image/webp,image/gif,application/pdf";
+  ".png,.jpg,.jpeg,.webp,.gif,.pdf,.mp4,image/png,image/jpeg,image/webp,image/gif,application/pdf,video/mp4";
 export const messageUploadAccept =
-  ".md,.txt,.markdown,.png,.jpg,.jpeg,.webp,.gif,.pdf,text/plain,text/markdown,text/x-markdown,image/png,image/jpeg,image/webp,image/gif,application/pdf";
+  ".md,.txt,.markdown,.png,.jpg,.jpeg,.webp,.gif,.pdf,.mp4,text/plain,text/markdown,text/x-markdown,image/png,image/jpeg,image/webp,image/gif,application/pdf,video/mp4";
 export const messageTextUploadMaxBytes = 100_000;
 export const messageUploadMaxBytes = 5_000_000;
+/** A video is kept up to 50 MB: short feed videos, not films. */
+export const messageVideoUploadMaxBytes: number = 50 * 1024 * 1024;
+/** The largest any upload may be, for checks made before its type is known. */
+export const messageUploadLargestMaxBytes: number = messageVideoUploadMaxBytes;
 
 const textFileExtensions = [".md", ".txt", ".markdown"];
 const textMimeTypes = ["text/plain", "text/markdown", "text/x-markdown"];
@@ -17,6 +22,7 @@ const binaryFileExtensionMediaTypes = new Map([
   [".webp", "image/webp"],
   [".gif", "image/gif"],
   [".pdf", "application/pdf"],
+  [".mp4", "video/mp4"],
 ]);
 const binaryMimeTypes = new Set(binaryFileExtensionMediaTypes.values());
 
@@ -119,23 +125,50 @@ export function isUploadableTextFile(
   filename: string,
   mediaType: string | undefined,
 ): boolean {
-  if (
-    mediaType &&
-    textMimeTypes.some((type) => mediaType.toLowerCase().startsWith(type))
-  ) {
-    return true;
-  }
+  if (textMimeTypes.includes(baseMediaType(mediaType))) return true;
   return textFileExtensions.some((extension) =>
     filename.toLowerCase().endsWith(extension),
   );
+}
+
+/** A media type without its parameters, lowercased. */
+function baseMediaType(mediaType: string | undefined): string {
+  return mediaType?.split(";", 1)[0]?.trim().toLowerCase() ?? "";
+}
+
+/**
+ * The media type a text upload is recorded under: the text type it declared,
+ * else the one its extension names. Never another declared type, which a
+ * browser handed the bytes back would treat as something other than text.
+ */
+function acceptedTextUploadMediaType(
+  filename: string,
+  mediaType: string,
+): string {
+  const declared = baseMediaType(mediaType);
+  return textMimeTypes.includes(declared)
+    ? declared
+    : normalizeTextUploadMediaType(filename, undefined);
 }
 
 export function isTextUploadSizeAllowed(sizeBytes: number): boolean {
   return sizeBytes <= messageTextUploadMaxBytes;
 }
 
-export function isMessageUploadSizeAllowed(sizeBytes: number): boolean {
-  return sizeBytes <= messageUploadMaxBytes;
+/** The largest a file upload of this media type may be. */
+export function messageUploadMaxBytesFor(
+  mediaType: string | undefined,
+): number {
+  return mediaType?.toLowerCase() === "video/mp4"
+    ? messageVideoUploadMaxBytes
+    : messageUploadMaxBytes;
+}
+
+export function isMessageUploadSizeAllowed(
+  sizeBytes: number,
+  mediaType?: string,
+): boolean {
+  return sizeBytes <= messageUploadMaxBytesFor(mediaType);
 }
 
 export function isUploadableBinaryFile(
@@ -167,11 +200,12 @@ export function getMessageUploadKind(
 export function isMessageUploadDeclaredSizeAllowed(
   uploadKind: "text" | "file",
   sizeBytes: number,
+  mediaType?: string,
 ): boolean {
   if (sizeBytes <= 0) return true;
   return uploadKind === "text"
     ? isTextUploadSizeAllowed(sizeBytes)
-    : isMessageUploadSizeAllowed(sizeBytes);
+    : isMessageUploadSizeAllowed(sizeBytes, mediaType);
 }
 
 export function isLikelyUtf8Text(bytes: Uint8Array): boolean {
@@ -191,8 +225,11 @@ export function validateTextUpload(
     input.filename,
     input.fallbackFilename,
   );
-  const mediaType = normalizeTextUploadMediaType(filename, input.mediaType);
-  if (!isUploadableTextFile(filename, mediaType)) {
+  const declaredMediaType = normalizeTextUploadMediaType(
+    filename,
+    input.mediaType,
+  );
+  if (!isUploadableTextFile(filename, declaredMediaType)) {
     return {
       ok: false,
       code: "unsupported_type",
@@ -219,7 +256,7 @@ export function validateTextUpload(
   return {
     ok: true,
     filename,
-    mediaType,
+    mediaType: acceptedTextUploadMediaType(filename, declaredMediaType),
     sizeBytes: input.content.byteLength,
     text: new TextDecoder("utf-8").decode(input.content).replace(/^\uFEFF/, ""),
   };
@@ -254,7 +291,7 @@ export function validateMessageUpload(
     };
   }
 
-  if (!isMessageUploadSizeAllowed(input.content.byteLength)) {
+  if (!isMessageUploadSizeAllowed(input.content.byteLength, mediaType)) {
     return {
       ok: false,
       code: "file_too_large",
@@ -301,6 +338,8 @@ function hasExpectedBinarySignature(
       return startsWithAscii(bytes, "RIFF") && hasAsciiAt(bytes, "WEBP", 8);
     case "application/pdf":
       return startsWithAscii(bytes, "%PDF-");
+    case "video/mp4":
+      return hasAsciiAt(bytes, "ftyp", 4);
     default:
       return false;
   }
@@ -322,4 +361,45 @@ function hasAsciiAt(
   return Array.from(expected).every(
     (char, index) => bytes[offset + index] === char.charCodeAt(0),
   );
+}
+
+/**
+ * An upload as the agent is handed it, by the rule uploads are accepted
+ * under: text for a file the policy reads as text (its BOM dropped), a file
+ * for anything else. Used when an upload arrives and when an earlier one is
+ * brought back, so an attachment stays what it was when it was uploaded.
+ * `text` is what an upload's validation already read.
+ */
+export function chatAttachmentFromUpload(input: {
+  readonly filename: string;
+  readonly mediaType: string;
+  readonly content: Uint8Array;
+  readonly sizeBytes?: number | undefined;
+  readonly source?: ChatAttachment["source"];
+  readonly text?: string | undefined;
+}): ChatAttachment {
+  const sizeBytes = input.sizeBytes ?? input.content.byteLength;
+  const source = input.source !== undefined ? { source: input.source } : {};
+  const isText =
+    input.text !== undefined ||
+    getMessageUploadKind(input.filename, input.mediaType) === "text";
+  if (isText) {
+    return {
+      kind: "text",
+      filename: input.filename,
+      mediaType: input.mediaType,
+      // TextDecoder drops a leading BOM by default.
+      content: input.text ?? new TextDecoder("utf-8").decode(input.content),
+      sizeBytes,
+      ...source,
+    };
+  }
+  return {
+    kind: "file",
+    filename: input.filename,
+    mediaType: input.mediaType,
+    data: new Uint8Array(input.content),
+    sizeBytes,
+    ...source,
+  };
 }

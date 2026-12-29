@@ -1,5 +1,5 @@
 import { z } from "@brains/utils/zod";
-import { baseEntityParserSchema } from "@brains/plugins";
+import { baseEntityParserSchema } from "@brains/sdk/internal/entity-runtime";
 
 /**
  * Blog post status
@@ -18,10 +18,6 @@ export type BlogPostStatus = z.output<typeof blogPostStatusSchema>;
  * Blog post frontmatter schema (stored in content as YAML frontmatter)
  * Contains all blog post data for human editing
  */
-type TwitterCardSchema = z.ZodOptional<
-  z.ZodEnum<{ summary: "summary"; summary_large_image: "summary_large_image" }>
->;
-
 type BlogPostFrontmatterSchema = z.ZodObject<{
   title: z.ZodString;
   slug: z.ZodOptional<z.ZodString>;
@@ -31,72 +27,58 @@ type BlogPostFrontmatterSchema = z.ZodObject<{
   author: z.ZodString;
   coverImageId: z.ZodOptional<z.ZodString>;
   ogImageId: z.ZodOptional<z.ZodString>;
-  seriesName: z.ZodOptional<z.ZodString>;
-  seriesIndex: z.ZodOptional<z.ZodNumber>;
+  series: z.ZodOptional<z.ZodArray<z.ZodString>>;
   ogImage: z.ZodOptional<z.ZodString>;
-  ogDescription: z.ZodOptional<z.ZodString>;
-  twitterCard: TwitterCardSchema;
   canonicalUrl: z.ZodOptional<z.ZodString>;
-  atprotoUri: z.ZodOptional<z.ZodString>;
 }>;
 
 export const blogPostFrontmatterSchema: BlogPostFrontmatterSchema = z.object({
   title: z.string(),
   slug: z.string().optional(), // Auto-generated from title if not provided
   status: blogPostStatusSchema,
-  publishedAt: z.string().datetime().optional(),
-  excerpt: z.string(),
+  publishedAt: z.string().datetime().optional().meta({ studioColumn: "date" }),
+  excerpt: z.string().meta({ studioColumn: "excerpt" }),
   author: z.string(),
   coverImageId: z.string().optional(), // References an image entity by ID
   ogImageId: z.string().optional(), // References an image entity for social/OG metadata
-  seriesName: z.string().optional(),
-  seriesIndex: z.number().optional(),
+  // The series the post belongs to, through the series group: one name at
+  // most. Its place in the series is when it was published, never stored.
+  series: z.array(z.string()).max(1).optional(),
   // SEO metadata (optional, with smart fallbacks)
   ogImage: z.string().url().optional(),
-  ogDescription: z.string().optional(),
-  twitterCard: z.enum(["summary", "summary_large_image"]).optional(),
   canonicalUrl: z.string().url().optional(),
-  atprotoUri: z.string().optional(),
 });
 
 export type BlogPostFrontmatter = z.output<typeof blogPostFrontmatterSchema>;
 
-/**
- * Blog post metadata schema - derived from frontmatter
- * Only includes fields needed for fast DB queries/filtering
- * Using .pick() ensures metadata stays in sync with frontmatter
- */
-type BlogPostMetadataSchema = z.ZodObject<{
-  title: z.ZodString;
-  status: typeof blogPostStatusSchema;
-  publishedAt: z.ZodOptional<z.ZodString>;
-  seriesName: z.ZodOptional<z.ZodString>;
-  seriesIndex: z.ZodOptional<z.ZodNumber>;
-  slug: z.ZodString;
-  error: z.ZodOptional<z.ZodString>;
-}>;
+type BlogPostMetadataSchema = z.ZodObject<
+  Omit<BlogPostFrontmatterSchema["shape"], "slug"> & {
+    slug: z.ZodString;
+    error: z.ZodOptional<z.ZodString>;
+    authoredSlug: z.ZodOptional<z.ZodBoolean>;
+  }
+>;
 
+/**
+ * A post's metadata: its frontmatter, decoded, with the slug resolved from
+ * the title when the file states none, and the error a failed generation
+ * recorded. Bookkeeping Studio and the vault leave out: the error, and
+ * whether the file states its slug, so a stated slug stays where the file
+ * states it and a resolved one is written after the other fields, as the
+ * blog post adapter wrote them.
+ */
 export const blogPostMetadataSchema: BlogPostMetadataSchema =
-  blogPostFrontmatterSchema
-    .pick({
-      title: true,
-      status: true,
-      publishedAt: true,
-      seriesName: true,
-      seriesIndex: true,
-    })
-    .extend({
-      // slug is required in metadata (auto-generated from title if not in frontmatter)
-      slug: z.string(),
-      error: z.string().optional(),
-    });
+  blogPostFrontmatterSchema.extend({
+    slug: z.string(),
+    error: z.string().optional().meta({ studioWidget: "hidden" }),
+    authoredSlug: z.boolean().optional().meta({ studioWidget: "hidden" }),
+  });
 
 export type BlogPostMetadata = z.output<typeof blogPostMetadataSchema>;
 
 /**
- * Blog post entity schema (extends BaseEntity)
- * Content field contains markdown with frontmatter + blog post body
- * Metadata field duplicates key fields from frontmatter for fast queries
+ * Blog post entity schema: a declared post reads back as its body, its
+ * frontmatter its metadata.
  */
 export const blogPostSchema: ReturnType<
   typeof baseEntityParserSchema.extend<{
@@ -123,11 +105,14 @@ export const blogPostWithDataSchema: ReturnType<
     frontmatter: BlogPostFrontmatterSchema;
     body: z.ZodString;
     coverImageUrl: z.ZodOptional<z.ZodString>;
+    coverImageAlt: z.ZodOptional<z.ZodString>;
   }>
 > = blogPostSchema.extend({
   frontmatter: blogPostFrontmatterSchema,
   body: z.string(),
   coverImageUrl: z.string().optional(), // Resolved data URL from coverImageId
+  /** The cover image's own alt text, when it describes the image. */
+  coverImageAlt: z.string().optional(),
 });
 
 export type BlogPostWithData = z.output<typeof blogPostWithDataSchema>;
@@ -145,6 +130,7 @@ export const enrichedBlogPostSchema: ReturnType<
     listLabel: z.ZodOptional<z.ZodString>;
     seriesUrl: z.ZodOptional<z.ZodString>;
     coverImageUrl: z.ZodOptional<z.ZodString>;
+    coverImageAlt: z.ZodOptional<z.ZodString>;
     ogImageUrl: z.ZodOptional<z.ZodString>;
     coverImageWidth: z.ZodOptional<z.ZodNumber>;
     coverImageHeight: z.ZodOptional<z.ZodNumber>;
@@ -158,6 +144,8 @@ export const enrichedBlogPostSchema: ReturnType<
   listLabel: z.string().optional(),
   seriesUrl: z.string().optional(),
   coverImageUrl: z.string().optional(),
+  /** The cover image's own alt text, when it describes the image. */
+  coverImageAlt: z.string().optional(),
   ogImageUrl: z.string().optional(),
   coverImageWidth: z.number().optional(),
   coverImageHeight: z.number().optional(),
@@ -177,6 +165,7 @@ export const templateBlogPostSchema: ReturnType<
     listLabel: z.ZodString;
     seriesUrl: z.ZodOptional<z.ZodString>;
     coverImageUrl: z.ZodOptional<z.ZodString>;
+    coverImageAlt: z.ZodOptional<z.ZodString>;
     ogImageUrl: z.ZodOptional<z.ZodString>;
     coverImageWidth: z.ZodOptional<z.ZodNumber>;
     coverImageHeight: z.ZodOptional<z.ZodNumber>;
@@ -190,6 +179,8 @@ export const templateBlogPostSchema: ReturnType<
   listLabel: z.string(),
   seriesUrl: z.string().optional(), // URL to series detail page (if post is in a series)
   coverImageUrl: z.string().optional(),
+  /** The cover image's own alt text, when it describes the image. */
+  coverImageAlt: z.string().optional(),
   ogImageUrl: z.string().optional(),
   coverImageWidth: z.number().optional(),
   coverImageHeight: z.number().optional(),

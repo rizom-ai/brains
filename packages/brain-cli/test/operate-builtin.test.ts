@@ -1,10 +1,11 @@
-import { afterEach, beforeEach, describe, expect, it } from "bun:test";
+import { afterEach, beforeEach, describe, expect, it, spyOn } from "bun:test";
 import { existsSync, mkdirSync, rmSync, writeFileSync, mkdtempSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
 import { createTool } from "@brains/mcp-service";
 import { z } from "@brains/utils/zod";
-import { commands } from "../src/run-command";
+import { commands, runCommand } from "../src/run-command";
+import { parseArgs } from "../src/parse-args";
 import { operate, operateRawTool } from "../src/commands/operate";
 import { resolveRunnerType } from "../src/commands/start";
 import { resetBootFn, setBootFn, type BootedBrain } from "../src/lib/boot";
@@ -15,6 +16,7 @@ import {
 
 const definition = {
   name: "brain",
+  model: "gpt-6-luna",
   version: "1.0.0",
   capabilities: [],
   interfaces: [],
@@ -46,13 +48,25 @@ describe("operate with the builtin canonical definition", () => {
     expect(resolveRunnerType(testDir)).toBe("builtin");
   });
 
+  it("explains how to supply a missing model for a CLI tool call", async () => {
+    setCanonicalDefinition({ ...definition, model: "  " });
+    const result = await runCommand(
+      parseArgs(["tool", "notes_greet", "{}"]),
+      testDir,
+    );
+    expect(result.success).toBeFalse();
+    expect(result.message).toContain(
+      'No AI model configured. Set "model" in defineBrain() or brain.yaml.',
+    );
+  });
+
   it("has no builtin mode without a registered definition", () => {
     expect(resolveRunnerType(testDir)).toBeUndefined();
   });
 
-  it("invokes CLI tools on the shell returned by the booted app", async () => {
+  /** Boot a fake brain whose only CLI tool is `build`; returns its last input. */
+  function bootWithBuildTool(): { environment: () => string | undefined } {
     setCanonicalDefinition(definition);
-
     let requestedEnvironment: string | undefined;
     const buildTool = createTool(
       "site-builder",
@@ -67,22 +81,75 @@ describe("operate with the builtin canonical definition", () => {
       },
       { cli: { name: "build" } },
     );
-
-    const bootedBrain: BootedBrain = {
+    setBootFn(async (): Promise<BootedBrain> => ({
       getShell: () => ({
         getMCPService: () => ({
           getCliTools: () => [{ pluginId: "site-builder", tool: buildTool }],
           listTools: () => [{ pluginId: "site-builder", tool: buildTool }],
         }),
       }),
-    };
+    }));
+    return { environment: () => requestedEnvironment };
+  }
 
-    setBootFn(async (): Promise<BootedBrain> => bootedBrain);
+  it("sets an input field from the flag that names it", async () => {
+    const build = bootWithBuildTool();
+
+    const result = await runCommand(
+      parseArgs(["build", "--environment", "preview"]),
+      testDir,
+    );
+
+    expect(result.success).toBe(true);
+    expect(build.environment()).toBe("preview");
+  });
+
+  it("rejects a flag that names no input field, suggesting the closest", async () => {
+    const build = bootWithBuildTool();
+
+    const result = await runCommand(
+      parseArgs(["build", "--enviroment", "preview"]),
+      testDir,
+    );
+
+    expect(result.success).toBe(false);
+    expect(result.message).toContain(
+      "Unknown flag --enviroment for `brain build`. Did you mean --environment?",
+    );
+    expect(build.environment()).toBeUndefined();
+  });
+
+  it("leaves the environment to the tool without --preview", async () => {
+    const build = bootWithBuildTool();
+
+    const result = await runCommand(parseArgs(["build"]), testDir);
+
+    expect(result.success).toBe(true);
+    expect(build.environment()).toBeUndefined();
+  });
+
+  it("invokes CLI tools on the shell returned by the booted app", async () => {
+    const build = bootWithBuildTool();
 
     const result = await operate(testDir, "build", ["preview"], {});
 
     expect(result.success).toBe(true);
-    expect(requestedEnvironment).toBe("preview");
+    expect(build.environment()).toBe("preview");
+  });
+
+  it("leaves reporting a refused tool call to the CLI entrypoint", async () => {
+    bootWithBuildTool();
+    const stderr = spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const result = await operateRawTool(testDir, "site-builder_build-site", {
+        environment: "unknown",
+      });
+      expect(result.success).toBeFalse();
+      expect(result.message).toContain("environment");
+      expect(stderr).not.toHaveBeenCalled();
+    } finally {
+      stderr.mockRestore();
+    }
   });
 
   it("replays generated confirmation args for bundled raw tools", async () => {

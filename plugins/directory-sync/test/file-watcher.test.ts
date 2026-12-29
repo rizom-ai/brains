@@ -1,20 +1,21 @@
 import { afterEach, describe, expect, it, mock, spyOn } from "bun:test";
+import { createHash } from "node:crypto";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, relative } from "node:path";
 import chokidar, { FSWatcher } from "chokidar";
 import { createSilentLogger } from "@brains/test-utils";
 import { Effect } from "@brains/utils/effect";
 import { TestClock } from "@brains/utils/effect/test";
-import { FileWatcher, shouldProcessPath } from "../src/lib/file-watcher";
+import {
+  FileWatcher,
+  REMOVAL_BURST_DELAY_MS,
+  shouldProcessPath,
+} from "../src/lib/file-watcher";
+import { deferred } from "@brains/utils/deferred";
 
-function deferred(): {
-  promise: Promise<void>;
-  resolve(): void;
-} {
-  let settle: (() => void) | undefined;
-  const promise = new Promise<void>((resolve) => {
-    settle = resolve;
-  });
-  return { promise, resolve: (): void => settle?.() };
-}
+const sha256 = (text: string): string =>
+  createHash("sha256").update(text).digest("hex");
 
 describe("shouldProcessPath", () => {
   const syncPath = "/data/brain";
@@ -31,6 +32,20 @@ describe("shouldProcessPath", () => {
     expect(shouldProcessPath(`${syncPath}/image/banner.jpg`, syncPath)).toBe(
       true,
     );
+  });
+
+  it("watches PDFs, EPUBs and their sidecars only under document", () => {
+    for (const name of ["report.pdf", "book.epub", "book.epub.meta.json"]) {
+      expect(shouldProcessPath(`${syncPath}/document/${name}`, syncPath)).toBe(
+        true,
+      );
+      expect(shouldProcessPath(`${syncPath}/post/${name}`, syncPath)).toBe(
+        false,
+      );
+    }
+    expect(
+      shouldProcessPath(`${syncPath}/document/other.meta.json`, syncPath),
+    ).toBe(false);
   });
 
   it("should reject files in underscore-prefixed directories", () => {
@@ -211,6 +226,45 @@ describe("FileWatcher lifecycle characterization", () => {
     );
   });
 
+  it("delivers a renamed file's removal together with its arrival", async () => {
+    await Effect.runPromise(
+      Effect.gen(function* () {
+        const clock = yield* TestClock.testClockWith(Effect.succeed);
+        const onFileChanges = mock(async (): Promise<void> => {});
+        const fakeWatcher = new FSWatcher();
+        fakeWatcher.close = mock(() => Promise.resolve());
+        installWatcher(fakeWatcher);
+        const syncPath = "/tmp/file-watcher-rename";
+        const watcher = new FileWatcher({
+          syncPath,
+          watchInterval: 100,
+          logger: createSilentLogger("file-watcher-rename"),
+          clock,
+          onFileChanges,
+        });
+
+        yield* Effect.promise(() => startWatcher(watcher, fakeWatcher));
+        fakeWatcher.emit("unlink", `${syncPath}/old.md`);
+        // The new name is reported once its write has settled.
+        yield* TestClock.adjust(2_100);
+        yield* Effect.yieldNow;
+        expect(onFileChanges).not.toHaveBeenCalled();
+        fakeWatcher.emit("add", `${syncPath}/new.md`);
+        yield* TestClock.adjust(REMOVAL_BURST_DELAY_MS);
+        yield* Effect.yieldNow;
+
+        expect(onFileChanges).toHaveBeenCalledTimes(1);
+        expect(onFileChanges).toHaveBeenCalledWith(
+          new Map([
+            [`${syncPath}/old.md`, "delete"],
+            [`${syncPath}/new.md`, "add"],
+          ]),
+        );
+        yield* Effect.promise(() => watcher.stop());
+      }).pipe(Effect.provide(TestClock.layer())),
+    );
+  });
+
   it("delivers a burst through one batch callback", async () => {
     await Effect.runPromise(
       Effect.gen(function* () {
@@ -231,7 +285,12 @@ describe("FileWatcher lifecycle characterization", () => {
         yield* Effect.promise(() => startWatcher(watcher, fakeWatcher));
         fakeWatcher.emit("change", `${syncPath}/one.md`);
         fakeWatcher.emit("add", `${syncPath}/two.md`);
-        yield* TestClock.adjust(500);
+        fakeWatcher.emit("change", `${syncPath}/document/report.pdf`);
+        fakeWatcher.emit("change", `${syncPath}/document/report.pdf.meta.json`);
+        fakeWatcher.emit("change", `${syncPath}/document/book.epub.meta.json`);
+        fakeWatcher.emit("unlink", `${syncPath}/document/kept.pdf.meta.json`);
+        fakeWatcher.emit("unlink", `${syncPath}/document/gone.pdf`);
+        yield* TestClock.adjust(REMOVAL_BURST_DELAY_MS);
         yield* Effect.yieldNow;
 
         expect(onFileChanges).toHaveBeenCalledTimes(1);
@@ -239,6 +298,9 @@ describe("FileWatcher lifecycle characterization", () => {
           new Map([
             [`${syncPath}/one.md`, "change"],
             [`${syncPath}/two.md`, "add"],
+            [`${syncPath}/document/report.pdf`, "change"],
+            [`${syncPath}/document/gone.pdf`, "delete"],
+            [`${syncPath}/document/book.epub`, "change"],
           ]),
         );
         yield* Effect.promise(() => watcher.stop());
@@ -246,70 +308,123 @@ describe("FileWatcher lifecycle characterization", () => {
     );
   });
 
-  it("suppresses watcher echoes for paths handled by git sync", async () => {
-    await Effect.runPromise(
-      Effect.gen(function* () {
-        const clock = yield* TestClock.testClockWith(Effect.succeed);
-        const onFileChanges = mock(async (): Promise<void> => {});
-        const fakeWatcher = new FSWatcher();
-        fakeWatcher.close = mock(() => Promise.resolve());
-        installWatcher(fakeWatcher);
-        const syncPath = "/tmp/file-watcher-suppressed";
-        const watcher = new FileWatcher({
-          syncPath,
-          watchInterval: 100,
-          logger: createSilentLogger("file-watcher-suppressed"),
-          clock,
-          onFileChanges,
-        });
+  /**
+   * What reaches the import of the watcher's events for note.md, once an
+   * export reported the bytes it left there. A change to other.md, which no
+   * export wrote, rides along: it is always delivered.
+   */
+  async function deliveredAfterOwnWrite(scenario: {
+    /** The bytes the export left, or null where it removed the file. */
+    exported: string | null;
+    /** What the file holds when its events arrive; null when it is gone. */
+    onDisk: string | null;
+    events: Array<"add" | "change" | "unlink">;
+  }): Promise<Array<[string, string]>> {
+    const syncPath = mkdtempSync(join(tmpdir(), "file-watcher-own-write-"));
+    const notePath = join(syncPath, "note.md");
+    const otherPath = join(syncPath, "other.md");
+    const batches: Array<ReadonlyMap<string, string>> = [];
+    try {
+      await Effect.runPromise(
+        Effect.gen(function* () {
+          const clock = yield* TestClock.testClockWith(Effect.succeed);
+          const fakeWatcher = new FSWatcher();
+          fakeWatcher.close = mock(() => Promise.resolve());
+          installWatcher(fakeWatcher);
+          const watcher = new FileWatcher({
+            syncPath,
+            watchInterval: 100,
+            logger: createSilentLogger("file-watcher-own-write"),
+            clock,
+            onFileChanges: async (changes): Promise<void> => {
+              batches.push(changes);
+            },
+          });
 
-        yield* Effect.promise(() => startWatcher(watcher, fakeWatcher));
-        fakeWatcher.emit("change", `${syncPath}/git-change.md`);
-        watcher.suppressPaths(["git-change.md"]);
-        fakeWatcher.emit("change", `${syncPath}/local-change.md`);
-        yield* TestClock.adjust(500);
-        yield* Effect.yieldNow;
+          yield* Effect.promise(() => startWatcher(watcher, fakeWatcher));
+          watcher.ignoreOwnWrite(
+            notePath,
+            scenario.exported === null ? null : sha256(scenario.exported),
+          );
+          if (scenario.onDisk !== null) {
+            writeFileSync(notePath, scenario.onDisk);
+          }
+          writeFileSync(otherPath, "Someone's own file\n");
+          scenario.events.forEach((event) => fakeWatcher.emit(event, notePath));
+          fakeWatcher.emit("change", otherPath);
+          yield* TestClock.adjust(REMOVAL_BURST_DELAY_MS);
+          yield* Effect.yieldNow;
+          // Stopping waits for the batch that is reading the files.
+          yield* Effect.promise(() => watcher.stop());
+        }).pipe(Effect.provide(TestClock.layer())),
+      );
+    } finally {
+      rmSync(syncPath, { recursive: true, force: true });
+    }
+    expect(batches).toHaveLength(1);
+    return [...(batches[0] ?? [])].map(([path, event]) => [
+      relative(syncPath, path),
+      event,
+    ]);
+  }
 
-        expect(onFileChanges).toHaveBeenCalledTimes(1);
-        expect(onFileChanges).toHaveBeenCalledWith(
-          new Map([[`${syncPath}/local-change.md`, "change"]]),
-        );
-        yield* Effect.promise(() => watcher.stop());
-      }).pipe(Effect.provide(TestClock.layer())),
-    );
+  it("drops the echo of a file an export wrote, however many events report it", async () => {
+    expect(
+      await deliveredAfterOwnWrite({
+        exported: "As exported\n",
+        onDisk: "As exported\n",
+        events: ["add", "change", "change"],
+      }),
+    ).toEqual([["other.md", "change"]]);
   });
 
-  it("suppresses only the next watcher echo for a git path", async () => {
-    await Effect.runPromise(
-      Effect.gen(function* () {
-        const clock = yield* TestClock.testClockWith(Effect.succeed);
-        const onFileChanges = mock(async (): Promise<void> => {});
-        const fakeWatcher = new FSWatcher();
-        fakeWatcher.close = mock(() => Promise.resolve());
-        installWatcher(fakeWatcher);
-        const syncPath = "/tmp/file-watcher-suppressed-once";
-        const watcher = new FileWatcher({
-          syncPath,
-          watchInterval: 100,
-          logger: createSilentLogger("file-watcher-suppressed-once"),
-          clock,
-          onFileChanges,
-        });
+  it("delivers an edit saved over an export's write", async () => {
+    expect(
+      await deliveredAfterOwnWrite({
+        exported: "As exported\n",
+        onDisk: "As exported\nAnd a line typed in an editor\n",
+        events: ["change"],
+      }),
+    ).toEqual([
+      ["note.md", "change"],
+      ["other.md", "change"],
+    ]);
+  });
 
-        yield* Effect.promise(() => startWatcher(watcher, fakeWatcher));
-        watcher.suppressPaths(["changed.md"]);
-        fakeWatcher.emit("change", `${syncPath}/changed.md`);
-        fakeWatcher.emit("change", `${syncPath}/changed.md`);
-        yield* TestClock.adjust(500);
-        yield* Effect.yieldNow;
+  it("delivers the removal of a file an export wrote", async () => {
+    expect(
+      await deliveredAfterOwnWrite({
+        exported: "As exported\n",
+        onDisk: null,
+        events: ["unlink"],
+      }),
+    ).toEqual([
+      ["note.md", "delete"],
+      ["other.md", "change"],
+    ]);
+  });
 
-        expect(onFileChanges).toHaveBeenCalledTimes(1);
-        expect(onFileChanges).toHaveBeenCalledWith(
-          new Map([[`${syncPath}/changed.md`, "change"]]),
-        );
-        yield* Effect.promise(() => watcher.stop());
-      }).pipe(Effect.provide(TestClock.layer())),
-    );
+  it("drops the echo of a file an export removed", async () => {
+    expect(
+      await deliveredAfterOwnWrite({
+        exported: null,
+        onDisk: null,
+        events: ["unlink"],
+      }),
+    ).toEqual([["other.md", "change"]]);
+  });
+
+  it("delivers a file put back where an export removed one", async () => {
+    expect(
+      await deliveredAfterOwnWrite({
+        exported: null,
+        onDisk: "Written again in an editor\n",
+        events: ["unlink", "add"],
+      }),
+    ).toEqual([
+      ["note.md", "add"],
+      ["other.md", "change"],
+    ]);
   });
 
   async function pulledBurst(
@@ -339,7 +454,7 @@ describe("FileWatcher lifecycle characterization", () => {
         fakeWatcher.emit("add", `${syncPath}/pulled.md`);
         fakeWatcher.emit("unlink", `${syncPath}/removed.md`);
         fakeWatcher.emit("change", `${syncPath}/local.md`);
-        yield* TestClock.adjust(500);
+        yield* TestClock.adjust(REMOVAL_BURST_DELAY_MS);
         yield* Effect.yieldNow;
         yield* Effect.promise(() => watcher.stop());
       }).pipe(Effect.provide(TestClock.layer())),

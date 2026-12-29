@@ -1,59 +1,67 @@
 import {
-  MessageInterfacePlugin,
-  getToolStatusKey,
-  type AgentResponse,
-  type InterfacePluginContext,
-  type MessageInterfacePluginContext,
-  type MessageInterfaceOutput,
-  type ScopedRuntimeUploadStore,
-  type ToolActivityEvent,
-  type ToolStatusUpdate,
-} from "@brains/plugins";
-import type {
-  Daemon,
-  DaemonHealth,
-  JobContext,
-  JobProgressEvent,
-  WebRouteDefinition,
-} from "@brains/plugins";
-import type { SentMessage } from "chat";
+  interfaceRuntime,
+  shuttingDownChannel,
+  withWebRoutes,
+  type InterfaceRuntime,
+} from "@brains/sdk/internal/interface-runtime";
+import type { ResolveHostname } from "@brains/utils/safe-public-fetch";
+import { defineInterface } from "@brains/sdk/interfaces";
 import {
   chatConfigSchema,
   type ChatConfig,
-  type ChatConfigInput,
+  type MatrixChatAdapterConfig,
 } from "./config";
 import { PromptActionStore } from "./prompt-action-store";
 import { ThreadRegistry } from "./thread-registry";
 import { ToolStatusMessenger } from "./tool-status-messenger";
-import { buildProgressCard } from "./chat-cards";
-import {
-  chunkForChannel,
-  parseChatPlatform,
-  toPlatformText,
-} from "./chat-platform";
 import { ChatResponseCoordinator } from "./chat-response-coordinator";
 import { ChatUploadCoordinator } from "./chat-upload-coordinator";
-import { toPlatformPostOutput, type ChatCardOutput } from "./chat-output";
+import { DiscordConnection, type DiscordSession } from "./discord-connection";
+import {
+  ChatSlot,
+  chatConnections,
+  type OwnerSlack,
+  type ChatSession,
+} from "./owner-chat";
 import { DiscordGatewayLoop } from "./discord-gateway-loop";
 import { SlackSocketLoop } from "./slack-socket-loop";
-import { ChatSdkAppHost, type ChatSdkApp } from "./chat-sdk-app";
-import { createChatSdkApp } from "./chat-sdk";
-import { SubscriptionRouter } from "./subscription-router";
-import { ChatInputBuilder, type ChatFetch } from "./chat-input-builder";
-import { getActiveAuthService } from "@brains/auth-service";
+import {
+  ChatSdkAppHost,
+  type BuiltChatApp,
+  type ChatSdkApp,
+} from "./chat-sdk-app";
+import { createChatSdkApp, type MatrixCredentials } from "./chat-sdk";
+import type { ChatFetch } from "./chat-input-builder";
+import { chatBots } from "./chat-bots";
+import { withPlatformChannels } from "./chat-channels";
+import { withChatApp } from "./chat-daemon";
+import { chatDoors } from "./chat-doors";
+import { withChatTransport } from "./chat-message-transport";
+import { chatPlaces } from "./chat-places";
+import { answerMatrixRequests, answerSpaceNotices } from "./chat-requests";
+import {
+  CHAT_INTERFACE_ID,
+  sendWithId,
+  type ChatInterfaceDefinition,
+  type ChatSlotContext,
+  type ChatState,
+} from "./chat-state";
+import { chatTurnDeps } from "./chat-turn-deps";
+import { answerDoors, tellDoorOf } from "./door-answers";
+import { openForgottenMessages } from "./forgotten-messages";
+import type { TellSlackDoor } from "./door-slack-adapter";
+import { prepareMatrixBot } from "./matrix-homeserver";
+import { matrixInviteDecision } from "./matrix-invites";
 import type { ChatIdentityAccess } from "./chat-identity";
-import {
-  createDiscordThreadSubscriptionStore,
-  createSlackThreadSubscriptionStore,
-  type ChatThreadSubscriptionStore,
-} from "./subscription-state";
-import { getThreadIdParts, isBotCreatedDiscordThread } from "./discord-routing";
-import {
-  ChatTurnController,
-  isEnabledChatPlatform,
-} from "./chat-turn-controller";
+import { limitEveryRoomHistory } from "./matrix-history";
+import { ChatTurnController } from "./chat-turn-controller";
 import { clearDiscordMessageComponents } from "./discord-message-components";
-import packageJson from "../package.json";
+import { retiredChatUploadNamespaces } from "./upload-store";
+import { RetryingStart, type RetrySchedule } from "./retrying-start";
+import {
+  CHAT_START_RETRY_MAX_MS,
+  isChatConfigurationError,
+} from "./chat-start-errors";
 
 /** Cap on retained prompt-action tokens; oldest never-clicked ones evict. */
 const MAX_PROMPT_ACTIONS = 1000;
@@ -68,437 +76,457 @@ const MAX_PROMPT_ACTIONS = 1000;
  */
 export interface ChatInterfaceDeps {
   fetch?: ChatFetch | undefined;
+  /** How a linked attachment's host is looked up before it is downloaded. */
+  resolveHostname?: ResolveHostname | undefined;
+  /**
+   * How a chat sender's linked account is resolved. Overridable so tests can
+   * supply a linked principal directly; production reads the brain's auth
+   * backend, per call, because auth-service binds it after registration.
+   */
+  identityAccess?: (() => ChatIdentityAccess | undefined) | undefined;
+  /** The timer a failed start is tried again on; a test hands a fake clock. */
+  scheduleRetry?: RetrySchedule | undefined;
 }
 
-export class ChatInterface extends MessageInterfacePlugin<
-  ChatConfig,
-  ChatConfigInput
-> {
-  declare protected config: ChatConfig;
+/** The links chat posts: the local site when it is preferred, else the site. */
+function displayBaseUrl(runtime: InterfaceRuntime): string | undefined {
+  if (runtime.preferLocalUrls && runtime.localSiteUrl) {
+    return runtime.localSiteUrl;
+  }
+  return runtime.siteUrl ?? runtime.localSiteUrl;
+}
 
-  private readonly threadRegistry = new ThreadRegistry();
-  private readonly promptActions = new PromptActionStore(MAX_PROMPT_ACTIONS);
-  private readonly toolStatusMessenger = new ToolStatusMessenger(
-    this.threadRegistry,
-  );
-  private readonly compactingSlackApprovalToolStatuses = new Set<string>();
-  private readonly uploadCoordinator = new ChatUploadCoordinator({
-    getContext: (): InterfacePluginContext | undefined => this.context,
-    logger: this.logger,
-  });
-  private readonly responseCoordinator = new ChatResponseCoordinator({
-    getContext: (): InterfacePluginContext | undefined => this.context,
-    getDisplayBaseUrl: (): string | undefined =>
-      this.getPreferredDisplayBaseUrl(),
-    registerPromptAction: (threadId, action): string =>
-      this.promptActions.register(threadId, action),
-    clearMessageComponents: async (threadId, messageId): Promise<void> => {
-      const botToken = this.config.adapters.discord?.botToken;
-      if (!botToken) return;
-      await clearDiscordMessageComponents({
-        threadId,
-        messageId,
-        botToken,
-        logger: this.logger,
-        ...(this.deps.fetch ? { fetchFn: this.deps.fetch } : {}),
+/**
+ * The chat interface: one Chat SDK app for Discord and Slack, which routes
+ * each platform's messages to the agent, shows its replies, approvals and
+ * cards, follows job progress and tool status in place, and answers the
+ * space notices other packages post. The collaborators default to the real
+ * ones; a test hands its own.
+ */
+export function createChatInterface(
+  deps: ChatInterfaceDeps = {},
+): ChatInterfaceDefinition {
+  const chat = defineInterface({
+    id: CHAT_INTERFACE_ID,
+    config: chatConfigSchema,
+    setup: async (context): Promise<ChatState> => {
+      const { config } = context;
+      const runtime = interfaceRuntime(context);
+      const { logger, messages } = runtime;
+
+      // The platform upload stores chat kept before it wrote the shared one
+      // hold only expired uploads, and nothing reads them.
+      for (const namespace of retiredChatUploadNamespaces) {
+        await runtime.retireUploads(namespace).catch((error: unknown) => {
+          logger.warn("Could not delete retired chat uploads", {
+            namespace,
+            error,
+          });
+        });
+      }
+
+      const threadRegistry = new ThreadRegistry();
+      const promptActions = new PromptActionStore(MAX_PROMPT_ACTIONS);
+      const toolStatusMessenger = new ToolStatusMessenger(threadRegistry);
+      const uploadCoordinator = new ChatUploadCoordinator({
+        host: runtime,
+        logger,
       });
-    },
-    sendMessageWithId: (input): Promise<string | undefined> =>
-      this.sendMessageWithId(input),
-    handleAgentResponseToolStatuses: (
-      response,
-      conversationId,
-    ): Promise<void> =>
-      this.handleAgentResponseToolStatuses(response, conversationId),
-    trackAgentResponseForJob: (jobId, messageId, channelId): void =>
-      this.trackAgentResponseForJob(jobId, messageId, channelId),
-    threadRegistry: this.threadRegistry,
-    logger: this.logger,
-  });
-  private readonly subscriptionRouter = new SubscriptionRouter({
-    getSubscriptions: (
-      platform: string,
-    ): ChatThreadSubscriptionStore | undefined =>
-      platform === "discord"
-        ? this.discordSubscriptions
-        : platform === "slack"
-          ? this.slackSubscriptions
-          : undefined,
-    getPlatform: (thread): string => thread.adapter.name,
-    isBotCreatedThread: isBotCreatedDiscordThread,
-    logger: this.logger,
-  });
-  private deps: ChatInterfaceDeps = {};
-  private readonly chatInputBuilder = new ChatInputBuilder({
-    getUploadStore: (platform: string): ScopedRuntimeUploadStore | undefined =>
-      platform === "discord" || platform === "slack"
-        ? this.uploadCoordinator.getCanonicalStore()
-        : undefined,
-    getThreadIdParts,
-    logger: this.logger,
-    // Read at download time, after the constructor has stored the deps.
-    fetch: (input, init): Promise<Response> =>
-      (this.deps.fetch ?? fetch)(input, init),
-  });
-  private readonly turnController: ChatTurnController;
-  private readonly gatewayLoop: DiscordGatewayLoop;
-  private readonly slackSocketLoop: SlackSocketLoop;
-  private readonly chatApp: ChatSdkAppHost;
-  private discordSubscriptions: ChatThreadSubscriptionStore | undefined;
-  private slackSubscriptions: ChatThreadSubscriptionStore | undefined;
-  private chatAppRunning = false;
-
-  /**
-   * @param identityAccess Overridable so tests can supply a linked principal
-   * directly. Production leaves it alone and reads the auth service mounted at
-   * boot, resolved per call because mounting happens after construction.
-   */
-  constructor(
-    config: ChatConfigInput = {},
-    identityAccess: () => ChatIdentityAccess | undefined = getActiveAuthService,
-    deps: ChatInterfaceDeps = {},
-  ) {
-    super("chat", packageJson, config, chatConfigSchema);
-    this.deps = deps;
-    this.turnController = new ChatTurnController({
-      identityAccess,
-      config: this.config,
-      host: {
-        getContext: (): InterfacePluginContext | undefined => this.context,
-        startProcessingInput: (channelId): void =>
-          this.startProcessingInput(channelId),
-        endProcessingInput: (): void => this.endProcessingInput(),
-        extractCaptureableUrls: (content, blockedDomains): string[] =>
-          this.extractCaptureableUrls(content, blockedDomains),
-        captureUrlViaAgent: (
-          url,
-          channelId,
-          authorId,
-          interfaceType,
-          permissionContext,
-        ): Promise<void> =>
-          this.captureUrlViaAgent(
-            url,
-            channelId,
-            authorId,
-            interfaceType,
-            permissionContext,
-          ),
-      },
-      promptActions: this.promptActions,
-      threadRegistry: this.threadRegistry,
-      subscriptionRouter: this.subscriptionRouter,
-      chatInputBuilder: this.chatInputBuilder,
-      uploadCoordinator: this.uploadCoordinator,
-      responseCoordinator: this.responseCoordinator,
-      logger: {
-        debug: (message, context): void => this.logger.debug(message, context),
-        error: (message, context): void => this.logger.error(message, context),
-      },
-    });
-    this.gatewayLoop = new DiscordGatewayLoop({
-      getApp: (): ChatSdkApp | undefined => this.chatApp.instance,
-      gatewayRunMs: this.config.gatewayRunMs,
-      gatewayRestartDelayMs: this.config.gatewayRestartDelayMs,
-      logger: this.logger,
-    });
-    this.slackSocketLoop = new SlackSocketLoop({
-      listenerRunMs: this.config.gatewayRunMs,
-      restartDelayMs: this.config.gatewayRestartDelayMs,
-      logger: this.logger,
-    });
-    this.chatApp = new ChatSdkAppHost({
-      discord: this.config.adapters.discord,
-      slack: this.config.adapters.slack,
-      getUploadStore: (platform): ScopedRuntimeUploadStore | undefined =>
-        this.uploadCoordinator.getPlatformStore(platform),
-      buildApp: (runtimeState): ChatSdkApp =>
-        createChatSdkApp({
-          userName: this.config.userName,
-          discord: this.config.adapters.discord,
-          slack: this.config.adapters.slack,
-          gatewayLoop: this.gatewayLoop,
-          slackSocketLoop: this.slackSocketLoop,
-          runtimeState,
-        }),
-    });
-  }
-
-  /** One channel per configured platform, in the worker too. */
-  protected override registerChannels(
-    context: MessageInterfacePluginContext,
-  ): void {
-    if (this.config.adapters.discord)
-      context.channels.registerDescriptor({
-        type: "discord",
-        displayName: "Discord",
-        subjectLabel: "Discord user ID",
-        subjectPattern: { source: "^[0-9]{17,20}$" },
-        manualDelivery: true,
+      const matrixCredentials: MatrixCredentials = { password: undefined };
+      const listenerLogger = {
+        debug: (message: string): void => logger.debug(message),
+        error: (message: string): void => logger.error(message),
+      };
+      const expectsTurn: ChatTurnController["expectsTurn"] = (
+        thread,
+        message,
+      ) => turnController.expectsTurn(thread, message);
+      // Delegated connections keep what their platform said out of the log.
+      const privateWaitingWarning = (message: string): void =>
+        logger.warn(message);
+      const identityAccess =
+        deps.identityAccess ??
+        ((): ChatIdentityAccess | undefined => runtime.auth());
+      const forgottenMessages = openForgottenMessages(
+        runtime.classRuntimeState,
+      );
+      const tellDoor = tellDoorOf(runtime, "discord");
+      const tellSlack = tellDoorOf(runtime, "slack");
+      const tellSlackDoor: TellSlackDoor = (channelId, changed, threadId) => {
+        if (threadId) slackDoor.heardIn(channelId, threadId);
+        return tellSlack(channelId, changed);
+      };
+      const discord = new DiscordConnection({
+        runtime,
+        config,
+        fetch: deps.fetch,
+        clearThreads: (id): void => threadRegistry.clearOwner(id),
+        operatorListening: (): boolean => state.gatewayLoop.isRunning(),
+        build: (adapter): DiscordSession => {
+          const listener = new DiscordGatewayLoop({
+            getApp: (): ChatSdkApp | undefined =>
+              discord.app(adapter.applicationId),
+            gatewayRunMs: config.gatewayRunMs,
+            gatewayRestartDelayMs: config.gatewayRestartDelayMs,
+            logger: listenerLogger,
+          });
+          const { app, waiting } = createChatSdkApp({
+            userName: config.userName,
+            discord: adapter,
+            ownerDiscordWarning: (message): void => logger.warn(message),
+            tellDoor,
+            slack: undefined,
+            matrix: undefined,
+            gatewayLoop: listener,
+            slackSocketLoop: state.slackSocketLoop,
+            runtimeState: runtime.classRuntimeState,
+            expectsTurn: (thread, message) =>
+              controller.expectsTurn(thread, message),
+            waitingWarning: privateWaitingWarning,
+            fetch: deps.fetch,
+          });
+          const owner = adapter.applicationId;
+          const controller = new ChatTurnController({
+            ...turnDeps,
+            owner,
+            config: {
+              ...config,
+              adapters: {
+                get discord(): ChatConfig["adapters"]["discord"] {
+                  return discord.app(owner) === app ? adapter : undefined;
+                },
+              },
+            },
+          });
+          controller.registerHandlers(app);
+          return { app, waiting, listener };
+        },
       });
-    if (this.config.adapters.slack)
-      context.channels.registerDescriptor({
-        type: "slack",
-        displayName: "Slack",
-        subjectLabel: "Slack member ID",
-        subjectPattern: { source: "^[UW][A-Z0-9]+$" },
-        manualDelivery: true,
-      });
-  }
-
-  protected override async onRegister(
-    context: MessageInterfacePluginContext,
-  ): Promise<void> {
-    await super.onRegister(context);
-    if (this.config.adapters.discord)
-      this.discordSubscriptions = createDiscordThreadSubscriptionStore(
-        context.runtimeState,
+      const slack = new ChatSlot<OwnerSlack>(
+        (value): ChatSession => {
+          const listener = new SlackSocketLoop({
+            listenerRunMs: config.gatewayRunMs,
+            restartDelayMs: config.gatewayRestartDelayMs,
+            logger: listenerLogger,
+          });
+          const { app, waiting } = createChatSdkApp({
+            userName: config.userName,
+            discord: undefined,
+            slack: value.adapter,
+            tellSlackDoor,
+            ownerSlack: value,
+            matrix: undefined,
+            privateWarning: (message) => logger.warn(message),
+            gatewayLoop: state.gatewayLoop,
+            slackSocketLoop: listener,
+            runtimeState: runtime.classRuntimeState,
+            expectsTurn,
+            waitingWarning: privateWaitingWarning,
+          });
+          turnController.registerHandlers(app);
+          return { app, waiting, listener };
+        },
+        () => threadRegistry.clearPlatform("slack"),
       );
-    if (this.config.adapters.slack)
-      this.slackSubscriptions = createSlackThreadSubscriptionStore(
-        context.runtimeState,
+      const matrixSlot = new ChatSlot<MatrixChatAdapterConfig>(
+        (matrix): ChatSession => {
+          const { app, waiting } = createChatSdkApp({
+            userName: config.userName,
+            discord: undefined,
+            slack: undefined,
+            matrix,
+            privateWarning: (message) => logger.warn(message),
+            gatewayLoop: state.gatewayLoop,
+            slackSocketLoop: state.slackSocketLoop,
+            runtimeState: runtime.classRuntimeState,
+            // Delegated bots must already belong to the approved rooms.
+            acceptMatrixInvite: async (invite) =>
+              Boolean(invite.inviter && invite.isDirect && matrix.allowDMs),
+            expectsTurn,
+            waitingWarning: privateWaitingWarning,
+          });
+          turnController.registerHandlers(app);
+          return { app, waiting };
+        },
+        () => threadRegistry.clearPlatform("matrix"),
       );
-    this.turnController.registerHandlers(
-      this.chatApp.build(context.runtimeState),
-    );
-  }
-
-  override getWebRoutes(): WebRouteDefinition[] {
-    return this.chatApp.getWebRoutes();
-  }
-
-  protected override createDaemon(): Daemon | undefined {
-    const discordEnabled = Boolean(this.config.adapters.discord);
-    const slackSocketEnabled = this.config.adapters.slack?.mode === "socket";
-    if (!discordEnabled && !this.config.adapters.slack) return undefined;
-
-    return {
-      start: async (): Promise<void> => {
-        await this.chatApp.initialize();
-        this.chatAppRunning = true;
-        if (discordEnabled) this.gatewayLoop.start();
-        if (slackSocketEnabled) this.slackSocketLoop.start();
-      },
-      stop: async (): Promise<void> => {
-        await this.gatewayLoop.stop();
-        await this.slackSocketLoop.stop();
-        this.threadRegistry.clear();
-        this.uploadCoordinator.clear();
-        this.responseCoordinator.clear();
-        this.toolStatusMessenger.clear();
-        await this.chatApp.shutdown();
-        this.chatAppRunning = false;
-      },
-      healthCheck: async (): Promise<DaemonHealth> => {
-        const healthy =
-          this.chatAppRunning &&
-          (!discordEnabled || this.gatewayLoop.isRunning()) &&
-          (!slackSocketEnabled || this.slackSocketLoop.isRunning());
-        return {
-          status: healthy ? "healthy" : "error",
-          message: healthy ? "Chat SDK app running" : "Chat SDK app stopped",
-          lastCheck: new Date(),
-        };
-      },
-    };
-  }
-
-  override sendMessageToChannel({
-    channelId,
-    message,
-  }: {
-    channelId: string | null;
-    message: MessageInterfaceOutput;
-  }): void {
-    const thread = this.threadRegistry.get(channelId);
-    if (!thread) return;
-    const postOutput = this.toPlatformPostOutput(channelId, message);
-    if (postOutput !== undefined) {
-      thread.post(postOutput).catch((error: unknown) =>
-        this.logger.error("Failed to send chat message", {
-          error,
-          channelId,
-        }),
+      const connections = chatConnections(
+        runtime,
+        config,
+        deps.fetch ?? fetch,
+        slack,
+        matrixSlot,
+        deps.scheduleRetry,
       );
-      return;
-    }
-    if (typeof message !== "string") return;
-    for (const chunk of chunkForChannel(channelId, message)) {
-      thread.post(toPlatformText(channelId, chunk)).catch((error: unknown) =>
-        this.logger.error("Failed to send chat message", {
-          error,
-          channelId,
-        }),
-      );
-    }
-  }
-
-  protected override async sendMessageWithId({
-    channelId,
-    message,
-  }: {
-    channelId: string | null;
-    message: MessageInterfaceOutput;
-  }): Promise<string | undefined> {
-    const thread = this.threadRegistry.get(channelId);
-    if (!thread) return undefined;
-    const postOutput = this.toPlatformPostOutput(channelId, message);
-    if (postOutput !== undefined) {
-      const sent = await thread.post(postOutput);
-      this.threadRegistry.trackMessage(thread.id, sent);
-      return sent.id;
-    }
-    if (typeof message !== "string") return undefined;
-    let lastSent: SentMessage | undefined;
-    for (const chunk of chunkForChannel(channelId, message)) {
-      lastSent = await thread.post(toPlatformText(channelId, chunk));
-      this.threadRegistry.trackMessage(thread.id, lastSent);
-    }
-    return lastSent?.id;
-  }
-
-  protected override async editMessage({
-    channelId,
-    messageId,
-    newMessage,
-  }: {
-    channelId: string | null;
-    messageId: string;
-    newMessage: MessageInterfaceOutput;
-  }): Promise<boolean> {
-    const sent = this.threadRegistry.getMessage(channelId, messageId);
-    if (!sent) return false;
-    try {
-      const edited = await sent.edit(
-        this.toPlatformPostOutput(channelId, newMessage) ??
-          toPlatformText(
-            channelId,
-            typeof newMessage === "string" ? newMessage : "",
-          ),
-      );
-      if (channelId) this.threadRegistry.trackMessage(channelId, edited);
-      return true;
-    } catch {
-      // The platform rejected the edit. The boolean is the contract here;
-      // callers retry or fall back rather than inspect a reason.
-      return false;
-    }
-  }
-
-  protected override supportsMessageEditing(): boolean {
-    return true;
-  }
-
-  private toPlatformPostOutput(
-    channelId: string | null,
-    output: MessageInterfaceOutput,
-  ): ChatCardOutput | string | undefined {
-    return toPlatformPostOutput(channelId, output);
-  }
-
-  protected override formatProgressOutput(
-    event: JobProgressEvent,
-  ): MessageInterfaceOutput {
-    return buildProgressCard(event);
-  }
-
-  protected override formatCompletionOutput(
-    event: JobProgressEvent,
-  ): MessageInterfaceOutput {
-    return buildProgressCard(event);
-  }
-
-  protected override async handleProgressEvent(
-    event: JobProgressEvent,
-    context: JobContext,
-  ): Promise<void> {
-    const interfaceType = event.metadata.interfaceType;
-    let routedEvent = event;
-    let routedContext = context;
-    if (interfaceType && interfaceType !== this.id) {
-      if (!isEnabledChatPlatform(this.config, interfaceType)) return;
-      routedEvent = {
-        ...event,
-        metadata: {
-          ...event.metadata,
-          interfaceType: this.id,
+      const effective: ChatConfig = {
+        ...config,
+        adapters: {
+          ...config.adapters,
+          get slack() {
+            return config.adapters.slack ?? slack.value?.adapter;
+          },
+          get matrix() {
+            return config.adapters.matrix ?? matrixSlot.value;
+          },
+          get discord() {
+            return config.adapters.discord ?? discord.active;
+          },
         },
       };
-      routedContext = routedEvent.metadata;
-    }
+      const isMatrixTeammate = (userId: string): Promise<boolean> =>
+        places.isTeammate(userId, effective.adapters.matrix?.userId ?? "");
+      const { places, placeOf, progressPlaces } = chatPlaces({
+        runtime,
+        config,
+        effective,
+        discord,
+        threadRegistry,
+        identityAccess,
+      });
+      const { discordDoor, slackDoor } = chatDoors({
+        runtime,
+        config,
+        fetchFn: deps.fetch,
+        discord,
+        slack,
+        placeOf,
+      });
+      const { botFor, findThread } = chatBots({
+        config,
+        effective,
+        chatApp: () => state.chatApp.instance,
+        chatAppRunning: () => state.chatAppRunning,
+        discord,
+        slack,
+        matrixSlot,
+        threadRegistry,
+        logger,
+      });
+      /** The rooms the bot was in before this start, and before it did this. */
+      const limitMatrixHistory = async (): Promise<void> => {
+        const rooms = matrixCredentials.rooms?.();
+        const bot = config.adapters.matrix?.userId;
+        if (!rooms || !bot) return;
+        const failed = (error: unknown, roomId?: string): void =>
+          logger.debug("Could not limit a Matrix room's history", {
+            error,
+            roomId,
+          });
+        await limitEveryRoomHistory(rooms, bot, failed).catch(failed);
+      };
+      const state: ChatState = {
+        discord,
+        connections,
+        effective,
+        threadRegistry,
+        findThread,
+        toolStatusMessenger,
+        compactingSlackApprovalToolStatuses: new Set<string>(),
+        uploadCoordinator,
+        responseCoordinator: new ChatResponseCoordinator({
+          host: runtime,
+          request: (contract, input) => runtime.request(contract, input),
+          getDisplayBaseUrl: (): string | undefined => displayBaseUrl(runtime),
+          registerPromptAction: (threadId, action): string =>
+            promptActions.register(threadId, action),
+          clearMessageComponents: async (
+            threadId,
+            messageId,
+          ): Promise<void> => {
+            const owner = threadRegistry.ownerOf(threadId);
+            const botToken =
+              config.adapters.discord?.botToken ??
+              (owner ? discord.adapter(owner) : discord.forChannel(threadId))
+                ?.botToken;
+            if (!botToken) return;
+            await clearDiscordMessageComponents({
+              threadId,
+              messageId,
+              botToken,
+              logger,
+              ...(deps.fetch ? { fetchFn: deps.fetch } : {}),
+            });
+          },
+          sendMessageWithId: (input): Promise<string | undefined> =>
+            sendWithId(state, input),
+          handleAgentResponseToolStatuses: (
+            response,
+            conversationId,
+          ): Promise<void> =>
+            messages.handleAgentResponseToolStatuses(response, conversationId),
+          trackAgentResponseForJob: (jobId, messageId, channelId): void => {
+            messages.trackAgentResponseForJob(jobId, messageId, channelId);
+          },
+          threadRegistry,
+          findThread,
+          placeOf,
+          jobStartedIn: (jobId, place): void => {
+            progressPlaces.startedIn(jobId, place);
+          },
+          logger,
+        }),
+        gatewayLoop: new DiscordGatewayLoop({
+          getApp: (): ChatSdkApp | undefined => state.chatApp.instance,
+          gatewayRunMs: config.gatewayRunMs,
+          gatewayRestartDelayMs: config.gatewayRestartDelayMs,
+          logger,
+        }),
+        slackSocketLoop: new SlackSocketLoop({
+          listenerRunMs: config.gatewayRunMs,
+          restartDelayMs: config.gatewayRestartDelayMs,
+          logger,
+        }),
+        chatApp: new ChatSdkAppHost({
+          slack: config.adapters.slack,
+          buildApp: (runtimeState): BuiltChatApp =>
+            createChatSdkApp({
+              userName: config.userName,
+              discord: config.adapters.discord,
+              tellDoor,
+              tellSlackDoor,
+              slack: config.adapters.slack,
+              matrix: config.adapters.matrix,
+              matrixCredentials,
+              ...(config.adapters.matrix
+                ? {
+                    acceptMatrixInvite: matrixInviteDecision({
+                      allowDMs: config.adapters.matrix.allowDMs,
+                      peerTrust: () => runtime.auth(),
+                      isTeammate: isMatrixTeammate,
+                    }),
+                  }
+                : {}),
+              gatewayLoop: state.gatewayLoop,
+              slackSocketLoop: state.slackSocketLoop,
+              runtimeState,
+              expectsTurn,
+              waitingWarning: (message, details): void =>
+                logger.warn(message, details),
+              fetch: deps.fetch,
+            }),
+        }),
+        progressPlaces,
+        matrixCredentials,
+        prepareMatrix: (): Promise<void> =>
+          prepareMatrixBot(runtime, config, matrixCredentials, deps.fetch),
+        appStart: new RetryingStart({
+          attempt: async (signal): Promise<void> => {
+            // Read through a function: the interface may stop during any
+            // of the waits below.
+            const stopped = (): boolean => signal.aborted;
+            await state.prepareMatrix();
+            if (stopped()) return;
+            try {
+              await state.chatApp.initialize();
+            } catch (error) {
+              // The Chat SDK keeps a failed initialization, and an adapter
+              // that got halfway is not one to start again: the next try
+              // gets a new app.
+              await state.chatApp.shutdown().catch((): undefined => undefined);
+              if (!stopped()) {
+                turnController.registerHandlers(
+                  state.chatApp.build(runtime.classRuntimeState),
+                );
+              }
+              throw error;
+            }
+            if (stopped()) return;
+            state.chatAppRunning = true;
+            void limitMatrixHistory();
+            if (config.adapters.discord) state.gatewayLoop.start();
+            if (config.adapters.slack?.mode === "socket")
+              state.slackSocketLoop.start();
+            void state.chatApp.answerLeftWaiting();
+          },
+          baseDelayMs: Math.max(1, config.gatewayRestartDelayMs),
+          maxDelayMs: CHAT_START_RETRY_MAX_MS,
+          isPermanent: isChatConfigurationError,
+          onFailure: (error, retryInMs): void => {
+            if (retryInMs === undefined) return;
+            // The app's own settings: its cause is safe to log and says
+            // what to fix. Delegated connections keep theirs out.
+            logger.warn("Chat could not start yet; trying again", {
+              error,
+              retryInMs,
+            });
+          },
+          schedule: deps.scheduleRetry,
+        }),
+        chatAppRunning: false,
+      };
 
-    await super.handleProgressEvent(routedEvent, routedContext);
-    await this.responseCoordinator.deliverCompletedJobArtifacts(routedEvent);
-  }
-
-  protected override async handleToolActivityEvent(
-    event: ToolActivityEvent,
-  ): Promise<void> {
-    if (event.interfaceType === this.id) {
-      await super.handleToolActivityEvent(event);
-      return;
-    }
-    if (!isEnabledChatPlatform(this.config, event.interfaceType)) return;
-
-    await super.handleToolActivityEvent({
-      ...event,
-      interfaceType: this.id,
-    });
-  }
-
-  protected override async handleToolStatusUpdate(
-    update: ToolStatusUpdate,
-  ): Promise<void> {
-    if (update.interfaceType !== this.id || !update.channelId) return;
-    const isSlack = parseChatPlatform(update.channelId) === "slack";
-    const isActiveSlackConfirmation =
-      isSlack &&
-      this.responseCoordinator.isActiveSlackConfirmation(update.conversationId);
-    const isCompactedApprovalStatus =
-      isSlack &&
-      this.compactingSlackApprovalToolStatuses.has(getToolStatusKey(update));
-    if (
-      isCompactedApprovalStatus ||
-      isActiveSlackConfirmation ||
-      (isSlack && update.state === "completed")
-    ) {
-      await this.toolStatusMessenger.dismiss(update);
-      return;
-    }
-    await this.toolStatusMessenger.handle(update);
-  }
-
-  protected override async handleAgentResponseToolStatuses(
-    response: Pick<AgentResponse, "cards" | "pendingConfirmations">,
-    conversationId: string,
-  ): Promise<void> {
-    const toolNames = new Set([
-      ...(response.pendingConfirmations ?? []).map(
-        (confirmation) => confirmation.toolName,
-      ),
-      ...(response.cards ?? [])
-        .filter((card) => card.kind === "tool-approval")
-        .map((card) => card.toolName),
-    ]);
-    const compactedKeys = conversationId.startsWith("slack-")
-      ? [...toolNames].map((toolName) => `${conversationId}:${toolName}`)
-      : [];
-    for (const key of compactedKeys) {
-      this.compactingSlackApprovalToolStatuses.add(key);
-    }
-    try {
-      await super.handleAgentResponseToolStatuses(response, conversationId);
-    } finally {
-      for (const key of compactedKeys) {
-        this.compactingSlackApprovalToolStatuses.delete(key);
+      const turnDeps = chatTurnDeps({
+        runtime,
+        config,
+        effective,
+        identityAccess,
+        isMatrixTeammate,
+        placeOf,
+        promptActions,
+        threadRegistry,
+        uploadCoordinator,
+        responseCoordinator: state.responseCoordinator,
+        forgottenMessages,
+        fetchFn: deps.fetch,
+        resolveHostname: deps.resolveHostname,
+      });
+      const turnController = new ChatTurnController(turnDeps);
+      if (
+        config.adapters.discord ||
+        config.adapters.slack ||
+        config.adapters.matrix
+      ) {
+        turnController.registerHandlers(
+          state.chatApp.build(runtime.classRuntimeState),
+        );
       }
-    }
-  }
 
-  private getPreferredDisplayBaseUrl(): string | undefined {
-    if (this.context?.preferLocalUrls && this.context.localSiteUrl) {
-      return this.context.localSiteUrl;
-    }
-    return this.context?.siteUrl ?? this.context?.localSiteUrl;
-  }
+      // Heard before the brain interrupts its running turns: the messages
+      // waiting behind them are answered while the platforms can be reached.
+      runtime.listen(shuttingDownChannel, async () => {
+        await Promise.all([
+          state.chatApp.leave(),
+          discord.leave(),
+          slack.leave(),
+          matrixSlot.leave(),
+        ]);
+      });
+
+      answerSpaceNotices(runtime, {
+        config,
+        chatApp: () => state.chatApp.instance,
+        discord,
+        botFor,
+        placeOf,
+        fetchFn: deps.fetch,
+      });
+      const hasDiscord = config.adapters.discord ?? config.ownerDiscord;
+      const hasSlack = config.adapters.slack ?? config.ownerSlack;
+      if (hasDiscord || hasSlack)
+        answerDoors(runtime, {
+          ...(hasDiscord && { discord: discordDoor }),
+          ...(hasSlack && { slack: slackDoor }),
+        });
+      answerMatrixRequests(runtime, {
+        config,
+        forgottenMessages,
+        matrixCredentials,
+      });
+      return state;
+    },
+  });
+
+  /** The Discord and Slack webhooks, delegated to the Chat SDK app. */
+  const withWebhooks = withWebRoutes(
+    withPlatformChannels(chat, deps.fetch),
+    ({ state }: ChatSlotContext) => [
+      ...state.chatApp.getWebRoutes((request) =>
+        state.discord.webhook(request),
+      ),
+      ...state.discord.routes(),
+      ...state.connections.routes(),
+    ],
+  );
+
+  return withChatTransport(withChatApp(withWebhooks));
 }

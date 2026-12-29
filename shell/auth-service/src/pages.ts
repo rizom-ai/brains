@@ -1,17 +1,33 @@
 import { escapeHtml } from "@brains/utils/string-utils";
+import { htmlResponse, safeRelativeReturnTo } from "./http-responses";
 import type { ValidAuthorizationRequest } from "./types";
+
+const INLINE_SCRIPT_UNSAFE = /[<>&\u2028\u2029]/g;
+
+/**
+ * Serialize a value as a JavaScript literal for an inline `<script>`.
+ * JSON.stringify alone leaves `<`, `>`, `&` and the line separators as-is,
+ * which lets a value end the script element or the statement it sits in.
+ */
+export function inlineScriptValue(value: string): string {
+  return JSON.stringify(value).replace(
+    INLINE_SCRIPT_UNSAFE,
+    (character) =>
+      `\\u${character.charCodeAt(0).toString(16).padStart(4, "0")}`,
+  );
+}
 
 const AUTH_FONTS_URL =
   "https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT@0,9..144,300..900,30..100;1,9..144,300..900,30..100&family=IBM+Plex+Sans:ital,wght@0,300;0,400;0,500;0,600;1,400&family=JetBrains+Mono:wght@400;500;600&display=swap";
 
-export function renderInactiveSetupPage(): string {
+export function renderInactiveSetupPage(nonce: string): string {
   return `<!doctype html>
 <html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Setup link inactive</title>
-    ${authPageHeadAssets()}
+    ${authPageHeadAssets(nonce)}
   </head>
   <body>
     <main class="card">
@@ -24,7 +40,10 @@ export function renderInactiveSetupPage(): string {
 </html>`;
 }
 
-export function renderSetupSessionConflictPage(returnTo: string): string {
+export function renderSetupSessionConflictPage(
+  returnTo: string,
+  nonce: string,
+): string {
   const continueHref = `/logout?return_to=${encodeURIComponent(returnTo)}`;
   return `<!doctype html>
 <html lang="en">
@@ -32,27 +51,61 @@ export function renderSetupSessionConflictPage(returnTo: string): string {
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Different account signed in</title>
-    ${authPageHeadAssets()}
+    ${authPageHeadAssets(nonce)}
   </head>
   <body>
     <main class="card">
       <h1>Another account is already signed in</h1>
       <p>This setup link belongs to a different account. Registration has not started, so your current session is still protected.</p>
       <p>Open the setup link in a private window on the intended person’s device. If this is their device, sign out the current account first.</p>
-      <a class="button-link" href="${escapeHtml(continueHref)}">Sign out and continue</a>
+      <form method="post" action="${escapeHtml(continueHref)}"><button type="submit">Sign out and continue</button></form>
     </main>
   </body>
 </html>`;
 }
 
-export function renderSetupPage(setupToken: string): string {
+/** The sign-out choice exists only on the main site, where `/logout` lives. */
+export function renderPreviewAdminsOnlyPage(
+  nonce: string,
+  siteHref: string,
+  signInAgainPath?: string,
+): string {
+  const switchAccount = signInAgainPath
+    ? `<form method="post" action="${escapeHtml(`/logout?return_to=${encodeURIComponent(signInAgainPath)}`)}"><button type="submit">Sign out and sign in as an admin</button></form>`
+    : "";
+  return `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Preview for admins</title>
+    ${authPageHeadAssets(nonce)}
+  </head>
+  <body>
+    <main class="card">
+      <h1>The preview is for admins</h1>
+      <p>The preview includes drafts, so only this brain’s admins can open it. The account you’re signed in with isn’t an admin.</p>
+      <p>The published site is open to everyone.</p>
+      <a class="button-link" href="${escapeHtml(siteHref)}">Go to the site</a>
+      ${switchAccount}
+    </main>
+  </body>
+</html>`;
+}
+
+export function renderSetupPage(
+  setupToken: string,
+  nonce: string,
+  homePath = "/",
+  { throughBrain = false }: { throughBrain?: boolean } = {},
+): string {
   return `<!doctype html>
 <html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Set up passkey</title>
-    ${authPageHeadAssets()}
+    ${authPageHeadAssets(nonce)}
   </head>
   <body>
     <main class="card">
@@ -60,13 +113,14 @@ export function renderSetupPage(setupToken: string): string {
       <p>Register your passkey for this brain.</p>
       <button type="button" id="register">Register passkey</button>
       <p id="status" role="status"></p>
+      ${throughBrain ? brainForm("Or use a brain you already have. You then sign in here through it, without a passkey for this brain.", "Use your brain") : ""}
     </main>
-    <script>${webauthnBrowserHelpers()}
+    <script nonce="${nonce}">${webauthnBrowserHelpers()}
     document.getElementById('register').addEventListener('click', async () => {
       const status = document.getElementById('status');
       try {
         status.textContent = 'Waiting for passkey...';
-        const setupToken = ${JSON.stringify(setupToken)};
+        const setupToken = ${inlineScriptValue(setupToken)};
         const options = await fetchJSON('/webauthn/register/options?setup_token=' + encodeURIComponent(setupToken), { method: 'POST' });
         const credential = await navigator.credentials.create({ publicKey: prepareCreationOptions(options) });
         await fetchJSON('/webauthn/register/verify?setup_token=' + encodeURIComponent(setupToken), {
@@ -75,17 +129,52 @@ export function renderSetupPage(setupToken: string): string {
           body: JSON.stringify(credentialToJSON(credential)),
         });
         status.textContent = 'Passkey registered. You are logged in.';
-        location.href = '/';
+        location.href = ${inlineScriptValue(homePath)};
       } catch (error) {
         status.textContent = error instanceof Error ? error.message : String(error);
       }
-    });</script>
+    });
+    ${throughBrain ? brainFormScript(`mode: 'join', setupToken: ${inlineScriptValue(setupToken)}`) : ""}</script>
   </body>
 </html>`;
 }
 
+/** Where someone says which brain is theirs. */
+function brainForm(text: string, button: string): string {
+  return `<form id="brain-sign-in" class="brain-sign-in">
+        <p>${text}</p>
+        <label for="brain-domain">Your brain's domain</label>
+        <input id="brain-domain" name="domain" type="text" inputmode="url" autocomplete="url" placeholder="yourbrain.example" required />
+        <button type="submit">${button}</button>
+      </form>
+      <p id="brain-status" role="status"></p>`;
+}
+
+/** Sends them to that brain; `fields` are script, not text. */
+function brainFormScript(fields: string): string {
+  return `document.getElementById('brain-sign-in').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const status = document.getElementById('brain-status');
+      try {
+        status.textContent = 'Finding your brain...';
+        const answer = await fetchJSON('/auth/brain-sign-in/start', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            domain: document.getElementById('brain-domain').value,
+            ${fields},
+          }),
+        });
+        location.href = answer.location;
+      } catch (error) {
+        status.textContent = error instanceof Error ? error.message : String(error);
+      }
+    });`;
+}
+
 export function renderLoginPage(
   returnTo: string,
+  nonce: string,
   title = "Passkey login",
 ): string {
   return `<!doctype html>
@@ -94,7 +183,7 @@ export function renderLoginPage(
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>${escapeHtml(title)}</title>
-    ${authPageHeadAssets()}
+    ${authPageHeadAssets(nonce)}
   </head>
   <body>
     <main class="card">
@@ -102,9 +191,10 @@ export function renderLoginPage(
       <p>This brain uses passkeys, not passwords. Choose the passkey saved for this brain on your device or in your password manager.</p>
       <button type="button" id="login">Choose passkey</button>
       <p id="status" role="status"></p>
+      ${brainForm("Or sign in with your brain, if you linked it to your account here.", "Sign in with your brain")}
       <p>Can’t access your passkey? Ask your brain administrator for a replacement setup link.</p>
     </main>
-    <script>${webauthnBrowserHelpers()}
+    <script nonce="${nonce}">${webauthnBrowserHelpers()}
     document.getElementById('login').addEventListener('click', async () => {
       const status = document.getElementById('status');
       try {
@@ -116,20 +206,21 @@ export function renderLoginPage(
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify(credentialToJSON(credential)),
         });
-        location.href = ${JSON.stringify(returnTo)};
+        location.href = ${inlineScriptValue(returnTo)};
       } catch (error) {
         status.textContent = error instanceof Error ? error.message : String(error);
       }
-    });</script>
+    });
+    ${brainFormScript(`mode: 'sign-in', returnTo: ${inlineScriptValue(returnTo)}`)}</script>
   </body>
 </html>`;
 }
 
-function authPageHeadAssets(): string {
+function authPageHeadAssets(nonce: string): string {
   return `<link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="${AUTH_FONTS_URL}" rel="stylesheet" />
-    <style>
+    <style nonce="${nonce}">
       :root {
         --ink: #0a0819;
         --ink-raised: #14112b;
@@ -235,6 +326,16 @@ function authPageHeadAssets(): string {
         background: var(--accent-soft);
         border: 1px solid var(--rule-strong);
         padding: 0.08rem 0.3rem;
+      }
+      .brain-sign-in { margin-top: 28px; display: grid; gap: 8px; }
+      .brain-sign-in label { color: var(--paper-mute); font-size: 0.85rem; }
+      .brain-sign-in input {
+        font: inherit;
+        color: var(--paper);
+        background: var(--ink-deep);
+        border: 1px solid var(--rule-strong);
+        border-radius: 8px;
+        padding: 10px 12px;
       }
       .scope-list { margin: 18px 0 0; padding: 0; list-style: none; display: grid; gap: 10px; }
       .scope-list li { border: 1px solid var(--rule-strong); border-radius: 3px; padding: 10px 12px; background: rgba(255, 255, 255, 0.025); }
@@ -390,9 +491,17 @@ function getScopeCopy(scope: string): { title: string; description: string } {
   }
 }
 
+/** How a sign-in for another brain is put: its host and the person. */
+export interface SignInPrompt {
+  host: string;
+  name: string;
+}
+
 export function renderAuthorizePage(
   params: ValidAuthorizationRequest,
   approvalToken: string,
+  nonce: string,
+  signIn?: SignInPrompt,
 ): string {
   const scopeItems = renderScopeItems(params.scope);
   const hidden = {
@@ -404,6 +513,7 @@ export function renderAuthorizePage(
     approval_token: approvalToken,
     ...(params.scope ? { scope: params.scope } : {}),
     ...(params.state ? { state: params.state } : {}),
+    ...(params.nonce ? { nonce: params.nonce } : {}),
   };
 
   return `<!doctype html>
@@ -411,19 +521,24 @@ export function renderAuthorizePage(
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Authorize ${escapeHtml(params.clientName)}</title>
-    ${authPageHeadAssets()}
+    <title>${signIn ? `Sign in to ${escapeHtml(signIn.host)}` : `Authorize ${escapeHtml(params.clientName)}`}</title>
+    ${authPageHeadAssets(nonce)}
   </head>
   <body>
     <main class="card">
-      <h1>Authorize ${escapeHtml(params.clientName)}?</h1>
+      ${
+        signIn
+          ? `<h1>Sign in to ${escapeHtml(signIn.host)} as ${escapeHtml(signIn.name)}?</h1>
+      <p><b>${escapeHtml(signIn.host)}</b> will know you as your account on this brain, and nothing else. This brain remembers your answer; you can remove it on your Account page.</p>`
+          : `<h1>Authorize ${escapeHtml(params.clientName)}?</h1>
       <p><b>${escapeHtml(params.clientName)}</b> is requesting access to this brain.</p>
       <p>After approval, the client will return to:</p>
       <p><code>${escapeHtml(params.redirectUri)}</code></p>
       <p>Requested permissions:</p>
       <ul class="scope-list">
         ${scopeItems}
-      </ul>
+      </ul>`
+      }
       <form method="post" action="/authorize">
         ${Object.entries(hidden)
           .map(
@@ -438,13 +553,48 @@ export function renderAuthorizePage(
 </html>`;
 }
 
+/**
+ * A round trip through another brain that did not end in a link or a
+ * sign-in: what went wrong, and the passkey as the way in.
+ */
+export function renderBrainSignInFailurePage(
+  input: {
+    message: string;
+    mode: "link" | "sign-in" | "join" | undefined;
+    returnTo: string;
+  },
+  nonce: string,
+): string {
+  const next =
+    input.mode === "link"
+      ? `<a class="button-link" href="${escapeHtml(input.returnTo)}">Back to your account</a>`
+      : input.mode === "join"
+        ? `<a class="button-link" href="${escapeHtml(input.returnTo)}">Back to the invitation</a>`
+        : `<a class="button-link" href="/login?return_to=${encodeURIComponent(input.returnTo)}">Sign in with your passkey</a>`;
+  const title = input.mode === "link" ? "Linking failed" : "Sign-in failed";
+  return `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>${title}</title>
+    ${authPageHeadAssets(nonce)}
+  </head>
+  <body>
+    <main class="card">
+      <h1>${title}</h1>
+      <p>${escapeHtml(input.message)}</p>
+      ${next}
+    </main>
+  </body>
+</html>`;
+}
+
 export function unauthorizedHtmlResponse(request: Request): Response {
-  const returnTo = `${new URL(request.url).pathname}${new URL(request.url).search}`;
-  return new Response(renderLoginPage(returnTo, "Passkey login required"), {
-    status: 401,
-    headers: {
-      "Content-Type": "text/html; charset=utf-8",
-      "Cache-Control": "no-store",
-    },
-  });
+  const url = new URL(request.url);
+  const returnTo = safeRelativeReturnTo(`${url.pathname}${url.search}`);
+  return htmlResponse(
+    (nonce) => renderLoginPage(returnTo, nonce, "Passkey login required"),
+    401,
+  );
 }

@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 780">
+  <!-- Branches: the work it puts out where others reach it, lit sheets hanging from them. Same canvas as trunk.svg. -->
+  <defs><filter id="glow" x="-1" y="-1" width="3" height="3"><feGaussianBlur stdDeviation="9"/></filter><g id="b"><polygon points="100.9,247.7 38.6,149.7 37.4,150.3 93.1,252.3"/><polygon points="67.9,195.3 52.3,159.9 51.7,160.1 64.1,196.7"/><polygon points="106.2,207.3 166.5,118.4 165.5,117.6 99.8,202.7"/><polygon points="140.6,161.9 172.1,150.3 171.9,149.7 139.4,158.1"/><polygon points="100.5,148.3 54.4,83.8 53.6,84.2 95.5,151.7"/><polygon points="104.1,113.4 142.3,52.2 141.7,51.8 99.9,110.6"/><polygon points="102,72.1 102.3,30 101.7,30 98,71.9"/></g></defs>
+  <use href="#b" fill="#D4AF37" transform="translate(-1.6 -2)"/><use href="#b" fill="#4A2378"/>
+  <g transform="translate(38 150) rotate(6) scale(1)">
+    <rect x="-1" y="0" width="2" height="8" fill="#2E1757"/>
+    <rect x="-10" y="4" width="22" height="28" fill="#D4AF37" opacity=".3" filter="url(#glow)"/>
+    <rect x="-8" y="8" width="17" height="20" rx="1.5" fill="#14132B" stroke="#D4AF37" stroke-width="1"/>
+    <rect x="-5" y="14" width="10" height="1.6" fill="#D4AF37" opacity=".6"/>
+    <rect x="-5" y="18" width="12" height="1.6" fill="#D4AF37" opacity=".6"/>
+    <rect x="-5" y="22" width="8" height="1.6" fill="#D4AF37" opacity=".6"/>
+  </g>
+  <g transform="translate(172 150) rotate(-4) scale(0.9)">
+    <rect x="-1" y="0" width="2" height="8" fill="#2E1757"/>
+    <rect x="-10" y="4" width="22" height="28" fill="#D4AF37" opacity=".3" filter="url(#glow)"/>
+    <rect x="-8" y="8" width="17" height="20" rx="1.5" fill="#14132B" stroke="#D4AF37" stroke-width="1"/>
+    <rect x="-5" y="14" width="10" height="1.6" fill="#D4AF37" opacity=".6"/>
+    <rect x="-5" y="18" width="12" height="1.6" fill="#D4AF37" opacity=".6"/>
+    <rect x="-5" y="22" width="8" height="1.6" fill="#D4AF37" opacity=".6"/>
+  </g>
+  <g transform="translate(166 118) rotate(-8) scale(1)">
+    <rect x="-1" y="0" width="2" height="8" fill="#2E1757"/>
+    <rect x="-10" y="4" width="22" height="28" fill="#D4AF37" opacity=".3" filter="url(#glow)"/>
+    <rect x="-8" y="8" width="17" height="20" rx="1.5" fill="#14132B" stroke="#D4AF37" stroke-width="1"/>
+    <rect x="-5" y="14" width="10" height="1.6" fill="#D4AF37" opacity=".6"/>
+    <rect x="-5" y="18" width="12" height="1.6" fill="#D4AF37" opacity=".6"/>
+    <rect x="-5" y="22" width="8" height="1.6" fill="#D4AF37" opacity=".6"/>
+  </g>
+  <g transform="translate(54 84) rotate(10) scale(0.9)">
+    <rect x="-1" y="0" width="2" height="8" fill="#2E1757"/>
+    <rect x="-10" y="4" width="22" height="28" fill="#D4AF37" opacity=".3" filter="url(#glow)"/>
+    <rect x="-8" y="8" width="17" height="20" rx="1.5" fill="#14132B" stroke="#D4AF37" stroke-width="1"/>
+    <rect x="-5" y="14" width="10" height="1.6" fill="#D4AF37" opacity=".6"/>
+    <rect x="-5" y="18" width="12" height="1.6" fill="#D4AF37" opacity=".6"/>
+    <rect x="-5" y="22" width="8" height="1.6" fill="#D4AF37" opacity=".6"/>
+  </g>
+  <g transform="translate(142 52) rotate(-6) scale(0.85)">
+    <rect x="-1" y="0" width="2" height="8" fill="#2E1757"/>
+    <rect x="-10" y="4" width="22" height="28" fill="#D4AF37" opacity=".3" filter="url(#glow)"/>
+    <rect x="-8" y="8" width="17" height="20" rx="1.5" fill="#14132B" stroke="#D4AF37" stroke-width="1"/>
+    <rect x="-5" y="14" width="10" height="1.6" fill="#D4AF37" opacity=".6"/>
+    <rect x="-5" y="18" width="12" height="1.6" fill="#D4AF37" opacity=".6"/>
+    <rect x="-5" y="22" width="8" height="1.6" fill="#D4AF37" opacity=".6"/>
+  </g>
+</svg>

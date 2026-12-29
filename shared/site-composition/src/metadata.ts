@@ -1,30 +1,53 @@
+import {
+  defineBusContract,
+  defineChannel,
+  socialLinkSchema,
+  type BusContract,
+  type Channel,
+} from "@brains/contracts";
 import { z } from "@brains/utils/zod";
 import type {
   SiteLayoutInfo,
   SiteMetadata,
   SiteMetadataCTA,
   SiteMetadataSection,
+  SiteMetadataTranslation,
 } from "@rizom/site";
-import { NavigationItemSchema } from "./routes";
+import { languageTagSchema, NavigationItemSchema } from "./routes";
 
 export type {
   SiteLayoutInfo,
   SiteMetadata,
   SiteMetadataCTA,
   SiteMetadataSection,
+  SiteMetadataTranslation,
 } from "@rizom/site";
 
-export const SITE_METADATA_GET_CHANNEL = "site:metadata:get";
 export const SITE_METADATA_UPDATED_CHANNEL = "site:metadata:updated";
 
 export const siteMetadataCTASchema: z.ZodObject<{
   heading: z.ZodString;
+  subtitle: z.ZodOptional<z.ZodString>;
   buttonText: z.ZodString;
   buttonLink: z.ZodString;
 }> = z.object({
   heading: z.string().describe("Main CTA heading text"),
+  subtitle: z.string().optional().describe("A line under the CTA heading"),
   buttonText: z.string().describe("Call-to-action button text"),
   buttonLink: z.string().describe("URL or anchor for the CTA button"),
+});
+
+/** The site's title, description, copyright and call to action in another language. */
+export const siteMetadataTranslationSchema: z.ZodObject<{
+  title: z.ZodOptional<z.ZodString>;
+  description: z.ZodOptional<z.ZodString>;
+  copyright: z.ZodOptional<z.ZodString>;
+  cta: z.ZodOptional<typeof siteMetadataCTASchema>;
+}> = z.object({
+  title: z.string().optional(),
+  description: z.string().optional(),
+  copyright: z.string().optional(),
+  cta: siteMetadataCTASchema.optional(),
 });
 
 /** Per-section homepage descriptors — short editorial blurbs displayed
@@ -47,11 +70,17 @@ type SiteMetadataSchema = z.ZodObject<{
   url: z.ZodOptional<z.ZodString>;
   copyright: z.ZodOptional<z.ZodString>;
   logo: z.ZodOptional<z.ZodBoolean>;
-  themeMode: z.ZodOptional<z.ZodEnum<{ light: "light"; dark: "dark" }>>;
+  themeMode: z.ZodOptional<
+    z.ZodEnum<{ light: "light"; dark: "dark"; system: "system" }>
+  >;
   analyticsScript: z.ZodOptional<z.ZodString>;
+  ogImageId: z.ZodOptional<z.ZodString>;
   cta: z.ZodOptional<typeof siteMetadataCTASchema>;
   sections: z.ZodOptional<
     z.ZodRecord<z.ZodString, typeof siteMetadataSectionSchema>
+  >;
+  translations: z.ZodOptional<
+    z.ZodRecord<typeof languageTagSchema, typeof siteMetadataTranslationSchema>
   >;
 }>;
 
@@ -70,10 +99,18 @@ export const siteMetadataSchema: SiteMetadataSchema = z.object({
     .optional()
     .describe("Whether to display logo instead of title text in header"),
   themeMode: z
-    .enum(["light", "dark"])
+    .enum(["light", "dark", "system"])
     .optional()
-    .describe("Default theme mode"),
+    .describe(
+      "Default theme mode: light, dark, or system to follow each visitor's own preference",
+    ),
   analyticsScript: z.string().optional().describe("Analytics script HTML"),
+  ogImageId: z
+    .string()
+    .optional()
+    .describe(
+      "Image a shared link to the site previews with, for a page that has no image of its own",
+    ),
   cta: siteMetadataCTASchema
     .optional()
     .describe("Call-to-action configuration"),
@@ -83,7 +120,48 @@ export const siteMetadataSchema: SiteMetadataSchema = z.object({
     .describe(
       "Optional per-section blurbs, keyed by section id (e.g. 'essays', 'presentations', 'about'). Used by homepage templates that render editorial section headers.",
     ),
+  translations: z
+    .record(languageTagSchema, siteMetadataTranslationSchema)
+    .optional()
+    .describe(
+      "The site's title, description, copyright and call to action in its other languages, keyed by language tag. A site is built in a language only once it has one.",
+    ),
 });
+
+type SiteMetadataRequestSchema = z.ZodObject<
+  Record<string, never>,
+  z.core.$strict
+>;
+
+/** The question carries nothing; a brain has one site. */
+export const siteMetadataRequestSchema: SiteMetadataRequestSchema =
+  z.strictObject({});
+
+/**
+ * The site's metadata as its owner (site-info) keeps it. Declared here, beside
+ * its schema, because `@brains/contracts` sits below site composition.
+ * Answered in every process: the worker builds the site.
+ */
+export const siteMetadataContract: BusContract<
+  SiteMetadataRequestSchema,
+  SiteMetadataSchema,
+  "request"
+> = defineBusContract({
+  channel: "site:metadata:get",
+  request: siteMetadataRequestSchema,
+  response: siteMetadataSchema,
+  delivery: "request",
+});
+
+/**
+ * Broadcast by site-info whenever the site's metadata changes, carrying the
+ * metadata as its owner now keeps it.
+ */
+export const siteMetadataUpdatedChannel: Channel<
+  SiteMetadata,
+  unknown,
+  typeof SITE_METADATA_UPDATED_CHANNEL
+> = defineChannel(SITE_METADATA_UPDATED_CHANNEL, siteMetadataSchema);
 
 /**
  * Accepted input for {@link siteMetadataSchema}. Differs from `SiteMetadata` in
@@ -117,25 +195,14 @@ function expectSiteMetadataSection(
 
 void expectSiteMetadata;
 void expectSiteMetadataCTA;
-void expectSiteMetadataSection;
 
-const socialLinkSchema: z.ZodObject<{
-  platform: z.ZodEnum<{
-    github: "github";
-    instagram: "instagram";
-    linkedin: "linkedin";
-    email: "email";
-    website: "website";
-  }>;
-  url: z.ZodString;
-  label: z.ZodOptional<z.ZodString>;
-}> = z.object({
-  platform: z
-    .enum(["github", "instagram", "linkedin", "email", "website"])
-    .describe("Social media platform"),
-  url: z.string().describe("Profile or contact URL"),
-  label: z.string().optional().describe("Optional display label"),
-});
+function expectSiteMetadataTranslation(
+  value: z.infer<typeof siteMetadataTranslationSchema>,
+): SiteMetadataTranslation {
+  return value;
+}
+void expectSiteMetadataTranslation;
+void expectSiteMetadataSection;
 
 /**
  * Complete site information passed to layout components.
@@ -154,6 +221,7 @@ export const siteLayoutInfoSchema: ReturnType<
       secondary: z.ZodArray<typeof NavigationItemSchema>;
     }>;
     socialLinks: z.ZodOptional<z.ZodArray<typeof socialLinkSchema>>;
+    photo: z.ZodOptional<z.ZodString>;
   }>
 > = siteMetadataSchema.extend({
   copyright: z.string(),
@@ -165,6 +233,10 @@ export const siteLayoutInfoSchema: ReturnType<
     .array(socialLinkSchema)
     .optional()
     .describe("Social media links from profile metadata"),
+  photo: z
+    .string()
+    .optional()
+    .describe("The anchor's photo, as ![alt](entity://image/<id>)"),
 });
 
 type SiteLayoutInfoSchemaOutput = z.infer<typeof siteLayoutInfoSchema>;

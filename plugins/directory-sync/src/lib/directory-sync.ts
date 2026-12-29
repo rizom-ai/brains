@@ -1,9 +1,9 @@
-import {
-  createId,
-  type BaseEntity,
-  type EntityServiceClient,
-  type ServicePluginContext,
-} from "@brains/plugins";
+import type { PullConflict } from "../types/results";
+import { SyncGuard, type RemovedFileOutcome } from "./sync-guard";
+import type { ServiceEntityMirrorClient } from "@brains/sdk/internal/service-runtime";
+import type { DirectorySyncCore } from "./sync-context";
+import type { BaseEntity } from "@brains/sdk/internal/entity-runtime";
+import { createId } from "@brains/utils/id";
 import type { BatchMetadata, BatchResult } from "../types";
 import type { Logger } from "@brains/utils/logger";
 import type { ProgressReporter } from "@brains/utils/progress";
@@ -12,6 +12,7 @@ import type {
   DirectoryProjectionBatchRef,
   DirectorySyncStatus,
   ExportResult,
+  FileRename,
   IDirectorySync,
   ImportResult,
   JobRequest,
@@ -32,8 +33,19 @@ import {
   createDirectorySyncDependencies,
 } from "./directory-dependencies";
 import type { DirectoryOperationDeps } from "./directory-operation-deps";
-import { PendingDeleteRegistry } from "./pending-delete-registry";
+import {
+  memoryPendingDeletes,
+  type PendingDelete,
+  type PendingDeleteRegistry,
+} from "./pending-delete-registry";
 import { captureImportPlan } from "./import-plan";
+import {
+  findRenames,
+  matchRenames,
+  settleRenames,
+  type SettleRenamesDeps,
+} from "./settle-renames";
+import type { SyncConflicts } from "./sync-base";
 import { withoutStoredEchoes } from "./stored-echoes";
 import type { DirectoryImportPlan } from "../types/jobs";
 import { isDocumentSidecarFile } from "./document-file-utils";
@@ -65,7 +77,7 @@ export { directorySyncOptionsSchema } from "./directory-options";
 export type { DirectorySyncOptions } from "./directory-options";
 
 export class DirectorySync implements IDirectorySync {
-  private entityService: EntityServiceClient;
+  private entityService: ServiceEntityMirrorClient;
   private logger: Logger;
   private syncPath: string;
   private autoSync: boolean;
@@ -78,6 +90,8 @@ export class DirectorySync implements IDirectorySync {
   private fileOperations: FileOperations;
   private progressOperations: ProgressOperations;
   private operationDeps: DirectoryOperationDeps;
+  private readonly guard: SyncGuard;
+  private readonly conflicts: SyncConflicts | undefined;
   private jobQueueCallback?:
     ((job: JobRequest) => Promise<string | undefined>) | undefined;
   private readonly pendingDeletes: PendingDeleteRegistry;
@@ -85,7 +99,7 @@ export class DirectorySync implements IDirectorySync {
 
   constructor(
     options: DirectorySyncOptions,
-    pendingDeletes: PendingDeleteRegistry = new PendingDeleteRegistry(),
+    pendingDeletes: PendingDeleteRegistry = memoryPendingDeletes(),
   ) {
     const normalizedOptions = normalizeDirectorySyncOptions(options);
 
@@ -107,17 +121,35 @@ export class DirectorySync implements IDirectorySync {
       this.deleteOnFileRemoval,
     );
     this.fileOperations = dependencies.fileOperations;
+    // The watcher tells an export's echo by the bytes the export left.
+    this.fileOperations.onOwnWrite(({ path, digest }) =>
+      this.fileWatcher?.ignoreOwnWrite(path, digest),
+    );
     this.batchQueue = dependencies.batchQueue;
     this.progressOperations = dependencies.progressOperations;
+    this.conflicts = options.conflicts;
+    this.guard = new SyncGuard({
+      entityService: this.entityService,
+      fileOperations: this.fileOperations,
+      syncPath: this.syncPath,
+      conflicts: options.conflicts,
+      importPaths: (paths): Promise<unknown> =>
+        this.importEntitiesUnbatched(paths),
+    });
     this.operationDeps = createDirectoryOperationDeps(
       this.logger,
       this.entityService,
       this.syncPath,
       dependencies,
-      normalizedOptions.maxImportFileBytes,
+      {
+        maxImportFileBytes: normalizedOptions.maxImportFileBytes,
+        maxAssetImportBytes: normalizedOptions.maxAssetImportBytes,
+      },
       this.pendingDeletes,
       (): ((job: JobRequest) => Promise<string | undefined>) | undefined =>
         this.jobQueueCallback,
+      options.conflicts,
+      this.guard,
     );
 
     this.logger.debug("Initialized with path", {
@@ -159,6 +191,7 @@ export class DirectorySync implements IDirectorySync {
     return this.runBulkMutation("sync", () =>
       runDirectorySync({
         logger: this.logger,
+        settleMovedFiles: this.settleMovedFilesUnbatched.bind(this),
         importEntities: this.importEntitiesUnbatched.bind(this),
         removeOrphanedEntities: this.removeOrphanedEntitiesUnbatched.bind(this),
         markSynced: (syncedAt) => {
@@ -236,9 +269,14 @@ export class DirectorySync implements IDirectorySync {
     );
   }
 
-  async importEntities(paths?: string[]): Promise<ImportResult> {
-    return this.runBulkMutation("import", () =>
-      this.importEntitiesUnbatched(paths),
+  async importEntities(
+    paths?: string[],
+    projectionBatch?: DirectoryProjectionBatchRef,
+  ): Promise<ImportResult> {
+    return this.runBulkMutation(
+      "import",
+      () => this.importEntitiesUnbatched(paths),
+      projectionBatch,
     );
   }
 
@@ -291,6 +329,33 @@ export class DirectorySync implements IDirectorySync {
     );
   }
 
+  /** Write an entity's file, keeping an edit the file holds as a conflict. */
+  writeEntityFile(entity: BaseEntity): Promise<void> {
+    // A type kept out of the content repo is never written to it.
+    if (this.operationDeps.keptOutOfRepo(entity.entityType)) {
+      return Promise.resolve();
+    }
+    return this.guard.writeEntityFile(entity);
+  }
+
+  /** Keep the remote texts a pull did not take as conflicts. */
+  recordPullConflicts(conflicts: PullConflict[]): Promise<string[]> {
+    return this.guard.recordPullConflicts(conflicts);
+  }
+
+  /** Remove the files, and the recorded version, of an entity that is gone. */
+  removeEntityFiles(entityType: string, id: string): Promise<void> {
+    return this.guard.removeEntityFiles(entityType, id);
+  }
+
+  /** Delete the entity of a removed file unless it changed since they agreed. */
+  deleteForRemovedFile(
+    entityType: string,
+    id: string,
+  ): Promise<RemovedFileOutcome> {
+    return this.guard.deleteForRemovedFile(entityType, id);
+  }
+
   get fileOps(): FileOperations {
     return this.fileOperations;
   }
@@ -321,7 +386,7 @@ export class DirectorySync implements IDirectorySync {
   }
 
   async queueSyncBatch(
-    pluginContext: ServicePluginContext,
+    pluginContext: DirectorySyncCore,
     source: string,
     metadata?: BatchMetadata,
     paths?: string[],
@@ -345,6 +410,7 @@ export class DirectorySync implements IDirectorySync {
       jobQueueCallback: this.jobQueueCallback,
       fileOperations: this.fileOperations,
       deleteOnFileRemoval: this.deleteOnFileRemoval,
+      settleRenames: this.settleWatchedRenames.bind(this),
     });
   }
 
@@ -352,10 +418,6 @@ export class DirectorySync implements IDirectorySync {
     const fileWatcher = this.fileWatcher;
     this.fileWatcher = undefined;
     await stopDirectoryWatcher(fileWatcher);
-  }
-
-  suppressWatchPaths(paths: string[]): void {
-    this.fileWatcher?.suppressPaths(paths);
   }
 
   ignorePulledWatchPaths(paths: string[], matchesHead: MatchesHead): void {
@@ -373,7 +435,67 @@ export class DirectorySync implements IDirectorySync {
     );
   }
 
-  async recordPendingPullDeletes(paths: string[]): Promise<void> {
+  /**
+   * What settling renames needs, or nothing where a removed file does not
+   * remove its entity, or no version is recorded to tell a rename by.
+   */
+  private renameDeps(): SettleRenamesDeps | undefined {
+    if (!this.deleteOnFileRemoval || !this.conflicts) return undefined;
+    return {
+      syncPath: this.syncPath,
+      logger: this.logger,
+      entityService: this.entityService,
+      fileOperations: this.fileOperations,
+      base: this.conflicts.base,
+      keptOutOfRepo: (entityType) =>
+        this.operationDeps.keptOutOfRepo(entityType),
+    };
+  }
+
+  async settleRenames(renames: FileRename[]): Promise<FileRename[]> {
+    const deps = this.renameDeps();
+    if (!deps || renames.length === 0) return [];
+    return this.runBulkMutation("rename", () => settleRenames(deps, renames));
+  }
+
+  async settleMovedFiles(): Promise<void> {
+    await this.runBulkMutation("rename", () =>
+      this.settleMovedFilesUnbatched(),
+    );
+  }
+
+  private async settleMovedFilesUnbatched(): Promise<void> {
+    const deps = this.renameDeps();
+    if (!deps) return;
+    await settleRenames(
+      deps,
+      await findRenames(
+        deps,
+        this.operationDeps.createCleanupDeps(
+          this.deleteOnFileRemoval,
+          this.entityTypes,
+        ),
+      ),
+    );
+  }
+
+  /** The removed files among a watcher's burst whose entities were renamed. */
+  private async settleWatchedRenames(
+    removed: string[],
+    added: string[],
+  ): Promise<string[]> {
+    const deps = this.renameDeps();
+    if (!deps) return [];
+    const settled = await this.settleRenames(
+      await matchRenames(deps, removed, added),
+    );
+    return settled.map(({ from }) => from);
+  }
+
+  async recordPendingPullDeletes(
+    paths: string[],
+    batchId: string,
+  ): Promise<void> {
     if (!this.deleteOnFileRemoval) return;
 
     for (const path of paths) {
@@ -385,24 +507,27 @@ export class DirectorySync implements IDirectorySync {
       ) {
         continue;
       }
-      this.pendingDeletes.record(target);
+      await this.pendingDeletes.record(target, batchId);
     }
   }
 
-  isPendingDelete(entityType: string, entityId: string): boolean {
-    return this.pendingDeletes.has(entityType, entityId);
+  pendingDelete(
+    entityType: string,
+    entityId: string,
+  ): Promise<PendingDelete | undefined> {
+    return this.pendingDeletes.get(entityType, entityId);
   }
 
-  completePendingDelete(
+  async completePendingDelete(
     entityType: string,
     entityId: string,
     filePath: string,
-  ): void {
+  ): Promise<void> {
     const target = this.fileOperations.getPendingDeleteTarget(filePath);
     if (target?.entityType !== entityType || target.entityId !== entityId) {
       return;
     }
-    this.pendingDeletes.complete(entityType, entityId, target.filePath);
+    await this.pendingDeletes.complete(entityType, entityId, target.filePath);
   }
 
   setWatchCallback(callback: (event: string, path: string) => void): void {

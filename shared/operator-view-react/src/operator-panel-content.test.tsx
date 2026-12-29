@@ -97,7 +97,7 @@ for (const width of [1440, 768, 390]) {
       const description = first.querySelector("em");
       if (!description) throw new Error("Missing description");
       expect(window.getComputedStyle(description).fontSize).toBe(
-        width <= 640 ? "10.5px" : "11.5px",
+        width <= 640 ? "11px" : "11.5px",
       );
       expect(window.getComputedStyle(ledger).gridTemplateColumns).toBe(
         width <= 640 ? "repeat(2,minmax(0,1fr))" : "repeat(4,minmax(0,1fr))",
@@ -134,7 +134,17 @@ test("summary rows escape full authored copy and bound long badges without chang
         <OperatorPanelListItem label="No description" badge="Kind" />
       </OperatorPanelList>,
     );
-    expect(window.document.querySelector("strong")?.textContent).toBe(label);
+    const strong = window.document.querySelector("strong");
+    expect(strong?.firstChild?.textContent).toBe(label);
+    // A linked row ends its label with an arrow, so it reads as a link on touch.
+    expect(strong?.querySelector('[aria-hidden="true"]')?.textContent).toBe(
+      "→",
+    );
+    expect(
+      window.document
+        .querySelectorAll("strong")[1]
+        ?.querySelector('[aria-hidden="true"]'),
+    ).toBeNull();
     expect(window.document.querySelector("a")?.getAttribute("href")).toBe(
       "mailto:public@example.test",
     );

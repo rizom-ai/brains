@@ -12,6 +12,7 @@ import {
 
 const workspace: StudioWorkspaceInfo = {
   id: "admin:administration",
+  section: "brain",
   pluginId: "admin",
   label: "Administration",
   rendererName: "DeclarativeOperatorWorkspace",
@@ -135,9 +136,10 @@ describe("Studio page-head normalization", () => {
       await import("../../test/ui-asset-fixture");
     const css = await readStudioStylesheet();
     expect(css).toContain("-webkit-line-clamp:2");
+    expect(css).toContain("-webkit-line-clamp:3");
     for (const [width, size] of [
       [1440, "36px"],
-      [390, "29px"],
+      [390, "26px"],
     ] as const) {
       const window = new Window({ width });
       try {
@@ -167,6 +169,52 @@ describe("Studio page-head normalization", () => {
     }
   });
 
+  it("lists a view's status facts under the title, each with its tone", () => {
+    const head = declarativeStudioPageHead(workspace, {
+      facts: [
+        { label: "Brain running", tone: "good" },
+        { label: "1 failed job", tone: "warn" },
+      ],
+      blocks: [],
+    });
+    const html = renderToStaticMarkup(
+      createElement(StudioPageHead, { model: head }),
+    );
+
+    expect(head.facts).toHaveLength(2);
+    expect(html).toMatch(
+      /<ul[^>]*aria-label="Status"[^>]*>.*Brain running.*1 failed job.*<\/ul>/,
+    );
+    expect(html).toContain('data-tone="good"');
+    expect(html).toContain('data-tone="warn"');
+  });
+
+  it("says under the title what the page is for, kept as the head's only content on a phone", () => {
+    const model = {
+      access: studioAccessRequirement("public"),
+      title: "Your account",
+      totals: [],
+    };
+    const plain = renderToStaticMarkup(
+      createElement(StudioPageHead, { model }),
+    );
+    const html = renderToStaticMarkup(
+      createElement(StudioPageHead, {
+        model,
+        intro: "Only you see this page.",
+      }),
+    );
+
+    expect(html).toMatch(
+      /<\/h1>.*<p class="studio-page-head-intro [^"]*">Only you see this page\.<\/p>/,
+    );
+    expect(plain).not.toContain("studio-page-head-intro");
+    // Without an intro a bare head is hidden on a phone; with one it shows.
+    const headClass = (markup: string): string =>
+      /<header class="([^"]*)"/.exec(markup)?.[1] ?? "";
+    expect(headClass(html)).not.toBe(headClass(plain));
+  });
+
   it("prefers a source title and otherwise falls back to the admitted workspace", () => {
     expect(
       declarativeStudioPageHead(workspace, { title: "People", blocks: [] })
@@ -175,5 +223,28 @@ describe("Studio page-head normalization", () => {
     expect(declarativeStudioPageHead(workspace, { blocks: [] }).title).toBe(
       "Administration",
     );
+  });
+});
+
+describe("a page head with an item open", () => {
+  const model = {
+    title: "Inbox",
+    access: { kind: "permission" as const, label: "Trusted" as const },
+    status: { label: "3 open", tone: "neutral" as const },
+    totals: [{ label: "High priority", value: 1, tone: "warn" as const }],
+  };
+  it("steps aside on a phone, where the top bar names the item's page and leads back", () => {
+    const open = renderToStaticMarkup(
+      createElement(StudioPageHead, {
+        model,
+        back: { label: "Inbox", onBack: () => {} },
+        itemOpen: true,
+      }),
+    );
+    expect(open).toContain('data-studio-item-open="true"');
+    const closed = renderToStaticMarkup(
+      createElement(StudioPageHead, { model }),
+    );
+    expect(closed).toContain('data-studio-item-open="false"');
   });
 });

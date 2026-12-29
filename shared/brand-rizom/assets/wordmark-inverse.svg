@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="170" height="48" viewBox="0 0 170 48" role="img" aria-label="Rizom">
+  <title>Rizom</title>
+  <g fill="#f5f3eb">
+    <g transform="scale(.4)" fill="none" stroke="#f5f3eb" stroke-width="18">
+      <path d="M58 20H32A12 12 0 0 0 20 32V64A12 12 0 0 0 32 76H58"/>
+      <path d="M62 44H88A12 12 0 0 1 100 56V88A12 12 0 0 1 88 100H62"/>
+    </g>
+    <path d="M53 36V12h6.5v4.6Q61 12 66.5 12H69v6.4h-3.4Q60 18.4 60 24v12Z"/>
+    <path d="M72 3h7v6h-7zM72 12h7v24h-7z"/>
+    <path d="M82 12h21v5L91 30.4h12V36H82v-5l12-13.4H82Z"/>
+    <path fill-rule="evenodd" d="M115 11.5h4q10.5 0 10.5 10.5v4q0 10.5-10.5 10.5h-4q-10.5 0-10.5-10.5v-4q0-10.5 10.5-10.5Zm1.5 5.8q-5 0-5 5v3.4q0 5 5 5h1q5 0 5-5v-3.4q0-5-5-5Z"/>
+    <path d="M132 36V12h6.5v3.4Q141 11.5 146 11.5q5 0 7 4.3 2.5-4.3 8-4.3 8 0 8 9.6V36h-7V22q0-4.5-3.6-4.5-4.4 0-4.4 5.5v13h-7V22q0-4.5-3.6-4.5Q139 17.5 139 23v13Z"/>
+  </g>
+</svg>

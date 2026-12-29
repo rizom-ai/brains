@@ -1,11 +1,19 @@
 import {
   generateMarkdown,
+  headerlessDocument,
+  mergeMarkdownFrontmatter,
   readMarkdownFrontmatter,
 } from "@brains/utils/markdown-frontmatter";
 import { z } from "@brains/utils/zod";
 import { objectKeys } from "@brains/utils/object-keys";
 import { isPlainRecord } from "@brains/utils/predicates";
-import type { BaseEntity, ContentVisibility } from "./types";
+import {
+  entityGroupsSchema,
+  readFromBrains,
+  type BaseEntity,
+  type ContentVisibility,
+  type EntityContentForm,
+} from "@brains/contracts";
 
 /**
  * Configuration for frontmatter handling
@@ -35,8 +43,12 @@ export interface FrontmatterValidationSchema<T> {
   parse(data: unknown): T;
 }
 
-// Default system fields that should not be in frontmatter
-const DEFAULT_SYSTEM_FIELDS: Array<keyof BaseEntity> = [
+/**
+ * The fields the entity service owns on every entity, never a type's own
+ * metadata. Of these only `visibility`, `groups` and `fromBrains` are
+ * written into stored frontmatter.
+ */
+export const ENTITY_SYSTEM_FIELDS: readonly (keyof BaseEntity)[] = [
   "id",
   "entityType",
   "content",
@@ -44,6 +56,8 @@ const DEFAULT_SYSTEM_FIELDS: Array<keyof BaseEntity> = [
   "created",
   "updated",
   "visibility",
+  "groups",
+  "fromBrains",
 ];
 
 /**
@@ -56,7 +70,7 @@ export function extractMetadata<T extends BaseEntity>(
 ): Record<string, unknown> {
   const { includeFields, excludeFields = [], customSerializers } = config ?? {};
   const excludedFieldNames = new Set<string>([
-    ...DEFAULT_SYSTEM_FIELDS.map(String),
+    ...ENTITY_SYSTEM_FIELDS.map(String),
     ...excludeFields.map(String),
   ]);
 
@@ -102,29 +116,52 @@ export function extractMetadata<T extends BaseEntity>(
   return metadata;
 }
 
+// null is dropped alongside undefined. Schemas model an absent value as
+// `.nullable().default(null)` to keep section content JSON-serializable, so
+// parsing a file that simply omits a key yields an explicit null. Writing
+// that back would grow `key: null` lines in hand-authored markdown on every
+// sync, so absence has to round-trip as absence.
+function statedFields(
+  metadata: Record<string, unknown>,
+): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(metadata).filter(([, v]) => v !== undefined && v !== null),
+  );
+}
+
 /**
- * Generate markdown with frontmatter from content and metadata
+ * Generate markdown with frontmatter from a body and metadata. The body is
+ * written as given, never read for a header of its own; a whole document
+ * goes through `layFrontmatterOverDocument`.
  */
 export function generateMarkdownWithFrontmatter(
   content: string,
   metadata: Record<string, unknown>,
 ): string {
-  // null is dropped alongside undefined. Schemas model an absent value as
-  // `.nullable().default(null)` to keep section content JSON-serializable, so
-  // parsing a file that simply omits a key yields an explicit null. Writing
-  // that back would grow `key: null` lines in hand-authored markdown on every
-  // sync, so absence has to round-trip as absence.
-  const cleaned = Object.fromEntries(
-    Object.entries(metadata).filter(([, v]) => v !== undefined && v !== null),
-  );
+  const cleaned = statedFields(metadata);
 
   // Checked after cleaning: metadata consisting only of absent values must
-  // produce bare content, not an empty frontmatter block.
+  // produce bare content, not an empty frontmatter block, unless the body
+  // opens with a rule that would otherwise read as the header's.
   if (Object.keys(cleaned).length === 0) {
-    return content;
+    return headerlessDocument(content);
   }
 
   return generateMarkdown(cleaned, content);
+}
+
+/**
+ * A whole document with the metadata laid over the header it states, above
+ * its own body: the write of a type whose content is its stored document.
+ */
+export function layFrontmatterOverDocument(
+  document: string,
+  metadata: Record<string, unknown>,
+): string {
+  const cleaned = statedFields(metadata);
+  return Object.keys(cleaned).length === 0
+    ? document
+    : mergeMarkdownFrontmatter(cleaned, document);
 }
 
 /**
@@ -173,14 +210,18 @@ export function parseMarkdownWithFrontmatter<T>(
 const titledFrontmatterSchema = z.object({ title: z.string().optional() });
 
 /**
- * An entity's own name: its metadata title, else the title in its
- * frontmatter, as on types that keep metadata empty; null when neither names it.
+ * An entity's own name: its metadata title, else, for content held as a
+ * document, the title in its frontmatter, as on types that keep metadata
+ * empty; null when neither names it. Content held as a body states no
+ * header, whatever it opens with: its fields are its metadata.
  */
 export function entityTitle(
   entity: Pick<BaseEntity, "metadata" | "content">,
+  form: EntityContentForm,
 ): string | null {
   const metadataTitle = entity.metadata["title"];
   if (typeof metadataTitle === "string") return metadataTitle;
+  if (form === "body") return null;
   return (
     parseMarkdownWithFrontmatter(entity.content, titledFrontmatterSchema)
       .metadata.title ?? null
@@ -203,18 +244,23 @@ export function generateFrontmatter(metadata: Record<string, unknown>): string {
 }
 
 /**
- * Inverse of `applyVisibilityToMarkdown` for the adapter parse path: the
- * export pipeline injects the system-owned `visibility` key into every
- * non-public file's frontmatter, so it must be removed again before a domain
- * frontmatter schema validates — a strict adapter schema must accept its own
+ * Inverse of `applyVisibilityToMarkdown` and `applyGroupsToMarkdown` for the
+ * adapter parse path: the export pipeline injects the system-owned
+ * `visibility`, `groups` and `fromBrains` keys into a file's frontmatter, so
+ * they must be removed again before a domain frontmatter schema validates — a strict adapter schema must accept its own
  * exported file on re-import. Module-internal: consumed by
  * `BaseEntityAdapter.parseFrontMatter`, not part of the package API.
  */
-export function stripSystemVisibility(data: unknown): unknown {
+export function stripSystemFrontmatter(data: unknown): unknown {
   if (!isPlainRecord(data)) {
     return data;
   }
-  const { visibility: _visibility, ...rest } = data;
+  const {
+    visibility: _visibility,
+    groups: _groups,
+    fromBrains: _fromBrains,
+    ...rest
+  } = data;
   return rest;
 }
 
@@ -245,27 +291,83 @@ export function extractVisibilityFromMarkdown(
   return visibilityFrontmatterSchema.parse(parsed.data).visibility;
 }
 
+const groupsFrontmatterSchema = z.object({
+  // A key left empty names nobody, as an empty list does.
+  groups: z.preprocess(
+    (value) => (value === null ? [] : value),
+    entityGroupsSchema.optional(),
+  ),
+});
+
 /**
- * The text of a markdown document without its frontmatter block. It never
- * throws: a block it cannot recognise is left in place.
+ * Read the people groups a markdown file names, or undefined when it has no
+ * such key: absence says nothing, an empty list says none. Reading a document
+ * as an entity never returns them, so a writer that takes a document has to
+ * ask here, and settle who may name a group.
  */
-export function markdownBody(markdown: string): string {
-  return markdown
-    .replace(/^---\r?\n[\s\S]*?\r?\n---[^\S\r\n]*(?:\r?\n|$)/, "")
-    .trim();
+export function extractGroupsFromMarkdown(
+  markdown: string,
+): string[] | undefined {
+  const parsed = readMarkdownFrontmatter(markdown);
+  return groupsFrontmatterSchema.parse(parsed.data ?? {}).groups;
+}
+
+/**
+ * Read the brains a markdown file says it was written from; none when it has
+ * no such key. A file is all there is to say of it, so a writer that takes
+ * one as the entry's whole state clears what the file no longer names.
+ */
+export function extractFromBrainsFromMarkdown(markdown: string): string[] {
+  const { data } = readMarkdownFrontmatter(markdown);
+  return readFromBrains(isPlainRecord(data) ? data["fromBrains"] : undefined);
+}
+
+function hasFrontmatterKey(markdown: string, key: string): boolean {
+  const header = markdown.match(/^---\r?\n[\s\S]*?\r?\n---/)?.[0];
+  return header?.split(/\r?\n/u).some((line) => line.startsWith(key)) ?? false;
 }
 
 export function hasVisibilityFrontmatter(markdown: string): boolean {
-  const frontmatterMatch = markdown.match(/^---\r?\n[\s\S]*?\r?\n---/);
-  const visibilityMatch = frontmatterMatch?.[0].match(/^visibility:/m);
-  return visibilityMatch !== null && visibilityMatch !== undefined;
+  return hasFrontmatterKey(markdown, "visibility:");
 }
 
 export function applyVisibilityToMarkdown(
   markdown: string,
   visibility: ContentVisibility,
 ): string {
-  if (visibility === "public" && !hasVisibilityFrontmatter(markdown)) {
+  return withSystemKey(
+    markdown,
+    "visibility",
+    visibility === "public" ? undefined : visibility,
+  );
+}
+
+/** Write the groups a record is kept for; the key goes when there are none. */
+export function applyGroupsToMarkdown(
+  markdown: string,
+  groups: readonly string[],
+): string {
+  return withSystemKey(
+    markdown,
+    "groups",
+    groups.length > 0 ? [...groups] : undefined,
+  );
+}
+
+/** Write the brains an entry was written from; the key goes when there are none. */
+export function applyFromBrainsToMarkdown(
+  markdown: string,
+  brains: readonly string[],
+): string {
+  return withSystemKey(
+    markdown,
+    "fromBrains",
+    brains.length > 0 ? [...brains] : undefined,
+  );
+}
+
+function withSystemKey(markdown: string, name: string, value: unknown): string {
+  if (value === undefined && !hasFrontmatterKey(markdown, `${name}:`)) {
     return markdown;
   }
 
@@ -275,11 +377,11 @@ export function applyVisibilityToMarkdown(
   }
   const fields: [string, unknown][] = Object.entries(parsed.data);
   const frontmatter = Object.fromEntries(
-    fields.filter(([key]) => key !== "visibility"),
+    fields.filter(([key]) => key !== name),
   );
 
-  if (visibility !== "public") {
-    frontmatter["visibility"] = visibility;
+  if (value !== undefined) {
+    frontmatter[name] = value;
   }
 
   return generateMarkdownWithFrontmatter(parsed.content.trim(), frontmatter);

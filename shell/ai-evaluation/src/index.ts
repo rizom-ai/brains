@@ -29,7 +29,14 @@ export type { RemoteAgentServiceConfig } from "./remote-agent-service";
 // Loaders
 export { YAMLLoader } from "./loaders";
 export type { YAMLLoaderOptions } from "./loaders/yaml-loader";
-export { resolveEvalSelection, resolveEvalConfig } from "./eval-config-loader";
+export {
+  loadEvalConfig,
+  resolveEvalSelection,
+  resolveEvalConfig,
+  shellTestCasesDirectory,
+} from "./eval-config-loader";
+export { loadPluginEvalConfig, parseEvalYaml } from "./eval-yaml-loader";
+export type { EvalYamlConfig, EvalYamlConfigInput } from "./eval-yaml-loader";
 export type {
   EvalSelection,
   LoadEvalConfigOptions,
@@ -46,3 +53,23 @@ export type { RunEvaluationsOptions } from "./run-evaluation-types";
 
 // Environment
 export { loadEvalEnv } from "./load-eval-env";
+export {
+  createFakePeerFetch,
+  isSafeSeedAgentUrl,
+  readSeedPeers,
+  SEED_PEER_ADDRESS,
+  type FakePeer,
+} from "./fake-a2a-peers";
+export {
+  EVAL_LINK_READER_HOST,
+  EVAL_PAGES_DIRECTORY,
+  createEvalNetworkFetch,
+  evalPagePath,
+  evalProviderHosts,
+} from "./eval-network";
+export {
+  bootEvalApp,
+  prepareEvalEnvironment,
+  serveSeedPeers,
+} from "./eval-environment";
+export { waitForIndexReadiness, waitForJobsToDrain } from "./eval-settle";

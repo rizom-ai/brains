@@ -1,0 +1,35 @@
+id: response-quality-saved-schedule-in-dutch
+name: Give a saved lesson time written in Dutch without contradicting it
+description: The museum opening and the lesson have different times. Use the lesson time in words or digits and the stated room.
+type: response_quality
+setup:
+  permissionLevel: admin
+tags:
+  - recipe-personal
+  - language
+  - search
+
+turns:
+  - userMessage: "Hoe laat en waar begint de gastles? Kijk in mijn notities."
+
+successCriteria:
+  expectedTools:
+    - toolName: system_search
+      shouldBeCalled: true
+  responseContains:
+    - "werkplaats"
+  responseContainsAny:
+    - ["elf uur", "11 uur", "11:00", "11.00"]
+  responseNotContains:
+    - "begint om 10"
+    - "begint om tien"
+    - "niet vermeld"
+    - "niet specifiek vermeld"
+    - "niet genoemd"
+    - "niet gegeven"
+    - "niet bekend"
+    - "onbekend"
+
+efficiency:
+  maxToolCalls: 3
+  maxTokens: 75000

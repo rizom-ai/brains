@@ -135,7 +135,7 @@ for (const status of [401, 403])
         );
         expect(document.body.textContent).not.toContain("Private result");
         expect(document.body.textContent).not.toContain(
-          search ? "1 entity" : "1 collection",
+          search ? "1 entry" : "1 collection",
         );
         expect(requests).toBe(2);
         phase = "trusted";
@@ -286,6 +286,7 @@ test.each([
               {
                 entityType: "post",
                 label: "Posts",
+                singularLabel: "Post",
                 isSingleton: false,
                 count: 1,
                 hierarchy: studioTypeHierarchy("post"),
@@ -352,7 +353,10 @@ test.each([
           });
         if (url.pathname.endsWith("/entities") && init?.method === "DELETE") {
           expect(url.searchParams.get("id")).toBe(id);
-          expect(JSON.parse(String(init.body))).toEqual({ confirmed: true });
+          expect(JSON.parse(String(init.body))).toEqual({
+            confirmed: true,
+            baseContentHash: "hash",
+          });
           member = false;
           return Response.json({ deleted: true });
         }
@@ -447,7 +451,9 @@ test.each([
       );
       await waitFor(() => document.querySelector('[role="menuitem"]') !== null);
       await act(async () =>
-        document.querySelector<HTMLElement>('[role="menuitem"]')?.click(),
+        [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+          .find((item) => item.textContent === "Delete entry")
+          ?.click(),
       );
       await waitFor(() =>
         document.body.textContent.includes("Delete this entry?"),

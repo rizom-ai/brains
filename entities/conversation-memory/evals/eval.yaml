@@ -1,2 +1,4 @@
 plugin: "@brains/conversation-memory"
+export: default
+pluginId: conversation-memory
 model: gpt-5.4-mini

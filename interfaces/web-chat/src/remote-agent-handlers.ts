@@ -1,10 +1,10 @@
+import type { AuthPrincipal } from "@brains/contracts";
 import { createExternalActorId } from "@brains/contracts";
-import type { AuthPrincipal } from "@brains/auth-service";
+import type { UserPermissionLevel } from "@brains/sdk/interfaces";
 import type {
+  InterfaceRuntime,
   ChatContext,
-  MessageInterfacePluginContext,
-  UserPermissionLevel,
-} from "@brains/plugins";
+} from "@brains/sdk/internal/interface-runtime";
 import { z } from "@brains/utils/zod";
 import type { WebChatConversationAccess } from "./conversation-access";
 
@@ -22,6 +22,7 @@ const remoteAgentConfirmRequestSchema = z
   .object({
     conversationId: z.string().min(1),
     confirmed: z.boolean(),
+    forPlaybook: z.boolean().optional(),
     approvalId: z.string().min(1),
   })
   .strict();
@@ -33,15 +34,12 @@ export interface RemoteAgentAccess {
 }
 
 export interface RemoteAgentHandlerDeps {
-  agent: Pick<
-    MessageInterfacePluginContext["agent"],
-    "chat" | "confirmPendingAction"
-  >;
+  agent: Pick<InterfaceRuntime["agent"], "chat" | "confirmPendingAction">;
   resolveBrowserAccess: (request: Request) => Promise<RemoteAgentAccess>;
   toConversationAccess: (
     permissionLevel: UserPermissionLevel,
     principal: AuthPrincipal | undefined,
-  ) => WebChatConversationAccess;
+  ) => Promise<WebChatConversationAccess>;
   /** Create the remote-agent conversation when it does not exist yet. */
   ensureConversation: (
     conversationId: string,
@@ -119,7 +117,7 @@ export async function handleRemoteAgentChatRequest(
     parsed.data.conversationId,
     remoteAgentInterfaceType,
     remoteAgentChannelName,
-    deps.toConversationAccess(permissionLevel, principal),
+    await deps.toConversationAccess(permissionLevel, principal),
   );
   if (accessError) return accessError;
 
@@ -158,7 +156,7 @@ export async function handleRemoteAgentConfirmRequest(
   const accessError = await deps.requireExistingConversation(
     parsed.data.conversationId,
     remoteAgentInterfaceType,
-    deps.toConversationAccess(permissionLevel, principal),
+    await deps.toConversationAccess(permissionLevel, principal),
   );
   if (accessError) return accessError;
 
@@ -166,11 +164,14 @@ export async function handleRemoteAgentConfirmRequest(
     parsed.data.conversationId,
     parsed.data.confirmed,
     parsed.data.approvalId,
-    createRemoteAgentChatContext(
-      parsed.data.conversationId,
-      permissionLevel,
-      principal,
-    ),
+    {
+      ...createRemoteAgentChatContext(
+        parsed.data.conversationId,
+        permissionLevel,
+        principal,
+      ),
+      ...(parsed.data.forPlaybook ? { forPlaybook: true } : {}),
+    },
     request.signal,
   );
 

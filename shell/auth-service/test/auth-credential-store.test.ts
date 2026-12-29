@@ -93,17 +93,14 @@ describe("AuthCredentialStore", () => {
 
       let ownershipError: unknown;
       try {
-        await store.revokeOwnedPasskeyIfAnotherRemains(
-          "other-passkey",
-          owner.id,
-        );
+        await store.revokeOwnedPasskeyIfWayInRemains("other-passkey", owner.id);
       } catch (error) {
         ownershipError = error;
       }
       expect(ownershipError).toEqual(new Error("Passkey not found"));
       const results = await Promise.allSettled([
-        store.revokeOwnedPasskeyIfAnotherRemains("owner-one", owner.id),
-        store.revokeOwnedPasskeyIfAnotherRemains("owner-two", owner.id),
+        store.revokeOwnedPasskeyIfWayInRemains("owner-one", owner.id),
+        store.revokeOwnedPasskeyIfWayInRemains("owner-two", owner.id),
       ]);
 
       expect(
@@ -116,6 +113,44 @@ describe("AuthCredentialStore", () => {
       expect(await store.listPasskeys(other.id)).toEqual([
         expect.objectContaining({ id: "other-passkey" }),
       ]);
+    } finally {
+      await database.stop();
+    }
+  });
+
+  it("prunes expired challenges on issuance without removing live challenges", async () => {
+    const database = new AuthRuntimeDatabase({
+      storageDir: await tempStorageDir(),
+    });
+    await database.start();
+    try {
+      const store = new AuthCredentialStore(database.db);
+      const now = Date.now();
+      await store.saveChallenge({
+        challenge: "open",
+        kind: "registration",
+        expiresAt: now + 60_000,
+      });
+      await store.saveChallenge({
+        challenge: "abandoned",
+        kind: "authentication",
+        expiresAt: now - 1,
+      });
+      await store.saveChallenge({
+        challenge: "fresh",
+        kind: "authentication",
+        expiresAt: now + 60_000,
+      });
+      const rows = await database.client.execute(
+        "SELECT expires_at FROM webauthn_challenges",
+      );
+      expect(rows.rows).toHaveLength(2);
+      expect(
+        await store.consumeChallenge("open", "registration"),
+      ).toBeDefined();
+      expect(
+        await store.consumeChallenge("fresh", "authentication"),
+      ).toBeDefined();
     } finally {
       await database.stop();
     }

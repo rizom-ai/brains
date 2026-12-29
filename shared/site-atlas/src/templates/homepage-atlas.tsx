@@ -1,5 +1,6 @@
 import type { CSSProperties, JSX, ReactNode } from "react";
-import { MarkdownContent, renderHighlightedText } from "@brains/ui-library";
+import { MarkdownContent } from "@rizom/brain-ui";
+import { renderHighlightedText } from "@rizom/brain-ui/internal";
 import type { HomepageOpeningContent } from "../schemas/homepage-opening";
 import type { HomepageAtlasData } from "../schemas/homepage-atlas";
 import { atlasLeft, atlasTop, buildAtlasTerrain } from "../lib/atlas-terrain";
@@ -16,7 +17,7 @@ import {
 import { AskBoxHost } from "./ask-box-host";
 import { homepageAtlasStyles } from "./homepage-atlas-styles";
 
-const KIND_ORDER = ["post", "deck", "project"] as const;
+const KIND_ORDER = ["post", "deck", "case-study"] as const;
 
 /** What the empty box asks for, in the opening's own first person. */
 const ASK_PLACEHOLDER = "Ask about my work…";

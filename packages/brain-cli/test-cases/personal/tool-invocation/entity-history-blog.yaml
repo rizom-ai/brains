@@ -16,10 +16,9 @@ turns:
 
 successCriteria:
   expectedTools:
-    - toolName: directory_sync
+    - toolName: directory-sync_history
       shouldBeCalled: true
       argsContain:
-        action: history
         entityType: "post"
   responseNotContains:
     - "I cannot"

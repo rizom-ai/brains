@@ -1,4 +1,5 @@
 import { execSync } from "child_process";
+import { randomUUID } from "crypto";
 import { copyFileSync, cpSync, existsSync, mkdirSync, rmSync } from "fs";
 import { resolve as resolvePath } from "path";
 import { readString } from "@brains/utils/record-fields";
@@ -6,12 +7,16 @@ import { isPlainRecord } from "@brains/utils/predicates";
 import { type AppConfig, App } from "@brains/app";
 
 import type { EvalHandlerRegistry } from "./eval-handler-registry";
+import { readSeedPeers } from "./fake-a2a-peers";
+import { serveEvalNetwork } from "./eval-network";
 
 export interface PrepareEvalEnvironmentOptions {
   brainModelPath?: string | undefined;
   config?: AppConfig | undefined;
   cloneData?: boolean;
   suffix?: string;
+  /** The remote brain under evaluation, when the eval runs against one. */
+  remoteUrl?: string | undefined;
 }
 
 export interface BootEvalAppOptions {
@@ -29,7 +34,10 @@ export function prepareEvalEnvironment(
   options: PrepareEvalEnvironmentOptions = {},
 ): string {
   const { brainModelPath, config, cloneData = false, suffix } = options;
-  const evalDbBase = `/tmp/brain-eval-${Date.now()}${suffix ? `-${suffix}` : ""}`;
+  // The random part keeps eval processes started in the same millisecond
+  // apart: they would otherwise share databases and reset each other's git
+  // remote.
+  const evalDbBase = `/tmp/brain-eval-${Date.now()}-${randomUUID().slice(0, 8)}${suffix ? `-${suffix}` : ""}`;
 
   if (cloneData) {
     cloneEvaluationData(evalDbBase);
@@ -37,20 +45,43 @@ export function prepareEvalEnvironment(
 
   copyEvaluationContent(evalDbBase, brainModelPath, config);
   createEvalGitRemote(evalDbBase);
+  // Before any brain boots: the seed agents are peers on .example hosts and
+  // every other external service is answered or refused, never reached.
+  serveSeedPeers(options);
 
   return evalDbBase;
 }
 
 /**
+ * Serve the eval network for this run's brain: the seed agents of the eval
+ * content it imports as peers, every external service answered as a
+ * provider or refused (eval-network.ts).
+ */
+export function serveSeedPeers(options: {
+  brainModelPath?: string | undefined;
+  config?: SeedContentConfig | undefined;
+  remoteUrl?: string | undefined;
+}): void {
+  const contentDir = resolveEvaluationContentDirectory(options);
+  serveEvalNetwork({
+    peers: contentDir ? readSeedPeers(contentDir) : [],
+    remoteUrl: options.remoteUrl,
+  });
+}
+
+/**
  * Boot an App with optional AI model override.
- * API key comes from process.env.AI_API_KEY (set per model iteration).
+ * Provider keys come from process.env (OPENAI_API_KEY, ANTHROPIC_API_KEY, …).
  */
 export async function bootEvalApp(options: BootEvalAppOptions): Promise<App> {
   const { evalDbBase, config, evalHandlerRegistry, model } = options;
   const evalConfig = {
     ...config,
+    // Even an empty account-settings store needs a sealer. Give an isolated
+    // evaluation its own key when the operator didn't supply one.
+    encryptionKey: config.encryptionKey ?? randomUUID(),
     database: undefined,
-    ...(model ? { aiModel: model } : {}),
+    ...(model && { ai: { ...config.ai, model } }),
     shellConfig: {
       ...config.shellConfig,
       database: { url: `file:${evalDbBase}.db` },

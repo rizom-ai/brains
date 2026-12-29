@@ -1,13 +1,22 @@
-import { createHash, randomUUID } from "node:crypto";
+import type {
+  ToolResponse,
+  InterfaceRuntime,
+  ChatContext,
+  Tool,
+} from "@brains/sdk/internal/interface-runtime";
+import { randomUUID } from "node:crypto";
 import { actorRefKey } from "@brains/contracts";
 import { z } from "@brains/utils/zod";
-import type { ToolResponse } from "@brains/mcp-service";
-import type {
-  Tool,
-  InterfacePluginContext,
-  ChatContext,
-} from "@brains/plugins";
+
+/** What the tools ask: the brain's agent, a turn and the answer to an approval. */
+export interface MCPToolHost {
+  readonly agent: Pick<
+    InterfaceRuntime["agent"],
+    "chat" | "confirmPendingAction"
+  >;
+}
 import { agentResponseToToolResponse } from "./agent-response-adapter";
+import { sha256Hex } from "@brains/utils/hash";
 
 const chatInputSchema = z.object({
   message: z.string().min(1),
@@ -16,8 +25,24 @@ const chatInputSchema = z.object({
     .min(1)
     .optional()
     .describe(
-      "Opaque conversation handle returned by a previous chat call. Omit it to start a new isolated conversation.",
+      "Use data.conversationId from a reply or args.conversationId from a confirmation request. Omit it to start a new conversation.",
     ),
+});
+
+const conversationReply = z.object({
+  text: z.string(),
+  conversationId: z.string(),
+  approvalState: z.enum(["approved", "cancelled"]).optional(),
+  readYourWrites: z
+    .array(
+      z.object({
+        toolName: z.string(),
+        entityType: z.string().optional(),
+        entityId: z.string().optional(),
+        jobId: z.string().optional(),
+      }),
+    )
+    .optional(),
 });
 
 const confirmInputSchema = z.object({
@@ -47,10 +72,7 @@ function getConversationRef(
     contextConversationId ??
     channelId ??
     `conversation-${randomUUID()}`;
-  const subjectScope = createHash("sha256")
-    .update(actorKey)
-    .digest("hex")
-    .slice(0, 16);
+  const subjectScope = sha256Hex(actorKey).slice(0, 16);
   return {
     handle,
     internalId: `mcp:${subjectScope}:${handle}`,
@@ -62,6 +84,8 @@ function getChatContext(
 ): ChatContext {
   return {
     userPermissionLevel: toolContext.userPermissionLevel ?? "public",
+    // A person's own token: the answer goes back to them alone.
+    ...(toolContext.actor.kind === "user" && { onlyAskerReads: true }),
     isAnchor: toolContext.isAnchor ?? false,
     interfaceType: "mcp",
     ...(toolContext.channelId ? { channelId: toolContext.channelId } : {}),
@@ -86,30 +110,20 @@ function getChatContext(
  * reads, mutations, and reasoned requests through the brain agent. Debug mode
  * may separately expose raw system tools to Admin operators.
  */
-export function createMCPTools(
-  _pluginId: string,
-  getContext: () => InterfacePluginContext | undefined,
-): Tool[] {
+export function createMCPTools(context: MCPToolHost): Tool[] {
   return [
     {
       name: "chat",
       description:
         "Talk to the brain for any request, including searching or retrieving content, reasoning across content, and creating, updating, or deleting content.",
       inputSchema: chatInputSchema.shape,
+      outputSchema: conversationReply,
       visibility: "public",
       sideEffects: "writes",
       agentTool: false,
       directMcpExposure: "basic",
       handler: async (rawInput, toolContext): Promise<ToolResponse> => {
         const input = chatInputSchema.parse(rawInput);
-        const context = getContext();
-        if (!context) {
-          return {
-            success: false,
-            error: "MCP chat tool is not initialized.",
-          };
-        }
-
         const conversation = getConversationRef(
           input,
           actorRefKey(toolContext.actor),
@@ -138,22 +152,15 @@ export function createMCPTools(
     {
       name: "confirm",
       description:
-        "Resolve a pending confirmation returned by chat. Use this only after chat returns needsConfirmation with an approvalId.",
+        "For needsConfirmation, show the user the summary and preview of each request, including additionalConfirmations. Call once per decision with that request's args.approvalId, args.conversationId and the user's confirmed boolean.",
       inputSchema: confirmInputSchema.shape,
+      outputSchema: conversationReply,
       visibility: "public",
       sideEffects: "writes",
       agentTool: false,
       directMcpExposure: "basic",
       handler: async (rawInput, toolContext): Promise<ToolResponse> => {
         const input = confirmInputSchema.parse(rawInput);
-        const context = getContext();
-        if (!context) {
-          return {
-            success: false,
-            error: "MCP confirm tool is not initialized.",
-          };
-        }
-
         const conversation = getConversationRef(
           input,
           actorRefKey(toolContext.actor),
@@ -178,6 +185,7 @@ export function createMCPTools(
 
         return agentResponseToToolResponse(response, {
           conversationId: conversation.handle,
+          approvalId: input.approvalId,
         });
       },
     },

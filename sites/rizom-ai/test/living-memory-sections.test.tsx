@@ -64,7 +64,7 @@ const rows = ["01", "02", "03"].map((no) => ({
 }));
 
 describe("the homepage story", () => {
-  test("keeps the section ids it routes, and none that other pages tell", () => {
+  test("keeps its section ids; no page shows them now", () => {
     expect(Object.keys(livingMemorySections.sections)).toEqual([
       "science",
       "turn",
@@ -72,16 +72,13 @@ describe("the homepage story", () => {
       "arc",
       "doors",
     ]);
-    const route = site.routes.find((route) => route.id === "living-memory");
-    expect(route?.sections).toEqual([
-      { id: "hero", template: "rizom:opening", dataQuery: {} },
-      { id: "science", template: "living-memory:science" },
-      { id: "turn", template: "living-memory:turn" },
-      { id: "growth", template: "living-memory:growth" },
-      { id: "arc", template: "living-memory:arc" },
-      { id: "doors", template: "living-memory:doors" },
-    ]);
-    expect(route?.path).toBe("/");
+    expect(
+      site.routes.flatMap((route) =>
+        (route.sections ?? []).filter((section) =>
+          section.template.startsWith("living-memory:"),
+        ),
+      ),
+    ).toEqual([]);
     expect(site.routes.some((route) => route.path === "/network")).toBe(false);
     expect(Object.keys(templates)).not.toContain("problem");
     expect(Object.keys(templates)).not.toContain("system");
@@ -136,17 +133,24 @@ describe("the homepage story", () => {
   });
 
   test("where this goes lists its three moves with their honest status", () => {
-    const html = renderSection("arc", {
+    const data = {
       cap: "Where this goes",
       claim: "Measure. Connect. *Coordinate.*",
+      introduction: "Two teams. *One question.*",
       rows,
+    };
+    expect(renderSection("arc", data)).not.toContain('class="onward"');
+    const html = renderSection("arc", {
+      ...data,
+      goalsLabel: "Read the goals",
     });
     expect(html).toMatch(/^<section id="arc" class="chapter">/);
+    expect(html).toContain("<p>Two teams. <em>One question.</em></p>");
     expect(html).toContain(
       '<dt>Title 01 <span class="status">In development</span></dt><dd>Explanation 01</dd>',
     );
     expect(html).toContain(
-      '<p class="onward"><a href="/foundation">The research behind it, at the Foundation</a></p>',
+      '<p class="onward"><a href="/common-sense#goals">Read the goals</a></p>',
     );
     expect(html).not.toContain("<details");
   });

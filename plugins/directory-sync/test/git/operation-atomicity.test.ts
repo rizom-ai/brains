@@ -1,11 +1,15 @@
 import { afterEach, describe, expect, it } from "bun:test";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createSilentLogger } from "@brains/test-utils";
 import { startTestBroker } from "./broker-git-sync";
-import { commitTouching, pointOriginAt, stallingRemote } from "./real-git";
-import type { GitBrokerServer } from "../../src/lib/broker/server";
+import {
+  commitTouching,
+  pointOriginAt,
+  runGit,
+  stallingRemote,
+} from "./real-git";
 
 /**
  * A Git operation is more than one command: a commit is `status`, `add -A`,
@@ -32,22 +36,15 @@ afterEach(async () => {
   scratch = undefined;
 });
 
-/** Wait until the owner reports a turn actually being held. */
-async function untilHolding(server: GitBrokerServer): Promise<void> {
-  const deadline = Date.now() + 20_000;
-  const poll = async (): Promise<void> => {
-    if (server.activity.activeRequestIds.length > 0) return;
-    if (Date.now() >= deadline) throw new Error("nothing took the turn");
-    await Bun.sleep(50);
-    return poll();
-  };
-  return poll();
-}
 describe.skipIf(!LINUX)("git operation atomicity", () => {
   it("runs no role's work inside another role's turn", async () => {
     scratch = await mkdtemp(join(tmpdir(), "operation-atomicity-"));
     const dataDir = join(scratch, "checkout");
+    const configured = join(scratch, "remote.git");
+    await mkdir(configured);
+    await runGit(["init", "--bare"], configured);
     const base = {
+      gitUrl: `file://${configured}`,
       logger: createSilentLogger(),
       dataDir,
       branch: "main",
@@ -71,7 +68,8 @@ describe.skipIf(!LINUX)("git operation atomicity", () => {
     const remote = stallingRemote();
     await pointOriginAt(dataDir, remote.gitUrl);
     const held = web.pull().catch(() => undefined);
-    await untilHolding(broker.server);
+    // Git has reached the remote, so the pull holds the turn.
+    await remote.connected;
 
     await writeFile(join(dataDir, "worker.md"), "worker work\n");
     const workerCommit = worker.commit("worker change");

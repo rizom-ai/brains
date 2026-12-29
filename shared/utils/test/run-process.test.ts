@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test";
+import { realpathSync } from "fs";
 import { runProcess, runProcessOrThrow } from "../src/run-process";
 
 describe("runProcess", () => {
@@ -19,7 +20,8 @@ describe("runProcess", () => {
   it("runs in the requested directory", async () => {
     const result = await runProcess(["pwd"], { cwd: "/tmp" });
 
-    expect(result.stdout.trim()).toBe("/tmp");
+    // `pwd` prints the resolved path; on macOS /tmp is a symlink.
+    expect(result.stdout.trim()).toBe(realpathSync("/tmp"));
   });
 
   it("writes stdin and closes it", async () => {
@@ -28,8 +30,8 @@ describe("runProcess", () => {
     expect(result.stdout).toBe("piped input");
   });
 
-  it("rejects an empty command rather than spawning nothing", () => {
-    expect(runProcess([])).rejects.toThrow("needs a command");
+  it("rejects an empty command rather than spawning nothing", async () => {
+    await expect(runProcess([])).rejects.toThrow("needs a command");
   });
 });
 
@@ -38,8 +40,8 @@ describe("runProcessOrThrow", () => {
     expect((await runProcessOrThrow(["echo", "fine"])).trim()).toBe("fine");
   });
 
-  it("throws with the exit code and stderr when it fails", () => {
-    expect(
+  it("throws with the exit code and stderr when it fails", async () => {
+    await expect(
       runProcessOrThrow(["sh", "-c", "echo boom >&2; exit 2"]),
     ).rejects.toThrow(/exited with 2: boom/);
   });

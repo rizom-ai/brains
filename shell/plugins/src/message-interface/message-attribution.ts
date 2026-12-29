@@ -18,6 +18,8 @@ export interface MessageSourceInput {
   channelName?: string;
   messageId?: string;
   threadId?: string;
+  /** Whether all of it is what the team said, and nothing a guest did. */
+  fromTeam?: boolean;
   metadata?: Record<string, unknown>;
 }
 
@@ -49,6 +51,7 @@ export function buildMessageSourceMetadata(
     ...(input.channelId ? { channelId: input.channelId } : {}),
     ...(input.channelName ? { channelName: input.channelName } : {}),
     ...(input.threadId ? { threadId: input.threadId } : {}),
+    ...(input.fromTeam ? { fromTeam: true } : {}),
     ...(input.metadata ? { metadata: input.metadata } : {}),
   };
 }

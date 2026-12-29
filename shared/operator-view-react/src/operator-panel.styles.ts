@@ -8,6 +8,7 @@ export const panelStyles: Record<
   | "neutralWash"
   | "goodWash"
   | "heading"
+  | "tintedTitle"
   | "title"
   | "source"
   | "grid",
@@ -28,9 +29,16 @@ export const panelStyles: Record<
     containerType: "inline-size",
   },
   tight: {
-    padding: { default: "14px 18px 16px", "@media (max-width: 640px)": 12 },
+    // On a phone every card insets its content alike.
+    padding: { default: "14px 18px 16px", "@media (max-width: 640px)": 14 },
   },
-  flushBottom: { padding: "16px 18px 0", overflow: "hidden" },
+  flushBottom: {
+    padding: {
+      default: "16px 18px 0",
+      "@media (max-width: 640px)": "14px 14px 0",
+    },
+    overflow: "hidden",
+  },
   fullWidth: { gridColumn: "1 / -1" },
   neutralWash: {
     backgroundImage:
@@ -45,15 +53,18 @@ export const panelStyles: Record<
     alignItems: {
       default: "baseline",
       "@media (max-width: 640px)": "flex-start",
+      "@container operator (max-width: 640px)": "flex-start",
     },
     justifyContent: "space-between",
     gap: 10,
     marginBottom: { default: 12, "@media (max-width: 640px)": 10 },
   },
+  tintedTitle: { color: "var(--console-text-dim)" },
   title: {
-    minWidth: 0,
+    flexShrink: 0,
+    whiteSpace: "nowrap",
     fontFamily: "var(--console-mono)",
-    fontSize: 10.5,
+    fontSize: 11,
     fontWeight: 500,
     letterSpacing: "0.16em",
     textTransform: "uppercase",
@@ -61,8 +72,11 @@ export const panelStyles: Record<
   },
   source: {
     minWidth: 0,
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    whiteSpace: "nowrap",
     fontFamily: "var(--console-mono)",
-    fontSize: { default: 10, "@media (max-width: 640px)": 8.5 },
+    fontSize: 11,
     letterSpacing: "0.04em",
     color: "var(--console-text-faint)",
   },
@@ -71,6 +85,7 @@ export const panelStyles: Record<
     gridTemplateColumns: {
       default: "repeat(2,minmax(0,1fr))",
       "@media (max-width: 900px)": "minmax(0,1fr)",
+      "@container operator (max-width: 900px)": "minmax(0,1fr)",
     },
     gap: { default: 14, "@media (max-width: 640px)": 9 },
     alignItems: "start",

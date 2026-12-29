@@ -23,7 +23,11 @@ describe("findEntityByIdentifier", () => {
       listEntities: async (): Promise<BaseEntity[]> => [],
     };
 
-    const found = await findEntityByIdentifier(service, "post", "post-1");
+    const found = await findEntityByIdentifier(
+      service,
+      { entityType: "post", identifier: "post-1" },
+      { visibilityScope: "public" },
+    );
 
     expect(found?.content).toBe(stored.content);
   });

@@ -1,6 +1,7 @@
 import { createMockJobQueueService } from "@brains/job-queue/test";
 import { createMockShell } from "@brains/plugins/test";
-import { describe, expect, it, spyOn } from "bun:test";
+import { describe, expect, it, mock, spyOn } from "bun:test";
+import { MessageBus } from "@brains/messaging-service";
 import type {
   IRuntimeStateStore,
   RuntimeStateRecordValue,
@@ -13,8 +14,10 @@ import { BunSchedulerBackend } from "@brains/scheduler";
 import { TestSchedulerBackend } from "@brains/scheduler/test";
 import { deferred } from "@brains/utils/deferred";
 import { DaemonRegistry } from "../src/daemon-registry";
+import { migrateJobQueue } from "@brains/job-queue/migrate";
 import { ENTITY_CHANNELS } from "@brains/contracts";
 import type { PeerChannel, PeerEvent } from "../src/peer-event-relay";
+import { createMockEmbeddingService } from "@brains/entity-service/test";
 
 function createTestConfig(dir: string): ShellConfigInput {
   return {
@@ -26,7 +29,11 @@ function createTestConfig(dir: string): ShellConfigInput {
     embeddingDatabase: { url: `file:${dir}/embeddings.db` },
     ai: {
       model: "claude-haiku-4-5",
-      apiKey: "test-key",
+      providerKeys: {
+        anthropic: "test-key",
+        openai: "test-key",
+        google: "test-key",
+      },
     },
   };
 }
@@ -52,7 +59,14 @@ describe("Shell service construction", () => {
         const shell = Shell.createFresh(
           {
             ...createTestConfig(testDir.dir),
-            ai: { model, apiKey: "test-key" },
+            ai: {
+              model,
+              providerKeys: {
+                anthropic: "test-key",
+                openai: "test-key",
+                google: "test-key",
+              },
+            },
             embedding: { enabled: embeddings },
           },
           { logger: createSilentLogger() },
@@ -77,7 +91,9 @@ describe("Shell service construction", () => {
             // Lexical mode must reach normal request validation, not wait for
             // a semantic index that is intentionally never built. No policy
             // is supplied, so this probe cannot reach provider execution.
-            expect(request).rejects.toThrow("Guest execution limits required");
+            await expect(request).rejects.toThrow(
+              "Guest execution limits required",
+            );
           }
           expect(network).not.toHaveBeenCalled();
         } finally {
@@ -150,7 +166,43 @@ describe("Shell service construction", () => {
     }
   });
 
-  it("does not register the host retention daemon in an execution-only worker", async () => {
+  it("checks failed generations only on a scheduled serving cycle and stops on shutdown", async () => {
+    const dir = await createTestDirectory();
+    const scheduler = new TestSchedulerBackend();
+    const scheduled = spyOn(
+      BunSchedulerBackend.prototype,
+      "scheduleInterval",
+    ).mockImplementation((interval, callback) =>
+      scheduler.scheduleInterval(interval, callback),
+    );
+    const logger = createSilentLogger();
+    const registry = DaemonRegistry.createFresh(logger);
+    const shell = Shell.createFresh(createTestConfig(dir.dir), {
+      logger,
+      daemonRegistry: registry,
+    });
+    try {
+      const expire = spyOn(
+        shell.getEntityService(),
+        "expireGenerationStubs",
+      ).mockResolvedValue(0);
+      expect(registry.get("shell:generation-retention")?.status).toBe(
+        "stopped",
+      );
+      await registry.start("shell:generation-retention");
+      await scheduler.tickIntervals();
+      expect(expire).toHaveBeenCalledTimes(1);
+      await shell.shutdown();
+      await scheduler.tickIntervals();
+      expect(expire).toHaveBeenCalledTimes(1);
+    } finally {
+      await shell.shutdown();
+      scheduled.mockRestore();
+      await dir.cleanup();
+    }
+  });
+
+  it("neither registers nor unregisters serving daemons in a worker", async () => {
     const testDir = await createTestDirectory();
     const logger = createSilentLogger();
     const registry = DaemonRegistry.createFresh(logger);
@@ -159,8 +211,14 @@ describe("Shell service construction", () => {
       { logger, daemonRegistry: registry },
       { processRole: "worker" },
     );
+    const unregister = spyOn(registry, "unregister");
     try {
       expect(registry.has("shell:guest-retention")).toBe(false);
+      expect(registry.has("shell:generation-retention")).toBe(false);
+      expect(registry.has("shell:recurring-checks")).toBe(false);
+      await shell.shutdown();
+      expect(unregister).not.toHaveBeenCalledWith("shell:guest-retention");
+      expect(unregister).not.toHaveBeenCalledWith("shell:recurring-checks");
     } finally {
       await shell.shutdown();
       await testDir.cleanup();
@@ -200,6 +258,53 @@ describe("Shell service construction", () => {
     expect(sent).toHaveLength(1);
   });
 
+  it("detaches both directions of the relay on early construction failure", async () => {
+    const testDir = await createTestDirectory();
+    const logger = createSilentLogger();
+    const messageBus = MessageBus.createFresh(logger);
+    const deliver = spyOn(messageBus, "deliverPeer");
+    const listeners = new Set<(event: PeerEvent) => void>();
+    const peerChannel: PeerChannel = {
+      send: mock(() => {}),
+      onEvent: mock((listener) => {
+        listeners.add(listener);
+        return () => listeners.delete(listener);
+      }),
+    };
+    try {
+      expect(() =>
+        Shell.createFresh(
+          createTestConfig(testDir.dir),
+          {
+            logger,
+            messageBus,
+            get templateRegistry(): never {
+              throw new Error("template registry failed");
+            },
+          },
+          { peerChannel },
+        ),
+      ).toThrow("template registry failed");
+      // Its events and its requests; a failed construction hears neither.
+      expect(peerChannel.onEvent).toHaveBeenCalledTimes(2);
+      expect(listeners.size).toBe(0);
+      const event = {
+        type: ENTITY_CHANNELS.updated,
+        payload: { entityType: "note", entityId: "after-failure" },
+      };
+      for (const receive of listeners) receive(event);
+      await messageBus.send({
+        ...event,
+        sender: "entity-service",
+        broadcast: true,
+      });
+      expect(deliver).not.toHaveBeenCalled();
+      expect(peerChannel.send).not.toHaveBeenCalled();
+    } finally {
+      await testDir.cleanup();
+    }
+  });
+
   it("closes acquired services when later construction fails", async () => {
     const testDir = await createTestDirectory();
     const constructionError = new Error("shell wiring failed");
@@ -222,20 +327,10 @@ describe("Shell service construction", () => {
 
     const dependencies: ShellDependencies = {
       logger: createSilentLogger("test"),
-      embeddingService: {
-        dimensions: 1536,
-        generateEmbedding: async () => ({
-          embedding: new Float32Array(1536).fill(0.1),
-          usage: { tokens: 1 },
-        }),
-        generateEmbeddings: async (texts: string[]) => ({
-          embeddings: texts.map(() => new Float32Array(1536).fill(0.1)),
-          usage: { tokens: texts.length },
-        }),
-      },
+      embeddingService: createMockEmbeddingService(),
       runtimeStateService: {
         initialize: async (): Promise<void> => {},
-        scoped: <T>(): IRuntimeStateStore<T> => ({
+        scoped: <T, TInput = T>(): IRuntimeStateStore<T, TInput> => ({
           get: async (): Promise<T | null> => null,
           has: async (): Promise<boolean> => false,
           set: async (): Promise<void> => {},
@@ -287,6 +382,40 @@ describe("Shell service construction", () => {
       inboxRegistry.finalize();
       expect(inboxRegistry.listSources()).toEqual([]);
     } finally {
+      await testDir.cleanup();
+    }
+  });
+});
+
+describe("Shell job queue versioning", () => {
+  it("records the brain version on every job it queues", async () => {
+    const testDir = await createTestDirectory();
+    const config = createTestConfig(testDir.dir);
+    await migrateJobQueue({ url: `file:${testDir.dir}/jobs.db` });
+    const shell = Shell.createFresh(
+      { ...config, version: "0.2.0-alpha.613" },
+      { logger: createSilentLogger() },
+    );
+    try {
+      const queue = shell.getJobQueueService();
+      queue.registerHandler("test:versioned", {
+        validateAndParse: (data) => data,
+        process: async () => undefined,
+      });
+      const jobId = await queue.enqueue({
+        type: "test:versioned",
+        data: {},
+        options: {
+          source: "test",
+          metadata: { operationType: "data_processing" },
+        },
+      });
+
+      expect(await queue.getStatus(jobId)).toMatchObject({
+        brainVersion: "0.2.0-alpha.613",
+      });
+    } finally {
+      await shell.shutdown();
       await testDir.cleanup();
     }
   });

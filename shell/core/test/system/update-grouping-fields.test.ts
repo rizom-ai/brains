@@ -13,6 +13,7 @@ import { createSilentLogger, createTestDirectory } from "@brains/test-utils";
 import { z } from "@brains/utils/zod";
 import { createEntityUpdateTool } from "../../src/system/entity-update-tool";
 import { createMockSystemServices } from "./mock-services";
+import { createRefusingEmbeddingService } from "@brains/entity-service/test";
 
 const metadataSchema = z.object({ title: z.string() });
 const schema = baseEntitySchema.extend({
@@ -81,15 +82,7 @@ async function fixture(
     logger,
     jobQueueService: createMockShell().getJobQueueService(),
     embeddingsEnabled: false,
-    embeddingService: {
-      dimensions: 1536,
-      generateEmbedding: async () => {
-        throw new Error("Unexpected embedding");
-      },
-      generateEmbeddings: async () => {
-        throw new Error("Unexpected embedding");
-      },
-    },
+    embeddingService: createRefusingEmbeddingService(),
   });
   await service.initialize();
   const tool = createEntityUpdateTool(
@@ -132,7 +125,6 @@ test("extension updates confirm source values and persist through owner strippin
     entityType: "entry",
     id: "same",
     operation: {
-      kind: "fields",
       fields: { clients: ["Beta"], projects: null },
     },
   };
@@ -183,7 +175,7 @@ test("extension updates confirm source values and persist through owner strippin
     await exec({
       entityType: "entry",
       id: "same",
-      operation: { kind: "fields", fields: { clients: null } },
+      operation: { fields: { clients: null } },
     }),
   );
   expect(removal.preview).toContain('clients: ["Beta"] → (removed)');
@@ -207,7 +199,7 @@ test("a persist policy changed after confirmation preparation refuses the tool w
     await exec({
       entityType: "entry",
       id: "same",
-      operation: { kind: "fields", fields: { clients: ["Beta"] } },
+      operation: { fields: { clients: ["Beta"] } },
     }),
   );
   registry.registerPersistValidator("entry", async () => {
@@ -238,7 +230,7 @@ test.each([null, "Acme", { name: "Acme" }, [3]])(
       await exec({
         entityType: "entry",
         id: "same",
-        operation: { kind: "fields", fields: { clients: ["Beta"] } },
+        operation: { fields: { clients: ["Beta"] } },
       }),
     );
     expect(result.preview).toContain(
@@ -250,8 +242,7 @@ test.each([null, "Acme", { name: "Acme" }, [3]])(
         entityType: "entry",
         id: "same",
         operation: {
-          kind: "content",
-          content: "---\ntitle: Brief\n---\n\nReplacement",
+          document: "---\ntitle: Brief\n---\n\nReplacement",
         },
       }),
     );
@@ -273,7 +264,7 @@ test("invalid extension writes cannot request confirmation or change source", as
     await exec({
       entityType: "entry",
       id: "same",
-      operation: { kind: "fields", fields: { clients: [12] } },
+      operation: { fields: { clients: [12] } },
     }),
   ).toMatchObject({ success: false });
   expect(

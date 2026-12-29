@@ -46,7 +46,7 @@ describe("ReactBuilder - Snapshotted Public Assets", () => {
   });
 
   test("rejects snapshotted paths that escape output", async () => {
-    expect(
+    await expect(
       writePublicAssets(
         { "../outside.bin": "AA==" },
         new AbortController().signal,
@@ -191,7 +191,7 @@ describe("ReactBuilder - Inline Static Assets (from SitePackage)", () => {
         outputDir,
         logger,
       );
-      expect(writePromise).rejects.toThrow("path contains a .. segment");
+      await expect(writePromise).rejects.toThrow("path contains a .. segment");
       await writePromise.catch(() => undefined);
       expect(mkdirMock).not.toHaveBeenCalled();
       expect(writeFileMock).not.toHaveBeenCalled();

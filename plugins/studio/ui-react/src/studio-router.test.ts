@@ -13,6 +13,7 @@ import {
   createStudioRouter,
   resolveStudioHomePath,
   resolveStudioWorkspaceAlias,
+  studioWorkspaceHref,
 } from "./studio-router";
 
 describe("Studio browser router", () => {
@@ -28,6 +29,13 @@ describe("Studio browser router", () => {
     expect(
       resolveStudioHomePath("/studio", [], [{ id: "studio:account" }]),
     ).toBe(studioWorkspacePath("/studio", "studio:account"));
+    expect(
+      resolveStudioHomePath(
+        "/studio",
+        [],
+        [{ id: "studio:account" }, { id: "studio:shared" }],
+      ),
+    ).toBe(studioWorkspacePath("/studio", "studio:shared"));
   });
 
   it("resolves retired workspace ids to canonical tabbed deep links", () => {
@@ -80,5 +88,14 @@ describe("Studio browser router", () => {
     expect(history.location.pathname).toBe("/studio/entities/post");
     history.forward();
     expect(history.location.pathname).toBe("/studio/entities/post/field-notes");
+  });
+});
+
+describe("studioWorkspaceHref", () => {
+  it("links Chat at its own door and every other workspace by its path", () => {
+    expect(studioWorkspaceHref("/studio", "web-chat:chat")).toBe("/chat");
+    expect(studioWorkspaceHref("/studio", "unified-inbox:inbox")).toBe(
+      "/studio/workspaces/unified-inbox%3Ainbox",
+    );
   });
 });

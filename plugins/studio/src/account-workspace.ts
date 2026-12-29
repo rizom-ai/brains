@@ -1,9 +1,40 @@
-import type { UserPermissionLevel } from "@brains/plugins";
+import type {
+  CapabilityType,
+  ConnectionType,
+} from "@brains/contracts/owner-connection";
+import type { StudioContext } from "./studio-context";
+import type { UserPermissionLevel } from "@brains/sdk/interfaces";
 
-import { STUDIO_ACCOUNT_WORKSPACE_ID } from "@brains/contracts";
+import {
+  STUDIO_ACCOUNT_WORKSPACE_ID,
+  STUDIO_SHARED_WORKSPACE_ID,
+} from "@brains/contracts";
 
-export { STUDIO_ACCOUNT_WORKSPACE_ID };
+export { STUDIO_ACCOUNT_WORKSPACE_ID, STUDIO_SHARED_WORKSPACE_ID };
 export const STUDIO_ACCOUNT_WORKSPACE_RENDERER = "StudioAccountWorkspace";
+export const STUDIO_SHARED_RENDERER = "StudioSharedWithMe";
+/** A Public reader's Library shelf of one type's published records. */
+export const STUDIO_PUBLISHED_RENDERER = "StudioPublishedShelf";
+export const STUDIO_PUBLISHED_PREFIX = "studio:published:";
+export const STUDIO_CONNECTIONS_ID = "studio:connections";
+export const STUDIO_CONNECTIONS_RENDERER = "StudioConnections";
+export const STUDIO_APPEARANCE_ID = "studio:appearance";
+export const STUDIO_APPEARANCE_RENDERER = "StudioAppearance";
+export const STUDIO_MODELS_ID = "studio:models";
+export const STUDIO_MODELS_RENDERER = "StudioModels";
+export const STUDIO_CAPABILITIES_ID = "studio:capabilities";
+export const STUDIO_CAPABILITIES_RENDERER = "StudioCapabilities";
+
+const connections: StudioPrivateWorkspaceDescriptor = {
+  id: STUDIO_CONNECTIONS_ID,
+  pluginId: "studio",
+  label: "Connections",
+  rendererName: STUDIO_CONNECTIONS_RENDERER,
+  priority: 40,
+  permission: "admin",
+  entityTypes: [],
+  section: "brain",
+};
 
 interface StudioAccountWorkspaceDefinition {
   readonly id: typeof STUDIO_ACCOUNT_WORKSPACE_ID;
@@ -15,14 +46,27 @@ interface StudioAccountWorkspaceDefinition {
   readonly entityTypes: readonly [];
 }
 
-export interface StudioAccountWorkspaceDescriptor {
-  readonly id: typeof STUDIO_ACCOUNT_WORKSPACE_ID;
-  readonly pluginId: "studio";
-  readonly label: string;
-  readonly rendererName: typeof STUDIO_ACCOUNT_WORKSPACE_RENDERER;
-  readonly priority: number;
-  readonly permission: UserPermissionLevel;
-  readonly entityTypes: readonly [];
+interface StudioPrivateWorkspaceDescriptor extends Omit<
+  StudioAccountWorkspaceDefinition,
+  "id" | "rendererName"
+> {
+  readonly section: "brain" | "library";
+  readonly connections?: readonly ConnectionType[];
+  readonly capabilities?: readonly CapabilityType[];
+  readonly id:
+    | typeof STUDIO_SHARED_WORKSPACE_ID
+    | typeof STUDIO_ACCOUNT_WORKSPACE_ID
+    | typeof STUDIO_CONNECTIONS_ID
+    | typeof STUDIO_APPEARANCE_ID
+    | typeof STUDIO_MODELS_ID
+    | typeof STUDIO_CAPABILITIES_ID;
+  readonly rendererName:
+    | typeof STUDIO_SHARED_RENDERER
+    | typeof STUDIO_ACCOUNT_WORKSPACE_RENDERER
+    | typeof STUDIO_CONNECTIONS_RENDERER
+    | typeof STUDIO_APPEARANCE_RENDERER
+    | typeof STUDIO_MODELS_RENDERER
+    | typeof STUDIO_CAPABILITIES_RENDERER;
 }
 
 /**
@@ -45,15 +89,34 @@ const permissionRank: Record<UserPermissionLevel, number> = {
   admin: 2,
 };
 
+/** The connections installed; only the Anchor is offered a form's next step. */
+export function studioConnections(
+  context: Pick<StudioContext, "ownerSurfaces">,
+  isAnchor = false,
+): ConnectionType[] {
+  return context
+    .ownerSurfaces()
+    .filter((item) => item.kind === "connection")
+    .map((item) => (isAnchor ? item : { ...item, next: undefined }));
+}
+
+export function studioCapabilities(context: StudioContext): CapabilityType[] {
+  return context.ownerSurfaces().filter((item) => item.kind === "capability");
+}
 export function listBuiltInStudioWorkspaces(
   permissionLevel: UserPermissionLevel,
-): StudioAccountWorkspaceDescriptor[] {
+  available: readonly ConnectionType[] = [],
+  capabilities: readonly CapabilityType[] = [],
+  models = false,
+  dashboard = false,
+): StudioPrivateWorkspaceDescriptor[] {
   if (
     permissionRank[permissionLevel] <
     permissionRank[STUDIO_ACCOUNT_WORKSPACE.permission]
   ) {
     return [];
   }
+  const shared = available.filter((type) => type.workspace !== "models");
   return [
     {
       id: STUDIO_ACCOUNT_WORKSPACE.id,
@@ -63,6 +126,64 @@ export function listBuiltInStudioWorkspaces(
       priority: STUDIO_ACCOUNT_WORKSPACE.priority,
       permission: STUDIO_ACCOUNT_WORKSPACE.permission,
       entityTypes: STUDIO_ACCOUNT_WORKSPACE.entityTypes,
+      // Reached from the account menu, not from a section's list.
+      section: "brain",
     },
+    // Grants widen what Public and Trusted readers see; an Admin reads all.
+    ...(permissionLevel === "admin"
+      ? []
+      : [
+          {
+            id: STUDIO_SHARED_WORKSPACE_ID,
+            pluginId: "studio",
+            label: "Shared with me",
+            rendererName: STUDIO_SHARED_RENDERER,
+            priority: 1,
+            permission: "public",
+            entityTypes: [],
+            section: "library",
+          } satisfies StudioPrivateWorkspaceDescriptor,
+        ]),
+    ...(dashboard && permissionLevel === "admin"
+      ? [
+          {
+            ...connections,
+            id: STUDIO_APPEARANCE_ID,
+            rendererName: STUDIO_APPEARANCE_RENDERER,
+            // Apart from Account's Appearance, which is this device's light or dark.
+            label: "Dashboard appearance",
+            priority: 38,
+          } satisfies StudioPrivateWorkspaceDescriptor,
+        ]
+      : []),
+    ...(models && permissionLevel === "admin"
+      ? [
+          {
+            ...connections,
+            id: STUDIO_MODELS_ID,
+            rendererName: STUDIO_MODELS_RENDERER,
+            label: "Models",
+            connections: available.filter(
+              (type) => type.workspace === "models",
+            ),
+            priority: 39,
+          } satisfies StudioPrivateWorkspaceDescriptor,
+        ]
+      : []),
+    ...(shared.length && permissionLevel === "admin"
+      ? [{ ...connections, connections: shared }]
+      : []),
+    ...(capabilities.length && permissionLevel === "admin"
+      ? [
+          {
+            ...connections,
+            id: STUDIO_CAPABILITIES_ID,
+            rendererName: STUDIO_CAPABILITIES_RENDERER,
+            label: "Capabilities",
+            priority: 41,
+            capabilities,
+          } satisfies StudioPrivateWorkspaceDescriptor,
+        ]
+      : []),
   ];
 }

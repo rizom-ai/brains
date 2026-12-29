@@ -1,13 +1,13 @@
+import type { ChatHost } from "./chat-host";
+import type { UserPermissionLevel } from "@brains/sdk/interfaces";
+import type { StructuredChatCard } from "@brains/contracts";
 import {
   canReceiveNativeArtifactFile,
   getArtifactEntityFilename,
-  parseArtifactDataUrl,
+  readArtifactContent,
   resolveArtifactEntityRefFromCard,
   resolveMessageArtifactAccess,
-  type InterfacePluginContext,
-  type StructuredChatCard,
-  type UserPermissionLevel,
-} from "@brains/plugins";
+} from "@brains/sdk/internal/interface-runtime";
 import type { FileUpload } from "chat";
 
 const CHAT_NATIVE_ARTIFACT_MAX_BYTES = 8 * 1024 * 1024;
@@ -19,7 +19,7 @@ const NON_DELIVERABLE_ARTIFACT_STATUSES = new Set([
 ]);
 
 interface ArtifactDeliveryDeps {
-  getContext: () => InterfacePluginContext | undefined;
+  host: ChatHost;
   getDisplayBaseUrl: () => string | undefined;
   logger: {
     debug: (message: string, context?: Record<string, unknown>) => void;
@@ -30,7 +30,7 @@ interface ArtifactDeliveryDeps {
  * Resolves which generated artifacts to deliver to a chat caller: native files
  * for artifacts visible to their permission level, plus the ids of cards whose
  * artifact exists but is out of scope (so their links/metadata can be
- * suppressed). Pure delivery policy — extracted from ChatInterface and shared by
+ * suppressed). Pure delivery policy — extracted from the chat interface and shared by
  * both the normal-response and confirmation-response render paths.
  */
 export class ArtifactDeliveryResolver {
@@ -42,7 +42,12 @@ export class ArtifactDeliveryResolver {
 
   async resolve(
     cards: StructuredChatCard[] | undefined,
-    userLevel: UserPermissionLevel,
+    levels: {
+      /** What the place the files go to may show. */
+      content: UserPermissionLevel;
+      /** The asker's own: whether they are sent files at all. */
+      asker: UserPermissionLevel;
+    },
   ): Promise<{
     files: FileUpload[];
     deniedCardIds: Set<string>;
@@ -51,7 +56,7 @@ export class ArtifactDeliveryResolver {
     const files: FileUpload[] = [];
     const deniedCardIds = new Set<string>();
     const deliveredCardIds = new Set<string>();
-    if (!cards || !this.deps.getContext()) {
+    if (!cards) {
       return { files, deniedCardIds, deliveredCardIds };
     }
 
@@ -63,7 +68,7 @@ export class ArtifactDeliveryResolver {
       );
       if (!entityRef) continue;
 
-      const resolved = await this.resolveCard(card, entityRef, userLevel).catch(
+      const resolved = await this.resolveCard(card, entityRef, levels).catch(
         (error: unknown) => {
           this.deps.logger.debug("Failed to resolve chat artifact file", {
             error,
@@ -84,16 +89,20 @@ export class ArtifactDeliveryResolver {
   private async resolveCard(
     card: Extract<StructuredChatCard, { kind: "attachment" }>,
     entityRef: NonNullable<ReturnType<typeof resolveArtifactEntityRefFromCard>>,
-    userLevel: UserPermissionLevel,
+    levels: { content: UserPermissionLevel; asker: UserPermissionLevel },
   ): Promise<{ file?: FileUpload; denied?: boolean }> {
-    const context = this.deps.getContext();
-    if (!context) return {};
+    const context = this.deps.host;
 
     const access = await resolveMessageArtifactAccess({
       entityRef,
-      userLevel,
+      userLevel: levels.content,
+      // Access checks read references; bytes load only for delivery, and only
+      // for the record read at the caller's scope.
       getEntity: (ref, visibilityScope) =>
-        context.entityService.getEntity({ ...ref, visibilityScope }),
+        context.entityReads.getEntity({
+          ...ref,
+          visibilityScope,
+        }),
     });
     if (access.status === "denied") return { denied: true };
     if (access.status !== "visible") return {};
@@ -105,15 +114,19 @@ export class ArtifactDeliveryResolver {
     ) {
       return {};
     }
-    if (typeof entity.content !== "string") return {};
-    if (!canReceiveNativeArtifactFile(userLevel)) return {};
+    if (!canReceiveNativeArtifactFile(levels.asker)) return {};
 
-    const parsed = parseArtifactDataUrl(entityRef.entityType, entity.content);
+    const parsed = await readArtifactContent(
+      context.entityReads,
+      entityRef.entityType,
+      entity,
+      CHAT_NATIVE_ARTIFACT_MAX_BYTES,
+    );
     if (!parsed) return {};
-    if (parsed.data.byteLength > CHAT_NATIVE_ARTIFACT_MAX_BYTES) {
+    if (parsed.status === "oversized") {
       this.deps.logger.debug("Skipping oversized chat artifact upload", {
         cardId: card.id,
-        sizeBytes: parsed.data.byteLength,
+        sizeBytes: parsed.sizeBytes,
       });
       return {};
     }

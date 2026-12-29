@@ -1,5 +1,6 @@
 import type { BootMode } from "@brains/core";
 import type { Tool } from "@brains/mcp-service";
+import type { LoadableBrainDefinition } from "./definition-registry";
 
 /**
  * In-process brain boot.
@@ -20,6 +21,8 @@ export interface BootedBrain {
       getCliTools(): Array<{ pluginId: string; tool: Tool }>;
       listTools(): Array<{ pluginId: string; tool: Tool }>;
     };
+    /** Holds the auth service a brain bound, if it has one. */
+    getAuthRegistry?(): { get(): unknown };
   };
   stop?(): Promise<void>;
 }
@@ -30,11 +33,13 @@ export interface BootFlags {
   childRole?: "web" | "worker";
   migrationsCompleted?: boolean;
   operation?: "migrate";
+  /** Stop the brain when its stdin ends: it serves MCP over stdio. */
+  stopOnStdinEnd?: boolean;
 }
 
 type BootFn = (
   cwd: string,
-  definition: unknown,
+  definition: LoadableBrainDefinition,
   flags: BootFlags,
 ) => Promise<BootedBrain | void>;
 
@@ -52,7 +57,7 @@ export function setBootFn(fn: BootFn): void {
  */
 export async function bootBrain(
   cwd: string,
-  definition: unknown,
+  definition: LoadableBrainDefinition,
   flags: BootFlags,
 ): Promise<BootedBrain | void> {
   if (!registeredBootFn) {

@@ -1,8 +1,5 @@
-export function roleLabel(value: string): string {
-  return value.length === 0
-    ? value
-    : `${value.slice(0, 1).toUpperCase()}${value.slice(1)}`;
-}
+import { capitalize } from "@brains/utils/string-utils";
+import type { AuthAccountSessionSummary } from "@brains/contracts";
 
 export function initials(displayName: string): string {
   return displayName
@@ -27,7 +24,62 @@ export function studioEntityHref(
   return `${base}/entities/${encodeURIComponent(entityType)}/${encodeURIComponent(entityId)}`;
 }
 
-/** An account timestamp as ISO text; session times arrive in seconds. */
-export function accountTimestamp(value: number, milliseconds = false): string {
-  return new Date(milliseconds ? value : value * 1000).toISOString();
+const MONTHS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+] as const;
+
+/**
+ * An account date as a person reads it, "1 Jan 2025", on the reader's own
+ * calendar; session and app password times arrive in seconds.
+ */
+export function accountDate(value: number, milliseconds = false): string {
+  const date = new Date(milliseconds ? value : value * 1000);
+  return `${date.getDate()} ${MONTHS[date.getMonth()]} ${date.getFullYear()}`;
+}
+
+const CHANNEL_NAMES: Readonly<Record<string, string>> = {
+  email: "Email",
+  discord: "Discord",
+  slack: "Slack",
+  matrix: "Matrix",
+  mcp: "MCP",
+  telegram: "Telegram",
+  whatsapp: "WhatsApp",
+  signal: "Signal",
+  github: "GitHub",
+  linkedin: "LinkedIn",
+};
+
+/** A linked channel's type as a name: "email" reads "Email". */
+export function channelName(type: string): string {
+  return CHANNEL_NAMES[type] ?? capitalize(type);
+}
+
+/**
+ * A session row's name, and the device to show in its detail line. A session
+ * with a device is named by it ("Firefox on macOS"); the current session keeps
+ * its own name and carries the device in its detail instead.
+ */
+export function accountSessionRow(
+  session: AuthAccountSessionSummary,
+  names: { current: string; unlabeled: string },
+): { name: string; device?: string } {
+  if (session.current) {
+    return {
+      name: names.current,
+      ...(session.device ? { device: session.device } : {}),
+    };
+  }
+  return { name: session.device ?? names.unlabeled };
 }

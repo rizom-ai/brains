@@ -1,11 +1,25 @@
-import { afterEach, beforeEach, expect, mock } from "bun:test";
-import { createExternalActorId } from "@brains/contracts";
+import { afterEach, beforeEach, expect, mock, spyOn } from "bun:test";
+import {
+  createExternalActorId,
+  spendReserveContract,
+  spendSettleContract,
+} from "@brains/contracts";
 import { createPluginHarness } from "@brains/plugins/test";
 import type { PluginTestHarness } from "@brains/plugins/test";
-import type { ChatContext, ToolActivityEvent } from "@brains/plugins";
+import {
+  instantiatePluginPackageDefinition,
+  type ChatContext,
+  type IShell,
+  type Plugin,
+  type ToolActivityEvent,
+  type WebRouteDefinition,
+} from "@brains/plugins";
+import type { Logger } from "@brains/utils/logger";
 import { z } from "@brains/utils/zod";
 import type {
+  ChatConfigInput,
   DiscordChatAdapterConfig,
+  MatrixChatAdapterConfig,
   SlackChatAdapterConfig,
 } from "../../src/config";
 import type {
@@ -14,10 +28,8 @@ import type {
   GatewayListenerOptions,
 } from "../../src/types";
 import type { Mock } from "bun:test";
-import type { ActionEvent, CardElement, StateAdapter } from "chat";
-// Type-only, so it is erased and cannot evaluate the module before the
-// mock.module() registrations below.
-import type * as ChatInterfaceModule from "../../src/chat-interface";
+import type { ActionEvent, Adapter, CardElement, StateAdapter } from "chat";
+import type { ChatInterfaceDeps } from "../../src/chat-interface";
 import type { ChatIdentityAccess } from "../../src/chat-identity";
 
 export const discordExternalIdentity: {
@@ -48,8 +60,20 @@ export interface MockAgentService extends HarnessAgentService {
   invalidateAgent: () => void;
 }
 
+type MockReaction = Mock<
+  (threadId: string, messageId: string, emoji: string) => Promise<void>
+>;
+
+function createReactionMock(): MockReaction {
+  return mock((_threadId: string, _messageId: string, _emoji: string) =>
+    Promise.resolve(),
+  );
+}
+
 export interface MockDiscordAdapter extends DiscordChatAdapter {
   name: "discord";
+  addReaction: MockReaction;
+  removeReaction: MockReaction;
   startGatewayListener: Mock<
     (
       options: GatewayListenerOptions,
@@ -77,6 +101,8 @@ interface SlackAdapterFactoryConfig {
 
 export interface MockSlackAdapter {
   name: "slack";
+  addReaction: MockReaction;
+  removeReaction: MockReaction;
   handleWebhook: Mock<() => Promise<Response>>;
   startSocketModeListener: Mock<
     (
@@ -104,13 +130,52 @@ type HarnessFetch = (
   init?: RequestInit,
 ) => Promise<Response>;
 
+export interface MockMatrixAdapter {
+  name: "matrix";
+  openDM: Mock<(userId: string) => Promise<string>>;
+}
+
+export interface MatrixAdapterFactoryConfig {
+  baseURL: string;
+  encryption?: () => { deviceID: string; recoveryKey: string } | undefined;
+  auth: {
+    type: "password";
+    username: string;
+    password: string;
+    userID: string;
+  };
+  userName?: string;
+  isDirect?: (room: { memberCount: number; memberIDs: string[] }) => boolean;
+  inviteAutoJoin?: {
+    inviterAllowlist?: string[];
+    accept?: (invite: {
+      roomID: string;
+      inviter: string | undefined;
+      isDirect: boolean;
+    }) => Promise<boolean>;
+    joined?: (roomID: string) => Promise<void>;
+  };
+  matrixSDKLogLevel?: string;
+}
+
 interface HarnessState {
   discordAdapter: MockDiscordAdapter | undefined;
   slackAdapter: MockSlackAdapter | undefined;
+  matrixAdapter: MockMatrixAdapter | undefined;
   resolveIdentityAccess: ResolveIdentityAccessMock | undefined;
   sdkInstances: MockChatSdk[];
+  /** What the next Chat SDK apps to initialize fail with, one each. */
+  initializeFailures: unknown[];
   /** What the interface's attachment downloader reaches. Swap it per test. */
   fetch: HarnessFetch;
+}
+
+/**
+ * Make the next Chat SDK apps fail to initialize, one error each, whichever
+ * app is asked: a start that is tried again builds a new app.
+ */
+export function failNextInitializations(...errors: unknown[]): void {
+  state().initializeFailures.push(...errors);
 }
 
 /**
@@ -138,6 +203,7 @@ function state(): HarnessState {
 export interface LastAdapterAccess {
   discord: MockDiscordAdapter | undefined;
   slack: MockSlackAdapter | undefined;
+  matrix: MockMatrixAdapter | undefined;
 }
 
 /** The adapters the most recent mount built, scoped to the running test. */
@@ -154,6 +220,12 @@ export const lastAdapter: LastAdapterAccess = {
   set slack(adapter: MockSlackAdapter | undefined) {
     state().slackAdapter = adapter;
   },
+  get matrix(): MockMatrixAdapter | undefined {
+    return state().matrixAdapter;
+  },
+  set matrix(adapter: MockMatrixAdapter | undefined) {
+    state().matrixAdapter = adapter;
+  },
 };
 
 export const createDiscordAdapterMock: Mock<
@@ -161,6 +233,8 @@ export const createDiscordAdapterMock: Mock<
 > = mock((_config: DiscordAdapterFactoryConfig): MockDiscordAdapter => {
   lastAdapter.discord = {
     name: "discord",
+    addReaction: createReactionMock(),
+    removeReaction: createReactionMock(),
     startGatewayListener: mock(
       (
         _options: GatewayListenerOptions,
@@ -180,6 +254,8 @@ export const createSlackAdapterMock: Mock<
 > = mock((_config: SlackAdapterFactoryConfig): MockSlackAdapter => {
   lastAdapter.slack = {
     name: "slack",
+    addReaction: createReactionMock(),
+    removeReaction: createReactionMock(),
     handleWebhook: mock(() => Promise.resolve(new Response("slack ok"))),
     startSocketModeListener: mock(
       (
@@ -191,6 +267,18 @@ export const createSlackAdapterMock: Mock<
     ),
   };
   return lastAdapter.slack;
+});
+
+export const createMatrixAdapterMock: Mock<
+  (config: MatrixAdapterFactoryConfig) => MockMatrixAdapter
+> = mock((_config: MatrixAdapterFactoryConfig): MockMatrixAdapter => {
+  lastAdapter.matrix = {
+    name: "matrix",
+    openDM: mock((userId: string) =>
+      Promise.resolve(`matrix:${encodeURIComponent(`!dm-${userId}`)}`),
+    ),
+  };
+  return lastAdapter.matrix;
 });
 
 interface MockMemoryState {
@@ -274,7 +362,11 @@ export class MockChatSdk {
     discord?: Mock<(request: Request) => Promise<Response>>;
     slack?: Mock<(request: Request) => Promise<Response>>;
   };
-  initialize: Mock<() => Promise<void>> = mock(() => Promise.resolve());
+  initialize: Mock<() => Promise<void>> = mock(() => {
+    const failures = state().initializeFailures;
+    if (failures.length === 0) return Promise.resolve();
+    return Promise.reject(failures.shift());
+  });
   shutdown: Mock<() => Promise<void>> = mock(() => Promise.resolve());
 
   constructor(config: MockChatSdkConfig) {
@@ -356,6 +448,46 @@ export class MockChatSdk {
       this.handlers.actions.push({ actionIds: actionIdsOrHandler, handler });
     }
   }
+
+  /** Threads the app hands out outside a received message, by thread id. */
+  readonly threads: Map<string, MockThread> = new Map();
+
+  thread(threadId: string): MockThread {
+    const existing = this.threads.get(threadId);
+    if (existing) return existing;
+    const created = createThread({
+      id: threadId,
+      channelId: threadId.split(":").slice(0, -1).join(":"),
+      adapter: { name: threadId.split(":")[0] ?? "", userName: "brain" },
+    });
+    this.threads.set(threadId, created);
+    return created;
+  }
+
+  /** Channels posted to outside a received message, by channel id. */
+  readonly channels: Map<string, MockChannel> = new Map();
+
+  channel(channelId: string): MockChannel {
+    const existing = this.channels.get(channelId);
+    if (existing) return existing;
+    const created: MockChannel = {
+      id: channelId,
+      adapter: channelId.startsWith("matrix:")
+        ? (state().matrixAdapter ?? { name: "matrix" })
+        : { name: channelId.split(":")[0] ?? "" },
+      post: mock((_message: MockPostMessage) =>
+        Promise.resolve(createSentMessage(`posted-${this.channels.size}`)),
+      ),
+    };
+    this.channels.set(channelId, created);
+    return created;
+  }
+}
+
+export interface MockChannel {
+  id: string;
+  adapter: { name: string };
+  post: Mock<(message: MockPostMessage) => Promise<MockSentMessage>>;
 }
 
 void mock.module("chat", () => ({
@@ -381,11 +513,25 @@ void mock.module("chat", () => ({
 }));
 
 void mock.module("@chat-adapter/discord", () => ({
+  DiscordAdapter: class {
+    constructor(config: DiscordAdapterFactoryConfig) {
+      Object.assign(this, createDiscordAdapterMock(config));
+    }
+  },
   createDiscordAdapter: createDiscordAdapterMock,
 }));
 
 void mock.module("@chat-adapter/slack", () => ({
+  SlackAdapter: class {
+    constructor(config: SlackAdapterFactoryConfig) {
+      Object.assign(this, createSlackAdapterMock(config));
+    }
+  },
   createSlackAdapter: createSlackAdapterMock,
+}));
+
+void mock.module("@beeper/chat-adapter-matrix", () => ({
+  createMatrixAdapter: createMatrixAdapterMock,
 }));
 
 void mock.module("@chat-adapter/state-memory", () => ({
@@ -444,15 +590,52 @@ function harnessIdentityAccess(): ChatIdentityAccess | undefined {
 
 // Imported dynamically so every mock.module() call above is registered before
 // the interface module — and its adapter/SDK imports — are first evaluated.
-// Suites must take ChatInterface from here rather than importing the module
+// Suites must build the plugin from here rather than importing the module
 // directly, or they get an unmocked copy.
-const { ChatInterface: LoadedChatInterface } =
-  await import("../../src/chat-interface");
+const { createChatInterface } = await import("../../src/chat-interface");
 
-export const ChatInterface: typeof ChatInterfaceModule.ChatInterface =
-  LoadedChatInterface;
+/** The chat plugin as the shell holds it: routes, daemons and channels. */
+export type ChatInterfaceInstance = Plugin & {
+  getWebRoutes(): WebRouteDefinition[];
+  requiresDaemonStartup(): boolean;
+  registerChannelsForExecution(shell: IShell): Promise<void>;
+};
 
-export type ChatInterfaceInstance = InstanceType<typeof ChatInterface>;
+function isChatInterfaceInstance(
+  plugin: Plugin,
+): plugin is ChatInterfaceInstance {
+  return (
+    typeof plugin.getWebRoutes === "function" &&
+    typeof plugin.requiresDaemonStartup === "function" &&
+    typeof plugin.registerChannelsForExecution === "function"
+  );
+}
+
+/**
+ * The chat interface as the brain creates it, with the identity lookup and
+ * collaborators a test hands it: the package's definition, under the plugin
+ * id its class had. The one place the suites name how it is built, so they
+ * read the same before and after it was declared.
+ */
+export function createChatPlugin(
+  config: ChatConfigInput = {},
+  identityAccess?: () => ChatIdentityAccess | undefined,
+  deps: Omit<ChatInterfaceDeps, "identityAccess"> = {},
+): ChatInterfaceInstance {
+  const [plugin] = instantiatePluginPackageDefinition(
+    createChatInterface({
+      ...deps,
+      ...(identityAccess ? { identityAccess } : {}),
+    }),
+    config,
+    { name: "@brains/chat", version: "0.0.0-test" },
+    { pluginId: "chat" },
+  );
+  if (!plugin || !isChatInterfaceInstance(plugin)) {
+    throw new Error("The chat definition created no message interface");
+  }
+  return plugin;
+}
 export type ChatInterfaceWithToolActivity = ChatInterfaceInstance & {
   handleToolActivityEvent(event: ToolActivityEvent): Promise<void>;
 };
@@ -600,7 +783,10 @@ export interface MockThread {
   id: string;
   channelId: string;
   isDM: boolean;
-  adapter: { name: string };
+  adapter: { name: string; userName?: string } & Partial<
+    Pick<Adapter, "editMessage" | "fetchChannelInfo" | "channelIdFromThreadId">
+  >;
+  isSubscribed: Mock<() => Promise<boolean>>;
   subscribe: Mock<() => Promise<void>>;
   post: Mock<(message: MockPostMessage) => Promise<MockSentMessage>>;
   startTyping: Mock<() => Promise<void>>;
@@ -611,7 +797,7 @@ export interface MockActionEvent extends Omit<
   ActionEvent,
   "thread" | "adapter" | "openModal"
 > {
-  adapter: { name: string };
+  adapter: { name: string; editMessage?: Mock<() => Promise<unknown>> };
   thread: MockThread | null;
   openModal: ActionEvent["openModal"];
 }
@@ -625,7 +811,7 @@ export interface MockMessage {
     userId: string;
     userName: string;
     fullName: string;
-    isBot: boolean;
+    isBot: boolean | "unknown";
     isMe: boolean;
   };
   attachments: Array<{
@@ -675,6 +861,7 @@ export function createThread(overrides: Partial<MockThread> = {}): MockThread {
     channelId: "discord:guild-123:channel-123",
     isDM: false,
     adapter: { name: "discord" },
+    isSubscribed: mock(() => Promise.resolve(false)),
     subscribe: mock(() => Promise.resolve()),
     post: mock((_message: MockPostMessage) =>
       Promise.resolve(createSentMessage()),
@@ -725,6 +912,8 @@ export const baseDiscordConfig: DiscordChatAdapterConfig = {
   applicationId: "bot-user-123",
   mentionRoleIds: [],
   allowedChannels: [],
+  // The harness's own channel is the team's; other channels are public.
+  teamChannels: ["channel-123"],
   blockedUrlDomains: [],
   requireMention: true,
   allowDMs: true,
@@ -738,6 +927,19 @@ export const baseSlackConfig: SlackChatAdapterConfig = {
   botToken: "slack-token",
   mode: "webhook",
   signingSecret: "slack-signing-secret",
+  allowedChannels: [],
+  teamChannels: ["C123"],
+  blockedUrlDomains: [],
+  requireMention: true,
+  allowDMs: true,
+  showTypingIndicator: true,
+  captureUrls: false,
+};
+
+export const baseMatrixConfig: MatrixChatAdapterConfig = {
+  baseUrl: "https://brain.example.com",
+  userId: "@_brain:brain.example.com",
+  password: "matrix-bot-password",
   allowedChannels: [],
   blockedUrlDomains: [],
   requireMention: true,
@@ -767,7 +969,7 @@ export function expectDiscordConfirmationContext(
 export function createPlugin(
   discordConfig: Partial<DiscordChatAdapterConfig> = {},
 ): ChatInterfaceInstance {
-  return new ChatInterface(
+  return createChatPlugin(
     {
       adapters: {
         discord: {
@@ -780,13 +982,81 @@ export function createPlugin(
     harnessIdentityAccess,
     // A delegate rather than the handler itself, so stubFetch() can swap the
     // handler after the plugin exists.
-    { fetch: (input, init): Promise<Response> => state().fetch(input, init) },
+    {
+      fetch: (input, init): Promise<Response> => state().fetch(input, init),
+      resolveHostname: harnessResolveHostname,
+    },
   );
+}
+
+/** A Slack-only chat interface wired to the same identity access as Discord. */
+export function createSlackPlugin(): ChatInterfaceInstance {
+  return createChatPlugin(
+    { adapters: { slack: baseSlackConfig }, gatewayRunMs: 50 },
+    harnessIdentityAccess,
+    {
+      fetch: (input, init): Promise<Response> => state().fetch(input, init),
+      resolveHostname: harnessResolveHostname,
+    },
+  );
+}
+
+/**
+ * Hosts as the harness's network has them: one under `internal.example` is
+ * on a private network, any other is public. Nothing is looked up for real.
+ */
+export async function harnessResolveHostname(
+  hostname: string,
+): Promise<string[]> {
+  return hostname.endsWith(".internal.example")
+    ? ["10.0.0.5"]
+    : ["93.184.216.34"];
 }
 
 export interface ChatInterfaceTestContext {
   harness: PluginTestHarness<ChatInterfaceInstance>;
   agentService: MockAgentService;
+}
+
+/** The requests a test tried to send over the network: none may leave. */
+let networkAttempts: string[] = [];
+let networkSpy: { mockRestore(): void } | undefined;
+
+/**
+ * No chat test reaches the network: a real Slack or Discord adapter, or a
+ * download that skipped the fake fetch, is refused here and fails the test.
+ */
+function refuseNetwork(): void {
+  networkAttempts = [];
+  const refused: typeof fetch = Object.assign(
+    (input: string | URL | Request): Promise<Response> => {
+      networkAttempts.push(
+        input instanceof Request ? input.url : String(input),
+      );
+      return Promise.reject(new Error("Chat tests make no network calls"));
+    },
+    { preconnect: (): void => {} },
+  );
+  networkSpy = spyOn(globalThis, "fetch").mockImplementation(refused);
+}
+
+function expectNoNetwork(): void {
+  networkSpy?.mockRestore();
+  networkSpy = undefined;
+  expect(networkAttempts).toEqual([]);
+}
+
+export function allowPublicSpending(
+  harness: PluginTestHarness<ChatInterfaceInstance>,
+): void {
+  harness.subscribe(spendReserveContract.name, () => ({
+    success: true,
+    data: { kind: "reserved", leaseId: crypto.randomUUID() },
+  }));
+  harness.subscribe(spendSettleContract.name, () => ({
+    success: true,
+    data: { settled: true },
+  }));
 }
 
 /**
@@ -795,32 +1065,44 @@ export interface ChatInterfaceTestContext {
  * harness wired to a mock agent service. The returned context is mutated in place, so suites read
  * `context.harness` inside their tests rather than destructuring it.
  */
-export function setupChatInterfaceTest(): ChatInterfaceTestContext {
+export function setupChatInterfaceTest(
+  options: {
+    encryptionKey?: string;
+    logger?: Logger;
+    publicSpend?: boolean;
+  } = {},
+): ChatInterfaceTestContext {
   const context: ChatInterfaceTestContext = {
     harness: createPluginHarness<ChatInterfaceInstance>(),
     agentService: createAgentService(),
   };
   beforeEach(() => {
+    refuseNetwork();
     // A fresh holder per test: nothing from the previous test — or from a
     // suite that ran earlier in this process — is reachable.
     activeState = {
       discordAdapter: undefined,
       slackAdapter: undefined,
+      matrixAdapter: undefined,
       resolveIdentityAccess: undefined,
       sdkInstances: [],
+      initializeFailures: [],
       fetch: (): Promise<Response> => Promise.resolve(new Response("{}")),
     };
     createDiscordAdapterMock.mockClear();
     createSlackAdapterMock.mockClear();
+    createMatrixAdapterMock.mockClear();
     createMemoryStateMock.mockClear();
     context.agentService = createAgentService();
-    context.harness = createPluginHarness<ChatInterfaceInstance>();
+    context.harness = createPluginHarness<ChatInterfaceInstance>(options);
     context.harness.setAgentService(context.agentService);
+    if (options.publicSpend !== false) allowPublicSpending(context.harness);
   });
 
   afterEach(async () => {
     await context.harness.reset();
     activeState = undefined;
+    expectNoNetwork();
   });
 
   return context;

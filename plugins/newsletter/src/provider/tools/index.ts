@@ -1,8 +1,14 @@
-import type { Tool, ToolResult } from "@brains/plugins";
-import { createTool, toolSuccess, toolError } from "@brains/plugins";
+import {
+  type Tool,
+  type ToolResult,
+  createTool,
+  toolSuccess,
+  toolError,
+} from "@brains/sdk/internal/service-runtime";
 import { getErrorMessage } from "@brains/utils/error";
 import { z } from "@brains/utils/zod";
 import type { NewsletterDeliveryProvider } from "../contracts";
+import type { NewsletterSignups } from "../signup";
 
 const toolEmailSchema = z.string().email({ pattern: z.regexes.html5Email });
 
@@ -41,7 +47,9 @@ export const subscribersInputSchema: z.ZodObject<{
   type: z
     .enum(["unactivated", "regular", "unsubscribed"])
     .optional()
-    .describe("Subscriber status filter for list"),
+    .describe(
+      "Subscriber status filter for list. With Buttondown, regular is free subscribers only: leave this out to include paying ones, listed as premium and similar",
+    ),
   limit: z.number().optional().describe("Maximum list results"),
 });
 
@@ -56,6 +64,7 @@ const newsletterSignupInputSchema = z.object({
 
 export function createNewsletterSubscriberTools(
   provider: NewsletterDeliveryProvider,
+  signups: Pick<NewsletterSignups, "request">,
 ): Tool[] {
   return [
     createTool(
@@ -72,7 +81,17 @@ export function createNewsletterSubscriberTools(
       "signup",
       "Subscribe one address from the public newsletter signup form.",
       newsletterSignupInputSchema,
-      async (input): Promise<ToolResult> => subscribe(provider, input),
+      async (input): Promise<ToolResult> => {
+        try {
+          await signups.request(input);
+          return toolSuccess({ received: true });
+        } catch {
+          // A provider's error can quote the address or reveal membership.
+          return toolError(
+            "Could not process your signup. Please try again later.",
+          );
+        }
+      },
       {
         visibility: "public",
         sideEffects: "external",

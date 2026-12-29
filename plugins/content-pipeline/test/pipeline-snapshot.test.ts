@@ -10,7 +10,10 @@ import { z } from "@brains/utils/zod";
 import { ProviderRegistry } from "../src/provider-registry";
 import { QueueManager } from "../src/queue-manager";
 import { RetryTracker } from "../src/retry-tracker";
-import { getPublicationPipelineSnapshot } from "../src/pipeline-snapshot";
+import {
+  getPublicationPipelineSnapshot,
+  publicationRefusal,
+} from "../src/pipeline-snapshot";
 
 class FixtureAdapter extends BaseEntityAdapter<BaseEntity> {
   constructor(entityType: string) {
@@ -45,6 +48,7 @@ async function addEntity(
     error?: string;
     scheduledFor?: string;
     visibility?: "public" | "shared" | "restricted";
+    updated?: string;
   },
 ): Promise<void> {
   await context.entityService.createEntity({
@@ -53,6 +57,7 @@ async function addEntity(
       entityType: input.entityType,
       content: input.title,
       ...(input.visibility ? { visibility: input.visibility } : {}),
+      ...(input.updated ? { updated: input.updated } : {}),
       metadata: {
         status: input.status,
         title: input.title,
@@ -75,7 +80,6 @@ describe("publication pipeline snapshot", () => {
       id: "queued-post",
       status: "queued",
       title: "Queued post",
-      scheduledFor: "2026-07-20T09:00:00.000Z",
     });
     await addEntity(context, {
       entityType: "social-post",
@@ -111,6 +115,11 @@ describe("publication pipeline snapshot", () => {
     });
     const queue = QueueManager.createFresh();
     await queue.add("social-post", "queued-post");
+    queue.setPublishAt(
+      "social-post",
+      "queued-post",
+      "2026-07-20T09:00:00.000Z",
+    );
     const retries = RetryTracker.createFresh();
     retries.recordFailure("failed-post", "Transient provider error");
     type ActiveJobs = Awaited<
@@ -131,6 +140,7 @@ describe("publication pipeline snapshot", () => {
         retryCount: 0,
         maxRetries: 3,
         lastError: null,
+        lastErrorPublic: null,
         createdAt: 0,
         scheduledFor: 0,
         startedAt: null,
@@ -165,6 +175,14 @@ describe("publication pipeline snapshot", () => {
       needsOperator: 2,
     });
     expect(snapshot.publishableEntityTypes).toEqual(["social-post"]);
+    expect(snapshot.typeLabels).toEqual({ "social-post": "Social post" });
+    const named = await getPublicationPipelineSnapshot(
+      { ...context, entityDisplay: { "social-post": { label: "Update" } } },
+      providers,
+      queue,
+      retries,
+    );
+    expect(named.typeLabels).toEqual({ "social-post": "Update" });
     expect(snapshot.queue).toEqual([
       expect.objectContaining({
         entityId: "queued-post",
@@ -191,6 +209,57 @@ describe("publication pipeline snapshot", () => {
         error: "Provider rejected sender",
         retryCount: 1,
       },
+    ]);
+  });
+
+  it("says why an entry may not go out to everyone", () => {
+    expect(publicationRefusal({ visibility: "public" })).toBeUndefined();
+    expect(publicationRefusal({ visibility: "shared" })).toContain(
+      "Only public entries can be published",
+    );
+    expect(
+      publicationRefusal({
+        visibility: "public",
+        fromBrains: ["third.example"],
+      }),
+    ).toContain("third.example shared with this brain only");
+  });
+
+  it("lists failures with the same title by id", async () => {
+    const shell = createMockShell();
+    const context = createServicePluginContext(shell, "content-pipeline");
+    registerType(context, "social-post");
+    // Newest first is c, b, a: the store's order must not decide the tie.
+    for (const [id, updated] of [
+      ["failed-c", "2026-07-03T00:00:00.000Z"],
+      ["failed-a", "2026-07-01T00:00:00.000Z"],
+      ["failed-b", "2026-07-02T00:00:00.000Z"],
+    ] as const) {
+      await addEntity(context, {
+        entityType: "social-post",
+        id,
+        status: "failed",
+        title: "Same title",
+        updated,
+      });
+    }
+    const providers = ProviderRegistry.createFresh();
+    providers.register("social-post", {
+      name: "linkedin",
+      publish: async () => ({ id: "remote-post" }),
+    });
+
+    const snapshot = await getPublicationPipelineSnapshot(
+      context,
+      providers,
+      QueueManager.createFresh(),
+      RetryTracker.createFresh(),
+    );
+
+    expect(snapshot.failures.map((failure) => failure.entityId)).toEqual([
+      "failed-a",
+      "failed-b",
+      "failed-c",
     ]);
   });
 
@@ -335,6 +404,7 @@ describe("publication pipeline snapshot", () => {
         retryCount: 0,
         maxRetries: 3,
         lastError: null,
+        lastErrorPublic: null,
         createdAt: 0,
         scheduledFor: 0,
         startedAt: null,
@@ -405,10 +475,92 @@ describe("publication pipeline snapshot", () => {
         published: 0,
         needsOperator: 0,
       },
+      drafts: [],
       queue: [],
       generating: [],
       failures: [],
+      published: [],
       publishableEntityTypes: [],
+      typeLabels: {},
     });
+  });
+});
+
+// The board lists the drafts waiting to go out and what went out, not only
+// how many there are.
+describe("the board's drafts and publications", () => {
+  it("lists drafts with what they need, and publications with where they went", async () => {
+    const shell = createMockShell();
+    const context = createServicePluginContext(shell, "content-pipeline");
+    context.entities.register(
+      "post",
+      baseEntitySchema,
+      new FixtureAdapter("post"),
+      {
+        publish: {
+          publishStatuses: ["queued", "published"],
+          requiredFields: ["excerpt"],
+        },
+      },
+    );
+    await addEntity(context, {
+      entityType: "post",
+      id: "older-draft",
+      status: "draft",
+      title: "Older draft",
+      updated: "2026-11-01T00:00:00.000Z",
+    });
+    await addEntity(context, {
+      entityType: "post",
+      id: "newer-draft",
+      status: "draft",
+      title: "Newer draft",
+      updated: "2026-11-20T00:00:00.000Z",
+    });
+    await addEntity(context, {
+      entityType: "post",
+      id: "out",
+      status: "published",
+      title: "Out",
+    });
+    const providers = ProviderRegistry.createFresh();
+    providers.register("post", {
+      name: "site",
+      publish: async () => ({ id: "out" }),
+    });
+
+    const snapshot = await getPublicationPipelineSnapshot(
+      context,
+      providers,
+      QueueManager.createFresh(),
+      RetryTracker.createFresh(),
+    );
+
+    expect(snapshot.drafts).toEqual([
+      {
+        entityId: "newer-draft",
+        entityType: "post",
+        title: "Newer draft",
+        updated: "2026-11-20T00:00:00.000Z",
+        missing: ["excerpt"],
+        destination: "site",
+      },
+      {
+        entityId: "older-draft",
+        entityType: "post",
+        title: "Older draft",
+        updated: "2026-11-01T00:00:00.000Z",
+        missing: ["excerpt"],
+        destination: "site",
+      },
+    ]);
+    expect(snapshot.published).toEqual([
+      {
+        entityId: "out",
+        entityType: "post",
+        title: "Out",
+        destination: "site",
+      },
+    ]);
   });
 });

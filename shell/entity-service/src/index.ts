@@ -4,27 +4,31 @@ export {
 } from "./entity-type-classification";
 export { isGroupingContributor } from "./grouping-eligibility";
 export {
+  ASSET_CHUNK_BYTES,
   ASSET_REF_PATTERN,
   ASSET_REF_PREFIX,
   MAX_ASSET_BYTES,
   SHA256_DIGEST_PATTERN,
-  assertPreparedAsset,
   assetRecordSchema,
   assetRefSchema,
+  base64AssetSource,
   computeAssetDigest,
   createAssetRef,
   getAssetDigest,
   parseAssetRef,
-  prepareAsset,
+  readAssetBytes,
+  type AssetOpener,
   type AssetReader,
   type AssetRecord,
   type AssetRef,
+  type AssetSource,
   type AssetStat,
   type AssetVerification,
-  type PreparedAsset,
-  type PrepareAssetOptions,
+  type StageAssetOptions,
+  type StagedAsset,
 } from "@brains/assets";
 export { EntityService } from "./entityService";
+export { inlineAssetContent } from "./lib/asset-data-url";
 export {
   decodeEntityIdPath,
   encodeEntityIdPath,
@@ -52,8 +56,10 @@ export {
 } from "./entity-grouping";
 export type { EntityGroupingMembers } from "./types";
 export {
+  entityContentFormSchema,
   entityWriteConditionSchema,
   EntityWriteConflictError,
+  type EntityContentForm,
   type EntityWriteCondition,
 } from "./entity-write-contracts";
 export type { EntityWriteSnapshot } from "./types";
@@ -67,8 +73,11 @@ export type {
   EntityMutationReceiptKey,
 } from "./entity-mutation-receipt";
 export { EmbeddingJobHandler } from "./handlers/embeddingJobHandler";
-export { BaseEntityFormatter } from "./base-entity-formatter";
-export { BaseEntityAdapter, FallbackEntityAdapter } from "./adapters";
+export {
+  BaseEntityAdapter,
+  FallbackEntityAdapter,
+  parseTypedFrontmatter,
+} from "./adapters";
 export type {
   BaseEntityAdapterConfig,
   BaseEntityFrontmatterSchema,
@@ -126,6 +135,8 @@ export {
 // Embedding
 export type {
   IEmbeddingService,
+  EmbeddingIdentity,
+  EmbeddingDocument,
   EmbeddingUsage,
   EmbeddingResult,
   BatchEmbeddingResult,
@@ -160,8 +171,13 @@ export type {
   CreateInput,
   CreateExecutionContext,
   CreateResult,
+  CreateResultAttachment,
+  CreateQuestion,
+  CreateCheck,
+  CreateCheckResult,
   CreateInterceptionResult,
   CreateInterceptor,
+  GenerationEnqueuer,
   UploadSaveInput,
   UploadSaveHandler,
   UploadSaveHandlerRegistration,
@@ -169,11 +185,16 @@ export type {
   EntityInput,
   SearchResult,
   EntityAdapter,
+  EntityReadText,
+  EntityTextReader,
+  EntityReaderDeclaration,
+  EntityReaderField,
+  FileText,
   EntitySchema,
-  EntitySchemaParser,
   FrontmatterSchema,
   ListOptions,
   SearchOptions,
+  SearchQueryVector,
   GetEntityRequest,
   EntityReadOptions,
   GetEntityRawRequest,
@@ -181,8 +202,11 @@ export type {
   CreateEntityRequest,
   UpdateEntityRequest,
   FoldEntityRequest,
+  RenameEntityRequest,
+  RenameEntityResult,
   ApplyEntityMutationOnceRequest,
   UpsertEntityRequest,
+  NearestEntity,
   NearestToEntityRequest,
   ProjectSemanticSpaceRequest,
   SemanticEntityReference,
@@ -231,29 +255,73 @@ export {
   emptyFrontmatterSchema,
   getVisibleContentVisibilities,
   isVisibleWithinScope,
+  narrowerVisibilityScope,
   normalizeContentVisibility,
   permissionToVisibilityScope,
 } from "./types";
 
+export {
+  embeddingReadyChannel,
+  fileTextReadChannel,
+  embeddingReadyPayloadSchema,
+  entityChangePayloadSchema,
+  entityCreatedChannel,
+  entityDeletedChannel,
+  entityRenamedChannel,
+  entityRenamedPayloadSchema,
+  type EntityRenamedPayload,
+  entityUpdatedChannel,
+  type EmbeddingReadyPayload,
+  type FileTextReadPayload,
+  type EntityChangePayload,
+} from "./entity-event-channels";
 export { buildGenerationStubEntity } from "./generation-stub";
 export { internalFullScope } from "./internal-scope";
+export { readAsPeerBrain, readForOthers } from "./reader-conditions";
 export { scopeEntityReads } from "./scoped-entity-reads";
 export type { EntityReadScope } from "./scoped-entity-reads";
 export { scopedDerivedId } from "./scoped-derived-id";
 export {
+  changesBesideStatus,
   getPublishBoundaryState,
+  makesPublic,
+  makingPublicRefusal,
+  requiredUpdateActions,
+  updateActionsAt,
+  type EntityWriteAction,
+  type WrittenEntityState,
   type PublishBoundaryState,
 } from "./publish-policy";
 
-export { preserveSourceFrontmatter } from "./frontmatter-extensions";
 export {
+  preserveSourceFrontmatter,
+  withheldFields,
+  withStoredFields,
+} from "./frontmatter-extensions";
+export {
+  contentOfYamlFile,
+  storedFileExtension,
+  yamlFileOf,
+  type StorageFormat,
+} from "./yaml-storage";
+export {
+  framedDocument,
+  writesDocument,
+  writtenDocument,
+  type WrittenFormAdapter,
+} from "./entity-serializer";
+export {
+  ENTITY_SYSTEM_FIELDS,
   entityTitle,
   generateMarkdownWithFrontmatter,
+  layFrontmatterOverDocument,
   parseMarkdownWithFrontmatter,
-  markdownBody,
   generateFrontmatter,
   extractVisibilityFromMarkdown,
   applyVisibilityToMarkdown,
+  applyGroupsToMarkdown,
+  extractFromBrainsFromMarkdown,
+  extractGroupsFromMarkdown,
   hasVisibilityFrontmatter,
   type FrontmatterConfig,
 } from "./frontmatter";
@@ -280,4 +348,62 @@ export type {
   PaginateResult,
 } from "./pagination";
 export { findEntityByIdentifier, resolveEntityOrError } from "./find-entity";
+export { ownWordsRefusal } from "./entity-write-planner";
+export {
+  brainsBehind,
+  carriesProse,
+  noteEntryRead,
+} from "./peer-content-reads";
 export type { EntityLookupOptions, ResolvedEntity } from "./find-entity";
+export { editableFieldsOf } from "./editable-fields";
+export {
+  bodyFieldsOfAdapter,
+  changedBrainOwnedFields,
+  type AdapterBodyFields,
+} from "./brain-owned-fields";
+export {
+  openOfflineEntityDatabase,
+  readBinaryAssetInventory,
+  readInlineBinaryRow,
+  type BinaryAssetInventory,
+  type InlineBinaryRow,
+  type OfflineEntityConnection,
+  type OfflineReader,
+} from "./offline/binary-asset-inventory";
+export {
+  verifyAssetBackedRows,
+  type AssetBackedVerification,
+  type AssetRowCheck,
+} from "./offline/binary-asset-verification";
+export {
+  OfflineBinaryMigrator,
+  type AssetRestoreInput,
+  type AssetRestoreOutcome,
+  type AssetRowInput,
+  type AssetRowOutcome,
+  type InlineRowMigrationInput,
+  type InlineRowMigrationOutcome,
+  type PlaceholderClearInput,
+  type PlaceholderClearOutcome,
+} from "./offline/binary-asset-migration";
+export {
+  acquireDatabaseLease,
+  DatabaseLeaseConflictError,
+  describeDatabaseLease,
+  isDatabaseLeaseFresh,
+  readDatabaseLeases,
+  DATABASE_LEASE_RENEW_INTERVAL_MS,
+  DATABASE_LEASE_TTL_MS,
+  type DatabaseLeaseOptions,
+  type DatabaseLeaseRecord,
+  type DatabaseLeaseRole,
+  type HeldDatabaseLease,
+} from "./database-lease";
+export type {
+  RestatedEntity,
+  StoredRecordRepair,
+  StoredFormRewrite,
+} from "./types";
+export { nestedHeaderKeys, nestedHeaderValueKeys } from "./flat-header";
+
+export { stableJson } from "./entity-revision";

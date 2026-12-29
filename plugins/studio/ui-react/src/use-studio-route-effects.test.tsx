@@ -23,6 +23,7 @@ function typeInfo(overrides: Partial<EntityTypeInfo> = {}): EntityTypeInfo {
     entityType: "note",
     classification: "content",
     label: "Notes",
+    singularLabel: "Note",
     isSingleton: false,
     hasBody: true,
     count: 1,
@@ -50,6 +51,7 @@ function workspaceInfo(
     rendererName: "DeclarativeOperatorWorkspace",
     priority: 1,
     permission: "trusted",
+    section: "home",
     entityTypes: [],
     ...overrides,
   };
@@ -98,7 +100,6 @@ async function renderEffects(
   function Probe(): ReactElement | null {
     useStudioRouteEffects({
       history,
-      queryClient: client,
       studioBasePath: "/studio",
       routeTarget: { kind: "home" },
       routePathname: history.location.pathname,
@@ -113,7 +114,6 @@ async function renderEffects(
       entityCollectionQuery: studioCollectionQuerySchema.parse({}),
       entityListOffset: 0,
       entityListTotal: undefined,
-      declarativeWorkspaceData: null,
       initialUrlWorkspaceQuery: {},
       setActiveWorkspaceId: (update): void => {
         harness.activeWorkspaceIds.push(
@@ -178,6 +178,39 @@ describe("useStudioRouteEffects", () => {
       );
     },
   );
+  it.each(["images", "documents"] as const)(
+    "opens the %s page with no type or workspace selected",
+    async (kind) => {
+      const harness = await renderEffects({
+        routeTarget: { kind },
+        activeWorkspaceId: "inbox",
+        entityType: "note",
+      });
+      expect(harness.activeWorkspaceIds.at(-1)).toBeNull();
+      expect(harness.entityTypes.at(-1)).toBeNull();
+      expect(harness.supersedes).toBe(1);
+      expect(harness.loadErrors.at(-1)).toBeNull();
+    },
+  );
+
+  it("opens a document on the Documents page, not in the editor", async () => {
+    const harness = await renderEffects(
+      {
+        routeTarget: {
+          kind: "entity",
+          entityType: "document",
+          id: "field report",
+        },
+      },
+      "/studio/entities/document/field%20report",
+    );
+
+    expect(harness.history.location.pathname).toBe("/studio/documents");
+    expect(harness.history.location.search).toBe("?id=field%20report");
+    // The editor never opens on the stored reference.
+    expect(harness.entityTypes).toEqual([]);
+  });
+
   it("resolves a collection route to its entity type", async () => {
     const harness = await renderEffects({
       routeTarget: { kind: "collection", entityType: "note" },

@@ -1,5 +1,5 @@
 import { createMockServicePluginContext } from "@brains/plugins/test";
-import { describe, it, expect, mock, spyOn } from "bun:test";
+import { describe, it, expect, mock } from "bun:test";
 import { DirectoryDeleteJobHandler } from "../../src/handlers/directoryDeleteJobHandler";
 import {
   createMockLogger,
@@ -7,6 +7,7 @@ import {
   createMockProgressReporter,
 } from "@brains/test-utils";
 import { createMockDirectorySync } from "../fixtures";
+import { queuedJob } from "../queued-job";
 
 describe("DirectoryDeleteJobHandler", () => {
   const logger = createSilentLogger();
@@ -25,9 +26,11 @@ describe("DirectoryDeleteJobHandler", () => {
         returns: { entityService: { deleteEntity: true } },
       });
       const mockProgressReporter = createMockProgressReporter();
-      const completePendingDelete = mock(() => {});
+      const completePendingDelete = mock(async () => {});
+      const deleteForRemovedFile = mock(async () => "deleted" as const);
       const directorySync = createMockDirectorySync({
         completePendingDelete,
+        deleteForRemovedFile,
       });
       const handler = new DirectoryDeleteJobHandler(
         logger,
@@ -41,11 +44,10 @@ describe("DirectoryDeleteJobHandler", () => {
         mockProgressReporter,
       );
 
-      expect(mockContext.entityService.deleteEntity).toHaveBeenCalledWith({
-        entityType: "topic",
-        id: "technology:ai",
-        options: { persistenceOrigin: "directory-sync" },
-      });
+      expect(deleteForRemovedFile).toHaveBeenCalledWith(
+        "topic",
+        "technology:ai",
+      );
       expect(result).toEqual({
         deleted: true,
         entityId: "technology:ai",
@@ -73,11 +75,13 @@ describe("DirectoryDeleteJobHandler", () => {
         errors: [],
         jobIds: [],
       }));
-      const completePendingDelete = mock(() => {});
+      const completePendingDelete = mock(async () => {});
       const base = createMockDirectorySync();
+      const deleteForRemovedFile = mock(async () => "deleted" as const);
       const directorySync = createMockDirectorySync({
         importEntities,
         completePendingDelete,
+        deleteForRemovedFile,
         fileOps: {
           ...base.fileOps,
           getEntityDeletePaths: (): string[] => [
@@ -106,8 +110,11 @@ describe("DirectoryDeleteJobHandler", () => {
         createMockProgressReporter(),
       );
 
-      expect(mockContext.entityService.deleteEntity).not.toHaveBeenCalled();
-      expect(importEntities).toHaveBeenCalledWith(["/sync/image/cover.png"]);
+      expect(deleteForRemovedFile).not.toHaveBeenCalled();
+      expect(importEntities).toHaveBeenCalledWith(
+        ["/sync/image/cover.png"],
+        undefined,
+      );
       expect(completePendingDelete).toHaveBeenCalledWith(
         "image",
         "cover",
@@ -136,11 +143,13 @@ describe("DirectoryDeleteJobHandler", () => {
         errors: [],
         jobIds: [],
       }));
-      const completePendingDelete = mock(() => {});
+      const completePendingDelete = mock(async () => {});
       const base = createMockDirectorySync();
+      const deleteForRemovedFile = mock(async () => "deleted" as const);
       const directorySync = createMockDirectorySync({
         importEntities,
         completePendingDelete,
+        deleteForRemovedFile,
         fileOps: {
           ...base.fileOps,
           getEntityDeletePaths: (): string[] => [validData.filePath],
@@ -159,8 +168,11 @@ describe("DirectoryDeleteJobHandler", () => {
         createMockProgressReporter(),
       );
 
-      expect(mockContext.entityService.deleteEntity).not.toHaveBeenCalled();
-      expect(importEntities).toHaveBeenCalledWith([validData.filePath]);
+      expect(deleteForRemovedFile).not.toHaveBeenCalled();
+      expect(importEntities).toHaveBeenCalledWith(
+        [validData.filePath],
+        undefined,
+      );
       expect(completePendingDelete).toHaveBeenCalledWith(
         validData.entityType,
         validData.entityId,
@@ -174,11 +186,15 @@ describe("DirectoryDeleteJobHandler", () => {
         returns: { entityService: { deleteEntity: true } },
       });
       const mockProgressReporter = createMockProgressReporter();
-      const completePendingDelete = mock(() => {});
+      const completePendingDelete = mock(async () => {});
+      const deleteForRemovedFile = mock(async () => "deleted" as const);
       const handler = new DirectoryDeleteJobHandler(
         logger,
         mockContext,
-        createMockDirectorySync({ completePendingDelete }),
+        createMockDirectorySync({
+          completePendingDelete,
+          deleteForRemovedFile,
+        }),
       );
       const deletions = [
         validData,
@@ -209,7 +225,7 @@ describe("DirectoryDeleteJobHandler", () => {
           filePath: "/path/to/second.md",
         },
       ]);
-      expect(mockContext.entityService.deleteEntity).toHaveBeenCalledTimes(2);
+      expect(deleteForRemovedFile).toHaveBeenCalledTimes(2);
       expect(completePendingDelete).toHaveBeenCalledTimes(2);
       expect(mockProgressReporter.report).toHaveBeenLastCalledWith({
         progress: 2,
@@ -223,10 +239,11 @@ describe("DirectoryDeleteJobHandler", () => {
         returns: { entityService: { deleteEntity: false } },
       });
       const mockProgressReporter = createMockProgressReporter();
+      const deleteForRemovedFile = mock(async () => "missing" as const);
       const handler = new DirectoryDeleteJobHandler(
         logger,
         mockContext,
-        mockDirectorySync,
+        createMockDirectorySync({ deleteForRemovedFile }),
       );
 
       const result = await handler.process(
@@ -235,11 +252,10 @@ describe("DirectoryDeleteJobHandler", () => {
         mockProgressReporter,
       );
 
-      expect(mockContext.entityService.deleteEntity).toHaveBeenCalledWith({
-        entityType: "topic",
-        id: "technology:ai",
-        options: { persistenceOrigin: "directory-sync" },
-      });
+      expect(deleteForRemovedFile).toHaveBeenCalledWith(
+        "topic",
+        "technology:ai",
+      );
       expect(result).toEqual({
         deleted: false,
         entityId: "technology:ai",
@@ -248,17 +264,44 @@ describe("DirectoryDeleteJobHandler", () => {
       });
     });
 
+    it("reports an entity that changed since its file was written as kept", async () => {
+      const completePendingDelete = mock(async () => {});
+      const handler = new DirectoryDeleteJobHandler(
+        logger,
+        createMockServicePluginContext(),
+        createMockDirectorySync({
+          completePendingDelete,
+          deleteForRemovedFile: mock(async () => "kept" as const),
+        }),
+      );
+
+      const result = await handler.process(
+        validData,
+        jobId,
+        createMockProgressReporter(),
+      );
+
+      expect(result).toEqual({ deleted: false, ...validData });
+      expect(completePendingDelete).toHaveBeenCalledWith(
+        validData.entityType,
+        validData.entityId,
+        validData.filePath,
+      );
+    });
+
     it("should handle deletion errors gracefully", async () => {
       const mockContext = createMockServicePluginContext();
       const mockProgressReporter = createMockProgressReporter();
-      const completePendingDelete = mock(() => {});
+      const completePendingDelete = mock(async () => {});
       const handler = new DirectoryDeleteJobHandler(
         logger,
         mockContext,
-        createMockDirectorySync({ completePendingDelete }),
-      );
-      spyOn(mockContext.entityService, "deleteEntity").mockRejectedValue(
-        new Error("Database connection failed"),
+        createMockDirectorySync({
+          completePendingDelete,
+          deleteForRemovedFile: mock(async () => {
+            throw new Error("Database connection failed");
+          }),
+        }),
       );
 
       const error = await handler
@@ -287,7 +330,9 @@ describe("DirectoryDeleteJobHandler", () => {
       // BaseJobHandler runs it before a job is durably enqueued, so this is the
       // guard that actually keeps malformed data out of the queue. It accepts
       // unknown, so the invalid object goes in as it is, with no cast.
-      expect(handler.validateAndParse(invalidData)).toBeNull();
+      expect(
+        queuedJob("directory-delete", handler).validateAndParse(invalidData),
+      ).toBeNull();
     });
 
     it("should report progress correctly", async () => {
@@ -337,7 +382,7 @@ describe("DirectoryDeleteJobHandler", () => {
       };
       const jobId = "job-456";
 
-      await handler.onError(
+      await queuedJob("directory-delete", handler, spyLogger).onError(
         error,
         data,
         jobId,

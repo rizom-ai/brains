@@ -25,6 +25,25 @@ export function sameGoal(left: string[], right: string[]): boolean {
   );
 }
 
+/** One saved record, as a write proof (`created:note:*`) names it. */
+export interface PlaybookWrite {
+  operation: "created" | "updated";
+  entityType: string;
+  entityId: string;
+}
+
+export function proofMatchesWrite(
+  proof: string,
+  write: PlaybookWrite,
+): boolean {
+  const [operation, entityType, entityId] = proof.split(":");
+  return (
+    entityType === write.entityType &&
+    (entityId === "*" || entityId === write.entityId) &&
+    (operation === "saved" || operation === write.operation)
+  );
+}
+
 /** A NEXT out of a state with Done When conditions needs a gate verdict. */
 export function transitionRequiresGateVerdict(
   state: PlaybookState,
@@ -142,6 +161,16 @@ export function getBlockedTransitions(
     (transition) =>
       !validKeys.has(`${transition.event}\u0000${transition.target}`),
   );
+}
+
+/** An approval belongs to one visit, not a later step or a restarted run. */
+export function playbookStepKey(run: PlaybookRun): string {
+  return JSON.stringify([
+    run.id,
+    run.playbookVersion,
+    run.currentState,
+    run.stateEnteredAt,
+  ]);
 }
 
 /** Evidence that is unscoped or scoped to the given state. */

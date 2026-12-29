@@ -10,6 +10,20 @@ export {
   type MockShellOptions,
 } from "./src/test/mock-shell";
 export { createMockAppInfo } from "./src/test/mock-app-info";
+export { registerAll } from "./src/test/register-all";
+export {
+  probeRuntime,
+  probeService,
+  type ProbeServiceOptions,
+} from "./src/test/probe-service-runtime";
+export { firstPartyJobHandlerFor } from "./src/test/first-party-job-handler";
+export {
+  recordStudioWorkspaces,
+  type RecordStudioWorkspacesOptions,
+  type RecordedStudioWorkspaces,
+} from "./src/test/record-studio-workspaces";
+export { MemoryAccountSettingsBackend } from "./src/test/memory-account-settings-backend";
+export { createMockAuthBackend } from "./src/test/mock-auth-backend";
 export {
   createMockServicePluginContext,
   type MockServicePluginContext,
@@ -29,6 +43,11 @@ export {
   expectConfirmation,
   type HarnessOptions,
 } from "./src/test/harness";
+export { installSiteRuntime } from "./src/test/install-site";
+export {
+  isDeclaredEntityType,
+  type DeclaredEntityTypePlugin,
+} from "./src/test/declared-entity-type";
 export {
   refuseEnqueues,
   type EnqueueRefusals,
@@ -51,12 +70,13 @@ export type {
   ToolContext,
   IEntityService,
   IMessageBus,
-  ConversationDigestPayload,
   BatchOperation,
 } from "./src/index";
 // Logger comes from @brains/utils
 export type { Logger } from "@brains/utils/logger";
-export { createMockMessageBus } from "@brains/messaging-service/test";
+// A bus double that delivers to its subscribers, for a test that sends on the
+// bus a context rides as the shell does.
+export { createMockMessageBus } from "./src/test/mock-message-bus";
 export {
   baseEntitySchema,
   emptyFrontmatterSchema,
@@ -68,3 +88,4 @@ export {
   PluginError,
   PermissionService,
 } from "./src/index";
+export { withMediaAssetReads } from "./src/test/media-asset-reads";

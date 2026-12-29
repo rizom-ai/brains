@@ -1,0 +1,864 @@
+<!doctype html>
+<html lang="en" data-brand="rizom" data-theme="dark" data-study="hybrid">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ask the network · Hybrid</title>
+<link rel="stylesheet" href="../../../shared/brand-rizom/src/tokens.css">
+<link rel="stylesheet" href="../../../shared/brand-rizom/src/fonts.css">
+<style>
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  :root {
+    --margin: clamp(24px, 6.2vw, 108px);
+    --rule: color-mix(in srgb, var(--color-border) 77%, transparent);
+    --quick: var(--rizom-motion-duration) var(--rizom-motion-easing);
+    --wire: var(--color-accent);
+  }
+  body {
+    margin: 0; min-height: 100svh; display: flex; flex-direction: column;
+    background: var(--color-bg); color: var(--color-text); font: 18px/1.45 var(--font-body);
+    -webkit-font-smoothing: antialiased;
+  }
+  ::selection { background: var(--rizom-highlight); color: var(--rizom-on-highlight); }
+  a, button { color: inherit; text-decoration: none; }
+  button, input { padding: 0; font: inherit; background: none; color: inherit; border: 0; }
+  button { cursor: pointer; }
+  a:hover, button:hover { color: var(--color-accent); }
+  :focus-visible { outline: 2px solid var(--color-accent); outline-offset: 4px; }
+  h1, h2, figure, p { margin: 0; }
+  .label { font: 500 11px/1.4 var(--font-label); letter-spacing: .12em; text-transform: uppercase; }
+  .wrap { width: min(100% - 2 * var(--margin), 1420px); margin-inline: auto; }
+  .icon { width: 1.2em; height: 1.2em; flex: none; }
+  header { border-bottom: 1px solid var(--rule); }
+  header .wrap, .brand, header nav, .out, .choices, .foot, .sample { display: flex; align-items: center; }
+  header .wrap { height: clamp(72px, 9vh, 88px); gap: 3.6vw; font-size: 16px; }
+  .brand { gap: 12px; }
+  .brand img { width: 132px; }
+  .brand span { border-left: 1px solid var(--color-border); padding-left: 12px; font: 500 12px var(--font-label); color: var(--color-text-muted); }
+  header nav { gap: clamp(20px, 2.2vw, 38px); }
+  header a[aria-current] { color: var(--color-accent); }
+  .out { margin-left: auto; gap: 7px; }
+  .out .icon { width: 15px; }
+  .start { border: 1px solid var(--color-rule-strong); border-radius: var(--rizom-radius-control); padding: 10px 20px; font-weight: 600; }
+  .start:hover { border-color: currentColor; }
+  main { flex: 1; display: grid; grid-template-columns: minmax(0,1fr); align-items: center; }
+  .stage { display: grid; grid-template-columns: 40% 60%; grid-template-areas: 'words map'; align-items: center; padding-block: clamp(18px, 2.8vh, 48px); }
+  .words { grid-area: words; position: relative; z-index: 1; }
+  .intro { grid-area: intro; }
+  .count { display: flex; gap: 11px; align-items: center; color: var(--color-accent-text); margin-bottom: 23px; }
+  .count svg { width: 23px; height: 23px; }
+  h1, h2 { font-family: var(--font-display); font-weight: 600; text-wrap: balance; }
+  h1 { font-size: clamp(70px, min(7.6vw, 12vh), 128px); line-height: .94; letter-spacing: -.032em; }
+  h1 span { color: var(--color-accent); }
+  .lede { color: var(--color-text-muted); font-size: clamp(18px, 1.52vw, 23px); line-height: 1.42; margin-top: 22px; max-width: 23em; text-wrap: balance; }
+  .compose { grid-area: compose; margin-top: 32px; }
+  form {
+    display: flex; align-items: center; padding: 9px 9px 9px 22px; gap: 8px;
+    background: var(--color-bg-subtle); border: 1px solid var(--color-rule-strong);
+    border-radius: var(--rizom-radius-control); transition: border-color var(--quick);
+  }
+  form:focus-within { border-color: var(--color-accent); box-shadow: 0 0 0 1px var(--color-accent); }
+  input { flex: 1; min-width: 0; outline: none !important; font-size: clamp(18px,1.45vw,22px); }
+  input::placeholder { color: var(--color-text-muted); opacity: 1; }
+  .send { background: var(--color-accent); color: var(--color-on-accent); width: 51px; height: 51px; display: grid; place-items: center; border-radius: var(--rizom-radius-control); font-size: 23px; }
+  .send:hover { background: var(--color-brand-hover); color: var(--color-on-accent); }
+  .send .icon, .row .icon { transition: transform var(--quick); }
+  .send:hover .icon { transform: translateY(-3px); }
+  .examples { grid-area: examples; margin-top: 36px; }
+  .small { color: var(--color-text-light); padding-bottom: 10px; }
+  .row {
+    display: flex; align-items: center; gap: 14px; width: 100%; min-height: 50px; padding: 10px 0;
+    border-bottom: 1px solid var(--rule); font-size: clamp(16px, 1.3vw, 20px); line-height: 1.25; text-align: left;
+  }
+  .row .icon { margin-left: auto; width: 18px; color: var(--color-accent); }
+  .row:hover .icon { transform: translate(2px,-2px); }
+  .row.hot { color: var(--color-secondary-text); }
+  .row.hot .icon { color: currentColor; }
+  .result { grid-area: answer; }
+  .back { display: flex; align-items: center; gap: 10px; min-height: 44px; color: var(--color-accent); margin-bottom: 18px; }
+  .back:hover { color: var(--color-text); }
+  h2 { font-size: clamp(33px, 3.45vw, 57px); line-height: 1.02; letter-spacing: -.04em; }
+  h2:focus { outline: 0; }
+  .answer { margin-block: 22px 32px; font-size: clamp(18px, 1.42vw, 21px); line-height: 1.52; }
+  .answer p + p { margin-top: .7em; }
+  .source-no { color: var(--color-secondary-text); font: 13px var(--font-label); }
+  .author { margin-left: auto; color: var(--color-text-muted); font-size: 15px; text-align: right; }
+  .sources .icon { margin: 0; }
+  .notice { color: var(--color-accent-text); font-size: 16px; margin-top: 10px; }
+  .notice:empty { display: none; }
+
+  /* Keep text in the page, not in the scaled artwork. Each label is part of its target. */
+  figure { grid-area: map; position: relative; min-width: 0; width: 100%; justify-self: center; }
+  .plate { position: relative; width: 100%; aspect-ratio: 720/660; margin: auto; max-width: min(100%, 100svh - 194px); }
+  .etching { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+  .fibers, .owner, .habitat { transition: opacity var(--quick), color var(--quick); }
+  .fibers { color: var(--wire); }
+  .trace { fill: none; stroke: currentColor; stroke-width: 1.65; opacity: 0; }
+  .origin { pointer-events: none; position: absolute; width: 7.7%; aspect-ratio: 1; translate: -50% -50%; display: grid; place-items: center; background: var(--color-bg); border-radius: 50%; }
+  .origin img { width: 68%; }
+  .owner {
+    position: absolute; display: flex; align-items: center; justify-content: center;
+    min-width: 44px; min-height: 44px; translate: -50% -50%;
+    font: 500 clamp(13px, 1.02vw, 16px)/1.2 var(--font-label); white-space: nowrap;
+  }
+  .pin { position: absolute; width: 15px; height: 15px; border: 1px solid currentColor; background: var(--color-bg); border-radius: 50%; box-shadow: 0 0 0 3px var(--color-bg); }
+  .pin::before { content: ''; position: absolute; inset: 3px; border-radius: inherit; background: currentColor; }
+  .owner[data-kind="group"] .pin { border-radius: 2px; }
+  .owner[data-kind="org"] .pin { border-radius: 1px; transform: rotate(45deg); }
+  .name { position: absolute; top: calc(50% + 12px); padding: 3px 5px; background: var(--color-bg); }
+  [data-side="above"] .name { top: auto; bottom: calc(50% + 12px); }
+  .number:empty { display: none; }
+  .number { margin-right: .5em; color: var(--color-secondary-text); font-size: .85em; }
+  .plate.tracing .habitat { opacity: .23; }
+  .plate.tracing .fibers:not(.lit) { opacity: .16; }
+  .plate.tracing .owner:not(.lit) { opacity: .5; }
+  .fibers.lit, .owner.lit { color: var(--color-secondary-text); }
+  .lit .trace { opacity: 1; }
+  .lit .pin { box-shadow: 0 0 0 3px var(--color-bg), 0 0 0 4px currentColor; }
+  .plate .owner.inspect { opacity: 1; z-index: 2; }
+  .inspect .name { background: var(--rizom-highlight); color: var(--rizom-on-highlight); }
+  .inspect .number { color: inherit; }
+  figcaption {
+    display: flex; align-items: center; justify-content: center; text-align: center; gap: 8px;
+    font-size: 15px; color: var(--color-text-muted); min-height: 44px;
+  }
+  figcaption a { color: var(--color-accent); text-decoration: underline; text-underline-offset: 4px; }
+  figcaption b { color: var(--color-text); font-weight: 600; }
+  .journey { stroke: var(--color-text); stroke-width: 3; stroke-dasharray: .055 1.1; stroke-linecap: round; fill: none; animation: run .85s var(--delay) ease-in-out both; }
+  .return { animation-direction: reverse; stroke: var(--color-secondary); }
+  @keyframes run { from { stroke-dashoffset: .065; } to { stroke-dashoffset: -1.02; } }
+
+  /* The other composition: each participant has a continuous line into the composer. */
+  [data-study="signals"] .stage {
+    width: 100%; max-width: 1800px; grid-template-areas: 'intro' 'map' 'compose' 'examples';
+    grid-template-columns: 100%; justify-items: center; overflow: clip;
+  }
+  [data-study="signals"] .words { display: contents; }
+  [data-study="signals"] .intro { text-align: center; }
+  [data-study="signals"] .count { justify-content: center; margin-bottom: 15px; }
+  [data-study="signals"] h1 { font-size: clamp(60px, min(6.5vw, 10.5vh), 108px); line-height: 1; }
+  [data-study="signals"] h1 br { display: none; }
+  [data-study="signals"] .lede { margin: 12px auto 0; max-width: none; font-size: clamp(17px, 1.38vw, 22px); }
+  [data-study="signals"] .plate { aspect-ratio: 1440/264; max-width: none; }
+  [data-study="signals"] .origin { width: 3.4%; min-width: 34px; }
+  [data-study="signals"] .plate::before { content: ''; position: absolute; width: 1px; top: 52%; bottom: 0; left: 50%; background: var(--color-accent); }
+  [data-study="signals"] .lit .trace { stroke-width: 2; }
+  [data-study="signals"] figure { margin-top: 8px; }
+  [data-study="signals"] figcaption { position: absolute; bottom: 1%; width: fit-content; max-width: 94%; left: 50%; translate: -50% 0; padding: 0 18px; background: var(--color-bg); white-space: nowrap; }
+  [data-study="signals"] figcaption:empty { display: none; }
+  [data-study="signals"] :is(.compose, .examples, .result) { position: relative; width: min(700px, 100% - 2 * var(--margin)); }
+  [data-study="signals"] .compose { margin: 0; }
+  [data-study="signals"] .examples { margin-top: 26px; }
+  [data-study="signals"] .row { min-height: 45px; padding-block: 9px; }
+  [data-study="signals"] .stage.answered { grid-template-areas: 'map' 'answer' 'compose'; padding-top: 0; }
+  [data-study="signals"] .answered .result { background: var(--color-bg); }
+  [data-study="signals"] .answered .compose { margin-top: 18px; }
+  @media (min-width: 851px) {
+    [data-study="signals"] .answered .plate { aspect-ratio: 1440/240; }
+    [data-study="signals"] figcaption { min-height: 30px; font-size: 14px; }
+  }
+  [data-study="signals"] .answered h2 { font-size: clamp(30px, 3vw, 46px); }
+  [data-study="signals"] .answered .answer { font-size: 18px; margin-block: 16px 20px; }
+  [data-study="signals"] .answered .back { margin-bottom: 5px; }
+
+  footer { position: sticky; bottom: 0; z-index: 3; background: var(--color-bg-deep); border-top: 1px solid var(--rule); }
+  .foot { min-height: 58px; justify-content: space-between; gap: 10px; }
+  .sample { color: var(--color-text-light); font: 12px var(--font-label); gap: 10px; }
+  .choices { gap: 28px; }
+  .choices a { min-height: 44px; display: flex; align-items: center; gap: 10px; font-size: 16px; color: var(--color-text-muted); }
+  .choices b { font: 500 12px var(--font-label); border: 1px solid var(--color-border); padding: 3px 7px; border-radius: var(--rizom-radius-control); }
+  .choices a:hover, .choices a[aria-current] { color: var(--color-text); }
+  .choices a[aria-current] b { background: var(--color-accent); color: var(--color-on-accent); border-color: transparent; }
+  @media (max-width: 1120px) {
+    :root { --margin: 4vw; }
+    .stage { grid-template-columns: 43% 57%; }
+    .owner { font-size: 12px; }
+    .pin { width: 13px; height: 13px; }
+    .author { display: none; }
+    .sources .icon { margin-left: auto; }
+    [data-study="signals"] .owner { font-size: 11px; }
+    [data-study="signals"] figcaption { font-size: 13px; padding-inline: 6px; }
+  }
+  @media (min-width: 851px) and (max-height: 820px) {
+    header .wrap { height: 64px; }
+    .stage, [data-study="signals"] .stage { padding-block: 16px; }
+    .count, [data-study="signals"] .count { margin-bottom: 10px; }
+    .compose, .examples, [data-study="signals"] .examples { margin-top: 18px; }
+    .lede, [data-study="signals"] .lede { margin-top: 12px; font-size: 18px; }
+    .row { min-height: 44px; padding-block: 8px; }
+    .small { padding-bottom: 3px; }
+    form { padding: 7px 7px 7px 18px; }
+    .send { width: 44px; height: 44px; }
+    [data-study="signals"] h1 { font-size: min(6.5vw, 9.6vh); }
+    [data-study="signals"] .plate { aspect-ratio: 1440/213; min-height: 170px; }
+    [data-study="signals"] .stage.answered { padding-block: 0 10px; }
+    [data-study="signals"] .answered .plate { aspect-ratio: 1440/201; }
+    [data-study="signals"] figure { margin-top: 0; }
+    [data-study="signals"] .answered .answer { font-size: 17px; line-height: 1.4; margin-block: 10px; }
+    [data-study="signals"] .answered .compose { margin-top: 15px; }
+    .foot { min-height: 48px; }
+    .back { margin-bottom: 6px; }
+    .answer { margin-block: 16px 20px; font-size: 18px; }
+  }
+  @media (max-width: 850px) {
+    :root { --margin: 5.2vw; }
+    header .wrap { height: 64px; }
+    .brand img { width: 108px; }
+    .start { padding: 8px 14px; font-size: 15px; }
+    header nav, .brand span { display: none; }
+    .stage, [data-study="signals"] .stage {
+      grid-template-areas: 'intro' 'compose' 'map' 'examples'; grid-template-columns: 100%;
+      padding-block: 26px 16px; max-width: 550px; width: calc(100% - 2 * var(--margin)); overflow: visible;
+    }
+    .words { display: contents; }
+    .count, [data-study="signals"] .count { font-size: 10px; margin-bottom: 14px; }
+    .count svg { width: 20px; height: 20px; }
+    h1, [data-study="signals"] h1 { font-size: clamp(34px, 10.6vw, 64px); line-height: 1; }
+    h1 br { display: none; }
+    .lede, [data-study="signals"] .lede { font-size: 17px; line-height: 1.35; margin-top: 12px; max-width: 100%; }
+    .compose { margin-top: 20px; }
+    form { padding: 6px 6px 6px 14px; }
+    input { font-size: 17px; }
+    .send { width: 44px; height: 44px; font-size: 19px; }
+    .examples, [data-study="signals"] .examples { margin-top: 18px; }
+    .row { font-size: 16px; min-height: 46px; }
+    .small { font-size: 10px; padding-bottom: 4px; }
+    figure { margin-top: 22px; }
+    .plate { max-width: 350px; aspect-ratio: 720/476; }
+    .owner, [data-study="signals"] .owner { font-size: clamp(10.5px, 2.9vw, 13px); }
+    .pin { width: 12px; height: 12px; }
+    .pin::before { inset: 2.5px; }
+    .name { padding: 2px; top: calc(50% + 8px); }
+    [data-side="above"] .name { bottom: calc(50% + 8px); }
+    figcaption { font-size: 14px; min-height: 36px; }
+    .stage.answered, [data-study="signals"] .stage.answered {
+      grid-template-areas: 'answer' 'map' 'compose'; padding-top: 12px;
+    }
+    .answered .compose { display: none; }
+    .back { margin: 0 0 6px; }
+    h2, [data-study="signals"] .answered h2 { font-size: 30px; }
+    .answer, [data-study="signals"] .answered .answer { margin-block: 14px 18px; font-size: 17px; line-height: 1.4; }
+    [data-study="signals"] .stage { grid-template-areas: 'intro' 'map' 'compose' 'examples'; }
+    [data-study="signals"] .plate { max-width: 440px; min-height: 220px; aspect-ratio: 400/245; }
+    [data-study="signals"] :is(.compose, .examples, .result) { width: 100%; }
+    [data-study="signals"] .origin { width: 9%; }
+    [data-side="left"] .name, [data-side="right"] .name { top: 50%; translate: 0 -50%; white-space: normal; max-width: 22vw; width: max-content; }
+    [data-side="left"] .name { right: calc(50% + 10px); text-align: right; }
+    [data-side="right"] .name { left: calc(50% + 10px); text-align: left; }
+    [data-study="signals"] figcaption { position: relative; white-space: normal; margin-bottom: 6px; }
+    .foot { min-height: 52px; }
+    .choices { gap: 16px; }
+    .choices a { font-size: 14px; gap: 6px; }
+    .choices b { font-size: 11px; padding: 3px 5px; }
+    .sample { font-size: 10px; }
+    .sample span { display: none; }
+  }
+  @media (max-width: 480px) {
+    .sample { max-width: 54px; }
+    .choices { gap: 12px; }
+    .choices a { font-size: 13px; }
+  }
+  /* Mycelium II. The question and the drawing share a stem. The active
+     passage takes the place of the input at its near end after a reply. */
+  .stage { position: relative; }
+  .stem { position: absolute; inset: 0; width: 100%; height: 100%; color: var(--wire); pointer-events: none; }
+  .detailed .send .icon { rotate: 90deg; }
+  .detailed form { border-color: color-mix(in srgb, var(--color-accent) 72%, var(--color-border)); }
+  [data-study="a2"] .examples .icon { margin: 0; rotate: 45deg; }
+  [data-study="a2"] .examples button { gap: 18px; }
+  .contributors { display: flex; gap: 6px; margin-left: auto; color: var(--color-text-light); }
+  .examples button:is(:hover,:focus-visible) .contributors { color: var(--color-secondary); }
+  .contributors i { width: 8px; height: 8px; border: 1px solid currentColor; }
+  .contributors .person { border-radius: 50%; }
+  .contributors .org { rotate: 45deg; }
+  .detailed .origin { width: 8.5%; box-shadow: 0 0 0 1px var(--color-bg), 0 0 0 2px var(--color-border); }
+  .detailed .origin img { width: 62%; }
+  .detailed .tracing .origin { box-shadow: 0 0 0 3px var(--color-bg), 0 0 0 4px var(--color-secondary); }
+  .detailed .name { background: transparent; text-shadow: 0 0 3px var(--color-bg), 0 0 6px var(--color-bg), 0 0 8px var(--color-bg); }
+  .detailed .inspect .name { color: var(--color-secondary); text-decoration: underline; text-underline-offset: 4px; }
+  .detailed .pin { transition: scale var(--quick), box-shadow var(--quick); }
+  .detailed .inspect .pin { scale: 1.18; }
+  .detailed .tracing .fibers:not(.lit) { opacity: .22; }
+  .detailed .tracing .owner:not(.lit) { opacity: .62; }
+  .detailed .trace { stroke-width: 2; }
+  .detailed .journey { stroke-width: 4; stroke-dasharray: .055 1.2; animation-duration: .68s; }
+  .detailed .return { stroke: var(--color-text); filter: drop-shadow(0 0 3px var(--color-secondary)); }
+  @media (prefers-reduced-motion: no-preference) {
+    .detailed .lit .pin::after {
+      content: ''; position: absolute; inset: -4px; border-radius: inherit;
+      border: 1px solid; animation: receive .78s ease-out forwards;
+    }
+    @keyframes receive { to { scale: 2.4; opacity: 0; } }
+  }
+  .detailed .stem .journey { animation-duration: .36s; }
+  .stem.returning { color: var(--color-secondary); }
+  /* Hybrid: the stem grows with the question, then recedes behind the reply.
+     Keep the same branches and label positions throughout the exchange. */
+  [data-study="hybrid"] .send .icon { transition: rotate var(--quick), transform var(--quick); }
+  [data-study="hybrid"] .origin { transition: box-shadow var(--quick); }
+  @media (prefers-reduced-motion: no-preference) {
+    [data-study="hybrid"] .stem path:not(.journey) {
+      stroke-dasharray: 1; animation: extend .36s ease-in-out both;
+    }
+    [data-study="hybrid"].asking .stem.returning path:not(.journey) { animation-name: retract; }
+    @keyframes extend { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+    @keyframes retract { from { stroke-dashoffset: 0; } to { stroke-dashoffset: 1; } }
+  }
+  .key { display: inline-flex; gap: 22px; align-items: center; font-size: 14px; }
+  .key span { display: flex; align-items: center; gap: 8px; }
+  .key span::before { content: ''; width: 9px; height: 9px; border: 1px solid var(--wire); }
+  .key span:first-child::before { border-radius: 50%; }
+  .key span:last-child::before { rotate: 45deg; }
+  .detailed .answer { margin-block: 20px 26px; }
+  .claim { display: grid; grid-template-columns: auto 1fr; align-items: baseline; gap: 14px; text-align: left; padding-block: 6px; width: 100%; line-height: 1.38; }
+  .claim.hot, .claim:hover { color: var(--color-text); }
+  .claim.hot .passage { text-decoration: underline; text-decoration-color: var(--color-secondary); text-decoration-thickness: 1px; text-underline-offset: 4px; }
+  .claim.hot .source-no { background: var(--rizom-highlight); color: var(--rizom-on-highlight); box-shadow: 0 0 0 3px var(--rizom-highlight); }
+  @media (max-width: 850px) {
+    [data-study="a2"] .plate { aspect-ratio: 400/244; max-width: 420px; }
+    [data-study="a2"] .examples button { gap: 10px; }
+    .detailed .send .icon { rotate: 180deg; }
+    [data-study="a2"] .owner { font-size: clamp(11px, 3.1vw, 14px); }
+    [data-study="a2"] .origin { min-width: 32px; }
+    [data-study="a2"] figure { margin-top: 16px; }
+    [data-study="a2"] figcaption { font-size: 13px; line-height: 1.25; min-height: 42px; }
+    .key { font-size: 12px; gap: 15px; }
+    .key span::before { width: 7px; height: 7px; }
+    .detailed .stage.answered { grid-template-areas: 'answer' 'map' 'refs'; }
+    .detailed .result { display: contents; }
+    .reading { grid-area: answer; }
+    .references { grid-area: refs; }
+    .detailed .answer { margin: 10px 0 0; }
+    .claim { font-size: 16px; padding-block: 4px; gap: 10px; min-height: 44px; }
+    .choices { gap: 12px; }
+    .choices a:not([aria-current]) span { display: none; }
+    .choices a { min-width: 32px; justify-content: center; }
+  }
+  @media (max-width: 360px) {
+    [data-study="a2"] .contributors { display: none; }
+    [data-study="a2"] .examples .icon { margin-left: auto; }
+  }
+  @media (prefers-reduced-motion: reduce) { .journey { display: none; } }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+</svg>
+<header>
+  <div class="wrap">
+    <a class="brand" href="https://rizom.ai/"><img src="../../../shared/brand-rizom/assets/wordmark-inverse.svg" alt="Rizom"><span>ai</span></a>
+    <nav aria-label="Site">
+      <a href="https://rizom.ai/">The Brain</a><a href="https://rizom.ai/foundation">Foundation</a><a href="https://rizom.ai/writing">Writing</a><a href="#question" aria-current="page">Ask</a>
+    </nav>
+    <a class="out" href="https://docs.rizom.ai/">Docs <svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></a>
+    <a class="start" href="https://rizom.ai/#quickstart">Get started</a>
+  </div>
+</header>
+<main>
+  <div class="stage wrap">
+    <svg class="stem" aria-hidden="true"></svg>
+    <div class="words">
+      <div class="intro">
+        <a class="count label" href="https://rizom.ai/agents" target="_blank" rel="noopener">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M9 3h6v6H9zM3 16h5v5H3zM16 16h5v5h-5zM5.5 14v-1a2 2 0 0 1 2-2h1M18.5 14v-1a2 2 0 0 0-2-2h-1M10 18.5h4"/></svg>
+          10 connected Brains
+        </a>
+        <h1>Ask the <br>network<span>.</span></h1>
+        <p class="lede">Rizom answers from published work and links you to the original sources.</p>
+      </div>
+      <section class="result" aria-labelledby="title" hidden>
+        <div class="reading">
+          <button class="back label">← &nbsp; New question</button>
+          <h2 tabindex="-1" id="title"></h2>
+          <div class="answer"></div>
+        </div>
+        <div class="references">
+          <p class="label small">Sources</p>
+          <div class="sources"></div>
+        </div>
+      </section>
+      <div class="compose">
+        <form>
+          <input id="question" aria-label="Your question" placeholder="What would you like to know?" autocomplete="off" required>
+          <button class="send" aria-label="Ask the network"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 21V3M4 11l8-8 8 8"/></svg></button>
+        </form>
+        <p class="notice" role="status"></p>
+      </div>
+      <section class="examples" aria-label="Example questions">
+        <p class="label small">Try a question</p>
+      </section>
+    </div>
+    <figure aria-label="Connected Brains">
+      <div class="plate"></div>
+      <figcaption></figcaption>
+    </figure>
+  </div>
+</main>
+<footer>
+  <div class="foot wrap">
+    <div class="sample"><span>Interactive study &nbsp;/&nbsp;</span> Sample answers</div>
+    <nav aria-label="Compare studies" class="choices">
+      <a href="#mycelium" aria-keyshortcuts="a"><b>A</b><span>Mycelium</span></a>
+      <a href="#a2" aria-keyshortcuts="2"><b>A2</b><span>Mycelium II</span></a>
+      <a href="#hybrid" aria-keyshortcuts="h"><b>H</b><span>Hybrid</span></a>
+      <a href="#signals" aria-keyshortcuts="b"><b>B</b><span>Signal paths</span></a>
+    </nav>
+  </div>
+</footer>
+<script>
+// Local study only. Profiles are abridged from the public directory. The three
+// editorial examples link to published material, not a transcript of a query.
+const brains = {
+  team: ['Rizom Core Team', 'Team memory and decisions', 'team-rizom-ai', 'group'],
+  jo: ['Jo', 'Psychology, research and design', 'joannalisiak-com'],
+  docs: ['Rizom Brain Docs', 'Guides to running and extending a Brain', 'docs-rizom-ai', 'group'],
+  green: ['Green Generation Foundation', 'Green skills and regional cooperation', 'gg-brain-mindinn-com', 'org'],
+  mind: ['Mindinn', 'Organising knowledge and workflows', 'mindinn-rizom-ai'],
+  sam: ['Sam', 'Creative practice and knowledge design', 'sam-rizom-ai'],
+  yeehaa: ['Yeehaa', 'Technology, culture and organisations', 'yeehaa-io'],
+  natalie: ['Natalie', 'Profile analysis and summaries', 'natalie-rizom-ai'],
+  becca: ['Becca', 'Critical writing and note synthesis', 'becca-rizom-ai'],
+  taeke: ['Taeke', 'Finding themes across notes', 'taeke-rizom-ai'],
+};
+const samples = [
+  {
+    question: 'What should go in a handover?',
+    match: /colleague|hand.?over|decision|leav|memory|remember|team/i,
+    text: 'Pick a decision your colleague made. Ask which option they ruled out, why, and what would change their mind.\nRecord that reasoning and who to ask about it.',
+    passages: [
+      'Ask which option your colleague ruled out and what would make them reconsider.',
+      'Explain whose judgment mattered and why.',
+      'Save the decision and its reasons where the next person can find them.',
+    ],
+    sources: [
+      ['team', 'Two handover questions', 'https://rizom.ai/#answers'],
+      ['yeehaa', 'A Colleague Without Context', 'https://yeehaa.io/essays/a-colleague-without-context'],
+      ['docs', 'Moving in as a team', 'https://docs.rizom.ai/guides/team'],
+    ],
+  },
+  {
+    question: 'Can I run a Brain on my computer?',
+    match: /run|local|computer|install|set.?up|start|self.?host/i,
+    text: 'Yes. You can install a Brain on your computer. A good first test is to save a short note in Studio, then ask a question only that note can answer. Check that the reply points back to it.',
+    sources: [['docs', 'Getting Started', 'https://docs.rizom.ai/docs/getting-started']],
+  },
+  {
+    question: 'Who works on green skills?',
+    match: /green|skills|sustainab|netherlands|dutch|esg/i,
+    text: 'Green Generation Foundation works on green skills in the Netherlands. It brings together education, training and regional cooperation, and works with open environmental, social and governance data.',
+    sources: [['green', 'Green Generation Foundation', 'https://rizom.ai/agents/gg-brain-mindinn-com']],
+  },
+];
+const $ = selector => document.querySelector(selector);
+const root = document.documentElement;
+const plate = $('.plate');
+const field = $('#question');
+const phone = matchMedia('(max-width: 850px)');
+const still = matchMedia('(prefers-reduced-motion: reduce)');
+const arrow = '<svg class="icon" aria-hidden="true"><use href="#arrow"/></svg>';
+let signals, refined, hybrid, current, pinned, pending;
+// A2 always traces sources. The hybrid adds that layer to A only on request.
+const detailed = () => refined || (hybrid && !!(pending || current));
+
+// Art-directed skeletons. Geometry is in the plate's own coordinates, so the
+// engraved strokes, HTML controls and travelling signals stay registered.
+function mycelium() {
+  const nw = 'C277 333 274 261 210 255';
+  const ne = 'C415 291 379 204 453 179';
+  const east = 'C384 331 431 380 492 348';
+  const sw = 'C290 384 279 417 219 429';
+  const se = 'C351 398 452 400 437 480';
+  return {
+    width: 720, height: phone.matches ? 570 : 660, origin: [341,329],
+    points: {
+      team: [155,157,'above', nw+' C159 249 173 185 155 157'],
+      jo: [314,82,'above','C346 263 295 254 317 196 S297 120 314 82'],
+      docs: [509,126,'above', ne+' Q501 167 509 126'],
+      green: [575,251,'above', ne+' C508 159 503 242 575 251'],
+      mind: [635,380,'below', east+' C545 314 607 330 635 380'],
+      sam: [568,531,'below', east+' C489 426 564 429 568 531'],
+      yeehaa: [394,559,'below', se+' Q435 541 394 559'],
+      natalie: [196,550,'below', sw+' C171 439 235 517 196 550'],
+      becca: [88,431,'below', sw+' C164 440 116 385 88 431'],
+      taeke: [81,293,'above', nw+' Q142 253 81 293'],
+    },
+    links: [
+      'M155 157 C227 207 213 70 314 82 C397 87 404 151 453 179',
+      'M210 255 C255 262 245 163 317 196', 'M509 126 C584 129 517 213 575 251 S686 339 635 380',
+      'M575 251 C564 303 497 291 492 348 S433 427 437 480',
+      'M635 380 C581 416 646 483 568 531 Q481 527 437 480',
+      'M394 559 C337 549 328 483 275 501 S254 555 196 550',
+      'M219 429 C268 437 243 479 275 501 S347 455 364 400',
+      'M88 431 C92 346 22 339 81 293 S79 207 155 157',
+      'M81 293 C154 284 136 361 219 429',
+    ],
+  };
+}
+// On a phone the roots split either side of the question. Keep a corridor
+// through the middle and enough space for full-size, tappable names.
+function pocket() {
+  const left = 'C172 118 166 138 121 115';
+  const right = 'C228 125 238 98 266 111';
+  return {
+    width: 400, height: 244, origin: [200,121],
+    points: {
+      team: [91,44,'above', left+' C81 98 117 65 91 44'],
+      jo: [155,78,'above', 'C167 123 185 85 155 78'],
+      docs: [293,44,'above', right+' C302 117 271 65 293 44'],
+      green: [311,113,'below', right+' Q296 121 311 113'],
+      mind: [357,182,'below', 'C281 120 225 200 302 179 Q328 166 357 182'],
+      sam: [242,74,'above', 'C230 109 207 92 242 74'],
+      yeehaa: [250,200,'below', 'C223 151 196 177 250 200'],
+      natalie: [155,196,'below', 'C181 149 195 173 155 196'],
+      becca: [56,179,'below', 'C169 135 151 180 111 172 Q74 164 56 179'],
+      taeke: [39,112,'above', left+' Q81 130 39 112'],
+    },
+    links: [
+      'M91 44 Q136 30 155 78', 'M39 112 C55 159 88 128 111 172 Q133 183 155 196',
+      'M242 74 Q283 89 293 44 Q372 63 311 113 Q369 114 357 182',
+      'M250 200 Q270 167 302 179',
+    ],
+  };
+}
+function loom() {
+  const ids = ['jo','team','sam','yeehaa','becca','natalie','docs','taeke','green','mind'];
+  const points = {};
+  if (phone.matches) {
+    ids.forEach((id,i) => {
+      const sign = i < 5 ? -1 : 1;
+      const x = 200 + sign * 88, y = 23 + (i%5)*49;
+      points[id] = [x,y,sign < 0 ? 'left' : 'right',`C${200+sign*53} 119 ${x-sign*39} ${y} ${x} ${y}`];
+    });
+    return { width: 400, height: 245, origin: [200,121], points };
+  }
+  // The same ribbon leaves the plate beyond its owner. Match the tangents
+  // at each pin so a selected strand reads as one continuous gesture.
+  return { width: 1440, height: 264, origin: [720,137], points: {
+    jo:     [84,98,'above',    'C504 136 477 17 311 103 S163 100 84 98', 'C19 96 4 120 -80 132'],
+    team:   [210,196,'below',  'C507 137 427 31 322 138 Q267 196 210 196', 'C117 196 43 125 -80 183'],
+    sam:    [319,49,'above',   'C503 137 494 49 319 49', 'C144 49 104 247 -80 194'],
+    yeehaa: [447,164,'below',  'C597 137 578 164 447 164', 'C270 164 203 18 -80 25'],
+    becca:  [550,90,'above',   'C636 137 622 90 550 90', 'C344 90 301 234 -80 80'],
+    natalie:[885,170,'below',  'C809 137 818 170 885 170', 'C1037 170 1085 41 1228 133 S1426 225 1520 181'],
+    docs:   [985,55,'above',   'C859 137 860 55 985 55', 'C1183 55 1278 245 1520 122'],
+    taeke:  [1118,194,'below', 'C961 137 983 194 1118 194', 'C1276 194 1364 94 1520 103'],
+    green:  [1231,85,'above',  'C904 137 898 198 1030 130 Q1118 85 1231 85', 'C1344 85 1412 164 1520 159'],
+    mind:   [1361,162,'below', 'C882 137 914 5 1121 104 S1268 162 1361 162', 'C1422 162 1463 221 1520 217'],
+  } };
+}
+
+// Draw once, with a repeatable seed. Sample the normal along each curve to
+// split it into filaments. A signal always travels the original centreline.
+let seed;
+function random() { seed = (Math.imul(1664525, seed) + 1013904223) >>> 0; return seed / 4294967296; }
+const signed = () => random()*2-1;
+const point = (x,y) => `${x.toFixed(1)} ${y.toFixed(1)}`;
+const stroke = (d,width,opacity) => `<path d="${d}" fill="none" stroke="currentColor" stroke-width="${width}" opacity="${opacity}"/>`;
+const spot = (x,y,r) => `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r.toFixed(1)}"/>`;
+function braid(d,count,spread,rooted) {
+  const path = document.createElementNS('http://www.w3.org/2000/svg','path');
+  path.setAttribute('d',d);
+  const len = path.getTotalLength();
+  const steps = Math.ceil(len / 5);
+  const line = Array.from({length:steps+1},(_,i) => {
+    const t = i/steps;
+    const {x,y} = path.getPointAtLength(t*len);
+    const a = path.getPointAtLength(t*len-1), b = path.getPointAtLength(t*len+1);
+    const angle = Math.atan2(b.y-a.y,b.x-a.x);
+    return {x,y,t,angle};
+  });
+  let ink = '', spores = '';
+  for (let i=0; i<count; i++) {
+    const offset = (i/(count-1) - .5)*spread*2;
+    const phase = rooted ? random()*6 : offset*.1;
+    const wave = rooted ? 8+random()*10 : 5;
+    const filament = line.map(({x,y,t,angle}) => {
+      const delta = Math.sin(Math.PI*t)*offset*(.92+.38*Math.sin(t*wave+phase)) + (rooted ? 1.8*Math.sin(t*38+phase) : 0);
+      return point(x-Math.sin(angle)*delta, y+Math.cos(angle)*delta);
+    });
+    ink += stroke('M'+filament.join('L'), rooted ? .72 : .8, (.14+random()*.43).toFixed(2));
+  }
+  if (rooted) {
+    for (let i=0; i<len/9; i++) {
+      const {x,y,angle} = line[Math.floor(random()*steps)];
+      const side = random() < .5 ? 1 : -1;
+      function sprout(x,y,dir,length,depth) {
+        const dx = x+Math.cos(dir)*length, dy = y+Math.sin(dir)*length;
+        const bend = signed()*.65;
+        ink += stroke(`M${point(x,y)}Q${point(x+Math.cos(dir+bend)*length*.65,y+Math.sin(dir+bend)*length*.65)} ${point(dx,dy)}`, .37+depth*.22, .28+depth*.1);
+        if (depth) {
+          sprout(dx,dy,dir+signed()*.5,length*.72,depth-1);
+          sprout(dx,dy,dir+side*(.48+random()*.64),length*.52,depth-1);
+        } else if (random() < .26) spores += spot(dx,dy,.5+random()*.95);
+      }
+      const scale = refined && phone.matches ? .43 : 1;
+      sprout(x,y,angle+side*(.28+random()*1.1),scale*(10+random()*27),2);
+    }
+  }
+  for (let i=0; i<len/(rooted ? 9 : 30); i++) {
+    const {x,y} = line[Math.floor(random()*steps)];
+    spores += spot(x+signed()*spread,y+signed()*spread,random()*1.4+.4);
+  }
+  return ink+`<g fill="currentColor" opacity=".84">${spores}</g>`;
+}
+function draw() {
+  seed = 20;
+  const compact = refined && phone.matches;
+  const {width,height,points,origin:[cx,cy],links=[]} = signals ? loom() : compact ? pocket() : mycelium();
+  const shift = !signals && !refined && phone.matches ? 42 : 0;
+  const locate = (x,y) => `left:${x/width*100}%;top:${(y-shift)/height*100}%`;
+  let ink = '', buttons = '';
+  if (!signals) {
+    let dust = '';
+    for (let i=0; i<(compact ? 65 : refined ? 320 : 600); i++) {
+      const a = random()*Math.PI*2, r = Math.sqrt(random());
+      dust += spot(cx+Math.cos(a)*r*width*.49,cy+Math.sin(a)*r*height*.476,random()*.95+.28);
+    }
+    ink = `<g class="habitat"><g fill="var(--wire)" opacity=".54">${dust}</g><g color="var(--color-text-muted)">${links.map(d=>stroke(d,.8,.48)).join('')}</g></g>`;
+  }
+  for (const [id,[x,y,side,curve,tail]] of Object.entries(points)) {
+    const d = `M${cx} ${cy}${curve}`;
+    const [name,topic,,kind='person'] = brains[id];
+    let fibers = signals ? braid(d,phone.matches ? 5 : 16,phone.matches ? 7 : 19,false) : braid(d,compact ? 6 : 10,compact ? 6 : 14,true);
+    if (tail) fibers += braid(`M${x} ${y}${tail}`,16,27,false);
+    ink += `<g class="fibers" data-id="${id}">${fibers}${stroke(d,1.2,.86)}<path class="trace" d="${d}" pathLength="1"/></g>`;
+    const short = id === 'green' ? 'Green Generation' : id === 'docs' ? 'Rizom Docs' : id === 'team' ? 'Core Team' : name;
+    buttons += `<button class="owner" data-id="${id}" data-kind="${kind}" data-side="${side}" aria-label="${name}: ${topic}" aria-pressed="false" style="${locate(x,y)}"><span class="pin"></span><span class="name"><span class="number"></span>${short}</span></button>`;
+  }
+  plate.innerHTML = `<svg class="etching" viewBox="0 ${shift} ${width} ${height}" preserveAspectRatio="none" aria-hidden="true">${ink}</svg><div class="origin" style="${locate(cx,cy)}"><img src="../../../shared/brand-rizom/assets/mark-inverse.svg" alt="Rizom"></div>${buttons}`;
+  for (const button of plate.querySelectorAll('.owner')) {
+    const id = button.dataset.id;
+    preview(button, () => show([id],id));
+    button.onclick = () => pin(id);
+  }
+  restore();
+}
+
+function pin(id) {
+  if (pending) return;
+  pinned = pinned === id ? null : id;
+  restore();
+}
+
+// Never cross a paragraph to make the connection: start at the edge of
+// the active line. On phones the drawing sits directly below the words.
+function drawStem() {
+  const stem = $('.stem');
+  const active = current && $('.claim.hot');
+  if (!detailed() || (current && !pending && (!active || phone.matches))) {
+    stem.replaceChildren();
+    return;
+  }
+  const stage = $('.stage').getBoundingClientRect();
+  const start = (active && !pending ? active : $('form')).getBoundingClientRect();
+  const end = $('.origin').getBoundingClientRect();
+  // On A's narrow drawing, enter between Jo and Rizom Docs.
+  const x = (phone.matches ? start.left+start.width/2+(hybrid ? plate.clientWidth*.05 : 0) : start.right) - stage.left;
+  const y = (phone.matches ? start.bottom : start.top+start.height/2) - stage.top;
+  const u = end.left+end.width/2 - stage.left, v = end.top+end.height/2 - stage.top;
+  // Pass between the two nearest pins, even for the highest passage.
+  const gate = u - plate.clientWidth*.38, level = v + plate.clientHeight*.045;
+  const curve = offset => phone.matches
+    ? `M${x} ${y} C${x+offset} ${y+40} ${hybrid ? x-offset : u-offset} ${v-48} ${u} ${v}`
+    : `M${x} ${y} C${x+(gate-x)*.6} ${y} ${gate-(gate-x)*.6} ${level+offset*.3} ${gate} ${level+offset*.3} S${u-(u-gate)*.45} ${v-offset} ${u} ${v}`;
+  const d = curve(0);
+  if (stem.dataset.path === d && stem.childElementCount) return;
+  stem.dataset.path = d;
+  stem.innerHTML = [-22,-10,9,17].map(n=>stroke(curve(n),.8,.5)).join('') + stroke(d,1.4,.92);
+  // Normalise even in A2: switching studies can reuse a pinned path.
+  for (const path of stem.children) path.setAttribute('pathLength', '1');
+}
+new ResizeObserver(drawStem).observe($('.stage'));
+function preview(el, enter) {
+  // Replacing the suggestions can put a source under a stationary pointer.
+  // Keep all contributors lit until the reader actually moves onto a row.
+  let hovering = false;
+  el.onpointermove = e => {
+    if (hovering || pending || e.pointerType !== 'mouse') return;
+    hovering = true;
+    enter();
+  };
+  el.onpointerleave = () => { hovering = false; restore(); };
+  el.onfocus = () => { if (el.matches(':focus-visible') && !pending) enter(); };
+  el.onblur = () => { if (!pinned) restore(); };
+}
+const cited = sample => sample?.sources.map(([id])=>id) || [];
+function show(ids, inspect) {
+  root.classList.toggle('detailed', detailed());
+  root.classList.toggle('asking', !!pending);
+  const numbers = cited(current);
+  plate.classList.toggle('tracing', !!ids.length);
+  for (const el of document.querySelectorAll('[data-id]')) {
+    const id = el.dataset.id;
+    if (el.classList.contains('row') || el.classList.contains('claim')) {
+      if (el.classList.contains('claim')) el.setAttribute('aria-pressed', id === pinned ? 'true' : 'false');
+      el.classList.toggle('hot', id === inspect);
+      continue;
+    }
+    el.classList.toggle('lit', ids.includes(id));
+    if (!el.classList.contains('owner')) continue;
+    el.setAttribute('aria-pressed', id === pinned ? 'true' : 'false');
+    el.classList.toggle('inspect', inspect === id);
+    el.querySelector('.number').textContent = numbers.includes(id) ? '0'+(numbers.indexOf(id)+1) : '';
+  }
+  const caption = $('figcaption');
+  if (!pending) {
+    $('.stem').classList.toggle('returning', !!ids.length);
+    drawStem();
+  }
+  if (pending) caption.textContent = ids.length ? 'Following the sources back…' : 'Tracing the question…';
+  else if (inspect) {
+    const [name,topic,slug] = brains[inspect];
+    caption.innerHTML = `<span><b>${name}</b> · ${topic} ${pinned === inspect ? `&nbsp; <a href="https://rizom.ai/agents/${slug}" target="_blank" rel="noopener">Profile ↗</a>` : ''}</span>`;
+  } else if (detailed() && current) caption.textContent = 'Select a sentence to trace its source';
+  else if (refined && ids.length) caption.textContent = ids.map(id=>brains[id][0]).join(' · ');
+  else if (refined) caption.innerHTML = '<span class="key"><span>Person</span><span>Team</span><span>Organisation</span></span>';
+  else if (signals) caption.textContent = '';
+  else caption.textContent = current ? 'Select a Brain to trace its source' : 'Select a Brain to explore its work';
+}
+function restore() { if (!pending) show(pinned ? [pinned] : cited(current),pinned); }
+function renderPassages() {
+  const answer = $('.answer');
+  if (!detailed()) {
+    answer.innerHTML = current.text.split('\n').map(p=>`<p>${p}</p>`).join('');
+    return;
+  }
+  answer.replaceChildren();
+  current.sources.forEach(([id],i)=>{
+    const claim = document.createElement('button');
+    claim.className = 'claim';
+    claim.dataset.id = id;
+    claim.innerHTML = `<span class="source-no">0${i+1}</span><span class="passage">${current.passages?.[i] ?? current.text}</span>`;
+    preview(claim,()=>show([id],id));
+    claim.onclick = ()=>pin(id);
+    answer.append(claim);
+  });
+}
+function renderAnswer(sample) {
+  current = sample;
+  pinned = null;
+  $('.stage').classList.toggle('answered', !!sample);
+  $('.intro').hidden = $('.examples').hidden = !!sample;
+  $('.result').hidden = !sample;
+  $('.notice').textContent = '';
+  field.value = '';
+  field.placeholder = sample ? 'Ask another question' : 'What would you like to know?';
+  $('.sources').replaceChildren();
+  if (sample) {
+    $('#title').textContent = sample.question;
+    renderPassages();
+    sample.sources.forEach(([id,title,url],i)=>{
+      const link = document.createElement('a');
+      link.className = 'row';
+      link.href = url;
+      link.target = '_blank';
+      link.rel = 'noopener';
+      link.dataset.id = id;
+      link.innerHTML = `<span class="source-no">0${i+1}</span>${title}<span class="author">${brains[id][0]}</span>${arrow}`;
+      preview(link,()=>show([id],id));
+      $('.sources').append(link);
+    });
+    $('#title').focus({preventScroll:true});
+  }
+  restore();
+  window.scrollTo(0,0);
+}
+async function transmit(back) {
+  const stem = $('.stem');
+  stem.classList.toggle('returning',back);
+  drawStem();
+  const line = document.createElementNS('http://www.w3.org/2000/svg','path');
+  line.setAttribute('d',stem.dataset.path);
+  line.setAttribute('pathLength','1');
+  line.setAttribute('class',back ? 'journey return' : 'journey');
+  line.style.setProperty('--delay','0s');
+  stem.append(line);
+  await new Promise(resolve=>setTimeout(resolve,360));
+  line.remove();
+}
+function pulse(back) {
+  const ids = back ? cited(pending) : Object.keys(brains);
+  show(back ? ids : []);
+  ids.forEach((id,i)=>{
+    const path = $(`.fibers[data-id="${id}"] .trace`).cloneNode();
+    path.setAttribute('class',back ? 'journey return' : 'journey');
+    path.style.setProperty('--delay',`${i*18}ms`);
+    path.onanimationend = ()=>path.remove();
+    $('.etching').append(path);
+  });
+}
+async function ask(sample) {
+  if (!sample) {
+    $('.notice').textContent = 'This study has three sample answers. Try one of the example questions.';
+    return;
+  }
+  if (pending) return;
+  pending = sample;
+  pinned = null;
+  field.value = sample.question;
+  field.readOnly = true;
+  $('.notice').textContent = '';
+  if (!still.matches) {
+    if (detailed()) { show([]); await transmit(false); }
+    for (const back of [false,true]) {
+      pulse(back);
+      await new Promise(resolve=>setTimeout(resolve,detailed() ? 800 : 950));
+    }
+    if (detailed()) await transmit(true);
+  }
+  pending = null;
+  field.readOnly = false;
+  renderAnswer(sample);
+}
+for (const sample of samples) {
+  const button = document.createElement('button');
+  button.className = 'row';
+  const owners = cited(sample).map(id=>brains[id]);
+  const glyphs = owners.map(owner=>`<i class="${owner[3] || 'person'}"></i>`).join('');
+  button.innerHTML = `${sample.question}<span class="contributors" aria-label="Sources: ${owners.map(owner=>owner[0]).join(', ')}">${glyphs}</span>${arrow}`;
+  preview(button,()=>show(cited(sample)));
+  button.onclick = ()=>ask(sample);
+  $('.examples').append(button);
+}
+$('a[href="#question"]').onclick = event => {
+  event.preventDefault();
+  if (current && !pending) renderAnswer(null);
+  field.focus();
+};
+$('form').onsubmit = event => {
+  event.preventDefault();
+  ask(samples.find(sample=>sample.match.test(field.value)));
+};
+field.oninput = ()=>{ $('.notice').textContent = ''; };
+$('.back').onclick = ()=>{ if (!pending) { renderAnswer(null); field.focus({preventScroll:true}); } };
+function choose() {
+  signals = location.hash === '#signals';
+  refined = location.hash === '#a2';
+  hybrid = !signals && !refined && location.hash !== '#mycelium';
+  root.dataset.study = hybrid ? 'hybrid' : location.hash.slice(1);
+  for (const count of document.querySelectorAll('.contributors')) count.hidden = !refined;
+  if (current) renderPassages();
+  for (const a of document.querySelectorAll('.choices a')) {
+    if (a.hash === '#'+root.dataset.study) {
+      a.setAttribute('aria-current','page');
+      document.title = 'Ask the network · ' + a.querySelector('span').textContent;
+    } else a.removeAttribute('aria-current');
+  }
+  draw();
+}
+window.addEventListener('hashchange',choose);
+window.addEventListener('keydown',e=>{
+  if (e.key === 'Escape') { pinned = null; restore(); }
+  if (e.target === field || e.metaKey || e.altKey || e.ctrlKey) return;
+  if (e.key === 'a') location.hash = 'mycelium';
+  if (e.key === '2') location.hash = 'a2';
+  if (e.key === 'h') location.hash = 'hybrid';
+  if (e.key === 'b') location.hash = 'signals';
+});
+phone.addEventListener('change',draw);
+choose();
+</script>
+</body>
+</html>

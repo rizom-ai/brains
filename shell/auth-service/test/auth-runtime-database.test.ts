@@ -10,6 +10,7 @@ import {
   authRuntimeConnectionPragmas,
   buildAuthRuntimeClientConfig,
 } from "../src/runtime-db";
+import journal from "../drizzle/meta/_journal.json";
 
 const tempDirs: string[] = [];
 const legacyAuthV4Fixture = await Bun.file(
@@ -20,19 +21,26 @@ const currentAuthTableNames = [
   "a2a_peer_trust",
   "auth_access_seed_state",
   "auth_account_plugin_settings",
+  "auth_app_passwords",
   "auth_audit_events",
   "auth_brain_anchor",
   "auth_identity_evidence",
   "auth_invitation_delivery_attempts",
   "auth_invitations",
   "auth_people",
+  "auth_people_group_members",
+  "auth_people_groups",
   "auth_sessions",
   "auth_users",
+  "entity_grant_receipts",
+  "entity_group_read_grants",
+  "entity_read_grants",
   "interface_anchor_bindings",
   "interface_principal_grants",
   "oauth_auth_codes",
   "oauth_clients",
   "oauth_refresh_tokens",
+  "oauth_sign_in_approvals",
   "oauth_signing_keys",
   "passkey_credentials",
   "person_external_peers",
@@ -196,6 +204,43 @@ describe("AuthRuntimeDatabase", () => {
     }
   });
 
+  // The web and worker processes each open the same auth database, and
+  // either may be first on a fresh one or after an upgrade.
+  it("starts when another process migrates the same database at the same time", async () => {
+    const storageDir = await tempStorageDir();
+    const processes = Array.from(
+      { length: 4 },
+      () => new AuthRuntimeDatabase({ storageDir }),
+    );
+    // All of them connected before any migrates, as two processes can be.
+    const { promise: allConnected, resolve: connected } =
+      Promise.withResolvers<void>();
+    let waiting = processes.length;
+    for (const database of processes) {
+      const configure = database["configureConnection"].bind(database);
+      database["configureConnection"] = async (client): Promise<void> => {
+        await configure(client);
+        waiting -= 1;
+        if (waiting === 0) connected();
+        await allConnected;
+      };
+    }
+
+    const started = await Promise.allSettled(
+      processes.map((database) => database.start()),
+    );
+    try {
+      expect(started.map(({ status }) => status)).toEqual(
+        processes.map(() => "fulfilled"),
+      );
+      for (const database of processes) {
+        expect(await tableNames(database)).toEqual(currentAuthTableNames);
+      }
+    } finally {
+      await Promise.all(processes.map((database) => database.stop()));
+    }
+  });
+
   it("indexes active and historical identity claim lookups", async () => {
     const storageDir = await tempStorageDir();
     const database = new AuthRuntimeDatabase({ storageDir });
@@ -262,7 +307,7 @@ describe("AuthRuntimeDatabase", () => {
     legacy.close();
 
     const database = new AuthRuntimeDatabase({ storageDir });
-    expect(database.start()).rejects.toThrow();
+    await expect(database.start()).rejects.toThrow();
   });
 
   it("runs migrations idempotently", async () => {
@@ -278,7 +323,7 @@ describe("AuthRuntimeDatabase", () => {
       const migrations = await second.client.execute(
         "SELECT hash, created_at FROM __drizzle_migrations",
       );
-      expect(migrations.rows).toHaveLength(12);
+      expect(migrations.rows).toHaveLength(journal.entries.length);
       expect(
         migrations.rows.every(
           (migration) => Number(migration["created_at"]) > 0,

@@ -1,8 +1,7 @@
-import { BaseJobHandler } from "@brains/plugins";
-import type { ServicePluginContext } from "@brains/plugins";
+import type { DirectorySyncCore } from "../lib/sync-context";
 import type { Logger } from "@brains/utils/logger";
 import type { ProgressReporter } from "@brains/utils/progress";
-import type { IDirectorySync } from "../types";
+import type { DirectoryProjectionBatchRef, IDirectorySync } from "../types";
 import {
   directoryDeleteJobSchema,
   type DeleteResult,
@@ -15,23 +14,19 @@ import {
   settleDirectoryProjectionBatchChild,
 } from "../lib/projection-batch-job";
 
-export class DirectoryDeleteJobHandler extends BaseJobHandler<
-  "directory-delete",
-  DirectoryDeleteJobData,
-  DirectoryDeleteJobResult
-> {
-  private context: ServicePluginContext;
+export class DirectoryDeleteJobHandler {
+  /** The data the queue hands this job, as its schema parses it. */
+  readonly schema: typeof directoryDeleteJobSchema = directoryDeleteJobSchema;
+  private readonly logger: Logger;
+  private context: DirectorySyncCore;
   private readonly directorySync: IDirectorySync;
 
   constructor(
     logger: Logger,
-    context: ServicePluginContext,
+    context: DirectorySyncCore,
     directorySync: IDirectorySync,
   ) {
-    super(logger, {
-      schema: directoryDeleteJobSchema,
-      jobTypeName: "directory-delete",
-    });
+    this.logger = logger;
     this.context = context;
     this.directorySync = directorySync;
   }
@@ -67,6 +62,7 @@ export class DirectoryDeleteJobHandler extends BaseJobHandler<
               index + 1,
               deletions.length,
               progressReporter,
+              validatedData.projectionBatch,
             ),
           );
         }
@@ -104,7 +100,7 @@ export class DirectoryDeleteJobHandler extends BaseJobHandler<
     );
   }
 
-  protected override summarizeDataForLog(
+  public summarizeDataForLog(
     data: DirectoryDeleteJobData,
   ): Record<string, unknown> {
     if ("deletions" in data) return { deletionCount: data.deletions.length };
@@ -120,6 +116,7 @@ export class DirectoryDeleteJobHandler extends BaseJobHandler<
     progress: number,
     total: number,
     progressReporter: ProgressReporter,
+    projectionBatch?: DirectoryProjectionBatchRef,
   ): Promise<DeleteResult> {
     this.logger.info("Processing entity deletion for removed file", deletion);
 
@@ -134,13 +131,15 @@ export class DirectoryDeleteJobHandler extends BaseJobHandler<
         ...deletion,
         remaining,
       });
-      await this.directorySync.importEntities(remaining);
+      // Under the job's own batch: a delete job of a durable sync runs
+      // inside its root, which a batch of another identity cannot join.
+      await this.directorySync.importEntities(remaining, projectionBatch);
       await progressReporter.report({
         progress,
         total,
         message: `Kept ${deletion.entityType}:${deletion.entityId}`,
       });
-      this.directorySync.completePendingDelete(
+      await this.directorySync.completePendingDelete(
         deletion.entityType,
         deletion.entityId,
         deletion.filePath,
@@ -149,17 +148,22 @@ export class DirectoryDeleteJobHandler extends BaseJobHandler<
     }
 
     try {
-      const deleted = await this.context.entityService.deleteEntity({
-        entityType: deletion.entityType,
-        id: deletion.entityId,
-        options: { persistenceOrigin: "directory-sync" },
-      });
+      const outcome = await this.directorySync.deleteForRemovedFile(
+        deletion.entityType,
+        deletion.entityId,
+      );
+      const deleted = outcome === "deleted";
 
       if (deleted) {
         this.logger.info("Successfully deleted entity for removed file", {
           entityId: deletion.entityId,
           entityType: deletion.entityType,
         });
+      } else if (outcome === "kept") {
+        this.logger.info(
+          "Kept an entity that changed since its file was last written",
+          { entityId: deletion.entityId, entityType: deletion.entityType },
+        );
       } else {
         this.logger.warn("Entity not found in database", {
           entityId: deletion.entityId,
@@ -173,7 +177,7 @@ export class DirectoryDeleteJobHandler extends BaseJobHandler<
         message: `Deleted ${deletion.entityType}:${deletion.entityId}`,
       });
 
-      this.directorySync.completePendingDelete(
+      await this.directorySync.completePendingDelete(
         deletion.entityType,
         deletion.entityId,
         deletion.filePath,

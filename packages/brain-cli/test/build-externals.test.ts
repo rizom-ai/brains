@@ -51,6 +51,11 @@ describe("brain-cli build config", () => {
     expect(buildScript).toContain("brokerBuild");
   });
 
+  it("builds a runtime of its own for people's Matrix devices", () => {
+    expect(buildScript).toContain('name: "matrix-devices"');
+    expect(buildScript).toContain('"src", "matrix-devices-entrypoint.ts"');
+  });
+
   const libraryBuilds = buildScript.slice(
     buildScript.indexOf("async function bundleLibraries"),
   );

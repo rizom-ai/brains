@@ -1,5 +1,5 @@
 import { describe, test, expect, beforeEach, afterEach, spyOn } from "bun:test";
-import { ConsoleLogger, LogLevel } from "../src/logger";
+import { ConsoleLogger, LogLevel, withProcessRole } from "../src/logger";
 import { z } from "../src/zod";
 
 const logRecordSchema = z.record(z.string(), z.unknown());
@@ -137,6 +137,65 @@ describe("Logger", () => {
       expect(spy).not.toHaveBeenCalled();
       spy.mockRestore();
     });
+
+    test("applies a level asked of the shared logger after it exists", () => {
+      const spy = spyOn(console, "info").mockImplementation(() => {});
+      const shared = ConsoleLogger.getInstance({ level: LogLevel.INFO });
+
+      ConsoleLogger.getInstance({ level: LogLevel.WARN });
+      shared.info("registration noise");
+
+      expect(spy).not.toHaveBeenCalled();
+      spy.mockRestore();
+    });
+  });
+
+  describe("process role", () => {
+    test("prefixes text lines with the role", () => {
+      const spy = spyOn(console, "info").mockImplementation(() => {});
+      ConsoleLogger.setProcessRole("worker");
+      ConsoleLogger.createFresh({ context: "TestCtx" }).info("hello");
+      const msg = String(spy.mock.calls[0]?.[0]);
+      expect(msg).toMatch(/^\[worker\] \[[^\]]+\] \[TestCtx\] hello$/);
+      spy.mockRestore();
+    });
+
+    test("adds a role field to JSON lines", () => {
+      const spy = spyOn(console, "info").mockImplementation(() => {});
+      ConsoleLogger.setProcessRole("git-broker");
+      ConsoleLogger.createFresh({ format: "json" }).info("hello");
+      const parsed = parseLogRecord(spy.mock.calls[0]?.[0]);
+      expect(parsed["role"]).toBe("git-broker");
+      spy.mockRestore();
+    });
+
+    test("reaches loggers created before the role was known", () => {
+      const spy = spyOn(console, "info").mockImplementation(() => {});
+      const early = ConsoleLogger.getInstance().child("Early");
+      ConsoleLogger.setProcessRole("web");
+      early.info("hello");
+      expect(String(spy.mock.calls[0]?.[0])).toStartWith("[web] [");
+      spy.mockRestore();
+    });
+
+    test("labels a line written outside any logger", () => {
+      ConsoleLogger.setProcessRole("worker");
+      expect(withProcessRole("❌ brain crashed:")).toBe(
+        "[worker] ❌ brain crashed:",
+      );
+    });
+
+    test("leaves a line written outside any logger as is without a role", () => {
+      expect(withProcessRole("❌ brain crashed:")).toBe("❌ brain crashed:");
+    });
+
+    test("leaves lines unlabeled when no role is set", () => {
+      const spy = spyOn(console, "info").mockImplementation(() => {});
+      ConsoleLogger.createFresh({ format: "json" }).info("hello");
+      const parsed = parseLogRecord(spy.mock.calls[0]?.[0]);
+      expect(parsed["role"]).toBeUndefined();
+      spy.mockRestore();
+    });
   });
 
   describe("useStderr", () => {
@@ -146,6 +205,63 @@ describe("Logger", () => {
       logger.info("stderr msg");
       expect(spy).toHaveBeenCalledTimes(1);
       spy.mockRestore();
+    });
+
+    test("every level writes to stderr when useStderr is true", () => {
+      const stderr = spyOn(console, "error").mockImplementation(() => {});
+      const stdout = spyOn(console, "debug").mockImplementation(() => {});
+      const logger = ConsoleLogger.createFresh({
+        useStderr: true,
+        level: LogLevel.SILLY,
+      });
+      logger.silly("s");
+      logger.verbose("v");
+      logger.debug("d");
+      expect(stderr).toHaveBeenCalledTimes(3);
+      expect(stdout).not.toHaveBeenCalled();
+      stderr.mockRestore();
+      stdout.mockRestore();
+    });
+  });
+
+  describe("reserved stdout", () => {
+    test("no logger of the process writes to stdout once it is reserved", () => {
+      const stderr = spyOn(console, "error").mockImplementation(() => {});
+      const stdout = [
+        spyOn(console, "log").mockImplementation(() => {}),
+        spyOn(console, "info").mockImplementation(() => {}),
+        spyOn(console, "debug").mockImplementation(() => {}),
+      ];
+      // Made before the reservation, as the loggers plugins hold are.
+      const earlier = ConsoleLogger.createFresh({ level: LogLevel.SILLY });
+      const shared = ConsoleLogger.getInstance({ level: LogLevel.SILLY });
+
+      ConsoleLogger.reserveStdout();
+      const later = ConsoleLogger.createFresh({
+        level: LogLevel.SILLY,
+        format: "json",
+      });
+      for (const logger of [earlier, shared, later, earlier.child("child")]) {
+        logger.silly("s");
+        logger.verbose("v");
+        logger.debug("d");
+        logger.info("i");
+      }
+
+      expect(stderr).toHaveBeenCalledTimes(16);
+      for (const spy of stdout) expect(spy).not.toHaveBeenCalled();
+      for (const spy of [stderr, ...stdout]) spy.mockRestore();
+    });
+
+    test("resetting the logger releases stdout", () => {
+      const stdout = spyOn(console, "info").mockImplementation(() => {});
+      ConsoleLogger.reserveStdout();
+      ConsoleLogger.resetInstance();
+
+      ConsoleLogger.createFresh().info("i");
+
+      expect(stdout).toHaveBeenCalledTimes(1);
+      stdout.mockRestore();
     });
   });
 });

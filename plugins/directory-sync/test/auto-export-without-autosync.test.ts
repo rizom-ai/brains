@@ -1,6 +1,9 @@
 import { createTestEntity } from "@brains/entity-service/test";
 import { describe, it, expect, beforeEach, afterEach } from "bun:test";
-import { DirectorySyncPlugin } from "../src/plugin";
+import {
+  createDirectorySyncPlugin,
+  type DirectorySyncPlugin,
+} from "./directory-sync-plugins";
 import {
   BaseEntityAdapter,
   baseEntitySchema,
@@ -57,7 +60,7 @@ describe("auto-export without autoSync", () => {
       new TestAdapter(),
     );
 
-    plugin = new DirectorySyncPlugin({
+    plugin = createDirectorySyncPlugin({
       syncPath,
       autoSync: false,
       initialSync: false,
@@ -109,30 +112,6 @@ describe("auto-export without autoSync", () => {
 
     const filePath = join(syncPath, "updated-note.md");
     await waitUntil(() => existsSync(filePath), "the durable update export");
-  });
-
-  it("resolves the replacement path after reconfiguration", async () => {
-    replacementPath = mkdtempSync(
-      join(tmpdir(), "test-auto-export-replacement-"),
-    );
-    await plugin.configure({ syncPath: replacementPath });
-    const entity = createTestEntity("note", {
-      id: "replacement-note",
-      content: "---\n---\nReplacement content",
-    });
-    await harness.getEntityService().upsertEntity({ entity });
-
-    await harness.sendMessage(
-      "entity:created",
-      { entity, entityType: "note", entityId: "replacement-note" },
-      "test",
-    );
-
-    await waitUntil(
-      () => existsSync(join(replacementPath ?? "", "replacement-note.md")),
-      "the replacement-path durable export",
-    );
-    expect(existsSync(join(syncPath, "replacement-note.md"))).toBe(false);
   });
 
   it("should delete entity file when entity:deleted fires", async () => {

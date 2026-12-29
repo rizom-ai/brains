@@ -40,8 +40,10 @@ bundles: [core]`;
 
     expect(code).not.toBeNull();
     expect(code).toContain('import definition from "@rizom/brain/model"');
-    expect(code).toContain("parseInstanceOverrides");
-    expect(code).toContain("resolve(definition");
+    expect(code).toContain("parseBrainYaml(yaml)");
+    expect(code).toContain(
+      "resolve(definition, process.env, overrides, ConsoleLogger.getInstance(), brainYaml)",
+    );
     expect(code).toContain("handleCLI(config)");
   });
 
@@ -122,7 +124,7 @@ plugins:
 brain: brain
 bundles: [core]
 plugins:
-  webserver:
+  mcp:
     port: 9090
 `;
     const code = generateEntrypoint(yaml);

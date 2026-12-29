@@ -4,7 +4,7 @@ import {
   parseMarkdownWithFrontmatter,
   generateMarkdownWithFrontmatter,
   generateFrontmatter,
-  stripSystemVisibility,
+  stripSystemFrontmatter,
 } from "../frontmatter";
 import { EntityValidationError } from "../errors";
 
@@ -28,8 +28,27 @@ function systemTolerant<T>(schema: { parse(data: unknown): T }): {
   parse(data: unknown): T;
 } {
   return {
-    parse: (data: unknown): T => schema.parse(stripSystemVisibility(data)),
+    parse: (data: unknown): T => schema.parse(stripSystemFrontmatter(data)),
   };
+}
+
+/**
+ * A type's own frontmatter read from a document: the system visibility
+ * the exported file carries is set aside before the type's schema sees
+ * the header, and a header the schema refuses fails as the type's
+ * validation error. What every adapter's parseFrontMatter reads.
+ */
+export function parseTypedFrontmatter<T>(
+  entityType: string,
+  markdown: string,
+  schema: { parse(data: unknown): T },
+): T {
+  try {
+    return parseMarkdownWithFrontmatter(markdown, systemTolerant(schema))
+      .metadata;
+  } catch (error) {
+    throw new EntityValidationError(entityType, error);
+  }
 }
 
 export type DefaultEntityFrontmatter<TMetadata extends object> = {
@@ -48,6 +67,13 @@ export interface BaseEntityAdapterConfig<
   purpose: string;
   schema: EntitySchema<TEntity>;
   frontmatterSchema: BaseEntityFrontmatterSchema<TFrontmatter>;
+  /**
+   * The header Studio and the vault are shown, when it is not the one the
+   * adapter parses: a type that reads two stored forms presents the one
+   * the release writes (docs/external-plugin-authoring.md, The stored format).
+   */
+  presentedFrontmatterSchema?: z.ZodObject<z.ZodRawShape>;
+  createFieldsSchema?: z.ZodObject<z.ZodRawShape>;
   isSingleton?: boolean;
   hasBody?: boolean;
   supportsCoverImage?: boolean;
@@ -73,6 +99,7 @@ export abstract class BaseEntityAdapter<
   public readonly purpose: string;
   public readonly schema: EntitySchema<TEntity>;
   public readonly frontmatterSchema: z.ZodObject<z.ZodRawShape>;
+  public readonly createFieldsSchema?: z.ZodObject<z.ZodRawShape>;
   public readonly isSingleton?: boolean;
   public readonly hasBody?: boolean;
   public readonly supportsCoverImage?: boolean;
@@ -88,9 +115,12 @@ export abstract class BaseEntityAdapter<
     this.entityType = config.entityType;
     this.purpose = config.purpose;
     this.schema = config.schema;
-    this.frontmatterSchema = config.frontmatterSchema;
+    this.frontmatterSchema =
+      config.presentedFrontmatterSchema ?? config.frontmatterSchema;
     this.fmSchema = config.frontmatterSchema;
     this.bodyFormatter = config.bodyFormatter ?? defaultBodyFormatter;
+    if (config.createFieldsSchema !== undefined)
+      this.createFieldsSchema = config.createFieldsSchema;
     if (config.isSingleton !== undefined) this.isSingleton = config.isSingleton;
     if (config.hasBody !== undefined) this.hasBody = config.hasBody;
     if (config.supportsCoverImage !== undefined)
@@ -156,12 +186,7 @@ export abstract class BaseEntityAdapter<
     markdown: string,
     schema: { parse(data: unknown): T },
   ): T {
-    try {
-      return parseMarkdownWithFrontmatter(markdown, systemTolerant(schema))
-        .metadata;
-    } catch (error) {
-      throw new EntityValidationError(this.entityType, error);
-    }
+    return parseTypedFrontmatter(this.entityType, markdown, schema);
   }
 
   public getBodyTemplate(): string {

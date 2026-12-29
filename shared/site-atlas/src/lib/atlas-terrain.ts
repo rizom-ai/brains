@@ -10,6 +10,8 @@
 import { sampleGrid, traceContours, type ContourGrid } from "./contours";
 
 export interface AtlasTerrainInput {
+  /** Spread contours up to the summit when many territories overlap. */
+  fitPeak?: boolean;
   zones: ReadonlyArray<{ x: number; y: number; members: number }>;
   items: ReadonlyArray<{ x: number; y: number }>;
 }
@@ -96,9 +98,12 @@ function sampleField(input: AtlasTerrainInput): number[] {
 export function buildAtlasTerrain(input: AtlasTerrainInput): AtlasContour[] {
   const heights = sampleField(input);
   const peak = heights.reduce((max, height) => Math.max(max, height), 0);
+  const interval = input.fitPeak
+    ? Math.max(LEVEL_STEP, (peak - FIRST_LEVEL) / MAX_LEVELS)
+    : LEVEL_STEP;
   const levels = Array.from(
     { length: MAX_LEVELS },
-    (_, step) => FIRST_LEVEL + step * LEVEL_STEP,
+    (_, step) => FIRST_LEVEL + step * interval,
   ).filter((level) => level < peak);
   const paths = traceContours(heights, levels, TERRAIN_GRID);
 

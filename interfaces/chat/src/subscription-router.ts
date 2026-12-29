@@ -1,5 +1,6 @@
 import type { Message } from "chat";
 import type { ChatThread } from "./types";
+import { isKnownBot } from "./discord-routing";
 import type {
   ChatThreadSubscriptionState,
   ChatThreadSubscriptionStore,
@@ -36,6 +37,16 @@ export class SubscriptionRouter {
     await this.subscribeThread(thread);
   }
 
+  /**
+   * Remember a private chat as one where everything is meant for the brain,
+   * so that when more people join, it says once that it needs a mention.
+   */
+  async rememberDirect(thread: ChatThread): Promise<void> {
+    const subscription = await this.getSubscriptions(thread)?.get(thread.id);
+    if (!subscription || subscription.routingMode === "mention-required")
+      await this.subscribeThread(thread);
+  }
+
   async subscribeThread(thread: ChatThread): Promise<void> {
     try {
       await thread.subscribe();
@@ -50,9 +61,10 @@ export class SubscriptionRouter {
     }
   }
 
+  /** `isMention`: whether any of the messages that waited together is one. */
   async shouldRouteSubscribedMessage(
     thread: ChatThread,
-    message: Message,
+    isMention: boolean,
   ): Promise<boolean> {
     const subscriptions = this.getSubscriptions(thread);
     if (!subscriptions) return false;
@@ -62,10 +74,10 @@ export class SubscriptionRouter {
     if (!subscription) return false;
 
     if (subscription.routingMode === "mention-required") {
-      if (!message.isMention && !subscription.mentionRequiredNoticeSent) {
+      if (!isMention && !subscription.mentionRequiredNoticeSent) {
         await this.postMentionRequiredNotice(thread, subscription);
       }
-      return Boolean(message.isMention);
+      return isMention;
     }
 
     const mentionRequired =
@@ -77,13 +89,31 @@ export class SubscriptionRouter {
       routingMode: "mention-required",
     };
 
-    if (!message.isMention && !subscription.mentionRequiredNoticeSent) {
+    if (!isMention && !subscription.mentionRequiredNoticeSent) {
       await this.postMentionRequiredNotice(thread, nextSubscription);
     } else {
       await subscriptions.set(thread.id, nextSubscription);
     }
 
-    return Boolean(message.isMention);
+    return isMention;
+  }
+
+  /**
+   * What shouldRouteSubscribedMessage will answer for a message still
+   * waiting its turn, without posting or saving anything.
+   */
+  async wouldRouteSubscribedMessage(
+    thread: ChatThread,
+    isMention: boolean,
+  ): Promise<boolean> {
+    const subscriptions = this.getSubscriptions(thread);
+    if (!subscriptions) return false;
+    if (thread.isDM) return true;
+    const subscription = await subscriptions.get(thread.id);
+    if (!subscription) return false;
+    if (isMention) return true;
+    if (subscription.routingMode === "mention-required") return false;
+    return !(await this.shouldRequireMentionInSubscribedThread(thread));
   }
 
   private async postMentionRequiredNotice(
@@ -101,10 +131,12 @@ export class SubscriptionRouter {
   private async shouldRequireMentionInSubscribedThread(
     thread: ChatThread,
   ): Promise<boolean> {
+    // Matrix says who is in a room, and one that is a chat of two is a DM.
+    if (this.deps.getPlatform(thread) === "matrix") return true;
     try {
       const participants = await thread.getParticipants();
       const humanParticipants = participants.filter(
-        (participant) => !participant.isBot && !participant.isMe,
+        (participant) => !isKnownBot(participant) && !participant.isMe,
       );
       return humanParticipants.length > 1;
     } catch (error) {

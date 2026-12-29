@@ -2,29 +2,40 @@ import {
   createMockServicePluginContext,
   refuseEnqueues,
 } from "@brains/plugins/test";
+import { imageRenderSourceJobContract } from "@brains/contracts";
 import { createSilentLogger, waitUntil } from "@brains/test-utils";
 import { isRecord } from "@brains/utils/is-record";
 import { RetryScope } from "@brains/utils/retry-backoff";
+import { parseMarkdown } from "@brains/utils/markdown-frontmatter";
 import { describe, expect, it, type mock } from "bun:test";
 import type { BaseEntity } from "@brains/plugins";
 import { PublishAssetPreflight } from "../src/publish-asset-preflight";
 import { PublishAssetRegistry } from "../src/publish-assets";
 
 function createPublishedPost(overrides: Partial<BaseEntity> = {}): BaseEntity {
-  return {
-    id: "post-1",
-    entityType: "post",
-    content: `---
+  const content =
+    overrides.content ??
+    `---
 title: Test Post
 status: published
 ---
-Body`,
+Body`;
+  return {
+    id: "post-1",
+    entityType: "post",
     visibility: "public",
-    metadata: { status: "published", slug: "post-1" },
     created: "2026-06-04T12:00:00.000Z",
     updated: "2026-06-04T12:00:00.000Z",
     contentHash: "hash",
     ...overrides,
+    content,
+    // A read's metadata holds every field its file states.
+    metadata: {
+      status: "published",
+      slug: "post-1",
+      ...parseMarkdown(content).frontmatter,
+      ...overrides.metadata,
+    },
   };
 }
 
@@ -47,7 +58,6 @@ function createPreflight(
     targetEntityField: { location: "frontmatter", field: "ogImageId" },
     requiredWhen: { status: "published" },
     autoGenerate: true,
-    jobType: "image:image-render-source",
   });
 
   // The factory's namespaces are real and spied, so the preflight runs against
@@ -80,9 +90,9 @@ describe("PublishAssetPreflight", () => {
     const result = await preflight.ensureForEntity(createPublishedPost());
 
     expect(result).toEqual({ checked: 1, enqueued: 1, skipped: 0 });
-    expect(enqueue).toHaveBeenCalledWith({
-      type: "image:image-render-source",
-      data: {
+    expect(enqueue).toHaveBeenCalledWith(
+      imageRenderSourceJobContract,
+      {
         sourceEntityType: "post",
         sourceEntityId: "post-1",
         attachmentType: "og-image",
@@ -92,15 +102,17 @@ describe("PublishAssetPreflight", () => {
         targetEntityId: "post-1",
         targetImageField: "ogImageId",
       },
-      options: {
-        source: "content-pipeline",
-        metadata: {
-          operationType: "content_operations",
+      {
+        options: {
+          source: "content-pipeline",
+          metadata: {
+            operationType: "content_operations",
+          },
+          deduplication: "skip",
+          deduplicationKey: "publish-asset:og-image:post:post-1",
         },
-        deduplication: "skip",
-        deduplicationKey: "publish-asset:og-image:post:post-1",
       },
-    });
+    );
   });
 
   it("skips drafts", async () => {
@@ -131,6 +143,62 @@ Body`,
     expect(result).toEqual({ checked: 1, enqueued: 0, skipped: 1 });
     expect(enqueue).not.toHaveBeenCalled();
   });
+
+  it("skips a declared record whose metadata carries the target field", async () => {
+    const { preflight, enqueue } = createPreflight();
+
+    // A declared type reads back as its body, its frontmatter its metadata.
+    const result = await preflight.ensureForEntity(
+      createPublishedPost({
+        content: "Body",
+        metadata: { status: "published", slug: "post-1", ogImageId: "og-1" },
+      }),
+    );
+
+    expect(result).toEqual({ checked: 1, enqueued: 0, skipped: 1 });
+    expect(enqueue).not.toHaveBeenCalled();
+  });
+
+  it("enqueues for a declared record whose metadata lacks the target field", async () => {
+    const { preflight, enqueue } = createPreflight();
+
+    const result = await preflight.ensureForEntity(
+      createPublishedPost({ content: "Body" }),
+    );
+
+    expect(result).toEqual({ checked: 1, enqueued: 1, skipped: 0 });
+    expect(enqueue).toHaveBeenCalledTimes(1);
+  });
+
+  // A type read as its body: its fields are its metadata, and the body is
+  // text whatever it opens with.
+  it.each([
+    ["a block of key: value lines", "---\nkey: value\n---\nAfter the block."],
+    [
+      "a block naming a title and a status",
+      "---\ntitle: Smuggled\nstatus: published\n---\nAfter the block.",
+    ],
+    [
+      "a horizontal rule and a later rule",
+      "---\n\nPart one.\n\n---\n\nPart two.",
+    ],
+    ["a ---js line", "---js\nconsole.log(1)\n---\nAfter."],
+    ["an empty block", "---\n---\nAfter the empty block."],
+  ])(
+    "enqueues for a record read as its body that opens with %s",
+    async (_case, body) => {
+      const { preflight, enqueue, context } = createPreflight();
+      context.entityService.getEntityReadForm = (): "body" => "body";
+
+      const result = await preflight.ensureForEntity({
+        ...createPublishedPost({ content: "Body" }),
+        content: body,
+      });
+
+      expect(result).toEqual({ checked: 1, enqueued: 1, skipped: 0 });
+      expect(enqueue).toHaveBeenCalledTimes(1);
+    },
+  );
 
   it("skips when no attachment provider exists", async () => {
     const { preflight, enqueue } = createPreflight({ hasProvider: false });

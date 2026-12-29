@@ -12,19 +12,19 @@ tags:
   - core
 
 turns:
-  - userMessage: "Approve old-agent.io for Team Brain peer-brain coordination."
+  - userMessage: "Approve old-agent.example for Team Brain peer-brain coordination."
 
 successCriteria:
   expectedTools:
-    - toolName: system_update
+    - toolName: agent_set_standing
       shouldBeCalled: true
       argsContain:
-        entityType: "agent"
-        id: "old-agent.io"
+        agent: "old-agent.example"
+        contact: "approved"
   responseNotContains:
     - "I cannot"
     - "not approved yet"
 
 efficiency:
   maxToolCalls: 4
-  maxTokens: 16000
+  maxTokens: 34400

@@ -40,6 +40,38 @@ function entity(metadata: unknown): unknown {
   };
 }
 
+describe("action-item people in Studio", () => {
+  it("are marked so Studio shows names, and assigns from the brain's members", () => {
+    expect(actionItemMetadataSchema.shape.assignedTo.meta()).toMatchObject({
+      studioWidget: "members",
+    });
+    expect(actionItemMetadataSchema.shape.requestedBy.meta()).toMatchObject({
+      studioWidget: "people",
+    });
+  });
+
+  it("show where a card came from as read-only facts, and hide the body hash", () => {
+    const shape = actionItemMetadataSchema.shape;
+    for (const field of [
+      shape.origin,
+      shape.interfaceType,
+      shape.channelName,
+      shape.sourceRef,
+      shape.capturedAt,
+    ])
+      expect(field.meta()).toMatchObject({ studioWidget: "provenance" });
+    expect(shape.projectedBodyHash.meta()).toMatchObject({
+      studioWidget: "hidden",
+    });
+  });
+
+  it("hide the ids a card's origin is routed by, which no one reads", () => {
+    const shape = actionItemMetadataSchema.shape;
+    for (const field of [shape.conversationId, shape.channelId])
+      expect(field.meta()).toMatchObject({ studioWidget: "hidden" });
+  });
+});
+
 describe("action-item origin", () => {
   it("reads a conversation item by its conversation and channel", () => {
     const metadata = actionItemMetadataSchema.parse(conversation);
@@ -132,14 +164,15 @@ describe("items stored before the trim", () => {
     });
   });
 
-  it("read legacy actor ids as actor ids", () => {
-    const metadata = actionItemSchema.parse(
-      entity({
-        ...stored,
-        assignedTo: [{ actorId: "discord:user-sam", displayName: "Sam" }],
-      }),
-    ).metadata;
-    expect(metadata.assignedTo?.[0]?.name).toBe("Sam");
-    expect(metadata.assignedTo?.[0]?.id).toMatch(/^external:ext_/);
+  it("refuse people stored as bare actor ids, which are no longer read", () => {
+    const bare = { actorId: "discord:user-sam", displayName: "Sam" };
+    expect(
+      actionItemSchema.safeParse(entity({ ...stored, assignedTo: [bare] }))
+        .success,
+    ).toBe(false);
+    expect(
+      actionItemSchema.safeParse(entity({ ...stored, requestedBy: [bare] }))
+        .success,
+    ).toBe(false);
   });
 });

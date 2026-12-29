@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" type="image/svg+xml" href="favicon.svg">
+    <link rel="stylesheet" href="styles/main.css">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <title>Getting Started — Rizom docs</title>
+    <meta name="description" content="Install a Brain, create one from a recipe and start it.">
+    <meta property="og:title" content="Getting Started — Rizom docs">
+    <meta property="og:description" content="Install a Brain, create one from a recipe and start it.">
+    <meta property="og:type" content="website">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Getting Started — Rizom docs">
+    <meta name="twitter:description" content="Install a Brain, create one from a recipe and start it.">
+    <link rel="canonical" href="/docs/getting-started">
+    
+    <script>
+      (function() {
+        // Theme handling
+        const stored = localStorage.getItem('theme');
+        const theme = stored || 'dark';
+        document.documentElement.setAttribute('data-theme', theme);
+
+        window.toggleTheme = function() {
+          const current = document.documentElement.getAttribute('data-theme');
+          const next = current === 'dark' ? 'light' : 'dark';
+          document.documentElement.setAttribute('data-theme', next);
+          localStorage.setItem('theme', next);
+        };
+
+        // Mobile menu handling
+        window.toggleMobileMenu = function() {
+          const menu = document.getElementById('mobile-menu');
+          const button = document.getElementById('mobile-menu-button');
+          if (!menu || !button) return;
+
+          const isOpen = !menu.classList.contains('max-h-0');
+          const willOpen = !isOpen;
+
+          // Toggle height and opacity classes
+          menu.classList.toggle('max-h-0');
+          menu.classList.toggle('max-h-screen');
+          menu.classList.toggle('opacity-0');
+          menu.classList.toggle('opacity-100');
+
+          button.setAttribute('aria-expanded', String(willOpen));
+
+          // Toggle icon visibility
+          const menuIcon = button.querySelector('.menu-icon');
+          const closeIcon = button.querySelector('.close-icon');
+          if (menuIcon && closeIcon) {
+            menuIcon.classList.toggle('hidden');
+            closeIcon.classList.toggle('hidden');
+          }
+
+          if (willOpen) {
+            // Focus first link when menu opens
+            const firstLink = menu.querySelector('a');
+            if (firstLink) {
+              setTimeout(function() { firstLink.focus(); }, 100);
+            }
+            // Add keyboard listeners
+            document.addEventListener('keydown', window.handleMobileMenuKeydown);
+          } else {
+            // Return focus to button when menu closes
+            button.focus();
+            // Remove keyboard listeners
+            document.removeEventListener('keydown', window.handleMobileMenuKeydown);
+          }
+        };
+
+        // Close mobile menu (for link clicks)
+        window.closeMobileMenu = function() {
+          const menu = document.getElementById('mobile-menu');
+          if (menu && !menu.classList.contains('max-h-0')) {
+            window.toggleMobileMenu();
+          }
+        };
+
+        // Handle keyboard events for mobile menu
+        window.handleMobileMenuKeydown = function(e) {
+          const menu = document.getElementById('mobile-menu');
+          const button = document.getElementById('mobile-menu-button');
+          if (!menu || !button) return;
+
+          // Close on Escape
+          if (e.key === 'Escape') {
+            window.closeMobileMenu();
+            return;
+          }
+
+          // Focus trap on Tab
+          if (e.key === 'Tab') {
+            const focusableElements = menu.querySelectorAll('a, button');
+            if (focusableElements.length === 0) return;
+
+            const firstElement = focusableElements[0];
+            const lastElement = focusableElements[focusableElements.length - 1];
+
+            if (e.shiftKey) {
+              // Shift+Tab: wrap from first to last (or button)
+              if (document.activeElement === firstElement || document.activeElement === button) {
+                e.preventDefault();
+                lastElement.focus();
+              }
+            } else {
+              // Tab: wrap from last to button
+              if (document.activeElement === lastElement) {
+                e.preventDefault();
+                button.focus();
+              }
+            }
+          }
+        };
+
+        // React static markup intentionally omits string event-handler props.
+        // Bind the server-rendered controls once at the document boundary.
+        document.addEventListener('click', function(e) {
+          const target = e.target;
+          if (!(target instanceof Element)) return;
+
+          if (target.closest('[data-theme-toggle]')) {
+            window.toggleTheme();
+          }
+          if (target.closest('#mobile-menu-button')) {
+            window.toggleMobileMenu();
+          }
+          if (target.closest('#mobile-menu a')) {
+            window.closeMobileMenu();
+          }
+        });
+      })();
+    </script>
+    <script src="boot.js" defer></script>
+<link rel="stylesheet" href="styles/three-sites.css"/><script>if(/theme=light/.test(location.search))document.documentElement.setAttribute("data-theme","light");</script></head>
+<body class="h-full font-sans">
+  <div id="root" class="min-h-screen">
+    <link rel="stylesheet" href="styles/story.css" data-precedence="page"/><div class="max-w-[1440px] mx-auto relative overflow-x-clip"><div data-room="brain" class="relative"><div class="sites-strip"><div class="sites-strip__inner"><a href="rizom-ai.html" data-room="brain" aria-current="true">rizom<span class="sites-strip__dot">.</span>ai</a><a href="rizom-work.html" data-room="work">rizom<span class="sites-strip__dot">.</span>work</a><a href="rizom-foundation.html" data-room="foundation">rizom<span class="sites-strip__dot">.</span>foundation</a><span class="sites-strip__note">mockup</span></div></div><header class="bar sticky top-0 z-[100] border-b border-theme-light bg-nav-fade backdrop-blur-[12px]"><div class="bar__inner shell mx-auto flex h-[4.6rem] max-w-[80rem] items-center gap-4 px-4 sm:gap-8 sm:px-6 md:px-10 xl:px-20"><a href="rizom-ai.html" class="wordmark font-display font-semibold tracking-[-0.01em] [font-variation-settings:&#x27;SOFT&#x27;_100] text-[clamp(22px,5.5vw,26px)]" aria-label="rizom.ai"><span class="text-theme">rizom</span><span class="text-accent">.</span><span class="wordmark__suffix">ai</span></a><nav class="bar__nav hidden items-center gap-6 sm:flex" aria-label="Site"><a href="rizom-ai-docs.html" class="bar__link font-body text-[16px] transition-colors hover:text-theme text-theme" aria-current="page">Docs</a><a href="https://rizom.ai/ask" class="bar__link font-body text-[16px] transition-colors hover:text-theme text-theme-light">Ask</a><a href="https://github.com/rizom-ai/brains" class="bar__link font-body text-[16px] transition-colors hover:text-theme text-theme-light">GitHub ↗</a></nav><div class="flex-1"></div><button id="themeToggle" type="button" aria-label="Toggle color theme" class="cursor-pointer font-label text-label-xs uppercase tracking-[0.12em] text-theme-light transition-colors hover:text-theme">☀ Light</button><a href="rizom-ai.html#quickstart" class="button self-center whitespace-nowrap rounded-[3px] bg-accent px-3.5 py-2 font-body text-[15px] font-medium text-theme-inverse transition-[filter,transform] hover:brightness-110 hover:-translate-y-px sm:px-[18px] sm:py-[9px] sm:text-[16px]">Get started</a></div></header><main class="docs-page"><div class="docs-page__inner"><nav class="docs-nav" aria-label="Documentation"><h4>Use a brain</h4><a href="rizom-ai-docs.html">Documentation</a><a href="rizom-ai-docs.html">Feature Overview</a><a href="rizom-ai-docs.html">Content Management</a><a href="rizom-ai-docs.html">Entity Types Reference</a><h4>Run a brain</h4><a href="rizom-ai-docs.html" aria-current="page">Getting Started</a><a href="rizom-ai-docs.html">brain.yaml Reference</a><a href="rizom-ai-docs.html">CLI Reference</a><a href="rizom-ai-docs.html">Deployment Guide</a><a href="rizom-ai-docs.html">Interface Setup</a><a href="rizom-ai-docs.html">Directory Sync</a><a href="rizom-ai-docs.html">MCP Inspector Guide</a><h4>Extend a brain</h4><a href="rizom-ai-docs.html">Customization Guide</a><a href="rizom-ai-docs.html">Theming Guide</a><a href="rizom-ai-docs.html">Plugin System</a><a href="rizom-ai-docs.html">Package Quickstart</a><a href="rizom-ai-docs.html">External Plugin Authoring</a><a href="rizom-ai-docs.html">External Site and Theme Authoring</a><a href="rizom-ai-docs.html">Architecture Overview</a><a href="rizom-ai-docs.html">Agent Discovery</a><a href="rizom-ai-docs.html">ATProto Lexicons</a><h4>Guides</h4><a href="rizom-ai-docs.html">Writer</a><a href="rizom-ai-docs.html">Researcher</a><a href="rizom-ai-docs.html">Consultant</a><a href="rizom-ai-docs.html">Team</a><a href="rizom-ai-docs.html">Self-hosting</a></nav><article class="doc"><a class="doc__contents" href="rizom-ai-docs.html">☰ Contents</a><p class="doc__crumbs">rizom.ai/docs/getting-started · was docs.rizom.ai/docs/getting-started</p><p class="eyebrow">Run a brain</p><h1>Getting Started</h1><h2 id="what-is-a-brain">What is a Brain?</h2>
+<p>A brain is a private AI runtime whose durable knowledge is markdown. One canonical definition supplies the capability catalog; each instance selects explicit bundles and keeps identity, content, site, theme, permissions, and integrations visible in <code>brain.yaml</code>.</p>
+<h2 id="prerequisites">Prerequisites</h2>
+<ul>
+<li>Bun 1.4.0 or newer</li>
+<li>an API key supported by the configured AI provider</li>
+</ul>
+<h2 id="quick-start">Quick start</h2>
+<div class="sourceCode" id="cb1"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="ex">bun</span> add <span class="at">-g</span> @rizom/brain</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="ex">brain</span> init my-brain <span class="at">--recipe</span> personal</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="bu">cd</span> my-brain</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="co"># edit .env: set OPENAI_API_KEY</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="ex">brain</span> start</span></code></pre></div>
+<p><code>OPENAI_API_KEY</code> is the only required variable for the default models. A brain on other models needs the key of each model's provider (<code>ANTHROPIC_API_KEY</code>, <code>GOOGLE_GENERATIVE_AI_API_KEY</code>), and <code>brain start</code> names any that is missing; a brain whose <code>model</code> and <code>embeddingModel</code> are both <code>local:</code> (see the brain.yaml reference) runs without a key. On first start the brain prints a one-time <code>/setup</code> link in the terminal; open it to register your passkey.</p>
+<p>To receive setup links and invitations by email instead, set <code>SETUP_EMAIL_TO</code> (the address to send the first setup link to), <code>SETUP_EMAIL_API_KEY</code> (a Resend API key), and <code>SETUP_EMAIL_FROM</code> (a verified Resend sender). The personal, professional, and team recipes wire these into <code>brain.yaml</code>; with them unset, team members are added through Admin → Add a person with a manual invite link.</p>
+<p><code>brain init</code> writes explicit bundle selection. Recipes are compile-time scaffolding only.</p>
+<h2 id="recipes">Recipes</h2>
+<div class="sourceCode" id="cb2"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="ex">brain</span> init headless-brain <span class="at">--recipe</span> headless</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="ex">brain</span> init personal-brain <span class="at">--recipe</span> personal</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="ex">brain</span> init professional-brain <span class="at">--recipe</span> professional</span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="ex">brain</span> init team-brain <span class="at">--recipe</span> team</span></code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Recipe</th>
+<th>Canonical selection</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>headless</code></td>
+<td><code>core</code></td>
+</tr>
+<tr>
+<td><code>personal</code></td>
+<td><code>core</code>, <code>media</code>, <code>web</code>, <code>chat</code></td>
+</tr>
+<tr>
+<td><code>professional</code></td>
+<td><code>core</code>, <code>media</code>, <code>automation</code>, <code>web</code>, <code>chat</code>, <code>site</code>, <code>publishing</code>, <code>federation</code></td>
+</tr>
+<tr>
+<td><code>team</code></td>
+<td><code>core</code>, <code>media</code>, <code>automation</code>, <code>web</code>, <code>chat</code>, <code>site</code>, <code>team</code>, plus <code>docs</code> and <code>action-board</code></td>
+</tr>
+</tbody>
+</table>
+<p>Each recipe also copies instance-owned starter content into <code>seed-content/</code>.</p>
+<h2 id="what-brain-init-creates">What <code>brain init</code> creates</h2>
+<ul>
+<li><code>brain.yaml</code> — explicit bundles and instance overrides</li>
+<li><code>seed-content/</code> — recipe-owned first-boot markdown</li>
+<li><code>package.json</code> — pinned <code>@rizom/brain</code> dependency</li>
+<li><code>.env.example</code> and <code>.env.schema</code> — environment contract</li>
+<li><code>.gitignore</code> and <code>tsconfig.json</code></li>
+<li><code>src/site.tsx</code> and <code>src/theme.css</code> for site-enabled recipes</li>
+<li>optional deployment files with <code>--deploy</code></li>
+</ul>
+<h2 id="init-options">Init options</h2>
+<pre class="text"><code>--recipe &lt;name&gt;        headless | personal | professional | team
+--domain &lt;domain&gt;      defaults to {directory}.rizom.ai
+--content-repo &lt;repo&gt;  owner/name or github:owner/name
+--backend &lt;name&gt;       secret backend; default none
+--openai-api-key &lt;key&gt; writes the initial local .env (also --anthropic-api-key, --google-api-key)
+--deploy               include deployment scaffolding
+--regen                regenerate derived deployment files
+--no-interactive       disable prompts</code></pre>
+<p class="doc__crumbs">… the page continues as in packages/brain-cli/docs/getting-started.md</p></article></div></main><footer class="site-footer footer-grid relative z-[1] grid gap-10 border-t border-theme px-4 pt-11 pb-[38px] sm:grid-cols-2 sm:px-6 md:px-10 lg:grid-cols-[1.3fr_1fr_1fr_1fr] xl:px-20"><div class="footer-brand"><a href="rizom-ai.html" class="wordmark font-display font-semibold tracking-[-0.01em] [font-variation-settings:&#x27;SOFT&#x27;_100] text-[30px]" aria-label="rizom.ai"><span class="text-theme">rizom</span><span class="text-accent">.</span><span class="wordmark__suffix">ai</span></a><p class="mt-2.5 max-w-[26ch] font-body text-[13.5px] text-theme-light">Build the agent that represents you.</p></div><div class="footer-col"><div class="small-label mb-3 font-label text-[11px] uppercase tracking-[0.18em] text-theme-light">rizom.ai</div><a href="rizom-ai.html" class="block py-1.5 font-body text-[15.5px] text-theme-light no-underline transition-colors hover:text-theme">The Brain</a><a href="rizom-ai-docs.html" class="block py-1.5 font-body text-[15.5px] text-theme-light no-underline transition-colors hover:text-theme">Documentation</a><a href="https://rizom.ai/ask" class="block py-1.5 font-body text-[15.5px] text-theme-light no-underline transition-colors hover:text-theme">Ask the network</a><a href="https://github.com/rizom-ai/brains" class="block py-1.5 font-body text-[15.5px] text-theme-light no-underline transition-colors hover:text-theme">GitHub ↗</a></div><div class="footer-col"><div class="small-label mb-3 font-label text-[11px] uppercase tracking-[0.18em] text-theme-light">rizom.work</div><a href="rizom-work.html#hubs" class="block py-1.5 font-body text-[15.5px] text-theme-light no-underline transition-colors hover:text-theme">For hubs</a><a href="rizom-work.html#teams" class="block py-1.5 font-body text-[15.5px] text-theme-light no-underline transition-colors hover:text-theme">For teams</a><a href="rizom-work.html#partners" class="block py-1.5 font-body text-[15.5px] text-theme-light no-underline transition-colors hover:text-theme">Partners</a><a href="rizom-work.html#contact" class="block py-1.5 font-body text-[15.5px] text-theme-light no-underline transition-colors hover:text-theme">Talk to us</a></div><div class="footer-col"><div class="small-label mb-3 font-label text-[11px] uppercase tracking-[0.18em] text-theme-light">rizom.foundation</div><a href="rizom-foundation-common-sense.html" class="block py-1.5 font-body text-[15.5px] text-theme-light no-underline transition-colors hover:text-theme">Common Sense</a><a href="rizom-foundation.html#writing" class="block py-1.5 font-body text-[15.5px] text-theme-light no-underline transition-colors hover:text-theme">Members&#x27; writing</a><a href="rizom-foundation.html#events" class="block py-1.5 font-body text-[15.5px] text-theme-light no-underline transition-colors hover:text-theme">Events</a><a href="rizom-foundation-support.html" class="block py-1.5 font-body text-[15.5px] text-theme-light no-underline transition-colors hover:text-theme">Founding supporters</a><a href="rizom-foundation.html#board" class="block py-1.5 font-body text-[15.5px] text-theme-light no-underline transition-colors hover:text-theme">The board and ANBI</a></div><div class="footer-base col-span-full mt-2 flex flex-wrap items-center gap-x-[22px] gap-y-2 border-t border-theme-light pt-4 font-label text-[11.5px] text-theme-light"><span>© 2026 Rizom</span><span>Open source, held by the Rizom Foundation. Runtime AGPL-3.0, SDK and contracts Apache-2.0.</span></div></footer></div></div>
+  </div>
+</body>
+</html>

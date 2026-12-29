@@ -8,7 +8,7 @@ import {
   type OperatorNoticeBlock,
   type OperatorStatsBlock,
   type OperatorTextBlock,
-} from "../src/operator/operator-view-contract";
+} from "../src/operator/operator-display-blocks";
 
 /**
  * The leaf blocks' types are now the output of the schemas that validate
@@ -101,5 +101,21 @@ describe("the derived leaf block types", () => {
     // Undefined is absence, not a value; a nested object is a block's job.
     expect(parse(undefined)).toBe(false);
     expect(parse({ nested: true })).toBe(false);
+  });
+
+  it("lets a key-value carry a tone, as a late date does", () => {
+    const late = {
+      type: "key-values" as const,
+      items: [
+        { label: "Deadline", value: "8 Dec 2026", tone: "error" as const },
+      ],
+    };
+    expect(operatorKeyValuesBlockSchema.parse(late)).toEqual(late);
+    expect(
+      operatorKeyValuesBlockSchema.safeParse({
+        type: "key-values",
+        items: [{ label: "Deadline", value: "8 Dec", tone: "loud" }],
+      }).success,
+    ).toBe(false);
   });
 });

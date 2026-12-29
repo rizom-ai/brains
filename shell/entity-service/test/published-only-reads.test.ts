@@ -4,7 +4,33 @@ import {
   postAdapter,
   peerSchema,
   peerAdapter,
+  minimalTestSchema,
 } from "./helpers/test-schemas";
+import { z } from "@brains/utils/zod";
+import { BaseEntityAdapter } from "../src/adapters/base-entity-adapter";
+import type { BaseEntity } from "../src/types";
+
+/** A file, published unless it is still rendering or failed. */
+class FileAdapter extends BaseEntityAdapter<BaseEntity> {
+  public readonly unpublishedStatuses: string[] = ["pending", "failed"];
+
+  constructor() {
+    super({
+      entityType: "test",
+      purpose: "A stored file.",
+      schema: minimalTestSchema,
+      frontmatterSchema: z.object({}),
+    });
+  }
+
+  public override toMarkdown(entity: BaseEntity): string {
+    return entity.content;
+  }
+
+  public fromMarkdown(): Partial<BaseEntity> {
+    return {};
+  }
+}
 import {
   setupEntityService,
   type EntityServiceTestContext,
@@ -31,6 +57,10 @@ describe("publishedOnly reads", () => {
     { id: "peer-approved", entityType: "peer", status: "approved" },
     { id: "peer-discovered", entityType: "peer", status: "discovered" },
     { id: "peer-statusless", entityType: "peer", status: undefined },
+    { id: "file-draft", entityType: "test", status: "draft" },
+    { id: "file-pending", entityType: "test", status: "pending" },
+    { id: "file-failed", entityType: "test", status: "failed" },
+    { id: "file-statusless", entityType: "test", status: undefined },
   ];
 
   async function seed(
@@ -41,6 +71,8 @@ describe("publishedOnly reads", () => {
         { name: "post", schema: postSchema, adapter: postAdapter },
         // Declares publishedStatuses: ["approved"].
         { name: "peer", schema: peerSchema, adapter: peerAdapter },
+        // Declares unpublishedStatuses: ["pending", "failed"].
+        { name: "test", schema: minimalTestSchema, adapter: new FileAdapter() },
       ],
       { embeddingsEnabled },
     );
@@ -73,6 +105,8 @@ describe("publishedOnly reads", () => {
         options: { publishedOnly: true },
       });
       expect(results.map((result) => result.entity.id).sort()).toEqual([
+        "file-draft",
+        "file-statusless",
         "peer-approved",
         "post-published",
         "post-statusless",
@@ -107,7 +141,11 @@ describe("publishedOnly reads", () => {
         },
       };
       const expected =
-        row.status === "published" || row.status === "approved" ? [row.id] : [];
+        row.status === "published" ||
+        row.status === "approved" ||
+        (row.entityType === "test" && row.status === "draft")
+          ? [row.id]
+          : [];
       expect(
         (await published.listEntities(request)).map((entity) => entity.id),
       ).toEqual(expected);
@@ -119,6 +157,56 @@ describe("publishedOnly reads", () => {
       expect(await preview.countEntities(request)).toBe(1);
       expect(request.options.publishedOnly).toBe(false);
     }
+  });
+
+  const publishedIds = [
+    "file-draft",
+    "file-statusless",
+    "peer-approved",
+    "post-published",
+    "post-statusless",
+  ];
+
+  test("semantic projection: a published-only read projects only published entities", async () => {
+    const seeded = await seed(true);
+    ctx = seeded;
+    const projected = await seeded.entityService.projectSemanticSpace({
+      visibilityScope: "public",
+      publishedOnly: true,
+    });
+    expect(projected.points.map((point) => point.entityId).sort()).toEqual(
+      publishedIds,
+    );
+    // Without the flag a draft is still projected, as for the owner.
+    const everything = await seeded.entityService.projectSemanticSpace({
+      visibilityScope: "public",
+    });
+    expect(everything.points.map((point) => point.entityId)).toContain(
+      "post-draft",
+    );
+  });
+
+  test("a published-only view holds semantic projections and neighbours to the publish gate", async () => {
+    const seeded = await seed(true);
+    ctx = seeded;
+    const published = scopeEntityReads(seeded.entityService, {
+      publishedOnly: true,
+      visibilityScope: "public",
+    });
+    const projected = await published.projectSemanticSpace({
+      visibilityScope: "public",
+    });
+    expect(projected.points.map((point) => point.entityId).sort()).toEqual(
+      publishedIds,
+    );
+    const near = await published.nearestToEntity({
+      origin: { entityType: "post", entityId: "post-published" },
+      types: ["post", "peer", "test"],
+      visibilityScope: "public",
+    });
+    expect(near.map((entry) => entry.entityId).sort()).toEqual(
+      publishedIds.filter((id) => id !== "post-published"),
+    );
   });
 
   test("get: finds a published entity and hides a draft", async () => {

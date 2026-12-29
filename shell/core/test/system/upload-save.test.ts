@@ -45,6 +45,7 @@ function conversationWithUpload(): IConversationService {
     getConversation: async () => null,
     listConversations: async () => [],
     updateConversationMetadata: async () => false,
+    forgetMessages: async (): Promise<number> => 0,
     deleteConversation: async () => false,
     deleteExpiredGuestConversations: async () => 0,
     searchConversations: async () => [],
@@ -66,6 +67,7 @@ function buildServices(input: {
     throw new Error(name + " was not expected in this test");
   };
   const runtimeUploads: IRuntimeUploadsNamespace = {
+    retire: unexpected("retire"),
     scoped: (): ScopedRuntimeUploadStore => ({
       readRecord: async (): Promise<RuntimeUploadRecord> => ({
         id: uploadId,
@@ -116,13 +118,72 @@ function context(): ToolContext {
 }
 
 describe("system_create upload preserve", () => {
-  it("exposes preserve as an upload transform and removes system_upload_save", () => {
+  it("takes the upload id in the source, not a nested upload object", () => {
     expect(
       createInputSchema.safeParse({
         entityType: "document",
         source: {
           kind: "upload",
           upload: { kind: "upload", id: uploadId },
+          transform: "preserve",
+        },
+      }).success,
+    ).toBe(false);
+    expect(
+      createInputSchema.safeParse({
+        entityType: "note",
+        source: {
+          kind: "uploads",
+          items: [
+            {
+              upload: { kind: "upload", id: "upload-1" },
+              transform: "preserve",
+            },
+            {
+              upload: { kind: "upload", id: "upload-2" },
+              transform: "preserve",
+            },
+          ],
+        },
+      }).success,
+    ).toBe(false);
+  });
+
+  it("says where the upload id goes when a caller sends the removed nested shape", () => {
+    const single = createInputSchema.safeParse({
+      entityType: "document",
+      source: {
+        kind: "upload",
+        upload: { kind: "upload", id: uploadId },
+        transform: "preserve",
+      },
+    });
+    expect(single.success).toBe(false);
+    expect(
+      single.error?.issues.map((issue) => issue.message).join(" "),
+    ).toContain("The upload id goes in `source.id`");
+    const several = createInputSchema.safeParse({
+      entityType: "note",
+      source: {
+        kind: "uploads",
+        items: [
+          { upload: { kind: "upload", id: "upload-1" }, transform: "preserve" },
+          { upload: { kind: "upload", id: "upload-2" }, transform: "preserve" },
+        ],
+      },
+    });
+    expect(
+      several.error?.issues.map((issue) => issue.message).join(" "),
+    ).toContain("Each file is `{ id, transform }`");
+  });
+
+  it("exposes preserve as an upload transform and removes system_upload_save", () => {
+    expect(
+      createInputSchema.safeParse({
+        entityType: "document",
+        source: {
+          kind: "upload",
+          id: uploadId,
           transform: "preserve",
         },
       }).success,
@@ -155,7 +216,7 @@ describe("system_create upload preserve", () => {
         visibility: "shared",
         source: {
           kind: "upload",
-          upload: { kind: "upload", id: uploadId },
+          id: uploadId,
           transform: "preserve",
         },
       },
@@ -215,7 +276,7 @@ describe("system_create upload preserve", () => {
         title: "Quarterly Report",
         source: {
           kind: "upload",
-          upload: { kind: "upload", id: uploadId },
+          id: uploadId,
           transform: "preserve",
         },
       },
@@ -234,7 +295,12 @@ describe("system_create upload preserve", () => {
 
     const confirmed = await tool.handler(confirmationArgs, context());
 
-    expect(confirmed).toMatchObject({ success: true });
+    // The result names the upload it saved and the entity it became, so a
+    // later turn knows the file is kept without reading the call that made it.
+    expect(confirmed).toMatchObject({
+      success: true,
+      data: { entityId: "report", entityType: "document", uploadId },
+    });
     expect(calls).toEqual([
       { upload: { kind: "upload", id: uploadId }, title: "Quarterly Report" },
     ]);
@@ -259,7 +325,7 @@ describe("system_create upload preserve", () => {
         title: "Quarterly Report",
         source: {
           kind: "upload",
-          upload: { kind: "upload", id: uploadId },
+          id: uploadId,
           transform: "preserve",
         },
       },
@@ -279,6 +345,27 @@ describe("system_create upload preserve", () => {
     expect(calls).toEqual([]);
   });
 
+  // A model preserved Markdown uploads as documents and, told only that no
+  // plugin saves them, asked the user instead of importing them as notes.
+  it("names the note import when a text upload cannot be preserved", async () => {
+    const services = buildServices({ mediaType: "text/markdown" });
+    const tool = getCreateTool(createSystemTools(services));
+
+    const result = await tool.handler(
+      {
+        entityType: "document",
+        source: { kind: "upload", id: uploadId, transform: "preserve" },
+      },
+      context(),
+    );
+
+    expect(result).toMatchObject({
+      success: false,
+      error:
+        'No installed plugin can save uploads with media type "text/markdown". Keep a text upload as a note: entityType "note" with transform "extract-markdown".',
+    });
+  });
+
   it("rejects accessible preserve uploads when no plugin registered a media handler", async () => {
     const services = buildServices({ mediaType: "application/zip" });
     const tool = getCreateTool(createSystemTools(services));
@@ -288,7 +375,7 @@ describe("system_create upload preserve", () => {
         entityType: "document",
         source: {
           kind: "upload",
-          upload: { kind: "upload", id: uploadId },
+          id: uploadId,
           transform: "preserve",
         },
       },

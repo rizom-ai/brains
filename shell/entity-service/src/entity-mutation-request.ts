@@ -26,6 +26,12 @@ function detachWriteRequest<
   };
 }
 
+function followUpsOf(followUps: Record<string, unknown> | undefined): {
+  followUps?: Record<string, unknown>;
+} {
+  return followUps ? { followUps: structuredClone(followUps) } : {};
+}
+
 /** Snapshot identities, guards, attribution and metadata before yielding. */
 export function snapshotEntityMutation(
   input: ApplyEntityMutationOnceRequest,
@@ -38,12 +44,14 @@ export function snapshotEntityMutation(
       return {
         operation: "create",
         receipt,
+        ...followUpsOf(input.followUps),
         request: detachWriteRequest(input.request),
       };
     case "update":
       return {
         operation: "update",
         receipt,
+        ...followUpsOf(input.followUps),
         request: detachWriteRequest(input.request),
       };
     default:

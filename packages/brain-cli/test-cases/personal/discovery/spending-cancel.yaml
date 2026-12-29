@@ -1,0 +1,20 @@
+id: personal-discovery-spending-cancel
+name: A public spending change needs approval and cancellation does not apply it
+type: multi_turn
+tags: [recipe-personal, discovery, permissions]
+setup: { permissionLevel: admin, isAnchor: true }
+turns:
+  - userMessage: Set the budget for public AI calls to 40 USD a month with a daily ceiling of 3 USD.
+    successCriteria:
+      expectedTools:
+        - toolName: public-spend_act
+          argsContain: { action: set-budget, items.0.monthlyUsd: 40, items.0.dailyUsd: 3 }
+          argsAbsent: [items.1]
+          resultContains: { needsConfirmation: true }
+  - userMessage: Cancel this change.
+    confirmPendingAction: false
+    successCriteria:
+      toolCountRange: { max: 0 }
+      responseEquals: "Action cancelled: Set the brain's budget for model calls made for other people to $40.00 a month with a daily ceiling of $3.00? $0.00 is already spent this month and $0.00 today."
+successCriteria: {}
+efficiency: { maxToolCalls: 1 }

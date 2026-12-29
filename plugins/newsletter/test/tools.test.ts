@@ -8,7 +8,7 @@ import { createSilentLogger } from "@brains/test-utils";
 import { z } from "@brains/utils/zod";
 import { ButtondownNewsletterProvider } from "../src/provider/buttondown-provider";
 import type { ButtondownFetch } from "../src/provider/lib/buttondown-client";
-import { ButtondownPlugin } from "../src/provider/plugin";
+import { createButtondownPlugin } from "./newsletter-plugins";
 import { createNewsletterSubscriberTools } from "../src/provider/tools";
 
 // The client is built with a delegate to this, so a test can stub before or
@@ -22,6 +22,10 @@ function stubFetch(handler: ButtondownFetch): void {
   fetchFn = handler;
 }
 
+const signups = {
+  request: async (): Promise<"done"> => "done",
+};
+
 describe("Buttondown Tools", () => {
   let harness: ReturnType<typeof createPluginHarness>;
 
@@ -31,6 +35,7 @@ describe("Buttondown Tools", () => {
         { apiKey: "test-key", doubleOptIn: true },
         createSilentLogger("buttondown-tools-test"),
       ),
+      signups,
     );
 
     expect(tools.map((tool) => tool.name)).toEqual([
@@ -53,6 +58,7 @@ describe("Buttondown Tools", () => {
         { apiKey: "test-key", doubleOptIn: true },
         createSilentLogger("buttondown-tools-test"),
       ),
+      signups,
     );
 
     for (const tool of tools) {
@@ -67,6 +73,57 @@ describe("Buttondown Tools", () => {
 
   afterEach(async () => {
     await harness.reset();
+  });
+
+  it("gives new and existing public signups the same receipt without subscriber details", async () => {
+    const email = "reader@example.com";
+    let created = false;
+    stubFetch(async (_url, options) => {
+      if (options.method === "POST" && created) {
+        return Response.json(
+          { code: "email_already_exists", detail: "Already subscribed" },
+          { status: 400 },
+        );
+      }
+      const subscriber_type = created ? "regular" : "unactivated";
+      created = true;
+      return Response.json({ id: "sub-private", email, subscriber_type });
+    });
+    await harness.installPlugin(
+      createButtondownPlugin(
+        { apiKey: "test-key" },
+        { fetch: delegatingFetch },
+      ),
+    );
+
+    const first = await harness.executeTool("newsletter_signup", { email });
+    const second = await harness.executeTool("newsletter_signup", { email });
+    expectSuccess(first);
+    expect(second).toEqual(first);
+    expect(first.data).toEqual({ received: true });
+    expect(JSON.stringify(first)).not.toContain(email);
+  });
+
+  it("does not pass a provider's error or subscriber details to a visitor", async () => {
+    stubFetch(async () =>
+      Response.json(
+        { detail: "reader@example.com is on the list" },
+        { status: 400 },
+      ),
+    );
+    await harness.installPlugin(
+      createButtondownPlugin(
+        { apiKey: "test-key" },
+        { fetch: delegatingFetch },
+      ),
+    );
+    const result = await harness.executeTool("newsletter_signup", {
+      email: "reader@example.com",
+    });
+    expectError(result);
+    expect(result.error).toBe(
+      "Could not process your signup. Please try again later.",
+    );
   });
 
   describe("newsletter_subscribers subscribe action", () => {
@@ -85,7 +142,7 @@ describe("Buttondown Tools", () => {
       );
 
       await harness.installPlugin(
-        new ButtondownPlugin(
+        createButtondownPlugin(
           { apiKey: "test-key", doubleOptIn: true },
           { fetch: delegatingFetch },
         ),
@@ -116,7 +173,7 @@ describe("Buttondown Tools", () => {
       });
 
       await harness.installPlugin(
-        new ButtondownPlugin(
+        createButtondownPlugin(
           { apiKey: "test-key", doubleOptIn: true },
           { fetch: delegatingFetch },
         ),
@@ -143,7 +200,7 @@ describe("Buttondown Tools", () => {
       );
 
       await harness.installPlugin(
-        new ButtondownPlugin(
+        createButtondownPlugin(
           { apiKey: "test-key", doubleOptIn: true },
           { fetch: delegatingFetch },
         ),
@@ -185,7 +242,7 @@ describe("Buttondown Tools", () => {
       });
 
       await harness.installPlugin(
-        new ButtondownPlugin(
+        createButtondownPlugin(
           { apiKey: "test-key", doubleOptIn: true },
           { fetch: delegatingFetch },
         ),
@@ -213,7 +270,7 @@ describe("Buttondown Tools", () => {
       );
 
       await harness.installPlugin(
-        new ButtondownPlugin(
+        createButtondownPlugin(
           { apiKey: "test-key", doubleOptIn: true },
           { fetch: delegatingFetch },
         ),
@@ -254,7 +311,7 @@ describe("Buttondown Tools", () => {
       );
 
       await harness.installPlugin(
-        new ButtondownPlugin(
+        createButtondownPlugin(
           { apiKey: "test-key", doubleOptIn: true },
           { fetch: delegatingFetch },
         ),
@@ -272,10 +329,10 @@ describe("Buttondown Tools", () => {
 
   describe("without buttondown config", () => {
     it("should return empty tools array when no config provided", async () => {
-      await harness.installPlugin(new ButtondownPlugin({}));
+      await harness.installPlugin(createButtondownPlugin({}));
 
       // Tools should not be registered, so executing should throw
-      expect(
+      await expect(
         harness.executeTool("newsletter_subscribers", {
           action: "subscribe",
           email: "test@example.com",

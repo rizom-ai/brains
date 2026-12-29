@@ -1,0 +1,56 @@
+.pictograms {
+  list-style: none;
+  margin: 24px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 1px;
+  background: var(--line, var(--color-border));
+  border: 1px solid var(--line, var(--color-border));
+  --signal: var(--accent, var(--color-accent));
+}
+.pictograms.mono {
+  --signal: currentColor;
+}
+.pictograms li {
+  display: grid;
+  justify-items: center;
+  gap: 20px;
+  background: var(--surface, var(--color-bg-card));
+  padding: 26px 0 18px;
+  font: 500 10px/1.4 var(--mono, var(--font-mono));
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+[data-ink] {
+  font: 500 12px/1.3 var(--mono, var(--font-mono));
+  border: 1px solid currentColor;
+  color: inherit;
+  background: transparent;
+  padding: 8px 12px;
+  border-radius: 3px;
+}
+[data-ink][aria-pressed="true"] {
+  background: var(--ink, var(--color-text));
+  color: var(--bg, var(--color-bg));
+}
+@media (max-width: 980px) {
+  .pictograms {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+@media (max-width: 490px) {
+  .pictograms {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .pictograms li {
+    display: flex;
+    justify-content: flex-start;
+    padding: 14px 10px;
+    gap: 8px;
+  }
+  .pictograms svg {
+    width: 24px;
+    height: 24px;
+  }
+}

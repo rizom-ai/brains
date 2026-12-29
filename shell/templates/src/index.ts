@@ -8,15 +8,15 @@ export type {
   MediaFormat,
   RuntimeScript,
   TemplateDataSchema,
-  TemplateSchemaParser,
-} from "./types";
+} from "@brains/template-definitions";
 export {
   TemplateSchema,
   createTypedComponent,
   createTemplate,
   renderedLinkFields,
   templateRenderers,
-} from "./types";
+  viewLinkFields,
+} from "@brains/template-definitions";
 export { InMemoryTemplateRegistry } from "./registry";
 export type { TemplateRegistry } from "./registry";
 export { TemplateCapabilities } from "./capabilities";
@@ -29,6 +29,10 @@ export {
   EntityActionRequiredLevelSchema,
   entityActionPolicyRuleSchema,
   entityActionPolicyConfigSchema,
+  groupActionPolicyRuleSchema,
+  groupActionPolicyConfigSchema,
+  mergeGroupActions,
+  normalizeGroupName,
   EntityActionPermissionError,
 } from "./permission-service";
 export type {
@@ -41,6 +45,9 @@ export type {
   EntityActionPolicyConfigInput,
   EntityActionPolicyEntry,
   EntityActionPolicy,
+  GroupActionPolicyRule,
+  GroupActionPolicyConfig,
+  GroupActionPolicyConfigInput,
   ConfiguredPrincipalSeeds,
   PermissionConfig,
   PermissionRule,

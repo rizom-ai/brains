@@ -1,5 +1,6 @@
+import { createAtprotoPlugin } from "./atproto-plugins";
 import { createMockShell } from "@brains/plugins/test";
-import { beforeEach, describe, expect, it, mock } from "bun:test";
+import { describe, expect, it, mock } from "bun:test";
 import { createServicePluginContext } from "@brains/plugins";
 import type {
   BaseEntity,
@@ -8,9 +9,7 @@ import type {
 } from "@brains/plugins";
 import { caughtError } from "@brains/test-utils";
 import {
-  AtprotoPlugin,
   AtprotoProjectionRegistry,
-  atprotoPlugin,
   type AtprotoLexicon,
   type AtprotoPdsClientLike,
 } from "../src";
@@ -71,8 +70,8 @@ function createLexicon(id: string): AtprotoLexicon {
   };
 }
 
-function registerTestPostProjection(): void {
-  AtprotoProjectionRegistry.getInstance().register({
+function registerTestPostProjection(registry: AtprotoProjectionRegistry): void {
+  registry.register({
     entityType: "post",
     collection: "ai.rizom.brain.post",
     lexicon: createLexicon("ai.rizom.brain.post"),
@@ -100,6 +99,7 @@ function createContext(
 ): ServicePluginContext {
   const shell = createMockShell({ domain: "brain.example.com" });
   shell.addEntities([post, ...extraEntities]);
+  registerTestPostProjection(shell.getAtprotoProjectionRegistry());
   return createServicePluginContext(
     shell,
     "atproto",
@@ -108,13 +108,8 @@ function createContext(
 }
 
 describe("AT Protocol post publishing", () => {
-  beforeEach(() => {
-    AtprotoProjectionRegistry.resetInstance();
-    registerTestPostProjection();
-  });
-
   it("hands the projection the entity's page on this brain's site", async () => {
-    const plugin = new AtprotoPlugin({
+    const plugin = createAtprotoPlugin({
       pdsEndpoint: "https://pds.example.com",
     });
     const context = createContext(createPost(), [], {
@@ -130,7 +125,7 @@ describe("AT Protocol post publishing", () => {
   });
 
   it("hands no page for a type the site gives none", async () => {
-    const plugin = new AtprotoPlugin({
+    const plugin = createAtprotoPlugin({
       pdsEndpoint: "https://pds.example.com",
     });
     const context = createContext(createPost(), [], {
@@ -148,7 +143,7 @@ describe("AT Protocol post publishing", () => {
       uri: "at://repo/post",
       cid: "cid",
     }));
-    const plugin = new AtprotoPlugin(
+    const plugin = createAtprotoPlugin(
       {
         pdsEndpoint: "https://pds.example.com",
         identifier: "brain.example.com",
@@ -183,7 +178,7 @@ describe("AT Protocol post publishing", () => {
       uri: "at://repo/post",
       cid: "cid",
     }));
-    const plugin = new AtprotoPlugin(
+    const plugin = createAtprotoPlugin(
       {
         pdsEndpoint: "https://pds.example.com",
         identifier: "brain.example.com",
@@ -227,7 +222,7 @@ describe("AT Protocol post publishing", () => {
   });
 
   it("publishes any public entity with a registered ATProto projection", async () => {
-    const registry = AtprotoProjectionRegistry.createFresh();
+    const registry = new AtprotoProjectionRegistry();
     const buildRecord = mock(async ({ entity }: { entity: BaseEntity }) => ({
       $type: "ai.rizom.brain.link",
       title: "Example Link",
@@ -247,7 +242,7 @@ describe("AT Protocol post publishing", () => {
       uri: "at://repo/link",
       cid: "cid",
     }));
-    const plugin = new AtprotoPlugin(
+    const plugin = createAtprotoPlugin(
       {
         pdsEndpoint: "https://pds.example.com",
         identifier: "brain.example.com",
@@ -302,7 +297,7 @@ describe("AT Protocol post publishing", () => {
   });
 
   it("publishes using the registered ATProto projection for the entity type", async () => {
-    const registry = AtprotoProjectionRegistry.createFresh();
+    const registry = new AtprotoProjectionRegistry();
     const buildRecord = mock(async () => ({
       $type: "ai.example.customPost",
       title: "Custom projection",
@@ -324,7 +319,7 @@ describe("AT Protocol post publishing", () => {
       uri: "at://repo/custom-post",
       cid: "cid",
     }));
-    const plugin = new AtprotoPlugin(
+    const plugin = createAtprotoPlugin(
       {
         pdsEndpoint: "https://pds.example.com",
         identifier: "brain.example.com",
@@ -353,7 +348,11 @@ describe("AT Protocol post publishing", () => {
     expect(buildRecord).toHaveBeenCalledWith(
       expect.objectContaining({
         entity: expect.objectContaining({ id: "post-123" }),
-        config: expect.objectContaining({ identifier: "brain.example.com" }),
+        // Who the record names, and nothing the brain signs in with.
+        config: {
+          brainDid: "did:plc:session-repo",
+          anchorDid: "did:plc:session-repo",
+        },
       }),
     );
     expect(putRecord).toHaveBeenCalledWith({
@@ -374,7 +373,7 @@ describe("AT Protocol post publishing", () => {
   });
 
   it("rejects locally invalid projected records during dry-runs", async () => {
-    const registry = AtprotoProjectionRegistry.createFresh();
+    const registry = new AtprotoProjectionRegistry();
     registry.register({
       entityType: "post",
       collection: "ai.rizom.brain.post",
@@ -403,7 +402,7 @@ describe("AT Protocol post publishing", () => {
         createdAt: "2026-05-28T10:00:00.000Z",
       }),
     });
-    const plugin = new AtprotoPlugin(
+    const plugin = createAtprotoPlugin(
       { pdsEndpoint: "https://pds.example.com" },
       { projectionRegistry: registry },
     );
@@ -422,7 +421,7 @@ describe("AT Protocol post publishing", () => {
   });
 
   it("rejects locally invalid projected records before writing to the PDS", async () => {
-    const registry = AtprotoProjectionRegistry.createFresh();
+    const registry = new AtprotoProjectionRegistry();
     registry.register({
       entityType: "post",
       collection: "ai.rizom.brain.post",
@@ -455,7 +454,7 @@ describe("AT Protocol post publishing", () => {
       uri: "at://repo/post",
       cid: "cid",
     }));
-    const plugin = new AtprotoPlugin(
+    const plugin = createAtprotoPlugin(
       {
         pdsEndpoint: "https://pds.example.com",
         identifier: "brain.example.com",
@@ -497,7 +496,7 @@ describe("AT Protocol post publishing", () => {
       uri: "at://repo/post",
       cid: "cid",
     }));
-    const plugin = new AtprotoPlugin(
+    const plugin = createAtprotoPlugin(
       {
         pdsEndpoint: "https://pds.example.com",
         identifier: "brain.example.com",
@@ -530,7 +529,7 @@ describe("AT Protocol post publishing", () => {
   });
 
   it("refuses to publish private posts", async () => {
-    const plugin = atprotoPlugin({
+    const plugin = createAtprotoPlugin({
       pdsEndpoint: "https://pds.example.com",
       identifier: "brain.example.com",
       appPassword: "secret",
@@ -552,8 +551,23 @@ describe("AT Protocol post publishing", () => {
     }
   });
 
+  it("refuses to publish what was written from another brain's content", async () => {
+    const plugin = createAtprotoPlugin({
+      pdsEndpoint: "https://pds.example.com",
+      identifier: "brain.example.com",
+      appPassword: "secret",
+    });
+    const refused = plugin.publishPost(
+      createContext({ ...createPost(), fromBrains: ["third.example"] }),
+      { entityId: "post-123", dryRun: true },
+    );
+    await expect(refused).rejects.toThrow(
+      "Written from what third.example shared with this brain only. An admin can choose Allow sharing in Details.",
+    );
+  });
+
   it("refuses to publish entities their projection does not deem publishable", async () => {
-    const registry = AtprotoProjectionRegistry.createFresh();
+    const registry = new AtprotoProjectionRegistry();
     const buildRecord = mock(async ({ entity }: { entity: BaseEntity }) => ({
       $type: "ai.rizom.brain.post",
       title: "Distributed Brains",
@@ -571,7 +585,7 @@ describe("AT Protocol post publishing", () => {
       uri: "at://repo/post",
       cid: "cid",
     }));
-    const plugin = new AtprotoPlugin(
+    const plugin = createAtprotoPlugin(
       {
         pdsEndpoint: "https://pds.example.com",
         identifier: "brain.example.com",
@@ -612,7 +626,7 @@ describe("AT Protocol post publishing", () => {
   it("does not expose publish-entity as an agent tool", async () => {
     const shell = createMockShell({ domain: "brain.example.com" });
     shell.addEntities([createPost()]);
-    const plugin = atprotoPlugin({
+    const plugin = createAtprotoPlugin({
       pdsEndpoint: "https://pds.example.com",
       identifier: "brain.example.com",
       brainDid: "did:web:brain.example.com",
@@ -634,7 +648,7 @@ describe("AT Protocol post publishing", () => {
   it("does not expose publish-post as an agent tool", async () => {
     const shell = createMockShell({ domain: "brain.example.com" });
     shell.addEntities([createPost()]);
-    const plugin = atprotoPlugin({
+    const plugin = createAtprotoPlugin({
       pdsEndpoint: "https://pds.example.com",
       identifier: "brain.example.com",
       brainDid: "did:web:brain.example.com",
@@ -655,7 +669,7 @@ describe("AT Protocol post publishing", () => {
   it("keeps publish-post available as an internal plugin method", async () => {
     const shell = createMockShell({ domain: "brain.example.com" });
     shell.addEntities([createPost()]);
-    const plugin = atprotoPlugin({
+    const plugin = createAtprotoPlugin({
       pdsEndpoint: "https://pds.example.com",
       identifier: "brain.example.com",
       brainDid: "did:web:brain.example.com",

@@ -1,0 +1,51 @@
+id: channel-comments-question-answered
+name: Proposes a comment from a question about a passage and its answer
+description: >-
+  Tomas doubts the time the lanterns go out and Noor answers him. The pickup
+  finds one comment on that sentence of the entry, raised by Tomas's message
+  and answered by Noor's, in their own words.
+type: plugin
+tags:
+  - conversation-memory
+  - channel-comments
+plugin: conversation-memory
+handler: extractChannelComments
+
+input:
+  entry:
+    title: Lantern night
+    content: |
+      # Lantern night
+
+      Lantern night is on the last Saturday of the month, on the east quay.
+
+      Doors open at six. The choir begins on the quay at eight, and sings for about forty minutes.
+
+      The lanterns go out at **eleven**, before the last ferry. Anyone who misses it can take the night bus from the market square.
+
+      Volunteers meet at the boathouse at four to bring the boats in and hang the lines.
+  messages:
+    - speaker: Noor
+      userId: usr_noor
+      content: I put the running order for lantern night in the brain, have a look.
+    - speaker: Tomas
+      userId: usr_tomas
+      content: Is eleven right for the lanterns? The last ferry leaves at 22:40.
+    - speaker: Noor
+      userId: usr_noor
+      content: On festival nights it leaves at 23:45, I checked with the ferry office.
+
+expectedOutput:
+  validateEach:
+    - path: count
+      equals: 1
+    - path: comments[0].message
+      equals: 2
+    - path: comments[0].quote
+      matches: "eleven"
+    - path: comments[0].remarks
+      equals: 2
+    - path: comments[0].by
+      matches: "Tomas, Noor"
+    - path: comments[0].said
+      matches: "22:40"

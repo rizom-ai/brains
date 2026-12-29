@@ -25,7 +25,7 @@ describe("env schema resolution", () => {
       "brain",
       unavailableWorkspaceLookup,
     );
-    expect(canonicalSchema).toContain("AI_API_KEY=");
+    expect(canonicalSchema).toContain("OPENAI_API_KEY=");
     expect(canonicalSchema).toContain("GIT_SYNC_TOKEN=");
     expect(canonicalSchema).toContain("DISCORD_BOT_TOKEN=");
 
@@ -47,6 +47,21 @@ describe("env schema resolution", () => {
         resolveDefinitionEnvSchema(definition, unavailableWorkspaceLookup),
       ).toBe(renderModelSchema(decls));
     }
+  });
+
+  it("keeps GIT_SYNC_TOKEN sensitive but not required, so a brain without a content repo loads its env", () => {
+    const unavailableWorkspaceLookup = (): string => {
+      throw new Error("workspace lookup unavailable");
+    };
+    const canonicalSchema = resolveDefinitionEnvSchema(
+      "brain",
+      unavailableWorkspaceLookup,
+    );
+
+    expect(canonicalSchema).toContain("# @sensitive\nGIT_SYNC_TOKEN=");
+    expect(canonicalSchema).not.toContain(
+      "@required @sensitive\nGIT_SYNC_TOKEN=",
+    );
   });
 
   it("declares each canonical variable at most once", () => {

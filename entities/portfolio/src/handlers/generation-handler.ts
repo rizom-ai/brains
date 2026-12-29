@@ -1,18 +1,17 @@
-import { BaseGenerationJobHandler } from "@brains/plugins";
-import type { GeneratedContent } from "@brains/plugins";
-import type { Logger } from "@brains/utils/logger";
-import type { ProgressReporter } from "@brains/utils/progress";
+import { generationResultSchema } from "@brains/contracts";
+import type {
+  EntityGenerationDeclaration,
+  EntityGenerationResult,
+} from "@brains/sdk/entities";
 import { slugify } from "@brains/utils/string-utils";
 import { z } from "@brains/utils/zod";
-import { generationResultSchema } from "@brains/contracts";
-import type { EntityPluginContext } from "@brains/plugins";
-import { fetchStyleGuide, formatVoiceGuidance } from "@brains/contracts";
-import { projectAdapter } from "../adapters/project-adapter";
+import { caseStudyBody } from "../lib/case-study-markdown";
+import type { caseStudyMetadataSchema } from "../schemas/case-study";
 
 /**
  * Input schema for project generation job
  */
-export const projectGenerationJobSchema: z.ZodObject<{
+export const caseStudyGenerationJobSchema: z.ZodObject<{
   prompt: z.ZodString;
   year: z.ZodNumber;
   title: z.ZodOptional<z.ZodString>;
@@ -22,17 +21,11 @@ export const projectGenerationJobSchema: z.ZodObject<{
   title: z.string().optional(),
 });
 
-export type ProjectGenerationJobData = z.output<
-  typeof projectGenerationJobSchema
+export type CaseStudyGenerationJobData = z.output<
+  typeof caseStudyGenerationJobSchema
 >;
 
-export interface ProjectGenerationResult extends z.output<
-  typeof generationResultSchema
-> {
-  title?: string | undefined;
-}
-
-export const projectGenerationResultSchema: ReturnType<
+export const caseStudyGenerationResultSchema: ReturnType<
   typeof generationResultSchema.extend<{
     title: z.ZodOptional<z.ZodString>;
   }>
@@ -40,8 +33,12 @@ export const projectGenerationResultSchema: ReturnType<
   title: z.string().optional(),
 });
 
-export function buildProjectGenerationPrompt(
-  data: ProjectGenerationJobData,
+export type CaseStudyGenerationResult = z.output<
+  typeof caseStudyGenerationResultSchema
+>;
+
+export function buildCaseStudyGenerationPrompt(
+  data: CaseStudyGenerationJobData,
 ): string {
   return `Project request (authoritative):
 ${data.prompt}
@@ -54,7 +51,7 @@ Use the project request as the primary source of truth. If retrieved knowledge c
 /**
  * AI generation output schema
  */
-export const generatedProjectContentSchema: z.ZodObject<{
+export const generatedCaseStudyContentSchema: z.ZodObject<{
   title: z.ZodString;
   description: z.ZodString;
   context: z.ZodString;
@@ -71,84 +68,57 @@ export const generatedProjectContentSchema: z.ZodObject<{
 });
 
 /**
- * Job handler for portfolio project generation
- * Handles AI-powered content generation and entity creation
+ * The project's `case-study:generation`: a case study written from a request
+ * and the year it began, as the anchor and in the brain's voice, saved as
+ * a draft under its title's slug.
  */
-export class ProjectGenerationJobHandler extends BaseGenerationJobHandler<
-  ProjectGenerationJobData,
-  ProjectGenerationResult
-> {
-  constructor(logger: Logger, context: EntityPluginContext) {
-    super(logger, context, {
-      schema: projectGenerationJobSchema,
-      jobTypeName: "project-generation",
-      entityType: "project",
-    });
-  }
-
-  protected async generate(
-    data: ProjectGenerationJobData,
-    progressReporter: ProgressReporter,
-  ): Promise<GeneratedContent> {
-    const { year } = data;
-
-    await this.reportProgress(progressReporter, {
+export const caseStudyGeneration: EntityGenerationDeclaration<
+  typeof caseStudyGenerationJobSchema,
+  typeof caseStudyMetadataSchema
+> = {
+  input: caseStudyGenerationJobSchema,
+  generate: async ({
+    input,
+    ai,
+    progress,
+  }): Promise<EntityGenerationResult<typeof caseStudyMetadataSchema>> => {
+    await progress.report({
       progress: 10,
-      message: "Generating project content with AI",
+      message: "Generating case study content with AI",
     });
-
-    const voiceGuidance = formatVoiceGuidance(
-      await fetchStyleGuide(this.context.entityService),
-    );
-    const generated = await this.context.ai.generate(
+    const generated = await ai.generate(
       {
-        prompt: buildProjectGenerationPrompt(data),
-        templateName: "portfolio:generation",
+        template: "generation",
+        prompt: buildCaseStudyGenerationPrompt(input),
         representedIdentity: "anchor",
-        ...(voiceGuidance && { styleGuide: { voice: voiceGuidance } }),
+        voice: true,
       },
-      generatedProjectContentSchema,
+      generatedCaseStudyContentSchema,
     );
-
-    const title = data.title ?? generated.title;
+    const title = input.title ?? generated.title;
     const slug = slugify(title);
-
-    await this.reportProgress(progressReporter, {
+    await progress.report({
       progress: 50,
-      message: `Generated project: "${title}"`,
+      message: `Generated case study: "${title}"`,
     });
-
-    const frontmatter = {
-      title,
-      slug,
-      status: "draft" as const,
-      description: generated.description,
-      year,
-    };
-
-    const bodyContent = {
-      context: generated.context,
-      problem: generated.problem,
-      solution: generated.solution,
-      outcome: generated.outcome,
-    };
-
     return {
+      success: true,
       id: slug,
-      content: projectAdapter.createProjectContent(frontmatter, bodyContent),
-      metadata: { title, slug, status: "draft", year },
-      title,
+      body: caseStudyBody({
+        context: generated.context,
+        problem: generated.problem,
+        solution: generated.solution,
+        outcome: generated.outcome,
+      }),
+      metadata: {
+        title,
+        slug,
+        authoredSlug: true,
+        status: "draft" as const,
+        description: generated.description,
+        year: input.year,
+      },
       resultExtras: { title },
     };
-  }
-
-  protected override summarizeDataForLog(
-    data: ProjectGenerationJobData,
-  ): Record<string, unknown> {
-    return {
-      prompt: data.prompt.substring(0, 100),
-      year: data.year,
-      title: data.title,
-    };
-  }
-}
+  },
+};

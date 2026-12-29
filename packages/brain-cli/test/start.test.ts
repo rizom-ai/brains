@@ -4,12 +4,15 @@ import { join } from "path";
 import { tmpdir } from "os";
 import { EventEmitter } from "events";
 import type { BootMode } from "@brains/core";
+import { ConsoleLogger } from "@brains/utils/logger";
 import { resolveRunnerType, start } from "../src/commands/start";
 import {
   resetCanonicalDefinition,
   setCanonicalDefinition,
 } from "../src/lib/definition-registry";
 import { resetBootFn, setBootFn, type BootedBrain } from "../src/lib/boot";
+import { MIGRATION_PREFLIGHT_EXIT_CODE } from "../src/lib/migrate-child";
+import { InvalidSettingsError } from "@brains/utils/error";
 import type {
   SignalProcess,
   SpawnedProcess,
@@ -17,10 +20,15 @@ import type {
 
 const definition = {
   name: "brain",
+  model: "gpt-6-luna",
   version: "1.0.0",
   capabilities: [],
   interfaces: [],
 };
+
+/** A brain without a content directory to keep history of, so no Git owner. */
+const WITHOUT_CONTENT_FILES =
+  "brain: brain\nbundleContract: capability-bundles-v1\nbundles: [core]\nremove: [directory-sync]\n";
 
 function createTestBrainDir(): string {
   const dir = join(
@@ -29,12 +37,12 @@ function createTestBrainDir(): string {
     `brain-start-${Date.now()}-${Math.random().toString(36).slice(2)}`,
   );
   mkdirSync(dir, { recursive: true });
-  writeFileSync(
-    join(dir, "brain.yaml"),
-    "brain: brain\nbundleContract: capability-bundles-v1\nbundles: [core]\n",
-  );
+  writeFileSync(join(dir, "brain.yaml"), WITHOUT_CONTENT_FILES);
   return dir;
 }
+
+// A core-only start reserves stdout as well as labeling a child process.
+afterEach(() => ConsoleLogger.resetInstance());
 
 describe("brain start", () => {
   it("should detect brain.yaml in target directory", () => {
@@ -114,6 +122,7 @@ describe("start subprocess lifecycle", () => {
           "--no-orphans",
           "run",
           expect.stringContaining("shell/app/src/runner.ts"),
+          "--mcp-stdio",
         ],
         expect.objectContaining({ cwd: appDir }),
       );
@@ -152,63 +161,58 @@ describe("builtin process supervision", () => {
       join(testDir, "brain.yaml"),
       "brain: brain\nbundleContract: capability-bundles-v1\nbundles: [core]\n",
     );
-    previousApiKey = process.env["AI_API_KEY"];
-    process.env["AI_API_KEY"] = "test-key";
+    previousApiKey = process.env["OPENAI_API_KEY"];
+    process.env["OPENAI_API_KEY"] = "test-key";
     setCanonicalDefinition(definition);
   });
 
   afterEach(() => {
     if (previousApiKey === undefined) {
-      delete process.env["AI_API_KEY"];
+      delete process.env["OPENAI_API_KEY"];
     } else {
-      process.env["AI_API_KEY"] = previousApiKey;
+      process.env["OPENAI_API_KEY"] = previousApiKey;
     }
     rmSync(testDir, { recursive: true, force: true });
     resetBootFn();
     resetCanonicalDefinition();
   });
 
-  it("spawns web then worker children instead of booting the parent runtime", async () => {
-    // Object.assign gives the intersection its own type, so the emitter
-    // genuinely carries these members instead of being asserted to.
-    const fakeProcess: EventEmitter & SignalProcess = Object.assign(
-      new EventEmitter(),
-      {
-        env: process.env,
-        kill: (): boolean => true,
-      },
-    );
-    const child: EventEmitter &
-      SpawnedProcess & { kill: ReturnType<typeof mock> } = Object.assign(
-      new EventEmitter(),
-      {
-        exitCode: null,
-        killed: false,
-        kill: mock((): boolean => true),
-      },
-    );
-    child.kill = mock(() => true);
-    const workerChild = Object.assign(new EventEmitter(), {
-      kill: mock((_signal?: number | NodeJS.Signals) => true),
+  /** A child process the test closes when it chooses. */
+  function fakeChild(): EventEmitter &
+    SpawnedProcess & { kill: ReturnType<typeof mock> } {
+    return Object.assign(new EventEmitter(), {
       exitCode: null,
       killed: false,
+      kill: mock((_signal?: number | NodeJS.Signals): boolean => true),
     });
-    const order: string[] = [];
-    let admitSpawn = (): void => {};
-    const spawned = new Promise<void>((resolve) => {
-      admitSpawn = resolve;
+  }
+
+  function fakeSignals(): EventEmitter & SignalProcess {
+    return Object.assign(new EventEmitter(), {
+      env: process.env,
+      kill: (): boolean => true,
     });
-    let spawnCount = 0;
-    const spawnImpl = mock(() => {
-      order.push("spawn");
-      admitSpawn();
-      spawnCount += 1;
-      return spawnCount === 1 ? child : workerChild;
+  }
+
+  it("migrates in a child that exits, then spawns the Git owner, web and worker, never loading the brain itself", async () => {
+    const fakeProcess = fakeSignals();
+    const migrateChild = fakeChild();
+    const webChild = fakeChild();
+    const workerChild = fakeChild();
+    const brokerChild = fakeChild();
+    const children = [migrateChild, brokerChild, webChild, workerChild];
+    const spawned: string[][] = [];
+    const spawnImpl = mock((_command: string, args: string[]) => {
+      spawned.push(args);
+      const next = children.shift();
+      if (!next) throw new Error("spawned once too often");
+      return next;
     });
-    const boot = mock(async (): Promise<void> => {
-      order.push("migrate");
-    });
+    const boot = mock(async (): Promise<void> => {});
     setBootFn(boot);
+    // The supervisor must never evaluate the brain's module graph.
+    const loadBrain = mock(async () => definition);
+    setCanonicalDefinition(loadBrain);
 
     const resultPromise = start(
       testDir,
@@ -221,56 +225,235 @@ describe("builtin process supervision", () => {
       },
     );
 
-    await spawned;
-    expect(spawnImpl).toHaveBeenCalledWith(
-      "bun",
-      ["/tmp/brain.js", "start", "--child=web"],
-      expect.objectContaining({
-        cwd: testDir,
-        stdio: ["inherit", "inherit", "inherit", "ipc"],
-      }),
-    );
-    expect(boot).toHaveBeenCalledWith(testDir, definition, {
-      chat: false,
-      operation: "migrate",
-    });
-    expect(order).toEqual(["migrate", "spawn"]);
+    await Bun.sleep(0);
+    expect(spawned).toEqual([
+      ["--no-orphans", "/tmp/brain.js", "start", "--child=migrate"],
+    ]);
+    migrateChild.emit("close", 0, null);
+    await Bun.sleep(0);
+    expect(spawned[1]).toEqual([
+      "/tmp/brain.js",
+      "start",
+      "--child=git-broker",
+    ]);
+    expect(spawned).toHaveLength(2);
+    brokerChild.emit("message", { type: "broker-ready" });
+    expect(spawned[2]).toEqual(["/tmp/brain.js", "start", "--child=web"]);
 
-    child.emit("message", { type: "runtime-ready" });
-    expect(spawnImpl).toHaveBeenLastCalledWith(
-      "bun",
-      ["/tmp/brain.js", "start", "--child=worker"],
-      expect.objectContaining({ cwd: testDir }),
-    );
-    expect(order).toEqual(["migrate", "spawn", "spawn"]);
-
+    webChild.emit("message", { type: "runtime-ready" });
+    expect(spawned[3]).toEqual(["/tmp/brain.js", "start", "--child=worker"]);
     workerChild.emit("message", { type: "worker-ready" });
     fakeProcess.emit("SIGTERM");
     workerChild.emit("close", null, "SIGTERM");
-    child.emit("close", null, "SIGTERM");
+    webChild.emit("close", null, "SIGTERM");
+    brokerChild.emit("close", null, "SIGTERM");
+
     expect(await resultPromise).toEqual({ success: true });
+    expect(boot).not.toHaveBeenCalled();
+    expect(loadBrain).not.toHaveBeenCalled();
   });
 
-  it("does not spawn the web child when parent migrations fail", async () => {
-    const spawnImpl = mock(() => {
-      throw new Error("must not spawn");
-    });
-    setBootFn(async () => {
-      throw new Error("migration failed");
-    });
+  it("does not spawn the web child when migrations fail", async () => {
+    const migrateChild = fakeChild();
+    const spawnImpl = mock(() => migrateChild);
 
-    const result = await start(
+    const resultPromise = start(
       testDir,
       { chat: false },
       {
         argv: ["start"],
         entrypointPath: "/tmp/brain.js",
         spawnImpl,
+        processImpl: fakeSignals(),
       },
+    );
+    await Bun.sleep(0);
+    migrateChild.emit("close", 1, null);
+
+    const result = await resultPromise;
+    expect(result.success).toBe(false);
+    expect(result.message).toContain("migrations failed");
+    expect(spawnImpl).toHaveBeenCalledTimes(1);
+  });
+
+  // The child printed which check stopped it; the closing line must not
+  // blame a migration that never ran.
+  it("does not call it a failed migration when the migrate child stopped on a check before migrating", async () => {
+    const migrateChild = fakeChild();
+    const spawnImpl = mock(() => migrateChild);
+
+    const resultPromise = start(
+      testDir,
+      { chat: false },
+      {
+        argv: ["start"],
+        entrypointPath: "/tmp/brain.js",
+        spawnImpl,
+        processImpl: fakeSignals(),
+      },
+    );
+    await Bun.sleep(0);
+    migrateChild.emit("close", MIGRATION_PREFLIGHT_EXIT_CODE, null);
+
+    const result = await resultPromise;
+    expect(result.success).toBe(false);
+    expect(result.message).not.toContain("migrations failed");
+    expect(result.message).toBe(
+      "Brain not started: a check that runs before migrating failed, as printed above. No migration ran.",
+    );
+    expect(spawnImpl).toHaveBeenCalledTimes(1);
+  });
+
+  it("exits the migrate child with the preflight status when a model key is missing", async () => {
+    delete process.env["OPENAI_API_KEY"];
+    const boot = mock(async (): Promise<void> => {});
+    setBootFn(boot);
+
+    const result = await start(
+      testDir,
+      { chat: false },
+      { argv: ["start", "--child=migrate"], entrypointPath: "/tmp/brain.js" },
     );
 
     expect(result.success).toBe(false);
-    expect(result.message).toContain("migration failed");
+    expect(result.message).toContain("The brain's models cannot run");
+    expect(result.exitCode).toBe(MIGRATION_PREFLIGHT_EXIT_CODE);
+    expect(boot).not.toHaveBeenCalled();
+  });
+
+  it("exits the migrate child with the preflight status when no model is configured", async () => {
+    const { model: _model, ...withoutModel } = definition;
+    setCanonicalDefinition(withoutModel);
+    const boot = mock(async (): Promise<void> => {});
+    setBootFn(boot);
+
+    const result = await start(
+      testDir,
+      { chat: false },
+      { argv: ["start", "--child=migrate"], entrypointPath: "/tmp/brain.js" },
+    );
+
+    expect(result.success).toBe(false);
+    expect(result.message).toContain("No AI model configured");
+    expect(result.exitCode).toBe(MIGRATION_PREFLIGHT_EXIT_CODE);
+    expect(boot).not.toHaveBeenCalled();
+  });
+
+  it("does not call a setting that does not validate a failed migration", async () => {
+    setBootFn(async (): Promise<void> => {
+      throw new InvalidSettingsError([
+        { name: "kind", inBrainYaml: true, message: "Invalid input" },
+      ]);
+    });
+
+    const result = await start(
+      testDir,
+      { chat: false },
+      { argv: ["start", "--child=migrate"], entrypointPath: "/tmp/brain.js" },
+    );
+
+    expect(result.message).toContain("kind: Invalid input");
+    expect(result.message).toContain(join(testDir, "brain.yaml"));
+    expect(result.exitCode).toBe(MIGRATION_PREFLIGHT_EXIT_CODE);
+  });
+
+  it("exits the migrate child with an ordinary failure when a migration fails", async () => {
+    setBootFn(async (): Promise<void> => {
+      throw new Error("SQLITE_ERROR: no such table: entities");
+    });
+
+    const result = await start(
+      testDir,
+      { chat: false },
+      { argv: ["start", "--child=migrate"], entrypointPath: "/tmp/brain.js" },
+    );
+
+    expect(result.success).toBe(false);
+    expect(result.message).toContain("SQLITE_ERROR: no such table: entities");
+    expect(result.exitCode).toBeUndefined();
+  });
+
+  it("fails as a command, naming the file and place, when brain.yaml is malformed", async () => {
+    writeFileSync(
+      join(testDir, "brain.yaml"),
+      "brain: brain\nbundles: [core\nname: broken\n",
+    );
+
+    const result = await start(testDir, { chat: false }, { argv: ["start"] });
+
+    expect(result.success).toBe(false);
+    expect(result.message).toContain(join(testDir, "brain.yaml"));
+    expect(result.message).toMatch(/\(\d+:\d+\)/);
+  });
+
+  it("starts nothing more when it is stopped while migrating", async () => {
+    const fakeProcess = fakeSignals();
+    const migrateChild = fakeChild();
+    const spawnImpl = mock(() => migrateChild);
+
+    const resultPromise = start(
+      testDir,
+      { chat: false },
+      {
+        argv: ["start"],
+        entrypointPath: "/tmp/brain.js",
+        spawnImpl,
+        processImpl: fakeProcess,
+      },
+    );
+    await Bun.sleep(0);
+    fakeProcess.emit("SIGTERM");
+    expect(migrateChild.kill).toHaveBeenCalledWith("SIGTERM");
+    migrateChild.emit("close", null, "SIGTERM");
+
+    expect(await resultPromise).toEqual({ success: true });
+    expect(spawnImpl).toHaveBeenCalledTimes(1);
+  });
+
+  it("names both places to set a missing model before boot or migration", async () => {
+    const { model, ...withoutModel } = definition;
+    setCanonicalDefinition(withoutModel);
+    const boot = mock(async (): Promise<void> => {});
+    setBootFn(boot);
+    const result = await start(testDir, { chat: false, mode: "startup-check" });
+    expect(result.success).toBeFalse();
+    expect(result.message).toContain(
+      'No AI model configured. Set "model" in defineBrain() or brain.yaml.',
+    );
+    expect(boot).not.toHaveBeenCalled();
+
+    writeFileSync(
+      join(testDir, "brain.yaml"),
+      `${WITHOUT_CONTENT_FILES}model: ${model}\n`,
+    );
+    expect(
+      (await start(testDir, { chat: false, mode: "startup-check" })).success,
+    ).toBeTrue();
+    expect(boot).toHaveBeenCalledTimes(1);
+  });
+
+  it("runs the migrations as the migrate child, and exits", async () => {
+    const spawnImpl = mock(() => {
+      throw new Error("a migrate child spawns nothing");
+    });
+    const boot = mock(async (): Promise<void> => {});
+    setBootFn(boot);
+
+    const result = await start(
+      testDir,
+      { chat: false },
+      {
+        argv: ["start", "--child=migrate"],
+        entrypointPath: "/tmp/brain.js",
+        spawnImpl,
+      },
+    );
+
+    expect(result).toEqual({ success: true });
+    expect(boot).toHaveBeenCalledWith(testDir, definition, {
+      chat: false,
+      operation: "migrate",
+    });
     expect(spawnImpl).not.toHaveBeenCalled();
   });
 
@@ -300,6 +483,7 @@ describe("builtin process supervision", () => {
         chat: false,
         childRole,
         migrationsCompleted: true,
+        ...(childRole === "web" && { stopOnStdinEnd: true }),
       });
     },
   );
@@ -341,19 +525,16 @@ describe("resolveRunnerType", () => {
     expect(resolveRunnerType(import.meta.dir)).toBe("builtin");
   });
 
-  it("should pass startup-check mode through to builtin boot without requiring AI_API_KEY", async () => {
-    const previousApiKey = process.env["AI_API_KEY"];
-    delete process.env["AI_API_KEY"];
+  it("should pass startup-check mode through to builtin boot without requiring OPENAI_API_KEY", async () => {
+    const previousApiKey = process.env["OPENAI_API_KEY"];
+    delete process.env["OPENAI_API_KEY"];
 
     const brainDir = join(
       tmpdir(),
       `brain-start-startup-check-${Date.now()}-${Math.random().toString(36).slice(2)}`,
     );
     mkdirSync(brainDir, { recursive: true });
-    writeFileSync(
-      join(brainDir, "brain.yaml"),
-      "brain: brain\nbundleContract: capability-bundles-v1\nbundles: [core]\n",
-    );
+    writeFileSync(join(brainDir, "brain.yaml"), WITHOUT_CONTENT_FILES);
 
     const seenFlags: Array<{
       chat: boolean;
@@ -386,9 +567,9 @@ describe("resolveRunnerType", () => {
       expect(stop).toHaveBeenCalledTimes(1);
     } finally {
       if (previousApiKey === undefined) {
-        delete process.env["AI_API_KEY"];
+        delete process.env["OPENAI_API_KEY"];
       } else {
-        process.env["AI_API_KEY"] = previousApiKey;
+        process.env["OPENAI_API_KEY"] = previousApiKey;
       }
       rmSync(brainDir, { recursive: true, force: true });
     }

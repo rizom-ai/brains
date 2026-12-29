@@ -7,7 +7,15 @@ import * as stylex from "@stylexjs/stylex";
  * label line and submit button.
  */
 export const searchStyles: Record<
-  "field" | "wide" | "glyph" | "input" | "roomy" | "clear",
+  | "field"
+  | "wide"
+  | "glyph"
+  | "input"
+  | "roomy"
+  | "clear"
+  | "listing"
+  | "listingGlyph"
+  | "listingInput",
   stylex.StyleXStyles
 > = stylex.create({
   field: {
@@ -19,6 +27,14 @@ export const searchStyles: Record<
   },
   // The library sits in a wide pane; a query is short, so the field is not.
   wide: { maxWidth: 360 },
+  listing: { maxWidth: "none", flex: "1 1 164px" },
+  listingGlyph: { width: 17, height: 17, insetInlineStart: 12 },
+  listingInput: {
+    paddingInlineStart: 37,
+    borderRadius: 11,
+    borderWidth: 0,
+    backgroundColor: "color-mix(in srgb, var(--console-text) 5%, transparent)",
+  },
   glyph: {
     position: "absolute",
     insetInlineStart: 10,
@@ -38,14 +54,14 @@ export const searchStyles: Record<
   },
   // Space for the clear control is reserved only while it is there, so a
   // narrow rail spends none of its width on an absent button.
-  roomy: { paddingInlineEnd: 34 },
+  roomy: { paddingInlineEnd: { default: 34, "@media (max-width: 640px)": 46 } },
   clear: {
     position: "absolute",
     insetInlineEnd: 4,
     display: "grid",
-    width: { default: 28, "@media (max-width: 640px)": 40 },
-    height: { default: 28, "@media (max-width: 640px)": 40 },
-    minHeight: { default: 28, "@media (max-width: 640px)": 40 },
+    width: { default: 28, "@media (max-width: 640px)": 44 },
+    height: { default: 28, "@media (max-width: 640px)": 44 },
+    minHeight: { default: 28, "@media (max-width: 640px)": 44 },
     padding: 0,
     placeItems: "center",
     borderWidth: 0,

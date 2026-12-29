@@ -63,6 +63,15 @@ function compareSkillRows(
   return a.sourceLabel.localeCompare(b.sourceLabel);
 }
 
+/** Link only to the approved peer's site, not its RPC path or query. */
+function publicHome({ url, status }: AgentFrontmatter): string | undefined {
+  if (status !== "approved" || !URL.canParse(url)) return undefined;
+  const site = new URL(url);
+  return site.protocol === "https:" && !site.username && !site.password
+    ? site.origin
+    : undefined;
+}
+
 export function buildAgentRows(
   parsedAgents: ParsedAgentForNetwork[],
 ): AgentNetworkAgentRow[] {
@@ -73,6 +82,7 @@ export function buildAgentRows(
           id: entity.id,
           name: formatAgentDisplayName(frontmatter),
           description: describeAgent(frontmatter, body.about),
+          home: publicHome(frontmatter),
           tags: normalizeTags(body.skills.flatMap((skill) => skill.tags)),
           kind: frontmatter.kind,
           status: frontmatter.status,
@@ -90,7 +100,7 @@ export function buildSkillRows(
   const seen = new Set<string>();
 
   const pushSkillRow = (row: AgentNetworkSkillRow): void => {
-    const key = `${row.sourceType}:${row.sourceLabel}:${row.name.toLowerCase()}`;
+    const key = `${row.sourceType}:${row.id.slice(0, row.id.lastIndexOf(":"))}:${row.name.toLowerCase()}`;
     if (seen.has(key)) return;
     seen.add(key);
     rows.push(row);
@@ -113,6 +123,10 @@ export function buildSkillRows(
       pushSkillRow({
         id: `${entity.id}:${index}`,
         name: skill.name,
+        ...(frontmatter.status === "approved" &&
+          skill.description.trim() && {
+            description: skill.description.trim().slice(0, 500),
+          }),
         tags: normalizeTags(skill.tags),
         sourceLabel: frontmatter.brainName,
         sourceType: "agent",

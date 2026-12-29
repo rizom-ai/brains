@@ -1,0 +1,41 @@
+id: channel-comments-chatter
+name: Proposes no comment from talk that is about no passage
+description: >-
+  The channel welcomes the entry, talks about the weather and takes on a
+  task. Nothing is said about particular words of the entry, so nothing is
+  proposed.
+type: plugin
+tags:
+  - conversation-memory
+  - channel-comments
+plugin: conversation-memory
+handler: extractChannelComments
+
+input:
+  entry:
+    title: Lantern night
+    content: |
+      # Lantern night
+
+      Lantern night is on the last Saturday of the month, on the east quay.
+
+      Doors open at six. The choir begins on the quay at eight, and sings for about forty minutes.
+
+      The lanterns go out at **eleven**, before the last ferry. Anyone who misses it can take the night bus from the market square.
+
+      Volunteers meet at the boathouse at four to bring the boats in and hang the lines.
+  messages:
+    - speaker: Noor
+      userId: usr_noor
+      content: I put the running order for lantern night in the brain, have a look.
+    - speaker: Tomas
+      userId: usr_tomas
+      content: Nice, reads well. Thanks for writing it up!
+    - speaker: Mira
+      userId: usr_mira
+      content: Let's hope it stays dry this year. I'll order the candles on Monday.
+
+expectedOutput:
+  validateEach:
+    - path: count
+      equals: 0

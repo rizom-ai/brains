@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <!-- One light: a brain, switched on. -->
+  <defs><filter id="glow" x="-1" y="-1" width="3" height="3"><feGaussianBlur stdDeviation="9"/></filter></defs>
+  <circle cx="50" cy="50" r="36" fill="#E8CC6A" opacity="0.4" filter="url(#glow)"/>
+  <circle cx="50" cy="50" r="12" fill="#FAF8F3" stroke="#D4AF37" stroke-width="3.8"/>
+</svg>

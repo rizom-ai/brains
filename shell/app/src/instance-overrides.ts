@@ -3,10 +3,18 @@ import { parseYamlDocument } from "@brains/utils/yaml";
 import {
   EntityActionRequiredLevelSchema,
   UserPermissionLevelSchema,
+  groupActionPolicyConfigSchema,
 } from "@brains/templates";
 import { z } from "@brains/utils/zod";
 import { brainAnchorConfigKindSchema } from "./brain-definition";
-import { logLevelSchema, reasoningEffortSchema } from "./types";
+import { modelPolicySchema } from "@brains/contracts/owner-models";
+import { reasoningEffortSchema } from "@brains/contracts";
+import {
+  httpSettingsSchema,
+  jobSlotsSchema,
+  logLevelSchema,
+} from "@brains/core/config-schemas";
+import { unknownFields, type UnknownField } from "./unknown-fields";
 
 /**
  * Zod schema for instance overrides parsed from brain.yaml.
@@ -74,12 +82,33 @@ type InstanceOverridesSchema = z.ZodObject<
     logLevel: z.ZodOptional<typeof logLevelSchema>;
     logFile: z.ZodOptional<z.ZodString>;
     port: z.ZodOptional<z.ZodNumber>;
+    http: z.ZodOptional<typeof httpSettingsSchema>;
     domain: z.ZodOptional<z.ZodString>;
     database: z.ZodOptional<z.ZodString>;
     embedding: z.ZodOptional<
       z.ZodObject<{ enabled: z.ZodOptional<z.ZodBoolean> }, z.core.$strict>
     >;
+    jobQueue: z.ZodOptional<
+      z.ZodObject<
+        {
+          workerConcurrency: z.ZodOptional<z.ZodNumber>;
+          slots: z.ZodOptional<typeof jobSlotsSchema>;
+        },
+        z.core.$strict
+      >
+    >;
     model: z.ZodOptional<z.ZodString>;
+    embeddingModel: z.ZodOptional<z.ZodString>;
+    ownerModels: z.ZodOptional<typeof modelPolicySchema>;
+    answerModel: z.ZodOptional<z.ZodString>;
+    visionModel: z.ZodOptional<z.ZodString>;
+    imageModel: z.ZodOptional<z.ZodString>;
+    modelRuntime: z.ZodOptional<
+      z.ZodObject<
+        { url: z.ZodString; prepareAnchorChat: z.ZodOptional<z.ZodBoolean> },
+        z.core.$strict
+      >
+    >;
     reasoningEffort: z.ZodOptional<typeof reasoningEffortSchema>;
     bundles: z.ZodOptional<z.ZodArray<z.ZodString>>;
     mode: z.ZodOptional<typeof overrideModeSchema>;
@@ -108,6 +137,7 @@ type InstanceOverridesSchema = z.ZodObject<
         entityActions: z.ZodOptional<
           typeof overrideEntityActionPolicyConfigSchema
         >;
+        groupActions: z.ZodOptional<typeof groupActionPolicyConfigSchema>;
       }>
     >;
   },
@@ -164,6 +194,9 @@ const instanceOverridesSchema: InstanceOverridesSchema = z.strictObject({
   /** Production server port */
   port: z.number().optional(),
 
+  /** How the runtime's HTTP listener serves; preview shares `port`. */
+  http: httpSettingsSchema.optional(),
+
   /** Production domain */
   domain: z.string().optional(),
 
@@ -177,8 +210,41 @@ const instanceOverridesSchema: InstanceOverridesSchema = z.strictObject({
     })
     .optional(),
 
+  /**
+   * Background jobs: `workerConcurrency`, how many run at once in the shared
+   * slots; `slots`, job types that run in slots of their own beside them, and
+   * how many at once (e.g. jobs that mostly wait on an AI provider).
+   */
+  jobQueue: z
+    .strictObject({
+      workerConcurrency: z.number().int().min(1).max(32).optional(),
+      slots: jobSlotsSchema.optional(),
+    })
+    .optional(),
+
   /** AI model — determines provider. e.g. "gpt-4o-mini", "claude-haiku-4-5", "openai:gpt-4o" */
   model: z.string().optional(),
+
+  /** Embedding model, e.g. "openai:text-embedding-3-large". Changing it rebuilds the semantic index. */
+  embeddingModel: z.string().optional(),
+  ownerModels: modelPolicySchema.optional(),
+
+  /** A `local:` model that answers tool results while `model` chooses tools. */
+  answerModel: z.string().optional(),
+
+  /** A `local:` model that describes images for a model reading only text. */
+  visionModel: z.string().optional(),
+
+  /** The image model, `provider:model`; `local:` runs on the model runtime. */
+  imageModel: z.string().optional(),
+
+  /** The model runtime serving `local:` models: an OpenAI-compatible API. */
+  modelRuntime: z
+    .strictObject({
+      url: z.string(),
+      prepareAnchorChat: z.boolean().optional(),
+    })
+    .optional(),
 
   /** OpenAI reasoning effort. Ignored by providers that do not support it. */
   reasoningEffort: reasoningEffortSchema.optional(),
@@ -208,14 +274,11 @@ const instanceOverridesSchema: InstanceOverridesSchema = z.strictObject({
   spaces: z.array(z.string()).optional(),
 
   /**
-   * Per-plugin config overrides and external plugin declarations, keyed by plugin ID.
-   *
-   * Existing built-in override shape remains:
+   * Per-plugin config overrides, keyed by plugin ID:
    *   plugins.directory-sync.git.repo: ...
    *
-   * External packages reserve `package` and optional nested `config`:
-   *   plugins.calendar.package: "@rizom/brain-plugin-calendar"
-   *   plugins.calendar.config.apiKey: "${CALENDAR_API_KEY}"
+   * A `package` key is rejected: external plugins are no longer declared
+   * here but composed with use() in defineBrain().
    */
   plugins: z.record(z.string(), pluginOverrideEntrySchema).optional(),
 
@@ -234,11 +297,19 @@ const instanceOverridesSchema: InstanceOverridesSchema = z.strictObject({
         )
         .optional(),
       entityActions: overrideEntityActionPolicyConfigSchema.optional(),
+      groupActions: groupActionPolicyConfigSchema.optional(),
     })
     .optional(),
 });
 
 export type InstanceOverrides = z.output<typeof instanceOverridesSchema>;
+
+/** brain.yaml as someone wrote it, before the build adds anything to it. */
+export interface BrainYaml {
+  overrides: InstanceOverrides;
+  /** Fields it names that no setting has. */
+  unknownFields: UnknownField[];
+}
 
 /**
  * Instance overrides — parsed from brain.yaml.
@@ -463,6 +534,11 @@ function formatValidationIssues(error: ValidationIssueList): string {
  * config. Failing loud is a deliberate choice.
  */
 export function parseInstanceOverrides(yamlContent: string): InstanceOverrides {
+  return parseBrainYaml(yamlContent).overrides;
+}
+
+/** As parseInstanceOverrides, with what parsing left out of the result. */
+export function parseBrainYaml(yamlContent: string): BrainYaml {
   const yamlResult = parseYamlDocument(yamlContent);
   if (!yamlResult.ok) {
     throw new InstanceOverridesParseError(
@@ -478,5 +554,8 @@ export function parseInstanceOverrides(yamlContent: string): InstanceOverrides {
     throw new InstanceOverridesParseError(formatValidationIssues(parsed.error));
   }
 
-  return parsed.data;
+  return {
+    overrides: parsed.data,
+    unknownFields: unknownFields(instanceOverridesSchema, normalized),
+  };
 }

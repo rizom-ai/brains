@@ -3,6 +3,9 @@ import {
   createMockShell,
 } from "@brains/plugins/test";
 import { describe, expect, it, mock } from "bun:test";
+import { BatchJobManager, JobQueueService } from "@brains/job-queue";
+import { migrateJobQueue } from "@brains/job-queue/migrate";
+import { createTestDatabase } from "@brains/test-utils";
 import type {
   BatchJobStatus,
   JobInfo,
@@ -10,6 +13,7 @@ import type {
 } from "@brains/plugins";
 import { z } from "@brains/utils/zod";
 import { DirectorySyncOperationStatusService } from "../src/lib/directory-sync-operation-status";
+import { GIT_CONNECT_REFUSED_AT_SYNC } from "../src/lib/git-connect-refusal";
 
 function createContext(): ServicePluginContext {
   return {
@@ -37,6 +41,66 @@ function createService(
 }
 
 describe("DirectorySyncOperationStatusService", () => {
+  // Five recent runs are kept, and periodic syncs push a start's import out
+  // within minutes; the last startup import is kept on its own, so the status
+  // can still say how the brain's last start went.
+  it("keeps the last startup import after later runs push it out of the recent ones", async () => {
+    const service = createService(createContext());
+    const startup = await service.startRun("startup", "importing");
+    if (!startup) throw new Error("Expected a tracked run");
+    await service.failRun(startup, "1 file could not be imported", "import");
+    for (const _ of Array.from({ length: 6 })) {
+      const run = await service.startRun("periodic", "importing");
+      if (!run) throw new Error("Expected a tracked run");
+      await service.completeRun(run, "Nothing to import");
+    }
+
+    const snapshot = await service.getSnapshot();
+    expect(snapshot.recentRuns.some((run) => run.source === "startup")).toBe(
+      false,
+    );
+    expect(snapshot.lastStartupRun).toMatchObject({
+      source: "startup",
+      outcome: "failed",
+      summary: "1 file could not be imported",
+    });
+  });
+
+  // A refusal stands until a Git run connects: one recorded by a refused
+  // start, which then runs without Git, outlasts every run that does not pull.
+  it("keeps a refused connection standing until a Git run gets past its pull", async () => {
+    const service = createService(createContext());
+    const refused = await service.startRun("manual", "pulling");
+    if (!refused) throw new Error("Expected a tracked run");
+    await service.failRun(
+      refused,
+      `Failed to sync: ${GIT_CONNECT_REFUSED_AT_SYNC}`,
+    );
+    expect(
+      (await service.getSnapshot()).issues.map(({ kind }) => kind),
+    ).toEqual(["connection"]);
+    expect(await service.connectionRefusal()).toContain(
+      GIT_CONNECT_REFUSED_AT_SYNC,
+    );
+
+    for (const _ of Array.from({ length: 10 })) {
+      const watched = await service.startRun("watcher", "importing");
+      if (!watched) throw new Error("Expected a tracked run");
+      await service.failRun(watched, "A file could not be imported", "import");
+    }
+    const imported = await service.startRun("watcher", "importing");
+    if (!imported) throw new Error("Expected a tracked run");
+    await service.completeRun(imported, "Imported");
+    expect(await service.connectionRefusal()).toContain(
+      GIT_CONNECT_REFUSED_AT_SYNC,
+    );
+
+    const pulled = await service.startRun("periodic", "pulling");
+    if (!pulled) throw new Error("Expected a tracked run");
+    await service.markPhase(pulled, "scanning");
+    expect(await service.connectionRefusal()).toBeUndefined();
+  });
+
   it("records bounded, relative quarantine attention and run metrics", async () => {
     const context = createContext();
     const service = createService(context);
@@ -69,6 +133,121 @@ describe("DirectorySyncOperationStatusService", () => {
       path: "post/broken.md.invalid",
     });
     expect(JSON.stringify(snapshot)).not.toContain("/srv/brain-data");
+  });
+
+  it("follows a real queue batch across a serving process restart", async () => {
+    const context = createContext();
+    const db = await createTestDatabase({
+      prefix: "directory-sync-restart-",
+      filename: "jobs.db",
+      migrate: (url) => migrateJobQueue({ url }, context.logger),
+    });
+    const open = (
+      mode: "validation-only" | "execution-only",
+    ): JobQueueService => {
+      const queue = db.track(
+        JobQueueService.createFresh({ url: db.url }, context.logger, {
+          handlerRegistrationMode: mode,
+        }),
+      );
+      queue.registerHandler("sync:import", {
+        validateAndParse: (data) => data,
+        process: async () => {},
+      });
+      return queue;
+    };
+    const producer = open("validation-only");
+    const batches = BatchJobManager.createFresh(producer, context.logger);
+    try {
+      context.jobs.getBatchStatus = batches.getBatchStatus.bind(batches);
+      const serving = createService(context);
+      const runId = await serving.startRun("startup", "importing");
+      if (!runId) throw new Error("Expected an import run");
+      const batchId = await batches.enqueueBatch(
+        [{ type: "sync:import", data: { path: "note.md" } }],
+        {
+          source: "directory-sync",
+          metadata: { operationType: "file_operations" },
+        },
+        "import-batch",
+      );
+      await serving.attachBatch(runId, batchId);
+      await batches.stop();
+      producer.close();
+      const worker = open("execution-only");
+      const job = await worker.dequeue();
+      if (!job?.attemptId) throw new Error("Expected an import attempt");
+      const reader = BatchJobManager.createFresh(
+        open("validation-only"),
+        context.logger,
+      );
+      context.jobs.getBatchStatus = reader.getBatchStatus.bind(reader);
+      const restarted = createService(context);
+      await restarted.initialize();
+      expect((await restarted.getSnapshot()).activeRun).toMatchObject({
+        id: runId,
+        batchId,
+      });
+      await worker.complete(job.id, {}, job.attemptId);
+      const snapshot = await restarted.getSnapshot();
+      expect(snapshot.activeRun).toBeUndefined();
+      expect(snapshot.recentRuns[0]).toMatchObject({
+        id: runId,
+        summary: "1 sync operations completed",
+      });
+    } finally {
+      await batches.stop();
+      await db.cleanup();
+    }
+  });
+
+  it("keeps the existing failure for an unrecoverable pre-upgrade batch", async () => {
+    const context = createContext();
+    const serving = createService(context);
+    const runId = await serving.startRun("startup", "importing");
+    if (!runId) throw new Error("Expected an import run");
+    await serving.attachBatch(runId, "legacy");
+    context.jobs.getBatchStatus = mock(async () => null);
+    const restarted = createService(context);
+    await restarted.initialize();
+    expect((await restarted.getSnapshot()).recentRuns[0]).toMatchObject({
+      outcome: "failed",
+      summary: "The active sync batch could not be recovered after restart",
+    });
+  });
+
+  it("leaves the serving process's run alone when a worker process starts", async () => {
+    const context = createContext();
+    const serving = createService(context);
+    await serving.initialize();
+    const runId = await serving.startRun("startup", "pulling");
+    if (!runId) throw new Error("Expected a tracked run");
+    await serving.attachBatch(runId, "startup-batch");
+    context.jobs.getBatchStatus = mock(async () => null);
+
+    const worker = createService(context);
+    expect(await worker.initialize({ executionOnly: true })).toBeUndefined();
+
+    // Read back through a process that can still see the batch.
+    const stored = await createService({
+      ...context,
+      jobs: {
+        ...context.jobs,
+        getBatchStatus: mock(async (): Promise<BatchJobStatus> => ({
+          batchId: "startup-batch",
+          totalOperations: 1,
+          completedOperations: 0,
+          failedOperations: 0,
+          errors: [],
+          status: "processing",
+        })),
+      },
+    }).getSnapshot();
+    expect(stored.activeRun).toMatchObject({
+      id: runId,
+      batchId: "startup-batch",
+    });
+    expect(stored.recentRuns).toEqual([]);
   });
 
   it("records skipped import issues without counting them as failures", async () => {
@@ -112,6 +291,7 @@ describe("DirectorySyncOperationStatusService", () => {
       retryCount: 0,
       maxRetries: 0,
       lastError: null,
+      lastErrorPublic: null,
       createdAt: Date.now(),
       scheduledFor: Date.now(),
       startedAt: Date.now(),
@@ -279,6 +459,7 @@ describe("DirectorySyncOperationStatusService", () => {
       retryCount: 0,
       maxRetries: 0,
       lastError: null,
+      lastErrorPublic: null,
       createdAt: 1,
       scheduledFor: 1,
       startedAt: null,

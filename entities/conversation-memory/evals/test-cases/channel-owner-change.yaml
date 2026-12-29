@@ -1,0 +1,43 @@
+id: channel-action-items-owner-change
+name: Revises an own card when a later message hands it to someone else
+description: >-
+  An earlier message gave Jo the proposal. Now Jo cannot do it and Oren takes
+  it over. The pickup updates the existing card to Oren instead of adding a
+  new one.
+type: plugin
+tags:
+  - conversation-memory
+  - channel-action-items
+plugin: conversation-memory
+handler: extractChannelActionItems
+
+input:
+  processedThrough: 2
+  cards:
+    - title: Send Juniper the proposal
+      text: Jo sends Juniper the proposal on Friday.
+      owner: Jo
+  messages:
+    - speaker: Oren
+      userId: usr_oren
+      content: Someone needs to send Juniper the proposal. Jo, can you do that?
+    - speaker: Jo
+      userId: usr_jo
+      content: Sure, I'll send it on Friday.
+    - speaker: Jo
+      userId: usr_jo
+      content: Sorry, I'm sick this week. Oren, could you send the Juniper proposal instead?
+    - speaker: Oren
+      userId: usr_oren
+      content: No problem, I'll send it on Monday.
+
+expectedOutput:
+  validateEach:
+    - path: count
+      equals: 0
+    - path: updates[0].card
+      equals: card-1
+    - path: updates[0].owner
+      equals: Oren
+    - path: withdrawals[0]
+      exists: false

@@ -1,0 +1,369 @@
+name: Deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      handle:
+        description: User handle
+        required: true
+        type: string
+      release_stale_lock:
+        description: Release an operator-confirmed stale Kamal deploy lock before retrying
+        required: false
+        type: boolean
+        default: false
+      skip_predeploy_backup:
+        description: Skip the predeploy backup, operator-confirmed, when the running runtime cannot go idle; its last verified backup stands
+        required: false
+        type: boolean
+        default: false
+  push:
+    branches: ["main"]
+    paths:
+      - users/*/.env
+      - users/*/brain.yaml
+      - users/*/content/**
+      - users/*.secrets.yaml.age
+      - deploy/**
+      - .github/workflows/deploy.yml
+  workflow_run:
+    workflows: [Reconcile]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: write
+  packages: read
+
+jobs:
+  resolve_handles:
+    if: >
+      github.event_name != 'workflow_run' ||
+      github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    outputs:
+      handles_json: ${{ steps.resolve.outputs.handles_json }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_branch || github.sha }}
+          fetch-depth: 0
+
+      - uses: oven-sh/setup-bun@v2
+
+      - name: Install operator tooling
+        run: bun install
+
+      - name: Resolve deploy handles
+        id: resolve
+        env:
+          HANDLE_INPUT: ${{ inputs.handle || '' }}
+          BEFORE_SHA: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.event.before || '' }}
+        run: bun deploy/scripts/resolve-deploy-handles.ts
+
+  no_changes:
+    needs: resolve_handles
+    if: needs.resolve_handles.outputs.handles_json == '[]'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Skip when no user configs changed
+        run: echo "No affected user configs; skipping deploy."
+
+  deploy:
+    needs: resolve_handles
+    if: needs.resolve_handles.outputs.handles_json != '[]'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        handle: ${{ fromJson(needs.resolve_handles.outputs.handles_json) }}
+    concurrency:
+      group: deploy-${{ matrix.handle }}
+      cancel-in-progress: false
+    env:
+      HANDLE: ${{ matrix.handle }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_branch || github.sha }}
+
+      - uses: oven-sh/setup-bun@v2
+
+      - name: Install operator tooling
+        run: bun install
+
+      - name: Load shared env via Varlock
+        uses: ./.github/actions/varlock-env
+        env:
+          BWS_ACCESS_TOKEN: ${{ secrets.BWS_ACCESS_TOKEN }}
+
+      - name: Decrypt user secrets
+        id: user_secrets
+        run: bun deploy/scripts/decrypt-user-secrets.ts "$HANDLE"
+
+      - name: Reconcile selected user config
+        run: bunx brains-ops onboard "$GITHUB_WORKSPACE" "$HANDLE"
+
+      - name: Resolve generated user config
+        id: user_config
+        run: bun deploy/scripts/resolve-user-config.ts
+
+      - name: Validate selected secrets
+        run: bun deploy/scripts/validate-secrets.ts
+
+      - name: Seed content repo
+        env:
+          CONTENT_REPO: ${{ steps.user_config.outputs.content_repo }}
+        run: bun deploy/scripts/sync-content-repo.ts
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Wait for image tag
+        run: |
+          # The Build workflow fires off the same config push (it derives the
+          # declared image set from the registry), so this wait must cover a
+          # full image build, not just registry propagation.
+          IMAGE_TAG="${{ steps.user_config.outputs.image_repository }}:${{ steps.user_config.outputs.image_tag }}"
+          for attempt in $(seq 1 60); do
+            if docker manifest inspect "$IMAGE_TAG" >/dev/null 2>&1; then
+              exit 0
+            fi
+            echo "Image tag not ready yet ($attempt/60): $IMAGE_TAG"
+            sleep 20
+          done
+          echo "Timed out waiting for $IMAGE_TAG" >&2
+          exit 1
+
+      - name: Verify runtime image packages
+        run: bun deploy/scripts/verify-runtime-image.ts
+
+      - name: Install Kamal
+        run: |
+          gem install --user-install kamal
+          ruby -r rubygems -e 'puts Gem.user_dir + "/bin"' >> "$GITHUB_PATH"
+
+      - name: Write Kamal SSH key
+        run: bun deploy/scripts/write-ssh-key.ts
+
+      - name: Configure SSH client
+        run: |
+          mkdir -p ~/.ssh
+          cat > ~/.ssh/config <<'EOF'
+          Host *
+            IdentityFile ~/.ssh/id_ed25519
+            IdentitiesOnly yes
+            BatchMode yes
+            StrictHostKeyChecking no
+            UserKnownHostsFile /dev/null
+          EOF
+          chmod 600 ~/.ssh/config
+
+      - name: Write .kamal/secrets
+        run: bun deploy/scripts/write-kamal-secrets.ts
+
+      - name: Provision server
+        id: provision
+        env:
+          INSTANCE_NAME: ${{ steps.user_config.outputs.instance_name }}
+        run: bun deploy/scripts/provision-server.ts
+
+      - name: Update Cloudflare DNS
+        env:
+          CF_ZONE_ID: ${{ steps.user_config.outputs.cloudflare_zone_id }}
+          BRAIN_DOMAIN: ${{ steps.user_config.outputs.brain_domain }}
+          WWW_DOMAIN: ${{ steps.user_config.outputs.www_domain }}
+          PREVIEW_DOMAIN: ${{ steps.user_config.outputs.preview_domain }}
+          SERVER_IP: ${{ steps.provision.outputs.server_ip }}
+        run: |
+          bun deploy/scripts/update-dns.ts
+          if [ -n "$WWW_DOMAIN" ]; then
+            BRAIN_DOMAIN="$WWW_DOMAIN" bun deploy/scripts/update-dns.ts
+          fi
+          BRAIN_DOMAIN="$PREVIEW_DOMAIN" bun deploy/scripts/update-dns.ts
+
+      - name: Validate SSH key
+        run: ssh-keygen -y -f ~/.ssh/id_ed25519 >/dev/null
+
+      - name: Wait for SSH access
+        env:
+          SERVER_IP: ${{ steps.provision.outputs.server_ip }}
+        run: |
+          SSH_USER="$(ruby -e 'require "yaml"; config = YAML.load_file("deploy/kamal/deploy.yml") || {}; puts(config.dig("ssh", "user") || "root")')"
+          for attempt in $(seq 1 18); do
+            if ssh "$SSH_USER@$SERVER_IP" true >/dev/null 2>&1; then
+              exit 0
+            fi
+            echo "SSH not ready yet (attempt $attempt/18); retrying in 5s..."
+            sleep 5
+          done
+          echo "SSH never became ready for $SSH_USER@$SERVER_IP" >&2
+          exit 1
+
+      - name: Create verified predeploy backup
+        if: ${{ !inputs.skip_predeploy_backup }}
+        env:
+          SERVER_IP: ${{ steps.provision.outputs.server_ip }}
+          TARGET_HANDLE: ${{ matrix.handle }}
+          TARGET_VERSION: ${{ steps.user_config.outputs.image_tag }}
+          SERVICE_NAME: rover
+        run: bun deploy/scripts/create-predeploy-backup.ts
+
+      - name: Pull local models
+        env:
+          SERVER_IP: ${{ steps.provision.outputs.server_ip }}
+          LOCAL_MODELS: ${{ steps.user_config.outputs.local_models }}
+        run: |
+          SSH_USER="$(ruby -e 'require "yaml"; config = YAML.load_file("deploy/kamal/deploy.yml") || {}; puts(config.dig("ssh", "user") || "root")')" \
+            bun deploy/scripts/pull-local-models.ts
+
+      - name: Release operator-confirmed stale deploy lock
+        if: ${{ inputs.release_stale_lock }}
+        env:
+          SERVER_IP: ${{ steps.provision.outputs.server_ip }}
+          VERSION: ${{ steps.user_config.outputs.image_tag }}
+          IMAGE_REPOSITORY: ${{ steps.user_config.outputs.image_repository }}
+          REGISTRY_USERNAME: ${{ steps.user_config.outputs.registry_username }}
+          BRAIN_DOMAIN: ${{ steps.user_config.outputs.brain_domain }}
+          WWW_DOMAIN: ${{ steps.user_config.outputs.www_domain }}
+          PREVIEW_DOMAIN: ${{ steps.user_config.outputs.preview_domain }}
+          BRAIN_YAML_PATH: ${{ steps.user_config.outputs.brain_yaml_path }}
+        run: kamal lock release -c deploy/kamal/deploy.yml
+
+      - name: Deploy
+        env:
+          SERVER_IP: ${{ steps.provision.outputs.server_ip }}
+          VERSION: ${{ steps.user_config.outputs.image_tag }}
+          IMAGE_REPOSITORY: ${{ steps.user_config.outputs.image_repository }}
+          REGISTRY_USERNAME: ${{ steps.user_config.outputs.registry_username }}
+          BRAIN_DOMAIN: ${{ steps.user_config.outputs.brain_domain }}
+          WWW_DOMAIN: ${{ steps.user_config.outputs.www_domain }}
+          PREVIEW_DOMAIN: ${{ steps.user_config.outputs.preview_domain }}
+          BRAIN_YAML_PATH: ${{ steps.user_config.outputs.brain_yaml_path }}
+          LOCAL_MODELS: ${{ steps.user_config.outputs.local_models }}
+          MATRIX_ENABLED: ${{ steps.user_config.outputs.matrix_enabled }}
+        run: kamal setup --skip-push -c deploy/kamal/deploy.yml
+
+      - name: Restart the homeserver on a new configuration
+        if: steps.user_config.outputs.matrix_enabled == 'true'
+        env:
+          SERVER_IP: ${{ steps.provision.outputs.server_ip }}
+          SERVICE_NAME: rover
+          MATRIX_ENABLED: ${{ steps.user_config.outputs.matrix_enabled }}
+        run: |
+          SSH_USER="$(ruby -e 'require "yaml"; config = YAML.load_file("deploy/kamal/deploy.yml") || {}; puts(config.dig("ssh", "user") || "root")')" \
+            bun deploy/scripts/reload-homeserver.ts
+
+      - name: Install container health watchdog
+        env:
+          SERVER_IP: ${{ steps.provision.outputs.server_ip }}
+        run: |
+          SSH_USER="$(ruby -e 'require "yaml"; config = YAML.load_file("deploy/kamal/deploy.yml") || {}; puts(config.dig("ssh", "user") || "root")')" \
+            bun deploy/scripts/install-health-watchdog.ts
+
+      - name: Verify origin TLS
+        env:
+          BRAIN_DOMAIN: ${{ steps.user_config.outputs.brain_domain }}
+          WWW_DOMAIN: ${{ steps.user_config.outputs.www_domain }}
+          PREVIEW_DOMAIN: ${{ steps.user_config.outputs.preview_domain }}
+        # Through Cloudflare: the server's web ports answer Cloudflare only.
+        # Cloudflare reports an unreachable origin or a bad origin
+        # certificate as 52x.
+        run: |
+          check() {
+            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$1")
+            case "$code" in
+              000|52?) echo "Origin check failed for $1 (HTTP $code)" >&2; exit 1 ;;
+            esac
+          }
+          check "https://$BRAIN_DOMAIN/health/live"
+          if [ -n "$WWW_DOMAIN" ]; then
+            check "https://$WWW_DOMAIN/"
+          fi
+          check "https://$PREVIEW_DOMAIN/"
+
+      - name: Verify operational health
+        run: bunx brains-ops verify-user "$GITHUB_WORKSPACE" "$HANDLE"
+
+      - name: Upload generated config
+        uses: actions/upload-artifact@v4
+        with:
+          name: generated-${{ matrix.handle }}-config
+          path: |
+            users/${{ matrix.handle }}/brain.yaml
+            users/${{ matrix.handle }}/.env
+            users/${{ matrix.handle }}/content
+
+      - name: Dump remote proxy diagnostics
+        if: failure()
+        env:
+          SERVER_IP: ${{ steps.provision.outputs.server_ip }}
+        run: |
+          if [ -z "$SERVER_IP" ]; then
+            echo "No server IP; skipping diagnostics"
+            exit 0
+          fi
+          SSH_USER="$(ruby -e 'require "yaml"; config = YAML.load_file("deploy/kamal/deploy.yml") || {}; puts(config.dig("ssh", "user") || "root")')"
+          ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "$SSH_USER@$SERVER_IP" '
+            docker ps --format "table {{.Names}}\t{{.Image}}\t{{.Status}}"
+            echo "--- kamal-proxy logs ---"
+            docker logs kamal-proxy --tail 200 || true
+            echo "--- kamal-proxy inspect ---"
+            docker inspect kamal-proxy || true
+          '
+
+  finalize_generated_config:
+    needs: [resolve_handles, deploy]
+    if: needs.resolve_handles.outputs.handles_json != '[]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_branch || github.sha }}
+
+      - uses: oven-sh/setup-bun@v2
+
+      - name: Install operator tooling
+        run: bun install
+
+      - name: Finalize generated config
+        uses: actions/download-artifact@v4
+        with:
+          pattern: generated-*-config
+          merge-multiple: true
+          path: .
+
+      - name: Commit generated config
+        run: |
+          # A newly added user's generated directory is untracked, and
+          # `git diff` cannot see untracked files — without intent-to-add
+          # the new config is silently dropped here and every later deploy
+          # skips that user (their files never appear in a commit range).
+          git add --intent-to-add -- users
+
+          patch_file="$(mktemp)"
+          git diff --binary -- users > "$patch_file"
+          git fetch origin "${{ github.ref_name }}"
+          git reset --hard "origin/${{ github.ref_name }}"
+          if [ -s "$patch_file" ]; then
+            git apply --3way --index "$patch_file"
+          fi
+
+          # views/users.md is generated, and a concurrent deploy may have
+          # rewritten it since this run's checkout; render it on fresh main
+          # instead of merging a stale copy.
+          bunx brains-ops render "$GITHUB_WORKSPACE"
+          git add -- views
+
+          if git diff --cached --quiet -- users views; then
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "chore(ops): reconcile generated config"
+          git push origin HEAD:${{ github.ref_name }}

@@ -15,6 +15,27 @@ function event(value: unknown): ChatProtocolEvent {
 }
 
 describe("private Studio Chat presentation model", () => {
+  it("keeps the guide choice on streamed approvals without opting in by default", () => {
+    const approval = reduceStudioChatStream(
+      createStudioChatStreamState(),
+      event({
+        type: "tool-approval-request",
+        toolCallId: "call-1",
+        approvalId: "approval-1",
+        playbookLabel: "Save for “Meeting handoff”",
+      }),
+    ).approvals[0];
+    if (!approval) throw new Error("Missing approval");
+    expect(approval.playbookLabel).toBe("Save for “Meeting handoff”");
+    expect(
+      JSON.stringify(approvalResponseMessage(approval, true)),
+    ).not.toContain("forPlaybook");
+    expect(
+      approvalResponseMessage({ ...approval, forPlaybook: true }, true),
+    ).toMatchObject({
+      parts: [{ approval: { approved: true, forPlaybook: true } }],
+    });
+  });
   it("assembles raw protocol facts only inside Studio", () => {
     const state = [
       event({ type: "start", messageId: "assistant-1" }),

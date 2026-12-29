@@ -113,7 +113,9 @@ describe("MigrationManager", () => {
         Promise.reject(configError),
       );
 
-      expect(migrationManager.runAllMigrations()).rejects.toThrow(configError);
+      await expect(migrationManager.runAllMigrations()).rejects.toThrow(
+        configError,
+      );
     });
 
     it("should work without auth tokens", async () => {
@@ -184,7 +186,7 @@ describe("MigrationManager", () => {
         Promise.reject(migrationError),
       );
 
-      expect(migrationManager.runAllMigrations()).rejects.toThrow(
+      await expect(migrationManager.runAllMigrations()).rejects.toThrow(
         migrationError,
       );
     });

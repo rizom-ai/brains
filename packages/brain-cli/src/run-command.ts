@@ -1,5 +1,5 @@
-import { existsSync, mkdirSync } from "fs";
-import { join } from "path";
+import { existsSync } from "fs";
+import { join, resolve } from "path";
 import { execSync } from "child_process";
 import {
   createCommandRegistry,
@@ -9,53 +9,59 @@ import {
   renderCommandFlagSections,
   renderCommandList,
   renderFlagList,
+  renderUsage,
   resolveSubcommand,
+  type CliFlags,
   type CommandDefinition,
   type FlagDefinition,
   type FlagDefinitions,
   type ParsedCliArgs,
 } from "@brains/deploy-support/cli-kit";
-import { spawnBunRunner } from "./lib/spawn-bun-runner";
+import { runtimeSignalProcess, spawnBunRunner } from "./lib/spawn-bun-runner";
 import pkg from "../package.json" with { type: "json" };
-import { scaffold, type ScaffoldOptions } from "./commands/init";
-import { promptInitOptions, isInteractive } from "./lib/init-prompts";
-import { start, sourceRunner } from "./commands/start";
-import { operate, operateRawTool } from "./commands/operate";
-import { UserPermissionLevelSchema } from "@brains/templates";
-import { operateRemote } from "./commands/operate-remote";
+// Each command's module is loaded when it runs, never by the dispatcher: a
+// process runs one command, and most of them load the brain's module graph.
+import type { BrainCommand } from "./brain-command";
+import { initCommand } from "./init-command";
+import {
+  approveRecovery,
+  assetsMigrate,
+  assetsReconcile,
+  assetsVerify,
+  authNewSetupLink,
+  authReinitializeAccess,
+  authResetPasskeys,
+  backupCommand,
+  backupDownload,
+  backupList,
+  backupUpload,
+  restoreCommand,
+  reviewExports,
+} from "./recovery-commands";
+import { sourceRunner } from "./lib/runner-type";
+import { holdMessage, onRecoveryHold } from "./lib/recovery-hold";
+import {
+  operateRemote,
+  type RemoteToolClientFactory,
+} from "./commands/operate-remote";
 import { runEval } from "./commands/eval";
 import { pin } from "./commands/pin";
 import { resolveRemoteUrl, resolveToken } from "./lib/remote-config";
-import { diagnostics } from "./commands/diagnostics";
-import { runCertBootstrap } from "./commands/cert-bootstrap";
+import { runVault } from "./commands/vault";
+import { defaultCredentialsFile } from "./lib/vault-credentials";
+import { jsonVaultIo, linesOf } from "./lib/vault-json";
+import { openInBrowser } from "./lib/vault-connect";
+import { abortableFetch } from "@brains/vault-sync/folder";
 import { runSecretsPush } from "./commands/secrets-push";
 import { runSshKeyBootstrap } from "./commands/ssh-key-bootstrap";
-import { resetAuthPasskeys } from "./commands/auth-reset-passkeys";
-import { reinitializeAuthAccess } from "./commands/auth-reinitialize-access";
-import { BRAIN_RECIPE_NAMES, isBrainRecipeName } from "./lib/brain-recipes";
 import type { CommandResult } from "./lib/command-result";
 
 export type { CommandResult } from "./lib/command-result";
-
-type BrainCommand = CommandDefinition<string, CommandResult>;
 
 const pushToFlag: FlagDefinition = {
   type: "string",
   placeholder: "<target>",
   description: "Push target (`gh`, `github`, `bw`, or `bitwarden`)",
-};
-
-const authRecoveryFlags: FlagDefinitions = {
-  "storage-dir": {
-    type: "string",
-    placeholder: "<dir>",
-    description:
-      "Auth storage directory for recovery commands (default: ./data/auth)",
-  },
-  yes: {
-    type: "boolean",
-    description: "Confirm destructive local recovery commands",
-  },
 };
 
 const startupCheckFlag: FlagDefinition = {
@@ -64,110 +70,29 @@ const startupCheckFlag: FlagDefinition = {
     "Boot through plugin ready hooks, then exit without daemons/jobs",
 };
 
-const initCommand: BrainCommand = defineCommand({
-  name: "init",
-  usage: "<dir>",
-  description: "Scaffold a new brain instance",
-  flags: {
-    recipe: {
-      type: "string",
-      placeholder: "<name>",
-      description:
-        "Scaffold recipe: headless, personal, professional, team (default: personal)",
-    },
-    domain: {
-      type: "string",
-      placeholder: "<domain>",
-      description: "Domain (default: {directory}.rizom.ai)",
-    },
-    "content-repo": {
-      type: "string",
-      placeholder: "<repo>",
-      description: "Content repo (e.g. github:user/brain-data)",
-    },
-    backend: {
-      type: "string",
-      placeholder: "<name>",
-      description:
-        "Secret backend (default: none — env vars resolved by varlock)",
-    },
-    "ai-api-key": {
-      type: "string",
-      placeholder: "<key>",
-      description: "AI API key written to .env (skips the prompt)",
-    },
-    deploy: {
-      type: "boolean",
-      description: "Include Kamal deploy files (config/deploy.yml, CI, hooks)",
-    },
-    regen: {
-      type: "boolean",
-      description:
-        "Regenerate deploy scaffolding from current scaffold sources",
-    },
-    "no-interactive": {
-      type: "boolean",
-      description: "Skip interactive prompts (use flag values as-is)",
-    },
-  },
-  run: async ({ args, flags }, cwd): Promise<CommandResult> => {
-    const target = args[0];
-    if (!target) {
-      return {
-        success: false,
-        message:
-          "Usage: brain init <directory> [--recipe personal] [--backend none] [--deploy] [--regen]",
-      };
-    }
+const packageApi: BrainCommand = defineCommand({
+  name: "package:api",
+  usage: "[symbol, entry point or phrase]",
+  description: "Search the bundled authoring API reference offline",
+  run: async ({ args }) =>
+    (await import("./commands/package-api")).packageApi(args),
+});
 
-    const dir = join(cwd, target);
-    mkdirSync(dir, { recursive: true });
-
-    // Build the initial options from flags. These act as defaults / pre-filled
-    // values when prompting, and as the complete config when running
-    // non-interactively.
-    const rawRecipe = getStringFlag(flags, "recipe") ?? "personal";
-    if (!isBrainRecipeName(rawRecipe)) {
-      return {
-        success: false,
-        message: `Unknown recipe "${rawRecipe}". Available: ${BRAIN_RECIPE_NAMES.join(", ")}`,
-      };
-    }
-
-    const initialOptions: ScaffoldOptions = {
-      recipe: rawRecipe,
-      domain: getStringFlag(flags, "domain"),
-      contentRepo: getStringFlag(flags, "content-repo"),
-      backend: getStringFlag(flags, "backend"),
-      deploy: getBooleanFlag(flags, "deploy"),
-      regen: getBooleanFlag(flags, "regen"),
-      apiKey: getStringFlag(flags, "ai-api-key"),
-    };
-
-    // Prompt for missing values when running interactively. Tests and CI
-    // pass --no-interactive (or run in a non-TTY environment) to skip prompts.
-    const interactive =
-      !getBooleanFlag(flags, "no-interactive") && isInteractive();
-
-    const finalOptions = interactive
-      ? await promptInitOptions(initialOptions, dir)
-      : initialOptions;
-
-    scaffold(dir, finalOptions);
-
-    return {
-      success: true,
-      message: `Brain instance ready in ${dir}`,
-    };
-  },
+const packageCreate: BrainCommand = defineCommand({
+  name: "package:create",
+  usage: "<service|entity|interface|site> <name>",
+  description:
+    "Create a standalone TypeScript package with a test. Sites require a scoped name such as @example/my-site.",
+  run: async ({ args }, cwd) =>
+    (await import("./commands/package-create")).createPackage(args, cwd),
 });
 
 const startCommand: BrainCommand = defineCommand({
   name: "start",
   description: "Start the brain (all daemons)",
   flags: { "startup-check": startupCheckFlag },
-  run: ({ flags }, dir): Promise<CommandResult> =>
-    start(dir, {
+  run: async ({ flags }, dir): Promise<CommandResult> =>
+    (await import("./commands/start")).start(dir, {
       chat: false,
       ...(getBooleanFlag(flags, "startup-check")
         ? { mode: "startup-check" }
@@ -179,8 +104,8 @@ const chatCommand: BrainCommand = defineCommand({
   name: "chat",
   description: "Start with interactive chat REPL",
   flags: { "startup-check": startupCheckFlag },
-  run: ({ flags }, dir): Promise<CommandResult> =>
-    start(dir, {
+  run: async ({ flags }, dir): Promise<CommandResult> =>
+    (await import("./commands/start")).start(dir, {
       chat: true,
       ...(getBooleanFlag(flags, "startup-check")
         ? { mode: "startup-check" }
@@ -203,18 +128,18 @@ const pinCommand: BrainCommand = defineCommand({
 
 const diagnosticsCommand: BrainCommand = defineCommand({
   name: "diagnostics",
-  usage: "<subcommand>",
+  usage: "<search|usage>",
   description: "Run deployment diagnostics via the brain runner",
-  run: ({ args }, dir): Promise<CommandResult> =>
-    diagnostics(dir, args[0] ?? ""),
+  run: async ({ args }, dir): Promise<CommandResult> =>
+    (await import("./commands/diagnostics")).diagnostics(dir, args[0] ?? ""),
 });
 
 const certBootstrap: BrainCommand = defineCommand({
   name: "cert:bootstrap",
   description: "Issue Cloudflare Origin CA cert for brain.yaml domain",
   flags: { "push-to": pushToFlag },
-  run: ({ flags }, dir): Promise<CommandResult> =>
-    runCertBootstrap(dir, {
+  run: async ({ flags }, dir): Promise<CommandResult> =>
+    (await import("./commands/cert-bootstrap")).runCertBootstrap(dir, {
       pushTo: getStringFlag(flags, "push-to"),
     }),
 });
@@ -231,7 +156,8 @@ const secretsPush: BrainCommand = defineCommand({
     only: {
       type: "string",
       placeholder: "<keys>",
-      description: "Comma-separated allowlist (e.g. AI_API_KEY,HCLOUD_TOKEN)",
+      description:
+        "Comma-separated allowlist (e.g. OPENAI_API_KEY,HCLOUD_TOKEN)",
     },
     "dry-run": {
       type: "boolean",
@@ -257,30 +183,6 @@ const sshKeyBootstrap: BrainCommand = defineCommand({
     }),
 });
 
-const authResetPasskeys: BrainCommand = defineCommand({
-  name: "auth:reset-passkeys",
-  usage: "--yes",
-  description: "Clear local auth passkeys and active OAuth state",
-  flags: authRecoveryFlags,
-  run: ({ flags }, dir): Promise<CommandResult> =>
-    resetAuthPasskeys(dir, {
-      storageDir: getStringFlag(flags, "storage-dir"),
-      yes: getBooleanFlag(flags, "yes"),
-    }),
-});
-
-const authReinitializeAccess: BrainCommand = defineCommand({
-  name: "auth:reinitialize-access",
-  usage: "--yes",
-  description: "Reapply exact access from brain.yaml",
-  flags: authRecoveryFlags,
-  run: ({ flags }, dir): Promise<CommandResult> =>
-    reinitializeAuthAccess(dir, {
-      storageDir: getStringFlag(flags, "storage-dir"),
-      yes: getBooleanFlag(flags, "yes"),
-    }),
-});
-
 const configMigrate: BrainCommand = defineCommand({
   name: "config:migrate",
   description: "Preview a reviewed bundle-contract migration (no writes)",
@@ -293,6 +195,8 @@ const configMigrate: BrainCommand = defineCommand({
     },
   },
   run: async ({ flags }, dir): Promise<CommandResult> => {
+    const { BRAIN_RECIPE_NAMES, isBrainRecipeName } =
+      await import("./lib/brain-recipes");
     const rawRecipe = getStringFlag(flags, "recipe");
     if (rawRecipe !== undefined && !isBrainRecipeName(rawRecipe)) {
       return {
@@ -362,6 +266,7 @@ const toolCommand: BrainCommand = defineCommand({
       });
     }
 
+    const { UserPermissionLevelSchema } = await import("@brains/templates");
     const permission =
       requestedPermission === undefined
         ? undefined
@@ -373,6 +278,7 @@ const toolCommand: BrainCommand = defineCommand({
       };
     }
 
+    const { operateRawTool } = await import("./commands/operate");
     return operateRawTool(dir, toolName, toolInput, {
       confirm: confirmRequested,
       ...(permission ? { permission: permission.data } : {}),
@@ -380,10 +286,97 @@ const toolCommand: BrainCommand = defineCommand({
   },
 });
 
+const vaultCommand: BrainCommand = defineCommand({
+  name: "vault",
+  usage: "<folder>",
+  description: "Keep a folder of files in step with a brain",
+  flags: {
+    address: {
+      type: "string",
+      placeholder: "<brain>",
+      description: "The brain the folder syncs with, the first time",
+    },
+    once: { type: "boolean", description: "Sync once, then exit" },
+    json: {
+      type: "boolean",
+      description: "Talk to an editor: JSON lines on standard input and output",
+    },
+    connect: {
+      type: "boolean",
+      description:
+        "Get an app password by confirming in the brain, in the browser",
+    },
+    yes: {
+      type: "boolean",
+      description: "Say yes to the first sync's plan",
+    },
+  },
+  run: async ({ args, flags }, cwd): Promise<CommandResult> => {
+    const folder = args[0];
+    if (!folder) {
+      return {
+        success: false,
+        message:
+          "Usage: brain vault <folder> [--address <brain>] [--once] [--yes] [--connect] [--json]",
+      };
+    }
+    const address = getStringFlag(flags, "address");
+    const json = getBooleanFlag(flags, "json") === true;
+    // The first Ctrl+C or stop from the system ends the run cleanly, its
+    // requests included; a second one ends the process at once.
+    const stop = new AbortController();
+    const stopNow = (): void => {
+      runtimeSignalProcess.removeListener("SIGINT", stopNow);
+      runtimeSignalProcess.removeListener("SIGTERM", stopNow);
+      stop.abort();
+    };
+    runtimeSignalProcess.on("SIGINT", stopNow);
+    runtimeSignalProcess.on("SIGTERM", stopNow);
+    const result = await runVault(
+      resolve(cwd, folder),
+      {
+        once: getBooleanFlag(flags, "once") === true,
+        yes: getBooleanFlag(flags, "yes") === true,
+        connect: getBooleanFlag(flags, "connect") === true,
+        ...(address ? { address } : {}),
+      },
+      {
+        fetch: abortableFetch(stop.signal),
+        io: json
+          ? jsonVaultIo(
+              linesOf(process.stdin),
+              (line) => process.stdout.write(`${line}\n`),
+              stopNow,
+            )
+          : (await import("./lib/vault-terminal")).terminalVaultIo(),
+        env: process.env,
+        credentialsFile: defaultCredentialsFile(process.env),
+        openUrl: openInBrowser,
+        signal: stop.signal,
+      },
+    );
+    runtimeSignalProcess.removeListener("SIGINT", stopNow);
+    runtimeSignalProcess.removeListener("SIGTERM", stopNow);
+    if (json) {
+      process.stdout.write(
+        `${JSON.stringify({
+          type: "done",
+          exitCode: result.success ? 0 : (result.exitCode ?? 1),
+          ...(result.message ? { message: result.message } : {}),
+        })}\n`,
+      );
+      // Read no more: the editor's end of the pipe may stay open.
+      process.stdin.destroy();
+    }
+    return result;
+  },
+});
+
 const helpCommand: BrainCommand = defineCommand({
   name: "help",
-  description: "Show this help message",
-  run: (_invocation, dir): Promise<CommandResult> => runHelp(dir),
+  usage: "[command]",
+  description: "Show all commands or help for one command",
+  run: ({ args }, dir) => runHelp(dir, args),
 });
 
 const versionCommand: BrainCommand = defineCommand({
@@ -408,20 +401,12 @@ export const globalFlags: FlagDefinitions = {
     placeholder: "<token>",
     description: "Auth token (or set BRAIN_REMOTE_TOKEN)",
   },
-  preview: {
-    type: "boolean",
-    description:
-      "Passed through to brain commands (e.g. `brain build --preview`)",
-  },
-  outputDir: {
-    type: "string",
-    placeholder: "<dir>",
-    description: "Passed through to brain commands that write output",
-  },
 };
 
 export const commands: readonly CommandDefinition<string, CommandResult>[] = [
   initCommand,
+  packageCreate,
+  packageApi,
   startCommand,
   chatCommand,
   evalCommand,
@@ -430,15 +415,86 @@ export const commands: readonly CommandDefinition<string, CommandResult>[] = [
   certBootstrap,
   secretsPush,
   sshKeyBootstrap,
+  authNewSetupLink,
   authResetPasskeys,
   authReinitializeAccess,
   configMigrate,
+  backupCommand,
+  backupUpload,
+  backupDownload,
+  backupList,
+  restoreCommand,
+  reviewExports,
+  approveRecovery,
+  assetsMigrate,
+  assetsVerify,
+  assetsReconcile,
   toolCommand,
+  vaultCommand,
   helpCommand,
   versionCommand,
 ];
 
 const registry = createCommandRegistry(commands);
+
+/** Commands whose flags belong to the program they hand their argv to. */
+const passThroughCommands: ReadonlySet<string> = new Set([evalCommand.name]);
+
+/**
+ * Flags a command accepts without showing them: the supervisor starts its
+ * children as `start --child=<role>` (see `parseBrainChildRole`).
+ */
+const internalFlags: Readonly<Record<string, readonly string[]>> = {
+  [startCommand.name]: ["child"],
+};
+
+/**
+ * The built-in command a name stands for. With `--remote`, `chat` is the
+ * remote brain's own command: only the interactive terminal chat is built in.
+ */
+function builtInCommand(
+  name: string,
+  remote: boolean,
+): BrainCommand | undefined {
+  return remote && name === chatCommand.name ? undefined : registry.get(name);
+}
+
+/** The flags `brain <command>` accepts, by long name. */
+export interface CommandFlagScope {
+  /** The command as registered, e.g. `cert:bootstrap` for `cert bootstrap`. */
+  name: string;
+  /**
+   * A built-in command. A brain command also takes a flag for each input
+   * field of its tool, checked once the tool is found.
+   */
+  builtIn: boolean;
+  /** The global flags and the command's own, as its help shows them. */
+  flags: readonly string[];
+  /** Flags accepted but never shown or suggested. */
+  internal: readonly string[];
+}
+
+/**
+ * Which flags `brain <command> [args]` accepts, derived from the command
+ * definitions. A brain command (not built in) accepts the global flags and
+ * its tool's input fields.
+ * Undefined for a command that passes its flags on unchecked.
+ */
+export function commandFlagScope(
+  command: string,
+  args: string[],
+  remote: boolean = false,
+): CommandFlagScope | undefined {
+  const { name } = resolveSubcommand(registry, command, args);
+  if (passThroughCommands.has(name)) return undefined;
+  const builtIn = builtInCommand(name, remote);
+  return {
+    name,
+    builtIn: builtIn !== undefined,
+    flags: [...Object.keys(globalFlags), ...Object.keys(builtIn?.flags ?? {})],
+    internal: internalFlags[name] ?? [],
+  };
+}
 
 /**
  * Execute a parsed CLI command.
@@ -451,17 +507,33 @@ const registry = createCommandRegistry(commands);
 export async function runCommand(
   parsed: ParsedCliArgs,
   dir: string,
+  createRemoteClient?: RemoteToolClientFactory,
 ): Promise<CommandResult> {
   const resolved = resolveSubcommand(registry, parsed.command, parsed.args);
-  const command = registry.get(resolved.name);
   const remote = getStringFlag(parsed.flags, "remote");
-  if (command) {
+  const command = builtInCommand(resolved.name, remote !== undefined);
+  // Default deny: dynamic tools and even command discovery can boot a brain.
+  if (
+    onRecoveryHold(dir) &&
+    (remote ||
+      !command ||
+      ![
+        reviewExports,
+        approveRecovery,
+        helpCommand,
+        versionCommand,
+        assetsVerify,
+      ].includes(command))
+  ) {
+    return { success: false, message: holdMessage };
+  }
+  if (command && !(remote && parsed.command === "help")) {
     // Built-in commands run in this process. Ignoring --remote would boot a
     // second brain against the same data as the one the user meant to reach.
     if (remote) {
       return {
         success: false,
-        message: `\`brain ${resolved.name}\` runs in this process and does not support --remote. Remote mode calls the brain's own commands, e.g. \`brain build-site preview --remote ${remote}\`.`,
+        message: `\`brain ${resolved.name}\` runs in this process and does not support --remote. Run \`brain --remote ${remote} help\` for the commands that brain offers.`,
       };
     }
     return command.run({ args: resolved.args, flags: parsed.flags }, dir);
@@ -469,16 +541,71 @@ export async function runCommand(
 
   // Remote mode — query deployed brain via MCP HTTP
   if (remote) {
-    const url = resolveRemoteUrl(remote);
-    const token = resolveToken(getStringFlag(parsed.flags, "token"));
-    return operateRemote(url, parsed.command, parsed.args, parsed.flags, token);
+    const flags = toolFlags(parsed.flags);
+    const chat = parsed.command === chatCommand.name;
+    if (chat && !parsed.args.length && !Object.hasOwn(flags, "message")) {
+      return {
+        success: false,
+        message: `The interactive \`brain chat\` runs a brain in this terminal and does not support --remote. Send a remote brain one message instead: \`brain --remote ${remote} chat "<message>"\`.`,
+      };
+    }
+    return operateRemote(
+      resolveRemoteUrl(remote),
+      parsed.command,
+      // An unquoted message is still one message, not the tool's next fields.
+      chat && parsed.args.length ? [parsed.args.join(" ")] : parsed.args,
+      flags,
+      resolveToken(getStringFlag(parsed.flags, "token")),
+      createRemoteClient,
+    );
   }
 
   // Local mode — boot brain, invoke tool
-  return operate(dir, parsed.command, parsed.args, parsed.flags);
+  const { operate } = await import("./commands/operate");
+  return operate(dir, parsed.command, parsed.args, toolFlags(parsed.flags));
 }
 
-async function runHelp(cwd?: string): Promise<CommandResult> {
+/**
+ * The flags a brain command hands its tool: all but the CLI's own global
+ * ones, which steer the CLI and name no input field.
+ */
+function toolFlags(flags: CliFlags): CliFlags {
+  return Object.fromEntries(
+    Object.entries(flags).filter(([name]) => !(name in globalFlags)),
+  );
+}
+
+async function runHelp(dir: string, args: string[]): Promise<CommandResult> {
+  const [name, ...rest] = args;
+  if (name && name !== "help") {
+    const command = registry.get(resolveSubcommand(registry, name, rest).name);
+    if (command) {
+      const flags = command.flags ?? {};
+      const lines = [
+        renderUsage("brain", {
+          ...command,
+          name: command.name.replaceAll(":", " "),
+        }),
+        command.description,
+      ];
+      if (Object.keys(flags).length)
+        lines.push("", "Options:", ...renderFlagList(flags));
+      return { success: true, message: lines.join("\n") };
+    }
+    const group = commands.filter((command) =>
+      command.name.startsWith(`${name}:`),
+    );
+    if (group.length)
+      return { success: true, message: renderCommandList(group).join("\n") };
+    return {
+      success: true,
+      message: [
+        `Usage: brain ${name} [--field value ...]`,
+        "Brain command inputs depend on the installed tools. Run brain help in your brain directory to list them.",
+        ...renderFlagList(globalFlags),
+      ].join("\n"),
+    };
+  }
   const lines = [
     "brain — CLI for managing brain instances",
     "",
@@ -489,10 +616,11 @@ async function runHelp(cwd?: string): Promise<CommandResult> {
   ];
 
   // If brain.yaml exists, discover CLI-enabled tools
-  const dir = cwd ?? process.cwd();
   const hasBrainYaml = existsSync(join(dir, "brain.yaml"));
 
-  if (hasBrainYaml) {
+  if (onRecoveryHold(dir)) {
+    lines.push("", holdMessage);
+  } else if (hasBrainYaml) {
     const runner = sourceRunner(dir);
     if (runner) {
       try {

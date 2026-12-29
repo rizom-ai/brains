@@ -1,5 +1,9 @@
+import { deleteEntityFts } from "./entity-fts";
 import type { EntityDB } from "./db";
-import { publishedStatusCondition } from "./published-condition";
+import {
+  publishedStatusCondition,
+  type PublishGate,
+} from "./published-condition";
 import type {
   EntityReadOptions,
   EntityHierarchyPage,
@@ -7,6 +11,7 @@ import type {
   EntityGroupingMembers,
   EntityRegistry,
 } from "./types";
+import type { RecordWithGroups } from "./entity-service-types";
 import type {
   QueryGroupingCatalogRequest,
   QueryGroupingMembersRequest,
@@ -14,128 +19,44 @@ import type {
   EntityGroupingUsage,
   QueryGroupingUsageRequest,
 } from "./entity-grouping";
+import { EntityGroupingQueries } from "./entity-grouping-queries";
+import { queryEntityHierarchy } from "./entity-hierarchy-query";
+import { listOptionsSchema, type ListOptions } from "./entity-list-options";
 import {
-  queryGroupingCatalogSchema,
-  queryGroupingMembersSchema,
-  queryGroupingUsageSchema,
-} from "./entity-grouping";
-import {
-  decodeEntityIdPath,
-  entityIdHierarchyExpressions,
-  storedEntityIdPathSchema,
-} from "./entity-id-path";
+  buildOrderByClauses,
+  buildWhereConditions,
+} from "./entity-query-conditions";
 import type { EmbeddingDB } from "./db/embedding-db";
 import {
-  getVisibleContentVisibilities,
   type BaseEntity,
   type ContentVisibility,
   type EntityWriteSnapshot,
   type GetEntityRequest,
 } from "./types";
 import { entities } from "./schema/entities";
+import type { SharingTarget } from "./entity-sharing";
+import { admitKept } from "./kept-targets";
+import { readerConditions, writerConditions } from "./reader-conditions";
+import { currentEntities, frozenColumn } from "./current-entities";
 import { entityRevision } from "./entity-revision";
 import { embeddings } from "./schema/embeddings";
 import {
+  idsCarryingFrontmatterFields,
+  reconcileDeclaredMetadata,
+} from "./stored-row-scans";
+import {
   eq,
   and,
-  desc,
   asc,
   sql,
   isNotNull,
-  inArray,
   not,
   getTableColumns,
   type SQL,
 } from "drizzle-orm";
 import { type Logger } from "@brains/utils/logger";
-import { z } from "@brains/utils/zod";
 import type { EntitySerializer } from "./entity-serializer";
-import { normalizeEntityRow, type EntityData } from "./entity-data";
-
-/**
- * Schema for sort field
- */
-const sortFieldSchema: z.ZodObject<{
-  field: z.ZodString;
-  direction: z.ZodEnum<{ asc: "asc"; desc: "desc" }>;
-  nullsFirst: z.ZodOptional<z.ZodBoolean>;
-  nullsLast: z.ZodOptional<z.ZodBoolean>;
-}> = z.object({
-  field: z.string(),
-  direction: z.enum(["asc", "desc"]),
-  nullsFirst: z.boolean().optional(),
-  nullsLast: z.boolean().optional(),
-});
-
-/**
- * Schema for list entities options
- */
-const listOptionsSchema: z.ZodObject<{
-  limit: z.ZodOptional<z.ZodNumber>;
-  offset: z.ZodDefault<z.ZodOptional<z.ZodNumber>>;
-  sortFields: z.ZodOptional<z.ZodArray<typeof sortFieldSchema>>;
-  filter: z.ZodOptional<
-    z.ZodObject<{
-      metadata: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
-      contentContains: z.ZodOptional<z.ZodString>;
-      visibility: z.ZodOptional<
-        z.ZodEnum<{
-          public: "public";
-          shared: "shared";
-          restricted: "restricted";
-        }>
-      >;
-      visibilityScope: z.ZodOptional<
-        z.ZodEnum<{
-          public: "public";
-          shared: "shared";
-          restricted: "restricted";
-        }>
-      >;
-    }>
-  >;
-  publishedOnly: z.ZodOptional<z.ZodBoolean>;
-  signal: z.ZodOptional<z.ZodCustom<AbortSignal>>;
-}> = z.object({
-  limit: z.number().int().positive().optional(),
-  offset: z.number().int().min(0).optional().default(0),
-  sortFields: z.array(sortFieldSchema).optional(),
-  filter: z
-    .object({
-      metadata: z.record(z.string(), z.unknown()).optional(),
-      contentContains: z.string().max(200).optional(),
-      visibility: z.enum(["public", "shared", "restricted"]).optional(),
-      visibilityScope: z.enum(["public", "shared", "restricted"]).optional(),
-    })
-    .optional(),
-  /** Filter to only entities with metadata.status = "published" */
-  publishedOnly: z.boolean().optional(),
-  signal: z.instanceof(AbortSignal).optional(),
-});
-
-type ListOptions = z.input<typeof listOptionsSchema>;
-
-const hierarchyRequestSchema = z.object({
-  entityType: z.string().min(1),
-  prefix: storedEntityIdPathSchema.nullable().optional(),
-  includeDescendants: z.boolean().default(false),
-  visibilityScope: z.enum(["public", "shared", "restricted"]).optional(),
-  limit: z.number().int().min(1).max(100).default(50),
-  offset: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).default(0),
-  sortFields: listOptionsSchema.shape.sortFields,
-  filter: listOptionsSchema.shape.filter
-    .unwrap()
-    .omit({ visibilityScope: true })
-    .optional(),
-  signal: z.instanceof(AbortSignal).optional(),
-});
-
-const MAX_HIERARCHY_FOLDERS = 1000;
-
-/** Case-insensitive substring match over stored content, used by every read. */
-function contentContainsCondition(term: string): SQL {
-  return sql`instr(lower(${entities.content}), lower(${term.trim()})) > 0`;
-}
+import { readEntityRow, type EntityData } from "./entity-data";
 
 /**
  * EntityQueries handles database query operations for entities
@@ -156,6 +77,7 @@ export class EntityQueries {
   private serializer: EntitySerializer;
   private logger: Logger;
   private entityRegistry: EntityRegistry;
+  private readonly groupingQueries: EntityGroupingQueries;
 
   constructor(deps: EntityQueryDeps) {
     this.db = deps.db;
@@ -163,6 +85,7 @@ export class EntityQueries {
     this.embeddingDb = deps.embeddingDb;
     this.serializer = deps.serializer;
     this.logger = deps.logger.child("EntityQueries");
+    this.groupingQueries = new EntityGroupingQueries(deps);
   }
 
   /**
@@ -174,28 +97,47 @@ export class EntityQueries {
     id: string,
     visibilityScope?: ContentVisibility,
     options: EntityReadOptions = {},
-    publishGate?: { publishedStatuses: string[] | undefined },
+    publishGate?: { publishedStatuses: PublishGate | undefined },
+    keptTargets?: readonly SharingTarget[],
+  ): Promise<EntityData | null> {
+    return this.readRow(
+      entityType,
+      id,
+      [
+        ...readerConditions(visibilityScope, keptTargets, [entityType]),
+        ...(publishGate
+          ? [
+              admitKept(
+                publishedStatusCondition(publishGate.publishedStatuses),
+                keptTargets,
+                [entityType],
+              ),
+            ]
+          : []),
+      ],
+      options,
+    );
+  }
+
+  private async readRow(
+    entityType: string,
+    id: string,
+    admitted: SQL[],
+    options: EntityReadOptions,
   ): Promise<EntityData | null> {
     options.signal?.throwIfAborted();
     this.logger.debug(`Getting entity of type ${entityType} with ID ${id}`);
 
-    const scope: ContentVisibility = visibilityScope ?? "public";
     const conditions: SQL[] = [
       eq(entities.id, id),
       eq(entities.entityType, entityType),
+      ...admitted,
     ];
-    if (scope !== "restricted") {
-      conditions.push(
-        inArray(entities.visibility, getVisibleContentVisibilities(scope)),
-      );
-    }
-    if (publishGate) {
-      conditions.push(publishedStatusCondition(publishGate.publishedStatuses));
-    }
 
     const result = await this.db
       .select({
         ...getTableColumns(entities),
+        ...frozenColumn(this.entityRegistry, entityType),
         id: sql<ArrayBuffer>`CAST(${entities.id} AS BLOB)`,
       })
       .from(entities)
@@ -216,21 +158,25 @@ export class EntityQueries {
     // As in hierarchy reads, bypass the driver's NUL-truncating text decoding.
     // Preserve a leading BOM too: the stored ID is opaque identity, not a text file.
     const idDecoder = new TextDecoder("utf-8", { ignoreBOM: true });
-    return normalizeEntityRow({ ...row, id: idDecoder.decode(row.id) });
+    return readEntityRow({ ...row, id: idDecoder.decode(row.id) });
   }
 
-  /** The stored row and the revision derived from it, from one scoped read. */
+  /**
+   * The stored row and the revision derived from it, from one scoped read.
+   * It prepares a write, so kept targets admit nothing here.
+   */
   public async getEntityWriteSnapshot(
     request: GetEntityRequest,
   ): Promise<EntityWriteSnapshot | null> {
-    const data = await this.getEntityData(
+    const data = await this.readRow(
       request.entityType,
       request.id,
-      request.visibilityScope,
+      writerConditions(request.visibilityScope),
       request,
     );
     if (!data) return null;
-    const entity = await this.serializer.convertToEntity(data);
+    // As stored when asked: a declared type otherwise reads back its body.
+    const entity = await this.serializer.convertToEntity(data, request.source);
     if (!entity) throw new Error("Cannot deserialize entity write snapshot");
     return { entity, revision: entityRevision(data) };
   }
@@ -241,17 +187,19 @@ export class EntityQueries {
   public async listEntities(
     entityType: string,
     options: ListOptions = {},
-    publishedStatuses?: string[],
+    publishedStatuses?: PublishGate,
   ): Promise<BaseEntity[]> {
     const validatedOptions = listOptionsSchema.parse(options);
-    const { limit, offset, sortFields, filter, publishedOnly, signal } =
+    const { limit, offset, sortFields, filter, publishedOnly, signal, source } =
       validatedOptions;
     signal?.throwIfAborted();
+    // Sharing keys stay out of the log.
+    const { keptTargets, ...loggedFilter } = filter ?? {};
     this.logger.debug(
-      `Listing entities of type ${entityType} (limit: ${limit}, offset: ${offset}, filter: ${JSON.stringify(filter)}, publishedOnly: ${publishedOnly})`,
+      `Listing entities of type ${entityType} (limit: ${limit}, offset: ${offset}, filter: ${JSON.stringify(filter && loggedFilter)}, publishedOnly: ${publishedOnly})`,
     );
 
-    const whereConditions = this.buildWhereConditions(
+    const whereConditions = buildWhereConditions(
       entityType,
       publishedOnly,
       filter?.metadata,
@@ -259,11 +207,20 @@ export class EntityQueries {
       publishedStatuses,
       filter?.contentContains,
       filter?.visibility,
+      filter?.metadataPrefix,
+      filter?.metadataIncludes,
+      keptTargets,
     );
-    const orderByClauses = this.buildOrderByClauses(sortFields);
+    if (filter?.currentOnly)
+      whereConditions.push(currentEntities(this.entityRegistry, entityType));
+    const orderByClauses = buildOrderByClauses(sortFields);
 
     const query = this.db
-      .select()
+      .select({
+        ...getTableColumns(entities),
+        ...(!filter?.currentOnly &&
+          frozenColumn(this.entityRegistry, entityType)),
+      })
       .from(entities)
       .where(and(...whereConditions))
       .orderBy(...orderByClauses)
@@ -274,8 +231,9 @@ export class EntityQueries {
     signal?.throwIfAborted();
     // Convert from database format to entities
     const entityList = await this.serializer.convertToEntities(
-      result.map(normalizeEntityRow),
+      result.map(readEntityRow),
       entityType,
+      source,
     );
 
     signal?.throwIfAborted();
@@ -286,334 +244,35 @@ export class EntityQueries {
     return entityList;
   }
 
-  /** One catalog row per exact value; duplicate array elements never inflate counts. */
-  public async queryGroupingCatalog(
+  public queryGroupingCatalog(
     request: QueryGroupingCatalogRequest,
   ): Promise<EntityGroupingCatalog> {
-    const input = queryGroupingCatalogSchema.parse(request);
-    input.signal?.throwIfAborted();
-    const { conditions, array } = this.groupingConditions(input);
-    const source = sql`(SELECT DISTINCT ${entities.entityType}, ${entities.id}, j.value AS value
-      FROM ${entities}, json_each(${array}) AS j
-      WHERE ${and(...conditions)} AND j.type = 'text') AS grouping_values`;
-    const counts = await this.db
-      .select({ total: sql<number>`COUNT(DISTINCT grouping_values.value)` })
-      .from(source);
-    input.signal?.throwIfAborted();
-    const rows = await this.db
-      .select({
-        value: sql<ArrayBuffer>`CAST(grouping_values.value AS BLOB)`,
-        count: sql<number>`COUNT(*)`,
-      })
-      .from(source)
-      .groupBy(sql`grouping_values.value`)
-      // Readers scan this list alphabetically; BINARY would file every
-      // capitalised value ahead of every lowercase one. Membership stays exact.
-      .orderBy(
-        sql`grouping_values.value COLLATE NOCASE ASC`,
-        sql`grouping_values.value COLLATE BINARY ASC`,
-      )
-      .limit(input.limit)
-      .offset(input.offset);
-    input.signal?.throwIfAborted();
-    const decoder = new TextDecoder("utf-8", { ignoreBOM: true });
-    return {
-      values: rows.map((row) => ({
-        value: decoder.decode(row.value),
-        count: Number(row.count),
-      })),
-      total: Number(counts[0]?.total ?? 0),
-    };
+    return this.groupingQueries.queryGroupingCatalog(request);
   }
 
-  public async queryGroupingMembers(
+  public queryGroupingMembers(
     request: QueryGroupingMembersRequest,
   ): Promise<EntityGroupingMembers> {
-    const input = queryGroupingMembersSchema.parse(request);
-    input.signal?.throwIfAborted();
-    const { conditions, array } = this.groupingConditions(input);
-    conditions.push(
-      sql`EXISTS (SELECT 1 FROM json_each(${array}) AS j WHERE j.type = 'text' AND j.value = ${input.value})`,
-    );
-    if (input.q?.trim()) conditions.push(contentContainsCondition(input.q));
-    const where = and(...conditions);
-    const counts = await this.db
-      .select({ total: sql<number>`COUNT(*)` })
-      .from(entities)
-      .where(where);
-    input.signal?.throwIfAborted();
-    const column = input.sort.startsWith("created-")
-      ? entities.created
-      : entities.updated;
-    const order = input.sort.endsWith("-asc") ? asc(column) : desc(column);
-    const rows = await this.db
-      .select({
-        ...getTableColumns(entities),
-        id: sql<ArrayBuffer>`CAST(${entities.id} AS BLOB)`,
-      })
-      .from(entities)
-      .where(where)
-      .orderBy(order, asc(entities.entityType), asc(entities.id))
-      .limit(input.limit)
-      .offset(input.offset);
-    input.signal?.throwIfAborted();
-    const decoder = new TextDecoder("utf-8", { ignoreBOM: true });
-    const page: BaseEntity[] = [];
-    for (const row of rows) {
-      input.signal?.throwIfAborted();
-      const entity = await this.serializer.convertToEntity(
-        normalizeEntityRow({ ...row, id: decoder.decode(row.id) }),
-      );
-      if (entity) page.push(entity);
-    }
-    input.signal?.throwIfAborted();
-    return { entities: page, total: Number(counts[0]?.total ?? 0) };
+    return this.groupingQueries.queryGroupingMembers(request);
   }
 
-  public async queryGroupingUsage(
+  public queryGroupingUsage(
     request: QueryGroupingUsageRequest,
   ): Promise<EntityGroupingUsage> {
-    const input = queryGroupingUsageSchema.parse(request);
-    input.signal?.throwIfAborted();
-    const { conditions, array } = this.groupingConditions(input);
-    // Count entity rows, never joined memberships or concatenated identities.
-    // All aggregates share one statement/snapshot. EXISTS also ignores duplicate
-    // historical values and non-text elements without normalizing stored content.
-    conditions.push(
-      sql`EXISTS (SELECT 1 FROM json_each(${array}) AS j WHERE j.type = 'text')`,
-    );
-    const columns: Record<string, SQL<number>> = {
-      entries: sql<number>`COUNT(*)`,
-    };
-    for (const [index, value] of input.values.entries()) {
-      columns[`value_${index}`] = sql<number>`COALESCE(SUM(CASE WHEN EXISTS (
-        SELECT 1 FROM json_each(${array}) AS j WHERE j.type = 'text' AND j.value = ${value}
-      ) THEN 1 ELSE 0 END), 0)`;
-    }
-    const [row] = await this.db
-      .select(columns)
-      .from(entities)
-      .where(and(...conditions));
-    input.signal?.throwIfAborted();
-    return {
-      entries: Number(row?.["entries"] ?? 0),
-      values: input.values.map(
-        (value, index): { value: string; count: number } => ({
-          value,
-          count: Number(row?.[`value_${index}`] ?? 0),
-        }),
-      ),
-    };
+    return this.groupingQueries.queryGroupingUsage(request);
   }
 
-  private groupingConditions(
-    input: Pick<
-      z.output<typeof queryGroupingCatalogSchema>,
-      "grouping" | "entityTypes" | "visibilityScope"
-    >,
-  ): { conditions: SQL[]; array: SQL } {
-    const grouping = this.entityRegistry.getGrouping(input.grouping);
-    const admitted = new Set(input.entityTypes);
-    const types = grouping.types.filter((type) => admitted.has(type));
-    const conditions = [
-      inArray(entities.entityType, types),
-      inArray(
-        entities.visibility,
-        getVisibleContentVisibilities(input.visibilityScope ?? "public"),
-      ),
-    ];
-    const path = `$.${grouping.field}`;
-    // Protect json_each itself: scalar strings extracted from JSON aren't JSON documents.
-    const array = sql`CASE WHEN json_type(${entities.metadata}, ${path}) = 'array' THEN json_extract(${entities.metadata}, ${path}) ELSE '[]' END`;
-    return { conditions, array };
-  }
-
-  /** Immediate folders are grouped in SQLite; only direct entries are paginated. */
-  public async queryEntityHierarchy(
+  public queryEntityHierarchy(
     request: QueryEntityHierarchyRequest,
   ): Promise<EntityHierarchyPage> {
-    const input = hierarchyRequestSchema.parse(request);
-    const { entityType, filter, limit, offset, signal, sortFields } = input;
-    const prefix = input.prefix ?? null;
-    signal?.throwIfAborted();
-    const path = entityIdHierarchyExpressions(entities.id, prefix);
-    const conditions = this.buildWhereConditions(
-      entityType,
-      undefined,
-      filter?.metadata,
-      input.visibilityScope,
-      undefined,
-      filter?.contentContains,
-      filter?.visibility,
+    return queryEntityHierarchy(
+      {
+        db: this.db,
+        entityRegistry: this.entityRegistry,
+        serializer: this.serializer,
+      },
+      request,
     );
-    conditions.push(path.withinPrefix);
-
-    const folders = input.includeDescendants
-      ? []
-      : await this.db
-          .select({
-            name: path.childName,
-            count: sql<number>`COUNT(*)`,
-          })
-          .from(entities)
-          .where(and(...conditions, not(path.directChild)))
-          .groupBy(path.childName)
-          .orderBy(asc(path.childName))
-          .limit(MAX_HIERARCHY_FOLDERS + 1);
-    signal?.throwIfAborted();
-    if (folders.length > MAX_HIERARCHY_FOLDERS) {
-      throw new Error(
-        `Entity hierarchy exceeds ${MAX_HIERARCHY_FOLDERS} immediate folders`,
-      );
-    }
-
-    const direct = and(
-      ...conditions,
-      ...(input.includeDescendants ? [] : [path.directChild]),
-    );
-    const counts = await this.db
-      .select({ count: sql<number>`COUNT(*)` })
-      .from(entities)
-      .where(direct);
-    signal?.throwIfAborted();
-    // The driver truncates NUL-containing text results. Identity fields travel
-    // as bytes and are decoded here; this does not modify stored rows.
-    const rows = await this.db
-      .select({
-        ...getTableColumns(entities),
-        id: sql<ArrayBuffer>`CAST(${entities.id} AS BLOB)`,
-      })
-      .from(entities)
-      .where(direct)
-      .orderBy(
-        ...this.buildOrderByClauses(
-          sortFields ?? [{ field: "id", direction: "asc" }],
-        ),
-        asc(entities.id),
-      )
-      .limit(limit)
-      .offset(offset);
-    signal?.throwIfAborted();
-    const decoder = new TextDecoder("utf-8", { ignoreBOM: true });
-    const page = await this.serializer.convertToEntities(
-      rows.map((row) =>
-        normalizeEntityRow({ ...row, id: decoder.decode(row.id) }),
-      ),
-      entityType,
-    );
-    signal?.throwIfAborted();
-    return {
-      prefix,
-      folders: folders.map((folder) => {
-        const name = decoder.decode(folder.name);
-        return {
-          path: prefix ? [prefix[0], ...prefix.slice(1), name] : [name],
-          name,
-          descendantCount: Number(folder.count),
-        };
-      }),
-      entities: page.map((entity) => ({
-        entity,
-        path: decodeEntityIdPath(entity.id),
-      })),
-      offset,
-      totalEntities: Number(counts[0]?.count ?? 0),
-    };
-  }
-
-  /**
-   * Build WHERE conditions for entity queries.
-   * Shared by listEntities, countEntities and hierarchy queries.
-   */
-  private buildWhereConditions(
-    entityType: string,
-    publishedOnly?: boolean,
-    metadataFilter?: Record<string, unknown>,
-    visibilityScope?: ContentVisibility,
-    publishedStatuses?: string[],
-    contentContains?: string,
-    visibility?: ContentVisibility,
-  ): SQL[] {
-    const conditions: SQL[] = [eq(entities.entityType, entityType)];
-
-    if (publishedOnly) {
-      conditions.push(publishedStatusCondition(publishedStatuses));
-    }
-
-    // Fail closed: undefined scope filters to public-only.
-    const scope: ContentVisibility = visibilityScope ?? "public";
-    if (scope !== "restricted") {
-      conditions.push(
-        inArray(entities.visibility, getVisibleContentVisibilities(scope)),
-      );
-    }
-
-    if (visibility) conditions.push(eq(entities.visibility, visibility));
-    if (contentContains?.trim()) {
-      conditions.push(contentContainsCondition(contentContains));
-    }
-
-    if (metadataFilter) {
-      for (const [key, value] of Object.entries(metadataFilter)) {
-        if (value !== undefined) {
-          conditions.push(sql`${metadataField(key)} = ${value}`);
-        }
-      }
-    }
-
-    return conditions;
-  }
-
-  /**
-   * Build ORDER BY clauses from sortFields.
-   * Supports system fields (id, created, updated) and metadata fields via json_extract.
-   */
-  private buildOrderByClauses(sortFields?: ListOptions["sortFields"]): SQL[] {
-    // Default: sort by updated desc
-    if (!sortFields || sortFields.length === 0) {
-      return [desc(entities.updated)];
-    }
-
-    return sortFields.flatMap(({ field, direction, nullsFirst, nullsLast }) => {
-      const orderFn = direction === "desc" ? desc : asc;
-
-      // System fields
-      if (field === "id") {
-        return [orderFn(entities.id)];
-      }
-
-      if (field === "created") {
-        const fieldExpr = entities.created;
-        if (nullsFirst) {
-          return [asc(isNotNull(fieldExpr)), orderFn(fieldExpr)];
-        }
-        return [orderFn(fieldExpr)];
-      }
-
-      if (field === "updated") {
-        const fieldExpr = entities.updated;
-        if (nullsFirst) {
-          return [asc(isNotNull(fieldExpr)), orderFn(fieldExpr)];
-        }
-        return [orderFn(fieldExpr)];
-      }
-
-      // Metadata fields - use json_extract
-      const fieldExpression = sql`json_extract(${entities.metadata}, '$.' || ${field})`;
-
-      // Handle nullsFirst: put NULL values before non-NULL values
-      if (nullsFirst) {
-        return [
-          asc(isNotNull(fieldExpression)), // Always ASC: false (NULL) before true (NOT NULL)
-          orderFn(fieldExpression),
-        ];
-      }
-      if (nullsLast) {
-        return [desc(isNotNull(fieldExpression)), orderFn(fieldExpression)];
-      }
-
-      return [orderFn(fieldExpression)];
-    });
   }
 
   /**
@@ -627,16 +286,21 @@ export class EntityQueries {
       filter?:
         | {
             metadata?: Record<string, unknown> | undefined;
+            metadataPrefix?: Record<string, string> | undefined;
+            metadataIncludes?:
+              Record<string, Record<string, string>> | undefined;
+            currentOnly?: boolean;
             contentContains?: string | undefined;
             visibility?: ContentVisibility | undefined;
             visibilityScope?: ContentVisibility | undefined;
+            keptTargets?: readonly SharingTarget[] | undefined;
           }
         | undefined;
     } = {},
-    publishedStatuses?: string[],
+    publishedStatuses?: PublishGate,
   ): Promise<number> {
     const validatedOptions = listOptionsSchema.parse(options);
-    const whereConditions = this.buildWhereConditions(
+    const whereConditions = buildWhereConditions(
       entityType,
       validatedOptions.publishedOnly,
       validatedOptions.filter?.metadata,
@@ -644,7 +308,12 @@ export class EntityQueries {
       publishedStatuses,
       validatedOptions.filter?.contentContains,
       validatedOptions.filter?.visibility,
+      validatedOptions.filter?.metadataPrefix,
+      validatedOptions.filter?.metadataIncludes,
+      validatedOptions.filter?.keptTargets,
     );
+    if (validatedOptions.filter?.currentOnly)
+      whereConditions.push(currentEntities(this.entityRegistry, entityType));
 
     const result = await this.db
       .select({ count: sql<number>`COUNT(*)` })
@@ -660,16 +329,11 @@ export class EntityQueries {
    */
   public async getEntityCounts(
     visibilityScope?: ContentVisibility,
+    keptTargets?: readonly SharingTarget[],
   ): Promise<Array<{ entityType: string; count: number }>> {
     this.logger.debug("Getting entity counts by type");
 
-    const scope: ContentVisibility = visibilityScope ?? "public";
-    const conditions: SQL[] = [];
-    if (scope !== "restricted") {
-      conditions.push(
-        inArray(entities.visibility, getVisibleContentVisibilities(scope)),
-      );
-    }
+    const conditions = readerConditions(visibilityScope, keptTargets);
 
     const baseQuery = this.db
       .select({
@@ -701,6 +365,53 @@ export class EntityQueries {
       .limit(1);
 
     return result.length > 0;
+  }
+
+  /** Ids of a type's stored rows at any visibility but the given one, in id order. */
+  public async idsNotAtVisibility(
+    entityType: string,
+    visibility: ContentVisibility,
+  ): Promise<string[]> {
+    const rows = await this.db
+      .select({ id: entities.id })
+      .from(entities)
+      .where(
+        and(
+          eq(entities.entityType, entityType),
+          not(eq(entities.visibility, visibility)),
+        ),
+      )
+      .orderBy(asc(entities.id));
+    return rows.map((row) => row.id);
+  }
+
+  public idsCarryingFrontmatterFields(
+    entityType: string,
+    fields: readonly string[],
+  ): Promise<string[]> {
+    return idsCarryingFrontmatterFields(this.db, entityType, fields);
+  }
+
+  public reconcileDeclaredMetadata(entityType: string): Promise<number> {
+    return reconcileDeclaredMetadata(
+      { db: this.db, serializer: this.serializer, logger: this.logger },
+      entityType,
+    );
+  }
+
+  public async listRecordsWithGroups(): Promise<RecordWithGroups[]> {
+    const rows = await this.db
+      .select({
+        entityType: entities.entityType,
+        id: entities.id,
+        groups: entities.groups,
+      })
+      .from(entities)
+      .where(isNotNull(entities.groups))
+      .orderBy(asc(entities.entityType), asc(entities.id));
+    return rows.flatMap(({ groups, ...address }) =>
+      groups?.length ? [{ ...address, groups }] : [],
+    );
   }
 
   /** The ids of a type's stored rows, whether or not the type is registered. */
@@ -737,9 +448,7 @@ export class EntityQueries {
       );
 
     // Delete FTS5 index entry
-    await this.db.run(
-      sql`DELETE FROM entity_fts WHERE entity_id = ${id} AND entity_type = ${entityType}`,
-    );
+    await deleteEntityFts(this.db, entityType, id);
 
     // Delete entity
     await this.db
@@ -749,19 +458,4 @@ export class EntityQueries {
     this.logger.debug(`Deleted entity of type ${entityType} with ID ${id}`);
     return true;
   }
-}
-
-/** A metadata key is a name, or names joined by dots for a nested field. */
-const METADATA_KEY = /^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*$/;
-
-/**
- * A metadata field as SQL. The path is written into the statement, not bound:
- * SQLite uses an index on an expression only where the query repeats it
- * exactly, and a bound path never does. The key's shape keeps the literal safe.
- */
-function metadataField(key: string): SQL {
-  if (!METADATA_KEY.test(key)) {
-    throw new Error(`Invalid metadata filter key: ${key}`);
-  }
-  return sql`json_extract(${entities.metadata}, ${sql.raw(`'$.${key}'`)})`;
 }

@@ -4,6 +4,7 @@ import {
   contentGenerationJobDataSchema,
   type ContentGenerationJobData,
 } from "../generation-contracts";
+import { staysHereRefusalIn } from "@brains/contracts";
 import type { JobHandler } from "@brains/job-queue";
 import { getErrorMessage } from "@brains/utils/error";
 import {
@@ -166,11 +167,13 @@ export class ContentGenerationJobHandler implements JobHandler<"content-generati
       };
     } catch (error) {
       signal?.throwIfAborted();
-      this.logger.error("Content generation job failed", {
-        jobId,
-        templateName: data.templateName,
-        error,
-      });
+      // A refusal is the job's answer, not a fault of it.
+      if (!staysHereRefusalIn(error))
+        this.logger.error("Content generation job failed", {
+          jobId,
+          templateName: data.templateName,
+          error,
+        });
       // Resolving an error object would incorrectly acknowledge queue success.
       throw error;
     }

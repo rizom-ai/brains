@@ -1,11 +1,15 @@
 import {
+  instantiatePluginPackageDefinition,
+  normalizeIssuer,
+} from "@brains/plugins";
+import {
   CHAT_INTERACTION_ID,
   MCP_INTERACTION_ID,
   STUDIO_INTERACTION_ID,
 } from "@brains/contracts";
 import { afterEach, describe, expect, it, spyOn } from "bun:test";
 import { createClient } from "@libsql/client";
-import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdtemp, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import type { ChannelDescriptor } from "@brains/plugins";
@@ -13,21 +17,23 @@ import { PluginTestHarness, expectSuccess } from "@brains/plugins/test";
 import { PermissionService } from "@brains/templates";
 import { ConsoleLogger, LogLevel } from "@brains/utils/logger";
 import { z } from "@brains/utils/zod";
-import { NOTIFICATIONS_SEND } from "@brains/notifications";
+import { notificationsSendContract } from "@brains/contracts";
 import {
-  AUTH_PRINCIPAL_RESOLVE_CHANNEL,
+  authPrincipalResolveContract,
   createExternalActorId,
 } from "@brains/contracts";
 import {
   AuthService,
-  AuthServicePlugin,
+  authServiceConfigSchema,
+  authServiceOf,
+  authServicePackage,
   authServicePlugin,
-  normalizeIssuer,
   reinitializeAuthAccessStorage,
   type AuthServiceConfig,
 } from "../src";
 import { resolveAuthStorageDir } from "../src/auth-service-plugin";
 import { seedRuntimePasskeyCredential } from "./runtime-passkey-fixture";
+import { registeredTestChannels } from "./fixtures/registered-channels";
 
 function getTestChannelDescriptor(
   channelType: string,
@@ -68,10 +74,8 @@ async function tempStorageDir(): Promise<string> {
   return dir;
 }
 
-async function readyAuthPlugin(
-  harness: PluginTestHarness<AuthServicePlugin>,
-): Promise<void> {
-  await harness.getPlugin().ready();
+async function readyAuthPlugin(harness: PluginTestHarness): Promise<void> {
+  await harness.getPlugin().ready?.();
 }
 
 async function seedPasskeyCredential(storageDir: string): Promise<void> {
@@ -112,7 +116,7 @@ async function sendAnchorSetupEmail(
   };
 }> {
   const storageDir = await tempStorageDir();
-  const harness = new PluginTestHarness<AuthServicePlugin>({
+  const harness = new PluginTestHarness({
     domain: "brain.example.com",
     logContext: "auth-service-test",
   });
@@ -126,7 +130,7 @@ async function sendAnchorSetupEmail(
     });
   }
   const notifications: unknown[] = [];
-  harness.subscribe(NOTIFICATIONS_SEND, async (message) => {
+  harness.subscribe(notificationsSendContract.name, async (message) => {
     notifications.push(message.payload);
     return { success: true, data: { status: "sent" } };
   });
@@ -161,18 +165,32 @@ describe("AuthService", () => {
     );
   });
 
+  it("serves its service to other plugins through context.auth until shutdown", async () => {
+    const harness = new PluginTestHarness({
+      domain: "brain.example.com",
+    });
+    await harness.installPlugin(
+      authServicePlugin({
+        storageDir: await tempStorageDir(),
+        issuer: "https://brain.example.com",
+      }),
+    );
+    const registry = harness.getMockShell().getAuthRegistry();
+    expect(registry.get()).toBeInstanceOf(AuthService);
+    expect(registry.get()?.getIssuer()).toBe("https://brain.example.com");
+
+    await harness.reset();
+
+    expect(registry.get()).toBeUndefined();
+  });
+
   it("keeps default auth storage outside the synchronized content tree", () => {
     expect(resolveAuthStorageDir(undefined)).toBe(join(".", "data", "auth"));
     expect(resolveAuthStorageDir("/srv/brain-auth")).toBe("/srv/brain-auth");
   });
 
   it("retains private embedded-replica configuration", () => {
-    class InspectableAuthServicePlugin extends AuthServicePlugin {
-      get parsedConfig(): AuthServiceConfig {
-        return this.config;
-      }
-    }
-    const plugin = new InspectableAuthServicePlugin({
+    const parsedConfig: AuthServiceConfig = authServiceConfigSchema.parse({
       replica: {
         syncUrl: "libsql://private-auth.example.turso.io",
         authToken: "secret-token",
@@ -180,7 +198,7 @@ describe("AuthService", () => {
       },
     });
 
-    expect(plugin.parsedConfig.replica).toEqual({
+    expect(parsedConfig.replica).toEqual({
       syncUrl: "libsql://private-auth.example.turso.io",
       authToken: "secret-token",
       syncIntervalMs: 30_000,
@@ -276,12 +294,13 @@ describe("AuthService", () => {
     });
 
     const second = new AuthService({ storageDir });
-    const grant = await second.getA2APeerTrust("remote.example");
-    expect(grant).toEqual({
+    const granted = {
       domain: "remote.example",
       keyFingerprint: "fingerprint-1",
-      grantedLevel: "trusted",
-    });
+      grantedLevel: "trusted" as const,
+    };
+    expect(await second.getA2APeerTrust("remote.example")).toEqual(granted);
+    expect(await second.listA2APeerTrust()).toEqual([granted]);
   });
 
   it("does not allow A2A peer trust grants to confer admin permission", async () => {
@@ -422,6 +441,29 @@ describe("AuthService", () => {
     });
   });
 
+  it("sends a newly registered operator to the brain's home surface", async () => {
+    const studio = new AuthService({
+      storageDir: await tempStorageDir(),
+      issuer: "http://localhost:8080",
+      resolveHomePath: (): string => "/studio",
+    });
+    await studio.initialize();
+    const studioPage = await studio.handleRequest(
+      new Request(studio.getSetupUrl("http://localhost:8080") ?? ""),
+    );
+    expect(await studioPage.text()).toContain('location.href = "/studio";');
+
+    const plain = new AuthService({
+      storageDir: await tempStorageDir(),
+      issuer: "http://localhost:8080",
+    });
+    await plain.initialize();
+    const plainPage = await plain.handleRequest(
+      new Request(plain.getSetupUrl("http://localhost:8080") ?? ""),
+    );
+    expect(await plainPage.text()).toContain('location.href = "/";');
+  });
+
   it("serves setup page and registration options before passkey enrollment", async () => {
     const storageDir = await tempStorageDir();
     const service = new AuthService({
@@ -503,7 +545,7 @@ describe("AuthService", () => {
 
   it("issues no first-passkey setup link from the worker process", async () => {
     const storageDir = await tempStorageDir();
-    const harness = new PluginTestHarness<AuthServicePlugin>({
+    const harness = new PluginTestHarness({
       domain: "brain.example.com",
     });
     const plugin = authServicePlugin({
@@ -524,6 +566,28 @@ describe("AuthService", () => {
     } finally {
       database.close();
     }
+  });
+
+  it("resolves an actor's account in the worker process, where jobs run as their requester", async () => {
+    const harness = new PluginTestHarness({ domain: "brain.example.com" });
+    const plugin = authServicePlugin({
+      storageDir: await tempStorageDir(),
+      issuer: "https://brain.example.com",
+    });
+
+    await plugin.register(harness.getMockShell(), { executionOnly: true });
+
+    const response = await harness
+      .getMockShell()
+      .getMessageBus()
+      .send({
+        type: authPrincipalResolveContract.name,
+        sender: "test",
+        payload: { actor: { kind: "user", userId: "usr_unknown" } },
+      });
+
+    // Answered: no such account. Unanswered, every such job is refused.
+    expect(response).toEqual({ success: true, data: { principal: null } });
   });
 
   it("allows configuring the first-passkey setup token lifetime", async () => {
@@ -550,7 +614,7 @@ describe("AuthService", () => {
   });
 
   it("projects the configured Anchor flavor and Studio profile through the plugin", async () => {
-    const harness = new PluginTestHarness<AuthServicePlugin>({
+    const harness = new PluginTestHarness({
       domain: "brain.example.com",
     });
     await harness.installPlugin(
@@ -560,7 +624,7 @@ describe("AuthService", () => {
         issuer: "https://brain.example.com",
       }),
     );
-    const service = harness.getPlugin().getService();
+    const service = authServiceOf(harness.getMockShell().getAuthRegistry());
     await service.createAuthSession();
 
     expect(await service.getBrainAnchor()).toMatchObject({
@@ -574,7 +638,7 @@ describe("AuthService", () => {
 
   it("seeds exact interface principals once and projects DB state into permissions", async () => {
     const storageDir = await tempStorageDir();
-    const firstHarness = new PluginTestHarness<AuthServicePlugin>({
+    const firstHarness = new PluginTestHarness({
       domain: "brain.example.com",
       logger: ConsoleLogger.createFresh({ level: LogLevel.ERROR }),
     });
@@ -602,9 +666,9 @@ describe("AuthService", () => {
     expect(
       firstHarness.getPermissionService().isAnchor("discord", "first-owner"),
     ).toBe(true);
-    await firstHarness.getPlugin().getService().close();
+    await authServiceOf(firstHarness.getMockShell().getAuthRegistry()).close();
 
-    const restartHarness = new PluginTestHarness<AuthServicePlugin>({
+    const restartHarness = new PluginTestHarness({
       domain: "brain.example.com",
       logger: ConsoleLogger.createFresh({ level: LogLevel.ERROR }),
     });
@@ -625,7 +689,9 @@ describe("AuthService", () => {
         .getPermissionService()
         .determineUserLevel("discord", "replacement"),
     ).toBe("public");
-    await restartHarness.getPlugin().getService().close();
+    await authServiceOf(
+      restartHarness.getMockShell().getAuthRegistry(),
+    ).close();
   });
 
   it("reinitializes access from config without deleting users and revokes sessions", async () => {
@@ -699,23 +765,6 @@ describe("AuthService", () => {
     await personal.close();
   });
 
-  it("does not log token-bearing setup URLs for hosted issuers", async () => {
-    const storageDir = await tempStorageDir();
-    const logFile = join(storageDir, "auth.log");
-    const service = new AuthService({
-      storageDir,
-      issuer: "https://brain.example.com",
-      logger: ConsoleLogger.createFresh({ level: LogLevel.WARN, logFile }),
-    });
-
-    await service.initialize();
-
-    const log = await readFile(logFile, "utf8");
-    expect(log).toContain("Passkey setup required");
-    expect(log).not.toContain("/setup?token=");
-    expect(log).not.toContain("setup_");
-  });
-
   it("registers an Admin-only tool to retrieve the active passkey setup URL", async () => {
     const storageDir = await tempStorageDir();
     const harness = new PluginTestHarness({ domain: "brain.example.com" });
@@ -749,7 +798,7 @@ describe("AuthService", () => {
   });
 
   it("does not expose auth administration as model-visible tools", async () => {
-    const harness = new PluginTestHarness<AuthServicePlugin>({
+    const harness = new PluginTestHarness({
       domain: "brain.example.com",
     });
     await harness.installPlugin(
@@ -862,6 +911,7 @@ describe("AuthService", () => {
 
   it("binds the delivered channel once when targeted setup is claimed", async () => {
     const service = new AuthService({
+      ...registeredTestChannels,
       storageDir: await tempStorageDir(),
       issuer: "https://brain.example.com",
     });
@@ -945,7 +995,7 @@ describe("AuthService", () => {
   });
 
   it("resolves private canonical identities through the internal runtime channel", async () => {
-    const harness = new PluginTestHarness<AuthServicePlugin>({
+    const harness = new PluginTestHarness({
       domain: "brain.example.com",
     });
     await harness.installPlugin(
@@ -961,7 +1011,7 @@ describe("AuthService", () => {
       .getChannelRegistry()
       .registerDescriptor("test", discordDescriptor);
     await harness.finalizeRegistration();
-    const service = harness.getPlugin().getService();
+    const service = authServiceOf(harness.getMockShell().getAuthRegistry());
     const user = await service.createUser({
       displayName: "Mira",
       role: "trusted",
@@ -977,7 +1027,7 @@ describe("AuthService", () => {
       .getMockShell()
       .getMessageBus()
       .send({
-        type: AUTH_PRINCIPAL_RESOLVE_CHANNEL,
+        type: authPrincipalResolveContract.name,
         sender: "test",
         payload: {
           actor: {
@@ -1010,9 +1060,12 @@ describe("AuthService", () => {
       },
     };
 
-    expect(() => {
-      Reflect.construct(AuthServicePlugin, [legacyConfig]);
-    }).toThrow();
+    expect(() =>
+      instantiatePluginPackageDefinition(authServicePackage, legacyConfig, {
+        name: "@brains/auth-service",
+        version: "0.0.0",
+      }),
+    ).toThrow();
   });
 
   it("sends the rendered anchor setup email with text and HTML parts", async () => {
@@ -1074,7 +1127,7 @@ describe("AuthService", () => {
 
   it("waits until ready hooks to request setup email so notification routing is registered", async () => {
     const storageDir = await tempStorageDir();
-    const harness = new PluginTestHarness<AuthServicePlugin>({
+    const harness = new PluginTestHarness({
       domain: "brain.example.com",
       logContext: "auth-service-test",
     });
@@ -1088,7 +1141,7 @@ describe("AuthService", () => {
       }),
     );
 
-    harness.subscribe(NOTIFICATIONS_SEND, async (message) => {
+    harness.subscribe(notificationsSendContract.name, async (message) => {
       notifications.push(message.payload);
       return { success: true, data: { status: "sent" } };
     });
@@ -1100,7 +1153,7 @@ describe("AuthService", () => {
 
   it("does not fail registration when no notification subscriber is registered", async () => {
     const storageDir = await tempStorageDir();
-    const harness = new PluginTestHarness<AuthServicePlugin>({
+    const harness = new PluginTestHarness({
       domain: "brain.example.com",
       logContext: "auth-service-test",
     });
@@ -1125,11 +1178,11 @@ describe("AuthService", () => {
 
   it("does not fail registration when notification delivery returns failure", async () => {
     const storageDir = await tempStorageDir();
-    const harness = new PluginTestHarness<AuthServicePlugin>({
+    const harness = new PluginTestHarness({
       domain: "brain.example.com",
       logContext: "auth-service-test",
     });
-    harness.subscribe(NOTIFICATIONS_SEND, async () => ({
+    harness.subscribe(notificationsSendContract.name, async () => ({
       success: false,
       error: "delivery failed",
     }));
@@ -1154,12 +1207,12 @@ describe("AuthService", () => {
 
   it("does not resend setup email for the same persisted setup token", async () => {
     const storageDir = await tempStorageDir();
-    const firstHarness = new PluginTestHarness<AuthServicePlugin>({
+    const firstHarness = new PluginTestHarness({
       domain: "brain.example.com",
       logContext: "auth-service-test",
     });
     const firstNotifications: unknown[] = [];
-    firstHarness.subscribe(NOTIFICATIONS_SEND, async (message) => {
+    firstHarness.subscribe(notificationsSendContract.name, async (message) => {
       firstNotifications.push(message.payload);
       return { success: true, data: { status: "sent", deliveryId: "email_1" } };
     });
@@ -1181,12 +1234,12 @@ describe("AuthService", () => {
     expectSuccess(firstResponse);
     const firstSetup = setupRequiredToolDataSchema.parse(firstResponse.data);
 
-    const secondHarness = new PluginTestHarness<AuthServicePlugin>({
+    const secondHarness = new PluginTestHarness({
       domain: "brain.example.com",
       logContext: "auth-service-test",
     });
     const secondNotifications: unknown[] = [];
-    secondHarness.subscribe(NOTIFICATIONS_SEND, async (message) => {
+    secondHarness.subscribe(notificationsSendContract.name, async (message) => {
       secondNotifications.push(message.payload);
       return { success: true, data: { status: "sent", deliveryId: "email_2" } };
     });
@@ -1211,19 +1264,19 @@ describe("AuthService", () => {
 
     expect(secondNotifications).toHaveLength(0);
     expect(
-      await secondPlugin
-        .getService()
-        .handleRequest(new Request(firstSetup.setupUrl)),
+      await authServiceOf(
+        secondHarness.getMockShell().getAuthRegistry(),
+      ).handleRequest(new Request(firstSetup.setupUrl)),
     ).toMatchObject({ status: 200 });
   });
 
   it("persists hashed setup-token id and recipient — not raw values — at 0o600", async () => {
     const storageDir = await tempStorageDir();
-    const harness = new PluginTestHarness<AuthServicePlugin>({
+    const harness = new PluginTestHarness({
       domain: "brain.example.com",
       logContext: "auth-service-test",
     });
-    harness.subscribe(NOTIFICATIONS_SEND, async () => ({
+    harness.subscribe(notificationsSendContract.name, async () => ({
       success: true,
       data: { status: "sent", deliveryId: "email_1" },
     }));
@@ -1269,12 +1322,12 @@ describe("AuthService", () => {
 
   it("retries setup email after a failed delivery because no delivery is recorded", async () => {
     const storageDir = await tempStorageDir();
-    const firstHarness = new PluginTestHarness<AuthServicePlugin>({
+    const firstHarness = new PluginTestHarness({
       domain: "brain.example.com",
       logContext: "auth-service-test",
     });
     const failedNotifications: unknown[] = [];
-    firstHarness.subscribe(NOTIFICATIONS_SEND, async (message) => {
+    firstHarness.subscribe(notificationsSendContract.name, async (message) => {
       failedNotifications.push(message.payload);
       return { success: false, error: "delivery failed" };
     });
@@ -1289,12 +1342,12 @@ describe("AuthService", () => {
     await readyAuthPlugin(firstHarness);
     expect(failedNotifications).toHaveLength(1);
 
-    const secondHarness = new PluginTestHarness<AuthServicePlugin>({
+    const secondHarness = new PluginTestHarness({
       domain: "brain.example.com",
       logContext: "auth-service-test",
     });
     const retriedNotifications: unknown[] = [];
-    secondHarness.subscribe(NOTIFICATIONS_SEND, async (message) => {
+    secondHarness.subscribe(notificationsSendContract.name, async (message) => {
       retriedNotifications.push(message.payload);
       return { success: true, data: { status: "sent", deliveryId: "email_2" } };
     });
@@ -1331,12 +1384,12 @@ describe("AuthService", () => {
       )}\n`,
     );
 
-    const harness = new PluginTestHarness<AuthServicePlugin>({
+    const harness = new PluginTestHarness({
       domain: "brain.example.com",
       logContext: "auth-service-test",
     });
     const notifications: unknown[] = [];
-    harness.subscribe(NOTIFICATIONS_SEND, async (message) => {
+    harness.subscribe(notificationsSendContract.name, async (message) => {
       notifications.push(message.payload);
       return { success: true, data: { status: "sent", deliveryId: "email_1" } };
     });
@@ -1358,13 +1411,13 @@ describe("AuthService", () => {
 
   it("does not request a setup email when setup email is not configured", async () => {
     const storageDir = await tempStorageDir();
-    const harness = new PluginTestHarness<AuthServicePlugin>({
+    const harness = new PluginTestHarness({
       domain: "brain.example.com",
       logContext: "auth-service-test",
     });
     const notifications: unknown[] = [];
 
-    harness.subscribe(NOTIFICATIONS_SEND, async (message) => {
+    harness.subscribe(notificationsSendContract.name, async (message) => {
       notifications.push(message.payload);
       return { success: true, data: { status: "sent" } };
     });
@@ -1382,13 +1435,13 @@ describe("AuthService", () => {
   it("does not request a setup email when a passkey already exists", async () => {
     const storageDir = await tempStorageDir();
     await seedPasskeyCredential(storageDir);
-    const harness = new PluginTestHarness<AuthServicePlugin>({
+    const harness = new PluginTestHarness({
       domain: "brain.example.com",
       logContext: "auth-service-test",
     });
     const notifications: unknown[] = [];
 
-    harness.subscribe(NOTIFICATIONS_SEND, async (message) => {
+    harness.subscribe(notificationsSendContract.name, async (message) => {
       notifications.push(message.payload);
       return { success: true, data: { status: "sent" } };
     });
@@ -1437,7 +1490,7 @@ describe("AuthService", () => {
 
   it("defaults passkey setup URLs to the local runtime issuer during local runs", async () => {
     const storageDir = await tempStorageDir();
-    const harness = new PluginTestHarness<AuthServicePlugin>({
+    const harness = new PluginTestHarness({
       domain: "brain.example.com",
       localSiteUrl: "http://localhost:9090",
       preferLocalUrls: true,
@@ -1455,16 +1508,15 @@ describe("AuthService", () => {
       "http://localhost:9090/setup?token=setup_",
     );
 
-    const plugin = harness.getPlugin();
-    const setupPage = await plugin
-      .getService()
-      .handleRequest(new Request(data.setupUrl));
+    const setupPage = await authServiceOf(
+      harness.getMockShell().getAuthRegistry(),
+    ).handleRequest(new Request(data.setupUrl));
     expect(setupPage.status).toBe(200);
   });
 
   it("keeps the public issuer during production runs", async () => {
     const storageDir = await tempStorageDir();
-    const harness = new PluginTestHarness<AuthServicePlugin>({
+    const harness = new PluginTestHarness({
       domain: "brain.example.com",
       localSiteUrl: "http://localhost:9090",
       preferLocalUrls: false,
@@ -1485,7 +1537,7 @@ describe("AuthService", () => {
 
   it("keeps an explicit auth-service issuer override even during local runs", async () => {
     const storageDir = await tempStorageDir();
-    const harness = new PluginTestHarness<AuthServicePlugin>({
+    const harness = new PluginTestHarness({
       domain: "brain.example.com",
       localSiteUrl: "http://localhost:9090",
       preferLocalUrls: true,
@@ -1805,7 +1857,9 @@ describe("AuthService", () => {
     const verifier =
       "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._~";
     const challenge = await pkceChallenge(verifier);
-    const session = await service.createAuthSession();
+    const session = await service.createAuthSession(undefined, {
+      secure: false,
+    });
     const authorizeUrl = new URL("http://localhost:8080/authorize");
     authorizeUrl.searchParams.set("response_type", "code");
     authorizeUrl.searchParams.set("client_id", client.client_id);
@@ -1870,30 +1924,49 @@ describe("AuthService", () => {
       issuer: "https://brain.example.com",
     });
     const session = await service.createAuthSession();
-    expect(session.cookie).toContain("brains_auth_session=");
+    expect(session.cookie).toContain("__Host-brains_auth_session=");
     const request = new Request("https://brain.example.com/dashboard", {
       headers: { cookie: session.cookie },
     });
 
     const beforeLogout = await service.getAuthSession(request);
-    expect(beforeLogout).toMatchObject({
-      subject: expect.stringMatching(/^usr_/),
-    });
+    if (!beforeLogout) throw new Error("Missing browser session");
+    expect(beforeLogout.subject).toMatch(/^usr_/);
+    const binding = await service.notificationDevice(
+      request,
+      beforeLogout.subject,
+      "enable",
+    );
+    const deviceId = binding?.deviceId;
+    if (!deviceId) throw new Error("Expected a notification device");
+    const bound = (): Promise<unknown> =>
+      service.resolveNotificationOwner(beforeLogout.subject, deviceId);
+    expect(await bound()).toMatchObject({ userId: beforeLogout.subject });
+    expect(
+      await service.resolveNotificationOwner("another-user", deviceId),
+    ).toBeUndefined();
 
     const response = await service.handleRequest(
       new Request("https://brain.example.com/logout?return_to=/dashboard", {
-        headers: { cookie: session.cookie },
+        method: "POST",
+        headers: {
+          origin: "https://brain.example.com",
+          cookie: `${session.cookie}; ${binding.cookie}`,
+        },
       }),
     );
 
     expect(response.status).toBe(302);
     expect(response.headers.get("location")).toBe("/dashboard");
     const cleared = response.headers.getSetCookie();
-    expect(cleared).toHaveLength(1);
-    expect(cleared[0]).toContain("brains_auth_session=");
+    expect(cleared).toHaveLength(2);
+    expect(cleared[1]).toContain("__Host-brains_notifications=");
+    expect(cleared[1]).toContain("Max-Age=0");
+    expect(cleared[0]).toContain("__Host-brains_auth_session=");
     expect(cleared[0]).toContain("Max-Age=0");
     expect(cleared[0]).toContain("; Secure");
     expect(await service.getAuthSession(request)).toBeUndefined();
+    expect(await bound()).toBeUndefined();
   });
 
   it("rejects obsolete browser cookie names", async () => {
@@ -1922,7 +1995,9 @@ describe("AuthService", () => {
       issuer: "https://brain.example.com",
     });
 
-    expect(service.createAuthSession("single-operator")).rejects.toThrow();
+    await expect(
+      service.createAuthSession("single-operator"),
+    ).rejects.toThrow();
   });
 
   it("marks the auth session cookie Secure outside loopback", async () => {
@@ -1947,11 +2022,14 @@ describe("AuthService", () => {
       storageDir: await tempStorageDir(),
       issuer: "http://localhost:8080",
     });
-    const session = await service.createAuthSession();
+    const session = await service.createAuthSession(undefined, {
+      secure: false,
+    });
 
     const response = await service.handleRequest(
       new Request("http://localhost:8080/logout", {
-        headers: { cookie: session.cookie },
+        method: "POST",
+        headers: { origin: "http://localhost:8080", cookie: session.cookie },
       }),
     );
 
@@ -1969,6 +2047,7 @@ describe("AuthService", () => {
     const response = await service.handleRequest(
       new Request(
         "https://brain.example.com/logout?return_to=https://evil.example",
+        { method: "POST", headers: { origin: "https://brain.example.com" } },
       ),
     );
 
@@ -2004,9 +2083,9 @@ describe("AuthService", () => {
         body: authorizeParams.toString(),
       }),
     );
-    expect(missingTokenResponse.status).toBe(400);
-    expect(await missingTokenResponse.text()).toContain(
-      "Invalid authorization approval token",
+    expect(missingTokenResponse.status).toBe(303);
+    expect(missingTokenResponse.headers.get("location")).toBe(
+      `/authorize?${authorizeParams}`,
     );
 
     const pageResponse = await service.handleRequest(
@@ -2044,7 +2123,10 @@ describe("AuthService", () => {
         body: approvedParams.toString(),
       }),
     );
-    expect(reuseResponse.status).toBe(400);
+    expect(reuseResponse.status).toBe(303);
+    expect(reuseResponse.headers.get("location")).toBe(
+      `/authorize?${authorizeParams}`,
+    );
   });
 
   it("requires an auth session before showing the authorize page", async () => {

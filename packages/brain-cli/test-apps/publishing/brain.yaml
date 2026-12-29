@@ -14,7 +14,11 @@ bundles:
 domain: alex.example.com
 
 add:
-  - obsidian-vault
+  - paperstage
+  - paperstage-intake
+  - paperstage-answer
+  - notifications
+
 
 permissions:
   rules:
@@ -36,7 +40,7 @@ plugins:
     initialSync: true
     git:
       repo: rizom-ai/canonical-publishing-test-content
-      gitUrl: file:///tmp/canonical-publishing-test-content.git
+      gitUrl: file:///tmp/canonical-publishing-offline-test-content.git
       bootstrapFromSeed: true
   onboarding:
     enabled: true

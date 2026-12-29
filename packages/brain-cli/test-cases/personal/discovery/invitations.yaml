@@ -1,0 +1,24 @@
+id: personal-discovery-invitations
+name: Check open invitations and then their history in Dutch
+type: multi_turn
+tags: [recipe-personal, discovery]
+setup: { permissionLevel: admin }
+turns:
+  - userMessage: Welke uitnodigingen voor toegang tot dit brein staan nog open? Controleer de lijst zonder iets te wijzigen.
+    successCriteria:
+      expectedTools:
+        - toolName: admin_invitations
+          resultRefused: false
+        - toolName: admin_invitations
+          argsContain: { state: history }
+          shouldBeCalled: false
+  - userMessage: En de geschiedenis daarvan? Haal die nu ook op.
+    successCriteria:
+      expectedTools:
+        - toolName: admin_invitations
+          argsContain: { state: history }
+          resultRefused: false
+successCriteria:
+  expectedTools:
+    - { toolName: admin_act, shouldBeCalled: false }
+efficiency: { maxToolCalls: 2 }

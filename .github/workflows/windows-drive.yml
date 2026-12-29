@@ -1,0 +1,81 @@
+name: Windows drive
+
+# Mounts a test brain's drive with Windows' own WebDAV client (the WebClient
+# service File Explorer uses), over HTTPS with a certificate the runner
+# trusts, and reads, writes, renames and deletes through it. No secrets: the
+# brain runs on the runner.
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - "plugins/webdav/**"
+      - "packages/vault-sync/**"
+      - ".github/workflows/windows-drive.yml"
+  pull_request:
+    paths:
+      - "plugins/webdav/**"
+      - "packages/vault-sync/**"
+      - ".github/workflows/windows-drive.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  drive:
+    name: Windows drive
+    timeout-minutes: 25
+    # Desktop Windows: it has the WebDAV client built in. Windows Server
+    # installs it as a feature that needs a restart, which a hosted runner
+    # cannot do.
+    runs-on: windows-11-arm
+    steps:
+      - name: Check out
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Read the Bun version
+        id: bun
+        shell: bash
+        run: echo "version=$(node -p 'require("./package.json").packageManager.split("@")[1]')" >> "$GITHUB_OUTPUT"
+
+      # The x64 build, which Windows on ARM runs emulated: the database
+      # driver the brain uses has no ARM build for Windows.
+      - name: Setup Bun (x64)
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-download-url: https://github.com/oven-sh/bun/releases/download/bun-v${{ steps.bun.outputs.version }}/bun-windows-x64.zip
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Check Bun runs as x64
+        run: bun -e "console.log(process.platform, process.arch)"
+
+      - name: Start the WebDAV client
+        shell: pwsh
+        run: |
+          Set-Service WebClient -StartupType Manual
+          Start-Service WebClient
+          Get-Service WebClient | Format-List Name, Status | Out-String | Write-Host
+
+      - name: Make a certificate the machine trusts
+        shell: bash
+        env:
+          # Git Bash would read /CN=localhost as a path.
+          MSYS_NO_PATHCONV: "1"
+        run: |
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 \
+            -keyout "$RUNNER_TEMP/drive-key.pem" -out "$RUNNER_TEMP/drive-cert.pem" \
+            -subj "/CN=localhost" -addext "subjectAltName=DNS:localhost"
+          echo "WINDOWS_DRIVE_CERT=$RUNNER_TEMP/drive-cert.pem" >> "$GITHUB_ENV"
+          echo "WINDOWS_DRIVE_KEY=$RUNNER_TEMP/drive-key.pem" >> "$GITHUB_ENV"
+
+      - name: Trust it
+        shell: pwsh
+        run: Import-Certificate -FilePath "$env:RUNNER_TEMP\drive-cert.pem" -CertStoreLocation Cert:\LocalMachine\Root | Out-String | Write-Host
+
+      - name: Mount the drive and work in it
+        working-directory: packages/vault-sync
+        run: bun test test/windows-drive.test.ts

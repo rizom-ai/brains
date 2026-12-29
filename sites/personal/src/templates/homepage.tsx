@@ -2,13 +2,13 @@ import type { JSX } from "react";
 import type { PersonalProfile } from "../schemas";
 import type { BlogPostView } from "@brains/blog";
 import type { SiteInfoCTA } from "@brains/site-info";
-import { Head } from "@brains/ui-library";
+import { Head } from "@rizom/brain-ui/internal";
 
 export interface HomepageData {
   profile: PersonalProfile;
   posts: BlogPostView[];
   postsListUrl: string;
-  cta: SiteInfoCTA & { subtitle: string | null };
+  cta: Omit<SiteInfoCTA, "subtitle"> & { subtitle: string | null };
 }
 
 function formatDate(dateString: string): string {
@@ -124,7 +124,7 @@ export const HomepageLayout = ({
                 {post.coverImageUrl ? (
                   <img
                     src={post.coverImageUrl}
-                    alt={post.metadata.title}
+                    alt={post.coverImageAlt ?? post.metadata.title}
                     className="w-full aspect-[16/10] object-cover bg-theme-muted"
                   />
                 ) : (

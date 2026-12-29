@@ -1,9 +1,11 @@
 {
   "name": "@brains/core",
   "license": "AGPL-3.0-only",
-  "version": "0.2.0-alpha.568",
+  "version": "0.2.0-alpha.1281",
   "dependencies": {
+    "@brains/atproto-contracts": "workspace:*",
     "@brains/contracts": "workspace:*",
+    "@brains/http-host": "workspace:*",
     "@brains/image": "workspace:*",
     "@brains/operation-context": "workspace:*",
     "@brains/plugins": "workspace:*",
@@ -18,32 +20,31 @@
   "devDependencies": {
     "@brains/ai-service": "workspace:*",
     "@brains/atproto": "workspace:*",
-    "@brains/atproto-contracts": "workspace:*",
+    "@brains/comments": "workspace:*",
     "@brains/content-service": "workspace:*",
     "@brains/conversation-service": "workspace:*",
     "@brains/entity-service": "workspace:*",
-    "@brains/eslint-config": "workspace:*",
     "@brains/identity-service": "workspace:*",
     "@brains/job-queue": "workspace:*",
     "@brains/mcp-service": "workspace:*",
     "@brains/messaging-service": "workspace:*",
     "@brains/test-utils": "workspace:*",
     "@brains/typescript-config": "workspace:*",
-    "@types/bun": "^1.4.0",
-    "eslint": "^10.5.0",
-    "typescript": "^7.0.2"
+    "@modelcontextprotocol/client": "^2.3.1",
+    "@modelcontextprotocol/server": "^2.3.1",
+    "@types/bun": "^1.5.0",
+    "typescript": "^7.1.2"
   },
   "exports": {
     ".": "./src/index.ts",
+    "./config-schemas": "./src/config-schemas.ts",
     "./env-schema": "./src/env-schema.ts"
   },
   "main": "./src/index.ts",
   "private": true,
   "scripts": {
-    "lint": "eslint . --max-warnings 0",
-    "lint:fix": "eslint . --max-warnings 0 --fix",
     "test": "bun test --parallel=4",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "bun check --no-script --declaration"
   },
   "type": "module"
 }

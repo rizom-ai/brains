@@ -2,17 +2,15 @@ import type { JsonValue } from "@brains/contracts";
 import type { JSX } from "react";
 import type { SeriesListItem } from "../schemas/series";
 import { readString } from "@brains/utils/record-fields";
+import { Card, CardTitle, CardMetadata } from "@rizom/brain-ui";
 import {
-  Card,
-  CardTitle,
-  CardMetadata,
   CoverImage,
   ListPageHeader,
   EmptyState,
   Head,
   Breadcrumb,
   type BreadcrumbItem,
-} from "@brains/ui-library";
+} from "@rizom/brain-ui/internal";
 
 /**
  * A member entity in the series — generic, not blog-specific.
@@ -23,7 +21,6 @@ interface SeriesMember {
   url: string | null;
   frontmatter: {
     title: string | null;
-    seriesIndex: number | null;
     excerpt: string | null;
     publishedAt: string | null;
   } | null;
@@ -80,7 +77,9 @@ export const SeriesDetailTemplate = ({
             series.coverImageHeight && (
               <CoverImage
                 src={coverImageUrl}
-                alt={`Cover image for ${seriesName} series`}
+                alt={
+                  series.coverImageAlt ?? `Cover image for ${seriesName} series`
+                }
                 width={series.coverImageWidth}
                 height={series.coverImageHeight}
                 className="mb-8"
@@ -105,7 +104,8 @@ export const SeriesDetailTemplate = ({
                 member.frontmatter?.title ??
                 readString(member.metadata, "title") ??
                 member.id;
-              const seriesIndex = member.frontmatter?.seriesIndex ?? index + 1;
+              // Members come in their place in the series.
+              const seriesIndex = index + 1;
               const excerpt =
                 member.frontmatter?.excerpt ??
                 readString(member.metadata, "excerpt");
@@ -114,7 +114,7 @@ export const SeriesDetailTemplate = ({
                 <Card key={member.id} variant="horizontal">
                   <div className="flex-grow">
                     <CardMetadata className="mb-2">
-                      <div className="text-sm text-brand">
+                      <div className="text-sm text-accent-text">
                         Part {seriesIndex} of {posts.length}
                       </div>
                     </CardMetadata>

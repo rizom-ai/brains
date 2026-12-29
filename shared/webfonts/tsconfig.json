@@ -1,0 +1,10 @@
+{
+  "extends": "@brains/typescript-config/base.json",
+  "compilerOptions": {
+    "outDir": "./dist",
+    "isolatedDeclarations": true,
+    "resolveJsonModule": true
+  },
+  "include": ["src/**/*.ts", "src/**/*.json", "test/**/*.ts"],
+  "exclude": ["node_modules", "dist"]
+}

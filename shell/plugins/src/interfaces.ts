@@ -3,19 +3,13 @@ import type {
   EntityActionPolicyConfig,
   UserPermissionLevel,
 } from "@brains/templates";
-import {
-  defaultQueryResponseSchema,
-  simpleTextResponseSchema,
-  createEntityResponseSchema,
-  updateEntityResponseSchema,
-  type DefaultQueryResponse,
-  type SimpleTextResponse,
-  type CreateEntityResponse,
-  type UpdateEntityResponse,
-} from "@brains/contracts";
+import type { CapacityReport, DefaultQueryResponse } from "@brains/contracts";
 import type { IMessageBus } from "@brains/messaging-service";
 import type { Daemon } from "./manager/daemon-types";
-import type { IContentService } from "@brains/content-service";
+import type {
+  CallerAuthorizer,
+  IContentService,
+} from "@brains/content-service";
 import type { Template } from "@brains/templates";
 import type { Logger } from "@brains/utils/logger";
 import type { IEntityService, IEntityRegistry } from "@brains/entity-service";
@@ -53,6 +47,9 @@ import type { IInboxRegistry } from "./inbox-registry";
 import type { IInboxFollowUpRegistry } from "./inbox-follow-up-registry";
 import type { IOperationalHealthRegistry } from "./operational-health-registry";
 import type { AccountSettingsRegistry } from "./operator/account-settings-registry";
+import type { StudioWorkspaceRegistry } from "./operator/studio-workspace-registry";
+import type { AuthRegistry } from "./auth-registry";
+import type { AtprotoProjectionRegistry } from "@brains/atproto-contracts";
 import type {
   AnchorProfile,
   BrainCharacter,
@@ -60,14 +57,23 @@ import type {
 } from "@brains/identity-service";
 import type { IAgentService } from "@brains/ai-service";
 import type { IAnalyticsRegistry } from "./analytics-registry";
+import type { AgentCapabilityRegistry } from "./agent-capability-registry";
 import type { IAttachmentsNamespace } from "./service/attachment-registry";
 import type { IRecurringChecksNamespace } from "@brains/recurring-checks";
 import type { IRuntimeStateNamespace } from "@brains/runtime-state";
+import type { ISealingNamespace } from "./contracts/sealing";
 import type { IRuntimeUploadsNamespace } from "./service/upload-registry";
 import type { RuntimeReadiness } from "./contracts/runtime-health";
-import type { ProjectionRule } from "./entity/projection-rule";
+import type { StaticSiteOutput } from "./internal/http-host";
+import type {
+  ProjectionRule,
+  ProjectionWaveInput,
+  ProjectionWriteIntent,
+} from "./entity/projection-rule";
 import type {
   AIGenerationSchema,
+  ImageBytes,
+  ImageEditOptions,
   ImageGenerationOptions,
   ImageGenerationResult,
 } from "@brains/ai-service";
@@ -204,6 +210,8 @@ export interface IShell {
   // Core service accessors
   getMessageBus(): IMessageBus;
   getContentService(): IContentService;
+  /** Requester authority for durable work, shared with generation. */
+  getCallerAuthorizer(): CallerAuthorizer;
   getLogger(): Logger;
   getEntityService(): IEntityService;
   getEntityRegistry(): IEntityRegistry;
@@ -218,6 +226,8 @@ export interface IShell {
   getAttachmentRegistry(): IAttachmentsNamespace;
   getRuntimeUploadRegistry(): IRuntimeUploadsNamespace;
   getRuntimeState(): IRuntimeStateNamespace;
+  /** Seals the secrets the brain stores, per purpose, with its key. */
+  getSealing(): ISealingNamespace;
   getRecurringChecks(pluginId: string): IRecurringChecksNamespace;
 
   // Identity and Profile
@@ -229,11 +239,22 @@ export interface IShell {
   getInboxFollowUpRegistry(): IInboxFollowUpRegistry;
   getOperationalHealthRegistry(): IOperationalHealthRegistry;
   getAccountSettingsRegistry(): AccountSettingsRegistry;
+  /** The brain's Studio workspaces, Studio or not. */
+  getStudioWorkspaceRegistry(): StudioWorkspaceRegistry;
+  getAuthRegistry(): AuthRegistry;
+  getAtprotoProjectionRegistry(): AtprotoProjectionRegistry;
 
   // Domain — bare domain string (e.g. "yeehaa.io"), undefined for local dev
   getDomain(): string | undefined;
   getLocalSiteUrl(): string | undefined;
   shouldPreferLocalUrls(): boolean;
+  isProduction(): boolean;
+  /** Whether this process serves the brain's HTTP surface. */
+  servesHttp(): boolean;
+  /** Whether the listener explicitly binds a loopback address, not a public interface. */
+  servesHttpOnLoopbackOnly(): boolean;
+  /** Whether the preview, which includes drafts, opens only after a login. */
+  previewRequiresLogin(): boolean;
   getThemeCSS(): string;
 
   // Shared conversation spaces for this brain/team
@@ -251,6 +272,8 @@ export interface IShell {
   // App metadata and runtime health
   getAppInfo(): Promise<RuntimeAppInfo>;
   getRuntimeReadiness(): Promise<RuntimeReadiness>;
+  /** Every limit the brain runs under, with current use: for operators. */
+  getCapacity(): Promise<CapacityReport>;
 
   // High-level operations
   generateContent(
@@ -272,12 +295,25 @@ export interface IShell {
   }>;
   query(prompt: string, context?: QueryContext): Promise<DefaultQueryResponse>;
 
-  // Image generation (requires AI_API_KEY)
+  // Image generation (requires the image model's provider key)
   generateImage(
     prompt: string,
     options?: ImageGenerationOptions,
   ): Promise<ImageGenerationResult>;
   canGenerateImages(): boolean;
+  // Image editing: redraw a picture following a prompt (an OpenAI GPT Image model)
+  editImage(
+    image: ImageBytes,
+    prompt: string,
+    options?: ImageEditOptions,
+  ): Promise<ImageGenerationResult>;
+  canEditImages(): boolean;
+  // Image description (the vision model, or a cloud model that reads images)
+  canDescribeImages(): boolean;
+  describeImage(
+    image: ImageBytes,
+    instruction: string,
+  ): Promise<string | undefined>;
 
   registerTemplates(
     templates: Record<string, Template>,
@@ -298,7 +334,6 @@ export interface IShell {
   unregisterPluginCapabilities?(pluginId: string): void | Promise<void>;
 
   // Plugin information
-  getPluginPackageName(pluginId: string): string | undefined;
   hasPlugin(id: string): boolean;
 
   // Job operations namespace
@@ -322,8 +357,19 @@ export interface IShell {
     handler: EvalHandler,
   ): void;
 
+  /**
+   * A registered projection rule's select and derive, run against the brain
+   * as it stands with no wave, memo or write: what the rule would write, as
+   * an eval measures it. An unknown rule id is refused.
+   */
+  runProjectionRule(
+    ruleId: string,
+    options?: { readonly inputs?: readonly ProjectionWaveInput[] },
+  ): Promise<readonly ProjectionWriteIntent[]>;
+
   // The system_analytics reports, core's and plugins'
   getAnalyticsRegistry(): IAnalyticsRegistry;
+  getAgentCapabilityRegistry(): AgentCapabilityRegistry;
 
   // API routes from plugins
   getPluginApiRoutes(): RegisteredApiRoute[];
@@ -332,18 +378,6 @@ export interface IShell {
   getPluginWebRoutes(): RegisteredWebRoute[];
 }
 
-// Re-export response schemas for backward compatibility
-export {
-  defaultQueryResponseSchema,
-  simpleTextResponseSchema,
-  createEntityResponseSchema,
-  updateEntityResponseSchema,
-  type DefaultQueryResponse,
-  type SimpleTextResponse,
-  type CreateEntityResponse,
-  type UpdateEntityResponse,
-};
-
 // Re-export MCP transport interface
 export type { IMCPTransport } from "@brains/mcp-service";
 
@@ -351,14 +385,6 @@ export type { IMCPTransport } from "@brains/mcp-service";
  * Plugin type enumeration
  */
 export type PluginType = "core" | "entity" | "service" | "interface";
-
-/**
- * Base tracking info that all interface plugins must have
- * Contains the essential rootJobId for job inheritance tracking
- */
-export interface BaseJobTrackingInfo {
-  rootJobId: string; // For inheritance tracking (required)
-}
 
 /**
  * Plugin metadata schema - validates the data portion of a plugin
@@ -426,6 +452,17 @@ export type Plugin = z.output<typeof pluginMetadataSchema> & {
   ready?(): Promise<void>;
   shutdown?(): Promise<void>;
   requiresDaemonStartup?(): boolean;
+  /**
+   * Whether this plugin brings the brain's content in at startup. When it
+   * does not start, the startup import counts as failed: content it never
+   * imported may still be on disk, and no default is written over it.
+   */
+  importsStartupContent?(): boolean;
   getApiRoutes?(): ApiRouteDefinition[];
   getWebRoutes?(): WebRouteDefinition[];
+  /**
+   * Where this plugin writes the site the runtime's HTTP host serves. Read
+   * once, when the host starts.
+   */
+  getStaticSiteOutput?(): StaticSiteOutput | undefined;
 };

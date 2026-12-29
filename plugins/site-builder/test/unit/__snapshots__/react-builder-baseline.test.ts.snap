@@ -300,6 +300,52 @@ exports[`ReactBuilder behavioral baseline characterizes representative routes, m
               "type": "text",
               "value": 
 "
+    "
+,
+            },
+            {
+              "attributes": [
+                [
+                  "href",
+                  "/",
+                ],
+                [
+                  "rel",
+                  "canonical",
+                ],
+              ],
+              "children": [],
+              "name": "link",
+              "namespace": "http://www.w3.org/1999/xhtml",
+              "type": "element",
+            },
+            {
+              "type": "text",
+              "value": 
+"
+    "
+,
+            },
+            {
+              "attributes": [
+                [
+                  "content",
+                  "/",
+                ],
+                [
+                  "property",
+                  "og:url",
+                ],
+              ],
+              "children": [],
+              "name": "meta",
+              "namespace": "http://www.w3.org/1999/xhtml",
+              "type": "element",
+            },
+            {
+              "type": "text",
+              "value": 
+"
     
     "
 ,
@@ -312,10 +358,23 @@ exports[`ReactBuilder behavioral baseline characterizes representative routes, m
                   "value": 
 "
       (function() {
-        // Theme handling
+        // Theme handling: a theme the visitor chose with the switch, else the
+        // site's mode; system follows the visitor's own preference.
+        const mode = 'light';
+        const dark = window.matchMedia
+          ? window.matchMedia('(prefers-color-scheme: dark)')
+          : null;
+        const preferred = () =>
+          mode === 'system' ? (dark && dark.matches ? 'dark' : 'light') : mode;
         const stored = localStorage.getItem('theme');
-        const theme = stored || 'light';
-        document.documentElement.setAttribute('data-theme', theme);
+        document.documentElement.setAttribute('data-theme', stored || preferred());
+        if (mode === 'system' && dark && dark.addEventListener) {
+          dark.addEventListener('change', function() {
+            if (!localStorage.getItem('theme')) {
+              document.documentElement.setAttribute('data-theme', preferred());
+            }
+          });
+        }
 
         window.toggleTheme = function() {
           const current = document.documentElement.getAttribute('data-theme');
@@ -1005,6 +1064,29 @@ exports[`ReactBuilder behavioral baseline characterizes representative routes, m
               "type": "text",
               "value": 
 "
+    "
+,
+            },
+            {
+              "attributes": [
+                [
+                  "content",
+                  "/canonical-writing",
+                ],
+                [
+                  "property",
+                  "og:url",
+                ],
+              ],
+              "children": [],
+              "name": "meta",
+              "namespace": "http://www.w3.org/1999/xhtml",
+              "type": "element",
+            },
+            {
+              "type": "text",
+              "value": 
+"
     
     "
 ,
@@ -1017,10 +1099,23 @@ exports[`ReactBuilder behavioral baseline characterizes representative routes, m
                   "value": 
 "
       (function() {
-        // Theme handling
+        // Theme handling: a theme the visitor chose with the switch, else the
+        // site's mode; system follows the visitor's own preference.
+        const mode = 'light';
+        const dark = window.matchMedia
+          ? window.matchMedia('(prefers-color-scheme: dark)')
+          : null;
+        const preferred = () =>
+          mode === 'system' ? (dark && dark.matches ? 'dark' : 'light') : mode;
         const stored = localStorage.getItem('theme');
-        const theme = stored || 'light';
-        document.documentElement.setAttribute('data-theme', theme);
+        document.documentElement.setAttribute('data-theme', stored || preferred());
+        if (mode === 'system' && dark && dark.addEventListener) {
+          dark.addEventListener('change', function() {
+            if (!localStorage.getItem('theme')) {
+              document.documentElement.setAttribute('data-theme', preferred());
+            }
+          });
+        }
 
         window.toggleTheme = function() {
           const current = document.documentElement.getAttribute('data-theme');
@@ -1687,6 +1782,29 @@ exports[`ReactBuilder behavioral baseline characterizes representative routes, m
               "type": "text",
               "value": 
 "
+    "
+,
+            },
+            {
+              "attributes": [
+                [
+                  "content",
+                  "/posts",
+                ],
+                [
+                  "property",
+                  "og:url",
+                ],
+              ],
+              "children": [],
+              "name": "meta",
+              "namespace": "http://www.w3.org/1999/xhtml",
+              "type": "element",
+            },
+            {
+              "type": "text",
+              "value": 
+"
     
     "
 ,
@@ -1699,10 +1817,23 @@ exports[`ReactBuilder behavioral baseline characterizes representative routes, m
                   "value": 
 "
       (function() {
-        // Theme handling
+        // Theme handling: a theme the visitor chose with the switch, else the
+        // site's mode; system follows the visitor's own preference.
+        const mode = 'light';
+        const dark = window.matchMedia
+          ? window.matchMedia('(prefers-color-scheme: dark)')
+          : null;
+        const preferred = () =>
+          mode === 'system' ? (dark && dark.matches ? 'dark' : 'light') : mode;
         const stored = localStorage.getItem('theme');
-        const theme = stored || 'light';
-        document.documentElement.setAttribute('data-theme', theme);
+        document.documentElement.setAttribute('data-theme', stored || preferred());
+        if (mode === 'system' && dark && dark.addEventListener) {
+          dark.addEventListener('change', function() {
+            if (!localStorage.getItem('theme')) {
+              document.documentElement.setAttribute('data-theme', preferred());
+            }
+          });
+        }
 
         window.toggleTheme = function() {
           const current = document.documentElement.getAttribute('data-theme');
@@ -2392,6 +2523,29 @@ exports[`ReactBuilder behavioral baseline characterizes representative routes, m
               "type": "text",
               "value": 
 "
+    "
+,
+            },
+            {
+              "attributes": [
+                [
+                  "content",
+                  "/posts/example",
+                ],
+                [
+                  "property",
+                  "og:url",
+                ],
+              ],
+              "children": [],
+              "name": "meta",
+              "namespace": "http://www.w3.org/1999/xhtml",
+              "type": "element",
+            },
+            {
+              "type": "text",
+              "value": 
+"
     
     "
 ,
@@ -2404,10 +2558,23 @@ exports[`ReactBuilder behavioral baseline characterizes representative routes, m
                   "value": 
 "
       (function() {
-        // Theme handling
+        // Theme handling: a theme the visitor chose with the switch, else the
+        // site's mode; system follows the visitor's own preference.
+        const mode = 'light';
+        const dark = window.matchMedia
+          ? window.matchMedia('(prefers-color-scheme: dark)')
+          : null;
+        const preferred = () =>
+          mode === 'system' ? (dark && dark.matches ? 'dark' : 'light') : mode;
         const stored = localStorage.getItem('theme');
-        const theme = stored || 'light';
-        document.documentElement.setAttribute('data-theme', theme);
+        document.documentElement.setAttribute('data-theme', stored || preferred());
+        if (mode === 'system' && dark && dark.addEventListener) {
+          dark.addEventListener('change', function() {
+            if (!localStorage.getItem('theme')) {
+              document.documentElement.setAttribute('data-theme', preferred());
+            }
+          });
+        }
 
         window.toggleTheme = function() {
           const current = document.documentElement.getAttribute('data-theme');
@@ -3097,6 +3264,29 @@ exports[`ReactBuilder behavioral baseline characterizes representative routes, m
               "type": "text",
               "value": 
 "
+    "
+,
+            },
+            {
+              "attributes": [
+                [
+                  "content",
+                  "/prose",
+                ],
+                [
+                  "property",
+                  "og:url",
+                ],
+              ],
+              "children": [],
+              "name": "meta",
+              "namespace": "http://www.w3.org/1999/xhtml",
+              "type": "element",
+            },
+            {
+              "type": "text",
+              "value": 
+"
     
     "
 ,
@@ -3109,10 +3299,23 @@ exports[`ReactBuilder behavioral baseline characterizes representative routes, m
                   "value": 
 "
       (function() {
-        // Theme handling
+        // Theme handling: a theme the visitor chose with the switch, else the
+        // site's mode; system follows the visitor's own preference.
+        const mode = 'light';
+        const dark = window.matchMedia
+          ? window.matchMedia('(prefers-color-scheme: dark)')
+          : null;
+        const preferred = () =>
+          mode === 'system' ? (dark && dark.matches ? 'dark' : 'light') : mode;
         const stored = localStorage.getItem('theme');
-        const theme = stored || 'light';
-        document.documentElement.setAttribute('data-theme', theme);
+        document.documentElement.setAttribute('data-theme', stored || preferred());
+        if (mode === 'system' && dark && dark.addEventListener) {
+          dark.addEventListener('change', function() {
+            if (!localStorage.getItem('theme')) {
+              document.documentElement.setAttribute('data-theme', preferred());
+            }
+          });
+        }
 
         window.toggleTheme = function() {
           const current = document.documentElement.getAttribute('data-theme');
@@ -3817,6 +4020,29 @@ exports[`ReactBuilder behavioral baseline characterizes representative routes, m
               "type": "text",
               "value": 
 "
+    "
+,
+            },
+            {
+              "attributes": [
+                [
+                  "content",
+                  "/canvas",
+                ],
+                [
+                  "property",
+                  "og:url",
+                ],
+              ],
+              "children": [],
+              "name": "meta",
+              "namespace": "http://www.w3.org/1999/xhtml",
+              "type": "element",
+            },
+            {
+              "type": "text",
+              "value": 
+"
     
     "
 ,
@@ -3829,10 +4055,23 @@ exports[`ReactBuilder behavioral baseline characterizes representative routes, m
                   "value": 
 "
       (function() {
-        // Theme handling
+        // Theme handling: a theme the visitor chose with the switch, else the
+        // site's mode; system follows the visitor's own preference.
+        const mode = 'light';
+        const dark = window.matchMedia
+          ? window.matchMedia('(prefers-color-scheme: dark)')
+          : null;
+        const preferred = () =>
+          mode === 'system' ? (dark && dark.matches ? 'dark' : 'light') : mode;
         const stored = localStorage.getItem('theme');
-        const theme = stored || 'light';
-        document.documentElement.setAttribute('data-theme', theme);
+        document.documentElement.setAttribute('data-theme', stored || preferred());
+        if (mode === 'system' && dark && dark.addEventListener) {
+          dark.addEventListener('change', function() {
+            if (!localStorage.getItem('theme')) {
+              document.documentElement.setAttribute('data-theme', preferred());
+            }
+          });
+        }
 
         window.toggleTheme = function() {
           const current = document.documentElement.getAttribute('data-theme');

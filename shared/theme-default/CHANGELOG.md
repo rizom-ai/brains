@@ -1,5 +1,51 @@
 # @brains/theme-default
 
+## 0.2.0-alpha.242
+
+### Patch Changes
+
+- [#1813](https://github.com/rizom-ai/brains/pull/1813) [`6e9b143`](https://github.com/rizom-ai/brains/commit/6e9b143ef8f5565c9d221343deb3d2cfe4edebe0) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The four theme packages no longer ship their `src/` folder. Their exports resolve only to `dist`, so those files could not be imported, and a site build reads a theme only as the CSS string `dist` exports.
+
+## 0.2.0-alpha.241
+
+### Patch Changes
+
+- [#1805](https://github.com/rizom-ai/brains/pull/1805) [`4e06991`](https://github.com/rizom-ai/brains/commit/4e0699134bf2eab78637ae9deeeb85dda00f9c76) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Each of these packages now ships a README: what it is, the `brain.yaml` that uses it and its license. Before, their npm pages were empty. `@rizom/theme-books` also links its own README as its homepage instead of the default theme's.
+
+## 0.2.0-alpha.240
+
+### Patch Changes
+
+- [#1688](https://github.com/rizom-ai/brains/pull/1688) [`1d199f9`](https://github.com/rizom-ai/brains/commit/1d199f9a9c43fde18dba1d131c73028c4e59e9bf) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Sites and themes now declare `bun >=1.5.0` in `engines`, matching the Bun that Brains need.
+
+## 0.2.0-alpha.239
+
+### Patch Changes
+
+- [#1465](https://github.com/rizom-ai/brains/pull/1465) [`90ac773`](https://github.com/rizom-ai/brains/commit/90ac773dcc8410a0096cafa6d6e1d76b4fa301b8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Declare the theme's fonts from the brain's own `/fonts` instead of importing them from Google Fonts. The rizom.ai theme leaves out the default theme's self-hosted faces, as it left out its Google imports.
+
+## 0.2.0-alpha.238
+
+### Patch Changes
+
+- [#1360](https://github.com/rizom-ai/brains/pull/1360) [`ee16357`](https://github.com/rizom-ai/brains/commit/ee1635730fbdd5af35e1a7a41c61a3f935594a09) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A paperstage on any site can play on the rizom stage, rizom.ai's night, by naming `stage: rizom`: the default theme carries it (also as `paperstageStageCSS`), with its own type. rizom.ai still plays every paperstage that names no stage on it.
+
+## 0.2.0-alpha.237
+
+### Patch Changes
+
+- [#1275](https://github.com/rizom-ai/brains/pull/1275) [`1fd0246`](https://github.com/rizom-ai/brains/commit/1fd0246b9ef7af2b5fbb6d27d693687c9fe807c1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Small colored text and the words on colored buttons are easier to read, in light and dark mode, and each theme keeps its colors:
+
+  - The default theme's amber is a shade deeper on paper, so tag labels and links in amber read clearly on every paper background.
+  - On rizom.ai in light mode, buttons on the plain brass (the public dashboard's Ask, Studio's buttons, forms) set their words in the dark night ink instead of pale ink, and a hovered button keeps its brass. Buttons in the Work and Foundation rooms and on the deep brass keep their pale words. The Foundation's moss is a shade deeper on paper, so moss labels read on every paper surface.
+  - The Fourth's site keeps its mint. In Studio and on the public dashboard in the light look, small mint labels use a deeper mint of the same hue that reads on white.
+
+## 0.2.0-alpha.236
+
+### Patch Changes
+
+- [#1268](https://github.com/rizom-ai/brains/pull/1268) [`b3672ac`](https://github.com/rizom-ai/brains/commit/b3672aca42f28facd998fd94601dcc1d3ccddff3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Small muted text (dates, labels, counts, and on rizom.ai the secondary buttons) is now easy to read on every background these themes draw, in light and dark mode: it meets WCAG AA contrast (4.5:1) where it used to fall to 3.6:1 on the deeper paper tones. Each theme keeps its colors; the muted text is only a shade darker on light backgrounds and a shade brighter on dark ones. A brain's public dashboard, which uses the brain's site theme, gains the same.
+
 ## 0.2.0-alpha.235
 
 ### Patch Changes

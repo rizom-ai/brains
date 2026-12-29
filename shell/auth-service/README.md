@@ -32,9 +32,37 @@ Synchronous metadata access does not admit work. The account-settings backend is
 
 ## OAuth client registration
 
-The authorization server advertises Client ID Metadata Document (CIMD) support. HTTPS URL client IDs are resolved on authorization, validated against the document's exact `client_id` and `redirect_uris`, cached according to HTTP cache headers, and persisted for code and token exchange. Document fetches reject local/private destinations, validate redirects, time out, and enforce the 5 KiB response limit. CIMD currently supports public clients using `token_endpoint_auth_method: "none"`.
+The authorization server advertises Client ID Metadata Document (CIMD) support. HTTPS URL client IDs are resolved on authorization, validated against the document's exact `client_id` and `redirect_uris`, cached according to HTTP cache headers, and persisted for code and token exchange. Document fetches reject local/private destinations, validate redirects, time out, and enforce the 5 KiB response limit. CIMD clients are registered as public clients: a document is accepted when it can authenticate with `none`, either as its only `token_endpoint_auth_method` or as an entry in `token_endpoint_auth_methods_supported`.
 
 The deprecated Dynamic Client Registration endpoint remains available at `/register` for compatibility. It accepts `application_type` and enforces its redirect URI constraints when supplied. Dynamically registered credentials are bound to the authorization-server issuer that created them; CIMD URL identifiers remain portable across authorization servers as required by the specification.
+
+## Cookies
+
+Every cookie this package sets is `HttpOnly`, `SameSite=Lax`, `Secure` and `Path=/` with no `Domain`, and its name starts with `__Host-`. A browser then takes it only from this brain's own host, so a site on a sibling subdomain can neither plant one nor receive it.
+
+- `__Host-brains_auth_session`: the browser session, 12 hours.
+- `__Host-brains_brain_sign_in`: ties signing in through another brain to the browser that started it, 10 minutes.
+- `__Host-brains_preview`: the preview login, on the preview's own host.
+- `__Host-brains_notifications`: this browser's reminders, one year. It cannot sign in.
+
+On plain `http://localhost` the first three drop the prefix and `Secure`, because not every browser takes `Secure` cookies there. `isSecureRequest` decides it from the host the request reached, never from a setting. A deployed brain accepts no unprefixed session cookie; it clears one from before the prefix when a browser sends it to an auth route.
+
+## Signing in through another brain
+
+A person can sign in to this brain through another brain they have an account on, with no passkey here. This brain is an OpenID Connect client of that brain, without registration: it serves its client metadata document at `/auth/brain-sign-in/client.json` and its callback at `/auth/brain-sign-in/callback`.
+
+- **Linking.** On the Account page a signed-in person enters the other brain's domain. `POST /auth/brain-sign-in/start` reads that brain's OpenID configuration and answers where to send the browser, with PKCE, a state, a nonce and a cookie that ties the round trip to this browser. The person signs in there and approves. The callback exchanges the code, verifies the ID token against the other brain's JWKS (ES256, issuer, audience, nonce, expiry), revokes the refresh token it was issued, and records a verified `oauth` claim, issuer and subject, on the person. The Account page lists linked brains.
+- **Signing in.** The login page's "Sign in with your brain" starts the same round trip signed out. It starts only toward an issuer some person here has linked, refused before any request otherwise. The callback finds the active person who linked that account and starts this brain's ordinary session, so Studio and a Claude `/authorize` continue from it.
+- **Coming in with an invitation.** The page a setup link opens offers "Use your brain" beside creating a passkey, to people who were invited or sent a new link, not to the first person of a new brain. The setup link stays the proof that they were reached: it is checked before that brain is asked anything, and again when they come back. Recording the brain, making them active and using up the link are one transaction, so nobody is left active without a way in, or with a brain on an account that never opened. An account another person here holds is refused. After any refusal the link still works, and they can create a passkey.
+- **Who can act as whom.** Whoever runs the other brain can sign in here as each person who linked it, with that person's role here, and as nobody else. When that brain is away, sessions and Claude connections already given out go on; a new sign-in needs a passkey here, or a new setup link from an admin.
+- **The way back** belongs to the browser that started it. The other brain knows the state, so whoever arrives without the cookie learns nothing of what was started, an invitation's link least of all, and does not use it up. The answer names the brain that gives it (`iss`, RFC 9207); one from another brain than the one asked is refused before its code is sent anywhere.
+- **Requests to the other brain** go only to public addresses, through the check CIMD fetches use, never follow redirects, and must stay on that brain's origin. Every refusal is audited as `auth.brain_sign_in.failed` with a reason, and the page offers the passkey.
+- **Starting is bounded.** A network (an IPv4 /24 or IPv6 /64, of the visitor's address as the host resolves it) can start 30 sign-ins in ten minutes, and all networks together 1,000; past that the answer is 429 with `Retry-After`. People signed in or invited here are counted apart from strangers on the login page. The other brain's configuration is read once a minute at most, and ten seconds after a failure.
+- **As the brain signed in through,** a request asking only `openid` and `profile` from a client named by its metadata document reads "Sign in to <host> as <name>?", with the host from the client id. The approval is remembered per person and client; a later sign-in with a session here passes without asking until the person removes it on their Account page.
+
+- **Removing.** The person removes a linked brain under Account → Security, an admin on the People page. It ends the person's sessions, the one doing it included, their refresh tokens with the access tokens issued under them, authorization codes not yet redeemed, and app passwords. It is one transaction: if any part fails the link stands and can be removed again. A sign-in, app password or Claude connection that finishes at the same moment is refused, because each is written only while the link, session or code behind it still stands. The page then returns to the login. A person keeps at least one passkey or linked brain: the statement that removes either also checks another remains. An admin's revocation of a passkey is not held to that, so a lost or stolen one can always be revoked.
+- **The Matrix account there comes along.** The brain signed in through names the person's account on its own homeserver as `matrix_user_id` under the `profile` scope, only once a sign-in through its homeserver proved it. This brain takes it over when the verified ID token's issuer has the same host as the account's server name, and never the brain's own bot; anything else is ignored and audited as `auth.brain_sign_in.matrix_ignored`. It is brought up to date on each sign-in, has the link as its source, and goes with it. An account another person here holds stays theirs, and one linked by hand keeps its own source. `auth:identity-linked` announces a new one by id, without its address.
+- **Set up without a passkey.** A brain whose people sign in only through linked brains counts as set up and offers no first-passkey link. `brain auth reset-passkeys` removes linked brains too, so recovery still gets one.
 
 ## Subject and permission model
 
@@ -50,6 +78,29 @@ Request authorization follows one path:
 
 Exact grants from `brain.yaml` are first-start bootstrap and explicit recovery input, not a request-time authorization fallback. Reversible channel destinations remain private person claims and are omitted from public responses, model context, logs, invitation attempts, and audit metadata.
 
+Revoking a person's access (all sessions, a role change, suspension, access reinitialization) ends their sessions, then their authorization codes, then their refresh tokens with the access tokens issued under them, and any sign-in with another brain they started. The token exchange does not rely on that cleanup: a code is refused unless its person is active and the session it was approved from was not revoked, checked when the code is consumed and again as the refresh token is written.
+
+## Individual read grants
+
+Ordinary invitations can create Public readers. Peer invitations still require Trusted or Admin. Activation verifies the delivery identity but grants no record access. A separate active Admin action grants read access to an active person and one entity instance. Grants, retry receipts and content-free audit events are private to `auth.db`. Studio rechecks the current instance in the entity store; ordinary role-scoped reads never consult these grants.
+
+A grant can also name a people group instead of a person. Groups, their members and group grants are private to `auth.db` as well. Membership is read at each access, never copied into grants: a person reads a group's records while they are an active member, from the moment they are added until they are removed or the group is deleted. A person named directly and through a group has one grant per record, their own first. What a member holds through a group is identified per stay in the group, so leaving and rejoining never revives private chat answers from the earlier stay.
+
+Only the transaction that creates a grant triggers a private notice after commit. A group grant notifies each current member once; adding a member later sends no notice. Delivery rechecks the account, grant, instance and verified destination and uses the grant ID for deduplication. There is no default recipient, automatic resend or rollback on delivery failure. See [Studio sharing](../../plugins/studio/README.md#share-a-note-file-or-reference-page).
+
+## Channel identities
+
+A channel is an explicitly registered, app-scoped type owned by exactly one message-interface plugin. This is an operator decision; revising it requires operator sign-off.
+
+- **Descriptors and providers are separate registrations**, both owned by the channel's interface. A descriptor is browser-safe metadata: display name, subject label and subject pattern. A delivery provider is keyed by channel type, has dynamic availability, and performs sends. One interface may register several descriptors: `interfaces/chat` registers `discord` and `slack`.
+- **Identity types are validated text.** A type is valid if it is a reserved auth or credential kind (`passkey`, `oauth`, `did`, `a2a`, `mcp`) or a finalized registered channel type. Every write path rejects any other type, so an uninstalled or misspelled channel cannot create a dangling grant. An identity store used without a channel registry accepts only the legacy `email` and `discord` channel types.
+- **Connecting a channel is a per-person Admin action.** The Admin People workspace attaches a channel identity to a person, validated against the descriptor's subject pattern and audited as `auth.identity.attached` or `auth.identity.detached`. The person's role then governs messages from that channel subject. An Admin attaching a channel ID vouches for it: Admin-asserted identities are authoritative for role resolution.
+- **Lookup subjects stay hashed; deliverable subjects stay private.** Lookup uses `normalizeIdentityKey` and `hashIdentityKey`. A raw deliverable destination may persist only on its private person claim, never in invitation attempts, audit metadata, logs, model context, public cards or broad roster projections.
+- **Automatic and manual delivery are explicit modes.** Automatic delivery requires a registered, currently available provider, checked outside the auth transaction just before account creation, and fails before creation when absent. Manual delivery is never an implicit fallback: it requires a descriptor that allows it, an active Admin, same-origin explicit confirmation, a current unconsumed token and a content-free audit event.
+- **Outbound-only interfaces are first-class.** A message interface does not require a listener, daemon or conversation ingestion; `interfaces/email` owns the `email` channel and only sends.
+
+Self-service channel connection, where a person proves their own channel, is not implemented.
+
 ## Invitations and setup
 
 Invitations and provider attempts are durable, separate rows. Account creation is transactionally idempotent; provider work occurs outside the transaction. Automatic delivery requires an available registered channel provider. Explicit manual delivery stays pending until an active Admin confirms it. Resend rotates the setup token, cancellation is terminal, and only provider acceptance or audited manual confirmation makes the current delivery claimable.
@@ -63,6 +114,8 @@ Two destructive or deliberate local recovery commands operate directly on `auth.
 - `brain auth reset-passkeys --yes` clears passkeys and active authentication/setup state while preserving users, non-passkey identities, OAuth clients, and signing keys;
 - `brain auth reinitialize-access --yes` reapplies exact bootstrap grants and Anchor bindings from configuration.
 
+`brain restore` instead calls `@brains/auth-service/restore` on the verified private copy, without starting the runtime. A single transaction revokes sessions, browser notification bindings, Drive app passwords and refresh tokens, invalidates setup links, challenges and authorization codes, and retires the OAuth signing key in favor of a new one. The same transaction marks unfinished invitations and delivery attempts failed (`delivery_unconfirmed_after_restore`) so the interruption supervisor cannot issue replacement links. An Admin can review and resend one invitation at a time. It keeps the separate A2A identity, people, passkeys and client registrations. This does not reconcile changes to durable trust since capture.
+
 See the [CLI reference](../../packages/brain-cli/docs/cli-reference.md) for flags and operational cautions.
 
 ## Implementation map
@@ -73,5 +126,8 @@ See the [CLI reference](../../packages/brain-cli/docs/cli-reference.md) for flag
 - [`user-management-service.ts`](./src/user-management-service.ts) — role/status and Admin/Anchor invariants
 - [`invitation-service.ts`](./src/invitation-service.ts) — invitation transactions and lifecycle
 - [`auth-request-router.ts`](./src/auth-request-router.ts) — OAuth, WebAuthn, setup, Admin, and Account route dispatch
+- [`brain-sign-in.ts`](./src/brain-sign-in.ts) — signing in through another brain: client metadata, round trip and ID token verification
+- [`sign-in-approval-store.ts`](./src/sign-in-approval-store.ts) — sign-ins this brain approved for another brain
+- [`public-destination.ts`](./src/public-destination.ts) — the public-address check for every fetch a visitor can direct
 - [`auth-operation-scope.ts`](./src/auth-operation-scope.ts) — concurrent facade-operation ownership and shutdown admission barriers
 - [`test/`](./test/) — database, clean-cutover, authorization, endpoint, invitation, and recovery coverage

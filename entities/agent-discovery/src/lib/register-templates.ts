@@ -1,7 +1,4 @@
-import { createTemplate } from "@brains/templates";
-import type { Template } from "@brains/templates";
 import { z } from "@brains/utils/zod";
-import { paginationInfoSchema } from "@brains/plugins";
 import {
   AgentListTemplate,
   type AgentListProps,
@@ -25,6 +22,11 @@ import {
   AGENT_PROXIMITY_DATASOURCE_ID,
   AGENT_PROXIMITY_TEMPLATE_NAME,
 } from "./constants";
+import {
+  createTemplate,
+  type Template,
+  paginationInfoSchema,
+} from "@brains/sdk/internal/presentation";
 
 const agentStatusSchema = z.enum(["discovered", "approved", "archived"]);
 

@@ -8,6 +8,16 @@ served it redirect with `303` to Studio's `/chat`, which owns authentication;
 without Studio they return `404`. Guest-origin Ask remains a guest surface even
 for signed-in owners.
 
+## Check Chat after deployment
+
+Use the current web process only, from its start. From the repository root, pass the fixed outcome markers, not private logs or cookies:
+
+```sh
+docker logs "$WEB_CONTAINER" 2>&1 | grep -Eo 'studio-chat-read (sessions|history|draft|canvas) (ok|partial|failed)' | bun scripts/verify-chat-deployment.ts https://brain.example
+```
+
+The check verifies the public login redirect and rejection of anonymous session and continuity requests. It also checks the latest outcome for each signed-in read: listing sessions, reading conversation history, reading a draft and restoring canvas state. The server logs the first outcome and changes only, without identifiers, titles, text or exception details. A partial list or server failure fails the check (exit 1). Missing evidence, including a quiet deployment or disabled info logs, means **not observed** (exit 2), never success. Exit 0 requires all four successful reads and the public access checks. The reads can come from different sessions. This is not a check of writes or assistant execution.
+
 ## Public boundary
 
 `@rizom/brain/chat` owns the supported browser-safe domain schemas, paths, and
@@ -20,26 +30,54 @@ re-exported from `@rizom/brain`.
 ## Audience boundary
 
 - Studio Chat is limited to Trusted and Admin actors;
-- anonymous visitors chat only through guest Ask, and only while the owner has it switched on;
+- anonymous visitors chat only through guest Ask, and only while the brain's budget has money left;
 - when guest policy does not apply, `/ask` redirects to Studio Chat (or returns `404` without Studio).
 
-## Owner-switched guest chat
+## Optional network consultation on Ask
+
+Set `networkConsultation: true` in the `web-chat` configuration to offer a
+separate account action in the mounted `/ask` box. It defaults off. This needs
+browser auth, agent discovery, A2A and a working guest policy. The site origin
+only (not preview) can request a review. Ordinary turns remain guest turns,
+even for an owner. There is no new signup, Studio grant or guest messaging tool.
+
+The existing screening call can suggest a second opinion. Only an admitted,
+settled, screened question with a matching public, approved specialist can
+lead to an offer. Sign in with an existing active local account, then review the
+exact message and all selected domains. A changed question must be asked
+locally again for fresh screening and routing. The server keeps offers in
+memory for ten minutes, with up to three reviews of two minutes each. A send
+consumes the offer before dispatch. Restarting cannot replay it. Each peer is
+asked once as a public caller, never with the site's trusted Brain credentials.
+
+The separate account conversation records review and outcome until the guest
+policy’s idle interval has elapsed from review creation, without renewal. It
+is excluded from chat listings, memory tracking and FAQ capture. The visitor's
+local answer, history and FAQ evidence do not absorb those messages. Deleting
+the guest conversation does not erase account records or copies held by peers.
+
+## Budget-managed guest chat
 
 With guest configuration omitted, the runtime derives its origins from deployment
-context: the site itself and, when it has its own host, its preview. One switch,
-one monthly budget and one set of limits cover both. Guest chat stays off until
-the owner switches it on in Studio with a monthly budget. Existing `guest: false`
-blocks this; `guest: local-test` remains a separate loopback-only test convention.
+context: the site itself and, when it has its own host, its preview. One set of
+limits covers both. Guest chat spends from the brain's one budget for calls
+made for other people, kept by `@brains/public-spend` and set in Studio under
+Brain → Spending. It is open exactly while that budget is set and has money
+left, and the guest profile is ready; there is no separate switch. Existing
+`guest: false` blocks this; `guest: local-test` remains a separate
+loopback-only test convention.
 
-On the authenticated site origin, `GET /api/chat/guest/access` reports the
-switch, budget and this month's charges without invoking a model. `POST` accepts
-only `{"enabled":true}` or `{"enabled":false}`, requires an Admin browser session
-and a same-origin JSON request, and cannot override the origins, limits or
-accounting. Switching on reuses the budget last set in Studio.
+`/ask` and the guest assets are served once a budget is set; with none, `/ask`
+redirects to Studio Chat. The Ask box record and the public Ask door follow the
+budget: the guest-maintenance daemon checks it every minute and, when the door
+opened or closed, rewrites the record and asks the site builder to build every
+built site again, so the homepage Ask box appears or goes with it. A budget that
+cannot be read changes nothing.
 
-Each answer is charged what it measurably cost, or a fixed cap when that cannot
-be measured; the budget starts over on the 1st (UTC). Background generation and
-indexing are accounted separately.
+Each answer holds its cap on the brain's budget while it runs and is charged what
+it measurably cost, or the cap when that cannot be measured. A budget set for
+guest chat before the brain had one becomes the brain's, with the month's
+charge. Background generation and indexing are accounted separately.
 
 Only declared guest routes and their presentation assets are served; each host
 accepts guest requests only from its own pages. Management and other APIs stay
@@ -50,7 +88,7 @@ can lose its locators; this is not automatic credential or locator recovery.
 ## Public page composition
 
 The installed site owns `/ask` chrome. After guest admission, Web Chat returns a
-`SitePageResponse`: Webserver can serve the generated page at the same path from
+`SitePageResponse`: the HTTP host can serve the generated page at the same path from
 that host's active site output, retaining the handler's cache policy. Denials,
 redirects and ordinary authenticated responses never delegate to site output.
 Apps without a generated Ask page retain a headerless standalone fallback.
@@ -115,6 +153,27 @@ its guest hooks. Credentials and locators follow the boundaries above; guest
 access never becomes an operator session. Studio owns operator browser state,
 including session selection, uploads, approvals, rename, archive and confirmed
 permanent deletion. Both use the existing Web Chat API and conversation service.
+
+## Shared chats
+
+A chat is its owner's alone, admins included, until the owner shares it with
+the team, a people group or certain people (`sharedWith` in its metadata).
+A chat from before chats had owners stays the admins'.
+
+- **Reading:** they read it from the beginning and go on with it under their own
+  names. Access is checked on every request, so ending the sharing, or leaving
+  the group, closes the chat at once. Only the owner shares, renames, archives
+  or deletes it.
+- **What stays with the owner:** an answer that may hold what the team cannot
+  see, with its question. An admin's answer records whether everything it was
+  made from is the team's to read (`answerLevel`, `shell/ai-service/src/answer-level.ts`).
+  Only records read with `system_search`, `system_get` and `system_list` can
+  show that. Any other tool leaves the answer with the owner, and so does an
+  earlier answer it could repeat. An answer without that record counts at the
+  level it was given at. The owner sees which ones these are; the others are not
+  told, in the history, the title, the search or the model's own view.
+- **New answers** keep to what the team may see, whoever asks
+  ([Interface Setup](../../docs/interface-setup.md#what-the-brain-shows-in-a-shared-place)).
 
 ## Inbox conversations
 

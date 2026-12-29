@@ -85,6 +85,90 @@
       "when": 1786606188029,
       "tag": "0011_vengeful_raider",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1794922766961,
+      "tag": "0012_fuzzy_spot",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "6",
+      "when": 1795693719005,
+      "tag": "0013_sweet_victor_mancha",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "6",
+      "when": 1796544879262,
+      "tag": "0014_new_marten_broadcloak",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "6",
+      "when": 1796553481725,
+      "tag": "0015_free_screwball",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "6",
+      "when": 1797434822239,
+      "tag": "0016_notification_device",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "6",
+      "when": 1797526356234,
+      "tag": "0017_entity_read_grants",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "6",
+      "when": 1797865094705,
+      "tag": "0018_sign_in_approvals",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "6",
+      "when": 1797899793798,
+      "tag": "0019_people_groups",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "6",
+      "when": 1797999436417,
+      "tag": "0020_group_rooms",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "6",
+      "when": 1798185544724,
+      "tag": "0021_linked_brain_issuer_key",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "6",
+      "when": 1798226049438,
+      "tag": "0022_code_session",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "6",
+      "when": 1798226602372,
+      "tag": "0023_operator_setup_link",
+      "breakpoints": true
     }
   ]
 }

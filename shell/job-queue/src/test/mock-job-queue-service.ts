@@ -1,4 +1,5 @@
 import { mock } from "bun:test";
+import { toSdkError } from "@brains/contracts";
 import type {
   IJobQueueService,
   JobInfo,
@@ -85,6 +86,7 @@ export function createMockJobQueueService(
       retryCount: 0,
       maxRetries: request.options?.maxRetries ?? 3,
       lastError: null,
+      lastErrorPublic: null,
       createdAt: now,
       scheduledFor: request.options?.delayMs
         ? now + request.options.delayMs
@@ -139,6 +141,7 @@ export function createMockJobQueueService(
       return Promise.resolve(id);
     }),
     dequeue: mock(() => Promise.resolve(returns.dequeue ?? null)),
+    getSlottedTypes: mock(() => []),
     startWorkerSession: mock(() => Promise.resolve()),
     heartbeatWorkerSession: mock(() => Promise.resolve(true)),
     endWorkerSession: mock(() => Promise.resolve(true)),
@@ -152,6 +155,7 @@ export function createMockJobQueueService(
           status: "completed",
           result,
           lastError: null,
+          lastErrorPublic: null,
           completedAt: Date.now(),
         });
       }
@@ -164,9 +168,15 @@ export function createMockJobQueueService(
           ...job,
           status: "failed",
           lastError: error.message,
+          lastErrorPublic: toSdkError(error).toJSON(),
           completedAt: Date.now(),
         });
       }
+      return Promise.resolve(true);
+    }),
+    release: mock((jobId: string) => {
+      const job = jobs.get(jobId);
+      if (job) jobs.set(jobId, { ...job, status: "pending", attemptId: null });
       return Promise.resolve(true);
     }),
     update: mock(() => Promise.resolve(true)),
@@ -194,6 +204,7 @@ export function createMockJobQueueService(
           latestClaimAgeMs: null,
           oldestProcessingAgeMs: null,
           staleLeaseCount: 0,
+          unclaimablePending: 0,
           workerSessions: {
             total: 1,
             active: 1,
@@ -213,6 +224,15 @@ export function createMockJobQueueService(
           ),
       ),
     ),
+    async reserveUnusedArtifact(id): Promise<(() => void) | null> {
+      const active = await this.getActiveJobs();
+      return active.some(
+        (job) =>
+          job.data.includes(id) || job.data.includes(encodeURIComponent(id)),
+      )
+        ? null
+        : (): void => {};
+    },
     getRecentJobs: mock((_types?: string[], limit = 20) =>
       Promise.resolve(
         (returns.getRecentJobs ?? Array.from(jobs.values()))

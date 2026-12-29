@@ -1,60 +1,80 @@
 import { parseConversationMessageMetadata } from "@brains/conversation-service";
+import { canWriteGroups, sameGroups } from "@brains/contracts";
 import type {
   BaseEntity,
   CreateExecutionContext,
   CreateInput,
   EntityMutationEventContext,
 } from "@brains/entity-service";
-import type { Tool, ToolContext, ToolResponse } from "@brains/mcp-service";
-import type {
-  EntityAction,
-  PermissionService,
-  UserPermissionLevel,
-} from "@brains/templates";
+import {
+  actingPermissionLevel,
+  type Tool,
+  type ToolContext,
+  type ToolResponse,
+} from "@brains/mcp-service";
 import { getErrorMessage } from "@brains/utils/error";
 import type { z } from "@brains/utils/zod";
-import { assertEntityActionAllowed } from "./entity-action-policy";
+import { entityActionRefusal } from "./entity-action-policy";
 import type { SystemServices } from "./types";
 import { isRecord } from "@brains/utils/is-record";
+import { permissionToVisibilityScope } from "@brains/entity-service";
+import { PermissionService } from "@brains/templates";
 
 const PLUGIN_ID = "system";
 
-const ROLE_LABELS: Record<UserPermissionLevel, string> = {
-  admin: "Admin",
-  trusted: "Trusted",
-  public: "Public",
-};
+/** A guard's outcome: the value it let through, or the response refusing it. */
+export type Guarded<T> =
+  { kind: "error"; result: ToolResponse } | { kind: "ok"; value: T };
 
-export function checkEntityActionPermission(
-  permissionService: PermissionService,
-  context: ToolContext,
-  entityType: string,
-  action: EntityAction,
-): ToolResponse | undefined {
-  const requiredLevel = permissionService.getRequiredEntityActionLevel(
-    entityType,
-    action,
-  );
-  if (!requiredLevel) return undefined;
+/**
+ * The answer to a lookup that found nothing. Someone who may see more than
+ * the shared place they ask from is offered to do it in private, in the same
+ * words whether or not there is anything to find there.
+ */
+export function notFoundHere(error: string, context: ToolContext): string {
+  const shown = context.userPermissionLevel ?? "public";
+  return PermissionService.hasPermission(shown, actingPermissionLevel(context))
+    ? error
+    : `${error}. Only what everyone in this conversation may see was looked at. Say so, and offer to do it privately instead.`;
+}
 
-  const verb = `${action[0]?.toUpperCase()}${action.slice(1)}`;
+/**
+ * Why this caller may not leave a record kept for the groups `next` names,
+ * or nothing. Naming one opens the record to its members, so only an Admin
+ * changes them; and a public record is kept for no group.
+ */
+export function groupsRefusal(
+  acting: Parameters<typeof canWriteGroups>[0],
+  stored: readonly string[] | undefined,
+  next: Pick<BaseEntity, "visibility" | "groups">,
+): string | undefined {
+  if (!canWriteGroups(acting, stored, next.groups))
+    return "Only an Admin changes the groups a record is kept for.";
+  return next.visibility === "public" &&
+    next.groups?.length &&
+    !sameGroups(stored, next.groups)
+    ? "A public record is not kept for groups. Set visibility to restricted, or remove the groups."
+    : undefined;
+}
 
-  if (requiredLevel === "never") {
-    return {
-      success: false,
-      error: `${verb} ${entityType} is not allowed through system tools.`,
-    };
-  }
+/** A guard's refusal, as the tool response it returns. */
+export function guardRefusal(result: ToolResponse): {
+  kind: "error";
+  result: ToolResponse;
+} {
+  return { kind: "error", result };
+}
 
-  const userLevel = context.userPermissionLevel ?? "public";
-  if (permissionService.hasPermission(userLevel, requiredLevel)) {
-    return undefined;
-  }
-
-  return {
+/** A guard's refusal with this error, and the code a caller can match on. */
+export function guardError(
+  error: string,
+  code?: string,
+): { kind: "error"; result: ToolResponse } {
+  return guardRefusal({
     success: false,
-    error: `${verb} ${entityType} requires ${ROLE_LABELS[requiredLevel]} permission; your current permission is ${ROLE_LABELS[userLevel]}.`,
-  };
+    error,
+    ...(code !== undefined && { code }),
+  });
 }
 
 /**
@@ -70,15 +90,22 @@ export function createSystemTool<TSchema extends z.ZodObject<z.ZodRawShape>>(
     context: ToolContext,
   ) => Promise<ToolResponse>,
   options: {
+    localDescription?: string;
     visibility?: Tool["visibility"];
     sideEffects?: Tool["sideEffects"];
-  } = {},
+    keepsToPlace?: true;
+    outputSchema: NonNullable<Tool["outputSchema"]>;
+  },
 ): Tool {
-  const { visibility = "admin", sideEffects } = options;
+  const { visibility = "admin", sideEffects, keepsToPlace } = options;
   return {
     name: `${PLUGIN_ID}_${name}`,
     description,
+    ...(options.localDescription && {
+      localDescription: options.localDescription,
+    }),
     inputSchema: inputSchema.shape,
+    outputSchema: options.outputSchema,
     handler: async (input, context): Promise<ToolResponse> => {
       const parseResult = inputSchema.safeParse(input);
       if (!parseResult.success) {
@@ -95,6 +122,7 @@ export function createSystemTool<TSchema extends z.ZodObject<z.ZodRawShape>>(
     },
     visibility,
     ...(sideEffects ? { sideEffects } : {}),
+    ...(keepsToPlace && { keepsToPlace }),
   };
 }
 
@@ -102,6 +130,26 @@ export {
   createConfirmationGate,
   type ConfirmationGate,
 } from "@brains/mcp-service";
+
+/** The caller context a plugin's create check, interceptor or upload saver sees. */
+export function createExecutionContextFrom(
+  toolContext: ToolContext,
+): CreateExecutionContext {
+  return {
+    interfaceType: toolContext.interfaceType,
+    actor: toolContext.actor,
+    userPermissionLevel: toolContext.userPermissionLevel ?? "public",
+    ...(toolContext.actorPermissionLevel && {
+      actorPermissionLevel: toolContext.actorPermissionLevel,
+    }),
+    ...(toolContext.conversationId && {
+      conversationId: toolContext.conversationId,
+    }),
+    ...(toolContext.channelId && { channelId: toolContext.channelId }),
+    ...(toolContext.channelName && { channelName: toolContext.channelName }),
+    ...(toolContext.readers && { readers: toolContext.readers }),
+  };
+}
 
 export type CreateInterceptorOutcome =
   | { kind: "handled"; result: ToolResponse }
@@ -122,13 +170,10 @@ export async function runCreateInterceptor(
   createInput: CreateInput,
   toolContext: ToolContext,
 ): Promise<CreateInterceptorOutcome> {
-  const executionContext: CreateExecutionContext = {
-    interfaceType: toolContext.interfaceType,
-    actor: toolContext.actor,
-    ...(toolContext.channelId && { channelId: toolContext.channelId }),
-    ...(toolContext.channelName && { channelName: toolContext.channelName }),
-  };
-  const interception = await interceptor(createInput, executionContext);
+  const interception = await interceptor(
+    createInput,
+    createExecutionContextFrom(toolContext),
+  );
   if (interception.kind === "handled") {
     return { kind: "handled", result: interception.result };
   }
@@ -144,7 +189,7 @@ export async function runCreateInterceptor(
       },
     };
   }
-  const transformedPolicyError = assertEntityActionAllowed(
+  const transformedPolicyError = await entityActionRefusal(
     services,
     transformedInput.entityType,
     "create",
@@ -158,7 +203,8 @@ export async function runCreateInterceptor(
 }
 
 /**
- * Reject an operation on an entity type that no plugin has registered.
+ * The refusal of an operation on an entity type that no plugin has
+ * registered, or undefined when the type is registered.
  *
  * Without this guard the create tool confirms and (for `prompt` creates) runs a
  * full generation pass before `EntityRegistry.getAdapter` finally throws
@@ -167,7 +213,7 @@ export async function runCreateInterceptor(
  * early rejection, and listing the available types lets the model recover by
  * choosing a type that actually exists in this brain.
  */
-export function assertEntityTypeRegistered(
+export function entityTypeRefusal(
   services: {
     entityRegistry: { hasEntityType(type: string): boolean };
     entityService: { getEntityTypes(): string[] };
@@ -191,7 +237,11 @@ export function buildEntityMutationEventContext(
       : {}),
     ...(context.channelId ? { channelId: context.channelId } : {}),
     ...(context.runId ? { runId: context.runId } : {}),
+    ...(context.playbookStep ? { playbookStep: context.playbookStep } : {}),
     ...(context.toolCallId ? { toolCallId: context.toolCallId } : {}),
+    ...(context.userPermissionLevel
+      ? { userPermissionLevel: context.userPermissionLevel }
+      : {}),
   };
   return Object.keys(eventContext).length > 0 ? eventContext : undefined;
 }
@@ -284,4 +334,83 @@ export async function isUploadRefInConversation(
     }
   }
   return false;
+}
+
+/** An entity a create replaces: the placeholder an earlier attempt left failed. */
+export interface FailedCreateTarget {
+  entityType: string;
+  id: string;
+}
+
+/**
+ * Check the id a create or generation will take. An existing entity there is
+ * refused: the caller wants system_update, or `replace` for a new copy. A
+ * placeholder whose processing failed (`status: failed`) is not content to
+ * update but an attempt to retry: for a caller who may delete it (an Admin
+ * the delete policy allows), it is returned to be replaced, so the retry is
+ * saved under the same id.
+ */
+export async function resolveCreateTarget(
+  services: SystemServices,
+  target: {
+    entityType: string;
+    candidateId: string | undefined;
+    replace: boolean;
+    /** How the refusal names the `replace` opt-in. */
+    copyHint: string;
+  },
+  toolContext: ToolContext,
+): Promise<Guarded<FailedCreateTarget | undefined>> {
+  if (target.replace || !target.candidateId) {
+    return { kind: "ok", value: undefined };
+  }
+  const existing = await services.entityService.getEntity({
+    entityType: target.entityType,
+    id: target.candidateId,
+    visibilityScope: permissionToVisibilityScope(
+      toolContext.userPermissionLevel,
+    ),
+  });
+  if (!existing) return { kind: "ok", value: undefined };
+  // Replacing deletes, so it takes the authority system_delete takes.
+  if (
+    existing.metadata["status"] === "failed" &&
+    actingPermissionLevel(toolContext) === "admin" &&
+    !(await entityActionRefusal(
+      services,
+      target.entityType,
+      "delete",
+      toolContext,
+    ))
+  ) {
+    return {
+      kind: "ok",
+      value: { entityType: existing.entityType, id: existing.id },
+    };
+  }
+  return guardError(
+    `A ${target.entityType} already exists for "${target.candidateId}". To change it, use system_update on that ${target.entityType} in this turn, without asking first; pass replace:true to ${target.copyHint}.`,
+  );
+}
+
+/** The confirmation line naming the failed placeholder a create replaces. */
+export function replacesFailedLine(target: FailedCreateTarget): string {
+  return `Replaces: failed ${target.entityType} "${target.id}"`;
+}
+
+/** Remove the failed placeholder a confirmed create replaces. */
+export async function removeFailedTarget(
+  services: SystemServices,
+  target: FailedCreateTarget | undefined,
+): Promise<ToolResponse | undefined> {
+  if (!target) return undefined;
+  try {
+    await services.entityService.deleteEntity(target);
+    return undefined;
+  } catch (error) {
+    return {
+      success: false,
+      error: getErrorMessage(error, "Failed to replace the failed entity"),
+    };
+  }
 }

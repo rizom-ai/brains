@@ -62,8 +62,10 @@ export interface ConversationActorRegistryOptions<TActor> {
   createActor: () => TActor;
   /** Whether an actor may be evicted right now (e.g. machine is idle). */
   isEvictable: (actor: TActor) => boolean;
+  /** A retained actor may need serialized cleanup before it can be evicted. */
+  onRetained?: (conversationId: string, actor: TActor) => void;
   /** Idle TTL in ms; <= 0 disables eviction entirely. */
-  idleTtlMs: number;
+  idleTtlMs: number | ((actor: TActor) => number);
   /** Queue bound per conversation before callers get a busy error. */
   maxOperationsPerConversation?: number;
 }
@@ -71,7 +73,8 @@ export interface ConversationActorRegistryOptions<TActor> {
 export class ConversationActorRegistry<TActor extends { stop(): void }> {
   private readonly createActor: () => TActor;
   private readonly isEvictable: (actor: TActor) => boolean;
-  private readonly idleTtlMs: number;
+  private readonly onRetained: ConversationActorRegistryOptions<TActor>["onRetained"];
+  private readonly idleTtlMs: ConversationActorRegistryOptions<TActor>["idleTtlMs"];
   private readonly maxOperations: number;
 
   private readonly actors = new Map<string, TActor>();
@@ -92,6 +95,7 @@ export class ConversationActorRegistry<TActor extends { stop(): void }> {
   ) {
     this.createActor = options.createActor;
     this.isEvictable = options.isEvictable;
+    this.onRetained = options.onRetained;
     this.idleTtlMs = options.idleTtlMs;
     this.maxOperations =
       options.maxOperationsPerConversation ??
@@ -185,10 +189,16 @@ export class ConversationActorRegistry<TActor extends { stop(): void }> {
   public scheduleEviction(conversationId: string): void {
     if (this.closed) return;
     const revision = this.cancelEviction(conversationId);
-    if (this.idleTtlMs <= 0) return;
+    const current = this.actors.get(conversationId);
+    if (!current) return;
+    const delay =
+      typeof this.idleTtlMs === "number"
+        ? this.idleTtlMs
+        : this.idleTtlMs(current);
+    if (delay <= 0) return;
 
     const generation = this.evictionGeneration;
-    const timedEviction = Effect.sleep(this.idleTtlMs).pipe(
+    const timedEviction = Effect.sleep(delay).pipe(
       Effect.andThen(
         Effect.sync(() => {
           if (generation !== this.evictionGeneration) return;
@@ -200,7 +210,10 @@ export class ConversationActorRegistry<TActor extends { stop(): void }> {
           if ((this.operationCounts.get(conversationId) ?? 0) > 0) {
             return;
           }
-          if (!this.isEvictable(actor)) return;
+          if (!this.isEvictable(actor)) {
+            this.onRetained?.(conversationId, actor);
+            return;
+          }
 
           actor.stop();
           this.actors.delete(conversationId);

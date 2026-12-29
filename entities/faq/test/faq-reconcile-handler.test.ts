@@ -2,21 +2,19 @@ import { beforeEach, describe, expect, it } from "bun:test";
 import { randomUUID } from "node:crypto";
 import type { ContentVisibility, EntityPluginContext } from "@brains/plugins";
 import { createPluginHarness } from "@brains/plugins/test";
+import { createMockProgressReporter } from "@brains/test-utils";
 import {
-  createMockProgressReporter,
-  createSilentLogger,
-} from "@brains/test-utils";
-import {
-  FaqPlugin,
-  FaqReconcileHandler,
   type FaqReconcileDeps,
-  faqAdapter,
+  faqDocument,
   faqMetadata,
   faqSchema,
+  readFaq,
   type FaqEntity,
   type FaqFrontmatter,
   type FaqStatus,
 } from "../src";
+import { createFaqPlugins } from "./faq-plugins";
+import { reconcileHandler } from "./helpers/jobs";
 
 interface DistanceResult {
   entityId: string;
@@ -31,30 +29,32 @@ describe("FaqReconcileHandler", () => {
 
   function handler(
     entityService: FaqReconcileDeps["entityService"] = context.entityService,
-  ): FaqReconcileHandler {
-    return new FaqReconcileHandler(createSilentLogger(), {
+    ai: FaqReconcileDeps["ai"] = {
+      generateObject: async <T>(
+        _prompt: string,
+        schema: { parse(value: unknown): T },
+      ): Promise<{ object: T }> => ({
+        object: schema.parse({ same: sameVerdict }),
+      }),
+    },
+  ): ReturnType<typeof reconcileHandler> {
+    return reconcileHandler({
       entityService,
       sameQuestionDistance: 0.2,
       searchWithDistances: async (): Promise<DistanceResult[]> => distances,
-      ai: {
-        generateObject: async <T>(
-          _prompt: string,
-          schema: { parse(value: unknown): T },
-        ): Promise<{ object: T }> => ({
-          object: schema.parse({ same: sameVerdict }),
-        }),
-      },
+      ai,
     });
   }
 
   function reconcile(
     entityId: string,
     entityService?: FaqReconcileDeps["entityService"],
-  ): ReturnType<FaqReconcileHandler["process"]> {
+  ): ReturnType<ReturnType<typeof reconcileHandler>["process"]> {
     return handler(entityService).process(
       { entityId },
       "job-1",
       createMockProgressReporter(),
+      new AbortController().signal,
     );
   }
 
@@ -76,11 +76,12 @@ describe("FaqReconcileHandler", () => {
       entity: {
         id,
         entityType: "faq",
-        content: faqAdapter.createFaqContent(frontmatter, `Answer ${id}.`),
+        content: faqDocument(frontmatter, `Answer ${id}.`),
         visibility: options.visibility ?? "restricted",
         created: options.created,
         metadata: faqMetadata(frontmatter),
       },
+      options: { contentForm: "document" },
     });
   }
 
@@ -106,7 +107,8 @@ describe("FaqReconcileHandler", () => {
     const harness = createPluginHarness({
       dataDir: `/tmp/test-faq-reconcile-${randomUUID()}`,
     });
-    await harness.installPlugin(new FaqPlugin());
+    for (const plugin of createFaqPlugins())
+      await harness.installPlugin(plugin);
     context = harness.getEntityContext("faq");
     distances = [];
     sameVerdict = true;
@@ -125,19 +127,62 @@ describe("FaqReconcileHandler", () => {
     expect(result).toEqual({ outcome: "folded", into: "older" });
     const remaining = await faqs();
     expect(remaining.map((faq) => faq.id)).toEqual(["older"]);
-    const parsed = faqAdapter.parseFaqContent(remaining[0]?.content ?? "");
+    const parsed = readFaq(remaining[0] ?? { content: "" }, "body");
     expect(parsed.answer).toBe("Answer older.");
     expect(remaining[0]?.metadata.asked).toBe(3);
     expect(parsed.alternatives).toEqual([{ answer: "Answer newer." }]);
   });
 
-  it("keeps the older FAQ; the newer one folds itself", async () => {
+  it("stops when its job is cancelled, folding nothing", async () => {
     await seed("older", { created: "2026-09-01T00:00:00.000Z" });
     await seed("newer", { created: "2026-09-02T00:00:00.000Z" });
+    near("newer", "older");
+    // A same-question check that only ends when it is cancelled, as a slow
+    // model call past the job's deadline.
+    const asked = Promise.withResolvers<void>();
+    const hanging = handler(context.entityService, {
+      generateObject: (_prompt, _schema, signal) => {
+        asked.resolve();
+        return new Promise((_, reject) => {
+          signal?.addEventListener("abort", () => reject(signal.reason), {
+            once: true,
+          });
+        });
+      },
+    });
+    const job = new AbortController();
+    const reason = new Error("deadline exceeded");
+
+    const result = hanging
+      .process(
+        { entityId: "newer" },
+        "job-1",
+        createMockProgressReporter(),
+        job.signal,
+      )
+      .catch((error: unknown) => error);
+    await asked.promise;
+    job.abort(reason);
+
+    expect(await result).toBe(reason);
+    expect(await faqs()).toHaveLength(2);
+  });
+
+  it("folds the newer FAQ into this one when the older FAQ's check finds it", async () => {
+    await seed("older", { created: "2026-09-01T00:00:00.000Z", asked: 2 });
+    await seed("newer", { created: "2026-09-02T00:00:00.000Z", asked: 3 });
     near("older", "newer");
 
-    expect(await reconcile("older")).toEqual({ outcome: "kept" });
-    expect(await faqs()).toHaveLength(2);
+    expect(await reconcile("older")).toEqual({
+      outcome: "folded",
+      into: "older",
+    });
+    const remaining = await faqs();
+    expect(remaining.map((faq) => faq.id)).toEqual(["older"]);
+    expect(remaining[0]?.metadata.asked).toBe(5);
+    const parsed = readFaq(remaining[0] ?? { content: "" }, "body");
+    expect(parsed.answer).toBe("Answer older.");
+    expect(parsed.alternatives).toEqual([{ answer: "Answer newer." }]);
   });
 
   it("folds a draft into a published FAQ even when the draft is older", async () => {
@@ -218,12 +263,10 @@ describe("FaqReconcileHandler", () => {
           await context.entityService.updateEntity({
             entity: {
               ...current,
-              content: faqAdapter.createFaqContent(
-                frontmatter,
-                `Answer ${request.source.id}.`,
-              ),
+              content: faqDocument(frontmatter, `Answer ${request.source.id}.`),
               metadata: faqMetadata(frontmatter),
             },
+            options: { contentForm: "document" },
           });
         }
         return context.entityService.foldEntity(request);
@@ -266,7 +309,7 @@ describe("FaqReconcileHandler", () => {
     expect(remaining.map((faq) => faq.id)).toEqual(["newer"]);
     expect(remaining[0]?.metadata.asked).toBe(2);
     expect(remaining[0]?.created).toBe("2026-09-02T00:00:00.000Z");
-    expect(faqAdapter.parseFaqContent(remaining[0]?.content ?? "").answer).toBe(
+    expect(readFaq(remaining[0] ?? { content: "" }, "body").answer).toBe(
       "Answer newer.",
     );
   });

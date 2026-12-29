@@ -1,16 +1,22 @@
-import type { BaseEntity, ServicePluginContext } from "@brains/plugins";
+import type { DirectorySyncCore } from "../lib/sync-context";
+import type { BaseEntity } from "@brains/sdk/internal/entity-runtime";
 import type { ProgressReporter } from "@brains/utils/progress";
 import type { BatchMetadata } from "./batch";
 import type { MatchesHead } from "../lib/file-watcher";
+import type { PendingDelete } from "../lib/pending-delete-registry";
 import type {
   CleanupResult,
   DirectorySyncStatus,
   ExportResult,
+  GitConnectRefusal,
   GitLogEntry,
   GitReconciliationCheckpoint,
   GitReconciliationDelta,
+  HistoryPurgeResult,
   GitSyncStatus,
   ImportResult,
+  PullConflict,
+  FileRename,
   PullResult,
   RawEntity,
 } from "./results";
@@ -30,6 +36,10 @@ export interface IFileOperations {
   fileExists(filePath: string): Promise<boolean>;
   /** Every file an entity can be written to, in preference order. */
   getEntityDeletePaths(entityType: string, entityId: string): string[];
+  /** Whether a file is an entity's, a YAML file only under a YAML type's folder. */
+  isEntityFile(filePath: string): boolean;
+  /** A text entity's file as its stored document. */
+  readStoredText(filePath: string): Promise<string>;
 }
 
 /**
@@ -65,7 +75,10 @@ export interface IDirectorySync {
     reporter: ProgressReporter,
     batchSize: number,
   ): Promise<ExportResult>;
-  importEntities(paths?: string[]): Promise<ImportResult>;
+  importEntities(
+    paths?: string[],
+    projectionBatch?: DirectoryProjectionBatchRef,
+  ): Promise<ImportResult>;
   removeOrphanedEntities(
     projectionBatch?: DirectoryProjectionBatchRef,
   ): Promise<CleanupResult>;
@@ -75,7 +88,7 @@ export interface IDirectorySync {
   ensureDirectoryStructure(): Promise<void>;
   getStatus(): Promise<DirectorySyncStatus>;
   queueSyncBatch(
-    pluginContext: ServicePluginContext,
+    pluginContext: DirectorySyncCore,
     source: string,
     metadata?: BatchMetadata,
     paths?: string[],
@@ -89,18 +102,39 @@ export interface IDirectorySync {
   } | null>;
   startWatching(): Promise<void>;
   stopWatching(): Promise<void>;
-  suppressWatchPaths(paths: string[]): void;
   /** Ignore the watcher's echoes of a pull while each path matches HEAD. */
   ignorePulledWatchPaths(paths: string[], matchesHead: MatchesHead): void;
   /** The paths whose files are not already their stored entity's export. */
   withoutStoredEchoes(paths: string[]): Promise<string[]>;
-  recordPendingPullDeletes(paths: string[]): Promise<void>;
-  isPendingDelete(entityType: string, entityId: string): boolean;
+  /**
+   * Rename the entity of each renamed file with it. Answers the renames that
+   * were made; any other stays a removed file and a new one.
+   */
+  settleRenames(renames: FileRename[]): Promise<FileRename[]>;
+  /** Rename the entities of files the directory now holds under another name. */
+  settleMovedFiles(): Promise<void>;
+  /** Hold back exports of what a pull removed until the batch queued as `batchId` deletes it. */
+  recordPendingPullDeletes(paths: string[], batchId: string): Promise<void>;
+  /** The remote deletion a pull recorded for this entity, while its delete job has not finished. */
+  pendingDelete(
+    entityType: string,
+    entityId: string,
+  ): Promise<PendingDelete | undefined>;
+  /** Delete the entity of a removed file unless it changed since they agreed. */
+  deleteForRemovedFile(
+    entityType: string,
+    id: string,
+  ): Promise<"deleted" | "kept" | "missing">;
+  /**
+   * Keep the remote texts a pull did not take as conflicts. Answers the ids
+   * that need no further keeping: recorded, or belonging to no entity.
+   */
+  recordPullConflicts(conflicts: PullConflict[]): Promise<string[]>;
   completePendingDelete(
     entityType: string,
     entityId: string,
     filePath: string,
-  ): void;
+  ): Promise<void>;
   setWatchCallback(callback: (event: string, path: string) => void): void;
 }
 
@@ -109,7 +143,12 @@ export interface IDirectorySync {
  * Consumers accept this instead of the class, enabling clean test mocks.
  */
 export interface IGitSync {
-  initialize(): Promise<void>;
+  /**
+   * Prepare the checkout. Answers a refusal, having changed nothing, when
+   * the content directory and the repository both hold content and no
+   * choice between them is configured.
+   */
+  initialize(): Promise<GitConnectRefusal | undefined>;
   hasRemote(): boolean;
   getStatus(): Promise<GitSyncStatus>;
   hasLocalChanges(): Promise<boolean>;
@@ -126,13 +165,33 @@ export interface IGitSync {
   }>;
   push(signal?: AbortSignal): Promise<void>;
   pull(signal?: AbortSignal, onProgress?: () => void): Promise<PullResult>;
+  /** Drop remote texts a pull handed back, once they are recorded. */
+  acknowledgePullConflicts(ids: string[]): Promise<void>;
   getReconciliationDelta(
     checkpoint?: GitReconciliationCheckpoint,
   ): Promise<GitReconciliationDelta>;
+  /**
+   * Take every file deleted under these folders out of the branch's whole
+   * history, here and on the remote, once one was deleted by
+   * `deletedBefore` (ms since the epoch). The checkpoint, when given, is
+   * answered as it reads on the rewritten history.
+   */
+  purgeDeletedHistory(
+    request: HistoryPurgeRequest,
+  ): Promise<HistoryPurgeResult>;
   cleanup(): Promise<void>;
 
   /** Get commit history for a specific file path (relative to data dir) */
   log(filePath: string, limit?: number): Promise<GitLogEntry[]>;
   /** Get file content at a specific commit */
   show(sha: string, filePath: string): Promise<string>;
+}
+
+/** Which deleted files to take out of history, and from when. */
+export interface HistoryPurgeRequest {
+  /** Folders of the checkout, each ending in `/`. */
+  directories: string[];
+  /** Nothing is rewritten until one of their files was deleted by then. */
+  deletedBefore: number;
+  checkpoint?: GitReconciliationCheckpoint | undefined;
 }

@@ -5,15 +5,29 @@ import {
   generateMarkdown,
   readMarkdownFrontmatter,
 } from "@brains/utils/markdown-frontmatter";
-import { ActionItemAdapter } from "../src";
-import { actionItemBody, applyMove, applyNote, isBoardOwned } from "../src";
+import { preserveSourceFrontmatter } from "@brains/entity-service";
+import {
+  ACTION_ITEM_RETIRED_FIELDS,
+  ACTION_ITEM_TRANSLATED_FIELDS,
+  actionItemAdapter,
+} from "../src";
+import {
+  actionItemBody,
+  actionItemParts,
+  actionItemText,
+  applyMove,
+  applyNote,
+  inCurrentShape,
+  inNextForm,
+  isBoardOwned,
+} from "../src";
 import {
   actionItemSchema,
   type ActionItemEntity,
   type ActionItemMetadata,
 } from "../src";
 
-const adapter = new ActionItemAdapter();
+const adapter = actionItemAdapter;
 
 const baseMetadata: ActionItemMetadata = {
   conversationId: "conv-1",
@@ -50,7 +64,7 @@ function storedItem(frontmatter: Record<string, unknown>): ActionItemEntity {
   };
   const content = generateMarkdown(stored, body);
   return actionItemSchema.parse({
-    id: "conv-1:action-item:1:abc123abc123",
+    id: "conv-1-action-item-1-abc123abc123",
     entityType: "action-item",
     content,
     contentHash: computeContentHash(content),
@@ -80,7 +94,7 @@ function projected(
     full,
   );
   return actionItemSchema.parse({
-    id: "conv-1:action-item:1:abc123abc123",
+    id: "conv-1-action-item-1-abc123abc123",
     entityType: "action-item",
     content,
     contentHash: computeContentHash(content),
@@ -221,6 +235,61 @@ describe("moving a card", () => {
     );
   });
 
+  it("is written by the adapter in the trimmed shape, so any save migrates it", () => {
+    const item = storedItem({
+      ...storedBeforeTrim,
+      projects: ["Spring gathering"],
+    });
+
+    const { projectedBodyHash, ...frontmatter } = frontmatterOf(
+      adapter.toMarkdown(item),
+    );
+    expect(typeof projectedBodyHash).toBe("string");
+    expect(frontmatter).toEqual({
+      conversationId: "conv-1",
+      channelId: "cli-terminal",
+      interfaceType: "cli",
+      capturedAt: "2026-01-01T00:01:00.000Z",
+      status: "open",
+      assignedTo: [{ name: "Sam Rivera", id: "user:u-sam" }],
+      projects: ["Spring gathering"],
+    });
+    expect(actionItemBody(adapter.toMarkdown(item))).toBe(
+      actionItemBody(item.content),
+    );
+  });
+
+  it("is stored without any pre-trim field, timeRange included", () => {
+    const item = storedItem(storedBeforeTrim);
+    // As the entity service stores it: the adapter's markdown, plus any
+    // stored field the type does not claim and has not retired.
+    const markdown = preserveSourceFrontmatter(
+      item.content,
+      adapter.toMarkdown(item),
+      adapter.frontmatterSchema,
+      [],
+      [],
+      [...ACTION_ITEM_RETIRED_FIELDS, ...ACTION_ITEM_TRANSLATED_FIELDS],
+    );
+
+    const stored = frontmatterOf(markdown);
+    for (const field of [
+      "timeRange",
+      "spaceId",
+      "sourceSummaryId",
+      "sourceMessageCount",
+      "projectionVersion",
+    ])
+      expect(stored).not.toHaveProperty(field);
+    expect(stored["capturedAt"]).toBe("2026-01-01T00:01:00.000Z");
+  });
+
+  it("names a card in Studio by its text, not its id", () => {
+    expect(adapter.displayTitle(storedItem(storedBeforeTrim))).toBe(
+      "Book the venue",
+    );
+  });
+
   it("refuses a move from a status the card no longer has", () => {
     expect(() =>
       applyMove(projected({ status: "done" }), { from: "open", to: "blocked" }),
@@ -267,5 +336,94 @@ describe("adding a note", () => {
     expect(() =>
       applyNote(projected(), { text: "  ", at: "2026-10-15T08:02:00.000Z" }),
     ).toThrow("text");
+  });
+});
+
+// A card in the next stored form (docs/external-plugin-authoring.md, The stored format) closes its
+// body with a People section and states its source and people as flat keys.
+// The board reads it as it reads the same card in the current form.
+describe("a card in the next stored form", () => {
+  const current = projected({
+    sourceRef: { sourceId: "mail", entityType: "mail-item", entityId: "m-1" },
+    assignedTo: [{ name: "Sam Rivera", id: "user:u-sam" }],
+  });
+  const document = readMarkdownFrontmatter(current.content);
+  const next = inNextForm({
+    content: document.content,
+    frontmatter: frontmatterOf(current.content),
+  });
+  const card = withContent(
+    current,
+    generateMarkdown(next.frontmatter, next.content),
+  );
+
+  it("states its people in the body and its source as flat keys", () => {
+    expect(card.content).toContain("## People");
+    expect(frontmatterOf(card.content)).toMatchObject({
+      sourceRef: "mail",
+      sourceEntityType: "mail-item",
+      sourceEntityId: "m-1",
+      assignedTo: ["user:u-sam"],
+    });
+  });
+
+  it("has the body, the text and the owner of the current form", () => {
+    expect(actionItemBody(card.content)).toBe(actionItemBody(current.content));
+    expect(actionItemText(card)).toBe(actionItemText(current));
+    expect(isBoardOwned(card)).toBe(isBoardOwned(current));
+    expect(isBoardOwned(card)).toBe(false);
+  });
+
+  it("reads back in the current shape", () => {
+    expect(
+      inCurrentShape({
+        content: readMarkdownFrontmatter(card.content).content,
+        frontmatter: frontmatterOf(card.content),
+      }),
+    ).toEqual({
+      content: document.content,
+      frontmatter: frontmatterOf(current.content),
+    });
+  });
+
+  it("takes a note above nothing it reads past", () => {
+    const noted = applyNote(card, {
+      text: "Booked.",
+      actorName: "Sam",
+      at: "2026-01-02T00:00:00.000Z",
+    });
+    expect(actionItemText(noted)).toContain("Booked.");
+    expect(actionItemText(noted)).not.toContain("People");
+  });
+});
+
+describe("actionItemParts", () => {
+  it("reads a card's own text and Notes, never its heading or People section", () => {
+    const content = [
+      "---",
+      "status: doing",
+      "---",
+      "",
+      "# Action item: Renew the contract",
+      "",
+      "Compare the two offers.",
+      "",
+      "## Notes",
+      "",
+      "- Dec 1 — Ana: second offer includes backups",
+      "",
+      "## People",
+      "",
+      "### Assigned to",
+      "",
+      "- user:usr_1 — Ana",
+    ].join("\n");
+    expect(actionItemParts(content)).toEqual({
+      text: "Compare the two offers.",
+      notes: "- Dec 1 — Ana: second offer includes backups",
+    });
+    expect(actionItemParts("# Action item: Only a title\n")).toEqual({
+      text: "",
+    });
   });
 });

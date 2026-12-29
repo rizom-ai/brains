@@ -20,97 +20,103 @@ import { z } from "@brains/utils/zod";
 import * as ai from "ai";
 import type { LanguageModelUsage } from "ai";
 import * as anthropicSdk from "@ai-sdk/anthropic";
+import * as openaiSdk from "@ai-sdk/openai";
 
 // Valid 1x1 PNG image as base64
 const VALID_PNG_BASE64 =
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
 const DEFAULT_TEXT_MODEL = "claude-haiku-4-5";
+const ANTHROPIC_KEYS = { anthropic: "sk-ant-test" };
+const OPENAI_KEYS = { openai: "sk-proj-test" };
+const GOOGLE_KEYS = { google: "AIzatest" };
 
-// Mock the ai SDK modules
-void mock.module("ai", () => ({
-  generateText: mock(() =>
-    Promise.resolve({
-      text: "Generated text response",
-      usage: {
-        inputTokens: 10,
-        outputTokens: 20,
-        totalTokens: 30,
-      },
-    }),
-  ),
-  generateObject: mock(() =>
-    Promise.resolve({
-      object: { result: "structured data" },
-      usage: {
-        inputTokens: 15,
-        outputTokens: 25,
-        totalTokens: 40,
-      },
-    }),
-  ),
-  generateImage: mock(() =>
-    Promise.resolve({
-      image: { base64: VALID_PNG_BASE64 },
-    }),
-  ),
-}));
-
-void mock.module("@ai-sdk/anthropic", () => ({
-  anthropic: mock(() => "mock-model"),
-  createAnthropic: mock(() => mock(() => "mock-model-with-key")),
-}));
-
-const mockOpenAIModel = mock(() => "mock-openai-model");
-const mockOpenAIImage = mock(() => "mock-openai-image-model");
-const mockCreateOpenAI = mock((_options?: { apiKey?: string }) =>
-  Object.assign(mockOpenAIModel, { image: mockOpenAIImage }),
-);
-void mock.module("@ai-sdk/openai", () => ({
-  createOpenAI: mockCreateOpenAI,
-}));
-
-const mockGoogleModel = mock(() => "mock-google-model");
-const mockGoogleImage = mock(() => "mock-google-image-model");
-void mock.module("@ai-sdk/google", () => ({
-  createGoogleGenerativeAI: mock(() =>
-    Object.assign(mockGoogleModel, { image: mockGoogleImage }),
-  ),
-}));
+function usage(inputTokens: number, outputTokens: number): LanguageModelUsage {
+  return {
+    inputTokens,
+    outputTokens,
+    totalTokens: inputTokens + outputTokens,
+    inputTokenDetails: {
+      noCacheTokens: inputTokens,
+      cacheReadTokens: 0,
+      cacheWriteTokens: 0,
+    },
+    outputTokenDetails: { textTokens: outputTokens, reasoningTokens: 0 },
+  };
+}
 
 /**
- * A generateObject result carrying the two fields these tests assert on.
+ * An SDK call result carrying only the fields these tests assert on.
  *
- * GenerateObjectResult also declares reasoning, finishReason, warnings,
- * request, response, providerMetadata and toJsonResponse. None of that is
- * what the service under test reads, and writing it out at both call sites
- * would bury the fields that matter.
+ * The AI SDK results also declare reasoning, finishReason, warnings, request,
+ * response, providerMetadata and more. None of that is what the service under
+ * test reads, and writing it out at every call site would bury the fields
+ * that matter.
  *
- * The widening lives here so it is named once, and the parameters stay
- * typed: a drift in the object or the usage shape still fails to compile,
+ * The widening lives here so it is named once, and the fields stay typed: a
+ * drift in the text, object, image or usage shape still fails to compile,
  * which is how the missing per-modality token details were found.
  */
+function sdkResult<F extends (...args: never[]) => PromiseLike<unknown>>(
+  fields: Partial<Awaited<ReturnType<F>>>,
+): Awaited<ReturnType<F>> {
+  // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- deliberate; the comment above explains why
+  return fields as Awaited<ReturnType<F>>;
+}
+
+/**
+ * A stand-in for generateText. generateText is generic over its tools and
+ * output; the stand-in answers every instantiation from one function.
+ */
+function fakeGenerateText(
+  respond: (
+    settings: Parameters<typeof ai.generateText>[0],
+  ) => Awaited<ReturnType<typeof ai.generateText>>,
+): typeof ai.generateText {
+  // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- deliberate; the comment above explains why
+  return (async (settings: Parameters<typeof ai.generateText>[0]) =>
+    respond(settings)) as typeof ai.generateText;
+}
+
+/** What generateText returns for a call with structured output. */
 function objectResult<T>(
   object: T,
-  usage: LanguageModelUsage,
-): Awaited<ReturnType<typeof ai.generateObject>> {
-  // eslint-disable-next-line no-restricted-syntax, @typescript-eslint/consistent-type-assertions -- deliberate; the comment above explains why
-  return { object, usage } as unknown as Awaited<
-    ReturnType<typeof ai.generateObject>
-  >;
+  objectUsage: LanguageModelUsage,
+): Awaited<ReturnType<typeof ai.generateText>> {
+  return sdkResult<typeof ai.generateText>({
+    output: object,
+    usage: objectUsage,
+  });
+}
+
+/** The real provider model the service hands to the SDK call. */
+function providerModel(provider: string, modelId: string): unknown {
+  return expect.objectContaining({
+    provider: expect.stringContaining(provider),
+    modelId,
+  });
 }
 
 describe("AIService", () => {
   let logger: ReturnType<typeof createSilentLogger>;
-  // Derived from spyOn rather than declared loose and asserted into: the SDK
-  // members are generic, and spyOn's own return type already accounts for that.
+  // The SDK calls are spied on the real module namespace and restored after
+  // each test. mock.module would replace the "ai" module for every later test
+  // file in the same process, and bun cannot undo it.
   let generateTextSpy: ReturnType<typeof spyOn<typeof ai, "generateText">>;
-  let generateObjectSpy: ReturnType<typeof spyOn<typeof ai, "generateObject">>;
+  // Structured output is a generateText call with an output setting; this
+  // names the same spy where a test is about object generation.
+  let generateObjectSpy: ReturnType<typeof spyOn<typeof ai, "generateText">>;
   let generateImageSpy: ReturnType<typeof spyOn<typeof ai, "generateImage">>;
+  let createAnthropicSpy: ReturnType<
+    typeof spyOn<typeof anthropicSdk, "createAnthropic">
+  >;
+  let createOpenAISpy: ReturnType<
+    typeof spyOn<typeof openaiSdk, "createOpenAI">
+  >;
 
   it("reports auxiliary generation through the host meter and scopes provider retries and cancellation", async () => {
     const meter = GenerationUsageMeter.createFresh();
     const service = AIService.createFresh(
-      { model: "gpt-5.6-luna", apiKey: "local-test-only" },
+      { model: "gpt-5.6-luna", providerKeys: { openai: "local-test-only" } },
       logger,
       meter,
     );
@@ -167,7 +173,7 @@ describe("AIService", () => {
   it("retains an unreported auxiliary attempt as unknown cost", async () => {
     const meter = GenerationUsageMeter.createFresh();
     const service = AIService.createFresh(
-      { model: "gpt-5.6-luna", apiKey: "local-test-only" },
+      { model: "gpt-5.6-luna", providerKeys: { openai: "local-test-only" } },
       logger,
       meter,
     );
@@ -188,23 +194,46 @@ describe("AIService", () => {
   beforeEach(() => {
     logger = createSilentLogger();
 
-    // Set up spies
-    generateTextSpy = spyOn(ai, "generateText");
-    generateObjectSpy = spyOn(ai, "generateObject");
-    generateImageSpy = spyOn(ai, "generateImage");
-
-    // Reset mocks
-    generateTextSpy.mockClear();
-    generateObjectSpy.mockClear();
-    generateImageSpy.mockClear();
-    mockOpenAIModel.mockClear();
-    mockOpenAIImage.mockClear();
-    mockCreateOpenAI.mockClear();
-    mockGoogleModel.mockClear();
-    mockGoogleImage.mockClear();
+    generateTextSpy = spyOn(ai, "generateText").mockImplementation(
+      fakeGenerateText((settings) =>
+        settings.output
+          ? objectResult({ result: "structured data" }, usage(15, 25))
+          : sdkResult<typeof ai.generateText>({
+              text: "Generated text response",
+              usage: usage(10, 20),
+            }),
+      ),
+    );
+    generateObjectSpy = generateTextSpy;
+    generateImageSpy = spyOn(ai, "generateImage").mockResolvedValue(
+      sdkResult<typeof ai.generateImage>({
+        image: new ai.DefaultGeneratedFile({
+          data: VALID_PNG_BASE64,
+          mediaType: "image/png",
+        }),
+        images: [
+          new ai.DefaultGeneratedFile({
+            data: VALID_PNG_BASE64,
+            mediaType: "image/png",
+          }),
+        ],
+        usage: {
+          inputTokens: undefined,
+          outputTokens: undefined,
+          totalTokens: undefined,
+        },
+        providerMetadata: {},
+      }),
+    );
+    // Provider factories run for real: they only build model handles, and the
+    // spies record which key each one was built with.
+    createAnthropicSpy = spyOn(anthropicSdk, "createAnthropic");
+    createOpenAISpy = spyOn(openaiSdk, "createOpenAI");
   });
 
-  afterEach(() => {});
+  afterEach(() => {
+    mock.restore();
+  });
 
   describe("Configuration", () => {
     it("should not invent a default text model", () => {
@@ -213,15 +242,13 @@ describe("AIService", () => {
 
       expect(config.model).toBeUndefined();
       expect(config.temperature).toBe(0.7);
-      expect(config.maxTokens).toBe(1000);
     });
 
     it("should accept custom configuration", () => {
       const customConfig = {
         model: "claude-3-opus-20240229",
         temperature: 0.5,
-        maxTokens: 2000,
-        apiKey: "test-key",
+        providerKeys: { anthropic: "test-key" },
       };
 
       const service = AIService.createFresh(customConfig, logger);
@@ -229,12 +256,11 @@ describe("AIService", () => {
 
       expect(config.model).toBe(customConfig.model);
       expect(config.temperature).toBe(customConfig.temperature);
-      expect(config.maxTokens).toBe(customConfig.maxTokens);
     });
 
     it("should update configuration", () => {
       const service = AIService.createFresh(
-        { model: DEFAULT_TEXT_MODEL },
+        { model: DEFAULT_TEXT_MODEL, providerKeys: ANTHROPIC_KEYS },
         logger,
       );
 
@@ -246,25 +272,25 @@ describe("AIService", () => {
       const config = service.getConfig();
       expect(config.model).toBe("claude-3-haiku-20240307");
       expect(config.temperature).toBe(0.9);
-      expect(config.maxTokens).toBe(1000); // Should retain original value
     });
 
     it("should rebuild providers when configuration changes", async () => {
       const service = AIService.createFresh(
-        { model: DEFAULT_TEXT_MODEL },
+        { model: DEFAULT_TEXT_MODEL, providerKeys: ANTHROPIC_KEYS },
         logger,
       );
 
       service.updateConfig({
-        apiKey: "sk-openai",
+        providerKeys: { openai: "sk-openai" },
         model: "openai:gpt-4o-mini",
       });
 
       await service.generateText("System", "User");
 
-      expect(mockOpenAIModel).toHaveBeenCalledWith("gpt-4o-mini");
       expect(generateTextSpy).toHaveBeenCalledWith(
-        expect.objectContaining({ model: "mock-openai-model" }),
+        expect.objectContaining({
+          model: providerModel("openai", "gpt-4o-mini"),
+        }),
       );
     });
   });
@@ -272,7 +298,7 @@ describe("AIService", () => {
   describe("Text Generation", () => {
     it("should generate text successfully", async () => {
       const service = AIService.createFresh(
-        { model: DEFAULT_TEXT_MODEL },
+        { model: DEFAULT_TEXT_MODEL, providerKeys: ANTHROPIC_KEYS },
         logger,
       );
       const systemPrompt = "You are a helpful assistant";
@@ -288,19 +314,17 @@ describe("AIService", () => {
       });
 
       // Verify the mock was called with correct parameters
-      expect(ai.generateText).toHaveBeenCalledWith({
-        model: "mock-model",
-        system: systemPrompt,
+      expect(generateTextSpy).toHaveBeenCalledWith({
+        model: providerModel("anthropic", DEFAULT_TEXT_MODEL),
+        instructions: systemPrompt,
         prompt: userPrompt,
         temperature: 0.7,
-        maxTokens: 1000,
-        webSearch: true,
       });
     });
 
     it("should pass cancellation to the text provider", async () => {
       const service = AIService.createFresh(
-        { model: DEFAULT_TEXT_MODEL },
+        { model: DEFAULT_TEXT_MODEL, providerKeys: ANTHROPIC_KEYS },
         logger,
       );
       const signal = new AbortController().signal;
@@ -314,7 +338,7 @@ describe("AIService", () => {
 
     it("should preserve the abort reason", async () => {
       const service = AIService.createFresh(
-        { model: DEFAULT_TEXT_MODEL },
+        { model: DEFAULT_TEXT_MODEL, providerKeys: ANTHROPIC_KEYS },
         logger,
       );
       const controller = new AbortController();
@@ -324,7 +348,7 @@ describe("AIService", () => {
         return Promise.reject(reason);
       });
 
-      void expect(
+      await expect(
         service.generateText("System", "User", controller.signal),
       ).rejects.toBe(reason);
     });
@@ -337,7 +361,7 @@ describe("AIService", () => {
       const childMock = spyOn(testLogger, "child").mockReturnValue(childLogger);
 
       const service = AIService.createFresh(
-        { model: DEFAULT_TEXT_MODEL },
+        { model: DEFAULT_TEXT_MODEL, providerKeys: ANTHROPIC_KEYS },
         testLogger,
       );
       await service.generateText("System", "User");
@@ -358,84 +382,101 @@ describe("AIService", () => {
 
     it("should use Anthropic provider when model is claude", async () => {
       const service = AIService.createFresh(
-        { apiKey: "test-key", model: "claude-haiku-4-5" },
+        { providerKeys: { anthropic: "test-key" }, model: "claude-haiku-4-5" },
         logger,
       );
 
       await service.generateText("System", "User");
 
-      expect(anthropicSdk.createAnthropic).toHaveBeenCalledWith({
+      expect(createAnthropicSpy).toHaveBeenCalledWith({
         apiKey: "test-key",
       });
     });
 
     it("should handle generation errors", async () => {
       const service = AIService.createFresh(
-        { model: DEFAULT_TEXT_MODEL },
+        { model: DEFAULT_TEXT_MODEL, providerKeys: ANTHROPIC_KEYS },
         logger,
       );
       const error = new Error("Generation failed");
 
       generateTextSpy.mockRejectedValueOnce(error);
 
-      void expect(service.generateText("System", "User")).rejects.toThrow(
+      await expect(service.generateText("System", "User")).rejects.toThrow(
         "AI text generation failed",
       );
     });
 
-    it("should respect custom temperature and maxTokens", async () => {
+    it("should respect a custom temperature", async () => {
       const service = AIService.createFresh(
         {
           model: DEFAULT_TEXT_MODEL,
+          providerKeys: ANTHROPIC_KEYS,
           temperature: 0.3,
-          maxTokens: 500,
         },
         logger,
       );
 
       await service.generateText("System", "User");
 
-      expect(ai.generateText).toHaveBeenCalledWith(
-        expect.objectContaining({
-          temperature: 0.3,
-          maxTokens: 500,
-        }),
+      expect(generateTextSpy).toHaveBeenCalledWith(
+        expect.objectContaining({ temperature: 0.3 }),
       );
     });
 
-    it("should use defaults when temperature and maxTokens are not specified", async () => {
+    it("should use the default temperature when none is specified", async () => {
       const service = AIService.createFresh(
-        { model: DEFAULT_TEXT_MODEL },
+        { model: DEFAULT_TEXT_MODEL, providerKeys: ANTHROPIC_KEYS },
         logger,
       );
 
       await service.generateText("System", "User");
 
       expect(generateTextSpy).toHaveBeenCalledWith(
-        expect.objectContaining({
-          temperature: 0.7,
-          maxTokens: 1000,
-        }),
+        expect.objectContaining({ temperature: 0.7 }),
       );
+    });
+
+    // The AI SDK reads neither: an output cap is maxOutputTokens, and web
+    // search is a provider option. Passing them configures nothing.
+    it("passes no setting the AI SDK does not read", async () => {
+      const service = AIService.createFresh(
+        {
+          model: DEFAULT_TEXT_MODEL,
+          providerKeys: ANTHROPIC_KEYS,
+          webSearch: true,
+        },
+        logger,
+      );
+
+      await service.generateText("System", "User");
+      await service.generateObject("System", "User", z.object({}));
+
+      expect(generateTextSpy).toHaveBeenCalledTimes(2);
+      for (const [settings] of generateTextSpy.mock.calls) {
+        expect(settings).not.toHaveProperty("maxTokens");
+        expect(settings).not.toHaveProperty("webSearch");
+      }
     });
 
     it("should strip explicit provider prefix before passing model to SDK", async () => {
       const service = AIService.createFresh(
-        { apiKey: "sk-test", model: "openai:gpt-4o-mini" },
+        { providerKeys: OPENAI_KEYS, model: "openai:gpt-4o-mini" },
         logger,
       );
 
       await service.generateText("System", "User");
 
-      expect(mockOpenAIModel).toHaveBeenCalledWith("gpt-4o-mini");
       expect(generateTextSpy).toHaveBeenCalledWith(
-        expect.objectContaining({ model: "mock-openai-model" }),
+        expect.objectContaining({
+          model: providerModel("openai", "gpt-4o-mini"),
+        }),
       );
     });
 
     it("should omit temperature for OpenAI reasoning models", async () => {
       const service = AIService.createFresh(
-        { model: "gpt-6-luna", temperature: 0.3 },
+        { model: "gpt-6-luna", temperature: 0.3, providerKeys: OPENAI_KEYS },
         logger,
       );
 
@@ -444,14 +485,15 @@ describe("AIService", () => {
       expect(generateTextSpy).toHaveBeenCalledWith(
         expect.not.objectContaining({ temperature: expect.anything() }),
       );
-      expect(generateTextSpy).toHaveBeenCalledWith(
-        expect.objectContaining({ maxTokens: 1000 }),
-      );
     });
 
     it("should pass configured reasoning effort to OpenAI", async () => {
       const service = AIService.createFresh(
-        { model: "gpt-5.6-luna", reasoningEffort: "low" },
+        {
+          model: "gpt-5.6-luna",
+          reasoningEffort: "low",
+          providerKeys: OPENAI_KEYS,
+        },
         logger,
       );
 
@@ -460,7 +502,11 @@ describe("AIService", () => {
       expect(generateTextSpy).toHaveBeenCalledWith(
         expect.objectContaining({
           providerOptions: {
-            openai: { reasoningEffort: "low", forceReasoning: true },
+            openai: {
+              reasoningEffort: "low",
+              forceReasoning: true,
+              reasoningSummary: null,
+            },
           },
         }),
       );
@@ -470,7 +516,7 @@ describe("AIService", () => {
   describe("Judgment", () => {
     it("should generate a schema-constrained verdict from instruction and material", async () => {
       const service = AIService.createFresh(
-        { model: DEFAULT_TEXT_MODEL },
+        { model: DEFAULT_TEXT_MODEL, providerKeys: ANTHROPIC_KEYS },
         logger,
       );
       const schema = z.object({ met: z.boolean(), reason: z.string() });
@@ -505,16 +551,16 @@ describe("AIService", () => {
       });
       expect(generateObjectSpy).toHaveBeenCalledWith(
         expect.objectContaining({
-          system: expect.stringContaining("careful judge"),
+          instructions: expect.stringContaining("careful judge"),
           prompt: expect.stringContaining("Decide whether the goal is met."),
-          schema,
+          output: expect.anything(),
         }),
       );
     });
 
     it("should pass cancellation to the object provider", async () => {
       const service = AIService.createFresh(
-        { model: DEFAULT_TEXT_MODEL },
+        { model: DEFAULT_TEXT_MODEL, providerKeys: ANTHROPIC_KEYS },
         logger,
       );
       const schema = z.object({ met: z.boolean() });
@@ -556,7 +602,7 @@ describe("AIService", () => {
 
     it("should generate structured object successfully", async () => {
       const service = AIService.createFresh(
-        { model: DEFAULT_TEXT_MODEL },
+        { model: DEFAULT_TEXT_MODEL, providerKeys: ANTHROPIC_KEYS },
         logger,
       );
       const systemPrompt = "Generate structured data";
@@ -576,14 +622,12 @@ describe("AIService", () => {
       });
 
       // Verify the mock was called with correct parameters
-      expect(ai.generateObject).toHaveBeenCalledWith({
-        model: "mock-model",
-        system: systemPrompt,
+      expect(generateObjectSpy).toHaveBeenCalledWith({
+        model: providerModel("anthropic", DEFAULT_TEXT_MODEL),
+        instructions: systemPrompt,
         prompt: userPrompt,
-        schema: testSchema,
+        output: expect.anything(),
         temperature: 0.7,
-        maxTokens: 1000,
-        webSearch: true,
         providerOptions: {
           anthropic: { structuredOutputMode: "jsonTool" },
         },
@@ -592,21 +636,21 @@ describe("AIService", () => {
 
     it("should handle object generation errors", async () => {
       const service = AIService.createFresh(
-        { model: DEFAULT_TEXT_MODEL },
+        { model: DEFAULT_TEXT_MODEL, providerKeys: ANTHROPIC_KEYS },
         logger,
       );
       const error = new Error("Object generation failed");
 
       generateObjectSpy.mockRejectedValueOnce(error);
 
-      void expect(
+      await expect(
         service.generateObject("System", "User", testSchema),
       ).rejects.toThrow("AI object generation failed");
     });
 
     it("distinguishes invalid structured output from transient provider failures", async () => {
       const service = AIService.createFresh(
-        { model: DEFAULT_TEXT_MODEL },
+        { model: DEFAULT_TEXT_MODEL, providerKeys: ANTHROPIC_KEYS },
         logger,
       );
       const invalid = new ai.NoObjectGeneratedError({
@@ -646,7 +690,7 @@ describe("AIService", () => {
 
     it("preserves cancellation rather than classifying it as invalid output", async () => {
       const service = AIService.createFresh(
-        { model: DEFAULT_TEXT_MODEL },
+        { model: DEFAULT_TEXT_MODEL, providerKeys: ANTHROPIC_KEYS },
         logger,
       );
       const controller = new AbortController();
@@ -666,18 +710,15 @@ describe("AIService", () => {
         {
           model: "claude-3-opus-20240229",
           temperature: 0.2,
-          maxTokens: 1500,
+          providerKeys: ANTHROPIC_KEYS,
         },
         logger,
       );
 
       await service.generateObject("System", "User", testSchema);
 
-      expect(ai.generateObject).toHaveBeenCalledWith(
-        expect.objectContaining({
-          temperature: 0.2,
-          maxTokens: 1500,
-        }),
+      expect(generateObjectSpy).toHaveBeenCalledWith(
+        expect.objectContaining({ temperature: 0.2 }),
       );
     });
 
@@ -685,6 +726,7 @@ describe("AIService", () => {
       const service = AIService.createFresh(
         {
           model: "gpt-6-luna",
+          providerKeys: OPENAI_KEYS,
           temperature: 0.2,
         },
         logger,
@@ -695,14 +737,15 @@ describe("AIService", () => {
       expect(generateObjectSpy).toHaveBeenCalledWith(
         expect.not.objectContaining({ temperature: expect.anything() }),
       );
-      expect(generateObjectSpy).toHaveBeenCalledWith(
-        expect.objectContaining({ maxTokens: 1000 }),
-      );
     });
 
     it("should preserve OpenAI reasoning options for object generation", async () => {
       const service = AIService.createFresh(
-        { model: "gpt-5.6-luna", reasoningEffort: "low" },
+        {
+          model: "gpt-5.6-luna",
+          reasoningEffort: "low",
+          providerKeys: OPENAI_KEYS,
+        },
         logger,
       );
 
@@ -711,7 +754,11 @@ describe("AIService", () => {
       expect(generateObjectSpy).toHaveBeenCalledWith(
         expect.objectContaining({
           providerOptions: {
-            openai: { reasoningEffort: "low", forceReasoning: true },
+            openai: {
+              reasoningEffort: "low",
+              forceReasoning: true,
+              reasoningSummary: null,
+            },
             anthropic: { structuredOutputMode: "jsonTool" },
           },
         }),
@@ -722,16 +769,16 @@ describe("AIService", () => {
   describe("Edge Cases", () => {
     it("should handle empty prompts", async () => {
       const service = AIService.createFresh(
-        { model: DEFAULT_TEXT_MODEL },
+        { model: DEFAULT_TEXT_MODEL, providerKeys: ANTHROPIC_KEYS },
         logger,
       );
 
       const result = await service.generateText("", "");
 
       expect(result.text).toBe("Generated text response");
-      expect(ai.generateText).toHaveBeenCalledWith(
+      expect(generateTextSpy).toHaveBeenCalledWith(
         expect.objectContaining({
-          system: "",
+          instructions: "",
           prompt: "",
         }),
       );
@@ -739,7 +786,7 @@ describe("AIService", () => {
 
     it("should handle very long prompts", async () => {
       const service = AIService.createFresh(
-        { model: DEFAULT_TEXT_MODEL },
+        { model: DEFAULT_TEXT_MODEL, providerKeys: ANTHROPIC_KEYS },
         logger,
       );
       const longPrompt = "x".repeat(10000);
@@ -751,14 +798,14 @@ describe("AIService", () => {
 
     it("should preserve original error messages", async () => {
       const service = AIService.createFresh(
-        { model: DEFAULT_TEXT_MODEL },
+        { model: DEFAULT_TEXT_MODEL, providerKeys: ANTHROPIC_KEYS },
         logger,
       );
       const customError = new Error("Custom API error");
 
       generateTextSpy.mockRejectedValueOnce(customError);
 
-      void expect(service.generateText("System", "User")).rejects.toThrow(
+      await expect(service.generateText("System", "User")).rejects.toThrow(
         "AI text generation failed",
       );
     });
@@ -771,23 +818,83 @@ describe("AIService", () => {
         expect(service.canGenerateImages()).toBe(false);
       });
 
-      it("should return true when apiKey is set (OpenAI)", () => {
-        const service = AIService.createFresh({ apiKey: "sk-test" }, logger);
-        expect(service.canGenerateImages()).toBe(true);
-      });
-
-      it("should return true when imageApiKey is set", () => {
+      it("should return true when an OpenAI key is set", () => {
         const service = AIService.createFresh(
-          { imageApiKey: "sk-img" },
+          { providerKeys: OPENAI_KEYS },
           logger,
         );
         expect(service.canGenerateImages()).toBe(true);
+      });
+
+      it("should return true when the image model's provider has a key", () => {
+        const service = AIService.createFresh(
+          {
+            providerKeys: GOOGLE_KEYS,
+            imageModel: "gemini-3-pro-image-preview",
+          },
+          logger,
+        );
+        expect(service.canGenerateImages()).toBe(true);
+      });
+
+      it("should return false when only another provider has a key", () => {
+        const service = AIService.createFresh(
+          { providerKeys: ANTHROPIC_KEYS },
+          logger,
+        );
+        expect(service.canGenerateImages()).toBe(false);
+      });
+    });
+
+    describe("canEditImages", () => {
+      it("can edit with OpenAI's image model, and not with Google's", () => {
+        expect(
+          AIService.createFresh(
+            { providerKeys: OPENAI_KEYS },
+            logger,
+          ).canEditImages(),
+        ).toBe(true);
+        expect(
+          AIService.createFresh(
+            {
+              providerKeys: GOOGLE_KEYS,
+              imageModel: "gemini-3-pro-image-preview",
+            },
+            logger,
+          ).canEditImages(),
+        ).toBe(false);
+      });
+
+      it("redraws a picture with the configured model, measured like a drawing", async () => {
+        const service = AIService.createFresh(
+          { providerKeys: OPENAI_KEYS },
+          logger,
+        );
+
+        const result = await service.editImage(
+          {
+            bytes: Uint8Array.from(Buffer.from(VALID_PNG_BASE64, "base64")),
+            mediaType: "image/png",
+          },
+          "Redraw as a print",
+        );
+
+        expect(result.base64).toBe(VALID_PNG_BASE64);
+        const call = generateImageSpy.mock.calls.at(-1)?.[0];
+        expect(call?.prompt).toEqual({
+          text: "Redraw as a print",
+          images: [expect.any(Uint8Array)],
+        });
+        expect(call?.size).toBe("1024x1024");
       });
     });
 
     describe("generateImage with OpenAI", () => {
       it("should generate image with default options", async () => {
-        const service = AIService.createFresh({ apiKey: "sk-test" }, logger);
+        const service = AIService.createFresh(
+          { providerKeys: OPENAI_KEYS },
+          logger,
+        );
 
         const result = await service.generateImage("A sunset");
 
@@ -797,8 +904,46 @@ describe("AIService", () => {
         );
       });
 
+      it("reports the drawing's measured cost from the provider's usage, and none without it", async () => {
+        const service = AIService.createFresh(
+          { providerKeys: OPENAI_KEYS },
+          logger,
+        );
+        expect(
+          (await service.generateImage("A sunset")).costMicroUsd,
+        ).toBeUndefined();
+        generateImageSpy.mockResolvedValueOnce(
+          sdkResult<typeof ai.generateImage>({
+            image: new ai.DefaultGeneratedFile({
+              data: VALID_PNG_BASE64,
+              mediaType: "image/png",
+            }),
+            images: [
+              new ai.DefaultGeneratedFile({
+                data: VALID_PNG_BASE64,
+                mediaType: "image/png",
+              }),
+            ],
+            usage: {
+              inputTokens: 170,
+              outputTokens: 1_756,
+              totalTokens: 1_926,
+            },
+            providerMetadata: {
+              openai: { images: [{ textTokens: 170, imageTokens: 0 }] },
+            },
+          }),
+        );
+        expect((await service.generateImage("A sunset")).costMicroUsd).toBe(
+          53_530,
+        );
+      });
+
       it("should pass cancellation to the image provider", async () => {
-        const service = AIService.createFresh({ apiKey: "sk-test" }, logger);
+        const service = AIService.createFresh(
+          { providerKeys: OPENAI_KEYS },
+          logger,
+        );
         const signal = new AbortController().signal;
 
         await service.generateImage("A sunset", { signal });
@@ -809,7 +954,10 @@ describe("AIService", () => {
       });
 
       it("should map aspectRatio to DALL-E size for OpenAI provider", async () => {
-        const service = AIService.createFresh({ apiKey: "sk-test" }, logger);
+        const service = AIService.createFresh(
+          { providerKeys: OPENAI_KEYS },
+          logger,
+        );
 
         await service.generateImage("A sunset", { aspectRatio: "1:1" });
 
@@ -821,7 +969,10 @@ describe("AIService", () => {
       });
 
       it("should map 16:9 to 1536x1024", async () => {
-        const service = AIService.createFresh({ apiKey: "sk-test" }, logger);
+        const service = AIService.createFresh(
+          { providerKeys: OPENAI_KEYS },
+          logger,
+        );
 
         await service.generateImage("A sunset", { aspectRatio: "16:9" });
 
@@ -833,7 +984,10 @@ describe("AIService", () => {
       });
 
       it("should map 9:16 to 1024x1536", async () => {
-        const service = AIService.createFresh({ apiKey: "sk-test" }, logger);
+        const service = AIService.createFresh(
+          { providerKeys: OPENAI_KEYS },
+          logger,
+        );
 
         await service.generateImage("A sunset", { aspectRatio: "9:16" });
 
@@ -845,7 +999,10 @@ describe("AIService", () => {
       });
 
       it("should default to 16:9 (1536x1024) when no aspectRatio given", async () => {
-        const service = AIService.createFresh({ apiKey: "sk-test" }, logger);
+        const service = AIService.createFresh(
+          { providerKeys: OPENAI_KEYS },
+          logger,
+        );
 
         await service.generateImage("A sunset");
 
@@ -860,21 +1017,29 @@ describe("AIService", () => {
     describe("generateImage with Google", () => {
       it("should use Google provider when imageModel is a gemini model", async () => {
         const service = AIService.createFresh(
-          { apiKey: "sk-test", imageModel: "gemini-3-pro-image-preview" },
+          {
+            providerKeys: GOOGLE_KEYS,
+            imageModel: "gemini-3-pro-image-preview",
+          },
           logger,
         );
 
         const result = await service.generateImage("A sunset");
 
         expect(result.base64).toBe(VALID_PNG_BASE64);
-        expect(mockGoogleImage).toHaveBeenCalledWith(
-          "gemini-3-pro-image-preview",
+        expect(generateImageSpy).toHaveBeenCalledWith(
+          expect.objectContaining({
+            model: providerModel("google", "gemini-3-pro-image-preview"),
+          }),
         );
       });
 
       it("should pass aspectRatio directly to Google provider", async () => {
         const service = AIService.createFresh(
-          { apiKey: "sk-test", imageModel: "gemini-3-pro-image-preview" },
+          {
+            providerKeys: GOOGLE_KEYS,
+            imageModel: "gemini-3-pro-image-preview",
+          },
           logger,
         );
 
@@ -889,7 +1054,10 @@ describe("AIService", () => {
 
       it("should not pass size to Google provider", async () => {
         const service = AIService.createFresh(
-          { apiKey: "sk-test", imageModel: "gemini-3-pro-image-preview" },
+          {
+            providerKeys: GOOGLE_KEYS,
+            imageModel: "gemini-3-pro-image-preview",
+          },
           logger,
         );
 
@@ -904,8 +1072,7 @@ describe("AIService", () => {
       it("should use imageModel to select provider", async () => {
         const service = AIService.createFresh(
           {
-            apiKey: "sk-test",
-
+            providerKeys: GOOGLE_KEYS,
             imageModel: "gemini-3-pro-image-preview",
           },
           logger,
@@ -913,47 +1080,70 @@ describe("AIService", () => {
 
         await service.generateImage("A sunset");
 
-        expect(mockGoogleImage).toHaveBeenCalled();
+        expect(generateImageSpy).toHaveBeenCalledWith(
+          expect.objectContaining({
+            model: providerModel("google", "gemini-3-pro-image-preview"),
+          }),
+        );
       });
 
-      it("should auto-detect OpenAI when only apiKey is set", async () => {
-        const service = AIService.createFresh({ apiKey: "sk-test" }, logger);
+      it("should default to OpenAI when no imageModel is set", async () => {
+        const service = AIService.createFresh(
+          { providerKeys: OPENAI_KEYS },
+          logger,
+        );
 
         await service.generateImage("A sunset");
 
-        expect(mockOpenAIImage).toHaveBeenCalledWith("gpt-image-1.5");
+        expect(generateImageSpy).toHaveBeenCalledWith(
+          expect.objectContaining({
+            model: providerModel("openai", "gpt-image-2"),
+          }),
+        );
       });
 
       it("should use Google when imageModel is gemini", async () => {
         const service = AIService.createFresh(
-          { apiKey: "sk-test", imageModel: "gemini-3-pro-image-preview" },
+          {
+            providerKeys: GOOGLE_KEYS,
+            imageModel: "gemini-3-pro-image-preview",
+          },
           logger,
         );
 
         await service.generateImage("A sunset");
 
-        expect(mockGoogleImage).toHaveBeenCalled();
+        expect(generateImageSpy).toHaveBeenCalledWith(
+          expect.objectContaining({
+            model: providerModel("google", "gemini-3-pro-image-preview"),
+          }),
+        );
       });
 
-      it("uses the image key over the text key when both are set", async () => {
-        // This previously constructed the service with apiKey alone, making it
-        // byte-identical to the auto-detect case above and leaving the
-        // imageApiKey ?? apiKey fallback untested.
+      it("builds the image provider from its own key", async () => {
         const service = AIService.createFresh(
-          { apiKey: "sk-text", imageApiKey: "sk-image" },
+          {
+            model: DEFAULT_TEXT_MODEL,
+            imageModel: "gemini-3-pro-image-preview",
+            providerKeys: { anthropic: "sk-ant-text", google: "AIza-image" },
+          },
           logger,
         );
 
         await service.generateImage("A sunset");
 
-        expect(mockOpenAIImage).toHaveBeenCalledWith("gpt-image-1.5");
-        expect(mockCreateOpenAI).toHaveBeenCalledWith({ apiKey: "sk-image" });
+        expect(generateImageSpy).toHaveBeenCalledWith(
+          expect.objectContaining({
+            model: providerModel("google", "gemini-3-pro-image-preview"),
+          }),
+        );
+        expect(createOpenAISpy).not.toHaveBeenCalled();
       });
 
       it("should pass imageModel to Google provider", async () => {
         const service = AIService.createFresh(
           {
-            apiKey: "sk-test",
+            providerKeys: GOOGLE_KEYS,
             imageModel: "gemini-3-pro-image-preview",
           },
           logger,
@@ -961,29 +1151,34 @@ describe("AIService", () => {
 
         await service.generateImage("A sunset");
 
-        expect(mockGoogleImage).toHaveBeenCalledWith(
-          "gemini-3-pro-image-preview",
+        expect(generateImageSpy).toHaveBeenCalledWith(
+          expect.objectContaining({
+            model: providerModel("google", "gemini-3-pro-image-preview"),
+          }),
         );
       });
     });
 
     describe("error handling", () => {
-      it("should throw when no image provider is available", () => {
+      it("should throw when no image provider is available", async () => {
         const service = AIService.createFresh({}, logger);
 
-        void expect(service.generateImage("A sunset")).rejects.toThrow(
-          "Image generation not available",
+        await expect(service.generateImage("A sunset")).rejects.toThrow(
+          "gpt-image-2 needs OPENAI_API_KEY",
         );
       });
 
-      it("should handle generation API errors", () => {
-        const service = AIService.createFresh({ apiKey: "sk-test" }, logger);
+      it("should handle generation API errors", async () => {
+        const service = AIService.createFresh(
+          { providerKeys: OPENAI_KEYS },
+          logger,
+        );
 
         generateImageSpy.mockRejectedValueOnce(
           new Error("Rate limit exceeded"),
         );
 
-        void expect(service.generateImage("A sunset")).rejects.toThrow(
+        await expect(service.generateImage("A sunset")).rejects.toThrow(
           "Image generation failed",
         );
       });

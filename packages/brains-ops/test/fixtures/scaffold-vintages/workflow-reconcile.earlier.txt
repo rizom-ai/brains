@@ -1,0 +1,65 @@
+name: Reconcile
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["main"]
+    paths:
+      - pilot.yaml
+      - cohorts/**
+      - users/*.yaml
+      - .github/workflows/reconcile.yml
+
+permissions:
+  contents: write
+
+concurrency:
+  group: reconcile
+  cancel-in-progress: true
+
+jobs:
+  reconcile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.sha }}
+
+      - uses: oven-sh/setup-bun@v2
+
+      - name: Install operator tooling
+        run: bun install
+
+      - name: Reconcile generated pilot outputs
+        run: bunx brains-ops reconcile-all "$GITHUB_WORKSPACE"
+
+      - name: Commit generated outputs
+        run: |
+          # A newly added user's generated directory is untracked, and
+          # `git diff` cannot see untracked files — without intent-to-add
+          # the new config is silently dropped here and every later deploy
+          # skips that user (their files never appear in a commit range).
+          git add --intent-to-add -- users
+
+          if git diff --quiet -- users; then
+            exit 0
+          fi
+
+          git fetch origin "${{ github.ref_name }}"
+          if git diff --quiet "origin/${{ github.ref_name }}" -- users; then
+            exit 0
+          fi
+
+          patch_file="$(mktemp)"
+          git diff --binary -- users > "$patch_file"
+          git reset --hard "origin/${{ github.ref_name }}"
+          git apply --3way --index "$patch_file"
+
+          if git diff --cached --quiet -- users; then
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "chore(ops): reconcile pilot outputs"
+          git push origin HEAD:${{ github.ref_name }}

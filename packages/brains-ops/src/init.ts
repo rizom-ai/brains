@@ -1,20 +1,22 @@
-import { access, chmod, mkdir, readFile, writeFile } from "node:fs/promises";
+import { chmod, lstat, mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import packageJson from "../package.json";
 import {
-  deployScriptNames,
-  isStaleDeployDockerfile,
-  isStaleDeployMounts,
-  isStaleDeployScript,
+  installKamal,
+  isGeneratedCopy,
+  predeployBackupSkipCondition,
+  predeployBackupSkipInput,
   renderDockerfile,
-  stripDeployVolumes,
   renderKamalDeploy,
+  REQUIRED_DEPLOY_MOUNTS,
   renderPreDeployHook,
-  type DeployScriptName,
 } from "@brains/deploy-support";
+import { isErrnoException, isNotFoundError } from "@brains/utils/predicates";
 import { writeUsersTable } from "./render-users-table";
+import { fileExists } from "./fs-paths";
+import { z } from "@brains/utils/zod";
 
 const starterFilePaths = [
   "pilot.yaml",
@@ -29,14 +31,31 @@ const starterFilePaths = [
   ".github/workflows/directory-sync-stress.yml",
   ".github/workflows/health-watchdog-smoke.yml",
   ".github/workflows/offboard.yml",
+  ".github/workflows/offboard-backups.yml",
+  ".github/workflows/provision.yml",
   ".github/workflows/reconcile.yml",
   ".github/workflows/upgrade.yml",
   "deploy/Dockerfile",
   "deploy/kamal/deploy.yml",
   "deploy/scripts/helpers.ts",
   "deploy/scripts/create-predeploy-backup.ts",
+  "deploy/scripts/predeploy-backup-capture.ts",
+  "deploy/scripts/predeploy-backup-remote-steps.ts",
+  "deploy/scripts/predeploy-backup-report.ts",
+  "deploy/scripts/prepare-brain-volume.ts",
+  "deploy/scripts/move-brain-volume.ts",
+  "deploy/scripts/place-restored-brain.ts",
+  "deploy/scripts/cloudflare-api.ts",
+  "deploy/scripts/hetzner-api.ts",
   "deploy/scripts/install-health-watchdog.ts",
+  "deploy/scripts/install-nightly-backup.ts",
+  "deploy/scripts/origin-firewall.ts",
   "deploy/scripts/provision-server.ts",
+  "deploy/scripts/verify-host.ts",
+  "deploy/scripts/verify-origin.ts",
+  "deploy/scripts/pull-local-models.ts",
+  "deploy/scripts/reload-homeserver.ts",
+  "deploy/scripts/restore-homeserver.ts",
   "deploy/scripts/update-dns.ts",
   "deploy/scripts/write-ssh-key.ts",
   "deploy/scripts/decrypt-user-secrets.ts",
@@ -69,214 +88,72 @@ const firstRunOnlyStarterFilePaths = new Set<(typeof starterFilePaths)[number]>(
     "docs/canonical-crossover-record.md",
   ],
 );
+/**
+ * Files the operator is expected to change. A rerun never reports them as
+ * kept: they are the repo's own configuration, not scaffold that drifted.
+ * `package.json` is compared by its `packageManager` field instead.
+ */
+const operatorOwnedStarterFilePaths = new Set<
+  (typeof starterFilePaths)[number]
+>(["pilot.yaml", "package.json", ...firstRunOnlyStarterFilePaths]);
+
 const templateRootDir = fileURLToPath(
   new URL("../templates/rover-pilot/", import.meta.url),
 );
 
-const legacyDeployYmlContents = [
-  `service: rover
-image: <%= ENV['IMAGE_REPOSITORY'] %>
-
-servers:
-  web:
-    hosts:
-      - <%= ENV['SERVER_IP'] %>
-
-proxy:
-  ssl:
-    certificate_pem: CERTIFICATE_PEM
-    private_key_pem: PRIVATE_KEY_PEM
-  hosts:
-    - <%= ENV['BRAIN_DOMAIN'] %>
-    - <%= ENV['PREVIEW_DOMAIN'] %>
-  app_port: 80
-  healthcheck:
-    path: /health
-
-registry:
-  server: ghcr.io
-  username: <%= ENV['REGISTRY_USERNAME'] %>
-  password:
-    - KAMAL_REGISTRY_PASSWORD
-
-builder:
-  arch: amd64
-
-env:
-  clear:
-    NODE_ENV: production
-  secret:
-    - AI_API_KEY
-    - GIT_SYNC_TOKEN
-    - DISCORD_BOT_TOKEN
-
-volumes:
-  - /opt/brain-data:/app/brain-data
-  - /opt/brain.yaml:/app/brain.yaml
-`,
-];
-
 type StarterFilePath = (typeof starterFilePaths)[number];
-type StalenessCheck = (current: string, template: string) => boolean;
 
-/**
- * Marks a committed ops-owned generated script as a prior vintage when it
- * still contains its fingerprint, mirroring the shared
- * deployScriptFingerprints in @brains/deploy-support.
- */
-function hasOpsScriptFingerprint(fingerprint: string): StalenessCheck {
-  return (current) => current.includes(fingerprint);
-}
+/** The files a rerun upgrades, when they are a copy an earlier version generated. */
+export const upgradedStarterFilePaths: readonly string[] =
+  starterFilePaths.filter((path) => !operatorOwnedStarterFilePaths.has(path));
 
-function sharedDeployScriptName(
-  relativePath: StarterFilePath,
-): DeployScriptName | undefined {
-  return deployScriptNames.find(
-    (script) => relativePath === `deploy/scripts/${script}`,
-  );
-}
-
-function normalizePilotDeploySecretList(content: string): string {
-  return content.replace(
-    /\n {2}secret:\n(?: {4}- .*\n)+\nvolumes:\n/,
-    "\n  secret:\n    - __DYNAMIC_SECRETS__\n\nvolumes:\n",
-  );
-}
-
-function isStalePilotDeployYml(current: string): boolean {
-  return isStaleDeployMounts(current, "rover", normalizePilotDeploySecretList);
-}
-
-function isStalePilotDeploySecrets(current: string): boolean {
-  if (
-    current.includes("DISCORD_APPLICATION_ID") &&
-    current.includes("ATPROTO_APP_PASSWORD")
-  ) {
-    return false;
+// The stock workflow has no mandatory snapshot receipt gate. A workflow
+// consuming that output owns its backup contract, even if it also contains
+// our old generated fingerprints. Protect the related scripts as a unit:
+// checking inside writeStarterFileIfMissing would race the other writes.
+export async function assertRefreshableScaffold(
+  rootDir: string,
+): Promise<void> {
+  for (const name of ["deploy.yml", "deploy.yaml"]) {
+    const workflow = join(rootDir, ".github/workflows", name);
+    const entry = await lstat(workflow).catch((error: unknown) => {
+      if (isNotFoundError(error)) return undefined;
+      throw error;
+    });
+    if (!entry) continue;
+    if (!entry.isFile())
+      throw new Error(`Expected a regular file: ${workflow}`);
+    if ((await readFile(workflow, "utf8")).includes("snapshot_id")) {
+      throw new Error(
+        "Deploy references an operator-owned snapshot receipt. Refusing in-place scaffold refresh. Generate a separate starter and review changes without removing the backup gate.",
+      );
+    }
   }
-
-  const normalizedCurrent = stripDeployVolumes(
-    normalizePilotDeploySecretList(current),
-  );
-  const normalizedTemplate = stripDeployVolumes(
-    normalizePilotDeploySecretList(renderKamalDeploy({ serviceName: "rover" })),
-  );
-
-  return normalizedCurrent === normalizedTemplate;
 }
 
-/**
- * A committed copy missing any subset of these optional blocks is a prior
- * vintage: stripping every block from both sides makes stale copies equal
- * to the template without enumerating removal combinations.
- */
-const envSchemaOptionalBlocks = [
-  /\n# Stored with the per-user Discord credentials and injected at deploy time\.\n# @sensitive\nDISCORD_PUBLIC_KEY=\n\n# @sensitive\nDISCORD_APPLICATION_ID=\n/,
-  /\n# AT Protocol publishing\/discovery \(optional, per-user\)\n# Comes from the decrypted users\/<handle>\.secrets\.yaml\.age file when configured\.\n# @sensitive\nATPROTO_APP_PASSWORD=\n/,
-];
-
-function isStalePilotEnvSchema(current: string, template: string): boolean {
-  const strip = (content: string): string =>
-    envSchemaOptionalBlocks.reduce(
-      (stripped, block) => stripped.replace(block, "\n"),
-      content,
-    );
-  return strip(current) === strip(template);
+/** What a rerun left as the operator had it. */
+export interface InitPilotRepoResult {
+  /**
+   * Scaffold files that differ from this version's and are not a known
+   * earlier generated copy, so they may hold operator edits and were not
+   * rewritten. Sorted repo-relative paths.
+   */
+  keptFiles: string[];
+  /** Set when package.json's `packageManager` differs from the scaffold's. */
+  packageManager?: { current: string | undefined; scaffold: string };
 }
 
-const decryptUserSecretsOptionalSnippets = [
-  'writeSecretGitHubEnv("DISCORD_PUBLIC_KEY", secrets["discordPublicKey"]);\nwriteSecretGitHubEnv("DISCORD_APPLICATION_ID", secrets["discordApplicationId"]);\n',
-  'writeSecretGitHubEnv("ATPROTO_APP_PASSWORD", secrets["atprotoAppPassword"]);\n',
-];
+type StarterWriteOutcome = "written" | "current" | "kept";
 
-function isStaleDecryptUserSecretsScript(
-  current: string,
-  template: string,
-): boolean {
-  const strip = (content: string): string =>
-    decryptUserSecretsOptionalSnippets.reduce(
-      (stripped, snippet) => stripped.replace(snippet, ""),
-      content,
-    );
-  return strip(current) === strip(template);
-}
-
-function isStaleResolveDeployHandlesScript(current: string): boolean {
-  return (
-    (current.includes('if (eventName !== "push") {') &&
-      current.includes('const currentSha = requireEnv("GITHUB_SHA");')) ||
-    (current.includes("path.match(/^users\\/([^/]+)\\/") &&
-      !current.includes("existsSync(`users/${handle}.yaml`)"))
-  );
-}
-
-/** Per-file detectors for committed copies of prior generated vintages. */
-const stalenessChecks: Partial<Record<StarterFilePath, StalenessCheck>> = {
-  ".env.schema": isStalePilotEnvSchema,
-  "deploy/Dockerfile": (current) => isStaleDeployDockerfile(current),
-  "deploy/kamal/deploy.yml": (current) =>
-    legacyDeployYmlContents.includes(current) ||
-    isStalePilotDeployYml(current) ||
-    isStalePilotDeploySecrets(current),
-  "deploy/scripts/decrypt-user-secrets.ts": isStaleDecryptUserSecretsScript,
-  "deploy/scripts/resolve-deploy-handles.ts": (current) =>
-    isStaleResolveDeployHandlesScript(current),
-  "deploy/scripts/helpers.ts": hasOpsScriptFingerprint('"@rizom/ops/deploy"'),
-  "deploy/scripts/resolve-user-config.ts":
-    hasOpsScriptFingerprint("sitePackagesFor"),
-  "deploy/scripts/resolve-missing-images.ts": hasOpsScriptFingerprint(
-    "runResolveMissingImages",
-  ),
-  "deploy/scripts/sync-content-repo.ts":
-    hasOpsScriptFingerprint("GIT_SYNC_TOKEN"),
-  // Tooling workflows must track the template. directory-sync-stress.yml and
-  // health-watchdog-smoke.yml are deliberately absent: operators tune them
-  // in-repo, and a reconcile must not revert that.
-  ".github/workflows/build.yml": hasOpsScriptFingerprint(
-    "resolve-missing-images.ts",
-  ),
-  ".github/workflows/deploy.yml": hasOpsScriptFingerprint(
-    "install-health-watchdog.ts",
-  ),
-  ".github/workflows/offboard.yml": hasOpsScriptFingerprint("user:offboard"),
-  ".github/workflows/reconcile.yml": hasOpsScriptFingerprint(
-    "brains-ops reconcile",
-  ),
-  ".github/workflows/upgrade.yml":
-    hasOpsScriptFingerprint("brains-ops upgrade"),
-};
-
-/** A stale committed copy of an earlier vintage gets rewritten on rerun. */
-function isStaleVintage(
-  relativePath: StarterFilePath,
-  current: string,
-  template: string,
-): boolean {
-  const sharedScript = sharedDeployScriptName(relativePath);
-  if (sharedScript && isStaleDeployScript(sharedScript, current, template)) {
-    return true;
-  }
-  return stalenessChecks[relativePath]?.(current, template) ?? false;
-}
-
-export async function initPilotRepo(rootDir: string): Promise<void> {
+export async function initPilotRepo(
+  rootDir: string,
+): Promise<InitPilotRepoResult> {
+  await assertRefreshableScaffold(rootDir);
   await mkdir(rootDir, { recursive: true });
 
   const usersTablePath = join(rootDir, "views", "users.md");
-  let usersTableExists = true;
-
-  try {
-    await access(usersTablePath);
-  } catch {
-    usersTableExists = false;
-  }
-
-  let isExistingRepo = true;
-  try {
-    await access(join(rootDir, "pilot.yaml"));
-  } catch {
-    isExistingRepo = false;
-  }
+  const usersTableExists = await fileExists(usersTablePath);
+  const isExistingRepo = await fileExists(join(rootDir, "pilot.yaml"));
 
   // Skipped example files must not skip their directories: the users table
   // and cohort loading expect these to exist even on an example-free repo.
@@ -291,29 +168,60 @@ export async function initPilotRepo(rootDir: string): Promise<void> {
     .map(async (relativePath) => {
       const targetPath = join(rootDir, relativePath);
       await mkdir(dirname(targetPath), { recursive: true });
-      await writeStarterFileIfMissing(relativePath, targetPath);
+      const outcome = await writeStarterFileIfMissing(relativePath, targetPath);
+      return { relativePath, outcome };
     });
 
-  await Promise.all(templateWrites);
+  const writes = await Promise.all(templateWrites);
 
   if (!usersTableExists) {
     await writeUsersTable(rootDir);
   }
+
+  const keptFiles = writes
+    .filter(
+      ({ relativePath, outcome }) =>
+        outcome === "kept" && !operatorOwnedStarterFilePaths.has(relativePath),
+    )
+    .map(({ relativePath }) => relativePath)
+    .sort();
+  const packageManager = await packageManagerDrift(rootDir);
+  return { keptFiles, ...(packageManager ? { packageManager } : {}) };
+}
+
+const packageManagerSchema = z.looseObject({
+  packageManager: z.string().optional(),
+});
+
+/** The repo's pinned package manager, when it is not what init writes. */
+async function packageManagerDrift(
+  rootDir: string,
+): Promise<InitPilotRepoResult["packageManager"]> {
+  const scaffoldManifest = packageManagerSchema.parse(
+    JSON.parse(await renderStarterFile("package.json")),
+  );
+  const repoManifest = packageManagerSchema.parse(
+    JSON.parse(await readFile(join(rootDir, "package.json"), "utf8")),
+  );
+  const scaffold = scaffoldManifest.packageManager;
+  const current = repoManifest.packageManager;
+  if (scaffold === undefined || current === scaffold) return undefined;
+  return { current, scaffold };
 }
 
 async function writeStarterFileIfMissing(
   relativePath: StarterFilePath,
   targetPath: string,
-): Promise<void> {
+): Promise<StarterWriteOutcome> {
   const content = await renderStarterFile(relativePath);
   try {
     await writeFile(targetPath, content, { flag: "wx" });
     if (executableStarterFilePaths.has(relativePath)) {
       await chmod(targetPath, 0o755);
     }
-    return;
+    return "written";
   } catch (err: unknown) {
-    if (!isErrnoExceptionWithCode(err, "EEXIST")) {
+    if (!(isErrnoException(err) && err.code === "EEXIST")) {
       throw err;
     }
   }
@@ -323,17 +231,31 @@ async function writeStarterFileIfMissing(
     if (executableStarterFilePaths.has(relativePath)) {
       await chmod(targetPath, 0o755);
     }
-    return;
+    return "current";
   }
 
-  if (!isStaleVintage(relativePath, current, content)) {
-    return;
+  if (!isGeneratedCopy(relativePath, current)) {
+    // Operators tune rollout timings, accessories and secrets. Upgrade only
+    // the generated header, never replace a customized SSH section.
+    if (
+      relativePath === "deploy/kamal/deploy.yml" &&
+      !/^ssh:/m.test(current) &&
+      REQUIRED_DEPLOY_MOUNTS.every((mount) => current.includes(mount))
+    ) {
+      const header = content.split("\nssh:\n")[0];
+      const pinned = content.split("\nservers:\n")[0];
+      if (header && pinned && current.startsWith(`${header}\nservers:\n`)) {
+        await writeFile(targetPath, pinned + current.slice(header.length));
+      }
+    }
+    return "kept";
   }
 
   await writeFile(targetPath, content);
   if (executableStarterFilePaths.has(relativePath)) {
     await chmod(targetPath, 0o755);
   }
+  return "written";
 }
 
 async function renderStarterFile(relativePath: string): Promise<string> {
@@ -361,17 +283,35 @@ async function renderStarterFile(relativePath: string): Promise<string> {
 function renderTemplate(templateContent: string): string {
   return templateContent
     .replaceAll("__BRAINS_OPS_VERSION__", packageJson.version)
-    .replaceAll("__BUN_VERSION__", Bun.version);
+    .replaceAll("__BUN_VERSION__", Bun.version)
+    .replaceAll("__INSTALL_KAMAL__", installKamal)
+    .replaceAll("__PREDEPLOY_BACKUP_SKIP_INPUT__", predeployBackupSkipInput)
+    .replaceAll(
+      "__PREDEPLOY_BACKUP_SKIP_CONDITION__",
+      predeployBackupSkipCondition,
+    );
 }
 
-function isErrnoExceptionWithCode(
-  err: unknown,
-  code: string,
-): err is NodeJS.ErrnoException {
-  return (
-    typeof err === "object" &&
-    err !== null &&
-    "code" in err &&
-    err.code === code
-  );
+/**
+ * Tell the operator what a rerun left alone. A kept file never takes this
+ * version's changes, so without the list an edited workflow or script stays
+ * on its old vintage silently, upgrade after upgrade.
+ */
+export function describeKeptScaffold(result: InitPilotRepoResult): string[] {
+  const { keptFiles, packageManager } = result;
+  if (keptFiles.length === 0 && !packageManager) return [];
+  return [
+    ...(keptFiles.length > 0
+      ? [
+          `Kept ${keptFiles.length} scaffold file(s) as they are: each differs from this version's copy and is not one an earlier version generated, so it may hold your edits:`,
+          ...keptFiles.map((path) => `  ${path}`),
+        ]
+      : []),
+    ...(packageManager
+      ? [
+          `Kept package.json packageManager ${packageManager.current ?? "(unset)"}; this version scaffolds ${packageManager.scaffold}.`,
+        ]
+      : []),
+    "To see this version's copies, run `bun x brains-ops init <empty-dir>` and diff each file above against the one in <empty-dir>.",
+  ];
 }

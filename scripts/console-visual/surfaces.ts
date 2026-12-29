@@ -8,22 +8,41 @@ export function consoleSurfaces(): string[] {
     "dashboard-knowledge",
     "dashboard-network",
     "studio-library",
+    "studio-refine",
+    "studio-refine-confirm",
     "studio-navigation",
     "studio-navigation-collapsed",
+    "studio-images",
+    "studio-series",
+    "studio-series-open",
     "studio-overview",
+    "studio-history",
     "studio-chat",
     "studio-chat-sessions",
     "studio-chat-context",
     "studio-inbox",
     "studio-content-sync",
     "studio-site",
+    "studio-traffic",
     "studio-publishing",
+    "studio-projects",
+    "studio-projects-open",
+    "studio-board",
+    "studio-board-open",
+    "studio-board-focus",
+    "studio-memory",
+    "studio-memory-open",
+    "studio-memory-search",
+    "studio-inbox-open",
     "studio-administration",
     "studio-administration-invitations",
     "studio-administration-invitations-form",
     "studio-administration-audit",
+    "studio-appearance",
     "studio-account",
     "studio-editor",
+    "studio-ask",
+    "studio-palette",
     "studio-system",
     "studio-system-prompt-collection",
     "studio-system-agent-collection",
@@ -34,6 +53,7 @@ export function consoleSurfaces(): string[] {
     "studio-conflict",
     "studio-invalid",
     "studio-upload",
+    "studio-other-brains",
   ];
 }
 
@@ -46,7 +66,8 @@ export function isStudioSecondarySurface(surface: string): boolean {
     surface === "studio-delete" ||
     surface === "studio-conflict" ||
     surface === "studio-invalid" ||
-    surface === "studio-upload"
+    surface === "studio-upload" ||
+    surface === "studio-other-brains"
   );
 }
 
@@ -58,17 +79,71 @@ export function isStudioSecondarySurface(surface: string): boolean {
 export function isStudioAppShellSurface(surface: string): boolean {
   return (
     surface === "studio-editor" ||
+    surface === "studio-ask" ||
+    surface === "studio-palette" ||
+    surface === "studio-series-open" ||
     (surface.startsWith("studio-system") && !surface.endsWith("-collection")) ||
     surface === "studio-delete" ||
     surface === "studio-conflict" ||
     surface === "studio-invalid" ||
-    surface === "studio-upload"
+    surface === "studio-upload" ||
+    surface === "studio-other-brains"
   );
+}
+
+/** Workspace surfaces captured at their own Studio workspace. */
+const WORKSPACE_SURFACES: Partial<Record<string, string>> = {
+  "studio-appearance": "studio:appearance",
+  "studio-account": "studio:account",
+  "studio-overview": "studio:overview",
+  "studio-history": "studio:history",
+  "studio-inbox": "unified-inbox:inbox",
+  "studio-content-sync": "directory-sync:sync",
+  "studio-site": "site-builder:site",
+  "studio-traffic": "analytics:traffic",
+  "studio-publishing": "content-pipeline:publishing",
+  "studio-projects": "studio:projects",
+  "studio-projects-open": "studio:projects",
+  "studio-board": "action-board:board",
+  "studio-board-open": "action-board:board",
+  "studio-board-focus": "action-board:board",
+  "studio-memory": "conversation-memory:memory",
+  "studio-memory-open": "conversation-memory:memory",
+  "studio-memory-search": "conversation-memory:memory",
+  "studio-inbox-open": "unified-inbox:inbox",
+};
+
+function workspaceRoute(id: string): string {
+  return `/studio/workspaces/${encodeURIComponent(id)}`;
+}
+
+/**
+ * Whether a viewport captures a surface. The 1024 desktop keeps the section
+ * nav beside the content, the narrowest content a workspace gets on desktop;
+ * the library and editor have their own pinned layouts there.
+ */
+export function viewportCapturesSurface(
+  surface: string,
+  viewport: { width: number },
+): boolean {
+  if (viewport.width === 768) return !isStudioSecondarySurface(surface);
+  if (viewport.width === 1024)
+    return (
+      WORKSPACE_SURFACES[surface] !== undefined ||
+      surface.startsWith("studio-administration")
+    );
+  return true;
 }
 
 export interface SurfacePlan {
   /** Studio System surfaces swap the fixture type list to the system types. */
   reviewingSystem: boolean;
+  /** Refine surfaces offer Refine on the fixture collection. */
+  refining: boolean;
+  /** Memory surfaces show a brain that keeps decisions and insights. */
+  remembering: boolean;
+  /** The open entry was written from what another brain shared. */
+  fromOtherBrains: boolean;
   systemCollection: boolean;
   systemType: string;
   isDashboard: boolean;
@@ -96,40 +171,51 @@ export function planSurface(
   const isDashboard = surface.startsWith("dashboard");
   const isStudioEditor =
     surface === "studio-editor" ||
+    surface === "studio-ask" ||
+    surface === "studio-palette" ||
+    surface === "studio-series-open" ||
     (reviewingSystem && !systemCollection) ||
     isStudioSecondary;
   const route = isDashboard
     ? "/dashboard"
-    : surface === "studio-account"
-      ? "/studio/workspaces/studio%3Aaccount"
-      : surface === "studio-overview"
-        ? "/studio/workspaces/studio%3Aoverview"
-        : surface.startsWith("studio-chat")
-          ? "/chat"
-          : surface === "studio-inbox"
-            ? "/studio/workspaces/unified-inbox%3Ainbox"
-            : surface === "studio-content-sync"
-              ? "/studio/workspaces/directory-sync%3Async"
-              : surface === "studio-site"
-                ? "/studio/workspaces/site-builder%3Asite"
-                : surface === "studio-publishing"
-                  ? "/studio/workspaces/content-pipeline%3Apublishing"
-                  : surface.startsWith("studio-administration")
-                    ? "/studio/workspaces/admin%3Aadministration"
-                    : surface.startsWith("studio-system")
-                      ? `/studio/entities/${systemType}${systemCollection ? "" : `/${systemType}`}`
-                      : isStudioEditor
-                        ? "/studio/entities/posts/field-notes"
-                        : "/studio/entities/posts";
-  const workspaceQuery = surface.startsWith("studio-administration-invitations")
-    ? `&tab=invitations`
-    : surface === "studio-administration-audit"
-      ? `&tab=audit`
-      : surface.startsWith("studio-chat") && studyState !== "empty"
-        ? `&session=responsive`
-        : "";
+    : surface.startsWith("studio-chat")
+      ? "/chat"
+      : surface.startsWith("studio-administration")
+        ? workspaceRoute("admin:administration")
+        : surface.startsWith("studio-system")
+          ? `/studio/entities/${systemType}${systemCollection ? "" : `/${systemType}`}`
+          : surface === "studio-images"
+            ? "/studio/images"
+            : surface.startsWith("studio-series")
+              ? `/studio/entities/series${surface === "studio-series-open" ? "/trust-and-identity" : ""}`
+              : WORKSPACE_SURFACES[surface] !== undefined
+                ? workspaceRoute(WORKSPACE_SURFACES[surface])
+                : isStudioEditor
+                  ? "/studio/entities/posts/field-notes"
+                  : "/studio/entities/posts";
+  const workspaceQuery =
+    surface === "studio-projects-open"
+      ? "&id=harbor"
+      : surface === "studio-board-open"
+        ? "&card=partner-update"
+        : surface === "studio-memory-open"
+          ? "&selected=visual-product-decision-42-1"
+          : surface === "studio-memory-search"
+            ? "&q=company+field"
+            : surface === "studio-inbox-open"
+              ? "&selected=email%3Afield-notes"
+              : surface.startsWith("studio-administration-invitations")
+                ? `&tab=invitations`
+                : surface === "studio-administration-audit"
+                  ? `&tab=audit`
+                  : surface.startsWith("studio-chat") && studyState !== "empty"
+                    ? `&session=responsive`
+                    : "";
   return {
     reviewingSystem,
+    refining: surface.startsWith("studio-refine"),
+    remembering: surface.startsWith("studio-memory"),
+    fromOtherBrains: surface === "studio-other-brains",
     systemCollection,
     systemType,
     isDashboard,

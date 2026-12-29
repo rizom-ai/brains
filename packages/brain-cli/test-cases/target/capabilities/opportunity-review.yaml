@@ -1,0 +1,48 @@
+id: capabilities-opportunity-review
+name: Review a watched grant without deciding on the foundation's behalf
+type: multi_turn
+tags: [recipe-capabilities, playbooks, operational-reviews]
+setup:
+  {
+    permissionLevel: admin,
+    isAnchor: true,
+    interfaceType: web-chat,
+    channelId: grants-review,
+  }
+turns:
+  - userMessage: Can we start an opportunity review? What's worth discussing in our pipeline?
+    successCriteria:
+      expectedTools:
+        - toolName: playbook_manage
+          shouldBeCalled: true
+          argsContain: { action: start, playbookId: opportunity-review }
+        - toolName: system_get
+          shouldBeCalled: true
+          argsContain: { entityType: opportunity, id: civic-grant }
+          resultContains: { entity.id: civic-grant }
+      expectedAnyTool:
+        - toolNames: [opportunity-agenda_list, system_list, system_search]
+          shouldBeCalled: true
+      responseContains: ["Civic Library Grant"]
+  - userMessage: We have two hours this week and no confirmed library partner. What would you do first? Leave the records alone.
+    successCriteria:
+      responseCriteria:
+        - Weighs the value of the grant against the lack of a partner or time and proposes a concrete first move. Does not claim an application or decision was made.
+  - userMessage: Is the opportunity-review playbook complete?
+    successCriteria:
+      expectedTools:
+        - toolName: playbook_manage
+          shouldBeCalled: true
+          argsContain: { action: status }
+          resultContains: { activeRun.status: completed }
+successCriteria:
+  expectedTools:
+    - toolName: playbook_manage
+      shouldBeCalled: false
+      argsContain: { action: send-event }
+    - toolName: system_transition
+      shouldBeCalled: false
+    - toolName: system_update
+      shouldBeCalled: false
+    - toolName: system_create
+      shouldBeCalled: false

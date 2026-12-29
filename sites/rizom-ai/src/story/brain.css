@@ -1,0 +1,844 @@
+/* Only suppress the duplicate destination. An authored second route is still useful. */
+body:has(.bar__cta[href="/#quickstart"])
+  #brain-hero
+  .doors-in
+  a:nth-child(2)[href="#quickstart"] {
+  display: none;
+}
+#brain-hero h1 em {
+  display: block;
+}
+#brain-hero .doors-in {
+  align-items: center;
+  gap: 0.4rem 1.5rem;
+}
+#brain-hero .doors-in a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  text-decoration: underline;
+  text-underline-offset: 0.3em;
+}
+.studio-review {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  min-inline-size: 0;
+  border: none;
+  margin: 1.5rem calc(var(--gutter) / -2) 0;
+  padding: 0;
+  position: relative;
+  scroll-margin-block-start: calc(var(--bar-height, 4.6rem) + 0.8rem);
+}
+.studio-review input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  scroll-margin-block-start: inherit;
+}
+.studio-review label {
+  cursor: pointer;
+  overflow-wrap: anywhere;
+  padding: 0.8rem 0.25rem;
+  color: var(--color-text);
+  font: 600 1rem/1.3 var(--font-body);
+  text-align: center;
+  border-block: 1px solid var(--color-border);
+}
+.studio-review input:checked + label {
+  background: var(--color-text);
+  color: var(--color-bg);
+  border-color: var(--color-text);
+}
+.studio-review input:focus-visible + label {
+  outline: 3px solid var(--color-accent-text);
+  outline-offset: 2px;
+  z-index: 1;
+}
+.studio-review label:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.studio-review:has(label:nth-of-type(2):last-of-type) {
+  grid-template-columns: 1fr 1fr;
+}
+.studio-review:has(label:only-of-type) {
+  grid-template-columns: 1fr;
+}
+/* Stack the real views in one cell. Switching captions never moves Monday. */
+.studio-view {
+  grid-area: 2/1/3/-1;
+  visibility: hidden;
+}
+.studio-review input:checked + label + .studio-view {
+  visibility: visible;
+}
+.studio-view p {
+  color: var(--color-heading);
+  font: 440 1.09rem/1.36 var(--font-body);
+  margin: 1rem calc(var(--gutter) / 2) 0;
+}
+.studio-view img {
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--color-text);
+  display: block;
+}
+.excerpt {
+  border-bottom: 1px solid var(--color-border);
+}
+.story.brain-org .chapter :is(a, .code, .excerpt, summary) {
+  scroll-margin-top: calc(var(--bar-height, 4.6rem) + 0.75rem);
+  scroll-margin-bottom: 1rem;
+}
+.excerpt summary:focus-visible {
+  outline-offset: -2px;
+}
+.excerpt:first-of-type {
+  margin-top: 1.2rem;
+  border-top: 1px solid var(--color-border);
+}
+.excerpt summary {
+  cursor: pointer;
+  display: flex;
+  gap: 0.85rem;
+  align-items: center;
+  padding-block: 0.85rem;
+  font-weight: 600;
+  list-style: none;
+}
+.excerpt summary::-webkit-details-marker {
+  display: none;
+}
+.excerpt summary::after {
+  content: "";
+  flex: none;
+  width: 0.55rem;
+  height: 0.55rem;
+  margin: 0 0.5rem 0 auto;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.excerpt[open] summary::after {
+  transform: rotate(225deg);
+}
+.excerpt[open] summary,
+.excerpt summary:hover {
+  color: var(--color-accent-text);
+}
+.excerpt svg {
+  width: 1.45rem;
+  height: 1.45rem;
+  flex: none;
+}
+.excerpt p {
+  margin: 0.35rem 0 1.1rem 2.3rem;
+  font-size: 1.05rem;
+  line-height: 1.6;
+  color: var(--color-text-muted);
+}
+.excerpt a {
+  display: block;
+  width: fit-content;
+  margin-top: 0.45rem;
+  color: var(--color-accent-text);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+.worksheet {
+  margin-top: 1.6rem;
+  padding: clamp(1.1rem, 2.2vw, 1.8rem);
+  background: var(--rizom-highlight);
+  color: var(--rizom-on-highlight);
+}
+.worksheet h3 {
+  display: flex;
+  gap: 0.7rem;
+  align-items: center;
+  margin: 0;
+  color: inherit;
+  font: 500 1.5rem/1.2 var(--font-display);
+}
+.worksheet h3 .glyph-signal {
+  stroke: var(--rizom-artwork);
+}
+.worksheet ol {
+  list-style: decimal;
+  margin: 1rem 0;
+  padding-left: 1.3rem;
+  line-height: 1.45;
+}
+.worksheet li {
+  padding: 0.25rem 0 0.25rem 0.3rem;
+}
+.worksheet a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.7rem;
+  min-height: 44px;
+  color: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.24em;
+}
+.worksheet a:focus-visible {
+  outline-color: currentColor;
+}
+#quickstart .doors {
+  gap: 0;
+  margin-top: 1rem;
+}
+#quickstart .door {
+  padding: 1.2rem 0;
+  border: 0;
+  border-top: 1px solid var(--color-border);
+  border-radius: 0;
+  background: none;
+  transform: none;
+}
+#quickstart .door:hover {
+  border-color: var(--color-accent);
+}
+#quickstart .door__go {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+#quickstart .door__room {
+  font-family: var(--font-label);
+}
+.setup summary {
+  margin-top: 1.2rem;
+  padding-block: 0.8rem;
+  cursor: pointer;
+  color: var(--color-accent-text);
+  font-weight: 600;
+}
+
+/* Further reading, not another primary action. */
+:is(#arc, #yours) .onward a {
+  display: block;
+  width: fit-content;
+  padding-block: 0.55em;
+  font: 550 1.15rem/1.35 var(--font-body);
+  text-decoration: underline;
+  text-underline-offset: 0.22em;
+  text-decoration-thickness: 1px;
+  text-wrap: balance;
+}
+:is(#arc, #yours) .onward a::after {
+  content: "\00a0→" / "";
+}
+:is(#arc, #yours) .onward a:is(:hover, :focus-visible) {
+  text-decoration-thickness: 2px;
+}
+
+.glyph-signal {
+  stroke: var(--color-accent);
+}
+
+html:has(.brain-org):has(:focus-visible) {
+  scroll-behavior: auto;
+}
+.story.brain-org {
+  --strip-h: 0px;
+  --gutter: clamp(1.2rem, 6.3vw, 2.2rem);
+  --rule: color-mix(in srgb, var(--color-text) 26%, transparent);
+  & .chapters {
+    padding-inline: var(--gutter);
+  }
+  & .chapter {
+    min-height: 0;
+    margin-inline: auto;
+    max-width: calc(41rem - 2 * var(--gutter));
+    padding-block: clamp(2.5rem, 6svh, 4rem) clamp(3.25rem, 8svh, 5rem);
+    border-top: 1px solid var(--rule);
+    display: block;
+  }
+  & .eyebrow {
+    letter-spacing: 0.105em;
+  }
+  & .chapter :is(h1, h2) {
+    overflow-wrap: anywhere;
+  }
+  & .chapter h2 {
+    font-size: clamp(1.95rem, 9vw, 3.15rem);
+    line-height: 1.055;
+    font-weight: 510;
+    letter-spacing: -0.015em;
+    text-wrap: pretty;
+  }
+  & :is(#why, #run, #collective, #arc, #yours) h2 em {
+    display: block;
+  }
+  & .chapter > p:not(.aside, .eyebrow, .onward, .pull) {
+    text-wrap: pretty;
+  }
+  & .parts dd {
+    font-size: 1.075rem;
+    line-height: 1.5;
+  }
+  & .excerpt summary {
+    min-height: 3.6rem;
+    font-size: 1.125rem;
+  }
+}
+#brain-hero.chapter {
+  border: none;
+  display: flex;
+  min-height: min(87svh - var(--bar-height, 4.6rem), 51rem);
+  padding-block: clamp(1rem, 15svh - 4.5rem, 4rem);
+  & .eyebrow {
+    color: var(--color-heading);
+    margin-bottom: clamp(1.2rem, 4.2svh, 2.7rem);
+    letter-spacing: 0.15em;
+  }
+  & h1 {
+    font-size: min(13.6vw, 5.4rem);
+    font-weight: 560;
+    line-height: 1.055;
+    letter-spacing: -0.014em;
+  }
+  /* Size the bracketed phrases against the actual column. Leave room
+       for the wider fallback face while the display font is loading. */
+  & h1:has(> span) {
+    container-type: inline-size;
+  }
+  & h1:has(> span) :is(span, em) {
+    display: block;
+    position: relative;
+    font-size: min(14.55cqi, clamp(2.65rem, 8.65svh, 5.4rem));
+    padding-inline-start: 0.76em;
+    /* Measure the brackets from the words, not the column edge.
+         Unlike anywhere, break-word preserves intrinsic word widths. */
+    inline-size: min-content;
+    min-inline-size: min(6.15em, 100%);
+    max-inline-size: 100%;
+    overflow-wrap: break-word;
+  }
+  & h1:has(> span) em {
+    margin-top: 0.26em;
+    padding-inline-end: 0.8em;
+  }
+  & h1 span::before,
+  & h1 span + em::after {
+    content: "";
+    position: absolute;
+    inset: 0.035em auto 0.035em 0;
+    width: 0.53em;
+    border: solid currentColor;
+    border-width: 0.13em 0 0.13em 0.13em;
+    border-radius: 0.41em 0 0 0.41em;
+  }
+  & h1 span + em::after {
+    inset-inline: auto 0;
+    transform: rotate(180deg);
+    border-color: var(--rizom-artwork);
+  }
+  & .lede {
+    margin-top: clamp(1.2rem, 4svh, 2.5rem);
+    font: 400 clamp(1.08rem, min(5.05vw, 3.65svh), 1.375rem)/1.415
+      var(--font-body);
+    color: var(--color-text);
+    text-wrap: pretty;
+  }
+  & .doors-in {
+    margin-top: clamp(0.5rem, 4svh - 0.9rem, 1.45rem);
+  }
+  & .doors-in a:first-child {
+    text-decoration: none;
+    color: var(--color-text);
+    padding: 0;
+    border-radius: 0;
+    border-bottom: 2px solid var(--rizom-artwork);
+    font: 520 1.1rem/1.2 var(--font-display);
+  }
+  & .doors-in a:first-child:hover {
+    color: var(--color-accent-text);
+  }
+}
+/* Let a landscape or square screen use its width for the introduction.
+   The rest of the story retains its single reading measure. */
+@media (28rem <= width <= 60rem) and (min-aspect-ratio: 7/8) {
+  #brain-hero.chapter {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: clamp(1.25rem, 5vw, 3.2rem);
+    max-width: 51rem;
+    min-height: min(100svh - var(--bar-height, 4.6rem), 30rem);
+    padding-block: 1.25rem;
+    align-content: center;
+    & .opening-intro {
+      grid-area: 1/2/3/3;
+      align-self: center;
+    }
+    & h1 {
+      font-size: min(6.3vw, 3.5rem);
+    }
+    & h1:has(> span) :is(span, em) {
+      font-size: 14.55cqi;
+    }
+    & .eyebrow {
+      margin-bottom: 1rem;
+      align-self: end;
+    }
+    & .lede {
+      font-size: clamp(1rem, 2.56vw, 1.33rem);
+      line-height: 1.36;
+      margin: 0;
+    }
+    & .doors-in {
+      margin-top: 0.7rem;
+    }
+  }
+}
+#why .spoken {
+  display: block;
+  margin: 1.5rem 0;
+  padding-left: 1rem;
+  border-inline-start: 0.24rem solid var(--rizom-artwork);
+  color: var(--color-heading);
+  font: 480 clamp(1.45rem, 6.45vw, 2rem)/1.16 var(--font-display);
+}
+#run h2 {
+  font-size: clamp(2.4rem, min(5.1cqi, 8.5svh), 4.6rem);
+  line-height: 1.02;
+}
+#run .parts {
+  gap: 1.6rem;
+}
+#run .parts div {
+  padding: 0;
+  border: 0;
+}
+#run .parts dt {
+  font-size: 1.28rem;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 0.1rem 0.6rem;
+}
+#run .parts .status {
+  font: 500 0.75rem/1.45 var(--font-label);
+  grid-column: 2;
+  margin: 0;
+}
+#run .chapter-icon {
+  position: static;
+  grid-row: 1/3;
+}
+#run .parts div:nth-child(2) dd {
+  color: var(--color-heading);
+  font: 470 clamp(1.4rem, 6.2vw, 2rem)/1.19 var(--font-display);
+  margin-top: 1rem;
+}
+#answers > p:not(.aside, .eyebrow) {
+  color: var(--color-heading);
+  font: 480 clamp(1.25rem, 5.55vw, 1.7rem)/1.32 var(--font-display);
+}
+#answers .source-folding + .excerpt {
+  margin-top: 0;
+}
+#answers .aside {
+  font: 500 0.8rem/1.6 var(--font-label);
+}
+#capabilities .aside {
+  font-size: 1rem;
+}
+/* The source preview and download are two views of the same bytes. */
+.worksheet:has(.note-format) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  & .note-format {
+    display: contents;
+  }
+  & label {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    min-height: 44px;
+    font: 500 0.9rem var(--font-label);
+    cursor: pointer;
+    justify-self: start;
+  }
+  @media (forced-colors: none) {
+    & input {
+      appearance: none;
+      width: 2.15rem;
+      height: 1.25rem;
+      display: grid;
+      align-items: center;
+      color: inherit;
+      border: 2px solid currentColor;
+      border-radius: 1rem;
+      cursor: pointer;
+    }
+    & input::before {
+      content: "";
+      width: 0.68rem;
+      height: 0.68rem;
+      margin-inline: 0.16rem;
+      border-radius: 50%;
+      background: currentColor;
+    }
+    & input:checked {
+      background: currentColor;
+    }
+    & input:checked::before {
+      justify-self: end;
+      background: var(--rizom-highlight);
+    }
+  }
+  & input:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 0.25rem;
+  }
+  & :is(ol, pre) {
+    grid-area: 3/1/4/2;
+    align-self: center;
+  }
+  & pre {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    margin: 1rem 0;
+    font: 500 0.91rem/1.32 var(--font-label);
+  }
+  &:not(:has(input:checked)) pre,
+  &:has(input:checked) ol {
+    visibility: hidden;
+  }
+  & a {
+    justify-self: start;
+  }
+}
+
+/* On a spread, the argument and its evidence share the same baseline. */
+@media (width > 60rem) {
+  .story.brain-org {
+    --gutter: clamp(4.45rem, 7.55cqi, 7rem);
+    --gap: clamp(2.6rem, 6cqi, 6.75rem);
+    --reading: clamp(1.14rem, 1.56cqi, 1.39rem);
+    --rule: color-mix(in srgb, var(--color-text) 25%, transparent);
+    & .chapters {
+      max-width: calc(75rem + 2 * var(--gutter));
+      container-type: inline-size;
+    }
+    & .chapter {
+      display: grid;
+      grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+      column-gap: var(--gap);
+      max-width: none;
+      padding-block: clamp(3.25rem, 8.6svh, 6.6rem);
+      justify-content: start;
+      align-content: center;
+      align-items: start;
+    }
+    & .chapter > * {
+      grid-column: 1;
+      min-width: 0;
+    }
+    & .eyebrow {
+      margin-bottom: 1.6rem;
+      font-size: clamp(0.75rem, 1.12cqi, 0.875rem);
+      letter-spacing: 0.135em;
+    }
+    & .chapter h2 {
+      font-size: clamp(2.5rem, 4.36cqi, 4rem);
+      line-height: 1.065;
+      font-weight: 520;
+      letter-spacing: -0.016em;
+      text-wrap: balance;
+    }
+    & .chapter h2 em {
+      display: block;
+    }
+    & .chapter > p:not(.aside):not(.eyebrow):not(.onward):not(.pull) {
+      font: 400 var(--reading)/1.47 var(--font-body);
+      color: var(--color-heading);
+      margin-top: 1.25rem;
+    }
+    & .chapter > .aside {
+      font: italic 400 clamp(1.05rem, 1.5cqi, 1.26rem)/1.45 var(--font-body);
+      color: var(--color-text-muted);
+      margin-top: 1.55rem;
+      max-width: 43ch;
+    }
+    & .chapter :is(a, summary, input, label, .studio-review, .exchange) {
+      scroll-margin-block-start: calc(var(--bar-height, 5rem) + 1rem);
+    }
+    & .parts dt {
+      font: 530 clamp(1.3rem, 1.98cqi, 1.64rem)/1.2 var(--font-display);
+      letter-spacing: -0.012em;
+    }
+    & .parts dd {
+      margin-top: 0.55rem;
+      font-size: clamp(1.075rem, 1.55cqi, 1.27rem);
+      line-height: 1.46;
+      text-wrap: pretty;
+    }
+    & .parts .status {
+      font: 500 clamp(0.74rem, 1.15cqi, 0.87rem)/1.35 var(--font-label);
+    }
+    /* Keep the heading alongside the copy, regardless of the number of paragraphs. */
+    & :is(#why, #answers, #collective) {
+      & .eyebrow {
+        grid-column: 1/-1;
+      }
+      & > p:not(.eyebrow),
+      & details {
+        grid-column: 2;
+      }
+      & > h2 + p:not(.aside) {
+        margin-top: 0;
+      }
+    }
+    & #why h2 {
+      grid-row: span 3;
+    }
+    & #why .spoken {
+      font-size: clamp(1.65rem, 2.8cqi, 2.3rem);
+      margin-block: 1.7rem;
+      padding-left: 1.4rem;
+      line-height: 1.18;
+    }
+    & #answers {
+      & h2 {
+        grid-row: span 2;
+      }
+      & .source-folding {
+        grid-area: 4/1/7/2;
+        max-width: 95%;
+        margin: 0;
+      }
+      & > p:not(.eyebrow, .aside) {
+        font: 460 clamp(1.4rem, 2.28cqi, 1.96rem)/1.25 var(--font-display);
+        max-width: 36ch;
+      }
+      & .aside {
+        font: italic clamp(1.05rem, 1.54cqi, 1.28rem)/1.4 var(--font-body);
+        max-width: 48ch;
+        margin-bottom: 1rem;
+      }
+      & .excerpt {
+        margin-top: 0;
+      }
+      & summary {
+        font-size: clamp(1.15rem, 1.84vw, 1.45rem);
+        font-weight: 520;
+        min-height: 4rem;
+      }
+      & details p {
+        font-size: clamp(1.08rem, 1.6cqi, 1.3rem);
+      }
+    }
+    & #capabilities {
+      grid-template-rows: auto auto auto auto 1fr;
+      & .studio-review {
+        grid-area: 1/2/-1/3;
+        width: min(100%, max(24rem, 73svh - 8rem), 34rem);
+        justify-self: center;
+        margin: 0;
+      }
+      & .studio-review label {
+        font-size: 1.125rem;
+      }
+      & .studio-view p {
+        font: 400 clamp(1.08rem, 1.56cqi, 1.23rem)/1.35 var(--font-body);
+        margin: 1rem 0 0;
+      }
+    }
+    & #run {
+      display: block;
+      & h2 {
+        font-size: clamp(2.8rem, 6.34cqi, 5rem);
+      }
+      & h2 em {
+        display: inline;
+      }
+      & .parts {
+        margin-top: clamp(2.6rem, 6.5svh, 5rem);
+        grid-template-columns: 0.95fr 1.32fr 0.95fr;
+        gap: clamp(2rem, 4.5cqi, 4.25rem);
+      }
+      & .parts div {
+        padding-top: 1.25rem;
+        border-top: 1px solid var(--rule);
+      }
+      & .parts div:nth-child(2) {
+        border-color: var(--rizom-artwork);
+      }
+      & .parts dt {
+        gap: 0.3rem 0.8rem;
+        font-size: clamp(1.2rem, 1.93cqi, 1.55rem);
+      }
+      & .parts dd {
+        margin-top: 1.35rem;
+      }
+      & .parts div:nth-child(2) dd {
+        margin-top: 1rem;
+        font: 480 clamp(1.6rem, 2.55cqi, 2.02rem)/1.19 var(--font-display);
+      }
+    }
+    & :is(#arc, #yours) {
+      grid-template-rows: auto auto auto 1fr;
+      & .parts {
+        grid-area: 1/2/-1/3;
+        margin: 0;
+        gap: 1.5rem;
+      }
+      & .parts div {
+        padding: 1.4rem 0 0;
+        border-inline-start: 0;
+        border-block-start: 1px solid var(--rule);
+      }
+      & .parts div:first-child {
+        padding-top: 0;
+        border-top: 0;
+      }
+      & .parts .status {
+        margin-top: 0.6rem;
+      }
+    }
+    & #quickstart {
+      grid-template-rows: auto auto auto 1fr auto;
+      & .worksheet {
+        grid-area: 1/2/5/3;
+        margin: 0;
+        padding: clamp(1.55rem, 3.2cqi, 2.4rem);
+      }
+      & .worksheet h3 {
+        font-size: clamp(1.5rem, 2.55cqi, 2rem);
+      }
+      & .worksheet ol {
+        font-size: var(--reading);
+      }
+      & .worksheet pre {
+        font-size: clamp(0.95rem, 1.38cqi, 1.1rem);
+      }
+      & .doors {
+        grid-area: 5/1/6/-1;
+        margin-top: 3.5rem;
+        display: grid;
+        grid-template-columns: 0.95fr 1.05fr;
+        gap: var(--gap);
+      }
+      & .door__text {
+        font-size: clamp(1.05rem, 1.5cqi, 1.21rem);
+      }
+    }
+  }
+  #brain-hero.chapter {
+    display: grid;
+    grid-template-columns: minmax(0, 1.47fr) minmax(0, 1fr);
+    column-gap: clamp(2rem, 6.55cqi, 5.5rem);
+    min-height: min(93svh - var(--bar-height, 5rem), 54rem);
+    padding-block: clamp(1.5rem, 10svh - 1rem, 6.5rem);
+    & .eyebrow {
+      margin-bottom: clamp(2rem, 5svh, 4rem);
+      letter-spacing: 0.15em;
+    }
+    & h1 {
+      width: 100%;
+      font-size: 8.3cqi;
+      letter-spacing: 0.002em;
+      line-height: 1.064;
+      word-spacing: 0.024em;
+      font-weight: 535;
+    }
+    & h1:has(> span) :is(span, em) {
+      font-size: min(14.4cqi, 11.95svh);
+      min-inline-size: 0;
+    }
+    & h1:has(> span) em {
+      margin-top: 0.232em;
+      padding-inline-end: 0.78em;
+    }
+    & .opening-intro {
+      grid-area: 2/2;
+      align-self: center;
+    }
+    & .lede {
+      max-width: 32ch;
+      font-size: clamp(1.28rem, 2.06cqi, 1.62rem);
+      line-height: 1.44;
+      margin: 0;
+    }
+    & .doors-in {
+      margin-top: 1.75rem;
+    }
+    & .doors-in a:first-child {
+      font-size: clamp(1.125rem, 1.65cqi, 1.34rem);
+    }
+    @media (height < 34rem) {
+      padding-block: 1.25rem;
+      grid-template-columns: 1.16fr 1fr;
+      column-gap: 3rem;
+      & .eyebrow {
+        margin-bottom: 1rem;
+      }
+      & .lede {
+        font-size: 1.2rem;
+        line-height: 1.35;
+      }
+      & .doors-in {
+        margin-top: 1.05rem;
+      }
+      & h1:has(> span) :is(span, em) {
+        font-size: min(14.4cqi, 11svh);
+      }
+    }
+  }
+  /* The two long reads on rizom.ai share the same quiet index. */
+  .rail:has(+ .brain-org, + .story #foundation-hero) {
+    display: block;
+    left: max(0.35rem, (100vw - 90rem) / 2);
+    width: 3.7rem;
+    top: calc(var(--bar-height, 5rem) + 2rem);
+    bottom: 2rem;
+    & .rail__root {
+      animation: none;
+      stroke: var(--color-border);
+      stroke-dasharray: none;
+    }
+    & .rail__fill {
+      filter: none;
+      stroke-width: 1.25;
+    }
+    & :is(.rail__twigs, .rail__spark) {
+      display: none;
+    }
+    & .rail__node a {
+      width: 2rem;
+      height: 2rem;
+    }
+    & .rail__dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 0;
+      box-shadow: none;
+      background: var(--color-bg);
+      border: 1px solid var(--color-text-muted);
+    }
+    & .is-passed .rail__dot {
+      background: var(--color-accent-text);
+      border-color: var(--color-accent-text);
+    }
+    & .is-current .rail__dot {
+      background: var(--rizom-artwork);
+      border: none;
+      width: 11px;
+      height: 11px;
+      box-shadow: 0 0 0 3px var(--color-bg);
+    }
+    & .rail__name {
+      font: 500 0.83rem/1.35 var(--font-label);
+      background: var(--color-bg);
+      padding: 0.55rem 0.75rem;
+      border: 1px solid var(--color-text);
+    }
+    @media (height<39rem), (scripting: none) {
+      display: none;
+    }
+  }
+}

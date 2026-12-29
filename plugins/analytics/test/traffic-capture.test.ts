@@ -1,6 +1,6 @@
 import { describe, it, expect, spyOn } from "bun:test";
 import { createPluginHarness } from "@brains/plugins/test";
-import { TrafficSnapshotPlugin } from "../src/entity/plugin";
+import { createTrafficSnapshotPlugin } from "./analytics-plugins";
 import {
   entitySnapshotStore,
   TrafficCapture,
@@ -90,9 +90,6 @@ describe("TrafficCapture", () => {
       visibility: "restricted",
       metadata: {
         title: "Traffic 2026-W41",
-        week: "2026-W41",
-        start: "2026-10-05",
-        end: "2026-10-11",
         pageviews: 50,
       },
     });
@@ -205,7 +202,7 @@ describe("TrafficCapture", () => {
     const cancelled = new AbortController();
     cancelled.abort();
 
-    expect(
+    await expect(
       new TrafficCapture({
         client,
         store: memoryStore(),
@@ -225,7 +222,7 @@ describe("entitySnapshotStore", () => {
     >
   > {
     const harness = createPluginHarness();
-    await harness.installPlugin(new TrafficSnapshotPlugin());
+    await harness.installPlugin(createTrafficSnapshotPlugin());
     return harness.getMockShell().getEntityService();
   }
 
@@ -235,7 +232,7 @@ describe("entitySnapshotStore", () => {
     const entityService = await snapshotService();
     const list = spyOn(entityService, "listEntities");
 
-    await entitySnapshotStore(entityService).list();
+    await entitySnapshotStore(entityService, entityService).list();
 
     expect(list.mock.calls[0]?.[0]).toMatchObject({
       entityType: "traffic-snapshot",
@@ -245,7 +242,7 @@ describe("entitySnapshotStore", () => {
 
   it("saves a snapshot and lists it back", async () => {
     const entityService = await snapshotService();
-    const store = entitySnapshotStore(entityService);
+    const store = entitySnapshotStore(entityService, entityService);
     await new TrafficCapture({
       client: fakeClient("2026-10-08"),
       store,

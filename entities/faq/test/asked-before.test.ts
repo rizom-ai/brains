@@ -3,13 +3,13 @@ import { randomUUID } from "node:crypto";
 import type { ContentVisibility, EntityPluginContext } from "@brains/plugins";
 import { createPluginHarness } from "@brains/plugins/test";
 import {
-  FaqPlugin,
   SAME_QUESTION_CHECK,
   answerAskedBefore,
-  faqAdapter,
+  faqDocument,
   faqMetadata,
   faqSchema,
 } from "../src";
+import { createFaqPlugins } from "./faq-plugins";
 
 // A visitor's question a published FAQ already answers is answered from it,
 // with the sources the FAQ kept. Its persisted capture, not this read, counts it.
@@ -30,7 +30,6 @@ describe("answering a question asked before", () => {
       id: "post:handoffs",
       title: "Handoffs between teams",
       url: "https://becca.rizom.ai/essays/handoffs",
-      excerpt: "Before anyone leaves a task we write three things down.",
       brain: { name: "Becca", url: "https://becca.rizom.ai/" },
     },
   ];
@@ -65,19 +64,21 @@ describe("answering a question asked before", () => {
       question: "How does Rizom keep memory?",
       status,
       asked: 3,
-      sources,
     };
     await context.entityService.createEntity({
       entity: {
         id,
         entityType: "faq",
-        content: faqAdapter.createFaqContent(
+        content: faqDocument(
           frontmatter,
           "In the brains of the people who hold it.",
+          [],
+          sources,
         ),
         visibility,
         metadata: faqMetadata(frontmatter),
       },
+      options: { contentForm: "document" },
     });
     distances = [{ entityId: id, entityType: "faq", distance: 0.1 }];
   }
@@ -94,7 +95,8 @@ describe("answering a question asked before", () => {
     const harness = createPluginHarness({
       dataDir: `/tmp/test-faq-asked-${randomUUID()}`,
     });
-    await harness.installPlugin(new FaqPlugin());
+    for (const plugin of createFaqPlugins())
+      await harness.installPlugin(plugin);
     context = harness.getEntityContext("faq");
     distances = [];
     sameVerdict = true;
@@ -122,7 +124,6 @@ describe("answering a question asked before", () => {
             entityId: "handoffs",
             title: "Handoffs between teams",
             url: "https://becca.rizom.ai/essays/handoffs",
-            excerpt: "Before anyone leaves a task we write three things down.",
             brain: { name: "Becca", url: "https://becca.rizom.ai/" },
           },
         ],

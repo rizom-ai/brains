@@ -1,22 +1,21 @@
 {
   "name": "@brains/web-chat",
   "license": "AGPL-3.0-only",
-  "version": "0.2.0-alpha.568",
+  "version": "0.2.0-alpha.1281",
   "description": "Web chat interface for Brains",
   "dependencies": {
-    "@ai-sdk/react": "^3.0.305",
+    "@ai-sdk/react": "^4.0.169",
     "@brains/app-ui-react": "workspace:*",
-    "@brains/auth-service": "workspace:*",
     "@brains/console-theme": "workspace:*",
     "@brains/contracts": "workspace:*",
-    "@brains/plugins": "workspace:*",
+    "@brains/sdk": "workspace:*",
     "@brains/utils": "workspace:*",
     "@streamdown/cjk": "^1.0.3",
     "@streamdown/code": "^1.1.1",
     "@streamdown/math": "^1.0.2",
     "@streamdown/mermaid": "^1.0.2",
     "@tanstack/react-query": "^5.0.0",
-    "ai": "^6.0.302",
+    "ai": "^7.0.165",
     "class-variance-authority": "^0.7.0",
     "cmdk": "^1.1.1",
     "lucide-react": "^1.20.0",
@@ -31,16 +30,16 @@
   },
   "devDependencies": {
     "@brains/build-tools": "workspace:*",
-    "@brains/eslint-config": "workspace:*",
+    "@brains/plugins": "workspace:*",
     "@brains/runtime-state": "workspace:*",
     "@brains/scheduler": "workspace:*",
     "@brains/test-utils": "workspace:*",
     "@brains/typescript-config": "workspace:*",
-    "@types/bun": "^1.4.0",
+    "@types/bun": "^1.5.0",
     "@types/react": "^19.2.17",
     "@types/react-dom": "^19.0.3",
-    "happy-dom": "^20.10.6",
-    "typescript": "^7.0.2"
+    "happy-dom": "^20.14.6",
+    "typescript": "^7.1.2"
   },
   "exports": {
     ".": "./src/index.ts"
@@ -54,10 +53,8 @@
   "scripts": {
     "build": "bun scripts/build-ui.ts",
     "build:ui": "bun scripts/build-ui.ts",
-    "lint": "eslint . --max-warnings 0",
-    "lint:fix": "eslint . --max-warnings 0 --fix",
-    "test": "BUN_JSC_useDFGJIT=0 bun test --preload @brains/build-tools/stylex-test-preload",
-    "typecheck": "tsc --noEmit"
+    "test": "bun test --preload @brains/build-tools/stylex-test-preload",
+    "typecheck": "bun check --no-script --declaration"
   },
   "type": "module"
 }

@@ -1,4 +1,5 @@
 import { z } from "@brains/utils/zod";
+import { registrationOwner } from "./utils/registration-owner";
 
 const inboxIdPattern = /^[a-z][a-z0-9-]*$/;
 
@@ -126,7 +127,12 @@ const inboxFollowUpDeclarationsSchema: z.ZodArray<InboxFollowUpDeclarationSchema
     });
 
 type InboxActionSchema = z.ZodObject<
-  { id: z.ZodString; label: z.ZodString; confirm: z.ZodOptional<z.ZodBoolean> },
+  {
+    id: z.ZodString;
+    label: z.ZodString;
+    confirm: z.ZodOptional<z.ZodBoolean>;
+    notice: z.ZodOptional<z.ZodString>;
+  },
   z.core.$strict
 >;
 
@@ -134,6 +140,8 @@ export const inboxActionSchema: InboxActionSchema = z.strictObject({
   id: inboxIdSchema,
   label: z.string().trim().min(1).max(100),
   confirm: z.boolean().optional(),
+  /** What else a person is told when asked to confirm it. */
+  notice: z.string().trim().min(1).max(600).optional(),
 });
 
 type InboxEntityRefSchema = z.ZodObject<
@@ -281,6 +289,8 @@ export type InboxSourceDescriptor = z.output<
 >;
 
 export interface InboxSource extends InboxSourceDescriptor {
+  /** Writes to this type can add Inbox items. Other sources signal inboxChangedChannel. */
+  readonly watchedEntityType?: string;
   list(): Promise<InboxItem[]>;
   resolveDetail?(
     itemId: string,
@@ -312,7 +322,7 @@ export class InboxRegistry implements IInboxRegistry {
 
   registerSource(pluginId: string, source: InboxSource): void {
     this.assertRegistrationOpen();
-    const owner = normalizePluginId(pluginId);
+    const owner = registrationOwner(pluginId, "Inbox");
     const descriptor = inboxSourceDescriptorSchema.parse({
       sourceId: source.sourceId,
       displayName: source.displayName,
@@ -400,8 +410,20 @@ function normalizeSource(
 ): InboxSource {
   const normalizedFacets = freezeFacetDefinitions(facets);
   const sourceFacetsSchema = createSourceFacetsSchema(normalizedFacets);
+  // An Inbox item's detail and actions are an admin's, for every source:
+  // the registry refuses anyone else before the source is reached.
+  const adminActor = (actor: InboxActor): InboxActor => {
+    const parsed = inboxActorSchema.parse(actor);
+    if (parsed.permissionLevel !== "admin") {
+      throw new Error(`${metadata.displayName} requires admin permission`);
+    }
+    return parsed;
+  };
   return Object.freeze({
     ...metadata,
+    ...(source.watchedEntityType
+      ? { watchedEntityType: source.watchedEntityType }
+      : {}),
     ...(normalizedFacets.length > 0 ? { facets: normalizedFacets } : {}),
     list: async (): Promise<InboxItem[]> => {
       const items = inboxItemListSchema.parse(await source.list());
@@ -423,7 +445,7 @@ function normalizeSource(
             return inboxItemDetailSchema.parse(
               await source.resolveDetail?.(
                 inboxItemIdSchema.parse(itemId),
-                inboxActorSchema.parse(actor),
+                adminActor(actor),
                 signal,
               ),
             );
@@ -435,13 +457,10 @@ function normalizeSource(
       actionId: string,
       actor: InboxActor,
     ): Promise<void> => {
+      const admin = adminActor(actor);
       const normalizedItemId = inboxItemIdSchema.parse(itemId);
       const normalizedActionId = inboxIdSchema.parse(actionId);
-      await source.act(
-        normalizedItemId,
-        normalizedActionId,
-        inboxActorSchema.parse(actor),
-      );
+      await source.act(normalizedItemId, normalizedActionId, admin);
     },
   });
 }
@@ -505,12 +524,6 @@ function createSourceFacetsSchema(
       }
     }
   });
-}
-
-function normalizePluginId(pluginId: string): string {
-  const normalized = pluginId.trim();
-  if (!normalized) throw new Error("Inbox registration plugin id is required");
-  return normalized;
 }
 
 function normalizeSourceId(sourceId: string): string {

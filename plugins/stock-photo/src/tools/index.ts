@@ -1,25 +1,35 @@
 import { z } from "@brains/utils/zod";
-import type {
-  Tool,
-  ServiceEntityService,
-  ServicePluginContext,
-} from "@brains/plugins";
-import { createTool } from "@brains/plugins";
+import type { BaseEntity } from "@brains/sdk/internal/entity-runtime";
+import {
+  type EnqueueJobRequest,
+  type Tool,
+  type ServiceEntityReads,
+  createTool,
+} from "@brains/sdk/internal/service-runtime";
 import type {
   StockPhotoProvider,
   FetchImageFn,
   SelectResult,
 } from "../lib/types";
-import { setCoverImage } from "../lib/set-cover-image";
+import {
+  setCoverImage,
+  type StockPhotoEntityWriter,
+} from "../lib/set-cover-image";
 import { getErrorMessage } from "@brains/utils/error";
 import { definedFields } from "@brains/utils/strip-undefined";
+import { unsplashApiUrlSchema } from "../lib/unsplash-client";
 
 export interface StockPhotoToolsDeps {
   provider: StockPhotoProvider;
-  entityService: ServiceEntityService;
+  /** Reads and the writes the class made, as the package. */
+  entityService: StockPhotoEntityWriter & {
+    listEntities(
+      request: Parameters<ServiceEntityReads["listEntities"]>[0],
+    ): Promise<BaseEntity[]>;
+  };
   fetchImage: FetchImageFn;
-  /** Only enqueue is used; asking for the whole job service would be a claim these tools do not make. */
-  jobs: Pick<ServicePluginContext["jobs"], "enqueue">;
+  /** Only enqueue by job type is used; asking for the whole job service would be a claim these tools do not make. */
+  jobs: { enqueue(request: EnqueueJobRequest): Promise<string> };
 }
 
 const searchInputSchema = z.object({
@@ -35,9 +45,9 @@ const searchInputSchema = z.object({
 
 const selectInputSchema = z.object({
   photoId: z.string().describe("Photo ID from search results"),
-  downloadLocation: z
-    .url()
-    .describe("Download tracking URL (required by provider ToS)"),
+  downloadLocation: unsplashApiUrlSchema.describe(
+    "Download tracking URL from search results, on api.unsplash.com (required by provider ToS)",
+  ),
   photographerName: z.string().describe("Photographer name for attribution"),
   photographerUrl: z.url().describe("Photographer profile URL for attribution"),
   sourceUrl: z.url().describe("Photo page URL on provider"),

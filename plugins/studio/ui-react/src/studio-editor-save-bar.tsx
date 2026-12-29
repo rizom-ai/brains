@@ -1,22 +1,16 @@
 /** @jsxImportSource react */
-import {
-  Button,
-  buttonClassName,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@brains/app-ui-react";
-import type { ReactElement } from "react";
+import { StudioAskToggle } from "./studio-ask-toggle";
+import { StudioCommentsToggle } from "./studio-comments-toggle";
+import { Button } from "@brains/app-ui-react";
+import type { ReactElement, ReactNode } from "react";
 import type { StudioAppViewProps } from "./app-view-props";
 import { createEditorDocument } from "./editor-document";
-import {
-  derivePipeline,
-  editorSaveLabel,
-  PipelineStations,
-  SaveStateNotice,
-} from "./editor-status";
+import { editorSaveLabel, SaveStateNotice } from "./editor-status";
 import type { StudioAppModel } from "./studio-app-model";
+import {
+  STUDIO_SAVE_REASON_ID,
+  editorSaveBlockReason,
+} from "./editor-save-rule";
 import { StudioConflictRecovery } from "./studio-conflict-recovery";
 import { editorLayoutStyles as layout } from "./studio-editor-layout.styles";
 import {
@@ -25,30 +19,97 @@ import {
 } from "./studio-editor.styles";
 import { StudioStatus } from "./studio-status";
 
-/** The editor's footer: where the save stands, sync detail and deletion. */
+/** The editor's footer: one line on where the save stands and why. */
 export function StudioEditorSaveBar(
-  props: StudioAppViewProps & { model: StudioAppModel },
+  props: StudioAppViewProps & {
+    model: StudioAppModel;
+    autosaving: boolean;
+    draftOffer: ReactNode;
+    children: ReactNode;
+  },
 ): ReactElement {
   const { editor, syncStatus, hasUnsavedChanges, dispatchEditor } = props;
   const { mode, draft, body, save: saveState } = editor;
-  const { entitySchema, presentation, canEdit, canDelete } = props.model;
-  const requestDelete = (): void => dispatchEditor({ type: "deleteRequested" });
+  const { entitySchema, presentation, canEdit } = props.model;
+  const site =
+    props.model.selectedEntityType === "post" &&
+    props.model.publicationState === "published" &&
+    props.model.canPublish
+      ? props.workspaces.find(
+          (workspace) => workspace.id === "site-builder:site",
+        )
+      : undefined;
+  const saveBlockReason =
+    canEdit || presentation === "split"
+      ? editorSaveBlockReason(editor, props.model, hasUnsavedChanges)
+      : undefined;
 
+  const docked = Boolean(props.children);
+  // The autosave status is already announced in the phone header. Keep
+  // refusals, manual saves, conflicts and recovery actions in the footer.
+  const inHeader =
+    docked &&
+    props.autosaving &&
+    !saveBlockReason &&
+    !site &&
+    saveState.kind !== "conflict" &&
+    saveState.kind !== "error";
   return (
     <footer
-      className={editorClass("", editorStyles.pipeline, layout.pipeline)}
+      className={editorClass(
+        "",
+        editorStyles.pipeline,
+        layout.pipeline,
+        docked && layout.dock,
+      )}
       data-studio-save-bar=""
     >
-      <div>
-        <span
-          role="status"
-          aria-live="polite"
-          title="Saved means stored in this Brain. File export and Git synchronization are separate."
-        >
-          {!canEdit && presentation !== "split"
-            ? "Read-only"
-            : editorSaveLabel(saveState, hasUnsavedChanges)}
-        </span>
+      <div className={editorClass("", docked && layout.dockNotice)}>
+        {/* Share a bounded scroll area so a recovery offer and a refusal
+            together cannot use up the writing pane in landscape. */}
+        {props.draftOffer}
+        {!inHeader && (
+          <span
+            data-studio-save-state=""
+            className={editorClass("", layout.saveState)}
+          >
+            <span
+              role="status"
+              aria-live="polite"
+              title="Saved means stored in this brain. File export and Git synchronization are separate."
+            >
+              {!canEdit && presentation !== "split"
+                ? "Read-only"
+                : editorSaveLabel(
+                    saveState,
+                    hasUnsavedChanges,
+                    mode.kind !== "create"
+                      ? "edit"
+                      : entitySchema.isSingleton
+                        ? "first-save"
+                        : "create",
+                  )}
+            </span>
+            {site && !hasUnsavedChanges && (
+              <>
+                <span>
+                  Published in this Brain. The website updates separately.
+                </span>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => props.selectWorkspace(site.id)}
+                >
+                  Open Site
+                </Button>
+              </>
+            )}
+            {saveBlockReason && (
+              <span id={STUDIO_SAVE_REASON_ID}>{saveBlockReason}</span>
+            )}
+          </span>
+        )}
         {props.readError && (
           <StudioStatus tone="error">
             Your draft is unchanged. {props.readError}
@@ -57,25 +118,12 @@ export function StudioEditorSaveBar(
             </Button>
           </StudioStatus>
         )}
-        {syncStatus?.directorySync && (
-          <details>
-            <summary>Sync details</summary>
-            <PipelineStations
-              view={derivePipeline({
-                save: saveState,
-                git: syncStatus.git,
-                baselineCommit: props.baselineCommit,
-              })}
-              gitConfigured={syncStatus.git !== null}
-            />
-          </details>
-        )}
         <SaveStateNotice
           // The strip already narrates a successful save; the text
           // notice stays for conflicts, errors, and no-op saves
           // (which the strip cannot distinguish from a real write).
           state={
-            syncStatus?.directorySync &&
+            (syncStatus?.directorySync || inHeader) &&
             saveState.kind === "saved" &&
             !saveState.noop
               ? { kind: "idle" }
@@ -88,6 +136,10 @@ export function StudioEditorSaveBar(
                 entity={mode.entity}
                 draft={draft}
                 body={body}
+                {...(saveState.kind === "conflict" &&
+                  saveState.conflictId !== undefined && {
+                    conflictId: saveState.conflictId,
+                  })}
                 onUseLatest={(entity) =>
                   dispatchEditor({
                     type: "documentOpened",
@@ -99,39 +151,32 @@ export function StudioEditorSaveBar(
           }
         />
       </div>
-      <span className={editorClass("", layout.spacer)} />
-      {mode.kind === "edit" && !entitySchema.isSingleton && canDelete && (
-        <>
-          <span className={editorClass("", layout.desktop)}>
-            <Button
-              type="button"
-              variant="danger"
-              xstyle={layout.danger}
-              onClick={requestDelete}
-            >
-              Delete
-            </Button>
-          </span>
-          <span className={editorClass("", layout.more)}>
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                className={buttonClassName("ghost", "icon")}
-                aria-label="More document actions"
-              >
-                •••
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem
-                  variant="destructive"
-                  onSelect={requestDelete}
-                >
-                  Delete entry
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </span>
-        </>
+      {props.children}
+      {presentation === "split" && (
+        // On a phone, Details is pulled up over the writing from here.
+        <Button
+          type="button"
+          variant="ghost"
+          className="studio-details-toggle"
+          xstyle={layout.detailsToggle}
+          aria-pressed={props.mobilePane === "details"}
+          onClick={() =>
+            props.setMobilePane(
+              props.mobilePane === "details" ? "write" : "details",
+            )
+          }
+        >
+          Details
+        </Button>
       )}
+      {props.ask && props.model.canAsk && (
+        <StudioAskToggle ask={props.ask} placement="bar" />
+      )}
+      {props.comments &&
+        props.editor.mode.kind === "edit" &&
+        props.model.entitySchema.hasBody && (
+          <StudioCommentsToggle comments={props.comments} placement="bar" />
+        )}
     </footer>
   );
 }

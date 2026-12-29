@@ -1,7 +1,10 @@
 import { createTestEntity } from "@brains/entity-service/test";
 import { describe, it, expect, beforeEach, afterEach } from "bun:test";
-import { SYSTEM_CHANNELS } from "@brains/plugins";
-import { DirectorySyncPlugin } from "../src/plugin";
+import { SYSTEM_CHANNELS, initialSyncCompletedChannel } from "@brains/plugins";
+import {
+  createDirectorySyncPlugin,
+  type DirectorySyncPlugin,
+} from "./directory-sync-plugins";
 import { baseEntitySchema, createPluginHarness } from "@brains/plugins/test";
 import { join } from "path";
 import { tmpdir } from "os";
@@ -43,15 +46,18 @@ describe("DirectorySyncPlugin - Initial Sync Completion", () => {
   async function installAndTriggerInitialSync(): Promise<{
     plugin: DirectorySyncPlugin;
     events: string[];
+    outcomes: unknown[];
   }> {
     const events: string[] = [];
+    const outcomes: unknown[] = [];
 
-    harness.subscribe(SYSTEM_CHANNELS.initialSyncCompleted, async () => {
+    harness.subscribe(SYSTEM_CHANNELS.initialSyncCompleted, async (message) => {
       events.push(SYSTEM_CHANNELS.initialSyncCompleted);
+      outcomes.push(message.payload);
       return { success: true };
     });
 
-    const plugin = new DirectorySyncPlugin({
+    const plugin = createDirectorySyncPlugin({
       syncPath,
       initialSync: true,
       autoSync: false,
@@ -65,7 +71,7 @@ describe("DirectorySyncPlugin - Initial Sync Completion", () => {
     });
     await Bun.sleep(0);
 
-    return { plugin, events };
+    return { plugin, events, outcomes };
   }
 
   it("queues the content's import instead of importing it, and completes with its batch", async () => {
@@ -86,6 +92,57 @@ describe("DirectorySyncPlugin - Initial Sync Completion", () => {
     const { events } = await installAndTriggerInitialSync();
 
     expect(events).toContain(SYSTEM_CHANNELS.initialSyncCompleted);
+  });
+
+  it("announces its outcome as the channel declares it", async () => {
+    const { outcomes } = await installAndTriggerInitialSync();
+
+    expect(
+      outcomes.map((outcome) =>
+        initialSyncCompletedChannel.schema.safeParse(outcome),
+      ),
+    ).toEqual([{ success: true, data: { success: true } }]);
+  });
+
+  it("exports the latest restricted revision before shutdown cancels its debounce", async () => {
+    const service = harness.getEntityService();
+    const entity = createTestEntity("note", {
+      id: "handover",
+      content: "# Handover",
+    });
+    await service.createEntity({ entity });
+    const { plugin } = await installAndTriggerInitialSync();
+    await plugin.ready();
+    const file = Bun.file(join(syncPath, "handover.md"));
+    expect(await file.text()).not.toContain("visibility: restricted");
+    await service.upsertEntity({
+      entity: {
+        ...entity,
+        visibility: "restricted",
+        content: "---\nvisibility: restricted\n---\n# Handover",
+      },
+    });
+    expect(await service.hasPendingEntityExports()).toBe(true);
+    await plugin.shutdown();
+    expect(await file.text()).toContain("visibility: restricted");
+    expect(await service.hasPendingEntityExports()).toBe(false);
+  });
+
+  it("leaves a failed shutdown export pending for the next startup", async () => {
+    const service = harness.getEntityService();
+    const { plugin } = await installAndTriggerInitialSync();
+    await plugin.ready();
+    const sync = plugin.getDirectorySync();
+    if (!sync) throw new Error("Directory sync did not start");
+    sync.writeEntityFile = async (): Promise<never> => {
+      throw new Error("Destination unavailable");
+    };
+    await service.createEntity({
+      entity: createTestEntity("note", { id: "retry-on-start" }),
+    });
+    const failure = await plugin.shutdown().catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(Error);
+    expect(await service.hasPendingEntityExports()).toBe(true);
   });
 
   it("exports a service-created entity whose lifecycle event was previously lost", async () => {

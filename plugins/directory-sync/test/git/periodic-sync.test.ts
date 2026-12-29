@@ -13,6 +13,7 @@ import type { PullResult } from "../../src/types";
 import type { BatchResult } from "../../src/lib/batch-operations";
 import { createMockDirectorySync, createMockGitSync } from "../fixtures";
 import type { MatchesHead } from "../../src/lib/file-watcher";
+import { deferred } from "@brains/utils/deferred";
 
 const emptyBatchResult: BatchResult = {
   batchId: "batch-1",
@@ -21,17 +22,6 @@ const emptyBatchResult: BatchResult = {
   importOperationsCount: 1,
   totalFiles: 3,
 };
-
-function deferred(): {
-  promise: Promise<void>;
-  resolve(): void;
-} {
-  let settle: (() => void) | undefined;
-  const promise = new Promise<void>((resolve) => {
-    settle = resolve;
-  });
-  return { promise, resolve: (): void => settle?.() };
-}
 
 function yieldToFibers(): Effect.Effect<void> {
   return Effect.yieldNow.pipe(Effect.andThen(Effect.yieldNow));
@@ -44,6 +34,7 @@ function createReconciliation(): PeriodicGitSyncOptions["reconciliation"] {
       options.signal?.throwIfAborted();
       await options.directorySync.recordPendingPullDeletes(
         pull.deletedFiles ?? [],
+        "pull-batch",
       );
       if (pull.files.length === 0) {
         return {
@@ -146,9 +137,10 @@ describe("setupPeriodicGitSync", () => {
         yield* TestClock.adjust(60);
         yield* yieldToFibers();
         expect(queueSyncBatchMock).toHaveBeenCalledTimes(1);
-        expect(recordPendingPullDeletesMock).toHaveBeenCalledWith([
-          "deleted.md",
-        ]);
+        expect(recordPendingPullDeletesMock).toHaveBeenCalledWith(
+          ["deleted.md"],
+          "pull-batch",
+        );
         expect(ignorePulledWatchPathsMock.mock.calls[0]?.[0]).toEqual([
           "a.md",
           "deleted.md",
@@ -355,6 +347,82 @@ describe("setupPeriodicGitSync", () => {
 
         releaseFirst.resolve();
         yield* Effect.promise(() => firstFinished.promise);
+        yield* TestClock.adjust(60);
+        yield* yieldToFibers();
+        expect(pullMock).toHaveBeenCalledTimes(2);
+        yield* Effect.promise(() => runtime.close());
+      }).pipe(Effect.provide(TestClock.layer())),
+    );
+  });
+});
+
+describe("setupPeriodicGitSync history purge", () => {
+  it("purges what was deleted a full delay ago, after each pull", async () => {
+    await Effect.runPromise(
+      Effect.gen(function* () {
+        const clock = yield* TestClock.testClockWith(Effect.succeed);
+        const runtime = new DirectorySyncRuntime({ clock });
+        const order: string[] = [];
+        const pullMock = mock(async (): Promise<PullResult> => {
+          order.push("pull");
+          return { files: [] };
+        });
+        const purgeDeletedHistory = mock(
+          async (options: { deletedBefore: number }): Promise<string[]> => {
+            order.push(`purge:${options.deletedBefore}`);
+            return [];
+          },
+        );
+
+        setupPeriodicGitSync({
+          gitSync: createMockGitSync({ pull: pullMock }),
+          directorySync: createMockDirectorySync(),
+          context: createMockServicePluginContext(),
+          intervalMinutes: 0.001,
+          logger: createSilentLogger(),
+          runtime,
+          reconciliation: {
+            ...createReconciliation(),
+            purgeDeletedHistory,
+          },
+          historyPurgeDelayHours: 24,
+          now: () => 100 * 3_600_000,
+        });
+
+        yield* TestClock.adjust(60);
+        yield* yieldToFibers();
+        yield* yieldToFibers();
+        expect(order).toEqual(["pull", `purge:${76 * 3_600_000}`]);
+        yield* Effect.promise(() => runtime.close());
+      }).pipe(Effect.provide(TestClock.layer())),
+    );
+  });
+
+  it("keeps syncing when a purge fails", async () => {
+    await Effect.runPromise(
+      Effect.gen(function* () {
+        const clock = yield* TestClock.testClockWith(Effect.succeed);
+        const runtime = new DirectorySyncRuntime({ clock });
+        const pullMock = mock(async (): Promise<PullResult> => ({ files: [] }));
+
+        setupPeriodicGitSync({
+          gitSync: createMockGitSync({ pull: pullMock }),
+          directorySync: createMockDirectorySync(),
+          context: createMockServicePluginContext(),
+          intervalMinutes: 0.001,
+          logger: createSilentLogger(),
+          runtime,
+          reconciliation: {
+            ...createReconciliation(),
+            purgeDeletedHistory: async (): Promise<string[]> => {
+              throw new Error("remote refused");
+            },
+          },
+          historyPurgeDelayHours: 24,
+        });
+
+        yield* TestClock.adjust(60);
+        yield* yieldToFibers();
         yield* TestClock.adjust(60);
         yield* yieldToFibers();
         expect(pullMock).toHaveBeenCalledTimes(2);

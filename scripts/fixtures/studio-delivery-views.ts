@@ -1,12 +1,13 @@
-import { createMockShell } from "@brains/plugins/test";
+import { createMockShell, recordStudioWorkspaces } from "@brains/plugins/test";
 import {
   BaseEntityAdapter,
   baseEntitySchema,
+  createBuiltInStudioWorkspaceRegistration,
   createServicePluginContext,
   type BaseEntity,
   type StudioWorkspaceActor,
-  type StudioWorkspaceRegistration,
 } from "@brains/plugins";
+import type { ServiceStudio } from "@brains/sdk/internal/service-runtime";
 import { z } from "@brains/utils/zod";
 import { RouteRegistry } from "@brains/site-engine";
 import { siteBuilderConfigSchema } from "../../plugins/site-builder/src/config";
@@ -39,8 +40,33 @@ class FixtureAdapter extends BaseEntityAdapter<BaseEntity> {
 }
 
 /** Only source records are seeded; production providers compile the views. */
+
+/**
+ * Studio as a first-party service reaches it: a workspace built under the
+ * plugin's id and registered with the fixture's Studio.
+ */
+export function fixtureStudio(
+  context: ReturnType<typeof createServicePluginContext>,
+): ServiceStudio {
+  return {
+    isAvailable: (): boolean => context.studio.isAvailable(),
+    source: (
+      input,
+    ): ReturnType<typeof createBuiltInStudioWorkspaceRegistration> =>
+      createBuiltInStudioWorkspaceRegistration({ ...input, context }),
+    register: async (registration): Promise<string | undefined> => {
+      const result = await context.studio.registerWorkspace(registration);
+      return result === false ? undefined : result.workspaceUrl;
+    },
+    unregister: (workspaceId): Promise<boolean> =>
+      context.studio.unregisterWorkspace(workspaceId),
+  };
+}
+
 export async function createDeliveryViewFixtures(
   state?: StudioStudyState,
+  /** The fixture server's origin, read when a view is asked for. */
+  origin?: () => string,
 ): Promise<{
   site: () => Promise<unknown>;
   publishing: () => Promise<unknown>;
@@ -54,19 +80,9 @@ export async function createDeliveryViewFixtures(
     visibilityScope: "restricted",
     isAnchor: false,
   };
-  const registrations = new Map<string, StudioWorkspaceRegistration>();
-  shell
-    .getMessageBus()
-    .subscribe<StudioWorkspaceRegistration, { workspaceUrl: string }>(
-      "studio:register-workspace",
-      async (message) => {
-        registrations.set(message.payload.id, message.payload);
-        return {
-          success: true,
-          data: { workspaceUrl: `/studio/workspaces/${message.payload.id}` },
-        };
-      },
-    );
+  const { registered } = recordStudioWorkspaces(shell, {
+    host: (id) => `/studio/workspaces/${id}`,
+  });
   const siteContext = createServicePluginContext(shell, "site-builder");
   siteContext.entities.register(
     "site-info",
@@ -78,7 +94,10 @@ export async function createDeliveryViewFixtures(
       const snapshot: SiteWorkspaceSnapshot = {
         site: {
           title: "Rover collective",
-          previewUrl: "https://preview.example.com",
+          // A fixed page the fixture server serves, so the capture is stable.
+          previewUrl: origin
+            ? `${origin()}/fixture-site/`
+            : "https://preview.example.com",
           liveUrl: "https://example.com",
         },
         automation: {
@@ -128,6 +147,32 @@ export async function createDeliveryViewFixtures(
             ][index] ?? `Note ${index - 7}`,
           path: index === 0 ? "/" : `/notes/${index}/`,
         })),
+        changes: {
+          total: 3,
+          entries: [
+            {
+              entityType: "post",
+              typeLabel: "Post",
+              id: "urban-sensing",
+              title: "Urban Sensing Networks and the Data Commons",
+              change: "new",
+            },
+            {
+              entityType: "note",
+              typeLabel: "Note",
+              id: "about",
+              title: "About",
+              change: "edited",
+            },
+            {
+              entityType: "post",
+              typeLabel: "Post",
+              id: "resilience",
+              title: "Resilience Is Not Redundancy",
+              change: "edited",
+            },
+          ],
+        },
       };
       if (state === "empty")
         return {
@@ -135,6 +180,7 @@ export async function createDeliveryViewFixtures(
           site: { title: snapshot.site.title },
           recentBuilds: [],
           routes: [],
+          changes: { total: 0, entries: [] },
           environments: snapshot.environments.map(({ environment }) => ({
             environment,
             publication: { state: "not-published" },
@@ -180,7 +226,11 @@ export async function createDeliveryViewFixtures(
     }
   }
   await new FixtureSiteProvider({
-    context: siteContext,
+    messaging: siteContext.messaging,
+    siteUrl: siteContext.siteUrl,
+    previewUrl: siteContext.previewUrl,
+    previewRequiresLogin: siteContext.previewRequiresLogin,
+    studio: fixtureStudio(siteContext),
     config: siteBuilderConfigSchema.parse({}),
     routeRegistry: new RouteRegistry(siteContext.logger),
     statusService: new SiteBuildStatusService(
@@ -188,6 +238,8 @@ export async function createDeliveryViewFixtures(
       siteContext.jobs,
     ),
     requestBuild: (): void => {},
+    entityReads: siteContext.entityService,
+    displayTitle: (entity): string => entity.id,
   }).registerStudioWorkspace();
 
   const context = createServicePluginContext(shell, "content-pipeline");
@@ -196,10 +248,19 @@ export async function createDeliveryViewFixtures(
     ["post", "Newsletter"],
     ["note", "Site"],
   ] as const) {
+    // A post needs its excerpt to go out; a note needs nothing.
     context.entities.register(
       entityType,
       baseEntitySchema,
       new FixtureAdapter(entityType),
+      entityType === "post"
+        ? {
+            publish: {
+              publishStatuses: ["queued", "published"],
+              requiredFields: ["excerpt"],
+            },
+          }
+        : {},
     );
     providers.register(entityType, {
       name,
@@ -207,6 +268,19 @@ export async function createDeliveryViewFixtures(
     });
   }
   const records = [
+    {
+      entityType: "post",
+      id: "urban-sensing",
+      title: "Urban sensing and the data commons",
+      status: "draft",
+    },
+    {
+      entityType: "post",
+      id: "event-sourcing",
+      title: "Event sourcing, in one diagram",
+      status: "draft",
+      excerpt: "One picture of how the ledger keeps every reading.",
+    },
     {
       entityType: "post",
       id: "quiet-infrastructure",
@@ -238,6 +312,10 @@ export async function createDeliveryViewFixtures(
       id: `published-${index}`,
       title: `Published note ${index}`,
       status: "published",
+      excerpt: "Published.",
+      publishedAt: new Date(
+        Date.UTC(2026, 6, 10 - index, 9, 0, 0),
+      ).toISOString(),
     })),
   ];
   const queue = QueueManager.createFresh();
@@ -251,8 +329,13 @@ export async function createDeliveryViewFixtures(
         visibility: "public",
       },
     });
-    if (record.status === "queued")
+    if (record.status === "queued") {
       await queue.add(record.entityType, record.id);
+      // A time a person chose lives with the entry's place in the queue.
+      const at = "scheduledFor" in record ? record.scheduledFor : undefined;
+      if (typeof at === "string")
+        queue.setPublishAt(record.entityType, record.id, at);
+    }
   }
   context.jobs.getActiveJobs = async (): Promise<
     Awaited<ReturnType<typeof context.jobs.getActiveJobs>>
@@ -274,6 +357,7 @@ export async function createDeliveryViewFixtures(
             retryCount: 0,
             maxRetries: 3,
             lastError: null,
+            lastErrorPublic: null,
             createdAt: 0,
             scheduledFor: 0,
             startedAt: null,
@@ -297,7 +381,7 @@ export async function createDeliveryViewFixtures(
       "field-notes",
       "Provider rejected the last delivery attempt.",
     );
-  await registerStudioWorkspace(context, {
+  await registerStudioWorkspace(fixtureStudio(context), context, {
     providerRegistry: providers,
     queueManager: queue,
     retryTracker: retries,
@@ -308,7 +392,7 @@ export async function createDeliveryViewFixtures(
     }),
   });
   const read = async (id: string): Promise<unknown> => {
-    const registration = registrations.get(id);
+    const registration = registered.find((candidate) => candidate.id === id);
     if (!registration)
       throw new Error(`Missing delivery fixture workspace: ${id}`);
     return registration.dataProvider(actor);

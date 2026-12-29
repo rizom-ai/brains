@@ -1,21 +1,27 @@
 import type { CardChild, CardElement } from "chat";
-import type { formatArtifactDisplay } from "@brains/plugins";
+import { isPeerMessageTool } from "@brains/contracts/chat";
 import {
+  type formatArtifactDisplay,
   formatMessageProgressDisplay,
   formatStructuredCardFallback,
   formatStructuredOutputSummary,
   formatToolStatusLabel,
   type JobProgressEvent,
-  type PendingConfirmation,
-  type StructuredChatCard,
-} from "@brains/plugins";
+} from "@brains/sdk/internal/interface-runtime";
+import type {
+  PendingConfirmation,
+  StructuredChatCard,
+} from "@brains/contracts";
 
-// Action ids shared with ChatInterface (it registers handlers / matches button
+// Action ids shared with the chat interface (it registers handlers / matches button
 // presses against these). Exported so the interface imports them from the
 // presentation layer rather than the reverse.
 export const APPROVAL_CONFIRM_ACTION = "approval.confirm";
+export const APPROVAL_PLAYBOOK_ACTION = "approval.playbook";
 export const APPROVAL_CANCEL_ACTION = "approval.cancel";
 export const PROMPT_ACTION = "chat.prompt";
+/** A button on a space notice; its value is the action the poster defined. */
+export const SPACE_NOTICE_ACTION = "chat.space-notice";
 const UNAVAILABLE_EVENT_ACTION = "chat.event.unavailable";
 
 const DISCORD_ACTION_ROW_LIMIT = 5;
@@ -66,7 +72,7 @@ export interface ChatCardBuilderDeps {
 }
 
 /**
- * Pure presentation layer for ChatInterface: turns AgentResponse data and
+ * Pure presentation layer for the chat interface: turns AgentResponse data and
  * structured cards into Discord CardElement objects. Holds no interface state.
  * URL resolution and prompt-action registration are injected so this stays a
  * testable presentation unit, decoupled from delivery and plugin plumbing.
@@ -250,10 +256,16 @@ export class ChatCardBuilder {
       type: "card",
       title: "Approvals pending",
       children: [
-        ...pendingConfirmations.map((confirmation) => ({
-          type: "text" as const,
-          content: `${confirmation.id}: ${confirmation.summary}`,
-        })),
+        ...pendingConfirmations.map(
+          ({ id, summary, playbookLabel, toolName, preview }) => ({
+            type: "text" as const,
+            content: isPeerMessageTool(toolName)
+              ? `${id}: ${summary}\n${preview}`
+              : playbookLabel
+                ? `${id}: ${summary}\n${playbookLabel}: reply “yes for guide ${id}”.`
+                : `${id}: ${summary}`,
+          }),
+        ),
         {
           type: "text",
           content:
@@ -264,12 +276,16 @@ export class ChatCardBuilder {
   }
 
   buildPendingConfirmationCard(confirmation: PendingConfirmation): CardElement {
+    const peer = isPeerMessageTool(confirmation.toolName);
     const children: CardChild[] = [
       { type: "text", content: confirmation.summary },
       {
         type: "text",
-        content:
-          "Confirm this action, or cancel it. You can also reply yes/no.",
+        content: peer
+          ? `${confirmation.preview}\nReply exactly “yes ${confirmation.id}” to send, or “no” to cancel.`
+          : confirmation.playbookLabel
+            ? "A plain yes saves only. Choose the guide to check this save against its requirements."
+            : "Confirm this action, or cancel it. You can also reply yes/no.",
       },
       {
         type: "actions",
@@ -277,10 +293,26 @@ export class ChatCardBuilder {
           {
             type: "button",
             id: APPROVAL_CONFIRM_ACTION,
-            label: "Confirm",
+            label: peer
+              ? "Send"
+              : confirmation.playbookLabel
+                ? "Save only"
+                : "Confirm",
             style: "primary",
             value: confirmation.id,
           },
+          ...(confirmation.playbookLabel
+            ? [
+                {
+                  type: "button" as const,
+                  id: APPROVAL_PLAYBOOK_ACTION,
+                  label: this.truncateDiscordButtonLabel(
+                    confirmation.playbookLabel,
+                  ),
+                  value: confirmation.id,
+                },
+              ]
+            : []),
           {
             type: "button",
             id: APPROVAL_CANCEL_ACTION,
@@ -292,6 +324,10 @@ export class ChatCardBuilder {
       },
     ];
     return { type: "card", title: "Approval required", children };
+  }
+
+  buildExpiredApprovalCard(): CardElement {
+    return { type: "card", title: "Approval expired", children: [] };
   }
 
   buildResolvedApprovalCard(

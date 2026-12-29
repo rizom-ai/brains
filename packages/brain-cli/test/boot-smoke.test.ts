@@ -87,7 +87,6 @@ describe("built binary boot smoke", () => {
   it("boots the canonical model and serves HTTP", async () => {
     const instanceDir = mkdtempSync(join(tmpdir(), "brain-boot-smoke-"));
     const productionPort = freePort();
-    const apiPort = freePort();
     writeFileSync(
       join(instanceDir, "brain.yaml"),
       [
@@ -102,13 +101,13 @@ describe("built binary boot smoke", () => {
         // runtime bundles, retaining the cross-bundle path under test.
         "add:",
         "  - wishlist",
+        `port: ${productionPort}`,
         "plugins:",
         "  onboarding:",
         "    enabled: false",
-        "  webserver:",
-        "    enablePreview: false",
-        `    productionPort: ${productionPort}`,
-        `    apiPort: ${apiPort}`,
+        // Misspelled: reported by name, and the brain still starts.
+        "  directory-snyc:",
+        "    syncInterval: 5",
         "",
       ].join("\n"),
     );
@@ -120,7 +119,7 @@ describe("built binary boot smoke", () => {
         env: {
           ...process.env,
           NODE_ENV: "production",
-          AI_API_KEY: "placeholder-boot-smoke",
+          OPENAI_API_KEY: "placeholder-boot-smoke",
         },
         stdout: "pipe",
         stderr: "pipe",
@@ -133,10 +132,25 @@ describe("built binary boot smoke", () => {
       expect(outcome.listening, `boot log tail:\n${tail}`).toBe(true);
       expect(outcome.log).not.toContain("snapshot provider is not bound");
       expect(outcome.log).not.toContain("failed to start");
+      // Once, not again from each process of the brain.
+      const misspelled = outcome.log
+        .split("\n")
+        .filter((line) => line.includes('names "directory-snyc"'));
+      expect(misspelled).toHaveLength(1);
+      expect(misspelled[0]).toContain('Did you mean "directory-sync"?');
 
       const response = await fetch(`http://localhost:${productionPort}/`);
       expect(await response.text()).not.toBe("Internal Server Error");
       expect(response.status).toBe(200);
+
+      // The drive comes with the web bundle, on a brain with no content
+      // repository and no site, and asks a client without a password for one.
+      const drive = await fetch(`http://localhost:${productionPort}/dav/`, {
+        method: "PROPFIND",
+        headers: { Depth: "0" },
+      });
+      expect(drive.status).toBe(401);
+      expect(drive.headers.get("WWW-Authenticate")).toStartWith("Basic ");
     } finally {
       proc.kill();
       await proc.exited;
@@ -150,7 +164,6 @@ describe("built binary boot smoke", () => {
     const instanceDir = mkdtempSync(join(tmpdir(), "brain-init-cwd-"));
     const launchDir = mkdtempSync(join(tmpdir(), "brain-launch-dir-"));
     const productionPort = freePort();
-    const apiPort = freePort();
     writeFileSync(
       join(instanceDir, "brain.yaml"),
       [
@@ -161,13 +174,10 @@ describe("built binary boot smoke", () => {
         "bundles:",
         "  - core",
         "  - web",
+        `port: ${productionPort}`,
         "plugins:",
         "  onboarding:",
         "    enabled: false",
-        "  webserver:",
-        "    enablePreview: false",
-        `    productionPort: ${productionPort}`,
-        `    apiPort: ${apiPort}`,
         "",
       ].join("\n"),
     );
@@ -180,7 +190,7 @@ describe("built binary boot smoke", () => {
           ...process.env,
           INIT_CWD: instanceDir,
           NODE_ENV: "production",
-          AI_API_KEY: "placeholder-boot-smoke",
+          OPENAI_API_KEY: "placeholder-boot-smoke",
         },
         stdout: "pipe",
         stderr: "pipe",
@@ -201,8 +211,9 @@ describe("built binary boot smoke", () => {
     }
   }, 240_000);
 
-  it("passes startup checks without a webserver", async () => {
-    const instanceDir = mkdtempSync(join(tmpdir(), "brain-headless-smoke-"));
+  it("refuses to boot in production with a static MCP token", async () => {
+    const instanceDir = mkdtempSync(join(tmpdir(), "brain-static-token-"));
+    const productionPort = freePort();
     try {
       writeFileSync(
         join(instanceDir, "brain.yaml"),
@@ -213,6 +224,8 @@ describe("built binary boot smoke", () => {
           "kind: professional",
           "bundles:",
           "  - core",
+          "  - web",
+          `port: ${productionPort}`,
           "plugins:",
           "  onboarding:",
           "    enabled: false",
@@ -231,7 +244,62 @@ describe("built binary boot smoke", () => {
           cwd: instanceDir,
           env: {
             ...process.env,
-            AI_API_KEY: "placeholder-boot-smoke",
+            NODE_ENV: "production",
+            OPENAI_API_KEY: "placeholder-boot-smoke",
+            MCP_AUTH_TOKEN: "static-boot-smoke-token",
+            XDG_DATA_HOME: join(instanceDir, "xdg-data"),
+          },
+        },
+      );
+      const output = `${startup.stdout}${startup.stderr}`;
+
+      expect(startup.exitCode, output).not.toBe(0);
+      expect(output).toContain(
+        "MCP static bearer token (plugins.mcp.authToken / MCP_AUTH_TOKEN) is for local development only; a production brain refuses it. Remove it and connect MCP clients through OAuth with passkeys.",
+      );
+      expect(output).not.toContain("Production server listening");
+    } finally {
+      rmSync(instanceDir, { recursive: true, force: true });
+    }
+  }, 240_000);
+
+  it("passes startup checks without serving HTTP", async () => {
+    const instanceDir = mkdtempSync(join(tmpdir(), "brain-headless-smoke-"));
+    try {
+      writeFileSync(
+        join(instanceDir, "brain.yaml"),
+        [
+          "brain: brain",
+          "bundleContract: capability-bundles-v1",
+          "anchor: person",
+          "kind: professional",
+          "bundles:",
+          "  - core",
+          "plugins:",
+          // The first exists but no selected bundle has it.
+          "  analytics:",
+          "    cloudflare: {}",
+          "site:",
+          "  varient: wide",
+          "permissions:",
+          "  entityActions:",
+          "    notee: { create: trusted }",
+          "",
+        ].join("\n"),
+      );
+
+      const startup = await runProcess(
+        [
+          "bun",
+          join(packageDir, "dist", "brain.js"),
+          "start",
+          "--startup-check",
+        ],
+        {
+          cwd: instanceDir,
+          env: {
+            ...process.env,
+            OPENAI_API_KEY: "placeholder-boot-smoke",
             XDG_DATA_HOME: join(instanceDir, "xdg-data"),
           },
         },
@@ -239,9 +307,24 @@ describe("built binary boot smoke", () => {
       const output = `${startup.stdout}${startup.stderr}`;
 
       expect(startup.exitCode, output).toBe(0);
+      // Each named once, and nothing else about brain.yaml.
+      const reported = output
+        .split("\n")
+        .filter((line) => line.includes("brain.yaml "));
+      expect(reported).toEqual([
+        expect.stringContaining('plugins names "analytics", which exists but'),
+        expect.stringContaining(
+          'site names "varient", which is not a setting there; it is ignored. Did you mean "variant"?',
+        ),
+        expect.stringContaining(
+          'permissions.entityActions names "notee", which is not an entity type of this brain; it is ignored. Did you mean "note"?',
+        ),
+      ]);
       expect(output).toContain("A2A interface registered in tool-only mode");
       expect(output).not.toContain("Production server listening");
-      expect(output).not.toContain("MCP HTTP transport requires the webserver");
+      expect(output).not.toContain(
+        "MCP HTTP transport requires the brain to serve HTTP",
+      );
     } finally {
       rmSync(instanceDir, { recursive: true, force: true });
     }

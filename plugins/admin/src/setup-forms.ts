@@ -1,7 +1,7 @@
 import type {
   WorkspaceActionFormFieldDefinition,
   WorkspaceActionResultDefinition,
-} from "@brains/plugins";
+} from "@brains/sdk/services";
 import { z } from "@brains/utils/zod";
 
 /** An action that reports only how it went. */
@@ -68,14 +68,18 @@ export function invitationDeliveryModes(
   );
 }
 
-/** The roles an invitation can grant; public people need no invitation. */
+/** A Public invitation establishes an account, not a peer relationship. */
 export function invitationRoleField(
-  label: string,
+  kind: "person" | "peer",
 ): WorkspaceActionFormFieldDefinition {
   return {
-    label,
+    label: kind === "person" ? "Role" : "Local role",
     control: "select",
+    ...(kind === "person" && {
+      hint: "For a reader, choose Public. Share individual items after they set up a passkey.",
+    }),
     options: [
+      ...(kind === "person" ? [{ value: "public", label: "Public" }] : []),
       { value: "trusted", label: "Trusted" },
       { value: "admin", label: "Admin" },
     ],
@@ -115,10 +119,12 @@ export function invitationDeliveryFields(
     deliveryLabel: {
       label: "Delivery label (optional)",
       control: "text",
+      hint: "A name to show instead of the address, such as 'Work email'.",
     },
     deliveryMode: {
       label: "Delivery mode",
       control: "select",
+      hint: "Automatic sends the invitation for you; manual gives you the link to pass on, then you confirm it was delivered.",
       options: modes.map((mode) => ({
         value: mode,
         label: mode === "automatic" ? "Automatic" : "Manual",

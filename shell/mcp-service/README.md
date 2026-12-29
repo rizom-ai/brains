@@ -30,7 +30,7 @@ Plugins register capabilities directly with `IMCPService`. Transports use `IMCPT
 import { MCPService, type Tool } from "@brains/mcp-service";
 import { z } from "@brains/utils";
 
-const mcpService = MCPService.getInstance(messageBus, logger);
+const mcpService = MCPService.createFresh(messageBus, logger);
 
 const tool: Tool = {
   name: "example_echo",
@@ -129,6 +129,36 @@ const publicTools = mcpService.listToolsForPermissionLevel("public");
 const adminTools = mcpService.listToolsForPermissionLevel("admin");
 ```
 
+## Agent, protocol, and CLI exposure
+
+One registry feeds three independently enumerable surfaces. Permission and exposure are separate checks: a tool reaches a surface only when the caller's level meets its `visibility` and the tool's exposure allows that surface.
+
+| Surface                   | Tool field                                              | Listing                                            |
+| ------------------------- | ------------------------------------------------------- | -------------------------------------------------- |
+| Model tools during a turn | `agentTool` (default `true`)                            | `listAgentToolsForPermissionLevel(level)`          |
+| Direct MCP clients        | `directMcpExposure`: `none`, `basic`, `debug` (default) | `listProtocolToolsForPermissionLevel(level, mode)` |
+| Brain CLI commands        | `cli: { name }`                                         | `getCliTools()`                                    |
+| Everything, unfiltered    | —                                                       | `listTools()`                                      |
+
+- Basic MCP exposes only the `mcp` interface's `chat` and `confirm` adapters. Setting `directMcpExposure: "basic"` on any other tool does not opt it into basic mode.
+- Debug adds direct tools (except those marked `none`), resources, templates and prompts only for an `admin` caller. Other callers remain on the basic surface. The shared server, per-request servers and protocol listings apply the same rule.
+- `chat` and `confirm` are protocol adapters (`agentTool: false`), never recursive model tools.
+- A tool may be agent-only, protocol-only, or both. `newsletter_signup` registers with neither, for the public signup form.
+- Conditional tools change their exposure at registration time. `auth-service_get_passkey_setup_url` is agent-visible only until a passkey is registered; it then stays on Admin debug MCP. `newsletter_subscribers` registers only with a Buttondown provider, and `stock-photo_search`/`stock-photo_select` only with a stock-photo key.
+- `directory-sync_history` is offered only when git is configured. Tools are assembled after capability registration completes.
+
+Rules for tool authors:
+
+- Consolidated tools use a strict action discriminator with action-specific schemas, not a loose `{ action, args }` record. Action-level authorization and confirmation stay inside the union.
+- Tools are adapters: business logic stays in the owning service.
+- Confirmation fields (`confirmed`, `confirmationToken`, `contentHash`) are stripped from the model-visible schema; only an approved pending confirmation supplies them. Returned confirmation args are frozen. An act tool's prepared confirmation is held to each item's revision, such as an entry's content hash: an item edited since the approval is skipped and needs a fresh confirmation.
+- The agent service declines pending approvals when the caller sends any message other than an approval, so a superseded approval cannot be replayed later.
+- A tool rename does not carry pending confirmations across it; they fail and request fresh approval.
+- CLI commands and supported direct-MCP capabilities are never removed silently.
+- Compact default results must not hide full diagnostic output from an explicitly authorized debug path.
+
+Measure a composition's surfaces from `packages/brain-cli` with `bun run eval:professional -- --tool-surface` (add `--mcp-basic` for the protocol adapters, or use `bun run eval -- --suite providers --tool-surface` for the optional providers). The report lists the internal registry, agent tools and MCP basic/debug tools at each permission level, CLI tools, and the agent prompt size, counting instructions as `AgentService.instructionsFor(level, { isAnchor: false })`.
+
 ## MCP servers
 
 Transport layers can reuse the service-owned server or request a fresh server populated from the current registries.
@@ -149,6 +179,7 @@ interface IMCPTransport {
   getMcpServer(): McpServer;
   createMcpServer(permissionLevel?: UserPermissionLevel): McpServer;
   setPermissionLevel(level: UserPermissionLevel): void;
+  setProtocolMode(mode: "basic" | "debug"): void;
 }
 ```
 

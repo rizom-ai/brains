@@ -1,5 +1,6 @@
 import { expect, it } from "bun:test";
-import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
+import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { checkMcpConsumer } from "./helpers/mcp-consumer";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { z } from "@brains/utils/zod";
@@ -9,6 +10,8 @@ import {
   installPackedConsumer,
   registryEvidenceEnabled,
   runCommand,
+  startCommand,
+  stopProcess,
   type RegistryPackageVersions,
 } from "./helpers/packed-consumer";
 
@@ -22,7 +25,7 @@ const runRegistryEvidence = registryEvidenceEnabled();
 const exactVersionPattern = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/u;
 const originalAuthoringBrainPeerRange = ">=0.2.0-alpha.272 <0.3.0";
 const accountSettingsBrainPeerRange = ">=0.2.0-alpha.304 <0.3.0";
-const operatorCompositionBrainPeerRange = ">=0.2.0-alpha.339 <0.3.0";
+const agentCapabilityBrainPeerRange = ">=0.2.0-alpha.1049 <0.3.0";
 
 function requiredVersion(variable: string, pattern: RegExp): string {
   const value = process.env[variable];
@@ -71,8 +74,10 @@ it.skipIf(!runRegistryEvidence)(
       "RIZOM_PUBLIC_API_SITE_VERSION",
       /^0\.2\.0(?:-alpha\.\d+)?$/u,
     );
+    // The component library versions with the brain: one release names both.
     const registryVersions: RegistryPackageVersions = {
       "@rizom/brain": brainVersion,
+      "@rizom/brain-ui": brainVersion,
       "@rizom/site": siteVersion,
     };
     const temporaryDirectory = await mkdtemp(
@@ -105,7 +110,7 @@ it.skipIf(!runRegistryEvidence)(
           );
         const expectedBrainPeer =
           fixtureName === "operator-surface"
-            ? operatorCompositionBrainPeerRange
+            ? agentCapabilityBrainPeerRange
             : fixtureName === "account-settings-interface"
               ? accountSettingsBrainPeerRange
               : originalAuthoringBrainPeerRange;
@@ -146,26 +151,37 @@ it.skipIf(!runRegistryEvidence)(
       expect(brainManifest["license"]).toBe("AGPL-3.0-only");
       expect(siteManifest["version"]).toBe(siteVersion);
       expect(siteManifest["license"]).toBe("Apache-2.0");
+      const uiManifest = await packageManifest(
+        consumerDirectory,
+        "@rizom/brain-ui",
+      );
+      expect(uiManifest["version"]).toBe(brainVersion);
+      expect(uiManifest["license"]).toBe("Apache-2.0");
+      expect(
+        await declarationText(
+          join(consumerDirectory, "node_modules", "@rizom", "brain-ui", "dist"),
+        ),
+      ).not.toContain('from "@brains/');
       expect(brainManifest["exports"]).not.toHaveProperty("./site");
 
       const brainDeclarations = await declarationText(
         join(consumerDirectory, "node_modules", "@rizom", "brain", "dist"),
       );
       expect(brainDeclarations).not.toContain('from "@brains/');
-      const siteSource = await readFile(
+      const siteDeclarations = await readFile(
         join(
           consumerDirectory,
           "node_modules",
           "@rizom",
           "site",
-          "src",
-          "index.ts",
+          "dist",
+          "index.d.ts",
         ),
         "utf8",
       );
-      expect(siteSource).toContain("export function defineSite");
-      expect(siteSource).toContain("export function defineSection");
-      expect(siteSource).not.toContain("RizomFrameProps");
+      expect(siteDeclarations).toContain("defineSite");
+      expect(siteDeclarations).toContain("defineSection");
+      expect(siteDeclarations).not.toContain("RizomFrameProps");
 
       await runCommand(["bun", "run", "import-smoke.ts"], consumerDirectory);
       const startup = await runCommand(
@@ -174,8 +190,7 @@ it.skipIf(!runRegistryEvidence)(
         {
           env: {
             ...process.env,
-            AI_API_KEY: "registry-startup-check",
-            BRAIN_SKIP_LOCAL_REEXEC: "1",
+            OPENAI_API_KEY: "registry-startup-check",
           },
           timeoutMs: 120_000,
         },
@@ -183,6 +198,58 @@ it.skipIf(!runRegistryEvidence)(
       expect(combinedOutput(startup)).toContain(
         "Default brain-character created successfully",
       );
+
+      // Exercise the installed runtime's built-in MCP interface separately from
+      // the reader definition, which intentionally has no MCP transport.
+      for (const mode of ["basic", "debug"] as const) {
+        const portProbe = Bun.listen({
+          hostname: "127.0.0.1",
+          port: 0,
+          socket: { data() {} },
+        });
+        const { port } = portProbe;
+        portProbe.stop(true);
+        const token = crypto.randomUUID();
+        await writeFile(
+          join(consumerDirectory, "brain.yaml"),
+          [
+            "brain: brain",
+            "bundleContract: capability-bundles-v1",
+            "bundles: [core]",
+            `port: ${port}`,
+            "http: { enabled: true, hostname: 127.0.0.1 }",
+            `database: file:./mcp-${mode}.db`,
+            "embedding: { enabled: false }",
+            "model: local:qwen3:14b",
+            "modelRuntime: { url: 'http://127.0.0.1:1' }",
+            "plugins:",
+            `  mcp: { mode: ${mode}, transport: http }`,
+            "  directory-sync: { autoSync: false, initialSync: false }",
+          ].join("\n"),
+        );
+        const server = startCommand(
+          ["bun", "run", "brain", "start"],
+          consumerDirectory,
+          {
+            env: {
+              ...process.env,
+              OPENAI_API_KEY: "registry-check",
+              MCP_AUTH_TOKEN: token,
+            },
+          },
+        );
+        try {
+          await server.waitForOutput("Brain worker runtime ready", 60_000);
+          await checkMcpConsumer(
+            consumerDirectory,
+            `http://127.0.0.1:${port}`,
+            token,
+            mode,
+          );
+        } finally {
+          await stopProcess(server.process, 10_000);
+        }
+      }
     } finally {
       await rm(temporaryDirectory, { recursive: true, force: true });
     }

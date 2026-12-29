@@ -18,9 +18,8 @@ export interface GuestAnswerSourcesDeps extends EntityLinks {
 }
 
 /**
- * A visitor's answer's sources: the published pieces of work the site cites
- * whose embeddings sit closest to the answer, however the answer found its
- * way to them. Only pieces scoring near the closest one count.
+ * Further reading only: a semantic match to the finished answer does not
+ * establish that the model consulted the page.
  */
 export function createGuestAnswerSources(
   deps: GuestAnswerSourcesDeps,
@@ -35,13 +34,18 @@ export function createGuestAnswerSources(
         publishedOnly: true,
       },
     });
-    const citable = results.filter((result) =>
-      deps.isCitable(result.entity.entityType),
-    );
+    // Filter before ranking: a close directory record or an unpublished
+    // section must not crowd actual reading out of the score band.
+    const citable = results.flatMap(({ entity, score }) => {
+      const type = entity.entityType;
+      if (type === "agent" || !deps.isCitable(type)) return [];
+      const citation = entitySourceCitation(entity, deps);
+      return citation.url?.startsWith("https://") ? [{ citation, score }] : [];
+    });
     const closest = Math.max(...citable.map((result) => result.score));
     return citable
       .filter((result) => result.score >= closest - SCORE_BAND)
       .slice(0, MAX_SOURCES)
-      .map(({ entity }) => entitySourceCitation(entity, deps));
+      .map(({ citation }) => citation);
   };
 }

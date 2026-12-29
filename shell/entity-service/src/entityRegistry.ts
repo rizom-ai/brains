@@ -1,8 +1,14 @@
+import { isEntityTypeName } from "@brains/utils/entry-address";
+import type { ReferenceFreeze } from "./entity-type-config";
+import { nestedHeaderKeys } from "./flat-header";
+import { hasTranslatableFields } from "@brains/utils/translatable";
 import {
   GroupingProjectionState,
   type GroupingProjectionTarget,
 } from "./grouping-projection-state";
 import type { Logger } from "@brains/utils/logger";
+import { entityGroupsSchema, fromBrainsSchema } from "@brains/contracts";
+import { isPlainRecord } from "@brains/utils/predicates";
 import { EntityValidationError } from "./errors";
 import { decodeEntityIdPath } from "./entity-id-path";
 import { entityTypeClassificationSchema } from "./entity-type-classification";
@@ -11,8 +17,10 @@ import { baseEntitySchema, contentVisibilitySchema } from "./types";
 import {
   projectFrontmatterExtensions,
   type InvalidFieldPolicy,
+  unwrittenFields,
 } from "./frontmatter-extensions";
 import { z } from "@brains/utils/zod";
+import { editableFieldsOf } from "./editable-fields";
 import {
   getArrayElement,
   getObjectShape,
@@ -29,6 +37,8 @@ import {
 } from "./entity-grouping";
 import type {
   BaseEntity,
+  CreateCheck,
+  GenerationEnqueuer,
   CreateInterceptor,
   UploadSaveHandlerRegistration,
   EntityAdapter,
@@ -42,13 +52,18 @@ import type {
 
 /** Registry for entity types. */
 export class EntityRegistry implements IEntityRegistry {
+  private readonly referenceFreezes = new Map<string, ReferenceFreeze>();
   private entitySchemas = new Map<string, UnknownEntitySchema>();
   private entityAdapters = new Map<string, EntityAdapter<BaseEntity>>();
   private entityConfigs = new Map<string, EntityTypeConfig>();
   private createInterceptors = new Map<string, CreateInterceptor>();
+  private createChecks = new Map<string, CreateCheck>();
+  private generationEnqueuers = new Map<string, GenerationEnqueuer>();
   private uploadSaveHandlers: UploadSaveHandlerRegistration[] = [];
   private persistValidators = new Map<string, PersistValidator>();
   private frontmatterExtensions = new Map<string, FrontmatterSchema[]>();
+  /** Whether each type's effective schema marks a translatable field. */
+  private translatableTypes = new Map<string, boolean>();
   /** Replaced with the grouping set; never owned by extendFrontmatterSchema. */
   private groupingExtensions = new Map<string, FrontmatterSchema[]>();
   private logger: Logger;
@@ -78,6 +93,14 @@ export class EntityRegistry implements IEntityRegistry {
     config?: EntityTypeConfig,
   ): void {
     this.logger.debug(`Registering entity type: ${type}`);
+
+    // A type is named in addresses beside a brain's domain: it never holds
+    // a dot, an `@` or a slash, so the two are never confused.
+    if (!isEntityTypeName(type)) {
+      throw new Error(
+        `Entity type registration failed for ${type}: a type name is lowercase letters, digits and dashes, starting with a letter`,
+      );
+    }
 
     // Check for duplicate registration
     if (this.entitySchemas.has(type)) {
@@ -112,10 +135,53 @@ export class EntityRegistry implements IEntityRegistry {
       }
     }
 
+    const declared = declaredMetadataKeys(schema);
+    const stillDeclared = unwrittenFields(config ?? {}).find((field) =>
+      declared.has(field),
+    );
+    if (stillDeclared !== undefined) {
+      throw new Error(
+        `Entity type registration failed: ${type} retires ${stillDeclared}, which its metadata schema still declares`,
+      );
+    }
+
+    const undeclaredDate = config?.dates?.find(
+      ({ field }) => declared.size > 0 && !declared.has(field),
+    );
+    if (undeclaredDate !== undefined) {
+      throw new Error(
+        `Entity type registration failed: ${type} declares the date ${undeclaredDate.field}, which its metadata schema does not`,
+      );
+    }
+
+    const stepField = config?.nextStep?.field;
+    if (
+      stepField !== undefined &&
+      declared.size > 0 &&
+      !declared.has(stepField)
+    ) {
+      throw new Error(
+        `Entity type registration failed: ${type} declares the next step ${stepField}, which its metadata schema does not`,
+      );
+    }
+
+    // A markdown file's header is flat; a YAML file's may nest.
+    if (
+      config?.storage !== "yaml" &&
+      adapter.frontmatterSchema &&
+      adapter.headerWrittenByCodec !== true
+    ) {
+      refuseNestedHeader(type, adapter.frontmatterSchema);
+    }
+
     // Register schema, adapter, and config
     this.entitySchemas.set(type, schema);
     this.entityAdapters.set(type, adapter);
     this.entityConfigs.set(type, { ...config, classification });
+    if (config?.freezesReferences)
+      this.referenceFreezes.set(type, config.freezesReferences);
+    else this.referenceFreezes.delete(type);
+    this.translatableTypes.delete(type);
 
     this.logger.debug(`Registered entity type: ${type}`);
   }
@@ -128,14 +194,22 @@ export class EntityRegistry implements IEntityRegistry {
     this.entitySchemas.delete(type);
     this.entityAdapters.delete(type);
     this.entityConfigs.delete(type);
+    this.referenceFreezes.delete(type);
     this.createInterceptors.delete(type);
+    this.createChecks.delete(type);
+    this.generationEnqueuers.delete(type);
     this.persistValidators.delete(type);
     this.frontmatterExtensions.delete(type);
+    this.translatableTypes.delete(type);
     this.groupingExtensions.delete(type);
     this.uploadSaveHandlers = this.uploadSaveHandlers.filter(
       (registration) => registration.entityType !== type,
     );
     this.logger.debug(`Unregistered entity type: ${type}`);
+  }
+
+  getReferenceFreezes(): ReadonlyMap<string, ReferenceFreeze> {
+    return this.referenceFreezes;
   }
 
   /** Each contained type with the type it is contained in. */
@@ -153,9 +227,7 @@ export class EntityRegistry implements IEntityRegistry {
   getSchema(type: string): UnknownEntitySchema {
     const schema = this.entitySchemas.get(type);
     if (!schema) {
-      throw new Error(
-        `Entity type registration failed for ${type}: No schema registered for entity type`,
-      );
+      throw new Error(`Unknown entity type ${type}: no schema registered`);
     }
     return schema;
   }
@@ -167,9 +239,7 @@ export class EntityRegistry implements IEntityRegistry {
   getAdapter(type: string): EntityAdapter<BaseEntity> {
     const adapter = this.entityAdapters.get(type);
     if (!adapter) {
-      throw new Error(
-        `Entity type registration failed for ${type}: No adapter registered for entity type`,
-      );
+      throw new Error(`Unknown entity type ${type}: no adapter registered`);
     }
 
     const effectiveSchema = this.mergeExtensions(
@@ -208,8 +278,14 @@ export class EntityRegistry implements IEntityRegistry {
       parsed !== null && typeof parsed === "object" && !Array.isArray(parsed)
         ? Object.fromEntries(Object.entries(parsed))
         : {};
+    const groups = this.namedGroups(entity);
+    const fromBrains = isPlainRecord(entity)
+      ? fromBrainsSchema.optional().parse(entity["fromBrains"])
+      : undefined;
     return {
       ...parsedFields,
+      ...(groups && { groups }),
+      ...(fromBrains && { fromBrains }),
       id: base.id,
       entityType: base.entityType,
       content: base.content,
@@ -247,6 +323,13 @@ export class EntityRegistry implements IEntityRegistry {
     }
   }
 
+  /** The people groups a write names, or undefined when it names none. */
+  private namedGroups(entity: unknown): string[] | undefined {
+    return isPlainRecord(entity)
+      ? entityGroupsSchema.optional().parse(entity["groups"])
+      : undefined;
+  }
+
   private normalizePolicyFields(entity: unknown, type: string): unknown {
     if (
       entity === null ||
@@ -260,6 +343,9 @@ export class EntityRegistry implements IEntityRegistry {
     normalized["visibility"] = contentVisibilitySchema.parse(
       normalized["visibility"],
     );
+    // Read apart from the type's own schema, which need not know the fields.
+    delete normalized["groups"];
+    delete normalized["fromBrains"];
     const metadata = normalized["metadata"];
     const ownerMetadata = getObjectShape(
       unwrapField(getObjectShape(this.getSchema(type))?.["metadata"]).inner,
@@ -292,7 +378,21 @@ export class EntityRegistry implements IEntityRegistry {
    * Get configuration for a specific entity type
    */
   getEntityTypeConfig(type: string): EntityTypeConfig {
-    return { ...this.entityConfigs.get(type) };
+    const config = this.entityConfigs.get(type);
+    if (!config) return {};
+    return this.isTranslatable(type)
+      ? { ...config, translatable: true }
+      : { ...config };
+  }
+
+  private isTranslatable(type: string): boolean {
+    const known = this.translatableTypes.get(type);
+    if (known !== undefined) return known;
+    const translatable = hasTranslatableFields(
+      this.getEffectiveFrontmatterSchema(type),
+    );
+    this.translatableTypes.set(type, translatable);
+    return translatable;
   }
 
   /**
@@ -317,6 +417,22 @@ export class EntityRegistry implements IEntityRegistry {
 
   getCreateInterceptor(type: string): CreateInterceptor | undefined {
     return this.createInterceptors.get(type);
+  }
+
+  registerCreateCheck(type: string, check: CreateCheck): void {
+    this.createChecks.set(type, check);
+  }
+
+  getCreateCheck(type: string): CreateCheck | undefined {
+    return this.createChecks.get(type);
+  }
+
+  registerGenerationEnqueuer(type: string, enqueuer: GenerationEnqueuer): void {
+    this.generationEnqueuers.set(type, enqueuer);
+  }
+
+  getGenerationEnqueuer(type: string): GenerationEnqueuer | undefined {
+    return this.generationEnqueuers.get(type);
   }
 
   registerUploadSaveHandler(registration: UploadSaveHandlerRegistration): void {
@@ -386,9 +502,13 @@ export class EntityRegistry implements IEntityRegistry {
         );
       }
     }
+    if (this.entityConfigs.get(type)?.storage !== "yaml") {
+      refuseNestedHeader(type, extension);
+    }
     const existing = this.frontmatterExtensions.get(type) ?? [];
     existing.push(extension);
     this.frontmatterExtensions.set(type, existing);
+    this.translatableTypes.delete(type);
 
     this.logger.debug(`Extended frontmatter schema for entity type: ${type}`);
   }
@@ -667,6 +787,33 @@ export class EntityRegistry implements IEntityRegistry {
   }
 
   /**
+   * The fields of an entity type's effective frontmatter that callers may
+   * set, typed as the frontmatter types them: all but the brain's own
+   * record, which a schema marks as Studio's provenance or hidden fields.
+   */
+  getEditableFieldsSchema(type: string): FrontmatterSchema | undefined {
+    const effective = this.getEffectiveFrontmatterSchema(type);
+    if (effective) return editableFieldsOf(effective);
+    // A type without frontmatter, such as a stored file, keeps what callers
+    // set in its metadata.
+    const entitySchema = this.entitySchemas.get(type);
+    const metadata =
+      entitySchema instanceof z.ZodObject
+        ? entitySchema.shape["metadata"]
+        : undefined;
+    return metadata instanceof z.ZodObject
+      ? editableFieldsOf(metadata)
+      : undefined;
+  }
+
+  getCreateFieldsSchema(type: string): FrontmatterSchema | undefined {
+    const editable = this.getEditableFieldsSchema(type);
+    const createOnly = this.entityAdapters.get(type)?.createFieldsSchema;
+    if (!createOnly) return editable;
+    return editable ? editable.extend(createOnly.shape) : createOnly;
+  }
+
+  /**
    * Merge registered frontmatter extensions into a base schema.
    * Returns the base schema unchanged if no extensions exist,
    * or undefined if the base schema is undefined.
@@ -707,5 +854,35 @@ export class EntityRegistry implements IEntityRegistry {
         }
       }
     });
+  }
+}
+
+/**
+ * The top-level metadata keys an entity schema declares. A retired field is
+ * dropped from stored metadata, so the schema must not require it. A
+ * metadata migration (`z.preprocess`) is looked through to the shape it
+ * migrates into.
+ */
+function declaredMetadataKeys(
+  schema: UnknownEntitySchema,
+): ReadonlySet<string> {
+  if (!(schema instanceof z.ZodObject)) return new Set();
+  const declared: unknown = schema.shape["metadata"];
+  const metadata = declared instanceof z.ZodPipe ? declared.out : declared;
+  return metadata instanceof z.ZodObject
+    ? new Set(Object.keys(metadata.shape))
+    : new Set();
+}
+
+/** A markdown type's header nests: refused, naming its nested keys. */
+function refuseNestedHeader(
+  type: string,
+  header: z.ZodObject<z.ZodRawShape>,
+): void {
+  const nested = nestedHeaderKeys(header);
+  if (nested.length > 0) {
+    throw new Error(
+      `Entity type registration failed: ${type}'s header nests ${nested.join(", ")}; a markdown header holds scalars and lists of scalars, and nested copy belongs in the body`,
+    );
   }
 }

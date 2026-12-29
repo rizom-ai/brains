@@ -4,6 +4,8 @@ import {
   studioCollectionPath,
   studioCreatePath,
   studioEntityPath,
+  studioDocumentsPath,
+  studioImagesPath,
   studioWorkspacePath,
   normalizeStudioBasePath,
   parseStudioPath,
@@ -26,12 +28,37 @@ describe("Studio canonical paths", () => {
     expect(studioCreatePath("/studio", "note")).toBe(
       "/studio/entities/note?mode=create",
     );
+    // A new entry from a starter names it, as the Library's New does.
+    expect(studioCreatePath("/studio", "form", "quiz")).toBe(
+      "/studio/entities/form?mode=create&starter=quiz",
+    );
     expect(studioWorkspacePath("/studio", "publish desk")).toBe(
       "/studio/workspaces/publish%20desk",
     );
     expect(studioChatWorkspacePath("/studio", "conversation/one")).toBe(
       "/chat?session=conversation%2Fone",
     );
+  });
+
+  it("has a page for the brain's documents, opened on one when named", () => {
+    expect(studioDocumentsPath("/studio")).toBe("/studio/documents");
+    expect(studioDocumentsPath("/")).toBe("/documents");
+    expect(studioDocumentsPath("/studio", "field report")).toBe(
+      "/studio/documents?id=field%20report",
+    );
+    expect(parseStudioPath("/studio/documents", "/studio")).toEqual({
+      kind: "documents",
+    });
+    expect(parseStudioPath("/documents", "/")).toEqual({ kind: "documents" });
+  });
+
+  it("has a page for the brain's images", () => {
+    expect(studioImagesPath("/studio")).toBe("/studio/images");
+    expect(studioImagesPath("/")).toBe("/images");
+    expect(parseStudioPath("/studio/images", "/studio")).toEqual({
+      kind: "images",
+    });
+    expect(parseStudioPath("/images", "/")).toEqual({ kind: "images" });
   });
 
   it("parses home, collection, entity, and workspace targets", () => {

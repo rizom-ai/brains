@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { randomUUID } from "node:crypto";
-import { TOPIC_SOURCE_TYPES_MESSAGE } from "@brains/contracts";
+import { topicSourceTypesContract } from "@brains/contracts";
 import {
   BaseEntityAdapter,
   baseEntitySchema,
@@ -8,7 +8,7 @@ import {
 } from "@brains/plugins";
 import { createPluginHarness } from "@brains/plugins/test";
 import { z } from "@brains/utils/zod";
-import { TopicsPlugin } from "../src";
+import { createTopicsPlugins, installTopics } from "./topics-plugins";
 
 class Adapter extends BaseEntityAdapter<BaseEntity> {
   constructor(entityType: string) {
@@ -31,7 +31,7 @@ describe("topic source types", () => {
     const harness = createPluginHarness({
       dataDir: `/tmp/test-topic-source-types-${randomUUID()}`,
     });
-    await harness.installPlugin(new TopicsPlugin());
+    await installTopics(harness);
     const registry = harness.getEntityRegistry();
     registry.registerEntityType("note", baseEntitySchema, new Adapter("note"));
     registry.registerEntityType(
@@ -41,13 +41,30 @@ describe("topic source types", () => {
       { projectionSource: false },
     );
 
-    const response = await harness.sendMessage<
-      Record<string, never>,
-      { types: string[] }
-    >(TOPIC_SOURCE_TYPES_MESSAGE, {});
+    const response = topicSourceTypesContract.response.parse(
+      await harness.sendMessage(topicSourceTypesContract.name, {}),
+    );
 
-    expect(response?.types).toContain("note");
-    expect(response?.types).not.toContain("skill");
-    expect(response?.types).not.toContain("topic");
+    expect(response.types).toContain("note");
+    expect(response.types).not.toContain("skill");
+    expect(response.types).not.toContain("topic");
+  });
+});
+
+describe("topic source types in a job worker", () => {
+  it("are answered there too, where a site build reads the knowledge map", async () => {
+    const harness = createPluginHarness({
+      dataDir: `/tmp/test-topic-source-types-${randomUUID()}`,
+    });
+    const registry = harness.getEntityRegistry();
+    registry.registerEntityType("note", baseEntitySchema, new Adapter("note"));
+    for (const plugin of createTopicsPlugins())
+      await plugin.register(harness.getMockShell(), { executionOnly: true });
+
+    const response = topicSourceTypesContract.response.parse(
+      await harness.sendMessage(topicSourceTypesContract.name, {}),
+    );
+
+    expect(response.types).toContain("note");
   });
 });

@@ -1,0 +1,53 @@
+{
+  "name": "@rizom/site-thefourth",
+  "version": "0.2.0-alpha.40",
+  "description": "The Fourth — a story in four acts on a paper stage, for the brand consultancy in Taipei",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": [
+    "src"
+  ],
+  "scripts": {
+    "typecheck": "bun check --no-script --declaration",
+    "test": "bun test",
+    "prepack": "publish-manifest prepare"
+  },
+  "dependencies": {
+    "@rizom/site": "0.2.0-alpha.267"
+  },
+  "publishPeerDependencies": {
+    "@rizom/brain": ">=0.2.0-alpha.875 <0.3.0",
+    "react": "^19.2.7",
+    "react-dom": "^19.2.7"
+  },
+  "devDependencies": {
+    "@brains/build-tools": "workspace:*",
+    "@brains/site-composition": "workspace:*",
+    "@brains/typescript-config": "workspace:*",
+    "@types/bun": "^1.5.0",
+    "@types/react": "^19.2.17",
+    "@types/react-dom": "^19.0.3",
+    "react": "^19.2.7",
+    "react-dom": "^19.2.7",
+    "typescript": "^7.1.2"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/rizom-ai/brains.git",
+    "directory": "sites/thefourth"
+  },
+  "license": "AGPL-3.0-only",
+  "author": "Yeehaa <yeehaa@rizom.ai> (https://rizom.ai)",
+  "homepage": "https://github.com/rizom-ai/brains/tree/main/sites/thefourth#readme",
+  "bugs": {
+    "url": "https://github.com/rizom-ai/brains/issues"
+  },
+  "engines": {
+    "bun": ">=1.5.0"
+  }
+}

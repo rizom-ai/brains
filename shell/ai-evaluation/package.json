@@ -1,7 +1,7 @@
 {
   "name": "@brains/ai-evaluation",
   "license": "AGPL-3.0-only",
-  "version": "0.2.0-alpha.568",
+  "version": "0.2.0-alpha.1281",
   "description": "AI evaluation system for testing agent and plugin performance",
   "bin": {
     "brain-eval": "./src/run-evaluations.ts"
@@ -17,16 +17,18 @@
     "@brains/utils": "workspace:*",
     "@modelcontextprotocol/client": "^2.3.1",
     "@modelcontextprotocol/server": "^2.3.1",
+    "ai": "^7.0.165",
     "chalk": "^5.4.1",
     "dotenv": "^17.4.2",
+    "gpt-tokenizer": "^4.1.2",
     "yaml": "^2.9.0"
   },
   "devDependencies": {
-    "@brains/eslint-config": "workspace:*",
     "@brains/test-utils": "workspace:*",
+    "@brains/topics": "workspace:*",
     "@brains/typescript-config": "workspace:*",
-    "@types/bun": "^1.4.0",
-    "typescript": "^7.0.2"
+    "@types/bun": "^1.5.0",
+    "typescript": "^7.1.2"
   },
   "exports": {
     ".": {
@@ -40,10 +42,8 @@
   "main": "src/index.ts",
   "private": true,
   "scripts": {
-    "lint": "eslint . --max-warnings 0",
-    "lint:fix": "eslint . --max-warnings 0 --fix",
     "test": "bun test",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "bun check --no-script --declaration"
   },
   "types": "src/index.ts"
 }

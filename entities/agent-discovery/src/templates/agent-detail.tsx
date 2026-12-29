@@ -1,5 +1,6 @@
 import type { JSX } from "react";
-import { Head, formatDate } from "@brains/ui-library";
+import { formatDate } from "@rizom/brain-ui";
+import { Head } from "@rizom/brain-ui/internal";
 import type { AgentSkill } from "../schemas/agent";
 import type { AgentView } from "./agent-view";
 import {
@@ -102,7 +103,7 @@ export const AgentDetailTemplate = ({
           {/* Back link */}
           <a
             href="/agents"
-            className="font-mono text-xs tracking-[0.08em] text-theme-muted hover:text-brand transition-colors mb-10 inline-block"
+            className="font-mono text-xs tracking-[0.08em] text-theme-muted hover:text-accent-text transition-colors mb-10 inline-block"
           >
             ← all agents
           </a>
@@ -112,7 +113,7 @@ export const AgentDetailTemplate = ({
             <DotPattern />
             <div className="relative">
               <div className="flex items-center gap-2.5 flex-wrap font-mono text-xs mb-4">
-                <span className="text-brand font-medium">{domain}</span>
+                <span className="text-accent-text font-medium">{domain}</span>
                 <span className="text-theme-muted opacity-60">·</span>
                 <span className="text-theme-muted">{frontmatter.kind}</span>
                 {frontmatter.organization && (
@@ -229,8 +230,12 @@ export const AgentDetailTemplate = ({
                     value={`${frontmatter.hops} hops`}
                   />
                 )}
-                {frontmatter.did && (
-                  <InfoRow label="Brain DID" value={frontmatter.did} mono />
+                {frontmatter.brainDid && (
+                  <InfoRow
+                    label="Brain DID"
+                    value={frontmatter.brainDid}
+                    mono
+                  />
                 )}
               </div>
 
@@ -244,7 +249,7 @@ export const AgentDetailTemplate = ({
                         href={`https://${introducer}`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="py-1.5 text-sm font-medium text-heading hover:text-brand transition-colors"
+                        className="py-1.5 text-sm font-medium text-heading hover:text-accent-text transition-colors"
                       >
                         {introducer} ↗
                       </a>
@@ -276,7 +281,7 @@ export const AgentDetailTemplate = ({
                     <span className="font-mono text-[11px] uppercase tracking-[0.1em] text-theme-muted">
                       ← previous
                     </span>
-                    <span className="font-heading font-semibold text-lg text-heading group-hover:text-brand transition-colors">
+                    <span className="font-heading font-semibold text-lg text-heading group-hover:text-accent-text transition-colors">
                       {prevAgent.frontmatter.name}
                     </span>
                   </a>
@@ -291,7 +296,7 @@ export const AgentDetailTemplate = ({
                     <span className="font-mono text-[11px] uppercase tracking-[0.1em] text-theme-muted">
                       next →
                     </span>
-                    <span className="font-heading font-semibold text-lg text-heading group-hover:text-brand transition-colors">
+                    <span className="font-heading font-semibold text-lg text-heading group-hover:text-accent-text transition-colors">
                       {nextAgent.frontmatter.name}
                     </span>
                   </a>

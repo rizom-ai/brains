@@ -68,19 +68,24 @@ export function normalizeStudioListItem(
       id: item.id,
       title: item.title,
       ...(item.description ? { description: item.description } : {}),
-      ...(item.meta ? { meta: item.meta } : {}),
       ...(item.metadata ? { metadata: item.metadata } : {}),
+      ...(item.at ? { at: item.at } : {}),
       ...(item.tags ? { tags: item.tags } : {}),
       ...definedFields({ count: item.count }),
       ...(item.badges ? { badges: item.badges } : {}),
+      ...definedFields({ badgePlacement: item.badgePlacement }),
       ...(item.filterValues ? { filterValues: item.filterValues } : {}),
       ...(item.links ? { links: item.links } : {}),
       ...(item.tone ? { tone: item.tone } : {}),
       ...(item.link ? { link: item.link } : {}),
+      ...(item.picture ? { picture: item.picture } : {}),
       ...(actions.controls.length > 0
         ? {
             actions: actions.controls,
-            ...definedFields({ actionsLabel: item.actionsLabel }),
+            ...definedFields({
+              actionsLabel: item.actionsLabel,
+              leadActions: item.leadActions,
+            }),
           }
         : {}),
     },
@@ -116,6 +121,7 @@ export function normalizeStudioBlock(
           id: block.id,
           empty: block.empty,
           ...(block.presentation ? { presentation: block.presentation } : {}),
+          ...(block.unit ? { unit: block.unit } : {}),
           ...(block.filter ? { filter: block.filter } : {}),
           items,
         },
@@ -159,6 +165,7 @@ export function normalizeStudioBlock(
         id: cell.id,
         label: cell.label,
         ...(cell.tone ? { tone: cell.tone } : {}),
+        ...definedFields({ count: cell.count, more: cell.more }),
         empty: cell.empty,
         items: cell.items.map((item, itemIndex) => {
           const normalized = normalizeStudioListItem(
@@ -244,6 +251,7 @@ export function normalizeStudioBlock(
           ...(block.presentation ? { presentation: block.presentation } : {}),
           ...definedFields({ disclosureLabel: block.disclosureLabel }),
           ...(block.metadata ? { metadata: block.metadata } : {}),
+          ...(block.summary ? { summary: block.summary } : {}),
           ...(block.tone ? { tone: block.tone } : {}),
           blocks: panels,
         },
@@ -298,7 +306,8 @@ export function normalizeStudioBlock(
         !masterBlock ||
         (masterBlock.type !== "list" &&
           masterBlock.type !== "table" &&
-          masterBlock.type !== "matrix")
+          masterBlock.type !== "matrix" &&
+          masterBlock.type !== "columns")
       ) {
         return { issues };
       }
@@ -333,6 +342,12 @@ export function normalizeStudioBlock(
                 open: {
                   forId: block.open.forId,
                   title: block.open.title,
+                  ...(block.open.record && {
+                    record: {
+                      entityType: block.open.record.entityType,
+                      id: block.open.record.id,
+                    },
+                  }),
                   blocks: openBlocks,
                 },
               }

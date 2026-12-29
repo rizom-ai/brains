@@ -1,9 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { Window, type HTMLElement as HappyDOMHTMLElement } from "happy-dom";
-import { installGlobals, type RestoreGlobals } from "@brains/test-utils";
+import {
+  installGlobals,
+  waitUntil,
+  type RestoreGlobals,
+} from "@brains/test-utils";
 import {
   ASK_COVER_ATTRIBUTE,
   ASK_COVER_STYLE,
+  ASK_FILL_ATTRIBUTE,
+  ASK_DRAFT_KEY,
   ASK_BOX_ATTRIBUTE,
   ASK_READY_ATTRIBUTE,
   ASK_PAGE_LOCK_ATTRIBUTE,
@@ -158,6 +164,40 @@ describe("shared Ask box boot", () => {
     ).toBeLessThanOrEqual(1);
   });
 
+  it("takes a fresh dashboard draft once, without requesting a send", () => {
+    const target = `https://brain.test/ask#${ASK_DRAFT_KEY}=test`;
+    window.history.replaceState(null, "", target);
+    const draft = "How could this work for my team?";
+    window.sessionStorage.setItem(
+      ASK_DRAFT_KEY,
+      JSON.stringify({ target, at: Date.now(), draft }),
+    );
+    boot();
+    expect(Reflect.get(input(), "value")).toBe(draft);
+    expect(Reflect.get(input(), "readOnly")).toBe(false);
+    expect(window.sessionStorage.getItem(ASK_DRAFT_KEY)).toBeNull();
+    expect(window.location.href).toBe("https://brain.test/ask");
+  });
+
+  it("ignores a fragment alone, a different destination and an expired handoff", () => {
+    const target = `https://brain.test/ask#${ASK_DRAFT_KEY}=test`;
+    window.history.replaceState(null, "", target);
+    for (const value of [
+      null,
+      { target: target + "other", at: Date.now() },
+      { target, at: Date.now() - 61000 },
+    ]) {
+      if (value)
+        window.sessionStorage.setItem(
+          ASK_DRAFT_KEY,
+          JSON.stringify({ ...value, draft: "Do not fill" }),
+        );
+      boot();
+      expect(Reflect.get(input(), "value")).toBe("");
+      expect(guestStylesheet()).toBe(false);
+    }
+  });
+
   it("starts connecting on focus without sending", () => {
     boot();
     input().dispatchEvent(new window.FocusEvent("focus"));
@@ -272,8 +312,10 @@ describe("shared Ask box boot", () => {
     window.history.pushState({ [ASK_SHEET_HISTORY_KEY]: { y: 300 } }, "");
     const entries = window.history.length;
     boot();
-    await new Promise((resolve) => setTimeout(resolve, 50));
-    expect(window.history.state).toBe(null);
+    await waitUntil(
+      () => window.history.state === null,
+      "the page to leave the sheet's history entry",
+    );
     expect(window.history.length).toBe(entries);
     expect(window.scrollY).toBe(300);
   });
@@ -291,5 +333,27 @@ describe("shared Ask box boot", () => {
     expect(
       element(`[${ASK_BOX_ATTRIBUTE}]`).hasAttribute(ASK_READY_ATTRIBUTE),
     ).toBe(false);
+  });
+
+  it("puts a suggested question in the draft and opens the box, sending nothing", () => {
+    boot(
+      `${host}<button type="button" ${ASK_FILL_ATTRIBUTE}="What is a paperstage?"><span>What is a paperstage?</span></button>`,
+    );
+    element(`[${ASK_FILL_ATTRIBUTE}] span`).dispatchEvent(
+      new window.MouseEvent("click", { bubbles: true, cancelable: true }),
+    );
+    expect(Reflect.get(input(), "value")).toBe("What is a paperstage?");
+    expect(status()).toContain("Connecting");
+    expect(input().hasAttribute("readonly")).toBe(false);
+  });
+
+  it("leaves suggested questions inert where no box can take them", () => {
+    boot(
+      `<div ${ASK_BOX_ATTRIBUTE}><textarea disabled></textarea></div><button type="button" ${ASK_FILL_ATTRIBUTE}="Why?">Why?</button>`,
+    );
+    element(`[${ASK_FILL_ATTRIBUTE}]`).dispatchEvent(
+      new window.MouseEvent("click", { bubbles: true, cancelable: true }),
+    );
+    expect(Reflect.get(input(), "value")).toBe("");
   });
 });

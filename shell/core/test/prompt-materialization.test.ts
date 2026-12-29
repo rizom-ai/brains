@@ -1,13 +1,15 @@
-import { describe, it, expect, beforeEach, spyOn } from "bun:test";
-import {
-  materializePrompts,
-  resetPromptMaterialization,
-} from "@brains/plugins";
+import { describe, it, expect, spyOn } from "bun:test";
+import { materializePrompts } from "@brains/plugins";
 import {
   generateMarkdownWithFrontmatter,
+  getVisibleContentVisibilities,
   parseMarkdownWithFrontmatter,
 } from "@brains/entity-service";
-import type { BaseEntity, IEntityService } from "@brains/entity-service";
+import type {
+  BaseEntity,
+  GetEntityRequest,
+  IEntityService,
+} from "@brains/entity-service";
 import {
   createMockEntityService,
   createTestEntity,
@@ -43,13 +45,23 @@ function createPromptStore(
 } {
   const { entityTypes = ["prompt"], unreadable } = options;
   const prompts = new Map<string, BaseEntity>();
-  const service = createMockEntityService({
-    entityTypes,
-    getEntityImpl: async ({ id }) => {
+  const service = createMockEntityService({ entityTypes });
+  // Reads as the entity service does: an unscoped read fails closed to public.
+  spyOn(service, "getEntity").mockImplementation(
+    async ({
+      id,
+      visibilityScope,
+    }: GetEntityRequest): Promise<BaseEntity | null> => {
       if (id === unreadable) throw new Error("disk unreadable");
-      return prompts.get(id) ?? null;
+      const entity = prompts.get(id);
+      return entity &&
+        getVisibleContentVisibilities(visibilityScope ?? "public").includes(
+          entity.visibility,
+        )
+        ? entity
+        : null;
     },
-  });
+  );
   spyOn(service, "createEntity").mockImplementation(async ({ entity }) => {
     const id = entity.id ?? "";
     prompts.set(
@@ -96,9 +108,11 @@ function seed(
   id: string,
   frontmatter: Record<string, unknown>,
   body: string,
+  visibility: BaseEntity["visibility"] = "public",
 ): BaseEntity {
   const entity = createTestEntity("prompt", {
     id,
+    visibility,
     content: generateMarkdownWithFrontmatter(body, frontmatter),
     metadata: frontmatter,
   });
@@ -116,10 +130,6 @@ function editBody(
 }
 
 describe("materializePrompts", () => {
-  beforeEach(() => {
-    resetPromptMaterialization();
-  });
-
   it("creates a missing prompt with the hash of the default it was written from", async () => {
     const { service, prompts } = createPromptStore();
 
@@ -178,9 +188,9 @@ describe("materializePrompts", () => {
       created: [],
       refreshed: [],
       stamped: [],
+      retitled: [],
       staleOverrides: [],
       unverifiedOverrides: [],
-      removedLegacy: [],
       failed: [],
     });
   });
@@ -248,6 +258,51 @@ describe("materializePrompts", () => {
 
     expect(stored(prompts, "blog-generation").frontmatter["title"]).toBe(
       "My Blog Voice",
+    );
+  });
+
+  it("corrects a title still in its old generated form, keeping an edited body", async () => {
+    const { service, prompts } = createPromptStore();
+    const templates = registry([
+      ["social-media:linkedin", template("social-media:linkedin", "Post.")],
+    ]);
+    await materializePrompts(templates, service);
+    const { frontmatter } = stored(prompts, "social-media-linkedin");
+    seed(
+      prompts,
+      "social-media-linkedin",
+      { ...frontmatter, title: "Social Media Linkedin" },
+      "My own post rules.",
+    );
+
+    const report = await materializePrompts(templates, service);
+
+    expect(report.retitled).toEqual(["social-media:linkedin"]);
+    const after = stored(prompts, "social-media-linkedin");
+    expect(after.frontmatter["title"]).toBe("Social media LinkedIn");
+    expect(after.entity.metadata["title"]).toBe("Social media LinkedIn");
+    expect(after.body).toBe("My own post rules.");
+  });
+
+  it("leaves a title edited by hand alone", async () => {
+    const { service, prompts } = createPromptStore();
+    const templates = registry([
+      ["social-media:linkedin", template("social-media:linkedin", "Post.")],
+    ]);
+    await materializePrompts(templates, service);
+    const { frontmatter } = stored(prompts, "social-media-linkedin");
+    seed(
+      prompts,
+      "social-media-linkedin",
+      { ...frontmatter, title: "My Linkedin voice" },
+      "Post.",
+    );
+
+    const report = await materializePrompts(templates, service);
+
+    expect(report.retitled).toEqual([]);
+    expect(stored(prompts, "social-media-linkedin").frontmatter["title"]).toBe(
+      "My Linkedin voice",
     );
   });
 
@@ -329,7 +384,7 @@ describe("materializePrompts", () => {
     const legacy = seed(
       prompts,
       "blog-generation",
-      { title: "Blog Generation", target: "blog:generation" },
+      { title: "Blog generation", target: "blog:generation" },
       "An older default.",
     );
 
@@ -364,16 +419,16 @@ describe("materializePrompts", () => {
     ).toBe("professional-site:about-highlights");
   });
 
-  it("removes a copy materialized under the template's short name", async () => {
+  it("leaves a copy stored under the template's short name", async () => {
     const { service, prompts } = createPromptStore();
-    const legacy = seed(
+    seed(
       prompts,
       "about-highlights",
       { title: "About Highlights", target: "about-highlights" },
       "Highlights.",
     );
 
-    const report = await materializePrompts(
+    await materializePrompts(
       registry([
         [
           "professional-site:about-highlights",
@@ -383,59 +438,31 @@ describe("materializePrompts", () => {
       service,
     );
 
-    expect(report.removedLegacy).toEqual(["about-highlights"]);
-    expect(prompts.has("about-highlights")).toBe(false);
-    expect(service.deleteEntity).toHaveBeenCalledWith({
-      entityType: "prompt",
-      id: "about-highlights",
-      options: { expectedContentHash: legacy.contentHash },
-    });
+    expect(prompts.has("about-highlights")).toBe(true);
+    expect(service.deleteEntity).not.toHaveBeenCalled();
   });
 
-  it("keeps a short-name prompt that targets something else", async () => {
+  it("keeps a Shared copy in step without writing its default again", async () => {
+    const fresh = createPromptStore();
+    const templates = registry([
+      ["blog:generation", template("blog:generation", "Write.")],
+    ]);
+    await materializePrompts(templates, fresh.service);
     const { service, prompts } = createPromptStore();
-    seed(
+    const { frontmatter } = stored(fresh.prompts, "blog-generation");
+    const shared = seed(
       prompts,
-      "about-highlights",
-      { title: "Mine", target: "my-own:prompt" },
-      "Mine.",
+      "blog-generation",
+      frontmatter,
+      "Write.",
+      "shared",
     );
 
-    const report = await materializePrompts(
-      registry([
-        [
-          "professional-site:about-highlights",
-          template("about-highlights", "Highlights."),
-        ],
-      ]),
-      service,
-    );
+    const report = await materializePrompts(templates, service);
 
-    expect(report.removedLegacy).toEqual([]);
-    expect(prompts.has("about-highlights")).toBe(true);
-  });
-
-  it("keeps a short-name prompt that another registry key reads", async () => {
-    const { service, prompts } = createPromptStore();
-    seed(
-      prompts,
-      "about-highlights",
-      { title: "About Highlights", target: "about-highlights" },
-      "Plain.",
-    );
-
-    const report = await materializePrompts(
-      registry([
-        ["about-highlights", template("about-highlights", "Plain.")],
-        [
-          "professional-site:about-highlights",
-          template("about-highlights", "Highlights."),
-        ],
-      ]),
-      service,
-    );
-
-    expect(report.removedLegacy).toEqual([]);
-    expect(prompts.has("about-highlights")).toBe(true);
+    expect(report.created).toEqual([]);
+    expect(report.failed).toEqual([]);
+    expect(service.createEntity).not.toHaveBeenCalled();
+    expect(prompts.get("blog-generation")).toBe(shared);
   });
 });

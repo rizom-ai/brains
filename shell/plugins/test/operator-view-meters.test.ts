@@ -4,7 +4,7 @@ import {
   operatorProgressBlockSchema,
   type OperatorMeterBlock,
   type OperatorProgressBlock,
-} from "../src/operator/operator-view-contract";
+} from "../src/operator/operator-display-blocks";
 
 describe("the derived meter block", () => {
   it("still accepts the literal an author would write", () => {

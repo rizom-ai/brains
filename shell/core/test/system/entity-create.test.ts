@@ -6,6 +6,7 @@ import {
 import { describe, expect, it, beforeEach, spyOn } from "bun:test";
 import { authenticatedUserId } from "@brains/contracts";
 import { createSystemTools } from "../../src/system/tools";
+import { entityActionRefusal } from "../../src/system/entity-action-policy";
 import {
   createInputSchema,
   createOutputSchema,
@@ -21,7 +22,11 @@ import type {
 } from "@brains/entity-service";
 import type { Tool, ToolContext, ToolResponse } from "@brains/mcp-service";
 import type { IConversationService } from "@brains/conversation-service";
-import { PermissionService, type UserPermissionLevel } from "@brains/templates";
+import {
+  EntityActionPermissionError,
+  PermissionService,
+  type UserPermissionLevel,
+} from "@brains/templates";
 import { z } from "@brains/utils/zod";
 import { slugify } from "@brains/utils/string-utils";
 
@@ -35,6 +40,7 @@ const createEntityRequestSchema = z
             channelId: z.string().optional(),
             runId: z.string().optional(),
             toolCallId: z.string().optional(),
+            userPermissionLevel: z.string().optional(),
           })
           .optional(),
       })
@@ -85,6 +91,40 @@ function createSeededSystemServices(
   services.registerEntityTypes(STANDARD_ENTITY_TYPES);
   return services;
 }
+
+/** Every upload ref reads as the PDF `brief.pdf`. */
+const briefPdfUploads: MockServices["runtimeUploads"] = {
+  // No retired namespace holds anything here.
+  retire: async (): Promise<boolean> => false,
+  scoped: () => ({
+    readRecord: async (id: string) => ({
+      id,
+      ref: { kind: "upload", id },
+      filename: "brief.pdf",
+      mediaType: "application/pdf",
+      sizeBytes: 8,
+      createdAt: new Date(0).toISOString(),
+    }),
+    read: async (): Promise<never> => {
+      throw new Error("A PDF's bytes are not read for its title");
+    },
+    save: async (): Promise<never> => {
+      throw new Error("save is not reachable here");
+    },
+    remove: async (): Promise<never> => {
+      throw new Error("remove is not reachable here");
+    },
+    toResponseBody: (): never => {
+      throw new Error("toResponseBody is not reachable here");
+    },
+    prune: async (): Promise<never> => {
+      throw new Error("prune is not reachable here");
+    },
+    getUploadDir: (): never => {
+      throw new Error("getUploadDir is not reachable here");
+    },
+  }),
+};
 
 function extractFirstUrl(
   ...values: Array<string | undefined>
@@ -184,7 +224,7 @@ function registerLinkCreateInterceptor(services: MockServices): void {
         input.url ?? extractFirstUrl(input.content, input.prompt, input.title);
       if (url) {
         const jobId = await services.jobs.enqueue({
-          type: "link-capture",
+          type: "link:capture",
           data: {
             url,
             metadata: {
@@ -315,6 +355,17 @@ describe("system_create tool", () => {
     );
   });
 
+  it("tells models frontmatter fences are content, not line boundaries", () => {
+    const services = createMockSystemServices();
+    const tool = createSystemTools(services).find(
+      (candidate) => candidate.name === "system_create",
+    );
+
+    expect(tool?.description).toContain(
+      "the fences are content, never boundaries",
+    );
+  });
+
   it("directs edits of known entities to system_update concisely", () => {
     const services = createMockSystemServices();
     const tool = createSystemTools(services).find(
@@ -424,6 +475,7 @@ describe("system_create tool", () => {
     if (input["source"]) return input;
     const {
       content,
+      document,
       prompt,
       url,
       upload,
@@ -432,6 +484,8 @@ describe("system_create tool", () => {
       from,
       ...rest
     } = input;
+    if (typeof document === "string")
+      return { ...rest, source: { kind: "document", document } };
     if (typeof content === "string" && content.trim().length > 0) {
       return transform === undefined || transform === ""
         ? { ...rest, source: { kind: "text", content } }
@@ -443,8 +497,13 @@ describe("system_create tool", () => {
     if (typeof url === "string" && url.trim().length > 0) {
       return { ...rest, source: { kind: "url", url } };
     }
-    if (upload && transform === "extract-markdown") {
-      return { ...rest, source: { kind: "upload", upload, transform } };
+    if (
+      typeof upload === "object" &&
+      upload !== null &&
+      "id" in upload &&
+      transform === "extract-markdown"
+    ) {
+      return { ...rest, source: { kind: "upload", id: upload.id, transform } };
     }
     if (sourceAttachment && typeof sourceAttachment === "object") {
       return { ...rest, source: { kind: "attachment", ...sourceAttachment } };
@@ -821,6 +880,7 @@ describe("system_create tool", () => {
       getConversation: async () => null,
       listConversations: async () => [],
       updateConversationMetadata: async () => false,
+      forgetMessages: async (): Promise<number> => 0,
       deleteConversation: async () => false,
       deleteExpiredGuestConversations: async () => 0,
       searchConversations: async () => [],
@@ -916,7 +976,7 @@ status: draft
     const result = await exec({
       entityType: "deck",
       title: "Duplicate Deck",
-      content: markdown,
+      document: markdown,
     });
 
     expect(result).toEqual({
@@ -987,6 +1047,7 @@ status: draft
         channelId: "channel-1",
         runId: "run-1",
         toolCallId: "call-1",
+        userPermissionLevel: "admin",
       },
     );
 
@@ -999,6 +1060,7 @@ status: draft
       channelId: "channel-1",
       runId: "run-1",
       toolCallId: "call-1",
+      userPermissionLevel: "admin",
     });
   });
 
@@ -1046,6 +1108,7 @@ status: draft
     expect(capturedContext).toEqual({
       interfaceType: "matrix",
       actor: { kind: "user", userId: "alice" },
+      userPermissionLevel: "public",
       channelId: "!room:test",
       channelName: "#general",
     });
@@ -1054,6 +1117,7 @@ status: draft
   it("should pass accessible upload transform refs to registered create interceptors", async () => {
     let capturedInput: CreateInput | undefined;
     services = createSeededSystemServices({
+      runtimeUploads: briefPdfUploads,
       conversationService: {
         ...services.conversationService,
         getMessages: async () => [
@@ -1106,10 +1170,16 @@ status: draft
 
     expect(result).toEqual({
       success: true,
-      data: { status: "created", entityId: "brief" },
+      data: {
+        status: "created",
+        entityId: "brief",
+        entityType: "note",
+        uploadId: "upload-00000000-0000-4000-8000-000000000301",
+      },
     });
     expect(capturedInput).toEqual({
       entityType: "note",
+      title: "brief",
       from: {
         kind: "upload",
         id: "upload-00000000-0000-4000-8000-000000000301",
@@ -1123,6 +1193,7 @@ status: draft
     async (entityType) => {
       let capturedInput: CreateInput | undefined;
       services = createSeededSystemServices({
+        runtimeUploads: briefPdfUploads,
         conversationService: {
           ...services.conversationService,
           getMessages: async () => [
@@ -1182,10 +1253,16 @@ status: draft
 
       expect(result).toEqual({
         success: true,
-        data: { status: "created", entityId: "brief-note" },
+        data: {
+          status: "created",
+          entityId: "brief-note",
+          entityType,
+          uploadId: "upload-00000000-0000-4000-8000-000000000304",
+        },
       });
       expect(capturedInput).toEqual({
         entityType,
+        title: "brief",
         from: {
           kind: "upload",
           id: "upload-00000000-0000-4000-8000-000000000304",
@@ -1208,6 +1285,7 @@ status: draft
 
   it("should reject extract-markdown transform for raw document upload promotion", async () => {
     services = createSeededSystemServices({
+      runtimeUploads: briefPdfUploads,
       conversationService: {
         ...services.conversationService,
         getMessages: async () => [
@@ -1262,7 +1340,7 @@ status: draft
     expect(result).toEqual({
       success: false,
       error:
-        'Transform "extract-markdown" requires an upload ref and a type declaring markdownImport. Available: note. Omit transform for raw file promotion.',
+        'A document takes the text of a text upload; brief.pdf (application/pdf) is not text. Import it as a note, or keep the file itself with transform "preserve".',
     });
     expect(interceptorCalled).toBe(false);
   });
@@ -1301,6 +1379,7 @@ status: draft
   it("should use conversationId for upload-transform access when channelId is not the conversation id", async () => {
     let capturedInput: CreateInput | undefined;
     services = createSeededSystemServices({
+      runtimeUploads: briefPdfUploads,
       conversationService: {
         ...services.conversationService,
         getMessages: async (conversationId: string) =>
@@ -1360,7 +1439,12 @@ status: draft
 
     expect(result).toEqual({
       success: true,
-      data: { status: "created", entityId: "brief" },
+      data: {
+        status: "created",
+        entityId: "brief",
+        entityType: "note",
+        uploadId: "upload-00000000-0000-4000-8000-000000000303",
+      },
     });
     expect(capturedInput?.from).toEqual({
       kind: "upload",
@@ -1448,6 +1532,43 @@ status: draft
       prompt: "Rewritten prompt",
       title: "Rewritten Title",
     });
+  });
+
+  it("queues a generation through the enqueuer its type registered", async () => {
+    const queued: { data: Record<string, unknown>; toolContext: unknown }[] =
+      [];
+    services.entityRegistry.registerGenerationEnqueuer(
+      "note",
+      async (data, toolContext) => {
+        queued.push({ data, toolContext });
+        return "job-recorded";
+      },
+    );
+
+    const result = await execGenerate(
+      { entityType: "note", prompt: "Write about tides", title: "Tides" },
+      { userId: "usr_writer", userPermissionLevel: "trusted" },
+    );
+
+    expect(result).toMatchObject({
+      success: true,
+      data: { entityId: "tides", status: "generating", jobId: "job-recorded" },
+    });
+    expect(queued).toEqual([
+      {
+        data: {
+          entityId: "tides",
+          prompt: "Write about tides",
+          title: "Tides",
+        },
+        toolContext: expect.objectContaining({
+          actor: { kind: "user", userId: "usr_writer" },
+          userPermissionLevel: "trusted",
+        }),
+      },
+    ]);
+    // The type's enqueuer queued it; nothing went to the queue as written.
+    expect(services.getLastEnqueuedJob()).toBeUndefined();
   });
 
   it("removes the generation stub when the job queue refuses the generation job", async () => {
@@ -1567,7 +1688,7 @@ status: draft
     const result = await exec({
       entityType: "deck",
       title: "Approved Deck",
-      content: markdown,
+      document: markdown,
     });
 
     expect(result).toHaveProperty("success", true);
@@ -1596,6 +1717,85 @@ status: draft
     expect(entity?.content).toBe("No frontmatter required.");
   });
 
+  describe("a title given with plain content", () => {
+    const titledFrontmatter = z.object({
+      title: z.string().optional(),
+      status: z.string().optional(),
+    });
+
+    it("is stated in the frontmatter of a type whose frontmatter has a title", async () => {
+      services.registerEntityTypes(["note"], { note: titledFrontmatter });
+
+      await exec({
+        entityType: "note",
+        title: "Small teams",
+        content:
+          "Small teams keep helping each other when everyone can see who needs help.",
+      });
+
+      expect(services.getLastMarkdownCreate()).toEqual({
+        entityType: "note",
+        id: "small-teams",
+        markdown: `---
+title: Small teams
+---
+Small teams keep helping each other when everyone can see who needs help.
+`,
+      });
+    });
+
+    it("stores text that opens with a block of fields as the body it is", async () => {
+      services.registerEntityTypes(["note"], { note: titledFrontmatter });
+      const body = "---\ntitle: Stated In The Text\n---\n\nStill the body.";
+
+      await exec({ entityType: "note", title: "Given Title", content: body });
+
+      expect(services.getLastMarkdownCreate()?.markdown).toBe(
+        `---\ntitle: Given Title\n---\n${body}\n`,
+      );
+    });
+
+    it("leaves a title a whole document's frontmatter already states", async () => {
+      services.registerEntityTypes(["note"], { note: titledFrontmatter });
+      const markdown = `---
+title: Stated In The File
+---
+
+The file names itself.`;
+
+      await exec({
+        entityType: "note",
+        title: "Given Title",
+        document: markdown,
+      });
+
+      expect(services.getLastMarkdownCreate()?.markdown).toBe(markdown);
+    });
+
+    it("leaves text whose heading already is that title as written", async () => {
+      services.registerEntityTypes(["note"], { note: titledFrontmatter });
+      const content = "# Small teams\n\nThe heading already names the note.";
+
+      await exec({ entityType: "note", title: "Small teams", content });
+
+      expect(services.getLastMarkdownCreate()?.markdown).toBe(content);
+    });
+
+    it("is not added to a type whose frontmatter has no title", async () => {
+      services.registerEntityTypes(["note"], {
+        note: z.object({ status: z.string().optional() }),
+      });
+
+      await exec({
+        entityType: "note",
+        title: "Untitled Type",
+        content: "Only a body.",
+      });
+
+      expect(services.getLastMarkdownCreate()?.markdown).toBe("Only a body.");
+    });
+  });
+
   it("should queue generation job when prompt provided", async () => {
     services.addEntities([
       {
@@ -1619,6 +1819,70 @@ status: draft
     expect(data.status).toBe("generating");
     expect(data.entityId).toBe("write-about-typescript");
     expect(data.jobId).toBeDefined();
+    const stub = await services.entityService.getEntity({
+      entityType: "note",
+      id: "write-about-typescript",
+    });
+    expect(stub?.metadata["status"]).toBe("generating");
+  });
+
+  it("refuses to generate over an existing entity of an interceptor-backed type", async () => {
+    services.entityRegistry.registerCreateInterceptor(
+      "note",
+      async (input) => ({ kind: "continue", input }),
+    );
+    services.addEntities([
+      {
+        id: "community-launch-plan",
+        entityType: "note",
+        content: "# Community Launch Plan\n\nLaunch day: Monday.",
+        metadata: { title: "Community Launch Plan" },
+        created: new Date().toISOString(),
+        updated: new Date().toISOString(),
+        contentHash: "hash-plan",
+      },
+    ]);
+
+    const result = await execGenerateRaw({
+      entityType: "note",
+      title: "Community Launch Plan",
+      prompt: "Make the launch day Friday.",
+    });
+
+    expect(expectToolError(result).error).toContain("use system_update");
+    expect(services.getEntities().has("community-launch-plan-2")).toBe(false);
+  });
+
+  it("generates again over a placeholder whose generation failed", async () => {
+    services.addEntities([
+      {
+        id: "write-about-typescript",
+        entityType: "note",
+        content: "---\ntitle: write-about-typescript\nstatus: failed\n---\n",
+        metadata: { title: "write-about-typescript", status: "failed" },
+        created: new Date().toISOString(),
+        updated: new Date().toISOString(),
+        contentHash: "hash-failed",
+      },
+    ]);
+
+    const pending = await execGenerateRaw(
+      { entityType: "note", prompt: "Write about TypeScript." },
+      { userPermissionLevel: "admin" },
+    );
+    expect(pending).toMatchObject({
+      needsConfirmation: true,
+      preview: expect.stringContaining(
+        'Replaces: failed note "write-about-typescript"',
+      ),
+    });
+    const result = await execGenerate(
+      { entityType: "note", prompt: "Write about TypeScript." },
+      { userPermissionLevel: "admin" },
+    );
+
+    const data = createOutputSchema.parse(expectToolSuccess(result).data);
+    expect(data.entityId).toBe("write-about-typescript");
     const stub = await services.entityService.getEntity({
       entityType: "note",
       id: "write-about-typescript",
@@ -1682,7 +1946,7 @@ status: draft
 
     const enqueuedJob = services.getLastEnqueuedJob();
     if (!enqueuedJob) throw new Error("No job was enqueued");
-    expect(enqueuedJob.type).toBe("link-capture");
+    expect(enqueuedJob.type).toBe("link:capture");
     const jobData = enqueuedLinkJobSchema.parse(enqueuedJob.data);
     expect(jobData.url).toBe("https://anthropic.com/research");
   });
@@ -1700,7 +1964,7 @@ status: draft
 
     const enqueuedJob = services.getLastEnqueuedJob();
     if (!enqueuedJob) throw new Error("No job was enqueued");
-    expect(enqueuedJob.type).toBe("link-capture");
+    expect(enqueuedJob.type).toBe("link:capture");
     const jobData = enqueuedLinkJobSchema.parse(enqueuedJob.data);
     expect(jobData.url).toBe("https://anthropic.com/research");
     expect(jobData.metadata.interfaceId).toBe("test");
@@ -1758,7 +2022,7 @@ A saved research link.`;
 
     const enqueuedJob = services.getLastEnqueuedJob();
     if (!enqueuedJob) throw new Error("No job was enqueued");
-    expect(enqueuedJob.type).toBe("link-capture");
+    expect(enqueuedJob.type).toBe("link:capture");
     const jobData = enqueuedLinkJobSchema.parse(enqueuedJob.data);
     expect(jobData.url).toBe("https://en.wikipedia.org/wiki/The_Drama_(film)");
   });
@@ -2100,7 +2364,7 @@ A saved research link.`;
         entityType: "note",
         source: {
           kind: "upload",
-          upload: { kind: "upload", id: "upload-1" },
+          id: "upload-1",
           transform: "extract-markdown",
         },
       },
@@ -2511,6 +2775,40 @@ A saved research link.`;
     expect(services.getLastEnqueuedJob()).toBeUndefined();
   });
 
+  it("handles a denial outside the local Error chain only for agent calls", async () => {
+    const denial = new EntityActionPermissionError({
+      entityType: "summary",
+      action: "create",
+      callerLevel: "trusted",
+      requiredLevel: "admin",
+    });
+    Object.setPrototypeOf(denial, null);
+    expect(denial).not.toBeInstanceOf(Error);
+    services.permissionService = new PermissionService({
+      entityActions: { summary: { create: "admin" } },
+    });
+    spyOn(
+      services.permissionService,
+      "assertEntityActionAllowed",
+    ).mockImplementation(() => {
+      throw denial;
+    });
+    const context = buildContext({ userPermissionLevel: "trusted" });
+    await expect(
+      entityActionRefusal(services, "summary", "create", context),
+    ).rejects.toBe(denial);
+    expect(
+      await entityActionRefusal(services, "summary", "create", {
+        ...context,
+        toolCallId: "agent-call",
+      }),
+    ).toEqual({
+      success: false,
+      error: denial.message,
+      code: "permission_denied",
+    });
+  });
+
   it("should enforce entity action policy before generic direct create", async () => {
     services.permissionService = new PermissionService({
       entityActions: {
@@ -2524,11 +2822,12 @@ A saved research link.`;
         entityType: "summary",
         content: "Protected summary",
       },
-      { userPermissionLevel: "trusted" },
+      { userPermissionLevel: "trusted", toolCallId: "call-1" },
     );
 
     expect(result).toMatchObject({
       success: false,
+      code: "permission_denied",
       error:
         "Creating `summary` requires Admin permission; your current permission is Trusted.",
     });
@@ -2558,6 +2857,7 @@ A saved research link.`;
       { userPermissionLevel: "trusted" },
     );
 
+    expect(result).not.toHaveProperty("code");
     expect(result).toMatchObject({
       success: false,
       error:

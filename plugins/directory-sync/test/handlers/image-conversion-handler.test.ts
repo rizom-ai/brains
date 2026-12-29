@@ -12,10 +12,8 @@ import {
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
-import {
-  CoverImageConversionJobHandler,
-  type CoverImageConversionJobData,
-} from "../../src/handlers/image-conversion-handler";
+import { CoverImageConversionJobHandler } from "../../src/handlers/image-conversion-handler";
+import type { CoverImageConversionJobData } from "../../src/types";
 import { createSilentLogger } from "@brains/test-utils";
 import type { ServicePluginContext } from "@brains/plugins";
 import type { Logger } from "@brains/utils/logger";
@@ -23,7 +21,14 @@ import {
   CallbackProgressReporter,
   type ProgressReporter,
 } from "@brains/utils/progress";
-import { TINY_PNG_DATA_URL as VALID_PNG_DATA_URL } from "../fixtures";
+import {
+  TINY_PNG_BYTES,
+  TINY_PNG_DATA_URL as VALID_PNG_DATA_URL,
+} from "../fixtures";
+import { queuedJob } from "../queued-job";
+import { computeAssetDigest, createAssetRef } from "@brains/plugins";
+
+const PNG_ASSET_REF = createAssetRef(computeAssetDigest(TINY_PNG_BYTES));
 
 describe("CoverImageConversionJobHandler", () => {
   let handler: CoverImageConversionJobHandler;
@@ -95,7 +100,9 @@ describe("CoverImageConversionJobHandler", () => {
         postSlug: "test-post",
       };
 
-      const result = handler.validateAndParse(validData);
+      const result = queuedJob("cover-image-convert", handler).validateAndParse(
+        validData,
+      );
 
       expect(result).not.toBeNull();
       expect(result?.filePath).toBe("/path/to/post.md");
@@ -113,7 +120,9 @@ describe("CoverImageConversionJobHandler", () => {
         customAlt: "Custom alt text for the image",
       };
 
-      const result = handler.validateAndParse(validData);
+      const result = queuedJob("cover-image-convert", handler).validateAndParse(
+        validData,
+      );
 
       expect(result).not.toBeNull();
       expect(result?.customAlt).toBe("Custom alt text for the image");
@@ -126,7 +135,9 @@ describe("CoverImageConversionJobHandler", () => {
         postSlug: "test-post",
       };
 
-      const result = handler.validateAndParse(invalidData);
+      const result = queuedJob("cover-image-convert", handler).validateAndParse(
+        invalidData,
+      );
 
       expect(result).toBeNull();
     });
@@ -138,7 +149,9 @@ describe("CoverImageConversionJobHandler", () => {
         postSlug: "test-post",
       };
 
-      const result = handler.validateAndParse(invalidData);
+      const result = queuedJob("cover-image-convert", handler).validateAndParse(
+        invalidData,
+      );
 
       expect(result).toBeNull();
     });
@@ -151,7 +164,9 @@ describe("CoverImageConversionJobHandler", () => {
         postSlug: "test-post",
       };
 
-      const result = handler.validateAndParse(invalidData);
+      const result = queuedJob("cover-image-convert", handler).validateAndParse(
+        invalidData,
+      );
 
       expect(result).toBeNull();
     });
@@ -163,7 +178,9 @@ describe("CoverImageConversionJobHandler", () => {
         postSlug: "test-post",
       };
 
-      const result = handler.validateAndParse(invalidData);
+      const result = queuedJob("cover-image-convert", handler).validateAndParse(
+        invalidData,
+      );
 
       expect(result).toBeNull();
     });
@@ -175,7 +192,9 @@ describe("CoverImageConversionJobHandler", () => {
         postTitle: "Test Post",
       };
 
-      const result = handler.validateAndParse(invalidData);
+      const result = queuedJob("cover-image-convert", handler).validateAndParse(
+        invalidData,
+      );
 
       expect(result).toBeNull();
     });
@@ -227,6 +246,65 @@ Some content here.
       expect(writtenContent).not.toContain("coverImageUrl:");
     });
 
+    it("keeps what was saved to the file while its cover was fetched", async () => {
+      givenPost(markdownWithCoverImageUrl);
+      mockFetcher.mockImplementation(async () => {
+        givenPost(
+          markdownWithCoverImageUrl
+            .replace("title: Test Post", "title: Retitled Post")
+            .replace(
+              "Some content here.",
+              "Some content here.\n\nA paragraph typed while the cover was on its way.",
+            ),
+        );
+        return VALID_PNG_DATA_URL;
+      });
+
+      const result = await handler.process(
+        createValidJobData(),
+        "job-123",
+        progressReporter,
+      );
+
+      expect(result.success).toBe(true);
+      expect(result.imageId).toBe("test-post-cover");
+      const writtenContent = savedPost();
+      expect(writtenContent).toContain("title: Retitled Post");
+      expect(writtenContent).toContain(
+        "A paragraph typed while the cover was on its way.",
+      );
+      expect(writtenContent).toContain("coverImageId: test-post-cover");
+      expect(writtenContent).not.toContain("coverImageUrl:");
+    });
+
+    it.each([
+      ["taken out of it", "title: Test Post\nslug: test-post\n"],
+      [
+        "changed to another",
+        "title: Test Post\nslug: test-post\ncoverImageUrl: https://example.com/another.jpg\n",
+      ],
+    ])(
+      "leaves a file alone once the cover URL was %s",
+      async (_change, frontmatter) => {
+        givenPost(markdownWithCoverImageUrl);
+        const editedWhileFetching = `---\n${frontmatter}---\nSome content here.\n`;
+        mockFetcher.mockImplementation(async () => {
+          givenPost(editedWhileFetching);
+          return VALID_PNG_DATA_URL;
+        });
+
+        const result = await handler.process(
+          createValidJobData(),
+          "job-123",
+          progressReporter,
+        );
+
+        expect(result.success).toBe(true);
+        expect(result.skipped).toBe(true);
+        expect(savedPost()).toBe(editedWhileFetching);
+      },
+    );
+
     it("should use customAlt when provided", async () => {
       givenPost(markdownWithCoverImageUrl);
 
@@ -235,6 +313,8 @@ Some content here.
 
       // Verify createEntity was called with custom alt
       expect(context.entityService.createEntity).toHaveBeenCalledWith({
+        stagedAsset: expect.objectContaining({ ref: PNG_ASSET_REF }),
+        options: { deduplicateId: true },
         entity: expect.objectContaining({
           metadata: expect.objectContaining({
             alt: "My custom alt text",
@@ -251,12 +331,52 @@ Some content here.
 
       // Verify createEntity was called with title-based alt
       expect(context.entityService.createEntity).toHaveBeenCalledWith({
+        stagedAsset: expect.objectContaining({ ref: PNG_ASSET_REF }),
+        options: { deduplicateId: true },
         entity: expect.objectContaining({
           metadata: expect.objectContaining({
             alt: "Cover image for Test Post",
           }),
         }),
       });
+    });
+
+    it("converts a new cover URL once the post's earlier cover took its ID", async () => {
+      // As the entity service does: a taken ID refuses the create unless the
+      // caller asks for one of its own, which takes the next free suffix.
+      const taken = new Set(["test-post-cover"]);
+      const freeId = (base: string, suffix = 1): string => {
+        const id = suffix === 1 ? base : `${base}-${suffix}`;
+        return taken.has(id) ? freeId(base, suffix + 1) : id;
+      };
+      spyOn(context.entityService, "createEntity").mockImplementation(
+        async (request) => {
+          const base = request.entity.id ?? "";
+          if (!request.options?.deduplicateId && taken.has(base)) {
+            throw new Error("UNIQUE constraint failed: entities.id");
+          }
+          const entityId = request.options?.deduplicateId ? freeId(base) : base;
+          taken.add(entityId);
+          return { entityId, jobId: "job-1", skipped: false };
+        },
+      );
+      // The post's cover was converted before; its URL has changed since.
+      givenPost(`---
+title: Test Post
+slug: test-post
+coverImageUrl: https://example.com/new-cover.jpg
+---
+Some content here.
+`);
+
+      const result = await handler.process(
+        createValidJobData({ sourceUrl: "https://example.com/new-cover.jpg" }),
+        "job-123",
+        progressReporter,
+      );
+
+      expect(result).toEqual({ success: true, imageId: "test-post-cover-2" });
+      expect(savedPost()).toContain("coverImageId: test-post-cover-2");
     });
 
     it("should skip if file already has coverImageId", async () => {
@@ -342,11 +462,14 @@ Some content here.
       await handler.process(jobData, "job-123", progressReporter);
 
       expect(context.entityService.createEntity).toHaveBeenCalledWith({
+        stagedAsset: expect.objectContaining({ ref: PNG_ASSET_REF }),
+        options: { deduplicateId: true },
         entity: expect.objectContaining({
           id: "test-post-cover",
           entityType: "image",
-          content: VALID_PNG_DATA_URL,
+          content: PNG_ASSET_REF,
           metadata: expect.objectContaining({
+            mediaType: "image/png",
             title: "Cover image for Test Post",
             alt: "Cover image for Test Post",
             format: "png",

@@ -54,6 +54,8 @@ export interface JobServiceOptions {
   projectionAdmission?: ProjectionRuntimeSupervisor;
   handlerRegistrationMode?: JobHandlerRegistrationMode;
   workerConcurrency: number;
+  /** Job types with slots of their own, over their declared slots. */
+  jobSlots?: Readonly<Record<string, number>>;
   progressMonitorMode?: JobProgressMonitorMode;
   logger: Logger;
 }
@@ -101,6 +103,7 @@ export function initializeJobServices(options: JobServiceOptions): JobServices {
           ...(options.handlerRegistrationMode && {
             handlerRegistrationMode: options.handlerRegistrationMode,
           }),
+          ...(options.jobSlots && { slots: options.jobSlots }),
           ...(options.dependencies?.jobQueueService && {
             service: options.dependencies.jobQueueService,
           }),

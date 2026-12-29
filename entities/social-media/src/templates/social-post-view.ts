@@ -1,6 +1,10 @@
-import { contentVisibilitySchema } from "@brains/plugins";
+import {
+  renderedLinkFields,
+  viewLinkFields,
+  entityViewFields,
+  type EntityViewFields,
+} from "@brains/sdk/internal/presentation";
 import { z } from "@brains/utils/zod";
-import { renderedLinkFields } from "@brains/templates";
 import {
   platformSchema,
   socialPostStatusSchema,
@@ -25,6 +29,7 @@ const frontmatterSchema: z.ZodObject<{
   platform: typeof platformSchema;
   status: typeof socialPostStatusSchema;
   coverImageId: typeof nullableString;
+  videoId: typeof nullableString;
   documents: z.ZodDefault<
     z.ZodNullable<z.ZodArray<typeof documentAttachmentSchema>>
   >;
@@ -37,6 +42,7 @@ const frontmatterSchema: z.ZodObject<{
   platform: platformSchema,
   status: socialPostStatusSchema,
   coverImageId: nullableString,
+  videoId: nullableString,
   documents: z.array(documentAttachmentSchema).nullable().default(null),
   publishedAt: nullableString,
   platformPostId: nullableString,
@@ -47,18 +53,32 @@ const metadataSchema: z.ZodObject<{
   title: z.ZodString;
   platform: typeof platformSchema;
   status: typeof socialPostStatusSchema;
+  coverImageId: typeof nullableString;
+  videoId: typeof nullableString;
+  documents: z.ZodDefault<
+    z.ZodNullable<z.ZodArray<typeof documentAttachmentSchema>>
+  >;
   publishedAt: typeof nullableString;
   platformPostId: typeof nullableString;
+  sourceEntityId: typeof nullableString;
+  sourceEntityType: z.ZodDefault<z.ZodNullable<typeof sourceEntityTypeSchema>>;
   slug: z.ZodString;
   error: typeof nullableString;
+  statedSlug: typeof nullableString;
 }> = z.object({
   title: z.string(),
   platform: platformSchema,
   status: socialPostStatusSchema,
+  coverImageId: nullableString,
+  videoId: nullableString,
+  documents: z.array(documentAttachmentSchema).nullable().default(null),
   publishedAt: nullableString,
   platformPostId: nullableString,
+  sourceEntityId: nullableString,
+  sourceEntityType: sourceEntityTypeSchema.nullable().default(null),
   slug: z.string(),
   error: nullableString,
+  statedSlug: nullableString,
 });
 
 type JsonReady<T> = T extends undefined
@@ -72,40 +92,33 @@ type JsonReady<T> = T extends undefined
 /** Datasource payload after the view schema normalizes optionals. */
 export type SocialPostSchemaData = JsonReady<EnrichedSocialPost>;
 
-export const socialPostViewSchema: z.ZodObject<{
-  id: z.ZodString;
-  entityType: z.ZodLiteral<"social-post">;
-  content: z.ZodString;
-  created: z.ZodString;
-  updated: z.ZodString;
-  visibility: typeof contentVisibilitySchema;
-  metadata: typeof metadataSchema;
-  contentHash: z.ZodString;
-  frontmatter: typeof frontmatterSchema;
-  body: z.ZodString;
-  url: typeof nullableString;
-  listUrl: typeof nullableString;
-  listLabel: typeof nullableString;
-  typeLabel: typeof nullableString;
-  coverImageUrl: typeof nullableString;
-  coverImageWidth: typeof nullableNumber;
-  coverImageHeight: typeof nullableNumber;
-}> = z.object({
-  id: z.string(),
-  entityType: z.literal("social-post"),
-  content: z.string(),
-  created: z.string(),
-  updated: z.string(),
-  visibility: contentVisibilitySchema,
-  metadata: metadataSchema,
-  contentHash: z.string(),
-  frontmatter: frontmatterSchema,
+export const socialPostViewSchema: z.ZodObject<
+  EntityViewFields<
+    "social-post",
+    typeof metadataSchema,
+    typeof frontmatterSchema
+  > & {
+    body: z.ZodString;
+    url: typeof viewLinkFields.url;
+    listUrl: typeof viewLinkFields.listUrl;
+    listLabel: typeof viewLinkFields.listLabel;
+    typeLabel: typeof viewLinkFields.typeLabel;
+    coverImageUrl: typeof nullableString;
+    /** The cover image's own alt text, when it describes the image. */
+    coverImageAlt: typeof nullableString;
+    coverImageWidth: typeof nullableNumber;
+    coverImageHeight: typeof nullableNumber;
+  }
+> = z.object({
+  ...entityViewFields("social-post", metadataSchema, frontmatterSchema),
   body: z.string(),
-  url: nullableString,
-  listUrl: nullableString,
-  listLabel: nullableString,
-  typeLabel: nullableString,
+  url: viewLinkFields.url,
+  listUrl: viewLinkFields.listUrl,
+  listLabel: viewLinkFields.listLabel,
+  typeLabel: viewLinkFields.typeLabel,
   coverImageUrl: nullableString,
+  /** The cover image's own alt text, when it describes the image. */
+  coverImageAlt: nullableString,
   coverImageWidth: nullableNumber,
   coverImageHeight: nullableNumber,
 });
@@ -126,21 +139,14 @@ function expectSocialPostViewOutput(
 void expectSocialPostSchemaData;
 void expectSocialPostViewOutput;
 
-/** Render payload after site-builder adds deterministic entity URL fields. */
-export type SocialPostView = Omit<
-  SocialPostSchemaData,
-  "url" | "typeLabel" | "listUrl" | "listLabel"
-> & {
-  url: string;
-  typeLabel: string;
-  listUrl: string;
-  listLabel: string;
-};
-
 /**
- * Runtime counterpart to {@link SocialPostView}: the same fields with the
- * link slots site-builder fills required, so the render path can prove the
- * enrichment ran instead of assuming it.
+ * The render payload after site-builder adds deterministic entity URL fields:
+ * the view's fields with the link slots site-builder fills required, so the
+ * render path can prove the enrichment ran instead of assuming it.
  */
-export const socialPostRenderSchema: z.ZodType<SocialPostView> =
-  socialPostViewSchema.extend(renderedLinkFields);
+export const socialPostRenderSchema: ReturnType<
+  typeof socialPostViewSchema.extend<typeof renderedLinkFields>
+> = socialPostViewSchema.extend(renderedLinkFields);
+
+/** Render payload after site-builder adds deterministic entity URL fields. */
+export type SocialPostView = z.output<typeof socialPostRenderSchema>;

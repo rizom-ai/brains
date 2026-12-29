@@ -8,8 +8,10 @@
  * fakes; real `Thread`/`Message` values are assignable.
  */
 
-import type { PermissionLookupContext } from "@brains/plugins";
+import type { PermissionLookupContext } from "@brains/sdk/internal/interface-runtime";
+import { isBrainBotUserId } from "@brains/contracts";
 import { isPlainRecord } from "@brains/utils/predicates";
+import { escapeRegExp } from "@brains/utils/string-utils";
 import type {
   DiscordChatAdapterConfig,
   SlackChatAdapterConfig,
@@ -26,7 +28,7 @@ export interface RoutedThread {
 export interface RoutedMessage {
   raw: unknown;
   /** `isBot` mirrors the Chat SDK's `Author`, which allows a string. */
-  author: { isMe: boolean; isBot: boolean | string };
+  author: { userId: string; isMe: boolean; isBot: boolean | string };
   isMention?: boolean | undefined;
 }
 
@@ -92,21 +94,54 @@ export function isBotCreatedDiscordThread(
   return rawChannelId !== undefined && rawChannelId !== ids.threadId;
 }
 
+/**
+ * The platform's own channel id for Slack (`C123`) and Matrix
+ * (`!room:server`, URL-encoded in the thread id), the form an operator
+ * writes in allowedChannels and permission rules.
+ */
+export function nativeChannelId(threadId: string): string | undefined {
+  const [platform, channel] = threadId.split(":");
+  if (!channel) return undefined;
+  if (platform === "slack") return channel;
+  if (platform === "matrix") return decodeURIComponent(channel);
+  return undefined;
+}
+
 export function isAllowedChannel(
   thread: RoutedThread,
   config: Pick<RoutingPolicyConfig, "allowedChannels">,
 ): boolean {
   if (config.allowedChannels.length === 0 || thread.isDM) return true;
+  return listsChannel(config.allowedChannels, thread);
+}
+
+/** Whether a list of channels, in any form of id, has the thread's channel. */
+export function listsChannel(
+  channels: readonly string[],
+  thread: Pick<RoutedThread, "id" | "channelId">,
+): boolean {
   const ids = getThreadIdParts(thread.id);
-  const slackChannelId =
-    thread.id.split(":")[0] === "slack" ? thread.id.split(":")[1] : undefined;
   return [
     thread.id,
     thread.channelId,
     ids.channelId,
     ids.threadId,
-    slackChannelId,
-  ].some((id) => typeof id === "string" && config.allowedChannels.includes(id));
+    nativeChannelId(thread.id),
+  ].some((id) => typeof id === "string" && channels.includes(id));
+}
+
+/**
+ * Whether the author is a bot. The Chat SDK's `isBot` may be a string: the
+ * Matrix adapter reports `"unknown"` for everyone but itself, which is a
+ * person as far as routing is concerned, except a brain's bot, `@_brain` on
+ * any server. Two brains in a shared room then answer each other only when
+ * mentioned, so neither can keep the other talking.
+ */
+export function isKnownBot(author: {
+  userId: string;
+  isBot: boolean | string;
+}): boolean {
+  return author.isBot === true || isBrainBotUserId(author.userId);
 }
 
 export function shouldRouteChatMessage(
@@ -116,13 +151,28 @@ export function shouldRouteChatMessage(
 ): boolean {
   if (thread.isDM && !config.allowDMs) return false;
   if (message.author.isMe) return false;
-  if (message.author.isBot && !message.isMention) return false;
+  if (isKnownBot(message.author) && !message.isMention) return false;
   return isAllowedChannel(thread, config);
 }
 
-/** @deprecated Use shouldRouteChatMessage for transport-neutral routing. */
-export const shouldRouteDiscordMessage: typeof shouldRouteChatMessage =
-  shouldRouteChatMessage;
+/**
+ * Whether the Chat SDK will count a message as a mention: as its adapter
+ * marked it, else by the bot's name or id in the text. The SDK decides this
+ * when a message gets its turn, and keeps the check to itself.
+ */
+export function isMentionOf(
+  bot: { userName: string; botUserId?: string | undefined },
+  message: { text: string; isMention?: boolean | undefined },
+): boolean {
+  if (message.isMention !== undefined) return message.isMention;
+  return [bot.userName, bot.botUserId]
+    .flatMap((name) => (name ? [escapeRegExp(name)] : []))
+    .some((name) =>
+      new RegExp(`(?<!\\w)@${name}(?![\\w-])|<@!?${name}>`, "i").test(
+        message.text,
+      ),
+    );
+}
 
 export function shouldHandleChatAction(
   thread: RoutedThread,
@@ -138,11 +188,9 @@ export function getPermissionContext(
   message: Pick<RoutedMessage, "author">,
 ): PermissionLookupContext {
   const ids = getThreadIdParts(thread.id);
-  const slackChannelId =
-    thread.id.split(":")[0] === "slack" ? thread.id.split(":")[1] : undefined;
   return {
-    channelId: ids.channelId ?? slackChannelId ?? thread.channelId,
-    isBot: Boolean(message.author.isBot),
+    channelId: ids.channelId ?? nativeChannelId(thread.id) ?? thread.channelId,
+    isBot: isKnownBot(message.author),
   };
 }
 

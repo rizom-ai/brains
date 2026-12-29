@@ -1,7 +1,11 @@
 import { describe, it, expect, beforeEach, afterEach, spyOn } from "bun:test";
 import { createTestShellConfig } from "./helpers/test-config";
 import { Shell, type ShellDependencies } from "../src/shell";
-import { createSilentLogger, waitUntil } from "@brains/test-utils";
+import {
+  createMockLogger,
+  createSilentLogger,
+  waitUntil,
+} from "@brains/test-utils";
 import { createTestDirectory } from "@brains/test-utils";
 import { deferred } from "@brains/utils/deferred";
 import type { Daemon, Plugin } from "@brains/plugins";
@@ -12,16 +16,16 @@ import { migrateJobQueue } from "@brains/job-queue/migrate";
 import { migrateRuntimeState } from "@brains/runtime-state/migrate";
 
 const mockEmbeddingService = {
-  dimensions: 1536,
-  generateEmbedding: async (): Promise<{
+  identity: { model: "test:mock", dimensions: 1536, promptRevision: 0 },
+  embedQuery: async (): Promise<{
     embedding: Float32Array;
     usage: { tokens: number };
   }> => ({
     embedding: new Float32Array(1536).fill(0.1),
     usage: { tokens: 10 },
   }),
-  generateEmbeddings: async (
-    texts: string[],
+  embedDocuments: async (
+    texts: { content: string }[],
   ): Promise<{
     embeddings: Float32Array[];
     usage: { tokens: number };
@@ -58,32 +62,16 @@ describe("Shell initialization order", () => {
     await testDir.cleanup();
   });
 
-  it("should start webserver before plugins-registered initial sync handlers complete", async () => {
+  it("should start the HTTP host before plugins-registered initial sync handlers complete", async () => {
     const order: string[] = [];
     const finishInitialSync = deferred();
-
-    const webserverPlugin: Plugin = {
-      id: "webserver-plugin",
-      version: "1.0.0",
-      type: "service",
-      description: "Registers the shared webserver daemon",
-      packageName: "@test/webserver-plugin",
-      register: async (shellInstance) => {
-        shellInstance.registerDaemon(
-          "webserver:webserver",
-          {
-            start: async () => {
-              order.push("webserver-started");
-            },
-            stop: async () => {
-              order.push("webserver-stopped");
-            },
-          },
-          "webserver",
-        );
-        return { tools: [], resources: [] };
-      },
-    };
+    const listener = Bun.listen({
+      hostname: "127.0.0.1",
+      port: 0,
+      socket: { data() {} },
+    });
+    const port = listener.port;
+    listener.stop(true);
 
     const directorySyncLikePlugin: Plugin = {
       id: "directory-sync-like-plugin",
@@ -104,11 +92,19 @@ describe("Shell initialization order", () => {
       },
     };
 
-    const config = createTestShellConfig(testDir.dir);
-    config.plugins = [webserverPlugin, directorySyncLikePlugin];
+    const config = createTestShellConfig(testDir.dir, {
+      http: {
+        enabled: true,
+        port,
+        productionDistDir: `${testDir.dir}/dist/site-production`,
+        previewDistDir: `${testDir.dir}/dist/site-preview`,
+        sharedImagesDir: `${testDir.dir}/dist/images`,
+      },
+    });
+    config.plugins = [directorySyncLikePlugin];
     shell = Shell.createFresh(config, deps);
     // Held open rather than made slow with a 50ms sleep. The claim in the name
-    // is that the webserver is up *before the sync handler completes*, and
+    // is that the host is up *before the sync handler completes*, and
     // holding the handler is what lets that be asserted while it is still
     // running — the sleep only allowed a comparison of the two start indices,
     // which is a weaker statement than the test's own title.
@@ -118,14 +114,14 @@ describe("Shell initialization order", () => {
       "the initial sync handler to start",
     );
 
-    expect(order).toContain("webserver-started");
+    const live = await fetch(`http://127.0.0.1:${port}/health/live`);
+    expect(live.status).toBe(200);
     expect(order).not.toContain("initial-sync-completed");
 
     finishInitialSync.resolve();
     await initializing;
 
     expect(order).toContain("initial-sync-completed");
-    expect(order).not.toContain("webserver-stopped");
   });
 
   it("should complete plugins-registered handlers before job processing can start", async () => {
@@ -312,7 +308,7 @@ describe("Shell initialization order", () => {
   });
 
   describe("startup content", () => {
-    /** Answers plugins-registered the way directory-sync does with a queued import. */
+    /** Imports startup content the way directory-sync does: declared, started on plugins-registered. */
     function initialSyncPlugin(
       onRegistered: (
         bus: ReturnType<Shell["getMessageBus"]>,
@@ -324,11 +320,12 @@ describe("Shell initialization order", () => {
         type: "service",
         description: "Reports a pending initial sync",
         packageName: "@test/initial-sync",
+        importsStartupContent: () => true,
         register: async (shellInstance) => {
           const bus = shellInstance.getMessageBus();
           bus.subscribe(SYSTEM_CHANNELS.pluginsRegistered, async () => {
             onRegistered(bus);
-            return { success: true, data: { initialSyncPending: true } };
+            return { success: true };
           });
           return { tools: [], resources: [] };
         },
@@ -382,6 +379,91 @@ describe("Shell initialization order", () => {
       await waitUntil(() => record.settled, "startup content to settle");
 
       expect(record.withDefaults).toBe(true);
+    });
+
+    it.each([true, false])(
+      "only prepares local Chat after a successful import (success: %s)",
+      async (success) => {
+        const config = createTestShellConfig(testDir.dir, {
+          plugins: [initialSyncPlugin()],
+          ai: {
+            model: "local:qwen3:8b",
+            modelRuntimeUrl: "http://127.0.0.1:1",
+            prepareAnchorChat: true,
+          },
+        });
+        shell = Shell.createFresh(config, deps);
+        // No search tool: stop before any request to a runtime.
+        const tools = spyOn(
+          shell.getMCPService(),
+          "listAgentToolsForPermissionLevel",
+        ).mockReturnValue([]);
+        await shell.initialize();
+        expect(tools).not.toHaveBeenCalled();
+        await completeInitialSync(success);
+        await waitUntil(
+          () => shell.getEntityService().isIndexReady(),
+          "the index monitor to run",
+        );
+        if (success)
+          await waitUntil(
+            () => tools.mock.calls.length > 0,
+            "Chat preparation",
+          );
+        expect(tools).toHaveBeenCalledTimes(success ? 1 : 0);
+      },
+    );
+
+    it("stops listening without waiting for an import that never completes", async () => {
+      const config = createTestShellConfig(testDir.dir);
+      config.plugins = [initialSyncPlugin()];
+      shell = Shell.createFresh(config, deps);
+      const rewrite = spyOn(shell.getEntityService(), "rewriteStoredForms");
+      await shell.initialize();
+      await shell.shutdown();
+      await completeInitialSync(true);
+      expect(rewrite).not.toHaveBeenCalled();
+    });
+
+    it("drains settlement before releasing plugins without starting the index monitor", async () => {
+      const config = createTestShellConfig(testDir.dir);
+      const importer = initialSyncPlugin();
+      const order: string[] = [];
+      importer.shutdown = async (): Promise<void> => {
+        order.push("plugin closed");
+      };
+      config.plugins = [importer];
+      shell = Shell.createFresh(config, deps);
+      const entered = deferred();
+      const release = deferred();
+      const stopping = deferred();
+      const entities = shell.getEntityService();
+      const rewrite = entities.rewriteStoredForms.bind(entities);
+      spyOn(entities, "rewriteStoredForms").mockImplementation(async () => {
+        entered.resolve();
+        await release.promise;
+        return rewrite();
+      });
+      const monitor = spyOn(entities, "awaitIndexReady");
+      shell.getMessageBus().subscribe(SYSTEM_CHANNELS.shuttingDown, () => {
+        stopping.resolve();
+        return { success: true };
+      });
+      shell
+        .getMessageBus()
+        .subscribe(SYSTEM_CHANNELS.startupContentSettled, () => {
+          order.push("settled");
+          return { success: true };
+        });
+      await shell.initialize();
+      await completeInitialSync(true);
+      await entered.promise;
+      const shutdown = shell.shutdown();
+      await stopping.promise;
+      release.resolve();
+      await shutdown;
+      expect(order).toEqual(["settled", "plugin closed"]);
+      expect(monitor).not.toHaveBeenCalled();
     });
 
     it("keeps the knowledge base gated until a pending initial sync completes", async () => {
@@ -508,6 +590,102 @@ describe("Shell initialization order", () => {
 
       expect(shell.getIdentity().name).toBe("Dynamic Sage");
       expect(shell.getProfile().name).toBe("Becca");
+    });
+
+    it("creates no defaults when the plugin that imports startup content did not start", async () => {
+      // A content sync that failed to start never says an import is pending;
+      // its content may still be on disk, and a default would be exported
+      // over it once it runs again.
+      const importer: Plugin = {
+        id: "content-importer",
+        version: "1.0.0",
+        type: "service",
+        description: "Imports startup content, but cannot start",
+        packageName: "@test/content-importer",
+        importsStartupContent: () => true,
+        register: async () => {
+          throw new Error("not a git repository");
+        },
+      };
+      const config = createTestShellConfig(testDir.dir);
+      config.plugins = [importer];
+      shell = Shell.createFresh(config, deps);
+      const record = recordSettled();
+      const outcomes: unknown[] = [];
+      shell
+        .getMessageBus()
+        .subscribe(SYSTEM_CHANNELS.initialSyncCompleted, async (message) => {
+          outcomes.push(message.payload);
+          return { success: true };
+        });
+
+      await shell.initialize();
+      await waitUntil(
+        () => shell.getEntityService().isIndexReady(),
+        "the knowledge base to open without the import",
+      );
+
+      expect(record.settled).toBe(false);
+      expect(await hasDefaultCharacter()).toBe(false);
+      expect(outcomes).toEqual([
+        {
+          success: false,
+          error: "content-importer did not start: not a git repository",
+        },
+      ]);
+    });
+
+    // Plugins start their own work on the settled signal: upkeep that fails
+    // on the way to it must not leave them waiting, with or without an import.
+    function failStoredFormRewrite(): void {
+      spyOn(shell.getEntityService(), "rewriteStoredForms").mockImplementation(
+        async () => {
+          throw new Error("database is locked");
+        },
+      );
+    }
+
+    it("settles with defaults after a pending initial sync when the stored-form rewrite fails", async () => {
+      const config = createTestShellConfig(testDir.dir);
+      config.plugins = [initialSyncPlugin()];
+      const logger = createMockLogger();
+      shell = Shell.createFresh(config, { ...deps, logger });
+      failStoredFormRewrite();
+      const record = recordSettled();
+      await shell.initialize();
+
+      await completeInitialSync(true);
+      await waitUntil(() => record.settled, "startup content to settle");
+
+      expect(record.withDefaults).toBe(true);
+      expect(logger.error).toHaveBeenCalledWith(
+        "Startup content settles without its stored-form rewrite",
+        expect.objectContaining({ message: "database is locked" }),
+      );
+      await waitUntil(
+        () => shell.getEntityService().isIndexReady(),
+        "the knowledge base to open after the import",
+      );
+    });
+
+    it("settles with defaults at boot when the stored-form rewrite fails", async () => {
+      const logger = createMockLogger();
+      shell = Shell.createFresh(createTestShellConfig(testDir.dir), {
+        ...deps,
+        logger,
+      });
+      failStoredFormRewrite();
+      const record = recordSettled();
+
+      await shell.initialize();
+
+      expect(shell.isInitialized()).toBe(true);
+      expect(record.settled).toBe(true);
+      expect(record.withDefaults).toBe(true);
+      expect(logger.error).toHaveBeenCalledWith(
+        "Startup content settles without its stored-form rewrite",
+        expect.objectContaining({ message: "database is locked" }),
+      );
     });
 
     it("creates defaults at boot when no initial sync is pending", async () => {

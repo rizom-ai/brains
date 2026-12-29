@@ -1,16 +1,19 @@
 /** @jsxImportSource react */
 import type { JSX } from "react";
-import { createTemplate, type Template } from "@brains/templates";
+import {
+  createTemplate,
+  type Template,
+} from "@brains/sdk/internal/site-runtime";
 import { z } from "@rizom/site";
 
 /**
- * The /writing archive: the essays and the presentations on one thread,
- * newest first, essays as lanterns with their excerpt and presentations as
- * plain nodes, with a filter that needs no script. The data comes from the
- * blog and decks datasources through the site's own (see
- * ./writing-datasource). Each post and deck keeps the entity fields the site
- * builder links it by (id, entityType, content and metadata.slug), and gets
- * its url from that pass.
+ * The /writing archive: the Rizom Foundation's essays and presentations and
+ * its members' writing on one thread, newest first. Only offer filters
+ * that have a result, without scripting. The data comes from the blog, decks and
+ * references datasources through the site's own (see ./writing-datasource).
+ * Each post and deck keeps the entity fields the site builder links it by
+ * (id, entityType, content and metadata.slug), and gets its url from that
+ * pass; a member's piece links to its author's own site.
  */
 
 const linked = {
@@ -67,30 +70,54 @@ const deckSchema: z.ZodObject<{
     publishedAt: z.string().nullable().default(null),
   }),
 });
+/** A member's piece: a reference to what another brain published. */
+const referenceSchema: z.ZodObject<{
+  id: z.ZodString;
+  title: z.ZodString;
+  summary: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+  author: z.ZodString;
+  url: z.ZodString;
+  publishedAt: z.ZodString;
+  kicker: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+}> = z.object({
+  id: z.string(),
+  title: z.string(),
+  summary: z.string().nullable().default(null),
+  author: z.string(),
+  /** The piece on its author's own site. */
+  url: z.string(),
+  publishedAt: z.string(),
+  /** A post's series, else what kind of thing it is. */
+  kicker: z.string().nullable().default(null),
+});
 export const writingSchema: z.ZodObject<{
   posts: z.ZodDefault<z.ZodArray<typeof postSchema>>;
   decks: z.ZodDefault<z.ZodArray<typeof deckSchema>>;
+  references: z.ZodDefault<z.ZodArray<typeof referenceSchema>>;
 }> = z.object({
   posts: z.array(postSchema).default([]),
   decks: z.array(deckSchema).default([]),
+  references: z.array(referenceSchema).default([]),
 });
 export type WritingData = z.output<typeof writingSchema>;
 
-type Kind = "essay" | "deck";
-interface Piece {
+type Kind = "essay" | "deck" | "member";
+export interface Piece {
   kind: Kind;
   id: string;
   url: string | null;
+  /** What the piece is, or for a member's piece its author and series. */
+  label: string;
   title: string;
   date: string;
   text: string;
 }
 
-const LABEL: Record<Kind, string> = { essay: "Essay", deck: "Presentation" };
 const FILTERS = [
   { value: "all", label: "Everything" },
   { value: "essay", label: "Essays" },
   { value: "deck", label: "Presentations" },
+  { value: "member", label: "Members' writing" },
 ];
 const day = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
@@ -99,12 +126,18 @@ const day = new Intl.DateTimeFormat("en-GB", {
   timeZone: "UTC",
 });
 
-function pieces({ posts, decks }: WritingData): Piece[] {
+/** Everything published, newest first. */
+export function writingPieces({
+  posts,
+  decks,
+  references,
+}: WritingData): Piece[] {
   return [
     ...posts.map((post): Piece => ({
       kind: "essay",
       id: post.id,
       url: post.url,
+      label: "Essay",
       title: post.metadata.title,
       date: post.metadata.publishedAt ?? post.created,
       text: post.frontmatter.excerpt,
@@ -113,64 +146,99 @@ function pieces({ posts, decks }: WritingData): Piece[] {
       kind: "deck",
       id: deck.id,
       url: deck.url,
+      label: "Presentation",
       title: deck.frontmatter.title,
       date: deck.frontmatter.publishedAt ?? deck.created,
       text: deck.frontmatter.description ?? "",
     })),
+    ...references.map((reference): Piece => ({
+      kind: "member",
+      id: reference.id,
+      url: reference.url,
+      label: reference.kicker
+        ? `${reference.author} · ${reference.kicker}`
+        : reference.author,
+      title: reference.title,
+      date: reference.publishedAt,
+      text: reference.summary ?? "",
+    })),
   ].sort((a, b) => b.date.localeCompare(a.date));
+}
+
+export const pieceDay = (piece: Piece): string =>
+  day.format(new Date(piece.date));
+
+/** A piece's kicker: what it is, or whose it is, and when. */
+export function pieceKicker(piece: Piece): string {
+  return `${piece.label} · ${pieceDay(piece)}`;
 }
 
 function PieceBody({ piece }: { piece: Piece }): JSX.Element {
   return (
     <>
-      <small>
-        {LABEL[piece.kind]} · {day.format(new Date(piece.date))}
-      </small>
-      <b>{piece.title}</b>
-      {piece.text && <span>{piece.text}</span>}
+      <div className="piece__source">
+        <span>{piece.label}</span>
+        <time dateTime={piece.date}>{pieceDay(piece)}</time>
+      </div>
+      <div className="piece__copy">
+        <h2>{piece.title}</h2>
+        {piece.text && <p>{piece.text}</p>}
+      </div>
+      {piece.url && (
+        <span aria-hidden="true" className="piece__arrow">
+          {piece.kind === "member" ? "↗" : "→"}
+        </span>
+      )}
     </>
   );
 }
 
 export function WritingArchive(data: WritingData): JSX.Element {
-  const thread = pieces(data);
+  const thread = writingPieces(data);
+  const filters = FILTERS.map(({ value, label }) => ({
+    value,
+    label,
+    count:
+      value === "all"
+        ? thread.length
+        : thread.filter((piece) => piece.kind === value).length,
+  })).filter(({ count }) => count > 0);
   return (
     <section id="writing" className="archive">
       <link rel="stylesheet" href="/styles/writing.css" precedence="page" />
       <header className="archive__head">
-        <p className="eyebrow">Writing</p>
-        <h1>Essays and presentations.</h1>
+        <h1>Writing</h1>
         <p className="lede">
-          A working bibliography; new entries land roughly monthly.
+          The Rizom Foundation's own essays and presentations, and a selection
+          from the people in the network. A member's piece stays published on
+          its author's own Brain; this page points to it there.
         </p>
-        <fieldset className="archive__filter">
-          <legend>Show</legend>
-          {FILTERS.map((filter) => (
-            <label key={filter.value}>
-              <input
-                type="radio"
-                name="show"
-                value={filter.value}
-                defaultChecked={filter.value === "all"}
-              />
-              {filter.label}
-            </label>
-          ))}
-        </fieldset>
+        {filters.length > 2 && (
+          <fieldset className="archive__filter">
+            <legend>Show</legend>
+            {filters.map(({ value, label, count }) => (
+              <label key={value}>
+                <input
+                  type="radio"
+                  name="show"
+                  value={value}
+                  defaultChecked={value === "all"}
+                />
+                {label} <span>{count}</span>
+              </label>
+            ))}
+          </fieldset>
+        )}
       </header>
       {thread.length === 0 ? (
         <p className="archive__empty">Nothing published yet.</p>
       ) : (
         <ol className="thread-list">
-          {thread.map((piece, i) => (
+          {thread.map((piece) => (
             <li
               key={`${piece.kind}-${piece.id}`}
               className={`piece piece--${piece.kind}`}
-              style={{
-                animationDelay: `${Math.round((0.4 + Math.min(i, 8) * 0.15) * 100) / 100}s`,
-              }}
             >
-              <span className="piece__mark" aria-hidden="true" />
               {piece.url ? (
                 <a href={piece.url}>
                   <PieceBody piece={piece} />
@@ -191,7 +259,7 @@ export function WritingArchive(data: WritingData): JSX.Element {
 export const writingTemplate: Template = createTemplate({
   name: "writing",
   description:
-    "The archive: essays and presentations on one thread, newest first",
+    "The archive: the Foundation's essays and presentations and its members' writing on one thread, newest first",
   schema: writingSchema,
   dataSourceId: "rizom:writing",
   requiredPermission: "public",

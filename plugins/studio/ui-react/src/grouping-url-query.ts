@@ -1,17 +1,59 @@
 import { groupingValueLabel } from "./grouping-value";
 import { isPlainRecord } from "@brains/utils/predicates";
 import type { StudioGrouping } from "../../src/grouping-definitions-contract";
+import type { StudioMediaCounts } from "../../src/editor-contracts";
+
+/** Shared by the main view, Chat and personal settings. */
+export interface LibraryNavigation {
+  groupings: GroupingNavigation;
+  media: MediaNavigation;
+}
 
 export interface GroupingNavigation {
   items: readonly StudioGrouping[];
   active: string | null;
   onSelect: (key: string) => void;
 }
+
+/** A page for one kind of stored file, listed with the Library. */
+export type StudioMediaPage = keyof StudioMediaCounts;
+
+export const STUDIO_MEDIA_PAGES: ReadonlyArray<{
+  key: StudioMediaPage;
+  entityType: string;
+  label: string;
+  path: (basePath: string) => string;
+}> = [
+  {
+    key: "documents",
+    entityType: "document",
+    label: "Documents",
+    path: (basePath) => studioDocumentsPath(basePath),
+  },
+  {
+    key: "images",
+    entityType: "image",
+    label: "Images",
+    path: studioImagesPath,
+  },
+];
+
+/** The media pages and which one is open. */
+export interface MediaNavigation {
+  active: StudioMediaPage | null;
+  onSelect: (page: StudioMediaPage) => void;
+  /** Only admitted pages have a count, including zero. */
+  counts: StudioMediaCounts;
+}
 import {
   studioGroupingQuerySchema,
   type StudioGroupingQuery,
 } from "../../src/grouping-query";
-import { parseStudioPath } from "../../src/studio-paths";
+import {
+  parseStudioPath,
+  studioDocumentsPath,
+  studioImagesPath,
+} from "../../src/studio-paths";
 
 export function groupingQuery(search: string): StudioGroupingQuery {
   const parsed = studioGroupingQuerySchema.safeParse(

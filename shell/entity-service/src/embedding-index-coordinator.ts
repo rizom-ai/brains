@@ -6,8 +6,10 @@ import { z } from "@brains/utils/zod";
 import { and, eq, sql } from "drizzle-orm";
 import type { EntityDB } from "./db";
 import type { EmbeddingDB } from "./db/embedding-db";
+import type { EntityTransaction } from "./projection-transaction-runner";
 import { embeddings } from "./schema/embeddings";
 import { entities } from "./schema/entities";
+import { readHashes } from "./entity-read-text";
 import type {
   EmbeddingBackfillResult,
   EmbeddingFailureReference,
@@ -59,7 +61,16 @@ interface EmbeddingBackfillCandidates extends EmbeddingIndexStats {
   tableMissing: boolean;
   skipped: number;
   rowsToBackfill: EmbeddingBackfillCandidate[];
+  /** Entities whose embedding failed for good at their current content. */
+  failedRows: EmbeddingBackfillCandidate[];
 }
+
+/**
+ * Embedding jobs run ahead of default-priority work (0): the readiness gate
+ * holds chat until the index is built, and derivations such as FAQ or topic
+ * passes can take minutes each on a local model.
+ */
+const EMBEDDING_JOB_PRIORITY = -10;
 
 export interface EnqueueEmbeddingInput
   extends Omit<EmbeddingJobData, "id">, EntityJobOptions {
@@ -69,6 +80,7 @@ export interface EnqueueEmbeddingInput
 export interface EmbeddingIndexCoordinatorOptions {
   entityDb: EntityDB;
   embeddingDb: EmbeddingDB;
+  embeddingDbPath: string;
   entityRegistry: EntityRegistry;
   jobQueueService: IJobQueueService;
   logger: Logger;
@@ -84,6 +96,7 @@ export interface EmbeddingIndexCoordinatorOptions {
 export class EmbeddingIndexCoordinator {
   private readonly entityDb: EntityDB;
   private readonly embeddingDb: EmbeddingDB;
+  private readonly embeddingDbPath: string;
   private readonly entityRegistry: EntityRegistry;
   private readonly jobQueueService: IJobQueueService;
   private readonly logger: Logger;
@@ -93,6 +106,7 @@ export class EmbeddingIndexCoordinator {
   public constructor(options: EmbeddingIndexCoordinatorOptions) {
     this.entityDb = options.entityDb;
     this.embeddingDb = options.embeddingDb;
+    this.embeddingDbPath = options.embeddingDbPath;
     this.entityRegistry = options.entityRegistry;
     this.jobQueueService = options.jobQueueService;
     this.logger = options.logger;
@@ -100,11 +114,51 @@ export class EmbeddingIndexCoordinator {
     this.retries = options.retries;
   }
 
+  /**
+   * Keep a renamed entity's embedding under its new id. The text it was
+   * made from did not change, so nothing is embedded again.
+   */
+  public async renameEmbedding(
+    entityType: string,
+    from: string,
+    to: string,
+  ): Promise<void> {
+    this.retries?.cancel(embeddingRetryKey(entityType, from));
+    await this.deleteEmbedding(entityType, to);
+    await this.embeddingDb
+      .update(embeddings)
+      .set({ entityId: to })
+      .where(
+        and(
+          eq(embeddings.entityType, entityType),
+          eq(embeddings.entityId, from),
+        ),
+      );
+  }
+
+  /** The search connection's attachment isn't visible on the transaction's
+   * connection. Attach once here so the index rolls back with the rows. */
+  public async deleteInTransaction(
+    transaction: EntityTransaction,
+    targets: readonly { entityType: string; id: string }[],
+  ): Promise<void> {
+    await transaction.run(sql`ATTACH DATABASE ${this.embeddingDbPath} AS emb`);
+    for (const { entityType, id } of targets) {
+      await transaction.run(
+        sql`DELETE FROM emb.embeddings WHERE entity_type = ${entityType} AND entity_id = ${id}`,
+      );
+    }
+  }
+
+  public cancelRetry(entityType: string, entityId: string): void {
+    this.retries?.cancel(embeddingRetryKey(entityType, entityId));
+  }
+
   public async deleteEmbedding(
     entityType: string,
     entityId: string,
   ): Promise<void> {
-    this.retries?.cancel(embeddingRetryKey(entityType, entityId));
+    this.cancelRetry(entityType, entityId);
     await this.embeddingDb
       .delete(embeddings)
       .where(
@@ -133,6 +187,29 @@ export class EmbeddingIndexCoordinator {
       });
   }
 
+  /**
+   * Carry an embedding over to a row's new content hash, when what it
+   * embeds is unchanged: only an embedding of the old content moves, so a
+   * newer one, or none, is left for the backfill to find.
+   */
+  public async retag(
+    entityType: string,
+    entityId: string,
+    from: string,
+    to: string,
+  ): Promise<void> {
+    await this.embeddingDb
+      .update(embeddings)
+      .set({ contentHash: to })
+      .where(
+        and(
+          eq(embeddings.entityType, entityType),
+          eq(embeddings.entityId, entityId),
+          eq(embeddings.contentHash, from),
+        ),
+      );
+  }
+
   public async backfillMissing(): Promise<EmbeddingBackfillResult> {
     if (!this.embeddingsEnabled) {
       this.logger.debug(
@@ -147,9 +224,14 @@ export class EmbeddingIndexCoordinator {
       return { queued: 0, skipped: 0 };
     }
 
+    // The backfill runs at start: an embedding that failed for good, as in a
+    // provider outage, is retried once per start.
     let queued = 0;
-    let skipped = candidates.skipped;
-    for (const row of candidates.rowsToBackfill) {
+    let skipped = candidates.skipped - candidates.failedRows.length;
+    for (const row of [
+      ...candidates.rowsToBackfill,
+      ...candidates.failedRows,
+    ]) {
       const result = await this.enqueue({
         entityId: row.id,
         entityType: row.entityType,
@@ -182,6 +264,7 @@ export class EmbeddingIndexCoordinator {
       entityType,
       contentHash,
       operation,
+      restated,
       priority,
       maxRetries,
       eventContext,
@@ -204,13 +287,14 @@ export class EmbeddingIndexCoordinator {
       entityType,
       contentHash,
       operation,
+      ...(restated && { restated }),
     };
     const enqueueJob = (): Promise<string> =>
       this.jobQueueService.enqueue({
         type: SHELL_CHANNELS.embedding,
         data: jobData,
         options: {
-          ...(priority !== undefined && { priority }),
+          priority: priority ?? EMBEDDING_JOB_PRIORITY,
           ...(maxRetries !== undefined && { maxRetries }),
           source: "entity-service",
           deduplication: "coalesce",
@@ -273,6 +357,7 @@ export class EmbeddingIndexCoordinator {
         tableMissing: true,
         skipped: 0,
         rowsToBackfill: [],
+        failedRows: [],
         missingEmbeddings: 0,
         staleEmbeddings: 0,
         failedEmbeddings: 0,
@@ -282,13 +367,17 @@ export class EmbeddingIndexCoordinator {
     }
 
     const failedEmbeddingKeys = await this.getFailedEmbeddingKeys();
-    const entityRows = await this.entityDb
-      .select({
-        id: entities.id,
-        entityType: entities.entityType,
-        contentHash: entities.contentHash,
-      })
-      .from(entities);
+    // An entry of a type no loaded plugin registers, left by one that was
+    // loaded once, is not indexed: nothing can embed or search it.
+    const entityRows = (
+      await this.entityDb
+        .select({
+          id: entities.id,
+          entityType: entities.entityType,
+          contentHash: entities.contentHash,
+        })
+        .from(entities)
+    ).filter((row) => this.entityRegistry.hasEntityType(row.entityType));
     const embeddingRows = await this.embeddingDb
       .select({
         entityId: embeddings.entityId,
@@ -297,12 +386,20 @@ export class EmbeddingIndexCoordinator {
       })
       .from(embeddings);
 
+    // A type found by its file's text has something to embed only once read.
+    const readsFiles = (type: string): boolean =>
+      this.entityRegistry.getAdapter(type).readText !== undefined;
+    const read = entityRows.some((row) => readsFiles(row.entityType))
+      ? await readHashes(this.entityDb)
+      : new Set<string>();
+
     const embeddingHashes = new Map<string, string>();
     for (const row of embeddingRows) {
       embeddingHashes.set(`${row.entityType}:${row.entityId}`, row.contentHash);
     }
 
     const rowsToBackfill: EmbeddingBackfillCandidate[] = [];
+    const failedRows: EmbeddingBackfillCandidate[] = [];
     let skipped = 0;
     let missingEmbeddings = 0;
     let staleEmbeddings = 0;
@@ -314,7 +411,10 @@ export class EmbeddingIndexCoordinator {
       const entityConfig = this.entityRegistry.getEntityTypeConfig(
         row.entityType,
       );
-      if (entityConfig.embeddable === false) {
+      if (
+        entityConfig.embeddable === false ||
+        (readsFiles(row.entityType) && !read.has(row.contentHash))
+      ) {
         skipped++;
         continue;
       }
@@ -331,6 +431,7 @@ export class EmbeddingIndexCoordinator {
         if (hasTerminalFailure) {
           failedEmbeddings++;
           skipped++;
+          failedRows.push(row);
         } else {
           missingEmbeddings++;
           rowsToBackfill.push(row);
@@ -342,6 +443,7 @@ export class EmbeddingIndexCoordinator {
         if (hasTerminalFailure) {
           failedEmbeddings++;
           skipped++;
+          failedRows.push(row);
         } else {
           staleEmbeddings++;
           rowsToBackfill.push(row);
@@ -357,6 +459,7 @@ export class EmbeddingIndexCoordinator {
       tableMissing: false,
       skipped,
       rowsToBackfill,
+      failedRows,
       missingEmbeddings,
       staleEmbeddings,
       failedEmbeddings,

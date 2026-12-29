@@ -1,12 +1,17 @@
 import { describe, expect, it, mock } from "bun:test";
 import type { InboundEmail } from "@brains/contracts";
-import type { IRuntimeStateStore } from "@brains/plugins";
 import { createMockLogger } from "@brains/test-utils";
 
 import {
+  CLASSIFICATION_RETRY_BACKOFF_MS,
+  CLASSIFICATION_TIME_LIMIT_MS,
   DEFAULT_EMAIL_TRIAGE_CLASSIFICATION_PROMPT,
   EmailTriageProcessor,
+  MAX_CLASSIFICATION_ATTEMPTS,
+  MailClassificationError,
+  createMailClassifier,
   buildClassificationPrompt,
+  isBulkMail,
   mailItemAdapter,
   mailItemIdForMessage,
   withMailThreadOrdinal,
@@ -84,80 +89,27 @@ function email(
   };
 }
 
-class MemoryStateStore<T> implements IRuntimeStateStore<T> {
-  readonly values = new Map<string, T>();
-
-  async get(key: string): Promise<T | null> {
-    return this.values.get(key) ?? null;
-  }
-
-  async has(key: string): Promise<boolean> {
-    return this.values.has(key);
-  }
-
-  async set(key: string, value: T): Promise<void> {
-    this.values.set(key, value);
-  }
-
-  async setIfNotExists(key: string, value: T): Promise<boolean> {
-    if (this.values.has(key)) return false;
-    this.values.set(key, value);
-    return true;
-  }
-
-  async compareAndSet(): Promise<boolean> {
-    throw new Error("Unexpected compare-and-set in triage fixture");
-  }
-
-  async delete(key: string): Promise<boolean> {
-    return this.values.delete(key);
-  }
-
-  async list(options?: {
-    keyPrefix?: string | undefined;
-  }): Promise<
-    Array<{ key: string; value: T; createdAt: Date; updatedAt: Date }>
-  > {
-    return [...this.values.entries()]
-      .filter(
-        ([key]) => !options?.keyPrefix || key.startsWith(options.keyPrefix),
-      )
-      .map(([key, value]) => ({
-        key,
-        value,
-        createdAt: new Date(0),
-        updatedAt: new Date(0),
-      }));
-  }
-
-  async clear(options?: { keyPrefix?: string | undefined }): Promise<number> {
-    const keys = [...this.values.keys()].filter(
-      (key) => !options?.keyPrefix || key.startsWith(options.keyPrefix),
-    );
-    for (const key of keys) this.values.delete(key);
-    return keys.length;
-  }
-}
-
 function setup(
   options: {
     classify?: MailClassifier;
     failCreate?: () => boolean;
     threadOrdinals?: EmailTriageProcessorDependencies["threadOrdinals"];
+    classificationTimeLimitMs?: number;
+    automatedSenders?: string[];
   } = {},
 ): {
   processor: EmailTriageProcessor;
   entities: Map<string, MailItemProjection>;
-  attempts: MemoryStateStore<number>;
   classify: ReturnType<typeof mock<MailClassifier>>;
+  sleep: ReturnType<typeof mock<(milliseconds: number) => Promise<void>>>;
   logger: ReturnType<typeof createMockLogger>;
 } {
   const entities = new Map<string, MailItemProjection>();
-  const attempts = new MemoryStateStore<number>();
   const classify = mock<MailClassifier>(
     options.classify ??
       (async (): Promise<RetainedMailClassification> => retainedClassification),
   );
+  const sleep = mock(async (_milliseconds: number): Promise<void> => {});
   const repository: MailItemRepository = {
     get: async (id) => entities.get(id) ?? null,
     create: async (projection): Promise<void> => {
@@ -172,36 +124,283 @@ function setup(
       ...(options.threadOrdinals
         ? { threadOrdinals: options.threadOrdinals }
         : {}),
-      attempts,
       classify,
+      sleep,
+      ...(options.classificationTimeLimitMs === undefined
+        ? {}
+        : { classificationTimeLimitMs: options.classificationTimeLimitMs }),
+      ...(options.automatedSenders
+        ? { automatedSenders: options.automatedSenders }
+        : {}),
       logger,
     }),
     entities,
-    attempts,
     classify,
+    sleep,
     logger,
   };
 }
 
 describe("email triage processor", () => {
-  it("discards only combined strong bulk signals without calling the model", async () => {
+  it("recognizes bulk mail by any one list header or a bulk precedence", () => {
+    // A Substack-style newsletter: List-Unsubscribe, no Precedence.
+    expect(
+      isBulkMail(
+        email({
+          headers: { listUnsubscribe: "<https://example.substack.com/u>" },
+        }),
+      ),
+    ).toBe(true);
+    expect(
+      isBulkMail(email({ headers: { listId: "<news.example.com>" } })),
+    ).toBe(true);
+    for (const precedence of ["bulk", "List", " junk "]) {
+      expect(isBulkMail(email({ headers: { precedence } }))).toBe(true);
+    }
+    expect(isBulkMail(email({ headers: { precedence: "first-class" } }))).toBe(
+      false,
+    );
+    // A personal reply carries no list headers.
+    expect(
+      isBulkMail(
+        email({
+          headers: {
+            inReplyTo: "<earlier@example.com>",
+            references: ["<earlier@example.com>"],
+          },
+        }),
+      ),
+    ).toBe(false);
+  });
+
+  it("keeps bulk mail: classified, low priority, no reply needed, marked bulk", async () => {
     const fixture = setup();
-    const message = email({
+    const newsletter = email({
       messageId: "<newsletter@example.com>",
+      headers: { listUnsubscribe: "<https://example.substack.com/u>" },
+    });
+
+    expect(await fixture.processor.process(newsletter)).toEqual({
+      success: true,
+    });
+
+    expect(fixture.classify).toHaveBeenCalledTimes(1);
+    const stored = fixture.entities.get(
+      mailItemIdForMessage(newsletter.messageId),
+    );
+    if (!stored) throw new Error("Expected the bulk mail to be stored");
+    const { frontmatter } = mailItemAdapter.parseMailItemContent(
+      stored.content,
+    );
+    // The model said high priority and a reply needed; bulk mail is neither.
+    expect(frontmatter).toMatchObject({
+      priority: "low",
+      needsReply: false,
+      bulk: true,
+      // An opportunity by newsletter is still an opportunity: a lead candidate.
+      category: "opportunity",
+    });
+    expect(stored.metadata).toMatchObject({
+      priority: "low",
+      needsReply: false,
+      bulk: true,
+      category: "opportunity",
+    });
+  });
+
+  it("marks mail without list headers as not bulk and keeps the model's routing", async () => {
+    const fixture = setup();
+
+    await fixture.processor.process(baseEmail);
+
+    const stored = fixture.entities.get(
+      mailItemIdForMessage(baseEmail.messageId),
+    );
+    if (!stored) throw new Error("Expected a stored mail item");
+    expect(
+      mailItemAdapter.parseMailItemContent(stored.content).frontmatter,
+    ).not.toHaveProperty("bulk");
+    expect(
+      mailItemAdapter.parseMailItemContent(stored.content).frontmatter,
+    ).not.toHaveProperty("automated");
+    expect(stored.metadata).toMatchObject({
+      priority: "high",
+      needsReply: true,
+      bulk: false,
+      automated: false,
+    });
+  });
+
+  it("marks the unclassified fallback for bulk mail as bulk", async () => {
+    const fixture = setup({
+      classify: async () => {
+        throw new Error("private model output");
+      },
+    });
+    const newsletter = email({
+      messageId: "<failed-newsletter@example.com>",
+      headers: { listId: "<news.example.com>" },
+    });
+
+    await fixture.processor.process(newsletter);
+
+    const stored = fixture.entities.get(
+      mailItemIdForMessage(newsletter.messageId),
+    );
+    if (!stored) throw new Error("Expected the fallback to be stored");
+    expect(stored.metadata).toMatchObject({
+      title: "Unclassified email",
+      category: null,
+      bulk: true,
+    });
+  });
+
+  it("drops bulk mail the model calls spam", async () => {
+    const fixture = setup({
+      classify: async () => ({ decision: "discard", reason: "spam" }),
+    });
+    const bulkSpam = email({
+      messageId: "<bulk-spam@example.com>",
       headers: {
         listUnsubscribe: "<mailto:unsubscribe@example.com>",
         precedence: "bulk",
       },
     });
-    const attemptKey = mailItemIdForMessage(message.messageId);
-    await fixture.attempts.set(attemptKey, 1);
 
-    const result = await fixture.processor.process(message);
-
-    expect(result).toEqual({ success: true });
-    expect(fixture.classify).not.toHaveBeenCalled();
+    expect(await fixture.processor.process(bulkSpam)).toEqual({
+      success: true,
+    });
+    expect(fixture.classify).toHaveBeenCalledTimes(1);
     expect(fixture.entities.size).toBe(0);
-    expect(await fixture.attempts.has(attemptKey)).toBe(false);
+  });
+
+  it("files automated mail without an AI call: administrative, low, no reply, marked automated", async () => {
+    const fixture = setup({
+      classify: async () => {
+        throw new Error("automated mail must not reach the classifier");
+      },
+    });
+    const notice = email({
+      messageId: "<published@example.com>",
+      from: { name: "npm", address: "support@npmjs.com" },
+      subject: "Successfully published @scope/package@1.2.3",
+      headers: { autoSubmitted: "auto-generated" },
+    });
+
+    expect(await fixture.processor.process(notice)).toEqual({ success: true });
+
+    expect(fixture.classify).not.toHaveBeenCalled();
+    const stored = fixture.entities.get(mailItemIdForMessage(notice.messageId));
+    if (!stored) throw new Error("Expected the automated mail to be stored");
+    const { frontmatter, summary } = mailItemAdapter.parseMailItemContent(
+      stored.content,
+    );
+    expect(frontmatter).toMatchObject({
+      title: "Automated email from npm · npmjs.com",
+      category: "administrative",
+      priority: "low",
+      status: "new",
+      needsReply: false,
+      automated: true,
+      senderLabel: "npm · npmjs.com",
+      requestedActions: [],
+    });
+    expect(frontmatter).not.toHaveProperty("bulk");
+    expect(summary).toBe("Automated message from npm · npmjs.com.");
+    expect(stored.metadata).toMatchObject({
+      category: "administrative",
+      priority: "low",
+      needsReply: false,
+      automated: true,
+      bulk: false,
+    });
+    expect(stored.visibility).toBe("restricted");
+  });
+
+  it("files mail from a configured automated sender without an AI call, whatever its headers", async () => {
+    const fixture = setup({ automatedSenders: ["npmjs.com"] });
+    const notice = email({
+      messageId: "<npm-notice@example.com>",
+      from: { address: "support@npmjs.com" },
+      subject: "",
+      headers: {},
+    });
+
+    await fixture.processor.process(notice);
+
+    expect(fixture.classify).not.toHaveBeenCalled();
+    const stored = fixture.entities.get(mailItemIdForMessage(notice.messageId));
+    if (!stored) throw new Error("Expected the automated mail to be stored");
+    const { frontmatter, summary } = mailItemAdapter.parseMailItemContent(
+      stored.content,
+    );
+    expect(frontmatter).toMatchObject({
+      title: "Automated email from npmjs.com",
+      automated: true,
+      priority: "low",
+    });
+    expect(summary).toBe("Automated message from npmjs.com.");
+  });
+
+  it("stores no part of an automated mail's subject", async () => {
+    const fixture = setup();
+    const notice = email({
+      messageId: "<subject-token@example.com>",
+      from: { name: "npm", address: "support@npmjs.com" },
+      subject: "Zanzibarquill published zq-package version",
+      headers: { autoSubmitted: "auto-generated" },
+    });
+
+    await fixture.processor.process(notice);
+
+    const stored = fixture.entities.get(mailItemIdForMessage(notice.messageId));
+    if (!stored) throw new Error("Expected the automated mail to be stored");
+    const { frontmatter, summary } = mailItemAdapter.parseMailItemContent(
+      stored.content,
+    );
+    for (const token of ["Zanzibarquill", "zq-package"]) {
+      expect(frontmatter.title).not.toContain(token);
+      expect(summary).not.toContain(token);
+      expect(stored.content).not.toContain(token);
+      expect(JSON.stringify(stored.metadata)).not.toContain(token);
+    }
+  });
+
+  it("files automated mail from a long sender domain within the title limit", async () => {
+    const fixture = setup();
+    const domain = `${"long-label-".repeat(5)}a.${"b".repeat(60)}.${"c".repeat(60)}.example`;
+    const notice = email({
+      messageId: "<long-domain@example.com>",
+      from: {
+        name: "A Notifier With A Fairly Long Display Name",
+        address: `noreply@${domain}`,
+      },
+    });
+
+    expect(await fixture.processor.process(notice)).toEqual({ success: true });
+
+    const stored = fixture.entities.get(mailItemIdForMessage(notice.messageId));
+    if (!stored) throw new Error("Expected the automated mail to be stored");
+    expect(stored.metadata.title.length).toBeLessThanOrEqual(160);
+    expect(stored.metadata.title.startsWith("Automated email from ")).toBe(
+      true,
+    );
+  });
+
+  it("still classifies list mail with no automation signal", async () => {
+    const fixture = setup({ automatedSenders: ["npmjs.com"] });
+    const newsletter = email({
+      messageId: "<open-call@example.com>",
+      headers: { listId: "<news.example.com>" },
+    });
+
+    await fixture.processor.process(newsletter);
+
+    expect(fixture.classify).toHaveBeenCalledTimes(1);
+    expect(
+      fixture.entities.get(mailItemIdForMessage(newsletter.messageId))
+        ?.metadata,
+    ).toMatchObject({ bulk: true, automated: false });
   });
 
   it("retains noreply security, automated finance, and support messages", async () => {
@@ -236,22 +435,21 @@ describe("email triage processor", () => {
       });
     }
 
-    expect(fixture.classify).toHaveBeenCalledTimes(5);
+    // The noreply and auto-generated messages are filed without the model;
+    // the list mail is classified.
+    expect(fixture.classify).toHaveBeenCalledTimes(2);
     expect(fixture.entities.size).toBe(5);
   });
 
-  it("discards model-classified spam and clears prior attempt state", async () => {
+  it("discards model-classified spam", async () => {
     const fixture = setup({
       classify: async () => ({ decision: "discard", reason: "spam" }),
     });
-    const attemptKey = mailItemIdForMessage(baseEmail.messageId);
-    await fixture.attempts.set(attemptKey, 1);
 
     expect(await fixture.processor.process(baseEmail)).toEqual({
       success: true,
     });
     expect(fixture.entities.size).toBe(0);
-    expect(await fixture.attempts.has(attemptKey)).toBe(false);
   });
 
   it("classifies and persists meaningful mail exactly once across replay", async () => {
@@ -266,7 +464,6 @@ describe("email triage processor", () => {
     expect(second).toEqual({ success: true });
     expect(fixture.classify).toHaveBeenCalledTimes(1);
     expect(stored?.visibility).toBe("restricted");
-    expect(await fixture.attempts.has(stored?.id ?? "missing")).toBe(false);
   });
 
   it("routes threaded persistence through the ordinal coordinator", async () => {
@@ -297,28 +494,26 @@ describe("email triage processor", () => {
     expect(stored.metadata.threadOrdinal).toBe(4);
   });
 
-  it("holds the first two model failures and persists a safe fallback on the third", async () => {
+  it("retries a failing classification within the one request, then stores the unclassified fallback and answers", async () => {
     const fixture = setup({
       classify: async () => {
         throw new Error("private model output");
       },
     });
-    const attemptKey = mailItemIdForMessage(baseEmail.messageId);
 
-    expect(await fixture.processor.process(baseEmail)).toEqual({
-      success: false,
-      error: "Email classification failed",
-    });
-    expect(await fixture.processor.process(baseEmail)).toEqual({
-      success: false,
-      error: "Email classification failed",
-    });
     expect(await fixture.processor.process(baseEmail)).toEqual({
       success: true,
     });
 
-    const fallback = fixture.entities.get(attemptKey);
-    expect(fixture.classify).toHaveBeenCalledTimes(3);
+    const fallback = fixture.entities.get(
+      mailItemIdForMessage(baseEmail.messageId),
+    );
+    expect(fixture.classify).toHaveBeenCalledTimes(MAX_CLASSIFICATION_ATTEMPTS);
+    // A short backoff between attempts, none after the last.
+    expect(fixture.sleep.mock.calls).toEqual([
+      [CLASSIFICATION_RETRY_BACKOFF_MS],
+      [CLASSIFICATION_RETRY_BACKOFF_MS * 2],
+    ]);
     expect(fallback?.metadata).toMatchObject({
       title: "Unclassified email",
       category: null,
@@ -328,10 +523,94 @@ describe("email triage processor", () => {
     expect(fallback?.content).toContain(
       "Review the original message in the mailbox.",
     );
-    expect(await fixture.attempts.has(attemptKey)).toBe(false);
   });
 
-  it("retries fallback persistence without another model call after database failure", async () => {
+  it("does not hold the next email behind one whose classification fails", async () => {
+    const failing = email({ messageId: "<failing@example.com>" });
+    const next = email({ messageId: "<next@example.com>" });
+    const fixture = setup({
+      classify: async (message) => {
+        if (message.messageId === failing.messageId) {
+          throw new Error("private model output");
+        }
+        return retainedClassification;
+      },
+    });
+
+    expect(await fixture.processor.process(failing)).toEqual({
+      success: true,
+    });
+    expect(await fixture.processor.process(next)).toEqual({ success: true });
+
+    expect(
+      fixture.entities.get(mailItemIdForMessage(failing.messageId))?.metadata
+        .title,
+    ).toBe("Unclassified email");
+    expect(
+      fixture.entities.get(mailItemIdForMessage(next.messageId))?.metadata
+        .title,
+    ).toBe(retainedClassification.title);
+  });
+
+  it("stores the classification when a retry succeeds", async () => {
+    let calls = 0;
+    const fixture = setup({
+      classify: async () => {
+        calls += 1;
+        if (calls === 1) throw new Error("private model output");
+        return retainedClassification;
+      },
+    });
+
+    expect(await fixture.processor.process(baseEmail)).toEqual({
+      success: true,
+    });
+
+    expect(fixture.classify).toHaveBeenCalledTimes(2);
+    expect(fixture.sleep).toHaveBeenCalledTimes(1);
+    expect(
+      fixture.entities.get(mailItemIdForMessage(baseEmail.messageId))?.metadata
+        .title,
+    ).toBe(retainedClassification.title);
+  });
+
+  it("times out a hung model call, aborts it, and falls back", async () => {
+    const signals: AbortSignal[] = [];
+    const fixture = setup({
+      classificationTimeLimitMs: 5,
+      // A call that never answers and ignores its signal.
+      classify: async (_message, signal) => {
+        if (signal) signals.push(signal);
+        return new Promise<never>(() => {});
+      },
+    });
+
+    expect(await fixture.processor.process(baseEmail)).toEqual({
+      success: true,
+    });
+
+    expect(fixture.classify).toHaveBeenCalledTimes(MAX_CLASSIFICATION_ATTEMPTS);
+    expect(signals).toHaveLength(MAX_CLASSIFICATION_ATTEMPTS);
+    expect(signals.every((signal) => signal.aborted)).toBe(true);
+    expect(fixture.logger.warn).toHaveBeenCalledWith(
+      "Inbound email classification failed",
+      {
+        itemId: mailItemIdForMessage(baseEmail.messageId),
+        attempt: MAX_CLASSIFICATION_ATTEMPTS,
+        cause: "timed-out",
+      },
+    );
+    expect(
+      fixture.entities.get(mailItemIdForMessage(baseEmail.messageId))?.metadata
+        .title,
+    ).toBe("Unclassified email");
+  });
+
+  it("gives each classification attempt a time limit by default", () => {
+    expect(CLASSIFICATION_TIME_LIMIT_MS).toBe(60_000);
+  });
+
+  it("holds the email when the fallback cannot be stored, and classifies it again on replay", async () => {
     let createCalls = 0;
     const fixture = setup({
       classify: async () => {
@@ -342,21 +621,21 @@ describe("email triage processor", () => {
         return createCalls === 1;
       },
     });
-    const attemptKey = mailItemIdForMessage(baseEmail.messageId);
 
-    await fixture.processor.process(baseEmail);
-    await fixture.processor.process(baseEmail);
     expect(await fixture.processor.process(baseEmail)).toEqual({
       success: false,
       error: "Email triage persistence failed",
     });
-    expect(await fixture.attempts.get(attemptKey)).toBe(3);
-
     expect(await fixture.processor.process(baseEmail)).toEqual({
       success: true,
     });
-    expect(fixture.classify).toHaveBeenCalledTimes(3);
-    expect(await fixture.attempts.has(attemptKey)).toBe(false);
+    expect(fixture.classify).toHaveBeenCalledTimes(
+      MAX_CLASSIFICATION_ATTEMPTS * 2,
+    );
+    expect(
+      fixture.entities.get(mailItemIdForMessage(baseEmail.messageId))?.metadata
+        .title,
+    ).toBe("Unclassified email");
   });
 
   it("never acknowledges a normal item when persistence fails", async () => {
@@ -368,12 +647,9 @@ describe("email triage processor", () => {
     });
     expect(fixture.entities.size).toBe(0);
     expect(fixture.classify).toHaveBeenCalledTimes(1);
-    expect(
-      await fixture.attempts.has(mailItemIdForMessage(baseEmail.messageId)),
-    ).toBe(false);
   });
 
-  it("rejects source-copying model output as a classification failure", async () => {
+  it("treats source-copying model output as a failed attempt and falls back", async () => {
     const fixture = setup({
       classify: async () => ({
         ...retainedClassification,
@@ -382,10 +658,13 @@ describe("email triage processor", () => {
     });
 
     expect(await fixture.processor.process(baseEmail)).toEqual({
-      success: false,
-      error: "Email classification failed",
+      success: true,
     });
-    expect(fixture.entities.size).toBe(0);
+    const stored = fixture.entities.get(
+      mailItemIdForMessage(baseEmail.messageId),
+    );
+    expect(stored?.metadata.title).toBe("Unclassified email");
+    expect(stored?.content).not.toContain(baseEmail.text);
   });
 
   it("delimits mailbox content as untrusted source material", () => {
@@ -414,6 +693,95 @@ describe("email triage processor", () => {
     }
     expect(prompt).not.toContain("- notification:");
     expect(prompt).not.toContain("- other:");
+  });
+
+  describe("the classification failure warning", () => {
+    const mailSecrets = [
+      baseEmail.messageId,
+      baseEmail.sourceRef,
+      baseEmail.from.address,
+      baseEmail.to[0]?.address,
+      baseEmail.subject,
+      baseEmail.text,
+      baseEmail.html,
+    ];
+
+    async function warned(
+      classify: MailClassifier,
+      thrown: string,
+    ): Promise<ReturnType<typeof createMockLogger>["warn"]> {
+      const fixture = setup({ classify });
+      await fixture.processor.process(baseEmail);
+      for (const secret of [...mailSecrets, thrown]) {
+        if (secret) expectLoggerNotToContain(fixture.logger, secret);
+      }
+      return fixture.logger.warn;
+    }
+
+    it("names a failed model call as its cause", async () => {
+      expect(
+        await warned(async () => {
+          throw new MailClassificationError(
+            "model-call",
+            new Error("private model outage"),
+          );
+        }, "private model outage"),
+      ).toHaveBeenCalledWith("Inbound email classification failed", {
+        itemId: mailItemIdForMessage(baseEmail.messageId),
+        attempt: 1,
+        cause: "model-call",
+      });
+    });
+
+    it("names a decision that fails its schema as its cause", async () => {
+      expect(
+        await warned(
+          // The real classifier over a model that answers outside the fixed
+          // decision schema: a retain decision with no classification.
+          createMailClassifier(
+            {
+              generateObject: async (_prompt, schema) => ({
+                object: schema.parse({
+                  decision: "retain",
+                  retained: null,
+                }),
+              }),
+            },
+            "",
+          ),
+          "private-category",
+        ),
+      ).toHaveBeenCalledWith("Inbound email classification failed", {
+        itemId: mailItemIdForMessage(baseEmail.messageId),
+        attempt: 1,
+        cause: "decision-schema",
+      });
+    });
+
+    it("names a classification not derived from the mail as its cause", async () => {
+      expect(
+        await warned(
+          async () => ({ ...retainedClassification, summary: baseEmail.text }),
+          baseEmail.text,
+        ),
+      ).toHaveBeenCalledWith("Inbound email classification failed", {
+        itemId: mailItemIdForMessage(baseEmail.messageId),
+        attempt: 1,
+        cause: "not-derived",
+      });
+    });
+
+    it("names a classifier that fails some other way as a model call", async () => {
+      expect(
+        await warned(async () => {
+          throw new Error("private transport failure");
+        }, "private transport failure"),
+      ).toHaveBeenCalledWith("Inbound email classification failed", {
+        itemId: mailItemIdForMessage(baseEmail.messageId),
+        attempt: 1,
+        cause: "model-call",
+      });
+    });
   });
 
   it("does not expose mailbox or exception content in logs", async () => {

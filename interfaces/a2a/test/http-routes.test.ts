@@ -1,32 +1,24 @@
-import { afterEach, beforeEach, describe, expect, it } from "bun:test";
+import { afterEach, beforeEach, describe, expect, it, spyOn } from "bun:test";
 import type { FetchFn } from "../src/client";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import {
-  AuthService,
-  authServicePlugin,
-  getActiveAuthService,
-} from "@brains/auth-service";
+import { AuthService, authServicePlugin } from "@brains/auth-service";
 import type { AgentResponse } from "@brains/plugins";
 import { keyFingerprint, signRequest } from "@brains/http-signatures";
 import { createPluginHarness } from "@brains/plugins/test";
 import { createSilentLogger } from "@brains/test-utils";
 import { PermissionService } from "@brains/templates";
-import { A2AInterface } from "../src/a2a-interface";
+import type { Plugin } from "@brains/plugins";
+import { createA2APlugin, resolvePublicHost, routeOf } from "./a2a-plugin";
+import { A2A_MAX_REQUEST_BYTES } from "../src/request-body";
 
 describe("A2A HTTP routes", () => {
   let harness: ReturnType<typeof createPluginHarness>;
   const tempDirs: string[] = [];
 
-  function installWebserverPlugin(): void {
-    harness.getMockShell().addPlugin({
-      id: "webserver",
-      version: "1.0.0",
-      type: "interface",
-      packageName: "@brains/webserver",
-      register: async () => ({ tools: [], resources: [] }),
-    });
+  function serveHttp(): void {
+    harness.getMockShell().serveHttp();
   }
 
   beforeEach(() => {
@@ -87,40 +79,39 @@ describe("A2A HTTP routes", () => {
     });
   }
 
-  function a2aPostRoute(
-    plugin: A2AInterface,
-  ): ReturnType<A2AInterface["getWebRoutes"]>[number] {
-    const route = plugin
-      .getWebRoutes()
-      .find(
-        (candidate) => candidate.path === "/a2a" && candidate.method === "POST",
-      );
-    expect(route).toBeDefined();
-    if (!route) {
-      throw new Error("Expected A2A POST route");
-    }
-    return route;
+  function a2aPostRoute(plugin: Plugin): ReturnType<typeof routeOf> {
+    return routeOf(plugin, "POST", "/a2a");
   }
 
   it("rejects legacy bearer-token trust config", () => {
     const legacyConfig = {
-      port: 0,
       trustedTokens: { token: "remote.example" },
     };
 
-    expect(() => new A2AInterface(legacyConfig)).toThrow(/trustedTokens/);
+    expect(() =>
+      // @ts-expect-error a removed key, refused as brain.yaml may still carry it
+      createA2APlugin(legacyConfig),
+    ).toThrow(/trustedTokens legacy config is no longer supported/);
+  });
+
+  it("takes a request of up to 2 MB, past the host's default", async () => {
+    serveHttp();
+    const plugin = createA2APlugin({});
+    await harness.installPlugin(plugin);
+
+    expect(routeOf(plugin, "POST", "/a2a").maxBodyBytes).toBe(
+      A2A_MAX_REQUEST_BYTES,
+    );
   });
 
   it("returns a helpful 405 for GET /a2a", async () => {
-    installWebserverPlugin();
-    const plugin = new A2AInterface({ port: 0 });
+    serveHttp();
+    const plugin = createA2APlugin({});
     await harness.installPlugin(plugin);
 
-    const route = plugin
-      .getWebRoutes()
-      .find(
-        (candidate) => candidate.path === "/a2a" && candidate.method === "GET",
-      );
+    const route = (plugin.getWebRoutes?.() ?? []).find(
+      (candidate) => candidate.path === "/a2a" && candidate.method === "GET",
+    );
 
     expect(route).toBeDefined();
     if (!route) {
@@ -145,17 +136,54 @@ describe("A2A HTTP routes", () => {
     });
   });
 
-  it("registers without webserver in tool-only mode", async () => {
-    const plugin = new A2AInterface({ port: 0 });
+  it("answers a request whose body is cut off with 400, logging no error", async () => {
+    serveHttp();
+    const plugin = createA2APlugin({});
+    await harness.installPlugin(plugin);
+    const consoleError = spyOn(console, "error").mockImplementation(
+      () => undefined,
+    );
+    try {
+      // What a stopping host's forced close leaves a body read with.
+      const body = new ReadableStream<Uint8Array>({
+        pull: (controller): void => {
+          controller.error(
+            new DOMException("The connection was closed.", "AbortError"),
+          );
+        },
+      });
+
+      const response = await a2aPostRoute(plugin).handler(
+        new Request("http://brain/a2a", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body,
+        }),
+      );
+
+      expect(response.status).toBe(400);
+      expect(await response.json()).toEqual({
+        jsonrpc: "2.0",
+        error: { code: -32700, message: "Request body could not be read" },
+        id: null,
+      });
+      expect(consoleError).not.toHaveBeenCalled();
+    } finally {
+      consoleError.mockRestore();
+    }
+  });
+
+  it("registers without HTTP in tool-only mode", async () => {
+    const plugin = createA2APlugin({});
 
     const capabilities = await harness.installPlugin(plugin);
 
     expect(capabilities.tools.map((tool) => tool.name)).toContain("agent_call");
-    expect(plugin.getWebRoutes()).toEqual([]);
+    expect(plugin.getWebRoutes?.() ?? []).toEqual([]);
   });
 
   it("aborts active turns when the A2A daemon stops", async () => {
-    installWebserverPlugin();
+    serveHttp();
     let receivedSignal: AbortSignal | undefined;
     let markStarted: (() => void) | undefined;
     const started = new Promise<void>((resolve) => {
@@ -181,7 +209,7 @@ describe("A2A HTTP routes", () => {
     };
     harness.getMockShell().setAgentService(agentService);
 
-    const plugin = new A2AInterface({ port: 0 });
+    const plugin = createA2APlugin({});
     await harness.installPlugin(plugin);
     const daemons = harness.getMockShell().getDaemonRegistry();
     await daemons.startPlugin("a2a");
@@ -213,11 +241,11 @@ describe("A2A HTTP routes", () => {
   });
 
   it("exposes shared-host routes for agent card and a2a", async () => {
-    installWebserverPlugin();
-    const plugin = new A2AInterface({ port: 0 });
+    serveHttp();
+    const plugin = createA2APlugin({});
     await harness.installPlugin(plugin);
 
-    const routes = plugin.getWebRoutes();
+    const routes = plugin.getWebRoutes?.() ?? [];
     expect(routes).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
@@ -274,7 +302,10 @@ describe("A2A HTTP routes", () => {
       );
     };
 
-    const plugin = new A2AInterface({ port: 0 }, { fetch: fetchFn });
+    const plugin = createA2APlugin(
+      {},
+      { fetch: fetchFn, resolveHostname: resolvePublicHost },
+    );
     const capabilities = await harness.installPlugin(plugin);
     const tool = capabilities.tools.find(
       (candidate) => candidate.name === "agent_call",
@@ -336,7 +367,10 @@ describe("A2A HTTP routes", () => {
       );
     };
 
-    const plugin = new A2AInterface({ port: 0 }, { fetch: fetchFn });
+    const plugin = createA2APlugin(
+      {},
+      { fetch: fetchFn, resolveHostname: resolvePublicHost },
+    );
     const capabilities = await harness.installPlugin(plugin);
     const tool = capabilities.tools.find(
       (candidate) => candidate.name === "agent_call",
@@ -358,7 +392,7 @@ describe("A2A HTTP routes", () => {
   });
 
   it("verifies reverse-proxied signed requests against the external URL", async () => {
-    installWebserverPlugin();
+    serveHttp();
     await harness.installPlugin(
       authServicePlugin({
         storageDir: await tempStorageDir(),
@@ -396,8 +430,8 @@ describe("A2A HTTP routes", () => {
     if (!remotePublicKey) {
       throw new Error("Expected remote A2A public key");
     }
-    const localAuth = getActiveAuthService();
-    if (!localAuth) {
+    const localAuth = harness.getMockShell().getAuthRegistry().get();
+    if (!(localAuth instanceof AuthService)) {
       throw new Error("Expected active auth service");
     }
     await localAuth.grantA2APeerTrust({
@@ -406,9 +440,12 @@ describe("A2A HTTP routes", () => {
       grantedLevel: "trusted",
     });
 
-    const plugin = new A2AInterface(
-      { port: 0 },
-      { fetch: async (): Promise<Response> => Response.json(remoteJwks) },
+    const plugin = createA2APlugin(
+      {},
+      {
+        fetch: async (): Promise<Response> => Response.json(remoteJwks),
+        resolveHostname: resolvePublicHost,
+      },
     );
     await harness.installPlugin(plugin);
     const response = await a2aPostRoute(plugin).handler(
@@ -428,10 +465,10 @@ describe("A2A HTTP routes", () => {
         },
         remoteAuth,
         {
-          signingUrl: "https://brain.example.com/a2a",
+          signingUrl: "https://local.example/a2a",
           requestUrl: "http://localhost:8080/a2a",
           headers: {
-            host: "brain.example.com",
+            host: "local.example",
             "x-forwarded-proto": "https",
           },
         },
@@ -444,15 +481,18 @@ describe("A2A HTTP routes", () => {
   });
 
   it("rejects signed inbound requests with a bad digest", async () => {
-    installWebserverPlugin();
+    serveHttp();
     const remoteAuth = new AuthService({
       storageDir: await tempStorageDir(),
       issuer: "https://remote.example",
     });
     const remoteJwks = await remoteAuth.getJwks();
-    const plugin = new A2AInterface(
-      { port: 0 },
-      { fetch: async (): Promise<Response> => Response.json(remoteJwks) },
+    const plugin = createA2APlugin(
+      {},
+      {
+        fetch: async (): Promise<Response> => Response.json(remoteJwks),
+        resolveHostname: resolvePublicHost,
+      },
     );
     await harness.installPlugin(plugin);
 
@@ -476,18 +516,96 @@ describe("A2A HTTP routes", () => {
     expect(body).toEqual({ error: "Invalid HTTP signature" });
   });
 
-  it("adds cors headers to the agent card route", async () => {
-    installWebserverPlugin();
-    const plugin = new A2AInterface({ port: 0 });
+  it("refuses a signature whose key is at a non-public address, without fetching it", async () => {
+    serveHttp();
+    const remoteAuth = new AuthService({
+      storageDir: await tempStorageDir(),
+      issuer: "https://10.0.0.5",
+    });
+    const remoteJwks = await remoteAuth.getJwks();
+    let fetched = 0;
+    const plugin = createA2APlugin(
+      {},
+      {
+        fetch: async (): Promise<Response> => {
+          fetched++;
+          return Response.json(remoteJwks);
+        },
+        resolveHostname: resolvePublicHost,
+      },
+    );
     await harness.installPlugin(plugin);
 
-    const route = plugin
-      .getWebRoutes()
-      .find(
-        (candidate) =>
-          candidate.path === "/.well-known/agent-card.json" &&
-          candidate.method === "GET",
-      );
+    const response = await a2aPostRoute(plugin).handler(
+      await signedA2ARequest(
+        { jsonrpc: "2.0", id: 1, method: "message/send", params: {} },
+        remoteAuth,
+      ),
+    );
+
+    expect(response.status).toBe(401);
+    expect(await response.json()).toEqual({ error: "Invalid HTTP signature" });
+    expect(fetched).toBe(0);
+  });
+
+  it("answers 413 to a body over the request limit, before reading the caller", async () => {
+    serveHttp();
+    let chats = 0;
+    harness.setAgentService({
+      chat: async () => {
+        chats += 1;
+        return {
+          text: "ok",
+          usage: { promptTokens: 0, completionTokens: 0, totalTokens: 0 },
+        };
+      },
+      confirmPendingAction: async () => ({
+        text: "ok",
+        usage: { promptTokens: 0, completionTokens: 0, totalTokens: 0 },
+      }),
+      invalidateAgent: () => {},
+    });
+    const plugin = createA2APlugin({});
+    await harness.installPlugin(plugin);
+
+    const response = await a2aPostRoute(plugin).handler(
+      new Request("http://brain/a2a", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: 1,
+          method: "message/send",
+          params: {
+            message: {
+              kind: "message",
+              role: "user",
+              parts: [
+                { kind: "text", text: "x".repeat(A2A_MAX_REQUEST_BYTES) },
+              ],
+            },
+          },
+        }),
+      }),
+    );
+
+    expect(response.status).toBe(413);
+    expect(await response.json()).toMatchObject({
+      error: { message: "Request body is too large" },
+    });
+    expect(chats).toBe(0);
+  });
+
+  it("adds cors headers to the agent card route", async () => {
+    serveHttp();
+    const plugin = createA2APlugin({});
+    await harness.installPlugin(plugin);
+
+    const route = (plugin.getWebRoutes?.() ?? []).find(
+      (candidate) =>
+        candidate.path === "/.well-known/agent-card.json" &&
+        candidate.method === "GET",
+    );
 
     expect(route).toBeDefined();
     if (!route) {

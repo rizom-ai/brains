@@ -1,8 +1,8 @@
 import { createMockEntityPluginContext } from "@brains/plugins/test";
 import { describe, expect, it, mock, spyOn } from "bun:test";
 import type { EvalHandler, SearchResult } from "@brains/plugins";
-import { createSilentLogger } from "@brains/test-utils";
-import { registerSummaryEvalHandlers } from "../../src/lib/eval-handlers";
+import { createExternalActorId } from "@brains/contracts";
+import { registerMemoryEvalHandlers } from "../../src/lib/eval-handlers";
 import type { SummaryEntity } from "../../src/schemas/summary";
 import { summaryConfigSchema } from "../../src/schemas/summary-config";
 
@@ -14,36 +14,31 @@ function registerHandlers(): {
 } {
   const context = createMockEntityPluginContext();
   const handlers = new Map<string, EvalHandler>();
-  context.eval.registerHandler = mock(
-    (handlerId: string, handler: EvalHandler) => {
+  const runtime = {
+    evalHandler: mock((handlerId: string, handler: EvalHandler) => {
       handlers.set(handlerId, handler);
-    },
-  );
+    }),
+  };
 
-  registerSummaryEvalHandlers({
-    context,
-    logger: createSilentLogger(),
-    config: summaryConfigSchema.parse({ projectionVersion: 3 }),
-  });
+  registerMemoryEvalHandlers(runtime, context);
 
   return { context, handlers };
 }
 
-describe("registerSummaryEvalHandlers", () => {
-  it("registers the projection decision eval handler", () => {
+describe("registerMemoryEvalHandlers", () => {
+  it("registers only the memory recall handlers", () => {
     const { handlers } = registerHandlers();
 
-    expect(handlers.has("summarizeMessages")).toBe(true);
-    expect(handlers.has("decideProjection")).toBe(true);
-    expect(handlers.has("retrieveMemory")).toBe(true);
-    expect(handlers.has("buildAgentContext")).toBe(true);
-    expect(handlers.has("projectConversation")).toBe(true);
+    expect([...handlers.keys()]).toEqual([
+      "retrieveMemory",
+      "buildAgentContext",
+    ]);
   });
 
   it("retrieveMemory returns same-space summary memory", async () => {
     const { context, handlers } = registerHandlers();
     const summary: SummaryEntity = {
-      id: "summary-1",
+      id: "conv-1",
       entityType: "summary",
       content: "# Conversation Summary\n\nTeam chose same-space retrieval.",
       contentHash: "hash",
@@ -51,13 +46,10 @@ describe("registerSummaryEvalHandlers", () => {
       created: "2026-01-01T00:00:00.000Z",
       updated: "2026-01-01T00:00:00.000Z",
       metadata: {
-        conversationId: "summary-1",
         channelId: "team",
         interfaceType: "mcp",
         messageCount: 3,
-        entryCount: 1,
         sourceHash: "source",
-        projectionVersion: 1,
       },
     };
     spyOn(context.entityService, "search").mockResolvedValue([
@@ -82,8 +74,8 @@ describe("registerSummaryEvalHandlers", () => {
       spaceId: "mcp:team",
       results: [
         expect.objectContaining({
-          id: "summary-1",
-          conversationId: "summary-1",
+          id: "conv-1",
+          conversationId: "conv-1",
           spaceId: "mcp:team",
           excerpt: "Team chose same-space retrieval.",
         }),
@@ -102,7 +94,7 @@ describe("registerSummaryEvalHandlers", () => {
       channelId: "team",
       memory: [
         {
-          id: "summary-1",
+          id: "conv-1",
           entityType: "summary",
           conversationId: "conv-1",
           interfaceType: "mcp",
@@ -114,7 +106,7 @@ describe("registerSummaryEvalHandlers", () => {
           visibility: "shared",
         },
         {
-          id: "summary-other",
+          id: "conv-other",
           entityType: "summary",
           conversationId: "conv-other",
           interfaceType: "mcp",
@@ -130,7 +122,7 @@ describe("registerSummaryEvalHandlers", () => {
     expect(result).toEqual({
       items: [
         expect.objectContaining({
-          id: "summary-1",
+          id: "conv-1",
           source: "conversation-memory",
           content: "The team chose explicit memory retrieval.",
           provenance: expect.objectContaining({
@@ -196,107 +188,79 @@ describe("registerSummaryEvalHandlers", () => {
     });
   });
 
-  it("projectMessages returns separate decision and action-item entities", async () => {
-    const { context, handlers } = registerHandlers();
-    spyOn(context.ai, "generate").mockResolvedValue({
-      entries: [
-        {
-          title: "Memory entities",
-          summary: "Conversation memory uses separate entities.",
-          startMessageIndex: 1,
-          endMessageIndex: 2,
-          keyPoints: ["Summaries stay narrative-only"],
-          decisions: ["Use separate decision entities"],
-          actionItems: ["Add projection evals"],
-        },
-      ],
-    });
-
-    const handler = handlers.get("projectMessages");
-    if (!handler) throw new Error("projectMessages handler missing");
-
-    const result = await handler({
-      conversationId: "conv-1",
-      interfaceType: "mcp",
-      channelId: "team",
-      messages: [
-        {
-          role: "user",
-          content: "Decision: use separate decision entities.",
-          timestamp: "2026-01-01T00:00:00.000Z",
-        },
-        {
-          role: "user",
-          content: "Action item: add projection evals.",
-          timestamp: "2026-01-01T00:01:00.000Z",
-        },
-      ],
-    });
-
-    expect(result).toEqual(
-      expect.objectContaining({
-        result: expect.objectContaining({ skipped: false }),
-        summaries: [
-          expect.objectContaining({
-            entityType: "summary",
-            content: expect.not.stringContaining("### Decisions"),
-          }),
-        ],
-        decisions: [
-          expect.objectContaining({
-            entityType: "decision",
-            metadata: expect.objectContaining({ status: "active" }),
-          }),
-        ],
-        actionItems: [
-          expect.objectContaining({
-            entityType: "action-item",
-            metadata: expect.objectContaining({ status: "open" }),
-          }),
-        ],
-      }),
+  describe("seeded people", () => {
+    const daniel = createExternalActorId("canonical", "person:daniel");
+    const otherDaniel = createExternalActorId(
+      "discord",
+      "discord:user-other-daniel",
     );
-  });
-
-  it("decideProjection returns the AI skip/update/append decision", async () => {
-    const { context, handlers } = registerHandlers();
-    const generateSpy = spyOn(context.ai, "generateObject").mockResolvedValue({
-      object: {
-        decision: "append",
-        rationale: "New durable decision",
-      },
+    const decision = (
+      id: string,
+      decidedBy: unknown[],
+    ): Record<string, unknown> => ({
+      id,
+      entityType: "decision",
+      conversationId: `${id}-conv`,
+      interfaceType: "discord",
+      channelId: "relay-team",
+      content: `# Decision\n\n${id}`,
+      status: "active",
+      visibility: "shared",
+      decidedBy,
     });
 
-    const handler = handlers.get("decideProjection");
-    if (!handler) throw new Error("decideProjection handler missing");
+    it("retrieveMemory matches seeded memory by the canonical identity it is asked for", async () => {
+      const { handlers } = registerHandlers();
+      const handler = handlers.get("retrieveMemory");
+      if (!handler) throw new Error("retrieveMemory handler missing");
 
-    const result = await handler({
-      conversationId: "conv-1",
-      existingSummary:
-        "# Conversation Summary\n\n## Existing\n\nEarlier durable context.",
-      existingMessageCount: 1,
-      messages: [
-        {
-          role: "user",
-          content: "Earlier durable context.",
-          timestamp: "2026-05-04T10:00:00Z",
-        },
-        {
-          role: "user",
-          content: "Decision: use a 90 second delayed projection window.",
-          timestamp: "2026-05-04T10:01:00Z",
-        },
-      ],
+      const result = await handler({
+        query: "Daniel",
+        interfaceType: "discord",
+        channelId: "relay-team",
+        canonicalId: "person:daniel",
+        memory: [
+          decision("linked", [
+            {
+              identity: { kind: "external", externalActorId: daniel },
+              displayName: "Daniel",
+            },
+          ]),
+          decision("unlinked", [
+            {
+              identity: { kind: "external", externalActorId: otherDaniel },
+              displayName: "Daniel",
+            },
+          ]),
+        ],
+      });
+
+      expect(result).toEqual(
+        expect.objectContaining({
+          results: [expect.objectContaining({ id: "linked" })],
+        }),
+      );
     });
 
-    expect(result).toEqual({
-      decision: "append",
-      rationale: "New durable decision",
+    it("refuses seeded people named by a bare actor id", async () => {
+      const { handlers } = registerHandlers();
+      const handler = handlers.get("retrieveMemory");
+      if (!handler) throw new Error("retrieveMemory handler missing");
+
+      const refused = await Promise.resolve(
+        handler({
+          query: "Daniel",
+          memory: [
+            decision("bare", [
+              { actorId: "discord:user-daniel", displayName: "Daniel" },
+            ]),
+          ],
+        }),
+      ).then(
+        () => false,
+        () => true,
+      );
+      expect(refused).toBe(true);
     });
-    expect(generateSpy).toHaveBeenCalledTimes(1);
-    const prompt = String(generateSpy.mock.calls[0]?.[0]);
-    expect(prompt).toContain("Existing summary");
-    expect(prompt).toContain("90 second delayed projection");
-    expect(prompt).not.toContain("1. [2026-05-04T10:00:00Z]");
   });
 });

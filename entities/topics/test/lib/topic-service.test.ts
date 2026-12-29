@@ -9,7 +9,7 @@ import {
   createMockShell,
   createEntityPluginContext,
 } from "@brains/plugins/test";
-import { TopicAdapter } from "../../src/lib/topic-adapter";
+import { topicDocument } from "../../src/lib/topic-document";
 
 function makeTopic(
   id: string,
@@ -29,18 +29,9 @@ function makeTopic(
   };
 }
 
-const topicAdapter = new TopicAdapter();
+const topicAdapter = topicDocument;
 
 describe("TopicService", () => {
-  it("should be instantiable", () => {
-    const logger = createSilentLogger();
-    const mockShell = createMockShell({ logger });
-    const context = createEntityPluginContext(mockShell, "topics");
-    const service = new TopicService(context.entityService, logger);
-
-    expect(service).toBeDefined();
-  });
-
   it("should return null for non-existent topic", async () => {
     const logger = createSilentLogger();
     const mockShell = createMockShell({ logger });
@@ -201,7 +192,7 @@ describe("TopicService", () => {
         { entityId: existing.id, entityType: "topic", distance: 0.2 },
       ]);
       const service = new TopicService(entityService, logger);
-      const adapterSpy = spyOn(TopicAdapter.prototype, "parseTopicBody");
+      const adapterSpy = spyOn(topicDocument, "parseTopicBody");
 
       const candidate = await service.findMergeCandidate({
         incoming: { title: "Human-AI Collaboration" },

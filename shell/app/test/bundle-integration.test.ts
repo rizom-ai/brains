@@ -1,5 +1,11 @@
 import { describe, expect, test } from "bun:test";
-import type { IShell, Plugin, PluginCapabilities } from "@brains/plugins";
+import {
+  withSiteRuntime,
+  type IShell,
+  type Plugin,
+  type PluginCapabilities,
+} from "@brains/plugins";
+import { createMockLogger } from "@brains/test-utils";
 import { z } from "@brains/utils/zod";
 
 /**
@@ -119,6 +125,85 @@ preset: core
         resolve(definition, {}, parseInstanceOverrides(input)),
       ).toThrow(/cms.*brain config migrate/i);
     }
+  });
+
+  test("warns about an add or remove naming no capability, and still boots", () => {
+    const definition = defineBrain({
+      name: "test",
+      version: "1.0.0",
+      capabilities: [
+        ["alpha", trackingFactory("alpha"), {}],
+        ["beta", trackingFactory("beta"), {}],
+        ["gamma", trackingFactory("gamma"), {}],
+      ],
+      interfaces: [],
+      bundles: [defineBundle({ id: "core", members: ["alpha"] })],
+    });
+    const warnings: string[] = [];
+    const logger = {
+      ...createMockLogger(),
+      warn: (message: string): void => {
+        warnings.push(message);
+      },
+    };
+
+    const config = resolve(
+      definition,
+      {},
+      parseInstanceOverrides(
+        "brain: brain\nbundles: [core]\nadd: [beta, playbook]\nremove: [gamma, retired]\n",
+      ),
+      logger,
+    );
+
+    expect(pluginIds(config)).toEqual(["alpha", "beta"]);
+    expect(warnings).toEqual([
+      'brain.yaml add names "playbook", which is not a capability or interface of this brain; it is ignored. Known: alpha, beta, gamma',
+      'brain.yaml remove names "retired", which is not a capability or interface of this brain; it is ignored. Known: alpha, beta, gamma',
+    ]);
+  });
+
+  test("warns about plugin settings naming no capability, with the near name, and still boots", () => {
+    const configs: PluginConfig[] = [];
+    const definition = defineBrain({
+      name: "test",
+      version: "1.0.0",
+      capabilities: [
+        ["directory-sync", trackingFactory("directory-sync", configs), {}],
+        ["analytics", trackingFactory("analytics"), {}],
+      ],
+      interfaces: [["chat", trackingFactory("chat"), (): PluginConfig => ({})]],
+      bundles: [defineBundle({ id: "core", members: ["directory-sync"] })],
+    });
+    const warnings: string[] = [];
+    const logger = {
+      ...createMockLogger(),
+      warn: (message: string): void => {
+        warnings.push(message);
+      },
+    };
+
+    const config = resolve(
+      definition,
+      {},
+      parseInstanceOverrides(`brain: brain
+bundles: [core]
+add: [analytcs]
+plugins:
+  directory-sync: { interval: 5 }
+  directory-snyc: { interval: 9 }
+  playbook: { on: true }
+`),
+      logger,
+    );
+
+    expect(pluginIds(config)).toEqual(["directory-sync"]);
+    expect(configs).toEqual([{ interval: 5 }]);
+    expect(warnings).toEqual([
+      'brain.yaml add names "analytcs", which is not a capability or interface of this brain; it is ignored. Did you mean "analytics"?',
+      'brain.yaml plugins names "directory-snyc", which is not a capability or interface of this brain; it is ignored. Did you mean "directory-sync"?',
+      'brain.yaml plugins names "playbook", which is not a capability or interface of this brain; it is ignored. Known: analytics, chat, directory-sync',
+    ]);
   });
 
   test("requires explicit selection when a definition declares bundles", () => {
@@ -254,7 +339,7 @@ describe("bundle resolver integration", () => {
       interfaces: [
         [
           "web",
-          TestInterface,
+          (config: PluginConfig): Plugin => new TestInterface(config),
           (): PluginConfig => ({
             nested: { baseOnly: true, shared: "base" },
           }),
@@ -378,12 +463,14 @@ describe("bundle resolver integration", () => {
   });
 
   test("preserves conventional local site package resolution", () => {
-    const localSite: SitePackage = {
-      layouts: { default: () => null },
-      routes: [{ id: "home", path: "/", title: "Home" }],
-      entityDisplay: {},
-      plugin: (config) => createPlugin("local-site", config ?? {}),
-    };
+    const localSite: SitePackage = withSiteRuntime(
+      {
+        layouts: { default: () => null },
+        routes: [{ id: "home", path: "/", title: "Home" }],
+        entityDisplay: {},
+      },
+      { id: "local-site", config: z.object({}), templates: {} },
+    );
     registerPackage(CONVENTIONAL_SITE_PACKAGE_REF, localSite);
     const definition = defineBrain({
       name: "test",
@@ -397,8 +484,9 @@ describe("bundle resolver integration", () => {
       { sitePackageRef: CONVENTIONAL_SITE_PACKAGE_REF },
     );
 
+    // The site's runtime registers with the site package, before the bundle.
     expect(pluginIds(resolve(definition, {}, overrides))).toEqual([
-      "local-site",
+      "site-package",
       "site-builder",
     ]);
   });
@@ -642,5 +730,164 @@ describe("bundle permission integration", () => {
     expect(pluginIds(config)).toEqual([]);
     expect(permissions.rules).toEqual([{ pattern: "mcp:*", level: "admin" }]);
     expect(permissions.entityActions?.["note"]?.["create"]).toBe("admin");
+  });
+});
+
+describe("group actions across sources", () => {
+  type Permissions = NonNullable<BrainDefinition["permissions"]>;
+  type GroupActions = NonNullable<Permissions["groupActions"]>;
+
+  function groupDefinition(input: {
+    definition?: Permissions;
+    core?: GroupActions;
+    team?: GroupActions;
+    teamOverridesCore?: boolean;
+  }): BrainDefinition {
+    return defineBrain({
+      name: "groups",
+      version: "1.0.0",
+      capabilities: [["alpha", trackingFactory("alpha"), {}]],
+      interfaces: [],
+      ...(input.definition ? { permissions: input.definition } : {}),
+      bundles: [
+        defineBundle({
+          id: "core",
+          members: ["alpha"],
+          permissions: [
+            { member: "alpha", config: { groupActions: input.core ?? {} } },
+          ],
+        }),
+        defineBundle({
+          id: "team",
+          members: [],
+          permissions: [
+            {
+              member: "alpha",
+              config: { groupActions: input.team ?? {} },
+              ...(input.teamOverridesCore ? { overrides: "core" } : {}),
+            },
+          ],
+        }),
+      ],
+    });
+  }
+
+  const bundles = ["core", "team"];
+
+  test("merges definition, bundle and instance per group and per type", () => {
+    const { permissions } = resolve(
+      groupDefinition({
+        definition: {
+          groupActions: { Team: { note: ["create"], link: ["create"] } },
+        },
+        core: { team: { note: ["create", "update"], doc: ["update"] } },
+        team: { Board: { "*": ["create"] } },
+      }),
+      {},
+      {
+        bundles,
+        permissions: { groupActions: { TEAM: { doc: ["create"] } } },
+      },
+    );
+
+    expect(permissions?.groupActions).toEqual({
+      Team: { note: ["create", "update"], link: ["create"], doc: ["create"] },
+      Board: { "*": ["create"] },
+    });
+  });
+
+  test("leaves the key out when no source configures it", () => {
+    const definition = defineBrain({
+      name: "plain",
+      version: "1.0.0",
+      capabilities: [],
+      interfaces: [],
+    });
+    expect(resolve(definition, {}).permissions).not.toHaveProperty(
+      "groupActions",
+    );
+  });
+
+  test("bundles that disagree on a grant conflict unless one overrides", () => {
+    const core: GroupActions = { Team: { note: ["create", "update"] } };
+    const same: GroupActions = { team: { note: ["update", "create"] } };
+    const other: GroupActions = { team: { note: ["create"] } };
+
+    expect(
+      resolve(groupDefinition({ core, team: same }), {}, { bundles })
+        .permissions?.groupActions,
+    ).toEqual(core);
+    expect(() =>
+      resolve(groupDefinition({ core, team: other }), {}, { bundles }),
+    ).toThrow(/permission conflict.*groupActions\.team\.note.*core.*team/i);
+    expect(
+      resolve(
+        groupDefinition({ core, team: other, teamOverridesCore: true }),
+        {},
+        { bundles },
+      ).permissions?.groupActions,
+    ).toEqual({ team: { note: ["create"] } });
+  });
+
+  test("rejects a grant of an action the policy never allows", () => {
+    expect(() =>
+      resolve(
+        groupDefinition({}),
+        {},
+        {
+          bundles,
+          permissions: {
+            groupActions: { Team: { "anchor-profile": ["create", "update"] } },
+          },
+        },
+      ),
+    ).toThrow(
+      'Invalid group actions for "Team": "create" on "anchor-profile" is set to never, which no group can override',
+    );
+    // A level inherited from "*" counts as well.
+    expect(() =>
+      resolve(
+        groupDefinition({
+          definition: {
+            entityActions: { "*": { delete: "never" } },
+            groupActions: { Team: { note: ["delete"] } },
+          },
+        }),
+        {},
+        { bundles },
+      ),
+    ).toThrow(/"delete" on "note" is set to never/);
+  });
+
+  test('accepts a "*" grant beside types that never allow the action', () => {
+    const groupActions: GroupActions = { Team: { "*": ["create"] } };
+    expect(
+      resolve(
+        groupDefinition({}),
+        {},
+        { bundles, permissions: { groupActions } },
+      ).permissions?.groupActions,
+    ).toEqual(groupActions);
+  });
+
+  test("rejects publish without update from any source", () => {
+    const groupActions: GroupActions = { Team: { "*": ["publish"] } };
+    expect(() =>
+      resolve(
+        groupDefinition({ definition: { groupActions } }),
+        {},
+        { bundles },
+      ),
+    ).toThrow(/Team.*publish requires update/s);
+    expect(() =>
+      resolve(groupDefinition({ core: groupActions }), {}, { bundles }),
+    ).toThrow(/Team.*publish requires update/s);
+    expect(() =>
+      resolve(
+        groupDefinition({}),
+        {},
+        { bundles, permissions: { groupActions } },
+      ),
+    ).toThrow(/Team.*publish requires update/s);
   });
 });

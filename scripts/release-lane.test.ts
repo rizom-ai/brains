@@ -13,7 +13,8 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
+import { readReleaseLine } from "./lib/release-line";
 
 const repositoryRoot = join(import.meta.dir, "..");
 const fixtures: string[] = [];
@@ -40,7 +41,7 @@ async function fixture(): Promise<string> {
       name: "release-lane-cli-fixture",
       private: true,
       workspaces: ["packages/*"],
-      packageManager: "bun@1.4.0",
+      packageManager: "bun@1.5.0",
       scripts: {
         "changeset:version:raw": `node ${join(repositoryRoot, "node_modules/@changesets/cli/bin.js")} version`,
         "changeset:publish:raw": "bun record-scope.ts",
@@ -136,7 +137,9 @@ async function run(
     {
       cwd: root,
       env: {
-        PATH: process.env["PATH"] ?? "/usr/bin:/bin",
+        PATH: [join(root, "bin"), process.env["PATH"] ?? "/usr/bin:/bin"].join(
+          delimiter,
+        ),
         HOME: join(root, "home"),
         CI: "true",
         NO_COLOR: "1",
@@ -153,6 +156,26 @@ async function run(
     new Response(child.stderr).text(),
   ]);
   return { exit, output: stdout + stderr };
+}
+
+async function lockedVersion(root: string, dir: string): Promise<string> {
+  const lock: unknown = Bun.JSONC.parse(
+    await readFile(join(root, "bun.lock"), "utf8"),
+  );
+  const workspaces =
+    typeof lock === "object" && lock !== null && "workspaces" in lock
+      ? lock.workspaces
+      : undefined;
+  const entry =
+    typeof workspaces === "object" && workspaces !== null
+      ? Object.entries(workspaces).find(
+          ([path]) => path === `packages/${dir}`,
+        )?.[1]
+      : undefined;
+  if (typeof entry !== "object" || entry === null || !("version" in entry)) {
+    throw new Error(`bun.lock has no workspace packages/${dir}`);
+  }
+  return String(entry.version);
 }
 
 async function version(root: string, name: string): Promise<string> {
@@ -177,6 +200,9 @@ test("first core CLI3 version archives old history without bumping the stashed s
   expect(await version(root, "brain")).toBe("0.2.0-alpha.8");
   expect(await version(root, "ops")).toBe("0.2.0-alpha.8");
   expect(await version(root, "site")).toBe("0.2.0-alpha.7");
+  // The version commit stages bun.lock too, so it must name the new versions.
+  expect(await lockedVersion(root, "brain")).toBe("0.2.0-alpha.8");
+  expect(await lockedVersion(root, "site")).toBe("0.2.0-alpha.7");
   expect(
     await readFile(join(root, ".changeset", "site--fresh.md"), "utf8"),
   ).toBe(siteSource);
@@ -202,6 +228,8 @@ test("first site CLI3 version leaves the pending core lane byte-identical", asyn
   expect(await version(root, "site")).toBe("0.2.0-alpha.8");
   expect(await version(root, "brain")).toBe("0.2.0-alpha.7");
   expect(await version(root, "core")).toBe("0.2.0-alpha.7");
+  expect(await lockedVersion(root, "site")).toBe("0.2.0-alpha.8");
+  expect(await lockedVersion(root, "brain")).toBe("0.2.0-alpha.7");
   expect(
     await readFile(join(root, ".changeset", "core--fresh.md"), "utf8"),
   ).toBe(coreSource);
@@ -230,6 +258,7 @@ test("stable exit remains a single coordinated core operation; site defers witho
   state["mode"] = "exit";
   const text = JSON.stringify(state);
   await writeFile(join(root, ".changeset", "pre.json"), text);
+  await writeFile(join(root, ".changeset", "stable-candidate.json"), "{}\n");
   const site = await run(root, "release-lane.ts", "version", "site");
   expect(site.exit).toBe(0);
   expect(site.output).toContain("deferred");
@@ -239,10 +268,26 @@ test("stable exit remains a single coordinated core operation; site defers witho
   expect(await readdir(join(root, ".changeset"))).not.toContain("pre");
   const core = await run(root, "release-lane.ts", "version", "core");
   expect(core).toMatchObject({ exit: 0 });
-  for (const name of ["core", "brain", "ops", "site"])
+  for (const name of ["core", "brain", "ops", "site"]) {
     expect(await version(root, name)).toBe("0.2.0");
+    expect(await lockedVersion(root, name)).toBe("0.2.0");
+  }
   expect(await readdir(join(root, ".changeset"))).not.toContain("pre.json");
   expect(await readdir(join(root, ".changeset"))).not.toContain("pre");
+  // The exit's version commit consumes the nomination, so no later stable
+  // release finds one.
+  expect(await readdir(join(root, ".changeset"))).not.toContain(
+    "stable-candidate.json",
+  );
+});
+
+test("an alpha version neither needs nor touches a nomination", async () => {
+  const root = await fixture();
+  expect((await run(root, "release-lane.ts", "version", "core")).exit).toBe(0);
+  expect(await version(root, "brain")).toBe("0.2.0-alpha.8");
+  expect(await readdir(join(root, ".changeset"))).not.toContain(
+    "stable-candidate.json",
+  );
 });
 
 test("failed raw version restores the opposite queue and retains exact migrated history", async () => {
@@ -283,6 +328,19 @@ test.each(["core", "site"])(
       join(root, "record-scope.ts"),
       `import { getPackages } from "@manypkg/get-packages"; const p = await getPackages(process.cwd()); await Bun.write("scope.json", JSON.stringify(p.packages.filter(x => !x.packageJson.private).map(x => x.packageJson.name).sort()));\n`,
     );
+    // Exercise the real CLI and registry arguments, not the public registry.
+    const bin = join(root, "bin");
+    await mkdir(bin);
+    await writeFile(
+      join(bin, "npm"),
+      `#!/bin/sh
+set -eu
+[ "$#" -eq 4 ] && [ "$1" = view ] && [ "$3" = versions ] && [ "$4" = --json ] || exit 1
+printf '%s\\n' "$2" >> registry-queries
+printf '%s\\n' '["0.2.0-alpha.6","0.2.0-alpha.7"]'
+`,
+      { mode: 0o755 },
+    );
     expect((await run(root, "publish-packages.ts", lane)).exit).toBe(0);
     const selected: string[] = JSON.parse(
       await readFile(join(root, "scope.json"), "utf8"),
@@ -292,6 +350,8 @@ test.each(["core", "site"])(
         ? ["@rizom/site-fixture"]
         : ["@rizom/brain", "@rizom/ops", "peer-client", "peer-lib"],
     );
+    const queries = await readFile(join(root, "registry-queries"), "utf8");
+    expect(queries.trim().split("\n").sort()).toEqual(selected);
     expect(
       await Promise.all(
         ["brain", "ops", "site", "core", "lib", "client"].map((name) =>
@@ -316,6 +376,18 @@ test("actual Node CLI uses the policy patch, not merely the Bun planner", async 
   await writeFile(
     join(root, ".changeset", "core--peer.md"),
     '---\n"peer-lib": minor\n---\n\nKeep the reviewed peer bump policy.\n',
+  );
+  // Private, so the intended release line does not hold them.
+  for (const dir of ["lib", "client"]) {
+    const path = join(root, "packages", dir, "package.json");
+    const manifest: Record<string, unknown> = JSON.parse(
+      await readFile(path, "utf8"),
+    );
+    await writeFile(path, JSON.stringify({ ...manifest, private: true }));
+  }
+  await writeFile(
+    join(root, ".changeset", "release-line.json"),
+    '{ "line": "0.2" }',
   );
   expect((await run(root, "release-lane.ts", "version", "core")).exit).toBe(0);
   expect(await version(root, "lib")).toBe("1.1.0");
@@ -375,3 +447,139 @@ test.each(["patch", "minor", "major"] as const)(
     if (type !== "patch") expect(client?.newVersion).toBe("2.0.0");
   },
 );
+
+/** The fixture after its stable exit: no prerelease state, 0.2.0 published. */
+async function stableFixture(
+  changesets: Record<string, string>,
+  line = '{ "line": "0.2" }',
+): Promise<string> {
+  const root = await fixture();
+  await rm(join(root, ".changeset", "pre.json"));
+  for (const name of [
+    "core--past",
+    "site--past",
+    "core--fresh",
+    "site--fresh",
+  ]) {
+    await rm(join(root, ".changeset", `${name}.md`));
+  }
+  for (const dir of ["core", "brain", "ops", "site"]) {
+    const path = join(root, "packages", dir, "package.json");
+    const manifest: Record<string, unknown> = JSON.parse(
+      await readFile(path, "utf8"),
+    );
+    await writeFile(path, JSON.stringify({ ...manifest, version: "0.2.0" }));
+  }
+  for (const [name, frontMatter] of Object.entries(changesets)) {
+    await writeFile(
+      join(root, ".changeset", `${name}.md`),
+      `---\n${frontMatter}\n---\n\nWhat changed.\n`,
+    );
+  }
+  await writeFile(join(root, ".changeset", "release-line.json"), line);
+  return root;
+}
+
+test.each([
+  ["core--new-field", "@rizom/brain", "minor", "0.3.0"],
+  ["core--rewrite", "@rizom/ops", "major", "1.0.0"],
+  // Private, and the public Brain follows it.
+  ["core--private", "@brains/core", "minor", "0.3.0"],
+  ["site--new-section", "@rizom/site-fixture", "minor", "0.3.0"],
+])(
+  "after the stable exit, %s (%s: %s) is refused before it can publish %s",
+  async (name, packageName, bump, leaving) => {
+    const root = await stableFixture({
+      "core--fix": '"@rizom/brain": patch',
+      [name]: `"${packageName}": ${bump}`,
+    });
+    const lane = name.startsWith("site") ? "site" : "core";
+    for (const args of [["check"], ["check", lane], ["version", lane]]) {
+      const refused = await run(root, "release-lane.ts", ...args);
+      expect(refused.exit).not.toBe(0);
+      expect(refused.output).toContain(
+        `@rizom/${lane === "site" ? "site-fixture" : "brain"} ${leaving}`,
+      );
+      expect(refused.output).toContain(
+        `more than a patch: .changeset/${name}.md\n`,
+      );
+      expect(refused.output).toContain("0.2 release line");
+      expect(refused.output).toContain(".changeset/release-line.json");
+    }
+    expect(await version(root, "brain")).toBe("0.2.0");
+    expect(await version(root, "site")).toBe("0.2.0");
+  },
+);
+
+test("after the stable exit, a patch stays on the line and versions", async () => {
+  const root = await stableFixture({ "core--fix": '"@rizom/brain": patch' });
+  expect((await run(root, "release-lane.ts", "check")).exit).toBe(0);
+  expect((await run(root, "release-lane.ts", "version", "core")).exit).toBe(0);
+  expect(await version(root, "brain")).toBe("0.2.1");
+});
+
+test("raising the stated line lets the minor through, and patches until then", async () => {
+  const raised = '{ "line": "0.3" }';
+  const root = await stableFixture(
+    {
+      "core--new-field": '"@rizom/brain": minor',
+      "site--fix": '"@rizom/site-fixture": patch',
+    },
+    raised,
+  );
+  expect((await run(root, "release-lane.ts", "check")).exit).toBe(0);
+  expect((await run(root, "release-lane.ts", "version", "core")).exit).toBe(0);
+  expect(await version(root, "brain")).toBe("0.3.0");
+});
+
+test.each([
+  ["missing", undefined],
+  ["malformed", '{ "line": "0.2.0" }'],
+])("a stable release with a %s line is refused", async (_state, line) => {
+  const root = await stableFixture({ "core--fix": '"@rizom/brain": patch' });
+  const path = join(root, ".changeset", "release-line.json");
+  if (line === undefined) await rm(path);
+  else await writeFile(path, line);
+  const refused = await run(root, "release-lane.ts", "check");
+  expect(refused.exit).not.toBe(0);
+  expect(refused.output).toContain("release-line.json");
+});
+
+test("while alphas ship, a minor passes and no line is read", async () => {
+  const root = await fixture();
+  await writeFile(
+    join(root, ".changeset", "core--new-field.md"),
+    '---\n"@rizom/brain": minor\n---\n\nA new field.\n',
+  );
+  expect((await run(root, "release-lane.ts", "check")).exit).toBe(0);
+});
+
+test("this repository states its release line", async () => {
+  expect(await readReleaseLine(repositoryRoot)).toMatch(/^\d+\.\d+$/u);
+});
+
+test("a summary of more than one paragraph leaves formatted changelogs", async () => {
+  const root = await fixture();
+  const configPath = join(root, ".changeset", "config.json");
+  const config: Record<string, unknown> = JSON.parse(
+    await readFile(configPath, "utf8"),
+  );
+  await writeFile(
+    configPath,
+    JSON.stringify({ ...config, changelog: "@changesets/cli/changelog" }),
+  );
+  await writeFile(
+    join(root, ".changeset", "core--fresh.md"),
+    `---\n"@rizom/brain": patch\n---\n\nFirst paragraph.\n\nSecond paragraph.\n`,
+  );
+  const result = await run(root, "release-lane.ts", "version", "core");
+  expect(result).toMatchObject({ exit: 0 });
+  const changelog = await readFile(
+    join(root, "packages", "brain", "CHANGELOG.md"),
+    "utf8",
+  );
+  expect(changelog).toContain("Second paragraph.");
+  expect(changelog.split("\n").filter((line) => /^\s+$/.test(line))).toEqual(
+    [],
+  );
+});

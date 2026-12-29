@@ -1,24 +1,28 @@
 import { describe, it, expect, beforeEach, afterEach } from "bun:test";
-import { expectDefined } from "@brains/utils/expect-defined";
-import { createTempDataDir } from "@brains/plugins/test";
 import { waitUntil } from "@brains/test-utils";
-import { SiteBuilderPlugin } from "../../src/plugin";
-import { createPluginHarness } from "@brains/plugins/test";
+import {
+  createSiteBuilderPlugin,
+  type SiteBuilderTestPlugin,
+} from "../site-builder-plugin";
+import {
+  createPluginHarness,
+  recordStudioWorkspaces,
+} from "@brains/plugins/test";
 import type { PluginCapabilities } from "@brains/plugins/test";
 import {
   DECLARATIVE_DASHBOARD_WIDGET_RENDERER,
+  SYSTEM_CHANNELS,
   createTemplate,
   safeParseRuntimeDashboardWidgetData,
   type AnchorProfile,
   type DashboardWidgetProviderContext,
   type StudioWorkspaceActor,
-  type StudioWorkspaceRegistration,
 } from "@brains/plugins";
+import { siteBuilderRoutesContract } from "@brains/site-composition";
 import { z } from "@brains/utils/zod";
 import { createElement as h } from "react";
 import { createTestConfig } from "../test-helpers";
 import { mkdtemp, readFile, rm } from "fs/promises";
-import { existsSync } from "fs";
 import { join } from "path";
 
 const adminWorkspaceActor: StudioWorkspaceActor = {
@@ -73,13 +77,13 @@ function findTableById(value: unknown, id: string): unknown {
   return undefined;
 }
 
-describe("SiteBuilderPlugin", () => {
-  let harness: ReturnType<typeof createPluginHarness<SiteBuilderPlugin>>;
-  let plugin: SiteBuilderPlugin;
+describe("SiteBuilderTestPlugin", () => {
+  let harness: ReturnType<typeof createPluginHarness<SiteBuilderTestPlugin>>;
+  let plugin: SiteBuilderTestPlugin;
   let capabilities: PluginCapabilities;
 
   beforeEach(async () => {
-    harness = createPluginHarness<SiteBuilderPlugin>();
+    harness = createPluginHarness<SiteBuilderTestPlugin>();
   });
 
   afterEach(async () => {
@@ -87,7 +91,7 @@ describe("SiteBuilderPlugin", () => {
   });
 
   it("should initialize with valid config", async () => {
-    plugin = new SiteBuilderPlugin(
+    plugin = createSiteBuilderPlugin(
       createTestConfig({
         previewOutputDir: "/tmp/test-output",
         productionOutputDir: "/tmp/test-output-production",
@@ -100,7 +104,7 @@ describe("SiteBuilderPlugin", () => {
   });
 
   it("should register successfully and provide capabilities", async () => {
-    plugin = new SiteBuilderPlugin(
+    plugin = createSiteBuilderPlugin(
       createTestConfig({
         previewOutputDir: "/tmp/test-output",
         productionOutputDir: "/tmp/test-output-production",
@@ -127,7 +131,7 @@ describe("SiteBuilderPlugin", () => {
     });
 
     try {
-      plugin = new SiteBuilderPlugin(
+      plugin = createSiteBuilderPlugin(
         createTestConfig({
           previewOutputDir: outputDir,
           productionOutputDir: outputDir,
@@ -196,7 +200,7 @@ describe("SiteBuilderPlugin", () => {
       },
     });
 
-    plugin = new SiteBuilderPlugin(
+    plugin = createSiteBuilderPlugin(
       createTestConfig({
         previewOutputDir: "/tmp/test-output",
         productionOutputDir: "/tmp/test-output-production",
@@ -230,7 +234,7 @@ describe("SiteBuilderPlugin", () => {
       },
     });
 
-    plugin = new SiteBuilderPlugin(
+    plugin = createSiteBuilderPlugin(
       createTestConfig({
         previewOutputDir: "/tmp/test-output",
         productionOutputDir: "/tmp/test-output-production",
@@ -246,7 +250,6 @@ describe("SiteBuilderPlugin", () => {
   });
 
   it("registers the optional Studio Site workspace and Dashboard health", async () => {
-    let registration: StudioWorkspaceRegistration | undefined;
     let dashboardWidget: DashboardWidgetRegistration | undefined;
     harness.subscribe<DashboardWidgetRegistration, { success: boolean }>(
       "dashboard:register-widget",
@@ -255,18 +258,11 @@ describe("SiteBuilderPlugin", () => {
         return { success: true };
       },
     );
-    harness.subscribe<StudioWorkspaceRegistration, { workspaceUrl: string }>(
-      "studio:register-workspace",
-      async (message) => {
-        registration = message.payload;
-        return {
-          success: true,
-          data: { workspaceUrl: "/studio/workspaces/site" },
-        };
-      },
-    );
+    const studio = recordStudioWorkspaces(harness.getMockShell(), {
+      host: () => "/studio/workspaces/site",
+    });
 
-    plugin = new SiteBuilderPlugin(
+    plugin = createSiteBuilderPlugin(
       createTestConfig({
         routes: [
           {
@@ -281,7 +277,10 @@ describe("SiteBuilderPlugin", () => {
       }),
     );
     await harness.installPlugin(plugin);
+    // As the brain boots: every plugin has registered, then each is ready.
+    await harness.sendMessage(SYSTEM_CHANNELS.pluginsRegistered, {}, "shell");
     await plugin.ready();
+    const registration = studio.registered.at(-1);
 
     expect(registration).toMatchObject({
       id: "site-builder:site",
@@ -316,50 +315,38 @@ describe("SiteBuilderPlugin", () => {
     expect(
       await Promise.resolve(registration.accessHandler(adminWorkspaceActor)),
     ).toBe(true);
-    expect(registration.dataProvider(publicWorkspaceActor)).rejects.toThrow(
-      "admission policy",
-    );
+    await expect(
+      registration.dataProvider(publicWorkspaceActor),
+    ).rejects.toThrow("admission policy");
     const initialWorkspace =
       await registration.dataProvider(adminWorkspaceActor);
     expect(initialWorkspace).toMatchObject({
       view: {
         title: "Site",
+        // Publishing is the page's one head action.
+        primaryAction: { label: "Publish site" },
         blocks: [
+          // The site leads: how it stands, and what to do about it.
           {
-            type: "tabs",
-            tabs: ["preview", "production"].map((id) => ({
-              id,
-              blocks: [
-                {
-                  type: "columns",
-                  primary: [
-                    { id: `site-${id}-card`, presentation: "section" },
-                    { id: `${id}-render-details`, presentation: "disclosure" },
-                    {
-                      id: "site-routes",
-                      label: "Configured routes",
-                      presentation: "disclosure",
-                    },
-                    { id: "site-recent-builds", label: "Recent builds" },
-                  ],
-                  aside: [
-                    { id: "site-automation-card" },
-                    { id: "site-automation-links", presentation: "disclosure" },
-                  ],
-                },
-              ],
-            })),
+            type: "columns",
+            id: "site-hero",
+            aside: [
+              { type: "notice", id: "site-headline" },
+              { type: "links", id: "site-links" },
+              { type: "actions", id: "site-preview-actions" },
+            ],
+          },
+          { type: "card", id: "site-builds", label: "Builds" },
+          // Build settings and routes fold away under Technical.
+          {
+            type: "card",
+            id: "site-technical",
+            label: "Technical",
+            presentation: "disclosure",
           },
         ],
       },
     });
-    expect(JSON.stringify(initialWorkspace)).toContain(
-      '"type":"tabs","id":"site-environments"',
-    );
-    expect(JSON.stringify(initialWorkspace)).toContain(
-      '"defaultTab":"preview"',
-    );
-    expect(initialWorkspace).not.toHaveProperty("view.primaryAction");
     expect(findTableById(initialWorkspace, "routes")).toMatchObject({
       rows: [
         {
@@ -384,26 +371,17 @@ describe("SiteBuilderPlugin", () => {
     expect(previewWorkspace).toMatchObject({
       view: {
         blocks: [
-          {
-            type: "tabs",
-            tabs: [
-              {
-                id: "preview",
-                blocks: [
-                  { type: "progress", id: "preview-build" },
-                  { type: "columns", id: "site-body" },
-                ],
-              },
-              { id: "production" },
-            ],
-          },
+          { id: "site-hero" },
+          { type: "progress", id: "preview-build" },
+          { id: "site-builds" },
+          { id: "site-technical" },
         ],
       },
     });
     expect(JSON.stringify(previewWorkspace)).toContain('"id":"preview-build"');
     expect(JSON.stringify(previewWorkspace)).toContain('"state":"queued"');
     expect(JSON.stringify(previewWorkspace)).toContain('"disabled":true');
-    expect(
+    await expect(
       actionHandler(
         { actionId: "missing-action", input: {} },
         adminWorkspaceActor,
@@ -435,6 +413,7 @@ describe("SiteBuilderPlugin", () => {
     const dashboardData = await dashboardWidget?.dataProvider({
       caller: {
         actor: { id: "operator" },
+        ref: { kind: "user", userId: "operator" },
         permission: "admin",
         isAnchor: true,
       },
@@ -450,7 +429,7 @@ describe("SiteBuilderPlugin", () => {
       type: "links",
       items: [
         {
-          label: "Open in Studio",
+          label: "Open Site",
           target: {
             kind: "launch",
             launch: { target: "site" },
@@ -470,17 +449,14 @@ describe("SiteBuilderPlugin", () => {
   });
 
   it("admits policy-enabled Trusted preview without granting production", async () => {
-    let registration: StudioWorkspaceRegistration | undefined;
-    harness.subscribe<StudioWorkspaceRegistration, { workspaceUrl: string }>(
-      "studio:register-workspace",
-      async (message) => {
-        registration = message.payload;
-        return {
-          success: true,
-          data: { workspaceUrl: "/studio/workspaces/site" },
-        };
-      },
-    );
+    // A public preview opens for everyone, so its build is offered by policy.
+    await harness.reset();
+    harness = createPluginHarness<SiteBuilderTestPlugin>({
+      previewRequiresLogin: false,
+    });
+    const studio = recordStudioWorkspaces(harness.getMockShell(), {
+      host: () => "/studio/workspaces/site",
+    });
     const permissionService = harness.getMockShell().getPermissionService();
     const originalAssert =
       permissionService.assertEntityActionAllowed.bind(permissionService);
@@ -501,7 +477,7 @@ describe("SiteBuilderPlugin", () => {
     harness.getMockShell().getPermissionService =
       (): typeof permissionService => permissionService;
 
-    plugin = new SiteBuilderPlugin(
+    plugin = createSiteBuilderPlugin(
       createTestConfig({
         routes: [
           {
@@ -517,6 +493,7 @@ describe("SiteBuilderPlugin", () => {
     );
     await harness.installPlugin(plugin);
     await plugin.ready();
+    const registration = studio.registered.at(-1);
     if (!registration?.actionHandler) {
       throw new Error("Expected Studio workspace actions");
     }
@@ -542,7 +519,7 @@ describe("SiteBuilderPlugin", () => {
         trustedWorkspaceActor,
       ),
     ).toEqual({ accepted: true, environment: "preview" });
-    expect(
+    await expect(
       registration.actionHandler(
         { actionId: "build-production", input: {} },
         trustedWorkspaceActor,
@@ -550,8 +527,116 @@ describe("SiteBuilderPlugin", () => {
     ).rejects.toThrow("minimum permission");
   });
 
+  it.each([
+    { previewRequiresLogin: true, trustedSeesPreview: false },
+    { previewRequiresLogin: false, trustedSeesPreview: true },
+  ])(
+    "offers Open preview and its build only to who can open it (login required: $previewRequiresLogin)",
+    async ({ previewRequiresLogin, trustedSeesPreview }) => {
+      await harness.reset();
+      harness = createPluginHarness<SiteBuilderTestPlugin>({
+        domain: "tenant.rizom.ai",
+        previewRequiresLogin,
+      });
+      let dashboardWidget: DashboardWidgetRegistration | undefined;
+      harness.subscribe<DashboardWidgetRegistration, { success: boolean }>(
+        "dashboard:register-widget",
+        async (message) => {
+          dashboardWidget = message.payload;
+          return { success: true };
+        },
+      );
+      const studio = recordStudioWorkspaces(harness.getMockShell(), {
+        host: () => "/studio/workspaces/site",
+      });
+      const permissionService = harness.getMockShell().getPermissionService();
+      const originalAssert =
+        permissionService.assertEntityActionAllowed.bind(permissionService);
+      permissionService.assertEntityActionAllowed = (
+        entityType,
+        action,
+        userPermissionLevel,
+      ): void => {
+        if (
+          entityType === "site-info" &&
+          action === "update" &&
+          userPermissionLevel === "trusted"
+        ) {
+          return;
+        }
+        originalAssert(entityType, action, userPermissionLevel);
+      };
+      plugin = createSiteBuilderPlugin(createTestConfig({ routes: [] }));
+      await harness.installPlugin(plugin);
+      await harness.sendMessage(SYSTEM_CHANNELS.pluginsRegistered, {}, "shell");
+      await plugin.ready();
+      const registration = studio.registered.at(-1);
+      if (!registration) throw new Error("Expected Studio workspace");
+      const previewUrl = "https://tenant-preview.rizom.ai";
+      const offersPreview = (data: unknown): boolean =>
+        JSON.stringify(data).includes(previewUrl);
+      const widgetFor = (
+        permission: "admin" | "trusted",
+      ): Promise<unknown> | undefined =>
+        dashboardWidget?.dataProvider({
+          caller: {
+            actor: { id: permission },
+            ref: { kind: "user", userId: permission },
+            permission,
+            isAnchor: false,
+          },
+          signal: new AbortController().signal,
+        });
+
+      const admin = await registration.dataProvider(adminWorkspaceActor);
+      expect(offersPreview(admin)).toBe(true);
+      expect(JSON.stringify(admin)).toContain('"label":"Open preview"');
+      expect(offersPreview(await widgetFor("admin"))).toBe(true);
+
+      const trusted = await registration.dataProvider(trustedWorkspaceActor);
+      expect(offersPreview(trusted)).toBe(trustedSeesPreview);
+      expect(JSON.stringify(trusted).includes('"label":"Open preview"')).toBe(
+        trustedSeesPreview,
+      );
+      expect(JSON.stringify(admin)).toContain('"actionId":"build-preview"');
+      // A preview they cannot open is not theirs to build either.
+      expect(
+        JSON.stringify(trusted).includes('"actionId":"build-preview"'),
+      ).toBe(trustedSeesPreview);
+      const trustedBuild = registration.actionHandler?.(
+        { actionId: "build-preview", input: {} },
+        trustedWorkspaceActor,
+      );
+      if (trustedSeesPreview) {
+        expect(await trustedBuild).toEqual({
+          accepted: true,
+          environment: "preview",
+        });
+      } else {
+        await expect(trustedBuild).rejects.toThrow("minimum permission");
+      }
+      // The agent's tool agrees: offered to and run for the same callers.
+      const actTool = harness
+        .getCapabilities()
+        .tools.find(({ name }) => name === "site-builder_act");
+      expect(actTool?.visibility).toBe(
+        trustedSeesPreview ? "trusted" : "admin",
+      );
+      const agentBuild = await harness.executeTool(
+        "site-builder_act",
+        { action: "build-preview", items: [{}] },
+        { userPermissionLevel: "trusted" },
+      );
+      expect(
+        JSON.stringify(agentBuild).includes("needs admin permission"),
+      ).toBe(!trustedSeesPreview);
+      // Site health is an admin widget: a Trusted viewer gets none of it.
+      await expect(widgetFor("trusted")).rejects.toThrow("minimum permission");
+    },
+  );
+
   it("should provide site builder tools", async () => {
-    plugin = new SiteBuilderPlugin(
+    plugin = createSiteBuilderPlugin(
       createTestConfig({
         previewOutputDir: "/tmp/test-output",
         productionOutputDir: "/tmp/test-output-production",
@@ -563,13 +648,14 @@ describe("SiteBuilderPlugin", () => {
     const toolNames = capabilities.tools.map((t) => t.name);
     const [tool] = capabilities.tools;
 
-    expect(toolNames).toEqual(["site-builder_build-site"]);
+    expect(toolNames).toEqual(["site-builder_act"]);
+    // The preview requires login by default, so both builds are admins'.
     expect(tool?.visibility).toBe("admin");
-    expect(tool?.sideEffects).toBe("external");
+    expect(tool?.sideEffects).toBe("writes");
   });
 
   it("should set environment on routes", async () => {
-    plugin = new SiteBuilderPlugin(
+    plugin = createSiteBuilderPlugin(
       createTestConfig({
         previewOutputDir: "/tmp/test-output",
         productionOutputDir: "/tmp/test-output-production",
@@ -608,48 +694,13 @@ describe("SiteBuilderPlugin", () => {
       studio: {},
     };
 
-    plugin = new SiteBuilderPlugin(config);
+    plugin = createSiteBuilderPlugin(config);
     await harness.installPlugin(plugin);
 
-    const result = await harness.sendMessage<
-      { path: string },
-      { route?: { path: string } }
-    >("plugin:site-builder:route:get", { path: "/studio/" });
+    const routes = siteBuilderRoutesContract.response.parse(
+      await harness.sendMessage(siteBuilderRoutesContract.name, {}),
+    );
 
-    expect(expectDefined(result, "route:get response").route).toBeUndefined();
-  });
-
-  it("should not generate Studio files on site:build:completed", async () => {
-    const outputDir = await createTempDataDir("site-builder-no-studio-");
-    const config = {
-      ...createTestConfig({
-        previewOutputDir: outputDir,
-        productionOutputDir: outputDir,
-      }),
-      studio: {},
-    };
-
-    harness.subscribe("git-sync:get-repo-info", async () => ({
-      success: true,
-      data: { repo: "owner/repo", branch: "main" },
-    }));
-
-    plugin = new SiteBuilderPlugin(config);
-    await harness.installPlugin(plugin);
-
-    await harness.sendMessage("site:build:completed", {
-      outputDir,
-      environment: "preview",
-      routesBuilt: 0,
-      siteConfig: {
-        title: "Test",
-        description: "Test",
-        url: "https://example.com",
-      },
-      generateEntityUrl: (_entityType: string, slug: string) => `/${slug}`,
-    });
-
-    expect(existsSync(join(outputDir, "studio"))).toBe(false);
-    expect(existsSync(join(outputDir, "admin"))).toBe(false);
+    expect(routes.map((route) => route.path)).not.toContain("/studio/");
   });
 });

@@ -1,31 +1,52 @@
 name: Site CI
 
+# A run pinned to a commit says so in its title: Site Release reads the commit
+# back from it, and Core Release finds the run by it. Blank for every other
+# run, which keeps GitHub's own title.
+run-name: ${{ inputs.sha && format('Site CI at {0}', inputs.sha) || '' }}
+
 on:
   # Core Release dispatches this check set after writing the global stable
   # version commit. GITHUB_TOKEN pushes do not trigger push workflows.
   workflow_dispatch:
+    inputs:
+      # A dispatch names a branch, never a commit, so it always starts on
+      # main's tip. A stable graduation resumed after main has moved still has
+      # to check its version commit, so that commit arrives here.
+      sha:
+        description: >
+          Stable graduation only: the version commit to check instead of
+          main's tip. Core Release sets it; leave it empty otherwise.
+        required: false
+        type: string
   push:
     branches: ["main"]
     paths:
       - "sites/books/**"
       - "sites/docs/**"
-      - "sites/rizom/**"
+      - "sites/paperstage/**"
       - "sites/rizom-ai/**"
-      - "sites/rizom-foundation/**"
       - "sites/rizom-work/**"
+      - "sites/seminar/**"
       - "sites/smoke-canary/**"
+      - "sites/thefourth/**"
       - "shared/theme-books/**"
       - "shared/theme-default/**"
       - "shared/theme-rizom-ai/**"
-      - "shared/theme-signal/**"
+      - "shared/theme-thefourth/**"
       - "packages/site/**"
-      - "packages/site-sections/**"
       - "packages/build-tools/**"
       - "scripts/release-lane.ts"
+      - "scripts/changelog-github.ts"
+      - "scripts/release-source.ts"
+      - "scripts/lib/release-source.ts"
       - "scripts/format-release-lane.ts"
       - "scripts/publish-packages.ts"
+      - "scripts/check-published-declarations.ts"
       - "scripts/verify-site-publish-metadata.ts"
       - "scripts/verify-published-peer-metadata.ts"
+      - "scripts/lib/site-publish-targets.ts"
+      - "scripts/lib/dist-tags.ts"
       - ".changeset/site--*.md"
       - ".changeset/config.json"
       - ".node-version"
@@ -36,28 +57,38 @@ on:
     paths:
       - "sites/books/**"
       - "sites/docs/**"
-      - "sites/rizom/**"
+      - "sites/paperstage/**"
       - "sites/rizom-ai/**"
-      - "sites/rizom-foundation/**"
       - "sites/rizom-work/**"
+      - "sites/seminar/**"
       - "sites/smoke-canary/**"
+      - "sites/thefourth/**"
       - "shared/theme-books/**"
       - "shared/theme-default/**"
       - "shared/theme-rizom-ai/**"
-      - "shared/theme-signal/**"
+      - "shared/theme-thefourth/**"
       - "packages/site/**"
-      - "packages/site-sections/**"
       - "packages/build-tools/**"
       - "scripts/release-lane.ts"
+      - "scripts/changelog-github.ts"
+      - "scripts/release-source.ts"
+      - "scripts/lib/release-source.ts"
       - "scripts/format-release-lane.ts"
       - "scripts/publish-packages.ts"
+      - "scripts/check-published-declarations.ts"
       - "scripts/verify-site-publish-metadata.ts"
       - "scripts/verify-published-peer-metadata.ts"
+      - "scripts/lib/site-publish-targets.ts"
+      - "scripts/lib/dist-tags.ts"
       - ".changeset/site--*.md"
       - ".changeset/config.json"
       - ".node-version"
       - ".github/workflows/site-ci.yml"
       - ".github/workflows/site-release.yml"
+
+# Every job only reads the repository. A job that needs more declares it.
+permissions:
+  contents: read
 
 env:
   TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
@@ -69,9 +100,24 @@ jobs:
     timeout-minutes: 25
     runs-on: ubuntu-latest
     steps:
+      # The title promises Site Release exactly this commit. A branch name
+      # would check out one thing while Site Release, finding no commit in the
+      # title, released main's tip on the strength of this run.
+      - name: Require a full commit id to pin this run
+        if: inputs.sha != ''
+        env:
+          PINNED_SHA: ${{ inputs.sha }}
+        run: |
+          if [[ ! "$PINNED_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error title=Invalid pin::The sha input must be a full 40-character commit id." >&2
+            exit 1
+          fi
+
       - name: Check out code
         uses: actions/checkout@v5
         with:
+          # The pinned commit; empty checks out what triggered the run.
+          ref: ${{ inputs.sha }}
           fetch-depth: 2
 
       - name: Setup Node
@@ -89,23 +135,22 @@ jobs:
       - name: Install dependencies
         run: bun install
 
-      - name: Cache Turbo
-        uses: actions/cache@v5
+      - name: Restore Turbo
+        id: turbo
+        uses: actions/cache/restore@v5
         with:
           path: .turbo
-          key: turbo-site-${{ runner.os }}-${{ github.sha }}
+          key: turbo-site-${{ runner.os }}-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
+            turbo-site-${{ runner.os }}-${{ github.sha }}-
             turbo-site-${{ runner.os }}-
             turbo-${{ runner.os }}-
 
       - name: Validate release queues
         run: bun run changeset:check
 
-      - name: Lint release tooling
-        run: bun scripts/lint.mjs --filter='@brains/build-tools'
-
-      - name: Lint site and theme packages
-        run: bun scripts/lint.mjs --filter='@rizom/site*' --filter='@rizom/theme*'
+      - name: Lint release tooling, site and theme packages
+        run: bun lint --no-script --max-warnings 0 packages/build-tools packages/site sites shared/theme-books shared/theme-default shared/theme-rizom-ai shared/theme-thefourth
 
       - name: Format site and theme files
         run: bun run format:check:site
@@ -122,8 +167,20 @@ jobs:
       - name: Build site and theme packages
         run: bunx turbo run build --filter='@rizom/site*' --filter='@rizom/theme*'
 
+      # The hoisted workspace install resolves any import, so only the
+      # published manifest says whether a consumer can.
+      - name: Check published declarations declare their imports
+        run: bun scripts/check-published-declarations.ts site
+
       - name: Install and import site packages from packed tarballs
         run: bun run test:packed:sites
 
       - name: Run packed compatibility matrix
         run: bun run test:packed:compat
+
+      - name: Save Turbo
+        if: always() && steps.turbo.outcome == 'success'
+        uses: actions/cache/save@v5
+        with:
+          path: .turbo
+          key: ${{ steps.turbo.outputs.cache-primary-key }}

@@ -22,7 +22,6 @@ describe("Agent Card anchor-profile extension", () => {
     const card = buildAgentCard({
       character: mockCharacter,
       profile: mockProfile,
-      version: "1.0.0",
       tools: [],
     });
 
@@ -43,7 +42,6 @@ describe("Agent Card anchor-profile extension", () => {
     const card = buildAgentCard({
       character: mockCharacter,
       profile: mockProfile,
-      version: "1.0.0",
       tools: [],
     });
 
@@ -63,7 +61,6 @@ describe("Agent Card anchor-profile extension", () => {
         category: "person",
         labels: { singular: "Artist", plural: "Artists" },
       },
-      version: "1.0.0",
       tools: [],
     });
 
@@ -78,7 +75,6 @@ describe("Agent Card anchor-profile extension", () => {
       character: mockCharacter,
       profile: mockProfile,
       profileKind: null,
-      version: "1.0.0",
       tools: [],
     });
 
@@ -92,7 +88,6 @@ describe("Agent Card anchor-profile extension", () => {
     const card = buildAgentCard({
       character: mockCharacter,
       profile: mockProfile,
-      version: "1.0.0",
       tools: [],
     });
 
@@ -109,7 +104,6 @@ describe("Agent Card anchor-profile extension", () => {
     const card = buildAgentCard({
       character: mockCharacter,
       profile: mockProfile,
-      version: "1.0.0",
       organization: "Rizom",
       tools: [],
     });
@@ -125,7 +119,6 @@ describe("Agent Card anchor-profile extension", () => {
     const card = buildAgentCard({
       character: mockCharacter,
       profile: mockProfile,
-      version: "1.0.0",
       tools: [],
     });
 
@@ -143,7 +136,6 @@ describe("Agent Card anchor-profile extension", () => {
     const card = buildAgentCard({
       character: mockCharacter,
       profile: minimalProfile,
-      version: "1.0.0",
       tools: [],
     });
 
@@ -159,7 +151,6 @@ describe("Agent Card anchor-profile extension", () => {
     const card = buildAgentCard({
       character: mockCharacter,
       profile: mockProfile,
-      version: "1.0.0",
       tools: [],
     });
 
@@ -176,7 +167,6 @@ describe("Agent Card anchor-profile extension", () => {
     const card = buildAgentCard({
       character: mockCharacter,
       profile: mockProfile,
-      version: "1.0.0",
       tools: [],
     });
 

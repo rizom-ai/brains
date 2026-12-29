@@ -1,7 +1,16 @@
 import { StructuredContentFormatter } from "@brains/content-formatters";
-import { createTypedComponent, type Template } from "@brains/templates";
+import {
+  createTypedComponent,
+  type Template,
+} from "@brains/template-definitions";
+import { useContext } from "react";
+import { PageLanguageContext } from "./page-language";
 import { z } from "@brains/utils/zod";
-import type { SiteSectionDefinition, SiteSectionGroup } from "@rizom/site";
+import type {
+  ComponentType,
+  SiteSectionDefinition,
+  SiteSectionGroup,
+} from "@rizom/site";
 
 /**
  * Schema-first section → `Template`. The markdown formatter's field structure is
@@ -95,13 +104,38 @@ function shapeMappings(schema: z.ZodObject): FieldMapping[] {
 }
 
 /**
+ * A section's component that draws the page language's own way when the
+ * section brings one, else the default way.
+ */
+function drawnPerLanguage<P>(
+  component: ComponentType<P>,
+  components: Record<string, ComponentType<P>> | undefined,
+): ComponentType<P> {
+  if (!components || Object.keys(components).length === 0) return component;
+  return function DrawnInPageLanguage(props: P) {
+    const language = useContext(PageLanguageContext)?.toLowerCase();
+    const drawing = Object.entries(components).find(
+      ([tag]) => tag.toLowerCase() === language,
+    )?.[1];
+    return (drawing ?? component)(props);
+  };
+}
+
+/**
  * Build a `Template` from a schema-first section. The schema must be a zod
  * object (its fields become the markdown headings). Throws at definition time
  * for unsupported schema shapes rather than failing silently at render.
  */
+/** How a site's sections reach the data sources it registered. */
+export interface SectionTemplateOptions {
+  /** The registered id of the site data source a section names. */
+  readonly dataSourceId?: ((localId: string) => string) | undefined;
+}
+
 export function sectionToTemplate(
   name: string,
   section: SiteSectionDefinition,
+  options: SectionTemplateOptions = {},
 ): Template {
   // Two bindings on purpose. `section.schema` is typed ZodType<JsonObject> —
   // defineSection proved that — and the template needs it under that type.
@@ -113,8 +147,20 @@ export function sectionToTemplate(
     throw new Error(`Section "${name}" schema must be a zod object.`);
   }
 
+  const dataSourceId = section.dataSource
+    ? options.dataSourceId?.(section.dataSource)
+    : undefined;
+  if (section.dataSource && !dataSourceId) {
+    throw new Error(
+      `Section "${name}" reads data source "${section.dataSource}", which only a site registers`,
+    );
+  }
+
+  // The compact layout (docs/external-plugin-authoring.md, The stored format), which reads the
+  // sectioned layout a section's copy was saved in before too.
   const formatter = new StructuredContentFormatter(objectSchema, {
     title: section.title,
+    layout: "compact",
     mappings: shapeMappings(objectSchema),
   });
 
@@ -124,9 +170,13 @@ export function sectionToTemplate(
     schema: section.schema,
     formatter,
     requiredPermission: section.requiredPermission ?? "public",
+    ...(dataSourceId ? { dataSourceId } : {}),
     layout: {
       // Parsed against the section schema, so the erased component is safe.
-      component: createTypedComponent(section.schema, section.component),
+      component: createTypedComponent(
+        section.schema,
+        drawnPerLanguage(section.component, section.components),
+      ),
       ...(section.fullscreen !== undefined
         ? { fullscreen: section.fullscreen }
         : {}),
@@ -137,10 +187,11 @@ export function sectionToTemplate(
 /** Build the template registry for a section group, keyed by section id. */
 export function sectionGroupToTemplates(
   group: SiteSectionGroup,
+  options: SectionTemplateOptions = {},
 ): Record<string, Template> {
   const templates: Record<string, Template> = {};
   for (const [id, section] of Object.entries(group.sections)) {
-    templates[id] = sectionToTemplate(id, section);
+    templates[id] = sectionToTemplate(id, section, options);
   }
   return templates;
 }

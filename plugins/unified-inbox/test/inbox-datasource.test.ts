@@ -1,19 +1,17 @@
 import { describe, expect, it } from "bun:test";
-import { DASHBOARD_CHANNELS } from "@brains/contracts";
 import {
-  STUDIO_WORKSPACE_REGISTER_MESSAGE,
+  dashboardWidgetRegisterContract,
   InboxRegistry,
-  type StudioWorkspaceRegistration,
   type DashboardWidgetRegistration,
   type InboxItem,
   type ServicePluginContext,
 } from "@brains/plugins";
-import { createPluginHarness } from "@brains/plugins/test";
 import {
-  InboxDataSource,
-  UnifiedInboxPlugin,
-  inboxProjectionSchema,
-} from "../src";
+  createPluginHarness,
+  recordStudioWorkspaces,
+} from "@brains/plugins/test";
+import { InboxDataSource, inboxProjectionSchema } from "../src";
+import { createUnifiedInboxPlugin } from "./unified-inbox-plugin";
 
 function item(
   id: string,
@@ -138,7 +136,7 @@ describe("InboxDataSource", () => {
   });
 
   it("registers the digest execution dependency before worker ready hooks", async () => {
-    const harness = createPluginHarness<UnifiedInboxPlugin>({
+    const harness = createPluginHarness({
       domain: "brain.test",
       logContext: "unified-inbox-worker-registration-test",
     });
@@ -155,7 +153,7 @@ describe("InboxDataSource", () => {
       },
     });
 
-    const plugin = new UnifiedInboxPlugin();
+    const plugin = createUnifiedInboxPlugin();
     await plugin.register(shell, { executionOnly: true });
 
     expect(check).toMatchObject({
@@ -167,7 +165,7 @@ describe("InboxDataSource", () => {
   });
 
   it("keeps Dashboard semantic while handing the Studio destination to interactions and digest", async () => {
-    const harness = createPluginHarness<UnifiedInboxPlugin>({
+    const harness = createPluginHarness({
       domain: "brain.test",
       logContext: "unified-inbox-order-test",
     });
@@ -177,22 +175,17 @@ describe("InboxDataSource", () => {
     let check:
       | Parameters<ServicePluginContext["recurringChecks"]["register"]>[0]
       | undefined;
-    shell
-      .getMessageBus()
-      .subscribe<StudioWorkspaceRegistration, { workspaceUrl: string }>(
-        STUDIO_WORKSPACE_REGISTER_MESSAGE,
-        async () => {
-          events.push("workspace");
-          return {
-            success: true,
-            data: { workspaceUrl: "/studio/workspaces/inbox" },
-          };
-        },
-      );
+    recordStudioWorkspaces(shell, { host: () => "/studio/workspaces/inbox" });
+    const workspaces = shell.getStudioWorkspaceRegistry();
+    const register = workspaces.register.bind(workspaces);
+    workspaces.register = (input): ReturnType<typeof register> => {
+      events.push("workspace");
+      return register(input);
+    };
     shell
       .getMessageBus()
       .subscribe<DashboardWidgetRegistration>(
-        DASHBOARD_CHANNELS.registerWidget,
+        dashboardWidgetRegisterContract.name,
         async (message) => {
           events.push("dashboard");
           widget = message.payload;
@@ -215,10 +208,10 @@ describe("InboxDataSource", () => {
       act: async () => undefined,
     });
 
-    const plugin = new UnifiedInboxPlugin();
+    const plugin = createUnifiedInboxPlugin();
     await harness.installPlugin(plugin);
     await harness.finalizeRegistration();
-    await plugin.ready();
+    await plugin.ready?.();
 
     expect(events).toEqual(["digest", "workspace", "dashboard"]);
     if (!widget || !check)
@@ -237,6 +230,7 @@ describe("InboxDataSource", () => {
     const dashboardData = await widget.dataProvider({
       caller: {
         actor: { id: "user:admin" },
+        ref: { kind: "user", userId: "admin" },
         permission: "admin",
         isAnchor: true,
       },
@@ -282,34 +276,26 @@ describe("InboxDataSource", () => {
   });
 
   it("does not advertise or forward an invalid Studio workspace target", async () => {
-    const harness = createPluginHarness<UnifiedInboxPlugin>({
+    const harness = createPluginHarness({
       logContext: "unified-inbox-invalid-target-test",
     });
     const shell = harness.getMockShell();
     let widget: DashboardWidgetRegistration | undefined;
-    shell
-      .getMessageBus()
-      .subscribe<StudioWorkspaceRegistration, { workspaceUrl: string }>(
-        STUDIO_WORKSPACE_REGISTER_MESSAGE,
-        async () => ({
-          success: true,
-          data: { workspaceUrl: "https://evil.test/inbox" },
-        }),
-      );
+    recordStudioWorkspaces(shell, { host: () => "https://evil.test/inbox" });
     shell
       .getMessageBus()
       .subscribe<DashboardWidgetRegistration>(
-        DASHBOARD_CHANNELS.registerWidget,
+        dashboardWidgetRegisterContract.name,
         async (message) => {
           widget = message.payload;
           return { success: true };
         },
       );
 
-    const plugin = new UnifiedInboxPlugin();
+    const plugin = createUnifiedInboxPlugin();
     await harness.installPlugin(plugin);
     await harness.finalizeRegistration();
-    await plugin.ready();
+    await plugin.ready?.();
 
     expect((await shell.getAppInfo()).interactions).not.toContainEqual(
       expect.objectContaining({ id: "unified-inbox" }),
@@ -318,6 +304,7 @@ describe("InboxDataSource", () => {
     const dashboardData = await widget.dataProvider({
       caller: {
         actor: { id: "user:admin" },
+        ref: { kind: "user", userId: "admin" },
         permission: "admin",
         isAnchor: true,
       },
@@ -325,45 +312,5 @@ describe("InboxDataSource", () => {
     });
     expect(JSON.stringify(dashboardData)).not.toContain("evil.test");
     expect(dashboardData).not.toHaveProperty("managementUrl");
-  });
-
-  it("answers the headless tool without webserver, Studio, or Dashboard plugins", async () => {
-    const harness = createPluginHarness<UnifiedInboxPlugin>({
-      logContext: "unified-inbox-test",
-    });
-    harness
-      .getMockShell()
-      .getInboxRegistry()
-      .registerSource("mail-plugin", {
-        sourceId: "mail-items",
-        displayName: "Email Triage",
-        list: async () => [
-          item("mail-high", "high", "2026-08-04T10:00:00.000Z"),
-        ],
-        act: async () => undefined,
-      });
-    const plugin = new UnifiedInboxPlugin();
-    const capabilities = await harness.installPlugin(plugin);
-    await harness.finalizeRegistration();
-    await plugin.ready();
-
-    expect(
-      harness.getMockShell().getDataSourceRegistry().has("unified-inbox:inbox"),
-    ).toBe(true);
-    expect(harness.getMockShell().hasPlugin("webserver")).toBe(false);
-    expect(harness.getMockShell().hasPlugin("studio")).toBe(false);
-    expect(harness.getMockShell().hasPlugin("dashboard")).toBe(false);
-    expect(
-      (await harness.getMockShell().getAppInfo()).interactions,
-    ).not.toContainEqual(expect.objectContaining({ id: "unified-inbox" }));
-    expect(capabilities.tools.map((tool) => tool.name)).toEqual(["inbox_list"]);
-    expect(await harness.executeTool("inbox_list", {})).toMatchObject({
-      success: true,
-      data: {
-        total: 1,
-        entries: [{ item: { title: "Attention mail-high" } }],
-      },
-    });
-    expect(plugin.getWebRoutes()).toEqual([]);
   });
 });

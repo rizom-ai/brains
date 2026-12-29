@@ -13,7 +13,10 @@ import type {
 export const defaultBlogMetadata: BlogPostMetadata = {
   title: "Test Post",
   slug: "test-post",
+  authoredSlug: true,
   status: "draft",
+  excerpt: "Test excerpt",
+  author: "Test Author",
 };
 
 /**
@@ -73,7 +76,6 @@ function buildPostContent(
   opts: {
     publishedAt?: string;
     seriesName?: string;
-    seriesIndex?: number;
     excerpt?: string;
     author?: string;
   } = {},
@@ -81,7 +83,6 @@ function buildPostContent(
   const {
     publishedAt,
     seriesName,
-    seriesIndex,
     excerpt = `Excerpt for ${title}`,
     author = "Test Author",
   } = opts;
@@ -95,8 +96,7 @@ function buildPostContent(
   if (publishedAt) lines.push(`publishedAt: "${publishedAt}"`);
   lines.push(`excerpt: ${excerpt}`);
   lines.push(`author: ${author}`);
-  if (seriesName) lines.push(`seriesName: ${seriesName}`);
-  if (seriesIndex !== undefined) lines.push(`seriesIndex: ${seriesIndex}`);
+  if (seriesName) lines.push(`series: [${seriesName}]`);
   lines.push("---", "", `# ${title}`, "", `Content for ${title}`);
 
   return lines.join("\n");
@@ -113,21 +113,24 @@ export function createMockPost(
   status: BlogPostStatus = "published",
   opts: {
     publishedAt?: string;
+    /** The one series the post is in, written as its group value. */
     seriesName?: string;
-    seriesIndex?: number;
   } = {},
 ): BlogPost {
   const content = buildPostContent(title, slug, status, opts);
   return createTestEntity<BlogPost>("post", {
     id,
     content,
+    // A store row: the stored document, its frontmatter decoded beside it.
     metadata: {
       title,
       slug,
+      authoredSlug: true,
       status,
-      publishedAt: opts.publishedAt,
-      seriesName: opts.seriesName,
-      seriesIndex: opts.seriesIndex,
+      excerpt: `Excerpt for ${title}`,
+      author: "Test Author",
+      ...(opts.publishedAt !== undefined && { publishedAt: opts.publishedAt }),
+      ...(opts.seriesName !== undefined && { series: [opts.seriesName] }),
     },
   });
 }

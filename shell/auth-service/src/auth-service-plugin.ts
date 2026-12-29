@@ -1,25 +1,45 @@
+import {
+  defineServicePlugin,
+  deriveConsoleSurfaces,
+  instantiatePluginPackageDefinition,
+  internalFullScope,
+  serviceRuntime,
+  withAuthAuthority,
+  withTools,
+  withWebRoutes,
+  type Plugin,
+  type RegisteredWebRoute,
+  type ServicePackageDefinition,
+  type ServiceRuntime,
+} from "@brains/plugins";
 import { join } from "node:path";
 import {
-  AUTH_PRINCIPAL_RESOLVE_CHANNEL,
-  authPrincipalResolveRequestSchema,
+  authIdentityLinkedChannel,
+  peopleGroupCreatedChannel,
+  authPrincipalResolveContract,
 } from "@brains/contracts";
-import {
-  NOTIFICATIONS_SEND,
-  sendNotificationResultSchema,
-} from "@brains/contracts";
+import { notificationsSendContract } from "@brains/contracts";
 import type {
   ChannelDeliveryProvider,
   ChannelDescriptor,
-  ServicePluginContext,
   Tool,
   WebRouteDefinition,
+  WebRouteTransportContext,
 } from "@brains/plugins";
-import { ServicePlugin } from "@brains/plugins";
 import { z } from "@brains/utils/zod";
-import { AUTH_BRAIN_ANCHOR_CONFIG_KINDS } from "./admin-contracts";
+import { AUTH_BRAIN_ANCHOR_CONFIG_KINDS } from "@brains/contracts";
 import { AuthService } from "./auth-service";
+import { PREVIEW_LOGIN_PATH } from "./preview-login";
+import {
+  BRAIN_SIGN_IN_CALLBACK_PATH,
+  BRAIN_SIGN_IN_CLIENT_PATH,
+  BRAIN_SIGN_IN_START_PATH,
+} from "./brain-sign-in";
 import type { AuthRuntimeReplicaOptions } from "./runtime-db";
-import { DEFAULT_SETUP_TOKEN_TTL_SECONDS } from "./setup-flow";
+import {
+  DEFAULT_SETUP_TOKEN_TTL_SECONDS,
+  type PasskeySetupRequired,
+} from "./setup-flow";
 import {
   renderOnboardingEmail,
   type OnboardingDetails,
@@ -31,6 +51,10 @@ import {
   studioAiToolsHref,
 } from "@brains/contracts";
 import packageJson from "../package.json";
+
+const SETUP_URL_TOOL = "auth-service_get_passkey_setup_url";
+/** Not a tool: it ends a mailed link, so only the operator can run it. */
+const NEW_SETUP_LINK_COMMAND = "brain auth new-setup-link";
 
 /** First-passkey setup email recipient. The email's copy is built in. */
 const setupEmailSchema: z.ZodString = z.string().email();
@@ -71,7 +95,7 @@ function expectReplicaOptionsInput(
 void expectReplicaOptions;
 void expectReplicaOptionsInput;
 
-const authServiceConfigSchema: z.ZodObject<{
+export const authServiceConfigSchema: z.ZodObject<{
   issuer: z.ZodOptional<z.ZodString>;
   anchor: z.ZodDefault<
     z.ZodEnum<{ person: "person"; team: "team"; organization: "organization" }>
@@ -82,7 +106,6 @@ const authServiceConfigSchema: z.ZodObject<{
   replica: z.ZodOptional<typeof authRuntimeReplicaSchema>;
   setupTokenTtlSeconds: z.ZodDefault<z.ZodNumber>;
   setupEmail: z.ZodOptional<typeof setupEmailSchema>;
-  accountSettingsEncryptionKey: z.ZodOptional<z.ZodString>;
 }> = z.object({
   /** Public issuer origin. Defaults to the brain site URL, then localhost dev. */
   issuer: z.string().optional(),
@@ -105,7 +128,6 @@ const authServiceConfigSchema: z.ZodObject<{
   /** Optional first-passkey setup email recipient. */
   setupEmail: setupEmailSchema.optional(),
   /** Deployment secret for encrypted per-account plugin settings. */
-  accountSettingsEncryptionKey: z.string().min(32).optional(),
 });
 
 export type AuthServiceConfig = z.output<typeof authServiceConfigSchema>;
@@ -121,12 +143,6 @@ interface PasskeySetupToolResponse {
   data: PasskeySetupToolData;
 }
 
-let activeAuthService: AuthService | undefined;
-
-export function getActiveAuthService(): AuthService | undefined {
-  return activeAuthService;
-}
-
 export function resolveAuthStorageDir(configured: string | undefined): string {
   return configured ?? join(".", "data", "auth");
 }
@@ -137,11 +153,11 @@ export function resolveAuthStorageDir(configured: string | undefined): string {
  * is left out; AI tools needs both Studio and MCP over HTTP.
  */
 async function resolveOnboardingDetails(
-  context: ServicePluginContext,
+  runtime: ServiceRuntime,
 ): Promise<OnboardingDetails> {
-  const purpose = context.identity.get().purpose.trim();
+  const purpose = runtime.identity.get().purpose.trim();
   const interactions =
-    (await context.identity.getAppInfo().catch(() => undefined))
+    (await runtime.identity.getAppInfo().catch(() => undefined))
       ?.interactions ?? [];
   const href = (id: string): string | undefined =>
     interactions.find(
@@ -163,11 +179,11 @@ async function resolveOnboardingDetails(
 }
 
 async function resolveProfileDisplayName(
-  context: ServicePluginContext,
+  runtime: ServiceRuntime,
   profileEntityId: string,
 ): Promise<string | undefined> {
   if (profileEntityId === "anchor-profile/anchor-profile") {
-    const name = context.identity.getProfile().name.trim();
+    const name = runtime.identity.getProfile().name.trim();
     return name && name !== "Unknown" ? name : undefined;
   }
 
@@ -175,198 +191,325 @@ async function resolveProfileDisplayName(
   if (separator <= 0 || separator === profileEntityId.length - 1) {
     return undefined;
   }
-  const entity = await context.entityService.getEntity({
+  const entity = await runtime.entityReads.getEntity({
     entityType: profileEntityId.slice(0, separator),
     id: profileEntityId.slice(separator + 1),
-    visibilityScope: "restricted",
+    visibilityScope: internalFullScope("profile display name for auth admin"),
   });
   const name = entity?.metadata["name"];
   return typeof name === "string" ? name : undefined;
 }
 
-export class AuthServicePlugin extends ServicePlugin<
-  AuthServiceConfig,
-  AuthServiceConfigInput
-> {
-  private service: AuthService | undefined;
-  private unbindAccountSettings: (() => void) | undefined;
-  private unsubscribePrincipalResolver: (() => void) | undefined;
+/** Where a newly registered operator lands: Studio when the brain serves it. */
+export function homePathFor(
+  routes: readonly Pick<RegisteredWebRoute, "fullPath" | "definition">[],
+): string {
+  return (
+    deriveConsoleSurfaces(routes, {
+      activeId: "auth-service",
+      permissionLevel: "admin",
+      hasActiveSession: true,
+    }).find((surface) => surface.id === "studio")?.href ?? "/"
+  );
+}
 
-  constructor(config: AuthServiceConfigInput = {}) {
-    super("auth-service", packageJson, config, authServiceConfigSchema);
+/** What the auth service keeps once it has set up: its service and its tools' state. */
+interface AuthServiceState {
+  readonly service: AuthService;
+  readonly hasPasskeyCredentials: boolean;
+}
+
+/**
+ * Hand the first-passkey setup link to the brain's owner: by email when mail
+ * can deliver it, and in the log otherwise, since nobody can sign in yet to
+ * ask for it. The log says when it went by mail: a mail that never arrives
+ * would otherwise leave no trace of how to get in. A link the operator made at
+ * the machine stands until it is used or expires: none is sent or logged in
+ * its place.
+ */
+async function announceSetupLink(
+  runtime: ServiceRuntime,
+  config: AuthServiceConfig,
+  service: AuthService,
+): Promise<void> {
+  const setup = await service.getPasskeySetupRequired();
+  const mail =
+    setup && config.setupEmail
+      ? await requestSetupEmail(
+          runtime,
+          config,
+          service,
+          setup,
+          config.setupEmail,
+        )
+      : "not-configured";
+  const handedOut = await service.handedOutSetupLink();
+  if (handedOut === "operator") {
+    runtime.logger.warn(
+      `Nobody can sign in yet: a setup link made on this machine is active, so no other is sent or logged. If it is lost, get a new one on this machine with: ${NEW_SETUP_LINK_COMMAND}`,
+    );
+    return;
+  }
+  if (handedOut === "mailed") {
+    runtime.logger.warn(
+      `Nobody can sign in yet: the setup link was sent by mail. If it did not arrive, check MAIL_TO and get a new link on this machine with: ${NEW_SETUP_LINK_COMMAND}`,
+    );
+    return;
+  }
+  if (!setup || mail === "configured") return;
+
+  runtime.logger.warn(
+    `Passkey setup required: ${setup.setupUrl} (works once, until ${new Date(setup.expiresAt * 1000).toISOString()}; restart the brain for a new link)`,
+  );
+}
+
+/** Email the setup link, and say whether the brain has mail to do so with. */
+async function requestSetupEmail(
+  runtime: ServiceRuntime,
+  config: AuthServiceConfig,
+  service: AuthService,
+  setup: PasskeySetupRequired,
+  recipient: string,
+): Promise<"configured" | "not-configured"> {
+  if (await service.hasSetupEmailDelivery(setup.setupTokenId, recipient)) {
+    return "configured";
   }
 
-  protected override async onRegister(
-    context: ServicePluginContext,
-  ): Promise<void> {
-    await super.onRegister(context);
+  const greetingName =
+    config.anchor === "person"
+      ? await resolveProfileDisplayName(
+          runtime,
+          "anchor-profile/anchor-profile",
+        )
+      : undefined;
+  const { links } = await resolveOnboardingDetails(runtime);
+  const email = renderOnboardingEmail({
+    kind: "anchor-setup",
+    setupUrl: setup.setupUrl,
+    expiresAt: setup.expiresAt,
+    links,
+    ...(greetingName ? { greetingName } : {}),
+  });
+  const delivered = await runtime.messaging.request(notificationsSendContract, {
+    recipient: { type: "email", address: recipient },
+    title: email.subject,
+    body: email.text,
+    html: email.html,
+    sensitivity: "secret",
+  });
+  if (
+    delivered.status === "unavailable" ||
+    (delivered.status === "answered" &&
+      delivered.data.status === "failed" &&
+      delivered.data.failure === "transport-missing")
+  ) {
+    return "not-configured";
+  }
+  if (delivered.status !== "answered" || delivered.data.status !== "sent") {
+    runtime.logger.warn(
+      `Passkey setup email delivery was not confirmed; get the link with: brain tool ${SETUP_URL_TOOL}`,
+    );
+    return "configured";
+  }
 
+  await service.recordSetupEmailDelivery(
+    setup.setupTokenId,
+    recipient,
+    delivered.data.deliveryId ? { deliveryId: delivered.data.deliveryId } : {},
+  );
+  return "configured";
+}
+
+/**
+ * The brain's auth service: passkeys, OAuth for MCP clients, sessions, the
+ * account and administration endpoints, and the backends the brain reads
+ * identity and account settings through, which it binds as the brain's auth
+ * authority.
+ */
+const authServiceDefinition = defineServicePlugin({
+  id: "auth-service",
+  config: authServiceConfigSchema,
+  setup: async (context): Promise<AuthServiceState> => {
+    const { config } = context;
+    const runtime = serviceRuntime(context);
+    const { authAuthority } = runtime;
+    // Per-account settings are sealed by the shell; without its key the
+    // brain keeps none.
+    const accountSettingsSealer = runtime.sealer("account-settings");
     const issuer =
-      this.config.issuer ??
-      (context.preferLocalUrls
-        ? (context.localSiteUrl ?? context.siteUrl)
-        : (context.siteUrl ?? context.localSiteUrl));
-    this.service = new AuthService({
-      storageDir: resolveAuthStorageDir(this.config.storageDir),
-      ...(this.config.replica ? { replica: this.config.replica } : {}),
-      anchor: this.config.anchor,
+      config.issuer ??
+      (runtime.preferLocalUrls
+        ? (runtime.localSiteUrl ?? runtime.siteUrl)
+        : (runtime.siteUrl ?? runtime.localSiteUrl));
+    const service = new AuthService({
+      storageDir: resolveAuthStorageDir(config.storageDir),
+      ...(config.replica ? { replica: config.replica } : {}),
+      anchor: config.anchor,
       anchorProfileEntityId: "anchor-profile/anchor-profile",
       resolveProfileDisplayName: (
         profileEntityId,
       ): Promise<string | undefined> =>
-        resolveProfileDisplayName(context, profileEntityId),
+        resolveProfileDisplayName(runtime, profileEntityId),
       ...(issuer ? { issuer } : {}),
-      trustedIssuers: this.config.trustedIssuers,
-      ...(this.config.allowLocalhostIssuers !== undefined
-        ? { allowLocalhostIssuers: this.config.allowLocalhostIssuers }
+      ...(runtime.previewUrl ? { previewUrl: runtime.previewUrl } : {}),
+      trustedIssuers: config.trustedIssuers,
+      ...(config.allowLocalhostIssuers !== undefined
+        ? { allowLocalhostIssuers: config.allowLocalhostIssuers }
         : {}),
-      setupTokenTtlSeconds: this.config.setupTokenTtlSeconds,
-      ...(this.config.accountSettingsEncryptionKey
-        ? {
-            accountSettingsEncryptionKey:
-              this.config.accountSettingsEncryptionKey,
-          }
-        : {}),
+      setupTokenTtlSeconds: config.setupTokenTtlSeconds,
+      resolveHomePath: (): string =>
+        runtime
+          .consoleSurfaces({
+            activeId: "auth-service",
+            permissionLevel: "admin",
+            hasActiveSession: true,
+          })
+          .find((surface) => surface.id === "studio")?.href ?? "/",
+      ...(accountSettingsSealer ? { accountSettingsSealer } : {}),
       onAccountDeleted: (actorId): void => {
-        context.accountSettings.accountDeleted(actorId);
+        authAuthority.accountSettings.accountDeleted(actorId);
       },
-      accountSettingsRegistry: context.accountSettings,
+      onIdentityLinked: (linked): void => {
+        // After the sign-in: whoever listens must not hold it up or fail it.
+        void runtime.messaging
+          .broadcast(authIdentityLinkedChannel, linked)
+          .catch((error: unknown) => {
+            runtime.logger.warn("Could not announce a linked identity", {
+              error,
+            });
+          });
+      },
+      onPeopleGroupCreated: (created): void => {
+        void runtime.messaging
+          .broadcast(peopleGroupCreatedChannel, created)
+          .catch((error: unknown) => {
+            runtime.logger.warn("Could not announce a new people group", {
+              error,
+            });
+          });
+      },
+      accountSettingsRegistry: authAuthority.accountSettings.registry,
       autoStartInvitationDeliveryRecovery: false,
-      // The worker serves no `/setup`; a token it issued would replace the
-      // one whose link the web process logged.
-      issuesSetupLinks: !context.executionOnly,
+      // Issued once the brain is ready, which a worker or a one-shot command
+      // never is: a token it issued would replace the one whose link the
+      // running brain logged.
+      issuesSetupLinks: false,
       getInvitationDeliveryProvider: (
         channelType,
       ): ChannelDeliveryProvider | undefined =>
-        context.channels.getDeliveryProvider(channelType),
+        runtime.deliveryProvider(channelType),
       getChannelDescriptor: (channelType): ChannelDescriptor | undefined =>
-        context.channels.getDescriptor(channelType),
+        runtime.channelDescriptor(channelType),
       listChannelDescriptors: (): ChannelDescriptor[] =>
-        context.channels.listDescriptors(),
+        runtime.channelDescriptors(),
       isChannelTypeRegistered: (channelType): boolean =>
-        Boolean(context.channels.getDescriptor(channelType)),
+        Boolean(runtime.channelDescriptor(channelType)),
       getOnboardingDetails: (): Promise<OnboardingDetails> =>
-        resolveOnboardingDetails(context),
-      logger: context.logger,
+        resolveOnboardingDetails(runtime),
+      logger: runtime.logger,
     });
-    await this.service.initialize();
-    const accountSettingsBackend = this.service.getAccountSettingsBackend();
+    await service.initialize();
+    // Closed last, once every binding to it is released.
+    context.lifecycle.onCleanup(() => service.close());
+    const accountSettingsBackend = service.getAccountSettingsBackend();
     if (accountSettingsBackend) {
-      this.unbindAccountSettings = context.accountSettings.bindBackend(
-        accountSettingsBackend,
-      );
+      authAuthority.accountSettings.bindBackend(accountSettingsBackend);
     }
     const principalState =
-      await this.service.initializeConfiguredInterfacePrincipals(
-        context.permissions.getConfiguredPrincipalSeeds(),
+      await service.initializeConfiguredInterfacePrincipals(
+        authAuthority.principals.configuredSeeds(),
       );
-    context.permissions.replaceRuntimePrincipalState(principalState);
-    activeAuthService = this.service;
+    authAuthority.principals.replaceRuntimeState(principalState);
+    authAuthority.bind(service);
 
-    this.unsubscribePrincipalResolver = context.messaging.subscribe(
-      AUTH_PRINCIPAL_RESOLVE_CHANNEL,
-      async (message) => {
-        const parsed = authPrincipalResolveRequestSchema.safeParse(
-          message.payload,
-        );
-        if (!parsed.success) {
-          return { success: false, error: "Invalid auth principal request" };
-        }
-        const principal = await this.getService().resolveActorPrincipal(
-          parsed.data.actor,
-        );
+    // In the worker too: a job runs as its requester, whose account is
+    // resolved where the job runs.
+    runtime.answer(
+      authPrincipalResolveContract,
+      async ({ request }) => {
+        const principal = await service.resolveActorPrincipal(request.actor);
+        return {
+          principal: principal
+            ? {
+                userId: principal.userId,
+                personId: principal.personId,
+                ...(principal.canonicalId
+                  ? { canonicalId: principal.canonicalId }
+                  : {}),
+                displayName: principal.displayName,
+                permissionLevel: principal.permissionLevel,
+              }
+            : null,
+        };
+      },
+      { everyProcess: true },
+    );
+    runtime.registered(() => service.startInvitationDeliveryRecovery());
+    runtime.ready(() => announceSetupLink(runtime, config, service));
+
+    return {
+      service,
+      hasPasskeyCredentials: await service.hasPasskeyCredentials(),
+    };
+  },
+});
+
+/** The tool its class registered under its own name. */
+const withAuthTools = withTools<
+  typeof authServiceConfigSchema,
+  AuthServiceState
+>(withAuthAuthority(authServiceDefinition), ({ state }): readonly Tool[] => [
+  {
+    name: SETUP_URL_TOOL,
+    description:
+      "Get the first-passkey setup URL when passkey setup is required. Admin-only.",
+    inputSchema: {},
+    visibility: "admin",
+    ...(state.hasPasskeyCredentials ? { agentTool: false } : {}),
+    handler: async (): Promise<PasskeySetupToolResponse> => {
+      const { service } = state;
+      if (await service.hasPasskeyCredentials()) {
+        return {
+          success: true,
+          data: { status: "complete" as const },
+        };
+      }
+
+      const setup = await service.getPasskeySetupRequired();
+      if (setup) {
         return {
           success: true,
           data: {
-            principal: principal
-              ? {
-                  userId: principal.userId,
-                  personId: principal.personId,
-                  ...(principal.canonicalId
-                    ? { canonicalId: principal.canonicalId }
-                    : {}),
-                  displayName: principal.displayName,
-                  permissionLevel: principal.permissionLevel,
-                }
-              : null,
+            status: "setup_required" as const,
+            setupUrl: setup.setupUrl,
+            expiresAt: setup.expiresAt,
           },
         };
-      },
-    );
-  }
+      }
 
-  protected override async onRegistrationComplete(): Promise<void> {
-    await this.getService().startInvitationDeliveryRecovery();
-  }
-
-  protected override async onReady(
-    context: ServicePluginContext,
-  ): Promise<void> {
-    await this.requestSetupEmailIfNeeded(context);
-  }
-
-  protected override async onShutdown(): Promise<void> {
-    this.unsubscribePrincipalResolver?.();
-    this.unsubscribePrincipalResolver = undefined;
-    this.unbindAccountSettings?.();
-    this.unbindAccountSettings = undefined;
-    if (activeAuthService === this.service) {
-      activeAuthService = undefined;
-    }
-    await this.service?.close();
-    this.service = undefined;
-  }
-
-  protected override async getTools(): Promise<Tool[]> {
-    const hasPasskeyCredentials =
-      await this.getService().hasPasskeyCredentials();
-
-    return [
-      {
-        name: `${this.id}_get_passkey_setup_url`,
-        description:
-          "Get the first-passkey setup URL when passkey setup is required. Admin-only.",
-        inputSchema: {},
-        visibility: "admin",
-        ...(hasPasskeyCredentials ? { agentTool: false } : {}),
-        handler: async (): Promise<PasskeySetupToolResponse> => {
-          const service = this.getService();
-          if (await service.hasPasskeyCredentials()) {
-            return {
-              success: true,
-              data: { status: "complete" as const },
-            };
-          }
-
-          const setup = await service.getPasskeySetupRequired();
-          if (setup) {
-            return {
-              success: true,
-              data: {
-                status: "setup_required" as const,
-                setupUrl: setup.setupUrl,
-                expiresAt: setup.expiresAt,
-              },
-            };
-          }
-
-          return {
-            success: true,
-            data: {
-              status: "unavailable" as const,
-              reason: "Passkey setup URL is not available.",
-            },
-          };
+      return {
+        success: true,
+        data: {
+          status: "unavailable" as const,
+          reason: "Passkey setup URL is not available.",
         },
-        sideEffects: "none",
-      } satisfies Tool<PasskeySetupToolResponse>,
-    ];
-  }
+      };
+    },
+    sideEffects: "none",
+  } satisfies Tool<PasskeySetupToolResponse>,
+]);
 
-  override getWebRoutes(): WebRouteDefinition[] {
-    const handler = (request: Request): Promise<Response> =>
-      this.getService().handleRequest(request);
-
+/** The auth service's declared package: the routes its class served. */
+export const authServicePackage: ServicePackageDefinition<
+  typeof authServiceConfigSchema
+> = withWebRoutes<typeof authServiceConfigSchema, AuthServiceState>(
+  withAuthTools,
+  ({ state }): readonly WebRouteDefinition[] => {
+    const handler = (
+      request: Request,
+      transport?: WebRouteTransportContext,
+    ): Promise<Response> =>
+      state.service.handleRequest(request, transport?.visitorAddress);
     return [
       {
         path: "/.well-known/oauth-authorization-server",
@@ -381,6 +524,36 @@ export class AuthServicePlugin extends ServicePlugin<
         handler,
       },
       {
+        path: "/.well-known/openid-configuration",
+        method: "GET",
+        public: true,
+        handler,
+      },
+      {
+        path: "/.well-known/openid-configuration",
+        method: "OPTIONS",
+        public: true,
+        handler,
+      },
+      {
+        path: "/userinfo",
+        method: "GET",
+        public: true,
+        handler,
+      },
+      {
+        path: "/userinfo",
+        method: "POST",
+        public: true,
+        handler,
+      },
+      {
+        path: "/userinfo",
+        method: "OPTIONS",
+        public: true,
+        handler,
+      },
+      {
         path: "/.well-known/jwks.json",
         method: "GET",
         public: true,
@@ -401,6 +574,24 @@ export class AuthServicePlugin extends ServicePlugin<
       {
         path: "/.well-known/oauth-protected-resource",
         method: "OPTIONS",
+        public: true,
+        handler,
+      },
+      {
+        path: BRAIN_SIGN_IN_CLIENT_PATH,
+        method: "GET",
+        public: true,
+        handler,
+      },
+      {
+        path: BRAIN_SIGN_IN_START_PATH,
+        method: "POST",
+        public: true,
+        handler,
+      },
+      {
+        path: BRAIN_SIGN_IN_CALLBACK_PATH,
+        method: "GET",
         public: true,
         handler,
       },
@@ -417,7 +608,7 @@ export class AuthServicePlugin extends ServicePlugin<
         handler,
       },
       {
-        path: "/logout",
+        path: PREVIEW_LOGIN_PATH,
         method: "GET",
         public: true,
         handler,
@@ -567,78 +758,26 @@ export class AuthServicePlugin extends ServicePlugin<
         handler,
       },
     ];
-  }
+  },
+);
 
-  getService(): AuthService {
-    if (!this.service) {
-      throw new Error("AuthServicePlugin has not been registered");
-    }
-    return this.service;
-  }
-
-  private async requestSetupEmailIfNeeded(
-    context: ServicePluginContext,
-  ): Promise<void> {
-    if (!this.config.setupEmail) return;
-
-    const service = this.getService();
-    if (await service.hasPasskeyCredentials()) return;
-
-    const setup = await service.getPasskeySetupRequiredForDelivery();
-    if (!setup) return;
-
-    const recipient = this.config.setupEmail;
-    if (await service.hasSetupEmailDelivery(setup.setupTokenId, recipient)) {
-      return;
-    }
-
-    const greetingName =
-      this.config.anchor === "person"
-        ? await resolveProfileDisplayName(
-            context,
-            "anchor-profile/anchor-profile",
-          )
-        : undefined;
-    const { links } = await resolveOnboardingDetails(context);
-    const email = renderOnboardingEmail({
-      kind: "anchor-setup",
-      setupUrl: setup.setupUrl,
-      expiresAt: setup.expiresAt,
-      links,
-      ...(greetingName ? { greetingName } : {}),
-    });
-    const response = await context.messaging.send({
-      type: NOTIFICATIONS_SEND,
-      payload: {
-        recipient: { type: "email", address: recipient },
-        title: email.subject,
-        body: email.text,
-        html: email.html,
-        sensitivity: "secret",
-      },
-    });
-
-    if (!("success" in response) || !response.success || !response.data) {
-      context.logger.warn("Passkey setup email delivery was not confirmed");
-      return;
-    }
-
-    const parsed = sendNotificationResultSchema.safeParse(response.data);
-    if (!parsed.success || parsed.data.status !== "sent") {
-      context.logger.warn("Passkey setup email delivery was not confirmed");
-      return;
-    }
-
-    await service.recordSetupEmailDelivery(
-      setup.setupTokenId,
-      recipient,
-      parsed.data.deliveryId ? { deliveryId: parsed.data.deliveryId } : {},
-    );
-  }
+/** The auth service, installed under the plugin id its class had. */
+export function authServicePlugin(config: AuthServiceConfigInput = {}): Plugin {
+  const [plugin] = instantiatePluginPackageDefinition(
+    authServicePackage,
+    config,
+    { name: packageJson.name, version: packageJson.version },
+    { pluginId: "auth-service" },
+  );
+  if (!plugin) throw new Error("The auth service did not install");
+  return plugin;
 }
 
-export function authServicePlugin(
-  config: AuthServiceConfigInput = {},
-): AuthServicePlugin {
-  return new AuthServicePlugin(config);
+/** The auth service a brain bound, read from its auth registry. */
+export function authServiceOf(registry: { get(): unknown }): AuthService {
+  const service = registry.get();
+  if (!(service instanceof AuthService)) {
+    throw new Error("No auth service is bound");
+  }
+  return service;
 }

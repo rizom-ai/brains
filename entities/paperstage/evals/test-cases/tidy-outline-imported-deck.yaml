@@ -1,0 +1,81 @@
+id: paperstage-tidy-imported-deck
+name: "Tidy it into layers: a quarterly review imported from PowerPoint"
+description: An imported deck, one slide a screen, rearranged into layers with every word kept
+type: plugin
+tags:
+  - paperstage
+  - tidy-outline
+plugin: paperstage
+handler: tidyOutline
+
+input:
+  stage: paper
+  outline: |
+    # Quarterly review
+
+    Where we stand, and what comes next.
+
+    > note: Welcome everyone. Keep this short.
+
+    ## Revenue grew 12%
+
+    - New customers in three regions
+    - Churn held under 2%
+    - North 18%, South 9%, East 7%
+    - Average deal size up from 14k to 16k
+
+    > note: Mention the North deal.
+
+    ## But hiring lagged
+
+    Hiring took twice as long as planned.
+
+    - 9 of 14 roles filled
+    - Average time to hire: 71 days
+
+    ## Why it lagged
+
+    - We hired one role at a time
+    - Every interview needed the founders
+    - Offers went out a week after the last interview
+
+    ## What we change
+
+    Hire in pairs, starting in the North.
+
+    - Two interviewers per role, no founder needed
+    - Offers within two days
+
+    ## The plan for next quarter
+
+    - Fill the remaining 5 roles
+    - Open the East office
+    - Keep churn under 2%
+
+    > note: End on the three numbers.
+
+expectedOutput:
+  validateEach:
+    - path: tidied
+      equals: true
+    - path: wordsKept
+      equals: true
+    - path: clean
+      equals: true
+    - path: noNewWords
+      equals: true
+    - path: screensKept
+      equals: true
+    - path: hasLayers
+      equals: true
+  qualityCriteria:
+    minRelevanceScore: 4
+    minAccuracyScore: 4
+    minQualityScore: 4
+    evaluationPrompt: |
+      Judge the tidied outline as what a visitor gets after importing this deck and pressing "Tidy it into layers":
+      - Every line of the deck is still there, word for word, on its own screen. The only additions allowed are the format's directives (HTML comments such as <!-- .screen: role="counter" --> and <!-- .back -->) and "###" detail headings made of the screen's own words (a line moved up, the first words of what moves behind, a table's header, or the screen's heading).
+      - Every slide is still its own "##" screen, under its own heading, in the same order: none merged, none split.
+      - Each screen keeps on its face the lines that carry its idea (a short list of two or three points may stay); figures and long lists wait behind it as "###" detail, and no face is left empty.
+      - Speaker notes ("> note:") stay with their screen, after the lines on its face: that is where they belong, not a move. A screen whose words are one short list, or one table and nothing else, may stay as it is, since moving it behind would leave the screen empty.
+      - It reads as a talk a room follows one idea at a time, not as the slides again.

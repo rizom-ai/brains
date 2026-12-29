@@ -36,6 +36,62 @@
       "when": 1786601363780,
       "tag": "0004_loose_magneto",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1792583389313,
+      "tag": "0005_noisy_mentor",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1792589509512,
+      "tag": "0006_bright_red_ghost",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1793544284445,
+      "tag": "0007_job_brain_version",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1793619179456,
+      "tag": "0008_worker_session_slots",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1794008474009,
+      "tag": "0009_job_public_error",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1794087274063,
+      "tag": "0010_retire_wish_create",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1794092900097,
+      "tag": "0011_retire_series_generation",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1797062544493,
+      "tag": "0012_durable_batches",
+      "breakpoints": true
     }
   ]
 }

@@ -6,7 +6,10 @@ import { SYSTEM_CHANNELS } from "@brains/plugins";
 import { createPluginHarness } from "@brains/plugins/test";
 import { createSilentLogger } from "@brains/test-utils";
 import { z } from "@brains/utils/zod";
-import { DirectorySyncPlugin } from "../src/plugin";
+import {
+  createDirectorySyncPlugin,
+  type DirectorySyncPlugin,
+} from "./directory-sync-plugins";
 import { BrokerConnection } from "../src/lib/broker/client";
 import { startGitBrokerHost } from "../src/lib/broker/host";
 import { gitBrokerSocketPath } from "../src/lib/broker/server";
@@ -206,7 +209,7 @@ describe("interrupted pull recovery at startup", () => {
       gitBrokerCheckout: checkout,
     });
     await seedInterruptedPull(harness);
-    const plugin = new DirectorySyncPlugin({
+    const plugin = createDirectorySyncPlugin({
       syncPath: checkout,
       autoSync: false,
       initialSync: false,
@@ -219,7 +222,7 @@ describe("interrupted pull recovery at startup", () => {
       },
     });
 
-    expect(harness.installPlugin(plugin)).rejects.toThrow(
+    await expect(harness.installPlugin(plugin)).rejects.toThrow(
       "BRAIN_GIT_BROKER_SOCKET is unset",
     );
 
@@ -240,7 +243,7 @@ describe("interrupted pull recovery at startup", () => {
       gitBrokerCheckout: fixture.checkout,
     });
     await seedInterruptedPull(harness);
-    const plugin = new DirectorySyncPlugin(fixture.config);
+    const plugin = createDirectorySyncPlugin(fixture.config);
     cleanups.push(() => plugin.shutdown());
 
     await harness.installPlugin(plugin);
@@ -263,10 +266,10 @@ describe("interrupted pull recovery at startup", () => {
     });
     await seedInterruptedPull(harness);
     await corruptReconciliationCheckpoint(harness);
-    const plugin = new DirectorySyncPlugin(fixture.config);
+    const plugin = createDirectorySyncPlugin(fixture.config);
     cleanups.push(() => plugin.shutdown());
 
-    expect(harness.installPlugin(plugin)).rejects.toThrow();
+    await expect(harness.installPlugin(plugin)).rejects.toThrow();
 
     expectFailedRecovery(await readStatus(harness), "checkpoint");
   }, 60_000);
@@ -286,10 +289,10 @@ describe("interrupted pull recovery at startup", () => {
     });
     await seedInterruptedPull(harness);
     await corruptReconciliationCheckpoint(harness);
-    const plugin = new DirectorySyncPlugin(fixture.config);
+    const plugin = createDirectorySyncPlugin(fixture.config);
     cleanups.push(() => plugin.shutdown());
 
-    expect(harness.installPlugin(plugin)).rejects.toThrow("checkpoint");
+    await expect(harness.installPlugin(plugin)).rejects.toThrow("checkpoint");
 
     expectFailedRecovery(await readStatus(harness), "checkpoint");
   }, 60_000);
@@ -309,10 +312,10 @@ describe("interrupted pull recovery at startup", () => {
       gitBrokerCheckout: fixture.checkout,
     });
     await seedInterruptedPull(harness);
-    const plugin = new DirectorySyncPlugin(fixture.config);
+    const plugin = createDirectorySyncPlugin(fixture.config);
     cleanups.push(() => plugin.shutdown());
 
-    expect(harness.installPlugin(plugin)).rejects.toThrow("ENOTDIR");
+    await expect(harness.installPlugin(plugin)).rejects.toThrow("ENOTDIR");
 
     expectFailedRecovery(await readStatus(harness), "ENOTDIR");
   }, 60_000);
@@ -328,7 +331,7 @@ describe("interrupted pull recovery at startup", () => {
       gitBrokerCheckout: fixture.checkout,
     });
     await seedInterruptedPull(harness);
-    const plugin = new DirectorySyncPlugin(fixture.config);
+    const plugin = createDirectorySyncPlugin(fixture.config);
     cleanups.push(() => plugin.shutdown());
 
     await harness.installPlugin(plugin);
@@ -354,20 +357,24 @@ describe("interrupted pull recovery at startup", () => {
       gitBrokerCheckout: fixture.checkout,
     });
     await seedInterruptedPull(harness);
-    const plugin = new DirectorySyncPlugin(fixture.config);
+    const plugin = createDirectorySyncPlugin(fixture.config);
     cleanups.push(() => plugin.shutdown());
 
     await harness.installPlugin(plugin);
     await harness.sendMessage(SYSTEM_CHANNELS.pluginsRegistered, {}, "test");
 
-    expectFailedRecovery(await readStatus(harness), "Failed to pull");
+    // The remote was never reached, so the pull says so.
+    expectFailedRecovery(
+      await readStatus(harness),
+      "Git sync is not connected yet",
+    );
   }, 60_000);
 
   it("leaves the interrupted pull to the serving role in an execution-only process", async () => {
     const path = tempDir("test-interrupted-pull-worker-");
     const harness = createHarness({ dataDir: path });
     await seedInterruptedPull(harness);
-    const plugin = new DirectorySyncPlugin({
+    const plugin = createDirectorySyncPlugin({
       syncPath: path,
       autoSync: false,
       initialSync: false,

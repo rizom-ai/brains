@@ -1,89 +1,79 @@
-import { ENTITY_CHANNELS } from "@brains/contracts";
+import {
+  entityDeletedChannel,
+  entityCreatedChannel,
+  entityUpdatedChannel,
+} from "./entity-event-channels";
 import type { EntityDB } from "./db";
 import { EntityMutationReceiptStore } from "./entity-mutation-receipt-store";
 import {
   EntityMutationAlreadyAppliedError,
   type EntityMutationReceipt,
+  type EntityMutationReceiptEntry,
   type EntityMutationReceiptKey,
 } from "./entity-mutation-receipt";
 import { snapshotEntityMutation } from "./entity-mutation-request";
 import type { EmbeddingDB } from "./db/embedding-db";
-import type {
-  AssetTransaction,
-  SqliteAssetRepository,
-  StagedAsset,
-} from "./sqlite-asset-repository";
+import type { SqliteAssetRepository } from "./sqlite-asset-repository";
 import type {
   BaseEntity,
   EntityJobOptions,
-  EntityMutationEventContext,
   EntityMutationResult,
   EmbeddingBackfillResult,
   EmbeddingIndexStats,
   StoreEmbeddingData,
   EntityEventBus,
   DeleteEntityRequest,
+  RenameEntityRequest,
+  RenameEntityResult,
   CreateEntityRequest,
   UpdateEntityRequest,
-  UpdateEntityOptions,
   FoldEntityRequest,
   ApplyEntityMutationOnceRequest,
   UpsertEntityRequest,
   EntityRegistry,
   EntityMutationAdmission,
 } from "./types";
-import type { EntitySerializer } from "./entity-serializer";
+import type { RestatedEntity, StoredFormRewrite } from "./types";
+import { type EntitySerializer } from "./entity-serializer";
 import type { EntityQueries } from "./entity-queries";
 import type { ProjectionStore } from "./projection-store";
-import type {
-  EntityExportStore,
-  EntityExportTransaction,
-} from "./entity-export-store";
+import type { EntityExportStore } from "./entity-export-store";
+import { sameBrains } from "@brains/contracts";
 import type { IJobQueueService } from "@brains/job-queue";
-import { createId } from "@brains/utils/id";
 import { z } from "@brains/utils/zod";
 import type { Logger } from "@brains/utils/logger";
-import { computeContentHash } from "@brains/utils/hash";
+import { FileTextIndex } from "./file-text-index";
+import { EntityEventPublisher } from "./entity-event-publisher";
+import { pruneEntityFtsIfExcluded } from "./entity-search-text";
+import { StoredFormRewriter } from "./stored-form-rewriter";
 import { entities } from "./schema/entities";
+import { assertNotFrozen } from "./current-entities";
+import { allocatedStub, failedStub } from "./generation-retention";
+import { sharingKeyForUpdate } from "./entity-sharing";
 import type { ProjectionChangedTarget } from "./schema/projection-state";
 import {
   EmbeddingIndexCoordinator,
   type EnqueueEmbeddingInput,
 } from "./embedding-index-coordinator";
-import type { EntityTransaction } from "./projection-transaction-runner";
-import { and, eq, sql } from "drizzle-orm";
-import {
-  entityWriteConditionSchema,
-  EntityWriteConflictError,
-} from "./entity-write-contracts";
+import { and, eq } from "drizzle-orm";
+import { EntityWriteConflictError } from "./entity-write-contracts";
 import {
   assertEntityWriteCondition,
-  type EntityWritePrecondition,
+  StaleEntityUpdateError,
 } from "./entity-write-state";
-import { entityRevision, stableJson } from "./entity-revision";
+import { entityRevision } from "./entity-revision";
+import { internalFullScope } from "./internal-scope";
 import {
-  isSchemaPhaseValidationError,
-  toEntityValidationError,
-} from "./errors";
-
-/** Shared by ordinary mutations and atomic projection upserts. */
-export async function validatePersist(
-  registry: EntityRegistry,
-  entity: BaseEntity,
-  operation: "create" | "update",
-): Promise<void> {
-  try {
-    await registry.getPersistValidator(entity.entityType)?.(entity, {
-      operation,
-    });
-  } catch (error) {
-    // A validator that finds the content itself invalid says so with a
-    // schema-phase error, which sync quarantines; any other refusal is a live
-    // policy, which sync retries.
-    if (isSchemaPhaseValidationError(error)) throw error;
-    throw toEntityValidationError(entity.entityType, error, "persist") ?? error;
-  }
-}
+  EntityWritePlanner,
+  type EntityCreatePlan,
+  type EntityUpdatePlan,
+  type FoldRemoval,
+} from "./entity-write-planner";
+import { EntityWriteRecorder } from "./entity-write-recorder";
+import { quotingOf, TRANSLATION_TYPE, versionsOf } from "./entity-dependents";
+import { EntityDeletion, type ReserveUnusedArtifact } from "./entity-deletion";
+import { EntityRenamer } from "./entity-renamer";
+import { assertStaysOnTheSite } from "./public-entry-guard";
 
 function isUniqueConstraintError(error: unknown): boolean {
   // Drizzle wraps the LibsqlError, so walk the cause chain
@@ -98,43 +88,11 @@ function isUniqueConstraintError(error: unknown): boolean {
   return false;
 }
 
-class StaleEntityUpdateError extends Error {}
-
 const foldSourceSchema = z.strictObject({
   entityType: z.string().min(1),
   id: z.string().min(1),
   expectedRevision: z.string().min(1),
 });
-interface FoldRemoval {
-  condition: EntityWritePrecondition;
-  prior: BaseEntity;
-}
-
-/** What the final in-transaction checks see of an entity about to be written. */
-interface EntityWriteGuard {
-  /** Carries the final ID. */
-  entity: BaseEntity;
-  markdown: string;
-  metadata: Record<string, unknown>;
-  contentHash: string;
-  stagedAsset: StagedAsset | undefined;
-  options: Pick<UpdateEntityOptions, "signal" | "beforeWrite"> | undefined;
-  assertGroupingsCurrent: () => Promise<void>;
-}
-
-/** A validated, serialized update and the stored row it replaces. */
-interface EntityUpdatePlan extends EntityWriteGuard {
-  options: UpdateEntityOptions | undefined;
-  precondition: EntityWritePrecondition | undefined;
-  fold: FoldRemoval | undefined;
-  receipt: EntityMutationReceiptKey | undefined;
-  previousMetadata: BaseEntity["metadata"];
-  /** Every persisted field already matches the stored row. */
-  unchanged: boolean;
-}
-
-type PreparedEntityUpdate =
-  { stale: true; entityId: string } | { stale: false; plan: EntityUpdatePlan };
 
 /** The stored content hash no longer matches the caller's expectation. */
 function contentConflict(entityId: string): EntityMutationResult {
@@ -147,6 +105,7 @@ export interface EntityMutationDeps {
   entitySerializer: EntitySerializer;
   entityQueries: EntityQueries;
   jobQueueService: IJobQueueService;
+  reserveChatArtifact?: ReserveUnusedArtifact | undefined;
   logger: Logger;
   messageBus?: EntityEventBus;
   mutationAdmission?: EntityMutationAdmission;
@@ -156,6 +115,7 @@ export interface EntityMutationDeps {
   projectionNow: () => number;
   /** Embedding DB for writes (separate from entity DB). */
   embeddingDb: EmbeddingDB;
+  embeddingDbPath: string;
   embeddingsEnabled: boolean;
   /** Retries refused embedding enqueues; see EmbeddingIndexCoordinator. */
   embeddingRetries?: ConstructorParameters<
@@ -173,14 +133,18 @@ export class EntityMutations {
   private entityRegistry: EntityRegistry;
   private entitySerializer: EntitySerializer;
   private entityQueries: EntityQueries;
-  private messageBus?: EntityEventBus;
+  private readonly events: EntityEventPublisher;
   private mutationAdmission?: EntityMutationAdmission;
   private readonly projectionStore: ProjectionStore;
-  private readonly assetRepository: SqliteAssetRepository;
-  private readonly entityExportStore: EntityExportStore;
-  private readonly projectionNow: () => number;
   private readonly embeddingIndex: EmbeddingIndexCoordinator;
+  /** Text read from stored files, for the types found by it. */
+  public readonly fileText: FileTextIndex;
   private projectionWakeup: (() => Promise<void>) | undefined;
+  private readonly storedForms: StoredFormRewriter;
+  private readonly planner: EntityWritePlanner;
+  private readonly recorder: EntityWriteRecorder;
+  private readonly deletion: EntityDeletion;
+  private readonly renamer: EntityRenamer;
   private logger: Logger;
 
   constructor(deps: EntityMutationDeps) {
@@ -190,25 +154,94 @@ export class EntityMutations {
     this.entitySerializer = deps.entitySerializer;
     this.entityQueries = deps.entityQueries;
     this.projectionStore = deps.projectionStore;
-    this.assetRepository = deps.assetRepository;
-    this.entityExportStore = deps.entityExportStore;
-    this.projectionNow = deps.projectionNow;
     this.logger = deps.logger.child("EntityMutations");
+    this.events = new EntityEventPublisher(deps.messageBus, this.logger);
     this.embeddingIndex = new EmbeddingIndexCoordinator({
       entityDb: deps.db,
       embeddingDb: deps.embeddingDb,
+      embeddingDbPath: deps.embeddingDbPath,
       entityRegistry: deps.entityRegistry,
       jobQueueService: deps.jobQueueService,
       logger: this.logger,
       embeddingsEnabled: deps.embeddingsEnabled,
       retries: deps.embeddingRetries,
     });
-    if (deps.messageBus) {
-      this.messageBus = deps.messageBus;
-    }
+    this.storedForms = new StoredFormRewriter({
+      db: deps.db,
+      entityRegistry: deps.entityRegistry,
+      entitySerializer: deps.entitySerializer,
+      projectionStore: deps.projectionStore,
+      entityExportStore: deps.entityExportStore,
+      embeddingIndex: this.embeddingIndex,
+      projectionNow: deps.projectionNow,
+      logger: this.logger,
+    });
+    this.fileText = new FileTextIndex({
+      db: deps.db,
+      entityRegistry: deps.entityRegistry,
+      jobQueueService: deps.jobQueueService,
+      embeddingIndex: this.embeddingIndex,
+      runTransaction: deps.projectionStore.runTransaction.bind(
+        deps.projectionStore,
+      ),
+      runWrite: deps.projectionStore.runSqliteWrite.bind(deps.projectionStore),
+      readAsset: deps.assetRepository.read.bind(deps.assetRepository),
+      logger: this.logger,
+      onRead: async (entries): Promise<void> => {
+        await Promise.all(
+          entries.map((entry) => this.events.fileTextRead(entry)),
+        );
+      },
+    });
     if (deps.mutationAdmission) {
       this.mutationAdmission = deps.mutationAdmission;
     }
+    this.planner = new EntityWritePlanner({
+      db: deps.db,
+      entityRegistry: deps.entityRegistry,
+      entitySerializer: deps.entitySerializer,
+      entityQueries: deps.entityQueries,
+      assetRepository: deps.assetRepository,
+      logger: this.logger,
+    });
+    this.recorder = new EntityWriteRecorder({
+      entityRegistry: deps.entityRegistry,
+      assetRepository: deps.assetRepository,
+      entityExportStore: deps.entityExportStore,
+      mutationReceipts: this.mutationReceipts,
+      projectionNow: deps.projectionNow,
+    });
+    const notifyProjectionScheduler = (): Promise<void> =>
+      this.notifyProjectionScheduler();
+    this.deletion = new EntityDeletion({
+      db: deps.db,
+      reserveChatArtifact: deps.reserveChatArtifact,
+      reserveJobArtifact: deps.jobQueueService.reserveUnusedArtifact?.bind(
+        deps.jobQueueService,
+      ),
+      entityRegistry: deps.entityRegistry,
+      entitySerializer: deps.entitySerializer,
+      entityQueries: deps.entityQueries,
+      mutationAdmission: deps.mutationAdmission,
+      projectionStore: deps.projectionStore,
+      embeddingIndex: this.embeddingIndex,
+      events: this.events,
+      recorder: this.recorder,
+      notifyProjectionScheduler,
+      logger: this.logger,
+    });
+    this.renamer = new EntityRenamer({
+      entityRegistry: deps.entityRegistry,
+      entitySerializer: deps.entitySerializer,
+      entityQueries: deps.entityQueries,
+      mutationAdmission: deps.mutationAdmission,
+      projectionStore: deps.projectionStore,
+      embeddingIndex: this.embeddingIndex,
+      events: this.events,
+      recorder: this.recorder,
+      projectionNow: deps.projectionNow,
+      notifyProjectionScheduler,
+    });
   }
 
   public setProjectionWakeup(wakeup: () => Promise<void>): () => void {
@@ -221,9 +254,6 @@ export class EntityMutations {
     };
   }
 
-  /**
-   * Create a new entity (returns immediately, embedding generated in background)
-   */
   public getEntityMutationReceipt(
     key: EntityMutationReceiptKey,
   ): Promise<EntityMutationReceipt | null> {
@@ -242,11 +272,12 @@ export class EntityMutations {
         receipt: await this.mutationReceipts.completeWithoutWrite(key),
         applied: false,
       };
+    const entry = { ...key, followUps: mutation.followUps };
     try {
       const result =
         mutation.operation === "create"
-          ? await this.writeCreatedEntity(mutation.request, key)
-          : await this.writeUpdatedEntity(mutation.request, undefined, key);
+          ? await this.writeCreatedEntity(mutation.request, entry)
+          : await this.writeUpdatedEntity(mutation.request, undefined, entry);
       if (result.skipReason === "content-conflict") {
         throw new EntityWriteConflictError(
           mutation.request.entity.entityType,
@@ -264,6 +295,9 @@ export class EntityMutations {
     }
   }
 
+  /**
+   * Create a new entity (returns immediately, embedding generated in background)
+   */
   public createEntity<T extends BaseEntity>(
     request: CreateEntityRequest<T>,
   ): Promise<EntityMutationResult> {
@@ -272,164 +306,94 @@ export class EntityMutations {
 
   private async writeCreatedEntity<T extends BaseEntity>(
     request: CreateEntityRequest<T>,
-    receipt?: EntityMutationReceiptKey,
+    receipt?: EntityMutationReceiptEntry,
   ): Promise<EntityMutationResult> {
-    const { entity, options, preparedAsset } = request;
-    options?.signal?.throwIfAborted();
-    const condition =
-      options?.conditionalWrite &&
-      entityWriteConditionSchema.parse(options.conditionalWrite);
-    if (
-      condition &&
-      (condition.expectedRevision !== null ||
-        options.deduplicateId ||
-        !entity.id)
-    ) {
-      throw new Error(
-        "Conditional creation requires an explicit ID, an absent precondition, and no deduplication",
-      );
-    }
-    const precondition: EntityWritePrecondition | undefined = condition
-      ? {
-          ...condition,
-          entityType: entity.entityType,
-          entityId: entity.id ?? "",
-        }
-      : undefined;
-    this.logger.debug(
-      `Creating entity asynchronously of type: ${entity["entityType"]}`,
-    );
-
-    const assertGroupingsCurrent =
-      this.entityRegistry.captureGroupingWriteGuard(entity.entityType);
-    // Generate ID, timestamps, and contentHash if not provided
-    const now = new Date().toISOString();
-    const entityWithDefaults = {
-      ...entity,
-      id: entity.id ?? createId(),
-      created: entity.created ?? now,
-      updated: entity.updated ?? now,
-      contentHash: computeContentHash(entity.content),
-    };
-
-    // Validate entity against its schema
-    const validatedEntity = this.entityRegistry.validateEntity(
-      entity["entityType"],
-      entityWithDefaults,
-    );
-
-    await validatePersist(this.entityRegistry, validatedEntity, "create");
-    options?.signal?.throwIfAborted();
-
-    // Prepare entity for storage
-    const { markdown, metadata } =
-      this.entitySerializer.prepareEntityForStorage(
-        validatedEntity,
-        validatedEntity.entityType,
-      );
-
-    // Compute contentHash from the serialized markdown
-    const contentHash = computeContentHash(markdown);
-    const stagedAsset = this.stageAsset(
-      validatedEntity.entityType,
-      validatedEntity.content,
-      markdown,
-      preparedAsset,
-    );
-
-    // Resolve final ID (may deduplicate on collision)
-    let finalId = validatedEntity.id;
-    if (options?.deduplicateId) {
-      finalId = await this.resolveUniqueId(
-        validatedEntity.id,
-        validatedEntity.entityType,
-      );
-    }
+    const plan = await this.planner.prepareCreate(request, receipt);
 
     await this.mutationAdmission?.assertMutationAdmission({
       operation: "create",
-      entityType: validatedEntity.entityType,
-      entityId: finalId,
+      entityType: plan.entity.entityType,
+      entityId: plan.entity.id,
     });
 
-    // Persist the entity, search row, and scheduler journal atomically.
+    await this.commitCreate(plan);
+    return this.afterCreateCommit(plan);
+  }
+
+  /**
+   * Commit the created row with its FTS, both durable journals and its
+   * receipt in one transaction.
+   */
+  private async commitCreate(plan: EntityCreatePlan): Promise<void> {
+    const { entity, options, precondition, receipt, markdown, metadata } = plan;
     await this.projectionStore.withDirtyInput(
-      {
-        sourceType: validatedEntity.entityType,
-        sourceId: finalId,
-        revision: entityRevision({
-          contentHash,
-          metadata,
-          visibility: validatedEntity.visibility,
-        }),
-        operation: "upsert",
-        markedAt: this.projectionNow(),
-      },
+      this.recorder.dirtyUpsert(plan),
       async (transaction) => {
         if (receipt)
           await this.mutationReceipts.assertVacant(transaction, receipt);
         if (precondition)
-          await assertEntityWriteCondition(
-            transaction,
-            precondition,
-            validatedEntity,
-          );
-        await this.guardEntityWrite(transaction, {
-          entity: { ...validatedEntity, id: finalId },
-          markdown,
-          metadata,
-          contentHash,
-          stagedAsset,
-          options,
-          assertGroupingsCurrent,
-        });
-        // Once the entity write starts, settle the complete atomic mutation.
+          await assertEntityWriteCondition(transaction, precondition, entity);
+        await this.recorder.guardEntityWrite(transaction, plan);
+        // Cancellation after this boundary must not split the entity from its journals.
         await transaction.insert(entities).values({
-          id: finalId,
-          entityType: validatedEntity.entityType,
+          id: entity.id,
+          entityType: entity.entityType,
           content: markdown,
-          contentHash,
-          visibility: validatedEntity.visibility,
+          contentHash: plan.contentHash,
+          visibility: entity.visibility,
+          groups: entity.groups ?? null,
+          fromBrains: entity.fromBrains ?? null,
+          quotedBrains: plan.quotedBrains.length ? plan.quotedBrains : null,
+          generationStub: options?.generationStub ? allocatedStub(plan) : null,
           metadata,
-          created: new Date(validatedEntity.created).getTime(),
-          updated: new Date(validatedEntity.updated).getTime(),
+          created: new Date(entity.created).getTime(),
+          updated: new Date(entity.updated).getTime(),
         });
-        await this.recordEntityUpsert(
+        await this.recorder.recordEntityUpsert(
           transaction,
           {
             operation: "create",
-            entityType: validatedEntity.entityType,
-            entityId: finalId,
+            entityType: entity.entityType,
+            entityId: entity.id,
             markdown,
+            contentHash: plan.contentHash,
+            metadata,
           },
           receipt,
           options?.persistenceOrigin,
         );
       },
     );
+  }
+
+  private async afterCreateCommit(
+    plan: EntityCreatePlan,
+  ): Promise<EntityMutationResult> {
+    const { entity, options } = plan;
     await this.notifyProjectionScheduler();
 
     this.logger.debug(
-      `Persisted entity ${validatedEntity.entityType}:${finalId} immediately`,
+      `Persisted entity ${entity.entityType}:${entity.id} immediately`,
     );
 
-    await this.emitEntityEvent(
-      ENTITY_CHANNELS.created,
-      validatedEntity.entityType,
-      finalId,
-      {
-        ...validatedEntity,
-        id: finalId,
-      },
-      undefined,
-      options?.eventContext,
-    );
+    await this.events.changed(entityCreatedChannel, {
+      entityType: entity.entityType,
+      entityId: entity.id,
+      entity,
+      eventContext: options?.eventContext,
+    });
+    await this.fileText.afterWrite({
+      entityType: entity.entityType,
+      content: plan.markdown,
+      contentHash: plan.contentHash,
+      metadata: plan.metadata,
+    });
 
     return this.enqueueEmbedding(
       {
-        entityId: finalId,
-        entityType: validatedEntity.entityType,
-        contentHash,
+        entityId: entity.id,
+        entityType: entity.entityType,
+        contentHash: plan.contentHash,
         operation: "create",
       },
       options,
@@ -460,7 +424,7 @@ export class EntityMutations {
     const priorData = await this.entityQueries.getEntityData(
       source.entityType,
       source.id,
-      "restricted",
+      internalFullScope("fold revision check, internal mutation"),
     );
     if (!priorData || entityRevision(priorData) !== source.expectedRevision) {
       throw new EntityWriteConflictError(source.entityType, source.id);
@@ -476,7 +440,14 @@ export class EntityMutations {
     });
     return this.writeUpdatedEntity(
       {
-        entity,
+        // What is folded in brings the brains it was written from.
+        entity: {
+          ...entity,
+          fromBrains: [
+            ...(entity.fromBrains ?? []),
+            ...(prior.fromBrains ?? []),
+          ],
+        },
         options: {
           ...options,
           conditionalWrite: { expectedRevision: targetRevision },
@@ -496,9 +467,11 @@ export class EntityMutations {
   private async writeUpdatedEntity<T extends BaseEntity>(
     request: UpdateEntityRequest<T>,
     fold?: FoldRemoval,
-    receipt?: EntityMutationReceiptKey,
+    receipt?: EntityMutationReceiptEntry,
+    /** It brings an entity after the entry it follows, already written. */
+    follows = false,
   ): Promise<EntityMutationResult> {
-    const prepared = await this.prepareUpdate(request, fold, receipt);
+    const prepared = await this.planner.prepareUpdate(request, fold, receipt);
     if (prepared.stale) return contentConflict(prepared.entityId);
     const { plan } = prepared;
     if (plan.unchanged) return this.refreshUnchangedEntity(plan);
@@ -509,147 +482,9 @@ export class EntityMutations {
       entityId: plan.entity.id,
     });
 
-    if ((await this.commitUpdate(plan)) === "stale")
-      return contentConflict(plan.entity.id);
-    return this.afterUpdateCommit(plan);
-  }
-
-  /**
-   * Validate and serialize an update, read the row it replaces, and settle
-   * every check that can refuse or skip it before a transaction opens.
-   */
-  private async prepareUpdate<T extends BaseEntity>(
-    request: UpdateEntityRequest<T>,
-    fold: FoldRemoval | undefined,
-    receipt: EntityMutationReceiptKey | undefined,
-  ): Promise<PreparedEntityUpdate> {
-    const { entity, options, preparedAsset } = request;
-    options?.signal?.throwIfAborted();
-    const condition =
-      options?.conditionalWrite &&
-      entityWriteConditionSchema.parse(options.conditionalWrite);
-    if (
-      condition &&
-      (condition.expectedRevision === null ||
-        options.expectedContentHash !== undefined)
-    ) {
-      throw new Error(
-        "Conditional replacement requires a revision and cannot combine preconditions",
-      );
-    }
-    const precondition: EntityWritePrecondition | undefined = condition
-      ? { ...condition, entityType: entity.entityType, entityId: entity.id }
-      : undefined;
-    this.logger.debug(
-      `Updating entity asynchronously: ${entity.entityType} with ID ${entity.id}`,
-    );
-
-    const assertGroupingsCurrent =
-      this.entityRegistry.captureGroupingWriteGuard(entity.entityType);
-    // Validate and serialize first to compute the new content hash
-    const updatedEntity = {
-      ...entity,
-      updated: new Date().toISOString(),
-      contentHash: computeContentHash(entity.content),
-    };
-
-    const validatedEntity = this.entityRegistry.validateEntity(
-      entity.entityType,
-      updatedEntity,
-    );
-
-    await validatePersist(this.entityRegistry, validatedEntity, "update");
-    options?.signal?.throwIfAborted();
-
-    const { markdown, metadata } =
-      this.entitySerializer.prepareEntityForStorage(
-        validatedEntity,
-        validatedEntity.entityType,
-      );
-
-    const contentHash = computeContentHash(markdown);
-
-    // Skip update only when all persisted fields are unchanged. Metadata-only
-    // updates can leave serialized markdown/contentHash unchanged for adapters
-    // that preserve frontmatter from content, but those DB metadata changes must
-    // still persist for filtering/projections.
-    const existing = await this.db
-      .select({
-        contentHash: entities.contentHash,
-        visibility: entities.visibility,
-        metadata: entities.metadata,
-      })
-      .from(entities)
-      .where(
-        and(
-          eq(entities.id, validatedEntity.id),
-          eq(entities.entityType, validatedEntity.entityType),
-        ),
-      )
-      .limit(1);
-
-    const existingEntity = existing.at(0);
-
-    if (!existingEntity) {
-      if (precondition)
-        throw new EntityWriteConflictError(
-          precondition.entityType,
-          precondition.entityId,
-        );
-      throw new Error(
-        `Entity not found: ${validatedEntity.entityType}:${validatedEntity.id}`,
-      );
-    }
-
-    if (
-      options?.expectedContentHash !== undefined &&
-      existingEntity.contentHash !== options.expectedContentHash
-    ) {
-      this.logger.debug(
-        `Skipping stale update for ${validatedEntity.entityType}:${validatedEntity.id}`,
-      );
-      return { stale: true, entityId: validatedEntity.id };
-    }
-
-    if (
-      fold &&
-      (validatedEntity.visibility !== fold.prior.visibility ||
-        existingEntity.visibility !== fold.prior.visibility)
-    ) {
-      throw new EntityWriteConflictError(
-        validatedEntity.entityType,
-        validatedEntity.id,
-      );
-    }
-    const stagedAsset = this.stageAsset(
-      validatedEntity.entityType,
-      validatedEntity.content,
-      markdown,
-      preparedAsset,
-    );
-
-    return {
-      stale: false,
-      plan: {
-        entity: validatedEntity,
-        options,
-        precondition,
-        fold,
-        receipt,
-        assertGroupingsCurrent,
-        markdown,
-        metadata,
-        contentHash,
-        stagedAsset,
-        previousMetadata: existingEntity.metadata,
-        unchanged:
-          !precondition &&
-          !receipt &&
-          existingEntity.contentHash === contentHash &&
-          existingEntity.visibility === validatedEntity.visibility &&
-          stableJson(existingEntity.metadata) === stableJson(metadata),
-      },
-    };
+    const committed = await this.commitUpdate(plan, follows);
+    if (!committed) return contentConflict(plan.entity.id);
+    return this.afterUpdateCommit(plan, committed.previousFromBrains);
   }
 
   /**
@@ -669,19 +504,20 @@ export class EntityMutations {
       async (transaction) => {
         options?.signal?.throwIfAborted();
         await plan.assertGroupingsCurrent();
-        await this.bindAssetContent(
+        await this.recorder.bindAssetContent(
           transaction,
           entity.entityType,
           plan.markdown,
-          plan.stagedAsset,
+          plan.stagedUpload,
         );
         options?.signal?.throwIfAborted();
-        await this.pruneFtsIndexIfExcluded(
+        await pruneEntityFtsIfExcluded(
           transaction,
+          this.entityRegistry,
           entity.id,
           entity.entityType,
         );
-        return this.persistEntityExport(
+        return this.recorder.persistEntityExport(
           transaction,
           {
             entityType: entity.entityType,
@@ -696,14 +532,13 @@ export class EntityMutations {
       `Skipping no-op update for ${entity.entityType}:${entity.id}`,
     );
     if (options?.eventContext) {
-      await this.emitEntityEvent(
-        ENTITY_CHANNELS.updated,
-        entity.entityType,
-        entity.id,
+      await this.events.changed(entityUpdatedChannel, {
+        entityType: entity.entityType,
+        entityId: entity.id,
         entity,
-        plan.previousMetadata,
-        options.eventContext,
-      );
+        previousMetadata: plan.previousMetadata,
+        eventContext: options.eventContext,
+      });
     }
     return { entityId: entity.id, jobId: "", skipped: true };
   }
@@ -711,11 +546,13 @@ export class EntityMutations {
   /**
    * Commit the update with its fold removal, FTS, both durable journals and
    * its receipt in one transaction. A row whose expected content hash changed
-   * after preparation commits nothing and reports "stale".
+   * after preparation commits nothing and answers nothing; otherwise the
+   * brains the row was written from until now.
    */
   private async commitUpdate(
     plan: EntityUpdatePlan,
-  ): Promise<"committed" | "stale"> {
+    follows: boolean,
+  ): Promise<{ previousFromBrains: readonly string[] } | undefined> {
     const {
       entity,
       options,
@@ -726,29 +563,17 @@ export class EntityMutations {
       metadata,
       contentHash,
     } = plan;
+    let previousFromBrains: readonly string[] = [];
     try {
       await this.projectionStore.withDirtyInputs(
         [
-          {
-            sourceType: entity.entityType,
-            sourceId: entity.id,
-            revision: entityRevision({
-              contentHash,
-              metadata,
-              visibility: entity.visibility,
-            }),
-            operation: "upsert",
-            markedAt: this.projectionNow(),
-          },
+          this.recorder.dirtyUpsert(plan),
           ...(fold
             ? [
-                {
-                  sourceType: fold.condition.entityType,
-                  sourceId: fold.condition.entityId,
-                  revision: `deleted:${fold.condition.expectedRevision}`,
-                  operation: "delete" as const,
-                  markedAt: this.projectionNow(),
-                },
+                this.recorder.dirtyDelete(
+                  fold.condition,
+                  fold.condition.expectedRevision,
+                ),
               ]
             : []),
         ],
@@ -763,14 +588,36 @@ export class EntityMutations {
             );
           if (precondition)
             await assertEntityWriteCondition(transaction, precondition, entity);
-          await this.guardEntityWrite(transaction, plan);
+          await assertNotFrozen(transaction, this.entityRegistry, entity);
+          if (fold)
+            await assertNotFrozen(transaction, this.entityRegistry, fold.prior);
+          previousFromBrains = await assertStaysOnTheSite(
+            transaction,
+            this.entityRegistry,
+            plan,
+            follows,
+          );
+          await this.recorder.guardEntityWrite(transaction, plan);
           // Cancellation after this boundary must not split the entity from its journals.
           const updateResult = await transaction
             .update(entities)
             .set({
+              generationStub: failedStub(plan, plan.generationRevision),
+              sharingKey: sharingKeyForUpdate({
+                visibility: entity.visibility,
+                replaceInstance: options?.replaceInstance,
+                fileHash:
+                  this.entityRegistry.getEntityTypeConfig(entity.entityType)
+                    .binaryStorage === "asset"
+                    ? contentHash
+                    : undefined,
+              }),
               content: markdown,
               contentHash,
               visibility: entity.visibility,
+              groups: entity.groups ?? null,
+              fromBrains: entity.fromBrains ?? null,
+              quotedBrains: plan.quotedBrains.length ? plan.quotedBrains : null,
               metadata,
               updated: new Date(entity.updated).getTime(),
             })
@@ -803,19 +650,21 @@ export class EntityMutations {
                   eq(entities.id, fold.prior.id),
                 ),
               );
-            await this.recordEntityRemoval(
+            await this.recorder.recordEntityRemoval(
               transaction,
               { entityType: fold.prior.entityType, entityId: fold.prior.id },
               options?.persistenceOrigin,
             );
           }
-          await this.recordEntityUpsert(
+          await this.recorder.recordEntityUpsert(
             transaction,
             {
               operation: "update",
               entityType: entity.entityType,
               entityId: entity.id,
               markdown,
+              contentHash: plan.contentHash,
+              metadata: plan.metadata,
             },
             receipt,
             options?.persistenceOrigin,
@@ -827,13 +676,14 @@ export class EntityMutations {
       this.logger.debug(
         `Skipping concurrently stale update for ${entity.entityType}:${entity.id}`,
       );
-      return "stale";
+      return undefined;
     }
-    return "committed";
+    return { previousFromBrains };
   }
 
   private async afterUpdateCommit(
     plan: EntityUpdatePlan,
+    previousFromBrains: readonly string[],
   ): Promise<EntityMutationResult> {
     const { entity, options, fold } = plan;
     // Recoverable cross-database/index and notification work starts only after
@@ -846,29 +696,34 @@ export class EntityMutations {
     await this.notifyProjectionScheduler();
 
     if (fold)
-      await this.emitEntityEvent(
-        ENTITY_CHANNELS.deleted,
-        fold.prior.entityType,
-        fold.prior.id,
-        fold.prior,
-        undefined,
-        options?.eventContext,
-      );
+      await this.events.changed(entityDeletedChannel, {
+        entityType: fold.prior.entityType,
+        entityId: fold.prior.id,
+        entity: fold.prior,
+        eventContext: options?.eventContext,
+      });
     this.logger.debug(
       `Updated entity ${entity.entityType}:${entity.id} immediately`,
     );
+    await this.versionsFollow(entity, previousFromBrains);
+    await this.quotingFollow(entity, previousFromBrains);
 
-    await this.emitEntityEvent(
-      ENTITY_CHANNELS.updated,
-      entity.entityType,
-      entity.id,
+    await this.events.changed(entityUpdatedChannel, {
+      entityType: entity.entityType,
+      entityId: entity.id,
       entity,
       // Prior metadata lets projections (e.g. series) reconcile a moved value
-      // such as a changed `seriesName` without a full resync. Already loaded
+      // such as a changed `series` group without a full resync. Already loaded
       // by prepareUpdate for the no-op check, so this adds no extra read.
-      plan.previousMetadata,
-      options?.eventContext,
-    );
+      previousMetadata: plan.previousMetadata,
+      eventContext: options?.eventContext,
+    });
+    await this.fileText.afterWrite({
+      entityType: entity.entityType,
+      content: plan.markdown,
+      contentHash: plan.contentHash,
+      metadata: plan.metadata,
+    });
 
     return this.enqueueEmbedding(
       {
@@ -881,149 +736,97 @@ export class EntityMutations {
     );
   }
 
-  /** Delete the entities contained in a container, one by one. */
-  private async deleteContents(
-    containerType: string,
-    containerId: string,
-    persistenceOrigin: EntityJobOptions["persistenceOrigin"],
+  /**
+   * Bring an entry's language versions to its visibility, and to a change in
+   * the brains it was written from: what they say beside those, a version
+   * was itself written from, and keeps.
+   */
+  private async versionsFollow(
+    entity: BaseEntity,
+    previously: readonly string[],
   ): Promise<void> {
-    const prefix = `${containerId}:`;
-    const containedTypes = [...this.entityRegistry.getContainment()]
-      .filter(([, container]) => container === containerType)
-      .map(([type]) => type);
-    const contents = await Promise.all(
-      containedTypes.map(async (type) =>
-        (
-          await this.db
-            .select({ id: entities.id })
-            .from(entities)
-            .where(
-              and(
-                eq(entities.entityType, type),
-                sql`substr(${entities.id}, 1, ${prefix.length}) = ${prefix}`,
-              ),
-            )
-        ).map(({ id }) => ({ entityType: type, id })),
-      ),
-    );
-    await contents.flat().reduce<Promise<void>>(async (previous, content) => {
+    const brains = entity.fromBrains ?? [];
+    const moved = !sameBrains(brains, previously);
+    const behind = (
+      await versionsOf(
+        this.entityRegistry,
+        entity.entityType,
+        entity.id,
+        this.db,
+      )
+    ).filter(({ visibility }) => moved || visibility !== entity.visibility);
+    await behind.reduce<Promise<void>>(async (previous, { id }) => {
       await previous;
-      await this.deleteEntity({
-        ...content,
-        ...(persistenceOrigin !== undefined && {
-          options: { persistenceOrigin },
-        }),
-      });
+      const data = await this.entityQueries.getEntityData(
+        TRANSLATION_TYPE,
+        id,
+        internalFullScope("language version follows its entry's visibility"),
+      );
+      const version = data
+        ? await this.entitySerializer.convertToEntity(data)
+        : null;
+      if (version)
+        await this.follow({
+          ...version,
+          visibility: entity.visibility,
+          fromBrains: [
+            ...(version.fromBrains ?? []).filter(
+              (brain) => !previously.includes(brain),
+            ),
+            ...brains,
+          ],
+        });
     }, Promise.resolve());
   }
 
   /**
-   * Delete an entity by type and ID
+   * Bring what quotes an entry to a change in the brains it was written from,
+   * as its language versions are. Who may read it is its own type's to say.
    */
-  public async deleteEntity(request: DeleteEntityRequest): Promise<boolean> {
-    const { entityType, id, options } = request;
-
-    // Fetch prior entity so subscribers can gate on its metadata (e.g. the
-    // `seriesName` field that drives the series projection). Without this,
-    // every delete forces subscribers into a full resync because they can't
-    // tell whether the deleted entity was relevant to them.
-    // Authorization belongs to the calling capability. This internal mutation
-    // must find the admitted row at every visibility tier, not silently turn a
-    // shared/restricted deletion into a public-scoped lookup miss.
-    const priorData = await this.entityQueries.getEntityData(
-      entityType,
-      id,
-      "restricted",
+  private async quotingFollow(
+    entity: BaseEntity,
+    previously: readonly string[],
+  ): Promise<void> {
+    if (sameBrains(entity.fromBrains, previously)) return;
+    const quoting = await quotingOf(
+      this.entityRegistry,
+      entity.entityType,
+      entity.id,
+      this.db,
     );
-    // A purged type is no longer registered: its rows have no adapter to parse.
-    const prior =
-      priorData && this.entityRegistry.hasEntityType(entityType)
-        ? ((await this.entitySerializer.convertToEntity(priorData)) ??
-          undefined)
-        : undefined;
+    await quoting.reduce<Promise<void>>(
+      async (previous, { entityType, id }) => {
+        await previous;
+        const data = await this.entityQueries.getEntityData(
+          entityType,
+          id,
+          internalFullScope(
+            "what quotes an entry follows whose words it holds",
+          ),
+        );
+        const held = data
+          ? await this.entitySerializer.convertToEntity(data)
+          : null;
+        // What it holds for this entry is taken anew, and nothing else.
+        if (held) await this.follow(held);
+      },
+      Promise.resolve(),
+    );
+  }
 
-    if (priorData) {
-      await this.mutationAdmission?.assertMutationAdmission({
-        operation: "delete",
-        entityType,
-        entityId: id,
-      });
-    }
-
-    if (!priorData) return false;
-    const expectedContentHash = options?.expectedContentHash;
-    // A container goes with its contents, which go first: a failure part way
-    // leaves the container, never contents without one.
-    await this.deleteContents(entityType, id, options?.persistenceOrigin);
-    if (
-      expectedContentHash !== undefined &&
-      priorData.contentHash !== expectedContentHash
-    ) {
-      return false;
-    }
-
-    // Embeddings live in another database and are recoverable by backfill; the
-    // entity row, FTS row, and scheduler journal share one atomic transaction.
-    await this.embeddingIndex.deleteEmbedding(entityType, id);
-    try {
-      await this.projectionStore.withDirtyInput(
-        {
-          sourceType: entityType,
-          sourceId: id,
-          revision: `deleted:${entityRevision({
-            contentHash: priorData.contentHash,
-            metadata: priorData.metadata,
-            visibility: priorData.visibility,
-          })}`,
-          operation: "delete",
-          markedAt: this.projectionNow(),
-        },
-        async (transaction) => {
-          const deleteResult = await transaction
-            .delete(entities)
-            .where(
-              and(
-                eq(entities.entityType, entityType),
-                eq(entities.id, id),
-                expectedContentHash !== undefined
-                  ? eq(entities.contentHash, expectedContentHash)
-                  : undefined,
-              ),
-            );
-          if (
-            expectedContentHash !== undefined &&
-            Number(deleteResult.rowsAffected) === 0
-          ) {
-            throw new StaleEntityUpdateError();
-          }
-          await this.recordEntityRemoval(
-            transaction,
-            { entityType, entityId: id },
-            options?.persistenceOrigin,
-          );
-        },
-      );
-    } catch (error) {
-      if (!(error instanceof StaleEntityUpdateError)) throw error;
-      // Changed between the check and the write: nothing was deleted. Its
-      // embedding comes back through backfill.
-      this.logger.debug(
-        `Skipping concurrently stale delete for ${entityType}:${id}`,
-      );
-      return false;
-    }
-    await this.notifyProjectionScheduler();
-
-    await this.emitEntityEvent(
-      ENTITY_CHANNELS.deleted,
-      entityType,
-      id,
-      prior,
+  /** Write what follows an entry, whose write settled who may read both. */
+  private follow(entity: BaseEntity): Promise<EntityMutationResult> {
+    return this.writeUpdatedEntity(
+      { entity, options: { statesFromBrains: true } },
       undefined,
-      options?.eventContext,
+      undefined,
+      true,
     );
+  }
 
-    return true;
+  /** Delete an entry with its contents and language versions; see EntityDeletion. */
+  public deleteEntity(request: DeleteEntityRequest): Promise<boolean> {
+    return this.deletion.deleteEntity(request);
   }
 
   /**
@@ -1032,7 +835,7 @@ export class EntityMutations {
   public async upsertEntity<T extends BaseEntity>(
     request: UpsertEntityRequest<T>,
   ): Promise<EntityMutationResult & { created: boolean }> {
-    const { entity, options, preparedAsset } = request;
+    const { entity, options, stagedAsset } = request;
     this.logger.debug(
       `Upserting entity of type ${entity.entityType} with ID ${entity.id}`,
     );
@@ -1040,8 +843,8 @@ export class EntityMutations {
     if (options?.conditionalWrite) {
       const created = options.conditionalWrite.expectedRevision === null;
       const result = created
-        ? await this.createEntity({ entity, options, preparedAsset })
-        : await this.updateEntity({ entity, options, preparedAsset });
+        ? await this.createEntity({ entity, options, stagedAsset })
+        : await this.updateEntity({ entity, options, stagedAsset });
       return { ...result, created };
     }
 
@@ -1053,7 +856,7 @@ export class EntityMutations {
     if (exists) {
       const result = await this.updateEntity({
         entity,
-        ...(preparedAsset !== undefined && { preparedAsset }),
+        ...(stagedAsset !== undefined && { stagedAsset }),
         ...(options !== undefined && { options }),
       });
       return { ...result, created: false };
@@ -1062,7 +865,7 @@ export class EntityMutations {
     try {
       const result = await this.createEntity({
         entity,
-        ...(preparedAsset !== undefined && { preparedAsset }),
+        ...(stagedAsset !== undefined && { stagedAsset }),
         ...(options !== undefined && { options }),
       });
       return { ...result, created: true };
@@ -1078,7 +881,7 @@ export class EntityMutations {
       );
       const result = await this.updateEntity({
         entity,
-        ...(preparedAsset !== undefined && { preparedAsset }),
+        ...(stagedAsset !== undefined && { stagedAsset }),
         ...(options !== undefined && { options }),
       });
       return { ...result, created: false };
@@ -1092,11 +895,10 @@ export class EntityMutations {
     await Promise.all(
       targets.map(async (target) => {
         if (target.operation === "delete") {
-          await this.emitEntityEvent(
-            ENTITY_CHANNELS.deleted,
-            target.entityType,
-            target.entityId,
-          );
+          await this.events.changed(entityDeletedChannel, {
+            entityType: target.entityType,
+            entityId: target.entityId,
+          });
           await this.embeddingIndex.deleteEmbedding(
             target.entityType,
             target.entityId,
@@ -1108,11 +910,10 @@ export class EntityMutations {
             `Projection target ${target.entityType}:${target.entityId} has no content hash`,
           );
         }
-        await this.emitEntityEvent(
-          ENTITY_CHANNELS.updated,
-          target.entityType,
-          target.entityId,
-        );
+        await this.events.changed(entityUpdatedChannel, {
+          entityType: target.entityType,
+          entityId: target.entityId,
+        });
         await this.embeddingIndex.enqueue({
           entityId: target.entityId,
           entityType: target.entityType,
@@ -1121,6 +922,23 @@ export class EntityMutations {
         });
       }),
     );
+  }
+
+  /** Bring one type's stored rows to the form it writes now; see StoredFormRewriter. */
+  public rewriteStoredForms(
+    entityType: string,
+    after?: string,
+  ): Promise<StoredFormRewrite> {
+    return this.storedForms.rewriteStoredForms(entityType, after);
+  }
+
+  /** Restate one entity with a new body, quietly; see StoredFormRewriter. */
+  public restateEntity(request: {
+    entityType: string;
+    id: string;
+    body: string;
+  }): Promise<RestatedEntity | null> {
+    return this.storedForms.restateEntity(request);
   }
 
   /**
@@ -1140,123 +958,10 @@ export class EntityMutations {
     return this.embeddingIndex.getIndexStats();
   }
 
-  private stageAsset(
-    entityType: string,
-    entityContent: string,
-    storedContent: string,
-    preparedAsset: CreateEntityRequest<BaseEntity>["preparedAsset"],
-  ): StagedAsset | undefined {
-    const assetBacked =
-      this.entityRegistry.getEntityTypeConfig(entityType).binaryStorage ===
-      "asset";
-    if (!preparedAsset) return undefined;
-    if (!assetBacked) {
-      throw new Error(
-        `Entity type ${entityType} is not registered for asset-backed storage`,
-      );
-    }
-    if (
-      entityContent !== preparedAsset.ref ||
-      storedContent !== preparedAsset.ref
-    ) {
-      throw new Error(
-        `Prepared asset ${preparedAsset.ref} does not match canonical ${entityType} content`,
-      );
-    }
-    return this.assetRepository.stage(preparedAsset);
-  }
-
-  private async bindAssetContent(
-    transaction: AssetTransaction,
-    entityType: string,
-    storedContent: string,
-    stagedAsset?: StagedAsset,
-  ): Promise<void> {
-    if (
-      this.entityRegistry.getEntityTypeConfig(entityType).binaryStorage !==
-      "asset"
-    ) {
-      return;
-    }
-    await this.assetRepository.bindEntityContent(
-      transaction,
-      storedContent,
-      stagedAsset,
-    );
-  }
-
-  /**
-   * The last refusals before an entity row is written, inside its transaction:
-   * asset binding, the caller's guard over the final persisted fields,
-   * cancellation, and grouping currency.
-   */
-  private async guardEntityWrite(
-    transaction: EntityTransaction,
-    write: EntityWriteGuard,
-  ): Promise<void> {
-    const { entity, markdown, contentHash, metadata, options } = write;
-    await this.bindAssetContent(
-      transaction,
-      entity.entityType,
-      markdown,
-      write.stagedAsset,
-    );
-    await options?.beforeWrite?.({
-      ...entity,
-      content: markdown,
-      contentHash,
-      metadata,
-    });
-    options?.signal?.throwIfAborted();
-    await write.assertGroupingsCurrent();
-    options?.signal?.throwIfAborted();
-  }
-
-  /** Index, journal and receipt an entity row written in this transaction. */
-  private async recordEntityUpsert(
-    transaction: EntityTransaction,
-    write: {
-      operation: "create" | "update";
-      entityType: string;
-      entityId: string;
-      markdown: string;
-    },
-    receipt: EntityMutationReceiptKey | undefined,
-    origin: EntityJobOptions["persistenceOrigin"],
-  ): Promise<void> {
-    const { operation, entityType, entityId } = write;
-    await this.syncFtsIndex(transaction, entityId, entityType, write.markdown);
-    await this.persistEntityExport(
-      transaction,
-      { entityType, entityId, operation: "upsert" },
-      origin,
-    );
-    if (receipt)
-      await this.mutationReceipts.record(transaction, receipt, {
-        operation,
-        entityType,
-        entityId,
-      });
-  }
-
-  /** Unindex and journal an entity row deleted in this transaction. */
-  private async recordEntityRemoval(
-    transaction: EntityTransaction,
-    target: { entityType: string; entityId: string },
-    origin: EntityJobOptions["persistenceOrigin"],
-  ): Promise<void> {
-    await this.deleteFtsIndex(transaction, target.entityId, target.entityType);
-    await this.persistEntityExport(
-      transaction,
-      { ...target, operation: "delete" },
-      origin,
-    );
-  }
-
   private enqueueEmbedding(
     target: Pick<
       EnqueueEmbeddingInput,
-      "entityId" | "entityType" | "contentHash" | "operation"
+      "entityId" | "entityType" | "contentHash" | "operation" | "restated"
     >,
     options: EntityJobOptions | undefined,
   ): Promise<EntityMutationResult> {
@@ -1268,81 +973,6 @@ export class EntityMutations {
       }),
       ...(options?.eventContext && { eventContext: options.eventContext }),
     });
-  }
-
-  /** Synchronize FTS independently from vector embedding policy. */
-  private async syncFtsIndex(
-    database: Pick<EntityDB, "run">,
-    entityId: string,
-    entityType: string,
-    content: string,
-  ): Promise<void> {
-    await this.deleteFtsIndex(database, entityId, entityType);
-    if (!this.isFullTextSearchable(entityType)) return;
-    await database.run(
-      sql`INSERT INTO entity_fts (entity_id, entity_type, content) VALUES (${entityId}, ${entityType}, ${content})`,
-    );
-  }
-
-  private async pruneFtsIndexIfExcluded(
-    database: Pick<EntityDB, "run">,
-    entityId: string,
-    entityType: string,
-  ): Promise<void> {
-    if (this.isFullTextSearchable(entityType)) return;
-    await this.deleteFtsIndex(database, entityId, entityType);
-  }
-
-  private async deleteFtsIndex(
-    database: Pick<EntityDB, "run">,
-    entityId: string,
-    entityType: string,
-  ): Promise<void> {
-    await database.run(
-      sql`DELETE FROM entity_fts WHERE entity_id = ${entityId} AND entity_type = ${entityType}`,
-    );
-  }
-
-  private isFullTextSearchable(entityType: string): boolean {
-    return (
-      this.entityRegistry.getEntityTypeConfig(entityType).fullTextSearchable !==
-      false
-    );
-  }
-
-  /**
-   * Find a unique ID by appending -2, -3, etc. if the base ID already exists.
-   */
-  private async resolveUniqueId(
-    baseId: string,
-    entityType: string,
-  ): Promise<string> {
-    const exists = await this.entityQueries.entityExists(entityType, baseId);
-
-    if (!exists) {
-      return baseId;
-    }
-
-    // Try suffixes -2, -3, ... up to a reasonable limit
-    for (let suffix = 2; suffix <= 100; suffix++) {
-      const candidateId = `${baseId}-${suffix}`;
-      const taken = await this.entityQueries.entityExists(
-        entityType,
-        candidateId,
-      );
-
-      if (!taken) {
-        this.logger.debug(`Deduplicated entity ID: ${baseId} → ${candidateId}`);
-        return candidateId;
-      }
-    }
-
-    // Extremely unlikely fallback: append random suffix
-    const fallbackId = `${baseId}-${createId().slice(0, 8)}`;
-    this.logger.warn(
-      `Could not deduplicate entity ID after 100 attempts, using random suffix: ${fallbackId}`,
-    );
-    return fallbackId;
   }
 
   public async wakeProjectionScheduler(): Promise<void> {
@@ -1358,79 +988,10 @@ export class EntityMutations {
     }
   }
 
-  /**
-   * Broadcast an entity lifecycle event via the message bus
-   */
-  private async emitEntityEvent(
-    event: string,
-    entityType: string,
-    entityId: string,
-    entity?: BaseEntity,
-    previousMetadata?: BaseEntity["metadata"],
-    eventContext?: EntityMutationEventContext,
-  ): Promise<void> {
-    if (!this.messageBus) {
-      return;
-    }
-
-    this.logger.debug(`Emitting ${event} for ${entityType}:${entityId}`);
-
-    const payload: Record<string, unknown> = {
-      entityType,
-      entityId,
-      ...(eventContext?.conversationId
-        ? { conversationId: eventContext.conversationId }
-        : {}),
-      ...(eventContext?.channelId ? { channelId: eventContext.channelId } : {}),
-      ...(eventContext?.runId ? { runId: eventContext.runId } : {}),
-      ...(eventContext?.toolCallId
-        ? { toolCallId: eventContext.toolCallId }
-        : {}),
-      ...(eventContext?.actor ? { actor: eventContext.actor } : {}),
-      ...(eventContext?.interfaceType
-        ? { interfaceType: eventContext.interfaceType }
-        : {}),
-    };
-    if (entity) {
-      payload["entity"] = entity;
-    }
-    if (previousMetadata) {
-      payload["previousMetadata"] = previousMetadata;
-    }
-
-    try {
-      await this.messageBus.send({
-        type: event,
-        payload: payload,
-        sender: "entity-service",
-        broadcast: true,
-      });
-    } catch (error) {
-      // Lifecycle delivery is a wake-up optimization. The durable export and
-      // projection journals remain available for startup/periodic recovery.
-      this.logger.error(
-        `Failed to publish ${event} for ${entityType}:${entityId}`,
-        error,
-      );
-    }
-  }
-
-  private async persistEntityExport(
-    transaction: EntityExportTransaction,
-    target: {
-      entityType: string;
-      entityId: string;
-      operation: "upsert" | "delete";
-    },
-    origin: EntityJobOptions["persistenceOrigin"],
-  ): Promise<void> {
-    if (origin === "directory-sync") {
-      await this.entityExportStore.clear(transaction, target);
-      return;
-    }
-    await this.entityExportStore.record(transaction, {
-      ...target,
-      markedAt: this.projectionNow(),
-    });
+  /** Give an entity another id; see EntityRenamer. */
+  public renameEntity(
+    request: RenameEntityRequest,
+  ): Promise<RenameEntityResult> {
+    return this.renamer.renameEntity(request);
   }
 }

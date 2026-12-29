@@ -13,16 +13,32 @@ export interface RecordSetupDeliveryOptions {
   deliveryId?: string;
 }
 
+export interface SaveSetupTokenOptions {
+  /** The operator asked for it at the machine. */
+  operatorIssued?: boolean;
+}
+
 export interface TargetedSetupTokenOptions {
   deliveryClaimId?: string;
 }
 
+/**
+ * How the active first-passkey link reached someone outside this process:
+ * mailed to the owner, or printed for the operator of the machine.
+ */
+export type HandedOutSetupLink = "mailed" | "operator";
+
 export interface SetupStatePersistence {
   getValidSetupToken(nowSeconds: number): Promise<StoredSetupToken | undefined>;
   hasActiveSetupToken(nowSeconds: number): Promise<boolean>;
-  hasActiveSetupDelivery(nowSeconds: number): Promise<boolean>;
+  handedOutSetupLink(
+    nowSeconds: number,
+  ): Promise<HandedOutSetupLink | undefined>;
   hasValidSetupToken(token: string, nowSeconds: number): Promise<boolean>;
-  saveSetupToken(setupToken: StoredSetupToken): Promise<void>;
+  saveSetupToken(
+    setupToken: StoredSetupToken,
+    options?: SaveSetupTokenOptions,
+  ): Promise<void>;
   clearSetupState(): Promise<void>;
   hasDelivery(setupTokenIdValue: string, recipient: string): Promise<boolean>;
   recordDelivery(
@@ -52,8 +68,13 @@ export function setupTokenId(token: string): string {
   return sha256Hex(token);
 }
 
-export function setupDeliveryRecipientHash(recipient: string): string {
-  return sha256Hex(recipient.trim().toLowerCase());
+/** Bootstrap uses email. Only email identities fold case. */
+export function setupDeliveryRecipientHash(
+  recipient: string,
+  channelType = "email",
+): string {
+  const subject = recipient.trim();
+  return sha256Hex(channelType === "email" ? subject.toLowerCase() : subject);
 }
 
 const PASSKEY_SETUP_PURPOSE = "passkey_setup";
@@ -97,11 +118,16 @@ export class RuntimeSetupStateStore implements TargetedSetupStatePersistence {
     return Boolean(row);
   }
 
-  async hasActiveSetupDelivery(nowSecondsValue: number): Promise<boolean> {
+  async handedOutSetupLink(
+    nowSecondsValue: number,
+  ): Promise<HandedOutSetupLink | undefined> {
     const [row] = await this.database.db
-      .select({ tokenHash: setupTokens.tokenHash })
+      .select({
+        operatorIssued: setupTokens.operatorIssued,
+        mailedToken: setupTokenDeliveries.tokenHash,
+      })
       .from(setupTokens)
-      .innerJoin(
+      .leftJoin(
         setupTokenDeliveries,
         eq(setupTokenDeliveries.tokenHash, setupTokens.tokenHash),
       )
@@ -114,7 +140,8 @@ export class RuntimeSetupStateStore implements TargetedSetupStatePersistence {
         ),
       )
       .limit(1);
-    return Boolean(row);
+    if (row?.operatorIssued) return "operator";
+    return row?.mailedToken ? "mailed" : undefined;
   }
 
   async hasValidSetupToken(
@@ -136,7 +163,10 @@ export class RuntimeSetupStateStore implements TargetedSetupStatePersistence {
     return Boolean(row);
   }
 
-  async saveSetupToken(setupToken: StoredSetupToken): Promise<void> {
+  async saveSetupToken(
+    setupToken: StoredSetupToken,
+    { operatorIssued = false }: SaveSetupTokenOptions = {},
+  ): Promise<void> {
     await this.database.db.transaction(async (tx) => {
       await tx
         .update(setupTokens)
@@ -156,6 +186,7 @@ export class RuntimeSetupStateStore implements TargetedSetupStatePersistence {
         expiresAt: setupToken.expiresAt,
         consumedAt: null,
         deliveryKeyHash: null,
+        operatorIssued,
         createdAt: Math.floor(Date.now() / 1000),
       });
     });
@@ -164,7 +195,7 @@ export class RuntimeSetupStateStore implements TargetedSetupStatePersistence {
       action: "auth.setup_token.generated",
       targetType: "setup_token",
       targetId: setupTokenId(setupToken.token),
-      metadata: { expiresAt: setupToken.expiresAt },
+      metadata: { expiresAt: setupToken.expiresAt, operatorIssued },
     });
   }
 

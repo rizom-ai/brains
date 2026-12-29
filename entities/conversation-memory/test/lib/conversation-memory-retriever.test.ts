@@ -8,7 +8,11 @@ import {
   createMockShell,
 } from "@brains/plugins/test";
 import { ConversationMemoryRetriever } from "../../src/lib/conversation-memory-retriever";
-import type { DecisionEntity } from "../../src/schemas/conversation-memory";
+import {
+  decisionSchema,
+  type DecisionEntity,
+  type InsightEntity,
+} from "../../src/schemas/conversation-memory";
 import { summarySchema, type SummaryEntity } from "../../src/schemas/summary";
 import { summaryConfigSchema } from "../../src/schemas/summary-config";
 
@@ -34,14 +38,11 @@ function createSummary(params: {
     created: updated,
     updated,
     metadata: {
-      conversationId: params.id,
       channelId: params.channelId,
       ...(params.channelName ? { channelName: params.channelName } : {}),
       interfaceType: "mcp",
       messageCount: 4,
-      entryCount: 1,
       sourceHash: `source-${params.id}`,
-      projectionVersion: 1,
     },
   };
 }
@@ -67,14 +68,10 @@ function createDecision(params: {
       conversationId: "conv-decision",
       channelId: params.channelId,
       interfaceType: "mcp",
-      spaceId: `mcp:${params.channelId}`,
       timeRange: {
         start: "2026-01-01T00:00:00.000Z",
         end: "2026-01-01T00:01:00.000Z",
       },
-      sourceSummaryId: "conv-decision",
-      sourceMessageCount: 2,
-      projectionVersion: 1,
       status: "active",
       ...(params.decidedBy ? { decidedBy: params.decidedBy } : {}),
     },
@@ -126,7 +123,8 @@ function createConversation(channelId: string): Conversation {
   };
 }
 
-type TestMemoryEntity = SummaryEntity | DecisionEntity | ActionItemEntity;
+type TestMemoryEntity =
+  SummaryEntity | DecisionEntity | InsightEntity | ActionItemEntity;
 
 function asSearchResults(
   items: Array<{ entity: TestMemoryEntity; score: number; excerpt: string }>,
@@ -245,6 +243,45 @@ describe("ConversationMemoryRetriever", () => {
     ]);
   });
 
+  it("retrieves insights as first-class memory, by who stated them", async () => {
+    const context = createMockEntityPluginContext();
+    const { decidedBy: _none, ...source } = createDecision({
+      id: "insight-1",
+      channelId: "team",
+    }).metadata;
+    const insight: InsightEntity = {
+      ...createDecision({ id: "insight-1", channelId: "team" }),
+      entityType: "insight",
+      metadata: {
+        ...source,
+        statedBy: [
+          { identity: { kind: "user", userId: "usr_jo" }, displayName: "Jo" },
+        ],
+      },
+    };
+    spyOn(context.entityService, "search").mockResolvedValue(
+      asSearchResults([
+        { entity: insight, score: 0.9, excerpt: "Freelancers abandon it." },
+      ]),
+    );
+
+    const result = await new ConversationMemoryRetriever(context).retrieve({
+      query: "form",
+      interfaceType: "mcp",
+      channelId: "team",
+      identity: { kind: "user", userId: "usr_jo" },
+    });
+
+    expect(result.results).toEqual([
+      expect.objectContaining({
+        id: "insight-1",
+        entityType: "insight",
+        status: "active",
+        excerpt: "Freelancers abandon it.",
+      }),
+    ]);
+  });
+
   it("leaves action items tracked from the Inbox out of conversation memory", async () => {
     const context = createMockEntityPluginContext();
     const conversationItem = createActionItem({
@@ -283,6 +320,30 @@ describe("ConversationMemoryRetriever", () => {
     });
 
     expect(result.results.map((memory) => memory.id)).toEqual(["action-1"]);
+  });
+
+  it("leaves a decision recorded outside a conversation out of conversation memory", async () => {
+    const context = createMockEntityPluginContext();
+    const pickedUp = createDecision({ id: "decision-1", channelId: "team" });
+    const byHand: DecisionEntity = {
+      ...createDecision({ id: "by-hand", channelId: "team" }),
+      metadata: { status: "active" },
+    };
+    spyOn(context.entityService, "search").mockResolvedValue(
+      asSearchResults([
+        { entity: byHand, score: 0.95, excerpt: "Recorded in Studio." },
+        { entity: pickedUp, score: 0.8, excerpt: "Picked up in the channel." },
+      ]),
+    );
+
+    const result = await new ConversationMemoryRetriever(context).retrieve({
+      query: "decision",
+      interfaceType: "mcp",
+      channelId: "team",
+      includeOtherSpaces: true,
+    });
+
+    expect(result.results.map((memory) => memory.id)).toEqual(["decision-1"]);
   });
 
   it("derives retrieval space from conversation id", async () => {
@@ -401,10 +462,14 @@ describe("ConversationMemoryRetriever", () => {
     expect(result.results.map((item) => item.id)).toEqual(["summary-linked"]);
   });
 
-  it("matches opaque aliases retained from legacy actor references", async () => {
+  it("matches a participant by an identity alias", async () => {
     const context = createMockEntityPluginContext();
+    const discordJan = {
+      kind: "external" as const,
+      externalActorId: createExternalActorId("discord", "discord:42"),
+    };
     const currentSummary = createSummary({
-      id: "summary-legacy",
+      id: "summary-aliased",
       channelId: "team",
     });
     const summary = summarySchema.parse({
@@ -413,36 +478,57 @@ describe("ConversationMemoryRetriever", () => {
         ...currentSummary.metadata,
         participants: [
           {
-            actorId: "discord:42",
-            canonicalId: "person-jan",
-            sourceActorIds: ["discord:42"],
+            identity: {
+              kind: "external",
+              externalActorId: createExternalActorId("canonical", "person-jan"),
+            },
+            identityAliases: [discordJan],
             displayName: "Jan",
             roles: ["user"],
           },
         ],
       },
     });
-    expect(summary.metadata.participants?.[0]?.identityAliases).toEqual([
-      {
-        kind: "external",
-        externalActorId: createExternalActorId("discord", "discord:42"),
-      },
-    ]);
     spyOn(context.entityService, "search").mockResolvedValue(
-      asSearchResults([{ entity: summary, score: 0.8, excerpt: "Legacy Jan" }]),
+      asSearchResults([
+        { entity: summary, score: 0.8, excerpt: "Aliased Jan" },
+      ]),
     );
 
     const result = await new ConversationMemoryRetriever(context).retrieve({
       query: "Jan",
       interfaceType: "mcp",
       channelId: "team",
-      identity: {
-        kind: "external",
-        externalActorId: createExternalActorId("discord", "discord:42"),
-      },
+      identity: discordJan,
     });
 
-    expect(result.results.map((item) => item.id)).toEqual(["summary-legacy"]);
+    expect(result.results.map((item) => item.id)).toEqual(["summary-aliased"]);
+  });
+
+  it("refuses summary participants and decision makers stored as bare actor ids", () => {
+    const bareActor = {
+      actorId: "discord:42",
+      canonicalId: "person-jan",
+      displayName: "Jan",
+    };
+    const summary = createSummary({ id: "summary-bare", channelId: "team" });
+    const decision = createDecision({ id: "decision-bare", channelId: "team" });
+
+    expect(
+      summarySchema.safeParse({
+        ...summary,
+        metadata: {
+          ...summary.metadata,
+          participants: [{ ...bareActor, roles: ["user"] }],
+        },
+      }).success,
+    ).toBe(false);
+    expect(
+      decisionSchema.safeParse({
+        ...decision,
+        metadata: { ...decision.metadata, decidedBy: [bareActor] },
+      }).success,
+    ).toBe(false);
   });
 
   it("can expand resolved user retrieval across spaces when requested", async () => {
@@ -527,6 +613,26 @@ describe("ConversationMemoryRetriever", () => {
         id: "newest",
         excerpt: "Newest memory.",
       }),
+    ]);
+  });
+
+  it("lists recent memory of different types updated at the same moment by id", async () => {
+    const shell = createMockShell();
+    shell.addEntities([
+      createSummary({ id: "summary-z", channelId: "team" }),
+      createDecision({ id: "decision-a", channelId: "team" }),
+    ]);
+    const context = createEntityPluginContext(shell, "conversation-memory");
+
+    const result = await new ConversationMemoryRetriever(context).retrieve({
+      visibilityScope: "restricted",
+    });
+
+    // Read type by type, summaries first: the merged list has no order of
+    // its own, so the id decides.
+    expect(result.results.map((memory) => memory.id)).toEqual([
+      "decision-a",
+      "summary-z",
     ]);
   });
 

@@ -28,16 +28,16 @@ export async function verifyAdministrationRecords(
         : "Details";
   await waitForSelector(
     page,
-    '.declarative-detail-master [data-record-trailing="true"]',
+    '[data-detail-master] [data-record-trailing="true"]',
   );
   await clickText(
     page,
-    '.declarative-detail-master [data-record-trailing="true"] button',
+    '[data-detail-master] [data-record-trailing="true"] button',
     label,
   );
-  await waitForSelector(page, ".declarative-detail-pane h2");
+  await waitForSelector(page, "[data-operator-detail-pane] h2");
   const inspection = await evaluatePage(page, () => {
-    const pane = document.querySelector(".declarative-detail-pane");
+    const pane = document.querySelector("[data-operator-detail-pane]");
     return {
       selected: new URL(location.href).searchParams.has("selected"),
       text: pane?.textContent ?? "",
@@ -66,8 +66,20 @@ export async function verifyAdministrationRecords(
     !inspection.text.includes("Confirm delivered")
   )
     throw new Error("Invitation review lost its manual delivery control");
-  if ((await elementDisplay(page, ".declarative-detail-back")) !== "none") {
-    await clickText(page, ".declarative-detail-back", "Back");
+  const barBack = await elementDisplay(page, ".studio-chrome-back");
+  // Drawn, not merely styled: on a phone a hidden wrapper may hold it.
+  const paneBack = await evaluatePage(
+    page,
+    () =>
+      document.querySelector<HTMLElement>("[data-detail-back]")
+        ?.offsetParent !== null &&
+      document.querySelector("[data-detail-back]") !== null,
+  );
+  if (paneBack) {
+    await clickText(page, "[data-detail-back]", "Back");
+  } else if (barBack !== "none" && barBack !== "missing") {
+    // On a phone the open item's way back is in the top bar.
+    await clickSelector(page, ".studio-chrome-back");
   } else {
     // Query edits replace the current URL; desktop inspection returns through
     // the local tabs rather than pretending browser Back closes the pane.
@@ -80,7 +92,7 @@ export async function verifyAdministrationRecords(
           document
             .querySelector('[role="tab"][aria-selected="true"]')
             ?.textContent.trim() === label &&
-          !document.querySelector(".declarative-detail-pane"),
+          !document.querySelector("[data-operator-detail-pane]"),
         next,
       ),
     );
@@ -97,8 +109,8 @@ export async function verifyAdministrationRecords(
     evaluatePage(
       page,
       () =>
-        !!document.querySelector(".declarative-detail-master") &&
-        !document.querySelector(".declarative-detail-pane"),
+        !!document.querySelector("[data-detail-master]") &&
+        !document.querySelector("[data-operator-detail-pane]"),
     ),
   );
 }
@@ -145,99 +157,70 @@ export async function verifyRecordTypography(page: Bun.WebView): Promise<void> {
     throw new Error(`Record hierarchy mismatch: ${failures.join("; ")}`);
 }
 
-export async function verifyStudioMobileSwitcher(
-  page: Bun.WebView,
-): Promise<void> {
+/**
+ * On a phone the sections are a tab bar along the bottom: it sits on the
+ * screen's edge, the page above keeps clear of it, and a multi-page tab
+ * opens its picker before navigation, even from a different section.
+ */
+export async function verifyStudioTabBar(page: Bun.WebView): Promise<void> {
   const originalPath = await page.evaluate<string>("location.pathname");
-  await clickSelector(page, ".studio-mobile-switcher");
-  await waitForSelector(page, ".studio-mobile-navigation-sheet");
-  const expanded = await page.evaluate<boolean>(
-    'document.querySelector(".studio-mobile-switcher")?.getAttribute("aria-expanded") === "true"',
-  );
-  if (!expanded) throw new Error("Studio phone context picker did not open");
-  const browseLayout = await evaluatePage(page, () => {
-    const sheet = document.querySelector(".studio-mobile-navigation-sheet");
-    const header = document.querySelector(".studio-chrome");
-    if (!(sheet instanceof HTMLElement) || !(header instanceof HTMLElement))
-      return false;
-    const bounds = sheet.getBoundingClientRect();
-    return (
-      Math.abs(bounds.top - header.getBoundingClientRect().bottom) <= 1 &&
-      Math.abs(bounds.bottom - window.innerHeight) <= 1 &&
-      sheet.querySelectorAll("details").length === 3 &&
-      !sheet.querySelector(".studio-mobile-navigation-dock") &&
-      ["Overview", "Chat", "Administration"].every((label) =>
-        Array.from(sheet.querySelectorAll("section button")).some(
-          (button) => button.getAttribute("aria-label") === label,
-        ),
-      ) &&
-      !Array.from(sheet.querySelectorAll("button")).some(
-        (button) => button.textContent.trim() === "Account",
-      )
-    );
+  await waitForSelector(page, "[data-studio-tab-bar]");
+  const layout = await evaluatePage(page, () => {
+    const bar = document.querySelector("[data-studio-tab-bar]");
+    const frame = document.querySelector("[data-studio-shell]");
+    if (!(bar instanceof HTMLElement) || !(frame instanceof HTMLElement))
+      return "bar or frame missing";
+    const bounds = bar.getBoundingClientRect();
+    if (Math.abs(bounds.bottom - window.innerHeight) > 1)
+      return `bar ends at ${bounds.bottom}, not the screen's edge`;
+    if (parseFloat(getComputedStyle(frame).paddingBottom) < bounds.height - 1)
+      return "the page runs under the bar";
+    const tabs = Array.from(bar.querySelectorAll("[data-studio-tab]"));
+    if (tabs.length < 2 || tabs.length > 5) return `${tabs.length} tabs`;
+    const sizes = tabs.map((tab) => tab.getBoundingClientRect());
+    if (sizes.some(({ width, height }) => width < 44 || height < 44))
+      return "a tab is below the touch size";
+    const widths = sizes.map(({ width }) => width);
+    if (Math.max(...widths) - Math.min(...widths) > 1)
+      return "tab widths differ";
+    const current = bar.querySelector('[aria-current="page"]');
+    // The three summaries already include the three Inbox items as one line.
+    if (current?.getAttribute("aria-label") !== "Home, 3 need you")
+      return "Home should announce the same count as Needs you";
+    return current.getAttribute("data-studio-tab") === "home"
+      ? null
+      : "Home is not the current tab on Home";
   });
-  if (!browseLayout)
-    throw new Error(
-      "Browse no longer matches the approved direct destinations and independently collapsible groups",
-    );
-  await fillLabel(page, "Filter destinations", "agen");
-  await waitForPage("Browse filter narrows every group", () =>
-    evaluatePage(page, () => {
-      const links = Array.from(
-        document.querySelectorAll(".studio-mobile-navigation-link"),
-      );
-      return (
-        links.length === 1 && links[0]?.textContent.includes("Agents") === true
-      );
-    }),
-  );
-  await fillLabel(page, "Filter destinations", "");
-  await waitForPage("Browse filter clears", () =>
-    evaluatePage(
-      page,
-      () =>
-        document.querySelectorAll(".studio-mobile-navigation-link").length > 1,
-    ),
-  );
-  await pressKey(page, ESCAPE_KEY);
-  await waitForPage("Browse focus restoration", () =>
-    page.evaluate<boolean>(
-      'document.activeElement?.classList.contains("studio-mobile-switcher") === true',
-    ),
-  );
-  await clickSelector(page, ".studio-mobile-switcher");
-  await waitForSelector(page, ".studio-mobile-navigation-sheet");
-  const libraryOpen = await page.evaluate<boolean>(
-    'Array.from(document.querySelectorAll(".studio-mobile-navigation-group")).some(group => group.open && group.querySelector("summary")?.textContent.includes("Library"))',
-  );
-  if (!libraryOpen)
-    await clickText(page, ".studio-mobile-navigation-group summary", "Library");
-  await waitForPage("Library group rests open", () =>
-    page.evaluate<boolean>(
-      'Array.from(document.querySelectorAll("details")).some(group => group.open && group.querySelector("summary")?.textContent.includes("Library"))',
-    ),
-  );
-  await clickText(page, ".studio-mobile-navigation-group summary", "Work");
-  await waitForPage("independent Browse groups", () =>
-    page.evaluate<boolean>(
-      'document.querySelectorAll("details[open]").length >= 2',
-    ),
-  );
-  await clickText(page, ".studio-mobile-navigation-group summary", "Library");
-  await waitForPage("explicit group folding", () =>
-    page.evaluate<boolean>(
-      'Array.from(document.querySelectorAll("details")).some(group => !group.open && group.querySelector("summary")?.textContent.includes("Library"))',
-    ),
-  );
-  await clickText(page, ".studio-mobile-navigation-group summary", "Library");
+  if (layout) throw new Error(`Studio tab bar: ${layout}`);
+
+  await clickSelector(page, '[data-studio-tab="library"]');
+  await waitForSelector(page, ".studio-tab-sheet");
   if ((await page.evaluate<string>("location.pathname")) !== originalPath)
-    throw new Error("Browse groups changed the working destination");
-  await clickText(page, ".studio-mobile-navigation-link", "Field notes");
-  await waitForPage("Studio phone context navigation", () =>
-    page.evaluate<boolean>('location.pathname === "/studio/entities/posts"'),
+    throw new Error("Opening the Library picker left Home");
+  await clickSelector(
+    page,
+    '.studio-tab-sheet [data-studio-tab-option^="type:"]',
+  );
+  await waitForPage("choosing a Library destination opens the collection", () =>
+    page.evaluate<boolean>(
+      'location.pathname.startsWith("/studio/entities/") && document.querySelector(\'[data-studio-tab="library"]\')?.getAttribute("aria-current") === "page"',
+    ),
+  );
+  await clickSelector(page, '[data-studio-tab="library"]');
+  await waitForSelector(page, ".studio-tab-sheet");
+  await waitForSelector(page, '.studio-tab-sheet [aria-current="page"]:focus');
+  const options = await page.evaluate<number>(
+    'document.querySelectorAll(".studio-tab-sheet [data-studio-tab-option]").length',
+  );
+  if (options < 2) throw new Error("The Library sheet does not list its pages");
+  await pressKey(page, ESCAPE_KEY);
+  await waitForPage("the sheet returns focus to its tab", () =>
+    page.evaluate<boolean>(
+      'document.activeElement?.getAttribute("data-studio-tab") === "library"',
+    ),
   );
   await evaluatePage(page, () => history.back());
-  await waitForPage("Studio phone context return", () =>
+  await waitForPage("Studio phone navigation return", () =>
     page.evaluate<boolean>(
       `location.pathname === ${JSON.stringify(originalPath)}`,
     ),
@@ -254,7 +237,14 @@ export async function verifyDirectStudioNavigation(
       ? "Chat"
       : surface === "studio-administration"
         ? "Administration"
-        : "Account";
+        : "Your account";
+  // Chat is a section; Administration is a page in Brain; Account is in none.
+  const section =
+    surface === "studio-chat"
+      ? "Chat"
+      : surface === "studio-administration"
+        ? "Brain"
+        : null;
   const state = await evaluatePage(page, () => ({
     labels: Array.from(
       document.querySelectorAll(".studio-area-link [data-area-label]"),
@@ -264,14 +254,12 @@ export async function verifyDirectStudioNavigation(
         .querySelector('.studio-area-link[aria-pressed="true"]')
         ?.getAttribute("aria-label") ?? null,
     location: document
-      .querySelector(".studio-chrome-location")
+      .querySelector(".studio-chrome-location-text")
       ?.textContent.trim(),
     leaf: document.querySelector(".studio-leaf-rail") !== null,
     mainWidth: Math.round(
       document
-        .querySelector(
-          "[data-studio-body] > :not(aside), .studio-chat-workspace",
-        )
+        .querySelector("[data-studio-body] main, .studio-chat-workspace")
         ?.getBoundingClientRect().width ?? 0,
     ),
     viewportWidth: document.documentElement.clientWidth,
@@ -280,11 +268,11 @@ export async function verifyDirectStudioNavigation(
     ),
   }));
   if (
-    state.labels.join("/") !== "Overview/Chat/Library/Work/Admin/System" ||
-    state.current !== (expected === "Account" ? null : expected) ||
+    state.labels.join("/") !== "Home/Library/Publish/Chat/Brain" ||
+    state.current !== section ||
     state.location !== expected ||
-    state.leaf ||
-    (width > 900 && state.width !== 124) ||
+    state.leaf !== (section === "Brain") ||
+    (width > 900 && state.width !== 232) ||
     (width <= 900 && Math.abs(state.mainWidth - state.viewportWidth) > 1)
   )
     throw new Error(`Direct destination layout: ${JSON.stringify(state)}`);
@@ -298,7 +286,7 @@ export async function verifyDirectStudioNavigation(
     await clickSelector(page, ".studio-navigation-collapse");
     await waitForPage("direct expanded width", () =>
       page.evaluate<boolean>(
-        'Math.round(document.querySelector(".rail").getBoundingClientRect().width) === 124',
+        'Math.round(document.querySelector(".rail").getBoundingClientRect().width) === 232',
       ),
     );
   }
@@ -312,11 +300,26 @@ export async function verifyStudioProfileNavigation(
   await evaluatePage(page, () => {
     document.body.dataset["navigationProbe"] = "same-document";
   });
-  if (surface === "studio-account") {
-    await fillLabel(page, "Display name", "Unsaved profile name");
+  const openAccount = async (): Promise<void> => {
+    if (
+      surface === "studio-chat" &&
+      (await evaluatePage(page, () => innerWidth <= 640))
+    ) {
+      await clickSelector(
+        page,
+        '[aria-label="Conversation details and options"]',
+      );
+      await waitForSelector(page, ".studio-chat-details");
+      await clickText(page, ".studio-chat-details button", "Your account");
+      return;
+    }
     await pointerDownSelector(page, ".studio-chrome-identity");
     await waitForSelector(page, '[role="menuitem"]');
-    await clickText(page, '[role="menuitem"]', "Account");
+    await clickText(page, '[role="menuitem"]', "Your account");
+  };
+  if (surface === "studio-account") {
+    await fillLabel(page, "Your name", "Unsaved profile name");
+    await openAccount();
     const preserved = await evaluatePage(
       page,
       () =>
@@ -325,9 +328,12 @@ export async function verifyStudioProfileNavigation(
           (input) => input.value === "Unsaved profile name",
         ),
     );
+    // From one of its sections the menu leads back to the whole Account.
+    const whole = new URL(originalUrl);
+    whole.searchParams.delete("section");
     if (
       !preserved ||
-      (await page.evaluate<string>("location.href")) !== originalUrl
+      (await page.evaluate<string>("location.href")) !== whole.href
     )
       throw new Error("Same-page Account navigation reset profile edits");
     return;
@@ -342,9 +348,7 @@ export async function verifyStudioProfileNavigation(
     )?.set?.call(input, "Keep this navigation draft");
     input.dispatchEvent(new InputEvent("input", { bubbles: true }));
   });
-  await pointerDownSelector(page, ".studio-chrome-identity");
-  await waitForSelector(page, '[role="menuitem"]');
-  await clickText(page, '[role="menuitem"]', "Account");
+  await openAccount();
   await waitForText(page, "Leave this conversation?");
   await clickText(
     page,
@@ -353,16 +357,14 @@ export async function verifyStudioProfileNavigation(
   );
   if ((await page.evaluate<string>("location.href")) !== originalUrl)
     throw new Error("Profile navigation ignored the Chat guard");
-  await pointerDownSelector(page, ".studio-chrome-identity");
-  await waitForSelector(page, '[role="menuitem"]');
-  await clickText(page, '[role="menuitem"]', "Account");
+  await openAccount();
   await waitForText(page, "Leave this conversation?");
   await clickText(
     page,
     '[role="dialog"] button, [role="alertdialog"] button',
     "Leave",
   );
-  await waitForText(page, "Signed-in sessions");
+  await waitForText(page, "Sessions");
   if (
     !(await page.evaluate<boolean>(
       'document.body.dataset.navigationProbe === "same-document"',
@@ -400,6 +402,36 @@ async function verifyStudioDialogKeyboard(page: Bun.WebView): Promise<void> {
       ),
     ].find((node) => node.getBoundingClientRect().height > 0);
     if (!dialog) return false;
+    // A modal shuts the page behind it out of the accessibility tree; only
+    // live regions, which announce changes, stay exposed.
+    const behind =
+      '[aria-hidden="true"], [inert], [aria-live], [role="status"], [role="alert"], [role="log"]';
+    const exposed =
+      dialog.getAttribute("aria-modal") === "true"
+        ? []
+        : [
+            ...document.body.querySelectorAll<HTMLElement>(
+              "a[href], button, input, select, textarea, [tabindex], h1, h2, h3, p, li, label, td",
+            ),
+          ].filter(
+            (node) =>
+              !dialog.contains(node) &&
+              node.closest(behind) === null &&
+              // A live region's ancestors stay, as the regions do; their other
+              // content is what gets hidden.
+              node.querySelector(
+                '[aria-live], [role="status"], [role="alert"], [role="log"]',
+              ) === null &&
+              node.checkVisibility() &&
+              node.getBoundingClientRect().height > 0,
+          );
+    if (exposed.length > 0)
+      throw new Error(
+        `Dialog "${(dialog.getAttribute("aria-label") ?? dialog.textContent).slice(0, 60)}" leaves the page behind it exposed: ${exposed
+          .slice(0, 3)
+          .map((node) => node.outerHTML.slice(0, 120))
+          .join(" | ")}`,
+      );
     const controls = [
       ...dialog.querySelectorAll<HTMLElement>(
         'button, input, select, textarea, summary, a[href], [tabindex], [contenteditable="true"]',

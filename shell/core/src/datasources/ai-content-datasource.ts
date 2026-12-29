@@ -110,12 +110,15 @@ export class AIContentDataSource implements DataSource {
       );
     }
 
-    // Resolve prompt entity override (falls back to template.basePrompt)
+    // Resolve prompt entity override (falls back to template.basePrompt).
+    // The caller's scope bounds what generation searches, not which prompt
+    // the brain follows: the override is read at the brain's own scope.
     const basePrompt = reads
       ? await readPromptOverride(
-          (type, id) => reads.getEntity(type, id),
+          this.entityService,
           context.templateName,
           template.basePrompt,
+          signal,
         )
       : await resolvePrompt(
           this.entityService,

@@ -1,5 +1,6 @@
 import type { IShell } from "../interfaces";
-import type { BasePluginContext as PublicBasePluginContext } from "../public/types";
+import type { JudgeInput } from "../interfaces";
+import type { AppInfo } from "../contracts/app-info";
 import { type Logger } from "@brains/utils/logger";
 import { derivePreviewDomain } from "@brains/site-composition";
 import type {
@@ -9,13 +10,22 @@ import type {
 } from "@brains/entity-service";
 import type { PluginRegistrationContext } from "../interfaces";
 import type { RuntimeReadiness } from "../contracts/runtime-health";
+import type { CapacityReport } from "@brains/contracts";
 import type { EntityDisplayEntry } from "@brains/site-composition";
 import type { JobsNamespace } from "@brains/job-queue";
 import type { IRecurringChecksNamespace } from "@brains/recurring-checks";
 import type { IRuntimeStateNamespace } from "@brains/runtime-state";
 import type { IAttachmentsNamespace } from "../service/attachment-registry";
 import type { AccountSettingsRegistry } from "../operator/account-settings-registry";
+import type { StudioWorkspaceRegistry } from "../operator/studio-workspace-registry";
+import type { IAuthNamespace } from "../contracts/auth";
+import type { ISealingNamespace } from "../contracts/sealing";
+import type { AtprotoProjectionRegistry } from "@brains/atproto-contracts";
 import type { IRuntimeUploadsNamespace } from "../service/upload-registry";
+import {
+  createJobAuthorityNamespace,
+  type IJobAuthorityNamespace,
+} from "../service/job-authority";
 import {
   createAppInfoGetter,
   createChannelsNamespace,
@@ -45,10 +55,16 @@ import {
   type IPublicSkillsNamespace,
 } from "../a2a/public-skills";
 import type {
+  IChannelsNamespace,
   IConversationsNamespace,
   IEndpointsNamespace,
+  IEvalNamespace,
+  IIdentityNamespace,
+  IInboxNamespace,
   IInboxFollowUpsNamespace,
   IAnalyticsNamespace,
+  IOperationalHealthNamespace,
+  IPermissionsNamespace,
   IInteractionsNamespace,
   IMessagingNamespace,
   IPluginsNamespace,
@@ -86,17 +102,46 @@ export type {
  * Contains only capabilities that every plugin needs.
  * AI, templates, views, and transport are on sibling contexts.
  *
- * Extends the published context from `../public/types` (the surface shipped as
- * `@rizom/brain/plugins`), which is deliberately narrower: members declared
- * only here are withheld from external authors, and members redeclared here
- * refine a weaker published type. The extends clause keeps the published
- * surface honest — a member the SDK promises that the runtime lacks, or an
- * incompatible refinement, fails to compile at this declaration.
+ * Internal to the runtime: packages are declarative definitions and reach
+ * what they need through their setup context and `@brains/sdk/internal/*`.
  */
-export interface BasePluginContext extends PublicBasePluginContext {
+export interface BasePluginContext {
   // ============================================================================
   // Plugin Identity
   // ============================================================================
+
+  /** The registered plugin id. */
+  readonly pluginId: string;
+
+  /** Where this plugin keeps its files. */
+  readonly dataDir: string;
+
+  readonly domain: string | undefined;
+  readonly siteUrl: string | undefined;
+  readonly localSiteUrl: string | undefined;
+  readonly previewUrl: string | undefined;
+  readonly preferLocalUrls: boolean;
+
+  /** Whether this brain runs in production rather than local development. */
+  readonly production: boolean;
+
+  readonly appInfo: () => Promise<AppInfo>;
+  readonly judge: <T>(input: JudgeInput<T>) => Promise<{
+    verdict: T;
+    usage: {
+      promptTokens: number;
+      completionTokens: number;
+      totalTokens: number;
+    };
+  }>;
+
+  readonly semantic: ISemanticNamespace;
+  readonly identity: IIdentityNamespace;
+  readonly channels: IChannelsNamespace;
+  readonly inbox: IInboxNamespace;
+  readonly operationalHealth: IOperationalHealthNamespace;
+  readonly eval: IEvalNamespace;
+  readonly permissions: IPermissionsNamespace;
 
   /** Whether this context may register only durable execution dependencies. */
   readonly executionOnly: boolean;
@@ -117,6 +162,12 @@ export interface BasePluginContext extends PublicBasePluginContext {
   /** Active resolved theme CSS for site, dashboard, and media rendering. */
   readonly themeCSS: string;
 
+  /** Whether this process serves the brain's HTTP surface. */
+  readonly servesHttp: boolean;
+  readonly httpLoopbackOnly: boolean;
+  /** Whether the preview opens only after a login, as the HTTP host serves it. */
+  readonly previewRequiresLogin: boolean;
+
   /** Entity display metadata from the active site package, if any */
   readonly entityDisplay: Record<string, EntityDisplayEntry> | undefined;
 
@@ -125,6 +176,8 @@ export interface BasePluginContext extends PublicBasePluginContext {
 
   /** Runtime dependency readiness and bounded resource signals. */
   readonly readiness: () => Promise<RuntimeReadiness>;
+  /** Every limit the brain runs under, with current use: for operators. */
+  readonly capacity: () => Promise<CapacityReport>;
 
   // ============================================================================
   // Entity Service (Read-Only)
@@ -152,7 +205,8 @@ export interface BasePluginContext extends PublicBasePluginContext {
 
   /**
    * Messaging namespace
-   * - `messaging.send()` - Send a message to other plugins
+   * - `messaging.broadcast()` - Broadcast an event on its typed channel
+   * - `messaging.request/gather/command/answer()` - Cross-plugin calls through bus contracts
    * - `messaging.subscribe()` - Subscribe to messages on a channel
    */
   readonly messaging: IMessagingNamespace;
@@ -163,12 +217,21 @@ export interface BasePluginContext extends PublicBasePluginContext {
   /** Studio workspace contribution */
   readonly studio: IStudioNamespace;
 
+  /**
+   * The brain's Studio workspaces, as Studio hosts and reads them. Other
+   * plugins register theirs through `studio`.
+   */
+  readonly studioWorkspaceRegistry: StudioWorkspaceRegistry;
+
   // ============================================================================
   // Job Queue (monitoring + scoped write)
   // ============================================================================
 
   /** Job operations — monitoring + plugin-scoped enqueue/registerHandler */
   readonly jobs: JobsNamespace;
+
+  /** Who starts a package job; its reads run with that requester's access. */
+  readonly jobAuthority: IJobAuthorityNamespace;
 
   // ============================================================================
   // Source-derived Attachments
@@ -191,8 +254,16 @@ export interface BasePluginContext extends PublicBasePluginContext {
   /** Internal app-scoped per-account settings catalog and runtime access. */
   readonly accountSettings: AccountSettingsRegistry;
 
+  /** The brain's auth backend: people, sessions, audit log and A2A trust. */
+  readonly auth: IAuthNamespace;
+  /** AT Protocol projections of entity types, published by the atproto plugin. */
+  readonly atprotoProjections: AtprotoProjectionRegistry;
+
   /** Disposable, secret-free operational state namespace. */
   readonly runtimeState: IRuntimeStateNamespace;
+
+  /** Seals secrets the plugin stores, per purpose, with the brain's key. */
+  readonly sealing: ISealingNamespace;
 
   /** Shell-owned recurring checks registered by this plugin. */
   readonly recurringChecks: IRecurringChecksNamespace;
@@ -254,6 +325,7 @@ export function createBasePluginContext(
   const domain = shell.getDomain();
   const localSiteUrl = shell.getLocalSiteUrl();
   const preferLocalUrls = shell.shouldPreferLocalUrls();
+  const production = shell.isProduction();
   const themeCSS = shell.getThemeCSS();
   const getAppInfo = createAppInfoGetter(shell);
   const attachments = shell.getAttachmentRegistry();
@@ -287,6 +359,7 @@ export function createBasePluginContext(
 
     appInfo: getAppInfo,
     readiness: () => shell.getRuntimeReadiness(),
+    capacity: () => shell.getCapacity(),
     operationalHealth: createOperationalHealthNamespace(shell, pluginId),
     judge: (input) => shell.judge(input),
 
@@ -295,6 +368,10 @@ export function createBasePluginContext(
     localSiteUrl,
     previewUrl: domain ? `https://${derivePreviewDomain(domain)}` : undefined,
     preferLocalUrls,
+    production,
+    servesHttp: shell.servesHttp(),
+    httpLoopbackOnly: shell.servesHttpOnLoopbackOnly(),
+    previewRequiresLogin: shell.previewRequiresLogin(),
     themeCSS,
     entityDisplay: registrationContext?.entityDisplay,
     spaces: shell.getSpaces(),
@@ -309,19 +386,24 @@ export function createBasePluginContext(
       (channel) => shell.getMessageBus().hasHandlers?.(channel) ?? false,
     ),
     studio: createStudioNamespace(
-      messaging,
+      shell.getStudioWorkspaceRegistry(),
       pluginId,
-      (channel) => shell.getMessageBus().hasHandlers?.(channel) ?? false,
+      executionOnly,
     ),
+    studioWorkspaceRegistry: shell.getStudioWorkspaceRegistry(),
 
     jobs: createJobsNamespace(shell, pluginId),
+    jobAuthority: createJobAuthorityNamespace(shell, pluginId),
 
     attachments,
 
     uploads,
 
     accountSettings,
+    auth: shell.getAuthRegistry(),
+    atprotoProjections: shell.getAtprotoProjectionRegistry(),
     runtimeState,
+    sealing: shell.getSealing(),
     recurringChecks: shell.getRecurringChecks(pluginId),
 
     conversations: createConversationsNamespace(shell),

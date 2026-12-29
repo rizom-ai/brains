@@ -6,7 +6,7 @@ import {
   StudioFolderRows,
   StudioDestination,
 } from "./studio-hierarchy";
-import { ApiError } from "./api";
+import { ApiError, type DestinationPreview } from "./api";
 import { studioCollectionQuerySchema } from "../../src/collection-query";
 import {
   editorWorkflowReducer,
@@ -69,7 +69,7 @@ describe("Studio folder presentation", () => {
     expect(html).toContain("data-studio-folder");
     expect(html).toContain("Book 1");
     expect(html).toContain("24 entries");
-    expect(html).toContain("complete");
+    expect(html).not.toContain("not paged");
     expect(html).not.toContain("data-studio-record");
   });
   test("a container's folder and crumb read as the container's title", () => {
@@ -105,6 +105,62 @@ describe("Studio folder presentation", () => {
     expect(rows).toContain("Also sprach Zarathustra");
     expect(rows).not.toContain(">Zara<");
   });
+  test("a file named after its title is one line until you change it", () => {
+    const preview: DestinationPreview = {
+      idPath: ["why-sensor-data"],
+      entityId: "why-sensor-data",
+      entityLeaf: { start: 0, end: 15 },
+      filePath: "post/why-sensor-data.md",
+      fileLeaf: null,
+    };
+    const folded = renderToStaticMarkup(
+      <StudioDestination
+        segment="why-sensor-data"
+        followsTitle
+        onSegmentChange={() => {}}
+        preview={preview}
+        pending={false}
+        error={null}
+      />,
+    );
+    expect(folded).toContain("Saves as");
+    expect(folded).toContain("post/why-sensor-data.md");
+    expect(folded).toContain(">Change<");
+    expect(folded).not.toContain('name="segment"');
+    // A rejected name opens the field so it can be fixed.
+    const rejected = renderToStaticMarkup(
+      <StudioDestination
+        segment="why-sensor-data"
+        followsTitle
+        onSegmentChange={() => {}}
+        preview={null}
+        pending={false}
+        error={null}
+        issues={[{ path: ["segment"], message: "already exists" }]}
+      />,
+    );
+    expect(rejected).toContain('name="segment"');
+    // Issues with other fields belong to those fields, not to the file name.
+    const fieldsRefused = renderToStaticMarkup(
+      <StudioDestination
+        segment="why-sensor-data"
+        followsTitle
+        onSegmentChange={() => {}}
+        preview={null}
+        pending={false}
+        error={
+          new ApiError(400, "Invalid frontmatter", [
+            { path: ["status"], message: "Invalid option" },
+          ])
+        }
+      />,
+    );
+    expect(fieldsRefused).toContain("Saves as");
+    expect(fieldsRefused).not.toContain("Invalid option");
+    // Without the server's placement, the name is still known.
+    expect(fieldsRefused).toContain("why-sensor-data");
+  });
+
   test("creation shows server-returned identity and placement, never inventing a file path", () => {
     const html = renderToStaticMarkup(
       <StudioDestination
@@ -121,10 +177,9 @@ describe("Studio folder presentation", () => {
         error={null}
       />,
     );
-    expect(html).toContain("Segment");
-    expect(html).toContain("opaque-returned-id");
+    expect(html).toContain("File name");
     expect(html).toContain("owner-returned-path.md");
-    expect(html).toContain("<strong>&quot;chapter-2&quot;</strong>");
+    expect(html).not.toContain("opaque-returned-id");
     expect(html).not.toContain("book-1:chapter-2");
     const unavailable = renderToStaticMarkup(
       <StudioDestination
@@ -141,7 +196,8 @@ describe("Studio folder presentation", () => {
         error={null}
       />,
     );
-    expect(unavailable).toContain("File preview unavailable");
+    // Without a file path the owner-returned id is still the truthful answer.
+    expect(unavailable).toMatch(/Saves as <span[^>]*><strong>intro<\/strong>/);
   });
   test("emphasizes the new segment in each destination using owner-supplied text ranges", () => {
     const html = renderToStaticMarkup(
@@ -159,9 +215,8 @@ describe("Studio folder presentation", () => {
         error={null}
       />,
     );
-    expect(html.match(/<strong>/g)).toHaveLength(3);
+    expect(html.match(/<strong>/g)).toHaveLength(1);
     expect(html).toContain("book/<strong>.md</strong>.md");
-    expect(html).toContain("book:<strong>.md</strong>");
   });
 
   test("does not blame Segment for an unrelated frontmatter validation error", () => {
@@ -179,7 +234,8 @@ describe("Studio folder presentation", () => {
       />,
     );
     expect(html).toContain('aria-invalid="false"');
-    expect(html).toContain("Title is required");
+    // The Title field states it; the file name does not repeat it.
+    expect(html).not.toContain("Title is required");
   });
 
   test("creation fixes its parent prefix and only edits the leaf segment", () => {

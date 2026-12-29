@@ -1,13 +1,21 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
-  PLAYBOOKS_REGISTER_LIFECYCLE_STARTER,
+  lifecycleStarterRegistrationContract,
+  playbookSeedContract,
   type LifecycleStarterRegistration,
 } from "@brains/contracts";
-import type { Plugin, ServicePluginContext } from "@brains/plugins";
-import { ServicePlugin, SYSTEM_CHANNELS } from "@brains/plugins";
-import { z } from "@brains/utils/zod";
-import packageJson from "../package.json";
+import {
+  defineServicePlugin,
+  z,
+  type ServicePackageDefinition,
+} from "@brains/sdk/services";
+import {
+  SYSTEM_CHANNELS,
+  serviceRuntime,
+} from "@brains/sdk/internal/service-runtime";
+import { isNotFoundError } from "@brains/utils/predicates";
+import shippedGuides from "../content/shipped-guides.json";
 
 const onboardingConfigSchema: z.ZodObject<
   { enabled: z.ZodDefault<z.ZodBoolean> },
@@ -21,96 +29,15 @@ const onboardingConfigSchema: z.ZodObject<
 export type OnboardingConfig = z.output<typeof onboardingConfigSchema>;
 export type OnboardingConfigInput = z.input<typeof onboardingConfigSchema>;
 
-interface BundledPlaybook {
-  id: string;
-  fileName: string;
-  starter?: LifecycleStarterRegistration | undefined;
-}
-
-const bundledPlaybooks: BundledPlaybook[] = [
-  {
-    id: "onboarding",
-    fileName: "onboarding.md",
-    starter: {
-      id: "onboarding",
-      trigger: "first-admin-web-chat",
-      playbookId: "onboarding",
-      once: true,
-      starterText: "Set up your brain",
-      description:
-        "Tune the brain identity and anchor profile before using the knowledge loop.",
-      starterPrompt: "Start playbook onboarding.",
-    },
-  },
-  {
-    id: "first-knowledge-loop",
-    fileName: "first-knowledge-loop.md",
-  },
-];
-
-export class OnboardingPlugin extends ServicePlugin<
-  OnboardingConfig,
-  OnboardingConfigInput
-> {
-  readonly dependencies: string[] = ["playbook", "playbooks"];
-
-  constructor(config: OnboardingConfigInput = {}) {
-    super("onboarding", packageJson, config, onboardingConfigSchema);
-  }
-
-  protected override async onRegister(
-    context: ServicePluginContext,
-  ): Promise<void> {
-    if (!this.config.enabled) return;
-
-    // Seeded once startup content settles, so a content repo's own playbooks
-    // are imported first and never preceded by the bundled ones.
-    context.messaging.subscribe(
-      SYSTEM_CHANNELS.startupContentSettled,
-      async () => {
-        for (const playbook of bundledPlaybooks) {
-          await this.seedPlaybookIfMissing(context, playbook);
-        }
-        return { success: true };
-      },
-    );
-  }
-
-  protected override async onReady(
-    context: ServicePluginContext,
-  ): Promise<void> {
-    if (!this.config.enabled) return;
-
-    for (const playbook of bundledPlaybooks) {
-      if (!playbook.starter) continue;
-      await context.messaging.send({
-        type: PLAYBOOKS_REGISTER_LIFECYCLE_STARTER,
-        payload: playbook.starter,
-      });
-    }
-  }
-
-  private async seedPlaybookIfMissing(
-    context: ServicePluginContext,
-    playbook: BundledPlaybook,
-  ): Promise<void> {
-    const existing = await context.entityService.getEntity({
-      entityType: "playbook",
-      id: playbook.id,
-      visibilityScope: "restricted",
-    });
-    if (existing) return;
-
-    const markdown = await readBundledPlaybook(playbook.fileName);
-    await context.entityService.createEntityFromMarkdown({
-      input: {
-        entityType: "playbook",
-        id: playbook.id,
-        markdown,
-      },
-    });
-  }
-}
+const starter: LifecycleStarterRegistration = {
+  id: "onboarding",
+  trigger: "first-admin-web-chat",
+  playbookId: "onboarding",
+  once: true,
+  starterText: "Try it with one idea",
+  description: "Save a thought and turn it into something you can use.",
+  starterPrompt: "Start playbook onboarding.",
+};
 
 async function readBundledPlaybook(fileName: string): Promise<string> {
   try {
@@ -119,18 +46,45 @@ async function readBundledPlaybook(fileName: string): Promise<string> {
       "utf8",
     );
   } catch (error) {
-    if (
-      !(error instanceof Error) ||
-      !("code" in error) ||
-      error.code !== "ENOENT"
-    ) {
-      throw error;
-    }
+    if (!isNotFoundError(error)) throw error;
   }
 
   return readFile(join(import.meta.dir, "onboarding", fileName), "utf8");
 }
 
-export function onboardingPlugin(config: OnboardingConfigInput = {}): Plugin {
-  return new OnboardingPlugin(config);
-}
+/**
+ * Seed one guided first experience and register its admin chat starter.
+ */
+const onboardingPackage: ServicePackageDefinition<
+  typeof onboardingConfigSchema
+> = defineServicePlugin(
+  { id: "onboarding", config: onboardingConfigSchema },
+  {
+    subscriptions: (context) => {
+      if (!context.config.enabled) return [];
+      const { messaging } = context;
+      const runtime = serviceRuntime(context);
+
+      // Import the owner's guide first. The seed never overwrites one they wrote.
+      runtime.listen(SYSTEM_CHANNELS.startupContentSettled, async () => {
+        const seeded = await messaging.request(playbookSeedContract, {
+          id: starter.playbookId,
+          markdown: await readBundledPlaybook("onboarding.md"),
+          shipped: shippedGuides.onboarding,
+        });
+        if (seeded.status !== "answered") {
+          throw new Error(
+            `Bundled playbook "${starter.playbookId}" was not seeded: ${seeded.status === "failed" ? seeded.error.message : "no playbook plugin answers"}`,
+          );
+        }
+      });
+
+      runtime.ready(async () => {
+        await messaging.request(lifecycleStarterRegistrationContract, starter);
+      });
+      return [];
+    },
+  },
+);
+
+export default onboardingPackage;

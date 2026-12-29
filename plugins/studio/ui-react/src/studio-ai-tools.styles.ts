@@ -100,8 +100,8 @@ export const aiToolsStyles: Record<Name, stylex.StyleXStyles> = stylex.create({
     color: "var(--console-text)",
     backgroundColor: "var(--console-card-soft)",
     borderRadius: "6px",
-    whiteSpace: "pre",
-    overflowX: "auto",
+    whiteSpace: "pre-wrap",
+    overflowWrap: "anywhere",
   },
   developer: {
     minWidth: 0,

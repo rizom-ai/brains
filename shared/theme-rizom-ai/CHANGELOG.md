@@ -1,5 +1,112 @@
 # @brains/theme-rizom-ai
 
+## 0.2.0-alpha.249
+
+### Patch Changes
+
+- [#1813](https://github.com/rizom-ai/brains/pull/1813) [`6e9b143`](https://github.com/rizom-ai/brains/commit/6e9b143ef8f5565c9d221343deb3d2cfe4edebe0) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The four theme packages no longer ship their `src/` folder. Their exports resolve only to `dist`, so those files could not be imported, and a site build reads a theme only as the CSS string `dist` exports.
+- Updated dependencies [[`6e9b143`](https://github.com/rizom-ai/brains/commit/6e9b143ef8f5565c9d221343deb3d2cfe4edebe0)]:
+  - @rizom/theme-default@0.2.0-alpha.242
+
+## 0.2.0-alpha.248
+
+### Patch Changes
+
+- [#1805](https://github.com/rizom-ai/brains/pull/1805) [`4e06991`](https://github.com/rizom-ai/brains/commit/4e0699134bf2eab78637ae9deeeb85dda00f9c76) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Each of these packages now ships a README: what it is, the `brain.yaml` that uses it and its license. Before, their npm pages were empty. `@rizom/theme-books` also links its own README as its homepage instead of the default theme's.
+- Updated dependencies [[`4e06991`](https://github.com/rizom-ai/brains/commit/4e0699134bf2eab78637ae9deeeb85dda00f9c76)]:
+  - @rizom/theme-default@0.2.0-alpha.241
+
+## 0.2.0-alpha.247
+
+### Patch Changes
+
+- [#1688](https://github.com/rizom-ai/brains/pull/1688) [`1d199f9`](https://github.com/rizom-ai/brains/commit/1d199f9a9c43fde18dba1d131c73028c4e59e9bf) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Sites and themes now declare `bun >=1.5.0` in `engines`, matching the Bun that Brains need.
+- Updated dependencies [[`1d199f9`](https://github.com/rizom-ai/brains/commit/1d199f9a9c43fde18dba1d131c73028c4e59e9bf)]:
+  - @rizom/theme-default@0.2.0-alpha.240
+
+## 0.2.0-alpha.246
+
+### Patch Changes
+
+- [#1528](https://github.com/rizom-ai/brains/pull/1528) [`a327aae`](https://github.com/rizom-ai/brains/commit/a327aaebb16f57f20f95dde38a3f2843c1375e33) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The Rizom theme states the brand's drawings and fields as roles for printed pages: the outlined wordmark, the symbol and the open-joint pictograms as `--brand-wordmark`, `--brand-mark` and `--brand-glyph-<name>` (inverse on dark pages), and acid and vermilion as the highlight and artwork fields. A pamphlet printed by a Rizom brain is signed with the wordmark, sets the symbol beside its title and marks its cards with the pictograms.
+
+## 0.2.0-alpha.245
+
+### Patch Changes
+
+- [#1465](https://github.com/rizom-ai/brains/pull/1465) [`90ac773`](https://github.com/rizom-ai/brains/commit/90ac773dcc8410a0096cafa6d6e1d76b4fa301b8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Declare the theme's fonts from the brain's own `/fonts` instead of importing them from Google Fonts. The rizom.ai theme leaves out the default theme's self-hosted faces, as it left out its Google imports.
+- Updated dependencies [[`90ac773`](https://github.com/rizom-ai/brains/commit/90ac773dcc8410a0096cafa6d6e1d76b4fa301b8)]:
+  - @rizom/theme-default@0.2.0-alpha.239
+
+## 0.2.0-alpha.244
+
+### Patch Changes
+
+- [#1434](https://github.com/rizom-ai/brains/pull/1434) [`e98aa6c`](https://github.com/rizom-ai/brains/commit/e98aa6c6724196355561fb802abb6d4419844c7a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Apply the open-joint identity and locally served type to Rizom, Work and the standalone docs site. Give the handover inline illustrations, editable Studio views, alternative replies and an inspectable Markdown worksheet. Keep the Foundation drawing through governance and connect the filterable Writing archive to its essays. Keep the handbook and guides on docs.rizom.ai. The new homepage text and images are separate Brain content.
+
+## 0.2.0-alpha.243
+
+### Patch Changes
+
+- [#1360](https://github.com/rizom-ai/brains/pull/1360) [`ee16357`](https://github.com/rizom-ai/brains/commit/ee1635730fbdd5af35e1a7a41c61a3f935594a09) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A paperstage on any site can play on the rizom stage, rizom.ai's night, by naming `stage: rizom`: the default theme carries it (also as `paperstageStageCSS`), with its own type. rizom.ai still plays every paperstage that names no stage on it.
+- Updated dependencies [[`ee16357`](https://github.com/rizom-ai/brains/commit/ee1635730fbdd5af35e1a7a41c61a3f935594a09)]:
+  - @rizom/theme-default@0.2.0-alpha.238
+
+## 0.2.0-alpha.242
+
+### Patch Changes
+
+- [#1311](https://github.com/rizom-ai/brains/pull/1311) [`5938265`](https://github.com/rizom-ai/brains/commit/5938265e403262dd6f39f253e8ef0e9576727b72) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The site for paperstage.tech, formerly `@rizom/site-storyfold`: the home page plays "How to use Paperstage". The rizom.ai theme's stage follows the library's rename (`.paperstage`, `ps-` classes).
+
+## 0.2.0-alpha.241
+
+### Patch Changes
+
+- [#1306](https://github.com/rizom-ai/brains/pull/1306) [`a5a4fc2`](https://github.com/rizom-ai/brains/commit/a5a4fc29440e2f6f7ed042d31fbb85981dc46ec8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - On rizom.ai in light mode, small words in the Work room's ruby are a slightly deeper ruby, so they are easy to read on every paper background. Ruby buttons, borders and large type keep their ruby. Dark mode and the Foundation room look the same.
+
+  On The Fourth, small words in the red (labels, links) are a deeper red of the same hue, so they are easy to read on the paper and on white. Red buttons, borders and large type keep the red, and a hovered red button turns a lighter red, where its dark words still read.
+
+- [#1302](https://github.com/rizom-ai/brains/pull/1302) [`454aee9`](https://github.com/rizom-ai/brains/commit/454aee97746485f80e31525f1f61c5bce1316be3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - On rizom.ai in light mode, small brass words (section labels, links, dates, guide and docs labels, agent names) are a deeper brass, so they are easy to read on the paper backgrounds. Brass buttons, borders, lines and large headings keep their brass. Dark mode looks the same, except that the header row of a table in the docs is now readable.
+
+## 0.2.0-alpha.240
+
+### Patch Changes
+
+- [#1275](https://github.com/rizom-ai/brains/pull/1275) [`1fd0246`](https://github.com/rizom-ai/brains/commit/1fd0246b9ef7af2b5fbb6d27d693687c9fe807c1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Small colored text and the words on colored buttons are easier to read, in light and dark mode, and each theme keeps its colors:
+
+  - The default theme's amber is a shade deeper on paper, so tag labels and links in amber read clearly on every paper background.
+  - On rizom.ai in light mode, buttons on the plain brass (the public dashboard's Ask, Studio's buttons, forms) set their words in the dark night ink instead of pale ink, and a hovered button keeps its brass. Buttons in the Work and Foundation rooms and on the deep brass keep their pale words. The Foundation's moss is a shade deeper on paper, so moss labels read on every paper surface.
+  - The Fourth's site keeps its mint. In Studio and on the public dashboard in the light look, small mint labels use a deeper mint of the same hue that reads on white.
+
+- Updated dependencies [[`1fd0246`](https://github.com/rizom-ai/brains/commit/1fd0246b9ef7af2b5fbb6d27d693687c9fe807c1)]:
+  - @rizom/theme-default@0.2.0-alpha.237
+
+## 0.2.0-alpha.239
+
+### Patch Changes
+
+- [#1268](https://github.com/rizom-ai/brains/pull/1268) [`b3672ac`](https://github.com/rizom-ai/brains/commit/b3672aca42f28facd998fd94601dcc1d3ccddff3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Small muted text (dates, labels, counts, and on rizom.ai the secondary buttons) is now easy to read on every background these themes draw, in light and dark mode: it meets WCAG AA contrast (4.5:1) where it used to fall to 3.6:1 on the deeper paper tones. Each theme keeps its colors; the muted text is only a shade darker on light backgrounds and a shade brighter on dark ones. A brain's public dashboard, which uses the brain's site theme, gains the same.
+- Updated dependencies [[`b3672ac`](https://github.com/rizom-ai/brains/commit/b3672aca42f28facd998fd94601dcc1d3ccddff3)]:
+  - @rizom/theme-default@0.2.0-alpha.236
+
+## 0.2.0-alpha.238
+
+### Patch Changes
+
+- [#1241](https://github.com/rizom-ai/brains/pull/1241) [`02c0e78`](https://github.com/rizom-ai/brains/commit/02c0e78709eedc4025ba83107e96211683daea52) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The rizom.ai theme defines the `rizom` storyfold stage, the rizom.ai night (night, cream and brass, Fraunces narration with mono act numbers, the title screen as the site's hero, a lamp, far flats and glowing threads), and makes it its default: a storyfold on a site with this theme that states no stage plays on it.
+
+## 0.2.0-alpha.237
+
+### Patch Changes
+
+- [#1037](https://github.com/rizom-ai/brains/pull/1037) [`8f301c0`](https://github.com/rizom-ai/brains/commit/8f301c03350a716f012169c8eef64e2e08841750) Thanks [@yeehaa123](https://github.com/yeehaa123)! - On screens wider than rizom.ai's page frame the sides no longer read lighter than the middle. The page's background carries a fine texture, and the story pages' chapters column and the bar painted plain background colour over it, so they showed as flat bands with an edge against the textured sides. On the full grid the chapters column now paints nothing and the drawing's wash fades out toward the words instead; below it, where the drawing runs under the words, the backing stays. The theme's fade behind the bar keeps the texture.
+
+## 0.2.0-alpha.236
+
+### Patch Changes
+
+- [#1001](https://github.com/rizom-ai/brains/pull/1001) [`eaccaa1`](https://github.com/rizom-ai/brains/commit/eaccaa13fc1d2cd28e794c206a222bd3021031f7) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Paper-mode text reaches WCAG AA contrast in Studio. rizom.ai's theme darkens its light muted text and stops carrying the dark mode's pale success green into light mode; The Fourth, light in both modes, now uses the light status colors in both, where the base handed its dark mode pale inks.
+
 ## 0.2.0-alpha.235
 
 ### Patch Changes

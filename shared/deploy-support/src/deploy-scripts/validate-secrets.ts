@@ -26,5 +26,8 @@ if (discordKeys.some((key) => process.env[key])) {
 }
 
 if (missing.length > 0) {
-  throw new Error(`Missing required secrets: ${missing.join(", ")}`);
+  const gitHint = missing.includes("GIT_SYNC_TOKEN")
+    ? "\nFor Git sync, set GIT_SYNC_TOKEN to a token with read and write access to the content repository."
+    : "";
+  throw new Error(`Missing required secrets: ${missing.join(", ")}${gitHint}`);
 }

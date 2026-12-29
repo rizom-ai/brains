@@ -23,6 +23,29 @@ describe("OperationalHealthRegistry", () => {
     expect(await registry.getChecks()).toEqual([]);
   });
 
+  it("lists an incident-only check only while degraded", async () => {
+    const registry = new OperationalHealthRegistry();
+    let degraded = false;
+    registry.register(
+      "shell",
+      "credentials",
+      () => ({
+        status: degraded ? "degraded" : "healthy",
+        message: "Credential check",
+      }),
+      { onlyOnFailure: true },
+    );
+    expect(await registry.getChecks()).toEqual([]);
+    degraded = true;
+    expect(await registry.getChecks()).toEqual([
+      {
+        name: "shell:credentials",
+        status: "degraded",
+        message: "Credential check",
+      },
+    ]);
+  });
+
   it("contains provider failures without exposing their error detail", async () => {
     const registry = new OperationalHealthRegistry();
     registry.register("directory-sync", "git-progress", async () => {

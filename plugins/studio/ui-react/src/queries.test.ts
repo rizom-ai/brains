@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test";
+import { waitUntil } from "@brains/test-utils";
 import { studioCollectionQuerySchema } from "../../src/collection-query";
 import { QueryObserver, type QueryObserverResult } from "@tanstack/react-query";
 import type { FetchLike } from "@brains/utils/fetch-like";
@@ -23,6 +24,7 @@ import {
   entitySchemaQueryOptions,
   invalidateAfterUpload,
   invalidateAfterWorkspaceAction,
+  invalidateProjectPickup,
   navigationQueryOptions,
   syncStatusQueryOptions,
   workspaceQueryOptions,
@@ -98,6 +100,7 @@ function entityType(entityType: string): EntityTypeInfo {
     entityType,
     classification: "content",
     label: entityType === "post" ? "Posts" : "Notes",
+    singularLabel: entityType === "post" ? "Post" : "Note",
     isSingleton: false,
     hasBody: true,
     count: 1,
@@ -297,7 +300,123 @@ describe("Studio workspace query", () => {
   });
 });
 
+describe("Studio workspace refresh", () => {
+  /** Serves a workspace and counts how often it is asked for. */
+  function served(refreshAfterMs?: number): { requests: () => number } {
+    let requests = 0;
+    stubFetch(async () => {
+      requests += 1;
+      return Response.json({
+        workspace: {
+          id: "matrix",
+          rendererName: "DeclarativeOperatorWorkspace",
+          data: {
+            view: { title: "Matrix", blocks: [] },
+            ...(refreshAfterMs === undefined ? {} : { refreshAfterMs }),
+          },
+        },
+      });
+    });
+    return { requests: (): number => requests };
+  }
+
+  it("keeps asking a workspace that refreshes, also when the answer stays the same", async () => {
+    const { requests } = served(10);
+    const client = createStudioQueryClient();
+    const observer = new QueryObserver(
+      client,
+      workspaceQueryOptions(studioApi, "matrix"),
+    );
+    const stop = observer.subscribe(() => undefined);
+    await waitUntil(() => requests() > 3, "the workspace to be asked again");
+    stop();
+    client.clear();
+  });
+
+  it("asks once for a workspace that declares no refresh", async () => {
+    const { requests } = served();
+    const client = createStudioQueryClient();
+    const observer = new QueryObserver(
+      client,
+      workspaceQueryOptions(studioApi, "matrix"),
+    );
+    const stop = observer.subscribe(() => undefined);
+    await Bun.sleep(100);
+    stop();
+    client.clear();
+
+    expect(requests()).toBe(1);
+  });
+});
+
 describe("Studio workspace invalidation", () => {
+  it("refreshes declared Library types after workspace actions without touching unrelated lists", async () => {
+    const client = createStudioQueryClient();
+    client.setQueryData(studioKeys.navigation(), {
+      workspaces: [
+        {
+          id: "fixture:work",
+          lifecycle: {
+            entityType: "story",
+            libraryViews: { version: 1, board: true },
+          },
+        },
+        { id: "fixture:board", lifecycle: { entityType: "task" } },
+      ],
+    });
+    const keys = [
+      studioKeys.entities("story"),
+      [...studioKeys.entities("story"), "library-view", "user", "fixture:work"],
+      studioKeys.entities("note"),
+    ];
+    for (const key of keys) client.setQueryData(key, {});
+    await invalidateAfterWorkspaceAction(client, "fixture:work");
+    expect(keys.map((key) => client.getQueryState(key)?.isInvalidated)).toEqual(
+      [true, true, false],
+    );
+    // A kind whose list is its own page is still listed elsewhere, as in a project.
+    client.setQueryData(studioKeys.entities("task"), {});
+    await invalidateAfterWorkspaceAction(client, "fixture:board");
+    expect(
+      client.getQueryState(studioKeys.entities("task"))?.isInvalidated,
+    ).toBe(true);
+  });
+  it("refreshes the project, Board, agenda and Memory together after a room pickup or Undo", async () => {
+    const client = createStudioQueryClient();
+    const affected = [
+      ["studio", "project-home", "me", "brief"],
+      ...[
+        "action-board:board",
+        "conversation-memory:memory",
+        "opportunity-agenda:opportunities",
+      ].map((id) => studioKeys.workspace(id, { project: "Harbor + Fair #2" })),
+    ];
+    for (const key of affected) client.setQueryData(key, { before: true });
+    await invalidateProjectPickup(client);
+    for (const key of affected)
+      expect(client.getQueryState(key)?.isInvalidated).toBe(true);
+  });
+  it("refreshes opportunity pickup counts after a Board action without flushing unrelated workspaces", async () => {
+    const client = createStudioQueryClient();
+    const agenda = studioKeys.workspace("opportunity-agenda:opportunities", {
+      show: "decide",
+    });
+    const other = studioKeys.workspace("review");
+    client.setQueryData(agenda, { count: 1 });
+    client.setQueryData(other, { count: 1 });
+    await invalidateAfterWorkspaceAction(client, "action-board:board");
+    expect(client.getQueryState(agenda)?.isInvalidated).toBe(true);
+    expect(client.getQueryState(other)?.isInvalidated).toBe(false);
+  });
+  it("reads the projects again after a Board action, and after no other", async () => {
+    const client = createStudioQueryClient();
+    const projects = ["studio", "project-home", "usr_ada", "projects"];
+    client.setQueryData(projects, []);
+    await invalidateAfterWorkspaceAction(client, "publishing");
+    expect(client.getQueryState(projects)?.isInvalidated).toBe(false);
+    await invalidateAfterWorkspaceAction(client, "action-board:board");
+    expect(client.getQueryState(projects)?.isInvalidated).toBe(true);
+  });
   it("invalidates the acted-on workspace scope and the badge-carrying navigation", async () => {
     const client = createStudioQueryClient();
     client.setQueryData(studioKeys.workspace("publishing"), { data: "before" });
@@ -467,7 +586,16 @@ describe("Studio entity-schema query", () => {
       staleTime: 0,
     });
 
-    expect(studioKeys.schema("post")).toEqual(["studio", "schema", "post"]);
+    expect(studioKeys.schema("post")).toEqual([
+      "studio",
+      "schema",
+      "post",
+      null,
+      null,
+    ]);
+    expect(studioKeys.schema("note", null, "alice")).not.toEqual(
+      studioKeys.schema("note", null, "bob"),
+    );
     expect(observer.getCurrentResult().data?.entityType).toBe("post");
     expect(requestedUrls).toEqual([
       "/studio/api/schema?type=post",

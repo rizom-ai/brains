@@ -73,43 +73,47 @@ const widget = defineDashboardWidget({
 
 describe("public operator definitions", () => {
   it("keeps contracts at module scope and infers factory-bound executors", () => {
-    const definition = defineServicePlugin({
-      id: "reading-operator",
-      config: z.object({ prefix: z.string() }),
-      accountSettings,
-      setup: ({ config }) => ({ offset: config.prefix.length }),
-      dashboardWidgets: (context) => {
-        expectTypeOf(context.accountSettings).toEqualTypeOf<
-          typeof accountSettings
-        >();
-        return [
-          widget.bind(context, async ({ config, state, settings }) => {
-            expectTypeOf(config.prefix).toEqualTypeOf<string>();
-            expectTypeOf(state.offset).toEqualTypeOf<number>();
-            // The token field is declared secret, so operator callbacks never
-            // receive it: view data is serialized to the browser.
-            expectTypeOf(settings).toEqualTypeOf<{
-              endpoint: string;
-            } | null>();
-            return {
-              label: settings?.endpoint ?? config.prefix,
-              count: state.offset,
-            };
-          }),
-        ];
+    const definition = defineServicePlugin(
+      {
+        id: "reading-operator",
+        config: z.object({ prefix: z.string() }),
+        accountSettings,
+        setup: ({ config }) => ({ offset: config.prefix.length }),
       },
-      studioWorkspaces: (context) => {
-        const action = refresh.bind(context, ({ input, config, state }) => ({
-          refreshed: `${config.prefix}:${input.id}:${state.offset}`,
-        }));
-        return [
-          workspace.bind(context, {
-            actions: [action],
-            load: ({ state }) => ({ count: state.offset }),
-          }),
-        ];
+      {
+        dashboardWidgets: (context) => {
+          expectTypeOf(context.accountSettings).toEqualTypeOf<
+            typeof accountSettings
+          >();
+          return [
+            widget.bind(context, async ({ config, state, settings }) => {
+              expectTypeOf(config.prefix).toEqualTypeOf<string>();
+              expectTypeOf(state.offset).toEqualTypeOf<number>();
+              // The token field is declared secret, so operator callbacks never
+              // receive it: view data is serialized to the browser.
+              expectTypeOf(settings).toEqualTypeOf<{
+                endpoint: string;
+              } | null>();
+              return {
+                label: settings?.endpoint ?? config.prefix,
+                count: state.offset,
+              };
+            }),
+          ];
+        },
+        studioWorkspaces: (context) => {
+          const action = refresh.bind(context, ({ input, config, state }) => ({
+            refreshed: `${config.prefix}:${input.id}:${state.offset}`,
+          }));
+          return [
+            workspace.bind(context, {
+              actions: [action],
+              load: ({ state }) => ({ count: state.offset }),
+            }),
+          ];
+        },
       },
-    });
+    );
 
     expect(definition.family).toBe("service");
     expect(Object.isFrozen(widget)).toBeTrue();
@@ -136,6 +140,11 @@ describe("public operator definitions", () => {
       actions: [actionBinding],
       load: ({ state }) => ({ count: state.offset }),
     });
+    // A binding that owns no types writes none.
+    const refuse = async (): Promise<never> => {
+      throw new Error("owns no types");
+    };
+    const refusedWrites = { create: refuse, update: refuse, delete: refuse };
     const runtimeContext: OperatorBaseContext<
       { prefix: string },
       { offset: number },
@@ -148,13 +157,15 @@ describe("public operator definitions", () => {
       entities: {
         get: async () => null,
         list: async () => [],
-        search: async () => [],
+        count: async () => 0,
+        readBytes: async () => null,
       },
       jobs: {
         enqueue: async () => ({ id: "job-1", status: async () => null }),
         status: async () => null,
       },
       permissions: { allows: () => true },
+      accountSettings: { read: refuse },
       signal: new AbortController().signal,
     };
 
@@ -164,7 +175,15 @@ describe("public operator definitions", () => {
     expect(
       await getWorkspaceActionExecutor(actionBinding).execute({
         ...runtimeContext,
+        entities: { ...runtimeContext.entities, ...refusedWrites },
+        accountSettings: {
+          read: refuse,
+          save: refuse,
+          claim: refuse,
+          redeem: refuse,
+        },
         input: { id: "saved" },
+        confirmed: false,
       }),
     ).toEqual({ refreshed: "saved" });
     expect(
@@ -173,6 +192,7 @@ describe("public operator definitions", () => {
         query: {
           get: (schema) => schema.parse({}),
         },
+        reading: "page",
       }),
     ).toEqual({ count: 4 });
     expect(widget).not.toHaveProperty("load");
@@ -328,7 +348,7 @@ describe("public operator definitions", () => {
   });
 });
 
-describe("publication workspaces", () => {
+describe("workspaces with a lifecycle", () => {
   const publicationActions = (
     ["queue", "remove", "retry", "reorder", "publish"] as const
   ).map((name) =>
@@ -344,53 +364,97 @@ describe("publication workspaces", () => {
     id: "publishable",
     label: "Publishable",
   });
+  const lifecycle = {
+    initial: "draft",
+    states: [
+      { id: "draft", label: "Draft" },
+      { id: "queued", label: "Queued" },
+      { id: "published", label: "Published" },
+    ],
+    steps: [
+      { action: "queue", label: "Add to queue", from: ["draft"], to: "queued" },
+      {
+        action: "publish",
+        label: "Publish now",
+        from: ["draft", "queued"],
+        to: "published",
+      },
+    ],
+  };
 
-  it("declares that it publishes the entity types it covers", () => {
+  it("declares the states of the entity types it covers", () => {
     const publishing = defineStudioWorkspace({
       id: "publishing",
       label: "Publishing",
       permission: "trusted",
-      publishesEntityTypes: true,
+      lifecycle,
       entityCatalog: publishable,
       data: z.object({}),
       actions: publicationActions,
       view: () => ({ blocks: [] }),
     });
 
-    expect(publishing.publishesEntityTypes).toBe(true);
-    expect(workspace.publishesEntityTypes).toBeUndefined();
+    expect(publishing.lifecycle?.initial).toBe("draft");
+    expect(workspace.lifecycle).toBeUndefined();
   });
 
-  it("refuses a publication workspace that covers no entity types", () => {
+  it("refuses a lifecycle for a workspace that covers no entity types", () => {
     expect(() =>
       defineStudioWorkspace({
         id: "publishing",
         label: "Publishing",
         permission: "trusted",
-        publishesEntityTypes: true,
+        lifecycle,
         data: z.object({}),
         actions: publicationActions,
         view: () => ({ blocks: [] }),
       }),
     ).toThrow(
-      'Studio workspace "publishing" publishes entity types but declares neither entities nor an entity catalog',
+      'Studio workspace "publishing" declares a lifecycle but neither entities nor an entity catalog',
     );
   });
 
-  it("refuses a publication workspace missing a publication action", () => {
+  it("refuses a step whose action the workspace does not declare", () => {
     expect(() =>
       defineStudioWorkspace({
         id: "publishing",
         label: "Publishing",
         permission: "trusted",
-        publishesEntityTypes: true,
+        lifecycle,
         entityCatalog: publishable,
         data: z.object({}),
-        actions: publicationActions.filter((action) => action.name !== "retry"),
+        actions: publicationActions.filter((action) => action.name !== "queue"),
         view: () => ({ blocks: [] }),
       }),
     ).toThrow(
-      'Studio workspace "publishing" publishes entity types without declaring the "retry" action',
+      'Studio workspace "publishing" lifecycle step "Add to queue" names action "queue", which the workspace does not declare',
+    );
+  });
+
+  it("refuses a step whose action does not take an entry", () => {
+    const move = defineWorkspaceAction({
+      name: "queue",
+      label: "Move",
+      permission: "trusted",
+      input: z.object({ id: z.string() }),
+      output: z.object({ success: z.literal(true) }),
+    });
+    expect(() =>
+      defineStudioWorkspace({
+        id: "publishing",
+        label: "Publishing",
+        permission: "trusted",
+        lifecycle,
+        entityCatalog: publishable,
+        data: z.object({}),
+        actions: [
+          move,
+          ...publicationActions.filter((action) => action.name !== "queue"),
+        ],
+        view: () => ({ blocks: [] }),
+      }),
+    ).toThrow(
+      `lifecycle step "Add to queue" runs action "queue", which does not take an entry's entityType and entityId`,
     );
   });
 });

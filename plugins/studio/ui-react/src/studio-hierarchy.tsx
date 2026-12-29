@@ -1,12 +1,13 @@
 /** @jsxImportSource react */
 import {
-  Fragment,
   useId,
+  useState,
   type MouseEvent,
   type ReactElement,
   type ReactNode,
 } from "react";
-import type { EntityIdPath } from "@brains/plugins";
+import { Button } from "@brains/app-ui-react";
+import type { EntityIdPath } from "@brains/sdk/internal/entity-runtime";
 import type { StudioCollectionQuery } from "../../src/collection-query";
 import {
   ApiError,
@@ -15,6 +16,7 @@ import {
   type ValidationIssue,
 } from "./api";
 import { collectionSearch } from "./collection-url-query";
+import { isPlainLinkClick } from "./link-click";
 import { editorClassName } from "./studio-editor.styles";
 import { libraryStyles } from "./studio-library.styles";
 import { hierarchyStyles as styles } from "./studio-hierarchy.styles";
@@ -48,14 +50,7 @@ function navigateFolder(
   props: FolderNavigationProps,
   prefix: EntityIdPath | null,
 ): void {
-  if (
-    event.button !== 0 ||
-    event.metaKey ||
-    event.ctrlKey ||
-    event.shiftKey ||
-    event.altKey
-  )
-    return;
+  if (!isPlainLinkClick(event)) return;
   event.preventDefault();
   props.onNavigate(prefix);
 }
@@ -123,13 +118,9 @@ export function StudioFolderRows(
   if (!props.folders.length) return null;
   const heading = props.kind === "page" ? "Pages" : "Folders";
   return (
-    <section
-      aria-label={`${heading} (complete list)`}
-      className={editorClassName("", styles.group)}
-    >
+    <section aria-label={heading} className={editorClassName("", styles.group)}>
       <div className={editorClassName("", styles.label)}>
         <span>{heading}</span>
-        <span>complete · not paged</span>
       </div>
       {props.folders.map((folder) => (
         <a
@@ -161,17 +152,12 @@ export function StudioFolderRows(
 
 export function StudioCreationLayout(props: {
   active: boolean;
-  split: boolean;
   children: ReactNode;
 }): ReactElement {
   return props.active ? (
     <div
       data-studio-creation-layout
-      className={editorClassName(
-        "",
-        styles.creationBody,
-        props.split && styles.creationBodySplit,
-      )}
+      className={editorClassName("", styles.creationBody)}
     >
       {props.children}
     </div>
@@ -200,9 +186,27 @@ function emphasizeRange(
   );
 }
 
+/** Path rules as an author reads them; other messages pass through. */
+const SEGMENT_MESSAGES: ReadonlyArray<[RegExp, string]> = [
+  [
+    /path separators|cannot contain ':'/,
+    "Leave out slashes: the file name is a single name, not a path.",
+  ],
+  [/dot segments/, "Use a name other than “.” or “..”."],
+  [/null bytes/, "Remove the hidden control character from the name."],
+];
+
+function segmentMessage(message: string): string {
+  return (
+    SEGMENT_MESSAGES.find(([pattern]) => pattern.test(message))?.[1] ?? message
+  );
+}
+
 export function StudioDestination(props: {
   kind?: HierarchyKind;
   segment: string;
+  /** The file is named after the title: one line until it is changed. */
+  followsTitle?: boolean;
   onSegmentChange: (segment: string) => void;
   preview: DestinationPreview | null;
   pending: boolean;
@@ -215,23 +219,51 @@ export function StudioDestination(props: {
   const issue = issues?.find(
     (item) => item.path[0] === "segment" || item.path[0] === "prefix",
   );
+  // Issues with other fields are shown on those fields.
   const error =
     issue?.path[0] === "prefix"
       ? `Cannot create in this ${props.kind ?? "folder"}: ${issue.message}`
-      : (issue?.message ??
-        (issues?.length
-          ? issues.map((item) => item.message).join(" ")
-          : props.error?.message));
+      : issue
+        ? segmentMessage(issue.message)
+        : issues?.length
+          ? undefined
+          : props.error?.message;
   const segmentInvalid =
     issue?.path[0] === "segment" || (!issues?.length && Boolean(props.error));
   const preview = !props.pending && !props.error ? props.preview : null;
+  const [changing, setChanging] = useState(false);
+  if (props.followsTitle && !changing && !segmentInvalid && !error)
+    return (
+      <section
+        aria-label="New entry destination"
+        className={editorClassName("", styles.destination)}
+      >
+        <p className={editorClassName("", styles.saveAs)}>
+          Saves as{" "}
+          <span className={editorClassName("", styles.value)}>
+            {preview
+              ? preview.filePath === null
+                ? emphasizeRange(preview.entityId, preview.entityLeaf)
+                : emphasizeRange(preview.filePath, preview.fileLeaf)
+              : props.segment || "a file named after its title"}
+          </span>{" "}
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={() => setChanging(true)}
+          >
+            Change
+          </Button>
+        </p>
+      </section>
+    );
   return (
     <section
       aria-label="New entry destination"
       className={editorClassName("", styles.destination)}
     >
       <label className={editorClassName("", styles.segment)}>
-        Segment
+        File name
         <input
           name="segment"
           className={editorClassName("", styles.input)}
@@ -244,8 +276,8 @@ export function StudioDestination(props: {
           aria-describedby={`${id}-help${segmentInvalid ? ` ${id}-error` : ""}`}
         />
         <small id={`${id}-help`}>
-          One segment in the selected {props.kind ?? "folder"}. No separators or
-          traversal.
+          Names the file inside this {props.kind ?? "folder"}: letters, numbers
+          and hyphens work best, and no slashes.
         </small>
       </label>
       {error && (
@@ -263,33 +295,14 @@ export function StudioDestination(props: {
         </p>
       )}
       {preview && (
-        <dl className={editorClassName("", styles.preview)}>
-          <dt>Path</dt>
-          <dd className={editorClassName("", styles.value)}>
-            [
-            {preview.idPath.map((segment, index) => (
-              <Fragment key={index}>
-                {index > 0 ? ", " : ""}
-                {index === preview.idPath.length - 1 ? (
-                  <strong>{JSON.stringify(segment)}</strong>
-                ) : (
-                  JSON.stringify(segment)
-                )}
-              </Fragment>
-            ))}
-            ]
-          </dd>
-          <dt>Stored ID</dt>
-          <dd className={editorClassName("", styles.value)}>
-            {emphasizeRange(preview.entityId, preview.entityLeaf)}
-          </dd>
-          <dt>File</dt>
-          <dd className={editorClassName("", styles.value)}>
+        <p className={editorClassName("", styles.saveAs)}>
+          Saves as{" "}
+          <span className={editorClassName("", styles.value)}>
             {preview.filePath === null
-              ? "File preview unavailable"
+              ? emphasizeRange(preview.entityId, preview.entityLeaf)
               : emphasizeRange(preview.filePath, preview.fileLeaf)}
-          </dd>
-        </dl>
+          </span>
+        </p>
       )}
     </section>
   );

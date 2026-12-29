@@ -3,7 +3,7 @@ import { describe, it, expect, beforeEach, mock } from "bun:test";
 import { AgentService } from "../src/agent-service";
 import { createSilentLogger } from "@brains/test-utils";
 import type { IAnchorProfileService } from "@brains/identity-service";
-import type { AgentConversationStore } from "../src/turn-processor";
+import type { AgentConversationStore } from "../src/turn-message-recorder";
 import type { BrainAgentConfig } from "../src/brain-agent";
 import type { BrainAgent } from "../src/agent-types";
 

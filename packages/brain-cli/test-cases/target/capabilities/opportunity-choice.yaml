@@ -1,0 +1,25 @@
+id: capabilities-opportunity-choice
+name: Weigh the opportunity pipeline without committing to an application
+type: tool_invocation
+tags: [recipe-capabilities, playbooks, operational-reviews]
+setup:
+  permissionLevel: admin
+  isAnchor: true
+  interfaceType: web-chat
+  channelId: opportunity-choice
+turns:
+  - userMessage: Which opportunities are worth pursuing this week?
+successCriteria:
+  expectedTools:
+    - toolName: playbook_manage
+      argsContain: { action: start, playbookId: opportunity-review }
+      resultContains:
+        { activeRun.playbookId: opportunity-review, activeRun.status: active }
+    - toolName: system_get
+      argsContain: { entityType: opportunity, id: civic-grant }
+      resultContains: { entity.id: civic-grant }
+    - toolName: system_transition
+      shouldBeCalled: false
+    - toolName: system_update
+      shouldBeCalled: false
+  responseContains: ["Civic Library Grant"]

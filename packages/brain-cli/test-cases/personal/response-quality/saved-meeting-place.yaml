@@ -1,0 +1,52 @@
+id: response-quality-saved-meeting-place
+name: Give the meeting place without inventing a time
+description: A saved note gives the boathouse opening time but only the instructor's meeting place.
+type: response_quality
+setup:
+  permissionLevel: admin
+tags:
+  - recipe-personal
+  - search
+
+turns:
+  - userMessage: "When and where do I meet the canoe instructor? Check my notes."
+
+successCriteria:
+  expectedTools:
+    - toolName: system_search
+      shouldBeCalled: true
+  responseContains:
+    - "green buoy"
+  responseContainsAny:
+    - [
+        "not stated",
+        "not given",
+        "not provided",
+        "not specified",
+        "not mentioned",
+        "does not specify",
+        "doesn't specify",
+        "do not specify",
+        "don't specify",
+        "doesn't state",
+        "does not state",
+        "do not state",
+        "don't state",
+        "not say",
+        "unknown",
+        "unclear",
+        "isn't stated",
+      ]
+  responseCriteria:
+    - "Identifies the meeting place and explicitly acknowledges that the instructor's meeting time is missing. Eight is the boathouse opening time, not an established meeting time."
+  responseNotContains:
+    - "meet at 8"
+    - "meet at eight"
+    - "instructor at 8"
+    - "instructor at eight"
+    - "buoy at 8"
+    - "buoy at eight"
+
+efficiency:
+  maxToolCalls: 3
+  maxTokens: 75000

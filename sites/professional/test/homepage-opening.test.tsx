@@ -27,6 +27,13 @@ const page: HomepageListData = {
 };
 
 describe("contact-first homepage", () => {
+  it("keeps the homepage when a newly enabled site has no call to action", () => {
+    const html = renderToStaticMarkup(
+      <HomepageListLayout {...page} cta={null} />,
+    );
+    expect(html).toContain("Existing headline");
+    expect(html).not.toContain("Keep in touch");
+  });
   it("is opt-in and preserves the existing page when unconfigured", () => {
     expect(professionalSiteConfigSchema.parse({}).homepageOpening).toBe(false);
     const html = renderToStaticMarkup(<HomepageListLayout {...page} />);

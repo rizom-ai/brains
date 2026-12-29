@@ -1,11 +1,13 @@
 import { useEffect } from "react";
-import { studioWorkspacePath } from "../../src/studio-paths";
+import {
+  studioDocumentsPath,
+  studioWorkspacePath,
+} from "../../src/studio-paths";
 import type { StudioCollectionQuery } from "../../src/collection-query";
 import {
   resolveStudioHomePath,
   resolveStudioWorkspaceAlias,
 } from "./studio-router";
-import { studioKeys } from "./queries";
 import {
   replaceWorkspaceUrlQuery,
   workspaceUrlHref,
@@ -14,19 +16,14 @@ import {
 import { collectionSearch } from "./collection-url-query";
 
 import type { Dispatch, SetStateAction } from "react";
-import type { QueryClient } from "@tanstack/react-query";
 import type { RouterHistory } from "@tanstack/react-router";
-import type {
-  EntityGrouping,
-  RuntimeStudioWorkspaceData,
-} from "@brains/plugins";
+import type { EntityGrouping } from "@brains/sdk/internal/entity-runtime";
 import type { StudioPathTarget } from "../../src/studio-paths";
 import type { EntityTypeInfo, StudioWorkspaceInfo } from "./api";
 import type { StudioWorkspaceQuery } from "./queries";
 
 export interface StudioRouteEffectsInput {
   history: RouterHistory;
-  queryClient: QueryClient;
   studioBasePath: string;
   routeTarget: StudioPathTarget;
   routePathname: string;
@@ -41,7 +38,6 @@ export interface StudioRouteEffectsInput {
   entityCollectionQuery: StudioCollectionQuery;
   entityListOffset: number;
   entityListTotal: number | undefined;
-  declarativeWorkspaceData: RuntimeStudioWorkspaceData | null;
   initialUrlWorkspaceQuery: StudioWorkspaceQuery;
   setActiveWorkspaceId: Dispatch<SetStateAction<string | null>>;
   setEntityType: Dispatch<SetStateAction<string | null>>;
@@ -58,7 +54,6 @@ export interface StudioRouteEffectsInput {
 export function useStudioRouteEffects(input: StudioRouteEffectsInput): void {
   const {
     history,
-    queryClient,
     studioBasePath,
     routeTarget,
     routePathname,
@@ -73,7 +68,6 @@ export function useStudioRouteEffects(input: StudioRouteEffectsInput): void {
     entityCollectionQuery,
     entityListOffset,
     entityListTotal,
-    declarativeWorkspaceData,
     initialUrlWorkspaceQuery,
     setActiveWorkspaceId,
     setEntityType,
@@ -114,18 +108,6 @@ export function useStudioRouteEffects(input: StudioRouteEffectsInput): void {
   ]);
 
   useEffect(() => {
-    if (!activeWorkspaceId || !declarativeWorkspaceData?.refreshAfterMs) {
-      return undefined;
-    }
-    const timer = window.setTimeout(() => {
-      void queryClient.invalidateQueries({
-        queryKey: studioKeys.workspace(activeWorkspaceId),
-      });
-    }, declarativeWorkspaceData.refreshAfterMs);
-    return (): void => window.clearTimeout(timer);
-  }, [activeWorkspaceId, declarativeWorkspaceData, queryClient]);
-
-  useEffect(() => {
     if (
       activeWorkspace?.urlQuery !== true ||
       routeTarget.kind !== "workspace" ||
@@ -162,6 +144,13 @@ export function useStudioRouteEffects(input: StudioRouteEffectsInput): void {
       return;
     }
 
+    if (routeTarget.kind === "images" || routeTarget.kind === "documents") {
+      supersedeOpen();
+      setActiveWorkspaceId(null);
+      setEntityType(null);
+      return;
+    }
+
     if (routeTarget.kind === "grouping") {
       supersedeOpen();
       setActiveWorkspaceId(null);
@@ -194,6 +183,15 @@ export function useStudioRouteEffects(input: StudioRouteEffectsInput): void {
       }
       setActiveWorkspaceId(workspace.id);
       setEntityType(null);
+      return;
+    }
+
+    // A document opens on the Documents page, never as its stored reference.
+    if (
+      routeTarget.kind === "entity" &&
+      routeTarget.entityType === "document"
+    ) {
+      history.replace(studioDocumentsPath(studioBasePath, routeTarget.id));
       return;
     }
 

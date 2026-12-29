@@ -1,3 +1,4 @@
+import { createMailItemPlugin } from "./email-workflows-plugins";
 import { describe, expect, it } from "bun:test";
 import type { InboundEmail } from "@brains/contracts";
 import type {
@@ -9,7 +10,6 @@ import type {
 import { createPluginHarness } from "@brains/plugins/test";
 
 import {
-  MailItemPlugin,
   MailThreadOrdinalCoordinator,
   createMailItemProjection,
   mailItemAdapter,
@@ -125,10 +125,7 @@ async function threadedItems(
       entityType: "mail-item",
       options: {
         limit: 100,
-        sortFields: [
-          { field: "receivedAt", direction: "asc" },
-          { field: "id", direction: "asc" },
-        ],
+        sortFields: [{ field: "receivedAt", direction: "asc" }],
         filter: { visibilityScope: "restricted" },
       },
     },
@@ -150,7 +147,7 @@ async function setup(): Promise<{
   coordinator: MailThreadOrdinalCoordinator;
 }> {
   const harness = createPluginHarness();
-  await harness.installPlugin(new MailItemPlugin());
+  await harness.installPlugin(createMailItemPlugin());
   const entityService = harness.getEntityService();
   const listEntities = entityService.listEntities.bind(entityService);
   // The in-memory fake cannot sort by metadata fields, so emulate the
@@ -208,6 +205,48 @@ async function setup(): Promise<{
 }
 
 describe("MailThreadOrdinalCoordinator", () => {
+  it("sets an ordinal on the current version of an item that changed meanwhile", async () => {
+    const { harness, coordinator } = await setup();
+    await persist(harness, projection("first", "2026-08-11T08:00:00.000Z"), {
+      legacy: true,
+    });
+    const entityService = harness.getEntityService();
+    const updateEntity = entityService.updateEntity.bind(entityService);
+    let raced = false;
+    entityService.updateEntity = async (
+      request,
+    ): ReturnType<typeof updateEntity> => {
+      if (!raced) {
+        raced = true;
+        // Triage marks the item handled just before the ordinal is written.
+        const [current] = await threadedItems(harness);
+        if (!current) throw new Error("No mail item");
+        const parsed = mailItemAdapter.parseMailItemContent(current.content);
+        const content = mailItemAdapter.createMailItemContent(
+          { ...parsed.frontmatter, status: "handled" },
+          parsed.summary,
+        );
+        await updateEntity({
+          entity: {
+            ...current,
+            content,
+            metadata: { ...current.metadata, status: "handled" },
+          },
+        });
+      }
+      return updateEntity(request);
+    };
+
+    await coordinator.initialize();
+
+    const [item] = await threadedItems(harness);
+    if (!item) throw new Error("No mail item");
+    const { frontmatter } = mailItemAdapter.parseMailItemContent(item.content);
+    expect(frontmatter.status).toBe("handled");
+    expect(frontmatter.source.threadOrdinal).toBe(1);
+    expect(item.metadata.threadOrdinal).toBe(1);
+  });
+
   it("restarts an interrupted paged migration without exposing partial ordinals", async () => {
     const { harness, state, coordinator } = await setup();
     await persist(harness, projection("first", "2026-08-11T08:00:00.000Z"), {

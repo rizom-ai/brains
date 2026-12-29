@@ -1,8 +1,36 @@
+import { normalizeIssuer } from "@brains/plugins";
+import type {
+  A2APeerTrustRecord,
+  AppendAuthAuditEventInput,
+  AttachAuthIdentityInput,
+  AuthAuditEvent,
+  AuthAuditQuery,
+  AuthAuditQueryResult,
+  AuthAppPasswordGrant,
+  AuthBearerGrant,
+  AuthIdentityAccessResolution,
+  AuthMutationContext,
+  AuthPrincipal,
+  EntityReadGrantAccess,
+  PeopleGroupAccess,
+  CreateInvitationRequest,
+  GrantA2APeerTrustInput,
+  InviteExternalPeerPersonRequest,
+  LinkExternalPeerRequest,
+  ResolveAuthIdentityInput,
+  UnlinkExternalPeerRequest,
+  UserPasskeyRegistration,
+  VerifiedAccessToken,
+} from "@brains/contracts";
+import type { AuthBackend } from "@brains/plugins";
+import type {
+  A2ASigningKey,
+  ProvisionOAuthClientInput,
+} from "@brains/contracts";
 import type {
   ActorRef,
   RuntimeInterfacePrincipalState,
 } from "@brains/contracts";
-import type { OnboardingDetails } from "./onboarding-emails";
 import type {
   AccountSettingsRegistry,
   ChannelDeliveryProvider,
@@ -11,53 +39,32 @@ import type {
 import type { Logger } from "@brains/utils/logger";
 import { handleAuthAccountRequest } from "./account-endpoints";
 import type {
+  AuthAdministrationService,
   CreatedInvitationAccess,
-  CreateInvitationRequest,
   InvitedExternalPeerAccess,
-  InviteExternalPeerPersonRequest,
-  LinkExternalPeerRequest,
-  UnlinkExternalPeerRequest,
 } from "./administration-service";
 import { handleAuthAdminRequest } from "./admin-endpoints";
+import { adminOperations } from "./admin-operations";
 import type {
   AuthAdminUserSummary,
   AuthIdentityProposalInput,
   AuthIdentityReconciliationResponse,
-  AuthBrainAnchorConfigKind,
   AuthBrainAnchorSummary,
-  AuthIdentitySummary,
+  AuthIdentityDetail,
   AuthInvitationChannelSummary,
   AuthInvitationSummary,
   AuthPasskeySummary,
   AuthSetupDeliveryInput,
-} from "./admin-contracts";
-import type {
-  AppendAuthAuditEventInput,
-  AuthAuditEvent,
-  AuthAuditQuery,
-  AuthAuditQueryResult,
-} from "./audit-store";
+} from "@brains/contracts";
 import { AuthRequestRouter } from "./auth-request-router";
 import { AuthRuntime } from "./auth-runtime";
 import { AuthOperationScope } from "./auth-operation-scope";
-import type {
-  AttachAuthIdentityInput,
-  AuthIdentityRecord,
-  ResolveAuthIdentityInput,
-} from "./identity-store";
+import type { AuthIdentityRecord } from "./identity-store";
 
-import type { AuthMutationContext } from "./mutation-context";
-import type { UserPasskeyRegistration } from "./passkey-setup-coordinator";
 import type {
   ConfiguredInterfacePrincipals,
   ResolvedInterfacePrincipal,
 } from "./interface-principal-store";
-import type {
-  A2APeerTrustRecord,
-  GrantA2APeerTrustInput,
-} from "./peer-trust-store";
-import type { AuthRuntimeReplicaOptions } from "./runtime-db";
-import type { ClientMetadataDocumentResolver } from "./client-metadata-document";
 import type { PersonExternalPeer } from "./runtime-schema";
 import type {
   AuthUserRole,
@@ -66,93 +73,47 @@ import type {
 } from "./user-store";
 import type {
   AuthSessionRecord,
+  NotificationDevice,
+  CreateAuthSessionOptions,
   CreateAuthSessionResult,
 } from "./session-store";
-import { absoluteUrl, isLoopbackIssuer, normalizeIssuer } from "./issuer";
-import type {
-  AuthBearerGrant,
-  AuthIdentityAccessResolution,
-  AuthPrincipal,
-} from "./principal-service";
-import type { VerifiedAccessToken } from "./token-verifier";
+import { absoluteUrl } from "./issuer";
+import {
+  PreviewLogin,
+  previewAccess,
+  type PreviewAccess,
+} from "./preview-login";
 import { unauthorizedHtmlResponse } from "./pages";
+import type { PasskeySetupCoordinator } from "./passkey-setup-coordinator";
+import type { AuthPrincipalService } from "./principal-service";
 import type { PasskeySetupRequired } from "./setup-flow";
+import type { HandedOutSetupLink } from "./setup-state-store";
 import type {
-  A2APrivateJwk,
   AuthorizationServerMetadata,
   JwksResponse,
   ProtectedResourceMetadata,
   RegisteredOAuthClient,
 } from "./types";
 import { getErrorMessage } from "@brains/utils/error";
+import {
+  authRuntimeOptions,
+  type AuthServiceOptions,
+} from "./auth-service-options";
+import {
+  authorizationServerMetadata,
+  protectedResourceMetadata,
+} from "./oauth-metadata";
+import { invitationChannelSummaries } from "./invitation-channel-summaries";
+import { SharingOperations } from "./sharing-operations";
 
 export type { PasskeySetupRequired } from "./setup-flow";
 
-const DEFAULT_ANCHOR_PROFILE_ENTITY_ID = "anchor-profile/anchor-profile";
-
-export interface A2ASigningKey {
-  privateJwk: A2APrivateJwk;
-  keyId: string;
-}
-
-export interface AuthServiceOptions {
-  /** Runtime auth storage directory. Must not be the content/brain-data directory. */
-  storageDir: string;
-  /** Private remote libSQL primary for embedded-replica backup and PITR. */
-  replica?: AuthRuntimeReplicaOptions;
-  /** Anchor profile flavor declared by brain configuration. */
-  anchor?: AuthBrainAnchorConfigKind;
-  /** Studio profile reference projected into auth runtime state. */
-  anchorProfileEntityId?: string;
-  /** Resolve the current Studio profile name without copying profile content into auth. */
-  resolveProfileDisplayName?: (
-    profileEntityId: string,
-  ) => Promise<string | undefined>;
-  /** Public issuer origin, for example https://brain.example.com. */
-  issuer?: string;
-  /** Additional trusted issuer origins, for example a preview host. */
-  trustedIssuers?: string[];
-  /** Allow localhost/127.0.0.1 request issuers. Defaults to true only for localhost issuers. */
-  allowLocalhostIssuers?: boolean;
-  /** First-passkey setup token lifetime in seconds. Defaults to 24 hours. */
-  setupTokenTtlSeconds?: number;
-  /** Whether this process issues and logs the first-passkey setup link at startup. */
-  issuesSetupLinks?: boolean;
-  /** The brain's purpose and links for onboarding emails. */
-  getOnboardingDetails?: () => Promise<OnboardingDetails>;
-  /** Resolve the registered delivery provider for an invitation channel. */
-  getInvitationDeliveryProvider?: (
-    channelType: string,
-  ) => ChannelDeliveryProvider | undefined;
-  /** Resolve serializable metadata for a registered invitation channel. */
-  getChannelDescriptor?: (channelType: string) => ChannelDescriptor | undefined;
-  /** List serializable channel metadata for Admin presentation. */
-  listChannelDescriptors?: () => ChannelDescriptor[];
-  /** Validate channel identity types against the finalized app registry. */
-  isChannelTypeRegistered?: (channelType: string) => boolean;
-  /** Start invitation recovery during initialize. Plugins defer this until channel registration finalizes. */
-  autoStartInvitationDeliveryRecovery?: boolean;
-  /** Interrupted invitation-delivery recovery cadence. Defaults to one minute. */
-  invitationDeliveryRecoveryIntervalMs?: number;
-  /** Age after which an unfinished invitation delivery is recoverable. Defaults to five minutes. */
-  invitationDeliveryRecoveryStaleMs?: number;
-  /** Stale unconsented OAuth-client maintenance interval. Defaults to one hour. */
-  oauthClientMaintenanceIntervalMs?: number;
-  /** Package-private resolver override for deterministic CIMD tests. */
-  clientMetadataDocumentResolver?: ClientMetadataDocumentResolver;
-  /** Deployment secret used to encrypt per-account plugin settings at rest. */
-  accountSettingsEncryptionKey?: string;
-  /** Notify the app-scoped registry after an account is permanently removed. */
-  onAccountDeleted?: (actorId: string) => void;
-  accountSettingsRegistry?: AccountSettingsRegistry;
-  logger?: Logger;
-}
-
-export class AuthService {
+export class AuthService implements AuthBackend {
   private readonly issuer: string;
   private readonly runtime: AuthRuntime;
   private readonly operations = new AuthOperationScope();
   private readonly requestRouter: AuthRequestRouter;
+  private readonly previewLogin: PreviewLogin;
   private readonly getInvitationDeliveryProvider:
     ((channelType: string) => ChannelDeliveryProvider | undefined) | undefined;
   private readonly getChannelDescriptor:
@@ -161,6 +122,8 @@ export class AuthService {
     (() => ChannelDescriptor[]) | undefined;
   private readonly accountSettingsRegistry: AccountSettingsRegistry | undefined;
   private readonly logger: Logger | undefined;
+  readonly entityReadGrants: EntityReadGrantAccess;
+  readonly peopleGroups: PeopleGroupAccess;
 
   constructor(options: AuthServiceOptions) {
     this.issuer = normalizeIssuer(options.issuer);
@@ -169,93 +132,48 @@ export class AuthService {
     this.listChannelDescriptors = options.listChannelDescriptors;
     this.accountSettingsRegistry = options.accountSettingsRegistry;
     this.logger = options.logger;
-    const isChannelTypeRegistered =
-      options.isChannelTypeRegistered ??
-      (options.getChannelDescriptor
-        ? (channelType: string): boolean =>
-            Boolean(options.getChannelDescriptor?.(channelType))
-        : undefined);
-    this.runtime = new AuthRuntime({
-      storageDir: options.storageDir,
-      runBackgroundOperation: (operation): Promise<void> =>
+    this.runtime = new AuthRuntime(
+      authRuntimeOptions(options, this.issuer, (operation): Promise<void> =>
         this.operations.runBackground(operation),
-      ...(options.replica ? { replica: options.replica } : {}),
+      ),
+    );
+    const sharing = new SharingOperations({
+      operations: this.operations,
+      runtime: this.runtime,
+      onPeopleGroupCreated: options.onPeopleGroupCreated,
+    });
+    this.entityReadGrants = sharing.entityReadGrants;
+    this.peopleGroups = sharing.peopleGroups;
+    this.previewLogin = new PreviewLogin({
       issuer: this.issuer,
-      trustedIssuers: new Set([
-        this.issuer,
-        ...(options.trustedIssuers ?? []).map((issuer) =>
-          normalizeIssuer(issuer),
-        ),
-      ]),
-      allowLocalhostIssuers:
-        options.allowLocalhostIssuers ?? isLoopbackIssuer(this.issuer),
-      anchor: options.anchor ?? "person",
-      anchorProfileEntityId:
-        options.anchorProfileEntityId ?? DEFAULT_ANCHOR_PROFILE_ENTITY_ID,
-      ...(options.resolveProfileDisplayName
-        ? { resolveProfileDisplayName: options.resolveProfileDisplayName }
-        : {}),
-      ...(options.setupTokenTtlSeconds !== undefined
-        ? { setupTokenTtlSeconds: options.setupTokenTtlSeconds }
-        : {}),
-      ...(options.issuesSetupLinks !== undefined
-        ? { issuesSetupLinks: options.issuesSetupLinks }
-        : {}),
-      ...(options.getOnboardingDetails
-        ? { getOnboardingDetails: options.getOnboardingDetails }
-        : {}),
-      ...(options.getInvitationDeliveryProvider
-        ? {
-            getInvitationDeliveryProvider:
-              options.getInvitationDeliveryProvider,
+      previewUrl: options.previewUrl,
+      activeSession: async (
+        request,
+      ): Promise<
+        { session: AuthSessionRecord; access: PreviewAccess } | undefined
+      > => {
+        const active = await this.runtime.resolveActiveSession(request);
+        return (
+          active && {
+            session: active.session,
+            access: previewAccess(active.user.role),
           }
-        : {}),
-      ...(options.getChannelDescriptor
-        ? { getChannelDescriptor: options.getChannelDescriptor }
-        : {}),
-      ...(isChannelTypeRegistered ? { isChannelTypeRegistered } : {}),
-      ...(options.autoStartInvitationDeliveryRecovery !== undefined
-        ? {
-            autoStartInvitationDeliveryRecovery:
-              options.autoStartInvitationDeliveryRecovery,
-          }
-        : {}),
-      ...(options.invitationDeliveryRecoveryIntervalMs !== undefined
-        ? {
-            invitationDeliveryRecoveryIntervalMs:
-              options.invitationDeliveryRecoveryIntervalMs,
-          }
-        : {}),
-      ...(options.invitationDeliveryRecoveryStaleMs !== undefined
-        ? {
-            invitationDeliveryRecoveryStaleMs:
-              options.invitationDeliveryRecoveryStaleMs,
-          }
-        : {}),
-      ...(options.oauthClientMaintenanceIntervalMs !== undefined
-        ? {
-            oauthClientMaintenanceIntervalMs:
-              options.oauthClientMaintenanceIntervalMs,
-          }
-        : {}),
-      ...(options.clientMetadataDocumentResolver
-        ? {
-            clientMetadataDocumentResolver:
-              options.clientMetadataDocumentResolver,
-          }
-        : {}),
-      ...(options.accountSettingsEncryptionKey
-        ? { accountSettingsEncryptionKey: options.accountSettingsEncryptionKey }
-        : {}),
-      ...(options.onAccountDeleted
-        ? { onAccountDeleted: options.onAccountDeleted }
-        : {}),
-      ...(options.logger ? { logger: options.logger } : {}),
+        );
+      },
+      sessionAccess: async (id): Promise<PreviewAccess | undefined> => {
+        const session = await this.runtime.sessionStore.getSessionById(id);
+        const active = await this.runtime
+          .getPrincipalService()
+          .activeSession(session);
+        return active && previewAccess(active.user.role);
+      },
     });
     this.requestRouter = new AuthRequestRouter({
+      previewLogin: this.previewLogin,
       setupFlow: this.runtime.setupFlow,
       oauthEndpoints: this.runtime.oauthEndpoints,
       webauthnEndpoints: this.runtime.webauthnEndpoints,
+      brainSignIn: this.runtime.brainSignIn,
       handleAdminRequest: (request): Promise<Response> =>
         this.handleAdminRequest(request),
       handleAccountRequest: (request): Promise<Response> =>
@@ -271,6 +189,34 @@ export class AuthService {
       ): ProtectedResourceMetadata =>
         this.getProtectedResourceMetadata(resource, issuer),
       getJwks: (): Promise<JwksResponse> => this.getJwks(),
+    });
+  }
+
+  // An admitted operation on one of the services the runtime starts.
+  private withAdministration<T>(
+    run: (administration: AuthAdministrationService) => Promise<T>,
+  ): Promise<T> {
+    return this.operations.run(async () => {
+      await this.runtime.ensureStarted();
+      return run(this.runtime.getAdministrationService());
+    });
+  }
+
+  private withPrincipals<T>(
+    run: (principals: AuthPrincipalService) => Promise<T>,
+  ): Promise<T> {
+    return this.operations.run(async () => {
+      await this.runtime.ensureStarted();
+      return run(this.runtime.getPrincipalService());
+    });
+  }
+
+  private withPasskeySetup<T>(
+    run: (passkeySetup: PasskeySetupCoordinator) => Promise<T>,
+  ): Promise<T> {
+    return this.operations.run(async () => {
+      await this.runtime.ensureStarted();
+      return run(this.runtime.getPasskeySetupCoordinator());
     });
   }
 
@@ -329,12 +275,9 @@ export class AuthService {
     credentialId: string,
     context: AuthMutationContext = {},
   ): Promise<void> {
-    return this.operations.run(async () => {
-      await this.runtime.ensureStarted();
-      await this.runtime
-        .getAdministrationService()
-        .revokePasskey(credentialId, context);
-    });
+    return this.withAdministration((administration) =>
+      administration.revokePasskey(credentialId, context),
+    );
   }
 
   getJwks(): Promise<JwksResponse> {
@@ -373,6 +316,14 @@ export class AuthService {
     });
   }
 
+  /** Every peer this brain has a grant for. */
+  async listA2APeerTrust(): Promise<A2APeerTrustRecord[]> {
+    return this.operations.run(async () => {
+      await this.initialize();
+      return this.runtime.peerTrustStore.list();
+    });
+  }
+
   async revokeA2APeerTrust(
     domain: string,
     context: AuthMutationContext = {},
@@ -386,46 +337,60 @@ export class AuthService {
   getAuthorizationServerMetadata(
     issuer: string = this.issuer,
   ): AuthorizationServerMetadata {
-    const normalized = normalizeIssuer(issuer);
-    return {
-      issuer: normalized,
-      authorization_endpoint: absoluteUrl(normalized, "/authorize"),
-      token_endpoint: absoluteUrl(normalized, "/token"),
-      registration_endpoint: absoluteUrl(normalized, "/register"),
-      revocation_endpoint: absoluteUrl(normalized, "/revoke"),
-      jwks_uri: absoluteUrl(normalized, "/.well-known/jwks.json"),
-      response_types_supported: ["code"],
-      grant_types_supported: ["authorization_code", "refresh_token"],
-      code_challenge_methods_supported: ["S256"],
-      token_endpoint_auth_methods_supported: [
-        "none",
-        "client_secret_basic",
-        "client_secret_post",
-      ],
-      client_id_metadata_document_supported: true,
-      scopes_supported: ["openid", "profile", "email", "offline_access", "mcp"],
-      subject_types_supported: ["public"],
-      id_token_signing_alg_values_supported: ["ES256"],
-    };
+    return authorizationServerMetadata(issuer);
   }
 
   getProtectedResourceMetadata(
     resource: string,
     issuer: string = this.issuer,
   ): ProtectedResourceMetadata {
-    return {
-      resource,
-      authorization_servers: [normalizeIssuer(issuer)],
-      bearer_methods_supported: ["header"],
-      resource_signing_alg_values_supported: ["ES256"],
-      scopes_supported: ["mcp"],
-    };
+    return protectedResourceMetadata(resource, issuer);
   }
 
   async registerClient(input: unknown): Promise<RegisteredOAuthClient> {
     return this.operations.run(async () => {
       await this.initialize();
       return this.runtime.clientStore.registerClient(input);
+    });
+  }
+
+  /** Register or update a plugin's confidential client; see the client store. */
+  async provisionOAuthClient(input: ProvisionOAuthClientInput): Promise<void> {
+    await this.operations.run(async () => {
+      await this.initialize();
+      await this.runtime.clientStore.provisionClient(input);
+    });
+  }
+
+  /**
+   * Sign one of the brain's people in to a client a plugin provisioned, such
+   * as the brain's own homeserver, without the person at a browser. Takes the
+   * authorize URL the client built and returns its callback with a code.
+   * Only provisioned clients qualify: the plugin that owns one acts for the
+   * brain, which could sign its people in there anyway.
+   */
+  async authorizeForUser(input: {
+    authorizeUrl: string;
+    userId: string;
+  }): Promise<string> {
+    return this.operations.run(async () => {
+      await this.initialize();
+      const url = new URL(input.authorizeUrl);
+      const clientId = url.searchParams.get("client_id") ?? "";
+      if (!(await this.runtime.clientStore.isProvisioned(clientId))) {
+        throw new Error(`OAuth client ${clientId} is not provisioned`);
+      }
+      const user = await this.runtime
+        .getUserStore()
+        .ensureUsername(input.userId);
+      if (user?.status !== "active") {
+        throw new Error(`${input.userId} is not an active person`);
+      }
+      return this.runtime.oauthEndpoints.authorizeForSubject(
+        url.searchParams,
+        url.origin,
+        user.id,
+      );
     });
   }
 
@@ -442,22 +407,18 @@ export class AuthService {
     input: CreateAuthUserInput,
     context: AuthMutationContext = {},
   ): Promise<AuthPrincipal> {
-    return this.operations.run(async () => {
-      await this.runtime.ensureStarted();
-      return this.runtime.getAdministrationService().createUser(input, context);
-    });
+    return this.withAdministration((administration) =>
+      administration.createUser(input, context),
+    );
   }
 
   async cancelInvitation(
     invitationId: string,
     context: AuthMutationContext,
   ): Promise<AuthInvitationSummary> {
-    return this.operations.run(async () => {
-      await this.runtime.ensureStarted();
-      return this.runtime
-        .getAdministrationService()
-        .cancelInvitation(invitationId, context);
-    });
+    return this.withAdministration((administration) =>
+      administration.cancelInvitation(invitationId, context),
+    );
   }
 
   async confirmManualInvitationDelivery(
@@ -465,132 +426,86 @@ export class AuthService {
     deliveryAttemptId: string,
     context: AuthMutationContext,
   ): Promise<AuthInvitationSummary> {
-    return this.operations.run(async () => {
-      await this.runtime.ensureStarted();
-      return this.runtime
-        .getAdministrationService()
-        .confirmManualInvitationDelivery(
-          invitationId,
-          deliveryAttemptId,
-          context,
-        );
-    });
+    return this.withAdministration((administration) =>
+      administration.confirmManualInvitationDelivery(
+        invitationId,
+        deliveryAttemptId,
+        context,
+      ),
+    );
   }
 
   async createInvitation(
     input: CreateInvitationRequest,
     context: AuthMutationContext,
   ): Promise<CreatedInvitationAccess> {
-    return this.operations.run(async () => {
-      await this.runtime.ensureStarted();
-      return this.runtime
-        .getAdministrationService()
-        .createInvitation(input, context);
-    });
+    return this.withAdministration((administration) =>
+      administration.createInvitation(input, context),
+    );
   }
 
   async resendInvitation(
     invitationId: string,
     context: AuthMutationContext,
   ): Promise<CreatedInvitationAccess> {
-    return this.operations.run(async () => {
-      await this.runtime.ensureStarted();
-      return this.runtime
-        .getAdministrationService()
-        .resendInvitation(invitationId, context);
-    });
+    return this.withAdministration((administration) =>
+      administration.resendInvitation(invitationId, context),
+    );
   }
 
   async inviteExternalPeerPerson(
     input: InviteExternalPeerPersonRequest,
     context: AuthMutationContext,
   ): Promise<InvitedExternalPeerAccess> {
-    return this.operations.run(async () => {
-      await this.runtime.ensureStarted();
-      return this.runtime
-        .getAdministrationService()
-        .inviteExternalPeerPerson(input, context);
-    });
+    return this.withAdministration((administration) =>
+      administration.inviteExternalPeerPerson(input, context),
+    );
   }
 
   async linkExternalPeer(
     input: LinkExternalPeerRequest,
     context: AuthMutationContext,
   ): Promise<PersonExternalPeer> {
-    return this.operations.run(async () => {
-      await this.runtime.ensureStarted();
-      return this.runtime
-        .getAdministrationService()
-        .linkExternalPeer(input, context);
-    });
+    return this.withAdministration((administration) =>
+      administration.linkExternalPeer(input, context),
+    );
   }
 
   async unlinkExternalPeer(
     input: UnlinkExternalPeerRequest,
     context: AuthMutationContext,
   ): Promise<PersonExternalPeer> {
-    return this.operations.run(async () => {
-      await this.runtime.ensureStarted();
-      return this.runtime
-        .getAdministrationService()
-        .unlinkExternalPeer(input, context);
-    });
+    return this.withAdministration((administration) =>
+      administration.unlinkExternalPeer(input, context),
+    );
   }
 
   async getBrainAnchor(): Promise<AuthBrainAnchorSummary> {
-    return this.operations.run(async () => {
-      await this.runtime.ensureStarted();
-      return this.runtime.getAdministrationService().getBrainAnchor();
-    });
+    return this.withAdministration((administration) =>
+      administration.getBrainAnchor(),
+    );
   }
 
   async listUsers(): Promise<AuthPrincipal[]> {
-    return this.operations.run(async () => {
-      await this.runtime.ensureStarted();
-      return this.runtime.getAdministrationService().listUsers();
-    });
+    return this.withAdministration((administration) =>
+      administration.listUsers(),
+    );
   }
 
   async listAdminUsers(): Promise<AuthAdminUserSummary[]> {
-    return this.operations.run(async () => {
-      await this.runtime.ensureStarted();
-      return this.runtime.getAdministrationService().listAdminUsers();
-    });
+    return this.withAdministration((administration) =>
+      administration.listAdminUsers(),
+    );
   }
 
   async listInvitationChannels(): Promise<AuthInvitationChannelSummary[]> {
     return this.operations.run(async () => {
       await this.runtime.ensureStarted();
       const descriptors = this.listChannelDescriptors?.() ?? [];
-      const channels = await Promise.all(
-        descriptors.map(async (descriptor) => {
-          const deliveryModes: AuthInvitationChannelSummary["deliveryModes"] =
-            [];
-          try {
-            const provider = this.getInvitationDeliveryProvider?.(
-              descriptor.type,
-            );
-            if (provider && (await provider.isAvailable())) {
-              deliveryModes.push("automatic");
-            }
-          } catch {
-            // Dynamic provider failures make automatic delivery unavailable.
-          }
-          if (descriptor.manualDelivery === true) {
-            deliveryModes.push("manual");
-          }
-          return {
-            type: descriptor.type,
-            displayName: descriptor.displayName,
-            subjectLabel: descriptor.subjectLabel,
-            ...(descriptor.subjectPattern
-              ? { subjectPattern: descriptor.subjectPattern }
-              : {}),
-            deliveryModes,
-          } satisfies AuthInvitationChannelSummary;
-        }),
+      return invitationChannelSummaries(
+        descriptors,
+        this.getInvitationDeliveryProvider,
       );
-      return channels;
     });
   }
 
@@ -606,26 +521,21 @@ export class AuthService {
   async listPersonExternalPeers(
     personId: string,
   ): Promise<PersonExternalPeer[]> {
-    return this.operations.run(async () => {
-      await this.runtime.ensureStarted();
-      return this.runtime
-        .getAdministrationService()
-        .listPersonExternalPeers(personId);
-    });
+    return this.withAdministration((administration) =>
+      administration.listPersonExternalPeers(personId),
+    );
   }
 
-  async listUserIdentities(userId: string): Promise<AuthIdentitySummary[]> {
-    return this.operations.run(async () => {
-      await this.runtime.ensureStarted();
-      return this.runtime.getAdministrationService().listUserIdentities(userId);
-    });
+  async listUserIdentities(userId: string): Promise<AuthIdentityDetail[]> {
+    return this.withAdministration((administration) =>
+      administration.listUserIdentities(userId),
+    );
   }
 
   async listUserPasskeys(userId: string): Promise<AuthPasskeySummary[]> {
-    return this.operations.run(async () => {
-      await this.runtime.ensureStarted();
-      return this.runtime.getAdministrationService().listUserPasskeys(userId);
-    });
+    return this.withAdministration((administration) =>
+      administration.listUserPasskeys(userId),
+    );
   }
 
   async updateUserRole(
@@ -633,12 +543,9 @@ export class AuthService {
     role: AuthUserRole,
     context: AuthMutationContext = {},
   ): Promise<AuthPrincipal> {
-    return this.operations.run(async () => {
-      await this.runtime.ensureStarted();
-      return this.runtime
-        .getAdministrationService()
-        .updateUserRole(userId, role, context);
-    });
+    return this.withAdministration((administration) =>
+      administration.updateUserRole(userId, role, context),
+    );
   }
 
   async updateUserStatus(
@@ -646,12 +553,9 @@ export class AuthService {
     status: AuthUserStatus,
     context: AuthMutationContext = {},
   ): Promise<AuthPrincipal> {
-    return this.operations.run(async () => {
-      await this.runtime.ensureStarted();
-      return this.runtime
-        .getAdministrationService()
-        .updateUserStatus(userId, status, context);
-    });
+    return this.withAdministration((administration) =>
+      administration.updateUserStatus(userId, status, context),
+    );
   }
 
   suspendUser(
@@ -665,24 +569,18 @@ export class AuthService {
     userId: string,
     context: AuthMutationContext = {},
   ): Promise<void> {
-    return this.operations.run(async () => {
-      await this.runtime.ensureStarted();
-      await this.runtime
-        .getAdministrationService()
-        .deleteSuspendedUser(userId, context);
-    });
+    return this.withAdministration((administration) =>
+      administration.deleteSuspendedUser(userId, context),
+    );
   }
 
   async revokeUserSessionsAndRefreshTokens(
     userId: string,
     context: AuthMutationContext = {},
   ): Promise<{ sessions: number; refreshTokens: number }> {
-    return this.operations.run(async () => {
-      await this.runtime.ensureStarted();
-      return this.runtime
-        .getAdministrationService()
-        .revokeUserGrants(userId, context);
-    });
+    return this.withAdministration((administration) =>
+      administration.revokeUserGrants(userId, context),
+    );
   }
 
   async attachIdentity(
@@ -704,16 +602,24 @@ export class AuthService {
     });
   }
 
+  /** A person removes an identity of their own; their sessions stay. */
+  async detachOwnIdentity(input: {
+    userId: string;
+    identityId: string;
+  }): Promise<void> {
+    await this.operations.run(async () => {
+      await this.runtime.ensureStarted();
+      await this.runtime.getAdministrationService().detachOwnIdentity(input);
+    });
+  }
+
   async detachIdentity(
     identityId: string,
     context: AuthMutationContext = {},
   ): Promise<AuthIdentityRecord> {
-    return this.operations.run(async () => {
-      await this.runtime.ensureStarted();
-      return this.runtime
-        .getAdministrationService()
-        .detachIdentity(identityId, context);
-    });
+    return this.withAdministration((administration) =>
+      administration.detachIdentity(identityId, context),
+    );
   }
 
   async recordAuditEvent(
@@ -726,10 +632,9 @@ export class AuthService {
   }
 
   async listAuditEvents(): Promise<AuthAuditEvent[]> {
-    return this.operations.run(async () => {
-      await this.runtime.ensureStarted();
-      return this.runtime.getAdministrationService().listAuditEvents();
-    });
+    return this.withAdministration((administration) =>
+      administration.listAuditEvents(),
+    );
   }
 
   async queryAuditEvents(query: AuthAuditQuery): Promise<AuthAuditQueryResult> {
@@ -742,44 +647,76 @@ export class AuthService {
   async resolveActorPrincipal(
     actor: ActorRef,
   ): Promise<AuthPrincipal | undefined> {
-    return this.operations.run(async () => {
-      await this.runtime.ensureStarted();
-      return this.runtime.getPrincipalService().resolveActor(actor);
-    });
+    return this.withPrincipals((principals) => principals.resolveActor(actor));
   }
 
   async resolveIdentityAccess(
     input: ResolveAuthIdentityInput,
   ): Promise<AuthIdentityAccessResolution> {
-    return this.operations.run(async () => {
-      await this.runtime.ensureStarted();
-      return this.runtime.getPrincipalService().resolveIdentityAccess(input);
-    });
+    return this.withPrincipals((principals) =>
+      principals.resolveIdentityAccess(input),
+    );
   }
 
   async createAuthSession(
     subject?: string,
-    options: { secure?: boolean } = {},
+    options: CreateAuthSessionOptions = {},
   ): Promise<CreateAuthSessionResult> {
-    return this.operations.run(async () => {
-      await this.runtime.ensureStarted();
-      return this.runtime.getPrincipalService().createSession(subject, options);
-    });
+    return this.withPrincipals((principals) =>
+      principals.createSession(subject, options),
+    );
   }
 
   async getAuthSession(
     request: Request,
   ): Promise<AuthSessionRecord | undefined> {
+    return this.withPrincipals((principals) => principals.getSession(request));
+  }
+
+  async notificationDevice(
+    request: Request,
+    userId: string,
+    action: "status" | "enable" | "disable",
+  ): Promise<NotificationDevice | undefined> {
     return this.operations.run(async () => {
       await this.runtime.ensureStarted();
-      return this.runtime.getPrincipalService().getSession(request);
+      return this.runtime.sessionStore.notificationDevice(
+        request,
+        userId,
+        action,
+      );
+    });
+  }
+
+  async resolveNotificationOwner(
+    userId: string,
+    deviceId: string,
+  ): Promise<AuthPrincipal | undefined> {
+    return this.operations.run(async () => {
+      await this.runtime.ensureStarted();
+      if (
+        !(await this.runtime.sessionStore.ownsNotificationDevice(
+          userId,
+          deviceId,
+        ))
+      )
+        return undefined;
+      return this.runtime
+        .getPrincipalService()
+        .resolveActor({ kind: "user", userId });
     });
   }
 
   async resolveSession(request: Request): Promise<AuthPrincipal | undefined> {
+    return this.withPrincipals((principals) =>
+      principals.resolveSession(request),
+    );
+  }
+
+  authorizePreview(request: Request): Promise<Response | null> {
     return this.operations.run(async () => {
       await this.runtime.ensureStarted();
-      return this.runtime.getPrincipalService().resolveSession(request);
+      return this.previewLogin.authorize(request);
     });
   }
 
@@ -791,36 +728,35 @@ export class AuthService {
     request: Request,
     options: { issuer?: string; audience?: string } = {},
   ): Promise<VerifiedAccessToken | undefined> {
-    return this.operations.run(async () => {
-      await this.runtime.ensureStarted();
-      return this.runtime
-        .getPrincipalService()
-        .verifyBearerToken(request, options);
-    });
+    return this.withPrincipals((principals) =>
+      principals.verifyBearerToken(request, options),
+    );
   }
 
   async resolveBearerGrant(
     request: Request,
     options: { issuer?: string; audience?: string } = {},
   ): Promise<AuthBearerGrant | undefined> {
-    return this.operations.run(async () => {
-      await this.runtime.ensureStarted();
-      return this.runtime
-        .getPrincipalService()
-        .resolveBearerGrant(request, options);
-    });
+    return this.withPrincipals((principals) =>
+      principals.resolveBearerGrant(request, options),
+    );
+  }
+
+  async resolveAppPassword(
+    request: Request,
+  ): Promise<AuthAppPasswordGrant | undefined> {
+    return this.withPrincipals((principals) =>
+      principals.resolveAppPassword(request),
+    );
   }
 
   async resolveBearerToken(
     request: Request,
     options: { issuer?: string; audience?: string } = {},
   ): Promise<AuthPrincipal | undefined> {
-    return this.operations.run(async () => {
-      await this.runtime.ensureStarted();
-      return this.runtime
-        .getPrincipalService()
-        .resolveBearerToken(request, options);
-    });
+    return this.withPrincipals((principals) =>
+      principals.resolveBearerToken(request, options),
+    );
   }
 
   getSetupUrl(issuer: string = this.issuer): string | undefined {
@@ -846,35 +782,36 @@ export class AuthService {
   async getPasskeySetupRequired(
     issuer: string = this.issuer,
   ): Promise<PasskeySetupRequired | undefined> {
-    return this.operations.run(async () => {
-      await this.runtime.ensureStarted();
-      return this.runtime
-        .getPasskeySetupCoordinator()
-        .getPasskeySetupRequired(issuer);
-    });
+    return this.withPasskeySetup((passkeySetup) =>
+      passkeySetup.getPasskeySetupRequired(issuer),
+    );
   }
 
-  async getPasskeySetupRequiredForDelivery(
-    issuer: string = this.issuer,
-  ): Promise<PasskeySetupRequired | undefined> {
-    return this.operations.run(async () => {
-      await this.runtime.ensureStarted();
-      return this.runtime
-        .getPasskeySetupCoordinator()
-        .getPasskeySetupRequiredForDelivery(issuer);
-    });
+  /**
+   * A new first-passkey link that ends the one before it, even one that was
+   * mailed; undefined once someone can sign in. Only for the operator at the
+   * machine: no route or tool offers it.
+   */
+  async replaceSetupLink(): Promise<PasskeySetupRequired | undefined> {
+    return this.withPasskeySetup((passkeySetup) =>
+      passkeySetup.replaceSetupLink(),
+    );
+  }
+
+  /** While nobody can sign in: whether the link was mailed or the operator's. */
+  async handedOutSetupLink(): Promise<HandedOutSetupLink | undefined> {
+    return this.withPasskeySetup((passkeySetup) =>
+      passkeySetup.handedOutSetupLink(),
+    );
   }
 
   async hasSetupEmailDelivery(
     setupTokenIdValue: string,
     recipient: string,
   ): Promise<boolean> {
-    return this.operations.run(async () => {
-      await this.runtime.ensureStarted();
-      return this.runtime
-        .getPasskeySetupCoordinator()
-        .hasSetupEmailDelivery(setupTokenIdValue, recipient);
-    });
+    return this.withPasskeySetup((passkeySetup) =>
+      passkeySetup.hasSetupEmailDelivery(setupTokenIdValue, recipient),
+    );
   }
 
   async recordSetupEmailDelivery(
@@ -882,15 +819,21 @@ export class AuthService {
     recipient: string,
     options: { deliveryId?: string } = {},
   ): Promise<void> {
-    return this.operations.run(async () => {
-      await this.runtime.ensureStarted();
-      await this.runtime
-        .getPasskeySetupCoordinator()
-        .recordSetupEmailDelivery(setupTokenIdValue, recipient, options);
-    });
+    return this.withPasskeySetup((passkeySetup) =>
+      passkeySetup.recordSetupEmailDelivery(
+        setupTokenIdValue,
+        recipient,
+        options,
+      ),
+    );
   }
 
-  async handleRequest(request: Request): Promise<Response> {
+  /** `visitorAddress` is the host-resolved visitor (transport context),
+   * never read from headers here. */
+  async handleRequest(
+    request: Request,
+    visitorAddress?: string,
+  ): Promise<Response> {
     return this.operations.run(async () => {
       await this.initialize();
 
@@ -903,7 +846,7 @@ export class AuthService {
         });
         return new Response("Untrusted OAuth issuer", { status: 400 });
       }
-      return this.requestRouter.handle(request, requestIssuer);
+      return this.requestRouter.handle(request, requestIssuer, visitorAddress);
     });
   }
 
@@ -928,68 +871,13 @@ export class AuthService {
   }
 
   private handleAdminRequest(request: Request): Promise<Response> {
-    return handleAuthAdminRequest(request, {
-      resolveSession: (adminRequest) => this.resolveSession(adminRequest),
-      listUsers: () => this.listUsers(),
-      getBrainAnchor: () => this.getBrainAnchor(),
-      listAuditEvents: () => this.listAuditEvents(),
-      listInvitationChannels: () => this.listInvitationChannels(),
-      listAdminUsers: () => this.listAdminUsers(),
-      reconcileIdentityProposals: (claims) =>
-        this.reconcileIdentityProposals(claims),
-      listPersonExternalPeers: (personId) =>
-        this.listPersonExternalPeers(personId),
-      listUserIdentities: (userId) => this.listUserIdentities(userId),
-      listUserPasskeys: (userId) => this.listUserPasskeys(userId),
-      cancelInvitation: (invitationId, actorUserId) =>
-        this.cancelInvitation(invitationId, { actorUserId }),
-      confirmManualInvitationDelivery: (
-        invitationId,
-        deliveryAttemptId,
-        actorUserId,
-      ) =>
-        this.confirmManualInvitationDelivery(invitationId, deliveryAttemptId, {
-          actorUserId,
-        }),
-      createInvitation: (input, actorUserId) =>
-        this.createInvitation(input, { actorUserId }),
-      createUser: (input, actorUserId) =>
-        this.createUser(input, { actorUserId }),
-      inviteExternalPeerPerson: (input, actorUserId) =>
-        this.inviteExternalPeerPerson(input, { actorUserId }),
-      resendInvitation: (invitationId, actorUserId) =>
-        this.resendInvitation(invitationId, { actorUserId }),
-      linkExternalPeer: (input, actorUserId) =>
-        this.linkExternalPeer(input, { actorUserId }),
-      unlinkExternalPeer: (input, actorUserId) =>
-        this.unlinkExternalPeer(input, { actorUserId }),
-      updateUserRole: (userId, role, actorUserId) =>
-        this.updateUserRole(userId, role, { actorUserId }),
-      updateUserStatus: (userId, status, actorUserId) =>
-        this.updateUserStatus(userId, status, { actorUserId }),
-      deleteUser: (userId, actorUserId) =>
-        this.deleteSuspendedUser(userId, { actorUserId }),
-      attachIdentity: async (input, actorUserId) =>
-        identitySummary(
-          await this.attachIdentity(input, { actorUserId }),
-          input.userId,
-          this.getChannelDescriptor,
-        ),
-      detachIdentity: async (identityId, actorUserId) => {
-        const identity = await this.detachIdentity(identityId, { actorUserId });
-        const user = await this.runtime
-          .getUserStore()
-          .getUserByPersonId(identity.personId);
-        if (!user) throw new Error("Identity person has no auth user");
-        return identitySummary(identity, user.id, this.getChannelDescriptor);
-      },
-      revokePasskey: (credentialId, actorUserId) =>
-        this.revokePasskey(credentialId, { actorUserId }),
-      startPasskeyRegistration: (userId, actorUserId, delivery) =>
-        this.startPasskeyRegistrationForUser(userId, { actorUserId }, delivery),
-      revokeUserSessionsAndRefreshTokens: (userId, actorUserId) =>
-        this.revokeUserSessionsAndRefreshTokens(userId, { actorUserId }),
-    });
+    return handleAuthAdminRequest(
+      request,
+      adminOperations(this, {
+        getUserStore: () => this.runtime.getUserStore(),
+        getChannelDescriptor: this.getChannelDescriptor,
+      }),
+    );
   }
 
   private validateChannelSubject(
@@ -1014,39 +902,4 @@ export class AuthService {
   private resolveRequestIssuer(request: Request): string {
     return this.runtime.getPrincipalService().resolveRequestIssuer(request);
   }
-}
-
-function identitySummary(
-  identity: AuthIdentityRecord,
-  userId: string,
-  getChannelDescriptor?: (channelType: string) => ChannelDescriptor | undefined,
-): AuthIdentitySummary {
-  const identityLabel = identity.label?.trim();
-  const deliverySubject = identity.deliverySubject?.trim();
-  const label =
-    identityLabel &&
-    identityLabel.length > 0 &&
-    identityLabel !== getChannelDescriptor?.(identity.type)?.subjectLabel
-      ? identityLabel
-      : deliverySubject;
-  return {
-    id: identity.id,
-    personId: identity.personId,
-    userId,
-    type: identity.type,
-    visibility: identity.visibility,
-    evidence: identity.evidence.map((item) => ({
-      sourceKind: item.sourceKind,
-      ...(item.sourceId ? { sourceId: item.sourceId } : {}),
-      assurance: item.assurance,
-      ...(item.verifiedAt !== null ? { verifiedAt: item.verifiedAt } : {}),
-    })),
-    ...(identity.issuer ? { issuer: identity.issuer } : {}),
-    ...(label ? { label } : {}),
-    ...(identity.verifiedAt !== null
-      ? { verifiedAt: identity.verifiedAt }
-      : {}),
-    ...(identity.revokedAt !== null ? { revokedAt: identity.revokedAt } : {}),
-    createdAt: identity.createdAt,
-  };
 }

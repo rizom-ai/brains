@@ -24,22 +24,6 @@ export const ASK_STYLED_ATTRIBUTE = "data-ask-styled";
 export const ASK_BOX_SCRIPT_PATH = "/ask/assets/box.js";
 
 /**
- * Where Web Chat records, in shared runtime state, whether this deployment
- * serves the box boot publicly and on preview: on both, for a configured guest
- * policy or once the owner has switched guest chat on.
- * Site builds may run in a separate worker, where interfaces are not
- * registered and Web Chat's routes are absent; they read this record instead.
- * The serving process writes it on every start and activation change.
- */
-export const ASK_BOX_STATE_NAMESPACE = "web-chat.ask-box";
-export const ASK_BOX_STATE_KEY = "availability";
-export const askBoxAvailabilitySchema: z.ZodObject<{
-  public: z.ZodBoolean;
-  preview: z.ZodBoolean;
-}> = z.object({ public: z.boolean(), preview: z.boolean() });
-export type AskBoxAvailability = z.output<typeof askBoxAvailabilitySchema>;
-
-/**
  * Dispatched on the host (bubbling) once an answer completes: which public
  * sources it drew on, keyed `entityType:entityId`. A host page may use it,
  * for example to show where those sources sit; it never affects the box.
@@ -54,7 +38,6 @@ export const sourceBrainSchema: z.ZodObject<{
   name: z.string().trim().min(1).max(200),
   url: z.string().url().optional(),
 });
-export type SourceBrain = z.output<typeof sourceBrainSchema>;
 
 /**
  * "Rizom, with Becca and Jo": who answered, then the brains whose published
@@ -124,6 +107,18 @@ export const ASK_NAME_ATTRIBUTE = "data-ask-name";
  * box asks for a follow-up.
  */
 export const ASK_PLACEHOLDER_ATTRIBUTE = "data-ask-placeholder";
+
+/**
+ * Set on a suggested question a page shows beside its box, holding the
+ * question. Clicking it puts the question in the box's draft and opens the box;
+ * nothing is sent until the visitor sends it. Inert while no box is live, so a
+ * page may hide its suggestions until the host carries ASK_READY_ATTRIBUTE.
+ */
+export const ASK_FILL_ATTRIBUTE = "data-ask-fill";
+
+/** One unsent Dashboard → Ask draft, scoped to a tab and an exact destination.
+ * The fragment carries only a random marker, never the visitor's words. */
+export const ASK_DRAFT_KEY = "brain-ask-draft";
 
 /**
  * The key an open sheet marks its history entry with, holding the page's

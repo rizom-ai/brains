@@ -1,10 +1,6 @@
-import type { EntityServiceClient } from "@brains/plugins";
+import type { ServiceEntityMirrorClient } from "@brains/sdk/internal/service-runtime";
 import type { Logger } from "@brains/utils/logger";
-import {
-  parseDataUrl,
-  detectImageFormat,
-  detectImageDimensions,
-} from "@brains/image";
+import { stageImageEntity } from "@brains/image";
 
 /** Function to fetch an image URL and return base64 data URL */
 export type ImageFetcher = (url: string) => Promise<string>;
@@ -22,7 +18,7 @@ interface ImageEntityParams {
  */
 export async function getOrCreateImageEntity(
   params: ImageEntityParams,
-  entityService: EntityServiceClient,
+  entityService: ServiceEntityMirrorClient,
   fetcher: ImageFetcher,
   logger: Logger,
 ): Promise<string> {
@@ -46,29 +42,19 @@ export async function getOrCreateImageEntity(
   }
 
   const dataUrl = await fetcher(sourceUrl);
+  const { entity, stagedAsset } = await stageImageEntity(
+    entityService,
+    { dataUrl },
+    { title: params.title, alt: params.alt, sourceUrl },
+  );
 
-  const { base64 } = parseDataUrl(dataUrl);
-  const format = detectImageFormat(base64);
-  const dimensions = detectImageDimensions(base64);
-
-  if (!format || !dimensions) {
-    throw new Error("Could not detect image format or dimensions");
-  }
-
+  // The ID is derived from the post, so another image of it may hold it
+  // already: an image added later, or one whose URL changed. That image
+  // keeps its ID; this one takes the next free suffix.
   const result = await entityService.createEntity({
-    entity: {
-      id: params.id,
-      entityType: "image",
-      content: dataUrl,
-      metadata: {
-        title: params.title,
-        alt: params.alt,
-        format,
-        width: dimensions.width,
-        height: dimensions.height,
-        sourceUrl,
-      },
-    },
+    entity: { id: params.id, ...entity },
+    stagedAsset,
+    options: { deduplicateId: true },
   });
 
   logger.debug("Created image entity from URL", {

@@ -3,11 +3,65 @@ import { mkdir, readdir, stat } from "fs/promises";
 import type { DirectorySyncStatus } from "../types";
 import { isImageFile } from "./image-file-utils";
 import { isDocumentFile, isDocumentSidecarFile } from "./document-file-utils";
-import { parseEntityPath, type Containment } from "./entity-paths";
+import {
+  isVersionPath,
+  parseEntityPath,
+  type Containment,
+} from "./entity-paths";
 import { pathExists } from "./fs-utils";
+import { toSyncRelativePath } from "./path-utils";
+
+// Legacy: also reads a YAML type's record from its .md file; removed with stored-form-yaml-type-markdown-files (docs/legacy-code-inventory.json).
 
 export interface EntityTypeRegistry {
   hasEntityType(type: string): boolean;
+  /** A YAML type's folder also holds `.yaml` files, and a translatable type's
+   * the language versions next to its entries. */
+  getEntityTypeConfig?(type: string): {
+    storage?: "markdown" | "yaml";
+    translatable?: boolean;
+  };
+  /** The extension the store writes a type's files in. */
+  fileExtension?(type: string): ".md" | ".yaml";
+}
+
+/** A file's other-extension sibling, for a .md or a .yaml file. */
+function siblingOf(file: string): string | undefined {
+  if (file.endsWith(".yaml")) return `${file.slice(0, -".yaml".length)}.md`;
+  if (file.endsWith(".md")) return `${file.slice(0, -".md".length)}.yaml`;
+  return undefined;
+}
+
+/**
+ * One file per record: where a YAML type's record has both a `.md` and a
+ * `.yaml` file, the newer is its file, an edit made to either read; on a
+ * tie, the one in the extension the store writes (docs/external-plugin-authoring.md,
+ * The stored format).
+ */
+async function oneFilePerRecord(
+  syncPath: string,
+  files: readonly string[],
+  entityRegistry: EntityTypeRegistry,
+): Promise<string[]> {
+  const present = new Set(files);
+  const modified = async (file: string): Promise<number> =>
+    (await stat(join(syncPath, file))).mtimeMs;
+  const kept = await Promise.all(
+    files.map(async (file) => {
+      const [type] = file.split("/");
+      const other = siblingOf(file);
+      if (type === undefined || other === undefined || !present.has(other))
+        return true;
+      const [mine, theirs] = await Promise.all([
+        modified(file),
+        modified(other),
+      ]);
+      if (mine !== theirs) return mine > theirs;
+      const written = entityRegistry.fileExtension?.(type) ?? ".md";
+      return file.endsWith(written);
+    }),
+  );
+  return files.filter((_, index) => kept[index]);
 }
 
 /**
@@ -167,11 +221,21 @@ async function findFiles(
   const files: string[] = [];
   if (!(await pathExists(syncPath))) return files;
 
+  const isVersion = (rel: string): boolean => {
+    const path = toSyncRelativePath(syncPath, rel);
+    const [type = ""] = path.split("/");
+    return (
+      entityRegistry.getEntityTypeConfig?.(type).translatable === true &&
+      isVersionPath(path, type)
+    );
+  };
+
   const walk = async (
     currentPath: string,
     relativePath: string = "",
     inImageDir: boolean = false,
     inDocumentDir: boolean = false,
+    inYamlDir: boolean = false,
   ): Promise<void> => {
     const entries = await readdir(currentPath, { withFileTypes: true });
     for (const entry of entries) {
@@ -183,6 +247,11 @@ async function findFiles(
         !isDocumentSidecarFile(entry.name)
       ) {
         if (entry.name.endsWith(".md")) {
+          files.push(rel);
+        } else if (
+          entry.name.endsWith(".yaml") &&
+          (inYamlDir || isVersion(rel))
+        ) {
           files.push(rel);
         } else if (
           opts.includeImages &&
@@ -205,16 +274,20 @@ async function findFiles(
         const entryPath = join(currentPath, entry.name);
         const isImgDir = entry.name === "image" && relativePath === "";
         const isDocDir = entry.name === "document" && relativePath === "";
+        const isYamlDir =
+          relativePath === "" &&
+          entityRegistry.getEntityTypeConfig?.(entry.name).storage === "yaml";
         await walk(
           entryPath,
           rel,
           inImageDir || isImgDir,
           inDocumentDir || isDocDir,
+          inYamlDir || isYamlDir,
         );
       }
     }
   };
 
   await walk(syncPath);
-  return files;
+  return oneFilePerRecord(syncPath, files, entityRegistry);
 }

@@ -1,19 +1,11 @@
+import type {
+  A2APeerTrustRecord,
+  GrantA2APeerTrustInput,
+} from "@brains/contracts";
 import { eq } from "drizzle-orm";
 import { AuthAuditStore } from "./audit-store";
 import type { AuthRuntimeDatabase } from "./runtime-db";
 import { a2aPeerTrust } from "./runtime-schema";
-
-export interface A2APeerTrustRecord {
-  domain: string;
-  keyFingerprint: string;
-  grantedLevel: "public" | "trusted";
-}
-
-export interface GrantA2APeerTrustInput {
-  domain: string;
-  keyFingerprint: string;
-  grantedLevel: "public" | "trusted" | "admin";
-}
 
 export interface PeerTrustMutationContext {
   actorUserId?: string;
@@ -21,6 +13,7 @@ export interface PeerTrustMutationContext {
 
 export interface A2APeerTrustPersistence {
   get(domain: string): Promise<A2APeerTrustRecord | undefined>;
+  list(): Promise<A2APeerTrustRecord[]>;
   grant(
     input: GrantA2APeerTrustInput,
     context?: PeerTrustMutationContext,
@@ -48,6 +41,18 @@ export class RuntimeA2APeerTrustStore implements A2APeerTrustPersistence {
           grantedLevel: row.grantedLevel,
         }
       : undefined;
+  }
+
+  async list(): Promise<A2APeerTrustRecord[]> {
+    const rows = await this.database.db
+      .select()
+      .from(a2aPeerTrust)
+      .orderBy(a2aPeerTrust.domain);
+    return rows.map(({ domain, keyFingerprint, grantedLevel }) => ({
+      domain,
+      keyFingerprint,
+      grantedLevel,
+    }));
   }
 
   async grant(

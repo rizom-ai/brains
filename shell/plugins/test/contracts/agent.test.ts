@@ -102,6 +102,35 @@ describe("public agent contracts", () => {
     });
   });
 
+  // Every interface answers through this namespace: MCP, A2A, web chat, Studio
+  // and the chat platforms.
+  it("never hands an interface why a turn failed", async () => {
+    const failed = {
+      text: "It failed.",
+      error: "It failed.",
+      failureCause: "organization org-SECRET123",
+      usage: { promptTokens: 0, completionTokens: 0, totalTokens: 0 },
+    };
+    const agent = createPublicAgentNamespace({
+      chat: async () => failed,
+      confirmPendingAction: async () => failed,
+      invalidateAgent: (): void => {},
+    });
+
+    const answers = [
+      await agent.chat("Hello", "room"),
+      await agent.confirmPendingAction("room", true, "approval-1", {
+        userPermissionLevel: "admin",
+      }),
+    ];
+
+    expect(answers.map(({ text }) => text)).toEqual([
+      "It failed.",
+      "It failed.",
+    ]);
+    expect(JSON.stringify(answers)).not.toContain("org-SECRET123");
+  });
+
   it("forwards native attachments and cancellation through the public agent namespace", async () => {
     const calls: unknown[] = [];
     const signals: Array<AbortSignal | undefined> = [];
@@ -180,6 +209,26 @@ describe("public agent contracts", () => {
     );
     expect(calls[1]).toEqual(guestContext);
     expect(signals[1]).toBe(controller.signal);
+
+    const sharedContext = ChatContextSchema.parse({
+      interfaceType: "discord",
+      userPermissionLevel: "admin",
+      audience: { permissionLevel: "public", directMessages: true },
+    });
+    await agent.chat("Asked in a channel", "channel", sharedContext);
+    expect(calls[2]).toEqual(sharedContext);
+    const ownContext = ChatContextSchema.parse({
+      interfaceType: "web-chat",
+      onlyAskerReads: true,
+    });
+    await agent.chat("Asked alone", "own", ownContext);
+    expect(calls[3]).toEqual(ownContext);
+    // Restricted content never appears in a shared place.
+    expect(
+      ChatContextSchema.safeParse({
+        audience: { permissionLevel: "admin", directMessages: true },
+      }).success,
+    ).toBe(false);
   });
 
   it("maps runtime agent responses to the stable public contract", () => {

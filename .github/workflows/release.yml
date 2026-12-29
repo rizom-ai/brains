@@ -21,37 +21,93 @@ on:
 concurrency: npm-release-main
 
 jobs:
-  release:
-    name: Core Release
+  # Chooses what this run publishes: the commit Core CI passed, or main when
+  # everything after it is version commits (the other lane versioned first) or
+  # changes Core CI never runs for. When a newer commit Core CI does run for has
+  # landed, this run skips: that commit's own CI run releases both, and only
+  # if it passes. Main's tip is never released on trust.
+  source:
+    name: Choose Release Commit
     # Fork-safety: only run on the canonical repo. Forks shouldn't
     # attempt to publish releases for the upstream packages.
     # For workflow_run events, also gate on the upstream CI run having
-    # succeeded — workflow_run fires on both success and failure.
+    # succeeded — workflow_run fires on both success and failure — and on
+    # that run belonging to main itself. Core CI also runs for pull requests,
+    # and a pull request from a fork whose branch is named main raises this
+    # same event, so the run must come from a push to main or a dispatch on
+    # main (the docs-only escape hatch in ci.yml) in this repository.
     if: >
       github.repository == 'rizom-ai/brains' &&
       (github.event_name == 'workflow_dispatch' ||
-       github.event.workflow_run.conclusion == 'success')
+       (github.event.workflow_run.conclusion == 'success' &&
+        (github.event.workflow_run.event == 'push' ||
+         github.event.workflow_run.event == 'workflow_dispatch') &&
+        github.event.workflow_run.head_repository.full_name == github.repository &&
+        github.event.workflow_run.head_branch == 'main'))
     runs-on: ubuntu-latest
-    env:
-      DOCS_CONTENT_SYNC_TOKEN: ${{ secrets.DOCS_CONTENT_SYNC_TOKEN }}
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      release: ${{ steps.source.outputs.release }}
+      sha: ${{ steps.source.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - name: Choose the commit Core CI verified
+        id: source
+        env:
+          VERIFIED_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: bun scripts/release-source.ts ci.yml --resume-graduation
+      - name: Require a passing Core CI run for a manual release
+        if: github.event_name == 'workflow_dispatch' && steps.source.outputs.release == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERIFIED: ${{ steps.source.outputs.verified }}
+        run: |
+          set -euo pipefail
+          passed="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?head_sha=${VERIFIED}&status=success&per_page=1" --jq '.total_count')"
+          if [ "$passed" -eq 0 ]; then
+            echo "::error title=No passing Core CI::Core CI has not passed on ${VERIFIED}, the newest commit it runs for. Dispatch Core CI on main instead; its release follows when it passes." >&2
+            exit 1
+          fi
+
+  release:
+    name: Core Release
+    needs: source
+    # The same guard as source, so no job depends on another's condition.
+    if: >
+      github.repository == 'rizom-ai/brains' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event.workflow_run.conclusion == 'success' &&
+        (github.event.workflow_run.event == 'push' ||
+         github.event.workflow_run.event == 'workflow_dispatch') &&
+        github.event.workflow_run.head_repository.full_name == github.repository &&
+        github.event.workflow_run.head_branch == 'main')) &&
+      needs.source.outputs.release == 'true'
+    runs-on: ubuntu-latest
     permissions:
       actions: write
       contents: write
       id-token: write
     steps:
-      # Check out the branch tip, not the trigger-time SHA. When one push has
-      # pending changesets in both lanes, the release that loses the shared
-      # concurrency lock would otherwise version a base that is one version
-      # commit behind main and fail its push as non-fast-forward.
+      # The commit source chose, never main's tip. If main moves while this
+      # run versions it, the version push merges into main and this run still
+      # publishes the commit CI verified.
       - uses: actions/checkout@v5
         with:
-          ref: main
+          ref: ${{ needs.source.outputs.sha }}
           fetch-depth: 0
           token: ${{ secrets.GITHUB_TOKEN }}
-      # Changesets' GitHub changelog lookup currently uses node-fetch@2,
-      # which can fail with ERR_STREAM_PREMATURE_CLOSE on the Node versions
-      # bundled in the ubuntu-24.04 runner image. Pin the repository's Node
-      # release before invoking the changeset CLI through its Node shebang.
+      # The changeset CLI runs in Node through its shebang and imports the
+      # changelog generator, scripts/changelog-github.ts, as TypeScript. Pin
+      # the repository's Node release, which can.
       - uses: actions/setup-node@v5
         with:
           node-version-file: .node-version
@@ -102,6 +158,14 @@ jobs:
           fi
           echo "brain_candidate_version=$candidate" >> "$GITHUB_OUTPUT"
 
+      # A prerelease exit releases only the nominated alphas' source. The
+      # reviewed exit state names them in .changeset/stable-candidate.json, and
+      # this fails closed before anything is versioned or published. Ordinary
+      # alpha and later stable releases run in standard mode and skip it.
+      - name: Verify the stable payload is the nominated candidate
+        if: steps.release_mode.outputs.mode != 'standard'
+        run: bun scripts/verify-stable-candidate.ts
+
       - name: Validate release queues
         run: bun run changeset:check
 
@@ -110,10 +174,10 @@ jobs:
       # Release waits for the generated version commit.
       - name: Version core packages or coordinated stable plan
         env:
-          # @changesets/changelog-github hits the GitHub API to resolve
-          # PR numbers, commit authors, and link URLs for the generated
-          # changelog. Without a token, changeset version crashes before
-          # it can write package.json or CHANGELOG.md.
+          # scripts/changelog-github.ts asks the GitHub API for the PR
+          # numbers, commit authors, and link URLs of the generated
+          # changelog. Without a token, changeset version fails before it
+          # writes package.json or CHANGELOG.md.
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: bun run changeset:version:core
 
@@ -130,76 +194,19 @@ jobs:
       # Stable graduation is deliberately site-first. Site Release classifies
       # this generated revision as stable-version and uses a distinct publish
       # concurrency group, so it can run while this core workflow retains the
-      # shared version-commit lock. Retries skip dispatch when the exact stable
-      # site version is already present on npm.
+      # shared version-commit lock. Retries skip dispatch only when every
+      # site-lane package is on npm at its version: a published @rizom/site
+      # with an unpublished theme is an unfinished site release.
+      #
+      # A resumed graduation has this commit checked out while main has moved
+      # on, and a dispatch can only name the branch. So Site CI is dispatched
+      # on main pinned to this commit: it checks this commit, and Site Release
+      # publishes it.
       - name: Coordinate stable site publication
         if: steps.release_mode.outputs.mode != 'standard'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-          release_sha="$(git rev-parse HEAD)"
-          expected_site="$(bun -e 'console.log((await Bun.file("packages/site/package.json").json()).version)')"
-          actual_site="$(npm view "@rizom/site@${expected_site}" version 2>/dev/null || true)"
-
-          if [ "$actual_site" = "$expected_site" ]; then
-            echo "Stable @rizom/site@${expected_site} is already published."
-            exit 0
-          fi
-
-          latest_run_id() {
-            gh run list \
-              --workflow "$1" \
-              --branch main \
-              --commit "$release_sha" \
-              --limit 1 \
-              --json databaseId \
-              --jq '.[0].databaseId // empty'
-          }
-
-          wait_for_new_run() {
-            local workflow="$1"
-            local previous="$2"
-            local label="$3"
-            local run_id
-            for attempt in {1..60}; do
-              run_id="$(latest_run_id "$workflow")"
-              if [ -n "$run_id" ] && [ "$run_id" != "$previous" ]; then
-                echo "$run_id"
-                return 0
-              fi
-              sleep 5
-            done
-            echo "Timed out waiting for ${label} at ${release_sha}." >&2
-            return 1
-          }
-
-          previous_site_ci="$(latest_run_id site-ci.yml)"
-          previous_site_release="$(latest_run_id site-release.yml)"
-          gh workflow run site-ci.yml --ref main
-
-          site_ci_run="$(wait_for_new_run site-ci.yml "$previous_site_ci" "Site CI")"
-          echo "Waiting for Site CI run ${site_ci_run}."
-          gh run watch "$site_ci_run" --exit-status
-
-          site_release_run="$(wait_for_new_run site-release.yml "$previous_site_release" "Site Release")"
-          echo "Waiting for Site Release run ${site_release_run}."
-          gh run watch "$site_release_run" --exit-status
-
-          for attempt in {1..12}; do
-            actual_site="$(npm view "@rizom/site@${expected_site}" version 2>/dev/null || true)"
-            if [ "$actual_site" = "$expected_site" ]; then
-              echo "Verified stable @rizom/site@${expected_site}."
-              exit 0
-            fi
-            if [ "$attempt" -lt 12 ]; then
-              sleep_seconds=$((attempt * 5))
-              echo "@rizom/site@${expected_site} is not visible yet; retrying in ${sleep_seconds}s."
-              sleep "$sleep_seconds"
-            fi
-          done
-          echo "Site Release completed without publishing @rizom/site@${expected_site}." >&2
-          exit 1
+        run: bun scripts/graduation-site-release.ts "$(git rev-parse HEAD)"
 
       - name: Run exact stable-site registry matrix
         if: steps.release_mode.outputs.mode != 'standard'
@@ -240,12 +247,53 @@ jobs:
         timeout-minutes: 40
         run: bun scripts/verify-published-core.ts
 
+      # Each published version of the lane gets its Changesets tag
+      # (name@version) on origin, on the commit npm records as its source. A
+      # tag push that fails fails this job after publish; a rerun, or any later
+      # run before the lane versions again, finishes it. A tag on another
+      # commit fails the run.
+      - name: Tag published versions
+        run: bun scripts/push-release-tags.ts core
+
+  # Do not give the package build, its dependencies, tests or downstream
+  # install checks the separate credential for the docs Brain's content.
+  docs:
+    name: Sync published docs
+    needs: [source, release]
+    if: >
+      github.repository == 'rizom-ai/brains' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event.workflow_run.conclusion == 'success' &&
+        (github.event.workflow_run.event == 'push' ||
+         github.event.workflow_run.event == 'workflow_dispatch') &&
+        github.event.workflow_run.head_repository.full_name == github.repository &&
+        github.event.workflow_run.head_branch == 'main')) &&
+      github.ref == 'refs/heads/main' && needs.source.outputs.release == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      # Docs come from the selected source, not a moving main or an artifact
+      # supplied by the publisher. Versioning does not generate docs.
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ needs.source.outputs.sha }}
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile --ignore-scripts
+      - name: Render docs and guides
+        run: bun --no-env-file scripts/sync-docs-content.ts --out "$RUNNER_TEMP/published-docs"
       - name: Sync docs content repo
-        if: env.DOCS_CONTENT_SYNC_TOKEN != ''
         env:
           GH_TOKEN: ${{ secrets.DOCS_CONTENT_SYNC_TOKEN }}
         run: |
           set -euo pipefail
+          if [[ -z "${GH_TOKEN:-}" ]]; then
+            echo 'Docs content sync is not configured.'
+            exit 0
+          fi
           source_sha="$(git rev-parse HEAD)"
           workdir="$(mktemp -d)"
           trap 'rm -rf "$workdir"' EXIT
@@ -255,12 +303,30 @@ jobs:
           git -C "$workdir/content" config user.name "github-actions[bot]"
           git -C "$workdir/content" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-          bun scripts/sync-docs-content.ts --out "$workdir/content"
-          git -C "$workdir/content" add -A doc
+          # Replace only the top-level Markdown files managed by the renderer.
+          # Never follow a link in either tree or publish an empty collection.
+          shopt -s nullglob dotglob
+          [[ ! -L "$RUNNER_TEMP/published-docs" ]]
+          for folder in doc guide; do
+            src="$RUNNER_TEMP/published-docs/$folder"
+            dest="$workdir/content/$folder"
+            [[ -d "$src" && ! -L "$src" && ! -L "$dest" ]]
+            mkdir -p "$dest"
+            files=("$src"/*.md)
+            (( ${#files[@]} > 0 ))
+            for file in "${files[@]}" "$dest"/*.md; do
+              [[ -f "$file" && ! -L "$file" ]]
+            done
+            rm -f -- "$dest"/*.md
+            cp -- "${files[@]}" "$dest/"
+          done
+          git -C "$workdir/content" add -A doc guide
 
           if git -C "$workdir/content" diff --cached --quiet; then
             echo "Docs content is already up to date."
           else
             git -C "$workdir/content" commit -m "docs: sync from rizom-ai/brains@${source_sha:0:7}"
-            git -C "$workdir/content" push origin HEAD:main
+            git -C "$workdir/content" push origin HEAD:main ||
+              { git -C "$workdir/content" pull --rebase origin main &&
+                git -C "$workdir/content" push origin HEAD:main; }
           fi

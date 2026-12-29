@@ -1,21 +1,22 @@
 import { beforeEach, describe, expect, it } from "bun:test";
+import { publishedQuestionsContract } from "@brains/contracts";
 import { randomUUID } from "node:crypto";
 import type { ContentVisibility, EntityPluginContext } from "@brains/plugins";
 import { createPluginHarness } from "@brains/plugins/test";
-import { createSilentLogger } from "@brains/test-utils";
 import {
-  FaqDataSource,
-  FaqPlugin,
-  faqAdapter,
+  faqDocument,
   faqMetadata,
   faqSectionSchema,
+  fetchFaqSection,
   loadPublicFaqs,
   type FaqFrontmatter,
   type FaqStatus,
 } from "../src";
+import { createFaqPlugins } from "./faq-plugins";
 
 describe("FaqDataSource", () => {
   let context: EntityPluginContext;
+  let harness: ReturnType<typeof createPluginHarness>;
 
   async function seed(
     id: string,
@@ -34,19 +35,21 @@ describe("FaqDataSource", () => {
       entity: {
         id,
         entityType: "faq",
-        content: faqAdapter.createFaqContent(frontmatter, `Answer **${id}**.`),
+        content: faqDocument(frontmatter, `Answer **${id}**.`),
         visibility,
         metadata: faqMetadata(frontmatter),
         ...(created !== undefined && { created }),
       },
+      options: { contentForm: "document" },
     });
   }
 
   beforeEach(async () => {
-    const harness = createPluginHarness({
+    harness = createPluginHarness({
       dataDir: `/tmp/test-faq-datasource-${randomUUID()}`,
     });
-    await harness.installPlugin(new FaqPlugin());
+    for (const plugin of createFaqPlugins())
+      await harness.installPlugin(plugin);
     context = harness.getEntityContext("faq");
     await seed("once", "published", "public", 1);
     await seed("thrice", "published", "public", 3);
@@ -54,12 +57,38 @@ describe("FaqDataSource", () => {
     await seed("private", "published", "restricted", 4);
   });
 
+  it("answers the dashboard with ranked published questions, never drafts or private entries", async () => {
+    const reply = await harness.getMockShell().getMessageBus().send({
+      type: publishedQuestionsContract.name,
+      sender: "dashboard",
+      payload: {},
+    });
+    expect(reply).toEqual({
+      success: true,
+      data: {
+        faqs: [
+          {
+            id: "thrice",
+            question: "Question thrice?",
+            answer: "Answer **thrice**.",
+            sources: [],
+          },
+          {
+            id: "once",
+            question: "Question once?",
+            answer: "Answer **once**.",
+            sources: [],
+          },
+        ],
+      },
+    });
+  });
+
   function fetch(publishedOnly: boolean): Promise<unknown> {
-    return new FaqDataSource(createSilentLogger()).fetch(
+    return fetchFaqSection(
       { query: {} },
-      faqSectionSchema,
       { entityService: context.entityService, publishedOnly },
-    );
+    ).then((section) => faqSectionSchema.parse(section));
   }
 
   it("lists only public FAQs, unranked ones most asked first, as question and answer", async () => {
@@ -125,12 +154,41 @@ describe("FaqDataSource", () => {
     expect(section.faqs.map((faq) => faq.id)).toEqual(["thrice", "once"]);
   });
 
+  // One FAQ whose body does not read must not take the page with it: a
+  // homepage that shows FAQs beside its opening rendered empty for one.
+  it("leaves out a FAQ whose body does not read, and serves the others", async () => {
+    const listed = await context.entityService.listEntities({
+      entityType: "faq",
+      options: { filter: { visibility: "public" } },
+    });
+    const first = listed[0];
+    if (!first) throw new Error("No FAQ seeded");
+    const unreadable = {
+      ...first,
+      id: "unreadable",
+      content:
+        "---\nquestion: Unreadable?\nstatus: published\nasked: 99\n---\n## Answer\n\nA\n\n## Bogus\n\nx\n",
+    };
+    const section = await fetchFaqSection(
+      { query: {} },
+      {
+        entityService: {
+          ...context.entityService,
+          listEntities: async () => [unreadable, ...listed],
+        },
+        publishedOnly: false,
+      },
+    );
+    expect(section.faqs.map(({ id }) => id)).not.toContain("unreadable");
+    expect(section.faqs.length).toBe(listed.length);
+  });
+
   it("serves only the answer, never the alternative answers below it", async () => {
     await context.entityService.createEntity({
       entity: {
         id: "with-alternatives",
         entityType: "faq",
-        content: faqAdapter.createFaqContent(
+        content: faqDocument(
           {
             question: "Question with alternatives?",
             status: "published",
@@ -146,6 +204,7 @@ describe("FaqDataSource", () => {
           asked: 9,
         },
       },
+      options: { contentForm: "document" },
     });
 
     const section = faqSectionSchema.parse(await fetch(true));
@@ -162,24 +221,28 @@ describe("FaqDataSource", () => {
       question: "How does Rizom keep memory?",
       status: "published",
       asked: 5,
-      sources: [
-        {
-          id: "post:handoffs",
-          title: "Handoffs between teams",
-          url: "https://becca.rizom.ai/essays/handoffs",
-          excerpt: "Before anyone leaves a task we write three things down.",
-          brain: { name: "Becca", url: "https://becca.rizom.ai/" },
-        },
-      ],
     };
     await context.entityService.createEntity({
       entity: {
         id: "sourced",
         entityType: "faq",
-        content: faqAdapter.createFaqContent(frontmatter, "In their brains."),
+        content: faqDocument(
+          frontmatter,
+          "In their brains.",
+          [],
+          [
+            {
+              id: "post:handoffs",
+              title: "Handoffs between teams",
+              url: "https://becca.rizom.ai/essays/handoffs",
+              brain: { name: "Becca", url: "https://becca.rizom.ai/" },
+            },
+          ],
+        ),
         visibility: "public",
         metadata: faqMetadata(frontmatter),
       },
+      options: { contentForm: "document" },
     });
     const section = faqSectionSchema.parse(await fetch(true));
     const sourced = section.faqs.find((faq) => faq.id === "sourced");
@@ -188,7 +251,6 @@ describe("FaqDataSource", () => {
         id: "post:handoffs",
         title: "Handoffs between teams",
         url: "https://becca.rizom.ai/essays/handoffs",
-        excerpt: "Before anyone leaves a task we write three things down.",
         brain: { name: "Becca", url: "https://becca.rizom.ai/" },
       },
     ]);
@@ -200,13 +262,11 @@ describe("FaqDataSource", () => {
     const preview = await loadPublicFaqs(
       { entityService: context.entityService, publishedOnly: false },
       2,
-      createSilentLogger(),
     );
     expect(preview.map((faq) => faq.id)).toEqual(["thrice", "draft"]);
     const production = await loadPublicFaqs(
       { entityService: context.entityService, publishedOnly: true },
       6,
-      createSilentLogger(),
     );
     expect(production.map((faq) => faq.id)).toEqual(["thrice", "once"]);
   });
@@ -219,7 +279,6 @@ describe("FaqDataSource", () => {
       await loadPublicFaqs(
         { entityService: harness.getEntityService(), publishedOnly: true },
         6,
-        createSilentLogger(),
       ),
     ).toEqual([]);
   });

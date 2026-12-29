@@ -133,6 +133,38 @@ describe("AuthService routing", () => {
 });
 
 describe("login page", () => {
+  it("authorizes only the markup's own script and style with a fresh nonce per response", async () => {
+    const service = await makeService();
+    await service.initialize();
+    const setupUrl = service.getSetupUrl();
+    if (!setupUrl) throw new Error("Expected an active setup URL");
+    const nonces = new Set<string>();
+    const login = new Request(`${ISSUER}/login`);
+    for (const response of [
+      await service.handleRequest(login),
+      await service.handleRequest(login),
+      service.createAuthLoginResponse(new Request(`${ISSUER}/studio`)),
+      await service.handleRequest(new Request(setupUrl)),
+    ]) {
+      expect(response.headers.get("x-frame-options")).toBe("DENY");
+      const policy = response.headers.get("content-security-policy");
+      expect(policy).toContain("default-src 'none'");
+      expect(policy).toContain("frame-ancestors 'none'");
+      expect(policy).toContain("form-action 'self';");
+      expect(policy).toContain("connect-src 'self'");
+      expect(policy).not.toContain("'unsafe-inline'");
+      const html = await response.text();
+      const nonce = /<script nonce="([\w+/=-]{22,})">/.exec(html)?.[1];
+      if (!nonce)
+        throw new Error("Expected the passkey script to carry a nonce");
+      expect(policy).toContain(`script-src 'nonce-${nonce}';`);
+      expect(html).toContain(`<style nonce="${nonce}">`);
+      expect(policy).toContain(`style-src 'nonce-${nonce}'`);
+      nonces.add(nonce);
+    }
+    expect(nonces.size).toBe(4);
+  });
+
   it("explains passkey-only login and account recovery", async () => {
     const service = await makeService();
 
@@ -161,6 +193,110 @@ describe("login page", () => {
       const html = await response.text();
       expect(html).not.toContain("evil.example");
       expect(html).toContain(JSON.stringify("/"));
+    }
+  });
+
+  it("renders only its own script element for a return_to containing markup", async () => {
+    const service = await makeService();
+    const returnTo = "/</script><script>alert(1)</script>";
+
+    const [baseline, response] = await Promise.all(
+      ["/dashboard", returnTo].map((value) =>
+        service.handleRequest(
+          new Request(`${ISSUER}/login?return_to=${encodeURIComponent(value)}`),
+        ),
+      ),
+    );
+    const baselineHtml = (await baseline?.text()) ?? "";
+    const html = (await response?.text()) ?? "";
+
+    expect(baselineHtml.match(/<script/gi)).toHaveLength(1);
+    expect(html.match(/<script/gi)).toHaveLength(1);
+    expect(html.match(/<\/script/gi)).toHaveLength(1);
+    expect(html).not.toContain("</script><script>");
+    expect(response?.headers.get("x-content-type-options")).toBe("nosniff");
+  });
+
+  it("falls back to the root for return_to values browsers read as another host", async () => {
+    const service = await makeService();
+
+    for (const returnTo of [
+      "/\\evil.example",
+      "/%5Cevil.example",
+      "/%09/evil.example",
+    ]) {
+      const response = await service.handleRequest(
+        new Request(`${ISSUER}/login?return_to=${returnTo}`),
+      );
+      const html = await response.text();
+      expect(html).not.toContain("evil.example");
+      expect(html).toContain('location.href = "/";');
+    }
+  });
+});
+
+describe("logout redirect", () => {
+  it("only revokes sessions on same-origin POST, never on navigation or a foreign form", async () => {
+    const service = await makeService();
+    const { cookie } = await service.createAuthSession();
+    const get = new Request(`${ISSUER}/logout`, { headers: { cookie } });
+    expect(await service.getAuthSession(get)).toBeDefined();
+    const navigation = await service.handleRequest(get);
+    expect(navigation.status).toBe(404);
+    expect(navigation.headers.has("set-cookie")).toBe(false);
+    for (const origin of ["https://other.example", ""]) {
+      const denied = await service.handleRequest(
+        new Request(get.url, {
+          method: "POST",
+          headers: { cookie, ...(origin ? { origin } : {}) },
+        }),
+      );
+      expect(denied.status).toBe(403);
+      expect(denied.headers.has("set-cookie")).toBe(false);
+    }
+    expect(await service.getAuthSession(get)).toBeDefined();
+    const signedOut = await service.handleRequest(
+      new Request(get.url, {
+        method: "POST",
+        headers: { cookie, origin: ISSUER },
+      }),
+    );
+    expect(signedOut.status).toBe(302);
+    expect(await service.getAuthSession(get)).toBeUndefined();
+  });
+
+  it("keeps an ordinary return_to", async () => {
+    const service = await makeService();
+
+    const response = await service.handleRequest(
+      new Request(
+        `${ISSUER}/logout?return_to=${encodeURIComponent("/studio?x=1#y")}`,
+        { method: "POST", headers: { origin: ISSUER } },
+      ),
+    );
+
+    expect(response.status).toBe(302);
+    expect(response.headers.get("location")).toBe("/studio?x=1#y");
+  });
+
+  it("redirects to the root for return_to values browsers read as another host", async () => {
+    const service = await makeService();
+
+    for (const returnTo of [
+      "/\\evil.example",
+      "/%5Cevil.example",
+      "/%09/evil.example",
+      "/%0D%0A/evil.example",
+    ]) {
+      const response = await service.handleRequest(
+        new Request(`${ISSUER}/logout?return_to=${returnTo}`, {
+          method: "POST",
+          headers: { origin: ISSUER },
+        }),
+      );
+
+      expect(response.status).toBe(302);
+      expect(response.headers.get("location")).toBe("/");
     }
   });
 });
@@ -210,6 +346,55 @@ describe("authorize request validation", () => {
       }),
     );
   }
+
+  it("serves the consent page unframeable, with only its own nonced style", async () => {
+    const service = await makeService();
+    const client = await registerTestClient(service);
+    const params = authorizeParams(client, await pkceChallenge("v"));
+
+    const response = await authorizePageResponse(service, params);
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("x-frame-options")).toBe("DENY");
+    const policy = response.headers.get("content-security-policy");
+    expect(policy).toContain("default-src 'none'");
+    expect(policy).toContain("frame-ancestors 'none'");
+    expect(policy).not.toContain("'unsafe-inline'");
+    const html = await response.text();
+    const nonce = /<style nonce="([\w+/=-]{22,})">/.exec(html)?.[1];
+    if (!nonce) throw new Error("Expected the consent style to carry a nonce");
+    expect(policy).toContain(`style-src 'nonce-${nonce}'`);
+  });
+
+  // Chrome checks form-action on the redirect that follows a form post, so
+  // the approval form must be allowed to land on the client's redirect URI.
+  it("lets the approval form follow its redirect to the client and nowhere else", async () => {
+    const service = await makeService();
+    const challenge = await pkceChallenge("v");
+    const cases: Array<[string, string]> = [
+      [REDIRECT_URI, "form-action 'self' http://127.0.0.1:6274;"],
+      [
+        "cursor://anysphere.cursor-mcp/oauth/callback",
+        "form-action 'self' cursor:;",
+      ],
+      ["https://a;frame-ancestors.example/cb", "form-action 'self';"],
+    ];
+
+    for (const [redirectUri, directive] of cases) {
+      const client = await service.registerClient({
+        redirect_uris: [redirectUri],
+        client_name: "Redirect client",
+      });
+      const response = await authorizePageResponse(
+        service,
+        authorizeParams(client, challenge, { redirect_uri: redirectUri }),
+      );
+      expect(response.status).toBe(200);
+      expect(response.headers.get("content-security-policy")).toContain(
+        directive,
+      );
+    }
+  });
 
   it("rejects unsupported response_type", async () => {
     const service = await makeService();
@@ -308,8 +493,120 @@ describe("authorize request validation", () => {
       }),
     );
 
-    expect(response.status).toBe(400);
-    expect(await response.text()).toBe("Invalid authorization approval token");
+    // Nothing is approved: what is asked now is put to them first.
+    expect(response.status).toBe(303);
+    const again = new URL(response.headers.get("location") ?? "", ISSUER);
+    expect(again.pathname).toBe("/authorize");
+    expect(again.searchParams.get("scope")).toBe("mcp offline_access");
+    expect(again.searchParams.has("approval_token")).toBe(false);
+    expect(again.searchParams.has("code")).toBe(false);
+  });
+
+  it("asks again when an approval is sent twice, and takes the new one", async () => {
+    const service = await makeService();
+    const client = await registerTestClient(service);
+    const { cookie } = await service.createAuthSession();
+    const params = authorizeParams(client, await pkceChallenge("v"), {
+      scope: "mcp",
+    });
+    const page = async (path: string): Promise<string> => {
+      const response = await service.handleRequest(
+        new Request(new URL(path, ISSUER), { headers: { cookie } }),
+      );
+      expect(response.status).toBe(200);
+      return (
+        (await response.text()).match(
+          /name="approval_token" value="([^"]+)"/,
+        )?.[1] ?? ""
+      );
+    };
+    const approve = (token: string): Promise<Response> => {
+      const body = new URLSearchParams(params);
+      body.set("approval_token", token);
+      return service.handleRequest(
+        new Request(`${ISSUER}/authorize`, {
+          method: "POST",
+          headers: {
+            "content-type": "application/x-www-form-urlencoded",
+            cookie,
+          },
+          body: body.toString(),
+        }),
+      );
+    };
+    const first = await page(`/authorize?${params}`);
+    expect((await approve(first)).status).toBe(302);
+    const second = await approve(first);
+    expect(second.status).toBe(303);
+    const next = await page(second.headers.get("location") ?? "");
+    expect(next).not.toBe(first);
+    const answer = await approve(next);
+    expect(answer.status).toBe(302);
+    expect(answer.headers.get("location")).toContain("code=");
+  });
+
+  it("carries an OIDC nonce through the page's own approval form", async () => {
+    const service = await makeService();
+    const client = await registerTestClient(service);
+    const session = await service.createAuthSession();
+    const verifier = "nonce-verifier";
+    const params = authorizeParams(client, await pkceChallenge(verifier), {
+      scope: "openid profile",
+      state: "state-1",
+      nonce: "nonce-1",
+    });
+
+    const page = await (
+      await service.handleRequest(
+        new Request(`${ISSUER}/authorize?${params}`, {
+          headers: { cookie: session.cookie },
+        }),
+      )
+    ).text();
+    // A browser submits exactly the form's hidden fields.
+    const form = new URLSearchParams(
+      Array.from(
+        page.matchAll(/<input type="hidden" name="([^"]+)" value="([^"]*)"/g),
+        (match): [string, string] => [match[1] ?? "", match[2] ?? ""],
+      ),
+    );
+    const approval = await service.handleRequest(
+      new Request(`${ISSUER}/authorize`, {
+        method: "POST",
+        headers: {
+          "content-type": "application/x-www-form-urlencoded",
+          cookie: session.cookie,
+        },
+        body: form.toString(),
+      }),
+    );
+    expect(approval.status).toBe(302);
+    const redirect = new URL(approval.headers.get("location") ?? "");
+
+    const token = z.object({ id_token: z.string() }).parse(
+      await (
+        await service.handleRequest(
+          tokenRequest({
+            grant_type: "authorization_code",
+            client_id: client.client_id,
+            redirect_uri: REDIRECT_URI,
+            code: redirect.searchParams.get("code") ?? "",
+            code_verifier: verifier,
+          }),
+        )
+      ).json(),
+    );
+    const claims = z
+      .object({ nonce: z.string() })
+      .parse(
+        JSON.parse(
+          Buffer.from(
+            token.id_token.split(".")[1] ?? "",
+            "base64url",
+          ).toString(),
+        ),
+      );
+    expect(claims.nonce).toBe("nonce-1");
   });
 });
 
@@ -785,12 +1082,14 @@ describe("dynamic client registration", () => {
 
   it("rate-limits each caller without exhausting another caller's budget", async () => {
     const service = await makeService();
-    const registrationRequest = (index: number, source: string): Request =>
+    const registrationRequest = (index: number, forged: string): Request =>
       new Request(`${ISSUER}/register`, {
         method: "POST",
         headers: {
           "content-type": "application/json",
-          "x-forwarded-for": source,
+          // The host resolves the visitor; a header never picks the bucket.
+          "x-forwarded-for": forged,
+          "cf-connecting-ip": forged,
         },
         body: JSON.stringify({
           redirect_uris: [`https://client-${index}.example/callback`],
@@ -799,13 +1098,15 @@ describe("dynamic client registration", () => {
 
     for (let index = 0; index < 30; index += 1) {
       const response = await service.handleRequest(
-        registrationRequest(index, "198.51.100.10"),
+        registrationRequest(index, `192.0.2.${index}`),
+        "198.51.100.10",
       );
       expect(response.status).toBe(201);
     }
 
     const limited = await service.handleRequest(
-      registrationRequest(31, "198.51.100.10"),
+      registrationRequest(31, "192.0.2.200"),
+      "198.51.100.10",
     );
     expect(limited.status).toBe(429);
     expect(limited.headers.get("retry-after")).toBe("60");
@@ -814,7 +1115,8 @@ describe("dynamic client registration", () => {
     });
 
     const otherCaller = await service.handleRequest(
-      registrationRequest(32, "203.0.113.20"),
+      registrationRequest(32, "192.0.2.201"),
+      "203.0.113.20",
     );
     expect(otherCaller.status).toBe(201);
   });
@@ -946,6 +1248,10 @@ describe("setup page", () => {
     expect(response.status).toBe(404);
     expect(response.headers.get("content-type")).toBe(
       "text/html; charset=utf-8",
+    );
+    expect(response.headers.get("x-frame-options")).toBe("DENY");
+    expect(response.headers.get("content-security-policy")).toContain(
+      "frame-ancestors 'none'",
     );
     const html = await response.text();
     expect(html).toContain("This setup link is no longer active");

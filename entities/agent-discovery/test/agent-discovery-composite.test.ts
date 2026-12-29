@@ -1,50 +1,33 @@
 import { describe, expect, test } from "bun:test";
-import { agentDiscovery, agentDiscoveryCompositeConfigSchema } from "../src";
+import { agentDiscoveryCompositeConfigSchema } from "../src";
 
-describe("agent-discovery composite", () => {
-  test("returns the agent, agent tools, and skill plugins", () => {
-    const plugins = agentDiscovery();
-    expect(plugins).toHaveLength(3);
-    const ids = plugins.map((p) => p.id);
-    expect(ids).toContain("agent-discovery");
-    expect(ids).toContain("agent");
-    expect(ids).toContain("skill");
-  });
-
-  test("includes entity plugins plus the agent service tool plugin", () => {
-    const plugins = agentDiscovery();
-    expect(plugins.map((p) => p.type)).toEqual(["entity", "service", "entity"]);
-  });
-
-  test("keeps AI-backed skill derivation enabled by default", () => {
+/**
+ * The agents capability's config, which the canonical brain reads to pick
+ * the skill type with or without its derivation rule and to tell the agent
+ * tools whether new agents are announced and whether the network is asked
+ * peer by skill or every approved peer. Its plugins are pinned in
+ * registration.test.ts.
+ */
+describe("agent-discovery composite config", () => {
+  test("keeps AI-backed skill derivation enabled by default, and asks peers by skill", () => {
     expect(agentDiscoveryCompositeConfigSchema.parse({})).toEqual({
       notifyOnNewAgents: false,
+      askAllApproved: false,
       enableSkillDerivation: true,
     });
   });
 
-  test("accepts explicit notification and skill-derivation posture", () => {
+  test("accepts explicit notification, routing and skill-derivation posture", () => {
     expect(
       agentDiscoveryCompositeConfigSchema.parse({
         notifyOnNewAgents: true,
+        askAllApproved: true,
         enableSkillDerivation: false,
       }),
     ).toEqual({
       notifyOnNewAgents: true,
+      askAllApproved: true,
       enableSkillDerivation: false,
     });
-  });
-
-  test("works when called with no arguments", () => {
-    const plugins = agentDiscovery();
-    expect(plugins).toHaveLength(3);
-  });
-
-  test("returns fresh instances on each call", () => {
-    const a = agentDiscovery();
-    const b = agentDiscovery();
-    expect(a[0]).not.toBe(b[0]);
-    expect(a[1]).not.toBe(b[1]);
-    expect(a[2]).not.toBe(b[2]);
   });
 });

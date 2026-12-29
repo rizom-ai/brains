@@ -1,8 +1,8 @@
 import {
   safeParseRuntimeDashboardWidgetData,
   type RuntimeDashboardOperatorPanelBlock,
-} from "@brains/plugins";
-import type { RenderableWidgetData } from "./types";
+} from "@brains/sdk/internal/service-runtime";
+import type { DashboardReadiness, RenderableWidgetData } from "./types";
 import { isRecord } from "@brains/utils/is-record";
 
 export type CartesianMapBlock = Extract<
@@ -101,4 +101,38 @@ export function findSkills(
       (block): block is ListBlock => block.type === "list",
     )?.items ?? []
   );
+}
+
+/** The wishlist's Top Wishes, as its widget ranked them. */
+export function findTopWishes(
+  widgets: Record<string, RenderableWidgetData>,
+): ListBlock["items"] {
+  const widget = findRenderableWidget(widgets, "wishlist", "top-wishes");
+  if (!widget) return [];
+  return (
+    widgetPanelBlocks(widget).find(
+      (block): block is ListBlock => block.type === "list",
+    )?.items ?? []
+  );
+}
+
+/** What the brain's readiness says, in one of four plain states. */
+export type ReadinessState = "ready" | "degraded" | "not ready" | "unknown";
+
+export const READINESS_TONES: Record<
+  ReadinessState,
+  "good" | "warn" | "error" | "neutral"
+> = {
+  ready: "good",
+  degraded: "warn",
+  "not ready": "error",
+  unknown: "neutral",
+};
+
+export function readinessState(
+  readiness: DashboardReadiness | undefined,
+): ReadinessState {
+  if (!readiness) return "unknown";
+  if (readiness.status !== "ready") return "not ready";
+  return readiness.operationalStatus === "operational" ? "ready" : "degraded";
 }

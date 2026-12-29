@@ -1,5 +1,6 @@
 import { caughtError, createTempDir } from "@brains/test-utils";
 import { z } from "@brains/utils/zod";
+import { Database } from "bun:sqlite";
 import { describe, expect, it } from "bun:test";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
@@ -7,7 +8,6 @@ import { dirname, join } from "node:path";
 import { resolveDirectorySyncStressPlan } from "../src/directory-sync-stress";
 import {
   cleanupDirectorySyncStress,
-  listProbeFiles,
   runDeployedDirectorySyncStress,
   verifyDirectorySyncStressAccess,
   type DeployedDirectorySyncStressResult,
@@ -15,6 +15,11 @@ import {
   type StressCommandResult,
   type StressCommandRunner,
 } from "../src/directory-sync-stress-system";
+import {
+  listProbeFiles,
+  stressProbeFiles,
+  type StressProbeFiles,
+} from "../src/stress-probes";
 
 interface CommandCall {
   command: string;
@@ -32,12 +37,15 @@ interface ScriptedSystemOptions {
   queueNeverAdvances?: boolean;
   /** Make `docker inspect` answer with something we cannot read. */
   unreadableContainerInspect?: boolean;
-  /** Make /health/operate answer 200 with a body of the wrong shape. */
+  /** Make the in-container /health/operate answer a body of the wrong shape. */
   malformedQueuePayload?: boolean;
+  /** Make the in-container entity count print something we cannot read. */
+  unreadableEntityCounts?: boolean;
 }
 
 const environment = {
   HCLOUD_TOKEN: "test-hcloud-token",
+  HCLOUD_PROJECT: "test",
   KAMAL_SSH_PRIVATE_KEY: "test-private-key",
   CONTENT_REPO_ADMIN_TOKEN: "test-content-token",
 };
@@ -45,6 +53,15 @@ const environment = {
 async function createSmokePilotRepo(): Promise<string> {
   const root = await createTempDir("brains-ops-stress-driver-");
   const files = {
+    "deploy/hosts/rover-smoke.json": JSON.stringify({
+      instance: "rover-smoke",
+      project: "test",
+      serverId: 1,
+      method: "verified",
+      approvedBy: "fixture",
+      state: "active",
+      key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcH",
+    }),
     "pilot.yaml": `brainVersion: 0.2.0-alpha.253
 bundleContract: capability-bundles-v1
 githubOrg: rizom-ai
@@ -52,7 +69,7 @@ contentRepoPrefix: rover-
 domainSuffix: .rizom.ai
 bundles:
   - core
-aiApiKey: AI_API_KEY
+openaiApiKey: OPENAI_API_KEY
 gitSyncToken: GIT_SYNC_TOKEN
 contentRepoAdminToken: CONTENT_REPO_ADMIN_TOKEN
 agePublicKey: age1testpublickey
@@ -83,6 +100,7 @@ class ScriptedStressSystem {
   readonly options: ScriptedSystemOptions;
   checkoutDir: string | undefined;
   healthPayloadCalls = 0;
+  entityCountReads = 0;
   renamePayloadReads = 0;
   private clockMs = Date.parse("2026-08-06T06:00:00.000Z");
   private revParseHeadCalls = 0;
@@ -104,7 +122,9 @@ class ScriptedStressSystem {
   // sleep() call time would let event-loop scheduling decide which loop gets
   // the settle window's virtual time. Instead sleepers park with a wake time
   // and a single advancer wakes them in wake-time order, pausing while any
-  // scripted fetch or command is in flight so I/O takes zero virtual time.
+  // scripted fetch or command, or any work on the probe files, is in flight so
+  // I/O takes zero virtual time. Otherwise a slow disk would let the monitors
+  // sample on and on while the run writes its probes.
   private sleepers: Array<{
     wakeAt: number;
     seq: number;
@@ -113,6 +133,7 @@ class ScriptedStressSystem {
   private sleeperSeq = 0;
   private advancing = false;
   private inflight = 0;
+  private idle: (() => void) | undefined;
 
   sleep = (milliseconds: number): Promise<void> => {
     return new Promise<void>((resolve) => {
@@ -131,8 +152,13 @@ class ScriptedStressSystem {
     try {
       while (this.sleepers.length > 0) {
         // Let every runnable continuation execute and park before time moves.
-        await Bun.sleep(0);
-        if (this.inflight > 0) continue;
+        await new Promise((resolve) => setImmediate(resolve));
+        if (this.inflight > 0) {
+          await new Promise<void>((resolve) => {
+            this.idle = resolve;
+          });
+          continue;
+        }
         const next = this.sleepers.reduce((a, b) =>
           b.wakeAt < a.wakeAt || (b.wakeAt === a.wakeAt && b.seq < a.seq)
             ? b
@@ -151,13 +177,25 @@ class ScriptedStressSystem {
     input: string | URL | Request,
     init?: RequestInit,
   ): Promise<Response> => {
+    return this.outsideTime(() => this.fetchScripted(input, init));
+  };
+
+  readonly probeFiles: StressProbeFiles = {
+    apply: (...args) => this.outsideTime(() => stressProbeFiles.apply(...args)),
+    list: (...args) => this.outsideTime(() => stressProbeFiles.list(...args)),
+    remove: (...args) =>
+      this.outsideTime(() => stressProbeFiles.remove(...args)),
+  };
+
+  private async outsideTime<T>(work: () => Promise<T>): Promise<T> {
     this.inflight += 1;
     try {
-      return await this.fetchScripted(input, init);
+      return await work();
     } finally {
       this.inflight -= 1;
+      if (this.inflight === 0) this.idle?.();
     }
-  };
+  }
 
   private fetchScripted = async (
     input: string | URL | Request,
@@ -175,6 +213,7 @@ class ScriptedStressSystem {
         servers: [
           {
             id: 1,
+            labels: { brain: "rover-smoke" },
             status: "running",
             public_net: { ipv4: { ip: "203.0.113.10" } },
           },
@@ -189,14 +228,6 @@ class ScriptedStressSystem {
       return new Response("not found", { status: 404 });
     }
 
-    if (
-      this.options.malformedQueuePayload &&
-      url.pathname === "/health/operate" &&
-      init?.method === "GET"
-    ) {
-      return Response.json({ status: "ready", resources: { queue: {} } });
-    }
-
     const isPayloadPoll = init?.method !== "GET";
     if (isPayloadPoll) {
       this.healthPayloadCalls += 1;
@@ -206,29 +237,22 @@ class ScriptedStressSystem {
       }
     }
 
-    const probes = this.checkoutDir
-      ? await listProbeFiles(this.checkoutDir)
-      : [];
-    let probeNotes = probes.length;
-    if (
-      isPayloadPoll &&
-      probes.some((file) => file.includes("stress-renamed-")) &&
-      this.options.renameNoteCounts !== undefined
-    ) {
-      this.renamePayloadReads += 1;
-      probeNotes =
-        this.renameNoteCounts.shift() ??
-        this.options.renameNoteCounts.at(-1) ??
-        probes.length;
-    }
+    // What a caller without a session gets: no queue and no entity counts.
     return Response.json({
       status: "ready",
       operationalStatus: "operational",
-      app: {
-        version: "0.2.0-alpha.253",
-        entities: 41 + probeNotes,
-        entityCounts: [{ entityType: "note", count: 7 + probeNotes }],
-      },
+      checks: [],
+      app: { version: "0.2.0-alpha.253", daemons: [] },
+    });
+  };
+
+  /** What /health/operate answers inside the container. */
+  private queueHealth(): unknown {
+    if (this.options.malformedQueuePayload)
+      return { status: "ready", resources: { queue: {} } };
+    return {
+      status: "ready",
+      operationalStatus: "operational",
       resources: {
         queue: {
           totals: { pending: 0, processing: 0 },
@@ -241,20 +265,41 @@ class ScriptedStressSystem {
           ],
         },
       },
-    });
-  };
+    };
+  }
+
+  /** What the runtime's database holds: 7 notes and 34 others, plus probes. */
+  private async entityCounts(): Promise<
+    Array<{ entityType: string; count: number }>
+  > {
+    const probes = this.checkoutDir
+      ? await listProbeFiles(this.checkoutDir)
+      : [];
+    let probeNotes = probes.length;
+    if (
+      probes.some((file) => file.includes("stress-renamed-")) &&
+      this.options.renameNoteCounts !== undefined
+    ) {
+      this.renamePayloadReads += 1;
+      probeNotes =
+        this.renameNoteCounts.shift() ??
+        this.options.renameNoteCounts.at(-1) ??
+        probes.length;
+    }
+    return [
+      { entityType: "note", count: 7 + probeNotes },
+      { entityType: "topic", count: 34 },
+    ];
+  }
 
   commandRunner: StressCommandRunner = async (
     command: string,
     args: readonly string[],
     commandOptions?: StressCommandOptions,
   ): Promise<StressCommandResult> => {
-    this.inflight += 1;
-    try {
-      return await this.runScriptedCommand(command, args, commandOptions);
-    } finally {
-      this.inflight -= 1;
-    }
+    return this.outsideTime(() =>
+      this.runScriptedCommand(command, args, commandOptions),
+    );
   };
 
   private runScriptedCommand = async (
@@ -278,9 +323,6 @@ class ScriptedStressSystem {
     };
     this.calls.push(call);
 
-    if (command === "ssh-keyscan") {
-      return ok("smoke ssh-ed25519 AAAATEST\n");
-    }
     if (command === "git" && args.includes("clone")) {
       const checkoutDir = args.at(-1);
       if (!checkoutDir) throw new Error("Missing scripted checkout path");
@@ -312,6 +354,7 @@ class ScriptedStressSystem {
       return ok();
     }
     if (command === "ssh") {
+      expect(args[0]).toBe("-F");
       const hostIndex = args.findIndex((arg) => arg.startsWith("root@"));
       const remote = args.slice(hostIndex + 1);
       if (remote[0] === "docker" && remote[1] === "ps") {
@@ -351,6 +394,20 @@ class ScriptedStressSystem {
       if (remote[0] === "docker" && remote[1] === "logs") {
         return ok(this.options.runtimeLog ?? "runtime evidence\n");
       }
+      if (
+        remote[0] === "docker" &&
+        remote[1] === "exec" &&
+        remote[3] === "bun" &&
+        remote[4] === "-e"
+      ) {
+        if (remote[5]?.includes("/health/operate"))
+          return ok(JSON.stringify(this.queueHealth()));
+        this.entityCountReads += 1;
+        if (this.options.unreadableEntityCounts) {
+          return ok("not json at all");
+        }
+        return ok(`${JSON.stringify(await this.entityCounts())}\n`);
+      }
       if (remote[0] === "docker" && remote[1] === "exec") {
         return ok();
       }
@@ -383,6 +440,7 @@ async function runScriptedProfile(
     env: environment,
     fetchImpl: system.fetchImpl,
     commandRunner: system.commandRunner,
+    probeFiles: system.probeFiles,
     now: system.now,
     sleep: system.sleep,
     logger() {},
@@ -551,6 +609,75 @@ describe("deployed directory-sync stress driver", () => {
     expect(outcome).toContain("Unexpected /health/operate payload");
   });
 
+  it("reads entity counts from the runtime database over SSH", async () => {
+    // /health/operate answers without a session and carries no counts, so
+    // baselines come from the runtime container the harness reaches by SSH.
+    const system = new ScriptedStressSystem();
+    const { artifactsDir, result } = await runScriptedProfile(
+      "regression",
+      system,
+    );
+
+    expect(result.report.success).toBe(true);
+    expect(result.report.baseline).toEqual({
+      entities: 41,
+      notes: 7,
+      version: "0.2.0-alpha.253",
+    });
+    expect(result.report.cleanup).toMatchObject({
+      finalEntities: 41,
+      finalNotes: 7,
+    });
+    expect(system.entityCountReads).toBeGreaterThan(0);
+    const countReads = relevantGitAndSshCalls(system.calls).filter(
+      (command) =>
+        command.startsWith("ssh docker exec rover-web-smoke bun -e '") &&
+        command.includes("bun:sqlite") &&
+        command.includes("brain.db") &&
+        command.endsWith("'"),
+    );
+    expect(countReads).toHaveLength(system.entityCountReads);
+
+    // The program the remote shell receives runs against a real database.
+    const quoted = countReads[0] ?? "";
+    const program = quoted.slice(quoted.indexOf("'") + 1, -1);
+    expect(program).not.toContain("'");
+    const dataDir = await createTempDir("brains-ops-entity-counts-");
+    const database = new Database(join(dataDir, "brain.db"));
+    database.run('CREATE TABLE entities (id TEXT, "entityType" TEXT)');
+    database.run("INSERT INTO entities VALUES ('a', 'note'), ('b', 'note')");
+    database.run("INSERT INTO entities VALUES ('c', 'topic')");
+    database.close();
+    const child = Bun.spawn(["bun", "-e", program], {
+      env: { ...process.env, XDG_DATA_HOME: dataDir },
+      stdout: "pipe",
+    });
+    expect(await child.exited).toBe(0);
+    expect(JSON.parse(await new Response(child.stdout).text())).toEqual([
+      { entityType: "note", count: 2 },
+      { entityType: "topic", count: 1 },
+    ]);
+
+    expect(
+      JSON.parse(await readFile(join(artifactsDir, "state.json"), "utf8")),
+    ).toMatchObject({
+      baseline: { entities: 41, notes: 7, version: "0.2.0-alpha.253" },
+    });
+  });
+
+  it("fails the run when the entity counts cannot be read", async () => {
+    // An answer we cannot parse is not "no reading yet": polling on would
+    // burn the whole baseline window and then blame health.
+    const system = new ScriptedStressSystem({ unreadableEntityCounts: true });
+
+    const outcome = await runScriptedProfile("regression", system).then(
+      ({ result }) => `reported success=${result.report.success}`,
+      (error: unknown) => caughtError(error).message,
+    );
+
+    expect(outcome).toContain("Could not read entity counts");
+  });
+
   it("fails the run when the container state cannot be read", async () => {
     // Every container acceptance check — OOM, restarts, stopped status — reads
     // metrics.container. If an unreadable inspect silently yields no
@@ -587,7 +714,7 @@ describe("deployed directory-sync stress driver", () => {
       "handle: smoke\ndiscord:\n  enabled: false\n",
     );
 
-    expect(
+    await expect(
       runDeployedDirectorySyncStress({
         rootDir,
         handle: "smoke",
@@ -596,6 +723,7 @@ describe("deployed directory-sync stress driver", () => {
         env: environment,
         fetchImpl: system.fetchImpl,
         commandRunner: system.commandRunner,
+        probeFiles: system.probeFiles,
         now: system.now,
         sleep: system.sleep,
         logger() {},
@@ -618,7 +746,7 @@ discord:
 `,
     );
 
-    expect(
+    await expect(
       runDeployedDirectorySyncStress({
         rootDir,
         handle: "smoke",
@@ -627,6 +755,7 @@ discord:
         env: environment,
         fetchImpl: system.fetchImpl,
         commandRunner: system.commandRunner,
+        probeFiles: system.probeFiles,
         now: system.now,
         sleep: system.sleep,
         logger() {},
@@ -656,6 +785,7 @@ discord:
       env: environment,
       fetchImpl: system.fetchImpl,
       commandRunner: system.commandRunner,
+      probeFiles: system.probeFiles,
       now: system.now,
       sleep: system.sleep,
       logger() {},
@@ -701,6 +831,7 @@ discord:
         env: environment,
         fetchImpl: system.fetchImpl,
         commandRunner: system.commandRunner,
+        probeFiles: system.probeFiles,
         now: system.now,
         sleep: system.sleep,
         logger() {},

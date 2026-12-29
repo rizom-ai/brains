@@ -37,9 +37,8 @@ test("packed Studio definitions and field tools preserve multiple runtime groupi
     );
     const env = {
       ...process.env,
-      AI_API_KEY: "packed-grouping-check",
+      OPENAI_API_KEY: "packed-grouping-check",
       GIT_SYNC_TOKEN: "packed-grouping-check",
-      BRAIN_SKIP_LOCAL_REEXEC: "1",
     };
     await runCommand(["bun", "run", "import-smoke.ts"], consumer, { env });
     await runCommand(
@@ -74,8 +73,8 @@ test("packed Studio definitions and field tools preserve multiple runtime groupi
         // The create tool derives an ID from title; this singleton fixes it.
         title: "Grouping definitions",
         source: {
-          kind: "text",
-          content:
+          kind: "document",
+          document:
             "---\nvisibility: shared\ngroupings:\n  clients:\n    label: Clients\n    multiple: true\n  projects:\n    label: Projects\n    multiple: true\n---\n",
         },
       },
@@ -87,8 +86,8 @@ test("packed Studio definitions and field tools preserve multiple runtime groupi
         entityType: "note",
         title: "Packed Member",
         source: {
-          kind: "text",
-          content:
+          kind: "document",
+          document:
             "---\nclients: [Acme]\nprojects: [Launch]\nunclaimed: null\n---\n\n# Packed Member\n\nBody",
         },
       },
@@ -105,7 +104,7 @@ test("packed Studio definitions and field tools preserve multiple runtime groupi
         JSON.stringify({
           entityType: "note",
           id: "packed-member",
-          operation: { kind: "fields", fields: { clients: ["Beta"] } },
+          operation: { fields: { clients: ["Beta"] } },
         }),
       ],
       consumer,
@@ -120,7 +119,7 @@ test("packed Studio definitions and field tools preserve multiple runtime groupi
       {
         entityType: "note",
         id: "packed-member",
-        operation: { kind: "fields", fields: { clients: ["Beta"] } },
+        operation: { fields: { clients: ["Beta"] } },
       },
       true,
     );
@@ -139,7 +138,7 @@ test("packed Studio definitions and field tools preserve multiple runtime groupi
       {
         entityType: "note",
         id: "packed-member",
-        operation: { kind: "fields", fields: { clients: null } },
+        operation: { fields: { clients: null } },
       },
       true,
     );
@@ -159,7 +158,7 @@ test("packed Studio definitions and field tools preserve multiple runtime groupi
         JSON.stringify({
           entityType: "grouping-definitions",
           id: "grouping-definitions",
-          operation: { kind: "fields", fields: { groupings: {} } },
+          operation: { fields: { groupings: {} } },
         }),
         "--yes",
       ],
@@ -183,8 +182,7 @@ test("packed Studio definitions and field tools preserve multiple runtime groupi
         entityType: "grouping-definitions",
         id: "grouping-definitions",
         operation: {
-          kind: "content",
-          content:
+          document:
             "---\nvisibility: shared\ngroupings:\n  clients:\n    label: Clients\n    multiple: false\n    values: [Acme, Beta]\n  projects:\n    label: Projects\n    multiple: true\n---\n",
         },
       },
@@ -202,8 +200,8 @@ test("packed Studio definitions and field tools preserve multiple runtime groupi
         entityType: "prompt",
         title: "Packed Instructions",
         source: {
-          kind: "text",
-          content:
+          kind: "document",
+          document:
             '---\ntitle: Packed Instructions\ntarget: note:test\nclients: [" Ka21, exact ", " Ka21, exact ", Stray]\n---\n\nInstructions.',
         },
       },
@@ -226,7 +224,7 @@ test("packed Studio definitions and field tools preserve multiple runtime groupi
         JSON.stringify({
           entityType: "note",
           id: "packed-member",
-          operation: { kind: "fields", fields: { clients: ["Gamma"] } },
+          operation: { fields: { clients: ["Gamma"] } },
         }),
         "--yes",
       ],
@@ -248,7 +246,7 @@ test("packed Studio definitions and field tools preserve multiple runtime groupi
       {
         entityType: "note",
         id: "packed-member",
-        operation: { kind: "fields", fields: { clients: ["Beta"] } },
+        operation: { fields: { clients: ["Beta"] } },
       },
       true,
     );

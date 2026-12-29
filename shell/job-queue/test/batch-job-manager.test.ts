@@ -7,6 +7,7 @@ import type { JobOptions } from "../src/schema/types";
 import { JOB_STATUS } from "../src/schemas";
 import { createTestJobQueueDatabase } from "./helpers/test-job-queue-db";
 import { createSilentLogger } from "@brains/test-utils";
+import { deferred } from "@brains/utils/deferred";
 import { createId } from "@brains/utils/id";
 import { Effect } from "@brains/utils/effect";
 import { TestClock } from "@brains/utils/effect/test";
@@ -60,6 +61,7 @@ describe("BatchJobManager", () => {
 
   afterEach(async () => {
     await batchManager.stop();
+    jobQueueService.close();
     await cleanup();
   });
 
@@ -151,7 +153,7 @@ describe("BatchJobManager", () => {
       ]);
     });
 
-    it("should drop batch metadata when enqueueing fails partway", async () => {
+    it("retains admitted work and fails remaining slots on interrupted admission", async () => {
       const batchId = createId();
       const originalEnqueue = jobQueueService.enqueue.bind(jobQueueService);
       let calls = 0;
@@ -166,7 +168,7 @@ describe("BatchJobManager", () => {
       };
 
       try {
-        expect(
+        await expect(
           batchManager.enqueueBatch(
             [
               { type: "embedding", data: { entityId: "entity-1" } },
@@ -180,28 +182,44 @@ describe("BatchJobManager", () => {
         jobQueueService.enqueue = originalEnqueue;
       }
 
-      expect(await batchManager.getBatchStatus(batchId)).toBeNull();
+      expect(await batchManager.getBatchStatus(batchId)).toMatchObject({
+        status: "processing",
+        failedOperations: 1,
+      });
+      const child = await jobQueueService.dequeue();
+      if (!child) throw new Error("Missing admitted job");
+      await jobQueueService.complete(
+        child.id,
+        {},
+        child.attemptId ?? undefined,
+      );
+      expect(await batchManager.getBatchStatus(batchId)).toMatchObject({
+        status: "failed",
+        completedOperations: 1,
+        failedOperations: 1,
+        errors: ["Batch admission interrupted"],
+      });
     });
 
     it("should throw error for empty batch", async () => {
-      expect(async () => {
-        await enqueueBatch([]);
-      }).toThrow("Cannot enqueue empty batch");
+      await expect(enqueueBatch([])).rejects.toThrow(
+        "Cannot enqueue empty batch",
+      );
     });
 
     it("should preflight handlers before enqueueing any batch operations", async () => {
       const batchId = createId();
 
-      expect(async () => {
-        await batchManager.enqueueBatch(
+      await expect(
+        batchManager.enqueueBatch(
           [
             { type: "embedding", data: { entityId: "entity-1" } },
             { type: "missing-handler", data: { entityId: "entity-2" } },
           ],
           defaultBatchOptions,
           batchId,
-        );
-      }).toThrow("No job type declared: missing-handler");
+        ),
+      ).rejects.toThrow("No job type declared: missing-handler");
 
       expect(await batchManager.getBatchStatus(batchId)).toBeNull();
       expect(await jobQueueService.getActiveJobs()).toHaveLength(0);
@@ -214,16 +232,16 @@ describe("BatchJobManager", () => {
       });
       const batchId = createId();
 
-      expect(async () => {
-        await batchManager.enqueueBatch(
+      await expect(
+        batchManager.enqueueBatch(
           [
             { type: "embedding", data: { entityId: "entity-1" } },
             { type: "invalid", data: { entityId: "entity-2" } },
           ],
           defaultBatchOptions,
           batchId,
-        );
-      }).toThrow("Invalid job data for type: invalid");
+        ),
+      ).rejects.toThrow("Invalid job data for type: invalid");
 
       expect(await batchManager.getBatchStatus(batchId)).toBeNull();
       expect(await jobQueueService.getActiveJobs()).toHaveLength(0);
@@ -262,13 +280,13 @@ describe("BatchJobManager", () => {
     });
 
     it("should still reject undeclared job types", async () => {
-      expect(async () => {
-        await webBatchManager.enqueueBatch(
+      await expect(
+        webBatchManager.enqueueBatch(
           [{ type: "missing-handler", data: { entityId: "entity-1" } }],
           defaultBatchOptions,
           createId(),
-        );
-      }).toThrow("No job type declared: missing-handler");
+        ),
+      ).rejects.toThrow("No job type declared: missing-handler");
     });
 
     it("should still preflight data validation", async () => {
@@ -277,13 +295,13 @@ describe("BatchJobManager", () => {
         validateAndParse: () => null,
       });
 
-      expect(async () => {
-        await webBatchManager.enqueueBatch(
+      await expect(
+        webBatchManager.enqueueBatch(
           [{ type: "invalid", data: { entityId: "entity-1" } }],
           defaultBatchOptions,
           createId(),
-        );
-      }).toThrow("Invalid job data for type: invalid");
+        ),
+      ).rejects.toThrow("Invalid job data for type: invalid");
     });
   });
 
@@ -327,9 +345,65 @@ describe("BatchJobManager", () => {
       expect(status?.batchId).toBe(batchId);
     });
 
+    it("keeps a batch active when its first child finishes before the second is admitted", async () => {
+      const batchId = createId();
+      const secondEnqueue = deferred();
+      const admitSecond = deferred();
+      const enqueue = jobQueueService.enqueue.bind(jobQueueService);
+      let calls = 0;
+      jobQueueService.enqueue = async (request): ReturnType<typeof enqueue> => {
+        if (++calls === 2) {
+          secondEnqueue.resolve();
+          await admitSecond.promise;
+        }
+        return enqueue(request);
+      };
+
+      const admission = enqueueBatch(
+        [
+          { type: "embedding", data: { entityId: "entity-1" } },
+          { type: "embedding", data: { entityId: "entity-2" } },
+        ],
+        defaultBatchOptions,
+        batchId,
+      );
+      await secondEnqueue.promise;
+      const first = await jobQueueService.dequeue();
+      if (!first) throw new Error("expected the first child");
+      await jobQueueService.complete(
+        first.id,
+        {},
+        first.attemptId ?? undefined,
+      );
+
+      // Capture the durable snapshot while the second admission is blocked.
+      const reading = await batchManager.getBatchStatus(batchId);
+      admitSecond.resolve();
+      await admission;
+      expect(reading).toMatchObject({
+        status: JOB_STATUS.PROCESSING,
+        totalOperations: 2,
+        completedOperations: 1,
+      });
+      expect(await batchManager.cleanup(0)).toBe(0);
+      expect(await jobQueueService.cleanup(0)).toBe(0);
+
+      const second = await jobQueueService.dequeue();
+      if (!second) throw new Error("expected the second child");
+      await jobQueueService.complete(
+        second.id,
+        {},
+        second.attemptId ?? undefined,
+      );
+      expect(await batchManager.getBatchStatus(batchId)).toMatchObject({
+        status: JOB_STATUS.COMPLETED,
+        completedOperations: 2,
+      });
+    });
+
     it("should treat missing child jobs as failed operations", async () => {
       const batchId = createId();
-      batchManager.registerBatch(
+      await batchManager.registerBatch(
         batchId,
         ["missing-job-id"],
         [{ type: "embedding", data: { entityId: "entity-1" } }],
@@ -473,12 +547,7 @@ describe("BatchJobManager", () => {
     });
   });
 
-  describe("cleanup memoization", () => {
-    const peekEntry = (
-      id: string,
-    ): { terminalAt: number | undefined } | undefined =>
-      batchManager.inspectRetention(id);
-
+  describe("durable retention", () => {
     async function driveBatchToCompletion(batchId: string): Promise<void> {
       await batchManager.enqueueBatch(
         [{ type: "embedding", data: { entityId: "entity-1" } }],
@@ -494,21 +563,21 @@ describe("BatchJobManager", () => {
       );
     }
 
-    it("should memoize terminalAt the first time getBatchStatus observes a terminal status", async () => {
+    it("retains terminal summaries after queue row cleanup, before any status read", async () => {
       const batchId = createId();
       await driveBatchToCompletion(batchId);
-
-      expect(peekEntry(batchId)?.terminalAt).toBeUndefined();
-
-      const status = await batchManager.getBatchStatus(batchId);
-      expect(status?.status).toBe(JOB_STATUS.COMPLETED);
-      expect(typeof peekEntry(batchId)?.terminalAt).toBe("number");
+      expect(await jobQueueService.cleanup(0)).toBe(1);
+      expect(await batchManager.cleanup(60_000)).toBe(0);
+      expect(await batchManager.getBatchStatus(batchId)).toMatchObject({
+        status: JOB_STATUS.COMPLETED,
+        completedOperations: 1,
+      });
     });
 
-    it("should clean up memoized terminal batches without re-fetching job status", async () => {
+    it("expires observed terminal batches without reading their children", async () => {
       const batchId = createId();
       await driveBatchToCompletion(batchId);
-      await batchManager.getBatchStatus(batchId); // primes terminalAt
+      await batchManager.getBatchStatus(batchId);
 
       let getStatusCalls = 0;
       const originalGetStatus = jobQueueService.getStatus.bind(jobQueueService);
@@ -523,16 +592,15 @@ describe("BatchJobManager", () => {
         const cleaned = await batchManager.cleanup(0);
         expect(cleaned).toBe(1);
         expect(getStatusCalls).toBe(0);
-        expect(peekEntry(batchId)).toBeUndefined();
+        expect(await batchManager.getBatchStatus(batchId)).toBeNull();
       } finally {
         jobQueueService.getStatus = originalGetStatus;
       }
     });
 
-    it("should fall back to fetching status when terminalAt is not memoized", async () => {
+    it("expires unobserved terminal batches without reading their children", async () => {
       const batchId = createId();
       await driveBatchToCompletion(batchId);
-      // Note: getBatchStatus is intentionally not called — terminalAt stays unset.
 
       let getStatusCalls = 0;
       const originalGetStatus = jobQueueService.getStatus.bind(jobQueueService);
@@ -546,8 +614,8 @@ describe("BatchJobManager", () => {
       try {
         const cleaned = await batchManager.cleanup(0);
         expect(cleaned).toBe(1);
-        expect(getStatusCalls).toBeGreaterThan(0);
-        expect(peekEntry(batchId)).toBeUndefined();
+        expect(getStatusCalls).toBe(0);
+        expect(await batchManager.getBatchStatus(batchId)).toBeNull();
       } finally {
         jobQueueService.getStatus = originalGetStatus;
       }
@@ -591,6 +659,92 @@ describe("BatchJobManager", () => {
       }).pipe(Effect.provide(TestClock.layer()));
 
       await Effect.runPromise(program);
+    });
+
+    it("joins an admission and its lease heartbeat before shutdown", async () => {
+      const entered = deferred();
+      const release = deferred();
+      const enqueue = jobQueueService.enqueue.bind(jobQueueService);
+      jobQueueService.enqueue = async (request): ReturnType<typeof enqueue> => {
+        entered.resolve();
+        await release.promise;
+        return enqueue(request);
+      };
+      const operations = [
+        { type: "embedding", data: { entityId: "first" } },
+        { type: "embedding", data: { entityId: "second" } },
+      ];
+      const admission = enqueueBatch(operations);
+      await entered.promise;
+      operations.pop();
+      const order: string[] = [];
+      const stopping = batchManager.stop().then(() => order.push("stop"));
+      release.resolve();
+      const batchId = await admission;
+      order.push("admitted");
+      await stopping;
+      expect(order).toEqual(["admitted", "stop"]);
+      expect(await jobQueueService.getJobsByRootJobId(batchId)).toHaveLength(2);
+    });
+
+    it("drains an admitted registration and refuses late writes until restarted", async () => {
+      const entered = deferred();
+      const release = deferred();
+      const store = jobQueueService.batchStore;
+      const register = store.register.bind(store);
+      store.register = async (...args): Promise<void> => {
+        entered.resolve();
+        await release.promise;
+        await register(...args);
+      };
+      const operations = [{ type: "embedding", data: { entityId: "test" } }];
+      const registerBatch = (id: string): Promise<void> =>
+        batchManager.registerBatch(
+          id,
+          ["existing"],
+          operations,
+          defaultBatchOptions.source,
+          { ...defaultBatchOptions.metadata, rootJobId: id },
+        );
+      const admitted = registerBatch("admitted");
+      await entered.promise;
+      const order: string[] = [];
+      const stopping = batchManager.stop().then(() => order.push("stop"));
+      try {
+        const rejected = await enqueueBatch(
+          operations,
+          defaultBatchOptions,
+          "late",
+        ).catch((error: unknown) => error);
+        expect(rejected).toMatchObject({ message: "Batch manager is stopped" });
+        expect(await batchManager.getBatchStatus("late")).toBeNull();
+      } finally {
+        release.resolve();
+        await admitted;
+        order.push("registered");
+        await stopping;
+      }
+      expect(order).toEqual(["registered", "stop"]);
+      const rejected = await registerBatch("after-stop").catch(
+        (error: unknown) => error,
+      );
+      expect(rejected).toMatchObject({ message: "Batch manager is stopped" });
+      expect(await batchManager.getBatchStatus("after-stop")).toBeNull();
+      await batchManager.start();
+      await registerBatch("after-restart");
+      expect(await batchManager.getBatchStatus("after-restart")).not.toBeNull();
+    });
+
+    it("closes admission immediately even when stop queues behind start", async () => {
+      const starting = batchManager.start();
+      const stopping = batchManager.stop();
+      const late = enqueueBatch([
+        { type: "embedding", data: { entityId: "late" } },
+      ]);
+      const result = await late.catch((error: unknown) => error);
+      await Promise.all([starting, stopping]);
+      expect(result).toMatchObject({ message: "Batch manager is stopped" });
+      expect(await jobQueueService.getActiveJobs()).toEqual([]);
     });
 
     it("should drain enqueue-triggered cleanup before stopping", async () => {
@@ -653,15 +807,17 @@ describe("BatchJobManager", () => {
         stopSettled = true;
       });
       const restarting = batchManager.start(60_000);
-      await enqueueBatch([
-        { type: "embedding", data: { entityId: "entity-2" } },
-      ]);
-      await Promise.resolve();
-
-      expect(stopSettled).toBe(false);
-      expect(cleanupCalls).toBe(1);
-      releaseFirstCleanup?.();
-      await Promise.all([stopping, restarting]);
+      try {
+        const result = await enqueueBatch([
+          { type: "embedding", data: { entityId: "entity-2" } },
+        ]).catch((error: unknown) => error);
+        expect(result).toMatchObject({ message: "Batch manager is stopped" });
+        expect(stopSettled).toBe(false);
+        expect(cleanupCalls).toBe(1);
+      } finally {
+        releaseFirstCleanup?.();
+        await Promise.all([stopping, restarting]);
+      }
 
       await enqueueBatch([
         { type: "embedding", data: { entityId: "entity-3" } },

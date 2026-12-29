@@ -66,7 +66,7 @@ function input(): Record<string, unknown> {
   return {
     entityType: "note",
     id: "working-plan",
-    operation: { kind: "source", source },
+    operation: { source },
   };
 }
 
@@ -96,7 +96,6 @@ describe("system_update user-message source", () => {
       id: "working-plan",
       contentHash: "hash-working-plan",
       operation: {
-        kind: "source",
         source: {
           ...source,
           messageId: "user-source",
@@ -116,12 +115,52 @@ describe("system_update user-message source", () => {
     expect(updated?.visibility).toBe("restricted");
   });
 
-  test("replaces the whole document when the selected text has frontmatter", async () => {
+  test("replaces the whole document when the text is selected as one, from its opening fence", async () => {
     const document = "---\ntitle: Renamed plan\n---\n# Renamed plan\n";
     const { services, tool } = fixture([message(pasted(document))]);
+    const whole = {
+      ...input(),
+      operation: {
+        source: {
+          kind: "user-message",
+          boundaryMode: "frontmatter",
+          endBefore: "END EXACT CONTENT",
+        },
+      },
+    };
+    const args = expectConfirmationArgs(await tool.handler(whole, context));
+    expect(await tool.handler(args, context)).toMatchObject({ success: true });
+    const request = services.getLastUpdateRequest();
+    expect(request?.entity.content).toBe(document);
+    expect(request?.options?.contentForm).toBe("document");
+  });
+
+  test("keeps selected text that opens with a block of fields as the body, under the stored frontmatter", async () => {
+    const body = "---\ntitle: Renamed plan\n---\n# Renamed plan\n";
+    const { services, tool } = fixture([message(pasted(body))]);
     const args = expectConfirmationArgs(await tool.handler(input(), context));
     expect(await tool.handler(args, context)).toMatchObject({ success: true });
-    expect(services.getLastUpdateRequest()?.entity.content).toBe(document);
+    const updated = services.getLastUpdateRequest()?.entity;
+    expect(updated?.content).toBe(`${frontmatter}${body}`);
+    expect(updated?.visibility).toBe("restricted");
+  });
+
+  test("pins the lines mode two whole marker lines imply", async () => {
+    const { tool } = fixture([
+      message(pasted("# Working plan\n\nNew body.\n")),
+    ]);
+    const { boundaryMode: _mode, ...withoutMode } = source;
+    const args = confirmationSchema.parse(
+      expectConfirmationArgs(
+        await tool.handler(
+          { ...input(), operation: { source: withoutMode } },
+          context,
+        ),
+      ),
+    );
+    expect(args["operation"]).toMatchObject({
+      source: { boundaryMode: "lines" },
+    });
   });
 
   test("rejects a confirmation that omits the operation", async () => {
@@ -160,6 +199,60 @@ describe("system_update user-message source", () => {
     expect(services.getLastUpdateRequest()).toBeUndefined();
   });
 
+  test("proposes from the stored text when an initial request guesses a source hash", async () => {
+    const { services, tool } = fixture([message(pasted("New body.\n"))]);
+    const args = confirmationSchema.parse(
+      expectConfirmationArgs(
+        await tool.handler(
+          {
+            ...input(),
+            operation: {
+              source: { ...source, contentHash: "sha256:9e1b6b9af2" },
+            },
+          },
+          context,
+        ),
+      ),
+    );
+    expect(args).toMatchObject({
+      operation: {
+        source: { contentHash: computeContentHash("New body.\n") },
+      },
+    });
+    expect(await tool.handler(args, context)).toMatchObject({ success: true });
+    expect(services.getLastUpdateRequest()?.entity.content).toBe(
+      `${frontmatter}New body.\n`,
+    );
+  });
+
+  test("accepts the empty fields and whitespace a model sends", async () => {
+    const instruction = "Replace note 'working-plan' with this exactly:";
+    const { services, tool } = fixture([
+      message(`${instruction}\n\nNew body.\n`),
+    ]);
+    const args = expectConfirmationArgs(
+      await tool.handler(
+        {
+          ...input(),
+          operation: {
+            source: {
+              kind: "user-message",
+              boundaryMode: "literal",
+              startAfter: `${instruction} `,
+              endBefore: "",
+              contentHash: "",
+            },
+          },
+        },
+        context,
+      ),
+    );
+    expect(await tool.handler(args, context)).toMatchObject({ success: true });
+    expect(services.getLastUpdateRequest()?.entity.content).toBe(
+      `${frontmatter}New body.\n`,
+    );
+  });
+
   test("rejects ambiguous boundaries without proposing an update", async () => {
     const { services, tool } = fixture([
       message(`${pasted("Body.\n")}\nEND EXACT CONTENT`),
@@ -182,7 +275,7 @@ describe("system_update user-message source", () => {
     });
   });
 
-  test("selects pasted frontmatter after a literal instruction prefix", async () => {
+  test("selects a pasted document after a literal instruction prefix", async () => {
     const instruction = "Replace note 'working-plan' with this exactly:\n\n";
     const document = "---\ntitle: Renamed plan\n---\n# Renamed plan\n";
     const { services, tool } = fixture([message(`${instruction}${document}`)]);
@@ -190,8 +283,11 @@ describe("system_update user-message source", () => {
       entityType: "note",
       id: "working-plan",
       operation: {
-        kind: "source",
-        source: { kind: "user-message", startAfter: instruction },
+        source: {
+          kind: "user-message",
+          boundaryMode: "frontmatter",
+          startAfter: instruction,
+        },
       },
     };
     const args = expectConfirmationArgs(await tool.handler(prefix, context));
@@ -207,7 +303,7 @@ describe("system_update user-message source", () => {
     const { services, tool } = fixture([message(pasted("Body.\n"))]);
     for (const request of [
       { ...input(), ...extra },
-      { ...input(), operation: { kind: "source", source, ...extra } },
+      { ...input(), operation: { source, ...extra } },
     ]) {
       expect(await tool.handler(request, context)).toMatchObject({
         success: false,

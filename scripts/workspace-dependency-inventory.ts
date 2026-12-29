@@ -41,6 +41,20 @@ export interface UndeclaredImport {
 const WORKSPACE_SCOPE = /^@(?:brains|rizom)\//;
 
 /**
+ * Directories copied out of the repository by `brain init` and
+ * `brains-ops init`. What they contain is installed in the generated repo,
+ * from npm, never as part of this workspace.
+ */
+export const SCAFFOLD_TEMPLATE_ROOTS = [
+  "packages/brains-ops/templates",
+  "packages/brain-cli/templates",
+] as const;
+
+function isScaffoldTemplate(path: string): boolean {
+  return SCAFFOLD_TEMPLATE_ROOTS.some((root) => path.startsWith(`${root}/`));
+}
+
+/**
  * Remove the places an import statement can appear without being one.
  *
  * Comments are the obvious case. Template literals are the awkward one: code
@@ -157,13 +171,18 @@ export async function findUndeclaredWorkspaceImports(
     .filter((path) => !path.includes("/node_modules/"))
     // Fixture packages are built to be installed standalone by the tests that
     // use them; they are not part of this workspace's dependency graph.
-    .filter((path) => !path.includes("/fixtures/"));
+    // Scaffold templates are the same: a generated repo installs from npm,
+    // so the fix for a template importing a workspace package is never to
+    // declare it (`scaffold-template-dependencies.test.ts` guards them).
+    .filter((path) => !path.includes("/fixtures/"))
+    .filter((path) => !isScaffoldTemplate(path));
 
   const sources = tracked
     .filter((path) => path.endsWith(".ts") || path.endsWith(".tsx"))
     // Fixture packages are installed standalone by the tests that use them,
     // so their imports are their own manifest's business, not their host's.
-    .filter((path) => !path.includes("/fixtures/"));
+    .filter((path) => !path.includes("/fixtures/"))
+    .filter((path) => !isScaffoldTemplate(path));
 
   // The runtime graph, used to tell an omission from a loop, and which
   // packages are unpublished.

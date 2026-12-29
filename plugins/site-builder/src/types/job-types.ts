@@ -28,6 +28,8 @@ export type SiteBuildJobData = z.output<typeof siteBuildJobSchema>;
  */
 export interface SiteBuildJobResult {
   success: boolean;
+  /** Why the build did not complete, as the job queue records it. */
+  error?: string;
   cancelled?: boolean;
   skipped?: boolean;
   routesBuilt: number;
@@ -38,7 +40,4 @@ export interface SiteBuildJobResult {
   diagnostics?: SiteBuildDiagnostic[];
 }
 
-export type {
-  SiteBuildCompletedPayload,
-  SiteBuildStagingPayload,
-} from "@brains/contracts";
+export type { SiteBuildStagingPayload } from "@brains/contracts";

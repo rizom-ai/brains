@@ -110,7 +110,7 @@ describe("purging an entity type the brain no longer registers", () => {
   });
 
   test("refuses a type the brain still registers", async () => {
-    expect(ctx.entityService.purgeEntityType("note")).rejects.toThrow(
+    await expect(ctx.entityService.purgeEntityType("note")).rejects.toThrow(
       "note is a registered entity type",
     );
   });

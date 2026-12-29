@@ -1,4 +1,9 @@
-import type { IRuntimeStateStore, ServiceEntityService } from "@brains/plugins";
+import { writeOnCurrent } from "@brains/utils/write-on-current";
+import {
+  internalFullScope,
+  type ClassRuntimeStateStore,
+} from "@brains/sdk/internal/service-runtime";
+import type { EmailEntityService } from "./lib/email-context";
 import { KeyedSerialQueue, SerialQueue } from "@brains/utils/serial-queue";
 import { z } from "@brains/utils/zod";
 import { mailItemAdapter } from "./entity/adapters/mail-item-adapter";
@@ -30,8 +35,8 @@ export const threadOrdinalStateSchema: ThreadOrdinalStateSchema =
 export type ThreadOrdinalState = z.output<typeof threadOrdinalStateSchema>;
 
 interface MailThreadOrdinalCoordinatorOptions {
-  entityService: ServiceEntityService;
-  state: IRuntimeStateStore<ThreadOrdinalState>;
+  entityService: EmailEntityService;
+  state: ClassRuntimeStateStore<ThreadOrdinalState>;
   pageSize?: number | undefined;
 }
 
@@ -39,8 +44,8 @@ type ProjectionWriter = (projection: MailItemProjection) => Promise<void>;
 
 /** Coordinates migration and ingress over the indexed mail thread position. */
 export class MailThreadOrdinalCoordinator {
-  private readonly entityService: ServiceEntityService;
-  private readonly state: IRuntimeStateStore<ThreadOrdinalState>;
+  private readonly entityService: EmailEntityService;
+  private readonly state: ClassRuntimeStateStore<ThreadOrdinalState>;
   private readonly pageSize: number;
   private readonly ingressGate = new SharedExclusiveGate();
   private readonly threadQueues = new KeyedSerialQueue();
@@ -97,13 +102,21 @@ export class MailThreadOrdinalCoordinator {
     await this.state.set(THREAD_ORDINAL_STATE_KEY, { kind: "building" });
     const initialCount = await this.entityService.countEntities({
       entityType: "mail-item",
-      options: { filter: { visibilityScope: "restricted" } },
+      options: {
+        filter: {
+          visibilityScope: internalFullScope("mail thread ordinal reindex"),
+        },
+      },
     });
     await this.reindex(initialCount);
     await this.ingressGate.withExclusive(async () => {
       const finalCount = await this.entityService.countEntities({
         entityType: "mail-item",
-        options: { filter: { visibilityScope: "restricted" } },
+        options: {
+          filter: {
+            visibilityScope: internalFullScope("mail thread ordinal reindex"),
+          },
+        },
       });
       await this.reindex(finalCount);
       await this.state.set(THREAD_ORDINAL_STATE_KEY, { kind: "ready" });
@@ -120,11 +133,10 @@ export class MailThreadOrdinalCoordinator {
           options: {
             limit: Math.min(this.pageSize, total - offset),
             offset,
-            sortFields: [
-              { field: "receivedAt", direction: "asc" },
-              { field: "id", direction: "asc" },
-            ],
-            filter: { visibilityScope: "restricted" },
+            sortFields: [{ field: "receivedAt", direction: "asc" }],
+            filter: {
+              visibilityScope: internalFullScope("mail thread ordinal reindex"),
+            },
           },
         },
         mailItemSchema,
@@ -149,27 +161,24 @@ export class MailThreadOrdinalCoordinator {
     entity: MailItemEntity,
     ordinal: number,
   ): Promise<void> {
-    const parsed = mailItemAdapter.parseMailItemContent(entity.content);
-    const threadKey = parsed.frontmatter.source.threadKey;
-    if (!threadKey) return;
-    if (
-      parsed.frontmatter.source.threadOrdinal === ordinal &&
-      entity.metadata.threadKey === threadKey &&
-      entity.metadata.threadOrdinal === ordinal
-    ) {
-      return;
-    }
-    const content = mailItemAdapter.createMailItemContent(
-      {
-        ...parsed.frontmatter,
-        source: { ...parsed.frontmatter.source, threadOrdinal: ordinal },
+    // The ordinal comes from the order mail was received in, not from the
+    // item's text: over a version that changed meanwhile it is set again.
+    await writeOnCurrent({
+      from: entity,
+      read: async () => {
+        const current = await this.entityService.getEntity({
+          entityType: entity.entityType,
+          id: entity.id,
+          visibilityScope: entity.visibility,
+        });
+        return current ? mailItemSchema.parse(current) : null;
       },
-      parsed.summary,
-    );
-    const metadata = mailItemAdapter.fromMarkdown(content).metadata;
-    if (!metadata) throw new Error("Mail item metadata could not be derived");
-    await this.entityService.updateEntity({
-      entity: { ...entity, content, metadata },
+      change: (current) => withThreadOrdinal(current, ordinal),
+      write: (changed, expectedContentHash) =>
+        this.entityService.updateEntity({
+          entity: changed,
+          options: { expectedContentHash, carriesNoReadContent: true },
+        }),
     });
   }
 
@@ -182,7 +191,9 @@ export class MailThreadOrdinalCoordinator {
           sortFields: [{ field: "threadOrdinal", direction: "desc" }],
           filter: {
             metadata: { threadKey },
-            visibilityScope: "restricted",
+            visibilityScope: internalFullScope(
+              "mail thread ordinal allocation",
+            ),
           },
         },
       },
@@ -196,7 +207,7 @@ export class MailThreadOrdinalCoordinator {
       (await this.entityService.getEntity({
         entityType: "mail-item",
         id,
-        visibilityScope: "restricted",
+        visibilityScope: internalFullScope("mail ingestion dedupe check"),
       })) !== null
     );
   }
@@ -245,4 +256,31 @@ class SharedExclusiveGate {
       }
     });
   }
+}
+
+/** The mail item with its place in its thread set, or nothing to change. */
+function withThreadOrdinal(
+  entity: MailItemEntity,
+  ordinal: number,
+): MailItemEntity | undefined {
+  const parsed = mailItemAdapter.parseMailItemContent(entity.content);
+  const threadKey = parsed.frontmatter.source.threadKey;
+  if (!threadKey) return undefined;
+  if (
+    parsed.frontmatter.source.threadOrdinal === ordinal &&
+    entity.metadata.threadKey === threadKey &&
+    entity.metadata.threadOrdinal === ordinal
+  ) {
+    return undefined;
+  }
+  const content = mailItemAdapter.createMailItemContent(
+    {
+      ...parsed.frontmatter,
+      source: { ...parsed.frontmatter.source, threadOrdinal: ordinal },
+    },
+    parsed.summary,
+  );
+  const metadata = mailItemAdapter.fromMarkdown(content).metadata;
+  if (!metadata) throw new Error("Mail item metadata could not be derived");
+  return { ...entity, content, metadata };
 }

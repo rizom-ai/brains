@@ -2,11 +2,12 @@
 import { expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Window } from "happy-dom";
+import { CSS_COMPONENTS } from "./operator-view-host";
 import {
   OperatorViewRenderer,
   operatorViewStylexCSS,
 } from "@brains/operator-view-react";
-import type { RuntimeStudioWorkspaceData } from "@brains/plugins";
+import type { RuntimeStudioWorkspaceData } from "@brains/sdk/internal/service-runtime";
 
 const data: RuntimeStudioWorkspaceData = {
   view: {
@@ -29,7 +30,20 @@ const data: RuntimeStudioWorkspaceData = {
               control: "text",
               required: true,
             },
-            { name: "url", label: "URL", control: "url", required: false },
+            {
+              name: "url",
+              label: "URL",
+              control: "url",
+              required: false,
+              hint: "Where it lives on the web.",
+            },
+            {
+              name: "details",
+              label: "Details",
+              control: "textarea",
+              required: false,
+            },
+            { name: "due", label: "Due", control: "date", required: false },
             {
               name: "total",
               label: "Total",
@@ -65,6 +79,41 @@ const data: RuntimeStudioWorkspaceData = {
     ],
   },
 };
+
+test("a host can restore text, prose, dates and choices, never secrets or unrelated controls", () => {
+  const requested: string[] = [];
+  const html = renderToStaticMarkup(
+    <OperatorViewRenderer
+      data={data}
+      onAction={async () => ({})}
+      onOpenEntity={() => {}}
+      components={{
+        ...CSS_COMPONENTS,
+        textDraft: (action, name) => {
+          requested.push(`${action.actionId}:${name}`);
+          const values: Record<string, string> = {
+            name: "Unfinished record",
+            details: "Longer text",
+            due: "2027-01-15",
+            role: "reader",
+          };
+          return { value: values[name] ?? "", change: (): void => {} };
+        },
+      }}
+    />,
+  );
+  expect(requested).toEqual([
+    "create:name",
+    "create:details",
+    "create:due",
+    "create:role",
+  ]);
+  expect(html).toContain(">Longer text</textarea>");
+  expect(html).toContain('value="2027-01-15"');
+  expect(html).toContain('<option value="reader" selected="">');
+  expect(html).toContain('value="Unfinished record"');
+  expect(html).not.toContain("DO-NOT-PREFILL");
+});
 
 test("compiled native form fields preserve validation, defaults and secret suppression", async () => {
   const html = renderToStaticMarkup(
@@ -103,7 +152,10 @@ test("compiled native form fields preserve validation, defaults and secret suppr
           width === 390 ? "44px" : "38px",
         );
         expect(window.getComputedStyle(field).fontFamily).toBe("Barlow");
-        expect(window.getComputedStyle(field).fontSize).toBe("12px");
+        // Under 16px a phone zooms in on focus.
+        expect(window.getComputedStyle(field).fontSize).toBe(
+          width === 390 ? "16px" : "12px",
+        );
         expect(field.closest("label")).not.toBeNull();
       }
       expect(name.hasAttribute("required")).toBe(true);
@@ -123,9 +175,41 @@ test("compiled native form fields preserve validation, defaults and secret suppr
       expect(token.getAttribute("type")).toBe("password");
       expect(token.getAttribute("value")).toBe("");
       expect(token.getAttribute("autocomplete")).toBe("new-password");
+      // Longer text gets room to write: a textarea across the whole form row.
+      const details = doc.querySelector('textarea[name="details"]');
+      if (!details) throw Error("Missing details textarea");
+      expect(details.closest("label")?.textContent).toContain("Details");
+      expect(
+        window.getComputedStyle(details.closest("label") ?? details).gridColumn,
+      ).toBe("1 / -1");
     } finally {
       await window.happyDOM.close();
     }
   }
-  expect(operatorViewStylexCSS).not.toContain(".declarative-action-form");
+  expect(operatorViewStylexCSS).not.toContain("[data-action-form]");
+});
+
+test("a field's hint is shown under it and describes its control", () => {
+  const window = new Window();
+  try {
+    const doc = window.document;
+    doc.body.innerHTML = renderToStaticMarkup(
+      <OperatorViewRenderer
+        data={data}
+        onAction={async () => ({})}
+        onOpenEntity={() => {}}
+      />,
+    );
+    const url = doc.querySelector('input[name="url"]');
+    const hintId = url?.getAttribute("aria-describedby") ?? "";
+    expect(hintId).not.toBe("");
+    expect(doc.getElementById(hintId)?.textContent).toBe(
+      "Where it lives on the web.",
+    );
+    expect(
+      doc.querySelector('input[name="name"]')?.getAttribute("aria-describedby"),
+    ).toBeNull();
+  } finally {
+    window.close();
+  }
 });

@@ -3,7 +3,12 @@ import {
   createTestEntity,
 } from "@brains/entity-service/test";
 import { describe, it, expect, beforeEach, afterEach, spyOn } from "bun:test";
-import { DirectorySyncPlugin } from "../src/plugin";
+import { createHash } from "node:crypto";
+import { FileWatcher } from "../src/lib/file-watcher";
+import {
+  createDirectorySyncPlugin,
+  type DirectorySyncPlugin,
+} from "./directory-sync-plugins";
 import { normalizeDirectorySyncOptions } from "../src/lib/directory-options";
 import { baseEntitySchema, createPluginHarness } from "@brains/plugins/test";
 import { rmSync, existsSync, readFileSync, unlinkSync, mkdtempSync } from "fs";
@@ -11,11 +16,7 @@ import { join } from "path";
 import { tmpdir } from "os";
 import { createSilentLogger, waitUntil } from "@brains/test-utils";
 import type { DirectorySync } from "../src/lib/directory-sync";
-import type {
-  BaseEntity,
-  EntitySchema,
-  GetEntityRequest,
-} from "@brains/plugins";
+import type { BaseEntity, BatchJobStatus } from "@brains/plugins";
 import { MockEntityAdapter } from "./fixtures";
 
 describe("DirectorySync AutoSync", () => {
@@ -31,7 +32,7 @@ describe("DirectorySync AutoSync", () => {
       .getEntityRegistry()
       .registerEntityType("note", baseEntitySchema, new MockEntityAdapter());
 
-    plugin = new DirectorySyncPlugin({
+    plugin = createDirectorySyncPlugin({
       syncPath: testDir,
       autoSync: true,
       initialSync: false,
@@ -147,7 +148,7 @@ describe("DirectorySync AutoSync", () => {
     });
 
     it("should not setup handlers when autoSync is false", async () => {
-      const noAutoPlugin = new DirectorySyncPlugin({
+      const noAutoPlugin = createDirectorySyncPlugin({
         syncPath: testDir,
         autoSync: false,
         initialSync: false,
@@ -192,6 +193,7 @@ describe("Export echo suppression", () => {
   let harness: ReturnType<typeof createPluginHarness>;
   let plugin: DirectorySyncPlugin;
   let testDir: string;
+  let ownWriteSpy: { mockRestore(): void } | undefined;
 
   beforeEach(async () => {
     testDir = mkdtempSync(join(tmpdir(), "test-echo-suppression-"));
@@ -199,16 +201,32 @@ describe("Export echo suppression", () => {
     harness
       .getEntityRegistry()
       .registerEntityType("note", baseEntitySchema, new MockEntityAdapter());
-    plugin = new DirectorySyncPlugin({
+    plugin = createDirectorySyncPlugin({
       syncPath: testDir,
       autoSync: true,
       initialSync: false,
       commitDebounce: 100,
     });
+    // The pulled deletions these tests record wait on a batch still running.
+    harness.getMockShell().jobs.getBatchStatus = async (
+      batchId,
+    ): Promise<BatchJobStatus> => ({
+      batchId,
+      totalOperations: 1,
+      completedOperations: 0,
+      failedOperations: 0,
+      errors: [],
+      status: "processing",
+    });
     await harness.installPlugin(plugin);
+    // The watcher starts with the brain's background work; here, by hand.
+    await plugin.getDirectorySync()?.startWatching();
   });
 
   afterEach(async () => {
+    ownWriteSpy?.mockRestore();
+    ownWriteSpy = undefined;
+    await plugin.getDirectorySync()?.stopWatching();
     await harness.reset();
     if (existsSync(testDir)) {
       rmSync(testDir, { recursive: true, force: true });
@@ -221,14 +239,24 @@ describe("Export echo suppression", () => {
     return dirSync;
   }
 
-  it("suppresses the write path before an entity:created export", async () => {
-    const dirSync = dirSyncOrFail();
+  const sha256 = (path: string): string =>
+    createHash("sha256").update(readFileSync(path)).digest("hex");
+
+  /** What the watcher was told the exports left on disk. */
+  function watcherOwnWrites(): Array<[string, string | null]> {
+    const told: Array<[string, string | null]> = [];
+    ownWriteSpy = spyOn(
+      FileWatcher.prototype,
+      "ignoreOwnWrite",
+    ).mockImplementation((path, digest) => {
+      told.push([path, digest]);
+    });
+    return told;
+  }
+
+  it("tells the watcher the bytes an entity:created export left", async () => {
+    const told = watcherOwnWrites();
     const filePath = join(testDir, "echo-created.md");
-    const suppress = spyOn(dirSync, "suppressWatchPaths").mockImplementation(
-      () => {
-        expect(existsSync(filePath)).toBe(false);
-      },
-    );
 
     const entity = createTestEntity("note", {
       id: "echo-created",
@@ -241,54 +269,27 @@ describe("Export echo suppression", () => {
       "test",
     );
 
-    await waitUntil(() => existsSync(filePath), "the durable create export");
-    expect(suppress).toHaveBeenCalledWith([filePath]);
+    await waitUntil(() => told.length > 0, "the durable create export");
+    expect(told).toEqual([[filePath, sha256(filePath)]]);
   });
 
-  it("suppresses the write path before an entity:updated export", async () => {
+  it("tells the watcher nothing when an export finds its file already written", async () => {
     const dirSync = dirSyncOrFail();
     const entity = createTestEntity("note", {
-      id: "echo-updated",
-      content: "---\n---\nEcho updated",
+      id: "echo-unchanged",
+      content: "---\n---\nEcho unchanged",
     });
-    const entityService = harness.getEntityService();
-    const origGetEntity = entityService.getEntity.bind(entityService);
-    function echoGetEntity(
-      request: GetEntityRequest,
-    ): Promise<BaseEntity | null>;
-    function echoGetEntity<T extends BaseEntity>(
-      request: GetEntityRequest,
-      schema: EntitySchema<T>,
-    ): Promise<T | null>;
-    async function echoGetEntity(
-      request: GetEntityRequest,
-      schema?: EntitySchema<BaseEntity>,
-    ): Promise<BaseEntity | null> {
-      if (request.entityType === "note" && request.id === "echo-updated") {
-        return schema ? schema.parse(entity) : entity;
-      }
-      return schema ? origGetEntity(request, schema) : origGetEntity(request);
-    }
-    entityService.getEntity = echoGetEntity;
-    await entityService.upsertEntity({ entity });
-    const filePath = join(testDir, "echo-updated.md");
-    const suppress = spyOn(dirSync, "suppressWatchPaths").mockImplementation(
-      () => {
-        expect(existsSync(filePath)).toBe(false);
-      },
-    );
+    const told = watcherOwnWrites();
+    await dirSync.writeEntityFile(entity);
+    const filePath = join(testDir, "echo-unchanged.md");
+    expect(told).toEqual([[filePath, sha256(filePath)]]);
 
-    await harness.sendMessage(
-      "entity:updated",
-      { entity, entityType: "note", entityId: "echo-updated" },
-      "test",
-    );
+    await dirSync.writeEntityFile(entity);
 
-    await waitUntil(() => existsSync(filePath), "the durable update export");
-    expect(suppress).toHaveBeenCalledWith([filePath]);
+    expect(told).toHaveLength(1);
   });
 
-  it("suppresses the file path before an entity:deleted unlink", async () => {
+  it("tells the watcher a file is gone once an entity:deleted export removed it", async () => {
     const dirSync = dirSyncOrFail();
     const entity = createTestEntity("note", {
       id: "echo-deleted",
@@ -298,12 +299,8 @@ describe("Export echo suppression", () => {
     const filePath = join(testDir, "echo-deleted.md");
     expect(existsSync(filePath)).toBe(true);
 
-    const suppress = spyOn(dirSync, "suppressWatchPaths").mockImplementation(
-      () => {
-        expect(existsSync(filePath)).toBe(true);
-      },
-    );
     await harness.getEntityService().upsertEntity({ entity });
+    const told = watcherOwnWrites();
     await harness.getEntityService().deleteEntity({
       entityType: entity.entityType,
       id: entity.id,
@@ -314,8 +311,13 @@ describe("Export echo suppression", () => {
       "test",
     );
 
-    await waitUntil(() => !existsSync(filePath), "the durable delete export");
-    expect(suppress).toHaveBeenCalledWith([filePath]);
+    // The watcher is told a tick after the file goes: wait for the telling,
+    // not for the file, or a slow run looks between the two.
+    await waitUntil(
+      () => told.some(([path, digest]) => path === filePath && digest === null),
+      "the durable delete export",
+    );
+    expect(existsSync(filePath)).toBe(false);
   });
 
   it("does not recreate a pull-deleted entity from a late create event", async () => {
@@ -324,7 +326,10 @@ describe("Export echo suppression", () => {
       id: "remote-deleted-create",
       content: "---\n---\nLate create event",
     });
-    await dirSync.recordPendingPullDeletes(["remote-deleted-create.md"]);
+    await dirSync.recordPendingPullDeletes(
+      ["remote-deleted-create.md"],
+      "pull-batch",
+    );
 
     await harness.sendMessage(
       "entity:created",
@@ -347,8 +352,8 @@ describe("Export echo suppression", () => {
     });
     const entityService = harness.getEntityService();
     entityService.getEntity = async (): Promise<BaseEntity> => entity;
-    await dirSync.recordPendingPullDeletes(["remote-deleted.md"]);
-    expect(dirSync.isPendingDelete("note", "remote-deleted")).toBe(true);
+    await dirSync.recordPendingPullDeletes(["remote-deleted.md"], "pull-batch");
+    expect(await dirSync.pendingDelete("note", "remote-deleted")).toBeDefined();
     expect(existsSync(join(testDir, "remote-deleted.md"))).toBe(false);
 
     await harness.sendMessage(
@@ -362,7 +367,7 @@ describe("Export echo suppression", () => {
 
   it("still exports unrelated entities while a pull deletion is pending", async () => {
     const dirSync = dirSyncOrFail();
-    await dirSync.recordPendingPullDeletes(["remote-deleted.md"]);
+    await dirSync.recordPendingPullDeletes(["remote-deleted.md"], "pull-batch");
     const entity = createTestEntity("note", {
       id: "unrelated",
       content: "---\n---\nConcurrent local edit",

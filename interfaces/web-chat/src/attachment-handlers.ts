@@ -1,17 +1,15 @@
 import {
-  formatContentDispositionHeader,
-  getArtifactEntityFilename,
-  parseArtifactDataUrl,
+  createArtifactResponse,
+  type InterfaceRuntime,
   resolveMessageArtifactAccess,
-  type InterfacePluginContext,
-  type UserPermissionLevel,
-} from "@brains/plugins";
+} from "@brains/sdk/internal/interface-runtime";
+import type { UserPermissionLevel } from "@brains/sdk/interfaces";
 
 type PermissionLevelResolver = (
   request: Request,
 ) => Promise<UserPermissionLevel>;
-type EntityService = InterfacePluginContext["entityService"];
-type ArtifactEntityType = "document" | "image";
+type EntityService = InterfaceRuntime["entityReads"];
+type ArtifactEntityType = "document" | "image" | "video";
 
 interface AttachmentHandlerDeps {
   resolvePermissionLevel: PermissionLevelResolver;
@@ -19,7 +17,23 @@ interface AttachmentHandlerDeps {
   entityService: EntityService;
 }
 
-export async function handleDocumentAttachmentRequest(
+/** How each artifact type names itself in an answer that refuses it. */
+const ARTIFACT_LABELS: Record<
+  ArtifactEntityType,
+  { name: string; notReadable: string }
+> = {
+  document: { name: "Document", notReadable: "Document content is not a PDF" },
+  image: { name: "Image", notReadable: "Image content is not an image" },
+  video: { name: "Video", notReadable: "Video content is not an MP4" },
+};
+
+/**
+ * An artifact's bytes, for a caller allowed to see it: the record is read
+ * at the caller's scope, and only its own stored reference is opened, so
+ * bytes shared with another artifact never answer for this one.
+ */
+export async function handleArtifactAttachmentRequest(
+  entityType: ArtifactEntityType,
   request: Request,
   deps: AttachmentHandlerDeps,
 ): Promise<Response> {
@@ -28,89 +42,29 @@ export async function handleDocumentAttachmentRequest(
     return deps.createAuthLoginRequiredResponse(request);
   }
 
+  const labels = ARTIFACT_LABELS[entityType];
   const url = new URL(request.url);
-  const documentId = url.searchParams.get("id")?.trim();
-  if (!documentId) {
-    return new Response("Missing document id", { status: 400 });
+  const id = url.searchParams.get("id")?.trim();
+  if (!id) {
+    return new Response(`Missing ${entityType} id`, { status: 400 });
   }
 
-  const document = await resolveVisibleArtifactEntity({
-    entityType: "document",
-    id: documentId,
+  const entity = await resolveVisibleArtifactEntity({
+    entityType,
+    id,
     permissionLevel,
     entityService: deps.entityService,
   });
-  if (!document) {
-    return new Response("Document not found", { status: 404 });
+  if (!entity) {
+    return new Response(`${labels.name} not found`, { status: 404 });
   }
-  if (typeof document.content !== "string") {
-    return new Response("Document content is not a PDF", { status: 415 });
-  }
-
-  const parsed = parseArtifactDataUrl("document", document.content);
-  if (!parsed) {
-    return new Response("Document content is not a PDF", { status: 415 });
-  }
-
-  const filename = getArtifactEntityFilename(
-    document.metadata,
-    documentId,
-    "document",
-    parsed.mimeType,
-  );
-  return createBinaryAttachmentResponse({
-    requestUrl: url,
-    data: parsed.data,
-    mediaType: parsed.mimeType,
-    filename,
+  const response = await createArtifactResponse(deps.entityService, {
+    entityType,
+    id,
+    entity,
+    disposition: url.searchParams.has("download") ? "attachment" : "inline",
   });
-}
-
-export async function handleImageAttachmentRequest(
-  request: Request,
-  deps: AttachmentHandlerDeps,
-): Promise<Response> {
-  const permissionLevel = await deps.resolvePermissionLevel(request);
-  if (permissionLevel === "public") {
-    return deps.createAuthLoginRequiredResponse(request);
-  }
-
-  const url = new URL(request.url);
-  const imageId = url.searchParams.get("id")?.trim();
-  if (!imageId) {
-    return new Response("Missing image id", { status: 400 });
-  }
-
-  const image = await resolveVisibleArtifactEntity({
-    entityType: "image",
-    id: imageId,
-    permissionLevel,
-    entityService: deps.entityService,
-  });
-  if (!image) {
-    return new Response("Image not found", { status: 404 });
-  }
-  if (typeof image.content !== "string") {
-    return new Response("Image content is not an image", { status: 415 });
-  }
-
-  const parsed = parseArtifactDataUrl("image", image.content);
-  if (!parsed) {
-    return new Response("Image content is not an image", { status: 415 });
-  }
-
-  const filename = getArtifactEntityFilename(
-    image.metadata,
-    imageId,
-    "image",
-    parsed.mimeType,
-  );
-  return createBinaryAttachmentResponse({
-    requestUrl: url,
-    data: parsed.data,
-    mediaType: parsed.mimeType,
-    filename,
-  });
+  return response ?? new Response(labels.notReadable, { status: 415 });
 }
 
 async function resolveVisibleArtifactEntity(input: {
@@ -129,28 +83,13 @@ async function resolveVisibleArtifactEntity(input: {
   const access = await resolveMessageArtifactAccess({
     entityRef,
     userLevel: input.permissionLevel,
+    // Access checks read the stored reference; bytes load only for the body.
     getEntity: (ref, visibilityScope) =>
-      input.entityService.getEntity({ ...ref, visibilityScope }),
+      input.entityService.getEntity({
+        ...ref,
+        visibilityScope,
+      }),
   });
 
   return access.status === "visible" ? access.entity : undefined;
-}
-
-function createBinaryAttachmentResponse(input: {
-  requestUrl: URL;
-  data: ArrayBuffer;
-  mediaType: string;
-  filename: string;
-}): Response {
-  const headers = new Headers({
-    "Content-Type": input.mediaType,
-    "Content-Length": String(input.data.byteLength),
-    "Content-Disposition": formatContentDispositionHeader({
-      disposition: input.requestUrl.searchParams.has("download")
-        ? "attachment"
-        : "inline",
-      filename: input.filename,
-    }),
-  });
-  return new Response(input.data, { headers });
 }

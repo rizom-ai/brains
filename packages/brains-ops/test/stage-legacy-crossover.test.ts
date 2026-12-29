@@ -267,10 +267,10 @@ discord:
 `,
     );
 
-    expect(
+    await expect(
       stageLegacyCrossover(source, join(root, "missing-pins")),
     ).rejects.toThrow("no reviewed site pin");
-    expect(
+    await expect(
       stageLegacyCrossover(source, join(root, "wrong-identity"), {
         sitePins: {
           alice: {
@@ -282,7 +282,7 @@ discord:
         },
       }),
     ).rejects.toThrow("identity does not match");
-    expect(
+    await expect(
       stageLegacyCrossover(source, join(root, "conflicting-pin"), {
         sitePins: {
           alice: {
@@ -294,7 +294,7 @@ discord:
         },
       }),
     ).rejects.toThrow("theme version does not match");
-    expect(
+    await expect(
       stageLegacyCrossover(source, join(root, "extra-pin"), {
         sitePins: {
           alice: {

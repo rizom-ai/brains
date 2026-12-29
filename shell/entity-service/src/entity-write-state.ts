@@ -32,23 +32,37 @@ export async function assertEntityWriteCondition(
       "Entity validation changed the conditional write destination",
     );
   }
-  const rows = await db
-    .select()
-    .from(entities)
-    .where(
-      and(
-        eq(entities.entityType, precondition.entityType),
-        eq(entities.id, precondition.entityId),
-      ),
+  // Check related snapshots under the same write lock, not in a separate
+  // read before the transaction. Never identify a changed dependency to the caller.
+  for (const expected of [
+    {
+      entityType: entity.entityType,
+      id: entity.id,
+      revision: precondition.expectedRevision,
+      created: precondition.expectedCreated,
+    },
+    ...(precondition.references ?? []),
+  ]) {
+    const [current] = await db
+      .select()
+      .from(entities)
+      .where(
+        and(
+          eq(entities.entityType, expected.entityType),
+          eq(entities.id, expected.id),
+        ),
+      )
+      .limit(1);
+    const revision = current
+      ? entityRevision(normalizeEntityRow(current))
+      : null;
+    if (
+      revision !== expected.revision ||
+      (expected.created !== undefined && current?.created !== expected.created)
     )
-    .limit(1);
-  const current = rows[0];
-  // Normalize as reads do, so both sides of the comparison hash the same row.
-  const revision = current ? entityRevision(normalizeEntityRow(current)) : null;
-  if (revision !== precondition.expectedRevision) {
-    throw new EntityWriteConflictError(
-      precondition.entityType,
-      precondition.entityId,
-    );
+      throw new EntityWriteConflictError(entity.entityType, entity.id);
   }
 }
+
+/** The stored row changed between a write's check and its transaction. */
+export class StaleEntityUpdateError extends Error {}

@@ -57,8 +57,9 @@ describe("AnchorProfileAdapter", () => {
     it("should expose frontmatterSchema for Studio", () => {
       expect(adapter.frontmatterSchema).toBeDefined();
       expect(adapter.frontmatterSchema.shape).toHaveProperty("name");
-      expect(adapter.frontmatterSchema.shape).toHaveProperty("description");
-      expect(adapter.frontmatterSchema.shape).toHaveProperty("socialLinks");
+      // The description and links are body sections in the stored form.
+      expect(adapter.frontmatterSchema.shape).not.toHaveProperty("description");
+      expect(adapter.frontmatterSchema.shape).not.toHaveProperty("socialLinks");
       expect(adapter.frontmatterSchema.shape).not.toHaveProperty("kind");
     });
 
@@ -96,7 +97,7 @@ describe("AnchorProfileAdapter", () => {
 
       expect(markdown).toContain("---");
       expect(markdown).toContain("name: Rizom");
-      expect(markdown).toContain("description:");
+      expect(markdown).toContain("## Description");
       expect(markdown).toContain("privacy-first tools");
       expect(markdown).toMatch(/website:.*https:\/\/rizom\.ai/);
       expect(markdown).toContain("email: contact@rizom.ai");
@@ -116,6 +117,29 @@ describe("AnchorProfileAdapter", () => {
       expect(markdown).toContain("mediums:");
       expect(markdown).toContain("sculpture");
       expect(markdown).toContain("customField: authored");
+      expect(markdown).toContain("Story");
+    });
+
+    it("serializes the content's name, email, and website over stale metadata", () => {
+      const entity = createTestEntity<AnchorProfileEntity>("anchor-profile", {
+        id: "anchor-profile",
+        content:
+          "---\nname: Mira Okonkwo\nemail: mira@example.com\nwebsite: https://mira.example\ntagline: Calm software\n---\n\nStory\n",
+        metadata: {
+          name: "Your Name Here",
+          email: "hello@example.com",
+          website: "https://example.com",
+        },
+      });
+
+      const markdown = adapter.toMarkdown(entity);
+
+      expect(markdown).toContain("name: Mira Okonkwo");
+      expect(markdown).toContain("email: mira@example.com");
+      expect(markdown).toContain("mira.example");
+      expect(markdown).not.toContain("Your Name Here");
+      expect(markdown).not.toContain("hello@example.com");
+      expect(markdown).toContain("tagline: Calm software");
       expect(markdown).toContain("Story");
     });
 
@@ -161,6 +185,18 @@ socialLinks:
         platform: "github",
         url: "https://github.com/rizom-ai",
       });
+    });
+
+    it("reads the photo of the people behind the anchor", () => {
+      const markdown = `---
+name: The Fourth
+photo: '![Sam and Becca among books](entity://image/sam-x-becca)'
+---
+`;
+
+      expect(adapter.parseProfileBody(markdown).photo).toBe(
+        "![Sam and Becca among books](entity://image/sam-x-becca)",
+      );
     });
 
     it("uses the base projection while ignoring kind-owned extension fields", () => {

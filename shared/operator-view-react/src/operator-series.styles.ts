@@ -4,15 +4,17 @@ export const seriesStyles: Record<
   | "figure"
   | "caption"
   | "chart"
+  | "flat"
   | "hit"
   | "marker"
   | "bar"
-  | "good"
-  | "warn"
-  | "error"
+  | "busiest"
   | "missing"
   | "axis"
-  | "peak",
+  | "peak"
+  | "markers"
+  | "markerItem"
+  | "swatch",
   stylex.StyleXStyles
 > = stylex.create({
   figure: {
@@ -34,11 +36,14 @@ export const seriesStyles: Record<
     height: "140px",
     overflow: "visible",
   },
+  // Nothing to plot: keep the timeline, drop the empty plot area.
+  flat: { height: "24px" },
   hit: {
     fill: "transparent",
   },
+  // Strong enough to find in either climate; the key under the chart names it.
   marker: {
-    fill: "var(--console-accent-soft)",
+    fill: "color-mix(in srgb, var(--console-accent) 34%, transparent)",
   },
   bar: {
     fill: {
@@ -47,9 +52,8 @@ export const seriesStyles: Record<
     },
     transition: "fill 120ms ease",
   },
-  good: { fill: "var(--console-ok)" },
-  warn: { fill: "var(--console-warn)" },
-  error: { fill: "var(--console-err)" },
+  // The busiest point stands out at full strength.
+  busiest: { fill: "var(--console-accent)" },
   missing: {
     fill: "none",
     stroke: "var(--console-rule-strong)",
@@ -59,12 +63,31 @@ export const seriesStyles: Record<
     display: "flex",
     justifyContent: "space-between",
     gap: "12px",
-    color: "var(--console-text-faint)",
+    // Dates are read, not decoration: muted, not faint, in every climate.
+    color: "var(--console-text-muted)",
     fontFamily: "var(--console-mono)",
     fontSize: "10px",
     letterSpacing: "0.06em",
   },
   peak: {
     color: "var(--console-text-muted)",
+  },
+  markers: {
+    display: "grid",
+    gap: 4,
+    margin: "8px 0 0",
+    padding: 0,
+    listStyle: "none",
+    color: "var(--console-text-muted)",
+    fontSize: 12,
+  },
+  markerItem: { display: "flex", alignItems: "center", gap: 6 },
+  swatch: {
+    flex: "0 0 auto",
+    width: 10,
+    height: 10,
+    borderRadius: 2,
+    backgroundColor:
+      "color-mix(in srgb, var(--console-accent) 34%, transparent)",
   },
 });

@@ -2,6 +2,8 @@ import * as stylex from "@stylexjs/stylex";
 
 export const queryStyles: Record<
   | "root"
+  | "search"
+  | "searchField"
   | "controls"
   | "label"
   | "compactLabel"
@@ -20,6 +22,17 @@ export const queryStyles: Record<
     gap: "14px 18px",
     minWidth: 0,
   },
+  search: {
+    display: "flex",
+    alignItems: "flex-end",
+    gap: 8,
+    flexBasis: "100%",
+    minWidth: 0,
+  },
+  searchField: {
+    flex: "1 1 auto",
+    minWidth: 0,
+  },
   controls: {
     display: "flex",
     flexWrap: "wrap",
@@ -27,6 +40,11 @@ export const queryStyles: Record<
     minWidth: 0,
     maxWidth: "100%",
     "@media (max-width: 640px)": {
+      display: "grid",
+      gridTemplateColumns: "repeat(2,minmax(0,1fr))",
+      width: "100%",
+    },
+    "@container operator (max-width: 640px)": {
       display: "grid",
       gridTemplateColumns: "repeat(2,minmax(0,1fr))",
       width: "100%",
@@ -82,6 +100,11 @@ export const queryStyles: Record<
     marginLeft: "auto",
     minWidth: 0,
     "@media (max-width: 640px)": {
+      width: "100%",
+      marginLeft: 0,
+      justifyContent: "space-between",
+    },
+    "@container operator (max-width: 640px)": {
       width: "100%",
       marginLeft: 0,
       justifyContent: "space-between",

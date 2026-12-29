@@ -1,8 +1,12 @@
 import { describe, expect, it } from "bun:test";
 import { expectBodyRoundTrip } from "@brains/test-utils";
 import { getKind, unwrapField } from "@brains/utils/zod-introspect";
+import { parseMarkdown } from "@brains/utils/markdown";
 import {
-  playbookAdapter,
+  createPlaybookContent,
+  parsePlaybookBody,
+  parsePlaybookContent,
+  playbookEntity,
   playbookBodyFormatter,
   playbookBodySchema,
   playbookFrontmatterSchema,
@@ -44,6 +48,94 @@ const body = {
   finalStates: ["complete"],
   nextPrompts: ["Save this idea as a note..."],
 };
+
+describe("short guide authoring", () => {
+  const guide = `# Review
+
+Help a writer review a draft.
+
+## Save a draft
+
+Say: What are you working on?
+
+Keep their wording
+intact.
+
+Done when:
+- Saved: post/intro or note
+
+## Finish
+
+Your draft is ready.`;
+
+  it("compiles prose and write alternatives into a round-trippable execution plan", () => {
+    const plan = parsePlaybookBody(guide);
+    expect(plan.purpose).toBe("Help a writer review a draft.");
+    expect(plan.states[0]).toMatchObject({
+      prompt: "What are you working on?",
+      instructions: ["Keep their wording intact."],
+      provenBy: ["saved:post:intro", "saved:note:*"],
+      transitions: [{ event: "NEXT", target: "finish" }],
+    });
+    expect(
+      playbookBodyFormatter.parse(playbookBodyFormatter.format(plan)),
+    ).toEqual(plan);
+  });
+
+  it("retains the write requirement when further bullets describe its content", () => {
+    const plan = parsePlaybookBody(
+      guide.replace(
+        "Saved: post/intro or note",
+        "Created: note\n- The note identifies the decision.\n- It names an owner.",
+      ),
+    );
+    expect(plan.states[0]).toMatchObject({
+      provenBy: ["created:note:*"],
+      verifyWrite: true,
+      doneWhen: [
+        "Created: note",
+        "The note identifies the decision.",
+        "It names an owner.",
+      ],
+    });
+    expect(
+      playbookBodyFormatter.parse(playbookBodyFormatter.format(plan)),
+    ).toEqual(plan);
+  });
+
+  it.each([
+    "Saved: post or",
+    "Created: ",
+    "Updated: note/one/two",
+    "Created: note\n- Updated: post",
+    "The text is clear.\n- Created: note",
+  ])("rejects malformed or ambiguous write gates: %s", (condition) => {
+    expect(() =>
+      parsePlaybookBody(guide.replace("Saved: post/intro or note", condition)),
+    ).toThrow();
+  });
+
+  it("rejects a second condition block instead of silently dropping it", () => {
+    expect(() =>
+      parsePlaybookBody(
+        guide.replace(
+          "## Finish",
+          "Done when:\n- Also publish it.\n\n## Finish",
+        ),
+      ),
+    ).toThrow("one Done when: bullet list");
+  });
+
+  it("does not interpret a sentence about a save as a write proof", () => {
+    const plan = parsePlaybookBody(
+      guide.replace(
+        "Saved: post/intro or note",
+        "The writer has agreed on what to save.",
+      ),
+    );
+    expect(plan.states[0]?.provenBy).toEqual(["reply"]);
+  });
+});
 
 describe("playbookAdapter", () => {
   it("compiles authored steps and choices into runtime transitions", () => {
@@ -101,7 +193,7 @@ Done when:
 Say: You're set up.
 `;
 
-    const { body: parsed } = playbookAdapter.parsePlaybookContent(markdown);
+    const { body: parsed } = parsePlaybookContent(markdown);
 
     expect(parsed.initialState).toBe("welcome");
     expect(parsed.finalStates).toEqual(["done"]);
@@ -204,7 +296,7 @@ Done when:
 Say: Done.
 `;
 
-    const { body: parsed } = playbookAdapter.parsePlaybookContent(markdown);
+    const { body: parsed } = parsePlaybookContent(markdown);
 
     expect(parsed.states[0]).toMatchObject({
       id: "identity",
@@ -221,7 +313,7 @@ Say: Done.
   it("parses an authored step that a reply can prove", () => {
     const markdown =
       "---\ntitle: Reply Proof Playbook\nstatus: active\naudience: admin\ncompletionMode: agent-confirmed\n---\n\n# Playbook\n\n## Purpose\n\nTeach by doing.\n\n## Steps\n\n### Transform\n\nSay: Pick a format.\n\nTo do:\n- Transform the note in chat.\n\nProven by: reply\n\nDone when:\n- The note has been transformed in chat.\n\n### Done\n\nSay: Done.\n";
-    const { body: parsed } = playbookAdapter.parsePlaybookContent(markdown);
+    const { body: parsed } = parsePlaybookContent(markdown);
     expect(parsed.states[0]).toMatchObject({
       id: "transform",
       provenBy: ["reply"],
@@ -234,7 +326,7 @@ Say: Done.
   it("rejects an unknown proof source", () => {
     const markdown =
       "---\ntitle: Reply Proof Playbook\nstatus: active\naudience: admin\ncompletionMode: agent-confirmed\n---\n\n# Playbook\n\n## Purpose\n\nTeach by doing.\n\n## Steps\n\n### Transform\n\nSay: Pick a format.\n\nTo do:\n- Transform the note in chat.\n\nProven by: claim\n\nDone when:\n- The note has been transformed in chat.\n\n### Done\n\nSay: Done.\n";
-    expect(() => playbookAdapter.parsePlaybookContent(markdown)).toThrow(
+    expect(() => parsePlaybookContent(markdown)).toThrow(
       "Playbook step 'Transform' has an unknown Proven by source: claim.",
     );
   });
@@ -278,13 +370,13 @@ Say: Hello.
 Say: Done.
 `;
 
-    expect(() => playbookAdapter.parsePlaybookContent(markdown)).toThrow(
+    expect(() => parsePlaybookContent(markdown)).toThrow(
       "Playbook step 'Intro' must declare Done when, Choices, or Skip.",
     );
   });
 
   it("parses playbook markdown into metadata and structured body", () => {
-    const markdown = playbookAdapter.createPlaybookContent(
+    const markdown = createPlaybookContent(
       {
         title: "Rover Onboarding",
         status: "active",
@@ -295,8 +387,15 @@ Say: Done.
       body,
     );
 
-    const entity = playbookAdapter.fromMarkdown(markdown);
-    const parsed = playbookAdapter.parsePlaybookContent(markdown);
+    // The playbook type reads a file through its markdown codec.
+    const document = parseMarkdown(markdown);
+    const decoded = playbookEntity.markdown?.decode({
+      content: document.content,
+      frontmatter: document.frontmatter,
+    });
+    if (!decoded) throw new Error("The playbook type decodes no markdown");
+    const entity = { entityType: playbookEntity.type, ...decoded };
+    const parsed = parsePlaybookContent(markdown);
 
     expect(entity.entityType).toBe("playbook");
     expect(entity.metadata).toEqual({
@@ -388,7 +487,7 @@ Say: Done.
     const complete = body.states.find((state) => state.id === "complete");
     if (!welcome || !complete) throw new Error("Test fixture is incomplete.");
 
-    const invalidMarkdown = playbookAdapter.createPlaybookContent(
+    const invalidMarkdown = createPlaybookContent(
       {
         title: "Broken",
         status: "active",
@@ -407,7 +506,7 @@ Say: Done.
       },
     );
 
-    expect(() => playbookAdapter.parsePlaybookContent(invalidMarkdown)).toThrow(
+    expect(() => parsePlaybookContent(invalidMarkdown)).toThrow(
       "targets an undefined state",
     );
   });

@@ -177,7 +177,7 @@ describe("a git-configured brain outside the supervisor", () => {
     );
   });
 
-  it("starts nothing for a brain without git", async () => {
+  it("starts nothing for a brain without directory sync", async () => {
     scratch = await mkdtemp(join(tmpdir(), "broker-sidecar-none-"));
     const harness = sidecarHarness();
     const seen: Array<string | undefined> = [];
@@ -194,6 +194,21 @@ describe("a git-configured brain outside the supervisor", () => {
 
     expect(seen).toEqual([undefined]);
     expect(harness.spawnImpl).not.toHaveBeenCalled();
+  });
+
+  it("starts the owner for a brain without a remote, for its local history", async () => {
+    scratch = await mkdtemp(join(tmpdir(), "broker-sidecar-mirror-only-"));
+    const harness = sidecarHarness();
+    const pending = withGitBrokerSidecar(
+      scratch,
+      { brain: "brain", bundles: ["core"] },
+      () => Promise.resolve(harness.processImpl.env[GIT_BROKER_CHECKOUT_ENV]),
+      dependencies(harness),
+    );
+    harness.children[0]?.emit("message", { type: "broker-ready" });
+
+    expect(await pending).toBe(join(scratch, "brain-data"));
+    expect(harness.spawnImpl).toHaveBeenCalledTimes(1);
   });
 
   it("stops the owner child even when the boot fails", async () => {

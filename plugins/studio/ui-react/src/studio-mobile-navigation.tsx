@@ -1,37 +1,40 @@
 /** @jsxImportSource react */
-import { useState, type ReactElement } from "react";
-import {
-  Dialog,
-  DialogClose,
-  DialogPortal,
-  DialogTrigger,
-} from "@brains/app-ui-react";
-import { Dialog as DialogPrimitive, VisuallyHidden } from "radix-ui";
+import type { ReactElement } from "react";
 import type { EntityTypeInfo, StudioWorkspaceInfo } from "./api";
-import type { GroupingNavigation } from "./grouping-url-query";
+import type { GroupingNavigation, MediaNavigation } from "./grouping-url-query";
 import {
-  navigationClassName as navClass,
-  navigationStyles as nav,
-} from "./studio-navigation.styles";
-import { typographyStyles } from "./studio-typography.styles";
+  phoneTabs,
+  type PhoneTabGroup,
+  type PhoneTabOption,
+} from "./phone-tabs";
+import { StudioTabBar } from "./studio-tab-bar";
 import {
   MOBILE_GROUPING_PREFIX,
   MOBILE_TYPE_PREFIX,
   MOBILE_WORKSPACE_PREFIX,
-  StudioBrowseDestinations,
   navigationTypeLabel,
   studioMobileSelection,
   workspaceBadge,
-  type MobileNavigationOption,
 } from "./studio-navigation-parts";
 import type { NavigationTree } from "./use-navigation-tree";
-import type { NavigationModel } from "./studio-navigation-model";
+import {
+  libraryShelves,
+  type NavigationModel,
+} from "./studio-navigation-model";
+import {
+  studioCollectionPath,
+  studioGroupingPath,
+} from "../../src/studio-paths";
+import { getStudioRouterBasePath, studioWorkspaceHref } from "./studio-router";
+
+const MOBILE_MEDIA_PREFIX = "page:";
 
 export interface MobileNavigationProps {
   types: EntityTypeInfo[];
   active: string | null;
   onSelect: (entityType: string) => void;
   groupings?: GroupingNavigation | undefined;
+  media?: MediaNavigation | undefined;
   activeWorkspace?: string | null | undefined;
   workspaceBadges?: Record<string, number> | undefined;
   onSelectWorkspace?: ((workspaceId: string) => void) | undefined;
@@ -39,118 +42,148 @@ export interface MobileNavigationProps {
   model: NavigationModel;
   /** Shared with the desktop rail: one browsing state, two views of it. */
   tree: NavigationTree;
+  /** An entry is open, with its own bar and way back: no tab bar. */
+  hidden?: boolean | undefined;
 }
 
 /**
- * The phone navigation: a browse sheet over the destinations the desktop rail
- * shows in place.
- *
- * It takes the navigation tree rather than building one. The sheet and the
- * rail are two views of the same browsing state, so opening a group in one
- * must not leave the other showing something else.
- *
- * Its own state — the sheet being open, and the filter typed into it — is
- * genuinely the sheet's, and is no longer computed when only the rail renders.
+ * The phone navigation: the five sections as a tab bar along the bottom, as
+ * in the phone mockup, over the destinations the desktop rail shows in place.
+ * The tree stays shared with the rail, one browsing state for both views.
  */
 export function MobileNavigation(props: MobileNavigationProps): ReactElement {
   const {
     overviewWorkspace,
     chatWorkspace,
-    administrationWorkspace,
-    operationWorkspaces,
-    primaryTypeGroups,
-    secondaryTypeGroups,
+    homeWorkspaces,
+    chatWorkspaces,
+    mediaPages,
+    publishWorkspaces,
+    brainTypeGroups,
   } = props.model;
-  const { leafId, openGroups, toggleGroup } = props.tree;
-  const mobileTypeOption = (info: EntityTypeInfo): MobileNavigationOption => ({
+  const {
+    content,
+    insights,
+    collections,
+    more,
+    sharedPages,
+    contentPages,
+    insightPages,
+  } = libraryShelves(props.model);
+  const basePath = getStudioRouterBasePath();
+  const mobileTypeOption = (
+    info: EntityTypeInfo,
+    group: string | undefined,
+  ): PhoneTabOption => ({
     value: `${MOBILE_TYPE_PREFIX}${info.entityType}`,
+    href: studioCollectionPath(basePath, info.entityType),
     label: navigationTypeLabel(info),
+    group,
     ...(info.isSingleton ? {} : { tally: info.count }),
   });
   const mobileWorkspaceOption = (
     workspace: StudioWorkspaceInfo,
-  ): MobileNavigationOption => {
+  ): PhoneTabOption => {
     const attention = workspaceBadge(workspace, props.workspaceBadges);
     return {
       value: `${MOBILE_WORKSPACE_PREFIX}${workspace.id}`,
+      href: studioWorkspaceHref(basePath, workspace.id),
       label: workspace.label,
       accessibleLabel: workspace.label,
       ...(attention > 0 ? { attention } : {}),
     };
   };
-  const mobileGroups = [
-    ...(overviewWorkspace
-      ? [
-          {
-            area: "overview",
-            label: "Home",
-            options: [mobileWorkspaceOption(overviewWorkspace)],
-          },
-        ]
-      : []),
-    ...(chatWorkspace
-      ? [
-          {
-            area: "chat",
-            label: "Chat",
-            options: [mobileWorkspaceOption(chatWorkspace)],
-          },
-        ]
-      : []),
+  const mobilePagesIn = (
+    pages: StudioWorkspaceInfo[],
+    group: string,
+  ): PhoneTabOption[] =>
+    pages.map((page) => ({ ...mobileWorkspaceOption(page), group }));
+  // The five sections, each with what it holds; an empty one is left out.
+  const mobileGroups: PhoneTabGroup[] = [
     {
-      area: "library",
-      label: "Library",
+      area: "home" as const,
+      label: "Home",
+      // As on desktop, Inbox is already one summary under Needs you.
+      attention: overviewWorkspace
+        ? workspaceBadge(overviewWorkspace, props.workspaceBadges)
+        : undefined,
       options: [
-        ...primaryTypeGroups.flatMap((group) =>
-          group.types.map(mobileTypeOption),
-        ),
-        ...(props.groupings?.items ?? []).map((grouping) => ({
-          value: `${MOBILE_GROUPING_PREFIX}${grouping.key}`,
-          label: grouping.label,
-        })),
+        ...(overviewWorkspace
+          ? [mobileWorkspaceOption(overviewWorkspace)]
+          : []),
+        ...homeWorkspaces.map(mobileWorkspaceOption),
       ],
     },
-    ...(operationWorkspaces.length > 0
-      ? [
-          {
-            area: "work",
-            label: "Work",
-            options: operationWorkspaces.map(mobileWorkspaceOption),
-          },
-        ]
-      : []),
-    ...(administrationWorkspace
-      ? [
-          {
-            area: "administration",
-            label: "Admin",
-            options: [
-              {
-                ...mobileWorkspaceOption(administrationWorkspace),
-                label: "Admin",
-              },
-            ],
-          },
-        ]
-      : []),
     {
-      area: "system",
-      label: "System",
-      options: secondaryTypeGroups.flatMap((group) =>
-        group.types.map(mobileTypeOption),
-      ),
+      area: "library" as const,
+      label: "Library",
+      options: [
+        ...mobilePagesIn(sharedPages, "Your content"),
+        ...content.map((info) => mobileTypeOption(info, "Your content")),
+        ...mobilePagesIn(contentPages, "Your content"),
+        ...mediaPages.map((page) => ({
+          value: `${MOBILE_MEDIA_PREFIX}${page.key}`,
+          href: page.path(basePath),
+          label: page.label,
+          group: "Media",
+          tally: props.media?.counts[page.key],
+        })),
+        ...insights.map((info) => mobileTypeOption(info, "Insights")),
+        ...mobilePagesIn(insightPages, "Insights"),
+        ...collections.map((info) => mobileTypeOption(info, "Collections")),
+        ...(props.groupings?.items ?? []).map((grouping) => ({
+          value: `${MOBILE_GROUPING_PREFIX}${grouping.key}`,
+          href: studioGroupingPath(basePath, grouping.key),
+          label: grouping.label,
+          group: "Collections",
+        })),
+        ...more.map((info) => mobileTypeOption(info, "More types")),
+      ],
     },
-  ];
-  const activeMobileView = props.groupings?.active
-    ? `${MOBILE_GROUPING_PREFIX}${props.groupings.active}`
-    : props.active
-      ? `${MOBILE_TYPE_PREFIX}${props.active}`
-      : props.activeWorkspace
-        ? `${MOBILE_WORKSPACE_PREFIX}${props.activeWorkspace}`
-        : "";
-  const [mobileFilter, setMobileFilter] = useState("");
-  const [browseOpen, setBrowseOpen] = useState(false);
+    {
+      area: "publish" as const,
+      label: "Publish",
+      options: publishWorkspaces.map(mobileWorkspaceOption),
+    },
+    {
+      area: "chat" as const,
+      label: "Chat",
+      options: [
+        ...(chatWorkspace ? [mobileWorkspaceOption(chatWorkspace)] : []),
+        ...chatWorkspaces.map(mobileWorkspaceOption),
+      ],
+    },
+    {
+      area: "brain" as const,
+      label: "Brain",
+      options: [
+        ...brainTypeGroups.flatMap((group) => [
+          ...(group.workspaces ?? []).map((workspace) => ({
+            ...mobileWorkspaceOption(workspace),
+            group: group.label,
+          })),
+          ...group.types.map((info) => mobileTypeOption(info, group.label)),
+        ]),
+      ],
+    },
+  ].filter((group) => group.options.length > 0);
+  const activeMobileView = props.media?.active
+    ? `${MOBILE_MEDIA_PREFIX}${props.media.active}`
+    : props.groupings?.active
+      ? `${MOBILE_GROUPING_PREFIX}${props.groupings.active}`
+      : props.active
+        ? `${MOBILE_TYPE_PREFIX}${props.active}`
+        : props.activeWorkspace
+          ? `${MOBILE_WORKSPACE_PREFIX}${props.activeWorkspace}`
+          : "";
   const selectMobileView = (value: string): void => {
+    const mediaPage = mediaPages.find(
+      (page) => value === `${MOBILE_MEDIA_PREFIX}${page.key}`,
+    );
+    if (mediaPage) {
+      props.media?.onSelect(mediaPage.key);
+      return;
+    }
     const selection = studioMobileSelection(value);
     if (selection?.kind === "grouping") {
       props.groupings?.onSelect(selection.id);
@@ -167,71 +200,12 @@ export function MobileNavigation(props: MobileNavigationProps): ReactElement {
       props.onSelectWorkspace?.(selection.id);
     }
   };
+  if (props.hidden) return <></>;
   return (
-    <Dialog
-      open={browseOpen}
-      onOpenChange={(open) => {
-        setBrowseOpen(open);
-        if (open) setMobileFilter("");
-      }}
-    >
-      <DialogTrigger asChild>
-        <button
-          type="button"
-          className={navClass(
-            "studio-mobile-switcher",
-            nav.browse,
-            typographyStyles.eyebrow,
-          )}
-          aria-label="Browse Studio"
-        >
-          <span aria-hidden="true">≡</span>
-          Browse
-        </button>
-      </DialogTrigger>
-      <DialogPortal>
-        <DialogPrimitive.Overlay className={navClass("", nav.sheetOverlay)} />
-        <DialogPrimitive.Content
-          className={navClass("studio-mobile-navigation-sheet", nav.sheet)}
-          aria-describedby={undefined}
-          // Browse opens to be read. Focusing the filter would raise the
-          // phone keyboard over the destinations every time.
-          onOpenAutoFocus={(event) => {
-            event.preventDefault();
-            if (event.currentTarget instanceof HTMLElement)
-              event.currentTarget.focus();
-          }}
-        >
-          <div
-            className={navClass("studio-mobile-navigation-list", nav.sheetList)}
-          >
-            <VisuallyHidden.Root>
-              <DialogPrimitive.Title>Browse Studio</DialogPrimitive.Title>
-            </VisuallyHidden.Root>
-            <StudioBrowseDestinations
-              groups={mobileGroups}
-              filter={mobileFilter}
-              activeValue={activeMobileView}
-              groupId={(area) => `${leafId}-${area}`}
-              isGroupOpen={(area) => openGroups[area] !== false}
-              onFilterChange={setMobileFilter}
-              onToggleGroup={toggleGroup}
-              onSelect={(value) => {
-                selectMobileView(value);
-                setBrowseOpen(false);
-              }}
-              trailing={
-                <DialogClose
-                  className={navClass("", nav.sheetClose)}
-                  aria-label="Close browse"
-                >
-                  ✕
-                </DialogClose>
-              }
-            />
-          </div>
-        </DialogPrimitive.Content>
-      </DialogPortal>
-    </Dialog>
+    <StudioTabBar
+      tabs={phoneTabs(mobileGroups, activeMobileView)}
+      activeValue={activeMobileView}
+      onSelect={selectMobileView}
+    />
   );
 }

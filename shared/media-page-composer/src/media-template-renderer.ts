@@ -1,12 +1,16 @@
 import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { HeadProvider, ImageRendererProvider } from "@brains/ui-library";
+import { HeadProvider, ImageRendererProvider } from "@rizom/brain-ui/internal";
 import {
   createHTMLShell,
   HeadCollector,
   type SiteImageRendererService,
 } from "@brains/site-engine";
-import type { ComponentType, MediaFormat, ViewTemplate } from "@brains/plugins";
+import type {
+  ComponentType,
+  MediaFormat,
+  ViewTemplate,
+} from "@brains/sdk/internal/presentation";
 import type { JsonObject } from "@brains/contracts";
 import type { RenderMediaTemplateHtmlOptions } from "./types";
 

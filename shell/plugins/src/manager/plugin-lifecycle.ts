@@ -197,6 +197,23 @@ export class PluginLifecycle {
     }
   }
 
+  /** Final exports may need adapters from plugins already stopped in reverse order. */
+  public async shutdownPlugins(ids: Iterable<string>): Promise<void> {
+    const entityTypes = new PluginResourceScope();
+    try {
+      for (const id of ids) {
+        this.resourceScopes.get(id)?.retainEntityTypesUntil(entityTypes);
+        await this.disablePlugin(id);
+      }
+    } finally {
+      try {
+        await entityTypes.close();
+      } catch (error) {
+        this.logger.error("Failed to release retained entity types", error);
+      }
+    }
+  }
+
   /** Terminally release one plugin. Plugin instances are not re-enabled. */
   public async disablePlugin(id: string): Promise<void> {
     const pluginInfo = this.plugins.get(id);

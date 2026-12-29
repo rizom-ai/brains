@@ -46,6 +46,7 @@ function createDependencies(): RuntimeDependencies {
       latestClaimAgeMs: null,
       oldestProcessingAgeMs: null,
       staleLeaseCount: 0,
+      unclaimablePending: 0,
       workerSessions: {
         total: 1,
         active: 1,
@@ -104,6 +105,23 @@ const runtimeOptions = {
 };
 
 describe("getRuntimeReadiness", () => {
+  it("stays operational while a check only warns", async () => {
+    const warning = {
+      name: "shell:nightly-backup",
+      status: "warning" as const,
+      message: "Nightly backups have stopped",
+    };
+    const readiness = await getRuntimeReadiness({
+      ...createDependencies(),
+      ...runtimeOptions,
+      operationalHealthRegistry: { getChecks: async () => [warning] },
+    });
+
+    expect(readiness.status).toBe("ready");
+    expect(readiness.operationalStatus).toBe("operational");
+    expect(readiness.checks).toContainEqual(warning);
+  });
+
   it("reports healthy dependencies and bounded resource signals", async () => {
     const readiness = await getRuntimeReadiness({
       ...createDependencies(),
@@ -152,6 +170,7 @@ describe("getRuntimeReadiness", () => {
         latestClaimAgeMs: null,
         oldestProcessingAgeMs: null,
         staleLeaseCount: 0,
+        unclaimablePending: 0,
         workerSessions: {
           total: 1,
           active: 1,
@@ -182,6 +201,7 @@ describe("getRuntimeReadiness", () => {
     > => ({
       ...(await createDependencies().jobQueueService.getDiagnostics()),
       staleLeaseCount: 2,
+      unclaimablePending: 0,
       workerSessions: {
         total: 1,
         active: 0,
@@ -350,6 +370,10 @@ describe("getRuntimeReadiness", () => {
         retryCount: 3,
         maxRetries: 3,
         lastError: "No handler registered",
+        lastErrorPublic: {
+          code: "no_handler",
+          message: "No handler is available for this capability",
+        },
         createdAt: 100,
         scheduledFor: 100,
         startedAt: 100,

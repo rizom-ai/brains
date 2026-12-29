@@ -16,10 +16,8 @@ turns:
 
 successCriteria:
   expectedTools:
-    - toolName: directory_sync
+    - toolName: directory-sync_status
       shouldBeCalled: true
-      argsContain:
-        action: status
   toolCountRange:
     min: 1
   responseNotContains:

@@ -1,4 +1,6 @@
-import { and, eq, sql } from "drizzle-orm";
+import { deleteEntityFts, insertEntityFts } from "./entity-fts";
+import { and, eq } from "drizzle-orm";
+import { groupsAtVisibility } from "@brains/contracts";
 import { computeContentHash } from "@brains/utils/hash";
 import type { EntityDB } from "./db";
 import type { EntityExportStore } from "./entity-export-store";
@@ -8,6 +10,11 @@ import type {
   ProjectionWriteIntent,
 } from "./projection-contracts";
 import { entities } from "./schema/entities";
+import { sharingKeyForUpdate } from "./entity-sharing";
+import {
+  applyFromBrainsToMarkdown,
+  applyGroupsToMarkdown,
+} from "./frontmatter";
 import {
   projectionEntityOwners,
   type ProjectionChangedTarget,
@@ -97,6 +104,8 @@ export class ProjectionWriteIntentApplier {
         created: entities.created,
         metadata: entities.metadata,
         visibility: entities.visibility,
+        groups: entities.groups,
+        fromBrains: entities.fromBrains,
       })
       .from(entities)
       .where(
@@ -125,9 +134,7 @@ export class ProjectionWriteIntentApplier {
         .where(
           and(eq(entities.entityType, entityType), eq(entities.id, entityId)),
         );
-      await transaction.run(
-        sql`DELETE FROM entity_fts WHERE entity_id = ${entityId} AND entity_type = ${entityType}`,
-      );
+      await deleteEntityFts(transaction, entityType, entityId);
       await this.entityExportStore.record(transaction, {
         entityType,
         entityId,
@@ -137,9 +144,23 @@ export class ProjectionWriteIntentApplier {
       return { entityType, entityId, operation: "delete" };
     }
 
+    // A rule never says whose record it is: the groups it is kept for stay,
+    // and so do the brains it was written from. A rule is given no entry that
+    // names a brain (see `readForOthers`), so it never adds one.
+    const groups = groupsAtVisibility(
+      existing?.groups ?? undefined,
+      intent.entity.visibility,
+    );
+    const content = this.storagePolicy?.isAssetBacked(entityType)
+      ? intent.entity.content
+      : applyFromBrainsToMarkdown(
+          applyGroupsToMarkdown(intent.entity.content, groups),
+          existing?.fromBrains ?? [],
+        );
     const candidate: ProjectionPersistEntity = {
       ...intent.entity,
-      contentHash: computeContentHash(intent.entity.content),
+      content,
+      contentHash: computeContentHash(content),
       created: new Date(existing?.created ?? changedAt).toISOString(),
       updated: new Date(changedAt).toISOString(),
     };
@@ -189,9 +210,7 @@ export class ProjectionWriteIntentApplier {
         canonicalProjectionJson(entity.metadata)
     ) {
       if (this.storagePolicy?.isFullTextSearchable(entityType) === false) {
-        await transaction.run(
-          sql`DELETE FROM entity_fts WHERE entity_id = ${entityId} AND entity_type = ${entityType}`,
-        );
+        await deleteEntityFts(transaction, entityType, entityId);
       }
       return null;
     }
@@ -206,10 +225,17 @@ export class ProjectionWriteIntentApplier {
       await transaction
         .update(entities)
         .set({
+          sharingKey: sharingKeyForUpdate({
+            visibility: entity.visibility,
+            fileHash: this.storagePolicy?.isAssetBacked(entityType)
+              ? contentHash
+              : undefined,
+          }),
           content: entity.content,
           contentHash,
           metadata: entity.metadata,
           visibility: entity.visibility,
+          groups: groups.length > 0 ? groups : null,
           updated: changedAt,
         })
         .where(
@@ -228,13 +254,9 @@ export class ProjectionWriteIntentApplier {
       });
     }
 
-    await transaction.run(
-      sql`DELETE FROM entity_fts WHERE entity_id = ${entityId} AND entity_type = ${entityType}`,
-    );
+    await deleteEntityFts(transaction, entityType, entityId);
     if (this.storagePolicy?.isFullTextSearchable(entityType) !== false) {
-      await transaction.run(
-        sql`INSERT INTO entity_fts (entity_id, entity_type, content) VALUES (${entityId}, ${entityType}, ${entity.content})`,
-      );
+      await insertEntityFts(transaction, entityType, entityId, entity.content);
     }
     await this.entityExportStore.record(transaction, {
       entityType,

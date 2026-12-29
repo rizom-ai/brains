@@ -1,299 +1,108 @@
+import { entryNewsSchema, type EntryNews } from "../../src/change-contract";
+import type { StudioMember } from "../../src/editor-contracts";
+import {
+  studioPaletteSchema,
+  type RecentLocations,
+  type StudioPalette,
+} from "../../src/palette-contract";
 import type {
-  RuntimeStudioWorkspaceData,
-  StudioWorkspaceDescriptor,
-  EntityIdPath,
   EntityIdPathInput,
   EntityGroupingUsage,
-} from "@brains/plugins";
+} from "@brains/sdk/internal/entity-runtime";
 import {
   studioGroupingQuerySchema,
   studioGroupingUsageQuerySchema,
   type StudioGroupingQuery,
 } from "../../src/grouping-query";
-import type {
-  StudioGrouping,
-  GroupingDefinitionIssue,
-} from "../../src/grouping-definitions-contract";
+import type { StudioGrouping } from "../../src/grouping-definitions-contract";
 import type { FetchLike } from "@brains/utils/fetch-like";
+import { z } from "@brains/utils/zod";
+import {
+  a2aPeerAnswerSchema,
+  type A2APeerAnswer,
+  entryLinkResolveContract,
+  formTrialResponseSchema,
+  type EntryLinkResolution,
+  type FormTrialRequest,
+  type FormTrialResponse,
+} from "@brains/contracts";
+import {
+  formFileResponseSchema,
+  type FormFileRequest,
+  type FormFileResponse,
+} from "../../src/form-file-contract";
 import {
   studioCollectionQuerySchema,
+  hierarchyParams,
   type StudioCollectionQuery,
 } from "../../src/collection-query";
+import type { StudioMediaCounts } from "../../src/editor-contracts";
+import type { SourceNote } from "../../src/note-draft-contract";
+import { parseStudioHome, type StudioHome } from "../../src/home-contract";
+import type {
+  AgentTarget,
+  CollectionMembersPage,
+  DestinationInput,
+  DestinationPreview,
+  EntityDetail,
+  EntityPage,
+  EntitySummary,
+  EntityTypeInfo,
+  FieldAssistResponse,
+  GroupingPage,
+  RefineAnswer,
+  RefineInput,
+  StudioNavigation,
+  StudioWorkspaceData,
+  StudioWorkspaceInfo,
+  SyncStatus,
+  TypeSchema,
+} from "./api-types";
+import { StudioCleanupApi } from "./api-cleanup";
+import { StudioCommentsApi } from "./api-comments";
+import { StudioMediaApi } from "./api-media";
+import {
+  StudioRequests,
+  jsonWrite,
+  type JsonWriteOptions,
+  type StudioApiDeps,
+} from "./api-request";
+import { StudioRoomsApi } from "./api-rooms";
+import { StudioSharingApi } from "./api-sharing";
+import {
+  libraryViewResult,
+  type LibraryViewMode,
+  type LibraryPage,
+  libraryPageSize,
+} from "../../src/library-view-contract";
+import {
+  librarySelectionSchema,
+  type LibraryContext,
+} from "../../src/library-context";
+
+export type { StudioTypeCapabilities } from "../../src/editor-contracts";
+export type { StudioTypeHierarchy } from "../../src/config";
+export type { PageTexts, SectionReference } from "../../src/section-fields";
+
+export type * from "./api-types";
+
+export { ApiError, audienceAcknowledgement, audienceField } from "./api-errors";
 
 /**
  * Typed client for the Studio editor API served by plugins/studio.
  * Routes live under the Studio mount the client was built with and require
  * an authenticated browser session.
+ *
+ * The library and its entries are read and written here; rooms, comments,
+ * sharing, media and cleanup each have their own client.
  */
-
-import type { StudioEntityTypeInfo } from "../../src/editor-contracts";
-import type { STUDIO_ACCOUNT_WORKSPACE_RENDERER } from "../../src/account-workspace";
-import type { STUDIO_CHAT_WORKSPACE_RENDERER } from "../../src/chat-workspace";
-
-export type { StudioTypeCapabilities } from "../../src/editor-contracts";
-export type { StudioTypeHierarchy } from "../../src/config";
-/** One entity type in Studio's type list, as the server describes it. */
-export type EntityTypeInfo = StudioEntityTypeInfo;
-
-/**
- * One workspace in Studio's rail: a registered workspace's descriptor, or one
- * of the host-owned Account and Chat workspaces.
- */
-export interface StudioWorkspaceInfo extends Omit<
-  StudioWorkspaceDescriptor,
-  "rendererName"
-> {
-  rendererName:
-    | StudioWorkspaceDescriptor["rendererName"]
-    | typeof STUDIO_ACCOUNT_WORKSPACE_RENDERER
-    | typeof STUDIO_CHAT_WORKSPACE_RENDERER;
-  chatApiPath?: string;
-}
-
-export interface StudioNavigation {
-  groupings: StudioGrouping[];
-  types: EntityTypeInfo[];
-  workspaces: StudioWorkspaceInfo[];
-}
-
-export interface StudioWorkspaceData {
-  id: string;
-  rendererName: "DeclarativeOperatorWorkspace";
-  data: RuntimeStudioWorkspaceData;
-}
-
-export interface PublishConfirmationArgs {
-  confirmed: true;
-  confirmationToken: string;
-  contentHash: string;
-  expiresAt: string;
-}
-
-interface PublishingTargetAction {
-  entityType: string;
-  entityId: string;
-}
-
-export type PublishingAction =
-  | ({ type: "queue" | "remove" | "retry" } & PublishingTargetAction)
-  | ({ type: "reorder"; position: number } & PublishingTargetAction)
-  | ({
-      type: "publish";
-      confirmation?: PublishConfirmationArgs;
-    } & PublishingTargetAction);
-
-export type PublishingActionResult =
-  | { success: true; [key: string]: unknown }
-  | { success: false; error: string; code?: string }
-  | {
-      needsConfirmation: true;
-      summary: string;
-      preview?: string;
-      args: PublishConfirmationArgs;
-    }
-  | { position: number };
-
-export interface FieldDescriptor {
-  name: string;
-  label: string;
-  widget: string;
-  required?: boolean;
-  default?: unknown;
-  options?: string[];
-  condition?: { field: string; value: unknown };
-  field?: FieldDescriptor;
-  fields?: FieldDescriptor[];
-}
-
-export interface TypeSchema {
-  groupingDefinitions?: {
-    contributorTypes: Array<{ entityType: string; label: string }>;
-    /** Authored exclusions whose registered types are system-owned; not options. */
-    systemTypes: string[];
-    issues: GroupingDefinitionIssue[];
-  };
-  entityType: string;
-  format: "raw" | "frontmatter";
-  isSingleton: boolean;
-  hasBody: boolean;
-  fields: FieldDescriptor[];
-}
-
-export interface EntitySummary {
-  /** Adapter-owned metadata title; read-only and never inserted into frontmatter. */
-  displayTitle?: string | undefined;
-  id: string;
-  entityType: string;
-  frontmatter: Record<string, unknown>;
-  updated: string;
-  path?: EntityIdPath;
-}
-
-export interface EntityFolder {
-  path: EntityIdPath;
-  name: string;
-  descendantCount: number;
-  /** A container's folder is titled by the container. */
-  title?: string;
-}
-
-export interface DestinationInput {
-  entityType: string;
-  idPath: EntityIdPathInput;
-  frontmatter: Record<string, unknown>;
-  body?: string;
-}
-
-export interface DestinationPreview {
-  idPath: EntityIdPath;
-  entityId: string;
-  entityLeaf: { start: number; end: number };
-  filePath: string | null;
-  fileLeaf: { start: number; end: number } | null;
-}
-
-export interface EntityPage {
-  prefix?: EntityIdPath | null;
-  folders?: EntityFolder[];
-  entities: EntitySummary[];
-  /** Count after applying the same filters and visibility scope as the page. */
-  total: number;
-  /** Titles for the prefix's segments, where a segment names a container. */
-  trail?: Array<string | null>;
-}
-
-export interface EntityDetail extends EntitySummary {
-  body: string;
-  contentHash: string;
-  created: string;
-}
-
-export interface AgentTarget {
-  id: string;
-  label: string;
-}
-
-export interface GitSyncState {
-  branch: string;
-  hasChanges: boolean;
-  ahead: number;
-  behind: number;
-  lastCommit: string | null;
-  remote: string | null;
-}
-
-/**
- * Where the save pipeline stands beyond the entity db: whether directory-sync
- * is running (file export) and what git looks like (commit). Either half is
- * null when the corresponding plugin is absent.
- */
-export interface SyncStatus {
-  directorySync: { lastSync: string | null; watching: boolean } | null;
-  git: GitSyncState | null;
-}
-
-export interface ValidationIssue {
-  path: Array<string | number>;
-  message: string;
-}
-
-export type GroupingPage = { grouping?: StudioGrouping } & (
-  | {
-      kind: "catalog";
-      values: Array<{ value: string; count: number }>;
-      total: number;
-    }
-  | { kind: "members"; entities: EntitySummary[]; total: number }
-);
-
-export class ApiError extends Error {
-  readonly status: number;
-  readonly issues: ValidationIssue[];
-  readonly code: string | undefined;
-  readonly retryAfterMs: number | undefined;
-
-  constructor(
-    status: number,
-    message: string,
-    issues: ValidationIssue[] = [],
-    details: {
-      code?: string | undefined;
-      retryAfterMs?: number | undefined;
-    } = {},
-  ) {
-    super(message);
-    this.status = status;
-    this.issues = issues;
-    this.code = details.code;
-    this.retryAfterMs = details.retryAfterMs;
-  }
-}
-
-/** Resolve an API path under the Studio mount the server rendered. */
-export function studioApiPath(suffix: string, routePath: string): string {
-  const base = routePath === "/" ? "" : routePath.replace(/\/+$/, "");
-  return `${base}/api/${suffix.replace(/^\/+/, "")}`;
-}
-
-function apiErrorPayload(payload: unknown): {
-  error: string | undefined;
-  issues: ValidationIssue[];
-  code: string | undefined;
-} {
-  if (typeof payload !== "object" || payload === null) {
-    return { error: undefined, issues: [], code: undefined };
-  }
-  const error =
-    "error" in payload && typeof payload.error === "string"
-      ? payload.error
-      : undefined;
-  const issues =
-    "issues" in payload && Array.isArray(payload.issues)
-      ? payload.issues.filter(
-          (issue): issue is ValidationIssue =>
-            typeof issue === "object" &&
-            issue !== null &&
-            "message" in issue &&
-            typeof issue.message === "string",
-        )
-      : [];
-  return {
-    error,
-    issues,
-    code:
-      "code" in payload && typeof payload.code === "string"
-        ? payload.code
-        : undefined,
-  };
-}
-
-export type FieldAssistResponse =
-  | {
-      variant: "summarise";
-      targetField: string;
-      suggestion: string;
-    }
-  | {
-      variant: "tag-suggest";
-      targetField: string;
-      suggestions: string[];
-    };
-
-/**
- * What the client needs at runtime that is not a route: the Studio mount it
- * was served under, and the transport its requests go through. Production
- * leaves fetch unset and the client uses the global; a test hands in a fake
- * and reads the requests off it instead of reassigning globalThis.fetch.
- */
-export interface StudioApiDeps {
-  basePath: string;
-  fetch?: FetchLike | undefined;
-}
-
-const globalFetch: FetchLike = (input, init) => fetch(input, init);
-
 export class StudioApi {
-  private readonly basePath: string;
+  readonly rooms: StudioRoomsApi;
+  readonly comments: StudioCommentsApi;
+  readonly sharing: StudioSharingApi;
+  readonly media: StudioMediaApi;
+  readonly cleanup: StudioCleanupApi;
+  private readonly requests: StudioRequests;
   /**
    * The transport this client was built on. The lazily loaded account
    * surface builds its own client on it, so its code stays out of the
@@ -302,45 +111,44 @@ export class StudioApi {
   readonly fetch: FetchLike;
 
   constructor(deps: StudioApiDeps) {
-    this.basePath = deps.basePath;
-    this.fetch = deps.fetch ?? globalFetch;
+    this.requests = new StudioRequests(deps);
+    this.fetch = this.requests.fetch;
+    this.rooms = new StudioRoomsApi(this.requests);
+    this.comments = new StudioCommentsApi(this.requests);
+    this.sharing = new StudioSharingApi(this.requests);
+    this.media = new StudioMediaApi(this.requests);
+    this.cleanup = new StudioCleanupApi(this.requests);
   }
 
-  private path(suffix: string): string {
-    return studioApiPath(suffix, this.basePath);
-  }
-
-  private async requestJson<T>(path: string, init?: RequestInit): Promise<T> {
-    const response = await this.fetch(path, init);
-    const payload = await response.json().catch(() => undefined);
-    if (!response.ok) {
-      const details = apiErrorPayload(payload);
-      throw new ApiError(
-        response.status,
-        details.error ?? response.statusText,
-        details.issues,
-        {
-          code: details.code,
-          retryAfterMs: response.headers.has("Retry-After")
-            ? Number(response.headers.get("Retry-After")) * 1000
-            : undefined,
-        },
-      );
-    }
-    return payload;
+  /**
+   * A JSON write whose response the caller reads itself: an owner or
+   * console endpoint with its own refusals, outside the Studio API's errors.
+   */
+  postJson(
+    path: string,
+    body: unknown,
+    init: JsonWriteOptions = {},
+  ): Promise<Response> {
+    return this.requests.postJson(path, body, init);
   }
 
   async fetchNavigation(): Promise<StudioNavigation> {
-    const response = await this.requestJson<{
+    const response = await this.requests.requestJson<{
       types: EntityTypeInfo[];
       workspaces?: StudioWorkspaceInfo[];
       groupings?: StudioGrouping[];
-    }>(this.path("types"));
+      projectGrouping?: string;
+      mediaCounts: StudioMediaCounts;
+    }>(this.requests.path("types"));
     return {
+      mediaCounts: response.mediaCounts,
       types: response.types,
       workspaces: response.workspaces ?? [],
       // An older server has no groupings; that is no reason to fail navigation.
       groupings: response.groupings ?? [],
+      ...(response.projectGrouping && {
+        projectGrouping: response.projectGrouping,
+      }),
     };
   }
 
@@ -357,11 +165,11 @@ export class StudioApi {
     });
     if (input.type) params.set("type", input.type);
     if (input.value === null) {
-      const result = await this.requestJson<{
+      const result = await this.requests.requestJson<{
         grouping: StudioGrouping;
         values: Array<{ value: string; count: number }>;
         total: number;
-      }>(this.path(`groups/catalog?${params}`), { signal });
+      }>(this.requests.path(`groups/catalog?${params}`), { signal });
       return {
         kind: "catalog",
         values: result.values,
@@ -372,11 +180,11 @@ export class StudioApi {
     params.set("value", input.value);
     params.set("q", input.q);
     params.set("sort", input.sort);
-    const result = await this.requestJson<{
+    const result = await this.requests.requestJson<{
       entities: EntitySummary[];
       total: number;
       grouping: StudioGrouping;
-    }>(this.path(`groups/members?${params}`), { signal });
+    }>(this.requests.path(`groups/members?${params}`), { signal });
     return {
       kind: "members",
       entities: result.entities,
@@ -395,8 +203,8 @@ export class StudioApi {
     const input = studioGroupingUsageQuerySchema.parse({ grouping, values });
     const params = new URLSearchParams({ grouping: input.grouping });
     for (const value of input.values) params.append("value", value);
-    return this.requestJson<EntityGroupingUsage>(
-      this.path(`groups/usage?${params}`),
+    return this.requests.requestJson<EntityGroupingUsage>(
+      this.requests.path(`groups/usage?${params}`),
       { signal },
     );
   }
@@ -408,14 +216,24 @@ export class StudioApi {
   async fetchWorkspace(
     id: string,
     query: Readonly<Record<string, string | number | undefined>> = {},
+    actor?: { principal: string; signal: AbortSignal },
   ): Promise<StudioWorkspaceData> {
     const search = new URLSearchParams({ id });
     for (const [key, value] of Object.entries(query)) {
       if (value !== undefined) search.set(key, String(value));
     }
-    const { workspace } = await this.requestJson<{
+    const { workspace } = await this.requests.requestJson<{
       workspace: StudioWorkspaceData;
-    }>(this.path(`workspace?${search.toString()}`));
+    }>(
+      this.requests.path(`workspace?${search.toString()}`),
+      actor
+        ? {
+            headers: { "X-Studio-Principal": actor.principal },
+            cache: "no-store",
+            signal: actor.signal,
+          }
+        : undefined,
+    );
     return workspace;
   }
 
@@ -423,151 +241,287 @@ export class StudioApi {
     id: string,
     action: unknown,
   ): Promise<TResult> {
-    const { result } = await this.requestJson<{ result: TResult }>(
-      this.path("workspace"),
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id, action }),
-      },
+    const { result } = await this.requests.sendJson<{ result: TResult }>(
+      this.requests.path("workspace"),
+      { id, action },
     );
     return result;
   }
 
-  async fetchSchema(entityType: string): Promise<TypeSchema> {
-    return this.requestJson<TypeSchema>(
-      this.path(`schema?type=${encodeURIComponent(entityType)}`),
+  /** A type's fields, or one entry's own where its type has them per entry. */
+  async fetchSchema(
+    entityType: string,
+    entryId?: string | null,
+    principal?: string,
+  ): Promise<TypeSchema> {
+    const entry = entryId ? `&id=${encodeURIComponent(entryId)}` : "";
+    return this.requests.requestJson<TypeSchema>(
+      this.requests.path(
+        `schema?type=${encodeURIComponent(entityType)}${entry}`,
+      ),
+      principal ? { headers: { "X-Studio-Principal": principal } } : undefined,
     );
+  }
+
+  async saveLibraryContext(
+    principal: string,
+    selection: LibraryContext,
+  ): Promise<string> {
+    const init = jsonWrite(selection);
+    const headers = new Headers(init.headers);
+    headers.set("X-Studio-Principal", principal);
+    return z.object({ id: z.uuid() }).parse(
+      await this.requests.requestJson<unknown>(
+        this.requests.path("library-context"),
+        {
+          ...init,
+          headers,
+        },
+      ),
+    ).id;
+  }
+  async readLibraryContext(
+    principal: string,
+    id: string,
+    signal: AbortSignal,
+  ): Promise<{
+    selection: LibraryContext;
+    total: number;
+    modes: string[];
+    preview: { id: string; title: string }[];
+  }> {
+    return z
+      .object({
+        selection: librarySelectionSchema,
+        preview: z
+          .array(z.object({ id: z.string(), title: z.string() }))
+          .max(5),
+        total: z.number().int().nonnegative(),
+        modes: z.array(z.string()),
+      })
+      .parse(
+        await this.requests.requestJson<unknown>(
+          this.requests.path(`library-context?id=${encodeURIComponent(id)}`),
+          {
+            headers: { "X-Studio-Principal": principal },
+            signal,
+            cache: "no-store",
+          },
+        ),
+      );
+  }
+  async fetchLibraryView(
+    entityType: string,
+    query: StudioCollectionQuery,
+    libraryView: string,
+    presentation: LibraryViewMode,
+    expectedUserId: string,
+    signal: AbortSignal,
+  ): Promise<LibraryPage> {
+    const params = hierarchyParams(entityType, {
+      ...query,
+      limit: libraryPageSize,
+    });
+    params.set("libraryView", libraryView);
+    params.set("presentation", presentation);
+    const data = await this.requests.requestJson<unknown>(
+      this.requests.path(`hierarchy?${params.toString()}`),
+      {
+        signal,
+        cache: "no-store",
+        headers: { "X-Studio-Principal": expectedUserId },
+      },
+    );
+    return libraryViewResult.parse(data);
   }
 
   async fetchEntities(
     entityType: string,
     query: StudioCollectionQuery = studioCollectionQuerySchema.parse({}),
+    actor?: { principal: string; signal: AbortSignal },
   ): Promise<EntityPage> {
-    const page = studioCollectionQuerySchema.parse(query);
-    const params = new URLSearchParams({
-      type: entityType,
-      offset: String(page.offset),
-      limit: String(page.limit),
-    });
-    if (page.prefix) params.set("prefix", JSON.stringify(page.prefix));
-    if (page.scope !== "folder") params.set("scope", page.scope);
-    if (page.q) params.set("q", page.q);
-    if (page.visibility !== "all") params.set("visibility", page.visibility);
-    if (page.status) params.set("status", page.status);
-    if (page.sort !== "updated-desc") params.set("sort", page.sort);
-    return this.requestJson<EntityPage>(
-      this.path(`hierarchy?${params.toString()}`),
+    const params = hierarchyParams(entityType, query);
+    const page = await this.requests.requestJson<EntityPage>(
+      this.requests.path(`hierarchy?${params.toString()}`),
+      actor
+        ? {
+            headers: { "X-Studio-Principal": actor.principal },
+            cache: "no-store",
+            signal: actor.signal,
+          }
+        : undefined,
     );
+    if (query.projectId !== undefined && page.project?.id !== query.projectId)
+      throw new Error("Project selection unavailable");
+    return page;
   }
 
-  async fetchImagePreview(id: string, signal: AbortSignal): Promise<string> {
-    const { source } = await this.requestJson<{ source: string }>(
-      this.path(`images?id=${encodeURIComponent(id)}`),
-      { signal },
-    );
-    return source;
-  }
-
-  async fetchEntity(entityType: string, id: string): Promise<EntityDetail> {
-    const { entity } = await this.requestJson<{ entity: EntityDetail }>(
-      this.path(
+  async fetchEntity(
+    entityType: string,
+    id: string,
+    principal?: string,
+  ): Promise<EntityDetail> {
+    const { entity } = await this.requests.requestJson<{
+      entity: EntityDetail;
+    }>(
+      this.requests.path(
         `entities?type=${encodeURIComponent(entityType)}&id=${encodeURIComponent(id)}`,
       ),
+      principal ? { headers: { "X-Studio-Principal": principal } } : undefined,
     );
     return entity;
   }
 
+  /** Home: what needs the person, what they were doing, what went out. */
+  async fetchHome(): Promise<StudioHome> {
+    return parseStudioHome(
+      await this.requests.requestJson<unknown>(this.requests.path("home")),
+    );
+  }
+
+  /** The entries an opened collection holds, such as a series' posts. */
+  async fetchCollectionMembers(
+    entityType: string,
+    id: string,
+  ): Promise<CollectionMembersPage> {
+    return this.requests.requestJson<CollectionMembersPage>(
+      this.requests.path(
+        `collection-members?type=${encodeURIComponent(entityType)}&id=${encodeURIComponent(id)}`,
+      ),
+    );
+  }
+
+  /**
+   * Settle the conflict that holds a save of one's own: apply the kept
+   * version over the current one, or keep the current one.
+   */
+  async resolveConflict(
+    conflictId: string,
+    action: "apply" | "keep-current",
+    keepHere = false,
+  ): Promise<void> {
+    await this.requests.sendJson<{ resolved: boolean }>(
+      this.requests.path("conflicts"),
+      {
+        conflictId,
+        action,
+        ...(keepHere && { keepHere }),
+      },
+    );
+  }
+
   async updateEntity(input: {
+    audience?: string;
     entityType: string;
     id: string;
     frontmatter: Record<string, unknown>;
     body?: string;
     baseContentHash?: string;
+    writtenFrom?: string[];
+    keepHere?: true;
   }): Promise<{ entityId: string; jobId: string; skipped: boolean }> {
-    return this.requestJson<{
+    return this.requests.sendJson<{
       entityId: string;
       jobId: string;
       skipped: boolean;
-    }>(this.path("entities"), {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(input),
-    });
+    }>(this.requests.path("entities"), input, { method: "PUT" });
+  }
+
+  /** Write one language version of an entry; one with no text is deleted. */
+  async saveTranslation(input: {
+    entityType: string;
+    id: string;
+    language: string;
+    texts: Record<string, unknown>;
+    baseContentHash?: string;
+  }): Promise<{ entityId: string; skipped?: boolean; deleted?: boolean }> {
+    return this.requests.sendJson<{
+      entityId: string;
+      skipped?: boolean;
+      deleted?: boolean;
+    }>(this.requests.path("translations"), input, { method: "PUT" });
+  }
+
+  /** An owner's own file placed into a form's table by the brain; the
+   * placements are proposals, nothing is saved. */
+  async readFormFile(
+    input: FormFileRequest,
+    signal?: AbortSignal,
+  ): Promise<FormFileResponse> {
+    return formFileResponseSchema.parse(
+      await this.requests.sendJson<unknown>(
+        this.requests.path("form-file"),
+        input,
+        {
+          ...(signal && { signal }),
+        },
+      ),
+    );
+  }
+
+  /** A draft form's answers scored as the site would; nothing is saved. */
+  async tryForm(
+    input: FormTrialRequest,
+    signal?: AbortSignal,
+  ): Promise<FormTrialResponse> {
+    return formTrialResponseSchema.parse(
+      await this.requests.sendJson<unknown>(
+        this.requests.path("form-trial"),
+        input,
+        {
+          ...(signal && { signal }),
+        },
+      ),
+    );
   }
 
   async previewDestination(
     input: DestinationInput,
     signal?: AbortSignal,
   ): Promise<DestinationPreview> {
-    return this.requestJson<DestinationPreview>(this.path("destination"), {
-      ...(signal && { signal }),
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(input),
-    });
+    return this.requests.sendJson<DestinationPreview>(
+      this.requests.path("destination"),
+      input,
+      {
+        ...(signal && { signal }),
+      },
+    );
   }
 
   async createEntity(input: {
     entityType: string;
+    fromNote?: SourceNote;
     idPath?: EntityIdPathInput;
     frontmatter: Record<string, unknown>;
     body?: string;
-  }): Promise<{ entityId: string; jobId: string }> {
-    return this.requestJson<{ entityId: string; jobId: string }>(
-      this.path("entities"),
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(input),
-      },
-    );
-  }
-
-  async uploadFile(file: File): Promise<{ entityId: string; jobId?: string }> {
-    const form = new FormData();
-    form.set("file", file);
-    return this.requestJson<{ entityId: string; jobId?: string }>(
-      this.path("upload"),
-      {
-        method: "POST",
-        body: form,
-      },
-    );
-  }
-
-  async requestAssist(input: {
-    entityType: string;
-    id: string;
-    instruction: string;
-    selection: string;
-  }): Promise<{ suggestion: string }> {
-    return this.requestJson<{ suggestion: string }>(this.path("assist"), {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(input),
-    });
+  }): Promise<{ entityId: string; jobId: string; sourceLinkFailed?: boolean }> {
+    return this.requests.sendJson<{
+      entityId: string;
+      jobId: string;
+      sourceLinkFailed?: boolean;
+    }>(this.requests.path("entities"), input);
   }
 
   async requestFieldAssist(input: {
-    variant: "summarise" | "tag-suggest";
+    variant: "summarize" | "tag-suggest";
     entityType: string;
     id: string;
     targetField: string;
   }): Promise<FieldAssistResponse> {
-    return this.requestJson<FieldAssistResponse>(this.path("assist"), {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(input),
-    });
+    return this.requests.sendJson<FieldAssistResponse>(
+      this.requests.path("assist"),
+      input,
+    );
   }
 
   async fetchAgentTargets(
     entityType: string,
     id: string,
   ): Promise<AgentTarget[]> {
-    const { agents } = await this.requestJson<{ agents: AgentTarget[] }>(
-      this.path(
+    const { agents } = await this.requests.requestJson<{
+      agents: AgentTarget[];
+    }>(
+      this.requests.path(
         `agents?type=${encodeURIComponent(entityType)}&id=${encodeURIComponent(id)}`,
       ),
     );
@@ -580,34 +534,124 @@ export class StudioApi {
     agent: string;
     instruction: string;
     selection: string;
-  }): Promise<{ agentId: string; response: string }> {
-    return this.requestJson<{ agentId: string; response: string }>(
-      this.path("ask-agent"),
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(input),
-      },
+  }): Promise<A2APeerAnswer> {
+    return a2aPeerAnswerSchema.parse(
+      await this.requests.sendJson<unknown>(
+        this.requests.path("ask-agent"),
+        input,
+      ),
+    );
+  }
+
+  /** Ask, withdraw, release, assign, approve or decline who carries a project. */
+  async changeProjectCarrier(change: {
+    id: string;
+    action: string;
+    member?: string;
+  }): Promise<void> {
+    await this.requests.sendJson<unknown>(
+      this.requests.path("project-carrier"),
+      change,
+    );
+  }
+
+  async fetchMembers(): Promise<StudioMember[]> {
+    const { members } = await this.requests.requestJson<{
+      members: StudioMember[];
+    }>(this.requests.path("members"));
+    return members;
+  }
+
+  async fetchRecentEntries(
+    principal: string,
+    recent: RecentLocations,
+  ): Promise<StudioPalette> {
+    return studioPaletteSchema.parse(
+      await this.requests.sendJson<unknown>(
+        this.requests.path("related-entries"),
+        {
+          principal,
+          recent,
+        },
+      ),
+    );
+  }
+
+  /** A separate lookup, not a new chat message or a search in the URL. */
+  async fetchRelatedEntries(query: string): Promise<StudioPalette> {
+    if (query.trim().length < 2) return { groups: [] };
+    return studioPaletteSchema.parse(
+      await this.requests.sendJson<unknown>(
+        this.requests.path("related-entries"),
+        { query },
+      ),
+    );
+  }
+
+  /** ⌘K: the pages and entries this caller may open for a query. */
+  async fetchPalette(query: string): Promise<StudioPalette> {
+    return studioPaletteSchema.parse(
+      await this.requests.requestJson<unknown>(
+        this.requests.path(`palette?q=${encodeURIComponent(query.trim())}`),
+      ),
+    );
+  }
+
+  /** Where the entry another brain's address names is: its title and page, or why there is none. */
+  async resolveEntryLink(address: string): Promise<EntryLinkResolution> {
+    return entryLinkResolveContract.response.parse(
+      await this.requests.requestJson<unknown>(
+        this.requests.path(`entry-link?address=${encodeURIComponent(address)}`),
+      ),
+    );
+  }
+
+  /** Resolves when something the reader can see changed since `seen`, or after a while. */
+  async waitForChanges(
+    seen: string | undefined,
+    signal: AbortSignal,
+  ): Promise<EntryNews> {
+    const query = new URLSearchParams(seen ? { seen } : {});
+    return entryNewsSchema.parse(
+      await this.requests.requestJson<unknown>(
+        this.requests.path(`changes?${query}`),
+        {
+          signal,
+        },
+      ),
     );
   }
 
   async fetchSyncStatus(): Promise<SyncStatus> {
-    return this.requestJson<SyncStatus>(this.path("sync-status"));
+    return this.requests.requestJson<SyncStatus>(
+      this.requests.path("sync-status"),
+    );
   }
 
+  /**
+   * Refine picked entries into one. Without an approval the brain answers
+   * with the confirmation to put to the person; with the approval it handed
+   * out, it queues the generation and says where the refined entry lands.
+   */
+  async refine(input: RefineInput): Promise<RefineAnswer> {
+    return this.requests.sendJson<RefineAnswer>(
+      this.requests.path("refine"),
+      input,
+    );
+  }
+
+  /** Delete the version the person saw: a newer one is refused with a 409. */
   async deleteEntity(
     entityType: string,
     id: string,
+    baseContentHash: string,
   ): Promise<{ deleted: boolean }> {
-    return this.requestJson<{ deleted: boolean }>(
-      this.path(
+    return this.requests.sendJson<{ deleted: boolean }>(
+      this.requests.path(
         `entities?type=${encodeURIComponent(entityType)}&id=${encodeURIComponent(id)}`,
       ),
-      {
-        method: "DELETE",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ confirmed: true }),
-      },
+      { confirmed: true, baseContentHash },
+      { method: "DELETE" },
     );
   }
 }

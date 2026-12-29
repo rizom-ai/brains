@@ -38,8 +38,6 @@ describe("git broker child", () => {
   it("refuses to run without a supervisor-assigned socket", async () => {
     const startHost = mock(async () => ({
       stop: async (): Promise<void> => {},
-      closeAdmission: (): void => {},
-      activity: { activeRequestIds: [], oldestActiveProgressAt: null },
     }));
 
     const result = await runGitBrokerChild("/brain", CONFIG, {
@@ -74,73 +72,6 @@ describe("git broker child", () => {
     expect(processImpl.send).not.toHaveBeenCalled();
   });
 
-  it("beats with the activity its supervisor watches", async () => {
-    const activity = {
-      activeRequestIds: ["req_running001"],
-      oldestActiveProgressAt: 1_234,
-    };
-    let beat = (): void => {
-      throw new Error("Heartbeat interval was not registered");
-    };
-    const processImpl = createProcess({
-      [GIT_BROKER_SOCKET_ENV]: "/run/brain/git-broker.sock",
-    });
-
-    const running = runGitBrokerChild("/brain", CONFIG, {
-      processImpl,
-      startHost: async () => ({
-        stop: async (): Promise<void> => {},
-        closeAdmission: (): void => {},
-        activity,
-      }),
-      heartbeatClock: {
-        setInterval: (
-          callback: () => void,
-          intervalMs: number,
-        ): (() => void) => {
-          beat = callback;
-          expect(intervalMs).toBe(5_000);
-          return (): void => {};
-        },
-      },
-    });
-    await letRegistrationSettle();
-
-    // A wedged owner does not exit, so the supervisor needs facts, not a
-    // liveness ping: what is active, and when it last moved.
-    beat();
-    expect(processImpl.send).toHaveBeenLastCalledWith({
-      type: "broker-heartbeat",
-      activeRequestIds: ["req_running001"],
-      oldestActiveProgressAt: 1_234,
-    });
-
-    processImpl.emit("SIGTERM");
-    expect(await running).toEqual({ success: true });
-  });
-
-  it("closes mutation admission before supervisor termination", async () => {
-    const closeAdmission = mock(() => {});
-    const processImpl = createProcess({
-      [GIT_BROKER_SOCKET_ENV]: "/run/brain/git-broker.sock",
-    });
-    const running = runGitBrokerChild("/brain", CONFIG, {
-      processImpl,
-      startHost: async () => ({
-        stop: async (): Promise<void> => {},
-        closeAdmission,
-        activity: { activeRequestIds: [], oldestActiveProgressAt: null },
-      }),
-    });
-    await letRegistrationSettle();
-
-    processImpl.emit("message", { type: "broker-close-admission" });
-    expect(closeAdmission).toHaveBeenCalledTimes(1);
-
-    processImpl.emit("SIGTERM");
-    expect(await running).toEqual({ success: true });
-  });
-
   it("resolves broker credential environment references before host startup", async () => {
     const processImpl = createProcess({
       [GIT_BROKER_SOCKET_ENV]: "/run/brain/git-broker.sock",
@@ -148,8 +79,6 @@ describe("git broker child", () => {
     });
     const startHost = mock(async () => ({
       stop: async (): Promise<void> => {},
-      closeAdmission: (): void => {},
-      activity: { activeRequestIds: [], oldestActiveProgressAt: null },
     }));
     const running = runGitBrokerChild(
       "/brain",
@@ -182,12 +111,33 @@ describe("git broker child", () => {
     expect(await running).toEqual({ success: true });
   });
 
+  it("doesn't take a remote named by an unset variable for a brain without one", async () => {
+    const processImpl = createProcess({
+      [GIT_BROKER_SOCKET_ENV]: "/run/brain/git-broker.sock",
+    });
+    const startHost = mock(async () => ({
+      stop: async (): Promise<void> => {},
+    }));
+
+    const result = await runGitBrokerChild(
+      "/brain",
+      {
+        plugins: {
+          "directory-sync": { git: { gitUrl: "${CONTENT_REMOTE}" } },
+        },
+      },
+      { processImpl, startHost },
+    );
+
+    expect(result.success).toBe(false);
+    expect(result.message).toContain("environment variable");
+    expect(startHost).not.toHaveBeenCalled();
+  });
+
   it("reports ready to its supervisor and stops only on request", async () => {
     const stop = mock(async () => {});
     const startHost = mock(async () => ({
       stop,
-      closeAdmission: (): void => {},
-      activity: { activeRequestIds: [], oldestActiveProgressAt: null },
     }));
     const processImpl = createProcess({
       [GIT_BROKER_SOCKET_ENV]: "/run/brain/git-broker.sock",
@@ -210,6 +160,9 @@ describe("git broker child", () => {
       }),
     );
     expect(processImpl.send).toHaveBeenCalledWith({ type: "broker-ready" });
+    // Ready is the only thing it reports, and it takes no instructions over
+    // IPC: stopping is a signal, and nothing else is asked of it.
+    expect(processImpl.listenerCount("message")).toBe(0);
     expect(stop).not.toHaveBeenCalled();
 
     processImpl.emit("SIGTERM");

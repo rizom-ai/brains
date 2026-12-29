@@ -1,4 +1,7 @@
-import { createHash } from "node:crypto";
+import {
+  type InterfaceRuntime,
+  coerceConversationMetadata,
+} from "@brains/sdk/internal/interface-runtime";
 import {
   chatContextHandoffRequestSchema,
   chatContextHandoffResponseSchema,
@@ -8,13 +11,10 @@ import {
   canAccessBrowserConversation,
   type WebChatConversationAccess,
 } from "./conversation-access";
-import {
-  coerceConversationMetadata,
-  type InterfacePluginContext,
-  type UserPermissionLevel,
-} from "@brains/plugins";
+import type { UserPermissionLevel } from "@brains/sdk/interfaces";
+import { sha256Hex } from "@brains/utils/hash";
 
-type ConversationService = InterfacePluginContext["conversations"];
+type ConversationService = InterfaceRuntime["conversations"];
 
 interface ContextSessionHandlerDeps {
   conversations: ConversationService;
@@ -23,6 +23,7 @@ interface ContextSessionHandlerDeps {
   authorizeSource(input: {
     sourceId: string;
     itemId: string;
+    owner: WebChatConversationAccess;
     permissionLevel: UserPermissionLevel;
     signal: AbortSignal;
   }): Promise<boolean>;
@@ -55,6 +56,7 @@ export async function handleContextSessionRequest(
 
   const authorized = await deps
     .authorizeSource({
+      owner: access,
       sourceId: parsed.data.sourceId,
       itemId: parsed.data.itemId,
       permissionLevel: access.permissionLevel,
@@ -126,21 +128,18 @@ export async function handleContextSessionRequest(
   return contextSessionResponse(conversationId);
 }
 
-function contextConversationId(
+export function contextConversationId(
   personId: string,
   handoff: ChatContextHandoffRequest,
 ): string {
-  const digest = createHash("sha256")
-    .update(
-      JSON.stringify([
-        handoff.version,
-        personId,
-        handoff.sourceId,
-        handoff.itemId,
-      ]),
-    )
-    .digest("hex")
-    .slice(0, 32);
+  const digest = sha256Hex(
+    JSON.stringify([
+      handoff.version,
+      personId,
+      handoff.sourceId,
+      handoff.itemId,
+    ]),
+  ).slice(0, 32);
   return `web-context-${digest}`;
 }
 

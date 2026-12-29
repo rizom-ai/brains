@@ -1,10 +1,16 @@
-import type { AppInfo, EntityCount } from "@brains/plugins";
+import type { PublishedQuestion, SocialLinkPlatform } from "@brains/contracts";
+import type { DashboardAppearance } from "@brains/contracts/dashboard-appearance";
+import type {
+  AppInfo,
+  EntityCount,
+} from "@brains/sdk/internal/service-runtime";
 import type { WidgetComponent } from "../widget-registry";
 import type { WidgetData } from "../widget-schema";
 
 export type { EntityCount };
 
 export interface CharacterInput {
+  name?: string;
   role: string;
   purpose: string;
   values: string[];
@@ -18,7 +24,7 @@ export interface ProfileInput {
   email?: string | undefined;
   socialLinks?:
     | readonly {
-        platform: "github" | "instagram" | "linkedin" | "email" | "website";
+        platform: SocialLinkPlatform;
         url: string;
         label?: string | undefined;
       }[]
@@ -47,10 +53,42 @@ export interface DashboardAssetUrls {
   themeStyles?: string;
 }
 
+/**
+ * The brain's own readiness, as `/health/ready` reports it publicly: whether
+ * it is ready and operational, and when it was checked. No check details.
+ */
+export interface DashboardReadiness {
+  status: "ready" | "not_ready";
+  operationalStatus: "operational" | "degraded";
+  checkedAt: string;
+}
+
+export interface DashboardArtwork extends Pick<
+  DashboardAppearance,
+  "introduction" | "featured"
+> {
+  logo?: string;
+  cover?: string;
+}
+
+export interface PublishedWork {
+  id: string;
+  title: string;
+  type: string;
+  url: string;
+  excerpt?: string | undefined;
+  year?: number;
+}
+
 export interface DashboardRenderInput {
+  /** Marks the page's inline scripts as its own, for its Content-Security-Policy. */
+  nonce?: string;
   title: string;
   baseUrl: string | undefined;
   widgets: Record<string, RenderableWidgetData>;
+  questions?: readonly PublishedQuestion[];
+  works?: readonly PublishedWork[];
+  references?: readonly PublishedWork[];
   /** Client styles and scripts collected from first-party widget renderers. */
   widgetStyles?: string[];
   widgetScripts?: string[];
@@ -60,9 +98,13 @@ export interface DashboardRenderInput {
   askEnabled?: boolean;
   character: CharacterInput;
   profile: ProfileInput;
-  appInfo: AppInfo;
-  themeCSS?: string;
+  appInfo: Omit<AppInfo, "version" | "uptime">;
+  /** What only an admin sees of the running brain. */
+  runtime?: Pick<AppInfo, "version" | "uptime">;
+  artwork?: DashboardArtwork;
   authAccess?: DashboardAuthAccess;
+  /** Unset when the brain's readiness could not be read. */
+  readiness?: DashboardReadiness;
 }
 
 // exactOptionalPropertyTypes = true treats `x?: string` and

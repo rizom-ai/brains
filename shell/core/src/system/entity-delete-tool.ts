@@ -2,15 +2,17 @@ import {
   permissionToVisibilityScope,
   resolveEntityOrError,
 } from "@brains/entity-service";
-import type { Tool } from "@brains/mcp-service";
+import { actingPermissionLevel, type Tool } from "@brains/mcp-service";
 import { deleteInputSchema } from "./schemas";
-import { assertEntityActionAllowed } from "./entity-action-policy";
+import { z } from "@brains/utils/zod";
+import { entityActionRefusal } from "./entity-action-policy";
 import type { SystemServices } from "./types";
 import {
-  assertEntityTypeRegistered,
   createConfirmationGate,
   createSystemTool,
+  entityTypeRefusal,
   getEntityDisplayLabel,
+  notFoundHere,
 } from "./tool-helpers";
 import { getErrorMessage } from "@brains/utils/error";
 
@@ -23,10 +25,10 @@ export function createEntityDeleteTool(services: SystemServices): Tool {
 
   return createSystemTool(
     "delete",
-    "Request entity deletion by id. Unauthorized callers get a permission error; authorized callers get confirmation first. Do not pass confirmed on the initial request.",
+    "Request entity deletion by id. Unauthorized callers get a permission error; authorized callers get confirmation first. Do not pass confirmed on the initial request. For an entity the user names, call this tool directly without searching for or reading it first. Protected identity/profile records such as brain-character and anchor-profile cannot be deleted; update them instead.",
     deleteInputSchema,
     async (input, context) => {
-      if ((context.userPermissionLevel ?? "public") === "public") {
+      if (actingPermissionLevel(context) === "public") {
         return {
           success: false,
           error:
@@ -34,7 +36,7 @@ export function createEntityDeleteTool(services: SystemServices): Tool {
         };
       }
 
-      const policyError = assertEntityActionAllowed(
+      const policyError = await entityActionRefusal(
         services,
         input.entityType,
         "delete",
@@ -44,10 +46,7 @@ export function createEntityDeleteTool(services: SystemServices): Tool {
 
       // Guard before getAdapter below, which would otherwise throw the raw
       // "No adapter registered" registry string for an unregistered type.
-      const unregisteredError = assertEntityTypeRegistered(
-        services,
-        input.entityType,
-      );
+      const unregisteredError = entityTypeRefusal(services, input.entityType);
       if (unregisteredError) return unregisteredError;
 
       if (entityRegistry.getAdapter(input.entityType).isSingleton === true) {
@@ -62,13 +61,14 @@ export function createEntityDeleteTool(services: SystemServices): Tool {
       );
       const resolved = await resolveEntityOrError(
         entityService,
-        input.entityType,
-        input.id,
-        logger,
-        undefined,
-        visibilityScope,
+        { entityType: input.entityType, identifier: input.id },
+        { visibilityScope, logger },
       );
-      if (!resolved.ok) return { success: false, error: resolved.error };
+      if (!resolved.ok)
+        return {
+          success: false,
+          error: notFoundHere(resolved.error, context),
+        };
       const { entity } = resolved;
 
       if (input.confirmed) {
@@ -77,11 +77,30 @@ export function createEntityDeleteTool(services: SystemServices): Tool {
           input,
         );
         if (gateError) return gateError;
+      }
+      if (
+        input.contentHash !== undefined &&
+        input.contentHash !== entity.contentHash
+      )
+        return {
+          success: false,
+          error:
+            "Entity was modified since you read it. Review it again before requesting deletion.",
+        };
+
+      if (input.confirmed) {
         try {
-          await entityService.deleteEntity({
+          const deleted = await entityService.deleteEntity({
             entityType: input.entityType,
             id: entity.id,
+            options: { expectedContentHash: entity.contentHash },
           });
+          if (!deleted)
+            return {
+              success: false,
+              error:
+                "Entity was modified or removed before deletion. Check it again before requesting deletion.",
+            };
         } catch (error) {
           return {
             success: false,
@@ -95,6 +114,7 @@ export function createEntityDeleteTool(services: SystemServices): Tool {
       const args = confirmationGate.buildArgs((confirmationToken) => ({
         ...input,
         id: entity.id,
+        contentHash: entity.contentHash,
         confirmed: true,
         confirmationToken,
       }));
@@ -106,6 +126,11 @@ export function createEntityDeleteTool(services: SystemServices): Tool {
         args,
       };
     },
-    { visibility: "admin", sideEffects: "writes" },
+    {
+      visibility: "admin",
+      sideEffects: "writes",
+      keepsToPlace: true,
+      outputSchema: z.object({ deleted: z.string() }),
+    },
   );
 }

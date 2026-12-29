@@ -1,12 +1,10 @@
+import type { DirectorySyncContext, DirectorySyncCore } from "./sync-context";
 import {
   defineStudioWorkspace,
-  defineWorkspaceAction,
-  registerBuiltInStudioWorkspace,
+  workspaceActionOf,
   type OperatorRegionBlock,
   type OperatorViewBlock,
-  type ServicePluginContext,
-  type ToolContext,
-} from "@brains/plugins";
+} from "@brains/sdk/services";
 import { getErrorMessage } from "@brains/utils/error";
 import { z } from "@brains/utils/zod";
 import { basename } from "path";
@@ -23,16 +21,18 @@ import {
   type ActiveDirectorySyncRun,
   type DirectorySyncOperationStatusService,
 } from "./directory-sync-operation-status";
-import { requestDirectorySync } from "./request-directory-sync";
+import { runSync, syncAction } from "./sync-operations";
+import { notConnectedReason } from "./git-connect-refusal";
 
 export interface DirectorySyncWorkspaceAction {
-  type: "sync-now";
+  type: "sync";
 }
 
 const directorySyncWorkspaceSnapshotSchema: z.ZodObject<{
   health: z.ZodEnum<{
     healthy: "healthy";
     active: "active";
+    "not-connected": "not-connected";
     attention: "attention";
   }>;
   directory: z.ZodObject<{
@@ -47,6 +47,7 @@ const directorySyncWorkspaceSnapshotSchema: z.ZodObject<{
     z.ZodObject<{
       branch: z.ZodString;
       remoteLabel: z.ZodOptional<z.ZodString>;
+      connected: z.ZodBoolean;
       hasChanges: z.ZodBoolean;
       ahead: z.ZodNumber;
       behind: z.ZodNumber;
@@ -68,7 +69,7 @@ const directorySyncWorkspaceSnapshotSchema: z.ZodObject<{
   recentRuns: z.ZodArray<typeof recentDirectorySyncRunSchema>;
   issues: z.ZodArray<typeof directorySyncIssueSchema>;
 }> = z.object({
-  health: z.enum(["healthy", "active", "attention"]),
+  health: z.enum(["healthy", "active", "not-connected", "attention"]),
   directory: z.object({
     displayPath: z.string().min(1),
     exists: z.boolean(),
@@ -81,6 +82,8 @@ const directorySyncWorkspaceSnapshotSchema: z.ZodObject<{
     .object({
       branch: z.string().min(1),
       remoteLabel: z.string().min(1).optional(),
+      /** False until the checkout has reached its repository once. */
+      connected: z.boolean(),
       hasChanges: z.boolean(),
       ahead: z.number().int().nonnegative(),
       behind: z.number().int().nonnegative(),
@@ -107,18 +110,10 @@ export type DirectorySyncWorkspaceSnapshot = z.output<
   typeof directorySyncWorkspaceSnapshotSchema
 >;
 
-const syncNowAction = defineWorkspaceAction({
-  name: "sync-now",
+// Offered in ⌘K, from any page.
+const syncNowAction = workspaceActionOf(syncAction, {
   label: "Sync now",
-  permission: "admin",
-  input: z.object({}),
-  output: z.object({
-    accepted: z.boolean(),
-    status: z.string().min(1),
-    runId: z.string().min(1).optional(),
-    jobId: z.string().min(1).optional(),
-    batchId: z.string().min(1).optional(),
-  }),
+  palette: true,
 });
 
 const workingTreeStatusLabels: ReadonlyMap<string, string> = new Map([
@@ -128,8 +123,24 @@ const workingTreeStatusLabels: ReadonlyMap<string, string> = new Map([
   ["R", "Renamed"],
   ["C", "Copied"],
   ["U", "Unmerged"],
-  ["??", "Untracked"],
+  ["??", "New file"],
 ]);
+
+/** A changed file's state in words: Git's two-letter code read by its first
+ * letter that says something, "AM" as Added. */
+function changeLabel(status: string): string {
+  const exact = workingTreeStatusLabels.get(status);
+  if (exact !== undefined) return exact;
+  const letter = status.replace(/\s/g, "").charAt(0);
+  return workingTreeStatusLabels.get(letter) ?? "Changed";
+}
+
+const HEALTH_WORDS: Record<string, string> = {
+  healthy: "In order",
+  active: "Syncing",
+  "not-connected": "Not connected yet",
+  attention: "Needs attention",
+};
 
 function activeProgress(
   run: ActiveDirectorySyncRun,
@@ -150,7 +161,9 @@ function activeProgress(
 const directorySyncWorkspace = defineStudioWorkspace({
   id: "sync",
   label: "Content sync",
+  keywords: ["Git sync", "Repository status"],
   permission: "admin",
+  section: "brain",
   data: directorySyncWorkspaceSnapshotSchema,
   actions: [syncNowAction],
   refresh: ({ data }) => (data.activeRun ? 1_000 : undefined),
@@ -171,15 +184,13 @@ const directorySyncWorkspace = defineStudioWorkspace({
           {
             type: "list",
             id: "changed-files",
-            presentation: "editorial",
+            presentation: "activity",
             empty: "No changed files.",
             items: data.git.changedFiles.map((file, index) => ({
               id: `changed-${index + 1}`,
               title: file.path,
-              description:
-                workingTreeStatusLabels.get(file.status) ??
-                "Working-tree change",
-              metadata: [`Git status: ${file.status} · working tree`],
+              description: changeLabel(file.status),
+              metadata: [],
             })),
           },
         ]
@@ -188,24 +199,30 @@ const directorySyncWorkspace = defineStudioWorkspace({
       type: "key-values",
       id: "sync-repository-facts",
       items: [
-        { label: "Health", value: data.health },
+        { label: "State", value: HEALTH_WORDS[data.health] ?? data.health },
         ...(data.git
           ? [
               { label: "Branch", value: data.git.branch },
               {
                 label: "Remote",
-                value: data.git.remoteLabel ?? "Not supplied",
+                value:
+                  data.git.remoteLabel ??
+                  "none, history is kept on this server",
               },
               ...(data.git.lastCommit
                 ? [{ label: "Last commit", value: data.git.lastCommit }]
                 : []),
-              { label: "Commits ahead", value: data.git.ahead },
-              { label: "Commits behind", value: data.git.behind },
+              ...(data.git.remoteLabel
+                ? [
+                    { label: "Commits ahead", value: data.git.ahead },
+                    { label: "Commits behind", value: data.git.behind },
+                  ]
+                : []),
             ]
           : [{ label: "Remote", value: "files only" }]),
         { label: "Content files", value: data.directory.totalFiles },
         {
-          label: "Entity types",
+          label: "Types of entries",
           value: Object.keys(data.directory.byEntityType).length,
         },
         { label: "Issues", value: data.issues.length },
@@ -241,7 +258,7 @@ const directorySyncWorkspace = defineStudioWorkspace({
       {
         type: "list",
         id: "recent-runs",
-        presentation: "editorial",
+        presentation: "activity",
         empty: "No directory sync runs have completed yet.",
         items: data.recentRuns.map((run) => ({
           id: run.id,
@@ -262,9 +279,27 @@ const directorySyncWorkspace = defineStudioWorkspace({
       },
       ...changedFileBlocks,
     ];
+    // Not reached, or reached and refused: the notice says which, in the
+    // words sync status uses, and stands for a refusal's recorded issue.
+    const refused = issueGroups.has("connection");
+    const notConnected: SyncRegionBlock[] =
+      data.git && !data.git.connected
+        ? [
+            {
+              type: "notice",
+              id: "sync-not-connected",
+              title: refused
+                ? "Repository connection refused"
+                : "Repository not connected yet",
+              text: notConnectedReason(refused),
+              tone: "warn",
+            },
+          ]
+        : [];
     // One visible exception per operation; every recorded diagnostic remains available.
     const blockers: SyncRegionBlock[] = [...issueGroups.entries()].flatMap(
       ([kind, issues]) => {
+        if (kind === "connection" && notConnected.length > 0) return [];
         const ordered = [...issues].sort(
           (a, b) => Date.parse(b.occurredAt) - Date.parse(a.occurredAt),
         );
@@ -281,7 +316,9 @@ const directorySyncWorkspace = defineStudioWorkspace({
                   ? "Content placement"
                   : kind === "source"
                     ? "Content folder"
-                    : kind;
+                    : kind === "connection"
+                      ? "Repository connection"
+                      : kind;
         return [
           {
             type: "notice" as const,
@@ -308,6 +345,7 @@ const directorySyncWorkspace = defineStudioWorkspace({
       },
     );
     const blocks: SyncViewBlock[] = [
+      ...notConnected,
       ...blockers,
       {
         type: "columns",
@@ -322,7 +360,7 @@ const directorySyncWorkspace = defineStudioWorkspace({
                 metadata: [
                   block.id === "recent-runs"
                     ? `${block.items.length} retained`
-                    : `${block.items.length} ${data.git?.changedFilesTruncated ? "shown" : "in working tree"}`,
+                    : `${block.items.length} ${data.git?.changedFilesTruncated ? "shown" : "changed"}`,
                 ],
                 blocks: [
                   block,
@@ -332,7 +370,7 @@ const directorySyncWorkspace = defineStudioWorkspace({
                         {
                           type: "notice" as const,
                           id: "changed-files-remainder",
-                          text: `Showing the first ${block.items.length} changed files. Additional working-tree changes are not shown.`,
+                          text: `Showing the first ${block.items.length} changed files. The rest are not shown.`,
                         },
                       ]
                     : []),
@@ -392,7 +430,9 @@ const directorySyncWorkspace = defineStudioWorkspace({
 });
 
 export interface DirectorySyncWorkspaceProviderOptions {
-  context: ServicePluginContext;
+  context: DirectorySyncCore & {
+    readonly runtime: Pick<DirectorySyncContext["runtime"], "studio">;
+  };
   config: DirectorySyncConfig;
   getDirectorySync: () => IDirectorySync;
   getGitSync: () => IGitSync | undefined;
@@ -402,7 +442,6 @@ export interface DirectorySyncWorkspaceProviderOptions {
 /** Optional Studio provider. directory-sync owns data and actions; Studio owns rendering. */
 export class DirectorySyncWorkspaceProvider {
   private readonly options: DirectorySyncWorkspaceProviderOptions;
-  private registered = false;
 
   constructor(options: DirectorySyncWorkspaceProviderOptions) {
     this.options = options;
@@ -416,7 +455,10 @@ export class DirectorySyncWorkspaceProvider {
     if (gitSync) {
       try {
         gitStatus = await gitSync.getStatus();
+        // Never reached, a clean checkout is not in order: the failed
+        // sync's issue keeps the reason.
         if (
+          gitStatus.connected &&
           !gitStatus.hasChanges &&
           gitStatus.ahead === 0 &&
           gitStatus.behind === 0
@@ -445,9 +487,11 @@ export class DirectorySyncWorkspaceProvider {
     return directorySyncWorkspaceSnapshotSchema.parse({
       health: operations.activeRun
         ? "active"
-        : operations.issues.length > 0
-          ? "attention"
-          : "healthy",
+        : gitStatus && !gitStatus.connected
+          ? "not-connected"
+          : operations.issues.length > 0
+            ? "attention"
+            : "healthy",
       directory: {
         displayPath: basename(directory.syncPath) || "brain-data",
         exists: directory.exists,
@@ -460,9 +504,11 @@ export class DirectorySyncWorkspaceProvider {
       automation: {
         autoSync: this.options.config.autoSync,
         watchIntervalMs: this.options.config.watchInterval,
+        ...(gitSync?.hasRemote()
+          ? { remoteIntervalMinutes: this.options.config.syncInterval }
+          : {}),
         ...(gitSync
           ? {
-              remoteIntervalMinutes: this.options.config.syncInterval,
               commitDebounceMs: this.options.config.commitDebounce,
             }
           : {}),
@@ -475,56 +521,38 @@ export class DirectorySyncWorkspaceProvider {
   }
 
   async registerStudioWorkspace(): Promise<string | undefined> {
-    const result = await registerBuiltInStudioWorkspace({
-      context: this.options.context,
+    const { studio } = this.options.context.runtime;
+    if (!studio.isAvailable()) return undefined;
+    const registration = studio.source({
       definition: directorySyncWorkspace,
       bind: (context) =>
         directorySyncWorkspace.bind(context, {
           load: () => this.getSnapshot(),
           actions: [
-            syncNowAction.bind(context, async ({ caller }) => {
-              if (!caller) {
-                throw new Error(
-                  "Directory sync requires an authenticated caller",
-                );
-              }
-              const toolContext: ToolContext = {
-                interfaceType: "studio",
-                actor: { kind: "user", userId: caller.actor.id },
-                userPermissionLevel: caller.permission,
-              };
-              const result = await requestDirectorySync({
-                context: this.options.context,
-                directorySync: this.options.getDirectorySync(),
-                source: `studio:${caller.actor.id}`,
-                interfaceType: "studio",
-                toolContext,
-                gitSync: this.options.getGitSync(),
-                operationStatus: this.options.operationStatus,
-              });
-              return {
-                accepted: result.status === "queued",
-                status: result.status,
-                ...(result.runId ? { runId: result.runId } : {}),
-                ...(result.gitPulled ? { jobId: result.jobId } : {}),
-                ...(!result.gitPulled && result.status === "queued"
-                  ? { batchId: result.batchId }
-                  : {}),
-              };
-            }),
+            syncNowAction.bind(context, ({ caller, input }) =>
+              runSync(
+                {
+                  context: this.options.context,
+                  directorySync: this.options.getDirectorySync(),
+                  pluginId: this.options.context.pluginId,
+                  gitSync: this.options.getGitSync(),
+                  operationStatus: this.options.operationStatus,
+                },
+                caller,
+                input,
+                "studio",
+              ),
+            ),
           ],
         }),
     });
-    this.registered = result !== false;
-    return result === false ? undefined : result.workspaceUrl;
+    return studio.register(registration);
   }
 
   async unregisterStudioWorkspace(): Promise<void> {
-    if (!this.registered) return;
-    await this.options.context.studio.unregisterWorkspace(
+    await this.options.context.runtime.studio.unregister(
       `${this.options.context.pluginId}:sync`,
     );
-    this.registered = false;
   }
 
   private toSafeGitStatus(
@@ -538,6 +566,7 @@ export class DirectorySyncWorkspaceProvider {
     return {
       branch: status.branch,
       ...(remoteLabel ? { remoteLabel } : {}),
+      connected: status.connected,
       hasChanges: status.hasChanges,
       ahead: status.ahead,
       behind: status.behind,

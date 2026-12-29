@@ -1,42 +1,38 @@
 import {
   actionItemSchema,
   actionItemStatusSchema,
-  type ActionItemEntity,
   type ActionItemStatus,
   ACTION_ITEM_ENTITY_TYPE,
+  ACTION_ITEM_INBOX_SOURCE,
   formatAge,
   actionItemCapturedAt,
   actionItemSource,
 } from "@brains/action-items";
-import type { ContentVisibility } from "@brains/plugins";
-import {
-  SYSTEM_CHANNELS,
-  defineDashboardWidget,
-  registerBuiltInDashboardWidget,
-  type EntityPluginContext,
-} from "@brains/plugins";
-import { firstSentence } from "@brains/utils/string-utils";
+import { defineDashboardWidget } from "@brains/sdk/services";
+import type {
+  ContentVisibility,
+  ServiceRuntime,
+} from "@brains/sdk/internal/service-runtime";
+import type { MemoryEntityService } from "../memory-context";
 import { z } from "@brains/utils/zod";
+import { listBlockItems, listItemOf } from "./list-item";
 
 const MAX_ITEMS = 6;
 const WIDGET_ID = "action-items";
 
-export interface ActionItemWidgetItem {
-  id: string;
-  name: string;
-  description?: string;
-  meta: string[];
-  status: ActionItemEntity["metadata"]["status"];
-}
-
-export interface ActionItemsWidgetData {
-  items: ActionItemWidgetItem[];
-  /** Open, doing and blocked items, uncapped (the list is truncated for display). */
-  unfinishedCount: number;
-  blockedCount: number;
-}
-
-const actionItemsWidgetDataSchema = z.object({
+const actionItemsWidgetDataSchema: z.ZodObject<{
+  items: z.ZodArray<
+    z.ZodObject<{
+      id: z.ZodString;
+      name: z.ZodString;
+      description: z.ZodOptional<z.ZodString>;
+      meta: z.ZodArray<z.ZodString>;
+      status: typeof actionItemStatusSchema;
+    }>
+  >;
+  unfinishedCount: z.ZodNumber;
+  blockedCount: z.ZodNumber;
+}> = z.object({
   items: z.array(
     z.object({
       id: z.string(),
@@ -46,13 +42,18 @@ const actionItemsWidgetDataSchema = z.object({
       status: actionItemStatusSchema,
     }),
   ),
+  /** Open, doing and blocked items, uncapped (the list is truncated for display). */
   unfinishedCount: z.number().int().nonnegative(),
   blockedCount: z.number().int().nonnegative(),
 });
 
+export type ActionItemsWidgetData = z.output<
+  typeof actionItemsWidgetDataSchema
+>;
+
 const actionItemsWidget = defineDashboardWidget({
   id: WIDGET_ID,
-  title: "Open action items",
+  title: "Open tasks",
   group: "knowledge",
   placement: "secondary",
   priority: 25,
@@ -62,7 +63,7 @@ const actionItemsWidget = defineDashboardWidget({
   data: actionItemsWidgetDataSchema,
   digest: ({ data }) => ({
     items: [
-      { label: "Open actions", value: String(data.unfinishedCount) },
+      { label: "Open tasks", value: String(data.unfinishedCount) },
       {
         label: "Blocked",
         value: String(data.blockedCount),
@@ -71,30 +72,22 @@ const actionItemsWidget = defineDashboardWidget({
     ],
     // Open work is the board's business; a blocker is what needs someone.
     attention: data.blockedCount,
+    attentionInInbox: ACTION_ITEM_INBOX_SOURCE,
   }),
   view: ({ data }) => ({
     blocks: [
       {
         type: "list",
         id: "action-items",
-        empty: "No action items yet.",
-        items: data.items.map((item) => ({
-          id: item.id,
-          title: item.name,
-          ...(item.description ? { description: item.description } : {}),
-          metadata: item.meta,
-          badges: [
-            {
-              label: item.status,
-              tone: item.status === "blocked" ? "warn" : "neutral",
-            },
-          ],
-        })),
+        empty: "No tasks yet.",
+        items: listBlockItems(data.items, (status) =>
+          status === "blocked" ? "warn" : "neutral",
+        ),
       },
       {
         type: "links",
         items: [
-          { label: "Open the board", target: { launch: { target: "board" } } },
+          { label: "Open Tasks", target: { launch: { target: "board" } } },
         ],
       },
     ],
@@ -119,20 +112,10 @@ function statusOrder(status: ActionItemStatus): number {
   }
 }
 
-function entityTitle(entity: ActionItemEntity): string {
-  const match = entity.content.match(/^#\s+(.+)$/m);
-  return match?.[1]?.trim() ?? entity.id;
-}
-
-function entityBody(entity: ActionItemEntity): string {
-  return entity.content
-    .replace(/^---[\s\S]*?---/m, "")
-    .replace(/^#\s+.+$/m, "")
-    .trim();
-}
-
 export async function buildActionItemsWidgetData(
-  context: EntityPluginContext,
+  context: {
+    readonly entityService: Pick<MemoryEntityService, "listEntities">;
+  },
   visibilityScope: ContentVisibility,
   now: Date = new Date(),
 ): Promise<ActionItemsWidgetData> {
@@ -155,20 +138,16 @@ export async function buildActionItemsWidgetData(
   });
 
   return {
-    items: sorted.slice(0, MAX_ITEMS).map((entity) => {
-      const description = firstSentence(entityBody(entity));
-      const meta = [
-        actionItemSource(entity).place,
-        formatAge(actionItemCapturedAt(entity), now),
-      ].filter((segment) => segment.length > 0);
-      return {
-        id: entity.id,
-        name: entityTitle(entity),
-        ...(description ? { description } : {}),
-        meta,
-        status: entity.metadata.status,
-      };
-    }),
+    items: sorted.slice(0, MAX_ITEMS).map((entity) => ({
+      ...listItemOf(
+        entity,
+        [
+          actionItemSource(entity).place,
+          formatAge(actionItemCapturedAt(entity), now),
+        ].filter((part) => part !== undefined),
+      ),
+      status: entity.metadata.status,
+    })),
     unfinishedCount: unfinished.length,
     blockedCount: unfinished.filter(
       (entity) => entity.metadata.status === "blocked",
@@ -176,24 +155,17 @@ export async function buildActionItemsWidgetData(
   };
 }
 
-export function registerActionItemsWidget(params: {
-  context: EntityPluginContext;
-}): void {
-  const { context } = params;
-  context.messaging.subscribe(
-    SYSTEM_CHANNELS.pluginsRegistered,
-    async (): Promise<{ success: boolean }> => {
-      await registerBuiltInDashboardWidget({
-        context,
-        definition: actionItemsWidget,
-        load: ({ visibilityScope, signal }) => {
-          signal.throwIfAborted();
-          return buildActionItemsWidgetData(context, visibilityScope);
-        },
-      });
-      return { success: true };
+export function registerActionItemsWidget(
+  runtime: Pick<ServiceRuntime, "dashboardWidget">,
+  context: {
+    readonly entityService: Pick<MemoryEntityService, "listEntities">;
+  },
+): void {
+  runtime.dashboardWidget({
+    definition: actionItemsWidget,
+    load: ({ visibilityScope, signal }) => {
+      signal.throwIfAborted();
+      return buildActionItemsWidgetData(context, visibilityScope);
     },
-  );
+  });
 }
-
-export const ACTION_ITEMS_WIDGET_ID: typeof WIDGET_ID = WIDGET_ID;

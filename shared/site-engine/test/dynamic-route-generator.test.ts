@@ -8,6 +8,7 @@ import { RouteRegistry } from "../src/route-registry";
 import type { BaseEntity, ListEntitiesRequest } from "@brains/entity-service";
 import { createSilentLogger } from "@brains/test-utils";
 import { z } from "@brains/utils/zod";
+import { headerlessDocument } from "@brains/utils/markdown-frontmatter";
 
 interface TestViewTemplate {
   name: string;
@@ -314,6 +315,44 @@ describe("DynamicRouteGenerator", () => {
       expect(routeRegistry.get("/books/b/2")?.title).toBe("Book: b/2");
     });
 
+    // A type read as its body: an ordinary read hands back the body, a
+    // source read the stored document, which frames it under an empty header.
+    test.each([
+      ["a block of key: value lines", "---\nkey: value\n---\nAfter the block."],
+      [
+        "a block naming a title and a status",
+        "---\ntitle: Smuggled\nstatus: published\n---\nAfter the block.",
+      ],
+      [
+        "a horizontal rule and a later rule",
+        "---\n\nPart one.\n\n---\n\nPart two.",
+      ],
+      ["a ---js line", "---js\nconsole.log(1)\n---\nAfter."],
+      ["an empty block", "---\n---\nAfter the empty block."],
+    ])(
+      "titles the page of a body that opens with %s from its fields alone",
+      async (_case, body) => {
+        entityTypes.push("note");
+        services.entityService.listEntities = async ({
+          entityType,
+          options,
+        }): Promise<BaseEntity[]> =>
+          entityType === "note"
+            ? [
+                {
+                  ...createMockEntity("n1", "note", "n1"),
+                  content: options?.source ? headerlessDocument(body) : body,
+                },
+              ]
+            : [];
+        templates.push({ name: "note:note-detail", pluginId: "note" });
+
+        await generator.generateEntityRoutes();
+
+        expect(routeRegistry.get("/notes/n1")?.title).toBe("Note: n1");
+      },
+    );
+
     test("renders an entity type's pages with the template its site names", async () => {
       entityTypes.push("topic");
       entities.set("topic", [createMockEntity("mitleid", "topic")]);
@@ -337,6 +376,72 @@ describe("DynamicRouteGenerator", () => {
       );
       expect(routeRegistry.get("/topics")?.sections[0]?.template).toBe(
         "topics:topic-list",
+      );
+    });
+
+    test("titles and describes a type's index as its site says", async () => {
+      entityTypes.push("topic", "note");
+      entities.set("topic", [createMockEntity("mitleid", "topic")]);
+      templates.push(
+        { name: "topics:topic-list", pluginId: "topics" },
+        { name: "note:note-list", pluginId: "note" },
+      );
+      const sited = new DynamicRouteGenerator(services, routeRegistry, {
+        topic: {
+          label: "Topic",
+          paginate: false,
+          index: { title: "Themes — Site", description: "Every theme." },
+        },
+        note: { label: "Note", index: { title: "Notes — Site" } },
+      });
+
+      await sited.generateEntityRoutes();
+
+      expect(routeRegistry.get("/topics")?.title).toBe("Themes — Site");
+      expect(routeRegistry.get("/topics")?.description).toBe("Every theme.");
+      expect(routeRegistry.get("/topics")?.pageLabel).toBe("Topics");
+      expect(routeRegistry.get("/notes")?.title).toBe("Notes — Site");
+      expect(routeRegistry.get("/notes")?.description).toBe("Browse all notes");
+    });
+
+    test("publishes no pages for a type its site says has none", async () => {
+      entityTypes.push("topic", "note");
+      entities.set("topic", [createMockEntity("mitleid", "topic")]);
+      entities.set("note", [createMockEntity("n1", "note")]);
+      templates.push(
+        { name: "topics:topic-list", pluginId: "topics" },
+        { name: "topics:topic-detail", pluginId: "topics" },
+        { name: "note:note-list", pluginId: "note" },
+      );
+      const sited = new DynamicRouteGenerator(services, routeRegistry, {
+        topic: { label: "Topic", pages: false },
+      });
+
+      await sited.generateEntityRoutes();
+
+      expect(routeRegistry.get("/topics")).toBeUndefined();
+      expect(routeRegistry.get("/topics/mitleid")).toBeUndefined();
+      expect(routeRegistry.get("/notes")).toBeDefined();
+    });
+
+    test("describes a detail page by its entry's own description", async () => {
+      entityTypes.push("book");
+      entities.set("book", [
+        {
+          ...createMockEntity("b1", "book", "b1"),
+          metadata: { slug: "b1", description: "A book about pity." },
+        },
+        createMockEntity("b2", "book", "b2"),
+      ]);
+      templates.push({ name: "book:book-detail", pluginId: "book" });
+
+      await generator.generateEntityRoutes();
+
+      expect(routeRegistry.get("/books/b1")?.description).toBe(
+        "A book about pity.",
+      );
+      expect(routeRegistry.get("/books/b2")?.description).toBe(
+        "View book details",
       );
     });
 
@@ -776,6 +881,38 @@ describe("DynamicRouteGenerator", () => {
       expect(detailRoute).toBeDefined();
     });
 
+    test("names a type's index in the menu as its site says, keeping its title", async () => {
+      entityTypes.push("deck");
+      entities.set("deck", [createMockEntity("deck-1", "deck", "deck-1")]);
+      templates.push({
+        name: "decks:deck-list",
+        pluginId: "decks",
+        schema: z.object({}),
+        renderers: {},
+      });
+
+      for (const paginate of [true, false]) {
+        const configuredGenerator = new DynamicRouteGenerator(
+          services,
+          routeRegistry,
+          {
+            deck: {
+              label: "Presentation",
+              paginate,
+              navigation: { label: "Gallery", priority: 20 },
+            },
+          },
+        );
+        await configuredGenerator.generateEntityRoutes();
+
+        const indexRoute = routeRegistry.get("/presentations");
+        expect(indexRoute?.navigation?.label).toBe("Gallery");
+        expect(indexRoute?.navigation?.priority).toBe(20);
+        expect(indexRoute?.title).toBe("Presentations");
+        expect(indexRoute?.pageLabel).toBe("Presentations");
+      }
+    });
+
     test("should handle mixed configured and non-configured entity types", async () => {
       entityTypes.push("post", "topic");
       entities.set("post", [createMockEntity("post-1", "post", "post-1")]);
@@ -1022,15 +1159,56 @@ describe("DynamicRouteGenerator", () => {
 
       await configuredGenerator.generateEntityRoutes();
 
-      // Should only have single index route with limit instead of pagination
+      // A single index route that lists every entity instead of pages
       expect(routeRegistry.get("/essays")).toBeDefined();
       expect(routeRegistry.get("/essays/page/2")).toBeUndefined();
 
       const indexRoute = routeRegistry.get("/essays");
-      expect(indexRoute?.sections[0]?.dataQuery?.query?.["limit"]).toBe(100);
+      expect(indexRoute?.sections[0]?.dataQuery?.query?.["limit"]).toBe(15);
       expect(
         indexRoute?.sections[0]?.dataQuery?.query?.["page"],
       ).toBeUndefined();
+    });
+
+    test("an unpaginated index lists more than a hundred entities", async () => {
+      entityTypes.push("book");
+      entities.set(
+        "book",
+        Array.from({ length: 117 }, (_, i) =>
+          createMockEntity(`book-${i + 1}`, "book"),
+        ),
+      );
+      templates.push({
+        name: "book:book-list",
+        pluginId: "book",
+        schema: z.object({}),
+        renderers: {},
+      });
+
+      await new DynamicRouteGenerator(services, routeRegistry, {
+        book: { label: "Book", paginate: false },
+      }).generateEntityRoutes();
+
+      const indexRoute = routeRegistry.get("/books");
+      expect(indexRoute?.sections[0]?.dataQuery?.query?.["limit"]).toBe(117);
+    });
+
+    test("an unpaginated index of no entities still asks for a page", async () => {
+      entityTypes.push("book");
+      entities.set("book", []);
+      templates.push({
+        name: "book:book-list",
+        pluginId: "book",
+        schema: z.object({}),
+        renderers: {},
+      });
+
+      await new DynamicRouteGenerator(services, routeRegistry, {
+        book: { label: "Book", paginate: false },
+      }).generateEntityRoutes();
+
+      const indexRoute = routeRegistry.get("/books");
+      expect(indexRoute?.sections[0]?.dataQuery?.query?.["limit"]).toBe(1);
     });
 
     test("should generate single page when entities fit in one page", async () => {
@@ -1134,6 +1312,72 @@ describe("DynamicRouteGenerator", () => {
       expect(socialPostDetailRoute?.sections[0]?.template).toBe(
         "social-media:social-post-detail",
       );
+    });
+  });
+
+  describe("listing a large type", () => {
+    const sections = Array.from({ length: 2500 }, (_, i) =>
+      createMockEntity(`section-${i}`, "book-section", `book/${i + 1}`),
+    );
+    let requests: ListEntitiesRequest[];
+    let registeredWhenLastPageAsked: number | undefined;
+
+    beforeEach(() => {
+      requests = [];
+      registeredWhenLastPageAsked = undefined;
+      entityTypes.push("book-section");
+      templates.push({
+        name: "book:book-section-detail",
+        pluginId: "book",
+        schema: z.object({}),
+        renderers: {},
+      });
+      services.entityService.listEntities = async (
+        request,
+      ): Promise<BaseEntity[]> => {
+        requests.push(request);
+        const offset = request.options?.offset ?? 0;
+        const limit = request.options?.limit ?? sections.length;
+        if (offset + limit >= sections.length) {
+          registeredWhenLastPageAsked ??= routeRegistry.size();
+        }
+        return sections.slice(offset, offset + limit);
+      };
+    });
+
+    test("registers every entity's route, a page of entities at a time", async () => {
+      await generator.generateEntityRoutes();
+
+      expect(routeRegistry.size()).toBe(2500);
+      expect(routeRegistry.get("/book-sections/book/2500")).toBeDefined();
+      expect(requests.length).toBe(3);
+      expect(
+        requests.every((request) => (request.options?.limit ?? 0) <= 1000),
+      ).toBe(true);
+      // Routes of earlier pages exist before the last page is read: no page
+      // is held back until the whole type is listed.
+      expect(registeredWhenLastPageAsked).toBe(2000);
+    });
+
+    test("counts an unpaginated index a page at a time, before its entries", async () => {
+      templates.push({
+        name: "book:book-section-list",
+        pluginId: "book",
+        schema: z.object({}),
+        renderers: {},
+      });
+
+      await new DynamicRouteGenerator(services, routeRegistry, {
+        "book-section": { label: "Section", paginate: false },
+      }).generateEntityRoutes();
+
+      const [index] = routeRegistry.list();
+      expect(index?.path).toBe("/sections");
+      expect(index?.sections[0]?.dataQuery?.query?.["limit"]).toBe(2500);
+      expect(routeRegistry.size()).toBe(2501);
+      expect(
+        requests.every((request) => (request.options?.limit ?? 0) <= 1000),
+      ).toBe(true);
     });
   });
 });

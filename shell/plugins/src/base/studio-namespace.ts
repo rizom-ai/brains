@@ -1,17 +1,20 @@
-import type { IMessagingNamespace } from "./context-types";
-import {
-  STUDIO_WORKSPACE_REGISTER_MESSAGE,
-  STUDIO_WORKSPACE_UNREGISTER_MESSAGE,
-  type StudioWorkspaceRegistration,
-  type StudioWorkspaceRegistrationResult,
-  type StudioWorkspaceUnregistration,
-} from "../types/studio-workspace";
+import type {
+  StudioWorkspaceRegistration,
+  StudioWorkspaceRegistrationResult,
+} from "../contracts/studio-workspace-contracts";
+import type { StudioWorkspaceRegistry } from "../operator/studio-workspace-registry";
 
 export interface IStudioNamespace {
-  /** Whether a Studio host is currently mounted. */
+  /**
+   * Whether workspaces can be registered in this process: in every serving
+   * process, Studio or not, and never in a job worker.
+   */
   isAvailable(): boolean;
 
-  /** Register a Studio workspace. Returns false when no Studio host is mounted. */
+  /**
+   * Register a Studio workspace, for Studio and the brain's agent. The reply
+   * carries its URL when a Studio is mounted; false in a job worker.
+   */
   registerWorkspace(
     workspace: Omit<StudioWorkspaceRegistration, "pluginId">,
   ): Promise<StudioWorkspaceRegistrationResult | false>;
@@ -20,59 +23,24 @@ export interface IStudioNamespace {
   unregisterWorkspace(workspaceId?: string): Promise<boolean>;
 }
 
-function hostError(
-  operation: "register" | "unregister",
-  error: string | undefined,
-): Error {
-  return new Error(
-    `Studio workspace ${operation} failed: ${error ?? "unknown host error"}`,
-  );
-}
-
 export function createStudioNamespace(
-  messaging: IMessagingNamespace,
+  registry: StudioWorkspaceRegistry,
   pluginId: string,
-  hasHandler: (channel: string) => boolean,
+  executionOnly: boolean,
 ): IStudioNamespace {
   return {
-    isAvailable: (): boolean => hasHandler(STUDIO_WORKSPACE_REGISTER_MESSAGE),
+    isAvailable: (): boolean => !executionOnly,
     async registerWorkspace(
       workspace,
     ): Promise<StudioWorkspaceRegistrationResult | false> {
-      if (!hasHandler(STUDIO_WORKSPACE_REGISTER_MESSAGE)) return false;
-      const response = await messaging.send<
-        StudioWorkspaceRegistration,
-        StudioWorkspaceRegistrationResult
-      >({
-        type: STUDIO_WORKSPACE_REGISTER_MESSAGE,
-        payload: { ...workspace, pluginId },
-      });
-      if ("noop" in response) {
-        throw hostError("register", undefined);
-      }
-      if (!response.success || response.data === undefined) {
-        throw hostError("register", response.error);
-      }
-      return response.data;
+      if (executionOnly) return false;
+      const { id } = registry.register({ ...workspace, pluginId });
+      const workspaceUrl = registry.workspaceUrlOf(id);
+      return workspaceUrl === undefined ? {} : { workspaceUrl };
     },
 
     async unregisterWorkspace(workspaceId): Promise<boolean> {
-      if (!hasHandler(STUDIO_WORKSPACE_UNREGISTER_MESSAGE)) return false;
-      const payload: StudioWorkspaceUnregistration = {
-        pluginId,
-        ...(workspaceId ? { workspaceId } : {}),
-      };
-      const response = await messaging.send<StudioWorkspaceUnregistration>({
-        type: STUDIO_WORKSPACE_UNREGISTER_MESSAGE,
-        payload,
-      });
-      if ("noop" in response) {
-        throw hostError("unregister", undefined);
-      }
-      if (!response.success) {
-        throw hostError("unregister", response.error);
-      }
-      return true;
+      return registry.withdraw(pluginId, workspaceId);
     },
   };
 }

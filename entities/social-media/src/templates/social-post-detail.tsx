@@ -1,13 +1,14 @@
+import { socialPlatform } from "../platforms";
 import type { JSX } from "react";
-import { formatDate } from "@brains/ui-library";
+import { formatDate } from "@rizom/brain-ui";
+import { Card } from "@rizom/brain-ui";
 import {
   Head,
   Breadcrumb,
   StatusBadge,
-  Card,
   CoverImage,
   type BreadcrumbItem,
-} from "@brains/ui-library";
+} from "@rizom/brain-ui/internal";
 import type { SocialPostView } from "./social-post-view";
 
 export interface SocialPostDetailProps {
@@ -18,6 +19,7 @@ export const SocialPostDetailTemplate = ({
   post,
 }: SocialPostDetailProps): JSX.Element => {
   const title = `Social Post - ${post.frontmatter.platform}`;
+  const platform = socialPlatform(post.frontmatter.platform);
   const description = post.body.slice(0, 160);
 
   const breadcrumbItems: BreadcrumbItem[] = [
@@ -59,7 +61,7 @@ export const SocialPostDetailTemplate = ({
               post.coverImageHeight && (
                 <CoverImage
                   src={post.coverImageUrl}
-                  alt={post.frontmatter.title}
+                  alt={post.coverImageAlt ?? post.frontmatter.title}
                   width={post.coverImageWidth}
                   height={post.coverImageHeight}
                   className="mb-8"
@@ -91,12 +93,12 @@ export const SocialPostDetailTemplate = ({
               {post.frontmatter.platformPostId && (
                 <div>
                   <a
-                    href={`https://www.linkedin.com/feed/update/${post.frontmatter.platformPostId}`}
+                    href={platform.postUrl(post.frontmatter.platformPostId)}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-brand hover:underline"
+                    className="text-accent-text hover:underline"
                   >
-                    View on LinkedIn →
+                    View on {platform.label} →
                   </a>
                 </div>
               )}

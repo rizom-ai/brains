@@ -1,9 +1,10 @@
 import { randomUUID } from "node:crypto";
-import { sha256Base64Url } from "@brains/utils/hash";
+import { hashToken } from "./token-hash";
 import { nowSeconds } from "@brains/utils/date";
-import { and, eq, gt, isNull } from "drizzle-orm";
-import type { AuthRuntimeDatabase } from "./runtime-db";
-import { oauthRefreshTokens } from "./runtime-schema";
+import { and, eq, gt, isNull, sql } from "drizzle-orm";
+import { InvalidGrantError, isApprovalStanding } from "./auth-code-store";
+import type { AuthRuntimeDatabase, AuthRuntimeWriter } from "./runtime-db";
+import { oauthAuthCodes, oauthRefreshTokens } from "./runtime-schema";
 
 const REFRESH_TOKEN_TTL_SECONDS = 30 * 24 * 60 * 60;
 
@@ -23,6 +24,12 @@ export interface IssueRefreshTokenInput {
   clientId: string;
   subject: string;
   scope?: string;
+  /**
+   * The code the client redeemed for it. Its approval is read again as the
+   * token is written, so one redeemed just before a revocation gives no token
+   * after.
+   */
+  redeemedCode?: string;
 }
 
 export interface IssuedRefreshToken {
@@ -39,11 +46,17 @@ export interface RefreshTokenPersistence {
   issueToken(input: IssueRefreshTokenInput): Promise<IssuedRefreshToken>;
   rotateToken(token: string, clientId: string): Promise<ConsumedRefreshToken>;
   revokeToken(token: string, clientId?: string): Promise<boolean>;
-  revokeTokensForSubject(subject: string): Promise<number>;
-}
-
-function hashToken(token: string): string {
-  return sha256Base64Url(token);
+  /**
+   * Whether the connection a refresh token belongs to still stands, by the
+   * token's hash: the token itself, or the last one it was rotated into, is
+   * not revoked, and its client and person are still here.
+   */
+  isConnectionLive(tokenHash: string): Promise<boolean>;
+  /** Pass a transaction to end them with the change they depend on. */
+  revokeTokensForSubject(
+    subject: string,
+    writer?: AuthRuntimeWriter,
+  ): Promise<number>;
 }
 
 function createRefreshToken(): string {
@@ -59,9 +72,26 @@ export class RuntimeRefreshTokenStore implements RefreshTokenPersistence {
 
   async issueToken(input: IssueRefreshTokenInput): Promise<IssuedRefreshToken> {
     const issued = createIssuedRefreshToken(input);
-    await this.database.db
-      .insert(oauthRefreshTokens)
-      .values(refreshTokenToRow(issued.record));
+    const { redeemedCode } = input;
+    await this.database.db.transaction(async (tx) => {
+      if (redeemedCode !== undefined) {
+        const [code] = await tx
+          .select({ codeHash: oauthAuthCodes.codeHash })
+          .from(oauthAuthCodes)
+          .where(
+            and(
+              eq(oauthAuthCodes.codeHash, hashToken(redeemedCode)),
+              isApprovalStanding(this.database.db),
+            ),
+          );
+        if (!code) {
+          throw new InvalidGrantError("Authorization code no longer valid");
+        }
+      }
+      await tx
+        .insert(oauthRefreshTokens)
+        .values(refreshTokenToRow(issued.record));
+    });
     return issued;
   }
 
@@ -142,8 +172,29 @@ export class RuntimeRefreshTokenStore implements RefreshTokenPersistence {
     return revoked.length > 0;
   }
 
-  async revokeTokensForSubject(subject: string): Promise<number> {
-    const revoked = await this.database.db
+  async isConnectionLive(tokenHash: string): Promise<boolean> {
+    // Each step is a primary-key lookup, and an access token lives too short
+    // a time to be many rotations behind.
+    const live = await this.database.db.all(sql`
+      WITH RECURSIVE rotation(token_hash, revoked_at, replaced_by_hash) AS (
+        SELECT token_hash, revoked_at, replaced_by_hash
+        FROM oauth_refresh_tokens
+        WHERE token_hash = ${tokenHash}
+        UNION
+        SELECT next.token_hash, next.revoked_at, next.replaced_by_hash
+        FROM oauth_refresh_tokens AS next
+        JOIN rotation ON next.token_hash = rotation.replaced_by_hash
+      )
+      SELECT 1 FROM rotation WHERE revoked_at IS NULL LIMIT 1
+    `);
+    return live.length > 0;
+  }
+
+  async revokeTokensForSubject(
+    subject: string,
+    writer: AuthRuntimeWriter = this.database.db,
+  ): Promise<number> {
+    const revoked = await writer
       .update(oauthRefreshTokens)
       .set({ revokedAt: nowSeconds() })
       .where(

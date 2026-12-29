@@ -3,7 +3,15 @@ import type {
   IBrainCharacterService,
   IAnchorProfileService,
 } from "@brains/identity-service";
-import { guestInterfaceType } from "@brains/contracts/chat";
+import {
+  guestInterfaceType,
+  getGuestSourceCards,
+  RELATED_READING_ID,
+} from "@brains/contracts/chat";
+import {
+  consultationInterfaceType,
+  networkAskMessage,
+} from "@brains/contracts";
 import { testGuestExecution } from "./fixtures/guest-execution";
 import { createMockMCPService } from "@brains/mcp-service/test";
 import type { Tool, IMCPService } from "@brains/mcp-service";
@@ -13,15 +21,16 @@ import type {
 } from "@brains/conversation-service";
 import { createSilentLogger } from "@brains/test-utils";
 import { AgentService } from "../src/agent-service";
+import {
+  AIProviderDeclinedError,
+  aiProviderDeclinedMessage,
+} from "../src/errors";
 import { EmbeddingUsageMeter } from "../src/embedding-usage-meter";
 import { GenerationUsageMeter } from "../src/generation-usage-meter";
-import {
-  openAiEmbeddingPricingRevision,
-  noModelCallPricing,
-} from "../src/openai-guest-pricing";
+import { noModelCallPricing } from "../src/openai-guest-pricing";
 import { filterToolsForCallOptions } from "../src/brain-agent";
 import { convertToSDKTools } from "../src/sdk-tools";
-import type { AgentConversationStore } from "../src/turn-processor";
+import type { AgentConversationStore } from "../src/turn-message-recorder";
 import type {
   BrainAgent,
   BrainAgentConfig,
@@ -71,6 +80,7 @@ afterEach(async () => {
 });
 
 interface GuestRuntimeHarness {
+  mcp: IMCPService;
   service: AgentService;
   generate: Mock<BrainAgent["generate"]>;
   factory: Mock<BrainAgentFactory>;
@@ -149,6 +159,7 @@ function harness(
   );
   services.push(service);
   return {
+    mcp,
     service,
     generate,
     factory,
@@ -161,6 +172,124 @@ function harness(
     canonicalIdentityResolver,
   };
 }
+
+describe("account consultation boundary", () => {
+  it("only reviews as the local requester, never generates, and dispatches once in the same channel", async () => {
+    const id = "account-ask";
+    const actor = {
+      identity: { kind: "user" as const, userId: "sam" },
+      displayName: "Sam",
+      interfaceType: consultationInterfaceType,
+      role: "user" as const,
+    };
+    const context: ChatContext = {
+      actor,
+      interfaceType: consultationInterfaceType,
+      interfaceId: "web-chat",
+      channelId: id,
+      userPermissionLevel: "public",
+      isAnchor: false,
+    };
+    const h = harness({
+      ...conversation,
+      id,
+      sessionId: id,
+      channelId: id,
+      interfaceType: consultationInterfaceType,
+      personId: "p",
+      metadata: JSON.stringify({ reviewerId: "sam" }),
+    });
+    const question = "Should I use compost?";
+    let sends = 0;
+    const network = tool("network_ask", {
+      handler: async (args, caller) => {
+        expect(caller).toMatchObject({
+          actor: actor.identity,
+          interfaceType: consultationInterfaceType,
+          peerMessageReview: true,
+          userPermissionLevel: "public",
+        });
+        if (
+          sends === 0 &&
+          JSON.stringify(args) === JSON.stringify({ question })
+        )
+          return {
+            needsConfirmation: true,
+            toolName: "network_ask",
+            summary: "To: jo.example",
+            preview: networkAskMessage(question),
+            args: {
+              question,
+              recipients: ["jo.example"],
+              confirmed: true,
+              confirmationToken: "secret-token",
+            },
+          };
+        sends++;
+        return {
+          success: true,
+          data: {
+            answers: [{ agent: "jo.example", answer: "Yes", sources: [] }],
+          },
+        };
+      },
+    });
+    h.mcp.listAgentToolsForPermissionLevel = (): ReturnType<
+      IMCPService["listAgentToolsForPermissionLevel"]
+    > => [{ pluginId: "test", tool: network }];
+    const other = {
+      ...context,
+      actor: {
+        ...actor,
+        identity: { kind: "user" as const, userId: "another" },
+      },
+    };
+    await expect(h.service.chat(question, id, other)).rejects.toThrow(
+      "Consultation unavailable",
+    );
+    await expect(
+      h.service.chat(question, id, { ...context, interfaceType: "web-chat" }),
+    ).rejects.toThrow("Consultation unavailable");
+    const result = await h.service.chat(question, id, context);
+    const [approval] = result.pendingConfirmations ?? [];
+    if (!approval) throw new Error(`Expected a proposal: ${result.text}`);
+    expect(approval.args).toMatchObject({
+      question,
+      recipients: ["jo.example"],
+    });
+    expect((await h.service.chat("yes", id, context)).approvalState).toBe(
+      "waiting",
+    );
+    expect(JSON.stringify(result)).not.toContain("secret-token");
+    for (const wrong of [
+      other,
+      { ...context, channelId: "other" },
+      { ...context, interfaceType: "web-chat" },
+    ]) {
+      const denied = await h.service.confirmPendingAction(
+        id,
+        true,
+        approval.id,
+        wrong,
+      );
+      expect(denied.toolResults).toBeUndefined();
+    }
+    expect(sends).toBe(0);
+    const sent = await h.service.confirmPendingAction(
+      id,
+      true,
+      approval.id,
+      context,
+    );
+    expect(sent.toolResults?.[0]?.data).toMatchObject({
+      answers: [{ agent: "jo.example" }],
+    });
+    await h.service.confirmPendingAction(id, true, approval.id, context);
+    expect(sends).toBe(1);
+    expect(h.generate).not.toHaveBeenCalled();
+    expect(h.conversations.getMessages).not.toHaveBeenCalled();
+  });
+});
 
 describe("guest runtime boundary", () => {
   it("rejects privilege, anchor, actor, source and attachment escalation before model or storage writes", async () => {
@@ -190,7 +319,7 @@ describe("guest runtime boundary", () => {
       },
     ];
     for (const escalation of escalations) {
-      expect(
+      await expect(
         h.service.chat("hello", conversation.id, {
           ...guestContext,
           ...escalation,
@@ -204,13 +333,13 @@ describe("guest runtime boundary", () => {
 
   it("requires reserved runtime limits and rejects oversized input before storage writes", async () => {
     const h = harness();
-    expect(
+    await expect(
       h.service.chat("hello", conversation.id, {
         interfaceType: guestInterfaceType,
         userPermissionLevel: "public",
       }),
     ).rejects.toThrow("Guest execution limits required");
-    expect(
+    await expect(
       h.service.chat(
         "x".repeat(testGuestExecution.limits.messageCharacters + 1),
         conversation.id,
@@ -222,13 +351,48 @@ describe("guest runtime boundary", () => {
     expect(h.generate).not.toHaveBeenCalled();
   });
 
-  it("surfaces failed guest execution as a failure rather than a successful error-text response", () => {
+  it("surfaces failed guest execution as a failure rather than a successful error-text response", async () => {
     const h = harness();
     h.generate.mockImplementationOnce(async () => {
       throw new Error("PRIVATE execution details");
     });
-    expect(
+    await expect(
       h.service.chat("Question", conversation.id, guestContext),
+    ).rejects.toThrow("Guest execution unavailable");
+  });
+
+  it("tells a guest the provider declined, as a failed turn with no settlement and no provider detail", async () => {
+    const h = harness();
+    // A second decline after the one retry reaches the service as this error.
+    h.generate.mockImplementationOnce(async () => {
+      throw new AIProviderDeclinedError(
+        new Error("PRIVATE flagged prompt detail"),
+      );
+    });
+    const response = await h.service.chat(
+      "Question",
+      conversation.id,
+      guestContext,
+    );
+    expect(response).toEqual({
+      text: aiProviderDeclinedMessage,
+      error: aiProviderDeclinedMessage,
+      usage: { promptTokens: 0, completionTokens: 0, totalTokens: 0 },
+    });
+    expect(JSON.stringify(response)).not.toContain("PRIVATE");
+  });
+
+  it("keeps a guest's next failure generic after a declined turn", async () => {
+    const h = harness();
+    h.generate.mockImplementationOnce(async () => {
+      throw new AIProviderDeclinedError(new Error("flagged"));
+    });
+    await h.service.chat("Question", conversation.id, guestContext);
+    h.generate.mockImplementationOnce(async () => {
+      throw new Error("PRIVATE execution details");
+    });
+    await expect(
+      h.service.chat("Another", conversation.id, guestContext),
     ).rejects.toThrow("Guest execution unavailable");
   });
 
@@ -239,7 +403,7 @@ describe("guest runtime boundary", () => {
       { ...conversation, personId: "owner" },
     ]) {
       const h = harness(stored);
-      expect(
+      await expect(
         h.service.chat("hello", conversation.id, guestContext),
       ).rejects.toThrow("Guest conversation unavailable");
       expect(h.generate).not.toHaveBeenCalled();
@@ -250,7 +414,7 @@ describe("guest runtime boundary", () => {
 
   it("denies authenticated runtime access to a guest conversation", async () => {
     const h = harness();
-    expect(
+    await expect(
       h.service.chat("hello", conversation.id, {
         interfaceType: "web-chat",
         userPermissionLevel: "admin",
@@ -364,7 +528,502 @@ describe("guest runtime boundary", () => {
     expect(stored).not.toContain("PRIVATE");
   });
 
-  describe("gives an answer the public pages closest to it as its sources", () => {
+  it("stores a visitor's question and reply as public, with no actor, source or turn facts", async () => {
+    const h = harness();
+    h.generate.mockResolvedValue({
+      text: "Public answer",
+      usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },
+      steps: [
+        {
+          toolCalls: [
+            {
+              toolName: "system_get",
+              toolCallId: "read",
+              input: { entityType: "note", id: "public-note" },
+            },
+          ],
+          toolResults: [
+            {
+              toolName: "system_get",
+              toolCallId: "read",
+              output: {
+                success: true,
+                data: {
+                  entity: {
+                    id: "public-note",
+                    entityType: "note",
+                    content: "Public evidence",
+                    metadata: {
+                      title: "Public note",
+                      url: "https://example.org/source",
+                    },
+                  },
+                },
+              },
+            },
+          ],
+        },
+      ],
+    });
+    await h.service.chat("What is public?", conversation.id, guestContext);
+    expect(h.conversations.addMessage.mock.calls).toEqual([
+      [
+        {
+          conversationId: conversation.id,
+          role: "user",
+          content: "What is public?",
+          metadata: { userPermissionLevel: "public" },
+        },
+      ],
+      [
+        {
+          conversationId: conversation.id,
+          role: "assistant",
+          content: "Public answer",
+          metadata: {
+            userPermissionLevel: "public",
+            cards: [
+              expect.objectContaining({
+                kind: "sources",
+                id: "sources:tool-results",
+              }),
+            ],
+          },
+        },
+      ],
+    ]);
+  });
+
+  describe("keeps guest evidence separate from related reading", () => {
+    const sections = {
+      "foundation:mission": { title: "Our mission", path: "/#mission" },
+      "foundation:why": { title: "Why a foundation", path: "/#why" },
+      "method:check": { title: "Team exercise", path: "/method#exercise" },
+      "hubs:check": { title: "Hub exercise", path: "/hubs#check" },
+      "bad:path": { title: "Wrong host", path: "//elsewhere.example/" },
+    };
+    const entityLinks: NonNullable<AgentConfig["entityLinks"]> = {
+      siteBaseUrl: "brain.example",
+      isCitable: (type: string) =>
+        ["site-content", "agent", "post"].includes(type),
+      citationPages: (type: string) =>
+        type === "site-content" ? sections : undefined,
+      urlFor: (type: string, slug: string) => `/${type}s/${slug}`,
+    };
+    const why = {
+      id: "foundation:why",
+      entityType: "site-content",
+      visibility: "public",
+      metadata: {},
+      content:
+        "The Foundation holds the code as a commons that cannot be sold.",
+    };
+    const docs = {
+      id: "docs.example",
+      entityType: "agent",
+      visibility: "public",
+      metadata: {
+        name: "Docs",
+        status: "approved",
+        slug: "docs-example",
+        url: "https://docs.example/a2a",
+      },
+    };
+    const results = [
+      docs,
+      { ...why, id: "foundation:mission", content: "A different chapter." },
+      why,
+      { ...why, id: "layout:copy" },
+      { ...why, id: "bad:path" },
+      { ...why, visibility: "restricted", id: "foundation:mission" },
+      { ...why, metadata: { status: "draft" }, id: "foundation:mission" },
+    ].map((entity, index) => ({ entity, score: 0.99 - index * 0.03 }));
+
+    it("gives guest readers citation IDs for public pages without modifying tool results", async () => {
+      const tools = convertToSDKTools(
+        [tool("system_search"), tool("system_get")],
+        {
+          conversationId: conversation.id,
+          interfaceType: guestInterfaceType,
+          userPermissionLevel: "public",
+        },
+        { emit: mock(() => {}) },
+        { entityLinks },
+      );
+      const output = { success: true, data: { results } };
+      const search = await tools["system_search"]?.toModelOutput?.({
+        input: {},
+        toolCallId: "search",
+        output,
+      });
+      expect(search).toEqual({
+        type: "json",
+        value: {
+          success: true,
+          data: {
+            results: [
+              {
+                ...results[0],
+                citationId: "cite:local:agent:docs.example",
+                citationTitle: "Docs",
+              },
+              {
+                ...results[1],
+                citationId: "cite:local:site-content:foundation:mission",
+                citationTitle: "Our mission",
+              },
+              {
+                ...results[2],
+                citationId: "cite:local:site-content:foundation:why",
+                citationTitle: "Why a foundation",
+              },
+              ...results.slice(3),
+            ],
+          },
+        },
+      });
+      const read = await tools["system_get"]?.toModelOutput?.({
+        input: {},
+        toolCallId: "get",
+        output: { success: true, data: { entity: why } },
+      });
+      expect(read).toMatchObject({
+        value: {
+          data: {
+            citationId: "cite:local:site-content:foundation:why",
+            citationTitle: "Why a foundation",
+          },
+        },
+      });
+      expect(JSON.stringify(output)).not.toContain("citationId");
+      expect(JSON.stringify(search)).not.toContain("sourceUrl");
+    });
+
+    it("resolves the chosen section before history and reading, even when an earlier hit says the same thing", async () => {
+      const content =
+        "Only your name and email go to the Foundation. Your answers stay in this tab.";
+      const team = { ...why, id: "method:check", content };
+      const hub = { ...team, id: "hubs:check" };
+      const call = { toolName: "system_search", toolCallId: "search" };
+      const text = `${content} [Try the check](cite:local:site-content:method:check).`;
+      const resolved = `${content} [Try the check](https://brain.example/method#exercise).`;
+      const guestAnswerSources = mock(async () => []);
+      const h = harness(conversation, [], { entityLinks, guestAnswerSources });
+      h.generate.mockResolvedValue({
+        text,
+        usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },
+        steps: [
+          {
+            toolCalls: [{ ...call, input: {} }],
+            toolResults: [
+              {
+                ...call,
+                output: {
+                  success: true,
+                  data: {
+                    results: [
+                      { entity: hub, score: 0.99 },
+                      { entity: team, score: 0.71 },
+                    ],
+                  },
+                },
+              },
+            ],
+          },
+        ],
+      });
+      const reply = await h.service.chat(
+        "Can the Foundation see my team check answers?",
+        conversation.id,
+        guestContext,
+      );
+      expect(reply.text).toBe(resolved);
+      expect(getGuestSourceCards(reply.cards)[0]?.sources).toMatchObject([
+        {
+          id: "site-content:method:check",
+          title: "Team exercise",
+          url: "https://brain.example/method#exercise",
+        },
+      ]);
+      expect(sourceIds(reply.cards)).toEqual(["site-content:method:check"]);
+      expect(guestAnswerSources).toHaveBeenCalledWith({ answer: resolved });
+      const stored = JSON.stringify(h.conversations.addMessage.mock.calls);
+      expect(stored).toContain(resolved);
+      expect(stored).not.toContain("cite:local:");
+      expect(stored).not.toContain("hubs:check");
+    });
+
+    it("uses the verified card instead of a duplicate source row in history and related reading", async () => {
+      const call = { toolName: "system_search", toolCallId: "search" };
+      const guestAnswerSources = mock(async () => []);
+      const h = harness(conversation, [], {
+        entityLinks: {
+          ...entityLinks,
+          guestLinkReplacements: {
+            "https://brain.example/old": "https://brain.example/new",
+          },
+        },
+        guestAnswerSources,
+      });
+      const link = "[Why](cite:local:site-content:foundation:why)";
+      const resolved = "[Why](https://brain.example/#why)";
+      const missing = "[Other](cite:local:site-content:not-read)";
+      const body = "A commons.";
+      for (const [row, expected, ids] of [
+        [
+          `Sources: ${link} · Living memory: two ways in · [Mission](/#mission)`,
+          "",
+          ["site-content:foundation:mission", "site-content:foundation:why"],
+        ],
+        [`${link} · ${missing}`, "", ["site-content:foundation:why"]],
+        [`${link} · Our mission`, "", ["site-content:foundation:why"]],
+        [
+          `A useful explanation. ${link} | ${missing}`,
+          "A useful explanation.",
+          ["site-content:foundation:why"],
+        ],
+        [
+          `A useful explanation. ${link} | Do not share your password`,
+          `A useful explanation. ${resolved} | Do not share your password`,
+          ["site-content:foundation:why"],
+        ],
+        [
+          `A useful explanation. ${link}`,
+          `A useful explanation. ${resolved}`,
+          ["site-content:foundation:why"],
+        ],
+        [
+          `Sources: ${link} · [Workshop](/old)`,
+          `Sources: ${resolved} · [Workshop](https://brain.example/new)`,
+          ["site-content:foundation:why"],
+        ],
+        [
+          `**Sources:** ${missing} • ${link} • [No](https://example.org/)`,
+          "",
+          ["site-content:foundation:why"],
+        ],
+        [`Sources: ${missing}`, "", []],
+        [
+          `### Sources\n\n- ${link}\n- ${missing}`,
+          "",
+          ["site-content:foundation:why"],
+        ],
+        [
+          `**Sources:**\n1. ${link}\n2. ${missing}`,
+          "",
+          ["site-content:foundation:why"],
+        ],
+        [
+          `Sources:\n- ${link}\n- Read ${missing} first.`,
+          `Sources:\n- ${resolved}\n- Read Other first.`,
+          ["site-content:foundation:why"],
+        ],
+        [
+          `Instructions:\n- ${link}\n- ${missing}`,
+          `Instructions:\n- ${resolved}\n- Other`,
+          ["site-content:foundation:why"],
+        ],
+        [
+          `Sources: [**Why**][ref] · ${missing}\n\n[ref]: cite:local:site-content:foundation:why`,
+          "",
+          ["site-content:foundation:why"],
+        ],
+        [
+          `Sources: ${link} · \`${missing}\``,
+          `Sources: ${resolved} · \`${missing}\``,
+          ["site-content:foundation:why"],
+        ],
+        [
+          `See ${missing} and ${link}.`,
+          `See Other and ${resolved}.`,
+          ["site-content:foundation:why"],
+        ],
+        [
+          `${link} · Do not share your password`,
+          `${resolved} · Do not share your password`,
+          ["site-content:foundation:why"],
+        ],
+        [
+          `${link} · ${missing}\n\nAnother paragraph.`,
+          `${resolved} · Other\n\nAnother paragraph.`,
+          ["site-content:foundation:why"],
+        ],
+      ] as const) {
+        const text = `${body}\n\n${row}`;
+        h.generate.mockResolvedValue({
+          text,
+          usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },
+          steps: [
+            {
+              toolCalls: [{ ...call, input: {} }],
+              toolResults: [
+                { ...call, output: { success: true, data: { results } } },
+              ],
+            },
+          ],
+        });
+        const reply = await h.service.chat(
+          "Why?",
+          conversation.id,
+          guestContext,
+        );
+        const answer = expected ? `${body}\n\n${expected}` : body;
+        expect(reply.text).toBe(answer);
+        expect(sourceIds(reply.cards)).toEqual([...ids]);
+        expect(guestAnswerSources).toHaveBeenLastCalledWith({ answer });
+        expect(
+          JSON.stringify(h.conversations.addMessage.mock.calls.at(-1)),
+        ).toContain(JSON.stringify(answer));
+      }
+    });
+
+    it("never resolves a guessed URL, unread section, failed read or a previous turn's ID", async () => {
+      const h = harness(conversation, [], { entityLinks });
+      const call = { toolName: "system_get", toolCallId: "get" };
+      const text =
+        "[Why](cite:local:site-content:foundation:why) · [Check](/hubs#check) · [Overview](https://brain.example/work#work) · [Home](https://brain.example/)";
+      for (const [output, expected] of [
+        [
+          { success: true, data: { entity: why } },
+          "[Why](https://brain.example/#why)",
+        ],
+        [{ success: false, error: "Unavailable" }, "Why"],
+        [
+          {
+            success: true,
+            data: { entity: { ...why, metadata: { status: "draft" } } },
+          },
+          "Why",
+        ],
+        [
+          {
+            success: true,
+            data: { entity: { ...why, visibility: "restricted" } },
+          },
+          "Why",
+        ],
+      ] as const) {
+        h.generate.mockResolvedValue({
+          text,
+          usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },
+          steps: [
+            {
+              toolCalls: [{ ...call, input: {} }],
+              toolResults: [{ ...call, output }],
+            },
+          ],
+        });
+        const reply = await h.service.chat(
+          "Where?",
+          conversation.id,
+          guestContext,
+        );
+        expect(reply.text).toBe(`${expected} · Check · Overview · Home`);
+        expect(sourceIds(reply.cards)).toEqual(
+          expected === "Why" ? [] : ["site-content:foundation:why"],
+        );
+      }
+    });
+
+    it("uses the current answer's exact section, quotation or profile, not a higher score", async () => {
+      const h = harness(conversation, [], {
+        entityLinks,
+        guestAnswerSources: async () => [
+          {
+            id: "agent:docs.example",
+            entityId: "docs.example",
+            entityType: "agent",
+            source: "agent",
+            title: "Docs",
+            url: "https://brain.example/agents/docs-example",
+          },
+        ],
+      });
+      const call = { toolName: "system_search", toolCallId: "search" };
+      for (const [question, text, ids] of [
+        [
+          "Example?",
+          "`[Why a foundation](cite:local:site-content:foundation:why)`",
+          [],
+        ],
+        [
+          "Used?",
+          "No.\n\n[unused]: cite:local:site-content:foundation:why",
+          [],
+        ],
+        [
+          "Unknown?",
+          "[Why a foundation](cite:local:site-content:not-read)",
+          [],
+        ],
+        [
+          "Which profile?",
+          "[Learn more](cite:local:agent:docs.example)",
+          ["agent:docs.example"],
+        ],
+        [
+          "One or two?",
+          "[First](cite:local:site-content:foundation:why) [again](cite:local:site-content:foundation:why)",
+          ["site-content:foundation:why"],
+        ],
+        [
+          "What is protected?",
+          "See [the reason](https://brain.example/#why).",
+          ["site-content:foundation:why"],
+        ],
+        [
+          "What else?",
+          "See [the aim](/#mission).",
+          ["site-content:foundation:mission"],
+        ],
+        [
+          "And why?",
+          "It is a commons that cannot be sold.",
+          ["site-content:foundation:why"],
+        ],
+        [
+          "Who can help?",
+          "See Docs and [another site](https://elsewhere.example/#why).",
+          [],
+        ],
+        [
+          "Tell me about Docs",
+          "Docs is the documentation Brain.",
+          ["agent:docs.example"],
+        ],
+      ] as const) {
+        h.generate.mockResolvedValue({
+          text,
+          usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },
+          steps: [
+            {
+              toolCalls: [{ ...call, input: {} }],
+              toolResults: [
+                { ...call, output: { success: true, data: { results } } },
+              ],
+            },
+          ],
+        });
+        const reply = await h.service.chat(
+          question,
+          conversation.id,
+          guestContext,
+        );
+        expect(sourceIds(reply.cards)).toEqual([...ids]);
+        if (ids[0] === "agent:docs.example")
+          expect(getGuestSourceCards(reply.cards)[0]?.sources).toEqual([
+            {
+              id: ids[0],
+              entityId: "docs.example",
+              entityType: "agent",
+              source: "agent",
+              title: "Docs",
+              url: "https://brain.example/agents/docs-example",
+            },
+          ]);
+      }
+    });
+
     // The lookup found a social post about an essay; the answer is about the essay.
     const lookupSteps = [
       {
@@ -405,7 +1064,7 @@ describe("guest runtime boundary", () => {
       source: "post",
       entityType: "post",
       entityId: "hiding-in-plain-sight",
-      url: "/essays/hiding-in-plain-sight",
+      url: "https://brain.example/essays/hiding-in-plain-sight",
     };
     function sourceIds(cards: unknown): string[] {
       return (Array.isArray(cards) ? cards : []).flatMap((card: unknown) =>
@@ -420,7 +1079,60 @@ describe("guest runtime boundary", () => {
       );
     }
 
-    it("instead of what the lookups happened to return", async () => {
+    it("allows exact site corrections without inventing evidence, unlinks guesses and keeps recommendations separate", async () => {
+      const section = {
+        id: "site-content:foundation:why",
+        source: "site-content",
+        entityType: "site-content",
+        entityId: "foundation:why",
+        title: "Why a foundation",
+        url: "https://brain.example/#why",
+      };
+      const mission = {
+        ...section,
+        id: "site-content:foundation:mission",
+        entityId: "foundation:mission",
+        title: "Our mission",
+        url: "https://brain.example/#mission",
+      };
+      const replacements = {
+        "https://brain.example/old": section.url,
+        "https://other.example/teams": "https://other.example/#teams",
+      };
+      const h = harness(conversation, [], {
+        entityLinks: { ...entityLinks, guestLinkReplacements: replacements },
+        guestAnswerSources: async () => [section, mission, essay],
+      });
+      const text =
+        "[Local](/old) [Peer](https://other.example/teams) [Mission](https://brain.example/#mission) [Elsewhere](https://elsewhere.example/old) [Query](/old?q=1) [Anchor](/old#keep) `[/old](/old)`";
+      h.generate.mockResolvedValue({
+        text,
+        usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },
+        steps: [],
+      });
+      const response = await h.service.chat(
+        "What is this?",
+        conversation.id,
+        guestContext,
+      );
+      const corrected =
+        "[Local](https://brain.example/#why) [Peer](https://other.example/#teams) Mission Elsewhere Query Anchor `[/old](/old)`";
+      expect(response.text).toBe(corrected);
+      expect(JSON.stringify(h.conversations.addMessage.mock.calls)).toContain(
+        corrected,
+      );
+      expect(getGuestSourceCards(response.cards)).toEqual([]);
+      expect(response.cards).toEqual([
+        {
+          kind: "sources",
+          id: RELATED_READING_ID,
+          title: "Related reading",
+          sources: [mission, essay],
+        },
+      ]);
+    });
+
+    it("does not turn an incidental lookup or later recommendation into evidence", async () => {
       const guestAnswerSources = mock(async () => [essay]);
       const h = harness(conversation, [], { guestAnswerSources });
       h.generate.mockResolvedValue({
@@ -436,19 +1148,186 @@ describe("guest runtime boundary", () => {
       expect(guestAnswerSources).toHaveBeenCalledWith({
         answer: "Storage is not memory.",
       });
-      expect(sourceIds(response.cards)).toEqual(["post:hiding-in-plain-sight"]);
+      expect(getGuestSourceCards(response.cards)).toEqual([]);
+      expect(response.cards).toEqual([
+        {
+          kind: "sources",
+          id: RELATED_READING_ID,
+          title: "Related reading",
+          sources: [essay],
+        },
+      ]);
       const stored = JSON.stringify(h.conversations.addMessage.mock.calls);
       expect(stored).toContain("post:hiding-in-plain-sight");
       expect(stored).not.toContain("social-post:announcement");
     });
 
-    it("keeps the lookups' sources when the closest pages cannot be found", async () => {
+    it("does not offer peer calls and still resolves only vetted peer IDs in a recorded result", async () => {
+      const peer = {
+        ...essay,
+        brain: { name: "Jo", url: "https://jo.example/" },
+        url: "https://jo.example/a(b)?q=1&x=2",
+      };
+      const rpc = {
+        ...peer,
+        id: "agent:jo.example",
+        entityType: "agent",
+        entityId: "jo.example",
+        source: "agent",
+        url: "https://jo.example/a2a",
+      };
+      const output = { success: true, data: { sources: [peer, rpc] } };
+      const tools = convertToSDKTools(
+        [tool("network_ask")],
+        {
+          conversationId: conversation.id,
+          interfaceType: guestInterfaceType,
+          userPermissionLevel: "public",
+        },
+        { emit: mock(() => {}) },
+        { entityLinks },
+      );
+      expect(tools["network_ask"]).toBeUndefined();
+      const h = harness(conversation, [], { entityLinks });
+      const call = { toolName: "network_ask", toolCallId: "ask" };
+      h.generate.mockResolvedValue({
+        text: "[Jo's essay](cite:peer:post:hiding-in-plain-sight) [Profile](cite:peer:agent:jo.example)",
+        usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },
+        steps: [
+          {
+            toolCalls: [{ ...call, input: {} }],
+            toolResults: [{ ...call, output }],
+          },
+        ],
+      });
+      const reply = await h.service.chat(
+        "What does Jo say?",
+        conversation.id,
+        guestContext,
+      );
+      expect(reply.text).toBe(
+        "[Jo's essay](<https://jo.example/a(b)?q=1&amp;x=2>) Profile",
+      );
+      expect(getGuestSourceCards(reply.cards)[0]?.sources).toMatchObject([
+        { id: peer.id, url: peer.url, brain: peer.brain },
+        { id: rpc.id, brain: peer.brain },
+      ]);
+    });
+
+    it("does not choose between competing peer URLs for the same ID", async () => {
+      const h = harness(conversation, [], { entityLinks });
+      const call = { toolName: "network_ask", toolCallId: "ask" };
+      const sources = ["jo", "sam"].map((name) => ({
+        ...essay,
+        brain: { name },
+        url: `https://${name}.example/essay`,
+      }));
+      h.generate.mockResolvedValue({
+        text: "[Essay](cite:peer:post:hiding-in-plain-sight)",
+        usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },
+        steps: [
+          {
+            toolCalls: [{ ...call, input: {} }],
+            toolResults: [
+              { ...call, output: { success: true, data: { sources } } },
+            ],
+          },
+        ],
+      });
+      const reply = await h.service.chat(
+        "What do they say?",
+        conversation.id,
+        guestContext,
+      );
+      expect(reply.text).toBe("Essay");
+      expect(sourceIds(reply.cards)).toEqual([essay.id]);
+    });
+
+    it("keeps a responding peer rather than replacing it with nearby directory profiles", async () => {
+      const profile = {
+        id: "agent:jo.example",
+        source: "agent",
+        entityType: "agent",
+        entityId: "jo.example",
+        title: "Jo",
+        url: "https://example.org/agents/jo",
+      };
+      const peer = {
+        ...profile,
+        url: "https://jo.example/",
+        brain: { name: "Jo", url: "https://jo.example/" },
+      };
+      const h = harness(conversation, [], {
+        guestAnswerSources: async () => [
+          profile,
+          { ...profile, id: "agent:other.example", entityId: "other.example" },
+          essay,
+        ],
+      });
+      const call = { toolName: "network_ask", toolCallId: "ask" };
+      h.generate.mockResolvedValue({
+        text: "Jo recommends the essay.",
+        usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },
+        steps: [
+          {
+            toolCalls: [
+              { toolName: "system_get", toolCallId: "lookup", input: {} },
+            ],
+            toolResults: [
+              {
+                toolName: "system_get",
+                toolCallId: "lookup",
+                output: {
+                  success: true,
+                  data: {
+                    entity: {
+                      id: profile.entityId,
+                      entityType: "agent",
+                      metadata: { name: "Jo", url: "https://jo.example/a2a" },
+                    },
+                  },
+                },
+              },
+            ],
+          },
+          {
+            toolCalls: [{ ...call, input: {} }],
+            toolResults: [
+              { ...call, output: { success: true, data: { sources: [peer] } } },
+            ],
+          },
+        ],
+      });
+      const reply = await h.service.chat(
+        "What does Jo suggest?",
+        conversation.id,
+        guestContext,
+      );
+      expect(sourceIds(reply.cards)).toEqual([peer.id, essay.id]);
+      expect(getGuestSourceCards(reply.cards)).toEqual([
+        {
+          kind: "sources",
+          id: "sources:tool-results",
+          title: "Retrieved sources",
+          sources: [peer],
+        },
+      ]);
+      expect(reply.cards?.[1]).toMatchObject({
+        id: RELATED_READING_ID,
+        sources: [essay],
+      });
+      expect(JSON.stringify(h.conversations.addMessage.mock.calls)).toContain(
+        '"brain":{"name":"Jo"',
+      );
+    });
+
+    it("keeps the explicitly named lookup when the index fails", async () => {
       const guestAnswerSources = mock(async () => {
         throw new Error("index unavailable");
       });
       const h = harness(conversation, [], { guestAnswerSources });
       h.generate.mockResolvedValue({
-        text: "Storage is not memory.",
+        text: "The Announcement says storage is not memory.",
         usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },
         steps: lookupSteps,
       });
@@ -458,6 +1337,59 @@ describe("guest runtime boundary", () => {
         guestContext,
       );
       expect(sourceIds(response.cards)).toEqual(["social-post:announcement"]);
+    });
+
+    it("retains a direct essay read with or without a higher-ranked profile", async () => {
+      const call = { toolName: "system_get", toolCallId: "article" };
+      const entity = {
+        entityType: "post",
+        id: "example",
+        visibility: "public",
+        metadata: {
+          title: "Example",
+          url: "https://brain.example/essays/example",
+          status: "published",
+        },
+      };
+      const profile = {
+        id: "agent:docs.example",
+        source: "agent",
+        entityType: "agent",
+        entityId: "docs.example",
+        title: "Docs",
+        url: "https://brain.example/agents/docs-example",
+      };
+      for (const pages of [[], [profile, essay]]) {
+        const h = harness(conversation, [], {
+          guestAnswerSources: async () => pages,
+        });
+        h.generate.mockResolvedValue({
+          text: "See [the essay](https://brain.example/essays/example).",
+          usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },
+          steps: [
+            {
+              toolCalls: [{ ...call, input: {} }],
+              toolResults: [
+                { ...call, output: { success: true, data: { entity } } },
+              ],
+            },
+          ],
+        });
+        const response = await h.service.chat(
+          "Tell me about memory",
+          conversation.id,
+          guestContext,
+        );
+        expect(response.text).toBe(
+          "See [the essay](https://brain.example/essays/example).",
+        );
+        expect(sourceIds(getGuestSourceCards(response.cards))).toEqual([
+          "post:example",
+        ]);
+        expect(sourceIds(response.cards)).toEqual(
+          pages.length ? ["post:example", essay.id] : ["post:example"],
+        );
+      }
     });
 
     it("only for a visitor's answer", async () => {
@@ -554,6 +1486,47 @@ describe("guest runtime boundary", () => {
         askedBefore: { faqId: "how-does-rizom-keep-memory" },
       });
     });
+    it("stores the FAQ's reply as public, with its sources and the FAQ it came from", async () => {
+      const h = harness(conversation, [], {
+        guestAskedBefore: async () => askedBefore,
+      });
+      await h.service.chat(
+        "How does Rizom keep memory?",
+        conversation.id,
+        guestContext,
+      );
+      expect(h.conversations.addMessage.mock.calls).toEqual([
+        [
+          {
+            conversationId: conversation.id,
+            role: "user",
+            content: "How does Rizom keep memory?",
+            metadata: { userPermissionLevel: "public" },
+          },
+        ],
+        [
+          {
+            conversationId: conversation.id,
+            role: "assistant",
+            content: askedBefore.answer,
+            metadata: {
+              userPermissionLevel: "public",
+              cards: [
+                expect.objectContaining({
+                  kind: "sources",
+                  id: "sources:tool-results",
+                }),
+              ],
+              askedBefore: { faqId: askedBefore.faqId },
+              faqCapture: {
+                faqId: askedBefore.faqId,
+                question: askedBefore.faqQuestion,
+              },
+            },
+          },
+        ],
+      ]);
+    });
     it.each(["hit", "miss", "error"] as const)(
       "settles confirmation and preflight embeddings on a %s",
       async (outcome) => {
@@ -563,7 +1536,7 @@ describe("guest runtime boundary", () => {
           generationUsage,
           embeddingUsage,
           guestAskedBefore: async () => {
-            embeddingUsage.record("text-embedding-3-small", 1200);
+            embeddingUsage.record("openai:text-embedding-3-small", 1200);
             const call = generationUsage.begin("gpt-5.6-luna");
             if (!call) throw new Error("Missing generation measurement");
             if (outcome === "error")
@@ -640,7 +1613,7 @@ describe("guest runtime boundary", () => {
       const embeddingUsage = EmbeddingUsageMeter.createFresh();
       const guestAskedBefore = mock(async () => {
         // Finding the FAQ embeds the question.
-        embeddingUsage.record("text-embedding-3-small", 12);
+        embeddingUsage.record("openai:text-embedding-3-small", 12);
         return askedBefore;
       });
       const h = harness(conversation, [], { guestAskedBefore, embeddingUsage });
@@ -652,7 +1625,7 @@ describe("guest runtime boundary", () => {
       expect(response.guestSettlement?.usage.embeddingTokens).toBe(12);
       expect(response.guestSettlement?.cost).toMatchObject({
         state: "known",
-        pricing: `${noModelCallPricing}+${openAiEmbeddingPricingRevision}`,
+        pricing: `${noModelCallPricing}+openai-text-embedding-3-small-2026-09-30`,
       });
     });
 
@@ -723,13 +1696,13 @@ describe("guest runtime boundary", () => {
     const embeddingUsage = EmbeddingUsageMeter.createFresh();
     const guestAnswerSources = mock(async () => {
       // Finding the answer's sources embeds the answer.
-      embeddingUsage.record("text-embedding-3-small", 40);
+      embeddingUsage.record("openai:text-embedding-3-small", 40);
       return [];
     });
     const h = harness(conversation, [], { guestAnswerSources, embeddingUsage });
     h.generate.mockImplementation(async () => {
       // The model's own search embeds its query.
-      embeddingUsage.record("text-embedding-3-small", 10);
+      embeddingUsage.record("openai:text-embedding-3-small", 10);
       return {
         text: "Public answer",
         steps: [],
@@ -748,7 +1721,7 @@ describe("guest runtime boundary", () => {
       };
     });
     // Embeddings outside the turn are not its cost.
-    embeddingUsage.record("text-embedding-3-small", 1_000);
+    embeddingUsage.record("openai:text-embedding-3-small", 1_000);
     const response = await h.service.chat(
       "What is public?",
       conversation.id,
@@ -758,7 +1731,7 @@ describe("guest runtime boundary", () => {
     expect(response.guestSettlement?.cost).toEqual({
       state: "known",
       microUsd: 10,
-      pricing: `test-revision+${openAiEmbeddingPricingRevision}`,
+      pricing: `test-revision+openai-text-embedding-3-small-2026-09-30`,
     });
   });
 
@@ -861,7 +1834,7 @@ describe("guest runtime boundary", () => {
 
   it("rejects guest approval execution without enumerating pending actions", async () => {
     const h = harness();
-    expect(
+    await expect(
       h.service.confirmPendingAction(
         conversation.id,
         true,
@@ -893,7 +1866,7 @@ describe("guest tool dispatch", () => {
       filterToolsForCallOptions(tools, {
         interfaceType: guestInterfaceType,
       }).map((entry) => entry.name),
-    ).toEqual(["system_search", "system_get", "system_list", "network_ask"]);
+    ).toEqual(["system_search", "system_get", "system_list"]);
   });
 
   it("filters at SDK conversion too and does not broadcast guest queries", async () => {
@@ -912,7 +1885,7 @@ describe("guest tool dispatch", () => {
     expect(Object.keys(tools)).toEqual(["system_search"]);
     const execute = tools["system_search"]?.execute;
     if (!execute) throw new Error("Expected guest read tool");
-    await execute({}, { toolCallId: "read", messages: [] });
+    await execute({}, { toolCallId: "read", messages: [], context: {} });
     expect(read.handler).toHaveBeenCalledWith(
       {},
       expect.objectContaining({
@@ -938,7 +1911,7 @@ describe("guest tool dispatch", () => {
       );
       const execute = tools[read.name]?.execute;
       if (!execute) throw new Error("Expected guest read tool");
-      return execute({}, { toolCallId: "read", messages: [] });
+      return execute({}, { toolCallId: "read", messages: [], context: {} });
     }
 
     it("passes a lookup's own answer to the model, so it can correct its request", async () => {
@@ -989,7 +1962,7 @@ describe("guest tool dispatch", () => {
     });
   });
 
-  it("rechecks tool declarations at dispatch rather than relying only on initial filtering", () => {
+  it("rechecks tool declarations at dispatch rather than relying only on initial filtering", async () => {
     const read = tool("system_search");
     const tools = convertToSDKTools(
       [read],
@@ -1003,8 +1976,8 @@ describe("guest tool dispatch", () => {
     const execute = tools["system_search"]?.execute;
     if (!execute) throw new Error("Expected reviewed read");
     read.sideEffects = "writes";
-    expect(
-      execute({}, { toolCallId: "changed", messages: [] }),
+    await expect(
+      execute({}, { toolCallId: "changed", messages: [], context: {} }),
     ).rejects.toThrow("Guest execution denied");
     expect(read.handler).not.toHaveBeenCalled();
   });

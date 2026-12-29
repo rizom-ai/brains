@@ -2,12 +2,12 @@ import { describe, it, expect, beforeEach, afterEach, mock } from "bun:test";
 import { createSilentLogger } from "@brains/test-utils";
 import { createId } from "@brains/utils/id";
 import { createJobQueueDatabase } from "../src/db";
-import {
-  JobQueueRepository,
-  type AtomicJobData,
-  type JobAttemptClaim,
-  type JobQueueWriteTransactionClient,
-} from "../src/job-queue-repository";
+import { JobQueueRepository } from "../src/job-queue-repository";
+import type {
+  AtomicJobData,
+  JobQueueWriteTransactionClient,
+} from "../src/job-queue-writes";
+import type { JobAttemptClaim } from "../src/job-attempt-claim";
 import { JOB_STATUS } from "../src/schemas";
 import type { InsertJobQueue } from "../src/schema/job-queue";
 import type { JobQueueDbConfig } from "../src/types";
@@ -70,6 +70,21 @@ class CommitConflictTransaction implements Transaction {
 
   public get closed(): boolean {
     return this.delegate.closed;
+  }
+}
+
+/** A transaction that records the statements it runs. */
+class RecordingTransaction extends CommitConflictTransaction {
+  private readonly recorded: InStatement[];
+
+  constructor(delegate: Transaction, recorded: InStatement[]) {
+    super(delegate, { commitCalls: 0, remainingFailures: 0 });
+    this.recorded = recorded;
+  }
+
+  public override execute(statement: InStatement): Promise<ResultSet> {
+    this.recorded.push(statement);
+    return super.execute(statement);
   }
 }
 
@@ -537,6 +552,10 @@ describe("JobQueueRepository fenced attempts", () => {
       workerSessionId: "session-b",
       retryCount: 1,
       lastError: "Attempt lease expired",
+      lastErrorPublic: {
+        code: "deadline_exceeded",
+        message: "The execution deadline was exceeded",
+      },
     });
   });
 
@@ -592,6 +611,59 @@ describe("JobQueueRepository fenced attempts", () => {
         100,
       ),
     ).toBe(false);
+  });
+
+  // A stalled process (suspend, VM pause) wakes with its lease lapsed and its
+  // handler still running: its own poll must not take the job a second time.
+  it("does not hand a session a job it is still executing once its lease lapses", async () => {
+    const job = createTestJob();
+    await repository.insert(job);
+    await repository.startWorkerSession("worker-a", "session-a", 10_000, 5_000);
+    const running = claimOptions({ leaseDurationMs: 100 });
+    await repository.claimNextReady(running);
+
+    const reclaimed = await repository.claimNextReady(
+      claimOptions({
+        now: 10_200,
+        attemptId: createId(),
+        executingJobIds: [job.id],
+      }),
+    );
+
+    expect(reclaimed).toBeNull();
+    expect(await repository.getStatus(job.id)).toMatchObject({
+      status: JOB_STATUS.PROCESSING,
+      attemptId: running.attemptId,
+      retryCount: 0,
+    });
+    expect(
+      await repository.renewAttemptLease(
+        job.id,
+        running.attemptId,
+        10_300,
+        100,
+      ),
+    ).toBe(true);
+  });
+
+  it("does not terminally fail a job its own session is still executing", async () => {
+    const job = createTestJob({ maxRetries: 0 });
+    await repository.insert(job);
+    await repository.startWorkerSession("worker-a", "session-a", 10_000, 5_000);
+    await repository.claimNextReady(claimOptions({ leaseDurationMs: 100 }));
+
+    const reclaimed = await repository.claimNextReady(
+      claimOptions({
+        now: 10_200,
+        attemptId: createId(),
+        executingJobIds: [job.id],
+      }),
+    );
+
+    expect(reclaimed).toBeNull();
+    expect((await repository.getStatus(job.id))?.status).toBe(
+      JOB_STATUS.PROCESSING,
+    );
   });
 
   it("renews long-running attempt and worker-session liveness with fenced heartbeats", async () => {
@@ -869,6 +941,10 @@ describe("JobQueueRepository fenced attempts", () => {
       status: JOB_STATUS.FAILED,
       retryCount: 1,
       lastError: "Attempt lease expired",
+      lastErrorPublic: {
+        code: "deadline_exceeded",
+        message: "The execution deadline was exceeded",
+      },
       completedAt: first.now + 1,
     });
     expect(stored?.runtimeUpdatedAt).not.toBeNull();
@@ -1049,6 +1125,153 @@ describe("JobQueueRepository fenced attempts", () => {
     }
   });
 
+  it("finds a batch's jobs through the root-job index, not by reading the queue", async () => {
+    const plan = await client.execute({
+      sql: `EXPLAIN QUERY PLAN
+        SELECT * FROM job_queue
+        WHERE json_extract(metadata, '$.rootJobId') = ?
+        ORDER BY createdAt, id`,
+      args: ["batch-1"],
+    });
+
+    expect(plan.rows.map((row) => String(row["detail"]))).toEqual([
+      expect.stringContaining(
+        "SEARCH job_queue USING INDEX idx_job_queue_root_job",
+      ),
+    ]);
+  });
+
+  it("lists a batch's jobs in the order they were queued", async () => {
+    const batchJob = (id: string, createdAt: number): TestInsertJob =>
+      createTestJob({
+        id,
+        createdAt,
+        metadata: { operationType: "data_processing", rootJobId: "batch-1" },
+      });
+    await repository.insert(batchJob("second", 2_000));
+    await repository.insert(
+      createTestJob({
+        id: "other",
+        metadata: { operationType: "data_processing", rootJobId: "batch-2" },
+      }),
+    );
+    await repository.insert(batchJob("first", 1_000));
+
+    const jobs = await repository.getJobsByRootJobId("batch-1");
+
+    expect(jobs.map((job) => job.id)).toEqual(["first", "second"]);
+  });
+
+  it("deduplicates by key among many other keys' active jobs", async () => {
+    await Promise.all(
+      Array.from({ length: 50 }, (_, index) =>
+        repository.insert(
+          createTestJob({
+            type: "type:a",
+            metadata: {
+              operationType: "data_processing",
+              rootJobId: `other-${index}`,
+              deduplicationKey: `other-${index}`,
+            },
+          }),
+        ),
+      ),
+    );
+    const target = createTestJob({
+      id: "target-job",
+      type: "type:a",
+      metadata: {
+        operationType: "data_processing",
+        rootJobId: "target-job",
+        deduplicationKey: "target",
+      },
+    });
+    await repository.insert(target);
+
+    const repeated = await repository.enqueueAtomic({
+      jobData: createAtomicTestJob({
+        type: "type:a",
+        metadata: {
+          operationType: "data_processing",
+          rootJobId: "repeated",
+          deduplicationKey: "target",
+        },
+      }),
+      strategy: "skip",
+      deduplicationKey: "target",
+    });
+    const fresh = createAtomicTestJob({
+      type: "type:a",
+      metadata: {
+        operationType: "data_processing",
+        rootJobId: "fresh",
+        deduplicationKey: "fresh",
+      },
+    });
+    const inserted = await repository.enqueueAtomic({
+      jobData: fresh,
+      strategy: "skip",
+      deduplicationKey: "fresh",
+    });
+
+    expect(repeated).toEqual({ kind: "skipped", jobId: target.id });
+    expect(inserted).toEqual({ kind: "inserted", jobId: fresh.id });
+  });
+
+  it("finds a key's active jobs through the deduplication index, not by reading the type's", async () => {
+    const database = createJobQueueDatabase(config);
+    const statements: InStatement[] = [];
+    const recordingClient: JobQueueWriteTransactionClient = {
+      transaction: async (mode) =>
+        new RecordingTransaction(
+          await database.client.transaction(mode),
+          statements,
+        ),
+    };
+    const recording = new JobQueueRepository(
+      database.db,
+      recordingClient,
+      `${database.url}:dedup-plan-test`,
+      createSilentLogger(),
+    );
+
+    try {
+      await recording.enqueueAtomic({
+        jobData: createAtomicTestJob({
+          type: "type:a",
+          metadata: {
+            operationType: "data_processing",
+            rootJobId: "planned",
+            deduplicationKey: "planned-key",
+          },
+        }),
+        strategy: "skip",
+        deduplicationKey: "planned-key",
+      });
+      const candidates = statements.find(
+        (statement) =>
+          typeof statement !== "string" &&
+          /^\s*SELECT/u.test(statement.sql) &&
+          statement.sql.includes("deduplicationKey"),
+      );
+      if (!candidates || typeof candidates === "string") {
+        throw new Error("Expected the candidate query to filter by key");
+      }
+      const plan = await client.execute({
+        sql: `EXPLAIN QUERY PLAN ${candidates.sql}`,
+        args: candidates.args ?? [],
+      });
+
+      expect(plan.rows.map((row) => String(row["detail"]))).toEqual([
+        expect.stringContaining(
+          "SEARCH job_queue USING INDEX idx_job_queue_deduplication",
+        ),
+      ]);
+    } finally {
+      database.client.close();
+    }
+  });
+
   it("releases insert preparation when replay resolves to a duplicate", async () => {
     const database = createJobQueueDatabase(config);
     const commitState: CommitConflictState = {
@@ -1183,7 +1406,7 @@ describe("JobQueueRepository fenced attempts", () => {
     const job = createAtomicTestJob({ type: "type:a" });
 
     try {
-      void expect(
+      await expect(
         committingRepository.enqueueAtomic({
           jobData: job,
           strategy: "skip",
@@ -1220,7 +1443,7 @@ describe("JobQueueRepository fenced attempts", () => {
     );
 
     try {
-      void expect(
+      await expect(
         exhaustedRepository.enqueueAtomic({
           jobData: createAtomicTestJob({
             type: "type:a",
@@ -1253,7 +1476,7 @@ describe("JobQueueRepository fenced attempts", () => {
     );
 
     try {
-      void expect(
+      await expect(
         failingRepository.enqueueAtomic({
           jobData: createAtomicTestJob(),
           strategy: "skip",
@@ -1358,6 +1581,10 @@ describe("JobQueueRepository fenced attempts", () => {
       id: job.id,
       type: "skill:project",
       status: JOB_STATUS.FAILED,
+      lastErrorPublic: {
+        code: "no_handler",
+        message: "No handler is available for this capability",
+      },
       retryCount: 0,
       completedAt: 20_000,
       runtimeUpdatedAt: 20_000,

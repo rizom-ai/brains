@@ -1,4 +1,4 @@
-import type { AuthAccountPluginSettingsField } from "@brains/auth-service/account-contracts";
+import type { AuthAccountPluginSettingsField } from "@brains/contracts";
 
 /**
  * A settings form's values in the types its fields declare: a checkbox is
@@ -33,4 +33,16 @@ export function settingInputType(
   if (field.control === "url" || field.control === "number")
     return field.control;
   return "text";
+}
+
+/**
+ * A settings form's title as it reads inside a sentence: "Mailbox" becomes
+ * "mailbox" in "Disconnect mailbox", while a name with capitals of its own,
+ * such as "LinkedIn", keeps them.
+ */
+export function settingsNoun(title: string): string {
+  const rest = title.slice(1);
+  return rest === rest.toLowerCase()
+    ? `${title.slice(0, 1).toLowerCase()}${rest}`
+    : title;
 }

@@ -1,0 +1,33 @@
+{
+  "name": "@brains/paperstage-format",
+  "license": "AGPL-3.0-only",
+  "version": "0.2.0-alpha.1281",
+  "description": "The paperstage format: outline parser, frontmatter, and the page and script that present it",
+  "dependencies": {
+    "@brains/contracts": "workspace:*",
+    "@brains/utils": "workspace:*",
+    "@brains/webfonts": "workspace:*",
+    "paperstage": "^0.18.0",
+    "pdfjs-dist": "^6.4.299",
+    "pngjs": "^7.0.0",
+    "react": "^19.2.7"
+  },
+  "devDependencies": {
+    "@brains/typescript-config": "workspace:*",
+    "@types/pngjs": "^6.0.5",
+    "@types/react": "^19.2.17",
+    "bun-types": "^1.5.0",
+    "react-dom": "^19.2.7",
+    "typescript": "^7.1.2"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./import-scripts": "./src/import-scripts.ts"
+  },
+  "private": true,
+  "scripts": {
+    "test": "bun test",
+    "typecheck": "bun check --no-script --declaration"
+  },
+  "type": "module"
+}

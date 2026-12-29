@@ -1,6 +1,6 @@
 import { createMockEntityService } from "@brains/entity-service/test";
 import { describe, test, expect, beforeEach, afterEach } from "bun:test";
-import { markdownToHtml } from "@brains/ui-library";
+import { markdownToHtml } from "@rizom/brain-ui/internal";
 import { promises as fs, mkdtempSync } from "fs";
 import { join } from "path";
 import { tmpdir } from "os";
@@ -62,11 +62,50 @@ describe("ImageBuildService", () => {
     if (!resolved) return;
 
     expect(resolved.src).toContain(".webp");
+    // The file as stored, for readers that take only JPEG or PNG.
+    expect(resolved.original).toBe("/images/cover-photo.png");
     expect(resolved.srcset).toBeDefined();
     expect(resolved.srcset).toContain("480w");
     expect(resolved.srcset).toContain("960w");
     expect(resolved.width).toBe(960);
     expect(resolved.height).toBe(480);
+  });
+
+  test("resolves an asset-backed image from its stored bytes", async () => {
+    const png = await createTestPng(2000, 1000);
+    const reads: unknown[] = [];
+    let ref = "";
+    const mockEntityService = createMockEntityService({
+      getEntityImpl: async (request) => {
+        reads.push(request);
+        return {
+          id: "cover-photo",
+          entityType: "image",
+          content: ref,
+          visibility: "public" as const,
+          metadata: {
+            format: "png",
+            mediaType: "image/png",
+            width: 2000,
+            height: 1000,
+          },
+          created: new Date().toISOString(),
+          updated: new Date().toISOString(),
+          contentHash: "abc123",
+        };
+      },
+    });
+    ref = (await mockEntityService.stageAsset(png)).ref;
+
+    const service = new ImageBuildService(mockEntityService, logger, imagesDir);
+    await service.resolveAll(["cover-photo"], new AbortController().signal);
+
+    expect(service.get("cover-photo")?.src).toContain(".webp");
+    // Read at the build's own scope: the default, public, never widened.
+    expect(reads[0]).not.toHaveProperty("visibilityScope");
+    expect(
+      (await fs.readFile(join(imagesDir, "cover-photo.png"))).equals(png),
+    ).toBe(true);
   });
 
   test("rejects an already cancelled image batch before entity reads", async () => {
@@ -75,7 +114,7 @@ describe("ImageBuildService", () => {
     const controller = new AbortController();
     controller.abort(new Error("cancel image preparation"));
 
-    expect(
+    await expect(
       service.resolveAll(["cover-photo"], controller.signal),
     ).rejects.toThrow("cancel image preparation");
   });
@@ -107,6 +146,62 @@ describe("ImageBuildService", () => {
 
     expect(resolved.src).toBe("/images/tiny-icon.png");
     expect(resolved.srcset).toBeUndefined();
+  });
+
+  test("resolves an image a page names as it is prepared, once however often asked, naming its largest", async () => {
+    const dataUrl = await createTestDataUrl(1200, 600);
+    let reads = 0;
+    const mockEntityService = createMockEntityService({
+      getEntityImpl: async () => {
+        reads++;
+        return {
+          id: "sky",
+          entityType: "image",
+          content: dataUrl,
+          visibility: "public",
+          metadata: { format: "png" },
+          created: new Date().toISOString(),
+          updated: new Date().toISOString(),
+          contentHash: "sky",
+        };
+      },
+    });
+    const service = new ImageBuildService(mockEntityService, logger, imagesDir);
+    const signal = new AbortController().signal;
+
+    const [first, second] = await Promise.all([
+      service.resolve("sky", signal),
+      service.resolve("sky", signal),
+    ]);
+
+    expect(reads).toBe(1);
+    expect(second).toEqual(first);
+    expect(first?.largest).toMatch(/^\/images\/[0-9a-f]{16}-1200w\.webp$/);
+    expect(service.get("sky")).toEqual(first);
+    expect(await service.resolve("sky", signal)).toEqual(first);
+    expect(reads).toBe(1);
+  });
+
+  test("keeps both scanned and on-demand originals inside the build's image directory", async () => {
+    const content = await createTestDataUrl(10, 10);
+    const reader = createMockEntityService({
+      getEntityImpl: async ({ id }) => ({
+        id,
+        entityType: "image",
+        content,
+        visibility: "public",
+        metadata: { format: "png" },
+        created: new Date().toISOString(),
+        updated: new Date().toISOString(),
+        contentHash: "test",
+      }),
+    });
+    const service = new ImageBuildService(reader, logger, imagesDir);
+    const signal = new AbortController().signal;
+    await service.resolveAll(["../outside"], signal);
+    await service.resolve("../other", signal);
+    expect(await fs.readdir(outputDir)).toEqual(["images"]);
+    expect(service.getMap()).toEqual({});
   });
 
   test("should return undefined for missing image entities", async () => {

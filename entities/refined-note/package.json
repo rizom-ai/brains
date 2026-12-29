@@ -1,0 +1,32 @@
+{
+  "name": "@brains/refined-note",
+  "license": "AGPL-3.0-only",
+  "version": "0.2.0-alpha.1281",
+  "description": "Worked-out notes written from plain notes, which they replace",
+  "dependencies": {
+    "@brains/sdk": "workspace:*",
+    "@brains/utils": "workspace:*"
+  },
+  "devDependencies": {
+    "@brains/app": "workspace:*",
+    "@brains/content-service": "workspace:*",
+    "@brains/contracts": "workspace:*",
+    "@brains/entity-service": "workspace:*",
+    "@brains/plugins": "workspace:*",
+    "@brains/test-utils": "workspace:*",
+    "@brains/typescript-config": "workspace:*",
+    "@types/bun": "^1.5.0",
+    "bun-types": "^1.5.0",
+    "typescript": "^7.1.2"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "private": true,
+  "scripts": {
+    "eval": "cd evals && bun run brain-eval",
+    "test": "bun test",
+    "typecheck": "bun check --no-script --declaration"
+  },
+  "type": "module"
+}

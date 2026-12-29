@@ -11,6 +11,7 @@ type SaveStyle =
   | "validationDetails"
   | "conflict"
   | "conflictTitle"
+  | "conflictHead"
   | "conflictCopy"
   | "reload"
   | "wrap"
@@ -84,13 +85,20 @@ export const saveStyles: Record<SaveStyle, stylex.StyleXStyles> = stylex.create(
       maxWidth: 430,
       marginInline: 0,
       padding: "12px 14px",
-      border:
-        "1px solid color-mix(in srgb, var(--console-warn) 45%, transparent)",
+      borderWidth: 1,
+      borderStyle: "solid",
+      borderColor: "color-mix(in srgb, var(--console-warn) 45%, transparent)",
       borderRadius: 8,
       backgroundColor:
         "color-mix(in srgb, var(--console-warn) 7%, var(--console-card))",
       boxShadow: "0 12px 30px color-mix(in srgb, black 12%, transparent)",
       overflowWrap: "anywhere",
+    },
+    conflictHead: {
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "space-between",
+      gap: 8,
     },
     conflictTitle: {
       marginBottom: 4,

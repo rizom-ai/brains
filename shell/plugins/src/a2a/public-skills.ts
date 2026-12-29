@@ -1,3 +1,4 @@
+import type { BaseEntity, ICoreEntityService } from "@brains/entity-service";
 import type { IShell } from "../interfaces";
 import { skillDataSchema } from "./skill-data-schema";
 
@@ -25,6 +26,39 @@ function normalizeSkillId(value: string): string {
   return normalized.length > 0 ? normalized : "skill";
 }
 
+/** Skill records as a card lists them: valid ones only, ids normalized. */
+function cardSkillsOf(entities: readonly BaseEntity[]): PublicSkill[] {
+  return entities
+    .map((entity) => skillDataSchema.safeParse(entity.metadata))
+    .filter((result) => result.success)
+    .map(({ data }) => ({
+      id: normalizeSkillId(data.name),
+      name: data.name,
+      description: data.description,
+      tags: data.tags,
+      examples: data.examples,
+    }))
+    .slice(0, MAX_PUBLIC_CARD_SKILLS);
+}
+
+/**
+ * The skills a brain shows only to the brains it trusts: its shared skill
+ * records, never public or restricted ones. A failed read throws, so the
+ * caller can answer with the public card rather than a partial one.
+ */
+export async function listSharedCardSkills(
+  reads: Pick<ICoreEntityService, "hasEntityType" | "listEntities">,
+): Promise<PublicSkill[]> {
+  if (!reads.hasEntityType("skill")) return [];
+  const entities = await reads.listEntities({
+    entityType: "skill",
+    options: { filter: { visibilityScope: "shared" } },
+  });
+  return cardSkillsOf(
+    entities.filter((entity) => entity.visibility === "shared"),
+  );
+}
+
 export function createPublicSkillsNamespace(
   shell: IShell,
 ): IPublicSkillsNamespace {
@@ -47,19 +81,8 @@ export function createPublicSkillsNamespace(
         }
 
         if (entities !== undefined) {
-          const skills = entities
-            .map((entity) => skillDataSchema.safeParse(entity.metadata))
-            .filter((result) => result.success)
-            .map(({ data }) => ({
-              id: normalizeSkillId(data.name),
-              name: data.name,
-              description: data.description,
-              tags: data.tags,
-              examples: data.examples,
-            }));
-          if (skills.length > 0) {
-            return skills.slice(0, MAX_PUBLIC_CARD_SKILLS);
-          }
+          const skills = cardSkillsOf(entities);
+          if (skills.length > 0) return skills;
         }
       }
 

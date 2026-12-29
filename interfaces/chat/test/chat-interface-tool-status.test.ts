@@ -1,8 +1,9 @@
 import { describe, it, expect, mock, afterEach, setSystemTime } from "bun:test";
 import { PermissionService } from "@brains/plugins/test";
 import {
-  ChatInterface,
+  createChatPlugin,
   MockChatSdk,
+  baseMatrixConfig,
   baseSlackConfig,
   createMessage,
   createPlugin,
@@ -202,7 +203,7 @@ describe("ChatInterface tool status and progress", () => {
   });
 
   it("removes completed Slack tool status when the final response arrives", async () => {
-    const plugin = new ChatInterface({ adapters: { slack: baseSlackConfig } });
+    const plugin = createChatPlugin({ adapters: { slack: baseSlackConfig } });
     const toolInterface = withToolActivity(plugin);
     const threadId = "slack:C123:1712345678.000100";
     suite.agentService.chat.mockImplementationOnce(
@@ -261,6 +262,47 @@ describe("ChatInterface tool status and progress", () => {
     });
   });
 
+  it("posts no tool status in a Matrix room, only the answer", async () => {
+    const plugin = createChatPlugin({ adapters: { matrix: baseMatrixConfig } });
+    const toolInterface = withToolActivity(plugin);
+    const threadId = "matrix:!room:brain.test";
+    suite.agentService.chat.mockImplementationOnce(
+      async (_message, conversationId) => {
+        const activity = {
+          toolName: "system_search",
+          conversationId,
+          interfaceType: "matrix",
+          channelId: threadId,
+        };
+        await toolInterface.handleToolActivityEvent({
+          type: "tool:invoking",
+          ...activity,
+        });
+        await toolInterface.handleToolActivityEvent({
+          type: "tool:completed",
+          ...activity,
+        });
+        return {
+          text: "At Marrow Quay.",
+          usage: { promptTokens: 1, completionTokens: 2, totalTokens: 3 },
+        };
+      },
+    );
+    await suite.harness.installPlugin(plugin);
+    const chat = MockChatSdk.instances[0];
+    const thread = createThread({
+      id: threadId,
+      channelId: threadId,
+      adapter: { name: "matrix" },
+    });
+
+    await chat?.handlers.mentions[0]?.(thread, createMessage());
+
+    expect(thread.post).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(thread.post.mock.calls)).toContain("At Marrow Quay.");
+    expect(thread.startTyping).toHaveBeenCalled();
+  });
+
   it("ignores non-Discord progress events even when a Discord thread is tracked", async () => {
     suite.agentService.chat.mockResolvedValueOnce({
       text: "Queued build.",
@@ -308,7 +350,7 @@ describe("ChatInterface tool status and progress", () => {
       adapter: { name: "slack" },
       post: mock((_message: MockPostMessage) => Promise.resolve(sentMessage)),
     });
-    const plugin = new ChatInterface({ adapters: { slack: baseSlackConfig } });
+    const plugin = createChatPlugin({ adapters: { slack: baseSlackConfig } });
     await suite.harness.installPlugin(plugin);
     const chat = MockChatSdk.instances[0];
 
@@ -377,7 +419,7 @@ describe("ChatInterface tool status and progress", () => {
       adapter: { name: "slack" },
       post: mock((_message: MockPostMessage) => Promise.resolve(sentMessage)),
     });
-    const plugin = new ChatInterface({ adapters: { slack: baseSlackConfig } });
+    const plugin = createChatPlugin({ adapters: { slack: baseSlackConfig } });
     await suite.harness.installPlugin(plugin);
     const chat = MockChatSdk.instances[0];
 
@@ -553,6 +595,40 @@ describe("ChatInterface tool status and progress", () => {
     );
   });
 
+  it("leaves a Discord thread's tracked response alone when another installed interface started the job", async () => {
+    suite.agentService.chat.mockResolvedValueOnce({
+      text: "Queued build.",
+      usage: { promptTokens: 1, completionTokens: 2, totalTokens: 3 },
+      toolResults: [{ toolName: "site_build", jobId: "job-123" }],
+    });
+    const sentMessage = createSentMessage();
+    const thread = createThread({
+      post: mock((_message: MockPostMessage) => Promise.resolve(sentMessage)),
+    });
+    const plugin = createPlugin();
+    await suite.harness.installPlugin(plugin);
+    const chat = MockChatSdk.instances[0];
+
+    await chat?.handlers.mentions[0]?.(thread, createMessage());
+    // An author-defined interface whose channel type is also "discord".
+    await suite.harness.sendMessage("job-progress", {
+      id: "job-123",
+      type: "job",
+      status: "completed",
+      message: "Done",
+      metadata: {
+        rootJobId: "job-123",
+        operationType: "content_operations",
+        operationTarget: "Site",
+        interfaceType: "discord",
+        interfaceId: "@other/discord-bridge:discord",
+        channelId: thread.id,
+      },
+    });
+
+    expect(sentMessage.edit).not.toHaveBeenCalled();
+  });
+
   it("posts and edits standalone Discord progress when no agent response is tracked", async () => {
     suite.agentService.chat.mockResolvedValueOnce({
       text: "Starting background build.",
@@ -584,6 +660,7 @@ describe("ChatInterface tool status and progress", () => {
         operationTarget: "Deck",
         interfaceType: "discord",
         channelId: thread.id,
+        readers: { kind: "place", permissionLevel: "public" },
       },
     });
     await suite.harness.sendMessage("job-progress", {
@@ -597,6 +674,7 @@ describe("ChatInterface tool status and progress", () => {
         operationTarget: "Deck",
         interfaceType: "discord",
         channelId: thread.id,
+        readers: { kind: "place", permissionLevel: "public" },
       },
     });
 
@@ -638,6 +716,7 @@ describe("ChatInterface tool status and progress", () => {
         operationTarget: "Deck",
         interfaceType: "discord",
         channelId: thread.id,
+        readers: { kind: "place", permissionLevel: "public" },
       },
     });
 
@@ -680,6 +759,7 @@ describe("ChatInterface tool status and progress", () => {
         operationTarget: "Deck",
         interfaceType: "discord",
         channelId: thread.id,
+        readers: { kind: "place", permissionLevel: "public" },
       },
     });
     await suite.harness.sendMessage("job-progress", {
@@ -693,6 +773,7 @@ describe("ChatInterface tool status and progress", () => {
         operationTarget: "Deck",
         interfaceType: "discord",
         channelId: thread.id,
+        readers: { kind: "place", permissionLevel: "public" },
       },
     });
 

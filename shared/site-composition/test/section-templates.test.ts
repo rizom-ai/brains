@@ -1,10 +1,12 @@
 import { describe, expect, test } from "bun:test";
-import { createElement as h } from "react";
+import { createElement as h, type ReactElement } from "react";
 import { defineSection, sectionGroup, z } from "@rizom/site";
+import { renderToStaticMarkup } from "react-dom/server";
 import {
   sectionToTemplate,
   sectionGroupToTemplates,
 } from "../src/section-templates";
+import { PageLanguageContext } from "../src/page-language";
 
 /** A component that ignores props — assignable to any section ComponentType. */
 const noop = (): ReturnType<typeof h> => h("span", null);
@@ -94,7 +96,9 @@ describe("sectionToTemplate", () => {
     expect(formatter.parse(formatter.format(value))).toEqual(value);
   });
 
-  test("uses the section title as H1 and title-cases derived field labels", () => {
+  // The compact layout (docs/external-plugin-authoring.md, The stored format): no title line, a
+  // single-line value as a labeled line, read back from either layout.
+  test("writes the compact layout with title-cased field labels, and reads the sectioned one", () => {
     const { formatter } = sectionToTemplate(
       "cta",
       defineSection(z.object({ buttonText: z.string() }), noop, {
@@ -105,8 +109,12 @@ describe("sectionToTemplate", () => {
     if (!formatter) throw new Error("expected a formatter");
 
     const md = formatter.format({ buttonText: "Go" });
-    expect(md).toContain("# Call To Action");
-    expect(md).toContain("## Button Text");
+    expect(md).not.toContain("# Call To Action");
+    expect(md).toContain("Button Text");
+    expect(formatter.parse(md)).toEqual({ buttonText: "Go" });
+    expect(
+      formatter.parse("# Call To Action\n\n## Button Text\n\nGo\n"),
+    ).toEqual({ buttonText: "Go" });
   });
 
   test("throws at definition time on an unsupported field schema", () => {
@@ -152,5 +160,74 @@ describe("sectionGroupToTemplates", () => {
 
     expect(Object.keys(templates)).toEqual(["hero", "note"]);
     expect(templates["hero"]?.name).toBe("hero");
+  });
+});
+
+describe("sectionToTemplate drawings per language", () => {
+  const lineSchema = z.object({ line: z.string() });
+  const template = sectionToTemplate(
+    "cover",
+    defineSection(lineSchema, ({ line }) => h("h1", null, line), {
+      title: "Cover",
+      description: "d",
+      components: {
+        "zh-TW": ({ line }) => h("h1", { className: "vertical" }, line),
+      },
+    }),
+  );
+  const Component = template.layout?.component;
+
+  function render(language: string | undefined): string {
+    if (!Component) throw new Error("the template has no component");
+    const Draw = (): ReactElement<unknown> => Component({ line: "你好" });
+    return renderToStaticMarkup(
+      h(PageLanguageContext.Provider, { value: language }, h(Draw)),
+    );
+  }
+
+  test("draws the section the language's own way on its pages", () => {
+    expect(render("zh-TW")).toBe('<h1 class="vertical">你好</h1>');
+    expect(render("zh-tw")).toBe('<h1 class="vertical">你好</h1>');
+  });
+
+  test("draws it the default way in any other language", () => {
+    expect(render("en")).toBe("<h1>你好</h1>");
+    expect(render(undefined)).toBe("<h1>你好</h1>");
+  });
+});
+
+describe("a section drawn from a data source", () => {
+  const shelf = defineSection(z.object({ heading: z.string() }), noop, {
+    title: "Shelf",
+    description: "d",
+    dataSource: "shelf",
+  });
+
+  test("names the source the site registered for it", () => {
+    const templates = sectionGroupToTemplates(
+      sectionGroup("library", { shelf }),
+      {
+        dataSourceId: (localId) => `@fixture/site:${localId}`,
+      },
+    );
+    expect(templates["shelf"]?.dataSourceId).toBe("@fixture/site:shelf");
+  });
+
+  test("is refused where nothing registers its source", () => {
+    expect(() => sectionToTemplate("shelf", shelf)).toThrow(
+      'Section "shelf" reads data source "shelf", which only a site registers',
+    );
+  });
+
+  test("a section without one names no source", () => {
+    const plain = defineSection(z.object({ heading: z.string() }), noop, {
+      title: "Plain",
+      description: "d",
+    });
+    expect(
+      sectionToTemplate("plain", plain, {
+        dataSourceId: (localId) => `@fixture/site:${localId}`,
+      }).dataSourceId,
+    ).toBeUndefined();
   });
 });

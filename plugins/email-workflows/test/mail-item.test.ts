@@ -1,10 +1,10 @@
+import { createMailItemPlugin } from "./email-workflows-plugins";
 import { describe, expect, it } from "bun:test";
 import type { InboundEmail } from "@brains/contracts";
 import { applyVisibilityToMarkdown } from "@brains/plugins";
 import { createPluginHarness } from "@brains/plugins/test";
 
 import {
-  MailItemPlugin,
   createMailItemProjection,
   createUnclassifiedMailItemProjection,
   mailItemAdapter,
@@ -59,13 +59,10 @@ const frontmatter: MailItemFrontmatter = {
   receivedAt: email.receivedAt,
   source: {
     ref: email.sourceRef,
-    senderKey:
-      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
     threadKey:
       "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
     threadOrdinal: 2,
     personId: "prsn_sender",
-    domain: "example.com",
   },
   senderLabel: "Canonical Sender · example.com",
   organization: classification.organization,
@@ -91,6 +88,10 @@ describe("mail-item entity", () => {
       priority: "high",
       status: "new",
       needsReply: true,
+      bulk: false,
+      // A header written before automated mail was told apart states
+      // neither flag, and still reads.
+      automated: false,
       receivedAt: email.receivedAt,
       threadKey:
         "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
@@ -149,12 +150,6 @@ describe("mail-item entity", () => {
     expect(
       mailItemFrontmatterSchema.safeParse({
         ...frontmatter,
-        source: { ...frontmatter.source, senderKey: "sender@example.com" },
-      }).success,
-    ).toBe(false);
-    expect(
-      mailItemFrontmatterSchema.safeParse({
-        ...frontmatter,
         senderLabel: "sender@example.com",
       }).success,
     ).toBe(false);
@@ -205,6 +200,56 @@ describe("mail-item entity", () => {
       if (sourceValue) expect(serialized).not.toContain(sourceValue);
     }
     expect(serialized).toContain("Canonical Sender · example.com");
+  });
+
+  // A file in the next stored form (docs/external-plugin-authoring.md, The stored format) states
+  // its source as flat keys; every reader reads the source nested.
+  it("reads a document in the next form with its source nested", () => {
+    const nested = mailItemAdapter.createMailItemContent(
+      frontmatter,
+      classification.summary,
+    );
+    const next = nested.replace(
+      /^source:\n((?: {2}.*\n)+)/m,
+      (_, held: string) =>
+        held.replace(/^ {2}ref:/m, "sourceRef:").replace(/^ {2}/gm, ""),
+    );
+    expect(next).toContain("sourceRef: ");
+    expect(next).not.toContain("source:");
+
+    expect(mailItemAdapter.parseMailItemContent(next)).toEqual(
+      mailItemAdapter.parseMailItemContent(nested),
+    );
+    expect(mailItemAdapter.fromMarkdown(next).metadata).toEqual(
+      mailItemAdapter.fromMarkdown(nested).metadata,
+    );
+  });
+
+  it("keeps only the source fields a reader uses", () => {
+    for (const projection of [
+      createMailItemProjection(email, classification),
+      createUnclassifiedMailItemProjection(email),
+    ]) {
+      expect(
+        mailItemAdapter.parseMailItemContent(projection.content).frontmatter
+          .source,
+      ).toEqual({
+        ref: email.sourceRef,
+        threadKey: expect.stringMatching(/^[a-f0-9]{64}$/),
+        personId: "prsn_sender",
+      });
+    }
+  });
+
+  it("retires the sender hash and domain stored by earlier releases", async () => {
+    const harness = createPluginHarness({ logContext: "mail-item-test" });
+    await harness.installPlugin(createMailItemPlugin());
+
+    expect(
+      harness.getEntityRegistry().getEntityTypeConfig("mail-item")
+        .retiredFields,
+    ).toEqual(["source.senderKey", "source.domain"]);
+    await harness.reset();
   });
 
   it("derives safe contact labels for classified and unclassified mail", () => {
@@ -296,7 +341,7 @@ describe("mail-item entity", () => {
       registeredEntityType = entityType;
       validator = candidate;
     };
-    await harness.installPlugin(new MailItemPlugin());
+    await harness.installPlugin(createMailItemPlugin());
     const projection = createMailItemProjection(email, classification);
     const entity = mailItemSchema.parse({
       ...projection,
@@ -307,15 +352,17 @@ describe("mail-item entity", () => {
 
     expect(registeredEntityType).toBe("mail-item");
     if (!validator) throw new Error("Persist validator was not registered");
-    expect(
+    await expect(
       validator({ ...entity, visibility: "public" }, { operation: "create" }),
     ).rejects.toThrow("Mail items must have restricted visibility");
-    expect(validator(entity, { operation: "create" })).resolves.toBeUndefined();
+    await expect(
+      validator(entity, { operation: "create" }),
+    ).resolves.toBeUndefined();
     const invalidUnclassifiedContent = mailItemAdapter.createMailItemContent(
       { ...frontmatter, category: null },
       classification.summary,
     );
-    expect(
+    await expect(
       validator(
         { ...entity, content: invalidUnclassifiedContent },
         { operation: "create" },
@@ -340,7 +387,6 @@ describe("mail item restricted export round-trip", () => {
         receivedAt,
         source: {
           ref: "imap:inbound",
-          senderKey: "a".repeat(64),
           threadKey,
           threadOrdinal: 7,
         },
@@ -350,17 +396,10 @@ describe("mail item restricted export round-trip", () => {
     );
     const partial = mailItemAdapter.fromMarkdown(content);
     if (!partial.metadata) throw new Error("Expected mail metadata");
-    const serialized = mailItemAdapter.toMarkdown({
-      id: "mail-round-trip",
-      entityType: "mail-item",
-      content,
-      metadata: partial.metadata,
-      created: receivedAt,
-      updated: receivedAt,
-      contentHash: "hash",
-      visibility: "restricted",
-    });
-    const exported = applyVisibilityToMarkdown(serialized, "restricted");
+    // The stored document, exported with its visibility, as the declared
+    // type exports it (the export round-trip on the real store is pinned in
+    // packages/brain-cli/test/email-workflows-runtime.test.ts).
+    const exported = applyVisibilityToMarkdown(content, "restricted");
 
     const parsed = mailItemAdapter.parseMailItemContent(exported);
 

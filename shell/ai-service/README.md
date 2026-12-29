@@ -19,7 +19,7 @@ import { AIService } from "@brains/ai-service";
 
 const aiService = AIService.getInstance(
   {
-    apiKey: process.env.AI_API_KEY,
+    providerKeys: { anthropic: process.env.ANTHROPIC_API_KEY },
     model: "claude-haiku-4-5",
   },
   logger,
@@ -68,7 +68,7 @@ Defaults:
 - `maxTokens`: `1000`
 - `webSearch`: `true`
 - no default text model is invented; text generation requires `model`
-- default image model is `gpt-image-1.5`
+- default image model is `gpt-image-2`
 
 ## Provider selection
 
@@ -83,7 +83,7 @@ Examples:
 
 Image provider selection works similarly via `imageModel`:
 
-- `gpt-image-1.5` → OpenAI
+- `gpt-image-2` → OpenAI
 - `gemini-3-pro-image-preview` → Google
 - `google:gemini-3-pro-image-preview` → Google with prefix stripped
 
@@ -107,6 +107,12 @@ const agentService = AgentService.getInstance(
   { agentFactory },
 );
 ```
+
+Pending approvals expire 15 minutes after the agent requests them. Each has its
+own deadline, independent of conversation activity and idle actor eviction.
+Expiry closes the approval card without dispatching the tool. After dispatch,
+the service records the tool's outcome even if the caller disconnects during
+the action or the optional follow-up reply.
 
 Caller cancellation remains prompt and retains its original reason.
 `AgentService.shutdown()` closes turn admission, interrupts observations, and

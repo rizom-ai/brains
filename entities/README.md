@@ -1,20 +1,20 @@
-# Entity Plugins
+# Entity Packages
 
-Entity plugins define content types — each owns one entity type with its schema, adapter, and optional generation handler, templates, datasources, and projection rules.
+Entity packages define content types — each owns one entity type with its schema, adapter, and optional generation handler, templates, datasources, and projection rules.
 
-Entity plugins extend `EntityPlugin` and have **zero tools**. Entity CRUD goes through the system plugin's shared create, update, and delete tools.
+Each is a `defineEntityPackage` definition and has **zero tools**. Entity CRUD goes through the system plugin's shared create, update, and delete tools.
 
 ## Create flow pattern
 
 `system_create` is the single entry point for entity creation.
 
-If an entity type needs custom create behavior, its plugin should override `EntityPlugin.interceptCreate()`.
-That interceptor can:
+If an entity type needs custom create behavior, it declares `create` routes, matched by the shape of the request.
+A route can:
 
 - return `handled` to fully own creation
 - return `continue` to fall back to the shared create flow
 
-Use `interceptCreate()` for entity-specific create logic such as:
+Use create routes for entity-specific create logic such as:
 
 - validating or rewriting create input
 - resolving target entities before generation
@@ -48,10 +48,12 @@ There is no event-owned projection job or manual derive/rebuild tool. Command-ow
 | faq                 | `faq`                                |            | Draft Q&A captured from chats at the turn's visibility   |
 | image               | `image`                              |            | AI image generation                                      |
 | link                | `link`                               |            | Web links with AI-powered content extraction             |
+| method              | `method`                             |            | Versioned instructions with ordered steps in Markdown    |
 | note                | `note`                               |            | Personal notes with markdown-first workflow              |
-| portfolio           | `project`                            |            | Portfolio projects with structured case studies          |
+| refined-note        | `refined-note`                       |            | Worked-out notes written from notes, which they replace  |
+| portfolio           | `case-study`                         |            | Portfolio projects with structured case studies          |
 | prompt              | `prompt`                             |            | Reusable prompt entities                                 |
-| series              | `series`                             | yes        | Cross-content series, projected from seriesName field    |
+| series              | `series`                             | yes        | Cross-content series, projected from the series group    |
 | site-info           | `site-info`                          |            | Site metadata — title, description, CTA, theme           |
 | social-media        | `social-post`                        | yes        | Social media posts generated from published content      |
 | style-guide         | `style-guide`                        |            | Singleton messaging, voice, and visual guidance          |
@@ -62,4 +64,4 @@ Note the one-character trap: `doc` is documentation _pages_ (site content), whil
 
 ## vs plugins/
 
-`plugins/` contains `ServicePlugin` packages — plugins that provide tools, orchestrate workflows, or integrate with external services (content-pipeline, directory-sync, site-builder, analytics, dashboard, newsletter, studio, playbooks, etc.).
+`plugins/` contains services (`defineServicePlugin`) — packages that provide tools, orchestrate workflows, or integrate with external services (content-pipeline, directory-sync, site-builder, analytics, dashboard, newsletter, studio, playbooks, etc.).

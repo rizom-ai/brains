@@ -3,37 +3,43 @@
  * Provides file-based entity synchronization
  */
 
-export { directorySync, directorySyncPlugin } from "./plugin";
-export { DirectorySyncPlugin } from "./plugin";
+import { createDirectorySyncPackage } from "./plugin";
+
+export {
+  createDirectorySyncPackage,
+  type DirectorySyncDeps,
+  type DirectorySyncState,
+} from "./plugin";
+export { DirectorySyncService, resolveRuntimeSyncPath } from "./service";
+
+/** Directory sync, as a brain composes it. */
+const directorySyncPackage: ReturnType<typeof createDirectorySyncPackage> =
+  createDirectorySyncPackage();
+export default directorySyncPackage;
 export { DirectorySync } from "./lib/directory-sync";
+// The image file extensions sync imports, as the offline asset tools read brain-data.
+export { IMAGE_EXTENSIONS } from "./lib/image-file-utils";
 export { DirectorySyncStatusFormatter } from "./formatters/directorySyncStatusFormatter";
 
 /**
- * The broker child's entry points. The supervisor decides whether a broker
- * runs at all and where it listens, so it needs the socket-path rule and the
- * checkout rule without booting a Brain.
+ * The supervisor decides whether a broker runs at all and where it listens, so
+ * it needs the socket-path rule and the checkout rule without booting a Brain.
+ * The broker endpoints themselves are in `@brains/directory-sync/broker-runtime`.
  */
-export { startGitBrokerHost, resolveCheckoutPath } from "./lib/broker/host";
-export type { GitBrokerHostOptions } from "./lib/broker/host";
 export {
   gitBrokerRuntimeDir,
   gitBrokerSocketPath,
-  GitBrokerServer,
-} from "./lib/broker/server";
+  resolveCheckoutPath,
+} from "./lib/broker/paths";
+export type { GitBrokerHostOptions } from "./lib/broker/host";
 export {
   GIT_BROKER_CHECKOUT_ENV,
   GIT_BROKER_SOCKET_ENV,
 } from "./lib/broker/connect";
 export {
-  BROKER_PROGRESS_TIMEOUT_MS,
-  GIT_BROKER_TEST_PROGRESS_TIMEOUT_ENV,
   createBrokerHealthCheck,
   probeBrokerActivity,
-  resolveBrokerProgressTimeoutMs,
 } from "./lib/broker/health";
-// Reaching a broker directly is what a recovery proof has to do: it observes
-// the owner from outside rather than through a role that trusts it.
-export { BrokerConnection } from "./lib/broker/client";
 export { getGitRemoteFingerprint } from "./lib/git-options";
 
 export type {

@@ -15,6 +15,10 @@ const declarationInlinePackages = [
   { name: "@brains/app", dir: "shell/app" },
   { name: "@brains/entity-service", dir: "shell/entity-service" },
   { name: "@brains/templates", dir: "shell/templates" },
+  {
+    name: "@brains/template-definitions",
+    dir: "shared/template-definitions",
+  },
   { name: "@brains/contracts", dir: "shared/contracts" },
   { name: "@brains/content-formatters", dir: "shared/content-formatters" },
   { name: "@brains/utils", dir: "shared/utils" },
@@ -22,6 +26,9 @@ const declarationInlinePackages = [
   { name: "@brains/site-composition", dir: "shared/site-composition" },
   { name: "@brains/theme-base", dir: "shared/theme-base" },
   { name: "@brains/plugins", dir: "shell/plugins" },
+  // The authoring surface. The public entries are thin re-exports of it, so
+  // its declarations inline or the leak guard rejects the `@brains/sdk` import.
+  { name: "@brains/sdk", dir: "packages/brain-sdk" },
 ];
 
 // Subpaths that exist for runtime/tooling reasons but must not be inlined into

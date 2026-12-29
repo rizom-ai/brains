@@ -1,12 +1,31 @@
 import { stripUndefinedDeep } from "@brains/utils/strip-undefined";
 import { z } from "@brains/utils/zod";
+import { httpUrlSchema } from "@brains/utils/http-url";
+import {
+  formatEntryAddress,
+  parseEntryAddress,
+} from "@brains/utils/entry-address";
 import { sourceBrainSchema } from "./ask-box";
 import {
   guestScreeningOutcomeSchema,
   guestTurnSettlementSchema,
 } from "./guest-execution";
 
+/**
+ * What anyone who asked is told when a turn fails unexpectedly. The error
+ * itself, which can name a provider account, a path or an address, is only
+ * for the brain's log.
+ */
+export const agentTurnFailedMessage =
+  "I could not answer this one because something went wrong. Send it again if it still matters.";
+
+/** The same of an approved action that broke off: it may have run already. */
+export const approvedActionFailedMessage =
+  "Something went wrong while I was doing this, so I cannot say whether it was done. Check before you ask for it again.";
+
 type PendingConfirmationSchema = z.ZodObject<{
+  playbookStep: z.ZodOptional<z.ZodString>;
+  playbookLabel: z.ZodOptional<z.ZodString>;
   id: z.ZodString;
   toolCallId: z.ZodOptional<z.ZodString>;
   toolName: z.ZodString;
@@ -17,6 +36,8 @@ type PendingConfirmationSchema = z.ZodObject<{
 }>;
 
 export const PendingConfirmationSchema: PendingConfirmationSchema = z.object({
+  playbookStep: z.string().optional(),
+  playbookLabel: z.string().optional(),
   id: z.string(),
   toolCallId: z.string().optional(),
   toolName: z.string(),
@@ -49,6 +70,7 @@ export type ToolApprovalCardState = z.output<
 >;
 
 type ToolApprovalCardSchema = z.ZodObject<{
+  playbookLabel: z.ZodOptional<z.ZodString>;
   kind: z.ZodLiteral<"tool-approval">;
   id: z.ZodString;
   toolCallId: z.ZodOptional<z.ZodString>;
@@ -63,6 +85,7 @@ type ToolApprovalCardSchema = z.ZodObject<{
 }>;
 
 export const ToolApprovalCardSchema: ToolApprovalCardSchema = z.object({
+  playbookLabel: z.string().optional(),
   kind: z.literal("tool-approval"),
   id: z.string(),
   toolCallId: z.string().optional(),
@@ -138,28 +161,74 @@ type SourceCitationSchema = z.ZodObject<{
   id: z.ZodString;
   title: z.ZodOptional<z.ZodString>;
   source: z.ZodString;
-  url: z.ZodOptional<z.ZodString>;
+  url: z.ZodCatch<z.ZodOptional<z.ZodURL>>;
   entityType: z.ZodOptional<z.ZodString>;
   entityId: z.ZodOptional<z.ZodString>;
   excerpt: z.ZodOptional<z.ZodString>;
   provenance: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
   brain: z.ZodOptional<typeof sourceBrainSchema>;
+  address: z.ZodOptional<z.ZodString>;
 }>;
+
+/** Whether text is the address of another brain's entry: `@yeehaa.io/post/x`. */
+function isOtherBrainAddress(written: string): boolean {
+  return parseEntryAddress(written)?.brain !== undefined;
+}
 
 export const SourceCitationSchema: SourceCitationSchema = z.object({
   id: z.string().min(1),
   title: z.string().min(1).optional(),
   source: z.string().min(1),
-  url: z.string().min(1).optional(),
+  /**
+   * The source's web page. Clients link it as it stands, so an address that
+   * is not an absolute http(s) URL (`javascript:`, `data:`, a bare path) is
+   * dropped and the source is shown without a link.
+   */
+  url: httpUrlSchema.optional().catch(undefined),
   entityType: z.string().min(1).optional(),
   entityId: z.string().min(1).optional(),
   excerpt: z.string().min(1).optional(),
   provenance: z.record(z.string(), z.unknown()).optional(),
   /** The brain whose published piece this is, when it is not this brain's own. */
   brain: sourceBrainSchema.optional(),
+  /**
+   * The address of the entry, `@yeehaa.io/post/x`, when it is another
+   * brain's: the editors open it as they open a link to that entry.
+   */
+  address: z
+    .string()
+    .refine(isOtherBrainAddress, "Not an address of another brain's entry")
+    .optional(),
 });
 
 export type SourceCitation = z.output<typeof SourceCitationSchema>;
+
+/**
+ * A source a peer cited, with the address of its entry: the peer's domain
+ * and the type and id the peer reported, or the address the peer gave. It
+ * is named by that address too, so it is never taken for an entry of this
+ * brain with the same type and id. A source the peer said is another
+ * brain's without an address, or one that names no entry, gets none, as
+ * does a type or id an address cannot hold.
+ */
+export function addressedPeerSource(
+  domain: string,
+  source: SourceCitation,
+): SourceCitation {
+  if (source.address !== undefined) return { ...source, id: source.address };
+  if (source.brain !== undefined) return source;
+  const { entityType: type, entityId: id } = source;
+  if (type === undefined || id === undefined) return source;
+  const brain = domain.toLowerCase();
+  const address = formatEntryAddress({ brain, type, id });
+  const read = parseEntryAddress(address);
+  const exact =
+    read?.brain === brain &&
+    read.type === type &&
+    read.id === id &&
+    read.heading === undefined;
+  return exact ? { ...source, id: address, address } : source;
+}
 
 type SourcesCardSchema = z.ZodObject<{
   kind: z.ZodLiteral<"sources">;
@@ -301,10 +370,14 @@ type AgentResponseUsageSchema = z.ZodObject<{
 
 type AgentResponseSchema = z.ZodObject<{
   text: z.ZodString;
+  confirmationFollowUp: z.ZodOptional<z.ZodString>;
   error: z.ZodOptional<z.ZodString>;
   toolResults: z.ZodOptional<z.ZodArray<ToolResultDataSchema>>;
   cards: z.ZodOptional<z.ZodArray<StructuredChatCardSchema>>;
   pendingConfirmations: z.ZodOptional<z.ZodArray<PendingConfirmationSchema>>;
+  approvalState: z.ZodOptional<
+    z.ZodEnum<{ expired: "expired"; waiting: "waiting" }>
+  >;
   usage: AgentResponseUsageSchema;
   guestSettlement: z.ZodOptional<typeof guestTurnSettlementSchema>;
   guestScreening: z.ZodOptional<typeof guestScreeningOutcomeSchema>;
@@ -322,11 +395,19 @@ export type AskedBefore = z.output<typeof askedBeforeSchema>;
 
 export const AgentResponseSchema: AgentResponseSchema = z.object({
   text: z.string(),
+  /** Already included in text. Keep it when a native card replaces the receipt. */
+  confirmationFollowUp: z.string().optional(),
   // Explicit failure metadata; transports must not infer failure from prose.
   error: z.string().optional(),
   toolResults: z.array(ToolResultDataSchema).optional(),
   cards: z.array(StructuredChatCardSchema).optional(),
   pendingConfirmations: z.array(PendingConfirmationSchema).optional(),
+  /**
+   * Set when an answer to an approval neither ran nor declined it: it is gone,
+   * or it still waits for someone who may answer it. The text says so without
+   * what the approval was for, which not everyone there may see any more.
+   */
+  approvalState: z.enum(["expired", "waiting"]).optional(),
   usage: z.object({
     promptTokens: z.number(),
     completionTokens: z.number(),
@@ -343,6 +424,32 @@ export const AgentResponseSchema: AgentResponseSchema = z.object({
 export type AgentResponse = z.output<typeof AgentResponseSchema>;
 export type AgentResponseUsage = z.output<AgentResponseUsageSchema>;
 
+const responseWithCardsSchema = z.looseObject({ cards: z.array(z.unknown()) });
+
+/** Cards accompany an answer: a malformed card is left out, never the answer. */
+function withValidCards(value: unknown): unknown {
+  const parsed = responseWithCardsSchema.safeParse(value);
+  if (!parsed.success) return value;
+  return {
+    ...parsed.data,
+    cards: parsed.data.cards.filter(
+      (card) => StructuredChatCardSchema.safeParse(card).success,
+    ),
+  };
+}
+
+type AgentResponseAnswerSchema = z.ZodPreprocess<AgentResponseSchema>;
+
+/**
+ * An agent response read the way transports read it: undefined fields are
+ * dropped and a malformed card is left out, never the answer.
+ */
+export const agentResponseAnswerSchema: AgentResponseAnswerSchema =
+  z.preprocess(
+    (value) => withValidCards(stripUndefinedDeep(value)),
+    AgentResponseSchema,
+  );
+
 export function parseAgentResponse(value: unknown): AgentResponse {
-  return AgentResponseSchema.parse(stripUndefinedDeep(value));
+  return agentResponseAnswerSchema.parse(value);
 }

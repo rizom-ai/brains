@@ -1,3 +1,6 @@
+import { createCapacityReport, type CapacityReport } from "./capacity";
+import { entityPageUrl } from "@brains/site-composition";
+import type { AtprotoProjectionRegistry } from "@brains/atproto-contracts";
 // Plugin framework types
 import type {
   RuntimeAppInfo,
@@ -20,6 +23,8 @@ import type {
   ProjectionExecutionContext,
   ProjectionInputContext,
   ProjectionJsonObject,
+  ProjectionWaveInput,
+  ProjectionWriteIntent,
 } from "@brains/plugins";
 import { bindHttpRouteSnapshot } from "@brains/plugins/internal/http-route-snapshot";
 
@@ -30,19 +35,24 @@ import {
   createRuntimeUploadsNamespace,
   ProjectionJsonObjectSchema,
   resolvePrompt,
+  toPublicAppInfo,
+  toOperatorHealthInfo,
   type IAttachmentsNamespace,
   type IChannelRegistry,
   type IInboxFollowUpRegistry,
   type IInboxRegistry,
   type IOperationalHealthRegistry,
   type AccountSettingsRegistry,
+  type StudioWorkspaceRegistry,
+  type AuthRegistry,
   type IRuntimeStateNamespace,
   type IRuntimeUploadsNamespace,
   type PluginManager,
-  SYSTEM_CHANNELS,
+  shellReadyChannel,
 } from "@brains/plugins";
 
 // Entity service types
+import { readForOthers } from "@brains/entity-service";
 import type {
   DataSourceRegistry,
   IEntityRegistry,
@@ -50,10 +60,13 @@ import type {
 } from "@brains/entity-service";
 
 // Content service
-import type { IContentService } from "@brains/content-service";
+import type {
+  CallerAuthorizer,
+  IContentService,
+} from "@brains/content-service";
 
 // Messaging
-import type { IMessageBus } from "@brains/messaging-service";
+import { broadcastChannel, type IMessageBus } from "@brains/messaging-service";
 import type { IRecurringChecksNamespace } from "@brains/recurring-checks";
 
 // Identity
@@ -66,11 +79,15 @@ import type {
   IAIService,
   IAgentService,
   AIGenerationSchema,
+  ImageBytes,
+  ImageEditOptions,
   ImageGenerationOptions,
   ImageGenerationResult,
   JudgeInput,
 } from "@brains/ai-service";
-import type { Daemon } from "@brains/plugins";
+import { ImageEditUnavailableError } from "@brains/ai-service";
+import type { Daemon, ISealingNamespace } from "@brains/plugins";
+import { createSealing } from "@brains/plugins/internal/sealing";
 import type { IJobsNamespace, IJobQueueService } from "@brains/job-queue";
 import type { IConversationService } from "@brains/conversation-service";
 import type {
@@ -88,6 +105,8 @@ import { getRuntimeAppInfo } from "./app-info";
 import { getRuntimeReadiness } from "./runtime-health";
 import type { ShellConfig, ShellConfigInput } from "./config";
 import { createShellConfig } from "./config";
+import { resolveOwnerModels } from "./owner-models";
+import { ownerModelRoutes } from "./owner-model-routes";
 import { SHELL_TEMPLATE_NAMES } from "./constants";
 import { registerCoreDataSources } from "./core-data-sources";
 import { generateShellContent } from "./shell-content";
@@ -97,7 +116,10 @@ import {
   type BootMode,
 } from "./initialization/shellBootloader";
 import { createAnalyticsRegistry } from "./system/analytics";
-import type { IAnalyticsRegistry } from "@brains/plugins";
+import {
+  AgentCapabilityRegistry,
+  type IAnalyticsRegistry,
+} from "@brains/plugins";
 import type { HttpRouteManifestEntry } from "@brains/plugins/internal/http-routes";
 import { EndpointRegistry } from "./endpoint-registry";
 import { InteractionRegistry } from "./interaction-registry";
@@ -112,6 +134,13 @@ import type { ShellDependencies, ShellServices } from "./types/shell-types";
 import { ShellLifecycle } from "./initialization/shell-lifecycle";
 import { Exit } from "@brains/utils/effect";
 import type { ShellRuntimeOptions } from "./runtime-process-role";
+import { runtimeRoleProfile } from "./runtime-process-role";
+import {
+  createHttpHostDaemon,
+  HTTP_HOST_DAEMON,
+  HTTP_HOST_ID,
+  httpHostAdvertisements,
+} from "./http-host";
 
 export type { ShellDependencies };
 
@@ -121,6 +150,7 @@ type ShellLifecycleState =
 export class Shell implements IShell {
   private config: ShellConfig;
   private readonly services: ShellServices;
+  private sealing: ISealingNamespace | undefined;
   private readonly lifecycle: ShellLifecycle;
   private readonly bootloader: ShellBootloader;
   private initialized = false;
@@ -129,10 +159,13 @@ export class Shell implements IShell {
   private bootPromise: Promise<void> | null = null;
   private shutdownPromise: Promise<void> | null = null;
   private readonly analyticsRegistry: IAnalyticsRegistry;
+  private readonly agentCapabilities = new AgentCapabilityRegistry();
   private readonly bootTime = Date.now();
   private readonly endpointRegistry = new EndpointRegistry();
   private readonly interactionRegistry = new InteractionRegistry();
   private readonly httpRouteRegistry = HttpRouteRegistry.createFresh();
+  /** Whether this process serves the brain's HTTP surface. */
+  private readonly httpServed: boolean;
 
   public readonly jobs: IJobsNamespace;
 
@@ -144,12 +177,26 @@ export class Shell implements IShell {
     return new Shell(createShellConfig(config), dependencies, runtimeOptions);
   }
 
+  /** Resolve the pinned assignment before creating any clients or opening the index. */
+  public static async prepareModels(
+    input: ShellConfigInput,
+    activate: boolean,
+  ): Promise<(runtime?: ShellRuntimeOptions) => Shell> {
+    const deployment = createShellConfig(input);
+    const config = await resolveOwnerModels(deployment, activate);
+    return (runtime) => new Shell(config, undefined, runtime, deployment);
+  }
+
   private constructor(
     config: ShellConfig,
     dependencies?: ShellDependencies,
     runtimeOptions?: ShellRuntimeOptions,
+    deployment?: ShellConfig,
   ) {
     this.config = config;
+    this.httpServed =
+      config.http.enabled &&
+      runtimeRoleProfile(runtimeOptions?.processRole).serves;
     this.lifecycle = new ShellLifecycle();
     bindHttpRouteSnapshot(this, () => this.httpRouteRegistry.getSnapshot());
     const constructionLogger =
@@ -185,45 +232,54 @@ export class Shell implements IShell {
           registerCoreDataSources: (): void =>
             registerCoreDataSources(this.services, this.config),
           finalizeHttpRoutes: (): void => {
-            this.httpRouteRegistry.finalize(
-              collectHttpRouteContributors(this.services.pluginManager),
+            const contributors = collectHttpRouteContributors(
+              this.services.pluginManager,
             );
+            if (deployment?.ownerModels && this.httpServed)
+              contributors.push({
+                pluginId: "shell-models",
+                webRoutes: ownerModelRoutes(
+                  deployment,
+                  this.services,
+                  fetch,
+                  runtimeOptions?.processRole === "web" &&
+                    runtimeOptions.requestModelRestart
+                    ? {
+                        restart: runtimeOptions.requestModelRestart,
+                        busy: async (): Promise<boolean> =>
+                          (await this.services.jobQueueService.getStats())
+                            .processing > 0,
+                      }
+                    : undefined,
+                ),
+                apiRoutes: [],
+              });
+            this.httpRouteRegistry.finalize(contributors);
           },
           registerSystemCapabilities: (): void =>
             registerShellSystemCapabilities({
               services: this.services,
               jobs: this.jobs,
               analytics: this.analyticsRegistry,
+              agentCapabilities: this.agentCapabilities,
               query: (prompt, context) => this.query(prompt, context),
               getAppInfo: () => this.getAppInfo(),
+              getReadiness: () => this.getRuntimeReadiness(),
+              getCapacity: () => this.getCapacity(),
+              pageUrlOf: (entry) =>
+                entityPageUrl(
+                  this.config.entityDisplay,
+                  // The deployment's domain, with or without a scheme.
+                  this.config.siteBaseUrl
+                    ? `https://${this.config.siteBaseUrl.replace(/^https?:\/\//, "").replace(/\/+$/, "")}`
+                    : undefined,
+                  entry,
+                ),
             }),
-          createProjectionInputContext: (): ProjectionInputContext => ({
-            entities: this.services.entityService,
-            resolvePrompt: (reference, fallback): Promise<string> =>
-              resolvePrompt(this.services.entityService, reference, fallback),
-            appInfo: (): Promise<RuntimeAppInfo> => this.getAppInfo(),
-            identityInput: (): ProjectionJsonObject => {
-              const identity = this.getIdentity();
-              const profile = this.getProfile();
-              return ProjectionJsonObjectSchema.parse({
-                brainName: identity.name,
-                role: identity.role,
-                purpose: identity.purpose,
-                values: identity.values,
-                profileName: profile.name,
-                ...(profile.description !== undefined
-                  ? { profileDescription: profile.description }
-                  : {}),
-                ...(profile.organization !== undefined
-                  ? { profileOrganization: profile.organization }
-                  : {}),
-              });
-            },
-          }),
-          createProjectionExecutionContext: (): ProjectionExecutionContext => ({
-            ai: createAINamespace(this),
-            logger: this.services.logger.child("ProjectionRuntime"),
-          }),
+          createProjectionInputContext: (): ProjectionInputContext =>
+            this.createProjectionInputContext(),
+          createProjectionExecutionContext: (): ProjectionExecutionContext =>
+            this.createProjectionExecutionContext(),
           ...(dependencies?.projectionRuntime && {
             projectionRuntime: dependencies.projectionRuntime,
           }),
@@ -231,6 +287,7 @@ export class Shell implements IShell {
       );
 
       shellInitializer.wireShell(this.services, this);
+      if (this.httpServed) this.registerHttpHost();
       registerShellRuntimeFinalizers(this.lifecycle, this.services);
     } catch (error) {
       try {
@@ -246,6 +303,76 @@ export class Shell implements IShell {
   }
 
   // Lifecycle
+
+  /** What a projection rule selects its input with: the brain's reads, prompts and identity. */
+  private createProjectionInputContext(): ProjectionInputContext {
+    return {
+      entities: this.services.entityService,
+      resolvePrompt: (reference, fallback): Promise<string> =>
+        resolvePrompt(this.services.entityService, reference, fallback),
+      appInfo: (): Promise<RuntimeAppInfo> => this.getAppInfo(),
+      identityInput: (): ProjectionJsonObject => {
+        const identity = this.getIdentity();
+        const profile = this.getProfile();
+        return ProjectionJsonObjectSchema.parse({
+          brainName: identity.name,
+          role: identity.role,
+          purpose: identity.purpose,
+          values: identity.values,
+          profileName: profile.name,
+          ...(profile.description !== undefined
+            ? { profileDescription: profile.description }
+            : {}),
+          ...(profile.organization !== undefined
+            ? { profileOrganization: profile.organization }
+            : {}),
+        });
+      },
+    };
+  }
+
+  /** What a projection rule derives with: the brain's AI and a logger. */
+  private createProjectionExecutionContext(): ProjectionExecutionContext {
+    return {
+      ai: createAINamespace(this),
+      logger: this.services.logger.child("ProjectionRuntime"),
+    };
+  }
+
+  /**
+   * Run a registered projection rule's select and derive against the
+   * brain as it stands, and hand back what it would write: no wave, no
+   * memo and no write, as an eval measures the rule production runs. An
+   * unknown rule id is refused.
+   */
+  public async runProjectionRule(
+    ruleId: string,
+    options: { readonly inputs?: readonly ProjectionWaveInput[] } = {},
+    signal: AbortSignal = new AbortController().signal,
+  ): Promise<readonly ProjectionWriteIntent[]> {
+    const rule = this.services.pluginManager
+      .getProjectionRulesSnapshot()
+      .find(({ id }) => id === ruleId);
+    if (!rule) throw new Error(`Unknown projection rule "${ruleId}"`);
+    const input = await readForOthers(() =>
+      rule.selectInput(
+        { waveId: "eval", inputs: options.inputs ?? [] },
+        this.createProjectionInputContext(),
+        signal,
+      ),
+    );
+    const derived = await rule.derive(
+      input,
+      this.createProjectionExecutionContext(),
+      signal,
+    );
+    // A rule that abstains writes nothing.
+    return Array.isArray(derived) ? derived : [];
+  }
+
+  public getAgentCapabilityRegistry(): AgentCapabilityRegistry {
+    return this.agentCapabilities;
+  }
 
   public getAnalyticsRegistry(): IAnalyticsRegistry {
     return this.analyticsRegistry;
@@ -295,12 +422,12 @@ export class Shell implements IShell {
         this.lifecycleState = "running";
         this.initialized = true;
         if (options?.mode === undefined) {
-          await this.services.messageBus.send({
-            type: SYSTEM_CHANNELS.shellReady,
-            payload: { timestamp: new Date().toISOString() },
-            sender: "shell",
-            broadcast: true,
-          });
+          await broadcastChannel(
+            this.services.messageBus,
+            shellReadyChannel,
+            { timestamp: new Date().toISOString() },
+            "shell",
+          );
           this.services.logger.debug("Emitted shell ready event");
         }
       }
@@ -473,12 +600,41 @@ export class Shell implements IShell {
     return this.services.aiService.canGenerateImages();
   }
 
+  public editImage(
+    image: ImageBytes,
+    prompt: string,
+    options?: ImageEditOptions,
+  ): Promise<ImageGenerationResult> {
+    const ai = this.services.aiService;
+    if (!ai.editImage) throw new ImageEditUnavailableError("this brain's AI");
+    return ai.editImage(image, prompt, options);
+  }
+
+  public canEditImages(): boolean {
+    return this.services.aiService.canEditImages?.() ?? false;
+  }
+
+  public canDescribeImages(): boolean {
+    return this.services.aiService.canDescribeImages?.() ?? false;
+  }
+
+  public async describeImage(
+    image: ImageBytes,
+    instruction: string,
+  ): Promise<string | undefined> {
+    return this.services.aiService.describeImage?.(image, instruction);
+  }
+
   public getPluginManager(): PluginManager {
     return this.services.pluginManager;
   }
 
   public getContentService(): IContentService {
     return this.services.contentService;
+  }
+
+  public getCallerAuthorizer(): CallerAuthorizer {
+    return this.services.callerAuthorizer;
   }
 
   public getRenderService(): RenderService {
@@ -606,10 +762,6 @@ export class Shell implements IShell {
 
   // Plugin, daemon, and endpoint registration
 
-  public getPluginPackageName(pluginId: string): string | undefined {
-    return this.services.pluginManager.getPluginPackageName(pluginId);
-  }
-
   public hasPlugin(id: string): boolean {
     return this.services.pluginManager.hasPlugin(id);
   }
@@ -699,6 +851,18 @@ export class Shell implements IShell {
     return this.services.accountSettingsRegistry;
   }
 
+  public getStudioWorkspaceRegistry(): StudioWorkspaceRegistry {
+    return this.services.studioWorkspaceRegistry;
+  }
+
+  public getAuthRegistry(): AuthRegistry {
+    return this.services.authRegistry;
+  }
+
+  public getAtprotoProjectionRegistry(): AtprotoProjectionRegistry {
+    return this.services.atprotoProjectionRegistry;
+  }
+
   public getDomain(): string | undefined {
     return this.config.siteBaseUrl;
   }
@@ -711,6 +875,62 @@ export class Shell implements IShell {
     return this.config.preferLocalUrls;
   }
 
+  public isProduction(): boolean {
+    return this.config.production;
+  }
+
+  public servesHttp(): boolean {
+    return this.httpServed;
+  }
+
+  public servesHttpOnLoopbackOnly(): boolean {
+    const { enabled, hostname } = this.config.http;
+    return enabled && (hostname === "127.0.0.1" || hostname === "::1");
+  }
+
+  public previewRequiresLogin(): boolean {
+    return this.config.http.previewRequiresLogin;
+  }
+
+  /**
+   * The brain's one HTTP listener, under the webserver's name: its daemon,
+   * registered after the shell's own and started before initial sync, and
+   * the Site and Preview it serves.
+   */
+  private registerHttpHost(): void {
+    const { daemonRegistry, logger, messageBus, pluginManager } = this.services;
+    daemonRegistry.register(
+      HTTP_HOST_DAEMON,
+      createHttpHostDaemon({
+        config: this.config.http,
+        domain: this.config.siteBaseUrl,
+        logger: logger.child(HTTP_HOST_ID),
+        messageBus,
+        auth: () => this.services.authRegistry.get(),
+        getRoutes: () => this.httpRouteRegistry.getSnapshot(),
+        getPlugins: () =>
+          [...pluginManager.getAllPlugins().values()].map(
+            ({ plugin }) => plugin,
+          ),
+        getOperationalInfo: async () =>
+          toOperatorHealthInfo(toPublicAppInfo(await this.getAppInfo())),
+        getReadinessData: () => this.getRuntimeReadiness(),
+      }),
+      HTTP_HOST_ID,
+    );
+    this.lifecycle.addSyncFinalizer(() =>
+      daemonRegistry.abandon(HTTP_HOST_DAEMON),
+    );
+    const { endpoints, interactions } = httpHostAdvertisements(
+      this.config.http,
+      this.config.siteBaseUrl,
+    );
+    for (const endpoint of endpoints) this.endpointRegistry.register(endpoint);
+    for (const interaction of interactions) {
+      this.interactionRegistry.register(interaction);
+    }
+  }
+
   public getThemeCSS(): string {
     return this.config.themeCSS;
   }
@@ -721,6 +941,11 @@ export class Shell implements IShell {
 
   public getDataDir(): string {
     return this.config.dataDir;
+  }
+
+  public getSealing(): ISealingNamespace {
+    this.sealing ??= createSealing(this.config.encryptionKey);
+    return this.sealing;
   }
 
   public getGitBrokerSocket(): string | undefined {
@@ -751,5 +976,17 @@ export class Shell implements IShell {
 
   public getRuntimeReadiness(): Promise<RuntimeReadiness> {
     return getRuntimeReadiness(this.services);
+  }
+
+  public getCapacity(): Promise<CapacityReport> {
+    return createCapacityReport({
+      workerConcurrency: this.config.jobQueue.workerConcurrency,
+      configuredSlots: this.config.jobQueue.slots,
+      ...(this.config.http.edgeCacheSeconds
+        ? { edgeCacheSeconds: this.config.http.edgeCacheSeconds }
+        : {}),
+      jobQueue: this.services.jobQueueService,
+      messageBus: this.services.messageBus,
+    })();
   }
 }

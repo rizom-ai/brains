@@ -107,6 +107,42 @@ describe("buildConfirmationResponseParts", () => {
 });
 
 describe("pending confirmation fallback text", () => {
+  it("shows the exact message, recipients and addressed decision without replay credentials", () => {
+    const peer = {
+      id: "approval:peer-123",
+      toolName: "network_ask",
+      summary: "To: a.example, b.example",
+      preview: "First  line\nNext",
+      args: { confirmationToken: "private" },
+    };
+    for (const text of [
+      formatPendingConfirmationHelp([peer]),
+      formatPendingConfirmationsFallback([
+        peer,
+        { ...peer, id: "approval:peer-456" },
+      ]),
+    ]) {
+      expect(text).toContain(peer.summary);
+      expect(text).toContain(peer.preview);
+      expect(text).toContain(peer.id);
+      expect(text).not.toContain("private");
+    }
+    expect(formatPendingConfirmationHelp([peer])).toContain(`yes ${peer.id}`);
+    const mixed = formatPendingConfirmationHelp([
+      peer,
+      {
+        id: "approval:save",
+        toolName: "system_create",
+        summary: "Save note",
+        preview: "Entire note",
+        args: {},
+      },
+    ]);
+    expect(mixed).toContain("Save note");
+    expect(mixed).not.toContain("Entire note");
+    expect(mixed).toContain(peer.preview);
+  });
+
   it("formats single pending confirmation help", () => {
     expect(
       formatPendingConfirmationHelp([
@@ -129,6 +165,7 @@ describe("pending confirmation fallback text", () => {
           id: "approval:call-1",
           toolName: "system_publish",
           summary: "Publish one",
+          preview: "Private contents",
           args: {},
         },
         {

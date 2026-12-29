@@ -3,48 +3,46 @@
   "license": "AGPL-3.0-only",
   "version": "0.0.0",
   "devDependencies": {
-    "@ai-sdk/anthropic": "^3.0.128",
-    "@ai-sdk/openai": "^3.0.124",
+    "@ai-sdk/anthropic": "^4.0.99",
+    "@ai-sdk/openai": "^4.0.111",
     "@changesets/assemble-release-plan": "^7.0.0",
     "@changesets/changelog-github": "^0.7.0",
     "@changesets/cli": "^3.0.3",
     "@changesets/config": "^4.0.1",
     "@changesets/parse": "^0.4.1",
     "@eslint-community/eslint-plugin-eslint-comments": "^4.7.2",
-    "@eslint/eslintrc": "^3.3.5",
-    "@eslint/js": "^10.0.1",
     "@manypkg/cli": "^0.25.1",
     "@manypkg/get-packages": "^3.1.0",
     "@types/pngjs": "^6.0.5",
     "@types/react": "^19.2.17",
-    "ai": "^6.0.302",
+    "ai": "^7.0.165",
     "axe-core": "^4.13.0",
-    "dependency-cruiser": "^17.4.3",
-    "eslint": "^10.5.0",
+    "dataloader": "^1.4.0",
+    "dependency-cruiser": "^18.9.1",
     "husky": "^9.1.7",
     "ink-testing-library": "^4.0.0",
     "lint-staged": "^17.0.7",
+    "playwright-core": "^1.65.2",
     "pngjs": "^7.0.0",
-    "prettier": "^3.8.4",
     "react": "^19.2.7",
     "syncpack": "^15.3.2",
     "turbo": "^2.11.8",
-    "typescript": "^7.0.2",
-    "typescript-legacy": "npm:typescript@^6.0.3"
+    "typescript": "^7.1.2"
   },
   "engines": {
-    "bun": ">=1.4.0",
+    "bun": ">=1.5.0",
     "node": ">=24.18.0"
   },
   "lint-staged": {
     "*.{js,ts,tsx}": [
-      "prettier --write"
+      "bun fmt --no-script"
     ],
     "*.{json,md}": [
-      "prettier --write"
+      "bun fmt --no-script"
     ]
   },
   "overrides": {
+    "chat": "4.41.1",
     "@effect/platform-node-shared": "4.0.1",
     "@esbuild-kit/core-utils": {
       "esbuild": "0.25.12"
@@ -54,12 +52,15 @@
     "postcss-selector-parser": "7.1.6",
     "zod": "^4.2.0"
   },
-  "packageManager": "bun@1.4.0",
+  "packageManager": "bun@1.5.0",
   "private": true,
   "scripts": {
+    "a11y:audit": "bun scripts/accessibility-audit.ts",
     "arch:check": "bun scripts/architecture-check.ts",
     "arch:graph": "bun scripts/architecture-check.ts --reporter dot | dot -T svg > dependency-graph.svg",
     "build": "turbo run build",
+    "capabilities:build": "bun scripts/build-capabilities.ts",
+    "capabilities:check": "bun scripts/check-capabilities.ts && bun scripts/build-capabilities.ts --check",
     "catches:check": "bun scripts/check-silent-catches.ts",
     "changeset": "bun scripts/release-lane.ts add",
     "changeset:check": "bun scripts/release-lane.ts check",
@@ -77,20 +78,22 @@
     "deps:format": "syncpack format",
     "deps:update": "syncpack update",
     "dev": "turbo run dev",
-    "docs:check": "bun run docs:links && bun run docs:manifest && bun run roadmap:check",
+    "docs:check": "bun run docs:links && bun run docs:manifest && bun run docs:seed:check && bun run roadmap:check && bun run capabilities:check",
     "docs:links": "bun scripts/check-markdown-links.ts",
     "docs:manifest": "bun scripts/check-docs-manifest.ts",
+    "docs:seed": "bun scripts/sync-docs-content.ts --subset --out packages/brain-cli/eval-content/recipes/docs",
+    "docs:seed:check": "bun scripts/sync-docs-content.ts --subset --check --out packages/brain-cli/eval-content/recipes/docs",
     "env-schema:check": "bun scripts/sync-env-templates.ts --check",
     "env-schema:sync": "bun scripts/sync-env-templates.ts",
     "deploy-scripts:check": "bun scripts/sync-deploy-scripts.ts --check",
     "deploy-scripts:sync": "bun scripts/sync-deploy-scripts.ts",
-    "format": "prettier --write \"**/*.{ts,tsx,md}\"",
-    "format:check": "prettier --check \"**/*.{ts,tsx,md}\"",
+    "format": "bun fmt --no-script \"**/*.{ts,tsx,md}\"",
+    "format:check": "bun fmt --check --no-script \"**/*.{ts,tsx,md}\"",
     "format:check:core": "bun scripts/format-release-lane.ts core",
     "format:check:site": "bun scripts/format-release-lane.ts site",
     "legacy:check": "bun scripts/check-legacy-code.ts",
-    "lint": "bun scripts/lint.mjs",
-    "lint:fix": "turbo run lint:fix",
+    "lint": "bun lint --no-script --max-warnings 0",
+    "lint:fix": "bun lint --no-script --max-warnings 0 --fix",
     "prepare": "husky install",
     "roadmap:build": "bun scripts/build-roadmap-visual.ts",
     "roadmap:check": "bun scripts/build-roadmap-visual.ts --check",
@@ -99,15 +102,15 @@
     "test:git-broker-process-inventory": "RUN_GIT_ZOMBIE_SOAK=1 GIT_ZOMBIE_SOAK_CYCLES=100 bun test plugins/directory-sync/test/git/git-zombie-soak.test.ts",
     "test:git-broker-recovery": "bun run --filter @rizom/brain build && RUN_GIT_BROKER_PACKAGED_RECOVERY=1 bun test packages/brain-cli/test/git-broker-packaged-recovery.test.ts",
     "test:packed:compat": "bun --filter @rizom/brain test:packed:compat",
-    "test:packed:sites": "PACKED_SITE_EVIDENCE=1 bun test sites/docs/test/package-boundary.test.ts sites/books/test/package-boundary.test.ts sites/rizom-ai/test/package-boundary.test.ts",
+    "test:packed:sites": "PACKED_SITE_EVIDENCE=1 bun test sites/docs/test/package-boundary.test.ts sites/books/test/package-boundary.test.ts sites/rizom-ai/test/package-boundary.test.ts sites/thefourth/test/package-boundary.test.ts",
     "test:scripts": "bun test scripts/",
     "test:unit": "turbo run test",
     "tests:assertions": "bun scripts/check-test-assertions.ts",
     "typecheck": "turbo run typecheck",
-    "typecheck:scripts": "tsc --noEmit -p scripts/tsconfig.json",
+    "typecheck:scripts": "bun check --no-script --declaration -p scripts/tsconfig.json",
     "visual:console": "bun scripts/console-visual-regression.ts",
     "workspace:affected": "turbo run test --filter=[HEAD^1]",
-    "workspace:check": "manypkg check",
+    "workspace:check": "manypkg check && bun test scripts/package-licenses.test.ts",
     "workspace:fix": "manypkg fix",
     "workspace:graph": "turbo run build --graph"
   },
@@ -123,6 +126,7 @@
     "packages/*"
   ],
   "patchedDependencies": {
-    "@changesets/assemble-release-plan@7.0.0": "patches/@changesets%2Fassemble-release-plan@7.0.0.patch"
+    "@changesets/assemble-release-plan@7.0.0": "patches/@changesets%2Fassemble-release-plan@7.0.0.patch",
+    "@beeper/chat-adapter-matrix@0.2.0": "patches/@beeper%2Fchat-adapter-matrix@0.2.0.patch"
   }
 }

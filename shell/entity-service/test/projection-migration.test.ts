@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createEntityDatabase } from "../src/db";
 import { migrateEntities } from "../src/migrate";
+import { entities } from "../src/schema/entities";
 import { z } from "@brains/utils/zod";
 
 /** Drizzle's migration journal, as far as these tests rewrite it. */
@@ -91,6 +92,12 @@ describe("projection migrations", () => {
     const connection = createEntityDatabase({ url: databaseUrl });
     const store = new ProjectionStore(connection.db);
 
+    // Upgrading a pre-sharing database must not mint keys or rewrite content.
+    expect(
+      await connection.db
+        .select({ content: entities.content, sharingKey: entities.sharingKey })
+        .from(entities),
+    ).toEqual([{ content: "Existing content", sharingKey: null }]);
     expect(await store.listPendingInputs()).toEqual([
       expect.objectContaining({
         sourceType: "document",

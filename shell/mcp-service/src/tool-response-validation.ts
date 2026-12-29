@@ -1,4 +1,3 @@
-import type { MessageResponse } from "@brains/messaging-service";
 import { type Logger } from "@brains/utils/logger";
 import { z } from "@brains/utils/zod";
 import { toolResponseSchema, type Tool, type ToolResponse } from "./types";
@@ -16,9 +15,10 @@ function invalidToolResponse(toolName: string): ToolResponse {
   };
 }
 
-function invalidEnvelopeResponse(
-  toolName: string,
-): MessageResponse<ToolResponse> {
+type ToolExecutionResponse =
+  { success: true; data: ToolResponse } | { success: false; error: string };
+
+function invalidEnvelopeResponse(toolName: string): ToolExecutionResponse {
   return {
     success: false,
     error: `Tool ${toolName} returned an invalid message response envelope`,
@@ -78,7 +78,7 @@ export function normalizeToolResponse(
 export function normalizeToolExecutionMessageResponse(
   response: unknown,
   context: ToolResponseValidationContext,
-): MessageResponse<ToolResponse> {
+): ToolExecutionResponse {
   const parsed = toolExecutionEnvelopeSchema.safeParse(response);
 
   if (!parsed.success) {
@@ -114,15 +114,23 @@ export function wrapToolWithResponseValidation(
   tool: Tool,
   logger: Logger,
 ): Tool {
-  return {
-    ...tool,
-    handler: async (input, context): Promise<ToolResponse> => {
-      const raw = await tool.handler(input, context);
-      return normalizeToolResponse(raw, {
+  const checked =
+    (handler: Tool["handler"]): Tool["handler"] =>
+    async (input, context): Promise<ToolResponse> =>
+      normalizeToolResponse(await handler(input, context), {
         pluginId,
         toolName: tool.name,
         logger,
       });
-    },
+  const { agentVariant } = tool;
+  return {
+    ...tool,
+    handler: checked(tool.handler),
+    ...(agentVariant && {
+      agentVariant: (level): ReturnType<typeof agentVariant> => {
+        const view = agentVariant(level);
+        return view && { ...view, handler: checked(view.handler) };
+      },
+    }),
   };
 }

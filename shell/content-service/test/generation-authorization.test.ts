@@ -16,11 +16,14 @@ import {
   GenerationAuthorizer,
   GenerationAuthorizationError,
   generationAuthoritySchema,
-  type GenerationCaller,
-  type GenerationPrincipal,
 } from "../src/generation-authorization";
+import {
+  CallerAuthorizer,
+  type Caller,
+  type CallerPrincipal,
+} from "../src/caller-authority";
 
-const caller: GenerationCaller = {
+const caller: Caller = {
   actor: { kind: "user", userId: "usr_author" },
   permissionLevel: "admin",
 };
@@ -44,7 +47,7 @@ async function rejection(operation: Promise<unknown>): Promise<unknown> {
 
 function fixture(): {
   permissions: PermissionService;
-  principal: Mock<() => Promise<GenerationPrincipal | null>>;
+  principal: Mock<() => Promise<CallerPrincipal | null>>;
   authorizer: GenerationAuthorizer;
   entities: ReturnType<typeof createMockEntityService>;
   templates: InMemoryTemplateRegistry;
@@ -59,11 +62,14 @@ function fixture(): {
       },
     },
   });
-  const principal = mock(async (): Promise<GenerationPrincipal | null> => ({
+  const principal = mock(async (): Promise<CallerPrincipal | null> => ({
     userId: "usr_author",
     permissionLevel: "admin",
   }));
-  const authorizer = new GenerationAuthorizer(permissions, principal);
+  const authorizer = new GenerationAuthorizer(
+    permissions,
+    new CallerAuthorizer(permissions, principal),
+  );
   const logger = createSilentLogger();
   const entities = createMockEntityService({ entityTypes: ["book-section"] });
   const templates = InMemoryTemplateRegistry.createFresh(logger);
@@ -149,7 +155,10 @@ describe("generation delegation", () => {
   test("service authority comes from current configured grants, not an admin ceiling", async () => {
     const permissions = new PermissionService({ trusted: ["service:books"] });
     const principal = mock(async () => null);
-    const authorizer = new GenerationAuthorizer(permissions, principal);
+    const authorizer = new GenerationAuthorizer(
+      permissions,
+      new CallerAuthorizer(permissions, principal),
+    );
     const { authority } = await authorizer.admit({
       actor: { kind: "service", serviceId: "books" },
       permissionLevel: "admin",
@@ -326,6 +335,40 @@ describe("generation policy boundaries", () => {
     expect(() =>
       authorizer.assertWrite(
         access,
+        {
+          entityType: "book-section",
+          visibility: "public",
+          metadata: { status: "published" },
+        },
+        true,
+        entities,
+      ),
+    ).toThrow(GenerationAuthorizationError);
+  });
+
+  test("a generation over a published destination is an edit as well as a publish", () => {
+    const { entities } = fixture();
+    spyOn(entities, "getEntityTypeConfig").mockReturnValue({
+      publish: { publishStatuses: ["published"] },
+    });
+    // A type its owner publishes and nobody edits.
+    const permissions = new PermissionService({
+      entityActions: {
+        "book-section": { update: "never", publish: "admin" },
+      },
+    });
+    const authorizer = new GenerationAuthorizer(
+      permissions,
+      new CallerAuthorizer(permissions, async () => null),
+    );
+    const admin = {
+      permissionLevel: "admin",
+      visibilityScope: "restricted",
+    } as const;
+
+    expect(() =>
+      authorizer.assertWrite(
+        admin,
         {
           entityType: "book-section",
           visibility: "public",

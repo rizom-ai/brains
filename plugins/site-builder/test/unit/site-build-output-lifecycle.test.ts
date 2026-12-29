@@ -4,6 +4,7 @@ import {
   type PreparedSiteBuild,
 } from "@brains/site-engine";
 import { createSilentLogger } from "@brains/test-utils";
+import { createHash } from "crypto";
 import { promises as fs } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
@@ -30,11 +31,6 @@ function createPreparedBuild(buildId: string): PreparedSiteBuild {
       {
         id: "home",
         path: "/",
-        title: "Home",
-        description: "Home route",
-        layout: "default",
-        fullscreen: false,
-        sections: [],
         headScripts: [],
       },
     ],
@@ -82,7 +78,7 @@ describe("TransactionalSiteBuildOutput", () => {
 
   it("validates a generation, writes its manifest, and migrates a legacy directory", async () => {
     await fs.mkdir(outputDir, { recursive: true });
-    await fs.writeFile(join(outputDir, "index.html"), "legacy output");
+    await fs.writeFile(join(outputDir, "index.html"), "old output");
     const preparedBuild = createPreparedBuild("build-one");
     const target = await lifecycle.begin({
       outputDir,
@@ -137,13 +133,45 @@ describe("TransactionalSiteBuildOutput", () => {
     expect(await fs.readdir(target.environmentDir)).toEqual(["build-one"]);
   });
 
-  it("preserves a pre-upgrade image cache while migrating", async () => {
-    // `sharedImagesDir` defaults outside the site directory, but older layouts
-    // kept the sharp cache at `<output>/images` — main's clean() skips exactly
-    // that path. It is the only content here that a rebuild cannot cheaply
-    // reproduce, so it moves to the shared cache instead of being discarded.
+  it("records each file's size and SHA-256, a large one read in parts", async () => {
+    const preparedBuild = createPreparedBuild("build-hashes");
+    const target = await lifecycle.begin({
+      outputDir,
+      environment: "preview",
+      buildId: preparedBuild.buildId,
+    });
+    await writeCompleteGeneration(target, "hashed output");
+    // Larger than one read of a stream, so its hash spans several chunks.
+    const large = "x".repeat(200_000) + "end";
+    await fs.writeFile(join(target.generationDir, "large.txt"), large);
+
+    const { manifest } = await lifecycle.commit({
+      target,
+      preparedBuild,
+      warnings: [],
+    });
+
+    const sha256 = (content: string): string =>
+      createHash("sha256").update(content).digest("hex");
+    expect(manifest.files).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          path: "index.html",
+          size: Buffer.byteLength("hashed output"),
+          sha256: sha256("hashed output"),
+        }),
+        expect.objectContaining({
+          path: "large.txt",
+          size: large.length,
+          sha256: sha256(large),
+        }),
+      ]),
+    );
+  });
+
+  it("discards an image cache inside the pre-transactional output while migrating", async () => {
     await fs.mkdir(join(outputDir, "images"), { recursive: true });
-    await fs.writeFile(join(outputDir, "index.html"), "legacy output");
+    await fs.writeFile(join(outputDir, "index.html"), "old output");
     await fs.writeFile(join(outputDir, "images", "hero.webp"), "derivative");
 
     const preparedBuild = createPreparedBuild("build-images");
@@ -162,8 +190,11 @@ describe("TransactionalSiteBuildOutput", () => {
 
     expect((await fs.lstat(outputDir)).isSymbolicLink()).toBe(true);
     expect(
-      await fs.readFile(join(testDir, "images", "hero.webp"), "utf8"),
-    ).toBe("derivative");
+      await fs
+        .access(join(testDir, "images"))
+        .then(() => true)
+        .catch(() => false),
+    ).toBe(false);
     expect(await fs.readdir(target.environmentDir)).toEqual(["build-images"]);
   });
 
@@ -227,7 +258,7 @@ describe("TransactionalSiteBuildOutput", () => {
       "partial output",
     );
 
-    expect(
+    await expect(
       lifecycle.commit({
         target: invalidTarget,
         preparedBuild: invalidBuild,
@@ -356,7 +387,7 @@ describe("TransactionalSiteBuildOutput", () => {
 
   it("rolls a legacy directory back when its first pointer switch fails", async () => {
     await fs.mkdir(outputDir, { recursive: true });
-    await fs.writeFile(join(outputDir, "index.html"), "legacy output");
+    await fs.writeFile(join(outputDir, "index.html"), "old output");
     const preparedBuild = createPreparedBuild("build-rollback");
     const target = await lifecycle.begin({
       outputDir,
@@ -380,7 +411,7 @@ describe("TransactionalSiteBuildOutput", () => {
     );
 
     try {
-      expect(
+      await expect(
         lifecycle.commit({
           target,
           preparedBuild,
@@ -390,7 +421,7 @@ describe("TransactionalSiteBuildOutput", () => {
       ).rejects.toThrow("injected pointer switch failure");
       expect((await fs.lstat(outputDir)).isDirectory()).toBe(true);
       expect(await fs.readFile(join(outputDir, "index.html"), "utf8")).toBe(
-        "legacy output",
+        "old output",
       );
     } finally {
       rename.mockRestore();
@@ -441,7 +472,7 @@ describe("TransactionalSiteBuildOutput", () => {
     });
     await writeCompleteGeneration(secondTarget, "second output");
 
-    expect(
+    await expect(
       failingLifecycle.commit({
         target: secondTarget,
         preparedBuild: secondBuild,
@@ -486,7 +517,7 @@ describe("TransactionalSiteBuildOutput", () => {
     });
     await writeCompleteGeneration(secondTarget, "second output");
 
-    expect(
+    await expect(
       misreportingLifecycle.commit({
         target: secondTarget,
         preparedBuild: secondBuild,

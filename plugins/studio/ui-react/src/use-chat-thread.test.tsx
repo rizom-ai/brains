@@ -12,6 +12,7 @@ import {
 } from "./chat-workspace-model";
 import { studioChatKeys } from "./studio-chat-contracts";
 import { useChatThread, type ChatThread } from "./use-chat-thread";
+import { untilIdle } from "../../test/fixtures/settled";
 
 let restoreGlobals: RestoreGlobals;
 let windowInstance: Window;
@@ -79,18 +80,17 @@ async function renderThread(
   });
   const sessionId = options.sessionId === undefined ? "one" : options.sessionId;
   if (options.cached)
-    queryClient.setQueryData(
-      studioChatKeys.messages(sessionId ?? ""),
-      options.cached,
-    );
+    queryClient.setQueryData(studioChatKeys.messages(sessionId ?? ""), {
+      messages: options.cached,
+    });
   let latest: ChatThread | undefined;
   let fetches = 0;
   function Probe(): null {
     latest = useChatThread({
       chatClient: {
-        getMessages: async (): Promise<ChatHistoryMessage[]> => {
+        getThread: async (): Promise<{ messages: ChatHistoryMessage[] }> => {
           fetches += 1;
-          return options.stored ?? [];
+          return { messages: options.stored ?? [] };
         },
       },
       sessionId,
@@ -109,9 +109,7 @@ async function renderThread(
       ),
     );
   });
-  await act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  });
+  await untilIdle(() => queryClient.isFetching() > 0);
   return {
     thread: (): ChatThread => {
       if (!latest) throw new Error("hook did not render");

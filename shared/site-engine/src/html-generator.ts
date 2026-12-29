@@ -9,26 +9,43 @@ export function createHTMLShell(
   content: string,
   headContent?: string,
   defaultTitle?: string,
-  themeMode?: "light" | "dark",
+  themeMode?: "light" | "dark" | "system",
   analyticsScript?: string,
   headScripts?: string[],
   headPaths?: EssentialHeadPaths,
+  language = "en",
 ): string {
   // Default head content if none provided
   const defaultHead = `
     ${essentialHeadTags(headPaths).join("\n    ")}
     <title>${escapeHtml(defaultTitle ?? "Site")}</title>`;
 
-  const themeAttr = ` data-theme="${themeMode ?? "dark"}"`;
+  // The markup always states a theme (themes rely on it); in system mode it
+  // is dark until the script settles the visitor's own preference.
+  const mode = themeMode ?? "dark";
+  const themeAttr = ` data-theme="${mode === "system" ? "dark" : mode}"`;
 
   // Theme and UI scripts - runs immediately to prevent flash
   const uiScript = `
     <script>
       (function() {
-        // Theme handling
+        // Theme handling: a theme the visitor chose with the switch, else the
+        // site's mode; system follows the visitor's own preference.
+        const mode = '${mode}';
+        const dark = window.matchMedia
+          ? window.matchMedia('(prefers-color-scheme: dark)')
+          : null;
+        const preferred = () =>
+          mode === 'system' ? (dark && dark.matches ? 'dark' : 'light') : mode;
         const stored = localStorage.getItem('theme');
-        const theme = stored || '${themeMode ?? "dark"}';
-        document.documentElement.setAttribute('data-theme', theme);
+        document.documentElement.setAttribute('data-theme', stored || preferred());
+        if (mode === 'system' && dark && dark.addEventListener) {
+          dark.addEventListener('change', function() {
+            if (!localStorage.getItem('theme')) {
+              document.documentElement.setAttribute('data-theme', preferred());
+            }
+          });
+        }
 
         window.toggleTheme = function() {
           const current = document.documentElement.getAttribute('data-theme');
@@ -151,7 +168,7 @@ export function createHTMLShell(
       : "";
 
   return `<!DOCTYPE html>
-<html lang="en" class="h-full"${themeAttr}>
+<html lang="${escapeHtml(language)}" class="h-full"${themeAttr}>
 <head>
     ${headContent ?? defaultHead}
     ${uiScript}${analyticsTag}${headScriptTags}

@@ -105,6 +105,27 @@ describe("useFollowTail", () => {
     expect(harness.tail().awayFromLatest).toBe(false);
   });
 
+  it("keeps following when content grew before its own scroll was reported", async () => {
+    const harness = createHarness();
+    await harness.render({ resetKey: "a", contentKey: 1 });
+    await harness.render({ resetKey: "a", contentKey: 2 });
+    const region = harness.element();
+    // An image in the newest message loads.
+    Object.defineProperty(region, "scrollHeight", {
+      value: 1600,
+      configurable: true,
+    });
+
+    await harness.scrollTo(region.scrollTop);
+
+    expect(harness.tail().awayFromLatest).toBe(false);
+    expect(region.scrollTop).toBe(1600);
+
+    await harness.scrollTo(900);
+    expect(harness.tail().awayFromLatest).toBe(true);
+    expect(region.scrollTop).toBe(900);
+  });
+
   it("shows the region from a chosen element and stops following", async () => {
     const harness = createHarness();
     await harness.render({ resetKey: "a", contentKey: 1 });
@@ -145,7 +166,7 @@ describe("useFollowTail", () => {
     expect(region.scrollTop).toBe(950);
   });
 
-  it("follows content that grows in any of the region's items, not only the first", async () => {
+  it("follows changes to the scrollport and every item inside it", async () => {
     const observed: Element[] = [];
     const Observer = class {
       private readonly callback: () => void;
@@ -163,7 +184,7 @@ describe("useFollowTail", () => {
       const tail = useFollowTail({ resetKey: "a", contentKey: 1 });
       return createElement(
         "div",
-        { ref: tail.ref },
+        { ref: tail.ref, id: "scrollport" },
         createElement("div", { id: "dock" }),
         createElement("div", { id: "thread" }, "thread"),
       );
@@ -171,7 +192,11 @@ describe("useFollowTail", () => {
     await act(async () => {
       root.render(createElement(Probe));
     });
-    expect(observed.map((element) => element.id)).toEqual(["dock", "thread"]);
+    expect(observed.map((element) => element.id)).toEqual([
+      "scrollport",
+      "dock",
+      "thread",
+    ]);
   });
 
   it("stops following once the reader scrolls away from the bottom", async () => {

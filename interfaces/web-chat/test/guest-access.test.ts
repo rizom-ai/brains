@@ -122,7 +122,7 @@ describe("guest visitor ownership foundation", () => {
       }),
       new Request("https://brain.test/api/chat/guest/session"),
     ]) {
-      expect(visitors.issue(req)).rejects.toThrow("Guest request denied");
+      await expect(visitors.issue(req)).rejects.toThrow("Guest request denied");
     }
   });
 
@@ -319,7 +319,7 @@ describe("guest visitor ownership foundation", () => {
       () => now,
     );
     const issued = await visitors.issue(request());
-    expect(
+    await expect(
       visitors.revoke(request(issued.cookie, "https://evil.test")),
     ).rejects.toThrow("Guest request denied");
     expect(await visitors.resolve(request(issued.cookie))).toEqual(
@@ -331,9 +331,9 @@ describe("guest visitor ownership foundation", () => {
     const state = createMemoryRuntimeStateNamespace();
     const visitors = new GuestVisitorStore(
       {
-        scoped: <T>(
-          options: RuntimeStateScopeOptions<T>,
-        ): IRuntimeStateStore<T> => ({
+        scoped: <T, TInput = T>(
+          options: RuntimeStateScopeOptions<T, TInput>,
+        ): IRuntimeStateStore<T, TInput> => ({
           ...state.scoped(options),
           get: async (): Promise<never> => {
             throw new Error("Storage unavailable");
@@ -346,10 +346,10 @@ describe("guest visitor ownership foundation", () => {
       testGuestPolicy,
       () => now,
     );
-    expect(visitors.issue(request())).rejects.toThrow(
+    await expect(visitors.issue(request())).rejects.toThrow(
       "Guest access unavailable",
     );
-    expect(
+    await expect(
       visitors.resolve(request(`__Host-brain-visitor=${"a".repeat(43)}`)),
     ).rejects.toThrow("Guest access unavailable");
   });
@@ -375,7 +375,7 @@ describe("guest visitor ownership foundation", () => {
       { enabled: false },
       () => now,
     );
-    expect(visitors.issue(request())).rejects.toThrow(
+    await expect(visitors.issue(request())).rejects.toThrow(
       "Guest access unavailable",
     );
     expect(

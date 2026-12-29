@@ -1,6 +1,5 @@
 import { z } from "@brains/utils/zod";
-
-export const EMAIL_INBOUND = "email:inbound" as const;
+import { defineBusContract, type BusContract } from "./bus-contract";
 
 type InboundEmailAddressSchema = z.ZodObject<
   { name: z.ZodOptional<z.ZodString>; address: z.ZodEmail },
@@ -52,7 +51,9 @@ type InboundEmailSchema = z.ZodObject<
     headers: z.ZodObject<
       {
         listUnsubscribe: z.ZodOptional<z.ZodString>;
+        listId: z.ZodOptional<z.ZodString>;
         autoSubmitted: z.ZodOptional<z.ZodString>;
+        autoResponseSuppress: z.ZodOptional<z.ZodString>;
         precedence: z.ZodOptional<z.ZodString>;
         inReplyTo: z.ZodOptional<z.ZodString>;
         references: z.ZodOptional<z.ZodArray<z.ZodString>>;
@@ -77,7 +78,9 @@ export const inboundEmailSchema: InboundEmailSchema = z.strictObject({
   html: z.string().min(1).optional(),
   headers: z.strictObject({
     listUnsubscribe: z.string().min(1).optional(),
+    listId: z.string().min(1).optional(),
     autoSubmitted: z.string().min(1).optional(),
+    autoResponseSuppress: z.string().min(1).optional(),
     precedence: z.string().min(1).optional(),
     inReplyTo: z.string().min(1).optional(),
     references: z.array(z.string().min(1)).optional(),
@@ -86,3 +89,24 @@ export const inboundEmailSchema: InboundEmailSchema = z.strictObject({
 });
 
 export type InboundEmail = z.output<typeof inboundEmailSchema>;
+
+type InboundEmailAckSchema = z.ZodObject<Record<string, never>, z.core.$strict>;
+
+/** An acknowledgement carries nothing; it exists or it does not. */
+export const inboundEmailAckSchema: InboundEmailAckSchema = z.strictObject({});
+
+/**
+ * The email interface hands a received email to its triage owner. Only an
+ * acknowledgement advances the mailbox cursor; anything else leaves the
+ * email to be read again.
+ */
+export const inboundEmailContract: BusContract<
+  InboundEmailSchema,
+  InboundEmailAckSchema,
+  "request"
+> = defineBusContract({
+  channel: "email:inbound",
+  request: inboundEmailSchema,
+  response: inboundEmailAckSchema,
+  delivery: "request",
+});

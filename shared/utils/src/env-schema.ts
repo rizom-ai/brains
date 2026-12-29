@@ -12,6 +12,11 @@
 export interface EnvVarDecl {
   name: string;
   required?: boolean;
+  /**
+   * Required only once the named variable has a value: the variable that
+   * turns a feature on. Rendered as varlock's conditional `@required`.
+   */
+  requiredWhenSet?: string;
   sensitive?: boolean;
   /** Rendered as a comment line above the variable. */
   description?: string;
@@ -25,6 +30,27 @@ export const ENV_SCHEMA_HEADER: string = [
   "# ----------",
 ].join("\n");
 
+/**
+ * varlock cannot require a group of variables all-or-none: each one's
+ * condition would reference the others, which it refuses as a dependency
+ * cycle. One variable turns the feature on and the rest follow it.
+ */
+function requiredWhenSetDecorator(name: string): string {
+  return `@required=not(isEmpty($${name}))`;
+}
+
+const REQUIRED_WHEN_SET_RE = /@required=not\(isEmpty\(\$([A-Z][A-Z0-9_]*)\)\)/;
+
+/** The variable a schema comment line's conditional `@required` follows. */
+export function parseRequiredWhenSet(line: string): string | undefined {
+  return REQUIRED_WHEN_SET_RE.exec(line)?.[1];
+}
+
+/** Whether a schema comment line requires its variable unconditionally. */
+export function isUnconditionallyRequired(line: string): boolean {
+  return /@required(?:\s|$)/.test(line);
+}
+
 export function renderEnvSchemaSection(decls: EnvVarDecl[]): string {
   return decls.map(renderDecl).join("\n\n");
 }
@@ -32,6 +58,9 @@ export function renderEnvSchemaSection(decls: EnvVarDecl[]): string {
 function renderDecl(decl: EnvVarDecl): string {
   const annotations = [
     ...(decl.required ? ["@required"] : []),
+    ...(!decl.required && decl.requiredWhenSet
+      ? [requiredWhenSetDecorator(decl.requiredWhenSet)]
+      : []),
     ...(decl.sensitive ? ["@sensitive"] : []),
   ];
   return [

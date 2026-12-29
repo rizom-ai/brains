@@ -1,10 +1,13 @@
-import type {
-  IAgentService,
-  ChatContext,
-  AgentResponse,
+import {
+  aiProviderDeclinedMessage,
+  type IAgentService,
+  type ChatContext,
+  type AgentResponse,
+  type AgentTurnResponse,
 } from "@brains/ai-service";
 import type { IRuntimeUploadsNamespace } from "@brains/plugins";
 import type { UserPermissionLevel } from "@brains/templates";
+import { createExternalActorId } from "@brains/contracts";
 import { randomUUID } from "crypto";
 
 import type {
@@ -21,17 +24,59 @@ import type {
   EvalAttachment,
 } from "./schemas";
 import { MetricCollector } from "./metric-collector";
+import { measureTurn, type TurnMeasure } from "./turn-meter";
 import {
   evaluateCriteria,
   evaluateEfficiency,
   evaluateQualityThresholds,
+  type ResponseSource,
 } from "./criteria-evaluator";
+import { getErrorMessage } from "@brains/utils/error";
 import { isRecord } from "@brains/utils/is-record";
 import { definedFields } from "@brains/utils/strip-undefined";
 
 type ChatAttachment = NonNullable<ChatContext["attachments"]>[number];
 type AgentResponseCard = NonNullable<AgentResponse["cards"]>[number];
 type ToolApprovalCard = Extract<AgentResponseCard, { kind: "tool-approval" }>;
+
+/** An agent service that says whether a turn's tool calls reach it. */
+function toolCallsUnobservable(agentService: IAgentService): boolean {
+  return (
+    "toolCallsObservable" in agentService &&
+    agentService.toolCallsObservable === false
+  );
+}
+
+const TOOL_CRITERIA = [
+  "expectedTools",
+  "expectedAnyTool",
+  "toolCountRange",
+] as const;
+
+/** The criteria of a case that are scored from its tool calls. */
+function toolCriteriaOf(testCase: AgentTestCase): string[] {
+  const criteria = [
+    testCase.successCriteria,
+    ...testCase.turns.map((turn) => turn.successCriteria ?? {}),
+  ];
+  return [
+    ...TOOL_CRITERIA.filter((name) =>
+      criteria.some((criterion) => criterion[name] !== undefined),
+    ),
+    ...(testCase.efficiency?.maxToolCalls !== undefined
+      ? ["maxToolCalls"]
+      : []),
+  ];
+}
+
+/** The sources a reply shows beside its answer, from its sources cards. */
+function responseSources(response: AgentResponse): ResponseSource[] {
+  return (response.cards ?? []).flatMap((card) =>
+    card.kind === "sources"
+      ? card.sources.map(({ id, url }) => ({ id, ...definedFields({ url }) }))
+      : [],
+  );
+}
 
 function isToolApprovalCard(card: AgentResponseCard): card is ToolApprovalCard {
   return card.kind === "tool-approval";
@@ -109,12 +154,54 @@ export class TestRunner implements ITestRunner {
   }
 
   /**
-   * Run a single test case (agent-based test cases only)
+   * Run a single test case (agent-based test cases only). An agent call that
+   * throws, such as a turn the protocol under evaluation refuses, fails this
+   * case alone: the rest of the run goes on.
    */
   async runTest(
     testCase: AgentTestCase,
     options: TestRunnerOptions = {},
   ): Promise<EvaluationResult> {
+    try {
+      return await this.runTestTurns(testCase, options);
+    } catch (error) {
+      const actual = getErrorMessage(error);
+      return {
+        testCaseId: testCase.id,
+        testCaseName: testCase.name,
+        passed: false,
+        timestamp: new Date().toISOString(),
+        turnResults: [],
+        totalMetrics: MetricCollector.createFresh().getTotalMetrics(),
+        qualityScores: undefined,
+        failures: [
+          {
+            criterion: "agentCall",
+            expected: "the agent answers every turn",
+            actual,
+            message: `The agent call failed: ${actual}`,
+          },
+        ],
+        efficiencyPassed: true,
+        efficiencyFailures: undefined,
+      };
+    }
+  }
+
+  private async runTestTurns(
+    testCase: AgentTestCase,
+    options: TestRunnerOptions,
+  ): Promise<EvaluationResult> {
+    // A case scored from tool calls the service cannot see would fail for
+    // the wrong reason, so it is refused before it runs.
+    const toolCriteria = toolCallsUnobservable(this.agentService)
+      ? toolCriteriaOf(testCase)
+      : [];
+    if (toolCriteria.length > 0) {
+      throw new Error(
+        `This agent service cannot observe tool calls, which this case checks: ${toolCriteria.join(", ")}`,
+      );
+    }
     const conversationId = randomUUID();
     const collector = MetricCollector.createFresh();
     const turnResults: TurnResult[] = [];
@@ -124,6 +211,9 @@ export class TestRunner implements ITestRunner {
     const baseContext = this.buildChatContext(testCase);
     let pendingApprovalIds: string[] = [];
     let previousAttachments: ChatAttachment[] = [];
+    let lastSources: ResponseSource[] = [];
+    const toolOrder: TurnMeasure["toolOrder"] = [];
+    let completeOrder = true;
 
     for (let i = 0; i < testCase.turns.length; i++) {
       const turn = testCase.turns[i];
@@ -135,60 +225,103 @@ export class TestRunner implements ITestRunner {
       }
 
       collector.startTurn();
-      let response: AgentResponse;
       const pendingApprovalIdsBeforeTurn = pendingApprovalIds;
-      if (turn.confirmPendingAction !== undefined) {
-        const approvalId = this.resolveApprovalId(turn, pendingApprovalIds);
-        if (!approvalId) {
-          const message =
-            `Turn ${i}: cannot resolve approvalId for confirmPendingAction. ` +
-            `Provide turn.approvalId explicitly when 0 or multiple confirmations are pending ` +
-            `(pending=${pendingApprovalIds.length}).`;
-          failures.push({
-            criterion: "confirmPendingAction",
-            expected:
-              "Exactly one pending approval id or an explicit approvalId",
-            actual: pendingApprovalIds,
-            message,
-          });
-          response = {
-            text: message,
-            usage: { promptTokens: 0, completionTokens: 0, totalTokens: 0 },
-            toolResults: [],
-          };
-        } else {
-          response = await this.agentService.confirmPendingAction(
-            conversationId,
-            turn.confirmPendingAction,
-            approvalId,
-            this.buildTurnChatContext(baseContext, turn, attachments),
-          );
-        }
-      } else {
-        response = await this.agentService.chat(
-          turn.userMessage,
-          conversationId,
-          this.buildTurnChatContext(baseContext, turn, attachments),
-        );
-      }
-      pendingApprovalIds = this.nextPendingApprovalIds(
-        pendingApprovalIds,
+      const turnContext = this.buildTurnChatContext(
+        baseContext,
         turn,
-        response,
+        attachments,
       );
-      const metrics = collector.endTurn({
-        usage: response.usage,
-        toolResults: this.collectToolCallsForMetrics(
-          response,
-          turn.confirmPendingAction !== undefined
-            ? pendingApprovalIdsBeforeTurn
-            : [],
-        ),
-      });
+      const approvalId =
+        turn.confirmPendingAction !== undefined
+          ? this.resolveApprovalId(turn, pendingApprovalIds)
+          : undefined;
+      if (turn.confirmPendingAction !== undefined && !approvalId) {
+        failures.push(unresolvedApprovalFailure(i, pendingApprovalIds));
+      }
+      const measured = await measureTurn((): Promise<AgentTurnResponse> =>
+        turn.confirmPendingAction === undefined
+          ? this.agentService.chat(
+              turn.userMessage,
+              conversationId,
+              turnContext,
+            )
+          : approvalId
+            ? this.agentService.confirmPendingAction(
+                conversationId,
+                turn.confirmPendingAction,
+                approvalId,
+                turn.forPlaybook
+                  ? { ...turnContext, forPlaybook: true }
+                  : turnContext,
+              )
+            : Promise.resolve(
+                unresolvedApprovalResponse(i, pendingApprovalIds),
+              ),
+      );
+      const response = measured.value;
+      pendingApprovalIds = this.extractPendingApprovalIds(response);
+      const metrics = {
+        ...collector.endTurn({
+          usage: observedProviderUsage(measured, response),
+          referenceTokens: observedReferenceTokens(measured, response),
+          toolResults: this.collectToolCallsForMetrics(
+            response,
+            turn.confirmPendingAction !== undefined
+              ? pendingApprovalIdsBeforeTurn
+              : [],
+          ),
+        }),
+        ...(measured.calls > 0 && { modelCalls: measured.modelCalls }),
+      };
 
       const toolCalls = collector.getToolCallsForTurn(i);
+      // Pair the observed trace with this turn before combining evidence.
+      // A missing call and an extra call in different turns must not cancel
+      // out. If the tool sequences disagree, don't guess the correspondence.
+      const observed = measured.toolOrder;
+      const matchedOrder =
+        observed.length === toolCalls.length &&
+        toolCalls.every(
+          ({ toolName }, index) => observed[index]?.toolName === toolName,
+        )
+          ? observed
+          : [];
+      // An unrecorded prerequisite can otherwise disappear from the case's
+      // single-call count, even if every later turn has complete evidence.
+      if (matchedOrder !== observed) completeOrder = false;
+      toolOrder.push(...matchedOrder);
+      lastSources = responseSources(response);
+      // A turn the agent could not answer fails on that, once: its text is the
+      // error, so holding it to the turn's criteria would only restate it.
+      if (response.error !== undefined) {
+        const failure = erroredTurnFailure(i, response);
+        turnResults.push({
+          turnIndex: i,
+          userMessage: turn.userMessage,
+          assistantResponse: response.text,
+          toolCalls,
+          metrics,
+          criteriaResults: [
+            {
+              criterion: failure.criterion,
+              passed: false,
+              details: failure.message,
+            },
+          ],
+        });
+        failures.push(failure);
+        continue;
+      }
       const turnCriteriaResults = turn.successCriteria
-        ? evaluateCriteria(turn.successCriteria, response, toolCalls)
+        ? evaluateCriteria(
+            turn.successCriteria,
+            {
+              text: response.text,
+              sources: lastSources,
+              toolOrder: matchedOrder,
+            },
+            toolCalls,
+          )
         : [];
 
       turnResults.push({
@@ -221,7 +354,11 @@ export class TestRunner implements ITestRunner {
 
     const finalCriteriaFailures = evaluateCriteria(
       testCase.successCriteria,
-      { text: turnResults.at(-1)?.assistantResponse ?? "" },
+      {
+        text: turnResults.at(-1)?.assistantResponse ?? "",
+        sources: lastSources,
+        toolOrder: completeOrder ? toolOrder : [],
+      },
       collector.getAllToolCalls(),
     ).filter((result) => !result.passed);
     failures.push(...finalCriteriaFailures);
@@ -302,7 +439,7 @@ export class TestRunner implements ITestRunner {
   }
 
   private collectToolCallsForMetrics(
-    response: AgentResponse,
+    response: AgentTurnResponse,
     existingPendingApprovalIds: string[] = [],
   ): Array<{
     toolName: string;
@@ -316,14 +453,18 @@ export class TestRunner implements ITestRunner {
       ) ?? [];
 
     return [
-      ...(response.toolResults?.map((toolResult) => ({
+      ...(response.toolResults?.map((toolResult, index) => ({
         toolName: toolResult.toolName,
         args: sanitizeEvalToolArgs(toolResult.toolName, toolResult.args),
         result:
           toolResult.error !== undefined
             ? {
                 success: false,
-                error: toolResult.error.message,
+                // An approved action comes first; the room was not told why
+                // it broke off.
+                error:
+                  (index === 0 ? response.failureCause : undefined) ??
+                  toolResult.error.message,
                 ...(toolResult.error.code !== undefined
                   ? { code: toolResult.error.code }
                   : {}),
@@ -345,14 +486,6 @@ export class TestRunner implements ITestRunner {
     if (turn.approvalId) return turn.approvalId;
     if (pendingApprovalIds.length !== 1) return undefined;
     return pendingApprovalIds[0];
-  }
-
-  private nextPendingApprovalIds(
-    _currentIds: string[],
-    _turn: AgentTestCase["turns"][number],
-    response: AgentResponse,
-  ): string[] {
-    return this.extractPendingApprovalIds(response);
   }
 
   private extractPendingApprovalIds(response: AgentResponse): string[] {
@@ -382,13 +515,27 @@ export class TestRunner implements ITestRunner {
   private buildChatContext(testCase: AgentTestCase): ChatContext {
     const userPermissionLevel: UserPermissionLevel =
       testCase.setup?.permissionLevel ?? "admin";
+    const interfaceType = testCase.setup?.interfaceType ?? "evaluation";
 
     return {
       userPermissionLevel,
+      ...(testCase.setup?.audience && { audience: testCase.setup.audience }),
       ...(testCase.setup?.isAnchor !== undefined
         ? { isAnchor: testCase.setup.isAnchor }
         : {}),
-      interfaceType: testCase.setup?.interfaceType ?? "evaluation",
+      interfaceType,
+      // A turn has a speaker, as on every interface. Without one, its tool
+      // calls are the brain's own agent's, and work they queue runs at the
+      // agent's grant, not the case's permission level. A turn that names
+      // its own actor replaces this one.
+      actor: {
+        identity: {
+          kind: "external",
+          externalActorId: createExternalActorId("evaluation", "operator"),
+        },
+        interfaceType,
+        role: "user",
+      },
       ...(testCase.setup?.channelId
         ? { channelId: testCase.setup.channelId }
         : {}),
@@ -509,4 +656,101 @@ export class TestRunner implements ITestRunner {
   ): TestRunner {
     return new TestRunner(agentService, llmJudge, runtimeUploads);
   }
+}
+
+function unresolvedApprovalMessage(
+  turnIndex: number,
+  pendingApprovalIds: string[],
+): string {
+  return (
+    `Turn ${turnIndex}: cannot resolve approvalId for confirmPendingAction. ` +
+    `Provide turn.approvalId explicitly when 0 or multiple confirmations are pending ` +
+    `(pending=${pendingApprovalIds.length}).`
+  );
+}
+
+/** A confirming turn with no single pending approval to confirm. */
+function unresolvedApprovalFailure(
+  turnIndex: number,
+  pendingApprovalIds: string[],
+): FailureDetail {
+  return {
+    criterion: "confirmPendingAction",
+    expected: "Exactly one pending approval id or an explicit approvalId",
+    actual: pendingApprovalIds,
+    message: unresolvedApprovalMessage(turnIndex, pendingApprovalIds),
+  };
+}
+
+/** The reply a confirming turn gets when there is nothing to confirm. */
+function unresolvedApprovalResponse(
+  turnIndex: number,
+  pendingApprovalIds: string[],
+): AgentResponse {
+  return {
+    text: unresolvedApprovalMessage(turnIndex, pendingApprovalIds),
+    usage: { promptTokens: 0, completionTokens: 0, totalTokens: 0 },
+    toolResults: [],
+  };
+}
+
+/** Basic MCP carries no usage on the wire. In process the SDK still reports
+ * calls. Use only complete counts; never replace or add to an agent's usage. */
+function observedProviderUsage(
+  measured: TurnMeasure,
+  { usage }: AgentResponse,
+): AgentResponse["usage"] {
+  if (
+    usage.totalTokens ||
+    usage.promptTokens ||
+    usage.completionTokens ||
+    !measured.calls
+  )
+    return usage;
+  let promptTokens = 0;
+  let completionTokens = 0;
+  for (const { inputTokens, outputTokens } of measured.modelCalls) {
+    if (inputTokens === undefined || outputTokens === undefined) return usage;
+    promptTokens += inputTokens;
+    completionTokens += outputTokens;
+  }
+  return {
+    promptTokens,
+    completionTokens,
+    totalTokens: promptTokens + completionTokens,
+  };
+}
+
+/**
+ * A turn's reference count, when its model calls were seen: a turn whose
+ * model usage shows calls the meter never saw ran elsewhere (a remote
+ * brain), and has none.
+ */
+function observedReferenceTokens(
+  measured: TurnMeasure,
+  response: AgentResponse,
+): number | undefined {
+  return measured.calls === 0 && response.usage.totalTokens > 0
+    ? undefined
+    : measured.referenceTokens;
+}
+
+/** The one failure of a turn that ended in an error, a provider decline by name. */
+function erroredTurnFailure(
+  turnIndex: number,
+  response: AgentTurnResponse,
+): FailureDetail {
+  const declined = response.error === aiProviderDeclinedMessage;
+  // The room is told only that it failed; a report says why.
+  const error = declined
+    ? aiProviderDeclinedMessage
+    : (response.failureCause ?? response.error ?? "Unknown error");
+  return {
+    criterion: declined ? "providerDeclined" : "agentError",
+    expected: "A turn the agent answers",
+    actual: error,
+    message: declined
+      ? `Turn ${turnIndex}: the AI provider declined the request`
+      : `Turn ${turnIndex}: the agent failed: ${error}`,
+  };
 }

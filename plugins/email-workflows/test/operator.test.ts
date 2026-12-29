@@ -1,3 +1,4 @@
+import { createMailItemPlugin } from "./email-workflows-plugins";
 import { describe, expect, it } from "bun:test";
 import type { InboundEmail } from "@brains/contracts";
 import type {
@@ -8,8 +9,8 @@ import type {
 import { createPluginHarness } from "@brains/plugins/test";
 
 import {
-  MailItemPlugin,
   MailTriageOperatorService,
+  createAutomatedMailItemProjection,
   createMailItemProjection,
   mailTriageFilterSchema,
   mailTriageListResultSchema,
@@ -35,7 +36,11 @@ function createOperatorHarness(): ReturnType<typeof createPluginHarness> {
   return harness;
 }
 
-function inbound(id: string, received = receivedAt): InboundEmail {
+function inbound(
+  id: string,
+  received = receivedAt,
+  bulk = false,
+): InboundEmail {
   return {
     messageId: `<${id}@mail.test>`,
     sourceRef: `imap:${id}`,
@@ -44,7 +49,7 @@ function inbound(id: string, received = receivedAt): InboundEmail {
     subject: `Private ${id} subject`,
     receivedAt: received,
     text: `Private ${id} body`,
-    headers: {},
+    headers: bulk ? { listId: `<${id}.list.test>` } : {},
   };
 }
 
@@ -58,9 +63,10 @@ async function persistItem(
     status?: MailStatus;
     needsReply: boolean;
     receivedAt?: string;
+    bulk?: boolean;
   },
 ): Promise<string> {
-  const email = inbound(input.id, input.receivedAt);
+  const email = inbound(input.id, input.receivedAt, input.bulk);
   const projection = createMailItemProjection(email, {
     decision: "retain",
     title: input.title,
@@ -99,7 +105,11 @@ async function persistItem(
 
 describe("mail triage operator service", () => {
   it("keeps filters bounded and status mutations action-specific", () => {
-    expect(mailTriageFilterSchema.parse({})).toEqual({ limit: 50 });
+    expect(mailTriageFilterSchema.parse({})).toEqual({
+      bulk: false,
+      automated: false,
+      limit: 50,
+    });
     expect(
       mailTriageFilterSchema.safeParse({ category: null, limit: 100 }).success,
     ).toBe(true);
@@ -117,7 +127,7 @@ describe("mail triage operator service", () => {
 
   it("applies combined filters and returns only restricted derived fields", async () => {
     const harness = createOperatorHarness();
-    await harness.installPlugin(new MailItemPlugin());
+    await harness.installPlugin(createMailItemPlugin());
     await persistItem(harness, {
       id: "matching",
       title: "Matching opportunity",
@@ -203,7 +213,7 @@ describe("mail triage operator service", () => {
 
   it("keeps inbox attention new-only while retaining reviewed history", async () => {
     const harness = createOperatorHarness();
-    await harness.installPlugin(new MailItemPlugin());
+    await harness.installPlugin(createMailItemPlugin());
     await persistItem(harness, {
       id: "new-high",
       title: "Urgent administration",
@@ -239,9 +249,117 @@ describe("mail triage operator service", () => {
     ).toEqual(["Reviewed work"]);
   });
 
+  it("leaves bulk mail out of the default list and the Inbox, and lists it on request", async () => {
+    const harness = createOperatorHarness();
+    await harness.installPlugin(createMailItemPlugin());
+    await persistItem(harness, {
+      id: "letter",
+      title: "Client letter",
+      category: "work",
+      priority: "normal",
+      needsReply: true,
+      receivedAt: "2026-08-03T10:00:00.000Z",
+    });
+    await persistItem(harness, {
+      id: "newsletter",
+      title: "Open call by newsletter",
+      category: "opportunity",
+      priority: "high",
+      needsReply: true,
+      receivedAt: "2026-08-03T11:00:00.000Z",
+      bulk: true,
+    });
+    const operator = new MailTriageOperatorService(
+      harness.getServiceContext("email-workflows"),
+    );
+
+    const byDefault = await operator.list(mailTriageFilterSchema.parse({}));
+    expect(byDefault.items.map((item) => item.title)).toEqual([
+      "Client letter",
+    ]);
+    expect(byDefault.total).toBe(1);
+    expect((await operator.listInboxItems()).map((item) => item.title)).toEqual(
+      ["Client letter"],
+    );
+
+    const bulk = await operator.list(
+      mailTriageFilterSchema.parse({ bulk: true }),
+    );
+    expect(bulk.total).toBe(1);
+    expect(bulk.items).toEqual([
+      expect.objectContaining({
+        title: "Open call by newsletter",
+        category: "opportunity",
+        priority: "low",
+        needsReply: false,
+      }),
+    ]);
+    // An opportunity by newsletter stays findable as one.
+    expect(
+      (
+        await operator.list(
+          mailTriageFilterSchema.parse({ bulk: true, category: "opportunity" }),
+        )
+      ).items.map((item) => item.title),
+    ).toEqual(["Open call by newsletter"]);
+  });
+
+  it("leaves automated mail out of the default list and the Inbox, and lists it on request", async () => {
+    const harness = createOperatorHarness();
+    await harness.installPlugin(createMailItemPlugin());
+    await persistItem(harness, {
+      id: "letter",
+      title: "Client letter",
+      category: "work",
+      priority: "low",
+      needsReply: false,
+      receivedAt: "2026-08-03T10:00:00.000Z",
+    });
+    const notice = {
+      ...inbound("published", "2026-08-03T11:00:00.000Z"),
+      from: { name: "npm", address: "support@npmjs.com" },
+      subject: "Successfully published a package",
+    };
+    const projection = createAutomatedMailItemProjection(notice);
+    await harness.getEntityService().createEntity({
+      entity: {
+        ...projection,
+        created: notice.receivedAt,
+        updated: notice.receivedAt,
+      },
+    });
+    const operator = new MailTriageOperatorService(
+      harness.getServiceContext("email-workflows"),
+    );
+
+    const byDefault = await operator.list(mailTriageFilterSchema.parse({}));
+    expect(byDefault.items.map((item) => item.title)).toEqual([
+      "Client letter",
+    ]);
+    expect(byDefault.total).toBe(1);
+    // Mail the model rated low stays in the Inbox.
+    expect((await operator.listInboxItems()).map((item) => item.title)).toEqual(
+      ["Client letter"],
+    );
+
+    const automated = await operator.list(
+      mailTriageFilterSchema.parse({ automated: true }),
+    );
+    expect(automated.total).toBe(1);
+    expect(automated.items).toEqual([
+      expect.objectContaining({
+        title: "Automated email from npm · npmjs.com",
+        category: "administrative",
+        priority: "low",
+        needsReply: false,
+        summary: "Automated message from npm · npmjs.com.",
+      }),
+    ]);
+  });
+
   it("enforces Admin status actions and updates through one typed path", async () => {
     const harness = createOperatorHarness();
-    await harness.installPlugin(new MailItemPlugin());
+    await harness.installPlugin(createMailItemPlugin());
     const id = await persistItem(harness, {
       id: "status-action",
       title: "Status action",
@@ -253,7 +371,7 @@ describe("mail triage operator service", () => {
       harness.getServiceContext("email-workflows"),
     );
 
-    expect(
+    await expect(
       operator.act(
         { type: "mark-handled", id },
         { userPermissionLevel: "trusted" },
@@ -274,7 +392,7 @@ describe("mail triage operator service", () => {
     });
     expect(entity?.metadata["status"]).toBe("handled");
     expect(entity?.content).toContain("status: handled");
-    expect(
+    await expect(
       operator.act(
         { type: "mark-reviewed", id },
         { userPermissionLevel: "admin" },

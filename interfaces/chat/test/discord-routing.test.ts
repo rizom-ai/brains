@@ -6,8 +6,9 @@ import {
   getThreadIdParts,
   isAllowedChannel,
   isBotCreatedDiscordThread,
+  isMentionOf,
   shouldHandleChatAction,
-  shouldRouteDiscordMessage,
+  shouldRouteChatMessage,
   type RoutedMessage,
   type RoutedThread,
 } from "../src/discord-routing";
@@ -24,7 +25,7 @@ function thread(overrides: Partial<RoutedThread> = {}): RoutedThread {
 function message(overrides: Partial<RoutedMessage> = {}): RoutedMessage {
   return {
     raw: {},
-    author: { isMe: false, isBot: false },
+    author: { userId: "user-1", isMe: false, isBot: false },
     ...overrides,
   };
 }
@@ -134,43 +135,46 @@ describe("isAllowedChannel", () => {
   });
 });
 
-describe("shouldRouteDiscordMessage", () => {
+describe("shouldRouteChatMessage", () => {
   const config = { allowedChannels: [], allowDMs: true };
 
   it("routes ordinary allowed messages", () => {
-    expect(shouldRouteDiscordMessage(thread(), message(), config)).toBe(true);
+    expect(shouldRouteChatMessage(thread(), message(), config)).toBe(true);
   });
 
   it("blocks DMs when disallowed, own messages, and unmentioned bots", () => {
     expect(
-      shouldRouteDiscordMessage(thread({ isDM: true }), message(), {
+      shouldRouteChatMessage(thread({ isDM: true }), message(), {
         ...config,
         allowDMs: false,
       }),
     ).toBe(false);
     expect(
-      shouldRouteDiscordMessage(
+      shouldRouteChatMessage(
         thread(),
-        message({ author: { isMe: true, isBot: true } }),
+        message({ author: { userId: "user-1", isMe: true, isBot: true } }),
         config,
       ),
     ).toBe(false);
     expect(
-      shouldRouteDiscordMessage(
+      shouldRouteChatMessage(
         thread(),
-        message({ author: { isMe: false, isBot: true } }),
+        message({ author: { userId: "user-1", isMe: false, isBot: true } }),
         config,
       ),
     ).toBe(false);
     expect(
-      shouldRouteDiscordMessage(
+      shouldRouteChatMessage(
         thread(),
-        message({ author: { isMe: false, isBot: true }, isMention: true }),
+        message({
+          author: { userId: "user-1", isMe: false, isBot: true },
+          isMention: true,
+        }),
         config,
       ),
     ).toBe(true);
     expect(
-      shouldRouteDiscordMessage(thread(), message(), {
+      shouldRouteChatMessage(thread(), message(), {
         ...config,
         allowedChannels: ["elsewhere"],
       }),
@@ -207,7 +211,7 @@ describe("getPermissionContext", () => {
     expect(
       getPermissionContext(
         thread(),
-        message({ author: { isMe: false, isBot: true } }),
+        message({ author: { userId: "user-1", isMe: false, isBot: true } }),
       ),
     ).toEqual({ channelId: "channel-1", isBot: true });
     expect(getPermissionContext(thread({ id: "plain-id" }), message())).toEqual(
@@ -220,5 +224,20 @@ describe("getChannelName", () => {
   it("names DMs and falls back to the channel id", () => {
     expect(getChannelName(thread({ isDM: true }))).toBe("DM");
     expect(getChannelName(thread())).toBe("channel-1");
+  });
+});
+
+describe("isMentionOf", () => {
+  const bot = { userName: "brain", botUserId: "123" };
+
+  it("takes the adapter's word for it", () => {
+    expect(isMentionOf(bot, { text: "hello", isMention: true })).toBe(true);
+    expect(isMentionOf(bot, { text: "@brain", isMention: false })).toBe(false);
+  });
+
+  it("else looks for the bot's name or id, as the Chat SDK does", () => {
+    expect(isMentionOf(bot, { text: "Hey @Brain, ready?" })).toBe(true);
+    expect(isMentionOf(bot, { text: "<@!123> ready?" })).toBe(true);
+    expect(isMentionOf(bot, { text: "me@brain.example @brainy" })).toBe(false);
   });
 });

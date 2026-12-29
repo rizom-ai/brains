@@ -2,8 +2,10 @@ import type {
   AgentResponse,
   PendingConfirmation,
   StructuredChatCard,
+  ToolApprovalCard,
 } from "../contracts/agent";
 import { formatConfirmationResult } from "./confirmation-result";
+import { isPeerMessageTool } from "@brains/contracts/chat";
 
 export interface ConfirmationResponsePartsInput {
   response: AgentResponse;
@@ -21,20 +23,30 @@ export interface ConfirmationResponseParts {
   parts: string[];
 }
 
+type ApprovalPreview = PendingConfirmation | ToolApprovalCard;
+
 export function formatPendingConfirmationsFallback(
-  pendingConfirmations: PendingConfirmation[],
+  pendingConfirmations: ApprovalPreview[],
 ): string {
   return [
     "Approvals pending:",
     ...pendingConfirmations.map(
-      (confirmation) => `${confirmation.id}: ${confirmation.summary}`,
+      ({ id, summary, playbookLabel, toolName, preview }) => {
+        const item =
+          isPeerMessageTool(toolName) && preview
+            ? `${id}: ${summary}\n${preview}`
+            : `${id}: ${summary}`;
+        return playbookLabel && !isPeerMessageTool(toolName)
+          ? `${item}\n${playbookLabel}: reply “yes for guide ${id}”.`
+          : item;
+      },
     ),
     "Reply yes <approval-id> to confirm one item, or no <approval-id> to abort it.",
   ].join("\n");
 }
 
 export function formatPendingConfirmationHelp(
-  pendingConfirmations: PendingConfirmation[] | undefined,
+  pendingConfirmations: ApprovalPreview[] | undefined,
 ): string | undefined {
   if (!pendingConfirmations || pendingConfirmations.length === 0) {
     return undefined;
@@ -42,9 +54,17 @@ export function formatPendingConfirmationHelp(
   if (pendingConfirmations.length === 1) {
     const confirmation = pendingConfirmations[0];
     if (!confirmation) return undefined;
+    if (isPeerMessageTool(confirmation.toolName))
+      return [
+        confirmation.summary,
+        confirmation.preview,
+        `Reply exactly “yes ${confirmation.id}” to send, or “no” to cancel.`,
+      ].join("\n");
     return [
       `Approval required: ${confirmation.summary}`,
-      "Reply yes to confirm or no/cancel to abort.",
+      confirmation.playbookLabel
+        ? `Reply “yes” to save only or “no” to cancel.\n${confirmation.playbookLabel}: reply “yes for guide”.`
+        : "Reply yes to confirm or no/cancel to abort.",
     ].join("\n");
   }
 

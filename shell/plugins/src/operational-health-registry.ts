@@ -21,6 +21,7 @@ interface Registration {
   pluginId: string;
   name: string;
   provider: OperationalHealthProvider;
+  onlyOnFailure: boolean;
 }
 
 const pluginIdSchema = z.string().trim().min(1).max(200);
@@ -39,6 +40,7 @@ export class OperationalHealthRegistry implements IOperationalHealthRegistry {
     pluginId: string,
     name: string,
     provider: OperationalHealthProvider,
+    { onlyOnFailure = false }: { onlyOnFailure?: boolean } = {},
   ): () => void {
     const owner = pluginIdSchema.parse(pluginId);
     const checkName = checkNameSchema.parse(name);
@@ -46,7 +48,12 @@ export class OperationalHealthRegistry implements IOperationalHealthRegistry {
     if (this.registrations.has(key)) {
       throw new Error(`Operational health check already registered: ${key}`);
     }
-    this.registrations.set(key, { pluginId: owner, name: key, provider });
+    this.registrations.set(key, {
+      pluginId: owner,
+      name: key,
+      provider,
+      onlyOnFailure,
+    });
     return () => this.registrations.delete(key);
   }
 
@@ -61,21 +68,29 @@ export class OperationalHealthRegistry implements IOperationalHealthRegistry {
     const registrations = [...this.registrations.values()].sort((left, right) =>
       left.name.localeCompare(right.name),
     );
-    return Promise.all(
-      registrations.map(async (registration): Promise<RuntimeHealthCheck> => {
-        try {
-          return RuntimeHealthCheckSchema.parse({
-            name: registration.name,
-            ...(await registration.provider()),
-          });
-        } catch {
-          return {
-            name: registration.name,
-            status: "degraded",
-            message: "Operational health check failed",
-          };
-        }
-      }),
+    const checks = await Promise.all(
+      registrations.map(
+        async (registration): Promise<RuntimeHealthCheck | null> => {
+          try {
+            const check = RuntimeHealthCheckSchema.parse({
+              name: registration.name,
+              ...(await registration.provider()),
+            });
+            return registration.onlyOnFailure && check.status === "healthy"
+              ? null
+              : check;
+          } catch {
+            // An exception or invalid check degrades this provider only. Its
+            // error may contain credentials, so never expose it in health.
+            return {
+              name: registration.name,
+              status: "degraded",
+              message: "Operational health check failed",
+            };
+          }
+        },
+      ),
     );
+    return checks.filter((check) => check !== null);
   }
 }

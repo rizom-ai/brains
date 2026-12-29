@@ -2,7 +2,7 @@ import { describe, expect, it } from "bun:test";
 import {
   operatorSeriesBlockSchema,
   type OperatorSeriesBlock,
-} from "../src/operator/operator-view-contract";
+} from "../src/operator/operator-display-blocks";
 import {
   safeParseRuntimeDashboardOperatorView,
   safeParseRuntimeStudioOperatorView,

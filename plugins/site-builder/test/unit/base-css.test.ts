@@ -1,17 +1,10 @@
 import { describe, expect, it } from "bun:test";
-import {
-  mkdir,
-  mkdtemp,
-  readFile,
-  rm,
-  symlink,
-  writeFile,
-} from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { TailwindCSSProcessor } from "@brains/site-engine";
 import { createSilentLogger } from "@brains/test-utils";
-import baseCSS from "../../src/styles/base.css" with { type: "text" };
+import { baseCSS } from "../../src/styles/base";
 
 describe("site base stylesheet", () => {
   it("paints the page colour on the document canvas, so overscroll past the footer is never white", () => {
@@ -20,23 +13,22 @@ describe("site base stylesheet", () => {
     );
   });
 
-  it("generates utilities from the built pages and scripts, never from the working directory", async () => {
-    // Outside the repository, linked to its packages so the stylesheet
-    // resolves its Tailwind imports.
+  it("generates utilities from the built scripts and the pages' collected classes, never from the working directory", async () => {
+    // A global CLI install has Tailwind; a freshly scaffolded instance does not.
     const buildRoot = await mkdtemp(join(tmpdir(), "site-css-build-"));
-    await symlink(
-      join(import.meta.dir, "..", "..", "..", "..", "node_modules"),
-      join(buildRoot, "node_modules"),
-    );
     const outputDir = join(buildRoot, "output");
     await mkdir(outputDir);
     const workingDir = await mkdtemp(join(tmpdir(), "site-css-cwd-"));
     const previous = process.cwd();
     try {
+      // Pages are not scanned: the builder collects their classes as it
+      // renders them and adds them as one more source.
       await writeFile(
         join(outputDir, "index.html"),
-        '<div class="flex"></div>',
+        '<div class="rotate-45"></div>',
       );
+      const candidates = join(buildRoot, "candidates.html");
+      await writeFile(candidates, "flex");
       await mkdir(join(outputDir, "scripts"));
       await writeFile(
         join(outputDir, "scripts", "toggle.js"),
@@ -53,12 +45,14 @@ describe("site base stylesheet", () => {
         outputDir,
         createSilentLogger(),
         new AbortController().signal,
+        [candidates],
       );
 
       const css = await readFile(join(outputDir, "styles", "main.css"), "utf8");
       expect(css).toContain(".flex");
       expect(css).toContain(".underline");
       expect(css).not.toContain(".skew-x-12");
+      expect(css).not.toContain(".rotate-45");
     } finally {
       process.chdir(previous);
       await rm(buildRoot, { recursive: true, force: true });

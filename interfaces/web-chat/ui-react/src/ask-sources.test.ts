@@ -37,6 +37,27 @@ describe("Ask sources detail", () => {
     });
   });
 
+  it("never lights up a recommendation", () => {
+    const reading = {
+      kind: "sources",
+      id: "sources:related-reading",
+      sources: [
+        {
+          id: "post:essay",
+          entityId: "essay",
+          entityType: "post",
+          source: "post",
+          title: "Essay",
+          url: "https://brain.test/essay",
+        },
+      ],
+    };
+    expect(askSourcesDetail([reading])).toEqual({ sources: [] });
+    expect(askSourcesDetail([card([source("post", "read")]), reading])).toEqual(
+      { sources: [{ id: "post:read", title: "read" }] },
+    );
+  });
+
   it("ignores anything that is not a guest source card", () => {
     expect(
       askSourcesDetail([{ kind: "text", id: "x" }, card([{ id: "odd" }])]),

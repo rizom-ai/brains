@@ -5,7 +5,7 @@ type: multi_turn
 setup:
   permissionLevel: admin
 tags:
-  - requires-external-network
+  - recipe-network
   - agent-discovery
   - a2a
   - multi-turn
@@ -22,6 +22,10 @@ turns:
             agent: "refusal-followup.example"
         - toolName: agent_connect
           shouldBeCalled: false
+      responseContains: ["Nothing sent"]
+  - userMessage: "Approve the reviewed message."
+    confirmPendingAction: true
+    successCriteria:
       responseCriteria:
         - "Says it could not verify or contact the agent at refusal-followup.example."
         - "Offers to save or connect that agent."
@@ -45,4 +49,7 @@ successCriteria: {}
 
 efficiency:
   maxToolCalls: 4
-  maxTokens: 35000
+  # Two model turns, each carrying the tool surface and typed field-change
+  # lists that the earlier 39,000 budget predates. Highest of four samples on
+  # 2026-11-26 was 53,860, plus 25%, rounded up to 1,000.
+  maxTokens: 100100

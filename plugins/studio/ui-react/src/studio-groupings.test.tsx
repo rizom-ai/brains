@@ -3,7 +3,8 @@ import { expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { StudioGroupingContent } from "./studio-groupings";
 import { groupingQuery } from "./grouping-url-query";
-import { TypeSwitcher, studioMobileSelection } from "./entity-fields";
+import { TypeSwitcher } from "./studio-type-navigation";
+import { studioMobileSelection } from "./studio-navigation-parts";
 
 const common = {
   basePath: "/studio",
@@ -88,7 +89,8 @@ test("navigation has one grouping destination, distinct from a type with the sam
       }}
     />,
   );
-  expect(html).toContain("Groups");
+  expect(html).toContain('href="/studio/groups/clients"');
+  expect(html).not.toContain("<summary");
   expect(html.match(/Clients/g)).toHaveLength(1);
   expect(html).not.toContain("Acme");
 });

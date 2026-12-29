@@ -6,6 +6,7 @@ import type {
   NewsletterSubscriberList,
   NewsletterSubscriberListInput,
   NewsletterSubscribeInput,
+  SignupConfirmation,
 } from "../contracts";
 import { renderNewsletterEmail } from "../email-renderer";
 import {
@@ -13,6 +14,10 @@ import {
   type ResendClientConfig,
   type ResendClientDeps,
 } from "./resend-client";
+import { readSubject } from "../publish-handler";
+
+/** Resend's placeholder for a reader's unsubscribe link in a broadcast. */
+const RESEND_UNSUBSCRIBE_URL = "{{{RESEND_UNSUBSCRIBE_URL}}}";
 
 /** Newsletter provider adapter backed by Resend Broadcasts and Segments. */
 export class ResendNewsletterProvider implements NewsletterDeliveryProvider {
@@ -36,6 +41,8 @@ export class ResendNewsletterProvider implements NewsletterDeliveryProvider {
     const rendered = renderNewsletterEmail({
       subject,
       content,
+      // Resend fills it with each reader's own link, and handles the opt-out.
+      unsubscribeUrl: RESEND_UNSUBSCRIBE_URL,
       ...(previewText ? { previewText } : {}),
     });
     const broadcast = await this.client.createBroadcast({
@@ -45,6 +52,11 @@ export class ResendNewsletterProvider implements NewsletterDeliveryProvider {
       ...(previewText ? { previewText } : {}),
     });
     return { id: broadcast.id };
+  }
+
+  /** Resend adds a contact as told and mails nobody: the brain confirms. */
+  async signupConfirmation(): Promise<SignupConfirmation> {
+    return "brain";
   }
 
   async createSubscriber(
@@ -92,14 +104,6 @@ export class ResendNewsletterProvider implements NewsletterDeliveryProvider {
   async validateCredentials(): Promise<boolean> {
     return this.client.validateCredentials();
   }
-}
-
-function readSubject(metadata: Record<string, unknown>): string {
-  const subject = metadata["subject"];
-  if (typeof subject !== "string" || subject.trim().length === 0) {
-    throw new Error("Newsletter subject is required for publishing");
-  }
-  return subject;
 }
 
 function readOptionalString(

@@ -51,7 +51,7 @@ describe("atomic conditional entity writes (real SQLite)", () => {
       options: { conditionalWrite: createCondition },
     });
     const first = await snapshot();
-    expect(
+    await expect(
       ctx.entityService.createEntity({
         entity: input,
         options: { conditionalWrite: createCondition },
@@ -60,10 +60,89 @@ describe("atomic conditional entity writes (real SQLite)", () => {
     expect((await snapshot()).revision).toBe(first.revision);
   });
 
+  test("a review can pin the destination even across an identical recreate", async () => {
+    const service = ctx.entityService;
+    await service.createEntity({
+      entity: { ...input, created: "2026-01-01T00:00:00Z" },
+    });
+    const target = await snapshot();
+    await service.deleteEntity({ entityType: input.entityType, id: input.id });
+    await service.createEntity({
+      entity: { ...input, created: "2026-01-02T00:00:00Z" },
+    });
+    const recreated = await snapshot();
+    expect(recreated.revision).toBe(target.revision);
+    await expect(
+      service.updateEntity({
+        entity: { ...target.entity, content: "Changed attachment" },
+        options: {
+          conditionalWrite: {
+            expectedRevision: target.revision,
+            expectedCreated: Date.parse(target.entity.created),
+          },
+        },
+      }),
+    ).rejects.toBeInstanceOf(EntityWriteConflictError);
+    expect(await snapshot()).toEqual(recreated);
+  });
+
+  test.each(["edit", "delete", "recreate"] as const)(
+    "rejects the update if a reviewed reference changes (%s)",
+    async (change) => {
+      const service = ctx.entityService;
+      await service.createEntity({ entity: input });
+      const target = await snapshot();
+      const file = {
+        ...input,
+        id: "attachment",
+        created: "2026-01-01T00:00:00Z",
+      };
+      await service.createEntity({ entity: file });
+      const reference = await service.getEntityWriteSnapshot({
+        entityType: file.entityType,
+        id: file.id,
+      });
+      if (!reference) throw new Error("Missing attachment");
+      if (change === "edit") {
+        await service.updateEntity({
+          entity: { ...reference.entity, metadata: { clientId: "updated" } },
+        });
+      } else {
+        await service.deleteEntity({
+          entityType: file.entityType,
+          id: file.id,
+        });
+        if (change === "recreate")
+          await service.createEntity({
+            entity: { ...file, created: "2026-01-02T00:00:00Z" },
+          });
+      }
+      await expect(
+        service.updateEntity({
+          entity: { ...target.entity, content: "Changed attachment" },
+          options: {
+            conditionalWrite: {
+              expectedRevision: target.revision,
+              references: [
+                {
+                  entityType: file.entityType,
+                  id: file.id,
+                  revision: reference.revision,
+                  created: Date.parse(reference.entity.created),
+                },
+              ],
+            },
+          },
+        }),
+      ).rejects.toBeInstanceOf(EntityWriteConflictError);
+      expect(await snapshot()).toEqual(target);
+    },
+  );
+
   test("conditional upsert never turns a raced create into an update", async () => {
     await ctx.entityService.createEntity({ entity: input });
     const observed = await snapshot();
-    expect(
+    await expect(
       ctx.entityService.upsertEntity({
         entity: { ...observed.entity, content: "Must not overwrite" },
         options: { conditionalWrite: createCondition },
@@ -97,7 +176,7 @@ describe("atomic conditional entity writes (real SQLite)", () => {
         id: "chapter",
         visibilityScope: "restricted",
       });
-      expect(
+      await expect(
         ctx.entityService.upsertEntity({
           entity: { ...observed.entity, content: "Stale file" },
           options: {
@@ -137,7 +216,7 @@ describe("atomic conditional entity writes (real SQLite)", () => {
             options,
           })
         : ctx.entityService.createEntity({ entity: input, options });
-      expect(mutation).rejects.toBe(reason);
+      await expect(mutation).rejects.toBe(reason);
       expect(
         await ctx.entityService.getEntityWriteSnapshot({
           entityType: "test",
@@ -155,7 +234,7 @@ describe("atomic conditional entity writes (real SQLite)", () => {
       options: { conditionalWrite: { expectedRevision: observed.revision } },
     });
     const after = await snapshot();
-    expect(after.entity.content).toBe("Generated");
+    expect(after.entity.content).toBe("Generated\n");
     expect(after.revision).not.toBe(observed.revision);
   });
 
@@ -190,7 +269,7 @@ describe("atomic conditional entity writes (real SQLite)", () => {
         id: "chapter",
         visibilityScope: "restricted",
       });
-      expect(
+      await expect(
         ctx.entityService.updateEntity({
           entity: { ...observed.entity, content: "Stale generation" },
           options: {
@@ -234,7 +313,7 @@ describe("atomic conditional entity writes (real SQLite)", () => {
           conditionalWrite: { expectedRevision: observed.revision },
         },
       });
-      expect((await snapshot()).entity.content).toBe("Generated");
+      expect((await snapshot()).entity.content).toBe("Generated\n");
     },
   );
 
@@ -287,10 +366,10 @@ describe("atomic conditional entity writes (real SQLite)", () => {
       const loser = results.findIndex((result) => result.status === "rejected");
       expect(winner).not.toBe(-1);
       expect(loser).not.toBe(-1);
-      expect((await snapshot()).entity.content).toBe(`writer-${winner}`);
+      expect((await snapshot()).entity.content).toBe(`writer-${winner}\n`);
       // A connection may first lose with SQLITE_BUSY; retrying must conflict,
       // not adopt the winner's revision and overwrite it.
-      expect(
+      await expect(
         ctx.entityService.updateEntity({
           entity: { ...observed.entity, content: "Retry must not overwrite" },
           options: {
@@ -374,7 +453,7 @@ describe("atomic conditional entity writes (real SQLite)", () => {
         "SELECT content FROM entity_fts WHERE entity_id = 'chapter'",
       );
       expect(fts.rows.map((row) => row["content"])).toEqual(
-        before ? ["Original"] : [],
+        before ? ["Original\n"] : [],
       );
     },
   );
@@ -402,7 +481,7 @@ describe("atomic conditional entity writes (real SQLite)", () => {
       logger: createSilentLogger(),
     });
     enqueue.mockClear();
-    expect(
+    await expect(
       ctx.entityService.createEntity({
         entity: input,
         options: { conditionalWrite: createCondition },
@@ -416,7 +495,7 @@ describe("atomic conditional entity writes (real SQLite)", () => {
           id: "chapter",
         })
       )?.content,
-    ).toBe("Editor wins");
+    ).toBe("Editor wins\n");
   });
 
   test("revisions derive from the stored row, so direct SQL writers are detected and snapshots stay visibility scoped", async () => {
@@ -442,7 +521,7 @@ describe("atomic conditional entity writes (real SQLite)", () => {
         visibilityScope: "shared",
       }),
     ).toBeNull();
-    expect(
+    await expect(
       ctx.entityService.updateEntity({
         entity: { ...before.entity, content: "Stale generation" },
         options: { conditionalWrite: { expectedRevision: before.revision } },
@@ -462,7 +541,7 @@ describe("atomic conditional entity writes (real SQLite)", () => {
   });
 
   test("rejects conditional deduplication", async () => {
-    expect(
+    await expect(
       ctx.entityService.createEntity({
         entity: input,
         options: { conditionalWrite: createCondition, deduplicateId: true },

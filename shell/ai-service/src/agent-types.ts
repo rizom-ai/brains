@@ -1,13 +1,18 @@
 import type { EmbeddingUsageMeter } from "./embedding-usage-meter";
+import { sharedPlaceSchema } from "./shared-place";
 import type { GenerationUsageMeter } from "./generation-usage-meter";
 import {
   actorRefSchema,
+  type ActorRef,
   type AgentContextItem,
   type AgentContextRequest,
   type AgentResponse,
+  type EntityContentForm,
+  type ReplyDraftRequest,
   type SourceCitation,
 } from "@brains/contracts";
 import type { EntityLinks } from "./entity-citation";
+import type { ToolEventEmitter } from "./tool-events";
 export type {
   ActionsCard,
   AgentResponse,
@@ -27,10 +32,6 @@ export type {
 } from "@brains/contracts";
 import type { UserPermissionLevel } from "@brains/templates";
 import type {
-  ConversationMessageActor,
-  ConversationMessageSource,
-} from "@brains/conversation-service";
-import type {
   ICanonicalIdentityService,
   BrainCharacter,
   AnchorProfile,
@@ -41,11 +42,12 @@ import { z } from "@brains/utils/zod";
 import {
   guestExecutionPolicySchema,
   guestScreeningSchema,
-  type GuestScreening,
   type GuestScreeningOutcome,
   type GuestTurnSettlement,
-  type GuestExecutionPolicy,
 } from "@brains/contracts/chat";
+
+/** The form a read hands an entity type's content back in, as the brain answers it. */
+export type EntityReadForm = (entityType: string) => EntityContentForm;
 
 /**
  * Schema for runtime call options
@@ -57,14 +59,19 @@ export const brainCallOptionsSchema: z.ZodObject<{
     trusted: "trusted";
     public: "public";
   }>;
+  sharedPlace: z.ZodOptional<typeof sharedPlaceSchema>;
+  groupReads: z.ZodOptional<z.ZodCustom<Set<string>, Set<string>>>;
   isAnchor: z.ZodOptional<z.ZodBoolean>;
   conversationId: z.ZodString;
   channelId: z.ZodOptional<z.ZodString>;
   channelName: z.ZodOptional<z.ZodString>;
   interfaceType: z.ZodString;
+  interfaceId: z.ZodOptional<z.ZodString>;
   actor: z.ZodOptional<typeof actorRefSchema>;
   displayName: z.ZodOptional<z.ZodString>;
   agentContextInstructions: z.ZodOptional<z.ZodString>;
+  userText: z.ZodOptional<z.ZodString>;
+  precedingMessage: z.ZodOptional<z.ZodString>;
   disableTools: z.ZodOptional<z.ZodBoolean>;
   enableCreateUpload: z.ZodOptional<z.ZodBoolean>;
   enableCreateTransform: z.ZodOptional<z.ZodBoolean>;
@@ -73,14 +80,24 @@ export const brainCallOptionsSchema: z.ZodObject<{
   guestScreening: z.ZodOptional<typeof guestScreeningSchema>;
 }> = z.object({
   userPermissionLevel: z.enum(["admin", "trusted", "public"]),
+  /** The place's half of a turn asked where others read the answer. */
+  sharedPlace: sharedPlaceSchema.optional(),
+  /** See TurnLevels: the turn's own set, so the tools fill it in. */
+  groupReads: z.custom<Set<string>>((value) => value instanceof Set).optional(),
   isAnchor: z.boolean().optional(),
   conversationId: z.string(),
   channelId: z.string().optional(),
   channelName: z.string().optional(),
   interfaceType: z.string(),
+  /** The installed interface the turn came through, when it says. */
+  interfaceId: z.string().optional(),
   actor: actorRefSchema.optional(),
   displayName: z.string().optional(),
   agentContextInstructions: z.string().optional(),
+  /** The original turn, without model-facing reminders or attachments. */
+  userText: z.string().optional(),
+  /** What the assistant said just before it, when this turn may read that. */
+  precedingMessage: z.string().optional(),
   disableTools: z.boolean().optional(),
   enableCreateUpload: z.boolean().optional(),
   enableCreateTransform: z.boolean().optional(),
@@ -99,10 +116,15 @@ export interface BrainAgentConfig {
   identity: BrainCharacter;
   profile?: AnchorProfile;
   tools: Tool[];
+  entityLinks?: EntityLinks;
   pluginInstructions?: string[];
   agentInstructions?: string[];
   stepLimit?: number;
-  getToolsForPermission: (level: UserPermissionLevel) => Tool[];
+  /** `actorLevel` is the asker's own level when they ask in a shared place. */
+  getToolsForPermission: (
+    level: UserPermissionLevel,
+    actorLevel?: UserPermissionLevel,
+  ) => Tool[];
 }
 
 /**
@@ -111,6 +133,11 @@ export interface BrainAgentConfig {
  */
 export interface BrainAgentResult {
   text: string;
+  /**
+   * The provider declined the answer after a tool ran: `text` is the
+   * declined message, and the turn is an error, not an answer.
+   */
+  declined?: true;
   steps: Array<{
     toolCalls: Array<{
       toolCallId: string;
@@ -173,6 +200,8 @@ export type BrainAgentFactory = (config: BrainAgentConfig) => BrainAgent;
  */
 export type ActorEnricher = Pick<ICanonicalIdentityService, "enrichActor">;
 
+export type MemberGroupIds = (actor: ActorRef) => Promise<readonly string[]>;
+
 export interface AgentIndexReadiness {
   isIndexReady(): boolean;
 }
@@ -192,24 +221,33 @@ export interface AgentConfig {
   assistantAgentId?: string;
   /** Optional explicit actor -> canonical identity resolver */
   canonicalIdentityResolver?: ActorEnricher;
+  /** The people groups someone is in now; every one for an Admin. */
+  memberGroupIds?: MemberGroupIds;
   /** Optional semantic-index readiness gate for retrieval-backed chat. */
   indexReadiness?: AgentIndexReadiness;
   /** Optional provider for same-turn retrieved context, e.g. durable memory. */
   agentContextProvider?: (
     request: AgentContextRequest,
   ) => Promise<AgentContextItem[]>;
+  /**
+   * Optional check of a reply before it is saved or shown: what the person
+   * asked for and the draft leaves out. Never asked about a guest turn or a
+   * reply that awaits an approval. When it fails, the draft is sent.
+   */
+  replyDraftCheck?: (request: ReplyDraftRequest) => Promise<string | undefined>;
   /** Optional resolver for prior uploads stored in conversation metadata. */
   uploadAttachmentResolver?: UploadAttachmentResolver;
   /**
-   * Optional finder of the public pages closest to a visitor's answer, which
-   * become its sources. Guest turns only; without it, or when it fails, an
-   * answer's sources are what its lookups returned.
+   * Optional finder of related public reading for a visitor. These matches
+   * are recommendations only and must not replace the answer's sources.
    */
   guestAnswerSources?: (request: {
     answer: string;
   }) => Promise<SourceCitation[]>;
   /** Where the site shows entities, so a turn's sources link to their pages. */
   entityLinks?: EntityLinks;
+  /** How an entity type's reads hand its content back, so a source quotes its text. */
+  entityReadForm?: EntityReadForm;
   /**
    * Optional finder of a published FAQ that already answers a visitor's
    * question. A hit answers the turn in the model's place, with the FAQ's
@@ -228,6 +266,10 @@ export interface AgentConfig {
   generationUsage?: GenerationUsageMeter;
   /** Idle TTL before stopping and removing an unused conversation actor. */
   conversationActorIdleTtlMs?: number;
+  /** Lifetime of a pending action, independent of activity in its conversation. */
+  pendingApprovalTtlMs?: number;
+  /** Where each finished turn is announced; without it, none is. */
+  turnEvents?: ToolEventEmitter;
 }
 
 /** A published FAQ's answer to a question asked before, with what it drew on. */
@@ -238,54 +280,32 @@ export interface AskedBeforeAnswer {
   sources: SourceCitation[];
 }
 
-/**
- * Context for a chat message
- * Contains per-message information like user permission level
- */
-export interface ChatAttachmentSource {
-  kind: string;
-  id: string;
-}
-
-export interface TextChatAttachment {
-  kind: "text";
-  filename: string;
-  mediaType: string;
-  content: string;
-  sizeBytes?: number | undefined;
-  source?: ChatAttachmentSource | undefined;
-}
-
-export interface FileChatAttachment {
-  kind: "file";
-  filename: string;
-  mediaType: string;
-  data: Uint8Array;
-  sizeBytes?: number | undefined;
-  source?: ChatAttachmentSource | undefined;
-}
-
-export type ChatAttachment = TextChatAttachment | FileChatAttachment;
-
-export interface ChatContext {
-  /** Server-owned limits bound to the already-reserved guest execution. */
-  guestExecution?: GuestExecutionPolicy;
-  /** The site's scope and refusal copy a guest question is screened against. */
-  guestScreening?: GuestScreening;
-  userPermissionLevel?: UserPermissionLevel; // Defaults to "public" for safety
-  /** Whether the authenticated caller is the brain's configured Anchor. */
-  isAnchor?: boolean;
-  interfaceType?: string; // e.g., "matrix", "cli", "mcp"
-  channelId?: string; // Transport channel/room identifier when distinct from conversationId
-  channelName?: string; // Human-readable name for the transport channel/room
-  actor?: ConversationMessageActor; // Stable speaker identity for the incoming message
-  source?: ConversationMessageSource; // Platform-specific source provenance
-  attachments?: ChatAttachment[] | undefined; // Native same-turn attachments supplied by the interface
-}
+export type {
+  ChatAttachment,
+  ChatAttachmentSource,
+  ChatContext,
+  FileChatAttachment,
+  TextChatAttachment,
+} from "./chat-context";
+import type {
+  ChatAttachment,
+  ChatAttachmentSource,
+  ChatContext,
+} from "./chat-context";
 
 /**
  * Agent service interface
  */
+/**
+ * What the agent service hands its caller in this process. Beside the answer
+ * it says why a turn or an approved action failed, for operator tools such as
+ * the evaluations. The published response has no such field, and interfaces
+ * get only that one, so the cause is never shown, sent or stored.
+ */
+export interface AgentTurnResponse extends AgentResponse {
+  failureCause?: string;
+}
+
 export interface IAgentService {
   /** Guest turns can run: the search index they read is ready. */
   readonly guestReady?: boolean;
@@ -300,7 +320,7 @@ export interface IAgentService {
     conversationId: string,
     context?: ChatContext,
     signal?: AbortSignal,
-  ): Promise<AgentResponse>;
+  ): Promise<AgentTurnResponse>;
 
   /**
    * Confirm a pending approval-gated action
@@ -314,7 +334,7 @@ export interface IAgentService {
     approvalId: string,
     context: ChatContext,
     signal?: AbortSignal,
-  ): Promise<AgentResponse>;
+  ): Promise<AgentTurnResponse>;
 
   /** Stop active turns and release conversation actors. */
   shutdown?(): Promise<void>;

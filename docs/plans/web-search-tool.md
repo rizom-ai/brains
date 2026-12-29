@@ -42,20 +42,18 @@ Add web search as a normal first-party plugin/tool capability:
 
 ## Dead code path to remove
 
-The existing `webSearch` flag defaults to `true` and is wired through to **two** sinks, **both of which are no-ops** — neither reaches a real web search:
+The existing `webSearch` flag defaults to `true` and is wired through to one sink, which is a no-op and never reaches a real web search. The generation options `aiService.ts` spreads into `generateText` / `generateObject` no longer carry `webSearch`, and `aiService.test.ts` asserts those calls have none.
 
-1. `brain-agent.ts` sets `providerOptions: { anthropic: { webSearch: true } }`. The installed `@ai-sdk/anthropic` provider-options schema (verified against 3.0.58; the tree now pins `^3.0.84` — re-confirm at Phase 0) has **no `webSearch` key** (it recognizes `thinking`, `effort`, `cacheControl`, `mcpServers`, `disableParallelToolUse`, `sendReasoning`, `structuredOutputMode`, `container`, `toolStreaming`, `speed`, `anthropicBeta`, `contextManagement`). Unknown keys are dropped. In this SDK, Anthropic web search is a **provider-defined tool** (`anthropic.tools.webSearch_20260209()` / `webSearch_20250305()`), not a provider option — so the flag never enables anything.
-2. `generation-options.ts` sets `options.webSearch = true`, which is spread into the `generateText` / `generateObject` calls in `aiService.ts`. The AI SDK has no top-level `webSearch` parameter either — also dropped.
+`brain-agent.ts` sets `providerOptions: { anthropic: { webSearch: true } }`. The installed `@ai-sdk/anthropic` provider-options schema (verified against 3.0.58; the tree now pins `^3.0.84` — re-confirm at Phase 0) has **no `webSearch` key** (it recognizes `thinking`, `effort`, `cacheControl`, `mcpServers`, `disableParallelToolUse`, `sendReasoning`, `structuredOutputMode`, `container`, `toolStreaming`, `speed`, `anthropicBeta`, `contextManagement`). Unknown keys are dropped. In this SDK, Anthropic web search is a **provider-defined tool** (`anthropic.tools.webSearch_20260209()` / `webSearch_20250305()`), not a provider option — so the flag never enables anything.
 
 So the README's claim that web search defaults to on is false; remove that too. Full removal list (verified, non-test):
 
 - `shell/ai-service/src/types.ts` — `AIModelConfig.webSearch`
-- `shell/ai-service/src/generation-options.ts` — `webSearch` field on `TextGenerationOptions`, the `?? true` default, and the `if (config.webSearch)` block
+- `shell/ai-service/src/generation-options.ts` — the `?? true` default in `withAIModelDefaults`
 - `shell/ai-service/src/brain-agent.ts` — `webSearch` param + the `providerOptions.anthropic.webSearch` spread
 - `shell/core/src/initialization/service-config.ts` and `identity-agent-services.ts` — the `webSearch` pass-through
 - `shell/core/src/config/shellConfig.ts` — the `webSearch: z.boolean().default(true)` schema field and its override default
 - `shell/ai-service/README.md` — the `webSearch` config row and the `webSearch: true` default note
-- `shell/ai-service/test/aiService.test.ts` — two assertions (≈ lines 227, 386) that currently lock in the dead `webSearch: true` behavior
 
 This removal is **Phase 0** (below): land it before, or as the first commit of, the plugin work, so there is never a live no-op flag competing with the real tool. It is independent of provider choice and can ship on its own.
 
@@ -232,7 +230,7 @@ as the long-term user-facing feature, because it is provider-specific and bypass
 
 ### Phase 0 — remove the dead flag
 
-- Delete every site in [Dead code path to remove](#dead-code-path-to-remove); update the two `aiService.test.ts` assertions rather than deleting their surrounding cases.
+- Delete every site in [Dead code path to remove](#dead-code-path-to-remove); drop the `webSearch: true` inputs from the `aiService.test.ts` and `guest-model-boundary.check.ts` cases rather than deleting those cases.
 - Pure subtraction, no behavior change (the flag never did anything). Ships independently of the rest of the plan.
 
 ### Phase 1 — contract and mock

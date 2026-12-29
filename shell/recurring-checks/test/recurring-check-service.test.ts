@@ -42,7 +42,9 @@ class MemoryRuntimeState implements IRuntimeStateNamespace {
     return [...this.values.values()];
   }
 
-  scoped<T>(options: RuntimeStateScopeOptions<T>): IRuntimeStateStore<T> {
+  scoped<T, TInput = T>(
+    options: RuntimeStateScopeOptions<T, TInput>,
+  ): IRuntimeStateStore<T, TInput> {
     const prefix = `${options.namespace}:`;
     return {
       get: async (key): Promise<T | null> => {
@@ -169,10 +171,24 @@ class DrainingSchedulerBackend implements SchedulerBackend {
 
 const logger = createSilentLogger();
 
+/**
+ * The clock a fixture reads unless its test brings its own TestClock. It holds
+ * one instant: the tests that use it never advance time.
+ */
+const fixtureClock: Clock.Clock = await Effect.runPromise(
+  Effect.scoped(
+    TestClock.make().pipe(
+      Effect.tap((clock) =>
+        clock.setTime(Date.parse("2026-07-14T12:00:00.000Z")),
+      ),
+    ),
+  ),
+);
+
 interface CreateServiceOptions {
-  now?: Date;
   clock?: Clock.Clock;
-  delivery?: (body: string) => Promise<boolean | void>;
+  onInboxAlert?: () => void;
+  delivery?: (body: string, idempotencyKey: string) => Promise<boolean | void>;
 }
 
 interface ServiceFixture<TScheduler extends SchedulerBackend> {
@@ -181,6 +197,8 @@ interface ServiceFixture<TScheduler extends SchedulerBackend> {
   queue: TestJobQueue;
   state: MemoryRuntimeState;
   delivered: string[];
+  /** The idempotency key each delivery attempt carried, in order. */
+  deliveryKeys: string[];
 }
 
 function createService<TScheduler extends SchedulerBackend>(
@@ -192,35 +210,32 @@ function createService(
 function createService(
   options: CreateServiceOptions & { scheduler?: SchedulerBackend } = {},
 ): ServiceFixture<SchedulerBackend> {
-  const now = options.now ?? new Date("2026-07-14T12:00:00.000Z");
-  const scheduler =
-    options.scheduler ??
-    new TestSchedulerBackend({
-      ...(options.clock ? { clock: options.clock } : { now }),
-    });
+  const clock = options.clock ?? fixtureClock;
+  const scheduler = options.scheduler ?? new TestSchedulerBackend({ clock });
   const queue = new TestJobQueue();
   const state = new MemoryRuntimeState();
   const delivered: string[] = [];
+  const deliveryKeys: string[] = [];
   const service = new RecurringCheckService({
     brainId: "brain.example",
     scheduler,
     runtimeState: state,
     jobQueue: queue,
     logger,
-    ...(options.clock
-      ? { clock: options.clock }
-      : { now: (): Date => new Date(now) }),
+    clock,
+    ...(options.onInboxAlert ? { onInboxAlert: options.onInboxAlert } : {}),
     delivery: {
-      deliver: async (alert): Promise<boolean | void> => {
+      deliver: async (alert, { idempotencyKey }): Promise<boolean | void> => {
+        deliveryKeys.push(idempotencyKey);
         const outcome = options.delivery
-          ? await options.delivery(alert.body)
+          ? await options.delivery(alert.body, idempotencyKey)
           : undefined;
         if (outcome !== false) delivered.push(alert.body);
         return outcome;
       },
     },
   });
-  return { service, scheduler, queue, state, delivered };
+  return { service, scheduler, queue, state, delivered, deliveryKeys };
 }
 
 describe("RecurringCheckService", () => {
@@ -304,6 +319,30 @@ describe("RecurringCheckService", () => {
       deduplicationKey: "agent:directory-scan",
     });
     expect(scheduler.getCronExpressions()).toHaveLength(1);
+  });
+
+  it("accepts a package-scoped plugin id, as declared plugins have", async () => {
+    const { service, queue } = createService();
+    service.namespace("@fixture/reading-entities:bookmark").register({
+      id: "stale-pages",
+      cadence: "weekly",
+      run: async () => ({}),
+    });
+    await service.start();
+
+    expect(queue.enqueued[0]?.options).toMatchObject({
+      deduplicationKey: "@fixture/reading-entities:bookmark:stale-pages",
+    });
+    for (const invalid of ["", "has space", "@scope/name", "name:Upper"]) {
+      expect(() =>
+        service.namespace(invalid).register({
+          id: "check",
+          cadence: "daily",
+          run: async () => ({}),
+        }),
+      ).toThrow("Invalid recurring-check plugin ID");
+    }
+    await service.stop();
   });
 
   it("does not enqueue another catch-up after a successful occurrence", async () => {
@@ -851,7 +890,12 @@ describe("RecurringCheckService", () => {
   });
 
   it("dedupes an unchanged condition and delivers a changed episode", async () => {
-    const { service, delivered } = createService();
+    let signals = 0;
+    const { service, delivered } = createService({
+      onInboxAlert: (): void => {
+        signals++;
+      },
+    });
     let episode = 1;
     service.namespace("agent").register({
       id: "directory-scan",
@@ -873,6 +917,85 @@ describe("RecurringCheckService", () => {
     await service.runNow("agent:directory-scan");
 
     expect(delivered).toEqual(["one", "two"]);
+    expect(signals).toBe(2);
+  });
+
+  it("sends an alert once when its run dies between delivery and the delivered mark", async () => {
+    // A provider that honours idempotency keys, as the email transport does:
+    // a repeated key answers the original send without sending again.
+    const sent = new Map<string, string>();
+    let dieAfterSend = true;
+    const { service, deliveryKeys, state } = createService({
+      delivery: async (body, idempotencyKey) => {
+        if (!sent.has(idempotencyKey)) sent.set(idempotencyKey, body);
+        if (dieAfterSend) {
+          dieAfterSend = false;
+          // The send went out; the run dies before it records delivery.
+          throw new Error("killed before the delivered mark");
+        }
+        return true;
+      },
+    });
+    service.namespace("monitoring").register({
+      id: "health-check",
+      cadence: "daily",
+      run: async () => ({
+        alerts: [
+          {
+            dedupeKey: "database-down",
+            title: "Database health check failed",
+            body: "The primary database did not answer the health check.",
+          },
+        ],
+      }),
+    });
+
+    const killed = await service.runNow("monitoring:health-check").then(
+      () => undefined,
+      (error: unknown) => error,
+    );
+    expect(killed).toEqual(new Error("killed before the delivered mark"));
+    expect(await service.runNow("monitoring:health-check")).toBe(true);
+
+    expect([...sent.values()]).toEqual([
+      "The primary database did not answer the health check.",
+    ]);
+    expect(deliveryKeys).toHaveLength(2);
+    expect(deliveryKeys[1]).toBe(deliveryKeys[0]);
+    expect(deliveryKeys[0]?.length).toBeLessThanOrEqual(200);
+    expect(state.snapshot()).toContainEqual(
+      expect.objectContaining({ kind: "alert", status: "delivered" }),
+    );
+  });
+
+  it("gives each alert and each episode its own idempotency key", async () => {
+    const { service, deliveryKeys } = createService();
+    let episode = 1;
+    service.namespace("agents").register({
+      id: "directory-scan",
+      cadence: "daily",
+      run: async () => ({
+        alerts: [
+          { dedupeKey: `sighting-${episode}`, title: "Sighting", body: "One." },
+          { dedupeKey: "conflict", title: "Conflict", body: "Two." },
+        ],
+      }),
+    });
+    service.namespace("monitoring").register({
+      id: "health-check",
+      cadence: "daily",
+      run: async () => ({
+        alerts: [{ dedupeKey: "conflict", title: "Conflict", body: "Three." }],
+      }),
+    });
+
+    await service.runNow("agents:directory-scan");
+    episode = 2;
+    await service.runNow("agents:directory-scan");
+    await service.runNow("monitoring:health-check");
+
+    expect(deliveryKeys).toHaveLength(4);
+    expect(new Set(deliveryKeys).size).toBe(4);
   });
 
   it("keeps one open alert when the notification channel is unavailable", async () => {
@@ -1071,7 +1194,7 @@ describe("RecurringCheckService", () => {
       }),
     });
     const firstAttempt = service.runNow("agent:directory-scan");
-    expect(firstAttempt).rejects.toThrow("delivery failed");
+    await expect(firstAttempt).rejects.toThrow("delivery failed");
     await firstAttempt.catch(() => undefined);
     unregister();
     checks.register({
@@ -1128,7 +1251,7 @@ describe("RecurringCheckService", () => {
     await service.start();
 
     const firstAttempt = queue.processLatest();
-    expect(firstAttempt).rejects.toThrow("delivery failed");
+    await expect(firstAttempt).rejects.toThrow("delivery failed");
     await firstAttempt.catch(() => undefined);
     await queue.processLatest();
 

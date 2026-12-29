@@ -7,10 +7,10 @@ import { ctaSchema } from "./shared";
 import { emphasize } from "./story/emphasis";
 
 /**
- * The homepage's story, chapter by chapter beside the living organism the
- * layout supplies (see ./story/living-organism): the science, the shift, the
- * organism, where this goes and the two ways in. The opening is its own
- * template (see ./opening). Each section is authored from one zod schema;
+ * The former homepage's chapters: the science, the shift, the organism, where
+ * this goes and the two ways in. The homepage now tells the Brain story and
+ * keeps where this goes (see ./routes); the science is told on rizom.work.
+ * The opening is its own template (see ./opening). Each section is authored from one zod schema;
  * copy is content-driven, stored as markdown in
  * rizom-content/site-content/living-memory, and the section ids stay stable.
  */
@@ -139,6 +139,7 @@ function GrowthSection({
 const arcSchema = z.object({
   cap: z.string(),
   claim: z.string(),
+  introduction: z.string().default(""),
   rows: z
     .array(
       z.object({
@@ -150,16 +151,20 @@ const arcSchema = z.object({
       }),
     )
     .length(3),
+  goalsLabel: z.string().trim().default(""),
 });
 function ArcSection({
   cap,
   claim,
+  introduction,
   rows,
+  goalsLabel,
 }: z.infer<typeof arcSchema>): JSX.Element {
   return (
     <section id="arc" className="chapter">
       <p className="eyebrow">{cap}</p>
       <h2>{emphasize(claim)}</h2>
+      {introduction && <p>{emphasize(introduction)}</p>}
       <dl className="parts">
         {rows.map((row) => (
           <div key={row.no}>
@@ -170,9 +175,11 @@ function ArcSection({
           </div>
         ))}
       </dl>
-      <p className="onward">
-        <a href="/foundation">The research behind it, at the Foundation</a>
-      </p>
+      {goalsLabel && (
+        <p className="onward">
+          <a href="/common-sense#goals">{goalsLabel}</a>
+        </p>
+      )}
     </section>
   );
 }

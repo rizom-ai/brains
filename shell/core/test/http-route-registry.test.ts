@@ -96,6 +96,49 @@ describe("HttpRouteRegistry", () => {
     expect(Object.isFrozen(snapshot[0])).toBe(true);
   });
 
+  it("takes a route that claims paths per request, never a reserved one", () => {
+    const registry = HttpRouteRegistry.createFresh();
+    const claimed = new Set(["/brand-test", "/health", "/images/x.png"]);
+    const [route] = registry.finalize([
+      contributor("quiz", {
+        webRoutes: [
+          webRoute("/quiz", {
+            match: "claim",
+            claims: (path) => claimed.has(path),
+            public: true,
+          }),
+        ],
+        apiRoutes: [],
+      }),
+    ]);
+    if (route?.kind !== "handler" || !route.claims)
+      throw new Error("Missing claim route");
+    expect(route.match).toBe("claim");
+    expect(route.claims("/brand-test")).toBe(true);
+    expect(route.claims("/other")).toBe(false);
+    expect(route.claims("/health")).toBe(false);
+    expect(route.claims("/images/x.png")).toBe(false);
+  });
+
+  it("refuses a claim route without its claims, and claims on another match", () => {
+    expect(() =>
+      HttpRouteRegistry.createFresh().finalize([
+        contributor("quiz", {
+          webRoutes: [webRoute("/quiz", { match: "claim" })],
+          apiRoutes: [],
+        }),
+      ]),
+    ).toThrow('Invalid HTTP route match "claim" declared by plugin "quiz"');
+    expect(() =>
+      HttpRouteRegistry.createFresh().finalize([
+        contributor("quiz", {
+          webRoutes: [webRoute("/quiz", { claims: () => true })],
+          apiRoutes: [],
+        }),
+      ]),
+    ).toThrow('Invalid HTTP route match "exact" declared by plugin "quiz"');
+  });
+
   it("rejects duplicate method/path keys across handler and tool routes", () => {
     const registry = HttpRouteRegistry.createFresh();
 
@@ -189,6 +232,46 @@ describe("HttpRouteRegistry", () => {
     ).toThrow(
       'Invalid HTTP route match "wildcard" declared by plugin "example"',
     );
+  });
+
+  it("accepts HEAD and the WebDAV methods on web routes only", () => {
+    const methods = [
+      "HEAD",
+      "PROPFIND",
+      "PROPPATCH",
+      "MKCOL",
+      "COPY",
+      "MOVE",
+      "LOCK",
+      "UNLOCK",
+    ] as const;
+
+    const routes = HttpRouteRegistry.createFresh().finalize([
+      contributor("webdav", {
+        webRoutes: methods.map((method) =>
+          webRoute("/dav", { method, match: "prefix", public: true }),
+        ),
+        apiRoutes: [],
+      }),
+    ]);
+    expect(routes.map((route) => route.method)).toEqual([...methods]);
+
+    methods.forEach((method) => {
+      const toolRoute: ApiRouteDefinition = {
+        path: "/run",
+        method: "POST",
+        tool: "run",
+        public: true,
+      };
+      Reflect.set(toolRoute, "method", method);
+      expect(() =>
+        HttpRouteRegistry.createFresh().finalize([
+          contributor("example", { webRoutes: [], apiRoutes: [toolRoute] }),
+        ]),
+      ).toThrow(
+        `Invalid HTTP route method "${method}" declared by plugin "example"`,
+      );
+    });
   });
 
   it("rejects OPTIONS for tool-backed routes", () => {
@@ -314,6 +397,19 @@ describe("HttpRouteRegistry", () => {
 
     expect(webReads).toBe(1);
     expect(apiReads).toBe(1);
+  });
+
+  it("carries a route's own body allowance, and refuses one that is no size", () => {
+    const finalized = (maxBodyBytes: number): unknown =>
+      HttpRouteRegistry.createFresh().finalize([
+        contributor("example", {
+          webRoutes: [webRoute("/upload", { method: "POST", maxBodyBytes })],
+          apiRoutes: [],
+        }),
+      ]);
+    expect(finalized(5000)).toMatchObject([{ maxBodyBytes: 5000 }]);
+    for (const size of [0, -1, 1.5, Infinity])
+      expect(() => finalized(size)).toThrow("body allowance");
   });
 
   it("exposes a handler-free diagnostic manifest", () => {

@@ -4,6 +4,14 @@ export {
   stripDeclarationComments,
   type DeclarationLeakOptions,
 } from "./declaration-leaks";
+export {
+  declarationPackageImports,
+  findUndeclaredDeclarationImports,
+  publishedDeclarationFiles,
+  type DeclaredDependencies,
+  type PublishedEntryManifest,
+} from "./declaration-dependencies";
+export { bundledPackages } from "./bundled-packages";
 export { copyMigrations, type MigrationSource } from "./copy-migrations";
 export {
   assertProductionReactBundle,
@@ -25,6 +33,11 @@ export {
   type RestorePublishManifestOptions,
 } from "./publish-manifest";
 export { runWithPreparedPublishManifests } from "./publish-workspace";
+export { runLanePublish, type LanePublishOptions } from "./lane-publish";
+export {
+  workspaceSourceExports,
+  type WorkspaceSourceExportsOptions,
+} from "./workspace-source-exports";
 export {
   assertCoordinatedStableReleasePlan,
   assertReleaseConfigReferencesWorkspacePackages,
@@ -32,6 +45,7 @@ export {
   inferReleaseLane,
   isSiteReleasePackage,
   packageMatchesReleaseLane,
+  preparedManifestPackageDirs,
   resolveReleaseVersionStrategy,
   resolveReleaseWorkflowMode,
   runWithScopedReleasePackages,

@@ -1,5 +1,8 @@
 import { describe, it, expect } from "bun:test";
-import { renderModelComparison } from "../src/reporters/model-comparison-reporter";
+import {
+  diagnostics,
+  renderModelComparison,
+} from "../src/reporters/model-comparison-reporter";
 import type { EvaluationSummary, EvaluationResult } from "../src/schemas";
 
 function makeResult(testCaseId: string, passed: boolean): EvaluationResult {
@@ -39,6 +42,48 @@ function makeSummary(opts: {
 }
 
 describe("renderModelComparison", () => {
+  it("counts overlapping failures, uses first calls for prompts and never totals a partial price", () => {
+    const result = makeResult("both", false);
+    result.efficiencyPassed = false;
+    result.failures.push({
+      criterion: "responseContains",
+      expected: "status",
+      actual: "missing",
+    });
+    const calls = [
+      { modelId: "a", inputReferenceTokens: 30, estimatedMicroUsd: 7 },
+      { modelId: "a", inputReferenceTokens: 80, estimatedMicroUsd: 9 },
+    ];
+    result.turnResults.push({
+      turnIndex: 0,
+      userMessage: "Check",
+      assistantResponse: "",
+      toolCalls: [],
+      metrics: { ...result.totalMetrics, modelCalls: calls },
+    });
+    const summary = makeSummary({
+      totalTests: 1,
+      failedTests: 1,
+      passedTests: 0,
+      results: [result],
+    });
+    expect(diagnostics(summary)).toMatchObject({
+      behaviorFailures: 1,
+      efficiencyFailures: 1,
+      avgFirstInputReferenceTokens: 30,
+      observedCalls: 2,
+      observedCostMicroUsd: 16,
+    });
+    result.turnResults[0]?.metrics.modelCalls?.push({
+      modelId: "unpriced",
+      inputReferenceTokens: 40,
+    });
+    expect(diagnostics(summary).observedCostMicroUsd).toBeUndefined();
+    expect(renderModelComparison([{ model: "a", summary }])).toContain(
+      "| a | 1 | 1 | 0 | 2.00 | — | 30 | 3 | — |",
+    );
+  });
+
   it("shows per-test pass rates when a model was sampled", () => {
     const md = renderModelComparison([
       {

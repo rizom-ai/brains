@@ -1,14 +1,14 @@
+import type { BaseEntity } from "@brains/sdk/internal/entity-runtime";
 import {
   SemanticIndexingDisabledError,
-  type BaseEntity,
-  type EntityPluginContext,
-  type IRuntimeStateStore,
   scopedDerivedId,
-} from "@brains/plugins";
+  type ClassRuntimeStateStore,
+} from "@brains/sdk/internal/service-runtime";
+import type { TopicsContext } from "./topics-context";
 import type { Logger } from "@brains/utils/logger";
 import { generateIdFromText } from "@brains/utils/string-utils";
 import { computeContentHash } from "@brains/utils/hash";
-import { getErrorMessage } from "@brains/utils/error";
+import { getErrorMessage, ReportedError } from "@brains/utils/error";
 import { z } from "@brains/utils/zod";
 import type { TopicsPluginConfig } from "../schemas/config";
 import {
@@ -55,7 +55,8 @@ import {
   type TopicChoice,
   type VoteLedger,
 } from "./topic-extraction-decisions";
-import { TopicAdapter } from "./topic-adapter";
+import { topicDocument } from "./topic-document";
+import { readTopicSourcePages } from "./topic-source-pages";
 import { TopicService } from "./topic-service";
 import { TopicMergeSynthesizer } from "./topic-merge-synthesizer";
 import {
@@ -67,30 +68,69 @@ import { topicVoteTemplate } from "../templates/vote-template";
 
 const MAX_AI_CALLS = 10;
 const MAX_SOURCE_ATTEMPTS = 3;
-const SOURCE_PAGE_SIZE = 100;
 
 export interface TopicExtractionStores {
-  votes: IRuntimeStateStore<TopicVote>;
-  failures: IRuntimeStateStore<SourceFailure>;
+  votes: ClassRuntimeStateStore<TopicVote>;
+  failures: ClassRuntimeStateStore<SourceFailure>;
   /** A slug merged into another topic, by slug. */
-  aliases: IRuntimeStateStore<string>;
+  aliases: ClassRuntimeStateStore<string>;
   /** Pairs of slugs judged distinct. */
-  distinctPairs: IRuntimeStateStore<true>;
-  selections: IRuntimeStateStore<TopicSelection>;
+  distinctPairs: ClassRuntimeStateStore<true>;
+  selections: ClassRuntimeStateStore<TopicSelection>;
 }
 
 export interface TopicExtractionDeps {
-  context: EntityPluginContext;
+  context: TopicsContext;
   config: TopicsPluginConfig;
   logger: Logger;
   stores: TopicExtractionStores;
   topics: TopicService;
-  adapter: TopicAdapter;
+  adapter: typeof topicDocument;
   synthesizer: TopicMergeSynthesizer;
 }
 
+/** Extraction's working state in runtime state. */
+export function topicExtractionStores(
+  context: Pick<TopicsContext, "runtimeState">,
+): TopicExtractionStores {
+  return {
+    votes: context.runtimeState.scoped({
+      namespace: "topics.votes",
+      schema: topicVoteSchema,
+    }),
+    failures: context.runtimeState.scoped({
+      namespace: "topics.failures",
+      schema: sourceFailureSchema,
+    }),
+    aliases: context.runtimeState.scoped({
+      namespace: "topics.aliases",
+      schema: z.string(),
+    }),
+    distinctPairs: context.runtimeState.scoped({
+      namespace: "topics.distinct",
+      schema: z.literal(true),
+    }),
+    selections: context.runtimeState.scoped({
+      namespace: "topics.selection",
+      schema: topicSelectionSchema,
+    }),
+  };
+}
+
+/** Votes are cast under the votes prompt; an edited prompt re-reads all. */
+export async function topicVotePromptVersion(
+  context: Pick<TopicsContext, "prompts">,
+): Promise<string> {
+  return computeContentHash(
+    await context.prompts.resolve(
+      topicVoteTemplate.name,
+      topicVoteTemplate.basePrompt ?? "",
+    ),
+  );
+}
+
 export function topicExtractionDeps(
-  context: EntityPluginContext,
+  context: TopicsContext,
   config: TopicsPluginConfig,
   logger: Logger,
 ): TopicExtractionDeps {
@@ -98,75 +138,16 @@ export function topicExtractionDeps(
     context,
     config,
     logger,
-    stores: {
-      votes: context.runtimeState.scoped({
-        namespace: "topics.votes",
-        schema: topicVoteSchema,
-      }),
-      failures: context.runtimeState.scoped({
-        namespace: "topics.failures",
-        schema: sourceFailureSchema,
-      }),
-      aliases: context.runtimeState.scoped({
-        namespace: "topics.aliases",
-        schema: z.string(),
-      }),
-      distinctPairs: context.runtimeState.scoped({
-        namespace: "topics.distinct",
-        schema: z.literal(true),
-      }),
-      selections: context.runtimeState.scoped({
-        namespace: "topics.selection",
-        schema: topicSelectionSchema,
-      }),
-    },
+    stores: topicExtractionStores(context),
     topics: new TopicService(context.entityService, logger),
-    adapter: new TopicAdapter(),
+    adapter: topicDocument,
     synthesizer: new TopicMergeSynthesizer(context, logger),
   };
 }
 
-async function readSourcePages(
-  context: EntityPluginContext,
-  config: TopicsPluginConfig,
-  entityType: string,
-  signal: AbortSignal,
-  offset = 0,
-): Promise<SourceRef[]> {
-  const page = await context.entityService.listEntities({
-    entityType,
-    options: {
-      limit: SOURCE_PAGE_SIZE,
-      offset,
-      sortFields: [{ field: "id", direction: "asc" }],
-      filter: { visibilityScope: config.extractionVisibility },
-      signal,
-    },
-  });
-  const refs = page
-    .filter((source) => isTopicSourceEligible(source, config))
-    .map((source) => ({
-      key: sourceKey(source),
-      entityType: source.entityType,
-      id: source.id,
-      contentHash: source.contentHash,
-    }));
-  if (page.length < SOURCE_PAGE_SIZE) return refs;
-  return [
-    ...refs,
-    ...(await readSourcePages(
-      context,
-      config,
-      entityType,
-      signal,
-      offset + SOURCE_PAGE_SIZE,
-    )),
-  ];
-}
-
 /** Eligible sources by key, paged so a large corpus is never held in memory. */
 async function readSources(
-  context: EntityPluginContext,
+  context: TopicsContext,
   config: TopicsPluginConfig,
   signal: AbortSignal,
 ): Promise<SourceRef[]> {
@@ -174,14 +155,34 @@ async function readSources(
   const types = topicSourceTypes(context.entityService, config);
   const refs: SourceRef[] = [];
   for (const entityType of types) {
-    refs.push(...(await readSourcePages(context, config, entityType, signal)));
+    refs.push(
+      ...(await readTopicSourcePages(
+        context.entityService,
+        {
+          entityType,
+          filter: { visibilityScope: config.extractionVisibility },
+          signal,
+        },
+        (source) =>
+          isTopicSourceEligible(source, config)
+            ? [
+                {
+                  key: sourceKey(source),
+                  entityType: source.entityType,
+                  id: source.id,
+                  contentHash: source.contentHash,
+                },
+              ]
+            : [],
+      )),
+    );
   }
   signal.throwIfAborted();
   return refs.sort((left, right) => left.key.localeCompare(right.key));
 }
 
 async function loadSources(
-  context: EntityPluginContext,
+  context: TopicsContext,
   config: TopicsPluginConfig,
   refs: readonly SourceRef[],
 ): Promise<BaseEntity[]> {
@@ -201,8 +202,9 @@ async function loadSources(
   );
 }
 
-async function entries<T>(
-  store: IRuntimeStateStore<T>,
+/** A runtime-state store's records by key. */
+export async function storeEntries<T>(
+  store: ClassRuntimeStateStore<T>,
 ): Promise<Map<string, T>> {
   return new Map((await store.list()).map(({ key, value }) => [key, value]));
 }
@@ -219,8 +221,6 @@ type BatchOutcome =
 export class TopicExtractionRun {
   /** AI calls spent; the job stops calling at MAX_AI_CALLS. */
   calls = 0;
-  /** Topics created, removed or merged; announced when the job ends. */
-  changed = 0;
   private sources: SourceRef[] = [];
   private saved = new Map<string, TopicVote>();
   private failed = new Map<string, SourceFailure>();
@@ -247,25 +247,20 @@ export class TopicExtractionRun {
     deps: TopicExtractionDeps,
     signal: AbortSignal,
   ): Promise<TopicExtractionRun> {
-    // Votes are cast under the votes prompt; an edited prompt re-reads all.
-    const promptVersion = computeContentHash(
-      await deps.context.prompts.resolve(
-        topicVoteTemplate.name,
-        topicVoteTemplate.basePrompt ?? "",
-      ),
-    );
+    const promptVersion = await topicVotePromptVersion(deps.context);
     const run = new TopicExtractionRun(deps, signal, promptVersion);
     await run.loadState();
     return run;
   }
 
+  // eslint-disable-next-line @typescript-eslint/no-unused-private-class-members -- load() calls it on `run`; the rule only counts this.loadState()
   private async loadState(): Promise<void> {
     const { stores } = this.deps;
     this.sources = await this.readSources();
-    this.saved = await entries(stores.votes);
-    this.failed = await entries(stores.failures);
+    this.saved = await storeEntries(stores.votes);
+    this.failed = await storeEntries(stores.failures);
     await this.prune();
-    this.merged = await entries(stores.aliases);
+    this.merged = await storeEntries(stores.aliases);
     this.distinct = new Set(
       (await stores.distinctPairs.list()).map(({ key }) => key),
     );
@@ -423,7 +418,6 @@ export class TopicExtractionRun {
   private async removeTopic(id: string): Promise<void> {
     await this.deps.topics.deleteTopic(id);
     this.active = this.active.filter((topic) => topic.id !== id);
-    this.changed++;
   }
 
   /** A duplicate leaves, and its votes count for the topic it duplicates. */
@@ -609,7 +603,6 @@ export class TopicExtractionRun {
       slug: candidate.slug,
       title: candidate.title,
     });
-    this.changed++;
   }
 
   private async voteOn(
@@ -639,10 +632,12 @@ export class TopicExtractionRun {
     } catch (error) {
       this.signal.throwIfAborted();
       this.calls++;
-      logger.warn("Topic vote call failed", {
-        sources: batch.map(sourceKey),
-        error: getErrorMessage(error),
-      });
+      if (!(error instanceof ReportedError)) {
+        logger.warn("Topic vote call failed", {
+          sources: batch.map(sourceKey),
+          error: getErrorMessage(error),
+        });
+      }
       return { answered: false, unanswered: batch, error };
     }
     this.calls++;

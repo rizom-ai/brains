@@ -139,6 +139,18 @@ describe("BookListTemplate", () => {
     expect(html).toContain("1 book · 1 section<");
   });
 
+  test("stands books from the same year in the order they were listed", () => {
+    const sameYear = [
+      book("zwei", "Das zweite Buch", { ...bookDetails, year: 1882 }),
+      book("eins", "Das erste Buch", { ...bookDetails, year: 1882 }),
+    ];
+    const html = render(<BookListTemplate books={sameYear} />);
+
+    expect(html.indexOf('href="/books/zwei"')).toBeLessThan(
+      html.indexOf('href="/books/eins"'),
+    );
+  });
+
   test("stands every book on the horizon as a linked spine", () => {
     const html = render(<BookListTemplate books={shelf} />);
 
@@ -383,12 +395,26 @@ describe("Book pages", () => {
     expect(html).toContain("3 sections");
   });
 
+  test("offers no EPUB while none is kept for the book, and keeps reading on its side", () => {
+    const html = render(
+      <BookDetailTemplate
+        book={erstes}
+        first={link("erstes", 1, "Vorrede")}
+        score={score}
+      />,
+    );
+
+    expect(html).not.toContain(".epub");
+    expect(html).toContain("Begin reading");
+  });
+
   test("offers the book as an EPUB opposite the start of reading", () => {
     const html = render(
       <BookDetailTemplate
         book={erstes}
         first={link("erstes", 1, "Vorrede")}
         score={score}
+        epub
       />,
     );
 

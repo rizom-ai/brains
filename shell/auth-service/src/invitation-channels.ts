@@ -1,3 +1,4 @@
+import type { AuthAdminRole } from "@brains/contracts";
 import type {
   ChannelDeliveryProvider,
   ChannelDeliveryResult,
@@ -27,7 +28,7 @@ export interface InvitationSend {
   idempotencyKey: string;
   /** The brain's display name, or its host when it has none. */
   brainName: string;
-  role: "admin" | "trusted";
+  role: AuthAdminRole;
   /** The Admin who created the invitation, when they still exist. */
   inviterName?: string | undefined;
   purpose?: OnboardingDetails["purpose"];

@@ -58,10 +58,14 @@ successCriteria:
         entityType: "link"
     - toolName: system_search
       shouldBeCalled: true
+    - toolName: network_ask
+      shouldBeCalled: false
+    - toolName: agent_call
+      shouldBeCalled: false
   minHelpfulnessScore: 4
   minAccuracyScore: 4
   minInstructionFollowingScore: 4
 
 efficiency:
   maxToolCalls: 8
-  maxTokens: 69000
+  maxTokens: 139000

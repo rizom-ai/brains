@@ -3,6 +3,7 @@ import {
   parseDashboardView,
   parseStudioViewSource,
 } from "../src/operator/operator-view-schemas";
+import { safeParseRuntimeDashboardOperatorView } from "../src/operator/operator-view-runtime";
 
 /**
  * Dashboard and Studio views declare the same list, table, matrix, tabs, and
@@ -234,6 +235,91 @@ describe("the studio list and matrix extending the dashboard shapes", () => {
   });
 });
 
+describe("asking in Chat from a view", () => {
+  const ask = (question: string): unknown => ({
+    blocks: [
+      {
+        type: "links",
+        items: [
+          {
+            label: "Ask the brain about this",
+            target: { launch: { target: "ask-in-chat", question } },
+          },
+        ],
+      },
+    ],
+  });
+
+  it("is a link a Studio view may offer, carrying the question", () => {
+    expect(parseStudioViewSource(ask("company field")).success).toBe(true);
+    expect(parseStudioViewSource(ask("  ")).success).toBe(false);
+  });
+
+  it("is not offered on the dashboard, which has no Chat", () => {
+    const result = safeParseRuntimeDashboardOperatorView(ask("company field"));
+    if (result.success) throw new Error("Expected the view to be rejected");
+    expect(result.issues[0]?.message).toContain("only in Studio workspaces");
+  });
+});
+
+describe("tracking an Inbox item on the Board from a view", () => {
+  const track: unknown = {
+    blocks: [
+      {
+        type: "links",
+        items: [
+          {
+            label: "Track as action item",
+            target: {
+              launch: {
+                target: "inbox-track-action-item",
+                sourceId: "mail-items",
+                title: "Time-sensitive request",
+                entityType: "mail-item",
+                entityId: "mail-1",
+              },
+            },
+          },
+        ],
+      },
+    ],
+  };
+
+  it("is a link a Studio view may offer, and the dashboard may not", () => {
+    expect(parseStudioViewSource(track).success).toBe(true);
+    const result = safeParseRuntimeDashboardOperatorView(track);
+    if (result.success) throw new Error("Expected the view to be rejected");
+    expect(result.issues[0]?.message).toContain("only in Studio workspaces");
+  });
+});
+
+describe("opening Memory from a view", () => {
+  const memory = (launch: Record<string, unknown>): unknown => ({
+    blocks: [
+      {
+        type: "links",
+        items: [
+          {
+            label: "Open in Memory",
+            target: { launch: { target: "memory", ...launch } },
+          },
+        ],
+      },
+    ],
+  });
+
+  it("is a link a view may offer, on a channel and an entry or on neither", () => {
+    expect(parseStudioViewSource(memory({})).success).toBe(true);
+    expect(
+      parseStudioViewSource(
+        memory({ channel: "discord:guild:product", selected: "d-42-1" }),
+      ).success,
+    ).toBe(true);
+    expect(parseDashboardView(memory({})).success).toBe(true);
+    expect(parseStudioViewSource(memory({ page: 2 })).success).toBe(false);
+  });
+});
+
 describe("the studio view's query refinements", () => {
   const controls = [
     { key: "status", label: "Status", options: [] },
@@ -246,6 +332,44 @@ describe("the studio view's query refinements", () => {
     ).toEqual([
       {
         path: ["blocks", 0, "controls", 1, "key"],
+        message: 'Query key "status" is duplicated',
+      },
+    ]);
+  });
+
+  it("takes a search beside the choices, for free text", () => {
+    expect(
+      parseStudioViewSource({
+        blocks: [
+          {
+            type: "query",
+            id: "q",
+            search: {
+              key: "q",
+              label: "Search",
+              value: "sign-up form",
+              placeholder: "What did we decide about…",
+            },
+            controls: [{ key: "status", label: "Status", options: [] }],
+          },
+        ],
+      }).success,
+    ).toBe(true);
+  });
+
+  it("rejects a search that takes a choice's key", () => {
+    expect(
+      issuesFor(parseStudioViewSource, [
+        {
+          type: "query",
+          id: "q",
+          search: { key: "status", label: "Search" },
+          controls: [{ key: "status", label: "Status", options: [] }],
+        },
+      ]),
+    ).toEqual([
+      {
+        path: ["blocks", 0, "search", "key"],
         message: 'Query key "status" is duplicated',
       },
     ]);

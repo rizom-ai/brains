@@ -5,7 +5,7 @@ import {
   type RuntimeOperatorActionControl,
   type RuntimeOperatorLaunchIntent,
   type RuntimeOperatorLinkTarget,
-} from "@brains/plugins";
+} from "@brains/sdk/internal/service-runtime";
 import {
   OperatorViewRenderer,
   OperatorPanelParagraph,
@@ -57,6 +57,11 @@ function launchHref(
       ? workspaceHref(paths.studioPath, "studio:account")
       : undefined;
   }
+  if (launch.target === "connection") {
+    return paths.studioPath
+      ? `${workspaceHref(paths.studioPath, "studio:connections")}?connection=${encodeURIComponent(launch.id)}`
+      : undefined;
+  }
   if (launch.target === "invitations") {
     if (!paths.studioPath) return undefined;
     const url = new URL(
@@ -87,11 +92,32 @@ function launchHref(
       return workspaceHref(paths.studioPath, "site-builder:site");
     case "traffic":
       return workspaceHref(paths.studioPath, "analytics:traffic");
-    case "board":
-      return workspaceHref(paths.studioPath, "action-board:board");
+    case "opportunity-project":
+      return `${workspaceHref(paths.studioPath, "studio:projects")}?${new URLSearchParams({ opportunity: launch.id })}`;
+    case "project":
+      return `${workspaceHref(paths.studioPath, "studio:projects")}?${new URLSearchParams({ value: launch.value })}`;
+    case "board": {
+      const href = workspaceHref(paths.studioPath, "action-board:board");
+      return launch.project
+        ? `${href}?${new URLSearchParams({ project: launch.project })}`
+        : href;
+    }
+    case "memory": {
+      const query = new URLSearchParams({
+        ...(launch.channel ? { channel: launch.channel } : {}),
+        ...(launch.selected ? { selected: launch.selected } : {}),
+      }).toString();
+      const href = workspaceHref(
+        paths.studioPath,
+        "conversation-memory:memory",
+      );
+      return query ? `${href}?${query}` : href;
+    }
     case "inbox-open-entity":
     case "inbox-discuss-in-chat":
     case "inbox-capture-note":
+    case "inbox-track-action-item":
+    case "ask-in-chat":
       return undefined;
   }
 }
@@ -102,7 +128,7 @@ function resolveLink(
 ): string | undefined {
   if (target.kind === "external") return target.href;
   if (target.kind === "launch") return launchHref(target.launch, paths);
-  if (target.kind === "detail") return undefined;
+  if (target.kind === "detail" || target.kind === "query") return undefined;
   return paths.studioPath
     ? entityHref(paths.studioPath, target.entityType, target.id)
     : undefined;

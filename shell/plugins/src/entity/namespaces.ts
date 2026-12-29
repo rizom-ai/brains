@@ -1,7 +1,9 @@
 import type {
   BaseEntity,
+  CreateCheck,
   CreateInterceptor,
   DataSource,
+  GenerationEnqueuer,
   PersistValidator,
   UploadSaveHandlerRegistration,
   EntityAdapter,
@@ -112,6 +114,15 @@ export function createEntitiesNamespace(shell: IShell): IEntitiesNamespace {
       interceptor: CreateInterceptor,
     ): void => {
       entityRegistry.registerCreateInterceptor(entityType, interceptor);
+    },
+    registerCreateCheck: (entityType: string, check: CreateCheck): void => {
+      entityRegistry.registerCreateCheck(entityType, check);
+    },
+    registerGenerationEnqueuer: (
+      entityType: string,
+      enqueuer: GenerationEnqueuer,
+    ): void => {
+      entityRegistry.registerGenerationEnqueuer(entityType, enqueuer);
     },
     registerUploadSaveHandler: (
       registration: UploadSaveHandlerRegistration,

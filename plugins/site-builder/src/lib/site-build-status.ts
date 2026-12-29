@@ -1,9 +1,9 @@
-import { SerializedStatusStore } from "@brains/plugins";
-import type {
-  IRuntimeStateNamespace,
-  JobInfo,
-  ServicePluginContext,
-} from "@brains/plugins";
+import {
+  SerializedStatusStore,
+  type JobInfo,
+  type ClassRuntimeState,
+  type ServiceClassJobs,
+} from "@brains/sdk/internal/service-runtime";
 import { z } from "@brains/utils/zod";
 
 export const siteBuildEnvironmentSchema: z.ZodEnum<{
@@ -174,14 +174,11 @@ const jobEnvironmentSchema = z.object({
  */
 export class SiteBuildStatusService {
   private readonly store: SerializedStatusStore<StoredSiteBuildStatus>;
-  private readonly jobs: Pick<
-    ServicePluginContext["jobs"],
-    "getStatus" | "getRecentJobs"
-  >;
+  private readonly jobs: Pick<ServiceClassJobs, "getStatus" | "getRecentJobs">;
 
   constructor(
-    runtimeState: IRuntimeStateNamespace,
-    jobs: Pick<ServicePluginContext["jobs"], "getStatus" | "getRecentJobs">,
+    runtimeState: ClassRuntimeState,
+    jobs: Pick<ServiceClassJobs, "getStatus" | "getRecentJobs">,
   ) {
     this.store = new SerializedStatusStore({
       runtimeState,
@@ -456,6 +453,14 @@ export class SiteBuildStatusService {
     return this.mutate((state: StoredSiteBuildStatus) => {
       this.applyFailure(state, environment, jobId, completedAt, message);
     });
+  }
+
+  /** Whether the environment's last recorded build failed: no success since. */
+  async hasUnresolvedFailure(
+    environment: SiteBuildEnvironment,
+  ): Promise<boolean> {
+    const state = await this.store.snapshot();
+    return state[environment].lastFailure !== undefined;
   }
 
   clearActive(environment: SiteBuildEnvironment): Promise<void> {

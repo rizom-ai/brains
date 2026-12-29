@@ -84,6 +84,9 @@ export class HeadCollector implements HeadCollectorInterface {
     // Canonical URL
     if (canonicalUrl) {
       tags.push(`<link rel="canonical" href="${escapeHtml(canonicalUrl)}">`);
+      tags.push(
+        `<meta property="og:url" content="${escapeHtml(canonicalUrl)}">`,
+      );
     }
 
     return tags.join("\n    ");

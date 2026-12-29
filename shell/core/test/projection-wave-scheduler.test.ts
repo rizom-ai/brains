@@ -1,4 +1,5 @@
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it, spyOn } from "bun:test";
+import { deferred } from "@brains/utils/deferred";
 import type {
   ClaimProjectionWaveInput,
   ProjectionDirtyInput,
@@ -40,6 +41,7 @@ class MemoryProjectionStore implements ProjectionWaveStore {
   latestMarkedAt = 0;
   readonly completedRuleIds = new Set<string>();
   readonly failedWaveIds: string[] = [];
+  readonly supersededWaveIds: string[] = [];
   readonly incidents: ProjectionIncidentInput[] = [];
 
   constructor(inputs: ProjectionWaveInput[]) {
@@ -137,6 +139,21 @@ class MemoryProjectionStore implements ProjectionWaveStore {
     });
   }
 
+  supersedeWave(waveId: string, supersededAt: number): Promise<ProjectionWave> {
+    this.supersededWaveIds.push(waveId);
+    const superseded: ProjectionWave = {
+      ...this.claimedWave,
+      status: "superseded",
+      completedAt: supersededAt,
+    };
+    this.active = false;
+    this.pending = true;
+    this.storedRules = [];
+    this.queuedRules = [];
+    this.completedRuleIds.clear();
+    return Promise.resolve(superseded);
+  }
+
   failWaveWithIncident(
     input: ProjectionIncidentInput,
   ): Promise<ProjectionWave> {
@@ -186,6 +203,13 @@ function queueJob(id: string, status: JobInfo["status"]): JobInfo {
     retryCount: status === "failed" ? 3 : 0,
     maxRetries: 3,
     lastError: status === "failed" ? "No handler registered" : null,
+    lastErrorPublic:
+      status === "failed"
+        ? {
+            code: "no_handler",
+            message: "No handler is available for this capability",
+          }
+        : null,
     createdAt: 10,
     scheduledFor: 10,
     startedAt: status === "pending" ? null : 10,
@@ -359,6 +383,49 @@ describe("ProjectionWaveScheduler", () => {
     expect(queue.requests.map(({ data }) => data)).toEqual([
       { waveId: "wave-1", ruleId: "topics" },
     ]);
+  });
+
+  it("drains a delayed wakeup and its queued successor without rearming", async () => {
+    const store = new MemoryProjectionStore(documentInputs(1));
+    store.latestMarkedAt = 100;
+    const queue = new MemoryProjectionQueue();
+    const scheduled: Array<() => Promise<void>> = [];
+    const scheduler = new ProjectionWaveScheduler({
+      store,
+      queue,
+      graph,
+      rules: [delayedTopicRule, skillRule],
+      createWaveId: (): string => "unused",
+      now: (): number => 100,
+      scheduleWakeup: (_delay, wakeup) => {
+        scheduled.push(wakeup);
+        return (): void => {};
+      },
+    });
+    await scheduler.startNextWave();
+    const entered = deferred();
+    const release = deferred();
+    const read = store.listPendingInputs.bind(store);
+    const reads = spyOn(store, "listPendingInputs").mockImplementationOnce(
+      async () => {
+        entered.resolve();
+        await release.promise;
+        return read();
+      },
+    );
+    const waking = scheduled[0]?.();
+    await entered.promise;
+    const queued = scheduler.startNextWave();
+    const closing = scheduler.dispose();
+    expect(scheduler.dispose()).toBe(closing);
+    release.resolve();
+    await closing;
+    expect(reads).toHaveBeenCalledTimes(2);
+    await Promise.all([waking, queued]);
+    await scheduled[0]?.();
+    expect(scheduled).toHaveLength(1);
+    expect(reads).toHaveBeenCalledTimes(2);
+    expect(queue.requests).toEqual([]);
   });
 
   it("advances topological levels and completes after the final outcome", async () => {
@@ -574,23 +641,59 @@ describe("ProjectionWaveScheduler", () => {
     expect(store.pending).toBe(true);
   });
 
-  it("refuses to resume a wave pinned to another graph", async () => {
+  it("supersedes a wave pinned to another graph and replans its inputs", async () => {
     const store = new MemoryProjectionStore(documentInputs(1));
     store.active = true;
+    store.pending = false;
     const queue = new MemoryProjectionQueue();
     const scheduler = new ProjectionWaveScheduler({
       store,
       queue,
       graph,
       rules: [topicRule, skillRule],
-      createWaveId: (): string => "unused",
+      createWaveId: (): string => "wave-2",
       now: (): number => 20,
     });
 
-    void expect(scheduler.startNextWave()).rejects.toThrow(
-      "graph fingerprint does not match",
+    expect(await scheduler.startNextWave()).toEqual(
+      expect.objectContaining({ id: "wave-1", status: "superseded" }),
     );
-    expect(queue.requests).toEqual([]);
+    expect(store.supersededWaveIds).toEqual(["wave-1"]);
+    expect(await store.getActiveWave()).toEqual(
+      expect.objectContaining({ id: "wave-2", graphFingerprint }),
+    );
+    expect(store.failedWaveIds).toEqual([]);
+    expect(store.incidents).toEqual([]);
+    expect(queue.requests).toEqual([
+      expect.objectContaining({
+        data: { waveId: "wave-2", ruleId: "topics" },
+      }),
+    ]);
+  });
+
+  it("continues past a wave pinned to another graph when a rule reports into it", async () => {
+    const store = new MemoryProjectionStore(documentInputs(1));
+    store.active = true;
+    store.pending = false;
+    const queue = new MemoryProjectionQueue();
+    const scheduler = new ProjectionWaveScheduler({
+      store,
+      queue,
+      graph,
+      rules: [topicRule, skillRule],
+      createWaveId: (): string => "wave-2",
+      now: (): number => 20,
+    });
+
+    expect(await scheduler.advanceActiveWave("wave-1")).toEqual(
+      expect.objectContaining({ id: "wave-1", status: "superseded" }),
+    );
+    expect(store.supersededWaveIds).toEqual(["wave-1"]);
+    expect(queue.requests).toEqual([
+      expect.objectContaining({
+        data: { waveId: "wave-2", ruleId: "topics" },
+      }),
+    ]);
   });
 
   it("keeps the wave active when its completion effect fails", async () => {
@@ -616,7 +719,7 @@ describe("ProjectionWaveScheduler", () => {
       now: (): number => 10,
     });
 
-    void expect(scheduler.startNextWave()).rejects.toThrow(
+    await expect(scheduler.startNextWave()).rejects.toThrow(
       "completion effect failed",
     );
     expect(store.completed).toBe(false);

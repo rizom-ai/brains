@@ -1,10 +1,13 @@
 import { z } from "@brains/utils/zod";
-import { createTemplate, type Template } from "@brains/plugins";
+import {
+  createTemplate,
+  type Template,
+} from "@brains/sdk/internal/presentation";
 
 /**
  * Schema for AI-generated project content
  */
-export const projectGenerationSchema: z.ZodObject<{
+export const caseStudyGenerationSchema: z.ZodObject<{
   title: z.ZodString;
   description: z.ZodString;
   context: z.ZodString;
@@ -45,16 +48,16 @@ export const projectGenerationSchema: z.ZodObject<{
     ),
 });
 
-export type ProjectGeneration = z.output<typeof projectGenerationSchema>;
+export type CaseStudyGeneration = z.output<typeof caseStudyGenerationSchema>;
 
 /**
  * Template for AI-powered project case study generation
  */
-export const projectGenerationTemplate: Template =
-  createTemplate<ProjectGeneration>({
+export const caseStudyGenerationTemplate: Template =
+  createTemplate<CaseStudyGeneration>({
     name: "portfolio:generation",
     description: "Template for AI to generate portfolio project case studies",
-    schema: projectGenerationSchema,
+    schema: caseStudyGenerationSchema,
     dataSourceId: "shell:ai-content",
     requiredPermission: "public",
     useKnowledgeContext: true,

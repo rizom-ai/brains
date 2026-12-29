@@ -8,12 +8,6 @@ export {
   type EntityTypeClassification,
 } from "@brains/entity-service";
 
-// Base plugin classes
-export { ServicePlugin } from "./service/service-plugin";
-export {
-  EntityPlugin,
-  emptyEntityPluginConfigSchema,
-} from "./entity/entity-plugin";
 export { computeProjectionInputFingerprint } from "./entity/projection-input-fingerprint";
 export { findNearestEntity } from "./entity/nearest-entity";
 export { waitForEmbeddingsToDrain } from "./entity/embedding-drain";
@@ -22,11 +16,6 @@ export type {
   NearestEntityDeps,
   NearestEntityQuery,
 } from "./entity/nearest-entity";
-export {
-  reconcileEntities,
-  type ReconcileEntitiesOptions,
-  type ReconcileEntitiesResult,
-} from "./entity/entity-reconciler";
 export {
   ProjectionJsonObjectSchema,
   ProjectionJsonValueSchema,
@@ -63,25 +52,33 @@ export { createAINamespace, createEntityPluginContext } from "./entity/context";
 export {
   resolvePrompt,
   readPromptOverride,
-  resetPromptMaterialization,
   materializePrompts,
 } from "./entity/prompt-resolver";
 export {
+  entityDisplayTitle,
+  type DisplayTitleAdapters,
+} from "./entity/display-title";
+export {
   createPendingEntity,
-  failPendingEntity,
-  saveProcessedEntity,
   type CreatePendingEntityRequest,
   type CreatePendingEntityResult,
-  type FailPendingEntityRequest,
-  type FailPendingEntityResult,
   type PendingEntityMetadata,
   type PendingEntityService,
   type PendingIngestionStatus,
-  type SaveProcessedEntityRequest,
-  type SaveProcessedEntityResult,
 } from "./entity/pending-ingestion";
+export { entityViewFields, type EntityViewFields } from "./entity/entity-view";
+export {
+  slugStatingFrontmatter,
+  slugStatingMetadata,
+  type SlugStating,
+} from "./entity/slug-stating";
+export { createUploadSaveHandler } from "./entity/upload-save";
+export {
+  isTextUploadMediaType,
+  repeatsUploadFileName,
+  uploadTitle,
+} from "./entity/upload-title";
 
-export { InterfacePlugin } from "./interface/interface-plugin";
 export {
   AccountSettingsRegistry,
   type AccountSettingsBackend,
@@ -104,6 +101,9 @@ export {
   type ChannelSubjectPattern,
   type IChannelRegistry,
 } from "./channel-registry";
+export { AuthRegistry } from "./auth-registry";
+export type { ISealingNamespace, Sealer } from "./contracts/sealing";
+export type { AuthBackend, IAuthNamespace } from "./contracts/auth";
 export {
   InboxFollowUpRegistry,
   resolvedInboxFollowUpSchema,
@@ -155,15 +155,24 @@ export {
 
 export {
   SYSTEM_CHANNELS,
-  pluginsRegisteredAnswerSchema,
-  type PluginsRegisteredAnswer,
+  entitiesRestatedChannel,
+  entitiesRestatedSchema,
+  type EntitiesRestated,
+  identityChangedChannel,
+  identityChangedSchema,
+  initialSyncCompletedChannel,
+  initialSyncOutcomeSchema,
+  shellReadyChannel,
+  shuttingDownChannel,
+  startupContentSettledChannel,
+  type IdentityChanged,
+  type InitialSyncOutcome,
   type SystemChannelName,
+  type SystemTimestamp,
 } from "./system-channels";
-export { defineChannel, type Channel } from "./utils/channels";
+export { defineChannel, type Channel } from "@brains/contracts";
 export {
   createAdminListTool,
-  createListToolOutputSchema,
-  type ListToolOutputSchema,
   type ListToolOutput,
 } from "./utils/admin-list-tool";
 
@@ -189,6 +198,7 @@ export {
   createRuntimeUploadsNamespace,
   normalizeRuntimeUploadDataDir,
   runtimeUploadIdPattern,
+  sharedUploadScope,
   defaultRuntimeUploadRetentionMs,
   defaultRuntimeUploadMaxCount,
   type IRuntimeUploadsNamespace,
@@ -217,10 +227,6 @@ export type {
   IMessageInterfaceChannelsNamespace,
   ISemanticNamespace,
 } from "./base/context";
-export {
-  createScheduledMaintenanceDaemon,
-  type ScheduledMaintenanceOptions,
-} from "./manager/scheduled-maintenance";
 export type {
   IRuntimeStateNamespace,
   IRuntimeStateStore,
@@ -234,7 +240,6 @@ export type {
   IPermissionsNamespace,
   IDaemonsNamespace,
   IToolsNamespace,
-  IApiRoutesNamespace,
   IWebRoutesNamespace,
   IPluginsNamespace,
   IInterfaceConversationsNamespace,
@@ -257,6 +262,7 @@ export {
   createPluginPackageDefinition,
   getPluginPackageMetadata,
   instantiatePluginPackageDefinition,
+  isPackageDefinitionPlugin,
   isPluginPackageDefinition,
   type AnyPluginConfigSchema,
   type CreatePluginPackageDefinitionInput,
@@ -265,37 +271,178 @@ export {
   type PluginPackageConfigInput,
   type PluginPackageDefinition,
   type PluginPackageFamily,
+  type PluginPackageInstantiationOptions,
 } from "./package-definition";
+// Runtime reads for a host that drives installed packages, such as the test
+// brain: definition-typed entity reads, and a job's status as a service reads it.
+export {
+  readGrantedRecords,
+  receivedText,
+  type ReceivedRecord,
+} from "./service/granted-records";
+export {
+  groupsOfMember,
+  keptForMember,
+  membershipsOf,
+  type GroupMember,
+  type HoldingGroup,
+  type KeptForMember,
+} from "./service/kept-targets";
+export { followRecordGroups, nameGrantedGroups } from "./service/record-groups";
+export { createEntityReader } from "./entity/entity-reader";
+export { serviceJobStatus } from "./service/job-status";
+export { matchesToolDefinition } from "./internal/tool-definition";
+export {
+  serviceOperationsOf,
+  type BoundServiceOperation,
+} from "./service/declarative-service-plugin";
+export { actionCounts, actionPreview } from "./service/action-tool";
+export type { ActionItemResult } from "./contracts/operation";
 export {
   defineEntity,
+  defineEntityAnalyticsReport,
+  defineEntityJob,
   defineEntityPackage,
   defineProjection,
   type AnyEntityDefinition,
+  type AnyEntityJobDeclaration,
+  type EntityAgentContextProvider,
+  type EntityEvalContext,
+  type EntityEvalDeclaration,
+  type EntityEvalFixtures,
+  type EntityScheduledGenerationDeclaration,
   type EncodedEntityMarkdown,
+  type EntityCreateAllocation,
+  type EntityCreateDelegation,
+  type EntityGenerationAI,
+  type EntityGenerationContext,
+  type EntityGenerationDeclaration,
+  type EntityGenerationLink,
+  type EntityGenerationRequest,
+  type EntityGenerationResult,
+  type EntityJobContext,
+  type EntityJobHandleContext,
+  type EntityJobDeclaration,
+  type EntityJobMessaging,
+  type EntityJobProgress,
+  type EntityAttachmentDeclaration,
+  type EntityReadTextDeclaration,
+  type EntityCreateAttachment,
+  type EntityCreateCheck,
+  type EntityCreateContext,
+  type EntityCreateResolution,
+  type EntityCreateRoute,
+  type EntityCreateRouting,
+  type EntityCreateUploadReader,
+  type MediaAttachmentContext,
+  type MediaEntityListRequest,
+  type MediaEntityReads,
+  type MediaEntityRequest,
+  type EntityAnalyticsReportContext,
+  type EntityDashboardBindingContext,
+  type EntityDashboardWidget,
+  type EntityInboxActionContext,
+  type EntityInboxChange,
+  type EntityInboxDeclaration,
+  type EntityInboxDetailContext,
+  type EntityInboxEdits,
+  type EntityInboxListContext,
+  type EntityRecordReader,
+  type EntityCheckAlert,
+  type EntityCheckCadence,
+  type EntityCheckContext,
+  type EntityCheckDeclaration,
+  type EntityCheckResult,
+  type EntityAnalyticsReportDeclaration,
+  type EntityAtprotoProjection,
+  type EntityAtprotoPublishConfig,
+  type EntityAtprotoRecordInput,
   type EntityDefinition,
+  type EntityDefinitionConfig,
+  type EntityFeedBuild,
+  type EntityFeedDeclaration,
   type EntityMarkdownCodec,
   type EntityMarkdownDocument,
   type EntityOf,
+  type EntityPackageConfigSchema,
+  type EntityPackageConfiguration,
   type EntityPackageDefinition,
+  type EntitySlotBinding,
+  type EntityPublishAssetDeclaration,
+  type EntityPublishDeclaration,
+  type EntitySeedDefinition,
+  type EntitySeedTrigger,
   type EntityVisibility,
   type EntityWriteInput,
   type ProjectionDefinition,
   type ProjectionTarget,
 } from "./public/entity-definition";
 export {
+  defineDataSource,
+  type AnyDataSourceDeclaration,
+  type AnyEntityDataSourceDefinition,
+  type DataSourceDefinition,
+  type EntityBytes,
+  type EntityReader,
+  type DataSourceListOptions,
+  type DataSourceQuery,
+  type DataSourceReadContext,
+  type DataSourceSortField,
+  type SharedStateReader,
+  type EntityDataSourceDefinition,
+  type EntityDataSourceInput,
+  type EntityDetailContext,
+  type EntityListContext,
+} from "./public/entity-data-source";
+export { defineSharedState, type SharedState } from "./public/shared-state";
+// A first-party site's runtime, and how the brain registers it.
+export {
+  registerSiteRuntime,
+  siteDataSourceRuntime,
+  withSiteRuntime,
+  withSiteRuntimeDefaults,
+  type SiteDataSourceRuntime,
+  type SiteRuntimeDeclaration,
+} from "./site/site-runtime";
+// For the runtime, which binds a site's declared data sources.
+export {
+  createDeclaredDataSource,
+  isFetchingDataSourceDeclaration,
+  type DataSourceBindings,
+} from "./public/entity-data-source";
+export {
+  entityLifecycleSchema,
+  lifecycleStateOf,
+  lifecycleStepsFrom,
+  type EntityLifecycle,
+  type EntityLifecycleInput,
+  type EntityLifecycleState,
+  type EntityLifecycleStep,
+} from "./operator/entity-lifecycle";
+export {
   defineAccountSettings,
   defineStudioWorkspace,
   defineDashboardWidget,
+  defineBusContract,
   defineEntityCatalog,
   defineJob,
   defineServicePlugin,
   defineTool,
   defineWorkspaceAction,
+  defineRead,
+  defineAction,
+  workspaceActionOf,
+  workspaceAskOf,
+  type ActionDefinition,
+  type ReadDefinition,
   type AccountSettingsDefinition,
   type AccountSettingsFieldDefinition,
+  type AccountSettingsSecret,
   type AccountSettingsValue,
   type AnyServiceJobDefinition,
   type AnyServiceToolDefinition,
+  type ServiceToolDefinition,
+  type StudioWorkspaceAsk,
   type StudioWorkspaceDefinition,
   type StudioWorkspaceView,
   type StudioWorkspaceViewBlock,
@@ -304,10 +451,11 @@ export {
   type DashboardOperatorViewBlock,
   type DashboardWidgetDefinition,
   type OperatorCaller,
+  type OperatorConversation,
   type OperatorCapabilityDefinition,
   type OperatorEntityCatalogDefinition,
-  type OperatorEntityReader,
   type OperatorQueryReader,
+  type OperatorReading,
   type OperatorView,
   type OperatorCardBlock,
   type OperatorColumnsBlock,
@@ -334,6 +482,7 @@ export {
   type ServiceJobDefinition,
   type ServiceJobReference,
   type ServiceJobStatus,
+  type OwnedEntityWriter,
   type ServicePackageDefinition,
   type ServiceTemplateGenerationDefinition,
   type WorkspaceActionConfirmation,
@@ -344,8 +493,14 @@ export {
   defineDaemon,
   defineInterface,
   defineMessageInterface,
+  defineMessageInterfacePackage,
   defineRoute,
   protocol,
+  type AccountInterfaceDaemonDefinition,
+  type InterfaceDaemonDefinition,
+  type InterfaceRouteDefinition,
+  type ProtocolSecurityDefinition,
+  type ReturnToRouteDefinition,
 } from "./public/interface-definition";
 
 // ============================================================================
@@ -373,8 +528,6 @@ export type {
   EntityCount,
   InteractionInfo,
   InteractionInfoInput,
-  DefaultQueryResponse,
-  BaseJobTrackingInfo,
   // Types needed by test harness and shell packages
   IShell,
   QueryContext,
@@ -394,7 +547,6 @@ export {
   interactionInfoSchema,
   interactionKindSchema,
   interactionStatusSchema,
-  defaultQueryResponseSchema,
   pluginMetadataSchema,
   toolResponseSchema,
 } from "./interfaces";
@@ -413,6 +565,9 @@ export type {
   CreateInput,
   CreateExecutionContext,
   CreateResult,
+  CreateQuestion,
+  CreateCheck,
+  CreateCheckResult,
   CreateInterceptionResult,
   CreateInterceptor,
   UploadSaveInput,
@@ -422,7 +577,6 @@ export type {
   EntityAdapter,
   EntityInput,
   EntitySchema,
-  EntitySchemaParser,
   EntitySearchRequest,
   GetEntityRequest,
   ListEntitiesRequest,
@@ -444,6 +598,7 @@ export type {
   QueryGroupingCatalogRequest,
   QueryGroupingMembersRequest,
   DurableBulkMutationCoordinator,
+  NearestEntity,
   NearestToEntityRequest,
   ProjectSemanticSpaceRequest,
   SemanticEntityReference,
@@ -456,10 +611,24 @@ export type {
 } from "@brains/entity-service";
 export {
   applyVisibilityToMarkdown,
+  extractFromBrainsFromMarkdown,
+  extractGroupsFromMarkdown,
   extractVisibilityFromMarkdown,
   BaseEntityAdapter,
+  parseTypedFrontmatter,
   baseEntityParserSchema,
   baseEntitySchema,
+  embeddingReadyChannel,
+  embeddingReadyPayloadSchema,
+  entityChangePayloadSchema,
+  entityCreatedChannel,
+  entityDeletedChannel,
+  entityRenamedChannel,
+  entityUpdatedChannel,
+  fileTextReadChannel,
+  type EmbeddingReadyPayload,
+  type EntityChangePayload,
+  type FileTextReadPayload,
   entityIdPathSchema,
   entityGroupingSchema,
   groupingSortSchema,
@@ -473,6 +642,7 @@ export {
   canWriteVisibility,
   contentVisibilitySchema,
   emptyFrontmatterSchema,
+  ENTITY_SYSTEM_FIELDS,
   internalFullScope,
   isVisibleWithinScope,
   permissionToVisibilityScope,
@@ -482,6 +652,9 @@ export {
   generateMarkdownWithFrontmatter,
   preserveSourceFrontmatter,
   getPublishBoundaryState,
+  makesPublic,
+  makingPublicRefusal,
+  requiredUpdateActions,
   parseMarkdownWithFrontmatter,
   EntityValidationError,
   SemanticIndexingDisabledError,
@@ -498,27 +671,53 @@ export type {
   PaginationInfo,
 } from "@brains/entity-service";
 export {
-  BaseEntityDataSource,
-  baseQuerySchema,
-  baseInputSchema,
-  type EntityDataSourceConfig,
-  type BaseQuery,
-  type NavigationResult,
-  type SortField,
-} from "./service/base-entity-datasource";
-export {
   findRelatedEntities,
   type RelatedEntitiesQuery,
   type RelatedEntity,
   type RelatedEntityReader,
 } from "./service/related-entities";
 export { paginationInfoSchema } from "@brains/entity-service";
+export {
+  notePeerContent,
+  outsidePeerContent,
+  peerContentRead,
+  trackPeerContent,
+} from "@brains/operation-context";
+export { brainsBehind, readAsPeerBrain } from "@brains/entity-service";
+// How first-party types store their files (docs/external-plugin-authoring.md, The stored format).
+export {
+  contentOfYamlFile,
+  storedFileExtension,
+  yamlFileOf,
+  type StorageFormat,
+} from "@brains/entity-service";
+
+// Durable binary assets
+export {
+  assetRefSchema,
+  base64AssetSource,
+  computeAssetDigest,
+  createAssetRef,
+  getAssetDigest,
+  parseAssetRef,
+  readAssetBytes,
+  type AssetOpener,
+  type AssetRef,
+  type AssetSource,
+  type AssetStat,
+  type StageAssetOptions,
+  type StagedAsset,
+} from "@brains/entity-service";
 
 // ============================================================================
 // Job System & Generation
 // ============================================================================
 
-export { BaseJobHandler, JobProgressEventSchema } from "@brains/job-queue";
+export {
+  BaseJobHandler,
+  JobProgressEventSchema,
+  jobProgressChannel,
+} from "@brains/job-queue";
 export type { JobHandler } from "@brains/job-queue";
 export {
   BaseGenerationJobHandler,
@@ -531,6 +730,7 @@ export type {
   Batch,
   BatchOperation,
   BatchJobStatus,
+  EnqueueJobRequest,
   JobContext,
   JobInfo,
   JobOptions,
@@ -603,6 +803,23 @@ export {
   type ToolResultData,
 } from "./contracts/agent";
 export { AppInfoSchema, type AppInfo } from "./contracts/app-info";
+export { toPublicAppInfo } from "./base/public-app-info";
+export {
+  publicHealthInfoSchema,
+  toOperatorHealthInfo,
+  toOperatorRuntimeReadiness,
+  toPublicHealthInfo,
+  toPublicOperationalStatus,
+  toPublicRuntimeReadiness,
+  type HealthCheckStatus,
+  type OperatorDaemonHealth,
+  type OperatorHealthInfo,
+  type OperatorProjectionCircuitSignal,
+  type OperatorRuntimeReadiness,
+  type PublicHealthInfo,
+  type PublicOperationalStatus,
+  type PublicRuntimeReadiness,
+} from "./contracts/public-health";
 export {
   OperationalHealthRegistry,
   type IOperationalHealthRegistry,
@@ -639,14 +856,9 @@ export {
   type BaseMessage,
   type MessageContext,
   type MessageResponse,
-  type MessageSendOptions,
-  type MessageCollector,
-  type MessageSendRequest,
-  type MessageSender,
   type MessageWithPayload,
 } from "./contracts/messaging";
 export type {
-  ConversationDigestPayload,
   GetMessagesOptions,
   IConversationService,
 } from "@brains/conversation-service";
@@ -654,16 +866,40 @@ export {
   CONVERSATION_GUEST_MESSAGE_ADDED_CHANNEL,
   CONVERSATION_MESSAGE_ADDED_CHANNEL,
   CONVERSATION_SOURCE_KIND,
+  ANSWER_LEVEL_METADATA_KEY,
+  GROUP_RECORDS_METADATA_KEY,
   coerceConversationMetadata,
-  conversationDigestPayloadSchema,
+  groupHeldMessageIds,
+  groupRecordsOf,
+  heldMessageIds,
+  isFromSharedCopy,
+  sharedContentBrains,
+  sharedContentMetadata,
+  isTeamReadableAnswer,
   conversationMessageActorSchema,
   conversationMessageMetadataSchema,
   conversationMessageSourceSchema,
+  conversationGuestMessageAddedChannel,
+  conversationMessageAddedChannel,
 } from "@brains/conversation-service";
-export type { ConversationMessageActor } from "@brains/conversation-service";
+export type {
+  ConversationGuestMessageAddedPayload,
+  ConversationMessageActor,
+  ConversationMessageAddedPayload,
+} from "@brains/conversation-service";
 
-export type { IAgentService } from "@brains/ai-service";
-export { resolveTextProvider } from "@brains/ai-service";
+export type {
+  IAgentService,
+  ToolCompletionEvent,
+  ToolFailureEvent,
+  ToolInvocationEvent,
+} from "@brains/ai-service";
+export {
+  resolveTextProvider,
+  toolCompletedChannel,
+  toolFailedChannel,
+  toolInvokingChannel,
+} from "@brains/ai-service";
 
 export type { IMessageBus } from "@brains/messaging-service";
 
@@ -672,7 +908,6 @@ export type { ProgressCallback } from "@brains/utils/progress";
 
 // Message interface plugin (for CLI, Matrix, etc.)
 export {
-  MessageInterfacePlugin,
   MessageUploadContinuity,
   buildCoalescedInput,
   buildConfirmationResponseParts,
@@ -689,11 +924,8 @@ export {
   type MessageArtifactAccessInput,
   type MessageArtifactAccessResult,
   type MessageArtifactEntity,
-  type MessageJobTrackingInfo,
   type MessageProgressDisplay,
   type MessageSourceInput,
-  type NativeArtifactDelivery,
-  type NativeArtifactFile,
   type MessageUploadAttachmentRestorer,
   type MessageUploadContinuityOptions,
   type MessageUploadConversationLoader,
@@ -717,10 +949,15 @@ export {
   getArtifactEntityFilename,
   getConfirmationResultTitle,
   parseArtifactDataUrl,
+  readArtifactContent,
+  createArtifactResponse,
+  type ArtifactContent,
+  type StoredArtifact,
   resolveArtifactEntityRefFromCard,
   resolveArtifactEntityRefFromUrl,
   formatConfirmationResult,
   formatContentDispositionHeader,
+  userContentResponseHeaders,
   formatToolStatusLabel,
   formatPendingConfirmationHelp,
   formatPendingConfirmationsFallback,
@@ -728,6 +965,7 @@ export {
   formatStructuredOutputSummary,
   buildResponsePlan,
   getArtifactCardState,
+  chatAttachmentFromUpload,
   getMessageUploadKind,
   type ResponsePlan,
   type ResponseRenderDirective,
@@ -750,7 +988,10 @@ export {
   messageTextUploadAccept,
   messageTextUploadMaxBytes,
   messageUploadAccept,
+  messageUploadLargestMaxBytes,
   messageUploadMaxBytes,
+  messageUploadMaxBytesFor,
+  messageVideoUploadMaxBytes,
   normalizeMessageUploadMediaType,
   normalizeTextUploadMediaType,
   parseStoredMessageMetadata,
@@ -760,6 +1001,9 @@ export {
   resolveMessageArtifactAccess,
   sanitizeUploadFilename,
   urlCaptureConfigSchema,
+  captureUrlViaAgent,
+  extractCaptureableUrls,
+  type LinkCaptureHost,
   validateMessageUpload,
   validateTextUpload,
   type ArtifactCardState,
@@ -815,6 +1059,172 @@ export {
 } from "@brains/mcp-service";
 
 export { ensureUniqueTitle } from "./service/create-entity-with-unique-title";
+export {
+  checkEntityText,
+  continueWithEntityText,
+  entityTextError,
+  entityTextRefusal,
+  readEntityText,
+  statedDateSchema,
+  type EntityText,
+  type EntityTextQuestion,
+  type EntityTextResult,
+  type ReadEntityTextOptions,
+} from "./entity/create-from-text";
+// First-party entity callbacks reach their call's internal runtime here;
+// the public contexts never name it.
+export {
+  entityRuntime,
+  uniqueTitleContext,
+  type AnyEntityReads,
+  type EntityRuntime,
+  type EntityRuntimeAttachments,
+  type EntityRuntimeAssets,
+  type EntityRuntimeIdentity,
+  type EntityRuntimeImages,
+  type EntityCreateCaller,
+  type EvalGenerationOptions,
+  type EvalGenerationProgress,
+  type EvalGenerationResult,
+} from "./entity/entity-runtime";
+export {
+  type OrdinaryCreateDocument,
+  type OrdinaryCreateOptions,
+  type QueuedCreate,
+  type QueuedAttribution,
+  type QueuedPlaceholder,
+  type StoredCreate,
+} from "./entity/entity-create-resolutions";
+export {
+  contractJob,
+  answering,
+  entityAnswer,
+  type EntityAnswerContext,
+  type EntityAnswerDeclaration,
+} from "./entity/entity-contract-answers";
+export {
+  restatingMetadata,
+  withBodyTemplate,
+  withFolderTitles,
+  withDisplayTitle,
+  withPersistValidator,
+  type RecordPersistValidator,
+  withPublishedStatuses,
+  withUnpublishedStatuses,
+  withUnpublishedDashboardReads,
+  type RecordDisplayTitle,
+  withUrlRoute,
+  withFrontmatterSchema,
+  type RestateMetadata,
+  type FolderTitles,
+} from "./entity/entity-definition-marks";
+export {
+  storedDocumentCodec,
+  readingStoredDocument,
+  bodyUnderHeader,
+  type StoredDocument,
+  storedFormCodec,
+  bodyFieldsCodec,
+  leadAndSections,
+} from "./entity/stored-document-codecs";
+export {
+  afterGeneration,
+  type GenerationOutcome,
+  type GenerationOutcomeContext,
+  type GenerationStep,
+} from "./entity/generation-outcome";
+export {
+  loggedProvider,
+  type PublishProviderRuntime,
+} from "./entity/logged-provider";
+// First-party services converted from a class reach what the public
+// service contract does not offer here.
+export { withOwnedDataSources } from "./public/service-definition";
+export {
+  firstPartyJobHandler,
+  withAuthAuthority,
+  withJobHandlers,
+  withStartupImport,
+  withStaticSiteOutput,
+  withApiRoutes,
+  type FirstPartyJobCall,
+  type FirstPartyJobHandler,
+} from "./service/first-party-service";
+export { firstPartyTool } from "./service/first-party-tool";
+export {
+  hasPermission,
+  serviceRuntime,
+  type ServiceListenHandler,
+  type ServiceListenMode,
+  type ServiceListenOptions,
+  type ServiceRuntime,
+} from "./service/service-runtime";
+export { type ClaimedSystemType } from "./service/claimed-system-types";
+export {
+  type ClassRuntimeState,
+  type ClassRuntimeStateStore,
+  type ServiceConversations,
+  type ServiceEntityMutations,
+  type ServiceCorpusReads,
+  type ServiceDashboardWidget,
+  type ServiceInteraction,
+  type ServiceAI,
+  type ServiceStudio,
+  type ServiceToolCall,
+  type ServiceDataSourceDeclaration,
+  type ServiceDataSourceOptions,
+  type ServiceEntityReads,
+  type ServiceClassJobs,
+  type ServiceClassMessaging,
+  type ServicePermissions,
+  type ServiceAttachments,
+  type ServiceAtprotoProjections,
+  type ServiceTemplateOptions,
+  type ServiceViews,
+  type ServiceEntityWrites,
+  type ServiceGitBroker,
+  type ServiceGroupings,
+  type ServiceGroupingReads,
+  type ServiceAccountSettingsRegistry,
+  type ServiceIdentity,
+} from "./service/service-runtime-namespaces";
+export {
+  type ServiceEntityShapes,
+  type StoredBodyFields,
+  type TemplateFields,
+} from "./service/service-entity-shapes";
+export {
+  classEntityServiceOf,
+  type ServiceClassEntityService,
+} from "./service/class-entity-service";
+export { viewerEntityReads } from "./operator/viewer-entity-reads";
+export type {
+  ServiceEntityMirror,
+  ServiceEntityMirrorClient,
+} from "./service/entity-mirror";
+// First-party interfaces converted from a class reach what the public
+// interface contract does not offer here.
+export {
+  interfaceRuntime,
+  type InterfaceMessages,
+  type InterfaceRuntime,
+} from "./interface/interface-runtime";
+export {
+  withAnswers,
+  withChannels,
+  withDaemon,
+  withMessageTransport,
+  withProtocolPlugin,
+  withTools,
+  withWebRoutes,
+  type FirstPartyChannel,
+  type FirstPartyChannelsContext,
+  type FirstPartyDaemon,
+  type FirstPartySlotContext,
+  type MessageTransport,
+  type MessageTransportEdit,
+  type MessageTransportSend,
+} from "./interface/first-party-interface";
 
 export { SerialQueue } from "./service/serial-queue";
 export { SerializedStatusStore } from "./service/serialized-status-store";
@@ -833,7 +1243,9 @@ export type {
   NavigationItem,
   NavigationSlot,
   EntityDisplayEntry,
+  FeedItem,
 } from "@brains/site-composition";
+export type { AtprotoBlobRef, AtprotoLexicon } from "@brains/atproto-contracts";
 export type {
   WebRouteDefinition,
   RegisteredWebRoute,
@@ -845,28 +1257,48 @@ export type {
 } from "./types/web-routes";
 export {
   jsonResponse,
-  jsonError,
   SitePageResponse,
   SITE_SLOT_ATTRIBUTE,
+  findRouteByRole,
   type SitePageSlot,
 } from "./types/web-routes";
 export {
-  STUDIO_WORKSPACE_REGISTER_MESSAGE,
-  STUDIO_WORKSPACE_UNREGISTER_MESSAGE,
   DECLARATIVE_STUDIO_WORKSPACE_RENDERER,
   assertStudioWorkspaceAdmin,
+  type StudioAttentionItem,
+  type StudioPaletteAction,
   type StudioWorkspaceActor,
+  type StudioWorkspaceAttentionProvider,
   type StudioWorkspaceAlias,
+  type StudioWorkspaceOpens,
   type StudioWorkspaceDescriptor,
   type StudioWorkspaceRegistration,
   type StudioWorkspaceRegistrationResult,
   type StudioWorkspaceRendererName,
   type StudioWorkspaceUnregistration,
+  STUDIO_SECTIONS,
+  type StudioSection,
 } from "./types/studio-workspace";
 export {
+  dashboardDigestLineSchema,
+  dashboardWidgetRegisterContract,
+  dashboardWidgetUnregisterContract,
+} from "./contracts/dashboard-widget-contracts";
+export {
+  studioOverviewContributionSchema,
+  studioOverviewContributionRegisterContract,
+  studioOverviewContributionUnregisterContract,
+} from "./contracts/studio-overview-contracts";
+export {
+  studioAttentionItemSchema,
+  studioPaletteActionSchema,
+  studioWorkspaceRegistrationSchema,
+  type StudioWorkspaceAgentAction,
+  type StudioWorkspaceAgentConfirmation,
+  type StudioWorkspaceAgentSurface,
+} from "./contracts/studio-workspace-contracts";
+export {
   DECLARATIVE_DASHBOARD_WIDGET_RENDERER,
-  STUDIO_OVERVIEW_REGISTER_MESSAGE,
-  STUDIO_OVERVIEW_UNREGISTER_MESSAGE,
   type DashboardDigestLine,
   type DashboardWidgetProviderContext,
   type DashboardWidgetRegistration,
@@ -875,10 +1307,14 @@ export {
   type StudioOverviewContributionUnregistration,
   type IDashboardNamespace,
 } from "./base/dashboard-namespace";
+export { createBuiltInStudioWorkspaceRegistration } from "./operator/built-in-studio-workspace";
 export {
-  createBuiltInStudioWorkspaceRegistration,
-  registerBuiltInStudioWorkspace,
-} from "./operator/studio-workspace-runtime";
+  StudioWorkspaceRegistry,
+  type StoredStudioWorkspace,
+  type StudioPaletteWorkspaceAction,
+  type StudioWorkspaceAttention,
+  type StudioWorkspaceHost,
+} from "./operator/studio-workspace-registry";
 export { registerBuiltInDashboardWidget } from "./operator/dashboard-widget-runtime";
 export {
   safeParseRuntimeStudioOperatorView,
@@ -888,6 +1324,7 @@ export {
   type RuntimeStudioOperatorCardBlock,
   type RuntimeStudioOperatorColumnsBlock,
   type RuntimeStudioOperatorViewStatus,
+  type RuntimeStudioOperatorViewFact,
   type RuntimeStudioOperatorDetailBlock,
   type RuntimeStudioOperatorPanelBlock,
   type RuntimeStudioOperatorView,
@@ -909,9 +1346,6 @@ export {
   RouteDefinitionSchema,
   NavigationSlots,
   RegisterRoutesPayloadSchema,
-  UnregisterRoutesPayloadSchema,
-  ListRoutesPayloadSchema,
-  GetRoutePayloadSchema,
 } from "@brains/site-composition";
 
 export type {
@@ -947,6 +1381,8 @@ export {
   anchorProfileBodySchema,
   anchorProfileKindSchema,
   brainCharacterBodySchema,
+  readAnchorProfileDocument,
+  readBrainCharacterDocument,
 } from "@brains/identity-service";
 
 // ============================================================================
@@ -961,6 +1397,14 @@ export {
   type AnchorExtensionProfile,
   type ParsedAgentCard,
 } from "./a2a/agent-card-schema";
+export {
+  DEFAULT_AGENT_CARD_TIMEOUT_MS,
+  fetchVerifiedAgentCard,
+  isEndpointRefusal,
+  type AgentCardRefusalReason,
+  type FetchVerifiedAgentCardOptions,
+  type VerifiedAgentCard,
+} from "./a2a/fetch-verified-agent-card";
 export { skillDataSchema, type SkillData } from "./a2a/skill-data-schema";
 export {
   agentBodySchema,
@@ -970,7 +1414,11 @@ export {
   type AgentBody,
   type AgentBodySkill,
 } from "./a2a/agent-body";
-export type { IPublicSkillsNamespace, PublicSkill } from "./a2a/public-skills";
+export {
+  listSharedCardSkills,
+  type IPublicSkillsNamespace,
+  type PublicSkill,
+} from "./a2a/public-skills";
 
 // ============================================================================
 // System Integration (Daemons, Interface Plugins)
@@ -991,13 +1439,26 @@ export type {
 export { PluginManager } from "./manager";
 
 // Error handling
-export { PluginError } from "./errors";
+export { FatalPluginConfigurationError, PluginError } from "./errors";
 export {
   deriveConsoleSurfaces,
   type ConsoleSurface,
   type SurfacePermissionLevel,
 } from "./console-surfaces";
 
+export {
+  AgentCapabilityRegistry,
+  type AgentCapabilityEntry,
+} from "./agent-capability-registry";
+export { createAgentCapabilityTools } from "./service/agent-capability-tools";
+export {
+  defineAgentCapability,
+  type AgentCapability,
+  analytics,
+  connections,
+  transition,
+  capacityDetail,
+} from "./operator/agent-capability";
 export { AnalyticsRegistry } from "./analytics-registry";
 export type {
   IAnalyticsRegistry,
@@ -1008,3 +1469,33 @@ export type {
   AnalyticsReportContext,
   AnalyticsReportDefinition,
 } from "./contracts/analytics";
+
+// ============================================================================
+export { OwnerConnection, ownerRoutes } from "./internal/owner-connection";
+export {
+  ownerCapability,
+  type OwnerCapability,
+} from "./internal/owner-capability";
+
+// HTTP: the brain's origin and same-origin guards for browser routes
+// ============================================================================
+export {
+  isLoopbackIssuer,
+  isSameOriginRequest,
+  issuerFromRequest,
+  normalizeIssuer,
+  requireSameOriginJson,
+  requireSameOriginRequest,
+} from "./http/same-origin";
+export { normalizeSameOriginPath } from "./http/same-origin-path";
+
+// Entity id paths, link fields and tool confirmations plugins build with.
+export { decodeEntityIdPath, encodeEntityIdPath } from "@brains/entity-service";
+export { renderedLinkFields, viewLinkFields } from "@brains/templates";
+export {
+  ConfirmationArgsStore,
+  ToolVisibilitySchema,
+  createConfirmationGate,
+  type ConfirmationGate,
+  type ToolExecuteRequest,
+} from "@brains/mcp-service";

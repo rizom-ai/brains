@@ -1,21 +1,33 @@
 import { createExternalActorId } from "@brains/contracts";
 import { emptyPluginState } from "../base/empty-state";
-import type { ChatAttachment } from "../contracts/agent";
 import type {
   ChannelDeliveryInput,
   ChannelDeliveryResult,
 } from "../channel-registry";
-import type { MessageInterfacePluginContext } from "../interface/context";
+import {
+  createMessageInterfacePluginContext,
+  type MessageInterfacePluginContext,
+} from "../interface/context";
+import type {
+  IShell,
+  Plugin,
+  PluginCapabilities,
+  PluginRegistrationContext,
+} from "../interfaces";
+import { PluginCore } from "../plugin-core";
 import type { AnyAccountSettingsDefinition } from "../operator/account-settings-definition-contract";
-import { createAccountDaemon } from "../operator/account-daemon-supervisor";
 import type { AccountSettingsRegistration } from "../operator/account-settings-registry";
-import { createDeclarativeDaemon } from "../interface/declarative-daemon";
+import {
+  createDeclarativeDaemon,
+  declaredDaemon,
+} from "../interface/declarative-daemon";
+import { packageRuntimeState } from "../internal/state-namespace";
 import {
   identityConfigSchema,
   type InstalledPluginPackageMetadata,
 } from "../package-definition";
 import type {
-  InboundMessageAttachment,
+  MessageChannel,
   MessageInterfaceDefinitionInput,
   MessageOutput,
   ReceiveAuthenticatedInput,
@@ -23,10 +35,18 @@ import type {
 import type {
   EditMessageRequest,
   MessageInterfaceOutput,
+  ProgressMessageCoordinator,
   SendMessageToChannelRequest,
   SendMessageWithIdRequest,
 } from "./progress-message-coordinator";
-import { MessageInterfacePlugin } from "./message-interface-plugin";
+import {
+  createMessageCoordinator,
+  subscribeMessageCoordination,
+} from "./message-coordination";
+import { takeInboundAttachments } from "./inbound-attachment-intake";
+import { sharedUploadScope } from "../service/upload-registry";
+import type { UserPermissionLevel } from "@brains/templates";
+import type { Logger } from "@brains/utils/logger";
 import type { z } from "@brains/utils/zod";
 
 function normalizedOutput(message: MessageInterfaceOutput): MessageOutput {
@@ -36,33 +56,17 @@ function normalizedOutput(message: MessageInterfaceOutput): MessageOutput {
   };
 }
 
-async function attachmentFrom(
-  attachment: InboundMessageAttachment,
-  signal: AbortSignal,
-): Promise<ChatAttachment> {
-  const response = await fetch(attachment.url, { signal });
-  if (!response.ok) {
-    throw new Error(
-      `Attachment "${attachment.name}" could not be downloaded (${response.status})`,
-    );
-  }
-  const data = new Uint8Array(await response.arrayBuffer());
-  if (attachment.mediaType.startsWith("text/")) {
-    return {
-      kind: "text",
-      filename: attachment.name,
-      mediaType: attachment.mediaType,
-      content: new TextDecoder().decode(data),
-      sizeBytes: data.byteLength,
-    };
-  }
-  return {
-    kind: "file",
-    filename: attachment.name,
-    mediaType: attachment.mediaType,
-    data,
-    sizeBytes: data.byteLength,
-  };
+/** Who may upload over a channel: as chat has it, a trusted sender or an admin. */
+function mayUpload(permission: UserPermissionLevel): boolean {
+  return permission === "admin" || permission === "trusted";
+}
+
+/** The notice a sender is shown for the uploads a message could not bring. */
+function skippedUploads(notices: readonly string[]): string {
+  return [
+    "Some uploads were skipped:",
+    ...[...new Set(notices)].map((notice) => `- ${notice}`),
+  ].join("\n");
 }
 
 class DeclarativeMessageInterfacePlugin<
@@ -70,10 +74,14 @@ class DeclarativeMessageInterfacePlugin<
   TState extends object,
   TRecipientSchema extends z.ZodType<unknown, unknown>,
   TAccountSettings extends AnyAccountSettingsDefinition | undefined,
-> extends MessageInterfacePlugin<
+> extends PluginCore<
   z.output<TConfigSchema>,
-  z.output<TConfigSchema>
+  z.output<TConfigSchema>,
+  MessageInterfacePluginContext
 > {
+  public readonly type = "interface" as const;
+  /** Job progress and tool statuses, routed to the channel they belong to. */
+  private readonly progress: ProgressMessageCoordinator;
   private readonly definition: MessageInterfaceDefinitionInput<
     TConfigSchema,
     TState,
@@ -83,6 +91,8 @@ class DeclarativeMessageInterfacePlugin<
   private accountSettingsRegistration: AccountSettingsRegistration | undefined;
   private hasRequiredDaemon = false;
   private state: TState | undefined;
+  /** What setup acquired, released last first at shutdown. */
+  private readonly cleanups: Array<() => void | Promise<void>> = [];
 
   constructor(
     definition: MessageInterfaceDefinitionInput<
@@ -97,17 +107,70 @@ class DeclarativeMessageInterfacePlugin<
   ) {
     super(id, metadata, config, identityConfigSchema());
     this.definition = definition;
+    this.progress = createMessageCoordinator({
+      id,
+      logger: (): Logger => this.logger,
+      sendMessageToChannel: (request): void => {
+        this.sendMessageToChannel(request);
+      },
+      sendMessageWithId: (request): Promise<string | undefined> =>
+        this.sendMessageWithId(request),
+      editMessage: (request): Promise<boolean> => this.editMessage(request),
+      supportsMessageEditing: (): boolean => this.supportsMessageEditing(),
+    });
+  }
+
+  override async register(
+    shell: IShell,
+    registrationContext?: PluginRegistrationContext,
+  ): Promise<PluginCapabilities> {
+    const context = createMessageInterfacePluginContext(
+      shell,
+      this.id,
+      registrationContext,
+    );
+    this.context = context;
+    this.setupMessageHandlers(context);
+    await this.onRegister(context);
+    return this.getCapabilities();
+  }
+
+  /**
+   * Worker registration: the channel and its sender, and nothing else of
+   * the interface, so a background job can deliver on it.
+   */
+  async registerChannelsForExecution(
+    shell: IShell,
+    registrationContext?: PluginRegistrationContext,
+  ): Promise<void> {
+    const context = createMessageInterfacePluginContext(shell, this.id, {
+      ...registrationContext,
+      executionOnly: true,
+    });
+    this.context = context;
+    await this.registerChannels(context);
   }
 
   /**
    * The definition's channel and sender, with the state `setup` prepares for
    * them. This also runs in the worker, so background jobs can deliver.
    */
-  protected override async registerChannels(
+  private async registerChannels(
     context: MessageInterfacePluginContext,
   ): Promise<void> {
     this.state = this.definition.setup
-      ? await this.definition.setup({ config: this.config })
+      ? await this.definition.setup({
+          config: this.config,
+          lifecycle: {
+            onCleanup: (cleanup): void => {
+              this.cleanups.push(cleanup);
+            },
+          },
+          runtimeState: packageRuntimeState(
+            context.runtimeState,
+            this.packageName,
+          ),
+        })
       : emptyPluginState<TState>();
     context.channels.registerDescriptor({
       type: this.definition.channel.type,
@@ -128,7 +191,14 @@ class DeclarativeMessageInterfacePlugin<
   protected override async onRegister(
     context: MessageInterfacePluginContext,
   ): Promise<void> {
-    await super.onRegister(context);
+    await this.registerChannels(context);
+    subscribeMessageCoordination(context, {
+      id: this.id,
+      logger: (): Logger => this.logger,
+      handleProgressEvent: (event) => this.progress.handleProgressEvent(event),
+      handleToolActivityEvent: (event) =>
+        this.progress.handleToolActivityEvent(event),
+    });
     if (this.definition.accountSettings) {
       this.accountSettingsRegistration = context.accountSettings.register({
         ownerPluginId: this.id,
@@ -152,46 +222,41 @@ class DeclarativeMessageInterfacePlugin<
       }
       daemonIds.add(daemon.id);
       this.hasRequiredDaemon ||= daemon.required;
-      if (daemon.forAccounts) {
-        if (daemon.forAccounts !== this.definition.accountSettings) {
-          throw new Error(
-            `Message interface "${this.definition.id}" account-bound daemon "${daemon.id}" must reference its attached account settings`,
-          );
-        }
-        const registration = this.accountSettingsRegistration;
-        if (!registration) {
-          throw new Error(
-            `Message interface "${this.definition.id}" account-bound daemon "${daemon.id}" has no registered account settings`,
-          );
-        }
-        context.daemons.register(
-          daemon.id,
-          createAccountDaemon(daemon, registration, context.accountSettings),
-        );
-        continue;
-      }
-      context.daemons.register(daemon.id, createDeclarativeDaemon(daemon));
+      context.daemons.register(
+        daemon.id,
+        declaredDaemon({
+          owner: `Message interface "${this.definition.id}"`,
+          daemon,
+          attached: this.definition.accountSettings,
+          registration: this.accountSettingsRegistration,
+          accountSettings: context.accountSettings,
+          logger: this.logger,
+        }),
+      );
     }
 
     if (this.definition.listen) {
       context.daemons.register(
         "listener",
-        createDeclarativeDaemon({
-          kind: "rizom-interface-daemon",
-          id: "listener",
-          required: false,
-          run: ({ signal, health }) =>
-            this.definition.listen?.({
-              config: this.config,
-              state: this.requireState(),
-              signal,
-              health,
-              messages: {
-                receiveAuthenticated: (input) =>
-                  this.receiveAuthenticated(input, signal),
-              },
-            }) ?? Promise.resolve(),
-        }),
+        createDeclarativeDaemon(
+          {
+            kind: "rizom-interface-daemon",
+            id: "listener",
+            required: false,
+            run: ({ signal, health }) =>
+              this.definition.listen?.({
+                config: this.config,
+                state: this.requireState(),
+                signal,
+                health,
+                messages: {
+                  receiveAuthenticated: (input) =>
+                    this.receiveAuthenticated(input, signal),
+                },
+              }) ?? Promise.resolve(),
+          },
+          { logger: this.logger },
+        ),
       );
     }
   }
@@ -209,13 +274,11 @@ class DeclarativeMessageInterfacePlugin<
     }
   }
 
-  override requiresDaemonStartup(): boolean {
+  requiresDaemonStartup(): boolean {
     return this.hasRequiredDaemon;
   }
 
-  protected override sendMessageToChannel(
-    request: SendMessageToChannelRequest,
-  ): void {
+  private sendMessageToChannel(request: SendMessageToChannelRequest): void {
     const channelId = request.channelId;
     const send = this.definition.send;
     if (!channelId || !send) return;
@@ -233,22 +296,32 @@ class DeclarativeMessageInterfacePlugin<
       });
   }
 
-  protected override async sendMessageWithId(
+  private async sendMessageWithId(
     request: SendMessageWithIdRequest,
   ): Promise<string | undefined> {
-    if (!request.channelId || !this.definition.send) return undefined;
+    if (!request.channelId) return undefined;
+    return this.reply({ id: request.channelId }, request.message);
+  }
+
+  /** Sends to a channel as the message came in, its thread included. */
+  private async reply(
+    channel: MessageChannel,
+    message: MessageInterfaceOutput,
+  ): Promise<string | undefined> {
+    if (!this.definition.send) return undefined;
     const id = await this.definition.send({
       config: this.config,
       state: this.requireState(),
-      channel: { id: request.channelId },
-      message: normalizedOutput(request.message),
+      channel: {
+        id: channel.id,
+        ...(channel.threadId ? { threadId: channel.threadId } : {}),
+      },
+      message: normalizedOutput(message),
     });
     return typeof id === "string" ? id : undefined;
   }
 
-  protected override async editMessage(
-    request: EditMessageRequest,
-  ): Promise<boolean> {
+  private async editMessage(request: EditMessageRequest): Promise<boolean> {
     if (!request.channelId || !this.definition.edit) return false;
     await this.definition.edit({
       config: this.config,
@@ -260,7 +333,7 @@ class DeclarativeMessageInterfacePlugin<
     return true;
   }
 
-  protected override supportsMessageEditing(): boolean {
+  private supportsMessageEditing(): boolean {
     return this.definition.edit !== undefined;
   }
 
@@ -268,7 +341,11 @@ class DeclarativeMessageInterfacePlugin<
     this.accountSettingsRegistration = undefined;
     this.hasRequiredDaemon = false;
     this.state = undefined;
-    await super.onShutdown();
+    for (const cleanup of this.cleanups.splice(0).reverse()) {
+      await cleanup();
+    }
+    // Interrupt delayed cleanup before the progress state is released.
+    await this.progress.close();
   }
 
   private requireState(): TState {
@@ -356,15 +433,34 @@ class DeclarativeMessageInterfacePlugin<
     ]
       .filter((part): part is string => part !== undefined)
       .join(":");
-    const attachments: ChatAttachment[] = [];
-    if (input.attachments) {
-      const pending = await input.attachments();
-      for (const attachment of pending) {
-        attachments.push(await attachmentFrom(attachment, signal));
-      }
+    // A sender who may not upload brings no files; nothing of theirs is read.
+    const list = mayUpload(permission) ? input.attachments : undefined;
+    const { attachments, notices } = list
+      ? await takeInboundAttachments({
+          list,
+          store: context.uploads.scoped(sharedUploadScope),
+          metadata: {
+            interfaceType,
+            channelId: input.channel.id,
+            ...(input.channel.threadId
+              ? { threadId: input.channel.threadId }
+              : {}),
+            uploaderId: input.sender.id,
+            ...(input.sender.displayName
+              ? { uploaderUsername: input.sender.displayName }
+              : {}),
+          },
+          signal,
+          logger: this.logger,
+        })
+      : { attachments: [], notices: [] };
+    if (notices.length > 0) {
+      await this.reply(input.channel, skippedUploads(notices));
     }
+    // Nothing left to answer: no words, and no file that could be taken.
+    if (!input.text.trim() && attachments.length === 0) return;
 
-    this.startProcessingInput(input.channel.id);
+    this.progress.startProcessingInput(input.channel.id);
     try {
       const response = await context.agent.chat(
         input.text,
@@ -373,6 +469,9 @@ class DeclarativeMessageInterfacePlugin<
           userPermissionLevel: permission,
           isAnchor,
           interfaceType,
+          // Its progress comes back here, not to another installed interface
+          // that shares the channel type.
+          interfaceId: this.id,
           channelId: input.channel.id,
           actor: {
             identity: {
@@ -394,18 +493,15 @@ class DeclarativeMessageInterfacePlugin<
               ? { threadId: input.channel.threadId }
               : {}),
           },
-          ...(attachments.length > 0 ? { attachments } : {}),
+          ...(attachments.length > 0 ? { attachments: [...attachments] } : {}),
         },
         signal,
       );
-      const messageId = await this.sendMessageWithId({
-        channelId: input.channel.id,
-        message: response.text,
-      });
+      const messageId = await this.reply(input.channel, response.text);
       if (messageId) {
         for (const result of response.toolResults ?? []) {
           if (result.jobId) {
-            this.trackAgentResponseForJob(
+            this.progress.trackAgentResponseForJob(
               result.jobId,
               messageId,
               input.channel.id,
@@ -413,9 +509,12 @@ class DeclarativeMessageInterfacePlugin<
           }
         }
       }
-      await this.handleAgentResponseToolStatuses(response, conversationId);
+      await this.progress.handleAgentResponseToolStatuses(
+        response,
+        conversationId,
+      );
     } finally {
-      this.endProcessingInput();
+      this.progress.endProcessingInput();
     }
   }
 }
@@ -435,7 +534,7 @@ export function createDeclarativeMessageInterfacePlugin<
   config: z.output<TConfigSchema>,
   metadata: InstalledPluginPackageMetadata,
   id: string,
-): MessageInterfacePlugin<z.output<TConfigSchema>, z.output<TConfigSchema>> {
+): Plugin {
   return new DeclarativeMessageInterfacePlugin(
     definition,
     config,

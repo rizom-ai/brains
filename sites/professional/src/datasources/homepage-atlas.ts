@@ -1,8 +1,8 @@
-import type { BaseEntity } from "@brains/plugins";
+import type { BaseEntity } from "@brains/sdk/internal/entity-runtime";
 import {
   buildKnowledgeMapData,
   type KnowledgeMapDataContext,
-} from "@brains/topics";
+} from "@brains/knowledge-map";
 import { z } from "@brains/utils/zod";
 import {
   atlasEntityTypeSchema,

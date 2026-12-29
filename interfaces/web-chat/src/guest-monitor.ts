@@ -1,16 +1,25 @@
-import { createHash } from "node:crypto";
 import {
   defineStudioWorkspace,
   defineWorkspaceAction,
-  registerBuiltInStudioWorkspace,
-  type InterfacePluginContext,
-} from "@brains/plugins";
+} from "@brains/sdk/services";
+import type { InterfaceRuntime } from "@brains/sdk/internal/interface-runtime";
+
+/** What the guest monitor reads and asks of the brain. */
+type GuestMonitorHost = Pick<
+  InterfaceRuntime,
+  "studio" | "entityReads" | "request"
+>;
 import { z } from "@brains/utils/zod";
-import {
-  NOTE_CAPTURE_MESSAGE,
-  type NoteCaptureRequest,
-  type NoteCaptureResponse,
-} from "@brains/contracts";
+import { formatByteSize } from "@brains/utils/string-utils";
+import { SdkError, noteCaptureContract, sdkErrorFrom } from "@brains/contracts";
+
+/** A refusal Studio shows the owner: its code and why. */
+function refused(
+  code: "not_found" | "no_handler",
+  publicMessage: string,
+): SdkError {
+  return new SdkError(code, { publicMessage });
+}
 import {
   guestRefusalCategorySchema,
   type GuestRefusalCategory,
@@ -24,6 +33,7 @@ import {
   type GuestUsageEvent,
   type GuestUsageRecord,
 } from "./guest-usage-record";
+import { sha256Hex } from "@brains/utils/hash";
 
 const RECENT = 20;
 const VISITORS = 10;
@@ -32,10 +42,6 @@ const count = z.number().int().nonnegative();
 
 const periodSchema = z.object({
   questions: count,
-  measuredMicroUsd: count,
-  unknownCost: count,
-  unresolved: count,
-  unresolvedReservedMicroUsd: count,
   /** Screened out, by why. */
   refused: z.partialRecord(guestRefusalCategorySchema, count),
   /** Answered because screening failed. */
@@ -45,15 +51,14 @@ type Period = z.output<typeof periodSchema>;
 
 const monitorDataSchema = z.object({
   door: z.object({
-    /** A runtime-activated door the owner switches here; otherwise configuration owns it. */
-    switchable: z.boolean(),
+    /** Managed by the brain's budget; otherwise configuration owns it. */
+    managed: z.boolean(),
     open: z.boolean(),
     ready: z.boolean(),
-    /** The owner's monthly budget; zero until one is set. */
-    budgetMicroUsd: count,
-    /** This month's charge: quotes in flight and measured costs. */
-    chargedMicroUsd: count,
-    answerCapMicroUsd: count,
+    /** The brain has a budget, set under Brain → Spending. */
+    budgetSet: z.boolean(),
+    /** That budget has money left. */
+    funded: z.boolean(),
   }),
   today: periodSchema,
   month: periodSchema,
@@ -94,24 +99,6 @@ const monitorDataSchema = z.object({
 });
 type MonitorData = z.output<typeof monitorDataSchema>;
 
-/** Opens guest chat with a monthly budget, or changes the budget while open. */
-const switchOnAction = defineWorkspaceAction({
-  name: "switch-on",
-  label: "Open guest chat",
-  permission: "admin",
-  confirmation: { kind: "prepared" },
-  // At least one answer's cap; admission refuses anything smaller.
-  input: z.object({ monthlyUsd: z.number().min(0.05).max(10_000) }),
-  output: z.object({ open: z.boolean() }),
-});
-/** The kill switch: one step, never behind a confirmation. */
-const switchOffAction = defineWorkspaceAction({
-  name: "switch-off",
-  label: "Close guest chat",
-  permission: "admin",
-  input: z.object({}),
-  output: z.object({ open: z.boolean() }),
-});
 const saveQuestionAction = defineWorkspaceAction({
   name: "save-question",
   label: "Save as note",
@@ -167,58 +154,26 @@ function outcome(event: MonitorData["recent"][number]): string {
 const total = (counts: Period["refused"]): number =>
   Object.values(counts).reduce((sum, value) => sum + value, 0);
 
+/** Whole cents, except a measured cost below a cent keeps its precision. */
 function money(microUsd: number): string {
-  return `$${(microUsd / 1_000_000).toFixed(4)}`;
+  const usd = microUsd / 1_000_000;
+  return `$${usd > 0 && usd < 0.01 ? usd.toFixed(4) : usd.toFixed(2)}`;
 }
 
-/** A budget in whole cents. */
-function dollars(microUsd: number): string {
-  return `$${(microUsd / 1_000_000).toFixed(2)}`;
-}
-
-/** The budget form, prefilled with the budget already set. */
-function budgetForm(door: MonitorData["door"]): {
-  input: { monthlyUsd: number };
-  form: {
-    presentation: "disclosure";
-    submitLabel: string;
-    fields: { monthlyUsd: { label: string; control: "number" } };
-  };
-} {
-  return {
-    input: {
-      monthlyUsd:
-        door.budgetMicroUsd > 0 ? door.budgetMicroUsd / 1_000_000 : 10,
-    },
-    form: {
-      presentation: "disclosure",
-      submitLabel: door.open ? "Change budget" : "Open guest chat",
-      fields: {
-        monthlyUsd: { label: "Monthly budget (USD)", control: "number" },
-      },
-    },
-  };
+/** Why managed guest chat is on or off, by the brain's budget. */
+function managedLabel(door: MonitorData["door"]): string {
+  if (door.open) return "Guest chat is on — it spends from the brain's budget";
+  if (!door.budgetSet) return "Off: no budget set under Brain → Spending";
+  if (!door.funded) return "Off: the brain's budget is used up";
+  return "Off: the guest profile is not ready yet";
 }
 
 function period(events: GuestUsageEvent[], since: number): Period {
   const admitted = events.filter(
     (event) => event.state !== "pending" && event.openedAt >= since,
   );
-  const unresolved = admitted.filter((event) => event.state === "unresolved");
   return {
     questions: admitted.length,
-    measuredMicroUsd: admitted.reduce(
-      (sum, event) =>
-        sum + (event.cost?.state === "known" ? event.cost.microUsd : 0),
-      0,
-    ),
-    unknownCost: admitted.filter((event) => event.cost?.state === "unknown")
-      .length,
-    unresolved: unresolved.length,
-    unresolvedReservedMicroUsd: unresolved.reduce(
-      (sum, event) => sum + (event.reservedMicroUsd ?? 0),
-      0,
-    ),
     refused: admitted.reduce<Period["refused"]>(
       (tally, event) =>
         event.refusedAs
@@ -232,21 +187,27 @@ function period(events: GuestUsageEvent[], since: number): Period {
 
 const guestMonitor = defineStudioWorkspace({
   id: "guest-chat",
-  label: "Guest chat",
+  label: "Visitor questions",
+  keywords: ["Guest chat", "Public Ask"],
   priority: 80,
   permission: "admin",
+  section: "brain",
   data: monitorDataSchema,
-  actions: [switchOnAction, switchOffAction, saveQuestionAction],
+  actions: [saveQuestionAction],
   view: ({ data }) => {
     const door = data.door;
     const month = data.month;
     return {
       kicker: "Public questions",
-      title: "Guest chat",
+      title: "Visitor questions",
       description:
-        "What visitors asked, what it cost, and the switch that stops it.",
+        "What visitors asked, and what screening turned away. What guest chat may spend is set under Brain → Spending.",
       status: {
-        label: door.open ? "Guest chat is on" : "Guest chat is off",
+        label: door.managed
+          ? managedLabel(door)
+          : door.open
+            ? "Guest chat is on"
+            : "Guest chat is off",
         tone: door.open ? "good" : "neutral",
       },
       blocks: [
@@ -258,22 +219,6 @@ const guestMonitor = defineStudioWorkspace({
               label: "Questions today",
               value: data.today.questions,
               caption: `${month.questions} this month`,
-            },
-            {
-              label: "Measured cost today",
-              value: money(data.today.measuredMicroUsd),
-              caption: `Measured from provider usage; ${money(month.measuredMicroUsd)} this month`,
-            },
-            {
-              label: "Cost unknown",
-              value: month.unknownCost,
-              caption: "This month, settled without usable provider usage",
-            },
-            {
-              label: "Unresolved",
-              value: month.unresolved,
-              caption: `${money(month.unresolvedReservedMicroUsd)} reserved, outcome not known`,
-              tone: month.unresolved > 0 ? "warn" : "neutral",
             },
             {
               label: "Screened out today",
@@ -288,53 +233,12 @@ const guestMonitor = defineStudioWorkspace({
             },
           ],
         },
-        ...(door.switchable
+        ...(door.managed
           ? [
-              ...(door.budgetMicroUsd > 0
-                ? [
-                    {
-                      type: "meters" as const,
-                      id: "guest-budget",
-                      items: [
-                        {
-                          id: "month",
-                          label: "This month",
-                          value:
-                            Math.min(
-                              door.chargedMicroUsd,
-                              door.budgetMicroUsd,
-                            ) / 1_000_000,
-                          max: door.budgetMicroUsd / 1_000_000,
-                          unit: "USD",
-                        },
-                      ],
-                    },
-                  ]
-                : []),
               {
                 type: "notice" as const,
                 id: "guest-budget-note",
-                text: `Each answer is charged what it measurably cost, usually about a cent, or ${dollars(door.answerCapMicroUsd)} when that cannot be measured. The budget starts over on the 1st of each month (UTC).`,
-              },
-              {
-                type: "actions" as const,
-                id: "guest-switch",
-                items: door.open
-                  ? [
-                      { action: switchOffAction, input: {} },
-                      {
-                        action: switchOnAction,
-                        label: "Change budget",
-                        ...budgetForm(door),
-                      },
-                    ]
-                  : [
-                      {
-                        action: switchOnAction,
-                        ...budgetForm(door),
-                        disabled: !door.ready,
-                      },
-                    ],
+                text: "Guest chat is open while the brain's budget has money left. Set it, and see what guest chat spent, under Brain → Spending.",
               },
             ]
           : []),
@@ -342,7 +246,7 @@ const guestMonitor = defineStudioWorkspace({
           type: "key-values",
           id: "guest-recording",
           items: [
-            { label: "Recording", value: data.recording.message },
+            { label: "Usage record", value: data.recording.message },
             {
               label: "Kept for",
               value: `${data.recording.retentionDays} days`,
@@ -353,7 +257,7 @@ const guestMonitor = defineStudioWorkspace({
             },
             {
               label: "Question text",
-              value: `${data.recording.storedBytes} of ${data.recording.maxStoredBytes} bytes`,
+              value: `${formatByteSize(data.recording.storedBytes)} of ${formatByteSize(data.recording.maxStoredBytes)}`,
             },
           ],
         },
@@ -463,17 +367,15 @@ export interface GuestMonitorDeps {
   bounds: GuestUsageBounds;
   /** The record's clock: today and this month are its days, not the host's. */
   now: () => number;
-  /** Present when the door is switched at runtime rather than configured. */
+  /** Present when the brain's budget manages the door rather than configuration. */
   control: GuestAccessControl | undefined;
-  /** Whether configured guest chat is open when there is no switch. */
+  /** Whether configured guest chat is open when the budget does not manage it. */
   configuredOpen: () => boolean;
-  /** Keeps the Ask box's availability in step after a switch. */
-  afterSwitch: () => Promise<void>;
 }
 
 async function load(
   deps: GuestMonitorDeps,
-  context: InterfacePluginContext,
+  context: GuestMonitorHost,
 ): Promise<MonitorData> {
   const { record, bounds, control } = deps;
   const now = new Date(deps.now());
@@ -513,12 +415,11 @@ async function load(
     .map(([visitor, questions]) => ({ visitor, questions }));
   return {
     door: {
-      switchable: status !== undefined,
-      open: status ? status.enabled : deps.configuredOpen(),
+      managed: control !== undefined,
+      open: control ? status?.enabled === true : deps.configuredOpen(),
       ready: status?.ready ?? true,
-      budgetMicroUsd: status?.budgetMicroUsd ?? 0,
-      chargedMicroUsd: status?.chargedMicroUsd ?? 0,
-      answerCapMicroUsd: status?.answerCapMicroUsd ?? 0,
+      budgetSet: (status?.budgetMicroUsd ?? 0) > 0,
+      funded: status?.funded === true,
     },
     today: period(events, today),
     month: period(events, month),
@@ -562,100 +463,67 @@ async function load(
       maxStoredBytes: bounds.maxStoredBytes,
       retentionDays: Math.ceil(bounds.retentionSeconds / 86_400),
     },
-    canSaveQuestions: context.entityService.hasEntityType("note"),
+    canSaveQuestions: context.entityReads.hasEntityType("note"),
   };
-}
-
-function digest(text: string): string {
-  return createHash("sha256").update(text).digest("hex");
 }
 
 /**
  * The owner's view of the public endpoint: what visitors asked and what it
- * cost, refusals by reason, the record's health, and the switch beside them.
+ * cost, refusals by reason, and the record's health.
  * Admin only. Reading it never saves anything; a question becomes a note only
  * through its own confirmed action.
  */
 export async function registerGuestMonitor(
-  context: InterfacePluginContext,
+  context: GuestMonitorHost,
   deps: GuestMonitorDeps,
 ): Promise<void> {
-  await registerBuiltInStudioWorkspace({
-    context,
-    definition: guestMonitor,
-    bind: (binding) =>
-      guestMonitor.bind(binding, {
-        load: () => load(deps, context),
-        actions: [
-          switchOnAction.bind(
-            binding,
-            async ({ input }) => {
-              const switched = await deps.control?.switchOn(
-                Math.round(input.monthlyUsd * 1_000_000),
-              );
-              if (switched !== "on")
-                throw new Error(
-                  switched === "not-ready"
-                    ? "Guest profile unavailable"
-                    : "Guest chat cannot be switched here",
-                );
-              await deps.afterSwitch();
-              return { open: true };
-            },
-            async ({ input }) => {
-              const status = await deps.control?.status();
-              if (!status)
-                throw new Error("Guest chat cannot be switched here");
-              const budget = Math.round(input.monthlyUsd * 1_000_000);
-              return {
-                summary: `Open guest chat on ${status.origin} with a monthly budget of ${dollars(budget)}? Each answer is charged what it measurably cost, or ${dollars(status.answerCapMicroUsd)} when that cannot be measured. ${dollars(status.chargedMicroUsd)} is already spent this month; the budget starts over on the 1st (UTC).`,
-                revision: `${status.enabled}:${status.budgetMicroUsd}:${status.chargedMicroUsd}`,
-              };
-            },
-          ),
-          switchOffAction.bind(binding, async () => {
-            if ((await deps.control?.switchOff()) !== "off")
-              throw new Error("Guest chat cannot be switched here");
-            await deps.afterSwitch();
-            return { open: false };
-          }),
-          saveQuestionAction.bind(
-            binding,
-            async ({ input }) => {
-              const event = await deps.record.get(input.recordId);
-              if (!event?.question)
-                throw new Error("This record kept no question text");
-              // Notes are the note plugin's to write; it keeps them private.
-              const response = await context.messaging.send<
-                NoteCaptureRequest,
-                NoteCaptureResponse
-              >({
-                type: NOTE_CAPTURE_MESSAGE,
-                payload: {
+  if (!context.studio.isAvailable()) return;
+  await context.studio.register(
+    context.studio.source({
+      definition: guestMonitor,
+      bind: (binding) =>
+        guestMonitor.bind(binding, {
+          load: () => load(deps, context),
+          actions: [
+            saveQuestionAction.bind(
+              binding,
+              async ({ input }) => {
+                const event = await deps.record.get(input.recordId);
+                if (!event?.question)
+                  throw refused(
+                    "not_found",
+                    "This record kept no question text",
+                  );
+                // Notes are the note plugin's to write; it keeps them private.
+                const saved = await context.request(noteCaptureContract, {
                   id: `visitor-question-${input.recordId.slice(0, 16)}`,
                   title: "Visitor question",
                   body: event.question,
-                },
-              });
-              if ("noop" in response || !response.success || !response.data)
-                throw new Error("Notes are unavailable");
-              return { noteId: response.data.noteId };
-            },
-            async ({ input }) => {
-              const event = await deps.record.get(input.recordId);
-              if (!event?.question)
-                throw new Error("This record kept no question text");
-              const shown =
-                event.question.length > 300
-                  ? `${event.question.slice(0, 300)}…`
-                  : event.question;
-              return {
-                summary: `Save this visitor question as a private note? “${shown}”`,
-                revision: digest(event.question),
-              };
-            },
-          ),
-        ],
-      }),
-  });
+                });
+                if (saved.status === "unavailable")
+                  throw refused("no_handler", "Notes are unavailable");
+                if (saved.status === "failed") throw sdkErrorFrom(saved.error);
+                return { noteId: saved.data.noteId };
+              },
+              async ({ input }) => {
+                const event = await deps.record.get(input.recordId);
+                if (!event?.question)
+                  throw refused(
+                    "not_found",
+                    "This record kept no question text",
+                  );
+                const shown =
+                  event.question.length > 300
+                    ? `${event.question.slice(0, 300)}…`
+                    : event.question;
+                return {
+                  summary: `Save this visitor question as a private note? “${shown}”`,
+                  revision: sha256Hex(event.question),
+                };
+              },
+            ),
+          ],
+        }),
+    }),
+  );
 }

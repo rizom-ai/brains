@@ -39,9 +39,21 @@ describe("renderEnvSchemaSection", () => {
     expect(
       renderEnvSchemaSection([{ name: "CLOUDFLARE_ANALYTICS_SITE_TAG" }]),
     ).toBe("CLOUDFLARE_ANALYTICS_SITE_TAG=");
+    expect(renderEnvSchemaSection([{ name: "MAIL_TO", required: true }])).toBe(
+      ["# @required", "MAIL_TO="].join("\n"),
+    );
+  });
+
+  it("makes a variable required only once the variable it depends on has a value", () => {
     expect(
-      renderEnvSchemaSection([{ name: "SETUP_EMAIL_TO", required: true }]),
-    ).toBe(["# @required", "SETUP_EMAIL_TO="].join("\n"));
+      renderEnvSchemaSection([
+        { name: "MAIL_FROM", requiredWhenSet: "MAIL_API_KEY", sensitive: true },
+      ]),
+    ).toBe(
+      ["# @required=not(isEmpty($MAIL_API_KEY)) @sensitive", "MAIL_FROM="].join(
+        "\n",
+      ),
+    );
   });
 
   it("exposes the varlock header used at the top of every schema", () => {

@@ -1,0 +1,450 @@
+.source-folding,
+.relay {
+  display: block;
+  width: 100%;
+  max-width: 26rem;
+  margin: 1.1rem auto 0.25rem;
+  color: var(--color-heading);
+  & .stock {
+    fill: var(--paper, var(--color-bg));
+  }
+  & .trace,
+  & .glyph-signal {
+    stroke: var(--signal, var(--rizom-artwork));
+  }
+  & .lit {
+    fill: var(--rizom-highlight);
+  }
+}
+.source-folding {
+  & .leaf {
+    transform: translateX(-111px) rotate(-8deg);
+  }
+  & .second {
+    transform: translateX(111px) rotate(7deg);
+  }
+  & .between {
+    transform: scale(0.64);
+  }
+  & .draft-sheet {
+    opacity: 0;
+    transform: scale(0.65);
+  }
+}
+/* Only the exchange changes ink. Neither archive crosses the gutter. */
+#collective:has(.exchange) {
+  --paper: var(--color-text);
+  --ink: var(--color-bg);
+  --color-heading: var(--ink);
+  --signal: var(--palette-rizom-vermilion-light);
+  --rule: color-mix(in srgb, var(--ink) 35%, transparent);
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 0 0 100vmax var(--paper);
+  clip-path: inset(0 -100vmax);
+  padding-bottom: 2.6rem;
+  border: 0;
+  & > p:not(.eyebrow, .aside) {
+    color: var(--ink);
+  }
+  & .aside {
+    font: 400 1.06rem/1.35 var(--font-body);
+    color: color-mix(in srgb, var(--ink) 82%, transparent);
+  }
+  & :is(.eyebrow, em, a) {
+    color: var(--signal);
+  }
+  & a {
+    text-decoration: underline;
+  }
+}
+[data-theme="dark"] #collective:has(.exchange) {
+  --signal: var(--palette-rizom-vermilion-ink);
+}
+.exchange {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  min-width: 0;
+  padding: 1.3rem 0 0;
+  margin: 1.8rem 0 0;
+  border: 0;
+  border-top: 1px solid var(--rule);
+  scroll-margin-top: calc(var(--bar-height, 4.6rem) + 0.5rem);
+  & input {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    top: 45%;
+  }
+  & label {
+    display: grid;
+    align-items: center;
+    text-align: center;
+    cursor: pointer;
+    min-height: 3rem;
+    scroll-margin-top: calc(var(--bar-height, 4.6rem) + 0.35rem);
+    border-top: 1px solid var(--rule);
+    font: 580 clamp(0.95rem, 4.3vw, 1.12rem)/1.15 var(--font-body);
+    padding: 0.6rem 0.25rem;
+    overflow-wrap: anywhere;
+  }
+  & .question + label,
+  & .private + label,
+  &:not(:has(#message-3)) .reply + label {
+    grid-column: var(--start, 1) / -1;
+  }
+  & .private + label {
+    grid-row: 5;
+    border-bottom: 1px solid var(--rule);
+  }
+  & .reply + label {
+    grid-column-start: var(--start, 1);
+  }
+  & #message-2.reply + label {
+    grid-column: -2/-1;
+    border-inline-start: 1px solid var(--rule);
+  }
+  & input:checked + label {
+    background: var(--rizom-highlight);
+    color: var(--rizom-on-highlight);
+  }
+  & input:focus-visible + label {
+    outline: 3px solid var(--signal);
+    outline-offset: 2px;
+    z-index: 1;
+  }
+  & .passage {
+    grid-area: 4 / var(--start, 1) / 5/-1;
+    visibility: hidden;
+    padding: 1.3rem 0 1.4rem;
+    border-top: 1px solid var(--rule);
+    font: 450 clamp(1.24rem, 5.5vw, 1.7rem)/1.25 var(--font-display);
+    text-wrap: pretty;
+  }
+  & .passage em {
+    display: block;
+    margin-top: 1.1rem;
+    font: 600 1.08rem/1.38 var(--font-body);
+  }
+  & .private + label + .passage {
+    font: 400 clamp(1.075rem, 4.65vw, 1.3rem)/1.37 var(--font-body);
+  }
+  & input:checked + label + .passage {
+    visibility: visible;
+  }
+}
+.relay {
+  grid-column: 1/-1;
+  margin: 0 auto 1.65rem;
+  & svg {
+    display: block;
+    width: 100%;
+  }
+  & .participants {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-top: 0.4rem;
+    font: 500 clamp(0.72rem, 3.2vw, 0.86rem)/1.25 var(--font-label);
+  }
+  & span {
+    min-width: 32.35%;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+  & .corner {
+    fill: var(--signal);
+  }
+  & .highlight {
+    stroke: var(--rizom-highlight);
+  }
+  & .withheld,
+  & .service > g,
+  & .packet {
+    display: none;
+  }
+  & .packet {
+    transform: translate(144px, 50px);
+    font: 650 17px var(--font-display);
+    fill: var(--rizom-on-highlight);
+  }
+  & .packet-0 {
+    transform: translate(196px, 50px);
+  }
+  & .packet path {
+    stroke: var(--paper);
+    stroke-width: 2;
+  }
+}
+.exchange:has(.reply:checked) .tip {
+  transform: translateX(340px) scaleX(-1);
+}
+.exchange:has(#message-0:checked) .packet-0,
+.exchange:has(#message-1:checked) .packet-1,
+.exchange:has(#message-2:checked) .packet-2,
+.exchange:has([data-service="staff"]:checked) [data-glyph="person"],
+.exchange:has([data-service="inbox"]:checked) [data-glyph="answer"],
+.exchange:has(.private:checked) .withheld {
+  display: inline;
+}
+.exchange:has([data-service]:checked) .peer-mark,
+.exchange:has(.private:checked) :is(.own-mark, .peer-mark, g.trace) {
+  display: none;
+}
+@media (max-height: 42rem) {
+  .exchange {
+    padding-top: 0.9rem;
+  }
+  .exchange label {
+    min-height: 44px;
+    font-size: 0.9rem;
+    padding: 0.4rem 0.15rem;
+  }
+  .exchange .passage {
+    padding: 0.8rem 0 1rem;
+    font-size: 1.16rem;
+  }
+  .relay {
+    width: clamp(14rem, 43svh, 94%);
+    margin-bottom: 0.85rem;
+  }
+}
+@media (height <= 30rem) and (34rem <= width <= 60rem) {
+  .exchange {
+    --start: 2;
+    margin-inline: -0.9rem;
+    grid-template-columns: 32% repeat(2, minmax(0, 1fr));
+    padding: 0;
+    border: none;
+    & .relay {
+      grid-area: 1/1/6/2;
+      width: 92%;
+      margin: 0;
+      align-self: center;
+    }
+    & .participants {
+      font-size: 0.69rem;
+      gap: 0.5rem;
+    }
+    & .passage,
+    & .private + label + .passage {
+      padding: 0.45rem 0;
+      font-size: 1rem;
+      line-height: 1.25;
+    }
+    & .passage em {
+      font-size: 1rem;
+      line-height: 1.25;
+      margin-top: 0.5rem;
+    }
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .relay .packet:not(.packet-0) {
+    animation: return-message 0.7s ease-in-out;
+  }
+  .exchange.replaying .packet-0 {
+    animation: ask-message 0.7s ease-in-out;
+  }
+  @keyframes return-message {
+    from {
+      transform: translate(285px, 70px);
+    }
+    65% {
+      transform: translate(175px, 46px);
+    }
+  }
+  /* Native timelines retrace the approach when scrolling back. Without
+       them both sources and the question are already visible at rest. */
+  @supports (animation-timeline: view()) {
+    .source-folding {
+      view-timeline-name: --gather;
+    }
+    .source-folding :is(.leaf, .axis, .between, .draft-sheet) {
+      animation: merge-pages auto linear both;
+      animation-timeline: --gather;
+      animation-range: cover 29% cover 60%;
+    }
+    .source-folding :is(.axis, .between) {
+      animation-name: clear-centre;
+    }
+    .source-folding .draft-sheet {
+      animation-name: open-draft;
+    }
+    /* Let the draft physically cover the two pages rather than
+         leaving three sets of translucent handwriting superimposed. */
+    @keyframes merge-pages {
+      95%,
+      to {
+        transform: translateX(0);
+      }
+    }
+    @keyframes clear-centre {
+      24% {
+        opacity: 1;
+      }
+      47%,
+      to {
+        opacity: 0;
+      }
+    }
+    @keyframes open-draft {
+      54% {
+        opacity: 0;
+        transform: scale(0.65);
+      }
+      62% {
+        opacity: 1;
+      }
+      to {
+        opacity: 1;
+        transform: scale(1);
+      }
+    }
+    .relay {
+      view-timeline-name: --send;
+    }
+    .relay .packet-0 {
+      animation: ask-message auto ease-out both;
+      animation-timeline: --send;
+      animation-range: entry 55% cover 40%;
+    }
+  }
+  @keyframes ask-message {
+    from {
+      transform: translate(55px, 70px);
+    }
+    65% {
+      transform: translate(165px, 46px);
+    }
+  }
+}
+
+@media (width > 60rem) {
+  /* Do not land on a half-merged draft. On a spread both passages are
+     visible together; the sheets fold as the reader moves on to Studio. */
+  @media (prefers-reduced-motion: no-preference) {
+    @supports (animation-timeline: view()) {
+      #answers {
+        view-timeline-name: --sources;
+      }
+      #answers .source-folding :is(.leaf, .axis, .between, .draft-sheet) {
+        animation-timeline: --sources;
+        animation-range: cover calc(100svh - var(--bar-height, 5rem)) cover
+          calc(100svh + 8rem);
+      }
+      #answers .source-folding .draft-sheet {
+        animation-name: wide-draft;
+      }
+      @keyframes wide-draft {
+        0%,
+        57% {
+          opacity: 0;
+          transform: scale(0.72);
+        }
+        57.1% {
+          opacity: 1;
+          transform: scale(0.72);
+        }
+        96%,
+        100% {
+          opacity: 1;
+          transform: scale(1);
+        }
+      }
+    }
+  }
+  .story.brain-org #collective {
+    padding-block: clamp(2rem, 12svh - 2.8rem, 5rem);
+    & h2 {
+      grid-row: span 2;
+      font-size: clamp(2.35rem, 4.9cqi, 4rem);
+    }
+    & > .aside {
+      font: 400 clamp(1.06rem, 1.48cqi, 1.22rem)/1.39 var(--font-body);
+      max-width: none;
+      margin-top: 1.1rem;
+    }
+    & .exchange {
+      /* The message and both reply choices share one reading column. */
+      grid-column: 1/-1;
+      grid-template-columns: minmax(0, 0.95fr) var(--gap) repeat(
+          2,
+          minmax(0, 0.525fr)
+        );
+      --start: 3;
+      padding: 0;
+      border: 0;
+      margin-top: clamp(2rem, 5.75svh, 4rem);
+    }
+    & .relay {
+      grid-area: 1/1/6/2;
+      align-self: center;
+      max-width: 96%;
+      margin: 0 auto;
+    }
+    & .participants {
+      font-size: clamp(0.82rem, 1.35cqi, 1rem);
+    }
+    & label {
+      font-size: clamp(1.11rem, 1.62cqi, 1.29rem);
+      min-height: 3.5rem;
+    }
+    & input:not(:checked) + label:hover {
+      background: color-mix(in srgb, var(--ink) 15%, transparent);
+    }
+    & .passage {
+      font: 460 clamp(1.45rem, 2.25cqi, 1.94rem)/1.24 var(--font-display);
+      padding-block: 1.6rem;
+      min-height: 0;
+      align-content: center;
+    }
+    & .passage p {
+      margin: 0;
+    }
+    & .passage em {
+      font-size: clamp(1.075rem, 1.62cqi, 1.3rem);
+      margin-top: 0.85rem;
+    }
+    & .private + label + .passage {
+      font: 400 clamp(1.06rem, 1.65cqi, 1.35rem)/1.37 var(--font-body);
+    }
+    @media (height < 48rem) {
+      & .exchange {
+        margin-top: 1.6rem;
+      }
+      & .passage {
+        padding-block: 1.1rem;
+        font-size: clamp(1.36rem, 2.2cqi, 1.65rem);
+      }
+      & .private + label + .passage {
+        font-size: 1.12rem;
+      }
+      & label {
+        min-height: 3rem;
+      }
+      & > .aside {
+        margin-top: 0.76rem;
+      }
+    }
+    @media (height < 34rem) {
+      & label {
+        min-height: 2.75rem;
+        font-size: 1.04rem;
+      }
+      & .passage {
+        font-size: 1.3rem;
+        padding-block: 0.85rem;
+      }
+      & .passage em {
+        font-size: 1.055rem;
+        margin-top: 0.65rem;
+      }
+      & .relay {
+        max-width: min(88%, 80svh);
+      }
+    }
+  }
+}

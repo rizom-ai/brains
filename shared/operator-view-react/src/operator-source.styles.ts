@@ -1,6 +1,12 @@
 import * as stylex from "@stylexjs/stylex";
 export const sourceStyles: Record<
-  "root" | "frame" | "heading" | "compactHeading" | "text" | "caption",
+  | "root"
+  | "frame"
+  | "heading"
+  | "compactHeading"
+  | "text"
+  | "prose"
+  | "caption",
   stylex.StyleXStyles
 > = stylex.create({
   root: { minWidth: 0 },
@@ -37,6 +43,14 @@ export const sourceStyles: Record<
     lineHeight: 1.65,
     whiteSpace: "pre-wrap",
     overflowWrap: "anywhere",
+  },
+  // Someone's words (a card, a note, a message) read in the interface face;
+  // verbatim output (diagnostics, files) keeps the mono above.
+  prose: {
+    color: "var(--console-text)",
+    fontFamily: "var(--console-ui)",
+    fontSize: { default: 14, "@media (max-width: 640px)": 15 },
+    lineHeight: 1.55,
   },
   caption: {
     display: "block",

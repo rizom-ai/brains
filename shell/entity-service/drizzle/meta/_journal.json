@@ -92,6 +92,62 @@
       "when": 1792059209487,
       "tag": "0012_entities_type_slug_idx",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "6",
+      "when": 1792135342713,
+      "tag": "0013_staged_asset_chunks",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "6",
+      "when": 1794758178246,
+      "tag": "0014_database_leases",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "6",
+      "when": 1796042378930,
+      "tag": "0015_entity_read_text",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "6",
+      "when": 1797526356030,
+      "tag": "0016_entity_sharing_key",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "6",
+      "when": 1797997773633,
+      "tag": "0017_portfolio_case_studies",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "6",
+      "when": 1798188373969,
+      "tag": "0018_entity_groups",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "6",
+      "when": 1798217378444,
+      "tag": "0019_generation_stubs",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "6",
+      "when": 1798229072696,
+      "tag": "0020_entity_from_brains",
+      "breakpoints": true
     }
   ]
 }

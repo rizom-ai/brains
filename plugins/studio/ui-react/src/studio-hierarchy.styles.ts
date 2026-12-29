@@ -12,16 +12,12 @@ export const hierarchyStyles: Record<
   | "destination"
   | "segment"
   | "input"
-  | "preview"
+  | "saveAs"
   | "value"
   | "error"
   | "context"
-  | "mobileBar"
-  | "withMobileBar"
   | "destinationFrame"
-  | "creationBody"
-  | "creationBodySplit"
-  | "desktopCreateAction",
+  | "creationBody",
   stylex.StyleXStyles
 > = stylex.create({
   trail: {
@@ -93,25 +89,28 @@ export const hierarchyStyles: Record<
     gridRow: "2",
     display: "grid",
     gridTemplateColumns: "subgrid",
-    gridTemplateRows: "auto minmax(180px, 1fr)",
+    // File destination, then writing. The save bar has its own row outside.
+    gridTemplateRows: "auto minmax(240px, 1fr)",
     minWidth: 0,
     minHeight: 0,
     overflowY: "auto",
   },
-  creationBodySplit: {
-    gridRow: { default: "2", "@media (max-width: 640px)": "2 / 4" },
-    gridTemplateRows: {
-      default: "auto minmax(180px, 1fr)",
-      "@media (max-width: 640px)": "auto 44px minmax(180px, 1fr)",
+  destinationFrame: {
+    gridColumn: "1 / -1",
+    gridRow: "1",
+    "@media (min-width: 641px) and (max-height: 520px)": {
+      paddingTop: 0,
+      paddingInline: 16,
     },
   },
-  destinationFrame: { gridColumn: "1 / -1", gridRow: "1" },
   destination: {
     padding: "22px 0",
     borderBottomWidth: 1,
     borderBottomStyle: "solid",
     borderBottomColor: "var(--console-rule-strong)",
     marginBottom: 20,
+    "@media (max-width: 380px)": { padding: "8px 0", marginBottom: 0 },
+    "@media (max-height: 520px)": { padding: "8px 0", marginBottom: 0 },
   },
   segment: {
     display: "grid",
@@ -119,6 +118,12 @@ export const hierarchyStyles: Record<
     fontFamily: "var(--console-ui)",
     fontSize: 13,
     maxWidth: 480,
+    // In landscape leave room for the first line below the file name.
+    "@media (min-width: 641px) and (max-height: 520px)": {
+      maxWidth: "none",
+      gridTemplateColumns: "auto minmax(0, 1fr) minmax(0, 1.4fr)",
+      alignItems: "center",
+    },
   },
   input: {
     boxSizing: "border-box",
@@ -133,23 +138,17 @@ export const hierarchyStyles: Record<
     fontFamily: "var(--console-mono)",
     fontSize: 13,
   },
-  preview: {
-    display: "grid",
-    gridTemplateColumns: "90px minmax(0, 1fr)",
-    gap: "10px 16px",
-    margin: "20px 0 0",
-    padding: "16px 0",
-    fontFamily: "var(--console-mono)",
-    fontSize: 11,
+  saveAs: {
+    margin: "12px 0 0",
+    fontFamily: "var(--console-ui)",
+    fontSize: 12,
     color: "var(--console-text-muted)",
-    "@media (max-width: 640px)": { gridTemplateColumns: "1fr", gap: 6 },
   },
   value: {
-    margin: 0,
     color: "var(--console-text)",
+    fontFamily: "var(--console-mono)",
     overflowWrap: "anywhere",
     whiteSpace: "pre-wrap",
-    "@media (max-width: 640px)": { marginBottom: 10 },
   },
   error: {
     color: "var(--console-text)",
@@ -162,35 +161,5 @@ export const hierarchyStyles: Record<
     fontSize: 10,
     color: "var(--console-text-muted)",
     marginTop: 4,
-  },
-  desktopCreateAction: {
-    display: { default: "inline-flex", "@media (max-width: 640px)": "none" },
-  },
-  mobileBar: {
-    display: "none",
-    "@media (max-width: 640px)": {
-      display: "flex",
-      position: "fixed",
-      bottom: 0,
-      left: 0,
-      right: 0,
-      padding: "12px 16px calc(12px + env(safe-area-inset-bottom))",
-      gap: 12,
-      justifyContent: "space-between",
-      alignItems: "center",
-      backgroundColor: "var(--console-frame)",
-      borderTopWidth: 1,
-      borderTopStyle: "solid",
-      borderTopColor: "var(--console-rule-strong)",
-      zIndex: 24,
-      fontFamily: "var(--console-mono)",
-      fontSize: 10,
-    },
-  },
-  withMobileBar: {
-    paddingBottom: {
-      default: 34,
-      "@media (max-width: 640px)": "calc(100px + env(safe-area-inset-bottom))",
-    },
   },
 });

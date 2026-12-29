@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import type { z } from "@brains/utils/zod";
 
 import { studioAssetManifestSchema as manifestSchema } from "../src/ui-assets";
@@ -62,15 +62,26 @@ describe("Studio split UI assets", () => {
     expect(stylesheet).toContain('[data-editor="codemirror6"] .cm-content');
     expect(stylesheet).not.toContain(".body-source .cm-");
     expect(stylesheet).not.toContain(".body-panes.split");
-    // The area/leaf composition and Browse breakpoint must ship as CSS,
-    // including styles used by lazy native Chat and Account.
-    expect(stylesheet).toContain("grid-template-columns:124px minmax(0,220px)");
-    expect(stylesheet).toContain("grid-template-columns:344px minmax(0,1fr)");
+    // The sidebar and Browse breakpoint must ship as CSS, including styles
+    // used by lazy native Chat and Account.
+    expect(stylesheet).toContain("grid-template-columns:232px minmax(0,1fr)");
     expect(stylesheet).toContain(
       "grid-template-columns:36px minmax(0,1fr) auto",
     );
+    // A phone row gives the title the width; with a cover, a thumbnail too.
+    expect(stylesheet).toMatch(
+      /grid-template-columns:24px minmax\(0,1fr\)[;}]/,
+    );
     expect(stylesheet).toContain(
-      "grid-template-columns:24px minmax(0,1fr) auto",
+      "grid-template-columns:36px 64px minmax(0,1fr) auto",
+    );
+    // A phone cover trails the title. Only pickable rows reserve a 44px mark.
+    expect(stylesheet).toContain("grid-template-columns:minmax(0,1fr) auto");
+    expect(stylesheet).toContain(
+      "grid-template-columns:44px minmax(0,1fr) auto",
+    );
+    expect(stylesheet).not.toContain(
+      "grid-template-columns:24px 48px minmax(0,1fr)",
     );
     expect(stylesheet).toMatch(/@media\s*\(max-width:\s*900px\)/);
     expect(stylesheet).toContain("grid-template-columns:minmax(0,1fr)");
@@ -103,7 +114,7 @@ describe("Studio split UI assets", () => {
     expect(entrySource).toContain(accountEntry[0]);
     expect(entrySource).not.toContain("/auth/account/passkeys/options");
     expect(accountSource).toContain("/auth/account/passkeys/options");
-    expect(accountSource).toContain("Signed-in sessions");
+    expect(accountSource).toContain("Keep at least one passkey");
 
     const chatEntry = entries.find(([publicPath]) =>
       /^studio-chunks\/studio-chat-workspace-[a-z0-9]+\.js$/.test(publicPath),
@@ -111,11 +122,29 @@ describe("Studio split UI assets", () => {
     expect(chatEntry).toBeDefined();
     if (!chatEntry) throw new Error("Missing lazy native Chat asset");
     const chatSource = readFileSync(join(uiDirectory, chatEntry[1]), "utf8");
+    // The Chat client may sit in a chunk shared by lazy readers, such as
+    // Home's conversations; it is never in the entry.
+    const chatClientSource = [
+      chatSource,
+      ...Array.from(chatSource.matchAll(/from"\.\/([^"]+\.js)"/g), (match) =>
+        readFileSync(
+          join(uiDirectory, dirname(chatEntry[1]), match[1] ?? ""),
+          "utf8",
+        ),
+      ),
+    ].join("\n");
 
     expect(entrySource).toContain(chatEntry[0]);
-    expect(entrySource).not.toContain("/api/chat");
-    expect(chatSource).toContain("/api/chat");
-    expect(chatSource).toContain(
+    // The route's path is a shared contract the entry may carry; the client's
+    // own text is what must stay out of it.
+    expect(entrySource).not.toContain("Conversation details and options");
+    expect(entrySource).not.toContain(
+      "No messages yet. Your draft stays in the composer until you send it.",
+    );
+    expect(chatClientSource).toContain("/api/chat");
+    // The thread is shared with Ask beside the editor, so it may sit in a
+    // chunk the Chat page imports.
+    expect(chatClientSource).toContain(
       "No messages yet. Your draft stays in the composer until you send it.",
     );
     expect(chatSource).not.toContain("Working room");

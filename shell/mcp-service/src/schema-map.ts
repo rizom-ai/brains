@@ -1,135 +1,171 @@
 import { z } from "@brains/utils/zod";
+import { isPlainRecord } from "@brains/utils/predicates";
+import { closestName } from "@brains/utils/string-utils";
 import type { ToolInputSchema } from "./types";
 
-type ToolSchemaField = ToolInputSchema[string];
-
-interface SchemaInternals {
-  _zod?: {
-    def?: {
-      type?: string;
-      innerType?: ToolSchemaField;
-    };
-  };
-  unwrap?: () => ToolSchemaField;
-  removeDefault?: () => ToolSchemaField;
+/** Local Zod tools and remote MCP tools use the same CLI field vocabulary. */
+export interface CliToolField {
+  name: string;
+  boolean: boolean;
+  coerce?: "number" | "json";
 }
 
-function isSchemaWithInternals(
-  schema: ToolSchemaField,
-): schema is ToolSchemaField & SchemaInternals {
-  return "_zod" in schema;
-}
-
-function getSchemaInternals(schema: ToolSchemaField): SchemaInternals {
-  if (!isSchemaWithInternals(schema)) {
-    throw new Error(
-      "Tool input schemas must use the blessed Zod 4 export from @rizom/brain.",
-    );
-  }
-  return schema;
-}
-
-function getTypeName(schema: ToolSchemaField): string | undefined {
-  return getSchemaInternals(schema)._zod?.def?.type;
-}
-
-function getInnerType(schema: ToolSchemaField): ToolSchemaField | undefined {
-  const internals = getSchemaInternals(schema);
+function isStructured(schema: unknown): boolean {
+  if (!isPlainRecord(schema)) return false;
+  if (schema["type"] === "object" || schema["type"] === "array") return true;
+  const branches = schema["oneOf"] ?? schema["anyOf"];
+  // Never parse JSON-looking text in a field that also accepts strings.
   return (
-    internals._zod?.def?.innerType ??
-    internals.unwrap?.() ??
-    internals.removeDefault?.()
+    Array.isArray(branches) &&
+    branches.length > 0 &&
+    branches.every(isStructured)
   );
 }
 
-/**
- * Get the inner type of a Zod schema, unwrapping optional/default wrappers.
- */
-function unwrapType(schema: ToolSchemaField): ToolSchemaField {
-  const typeName = getTypeName(schema);
-  if (typeName === "optional") {
-    const inner = getInnerType(schema);
-    return inner ? unwrapType(inner) : schema;
-  }
-  if (typeName === "default") {
-    const inner = getInnerType(schema);
-    return inner ? unwrapType(inner) : schema;
-  }
-  return schema;
+export function jsonToolFields(
+  properties: Record<string, unknown>,
+): CliToolField[] {
+  return Object.entries(properties).map(([name, schema]) => {
+    const type = isPlainRecord(schema) ? schema["type"] : undefined;
+    const field: CliToolField = { name, boolean: type === "boolean" };
+    if (type === "integer" || type === "number") field.coerce = "number";
+    if (isStructured(schema)) field.coerce = "json";
+    return field;
+  });
 }
 
-/**
- * Check if a schema field is required (not optional, no default).
- */
-function isRequired(schema: ToolSchemaField): boolean {
-  const typeName = getTypeName(schema);
-  return !["optional", "default"].includes(typeName ?? "");
+export function cliToolFields(inputSchema: ToolInputSchema): CliToolField[] {
+  const schema = z.toJSONSchema(z.object(inputSchema), {
+    io: "input",
+    unrepresentable: "any",
+  });
+  return jsonToolFields(schema.properties ?? {});
 }
 
-/**
- * Coerce a string value to the type expected by the schema.
- */
-function coerceValue(value: string, schema: ToolSchemaField): unknown {
-  const innerTypeName = getTypeName(unwrapType(schema));
-
-  if (innerTypeName === "number") {
-    return Number(value);
+function coerceValue(field: CliToolField, value: unknown): unknown {
+  if (typeof value !== "string") return value;
+  if (field.boolean) {
+    if (value === "true" || value === "false") return value === "true";
+    throw new Error(`${field.name} must be true or false.`);
   }
-  if (innerTypeName === "boolean") {
-    return value === "true";
+  if (field.coerce === "number") {
+    if (value.trim() && Number.isFinite(Number(value))) return Number(value);
+    throw new Error(`${field.name} must be a number.`);
+  }
+  if (field.coerce === "json") {
+    try {
+      return JSON.parse(value);
+    } catch {
+      throw new Error(`${field.name} must be valid JSON.`);
+    }
   }
   return value;
 }
 
-/**
- * Map CLI positional args and flags to tool input using the tool's inputSchema.
- *
- * - Positional args map to schema fields in declaration order
- * - Flags (--name value) map to schema fields by name
- * - Defaults from Zod schema apply for missing optional fields
- * - String values are coerced to number/boolean when schema expects it
- */
+/** Flags fill named fields first. Positional arguments fill the rest in order. */
+export function mapCliFields(
+  fields: readonly CliToolField[],
+  args: readonly string[],
+  flags: Record<string, unknown>,
+  toolName?: string,
+): Record<string, unknown> {
+  const entries: [string, unknown][] = [];
+  let position = 0;
+  for (const field of fields) {
+    const value = Object.hasOwn(flags, field.name)
+      ? flags[field.name]
+      : args[position++];
+    if (value !== undefined)
+      entries.push([field.name, coerceValue(field, value)]);
+    else if (toolName === "system_search" && field.name === "scope") {
+      // Only the CLI has a short form. MCP and model calls still require scope.
+      entries.push([field.name, { kind: "all" }]);
+    }
+  }
+  return Object.fromEntries(entries);
+}
+
 export function mapArgsToInput(
   inputSchema: ToolInputSchema,
   args: string[],
   flags: Record<string, unknown>,
+  toolName?: string,
 ): Record<string, unknown> {
-  const fieldNames = Object.keys(inputSchema);
-  const result: Record<string, unknown> = {};
-
-  // Map positional args to fields in order
-  let argIdx = 0;
-  for (const name of fieldNames) {
-    const fieldSchema = inputSchema[name];
-    if (!fieldSchema) continue;
-
-    // Check if this field was provided as a flag
-    if (name in flags) {
-      const value = flags[name];
-      result[name] =
-        typeof value === "string" ? coerceValue(value, fieldSchema) : value;
-      continue;
-    }
-
-    // Map next positional arg
-    if (argIdx < args.length) {
-      const arg = args[argIdx];
-      if (arg !== undefined) {
-        result[name] = coerceValue(arg, fieldSchema);
-      }
-      argIdx++;
-      continue;
-    }
-
-    // No arg and no flag — let Zod defaults handle it
-    if (!isRequired(fieldSchema)) {
-      // Parse undefined through the schema to get defaults
-      const parsed = z.safeParse(fieldSchema, undefined);
-      if (parsed.success && parsed.data !== undefined) {
-        result[name] = parsed.data;
-      }
-    }
+  const result = mapCliFields(
+    cliToolFields(inputSchema),
+    args,
+    flags,
+    toolName,
+  );
+  for (const [name, schema] of Object.entries(inputSchema)) {
+    if (Object.hasOwn(result, name)) continue;
+    const parsed = z.safeParse(schema, undefined);
+    if (parsed.success && parsed.data !== undefined) result[name] = parsed.data;
   }
-
   return result;
+}
+
+function unknownFlag(
+  command: string,
+  flag: string,
+  detail: string,
+): { error: string } {
+  return {
+    error: `Unknown flag --${flag} for \`brain ${command}\`${detail} Run \`brain ${command} --help\` for the flags it accepts.`,
+  };
+}
+
+/** Why a flag cannot set the field it names, if it cannot. */
+function flagProblem(
+  command: string,
+  fields: ReadonlyMap<string, CliToolField>,
+  name: string,
+  value: unknown,
+): { error: string } | undefined {
+  const field = fields.get(name);
+  if (!field) {
+    const suggestion = closestName(name, [...fields.keys()]);
+    return unknownFlag(
+      command,
+      name,
+      suggestion ? `. Did you mean --${suggestion}?` : ".",
+    );
+  }
+  if (
+    field.boolean &&
+    typeof value === "string" &&
+    !/^(true|false)$/.test(value)
+  ) {
+    return {
+      error: `--${name} is a switch and takes no value, but got "${value}". Put it after \`brain ${command}\`'s arguments, or write --${name}=true.`,
+    };
+  }
+  if (!field.boolean && value === true) {
+    return {
+      error: `--${name} needs a value: \`brain ${command} --${name} <value>\`.`,
+    };
+  }
+  return undefined;
+}
+
+/**
+ * Check a brain command's flags against its tool's input fields, before
+ * `mapArgsToInput` sets each field from the flag of the same name.
+ *
+ * - `--<field> <value>` sets a field; a switch takes `--<field>` alone.
+ * - Any other flag is refused, suggesting the nearest field.
+ */
+export function resolveCliToolFlags(
+  command: string,
+  fields: readonly CliToolField[],
+  flags: Record<string, unknown>,
+): { flags: Record<string, unknown> } | { error: string } {
+  const byName = new Map(fields.map((field) => [field.name, field]));
+  const entries = Object.entries(flags);
+  const problem = entries
+    .map(([name, value]) => flagProblem(command, byName, name, value))
+    .find((found) => found !== undefined);
+  if (problem) return problem;
+
+  return { flags };
 }

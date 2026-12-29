@@ -1,45 +1,49 @@
+import type { Sealer } from "@brains/plugins";
+import type {
+  A2APrivateJwk,
+  AuthIdentityLinkedPayload,
+} from "@brains/contracts";
 import type {
   ChannelDeliveryProvider,
   ChannelDescriptor,
 } from "@brains/plugins";
 import type { Logger } from "@brains/utils/logger";
-import { AuthAccountService } from "./account-service";
+import type { AuthAccountService } from "./account-service";
 import { AuthAccountSettingsStore } from "./account-settings-store";
-import type { AuthBrainAnchorConfigKind } from "./admin-contracts";
-import { AuthAdministrationService } from "./administration-service";
-import { AuthAuditStore } from "./audit-store";
+import type { AuthBrainAnchorConfigKind } from "@brains/contracts";
+import type { AuthAdministrationService } from "./administration-service";
+import type { AuthAuditStore } from "./audit-store";
+import {
+  createAuthRuntimeServices,
+  type AuthRuntimeServices,
+} from "./auth-runtime-services";
+import { EntityReadGrantStore } from "./entity-read-grant-store";
+import { PeopleGroupStore } from "./people-group-store";
+import { sendGrantNotice } from "./entity-grant-notice";
 import { RuntimeAuthorizationCodeStore } from "./auth-code-store";
 import { RuntimeOAuthClientStore } from "./client-store";
 import type { ClientMetadataDocumentResolver } from "./client-metadata-document";
-import { AuthCredentialStore } from "./credential-store";
-import { IdentityReconciliationService } from "./identity-reconciliation-service";
-import { AuthIdentityStore } from "./identity-store";
-import { InterfacePrincipalStore } from "./interface-principal-store";
+import type { IdentityReconciliationService } from "./identity-reconciliation-service";
+import type { AuthIdentityStore } from "./identity-store";
+import type { InterfacePrincipalStore } from "./interface-principal-store";
 import {
-  AuthInvitationService,
   DEFAULT_INVITATION_DELIVERY_RECOVERY_STALE_MS,
+  type AuthInvitationService,
 } from "./invitation-service";
-import {
-  DEFAULT_INVITATION_DELIVERY_RECOVERY_INTERVAL_MS,
-  InvitationDeliverySupervisor,
-} from "./invitation-delivery-supervisor";
-import { isLoopbackIssuer } from "./issuer";
+import { DEFAULT_INVITATION_DELIVERY_RECOVERY_INTERVAL_MS } from "./invitation-delivery-supervisor";
 import { A2AKeyStore, AuthKeyStore } from "./key-store";
-import { OAuthEndpoints } from "./oauth-endpoints";
+import { OAuthEndpoints, type OpenIdProfile } from "./oauth-endpoints";
 import {
   PasskeyService,
   type PasskeyRegistrationUser,
 } from "./passkey-service";
-import {
-  PasskeySetupCoordinator,
-  type UserPasskeyRegistration,
-} from "./passkey-setup-coordinator";
-import { PersonExternalPeerStore } from "./person-external-peer-store";
+import type { PasskeySetupCoordinator } from "./passkey-setup-coordinator";
 import { resolveProfileDisplayNameSafely } from "./profile-display-name";
-import type { OnboardingContext } from "./invitation-service";
-import type { OnboardingDetails } from "./onboarding-emails";
+import type { OnboardingContext } from "./invitation-delivery";
+import { sharedWithMeUrl, type OnboardingDetails } from "./onboarding-emails";
 import { RuntimeA2APeerTrustStore } from "./peer-trust-store";
-import { AuthPrincipalService } from "./principal-service";
+import type { AuthPrincipalService } from "./principal-service";
+import { RuntimeAppPasswordStore } from "./app-password-store";
 import { RuntimeRefreshTokenStore } from "./refresh-token-store";
 import {
   AuthRuntimeDatabase,
@@ -52,11 +56,14 @@ import {
 } from "./session-store";
 import { DEFAULT_SETUP_TOKEN_TTL_SECONDS, SetupFlow } from "./setup-flow";
 import { RuntimeSetupStateStore } from "./setup-state-store";
-import { TargetedSetupService } from "./targeted-setup-service";
-import type { A2APrivateJwk, JwksResponse } from "./types";
-import { AuthUserManagementService } from "./user-management-service";
-import { AuthUserStore } from "./user-store";
+import type { JwksResponse } from "./types";
+import type { AuthUserStore } from "./user-store";
 import { WebAuthnEndpoints } from "./webauthn-endpoints";
+import type { BrainSignIn, BrainSignInNetwork } from "./brain-sign-in";
+import { BrainSignInAccounts } from "./brain-sign-in-accounts";
+import { SignInApprovalStore } from "./sign-in-approval-store";
+import { SignInIdentities } from "./sign-in-identities";
+import type { LinkedBrains } from "./linked-brains";
 
 export interface AuthRuntimeOptions {
   storageDir: string;
@@ -71,10 +78,11 @@ export interface AuthRuntimeOptions {
     profileEntityId: string,
   ) => Promise<string | undefined>;
   setupTokenTtlSeconds?: number;
+  /** Where a person lands after registering their first passkey; defaults to "/". */
+  resolveHomePath?: () => string;
   /**
-   * Whether this process issues and logs the first-passkey setup link at
-   * startup. Only a process that serves `/setup` should: a token issued by
-   * another process replaces the one whose link was already logged.
+   * Whether `initialize` issues the first-passkey setup link. A token issued
+   * by another process replaces the one whose link was already handed out.
    */
   issuesSetupLinks?: boolean;
   getInvitationDeliveryProvider?: (
@@ -89,8 +97,11 @@ export interface AuthRuntimeOptions {
   invitationDeliveryRecoveryStaleMs?: number;
   oauthClientMaintenanceIntervalMs?: number;
   clientMetadataDocumentResolver?: ClientMetadataDocumentResolver;
-  accountSettingsEncryptionKey?: string;
+  /** Package-private network override for deterministic brain sign-in tests. */
+  brainSignInNetwork?: BrainSignInNetwork;
+  accountSettingsSealer?: Sealer;
   onAccountDeleted?: (actorId: string) => void;
+  onIdentityLinked?: (linked: AuthIdentityLinkedPayload) => void;
   logger?: Logger;
 }
 
@@ -105,10 +116,13 @@ export class AuthRuntime {
   readonly setupFlow: SetupFlow;
   readonly oauthEndpoints: OAuthEndpoints;
   readonly webauthnEndpoints: WebAuthnEndpoints;
+  readonly brainSignIn: BrainSignIn;
+  readonly signInApprovals: SignInApprovalStore;
 
   private readonly runtimeDatabase: AuthRuntimeDatabase;
   private readonly runBackgroundOperation: AuthRuntimeOptions["runBackgroundOperation"];
   private readonly refreshTokenStore: RuntimeRefreshTokenStore;
+  private readonly appPasswordStore: RuntimeAppPasswordStore;
   private readonly issuer: string;
   private readonly trustedIssuers: Set<string>;
   private readonly allowLocalhostIssuers: boolean;
@@ -129,23 +143,13 @@ export class AuthRuntime {
   private readonly invitationDeliveryRecoveryStaleMs: number;
   private readonly resolveProfileDisplayName:
     ((profileEntityId: string) => Promise<string | undefined>) | undefined;
-  private readonly accountSettingsEncryptionKey: string | undefined;
+  private readonly accountSettingsSealer: Sealer | undefined;
   private readonly onAccountDeleted: ((actorId: string) => void) | undefined;
   private readonly logger: Logger | undefined;
+  private readonly signInIdentities: SignInIdentities;
   private accountSettingsStore: AuthAccountSettingsStore | undefined;
-  private userStore: AuthUserStore | undefined;
-  private identityReconciliationService:
-    IdentityReconciliationService | undefined;
-  private passkeySetupCoordinator: PasskeySetupCoordinator | undefined;
-  private userManagementService: AuthUserManagementService | undefined;
-  private principalService: AuthPrincipalService | undefined;
-  private administrationService: AuthAdministrationService | undefined;
-  private accountService: AuthAccountService | undefined;
-  private invitationService: AuthInvitationService | undefined;
-  private invitationDeliverySupervisor:
-    InvitationDeliverySupervisor | undefined;
-  private interfacePrincipalStore: InterfacePrincipalStore | undefined;
-  private auditStore: AuthAuditStore | undefined;
+  private services: AuthRuntimeServices | undefined;
+  private identityStore: AuthIdentityStore | undefined;
   private lifecycleTail: Promise<void> = Promise.resolve();
   private initialization: Promise<void> | undefined;
   private firstAdminInitialization: Promise<AuthUser> | undefined;
@@ -174,7 +178,7 @@ export class AuthRuntime {
       options.invitationDeliveryRecoveryStaleMs ??
       DEFAULT_INVITATION_DELIVERY_RECOVERY_STALE_MS;
     this.resolveProfileDisplayName = options.resolveProfileDisplayName;
-    this.accountSettingsEncryptionKey = options.accountSettingsEncryptionKey;
+    this.accountSettingsSealer = options.accountSettingsSealer;
     this.onAccountDeleted = options.onAccountDeleted;
     this.logger = options.logger;
     this.runtimeDatabase = new AuthRuntimeDatabase({
@@ -192,6 +196,7 @@ export class AuthRuntime {
     );
     this.sessionStore = new RuntimeAuthSessionStore(this.runtimeDatabase);
     this.refreshTokenStore = new RuntimeRefreshTokenStore(this.runtimeDatabase);
+    this.appPasswordStore = new RuntimeAppPasswordStore(this.runtimeDatabase);
     this.peerTrustStore = new RuntimeA2APeerTrustStore(this.runtimeDatabase);
     this.passkeyService = new PasskeyService({
       runtimeDatabase: this.runtimeDatabase,
@@ -199,19 +204,70 @@ export class AuthRuntime {
     });
     const setupStateStore = new RuntimeSetupStateStore(this.runtimeDatabase);
     this.setupFlow = new SetupFlow({
+      ...(options.resolveHomePath
+        ? { resolveHomePath: options.resolveHomePath }
+        : {}),
       setupStateStore,
       passkeyService: this.passkeyService,
+      hasOtherSignIn: async (): Promise<boolean> =>
+        (await this.services?.linkedBrains.exist()) ?? false,
       setupTokenTtlSeconds: this.setupTokenTtlSeconds,
       resolveSessionUserId: async (request): Promise<string | undefined> =>
         (await this.resolveActiveSession(request))?.user.id,
     });
+    this.signInApprovals = new SignInApprovalStore(this.runtimeDatabase);
+    this.brainSignIn = new BrainSignInAccounts({
+      ...(options.brainSignInNetwork
+        ? { network: options.brainSignInNetwork }
+        : {}),
+      runtimeDatabase: this.runtimeDatabase,
+      sessionStore: this.sessionStore,
+      setupFlow: this.setupFlow,
+      ensureStarted: (): Promise<void> => this.ensureStarted(),
+      resolveActiveSession: (
+        request,
+      ): ReturnType<AuthRuntime["resolveActiveSession"]> =>
+        this.resolveActiveSession(request),
+      getIdentityStore: (): AuthIdentityStore => required(this.identityStore),
+      getAuditStore: (): AuthAuditStore => this.getAuditStore(),
+      getPasskeySetupCoordinator: (): PasskeySetupCoordinator =>
+        this.getPasskeySetupCoordinator(),
+      getLinkedBrains: (): LinkedBrains | undefined =>
+        this.services?.linkedBrains,
+      isChannelTypeRegistered: this.isChannelTypeRegistered,
+      onIdentityLinked: options.onIdentityLinked,
+      logger: this.logger,
+    }).createSignIn();
+    this.signInIdentities = new SignInIdentities({
+      clientStore: this.clientStore,
+      getIdentityStore: (): AuthIdentityStore | undefined => this.identityStore,
+      getUserStore: (): AuthUserStore => this.getUserStore(),
+      isChannelTypeRegistered: this.isChannelTypeRegistered,
+      logger: this.logger,
+    });
     this.oauthEndpoints = new OAuthEndpoints({
+      signInApprovals: this.signInApprovals,
       clientStore: this.clientStore,
       authCodeStore: this.authCodeStore,
       refreshTokenStore: this.refreshTokenStore,
       resolveSession: async (request): Promise<AuthSessionRecord | undefined> =>
         (await this.resolveActiveSession(request))?.session,
       keyStore: this.keyStore,
+      getJwks: (): Promise<JwksResponse> => this.getJwks(),
+      resolveProfile: async (subject): Promise<OpenIdProfile | undefined> => {
+        const user = await this.getUserStore().ensureUsername(subject);
+        if (user?.status !== "active" || !user.username) return undefined;
+        const matrixUserId = await this.signInIdentities.ownMatrixAccount(
+          user.id,
+        );
+        return {
+          name: user.displayName,
+          preferredUsername: user.username,
+          ...(matrixUserId ? { matrixUserId } : {}),
+        };
+      },
+      onCodeRedeemed: (input): Promise<void> =>
+        this.signInIdentities.recordSignInIdentity(input),
       ...(options.clientMetadataDocumentResolver
         ? {
             clientMetadataDocumentResolver:
@@ -328,42 +384,38 @@ export class AuthRuntime {
   }
 
   private async ensureStartedInternal(): Promise<void> {
-    if (this.userStore) return;
+    if (this.services) return;
 
     await this.runtimeDatabase.start();
-    const identityStore = new AuthIdentityStore(this.runtimeDatabase.db, {
-      ...(this.isChannelTypeRegistered
-        ? { isChannelTypeRegistered: this.isChannelTypeRegistered }
-        : {}),
-    });
-    this.userStore = new AuthUserStore(this.runtimeDatabase.db);
-    this.identityReconciliationService = new IdentityReconciliationService({
-      identities: identityStore,
-      users: this.userStore,
-    });
-    const targetedSetupService = new TargetedSetupService(
-      this.runtimeDatabase.db,
-      identityStore,
-    );
-    this.interfacePrincipalStore = new InterfacePrincipalStore(
-      this.runtimeDatabase.db,
-    );
-    const personExternalPeerStore = new PersonExternalPeerStore(
-      this.runtimeDatabase.db,
-    );
-    this.auditStore = new AuthAuditStore(this.runtimeDatabase.db);
-    this.invitationService = new AuthInvitationService({
+    const services = this.createServices();
+    this.identityStore = services.identityStore;
+    this.services = services;
+  }
+
+  private createServices(): AuthRuntimeServices {
+    return createAuthRuntimeServices({
       db: this.runtimeDatabase.db,
       issuer: this.issuer,
+      trustedIssuers: this.trustedIssuers,
+      allowLocalhostIssuers: this.allowLocalhostIssuers,
+      anchor: this.anchor,
       setupTokenTtlSeconds: this.setupTokenTtlSeconds,
-      deliveryRecoveryStaleMs: this.invitationDeliveryRecoveryStaleMs,
-      audit: this.auditStore,
-      ...(this.getInvitationDeliveryProvider
-        ? { getDeliveryProvider: this.getInvitationDeliveryProvider }
-        : {}),
-      ...(this.getChannelDescriptor
-        ? { getChannelDescriptor: this.getChannelDescriptor }
-        : {}),
+      invitationDeliveryRecoveryIntervalMs:
+        this.invitationDeliveryRecoveryIntervalMs,
+      invitationDeliveryRecoveryStaleMs: this.invitationDeliveryRecoveryStaleMs,
+      sessionStore: this.sessionStore,
+      refreshTokenStore: this.refreshTokenStore,
+      appPasswordStore: this.appPasswordStore,
+      authCodeStore: this.authCodeStore,
+      passkeyService: this.passkeyService,
+      setupFlow: this.setupFlow,
+      signInApprovals: this.signInApprovals,
+      brainSignIn: this.brainSignIn,
+      getInvitationDeliveryProvider: this.getInvitationDeliveryProvider,
+      getChannelDescriptor: this.getChannelDescriptor,
+      isChannelTypeRegistered: this.isChannelTypeRegistered,
+      resolveProfileDisplayName: this.resolveProfileDisplayName,
+      onAccountDeleted: this.onAccountDeleted,
       getOnboardingContext: async (): Promise<OnboardingContext> => {
         const [brainName, details] = await Promise.all([
           this.profileDisplayName(this.anchorProfileEntityId),
@@ -375,143 +427,91 @@ export class AuthRuntime {
           ...(brainName ? { brainName } : {}),
         };
       },
-    });
-    this.invitationDeliverySupervisor = new InvitationDeliverySupervisor(
-      this.invitationDeliveryRecoveryIntervalMs,
-      (now): Promise<void> =>
-        this.runBackgroundOperation(async () => {
-          await this.getInvitationService().recoverInterruptedDeliveries(now);
-        }),
-      {
-        onError: (error): void => {
-          this.logger?.warn("Failed to recover invitation delivery", {
-            error,
-          });
-        },
-      },
-    );
-    this.passkeySetupCoordinator = new PasskeySetupCoordinator({
-      issuer: this.issuer,
-      users: this.userStore,
-      identities: identityStore,
-      audit: this.auditStore,
-      setupFlow: this.setupFlow,
-      targetedSetup: targetedSetupService,
-      ...(this.getChannelDescriptor
-        ? { getChannelDescriptor: this.getChannelDescriptor }
-        : {}),
-    });
-    this.userManagementService = new AuthUserManagementService({
-      users: this.userStore,
-      audit: this.auditStore,
-      sessions: this.sessionStore,
-      refreshTokens: this.refreshTokenStore,
-      consumeTargetedSetupTokensForUser: (userId): Promise<number> =>
-        this.setupFlow.consumeTargetedSetupTokensForUser(userId),
-      ...(this.onAccountDeleted
-        ? { onUserDeleted: this.onAccountDeleted }
-        : {}),
-    });
-    this.principalService = new AuthPrincipalService({
-      issuer: this.issuer,
-      trustedIssuers: this.trustedIssuers,
-      allowLocalhostIssuers: this.allowLocalhostIssuers,
-      users: this.userStore,
-      identities: identityStore,
-      sessions: this.sessionStore,
+      runBackgroundOperation: this.runBackgroundOperation,
       ensureFirstAdminUser: (): Promise<AuthUser> =>
         this.ensureFirstAdminUser(),
       getJwks: (): Promise<JwksResponse> => this.getJwks(),
-    });
-    const credentialStore = new AuthCredentialStore(this.runtimeDatabase.db);
-    this.accountService = new AuthAccountService({
-      users: this.userStore,
-      identities: identityStore,
-      credentials: credentialStore,
-      sessions: this.sessionStore,
-      refreshTokens: this.refreshTokenStore,
-      passkeys: this.passkeyService,
-      audit: this.auditStore,
-      ...(this.isChannelTypeRegistered
-        ? { isChannelTypeRegistered: this.isChannelTypeRegistered }
-        : {}),
-    });
-    this.administrationService = new AuthAdministrationService({
-      configuredAnchorKind: this.anchor,
-      ...(this.resolveProfileDisplayName
-        ? { resolveProfileDisplayName: this.resolveProfileDisplayName }
-        : {}),
-      users: this.userStore,
-      identities: identityStore,
-      credentials: credentialStore,
-      externalPeers: personExternalPeerStore,
-      invitations: this.getInvitationService(),
-      audit: this.auditStore,
-      management: this.getUserManagementService(),
-      ...(this.getChannelDescriptor
-        ? { getChannelDescriptor: this.getChannelDescriptor }
-        : {}),
-      startPasskeyRegistration: (
-        userId,
-        context,
-        delivery,
-      ): Promise<UserPasskeyRegistration> =>
-        this.getPasskeySetupCoordinator().startRegistration(
-          userId,
-          context,
-          delivery,
-        ),
+      getInvitationService: (): AuthInvitationService =>
+        this.getInvitationService(),
+      getPasskeySetupCoordinator: (): PasskeySetupCoordinator =>
+        this.getPasskeySetupCoordinator(),
+      logger: this.logger,
     });
   }
 
   getUserStore(): AuthUserStore {
-    return required(this.userStore);
+    return required(this.services).userStore;
   }
 
   getIdentityReconciliationService(): IdentityReconciliationService {
-    return required(this.identityReconciliationService);
+    return required(this.services).identityReconciliationService;
   }
 
   getPasskeySetupCoordinator(): PasskeySetupCoordinator {
-    return required(this.passkeySetupCoordinator);
+    return required(this.services).passkeySetupCoordinator;
   }
 
   getPrincipalService(): AuthPrincipalService {
-    return required(this.principalService);
+    return required(this.services).principalService;
   }
 
   getAdministrationService(): AuthAdministrationService {
-    return required(this.administrationService);
+    return required(this.services).administrationService;
   }
 
   getAccountService(): AuthAccountService {
-    return required(this.accountService);
+    return required(this.services).accountService;
   }
 
   getInvitationService(): AuthInvitationService {
-    return required(this.invitationService);
+    return required(this.services).invitationService;
   }
 
   startInvitationDeliveryRecovery(): Promise<void> {
     return this.startLifecycle(async () => {
       await this.ensureStartedInternal();
-      await this.invitationDeliverySupervisor?.start();
+      await this.services?.invitationDeliverySupervisor.start();
     });
   }
 
   getInterfacePrincipalStore(): InterfacePrincipalStore {
-    return required(this.interfacePrincipalStore);
+    return required(this.services).interfacePrincipalStore;
+  }
+
+  getEntityReadGrants(): EntityReadGrantStore {
+    return new EntityReadGrantStore(this.runtimeDatabase.db);
+  }
+
+  getPeopleGroups(): PeopleGroupStore {
+    return new PeopleGroupStore(this.runtimeDatabase.db);
+  }
+
+  async notifyReader(
+    grantId: string,
+    stillCurrent: () => Promise<boolean>,
+  ): Promise<boolean> {
+    if (!this.getInvitationDeliveryProvider) return false;
+    const details = await this.getOnboardingDetails?.();
+    const href = sharedWithMeUrl(this.issuer, details?.links?.studio);
+    if (!href) return false;
+    return sendGrantNotice(
+      this.runtimeDatabase.db,
+      grantId,
+      href,
+      this.getInvitationDeliveryProvider,
+      stillCurrent,
+    );
   }
 
   getAuditStore(): AuthAuditStore {
-    return required(this.auditStore);
+    return required(this.services).auditStore;
   }
 
   getAccountSettingsStore(): AuthAccountSettingsStore | undefined {
-    if (!this.accountSettingsEncryptionKey) return undefined;
+    if (!this.accountSettingsSealer) return undefined;
     this.accountSettingsStore ??= new AuthAccountSettingsStore(
       this.runtimeDatabase.db,
-      this.accountSettingsEncryptionKey,
+      this.accountSettingsSealer,
     );
     return this.accountSettingsStore;
   }
@@ -519,7 +519,7 @@ export class AuthRuntime {
   hasPasskeyCredentials(): Promise<boolean> {
     return this.startLifecycle(async () => {
       await this.ensureStartedInternal();
-      return this.passkeyService.hasCredentials();
+      return this.setupFlow.isSetUp();
     });
   }
 
@@ -553,34 +553,17 @@ export class AuthRuntime {
     }
   }
 
-  private getUserManagementService(): AuthUserManagementService {
-    return required(this.userManagementService);
-  }
-
   private async initializeInternal(): Promise<void> {
     await this.ensureStartedInternal();
     if (this.autoStartInvitationDeliveryRecovery) {
-      await this.invitationDeliverySupervisor?.start();
+      await this.services?.invitationDeliverySupervisor.start();
     }
     await this.projectConfiguredBrainAnchor();
     await this.loadSigningKeys();
     this.logger?.debug("Auth service signing keys loaded");
 
-    if (
-      this.issuesSetupLinks &&
-      !(await this.passkeyService.hasCredentials())
-    ) {
+    if (this.issuesSetupLinks && !(await this.setupFlow.isSetUp())) {
       await this.setupFlow.ensureSetupToken();
-      const setupUrl = this.getSetupUrl();
-      if (setupUrl) {
-        if (isLoopbackIssuer(this.issuer)) {
-          this.logger?.warn(`Passkey setup required: ${setupUrl}`);
-        } else {
-          this.logger?.warn(
-            "Passkey setup required. Ask through an Admin interface for the setup URL.",
-          );
-        }
-      }
     }
     await this.oauthEndpoints.startClientMaintenance();
   }
@@ -590,7 +573,8 @@ export class AuthRuntime {
     for (const close of [
       (): Promise<void> => this.oauthEndpoints.stopClientMaintenance(),
       (): Promise<void> =>
-        this.invitationDeliverySupervisor?.close() ?? Promise.resolve(),
+        this.services?.invitationDeliverySupervisor.close() ??
+        Promise.resolve(),
     ]) {
       try {
         await close();
@@ -598,18 +582,8 @@ export class AuthRuntime {
         errors.push(error);
       }
     }
-    this.invitationDeliverySupervisor = undefined;
+    this.services = undefined;
     this.accountSettingsStore = undefined;
-    this.userStore = undefined;
-    this.identityReconciliationService = undefined;
-    this.passkeySetupCoordinator = undefined;
-    this.userManagementService = undefined;
-    this.principalService = undefined;
-    this.administrationService = undefined;
-    this.accountService = undefined;
-    this.invitationService = undefined;
-    this.interfacePrincipalStore = undefined;
-    this.auditStore = undefined;
     this.firstAdminInitialization = undefined;
     try {
       await this.runtimeDatabase.stop();

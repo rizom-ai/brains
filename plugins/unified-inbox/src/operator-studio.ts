@@ -1,13 +1,20 @@
+import { defineEntity } from "@brains/sdk/entities";
+import { truncateText } from "@brains/utils/string-utils";
 import {
+  SdkError,
+  defineAction,
   defineStudioWorkspace,
-  defineEntity,
-  defineWorkspaceAction,
-  registerBuiltInStudioWorkspace,
+  workspaceActionOf,
+  z,
+  type ActionDefinition,
+  type OperatorCaller,
   type OperatorCapabilityDefinition,
+  type OperatorQueryReader,
   type OperatorViewBlock,
-  type ServicePluginContext,
-} from "@brains/plugins";
-import { z } from "@brains/utils/zod";
+  type StudioWorkspaceDefinition,
+  type WorkspaceActionDefinition,
+  type WorkspacePreparedConfirmation,
+} from "@brains/sdk/services";
 import type { InboxOperatorService } from "./operator-service";
 import {
   inboxDetailOutcomeSchema,
@@ -19,25 +26,77 @@ import {
   type InboxWorkspaceSnapshot,
 } from "./schemas";
 
-const inboxCapabilitySchema = z.object({
-  id: z.string().trim().min(1).max(120),
-  label: z.string().trim().min(1).max(200),
-  confirmation: z.literal("prepared").optional(),
-});
-const inboxActionInputSchema = z.object({
-  sourceId: z.string().trim().min(1).max(120),
-  itemId: z.string().trim().min(1).max(500),
-  capability: inboxCapabilitySchema,
+const inboxActionInputSchema: z.ZodObject<{
+  sourceId: z.ZodString;
+  itemId: z.ZodString;
+  actionId: z.ZodString;
+}> = z.object({
+  sourceId: z
+    .string()
+    .trim()
+    .min(1)
+    .max(120)
+    .describe("The item's sourceId, as unified-inbox_list lists it."),
+  itemId: z
+    .string()
+    .trim()
+    .min(1)
+    .max(500)
+    .describe("The item's itemId, as unified-inbox_list lists it."),
+  actionId: z
+    .string()
+    .trim()
+    .min(1)
+    .max(120)
+    .describe("The id of one of the item's actions, as listed."),
 });
 
-const runInboxAction = defineWorkspaceAction({
-  name: "run-inbox-action",
-  label: "Run inbox action",
-  catalog: true,
+const runInboxActionOutputSchema: z.ZodObject<{
+  kind: z.ZodLiteral<"completed">;
+}> = z.object({ kind: z.literal("completed") });
+
+/**
+ * Run one of an Inbox item's actions, offered by its own source: the agent's
+ * `unified-inbox_act`, and each item's buttons in Studio.
+ */
+export const inboxItemAction: ActionDefinition<
+  "run",
+  typeof inboxActionInputSchema,
+  typeof runInboxActionOutputSchema
+> = defineAction({
+  name: "run",
+  description:
+    "Run an Inbox item's listed action only when requested. For blocked cards, taking care of work is not permission to resume, finish or drop it. Ask what help is needed instead.",
+  agentRequest: (items) => {
+    const batch = z.array(inboxActionInputSchema).safeParse(items);
+    if (!batch.success) return undefined; // The operation rejects invalid batches.
+    const moves = new Set(
+      batch.data
+        .filter((item) => item.sourceId === "action-items")
+        .map((item) => item.actionId),
+    );
+    const requested = ["resume", "done", "drop"].filter((move) =>
+      moves.has(move),
+    );
+    if (!requested.length) return undefined;
+    return `Does the person explicitly ask for all these Board status changes: ${requested.join(", ")}? Resume means moving work to Doing, not continuing a conversation. Accept clear equivalents in any language. A request to handle work or follow up, or news about a blocker, does not authorize changing a card's status.`;
+  },
   permission: "admin",
+  // Studio asks only where the source's action confirms; the agent asks
+  // for every batch.
   confirmation: { kind: "prepared", conditional: true },
   input: inboxActionInputSchema,
-  output: z.object({ kind: z.literal("completed") }),
+  output: runInboxActionOutputSchema,
+});
+
+/** The same action, as the Inbox page offers it on each item. */
+export const runInboxAction: WorkspaceActionDefinition<
+  "run",
+  typeof inboxActionInputSchema,
+  typeof runInboxActionOutputSchema
+> = workspaceActionOf(inboxItemAction, {
+  label: "Act on an Inbox item",
+  catalog: true,
 });
 
 /** How much source text the reading pane shows before saying it stopped. */
@@ -65,11 +124,14 @@ function normalizeFlatInboxQuery(input: unknown): unknown {
   };
 }
 
-const declarativeInboxQuerySchema = z.preprocess(
-  normalizeFlatInboxQuery,
-  inboxWorkspaceQuerySchema,
-);
-const declarativeInboxDataSchema = z.object({
+const declarativeInboxQuerySchema: z.ZodPreprocess<
+  typeof inboxWorkspaceQuerySchema
+> = z.preprocess(normalizeFlatInboxQuery, inboxWorkspaceQuerySchema);
+const declarativeInboxDataSchema: z.ZodObject<{
+  query: typeof inboxWorkspaceQuerySchema;
+  snapshot: typeof inboxWorkspaceSnapshotSchema;
+  detail: z.ZodOptional<typeof inboxDetailOutcomeSchema>;
+}> = z.object({
   query: inboxWorkspaceQuerySchema,
   snapshot: inboxWorkspaceSnapshotSchema,
   detail: inboxDetailOutcomeSchema.optional(),
@@ -101,11 +163,7 @@ type InboxCardBlock = Extract<InboxPanelBlock, { type: "card" }>;
 function entryActions(entry: InboxEntry): {
   action: typeof runInboxAction;
   capability: OperatorCapabilityDefinition;
-  input: {
-    sourceId: string;
-    itemId: string;
-    capability: OperatorCapabilityDefinition;
-  };
+  input: InboxActionInput;
 }[] {
   return entry.item.actions.map((action) => {
     const capability: OperatorCapabilityDefinition = {
@@ -119,11 +177,14 @@ function entryActions(entry: InboxEntry): {
       input: {
         sourceId: entry.source.sourceId,
         itemId: entry.item.id,
-        capability,
+        actionId: action.id,
       },
     };
   });
 }
+
+/** The follow-up an item declares to say where its entries are in Memory. */
+const OPEN_IN_MEMORY = "open-in-memory";
 
 /** Where an item can be taken next, once it has been read. */
 function entryFollowUps(entry: InboxEntry): InboxLink[] {
@@ -135,7 +196,7 @@ function entryFollowUps(entry: InboxEntry): InboxLink[] {
       target: { entity: personEntity, id: entry.item.contact.personId },
     });
   }
-  for (const followUp of entry.followUps) {
+  for (const followUp of entry.followUps ?? []) {
     if (followUp.kind === "discuss-in-chat") {
       links.push({
         label: followUp.label,
@@ -148,12 +209,31 @@ function entryFollowUps(entry: InboxEntry): InboxLink[] {
           },
         },
       });
+    } else if (followUp.kind === OPEN_IN_MEMORY && entry.memory) {
+      links.push({
+        label: followUp.label,
+        target: { launch: { target: "memory", ...entry.memory } },
+      });
     } else if (followUp.kind === "open-entity" && entityRef) {
       links.push({
         label: followUp.label,
         target: {
           launch: {
             target: "inbox-open-entity",
+            entityType: entityRef.entityType,
+            entityId: entityRef.entityId,
+          },
+        },
+      });
+    } else if (followUp.kind === "track-as-action-item" && entityRef) {
+      links.push({
+        label: followUp.label,
+        target: {
+          launch: {
+            target: "inbox-track-action-item",
+            sourceId: entry.source.sourceId,
+            title: entry.item.title,
+            ...(entry.item.summary ? { summary: entry.item.summary } : {}),
             entityType: entityRef.entityType,
             entityId: entityRef.entityId,
           },
@@ -215,18 +295,60 @@ export function formatReceivedAt(iso: string): string {
   return received.toISOString();
 }
 
-const inboxWorkspace = defineStudioWorkspace({
+export const inboxWorkspace: StudioWorkspaceDefinition<
+  "inbox",
+  typeof declarativeInboxDataSchema,
+  readonly [typeof runInboxAction],
+  typeof declarativeInboxQuerySchema
+> = defineStudioWorkspace({
   id: "inbox",
   label: "Inbox",
   priority: 20,
   permission: "admin",
+  section: "home",
+  // The agent reads and acts through unified-inbox_list and _act.
+  agent: false,
   query: declarativeInboxQuerySchema,
   data: declarativeInboxDataSchema,
   actions: [runInboxAction],
   badge: ({ data }) => data.snapshot.summary.open,
+  // Home lists the inbox while something is open in it, urgent first.
+  attention: ({ data }) => {
+    const { open, high } = data.snapshot.summary;
+    if (open === 0) return [];
+    const holding = data.snapshot.sources.filter((source) => source.open > 0);
+    const detail = [
+      high > 0 ? `${high} ${high === 1 ? "is" : "are"} marked urgent.` : "",
+      holding
+        .map(({ source, open: count }) => `${source.displayName}: ${count}`)
+        .join(" · "),
+    ]
+      .filter(Boolean)
+      .join(" ");
+    return [
+      {
+        id: "open",
+        title: `${open} ${open === 1 ? "item" : "items"} in your inbox`,
+        ...(detail ? { detail: truncateText(detail, 500) } : {}),
+        severity: high > 0 ? "warn" : "info",
+        ...(holding.length > 0
+          ? { inboxSources: holding.map(({ source }) => source.sourceId) }
+          : {}),
+        action: { label: "Open inbox" },
+      },
+    ];
+  },
   view: ({ data }) => {
     const { query, snapshot } = data;
     const online = snapshot.sources.filter((source) => source.available).length;
+    // An empty inbox blames the filters only when some are set.
+    const filtered =
+      query.sourceId !== undefined ||
+      query.urgency !== undefined ||
+      Object.keys(query.facets ?? {}).length > 0;
+    const emptyTitle = filtered
+      ? "Nothing needs attention for these filters."
+      : "Nothing needs you right now.";
     const selectedSource = snapshot.sources.find(
       (source) => source.source.sourceId === query.sourceId,
     );
@@ -247,13 +369,13 @@ const inboxWorkspace = defineStudioWorkspace({
       },
       {
         key: "urgency",
-        label: "Urgency",
+        label: "Priority",
         value: query.urgency,
-        allLabel: "All urgency",
+        allLabel: "Any priority",
         options: [
           {
             value: "high",
-            label: "High priority",
+            label: "High",
             count: snapshot.summary.high,
           },
           { value: "normal", label: "Normal" },
@@ -312,7 +434,39 @@ const inboxWorkspace = defineStudioWorkspace({
     const selectedFollowUps = selectedEntry
       ? entryFollowUps(selectedEntry)
       : [];
-    const paneBlocks: InboxPanelBlock[] = [...(detailPanels ?? [])];
+    // The open item keeps what its row showed: who it is from, when it came
+    // and how pressing it is.
+    const paneBlocks: InboxPanelBlock[] = [
+      ...(selectedEntry && detailPanels
+        ? [
+            {
+              type: "key-values" as const,
+              id: "inbox-detail-facts",
+              items: [
+                { label: "From", value: selectedEntry.source.displayName },
+                {
+                  label: "Received",
+                  value: formatReceivedAt(selectedEntry.item.receivedAt),
+                },
+                {
+                  label: "Priority",
+                  value:
+                    selectedEntry.item.urgency === "high" ? "High" : "Normal",
+                },
+                ...(selectedEntry.item.threadOrdinal === undefined
+                  ? []
+                  : [
+                      {
+                        label: "Thread",
+                        value: `Message ${selectedEntry.item.threadOrdinal}`,
+                      },
+                    ]),
+              ],
+            },
+          ]
+        : []),
+      ...(detailPanels ?? []),
+    ];
     if (selectedFollowUps.length > 0) {
       paneBlocks.push(followUpsCard(selectedFollowUps));
     }
@@ -364,8 +518,10 @@ const inboxWorkspace = defineStudioWorkspace({
                     text: "No matching items from available sources. Unavailable sources are not an all-clear.",
                   }
                 : {
-                    title: "Nothing needs attention for these filters.",
-                    text: "Change Source or Urgency to inspect other incoming work.",
+                    title: emptyTitle,
+                    text: filtered
+                      ? "Change Source or Priority to inspect other incoming work."
+                      : "Incoming messages from your sources appear here as they arrive.",
                   }),
             },
           ]
@@ -391,13 +547,16 @@ const inboxWorkspace = defineStudioWorkspace({
                 empty:
                   snapshot.errors.length > 0
                     ? "No matching items from available sources. Unavailable sources are not an all-clear."
-                    : "Nothing needs attention for these filters.",
+                    : emptyTitle,
                 // A row carries what you scan and the verbs that clear it. Follow-ups
                 // — go elsewhere and do something — are decisions made after reading,
                 // so they live in the pane where the reading happens.
                 items: snapshot.entries.map((entry) => ({
                   id: inboxRowId(entry.source.sourceId, entry.item.id),
                   title: entry.item.title,
+                  ...(entry.item.urgency === "high"
+                    ? { tone: "warn" as const }
+                    : {}),
                   link: {
                     detail: {
                       itemId: inboxRowId(entry.source.sourceId, entry.item.id),
@@ -442,85 +601,108 @@ const inboxWorkspace = defineStudioWorkspace({
   },
 });
 
-export async function registerUnifiedInboxStudioWorkspace(
-  context: ServicePluginContext,
+/** What the Inbox workspace loads: the filtered snapshot and the open item. */
+export type InboxWorkspaceData = z.input<typeof declarativeInboxDataSchema>;
+
+/** The workspace's data for its caller, as the class's binding loaded it. */
+export async function loadInboxWorkspace(
   operator: InboxOperatorService,
-): Promise<string | undefined> {
-  const result = await registerBuiltInStudioWorkspace({
-    context,
-    definition: inboxWorkspace,
-    bind: (bindingContext) =>
-      inboxWorkspace.bind(bindingContext, {
-        load: async ({ query, caller, signal }) => {
-          if (!caller) throw new Error("Unified inbox requires authentication");
-          const normalized = query.get(declarativeInboxQuerySchema);
-          const actor = { permissionLevel: caller.permission };
-          const snapshot = await operator.workspace(normalized, actor);
-          const selection = normalized.selected
-            ? splitInboxRowId(normalized.selected)
-            : undefined;
-          // A source that cannot be read is answered from the snapshot, so the
-          // pane opens at once instead of waiting on a fetch that will fail.
-          const selectedEntry = selection
-            ? (snapshot.selectedEntry ??
-              snapshot.entries.find(
-                (entry) =>
-                  entry.source.sourceId === selection.sourceId &&
-                  entry.item.id === selection.itemId,
-              ))
-            : undefined;
-          const detail: InboxDetailOutcome | undefined = !selection
-            ? undefined
-            : selectedEntry?.detailAvailable === false
-              ? {
-                  kind: "detail-unavailable",
-                  error: "Original content is unavailable",
-                }
-              : await operator.detail(
-                  {
-                    type: "detail",
-                    sourceId: selection.sourceId,
-                    itemId: selection.itemId,
-                  },
-                  actor,
-                  signal,
-                );
-          return {
-            query: normalized,
-            snapshot,
-            ...(detail ? { detail } : {}),
-          };
-        },
-        actions: [
-          runInboxAction.bind(
-            bindingContext,
-            async ({ input, caller }) => {
-              if (!caller) {
-                throw new Error("Unified inbox requires authentication");
-              }
-              const outcome = await operator.act(
-                {
-                  sourceId: input.sourceId,
-                  itemId: input.itemId,
-                  actionId: input.capability.id,
-                  confirmed: true,
-                },
-                { permissionLevel: caller.permission },
-              );
-              if (outcome.kind !== "completed") {
-                throw new Error("Inbox action did not complete");
-              }
-              return outcome;
-            },
-            async ({ input }) =>
-              operator.prepareAction({
-                sourceId: input.sourceId,
-                itemId: input.itemId,
-                actionId: input.capability.id,
-              }),
-          ),
-        ],
-      }),
+  {
+    query,
+    caller,
+    signal,
+  }: {
+    readonly query: OperatorQueryReader;
+    readonly caller: OperatorCaller | null;
+    readonly signal: AbortSignal;
+  },
+): Promise<InboxWorkspaceData> {
+  if (!caller) throw new Error("Unified inbox requires authentication");
+  const normalized = query.get(declarativeInboxQuerySchema);
+  const actor = { permissionLevel: caller.permission };
+  const snapshot = await operator.workspace(normalized, actor);
+  const selection = normalized.selected
+    ? splitInboxRowId(normalized.selected)
+    : undefined;
+  // A source that cannot be read is answered from the snapshot, so the
+  // pane opens at once instead of waiting on a fetch that will fail.
+  const selectedEntry = selection
+    ? (snapshot.selectedEntry ??
+      snapshot.entries.find(
+        (entry) =>
+          entry.source.sourceId === selection.sourceId &&
+          entry.item.id === selection.itemId,
+      ))
+    : undefined;
+  const detail: InboxDetailOutcome | undefined = !selection
+    ? undefined
+    : selectedEntry?.detailAvailable === false
+      ? {
+          kind: "detail-unavailable",
+          error: "Original content is unavailable",
+        }
+      : await operator.detail(
+          {
+            type: "detail",
+            sourceId: selection.sourceId,
+            itemId: selection.itemId,
+          },
+          actor,
+          signal,
+        );
+  return {
+    query: normalized,
+    snapshot,
+    ...(detail ? { detail } : {}),
+  };
+}
+
+/** The input a run of an Inbox action is handed. */
+export type InboxActionInput = z.output<typeof inboxActionInputSchema>;
+
+/** Run a source's action on an item, as its caller. */
+export async function runInboxActionFor(
+  operator: InboxOperatorService,
+  {
+    input,
+    caller,
+    confirmed,
+  }: {
+    readonly input: InboxActionInput;
+    readonly caller: OperatorCaller | null;
+    readonly confirmed: boolean;
+  },
+): Promise<{ readonly kind: "completed" }> {
+  if (!caller) {
+    throw new Error("Unified inbox requires authentication");
+  }
+  const outcome = await operator.act(
+    {
+      sourceId: input.sourceId,
+      itemId: input.itemId,
+      actionId: input.actionId,
+      // Confirmed only by a confirmation the runtime checked: a run that
+      // brings none does not skip the source's own.
+      confirmed,
+    },
+    { permissionLevel: caller.permission },
+  );
+  if (outcome.kind !== "completed") {
+    throw new SdkError("invalid_input", {
+      publicMessage: "This Inbox action needs its confirmation",
+    });
+  }
+  return outcome;
+}
+
+/** Ask the source what confirming its action on an item means. */
+export async function prepareInboxAction(
+  operator: InboxOperatorService,
+  { input }: { readonly input: InboxActionInput },
+): Promise<WorkspacePreparedConfirmation> {
+  return operator.prepareAction({
+    sourceId: input.sourceId,
+    itemId: input.itemId,
+    actionId: input.actionId,
   });
-  return result === false ? undefined : result.workspaceUrl;
 }

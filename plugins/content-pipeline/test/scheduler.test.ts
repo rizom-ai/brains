@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, mock } from "bun:test";
 import { ContentScheduler } from "../src/scheduler";
-import type { SchedulerConfig } from "../src/scheduler";
+import type { SchedulerConfig } from "../src/types/scheduler";
 import { QueueManager } from "../src/queue-manager";
 import { ProviderRegistry } from "../src/provider-registry";
 import { RetryTracker } from "../src/retry-tracker";
@@ -8,7 +8,7 @@ import {
   type ScheduledJob,
   type SchedulerBackend,
   type SchedulerCallback,
-} from "../src/scheduler-backend";
+} from "@brains/scheduler";
 import { TestSchedulerBackend } from "@brains/scheduler/test";
 import { createMockLogger } from "@brains/test-utils";
 
@@ -125,7 +125,7 @@ describe("ContentScheduler", () => {
 
     scheduler = ContentScheduler.createFresh(
       baseConfig({
-        publishExecutor: { publish: mockExecutorPublish },
+        publishExecutor: { publishQueued: mockExecutorPublish },
         onPublish: mockOnPublish,
         onFailed: mockOnFailed,
       }),
@@ -171,7 +171,9 @@ describe("ContentScheduler", () => {
       });
       await Promise.resolve();
 
-      expect(drainingBackend.stopCalls).toBe(3);
+      // The publish cron, the immediate interval, the settle interval and
+      // the generation cron.
+      expect(drainingBackend.stopCalls).toBe(4);
       expect(stopSettled).toBe(false);
 
       drainingBackend.resolveStops();
@@ -219,12 +221,44 @@ describe("ContentScheduler", () => {
     });
   });
 
+  describe("at a chosen time", () => {
+    it("publishes an entry whose time has come, even off its type's schedule, and holds one whose time has not", async () => {
+      scheduler = ContentScheduler.createFresh(
+        baseConfig({
+          entitySchedules: { "blog-post": "0 9 * * 1" },
+          publishExecutor: { publishQueued: mockExecutorPublish },
+        }),
+      );
+      await queueManager.add("blog-post", "due");
+      await queueManager.add("blog-post", "later");
+      queueManager.setPublishAt("blog-post", "due", "2000-01-01T00:00:00.000Z");
+      queueManager.setPublishAt(
+        "blog-post",
+        "later",
+        "2999-01-01T00:00:00.000Z",
+      );
+      await scheduler.start();
+
+      // Not the type's Monday run: the minute-by-minute check alone.
+      await backend.tickIntervals();
+
+      expect(mockExecutorPublish).toHaveBeenCalledTimes(1);
+      expect(mockExecutorPublish).toHaveBeenCalledWith({
+        entityType: "blog-post",
+        id: "due",
+      });
+      expect(
+        (await queueManager.list("blog-post")).map((entry) => entry.entityId),
+      ).toEqual(["later"]);
+    });
+  });
+
   describe("error handling", () => {
     it("should call onFailed callback on error", async () => {
       scheduler = ContentScheduler.createFresh(
         baseConfig({
           publishExecutor: {
-            publish: mock(async () => {
+            publishQueued: mock(async () => {
               throw new Error("Network error");
             }),
           },
@@ -241,7 +275,7 @@ describe("ContentScheduler", () => {
         expect.objectContaining({
           entityType: "blog-post",
           entityId: "post-1",
-          error: "Network error",
+          error: "It could not be published.",
         }),
       );
     });
@@ -250,7 +284,7 @@ describe("ContentScheduler", () => {
       scheduler = ContentScheduler.createFresh(
         baseConfig({
           publishExecutor: {
-            publish: mock(async () => {
+            publishQueued: mock(async () => {
               throw new Error("Network error");
             }),
           },
@@ -275,7 +309,7 @@ describe("ContentScheduler", () => {
       const schedulerWithCron = ContentScheduler.createFresh(
         baseConfig({
           backend: cronBackend,
-          publishExecutor: { publish: mockExecutorPublish },
+          publishExecutor: { publishQueued: mockExecutorPublish },
           entitySchedules: { "blog-post": "* * * * *" },
           onPublish: mockOnPublish,
         }),
@@ -301,7 +335,7 @@ describe("ContentScheduler", () => {
       const schedulerWithCron = ContentScheduler.createFresh(
         baseConfig({
           backend: cronBackend,
-          publishExecutor: { publish: mockExecutorPublish },
+          publishExecutor: { publishQueued: mockExecutorPublish },
           entitySchedules: {
             "blog-post": "0 0 1 1 *", // Jan 1st at midnight only
             "social-post": "* * * * *", // Every minute
@@ -336,7 +370,7 @@ describe("ContentScheduler", () => {
       const schedulerWithCron = ContentScheduler.createFresh(
         baseConfig({
           backend: cronBackend,
-          publishExecutor: { publish: mockExecutorPublish },
+          publishExecutor: { publishQueued: mockExecutorPublish },
           entitySchedules: { "blog-post": "0 0 1 1 *" },
           onPublish: mockOnPublish,
         }),
@@ -362,7 +396,7 @@ describe("ContentScheduler", () => {
       const schedulerWithCron = ContentScheduler.createFresh(
         baseConfig({
           backend: cronBackend,
-          publishExecutor: { publish: mockExecutorPublish },
+          publishExecutor: { publishQueued: mockExecutorPublish },
           entitySchedules: { "blog-post": "* * * * *" },
           onPublish: mockOnPublish,
         }),

@@ -1,5 +1,4 @@
 import { z } from "@brains/utils/zod";
-import { issuerFromRequest } from "./issuer";
 import type { RegisteredOAuthClient } from "./types";
 
 const jsonRequestBodySchema = z.record(z.string(), z.unknown());
@@ -37,44 +36,63 @@ export async function readJsonRequest(request: Request): Promise<unknown> {
   }
 }
 
-// Deployed brains sit behind a TLS-terminating proxy, so the request URL's
-// scheme is the internal http hop; the browser's Origin must be compared
-// against the forwarded origin instead.
-export function isSameOriginRequest(request: Request): boolean {
-  const origin = request.headers.get("origin");
-  if (origin === null) return false;
-  try {
-    return origin === issuerFromRequest(request);
-  } catch {
-    return false;
-  }
+export interface HtmlPageOptions {
+  /** Sources a form post may land on besides this origin, redirects included. */
+  formActionSources?: readonly string[];
 }
 
-export function requireSameOriginRequest(
-  request: Request,
-): Response | undefined {
-  return isSameOriginRequest(request)
-    ? undefined
-    : privateJsonResponse({ error: "Same-origin request required" }, 403);
-}
-
-export function requireSameOriginJson(request: Request): Response | undefined {
-  const originError = requireSameOriginRequest(request);
-  if (originError) return originError;
-  if (!request.headers.get("content-type")?.startsWith("application/json")) {
-    return privateJsonResponse({ error: "JSON request required" }, 415);
-  }
-  return undefined;
-}
-
-export function htmlResponse(body: string, status = 200): Response {
-  return new Response(body, {
+/**
+ * Every auth page refuses framing, so no other site can overlay a click on
+ * it. Only the page's own script and stylesheet receive the nonce.
+ */
+export function htmlResponse(
+  render: (nonce: string) => string,
+  status = 200,
+  options: HtmlPageOptions = {},
+): Response {
+  const nonce = crypto.randomUUID();
+  return new Response(render(nonce), {
     status,
     headers: {
       "Content-Type": "text/html; charset=utf-8",
       "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY",
+      "Content-Security-Policy": [
+        "default-src 'none'",
+        "base-uri 'none'",
+        "frame-ancestors 'none'",
+        ["form-action 'self'", ...(options.formActionSources ?? [])].join(" "),
+        "connect-src 'self'",
+        `script-src 'nonce-${nonce}'`,
+        `style-src 'nonce-${nonce}' https://fonts.googleapis.com`,
+        "font-src https://fonts.gstatic.com",
+        "img-src data:",
+      ].join("; "),
     },
   });
+}
+
+const HOST_SOURCE = /^https?:\/\/(?:[a-z0-9.-]+|\[[0-9a-f:.]+\])(?::\d+)?$/;
+const SCHEME_SOURCE = /^[a-z][a-z0-9+.-]*:$/;
+// Browsers never follow a redirect into these, so no flow needs them allowed.
+const UNREDIRECTABLE_SCHEMES = new Set(["javascript:", "data:", "blob:"]);
+
+/**
+ * The CSP source matching a redirect URI: its origin for HTTP(S), its scheme
+ * for an app's custom scheme. Undefined when the value would not read as a
+ * single source, so a crafted host can never add a directive.
+ */
+export function redirectTargetSource(redirectUri: string): string | undefined {
+  const url = URL.canParse(redirectUri) ? new URL(redirectUri) : undefined;
+  if (!url || UNREDIRECTABLE_SCHEMES.has(url.protocol)) return undefined;
+  const source =
+    url.protocol === "http:" || url.protocol === "https:"
+      ? url.origin
+      : url.protocol;
+  return HOST_SOURCE.test(source) || SCHEME_SOURCE.test(source)
+    ? source
+    : undefined;
 }
 
 const CORS_MACHINE_ENDPOINTS = new Set([
@@ -210,9 +228,30 @@ export function parseClientAuth(
   }
 }
 
+const RETURN_TO_BASE = "https://brains.invalid";
+// Browsers read a backslash as a slash and drop tabs and newlines, so either
+// can turn a path into another host.
+const RETURN_TO_FORBIDDEN = /[\\\p{Cc}]/u;
+
+/**
+ * Reduce a return target to a path on this origin: the normalized
+ * path, query and hash, or "/" when the value could lead anywhere else.
+ */
 export function safeRelativeReturnTo(value: string | null): string {
-  if (!value || !value.startsWith("/") || value.startsWith("//")) {
+  if (
+    !value ||
+    !value.startsWith("/") ||
+    value.startsWith("//") ||
+    RETURN_TO_FORBIDDEN.test(value)
+  ) {
     return "/";
   }
-  return value;
+
+  const url = URL.canParse(value, RETURN_TO_BASE)
+    ? new URL(value, RETURN_TO_BASE)
+    : undefined;
+  if (url?.origin !== RETURN_TO_BASE || url.pathname.startsWith("//")) {
+    return "/";
+  }
+  return `${url.pathname}${url.search}${url.hash}`;
 }

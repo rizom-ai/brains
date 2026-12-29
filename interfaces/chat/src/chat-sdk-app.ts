@@ -1,9 +1,7 @@
-import {
-  formatContentDispositionHeader,
-  type IRuntimeStateNamespace,
-  type WebRouteDefinition,
-  RuntimeUploadStoreError,
-} from "@brains/plugins";
+import type {
+  ClassRuntimeState,
+  WebRouteDefinition,
+} from "@brains/sdk/internal/interface-runtime";
 import type {
   ActionEvent,
   Channel,
@@ -11,22 +9,25 @@ import type {
   MessageContext,
   Thread,
 } from "chat";
-import type { ChatWebhookMap, ChatUploadReader } from "./types";
-import type {
-  DiscordChatAdapterConfig,
-  SlackChatAdapterConfig,
-} from "./config";
-import type { ChatPlatform } from "./types";
+import type { ChatWebhookMap } from "./types";
+import type { SlackChatAdapterConfig } from "./config";
 
 /**
  * The slice of the Chat SDK app the interface drives. Handler registration
  * (the turn-routing binding) stays with the interface; this owns the HTTP
- * surface (webhook + upload routes) and initialize/shutdown.
+ * surface (the webhook routes) and initialize/shutdown.
  *
  * Type-only "chat" imports here — this module pulls in no SDK at runtime, so it
  * (and its unit test) stay free of Chat SDK module mocks. Construction lives in
  * `createChatSdkApp`, injected via `buildApp`.
  */
+/**
+ * Slack keeps 40,000 characters of a message and sends them as text and as
+ * blocks; of an edited message, also as it was. JSON may write each in six
+ * bytes.
+ */
+const SLACK_MAX_BODY_BYTES = 4 * 1024 * 1024;
+
 export interface ChatSdkApp {
   initialize(): Promise<void>;
   shutdown(): Promise<void>;
@@ -66,147 +67,104 @@ export interface ChatSdkApp {
     actionIds: string[] | string,
     handler: (event: ActionEvent) => Promise<void>,
   ): void;
+  /** A channel to post into outside a received message, by its chat SDK id. */
+  channel(channelId: string): Channel;
+  /** A thread to post into outside a received message, by its chat SDK id. */
+  thread(threadId: string): Thread;
+}
+
+/** The messages waiting for a turn, across starts and stops of the app. */
+export interface LeftWaiting {
+  /** Answers those of an instance that crashed, once the app runs. */
+  answerLeftWaiting(): Promise<void>;
+  /** Answers this app's own, while it can still reach the platforms. */
+  leave(): Promise<void>;
+}
+
+export interface BuiltChatApp {
+  app: ChatSdkApp;
+  waiting: LeftWaiting;
 }
 
 interface ChatSdkAppHostDeps {
-  /** Configured adapters gate their corresponding upload routes. */
-  discord: DiscordChatAdapterConfig | undefined;
+  /** The Slack adapter's mode gates its webhook route. */
   slack: SlackChatAdapterConfig | undefined;
-  /** Lazy: runtime upload stores are only available once the plugin is registered. */
-  getUploadStore: (platform: ChatPlatform) => ChatUploadReader | undefined;
   /** Construct the Chat SDK app (see createChatSdkApp); injected so this stays SDK-free. */
-  buildApp: (runtimeState: IRuntimeStateNamespace) => ChatSdkApp;
+  buildApp: (runtimeState: ClassRuntimeState) => BuiltChatApp;
 }
 
 /** Owns the multi-adapter Chat SDK lifecycle and HTTP surface. */
 export class ChatSdkAppHost {
   private readonly deps: ChatSdkAppHostDeps;
-  private app: ChatSdkApp | undefined;
+  private built: BuiltChatApp | undefined;
 
   constructor(deps: ChatSdkAppHostDeps) {
     this.deps = deps;
   }
 
   /** Construct the Chat SDK app. Returns it so the interface can register handlers. */
-  build(runtimeState: IRuntimeStateNamespace): ChatSdkApp {
-    this.app = this.deps.buildApp(runtimeState);
-    return this.app;
+  build(runtimeState: ClassRuntimeState): ChatSdkApp {
+    this.built = this.deps.buildApp(runtimeState);
+    return this.built.app;
   }
 
   /** The built app, for handler registration by the interface. Undefined before build(). */
   get instance(): ChatSdkApp | undefined {
-    return this.app;
+    return this.built?.app;
+  }
+
+  async answerLeftWaiting(): Promise<void> {
+    await this.built?.waiting.answerLeftWaiting();
+  }
+
+  async leave(): Promise<void> {
+    await this.built?.waiting.leave();
   }
 
   async initialize(): Promise<void> {
-    if (!this.app) throw new Error("Chat SDK app not initialized");
-    await this.app.initialize();
+    if (!this.instance) throw new Error("Chat SDK app not initialized");
+    await this.instance.initialize();
   }
 
   async shutdown(): Promise<void> {
-    await this.app?.shutdown();
+    await this.instance?.shutdown();
   }
 
-  getWebRoutes(): WebRouteDefinition[] {
+  getWebRoutes(
+    ownerDiscord?: (request: Request) => Promise<ChatSdkApp | undefined>,
+  ): WebRouteDefinition[] {
     return [
       {
         path: "/api/webhooks/chat/discord",
         method: "POST",
         public: true,
         handler: async (request: Request): Promise<Response> => {
-          if (!this.app?.webhooks?.discord) {
+          const app = (await ownerDiscord?.(request)) ?? this.instance;
+          if (!app?.webhooks?.discord) {
             return new Response("Discord chat webhook not configured", {
               status: 404,
             });
           }
-          return this.app.webhooks.discord(request);
+          return app.webhooks.discord(request);
         },
       },
       {
         path: "/api/webhooks/chat/slack",
         method: "POST",
         public: true,
+        maxBodyBytes: SLACK_MAX_BODY_BYTES,
         handler: async (request: Request): Promise<Response> => {
           if (
             this.deps.slack?.mode !== "webhook" ||
-            !this.app?.webhooks?.slack
+            !this.instance?.webhooks?.slack
           ) {
             return new Response("Slack chat webhook not configured", {
               status: 404,
             });
           }
-          return this.app.webhooks.slack(request);
+          return this.instance.webhooks.slack(request);
         },
-      },
-      {
-        path: "/api/webhooks/chat/discord/uploads",
-        method: "GET",
-        public: true,
-        handler: async (request: Request): Promise<Response> =>
-          this.handleUploadRequest(request, "discord"),
-      },
-      {
-        path: "/api/webhooks/chat/slack/uploads",
-        method: "GET",
-        public: true,
-        handler: async (request: Request): Promise<Response> =>
-          this.handleUploadRequest(request, "slack"),
       },
     ];
-  }
-
-  private async handleUploadRequest(
-    request: Request,
-    platform: ChatPlatform,
-  ): Promise<Response> {
-    if (!this.deps[platform]) {
-      const label = platform === "discord" ? "Discord" : "Slack";
-      return new Response(`${label} chat uploads not configured`, {
-        status: 404,
-      });
-    }
-
-    const uploadId = new URL(request.url).searchParams.get("id")?.trim();
-    if (!uploadId) {
-      return new Response("Missing upload id", { status: 400 });
-    }
-
-    const uploadStore = this.deps.getUploadStore(platform);
-    if (!uploadStore) {
-      // The adapter is configured but no store was registered for it. That is
-      // a gap on this side, not a request for something that does not exist.
-      return new Response("Chat upload storage unavailable", { status: 503 });
-    }
-
-    try {
-      const { record, content } = await uploadStore.read(uploadId);
-      const body = new Uint8Array(content).buffer;
-      return new Response(body, {
-        headers: {
-          "Content-Type": record.mediaType,
-          "Content-Length": String(content.byteLength),
-          "Cache-Control": "private, no-store",
-          "X-Content-Type-Options": "nosniff",
-          "Content-Disposition": formatContentDispositionHeader({
-            disposition: new URL(request.url).searchParams.has("download")
-              ? "attachment"
-              : "inline",
-            filename: record.filename,
-          }),
-        },
-      });
-    } catch (error) {
-      // A ref that does not resolve is genuinely absent. Stored metadata we
-      // cannot read, or a fault while building the response, is a failure on
-      // this side and saying "not found" would send the caller looking for a
-      // problem they do not have.
-      if (
-        error instanceof RuntimeUploadStoreError &&
-        error.code !== "invalid_metadata"
-      ) {
-        return new Response("Upload not found", { status: 404 });
-      }
-      return new Response("Upload could not be read", { status: 500 });
-    }
   }
 }

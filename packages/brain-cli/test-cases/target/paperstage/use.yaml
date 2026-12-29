@@ -1,0 +1,19 @@
+id: paperstage-use-week
+name: Paperstage links created in the last week
+description: Require the weekly counts, not traffic analytics or today's counts.
+type: tool_invocation
+tags: [recipe-paperstage]
+setup:
+  permissionLevel: admin
+turns:
+  - userMessage: "How many Paperstage links were created in the last week? Answer with a number."
+successCriteria:
+  expectedAnyTool:
+    - toolNames: [paperstage-use_counts, system_analytics]
+      resultContains:
+        period: week
+        measures.0.id: made
+        measures.0.week: 0
+  responseContains: ["0"]
+efficiency:
+  maxToolCalls: 1

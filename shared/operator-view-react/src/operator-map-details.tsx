@@ -3,6 +3,13 @@ import * as stylex from "@stylexjs/stylex";
 import type { ComponentProps, ReactElement, ReactNode } from "react";
 import { mapDetailsStyles as s } from "./operator-map-details.styles";
 import { styledProps } from "./styled-props";
+import { disclosureStyles } from "./operator-disclosure.styles";
+import {
+  OperatorSummaryItem,
+  OperatorSummaryList,
+  OperatorSummaryMetadata,
+  OperatorSummarySeparator,
+} from "./operator-summary-list";
 
 export function OperatorMapIndex(
   props: ComponentProps<"aside"> & {
@@ -63,27 +70,26 @@ export function OperatorMapLegend(props: ComponentProps<"div">): ReactElement {
   return <div {...styledProps(props, s.legend)} role={props.role ?? "group"} />;
 }
 
-export function OperatorMapLegendItem(props: {
-  label: string;
-  marker: "ring" | "dashed-ring" | "dot";
-  tone: "neutral" | "secondary" | "good" | "warn";
-}): ReactElement {
+/**
+ * One legend entry. The host draws the marker as SVG marks in a 14-unit box
+ * centered on the origin, with the same mark components its map draws with,
+ * so the legend shows exactly what the map shows.
+ */
+export function OperatorMapLegendItem(
+  props: ComponentProps<"span"> & { label: string },
+): ReactElement {
+  const { label, children, ...attributes } = props;
   return (
-    <span
-      {...stylex.props(s.legendItem)}
-      data-map-marker={props.marker}
-      data-tone={props.tone}
-    >
-      <i
-        {...stylex.props(
-          s.marker,
-          s[props.tone],
-          props.marker === "dot" && s.dot,
-          props.marker === "dashed-ring" && s.dashed,
-        )}
+    <span {...styledProps(attributes, s.legendItem)}>
+      <svg
+        {...stylex.props(s.marker)}
+        viewBox="-7 -7 14 14"
         aria-hidden="true"
-      />
-      {props.label}
+        focusable="false"
+      >
+        {children}
+      </svg>
+      {label}
     </span>
   );
 }
@@ -92,4 +98,52 @@ export function OperatorMapLegendNote(
   props: ComponentProps<"span">,
 ): ReactElement {
   return <span {...styledProps(props, s.legendNote)} />;
+}
+
+export interface OperatorMapListEntry {
+  id: string;
+  name: string;
+  /** What the map shows of the entry: status, distance, group. */
+  facts: readonly string[];
+}
+
+/**
+ * The text equivalent of a map, under it for everyone: a closed disclosure
+ * that lists each drawn entry with the facts its mark and place encode.
+ */
+export function OperatorMapList(
+  props: Omit<ComponentProps<"details">, "children"> & {
+    label: string;
+    entries: readonly OperatorMapListEntry[];
+  },
+): ReactElement {
+  const { label, entries, ...attributes } = props;
+  return (
+    <details {...styledProps(attributes, s.mapList)} data-map-list="">
+      <summary {...stylex.props(disclosureStyles.trigger, s.mapListTrigger)}>
+        {`${label} (${entries.length})`}
+      </summary>
+      <OperatorSummaryList>
+        {entries.map((entry) => (
+          <OperatorSummaryItem
+            key={entry.id}
+            data-map-list-item=""
+            heading={entry.name}
+            metadata={
+              <OperatorSummaryMetadata>
+                {entry.facts.map((fact, index) => (
+                  <span key={`${index}:${fact}`}>
+                    {index > 0 && (
+                      <OperatorSummarySeparator>·</OperatorSummarySeparator>
+                    )}
+                    {fact}
+                  </span>
+                ))}
+              </OperatorSummaryMetadata>
+            }
+          />
+        ))}
+      </OperatorSummaryList>
+    </details>
+  );
 }

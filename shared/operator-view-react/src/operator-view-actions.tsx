@@ -1,6 +1,4 @@
 /** @jsxImportSource react */
-import { formFieldStyles as fieldStyles } from "./operator-form-field.styles";
-import { actionResultStyles as resultStyles } from "./operator-action-result.styles";
 import { formLayoutStyles as formLayout } from "./operator-form-layout.styles";
 import { actionLayoutStyles as actionLayout } from "./operator-action-layout.styles";
 import { rendererLayoutStyles as rendererLayout } from "./operator-renderer-layout.styles";
@@ -8,7 +6,7 @@ import * as stylex from "@stylexjs/stylex";
 import type {
   RuntimeOperatorActionControl,
   RuntimePreparedConfirmation,
-} from "@brains/plugins";
+} from "@brains/sdk/internal/service-runtime";
 import {
   useContext,
   useEffect,
@@ -18,24 +16,25 @@ import {
   type ReactElement,
 } from "react";
 import { OperatorRendererHostContext } from "./operator-view-host";
+import { plainRecord } from "./operator-action-values";
 import type {
   OperatorControlVariant,
-  OperatorViewComponents,
   OperatorJsonValue,
+  OperatorViewComponents,
   PresentedActionResult,
 } from "./operator-view-host";
 
-/**
- * What an operator is told when an action fails.
- *
- * Both action handlers used to answer a bare "Action failed.", discarding the
- * reason the caller returned. An operator reading that has nothing to act on,
- * so the message carries the cause when there is one.
- */
-export function actionFailureMessage(error: unknown): string {
-  const reason = error instanceof Error ? error.message.trim() : "";
-  return reason ? `Action failed: ${reason}` : "Action failed.";
-}
+import { OperatorSource } from "./operator-source";
+import {
+  ActionResult,
+  actionFailureMessage,
+  presentedActionResult,
+} from "./operator-action-result";
+import {
+  ActionFormFields,
+  actionFormInput,
+  clearSecretFormFields,
+} from "./operator-action-form";
 
 function isPreparedConfirmation(
   value: unknown,
@@ -53,259 +52,38 @@ function isPreparedConfirmation(
   );
 }
 
+/**
+ * A launch action's destination, held to https before the browser moves: the
+ * runtime checked it against the action's declared origins, and the host
+ * refuses anything that could run in this page.
+ */
+function launchDestination(value: unknown): string | null {
+  if (
+    typeof value !== "object" ||
+    value === null ||
+    !("kind" in value) ||
+    value.kind !== "launch" ||
+    !("url" in value) ||
+    typeof value.url !== "string"
+  ) {
+    return null;
+  }
+  try {
+    const url = new URL(value.url);
+    return url.protocol === "https:" ? url.href : null;
+  } catch {
+    // An address that does not parse is not one to open.
+    return null;
+  }
+}
+
+function openExternally(url: string): void {
+  window.location.assign(url);
+}
+
 interface AwaitingConfirmation {
   readonly summary: string;
   readonly invocation: RuntimeOperatorActionControl;
-}
-
-function isJsonValue(value: unknown): value is OperatorJsonValue {
-  if (
-    value === null ||
-    typeof value === "string" ||
-    typeof value === "number" ||
-    typeof value === "boolean"
-  ) {
-    return true;
-  }
-  if (Array.isArray(value)) return value.every(isJsonValue);
-  if (typeof value !== "object") return false;
-  return Object.values(value).every(isJsonValue);
-}
-
-function plainRecord(
-  value: unknown,
-): Partial<Record<string, OperatorJsonValue>> | undefined {
-  if (value === null || typeof value !== "object" || Array.isArray(value)) {
-    return undefined;
-  }
-  const result: Record<string, OperatorJsonValue> = {};
-  for (const [key, candidate] of Object.entries(value)) {
-    if (!isJsonValue(candidate)) return undefined;
-    result[key] = candidate;
-  }
-  return result;
-}
-
-function actionFormInput(
-  action: RuntimeOperatorActionControl,
-  data: FormData,
-): Record<string, OperatorJsonValue> {
-  const input: Record<string, OperatorJsonValue> = {};
-  for (const [name, value] of Object.entries(plainRecord(action.input) ?? {})) {
-    if (value !== undefined) input[name] = value;
-  }
-  for (const field of action.form?.fields ?? []) {
-    if (field.control === "checkbox") {
-      input[field.name] = data.has(field.name);
-      continue;
-    }
-    const value = data.get(field.name);
-    if (typeof value !== "string") continue;
-    if (!field.required && value === "") {
-      delete input[field.name];
-      continue;
-    }
-    input[field.name] = field.control === "number" ? Number(value) : value;
-  }
-  return input;
-}
-
-function clearSecretFormFields(
-  action: RuntimeOperatorActionControl,
-  form: HTMLFormElement,
-): void {
-  for (const field of action.form?.fields ?? []) {
-    if (!field.secret) continue;
-    const control = form.elements.namedItem(field.name);
-    if (control && "value" in control) control.value = "";
-  }
-}
-
-export function presentedActionResult(
-  action: RuntimeOperatorActionControl,
-  value: unknown,
-): PresentedActionResult | null {
-  if (!action.result) return null;
-  const output = plainRecord(value);
-  if (!output) return null;
-  const fields = action.result.fields.flatMap((field) => {
-    const candidate = output[field.name];
-    if (candidate === undefined) return [];
-    if (
-      candidate !== null &&
-      typeof candidate !== "string" &&
-      typeof candidate !== "number" &&
-      typeof candidate !== "boolean"
-    ) {
-      return [];
-    }
-    return [
-      {
-        name: field.name,
-        label: field.label,
-        value: candidate === null ? "—" : String(candidate),
-        copyable: field.copyable === true,
-        sensitive: field.sensitive === true,
-      },
-    ];
-  });
-  return { title: action.result.title, fields };
-}
-
-export function ActionResult(props: {
-  result: PresentedActionResult;
-  onDismiss?: (() => void) | undefined;
-}): ReactElement {
-  const { Button } = useContext(OperatorRendererHostContext).components;
-  const frame = stylex.props(resultStyles.frame);
-  return (
-    <section
-      {...frame}
-      className={`declarative-action-result ${frame.className ?? ""}`}
-      data-operator-action-result=""
-      aria-live="polite"
-    >
-      <strong {...stylex.props(resultStyles.title)}>
-        {props.result.title}
-      </strong>
-      <dl {...stylex.props(resultStyles.list)}>
-        {props.result.fields.map((field) => (
-          <div
-            {...stylex.props(resultStyles.row)}
-            key={field.name}
-            data-sensitive={field.sensitive || undefined}
-          >
-            <dt {...stylex.props(resultStyles.term)}>{field.label}</dt>
-            <dd {...stylex.props(resultStyles.value)}>
-              <code {...stylex.props(resultStyles.code)} title={field.value}>
-                {field.value}
-              </code>
-              {field.copyable && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  onClick={() =>
-                    void navigator.clipboard.writeText(field.value)
-                  }
-                  xstyle={resultStyles.copy}
-                >
-                  Copy
-                </Button>
-              )}
-            </dd>
-          </div>
-        ))}
-      </dl>
-      {props.onDismiss && (
-        <Button type="button" variant="ghost" onClick={props.onDismiss}>
-          Dismiss
-        </Button>
-      )}
-    </section>
-  );
-}
-
-function ActionFormFields(props: {
-  action: RuntimeOperatorActionControl;
-}): ReactElement {
-  const { Input, Select, engine } = useContext(
-    OperatorRendererHostContext,
-  ).components;
-  const controlStyles = { xstyle: engine === "css" && fieldStyles.control };
-  const initial = plainRecord(props.action.input) ?? {};
-  const [selected, setSelected] = useState<Record<string, string>>(() =>
-    Object.fromEntries(
-      (props.action.form?.fields ?? []).flatMap((field) => {
-        if (field.control !== "select") return [];
-        const value = initial[field.name];
-        const selectedValue =
-          typeof value === "string" ? value : field.options?.[0]?.value;
-        return selectedValue ? [[field.name, selectedValue]] : [];
-      }),
-    ),
-  );
-  return (
-    <>
-      {props.action.form?.fields.map((field) => {
-        const value = initial[field.name];
-        const label =
-          field.labelBy?.values.find(
-            (candidate) =>
-              candidate.value === selected[field.labelBy?.field ?? ""],
-          )?.label ?? field.label;
-        if (field.control === "checkbox") {
-          return (
-            <label
-              key={field.name}
-              {...stylex.props(fieldStyles.label, fieldStyles.checkboxLabel)}
-            >
-              <input
-                {...stylex.props(
-                  engine === "css" && fieldStyles.control,
-                  fieldStyles.checkbox,
-                )}
-                name={field.name}
-                type="checkbox"
-                defaultChecked={value === true}
-              />
-              <span>{label}</span>
-            </label>
-          );
-        }
-        if (field.control === "select") {
-          return (
-            <label key={field.name} {...stylex.props(fieldStyles.label)}>
-              <span>{label}</span>
-              <Select
-                {...controlStyles}
-                name={field.name}
-                defaultValue={typeof value === "string" ? value : undefined}
-                required={field.required}
-                onChange={(event) =>
-                  setSelected((current) => ({
-                    ...current,
-                    [field.name]: event.target.value,
-                  }))
-                }
-              >
-                {field.options?.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </Select>
-            </label>
-          );
-        }
-        const defaultValue =
-          !field.secret &&
-          (typeof value === "string" || typeof value === "number")
-            ? value
-            : "";
-        return (
-          <label key={field.name} {...stylex.props(fieldStyles.label)}>
-            <span>{label}</span>
-            <Input
-              {...controlStyles}
-              name={field.name}
-              type={
-                field.secret
-                  ? "password"
-                  : field.control === "url"
-                    ? "url"
-                    : field.control === "number"
-                      ? "number"
-                      : "text"
-              }
-              defaultValue={defaultValue}
-              required={field.required}
-              autoComplete={field.secret ? "new-password" : undefined}
-            />
-          </label>
-        );
-      })}
-    </>
-  );
 }
 
 /**
@@ -317,8 +95,32 @@ function actionVariant(
   subordinate: boolean,
   primary: boolean,
 ): OperatorControlVariant {
-  if (action.confirmation) return "danger";
+  // Destroying, not asking for confirmation, makes an action a danger.
+  if (action.destructive) return "danger";
   return subordinate ? "link" : primary ? "primary" : "secondary";
+}
+
+/** Input that says which version was read, rather than what is acted on. */
+const isVersion = (name: string): boolean =>
+  /^idempotencyKey$|revision$/i.test(name);
+
+/** What a form acts on, whatever anyone changed about it since. */
+function formTarget(action: RuntimeOperatorActionControl): string {
+  const fields = new Set(action.form?.fields.map(({ name }) => name));
+  return JSON.stringify([
+    action.actionId,
+    Object.entries(plainRecord(action.input) ?? {}).filter(
+      ([name]) => !fields.has(name) && !isVersion(name),
+    ),
+  ]);
+}
+
+/** A form someone is writing in, and the version of its subject they read. */
+interface HeldForm {
+  readonly target: string;
+  readonly key: string;
+  readonly versions: Readonly<Record<string, OperatorJsonValue>>;
+  readonly original: RuntimeOperatorActionControl;
 }
 
 export function OperatorActionButton(props: {
@@ -327,18 +129,69 @@ export function OperatorActionButton(props: {
   subordinate?: boolean;
   primary?: boolean;
   components?: OperatorViewComponents | undefined;
+  /** Offered only when the host has an unfinished form to discard. */
+  onDiscardDraft?: (() => void) | undefined;
+  formHint?: string | undefined;
+  /** Its form open from the start: the page was reached to fill it in. */
+  opened?: boolean | undefined;
+  /**
+   * One of a menu's actions: a form opens in place under its button, so the
+   * menu keeps its title and every action stays a row alike.
+   */
+  inMenu?: boolean | undefined;
+  /** It succeeded, with nothing to read here: the change is the feedback. */
+  onDone?: (() => void) | undefined;
 }): ReactElement {
   const host = useContext(OperatorRendererHostContext);
   const components = props.components ?? host.components;
   const { Button, ConfirmDialog, Disclosure } = components;
   const titleId = useId();
-  const actionKey = `${props.action.actionId}:${JSON.stringify(props.action.input)}`;
+  // A refreshed disclosure gets a fresh request key for the next submit.
+  // It is not a different form: keep the sheet and its one-time receipt open.
+  // Only the React identity omits the key, never the submitted input.
+  const inPlace = props.action.form?.presentation === "in-place";
+  const identity =
+    props.action.form?.presentation === "disclosure"
+      ? plainRecord(props.action.input)
+      : undefined;
+  if (identity) delete identity["idempotencyKey"];
+  // Someone else may change what the form is about while it is written in. It
+  // then stays as it is, written against what was read, so nothing typed is
+  // lost and nothing unread is overwritten.
+  const [held, setHeld] = useState<HeldForm | null>(null);
+  const target = formTarget(props.action);
+  const holding = held?.target === target ? held : undefined;
+  const actionKey =
+    holding?.key ??
+    `${props.action.actionId}:${JSON.stringify(identity ?? props.action.input)}`;
+  const hold = (newDraft = false): void => {
+    if (holding && !newDraft) return;
+    setHeld({
+      target,
+      key: actionKey,
+      original: props.action,
+      versions: Object.fromEntries(
+        Object.entries(plainRecord(props.action.input) ?? {}).flatMap(
+          ([name, value]) =>
+            value !== undefined && name !== "idempotencyKey" && isVersion(name)
+              ? [[name, value]]
+              : [],
+        ),
+      ),
+    });
+  };
   const mounted = useRef(true);
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState("");
   const [failed, setFailed] = useState(false);
   const [awaiting, setAwaiting] = useState<AwaitingConfirmation | null>(null);
   const [result, setResult] = useState<PresentedActionResult | null>(null);
+  // Bumped when a form succeeds with nothing to report: the form remounts
+  // empty, and a disclosure closes, so the change itself is the feedback.
+  const [completions, setCompletions] = useState(0);
+  // A menu's form, open under its button.
+  const [expanded, setExpanded] = useState(false);
+  const [discarding, setDiscarding] = useState(false);
 
   useEffect(() => {
     mounted.current = true;
@@ -360,13 +213,51 @@ export function OperatorActionButton(props: {
     setResult(null);
     try {
       const output = await props.onAction(invocation);
+      if (mounted.current && !inPlace) setHeld(null);
+      if (invocation.launch) {
+        const destination = launchDestination(output);
+        if (!destination) {
+          throw new Error(
+            "This action did not answer with a safe address to open",
+          );
+        }
+        (host.onExternalLaunch ?? openExternally)(destination);
+        return;
+      }
       const presented = presentedActionResult(invocation, output);
-      if (mounted.current) {
+      if (mounted.current && inPlace && !presented) setHeld(null);
+      // Something to read here, where the action was taken.
+      let reported = false;
+      if (
+        presented &&
+        !invocation.form &&
+        components.persistButtonResults &&
+        host.onDetachedActionResult
+      ) {
+        // Query invalidation can remove the initiating button either side of
+        // this promise resolving. Use the same receipt in both cases.
+        host.onDetachedActionResult(presented);
+      } else if (mounted.current) {
         setResult(presented);
-        setMessage("Completed.");
+        if (presented || !invocation.form) {
+          const accepted =
+            typeof output === "object" &&
+            output !== null &&
+            "accepted" in output &&
+            output.accepted === true;
+          reported = accepted || presented !== null;
+          // A returned result may describe a refusal. Let it speak for
+          // itself instead of announcing success above it.
+          if (accepted) setMessage("Request accepted.");
+          else if (!presented) setMessage("Completed.");
+        } else {
+          setCompletions((count) => count + 1);
+          setExpanded(false);
+        }
       } else if (presented) {
         host.onDetachedActionResult?.(presented);
       }
+      if (!reported) props.onDone?.();
     } catch (error) {
       if (mounted.current) {
         setMessage(actionFailureMessage(error));
@@ -421,112 +312,281 @@ export function OperatorActionButton(props: {
     }
   };
 
+  const dismissResult = (): void => {
+    setHeld(null);
+    setResult(null);
+    setMessage("");
+    setCompletions((count) => count + 1);
+  };
   const ActionControl = props.action.form ? "div" : "span";
-  const formStyles = stylex.props(formLayout.form);
+  const quick =
+    components.compactMatrix === true &&
+    props.action.form?.presentation !== "disclosure" &&
+    props.action.form?.fields.length === 1 &&
+    props.action.form.fields[0]?.control === "text";
+  const formStyles = stylex.props(formLayout.form, quick && formLayout.quick);
+  const external = props.action.form && components.formState?.(props.action);
+  const submitting = pending || external?.pending === true;
+  const disabled =
+    submitting || external?.disabled === true || props.action.disabled === true;
+  const hint = props.formHint ?? external?.review;
+  const submit = props.action.form && (
+    <Button
+      xstyle={formLayout.submit}
+      type="submit"
+      variant={actionVariant(
+        props.action,
+        props.subordinate === true,
+        props.primary === true,
+      )}
+      disabled={disabled}
+    >
+      {submitting
+        ? inPlace
+          ? "Saving…"
+          : "Working…"
+        : (props.action.form.submitLabel ?? props.action.label)}
+    </Button>
+  );
   const actionForm = props.action.form ? (
     <form
-      key={actionKey}
+      key={`${actionKey}:${completions}`}
       {...formStyles}
-      className={`declarative-action-form ${formStyles.className ?? ""}`}
+      data-action-form=""
+      inert={inPlace && pending}
+      onFocus={(event) => {
+        if (!inPlace || !event.target.matches("input, textarea, select"))
+          return;
+        event.currentTarget
+          .querySelector("[data-last-field]")
+          ?.removeAttribute("data-last-field");
+        event.target.setAttribute("data-last-field", "");
+      }}
+      onInput={(event) => {
+        // Editing after checking an uncertain append starts a new draft
+        // against the visible revision, without replacing the focused input.
+        const newDraft = !!external?.review && !inPlace;
+        if (newDraft) {
+          setMessage("");
+          setResult(null);
+        }
+        hold(newDraft);
+        if (!inPlace || !holding) return;
+        // Compare with what was opened, not a teammate's later revision.
+        const form = event.currentTarget;
+        const initial = plainRecord(holding.original.input);
+        const data = new FormData(form);
+        const changed = holding.original.form?.fields.some(
+          ({ name, control }) =>
+            control === "checkbox"
+              ? data.has(name) !== (initial?.[name] === true)
+              : data.has(name) &&
+                data.get(name) !== String(initial?.[name] ?? ""),
+        );
+        form.toggleAttribute("data-unsaved", changed);
+      }}
       onSubmit={(event) => {
         event.preventDefault();
+        if (disabled) return;
         const input = actionFormInput(
           props.action,
           new FormData(event.currentTarget),
         );
         clearSecretFormFields(props.action, event.currentTarget);
-        void start({ ...props.action, input });
+        void start({
+          ...props.action,
+          input: { ...input, ...holding?.versions },
+        });
       }}
     >
-      <ActionFormFields action={props.action} />
-      <Button
-        xstyle={formLayout.submit}
-        type="submit"
-        variant={actionVariant(
-          props.action,
-          props.subordinate === true,
-          props.primary === true,
-        )}
-        disabled={pending || props.action.disabled === true}
-      >
-        {pending
-          ? "Working…"
-          : (props.action.form.submitLabel ?? props.action.label)}
-      </Button>
-      {message && (
+      {hint && (
+        <p role="status" {...stylex.props(formLayout.feedback)}>
+          {hint}
+        </p>
+      )}
+      <ActionFormFields
+        action={inPlace && holding ? holding.original : props.action}
+      />
+      {props.onDiscardDraft ? (
+        <div {...stylex.props(formLayout.feedback, actionLayout.group)}>
+          {submit}
+          <Button
+            type="button"
+            variant="ghost"
+            disabled={pending}
+            onClick={() => setDiscarding(true)}
+          >
+            Discard draft
+          </Button>
+        </div>
+      ) : inPlace ? (
+        <div {...stylex.props(formLayout.feedback, actionLayout.group)}>
+          {submit}
+          <Button
+            type="button"
+            variant="ghost"
+            disabled={pending}
+            onClick={() => {
+              dismissResult();
+              setExpanded(false);
+            }}
+          >
+            Cancel
+          </Button>
+        </div>
+      ) : (
+        submit
+      )}
+      {message && !external?.review && (
         <small
-          className={failed ? "status status-error" : "status"}
+          className={[
+            failed ? "status status-error" : "status",
+            stylex.props(
+              rendererLayout.message,
+              quick && formLayout.feedback,
+              failed && rendererLayout.error,
+            ).className,
+          ]
+            .filter(Boolean)
+            .join(" ")}
+          data-tone={failed ? "error" : undefined}
           aria-live="polite"
         >
           {message}
         </small>
       )}
-      {result && <ActionResult result={result} />}
+      {result &&
+        (quick ? (
+          <div {...stylex.props(formLayout.feedback)}>
+            <ActionResult result={result} />
+          </div>
+        ) : (
+          <ActionResult result={result} />
+        ))}
     </form>
   ) : null;
+  // A button outside the renderer (a page head's) hands its controls on to
+  // the form it opens, which reads them from the host.
   return (
-    <>
-      <ActionControl
-        {...stylex.props(rendererLayout.control)}
-        data-control-engine={components.engine}
-      >
-        {props.action.form ? (
-          props.action.form.presentation === "disclosure" ? (
-            <Disclosure
-              key={actionKey}
-              className="declarative-action-disclosure"
-              presentation="action"
-              triggerVariant={props.primary ? "primary" : undefined}
-              title={props.action.label}
-              triggerLabel={props.action.label}
-            >
-              {actionForm}
-            </Disclosure>
-          ) : (
-            actionForm
-          )
-        ) : (
-          <Button
-            type="button"
-            variant={actionVariant(
-              props.action,
-              props.subordinate === true,
-              props.primary === true,
-            )}
-            disabled={pending || props.action.disabled === true}
-            onClick={() => void start(props.action)}
-          >
-            {pending ? "Working…" : props.action.label}
-          </Button>
-        )}
-        {!props.action.form && message && (
-          <small
-            {...stylex.props(
-              rendererLayout.message,
-              failed && rendererLayout.error,
-            )}
-            aria-live="polite"
-          >
-            {message}
-          </small>
-        )}
-        {!props.action.form && result && <ActionResult result={result} />}
-      </ActionControl>
-      {awaiting && (
-        <ConfirmDialog
-          mark="!"
-          title="Run this workspace action?"
-          titleId={titleId}
-          cancelLabel="Cancel"
-          confirmLabel={pending ? "Working…" : "Confirm action"}
-          pending={pending}
-          onCancel={() => setAwaiting(null)}
-          onConfirm={() => void run(awaiting.invocation)}
+    <OperatorRendererHostContext.Provider value={{ ...host, components }}>
+      <>
+        <ActionControl
+          {...stylex.props(
+            rendererLayout.control,
+            (quick || inPlace) && formLayout.full,
+          )}
+          data-control-engine={components.engine}
         >
-          <p>{awaiting.summary}</p>
-        </ConfirmDialog>
-      )}
-    </>
+          {props.action.form ? (
+            inPlace && !expanded ? (
+              <WordsInPlace
+                action={props.action}
+                onEdit={() => {
+                  hold();
+                  setExpanded(true);
+                }}
+              />
+            ) : props.action.form.presentation === "disclosure" &&
+              props.inMenu ? (
+              <>
+                <Button
+                  type="button"
+                  variant={actionVariant(props.action, false, false)}
+                  aria-expanded={expanded}
+                  disabled={props.action.disabled === true}
+                  onClick={() => setExpanded((open) => !open)}
+                >
+                  {props.action.label}
+                </Button>
+                {expanded && actionForm}
+              </>
+            ) : props.action.form.presentation === "disclosure" ? (
+              <Disclosure
+                key={`${actionKey}:${completions}`}
+                className="declarative-action-disclosure"
+                presentation="action"
+                triggerVariant={props.primary ? "primary" : undefined}
+                title={props.action.label}
+                triggerLabel={props.action.label}
+                {...(props.opened && !completions ? { defaultOpen: true } : {})}
+                onOpenChange={(open) => {
+                  if (!open && result) dismissResult();
+                }}
+              >
+                {result ? (
+                  <ActionResult result={result} onDismiss={dismissResult} />
+                ) : (
+                  actionForm
+                )}
+              </Disclosure>
+            ) : (
+              actionForm
+            )
+          ) : (
+            <Button
+              type="button"
+              xstyle={
+                components.compactMatrix &&
+                !props.inMenu &&
+                formLayout.compactAction
+              }
+              variant={actionVariant(
+                props.action,
+                props.subordinate === true,
+                props.primary === true,
+              )}
+              disabled={pending || props.action.disabled === true}
+              onClick={() => void start(props.action)}
+            >
+              {pending ? "Working…" : props.action.label}
+            </Button>
+          )}
+          {!props.action.form && message && (
+            <small
+              {...stylex.props(
+                rendererLayout.message,
+                failed && rendererLayout.error,
+              )}
+              aria-live="polite"
+            >
+              {message}
+            </small>
+          )}
+          {!props.action.form && result && <ActionResult result={result} />}
+        </ActionControl>
+        {discarding && props.onDiscardDraft && (
+          <ConfirmDialog
+            mark="!"
+            title="Discard draft?"
+            titleId={titleId}
+            cancelLabel="Keep editing"
+            confirmLabel="Discard draft"
+            onCancel={() => setDiscarding(false)}
+            onConfirm={() => {
+              setDiscarding(false);
+              props.onDiscardDraft?.();
+              dismissResult();
+            }}
+          >
+            <p>This clears the unfinished form. You can’t undo this.</p>
+          </ConfirmDialog>
+        )}
+        {awaiting && (
+          <ConfirmDialog
+            mark="!"
+            title="Run this workspace action?"
+            titleId={titleId}
+            cancelLabel="Cancel"
+            confirmLabel={pending ? "Working…" : "Confirm action"}
+            pending={pending}
+            onCancel={() => setAwaiting(null)}
+            onConfirm={() => void run(awaiting.invocation)}
+          >
+            <p>{awaiting.summary}</p>
+          </ConfirmDialog>
+        )}
+      </>
+    </OperatorRendererHostContext.Provider>
   );
 }
 
@@ -537,25 +597,31 @@ export function Actions(props: {
   label?: string;
   triggerLabel?: string | undefined;
   align?: "end";
+  /**
+   * Subordinate actions go in a menu once there are several; what follows a
+   * row's lead actions always does.
+   */
+  menu?: boolean | undefined;
 }): ReactElement | null {
   const { Disclosure } = useContext(OperatorRendererHostContext).components;
+  const [open, setOpen] = useState(false);
   if (props.actions.length === 0) return null;
-  const grouped = props.subordinate === true && props.actions.length > 1;
+  const grouped =
+    props.subordinate === true && (props.menu ?? props.actions.length > 1);
   const layout = stylex.props(
     grouped ? actionLayout.menu : actionLayout.group,
     props.align === "end" && actionLayout.end,
   );
   const content = (
-    <div
-      {...layout}
-      className={`declarative-actions ${layout.className ?? ""}`}
-    >
+    <div {...layout} data-actions="">
       {props.actions.map((action, index) => (
         <OperatorActionButton
           key={`${action.actionId}:${action.capabilityId ?? "static"}:${index}`}
           action={action}
           onAction={props.onAction}
           subordinate={props.subordinate === true && !grouped}
+          inMenu={grouped}
+          onDone={() => setOpen(false)}
         />
       ))}
     </div>
@@ -566,10 +632,44 @@ export function Actions(props: {
       triggerLabel={props.triggerLabel ?? "Options"}
       triggerVariant="link"
       className="operator-actions-options"
+      open={open}
+      onOpenChange={setOpen}
     >
       {content}
     </Disclosure>
   ) : (
     content
+  );
+}
+
+/** The text an in-place form edits, read where it will be written. */
+function WordsInPlace(props: {
+  action: RuntimeOperatorActionControl;
+  onEdit: () => void;
+}): ReactElement {
+  const { components } = useContext(OperatorRendererHostContext);
+  const { Button, density } = components;
+  const input = plainRecord(props.action.input) ?? {};
+  const words = (props.action.form?.fields ?? []).flatMap((field) => {
+    const value = input[field.name];
+    return field.control === "textarea" && typeof value === "string" && value
+      ? [{ name: field.name, value }]
+      : [];
+  });
+  return (
+    <>
+      {words.map(({ name, value }) => (
+        <OperatorSource key={name} text={value} density={density} prose />
+      ))}
+      <Button
+        type="button"
+        xstyle={formLayout.submit}
+        variant="secondary"
+        disabled={props.action.disabled === true}
+        onClick={props.onEdit}
+      >
+        {props.action.label}
+      </Button>
+    </>
   );
 }

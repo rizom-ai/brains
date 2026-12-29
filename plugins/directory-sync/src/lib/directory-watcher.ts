@@ -1,6 +1,6 @@
 import type { Logger } from "@brains/utils/logger";
 import type { ImportResult, JobRequest } from "../types";
-import { EventHandler } from "./event-handler";
+import { EventHandler, type SettleWatchedRenames } from "./event-handler";
 import type { FileOperations } from "./file-operations";
 import { FileWatcher } from "./file-watcher";
 
@@ -13,6 +13,7 @@ export interface DirectoryWatcherOptions {
     ((job: JobRequest) => Promise<string | undefined>) | undefined;
   fileOperations: FileOperations;
   deleteOnFileRemoval: boolean;
+  settleRenames: SettleWatchedRenames;
 }
 
 export async function startDirectoryWatcherIfNeeded(
@@ -53,6 +54,7 @@ async function startDirectoryWatcher(
     jobQueueCallback,
     fileOperations,
     deleteOnFileRemoval,
+    settleRenames,
   } = options;
 
   const eventHandler = new EventHandler(
@@ -61,6 +63,7 @@ async function startDirectoryWatcher(
     jobQueueCallback,
     fileOperations,
     deleteOnFileRemoval,
+    settleRenames,
   );
 
   const fileWatcher = new FileWatcher({

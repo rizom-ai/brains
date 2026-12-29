@@ -170,7 +170,7 @@ describe("ActiveTurnSupervisor", () => {
       await Promise.allSettled([...turns, closing]);
     }
     expect(settled).toBe(true);
-    expect(supervisor.run(async () => "late")).rejects.toThrow(
+    await expect(supervisor.run(async () => "late")).rejects.toThrow(
       "Agent service has been shut down",
     );
   });

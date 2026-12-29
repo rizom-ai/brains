@@ -1,52 +1,76 @@
-import { BaseEntityAdapter } from "@brains/plugins";
+import {
+  generateMarkdownWithFrontmatter,
+  parseMarkdownWithFrontmatter,
+  parseTypedFrontmatter,
+} from "@brains/sdk/internal/entity-runtime";
+import { isPlainRecord } from "@brains/utils/predicates";
 import { z } from "@brains/utils/zod";
 import {
   mailItemFrontmatterSchema,
-  mailItemSchema,
+  withNestedSource,
   type MailItemEntity,
   type MailItemFrontmatter,
-  type MailItemMetadata,
 } from "../schemas/mail-item";
 
+/** A stored header in either form, read with its source nested. */
+const storedHeaderSchema = {
+  parse: (data: unknown): MailItemFrontmatter =>
+    mailItemFrontmatterSchema.parse(
+      isPlainRecord(data) ? withNestedSource(data) : data,
+    ),
+};
+
 const mailItemSummarySchema = z.string().min(1).max(1_000);
+const frontmatterRecordSchema = z.record(z.string(), z.unknown());
 
-export class MailItemAdapter extends BaseEntityAdapter<
-  MailItemEntity,
-  MailItemMetadata,
-  MailItemFrontmatter
-> {
-  constructor() {
-    super({
-      entityType: "mail-item",
-      purpose:
-        "A restricted, derived routing summary for an inbound email whose original remains in the mailbox.",
-      schema: mailItemSchema,
-      frontmatterSchema: mailItemFrontmatterSchema,
-    });
-  }
-
-  public createMailItemContent(
+/**
+ * How a mail item's document is written and read: the routing fields and
+ * the source in its header, the content-safe summary as its body, and the
+ * routing fields and thread position as its metadata. What triage, the
+ * projection and the declared type write and read with.
+ */
+export const mailItemAdapter: {
+  createMailItemContent(
+    frontmatter: MailItemFrontmatter,
+    summary: string,
+  ): string;
+  parseMailItemContent(content: string): {
+    frontmatter: MailItemFrontmatter;
+    summary: string;
+  };
+  fromMarkdown(markdown: string): Partial<MailItemEntity>;
+} = Object.freeze({
+  createMailItemContent(
     frontmatter: MailItemFrontmatter,
     summary: string,
   ): string {
-    return this.buildMarkdown(
+    return generateMarkdownWithFrontmatter(
       mailItemSummarySchema.parse(summary),
       mailItemFrontmatterSchema.parse(frontmatter),
     );
-  }
+  },
 
-  public parseMailItemContent(content: string): {
+  parseMailItemContent(content: string): {
     frontmatter: MailItemFrontmatter;
     summary: string;
   } {
     return {
-      frontmatter: this.parseFrontMatter(content, mailItemFrontmatterSchema),
-      summary: mailItemSummarySchema.parse(this.extractBody(content).trim()),
+      frontmatter: parseTypedFrontmatter(
+        "mail-item",
+        content,
+        storedHeaderSchema,
+      ),
+      summary: mailItemSummarySchema.parse(
+        parseMarkdownWithFrontmatter(
+          content,
+          frontmatterRecordSchema,
+        ).content.trim(),
+      ),
     };
-  }
+  },
 
-  public fromMarkdown(markdown: string): Partial<MailItemEntity> {
-    const { frontmatter } = this.parseMailItemContent(markdown);
+  fromMarkdown(markdown: string): Partial<MailItemEntity> {
+    const { frontmatter } = mailItemAdapter.parseMailItemContent(markdown);
     return {
       content: markdown,
       entityType: "mail-item",
@@ -57,6 +81,8 @@ export class MailItemAdapter extends BaseEntityAdapter<
         status: frontmatter.status,
         needsReply: frontmatter.needsReply,
         receivedAt: frontmatter.receivedAt,
+        bulk: frontmatter.bulk ?? false,
+        automated: frontmatter.automated ?? false,
         ...(frontmatter.source.threadKey
           ? { threadKey: frontmatter.source.threadKey }
           : {}),
@@ -65,7 +91,5 @@ export class MailItemAdapter extends BaseEntityAdapter<
           : {}),
       },
     };
-  }
-}
-
-export const mailItemAdapter: MailItemAdapter = new MailItemAdapter();
+  },
+});

@@ -1,10 +1,14 @@
 import {
   internalFullScope,
-  type BaseEntity,
   type ContentVisibility,
-} from "@brains/plugins";
+} from "@brains/sdk/internal/service-runtime";
+import type { BaseEntity } from "@brains/sdk/internal/entity-runtime";
 
 import { EntityPlacementError } from "./entity-placement-error";
+import type {
+  PendingDelete,
+  PendingDeleteTarget,
+} from "./pending-delete-registry";
 
 /** Refused IDs cannot become exportable by retrying; other failures stay pending. */
 async function materialize(effect: () => Promise<void>): Promise<boolean> {
@@ -31,10 +35,17 @@ export interface DurableEntityExportDeps<TCheckpoint = unknown> {
     entityType: string;
     id: string;
     visibilityScope?: ContentVisibility;
+    source?: true;
   }): Promise<BaseEntity | null>;
   writeEntity(entity: BaseEntity): Promise<void>;
   deleteEntityFile(entityType: string, entityId: string): Promise<void>;
-  isPendingRemoteDelete(entityType: string, entityId: string): boolean;
+  /** The remote deletion a pull recorded for this entity, while it is pending. */
+  pendingRemoteDelete(
+    entityType: string,
+    entityId: string,
+  ): Promise<PendingDelete | undefined>;
+  /** The remote deletion is over: its entity is gone, or was created again. */
+  completeRemoteDelete(target: PendingDeleteTarget): Promise<void>;
   commitAndPush?(): Promise<{
     pushed: boolean;
     checkpoint: TCheckpoint | null;
@@ -60,15 +71,23 @@ export async function drainDurableEntityExports<TCheckpoint = unknown>(
 ): Promise<DurableEntityExportResult> {
   const pending = await deps.listPendingEntityExports();
   const processed: DurableEntityExportIntent[] = [];
+  const unresolved: DurableEntityExportIntent[] = [];
   let changedFiles = false;
 
   for (const intent of pending) {
-    if (deps.isPendingRemoteDelete(intent.entityType, intent.entityId)) {
-      processed.push(intent);
-      continue;
-    }
+    const remoteDelete = await deps.pendingRemoteDelete(
+      intent.entityType,
+      intent.entityId,
+    );
 
     if (intent.operation === "delete") {
+      if (remoteDelete) {
+        // The entity is gone, so its remote deletion is done, whichever
+        // process ran it; the pull already removed the file.
+        await deps.completeRemoteDelete(remoteDelete);
+        processed.push(intent);
+        continue;
+      }
       const changed = await materialize(() =>
         deps.deleteEntityFile(intent.entityType, intent.entityId),
       );
@@ -83,11 +102,24 @@ export async function drainDurableEntityExports<TCheckpoint = unknown>(
       visibilityScope: internalFullScope(
         "directory sync drains durable exports across all visibility tiers",
       ),
+      // As stored: a declared type reads back its body alone, and the file is
+      // its stored document, frontmatter it does not write included.
+      source: true,
     });
+    if (remoteDelete) {
+      // Until its delete job runs, the entity the remote deleted would only
+      // write back the file the pull removed. One created since is another.
+      if (!entity || !createdSince(entity, remoteDelete)) {
+        processed.push(intent);
+        continue;
+      }
+      await deps.completeRemoteDelete(remoteDelete);
+    }
     if (!entity) {
-      throw new Error(
-        `Durable entity export cannot resolve upsert target ${intent.entityType}:${intent.entityId} at revision ${intent.revision}`,
-      );
+      // A delete committed after the listing replaces this intent; the next
+      // pass exports it. Whether one did is checked once the rest is settled.
+      unresolved.push(intent);
+      continue;
     }
     const changed = await materialize(() => deps.writeEntity(entity));
     processed.push(intent);
@@ -111,8 +143,40 @@ export async function drainDurableEntityExports<TCheckpoint = unknown>(
     await deps.saveCheckpoint(result.checkpoint);
   }
 
-  const acknowledged = await deps.acknowledgeEntityExports({
-    intents: processed,
-  });
+  const acknowledged =
+    processed.length > 0
+      ? await deps.acknowledgeEntityExports({ intents: processed })
+      : 0;
+  await requireSuperseded(deps, unresolved);
   return { processed: processed.length, acknowledged, pushed };
+}
+
+/** Whether the entity was created after its remote deletion was recorded. */
+function createdSince(
+  entity: BaseEntity,
+  remoteDelete: PendingDelete,
+): boolean {
+  return Date.parse(entity.created) > remoteDelete.recordedAt;
+}
+
+/** An upsert still pending at the same revision has no entity to write. */
+async function requireSuperseded(
+  deps: Pick<DurableEntityExportDeps, "listPendingEntityExports">,
+  unresolved: readonly DurableEntityExportIntent[],
+): Promise<void> {
+  if (unresolved.length === 0) return;
+  const pending = await deps.listPendingEntityExports();
+  const orphan = unresolved.find((intent) =>
+    pending.some(
+      (current) =>
+        current.entityType === intent.entityType &&
+        current.entityId === intent.entityId &&
+        current.revision === intent.revision,
+    ),
+  );
+  if (orphan) {
+    throw new Error(
+      `Durable entity export cannot resolve upsert target ${orphan.entityType}:${orphan.entityId} at revision ${orphan.revision}`,
+    );
+  }
 }

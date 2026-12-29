@@ -1,11 +1,7 @@
 import type { JSX } from "react";
 import { calculateReadingTime } from "@brains/utils/string-utils";
-import {
-  MarkdownContent,
-  Head,
-  CoverImage,
-  formatDate,
-} from "@brains/ui-library";
+import { MarkdownContent, formatDate } from "@rizom/brain-ui";
+import { Head, CoverImage } from "@rizom/brain-ui/internal";
 import type { BlogPostView } from "./blog-view-schema";
 
 export interface BlogPostProps {
@@ -74,7 +70,7 @@ const PostBreadcrumb = ({ post }: { post: BlogPostView }): JSX.Element => {
               ) : (
                 <a
                   href={item.href}
-                  className="text-inherit no-underline transition-colors duration-150 hover:text-brand"
+                  className="text-inherit no-underline transition-colors duration-150 hover:text-accent-text"
                 >
                   {item.label}
                 </a>
@@ -102,6 +98,17 @@ const PostRail = ({
     aria-label="Post details"
     className="relative flex flex-row flex-wrap gap-6 border-t border-rule-strong pt-3.5 before:absolute before:-top-px before:left-0 before:h-px before:w-14 before:bg-accent md:flex-col md:gap-[18px] md:pt-[18px]"
   >
+    {post.frontmatter.author.trim() && (
+      <div className="flex min-w-0 flex-col gap-1">
+        <span className="font-mono text-[0.625rem] uppercase tracking-[0.18em] text-theme-light">
+          Author
+        </span>
+        <span className="text-sm text-theme [overflow-wrap:anywhere]">
+          {post.frontmatter.author.trim()}
+        </span>
+      </div>
+    )}
+
     {post.frontmatter.publishedAt && (
       <div className="flex flex-col gap-1">
         <span className="font-mono text-[0.625rem] uppercase tracking-[0.18em] text-theme-light">
@@ -141,7 +148,7 @@ const PostRail = ({
           {post.seriesUrl ? (
             <a
               href={post.seriesUrl}
-              className="border-b border-transparent text-inherit no-underline transition-colors duration-150 hover:border-brand hover:text-brand"
+              className="border-b border-transparent text-inherit no-underline transition-colors duration-150 hover:border-brand hover:text-accent-text"
             >
               {post.frontmatter.seriesName}
             </a>
@@ -192,7 +199,7 @@ const SeriesEndmatter = ({
             >
               {isCurrent ? (
                 <span className="contents" aria-current="page">
-                  <span className="pt-0.5 font-mono text-[0.6875rem] text-accent [font-variant-numeric:tabular-nums]">
+                  <span className="pt-0.5 font-mono text-[0.6875rem] text-accent-text [font-variant-numeric:tabular-nums]">
                     {index + 1}.
                   </span>
                   <span className="text-[15.5px] leading-[1.4] text-theme">
@@ -246,7 +253,7 @@ const AdjacentPosts = ({
           <span className="mb-2 block font-mono text-[0.65625rem] uppercase tracking-[0.18em] text-theme-light">
             ← Previous
           </span>
-          <span className="block font-heading text-[1.15rem] font-medium leading-[1.3] tracking-[-0.014em] text-heading transition-colors duration-150 [font-variation-settings:'opsz'_36,'SOFT'_40] group-hover:text-accent">
+          <span className="block font-heading text-[1.15rem] font-medium leading-[1.3] tracking-[-0.014em] text-heading transition-colors duration-150 [font-variation-settings:'opsz'_36,'SOFT'_40] group-hover:text-accent-text">
             {prevPost.frontmatter.title}
           </span>
         </a>
@@ -262,7 +269,7 @@ const AdjacentPosts = ({
           <span className="mb-2 block font-mono text-[0.65625rem] uppercase tracking-[0.18em] text-theme-light">
             Next →
           </span>
-          <span className="block font-heading text-[1.15rem] font-medium leading-[1.3] tracking-[-0.014em] text-heading transition-colors duration-150 [font-variation-settings:'opsz'_36,'SOFT'_40] group-hover:text-accent">
+          <span className="block font-heading text-[1.15rem] font-medium leading-[1.3] tracking-[-0.014em] text-heading transition-colors duration-150 [font-variation-settings:'opsz'_36,'SOFT'_40] group-hover:text-accent-text">
             {nextPost.frontmatter.title}
           </span>
         </a>
@@ -291,6 +298,9 @@ export const BlogPostTemplate = ({
         title={post.frontmatter.title}
         description={post.frontmatter.excerpt}
         {...(ogImage ? { ogImage } : {})}
+        {...(post.frontmatter.canonicalUrl
+          ? { canonicalUrl: post.frontmatter.canonicalUrl }
+          : {})}
         ogType="article"
       />
       <article className="blog-post-section bg-theme">
@@ -315,7 +325,7 @@ export const BlogPostTemplate = ({
             post.coverImageHeight && (
               <CoverImage
                 src={post.coverImageUrl}
-                alt={post.frontmatter.title}
+                alt={post.coverImageAlt ?? post.frontmatter.title}
                 width={post.coverImageWidth}
                 height={post.coverImageHeight}
                 {...(post.coverImageSrcset

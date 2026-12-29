@@ -1,6 +1,5 @@
 import type { JSX } from "react";
-import type { PaginationInfo } from "@brains/plugins";
-import { Head, Pagination } from "@brains/ui-library";
+import { Head, Pagination } from "@rizom/brain-ui/internal";
 import type { AgentStatus } from "../schemas/agent";
 import type { AgentView } from "./agent-view";
 import {
@@ -11,6 +10,7 @@ import {
   extractDomain,
   isSightedAgent,
 } from "./shared";
+import { type PaginationInfo } from "@brains/sdk/internal/presentation";
 
 export interface AgentListProps {
   agents: AgentView[];
@@ -82,8 +82,8 @@ const AgentCard = ({ agent }: { agent: AgentView }): JSX.Element => {
   return (
     <a
       href={url}
-      className={`relative overflow-hidden flex flex-col p-5 sm:px-7 sm:py-6 rounded-md border border-theme bg-theme-subtle hover:border-brand hover:shadow-lg transition-all ${
-        isArchived ? "opacity-55" : ""
+      className={`relative overflow-hidden flex flex-col p-5 sm:px-7 sm:py-6 rounded-md border border-theme hover:border-brand hover:shadow-lg transition-all ${
+        isArchived ? "border-dashed bg-theme" : "bg-theme-subtle"
       }`}
       style={
         isSighted
@@ -110,7 +110,7 @@ const AgentCard = ({ agent }: { agent: AgentView }): JSX.Element => {
           </>
         ) : (
           <>
-            <span className="text-brand font-medium">
+            <span className="text-accent-text font-medium">
               {extractDomain(frontmatter.url)}
             </span>
             {frontmatter.organization && (
@@ -163,7 +163,7 @@ const StatTab = ({
     </span>
     <span
       className={`font-mono text-[11px] uppercase tracking-[0.12em] ${
-        active ? "text-brand" : "text-theme-muted"
+        active ? "text-accent-text" : "text-theme-muted"
       }`}
     >
       {label}
@@ -243,7 +243,7 @@ export const AgentListTemplate = ({
           <div className="relative">
             <DotPattern />
             <div className="relative pt-8 pb-2">
-              <div className="font-mono text-[11.5px] font-medium uppercase tracking-[0.18em] text-brand mb-3.5">
+              <div className="font-mono text-[11.5px] font-medium uppercase tracking-[0.18em] text-accent-text mb-3.5">
                 Agent network
               </div>
               <h1 className="font-heading font-semibold text-5xl md:text-6xl leading-none tracking-tight text-heading mb-4">

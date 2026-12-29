@@ -15,6 +15,8 @@ export interface GitNetwork {
    * credential goes: not the remote URL, not argv, not `.git/config`.
    */
   credentialEnv?: Record<string, string> | undefined;
+  /** Recheck the saved permission and destination immediately before each transfer. */
+  authorize?: (() => Promise<Record<string, string>>) | undefined;
 }
 
 /**
@@ -34,6 +36,16 @@ export class GitStallError extends Error {
   }
 }
 
+/**
+ * With prompts disabled and the helper chain reset, Git reports a request
+ * for credentials as an unreadable username. A server can also challenge
+ * a rejected token, so don't claim a credential was definitely absent.
+ */
+function missingCredentialHint(detail: string): string {
+  if (!detail.includes("could not read Username")) return "";
+  return ". The remote requires authentication. For a content repo configured in brain.yaml, check GIT_SYNC_TOKEN and git.authToken.";
+}
+
 /** Run a network Git command through Bun's owned subprocess API. */
 export async function runGitCommandWithStallTimeout(
   net: GitNetwork,
@@ -43,6 +55,10 @@ export async function runGitCommandWithStallTimeout(
   signal?.throwIfAborted();
 
   const { baseDir, timeoutMs } = net;
+  const credentialEnv = net.authorize
+    ? await net.authorize()
+    : net.credentialEnv;
+  signal?.throwIfAborted();
   let timerFiber: Fiber.Fiber<void, never> | null = null;
   let onStall = (): void => {};
   let onAbort = (): void => {};
@@ -61,9 +77,7 @@ export async function runGitCommandWithStallTimeout(
     // would see ESRCH, call the checkout unowned, and start a replacement
     // beside a push still writing to it. Staying in the broker group is what
     // makes "every Git descendant is gone" provable.
-    ...(net.credentialEnv
-      ? { env: { ...process.env, ...net.credentialEnv } }
-      : {}),
+    ...(credentialEnv ? { env: { ...process.env, ...credentialEnv } } : {}),
   });
   const cancelStallTimer = (): void => {
     if (!timerFiber) return;
@@ -176,7 +190,7 @@ export async function runGitCommandWithStallTimeout(
         text.replace(/\/\/[^@/\s]+@/g, "//<redacted>@");
       const detail = redact(stderr.trim() || stdout.trim());
       throw new Error(
-        `git ${args.map(redact).join(" ")} exited with ${exitCode}${detail ? `: ${detail}` : ""}`,
+        `git ${args.map(redact).join(" ")} exited with ${exitCode}${detail ? `: ${detail}` : ""}${missingCredentialHint(detail)}`,
       );
     }
     return stdout;

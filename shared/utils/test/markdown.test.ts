@@ -2,11 +2,89 @@ import { describe, it, expect } from "bun:test";
 import {
   parseMarkdown,
   firstMarkdownHeading,
+  markdownSections,
+  markdownLinks,
   generateMarkdown,
   updateFrontmatterField,
 } from "../src/markdown";
 
 describe("Markdown Utilities", () => {
+  it("rewrites literal link destinations without editing examples, labels or titles", () => {
+    const old = "https://example.org/old";
+    const page = "https://example.org/new#section";
+    const example = `\`${old}\`\n\n\`\`\`md\n[label](${old})\n\`\`\``;
+    const text = (url: string): string =>
+      `- [**${old}**](${url} "${old}") and <${url}>\n\n[other](${old}#keep) [ref][a]\n\n[a]: <${url}>\n\n${example}`;
+    expect(
+      markdownLinks(text(old)).rewrite((url) => (url === old ? page : url)),
+    ).toBe(text(page));
+  });
+
+  it("only offers destinations in use and unlinks missing references without touching code", () => {
+    const source = markdownLinks(
+      "[**yes**](cite:one) [no][x] `never [code](cite:foo)`\n\n[x]: cite:missing\n\n[unused]: cite:unused",
+    );
+    expect([...source.destinations]).toEqual(["cite:one", "cite:missing"]);
+    expect(
+      source
+        .rewrite((url) =>
+          url === "cite:one" ? "https://site.test/a(b)" : undefined,
+        )
+        .trim(),
+    ).toBe("[**yes**](<https://site.test/a(b)>) no `never [code](cite:foo)`");
+  });
+
+  it("locates literal links in the last paragraph before definitions, not in earlier prose or examples", () => {
+    const row = '[**Guide**][ref] · [Start](<cite:start> "title")';
+    const text = `See [earlier](cite:other).\n\n${row}\n\n[ref]: cite:guide`;
+    const { trailingBlock } = markdownLinks(text);
+    expect(text.slice(trailingBlock?.start, trailingBlock?.end)).toBe(row);
+    expect(trailingBlock?.separate).toBe(true);
+    expect(
+      trailingBlock?.links.map(({ start, end, url }) => [
+        text.slice(start, end),
+        url,
+      ]),
+    ).toEqual([
+      ["[**Guide**][ref]", "cite:guide"],
+      ['[Start](<cite:start> "title")', "cite:start"],
+    ]);
+    expect(
+      markdownLinks(`[ref]: cite:guide\n\n${row}`).trailingBlock?.separate,
+    ).toBe(false);
+    expect(
+      markdownLinks(`${text}\n\n\`\`\`\n${row}\n\`\`\``).trailingBlock,
+    ).toBeUndefined();
+    const list = `Body.\n\n## Reading\n\n- [Book](cite:book)`;
+    const block = markdownLinks(list).trailingBlock;
+    expect(block?.type).toBe("list");
+    expect(list.slice(block?.introStart, block?.start)).toBe("## Reading\n\n");
+    expect(
+      markdownLinks(list.slice(7)).trailingBlock?.introStart,
+    ).toBeUndefined();
+  });
+
+  it("does not leave a GFM autolink after rejecting a destination", () => {
+    const input =
+      "See https://wrong.test/page, <https://wrong.test/> and [the page](/bad).";
+    const text = markdownLinks(input).rewrite(() => undefined);
+    expect(text).toBe(
+      "See `https://wrong.test/page`, `https://wrong.test/` and the page.",
+    );
+    expect(markdownLinks(text).destinations.size).toBe(0);
+  });
+
+  it("indexes visible heading labels and bounded prose, not code or link targets", () => {
+    expect(
+      markdownSections(
+        '# Heading\n\n## <a name="intro"></a>First `step`\n\n[Source](https://example.org)\n\n```\n## Fake\n```\n\n### Next\n\n' +
+          "x".repeat(200),
+      ),
+    ).toEqual([
+      ["First step", "Source"],
+      ["Next", "x".repeat(180)],
+    ]);
+  });
   it("derives a plain title from ATX and Setext headings, not code or HTML", () => {
     expect(
       firstMarkdownHeading(
@@ -20,6 +98,15 @@ describe("Markdown Utilities", () => {
     ).toBe("A document title");
     expect(firstMarkdownHeading("A paragraph with no heading")).toBeUndefined();
     expect(firstMarkdownHeading("# First\n\n# Second")).toBe("First");
+  });
+
+  it("limits the derived title to headings of one depth when asked", () => {
+    expect(
+      firstMarkdownHeading("## Section\n\n# The Title", { depth: 1 }),
+    ).toBe("The Title");
+    expect(
+      firstMarkdownHeading("## Only a section", { depth: 1 }),
+    ).toBeUndefined();
   });
 
   describe("parseMarkdown", () => {

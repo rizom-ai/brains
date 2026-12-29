@@ -1,23 +1,6 @@
-const SHORT_MONTHS = [
-  "Jan",
-  "Feb",
-  "Mar",
-  "Apr",
-  "May",
-  "Jun",
-  "Jul",
-  "Aug",
-  "Sep",
-  "Oct",
-  "Nov",
-  "Dec",
-];
+import { capitalize } from "@brains/utils/string-utils";
 
-export function formatShortDate(iso: string): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  return `${SHORT_MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}`;
-}
+export { formatShortDate } from "@brains/utils/date";
 
 export function formatAge(iso: string, now: Date = new Date()): string {
   const then = new Date(iso);
@@ -37,5 +20,9 @@ export function channelLabel(
   channelId: string,
 ): string {
   const trimmed = channelName?.trim();
-  return `#${trimmed && trimmed.length > 0 ? trimmed : channelId}`;
+  if (trimmed && trimmed !== channelId) return `#${trimmed}`;
+  // A chat app's composite id ("discord:<guild>:<channel>") is no name: the
+  // app is the best label it has.
+  const [app, ...rest] = channelId.split(":");
+  return app && rest.length > 0 ? capitalize(app) : `#${channelId}`;
 }

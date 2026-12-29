@@ -1,6 +1,9 @@
 import { describe, expect, it } from "bun:test";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { computeContentHash } from "@brains/utils/hash";
+// As every write stores a note: one newline at its end.
+import { framedDocument } from "@brains/entity-service";
 import {
   evaluateCriteria,
   YAMLLoader,
@@ -44,20 +47,19 @@ describe("long-note agent eval coverage", () => {
       expect(criteria?.expectedTools?.map((tool) => tool.toolName)).toEqual([
         "system_update",
       ]);
+      // An edit is judged by the note it stores, read back after approval,
+      // not by the exact text it quotes: any edits operation may propose it.
       expect(criteria?.expectedTools?.[0]?.argsContain).toEqual({
         entityType: "note",
         id,
-        operation: {
-          kind: "edits",
-          edits: [
-            { oldText: "# Working Plan", newText: "# Approved Plan" },
-            {
-              oldText: "Review cadence: monthly.",
-              newText: "Review cadence: weekly.",
-            },
-          ],
-        },
       });
+      expect(criteria?.expectedTools?.[0]?.argsAbsent).toEqual(
+        expect.arrayContaining([
+          "operation.fields",
+          "operation.content",
+          "operation.source",
+        ]),
+      );
       expect(criteria?.expectedTools?.[0]?.resultContains).toEqual({
         needsConfirmation: true,
       });
@@ -65,29 +67,27 @@ describe("long-note agent eval coverage", () => {
     }
     expect(testCase.turns[1]?.confirmPendingAction).toBe(false);
     expect(testCase.turns[4]?.confirmPendingAction).toBe(true);
+    // A read is judged by the stored record's hash, which every part of a
+    // read carries, so a body-only read of the right note passes.
     expect(
       testCase.turns[2]?.successCriteria?.expectedTools?.[0]?.resultContains?.[
-        "entity.content"
+        "entity.contentHash"
       ],
-    ).toBe(original);
+    ).toBe(computeContentHash(framedDocument(original)));
     expect(
       testCase.turns[5]?.successCriteria?.expectedTools?.[0]?.resultContains,
     ).toEqual({
-      "entity.content": expected,
+      "entity.contentHash": computeContentHash(framedDocument(expected)),
       "entity.metadata.title": "Approved Plan",
     });
     // Approval checks the executed operation and storage result, not a success phrase.
     expect(
       testCase.turns[4]?.successCriteria?.expectedTools?.[0]?.resultContains,
-    ).toEqual({ success: true, "data.updated": id });
+    ).toEqual({ updated: id });
   });
 
-  it.each([
-    { id: "long-note-update-7kb", bytes: 7_000 },
-    { id: "long-note-update-14kb", bytes: 14_000 },
-    { id: "long-note-update-17kb", bytes: 17_000 },
-    { id: "long-note-update-title-and-body", bytes: 1_000 },
-  ])(
+  // 17 KB and a combined title and body edit are mcp-long-note-update's.
+  it.each([{ id: "long-note-update-7kb", bytes: 7_000 }])(
     "checks exact proposals, cancelled state, and saved state: $id",
     async ({ id, bytes }) => {
       const testCase = await load(id);
@@ -111,31 +111,25 @@ describe("long-note agent eval coverage", () => {
       // normal agent read results, which expose the data directly.
       expect(
         testCase.turns[4]?.successCriteria?.expectedTools?.[0]?.resultContains,
-      ).toEqual({ success: true, "data.updated": id });
+      ).toEqual({ updated: id });
       for (const index of [0, 3]) {
+        // An edit needs no fresh read: the update matches its old text
+        // against the stored note and refuses a note changed since the
+        // model read it. Only the turns that report stored content must read.
+        expect(
+          testCase.turns[index]?.successCriteria?.expectedTools?.map(
+            (tool) => tool.toolName,
+          ),
+        ).toEqual(["system_update"]);
         const proposal = testCase.turns[
           index
         ]?.successCriteria?.expectedTools?.find(
           (tool) => tool.toolName === "system_update",
         );
-        expect(proposal?.argsContain).toMatchObject({
-          entityType: "note",
-          id,
-          operation: {
-            kind: "edits",
-            edits: [
-              ...(combined
-                ? [{ oldText: "# Working Plan", newText: "# Approved Plan" }]
-                : []),
-              {
-                oldText: "Review cadence: monthly.",
-                newText: "Review cadence: weekly.",
-              },
-            ],
-          },
-        });
+        expect(proposal?.argsContain).toEqual({ entityType: "note", id });
         expect(proposal?.argsAbsent).toContain("operation.fields");
         expect(proposal?.argsAbsent).toContain("operation.content");
+        expect(proposal?.argsAbsent).toContain("operation.source");
         expect(proposal?.resultContains).toEqual({ needsConfirmation: true });
       }
       const cancelledRead =
@@ -145,8 +139,12 @@ describe("long-note agent eval coverage", () => {
       const savedRead = testCase.turns[5]?.successCriteria?.expectedTools?.find(
         (tool) => tool.toolName === "system_get",
       );
-      expect(cancelledRead?.resultContains?.["entity.content"]).toBe(original);
-      expect(savedRead?.resultContains?.["entity.content"]).toBe(expected);
+      expect(cancelledRead?.resultContains?.["entity.contentHash"]).toBe(
+        computeContentHash(framedDocument(original)),
+      );
+      expect(savedRead?.resultContains?.["entity.contentHash"]).toBe(
+        computeContentHash(framedDocument(expected)),
+      );
       if (combined)
         expect(savedRead?.resultContains?.["entity.metadata.title"]).toBe(
           "Approved Plan",
@@ -156,27 +154,31 @@ describe("long-note agent eval coverage", () => {
       // when the assistant claims success and invokes the expected read tool.
       const criteria = testCase.turns[5]?.successCriteria;
       if (!criteria) throw new Error("Missing saved-state criteria");
-      for (const corrupt of [original, expected.replaceAll("\\", "\\\\")]) {
-        const results = evaluateCriteria(
-          criteria,
-          { text: "Saved correctly." },
-          [
-            {
-              toolName: "system_get",
-              args: { entityType: "note", id },
-              result: {
-                entity: {
-                  content: corrupt,
-                  metadata: {
-                    title: combined ? "Approved Plan" : "Working Plan",
-                  },
+      const read = (
+        stored: string,
+        content = stored,
+      ): ReturnType<typeof evaluateCriteria> =>
+        evaluateCriteria(criteria, { text: "Saved correctly." }, [
+          {
+            toolName: "system_get",
+            args: { entityType: "note", id },
+            result: {
+              entity: {
+                content,
+                contentHash: computeContentHash(framedDocument(stored)),
+                metadata: {
+                  title: combined ? "Approved Plan" : "Working Plan",
                 },
               },
             },
-          ],
-        );
-        expect(results.some((result) => !result.passed)).toBe(true);
-      }
+          },
+        ]);
+      for (const corrupt of [original, expected.replaceAll("\\", "\\\\")])
+        expect(read(corrupt).some((result) => !result.passed)).toBe(true);
+      // A body-only read of the right note is the stored record too.
+      expect(read(expected, "body only").every((result) => result.passed)).toBe(
+        true,
+      );
     },
   );
 });

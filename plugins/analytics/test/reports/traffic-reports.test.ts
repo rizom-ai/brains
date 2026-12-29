@@ -5,7 +5,7 @@ import type {
   ContentVisibility,
 } from "@brains/plugins";
 import type { z } from "@brains/utils/zod";
-import { TrafficSnapshotPlugin } from "../../src/entity/plugin";
+import { createTrafficSnapshotPlugin } from "../analytics-plugins";
 import { entitySnapshotStore } from "../../src/lib/traffic-capture";
 import { trafficSnapshotAdapter } from "../../src/entity/adapter";
 import { isoWeekOf } from "../../src/lib/iso-week";
@@ -45,14 +45,14 @@ type EntityService = ReturnType<
 /** Stores the days as the capture would: one snapshot per ISO week. */
 async function brainWith(days: TrafficDay[]): Promise<EntityService> {
   const harness = createPluginHarness();
-  await harness.installPlugin(new TrafficSnapshotPlugin());
+  await harness.installPlugin(createTrafficSnapshotPlugin());
   const entityService = harness.getMockShell().getEntityService();
   const weeks = days.reduce((byWeek, d) => {
     const id = isoWeekOf(d.date).id;
     byWeek.set(id, [...(byWeek.get(id) ?? []), d]);
     return byWeek;
   }, new Map<string, TrafficDay[]>());
-  const store = entitySnapshotStore(entityService);
+  const store = entitySnapshotStore(entityService, entityService);
   for (const [id, weekDays] of weeks) {
     const week = isoWeekOf(weekDays[0]?.date ?? TODAY);
     const frontmatter = {
@@ -101,6 +101,26 @@ describe("traffic reports", () => {
   });
 
   describe("traffic-overview", () => {
+    it("asks for just the later week and returns both calendar weeks", async () => {
+      const { overview } = reports();
+      const brain = await brainWith([
+        day("2026-10-04", 3),
+        day("2026-10-05", 5),
+      ]);
+      const week = { startDate: "2026-10-05", endDate: "2026-10-11" };
+      expect(await run(overview, brain, week)).toMatchObject({
+        range: { ...week, days: 7 },
+        pageviews: 5,
+        previous: {
+          startDate: "2026-09-28",
+          endDate: "2026-10-04",
+          pageviews: 3,
+        },
+      });
+      expect(overview.description).toContain("only the later period");
+      expect(overview.description).toContain("last completed Monday–Sunday");
+    });
+
     it("totals the last days from the snapshots, against the period before", async () => {
       const brain = await brainWith([
         day("2026-10-08", 10),
@@ -125,6 +145,21 @@ describe("traffic reports", () => {
         missingDays: [],
         estimated: false,
       });
+    });
+
+    it("combines old shared link traffic without returning the stored keys", async () => {
+      const brain = await brainWith([
+        day("2026-10-11", 5, {
+          paths: [
+            { path: "/paperstage/" + "a".repeat(64), pageviews: 2 },
+            { path: "/paperstage/" + "b".repeat(64), pageviews: 3 },
+          ],
+        }),
+      ]);
+      const result = await run(reports().overview, brain, { days: 1 });
+      expect(result["topPaths"]).toEqual([
+        { path: "/paperstage/[private]", pageviews: 5 },
+      ]);
     });
 
     it("lists top pages without the owner's own pages, which it counts apart", async () => {

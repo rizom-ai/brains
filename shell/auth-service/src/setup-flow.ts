@@ -3,6 +3,8 @@ import { SerialQueue } from "@brains/utils/serial-queue";
 import type { PasskeyService } from "./passkey-service";
 import {
   setupTokenId,
+  type HandedOutSetupLink,
+  type SaveSetupTokenOptions,
   type TargetedSetupStatePersistence,
 } from "./setup-state-store";
 import { absoluteUrl } from "./issuer";
@@ -35,7 +37,11 @@ export interface ResolvedSetupToken {
 export interface SetupFlowOptions {
   setupStateStore: TargetedSetupStatePersistence;
   passkeyService: PasskeyService;
+  /** Whether anyone signs in without a passkey, through a linked brain. */
+  hasOtherSignIn?: () => Promise<boolean>;
   setupTokenTtlSeconds?: number;
+  /** Where a person lands after registering their first passkey; defaults to "/". */
+  resolveHomePath?: () => string;
   resolveSessionUserId?: (request: Request) => Promise<string | undefined>;
 }
 
@@ -46,18 +52,35 @@ export interface SetupFlowOptions {
 export class SetupFlow {
   private readonly setupStateStore: TargetedSetupStatePersistence;
   private readonly passkeyService: PasskeyService;
+  private readonly hasOtherSignIn: () => Promise<boolean>;
   private readonly setupTokenTtlSeconds: number;
   private readonly resolveSessionUserId:
     ((request: Request) => Promise<string | undefined>) | undefined;
   private readonly setupOperations = new SerialQueue();
+  private readonly resolveHomePath: () => string;
   private setupToken: SetupTokenState | undefined;
 
   constructor(options: SetupFlowOptions) {
     this.setupStateStore = options.setupStateStore;
     this.passkeyService = options.passkeyService;
+    this.hasOtherSignIn =
+      options.hasOtherSignIn ?? (async (): Promise<boolean> => false);
     this.setupTokenTtlSeconds =
       options.setupTokenTtlSeconds ?? DEFAULT_SETUP_TOKEN_TTL_SECONDS;
     this.resolveSessionUserId = options.resolveSessionUserId;
+    this.resolveHomePath = options.resolveHomePath ?? ((): string => "/");
+  }
+
+  /**
+   * Whether someone can sign in to this brain already, so the first-passkey
+   * setup link must not work: with a passkey, or through a linked brain once
+   * the last passkey is gone.
+   */
+  async isSetUp(): Promise<boolean> {
+    return (
+      (await this.passkeyService.hasCredentials()) ||
+      (await this.hasOtherSignIn())
+    );
   }
 
   ensureSetupToken(): Promise<SetupTokenState | undefined> {
@@ -71,7 +94,8 @@ export class SetupFlow {
     if (activeSetupToken) return activeSetupToken;
     const now = Math.floor(Date.now() / 1000);
     if (await this.setupStateStore.hasActiveSetupToken(now)) {
-      return (await this.setupStateStore.hasActiveSetupDelivery(now))
+      // Someone holds that link: another would end it.
+      return (await this.setupStateStore.handedOutSetupLink(now))
         ? undefined
         : this.createSetupToken();
     }
@@ -79,12 +103,14 @@ export class SetupFlow {
     return this.createSetupToken();
   }
 
-  private async createSetupToken(): Promise<SetupTokenState> {
+  private async createSetupToken(
+    options: SaveSetupTokenOptions = {},
+  ): Promise<SetupTokenState> {
     const setupToken = {
       token: `setup_${randomUUID()}`,
       expiresAt: Math.floor(Date.now() / 1000) + this.setupTokenTtlSeconds,
     };
-    await this.setupStateStore.saveSetupToken(setupToken);
+    await this.setupStateStore.saveSetupToken(setupToken, options);
     this.setupToken = setupToken;
     return setupToken;
   }
@@ -115,12 +141,20 @@ export class SetupFlow {
     const url = new URL(request.url);
     const token =
       url.searchParams.get("setup_token") ?? url.searchParams.get("token");
-    if (!token) return undefined;
+    return token ? this.resolveToken(token) : undefined;
+  }
+
+  async resolveToken(token: string): Promise<ResolvedSetupToken | undefined> {
     const target = await this.setupStateStore.getSetupTokenTarget(
       token,
       Math.floor(Date.now() / 1000),
     );
     return target ? { token, ...target } : undefined;
+  }
+
+  /** Where a person lands once they are in. */
+  homePath(): string {
+    return this.resolveHomePath();
   }
 
   async hasValidSetupToken(request: Request): Promise<boolean> {
@@ -168,25 +202,55 @@ export class SetupFlow {
     options: { rotateHidden?: boolean } = {},
   ): Promise<PasskeySetupRequired | undefined> {
     return this.setupOperations.run(async () => {
-      if (await this.passkeyService.hasCredentials()) return undefined;
+      if (await this.isSetUp()) return undefined;
       let setupToken = await this.getActiveSetupToken();
       if (!setupToken && options.rotateHidden) {
         const now = Math.floor(Date.now() / 1000);
-        if (await this.setupStateStore.hasActiveSetupDelivery(now)) {
+        if (await this.setupStateStore.handedOutSetupLink(now)) {
           return undefined;
         }
         setupToken = await this.createSetupToken();
       }
-      if (!setupToken) return undefined;
-      return {
-        setupUrl: absoluteUrl(
-          issuer,
-          `/setup?token=${encodeURIComponent(setupToken.token)}`,
-        ),
-        expiresAt: setupToken.expiresAt,
-        setupTokenId: setupTokenId(setupToken.token),
-      };
+      return setupToken ? this.asRequired(issuer, setupToken) : undefined;
     });
+  }
+
+  /**
+   * A new first-passkey link in place of any before it, a mailed one
+   * included. For the operator of the machine only: asked for from anywhere
+   * else, it would let someone end the link the owner was sent. It is recorded
+   * as the operator's, so that no restart replaces it while it still works.
+   */
+  replaceSetupLink(issuer: string): Promise<PasskeySetupRequired | undefined> {
+    return this.setupOperations.run(async () =>
+      (await this.isSetUp())
+        ? undefined
+        : this.asRequired(
+            issuer,
+            await this.createSetupToken({ operatorIssued: true }),
+          ),
+    );
+  }
+
+  /** Who holds the link that lets the owner in, while nobody can sign in. */
+  async handedOutSetupLink(): Promise<HandedOutSetupLink | undefined> {
+    return (await this.isSetUp())
+      ? undefined
+      : this.setupStateStore.handedOutSetupLink(Math.floor(Date.now() / 1000));
+  }
+
+  private asRequired(
+    issuer: string,
+    setupToken: SetupTokenState,
+  ): PasskeySetupRequired {
+    return {
+      setupUrl: absoluteUrl(
+        issuer,
+        `/setup?token=${encodeURIComponent(setupToken.token)}`,
+      ),
+      expiresAt: setupToken.expiresAt,
+      setupTokenId: setupTokenId(setupToken.token),
+    };
   }
 
   async createUserPasskeySetup(
@@ -203,14 +267,7 @@ export class SetupFlow {
       userId,
       options,
     );
-    return {
-      setupUrl: absoluteUrl(
-        issuer,
-        `/setup?token=${encodeURIComponent(setupToken.token)}`,
-      ),
-      expiresAt: setupToken.expiresAt,
-      setupTokenId: setupTokenId(setupToken.token),
-    };
+    return this.asRequired(issuer, setupToken);
   }
 
   consumeTargetedSetupTokensForUser(userId: string): Promise<number> {
@@ -219,11 +276,8 @@ export class SetupFlow {
 
   async handleSetupPage(request: Request): Promise<Response> {
     const setup = await this.resolveSetupToken(request);
-    if (
-      (await this.passkeyService.hasCredentials()) &&
-      setup?.targetUserId == null
-    ) {
-      return htmlResponse(renderInactiveSetupPage(), 404);
+    if (setup?.targetUserId == null && (await this.isSetUp())) {
+      return htmlResponse(renderInactiveSetupPage, 404);
     }
     if (!setup) {
       return new Response("Not Found", { status: 404 });
@@ -231,12 +285,18 @@ export class SetupFlow {
     if (await this.hasConflictingAccountSession(request, setup)) {
       const url = new URL(request.url);
       return htmlResponse(
-        renderSetupSessionConflictPage(`${url.pathname}${url.search}`),
+        (nonce) =>
+          renderSetupSessionConflictPage(`${url.pathname}${url.search}`, nonce),
         409,
       );
     }
 
-    return htmlResponse(renderSetupPage(setup.token));
+    return htmlResponse((nonce) =>
+      renderSetupPage(setup.token, nonce, this.homePath(), {
+        // The first person here has nobody to be invited by.
+        throughBrain: setup.targetUserId !== null,
+      }),
+    );
   }
 
   async hasSetupDelivery(

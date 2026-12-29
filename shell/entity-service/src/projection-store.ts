@@ -114,6 +114,7 @@ export class ProjectionStore {
     mutationAdmission?: EntityMutationAdmission,
     now: () => number = Date.now,
     storagePolicy?: ProjectionEntityStoragePolicy,
+    inContentRepo?: (entityType: string) => boolean,
   ) {
     this.db = db;
     this.transactions = new ProjectionTransactionRunner(db);
@@ -132,7 +133,7 @@ export class ProjectionStore {
       batches: this.batches,
     });
     this.writeIntentApplier = new ProjectionWriteIntentApplier({
-      entityExportStore: new EntityExportStore(db, now),
+      entityExportStore: new EntityExportStore(db, now, inContentRepo),
       ...(mutationAdmission && { mutationAdmission }),
       ...(storagePolicy && { storagePolicy }),
     });
@@ -237,6 +238,20 @@ export class ProjectionStore {
           eq(projectionEntityOwners.entityId, parsed.id),
         ),
       );
+  }
+
+  /** Run one transaction in turn with this database's other transactions. */
+  public runTransaction<TResult>(
+    mutation: (transaction: EntityTransaction) => Promise<TResult>,
+  ): Promise<TResult> {
+    return this.transactions.run(mutation);
+  }
+
+  /** Run one autocommit write in turn with this database's transactions. */
+  public runSqliteWrite<TResult>(
+    write: () => Promise<TResult>,
+  ): Promise<TResult> {
+    return this.transactions.runSqliteWrite(write);
   }
 
   public transferEntityAuthority<TResult>(
@@ -353,6 +368,13 @@ export class ProjectionStore {
     supersededAt: number,
   ): Promise<boolean> {
     return this.waves.supersedeWaveIfStale(waveId, supersededAt);
+  }
+
+  public supersedeWave(
+    waveId: string,
+    supersededAt: number,
+  ): Promise<ProjectionWave> {
+    return this.waves.supersedeWave(waveId, supersededAt);
   }
 
   public failWave(waveId: string, failedAt: number): Promise<ProjectionWave> {

@@ -139,6 +139,8 @@ export interface ParseCliOptions {
   /** Reject unknown flags. Defaults to true; pass false for CLIs that
    * forward arbitrary flags to dynamic commands. */
   strict?: boolean | undefined;
+  /** Forward positionals to help so it can describe the requested command. */
+  commandHelp?: boolean | undefined;
 }
 
 function isParseArgsUsageError(error: unknown): error is Error {
@@ -183,7 +185,11 @@ export function parseCliArgs(
   }
 
   if ("help" in definitions && values["help"] === true) {
-    return { command: "help", args: [], flags: { help: true } };
+    return {
+      command: "help",
+      args: options.commandHelp ? positionals : [],
+      flags: { help: true },
+    };
   }
 
   if ("version" in definitions && values["version"] === true) {
@@ -364,11 +370,10 @@ export function resolveSubcommand(
   command: string,
   args: string[],
 ): ResolvedCommand {
-  if (!registry.has(command)) {
-    const subcommand = args[0];
-    if (subcommand !== undefined && registry.has(`${command}:${subcommand}`)) {
-      return { name: `${command}:${subcommand}`, args: args.slice(1) };
-    }
+  // The longer name wins: `backup list` is its own command beside `backup`.
+  const subcommand = args[0];
+  if (subcommand !== undefined && registry.has(`${command}:${subcommand}`)) {
+    return { name: `${command}:${subcommand}`, args: args.slice(1) };
   }
   return { name: command, args };
 }

@@ -1,7 +1,7 @@
 {
   "name": "@rizom/theme-rizom-ai",
-  "version": "0.2.0-alpha.235",
-  "description": "Consolidated rizom.ai theme — rev-5 design system: deep indigo ground, brass/ruby/moss room accents, warm off-white light mode, Fraunces + IBM Plex.",
+  "version": "0.2.0-alpha.249",
+  "description": "Rizom — Independent by nature: shared carbon, chalk, vermilion and acid identity for sites and applications.",
   "license": "Apache-2.0",
   "author": "Yeehaa <yeehaa@rizom.ai> (https://rizom.ai)",
   "type": "module",
@@ -22,31 +22,27 @@
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "files": [
-    "dist",
-    "src"
+    "dist"
   ],
   "scripts": {
     "build": "bun scripts/build.ts",
-    "lint": "eslint . --max-warnings 0",
-    "lint:fix": "eslint . --max-warnings 0 --fix",
     "prepack": "publish-manifest prepare",
     "prepublishOnly": "bun scripts/build.ts",
     "test": "bun test",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "bun check --no-script --declaration"
   },
   "dependencies": {
-    "@rizom/theme-default": "0.2.0-alpha.235"
+    "@rizom/theme-default": "0.2.0-alpha.242"
   },
   "publishPeerDependencies": {
     "@rizom/brain": ">=0.2.0-alpha.217 <0.3.0"
   },
   "devDependencies": {
+    "@brains/brand-rizom": "workspace:*",
     "@brains/build-tools": "workspace:*",
-    "@brains/eslint-config": "workspace:*",
     "@brains/typescript-config": "workspace:*",
     "@brains/utils": "workspace:*",
-    "eslint": "^10.5.0",
-    "typescript": "^7.0.2"
+    "typescript": "^7.1.2"
   },
   "publishConfig": {
     "access": "public"
@@ -61,6 +57,6 @@
     "url": "https://github.com/rizom-ai/brains/issues"
   },
   "engines": {
-    "bun": ">=1.3.3"
+    "bun": ">=1.5.0"
   }
 }

@@ -9,7 +9,7 @@ import { createCliOperatorContext } from "@brains/app";
 import { findRunner, resolveRunnerType } from "./start";
 import { parseBrainYaml } from "../lib/brain-yaml";
 import { getErrorMessage } from "@brains/utils/error";
-import { loadDefinition } from "../lib/definition-registry";
+import { loadDefinitionForBoot } from "../lib/definition-registry";
 
 /**
  * Run a CLI command via the brain's tool registry.
@@ -55,11 +55,11 @@ export async function operate(
  * A register-only boot always returns the App, so a missing brain means the
  * entrypoint's boot function did not honour the mode it was given.
  */
-async function bootRegisterOnly(
+export async function bootRegisterOnly(
   cwd: string,
 ): Promise<{ brain: BootedBrain } | { failure: CommandResult }> {
   const config = parseBrainYaml(cwd);
-  const definition = await loadDefinition(config.brain);
+  const { definition } = await loadDefinitionForBoot(config);
   const { bootBrain } = await import("../lib/boot");
   const brain = await bootBrain(cwd, definition, {
     chat: false,
@@ -88,7 +88,6 @@ function printToolResult(
   }
 
   if (!result.success) {
-    console.error(`❌ ${result.error}`);
     return { success: false, message: result.error };
   }
 
@@ -133,8 +132,20 @@ async function operateBuiltin(
       };
     }
 
-    const { mapArgsToInput } = await import("@brains/mcp-service");
-    const toolInput = mapArgsToInput(match.tool.inputSchema, args, flags);
+    const { cliToolFields, mapArgsToInput, resolveCliToolFlags } =
+      await import("@brains/mcp-service");
+    const resolved = resolveCliToolFlags(
+      commandName,
+      cliToolFields(match.tool.inputSchema),
+      flags,
+    );
+    if ("error" in resolved) return { success: false, message: resolved.error };
+    const toolInput = mapArgsToInput(
+      match.tool.inputSchema,
+      args,
+      resolved.flags,
+      match.tool.name,
+    );
 
     const result = await match.tool.handler(
       toolInput,

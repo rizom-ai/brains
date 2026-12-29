@@ -1,10 +1,10 @@
-import { baseEntitySchema } from "@brains/plugins";
 import { z } from "@brains/utils/zod";
 import {
   MAX_SKILL_TAG_LENGTH,
   MAX_SKILL_TAGS,
   SKILL_ENTITY_TYPE,
 } from "../lib/constants";
+import { baseEntitySchema } from "@brains/sdk/internal/entity-runtime";
 
 export const skillTagSchema: z.ZodString = z
   .string()
@@ -31,7 +31,8 @@ export const skillFrontmatterSchema: SkillFrontmatterSchema = z.object({
   name: z.string(),
   description: z.string(),
   tags: skillTagsSchema,
-  examples: z.array(z.string()),
+  // Whole sentences a person would say, edited one to a box, not as tags.
+  examples: z.array(z.string().meta({ studioWidget: "text" })),
 });
 
 export type SkillFrontmatter = z.infer<typeof skillFrontmatterSchema>;

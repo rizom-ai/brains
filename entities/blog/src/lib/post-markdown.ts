@@ -1,0 +1,105 @@
+import { recordFields } from "@brains/contracts";
+import type { EntityMarkdownCodec } from "@brains/sdk/entities";
+import { generateMarkdown } from "@brains/utils/markdown-frontmatter";
+import {
+  blogPostFrontmatterSchema,
+  blogPostWithDataSchema,
+  type BlogPost,
+  type BlogPostMetadata,
+  type BlogPostWithData,
+  type blogPostMetadataSchema,
+} from "../schemas/blog-post";
+import {
+  slugStatingFrontmatter,
+  slugStatingMetadata,
+} from "@brains/sdk/internal/entity-runtime";
+
+/**
+ * A post's frontmatter, in the order the blog post adapter wrote it: its
+ * fields in schema order, the slug among them when the file states it and
+ * after them when it was resolved from the title, then the error a failed
+ * generation recorded.
+ */
+export function postFrontmatter(
+  metadata: BlogPostMetadata,
+): Record<string, unknown> {
+  return slugStatingFrontmatter(metadata, {
+    status: metadata.status,
+    publishedAt: metadata.publishedAt,
+    excerpt: metadata.excerpt,
+    author: metadata.author,
+    coverImageId: metadata.coverImageId,
+    ogImageId: metadata.ogImageId,
+    series: metadata.series,
+    ogImage: metadata.ogImage,
+    canonicalUrl: metadata.canonicalUrl,
+  });
+}
+
+/** A post as its stored document: its frontmatter and its body. */
+export function postDocument(post: {
+  readonly content: string;
+  readonly metadata: BlogPostMetadata;
+}): string {
+  return generateMarkdown(postFrontmatter(post.metadata), post.content);
+}
+
+/**
+ * A post's frontmatter is its metadata, the slug resolved from the title
+ * when the file states none; its body is the post, as written.
+ */
+export const postMarkdown: EntityMarkdownCodec<typeof blogPostMetadataSchema> =
+  {
+    decode: ({ content, frontmatter }) => {
+      const parsed = blogPostFrontmatterSchema.parse(frontmatter);
+      return { content, metadata: slugStatingMetadata(parsed, frontmatter) };
+    },
+    // The body is handed in without its document's header, which was decoded
+    // into the metadata already: it is written as it is, whatever it opens
+    // with, trimmed as the adapter wrote it.
+    encode: ({ content, metadata }) => ({
+      content: content.trim(),
+      frontmatter: postFrontmatter(metadata),
+    }),
+  };
+
+/**
+ * A post as a site reads it, as the blog plugin class's data source read
+ * it: its record, its content the document it is stored as, so the site
+ * finds the images its frontmatter names, its frontmatter and its body.
+ * It takes an ordinary read: its content is the post's body, whatever it
+ * opens with, and its frontmatter is its metadata.
+ */
+export function postWithData(entity: BlogPost): BlogPostWithData {
+  const { fields, body } = recordFields(entity, "body");
+  return blogPostWithDataSchema.parse({
+    ...entity,
+    content: postDocument(entity),
+    frontmatter: blogPostFrontmatterSchema.parse(fields),
+    body,
+  });
+}
+
+/**
+ * The placeholder system_generate and a post from the writer's text write
+ * before the generation fills it, as the blog post adapter built it.
+ */
+export function postStub(input: {
+  readonly id: string;
+  readonly title: string;
+}): {
+  content: string;
+  metadata: BlogPostMetadata;
+} {
+  return {
+    content: "",
+    metadata: {
+      title: input.title,
+      slug: input.id,
+      authoredSlug: true,
+      status: "generating",
+      excerpt: "",
+      author: "AI",
+    },
+  };
+}

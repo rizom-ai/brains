@@ -16,6 +16,7 @@ import assembleReleasePlan from "@changesets/assemble-release-plan";
 import { readConfig } from "@changesets/config";
 import parseChangesetFile from "@changesets/parse";
 import { getPackages } from "@manypkg/get-packages";
+import { isNotFoundError } from "@brains/utils/predicates";
 import { z } from "@brains/utils/zod";
 import {
   mkdtemp,
@@ -25,7 +26,10 @@ import {
   rm,
   rmdir,
 } from "node:fs/promises";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
+import { RELEASE_LINE_FILE, readReleaseLine } from "./lib/release-line";
+import { NOMINATION_FILE } from "./lib/stable-candidate";
 
 const repositoryRoot = process.cwd();
 const changesetDir = join(repositoryRoot, ".changeset");
@@ -139,16 +143,15 @@ async function versionLane(lane: ReleaseLane): Promise<void> {
     if (exitCode !== 0) {
       process.exit(exitCode);
     }
+    await finishVersion();
     // CLI 3 consumes the archive but leaves its empty directory behind. Never
     // discard remaining history: a nonempty archive must fail before publish.
     await rmdir(join(changesetDir, "pre")).catch((error: unknown) => {
-      if (!(
-        error instanceof Error &&
-        "code" in error &&
-        error.code === "ENOENT"
-      ))
-        throw error;
+      if (!isNotFoundError(error)) throw error;
     });
+    // The nomination belongs to this exit, which its version commit ends:
+    // consumed like pre.json, so no later release reads a stale one.
+    await rm(join(repositoryRoot, NOMINATION_FILE), { force: true });
     return;
   }
 
@@ -183,6 +186,43 @@ async function versionLane(lane: ReleaseLane): Promise<void> {
     await rm(stashDir, { recursive: true, force: true });
   }
 
+  if (exitCode !== 0) {
+    process.exit(exitCode);
+  }
+  await finishVersion();
+}
+
+async function finishVersion(): Promise<void> {
+  await formatChangelogs();
+  // Frozen installs tolerate stale workspace versions. Refresh them and
+  // their internal pins in the same commit as the bumped manifests.
+  const exitCode = await run([
+    process.execPath,
+    "install",
+    "--lockfile-only",
+    "--ignore-scripts",
+  ]);
+  if (exitCode !== 0) process.exit(exitCode);
+}
+
+/**
+ * Changesets indents every line of a summary under its entry, its blank lines
+ * too, so a summary of more than one paragraph writes lines of spaces the
+ * format check rejects. The changelogs a version writes are formatted as
+ * every other file is.
+ */
+async function formatChangelogs(): Promise<void> {
+  const { packages } = await getPackages(repositoryRoot);
+  const changelogs = packages
+    .map(({ dir }) => join(dir, "CHANGELOG.md"))
+    .filter((path) => existsSync(path));
+  if (changelogs.length === 0) return;
+  const exitCode = await run([
+    process.execPath,
+    "fmt",
+    "--no-script",
+    ...changelogs,
+  ]);
   if (exitCode !== 0) {
     process.exit(exitCode);
   }
@@ -272,6 +312,42 @@ async function validateLanePlan(
         : { newVersion: release.newVersion }),
     })),
   );
+  if (preState === undefined) {
+    await assertPlanStaysOnReleaseLine(
+      plan.releases.filter(({ name }) => !privatePackages.has(name)),
+      pending,
+    );
+  }
+}
+
+/**
+ * Outside prerelease mode a merged changeset publishes as it is, so a `minor`
+ * would open the next line by itself. Refuse it until the stated line is
+ * raised. A line raised ahead of its first minor still lets patches through.
+ */
+async function assertPlanStaysOnReleaseLine(
+  releases: ReturnType<typeof assembleReleasePlan>["releases"],
+  pending: readonly PendingChangeset[],
+): Promise<void> {
+  const line = await readReleaseLine(repositoryRoot);
+  const leaving = releases
+    .filter(
+      ({ type, newVersion }) =>
+        type !== "none" && !Bun.semver.satisfies(newVersion, `<=${line}`),
+    )
+    .map(({ name, newVersion }) => `${name} ${newVersion}`)
+    .sort();
+  if (leaving.length > 0) {
+    // A release can follow another package's bump, so name what asked for one.
+    const asking = pending
+      .filter(({ releases: asked }) =>
+        asked.some(({ type }) => type === "minor" || type === "major"),
+      )
+      .map(({ fileName }) => `.changeset/${fileName}`);
+    throw new Error(
+      `These releases would leave the intended ${line} release line:\n${leaving.join("\n")}\nChangesets that ask for more than a patch: ${asking.join(", ") || "none"}\nUse a patch changeset. To open a new line on purpose, raise "line" in ${RELEASE_LINE_FILE} in the same pull request.`,
+    );
+  }
 }
 
 async function validateStableReleasePlan(

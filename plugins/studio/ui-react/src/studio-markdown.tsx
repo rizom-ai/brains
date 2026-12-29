@@ -2,24 +2,38 @@
 import * as stylex from "@stylexjs/stylex";
 import {
   cloneElement,
+  createContext,
   isValidElement,
+  useContext,
+  useId,
   useMemo,
+  useState,
+  type MouseEvent,
   type ComponentProps,
+  type Context,
   type ReactElement,
   type ReactNode,
 } from "react";
 import {
   CodeBlockCopyButton,
   Streamdown,
+  defaultRehypePlugins,
   defaultRemarkPlugins,
   type Components,
 } from "streamdown";
+import { ConfirmDialog } from "@brains/app-ui-react";
 import { StudioEntityImage } from "./studio-entity-image";
 import { isRecord } from "@brains/utils/is-record";
 import { editorClassName as classes } from "./studio-editor.styles";
 import { markdownStyles as s } from "./studio-markdown.styles";
 import { typographyStyles } from "./studio-typography.styles";
 import { codeTokens } from "./code-tokens";
+import { isPlainLinkClick } from "./link-click";
+import { WIKI_LINK_MARKER, wikiLinkRemarkPlugin } from "./markdown-wikilinks";
+import { getStudioRouterBasePath } from "./studio-router";
+import { chatSourceLinks, citationTargets } from "./chat-source-links";
+import type { CitedSource } from "./chat-mentions";
+import { useStudioApi } from "./studio-api-context";
 
 type MarkdownElementProps<Tag extends keyof React.JSX.IntrinsicElements> =
   ComponentProps<Tag> & { node?: unknown };
@@ -145,6 +159,8 @@ function entityImagePreviewPlugin(): (tree: unknown) => void {
 const previewRemarkPlugins = [
   ...Object.values(defaultRemarkPlugins),
   entityImagePreviewPlugin,
+  // Links to entries, [[type/id|words]], open their Studio page.
+  wikiLinkRemarkPlugin(getStudioRouterBasePath),
 ];
 
 function MarkdownImage({
@@ -171,7 +187,110 @@ function MarkdownImage({
   );
 }
 
+const EXTERNAL_LINK = /^https?:\/\//i;
+
+/**
+ * How a Studio link opens in place where the page provides it, as Chat does;
+ * without it a link is an ordinary link.
+ */
+const StudioLinkNavigation: Context<((href: string) => void) | null> =
+  createContext<((href: string) => void) | null>(null);
+
+export const StudioLinkNavigationProvider: typeof StudioLinkNavigation.Provider =
+  StudioLinkNavigation.Provider;
+
+export function useStudioLinkNavigation(): ((href: string) => void) | null {
+  return useContext(StudioLinkNavigation);
+}
+
+/** A native link; leaving Studio for another site asks first. */
+function MarkdownLink({
+  node: _node,
+  className,
+  href,
+  children,
+  ...props
+}: MarkdownElementProps<"a">): ReactElement {
+  const [pending, setPending] = useState<string | null>(null);
+  const titleId = useId();
+  const wikiId =
+    typeof href === "string" && href.startsWith(WIKI_LINK_MARKER)
+      ? decodeURIComponent(href.slice(WIKI_LINK_MARKER.length))
+      : null;
+  const external =
+    wikiId === null && typeof href === "string" && EXTERNAL_LINK.test(href);
+  const navigate = useStudioLinkNavigation();
+  const api = useStudioApi();
+  const confirmFirst = (event: MouseEvent<HTMLAnchorElement>): void => {
+    // A short [[id]] names no type: its entry is found when followed.
+    if (wikiId !== null) {
+      event.preventDefault();
+      void api.fetchPalette(wikiId).then((palette) => {
+        const item = palette.groups
+          .find((group) => group.id === "entries")
+          ?.items.find((entry) => entry.id.endsWith(`:${wikiId}`));
+        if (!item) return;
+        if (navigate) navigate(item.href);
+        else window.location.assign(item.href);
+      });
+      return;
+    }
+    // A Studio path opens in place where the page offers to.
+    if (
+      !external &&
+      navigate &&
+      typeof href === "string" &&
+      href.startsWith("/") &&
+      isPlainLinkClick(event)
+    ) {
+      event.preventDefault();
+      navigate(href);
+      return;
+    }
+    if (!external || event.button !== 0) return;
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
+      return;
+    event.preventDefault();
+    setPending(href);
+  };
+  return (
+    <>
+      <a
+        {...props}
+        href={href}
+        {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+        className={classes(className ?? "", s.link)}
+        data-streamdown="link"
+        onClick={confirmFirst}
+      >
+        {children}
+      </a>
+      {pending && (
+        <ConfirmDialog
+          mark="↗"
+          title="Open this link?"
+          titleId={titleId}
+          cancelLabel="Stay here"
+          confirmLabel="Open link"
+          dismissOnOutside
+          onCancel={() => setPending(null)}
+          onConfirm={() => {
+            window.open(pending, "_blank", "noopener,noreferrer");
+            setPending(null);
+          }}
+        >
+          <p>It opens in a new tab:</p>
+          <p>
+            <code>{pending}</code>
+          </p>
+        </ConfirmDialog>
+      )}
+    </>
+  );
+}
+
 const structuralComponents: Components = {
+  a: MarkdownLink,
   inlineCode: ({ node: _node, className, ...props }) => (
     <code
       {...props}
@@ -243,7 +362,64 @@ const documentComponents: Components = {
     <li {...props} className={classes(className ?? "", s.item)} />
   ),
 };
-const chatComponents: Components = structuralComponents;
+/**
+ * A record shared or published to this reader: an image is its alt text, a
+ * wikilink or Studio link its label, and only a web link stays a link, showing
+ * where it goes.
+ */
+function ReaderLink({
+  href,
+  children,
+}: MarkdownElementProps<"a">): ReactElement {
+  if (
+    typeof href !== "string" ||
+    !EXTERNAL_LINK.test(href) ||
+    href.startsWith(WIKI_LINK_MARKER)
+  )
+    return <>{children}</>;
+  const address = href.replace(EXTERNAL_LINK, "");
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      className={classes("", s.link)}
+      data-streamdown="link"
+    >
+      {children}
+      {children !== href && (
+        <span className={classes("", s.linkAddress)}> ({address})</span>
+      )}
+    </a>
+  );
+}
+
+const readerComponents: Components = {
+  ...documentComponents,
+  a: ReaderLink,
+  img: ({ alt }) =>
+    alt ? <span className={classes("", s.imageAlt)}>{alt}</span> : <></>,
+};
+// Raw HTML stays inert text; only the sanitizing passes run.
+const readerRehypePlugins = [
+  defaultRehypePlugins["sanitize"],
+  defaultRehypePlugins["harden"],
+].filter((plugin) => plugin !== undefined);
+const readerRemarkPlugins = [
+  ...Object.values(defaultRemarkPlugins),
+  wikiLinkRemarkPlugin(getStudioRouterBasePath),
+];
+/** Lists keep their marks inside the column the answer stands in. */
+const chatLists: Components = {
+  ul: ({ node: _node, className, ...props }) => (
+    <ul {...props} className={classes(className ?? "", s.chatList)} />
+  ),
+  ol: ({ node: _node, className, ...props }) => (
+    <ol {...props} className={classes(className ?? "", s.chatList)} />
+  ),
+};
+const chatComponents: Components = { ...structuralComponents, ...chatLists };
+const chatProseComponents: Components = { a: MarkdownLink, ...chatLists };
 const assistComponents: Components = {
   ...structuralComponents,
   p: ({ node: _node, className, ...props }) => (
@@ -254,28 +430,95 @@ const assistComponents: Components = {
 const CHAT_STRUCTURE_PATTERN =
   /(^|\n)[ \t]{0,3}(?:`{3,}|~{3,})|!\[[^\]]*\]\(|^\s*\|.+\|\s*$|^[ \t]*\|?[ \t]*:?-+:?[ \t]*\|[ \t]*:?-+:?/m;
 
+const LEADING_BLOCK = /^---[ \t]*\r?\n([\s\S]*?)\r?\n---[ \t]*(\r?\n|$)/;
+const YAML_KEY = /^[A-Za-z_][\w.-]*[ \t]*:/;
+
+/**
+ * A body can begin with a frontmatter block kept as written (keys its type
+ * does not name). Markdown would read it as a rule and a setext heading, so
+ * the document preview shows it as a literal YAML code block instead. Only a
+ * block at the very start whose first line is a YAML key qualifies; stored
+ * text and the source view are unchanged.
+ */
+export function fenceLeadingFrontmatter(markdown: string): string {
+  const match = LEADING_BLOCK.exec(markdown);
+  const inner = match?.[1];
+  if (!match || inner === undefined || !YAML_KEY.test(inner)) return markdown;
+  const longestRun = Math.max(
+    2,
+    ...(inner.match(/`+/g) ?? []).map((run) => run.length),
+  );
+  const fence = "`".repeat(longestRun + 1);
+  return `${fence}yaml\n${inner}\n${fence}${match[2] ?? ""}${markdown.slice(match[0].length)}`;
+}
+
+const LEADING_HEADING =
+  /^[ \t]*#[ \t]+(.+?)[ \t]*#*[ \t]*(?:\r?\n|$)(?:[ \t]*\r?\n)*/;
+
+/**
+ * The heading above a document already names it, so a body that opens with
+ * that same title as a first-level heading previews without it. Any other
+ * heading, or one further down, stays.
+ */
+export function withoutRepeatedTitle(
+  markdown: string,
+  title: string | undefined,
+): string {
+  const wanted = title?.trim();
+  if (!wanted) return markdown;
+  const block = LEADING_BLOCK.exec(markdown);
+  const header = block && YAML_KEY.test(block[1] ?? "") ? block[0] : "";
+  const rest = markdown.slice(header.length);
+  const heading = LEADING_HEADING.exec(rest);
+  if (!heading || heading[1]?.trim() !== wanted) return markdown;
+  return header + rest.slice(heading[0].length);
+}
+
 /** Native prose slots and Studio-owned controls for complete markdown. */
 export function StudioMarkdown(props: {
   children: string;
   className?: string | undefined;
-  presentation?: "document" | "assist" | "chat";
+  presentation?: "document" | "reader" | "assist" | "chat";
+  sources?: readonly CitedSource[];
+  /** A document's own title, which its preview need not repeat. */
+  documentTitle?: string | undefined;
 }): ReactElement {
-  const components =
-    props.presentation === "document"
+  const reader = props.presentation === "reader";
+  const components = reader
+    ? readerComponents
+    : props.presentation === "document"
       ? documentComponents
       : props.presentation === "chat"
         ? CHAT_STRUCTURE_PATTERN.test(props.children)
           ? chatComponents
-          : undefined
+          : chatProseComponents
         : assistComponents;
   return (
     <Streamdown
       {...(props.className ? { className: props.className } : {})}
-      {...(components ? { components } : {})}
+      components={components}
       controls={false}
-      remarkPlugins={previewRemarkPlugins}
+      linkSafety={{ enabled: false }}
+      {...(reader && { rehypePlugins: readerRehypePlugins })}
+      remarkPlugins={
+        reader
+          ? readerRemarkPlugins
+          : props.presentation === "chat" && props.sources?.length
+            ? [
+                ...previewRemarkPlugins,
+                [
+                  chatSourceLinks,
+                  citationTargets(props.sources, getStudioRouterBasePath()),
+                ],
+              ]
+            : previewRemarkPlugins
+      }
     >
-      {props.children}
+      {reader || props.presentation === "document"
+        ? fenceLeadingFrontmatter(
+            withoutRepeatedTitle(props.children, props.documentTitle),
+          )
+        : props.children}
     </Streamdown>
   );
 }

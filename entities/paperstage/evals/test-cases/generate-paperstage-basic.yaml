@@ -1,0 +1,34 @@
+id: paperstage-generate-basic
+name: Generate a paperstage
+description: The model writes a paperstage outline with a curtain, 5 to 14 screens and detail, that the parser reads without warnings
+type: plugin
+tags:
+  - paperstage
+  - generation
+  - core
+plugin: paperstage
+handler: generatePaperstage
+
+input:
+  prompt: "Why small organisations should own the knowledge their AI agents run on"
+
+expectedOutput:
+  validateEach:
+    - path: title
+      exists: true
+    - path: description
+      exists: true
+    - path: clean
+      equals: true
+    - path: hasCurtain
+      equals: true
+    - path: screensInRange
+      equals: true
+    - path: hasDetail
+      equals: true
+    - path: content
+      matches: "(^|\\n)## "
+  qualityCriteria:
+    minRelevanceScore: 4
+    minAccuracyScore: 4
+    minQualityScore: 4

@@ -94,7 +94,7 @@
     /* Text */
     --color-text: var(--palette-white);
     --color-text-muted: rgb(from var(--palette-white) r g b / 0.6);
-    --color-text-light: rgb(from var(--palette-white) r g b / 0.4);
+    --color-text-light: rgb(from var(--palette-white) r g b / 0.48);
     --color-text-inverse: var(--palette-bg-deep);
     --color-heading: var(--palette-white);
 
@@ -110,10 +110,11 @@
     --color-brand-dark: var(--color-accent-dark);
     --color-brand-light: var(--palette-amber-light);
 
-    /* Text color that sits ON an accent-colored surface (e.g. white text
-       on an amber CTA button). Stays white in both modes because the
-       accent button remains saturated amber regardless of theme. */
-    --color-on-accent: var(--palette-white);
+    /* Text color that sits ON an accent-colored surface (e.g. the words
+       on an amber CTA button). White reads at 3:1 on this bright amber; the
+       deep ground's ink reads at 6.6:1. Light mode keeps white words on its
+       darker amber. */
+    --color-on-accent: var(--palette-bg-deep);
 
     /* Status / utility colors */
     --color-success: #4ade80; /* terminal OK lines, success toasts */
@@ -343,13 +344,20 @@
       );
 
     --color-text: var(--palette-text-light);
-    --color-text-muted: rgb(from var(--palette-text-light) r g b / 0.55);
-    --color-text-light: rgb(from var(--palette-text-light) r g b / 0.38);
+    /* Strong enough for small type: 4.5:1 on every paper surface. */
+    --color-text-muted: rgb(from var(--palette-text-light) r g b / 0.72);
+    --color-text-light: rgb(from var(--palette-text-light) r g b / 0.65);
+    /* :root's terminal green is for the dark ground; paper takes the
+       base's readable success ink. */
+    --color-success: var(--color-status-success-text);
     --color-text-inverse: var(--palette-white);
     --color-heading: var(--palette-text-light);
 
-    /* All variants collapse to amber-dark in light mode for contrast (brand guide A2) */
-    --color-accent: var(--palette-amber-dark);
+    /* All variants collapse to a dark amber in light mode for contrast
+       (brand guide A2): a shade under amber-dark, so white words on it and
+       the amber as small text both read at 4.5:1 on every paper surface. */
+    --color-accent: #ad4500;
+    --color-on-accent: var(--palette-white);
     --color-accent-dark: #8b3a05;
     --color-accent-bright: var(--palette-amber);
     --color-secondary: var(--palette-purple);
@@ -565,30 +573,6 @@
      components in ui-library (Button, Badge, Divider, Section). The
      themed HTML mock uses inline Tailwind for these patterns so the
      component API surfaces naturally during the React port. */
-
-  /* Scroll reveal — elements with .reveal start invisible + offset and
-     fade up when an IntersectionObserver toggles .visible on them. The
-     observer wiring lives in the site-rizom plugin's boot script. */
-  .reveal {
-    opacity: 0;
-    transform: translateY(32px);
-    transition:
-      opacity 0.8s ease,
-      transform 0.8s ease;
-  }
-  .reveal.visible {
-    opacity: 1;
-    transform: translateY(0);
-  }
-  .reveal-delay-1 {
-    transition-delay: 0.1s;
-  }
-  .reveal-delay-2 {
-    transition-delay: 0.2s;
-  }
-  .reveal-delay-3 {
-    transition-delay: 0.3s;
-  }
 
   /* Hero rise-in animation — h1, subtitle, CTA row fade up in sequence. */
   @keyframes heroRise {

@@ -1,18 +1,20 @@
 import { describe, it, expect, beforeEach, mock } from "bun:test";
 import { expectDefined } from "@brains/utils/expect-defined";
-import { SiteBuildJobHandler } from "../../src/handlers/siteBuildJobHandler";
+import { messagingFor } from "../test-helpers";
+import {
+  createSiteBuildJobHandler,
+  type SiteBuildTestHandler,
+} from "../site-build-job";
 import type { ISiteBuilder } from "../../src/types/site-builder-types";
 import type { SiteBuilderConfig } from "../../src/config";
 import { UISlotRegistry } from "@brains/site-engine";
-import {
-  createSilentLogger,
-  createMockMessageSender,
-} from "@brains/test-utils";
+import { siteMetadataContract } from "@brains/site-composition";
+import { createSilentLogger } from "@brains/test-utils";
 import { CallbackProgressReporter } from "@brains/utils/progress";
 import type { BuildStatusRecorder } from "../../src/handlers/siteBuildJobHandler";
 
-describe("SiteBuildJobHandler", () => {
-  let handler: SiteBuildJobHandler;
+describe("SiteBuildTestHandler", () => {
+  let handler: SiteBuildTestHandler;
   let mockSiteBuilder: ISiteBuilder;
 
   beforeEach(() => {
@@ -27,20 +29,22 @@ describe("SiteBuildJobHandler", () => {
       ),
     };
 
-    const { sendMessage } = createMockMessageSender();
-
     const defaultSiteConfig: SiteBuilderConfig["siteInfo"] = {
       represents: "anchor",
       title: "Test Site",
       description: "Test Description",
     };
 
-    handler = new SiteBuildJobHandler(createSilentLogger("test"), sendMessage, {
-      siteBuilder: mockSiteBuilder,
-      layouts: {},
-      defaultSiteConfig,
-      sharedImagesDir: "./dist/images",
-    });
+    handler = createSiteBuildJobHandler(
+      createSilentLogger("test"),
+      messagingFor(),
+      {
+        siteBuilder: mockSiteBuilder,
+        layouts: {},
+        defaultSiteConfig,
+        sharedImagesDir: "./dist/images",
+      },
+    );
   });
 
   it("builds one site at a time, with room for a large site", () => {
@@ -141,16 +145,15 @@ describe("SiteBuildJobHandler", () => {
         },
       };
 
-      const { sendMessage: slotsSendMessage } = createMockMessageSender();
       const defaultSiteConfig: SiteBuilderConfig["siteInfo"] = {
         represents: "anchor",
         title: "Test Site",
         description: "Test Description",
       };
 
-      const handlerWithSlots = new SiteBuildJobHandler(
+      const handlerWithSlots = createSiteBuildJobHandler(
         createSilentLogger("test"),
-        slotsSendMessage,
+        messagingFor(),
         {
           siteBuilder: mockSiteBuilderWithSlots,
           layouts: {},
@@ -174,12 +177,54 @@ describe("SiteBuildJobHandler", () => {
     });
   });
 
-  it("records a cancelled build without emitting completion", async () => {
+  it("builds in the site's languages", async () => {
+    let capturedLanguages: string[] | undefined;
+    const siteBuilder: ISiteBuilder = {
+      build: async (options) => {
+        capturedLanguages = options.languages;
+        return {
+          success: true,
+          outputDir: "/tmp/output",
+          filesGenerated: 2,
+          routesBuilt: 2,
+        };
+      },
+    };
+    const bilingualHandler = createSiteBuildJobHandler(
+      createSilentLogger("test"),
+      messagingFor(),
+      {
+        siteBuilder,
+        layouts: {},
+        defaultSiteConfig: {
+          represents: "anchor",
+          title: "Test Site",
+          description: "Test Description",
+        },
+        sharedImagesDir: "./dist/images",
+        languages: ["en", "zh-TW"],
+      },
+    );
+    const progressReporter = expectDefined(
+      CallbackProgressReporter.from(async () => {}),
+    );
+
+    await bilingualHandler.process(
+      { outputDir: "/tmp/output" },
+      "job-languages",
+      progressReporter,
+    );
+
+    expect(capturedLanguages).toEqual(["en", "zh-TW"]);
+  });
+
+  it("records a cancelled build", async () => {
     const markCancelled = mock(async () => undefined);
     // All four transitions, because the handler optional-chains the service
     // rather than each method. Only markCancelled is asserted; the rest are
     // present so the recorder is a whole one, checked rather than asserted.
     const statusService: BuildStatusRecorder = {
+      hasUnresolvedFailure: mock(async () => false),
       markBuilding: mock(async () => undefined),
       markSuccess: mock(async () => undefined),
       markSkipped: mock(async () => undefined),
@@ -196,10 +241,9 @@ describe("SiteBuildJobHandler", () => {
         errors: ["[build-cancelled] Site build cancelled: superseded"],
       })),
     };
-    const { sendMessage, sentMessages } = createMockMessageSender();
-    const cancelledHandler = new SiteBuildJobHandler(
+    const cancelledHandler = createSiteBuildJobHandler(
       createSilentLogger("test"),
-      sendMessage,
+      messagingFor(),
       {
         siteBuilder: cancelledBuilder,
         layouts: {},
@@ -227,9 +271,6 @@ describe("SiteBuildJobHandler", () => {
       "job-cancelled",
       "[build-cancelled] Site build cancelled: superseded",
     );
-    expect(
-      sentMessages.some((message) => message.type === "site:build:completed"),
-    ).toBe(false);
   });
 
   for (const [label, superseded, completes] of [
@@ -256,10 +297,9 @@ describe("SiteBuildJobHandler", () => {
           errors: ["[build-cancelled] Site build cancelled"],
         })),
       };
-      const { sendMessage } = createMockMessageSender();
-      const handler = new SiteBuildJobHandler(
+      const handler = createSiteBuildJobHandler(
         createSilentLogger("test"),
-        sendMessage,
+        messagingFor(),
         {
           siteBuilder: builder,
           layouts: {},
@@ -285,10 +325,50 @@ describe("SiteBuildJobHandler", () => {
     });
   }
 
+  it("tells the queue why a build failed, not that a handler failed", async () => {
+    const builder: ISiteBuilder = {
+      build: mock(async () => ({
+        success: false,
+        outputDir: "/tmp/output",
+        filesGenerated: 0,
+        routesBuilt: 0,
+        errors: ["tailwindcss: Can't resolve 'tailwindcss'", "Second problem"],
+      })),
+    };
+    const handler = createSiteBuildJobHandler(
+      createSilentLogger("test"),
+      messagingFor(),
+      {
+        siteBuilder: builder,
+        layouts: {},
+        defaultSiteConfig: {
+          represents: "anchor",
+          title: "Test Site",
+          description: "Test Description",
+        },
+        sharedImagesDir: "./dist/images",
+      },
+    );
+    const progressReporter = CallbackProgressReporter.from(async () => {});
+    if (!progressReporter) throw new Error("Expected progress reporter");
+
+    const result = await handler.process(
+      { outputDir: "/tmp/output", environment: "preview" },
+      "job-failed",
+      progressReporter,
+    );
+
+    expect(result.success).toBe(false);
+    expect(result.error).toBe(
+      "tailwindcss: Can't resolve 'tailwindcss'; Second problem",
+    );
+  });
+
   it("records unchanged inputs as skipped instead of successful", async () => {
     const markSuccess = mock(async () => undefined);
     const markSkipped = mock(async () => undefined);
     const statusService: BuildStatusRecorder = {
+      hasUnresolvedFailure: mock(async () => false),
       markBuilding: mock(async () => undefined),
       markSuccess,
       markSkipped,
@@ -304,10 +384,9 @@ describe("SiteBuildJobHandler", () => {
         routesBuilt: 10,
       })),
     };
-    const { sendMessage, sentMessages } = createMockMessageSender();
-    const unchangedHandler = new SiteBuildJobHandler(
+    const unchangedHandler = createSiteBuildJobHandler(
       createSilentLogger("test"),
-      sendMessage,
+      messagingFor(),
       {
         siteBuilder: unchangedBuilder,
         layouts: {},
@@ -332,13 +411,58 @@ describe("SiteBuildJobHandler", () => {
     expect(result).toMatchObject({ success: true, skipped: true });
     expect(markSkipped).toHaveBeenCalledWith("production", "job-skipped", 10);
     expect(markSuccess).not.toHaveBeenCalled();
-    expect(
-      sentMessages.some((message) => message.type === "site:build:completed"),
-    ).toBe(false);
   });
+
+  for (const lastBuildFailed of [true, false]) {
+    it(`publishes unchanged inputs again only after a failed build (failed=${lastBuildFailed})`, async () => {
+      const statusService: BuildStatusRecorder = {
+        hasUnresolvedFailure: mock(async () => lastBuildFailed),
+        markBuilding: mock(async () => undefined),
+        markSuccess: mock(async () => undefined),
+        markSkipped: mock(async () => undefined),
+        markFailure: mock(async () => undefined),
+        markCancelled: mock(async () => undefined),
+      };
+      const build = mock(async () => ({
+        success: true,
+        outputDir: "/tmp/output",
+        filesGenerated: 10,
+        routesBuilt: 10,
+      }));
+      const retryHandler = createSiteBuildJobHandler(
+        createSilentLogger("test"),
+        messagingFor(),
+        {
+          siteBuilder: { build },
+          layouts: {},
+          defaultSiteConfig: {
+            represents: "anchor",
+            title: "Test Site",
+            description: "Test Description",
+          },
+          sharedImagesDir: "./dist/images",
+          statusService,
+        },
+      );
+      const progressReporter = CallbackProgressReporter.from(async () => {});
+      if (!progressReporter) throw new Error("Expected progress reporter");
+
+      await retryHandler.process(
+        { outputDir: "/tmp/output", environment: "preview" },
+        "job-after",
+        progressReporter,
+      );
+
+      expect(build).toHaveBeenCalledWith(
+        expect.objectContaining({ publishUnchanged: lastBuildFailed }),
+        expect.anything(),
+      );
+    });
+  }
 
   it("does not fail the build when a status write fails", async () => {
     const statusService: BuildStatusRecorder = {
+      hasUnresolvedFailure: mock(async () => false),
       markBuilding: mock(async () => undefined),
       markSuccess: mock(async () => {
         throw new Error("runtime-state write failed");
@@ -347,10 +471,9 @@ describe("SiteBuildJobHandler", () => {
       markFailure: mock(async () => undefined),
       markCancelled: mock(async () => undefined),
     };
-    const { sendMessage, sentMessages } = createMockMessageSender();
-    const failingWriteHandler = new SiteBuildJobHandler(
+    const failingWriteHandler = createSiteBuildJobHandler(
       createSilentLogger("test"),
-      sendMessage,
+      messagingFor(),
       {
         siteBuilder: mockSiteBuilder,
         layouts: {},
@@ -373,8 +496,38 @@ describe("SiteBuildJobHandler", () => {
     );
 
     expect(result).toMatchObject({ success: true });
-    expect(
-      sentMessages.some((message) => message.type === "site:build:completed"),
-    ).toBe(true);
+  });
+
+  it("broadcasts nothing when a build publishes", async () => {
+    // Extensions write into staging through the staging contract; nothing
+    // listens for a completion broadcast, so a published build sends none.
+    // Its messaging can only ask, and all it asks for is the site's metadata.
+    const asked: string[] = [];
+    const publishingHandler = createSiteBuildJobHandler(
+      createSilentLogger("test"),
+      messagingFor(asked),
+      {
+        siteBuilder: mockSiteBuilder,
+        layouts: {},
+        defaultSiteConfig: {
+          represents: "anchor",
+          title: "Test Site",
+          description: "Test Description",
+        },
+        sharedImagesDir: "./dist/images",
+      },
+    );
+    const progressReporter = expectDefined(
+      CallbackProgressReporter.from(async () => {}),
+    );
+
+    const result = await publishingHandler.process(
+      { outputDir: "/tmp/output", environment: "preview" },
+      "job-published",
+      progressReporter,
+    );
+
+    expect(result).toMatchObject({ success: true, routesBuilt: 10 });
+    expect(asked).toEqual([siteMetadataContract.name]);
   });
 });

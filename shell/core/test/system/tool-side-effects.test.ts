@@ -1,5 +1,6 @@
 import { expectToolError } from "@brains/mcp-service/test";
 import { describe, expect, it } from "bun:test";
+import { parseMarkdown } from "@brains/utils/markdown-frontmatter";
 import type { Message } from "@brains/conversation-service";
 import type { ToolContext, ToolResponse } from "@brains/mcp-service";
 import { createEntityCreateTool } from "../../src/system/entity-create-tool";
@@ -142,9 +143,146 @@ describe("system_create conversation-message sources", () => {
 
     const confirmed = await tool.handler(confirmation.args, toolContext);
     expect(confirmed).toMatchObject({ success: true });
-    expect(services.getEntities().get("saved-answer")?.content).toBe(
-      "Stored assistant answer.",
+    // The answer is saved as written, under the title the user approved.
+    expect(
+      parseMarkdown(services.getEntities().get("saved-answer")?.content ?? ""),
+    ).toEqual({
+      frontmatter: { title: "Saved answer" },
+      content: "Stored assistant answer.",
+    });
+  });
+
+  it("saves no answer from when the conversation was held to a higher level", async () => {
+    const services = servicesWithMessages([
+      message("open", "assistant", "What everyone may know.", {
+        userPermissionLevel: "public",
+      }),
+      message("team", "assistant", "What only the team may know.", {
+        userPermissionLevel: "trusted",
+      }),
+    ]);
+    const tool = createEntityCreateTool(services);
+    const inPublic: ToolContext = {
+      ...toolContext,
+      userPermissionLevel: "public",
+      actorPermissionLevel: "admin",
+    };
+    const save = {
+      entityType: "note",
+      title: "Saved answer",
+      source: { kind: "prior-response" },
+    };
+
+    const latest = await tool.handler(save, inPublic);
+    expect(expectConfirmation(latest).preview).toContain(
+      "What everyone may know.",
     );
+    const named = await tool.handler(
+      { ...save, source: { kind: "prior-response", messageId: "team" } },
+      inPublic,
+    );
+    expect(JSON.stringify(named)).not.toContain("only the team");
+    expect(named).toMatchObject({ success: false });
+  });
+
+  it("saves no answer from when the conversation was a group's", async () => {
+    const tool = createEntityCreateTool(
+      servicesWithMessages([
+        message("board", "assistant", "What only the board may know.", {
+          userPermissionLevel: "trusted",
+          groupId: "grp_board",
+        }),
+      ]),
+    );
+    const save = {
+      entityType: "note",
+      title: "Saved answer",
+      source: { kind: "prior-response" },
+    };
+    const team: ToolContext = {
+      ...toolContext,
+      userPermissionLevel: "trusted",
+      actorPermissionLevel: "admin",
+    };
+    expect(await tool.handler(save, team)).toMatchObject({ success: false });
+    const asBoard = await tool.handler(save, {
+      ...team,
+      readerGroupId: "grp_board",
+    });
+    expect(expectConfirmation(asBoard).preview).toContain("only the board");
+  });
+
+  it("never saves an answer made from a group's own records", async () => {
+    const services = servicesWithMessages([
+      message("q1", "user", "What will the board cut?", {
+        userPermissionLevel: "trusted",
+      }),
+      message("a1", "assistant", "The board will cut the choir.", {
+        userPermissionLevel: "trusted",
+        groupRecordsOf: ["grp_board"],
+      }),
+    ]);
+    let groups = ["grp_board"];
+    services.memberGroupIds = async (): Promise<string[]> => groups;
+    const tool = createEntityCreateTool(services);
+    const save = (
+      source: Record<string, unknown>,
+      context: Partial<ToolContext>,
+    ): Promise<ToolResponse> =>
+      tool.handler(
+        { entityType: "note", title: "Saved answer", source },
+        { ...toolContext, userPermissionLevel: "trusted", ...context },
+      );
+    const answer = { kind: "prior-response" };
+    const question = { kind: "user-message", messageId: "q1" };
+    const alone = { onlyAskerReads: true } as const;
+
+    for (const context of [
+      alone,
+      { userPermissionLevel: "admin" },
+    ] satisfies Partial<ToolContext>[])
+      expect(await save(answer, context)).toMatchObject({
+        success: false,
+        error: expect.stringContaining("Write it for the group in Studio"),
+      });
+    // What they asked is their own to save, while they are in the group.
+    expect(expectConfirmation(await save(question, alone)).preview).toContain(
+      "What will the board cut?",
+    );
+
+    // Where others may read along, or once they left, neither is there.
+    const elsewhere = [answer, question].map((source) => save(source, {}));
+    groups = [];
+    const left = [answer, question].map((source) => save(source, alone));
+    for (const refused of await Promise.all([...elsewhere, ...left]))
+      expect(refused).toMatchObject({
+        success: false,
+        error: expect.stringContaining("not accessible"),
+      });
+  });
+
+  it("saves an earlier answer named by its opening words", async () => {
+    const services = servicesWithMessages([
+      message("assistant-1", "assistant", "The ferry leaves\nat 19:15."),
+      message("assistant-2", "assistant", "The canoe course is on Friday."),
+    ]);
+    const tool = createEntityCreateTool(services);
+    const save = (startsWith: string): Promise<ToolResponse> =>
+      tool.handler(
+        {
+          entityType: "note",
+          title: "Ferry",
+          source: { kind: "prior-response", startsWith },
+        },
+        toolContext,
+      );
+
+    const asked = await save("The ferry leaves at");
+    expect(expectConfirmation(asked).args).toMatchObject({
+      source: { kind: "prior-response", messageId: "assistant-1" },
+    });
+    // Never the latest instead of the one it meant.
+    expect(await save("The bus leaves")).toMatchObject({ success: false });
   });
 
   it("resolves an explicit message id from the current conversation", async () => {
@@ -348,8 +486,9 @@ describe("system_create conversation-message sources", () => {
     const confirmed = await tool.handler(confirmation.args, toolContext);
 
     expect(confirmed).toMatchObject({ success: true });
-    expect(services.getEntities().get("frozen-answer")?.content).toBe(
-      "Original stored answer.",
-    );
+    expect(
+      parseMarkdown(services.getEntities().get("frozen-answer")?.content ?? "")
+        .content,
+    ).toBe("Original stored answer.");
   });
 });

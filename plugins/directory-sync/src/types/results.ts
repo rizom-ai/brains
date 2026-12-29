@@ -55,6 +55,7 @@ export const gitSyncStatusSchema: z.ZodObject<
     branch: z.ZodString;
     lastCommit: z.ZodOptional<z.ZodString>;
     remote: z.ZodOptional<z.ZodString>;
+    connected: z.ZodBoolean;
     files: z.ZodArray<
       z.ZodObject<{ path: z.ZodString; status: z.ZodString }, z.core.$strict>
     >;
@@ -68,23 +69,68 @@ export const gitSyncStatusSchema: z.ZodObject<
   branch: z.string(),
   lastCommit: z.string().optional(),
   remote: z.string().optional(),
+  /**
+   * False while the checkout has never reached its repository: the first
+   * connection could not, and no sync has since.
+   */
+  connected: z.boolean(),
   files: z.array(z.strictObject({ path: z.string(), status: z.string() })),
 });
 
 export type GitSyncStatus = z.output<typeof gitSyncStatusSchema>;
 
 /**
+ * A first connection that was not made: the content directory and the
+ * repository both hold content, and nobody said which to keep. Nothing was
+ * checked out, cleaned or deleted.
+ */
+export const gitConnectRefusalSchema: z.ZodObject<
+  { refused: z.ZodLiteral<"both-have-content"> },
+  z.core.$strict
+> = z.strictObject({ refused: z.literal("both-have-content") });
+
+export type GitConnectRefusal = z.output<typeof gitConnectRefusalSchema>;
+
+/**
  * Pull result — files changed by the pull operation.
  */
+export const pullConflictSchema: z.ZodObject<
+  { id: z.ZodString; path: z.ZodString; text: z.ZodString },
+  z.core.$strict
+> = z.strictObject({
+  id: z.string().regex(/^[a-f0-9]{64}$/),
+  /** The file, relative to the sync directory. */
+  path: z.string().min(1),
+  /** The remote's version of it, which the merge did not take. */
+  text: z.string(),
+});
+
+/** A remote text a pull left out because the brain changed the same lines. */
+export type PullConflict = z.output<typeof pullConflictSchema>;
+
+/** A file git recognizes under another name, whether or not it was edited too. */
+export const fileRenameSchema: z.ZodObject<
+  { from: z.ZodString; to: z.ZodString },
+  z.core.$strict
+> = z.strictObject({ from: z.string().min(1), to: z.string().min(1) });
+
+export type FileRename = z.output<typeof fileRenameSchema>;
+
 export const pullResultSchema: z.ZodObject<
   {
     files: z.ZodArray<z.ZodString>;
     deletedFiles: z.ZodOptional<z.ZodArray<z.ZodString>>;
+    renames: z.ZodOptional<z.ZodArray<typeof fileRenameSchema>>;
+    conflicts: z.ZodOptional<z.ZodArray<typeof pullConflictSchema>>;
   },
   z.core.$strict
 > = z.strictObject({
   files: z.array(z.string()),
   deletedFiles: z.array(z.string()).optional(),
+  /** Which of the files are one file under another name; both names are in `files`. */
+  renames: z.array(fileRenameSchema).optional(),
+  /** Every remote text not acknowledged yet, from this pull or an earlier one. */
+  conflicts: z.array(pullConflictSchema).optional(),
 });
 
 export type PullResult = z.output<typeof pullResultSchema>;
@@ -142,6 +188,7 @@ export const gitReconciliationDeltaSchema: z.ZodDiscriminatedUnion<
         checkpoint: typeof gitReconciliationCheckpointSchema;
         files: z.ZodArray<z.ZodString>;
         deletedFiles: z.ZodArray<z.ZodString>;
+        renames: z.ZodOptional<z.ZodArray<typeof fileRenameSchema>>;
       },
       z.core.$strict
     >,
@@ -153,6 +200,7 @@ export const gitReconciliationDeltaSchema: z.ZodDiscriminatedUnion<
       },
       z.core.$strict
     >,
+    z.ZodObject<{ mode: z.ZodLiteral<"no-history"> }, z.core.$strict>,
   ],
   "mode"
 > = z.discriminatedUnion("mode", [
@@ -162,17 +210,55 @@ export const gitReconciliationDeltaSchema: z.ZodDiscriminatedUnion<
     files: z.array(z.string()),
     /** Only deletions observed on the remote-tracking branch. */
     deletedFiles: z.array(z.string()),
+    /** Which of the files are one file under another name; both names are in `files`. */
+    renames: z.array(fileRenameSchema).optional(),
   }),
   z.strictObject({
     mode: z.literal("full"),
     checkpoint: gitReconciliationCheckpointSchema,
     reason: gitReconciliationFallbackReasonSchema,
   }),
+  /**
+   * The checkout has no repository or commit of its own yet: no work can
+   * have landed in it, and there is no commit to checkpoint.
+   */
+  z.strictObject({ mode: z.literal("no-history") }),
 ]);
 
 export type GitReconciliationDelta = z.output<
   typeof gitReconciliationDeltaSchema
 >;
+
+/**
+ * What purging deleted files from history did.
+ *
+ * `checkpoint` is the caller's checkpoint carried onto the rewritten history,
+ * or null when none was given or its commits are no longer in it.
+ */
+export const historyPurgeResultSchema: z.ZodObject<
+  {
+    purged: z.ZodArray<z.ZodString>;
+    checkpoint: z.ZodNullable<typeof gitReconciliationCheckpointSchema>;
+    skipped: z.ZodOptional<
+      z.ZodEnum<{
+        "not-due": "not-due";
+        "remote-not-merged": "remote-not-merged";
+        "merge-in-progress": "merge-in-progress";
+      }>
+    >;
+  },
+  z.core.$strict
+> = z.strictObject({
+  /** The paths no commit holds any more. */
+  purged: z.array(z.string()),
+  checkpoint: gitReconciliationCheckpointSchema.nullable(),
+  /** Why nothing was rewritten although deleted files are still in history. */
+  skipped: z
+    .enum(["not-due", "remote-not-merged", "merge-in-progress"])
+    .optional(),
+});
+
+export type HistoryPurgeResult = z.output<typeof historyPurgeResultSchema>;
 
 /**
  * Export result

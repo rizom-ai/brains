@@ -1,4 +1,8 @@
-import { templateRenderers, type LayoutTemplate, type Template } from "./types";
+import {
+  templateRenderers,
+  type LayoutTemplate,
+  type Template,
+} from "@brains/template-definitions";
 import type { Logger } from "@brains/utils/logger";
 
 /**

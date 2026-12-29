@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { Window } from "happy-dom";
+import type { Window } from "happy-dom";
 import { installGlobals, type RestoreGlobals } from "@brains/test-utils";
 import { storyRuntimeScript } from "../../src/story/runtime";
+import { pageWindow } from "../page-window";
 
 // The shipped script runs on its own in the page, so it is tested by running
 // it: any name it borrows from the module it was written in fails here.
@@ -72,7 +73,7 @@ function reading(): {
 }
 
 beforeEach(() => {
-  window = new Window({ url: "https://rizom.test/brain" });
+  window = pageWindow("/brain");
   tops = [];
 });
 
@@ -97,6 +98,166 @@ describe("the shipped story script", () => {
     expect(reading()).toEqual({ stage: "0", current: "c0" });
   });
 
+  test("inline stories stage the page itself without a sticky figure", () => {
+    page({ viewport: 844, stages: 2, chapters: 3 });
+    tops = [0, 844, 1688];
+    const story = window.document.querySelector(".story");
+    story?.querySelector(".figure")?.remove();
+    story?.setAttribute("data-stages", "2");
+    run();
+    expect(story?.getAttribute("data-stage")).toBe("0");
+    scrollTo([-1500, -600, 180]);
+    expect(story?.getAttribute("data-stage")).toBe("1");
+    expect(reading().current).toBe("c2");
+    scrollTo([0, 844, 1688]);
+    expect(story?.getAttribute("data-stage")).toBe("0");
+  });
+
+  test("inline reading keeps keyboard focus clear of the navbar, not an invisible drawing", () => {
+    page({ viewport: 844, stages: 2, chapters: 2 });
+    tops = [0, 844];
+    const doc = window.document;
+    const chapter = doc.querySelector("#c0");
+    if (!chapter) throw new Error("Missing story");
+    doc.querySelector(".figure")?.remove();
+    doc.querySelector(".story")?.setAttribute("data-stages", "2");
+    chapter.innerHTML =
+      '<div class="bar"></div><input type="radio" id="pick"><label for="pick">Read</label>';
+    Object.assign(doc.querySelector(".bar") ?? {}, {
+      getBoundingClientRect: () => ({ height: 65, bottom: 65 }),
+    });
+    const input = doc.querySelector("input");
+    if (!input) throw new Error("Missing control");
+    const scrolls: string[] = [];
+    Object.assign(input, {
+      matches: (selector: string) => selector === ":focus-visible",
+    });
+    Object.assign(doc.querySelector("label") ?? {}, {
+      getBoundingClientRect: () => ({
+        top: 110 + (tops[0] ?? 0),
+        bottom: 154 + (tops[0] ?? 0),
+      }),
+      scrollIntoView: ({ block }: { block: string }) => scrolls.push(block),
+    });
+    run();
+    input.dispatchEvent(new window.Event("focusin", { bubbles: true }));
+    expect(scrolls).toEqual([]);
+    scrollTo([-80, 764]);
+    input.dispatchEvent(new window.Event("focusin", { bubbles: true }));
+    expect(scrolls).toEqual(["center"]);
+  });
+
+  test("reveals the start of a tall article link under a stacked drawing", () => {
+    page({ viewport: 568, stages: 2, chapters: 2, strip: 265 });
+    tops = [-200, 215];
+    const link = window.document.createElement("a");
+    window.document.querySelector("#c1")?.append(link);
+    const scrolls: string[] = [];
+    Object.assign(link, {
+      matches: (selector: string) => selector === ":focus-visible",
+      getBoundingClientRect: () => ({ top: 232, bottom: 560 }),
+      scrollIntoView: ({ block }: { block: string }) => scrolls.push(block),
+    });
+    run();
+    link.dispatchEvent(new window.Event("focusin", { bubbles: true }));
+    expect(scrolls).toEqual(["start"]);
+  });
+
+  test("selecting a reply replays the message without moving a visible exchange", () => {
+    page({ viewport: 844, stages: 1, chapters: 1 });
+    tops = [0];
+    const chapter = window.document.querySelector("#c0");
+    if (!chapter) throw new Error("Missing chapter");
+    chapter.innerHTML =
+      '<fieldset class="exchange"><input type="radio" name="m" checked><input type="radio" name="m"></fieldset>';
+    const exchange = chapter.querySelector("fieldset");
+    const reply = chapter.querySelectorAll("input")[1];
+    if (!exchange || !reply) throw new Error("Missing turn");
+    const scrolls: string[] = [];
+    Object.assign(exchange, {
+      getBoundingClientRect: () => ({ top: 80, bottom: 520, height: 440 }),
+      scrollIntoView: ({ block }: { block: string }) => scrolls.push(block),
+    });
+    run();
+    reply.click();
+    expect(exchange.classList.contains("replaying")).toBe(true);
+    expect(scrolls).toEqual([]);
+  });
+
+  test("Studio reveals the selected capture only when it is below the fold", () => {
+    page({ viewport: 640, stages: 1, chapters: 1 });
+    tops = [0];
+    const chapter = window.document.querySelector("#c0");
+    if (!chapter) throw new Error("Missing chapter");
+    chapter.innerHTML =
+      '<fieldset class="studio-review"><input type="radio" name="demo"><input type="radio" name="demo"></fieldset>';
+    const review = chapter.querySelector("fieldset");
+    if (!review) throw new Error("Missing Studio");
+    const scrolls: string[] = [];
+    Object.assign(review, {
+      getBoundingClientRect: () => ({ top: 80, bottom: 760 + (tops[0] ?? 0) }),
+      scrollIntoView: ({ block }: { block: string }) => scrolls.push(block),
+    });
+    run();
+    review.querySelectorAll("input")[0]?.click();
+    expect(scrolls).toEqual(["start"]);
+    scrollTo([-200]);
+    review.querySelectorAll("input")[1]?.click();
+    expect(scrolls).toEqual(["start"]);
+  });
+
+  test("reads at the visible strip edge in both directions, never at a reserved margin", () => {
+    page({ viewport: 844, stages: 2, chapters: 2, strip: 310 });
+    tops = [0, 312];
+    const figure = window.document.querySelector(".figure");
+    if (!figure) throw new Error("Missing figure");
+    figure.setAttribute("style", "--strip: 1; margin-bottom: 20px");
+    run();
+    expect(reading()).toEqual({ stage: "0", current: "c0" });
+    scrollTo([-1, 311]);
+    expect(reading()).toEqual({ stage: "1", current: "c1" });
+    scrollTo([0, 312]);
+    expect(reading()).toEqual({ stage: "0", current: "c0" });
+  });
+
+  test("keeps reading after the last illustrated chapter and restores the strip on reversal", () => {
+    page({ viewport: 800, stages: 2, chapters: 4, strip: 290 });
+    tops = [0, 300, 900, 1400];
+    const figure = window.document.querySelector(".figure");
+    Object.assign(figure ?? {}, {
+      getBoundingClientRect: () => ({ bottom: Math.min(290, tops[2] ?? 0) }),
+    });
+    run();
+    expect(reading()).toEqual({ stage: "0", current: "c0" });
+    scrollTo([-850, -550, 50, 550]);
+    expect(reading()).toEqual({ stage: "1", current: "c2" });
+    scrollTo([-1310, -1010, -410, 90]);
+    expect(reading()).toEqual({ stage: "1", current: "c3" });
+    scrollTo([0, 300, 900, 1400]);
+    expect(reading()).toEqual({ stage: "0", current: "c0" });
+  });
+
+  test("an initially open exchange does not steal scroll; opening behind the strip clears it", () => {
+    page({ viewport: 844, stages: 2, chapters: 2, strip: 340 });
+    tops = [0, 800];
+    const note = window.document.createElement("details");
+    note.className = "excerpt";
+    note.innerHTML = "<summary>Question</summary>";
+    note.open = true;
+    const scrolls: string[] = [];
+    Object.assign(note, {
+      getBoundingClientRect: () => ({ top: 312 }),
+      scrollIntoView: ({ block }: { block: string }) => scrolls.push(block),
+    });
+    window.document.querySelector("#c1")?.append(note);
+    run();
+    note.dispatchEvent(new window.Event("toggle"));
+    expect(scrolls).toEqual([]);
+    scrollTo([-500, 300]);
+    note.dispatchEvent(new window.Event("toggle"));
+    expect(scrolls).toEqual(["start"]);
+  });
+
   test("holds the last stage when a page has more chapters than stages", () => {
     page({ viewport: 1000, stages: 2, chapters: 4 });
     tops = [0, 800, 1600, 2400];
@@ -117,9 +278,8 @@ describe("the shipped story script", () => {
   });
 });
 
-// The homepage's drawing listens to the Ask box: an answer's sources name the
-// brains whose published memory they came from, and those brains light.
-describe("the opening listens to the network's answer", () => {
+// The Ask room lights the Brains whose published work an answer cites.
+describe("the Ask room listens to the network's answer", () => {
   const brains = ["becca.rizom.ai", "jo.rizom.ai", "sam.rizom.ai"];
   function opening(): void {
     window.document.body.innerHTML = `
@@ -137,6 +297,7 @@ describe("the opening listens to the network's answer", () => {
               <ol class="net-names">
                 ${brains.map((b) => `<li class="net-name" data-brain="${b}">${b.split(".")[0]}</li>`).join("")}
               </ol>
+              <figcaption>Select a Brain</figcaption>
           </div>
           <section class="chapter chapter--opening" id="hero">
             <div class="ask"><div data-ask-box="">
@@ -180,6 +341,35 @@ describe("the opening listens to the network's answer", () => {
     return layer.classList;
   };
 
+  test("reviews without sending or credit, then lights only the actual respondent", () => {
+    opening();
+    const box = window.document.querySelector("[data-ask-box]");
+    const show = (sending: boolean): void => {
+      box?.dispatchEvent(
+        new window.CustomEvent("ask:consultation", {
+          bubbles: true,
+          detail: { domains: brains.slice(0, 2), sending },
+        }),
+      );
+    };
+    show(false);
+    expect(
+      window.document.querySelectorAll(".net-mark.is-reviewed"),
+    ).toHaveLength(2);
+    expect(window.document.querySelector(".is-outgoing")).toBeNull();
+    expect(lit()).toEqual([]);
+    show(true);
+    expect(
+      window.document.querySelectorAll(".net-reply.is-outgoing"),
+    ).toHaveLength(2);
+    expect(lit()).toEqual([]);
+    answer([{ id: "jo.rizom.ai", brain: { name: "Jo" } }]);
+    expect(
+      window.document.querySelector(".is-reviewed,.is-outgoing"),
+    ).toBeNull();
+    expect(lit()).toEqual(["jo.rizom.ai"]);
+  });
+
   test("lights the brains an answer's sources came from, and dims the rest", () => {
     opening();
     answer([
@@ -212,6 +402,30 @@ describe("the opening listens to the network's answer", () => {
     ).toBe(true);
   });
 
+  test("traces a directory citation by its id, even in an earlier reply, never by a guessed byline", () => {
+    opening();
+    const doc = window.document;
+    const host = doc.querySelector("[data-ask-box]");
+    if (!host) throw new Error("Missing box");
+    host.innerHTML = `<article class="guest-assistant"><li data-ask-source="agent:jo.rizom.ai">Jo</li></article>`;
+    answer([{ id: "agent:jo.rizom.ai" }, { id: "agent:unknown.test" }]);
+    expect(lit()).toEqual(["jo.rizom.ai"]);
+    expect(layer().contains("is-rizom")).toBe(false);
+    host.insertAdjacentHTML(
+      "beforeend",
+      '<article class="guest-assistant">Next</article>',
+    );
+    answer([{ id: "agent:unknown.test" }]);
+    expect(lit()).toEqual([]);
+    expect(layer().contains("is-rizom")).toBe(false);
+    host
+      .querySelector("li")
+      ?.dispatchEvent(new window.MouseEvent("mousemove", { bubbles: true }));
+    expect(
+      doc.querySelector(".net-mark.is-hot")?.getAttribute("data-brain"),
+    ).toBe("jo.rizom.ai");
+  });
+
   test("lights the center for Rizom's own pieces, by name when a brain has no address", () => {
     opening();
     answer([
@@ -242,6 +456,30 @@ describe("the opening listens to the network's answer", () => {
     expect(lit()).toEqual(["jo.rizom.ai"]);
   });
 
+  test("only completed chat replies offer a compact drawing, including replies without sources", () => {
+    opening();
+    const doc = window.document;
+    const toggle = doc.querySelector(".net-layer")?.querySelector("button");
+    if (!toggle) throw new Error("Missing network disclosure");
+    const expanded = (): string | null => toggle.getAttribute("aria-expanded");
+    expect(expanded()).toBeNull();
+    doc.dispatchEvent(
+      new window.CustomEvent("ask:sources", { detail: { sources: [] } }),
+    );
+    expect(expanded()).toBeNull();
+    answer([{ id: "post:handoffs", brain: { name: "Becca" } }]);
+    expect(expanded()).toBe("false");
+    expect(toggle.textContent).toContain("becca");
+    toggle.click();
+    expect(expanded()).toBe("true");
+    doc.dispatchEvent(new window.CustomEvent("ask:aimed"));
+    expect(expanded()).toBe("false");
+    toggle.click();
+    answer([]);
+    expect(expanded()).toBe("false");
+    expect(toggle.textContent).not.toContain("becca");
+  });
+
   test("points both ways: a listed source lights its brain, a brain flags its source", () => {
     opening();
     answer([
@@ -254,20 +492,188 @@ describe("the opening listens to the network's answer", () => {
       '[data-ask-source="post:handoffs"]',
     );
     if (!row) throw new Error("Missing source row");
-    row.dispatchEvent(new window.Event("mouseover", { bubbles: true }));
+    row.dispatchEvent(new window.Event("mousemove", { bubbles: true }));
     expect(
       window.document
         .querySelector('.net-mark[data-brain="becca.rizom.ai"]')
         ?.classList.contains("is-hot"),
     ).toBe(true);
+    expect(layer().contains("tracing")).toBe(true);
     row.dispatchEvent(new window.Event("mouseout", { bubbles: true }));
+    expect(layer().contains("tracing")).toBe(false);
     expect(window.document.querySelector(".net-mark.is-hot")).toBeNull();
     const mark = window.document.querySelector(
       '.net-mark[data-brain="becca.rizom.ai"] a',
     );
     if (!mark) throw new Error("Missing mark");
-    mark.dispatchEvent(new window.Event("mouseover", { bubbles: true }));
+    mark.dispatchEvent(new window.Event("mousemove", { bubbles: true }));
     expect(row.hasAttribute("data-ask-hot")).toBe(true);
+  });
+
+  test("only traces an inline link with an unambiguous source in the same answer", () => {
+    opening();
+    const box = window.document.querySelector("[data-ask-box]");
+    if (!box) throw new Error("Missing Ask box");
+    box.innerHTML = `<article class="guest-assistant">
+      <p><a href="https://example.org/article">A citation</a></p>
+      <ul><li data-ask-source="post:article" data-ask-brain="Becca"><a href="https://example.org/article">The article</a></li></ul>
+    </article>
+    <article class="guest-assistant"><p><a href="https://example.org/article">Not cited here</a></p></article>`;
+    answer([{ id: "post:article", brain: { name: "Becca" } }]);
+    const [direct, other] = box.querySelectorAll("p a");
+    direct?.dispatchEvent(new window.Event("focusin", { bubbles: true }));
+    expect(
+      window.document
+        .querySelector(".net-mark.is-hot")
+        ?.getAttribute("data-brain"),
+    ).toBe("becca.rizom.ai");
+    direct?.dispatchEvent(new window.Event("focusout", { bubbles: true }));
+    other?.dispatchEvent(new window.Event("focusin", { bubbles: true }));
+    expect(window.document.querySelector(".net-mark.is-hot")).toBeNull();
+    box
+      .querySelector("ul")
+      ?.insertAdjacentHTML(
+        "beforeend",
+        '<li data-ask-source="second"><a href="https://example.org/article">Same URL</a></li>',
+      );
+    direct?.dispatchEvent(new window.Event("focusin", { bubbles: true }));
+    expect(window.document.querySelector(".net-mark.is-hot")).toBeNull();
+    expect(lit()).toEqual(["becca.rizom.ai"]);
+  });
+
+  test("the same source id in two replies traces only its own Brain", () => {
+    opening();
+    const box = window.document.querySelector("[data-ask-box]");
+    if (!box) throw new Error("Missing Ask box");
+    const reply = (name: string): string => `<article class="guest-assistant">
+      <p><a href="https://example.org/record">A citation</a></p>
+      <ul><li data-ask-source="post:record" data-ask-brain="${name}"><a href="https://example.org/record">Record</a></li></ul>
+    </article>`;
+    box.innerHTML = reply("Becca");
+    answer([{ id: "post:record", brain: { name: "Becca" } }]);
+    box.insertAdjacentHTML("beforeend", reply("Jo"));
+    answer([{ id: "post:record", brain: { name: "Jo" } }]);
+    const citation = box.querySelector("p a");
+    citation?.dispatchEvent(new window.Event("focusin", { bubbles: true }));
+    expect(
+      window.document
+        .querySelector(".net-mark.is-hot")
+        ?.getAttribute("data-brain"),
+    ).toBe("becca.rizom.ai");
+    citation?.dispatchEvent(new window.Event("focusout", { bubbles: true }));
+    expect(lit()).toEqual(["jo.rizom.ai"]);
+    const jo = window.document.querySelector('[data-ask-mark="jo.rizom.ai"] a');
+    jo?.dispatchEvent(new window.Event("focusin", { bubbles: true }));
+    expect(box.querySelectorAll("[data-ask-hot]")).toHaveLength(1);
+    expect(
+      box.querySelector("[data-ask-hot]")?.getAttribute("data-ask-brain"),
+    ).toBe("Jo");
+    // An unsourced follow-up must not make Jo's citation untraceable.
+    box.insertAdjacentHTML(
+      "beforeend",
+      '<article class="guest-assistant">No sources here.</article>',
+    );
+    answer([]);
+    box
+      .querySelectorAll("p a")[1]
+      ?.dispatchEvent(new window.Event("focusin", { bubbles: true }));
+    expect(
+      window.document
+        .querySelector(".net-mark.is-hot")
+        ?.getAttribute("data-brain"),
+    ).toBe("jo.rizom.ai");
+    expect(lit()).toEqual([]);
+  });
+
+  test("closing a saved answer restores the conversation's sources, not an empty drawing", () => {
+    opening();
+    answer([{ id: "post:handoffs", brain: { name: "Jo" } }]);
+    const saved = window.document.createElement("details");
+    saved.setAttribute(
+      "data-ask-answer",
+      JSON.stringify([{ id: "post:handoffs", brain: { name: "Becca" } }]),
+    );
+    saved.innerHTML =
+      '<summary>Handovers?</summary><ul><li data-ask-source="post:handoffs" data-ask-brain="Becca">Saved source</li></ul>';
+    window.document.querySelector(".chapters")?.append(saved);
+    saved.open = true;
+    saved.dispatchEvent(new window.Event("toggle"));
+    expect(lit()).toEqual(["becca.rizom.ai"]);
+    window.document
+      .querySelector('[data-ask-mark="becca.rizom.ai"] a')
+      ?.dispatchEvent(new window.Event("focusin", { bubbles: true }));
+    expect(saved.querySelector("[data-ask-hot]")).not.toBeNull();
+    expect(
+      window.document.querySelector("[data-ask-box] [data-ask-hot]"),
+    ).toBeNull();
+    saved.open = false;
+    saved.dispatchEvent(new window.Event("toggle"));
+    expect(lit()).toEqual(["jo.rizom.ai"]);
+    expect(window.document.querySelector("[data-ask-hot]")).toBeNull();
+  });
+
+  test("a pin survives pointer exit, Escape returns to the real contributors", () => {
+    opening();
+    answer([{ id: "post:x", brain: { name: "Jo" } }]);
+    const mark = window.document.querySelector(
+      '[data-ask-mark="becca.rizom.ai"] a',
+    );
+    if (!mark) throw new Error("Missing mark");
+    mark.dispatchEvent(new window.Event("mousemove", { bubbles: true }));
+    mark.dispatchEvent(
+      new window.MouseEvent("click", { bubbles: true, cancelable: true }),
+    );
+    mark.dispatchEvent(new window.Event("mouseout", { bubbles: true }));
+    expect(mark.getAttribute("aria-pressed")).toBe("true");
+    expect(layer().contains("inspecting")).toBe(true);
+    window.document.dispatchEvent(
+      new window.KeyboardEvent("keydown", { key: "Escape" }),
+    );
+    expect(mark.getAttribute("aria-pressed")).toBe("false");
+    expect(layer().contains("inspecting")).toBe(false);
+    expect(lit()).toEqual(["jo.rizom.ai"]);
+  });
+
+  test("Tab reaches a pinned profile, and Escape returns to its Brain", () => {
+    opening();
+    const doc = window.document;
+    const [becca, jo] =
+      doc.querySelector(".net-marks")?.querySelectorAll("a") ?? [];
+    if (!becca || !jo) throw new Error("Missing Brain links");
+    const key = (value: string, shiftKey = false): void => {
+      doc.activeElement.dispatchEvent(
+        new window.KeyboardEvent("keydown", {
+          key: value,
+          shiftKey,
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+    };
+    becca.focus();
+    key(" ");
+    key("Tab");
+    expect(doc.activeElement.getAttribute("aria-label")).toBe("becca profile");
+    jo.dispatchEvent(new window.Event("mousemove", { bubbles: true }));
+    expect(doc.activeElement.getAttribute("aria-label")).toBe("becca profile");
+    key("Tab", true);
+    expect(doc.activeElement === becca).toBe(true);
+    key("Tab");
+    key("Escape");
+    expect(doc.activeElement === becca).toBe(true);
+    expect(becca.getAttribute("aria-pressed")).toBe("false");
+    expect(doc.querySelector("figcaption a")).toBeNull();
+    key(" ");
+    key("Tab");
+    key("Tab");
+    expect(doc.activeElement === jo).toBe(true);
+  });
+
+  test("a source from an unknown external Brain isn't attributed to Rizom", () => {
+    opening();
+    answer([{ id: "post:external", brain: { name: "Not on this map" } }]);
+    expect(layer().contains("is-rizom")).toBe(false);
+    expect(lit()).toEqual([]);
   });
 });
 
@@ -417,6 +823,7 @@ describe("the drawing belongs to the page while an answer is open", () => {
         <div class="chapters">
           <svg class="net-leads" data-ask-leads="" aria-hidden="true"></svg>
           <div class="net-layer" data-ask-drawing="">
+            <svg class="net-stem"></svg>
             <svg class="net-svg">
               ${brains.map((b) => `<line class="net-thread" data-brain="${b}"></line>`).join("")}
             </svg>
@@ -476,15 +883,26 @@ describe("the drawing belongs to the page while an answer is open", () => {
       matches: media[query] ?? false,
       addEventListener: (): void => undefined,
     });
+    // The leads follow the drawing for a second, each frame asking for the
+    // next. One frame shows where they land; running the next one inside it
+    // would go on until the second is over or the stack is full.
+    let inFrame = false;
+    const requestAnimationFrame = (frame: () => void): number => {
+      if (inFrame) return 1;
+      inFrame = true;
+      try {
+        frame();
+      } finally {
+        inFrame = false;
+      }
+      return 1;
+    };
     // The room reads the page's window: its size, media, observers and frames.
     Object.assign(window, {
       innerHeight: 900,
       matchMedia,
       MutationObserver: Watcher,
-      requestAnimationFrame: (fn: () => void): number => {
-        fn();
-        return 1;
-      },
+      requestAnimationFrame,
     });
     restoreGlobals = installGlobals({
       window,
@@ -534,6 +952,29 @@ describe("the drawing belongs to the page while an answer is open", () => {
     ]);
     answer([]);
     expect(leads()).toEqual([]);
+  });
+
+  test("a completed answer folds the map even before the waiting row is removed", () => {
+    opening({ narrow: true });
+    const doc = window.document;
+    const box = doc.querySelector("[data-ask-box]");
+    const toggle = doc.querySelector(".net-toggle");
+    if (!box || !toggle) throw new Error("Missing phone sheet");
+    box.setAttribute("data-ask-sheet", "");
+    const message = doc.createElement("article");
+    message.className = "guest-message guest-user";
+    const waiting = doc.createElement("div");
+    waiting.className = "brain-box-waiting";
+    box.append(message, waiting);
+    mutate();
+    answer([becca]);
+    mutate();
+    waiting.remove();
+    mutate();
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    box.append(waiting);
+    mutate();
+    expect(toggle.hasAttribute("aria-expanded")).toBe(false);
   });
 
   test("on a phone the drawing joins the open conversation, and comes back when it closes", () => {

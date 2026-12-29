@@ -1,20 +1,21 @@
-import type { RegistrationResponseJSON } from "@simplewebauthn/server";
+import { requireSameOriginJson } from "@brains/plugins";
 import type { AccountSettingsRegistry } from "@brains/plugins";
 import { z } from "@brains/utils/zod";
 import {
   AUTH_ACCOUNT_MUTATION_ACTIONS,
   type AuthAccountSnapshot,
-} from "./account-contracts";
+} from "@brains/contracts";
 import type { AuthAccountContext, AuthAccountService } from "./account-service";
 import { getErrorMessage } from "@brains/utils/error";
-import {
-  privateJsonResponse,
-  readJsonRequest,
-  requireSameOriginJson,
-} from "./http-responses";
-import { issuerFromRequest, isSecureRequest } from "./issuer";
+import { privateJsonResponse, readJsonRequest } from "./http-responses";
+import { webAuthnRequestContext } from "./issuer";
+import { isSecureRequest } from "./secure-request";
 import { AuthRouteTable, type AuthRoute } from "./route-table";
-import { clearAuthSessionCookie } from "./session-store";
+import {
+  clearAuthSessionCookie,
+  clearNotificationCookie,
+} from "./session-store";
+import { registrationResponseSchema } from "./webauthn-request-schemas";
 
 export interface AuthAccountOperations {
   resolveSession(request: Request): Promise<AuthAccountContext | undefined>;
@@ -35,6 +36,12 @@ const accountMutationSchema = z.union([
     displayName: z.string().trim().min(1).max(200),
   }),
   z.strictObject({
+    action: z.literal(AUTH_ACCOUNT_MUTATION_ACTIONS.renamePasskey),
+    confirmation: z.literal(AUTH_ACCOUNT_MUTATION_ACTIONS.renamePasskey),
+    credentialId: z.string().trim().min(1).max(2_000),
+    name: z.string().trim().min(1).max(60),
+  }),
+  z.strictObject({
     action: z.literal(AUTH_ACCOUNT_MUTATION_ACTIONS.revokePasskey),
     confirmation: z.literal(AUTH_ACCOUNT_MUTATION_ACTIONS.revokePasskey),
     credentialId: z.string().trim().min(1).max(2_000),
@@ -51,6 +58,27 @@ const accountMutationSchema = z.union([
   z.strictObject({
     action: z.literal(AUTH_ACCOUNT_MUTATION_ACTIONS.revokeAllSessions),
     confirmation: z.literal(AUTH_ACCOUNT_MUTATION_ACTIONS.revokeAllSessions),
+  }),
+  z.strictObject({
+    action: z.literal(AUTH_ACCOUNT_MUTATION_ACTIONS.createAppPassword),
+    confirmation: z.literal(AUTH_ACCOUNT_MUTATION_ACTIONS.createAppPassword),
+    label: z.string().trim().min(1).max(100),
+    access: z.enum(["read", "write"]).default("read"),
+  }),
+  z.strictObject({
+    action: z.literal(AUTH_ACCOUNT_MUTATION_ACTIONS.revokeAppPassword),
+    confirmation: z.literal(AUTH_ACCOUNT_MUTATION_ACTIONS.revokeAppPassword),
+    appPasswordId: z.string().trim().min(1).max(200),
+  }),
+  z.strictObject({
+    action: z.literal(AUTH_ACCOUNT_MUTATION_ACTIONS.forgetSignInApproval),
+    confirmation: z.literal(AUTH_ACCOUNT_MUTATION_ACTIONS.forgetSignInApproval),
+    clientId: z.string().trim().min(1).max(2_000),
+  }),
+  z.strictObject({
+    action: z.literal(AUTH_ACCOUNT_MUTATION_ACTIONS.removeLinkedBrain),
+    confirmation: z.literal(AUTH_ACCOUNT_MUTATION_ACTIONS.removeLinkedBrain),
+    linkedBrainId: z.string().trim().min(1).max(200),
   }),
 ]);
 
@@ -148,6 +176,13 @@ async function handleAccountMutation(
         parsed.data.displayName,
       );
       return accountResponse(await accountSnapshot(context));
+    case "renamePasskey":
+      await context.service.renamePasskey(
+        context.account,
+        parsed.data.credentialId,
+        parsed.data.name,
+      );
+      return accountResponse(await accountSnapshot(context));
     case "revokePasskey":
       await context.service.revokePasskey(
         context.account,
@@ -166,6 +201,39 @@ async function handleAccountMutation(
         account: await accountSnapshot(context),
         revoked: { sessions: result.sessions },
       });
+    }
+    case "createAppPassword": {
+      const created = await context.service.createAppPassword(context.account, {
+        label: parsed.data.label,
+        access: parsed.data.access,
+      });
+      // The only response that ever carries the password.
+      return privateJsonResponse({
+        account: await accountSnapshot(context),
+        appPassword: created.appPassword,
+      });
+    }
+    case "revokeAppPassword":
+      await context.service.revokeAppPassword(
+        context.account,
+        parsed.data.appPasswordId,
+      );
+      return accountResponse(await accountSnapshot(context));
+    case "forgetSignInApproval":
+      await context.service.forgetSignInApproval(
+        context.account,
+        parsed.data.clientId,
+      );
+      return accountResponse(await accountSnapshot(context));
+    case "removeLinkedBrain": {
+      const revoked = await context.service.removeLinkedBrain(
+        context.account,
+        parsed.data.linkedBrainId,
+      );
+      return withClearedSessionCookies(
+        privateJsonResponse({ revoked, signedOut: true }),
+        request,
+      );
     }
     case "revokeAllSessions": {
       const revoked = await context.service.revokeAllSessions(context.account);
@@ -247,14 +315,16 @@ async function handlePasskeyVerify(
 ): Promise<Response> {
   const requestError = requireSameOriginJson(request);
   if (requestError) return requestError;
-  const response = await readJsonRequest(request);
-  if (!isRegistrationResponseJSON(response)) {
+  const credential = registrationResponseSchema.safeParse(
+    await readJsonRequest(request),
+  );
+  if (!credential.success) {
     return privateJsonResponse({ error: "Invalid passkey response" }, 400);
   }
 
   const verified = await context.service.verifyPasskeyRegistration(
     context.account,
-    response,
+    credential.data,
     webAuthnRequestContext(request),
   );
   if (!verified) {
@@ -279,107 +349,10 @@ function withClearedSessionCookies(
     "Set-Cookie",
     clearAuthSessionCookie(isSecureRequest(request)),
   );
+  clearNotificationCookie(request, headers);
   return new Response(response.body, {
     status: response.status,
     statusText: response.statusText,
     headers,
   });
-}
-
-function webAuthnRequestContext(request: Request): {
-  origin: string;
-  rpID: string;
-} {
-  const issuer = new URL(issuerFromRequest(request));
-  return { origin: issuer.origin, rpID: issuer.hostname };
-}
-
-const registrationResponseKeys = new Set([
-  "id",
-  "rawId",
-  "response",
-  "authenticatorAttachment",
-  "clientExtensionResults",
-  "type",
-]);
-const attestationResponseKeys = new Set([
-  "clientDataJSON",
-  "attestationObject",
-  "authenticatorData",
-  "transports",
-  "publicKeyAlgorithm",
-  "publicKey",
-]);
-const authenticatorTransports = new Set([
-  "ble",
-  "cable",
-  "hybrid",
-  "internal",
-  "nfc",
-  "smart-card",
-  "usb",
-]);
-
-function isRegistrationResponseJSON(
-  value: unknown,
-): value is RegistrationResponseJSON {
-  if (typeof value !== "object" || value === null) return false;
-  if (Object.keys(value).some((key) => !registrationResponseKeys.has(key))) {
-    return false;
-  }
-  if (!("id" in value) || typeof value.id !== "string") return false;
-  if (!("rawId" in value) || typeof value.rawId !== "string") return false;
-  if (!("type" in value) || value.type !== "public-key") return false;
-  if (
-    !("clientExtensionResults" in value) ||
-    typeof value.clientExtensionResults !== "object" ||
-    value.clientExtensionResults === null
-  ) {
-    return false;
-  }
-  if (
-    "authenticatorAttachment" in value &&
-    value.authenticatorAttachment !== "platform" &&
-    value.authenticatorAttachment !== "cross-platform"
-  ) {
-    return false;
-  }
-  if (!("response" in value)) return false;
-  const response = value.response;
-  if (typeof response !== "object" || response === null) return false;
-  if (Object.keys(response).some((key) => !attestationResponseKeys.has(key))) {
-    return false;
-  }
-  if (
-    !("clientDataJSON" in response) ||
-    typeof response.clientDataJSON !== "string" ||
-    !("attestationObject" in response) ||
-    typeof response.attestationObject !== "string"
-  ) {
-    return false;
-  }
-  if (
-    "transports" in response &&
-    (!Array.isArray(response.transports) ||
-      !response.transports.every(
-        (transport) =>
-          typeof transport === "string" &&
-          authenticatorTransports.has(transport),
-      ))
-  ) {
-    return false;
-  }
-  if (
-    "authenticatorData" in response &&
-    typeof response.authenticatorData !== "string"
-  ) {
-    return false;
-  }
-  if ("publicKey" in response && typeof response.publicKey !== "string") {
-    return false;
-  }
-  return (
-    !("publicKeyAlgorithm" in response) ||
-    typeof response.publicKeyAlgorithm === "number"
-  );
 }

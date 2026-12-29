@@ -1,10 +1,13 @@
+import {
+  createEmailReplyDraftPlugin,
+  createMailItemPlugin,
+} from "./email-workflows-plugins";
 import { describe, expect, it } from "bun:test";
 import type { EmailSourceMessage } from "@brains/contracts";
 import type { ChannelDeliveryInput, IEntityAINamespace } from "@brains/plugins";
 import { createPluginHarness } from "@brains/plugins/test";
-import { MailItemPlugin, createMailItemProjection } from "../src";
+import { createMailItemProjection } from "../src";
 import { emailReplyDraftAdapter } from "../src/reply-drafts/entity/adapter";
-import { EmailReplyDraftEntityPlugin } from "../src/reply-drafts/entity/plugin";
 import {
   DraftRevisionConflictError,
   DraftSendRevisionConflictError,
@@ -39,8 +42,8 @@ async function createFixture(
   generatedReply?: string,
 ): Promise<ReplyDraftFixture> {
   const harness = createPluginHarness({ logContext: "reply-draft-test" });
-  await harness.installPlugin(new MailItemPlugin());
-  await harness.installPlugin(new EmailReplyDraftEntityPlugin());
+  await harness.installPlugin(createMailItemPlugin());
+  await harness.installPlugin(createEmailReplyDraftPlugin());
   const projection = createMailItemProjection(
     {
       messageId: sourceMessage.messageId,
@@ -164,6 +167,28 @@ describe("EmailReplyDraftOperator", () => {
     }
   });
 
+  it("reports a draft's update time from the entity, not its file", async () => {
+    const fixture = await createFixture();
+    const actor = { permissionLevel: "admin" as const };
+    await fixture.operator.generate(fixture.itemId, actor);
+
+    const [stored] = await fixture.harness.getEntityService().listEntities({
+      entityType: "email-reply-draft",
+      options: { filter: { visibilityScope: "restricted" } },
+    });
+    if (!stored) throw new Error("Missing persisted draft");
+    expect(stored.content).not.toContain("updatedAt");
+    expect(stored.metadata).not.toHaveProperty("updatedAt");
+    expect(
+      (await fixture.operator.snapshot(fixture.itemId, actor)).draft,
+    ).toMatchObject({ updatedAt: stored.updated });
+    expect(
+      fixture.harness
+        .getEntityRegistry()
+        .getEntityTypeConfig("email-reply-draft").retiredFields,
+    ).toEqual(["updatedAt"]);
+  });
+
   it("saves edits with optimistic revisions and keeps stale writes recoverable", async () => {
     const fixture = await createFixture();
     const actor = { permissionLevel: "admin" as const };
@@ -182,7 +207,7 @@ describe("EmailReplyDraftOperator", () => {
       status: "draft",
       updatedAt: "2026-08-05T09:00:01.000Z",
     });
-    expect(
+    await expect(
       fixture.operator.save(fixture.itemId, "Stale overwrite", 1, actor),
     ).rejects.toBeInstanceOf(DraftRevisionConflictError);
     expect(
@@ -213,7 +238,7 @@ describe("EmailReplyDraftOperator", () => {
     registry.finalize();
     await fixture.operator.generate(fixture.itemId, actor);
 
-    expect(
+    await expect(
       fixture.operator.sendConfirmed(fixture.itemId, 1, actor),
     ).rejects.toThrow("Email delivery failed");
     expect(
@@ -310,17 +335,17 @@ describe("EmailReplyDraftOperator", () => {
       permissionLevel: "admin",
     });
 
-    expect(
+    await expect(
       fixture.operator.sendConfirmed(fixture.itemId, 2, {
         permissionLevel: "admin",
       }),
     ).rejects.toBeInstanceOf(DraftSendRevisionConflictError);
-    expect(
+    await expect(
       fixture.operator.sendConfirmed(fixture.itemId, 1, {
         permissionLevel: "trusted",
       }),
     ).rejects.toThrow("Email reply drafting requires admin permission");
-    expect(
+    await expect(
       fixture.operator.sendConfirmed(fixture.itemId, 1, {
         permissionLevel: "admin",
       }),
@@ -331,7 +356,7 @@ describe("EmailReplyDraftOperator", () => {
   it("rejects generated source copies before persistence", async () => {
     const fixture = await createFixture(sourceMessage.text);
 
-    expect(
+    await expect(
       fixture.operator.generate(fixture.itemId, {
         permissionLevel: "admin",
       }),
@@ -354,7 +379,7 @@ describe("EmailReplyDraftOperator", () => {
     const controller = new AbortController();
     controller.abort(new Error("workspace closed"));
 
-    expect(
+    await expect(
       fixture.operator.generate(
         fixture.itemId,
         { permissionLevel: "admin" },
@@ -371,7 +396,7 @@ describe("EmailReplyDraftOperator", () => {
   it("rejects non-Admins before source or persistence access", async () => {
     const fixture = await createFixture();
 
-    expect(
+    await expect(
       fixture.operator.generate(fixture.itemId, {
         permissionLevel: "trusted",
       }),
@@ -384,7 +409,6 @@ it("rejects incoherent persisted reply delivery state", () => {
   const common = {
     mailItemId: `mail-${"a".repeat(64)}`,
     revision: 1,
-    updatedAt: "2026-08-05T10:00:00.000Z",
   };
 
   expect(() =>

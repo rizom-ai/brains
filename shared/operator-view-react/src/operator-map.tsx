@@ -1,5 +1,6 @@
 /** @jsxImportSource react */
 import * as stylex from "@stylexjs/stylex";
+import { toneText } from "@brains/app-ui-react";
 import type { ComponentProps, ReactElement } from "react";
 import { mapStyles as s } from "./operator-map.styles";
 import { styledProps } from "./styled-props";
@@ -44,17 +45,30 @@ export function OperatorMapCoordinates(props: {
 }
 
 export function OperatorMapGraphic(
-  props: ComponentProps<"svg"> & { presentation?: "tall" },
+  props: ComponentProps<"svg"> & {
+    presentation?: "tall";
+    /**
+     * Names the pan. The host script makes the pan a named, focusable group
+     * only while it scrolls, so the keyboard reaches and pans it there and
+     * meets no empty tab stop where the map fits.
+     */
+    panLabel: string;
+  },
 ): ReactElement {
-  const { presentation, ...attributes } = props;
+  const { presentation, panLabel, ...attributes } = props;
+  // On a phone a map is drawn large enough to read its labels and pans
+  // sideways, opening on its centre, rather than being cropped. The drawing
+  // stays one labeled image.
   return (
-    <svg
-      {...styledProps(
-        attributes,
-        s.graphic,
-        presentation === "tall" && s.tallGraphic,
-      )}
-    />
+    <div {...stylex.props(s.pan)} data-map-pan="" data-map-pan-label={panLabel}>
+      <svg
+        {...styledProps(
+          attributes,
+          s.graphic,
+          presentation === "tall" && s.tallGraphic,
+        )}
+      />
+    </div>
   );
 }
 
@@ -69,7 +83,9 @@ interface MapMetric {
 
 export function OperatorMapSummary(
   props: Omit<ComponentProps<"div">, "children"> & {
-    metrics: readonly [MapMetric, MapMetric, MapMetric];
+    metrics:
+      | readonly [MapMetric, MapMetric]
+      | readonly [MapMetric, MapMetric, MapMetric];
     status: string;
     tone: "neutral" | "good" | "warn";
   },
@@ -77,7 +93,11 @@ export function OperatorMapSummary(
   const { metrics, status, tone, ...attributes } = props;
   return (
     <div
-      {...styledProps(attributes, s.summary)}
+      {...styledProps(
+        attributes,
+        s.summary,
+        metrics.length === 2 && s.summaryPair,
+      )}
       role={attributes.role ?? "group"}
     >
       {metrics.map((metric, index) => (
@@ -88,14 +108,7 @@ export function OperatorMapSummary(
           </dd>
         </dl>
       ))}
-      <p
-        {...stylex.props(
-          s.status,
-          tone === "good" && s.good,
-          tone === "warn" && s.warn,
-        )}
-        data-tone={tone}
-      >
+      <p {...stylex.props(s.status, toneText(tone))} data-tone={tone}>
         <i {...stylex.props(s.statusDot)} aria-hidden="true" />
         {status}
       </p>

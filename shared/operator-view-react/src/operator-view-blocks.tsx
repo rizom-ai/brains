@@ -1,5 +1,6 @@
 /** @jsxImportSource react */
 import * as stylex from "@stylexjs/stylex";
+import { toneText } from "@brains/app-ui-react";
 import { OperatorFacts } from "./operator-facts";
 import { OperatorCard } from "./operator-card";
 import { OperatorNotice } from "./operator-notice";
@@ -10,9 +11,9 @@ import { flowStyles as flow } from "./operator-flow.styles";
 import { rendererLayoutStyles as rendererLayout } from "./operator-renderer-layout.styles";
 import { queryStyles as q } from "./operator-query.styles";
 import type {
-  RuntimeStudioOperatorPanelBlock,
   RuntimeOperatorLaunchIntent,
-} from "@brains/plugins";
+  RuntimeStudioOperatorPanelBlock,
+} from "@brains/sdk/internal/service-runtime";
 import { useContext, type ReactElement } from "react";
 import { OperatorRendererHostContext } from "./operator-view-host";
 import type { OperatorViewQuery, RuntimeBlock } from "./operator-view-host";
@@ -48,6 +49,7 @@ export function KeyValuesBlock({
       items={block.items.map((item) => ({
         label: item.label,
         value: displayScalar(item.value),
+        ...(item.tone ? { tone: item.tone } : {}),
       }))}
     />
   );
@@ -96,6 +98,7 @@ export function TextBlock({
       text={block.text}
       truncated={block.truncated}
       density={components.density}
+      prose
     />
   );
 }
@@ -191,12 +194,7 @@ export function MetersBlock(props: {
           data-tone={item.tone ?? "neutral"}
         >
           <dt {...stylex.props(progress.label)}>{item.label}</dt>
-          <dd
-            {...stylex.props(
-              progress.value,
-              item.tone && item.tone !== "neutral" && progress[item.tone],
-            )}
-          >
+          <dd {...stylex.props(progress.value, toneText(item.tone))}>
             <span>
               {item.value}
               {item.unit ? ` ${item.unit}` : ""}
@@ -228,14 +226,7 @@ export function ProgressBlock(props: {
     >
       <header {...stylex.props(progress.header)}>
         <strong {...stylex.props(progress.title)}>{props.block.label}</strong>
-        <span
-          {...stylex.props(
-            progress.state,
-            props.block.tone &&
-              props.block.tone !== "neutral" &&
-              progress[props.block.tone],
-          )}
-        >
+        <span {...stylex.props(progress.state, toneText(props.block.tone))}>
           {props.block.state}
         </span>
       </header>
@@ -266,14 +257,15 @@ export function ProgressBlock(props: {
 export function QueryBlock(props: {
   block: Pick<
     Extract<RuntimeStudioOperatorPanelBlock, { type: "query" }>,
-    "controls" | "pagination"
+    "controls" | "pagination" | "search"
   >;
   query: OperatorViewQuery;
   onQueryChange: (query: OperatorViewQuery) => void;
 }): ReactElement {
-  const { Button, Select, density, engine } = useContext(
+  const { Button, Input, Select, density, engine } = useContext(
     OperatorRendererHostContext,
   ).components;
+  const { search } = props.block;
   const change = (key: string, value: string): void => {
     const next: Record<string, string | number | undefined> = {
       ...props.query,
@@ -291,9 +283,49 @@ export function QueryBlock(props: {
     <section
       {...stylex.props(q.root)}
       aria-label={
-        props.block.controls.length ? "Workspace filters" : "Collection pages"
+        props.block.controls.length || search
+          ? "Workspace filters"
+          : "Collection pages"
       }
     >
+      {search && (
+        <form
+          {...stylex.props(q.search)}
+          role="search"
+          onSubmit={(event) => {
+            event.preventDefault();
+            // The field is the person's until they submit; then it is the query.
+            const field = event.currentTarget.elements.namedItem(search.key);
+            const typed =
+              field !== null &&
+              "value" in field &&
+              typeof field.value === "string"
+                ? field.value
+                : "";
+            change(search.key, typed.trim());
+          }}
+        >
+          <label
+            {...stylex.props(
+              q.label,
+              q.searchField,
+              density === "compact" && q.compactLabel,
+            )}
+          >
+            <span>{search.label}</span>
+            <Input
+              xstyle={q.control}
+              // A new query from elsewhere, such as Back, shows in the field.
+              key={search.value ?? ""}
+              type="search"
+              name={search.key}
+              defaultValue={search.value ?? ""}
+              placeholder={search.placeholder}
+            />
+          </label>
+          <Button type="submit">Search</Button>
+        </form>
+      )}
       {props.block.controls.length > 0 && (
         <div {...stylex.props(q.controls)}>
           {props.block.controls.map((control) => (

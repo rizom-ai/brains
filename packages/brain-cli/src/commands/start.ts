@@ -1,99 +1,52 @@
 import { existsSync } from "fs";
-import { join, dirname } from "path";
+import { join } from "path";
 import type { BootMode } from "@brains/core";
 import type { CommandResult } from "../lib/command-result";
-import { parseBrainYaml } from "../lib/brain-yaml";
+import { parseBrainYaml, type BrainYamlConfig } from "../lib/brain-yaml";
 import {
   hasCanonicalDefinition,
-  loadDefinition,
+  loadDefinitionForBoot,
 } from "../lib/definition-registry";
-import { checkApiKey } from "../lib/preflight";
+import { sourceRunner } from "../lib/runner-type";
 import { formatBootError } from "../lib/boot-errors";
-import { getErrorMessage } from "@brains/utils/error";
+import { getErrorMessage, InvalidSettingsError } from "@brains/utils/error";
+import { ConsoleLogger } from "@brains/utils/logger";
 import { spawnBunRunner } from "../lib/spawn-bun-runner";
 import {
   parseBrainChildRole,
   superviseRuntimeChildren,
+  type BrainStartChildRole,
   type ProcessSupervisorDependencies,
-  type SupervisedChildRole,
 } from "../lib/process-supervisor";
 import {
-  resolveGitBrokerEntrypointPath,
-  resolveGitBrokerSpec,
-} from "../lib/git-broker-spec";
-import { withGitBrokerSidecar } from "../lib/git-broker-sidecar";
+  MIGRATION_PREFLIGHT_EXIT_CODE,
+  runMigrationsChild,
+} from "../lib/migrate-child";
 import {
-  runGitBrokerChild,
-  type GitBrokerChildDependencies,
-} from "../lib/git-broker-child";
+  resolveGitBrokerEntrypointPath,
+  supervisedGitBrokerSpec,
+} from "../lib/git-broker-spec";
+import { resolveMatrixDevicesSpec } from "../lib/matrix-devices-spec";
+import { withGitBrokerSidecar } from "../lib/git-broker-sidecar";
+import type { GitBrokerChildDependencies } from "../lib/git-broker-child";
+import { servesMcpOverStdio } from "../lib/stdio-protocol";
 
 type StartDependencies = ProcessSupervisorDependencies &
   GitBrokerChildDependencies;
 
-/**
- * Detect monorepo root by walking up looking for bun.lock.
- */
-export function findMonorepoRoot(from: string): string | undefined {
-  let dir = from;
-  let parent = dirname(dir);
-  while (dir !== parent) {
-    if (existsSync(join(dir, "bun.lock"))) {
-      return dir;
-    }
-    dir = parent;
-    parent = dirname(dir);
-  }
-  return undefined;
-}
-
-/**
- * Find the monorepo runner script.
- */
-export function findRunner(cwd: string): { path: string } | undefined {
-  const monorepoRoot = findMonorepoRoot(cwd);
-
-  if (monorepoRoot) {
-    const runner = join(monorepoRoot, "shell", "app", "src", "runner.ts");
-    if (existsSync(runner)) {
-      return { path: runner };
-    }
-  }
-
-  return undefined;
-}
-
-/**
- * Determine runner type for a directory. A process that carries the bundled
- * definition boots it, inside the monorepo too, so a running brain is always
- * one module graph, the one production runs; the source runner serves only a
- * CLI run from source.
- */
-export function resolveRunnerType(
-  cwd: string,
-): "monorepo" | "builtin" | undefined {
-  if (hasCanonicalDefinition()) return "builtin";
-  if (findRunner(cwd)) return "monorepo";
-  return undefined;
-}
-
-/** The source runner, when this process runs from source in the monorepo. */
-export function sourceRunner(cwd: string): { path: string } | undefined {
-  return resolveRunnerType(cwd) === "monorepo" ? findRunner(cwd) : undefined;
-}
+export {
+  findMonorepoRoot,
+  findRunner,
+  resolveRunnerType,
+  sourceRunner,
+} from "../lib/runner-type";
 
 export async function start(
   cwd: string,
   flags: { chat: boolean; mode?: BootMode },
   dependencies: StartDependencies = {},
 ): Promise<CommandResult> {
-  if (!existsSync(join(cwd, "brain.yaml"))) {
-    return {
-      success: false,
-      message: `No brain.yaml found in ${cwd}. Run 'brain init <dir>' first.`,
-    };
-  }
-
-  let childRole: SupervisedChildRole | undefined;
+  let childRole: BrainStartChildRole | undefined;
   try {
     childRole = parseBrainChildRole(dependencies.argv ?? process.argv.slice(2));
   } catch (error) {
@@ -102,11 +55,39 @@ export async function start(
       message: getErrorMessage(error),
     };
   }
-  const config = parseBrainYaml(cwd);
+  // A supervised child shares the supervisor's stdout with its siblings, so
+  // every line it writes names it, from its first. The process the operator
+  // started (the supervisor, or a combined runtime) stays unlabeled.
+  if (childRole) ConsoleLogger.setProcessRole(childRole);
+
+  if (!existsSync(join(cwd, "brain.yaml"))) {
+    return {
+      success: false,
+      message: `No brain.yaml found in ${cwd}. Run 'brain init <dir>' first.`,
+    };
+  }
+  let config: BrainYamlConfig;
+  try {
+    config = parseBrainYaml(cwd);
+  } catch (error) {
+    // The parser's message carries the line and column of a syntax error.
+    return {
+      success: false,
+      message: `${getErrorMessage(error)}\n\nFile: ${join(cwd, "brain.yaml")}`,
+    };
+  }
+  // Decided here, before anything is spawned or booted, from the one file the
+  // supervisor and each of its children read: they all keep their logs off a
+  // stdout that carries the MCP protocol.
+  const stdioProtocol = servesMcpOverStdio(config);
+  if (stdioProtocol) ConsoleLogger.reserveStdout();
 
   // The broker child must be recognized before monorepo runner selection;
   // otherwise a development sidecar recursively starts another sidecar.
   if (childRole === "git-broker") {
+    // Loaded only by the broker child: its RPC stack stays out of every
+    // other process.
+    const { runGitBrokerChild } = await import("../lib/git-broker-child");
     return runGitBrokerChild(cwd, config, dependencies);
   }
 
@@ -114,6 +95,9 @@ export async function start(
 
   if (runner) {
     const args = ["run", runner.path];
+    if (stdioProtocol && !flags.chat && flags.mode === undefined) {
+      args.push("--mcp-stdio");
+    }
     if (flags.chat) args.push("--cli");
     if (flags.mode === "startup-check") args.push("--startup-check");
 
@@ -135,21 +119,20 @@ export async function start(
   }
 
   if (hasCanonicalDefinition()) {
-    const keyCheck = checkApiKey(process.env);
-    if (flags.mode !== "startup-check" && !keyCheck.ok) {
-      return {
-        success: false,
-        message: keyCheck.message ?? "AI_API_KEY is not set.",
-      };
-    }
-
     // In-process boot — the package bundles the canonical definition. Explicitly
     // scoped external definitions remain dynamically authorable.
+    // A migrate child stopped by a check before it migrates says so with its
+    // exit status: the supervisor must not report a failed migration.
+    const preflightStatus =
+      childRole === "migrate"
+        ? { exitCode: MIGRATION_PREFLIGHT_EXIT_CODE }
+        : {};
+    let migrating = false;
     try {
-      const definition = await loadDefinition(config.brain);
-      const { bootBrain } = await import("../lib/boot");
-
       if (flags.mode === undefined && !flags.chat && childRole === undefined) {
+        // The supervisor loads no definition: it migrates in a child that
+        // exits, then watches web and worker, holding none of the brain's
+        // module graph for as long as it runs.
         const entrypointPath = dependencies.entrypointPath ?? process.argv[1];
         if (!entrypointPath) {
           return {
@@ -158,14 +141,27 @@ export async function start(
               "Cannot supervise Brain without a bundled entrypoint path.",
           };
         }
-        await bootBrain(cwd, definition, {
-          chat: false,
-          operation: "migrate",
+        const migration = await runMigrationsChild({
+          cwd,
+          entrypointPath,
+          stdioProtocol,
+          ...dependencies,
         });
-        const gitBroker = resolveGitBrokerSpec(cwd, config);
+        if (migration.kind === "failed") {
+          return { success: false, message: migration.message };
+        }
+        if (migration.kind === "stopped") return { success: true };
+        const gitBroker = await supervisedGitBrokerSpec(cwd, config);
         const gitBrokerEntrypoint =
           resolveGitBrokerEntrypointPath(entrypointPath);
         return await superviseRuntimeChildren(cwd, entrypointPath, {
+          stdioProtocol,
+          matrixDevices: resolveMatrixDevicesSpec(
+            cwd,
+            config,
+            entrypointPath,
+            process.env,
+          ),
           ...dependencies,
           ...(gitBroker
             ? {
@@ -180,6 +176,43 @@ export async function start(
         });
       }
 
+      const { definition, model } = await loadDefinitionForBoot(config);
+
+      if (flags.mode !== "startup-check") {
+        // The providers' key tables load every AI SDK: only a process that
+        // boots the brain reads them.
+        const { checkModelKeys } = await import("../lib/preflight");
+        const keyCheck = checkModelKeys(process.env, {
+          model,
+          embeddingModel: config.embeddingModel,
+          answerModel: config.answerModel,
+          visionModel: config.visionModel,
+          imageModel: config.imageModel,
+          embeddingEnabled: config.embedding?.enabled,
+          modelRuntimeUrl:
+            config.modelRuntime?.url ?? process.env["MODEL_RUNTIME_URL"],
+        });
+        const logger = ConsoleLogger.getInstance();
+        for (const warning of keyCheck.warnings) logger.warn(warning);
+        if (!keyCheck.ok) {
+          return {
+            success: false,
+            message: keyCheck.message ?? "The brain's models cannot run.",
+            ...preflightStatus,
+          };
+        }
+      }
+      const { bootBrain } = await import("../lib/boot");
+
+      if (childRole === "migrate") {
+        migrating = true;
+        await bootBrain(cwd, definition, {
+          chat: false,
+          operation: "migrate",
+        });
+        return { success: true };
+      }
+
       const bootInPlace = async (): Promise<void> => {
         const bootedBrain = await bootBrain(cwd, definition, {
           ...flags,
@@ -187,6 +220,9 @@ export async function start(
             childRole,
             migrationsCompleted: true,
           }),
+          // The web child hosts the stdio transport: a client that closes
+          // stdin has ended the session the brain was started for.
+          ...(stdioProtocol && childRole === "web" && { stopOnStdinEnd: true }),
         });
         if (flags.mode === "startup-check") {
           await bootedBrain?.stop?.();
@@ -207,7 +243,11 @@ export async function start(
     } catch (error) {
       return {
         success: false,
-        message: formatBootError(error),
+        message: formatBootError(error, cwd),
+        // The settings are read before anything is migrated.
+        ...(migrating && !(error instanceof InvalidSettingsError)
+          ? {}
+          : preflightStatus),
       };
     }
   }

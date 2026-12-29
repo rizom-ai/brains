@@ -1,6 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { askContentSchema } from "../src/ask-content";
-import { parseAskContent } from "../src/ask-content-markdown";
+import { askContentFromRecord } from "../src/ask-content-markdown";
+
+/** A raw stored document read as a record, its header its fields. */
+const parseAskContent = (
+  content: string,
+): ReturnType<typeof askContentFromRecord> =>
+  askContentFromRecord({ content }, "document");
 
 describe("authored Ask presentation", () => {
   test("has no invented defaults", () => {
@@ -46,5 +52,31 @@ describe("authored Ask presentation", () => {
     expect(() =>
       askContentSchema.parse({ refusal: "x".repeat(501) }),
     ).toThrow();
+  });
+});
+
+describe("askContentFromRecord", () => {
+  const authored = "---\ntitle: Ask us\ntopics:\n  - Tides\n---\nWelcome.\n";
+
+  test("reads a record whose content carries the frontmatter", () => {
+    expect(
+      askContentFromRecord({ content: authored, metadata: {} }, "document"),
+    ).toEqual({
+      title: "Ask us",
+      topics: ["Tides"],
+      introduction: "Welcome.",
+    });
+  });
+
+  test("reads a declared record, its frontmatter being its metadata", () => {
+    expect(
+      askContentFromRecord(
+        {
+          content: "Welcome.\n",
+          metadata: { title: "Ask us", topics: ["Tides"] },
+        },
+        "body",
+      ),
+    ).toEqual({ title: "Ask us", topics: ["Tides"], introduction: "Welcome." });
   });
 });

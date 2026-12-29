@@ -1,9 +1,22 @@
 import { describe, it, expect, beforeEach, mock, type Mock } from "bun:test";
+import { generateText, stepCountIs, tool } from "ai";
+import { z } from "@brains/utils/zod";
+import { MockLanguageModelV3 } from "ai/test";
 
+import {
+  agentTurnFailedMessage,
+  approvedActionFailedMessage,
+  createExternalActorId,
+} from "@brains/contracts";
 import { TestRunner } from "../src/test-runner";
 import type { ILLMJudge, RequirementVerdict } from "../src/types";
 import type { AgentTestCase, TestCase } from "../src/schemas";
-import type { IAgentService, AgentResponse } from "@brains/ai-service";
+import {
+  aiProviderDeclinedMessage,
+  type AgentResponse,
+  type ChatContext,
+  type IAgentService,
+} from "@brains/ai-service";
 import type {
   IRuntimeUploadsNamespace,
   RuntimeUploadRecord,
@@ -17,12 +30,27 @@ function notStubbed(name: string): () => never {
   };
 }
 
+/** The speaker a turn has when its case names none. */
+function operator(
+  interfaceType = "evaluation",
+): NonNullable<ChatContext["actor"]> {
+  return {
+    identity: {
+      kind: "external",
+      externalActorId: createExternalActorId("evaluation", "operator"),
+    },
+    interfaceType,
+    role: "user",
+  };
+}
+
 describe("TestRunner", () => {
   // Typed so chat keeps the spy it is built with. Annotating this as a plain
   // IAgentService erased that, and six assertions had to widen the member back
   // to reach its recorded calls.
   let mockAgentService: IAgentService & {
     chat: Mock<IAgentService["chat"]>;
+    confirmPendingAction: Mock<IAgentService["confirmPendingAction"]>;
   };
   let testRunner: TestRunner;
 
@@ -65,6 +93,116 @@ describe("TestRunner", () => {
       invalidateAgent: (): void => {},
     };
     testRunner = TestRunner.createFresh(mockAgentService);
+  });
+
+  describe("a turn the agent could not answer", () => {
+    const erroredTurn = (error: string): void => {
+      mockAgentService.chat.mockResolvedValue(
+        createMockResponse({ text: error, error }),
+      );
+    };
+
+    it("fails on the error itself, and judges nothing of its text", async () => {
+      erroredTurn("Model unavailable");
+      const judge = judgeReturning([
+        { requirement, met: false, reason: "Not a list of sources." },
+      ]);
+
+      const result = await TestRunner.createFresh(
+        mockAgentService,
+        judge,
+      ).runTest(judgedCase());
+
+      expect(result.passed).toBe(false);
+      expect(result.failures).toEqual([
+        expect.objectContaining({
+          criterion: "agentError",
+          actual: "Model unavailable",
+        }),
+      ]);
+      expect(judge.judgeRequirements).not.toHaveBeenCalled();
+      expect(result.turnResults[0]?.criteriaResults).toEqual([
+        expect.objectContaining({ criterion: "agentError", passed: false }),
+      ]);
+    });
+
+    it("names the provider's error where the room was told only that it failed", async () => {
+      const cause =
+        "Rate limit reached for gpt-x in organization org-SECRET123";
+      mockAgentService.chat.mockResolvedValue({
+        ...createMockResponse({
+          text: agentTurnFailedMessage,
+          error: agentTurnFailedMessage,
+        }),
+        failureCause: cause,
+      });
+
+      const result = await testRunner.runTest(judgedCase());
+
+      expect(result.failures).toEqual([
+        expect.objectContaining({
+          criterion: "agentError",
+          actual: cause,
+          message: `Turn 0: the agent failed: ${cause}`,
+        }),
+      ]);
+      expect(result.turnResults[0]?.assistantResponse).toBe(
+        agentTurnFailedMessage,
+      );
+    });
+
+    it("names the error an approved action threw", async () => {
+      mockAgentService.confirmPendingAction.mockResolvedValue({
+        ...createMockResponse({
+          text: "Failed: Delete the note",
+          toolResults: [
+            {
+              toolName: "system_delete",
+              error: { message: approvedActionFailedMessage },
+            },
+          ],
+        }),
+        failureCause: "Database unavailable",
+      });
+      mockAgentService.chat.mockResolvedValue(
+        createMockResponse({
+          pendingConfirmations: [
+            {
+              id: "approval-1",
+              toolName: "system_delete",
+              summary: "Delete the note",
+              args: {},
+            },
+          ],
+        }),
+      );
+
+      const result = await testRunner.runTest({
+        ...judgedCase(),
+        turns: [
+          { userMessage: "Delete the note" },
+          { userMessage: "yes", confirmPendingAction: true },
+        ],
+      });
+
+      expect(result.turnResults[1]?.toolCalls[0]?.result).toEqual({
+        success: false,
+        error: "Database unavailable",
+      });
+    });
+
+    it("names a provider that declined the turn", async () => {
+      erroredTurn(aiProviderDeclinedMessage);
+
+      const result = await testRunner.runTest(judgedCase());
+
+      expect(result.failures).toEqual([
+        expect.objectContaining({
+          criterion: "providerDeclined",
+          actual: aiProviderDeclinedMessage,
+        }),
+      ]);
+    });
   });
 
   describe("judged response requirements", () => {
@@ -122,6 +260,90 @@ describe("TestRunner", () => {
   });
 
   describe("runTest", () => {
+    it("fails a case whose agent call throws instead of ending the run", async () => {
+      mockAgentService.chat.mockRejectedValue(
+        new Error("Invalid arguments for tool chat: message: Too small"),
+      );
+      const testCase: TestCase = {
+        id: "throws",
+        name: "Agent call throws",
+        type: "tool_invocation",
+        turns: [{ userMessage: "" }, { userMessage: "Hello" }],
+        successCriteria: {},
+      };
+
+      const result = await testRunner.runTest(testCase);
+
+      expect(result).toMatchObject({
+        testCaseId: "throws",
+        passed: false,
+        failures: [
+          {
+            criterion: "agentCall",
+            actual: "Invalid arguments for tool chat: message: Too small",
+            message:
+              "The agent call failed: Invalid arguments for tool chat: message: Too small",
+          },
+        ],
+      });
+      expect(mockAgentService.chat).toHaveBeenCalledTimes(1);
+    });
+
+    it("refuses a case that checks tool calls the agent service cannot observe", async () => {
+      const blind = Object.assign(mockAgentService, {
+        toolCallsObservable: false,
+      });
+      const testCase: TestCase = {
+        id: "checks-tools",
+        name: "Checks tool calls",
+        type: "tool_invocation",
+        turns: [
+          {
+            userMessage: "Find the note",
+            successCriteria: {
+              expectedTools: [{ toolName: "system_get", shouldBeCalled: true }],
+            },
+          },
+        ],
+        successCriteria: { toolCountRange: { min: 1, max: 2 } },
+      };
+
+      const result = await new TestRunner(blind).runTest(testCase);
+
+      const reason =
+        "This agent service cannot observe tool calls, which this case checks: expectedTools, toolCountRange";
+      expect(result).toMatchObject({
+        testCaseId: "checks-tools",
+        passed: false,
+        failures: [
+          {
+            criterion: "agentCall",
+            actual: reason,
+            message: `The agent call failed: ${reason}`,
+          },
+        ],
+      });
+      expect(mockAgentService.chat).not.toHaveBeenCalled();
+    });
+
+    it("runs a case without tool criteria when tool calls cannot be observed", async () => {
+      const blind = Object.assign(mockAgentService, {
+        toolCallsObservable: false,
+      });
+      const testCase: TestCase = {
+        id: "text-only",
+        name: "Text only",
+        type: "response_quality",
+        turns: [{ userMessage: "Hello" }],
+        successCriteria: { responseContains: ["response"] },
+      };
+
+      const result = await new TestRunner(blind).runTest(testCase);
+
+      expect(result.passed).toBe(true);
+      expect(mockAgentService.chat).toHaveBeenCalledTimes(1);
+    });
+
     it("should pass when all criteria are met", async () => {
       const testCase: TestCase = {
         id: "test-1",
@@ -199,7 +421,9 @@ describe("TestRunner", () => {
       expect(result.failures.map((failure) => failure.criterion)).toContain(
         "toolArgsAbsent",
       );
-      expect(result.failures.map((failure) => failure.criterion)).toContain(
+      // The rejected attempt fails the turn through its arguments; its result,
+      // which changed nothing, is not judged against the repaired call's.
+      expect(result.failures.map((failure) => failure.criterion)).not.toContain(
         "toolResultContains",
       );
     });
@@ -219,6 +443,9 @@ describe("TestRunner", () => {
       expect(calls[0]?.[2]).toEqual({
         userPermissionLevel: "admin",
         interfaceType: "evaluation",
+        // A turn has a speaker: without one its queued work would run as
+        // the brain's own agent, at no grant of its own.
+        actor: operator(),
       });
     });
 
@@ -247,6 +474,7 @@ describe("TestRunner", () => {
         interfaceType: "discord",
         channelId: "relay-poc",
         channelName: "Relay POC",
+        actor: operator("discord"),
       });
     });
 
@@ -387,6 +615,7 @@ describe("TestRunner", () => {
       expect(calls[0]?.[2]).toEqual({
         userPermissionLevel: "admin",
         interfaceType: "evaluation",
+        actor: operator(),
         attachments: [
           {
             kind: "file",
@@ -403,6 +632,8 @@ describe("TestRunner", () => {
       const savedUploads: unknown[] = [];
       const scopedCalls: unknown[] = [];
       const runtimeUploads: IRuntimeUploadsNamespace = {
+        // Seeding retires nothing.
+        retire: async (): Promise<boolean> => false,
         scoped: (options): ScopedRuntimeUploadStore => {
           scopedCalls.push(options);
           return {
@@ -511,6 +742,7 @@ describe("TestRunner", () => {
       expect(calls[1]?.[2]).toEqual({
         userPermissionLevel: "admin",
         interfaceType: "evaluation",
+        actor: operator(),
         attachments: [
           {
             kind: "text",
@@ -567,6 +799,7 @@ describe("TestRunner", () => {
         {
           userPermissionLevel: "admin",
           interfaceType: "evaluation",
+          actor: operator(),
         },
       );
     });
@@ -620,6 +853,7 @@ describe("TestRunner", () => {
         {
           userPermissionLevel: "admin",
           interfaceType: "evaluation",
+          actor: operator(),
         },
       );
     });
@@ -677,6 +911,7 @@ describe("TestRunner", () => {
         {
           userPermissionLevel: "admin",
           interfaceType: "evaluation",
+          actor: operator(),
         },
       );
     });
@@ -874,6 +1109,7 @@ describe("TestRunner", () => {
       expect(calls[0]?.[2]).toEqual({
         userPermissionLevel: "admin",
         interfaceType: "evaluation",
+        actor: operator(),
       });
     });
 
@@ -893,6 +1129,53 @@ describe("TestRunner", () => {
       expect(result.passed).toBe(false);
       expect(result.failures.length).toBeGreaterThan(0);
       expect(result.failures[0]?.criterion).toBe("responseContains");
+    });
+
+    it("checks expected sources against the sources the last reply shows", async () => {
+      mockAgentService.chat.mockImplementation(() =>
+        Promise.resolve(
+          createMockResponse({
+            cards: [
+              {
+                kind: "sources",
+                id: "sources:tool-results",
+                title: "Retrieved sources",
+                sources: [
+                  {
+                    id: "guide:writer",
+                    source: "guide",
+                    url: "https://docs.rizom.ai/guides/writer",
+                  },
+                ],
+              },
+            ],
+          }),
+        ),
+      );
+      const testCase = (id: string): AgentTestCase => ({
+        id: `sources-${id}`,
+        name: "Sources",
+        type: "response_quality",
+        turns: [
+          {
+            userMessage: "Where do I start?",
+            successCriteria: {
+              expectedSources: [{ id, cited: true }],
+            },
+          },
+        ],
+        successCriteria: { expectedSources: [{ id, cited: true }] },
+      });
+
+      const cited = await testRunner.runTest(testCase("guide:writer"));
+      const missing = await testRunner.runTest(testCase("guide:team"));
+
+      expect(cited.passed).toBe(true);
+      expect(missing.passed).toBe(false);
+      expect(missing.failures.map(({ criterion }) => criterion)).toEqual([
+        "expectedSources",
+        "expectedSources",
+      ]);
     });
 
     it("should fail when responseNotContains criteria violated", async () => {
@@ -1408,6 +1691,236 @@ describe("TestRunner", () => {
       expect(
         result.efficiencyFailures?.some((f) => f.criterion === "maxTokens"),
       ).toBe(true);
+    });
+
+    describe("when the turn's model calls are seen", () => {
+      type ModelResponse = Awaited<
+        ReturnType<MockLanguageModelV3["doGenerate"]>
+      >;
+      // The model counts the turn as 1,500 tokens; the reference tokenizer
+      // counts "hello world" twice, 4 tokens.
+      const chattyCountingModel = (): MockLanguageModelV3 =>
+        new MockLanguageModelV3({
+          doGenerate: async (): Promise<ModelResponse> => ({
+            content: [{ type: "text", text: "hello world" }],
+            finishReason: { unified: "stop", raw: "stop" },
+            usage: {
+              inputTokens: {
+                total: 1000,
+                noCache: 1000,
+                cacheRead: 0,
+                cacheWrite: 0,
+              },
+              outputTokens: { total: 500, text: 500, reasoning: 0 },
+            },
+            warnings: [],
+          }),
+        });
+      const budgetCase = (maxTokens: number): AgentTestCase => ({
+        id: "reference-budget",
+        name: "Reference Budget Test",
+        type: "tool_invocation",
+        turns: [{ userMessage: "hello world" }],
+        successCriteria: {},
+        efficiency: { maxTokens },
+      });
+
+      beforeEach(() => {
+        mockAgentService.chat.mockImplementation(async () => {
+          const result = await generateText({
+            model: chattyCountingModel(),
+            prompt: "hello world",
+          });
+          return {
+            text: result.text,
+            toolResults: [],
+            usage: {
+              promptTokens: result.usage.inputTokens ?? 0,
+              completionTokens: result.usage.outputTokens ?? 0,
+              totalTokens: result.usage.totalTokens ?? 0,
+            },
+          };
+        });
+      });
+
+      it.each(["matched", "wrong turn", "unrecorded scan", "reordered"])(
+        "matches step evidence to the recorded turn: %s",
+        async (scenario) => {
+          let turn = 0;
+          const operation = tool({
+            inputSchema: z.strictObject({}),
+            execute: async () => ({ success: true }),
+          });
+          mockAgentService.chat.mockImplementation(async () => {
+            const first = turn++ === 0;
+            if (first || scenario === "unrecorded scan") {
+              let step = 0;
+              await generateText({
+                prompt: "scan then report",
+                tools: { scan: operation, report: operation },
+                stopWhen: stepCountIs(
+                  first && scenario === "unrecorded scan" ? 1 : 2,
+                ),
+                model: new MockLanguageModelV3({
+                  doGenerate: async (): Promise<ModelResponse> => {
+                    const toolName = step++ === 0 ? "scan" : "report";
+                    return {
+                      content: [
+                        {
+                          type: "tool-call",
+                          toolCallId: toolName,
+                          toolName,
+                          input: "{}",
+                        },
+                      ],
+                      finishReason: {
+                        unified: "tool-calls",
+                        raw: "tool-calls",
+                      },
+                      usage: {
+                        inputTokens: {
+                          total: 1,
+                          noCache: 1,
+                          cacheRead: 0,
+                          cacheWrite: 0,
+                        },
+                        outputTokens: { total: 1, text: 1, reasoning: 0 },
+                      },
+                      warnings: [],
+                    };
+                  },
+                }),
+              });
+            }
+            const recorded = [{ toolName: "scan" }, { toolName: "report" }];
+            if (scenario === "reordered") recorded.reverse();
+            const recordFirst =
+              scenario === "matched" || scenario === "reordered";
+            return {
+              text: "done",
+              usage: { promptTokens: 2, completionTokens: 2, totalTokens: 4 },
+              toolResults: first === recordFirst ? recorded : [],
+            };
+          });
+          const result = await testRunner.runTest({
+            ...budgetCase(1000),
+            turns: [{ userMessage: "one" }, { userMessage: "two" }],
+            successCriteria: {
+              expectedTools: [
+                {
+                  toolName: "report",
+                  shouldBeCalled: true,
+                  afterSingleResultOf: "scan",
+                },
+              ],
+            },
+          });
+          expect(result.turnResults).toHaveLength(2);
+          expect(result.failures.map((f) => f.criterion)).toEqual(
+            scenario === "matched" ? [] : ["afterSingleResultOf"],
+          );
+        },
+      );
+
+      it("holds the token budget to the reference count, whatever the model counts", async () => {
+        const result = await testRunner.runTest(budgetCase(100));
+
+        expect(result.totalMetrics.totalTokens).toBe(1500);
+        expect(result.totalMetrics.referenceTokens).toBe(4);
+        expect(result.efficiencyPassed).toBe(true);
+      });
+
+      it("recovers missing basic MCP usage from every observed call without changing the reference budget", async () => {
+        mockAgentService.chat.mockImplementation(async () => {
+          for (let i = 0; i < 2; i++) {
+            await generateText({
+              model: chattyCountingModel(),
+              prompt: "hello world",
+            });
+          }
+          return {
+            text: "hello world",
+            toolResults: [],
+            usage: { promptTokens: 0, completionTokens: 0, totalTokens: 0 },
+          };
+        });
+        const result = await testRunner.runTest(budgetCase(8));
+        expect(result.totalMetrics).toMatchObject({
+          promptTokens: 2000,
+          completionTokens: 1000,
+          totalTokens: 3000,
+          referenceTokens: 8,
+        });
+        expect(result.efficiencyPassed).toBe(true);
+      });
+
+      it("does not report a partial provider count when a call lacks usage", async () => {
+        mockAgentService.chat.mockImplementation(async () => {
+          const unmetered = new MockLanguageModelV3({
+            doGenerate: async (): Promise<ModelResponse> => ({
+              content: [{ type: "text", text: "hello world" }],
+              finishReason: { unified: "stop", raw: "stop" },
+              usage: {
+                inputTokens: {
+                  total: undefined,
+                  noCache: undefined,
+                  cacheRead: undefined,
+                  cacheWrite: undefined,
+                },
+                outputTokens: { total: 100, text: 100, reasoning: 0 },
+              },
+              warnings: [],
+            }),
+          });
+          for (const model of [chattyCountingModel(), unmetered]) {
+            await generateText({ model, prompt: "hello world" });
+          }
+          return {
+            text: "hello world",
+            toolResults: [],
+            usage: { promptTokens: 0, completionTokens: 0, totalTokens: 0 },
+          };
+        });
+        const result = await testRunner.runTest(budgetCase(8));
+        expect(result.totalMetrics).toMatchObject({
+          totalTokens: 0,
+          referenceTokens: 8,
+        });
+        expect(result.turnResults[0]?.metrics.modelCalls).toHaveLength(2);
+      });
+
+      it("preserves nonzero usage supplied by the agent", async () => {
+        mockAgentService.chat.mockImplementation(async () => {
+          await generateText({
+            model: chattyCountingModel(),
+            prompt: "hello world",
+          });
+          return {
+            text: "hello world",
+            toolResults: [],
+            usage: {
+              promptTokens: 1001,
+              completionTokens: 501,
+              totalTokens: 1502,
+            },
+          };
+        });
+        const result = await testRunner.runTest(budgetCase(4));
+        expect(result.totalMetrics.totalTokens).toBe(1502);
+      });
+
+      it("fails a turn whose reference count exceeds the budget", async () => {
+        const result = await testRunner.runTest(budgetCase(3));
+
+        expect(result.efficiencyFailures).toEqual([
+          {
+            criterion: "maxTokens",
+            expected: 3,
+            actual: 4,
+            message: "Token usage 4 exceeds max 3",
+          },
+        ]);
+      });
     });
   });
 });

@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { CANONICAL_BUNDLE_IDS } from "@brains/contracts";
 import {
   resolve,
   resolveBundleSelection,
@@ -57,17 +58,18 @@ const targetRecipes: Record<TargetRecipeName, TargetRecipeSelection> = {
   team: {
     bundleContract,
     bundles: ["core", "media", "automation", "web", "chat", "site", "team"],
-    add: ["docs"],
+    add: ["docs", "action-board"],
   },
 };
 
 const expectedMembers: Record<TargetRecipeName, string[]> = {
   headless: [
     "prompt",
+    "conflict",
     "profile",
     "style-guide",
-    "ask-content",
     "note",
+    "refined-note",
     "link",
     "topics",
     "directory-sync",
@@ -78,49 +80,55 @@ const expectedMembers: Record<TargetRecipeName, string[]> = {
   ],
   personal: [
     "prompt",
+    "conflict",
     "profile",
     "style-guide",
     "ask-content",
     "image",
     "document",
     "note",
+    "refined-note",
     "link",
     "topics",
     "directory-sync",
     "agents",
     "auth-service",
     "notifications",
+    "public-spend",
     "studio",
     "dashboard",
     "admin",
     "conversation-memory",
-    "action-board",
     "faq",
     "unified-inbox",
+    "comment",
+    "webdav",
     "mcp",
     "email",
-    "webserver",
     "web-chat",
     "chat",
     "a2a",
   ],
   professional: [
     "prompt",
+    "conflict",
     "profile",
     "style-guide",
     "ask-content",
     "image",
     "document",
     "note",
+    "refined-note",
     "link",
+    "references",
     "topics",
     "decks",
+    "pamphlet",
     "directory-sync",
-    "atproto-registry",
     "agents",
     "auth-service",
     "notifications",
-    "playbook",
+    "public-spend",
     "playbooks",
     "onboarding",
     "studio",
@@ -129,41 +137,46 @@ const expectedMembers: Record<TargetRecipeName, string[]> = {
     "site-info",
     "site-content",
     "site-builder",
+    "form",
+    "translation",
     "analytics",
     "blog",
     "series",
     "portfolio",
     "content-pipeline",
     "social-media",
+    "video",
     "newsletter",
     "stock-photo",
     "atproto",
     "conversation-memory",
-    "action-board",
     "faq",
     "unified-inbox",
+    "comment",
+    "webdav",
     "mcp",
     "email",
-    "webserver",
     "web-chat",
     "chat",
     "a2a",
   ],
   team: [
     "prompt",
+    "conflict",
     "profile",
     "style-guide",
     "ask-content",
     "image",
     "document",
     "note",
+    "refined-note",
     "link",
     "topics",
     "directory-sync",
     "agents",
     "auth-service",
     "notifications",
-    "playbook",
+    "public-spend",
     "playbooks",
     "onboarding",
     "studio",
@@ -172,15 +185,18 @@ const expectedMembers: Record<TargetRecipeName, string[]> = {
     "site-info",
     "site-content",
     "site-builder",
+    "form",
+    "translation",
     "analytics",
     "conversation-memory",
     "action-board",
     "faq",
     "docs",
     "unified-inbox",
+    "comment",
+    "webdav",
     "mcp",
     "email",
-    "webserver",
     "web-chat",
     "chat",
     "a2a",
@@ -230,6 +246,11 @@ const teamPermissions: ResolvedBundlePermissionContribution[] = [
   },
   {
     bundleId: "team",
+    member: "refined-note",
+    config: { entityActions: { "refined-note": trustedContentEntityActions } },
+  },
+  {
+    bundleId: "team",
     member: "link",
     config: { entityActions: { link: trustedContentEntityActions } },
   },
@@ -249,6 +270,7 @@ const teamPermissions: ResolvedBundlePermissionContribution[] = [
     config: {
       entityActions: {
         decision: trustedContentEntityActions,
+        insight: trustedContentEntityActions,
         "action-item": trustedContentEntityActions,
       },
     },
@@ -289,7 +311,7 @@ function permissionLevel(
 }
 
 describe("canonical bundle taxonomy", () => {
-  test("is the active nine-bundle registry", () => {
+  test("is the active ten-bundle registry", () => {
     expect(canonicalBrain.bundles?.map(({ id }) => id)).toEqual([
       "core",
       "media",
@@ -299,6 +321,7 @@ describe("canonical bundle taxonomy", () => {
       "site",
       "publishing",
       "federation",
+      "matrix",
       "team",
     ]);
     expect(canonicalBrain.bundles).toBe(canonicalBundles);
@@ -329,7 +352,6 @@ describe("canonical bundle taxonomy", () => {
     expect(resolution.agentInstructions).toEqual([]);
     expect(resolution.evalDisable).toEqual([
       "mcp",
-      "webserver",
       "dashboard",
       "chat",
       "web-chat",
@@ -365,7 +387,6 @@ describe("canonical bundle taxonomy", () => {
     expect(resolution.agentInstructions).toEqual(publishingAgentInstructions);
     expect(resolution.evalDisable).toEqual([
       "mcp",
-      "webserver",
       "dashboard",
       "chat",
       "web-chat",
@@ -383,12 +404,12 @@ describe("canonical bundle taxonomy", () => {
       dashboard: { routePath: "/dashboard" },
       "conversation-memory": { memoryVisibility: "shared" },
       "action-board": { cardVisibility: "shared" },
+      studio: { defaultNoteVisibility: "shared" },
     });
     expect(resolution.permissionContributions).toEqual(teamPermissions);
     expect(resolution.agentInstructions).toEqual(teamAgentInstructions);
     expect(resolution.evalDisable).toEqual([
       "mcp",
-      "webserver",
       "dashboard",
       "chat",
       "web-chat",
@@ -400,10 +421,11 @@ describe("canonical bundle taxonomy", () => {
   test("derives effective transport and team permission overrides", () => {
     const headless = resolve(canonicalBrain, {}, targetRecipes.headless);
     expect(pluginConfig(headless, "mcp")?.["transport"]).toBe("stdio");
-    expect(headless.plugins?.some(({ id }) => id === "webserver")).toBe(false);
+    expect(headless.http.enabled).toBe(false);
     expect(permissionLevel(headless, "mcp:http")).toBeUndefined();
 
     const personal = resolve(canonicalBrain, {}, targetRecipes.personal);
+    expect(personal.http.enabled).toBe(true);
     expect(pluginConfig(personal, "mcp")?.["transport"]).toBe("http");
     expect(permissionLevel(personal, "mcp:http")).toBe("public");
     expect(
@@ -419,10 +441,12 @@ describe("canonical bundle taxonomy", () => {
     expect(permissionLevel(team, "mcp:http")).toBe("admin");
     for (const entityType of [
       "note",
+      "refined-note",
       "link",
       "image",
       "doc",
       "decision",
+      "insight",
       "action-item",
     ]) {
       expect(team.permissions?.entityActions?.[entityType]).toEqual(
@@ -430,5 +454,13 @@ describe("canonical bundle taxonomy", () => {
       );
     }
     expect(team.permissions?.entityActions?.["deck"]).toBeUndefined();
+  });
+});
+
+describe("the canonical bundle ids", () => {
+  test("are the shared list the fleet validates cohorts against", () => {
+    expect(canonicalBrain.bundles?.map(({ id }) => id)).toEqual([
+      ...CANONICAL_BUNDLE_IDS,
+    ]);
   });
 });

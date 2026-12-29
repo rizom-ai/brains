@@ -1,14 +1,16 @@
+import { formatVoiceGuidance, styleGuideFromRecord } from "@brains/contracts";
 import {
   defineProjectionRule,
-  generateMarkdownWithFrontmatter,
-  type BaseEntity,
+  z,
   type ProjectionRule,
   type ProjectionWriteIntent,
-} from "@brains/plugins";
-import { formatVoiceGuidance, parseStyleGuideContent } from "@brains/contracts";
+} from "@brains/sdk/entities";
+import {
+  generateMarkdown,
+  readMarkdownFrontmatter,
+} from "@brains/utils/markdown-frontmatter";
 import { slugify } from "@brains/utils/string-utils";
-import { z } from "@brains/utils/zod";
-import { createSeriesBodyFormatter } from "../schemas/series";
+import { createSeriesBodyFormatter, seriesBodyText } from "../schemas/series";
 import { getSeriesName } from "./series-metadata";
 
 const seriesMemberSchema = z.object({
@@ -35,9 +37,10 @@ const seriesProjectionInputSchema = z.object({
 
 type SeriesProjectionInput = z.output<typeof seriesProjectionInputSchema>;
 
-function memberInput(
-  entity: BaseEntity,
-): z.output<typeof seriesMemberSchema> | null {
+function memberInput(entity: {
+  readonly id: string;
+  readonly metadata: unknown;
+}): z.output<typeof seriesMemberSchema> | null {
   const seriesName = getSeriesName(entity);
   if (!seriesName) return null;
   const metadata = z
@@ -51,8 +54,12 @@ function memberInput(
   };
 }
 
+/**
+ * Whether a stored series holds writing, its own or its owner's: one that
+ * does is kept as written, and only one without any is described.
+ */
 function hasSeriesDescription(content: string): boolean {
-  return /^## Description\s*\n\s*\S/m.test(content);
+  return seriesBodyText(readMarkdownFrontmatter(content).content).length > 0;
 }
 
 async function selectSeriesInput(
@@ -65,7 +72,9 @@ async function selectSeriesInput(
   const members = (
     await Promise.all(
       entityTypes.map(async (entityType) =>
-        context.entities.listEntities({ entityType }),
+        context.entities.listEntities({
+          entityType,
+        }),
       ),
     )
   )
@@ -77,8 +86,13 @@ async function selectSeriesInput(
         left.seriesName.localeCompare(right.seriesName) ||
         left.id.localeCompare(right.id),
     );
+  // Read as stored: a series is declared, so its read is its body alone,
+  // and a described series is upserted with the document it already is.
   const existingSeries = (
-    await context.entities.listEntities({ entityType: "series" })
+    await context.entities.listEntities({
+      entityType: "series",
+      options: { source: true },
+    })
   )
     .map((entity) => {
       const parsedMetadata = z
@@ -99,12 +113,54 @@ async function selectSeriesInput(
     id: "style-guide",
   });
   const voiceGuidance = styleGuideEntity
-    ? formatVoiceGuidance(parseStyleGuideContent(styleGuideEntity.content))
+    ? // An ordinary read, in the form its type's reads hold it.
+      formatVoiceGuidance(
+        styleGuideFromRecord(
+          styleGuideEntity,
+          context.entities.getEntityReadForm("style-guide"),
+        ),
+      )
     : "";
   return { members, existingSeries, voiceGuidance };
 }
 
+/**
+ * The cover a stored series names in its frontmatter. The series' metadata
+ * carries it too, and an upsert names it so the written metadata keeps it.
+ */
+function storedCoverImageId(content: string | undefined): string | null {
+  if (content === undefined) return null;
+  const cover = z
+    .looseObject({ coverImageId: z.string().optional() })
+    .safeParse(readMarkdownFrontmatter(content).data);
+  return cover.success ? (cover.data.coverImageId ?? null) : null;
+}
+
+/**
+ * The series a new name renames: when one stored series has lost every
+ * member and one name has no series yet, the members moved from the one to
+ * the other, and the new series carries what was written in the old before
+ * the old is deleted. More of either cannot be paired, so none are.
+ */
+function renamedSeries(
+  existingSeries: SeriesProjectionInput["existingSeries"],
+  activeIds: ReadonlySet<string>,
+): ReadonlyMap<string, SeriesProjectionInput["existingSeries"][number]> {
+  const existingIds = new Set(existingSeries.map((series) => series.id));
+  const orphans = existingSeries.filter((series) => !activeIds.has(series.id));
+  const unstored = [...activeIds].filter((id) => !existingIds.has(id));
+  const [orphan] = orphans;
+  const [newId] = unstored;
+  return orphans.length === 1 &&
+    unstored.length === 1 &&
+    orphan !== undefined &&
+    newId !== undefined
+    ? new Map([[newId, orphan]])
+    : new Map();
+}
+
 async function deriveSeries(
+  descriptionTemplate: string,
   input: SeriesProjectionInput,
   context: Parameters<ProjectionRule["derive"]>[1],
   signal: AbortSignal,
@@ -119,7 +175,10 @@ async function deriveSeries(
   const existingById = new Map(
     input.existingSeries.map((series) => [series.id, series]),
   );
-  const activeIds = new Set<string>();
+  const activeIds = new Set(
+    [...membersBySeries.keys()].map((seriesName) => slugify(seriesName)),
+  );
+  const renamedFrom = renamedSeries(input.existingSeries, activeIds);
   const intents: ProjectionWriteIntent[] = [];
 
   for (const [seriesName, members] of [...membersBySeries.entries()].sort(
@@ -127,9 +186,20 @@ async function deriveSeries(
   )) {
     if (signal.aborted) throw signal.reason;
     const id = slugify(seriesName);
-    activeIds.add(id);
-    const existing = existingById.get(id);
-    let content = existing?.content;
+    const renamed = renamedFrom.get(id);
+    const existing = existingById.get(id) ?? renamed;
+    const coverImageId = storedCoverImageId(existing?.content);
+    let content =
+      renamed?.hasDescription === true
+        ? generateMarkdown(
+            {
+              title: seriesName,
+              slug: id,
+              ...(coverImageId !== null && { coverImageId }),
+            },
+            readMarkdownFrontmatter(renamed.content).content,
+          )
+        : existing?.content;
 
     if (!content || !existing?.hasDescription) {
       const memberSummaries = members.map(
@@ -138,7 +208,7 @@ async function deriveSeries(
       const generated = await context.ai.generate(
         {
           prompt: `Series name: ${seriesName}\n\nContent in this series:\n${memberSummaries.join("\n")}`,
-          templateName: "series:description",
+          templateName: descriptionTemplate,
           representedIdentity: "none",
           ...(input.voiceGuidance && {
             styleGuide: { voice: input.voiceGuidance },
@@ -154,10 +224,7 @@ async function deriveSeries(
       const body = createSeriesBodyFormatter(seriesName).format({
         description: generated.description,
       });
-      content = generateMarkdownWithFrontmatter(body, {
-        title: seriesName,
-        slug: id,
-      });
+      content = generateMarkdown({ title: seriesName, slug: id }, body);
     }
 
     intents.push({
@@ -166,7 +233,11 @@ async function deriveSeries(
         id,
         entityType: "series",
         content,
-        metadata: { title: seriesName, slug: id },
+        metadata: {
+          title: seriesName,
+          slug: id,
+          ...(coverImageId !== null && { coverImageId }),
+        },
         visibility: existing?.visibility ?? "public",
       },
     });
@@ -185,7 +256,14 @@ async function deriveSeries(
   return intents;
 }
 
-export function createSeriesProjectionRule(): ProjectionRule {
+/**
+ * The rule that derives every series from the members of every other type,
+ * describing a new or undescribed one through the description template,
+ * named as the runtime registered it.
+ */
+export function createSeriesProjectionRule(
+  descriptionTemplate: string,
+): ProjectionRule {
   return defineProjectionRule({
     id: "series-projection",
     version: "1",
@@ -193,6 +271,7 @@ export function createSeriesProjectionRule(): ProjectionRule {
     targetType: "series",
     inputSchema: seriesProjectionInputSchema,
     selectInput: async (_trigger, context) => selectSeriesInput(context),
-    derive: deriveSeries,
+    derive: (input, context, signal) =>
+      deriveSeries(descriptionTemplate, input, context, signal),
   });
 }

@@ -3,6 +3,7 @@ import type { UserPermissionLevel } from "@brains/templates";
 import type { AnyWorkspaceActionDefinition } from "./workspace-action-definition-contract";
 import type { WorkspaceActionFormFieldDefinition } from "./operator-view-contract";
 import { meetsPermission } from "./contract-assertions";
+import { isRecord } from "@brains/utils/is-record";
 import { z } from "@brains/utils/zod";
 import {
   getKind,
@@ -28,7 +29,8 @@ export interface SourceActionControl {
   readonly input?: unknown;
   readonly form?:
     | {
-        readonly presentation?: "inline" | "disclosure" | undefined;
+        readonly presentation?:
+          "inline" | "disclosure" | "in-place" | undefined;
         readonly submitLabel?: string | undefined;
         readonly fields: Readonly<Record<string, SourceActionFormField>>;
       }
@@ -57,13 +59,10 @@ export interface SourceActionControl {
       }
     | undefined;
   readonly disabled?: boolean | undefined;
+  readonly destructive?: boolean | undefined;
 }
 
 const jsonValueSchema: ReturnType<typeof z.json> = z.json();
-
-function isPlainRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
-}
 
 function formControlSupportsSchema(
   control: SourceActionFormField["control"],
@@ -78,7 +77,10 @@ function formControlSupportsSchema(
     case "select":
       return kind === "string" || kind === "enum";
     case "text":
+    case "textarea":
     case "url":
+    case "datetime":
+    case "date":
       return kind === "string";
   }
 }
@@ -232,7 +234,7 @@ function normalizeActionForm(
     };
   }
   const initial = control.input ?? {};
-  if (!isPlainRecord(initial)) {
+  if (!isRecord(initial)) {
     return {
       issues: [
         {
@@ -283,10 +285,11 @@ function normalizeActionForm(
       name,
       label: field.label,
       control: field.control,
-      required: unwrapField(schema).required,
+      required: field.required === true || unwrapField(schema).required,
       ...(field.secret ? { secret: true } : {}),
       ...(field.options ? { options: field.options } : {}),
       ...(field.labelBy ? { labelBy: field.labelBy } : {}),
+      ...(field.hint ? { hint: field.hint } : {}),
     });
   }
   const rendered = new Set(fieldEntries.map(([name]) => name));
@@ -430,6 +433,13 @@ export function normalizeActionControls(
       });
       continue;
     }
+    if (control.action.launch && control.result) {
+      issues.push({
+        path: [...actionPath, "result"],
+        message: `Action "${control.action.name}" sends the browser elsewhere, so it has no result to show`,
+      });
+      continue;
+    }
     const normalizedForm = normalizeActionForm(control, actionPath);
     const normalizedResult = normalizeActionResult(control, actionPath);
     issues.push(...normalizedForm.issues, ...normalizedResult.issues);
@@ -446,8 +456,13 @@ export function normalizeActionControls(
           })),
         );
       } else {
-        const jsonInput = jsonValueSchema.safeParse(parsedInput.data);
-        if (!jsonInput.success) {
+        // The browser sends the schema's input back, and the runtime parses
+        // it once for the callback; both forms must survive JSON.
+        const jsonInput = jsonValueSchema.safeParse(control.input);
+        if (
+          !jsonInput.success ||
+          !jsonValueSchema.safeParse(parsedInput.data).success
+        ) {
           issues.push({
             path: [...actionPath, "input"],
             message: "Workspace action input must be JSON-native",
@@ -484,6 +499,10 @@ export function normalizeActionControls(
         ...(normalizedResult.result ? { result: normalizedResult.result } : {}),
         ...(control.disabled ? { disabled: true } : {}),
         ...(confirmation ? { confirmation } : {}),
+        ...(control.action.launch ? { launch: true } : {}),
+        ...((control.destructive ?? control.action.destructive === true)
+          ? { destructive: true }
+          : {}),
         ...(control.dropTarget ? { dropTarget: control.dropTarget } : {}),
       }),
     );

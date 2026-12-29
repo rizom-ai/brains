@@ -14,7 +14,12 @@ import type {
   GitReconciliationCheckpoint,
   GitReconciliationDelta,
 } from "../../src/types";
-import { createMockDirectorySync, createMockGitSync } from "../fixtures";
+import {
+  checkpointOf,
+  createMockDirectorySync,
+  createMockGitSync,
+} from "../fixtures";
+import { createMockEntityService } from "@brains/entity-service/test";
 import type { MatchesHead } from "../../src/lib/file-watcher";
 
 const BASELINE: GitReconciliationCheckpoint = {
@@ -51,6 +56,202 @@ function incremental(
   };
 }
 
+function createTypedContext(entityTypes: string[]): {
+  context: ServicePluginContext;
+  setEntityTypes: (types: string[]) => void;
+} {
+  let current = entityTypes;
+  const entityService = createMockEntityService({ entityTypes });
+  entityService.getEntityTypes = mock(() => current);
+  entityService.hasEntityType = mock((type: string) => current.includes(type));
+  return {
+    context: {
+      ...createMockServicePluginContext({ entityService }),
+      runtimeState: createMockShell().getRuntimeState(),
+    },
+    setEntityTypes: (types): void => {
+      current = types;
+    },
+  };
+}
+
+function fullOrIncremental(): ReturnType<
+  typeof mock<
+    (
+      checkpoint?: GitReconciliationCheckpoint,
+    ) => Promise<GitReconciliationDelta>
+  >
+> {
+  return mock(
+    async (
+      checkpoint?: GitReconciliationCheckpoint,
+    ): Promise<GitReconciliationDelta> =>
+      checkpoint
+        ? incremental()
+        : { mode: "full", checkpoint: TARGET, reason: "missing-checkpoint" },
+  );
+}
+
+const QUEUED = {
+  batchId: "batch-1",
+  operationCount: 2,
+  exportOperationsCount: 0,
+  importOperationsCount: 1,
+  totalFiles: 2,
+};
+
+describe("GitReconciliationService entity-type coverage", () => {
+  it("rescans every file once the registered entity types changed", async () => {
+    // A brain that gains a type (guides) has files of that type that every
+    // earlier sync skipped while the checkpoint moved past them. The delta
+    // since the checkpoint never lists them again, so only a full scan can.
+    const { context, setEntityTypes } = createTypedContext(["doc"]);
+    const service = new GitReconciliationService(context.runtimeState);
+    await service.saveCheckpoint(BASELINE, ["doc"]);
+    setEntityTypes(["doc", "guide"]);
+    const getReconciliationDelta = fullOrIncremental();
+    const queueSyncBatch = mock(async () => QUEUED);
+    const options = {
+      gitSync: createMockGitSync({ getReconciliationDelta }),
+      directorySync: createMockDirectorySync({ queueSyncBatch }),
+      context,
+      source: "periodic-sync",
+    };
+
+    const first = await service.pullAndQueue(options);
+    const second = await service.pullAndQueue(options);
+
+    expect(getReconciliationDelta.mock.calls).toEqual([[undefined], [TARGET]]);
+    expect(first.mode).toBe("full");
+    expect(queueSyncBatch).toHaveBeenNthCalledWith(
+      1,
+      context,
+      "periodic-sync",
+      undefined,
+    );
+    expect(second.mode).toBe("incremental");
+  });
+
+  it("rescans every file once when the checkpoint never recorded its entity types", async () => {
+    const { context } = createTypedContext(["doc", "guide"]);
+    const service = new GitReconciliationService(context.runtimeState);
+    await service.saveCheckpoint(BASELINE);
+    const getReconciliationDelta = fullOrIncremental();
+
+    await service.pullAndQueue({
+      gitSync: createMockGitSync({ getReconciliationDelta }),
+      directorySync: createMockDirectorySync({
+        queueSyncBatch: mock(async () => QUEUED),
+      }),
+      context,
+      source: "periodic-sync",
+    });
+
+    expect(getReconciliationDelta).toHaveBeenCalledWith(undefined);
+  });
+
+  it("keeps the recorded entity types when an export advances the checkpoint", async () => {
+    // Auto-commit saves the checkpoint of the brain's own pushes. That says
+    // nothing about which types the last scan covered.
+    const { context, setEntityTypes } = createTypedContext(["doc"]);
+    const service = new GitReconciliationService(context.runtimeState);
+    await service.saveCheckpoint(BASELINE, ["doc"]);
+    setEntityTypes(["doc", "guide"]);
+    await service.saveCheckpoint(TARGET);
+    const getReconciliationDelta = fullOrIncremental();
+
+    await service.pullAndQueue({
+      gitSync: createMockGitSync({ getReconciliationDelta }),
+      directorySync: createMockDirectorySync({
+        queueSyncBatch: mock(async () => QUEUED),
+      }),
+      context,
+      source: "periodic-sync",
+    });
+
+    expect(getReconciliationDelta).toHaveBeenCalledWith(undefined);
+  });
+
+  it("rescans every file after a full scan was required, then resumes the delta", async () => {
+    const { context } = createTypedContext(["doc"]);
+    const service = new GitReconciliationService(context.runtimeState);
+    await service.saveCheckpoint(BASELINE, ["doc"]);
+    await service.requireFullScan();
+    const getReconciliationDelta = fullOrIncremental();
+    const options = {
+      gitSync: createMockGitSync({ getReconciliationDelta }),
+      directorySync: createMockDirectorySync({
+        queueSyncBatch: mock(async () => QUEUED),
+      }),
+      context,
+      source: "periodic-sync",
+    };
+
+    await service.pullAndQueue(options);
+    await service.pullAndQueue(options);
+
+    expect(getReconciliationDelta.mock.calls).toEqual([[undefined], [TARGET]]);
+  });
+
+  it("keeps a full-scan request that arrives while a scan is being queued", async () => {
+    const { context } = createTypedContext(["doc"]);
+    const service = new GitReconciliationService(context.runtimeState);
+    await service.saveCheckpoint(BASELINE, ["doc"]);
+    await service.requireFullScan();
+    const getReconciliationDelta = fullOrIncremental();
+    const queueSyncBatch = mock(async () => {
+      if (queueSyncBatch.mock.calls.length === 1) {
+        await service.requireFullScan();
+      }
+      return QUEUED;
+    });
+    const options = {
+      gitSync: createMockGitSync({ getReconciliationDelta }),
+      directorySync: createMockDirectorySync({ queueSyncBatch }),
+      context,
+      source: "periodic-sync",
+    };
+
+    await service.pullAndQueue(options);
+    await service.pullAndQueue(options);
+    await service.pullAndQueue(options);
+
+    expect(getReconciliationDelta.mock.calls).toEqual([
+      [undefined],
+      [undefined],
+      [TARGET],
+    ]);
+  });
+
+  it("does not rescan while entity types are still registering, and rescans once they are", async () => {
+    // Replays during plugin registration see only the types registered so
+    // far. A full scan then would skip the rest and consume a pending
+    // request; the types it did cover make the next complete sync rescan.
+    const { context, setEntityTypes } = createTypedContext(["doc"]);
+    const service = new GitReconciliationService(context.runtimeState);
+    await service.saveCheckpoint(BASELINE, ["doc", "guide"]);
+    await service.requireFullScan();
+    const getReconciliationDelta = fullOrIncremental();
+    const options = {
+      gitSync: createMockGitSync({ getReconciliationDelta }),
+      directorySync: createMockDirectorySync({
+        queueSyncBatch: mock(async () => QUEUED),
+      }),
+      context,
+      source: "startup-replay",
+    };
+
+    await service.replayAndQueue({ ...options, entityTypesIncomplete: true });
+    setEntityTypes(["doc", "guide"]);
+    await service.replayAndQueue(options);
+
+    expect(getReconciliationDelta.mock.calls).toEqual([
+      [BASELINE],
+      [undefined],
+    ]);
+  });
+});
+
 describe("GitReconciliationService", () => {
   it("queues nothing once its caller has aborted", async () => {
     // The lease used to carry the abort: `withLock(fn, signal)` refused a
@@ -58,7 +259,7 @@ describe("GitReconciliationService", () => {
     // stated here, or a shutdown mid-replay still enqueues a batch.
     const context = createContext();
     const service = new GitReconciliationService(context.runtimeState);
-    await service.saveCheckpoint(BASELINE);
+    await service.saveCheckpoint(BASELINE, []);
     const queueSyncBatch = mock(async () => null);
     const getReconciliationDelta = mock(async () => incremental());
 
@@ -84,7 +285,7 @@ describe("GitReconciliationService", () => {
   it("pulls, durably queues the checkpoint delta, then advances the checkpoint", async () => {
     const context = createContext();
     const service = new GitReconciliationService(context.runtimeState);
-    await service.saveCheckpoint(BASELINE);
+    await service.saveCheckpoint(BASELINE, []);
     const calls: string[] = [];
     const pull = mock(async () => {
       calls.push("pull");
@@ -95,9 +296,11 @@ describe("GitReconciliationService", () => {
       expect(checkpoint).toEqual(BASELINE);
       return incremental();
     });
-    const recordPendingPullDeletes = mock(async () => {
-      calls.push("pending-deletes");
-    });
+    const recordPendingPullDeletes = mock(
+      async (_paths: string[], _batchId: string) => {
+        calls.push("pending-deletes");
+      },
+    );
     const queueSyncBatch = mock(async () => {
       calls.push("queue");
       return {
@@ -116,6 +319,7 @@ describe("GitReconciliationService", () => {
     // The working tree after the pull, with one pulled file edited since.
     const getStatus = mock(async () => ({
       isRepo: true,
+      connected: true,
       hasChanges: true,
       ahead: 0,
       behind: 0,
@@ -146,11 +350,16 @@ describe("GitReconciliationService", () => {
     expect(await matchesHead?.(["note/changed.md", "note/deleted.md"])).toEqual(
       ["note/deleted.md"],
     );
-    expect(recordPendingPullDeletes).toHaveBeenCalledWith(["note/deleted.md"]);
+    // The deletions wait on the batch that deletes them: the one queued next.
+    expect(recordPendingPullDeletes).toHaveBeenCalledWith(
+      ["note/deleted.md"],
+      expect.any(String),
+    );
+    const [, recordedBatch] = recordPendingPullDeletes.mock.calls[0] ?? [];
     expect(queueSyncBatch).toHaveBeenCalledWith(
       context,
       "periodic-sync",
-      undefined,
+      { batchId: recordedBatch },
       ["note/changed.md", "note/deleted.md"],
       ["note/deleted.md"],
     );
@@ -163,7 +372,7 @@ describe("GitReconciliationService", () => {
     // checkpoint lists those files again. Importing them can only skip.
     const context = createContext();
     const service = new GitReconciliationService(context.runtimeState);
-    await service.saveCheckpoint(BASELINE);
+    await service.saveCheckpoint(BASELINE, []);
     const queueSyncBatch = mock(async () => ({
       batchId: "batch-1",
       operationCount: 2,
@@ -199,7 +408,7 @@ describe("GitReconciliationService", () => {
     expect(queueSyncBatch).toHaveBeenCalledWith(
       context,
       "periodic-sync",
-      undefined,
+      { batchId: expect.any(String) },
       ["note/changed.md", "note/deleted.md"],
       ["note/deleted.md"],
     );
@@ -210,7 +419,7 @@ describe("GitReconciliationService", () => {
   it("advances without a batch when every change is the brain's own export", async () => {
     const context = createContext();
     const service = new GitReconciliationService(context.runtimeState);
-    await service.saveCheckpoint(BASELINE);
+    await service.saveCheckpoint(BASELINE, []);
     const queueSyncBatch = mock(async (): Promise<null> => null);
     const ignorePulledWatchPaths = mock(
       (_paths: string[], _matchesHead: MatchesHead) => {},
@@ -244,7 +453,7 @@ describe("GitReconciliationService", () => {
   it("does not advance when changed work could not be queued", async () => {
     const context = createContext();
     const service = new GitReconciliationService(context.runtimeState);
-    await service.saveCheckpoint(BASELINE);
+    await service.saveCheckpoint(BASELINE, []);
 
     const result = await service.pullAndQueue({
       gitSync: createMockGitSync({
@@ -299,7 +508,7 @@ describe("GitReconciliationService", () => {
   it("queues every file past an existing checkpoint when asked for a full reconciliation", async () => {
     const context = createContext();
     const service = new GitReconciliationService(context.runtimeState);
-    await service.saveCheckpoint(BASELINE);
+    await service.saveCheckpoint(BASELINE, []);
     const getReconciliationDelta = mock(
       async (
         checkpoint?: GitReconciliationCheckpoint,
@@ -337,7 +546,7 @@ describe("GitReconciliationService", () => {
   it("advances a no-change checkpoint without allocating a batch", async () => {
     const context = createContext();
     const service = new GitReconciliationService(context.runtimeState);
-    await service.saveCheckpoint(BASELINE);
+    await service.saveCheckpoint(BASELINE, []);
     const queueSyncBatch = mock(async () => {
       throw new Error("no batch expected");
     });
@@ -358,13 +567,95 @@ describe("GitReconciliationService", () => {
     expect(await service.getCheckpoint()).toEqual(TARGET);
   });
 
+  const RENAMED: Partial<
+    Extract<GitReconciliationDelta, { mode: "incremental" }>
+  > = {
+    files: ["old.md", "new.md", "taken.md", "other.md"],
+    deletedFiles: ["old.md", "taken.md"],
+    renames: [
+      { from: "old.md", to: "new.md" },
+      { from: "taken.md", to: "other.md" },
+    ],
+  };
+
+  it("queues only what the renames it settled leave to do", async () => {
+    const context = createContext();
+    const service = new GitReconciliationService(context.runtimeState);
+    await service.saveCheckpoint(BASELINE, []);
+    const queueSyncBatch = mock(async () => QUEUED);
+    const directorySync = createMockDirectorySync({
+      queueSyncBatch,
+      settleRenames: mock(async () => [{ from: "old.md", to: "new.md" }]),
+    });
+
+    await service.pullAndQueue({
+      gitSync: createMockGitSync({
+        getReconciliationDelta: mock(async () => incremental(RENAMED)),
+      }),
+      directorySync,
+      context,
+      source: "periodic-sync",
+    });
+
+    // The renamed file is still compared with the entity it now is.
+    expect(queueSyncBatch).toHaveBeenCalledWith(
+      context,
+      "periodic-sync",
+      { batchId: expect.any(String) },
+      ["new.md", "taken.md", "other.md"],
+      ["taken.md"],
+    );
+    expect(directorySync.recordPendingPullDeletes).toHaveBeenCalledWith(
+      ["taken.md"],
+      expect.any(String),
+    );
+  });
+
+  it("leaves renames to the next sync while plugins still register", async () => {
+    const context = createContext();
+    const service = new GitReconciliationService(context.runtimeState);
+    await service.saveCheckpoint(BASELINE, []);
+    const settleRenames = mock(async () => []);
+    const settleMovedFiles = mock(async () => {});
+    const queueSyncBatch = mock(async () => QUEUED);
+    const getReconciliationDelta = mock(
+      async (
+        checkpoint?: GitReconciliationCheckpoint,
+      ): Promise<GitReconciliationDelta> =>
+        checkpoint
+          ? incremental(RENAMED)
+          : { mode: "full", checkpoint: TARGET, reason: "missing-checkpoint" },
+    );
+    const options = {
+      gitSync: createMockGitSync({ getReconciliationDelta }),
+      directorySync: createMockDirectorySync({
+        queueSyncBatch,
+        settleRenames,
+        settleMovedFiles,
+      }),
+      context,
+      source: "startup-replay",
+    };
+
+    await service.replayAndQueue({ ...options, entityTypesIncomplete: true });
+    expect(settleRenames).not.toHaveBeenCalled();
+    expect(queueSyncBatch).not.toHaveBeenCalled();
+
+    const next = await service.pullAndQueue(options);
+    expect(next.mode).toBe("full");
+    expect(settleMovedFiles).toHaveBeenCalledTimes(1);
+  });
+
   it("replays from the persisted checkpoint after service reconstruction", async () => {
     const runtimeState = createMockShell().getRuntimeState();
     const context = {
       ...createMockServicePluginContext(),
       runtimeState,
     };
-    await new GitReconciliationService(runtimeState).saveCheckpoint(BASELINE);
+    await new GitReconciliationService(runtimeState).saveCheckpoint(
+      BASELINE,
+      [],
+    );
     const queueSyncBatch = mock(async () => ({
       batchId: "replayed-batch",
       operationCount: 1,
@@ -419,7 +710,8 @@ describe("GitReconciliationService", () => {
       };
       const beforeCrash = new GitReconciliationService(runtimeState);
       await beforeCrash.saveCheckpoint(
-        (await gitSync.getReconciliationDelta(undefined)).checkpoint,
+        checkpointOf(await gitSync.getReconciliationDelta(undefined)),
+        [],
       );
 
       await runGit(["clone", remoteDir, writerDir], root);
@@ -462,15 +754,123 @@ describe("GitReconciliationService", () => {
       expect(queueSyncBatch).toHaveBeenCalledWith(
         context,
         "startup-replay",
-        undefined,
+        { batchId: expect.any(String) },
         ["remote-after-checkpoint.md"],
         [],
       );
       const current = await gitSync.getReconciliationDelta(undefined);
-      expect(await restarted.getCheckpoint()).toEqual(current.checkpoint);
+      expect(await restarted.getCheckpoint()).toEqual(checkpointOf(current));
     } finally {
       await gitSync.cleanup();
       rmSync(root, { recursive: true, force: true });
     }
+  });
+
+  it("records the remote texts a pull hands back and acknowledges the ones it recorded", async () => {
+    const { context } = createTypedContext(["doc"]);
+    const service = new GitReconciliationService(context.runtimeState);
+    const conflicts = [
+      { id: "a".repeat(64), path: "doc/a.md", text: "Remote a\n" },
+      { id: "b".repeat(64), path: "doc/b.md", text: "Remote b\n" },
+    ];
+    const recordPullConflicts = mock(async () => ["a".repeat(64)]);
+    const acknowledgePullConflicts = mock(async () => {});
+
+    await service.pullAndQueue({
+      gitSync: createMockGitSync({
+        pull: mock(async () => ({ files: [], conflicts })),
+        acknowledgePullConflicts,
+        getReconciliationDelta: fullOrIncremental(),
+      }),
+      directorySync: createMockDirectorySync({
+        queueSyncBatch: mock(async () => QUEUED),
+        recordPullConflicts,
+      }),
+      context,
+      source: "periodic-sync",
+    });
+
+    expect(recordPullConflicts).toHaveBeenCalledWith(conflicts);
+    expect(acknowledgePullConflicts).toHaveBeenCalledWith(["a".repeat(64)]);
+  });
+});
+
+describe("GitReconciliationService history purge", () => {
+  const purgedTypes = (
+    types: Record<string, "kept" | "purged">,
+  ): ReturnType<typeof createTypedContext> =>
+    createTypedContext(Object.keys(types));
+
+  it("purges the folders of the types whose deleted history goes, and keeps the checkpoint on the rewritten history", async () => {
+    const { context } = purgedTypes({ talk: "purged", note: "kept" });
+    context.entityService.getEntityTypeConfig = mock((type: string) =>
+      type === "talk" ? { deletedHistory: "purged" as const } : {},
+    );
+    const service = new GitReconciliationService(createContext().runtimeState);
+    await service.saveCheckpoint(BASELINE);
+    const purgeDeletedHistory = mock(async () => ({
+      purged: ["talk/gone.md"],
+      checkpoint: TARGET,
+    }));
+    const gitSync = createMockGitSync({ purgeDeletedHistory });
+
+    const purged = await service.purgeDeletedHistory({
+      gitSync,
+      context,
+      deletedBefore: 1_000,
+    });
+
+    expect(purged).toEqual(["talk/gone.md"]);
+    expect(purgeDeletedHistory).toHaveBeenCalledWith({
+      directories: ["talk/"],
+      deletedBefore: 1_000,
+      checkpoint: BASELINE,
+    });
+    expect(await service.getCheckpoint()).toEqual(TARGET);
+  });
+
+  it("asks nothing of Git when no type purges its deleted history", async () => {
+    const { context } = purgedTypes({ note: "kept" });
+    context.entityService.getEntityTypeConfig = mock(() => ({}));
+    const service = new GitReconciliationService(createContext().runtimeState);
+    const purgeDeletedHistory = mock(async () => ({
+      purged: [],
+      checkpoint: null,
+    }));
+
+    await service.purgeDeletedHistory({
+      gitSync: createMockGitSync({ purgeDeletedHistory }),
+      context,
+      deletedBefore: 1_000,
+    });
+
+    expect(purgeDeletedHistory).not.toHaveBeenCalled();
+  });
+
+  it("rescans rather than keep a checkpoint the rewrite could not carry over", async () => {
+    const { context } = purgedTypes({ talk: "purged" });
+    context.entityService.getEntityTypeConfig = mock(() => ({
+      deletedHistory: "purged" as const,
+    }));
+    const service = new GitReconciliationService(createContext().runtimeState);
+    await service.saveCheckpoint(BASELINE, ["talk"]);
+    const getReconciliationDelta = fullOrIncremental();
+    const gitSync = createMockGitSync({
+      purgeDeletedHistory: mock(async () => ({
+        purged: ["talk/gone.md"],
+        checkpoint: null,
+      })),
+      getReconciliationDelta,
+    });
+
+    await service.purgeDeletedHistory({ gitSync, context, deletedBefore: 0 });
+    await service.replayAndQueue({
+      gitSync,
+      directorySync: createMockDirectorySync(),
+      context,
+      source: "test",
+    });
+
+    expect(getReconciliationDelta).toHaveBeenCalledWith(undefined);
   });
 });

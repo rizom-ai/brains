@@ -1,16 +1,13 @@
+import type { AuthPrincipal } from "@brains/contracts";
 import { createMockShell, type MockShell } from "@brains/plugins/test";
 import { describe, expect, it } from "bun:test";
-import type { AuthPrincipal } from "@brains/auth-service";
 import type { BaseEntity, WebRouteDefinition } from "@brains/plugins";
-import {
-  BaseEntityAdapter,
-  baseEntitySchema,
-  createServicePluginContext,
-} from "@brains/plugins";
+import { BaseEntityAdapter, baseEntitySchema } from "@brains/plugins";
 
 import { z } from "@brains/utils/zod";
 import { createEditorRoutes } from "../src/editor-routes";
-import { StudioWorkspaceRegistry } from "../src/workspace-registry";
+import { StudioWorkspaceRegistry } from "@brains/sdk/internal/service-runtime";
+import { studioContextOn } from "./studio-plugins";
 
 const frontmatterSchema = z.object({ title: z.string() });
 
@@ -57,10 +54,10 @@ function fixtureEntity(
   };
 }
 
-function createReadFixture(): {
+async function createReadFixture(): Promise<{
   shell: MockShell;
   routes: WebRouteDefinition[];
-} {
+}> {
   const shell = createMockShell({ domain: "yeehaa.io" });
   const registry = shell.getEntityRegistry();
   for (const entityType of ["post", "empty-collab", "secret"]) {
@@ -115,7 +112,7 @@ function createReadFixture(): {
     dataProvider: async (): Promise<Record<string, never>> => ({}),
   });
 
-  const context = createServicePluginContext(shell, "studio");
+  const context = await studioContextOn(shell);
   const routes = createEditorRoutes({
     routePath: "/studio",
     getContext: () => context,
@@ -155,8 +152,23 @@ function request(
 }
 
 describe("Studio principal-aware reads behind the rollout gate", () => {
+  it("refuses schema and entry reads from a tab opened by another account", async () => {
+    const { routes } = await createReadFixture();
+    for (const path of [
+      "/studio/api/schema?type=post",
+      "/studio/api/entities?type=post&id=shared-post",
+    ]) {
+      const read = request(path);
+      const route = findRoute(routes, new URL(read.url).pathname);
+      expect((await route.handler(read)).status).toBe(200);
+      const stale = request(path);
+      stale.headers.set("X-Studio-Principal", "another-reader");
+      expect((await route.handler(stale)).status).toBe(404);
+    }
+  });
+
   it("scopes counts, filters type discovery, and returns policy capabilities", async () => {
-    const { routes } = createReadFixture();
+    const { routes } = await createReadFixture();
     const response = await findRoute(routes, "/studio/api/types").handler(
       request("/studio/api/types"),
     );
@@ -211,11 +223,11 @@ describe("Studio principal-aware reads behind the rollout gate", () => {
           ? workspace.id
           : undefined,
       ),
-    ).toEqual(["studio:account"]);
+    ).toEqual(["studio:account", "studio:shared"]);
   });
 
   it("allows only visible schemas, lists, and entity details", async () => {
-    const { routes } = createReadFixture();
+    const { routes } = await createReadFixture();
 
     const [postSchema, secretSchema, unknownSchema, list, shared, restricted] =
       await Promise.all([
@@ -253,7 +265,7 @@ describe("Studio principal-aware reads behind the rollout gate", () => {
     expect(
       schemaPayload.fields.find((field) => field.name === "visibility")
         ?.options,
-    ).toEqual(["public", "shared"]);
+    ).toEqual(["shared"]);
     expect(secretSchema.status).toBe(404);
     expect(unknownSchema.status).toBe(404);
     const listed = z

@@ -1,8 +1,13 @@
 import { describe, expect, it, mock } from "bun:test";
 import {
+  TOOL_EVENT_CHANNELS,
   createMessageBusEmitter,
   createToolExecuteWrapper,
+  toolCompletedChannel,
+  toolFailedChannel,
+  toolInvokingChannel,
   type ToolEventEmitter,
+  type ToolInvocationEvent,
 } from "../src/tool-events";
 import { z } from "@brains/utils/zod";
 
@@ -18,6 +23,7 @@ const toolEventPayloadSchema = z.looseObject({
   conversationId: z.string().optional(),
   channelId: z.string().optional(),
   interfaceType: z.string().optional(),
+  interfaceId: z.string().optional(),
   actor: z.unknown().optional(),
   channelName: z.string().optional(),
   displayName: z.string().optional(),
@@ -59,8 +65,8 @@ function recordEvents(): EventRecorder {
     events,
     types: (): string[] => events.map((e) => e.type),
     emitter: {
-      emit: (type, payload): void => {
-        events.push({ type, payload });
+      emit: (channel, payload): void => {
+        events.push({ type: channel.name, payload });
       },
     },
   };
@@ -205,6 +211,28 @@ describe("tool invocation events", () => {
         canonicalId: "user:mira",
       });
       expect(payload.displayName).toBe("Mira");
+    });
+
+    it("names the installed interface the turn came through on every tool event", async () => {
+      const { emitter, events } = recordEvents();
+      const wrapper = createToolExecuteWrapper(
+        "test_tool",
+        mock(async () => ({ status: "ok", data: {} })),
+        {
+          ...defaultContextInfo,
+          interfaceType: "campfire",
+          interfaceId: "@fixture/campfire:campfire",
+        },
+        emitter,
+      );
+
+      await wrapper({});
+
+      for (const type of ["tool:invoking", "tool:completed"]) {
+        const payload = expectEvent(events, type);
+        expect(payload.interfaceType).toBe("campfire");
+        expect(payload.interfaceId).toBe("@fixture/campfire:campfire");
+      }
     });
   });
 
@@ -365,6 +393,189 @@ describe("tool invocation events", () => {
     });
   });
 
+  describe("exact payloads", () => {
+    const fullContextInfo = {
+      conversationId: "matrix-room-123",
+      channelId: "!abc:matrix.org",
+      channelName: "General Chat",
+      interfaceType: "matrix",
+      actor: {
+        kind: "user" as const,
+        userId: "usr_mira",
+        canonicalId: "user:mira",
+      },
+      displayName: "Mira",
+    };
+    const fullContext = {
+      conversationId: "matrix-room-123",
+      interfaceType: "matrix",
+      actor: { kind: "user", userId: "usr_mira", canonicalId: "user:mira" },
+      displayName: "Mira",
+      channelId: "!abc:matrix.org",
+      channelName: "General Chat",
+      toolCallId: "call-1",
+    };
+    const minimalContextInfo = {
+      conversationId: "cli-conv",
+      interfaceType: "cli",
+    };
+    // Strict equality: absent optional fields must be absent keys, not undefined.
+    const minimalContext = {
+      conversationId: "cli-conv",
+      interfaceType: "cli",
+      actor: { kind: "agent", agentId: "brain-agent" },
+    };
+
+    it("carries every context field and the toolCallId on success", async () => {
+      const { emitter, events } = recordEvents();
+      const wrapper = createToolExecuteWrapper(
+        "search_notes",
+        async () => ({ ok: true }),
+        fullContextInfo,
+        emitter,
+      );
+
+      await wrapper({ query: "x" }, { toolCallId: "call-1" });
+
+      expect(events).toStrictEqual([
+        {
+          type: "tool:invoking",
+          payload: {
+            toolName: "search_notes",
+            args: { query: "x" },
+            ...fullContext,
+          },
+        },
+        {
+          type: "tool:completed",
+          payload: { toolName: "search_notes", ...fullContext },
+        },
+      ]);
+    });
+
+    it("carries every context field and the toolCallId on failure", async () => {
+      const { emitter, events } = recordEvents();
+      const wrapper = createToolExecuteWrapper(
+        "search_notes",
+        async () => {
+          throw new Error("boom");
+        },
+        fullContextInfo,
+        emitter,
+      );
+
+      await rejection(wrapper({ query: "x" }, { toolCallId: "call-1" }));
+
+      expect(events).toStrictEqual([
+        {
+          type: "tool:invoking",
+          payload: {
+            toolName: "search_notes",
+            args: { query: "x" },
+            ...fullContext,
+          },
+        },
+        {
+          type: "tool:failed",
+          payload: { toolName: "search_notes", error: "boom", ...fullContext },
+        },
+      ]);
+    });
+
+    it("omits every optional field when absent on success", async () => {
+      const { emitter, events } = recordEvents();
+      const wrapper = createToolExecuteWrapper(
+        "search_notes",
+        async () => ({ ok: true }),
+        minimalContextInfo,
+        emitter,
+      );
+
+      await wrapper({ query: "x" });
+
+      expect(events).toStrictEqual([
+        {
+          type: "tool:invoking",
+          payload: {
+            toolName: "search_notes",
+            args: { query: "x" },
+            ...minimalContext,
+          },
+        },
+        {
+          type: "tool:completed",
+          payload: { toolName: "search_notes", ...minimalContext },
+        },
+      ]);
+    });
+
+    it("omits every optional field when absent on failure", async () => {
+      const { emitter, events } = recordEvents();
+      const wrapper = createToolExecuteWrapper(
+        "search_notes",
+        async () => {
+          throw new Error("boom");
+        },
+        minimalContextInfo,
+        emitter,
+      );
+
+      await rejection(wrapper({ query: "x" }, {}));
+
+      expect(events).toStrictEqual([
+        {
+          type: "tool:invoking",
+          payload: {
+            toolName: "search_notes",
+            args: { query: "x" },
+            ...minimalContext,
+          },
+        },
+        {
+          type: "tool:failed",
+          payload: {
+            toolName: "search_notes",
+            error: "boom",
+            ...minimalContext,
+          },
+        },
+      ]);
+    });
+
+    it("omits optional fields explicitly set to undefined", async () => {
+      const { emitter, events } = recordEvents();
+      const wrapper = createToolExecuteWrapper(
+        "search_notes",
+        async () => ({ ok: true }),
+        {
+          ...minimalContextInfo,
+          actor: undefined,
+          displayName: undefined,
+          channelId: undefined,
+          channelName: undefined,
+        },
+        emitter,
+      );
+
+      await wrapper(undefined, { toolCallId: undefined });
+
+      expect(events).toStrictEqual([
+        {
+          type: "tool:invoking",
+          payload: {
+            toolName: "search_notes",
+            args: undefined,
+            ...minimalContext,
+          },
+        },
+        {
+          type: "tool:completed",
+          payload: { toolName: "search_notes", ...minimalContext },
+        },
+      ]);
+    });
+  });
+
   describe("without emitter", () => {
     it("should work without emitter (no events emitted)", async () => {
       const handler = mock(async () => ({ status: "ok", data: {} }));
@@ -401,15 +612,22 @@ describe("tool invocation events", () => {
   });
 
   describe("message bus emitter", () => {
+    const invoking: ToolInvocationEvent = {
+      toolName: "test_tool",
+      conversationId: "test-conv",
+      interfaceType: "test",
+      actor: { kind: "agent", agentId: "brain-agent" },
+    };
+
     it("broadcasts tool events to all interface subscribers", async () => {
       const send = mock(async () => ({ success: true }));
       const emitter = createMessageBusEmitter({ send });
 
-      await emitter.emit("tool:invoking", { toolName: "test_tool" });
+      await emitter.emit(toolInvokingChannel, invoking);
 
       expect(send).toHaveBeenCalledWith({
         type: "tool:invoking",
-        payload: { toolName: "test_tool" },
+        payload: invoking,
         sender: "brain-agent",
         broadcast: true,
       });
@@ -421,22 +639,31 @@ describe("tool invocation events", () => {
       });
       const emitter = createMessageBusEmitter({ send });
 
-      await emitter.emit("tool:invoking", { toolName: "test_tool" });
+      await emitter.emit(toolInvokingChannel, invoking);
 
       expect(send).toHaveBeenCalledWith({
         type: "tool:invoking",
-        payload: { toolName: "test_tool" },
+        payload: invoking,
         sender: "brain-agent",
         broadcast: true,
       });
     });
 
+    it("sends nothing for an event its channel refuses", async () => {
+      const send = mock(async () => ({ success: true }));
+      const emitter = createMessageBusEmitter({ send });
+
+      await emitter.emit(toolInvokingChannel, { ...invoking, toolName: "" });
+
+      expect(send).not.toHaveBeenCalled();
+    });
+
     it("awaits invoking event delivery before executing the tool", async () => {
       const order: string[] = [];
       const emitter: ToolEventEmitter = {
-        emit: async (type) => {
+        emit: async (channel) => {
           await Promise.resolve();
-          order.push(`${type} delivered`);
+          order.push(`${channel.name} delivered`);
         },
       };
       const handler = mock(async () => {
@@ -509,5 +736,84 @@ describe("tool invocation events", () => {
       expect(handler).toHaveBeenCalledWith(inputArgs);
       expect(result.data).toEqual({ receivedArgs: inputArgs });
     });
+  });
+});
+
+// A channel is the contract between the tool wrapper and every interface that
+// shows tool activity: what the wrapper sends must be what the channel takes.
+describe("tool event channels", () => {
+  const channels = [
+    toolInvokingChannel,
+    toolCompletedChannel,
+    toolFailedChannel,
+  ];
+
+  it("name the tool events", () => {
+    expect(channels.map((channel) => channel.name)).toEqual([
+      TOOL_EVENT_CHANNELS.invoking,
+      TOOL_EVENT_CHANNELS.completed,
+      TOOL_EVENT_CHANNELS.failed,
+    ]);
+  });
+
+  it("take every event the wrapper sends", async () => {
+    const recorder = recordEvents();
+    const succeeding = createToolExecuteWrapper(
+      "system_get",
+      async () => "ok",
+      {
+        ...defaultContextInfo,
+        displayName: "Ada",
+        actor: { kind: "user", userId: "usr_ada" },
+      },
+      recorder.emitter,
+    );
+    const failing = createToolExecuteWrapper(
+      "system_get",
+      async () => {
+        throw new Error("Entity not found");
+      },
+      { conversationId: "test-conv", interfaceType: "test" },
+      recorder.emitter,
+    );
+
+    await succeeding({ id: "note-1" }, { toolCallId: "call-1" });
+    await rejection(failing({}));
+
+    expect(recorder.types()).toEqual([
+      "tool:invoking",
+      "tool:completed",
+      "tool:invoking",
+      "tool:failed",
+    ]);
+    for (const event of recorder.events) {
+      const channel = channels.find(({ name }) => name === event.type);
+      const parsed = channel?.schema.safeParse(event.payload);
+      expect(parsed?.success).toBe(true);
+      // Nothing the wrapper sends is lost to the schema.
+      expect(event.payload).toEqual(parsed?.success ? parsed.data : undefined);
+    }
+  });
+
+  it("refuses a failure without its error", () => {
+    expect(
+      toolFailedChannel.schema.safeParse({
+        toolName: "system_get",
+        conversationId: "test-conv",
+        interfaceType: "test",
+        actor: { kind: "agent", agentId: "brain-agent" },
+      }).success,
+    ).toBe(false);
+  });
+
+  it("refuses an event that names no conversation", () => {
+    expect(
+      toolInvokingChannel.schema.safeParse({
+        toolName: "system_get",
+        conversationId: "",
+        interfaceType: "test",
+        actor: { kind: "agent", agentId: "brain-agent" },
+      }).success,
+    ).toBe(false);
   });
 });

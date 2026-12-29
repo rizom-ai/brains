@@ -1,38 +1,6 @@
 import { parseMarkdown } from "@brains/utils/markdown-frontmatter";
 import { z } from "@brains/utils/zod";
-
-export interface StyleGuideMessaging {
-  audiences?: string[] | undefined;
-  positioning?: string | undefined;
-}
-
-export interface StyleGuideVoice {
-  summary?: string | undefined;
-  traits?: string[] | undefined;
-  principles?: string[] | undefined;
-  preferredTerms?: string[] | undefined;
-  avoid?: string[] | undefined;
-}
-
-export interface StyleGuideVisual {
-  artDirection?: string | undefined;
-  palette?: string[] | undefined;
-  composition?: string | undefined;
-  mood?: string | undefined;
-  preferred?: string[] | undefined;
-  avoid?: string[] | undefined;
-}
-
-export interface StyleGuideFrontmatter {
-  name: string;
-  messaging?: StyleGuideMessaging | undefined;
-  voice?: StyleGuideVoice | undefined;
-  visual?: StyleGuideVisual | undefined;
-}
-
-export interface StyleGuide extends StyleGuideFrontmatter {
-  guidance: string;
-}
+import type { EntityContentForm } from "./entity-requests";
 
 export type StyleGuideMessagingSchema = z.ZodObject<{
   audiences: z.ZodOptional<z.ZodArray<z.ZodString>>;
@@ -43,6 +11,8 @@ export const styleGuideMessagingSchema: StyleGuideMessagingSchema = z.object({
   audiences: z.array(z.string()).optional(),
   positioning: z.string().optional(),
 });
+
+export type StyleGuideMessaging = z.output<typeof styleGuideMessagingSchema>;
 
 export type StyleGuideVoiceSchema = z.ZodObject<{
   summary: z.ZodOptional<z.ZodString>;
@@ -59,6 +29,8 @@ export const styleGuideVoiceSchema: StyleGuideVoiceSchema = z.object({
   preferredTerms: z.array(z.string()).optional(),
   avoid: z.array(z.string()).optional(),
 });
+
+export type StyleGuideVoice = z.output<typeof styleGuideVoiceSchema>;
 
 export type StyleGuideVisualSchema = z.ZodObject<{
   artDirection: z.ZodOptional<z.ZodString>;
@@ -78,6 +50,8 @@ export const styleGuideVisualSchema: StyleGuideVisualSchema = z.object({
   avoid: z.array(z.string()).optional(),
 });
 
+export type StyleGuideVisual = z.output<typeof styleGuideVisualSchema>;
+
 export type StyleGuideFrontmatterSchema = z.ZodObject<{
   name: z.ZodString;
   messaging: z.ZodOptional<StyleGuideMessagingSchema>;
@@ -93,18 +67,18 @@ export const styleGuideFrontmatterSchema: StyleGuideFrontmatterSchema =
     visual: styleGuideVisualSchema.optional(),
   });
 
+export type StyleGuideFrontmatter = z.output<
+  typeof styleGuideFrontmatterSchema
+>;
+
+export interface StyleGuide extends StyleGuideFrontmatter {
+  guidance: string;
+}
+
 export const DEFAULT_STYLE_GUIDE: StyleGuide = {
   name: "Default style guide",
   guidance: "",
 };
-
-export function parseStyleGuideContent(content: string): StyleGuide {
-  const parsed = parseMarkdown(content);
-  return {
-    ...styleGuideFrontmatterSchema.parse(parsed.frontmatter),
-    guidance: parsed.content,
-  };
-}
 
 function addList(lines: string[], label: string, values?: string[]): void {
   if (values && values.length > 0) {
@@ -183,11 +157,83 @@ export function formatVisualGuidance(styleGuide: StyleGuide): string {
  * structurally by the entity service so entity and plugin packages can share
  * the lookup without depending on each other.
  */
+/**
+ * A stored record as a reader sees it: its fields are its metadata, which
+ * keeps one shape whatever form its file is in, and its content is its body,
+ * or its whole document when it was read as stored
+ * (docs/external-plugin-authoring.md, The stored format).
+ */
+export interface FrontmatterRecord {
+  readonly content: string;
+  readonly metadata?: Readonly<Record<string, unknown>> | undefined;
+}
+
+/**
+ * A record's fields and its body. Its fields are its metadata, which keeps
+ * one shape whatever form its file is in, so a reader never depends on how
+ * the file lays them out. Only a record with no metadata at all (a document
+ * decoded before it is stored, or a row from before its type was declared)
+ * is read from the header its content carries.
+ *
+ * A reader that knows its record's content is a body (the type's read form,
+ * `getEntityReadForm`) says so with `form`: a body is text, whatever it
+ * opens with, so no part of it is read as a header and its fields are its
+ * metadata alone. Without `form` the content is read as a document.
+ */
+export function recordFields(
+  record: FrontmatterRecord,
+  form: EntityContentForm = "document",
+): {
+  fields: Readonly<Record<string, unknown>>;
+  body: string;
+} {
+  if (form === "body") {
+    return { fields: record.metadata ?? {}, body: record.content.trim() };
+  }
+  const parsed = parseMarkdown(record.content);
+  const metadata = record.metadata ?? {};
+  return {
+    fields: Object.keys(metadata).length > 0 ? metadata : parsed.frontmatter,
+    body: parsed.content,
+  };
+}
+
+/**
+ * A document read as stored (`source: true`), split into its header and its
+ * body. Only for the type's own package, or a type whose header is part of
+ * its contract: every other reader reads a record's fields from its metadata.
+ */
+export function storedDocumentParts(content: string): {
+  header: Record<string, unknown>;
+  body: string;
+} {
+  const parsed = parseMarkdown(content);
+  return { header: parsed.frontmatter, body: parsed.content };
+}
+
+/**
+ * The style guide a stored style-guide record holds, in the form its reader
+ * holds it: an ordinary read's form is its type's read form, a declared
+ * style guide's body; a read as stored is its document.
+ */
+export function styleGuideFromRecord(
+  record: FrontmatterRecord,
+  form: EntityContentForm,
+): StyleGuide {
+  const { fields, body } = recordFields(record, form);
+  return {
+    ...styleGuideFrontmatterSchema.parse(fields),
+    guidance: body,
+  };
+}
+
 export interface StyleGuideEntityReader {
   getEntity(request: {
     entityType: string;
     id: string;
-  }): Promise<{ id: string; content: string } | null>;
+  }): Promise<({ id: string } & FrontmatterRecord) | null>;
+  /** What an ordinary read of the type hands back in content. */
+  getEntityReadForm(entityType: string): EntityContentForm;
 }
 
 export async function fetchStyleGuide(
@@ -198,7 +244,7 @@ export async function fetchStyleGuide(
     id: "style-guide",
   });
   return entity?.id === "style-guide"
-    ? parseStyleGuideContent(entity.content)
+    ? styleGuideFromRecord(entity, reader.getEntityReadForm("style-guide"))
     : DEFAULT_STYLE_GUIDE;
 }
 

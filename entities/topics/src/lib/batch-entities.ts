@@ -1,4 +1,4 @@
-import type { BaseEntity } from "@brains/plugins";
+import type { BaseEntity } from "@brains/sdk/internal/entity-runtime";
 
 /**
  * Token budget for batch extraction.
@@ -24,13 +24,6 @@ function estimateEntityBatchTokens(entity: BaseEntity, index: number): number {
   const header = `---\n[${index}] ${type}: ${title}\n\n`;
 
   return estimateTokens(header) + estimateTokens(entity.content) + 1;
-}
-
-export function estimateBatchPromptTokens(entities: BaseEntity[]): number {
-  return entities.reduce(
-    (sum, entity, index) => sum + estimateEntityBatchTokens(entity, index + 1),
-    0,
-  );
 }
 
 /**

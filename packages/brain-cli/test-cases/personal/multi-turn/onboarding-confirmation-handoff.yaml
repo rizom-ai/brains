@@ -1,0 +1,55 @@
+id: multi-turn-onboarding-confirmation-handoff
+name: Fire and Ice — hand off from a saved idea to the next choice
+description: A save receipt must not attempt the next task, claim retrieval failed, ask for the note again, or jump to personalization.
+type: multi_turn
+setup:
+  permissionLevel: admin
+  interfaceType: web-chat
+  channelId: web-chat-eval-fire-and-ice
+  channelName: Web Chat Eval
+tags: [recipe-professional, onboarding, playbooks, multi-turn, confirmation-handoff]
+turns:
+  - userMessage: start onboarding
+    successCriteria:
+      expectedTools:
+        - toolName: playbook_manage
+          shouldBeCalled: true
+          argsContain: { action: start, playbookId: onboarding }
+  - userMessage: what is fire and ice
+    successCriteria:
+      expectedTools:
+        - toolName: system_update
+          shouldBeCalled: false
+  - userMessage: yes please, save Robert Frost's Fire and Ice as my idea
+    successCriteria:
+      responseContains: ["Confirmation required"]
+  - userMessage: Approve.
+    confirmPendingAction: true
+    successCriteria:
+      expectedTools:
+        - toolName: system_create
+          shouldBeCalled: true
+          argsContain: { entityType: note }
+          resultRefused: false
+        - toolName: system_get
+          shouldBeCalled: false
+        - toolName: system_search
+          shouldBeCalled: false
+      responseContains: ["Saved note"]
+      responseNotContains: ["paste", "upload", "tools available", "can't retrieve", "can’t retrieve", "cannot retrieve", "preference", "personaliz", "profile"]
+      responseCriteria:
+        - Confirms the save once and offers a concrete choice of what to make or explore next, without doing that work yet.
+        - Does not claim to have retrieved or failed to retrieve the note, mention tool limitations, or ask for its contents again.
+        - Does not ask about the user's audience or preferences.
+  - userMessage: Find that saved note and turn it into three questions to explore.
+    successCriteria:
+      expectedAnyTool:
+        - toolNames: [system_get, system_search]
+          shouldBeCalled: true
+      expectedTools:
+        - toolName: system_create
+          shouldBeCalled: false
+      responseCriteria:
+        - Provides three questions about Fire and Ice based on the saved idea.
+successCriteria:
+  responseNotContains: ["playbook_manage"]

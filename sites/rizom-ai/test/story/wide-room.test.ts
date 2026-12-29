@@ -15,7 +15,7 @@ const wide = css.split("@media not all and (max-width: 60rem)")[1] ?? "";
 describe("the Ask room page on a wide screen", () => {
   test("lets the words scroll within the screen, keeping the bar and the chapter's padding clear", () => {
     expect(wide).toMatch(
-      /\.chapter--opening \.opening__words \{[^}]*--ask-column-clear: calc\(8rem \+ var\(--bar-height, 4\.6rem\)\);/,
+      /\.chapter--opening \.opening__words \{[^}]*--ask-column-clear: calc\(4rem \+ var\(--bar-height, 4\.6rem\)\);/,
     );
     expect(ASK_ROOM_STYLES).toMatch(
       /\[data-ask-column\] \{[^}]*max-height: calc\(100svh - var\(--ask-column-clear, 4\.5rem\)\);[^}]*overflow-y: auto;/,
@@ -43,7 +43,11 @@ describe("the Ask room page on a wide screen", () => {
     expect(css).not.toMatch(/\.o-box \{[^}]*scale:/);
   });
 
-  test("spreads the lead layer over the chapters column, its frame", () => {
-    expect(css).toMatch(/\.net-leads \{[^}]*position: absolute;[^}]*inset: 0;/);
+  test("allows the active stem to leave the drawing without intercepting input", () => {
+    expect(css).toMatch(
+      /\.net-stem,[^}]*position: absolute;[^}]*overflow: visible;/,
+    );
+    expect(css).toMatch(/\.net-layer \{[^}]*pointer-events: none;/);
+    expect(css).toMatch(/\.net-mark \{[^}]*pointer-events: auto;/);
   });
 });

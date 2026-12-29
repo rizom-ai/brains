@@ -10,7 +10,7 @@ import {
   WidgetList,
   WidgetListItem,
   WidgetTabs,
-} from "@brains/ui-library";
+} from "@rizom/brain-ui/internal";
 import { DeclarativeWidgetBody } from "../src/render/declarative-widget";
 import type { RenderableWidgetData } from "../src/render/types";
 
@@ -119,7 +119,7 @@ describe("widget UI primitives", () => {
       "Queue &lt;script&gt;alert(&#x27;nope&#x27;)&lt;/script&gt;",
     );
     expect(html).not.toContain("<script>alert('nope')</script>");
-    expect(html).toContain("operator-table");
+    expect(html).toContain("<table");
     expect(html).toContain('href="/studio/entities/bookmark/saved-1"');
     expect(
       normalizeRendererHtml(html, { ignoreImagePreloads: true }),

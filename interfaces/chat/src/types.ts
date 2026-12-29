@@ -1,5 +1,5 @@
 import type { Adapter, Thread } from "chat";
-import type { ScopedRuntimeUploadStore } from "@brains/plugins";
+import type { ScopedRuntimeUploadStore } from "@brains/sdk/internal/interface-runtime";
 
 /**
  * A thread with opaque per-thread state. This package never reads or
@@ -10,9 +10,13 @@ import type { ScopedRuntimeUploadStore } from "@brains/plugins";
  */
 export type ChatThread = Thread<unknown>;
 
-export type ChatPlatform = "discord" | "slack";
+export type ChatPlatform = "discord" | "slack" | "matrix";
 
-export const CHAT_PLATFORMS: readonly ChatPlatform[] = ["discord", "slack"];
+export const CHAT_PLATFORMS: readonly ChatPlatform[] = [
+  "discord",
+  "slack",
+  "matrix",
+];
 
 export interface GatewayListenerOptions {
   waitUntil: (task: Promise<unknown>) => void;
@@ -36,21 +40,13 @@ export interface SlackChatAdapter extends Adapter {
   ): Promise<Response>;
 }
 
-/**
- * The part of the upload store the chat interface uses.
- *
- * Every consumer here only calls read; asking for the whole upload store
- * meant a test fake had to assert it was one. Pick keeps the signature in step
- * with the real store.
- */
-export type ChatUploadReader = Pick<ScopedRuntimeUploadStore, "read">;
-
 /** The upload surface the input builder uses: it also stores what it receives. */
 export type ChatUploadStore = Pick<ScopedRuntimeUploadStore, "read" | "save">;
 
 export interface ChatAdapterMap {
   discord?: DiscordChatAdapter;
   slack?: SlackChatAdapter;
+  matrix?: Adapter;
 }
 
 export interface ChatWebhookMap {

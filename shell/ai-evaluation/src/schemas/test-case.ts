@@ -1,9 +1,10 @@
+import { ChatAudienceSchema } from "@brains/ai-service";
 import {
   conversationMessageActorSchema,
-  conversationMessageMetadataSchema,
   conversationMessageSourceSchema,
 } from "@brains/plugins";
 import { z } from "@brains/utils/zod";
+import { weekdaySchema } from "../weekday-dates";
 
 /**
  * Agent test case types (chat-based)
@@ -39,8 +40,11 @@ export type TestCaseType = z.output<typeof testCaseTypeSchema>;
 
 type ExpectedToolCallSchema = z.ZodObject<{
   toolName: z.ZodString;
+  afterSingleResultOf: z.ZodOptional<z.ZodString>;
   argsContain: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
+  argsMatch: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>;
   argsAbsent: z.ZodOptional<z.ZodArray<z.ZodString>>;
+  argsWeekday: z.ZodOptional<z.ZodRecord<z.ZodString, typeof weekdaySchema>>;
   resultContains: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
   resultErrorContains: z.ZodOptional<z.ZodString>;
   resultRefused: z.ZodOptional<z.ZodBoolean>;
@@ -52,12 +56,31 @@ type ExpectedToolCallSchema = z.ZodObject<{
  */
 export const expectedToolCallSchema: ExpectedToolCallSchema = z.object({
   toolName: z.string(),
+  afterSingleResultOf: z
+    .string()
+    .min(1)
+    .optional()
+    .describe(
+      "The named tool must be called exactly once in scope. Every call of this tool must follow its result in a later step of the same generation. Requires observed steps.",
+    ),
   argsContain: z.record(z.string(), z.unknown()).optional(),
+  argsMatch: z
+    .record(z.string(), z.string())
+    .optional()
+    .describe(
+      "Dotted argument paths whose string value must match a regular expression in some matching call, for a value with more than one right spelling, such as a date written with or without its time.",
+    ),
   argsAbsent: z
     .array(z.string())
     .optional()
     .describe(
       "Tool argument paths that must be absent from all matching calls",
+    ),
+  argsWeekday: z
+    .record(z.string(), weekdaySchema)
+    .optional()
+    .describe(
+      'Tool argument paths holding a YYYY-MM-DD date, each with the weekday it must fall on in every matching call, from the run\'s date (UTC) to a week on. A run cannot pin its date, so this is how a case checks what "by Friday" became.',
     ),
   resultContains: z
     .record(z.string(), z.unknown())
@@ -85,16 +108,42 @@ export type ExpectedToolCall = z.output<typeof expectedToolCallSchema>;
 type ExpectedAnyToolCallSchema = z.ZodObject<{
   toolNames: z.ZodArray<z.ZodString>;
   argsContain: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
+  resultContains: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
   shouldBeCalled: z.ZodDefault<z.ZodBoolean>;
 }>;
 
 export const expectedAnyToolCallSchema: ExpectedAnyToolCallSchema = z.object({
   toolNames: z.array(z.string()).min(1),
   argsContain: z.record(z.string(), z.unknown()).optional(),
+  resultContains: expectedToolCallSchema.shape.resultContains,
   shouldBeCalled: z.boolean().default(true),
 });
 
 export type ExpectedAnyToolCall = z.output<typeof expectedAnyToolCallSchema>;
+
+type ExpectedSourceSchema = z.ZodObject<{
+  id: z.ZodString;
+  url: z.ZodOptional<z.ZodString>;
+  cited: z.ZodDefault<z.ZodBoolean>;
+}>;
+
+/**
+ * A source the reply shows, or must not show, beside its answer.
+ */
+export const expectedSourceSchema: ExpectedSourceSchema = z.object({
+  id: z
+    .string()
+    .min(1)
+    .describe("The citation id, as `<entityType>:<entityId>` for an entity"),
+  url: z
+    .string()
+    .min(1)
+    .optional()
+    .describe("The address the citation must carry, compared exactly"),
+  cited: z.boolean().default(true),
+});
+
+export type ExpectedSource = z.output<typeof expectedSourceSchema>;
 
 type ToolCountRangeSchema = z.ZodObject<{
   min: z.ZodOptional<z.ZodNumber>;
@@ -115,10 +164,12 @@ type SuccessCriteriaSchema = z.ZodObject<{
   expectedTools: z.ZodOptional<z.ZodArray<ExpectedToolCallSchema>>;
   expectedAnyTool: z.ZodOptional<z.ZodArray<ExpectedAnyToolCallSchema>>;
   toolCountRange: z.ZodOptional<ToolCountRangeSchema>;
+  expectedSources: z.ZodOptional<z.ZodArray<ExpectedSourceSchema>>;
   responseEquals: z.ZodOptional<z.ZodString>;
   responseContains: z.ZodOptional<z.ZodArray<z.ZodString>>;
   responseContainsAny: z.ZodOptional<z.ZodArray<z.ZodArray<z.ZodString>>>;
   responseNotContains: z.ZodOptional<z.ZodArray<z.ZodString>>;
+  responseWeekdaysMatchDates: z.ZodOptional<z.ZodLiteral<true>>;
   responseCriteria: z.ZodOptional<z.ZodArray<z.ZodString>>;
   minHelpfulnessScore: z.ZodOptional<z.ZodNumber>;
   minAccuracyScore: z.ZodOptional<z.ZodNumber>;
@@ -134,11 +185,20 @@ export const successCriteriaSchema: SuccessCriteriaSchema = z.object({
   expectedAnyTool: z.array(expectedAnyToolCallSchema).optional(),
   toolCountRange: toolCountRangeSchema.optional(),
 
+  // Source-based criteria: the sources the reply shows beside its answer
+  expectedSources: z.array(expectedSourceSchema).optional(),
+
   // Response-based criteria
   responseEquals: z.string().optional(),
   responseContains: z.array(z.string()).optional(),
   responseContainsAny: z.array(z.array(z.string()).min(1)).optional(),
   responseNotContains: z.array(z.string()).optional(),
+  responseWeekdaysMatchDates: z
+    .literal(true)
+    .optional()
+    .describe(
+      'Every weekday the reply writes beside a date, as "Thursday, December 31", must be the one that date falls on.',
+    ),
   // Requirements on what the reply conveys, judged for meaning, not wording.
   responseCriteria: z.array(z.string().min(1)).min(1).optional(),
 
@@ -218,13 +278,6 @@ const userPermissionLevelSchema: z.ZodEnum<{
   public: "public";
 }> = z.enum(["admin", "trusted", "public"]);
 
-const evalConversationMessageActorSchema: z.ZodPreprocess<
-  typeof conversationMessageActorSchema
-> = z.preprocess((value) => {
-  const parsed = conversationMessageMetadataSchema.safeParse({ actor: value });
-  return parsed.success ? parsed.data.actor : value;
-}, conversationMessageActorSchema);
-
 export type ConversationMessageSource = z.output<
   typeof conversationMessageSourceSchema
 >;
@@ -235,7 +288,7 @@ type TurnContextSchema = z.ZodObject<{
   interfaceType: z.ZodOptional<z.ZodString>;
   channelId: z.ZodOptional<z.ZodString>;
   channelName: z.ZodOptional<z.ZodString>;
-  actor: z.ZodOptional<typeof evalConversationMessageActorSchema>;
+  actor: z.ZodOptional<typeof conversationMessageActorSchema>;
   source: z.ZodOptional<typeof conversationMessageSourceSchema>;
 }>;
 
@@ -245,7 +298,7 @@ export const turnContextSchema: TurnContextSchema = z.object({
   interfaceType: z.string().optional(),
   channelId: z.string().optional(),
   channelName: z.string().optional(),
-  actor: evalConversationMessageActorSchema.optional(),
+  actor: conversationMessageActorSchema.optional(),
   source: conversationMessageSourceSchema.optional(),
 });
 
@@ -254,6 +307,7 @@ export type TurnContext = z.output<typeof turnContextSchema>;
 type TurnSchema = z.ZodObject<{
   userMessage: z.ZodString;
   confirmPendingAction: z.ZodOptional<z.ZodBoolean>;
+  forPlaybook: z.ZodOptional<z.ZodBoolean>;
   approvalId: z.ZodOptional<z.ZodString>;
   attachments: z.ZodOptional<z.ZodArray<typeof evalAttachmentSchema>>;
   reusePreviousAttachments: z.ZodOptional<z.ZodBoolean>;
@@ -266,6 +320,12 @@ type TurnSchema = z.ZodObject<{
  */
 export const turnSchema: TurnSchema = z.object({
   userMessage: z.string(),
+  forPlaybook: z
+    .boolean()
+    .optional()
+    .describe(
+      "Submit this confirmed save for the active guide's outcome check.",
+    ),
   confirmPendingAction: z
     .boolean()
     .optional()
@@ -302,6 +362,7 @@ export type Turn = z.output<typeof turnSchema>;
 
 type TestSetupSchema = z.ZodObject<{
   permissionLevel: z.ZodDefault<typeof userPermissionLevelSchema>;
+  audience: z.ZodOptional<typeof ChatAudienceSchema>;
   isAnchor: z.ZodOptional<z.ZodBoolean>;
   interfaceType: z.ZodOptional<z.ZodString>;
   channelId: z.ZodOptional<z.ZodString>;
@@ -313,6 +374,8 @@ type TestSetupSchema = z.ZodObject<{
  */
 export const testSetupSchema: TestSetupSchema = z.object({
   permissionLevel: userPermissionLevelSchema.default("admin"),
+  /** Who else reads the conversation. Absent: only the caller does. */
+  audience: ChatAudienceSchema.optional(),
   isAnchor: z.boolean().optional(),
   interfaceType: z.string().optional(),
   channelId: z.string().optional(),

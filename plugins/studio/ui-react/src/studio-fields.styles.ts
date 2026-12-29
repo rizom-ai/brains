@@ -9,6 +9,7 @@ type FieldStyle =
   | "control"
   | "date"
   | "readOnly"
+  | "fact"
   | "imageRef"
   | "imageCode"
   | "clear"
@@ -28,13 +29,35 @@ type FieldStyle =
   | "suggestion"
   | "suggestionCopy"
   | "suggestionTags"
-  | "suggestionToken";
+  | "suggestionToken"
+  | "group"
+  | "item"
+  | "itemHead"
+  | "itemActions"
+  | "itemToggle"
+  | "mapRow"
+  | "mapValue"
+  | "gridScroll"
+  | "gridTable"
+  | "gridCorner"
+  | "gridHead"
+  | "gridRowHead"
+  | "gridHeadInner"
+  | "gridCell"
+  | "gridControl"
+  | "gridCellButton"
+  | "gridCellOpen"
+  | "gridEditor"
+  | "gridAdds"
+  | "gridAdd";
 export const fieldStyles: Record<FieldStyle, stylex.StyleXStyles> =
   stylex.create({
     field: {
       display: "block",
       padding: "14px 0 16px",
-      borderTop: "1px solid var(--console-rule-strong)",
+      borderTopWidth: 1,
+      borderTopStyle: "solid",
+      borderTopColor: "var(--console-rule-strong)",
       paddingBottom: { default: 16, ":is([data-studio-field-assist] *)": 9 },
       "@media (max-width: 640px)": {
         paddingTop: 12,
@@ -60,8 +83,7 @@ export const fieldStyles: Record<FieldStyle, stylex.StyleXStyles> =
       fontFamily: "var(--console-mono)",
       fontStyle: "normal",
       fontSize: 10,
-      color:
-        "color-mix(in srgb, var(--console-accent) 75%, var(--console-text))",
+      color: "var(--console-accent-text)",
     },
     kind: {
       fontFamily: "var(--console-mono)",
@@ -94,6 +116,9 @@ export const fieldStyles: Record<FieldStyle, stylex.StyleXStyles> =
         ":is([data-climate='instrument'] *)": "dark",
       },
     },
+    // A read-only fact: a long unbroken value (an id, a URL) wraps inside
+    // the properties panel instead of widening it.
+    fact: { minWidth: 0, overflowWrap: "anywhere" },
     readOnly: {
       fontFamily: "var(--console-mono)",
       borderStyle: "dashed",
@@ -116,7 +141,9 @@ export const fieldStyles: Record<FieldStyle, stylex.StyleXStyles> =
       fontFamily: "var(--console-mono)",
       fontSize: 11,
       backgroundColor: "var(--console-card)",
-      border: "1px solid var(--console-rule-strong)",
+      borderWidth: 1,
+      borderStyle: "solid",
+      borderColor: "var(--console-rule-strong)",
       padding: "3px 8px",
       borderRadius: 4,
       overflowWrap: "anywhere",
@@ -190,14 +217,17 @@ export const fieldStyles: Record<FieldStyle, stylex.StyleXStyles> =
       overflow: "hidden",
       clipPath: "inset(50%)",
     },
-    tags: { display: "flex", flexWrap: "wrap", gap: 6 },
+    // Chips keep their own height; the row never stretches them to its tallest.
+    tags: { display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6 },
     tag: {
       display: "inline-flex",
       alignItems: "center",
       gap: 5,
       minHeight: 28,
       padding: "3px 5px 3px 10px",
-      border: "1px solid var(--console-rule-strong)",
+      borderWidth: 1,
+      borderStyle: "solid",
+      borderColor: "var(--console-rule-strong)",
       borderRadius: 999,
       backgroundColor: "var(--console-card)",
       color: "var(--console-text-dim)",
@@ -225,7 +255,12 @@ export const fieldStyles: Record<FieldStyle, stylex.StyleXStyles> =
       },
       cursor: "pointer",
       font: "13px/1 var(--console-mono)",
-      "@media (max-width: 640px)": { width: 44, height: 44 },
+      "@media (max-width: 640px)": {
+        width: 44,
+        height: 44,
+        marginBlock: -10,
+        marginInlineEnd: -10,
+      },
     },
     // Keep Add under the pointer when focusing it blurs the input.
     literalInput: { width: { default: "12ch", ":focus": "12ch" } },
@@ -235,10 +270,15 @@ export const fieldStyles: Record<FieldStyle, stylex.StyleXStyles> =
       lineHeight: 1.5,
       overflowWrap: "anywhere",
     },
-    tagAdd: { borderStyle: "dashed", paddingLeft: 9 },
+    tagAdd: { paddingLeft: 9 },
+    // As wide as its placeholder ("Add a topic", through its size), wider
+    // while typing.
     tagInput: {
-      width: { default: "8ch", ":focus": "12ch" },
-      minWidth: 0,
+      width: "auto",
+      minWidth: { default: "8ch", ":focus": "12ch" },
+      // A chip's height, not a form field's, so adding sits in line with the tags.
+      height: { default: 20, "@media (max-width: 640px)": 32 },
+      minHeight: 0,
       paddingBlock: 0,
       paddingInline: 0,
       borderWidth: 0,
@@ -261,7 +301,9 @@ export const fieldStyles: Record<FieldStyle, stylex.StyleXStyles> =
       gap: 6,
       margin: "0 0 12px",
       padding: 9,
-      border: "1px solid var(--console-rule-accent)",
+      borderWidth: 1,
+      borderStyle: "solid",
+      borderColor: "var(--console-rule-accent)",
       borderRadius: 7,
       backgroundColor: "var(--console-accent-soft)",
     },
@@ -285,4 +327,123 @@ export const fieldStyles: Record<FieldStyle, stylex.StyleXStyles> =
       backgroundColor: "var(--console-card)",
       color: "var(--console-text)",
     },
+    // A nested group's fields sit indented under its label, ruled at the left.
+    group: {
+      paddingLeft: 12,
+      borderLeftWidth: 2,
+      borderLeftStyle: "solid",
+      borderLeftColor: "var(--console-rule-strong)",
+    },
+    // One item of a list of groups.
+    item: {
+      marginBottom: 10,
+      padding: "8px 10px",
+      borderWidth: 1,
+      borderStyle: "solid",
+      borderColor: "var(--console-rule-strong)",
+      borderRadius: 6,
+    },
+    itemHead: {
+      display: "flex",
+      justifyContent: "space-between",
+      alignItems: "center",
+      gap: 8,
+      fontSize: 13,
+      fontWeight: 500,
+      marginBottom: 4,
+    },
+    itemActions: { display: "inline-flex", gap: 2 },
+    // The item's title opens and closes it.
+    itemToggle: {
+      display: "inline-flex",
+      alignItems: "center",
+      gap: 6,
+      padding: 0,
+      borderWidth: 0,
+      background: "none",
+      color: "var(--console-text)",
+      font: "inherit",
+      cursor: "pointer",
+      textAlign: "left",
+    },
+    // A map's plain value, edited on its key's row.
+    mapRow: { display: "flex", alignItems: "flex-end", gap: 6 },
+    mapValue: { flexGrow: 1, minWidth: 0 },
+    // A map of maps as a table, scrolled sideways inside the field when it
+    // is wider than the panel.
+    gridScroll: {
+      maxWidth: "100%",
+      overflowX: "auto",
+      marginBottom: 10,
+      overscrollBehaviorX: "contain",
+    },
+    gridTable: {
+      borderCollapse: "collapse",
+      fontSize: 13,
+    },
+    gridCorner: {
+      borderBottomWidth: 1,
+      borderBottomStyle: "solid",
+      borderBottomColor: "var(--console-rule-strong)",
+    },
+    gridHead: {
+      padding: "4px 6px",
+      fontFamily: "var(--console-mono)",
+      fontSize: 11,
+      fontWeight: 500,
+      color: "var(--console-text-dim)",
+      textAlign: "left",
+      whiteSpace: "nowrap",
+      borderBottomWidth: 1,
+      borderBottomStyle: "solid",
+      borderBottomColor: "var(--console-rule-strong)",
+    },
+    gridRowHead: {
+      position: "sticky",
+      left: 0,
+      zIndex: 1,
+      backgroundColor: "var(--console-bg)",
+      borderBottomColor: "var(--console-rule)",
+    },
+    gridHeadInner: { display: "inline-flex", alignItems: "center", gap: 2 },
+    gridCell: {
+      padding: 3,
+      minWidth: "7rem",
+      verticalAlign: "middle",
+      borderBottomWidth: 1,
+      borderBottomStyle: "solid",
+      borderBottomColor: "var(--console-rule)",
+    },
+    gridControl: { width: "100%", minWidth: "6.5rem" },
+    // A cell with fields: its one line, a button that opens it.
+    gridCellButton: {
+      display: "block",
+      width: "100%",
+      minWidth: "7rem",
+      maxWidth: "14rem",
+      minHeight: 32,
+      padding: "5px 8px",
+      overflow: "hidden",
+      textOverflow: "ellipsis",
+      whiteSpace: "nowrap",
+      textAlign: "left",
+      font: "inherit",
+      color: "var(--console-text)",
+      cursor: "pointer",
+      borderWidth: 1,
+      borderStyle: "solid",
+      borderColor: {
+        default: "var(--console-rule-strong)",
+        ":hover": "color-mix(in srgb, var(--console-accent) 40%, transparent)",
+      },
+      borderRadius: 5,
+      backgroundColor: "var(--console-card)",
+    },
+    gridCellOpen: {
+      borderColor: "var(--console-accent)",
+      backgroundColor: "var(--console-accent-soft)",
+    },
+    gridEditor: { marginTop: 4 },
+    gridAdds: { display: "flex", flexWrap: "wrap", gap: "6px 16px" },
+    gridAdd: { display: "inline-flex", alignItems: "center", gap: 6 },
   });

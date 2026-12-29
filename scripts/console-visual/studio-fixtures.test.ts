@@ -23,7 +23,7 @@ describe("accountFixture", () => {
 });
 
 describe("studioWorkspaces", () => {
-  it("carries the Overview and Administration badges their providers report", () => {
+  it("carries the Home and Administration badges their providers report", () => {
     const workspaces = studioWorkspaces({ overview: 4, administration: 2 });
     const badge = (id: string): unknown =>
       workspaces.find((workspace) => workspace["id"] === id)?.["badge"];
@@ -35,10 +35,14 @@ describe("studioWorkspaces", () => {
       "web-chat:chat",
       "unified-inbox:inbox",
       "content-pipeline:publishing",
+      "action-board:board",
       "site-builder:site",
+      "analytics:traffic",
       "directory-sync:sync",
       "admin:administration",
+      "studio:appearance",
       "studio:account",
+      "studio:history",
     ]);
   });
 });

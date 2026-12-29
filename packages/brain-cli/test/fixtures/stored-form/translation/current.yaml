@@ -1,0 +1,10 @@
+title: 品牌測驗
+steps:
+  - id: one
+    title: 你的品牌是誰？
+    fields:
+      - id: q1
+        label: 你最希望人們留下哪一種感受？
+        options:
+          - value: a
+            label: 好奇

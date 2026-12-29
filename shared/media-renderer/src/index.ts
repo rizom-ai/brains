@@ -1,5 +1,8 @@
 export { renderPdf, screenshotPng } from "./renderer";
-export { MediaRenderError } from "./media-render-error";
+export {
+  MediaRenderError,
+  type MediaRenderErrorCode,
+} from "./media-render-error";
 export { createChromiumBrowserFactory } from "./webview-browser";
 export type { BrowserLaunchOptions } from "./webview-browser";
 export type {

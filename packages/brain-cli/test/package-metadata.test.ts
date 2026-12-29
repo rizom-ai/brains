@@ -24,6 +24,18 @@ function readPackageFile(relativePath: string): string {
 }
 
 describe("@rizom/brain package metadata", () => {
+  it("ships third-party license notices with the minified bundles", () => {
+    expect(packageJson.files).toContain("dist");
+    const notices = readPackageFile("dist/THIRD-PARTY-NOTICES.txt");
+    expect(notices).toContain("zod@");
+    expect(notices).toMatch(/Copyright \(c\) \d{4} Colin McDonnell/u);
+    expect(notices).toContain("Permission is hereby granted, free of charge");
+    // React is external to the CLI but bundled in the copied browser UIs.
+    expect(notices).toMatch(/^react-dom@\d/mu);
+    expect(notices).toMatch(/^@codemirror\/view@\d/mu);
+    expect(notices).not.toContain(packageDir);
+  });
+
   it("uses Bun-native media rendering without browser wrapper dependencies", () => {
     expect(packageJson.optionalDependencies).not.toHaveProperty(
       "playwright-core",
@@ -63,6 +75,12 @@ describe("@rizom/brain package metadata", () => {
     const provisionServer = readPackageFile(
       "templates/deploy/scripts/provision-server.ts",
     );
+    const hetznerApi = readPackageFile(
+      "templates/deploy/scripts/hetzner-api.ts",
+    );
+    const cloudflareApi = readPackageFile(
+      "templates/deploy/scripts/cloudflare-api.ts",
+    );
     const updateDns = readPackageFile("templates/deploy/scripts/update-dns.ts");
     const writeSshKey = readPackageFile(
       "templates/deploy/scripts/write-ssh-key.ts",
@@ -79,9 +97,11 @@ describe("@rizom/brain package metadata", () => {
     );
     expect(installHealthWatchdog).not.toContain("--filter label=service ");
     expect(provisionServer).toContain('requireEnv("HCLOUD_TOKEN")');
-    expect(provisionServer).toContain("https://api.hetzner.cloud/v1");
+    expect(provisionServer).toContain('from "./hetzner-api"');
+    expect(hetznerApi).toContain("https://api.hetzner.cloud/v1");
     expect(updateDns).toContain('requireEnv("CF_API_TOKEN")');
-    expect(updateDns).toContain("https://api.cloudflare.com/client/v4");
+    expect(updateDns).toContain('from "./cloudflare-api"');
+    expect(cloudflareApi).toContain("https://api.cloudflare.com/client/v4");
     expect(writeSshKey).toContain('requireEnv("KAMAL_SSH_PRIVATE_KEY")');
     expect(writeSshKey).toContain("mode: 0o600");
   });
@@ -92,7 +112,7 @@ describe("@rizom/brain package metadata", () => {
     //
     // Derived rather than listed here. This template carries a subset of
     // `deployScriptNames` — it provisions a single brain and has no use for
-    // the secrets scripts — and a hand-written list would let a script added
+    // the fleet's secret validation — and a hand-written list would let a script added
     // to the subset go unchecked. `deploy-support`'s own inventory test keeps
     // `deployScriptNames` complete, so filtering it by what this template
     // ships covers everything either side can add.
@@ -148,12 +168,18 @@ describe("@rizom/brain package metadata", () => {
     ])
       expect(buildScript).toContain(`"${asset}"`);
     expect(buildScript).toContain(
-      "cpSync(studioUiDirectory, bundledWebChatUiDir, { recursive: true })",
+      "cpSync(studioUiDirectory, bundledWebChatUiDir",
     );
     expect(buildScript).toContain("studio-asset-manifest.json");
     expect(buildScript).not.toContain("Building bundled Admin console UI");
     expect(buildScript).not.toContain("adminUiAssetPath");
     expect(buildScript).not.toContain("accountUiAssetPath");
+  });
+
+  it("does not ship source maps in the runtime or Studio assets", () => {
+    expect([
+      ...new Bun.Glob("**/*.js.map").scanSync(join(packageDir, "dist")),
+    ]).toEqual([]);
   });
 
   it("packages guest chat bundles without retired operator assets", () => {
@@ -213,11 +239,9 @@ describe("@rizom/brain package metadata", () => {
       "playbook",
     );
 
-    for (const fileName of ["onboarding.md", "first-knowledge-loop.md"]) {
-      expect(readPackageFile(join("dist", "onboarding", fileName))).toBe(
-        readFileSync(join(sourceDir, fileName), "utf8"),
-      );
-    }
+    expect(readPackageFile(join("dist", "onboarding", "onboarding.md"))).toBe(
+      readFileSync(join(sourceDir, "onboarding.md"), "utf8"),
+    );
   });
 
   it("declares deploy helper scripts in the package files contract", () => {
@@ -226,6 +250,9 @@ describe("@rizom/brain package metadata", () => {
 
     for (const relativePath of [
       "templates/deploy/scripts/create-predeploy-backup.ts",
+      "templates/deploy/scripts/predeploy-backup-capture.ts",
+      "templates/deploy/scripts/predeploy-backup-remote-steps.ts",
+      "templates/deploy/scripts/predeploy-backup-report.ts",
       "templates/deploy/scripts/install-health-watchdog.ts",
       "templates/deploy/scripts/provision-server.ts",
       "templates/deploy/scripts/update-dns.ts",

@@ -1,8 +1,13 @@
-import { describe, expect, it, beforeEach, afterEach } from "bun:test";
+import { describe, expect, it, beforeEach, afterEach, spyOn } from "bun:test";
+import {
+  consoleJumpDestinationsContract,
+  directorySyncStatusContract,
+} from "@brains/contracts";
 import {
   DECLARATIVE_DASHBOARD_WIDGET_RENDERER,
+  dashboardWidgetRegisterContract,
+  dashboardWidgetUnregisterContract,
   type DashboardWidgetProviderContext,
-  type EntityCount,
   type WebRouteDefinition,
 } from "@brains/plugins";
 import type {
@@ -12,10 +17,15 @@ import type {
   SearchResult,
 } from "@brains/plugins";
 import { createTempDir } from "@brains/test-utils";
-import { AuthServicePlugin } from "@brains/auth-service";
-import { DashboardPlugin } from "../src/plugin";
+import { publicPagePolicy } from "@brains/utils/page-policy";
+import { authServiceOf, authServicePlugin } from "@brains/auth-service";
+import { dashboardPlugin, type DashboardPlugin } from "./dashboard-plugins";
 import { consoleJumpResponseSchema } from "../src/console-jump";
-import { createPluginHarness } from "@brains/plugins/test";
+import {
+  baseEntitySchema,
+  createPluginHarness,
+  createTestEntityAdapter,
+} from "@brains/plugins/test";
 
 describe("DashboardPlugin", () => {
   let harness: ReturnType<typeof createPluginHarness>;
@@ -23,7 +33,7 @@ describe("DashboardPlugin", () => {
 
   beforeEach(async () => {
     harness = createPluginHarness({ dataDir: "/tmp/test-datadir" });
-    plugin = new DashboardPlugin();
+    plugin = dashboardPlugin();
     await harness.installPlugin(plugin);
   });
 
@@ -39,12 +49,23 @@ describe("DashboardPlugin", () => {
     });
 
     it("should not require site-builder as a plugin dependency", () => {
-      expect(Object.hasOwn(plugin, "dependencies")).toBe(false);
+      expect(plugin.dependencies ?? []).toEqual([]);
+    });
+
+    it("keeps its dashboard data off the shared data-source registry", () => {
+      expect(
+        harness
+          .getMockShell()
+          .getDataSourceRegistry()
+          .has("dashboard:dashboard"),
+      ).toBe(false);
     });
 
     it("should expose no tools", async () => {
-      const capabilities = await harness.installPlugin(new DashboardPlugin());
+      const fresh = createPluginHarness({ dataDir: "/tmp/test-datadir" });
+      const capabilities = await fresh.installPlugin(dashboardPlugin());
       expect(capabilities.tools).toHaveLength(0);
+      await fresh.reset();
     });
 
     it("should advertise the dashboard endpoint and interaction", () => {
@@ -76,7 +97,7 @@ describe("DashboardPlugin", () => {
   describe("Web routes", () => {
     it("should expose the dashboard page and console jump routes", async () => {
       const routes = plugin.getWebRoutes();
-      expect(routes).toHaveLength(5);
+      expect(routes).toHaveLength(8);
       const pageRoute = routes.find((route) => route.path === "/dashboard");
       expect(pageRoute).toMatchObject({
         path: "/dashboard",
@@ -93,10 +114,22 @@ describe("DashboardPlugin", () => {
       expect(response?.status).toBe(200);
       expect(response?.headers.get("content-type")).toContain("text/html");
       expect(response?.headers.get("cache-control")).toBe("private, no-store");
+      // No other site may frame the page and overlay a click on it.
+      expect(response?.headers.get("x-frame-options")).toBe("DENY");
+      const policy = response?.headers.get("content-security-policy") ?? "";
+      const nonce = /'nonce-([\w-]{36})'/.exec(policy)?.[1];
+      expect(nonce).toBeDefined();
+      expect(policy).toBe(publicPagePolicy(nonce ?? ""));
       const html = await response?.text();
+      // Each inline script of the page is one the policy names.
+      const inline = html?.match(/<script(?![^>]*\ssrc=)[^>]*>/g) ?? [];
+      expect(inline.length).toBeGreaterThan(0);
+      expect(inline.filter((tag) => !tag.includes(`nonce="${nonce}"`))).toEqual(
+        [],
+      );
       expect(html).toContain("Test Owner");
       expect(html).toContain("What I hold");
-      expect(html).toContain("What is this");
+      expect(html).toContain("Public brain");
       expect(html).toContain("dashboard:dashboard");
       expect(html).not.toContain("data-studio-frame");
       expect(html).toMatch(
@@ -118,10 +151,18 @@ describe("DashboardPlugin", () => {
       expect(await scriptResponse?.text()).toContain("/api/console/jump");
     });
 
-    it("should declare configured theme assets before the route snapshot", async () => {
-      const themeCSS = ":root { --dashboard-accent: lime; }";
-      const themedPlugin = new DashboardPlugin({ themeCSS });
-      await harness.installPlugin(themedPlugin);
+    it("serves the site's fonts and theme cascade without its page rules", async () => {
+      const themedPlugin = dashboardPlugin();
+      const themed = createPluginHarness({ dataDir: "/tmp/test-datadir" });
+      themed.getMockShell().getThemeCSS = (): string => `
+        @layer theme { :root { --color-accent: teal; --font-heading: Garden; } }
+        @import url("/garden.css");
+        @font-face { font-family: Garden; src: url(/garden.woff2); }
+        :root[data-theme="dark"] { --color-accent: cyan; overflow: hidden; }
+        header { display: none; }
+        @theme inline { --font-display: var(--font-heading); }
+      `;
+      await themed.installPlugin(themedPlugin);
 
       const routes = themedPlugin.getWebRoutes();
       const pageRoute = routes.find((route) => route.path === "/dashboard");
@@ -146,17 +187,42 @@ describe("DashboardPlugin", () => {
       expect(themeResponse?.headers.get("Content-Type")).toBe(
         "text/css; charset=utf-8",
       );
-      expect(await themeResponse?.text()).toBe(themeCSS);
+      const css = await themeResponse?.text();
+      expect(css?.trimStart()).toStartWith('@import url("/garden.css");');
+      expect(css).toContain("@font-face");
+      expect(css).toContain("--font-heading: Garden");
+      expect(css).toContain("--color-accent: teal");
+      expect(css).toContain(':root[data-theme="dark"] { --color-accent: cyan;');
+      expect(css).not.toMatch(
+        /Bricolage Grotesque|overflow: hidden|display: none|@theme/,
+      );
+      await themed.reset();
     });
 
-    it("builds anonymous card holdings from public scope only", async () => {
-      const requestedScopes: string[] = [];
-      harness.getEntityService().getEntityCounts = async (
-        scope,
-      ): Promise<EntityCount[]> => {
-        requestedScopes.push(typeof scope === "string" ? scope : "internal");
-        return [{ entityType: "public-note", count: 2 }];
-      };
+    it("builds anonymous card holdings from published public records only", async () => {
+      harness
+        .getEntityRegistry()
+        .registerEntityType(
+          "public-note",
+          baseEntitySchema,
+          createTestEntityAdapter("public-note"),
+        );
+      for (const [id, status, visibility] of [
+        ["published", "published", "public"],
+        ["statusless", undefined, "public"],
+        ["draft", "draft", "public"],
+        ["private", "published", "restricted"],
+      ] as const) {
+        await harness.getEntityService().createEntity({
+          entity: {
+            id,
+            entityType: "public-note",
+            content: id,
+            metadata: status ? { status } : {},
+            visibility,
+          },
+        });
+      }
 
       const response = await plugin
         .getWebRoutes()[0]
@@ -164,8 +230,9 @@ describe("DashboardPlugin", () => {
       const html = await response?.text();
 
       expect(response?.status).toBe(200);
-      expect(requestedScopes).toEqual(["public"]);
-      expect(html).toContain("Public Notes");
+      // The published and the statusless note; never the draft or the private one.
+      expect(html).toContain("2 public");
+      expect(html).toContain("Public notes");
       expect(html).toContain("What I hold");
     });
 
@@ -182,17 +249,19 @@ describe("DashboardPlugin", () => {
     });
 
     it("should require Admin access for the console jump", async () => {
-      const authPlugin = new AuthServicePlugin({
+      const authPlugin = authServicePlugin({
         storageDir: await createTempDir("dashboard-jump-trusted-"),
       });
       await harness.installPlugin(authPlugin);
-      const trusted = await authPlugin.getService().createUser({
+      const trusted = await authServiceOf(
+        harness.getMockShell().getAuthRegistry(),
+      ).createUser({
         displayName: "Trusted user",
         role: "trusted",
       });
-      const session = await authPlugin
-        .getService()
-        .createAuthSession(trusted.userId);
+      const session = await authServiceOf(
+        harness.getMockShell().getAuthRegistry(),
+      ).createAuthSession(trusted.userId);
       const cookie = session.cookie.split(";")[0] ?? session.cookie;
       const route = plugin
         .getWebRoutes()
@@ -208,11 +277,13 @@ describe("DashboardPlugin", () => {
     });
 
     it("should return grouped jump doors for an authenticated user", async () => {
-      const authPlugin = new AuthServicePlugin({
+      const authPlugin = authServicePlugin({
         storageDir: await createTempDir("dashboard-jump-auth-"),
       });
       await harness.installPlugin(authPlugin);
-      const session = await authPlugin.getService().createAuthSession();
+      const session = await authServiceOf(
+        harness.getMockShell().getAuthRegistry(),
+      ).createAuthSession();
       const cookie = session.cookie.split(";")[0] ?? session.cookie;
       harness.getMockShell().registerPlugin({
         id: "studio",
@@ -231,12 +302,32 @@ describe("DashboardPlugin", () => {
         getWebRoutes: () => [
           {
             path: "/studio",
+            role: "studio",
             method: "GET" as const,
             public: true,
             handler: async (): Promise<Response> => new Response("ok"),
           },
         ],
       });
+      const asked: unknown[] = [];
+      harness
+        .getMockShell()
+        .getMessageBus()
+        .subscribe(consoleJumpDestinationsContract.name, async (message) => {
+          asked.push(message.payload);
+          return {
+            success: true,
+            data: [
+              {
+                id: "studio/overview",
+                title: "Overview",
+                sub: "Studio",
+                href: "/studio",
+                primary: true,
+              },
+            ],
+          };
+        });
 
       const route = plugin
         .getWebRoutes()
@@ -249,20 +340,28 @@ describe("DashboardPlugin", () => {
 
       expect(response?.status).toBe(200);
       const data = consoleJumpResponseSchema.parse(await response?.json());
-      const tabs = data.groups.find((group) => group.id === "tabs");
-      expect(tabs?.items.map((item) => item.href)).toEqual([
+      const sections = data.groups.find((group) => group.id === "sections");
+      expect(sections?.items.map((item) => item.href)).toEqual([
         "/dashboard#overview",
         "/dashboard#knowledge",
         "/dashboard#network",
+        "/dashboard#connect",
         "/dashboard#system",
       ]);
-      expect(
-        data.groups.find((group) => group.id === "surfaces")?.items,
-      ).toContainEqual(
-        expect.objectContaining({
-          href: "/studio/workspaces/admin%3Aadministration?tab=people",
-        }),
-      );
+      expect(asked).toEqual([{ permissionLevel: "admin" }]);
+      expect(data.groups[0]).toEqual({
+        id: "studio",
+        label: "Studio",
+        items: [
+          {
+            id: "studio/overview",
+            title: "Overview",
+            sub: "Studio",
+            href: "/studio",
+            tag: "studio",
+          },
+        ],
+      });
       // No search hits in this harness, so there are no entity doors.
       expect(data.groups.find((group) => group.id === "entities")).toBe(
         undefined,
@@ -270,11 +369,13 @@ describe("DashboardPlugin", () => {
     });
 
     it("should map search hits to Studio doors, falling back to ids", async () => {
-      const authPlugin = new AuthServicePlugin({
+      const authPlugin = authServicePlugin({
         storageDir: await createTempDir("dashboard-jump-entities-"),
       });
       await harness.installPlugin(authPlugin);
-      const session = await authPlugin.getService().createAuthSession();
+      const session = await authServiceOf(
+        harness.getMockShell().getAuthRegistry(),
+      ).createAuthSession();
       const cookie = session.cookie.split(";")[0] ?? session.cookie;
 
       const shell = harness.getMockShell();
@@ -292,6 +393,7 @@ describe("DashboardPlugin", () => {
         getWebRoutes: () => [
           {
             path: "/studio",
+            role: "studio",
             method: "GET" as const,
             public: true,
             handler: async (): Promise<Response> => new Response("ok"),
@@ -303,12 +405,11 @@ describe("DashboardPlugin", () => {
       const titledNote = {
         id: "verdigris-pigments",
         entityType: "note",
-        title: "Verdigris pigments",
         content: "",
         created: "",
         updated: "",
         visibility: "public" as const,
-        metadata: {},
+        metadata: { title: "Verdigris pigments" },
         contentHash: "",
       };
       const untitledNote = {
@@ -321,6 +422,30 @@ describe("DashboardPlugin", () => {
         metadata: {},
         contentHash: "",
       };
+      // A singleton whose name only its adapter reads from the content.
+      const character = {
+        id: "brain-character",
+        entityType: "brain-character",
+        content: "",
+        created: "",
+        updated: "",
+        visibility: "public" as const,
+        metadata: {},
+        contentHash: "",
+      };
+      const characterAdapter = createTestEntityAdapter("brain-character", {
+        isSingleton: true,
+      });
+      characterAdapter.extractMetadata = (): Record<string, unknown> => ({
+        name: "Profound Specialist",
+      });
+      harness
+        .getEntityRegistry()
+        .registerEntityType(
+          "brain-character",
+          baseEntitySchema,
+          characterAdapter,
+        );
       function searchStub(
         request: EntitySearchRequest,
       ): Promise<SearchResult<BaseEntity>[]>;
@@ -335,6 +460,7 @@ describe("DashboardPlugin", () => {
         const results = [
           { entity: titledNote, score: 1, excerpt: "" },
           { entity: untitledNote, score: 0.5, excerpt: "" },
+          { entity: character, score: 0.4, excerpt: "" },
         ];
         return schema
           ? results.map((result) => ({
@@ -361,26 +487,35 @@ describe("DashboardPlugin", () => {
         {
           id: "note/verdigris-pigments",
           title: "Verdigris pigments",
-          sub: "note",
+          sub: "Note",
           href: "/studio/entities/note/verdigris-pigments",
-          tag: "edit in studio",
+          tag: "studio",
         },
         {
           id: "note/untitled-note",
           title: "untitled-note",
-          sub: "note",
+          sub: "Note",
           href: "/studio/entities/note/untitled-note",
-          tag: "edit in studio",
+          tag: "studio",
+        },
+        {
+          id: "brain-character/brain-character",
+          title: "Profound Specialist",
+          sub: "Brain character",
+          href: "/studio/entities/brain-character/brain-character",
+          tag: "studio",
         },
       ]);
     });
 
-    it("should degrade to tab doors alone when search fails", async () => {
-      const authPlugin = new AuthServicePlugin({
+    it("should still offer section links when search fails", async () => {
+      const authPlugin = authServicePlugin({
         storageDir: await createTempDir("dashboard-jump-degrade-"),
       });
       await harness.installPlugin(authPlugin);
-      const session = await authPlugin.getService().createAuthSession();
+      const session = await authServiceOf(
+        harness.getMockShell().getAuthRegistry(),
+      ).createAuthSession();
       const cookie = session.cookie.split(";")[0] ?? session.cookie;
 
       const shell = harness.getMockShell();
@@ -392,7 +527,7 @@ describe("DashboardPlugin", () => {
       const route = plugin
         .getWebRoutes()
         .find((r) => r.path === "/api/console/jump");
-      // "net" matches the Network tab and is long enough to trigger the
+      // "net" matches the Network section and is long enough to trigger the
       // (failing) entity search — the response degrades, never errors.
       const response = await route?.handler(
         new Request("http://brain/api/console/jump?q=net", {
@@ -405,7 +540,9 @@ describe("DashboardPlugin", () => {
       expect(data.groups.find((group) => group.id === "entities")).toBe(
         undefined,
       );
-      expect(data.groups.find((group) => group.id === "tabs")).toBeDefined();
+      expect(
+        data.groups.find((group) => group.id === "sections"),
+      ).toBeDefined();
     });
 
     it("should hide restricted endpoints and interactions from public visitors", async () => {
@@ -465,19 +602,56 @@ describe("DashboardPlugin", () => {
       );
     });
 
+    it("shows the brain's version and uptime to an admin only", async () => {
+      await harness.installPlugin(
+        authServicePlugin({
+          storageDir: await createTempDir("dashboard-runtime-auth-"),
+        }),
+      );
+      const auth = authServiceOf(harness.getMockShell().getAuthRegistry());
+      const pageFor = async (
+        role?: "admin" | "trusted",
+      ): Promise<string | undefined> => {
+        const person = role
+          ? await auth.createUser({ displayName: role, role, status: "active" })
+          : undefined;
+        const session = person
+          ? await auth.createAuthSession(person.userId)
+          : undefined;
+        const response = await plugin.getWebRoutes()[0]?.handler(
+          new Request("http://brain/dashboard?view=public", {
+            headers: session ? { Cookie: session.cookie } : {},
+          }),
+        );
+        return response?.text();
+      };
+      const { version } = await harness.getMockShell().getAppInfo();
+
+      const adminPage = await pageFor("admin");
+      expect(adminPage).toContain(`v${version}`);
+      expect(adminPage).toContain("Uptime");
+      for (const page of [await pageFor(), await pageFor("trusted")]) {
+        expect(page).toContain("System status");
+        expect(page).not.toContain(`v${version}`);
+        expect(page).not.toContain("Uptime");
+      }
+    });
+
     it("redirects every active person from the public Dashboard into Studio", async () => {
-      const authPlugin = new AuthServicePlugin({
+      const authPlugin = authServicePlugin({
         storageDir: await createTempDir("dashboard-public-session-auth-"),
       });
       await harness.installPlugin(authPlugin);
-      const person = await authPlugin.getService().createUser({
+      const person = await authServiceOf(
+        harness.getMockShell().getAuthRegistry(),
+      ).createUser({
         displayName: "Public member",
         role: "public",
         status: "active",
       });
-      const session = await authPlugin
-        .getService()
-        .createAuthSession(person.userId);
+      const session = await authServiceOf(
+        harness.getMockShell().getAuthRegistry(),
+      ).createAuthSession(person.userId);
       const shell = harness.getMockShell();
       shell.registerEndpoint({
         label: "Member Studio endpoint",
@@ -511,6 +685,7 @@ describe("DashboardPlugin", () => {
         getWebRoutes: (): WebRouteDefinition[] => [
           {
             path: "/studio",
+            role: "studio",
             method: "GET",
             public: true,
             handler: async (): Promise<Response> => new Response("ok"),
@@ -547,8 +722,8 @@ describe("DashboardPlugin", () => {
       expect(previewHtml).not.toContain("Public member");
     });
 
-    it("should remove a tab when all widgets in that group are hidden", async () => {
-      await harness.sendMessage("dashboard:register-widget", {
+    it("keeps hidden widget groups out of public navigation", async () => {
+      await harness.sendMessage(dashboardWidgetRegisterContract.name, {
         id: "pipeline",
         pluginId: "content-pipeline",
         title: "Publication Pipeline",
@@ -572,13 +747,15 @@ describe("DashboardPlugin", () => {
     });
 
     it("should keep non-public widgets off the Dashboard for an Admin session", async () => {
-      const authPlugin = new AuthServicePlugin({
+      const authPlugin = authServicePlugin({
         storageDir: await createTempDir("dashboard-public-widgets-only-"),
       });
       await harness.installPlugin(authPlugin);
-      const session = await authPlugin.getService().createAuthSession();
+      const session = await authServiceOf(
+        harness.getMockShell().getAuthRegistry(),
+      ).createAuthSession();
       let privateProviderCalls = 0;
-      await harness.sendMessage("dashboard:register-widget", {
+      await harness.sendMessage(dashboardWidgetRegisterContract.name, {
         id: "private-operations",
         pluginId: "operations",
         title: "Private operations",
@@ -605,9 +782,9 @@ describe("DashboardPlugin", () => {
       expect(html).not.toContain("private console widget is hidden");
     });
 
-    it("keeps private operator diagnostics out of the public System tab", async () => {
+    it("keeps private operator diagnostics out of public System status", async () => {
       let syncStatusCalls = 0;
-      harness.subscribe("sync:status:request", async () => {
+      harness.subscribe(directorySyncStatusContract.name, async () => {
         syncStatusCalls += 1;
         return {
           success: true,
@@ -628,23 +805,111 @@ describe("DashboardPlugin", () => {
       expect(html).not.toContain("/private/content");
       expect(html).not.toContain("Content sync");
       expect(html).not.toContain("Job queue");
-      expect(html).toContain("Semantic index");
-      expect(html).toContain("public projection");
+      expect(html).toContain("Knowledge map");
+      expect(html).toContain("public topics");
+    });
+
+    it("offers Ask while Web Chat's public Ask door is open, with the Dashboard's own Ask off", async () => {
+      const shell = harness.getMockShell();
+      shell.registerPlugin({
+        id: "web-chat",
+        version: "1.0.0",
+        type: "interface",
+        packageName: "@brains/web-chat",
+        register: async () => ({
+          tools: [],
+          resources: [],
+          commands: [],
+          handlers: [],
+        }),
+        getWebRoutes: (): WebRouteDefinition[] => [
+          {
+            path: "/ask",
+            role: "ask",
+            method: "GET",
+            public: true,
+            handler: async (): Promise<Response> => new Response("ok"),
+          },
+        ],
+      });
+      const askDoor = (status: "available" | "disabled"): void =>
+        shell.registerInteraction({
+          id: "public-ask",
+          label: "Ask",
+          href: "/ask",
+          kind: "human",
+          pluginId: "web-chat",
+          priority: 15,
+          visibility: "public",
+          status,
+        });
+      const page = async (): Promise<string> =>
+        (await (
+          await plugin
+            .getWebRoutes()[0]
+            ?.handler(new Request("http://brain/dashboard"))
+        )?.text()) ?? "";
+
+      askDoor("available");
+      const on = await page();
+      expect(on).toContain('class="public-header-ask ');
+      expect(on).toContain('href="/ask"');
+      // The invitation links out without embedding a guest session.
+      expect(on).not.toContain("data-guest-dashboard");
+
+      askDoor("disabled");
+      const off = await page();
+      expect(off).not.toContain('class="public-header-ask ');
+      expect(off).not.toContain('href="/ask"');
+    });
+
+    it("reports the brain's own readiness, and says so when it cannot read it", async () => {
+      const shell = harness.getMockShell();
+      const reported = await shell.getRuntimeReadiness();
+      const read = spyOn(shell, "getRuntimeReadiness").mockResolvedValue({
+        ...reported,
+        operationalStatus: "degraded",
+        checkedAt: "2026-12-06T08:00:00.000Z",
+        checks: [
+          { name: "private-probe", status: "degraded", message: "secret" },
+        ],
+      });
+      const page = async (): Promise<string> =>
+        (await (
+          await plugin
+            .getWebRoutes()[0]
+            ?.handler(new Request("http://brain/dashboard"))
+        )?.text()) ?? "";
+
+      const degraded = await page();
+      expect(degraded).toContain("degraded · public only");
+      expect(degraded).toContain("The brain reports degraded operation");
+      expect(degraded).toContain('dateTime="2026-12-06T08:00:00.000Z"');
+      expect(degraded).not.toContain("private-probe");
+      expect(degraded).not.toContain("secret");
+
+      read.mockRejectedValue(new Error("database locked"));
+      const unread = await page();
+      expect(unread).toContain("status unknown · public only");
+      expect(unread).not.toContain("database locked");
+      read.mockRestore();
     });
 
     it("does not project authenticated identity into the public page", async () => {
-      const authPlugin = new AuthServicePlugin({
+      const authPlugin = authServicePlugin({
         storageDir: await createTempDir("dashboard-trusted-auth-"),
       });
       await harness.installPlugin(authPlugin);
-      const trustedUser = await authPlugin.getService().createUser({
+      const trustedUser = await authServiceOf(
+        harness.getMockShell().getAuthRegistry(),
+      ).createUser({
         displayName: "Mira Reyes",
         role: "trusted",
         status: "active",
       });
-      const session = await authPlugin
-        .getService()
-        .createAuthSession(trustedUser.userId);
+      const session = await authServiceOf(
+        harness.getMockShell().getAuthRegistry(),
+      ).createAuthSession(trustedUser.userId);
       const cookie = session.cookie.split(";")[0] ?? session.cookie;
       const shell = harness.getMockShell();
       shell.registerEndpoint({
@@ -677,23 +942,25 @@ describe("DashboardPlugin", () => {
     });
 
     it("keeps public providers anonymous while forwarding request cancellation", async () => {
-      const authPlugin = new AuthServicePlugin({
+      const authPlugin = authServicePlugin({
         storageDir: `/tmp/dashboard-declarative-auth-${Date.now()}`,
       });
       await harness.installPlugin(authPlugin);
-      const trustedUser = await authPlugin.getService().createUser({
+      const trustedUser = await authServiceOf(
+        harness.getMockShell().getAuthRegistry(),
+      ).createUser({
         displayName: "Mira Reyes",
         role: "trusted",
         status: "active",
       });
-      const session = await authPlugin
-        .getService()
-        .createAuthSession(trustedUser.userId);
+      const session = await authServiceOf(
+        harness.getMockShell().getAuthRegistry(),
+      ).createAuthSession(trustedUser.userId);
       const cookie = session.cookie.split(";")[0] ?? session.cookie;
       const providerContexts: DashboardWidgetProviderContext[] = [];
       let hiddenProviderCalls = 0;
 
-      await harness.sendMessage("dashboard:register-widget", {
+      await harness.sendMessage(dashboardWidgetRegisterContract.name, {
         id: "skills",
         pluginId: "reader",
         group: "network",
@@ -722,7 +989,7 @@ describe("DashboardPlugin", () => {
           };
         },
       });
-      await harness.sendMessage("dashboard:register-widget", {
+      await harness.sendMessage(dashboardWidgetRegisterContract.name, {
         id: "anchor-only",
         pluginId: "reader",
         group: "knowledge",
@@ -760,18 +1027,20 @@ describe("DashboardPlugin", () => {
     });
 
     it("keeps Admin-only descriptors out of the public card", async () => {
-      const authPlugin = new AuthServicePlugin({
+      const authPlugin = authServicePlugin({
         storageDir: await createTempDir("dashboard-auth-"),
       });
       await harness.installPlugin(authPlugin);
-      const adminUser = await authPlugin.getService().createUser({
+      const adminUser = await authServiceOf(
+        harness.getMockShell().getAuthRegistry(),
+      ).createUser({
         displayName: "Yeehaa",
         role: "admin",
         status: "active",
       });
-      const session = await authPlugin
-        .getService()
-        .createAuthSession(adminUser.userId);
+      const session = await authServiceOf(
+        harness.getMockShell().getAuthRegistry(),
+      ).createAuthSession(adminUser.userId);
       const cookie = session.cookie.split(";")[0] ?? session.cookie;
       const shell = harness.getMockShell();
       shell.registerEndpoint({
@@ -817,8 +1086,70 @@ describe("DashboardPlugin", () => {
   });
 
   describe("Widget Registration via Messaging", () => {
+    it("answers the widget contracts as their one owner", () => {
+      const imposter = harness.getServiceContext("imposter");
+
+      expect(() =>
+        imposter.messaging.answer(
+          dashboardWidgetRegisterContract,
+          async () => undefined,
+        ),
+      ).toThrow("already has an owner");
+      expect(() =>
+        imposter.messaging.answer(
+          dashboardWidgetUnregisterContract,
+          async () => undefined,
+        ),
+      ).toThrow("already has an owner");
+    });
+
+    it("registers and withdraws a widget through the dashboard namespace", async () => {
+      const context = harness.getServiceContext("reading");
+      const registry = plugin.getWidgetRegistry();
+
+      expect(context.dashboard.isAvailable()).toBe(true);
+      expect(
+        await context.dashboard.registerWidget({
+          id: "library",
+          title: "Library",
+          group: "knowledge",
+          rendererName: DECLARATIVE_DASHBOARD_WIDGET_RENDERER,
+          renderer: { component: () => null, clientStyles: ".library {}" },
+          dataProvider: async () => ({ view: { blocks: [] } }),
+        }),
+      ).toBe(true);
+      expect(registry?.get("reading", "library")).toMatchObject({
+        id: "library",
+        pluginId: "reading",
+        priority: 50,
+        section: "primary",
+        visibility: "public",
+        renderer: { clientStyles: ".library {}" },
+      });
+
+      expect(await context.dashboard.unregisterWidget("library")).toBe(true);
+      expect(registry?.get("reading", "library")).toBeUndefined();
+    });
+
+    it("refuses an invalid widget before it reaches the dashboard", async () => {
+      const context = harness.getServiceContext("reading");
+
+      await expect(
+        context.dashboard.registerWidget({
+          id: "library",
+          title: "Library",
+          group: "",
+          rendererName: DECLARATIVE_DASHBOARD_WIDGET_RENDERER,
+          dataProvider: async () => ({ view: { blocks: [] } }),
+        }),
+      ).rejects.toThrow("group");
+      expect(plugin.getWidgetRegistry()?.get("reading", "library")).toBe(
+        undefined,
+      );
+    });
+
     it("should register widget when receiving dashboard:register-widget message", async () => {
-      await harness.sendMessage("dashboard:register-widget", {
+      await harness.sendMessage(dashboardWidgetRegisterContract.name, {
         id: "test-widget",
         pluginId: "test-plugin",
         group: "knowledge",
@@ -841,7 +1172,7 @@ describe("DashboardPlugin", () => {
     });
 
     it("should unregister widget when receiving dashboard:unregister-widget message", async () => {
-      await harness.sendMessage("dashboard:register-widget", {
+      await harness.sendMessage(dashboardWidgetRegisterContract.name, {
         id: "test-widget",
         pluginId: "test-plugin",
         group: "knowledge",
@@ -852,7 +1183,7 @@ describe("DashboardPlugin", () => {
         dataProvider: async () => ({ count: 42 }),
       });
 
-      await harness.sendMessage("dashboard:unregister-widget", {
+      await harness.sendMessage(dashboardWidgetUnregisterContract.name, {
         pluginId: "test-plugin",
         widgetId: "test-widget",
       });
@@ -864,7 +1195,7 @@ describe("DashboardPlugin", () => {
     });
 
     it("should unregister all widgets for a plugin", async () => {
-      await harness.sendMessage("dashboard:register-widget", {
+      await harness.sendMessage(dashboardWidgetRegisterContract.name, {
         id: "widget-1",
         pluginId: "test-plugin",
         group: "knowledge",
@@ -875,7 +1206,7 @@ describe("DashboardPlugin", () => {
         dataProvider: async () => ({}),
       });
 
-      await harness.sendMessage("dashboard:register-widget", {
+      await harness.sendMessage(dashboardWidgetRegisterContract.name, {
         id: "widget-2",
         pluginId: "test-plugin",
         group: "knowledge",
@@ -893,7 +1224,7 @@ describe("DashboardPlugin", () => {
 
       expect(testPluginCount()).toBe(2);
 
-      await harness.sendMessage("dashboard:unregister-widget", {
+      await harness.sendMessage(dashboardWidgetUnregisterContract.name, {
         pluginId: "test-plugin",
       });
 
@@ -905,28 +1236,41 @@ describe("DashboardPlugin", () => {
         .getMockShell()
         .getMessageBus()
         .send({
-          type: "dashboard:unregister-widget",
+          type: dashboardWidgetUnregisterContract.name,
           payload: { widgetId: 42 },
           sender: "test",
         });
 
       expect(response).toEqual({
         success: false,
-        error: "Widget unregistration failed",
+        error: "Invalid dashboard:unregister-widget request",
+        code: "invalid_input",
       });
     });
 
     it("should reject a widget registration without a group", async () => {
-      await harness.sendMessage("dashboard:register-widget", {
-        id: "legacy-widget",
-        pluginId: "test-plugin",
-        title: "Legacy Widget",
-        section: "primary",
-        priority: 10,
-        rendererName: "DeclarativeOperatorWidget",
-        dataProvider: async () => ({ ok: true }),
-      });
+      const response = await harness
+        .getMockShell()
+        .getMessageBus()
+        .send({
+          type: dashboardWidgetRegisterContract.name,
+          payload: {
+            id: "legacy-widget",
+            pluginId: "test-plugin",
+            title: "Legacy Widget",
+            section: "primary",
+            priority: 10,
+            rendererName: "DeclarativeOperatorWidget",
+            dataProvider: async () => ({ ok: true }),
+          },
+          sender: "test",
+        });
 
+      expect(response).toEqual({
+        success: false,
+        error: "Invalid dashboard:register-widget request",
+        code: "invalid_input",
+      });
       const registry = plugin.getWidgetRegistry();
       const testPluginWidgets =
         registry?.list().filter((w) => w.pluginId === "test-plugin") ?? [];
@@ -934,7 +1278,7 @@ describe("DashboardPlugin", () => {
     });
 
     it("should reject nondeclarative renderer names", async () => {
-      await harness.sendMessage("dashboard:register-widget", {
+      await harness.sendMessage(dashboardWidgetRegisterContract.name, {
         id: "broken-widget",
         pluginId: "test-plugin",
         group: "knowledge",
@@ -952,7 +1296,7 @@ describe("DashboardPlugin", () => {
     });
 
     it("should reject plugin-owned browser assets", async () => {
-      await harness.sendMessage("dashboard:register-widget", {
+      await harness.sendMessage(dashboardWidgetRegisterContract.name, {
         id: "private-browser-widget",
         pluginId: "test-plugin",
         group: "knowledge",

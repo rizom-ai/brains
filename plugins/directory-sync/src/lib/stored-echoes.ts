@@ -1,20 +1,29 @@
-import { readFile } from "node:fs/promises";
-import { internalFullScope, type EntityServiceClient } from "@brains/plugins";
+import {
+  type ServiceEntityMirrorClient,
+  internalFullScope,
+} from "@brains/sdk/internal/service-runtime";
 import { computeContentHash } from "@brains/utils/hash";
 import type { IFileOperations } from "../types/interfaces";
 import { resolveInSyncPath } from "./path-utils";
 
 export interface StoredEchoDeps {
   syncPath: string;
-  entityService: Pick<EntityServiceClient, "getEntityWriteSnapshot">;
-  fileOperations: Pick<IFileOperations, "parseEntityFromPath">;
+  entityService: Pick<
+    ServiceEntityMirrorClient,
+    "getEntityWriteSnapshot" | "hasEntityType"
+  >;
+  fileOperations: Pick<
+    IFileOperations,
+    "parseEntityFromPath" | "isEntityFile" | "readStoredText"
+  >;
 }
 
 /**
  * The paths that are not the brain's own exports. Auto-sync writes an
  * entity's serialized form, whose hash is the stored contentHash, so a
  * markdown file hashing to it holds nothing to import. Anything this cannot
- * confirm (a missing, binary or unmapped file, or no stored entity) is kept.
+ * confirm (a missing, binary or unmapped file, no stored entity, or a type
+ * not registered yet, whose stored entity cannot be read back) is kept.
  */
 export async function withoutStoredEchoes(
   deps: StoredEchoDeps,
@@ -30,14 +39,17 @@ async function isStoredEcho(
   deps: StoredEchoDeps,
   path: string,
 ): Promise<boolean> {
-  if (!path.endsWith(".md")) return false;
+  if (!path.endsWith(".md") && !path.endsWith(".yaml")) return false;
+  if (!deps.fileOperations.isEntityFile(path)) return false;
   try {
-    const content = await readFile(
+    const target = deps.fileOperations.parseEntityFromPath(path);
+    // While plugins register, a later plugin's type has no adapter yet.
+    if (!deps.entityService.hasEntityType(target.entityType)) return false;
+    const content = await deps.fileOperations.readStoredText(
       resolveInSyncPath(deps.syncPath, path),
-      "utf8",
     );
     const snapshot = await deps.entityService.getEntityWriteSnapshot({
-      ...deps.fileOperations.parseEntityFromPath(path),
+      ...target,
       visibilityScope: internalFullScope(
         "compare a changed file with its entity",
       ),

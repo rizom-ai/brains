@@ -1,9 +1,7 @@
 // With moduleResolution: "bundler", we can export implementations safely
 export { JobQueueService } from "./job-queue-service";
-export {
-  JobQueueWorker,
-  type ResettableAmbientScope,
-} from "./job-queue-worker";
+export { JobQueueWorker } from "./job-queue-worker";
+export type { ResettableAmbientScope } from "./job-attempt-runner";
 export { BatchJobManager } from "./batch-job-manager";
 export { JobProgressMonitor } from "./job-progress-monitor";
 export type { JobProgressMonitorMode } from "./job-progress-monitor";
@@ -49,6 +47,7 @@ export {
   type JobStatusType,
   type JobResultStatusType,
   JobProgressEventSchema,
+  jobProgressChannel,
   type JobProgressEvent,
   HandlerFailureSchema,
   type HandlerFailure,
@@ -77,7 +76,10 @@ export {
   createEnqueueJobFn,
   createEnqueueBatchFn,
   createRegisterHandlerFn,
+  createHasJobFn,
   type EnqueueJobRequest,
+  type EnqueueJobRouting,
+  type HasJobFn,
   type EnqueueJobFn,
   type EnqueueBatchFn,
   type RegisterHandlerFn,

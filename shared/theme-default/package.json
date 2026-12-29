@@ -1,6 +1,6 @@
 {
   "name": "@rizom/theme-default",
-  "version": "0.2.0-alpha.235",
+  "version": "0.2.0-alpha.242",
   "description": "Simplified editorial default theme — warm neutral surfaces with restrained Rizom-inspired accents",
   "license": "Apache-2.0",
   "author": "Yeehaa <yeehaa@rizom.ai> (https://rizom.ai)",
@@ -22,28 +22,23 @@
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "files": [
-    "dist",
-    "src"
+    "dist"
   ],
   "publishPeerDependencies": {
     "@rizom/brain": ">=0.2.0-alpha.217 <0.3.0"
   },
   "scripts": {
     "build": "bun scripts/build.ts",
-    "lint": "eslint . --max-warnings 0",
-    "lint:fix": "eslint . --max-warnings 0 --fix",
     "prepack": "publish-manifest prepare",
     "prepublishOnly": "bun scripts/build.ts",
     "test": "bun test",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "bun check --no-script --declaration"
   },
   "devDependencies": {
     "@brains/build-tools": "workspace:*",
-    "@brains/eslint-config": "workspace:*",
     "@brains/typescript-config": "workspace:*",
     "@brains/utils": "workspace:*",
-    "eslint": "^10.5.0",
-    "typescript": "^7.0.2"
+    "typescript": "^7.1.2"
   },
   "publishConfig": {
     "access": "public"
@@ -58,6 +53,6 @@
     "url": "https://github.com/rizom-ai/brains/issues"
   },
   "engines": {
-    "bun": ">=1.3.3"
+    "bun": ">=1.5.0"
   }
 }

@@ -1,9 +1,11 @@
 import { z } from "@brains/utils/zod";
 import {
+  gitConnectRefusalSchema,
   gitLogEntrySchema,
   gitReconciliationCheckpointSchema,
   gitReconciliationDeltaSchema,
   gitSyncStatusSchema,
+  historyPurgeResultSchema,
   pullResultSchema,
 } from "../../types/results";
 
@@ -52,6 +54,8 @@ export const GIT_OPERATIONS: readonly [
   "get-checkpoint",
   "log-file",
   "show-file",
+  "acknowledge-pull-conflicts",
+  "purge-deleted-history",
 ] = [
   "initialize",
   "get-status",
@@ -64,6 +68,8 @@ export const GIT_OPERATIONS: readonly [
   "get-checkpoint",
   "log-file",
   "show-file",
+  "acknowledge-pull-conflicts",
+  "purge-deleted-history",
 ];
 
 export type GitOperationName = (typeof GIT_OPERATIONS)[number];
@@ -76,6 +82,7 @@ export const MUTATING_OPERATIONS: ReadonlySet<GitOperationName> =
     "push",
     "commit-and-push",
     "pull",
+    "purge-deleted-history",
   ]);
 
 type Strict<Shape extends z.ZodRawShape> = z.ZodObject<Shape, z.core.$strict>;
@@ -106,6 +113,16 @@ export const gitOperationSchema: z.ZodDiscriminatedUnion<
       name: z.ZodLiteral<"show-file">;
       sha: z.ZodString;
       filePath: z.ZodString;
+    }>,
+    Strict<{
+      name: z.ZodLiteral<"acknowledge-pull-conflicts">;
+      ids: z.ZodArray<z.ZodString>;
+    }>,
+    Strict<{
+      name: z.ZodLiteral<"purge-deleted-history">;
+      directories: z.ZodArray<z.ZodString>;
+      deletedBefore: z.ZodNumber;
+      checkpoint: z.ZodOptional<typeof gitReconciliationCheckpointSchema>;
     }>,
   ],
   "name"
@@ -140,6 +157,25 @@ export const gitOperationSchema: z.ZodDiscriminatedUnion<
       filePath: z.string().min(1),
     })
     .strict(),
+  // Dropping a spooled text twice drops it once: safe to replay.
+  z
+    .object({
+      name: z.literal("acknowledge-pull-conflicts"),
+      ids: z.array(z.string().regex(/^[a-f0-9]{64}$/)).max(10_000),
+    })
+    .strict(),
+  z
+    .object({
+      name: z.literal("purge-deleted-history"),
+      // A folder, never the whole checkout: what is purged is chosen by type.
+      directories: z
+        .array(z.string().regex(/^(?!.*\.\.)[^/.:][^:]*\/$/))
+        .min(1)
+        .max(1_000),
+      deletedBefore: z.number().int().nonnegative(),
+      checkpoint: gitReconciliationCheckpointSchema.optional(),
+    })
+    .strict(),
 ]);
 
 export type GitOperation = z.output<typeof gitOperationSchema>;
@@ -162,6 +198,19 @@ const nothing: z.ZodPipe<
   z.ZodTransform<void, null | undefined>
 > = z.union([z.null(), z.undefined()]).transform((): void => undefined);
 
+/** Prepared, or refused with nothing changed. */
+const initializeResultSchema: z.ZodPipe<
+  z.ZodUnion<
+    readonly [z.ZodNull, z.ZodUndefined, typeof gitConnectRefusalSchema]
+  >,
+  z.ZodTransform<
+    z.output<typeof gitConnectRefusalSchema> | undefined,
+    z.output<typeof gitConnectRefusalSchema> | null | undefined
+  >
+> = z
+  .union([z.null(), z.undefined(), gitConnectRefusalSchema])
+  .transform((refusal) => refusal ?? undefined);
+
 const commitAndPushResultSchema: z.ZodObject<
   {
     pushed: z.ZodBoolean;
@@ -175,7 +224,7 @@ const commitAndPushResultSchema: z.ZodObject<
 
 /** The schema each operation's answer is checked by. */
 interface GitOperationResultSchemas {
-  initialize: typeof nothing;
+  initialize: typeof initializeResultSchema;
   "get-status": typeof gitSyncStatusSchema;
   "has-local-changes": z.ZodBoolean;
   commit: typeof nothing;
@@ -186,20 +235,24 @@ interface GitOperationResultSchemas {
   "get-checkpoint": typeof gitReconciliationCheckpointSchema;
   "log-file": z.ZodArray<typeof gitLogEntrySchema>;
   "show-file": z.ZodString;
+  "acknowledge-pull-conflicts": typeof nothing;
+  "purge-deleted-history": typeof historyPurgeResultSchema;
 }
 
 const resultSchemas: GitOperationResultSchemas = {
-  initialize: nothing,
+  initialize: initializeResultSchema,
   commit: nothing,
   push: nothing,
   "has-local-changes": z.boolean(),
   "show-file": z.string(),
+  "acknowledge-pull-conflicts": nothing,
   "get-checkpoint": gitReconciliationCheckpointSchema,
   "get-status": gitSyncStatusSchema,
   "commit-and-push": commitAndPushResultSchema,
   pull: pullResultSchema,
   "get-reconciliation-delta": gitReconciliationDeltaSchema,
   "log-file": z.array(gitLogEntrySchema),
+  "purge-deleted-history": historyPurgeResultSchema,
 };
 
 /**

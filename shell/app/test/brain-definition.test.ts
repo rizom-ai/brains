@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { buildShellConfig } from "../src/shell-config";
 import {
   defineBrain,
   type BrainEnvironment,
@@ -6,7 +7,6 @@ import {
   type PluginFactory,
 } from "../src/brain-definition";
 import { resolve } from "../src/brain-resolver";
-import type { PluginFactory as PublishedPluginFactory } from "@brains/plugins/public/plugin-api";
 import {
   type IShell,
   type Plugin,
@@ -52,7 +52,7 @@ function createMockPluginFactory(
 
 const mockPluginFactory = createMockPluginFactory();
 
-// Minimal mock interface constructor — satisfies InterfaceConstructor
+// Minimal mock interface, built by an interface entry's factory
 class MockInterface implements Plugin {
   public readonly id: string = "mock-interface";
   public readonly version: string = "1.0.0";
@@ -95,7 +95,7 @@ describe("defineBrain", () => {
       interfaces: [
         [
           "mock-interface",
-          MockInterface,
+          (config: PluginConfig): Plugin => new MockInterface(config),
           (env: BrainEnvironment): PluginConfig => ({ token: env["TOKEN"] }),
         ],
       ],
@@ -138,7 +138,7 @@ describe("resolve", () => {
     expect(instances).toHaveLength(2);
   });
 
-  test("injects the account-settings deployment key into auth-service", () => {
+  test("gives the shell the deployment's encryption key, and no plugin the key itself", () => {
     const authFactory = createMockPluginFactory("auth-service");
     const def = defineBrain({
       name: "test",
@@ -146,12 +146,13 @@ describe("resolve", () => {
       capabilities: [["auth-service", authFactory, undefined]],
       interfaces: [],
     });
+    const key = "a deployment secret of at least thirty-two chars";
 
-    resolve(def, { ACCOUNT_SETTINGS_ENCRYPTION_KEY: "deployment-secret" });
+    const config = resolve(def, { BRAIN_ENCRYPTION_KEY: key });
 
-    expect(authFactory.lastConfig).toMatchObject({
-      accountSettingsEncryptionKey: "deployment-secret",
-    });
+    expect(config.encryptionKey).toBe(key);
+    expect(buildShellConfig(config).encryptionKey).toBe(key);
+    expect(JSON.stringify(authFactory.lastConfig)).not.toContain(key);
   });
 
   test("should pass env to interface env mappers", () => {
@@ -171,7 +172,7 @@ describe("resolve", () => {
       interfaces: [
         [
           "mock-interface",
-          TrackingInterface,
+          (config: PluginConfig): Plugin => new TrackingInterface(config),
           (env: BrainEnvironment): PluginConfig => ({
             token: env["MY_TOKEN"],
             host: env["MY_HOST"],
@@ -264,12 +265,14 @@ describe("resolve", () => {
     });
 
     const config = resolve(def, {
-      AI_API_KEY: "sk-test-123",
-      AI_IMAGE_KEY: "sk-img-456",
+      OPENAI_API_KEY: "sk-test-123",
+      GOOGLE_GENERATIVE_AI_API_KEY: "AIza-img-456",
     });
 
-    expect(config.aiApiKey).toBe("sk-test-123");
-    expect(config.aiImageKey).toBe("sk-img-456");
+    expect(config.ai?.providerKeys).toEqual({
+      openai: "sk-test-123",
+      google: "AIza-img-456",
+    });
   });
 
   test("should resolve model and provider from overrides", () => {
@@ -282,11 +285,67 @@ describe("resolve", () => {
 
     const config = resolve(
       def,
-      { AI_API_KEY: "sk-test" },
+      { OPENAI_API_KEY: "sk-test" },
       { model: "gpt-4o-mini" },
     );
 
-    expect(config.aiModel).toBe("gpt-4o-mini");
+    expect(config.ai?.model).toBe("gpt-4o-mini");
+  });
+
+  test("should resolve the embedding model from overrides", () => {
+    const def = defineBrain({
+      name: "test",
+      version: "1.0.0",
+      capabilities: [],
+      interfaces: [],
+    });
+
+    expect(resolve(def, {}).ai?.embeddingModel).toBeUndefined();
+    expect(
+      resolve(def, {}, { embeddingModel: "openai:text-embedding-3-large" }).ai
+        ?.embeddingModel,
+    ).toBe("openai:text-embedding-3-large");
+  });
+
+  test("should resolve the answer model from overrides", () => {
+    const def = defineBrain({
+      name: "test",
+      version: "1.0.0",
+      capabilities: [],
+      interfaces: [],
+    });
+
+    expect(
+      resolve(def, {}, { answerModel: "local:qwen3:30b-a3b-instruct" }).ai
+        ?.answerModel,
+    ).toBe("local:qwen3:30b-a3b-instruct");
+  });
+
+  test("should resolve the model runtime URL from overrides", () => {
+    const def = defineBrain({
+      name: "test",
+      version: "1.0.0",
+      capabilities: [],
+      interfaces: [],
+    });
+
+    expect(
+      resolve(def, {}, { modelRuntime: { url: "http://models:11434" } }).ai
+        ?.modelRuntimeUrl,
+    ).toBe("http://models:11434");
+    expect(resolve(def, {}, {}).ai?.prepareAnchorChat).toBeUndefined();
+    expect(
+      resolve(
+        def,
+        {},
+        {
+          modelRuntime: {
+            url: "http://127.0.0.1:8080",
+            prepareAnchorChat: true,
+          },
+        },
+      ).ai?.prepareAnchorChat,
+    ).toBe(true);
   });
 
   test("should resolve and override reasoning effort", () => {
@@ -299,9 +358,9 @@ describe("resolve", () => {
       interfaces: [],
     });
 
-    expect(resolve(def, {}).aiReasoningEffort).toBe("low");
+    expect(resolve(def, {}).ai?.reasoningEffort).toBe("low");
     expect(
-      resolve(def, {}, { reasoningEffort: "medium" }).aiReasoningEffort,
+      resolve(def, {}, { reasoningEffort: "medium" }).ai?.reasoningEffort,
     ).toBe("medium");
   });
 
@@ -324,7 +383,7 @@ describe("resolve", () => {
       interfaces: [
         [
           "config-capture",
-          ConfigCapture,
+          (config: PluginConfig): Plugin => new ConfigCapture(config),
           (env: BrainEnvironment): PluginConfig => ({
             accessToken: env["TOKEN"] ?? "",
           }),
@@ -395,7 +454,13 @@ describe("resolve", () => {
       version: "1.0.0",
       bundles: [{ id: "core", members: [] }],
       capabilities: [],
-      interfaces: [["mock-interface", MockInterface, (): PluginConfig => ({})]],
+      interfaces: [
+        [
+          "mock-interface",
+          (config: PluginConfig): Plugin => new MockInterface(config),
+          (): PluginConfig => ({}),
+        ],
+      ],
     });
 
     const config = resolve(def, {}, { bundles: ["core"] });
@@ -413,7 +478,7 @@ describe("resolve", () => {
       interfaces: [
         [
           "mock-interface",
-          MockInterface,
+          (config: PluginConfig): Plugin => new MockInterface(config),
           (_env: BrainEnvironment): PluginConfig | null => null,
         ],
       ],
@@ -454,7 +519,7 @@ describe("resolve", () => {
       interfaces: [
         [
           "validating",
-          ValidatingInterface,
+          (config: PluginConfig): Plugin => new ValidatingInterface(config),
           (): PluginConfig => ({}), // no botToken
         ],
       ],
@@ -499,7 +564,8 @@ describe("resolve", () => {
       interfaces: [
         [
           "bundled-validating",
-          BundledValidatingInterface,
+          (config: PluginConfig): Plugin =>
+            new BundledValidatingInterface(config),
           (): PluginConfig => ({}),
         ],
       ],
@@ -525,7 +591,13 @@ describe("resolve", () => {
       name: "test",
       version: "1.0.0",
       capabilities: [],
-      interfaces: [["buggy", BuggyInterface, (): PluginConfig => ({})]],
+      interfaces: [
+        [
+          "buggy",
+          (config: PluginConfig): Plugin => new BuggyInterface(config),
+          (): PluginConfig => ({}),
+        ],
+      ],
     });
 
     expect(() => resolve(def, {})).toThrow("unexpected null reference");
@@ -627,21 +699,3 @@ describe("resolve", () => {
     expect(config.deployment.domain).toBe("example.com");
   });
 });
-
-/**
- * `@brains/plugins` publishes a `PluginFactory` to plugin authors through
- * `@rizom/brain/plugins`, restating this package's. The pairing cannot be
- * asserted there — app depends on plugins, so importing app back would close
- * a cycle turbo refuses to schedule — so it is asserted here, where both are
- * in scope. `plugins/test/published-surface-coverage.test.ts` names this file
- * as the reason it skips the pair.
- */
-type AppSatisfiesPublished<App extends Published, Published> = App;
-
-type _PluginFactory = AppSatisfiesPublished<
-  PluginFactory,
-  PublishedPluginFactory
->;
-
-/** Keeps the assertion above from being reported as an unused declaration. */
-export type BrainDefinitionAssertions = [_PluginFactory];

@@ -135,7 +135,10 @@ for (const width of [1440, 768, 390]) {
       expect(window.getComputedStyle(band).gridTemplateColumns).toBe(
         width <= 700 ? "minmax(0,1fr)" : "repeat(3,minmax(0,1fr))",
       );
-      expect(window.getComputedStyle(band).marginLeft).toBe("-18px");
+      // The band runs to the card's edges, whatever its inset.
+      expect(window.getComputedStyle(band).marginLeft).toBe(
+        width <= 640 ? "-14px" : "-18px",
+      );
       expect(
         window.getComputedStyle(band.firstElementChild).borderTopWidth,
       ).toBe("0px");

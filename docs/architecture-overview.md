@@ -18,7 +18,7 @@ canonical definition + explicit brain.yaml bundles = running brain
 1. **MCP-first** — every brain is an MCP server and exposes tools, resources, prompts, and resource templates through the same core transport model.
 2. **Entity-driven** — durable content lives as typed entities stored as markdown with frontmatter.
 3. **Schema-first** — Zod schemas define config, entities, tool inputs, and API contracts.
-4. **Plugin-based** — almost all product behavior is composed from EntityPlugins, ServicePlugins, and InterfacePlugins.
+4. **Plugin-based** — almost all product behavior is composed from entity packages, service plugins, and interfaces, each a declarative `define*` definition.
 5. **Definition / instance separation** — the reusable definition owns catalog policy; lightweight instances own explicit selection and deployment settings in `brain.yaml`.
 6. **Public API first** — external code should use the published `@rizom/brain/*` authoring APIs. Internal packages may use workspace packages, but should still avoid reaching into shell internals unless there is no supported boundary yet.
 
@@ -45,6 +45,17 @@ explicitly marked as execution dependencies. Worker progress and terminal
 status cross the process boundary through the shared indexed queue database,
 not through a second message bus or deployment unit.
 
+`job_batches` records the expected operation count and routing context before
+admission. Each enqueue or deduplication transaction adds an ordered slot to
+`job_batch_members`. Several slots can name one job. Descendants sharing its
+root do not count. The last slot seals admission; if the producer fails or
+its renewable lease expires, unfilled slots fail and admitted work can finish.
+Queue writes settle each slot once, so both processes read the same counts
+without scanning every child. The web process reads affected batches once per
+progress page. Explicit status reads and terminal events include ordered errors.
+Job cleanup preserves active members. Terminal summaries survive child cleanup
+and remain available for 24 hours.
+
 ## Effect runtime boundary
 
 The shell uses Effect for internal control-plane concerns where ownership and structured concurrency matter: transactional shell and plugin startup rollback, scoped resource finalization, daemon lifecycle, background monitors, worker and agent-turn fibers, cancellation, and concurrent lifecycle barriers.
@@ -67,15 +78,17 @@ The unified Chat SDK interface owns Discord gateway and Slack Socket Mode listen
 
 The shared media renderer applies scoped ownership to each launch-per-render browser. Acquisition remains interruptible, late launches are released exactly once, and render timeout or caller cancellation does not settle until an acquired browser has completed bounded cleanup. A hung or failed close falls back to process `SIGKILL`. Its public functions remain Promise-based and accept cancellation only through optional `AbortSignal`; fake-browser `TestClock` coverage exercises timeout and close-timeout behavior without launching Chromium.
 
-Shell boot, close, daemon, plugin, job-worker, and batch-cleanup transitions are serialized and joinable: matching concurrent callers observe one transition, crossed requests run in admission order, and terminal close prevents later work from entering. Shutdown follows dependency order—stop recurring schedules, interrupt agent and conversation work, drain claimed durable jobs, release plugins and daemons, then close databases and services. Plugin release similarly joins concurrent callers, closes admission for all plugin-scoped message subscriptions, drains callbacks admitted before teardown, and drains plugin-owned recurring checks before teardown completes.
+Matching `App.initialize()` calls share migration, shell construction, CLI registration and boot. Conflicting boot modes or process roles are rejected. Shell boot, close, daemon, plugin, job-worker, and batch-cleanup transitions are serialized and joinable: matching concurrent callers observe one transition, crossed requests run in admission order, and terminal close prevents later work from entering.
+
+Shutdown notifies plugins, stops waiting for a pending startup import and drains any startup-content settlement already underway. It then stops recurring schedules, interrupts agent work and drains claimed jobs before closing the projection scheduler. Projection sweeps, wakeups and queued operations finish while completion listeners and databases are still available. The host, plugins and storage close in that order. Plugin release closes admission for scoped message subscriptions and drains admitted callbacks and plugin-owned recurring checks. Service and interface setup cleanups run last-in, first-out; a failure does not skip later releases.
 
 Conversation actor registries close terminally: queued operations receive the lifecycle abort reason without starting, active operations settle before XState actors stop, and eviction scopes close exactly once. Discord drains admitted message and interaction handlers during daemon stop, while site-builder disposal cancels pending debounce windows and awaits admitted rebuild enqueues. These package-local owners use Promise coordination and `AbortSignal`; they do not add Layers or expose Effect publicly.
 
 ### Layer adoption
 
-Effect `Layer` is adopted only for complete vertical slices. Shell services carry no process-global state to wrap: `getInstance`/`resetInstance` are gone from every shell-owned service, and a repo-wide source grep in `service-ownership.test.ts` keeps them gone. Only three deliberate ambient registries keep a singleton accessor — `Logger`, `AtprotoProjectionRegistry`, and `EvalHandlerRegistry` — and they are allow-listed there by name. Entity URLs and citability are a plain value built from the one entity display the shell resolves.
+Effect `Layer` is adopted only for complete vertical slices. Shell services carry no process-global state to wrap: `getInstance`/`resetInstance` are gone from every shell-owned service, and a repo-wide source grep in `service-ownership.test.ts` keeps them gone. Only two deliberate ambient registries keep a singleton accessor — `Logger` and `EvalHandlerRegistry` — and they are allow-listed there by file. Entity URLs and citability are a plain value built from the one entity display the shell resolves.
 
-The first layer-owned slice is the job-service stack. The private `@brains/job-queue/effect` subpath owns its `Context.Tag` contracts and scoped queue/runtime layers; core composes those layers across the package boundary instead of rebuilding job-queue lifecycle ownership locally. Separate runtime and database scopes preserve shutdown order: workers and cleanup fibers stop before plugin teardown, while the queue database remains available until dependent shell resources have closed. Existing Promise interfaces and dependency-injected test implementations remain unchanged, and Effect types do not cross the public authoring boundary.
+The first layer-owned slice is the job-service stack. The private `@brains/job-queue/effect` subpath owns its `Context.Tag` contracts and scoped queue/runtime layers; core composes those layers across the package boundary instead of rebuilding job-queue lifecycle ownership locally. Separate runtime and database scopes preserve shutdown order: workers and cleanup fibers stop before plugin teardown, while the queue database remains available until dependent shell resources have closed. Plugin-facing job APIs remain Promise-based, and Effect types do not cross the public authoring boundary.
 
 Core also composes package-owned scoped layers for runtime state, conversations, and entities through each package's private `/effect` subpath. These layers own fresh or injected services and their database connections for exactly one shell lifetime, replacing manual core finalizers while preserving Promise service contracts. Pure registries, adapters, schemas, and configuration remain normal TypeScript services rather than Layer dependencies.
 
@@ -93,9 +106,7 @@ Future layers must meet the same criteria:
 
 ### Runtime impact
 
-The completed Effect hardening was measured against its pre-adoption merge base (`699aa9973`) using Bun 1.3.11. The bundled CLI grew from 7,510,645 to 7,795,413 bytes (+3.8%), or from 2,087,731 to 2,183,484 gzip bytes (+4.6%). Thirty interleaved fresh-process `brain --version` samples showed a median startup change from 430.5 ms to 434.5 ms (+4.0 ms, +0.9%) with a warm filesystem cache.
-
-Building public library subpaths in one split graph then removed duplicate runtime code and source maps. The packed `@rizom/brain` artifact fell from the pre-Effect baseline of 16,477,259 bytes to 14,554,611 bytes (-11.7%); it had been 17,454,522 bytes before shared chunks. Effect therefore retains a measurable standalone CLI cost but no material process-startup regression in this benchmark, while the distributed package is smaller overall. Keep Effect internal and scoped to lifecycle/concurrency boundaries so future growth remains attributable to concrete runtime benefits.
+Keep Effect internal to lifecycle and concurrency boundaries. Public library entry points share chunks, so the installed package size, CLI bundle size and process startup time measure different costs. Compare them separately on the same Bun version when changing this boundary.
 
 ## Workspace structure
 
@@ -104,132 +115,158 @@ The monorepo is organized into these main categories:
 ```text
 shell/          Core runtime, services, plugin framework
 shared/         Reusable utilities, themes, UI components, test helpers
-entities/       EntityPlugin packages for content types
-plugins/        ServicePlugin packages for tools and integrations
-sites/          Structural site packages (routes, plugins, inherited composition)
-interfaces/     InterfacePlugin packages for transports and daemons
-brains/         Brain model packages
-packages/       Standalone distributable packages (for example @rizom/brain)
+entities/       Entity packages for content types
+plugins/        Services for tools and integrations
+sites/          Structural site packages (layouts, routes, templates, inherited composition)
+interfaces/     Interfaces for transports and daemons
+packages/       Standalone distributable packages (for example @rizom/brain, which holds the brain model)
 ```
 
-A running brain is driven by an _instance directory_ centered on `brain.yaml` plus optional deploy/config files. The monorepo does not currently ship such instance directories; user instances are scaffolded outside the monorepo with `brain init`. Those generated instances also include support files such as `.env.example`, `.gitignore`, `tsconfig.json`, `package.json`, `src/site.tsx`, and `src/theme.css` depending on model and options.
+A running brain is driven by an _instance directory_ centered on `brain.yaml` plus optional deploy/config files. The monorepo does not currently ship such instance directories; user instances are scaffolded outside the monorepo with `brain init`. Those generated instances also include support files such as `.env.example`, `.gitignore`, `tsconfig.json`, `package.json`, `src/site.example.tsx`, and `src/theme.css` depending on model and options.
 
 ## Current package map
 
 ### Shell packages
 
-| Package                                                 | Purpose                                                                  |
-| ------------------------------------------------------- | ------------------------------------------------------------------------ |
-| `shell/app`                                             | Brain resolver, `defineBrain()`, instance loading, runtime bootstrap     |
-| `shell/core`                                            | Core shell, lifecycle orchestration, system tools/resources/prompts      |
-| `shell/ai-service`                                      | AI querying, orchestration, provider abstraction                         |
-| `shell/content-service`                                 | Template-based generation, multi-target planning and durable admission   |
-| `shell/conversation-service`                            | Conversation state and message history                                   |
-| `shell/entity-service`                                  | Entity CRUD, indexing, search, embeddings                                |
-| `shell/identity-service`                                | Brain identity, anchor profile, URL derivation                           |
-| `shell/job-queue`                                       | Background jobs, progress events, handler registration                   |
-| `shell/mcp-service`                                     | MCP tool/resource/prompt/template registration                           |
-| `shell/messaging-service`                               | Typed event bus used across plugins                                      |
-| `shell/runtime-state`                                   | Runtime state store service (`RuntimeStateService`/`RuntimeStateStore`)  |
-| `shell/scheduler`                                       | Shared scheduler contracts and deterministic test backend                |
-| `shell/recurring-checks`                                | Recurring cadence, dedupe, Inbox alerts, and channel delivery retries    |
-| `shell/plugins`                                         | Base plugin classes, contexts, harnesses, and app-scoped registries      |
-| `shell/templates`                                       | Template registry and resolution                                         |
-| `shell/ai-evaluation`                                   | Eval runner, test cases, judges, reporting                               |
-| [`shell/auth-service`](../shell/auth-service/README.md) | Private auth DB, OAuth/WebAuthn, users, identity, invitations, and audit |
+| Package                                                 | Purpose                                                                                                                                                                                                                                 |
+| ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `shell/app`                                             | Brain resolver, `defineBrain()`, instance loading, runtime bootstrap                                                                                                                                                                    |
+| `shell/core`                                            | Core shell, lifecycle orchestration, system tools/resources/prompts, including `workspace_read` and `workspace_run`                                                                                                                     |
+| `shell/http-host`                                       | The one HTTP listener: site, preview, images, routes and split health                                                                                                                                                                   |
+| `shell/ai-service`                                      | AI querying, orchestration, provider abstraction                                                                                                                                                                                        |
+| `shell/content-service`                                 | Template-based generation, multi-target planning and durable admission                                                                                                                                                                  |
+| `shell/conversation-service`                            | Conversation state and message history                                                                                                                                                                                                  |
+| `shell/entity-service`                                  | Entity CRUD, indexing, search, embeddings                                                                                                                                                                                               |
+| `shell/identity-service`                                | Brain identity, anchor profile, URL derivation                                                                                                                                                                                          |
+| `shell/job-queue`                                       | Background jobs, progress events, handler registration                                                                                                                                                                                  |
+| `shell/mcp-service`                                     | MCP tool/resource/prompt/template registration                                                                                                                                                                                          |
+| `shell/messaging-service`                               | Typed event bus used across plugins                                                                                                                                                                                                     |
+| `shell/runtime-state`                                   | Runtime state store service (`RuntimeStateService`/`RuntimeStateStore`), persisted in `runtime-state.db` with the brain's data and included in the predeploy backup; holds plugin bookkeeping and security state such as peer approvals |
+| `shell/scheduler`                                       | Shared scheduler contracts and deterministic test backend                                                                                                                                                                               |
+| `shell/recurring-checks`                                | Recurring cadence, dedupe, Inbox alerts, and channel delivery retries                                                                                                                                                                   |
+| `shell/plugins`                                         | `define*` plugin definitions, contexts, test harness, and registries, including the Studio workspace registry                                                                                                                           |
+| `shell/templates`                                       | Template registry and resolution                                                                                                                                                                                                        |
+| `shell/ai-evaluation`                                   | Eval runner, test cases, judges, reporting                                                                                                                                                                                              |
+| [`shell/auth-service`](../shell/auth-service/README.md) | Private auth DB, OAuth/WebAuthn, users, identity, invitations, and audit                                                                                                                                                                |
 
 ### Entity packages
 
 Entity packages live in `entities/`. Most packages define one entity type; a few define more than one. Tightly coupled 1:1 entity + service capabilities may instead be compound packages under `plugins/`.
 
-| Package                        | Entity type(s)                       | Notes                                               |
-| ------------------------------ | ------------------------------------ | --------------------------------------------------- |
-| `entities/blog`                | `post`                               | Essays, long-form publishing                        |
-| `entities/decks`               | `deck`                               | Presentation/deck content                           |
-| `entities/doc`                 | `doc`                                | Generic docs entity backing `/docs`                 |
-| `entities/document`            | `document`                           | Generated PDFs and publishable document attachments |
-| `entities/image`               | `image`                              | AI image generation                                 |
-| `entities/link`                | `link`                               | URL capture and extraction                          |
-| `entities/note`                | `note`                               | General markdown notes / notes                      |
-| `entities/portfolio`           | `project`                            | Case studies and portfolio entries                  |
-| `entities/prompt`              | `prompt`                             | Editable AI prompt entities                         |
-| `entities/series`              | `series`                             | Derived post grouping                               |
-| `entities/site-info`           | `site-info`                          | Site metadata                                       |
-| `entities/social-media`        | `social-post`                        | Social publishing content                           |
-| `entities/conversation-memory` | `summary`, `decision`, `action-item` | Conversation memory                                 |
-| `entities/faq`                 | `faq`                                | Chat Q&A captured as draft FAQs                     |
-| `entities/topics`              | `topic`                              | Derived topic/tag entities                          |
-| `entities/wishlist`            | `wish`                               | Unfulfilled requests / backlog                      |
-| `entities/agent-discovery`     | `agent`, `skill`                     | Agent directory + discoverable skills               |
-| `entities/assessment`          | `swot`                               | Derived assessment outputs                          |
+| Package                        | Entity type(s)                                  | Notes                                                            |
+| ------------------------------ | ----------------------------------------------- | ---------------------------------------------------------------- |
+| `entities/ask-content`         | `ask-content`                                   | Singleton presentation for public Ask surfaces                   |
+| `entities/blog`                | `post`                                          | Essays, long-form publishing                                     |
+| `entities/book`                | `book`, `book-section`                          | Published books as read-only, citable sections                   |
+| `entities/conflict`            | `conflict`                                      | An edit made over a newer version, until applied or dismissed    |
+| `entities/decks`               | `deck`                                          | Presentation/deck content                                        |
+| `entities/doc`                 | `doc`                                           | Generic docs entity backing `/docs`                              |
+| `entities/document`            | `document`                                      | Generated PDFs and publishable document attachments              |
+| `entities/guide`               | `guide`                                         | Moving-in walkthroughs for kinds of brain users                  |
+| `entities/image`               | `image`                                         | AI image generation                                              |
+| `entities/link`                | `link`                                          | URL capture and extraction                                       |
+| `entities/note`                | `note`                                          | General markdown notes                                           |
+| `entities/refined-note`        | `refined-note`                                  | Worked-out notes written from plain notes, which they replace    |
+| `entities/seminar`             | `seminar`                                       | One question put to approved peers, kept as their exchange       |
+| `entities/style-guide`         | `style-guide`                                   | Singleton style guide for content and images                     |
+| `entities/reference`           | `reference`                                     | Pointers to what other brains publish                            |
+| `entities/portfolio`           | `case-study`                                    | Case studies and portfolio entries                               |
+| `entities/prompt`              | `prompt`                                        | Editable AI prompt entities                                      |
+| `entities/series`              | `series`                                        | Derived post grouping                                            |
+| `entities/social-media`        | `social-post`                                   | Social publishing content                                        |
+| `entities/video`               | `video`                                         | Short MP4 videos that social posts go out with                   |
+| `entities/conversation-memory` | `decision`, `insight`, `action-item`, `summary` | Conversation memory picked up from chat spaces; no new summaries |
+| `entities/faq`                 | `faq`                                           | Chat Q&A captured as draft FAQs                                  |
+| `entities/topics`              | `topic`                                         | Derived topic/tag entities                                       |
+| `entities/wishlist`            | `wish`                                          | Unfulfilled requests / backlog                                   |
+| `entities/form`                | `form`                                          | Site forms defined in content                                    |
+| `entities/agent-discovery`     | `agent`, `skill`                                | Agent directory + discoverable skills                            |
+| `entities/assessment`          | `swot`                                          | Derived assessment outputs                                       |
 
 ### Service plugins
 
 Service plugins live in `plugins/` and provide tools, handlers, routes, orchestration, or external integrations.
 
-| Package                    | Purpose                                                                                            |
-| -------------------------- | -------------------------------------------------------------------------------------------------- |
-| `plugins/analytics`        | Analytics integration and reports                                                                  |
-| `plugins/atproto`          | AT Protocol identity, publishing, discovery, feeds                                                 |
-| `plugins/atproto-registry` | Canonical Rizom AT Protocol lexicon registry                                                       |
-| `plugins/content-pipeline` | Publishing queue, scheduling, retries                                                              |
-| `plugins/contact`          | Default-off bounded public contact intake with restricted Inbox records and durable notification   |
-| `plugins/dashboard`        | Dashboard widgets and UI slots                                                                     |
-| `plugins/directory-sync`   | File sync + git operations                                                                         |
-| `plugins/email-workflows`  | Restricted mail triage, Inbox detail, and a dormant tested reply backend                           |
-| `plugins/newsletter`       | Compound newsletter entity with selectable Buttondown or Resend delivery                           |
-| `plugins/notifications`    | Notification routing for transactional and administrative messages                                 |
-| `plugins/obsidian-vault`   | Obsidian export/templates                                                                          |
-| `plugins/site-builder`     | Static site build orchestration                                                                    |
-| `plugins/site-content`     | Site route/section discovery over the shell's generic content generation                           |
-| `plugins/stock-photo`      | Stock-photo search and selection                                                                   |
-| `plugins/unified-inbox`    | Live inbox projection, source facets, resolved launches, registered Studio triage, summary, digest |
-| `plugins/studio`           | Browser authoring routes + Studio config                                                           |
+| Package                      | Purpose                                                                                                                                                                |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `plugins/action-board`       | The team's Tasks page over action items, blocked ones in the Inbox, moves from chat                                                                                    |
+| `plugins/admin`              | Headless source owner for Admin-gated Studio workspaces                                                                                                                |
+| `plugins/analytics`          | Analytics integration and reports                                                                                                                                      |
+| `plugins/atproto`            | AT Protocol identity, publishing, discovery, feeds                                                                                                                     |
+| `plugins/atproto-registry`   | Canonical Rizom AT Protocol lexicon registry                                                                                                                           |
+| `plugins/content-pipeline`   | Publishing queue, scheduling, retries                                                                                                                                  |
+| `plugins/contact`            | The contact form on the forms engine, its restricted `contact-request` records and Inbox source                                                                        |
+| `plugins/dashboard`          | Dashboard widgets and UI slots                                                                                                                                         |
+| `plugins/directory-sync`     | File sync + git operations                                                                                                                                             |
+| `plugins/email-workflows`    | Restricted mail triage, Inbox detail, and a dormant tested reply backend                                                                                               |
+| `plugins/linkedin-import`    | Anchor-only Studio import of the owner's LinkedIn profile into `anchor-profile`, through `profile`                                                                     |
+| `plugins/matrix-server`      | A Matrix homeserver at the brain's domain: forwarding, discovery, the bot account, sign-in with the brain                                                              |
+| `plugins/newsletter`         | Compound newsletter entity with selectable Buttondown or Resend delivery                                                                                               |
+| `plugins/notifications`      | Notification routing for transactional and administrative messages                                                                                                     |
+| `plugins/public-spend`       | One budget for the model calls a brain makes for other people (public Ask, Paperstage), set in Studio                                                                  |
+| `plugins/oauth-broker`       | Managed OAuth broker: one central callback per provider, one-time grants for instance brains                                                                           |
+| `plugins/calendar`           | Compound `event` entity with the Calendar page in Studio, an iCalendar feed, followed iCalendar addresses and a Google Calendar connection                             |
+| `plugins/opportunity-agenda` | The Opportunities agenda in Studio over `opportunity` records: what to act on, next steps, decide, waiting; prepares suggested calls and pass themes in the background |
+| `plugins/knowledge-map`      | The corpus in semantic space with topic territories: a site section and a Dashboard widget                                                                             |
+| `plugins/onboarding`         | Canonical onboarding playbook bundle and its activation                                                                                                                |
+| `plugins/playbooks`          | Runtime orchestration for chat-native playbook runs                                                                                                                    |
+| `plugins/profile`            | Anchor-profile extensions and the context-generated starter identity                                                                                                   |
+| `plugins/quiz`               | Quizzes on the forms engine: a restricted `quiz-result` each, with its report when asked                                                                               |
+| `plugins/site-builder`       | Static site build orchestration                                                                                                                                        |
+| `plugins/site-content`       | Site route/section discovery over the shell's generic content generation                                                                                               |
+| `plugins/site-info`          | The `site-info` singleton and the site metadata it answers for                                                                                                         |
+| `plugins/stock-photo`        | Stock-photo search and selection                                                                                                                                       |
+| `plugins/unified-inbox`      | Live inbox projection, source facets, resolved launches, registered Studio triage, summary, digest                                                                     |
+| `plugins/studio`             | Browser authoring routes + Studio config; draws the shell's workspace registry                                                                                         |
+| `plugins/webdav`             | The brain as a network drive: entities as files over WebDAV on `/dav`, signed in with an app password                                                                  |
 
 ### Interface plugins
 
-Interface packages live in `interfaces/`. Some chat-style interfaces use `MessageInterfacePlugin`, which is a specialized interface base class for conversational transports.
+Interface packages live in `interfaces/`. Conversational transports are message interfaces (`defineMessageInterface`, or a first-party interface with a message transport or channels), for which the runtime coordinates job progress, tool statuses and the completions held back while input is answered.
 
-| Package                | Purpose                                                                                                     |
-| ---------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `interfaces/a2a`       | Agent-to-agent protocol, Agent Card, async tasks                                                            |
-| `interfaces/chat-repl` | Local chat REPL / development chat interface                                                                |
-| `interfaces/chat`      | Discord + Slack bot interface via the Chat SDK                                                              |
-| `interfaces/email`     | Email interface with configurable Resend delivery, threaded replies, and IMAP intake/source reads           |
-| `interfaces/mcp`       | MCP transport over stdio and HTTP                                                                           |
-| `interfaces/web-chat`  | Guest-facing in-browser chat surface (default route `/ask`); shared Chat APIs                               |
-| `interfaces/webserver` | Browser-facing HTTP surface for site pages, dashboard/Studio routes, API routes, and split health endpoints |
+| Package                | Purpose                                                                                       |
+| ---------------------- | --------------------------------------------------------------------------------------------- |
+| `interfaces/a2a`       | Agent-to-agent protocol, Agent Card, async tasks                                              |
+| `interfaces/chat-repl` | Local chat REPL / development chat interface                                                  |
+| `interfaces/chat`      | Discord, Slack, and Matrix bot interface via the Chat SDK                                     |
+| `interfaces/email`     | Email interface: Resend delivery with threading headers, IMAP intake/source reads; no replies |
+| `interfaces/mcp`       | MCP transport over stdio and HTTP                                                             |
+| `interfaces/web-chat`  | Guest-facing in-browser chat surface (default route `/ask`); shared Chat APIs                 |
 
 ### Sites, themes, and the canonical definition
 
-| Area                  | Current packages                                                                         |
-| --------------------- | ---------------------------------------------------------------------------------------- |
-| `sites/`              | `default`, `personal`, `professional`, `rizom` and app-specific compositions             |
-| `shared/theme-*`      | `default`, `rizom`, `signal`, and related theme packages                                 |
-| `packages/brain-cli`  | canonical catalog/bundles, recipes, runtime assets, and the published `@rizom/brain` CLI |
-| `packages/brains-ops` | published `@rizom/ops` fleet tooling                                                     |
+| Area                       | Current packages                                                                                                                                                                        |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sites/`                   | `default`, `personal`, `professional`, `organization`, `books`, `docs`, `hub`, `seminar`, `rizom-ai`, `rizom-foundation`, `rizom-work`, `thefourth`; `smoke-canary` is a retired marker |
+| `shared/theme-*`           | `base` (the shared layer under every theme), `default`, `books`, `rizom`, `rizom-ai`, `thefourth`                                                                                       |
+| `shared/forms`             | The forms engine: definitions, admission, intake, delivery and rendering for site forms                                                                                                 |
+| `shared/entity-placement`  | Which file path an entity has and which entity a path names, for directory-sync and the WebDAV drive                                                                                    |
+| `packages/brain-cli`       | canonical catalog/bundles, recipes, runtime assets, and the published `@rizom/brain` CLI                                                                                                |
+| `packages/brain-sdk`       | `@brains/sdk`, the authoring surface the `@rizom/brain` entries re-export                                                                                                               |
+| `packages/brains-ops`      | published `@rizom/ops` fleet tooling                                                                                                                                                    |
+| `packages/obsidian-plugin` | Rizom Brain: an Obsidian vault in step with a brain, with templates, fileClasses and bases                                                                                              |
 
 ## Plugin model
 
-Brains uses three primary plugin categories:
+Brains uses three primary package families, each a declarative definition the runtime registers through one internal adapter:
 
-- **EntityPlugin** — defines an entity schema, markdown adapter, optional generation handler, optional derivation logic, templates, and datasources.
-- **ServicePlugin** — provides tools, jobs, API routes, orchestration, and external service integrations.
-- **InterfacePlugin** — provides user-facing transports and long-lived daemons.
+- **Entity packages** (`defineEntityPackage`) — define an entity schema, markdown adapter, optional generation, optional derivation logic, templates, and datasources.
+- **Services** (`defineServicePlugin`) — provide tools, jobs, API routes, orchestration, and external service integrations.
+- **Interfaces** (`defineInterface`, `defineMessageInterface`) — provide user-facing transports and long-lived daemons.
 
 ### Static site build boundary
 
-`plugins/site-builder` owns site-build jobs, tools, rebuild policy, status, Studio actions, SEO/RSS staging hooks, and publication events. A build first resolves routes, content, metadata, images, scripts, and app `public/` files into a deeply frozen, JSON-serializable `PreparedSiteBuild`. At that boundary, undefined object properties are recursively omitted while unsupported JSON values remain errors with route, section, template, and field-path diagnostics. Renderers consume the validated snapshot and do not read entity or datasource services while writing output. React 19 is the single JSX runtime, and server-rendered surfaces use `renderToStaticMarkup()` without hydration.
+`plugins/site-builder` owns site-build jobs, tools, rebuild policy, status, Studio actions, SEO/RSS staging hooks, and publication events. A build resolves its own fields — metadata, images, scripts, and app `public/` files — into a deeply frozen, JSON-serializable `PreparedSiteEnvelope`, and each page's route and content into a frozen `PreparedRoute` as the renderer asks for it, a few pages at a time, so a build never holds all of its pages. At that boundary, undefined object properties are recursively omitted while unsupported JSON values remain errors with route, section, template, and field-path diagnostics; a page that fails to prepare is never rendered, and the build fails. Renderers consume the validated envelope and pages and do not read entity or datasource services while writing output. React 19 is the single JSX runtime, and server-rendered surfaces use `renderToStaticMarkup()` without hydration.
 
-Automatic builds are requested only after a scheduler wave has committed its derived outputs. Environment-scoped queue deduplication and dirty generations ensure changes during an active build produce at most one necessary successor; preview and production never suppress each other. The prepared route/content/template/layout/theme/asset input is fingerprinted, and a fingerprint matching the active successful manifest skips rendering.
+Automatic builds are requested only after a scheduler wave has committed its derived outputs. Environment-scoped queue deduplication and dirty generations ensure changes during an active build produce at most one necessary successor; preview and production never suppress each other. The prepared route/content/template/layout/theme/asset input is fingerprinted page by page as it is rendered, and a fingerprint matching the active successful manifest drops the staged generation unpublished.
 
 Each non-skipped build renders into an immutable generation under `dist/.site-builds/<environment>/<build-id>/`. The builder validates a manifest that accounts for and hashes every produced artifact, then publishes the generation by atomically replacing the preview or production output symlink. Preparation and rendering honor an `AbortSignal`; once a validated generation enters the bounded commit section, publication is non-interruptible. Failed or cancelled builds remove their staging generation and leave the previously published output active. Completion events run only after commit and must not mutate committed output.
 
 Shared renderer-neutral contracts live in `shared/site-engine`; shell-dependent preparation, React bindings, operational policy, and commit orchestration remain in `plugins/site-builder`.
 
-### EntityPlugin behavior
+### Entity package behavior
 
-Entity plugins are the default way content enters the system.
+Entity packages are the default way content enters the system.
 
 They can automatically register:
 
@@ -239,13 +276,13 @@ They can automatically register:
 - site datasources
 - executable derived projections and immutable projection graph declarations
 
-Entity plugins intentionally do **not** expose their own CRUD tools. Creation, update, and deletion flow through shared system tools like `system_create`, `system_update`, and `system_delete`. Derived entities are maintained automatically by scheduler-owned projection rules.
+Entity packages intentionally do **not** expose their own CRUD tools. Creation, update, and deletion flow through shared system tools like `system_create`, `system_update`, and `system_delete`. Derived entities are maintained automatically by scheduler-owned projection rules.
 
 For creation, the standard pattern is:
 
 1. `system_create` receives a normalized request
-2. the target `EntityPlugin` may override `interceptCreate()`
-3. the plugin either:
+2. the target type's declared `create` routes may take the request
+3. the route either:
    - returns `handled` to fully own creation behavior, or
    - returns `continue` to fall back to the shared create flow
 4. if the request includes a `prompt`, shared flow typically queues `{entityType}:generation`
@@ -300,29 +337,30 @@ per-root job and mutation budgets, depth limits, repeated-lineage rules, and
 repeated-target circuits. The static registry never owns runtime counters, and
 plugins cannot mutate or reset circuit state.
 
-### ServicePlugin behavior
+### Service behavior
 
-Service plugins provide the system's operational surface area:
+Services provide the system's operational surface area:
 
 - external integrations
 - background job handlers
 - publishing pipelines
 - specialized tools such as sync, stock photo search, or analytics reports
 
-### InterfacePlugin behavior
+### Interface behavior
 
-Interface plugins are how users or other agents interact with a brain:
+Interfaces are how users or other agents interact with a brain:
 
 - MCP clients connect through `interfaces/mcp`
-- chat users connect through `interfaces/chat` (Discord, Slack) or `interfaces/chat-repl`
-- browsers connect through `interfaces/webserver` for public pages, dashboard/Studio routes, and browser-facing APIs
+- chat users connect through `interfaces/chat` (Discord, Slack, Matrix) or `interfaces/chat-repl`
+- email correspondents connect through `interfaces/email`
+- browsers connect through the runtime's HTTP host (`shell/http-host`) for public pages, dashboard/Studio routes, guest chat (`interfaces/web-chat`), and browser-facing APIs
 - peer agents connect through `interfaces/a2a`
 
 ## Operator browser state
 
 Dashboard, Studio, and web-chat are separate applications with separate lifecycles. They do not share a mutable browser store:
 
-- Dashboard stays server-rendered. Addressable tabs use the URL hash, request data stays request-owned, and transient enhancement state stays in the DOM.
+- Dashboard stays server-rendered. Sections and readings use URL fragments, request data stays request-owned, and transient enhancement state stays in the DOM.
 - Studio and web-chat each own an unpersisted package-local TanStack Query client. Keys come from typed package-local factories, and mutations update or invalidate only related entries.
 - The Studio query cache owns server snapshots while `editorWorkflowReducer` owns coordinated editor transitions. Cached snapshots and mutable drafts are separate; a background refresh cannot silently replace a dirty draft.
 - The AI SDK `Chat`/`useChat` instance exclusively owns active and streamed chat messages. A history query may load an immutable snapshot, but reopening copies that snapshot into the AI SDK owner rather than sharing it.
@@ -342,7 +380,7 @@ A typical boot sequence looks like this:
 5. Entity types, tools, resources, prompts, datasources, daemons, and projection declarations are registered
 6. Profile/channel composition and the complete projection graph are finalized
 7. Interfaces start their long-lived processes
-8. The brain begins serving MCP, web, Discord, A2A, or local chat traffic
+8. The brain begins serving MCP, web, chat, email, A2A, or local REPL traffic
 
 ## Entity model
 
@@ -353,6 +391,7 @@ All durable content follows the same base pattern:
   id: string;
   entityType: string;
   content: string; // markdown, usually with YAML frontmatter
+  visibility: "public" | "shared" | "restricted"; // defaults to public
   metadata: object; // query-friendly subset of structured data
   contentHash: string;
   created: string; // ISO timestamp
@@ -388,7 +427,7 @@ Practical rule of thumb: external plugins should import from the public `@rizom/
 The project relies on:
 
 - **Unit tests** with Bun
-- **Plugin harnesses** for EntityPlugins, ServicePlugins, and InterfacePlugins
+- **`PluginTestHarness`** (`createPluginHarness`) for entity packages, service plugins, and interfaces
 - **Mock helpers** from `@brains/test-utils`
 - **Eval suites** for end-to-end agent behavior and multi-model comparisons
 - **Type checking + linting** across the full monorepo via Turborepo
@@ -397,7 +436,7 @@ The project relies on:
 
 Run `bun run arch:check` from the repository root after changing package imports. The command uses `git ls-files` to select tracked and non-ignored local TypeScript/JavaScript, removes only reviewed generated or standalone-consumer fixtures, and submits every selected entry to one dependency-cruiser graph. It fails on unresolved imports, circular dependencies, boundary violations, missing workspace-family sentinel edges, or unavailable TypeScript parsing.
 
-Use `bun scripts/architecture-check.ts --reporter json` to inspect the complete machine-readable graph. `bun run arch:graph` uses the same inventory and configuration to write `dependency-graph.svg` and requires Graphviz. Coverage counts are written to stderr so JSON and DOT stdout remain valid. Dependency-cruiser runs against the isolated `typescript-legacy` compiler because the repository's TypeScript 7 package no longer exposes the compiler API required by dependency-cruiser 17.
+Use `bun scripts/architecture-check.ts --reporter json` to inspect the complete machine-readable graph. `bun run arch:graph` uses the same inventory and configuration to write `dependency-graph.svg` and requires Graphviz. Coverage counts are written to stderr so JSON and DOT stdout remain valid. Dependency-cruiser 18 parses through the TypeScript 7.1 compiler API, so the check needs TypeScript 7.1 or later.
 
 ## Deployment model
 
@@ -410,15 +449,20 @@ Current deployment paths:
 
 Each deployed instance stays lightweight: a package centered on explicit `brain.yaml` bundles plus instance-owned content, site/theme choices, and deployment artifacts.
 
-The shared webserver separates dependency-free liveness (`/health/live`) from
+The runtime's HTTP host separates dependency-free liveness (`/health/live`) from
 web routing readiness (`/health/ready`) and full operational health
 (`/health/operate`). Routing readiness covers web-critical database access.
 Operational health additionally covers durable worker sessions, stale attempt
-leases, daemon health, and projection circuit state; both reports include
-bounded process, queue, and causal-work resource signals. Operational health
-also carries app version, entity counts, and daemon metadata for operator
-diagnostics. Generated containers probe liveness, while generated host
-deployment artifacts install a restart-budgeted systemd
+leases, daemon health, and projection circuit state. A caller without a session
+gets statuses only: readiness, and on `/health/operate` each check and daemon by
+name and status plus the app version, which deploy verification reads. An admin,
+and a request made on the brain's own machine, also gets uptime and bounded
+process, queue, and causal-work resource signals. Entity counts and totals stay
+on authenticated surfaces. `system_status` tells a public caller only whether the
+brain is ready and which public pages it has, and the public Agent Card's
+`version` is the agent's own, not the software's. Generated
+containers probe liveness, while generated host deployment artifacts install a
+restart-budgeted systemd
 watchdog that preserves container diagnostics before restarting a persistently
 unhealthy Brain container.
 

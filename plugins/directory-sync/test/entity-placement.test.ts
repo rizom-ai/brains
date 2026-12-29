@@ -1,7 +1,9 @@
+import { encodeEntityIdPath, entityIdPathSchema } from "@brains/plugins";
 import { describe, expect, test } from "bun:test";
-import { createTestEntity } from "@brains/entity-service/test";
-import { encodeEntityIdPath } from "@brains/entity-service";
-import { entityIdPathSchema } from "@brains/plugins";
+import {
+  createMockAssetStore,
+  createTestEntity,
+} from "@brains/entity-service/test";
 import {
   mkdtemp,
   mkdir,
@@ -70,13 +72,8 @@ describe("injective entity placement", () => {
           id,
         });
         expect(
-          resolveEntityPlacement(
-            "/content",
-            entityType,
-            id,
-            extension,
-            NO_CONTAINMENT,
-          ).writable,
+          resolveEntityPlacement(entityType, id, extension, NO_CONTAINMENT)
+            .writable,
         ).toBe(true);
       }
     },
@@ -86,12 +83,15 @@ describe("injective entity placement", () => {
     const dir = await mkdtemp(join(tmpdir(), "injective-placement-"));
     try {
       const files = new FileOperations(dir, {
+        openAsset: createMockAssetStore().openAsset,
         serializeEntity: (entity): string => entity.content,
         hasEntityType: (): never => {
           throw new Error("placement must not consult the registry");
         },
         // Placement reads where contained types live; there are none here.
         getEntityTypes: (): string[] => [],
+        fileExtension: (): ".md" | ".yaml" => ".md",
+        deserializeEntity: (): Record<string, never> => ({}),
         getEntityTypeConfig: (): { containedIn?: string } => ({}),
       });
       const first = createTestEntity("site-content", {
@@ -142,6 +142,7 @@ describe("injective entity placement", () => {
       const dir = await mkdtemp(join(tmpdir(), "refused-placement-"));
       try {
         const files = new FileOperations(dir, {
+          openAsset: createMockAssetStore().openAsset,
           serializeEntity: (): never => {
             throw new Error("must refuse before serialization");
           },
@@ -150,6 +151,8 @@ describe("injective entity placement", () => {
           },
           // Placement reads where contained types live; there are none here.
           getEntityTypes: (): string[] => [],
+          fileExtension: (): ".md" | ".yaml" => ".md",
+          deserializeEntity: (): Record<string, never> => ({}),
           getEntityTypeConfig: (): { containedIn?: string } => ({}),
         });
         // Include an obsolete image representation and a document sidecar: no
@@ -204,13 +207,7 @@ describe("injective entity placement", () => {
 
   test("a nested note names the type and identity its path reads as", () => {
     expect(
-      resolveEntityPlacement(
-        "/content",
-        "note",
-        "book:intro",
-        ".md",
-        NO_CONTAINMENT,
-      ),
+      resolveEntityPlacement("note", "book:intro", ".md", NO_CONTAINMENT),
     ).toEqual({
       relativePath: "book/intro.md",
       owner: { entityType: "book", id: "intro" },
@@ -252,26 +249,15 @@ describe("contained entity placement", () => {
   test("admits only placements that read back as themselves", () => {
     // A nested book id would read back as a section, a flat section id as a book.
     expect(
-      resolveEntityPlacement("/content", "book", "zara:x", ".md", containment)
+      resolveEntityPlacement("book", "zara:x", ".md", containment).writable,
+    ).toBe(false);
+    expect(
+      resolveEntityPlacement("book-section", "zara", ".md", containment)
         .writable,
     ).toBe(false);
     expect(
-      resolveEntityPlacement(
-        "/content",
-        "book-section",
-        "zara",
-        ".md",
-        containment,
-      ).writable,
-    ).toBe(false);
-    expect(
-      resolveEntityPlacement(
-        "/content",
-        "book-section",
-        "zara:x",
-        ".md",
-        containment,
-      ).writable,
+      resolveEntityPlacement("book-section", "zara:x", ".md", containment)
+        .writable,
     ).toBe(true);
   });
 

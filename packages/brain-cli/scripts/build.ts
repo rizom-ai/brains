@@ -22,12 +22,14 @@ import {
 import { join } from "path";
 import { tmpdir } from "os";
 import { copyDeployScripts } from "@brains/deploy-support";
+import { thirdPartyNotices } from "./third-party-notices";
 import {
   assertProductionReactBundle,
   copyMigrations,
   findInternalDeclarationImports,
   formatDeclarationLeakError,
   productionReactJsx,
+  workspaceSourceExports,
 } from "@brains/build-tools";
 
 const packageDir = join(import.meta.dir, "..");
@@ -38,9 +40,25 @@ const packageInstanceTsConfigPath = join(packageDir, "tsconfig.instance.json");
 
 copyDeployScripts(join(packageDir, "templates", "deploy", "scripts"), [
   "create-predeploy-backup.ts",
+  "predeploy-backup-capture.ts",
+  "predeploy-backup-remote-steps.ts",
+  "predeploy-backup-report.ts",
+  "prepare-brain-volume.ts",
+  "move-brain-volume.ts",
+  "place-restored-brain.ts",
+  "cloudflare-api.ts",
+  "hetzner-api.ts",
   "install-health-watchdog.ts",
+  "install-nightly-backup.ts",
+  "origin-firewall.ts",
   "provision-server.ts",
+  "verify-host.ts",
+  "verify-origin.ts",
+  "pull-local-models.ts",
+  "reload-homeserver.ts",
+  "restore-homeserver.ts",
   "update-dns.ts",
+  "write-kamal-secrets.ts",
   "write-ssh-key.ts",
 ]);
 
@@ -76,6 +94,8 @@ const onboardingContentSourceDir = join(
   "playbook",
 );
 const bundledOnboardingContentDir = join(outdir, "onboarding");
+const webfontsSourceDir = join(monorepoRoot, "shared", "webfonts", "fonts");
+const bundledWebfontsDir = join(outdir, "webfonts");
 const sharedInstanceTsConfigPath = join(
   monorepoRoot,
   "shared",
@@ -138,6 +158,13 @@ console.log("Building @rizom/brain...");
 // Native modules, lazy-loaded SDKs, and the JSX runtime.
 const sharedExternals = [
   "@libsql/client",
+  // Loads its WebAssembly from beside its own module, so it cannot be bundled.
+  "@matrix-org/matrix-sdk-crypto-wasm",
+  // Paperstage traces flat drawings with a native module: it cannot be bundled.
+  "@neplex/vectorizer",
+  // An installable site draws its PNG icons with resvg, which reads its
+  // WebAssembly from beside its own module.
+  "@resvg/resvg-wasm",
   "libsql",
   "lightningcss",
   "@tailwindcss/oxide",
@@ -161,6 +188,14 @@ const sharedExternals = [
   "react-dom/server",
 ];
 
+// The bundle reads first-party workspace packages from the exports their
+// source declares. A release builds this from prepublishOnly while every
+// core-lane publish manifest is prepared, and a prepared manifest exports only
+// what it publishes: @rizom/brain-ui/internal, which the entity templates
+// import, would not resolve (the alpha.649 failure).
+const sourcePlugins = [workspaceSourceExports({ root: monorepoRoot })];
+const metafiles: Array<Bun.BuildMetafile | undefined> = [];
+
 async function bundle(opts: {
   name: string;
   source: string;
@@ -168,6 +203,7 @@ async function bundle(opts: {
 }): Promise<void> {
   const result = await Bun.build({
     entrypoints: [opts.source],
+    metafile: true,
     outdir,
     target: "bun",
     format: "esm",
@@ -175,6 +211,7 @@ async function bundle(opts: {
     sourcemap: opts.sourcemap,
     jsx: productionReactJsx,
     external: sharedExternals,
+    plugins: sourcePlugins,
     naming: `${opts.name}.js`,
   });
   if (!result.success) {
@@ -184,6 +221,7 @@ async function bundle(opts: {
     }
     process.exit(1);
   }
+  metafiles.push(result.metafile);
   for (const output of result.outputs) {
     if (output.path.endsWith(".js")) {
       assertProductionReactBundle(await output.text(), output.path);
@@ -199,10 +237,6 @@ const libraryEntries = [
   {
     name: "model",
     source: join(import.meta.dir, "..", "src", "entries", "model.ts"),
-  },
-  {
-    name: "plugins",
-    source: join(import.meta.dir, "..", "src", "entries", "plugins.ts"),
   },
   {
     name: "entities",
@@ -221,8 +255,8 @@ const libraryEntries = [
     source: join(import.meta.dir, "..", "src", "entries", "chat.ts"),
   },
   {
-    name: "templates",
-    source: join(import.meta.dir, "..", "src", "entries", "templates.ts"),
+    name: "testing",
+    source: join(import.meta.dir, "..", "src", "entries", "testing.ts"),
   },
   {
     name: "deploy",
@@ -243,10 +277,12 @@ async function bundleLibraries(): Promise<void> {
     target: "bun",
     format: "esm",
     minify: true,
+    metafile: true,
     splitting: true,
-    sourcemap: "linked",
+    sourcemap: "none",
     jsx: productionReactJsx,
     external: sharedExternals,
+    plugins: sourcePlugins,
     naming: {
       entry: "[name].js",
       chunk: "chunks/[name]-[hash].js",
@@ -268,9 +304,11 @@ async function bundleLibraries(): Promise<void> {
     target: "browser",
     format: "esm",
     minify: true,
+    metafile: true,
     splitting: false,
-    sourcemap: "linked",
+    sourcemap: "none",
     external: sharedExternals,
+    plugins: sourcePlugins,
     naming: "[name].js",
   });
   if (!browserResult.success) {
@@ -278,6 +316,7 @@ async function bundleLibraries(): Promise<void> {
     for (const log of browserResult.logs) console.error(log);
     process.exit(1);
   }
+  metafiles.push(result.metafile, browserResult.metafile);
   for (const output of [...result.outputs, ...browserResult.outputs]) {
     if (output.path.endsWith(".js")) {
       assertProductionReactBundle(await output.text(), output.path);
@@ -359,6 +398,12 @@ const brokerBuild = bundle({
   writeFileSync(outFile, `#!/usr/bin/env bun\n${stripped}`);
 });
 
+const matrixDevicesBuild = bundle({
+  name: "matrix-devices",
+  source: join(import.meta.dir, "..", "src", "matrix-devices-entrypoint.ts"),
+  sourcemap: "none",
+});
+
 const cliBuild = bundle({
   name: "brain",
   source: join(import.meta.dir, "entrypoint.ts"),
@@ -372,13 +417,10 @@ const cliBuild = bundle({
 
 // Removed alpha authoring subpaths must not survive from an earlier build in
 // the package-wide dist directory.
-for (const legacySiteArtifact of [
-  "site.js",
-  "site.js.map",
-  "site.d.ts",
-  "site.d.ts.map",
-]) {
-  rmSync(join(outdir, legacySiteArtifact), { force: true });
+for (const removedEntry of ["site", "plugins", "templates"]) {
+  for (const extension of [".js", ".js.map", ".d.ts", ".d.ts.map"]) {
+    rmSync(join(outdir, `${removedEntry}${extension}`), { force: true });
+  }
 }
 
 const libraryBuild = bundleLibraries();
@@ -386,10 +428,19 @@ const libraryBuild = bundleLibraries();
 // Declarations only need source files; run them concurrently with bundling.
 await Promise.all([
   brokerBuild,
+  matrixDevicesBuild,
   cliBuild,
   libraryBuild,
   emitLibraryDeclarations(),
 ]);
+writeFileSync(
+  join(outdir, "THIRD-PARTY-NOTICES.txt"),
+  thirdPartyNotices(metafiles, [
+    webChatPackageDir,
+    studioPackageDir,
+    join(monorepoRoot, "shared/operator-view-react"),
+  ]),
+);
 
 // ─── Copy package-owned onboarding assets ────────────────────────────────
 
@@ -397,6 +448,11 @@ rmSync(bundledOnboardingContentDir, { recursive: true, force: true });
 cpSync(onboardingContentSourceDir, bundledOnboardingContentDir, {
   recursive: true,
 });
+
+// ─── Copy the brain's webfonts, which every site build writes ───────────
+
+rmSync(bundledWebfontsDir, { recursive: true, force: true });
+cpSync(webfontsSourceDir, bundledWebfontsDir, { recursive: true });
 
 // ─── Copy bundled web chat UI asset ───────────────────────────────────────
 
@@ -427,7 +483,14 @@ rmSync(join(bundledWebChatUiDir, "studio-chunks"), {
   recursive: true,
   force: true,
 });
-cpSync(studioUiDirectory, bundledWebChatUiDir, { recursive: true });
+cpSync(studioUiDirectory, bundledWebChatUiDir, {
+  recursive: true,
+  filter: (path) => !path.endsWith(".map"),
+});
+// An incremental build may still have maps from an older library or UI build.
+for (const map of new Bun.Glob("**/*.js.map").scanSync(outdir)) {
+  rmSync(join(outdir, map));
+}
 
 // ─── Copy migrations ──────────────────────────────────────────────────────
 
@@ -465,6 +528,7 @@ function reportSize(name: string): void {
 
 reportSize("brain");
 reportSize("git-broker");
+reportSize("matrix-devices");
 for (const entry of libraryEntries) {
   reportSize(entry.name);
 }

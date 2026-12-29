@@ -1,6 +1,4 @@
-import type { ContentVisibility } from "@brains/plugins";
-import type { EntityPluginContext } from "@brains/plugins";
-import { AgentAdapter } from "../adapters/agent-adapter";
+import { parseAgentEntity } from "./agent-content";
 import { agentEntitySchema } from "../schemas/agent";
 import { skillEntitySchema } from "../schemas/skill";
 import { AGENT_ENTITY_TYPE, SKILL_ENTITY_TYPE } from "./constants";
@@ -15,6 +13,9 @@ import {
   buildSkillRows,
   type ParsedAgentForNetwork,
 } from "./agent-network-rows";
+import { type ContentVisibility } from "@brains/sdk/internal/service-runtime";
+import type { AgentContext } from "./agent-context";
+import { trustedSkillsByAgent } from "./trusted-skills";
 
 export {
   AGENT_NETWORK_KINDS,
@@ -31,12 +32,13 @@ export type {
   AgentNetworkWidgetData,
 } from "./agent-network-schema";
 
-const agentAdapter: AgentAdapter = new AgentAdapter();
 export async function buildAgentNetworkWidgetData(
-  context: EntityPluginContext,
+  context: Pick<AgentContext, "runtimeState"> & {
+    readonly entityService: Pick<AgentContext["entityService"], "listEntities">;
+  },
   visibilityScope: ContentVisibility,
 ): Promise<AgentNetworkWidgetData> {
-  const [agents, skills] = await Promise.all([
+  const [agents, skills, trusted] = await Promise.all([
     context.entityService.listEntities(
       {
         entityType: AGENT_ENTITY_TYPE,
@@ -51,12 +53,18 @@ export async function buildAgentNetworkWidgetData(
       },
       skillEntitySchema,
     ),
+    trustedSkillsByAgent(context, visibilityScope),
   ]);
 
-  const parsedAgents: ParsedAgentForNetwork[] = agents.map((entity) => ({
-    entity,
-    ...agentAdapter.parseEntity(entity),
-  }));
+  const parsedAgents: ParsedAgentForNetwork[] = agents.map((entity) => {
+    const parsed = parseAgentEntity(entity);
+    const shown = trusted.get(entity.id) ?? [];
+    return {
+      entity,
+      ...parsed,
+      body: { ...parsed.body, skills: [...parsed.body.skills, ...shown] },
+    };
+  });
   const agentRows: AgentNetworkAgentRow[] = buildAgentRows(parsedAgents);
   const skillRows: AgentNetworkSkillRow[] = buildSkillRows(
     skills,

@@ -1,7 +1,9 @@
+import {
+  createTemplate,
+  type Template,
+} from "@brains/sdk/internal/presentation";
 import type { JSX } from "react";
-import { createTemplate } from "@brains/templates";
-import type { Template } from "@brains/templates";
-import { MarkdownContent } from "@brains/ui-library";
+import { MarkdownContent } from "@rizom/brain-ui";
 import {
   FAQ_DATASOURCE_ID,
   faqSectionSchema,

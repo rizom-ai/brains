@@ -1,8 +1,14 @@
-import type { ContentVisibility, ServicePluginContext } from "@brains/plugins";
+import { keptHereReason } from "@brains/contracts";
+import { entityTypeLabel } from "@brains/utils/string-utils";
+import type { BaseEntity } from "@brains/sdk/internal/entity-runtime";
+import type { ContentVisibility } from "@brains/sdk/internal/service-runtime";
+import { compareIds } from "@brains/utils/sort";
 import { z } from "@brains/utils/zod";
 import type { ProviderRegistry } from "./provider-registry";
 import type { QueueManager } from "./queue-manager";
 import type { RetryTracker } from "./retry-tracker";
+import type { PipelineContext } from "./lib/pipeline-context";
+import { missingPublishFields } from "./publish-requirements";
 
 const publicationStatusSchema = z.enum([
   "draft",
@@ -19,6 +25,7 @@ type PublicationQueueItemSchema = z.ZodObject<{
   queuedAt: z.ZodString;
   destination: z.ZodString;
   scheduledFor: z.ZodOptional<z.ZodString>;
+  blocked: z.ZodOptional<z.ZodString>;
 }>;
 
 export const publicationQueueItemSchema: PublicationQueueItemSchema = z.object({
@@ -29,6 +36,7 @@ export const publicationQueueItemSchema: PublicationQueueItemSchema = z.object({
   queuedAt: z.string(),
   destination: z.string(),
   scheduledFor: z.string().optional(),
+  blocked: z.string().optional(),
 });
 
 export type PublicationQueueItem = z.output<typeof publicationQueueItemSchema>;
@@ -55,6 +63,7 @@ type PublicationFailureItemSchema = z.ZodObject<{
   title: z.ZodString;
   error: z.ZodString;
   retryCount: z.ZodNumber;
+  blocked: z.ZodOptional<z.ZodString>;
 }>;
 
 export const publicationFailureItemSchema: PublicationFailureItemSchema =
@@ -64,11 +73,54 @@ export const publicationFailureItemSchema: PublicationFailureItemSchema =
     title: z.string(),
     error: z.string(),
     retryCount: z.number().int().nonnegative(),
+    blocked: z.string().optional(),
   });
 
 export type PublicationFailureItem = z.output<
   typeof publicationFailureItemSchema
 >;
+
+type PublicationDraftItemSchema = z.ZodObject<{
+  entityId: z.ZodString;
+  entityType: z.ZodString;
+  title: z.ZodString;
+  updated: z.ZodString;
+  missing: z.ZodArray<z.ZodString>;
+  blocked: z.ZodOptional<z.ZodString>;
+  destination: z.ZodString;
+}>;
+
+/** A draft as the board shows it: what it still needs before it can go out. */
+export const publicationDraftItemSchema: PublicationDraftItemSchema = z.object({
+  entityId: z.string(),
+  entityType: z.string(),
+  title: z.string(),
+  updated: z.string(),
+  missing: z.array(z.string()),
+  blocked: z.string().optional(),
+  destination: z.string(),
+});
+
+type PublishedItemSchema = z.ZodObject<{
+  entityId: z.ZodString;
+  entityType: z.ZodString;
+  title: z.ZodString;
+  publishedAt: z.ZodOptional<z.ZodString>;
+  destination: z.ZodString;
+}>;
+
+/** What went out, and where. */
+export const publishedItemSchema: PublishedItemSchema = z.object({
+  entityId: z.string(),
+  entityType: z.string(),
+  title: z.string(),
+  publishedAt: z.string().optional(),
+  destination: z.string(),
+});
+
+/** How many drafts and published entries the board lists. */
+const DRAFT_LIMIT = 20;
+const PUBLISHED_LIMIT = 10;
 
 type PublicationPipelineSnapshotSchema = z.ZodObject<{
   summary: z.ZodObject<{
@@ -79,10 +131,13 @@ type PublicationPipelineSnapshotSchema = z.ZodObject<{
     published: z.ZodNumber;
     needsOperator: z.ZodNumber;
   }>;
+  drafts: z.ZodArray<PublicationDraftItemSchema>;
   queue: z.ZodArray<PublicationQueueItemSchema>;
   generating: z.ZodArray<PublicationJobItemSchema>;
   failures: z.ZodArray<PublicationFailureItemSchema>;
+  published: z.ZodArray<PublishedItemSchema>;
   publishableEntityTypes: z.ZodArray<z.ZodString>;
+  typeLabels: z.ZodRecord<z.ZodString, z.ZodString>;
 }>;
 
 export const publicationPipelineSnapshotSchema: PublicationPipelineSnapshotSchema =
@@ -95,10 +150,14 @@ export const publicationPipelineSnapshotSchema: PublicationPipelineSnapshotSchem
       published: z.number().int().nonnegative(),
       needsOperator: z.number().int().nonnegative(),
     }),
+    drafts: z.array(publicationDraftItemSchema),
     queue: z.array(publicationQueueItemSchema),
     generating: z.array(publicationJobItemSchema),
     failures: z.array(publicationFailureItemSchema),
+    published: z.array(publishedItemSchema),
     publishableEntityTypes: z.array(z.string()),
+    /** What people call each publishable type, as Library names it. */
+    typeLabels: z.record(z.string(), z.string()),
   });
 
 export type PublicationPipelineSnapshot = z.output<
@@ -112,7 +171,10 @@ interface PublicationEntityItem {
   entityType: string;
   title: string;
   status: PublicationStatus;
-  scheduledFor?: string;
+  updated: string;
+  publishedAt?: string;
+  missing: string[];
+  blocked?: string;
   error?: string;
 }
 
@@ -127,9 +189,30 @@ interface PublicationPipelineSnapshotOptions {
   entityTypes?: string[];
 }
 
+function publicationAccessMessage(visibility: ContentVisibility): string {
+  const audience = visibility === "restricted" ? "Restricted" : "Shared";
+  return `${audience}. Only public entries can be published. Review visibility in Details.`;
+}
+
+/**
+ * Why an entry may not go out to everyone, when it may not: it is not public,
+ * or it was written from what another brain shared with this one alone.
+ */
+export function publicationRefusal(
+  entity: Pick<BaseEntity, "visibility"> & {
+    fromBrains?: readonly string[] | undefined;
+  },
+): string | undefined {
+  if (entity.visibility !== "public")
+    return publicationAccessMessage(entity.visibility);
+  return entity.fromBrains?.length
+    ? keptHereReason(entity.fromBrains)
+    : undefined;
+}
+
 /** Build the content-pipeline-owned read model for operator surfaces. */
 export async function getPublicationPipelineSnapshot(
-  context: ServicePluginContext,
+  context: PipelineContext,
   providerRegistry: ProviderRegistry,
   queueManager: QueueManager,
   retryTracker: RetryTracker,
@@ -149,6 +232,9 @@ export async function getPublicationPipelineSnapshot(
   };
 
   for (const entityType of publishableEntityTypes) {
+    const requiredFields =
+      context.entityService.getEntityTypeConfig(entityType).publish
+        ?.requiredFields;
     const entities = await context.entityService.listEntities({
       entityType,
       ...(options.visibilityScope
@@ -162,14 +248,18 @@ export async function getPublicationPipelineSnapshot(
       if (!parsedStatus.success) continue;
 
       summary[parsedStatus.data] += 1;
-      const scheduledFor = entity.metadata["scheduledFor"];
       const error = entity.metadata["error"];
+      const publishedAt = entity.metadata["publishedAt"];
+      const blocked = publicationRefusal(entity);
       entitiesByKey.set(entityKey(entityType, entity.id), {
         entityId: entity.id,
         entityType,
         title: getEntityTitle(entity.id, entity.metadata),
         status: parsedStatus.data,
-        ...(typeof scheduledFor === "string" ? { scheduledFor } : {}),
+        updated: entity.updated,
+        missing: missingPublishFields(requiredFields, entity),
+        ...(blocked && { blocked }),
+        ...(typeof publishedAt === "string" ? { publishedAt } : {}),
         ...(typeof error === "string" ? { error } : {}),
       });
     }
@@ -193,7 +283,9 @@ export async function getPublicationPipelineSnapshot(
         position: viewPosition,
         queuedAt: entry.queuedAt,
         destination,
-        ...(entity.scheduledFor ? { scheduledFor: entity.scheduledFor } : {}),
+        ...(entity.blocked && { blocked: entity.blocked }),
+        // The time a person chose, kept with its place in the queue.
+        ...(entry.publishAt ? { scheduledFor: entry.publishAt } : {}),
       });
     }
   }
@@ -220,23 +312,67 @@ export async function getPublicationPipelineSnapshot(
         title: entity.title,
         error: entity.error ?? retry?.lastError ?? "Publication failed",
         retryCount: retry?.retryCount ?? 0,
+        ...(entity.blocked && { blocked: entity.blocked }),
       };
     })
-    .sort((left, right) => left.title.localeCompare(right.title));
+    .sort(
+      (left, right) =>
+        left.title.localeCompare(right.title) ||
+        compareIds(left.entityId, right.entityId) ||
+        compareIds(left.entityType, right.entityType),
+    );
 
   summary.needsOperator = summary.draft + summary.failed;
 
+  const entries = Array.from(entitiesByKey.values());
+  const drafts = entries
+    .filter((entity) => entity.status === "draft")
+    .sort((left, right) => right.updated.localeCompare(left.updated))
+    .slice(0, DRAFT_LIMIT)
+    .map(({ entityId, entityType, title, updated, missing, blocked }) => ({
+      entityId,
+      entityType,
+      title,
+      updated,
+      missing,
+      destination: providerRegistry.get(entityType).name,
+      ...(blocked && { blocked }),
+    }));
+  const published = entries
+    .filter((entity) => entity.status === "published")
+    .sort((left, right) =>
+      (right.publishedAt ?? right.updated).localeCompare(
+        left.publishedAt ?? left.updated,
+      ),
+    )
+    .slice(0, PUBLISHED_LIMIT)
+    .map(({ entityId, entityType, title, publishedAt }) => ({
+      entityId,
+      entityType,
+      title,
+      ...(publishedAt ? { publishedAt } : {}),
+      destination: providerRegistry.get(entityType).name,
+    }));
+
   return publicationPipelineSnapshotSchema.parse({
     summary,
+    drafts,
     queue,
     generating,
     failures,
+    published,
     publishableEntityTypes,
+    typeLabels: Object.fromEntries(
+      publishableEntityTypes.map((entityType) => [
+        entityType,
+        entityTypeLabel(entityType, context.entityDisplay?.[entityType]),
+      ]),
+    ),
   });
 }
 
 async function getGeneratingItems(
-  context: ServicePluginContext,
+  context: PipelineContext,
   visibleEntities: ReadonlyMap<string, PublicationEntityItem> | undefined,
 ): Promise<PublicationJobItem[]> {
   const generating: PublicationJobItem[] = [];

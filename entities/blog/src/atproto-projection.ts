@@ -1,83 +1,66 @@
-import type { BaseEntity } from "@brains/plugins";
-import { parseMarkdownWithFrontmatter } from "@brains/plugins";
 import { canonicalAtprotoLexicons } from "@brains/atproto-contracts";
-import type {
-  AtprotoBlobRef,
-  AtprotoBrainPostRecord,
-  AtprotoProjection,
-  AtprotoProjectionBuildInput,
-  AtprotoProjectionContext,
-} from "@brains/atproto-contracts";
-import { blogPostAdapter } from "./adapters/blog-post-adapter";
-import { blogPostFrontmatterSchema } from "./schemas/blog-post";
+import type { AtprotoBrainPostRecord } from "@brains/atproto-contracts";
+import { imageMetadataSchema } from "@brains/image";
+import {
+  defineEntity,
+  type EntityAtprotoProjection,
+  type EntityAtprotoRecordInput,
+  type EntityDefinition,
+  type EntityOf,
+} from "@brains/sdk/entities";
+import { compareBySeriesPosition, getSeriesName } from "@brains/contracts";
+import { entityRuntime } from "@brains/sdk/internal/entity-runtime";
+import type { blogPostMetadataSchema } from "./schemas/blog-post";
+import { atprotoProvenance } from "@brains/atproto-contracts";
+
+type PostDefinition = EntityDefinition<"post", typeof blogPostMetadataSchema>;
+type PostRecord = EntityOf<PostDefinition>;
 
 type BlogAtprotoCoverImage = NonNullable<AtprotoBrainPostRecord["coverImage"]>;
 
-interface BlobUploader {
-  uploadBlob?(input: {
-    data: Buffer;
-    mimeType: string;
-  }): Promise<{ blob: AtprotoBlobRef }>;
+/**
+ * The image a post's cover names, read for its bytes. The image type is
+ * the images package's; a post reads it by this shape and never installs it.
+ */
+const imageShape = defineEntity({
+  type: "image",
+  purpose: "An image a post shows as its cover.",
+  metadata: imageMetadataSchema,
+});
+
+/** The media type a stored image is uploaded as. */
+function coverMediaType(metadata: {
+  readonly mediaType?: string | undefined;
+  readonly format?: string | undefined;
+}): string {
+  if (metadata.mediaType) return metadata.mediaType;
+  const format = metadata.format ?? "png";
+  return `image/${format === "jpg" ? "jpeg" : format}`;
 }
 
-function dataUrlToUploadInput(dataUrl: string): {
-  data: Buffer;
-  mimeType: string;
-} {
-  const match = /^data:([^;,]+);base64,(.*)$/.exec(dataUrl);
-  if (!match?.[1] || !match[2]) {
-    throw new Error("Cover image must be a base64 data URL");
-  }
-
-  return {
-    data: Buffer.from(match[2], "base64"),
-    mimeType: match[1],
-  };
-}
-
+/**
+ * The post's cover, stored on the PDS: a public image the post names, with
+ * its alt text and size. The record is built from public entries only, so
+ * a cover that is not public is left out.
+ */
 async function uploadCoverImage(
-  context: AtprotoProjectionContext,
-  entity: BaseEntity,
-  client: BlobUploader | undefined,
-  dryRun: boolean,
+  input: EntityAtprotoRecordInput<PostRecord>,
 ): Promise<BlogAtprotoCoverImage | undefined> {
-  const parsed = parseMarkdownWithFrontmatter(
-    entity.content,
-    blogPostFrontmatterSchema,
-  );
-  const coverImageId = parsed.metadata.coverImageId;
+  const { entity, uploadBlob } = input;
+  const coverImageId = entity.metadata.coverImageId;
   if (!coverImageId) return undefined;
-  if (!client && !dryRun) return undefined;
-  if (client && !client.uploadBlob) {
-    throw new Error("AT Protocol PDS client does not support blob uploads");
-  }
-
-  const image = await context.entityService.getEntity({
-    entityType: "image",
-    id: coverImageId,
-  });
+  // Read as stored at the public scope, and its bytes through that record:
+  // never a bare reference another image shares.
+  const assets = entityRuntime(input).assets;
+  const image = await assets.getStored(imageShape, coverImageId);
   if (!image) return undefined;
-  if (image.visibility !== "public") {
-    throw new Error(`Cannot publish non-public cover image: ${image.id}`);
-  }
-
-  const uploadInput = dataUrlToUploadInput(image.content);
-  const blob = dryRun
-    ? {
-        $type: "blob" as const,
-        ref: { $link: "dry-run" },
-        mimeType: uploadInput.mimeType,
-        size: uploadInput.data.byteLength,
-      }
-    : (await client?.uploadBlob?.(uploadInput))?.blob;
-  if (!blob) return undefined;
-  const metadata = image.metadata;
-  const alt = typeof metadata["alt"] === "string" ? metadata["alt"] : undefined;
-  const width =
-    typeof metadata["width"] === "number" ? metadata["width"] : undefined;
-  const height =
-    typeof metadata["height"] === "number" ? metadata["height"] : undefined;
-
+  const data = await assets.read(imageShape, coverImageId);
+  if (!data) return undefined;
+  const blob = await uploadBlob({
+    data,
+    mimeType: coverMediaType(image.metadata),
+  });
+  const { alt, width, height } = image.metadata;
   return {
     blob,
     ...(alt && { alt }),
@@ -86,83 +69,69 @@ async function uploadCoverImage(
   };
 }
 
-export async function buildBlogAtprotoPostRecord({
-  entity,
-  context,
-  config,
-  client,
-  topics,
-  dryRun = false,
-  pageUrl,
-}: AtprotoProjectionBuildInput): Promise<AtprotoBrainPostRecord> {
-  if (entity.entityType !== "post") {
-    throw new Error(`Expected entityType post, got ${entity.entityType}`);
-  }
+/**
+ * The post's place in its series, as its series page numbers it: among the
+ * public posts in the series, by when they were published.
+ */
+async function seriesPlace(
+  input: EntityAtprotoRecordInput<PostRecord>,
+  definition: PostDefinition,
+  seriesName: string,
+): Promise<number | undefined> {
+  // Public posts only: the record reads at the PDS's scope.
+  const posts = await input.entities.list(definition, { limit: 1000 });
+  const place =
+    posts
+      .filter((post) => getSeriesName(post) === seriesName)
+      .sort(compareBySeriesPosition)
+      .findIndex((post) => post.id === input.entity.id) + 1;
+  return place === 0 ? undefined : place;
+}
 
-  const parsed = parseMarkdownWithFrontmatter(
-    entity.content,
-    blogPostFrontmatterSchema,
-  );
-  const frontmatter = parsed.metadata;
-  const coverImage = await uploadCoverImage(context, entity, client, dryRun);
-
+/** A post as its ai.rizom.brain.post record: its fields and its body. */
+export async function buildBlogAtprotoPostRecord(
+  input: EntityAtprotoRecordInput<PostRecord>,
+  definition: PostDefinition,
+): Promise<AtprotoBrainPostRecord> {
+  const { entity, config, topics, pageUrl } = input;
+  const { metadata } = entity;
+  const coverImage = await uploadCoverImage(input);
+  const seriesName = getSeriesName(entity);
+  const seriesIndex = seriesName
+    ? await seriesPlace(input, definition, seriesName)
+    : undefined;
+  // An essay first published elsewhere keeps that address; otherwise its page here.
+  const canonicalUrl = metadata.canonicalUrl ?? pageUrl;
   return {
     $type: "ai.rizom.brain.post",
-    title: frontmatter.title,
-    summary: frontmatter.excerpt,
-    body: parsed.content,
+    title: metadata.title,
+    summary: metadata.excerpt,
+    body: entity.content,
     format: "text/markdown",
-    ...(config.brainDid && { brainDid: config.brainDid }),
-    ...(config.anchorDid && { anchorDid: config.anchorDid }),
-    // An essay first published elsewhere keeps that address; otherwise its page here.
-    ...((frontmatter.canonicalUrl ?? pageUrl) && {
-      canonicalUrl: frontmatter.canonicalUrl ?? pageUrl,
-    }),
-    ...(topics && topics.length > 0 && { topics }),
+    ...(topics && topics.length > 0 && { topics: [...topics] }),
     ...(coverImage && { coverImage }),
-    ...(frontmatter.seriesName && { series: frontmatter.seriesName }),
-    ...(frontmatter.seriesIndex !== undefined && {
-      seriesIndex: frontmatter.seriesIndex,
-    }),
+    ...(seriesName && { series: seriesName }),
+    ...(seriesIndex !== undefined && { seriesIndex }),
+    ...atprotoProvenance({ config, pageUrl: canonicalUrl }, entity),
+    ...(pageUrl && { pageUrl }),
     sourceEntityType: "post",
-    sourceEntityId: entity.id,
-    createdAt: entity.created,
-    ...(frontmatter.publishedAt && { publishedAt: frontmatter.publishedAt }),
+    ...(metadata.publishedAt && { publishedAt: metadata.publishedAt }),
   };
 }
 
-export function createBlogAtprotoProjection(): AtprotoProjection<AtprotoBrainPostRecord> {
+/**
+ * Post records go out unvalidated, under the canonical post lexicon, once
+ * the post is published.
+ */
+export function postAtproto(
+  definition: () => PostDefinition,
+): EntityAtprotoProjection<PostRecord> {
   return {
-    entityType: "post",
-    collection: "ai.rizom.brain.post",
     lexicon: canonicalAtprotoLexicons["ai.rizom.brain.post"],
     validate: false,
-    isPublishable: (entity): boolean =>
-      entity.metadata["status"] === "published",
-    buildRecord: buildBlogAtprotoPostRecord,
-    onPublished: async ({ entity, context, uri }): Promise<void> => {
-      if (entity.entityType !== "post") {
-        throw new Error(`Expected entityType post, got ${entity.entityType}`);
-      }
-
-      const parsed = parseMarkdownWithFrontmatter(
-        entity.content,
-        blogPostFrontmatterSchema,
-      );
-      const content = blogPostAdapter.createPostContent(
-        {
-          ...parsed.metadata,
-          atprotoUri: uri,
-        },
-        parsed.content,
-      );
-
-      await context.entityService.updateEntity({
-        entity: {
-          ...entity,
-          content,
-        },
-      });
-    },
+    isPublishable: (entity) => entity.metadata.status === "published",
+    // The post definition is read when a record is built, not while the
+    // definition that names this projection is still being made.
+    buildRecord: (input) => buildBlogAtprotoPostRecord(input, definition()),
   };
 }

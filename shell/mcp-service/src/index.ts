@@ -1,4 +1,12 @@
 export { MCPService } from "./mcp-service";
+export { CLI_NAME_META_KEY } from "./mcp-registration";
+export { inputCheckOf } from "./input-check";
+export {
+  PRIVATE_ELSEWHERE_ERROR,
+  actingPermissionLevel,
+  runAtPlaceLevel,
+  runToolAtPlaceLevel,
+} from "./place-level";
 export type { IMCPService, IMCPTransport, ToolInfo } from "./types";
 export type {
   ToolVisibility,
@@ -8,6 +16,7 @@ export type {
   ToolSuccessResponse,
   ToolErrorResponse,
   Tool,
+  ToolAnnotations,
   DirectMcpExposure,
   MCPProtocolMode,
   Resource,
@@ -23,6 +32,8 @@ export {
   toolConfirmationSchema,
   type ToolConfirmation,
   ToolContextRoutingSchema,
+  toolExecuteRequestSchema,
+  type ToolExecuteRequest,
 } from "./types";
 export {
   createTool,
@@ -33,7 +44,14 @@ export {
   type ToolResult,
   type ToolErrorResult,
 } from "./tool-helpers";
-export { mapArgsToInput } from "./schema-map";
+export {
+  cliToolFields,
+  jsonToolFields,
+  mapCliFields,
+  mapArgsToInput,
+  resolveCliToolFlags,
+  type CliToolField,
+} from "./schema-map";
 export {
   ConfirmationArgsStore,
   type ConfirmationArgsValidationResult,

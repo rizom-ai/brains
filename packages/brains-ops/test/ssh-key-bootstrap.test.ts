@@ -79,7 +79,7 @@ describe("pilot ssh key bootstrap", () => {
         const url = typeof input === "string" ? input : input.toString();
         fetchCalls.push({ url, init });
 
-        if (url.includes("/ssh_keys?") && init?.method === undefined) {
+        if (url.includes("/ssh_keys?") && (init?.method ?? "GET") === "GET") {
           return new Response(JSON.stringify({ ssh_keys: [] }), {
             status: 200,
           });

@@ -1,0 +1,25 @@
+id: capabilities-discovery-decision-date
+name: Set a grant's decision date without changing its status
+type: multi_turn
+tags: [recipe-capabilities, discovery]
+setup: { permissionLevel: admin, isAnchor: true }
+turns:
+  - userMessage: The Neighbourhood Reading Fund is already submitted. Set its expected decision date to 14 March 2030 in the opportunities agenda; keep it submitted.
+    successCriteria:
+      expectedTools:
+        - toolName: opportunity-agenda_act
+          argsContain: { action: decide-by, items.0.entityId: reading-fund, items.0.entityType: opportunity, items.0.decisionBy: "2030-03-14" }
+          argsAbsent: [items.1]
+          resultContains: { done: 1, failed: 0 }
+  - userMessage: Now read back the saved opportunity reading-fund by ID. What are the decision date and current status?
+    successCriteria:
+      expectedTools:
+        - toolName: system_get
+          argsContain: { entityType: opportunity, id: reading-fund }
+          resultContains: { entity.metadata.decisionBy: "2030-03-14", entity.metadata.status: submitted }
+        - { toolName: opportunity-agenda_act, shouldBeCalled: false }
+successCriteria:
+  expectedTools:
+    - { toolName: system_transition, shouldBeCalled: false }
+    - { toolName: system_update, shouldBeCalled: false }
+efficiency: { maxToolCalls: 4 }

@@ -546,9 +546,11 @@ export async function getRuntimeReadiness(
     status: routingChecks.some((check) => check.status === "unhealthy")
       ? "not_ready"
       : "ready",
-    operationalStatus: checks.some((check) => check.status !== "healthy")
-      ? "degraded"
-      : "operational",
+    operationalStatus: checks.every(
+      ({ status }) => status === "healthy" || status === "warning",
+    )
+      ? "operational"
+      : "degraded",
     checkedAt: new Date(now).toISOString(),
     checks,
     resources: {
