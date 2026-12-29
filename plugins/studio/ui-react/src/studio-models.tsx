@@ -8,7 +8,13 @@ import {
   type ModelRole,
   type ModelView,
 } from "@brains/contracts/owner-models";
-import { useEffect, useRef, useState, type ReactElement } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ReactElement,
+} from "react";
 import {
   display,
   exposure,
@@ -19,6 +25,8 @@ import {
 } from "./model-options";
 import { ModelPicker } from "./model-picker";
 import { ModelProviders, ModelProviderEditor } from "./model-providers";
+import { modelsPageMachine, type ModelsWork } from "./models-page-machine";
+import { stepped } from "./stepped";
 import { useStudioApi } from "./studio-api-context";
 import {
   accountStyles as styles,
@@ -80,16 +88,30 @@ export default function StudioModels({
   const api = useStudioApi();
   const [view, setView] = useState<ModelView>();
   const [step, setStep] = useState<Step>({ page: "overview" });
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
-  const [restarting, setRestarting] = useState(false);
+  const [work, setWork] = useState<ModelsWork>({ kind: "ready", notice: "" });
+  const move = useCallback(
+    (
+      step: Parameters<typeof modelsPageMachine.next>[1],
+      next: ModelsWork,
+    ): void =>
+      setWork((current) => stepped(modelsPageMachine, current, step, next)),
+    [],
+  );
+  const fail = useCallback(
+    (error: string): void => move("fail", { kind: "failed", error }),
+    [move],
+  );
+  const busy = work.kind === "busy";
+  const restarting = work.kind === "restarting";
+  const hasFailed = work.kind === "failed";
+  const notice = "notice" in work ? work.notice : "";
   const [expanded, setExpanded] = useState(false);
   const [local, setLocal] = useState("");
   const [providersOpen, setProvidersOpen] = useState(false);
   const top = useRef<HTMLDivElement>(null);
   const requested = useRef(false);
   useEffect(() => {
+    if (hasFailed) return undefined;
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
     const started = Date.now();
@@ -107,9 +129,8 @@ export default function StudioModels({
         if (controller.signal.aborted) return;
         if (restarting) {
           if (data.pending) throw new Error("Still restarting");
-          setNotice("Changes applied.");
           setView(data);
-          setRestarting(false);
+          move("apply", { kind: "ready", notice: "Changes applied." });
           return;
         }
         // Only follow progress. An open picker must stay bound to the revision it saw.
@@ -124,7 +145,7 @@ export default function StudioModels({
           schedule();
           return;
         }
-        setError(
+        fail(
           restarting
             ? "Still waiting for the Brain. Reload or ask your operator to check startup."
             : initial
@@ -139,10 +160,10 @@ export default function StudioModels({
       controller.abort();
       clearTimeout(timer);
     };
-  }, [api, restarting]);
+  }, [api, restarting, hasFailed, move, fail]);
   function go(next: Step): void {
     setStep(next);
-    setNotice("");
+    move("tell", { kind: "ready", notice: "" });
     top.current?.focus();
   }
   const back = (): void => go({ page: "overview" });
@@ -167,15 +188,15 @@ export default function StudioModels({
       if (!response.ok) throw new Error("Unavailable");
       const data = modelViewSchema.parse(await response.json());
       if (data.revision !== revision) {
-        setError(conflict);
+        fail(conflict);
         return;
       }
       setView(data);
       if (step.page === "provider") back();
-      setNotice(message);
+      move("tell", { kind: "ready", notice: message });
     } catch {
       // The account may already be saved. Do not replay it.
-      setError(uncertain);
+      fail(uncertain);
     }
   }
   const task =
@@ -194,12 +215,13 @@ export default function StudioModels({
   const rebuild =
     !!view?.index && changed.some((item) => item.role === "embeddingModel");
   const disabled =
-    busy || !!error || !view?.writable || !window.isSecureContext;
+    busy || hasFailed || !view?.writable || !window.isSecureContext;
   async function apply(now: boolean): Promise<void> {
     if (!view || disabled || requested.current) return;
     requested.current = true;
-    setBusy(true);
-    setNotice("");
+    move("start", { kind: "busy", notice: "" });
+    const finish = (told: string): void =>
+      move("finish", { kind: "ready", notice: told });
     try {
       let saved = view;
       if (step.page === "review") {
@@ -214,7 +236,7 @@ export default function StudioModels({
           }),
         });
         if (!response.ok) {
-          setError(
+          fail(
             response.status === 409
               ? conflict
               : response.status === 422
@@ -228,31 +250,33 @@ export default function StudioModels({
       }
       back();
       if (!saved.pending) {
-        setNotice("Saved. No restart needed.");
+        finish("Saved. No restart needed.");
         return;
       }
-      if (!now || !saved.canRestart) return;
+      if (!now || !saved.canRestart) {
+        finish("");
+        return;
+      }
       const response = await post({
         action: "restart",
         revision: saved.revision,
       });
       if (response.status === 423) {
-        setNotice(
+        finish(
           "Saved. The Brain is busy with a job or indexing. Try applying again when it finishes.",
         );
         return;
       }
       if (response.status !== 202) {
-        setError(response.status === 409 ? conflict : uncertain);
+        fail(response.status === 409 ? conflict : uncertain);
         return;
       }
-      setRestarting(true);
+      move("restart", { kind: "restarting" });
     } catch {
       // No automatic retries on ambiguous writes.
-      setError(uncertain);
+      fail(uncertain);
     } finally {
       requested.current = false;
-      setBusy(false);
     }
   }
   function row(data: ModelView, item: Task): ReactElement {
@@ -321,12 +345,12 @@ export default function StudioModels({
           }
         />
       </div>
-      {error ? (
+      {work.kind === "failed" ? (
         <div
           role="alert"
           className={css("", styles.feedback, styles.feedbackError)}
         >
-          {error}{" "}
+          {work.error}{" "}
           <Button variant="link" onClick={() => window.location.reload()}>
             Reload
           </Button>
@@ -414,9 +438,9 @@ export default function StudioModels({
                         variant="link"
                         disabled={busy || !window.isSecureContext}
                         onClick={async () => {
-                          setBusy(true);
+                          move("start", { kind: "busy", notice });
                           setLocal(await checkLocal());
-                          setBusy(false);
+                          move("finish", { kind: "ready", notice });
                         }}
                       >
                         Check local runtime

@@ -5,6 +5,13 @@ import type { ChatClient, ChatContinuity } from "@brains/contracts/chat";
 import { ChatRecovery, chatRecoveryMessage } from "./chat-recovery";
 import { studioPrincipalId } from "./ui-utils";
 import type { StudioChatDraftStore } from "./studio-chat-drafts";
+import {
+  draftRequestMachine,
+  draftSyncMachine,
+  type DraftRequest,
+  type DraftSync,
+} from "./chat-draft-sync-machine";
+import { stepped } from "./stepped";
 import { chatClass, chatLayout } from "./studio-chat-layout.styles";
 
 /** One serialized writer per open draft. Never move upload references between devices. */
@@ -29,26 +36,39 @@ export function ChatDraftSync({
     if (!principal) return;
     const recovery = new ChatRecovery();
     const text = (): string => store.read(draftKey).text;
-    let base: ChatContinuity["draft"] | undefined;
-    let alternate: ChatContinuity["draft"] | undefined;
-    let busy = false,
-      queued = false,
-      closed = false,
+    // Known sync state and request are kept apart: edits, a retry and leaving
+    // the page can each ask for a request while one still runs.
+    const now: { sync: DraftSync; request: DraftRequest } = {
+      sync: { kind: "unread" },
+      request: "resting",
+    };
+    const move = (
+      step: Parameters<typeof draftSyncMachine.next>[1],
+      next: DraftSync,
+    ): void => {
+      now.sync = stepped(draftSyncMachine, now.sync, step, next);
+    };
+    const queue = (): void => {
+      now.request = draftRequestMachine.take(now.request, "queue");
+    };
+    let closed = false,
       dirty = false;
     let last = text();
-    // A dropped response may hide a committed write. Even when the user has
-    // reverted to the previous text, compare revisions before accepting a read.
-    let uncertainWrite = false;
     let timer: number | undefined;
     const flush = async (): Promise<void> => {
-      if (alternate || (closed && !dirty)) return;
-      if (busy) {
-        queued = true;
+      const { sync: known } = now;
+      if (known.kind === "conflict" || (closed && !dirty)) return;
+      if (now.request !== "resting") {
+        queue();
         return;
       }
-      busy = true;
+      now.request = draftRequestMachine.take(now.request, "start");
       const value = last;
-      const writing = base && (uncertainWrite || value !== base.text);
+      const base = known.kind === "unread" ? undefined : known.base;
+      // A dropped response may hide a committed write. Even when the user has
+      // reverted to the previous text, compare revisions before accepting a read.
+      const writing =
+        base && (known.kind === "uncertain" || value !== base.text);
       try {
         if (writing && value.length > 32000) {
           recovery.reset();
@@ -58,7 +78,7 @@ export function ChatDraftSync({
             );
           return;
         }
-        if (writing) uncertainWrite = true;
+        if (writing) move("write", { kind: "uncertain", base });
         const result = await sync({
           expectedUserId: principal,
           session,
@@ -66,7 +86,7 @@ export function ChatDraftSync({
             ? { draft: { revision: base.revision, text: value } }
             : {}),
         });
-        uncertainWrite = false;
+        if (base) move("learn", { kind: "known", base });
         recovery.reset();
         if (!closed) setNotice("");
         const remote = result.draft;
@@ -83,7 +103,7 @@ export function ChatDraftSync({
             remote.text !== last &&
             (last || dirty))
         ) {
-          alternate = remote;
+          move("clash", { kind: "conflict", remote });
           if (!closed) setConflict(remote);
           return;
         }
@@ -93,14 +113,14 @@ export function ChatDraftSync({
           last !== remote.text
         ) {
           if (closed) {
-            queued = false;
+            now.request = draftRequestMachine.take(now.request, "drop");
             return;
           }
           last = remote.text;
           store.update(draftKey, { text: last });
         }
-        base = remote;
-        if (last !== remote.text) queued = true;
+        move("learn", { kind: "known", base: remote });
+        if (last !== remote.text) queue();
       } catch (cause) {
         if (!closed)
           setNotice(
@@ -109,21 +129,19 @@ export function ChatDraftSync({
               : chatRecoveryMessage(cause, "Draft sync"),
           );
       } finally {
-        busy = false;
-        if (queued) {
-          queued = false;
-          void flush();
-        }
+        const isAgain = now.request === "running-again";
+        now.request = draftRequestMachine.take(now.request, "end");
+        if (isAgain) void flush();
       }
     };
     resolve.current = (choice): void => {
       recovery.reset();
-      if (alternate) {
-        base = alternate;
-        alternate = undefined;
+      if (now.sync.kind === "conflict") {
+        const { remote } = now.sync;
+        move("choose", { kind: "known", base: remote });
         setConflict(undefined);
         if (choice === "remote") {
-          last = base.text;
+          last = remote.text;
           store.update(draftKey, { text: last });
         }
       }
@@ -152,7 +170,9 @@ export function ChatDraftSync({
       window.removeEventListener("focus", refresh);
       window.removeEventListener("pagehide", refresh);
       window.clearTimeout(timer);
-      if (dirty && (uncertainWrite || last !== base?.text)) void flush();
+      const { sync: known } = now;
+      if (dirty && (known.kind !== "known" || last !== known.base.text))
+        void flush();
     };
   }, [principal, draftKey, store, sync, session]);
   if (!conflict && !notice) return null;

@@ -17,6 +17,7 @@ import {
   type PushKind,
   type PushResult,
 } from "./push-delivery";
+import { PushSources } from "./push-sources";
 
 /** Delay before retry number `failures`, or undefined to wait for the next
  * Inbox change. Roughly 1 s, 4 s, 16 s … capped at 5 minutes, 8 attempts. */
@@ -126,14 +127,11 @@ type Runtime = Pick<ServiceRuntime, "auth" | "hasPlugin" | "inbox" | "logger">;
  * a subscription that another tab disabled or replaced while delivery ran. */
 export class StudioPush {
   private scanning = false;
-  private readonly pending = new Set<string>();
+  private readonly sources = new PushSources();
   private readonly recentTests = new Set<string>();
   private timer: ReturnType<typeof setTimeout> | undefined;
   private stopped = false;
   private subscribed = true;
-  /** Each failing source backs off on its own, so it never holds back another. */
-  private readonly failures = new Map<string, number>();
-  private readonly retries = new Map<string, ReturnType<typeof setTimeout>>();
 
   private readonly runtime: Runtime;
   private readonly store: Store;
@@ -195,24 +193,20 @@ export class StudioPush {
   stop(): void {
     this.stopped = true;
     clearTimeout(this.timer);
-    this.pending.clear();
-    for (const retry of this.retries.values()) clearTimeout(retry);
-    this.retries.clear();
+    this.sources.stop();
   }
 
-  /** A change to a source waiting for its retry is read by that retry. */
-  private schedule(id: string, delay = 500): void {
-    if (this.stopped || !this.subscribed || this.retries.has(id)) return;
-    this.pending.add(id);
-    this.flush(delay);
+  private schedule(id: string): void {
+    if (this.stopped || !this.subscribed) return;
+    this.sources.changed(id);
+    this.flush(500);
   }
 
   private flush(delay: number): void {
-    if (this.timer || this.scanning || !this.pending.size) return;
+    if (this.timer || this.scanning || !this.sources.hasQueued()) return;
     this.timer = setTimeout(() => {
       this.timer = undefined;
-      const ids = new Set(this.pending);
-      this.pending.clear();
+      const ids = this.sources.take();
       if (!ids.size) return;
       void this.scan(ids).then(
         (failed) => this.settle(ids, failed),
@@ -231,30 +225,22 @@ export class StudioPush {
     scanned: ReadonlySet<string>,
     failed: ReadonlySet<string>,
   ): void {
-    for (const id of scanned) if (!failed.has(id)) this.failures.delete(id);
+    for (const id of scanned) if (!failed.has(id)) this.sources.done(id);
     for (const id of failed) this.retry(id);
+    this.flush(500);
   }
 
   private retry(id: string): void {
-    if (this.stopped || this.retries.has(id)) return;
-    const failures = (this.failures.get(id) ?? 0) + 1;
-    const delay = this.retryDelay(failures);
+    if (this.stopped) return;
+    const delay = this.retryDelay(this.sources.failed(id));
     if (delay === undefined) {
-      this.failures.delete(id);
+      this.sources.done(id);
       this.runtime.logger.warn(
         "Studio Inbox notification deferred until the next Inbox change",
       );
       return;
     }
-    this.failures.set(id, failures);
-    // A change queued while it failed is read by the retry, not sooner.
-    this.pending.delete(id);
-    const timer = setTimeout(() => {
-      this.retries.delete(id);
-      this.schedule(id, 0);
-    }, delay);
-    timer.unref();
-    this.retries.set(id, timer);
+    this.sources.retry(id, delay, () => this.flush(0));
   }
 
   private async keys(): Promise<z.output<typeof keySchema>> {
@@ -537,7 +523,7 @@ export class StudioPush {
     if (this.stopped) return failed;
     if (this.scanning) {
       // The running scan's finally picks these up as a new batch.
-      for (const id of ids ?? []) this.pending.add(id);
+      for (const id of ids ?? []) this.sources.changed(id);
       return failed;
     }
     this.scanning = true;

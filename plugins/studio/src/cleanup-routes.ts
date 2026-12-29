@@ -27,17 +27,42 @@ import type {
   StudioRequestAccess,
 } from "./editor-contracts";
 import { jsonResponse } from "./editor-response";
+import {
+  defineStateMachine,
+  type StateMachine,
+} from "@brains/utils/state-machine";
 import type { ApiRoute } from "./editor-route-guard";
 import type { ArtifactReview, StudioContext } from "./studio-context";
 
+/** Where a ticket stands; reviewed once its retry was shown to its reader. */
+type TicketState =
+  | { kind: "issued" }
+  | { kind: "reviewed"; jobId: string; approval: Record<string, unknown> }
+  | { kind: "consumed" };
 interface Ticket {
   candidate: Candidate;
   owner: string;
   expires: number;
   version: string;
   target?: ReviewTarget;
-  retry?: { jobId: string; approval: Record<string, unknown> };
+  state: TicketState;
 }
+/** One confirmed change per ticket. One left alone expires as it stands. */
+export const cleanupTicketMachine: StateMachine<
+  TicketState["kind"],
+  "review" | "retry" | "apply"
+> = defineStateMachine({
+  name: "cleanup ticket",
+  initial: ["issued"],
+  states: ["issued", "reviewed", "consumed"],
+  steps: {
+    review: { from: ["issued", "reviewed"], to: "reviewed" },
+    /** Only what was reviewed can be retried. */
+    retry: { from: ["reviewed"], to: "consumed" },
+    /** Remove its entry, or replace its copy in a draft. */
+    apply: { from: ["issued", "reviewed"], to: "consumed" },
+  },
+});
 
 function owner(access: StudioRequestAccess): string {
   return JSON.stringify([
@@ -119,12 +144,30 @@ export function cleanupRoutes({
       tickets.set(id, {
         candidate,
         ...(target && { target }),
+        state: { kind: "issued" },
         version: version(review),
         owner: owner(access),
         expires: now + 10 * 60_000,
       });
       return id;
     };
+  }
+  /** A ticket its own reader can still use. */
+  function held(id: string, access: StudioRequestAccess): Ticket | undefined {
+    const ticket = tickets.get(id);
+    return ticket?.owner === owner(access) && ticket.expires > Date.now()
+      ? ticket
+      : undefined;
+  }
+  /** Before the first await, so that no second request finds it. */
+  function consume(
+    id: string,
+    ticket: Ticket,
+    step: "retry" | "apply",
+  ): boolean {
+    if (!cleanupTicketMachine.can(ticket.state.kind, step)) return false;
+    ticket.state = { kind: "consumed" };
+    return tickets.delete(id);
   }
   function privatePage(page: unknown): Response {
     const response = jsonResponse(page);
@@ -162,18 +205,13 @@ export function cleanupRoutes({
         const raw: unknown = await request.json().catch(() => null);
         const more = cleanupMoreSchema.safeParse(raw);
         if (more.success) {
-          const ticket = tickets.get(more.data.ticket);
+          const ticket = held(more.data.ticket, access);
           const stale = (): Response =>
             jsonResponse(
               { error: "Check the list again to see more uses." },
               409,
             );
-          if (
-            ticket?.target?.kind !== "uses" ||
-            ticket.owner !== owner(access) ||
-            ticket.expires <= Date.now()
-          )
-            return stale();
+          if (ticket?.target?.kind !== "uses") return stale();
           const context = getContext();
           const { candidate, target } = ticket;
           try {
@@ -215,7 +253,7 @@ export function cleanupRoutes({
         const replacement = cleanupReplaceSchema.safeParse(raw);
         if (replacement.success) {
           const id = replacement.data.ticket;
-          const ticket = tickets.get(id);
+          const ticket = held(id, access);
           const stale = (): Response =>
             jsonResponse(
               {
@@ -226,11 +264,9 @@ export function cleanupRoutes({
             );
           if (
             ticket?.target?.kind !== "replace" ||
-            ticket.owner !== owner(access) ||
-            ticket.expires <= Date.now()
+            !consume(id, ticket, "apply")
           )
             return stale();
-          tickets.delete(id);
           const {
             candidate,
             target: { draft },
@@ -271,7 +307,7 @@ export function cleanupRoutes({
         const retry = cleanupRetrySchema.safeParse(raw);
         if (retry.success) {
           const { ticket: id, action } = retry.data;
-          const ticket = tickets.get(id);
+          const ticket = held(id, access);
           const unavailable = (): Response =>
             jsonResponse(
               {
@@ -281,17 +317,15 @@ export function cleanupRoutes({
               409,
             );
           if (
-            ticket?.owner !== owner(access) ||
-            ticket.expires <= Date.now() ||
+            !ticket ||
             ticket.target ||
             ticket.candidate.entityType !== "refined-note"
           )
             return unavailable();
-          const saved = ticket.retry;
-          if (action === "retry") {
-            if (!saved) return unavailable();
-            tickets.delete(id);
-          }
+          const saved =
+            ticket.state.kind === "reviewed" ? ticket.state : undefined;
+          if (action === "retry" && !consume(id, ticket, "retry"))
+            return unavailable();
           const context = getContext();
           if (
             !(await canPerformEntityAction(
@@ -324,7 +358,13 @@ export function cleanupRoutes({
             action === "retry" ? saved?.approval : undefined,
           );
           if (action === "review-retry" && result?.status === "confirm") {
-            ticket.retry = { jobId: input.jobId, approval: result.approval };
+            if (!cleanupTicketMachine.can(ticket.state.kind, "review"))
+              return unavailable();
+            ticket.state = {
+              kind: "reviewed",
+              jobId: input.jobId,
+              approval: result.approval,
+            };
             return jsonResponse({
               summary: result.summary,
               preview: result.preview,
@@ -342,12 +382,8 @@ export function cleanupRoutes({
           );
         const selected = [];
         for (const id of parsed.data.tickets) {
-          const ticket = tickets.get(id);
-          if (
-            ticket?.owner !== owner(access) ||
-            ticket.target ||
-            ticket.expires <= Date.now()
-          )
+          const ticket = held(id, access);
+          if (!ticket || ticket.target)
             return jsonResponse(
               { error: "This review expired. Check the list again." },
               409,
@@ -355,7 +391,7 @@ export function cleanupRoutes({
           selected.push({ id, ticket });
         }
         // Claim the whole selection before the first await, including duplicate submissions.
-        for (const { id } of selected) tickets.delete(id);
+        for (const { id, ticket } of selected) consume(id, ticket, "apply");
         const results: CleanupResult = [];
         for (const { id, ticket } of selected) {
           request.signal.throwIfAborted();

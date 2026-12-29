@@ -193,3 +193,19 @@ it("does not restore inaccessible text or silently truncate oversized drafts", a
   expect(a.hasDocument()).toBe(false);
   expect(a.snapshot().status).toBe("failed");
 });
+it("still says a draft is too large when a write under way fails meanwhile", async () => {
+  const { device, server } = fixture();
+  const a = device();
+  a.open(entry, "");
+  await a.flush();
+  const delay = Promise.withResolvers<void>();
+  server.delay = delay.promise;
+  a.edit({ body: "short" });
+  const writing = a.flush();
+  a.edit({ body: "x".repeat(250001) });
+  server.offline = true;
+  delay.resolve();
+  expect(await writing).toBe(false);
+  expect(a.snapshot().status).toBe("too-large");
+  expect(a.atRisk()).toBe(true);
+});
