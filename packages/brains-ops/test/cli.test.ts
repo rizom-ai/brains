@@ -537,7 +537,9 @@ discord:
     });
 
     expect(result.success).toBe(true);
-    expect(result.message).toBe("Added bob to cohort-1");
+    expect(result.message).toBe(
+      "Added bob to cohort-1. No content repository: set up its off-server backup before real use.",
+    );
     expect(await readFile(join(root, "users/bob.yaml"), "utf8")).toContain(
       "enabled: true",
     );
@@ -572,10 +574,12 @@ discord:
       expect(result.success).toBe(true);
       expect(result.message).not.toContain(email);
       expect(result.message).toContain("No server created or email sent");
+      expect(result.message).toContain("set up its off-server backup");
       const file = join(root, "users/orchard.yaml");
       const content = await readFile(file, "utf8");
       expect(fromYaml(content)).toEqual({
         handle: "orchard",
+        contentRepoOverride: false,
         anchorKind: kind,
         setup: { delivery: "email", email },
         anchorProfile: { name: "Orchard" },

@@ -32,6 +32,7 @@ describe("addPilotUser", () => {
     expect(result.addedToCohort).toBe(true);
     expect(await readFile(join(root, "users", "bob.yaml"), "utf8")).toBe(
       `handle: bob
+contentRepoOverride: false
 anchorProfile:
   name: Bob
 discord:
@@ -72,6 +73,7 @@ discord:
 
     expect(await readFile(join(root, "users", "bob.yaml"), "utf8")).toBe(
       `handle: bob
+contentRepoOverride: false
 anchorProfile:
   name: Bob
 discord:
@@ -97,6 +99,7 @@ discord:
 
     expect(await readFile(join(root, "users", "bob.yaml"), "utf8")).toBe(
       `handle: bob
+contentRepoOverride: false
 anchorProfile:
   name: Bob
 discord:

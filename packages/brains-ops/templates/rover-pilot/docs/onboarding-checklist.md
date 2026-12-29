@@ -12,6 +12,7 @@
    - The default scaffold writes `discord.enabled: false` and does not add `discordBotToken` to the per-user secrets template.
    - To enable Discord, add `--discord`. If the user should be an anchor on Discord, also add `--anchor-id <discord-user-id>`; `--anchor-id` alone still enables Discord for compatibility.
    - The command creates `users/<handle>.yaml`, `users/<handle>.secrets.yaml`, and the cohort membership without duplicating existing entries.
+   - The user has no content repo (`contentRepoOverride: false`): the brain keeps its content history on its own server. Set up its off-server backup before real use. To give the user a repo named after the handle instead, remove that line before the first deploy.
 5. Edit the generated user file if the anchor profile needs richer metadata.
    - Set `setup.delivery: email` and `setup.email` so the user gets the passkey setup email — this is the default onboarding path.
    - For ATProto publishing, add `atproto.identifier` to the user file; put only `atprotoAppPassword` in the per-user secrets file.
@@ -28,7 +29,7 @@
     - `https://<handle>.rizom.ai/health/operate` returns `200`
     - `https://<handle>.rizom.ai/chat` loads the web chat and accepts passkey sign-in
     - unauthenticated `POST https://<handle>.rizom.ai/mcp` returns the expected auth failure
-    - content repo exists and runtime sync is healthy
+    - an off-server backup is stored, or the user's content repo exists and runtime sync is healthy
     - background jobs are not repeatedly failing, except for expected missing optional integrations
     - when `site` is selected, the browser/Studio surfaces load and the initial app-managed site build completes
 14. For fleet upgrades, edit `pilot.yaml.brainVersion` and push once; CI rebuilds the required default/site image tags, refreshes generated user env files, and redeploys affected users. Every external site and theme package keeps its own required exact version pin and never follows the brain version implicitly.
