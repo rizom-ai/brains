@@ -14,6 +14,7 @@ import {
   DialogContent,
   DialogTitle,
 } from "@brains/app-ui-react";
+import { ApplicationCheck } from "./project-followup";
 import { useQueryClient } from "@tanstack/react-query";
 import { audienceField, type EntityDetail, type EntityTypeInfo } from "./api";
 import { visibleFieldValues } from "./entity-fields";
@@ -124,8 +125,8 @@ export function DocumentEditor({
   );
   if (
     !type?.capabilities.canRead ||
-    !type.capabilities.canUpdate ||
-    !type.hasBody
+    (!document.draft.application &&
+      (!type.capabilities.canUpdate || !type.hasBody))
   )
     return (
       <p role="status">This canvas is unavailable with your current access.</p>
@@ -236,7 +237,15 @@ function Editor({
     setBusy(false);
   };
   const save = async (): Promise<void> => {
-    if (!changed || busy || conflict || outdated || committed) return;
+    if (
+      draft.application ||
+      !changed ||
+      busy ||
+      conflict ||
+      outdated ||
+      committed
+    )
+      return;
     setBusy(true);
     setError("");
     try {
@@ -286,7 +295,9 @@ function Editor({
       setBusy(false);
     }
   };
-  const title = entry.displayTitle ?? id;
+  const title =
+    (draft.application ? "Private application · " : "") +
+    (entry.displayTitle ?? id);
   const notice = (
     <div className={chatClass("", chatLayout.actions)}>
       <small role="status">
@@ -305,6 +316,7 @@ function Editor({
                     : "Draft synced"}
         {outdated ? " · Saved entry changed" : ""}
       </small>
+      {draft.application && <ApplicationCheck sources={draft.application} />}
       {status === "failed" && !conflict && !committed && (
         <Button
           type="button"
@@ -352,21 +364,25 @@ function Editor({
           </Button>
         </>
       )}
-      {expanded && outdated && !conflict && !committed && (
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          disabled={busy}
-          onClick={() => {
-            canvas.rebase(current);
-            setLatest(undefined);
-            setError("");
-          }}
-        >
-          Use latest as comparison base
-        </Button>
-      )}
+      {expanded &&
+        !draft.application &&
+        outdated &&
+        !conflict &&
+        !committed && (
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={busy}
+            onClick={() => {
+              canvas.rebase(current);
+              setLatest(undefined);
+              setError("");
+            }}
+          >
+            Use latest as comparison base
+          </Button>
+        )}
     </div>
   );
   const input = {
@@ -411,7 +427,7 @@ function Editor({
               setExpanded(true);
             }}
           >
-            Compare &amp; save
+            {draft.application ? "Review application" : "Compare & save"}
           </Button>
           {rewrite}
           <Button
@@ -497,7 +513,7 @@ function Editor({
         {!folded && (
           <>
             <strong>{title}</strong>
-            {body.length > 30000 && (
+            {!draft.application && body.length > 30000 && (
               <small>
                 Ask for edits supports up to 30,000 characters. You can still
                 compare and save this entry.
@@ -530,9 +546,11 @@ function Editor({
         <div className={chatClass("", chatLayout.reader, chatLayout.editRoom)}>
           <div className={chatClass("", chatLayout.readerHead)}>
             <span className={chatClass("", chatLayout.reviewFlag)}>
-              Edit entry · {entityType}
+              {draft.application
+                ? "Private draft · not submitted"
+                : `Edit entry · ${entityType}`}
             </span>
-            <DialogTitle>{entry.displayTitle ?? id}</DialogTitle>
+            <DialogTitle>{title}</DialogTitle>
             {notice}
           </div>
           <div className={chatClass("", chatLayout.split)}>
@@ -618,16 +636,18 @@ function Editor({
                 >
                   Keep beside chat
                 </Button>
-                <Button
-                  type="button"
-                  disabled={
-                    !changed || busy || !!conflict || outdated || committed
-                  }
-                  xstyle={chatLayout.confirmButton}
-                  onClick={() => void save()}
-                >
-                  {busy ? "Saving…" : "Save entry"}
-                </Button>
+                {!draft.application && (
+                  <Button
+                    type="button"
+                    disabled={
+                      !changed || busy || !!conflict || outdated || committed
+                    }
+                    xstyle={chatLayout.confirmButton}
+                    onClick={() => void save()}
+                  >
+                    {busy ? "Saving…" : "Save entry"}
+                  </Button>
+                )}
               </>
             )}
           </div>

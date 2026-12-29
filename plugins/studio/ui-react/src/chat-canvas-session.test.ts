@@ -51,6 +51,22 @@ function fixture(): {
     });
   return { device, server };
 }
+it("restores an application separately from its opportunity and never replaces human edits", async () => {
+  const { device } = fixture();
+  const a = device();
+  await a.flush(true);
+  const refs = [{ entityType: "opportunity", id: "one", updated: "today" }];
+  a.application({ ...entry, entityType: "opportunity" }, "Budget", refs);
+  a.edit({ body: "Edited" });
+  a.application({ ...entry, entityType: "opportunity" }, "Replace", refs);
+  await a.flush();
+  const b = device();
+  await b.flush(true);
+  expect(b.snapshot().document?.draft).toMatchObject({
+    application: refs,
+    body: "Edited",
+  });
+});
 it("recognizes an acknowledged revision after a lost canvas response without duplicating the edit", async () => {
   let remote: ChatCanvasState = { revision: "", value: null };
   let requests = 0;

@@ -40,6 +40,7 @@ import type { WebRouteDefinition } from "@brains/sdk/internal/interface-runtime"
 import { jsonResponse } from "./editor-response";
 import { reviewInput } from "./room-review-contract";
 import { reviewDiscussion, draftSchema } from "./room-review";
+import { requestAction } from "./chat-request";
 import { planAction } from "./room-plan-contract";
 import type { RoomPlan } from "./room-plan";
 import { tellMissed } from "./room-missed";
@@ -271,12 +272,39 @@ export function roomsRoutes({
     ),
     ownPost(
       "room-plan",
-      z.strictObject({ expectedUserId, plan: planAction }),
+      z.strictObject({ expectedUserId, plan: planAction.or(requestAction) }),
       async ({ plan }, { userId, principal: owner }) => {
         if (!roomPlan)
           return jsonResponse({ error: "Private settings unavailable" }, 503);
         const conflict = (): Response =>
           jsonResponse({ error: "Refresh to check settings" }, 409);
+        if ("session" in plan) {
+          const view = await ask().request(roomsListContract, { userId });
+          if (view.status !== "answered") return conflict();
+          const result = await roomPlan.request(
+            owner,
+            view.data.rooms,
+            plan,
+            async (p) => {
+              const sent = await ask().request(roomSendContract, {
+                roomId: p.roomId,
+                userId,
+                text: p.text,
+                sendId: p.id,
+                directRecipient: p.recipient,
+              });
+              return sent.status === "answered"
+                ? sent.data.messageId
+                : undefined;
+            },
+          );
+          if (result === "unconfirmed")
+            return jsonResponse(
+              { error: "Check the conversation first", code: result },
+              409,
+            );
+          return result ? jsonResponse(result) : conflict();
+        }
         if (["monitor", "unmonitor", "report"].includes(plan.kind)) {
           const result = await roomPlan.change(owner, [], plan);
           return result ? jsonResponse(result) : conflict();

@@ -23,6 +23,9 @@ import { createMockShell } from "@brains/plugins/test";
 import { StudioWorkspaceRegistry } from "@brains/sdk/internal/service-runtime";
 import { studioRoomPath } from "../src/chat-workspace";
 import { createEditorRoutes } from "../src/editor-routes";
+import { RoomPlan } from "../src/room-plan";
+import { RoomVault } from "../src/room-vault";
+import { planView } from "../src/room-plan-contract";
 import { RoomAssignments } from "../src/room-assignments";
 import { relatedMessage } from "../src/room-missed";
 import { studioContextOn } from "./studio-plugins";
@@ -44,7 +47,83 @@ function carries(channel: string, data: unknown): void {
   });
 }
 
+test("only an approved private request reaches the room contract, with the reviewed text and recipient", async () => {
+  const rows = new Map<string, string>();
+  const roomPlan = new RoomPlan(
+    new RoomVault(
+      {
+        get: async (k): Promise<string | null> => rows.get(k) ?? null,
+        setIfNotExists: async (k, v): Promise<boolean> =>
+          !rows.has(k) && !!rows.set(k, v),
+        compareAndSet: async (k, v, n): Promise<boolean> =>
+          rows.get(k) === v && !!rows.set(k, n),
+      },
+      { seal: (s): string => s, open: (s): string => s },
+    ),
+    undefined,
+    async (_, session) => session === "private",
+  );
+  const other = { name: "Maria", id: "@maria:brain" };
+  carries(roomsListContract.name, {
+    rooms: [
+      {
+        id: ROOM,
+        kind: "person",
+        name: other.name,
+        access: "ready",
+        directRecipient: other.id,
+        people: [{ id: "@ada:brain", is: "you", name: "Ada" }, other],
+      },
+    ],
+    people: [],
+    teams: [],
+    invitations: [],
+  });
+  carries(roomSendContract.name, { messageId: "$sent" });
+  const prepare = {
+    kind: "prepare",
+    session: "private",
+    roomId: ROOM,
+    recipient: other.id,
+    text: "Can you confirm the budget?",
+  };
+  const act = (plan: unknown): ReturnType<typeof call> =>
+    call("room-plan", { roomPlan, body: { expectedUserId: "ada", plan } });
+  const prepared = await act(prepare);
+  expect(prepared.status, JSON.stringify(prepared.body)).toBe(200);
+  const pending = planView.parse(prepared.body).proposal;
+  if (!pending) throw new Error("No proposal");
+  const approve = { kind: "send", session: "private", id: pending.id };
+  expect((await act({ ...approve, text: "Not reviewed" })).status).toBe(400);
+  expect((await act({ ...approve, session: "shared" })).status).toBe(409);
+  expect(asked.every((a) => JSON.stringify(a) === '{"userId":"ada"}')).toBe(
+    true,
+  );
+  expect((await act(approve)).body).toMatchObject({
+    proposal: { messageId: "$sent" },
+  });
+  expect(asked.at(-1)).toEqual({
+    roomId: ROOM,
+    userId: "ada",
+    text: prepare.text,
+    directRecipient: other.id,
+    sendId: pending.id,
+  });
+  // Sent once: a second try is refused, never reported as not sent.
+  expect(await act(approve)).toMatchObject({
+    status: 409,
+    body: { code: "unconfirmed" },
+  });
+  const again = planView.parse((await act(prepare)).body).proposal;
+  expect(
+    (await act({ ...approve, kind: "cancel", id: again?.id })).status,
+  ).toBe(200);
+  const gone = await act({ ...approve, id: again?.id });
+  expect(gone.status).toBe(409);
+  expect(gone.body).not.toHaveProperty("code");
+});
 interface CallOptions {
+  roomPlan?: RoomPlan;
   assignments?: RoomAssignments;
   body?: unknown;
   origin?: string;
@@ -68,6 +147,7 @@ async function respond(
   const routes = createEditorRoutes({
     routePath: "/studio",
     assignments: options.assignments,
+    roomPlan: options.roomPlan,
     getContext: () => context,
     getEntityDisplay: () => undefined,
     workspaceRegistry: new StudioWorkspaceRegistry(),

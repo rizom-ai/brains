@@ -55,6 +55,25 @@ const items = (
   }).map(({ title, detail }) => `${title} | ${detail}`);
 
 describe("what is in For you", () => {
+  it("points to affected requirements without claiming they are resolved", () => {
+    const monitoring = {
+      id: "m",
+      expires: Date.now() + 5000,
+      last: 1,
+      daily: 2,
+      weekly: 3,
+      failed: false,
+      session: "chat",
+      changed: 1,
+      requirements: ["Budget", "Permission"],
+    };
+    expect(items({ plan: { ...plan, monitoring } })).toContain(
+      "Project evidence changed | Check again: Budget, Permission",
+    );
+    expect(
+      items({ plan: { ...plan, monitoring: { ...monitoring, expires: 1 } } }),
+    ).toEqual(items());
+  });
   it("is one list: to decide, asked, promised", () => {
     expect(items()).toEqual([
       "Newsletter | The brain waits for your approval",

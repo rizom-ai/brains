@@ -89,6 +89,8 @@ export interface Room {
   /** For a chat with one person or the brain, their name. */
   name: string;
   access: RoomAccess;
+  /** Confirmed one-to-one audience, excluding invitations. */
+  directRecipient?: string | undefined;
   /** The entry it is about, which not everyone here may still read. */
   about?: RoomEntry | undefined;
   /** Whoever reads this channel reads along, and can write here. */
@@ -110,6 +112,7 @@ export interface Room {
         preview: string;
         mentioned: boolean;
         fresh: boolean;
+        replyTo?: string | undefined;
         thread?: string | undefined;
       }[]
     | undefined;
@@ -200,6 +203,7 @@ export const roomSchema: z.ZodType<Room, Room> = z.object({
   kind: z.enum(["team", "group", "room", "person", "brain"]),
   name: z.string().min(1),
   access: z.enum(["ready", "starting", "left", "keys-elsewhere", "over"]),
+  directRecipient: z.string().optional(),
   about: roomEntrySchema.optional(),
   door: z.object({ app: z.string(), channel: z.string() }).optional(),
   teams: z.array(roomTeamSchema).optional(),
@@ -213,6 +217,7 @@ export const roomSchema: z.ZodType<Room, Room> = z.object({
         preview: z.string().max(240),
         mentioned: z.boolean(),
         fresh: z.boolean(),
+        replyTo: z.string().optional(),
         thread: z.string().optional(),
       }),
     )
@@ -725,14 +730,21 @@ export const roomMarkContract: BusContract<
   response: z.object({ messageId: z.string().min(1) }),
   delivery: "request",
 });
-export type RoomSendRequest = RoomSendInput & { userId: string };
+export type RoomSendRequest = RoomSendInput & {
+  userId: string;
+  directRecipient?: string | undefined;
+};
 export const roomSendContract: BusContract<
   z.ZodType<RoomSendRequest, RoomSendRequest>,
   z.ZodType<{ messageId: string }, { messageId: string }>,
   "request"
 > = defineBusContract({
   channel: "rooms:send",
-  request: z.object({ userId, ...sendShape }),
+  request: z.object({
+    userId,
+    directRecipient: z.string().min(1).optional(),
+    ...sendShape,
+  }),
   response: z.object({ messageId: z.string().min(1) }),
   delivery: "request",
 });

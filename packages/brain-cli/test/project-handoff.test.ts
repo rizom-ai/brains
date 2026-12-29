@@ -398,7 +398,9 @@ it("keeps exact project membership across signed-in Studio, the Board and Memory
         requested = {
           project,
           mode,
-          ...(mode === "summary" ? {} : { opportunity: "offer" }),
+          ...(mode === "summary"
+            ? { request: "Has the port confirmed?", colleague: "Sam" }
+            : { opportunity: "offer" }),
         };
         result = "";
         question = "";
@@ -412,9 +414,73 @@ it("keeps exact project membership across signed-in Studio, the Board and Memory
         expect(question).toContain(project);
         expect(question).toContain("studio_project-review");
         expect(stream).toContain("Review complete.");
+        // Preparing a message is never reported as having sent it.
+        if (mode === "summary") {
+          expect(result).toContain("NOT SENT");
+          expect(result).toContain("below this answer");
+        } else expect(result).not.toContain("NOT SENT");
         expect(result).not.toContain("Wrong project");
         expect(result).not.toContain("Unverified promise");
-        if (mode === "draft") expect(result).toContain("newlyVisible");
+        if (mode === "draft") {
+          expect(result).toContain("newlyVisible");
+          expect(result).toContain("collaboration");
+          const event = stream
+            .split("\n")
+            .find(
+              (line) =>
+                line.startsWith("data: ") &&
+                line.includes("data-tool-result") &&
+                line.includes("collaboration"),
+            );
+          if (!event) throw new Error("Missing live project review");
+          const live = z
+            .object({
+              data: z.object({
+                toolName: z.literal("studio_project-review"),
+                data: z.object({
+                  collaboration: z.object({
+                    project: z.literal(project),
+                    opportunity: z.literal("offer"),
+                  }),
+                }),
+              }),
+            })
+            .parse(JSON.parse(event.slice(6)));
+          expect(live.data.data.collaboration.project).toBe(project);
+          const first = Date.now() + 3600000;
+          const plan = {
+            kind: "monitor",
+            project,
+            revision: 0,
+            first,
+            weekly: first,
+            follow: {
+              session: conversationId,
+              sources: [{ entityType: "opportunity", id: "offer" }],
+            },
+          };
+          const enrolled = await request(admin, "room-plan", {
+            expectedUserId: users.get("admin"),
+            plan,
+          });
+          expect(enrolled.status, await enrolled.clone().text()).toBe(200);
+          const monitoring = z
+            .object({
+              monitoring: z.object({
+                id: z.uuid(),
+                session: z.literal(conversationId),
+              }),
+            })
+            .parse(await enrolled.json()).monitoring;
+          expect(
+            (
+              await request(admin, "room-plan", {
+                expectedUserId: users.get("admin"),
+                plan: { kind: "unmonitor", revision: 1, id: monitoring.id },
+              })
+            ).status,
+          ).toBe(200);
+        }
       }
       expect(reads).toBe(6);
       requested = {
