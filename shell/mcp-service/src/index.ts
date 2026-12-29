@@ -53,6 +53,7 @@ export {
   type CliToolField,
 } from "./schema-map";
 export {
+  APPROVAL_LIFETIME_MS,
   ConfirmationArgsStore,
   type ConfirmationArgsValidationResult,
 } from "./confirmation-args-store";

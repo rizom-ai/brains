@@ -53,12 +53,16 @@ async function keptContacts(context: SyncContext): Promise<AgentEntity[]> {
 interface InQuestion {
   trusted(domain: string): boolean;
   approved(id: string): boolean;
+  /** Whether an approval may stand for a contact its entry says is discovered. */
+  readonly discoveredKeepsApproval: boolean;
 }
 
 /**
  * Take back what is granted to a peer in question without a contact to grant
  * it for: its trusted inbound access, held by the contact's domain, and this
- * brain's approval to contact it, held by the contact's id.
+ * brain's approval to contact it, held by the contact's id. The approval ends
+ * with the entry's `approved` too, so this brain contacts no one its
+ * directory says is still to be approved.
  */
 async function endGrantsWithoutContact(
   context: SyncContext,
@@ -77,7 +81,14 @@ async function endGrantsWithoutContact(
   const domains = new Set(
     kept.map(({ metadata }) => normalizeAgentLookup(metadata.url)),
   );
-  const ids = new Set(kept.map(({ id }) => id.toLowerCase()));
+  const ids = new Set(
+    kept
+      .filter(
+        ({ metadata }) =>
+          metadata.status === "approved" || inQuestion.discoveredKeepsApproval,
+      )
+      .map(({ id }) => id.toLowerCase()),
+  );
   for (const domain of trusted) {
     if (!domains.has(domain)) await grants.trust.revoke(domain);
   }
@@ -87,8 +98,8 @@ async function endGrantsWithoutContact(
 }
 
 /**
- * End what a peer was granted with its contact, whoever deletes, archives or
- * readdresses it: a tool, a file edit, an expired card. Whatever went while
+ * End what a peer was granted with its contact, whoever deletes, archives,
+ * readdresses it or sets it back to discovered: a tool, a file edit, an expired card. Whatever went while
  * the brain was not listening is caught up once startup content is in place.
  *
  * A change is judged for the peers it names alone, since the startup import
@@ -103,6 +114,7 @@ export function registerContactGrantsSync(
     endGrantsWithoutContact(context, grants, {
       trusted: () => true,
       approved: () => true,
+      discoveredKeepsApproval: false,
     }),
   );
 
@@ -124,6 +136,10 @@ export function registerContactGrantsSync(
         await endGrantsWithoutContact(context, grants, {
           trusted: (domain) => named.has(domain),
           approved: (id) => id === changed,
+          // An approval is given just before its entry shows it, so only an
+          // entry that said approved and no longer does ends one.
+          discoveredKeepsApproval:
+            payload.previousMetadata?.["status"] !== "approved",
         });
       },
       { mode: "observe" },

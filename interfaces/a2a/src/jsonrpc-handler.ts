@@ -5,12 +5,13 @@ import type { InterfaceRuntime } from "@brains/sdk/internal/interface-runtime";
 import type { Artifact, Task } from "@a2a-js/sdk";
 import {
   SOURCES_ARTIFACT_NAME,
-  TERMINAL_STATES,
   TaskCapacityError,
   refusedTask,
+  type HeldTask,
   type TaskManager,
   type TaskRecord,
 } from "./task-manager";
+import { hasEnded } from "./task-machine";
 import type { A2ATurnSupervisor } from "./turn-supervisor";
 import type { PublicAskAllowance, PublicAskHold } from "./public-asks";
 
@@ -55,7 +56,7 @@ function failTask(
     callerDomain: context.callerDomain,
     error,
   });
-  context.taskManager.updateState(taskId, "failed", PUBLIC_FAILURE_MESSAGE);
+  context.taskManager.take(taskId, "fail", PUBLIC_FAILURE_MESSAGE);
 }
 
 /**
@@ -69,9 +70,9 @@ function endTask(
 ): Artifact | undefined {
   if (agentResponse.error !== undefined || !agentResponse.text.trim()) {
     // Even a trusted caller gets only the agent's reply, not diagnostics.
-    context.taskManager.updateState(
+    context.taskManager.take(
       taskId,
-      "failed",
+      "fail",
       context.callerPermissionLevel === "public"
         ? PUBLIC_FAILURE_MESSAGE
         : agentResponse.text.trim() || PUBLIC_FAILURE_MESSAGE,
@@ -83,7 +84,7 @@ function endTask(
     agentResponse,
     context.taskManager,
   );
-  context.taskManager.updateState(taskId, "completed", agentResponse.text);
+  context.taskManager.take(taskId, "complete", agentResponse.text);
   return artifact;
 }
 
@@ -236,11 +237,63 @@ function openTask(
     return context.taskManager.createTask(messageText, contextId, {
       callerDomain: context.callerDomain ?? null,
       ...(messageId ? { messageId } : {}),
+      onTimeout: (taskId) => {
+        context.turnSupervisor.cancel(taskId, new Error("A2A task timed out"));
+      },
     });
   } catch (error) {
     if (error instanceof TaskCapacityError) return undefined;
     throw error;
   }
+}
+
+/** What became of a message: a task to run, or what its caller is answered. */
+type Arrival =
+  | {
+      kind: "accepted";
+      record: TaskRecord;
+      hold: PublicAskHold | undefined;
+    }
+  | { kind: "answered"; task: HeldTask }
+  | { kind: "busy" };
+
+/**
+ * Take a message: the task an earlier delivery of it opened, or a new one,
+ * working, once its caller is admitted. Admission comes before anything of
+ * the message is held: a refused caller is answered with a task that is kept
+ * nowhere, and may send the message again.
+ */
+async function acceptMessage(
+  context: JsonRpcHandlerContext,
+  messageText: string,
+  contextId: string | undefined,
+  sentMessageId: string | undefined,
+): Promise<Arrival> {
+  const { taskManager } = context;
+  const callerDomain = context.callerDomain ?? null;
+  const messageId = callerDomain ? sentMessageId : undefined;
+  return taskManager.oneArrival<Arrival>(callerDomain, messageId, async () => {
+    const existing = taskManager.getTaskByClientMessageId(
+      callerDomain,
+      messageId,
+    );
+    if (existing) return { kind: "answered", task: existing.task };
+    if (!taskManager.hasRoom()) return { kind: "busy" };
+
+    const admission = await admitPublicCaller(context);
+    if (!admission.ok)
+      return {
+        kind: "answered",
+        task: refusedTask(admission.reason, contextId),
+      };
+    const record = openTask(context, messageText, contextId, messageId);
+    if (!record) {
+      await settlePublicCaller(context, admission.hold, undefined);
+      return { kind: "busy" };
+    }
+    taskManager.take(record.task.id, "start");
+    return { kind: "accepted", record, hold: admission.hold };
+  });
 }
 
 // -- Main handler --
@@ -293,37 +346,16 @@ async function handleSendMessage(
   }
 
   const messageText = textParts.map((p) => p.text).join("\n");
-  const contextId = parsed.data.message.contextId;
-  const callerDomain = context.callerDomain ?? null;
-  const messageId = callerDomain ? parsed.data.message.messageId : undefined;
-
-  const existing = context.taskManager.getTaskByClientMessageId(
-    callerDomain,
-    messageId,
+  const arrival = await acceptMessage(
+    context,
+    messageText,
+    parsed.data.message.contextId,
+    parsed.data.message.messageId,
   );
-  if (existing) {
-    return jsonRpcResult(id, existing.task);
-  }
-
-  if (!context.taskManager.hasRoom()) {
-    return jsonRpcError(id, -32000, BUSY_MESSAGE);
-  }
-
-  // Admission comes before anything of the message is held: a refused
-  // caller is answered with a task that is kept nowhere.
-  const admission = await admitPublicCaller(context);
-  if (!admission.ok) {
-    return jsonRpcResult(id, refusedTask(admission.reason, contextId));
-  }
-
-  // Create task and move to working
-  const record = openTask(context, messageText, contextId, messageId);
-  if (!record) {
-    await settlePublicCaller(context, admission.hold, undefined);
-    return jsonRpcError(id, -32000, BUSY_MESSAGE);
-  }
+  if (arrival.kind === "busy") return jsonRpcError(id, -32000, BUSY_MESSAGE);
+  if (arrival.kind === "answered") return jsonRpcResult(id, arrival.task);
+  const { record, hold } = arrival;
   const taskId = record.task.id;
-  context.taskManager.updateState(taskId, "working");
 
   // Fire agent processing in background, return "working" immediately.
   // Caller polls tasks/get until completion.
@@ -331,7 +363,7 @@ async function handleSendMessage(
     taskId,
     messageText,
     record.conversationId,
-    admission.hold,
+    hold,
     context,
   );
 
@@ -366,9 +398,8 @@ function processInBackground(
           },
           signal,
         );
-        const stopped =
-          signal.aborted || isTaskCanceled(taskId, context.taskManager);
-        if (!stopped) endTask(taskId, agentResponse, context);
+        if (!isStopped(taskId, signal, context.taskManager))
+          endTask(taskId, agentResponse, context);
         settled = true;
         await settlePublicCaller(context, hold, agentResponse);
       } catch (error) {
@@ -381,24 +412,20 @@ function processInBackground(
     },
     {
       onCancel: () => {
-        transitionTaskToCanceled(taskId, context.taskManager);
+        context.taskManager.take(taskId, "cancel");
       },
     },
   );
 }
 
-function isTaskCanceled(taskId: string, taskManager: TaskManager): boolean {
-  return taskManager.getTask(taskId)?.task.status.state === "canceled";
-}
-
-function transitionTaskToCanceled(
+/** Whether a turn's task ended before its answer came. */
+function isStopped(
   taskId: string,
+  signal: AbortSignal,
   taskManager: TaskManager,
-): void {
+): boolean {
   const record = taskManager.getTask(taskId);
-  if (record && !TERMINAL_STATES.has(record.task.status.state)) {
-    taskManager.updateState(taskId, "canceled");
-  }
+  return signal.aborted || !record || hasEnded(record.task.status.state);
 }
 
 // -- Streaming (SSE) handler --
@@ -458,42 +485,22 @@ export async function handleStreamMessage(
   }
 
   const messageText = textParts.map((p) => p.text).join("\n");
-  const callerDomain = context.callerDomain ?? null;
-  const messageId = callerDomain ? message.messageId : undefined;
-
-  const existing = context.taskManager.getTaskByClientMessageId(
-    callerDomain,
-    messageId,
+  const arrival = await acceptMessage(
+    context,
+    messageText,
+    message.contextId,
+    message.messageId,
   );
-  if (existing) {
+  if (arrival.kind === "busy")
+    return jsonRpcError(requestId, -32000, BUSY_MESSAGE);
+  if (arrival.kind === "answered") {
     return {
-      taskId: existing.task.id,
-      stream: taskSnapshotStream(requestId, existing.task),
+      taskId: arrival.task.id,
+      stream: taskSnapshotStream(requestId, arrival.task),
     };
   }
-
-  if (!context.taskManager.hasRoom()) {
-    return jsonRpcError(requestId, -32000, BUSY_MESSAGE);
-  }
-
-  const admission = await admitPublicCaller(context);
-  if (!admission.ok) {
-    const refused = refusedTask(admission.reason, message.contextId);
-    return {
-      taskId: refused.id,
-      stream: taskSnapshotStream(requestId, refused),
-    };
-  }
-
-  const record = openTask(context, messageText, message.contextId, messageId);
-  if (!record) {
-    await settlePublicCaller(context, admission.hold, undefined);
-    return jsonRpcError(requestId, -32000, BUSY_MESSAGE);
-  }
-  const hold = admission.hold;
+  const { record, hold } = arrival;
   const taskId = record.task.id;
-
-  context.taskManager.updateState(taskId, "working");
 
   const encoder = new TextEncoder();
   const heartbeatIntervalMs =
@@ -575,7 +582,7 @@ export async function handleStreamMessage(
               },
               signal,
             );
-            if (signal.aborted || isTaskCanceled(taskId, context.taskManager)) {
+            if (isStopped(taskId, signal, context.taskManager)) {
               settled = true;
               await settlePublicCaller(context, hold, agentResponse);
               return;
@@ -605,10 +612,10 @@ export async function handleStreamMessage(
         },
         {
           onCancel: () => {
-            transitionTaskToCanceled(taskId, context.taskManager);
-            const canceled = context.taskManager.getTask(taskId);
-            if (canceled) {
-              send(statusEvent(canceled.task, true));
+            context.taskManager.take(taskId, "cancel");
+            const ended = context.taskManager.getTask(taskId);
+            if (ended) {
+              send(statusEvent(ended.task, true));
             }
             finish();
           },
@@ -637,7 +644,7 @@ export async function handleStreamMessage(
 
 function taskSnapshotStream(
   requestId: string | number,
-  task: Task,
+  task: HeldTask,
 ): ReadableStream<Uint8Array> {
   const encoder = new TextEncoder();
   return new ReadableStream<Uint8Array>({
@@ -650,7 +657,7 @@ function taskSnapshotStream(
               taskId: task.id,
               contextId: task.contextId,
               status: task.status,
-              final: TERMINAL_STATES.has(task.status.state),
+              final: hasEnded(task.status.state),
             }),
           )}\n\n`,
         ),
@@ -736,7 +743,7 @@ function handleCancelTask(
   if (!lookup.ok) return lookup.response;
   const { params: taskParams, record } = lookup;
 
-  if (TERMINAL_STATES.has(record.task.status.state)) {
+  if (hasEnded(record.task.status.state)) {
     return jsonRpcError(
       id,
       -32002,
@@ -750,7 +757,7 @@ function handleCancelTask(
   );
   const updated = canceled
     ? context.taskManager.getTask(taskParams.id)
-    : context.taskManager.updateState(taskParams.id, "canceled");
+    : context.taskManager.take(taskParams.id, "cancel");
   if (!updated) {
     return jsonRpcError(id, -32603, "Internal error: task disappeared");
   }

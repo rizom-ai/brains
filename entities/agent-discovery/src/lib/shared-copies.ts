@@ -21,7 +21,35 @@ import {
   sharedCopyMetadataSchema,
   type SharedCopyMetadata,
 } from "../schemas/shared-copy";
+
+/**
+ * This brain's copy of a peer's entity. An admin takes it, again after it
+ * was withdrawn too, and drops it; its owner's changes reach an active copy
+ * only, so nothing the brain does on its own brings one back.
+ */
+export const sharedCopyMachine: StateMachine<
+  SharedCopyMetadata["sourceState"] | "none",
+  "take" | "refresh" | "withdraw" | "drop"
+> = defineStateMachine({
+  name: "shared copy",
+  initial: ["none"],
+  states: ["none", "active", "withdrawn"],
+  steps: {
+    take: { from: ["none", "active", "withdrawn"], to: "active" },
+    refresh: { from: ["active"], to: "active" },
+    withdraw: { from: ["active"], to: "withdrawn" },
+    drop: { from: ["active", "withdrawn"], to: "none" },
+  },
+});
 import type { AgentContext } from "./agent-context";
+import {
+  defineStateMachine,
+  type StateMachine,
+} from "@brains/utils/state-machine";
+import {
+  writeOnCurrent,
+  type WriteOnCurrentOutcome,
+} from "@brains/utils/write-on-current";
 
 /** The entity a copy is taken from: the brain it is on, its type and its id there. */
 export type SharedCopySource = EntryAddress & { brain: string };
@@ -191,6 +219,59 @@ export async function activeCopies(
   });
 }
 
+/** What a copy holds of its owner's entity. */
+function copyFields(
+  source: SharedCopySource,
+  entity: SharedEntity,
+  title: string,
+  receivedAt: string,
+): Pick<BaseEntity, "content"> & { metadata: SharedCopyMetadata } {
+  const { header, body } = documentParts(entity.markdown);
+  return {
+    content: body,
+    metadata: {
+      title,
+      address: formatEntryAddress(source),
+      sourceState: "active",
+      sourceContentHash: entity.contentHash,
+      receivedAt,
+      sourceSignedAt: entity.attestation.signedAt,
+      sourceKeyId: entity.attestation.keyId,
+      sourceSignature: entity.attestation.signature,
+      ...(header !== undefined && { sourceHeader: header }),
+    },
+  };
+}
+
+/** Change a copy as it now is; one dropped meanwhile is not written again. */
+function changeCopy(
+  context: Pick<SharedCopyContext, "entityService">,
+  copy: BaseEntity,
+  change: (
+    metadata: SharedCopyMetadata | undefined,
+  ) => { content: string; metadata: SharedCopyMetadata } | undefined,
+): Promise<WriteOnCurrentOutcome> {
+  return writeOnCurrent<BaseEntity>({
+    read: () =>
+      context.entityService.getEntity({
+        entityType: copy.entityType,
+        id: copy.id,
+        visibilityScope: everyCopy,
+      }),
+    change: (current) => {
+      const changed = change(
+        sharedCopyMetadataSchema.safeParse(current.metadata).data,
+      );
+      return changed && { ...current, ...changed };
+    },
+    write: (entity, expectedContentHash) =>
+      context.entityService.updateEntity({
+        entity,
+        options: { expectedContentHash },
+      }),
+  });
+}
+
 /**
  * Store a peer's entity as this brain's copy of it, over the copy it
  * already has when there is one. Readable by this brain's trusted users,
@@ -208,33 +289,17 @@ export async function storeSharedCopy(
   const source = { brain: agent, type: entity.entityType, id: entity.id };
   const existing = await findSharedCopy(context.entityService, source);
   const copyId = existing?.id ?? sharedCopyId(source);
-  const { header, body } = documentParts(entity.markdown);
-  const kept = existing
-    ? sharedCopyMetadataSchema.safeParse(existing.metadata).data
-    : undefined;
-  const metadata: SharedCopyMetadata = {
-    title: readable.title,
-    address: formatEntryAddress(source),
-    sourceState: "active",
-    sourceContentHash: entity.contentHash,
-    receivedAt: kept?.receivedAt ?? now,
-    sourceSignedAt: entity.attestation.signedAt,
-    sourceKeyId: entity.attestation.keyId,
-    sourceSignature: entity.attestation.signature,
-    ...(header !== undefined && { sourceHeader: header }),
-  };
-
-  if (existing) {
-    await context.entityService.updateEntity({
-      entity: { ...existing, content: body, metadata },
-    });
-  } else {
+  const outcome = existing
+    ? await changeCopy(context, existing, (kept) =>
+        copyFields(source, entity, readable.title, kept?.receivedAt ?? now),
+      )
+    : "gone";
+  if (outcome === "gone") {
     await context.entityService.createEntity({
       entity: {
         id: copyId,
         entityType: SHARED_COPY_ENTITY_TYPE,
-        content: body,
-        metadata,
+        ...copyFields(source, entity, readable.title, now),
         visibility: "shared",
         created: now,
         updated: now,
@@ -254,15 +319,36 @@ export async function eraseToStub(
   copy: HeldCopy,
   now: string = new Date().toISOString(),
 ): Promise<void> {
-  const { sourceHeader: _ownersFields, ...kept } = copy.metadata;
-  const metadata: SharedCopyMetadata = {
-    ...kept,
-    sourceState: "withdrawn",
-    withdrawnAt: now,
-  };
-  await context.entityService.updateEntity({
-    entity: { ...copy.entity, content: "", metadata },
+  await changeCopy(context, copy.entity, (current) => {
+    if (!current) return undefined;
+    const sourceState = sharedCopyMachine.next(current.sourceState, "withdraw");
+    if (!sourceState || sourceState === "none") return undefined;
+    const { sourceHeader: _ownersFields, ...kept } = current;
+    return {
+      content: "",
+      metadata: { ...kept, sourceState, withdrawnAt: now },
+    };
   });
+}
+
+/**
+ * Take an owner's new text into a copy still active: one dropped or erased
+ * while its owner was asked stays so. A text that no longer fits this
+ * brain's schema is not taken; the copy stays as it was.
+ */
+async function refreshCopy(
+  context: Pick<SharedCopyContext, "entityService" | "deserializeEntity">,
+  copy: HeldCopy,
+  source: SharedCopySource,
+  entity: SharedEntity,
+): Promise<void> {
+  const readable = readAsOwnType(context, entity);
+  if (!readable.ok) return;
+  await changeCopy(context, copy.entity, (current) =>
+    current && sharedCopyMachine.can(current.sourceState, "refresh")
+      ? copyFields(source, entity, readable.title, current.receivedAt)
+      : undefined,
+  );
 }
 
 /** Erase every copy this brain took from one peer. Returns how many. */
@@ -300,9 +386,12 @@ export async function refreshSharedCopies(
       answer.kind === "found" &&
       answer.entity.contentHash !== copy.metadata.sourceContentHash
     ) {
-      // A text that no longer fits this brain's schema is not taken; the
-      // copy it has stays as it was.
-      await storeSharedCopy(context, source.brain, answer.entity);
+      await refreshCopy(
+        context,
+        copy,
+        { ...source, brain: source.brain },
+        answer.entity,
+      );
     }
   }
 }

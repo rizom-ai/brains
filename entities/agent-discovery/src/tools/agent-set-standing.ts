@@ -18,8 +18,9 @@ import {
   type ToolResponse,
 } from "@brains/sdk/internal/service-runtime";
 import type { AgentContext, AgentNetwork } from "../lib/agent-context";
-import { parseAgentEntity, rewriteAgentContent } from "../lib/agent-content";
 import type { ContactApprovals } from "../lib/contact-approvals";
+import { standingAfter } from "../lib/contact-standing";
+import { writeOnCurrent } from "@brains/utils/write-on-current";
 
 const trustLevelSchema = z.enum(["public", "trusted"]);
 
@@ -69,12 +70,11 @@ const a2aPublicKeySchema = z
   })
   .passthrough();
 
-async function resolveAgentDomain(
+function readAgent(
   context: AgentSetStandingContext,
-  agent: string,
-): Promise<{ domain: string; entity: AgentEntity } | null> {
-  const id = normalizeAgentLookup(agent);
-  const entity = await context.entityService.getEntity(
+  id: string,
+): Promise<AgentEntity | null> {
+  return context.entityService.getEntity(
     {
       entityType: AGENT_ENTITY_TYPE,
       id,
@@ -84,6 +84,13 @@ async function resolveAgentDomain(
     },
     agentEntitySchema,
   );
+}
+
+async function resolveAgentDomain(
+  context: AgentSetStandingContext,
+  agent: string,
+): Promise<{ domain: string; entity: AgentEntity } | null> {
+  const entity = await readAgent(context, normalizeAgentLookup(agent));
   if (!entity) return null;
 
   const domain = normalizeAgentLookup(entity.metadata.url);
@@ -137,22 +144,22 @@ function trustBackend(backend: AuthBackend | undefined): AuthBackend {
 async function showContact(
   context: AgentSetStandingContext,
   entity: AgentEntity,
-  status: "approved" | "archived",
+  step: "approve" | "archive",
 ): Promise<void> {
-  if (entity.metadata.status === status) return;
-  await context.entityService.updateEntity({
-    entity: {
-      ...entity,
-      content: rewriteAgentContent(parseAgentEntity(entity), {
-        status,
-        ...(status === "approved"
-          ? { introducedBy: undefined, hops: undefined }
-          : {}),
-      }),
-      metadata: { ...entity.metadata, status },
+  const outcome = await writeOnCurrent<AgentEntity>({
+    from: entity,
+    read: () => readAgent(context, entity.id),
+    change: (current) => {
+      const shown = standingAfter(current, step);
+      return shown && { ...current, ...shown };
     },
-    options: { carriesNoReadContent: true },
+    write: (changed, expectedContentHash) =>
+      context.entityService.updateEntity({
+        entity: changed,
+        options: { expectedContentHash, carriesNoReadContent: true },
+      }),
   });
+  if (outcome === "gone") throw new Error(`${entity.id} was deleted meanwhile`);
 }
 
 /** The copies this brain took from a peer, which archiving it erases. */
@@ -254,7 +261,13 @@ export function createAgentSetStandingTool(
           if (input.contact === "approved") {
             // Restoring a contact never restores the trust archiving ended.
             await approvals.approve(domain, actorUserId);
-            await showContact(context, resolved.entity, input.contact);
+            try {
+              await showContact(context, resolved.entity, "approve");
+            } catch (error) {
+              // Its entry does not say approved, so nobody is contacted on it.
+              await approvals.revoke(domain, actorUserId);
+              throw error;
+            }
             return {
               success: true,
               data: { agent: domain, contact: input.contact },
@@ -278,7 +291,7 @@ export function createAgentSetStandingTool(
           await approvals.revoke(domain, actorUserId);
           // What it shared was shared with a peer this brain kept.
           await copies?.erase(domain);
-          await showContact(context, resolved.entity, input.contact);
+          await showContact(context, resolved.entity, "archive");
           return {
             success: true,
             data: {

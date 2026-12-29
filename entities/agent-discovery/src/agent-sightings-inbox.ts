@@ -6,12 +6,9 @@ import type {
   EntityInboxDeclaration,
 } from "@brains/sdk/entities";
 import type { InboxItem } from "@brains/sdk/internal/service-runtime";
-import {
-  parseAgentEntity,
-  rewriteAgentContent,
-  type ParsedAgent,
-} from "./lib/agent-content";
+import { parseAgentEntity, type ParsedAgent } from "./lib/agent-content";
 import { AGENT_ENTITY_TYPE } from "./lib/constants";
+import { standingAfter } from "./lib/contact-standing";
 import {
   agentEntitySchema,
   type AgentEntity,
@@ -81,23 +78,25 @@ export function agentSightingsInbox(
       const record = await records.get(itemId);
       const sighting = record ? sightingOf(record) : undefined;
       if (!record || !sighting) throw new Error("Agent sighting not found");
-      const status = actionId === CONNECT_ACTION_ID ? "approved" : "archived";
+      const step = actionId === CONNECT_ACTION_ID ? "approve" : "archive";
+      const shown = standingAfter(sighting.entity, step);
+      if (!shown) throw new Error("Agent sighting not found");
       // The approval itself is runtime state; the entry below only shows it.
-      if (status === "approved") await approvals.approve(record.id);
-      else {
+      if (step === "archive") {
         await approvals.revoke(record.id);
         // A dismissed sighting keeps no trusted way in.
         await trust.revoke(normalizeAgentLookup(sighting.entity.metadata.url));
+        await edits.update(record, shown);
+        return;
       }
-      await edits.update(record, {
-        content: rewriteAgentContent(sighting.parsed, {
-          status,
-          ...(status === "approved"
-            ? { introducedBy: undefined, hops: undefined }
-            : {}),
-        }),
-        metadata: { ...record.metadata, status },
-      });
+      await approvals.approve(record.id);
+      try {
+        await edits.update(record, shown);
+      } catch (error) {
+        // Its entry still says discovered, so nobody is contacted on it.
+        await approvals.revoke(record.id);
+        throw error;
+      }
     },
   };
   return inbox;

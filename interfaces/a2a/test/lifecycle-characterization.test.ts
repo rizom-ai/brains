@@ -108,6 +108,56 @@ describe("A2A lifecycle characterization", () => {
     await turnSupervisor.close();
   });
 
+  it("stops a turn past its time, and keeps its task failed when an answer still comes", async () => {
+    const taskManager = new TaskManager(60_000, 0);
+    const turnSupervisor = new A2ATurnSupervisor();
+    const started = deferred();
+    const release = deferred();
+    const signals: AbortSignal[] = [];
+    const context = {
+      taskManager,
+      turnSupervisor,
+      agentService: slowAgent(started, release, (signal) => {
+        if (signal) signals.push(signal);
+      }),
+      callerPermissionLevel: "trusted" as const,
+      callerDomain: "peer.example",
+    };
+    const streamed = await handleStreamMessage(
+      1,
+      {
+        kind: "message",
+        messageId: "message-1",
+        parts: [{ kind: "text", text: "Hello" }],
+      },
+      context,
+    );
+    if (!("stream" in streamed)) throw new Error("Expected a stream");
+    await started.promise;
+
+    // Asking for the task is what finds it overdue.
+    const polled = await handleJsonRpc(
+      {
+        jsonrpc: "2.0",
+        id: 2,
+        method: "tasks/get",
+        params: { id: streamed.taskId },
+      },
+      context,
+    );
+    expect(polled.result?.status.state).toBe("failed");
+
+    release.resolve();
+    const events = await new Response(streamed.stream).text();
+    expect(events).toContain('"state":"failed"');
+    expect(events).not.toContain('"state":"completed"');
+    expect(taskManager.getTask(streamed.taskId)?.task.status.state).toBe(
+      "failed",
+    );
+    expect(signals.map((signal) => signal.aborted)).toEqual([true]);
+    await turnSupervisor.close();
+  });
+
   it("interrupts a polling turn when its task is canceled", async () => {
     const taskManager = new TaskManager();
     const turnSupervisor = new A2ATurnSupervisor();

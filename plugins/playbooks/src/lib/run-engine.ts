@@ -32,7 +32,10 @@ import {
 } from "../run-store";
 import {
   createRunActor,
+  enterStep,
   evidenceForState,
+  gateMachine,
+  gateState,
   getState,
   hasSatisfiedGateVerdicts,
   playbookStepKey,
@@ -119,10 +122,6 @@ export type TransitionRunResult =
 
 export function errorMessage(error: unknown): string {
   return getErrorMessage(error);
-}
-
-export function appendUnique(values: string[], value: string): string[] {
-  return values.includes(value) ? values : [...values, value];
 }
 
 function upsertGateVerdicts(
@@ -592,7 +591,11 @@ export class RunEngine {
     const gateVerdict: PlaybookGateVerdict = {
       stateId: state.id,
       goal: state.doneWhen,
-      met: result.met,
+      met:
+        gateMachine.take(
+          gateState(state, run),
+          result.met ? "satisfy" : "refuse",
+        ) === "met",
       reason: result.reason,
       evaluatedAt: new Date().toISOString(),
     };
@@ -635,24 +638,13 @@ export class RunEngine {
       return;
     }
 
-    const reachedFinalState = playbook.body.finalStates.includes(
-      transitioned.currentState,
-    );
-    await this.deps.store.upsert({
-      ...candidateRun,
-      currentState: transitioned.currentState,
-      completedStates: appendUnique(
-        candidateRun.completedStates,
-        candidateRun.currentState,
+    await this.deps.store.upsert(
+      enterStep(
+        { ...candidateRun, gateVerdicts: transitioned.gateVerdicts },
+        playbook.body,
+        transitioned.currentState,
       ),
-      gateVerdicts: transitioned.gateVerdicts,
-      ...(reachedFinalState
-        ? {
-            status: "completed" as const,
-            completedAt: new Date().toISOString(),
-          }
-        : {}),
-    });
+    );
   }
 
   private hasSatisfiedGateForCurrentState(run: PlaybookRun): boolean {
