@@ -483,6 +483,60 @@ describe("useEntityOpener", () => {
     });
   });
 
+  it("keeps what was typed while the open entry is read again", async () => {
+    const harness = createHarness(
+      createTransport(),
+      "/studio/entities/note/n1",
+    );
+    await harness.render({
+      routeTarget: { kind: "entity", entityType: "note", id: "n1" },
+    });
+    const typed = harness.dispatches.length;
+    await act(async () => harness.opener().openEntity("n1"));
+    await settle();
+    const state = [
+      ...harness.dispatches.slice(0, typed),
+      { type: "bodyChanged" as const, body: "Typed meanwhile" },
+      ...harness.dispatches.slice(typed),
+    ].reduce(editorWorkflowReducer, initialEditorWorkflowState);
+    expect(harness.dispatches.length).toBeGreaterThan(typed);
+    expect(state.body).toBe("Typed meanwhile");
+  });
+
+  it("says when what a save stored could not be read back, and when it could", async () => {
+    const transport = createTransport();
+    const harness = createHarness(transport, "/studio/entities/note/n1");
+    const routeTarget = {
+      kind: "entity",
+      entityType: "note",
+      id: "unreachable",
+    } as const;
+    await harness.render({ routeTarget });
+    const document = harness.opener().currentOpenRequest();
+    await act(async () =>
+      harness.opener().openEntity("unreachable", { kind: "saved" }),
+    );
+    await settle();
+    expect(harness.dispatches.at(-1)).toMatchObject({ type: "readBackFailed" });
+    // Read again, it is still the same document: a save of it is still its own.
+    expect(harness.opener().currentOpenRequest()).toBe(document);
+  });
+
+  it("holds a new entry whose first read back failed, rather than leaving it saving", async () => {
+    const harness = createHarness(createTransport(), "/studio/entities/note");
+    await harness.render({
+      routeTarget: { kind: "entity", entityType: "note", id: "unreachable" },
+    });
+    // As the navigation a creation ends in leaves it for the route to open.
+    harness.opener().pendingOpenState.current = {
+      pathname: "/studio/entities/note/unreachable",
+      save: { kind: "saved" },
+    };
+    await act(async () => harness.opener().retryOpen());
+    await settle();
+    expect(harness.dispatches.at(-1)).toMatchObject({ type: "readBackFailed" });
+  });
+
   it("re-runs the open on retry and ignores results after supersession", async () => {
     const transport = createTransport();
     const harness = createHarness(transport, "/studio/entities/note/n1");

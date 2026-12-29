@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AUTH_ACCOUNT_MUTATION_ACTIONS,
   type AuthAccountAppPasswordSecret,
@@ -9,15 +9,14 @@ import {
   type AuthAccountSnapshot,
 } from "@brains/contracts";
 import { getErrorMessage } from "@brains/utils/error";
+import { stepped } from "../stepped";
+import {
+  accountActivityMachine,
+  type AccountActivity,
+  type AccountConfirmation,
+} from "./account-activity";
 import type { AccountClient } from "./account-api";
 import { settingsFormValues, settingsNoun } from "./account-settings";
-
-export interface AccountConfirmation {
-  title: string;
-  message: string;
-  confirmLabel: string;
-  action: () => void;
-}
 
 interface ConfirmedMutationCopy {
   title: string;
@@ -107,7 +106,11 @@ export interface AccountActions {
   removeSettings: (settings: AuthAccountPluginSettingsForm) => void;
   /** The app password just created: the only time its password is known. */
   createdAppPassword: AuthAccountAppPasswordSecret | null;
-  createAppPassword: (label: string, access: AuthAppPasswordAccess) => void;
+  /** Resolves true once it is created. */
+  createAppPassword: (
+    label: string,
+    access: AuthAppPasswordAccess,
+  ) => Promise<boolean>;
   dismissCreatedAppPassword: () => void;
   revokeAppPassword: (appPasswordId: string) => void;
   /** Sends the person to the brain at this domain to link it. */
@@ -130,12 +133,24 @@ export function useAccountActions(input: AccountActionsInput): AccountActions {
   const [displayName, setDisplayName] = useState(
     initialAccount?.displayName ?? input.initialDisplayName,
   );
-  const [status, setStatus] = useState("");
-  const [error, setError] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [confirmation, setConfirmation] = useState<AccountConfirmation | null>(
-    null,
+  const [activity, setActivity] = useState<AccountActivity>({
+    kind: "resting",
+    status: { message: "", failed: false },
+  });
+  const move = useCallback(
+    (
+      step: Parameters<typeof accountActivityMachine.next>[1],
+      next: (current: AccountActivity) => AccountActivity,
+    ): void =>
+      setActivity((current) =>
+        stepped(accountActivityMachine, current, step, next(current)),
+      ),
+    [],
   );
+  const setConfirmation = (confirmation: AccountConfirmation): void =>
+    move("ask", ({ status }) => ({ kind: "confirming", status, confirmation }));
+  // Known before the page renders again, so a second press starts nothing.
+  const changing = useRef(false);
   const [createdAppPassword, setCreatedAppPassword] =
     useState<AuthAccountAppPasswordSecret | null>(null);
 
@@ -151,8 +166,10 @@ export function useAccountActions(input: AccountActionsInput): AccountActions {
       })
       .catch((nextError: unknown) => {
         if (cancelled) return;
-        setError(true);
-        setStatus(messageOf(nextError));
+        move("report", () => ({
+          kind: "resting",
+          status: { message: messageOf(nextError), failed: true },
+        }));
       });
     return (): void => {
       cancelled = true;
@@ -165,25 +182,29 @@ export function useAccountActions(input: AccountActionsInput): AccountActions {
       complete: string,
       action: () => Promise<AuthAccountSnapshot | undefined>,
     ): Promise<boolean> => {
-      setBusy(true);
-      setError(false);
-      setStatus(pending);
+      if (changing.current) return false;
+      changing.current = true;
+      const end = (message: string, failed: boolean): void => {
+        changing.current = false;
+        move("end", () => ({ kind: "resting", status: { message, failed } }));
+      };
+      move("start", () => ({
+        kind: "changing",
+        status: { message: pending, failed: false },
+      }));
       try {
         const next = await action();
         if (next) {
           setAccount(next);
           setDisplayName(next.displayName);
         }
-        setStatus(complete);
+        end(complete, false);
         return true;
       } catch (nextError) {
         // Every failure is the person's to read: the status line says what
         // went wrong, and false tells a caller such as Rename to stay open.
-        setError(true);
-        setStatus(messageOf(nextError));
+        end(messageOf(nextError), true);
         return false;
-      } finally {
-        setBusy(false);
       }
     },
     [],
@@ -227,15 +248,14 @@ export function useAccountActions(input: AccountActionsInput): AccountActions {
     account,
     displayName,
     setDisplayName,
-    status,
-    error,
-    busy,
-    confirmation,
-    cancelConfirmation: () => setConfirmation(null),
+    status: activity.status.message,
+    error: activity.status.failed,
+    busy: activity.kind === "changing",
+    confirmation: activity.kind === "confirming" ? activity.confirmation : null,
+    cancelConfirmation: () =>
+      move("cancel", ({ status }) => ({ kind: "resting", status })),
     confirm: (): void => {
-      if (!confirmation) return;
-      setConfirmation(null);
-      confirmation.action();
+      if (activity.kind === "confirming") activity.confirmation.action();
     },
     saveName: (): void => {
       void run("Saving…", "Display name updated.", () =>
@@ -300,8 +320,8 @@ export function useAccountActions(input: AccountActionsInput): AccountActions {
       );
     },
     createdAppPassword,
-    createAppPassword: (label, access): void => {
-      void run("Creating app password…", "App password created.", async () => {
+    createAppPassword: (label, access) =>
+      run("Creating app password…", "App password created.", async () => {
         const created = await client.mutateAccount({
           action: AUTH_ACCOUNT_MUTATION_ACTIONS.createAppPassword,
           confirmation: AUTH_ACCOUNT_MUTATION_ACTIONS.createAppPassword,
@@ -311,8 +331,7 @@ export function useAccountActions(input: AccountActionsInput): AccountActions {
         });
         setCreatedAppPassword(created.appPassword ?? null);
         return created.account;
-      });
-    },
+      }),
     dismissCreatedAppPassword: () => setCreatedAppPassword(null),
     linkBrain: (domain): void => {
       void run("Finding your brain…", "Opening your brain…", async () => {

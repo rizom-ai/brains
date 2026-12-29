@@ -9,6 +9,7 @@ import {
   hasUnsavedEditorChanges,
   initialEditorWorkflowState,
   type EditorWorkflowState,
+  type SaveOutcome,
 } from "./editor-workflow";
 
 function entity(contentHash = "hash-1"): EntityDetail {
@@ -326,6 +327,159 @@ describe("editorWorkflowReducer", () => {
     expect(next.mode.kind).toBe("edit");
     expect(next.body).toBe("Typed during creation");
     expect(next.save.kind).toBe("idle");
+  });
+
+  describe("what a save stored is read back", () => {
+    const written = { ...entity("hash-2"), body: "Written" };
+    const sending = (): EditorWorkflowState =>
+      editorWorkflowReducer(
+        { ...editingState(), body: "Written" },
+        { type: "saveStarted" },
+      );
+    const landed = (
+      outcome: SaveOutcome = { kind: "saved" },
+    ): EditorWorkflowState =>
+      editorWorkflowReducer(sending(), {
+        type: "saveLanded",
+        entityId: "field-notes",
+        outcome,
+      });
+    const typing = (state: EditorWorkflowState): EditorWorkflowState =>
+      editorWorkflowReducer(state, {
+        type: "bodyChanged",
+        body: "Written, and more",
+      });
+    const reopen = (
+      state: EditorWorkflowState,
+      stored = written,
+    ): EditorWorkflowState =>
+      editorWorkflowReducer(state, {
+        type: "documentOpened",
+        document: createEditorDocument(stored),
+        keepEdits: true,
+      });
+
+    it("leaves saving when the read after a good save fails, and settles on the next read", () => {
+      const unread = editorWorkflowReducer(landed(), {
+        type: "readBackFailed",
+        message: "Studio is offline.",
+      });
+      expect(unread.save).toMatchObject({
+        kind: "unread",
+        entityId: "field-notes",
+        message: "Studio is offline.",
+      });
+      expect(hasUnsavedEditorChanges(unread)).toBe(false);
+      expect(hasUnsavedEditorChanges(typing(unread))).toBe(true);
+      const settled = reopen(unread);
+      expect(settled.save.kind).toBe("saved");
+      expect(settled.mode).toEqual({ kind: "edit", entity: written });
+      const later = reopen(typing(unread));
+      expect(later.body).toBe("Written, and more");
+      expect(later.save.kind).toBe("idle");
+      expect(later.mode).toEqual({ kind: "edit", entity: written });
+    });
+
+    it("keeps what was typed when the entry is opened again after another change to it", () => {
+      const next = reopen(typing(editingState()), {
+        ...entity("hash-2"),
+        frontmatter: { title: "Field notes", status: "published" },
+      });
+      expect(next.body).toBe("Written, and more");
+      expect(next.draft).toEqual({ title: "Field notes", status: "published" });
+      expect(next.save.kind).toBe("idle");
+      expect(hasUnsavedEditorChanges(next)).toBe(true);
+    });
+
+    it("asks for a review when both changed the same text", () => {
+      const next = reopen(typing(editingState()));
+      expect(next.body).toBe("Written, and more");
+      expect(next).toMatchObject({
+        needsReview: true,
+        save: { kind: "conflict" },
+      });
+    });
+
+    it("keeps a save under way when the entry is opened again meanwhile", () => {
+      const next = reopen(typing(sending()), {
+        ...entity("hash-1b"),
+        frontmatter: { title: "Field notes", status: "published" },
+      });
+      expect(next.save.kind).toBe("saving");
+      expect(next.body).toBe("Written, and more");
+      const failed = editorWorkflowReducer(next, {
+        type: "saveFailed",
+        save: { kind: "error", message: "Offline" },
+      });
+      expect(failed.body).toBe("Written, and more");
+    });
+
+    it("keeps what was typed when a delete is refused during a save", () => {
+      const refused = editorWorkflowReducer(typing(sending()), {
+        type: "deleteFailed",
+        save: { kind: "conflict", message: "Nothing was deleted." },
+      });
+      expect(refused.deleteOpen).toBe(false);
+      const next = editorWorkflowReducer(refused, {
+        type: "documentOpened",
+        document: createEditorDocument(written),
+        save: { kind: "saved" },
+      });
+      expect(next.body).toBe("Written, and more");
+      expect(next.mode).toEqual({ kind: "edit", entity: written });
+      expect(next.save).toEqual({
+        kind: "error",
+        message: "Nothing was deleted.",
+      });
+    });
+
+    it("takes the new version of an entry whose translation was refused, and keeps the translation", () => {
+      const versions = [
+        { language: "fr", texts: { title: "Notes" }, contentHash: "fr-1" },
+        { language: "de", texts: { title: "Notizen" }, contentHash: "de-1" },
+      ];
+      const start = editorWorkflowReducer(initialEditorWorkflowState, {
+        type: "documentOpened",
+        document: createEditorDocument({ ...entity(), versions }),
+      });
+      const edited: EditorWorkflowState = {
+        ...start,
+        body: "Written",
+        versions: { fr: { title: "Trop long" }, de: { title: "Feldnotizen" } },
+      };
+      const outcome: SaveOutcome = {
+        kind: "error",
+        message: "Some translations were not saved.",
+        versions: [{ language: "fr", message: "Too long" }],
+      };
+      const stored = {
+        ...written,
+        versions: [
+          { language: "fr", texts: { title: "Ailleurs" }, contentHash: "fr-2" },
+          {
+            language: "de",
+            texts: { title: "Feldnotizen" },
+            contentHash: "de-2",
+          },
+        ],
+      };
+      const next = reopen(
+        editorWorkflowReducer(
+          editorWorkflowReducer(edited, { type: "saveStarted" }),
+          { type: "saveLanded", entityId: "field-notes", outcome },
+        ),
+        stored,
+      );
+      expect(next.save).toEqual(outcome);
+      if (next.mode.kind !== "edit") throw new Error("Expected edit mode");
+      expect(next.mode.entity.contentHash).toBe("hash-2");
+      expect(changedVersions(next)).toEqual(["fr"]);
+      expect(next.versions?.["fr"]).toEqual({ title: "Trop long" });
+      // Saved again, it is still refused over a version not seen here.
+      expect(
+        next.mode.entity.versions?.map(({ contentHash }) => contentHash).sort(),
+      ).toEqual(["de-2", "fr-1"]);
+    });
   });
 
   it("merges delayed field results without replacing other draft edits", () => {

@@ -120,7 +120,9 @@ export function takesNewer(
     editor.mode.entity.entityType === stored.entityType &&
     editor.mode.entity.contentHash !== stored.contentHash &&
     // Unsaved words are never replaced; saving them shows what changed.
-    (editor.save.kind === "idle" || editor.save.kind === "saved") &&
+    (editor.save.kind === "idle" ||
+      editor.save.kind === "saved" ||
+      editor.save.kind === "unread") &&
     !hasUnsavedEditorChanges(editor)
   );
 }

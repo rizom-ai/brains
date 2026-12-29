@@ -11,6 +11,7 @@ import { saveStyles as s } from "./studio-save.styles";
 import { StudioStatus } from "./studio-status";
 import type { GitSyncState } from "./api";
 import { Button, ConfirmDialog } from "@brains/app-ui-react";
+import { saveUnderWay } from "./editor-save-machine";
 import type { SaveState } from "./editor-workflow";
 
 export function SaveStateNotice(props: {
@@ -125,9 +126,11 @@ export function editorSaveLabel(
   dirty: boolean,
   mode: "create" | "first-save" | "edit" = "edit",
 ): string {
-  if (state.kind === "saving") return "Saving…";
+  if (saveUnderWay(state.kind)) return "Saving…";
   if (state.kind === "conflict") return "Conflict — your changes are not saved";
   if (state.kind === "error") return "Save failed — your changes are not saved";
+  // Stored, whatever the form was opened as.
+  if (state.kind === "unread") return dirty ? "Unsaved changes" : "Saved";
   if (mode === "create") return "Not created yet";
   if (mode === "first-save") return "Not saved yet";
   return dirty ? "Unsaved changes" : "Saved";
@@ -152,7 +155,7 @@ export function derivePipeline(args: {
   const { save, git, baselineCommit } = args;
   const commitRef = git?.lastCommit ? git.lastCommit.slice(0, 7) : null;
 
-  if (save.kind === "saving") {
+  if (saveUnderWay(save.kind)) {
     return {
       db: "active",
       exported: "pending",

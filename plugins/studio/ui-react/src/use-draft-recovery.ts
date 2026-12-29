@@ -7,6 +7,7 @@ import {
   recoverDraft,
   type StoredDraft,
 } from "./draft-store";
+import { saveUnderWay } from "./editor-save-machine";
 import {
   editorDocumentKey,
   versionChanged,
@@ -154,7 +155,7 @@ export function useDraftRecovery(input: {
   return {
     offer: offer ? { savedAt: offer.savedAt } : null,
     restore: (): void => {
-      if (!stored || !key || editor.save.kind === "saving") return;
+      if (!stored || !key || saveUnderWay(editor.save.kind)) return;
       const stale =
         entity &&
         (stored.needsReview === true ||

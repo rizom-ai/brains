@@ -3,6 +3,7 @@ import * as stylex from "@stylexjs/stylex";
 import { Button } from "@brains/app-ui-react";
 import type { ReactElement } from "react";
 import { STUDIO_SAVE_REASON_ID } from "./editor-save-rule";
+import { saveUnderWay } from "./editor-save-machine";
 import type { EditorWorkflowState } from "./editor-workflow";
 import { editorLayoutStyles as layout } from "./studio-editor-layout.styles";
 import { headStyles } from "./studio-page-head.styles";
@@ -39,7 +40,7 @@ export function StudioEditorSaveButton(props: {
       aria-live="polite"
       title="Drafts save as you type (Ctrl+S or ⌘S saves now)"
     >
-      {saveState.kind === "saving" ? (
+      {saveUnderWay(saveState.kind) ? (
         "Saving…"
       ) : saveState.kind === "error" || saveState.kind === "conflict" ? (
         "Not saved"
@@ -74,7 +75,7 @@ export function StudioEditorSaveButton(props: {
         "aria-describedby": STUDIO_SAVE_REASON_ID,
       })}
     >
-      {saveState.kind === "saving" ? (
+      {saveUnderWay(saveState.kind) ? (
         creating ? (
           "Creating…"
         ) : publishing ? (
