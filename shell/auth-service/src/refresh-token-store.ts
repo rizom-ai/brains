@@ -1,12 +1,98 @@
 import { randomUUID } from "node:crypto";
 import { hashToken } from "./token-hash";
 import { nowSeconds } from "@brains/utils/date";
-import { and, eq, gt, isNull, sql } from "drizzle-orm";
+import {
+  defineStateMachine,
+  type StateMachine,
+} from "@brains/utils/state-machine";
+import { and, eq, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
 import { InvalidGrantError, isApprovalStanding } from "./auth-code-store";
 import type { AuthRuntimeDatabase, AuthRuntimeWriter } from "./runtime-db";
 import { oauthAuthCodes, oauthRefreshTokens } from "./runtime-schema";
+import {
+  allOf,
+  inStates,
+  timedStates,
+  type StoredStates,
+} from "./stored-state";
 
 const REFRESH_TOKEN_TTL_SECONDS = 30 * 24 * 60 * 60;
+
+export type RefreshTokenState = "active" | "rotated" | "expired" | "revoked";
+
+/**
+ * A refresh token. Each use rotates it into a new one, which carries the
+ * connection on, so a connection ends by revoking the last one of its line.
+ */
+export const refreshTokenMachine: StateMachine<
+  RefreshTokenState,
+  "rotate" | "expire" | "revoke"
+> = defineStateMachine({
+  name: "refresh token",
+  initial: ["active"],
+  states: ["active", "rotated", "expired", "revoked"],
+  steps: {
+    rotate: { from: ["active"], to: "rotated" },
+    expire: { from: ["active"], to: "expired" },
+    revoke: { from: ["active", "expired"], to: "revoked" },
+  },
+});
+
+const timedTokens = timedStates({
+  endedAt: oauthRefreshTokens.revokedAt,
+  expiresAt: oauthRefreshTokens.expiresAt,
+});
+const storedRefreshTokens: StoredStates<RefreshTokenState> = {
+  active: timedTokens.active,
+  expired: timedTokens.expired,
+  rotated: () => isNotNull(oauthRefreshTokens.replacedByHash),
+  revoked: () =>
+    allOf(
+      isNotNull(oauthRefreshTokens.revokedAt),
+      isNull(oauthRefreshTokens.replacedByHash),
+    ),
+};
+
+/** Revokes the refresh tokens that match, and counts those it revoked. */
+export async function revokeRefreshTokens(
+  writer: AuthRuntimeWriter,
+  which: SQL,
+  now: number,
+): Promise<number> {
+  const revoked = await writer
+    .update(oauthRefreshTokens)
+    .set({ revokedAt: now })
+    .where(
+      and(
+        which,
+        inStates(
+          storedRefreshTokens,
+          refreshTokenMachine.steps.revoke.from,
+          now,
+        ),
+      ),
+    )
+    .returning({ tokenHash: oauthRefreshTokens.tokenHash });
+  return revoked.length;
+}
+
+/**
+ * The refresh token with this hash and all it was rotated into, as a query of
+ * their hashes. Each step is a primary-key lookup.
+ */
+function rotationsOf(tokenHash: string): SQL {
+  return sql`
+    WITH RECURSIVE rotation(token_hash, replaced_by_hash) AS (
+      SELECT token_hash, replaced_by_hash
+      FROM oauth_refresh_tokens
+      WHERE token_hash = ${tokenHash}
+      UNION
+      SELECT next.token_hash, next.replaced_by_hash
+      FROM oauth_refresh_tokens AS next
+      JOIN rotation ON next.token_hash = rotation.replaced_by_hash
+    )
+    SELECT token_hash FROM rotation`;
+}
 
 export interface RefreshTokenRecord {
   id: string;
@@ -45,6 +131,11 @@ export interface ConsumedRefreshToken {
 export interface RefreshTokenPersistence {
   issueToken(input: IssueRefreshTokenInput): Promise<IssuedRefreshToken>;
   rotateToken(token: string, clientId: string): Promise<ConsumedRefreshToken>;
+  /**
+   * Ends the connection a refresh token belongs to, also when it was rotated
+   * since: whoever hands in an older one means the connection. False when
+   * there was nothing left to end.
+   */
   revokeToken(token: string, clientId?: string): Promise<boolean>;
   /**
    * Whether the connection a refresh token belongs to still stands, by the
@@ -134,7 +225,11 @@ export class RuntimeRefreshTokenStore implements RefreshTokenPersistence {
         .where(
           and(
             eq(oauthRefreshTokens.tokenHash, tokenHash),
-            isNull(oauthRefreshTokens.revokedAt),
+            inStates(
+              storedRefreshTokens,
+              refreshTokenMachine.steps.rotate.from,
+              now,
+            ),
           ),
         )
         .returning({ tokenHash: oauthRefreshTokens.tokenHash });
@@ -157,36 +252,29 @@ export class RuntimeRefreshTokenStore implements RefreshTokenPersistence {
   }
 
   async revokeToken(token: string, clientId?: string): Promise<boolean> {
-    const conditions = [
-      eq(oauthRefreshTokens.tokenHash, hashToken(token)),
-      isNull(oauthRefreshTokens.revokedAt),
-    ];
-    if (clientId) {
-      conditions.push(eq(oauthRefreshTokens.clientId, clientId));
-    }
-    const revoked = await this.database.db
-      .update(oauthRefreshTokens)
-      .set({ revokedAt: nowSeconds() })
-      .where(and(...conditions))
-      .returning({ tokenHash: oauthRefreshTokens.tokenHash });
-    return revoked.length > 0;
+    const ofConnection = sql`${oauthRefreshTokens.tokenHash} in (${rotationsOf(hashToken(token))})`;
+    const revoked = await revokeRefreshTokens(
+      this.database.db,
+      clientId
+        ? allOf(ofConnection, eq(oauthRefreshTokens.clientId, clientId))
+        : ofConnection,
+      nowSeconds(),
+    );
+    return revoked > 0;
   }
 
   async isConnectionLive(tokenHash: string): Promise<boolean> {
-    // Each step is a primary-key lookup, and an access token lives too short
-    // a time to be many rotations behind.
-    const live = await this.database.db.all(sql`
-      WITH RECURSIVE rotation(token_hash, revoked_at, replaced_by_hash) AS (
-        SELECT token_hash, revoked_at, replaced_by_hash
-        FROM oauth_refresh_tokens
-        WHERE token_hash = ${tokenHash}
-        UNION
-        SELECT next.token_hash, next.revoked_at, next.replaced_by_hash
-        FROM oauth_refresh_tokens AS next
-        JOIN rotation ON next.token_hash = rotation.replaced_by_hash
+    // An access token lives too short a time to be many rotations behind.
+    const live = await this.database.db
+      .select({ tokenHash: oauthRefreshTokens.tokenHash })
+      .from(oauthRefreshTokens)
+      .where(
+        and(
+          sql`${oauthRefreshTokens.tokenHash} in (${rotationsOf(tokenHash)})`,
+          isNull(oauthRefreshTokens.revokedAt),
+        ),
       )
-      SELECT 1 FROM rotation WHERE revoked_at IS NULL LIMIT 1
-    `);
+      .limit(1);
     return live.length > 0;
   }
 
@@ -194,18 +282,15 @@ export class RuntimeRefreshTokenStore implements RefreshTokenPersistence {
     subject: string,
     writer: AuthRuntimeWriter = this.database.db,
   ): Promise<number> {
-    const revoked = await writer
-      .update(oauthRefreshTokens)
-      .set({ revokedAt: nowSeconds() })
-      .where(
-        and(
-          eq(oauthRefreshTokens.userId, subject),
-          isNull(oauthRefreshTokens.revokedAt),
-          gt(oauthRefreshTokens.expiresAt, nowSeconds()),
-        ),
-      )
-      .returning({ tokenHash: oauthRefreshTokens.tokenHash });
-    return revoked.length;
+    const now = nowSeconds();
+    return revokeRefreshTokens(
+      writer,
+      allOf(
+        eq(oauthRefreshTokens.userId, subject),
+        inStates(storedRefreshTokens, ["active"], now),
+      ),
+      now,
+    );
   }
 }
 
