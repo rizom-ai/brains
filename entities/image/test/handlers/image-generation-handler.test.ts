@@ -1,4 +1,11 @@
-import { afterEach, describe, it, expect, setSystemTime } from "bun:test";
+import {
+  afterEach,
+  describe,
+  it,
+  expect,
+  setSystemTime,
+  spyOn,
+} from "bun:test";
 import type { ImageGenerateJobInput } from "@brains/contracts";
 import { z } from "@brains/utils/zod";
 import {
@@ -40,6 +47,18 @@ async function generate(
   data: ImageGenerateJobInput,
 ): Promise<z.output<typeof resultSchema>> {
   return resultSchema.parse(await jobs.run("image:image-generate", data));
+}
+
+async function seedPending(jobs: ImageJobs, id: string): Promise<void> {
+  await jobs.service.createEntity({
+    entity: {
+      id,
+      entityType: "image",
+      content: "",
+      metadata: { title: id, alt: id, status: "pending" },
+    },
+    options: { generationStub: true },
+  });
 }
 
 describe("ImageGenerationJobHandler", () => {
@@ -310,6 +329,58 @@ describe("ImageGenerationJobHandler", () => {
 
       expect(result.success).toBe(false);
       expect(result.error).toContain("API rate limit exceeded");
+    });
+
+    it("marks its pending image failed when the provider refuses", async () => {
+      const jobs = await open({
+        generateImage: async () => {
+          throw new Error("API rate limit exceeded");
+        },
+      });
+      await seedPending(jobs, "sunset-image");
+
+      await generate(jobs, createValidJobData());
+
+      expect(
+        (await jobs.stored("image", "sunset-image"))?.metadata,
+      ).toMatchObject({
+        status: "failed",
+        processingError: "API rate limit exceeded",
+      });
+    });
+
+    it("keeps a saved image a draft when its target cannot be updated", async () => {
+      const jobs = await open();
+      await seedPending(jobs, "sunset-image");
+      await seedPost(jobs.service, {
+        id: "my-post",
+        title: "My Post",
+        slug: "my-post",
+      });
+      const update = jobs.service.updateEntity.bind(jobs.service);
+      spyOn(jobs.service, "updateEntity").mockImplementation(
+        async (request) => {
+          if (request.entity.entityType === "post")
+            throw new Error("the post is locked");
+          return update(request);
+        },
+      );
+
+      const result = await generate(
+        jobs,
+        createValidJobData({
+          targetEntityType: "post",
+          targetEntityId: "my-post",
+        }),
+      );
+
+      expect(result).toMatchObject({
+        success: false,
+        error: "the post is locked",
+      });
+      const stored = await jobs.stored("image", "sunset-image");
+      expect(stored?.metadata["status"]).toBe("draft");
+      expect(stored?.metadata).not.toHaveProperty("processingError");
     });
 
     it("should report progress during generation", async () => {

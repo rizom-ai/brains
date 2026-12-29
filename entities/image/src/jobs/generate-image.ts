@@ -78,17 +78,9 @@ export function generateImageJob(
 
         // Step 1: Check if image generation is available
         if (!runtime.images.canGenerate()) {
-          const error = new Error(
+          throw new Error(
             "Image generation not available: no API key configured",
           );
-          await failPendingImage(
-            entities,
-            runtime.assets,
-            image(),
-            imageId,
-            error.message,
-          );
-          return JobResult.failure(error);
         }
 
         const styleGuide = await fetchStyleGuide(runtime.anyEntities);
@@ -139,17 +131,9 @@ ${entityContent}`,
         const styledPrompt = buildImageBasePrompt(styleGuide) + finalPrompt;
 
         // Step 3: Generate image
-        let generationResult;
-        try {
-          generationResult = await runtime.images.generate(styledPrompt, {
-            ...(aspectRatio && { aspectRatio }),
-          });
-        } catch (error) {
-          runtime.logger.error("Image generation failed", {
-            error: getErrorMessage(error),
-          });
-          return JobResult.failure(error);
-        }
+        const generationResult = await runtime.images.generate(styledPrompt, {
+          ...(aspectRatio && { aspectRatio }),
+        });
 
         await progress.report({
           progress: PROGRESS_STEPS.GENERATE,
@@ -187,10 +171,8 @@ ${entityContent}`,
             targetEntityId,
           );
           if (!targetEntity) {
-            return JobResult.failure(
-              new Error(
-                `Target entity not found: ${targetEntityType}/${targetEntityId}`,
-              ),
+            throw new Error(
+              `Target entity not found: ${targetEntityType}/${targetEntityId}`,
             );
           }
 
@@ -221,6 +203,7 @@ ${entityContent}`,
         runtime.logger.error("Image generation job failed", {
           error: getErrorMessage(error),
         });
+        // Once saved, the image is good whatever a later step ran into.
         await failPendingImage(
           entities,
           runtime.assets,

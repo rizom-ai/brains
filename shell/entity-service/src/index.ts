@@ -276,6 +276,12 @@ export {
   type EntityChangePayload,
 } from "./entity-event-channels";
 export { buildGenerationStubEntity } from "./generation-stub";
+export {
+  failedGeneration,
+  generationMachine,
+  generationState,
+  type GenerationState,
+} from "./generation-machine";
 export { internalFullScope } from "./internal-scope";
 export { readAsPeerBrain, readForOthers } from "./reader-conditions";
 export { scopeEntityReads } from "./scoped-entity-reads";

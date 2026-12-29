@@ -1,6 +1,7 @@
 import {
   internalFullScope,
   type BaseEntity,
+  type GenerationState,
   type IEntityService,
 } from "@brains/entity-service";
 import { computeContentHash } from "@brains/utils/hash";
@@ -53,17 +54,16 @@ export async function readPlaceholder(
 }
 
 /**
- * Whether an entry is still the placeholder a job was given. An earlier
- * attempt of the job may have marked it failed, which changes its status
- * alone.
+ * Where the placeholder a job was given is by now: taken over once its text
+ * or its status is another, but for an earlier attempt of the job having
+ * marked it failed, which changes its status alone.
  */
-export function isStillPlaceholder(
+export function placeholderState(
   entity: Pick<BaseEntity, "content" | "metadata">,
   placeholder: GenerationPlaceholder,
-): boolean {
+): GenerationState {
   const current = placeholderOf(entity);
-  return (
-    current.bodyHash === placeholder.bodyHash &&
-    (current.status === placeholder.status || current.status === "failed")
-  );
+  if (current.bodyHash !== placeholder.bodyHash) return "takenOver";
+  if (current.status === "failed") return "failed";
+  return current.status === placeholder.status ? "waiting" : "takenOver";
 }

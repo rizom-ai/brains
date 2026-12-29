@@ -358,7 +358,10 @@ export interface EntityServiceClient extends ICoreEntityService, EntityUpdater {
     request: ArtifactRequest,
     mentionedInChat: (id: string) => Promise<boolean>,
   ): Promise<ArtifactReview | null>;
-  /** One bounded maintenance page of unchanged failed generation placeholders. */
+  /**
+   * One maintenance run: placeholders no job will fill are marked failed, and
+   * a bounded page of unchanged failed ones is removed once they are old.
+   */
   expireGenerationStubs(
     mentionedInChat: (id: string) => Promise<boolean>,
   ): Promise<number>;
