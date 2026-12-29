@@ -1,4 +1,4 @@
-import { describe, expect, it, mock } from "bun:test";
+import { describe, expect, it, mock, type Mock } from "bun:test";
 import { createSilentLogger } from "@brains/test-utils";
 import {
   createOwnerRecoveryReplay,
@@ -32,14 +32,17 @@ function scheduler(): {
 
 describe("replaced git owner", () => {
   it("reconciles and opens the same attached generation", async () => {
-    const active = {
-      admitsMutations: mock(async () => false),
-      openAdmission: mock(async () => {}),
-    };
-    const candidate = {
-      admitsMutations: mock(async () => false),
-      openAdmission: mock(async () => {}),
-    };
+    const client = (): {
+      admitsMutations: () => Promise<boolean>;
+      reopenAdmission: Mock<(replay: () => Promise<unknown>) => Promise<void>>;
+    } => ({
+      admitsMutations: async () => false,
+      reopenAdmission: mock(async (replay) => {
+        await replay();
+      }),
+    });
+    const active = client();
+    const candidate = client();
     const replay = mock(async (client: typeof candidate) => {
       expect(client).toBe(candidate);
     });
@@ -50,11 +53,9 @@ describe("replaced git owner", () => {
 
     await recover();
 
-    expect(candidate.admitsMutations).toHaveBeenCalledTimes(1);
     expect(replay).toHaveBeenCalledTimes(1);
-    expect(candidate.openAdmission).toHaveBeenCalledTimes(1);
-    expect(active.admitsMutations).not.toHaveBeenCalled();
-    expect(active.openAdmission).not.toHaveBeenCalled();
+    expect(candidate.reopenAdmission).toHaveBeenCalledTimes(1);
+    expect(active.reopenAdmission).not.toHaveBeenCalled();
   });
 
   it("replays from the checkout rather than re-running the lost intent", async () => {

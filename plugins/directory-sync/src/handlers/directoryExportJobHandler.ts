@@ -51,7 +51,7 @@ export class DirectoryExportJobHandler {
         failed: result.failed,
         duration: Date.now() - startTime,
       });
-      await this.operationStatus?.addExportResult(result);
+      await this.operationStatus?.addExportResult(result, data.entityTypes);
 
       return result;
     } catch (error) {

@@ -178,14 +178,14 @@ describe("JSON writes", () => {
           id: "a",
           title: "t",
           alt: "",
-          baseContentHash: hash,
+          baseVersion: hash,
         }),
       (): Promise<unknown> =>
         api.media.saveDocumentDetails({
           id: "a",
           title: "t",
           description: "",
-          baseContentHash: hash,
+          baseVersion: hash,
         }),
       (): Promise<unknown> => api.resolveConflict("c", "apply"),
       (): Promise<unknown> =>

@@ -124,7 +124,7 @@ export async function ownerBrain({
       await owner.stop();
     };
     // A replaced broker holds changes until its role has reconciled.
-    await sync.openAdmission();
+    await sync.reopenAdmission(async () => {});
     await sync.initialize();
   };
 

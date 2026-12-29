@@ -305,7 +305,11 @@ export class AuthUserStore {
     return person;
   }
 
-  async createUser(input: CreateAuthUserInput): Promise<AuthUser> {
+  /** When a part of it fails, nobody is created. */
+  async createUser(
+    input: CreateAuthUserInput,
+    alongside?: (tx: AuthTransaction, created: AuthUser) => Promise<void>,
+  ): Promise<AuthUser> {
     return this.db.transaction(async (tx) => {
       const now = Date.now();
       const id = createPrefixedId("usr");
@@ -341,6 +345,7 @@ export class AuthUserStore {
         updatedAt: now,
       } satisfies typeof authUsers.$inferInsert;
       await tx.insert(authUsers).values(user);
+      await alongside?.(tx, user);
       return user;
     });
   }
@@ -458,7 +463,11 @@ export class AuthUserStore {
     );
   }
 
-  async deleteSuspendedUser(userId: string): Promise<AuthUser> {
+  /** When a part of it fails, nobody is deleted. */
+  async deleteSuspendedUser(
+    userId: string,
+    alongside?: (tx: AuthTransaction, deleted: AuthUser) => Promise<void>,
+  ): Promise<AuthUser> {
     return this.db.transaction(async (tx) => {
       const [existing] = await tx
         .select()
@@ -490,6 +499,7 @@ export class AuthUserStore {
         throw new Error("Only suspended auth users can be deleted");
       }
       await tx.delete(authPeople).where(eq(authPeople.id, existing.personId));
+      await alongside?.(tx, deleted);
       return deleted;
     });
   }

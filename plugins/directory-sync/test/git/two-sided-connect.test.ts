@@ -303,6 +303,70 @@ describe("connecting a repository with commits to a brain with content", () => {
       expect(existsSync(file("partial.md"))).toBe(false);
     }, 60_000);
 
+    /** The repository out of reach for one start. */
+    async function startUnreached(): Promise<void> {
+      renameSync(remoteDir, `${remoteDir}.away`);
+      const gitSync = await connect();
+      expect(await gitSync.initialize()).toBeUndefined();
+      await gitSync.cleanup();
+      renameSync(`${remoteDir}.away`, remoteDir);
+    }
+
+    it("keeps what was written after a start that could not finish a clone", async () => {
+      await remoteWithReadme();
+      // Stopped before anything was fetched.
+      await runGit(["init", "--initial-branch=main"], dataDir);
+      writeFileSync(file(".git/brains-checkout-in-progress"), "");
+
+      await startUnreached();
+      await brainWithContent();
+
+      expect(await (await connect()).initialize()).toEqual({
+        refused: "both-have-content",
+      });
+      await brainIsIntact();
+      expect(await remote()).toEqual({ files: ["README.md"], commits: 1 });
+    }, 60_000);
+
+    it("finishes a clone from what it fetched, without the repository", async () => {
+      await remoteWithReadme();
+      await runGit(["init", "--initial-branch=main"], dataDir);
+      await runGit(["remote", "add", "origin", remoteDir], dataDir);
+      await runGit(["fetch", "--no-tags", "origin", "main"], dataDir);
+      writeFileSync(file(".git/brains-checkout-in-progress"), "");
+      write("partial.md", "Half written\n");
+
+      await startUnreached();
+      expect(readFileSync(file("README.md"), "utf8")).toBe("# Content\n");
+      expect(existsSync(file("partial.md"))).toBe(false);
+      await brainWithContent();
+
+      const gitSync = await connect();
+      expect(await gitSync.initialize()).toBeUndefined();
+      await gitSync.commitAndPush();
+      await brainIsIntact();
+      expect((await remote()).files).toEqual([
+        "README.md",
+        "post/first.md",
+        "post/second.md",
+      ]);
+    }, 60_000);
+
+    it("does not finish a clone from another repository's content", async () => {
+      await remoteWithReadme();
+      const earlier = join(root, "earlier.git");
+      await runGit(["init", "--bare", "--initial-branch=main", earlier], root);
+      await remoteWithReadme({ "earlier.md": "Earlier\n" }, earlier);
+      await runGit(["init", "--initial-branch=main"], dataDir);
+      await runGit(["remote", "add", "origin", earlier], dataDir);
+      await runGit(["fetch", "--no-tags", "origin", "main"], dataDir);
+      writeFileSync(file(".git/brains-checkout-in-progress"), "");
+
+      await startUnreached();
+
+      expect(existsSync(file("earlier.md"))).toBe(false);
+    }, 60_000);
+
     it("pushes the brain's content to an empty repository", async () => {
       await brainWithContent();
 

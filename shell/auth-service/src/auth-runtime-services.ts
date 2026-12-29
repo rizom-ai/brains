@@ -161,6 +161,7 @@ export function createAuthRuntimeServices(
     sessions: options.sessionStore,
     refreshTokens: options.refreshTokenStore,
     authCodes: options.authCodeStore,
+    appPasswords: options.appPasswordStore,
     endPendingBrainSignIns: (userId): void =>
       options.brainSignIn.endPendingFor(userId),
     ...(options.onAccountDeleted

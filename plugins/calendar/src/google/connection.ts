@@ -443,10 +443,11 @@ export function googleConnection(deps: GoogleConnectionDeps): GoogleConnection {
     try {
       const token = await oauthOf(active).exchange(code, nowMs());
       await changes.run(async () => {
-        googleConnectionMachine.take(
-          googleConnectionState(await account.get(KEY)),
-          "connect",
-        );
+        const held = await account.get(KEY);
+        googleConnectionMachine.take(googleConnectionState(held), "connect");
+        // The Anchor before keeps nothing here: only one account is connected.
+        if (held && held.userId !== userId)
+          await runtime.accountSettings.delete(tokens.id, held.userId);
         await runtime.accountSettings.save(tokens.id, userId, { ...token });
         await account.set(KEY, {
           userId,

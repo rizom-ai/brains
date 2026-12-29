@@ -59,6 +59,7 @@ describe("an image's details", () => {
           alt: `Alt of ${id}`,
           altSource: "owner",
           contentHash: `hash-${id}`,
+          version: `version-${id}`,
         });
       }),
     });
@@ -92,7 +93,7 @@ describe("an image's details", () => {
       id: "harbor",
       title: "The harbor",
       alt: "Alt of harbor",
-      baseContentHash: "hash-harbor",
+      baseVersion: "version-harbor",
     });
     await act(async () => root.unmount());
     await page.happyDOM.abort();
@@ -110,7 +111,7 @@ describe("an image's details", () => {
     document.body.append(host);
     const root = createRoot(host);
     const { watch, settle } = watchRequests();
-    let saved = false;
+    const bases: unknown[] = [];
     const api = new StudioApi({
       basePath: "/studio",
       fetch: watch(async (input, init): Promise<Response> => {
@@ -118,16 +119,21 @@ describe("an image's details", () => {
         if (!url.pathname.endsWith("/image-details"))
           return new Response(new Uint8Array([1]));
         if (init?.method === "PUT") {
-          saved = true;
-          return Response.json({ entityId: "ledger", skipped: false });
+          bases.push(JSON.parse(String(init.body)).baseVersion);
+          return Response.json({
+            entityId: "ledger",
+            skipped: false,
+            version: `saved-${bases.length}`,
+          });
         }
-        if (saved) return new Response(null, { status: 503 });
+        if (bases.length > 0) return new Response(null, { status: 503 });
         return Response.json({
           id: "ledger",
           title: "The ledger",
           alt: "A page of figures",
           altSource: "generated",
           contentHash: "hash-ledger",
+          version: "opened",
         });
       }),
     });
@@ -149,6 +155,9 @@ describe("an image's details", () => {
 
     expect(document.body.textContent).toContain("Image details saved.");
     expect(document.body.textContent).toContain("Written by you");
+    await act(async () => button?.click());
+    await settle();
+    expect(bases).toEqual(["opened", "saved-1"]);
     await act(async () => root.unmount());
     await page.happyDOM.abort();
     page.close();

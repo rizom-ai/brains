@@ -1,6 +1,7 @@
 import type { AuthMutationContext } from "@brains/contracts";
 import type { AuthorizationCodePersistence } from "./auth-code-store";
 import { eq } from "drizzle-orm";
+import type { AppPasswordPersistence } from "./app-password-store";
 import { AuthAuditStore } from "./audit-store";
 import { auditActor } from "./mutation-context";
 import type { RefreshTokenPersistence } from "./refresh-token-store";
@@ -21,6 +22,7 @@ export interface AuthUserManagementServiceOptions {
   sessions: Pick<AuthSessionPersistence, "revokeSessionsForSubject">;
   refreshTokens: Pick<RefreshTokenPersistence, "revokeTokensForSubject">;
   authCodes: Pick<AuthorizationCodePersistence, "revokeCodesForSubject">;
+  appPasswords: Pick<AppPasswordPersistence, "revokeAll">;
   /** Ends what they started with another brain and have not finished. */
   endPendingBrainSignIns(userId: string): void;
   onUserDeleted?(userId: string): void;
@@ -41,6 +43,7 @@ export class AuthUserManagementService {
     AuthorizationCodePersistence,
     "revokeCodesForSubject"
   >;
+  private readonly appPasswords: Pick<AppPasswordPersistence, "revokeAll">;
   private readonly endPendingBrainSignIns: (userId: string) => void;
   private readonly onUserDeleted: ((userId: string) => void) | undefined;
 
@@ -50,6 +53,7 @@ export class AuthUserManagementService {
     this.sessions = options.sessions;
     this.refreshTokens = options.refreshTokens;
     this.authCodes = options.authCodes;
+    this.appPasswords = options.appPasswords;
     this.endPendingBrainSignIns = options.endPendingBrainSignIns;
     this.onUserDeleted = options.onUserDeleted;
   }
@@ -58,15 +62,15 @@ export class AuthUserManagementService {
     input: CreateAuthUserInput,
     context: AuthMutationContext = {},
   ): Promise<AuthUser> {
-    const user = await this.users.createUser(input);
-    await this.audit.append({
-      ...auditActor(context),
-      action: "auth.user.created",
-      targetType: "user",
-      targetId: user.id,
-      metadata: { role: user.role, status: user.status },
+    return this.users.createUser(input, async (tx, user) => {
+      await new AuthAuditStore(tx).append({
+        ...auditActor(context),
+        action: "auth.user.created",
+        targetType: "user",
+        targetId: user.id,
+        metadata: { role: user.role, status: user.status },
+      });
     });
-    return user;
   }
 
   async updateRole(
@@ -91,6 +95,11 @@ export class AuthUserManagementService {
     );
   }
 
+  /**
+   * Someone who was suspended signs in anew, and makes new app passwords:
+   * the ones they had end for good, also those from before suspending ended
+   * them.
+   */
   async updateStatus(
     userId: string,
     status: AuthUserStatus,
@@ -109,6 +118,10 @@ export class AuthUserManagementService {
               )
             : [];
         await this.endAccess(userId, tx);
+        const revokedAppPasswords =
+          before.status === "suspended" || after.status === "suspended"
+            ? await this.appPasswords.revokeAll(userId, tx)
+            : 0;
         await new AuthAuditStore(tx).append({
           ...auditActor(context),
           action: "auth.user.status_updated",
@@ -120,6 +133,7 @@ export class AuthUserManagementService {
             ...(consumedSetupTokens.length > 0
               ? { consumedSetupTokens: consumedSetupTokens.length }
               : {}),
+            ...(revokedAppPasswords > 0 ? { revokedAppPasswords } : {}),
           },
         });
       },
@@ -130,15 +144,19 @@ export class AuthUserManagementService {
     userId: string,
     context: AuthMutationContext = {},
   ): Promise<AuthUser> {
-    const deleted = await this.users.deleteSuspendedUser(userId);
+    const deleted = await this.users.deleteSuspendedUser(
+      userId,
+      async (tx, { role, status }) => {
+        await new AuthAuditStore(tx).append({
+          ...auditActor(context),
+          action: "auth.user.deleted",
+          targetType: "user",
+          targetId: userId,
+          metadata: { role, status },
+        });
+      },
+    );
     this.onUserDeleted?.(userId);
-    await this.audit.append({
-      ...auditActor(context),
-      action: "auth.user.deleted",
-      targetType: "user",
-      targetId: userId,
-      metadata: { role: deleted.role, status: deleted.status },
-    });
     return deleted;
   }
 

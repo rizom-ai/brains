@@ -108,7 +108,7 @@ describe.skipIf(!LINUX)("git admission", () => {
     const replacement = await owned.connect();
     expect((await replacement.status()).admitsMutations).toBe(false);
 
-    await replacement.openAdmission();
+    await replacement.openAdmission((await replacement.status()).doubts);
     expect((await replacement.status()).admitsMutations).toBe(true);
 
     connection.close();
@@ -208,7 +208,7 @@ describe.skipIf(!LINUX)("git admission", () => {
     await owned.restart();
 
     const replacement = await owned.connect();
-    await replacement.openAdmission();
+    await replacement.openAdmission((await replacement.status()).doubts);
     expect((await replacement.status()).admitsMutations).toBe(true);
 
     await writeFile(join(owned.checkout, "note.md"), "note\n");
@@ -260,7 +260,7 @@ describe.skipIf(!LINUX)("git admission", () => {
     // Reads are what reconciliation is made of, so they answer throughout.
     expect((await gitSync.getStatus()).isRepo).toBe(true);
 
-    await gitSync.openAdmission();
+    await gitSync.reopenAdmission(async () => {});
     await gitSync.commit("reconciled");
     expect(await commitTouching(owned.checkout, "note.md")).toEqual([
       "note.md",

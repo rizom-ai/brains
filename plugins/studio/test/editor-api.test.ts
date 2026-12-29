@@ -3330,6 +3330,51 @@ describe("studio image previews", () => {
   });
 });
 
+/** Two people open the same details, and both save. */
+async function expectLaterSaveRefused(
+  brain: { shell: MockShell; plugin: StudioPlugin; cookie: string },
+  entry: { type: "image" | "document"; id: string; text: string },
+): Promise<void> {
+  const { shell, plugin, cookie } = brain;
+  const { type, id, text } = entry;
+  const path = `/studio/api/${type}-details`;
+  const versionSchema = z.object({ version: z.string() });
+  const opened = versionSchema.parse(
+    await (
+      await findRoute(plugin, path).handler(
+        apiRequest(`${path}?id=${id}`, { cookie }),
+      )
+    ).json(),
+  );
+  const save = async (
+    baseVersion: string,
+    title: string,
+    said: string,
+  ): Promise<Response> =>
+    findRoute(plugin, path, "PUT").handler(
+      apiRequest(path, {
+        cookie,
+        method: "PUT",
+        body: { id, title, [text]: said, baseVersion },
+      }),
+    );
+
+  const first = await save(opened.version, "First", "Theirs");
+  expect(first.status).toBe(200);
+  expect((await save(opened.version, "Second", "Mine")).status).toBe(409);
+  const stored = await shell.getEntityService().getEntityRaw({
+    entityType: type,
+    id,
+    visibilityScope: "restricted",
+    source: true,
+  });
+  expect(stored?.metadata).toMatchObject({ title: "First", [text]: "Theirs" });
+
+  // Whoever saved goes on from what they saved.
+  const saved = versionSchema.parse(await first.json());
+  expect((await save(saved.version, "Third", "Theirs")).status).toBe(200);
+}
+
 describe("studio image details", () => {
   const png = Buffer.from(
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
@@ -3449,8 +3494,8 @@ describe("studio image details", () => {
     const read = await findRoute(plugin, "/studio/api/image-details").handler(
       apiRequest("/studio/api/image-details?id=harbor", { cookie }),
     );
-    const { contentHash } = z
-      .object({ contentHash: z.string() })
+    const { version } = z
+      .object({ version: z.string() })
       .parse(await read.json());
 
     const response = await findRoute(
@@ -3465,7 +3510,7 @@ describe("studio image details", () => {
           id: "harbor",
           title: "Our harbor",
           alt: "Our harbor, the morning we left",
-          baseContentHash: contentHash,
+          baseVersion: version,
         },
       }),
     );
@@ -3486,6 +3531,14 @@ describe("studio image details", () => {
     });
   });
 
+  it("refuses the later of two saves of the same title and alt text", async () => {
+    await expectLaterSaveRefused(await detailsShell(), {
+      type: "image",
+      id: "harbor",
+      text: "alt",
+    });
+  });
+
   it("refuses a save made against an older version of the image", async () => {
     const { plugin, cookie } = await detailsShell();
 
@@ -3501,7 +3554,7 @@ describe("studio image details", () => {
           id: "harbor",
           title: "Harbor",
           alt: "Boats",
-          baseContentHash: "stale",
+          baseVersion: "stale",
         },
       }),
     );
@@ -3521,13 +3574,25 @@ describe("studio image details", () => {
       });
     const opened = await read();
     if (!opened) throw new Error("The image is missing");
+    const { version } = z
+      .object({ version: z.string() })
+      .parse(
+        await (
+          await findRoute(plugin, "/studio/api/image-details").handler(
+            apiRequest("/studio/api/image-details?id=harbor", { cookie }),
+          )
+        ).json(),
+      );
     const update = service.updateEntity.bind(service);
-    // Someone replaces the image between this save's check and its write.
+    // Someone retitles the image between this save's check and its write.
     service.updateEntity = async (
       request,
     ): ReturnType<typeof service.updateEntity> => {
       await update({
-        entity: { ...opened, content: "asset://replaced" },
+        entity: {
+          ...opened,
+          metadata: { ...opened.metadata, title: "Theirs" },
+        },
         options: { contentForm: "document" },
       });
       return update(request);
@@ -3545,7 +3610,7 @@ describe("studio image details", () => {
           id: "harbor",
           title: "Harbor",
           alt: "Boats",
-          baseContentHash: opened.contentHash,
+          baseVersion: version,
         },
       }),
     );
@@ -3553,6 +3618,7 @@ describe("studio image details", () => {
     const current = await read();
     if (!current) throw new Error("The image is missing");
     expect(response.status).toBe(409);
+    expect(current.metadata).toMatchObject({ title: "Theirs" });
     expect(await response.json()).toEqual({
       error:
         "This image changed since it was opened. Reload to review before saving again.",
@@ -3933,8 +3999,8 @@ describe("studio documents", () => {
     ).handler(
       apiRequest("/studio/api/document-details?id=field-report", { cookie }),
     );
-    const { contentHash } = z
-      .object({ contentHash: z.string() })
+    const { version } = z
+      .object({ version: z.string() })
       .parse(await read.json());
 
     const response = await findRoute(
@@ -3948,7 +4014,7 @@ describe("studio documents", () => {
         body: {
           id: "field-report",
           title: "Field report, spring",
-          baseContentHash: contentHash,
+          baseVersion: version,
         },
       }),
     );
@@ -3966,6 +4032,14 @@ describe("studio documents", () => {
       filename: "field-report.pdf",
       pageCount: 12,
       mimeType: "application/pdf",
+    });
+  });
+
+  it("refuses the later of two saves of the same title and description", async () => {
+    await expectLaterSaveRefused(await documentShell(), {
+      type: "document",
+      id: "field-report",
+      text: "description",
     });
   });
 
@@ -4069,7 +4143,7 @@ describe("studio documents", () => {
       apiRequest("/studio/api/document-details", {
         cookie,
         method: "PUT",
-        body: { id: "field-report", title: "Other", baseContentHash: "stale" },
+        body: { id: "field-report", title: "Other", baseVersion: "stale" },
       }),
     );
 

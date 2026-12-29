@@ -23,8 +23,8 @@ const APP_PASSWORD_USERNAME_PREFIX = "dav-";
 export type AppPasswordState = "unused" | "used" | "expired" | "revoked";
 
 /**
- * A password one client signs in with. Its owner's standing is not part of
- * it: while they are suspended the principal service refuses every one.
+ * A password one client signs in with. Suspending its owner revokes it, and
+ * the principal service refuses it whenever they may not use one.
  */
 export const appPasswordMachine: StateMachine<
   AppPasswordState,

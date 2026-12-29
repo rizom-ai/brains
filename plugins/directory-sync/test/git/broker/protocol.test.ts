@@ -8,7 +8,7 @@ import { makeBrokerRpcSerialization } from "../../../src/lib/broker/rpc-serializ
 
 describe("broker protocol", () => {
   it("uses the new wire version without a legacy facade", () => {
-    expect(BROKER_PROTOCOL_VERSION).toBe(2);
+    expect(BROKER_PROTOCOL_VERSION).toBe(3);
   });
 
   it("carries a payload larger than the operation result bound's old framing ceiling", () => {

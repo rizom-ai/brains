@@ -62,6 +62,7 @@ async function rogueBroker(value: unknown, sendExit = true): Promise<string> {
                     evidenceComplete: true,
                     recoveryPending: false,
                     admitsMutations: true,
+                    doubts: 0,
                   },
                 },
               });

@@ -25,6 +25,7 @@ const status: BrokerRpcStatus = {
   evidenceComplete: true,
   recoveryPending: false,
   admitsMutations: true,
+  doubts: 0,
 };
 const failure: BrokerRpcFailure = {
   _tag: "BrokerError",
@@ -100,7 +101,7 @@ describe.skipIf(process.platform !== "linux")(
                 ),
               ).toEqual(events);
               const failed = yield* client
-                .OpenAdmission({})
+                .OpenAdmission({ doubts: 0 })
                 .pipe(Effect.result);
               expect(Result.isFailure(failed)).toBe(true);
               if (Result.isFailure(failed))

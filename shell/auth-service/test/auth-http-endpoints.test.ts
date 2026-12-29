@@ -1255,6 +1255,9 @@ describe("setup page", () => {
     );
     const html = await response.text();
     expect(html).toContain("This setup link is no longer active");
+    expect(html).toContain(
+      "use the newest: each new link ends the one before it",
+    );
     expect(html).toContain("uses passkeys, not passwords");
     expect(html).toContain("replacement setup link");
     expect(html).toContain('href="/login"');

@@ -239,16 +239,35 @@ async function prepareRepositoryFromRemote(options: {
     remoteHasHistory = refs.trim().length > 0;
   } catch {
     if (signal?.aborted) throw signal.reason;
+    const decided = await markerText(dataDir, "building");
+    if (
+      decided !== undefined &&
+      (await hasFetched(managedGit(dataDir), remoteUrl, branch))
+    ) {
+      logger.warn(
+        "Repository could not be reached; finishing its checkout from what was fetched",
+        { gitUrl: remoteUrl },
+      );
+      return finishCheckout(dataDir, branch, decided === KEEPING_BRAIN);
+    }
     // Unreached is not empty: until a sync reaches it, meeting it is
     // still a first connection.
     logger.warn(
       "Repository could not be reached; not connected yet, initializing locally",
       { gitUrl: remoteUrl },
     );
-    // One being built is finished once it is reached, as was decided.
-    if ((await checkoutState(dataDir)) === "absent")
-      await enterCheckoutState(dataDir, "wait");
+    // The brain writes content from here on, so a checkout that was to
+    // replace what the directory holds is not to be finished any more. One
+    // that keeps the brain's content is, once the repository is reached.
+    if (decided !== KEEPING_BRAIN) await enterCheckoutState(dataDir, "wait");
     await gitInit(dataDir, branch);
+    // What it fetched is another repository's: nothing goes on from there.
+    if (decided !== undefined)
+      await managedGit(dataDir).raw([
+        "update-ref",
+        "-d",
+        `refs/remotes/origin/${branch}`,
+      ]);
     return "built";
   }
 
@@ -303,6 +322,32 @@ async function prepareRepositoryFromRemote(options: {
     });
     throw error;
   }
+  return finishCheckout(dataDir, branch, keepBrain);
+}
+
+/** Whether a checkout left unfinished fetched all of this repository. */
+async function hasFetched(
+  git: SimpleGit,
+  remoteUrl: string,
+  branch: string,
+): Promise<boolean> {
+  try {
+    const url = await git.raw(["config", "--get", "remote.origin.url"]);
+    if (url.trim() !== remoteUrl) return false;
+    // Git writes it when everything it names has arrived.
+    await git.raw(["rev-parse", "--verify", `refs/remotes/origin/${branch}`]);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Build the checkout from what was fetched; the network is not needed. */
+async function finishCheckout(
+  dataDir: string,
+  branch: string,
+  keepBrain: boolean,
+): Promise<"built" | "adopted"> {
   const git = managedGit(dataDir);
   if (keepBrain) {
     // The branch takes the remote's history and the files stay as they are:

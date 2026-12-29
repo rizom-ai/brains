@@ -122,11 +122,11 @@ function ImageDetailsPanel(
     move("save", { kind: "saving", details });
     const audience = acknowledgement ?? details.audience;
     try {
-      await api.media.saveImageDetails({
+      const { version } = await api.media.saveImageDetails({
         id: details.id,
         title,
         alt,
-        baseContentHash: details.contentHash,
+        baseVersion: details.version,
         ...(audience && { audience }),
       });
       // Saved, whether or not it can be read back.
@@ -137,6 +137,7 @@ function ImageDetailsPanel(
           title,
           alt,
           altSource: "owner",
+          version,
         }));
       setShared(undefined);
       move("rest", {
@@ -172,13 +173,19 @@ function ImageDetailsPanel(
       </p>
     );
 
-  // Who may read it changed, which is a newer version of it.
+  // Who may read it changed. The fields still hold what they were opened
+  // with, so a save goes on from that version.
   const reload = (): void => {
     if (!details) return;
     void api.media.fetchImageDetails(details.id).then(
       (latest) => {
         setPanel((current) =>
-          "details" in current ? { ...current, details: latest } : current,
+          "details" in current
+            ? {
+                ...current,
+                details: { ...latest, version: current.details.version },
+              }
+            : current,
         );
         setShared(undefined);
       },

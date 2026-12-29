@@ -310,12 +310,21 @@ export type FieldAssistResponse =
     };
 
 /** An image's editable description, as Studio reads it. */
+export interface SavedDetails {
+  entityId: string;
+  skipped: boolean;
+  /** The version the save made. */
+  version: string;
+}
+
 export interface ImageDetails extends SharingDisclosure, OtherBrainsDisclosure {
   id: string;
   title: string;
   alt: string;
   altSource: "fallback" | "generated" | "owner";
   contentHash: string;
+  /** Of the file with its title and alt text, which a save is based on. */
+  version: string;
   visibility: string;
   updated: string;
   /** The entries that use the image, as a cover or in their body. */
@@ -348,6 +357,8 @@ export interface DocumentDetails
   descriptionSource?: "generated" | "owner";
   filename: string;
   contentHash: string;
+  /** Of the file with its title and description, which a save is based on. */
+  version: string;
   /** The entries that attach the document. */
   usedIn: Array<{ entityType: string; id: string; title: string }>;
   /** The entry a rendered document is a view of. */
