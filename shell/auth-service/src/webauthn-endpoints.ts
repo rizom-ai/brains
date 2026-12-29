@@ -3,6 +3,7 @@ import {
   authenticationResponseSchema,
   registrationResponseSchema,
 } from "./webauthn-request-schemas";
+import type { AddPasskeyInput } from "./credential-store";
 import type {
   PasskeyRegistrationUser,
   PasskeyService,
@@ -31,7 +32,7 @@ export type EndpointSetupFlow = Pick<
   SetupFlow,
   | "resolveSetupToken"
   | "hasConflictingAccountSession"
-  | "consumeSetupToken"
+  | "registerFirstPasskey"
   | "isSetUp"
 >;
 
@@ -45,8 +46,10 @@ export interface WebAuthnEndpointsOptions {
   validateTargetedRegistration?: (
     setup: ResolvedSetupToken & { targetUserId: string },
   ) => Promise<void>;
-  completeTargetedRegistration?: (
+  /** Stores the passkey together with the setup it completes. */
+  completeTargetedRegistration: (
     setup: ResolvedSetupToken & { targetUserId: string },
+    passkey: AddPasskeyInput,
   ) => Promise<void>;
   recordAuditEvent?: (event: {
     action: string;
@@ -71,9 +74,7 @@ export class WebAuthnEndpoints {
   private readonly validateTargetedRegistration:
     | ((setup: ResolvedSetupToken & { targetUserId: string }) => Promise<void>)
     | undefined;
-  private readonly completeTargetedRegistration:
-    | ((setup: ResolvedSetupToken & { targetUserId: string }) => Promise<void>)
-    | undefined;
+  private readonly completeTargetedRegistration: WebAuthnEndpointsOptions["completeTargetedRegistration"];
   private readonly recordAuditEvent:
     | ((event: {
         action: string;
@@ -167,12 +168,12 @@ export class WebAuthnEndpoints {
       return oauthErrorResponse("access_denied", "Passkey registration failed");
     }
 
-    if (setup.targetUserId && this.completeTargetedRegistration) {
+    if (setup.targetUserId) {
       try {
-        await this.completeTargetedRegistration({
-          ...setup,
-          targetUserId: setup.targetUserId,
-        });
+        await this.completeTargetedRegistration(
+          { ...setup, targetUserId: setup.targetUserId },
+          result.passkey,
+        );
       } catch (error) {
         await this.recordRegistrationFailure(setup.targetUserId);
         return oauthErrorResponse(
@@ -180,8 +181,11 @@ export class WebAuthnEndpoints {
           targetedSetupFailureDescription(error),
         );
       }
-    } else {
-      await this.setupFlow.consumeSetupToken(setup.token);
+    } else if (
+      !(await this.setupFlow.registerFirstPasskey(setup.token, result.passkey))
+    ) {
+      await this.recordRegistrationFailure(null);
+      return oauthErrorResponse("access_denied", "Invalid setup token");
     }
     const session = await this.sessionStore.createSession(result.subject, {
       browserRequest: request,

@@ -4,8 +4,17 @@ import type {
 } from "@brains/contracts";
 import { sha256Hex } from "@brains/utils/hash";
 import { createPrefixedId } from "@brains/utils/id";
+import {
+  defineStateMachine,
+  type StateMachine,
+} from "@brains/utils/state-machine";
 import { and, eq, isNotNull, isNull, ne, sql, type SQL } from "drizzle-orm";
-import type { AuthRuntimeDB, AuthTransaction } from "./runtime-db";
+import type {
+  AuthRuntimeDB,
+  AuthRuntimeWriter,
+  AuthTransaction,
+} from "./runtime-db";
+import { allOf } from "./stored-state";
 import { requireAuthUser } from "./user-store";
 import {
   authIdentities,
@@ -20,6 +29,51 @@ export type AuthIdentityType = AuthIdentity["type"];
 export type AuthIdentitySourceKind = AuthIdentityEvidence["sourceKind"];
 export type AuthIdentityVisibility = AuthIdentity["visibility"];
 
+export type IdentityClaimState = "asserted" | "verified" | "revoked";
+
+/**
+ * Whether an address or account counts as a person's. Its evidence says
+ * whether it is verified; revoking it is for good, and linking the same
+ * account again makes another claim.
+ */
+export const identityClaimMachine: StateMachine<
+  IdentityClaimState,
+  "verify" | "unlinkSource" | "revoke"
+> = defineStateMachine({
+  name: "identity claim",
+  initial: ["asserted", "verified"],
+  states: ["asserted", "verified", "revoked"],
+  steps: {
+    verify: { from: ["asserted"], to: "verified" },
+    /** What verified it is gone, and something else still names it. */
+    unlinkSource: { from: ["verified"], to: "asserted" },
+    revoke: { from: ["asserted", "verified"], to: "revoked" },
+  },
+});
+
+export function identityClaimState(claim: {
+  revokedAt: number | null;
+  verifiedAt: number | null;
+}): IdentityClaimState {
+  if (claim.revokedAt !== null) return "revoked";
+  return claim.verifiedAt === null ? "asserted" : "verified";
+}
+
+/**
+ * Revokes the claims that match, and names those it revoked. Every state but
+ * revoked may take the step, so the claim's own column is the condition.
+ */
+export function revokeIdentityClaims(
+  writer: AuthRuntimeWriter,
+  which: SQL,
+): Promise<{ id: string }[]> {
+  return writer
+    .update(authIdentities)
+    .set({ revokedAt: Date.now() })
+    .where(and(which, isNull(authIdentities.revokedAt)))
+    .returning({ id: authIdentities.id });
+}
+
 /** Evidence that verified an identity claim, not one that only asserted it. */
 export function verifiedEvidence(): SQL | undefined {
   return and(
@@ -33,20 +87,18 @@ export function verifiedEvidence(): SQL | undefined {
  * matched by its issuer as well as its key: the key joins the two with a
  * colon, which an issuer's port and a subject can both hold.
  */
-export function matchesIdentity(
-  input: ResolveAuthIdentityInput,
-): SQL | undefined {
+export function matchesIdentity(input: ResolveAuthIdentityInput): SQL {
   const key = eq(
     authIdentities.identityKeyHash,
     hashIdentityKey(normalizeIdentityKey(input)),
   );
   return input.type === "oauth"
-    ? and(
+    ? allOf(
         key,
         eq(authIdentities.type, "oauth"),
         eq(authIdentities.issuer, input.issuer?.trim() ?? ""),
       )
-    : and(key, ne(authIdentities.type, "oauth"));
+    : allOf(key, ne(authIdentities.type, "oauth"));
 }
 
 /** Whether a claim’s delivery address is the one its identity key was made from. */
@@ -266,34 +318,22 @@ export class AuthIdentityStore {
     );
   }
 
+  /** Pass a transaction to detach it with the change it depends on. */
   async detachIdentityBySubject(
     input: ResolveAuthIdentityInput & { userId: string },
-  ): Promise<AuthIdentityRecord | undefined> {
-    const user = await requireAuthUser(this.db, input.userId);
-    const [identity] = await this.db
-      .select()
-      .from(authIdentities)
-      .where(
-        and(
-          matchesIdentity(input),
-          eq(authIdentities.personId, user.personId),
-          isNull(authIdentities.revokedAt),
-        ),
-      )
-      .limit(1);
-    return identity ? this.detachIdentity(identity.id) : undefined;
+    db: AuthRuntimeWriter & Pick<AuthRuntimeDB, "select"> = this.db,
+  ): Promise<{ id: string } | undefined> {
+    const user = await requireAuthUser(db, input.userId);
+    const [detached] = await revokeIdentityClaims(
+      db,
+      allOf(matchesIdentity(input), eq(authIdentities.personId, user.personId)),
+    );
+    return detached;
   }
 
   async detachIdentity(identityId: string): Promise<AuthIdentityRecord> {
-    const identity = await this.getIdentity(identityId);
-    if (identity.revokedAt !== null) return identity;
-
-    const revokedAt = Date.now();
-    await this.db
-      .update(authIdentities)
-      .set({ revokedAt })
-      .where(eq(authIdentities.id, identityId));
-    return { ...identity, revokedAt };
+    await revokeIdentityClaims(this.db, eq(authIdentities.id, identityId));
+    return this.getIdentity(identityId);
   }
 
   /** Whether some person linked a brain at this issuer and it was verified. */

@@ -38,7 +38,6 @@ describe("AuthAdministrationService", () => {
         },
         authCodes: { revokeCodesForSubject: async (): Promise<number> => 0 },
         endPendingBrainSignIns: (): void => {},
-        consumeTargetedSetupTokensForUser: async (): Promise<number> => 0,
       });
       const service = new AuthAdministrationService({
         configuredAnchorKind: "person",

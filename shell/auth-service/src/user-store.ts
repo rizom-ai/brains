@@ -2,6 +2,7 @@ import {
   and,
   eq,
   exists,
+  inArray,
   isNotNull,
   ne,
   notExists,
@@ -10,7 +11,12 @@ import {
 } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import { createPrefixedId } from "@brains/utils/id";
-import type { AuthRuntimeDB } from "./runtime-db";
+import type { AuthRuntimeDB, AuthTransaction } from "./runtime-db";
+import {
+  stepToStatus,
+  userStatusMachine,
+  type AuthUserStatus,
+} from "./user-status-machine";
 import {
   authBrainAnchor,
   authPeople,
@@ -42,8 +48,15 @@ async function findAuthUser(
   return user;
 }
 
+/** What else a change to a person ends, in the same change. */
+export type AlongsideUserChange = (
+  tx: AuthTransaction,
+  before: AuthUser,
+  after: AuthUser,
+) => Promise<void>;
+
 export type AuthUserRole = AuthUser["role"];
-export type AuthUserStatus = AuthUser["status"];
+export type { AuthUserStatus } from "./user-status-machine";
 
 export interface CreateAuthPersonInput {
   displayName: string;
@@ -419,15 +432,30 @@ export class AuthUserStore {
     return user;
   }
 
-  updateUserRole(userId: string, role: AuthUserRole): Promise<AuthUser> {
-    return this.applyGuardedUserMutation(userId, { kind: "role", value: role });
+  /** When a part of it fails, the person keeps the role they had. */
+  updateUserRole(
+    userId: string,
+    role: AuthUserRole,
+    alongside?: AlongsideUserChange,
+  ): Promise<AuthUser> {
+    return this.applyGuardedUserMutation(
+      userId,
+      { kind: "role", value: role },
+      alongside,
+    );
   }
 
-  updateUserStatus(userId: string, status: AuthUserStatus): Promise<AuthUser> {
-    return this.applyGuardedUserMutation(userId, {
-      kind: "status",
-      value: status,
-    });
+  /** When a part of it fails, the person keeps the status they had. */
+  updateUserStatus(
+    userId: string,
+    status: AuthUserStatus,
+    alongside?: AlongsideUserChange,
+  ): Promise<AuthUser> {
+    return this.applyGuardedUserMutation(
+      userId,
+      { kind: "status", value: status },
+      alongside,
+    );
   }
 
   async deleteSuspendedUser(userId: string): Promise<AuthUser> {
@@ -471,6 +499,7 @@ export class AuthUserStore {
     mutation:
       | { kind: "role"; value: AuthUserRole }
       | { kind: "status"; value: AuthUserStatus },
+    alongside: AlongsideUserChange | undefined,
   ): Promise<AuthUser> {
     const existing = await requireAuthUser(this.db, userId);
     const currentValue =
@@ -505,32 +534,49 @@ export class AuthUserStore {
           eq(otherUsers.status, "active"),
         ),
       );
+    const step =
+      mutation.kind === "status"
+        ? userStatusMachine.steps[stepToStatus[mutation.value]]
+        : undefined;
     const values =
       mutation.kind === "role"
-        ? { role: mutation.value, updatedAt: Date.now() }
-        : { status: mutation.value, updatedAt: Date.now() };
+        ? { role: mutation.value }
+        : { status: mutation.value };
 
-    await this.db
-      .update(authUsers)
-      .set(values)
-      .where(
-        and(
-          eq(authUsers.id, userId),
-          relaxing ? undefined : notExists(isPersonalAnchor),
-          relaxing
-            ? undefined
-            : or(
-                ne(authUsers.role, "admin"),
-                ne(authUsers.status, "active"),
-                exists(hasOtherActiveAdmin),
-              ),
-        ),
-      );
+    const changed = await this.db.transaction(async (tx) => {
+      const before = await requireAuthUser(tx, userId);
+      const [after] = await tx
+        .update(authUsers)
+        .set({ ...values, updatedAt: Date.now() })
+        .where(
+          and(
+            eq(authUsers.id, userId),
+            step
+              ? inArray(authUsers.status, step.from)
+              : ne(authUsers.status, "suspended"),
+            relaxing ? undefined : notExists(isPersonalAnchor),
+            relaxing
+              ? undefined
+              : or(
+                  ne(authUsers.role, "admin"),
+                  ne(authUsers.status, "active"),
+                  exists(hasOtherActiveAdmin),
+                ),
+          ),
+        )
+        .returning();
+      if (after) await alongside?.(tx, before, after);
+      return after;
+    });
+    if (changed) return changed;
 
     const updated = await requireAuthUser(this.db, userId);
     const updatedValue =
       mutation.kind === "role" ? updated.role : updated.status;
     if (updatedValue !== mutation.value) {
+      if (mutation.kind === "role" && updated.status === "suspended") {
+        throw new Error("Suspended auth users cannot change roles");
+      }
       await this.throwAdminInvariantError(existing);
     }
     return updated;
