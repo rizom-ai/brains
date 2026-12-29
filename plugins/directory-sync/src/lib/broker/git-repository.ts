@@ -180,6 +180,8 @@ async function carryHistoryTo(git: SimpleGit, branch: string): Promise<void> {
   }
   await git.raw(["update-ref", ref, head]);
   await git.raw(["symbolic-ref", "HEAD", ref]);
+  // The history moved: a purge of deleted entries only rewrites this branch.
+  await git.raw(["update-ref", "-d", `refs/heads/${current}`, head]);
 }
 
 /**

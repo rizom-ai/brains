@@ -27,6 +27,12 @@ export interface OwnerGitPolicy {
 export const ownerGitPolicy: z.ZodType<OwnerGitPolicy> = z.strictObject({
   repositories: z.array(ownerRepository).min(1).max(4),
 });
+/** The operator's list, when there is one. */
+export function repositoryPolicy(config: {
+  ownerGit?: OwnerGitPolicy | false | undefined;
+}): OwnerGitPolicy | undefined {
+  return config.ownerGit === false ? undefined : config.ownerGit;
+}
 export interface OwnerGitTarget {
   repo: string;
   branch: string;
@@ -72,9 +78,20 @@ const approval: z.ZodType<OwnerGitApproval> = z.union([
   z.strictObject({ by: z.string().min(1) }),
   z.strictObject({ lapsed: lapse }),
 ]);
+/**
+ * The repository a move leaves, when Studio connected that one too. Its token
+ * is there for the last syncs with it, unless it was disconnected before.
+ */
+export interface OwnerGitFormer extends OwnerGitTarget {
+  token?: string | undefined;
+}
 export interface OwnerGitAccount extends OwnerGitTarget {
   token: string;
   interval: number;
+  /** Only until the brain has moved from it. */
+  from?: OwnerGitFormer | undefined;
+  /** The brain left the repository in brain.yaml for this one. */
+  moved?: true | undefined;
   /** Absent from a connection made before the brain kept it. */
   approval?: OwnerGitApproval | undefined;
 }
@@ -92,6 +109,8 @@ const target = z.strictObject({
 export const ownerGitAccount: z.ZodType<OwnerGitAccount> = target.extend({
   token: credentials,
   interval: z.number().int().min(1).max(1440),
+  from: target.extend({ token: credentials.optional() }).optional(),
+  moved: z.literal(true).optional(),
   approval: approval.optional(),
 });
 export const ownerGitInput: z.ZodType<{
@@ -135,6 +154,8 @@ export interface OwnerGitState {
    * meantime is left alone.
    */
   lapse(saved: SavedOwnerGit, why: OwnerGitLapse): Promise<void>;
+  /** The brain has moved to it: what the move needed is forgotten. */
+  settled(saved: SavedOwnerGit): Promise<void>;
   /** What this user may do now. */
   person(userId: string): Promise<OwnerGitPerson>;
 }
@@ -169,6 +190,15 @@ export function ownerGitState(source: {
         }),
       );
     },
+    settled: async ({ revision, config, paused }): Promise<void> => {
+      const { from: _from, ...rest } = config;
+      await source.open((store) =>
+        store.replace(revision, "broker", {
+          config: { ...rest, moved: true },
+          paused,
+        }),
+      );
+    },
     person: source.person,
   };
 }
@@ -190,6 +220,12 @@ export function sameTarget(a: OwnerGitTarget, b: OwnerGitTarget): boolean {
 }
 
 export const bindingName = "rizom-owner-git.json";
+/** What the checkout keeps about the repository it belongs to. */
+export const bindingText = ({
+  repo,
+  repositoryId,
+  branch,
+}: OwnerGitTarget): string => JSON.stringify({ repo, repositoryId, branch });
 
 /**
  * The history this brain kept without a remote: marked as having reached no
@@ -199,6 +235,17 @@ async function isLocalHistory(gitDir: string): Promise<boolean> {
   if (!(await pathExists(join(gitDir, AWAITING_REPOSITORY)))) return false;
   const config = await readFile(join(gitDir, "config"), "utf8");
   return !/^\s*\[remote\b/m.test(config);
+}
+
+/**
+ * Whether the checkout belongs to a repository from Studio, or is about to.
+ * From then on that one counts, whatever brain.yaml names.
+ */
+export async function leftDeployment(dir: string): Promise<boolean> {
+  return (
+    (await checkoutState(dir)) === "attaching" ||
+    (await pathExists(join(dir, ".git", bindingName)))
+  );
 }
 
 /**
@@ -216,14 +263,14 @@ export async function checkoutTarget(
     throw error;
   });
   if (!info) return null;
+  // One that is being attached is with neither yet, also when it leaves another.
+  if (info.isDirectory() && (await checkoutState(dir)) === "attaching")
+    return null;
   const file = join(path, bindingName);
   if (info.isDirectory() && (await pathExists(file))) {
     if ((await lstat(file)).isFile())
       return target.parse(JSON.parse(await readFile(file, "utf8")));
-  } else if (
-    info.isDirectory() &&
-    ((await checkoutState(dir)) === "attaching" || (await isLocalHistory(path)))
-  ) {
+  } else if (info.isDirectory() && (await isLocalHistory(path))) {
     return null;
   }
   throw new OwnerGitError(

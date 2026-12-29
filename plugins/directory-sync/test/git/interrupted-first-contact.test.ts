@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createSilentLogger } from "@brains/test-utils";
 import { CheckoutOperationExecutor } from "../../src/lib/broker/checkout-executor";
-import { ownerRemote } from "../../src/lib/broker/owner-remote";
+import { repositoryInUse } from "../../src/lib/broker/owner-remote";
 import {
   bindingName,
   checkoutTarget,
@@ -93,13 +93,15 @@ async function syncOwner(
     remoteFingerprint: "local",
     authorName: "Brain",
     authorEmail: "brain@localhost",
-    ownerRemote: ownerRemote({
+    repositoryInUse: repositoryInUse({
       dataDir,
       branch: "main",
+      deployed: undefined,
       policy: { repositories: [repo] },
       state: {
         read: async () => ({ config, paused: false, revision: 1 }),
         lapse: async (): Promise<void> => {},
+        settled: async (): Promise<void> => {},
         person: async () => ownerPerson,
       },
       github: github.host,
