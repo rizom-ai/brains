@@ -1,5 +1,13 @@
 # @brains/utils
 
+## 0.2.0-alpha.1284
+
+### Patch Changes
+
+- [#2105](https://github.com/rizom-ai/brains/pull/2105) [`c501c01`](https://github.com/rizom-ai/brains/commit/c501c01f3e7bed44797a0ea54e23b144a3a2fafb) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An alert you dismiss stays dismissed when the brain is still sending it at that moment. Before, the send finishing put it back in the inbox.
+
+  `@brains/utils/state-machine` declares a state machine as data, and `@brains/utils/write-stored` changes a stored value only over the version it was made from.
+
 ## 0.2.0-alpha.1283
 
 No changes in this release.
