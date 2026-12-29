@@ -57,7 +57,7 @@ export const saveStyles: Record<SaveStyle, stylex.StyleXStyles> = stylex.create(
         marginLeft: 0,
         WebkitBoxOrient: "vertical",
         WebkitLineClamp: 2,
-        fontSize: 9,
+        fontSize: 12,
         lineHeight: 1.35,
       },
     },

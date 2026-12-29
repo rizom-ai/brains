@@ -12,7 +12,23 @@ import type { ContentVisibility } from "./types";
 
 /** Case-insensitive substring match over stored content, used by every read. */
 export function contentContainsCondition(term: string): SQL {
-  return sql`instr(lower(${entities.content}), lower(${term.trim()})) > 0`;
+  const text = term.trim();
+  // SQLite lower() only folds ASCII. For accented and other cased letters
+  // match their single-code-point forms, still before COUNT and paging.
+  // GLOB is case-sensitive; quote every metacharacter in the literal term.
+  if (/\P{ASCII}/u.test(text)) {
+    const literal = Array.from(text, (letter) => {
+      if ("*?[".includes(letter)) return `[${letter}]`;
+      const forms = new Set(
+        [letter, letter.toLowerCase(), letter.toUpperCase()].filter(
+          (form) => Array.from(form).length === 1,
+        ),
+      );
+      return forms.size > 1 ? `[${[...forms].join("")}]` : letter;
+    }).join("");
+    return sql`${entities.content} GLOB ${`*${literal}*`}`;
+  }
+  return sql`instr(lower(${entities.content}), lower(${text})) > 0`;
 }
 
 /**

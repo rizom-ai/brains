@@ -17,6 +17,7 @@ const storedDraftSchema: z.ZodObject<{
   baseContentHash: z.ZodOptional<z.ZodString>;
   baseVersionHashes: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>;
   needsReview: z.ZodOptional<z.ZodBoolean>;
+  unconfirmed: z.ZodOptional<z.ZodBoolean>;
   writtenFrom: z.ZodOptional<z.ZodArray<z.ZodString>>;
   savedAt: z.ZodNumber;
 }> = z.object({
@@ -30,6 +31,7 @@ const storedDraftSchema: z.ZodObject<{
   baseContentHash: z.string().optional(),
   baseVersionHashes: z.record(z.string(), z.string()).optional(),
   needsReview: z.boolean().optional(),
+  unconfirmed: z.boolean().optional(),
   /** The brains whose answers were put into it. */
   writtenFrom: z.array(z.string()).optional(),
   savedAt: z.number(),
@@ -86,6 +88,30 @@ export function forgetDraft(storage: Storage, key: string): void {
   storage.removeItem(key);
 }
 
+/** Immutable slots: removing a specific offer or superseded checkpoint cannot
+ * race another tab writing a new value to the same key. Existing seven-day
+ * copies use the document key itself. Never split an entry id on punctuation. */
+function documentOf(key: string, prefix: string): string {
+  return key.slice(prefix.length).replace(/^@[a-f0-9-]{36}\./, "");
+}
+
+export function draftCopies(
+  storage: Storage,
+  owner: string,
+  document: string,
+  now: number,
+): { key: string; saved: StoredDraft }[] {
+  const prefix = draftKey(owner, "");
+  return Array.from({ length: storage.length }, (_, i) => storage.key(i))
+    .flatMap((key) => {
+      if (!key?.startsWith(prefix) || documentOf(key, prefix) !== document)
+        return [];
+      const saved = recoverDraft(storage, key, now);
+      return saved ? [{ key, saved }] : [];
+    })
+    .sort((a, b) => b.saved.savedAt - a.saved.savedAt);
+}
+
 export interface DraftLocation {
   entityType: string;
   id: string | null;
@@ -100,24 +126,29 @@ export function unfinishedWork(
   now: number,
 ): DraftLocation[] {
   const prefix = draftKey(principalId, "");
-  const locations: DraftLocation[] = [];
+  const locations = new Map<string, DraftLocation>();
   // Snapshot keys before recoverDraft prunes expired or malformed records.
   const keys = Array.from({ length: storage.length }, (_, i) => storage.key(i));
   for (const key of keys) {
     if (!key?.startsWith(prefix)) continue;
-    const match = /^([\w-]+):(.+)$/.exec(key.slice(prefix.length));
+    const document = documentOf(key, prefix);
+    const match = /^([\w-]+):(.+)$/.exec(document);
     const entityType = match?.[1];
     const id = match?.[2];
     if (!entityType || !id || id === "." || id === "..") continue;
     const saved = recoverDraft(storage, key, now);
-    if (saved && saved.savedAt <= now)
-      locations.push({
+    if (
+      saved &&
+      saved.savedAt <= now &&
+      saved.savedAt > (locations.get(document)?.savedAt ?? -1)
+    )
+      locations.set(document, {
         entityType,
         id: id === "create" ? null : id,
         savedAt: saved.savedAt,
       });
   }
-  return locations.sort((a, b) => b.savedAt - a.savedAt);
+  return [...locations.values()].sort((a, b) => b.savedAt - a.savedAt);
 }
 
 /** Forget every draft one person kept in this browser, as at logout. */

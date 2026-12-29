@@ -83,7 +83,7 @@ export function SaveStateNotice(props: {
         ref={summary}
         tabIndex={-1}
         role="group"
-        aria-label="Save failed"
+        aria-label={state.unconfirmed ? "Save not confirmed" : "Save failed"}
       >
         <StudioStatus tone="error" save>
           {state.issues?.length
@@ -127,7 +127,10 @@ export function editorSaveLabel(
 ): string {
   if (state.kind === "saving") return "Saving…";
   if (state.kind === "conflict") return "Conflict — your changes are not saved";
-  if (state.kind === "error") return "Save failed — your changes are not saved";
+  if (state.kind === "error")
+    return state.unconfirmed
+      ? "Save not confirmed"
+      : "Save failed — your changes are not saved";
   if (mode === "create") return "Not created yet";
   if (mode === "first-save") return "Not saved yet";
   return dirty ? "Unsaved changes" : "Saved";
