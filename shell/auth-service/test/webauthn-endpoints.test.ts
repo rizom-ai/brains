@@ -9,7 +9,23 @@ import {
   type EndpointSessions,
   type EndpointSetupFlow,
 } from "../src/webauthn-endpoints";
+import type { RegistrationVerifyResult } from "../src/passkey-service";
 import { TargetedSetupError } from "../src/targeted-setup-service";
+
+/** A new passkey of this person, verified and not stored yet. */
+function verifiedPasskey(subject: string): RegistrationVerifyResult {
+  return {
+    verified: true,
+    subject,
+    passkey: {
+      id: "cred-id",
+      userId: subject,
+      publicKey: "public-key",
+      counter: 0,
+      credentialBackedUp: false,
+    },
+  };
+}
 
 /**
  * Well-formed credential envelopes.
@@ -75,7 +91,7 @@ function setup(overrides: Partial<EndpointSetupFlow>): EndpointSetupFlow {
   return {
     resolveSetupToken: unexpected("resolveSetupToken"),
     hasConflictingAccountSession: unexpected("hasConflictingAccountSession"),
-    consumeSetupToken: unexpected("consumeSetupToken"),
+    registerFirstPasskey: unexpected("registerFirstPasskey"),
     isSetUp: unexpected("isSetUp"),
     ...overrides,
   };
@@ -87,10 +103,7 @@ describe("WebAuthnEndpoints", () => {
     const endpoints = new WebAuthnEndpoints({
       passkeyService: passkeys({
         hasCredentials: async () => true,
-        verifyRegistrationResponse: async () => ({
-          verified: true,
-          subject: "usr_invited",
-        }),
+        verifyRegistrationResponse: async () => verifiedPasskey("usr_invited"),
       }),
       sessionStore: {
         createSession: async (
@@ -114,9 +127,6 @@ describe("WebAuthnEndpoints", () => {
           deliveryClaimId: "aid_email",
         }),
         hasConflictingAccountSession: async () => false,
-        consumeSetupToken: async () => {
-          calls.push("consume");
-        },
       }),
       registrationUserProvider: async (): Promise<{
         subject: string;
@@ -130,8 +140,10 @@ describe("WebAuthnEndpoints", () => {
       validateTargetedRegistration: async (setup): Promise<void> => {
         calls.push(`validate:${setup.targetUserId}:${setup.deliveryClaimId}`);
       },
-      completeTargetedRegistration: async (setup): Promise<void> => {
-        calls.push(`complete:${setup.targetUserId}:${setup.deliveryClaimId}`);
+      completeTargetedRegistration: async (setup, passkey): Promise<void> => {
+        calls.push(
+          `complete:${setup.targetUserId}:${setup.deliveryClaimId}:${passkey.id}`,
+        );
       },
     });
 
@@ -152,7 +164,7 @@ describe("WebAuthnEndpoints", () => {
     expect(response.status).toBe(200);
     expect(calls).toEqual([
       "validate:usr_invited:aid_email",
-      "complete:usr_invited:aid_email",
+      "complete:usr_invited:aid_email:cred-id",
       "session:usr_invited:Firefox/133.0:secure=true",
     ]);
   });
@@ -237,7 +249,7 @@ describe("WebAuthnEndpoints", () => {
         hasCredentials: async () => true,
         verifyRegistrationResponse: async () => {
           calls.push("verify");
-          return { verified: true, subject: "usr_invited" };
+          return verifiedPasskey("usr_invited");
         },
       }),
       sessionStore: {
@@ -382,10 +394,8 @@ describe("WebAuthnEndpoints", () => {
             challenge: "challenge",
             pubKeyCredParams: [],
           }),
-          verifyRegistrationResponse: async () => ({
-            verified: true,
-            subject: gate.setup?.targetUserId ?? "usr_anchor",
-          }),
+          verifyRegistrationResponse: async () =>
+            verifiedPasskey(gate.setup?.targetUserId ?? "usr_anchor"),
         }),
         sessionStore: {
           createSession: async (
@@ -403,7 +413,7 @@ describe("WebAuthnEndpoints", () => {
             hasConflictingAccountSession: async () =>
               gate.conflictingSession === true,
           }),
-          consumeSetupToken: async () => {},
+          registerFirstPasskey: async () => true,
         }),
         registrationUserProvider: async (): Promise<{
           subject: string;

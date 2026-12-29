@@ -64,6 +64,34 @@ describe("a change in the brain", () => {
     expect(old()).toEqual(["entities/note"]);
   });
 
+  test("an unnamed recheck reauthorises a mounted entry without reading other entries", async () => {
+    const client = new QueryClient();
+    const reads: string[] = [];
+    const closed = studioKeys.entity("note", "closed");
+    client.setQueryData(closed, "cached");
+    const stop = new QueryObserver(client, {
+      queryKey: studioKeys.entity("note", "open"),
+      initialData: "cached",
+      staleTime: Infinity,
+      queryFn: async (): Promise<string> => {
+        reads.push("open");
+        return "current";
+      },
+    }).subscribe(() => {});
+    try {
+      await readAgain(
+        client,
+        { changes: [], missed: false, recheck: true },
+        pages,
+      );
+      expect(reads).toEqual(["open"]);
+      expect(client.getQueryState(closed)?.isInvalidated).toBe(false);
+    } finally {
+      stop();
+      client.clear();
+    }
+  });
+
   test("note news retires the reusable layout without refreshing under an editor", async () => {
     const client = new QueryClient();
     const queryKey = studioKeys.schema("note");

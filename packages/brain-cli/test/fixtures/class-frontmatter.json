@@ -1421,7 +1421,7 @@
       "properties": {
         "status": {
           "type": "string",
-          "enum": ["pending", "draft", "published"]
+          "enum": ["pending", "failed", "draft", "published"]
         },
         "title": {
           "type": "string"

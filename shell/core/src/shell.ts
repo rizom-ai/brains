@@ -128,6 +128,7 @@ import {
   collectHttpRouteContributors,
   HttpRouteRegistry,
 } from "./http-route-registry";
+import { shellMachine, type ShellState } from "./shell-machine";
 import { registerShellRuntimeFinalizers } from "./shell-shutdown";
 import { registerShellSystemCapabilities } from "./shell-system-capabilities";
 import type { ShellDependencies, ShellServices } from "./types/shell-types";
@@ -144,17 +145,13 @@ import {
 
 export type { ShellDependencies };
 
-type ShellLifecycleState =
-  "constructed" | "booting" | "running" | "closing" | "closed" | "failed";
-
 export class Shell implements IShell {
   private config: ShellConfig;
   private readonly services: ShellServices;
   private sealing: ISealingNamespace | undefined;
   private readonly lifecycle: ShellLifecycle;
   private readonly bootloader: ShellBootloader;
-  private initialized = false;
-  private lifecycleState: ShellLifecycleState = "constructed";
+  private state: ShellState = "constructed";
   private bootMode: BootMode | undefined;
   private bootPromise: Promise<void> | null = null;
   private shutdownPromise: Promise<void> | null = null;
@@ -386,11 +383,11 @@ export class Shell implements IShell {
     this.services.logger.debug("Shell.initialize() called");
     const requestedMode = options?.mode;
 
-    if (this.lifecycleState === "running") {
+    if (this.state === "running") {
       this.services.logger.warn("Shell already initialized");
       return Promise.resolve();
     }
-    if (this.lifecycleState === "booting") {
+    if (this.state === "booting") {
       if (this.bootMode !== requestedMode) {
         return Promise.reject(
           new Error(
@@ -400,16 +397,17 @@ export class Shell implements IShell {
       }
       return this.bootPromise ?? Promise.resolve();
     }
-    if (this.lifecycleState === "closing" || this.lifecycleState === "closed") {
-      return Promise.reject(new Error("Cannot initialize a closing shell"));
-    }
-    if (this.lifecycleState === "failed") {
+    if (!shellMachine.can(this.state, "boot")) {
       return Promise.reject(
-        new Error("Cannot initialize a shell after boot failure"),
+        new Error(
+          this.state === "failed"
+            ? "Cannot initialize a shell after boot failure"
+            : "Cannot initialize a closing shell",
+        ),
       );
     }
 
-    this.lifecycleState = "booting";
+    this.state = shellMachine.take(this.state, "boot");
     this.bootMode = requestedMode;
     this.bootPromise = this.boot(options);
     return this.bootPromise;
@@ -418,9 +416,8 @@ export class Shell implements IShell {
   private async boot(options?: { mode?: BootMode }): Promise<void> {
     try {
       await this.bootloader.boot(options);
-      if (this.lifecycleState === "booting") {
-        this.lifecycleState = "running";
-        this.initialized = true;
+      if (shellMachine.can(this.state, "run")) {
+        this.state = shellMachine.take(this.state, "run");
         if (options?.mode === undefined) {
           await broadcastChannel(
             this.services.messageBus,
@@ -432,11 +429,9 @@ export class Shell implements IShell {
         }
       }
     } catch (error) {
-      this.initialized = false;
       this.services.logger.error("Failed to initialize Shell", error);
-      if (this.lifecycleState !== "closing") {
-        this.lifecycleState = "failed";
-      }
+      // A shutdown that began meanwhile keeps the shell closing.
+      this.state = shellMachine.next(this.state, "fail") ?? this.state;
       try {
         await this.lifecycle.close(Exit.fail(error));
       } catch (cleanupError) {
@@ -470,11 +465,8 @@ export class Shell implements IShell {
 
   private async shutdownShell(): Promise<void> {
     this.services.logger.debug("Shutting down Shell");
-    if (this.lifecycleState === "closed") return;
-
     const admittedBoot = this.bootPromise;
-    this.lifecycleState = "closing";
-    this.initialized = false;
+    this.state = shellMachine.take(this.state, "close");
     if (admittedBoot) {
       try {
         await admittedBoot;
@@ -484,7 +476,7 @@ export class Shell implements IShell {
     }
 
     await this.lifecycle.close();
-    this.lifecycleState = "closed";
+    this.state = shellMachine.take(this.state, "finishClosing");
     this.services.logger.debug("Shell shutdown complete");
   }
 
@@ -535,11 +527,11 @@ export class Shell implements IShell {
   }
 
   public isInitialized(): boolean {
-    return this.initialized;
+    return this.state === "running";
   }
 
   private requireInitialized(operation: string): void {
-    if (!this.initialized) {
+    if (!this.isInitialized()) {
       throw new Error(`${operation} attempted before initialization`);
     }
   }
@@ -730,7 +722,7 @@ export class Shell implements IShell {
 
   public registerInstructions(pluginId: string, instructions: string): void {
     this.services.mcpService.registerInstructions(pluginId, instructions);
-    if (this.initialized) {
+    if (this.isInitialized()) {
       this.services.agentService.invalidateAgent();
     }
   }

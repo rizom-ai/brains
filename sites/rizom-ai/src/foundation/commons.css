@@ -3,7 +3,7 @@
    if the copy, type size or viewport changes while reading. */
 @supports (grid-template-rows: subgrid) {
   .story:has(.figure.commons-org) {
-    grid-template-rows: var(--strip-h) repeat(8, auto) [board] auto auto;
+    grid-template-rows: var(--strip-h) repeat(7, auto) [board] auto auto;
     & .chapters {
       grid-area: 2 / 1 / -1;
       display: grid;
@@ -55,7 +55,7 @@
     stroke-linecap: butt;
     stroke-dasharray: 0.1 0.9;
   }
-  &[data-stage="6"] .o-flow {
+  &[data-stage="5"] .o-flow {
     animation-play-state: paused;
   }
   & [id^="commons-org-l-se"] {
@@ -70,23 +70,23 @@
   & :is([id^="commons-org-art-L"], [id^="commons-org-art-D"]) > g {
     transition: scale 0.6s ease;
   }
-  &[data-stage="2"] #commons-org-art-L10 > g {
+  &[data-stage="1"] #commons-org-art-L10 > g {
     scale: 2.6;
   }
-  &[data-stage="2"] [id^="commons-org-art-D"] > g {
+  &[data-stage="1"] [id^="commons-org-art-D"] > g {
     scale: 1.35;
   }
-  &[data-stage="3"] [id^="commons-org-art-L"] > g {
+  &[data-stage="4"] [id^="commons-org-art-L"] > g {
     scale: 0.82;
   }
-  &[data-stage="5"] [id^="commons-org-art-L"] > g {
+  &[data-stage="3"] [id^="commons-org-art-L"] > g {
     scale: 0.74;
   }
   & .o-name {
     font-size: clamp(0.82rem, 3.2cqi, 1.125rem);
     text-wrap: balance;
   }
-  & [data-for="4"] .o-name:only-child {
+  & [data-for="2"] .o-name:only-child {
     font: 530 7.4cqi/1.06 var(--font-display);
     width: 50%;
     background: none;
@@ -95,12 +95,12 @@
   & .o-names {
     transition: opacity 0.12s;
   }
+  &[data-stage="1"] [data-for="1"],
   &[data-stage="2"] [data-for="2"],
   &[data-stage="3"] [data-for="3"],
   &[data-stage="4"] [data-for="4"],
   &[data-stage="5"] [data-for="5"],
-  &[data-stage="6"] [data-for="6"],
-  &[data-stage="7"] [data-for="7"] {
+  &[data-stage="6"] [data-for="6"] {
     transition: opacity 0.32s 0.55s;
   }
   @media (prefers-reduced-motion: reduce) {
@@ -110,13 +110,13 @@
   }
 }
 @container (width < 23rem) {
-  .figure.commons-org .o-names:not([data-for="4"]) .o-name:only-child {
+  .figure.commons-org .o-names:not([data-for="2"]) .o-name:only-child {
     max-width: min(var(--caption-width), 175cqi);
     line-height: 1.1;
     font-size: min(0.85rem, 8.2cqi);
     transform: translate(-50%, -38%);
   }
-  .figure.commons-org [data-for="5"] .o-name {
+  .figure.commons-org [data-for="3"] .o-name {
     font-size: min(0.8rem, 6.2cqi);
     text-wrap: nowrap;
   }
@@ -125,7 +125,7 @@
   .story:has(.figure.commons-org) {
     --strip-h: clamp(min(12.5rem, 37svh), 31svh, 20rem);
   }
-  /* On a phone the opening stands alone: the strip arrives with the case. */
+  /* On a phone the opening stands alone: the strip arrives with the next chapter. */
   .figure.commons-org {
     transition:
       opacity 0.6s ease,

@@ -14,6 +14,7 @@ import {
 import { minimalTestAdapter, minimalTestSchema } from "./helpers/test-schemas";
 
 const month = 30 * 24 * 60 * 60 * 1000;
+const hour = 60 * 60 * 1000;
 const now = Date.UTC(2026, 0, 1);
 const noChat = async (): Promise<boolean> => false;
 
@@ -157,6 +158,40 @@ describe("failed generation retention", () => {
       }),
     ).toBe(0);
     expect(await read(target.id)).toBeDefined();
+  });
+  test("marks a placeholder no job will fill as failed, once a queue had time to take it", async () => {
+    const { entityService: service, jobQueueService: jobs } = ctx;
+    const statusOf = async (id: string): Promise<unknown> =>
+      (await read(id)).metadata["status"];
+    await allocate("lost");
+    await allocate("unrendered", { status: "pending" });
+    await allocate("queued");
+    await allocate("untracked", { tracked: false });
+    await jobs.enqueue({
+      type: "test:generation",
+      data: { entityId: "queued" },
+    });
+
+    setSystemTime(now + hour - 1);
+    await service.expireGenerationStubs(noChat);
+    expect(await statusOf("lost")).toBe("generating");
+
+    setSystemTime(now + hour);
+    await service.expireGenerationStubs(noChat);
+    expect((await read("lost")).metadata).toMatchObject({
+      status: "failed",
+      error: expect.stringContaining("never started"),
+    });
+    expect((await read("unrendered")).metadata).toMatchObject({
+      status: "failed",
+      processingError: expect.stringContaining("never started"),
+    });
+    expect(await statusOf("queued")).toBe("generating");
+    expect(await statusOf("untracked")).toBe("generating");
+
+    // It then ages out as any other failure does.
+    setSystemTime(now + hour + month);
+    expect(await service.expireGenerationStubs(noChat)).toBe(2);
   });
   test("starts at failure, not allocation, and deletes through the export journal", async () => {
     const service = ctx.entityService;

@@ -10,13 +10,15 @@ import type {
   ServiceConversations,
 } from "@brains/sdk/internal/service-runtime";
 import {
-  updateBookmark,
-  type ChannelBookmark,
-  type ChannelNotice,
-} from "./pickup";
+  claimNotice,
+  isPosting,
+  noticeState,
+  settleNotice,
+} from "./notice-machine";
+import type { ChannelBookmark, ChannelNotice } from "./bookmark";
+import { updateBookmark } from "./pickup";
 
 const PIN = "📌";
-const POSTING_TIMEOUT_MS = 2 * 60 * 1000;
 const LABEL_LIMIT = 80;
 
 export interface ChannelNoticeDeps {
@@ -178,20 +180,9 @@ export async function postNotice(
   const now = deps.now?.() ?? new Date();
   const postingAt = now.toISOString();
   const ownsPost = (notice: ChannelNotice): boolean =>
-    notice.key === key &&
-    !notice.postedMessageId &&
-    notice.postingAt === postingAt;
+    notice.key === key && isPosting(notice, postingAt);
   const claimed = await updateBookmark(deps.bookmarks, conversation.id, (b) =>
-    withNotice(b, key, (notice) => {
-      if (notice.postedMessageId) return undefined;
-      if (
-        notice.postingAt &&
-        now.getTime() - Date.parse(notice.postingAt) < POSTING_TIMEOUT_MS
-      ) {
-        return undefined;
-      }
-      return { ...notice, postingAt };
-    }),
+    withNotice(b, key, (notice) => claimNotice(notice, now)),
   );
   if (!claimed) return false;
 
@@ -235,13 +226,15 @@ export async function postNotice(
           .post(noticeRequest(conversation, notice))
           .catch(() => undefined);
   const recorded = await updateBookmark(deps.bookmarks, conversation.id, (b) =>
-    withNotice(b, key, (latest) => {
-      if (!ownsPost(latest)) return undefined;
-      const { postingAt: _postingAt, failedAt: _failedAt, ...rest } = latest;
-      return messageId
-        ? { ...rest, cards: notice.cards, postedMessageId: messageId }
-        : { ...rest, failedAt: postingAt };
-    }),
+    withNotice(b, key, (latest) =>
+      settleNotice(
+        latest,
+        postingAt,
+        messageId
+          ? { step: "post", messageId, cards: notice.cards }
+          : { step: "fail" },
+      ),
+    ),
   );
   if (recorded && !messageId) deps.onPostFailed?.();
   return recorded && messageId !== undefined;
@@ -255,8 +248,9 @@ export async function postPendingNotices(
   const conversation = await deps.conversations.get(conversationId);
   const bookmark = await deps.bookmarks.get(conversationId);
   if (!conversation || !bookmark) return 0;
+  const now = deps.now?.() ?? new Date();
   const keys = (bookmark.notices ?? [])
-    .filter((notice) => !notice.postedMessageId)
+    .filter((notice) => noticeState(notice, now) !== "posted")
     .map((notice) => notice.key);
   const posted = await keys.reduce<Promise<number>>(
     async (count, key) =>

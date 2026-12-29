@@ -938,7 +938,17 @@ describe("AuthService", () => {
       "verifyRegistrationResponse",
     ).mockImplementation(async () => {
       verificationCount += 1;
-      return { verified: true, subject: user.userId };
+      return {
+        verified: true,
+        subject: user.userId,
+        passkey: {
+          id: "cred-id",
+          userId: user.userId,
+          publicKey: "public-key",
+          counter: 0,
+          credentialBackedUp: false,
+        },
+      };
     });
     const token = new URL(registration.setupUrl).searchParams.get("token");
     if (!token) throw new Error("Expected targeted setup token");
@@ -987,6 +997,7 @@ describe("AuthService", () => {
           }),
         ]),
       }),
+      expect.objectContaining({ type: "passkey" }),
     ]);
     const auditJson = JSON.stringify(await service.listAuditEvents());
     expect(auditJson).toContain("auth.identity.delivery_bound");

@@ -151,6 +151,36 @@ describe("DaemonRegistry", () => {
     expect(registry.get("test-daemon")?.status).toBe("stopped");
   });
 
+  it("tells a daemon that did not start from one that did not stop", async () => {
+    let failing: "start" | "stop" | undefined = "start";
+    const failWhen = (kind: "start" | "stop") => async (): Promise<void> => {
+      if (failing === kind) throw new Error(`${kind} failed`);
+    };
+    registry.register(
+      "test-daemon",
+      { start: failWhen("start"), stop: failWhen("stop") },
+      "test-plugin",
+    );
+
+    await expect(registry.start("test-daemon")).rejects.toThrow();
+    expect(registry.get("test-daemon")).toMatchObject({
+      status: "error",
+      failedTo: "start",
+    });
+
+    failing = "stop";
+    await registry.start("test-daemon");
+    expect(registry.get("test-daemon")?.failedTo).toBeUndefined();
+    await expect(registry.stop("test-daemon")).rejects.toThrow();
+    expect(registry.get("test-daemon")).toMatchObject({
+      status: "error",
+      failedTo: "stop",
+    });
+    expect(await registry.getStatuses()).toEqual([
+      expect.objectContaining({ name: "test-daemon", status: "error" }),
+    ]);
+  });
+
   it("joins concurrent daemon starts", async () => {
     const startEntered = deferred();
     const releaseStart = deferred();

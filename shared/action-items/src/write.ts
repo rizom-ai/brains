@@ -19,7 +19,8 @@ import {
   applyMove,
   applyNote,
   applyWords,
-  isBoardOwned,
+  cardOwnership,
+  cardOwnershipMachine,
 } from "./board";
 import { createShortId } from "@brains/utils/id";
 import { computeContentHash } from "@brains/utils/hash";
@@ -183,7 +184,9 @@ export async function withdrawActionItem(
     actionItemSchema,
   );
   if (!entity) return { status: "not-found" };
-  if (isBoardOwned(entity)) return { status: "kept" };
+  if (!cardOwnershipMachine.can(cardOwnership(entity), "withdraw")) {
+    return { status: "kept" };
+  }
   const deleted = await deps.entityService.deleteEntity({
     entityType: ACTION_ITEM_ENTITY_TYPE,
     id,
@@ -585,7 +588,9 @@ export async function reviseActionItem(
     actionItemSchema,
   );
   if (!entity) return { status: "not-found" };
-  if (isBoardOwned(entity)) return { status: "kept" };
+  if (!cardOwnershipMachine.can(cardOwnership(entity), "revise")) {
+    return { status: "kept" };
+  }
   const {
     assignedTo: _assignedTo,
     dueDate: _dueDate,

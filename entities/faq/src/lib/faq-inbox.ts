@@ -9,6 +9,7 @@ import type {
   InboxItem,
 } from "@brains/sdk/internal/service-runtime";
 import { faqRecord, readFaq } from "./faq-body";
+import { faqMachine } from "./faq-machine";
 import {
   faqSchema,
   type FaqAlternative,
@@ -110,10 +111,14 @@ function readableItems(record: unknown): InboxItem[] {
   return toItem(parsed);
 }
 
+/** The step an Inbox action asks for; any other action settles on an answer. */
+function stepOf(actionId: string): "publish" | "decline" | "settle" {
+  return actionId === "publish" || actionId === "decline" ? actionId : "settle";
+}
+
 function chosenAnswer(faq: ParsedFaq, actionId: string): string {
-  if (actionId === "publish" && faq.frontmatter.status === "draft")
-    return faq.answer;
-  if (faq.frontmatter.status !== "published" || faq.alternatives.length === 0)
+  if (actionId === "publish") return faq.answer;
+  if (faq.alternatives.length === 0)
     throw new Error("Invalid FAQ inbox action");
   if (actionId === "keep-current") return faq.answer;
   const position = USE_ALTERNATIVE.exec(actionId)?.[1];
@@ -171,17 +176,17 @@ export const faqInbox: EntityInboxDeclaration<FaqDefinition> = {
   act: async (itemId, actionId, { records, edits }) => {
     const record = await records.get(itemId);
     if (!record) throw new Error("FAQ not found");
-    if (actionId === "decline") {
+    const status = faqMachine.next(record.metadata.status, stepOf(actionId));
+    if (status === "declined") {
       await edits.delete(record);
       return;
     }
+    // Acted on from an old list: it is no longer where the action starts.
+    if (status !== "published") throw new Error("Invalid FAQ inbox action");
     const faq = parse(record);
     const chosen = chosenAnswer(faq, actionId);
     const publishing = actionId === "publish";
-    const frontmatter: FaqFrontmatter = {
-      ...faq.frontmatter,
-      status: publishing ? "published" : faq.frontmatter.status,
-    };
+    const frontmatter: FaqFrontmatter = { ...faq.frontmatter, status };
     // Settling drops the alternatives; publishing keeps them for later.
     const change = faqRecord(
       frontmatter,

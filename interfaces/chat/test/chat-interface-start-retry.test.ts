@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it } from "bun:test";
 import { matrixBotCredentialsContract } from "@brains/contracts";
 import { createMockAuthBackend } from "@brains/plugins/test";
-import { createMockLogger } from "@brains/test-utils";
+import { createMockLogger, waitUntil } from "@brains/test-utils";
+import { ChatConfigurationError } from "../src/chat-start-errors";
 import type { RetrySchedule } from "../src/retrying-start";
 import {
   MockChatSdk,
@@ -298,10 +299,142 @@ describe("delegated chat connection start retry", () => {
     }),
   });
 
-  it("restores a saved Slack connection once Slack is reachable again", async () => {
+  const applicationId = "123456789012345678";
+  const room = "234567890123456789";
+
+  /** A brain with one saved Discord bot, stopped. */
+  async function savedDiscordBot(schedule: RetrySchedule): Promise<{
+    start: () => Promise<void>;
+    stop: () => Promise<void>;
+    health: Health;
+    call: (body?: unknown) => Promise<Response>;
+  }> {
+    const plugin = createChatPlugin({ ownerDiscord: true }, () => undefined, {
+      scheduleRetry: schedule,
+      fetch: async (url): Promise<Response> =>
+        Response.json(
+          String(url).endsWith("@me")
+            ? { id: applicationId, name: "Bot", verify_key: "a".repeat(64) }
+            : { id: room, type: 0, guild_id: "guild" },
+        ),
+    });
+    await suite.harness.installPlugin(plugin);
+    const shell = suite.harness.getMockShell();
+    shell.getAuthRegistry().bindBackend(auth);
+    const registry = shell.getDaemonRegistry();
+    const path = "/api/connections/discord";
+    const bot = {
+      start: (): Promise<void> => registry.startPlugin("chat"),
+      stop: (): Promise<void> => registry.stopPlugin("chat"),
+      health: async (): Promise<HealthReport | undefined> =>
+        (await registry.checkHealth("chat:chat")) ?? undefined,
+      call: async (body?: unknown): Promise<Response> => {
+        const method = body ? "POST" : "GET";
+        const route = plugin
+          .getWebRoutes()
+          .find((r) => r.method === method && r.path === path);
+        if (!route) throw new Error("missing connection route");
+        return route.handler(
+          new Request(`${origin}${path}`, {
+            method,
+            headers: {
+              cookie: "session=admin",
+              origin,
+              "content-type": "application/json",
+            },
+            ...(body ? { body: JSON.stringify(body) } : {}),
+          }),
+        );
+      },
+    };
+    await bot.start();
+    const saved = await bot.call({
+      action: "save",
+      revision: 0,
+      input: {
+        botToken: "synthetic-secret",
+        allowedChannels: [room],
+        requireMention: true,
+        allowDMs: false,
+        useThreads: true,
+        captureUrls: false,
+      },
+    });
+    expect(saved.status).toBe(200);
+    await bot.stop();
+    return bot;
+  }
+
+  it("starts a saved Discord bot once whatever kept it from starting has passed", async () => {
     const clock = fakeClock();
+    const bot = await savedDiscordBot(clock.schedule);
+    failNextInitializations(new Error("socket hang up"));
+    await bot.start();
+
+    expect(await bot.health()).toMatchObject(RETRYING);
+    expect(clock.timers.map((timer) => timer.delayMs)).toEqual([1_000]);
+    clock.timers[0]?.run();
+    await Bun.sleep(5);
+
+    expect(await bot.health()).toMatchObject(RUNNING);
+    expect(await (await bot.call()).json()).toMatchObject({
+      instances: [{ state: "started" }],
+    });
+    expect(clock.timers).toHaveLength(1);
+    await bot.stop();
+  });
+
+  it("does not try a Discord bot again whose settings are wrong", async () => {
+    const clock = fakeClock();
+    const bot = await savedDiscordBot(clock.schedule);
+    failNextInitializations(new ChatConfigurationError("No bot token"));
+    await bot.start();
+
+    expect(clock.timers).toEqual([]);
+    expect(await bot.health()).toMatchObject({
+      status: "error",
+      message: "Chat SDK app stopped",
+    });
+    await bot.stop();
+  });
+
+  it.each(["pause", "disconnect", "stop"])(
+    "stops trying a Discord bot after a %s",
+    async (end) => {
+      const clock = fakeClock();
+      const bot = await savedDiscordBot(clock.schedule);
+      failNextInitializations(new Error("socket hang up"));
+      await bot.start();
+      if (end === "stop") await bot.stop();
+      else
+        expect(
+          (
+            await bot.call({
+              action: end,
+              revision: 1,
+              instanceId: applicationId,
+            })
+          ).status,
+        ).toBe(200);
+      const built = MockChatSdk.instances.length;
+      expect(clock.timers[0]?.canceled).toBe(true);
+      clock.timers[0]?.run();
+      await Bun.sleep(5);
+      expect(MockChatSdk.instances).toHaveLength(built);
+      if (end !== "stop") await bot.stop();
+    },
+  );
+
+  /** A Slack bot an Admin manages, with Studio's form for it. */
+  async function managedSlack(schedule: RetrySchedule): Promise<{
+    call: (body?: unknown) => Promise<Response>;
+    registry: ReturnType<
+      ReturnType<typeof suite.harness.getMockShell>["getDaemonRegistry"]
+    >;
+    healthy: () => Promise<boolean>;
+  }> {
     const plugin = createChatPlugin({ ownerSlack: true }, () => undefined, {
-      scheduleRetry: clock.schedule,
+      scheduleRetry: schedule,
       fetch: async (): Promise<Response> =>
         Response.json({
           ok: true,
@@ -335,19 +468,86 @@ describe("delegated chat connection start retry", () => {
         }),
       );
     };
+    const deadline = Date.now() + 2_000;
+    const healthy = async (): Promise<boolean> =>
+      (await registry.checkHealth("chat:chat"))?.status === "healthy" ||
+      (Date.now() < deadline && (await Bun.sleep(1), healthy()));
+    return { call, registry, healthy };
+  }
+
+  const settings = {
+    requireMention: true,
+    allowDMs: false,
+    captureUrls: false,
+    allowedChannels: ["C0123456789"],
+    botToken: "xoxb-test",
+    appToken: "xapp-test",
+  };
+
+  it("listens again on its own after a change Slack was not there for", async () => {
+    const clock = fakeClock();
+    const { call, registry, healthy } = await managedSlack(clock.schedule);
     await registry.startPlugin("chat");
-    const saved = await call({
+    await call({ action: "save", revision: 0, input: settings });
+
+    // Slack drops out for the new settings, the saved ones and the first retry.
+    failNextInitializations(
+      new Error("socket hang up"),
+      new Error("socket hang up"),
+      new Error("socket hang up"),
+    );
+    const changed = await call({
       action: "save",
-      revision: 0,
-      input: {
-        requireMention: true,
-        allowDMs: false,
-        captureUrls: false,
-        allowedChannels: ["C0123456789"],
-        botToken: "xoxb-test",
-        appToken: "xapp-test",
-      },
+      revision: 1,
+      instanceId: "primary",
+      input: { ...settings, allowDMs: true },
     });
+    expect(changed.status).toBe(503);
+    await waitUntil(() => clock.timers.length > 0, "the next try");
+    expect(await registry.checkHealth("chat:chat")).toMatchObject({
+      message: "Chat not connected; retrying",
+    });
+
+    clock.timers[0]?.run();
+    expect(await healthy()).toBe(true);
+    expect(await (await call()).json()).toMatchObject({
+      instances: [{ state: "started", values: { allowDMs: false } }],
+    });
+
+    await registry.stopPlugin("chat");
+  });
+
+  it("stays stopped when a change fails while the brain stops", async () => {
+    const clock = fakeClock();
+    const { call, registry } = await managedSlack(clock.schedule);
+    await registry.startPlugin("chat");
+    await call({ action: "save", revision: 0, input: settings });
+
+    failNextInitializations(
+      new Error("socket hang up"),
+      new Error("socket hang up"),
+    );
+    const changing = call({
+      action: "save",
+      revision: 1,
+      instanceId: "primary",
+      input: { ...settings, allowDMs: true },
+    });
+    await registry.stopPlugin("chat");
+    expect((await changing).status).toBe(503);
+    await Bun.sleep(5);
+
+    expect(await (await call()).json()).toMatchObject({
+      instances: [{ state: "stopped" }],
+    });
+    expect(clock.timers.filter((timer) => !timer.canceled)).toEqual([]);
+  });
+
+  it("restores a saved Slack connection once Slack is reachable again", async () => {
+    const clock = fakeClock();
+    const { call, registry, healthy } = await managedSlack(clock.schedule);
+    await registry.startPlugin("chat");
+    const saved = await call({ action: "save", revision: 0, input: settings });
     expect(saved.status).toBe(200);
     await registry.stopPlugin("chat");
 
@@ -362,10 +562,6 @@ describe("delegated chat connection start retry", () => {
     expect(clock.timers.map((timer) => timer.delayMs)).toEqual([1_000]);
 
     clock.timers[0]?.run();
-    const deadline = Date.now() + 2_000;
-    const healthy = async (): Promise<boolean> =>
-      (await registry.checkHealth("chat:chat"))?.status === "healthy" ||
-      (Date.now() < deadline && (await Bun.sleep(1), healthy()));
     expect(await healthy()).toBe(true);
     expect(await (await call()).json()).toMatchObject({
       instances: [{ state: "started" }],

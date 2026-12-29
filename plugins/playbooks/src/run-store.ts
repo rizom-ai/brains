@@ -4,16 +4,38 @@ import type {
 } from "@brains/sdk/internal/service-runtime";
 import { createPrefixedId } from "@brains/utils/id";
 import { SerialQueue } from "@brains/utils/serial-queue";
+import {
+  defineStateMachine,
+  type StateMachine,
+} from "@brains/utils/state-machine";
+import { writeStored } from "@brains/utils/write-stored";
 import { z } from "@brains/utils/zod";
 
 export const playbookRunStatusSchema: z.ZodEnum<{
-  offered: "offered";
   active: "active";
   completed: "completed";
   dismissed: "dismissed";
-}> = z.enum(["offered", "active", "completed", "dismissed"]);
+}> = z.enum(["active", "completed", "dismissed"]);
 
 export type PlaybookRunStatus = z.output<typeof playbookRunStatusSchema>;
+
+/**
+ * A run of a guide: completed at a final step, or dismissed by leaving it or
+ * by the guide changing under it. One that ended stays ended; taking the
+ * guide up again starts another run.
+ */
+export const playbookRunMachine: StateMachine<
+  PlaybookRunStatus,
+  "complete" | "dismiss"
+> = defineStateMachine({
+  name: "playbook run",
+  initial: ["active"],
+  states: ["active", "completed", "dismissed"],
+  steps: {
+    complete: { from: ["active"], to: "completed" },
+    dismiss: { from: ["active"], to: "dismissed" },
+  },
+});
 
 export const playbookRunEvidenceSchema: z.ZodObject<
   {
@@ -136,37 +158,29 @@ export class PlaybookRunStore {
     const runs = (await this.list()).filter(
       (run) => run.lifecycle === lifecycle,
     );
-    return (
-      runs.find(({ status }) => status === "active" || status === "offered") ??
-      runs[0]
-    );
+    return runs.find(({ status }) => status === "active") ?? runs[0];
   }
 
+  /** Write a run, or answer it as it ended when it has ended since. */
   async upsert(run: PlaybookRun): Promise<PlaybookRun> {
     return this.enqueueMutation(async () => {
-      const existing = await this.store.get(run.id);
+      const stored = await writeStored(this.store, run.id, (existing) =>
+        existing.status !== "active" && run.status !== existing.status
+          ? undefined
+          : nextVersion(existing, run),
+      );
+      if (stored.outcome !== "gone")
+        return playbookRunSchema.parse(stored.value);
       const now = new Date().toISOString();
-      const enteredState =
-        existing?.currentState !== run.currentState ||
-        (existing.status !== "active" && run.status === "active");
-      const nextRun = playbookRunSchema.parse({
+      const created = playbookRunSchema.parse({
         ...run,
         // The first visit began when the run was created, not when this
-        // queued write reached the store. Later visits use a fresh timestamp.
-        stateEnteredAt: !existing
-          ? (run.stateEnteredAt ?? now)
-          : enteredState
-            ? now
-            : (existing.stateEnteredAt ?? run.stateEnteredAt),
-        evidence: mergeEvidence(existing?.evidence ?? [], run.evidence),
-        gateVerdicts: mergeGateVerdicts(
-          existing?.gateVerdicts ?? [],
-          run.gateVerdicts,
-        ),
+        // queued write reached the store.
+        stateEnteredAt: run.stateEnteredAt ?? now,
         updatedAt: now,
       });
-      await this.store.set(nextRun.id, nextRun);
-      return nextRun;
+      await this.store.set(created.id, created);
+      return created;
     });
   }
 
@@ -175,17 +189,15 @@ export class PlaybookRunStore {
     evidence: PlaybookRunEvidence,
   ): Promise<PlaybookRun> {
     return this.enqueueMutation(async () => {
-      const existing = await this.store.get(runId);
-      if (!existing) {
-        throw new Error(`Playbook run not found: ${runId}`);
-      }
-      const nextRun = playbookRunSchema.parse({
+      const stored = await writeStored(this.store, runId, (existing) => ({
         ...existing,
         evidence: mergeEvidence(existing.evidence, [evidence]),
         updatedAt: new Date().toISOString(),
-      });
-      await this.store.set(nextRun.id, nextRun);
-      return nextRun;
+      }));
+      if (stored.outcome === "gone") {
+        throw new Error(`Playbook run not found: ${runId}`);
+      }
+      return playbookRunSchema.parse(stored.value);
     });
   }
 
@@ -208,13 +220,34 @@ export class PlaybookRunStore {
   }
 }
 
+/**
+ * A stored run as `run` changes it, with the evidence and verdicts either
+ * holds. Entering a step starts a visit: its time is now, and a verdict from
+ * an earlier visit to it no longer counts.
+ */
+function nextVersion(existing: PlaybookRun, run: PlaybookRun): PlaybookRun {
+  const now = new Date().toISOString();
+  const entered = existing.currentState !== run.currentState;
+  const verdicts = mergeGateVerdicts(existing.gateVerdicts, run.gateVerdicts);
+  return playbookRunSchema.parse({
+    ...run,
+    stateEnteredAt: entered
+      ? now
+      : (existing.stateEnteredAt ?? run.stateEnteredAt),
+    evidence: mergeEvidence(existing.evidence, run.evidence),
+    gateVerdicts: entered
+      ? verdicts.filter(({ stateId }) => stateId !== run.currentState)
+      : verdicts,
+    updatedAt: now,
+  });
+}
+
 export function createPlaybookRun(input: {
   playbookId: string;
   playbookVersion: string;
   initialState: string;
   lifecycle?: string | undefined;
   conversationId?: string | undefined;
-  status?: PlaybookRunStatus | undefined;
 }): PlaybookRun {
   const now = new Date().toISOString();
   return playbookRunSchema.parse({
@@ -222,7 +255,7 @@ export function createPlaybookRun(input: {
     playbookId: input.playbookId,
     playbookVersion: input.playbookVersion,
     ...(input.lifecycle ? { lifecycle: input.lifecycle } : {}),
-    status: input.status ?? "active",
+    status: "active",
     ...(input.conversationId ? { conversationId: input.conversationId } : {}),
     currentState: input.initialState,
     stateEnteredAt: now,
@@ -230,9 +263,7 @@ export function createPlaybookRun(input: {
     context: {},
     evidence: [],
     gateVerdicts: [],
-    ...(input.status === "active" || input.status === undefined
-      ? { startedAt: now }
-      : {}),
+    startedAt: now,
     updatedAt: now,
   });
 }

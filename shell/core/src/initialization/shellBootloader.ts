@@ -21,6 +21,11 @@ import type { ShellConfig } from "../config";
 import type { ShellInitializer } from "./shellInitializer";
 import type { ShellServices } from "../types/shell-types";
 import type { ShellLifecycle } from "./shell-lifecycle";
+import {
+  startupContentMachine,
+  type StartupContentState,
+  type StartupContentStep,
+} from "./startup-content-machine";
 import { Effect, runConcurrentPhase } from "@brains/utils/effect";
 import { createId } from "@brains/utils/id";
 import { z } from "@brains/utils/zod";
@@ -260,8 +265,14 @@ export class ShellBootloader {
     // Settles once a pending initial import is in place; until then the
     // knowledge base stays gated, since an empty index reads as ready.
     let pendingStartupContent: Promise<void> | undefined;
-    let startupContentClosed = false;
-    let imported = false;
+    let content: StartupContentState = "awaiting-import";
+    /** A release while the content settles outlasts its end. */
+    const stepContent = (step: StartupContentStep): boolean => {
+      const next = startupContentMachine.next(content, step);
+      if (next === undefined) return false;
+      content = next;
+      return true;
+    };
     if (options?.mode !== "startup-check") {
       // Before anything writes a record: a group's records shared before they
       // named it would lose their grants with the first write.
@@ -304,7 +315,7 @@ export class ShellBootloader {
       // it: they must never be created before a content repo's own identity,
       // prompts and texts are imported. Subscribed first, so a completion
       // sent while plugins-registered is handled is not missed.
-      const initialSync = deferred<boolean | undefined>();
+      const initialSync = deferred<boolean>();
       const unsubscribe = this.services.messageBus.subscribe(
         SYSTEM_CHANNELS.initialSyncCompleted,
         async (message) => {
@@ -316,10 +327,10 @@ export class ShellBootloader {
         },
       );
       this.services.closeStartupContent = async (): Promise<void> => {
-        startupContentClosed = true;
+        stepContent("release");
         // Release a pending wait without starting settlement. If the event
         // already won, its work must finish before plugin and database teardown.
-        initialSync.resolve(undefined);
+        initialSync.resolve(false);
         try {
           unsubscribe();
         } finally {
@@ -347,13 +358,13 @@ export class ShellBootloader {
       if (importers.length > 0) {
         pendingStartupContent = initialSync.promise
           .then(async (succeeded) => {
-            if (succeeded === undefined) return;
             // After a failed import, content it never imported may still be
             // on disk; a default would be exported over it. The next start
             // imports again.
+            if (!stepContent(succeeded ? "import" : "fail")) return;
             if (succeeded) {
               await this.settleStartupContent();
-              imported = true;
+              stepContent("settle");
               return;
             }
             this.services.logger.warn(
@@ -361,6 +372,7 @@ export class ShellBootloader {
             );
           })
           .catch((error: unknown) => {
+            stepContent("fail");
             this.services.logger.error(
               "Failed to settle startup content",
               error,
@@ -384,10 +396,10 @@ export class ShellBootloader {
     if (pendingStartupContent) {
       pendingStartupContent = pendingStartupContent
         .then(async () => {
-          if (startupContentClosed) return;
+          if (content === "released") return;
           await this.startIndexReadinessMonitor();
           // A failed import must not prepare a stale identity.
-          if (imported) await this.startChatPreparation();
+          if (content === "settled") await this.startChatPreparation();
         })
         .catch((error: unknown) => {
           this.services.logger.warn("Background tasks did not start", error);

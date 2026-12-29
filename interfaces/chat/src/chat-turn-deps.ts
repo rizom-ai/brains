@@ -111,8 +111,8 @@ export function chatTurnDeps({
       startProcessingInput: (channelId): void => {
         messages.startProcessingInput(channelId);
       },
-      endProcessingInput: (): void => {
-        messages.endProcessingInput();
+      endProcessingInput: (channelId): void => {
+        messages.endProcessingInput(channelId);
       },
       extractCaptureableUrls: (content, blockedDomains): string[] =>
         extractCaptureableUrls(content, blockedDomains),

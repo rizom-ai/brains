@@ -19,6 +19,7 @@ import {
   type Newcomer,
 } from "./room-making";
 import type { TeamPerson } from "./team-person";
+import { visitMachine, type VisitState } from "./visit-machine";
 
 export const leftRoomSchema: z.ZodObject<{
   name: z.ZodString;
@@ -52,6 +53,13 @@ export interface VisitingTeamsDeps {
     get(roomId: string): Promise<LeftRoom | null>;
     set(roomId: string, value: LeftRoom): Promise<void>;
     list(): Promise<{ key: string; value: LeftRoom }[]>;
+  };
+  /** The invitations that were accepted, until someone of the team is in. */
+  accepted: {
+    get(roomId: string): Promise<RoomInvitation | null>;
+    set(roomId: string, value: RoomInvitation): Promise<void>;
+    delete(roomId: string): Promise<unknown>;
+    list(): Promise<{ key: string; value: RoomInvitation }[]>;
   };
   failed(error: unknown): void;
   /** Every room their account is in or invited to. */
@@ -121,6 +129,8 @@ export const isBrainBot = (matrixUserId: string): boolean =>
 export class VisitingTeams {
   private readonly deps: VisitingTeamsDeps;
   private known: { at: number; invitations: RoomInvitation[] } | undefined;
+  /** The rooms people are being brought into now. */
+  private readonly comingInto = new Set<string>();
 
   constructor(deps: VisitingTeamsDeps) {
     this.deps = deps;
@@ -173,7 +183,7 @@ export class VisitingTeams {
       await account.request("GET", `/sync?timeout=0&filter=${FILTER}`),
     );
     const trusted = teams();
-    const invitations = Object.entries(rooms.invite).flatMap(
+    const asked = Object.entries(rooms.invite).flatMap(
       ([roomId, invite]): RoomInvitation[] => {
         const events = inviteSchema.safeParse(invite).data ?? [];
         const find = (
@@ -201,8 +211,58 @@ export class VisitingTeams {
         ];
       },
     );
+    const open = new Set(Object.keys(rooms.invite));
+    const invitations = [...asked, ...(await this.unfinished(account, open))];
     this.known = { at: now(), invitations };
     return invitations;
+  }
+
+  /**
+   * Invitations the brain accepted, and then stopped before it brought anyone
+   * in: it is in the room by itself, and an admin can still answer.
+   */
+  private async unfinished(
+    bot: ActingAccount,
+    /** Those the homeserver still has. */
+    open: ReadonlySet<string>,
+  ): Promise<RoomInvitation[]> {
+    const { accepted, people, teams, failed } = this.deps;
+    const ours = people().flatMap(({ accounts }) => accounts);
+    const found = await Promise.all(
+      (await accepted.list()).map(async ({ key: roomId, value }) => {
+        if (open.has(roomId) || this.comingInto.has(roomId)) return [];
+        const present = await presentIn(bot, roomId, [403, 404]);
+        // They came in after all, or the brain is out of it.
+        if (
+          !present.has(bot.matrixUserId) ||
+          ours.some((id) => present.has(id))
+        ) {
+          await accepted.delete(roomId);
+          return [];
+        }
+        const name = teams().get(value.team.id);
+        return name ? [{ ...value, team: { ...value.team, name } }] : [];
+      }),
+    ).catch((error: unknown) => {
+      failed(error);
+      return [];
+    });
+    return found.flat();
+  }
+
+  /** Keep how far the answer is; once it is through, there is no need to. */
+  private async move(
+    invitation: RoomInvitation,
+    from: VisitState,
+    step: "accept" | "arrive" | "turn-down",
+  ): Promise<VisitState> {
+    const { accepted } = this.deps;
+    const { roomId } = invitation;
+    const state = visitMachine.take(from, step);
+    await (state === "coming-in"
+      ? accepted.set(roomId, invitation)
+      : accepted.delete(roomId));
+    return state;
   }
 
   /** Come in with these people and the brain, or with nobody. */
@@ -219,7 +279,14 @@ export class VisitingTeams {
     const bot = await this.deps.bot();
     if (!invitation || !bot) throw new Error("There is no such invitation");
     this.known = undefined;
-    if (people.length === 0) return leaveRoom(bot, roomId);
+    const state: VisitState = (await this.deps.accepted.get(roomId))
+      ? "coming-in"
+      : "invited";
+    if (people.length === 0) {
+      await leaveRoom(bot, roomId);
+      await this.move(invitation, state, "turn-down");
+      return;
+    }
     const chosen = this.deps
       .people()
       .filter(({ accounts }) => people.includes(accounts[0] ?? ""));
@@ -235,16 +302,7 @@ export class VisitingTeams {
         account: await this.deps.actAs(person.userId),
       })),
     );
-    // Whoever asks is in the room; nobody here may be.
-    await joinRoom(bot, roomId, invitation.team.id);
-    const came = await Promise.all(
-      newcomers.map((one) => this.bringIn(bot, roomId, one)),
-    );
-    if (!came.some(Boolean)) {
-      // The brain does not stay where nobody of the team is.
-      await leaveRoom(bot, roomId).catch(this.deps.failed);
-      throw new Error("Nobody of the team could be brought in");
-    }
+    const came = await this.comeIn(bot, invitation, state, newcomers);
     const teller = newcomers.findIndex(({ account }, i) => account && came[i]);
     const account = newcomers[teller]?.account;
     if (!account) return;
@@ -253,6 +311,38 @@ export class VisitingTeams {
       .map(({ name }) => name);
     const with_ = inWords([...others, this.deps.brainName()]);
     await this.note(account, roomId, `joined with ${with_}`);
+  }
+
+  /** The brain and then these people; which of them could be brought in. */
+  private async comeIn(
+    bot: ActingAccount,
+    invitation: RoomInvitation,
+    from: VisitState,
+    newcomers: Newcomer[],
+  ): Promise<boolean[]> {
+    const { failed } = this.deps;
+    const { roomId, team } = invitation;
+    this.comingInto.add(roomId);
+    try {
+      // Kept first: the homeserver forgets the invitation as the brain joins.
+      const state = await this.move(invitation, from, "accept");
+      // Whoever asks is in the room; nobody here may be.
+      await joinRoom(bot, roomId, team.id);
+      const came = await Promise.all(
+        newcomers.map((one) => this.bringIn(bot, roomId, one)),
+      );
+      if (!came.some(Boolean)) {
+        // The brain does not stay where nobody of the team is.
+        await leaveRoom(bot, roomId)
+          .then(() => this.move(invitation, state, "turn-down"))
+          .catch(failed);
+        throw new Error("Nobody of the team could be brought in");
+      }
+      await this.move(invitation, state, "arrive").catch(failed);
+      return came;
+    } finally {
+      this.comingInto.delete(roomId);
+    }
   }
 
   /** One person, whoever else could not come; whether they are in or asked. */
@@ -451,9 +541,13 @@ export class VisitingTeams {
 async function presentIn(
   by: ActingAccount,
   roomId: string,
+  /** Statuses that say that they are not in it. */
+  outside: readonly number[] = [],
 ): Promise<ReadonlySet<string>> {
   const path = `/rooms/${encodeURIComponent(roomId)}/members`;
-  const { chunk } = membersSchema.parse(await by.request("GET", path));
+  const { chunk } = membersSchema.parse(
+    (await by.request("GET", path, undefined, outside)) ?? { chunk: [] },
+  );
   return new Set(
     chunk
       .filter(({ content: { membership = "" } }) =>

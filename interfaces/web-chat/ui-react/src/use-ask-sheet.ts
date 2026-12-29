@@ -15,6 +15,10 @@ import {
   ASK_SHEET_MEDIA,
 } from "@brains/contracts";
 import {
+  defineStateMachine,
+  type StateMachine,
+} from "@brains/utils/state-machine";
+import {
   coverPage,
   lockPage,
   pageScroll,
@@ -24,6 +28,28 @@ import {
 
 /** A visual viewport this much shorter than the window has a keyboard in it. */
 const KEYBOARD_SHARE = 0.8;
+
+type AskSheetState = "closed" | "open" | "closing";
+type AskSheetStep = "open" | "close" | "settle" | "widen";
+
+/**
+ * The sheet over the page. A closing one is still there while it falls away,
+ * and one opened again then is as open as it was at first.
+ */
+export const askSheetMachine: StateMachine<AskSheetState, AskSheetStep> =
+  defineStateMachine({
+    name: "ask sheet",
+    initial: ["closed"],
+    states: ["closed", "open", "closing"],
+    steps: {
+      open: { from: ["closed", "closing"], to: "open" },
+      close: { from: ["open"], to: "closing" },
+      /** The fall has ended. */
+      settle: { from: ["closing"], to: "closed" },
+      /** The screen is wide enough for the box to stay in the page. */
+      widen: { from: ["open", "closing"], to: "closed" },
+    },
+  });
 
 export interface AskSheet {
   /** The screen is narrow enough for the box to open full screen. */
@@ -47,9 +73,13 @@ export function useAskSheet(
   const [narrow, setNarrow] = useState(
     () => window.matchMedia(ASK_SHEET_MEDIA).matches,
   );
-  const [open, setOpen] = useState(false);
-  // A closing sheet stays open while it falls away (ASK_CLOSING_ATTRIBUTE).
-  const [closing, setClosing] = useState(false);
+  const [sheet, setSheet] = useState<AskSheetState>("closed");
+  const take = useCallback(
+    (step: AskSheetStep): void =>
+      setSheet((current) => askSheetMachine.next(current, step) ?? current),
+    [],
+  );
+  const shown = sheet !== "closed";
   // Back closes the conversation: opening adds the history entry it pops.
   const entered = useRef(false);
   // Where the page was when a finger landed on the composer: Safari scrolls
@@ -68,12 +98,12 @@ export function useAskSheet(
     query.addEventListener("change", change);
     // The boot opens the sheet on engagement, before the box has mounted.
     if (query.matches && host()?.hasAttribute(ASK_SHEET_ATTRIBUTE))
-      setOpen(true);
+      take("open");
     return (): void => query.removeEventListener("change", change);
   }, []);
 
   useEffect(() => {
-    if (!narrow) setOpen(false);
+    if (!narrow) take("widen");
   }, [narrow]);
 
   const show = useCallback((): void => {
@@ -81,68 +111,28 @@ export function useAskSheet(
     // At once, as the boot does, before the keyboard moves anything.
     lockPage(landed.current);
     landed.current = null;
-    setClosing(false);
-    setOpen(true);
+    take("open");
   }, []);
 
   const close = useCallback((): void => {
-    setClosing(true);
+    take("close");
     if (entered.current) {
       entered.current = false;
       window.history.back();
     }
   }, []);
 
-  // The sheet closes once its fall ends; without one (reduced motion, or a
-  // host without the box's stylesheet) at once.
-  useLayoutEffect(() => {
-    const element = host();
-    if (!closing) return;
-    const settle = (): void => {
-      setClosing(false);
-      setOpen(false);
-    };
-    if (!element) return settle();
-    element.setAttribute(ASK_CLOSING_ATTRIBUTE, "");
-    // The page shows again as the sheet starts to fall away from it.
-    uncoverPage(element);
-    const animation = window.getComputedStyle(element).animationName;
-    if (!animation || animation === "none") return settle();
-    element.addEventListener("animationend", settle, { once: true });
-    return (): void => {
-      element.removeEventListener("animationend", settle);
-      element.removeAttribute(ASK_CLOSING_ATTRIBUTE);
-    };
-  }, [closing]);
-
+  // Open or falling away: the sheet holds the page and fits the screen.
   useLayoutEffect(() => {
     const element = host();
     if (!element) return;
-    if (!open) {
+    if (!shown) {
       element.removeAttribute(ASK_SHEET_ATTRIBUTE);
       element.removeAttribute(ASK_KEYBOARD_ATTRIBUTE);
       return;
     }
     element.setAttribute(ASK_SHEET_ATTRIBUTE, "");
     lockPage();
-    // Once the sheet has risen over the page, the page goes out of sight; a
-    // sheet the boot opened may have risen already.
-    let live = true;
-    const cover = (): void => {
-      if (live) coverPage(element);
-    };
-    const rising = "getAnimations" in element ? element.getAnimations() : [];
-    if (rising.length === 0) cover();
-    else
-      void Promise.all(rising.map((rise) => rise.finished)).then(cover, cover);
-    if (!entered.current) {
-      entered.current = true;
-      // Where the page was, so a reload with the sheet open returns there.
-      window.history.pushState(
-        { [ASK_SHEET_HISTORY_KEY]: { y: pageScroll() } },
-        "",
-      );
-    }
     const viewport = window.visualViewport;
     // The sheet follows the visible area only while the composer has focus,
     // which is when a keyboard can take part of the screen. Unfocused it
@@ -166,39 +156,82 @@ export function useAskSheet(
         height < window.innerHeight * KEYBOARD_SHARE,
       );
     };
-    const back = (): void => {
-      entered.current = false;
-      setClosing(true);
-    };
-    const escape = (event: KeyboardEvent): void => {
-      if (event.key === "Escape") close();
-    };
     fit();
     viewport?.addEventListener("resize", fit);
     viewport?.addEventListener("scroll", fit);
     window.addEventListener("resize", fit);
     document.addEventListener("focusin", fit);
     document.addEventListener("focusout", fit);
-    window.addEventListener("popstate", back);
-    document.addEventListener("keydown", escape);
     return (): void => {
       viewport?.removeEventListener("resize", fit);
       viewport?.removeEventListener("scroll", fit);
       window.removeEventListener("resize", fit);
       document.removeEventListener("focusin", fit);
       document.removeEventListener("focusout", fit);
-      window.removeEventListener("popstate", back);
-      document.removeEventListener("keydown", escape);
-      live = false;
-      uncoverPage(element);
       unlockPage();
       element.removeAttribute(ASK_SHEET_ATTRIBUTE);
-      element.removeAttribute(ASK_CLOSING_ATTRIBUTE);
       element.style.removeProperty("--ask-viewport-height");
       element.style.removeProperty("--ask-viewport-top");
       element.removeAttribute(ASK_KEYBOARD_ATTRIBUTE);
     };
-  }, [open, close]);
+  }, [shown]);
 
-  return { narrow, open, show, close, land };
+  // Open: it covers the page, and Back or Escape closes it.
+  useLayoutEffect(() => {
+    const element = host();
+    if (!element || sheet !== "open") return;
+    // Once the sheet has risen over the page, the page goes out of sight; a
+    // sheet the boot opened may have risen already.
+    let live = true;
+    const cover = (): void => {
+      if (live) coverPage(element);
+    };
+    const rising = "getAnimations" in element ? element.getAnimations() : [];
+    if (rising.length === 0) cover();
+    else
+      void Promise.all(rising.map((rise) => rise.finished)).then(cover, cover);
+    if (!entered.current) {
+      entered.current = true;
+      // Where the page was, so a reload with the sheet open returns there.
+      window.history.pushState(
+        { [ASK_SHEET_HISTORY_KEY]: { y: pageScroll() } },
+        "",
+      );
+    }
+    const back = (): void => {
+      entered.current = false;
+      take("close");
+    };
+    const escape = (event: KeyboardEvent): void => {
+      if (event.key === "Escape") close();
+    };
+    window.addEventListener("popstate", back);
+    document.addEventListener("keydown", escape);
+    return (): void => {
+      window.removeEventListener("popstate", back);
+      document.removeEventListener("keydown", escape);
+      live = false;
+      // The page shows again as the sheet starts to fall away from it.
+      uncoverPage(element);
+    };
+  }, [sheet, close]);
+
+  // The sheet closes once its fall ends; without one (reduced motion, or a
+  // host without the box's stylesheet) at once.
+  useLayoutEffect(() => {
+    if (sheet !== "closing") return;
+    const settle = (): void => take("settle");
+    const element = host();
+    if (!element) return settle();
+    element.setAttribute(ASK_CLOSING_ATTRIBUTE, "");
+    const animation = window.getComputedStyle(element).animationName;
+    if (!animation || animation === "none") settle();
+    else element.addEventListener("animationend", settle, { once: true });
+    return (): void => {
+      element.removeEventListener("animationend", settle);
+      element.removeAttribute(ASK_CLOSING_ATTRIBUTE);
+    };
+  }, [sheet]);
+
+  return { narrow, open: shown, show, close, land };
 }

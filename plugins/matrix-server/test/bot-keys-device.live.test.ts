@@ -1,7 +1,9 @@
 import { describe, expect, it } from "bun:test";
 import { z } from "@brains/utils/zod";
+import type { KeysDevice, KeysOutcome } from "../src/bot-keys";
 import { setUpBotKeys } from "../src/bot-keys-device";
 import type { PersonSession } from "../src/person-sign-in";
+import { writtenRecoveryKey } from "../src/recovery-key";
 
 /**
  * Against a real homeserver: run `scripts/local-homeserver.ts` and set
@@ -23,17 +25,25 @@ async function post(
   return z.record(z.string(), z.unknown()).parse(await response.json());
 }
 
-/** A fresh account with no keys, and a second device on it. */
-async function freshAccount(): Promise<{
-  first: PersonSession;
-  second: () => Promise<PersonSession>;
-}> {
+/** A fresh account with no keys, whose devices see to them. */
+async function freshAccount(): Promise<
+  (keys: {
+    recoveryKey: string;
+    isHeld?: boolean;
+    mayReplace?: boolean;
+  }) => Promise<{
+    session: PersonSession;
+    outcome: KeysOutcome;
+    device: KeysDevice;
+  }>
+> {
   const username = `keys${Date.now()}`;
   const password = crypto.randomUUID();
   const started = await post("/register", { username, password });
-  const registered = await post("/register", {
+  await post("/register", {
     username,
     password,
+    inhibit_login: true,
     auth: {
       type: "m.login.registration_token",
       token: REGISTRATION_TOKEN,
@@ -45,51 +55,56 @@ async function freshAccount(): Promise<{
     accessToken: String(login["access_token"]),
     deviceId: String(login["device_id"]),
   });
-  return {
-    first: session(registered),
-    second: async () =>
-      session(
-        await post("/login", {
-          type: "m.login.password",
-          identifier: { type: "m.id.user", user: username },
-          password,
-        }),
-      ),
+  return async (keys) => {
+    const signedIn = session(
+      await post("/login", {
+        type: "m.login.password",
+        identifier: { type: "m.id.user", user: username },
+        password,
+      }),
+    );
+    const done = await setUpBotKeys({
+      homeserverUrl: HOMESERVER ?? "",
+      session: signedIn,
+      password,
+      isHeld: false,
+      mayReplace: false,
+      ...keys,
+    });
+    return { session: signedIn, ...done };
   };
 }
 
 describe.skipIf(!HOMESERVER || !REGISTRATION_TOKEN)(
   "setUpBotKeys, live",
   () => {
-    it("sets up an account without keys, then restores them on a new device with the recovery key", async () => {
-      const account = await freshAccount();
+    it("sets up an account without keys, restores them on a new device with the recovery key, and replaces them where asked to", async () => {
+      const setUp = await freshAccount();
+      const recoveryKey = writtenRecoveryKey();
 
-      const first = await setUpBotKeys({
-        homeserverUrl: HOMESERVER ?? "",
-        session: account.first,
-      });
+      const first = await setUp({ recoveryKey });
       expect(first.outcome.status).toBe("created");
-      const recoveryKey =
-        first.outcome.status === "created" ? first.outcome.recoveryKey : "";
-      expect(recoveryKey.split(" ")).toHaveLength(12);
       first.device.stop();
 
-      const second = await setUpBotKeys({
-        homeserverUrl: HOMESERVER ?? "",
-        session: await account.second(),
-        recoveryKey,
-      });
+      const second = await setUp({ recoveryKey, isHeld: true });
       expect(second.outcome.status).toBe("restored");
       // It holds the cross-signing keys, so it can sign another device.
-      await second.device.crossSign(account.first.deviceId);
+      await second.device.crossSign(first.session.deviceId);
       second.device.stop();
 
-      const third = await setUpBotKeys({
-        homeserverUrl: HOMESERVER ?? "",
-        session: await account.second(),
-      });
+      const other = { recoveryKey: writtenRecoveryKey() };
+      const third = await setUp(other);
       expect(third.outcome.status).toBe("elsewhere");
       third.device.stop();
+
+      // The homeserver asks for the password before it takes other keys.
+      const fourth = await setUp({ ...other, mayReplace: true });
+      expect(fourth.outcome.status).toBe("created");
+      fourth.device.stop();
+      const fifth = await setUp({ ...other, isHeld: true });
+      expect(fifth.outcome.status).toBe("restored");
+      await fifth.device.crossSign(fourth.session.deviceId);
+      fifth.device.stop();
     }, 60_000);
   },
 );

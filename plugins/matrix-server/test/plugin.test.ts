@@ -669,7 +669,7 @@ describe("a room for a trusted peer from before those were encrypted", () => {
     const { shell, plugins } = await installed({
       peerRoomsRoundMs: 5,
       setUpBotKeys: async () => ({
-        outcome: { status: "created", recoveryKey: "BOT KEY" },
+        outcome: { status: "created" },
         device: keysDevice,
       }),
       auth: {
@@ -747,6 +747,7 @@ describe("a homeserver that starts after the brain", () => {
     const shell = createMockShell({ encryptionKey: KEYS_SECRET });
     let up = false;
     let setUps = 0;
+    let recoveryKey = "not made yet";
     const plugins = instantiatePluginPackageDefinition(
       createMatrixServerPackage({
         botRetryDelayMs: 5,
@@ -758,10 +759,11 @@ describe("a homeserver that starts after the brain", () => {
             device_id: "brain-keys-1",
           });
         },
-        setUpBotKeys: async () => {
+        setUpBotKeys: async (input) => {
           setUps += 1;
+          recoveryKey = input.recoveryKey;
           return {
-            outcome: { status: "created", recoveryKey: "BOT KEY" },
+            outcome: { status: "created" },
             device: keysDevice,
           };
         },
@@ -790,16 +792,17 @@ describe("a homeserver that starts after the brain", () => {
     let answer = "";
     for (const _ of Array.from({ length: 50 })) {
       answer = await ask();
-      if (answer.includes("BOT KEY")) break;
+      if (answer.includes(recoveryKey)) break;
       await new Promise((resolve) => setTimeout(resolve, 10));
     }
-    expect(answer).toContain("BOT KEY");
+    expect(answer).toContain(recoveryKey);
     expect(setUps).toBe(1);
   });
 });
 
 describe("the bot's credentials", () => {
   it("are answered in the main process and in the job worker alike", async () => {
+    let recoveryKey = "not made yet";
     const CONFIG = await freshConfig();
     const main = createMockShell({ encryptionKey: KEYS_SECRET });
     const mainPlugins = instantiatePluginPackageDefinition(
@@ -810,10 +813,10 @@ describe("the bot's credentials", () => {
             access_token: "t",
             device_id: "brain-keys-1",
           }),
-        setUpBotKeys: async () => ({
-          outcome: { status: "created", recoveryKey: "BOT KEY" },
-          device: keysDevice,
-        }),
+        setUpBotKeys: async (input) => {
+          recoveryKey = input.recoveryKey;
+          return { outcome: { status: "created" }, device: keysDevice };
+        },
       }),
       CONFIG,
       { name: packageJson.name, version: packageJson.version },
@@ -832,7 +835,7 @@ describe("the bot's credentials", () => {
         sender: "chat",
       });
     for (const _ of Array.from({ length: 50 })) {
-      if (JSON.stringify(await askForChat()).includes("BOT KEY")) break;
+      if (JSON.stringify(await askForChat()).includes(recoveryKey)) break;
       await new Promise((resolve) => setTimeout(resolve, 10));
     }
     const fromMain = await askForChat();
@@ -864,7 +867,7 @@ describe("the bot's credentials", () => {
       data: {
         ...expected,
         deviceId: expect.stringMatching(/^brain-chat-/),
-        recoveryKey: "BOT KEY",
+        recoveryKey,
       },
     });
     expect(fromWorker).toEqual({ success: true, data: expected });
@@ -874,7 +877,48 @@ describe("the bot's credentials", () => {
       .scoped({ namespace: "matrix-server.bot", schema: z.unknown() })
       .get("bot");
     expect(JSON.stringify(stored)).toContain("keysAccessToken");
-    expect(JSON.stringify(stored)).not.toContain("BOT KEY");
+    expect(JSON.stringify(stored)).not.toContain(recoveryKey);
+  });
+
+  it("get their encryption back where the keys a brain made were called someone else's", async () => {
+    let mayReplace: boolean | undefined;
+    const { plugins, shell } = await installed({
+      fetch: async (input) =>
+        Response.json(
+          String(input).endsWith("/keys/query")
+            ? {
+                master_keys: {
+                  "@_brain:brain.example.com": {
+                    signatures: {
+                      "@_brain:brain.example.com": {
+                        "ed25519:brain-keys-gone": "signature",
+                      },
+                    },
+                  },
+                },
+              }
+            : {
+                user_id: "@_brain:brain.example.com",
+                access_token: "t",
+                device_id: "brain-keys-1",
+              },
+        ),
+      setUpBotKeys: async (input) => {
+        mayReplace = input.mayReplace;
+        return { outcome: { status: "created" }, device: keysDevice };
+      },
+    });
+    const kept = shell
+      .getRuntimeState()
+      .scoped({ namespace: "matrix-server.bot", schema: z.unknown() });
+    await kept.set("bot", { keys: "elsewhere" });
+    await Promise.all(
+      plugins.map((plugin) => plugin.ready?.() ?? Promise.resolve()),
+    );
+    await until(async () =>
+      JSON.stringify(await kept.get("bot")).includes("held"),
+    );
+    expect(mayReplace).toBe(true);
   });
 
   it("hold no keys without the deployment's encryption secret", async () => {
@@ -892,7 +936,7 @@ describe("the bot's credentials", () => {
         setUpBotKeys: async () => {
           keysSetUp += 1;
           return {
-            outcome: { status: "created" as const, recoveryKey: "BOT KEY" },
+            outcome: { status: "created" as const },
             device: keysDevice,
           };
         },
@@ -930,6 +974,7 @@ describe("the bot's credentials", () => {
     const keysReady = new Promise<void>((resolve) => {
       release = resolve;
     });
+    let recoveryKey = "not made yet";
     const plugins = instantiatePluginPackageDefinition(
       createMatrixServerPackage({
         fetch: async (): Promise<Response> =>
@@ -938,10 +983,11 @@ describe("the bot's credentials", () => {
             access_token: "t",
             device_id: "brain-keys-1",
           }),
-        setUpBotKeys: async () => {
+        setUpBotKeys: async (input) => {
           await keysReady;
+          recoveryKey = input.recoveryKey;
           return {
-            outcome: { status: "created" as const, recoveryKey: "BOT KEY" },
+            outcome: { status: "created" as const },
             device: keysDevice,
           };
         },
@@ -968,13 +1014,13 @@ describe("the bot's credentials", () => {
     release();
     for (const _ of Array.from({ length: 50 })) {
       const answer = await ask("chat");
-      if (JSON.stringify(answer).includes("BOT KEY")) break;
+      if (JSON.stringify(answer).includes(recoveryKey)) break;
       await new Promise((resolve) => setTimeout(resolve, 10));
     }
     expect(await ask("chat")).toMatchObject({
       success: true,
       data: {
-        recoveryKey: "BOT KEY",
+        recoveryKey,
         deviceId: expect.stringMatching(/^brain-chat-/),
       },
     });

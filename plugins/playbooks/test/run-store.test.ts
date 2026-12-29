@@ -82,6 +82,21 @@ describe("PlaybookRunStore", () => {
     expect(updated.evidence).toEqual([evidence("evidence-1")]);
   });
 
+  it("keeps a run that ended as it ended when an older copy of it is written", async () => {
+    const store = createStore();
+    const run = await store.upsert(
+      createPlaybookRun({
+        playbookId: "guide",
+        playbookVersion: "version-1",
+        initialState: "welcome",
+      }),
+    );
+    await store.upsert({ ...run, status: "dismissed" });
+
+    expect((await store.upsert(run)).status).toBe("dismissed");
+    expect((await store.findById(run.id))?.status).toBe("dismissed");
+  });
+
   it("preserves existing gate results when a stale run snapshot updates state", async () => {
     const store = createStore();
     const run = createPlaybookRun({
@@ -91,9 +106,9 @@ describe("PlaybookRunStore", () => {
     });
     await store.upsert({ ...run, gateVerdicts: [verdict()] });
 
-    const updated = await store.upsert({ ...run, currentState: "seed" });
+    const updated = await store.upsert({ ...run, currentState: "review" });
 
-    expect(updated.currentState).toBe("seed");
+    expect(updated.currentState).toBe("review");
     expect(updated.gateVerdicts).toEqual([verdict()]);
   });
 });

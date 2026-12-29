@@ -49,10 +49,10 @@ import type { GoogleFetch } from "./google/client";
 import {
   calendarGoogleDisconnect,
   calendarGoogleStatus,
-  connectedAccountSchema,
   googleConnection,
   type GoogleConnection,
 } from "./google/connection";
+import { connectedAccountSchema } from "./google/connection-machine";
 import type { CalendarEntry } from "./model";
 import { openEvent } from "./opened-event";
 import {
@@ -69,12 +69,12 @@ import {
   calendarSubscribe,
   calendarUnsubscribe,
   publicCalendarFetch,
-  snapshotSchema,
   subscriptionSchema,
   subscriptionsOf,
   type FetchCalendar,
   type Subscriptions,
 } from "./subscriptions";
+import { snapshotSchema } from "./snapshot";
 import {
   addEvent,
   calendarAdd,

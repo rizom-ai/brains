@@ -8,6 +8,10 @@ import {
   type AuthInvitation,
 } from "./invitation-schema";
 import type { InvitationChannels } from "./invitation-channels";
+import {
+  deliveryAttemptMachine,
+  invitationMachine,
+} from "./invitation-machine";
 import type { OnboardingDetails } from "./onboarding-emails";
 import type {
   CreatedInvitation,
@@ -23,9 +27,12 @@ import {
   authUsers,
   personExternalPeers,
   setupTokenDeliveries,
-  setupTokens,
 } from "./runtime-schema";
 import { setupDeliveryRecipientHash, setupTokenId } from "./setup-state-store";
+import { issueUserSetupToken } from "./setup-token";
+
+const attemptSteps = deliveryAttemptMachine.steps;
+const invitationSteps = invitationMachine.steps;
 
 /** The brain's name plus its onboarding details, read when an invitation is sent. */
 export type OnboardingContext = OnboardingDetails & {
@@ -91,7 +98,7 @@ export class InvitationDelivery {
         .limit(1);
       if (
         !invitation ||
-        (invitation.state !== "pending" && invitation.state !== "sending") ||
+        !invitationMachine.can(invitation.state, "recover") ||
         invitation.currentSetupTokenHash !== attempt.setupTokenHash
       ) {
         return undefined;
@@ -122,52 +129,48 @@ export class InvitationDelivery {
       const [interruptedAttempt] = await tx
         .update(authInvitationDeliveryAttempts)
         .set({
-          state: "failed",
+          state: attemptSteps.end.to,
           completedAt: now,
           failureCode: "delivery_interrupted",
         })
         .where(
           and(
             eq(authInvitationDeliveryAttempts.id, attempt.id),
-            inArray(authInvitationDeliveryAttempts.state, [
-              "queued",
-              "sending",
-            ]),
+            inArray(
+              authInvitationDeliveryAttempts.state,
+              attemptSteps.end.from,
+            ),
           ),
         )
         .returning();
       if (!interruptedAttempt) return undefined;
 
-      await tx
-        .update(setupTokens)
-        .set({ consumedAt: nowSeconds })
-        .where(
-          and(
-            eq(setupTokens.targetUserId, user.id),
-            isNull(setupTokens.consumedAt),
-          ),
-        );
-      await tx.insert(setupTokens).values({
-        tokenHash,
-        purpose: "passkey_setup",
-        targetUserId: user.id,
-        deliveryClaimId: claim.id,
-        expiresAt,
-        consumedAt: null,
-        deliveryKeyHash: null,
-        createdAt: nowSeconds,
-      });
+      await issueUserSetupToken(
+        tx,
+        {
+          tokenHash,
+          targetUserId: user.id,
+          deliveryClaimId: claim.id,
+          expiresAt,
+        },
+        nowSeconds,
+      );
       const [recoveredInvitation] = await tx
         .update(authInvitations)
         .set({
           currentSetupTokenHash: tokenHash,
-          state: "pending",
+          state: invitationSteps.recover.to,
           failureCode: null,
           sentAt: null,
           expiredAt: null,
           updatedAt: now,
         })
-        .where(eq(authInvitations.id, invitation.id))
+        .where(
+          and(
+            eq(authInvitations.id, invitation.id),
+            inArray(authInvitations.state, invitationSteps.recover.from),
+          ),
+        )
         .returning();
       if (!recoveredInvitation) return undefined;
       const recoveryAttempt = {
@@ -238,11 +241,14 @@ export class InvitationDelivery {
     const started = await this.db.transaction(async (tx) => {
       const [startedAttempt] = await tx
         .update(authInvitationDeliveryAttempts)
-        .set({ state: "sending", startedAt, failureCode: null })
+        .set({ state: attemptSteps.start.to, startedAt, failureCode: null })
         .where(
           and(
             eq(authInvitationDeliveryAttempts.id, created.attempt.id),
-            eq(authInvitationDeliveryAttempts.state, "queued"),
+            inArray(
+              authInvitationDeliveryAttempts.state,
+              attemptSteps.start.from,
+            ),
           ),
         )
         .returning();
@@ -250,7 +256,11 @@ export class InvitationDelivery {
 
       const [sendingInvitation] = await tx
         .update(authInvitations)
-        .set({ state: "sending", updatedAt: startedAt, failureCode: null })
+        .set({
+          state: invitationSteps.start.to,
+          updatedAt: startedAt,
+          failureCode: null,
+        })
         .where(
           and(
             eq(authInvitations.id, created.invitation.id),
@@ -258,7 +268,7 @@ export class InvitationDelivery {
               authInvitations.currentSetupTokenHash,
               created.attempt.setupTokenHash,
             ),
-            eq(authInvitations.state, "pending"),
+            inArray(authInvitations.state, invitationSteps.start.from),
           ),
         )
         .returning();
@@ -267,11 +277,19 @@ export class InvitationDelivery {
       await tx
         .update(authInvitationDeliveryAttempts)
         .set({
-          state: "failed",
+          state: attemptSteps.fail.to,
           completedAt: startedAt,
           failureCode: "invitation_unavailable",
         })
-        .where(eq(authInvitationDeliveryAttempts.id, created.attempt.id));
+        .where(
+          and(
+            eq(authInvitationDeliveryAttempts.id, created.attempt.id),
+            inArray(
+              authInvitationDeliveryAttempts.state,
+              attemptSteps.fail.from,
+            ),
+          ),
+        );
       return false;
     });
     if (!started) return this.requireInvitation(created.invitation.id);
@@ -291,7 +309,7 @@ export class InvitationDelivery {
         const [completedAttempt] = await tx
           .update(authInvitationDeliveryAttempts)
           .set({
-            state: "sent",
+            state: attemptSteps.deliver.to,
             completedAt,
             providerDeliveryId: result.providerDeliveryId ?? null,
             failureCode: null,
@@ -299,7 +317,10 @@ export class InvitationDelivery {
           .where(
             and(
               eq(authInvitationDeliveryAttempts.id, created.attempt.id),
-              eq(authInvitationDeliveryAttempts.state, "sending"),
+              inArray(
+                authInvitationDeliveryAttempts.state,
+                attemptSteps.deliver.from,
+              ),
             ),
           )
           .returning();
@@ -310,7 +331,7 @@ export class InvitationDelivery {
         const [sentInvitation] = await tx
           .update(authInvitations)
           .set({
-            state: "sent",
+            state: invitationSteps.deliver.to,
             sentAt: completedAt,
             updatedAt: completedAt,
             failureCode: null,
@@ -322,7 +343,7 @@ export class InvitationDelivery {
                 authInvitations.currentSetupTokenHash,
                 created.attempt.setupTokenHash,
               ),
-              eq(authInvitations.state, "sending"),
+              inArray(authInvitations.state, invitationSteps.deliver.from),
             ),
           )
           .returning();
@@ -357,11 +378,14 @@ export class InvitationDelivery {
       const completion = await this.db.transaction(async (tx) => {
         const [failedAttempt] = await tx
           .update(authInvitationDeliveryAttempts)
-          .set({ state: "failed", completedAt, failureCode })
+          .set({ state: attemptSteps.fail.to, completedAt, failureCode })
           .where(
             and(
               eq(authInvitationDeliveryAttempts.id, created.attempt.id),
-              eq(authInvitationDeliveryAttempts.state, "sending"),
+              inArray(
+                authInvitationDeliveryAttempts.state,
+                attemptSteps.fail.from,
+              ),
             ),
           )
           .returning();
@@ -369,7 +393,11 @@ export class InvitationDelivery {
 
         await tx
           .update(authInvitations)
-          .set({ state: "failed", updatedAt: completedAt, failureCode })
+          .set({
+            state: invitationSteps.fail.to,
+            updatedAt: completedAt,
+            failureCode,
+          })
           .where(
             and(
               eq(authInvitations.id, created.invitation.id),
@@ -377,7 +405,7 @@ export class InvitationDelivery {
                 authInvitations.currentSetupTokenHash,
                 created.attempt.setupTokenHash,
               ),
-              eq(authInvitations.state, "sending"),
+              inArray(authInvitations.state, invitationSteps.fail.from),
             ),
           );
         return true;

@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { brainOrganism } from "../../src/story/brain-organism";
 import { foundationOrganism } from "../../src/foundation/organism";
+import { aiRoutes } from "../../src/routes";
 import { Sources } from "../../src/story/interludes";
 
 describe("illustration belongs to the story it explains", () => {
@@ -36,8 +37,13 @@ describe("illustration belongs to the story it explains", () => {
     expect(css).toContain("animation-timeline: --send");
   });
 
-  test("the Foundation retains its own continuous eight-stage drawing", () => {
-    expect(foundationOrganism.stageCount).toBe(8);
+  test("the Foundation's drawing has a stage for each chapter through the supporters", () => {
+    const home = aiRoutes.find((route) => route.path === "/");
+    const chapters = (home?.sections ?? []).map((section) => section.id);
+    expect(foundationOrganism.stageCount).toBe(chapters.indexOf("support") + 1);
+    expect(foundationOrganism.css()).toContain(
+      `repeat(${foundationOrganism.stageCount}, auto) [board]`,
+    );
     expect(renderToStaticMarkup(foundationOrganism.svg())).toContain(
       "commons-org",
     );

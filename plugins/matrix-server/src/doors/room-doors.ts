@@ -15,6 +15,7 @@ import {
 import { KeyedSerialQueue } from "@brains/utils/serial-queue";
 import { z } from "@brains/utils/zod";
 import type { AccountRoom } from "../account-rooms";
+import { releaseClaim, renewClaim, takeClaim } from "../claim";
 import type { ActingAccount } from "../room-making";
 import {
   channelAccount,
@@ -247,8 +248,8 @@ export class RoomDoors {
           ({ person, writer }) => isAsker(person, writer.userId),
         );
         await Promise.all(
-          theirs.map(({ person, writer }) =>
-            store.setWriter(roomId, person, { ...writer, hasAsked: true }),
+          theirs.map(({ person }) =>
+            store.changeWriter(roomId, person, { hasAsked: true }),
           ),
         );
         return theirs.length > 0;
@@ -257,10 +258,31 @@ export class RoomDoors {
     return found.some(Boolean);
   }
 
+  /** Connect a channel, which one room at a time can ask for. */
   private async connect(
     by: ActingAccount,
     room: AccountRoom,
+    place: DoorPlace,
+  ): Promise<RoomDoorChanged> {
+    const { store, now } = this.deps;
+    const claims = store.claimOn(place);
+    const claim = await takeClaim(claims, now);
+    if (claim === undefined) return { outcome: "closed" };
+    try {
+      return await this.connectClaimed(by, room, place, () =>
+        renewClaim(claims, claim, now),
+      );
+    } finally {
+      // From here on the open door says that the channel is taken.
+      await releaseClaim(claims, claim);
+    }
+  }
+
+  private async connectClaimed(
+    by: ActingAccount,
+    room: AccountRoom,
     { platform, channelId }: DoorPlace,
+    isStillClaimed: () => Promise<boolean>,
   ): Promise<RoomDoorChanged> {
     const { store, app, relay, accounts, devices } = this.deps;
     const { id: roomId } = room;
@@ -297,15 +319,23 @@ export class RoomDoors {
       type: "m.room.message",
       content: noteContent(platform, title, `connected ${title} to this room`),
     });
-    await store.setDoor(roomId, {
-      state: "open",
-      platform,
-      channelId,
-      channel,
-      // An empty channel has no newest message; every later one is news.
-      after: after ?? "0",
-      heard,
-    });
+    const isOpen =
+      (await isStillClaimed()) &&
+      (await store.openDoor(roomId, {
+        platform,
+        channelId,
+        channel,
+        // An empty channel has no newest message; every later one is news.
+        after: after ?? "0",
+        heard,
+      }));
+    if (!isOpen) {
+      // This took so long that another brain went ahead. The channel's
+      // account goes again, unless it is this room that was connected.
+      if (roomBehind(await store.doors(), { platform, channelId }) !== roomId)
+        await relay.leave(roomId, channelAccount(platform, channelId));
+      return { outcome: "closed" };
+    }
     this.compared.set(roomId, this.deps.now());
     // Before anyone's words go over, those in the channel are told.
     await app
@@ -317,12 +347,7 @@ export class RoomDoors {
       })
       .then(({ messageIds }) => store.setNotices(roomId, messageIds))
       .catch(async (error: unknown) => {
-        await store.setDoor(roomId, {
-          state: "ended",
-          platform,
-          channelId,
-          channel,
-        });
+        await store.moveDoor(roomId, "disconnect");
         await this.end(roomId);
         throw error;
       });
@@ -358,15 +383,13 @@ export class RoomDoors {
     keep: boolean,
   ): Promise<RoomDoorOutcome> {
     const { store, app } = this.deps;
-    const { platform, channelId, channel, state } = door;
-    if (state !== "ended") {
-      await store.setDoor(roomId, {
-        ...door,
-        state: "ended",
-        untold: undefined,
-      });
+    const { platform, channelId, channel } = door;
+    const wasConnected = await store.moveDoor(roomId, "disconnect", {
+      untold: undefined,
+    });
+    if (wasConnected) {
       this.followed.get(roomId)?.abort();
-      if (state === "open")
+      if (door.state === "open")
         await app
           .write({
             platform,
@@ -381,7 +404,7 @@ export class RoomDoors {
     const isAll = keep || (await this.removeFrom(roomId));
     // Last, so whoever has the room open then sees it as it is now.
     const title = channelTitle(platform, channel);
-    if (state !== "ended")
+    if (wasConnected)
       await this.note(
         by,
         roomId,
@@ -408,7 +431,7 @@ export class RoomDoors {
     const { userId } = teammate;
     if ((await userOf(platform, person)) !== userId)
       await link({ by, userId, platform, account: person, name: writer.name });
-    await store.setWriter(room.id, person, { ...writer, userId });
+    await store.changeWriter(room.id, person, { userId });
   }
 
   private async removePerson(

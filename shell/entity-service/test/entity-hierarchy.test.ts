@@ -325,6 +325,25 @@ describe("entity hierarchy (real SQLite)", () => {
     expect(page.entities[0]?.path).toEqual(["book", "part", "one"]);
   });
 
+  test("matches accented case before paging without interpreting wildcards", async () => {
+    await add("book:yes", "public", "Été à Montréal [*?]%_");
+    await add("book:no", "public", "Été à Montréal X");
+    await add("book:hidden", "restricted", "Été à Montréal [*?]%_");
+    for (const contentContains of [
+      "été à MONTRÉAL [*?]%_",
+      "ÉTÉ À montréal [*?]%_",
+    ]) {
+      const page = await ctx.entityService.queryEntityHierarchy({
+        entityType: "test",
+        prefix: ["book"],
+        visibilityScope: "public",
+        filter: { contentContains },
+      });
+      expect(page.totalEntities).toBe(1);
+      expect(page.entities.map((row) => row.entity.id)).toEqual(["book:yes"]);
+    }
+  });
+
   test("filters content and metadata before deriving folders and leaf totals", async () => {
     await add("book:match", "public", "NEEDLE%_ body");
     await add("book:nested:match", "public", "needle%_ body");

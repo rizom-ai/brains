@@ -1,5 +1,7 @@
 import {
   EntityWriteConflictError,
+  failedGeneration,
+  generationMachine,
   internalFullScope,
   type ContentVisibility,
 } from "@brains/entity-service";
@@ -21,7 +23,6 @@ import {
   parseMarkdown,
   updateFrontmatterField,
 } from "@brains/utils/markdown";
-import { FRONTMATTER_BLOCK } from "@brains/utils/markdown-frontmatter";
 import {
   PROGRESS_STEPS,
   imageGenerateJobContract,
@@ -31,8 +32,8 @@ import {
 import type { EntityPluginContext } from "../entity/context";
 import {
   generationPlaceholderSchema,
-  isStillPlaceholder,
   placeholderOf,
+  placeholderState,
   type GenerationPlaceholder,
 } from "./generation-placeholder";
 
@@ -633,9 +634,8 @@ export abstract class BaseGenerationJobHandler<
     const existing = await this.readStub(entityId);
     if (!existing) return undefined;
     const placeholder = queuedPlaceholder(data) ?? placeholderOf(existing);
-    if (!isStillPlaceholder(existing, placeholder)) {
+    if (!generationMachine.can(placeholderState(existing, placeholder), "fill"))
       this.refuseTakenOver(entityId);
-    }
     return placeholder;
   }
 
@@ -660,7 +660,8 @@ export abstract class BaseGenerationJobHandler<
     const outcome = await writeOnCurrent<BaseEntity>({
       read: () => this.readStub(entityId),
       change: (existing) =>
-        placeholder && !isStillPlaceholder(existing, placeholder)
+        placeholder &&
+        !generationMachine.can(placeholderState(existing, placeholder), "fill")
           ? undefined
           : {
               ...existing,
@@ -698,15 +699,6 @@ export abstract class BaseGenerationJobHandler<
     }
     if (outcome === "dropped") this.refuseTakenOver(entityId);
     return entityId;
-  }
-
-  /** Whether a read of this type hands back its stored document. */
-  private readsDocument(): boolean {
-    const adapter = this.context.entities.getAdapter(this.entityType);
-    return !(
-      adapter?.metadataFromFrontmatter === true &&
-      adapter.contentIsDocument !== true
-    );
   }
 
   private mergeStubWithGenerated(
@@ -772,8 +764,13 @@ export abstract class BaseGenerationJobHandler<
             visibilityScope: internalFullScope("mark generation stub failed"),
           }),
         change: (existing) =>
+          // A type may say "pending" of something else than a generation.
           existing.metadata["status"] === "generating"
-            ? this.asFailed(existing, error)
+            ? failedGeneration(
+                existing,
+                error,
+                this.context.entities.getAdapter(this.entityType),
+              )
             : undefined,
         write: (entity, expectedContentHash) =>
           this.context.entityService.updateEntity({
@@ -792,24 +789,6 @@ export abstract class BaseGenerationJobHandler<
         entityType: this.entityType,
       });
     }
-  }
-
-  private asFailed(existing: BaseEntity, error: string): BaseEntity {
-    return {
-      ...existing,
-      // A read that carries its document has the failure written there;
-      // a declared type's read is its body, and its metadata carries it,
-      // so the stored header keeps its order.
-      content:
-        this.readsDocument() && FRONTMATTER_BLOCK.test(existing.content)
-          ? updateFrontmatterField(
-              updateFrontmatterField(existing.content, "status", "failed"),
-              "error",
-              error,
-            )
-          : existing.content,
-      metadata: { ...existing.metadata, status: "failed", error },
-    };
   }
 
   private async enqueueGenericCoverImageIfRequested(

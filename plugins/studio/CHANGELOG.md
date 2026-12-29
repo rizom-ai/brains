@@ -1,5 +1,81 @@
 # @brains/studio
 
+## 0.2.0-alpha.1287
+
+### Patch Changes
+
+- Updated dependencies [[`50aa052`](https://github.com/rizom-ai/brains/commit/50aa0521376485f6407057d279c0eb9193195f6c)]:
+  - @brains/sdk@0.2.0-alpha.1287
+  - @brains/document@0.2.0-alpha.1287
+  - @brains/operator-view-react@0.2.0-alpha.1287
+  - @brains/app-ui-react@0.2.0-alpha.1287
+  - @brains/brand-rizom@0.2.0-alpha.1287
+  - @brains/console-theme@0.2.0-alpha.1287
+  - @brains/contracts@0.2.0-alpha.1287
+  - @brains/installable@0.2.0-alpha.1287
+  - @brains/utils@0.2.0-alpha.1287
+
+## 0.2.0-alpha.1286
+
+### Patch Changes
+
+- [#2109](https://github.com/rizom-ai/brains/pull/2109) [`89ca9a3`](https://github.com/rizom-ai/brains/commit/89ca9a32b6029312f379b8fe18e97a775693a1f1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Protect separate Studio drafts across tabs and interruptions, check missing save confirmations without repeating writes, and hide entries when access is withdrawn. Undo now catches up with saved work, Library matches accented letters across case, and save and recovery notices are easier to read.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1286
+  - @brains/document@0.2.0-alpha.1286
+  - @brains/operator-view-react@0.2.0-alpha.1286
+  - @brains/app-ui-react@0.2.0-alpha.1286
+  - @brains/brand-rizom@0.2.0-alpha.1286
+  - @brains/console-theme@0.2.0-alpha.1286
+  - @brains/contracts@0.2.0-alpha.1286
+  - @brains/installable@0.2.0-alpha.1286
+  - @brains/utils@0.2.0-alpha.1286
+
+## 0.2.0-alpha.1285
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1285
+  - @brains/app-ui-react@0.2.0-alpha.1285
+  - @brains/brand-rizom@0.2.0-alpha.1285
+  - @brains/console-theme@0.2.0-alpha.1285
+  - @brains/contracts@0.2.0-alpha.1285
+  - @brains/document@0.2.0-alpha.1285
+  - @brains/installable@0.2.0-alpha.1285
+  - @brains/operator-view-react@0.2.0-alpha.1285
+  - @brains/utils@0.2.0-alpha.1285
+
+## 0.2.0-alpha.1284
+
+### Patch Changes
+
+- Updated dependencies [[`c501c01`](https://github.com/rizom-ai/brains/commit/c501c01f3e7bed44797a0ea54e23b144a3a2fafb)]:
+  - @brains/utils@0.2.0-alpha.1284
+  - @brains/sdk@0.2.0-alpha.1284
+  - @brains/contracts@0.2.0-alpha.1284
+  - @brains/document@0.2.0-alpha.1284
+  - @brains/operator-view-react@0.2.0-alpha.1284
+  - @brains/app-ui-react@0.2.0-alpha.1284
+  - @brains/console-theme@0.2.0-alpha.1284
+  - @brains/brand-rizom@0.2.0-alpha.1284
+  - @brains/installable@0.2.0-alpha.1284
+
+## 0.2.0-alpha.1283
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1283
+  - @brains/operator-view-react@0.2.0-alpha.1283
+  - @brains/app-ui-react@0.2.0-alpha.1283
+  - @brains/brand-rizom@0.2.0-alpha.1283
+  - @brains/console-theme@0.2.0-alpha.1283
+  - @brains/contracts@0.2.0-alpha.1283
+  - @brains/document@0.2.0-alpha.1283
+  - @brains/installable@0.2.0-alpha.1283
+  - @brains/utils@0.2.0-alpha.1283
+
 ## 0.2.0-alpha.1282
 
 ### Patch Changes

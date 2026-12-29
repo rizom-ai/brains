@@ -11,6 +11,7 @@ import { agentDiscoveryPlugins, installAll } from "./agent-discovery-plugins";
 import { describe, expect, it } from "bun:test";
 import type { InboxSource, Plugin } from "@brains/plugins";
 import { createPluginHarness } from "@brains/plugins/test";
+import { contactApprovalStore } from "../src/lib/contact-approvals";
 import { agentEntitySchema } from "../src/schemas/agent";
 import { createTestAgent } from "./fixtures/agent";
 
@@ -274,6 +275,12 @@ describe("agent sightings Inbox source", () => {
     if (!current) throw new Error("Missing agent");
     expect(parseAgentEntity(current).frontmatter.status).toBe("discovered");
     expect(current.content).toContain("After the refresh.");
+    // The entry does not show an approval, so none stands.
+    expect(
+      await contactApprovalStore(harness.getMockShell().getRuntimeState()).has(
+        "vale.example",
+      ),
+    ).toBe(false);
     await harness.reset();
   });
 });

@@ -5,14 +5,13 @@
  * stand on.
  *
  * 0. The opening: the Brains apart, each on its own.
- * 1. The case: Brains joined to their neighbors, with no center.
- * 2. What a Brain is: one of them up close, with the notes it answers from.
- * 3. Members' writing: four authors keep an article beside them; the
+ * 1. What a Brain is: one of them up close, with the notes it answers from.
+ * 2. The mission: the Brains move out of the middle and connect around it.
+ * 3. Events: the same Brains meet in three smaller groups.
+ * 4. Members' writing: four authors keep an article beside them; the
  *    Foundation's selection is a thread through the articles, not a hub.
- * 4. The mission: the Brains move out of the middle and connect around it.
- * 5. Events: the same Brains meet in three smaller groups.
- * 6. Why a foundation: the ring stands on a common line.
- * 7. Supporters contribute to that line, not to a central owner. The drawing
+ * 5. Why a foundation: the ring stands on a common line.
+ * 6. Supporters contribute to that line, not to a central owner. The drawing
  *    leaves with this chapter.
  */
 import { illustratedOrganism, nodeIcon } from "../story/glyph";
@@ -41,7 +40,7 @@ const threads = (
 ): Thread[] =>
   pairs.map(([from, to, bend], i) => [`${prefix}${i}`, from, to, bend ?? 0]);
 
-/* ---- the lights, as the case opens: scattered, joined to neighbors ---- */
+/* ---- the lights in their network: scattered, joined to neighbors ---- */
 
 const scattered: Point[] = [
   [105, 150],
@@ -223,15 +222,17 @@ export const foundationOrganism: Organism = illustratedOrganism({
   stages: [
     // 0. The opening.
     placed(apart, "L"),
-    // 1. The case.
-    placed(scattered, "L"),
-    // 2. What a Brain is.
+    // 1. What a Brain is.
     {
       ...back,
       [CLOSE]: at([C, 288], 9),
       ...placed(notesAt, "D"),
     },
-    // 3. Members' writing.
+    // 2. The mission.
+    { ...placed(decentered, "L", 8), ...gathered(articleAt, "D", [C, C]) },
+    // 3. Events.
+    { ...met, SV: at(screen, 1) },
+    // 4. Members' writing.
     {
       ...placed(scattered, "L", 6, 0.32),
       // Leave the selection thread clear of the other members' marks.
@@ -244,11 +245,7 @@ export const foundationOrganism: Organism = illustratedOrganism({
       ),
       ...placed(articleAt, "D"),
     },
-    // 4. The mission.
-    { ...placed(decentered, "L", 8), ...gathered(articleAt, "D", [C, C]) },
-    // 5. Events.
-    { ...met, SV: at(screen, 1) },
-    // 6. Why a foundation.
+    // 5. Why a foundation.
     {
       ...placed(held, "L"),
       ...rootPlaced,
@@ -257,7 +254,7 @@ export const foundationOrganism: Organism = illustratedOrganism({
       NAME: at(pointAt(rootAt, 6), 1),
       ...placed(rootAt, "G", 0, 0),
     },
-    // 7. Founding supporters.
+    // 6. Founding supporters.
     {
       ...placed(lifted, "L", 7, 0.8),
       ...rootPlaced,
@@ -278,35 +275,32 @@ export const foundationOrganism: Organism = illustratedOrganism({
   ],
   visible: [
     [],
-    names(neighbors),
     names(notes),
-    [...names(authorship), ...names(selection)],
     names(around),
     [...names(atTable), ...names(watching), ...names(together)],
+    [...names(authorship), ...names(selection)],
     [...names(around), ...names(root)],
     [...names(neighbors), ...names(root), ...names(giving)],
   ],
   flowing: [
     [],
-    ["nb2", "nb9", "nb14"],
     names(notes),
-    names(selection),
     names(around).filter((_, i) => i % 3 === 0),
     names(watching),
+    names(selection),
     [],
     names(giving).filter((_, i) => i % 2 === 0),
   ],
   labels: [
     [],
-    [],
     [[C, 584, "one Brain, and the notes it answers from"]],
-    [[C, 584, "each article stays beside its author"]],
     [[C, C + 4, "no one in the middle"]],
     [
       [146, 284, "a roundtable"],
       [421, 56, "the work, shown live"],
       [C, 578, "a public program"],
     ],
+    [[C, 584, "each article stays beside its author"]],
     [[C, 584, "the code, the method, the name, held in common"]],
     [[C, 584, "the first year, started by founding supporters"]],
   ] satisfies Label[][],

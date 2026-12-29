@@ -26,6 +26,7 @@ import { LifecycleStarterRegistry } from "./lib/lifecycle-starters";
 import { RunEngine, errorMessage, type GoalCheck } from "./lib/run-engine";
 import { RunEvents } from "./lib/run-events";
 import { RunLocks } from "./lib/run-locks";
+import { dismissRun } from "./lib/run-machine";
 import { RunStatusReader, summarizeRun } from "./lib/run-status";
 import type { ParsedPlaybook } from "./parsed-playbook";
 import type { PlaybooksConfig } from "./playbooks-config";
@@ -306,15 +307,15 @@ To finish or resume: this supersedes a previous pause on this review. Refresh ${
         resumed?.status === "active" &&
         !!conversationId &&
         resumed.conversationId === conversationId;
-      const run = resumed
-        ? await this.activateRun(resumed, conversationId)
-        : await this.runs.createStartedRun({
-            playbookId: input.playbookId,
-            playbookVersion: playbook.version,
-            body: playbook.body,
-            lifecycle: playbook.entity.metadata.lifecycle ?? input.lifecycle,
-            conversationId,
-          });
+      const run =
+        resumed ??
+        (await this.runs.createStartedRun({
+          playbookId: input.playbookId,
+          playbookVersion: playbook.version,
+          body: playbook.body,
+          lifecycle: playbook.entity.metadata.lifecycle ?? input.lifecycle,
+          conversationId,
+        }));
       // Other runs are this conversation's own, as status reports them.
       const { data } = await this.status.getStatus({
         runId: run.id,
@@ -345,28 +346,10 @@ To finish or resume: this supersedes a previous pause on this review. Refresh ${
     });
   }
 
-  /** Pick an open run back up; one that was only offered starts now. */
-  private async activateRun(
-    run: PlaybookRun,
-    conversationId: string | undefined,
-  ): Promise<PlaybookRun> {
-    return this.locks.withRunLock(run.id, async () => {
-      const current = (await this.store.findById(run.id)) ?? run;
-      if (current.status !== "offered") return current;
-      return this.store.upsert({
-        ...current,
-        status: "active",
-        ...(conversationId ? { conversationId } : {}),
-        ...(current.startedAt ? {} : { startedAt: new Date().toISOString() }),
-      });
-    });
-  }
-
   private async dismissOpenRun(runId: string): Promise<void> {
     await this.locks.withRunLock(runId, async () => {
       const run = await this.store.findById(runId);
-      if (run?.status === "active" || run?.status === "offered")
-        await this.store.upsert({ ...run, status: "dismissed" });
+      if (run?.status === "active") await this.store.upsert(dismissRun(run));
     });
   }
 

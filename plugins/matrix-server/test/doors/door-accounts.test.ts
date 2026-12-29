@@ -41,7 +41,11 @@ it("takes an account up again after it was let go", async () => {
     },
     store: {
       get: async (id): Promise<PersonState | null> => kept.get(id) ?? null,
-      set: async (id, value): Promise<void> => void kept.set(id, value),
+      compareAndSet: async (id, expected, value): Promise<boolean> => {
+        if (!Bun.deepEquals(kept.get(id), expected)) return false;
+        kept.set(id, value);
+        return true;
+      },
       setIfNotExists: async (id, value): Promise<boolean> => {
         if (kept.has(id)) return false;
         kept.set(id, value);
