@@ -83,6 +83,7 @@ export function SaveStateNotice(props: {
         ref={summary}
         tabIndex={-1}
         role="group"
+        data-save-unconfirmed={state.unconfirmed ? true : undefined}
         aria-label={state.unconfirmed ? "Save not confirmed" : "Save failed"}
       >
         <StudioStatus tone="error" save>
