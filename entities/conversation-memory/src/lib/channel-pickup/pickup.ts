@@ -35,6 +35,13 @@ import {
 } from "./messages";
 import { claimEntityType, pickUpClaims } from "./claims";
 import { proposeComments, type CommentPickupDeps } from "./comments";
+import {
+  claimPickup,
+  holdsClaim,
+  passPickup,
+  pickupMachine,
+  pickupState,
+} from "./pickup-machine";
 import type {
   BrainMember,
   ChannelActionItemExtractor,
@@ -291,7 +298,6 @@ export type ChannelPickupResult =
   | { status: "no-conversation" }
   | { status: "paused" };
 
-const DEFAULT_CLAIM_TIMEOUT_MS = 10 * 60 * 1000;
 const DEFAULT_CONTEXT_SIZE = 10;
 /** How many of its most recent open cards the model sees. */
 const OWN_CARDS_LIMIT = 30;
@@ -456,25 +462,22 @@ export async function pickUpChannel(
   const count = await teamDeps.conversations.countMessages(conversationId);
   const stored = await teamDeps.bookmarks.get(conversationId);
   const current: ChannelBookmark = stored ?? { processedThrough: 0 };
-  if (current.processedThrough >= count) return { status: "up-to-date" };
-
-  const timeout = teamDeps.claimTimeoutMs ?? DEFAULT_CLAIM_TIMEOUT_MS;
-  if (current.claim && now.getTime() - Date.parse(current.claim.at) < timeout) {
+  const state = pickupState(stored, count, {
+    now,
+    claimTimeoutMs: teamDeps.claimTimeoutMs,
+  });
+  if (state === "read") return { status: "up-to-date" };
+  if (!pickupMachine.can(state, "claim")) {
     return { status: "claimed-elsewhere" };
   }
 
-  // The claim keeps what the bookmark holds, notices still to post included.
-  const claim = { through: count, jobId, at: now.toISOString() };
-  const claimed: ChannelBookmark = { ...current, claim };
-  // A retry can take over the same job. Match the specific claim, not just
-  // the job id, without treating concurrent updates to notices as a takeover.
-  const ownsClaim = (latest: ChannelBookmark | null): boolean =>
-    latest?.claim?.jobId === claim.jobId &&
-    latest.claim.at === claim.at &&
-    latest.claim.through === claim.through &&
-    latest.processedThrough === current.processedThrough;
+  const claimed = claimPickup(stored, {
+    through: count,
+    jobId,
+    at: now.toISOString(),
+  });
   const stillClaimed = async (): Promise<boolean> =>
-    ownsClaim(await teamDeps.bookmarks.get(conversationId));
+    holdsClaim(await teamDeps.bookmarks.get(conversationId), claimed);
   const won = stored
     ? await teamDeps.bookmarks.compareAndSet(conversationId, stored, claimed)
     : await teamDeps.bookmarks.setIfNotExists(conversationId, claimed);
@@ -578,6 +581,23 @@ export async function pickUpChannel(
     .filter(({ withBrain }) => !withBrain)
     .flatMap(({ message }) => entryOf(message) ?? [])
     .at(-1);
+  // Kept only to read what follows: what the next batch no longer reads
+  // along is to be taken out of the store.
+  const done = read
+    .filter(
+      (item) => item.position <= through - contextSize && onlyComments(item),
+    )
+    .flatMap(({ message }) => chatMessageIdOf(message) ?? []);
+  /** The bookmark moved past this batch, while the claim is still this run's. */
+  const passed = (
+    latest: ChannelBookmark | null,
+  ): ChannelBookmark | undefined => {
+    const moved = passPickup(latest, claimed, through);
+    const forget = [...new Set([...(moved?.forget ?? []), ...done])].slice(
+      -FORGET_KEPT,
+    );
+    return moved && { ...moved, ...(forget.length > 0 && { forget }) };
+  };
   if (forComments) {
     const said = fresh.filter(({ withBrain }) => !withBrain);
     // Only those who could read all of it.
@@ -596,30 +616,7 @@ export async function pickUpChannel(
             fresh: heardFresh,
           })
         : [];
-    // Kept only to read what follows: what the next batch no longer reads
-    // along is to be taken out of the store.
-    const done = read
-      .filter(
-        (item) => item.position <= through - contextSize && onlyComments(item),
-      )
-      .flatMap(({ message }) => chatMessageIdOf(message) ?? []);
-    const toForget = (latest: ChannelBookmark): string[] =>
-      [...new Set([...(latest.forget ?? []), ...done])].slice(-FORGET_KEPT);
-    const passed = await updateBookmark(
-      deps.bookmarks,
-      conversationId,
-      (latest) =>
-        latest && ownsClaim(latest)
-          ? {
-              processedThrough: through,
-              ...(latest.notices && { notices: latest.notices }),
-              ...(latest.rejected && { rejected: latest.rejected }),
-              ...(latest.own && { own: latest.own }),
-              ...(toForget(latest).length > 0 && { forget: toForget(latest) }),
-            }
-          : undefined,
-    );
-    if (!passed) {
+    if (!(await updateBookmark(deps.bookmarks, conversationId, passed))) {
       if (await stillClaimed())
         throw new Error("Could not advance channel pickup bookmark.");
       return { status: "claimed-elsewhere" };
@@ -859,8 +856,9 @@ export async function pickUpChannel(
   const finish = (
     latest: ChannelBookmark | null,
   ): ChannelBookmark | undefined => {
-    if (!latest || !ownsClaim(latest)) return undefined;
-    const notices = latest.notices ?? [];
+    const moved = passed(latest);
+    if (!moved) return undefined;
+    const notices = moved.notices ?? [];
     const announced = new Set(
       notices.flatMap((notice) => notice.cards.map(announcement)),
     );
@@ -882,7 +880,7 @@ export async function pickUpChannel(
       ...decisionCards,
     ].filter((card) => !announced.has(announcement(card)));
     const own = Object.fromEntries(
-      Object.entries({ ...latest.own, ...written }).slice(-OWN_KEPT),
+      Object.entries({ ...moved.own, ...written }).slice(-OWN_KEPT),
     );
     const taken = withdrawnCards.map((card) => card.id);
     // A notice holds what one chat message can show; a larger batch is
@@ -900,13 +898,13 @@ export async function pickUpChannel(
       }),
     );
     return {
-      processedThrough: through,
+      ...moved,
       notices: keptNotices([...notices, ...batch]),
       ...(Object.keys(own).length > 0 ? { own } : {}),
-      ...(latest.rejected || taken.length > 0
+      ...(moved.rejected || taken.length > 0
         ? {
             rejected: [
-              ...(latest.rejected ?? []).filter((id) => !taken.includes(id)),
+              ...(moved.rejected ?? []).filter((id) => !taken.includes(id)),
               ...taken,
             ].slice(-REJECTED_KEPT),
           }

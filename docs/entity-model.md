@@ -97,7 +97,7 @@ import { defineEntity, z, type EntityOf } from "@brains/sdk/entities";
 
 // 1. Define the type's metadata schema
 export const linkMetadataSchema = z.object({
-  status: z.enum(["pending", "draft", "published"]),
+  status: z.enum(["pending", "failed", "draft", "published"]),
   title: z.string(),
   url: z.string().url(),
   description: z.string().optional(),
@@ -442,7 +442,7 @@ Web content capture with AI extraction. The body is the extracted summary; the m
 
 ```typescript
 const linkMetadataSchema = z.object({
-  status: z.enum(["pending", "draft", "published"]),
+  status: z.enum(["pending", "failed", "draft", "published"]),
   title: z.string(),
   url: z.string().url(),
   description: z.string().optional(),

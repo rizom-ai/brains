@@ -8,6 +8,7 @@ import {
 } from "@brains/sdk/internal/service-runtime";
 import { z } from "@brains/utils/zod";
 import { readFaq } from "../lib/faq-body";
+import { faqMachine } from "../lib/faq-machine";
 import {
   findSameFaq,
   prepareFaqMerge,
@@ -33,7 +34,7 @@ export interface FaqReconcileDeps extends FaqStoreDeps {
 
 /** Whether `faq` is the one of a same-question pair that folds away. */
 function foldsInto(faq: FaqEntity, other: FaqEntity): boolean {
-  if (other.metadata.status === "published") return true;
+  if (!faqMachine.can(other.metadata.status, "fold")) return true;
   return faq.created === other.created
     ? faq.id > other.id
     : faq.created > other.created;
@@ -78,7 +79,8 @@ export async function reconcileFaq(
     });
     if (!source) return { outcome: "gone" };
     const faq = faqSchema.parse(source.entity);
-    if (faq.metadata.status === "published") return { outcome: "published" };
+    if (!faqMachine.can(faq.metadata.status, "fold"))
+      return { outcome: "published" };
 
     const same = await findSameFaq(deps, {
       content: faq.content,

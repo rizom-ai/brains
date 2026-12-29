@@ -377,7 +377,107 @@ describe("the declared link capture on the entity store", () => {
     ).toEqual(captured);
   });
 
-  test("keeps an incomplete extraction pending with what it found", async () => {
+  /** Another writer changes the pending link while its page is fetched. */
+  function duringFetch(change: () => Promise<unknown>): void {
+    const fetched = spyOn(globalThis, "fetch").mockImplementation(
+      Object.assign(
+        async (): Promise<Response> => {
+          await change();
+          return new Response(page.body, { status: page.status });
+        },
+        { preconnect: globalThis.fetch.preconnect },
+      ),
+    );
+    restores.push(() => fetched.mockRestore());
+  }
+
+  async function request(opened: DeclaredEntityStore): Promise<void> {
+    await opened.shell.getEntityRegistry().getCreateInterceptor("link")?.(
+      { entityType: "link", url: "https://example.com/page" },
+      matrix,
+    );
+  }
+
+  const url = "https://example.com/page";
+  const id = "example-com-3641c5";
+
+  test.each(["it is captured", "its page is gone"])(
+    "leaves a link published during the fetch as its owner has it, when %s",
+    async (how) => {
+      const opened = await store();
+      if (how === "its page is gone") page = { status: 404, body: "" };
+      await request(opened);
+      duringFetch(async () => {
+        const read = await opened.service.getEntity({ entityType: "link", id });
+        if (!read) throw new Error("Missing link");
+        await opened.service.updateEntity({
+          entity: {
+            ...read,
+            content: "My own summary",
+            metadata: {
+              ...read.metadata,
+              status: "published",
+              title: "My title",
+            },
+          },
+        });
+      });
+
+      expect(await capture(opened, "link:capture", { url })).toEqual({
+        success: true,
+        entityId: id,
+        title: "My title",
+        url,
+        status: "published",
+      });
+      const kept = (await opened.stored("link", id))?.content;
+      expect(kept).toContain("status: published");
+      expect(kept).toContain("My own summary");
+    },
+  );
+
+  test("does not bring back a link deleted during the fetch", async () => {
+    const opened = await store();
+    await request(opened);
+    duringFetch(() => opened.service.deleteEntity({ entityType: "link", id }));
+    expect(await capture(opened, "link:capture", { url })).toMatchObject({
+      success: false,
+    });
+    expect(await opened.stored("link", id)).toBeFalsy();
+  });
+
+  test("marks the link failed when the capture breaks off, and captures it when asked again", async () => {
+    const opened = await store();
+    await request(opened);
+    opened.shell.generateContent = async (): Promise<unknown> => {
+      throw new Error("The model is out of reach");
+    };
+    expect(await capture(opened, "link:capture", { url })).toMatchObject({
+      success: false,
+      error: "The model is out of reach",
+    });
+    const failed = await opened.service.getEntity({ entityType: "link", id });
+    expect(failed?.metadata).toMatchObject({
+      status: "failed",
+      description: "Could not capture link: The model is out of reach",
+    });
+
+    const seen: unknown[] = [];
+    opened.shell.generateContent = async (): Promise<unknown> => {
+      const running = await opened.service.getEntity({
+        entityType: "link",
+        id,
+      });
+      seen.push(running?.metadata["status"]);
+      return reply;
+    };
+    expect(await capture(opened, "link:capture", { url })).toMatchObject({
+      status: "draft",
+    });
+    expect(seen).toEqual(["pending"]);
+  });
+
+  test("marks an incomplete extraction failed with what it found", async () => {
     const opened = await store();
     reply = {
       success: true,
@@ -395,14 +495,14 @@ describe("the declared link capture on the entity store", () => {
       entityId: "example-com-61072d",
       title: "example.com",
       url: "https://example.com/incomplete",
-      status: "pending",
+      status: "failed",
     });
     expect(await stored(opened, "example-com-61072d")).toBe(
-      "---\nstatus: pending\ntitle: example.com\nurl: 'https://example.com/incomplete'\ndescription: ''\ncapturedAt: <now>\nsourceRef: 'cli:local'\nsourceLabel: CLI\n---\n\n",
+      "---\nstatus: failed\ntitle: example.com\nurl: 'https://example.com/incomplete'\ndescription: ''\ncapturedAt: <now>\nsourceRef: 'cli:local'\nsourceLabel: CLI\n---\n\n",
     );
   });
 
-  test("keeps a page out of reach pending with why", async () => {
+  test("marks a page out of reach failed with why", async () => {
     const opened = await store();
     page = { status: 404, body: "" };
     expect(
@@ -415,12 +515,12 @@ describe("the declared link capture on the entity store", () => {
       entityId: "example-com-5f3c18",
       title: "example.com",
       url: "https://example.com/missing",
-      status: "pending",
+      status: "failed",
       error:
         "Could not capture link: Page not found: https://example.com/missing",
     });
     expect(await stored(opened, "example-com-5f3c18")).toBe(
-      "---\nstatus: pending\ntitle: example.com\nurl: 'https://example.com/missing'\ndescription: 'Could not capture link: Page not found: https://example.com/missing'\ncapturedAt: <now>\nsourceRef: 'cli:local'\nsourceLabel: CLI\n---\nCould not capture link: Page not found: https://example.com/missing\n",
+      "---\nstatus: failed\ntitle: example.com\nurl: 'https://example.com/missing'\ndescription: 'Could not capture link: Page not found: https://example.com/missing'\ncapturedAt: <now>\nsourceRef: 'cli:local'\nsourceLabel: CLI\n---\nCould not capture link: Page not found: https://example.com/missing\n",
     );
   });
 

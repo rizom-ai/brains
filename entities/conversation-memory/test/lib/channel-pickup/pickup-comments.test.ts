@@ -269,6 +269,43 @@ describe("proposing comments while picking up a channel", () => {
       });
     });
 
+    it("still lists it once the room is kept and read for more than comments", async () => {
+      await pickUpChannel(commenting(), CONVERSATION, "job-1");
+      expect(await bookmark()).toEqual({ processedThrough: 2 });
+      const kept = (position: number, content: string): Message => {
+        const one = message(position, "Noor", content);
+        return { ...one, metadata: { ...one.metadata, keptRoom: true } };
+      };
+      said = [
+        ...said,
+        kept(3, "We agreed on blue."),
+        kept(4, "And on two lanterns."),
+      ];
+
+      await pickUpChannel(commenting(), CONVERSATION, "job-2");
+
+      expect(await bookmark()).toMatchObject({
+        processedThrough: 4,
+        forget: ["discord-1", "discord-2"],
+      });
+    });
+
+    it("keeps what is still to be forgotten when a later batch is read for more", async () => {
+      await channelBookmarks(harness.getMockShell().getRuntimeState()).set(
+        CONVERSATION,
+        { processedThrough: 2, forget: ["discord-0"] },
+      );
+      const one = message(3, "Noor", "We agreed on blue.");
+      said = [
+        ...said,
+        { ...one, metadata: { ...one.metadata, keptRoom: true } },
+      ];
+
+      await pickUpChannel(commenting(), CONVERSATION, "job-2");
+
+      expect((await bookmark())?.forget).toContain("discord-0");
+    });
+
     it("records nothing else of what is said there", async () => {
       await pickUpChannel(commenting(), CONVERSATION, "job-1");
       expect(items).not.toHaveBeenCalled();

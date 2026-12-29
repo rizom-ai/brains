@@ -84,7 +84,7 @@ async function restoreSuperseded(
         deps.entityService,
         own[claim.id],
         claim,
-        { status: "active" },
+        { step: "restore" },
       );
       return rewritten ? [[claim.id, rewritten.hash] as const] : [];
     }),
