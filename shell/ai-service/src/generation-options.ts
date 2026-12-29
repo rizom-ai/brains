@@ -72,7 +72,6 @@ export function withAIModelDefaults(config: AIModelConfig): AIModelConfig {
   return {
     ...config,
     temperature: config.temperature ?? DEFAULT_TEMPERATURE,
-    webSearch: config.webSearch ?? true,
   };
 }
 

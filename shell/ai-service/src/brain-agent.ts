@@ -284,7 +284,6 @@ export interface BrainAgentFactoryOptions {
    */
   answerModel?: LanguageModel | undefined;
   modelId?: string | undefined;
-  webSearch?: boolean | undefined;
   temperature?: number | undefined;
   reasoningEffort?: ReasoningEffort | undefined;
   /** Message bus for emitting tool invocation events */
@@ -306,7 +305,6 @@ export function createBrainAgentFactory(
     model,
     answerModel,
     modelId,
-    webSearch,
     temperature,
     reasoningEffort,
     messageBus,
@@ -489,7 +487,6 @@ export function createBrainAgentFactory(
         assertGuestPermission(callOptions);
         assertGuestCallOptions(callOptions);
         const guest = callOptions.interfaceType === guestInterfaceType;
-        const allowWebSearch = webSearch && !guest && !callOptions.disableTools;
         // Get tools available for this permission level, unless this bounded
         // model turn is intentionally text-only (for example, after executing
         // an already-confirmed action).
@@ -674,15 +671,7 @@ export function createBrainAgentFactory(
           // Provider options
           ...(temperature !== undefined &&
             capabilities.supportsTemperature && { temperature }),
-          // Guest and tool-free replies never use provider web search.
-          ...((reasoning !== undefined || allowWebSearch) && {
-            providerOptions: {
-              ...reasoning,
-              ...(allowWebSearch && {
-                anthropic: { webSearch: true },
-              }),
-            },
-          }),
+          ...(reasoning !== undefined && { providerOptions: { ...reasoning } }),
         };
       },
 

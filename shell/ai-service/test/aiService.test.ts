@@ -437,14 +437,13 @@ describe("AIService", () => {
       );
     });
 
-    // The AI SDK reads neither: an output cap is maxOutputTokens, and web
-    // search is a provider option. Passing them configures nothing.
+    // The AI SDK does not read maxTokens: an output cap is maxOutputTokens.
+    // Passing it configures nothing.
     it("passes no setting the AI SDK does not read", async () => {
       const service = AIService.createFresh(
         {
           model: DEFAULT_TEXT_MODEL,
           providerKeys: ANTHROPIC_KEYS,
-          webSearch: true,
         },
         logger,
       );
@@ -455,7 +454,6 @@ describe("AIService", () => {
       expect(generateTextSpy).toHaveBeenCalledTimes(2);
       for (const [settings] of generateTextSpy.mock.calls) {
         expect(settings).not.toHaveProperty("maxTokens");
-        expect(settings).not.toHaveProperty("webSearch");
       }
     });
 

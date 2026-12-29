@@ -241,7 +241,6 @@ export function initializeIdentityAndAgentServices(
     model: aiService.getModel(),
     answerModel: aiService.getAnswerModel?.(),
     modelId: aiService.getConfig().model,
-    webSearch: aiService.getConfig().webSearch,
     temperature: aiService.getConfig().temperature,
     reasoningEffort: aiService.getConfig().reasoningEffort,
     messageBus,
