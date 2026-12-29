@@ -10,5 +10,5 @@ packages:
 bundles: [core]
 docs: [docs/studio]
 maturity: Shipped
-checkedAt: 0.2.0-alpha.1283 # Dismissed alerts: dismissing an alert the brain is still sending now keeps it dismissed. Next steps review: the Inbox holds the same items; its line on Home now says how many come from each source. Kept entries (2026-12-25): the Inbox says when applying a lost edit takes a public entry off the site, and a drive save that would is refused in words. The rest is unchanged.
+checkedAt: 0.2.0-alpha.1283 # Background work review: stopping the brain also ends a recurring check still waiting to be queued; what the Inbox shows is unchanged. Dismissed alerts: dismissing an alert the brain is still sending now keeps it dismissed. Next steps review: the Inbox holds the same items; its line on Home now says how many come from each source. Kept entries (2026-12-25): the Inbox says when applying a lost edit takes a public entry off the site, and a drive save that would is refused in words. The rest is unchanged.
 ---

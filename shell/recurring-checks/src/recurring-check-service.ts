@@ -506,6 +506,8 @@ export class RecurringCheckService {
    * can hold it.
    * Retries reuse the check's deduplication key, so a run is never queued
    * twice, and end at the next scheduled run, on unregister, and on stop.
+   * A check has one at a time: a catch-up and a scheduled run refused
+   * together are the same run to the queue.
    */
   private retryRefusedEnqueue(
     registered: RegisteredCheck,
@@ -516,6 +518,7 @@ export class RecurringCheckService {
       this.logger.error(`Failed to enqueue recurring check ${check.id}`, error);
       return;
     }
+    if (registered.enqueueRetry) return;
     const schedule = createRecurringCheckSchedule(
       this.brainId,
       check.id,
