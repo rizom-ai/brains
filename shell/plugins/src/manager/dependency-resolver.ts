@@ -3,6 +3,7 @@ import type { Logger } from "@brains/utils/logger";
 import type { EventEmitter } from "events";
 import type { PluginInfo } from "./types";
 import { PluginStatus, PluginEvent } from "./types";
+import { failPlugin } from "./plugin-machine";
 import { PluginError } from "../errors";
 
 /**
@@ -107,10 +108,12 @@ export class DependencyResolver {
         // Update plugin status
         const pluginInfo = this.plugins.get(pluginId);
         if (pluginInfo) {
-          pluginInfo.status = PluginStatus.ERROR;
-          pluginInfo.error = new PluginError(
-            pluginId,
-            `Unmet dependencies: ${unmetDependencies.join(", ")}`,
+          failPlugin(
+            pluginInfo,
+            new PluginError(
+              pluginId,
+              `Unmet dependencies: ${unmetDependencies.join(", ")}`,
+            ),
           );
         }
 

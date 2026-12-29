@@ -20,6 +20,8 @@ export const CALENDAR_SCOPE = "https://www.googleapis.com/auth/calendar.events";
 const PAGE_SIZE = 2500;
 const MAX_PAGES = 10;
 const MAX_ERROR_LENGTH = 300;
+/** Syncs run one at a time, so a call Google never answers may not hold on. */
+const CALL_TIMEOUT_MS = 30_000;
 
 export interface GoogleAppCredentials {
   clientId: string;
@@ -111,6 +113,7 @@ export class GoogleOAuthClient {
   ): Promise<Omit<GoogleToken, "refreshToken"> & { refreshToken?: string }> {
     const response = await this.fetchFn(TOKEN_URL, {
       method: "POST",
+      signal: AbortSignal.timeout(CALL_TIMEOUT_MS),
       headers: {
         Accept: "application/json",
         "Content-Type": "application/x-www-form-urlencoded",
@@ -190,6 +193,7 @@ export class GoogleCalendarApi {
   ): Promise<unknown> {
     const response = await this.fetchFn(url, {
       method: init.method ?? "GET",
+      signal: AbortSignal.timeout(CALL_TIMEOUT_MS),
       headers: {
         Accept: "application/json",
         Authorization: `Bearer ${this.accessToken}`,

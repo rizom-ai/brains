@@ -5,26 +5,27 @@ import type {
   DaemonInfo,
   DaemonStatusInfo,
 } from "@brains/plugins";
+import { daemonState, stepDaemon } from "./daemon-machine";
 
 export async function startDaemonInfo(
   daemonInfo: DaemonInfo,
   logger: Logger,
 ): Promise<void> {
-  if (daemonInfo.status === "running") {
+  if (daemonState(daemonInfo) === "running") {
     logger.warn(`Daemon already running: ${daemonInfo.name}`);
     return;
   }
 
-  daemonInfo.status = "starting";
+  stepDaemon(daemonInfo, "start");
   delete daemonInfo.error;
 
   try {
     await daemonInfo.daemon.start();
-    daemonInfo.status = "running";
+    stepDaemon(daemonInfo, "started");
     daemonInfo.startedAt = new Date();
     logger.debug(`Daemon started successfully: ${daemonInfo.name}`);
   } catch (error) {
-    daemonInfo.status = "error";
+    stepDaemon(daemonInfo, "startFailed");
     daemonInfo.error = toError(error);
     logger.warn(
       `Daemon ${daemonInfo.name} failed to start: ${getErrorMessage(error)}`,
@@ -37,20 +38,20 @@ export async function stopDaemonInfo(
   daemonInfo: DaemonInfo,
   logger: Logger,
 ): Promise<void> {
-  if (daemonInfo.status === "stopped") {
+  if (daemonState(daemonInfo) === "stopped") {
     logger.warn(`Daemon already stopped: ${daemonInfo.name}`);
     return;
   }
 
-  daemonInfo.status = "stopping";
+  stepDaemon(daemonInfo, "stop");
 
   try {
     await daemonInfo.daemon.stop();
-    daemonInfo.status = "stopped";
+    stepDaemon(daemonInfo, "stopped");
     daemonInfo.stoppedAt = new Date();
     logger.debug(`Daemon stopped successfully: ${daemonInfo.name}`);
   } catch (error) {
-    daemonInfo.status = "error";
+    stepDaemon(daemonInfo, "stopFailed");
     daemonInfo.error = toError(error);
     logger.error(`Failed to stop daemon: ${daemonInfo.name}`, error);
     throw error;

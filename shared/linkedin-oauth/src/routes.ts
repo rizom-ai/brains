@@ -30,8 +30,18 @@ export interface OAuthRouteDeps {
   paths: OAuthPaths;
   mode: ConsentMode;
   states: SingleUseStore<string>;
-  /** Where the token goes, for the Anchor who consented. */
-  connections: { save(userId: string, token: LinkedInToken): Promise<void> };
+  /**
+   * Where the token goes, for the Anchor who consented. `issuer` is the app
+   * the token was issued for, which may have been replaced meanwhile; none
+   * when the broker issued it.
+   */
+  connections: {
+    save(
+      userId: string,
+      token: LinkedInToken,
+      issuer?: LinkedInOAuthClient,
+    ): Promise<void>;
+  };
   resolveSession(request: Request): Promise<Session>;
   /** Where the owner returns after consent: the LinkedIn workspace. */
   workspaceUrl(): string;
@@ -86,9 +96,10 @@ export function createOAuthRoutes(deps: OAuthRouteDeps): WebRouteDefinition[] {
   const connect = async (
     userId: string,
     token: () => Promise<LinkedInToken>,
+    issuer?: LinkedInOAuthClient,
   ): Promise<Response> => {
     try {
-      await deps.connections.save(userId, await token());
+      await deps.connections.save(userId, await token(), issuer);
       return backToWorkspace("connected");
     } catch (error) {
       deps.logger.warn(`LinkedIn connection failed: ${getErrorMessage(error)}`);
@@ -131,7 +142,7 @@ export function createOAuthRoutes(deps: OAuthRouteDeps): WebRouteDefinition[] {
       const code = params.get("code");
       const oauth = await readOAuth();
       if (!code || !oauth) return backToWorkspace("failed");
-      return connect(userId, () => oauth.exchange(code, deps.now()));
+      return connect(userId, () => oauth.exchange(code, deps.now()), oauth);
     };
 
   const brokerReturn =

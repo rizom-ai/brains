@@ -6,6 +6,7 @@ import type { PluginCapabilities } from "../interfaces";
 import type { IDaemonRegistry } from "./daemon-types";
 import type { PluginInfo } from "./types";
 import { PluginStatus, PluginEvent } from "./types";
+import { failPlugin, pluginMachine, stepPlugin } from "./plugin-machine";
 import { PluginError } from "../errors";
 import { Exit } from "@brains/utils/effect";
 import type { IProjectionRegistry } from "../entity/projection-registry";
@@ -80,7 +81,7 @@ export class PluginLifecycle {
         registrationContext,
       );
 
-      pluginInfo.status = PluginStatus.INITIALIZED;
+      stepPlugin(pluginInfo, "initialize");
       this.logger.debug(`Initialized plugin: ${pluginId}`);
 
       // Daemons start in a later shell phase after all plugins have registered
@@ -138,8 +139,7 @@ export class PluginLifecycle {
       this.logger.debug(`Ready hook completed for plugin: ${pluginId}`);
     } catch (error) {
       const readyError = toError(error);
-      pluginInfo.status = PluginStatus.ERROR;
-      pluginInfo.error = readyError;
+      failPlugin(pluginInfo, readyError);
       try {
         this.events.emit(PluginEvent.ERROR, pluginId, readyError);
       } catch (eventError) {
@@ -184,8 +184,7 @@ export class PluginLifecycle {
 
     const shouldEmit = pluginInfo.status !== PluginStatus.ERROR;
     const failure = toError(error);
-    pluginInfo.status = PluginStatus.ERROR;
-    pluginInfo.error = failure;
+    failPlugin(pluginInfo, failure);
     await this.releasePluginResources(id, Exit.fail(error));
 
     if (shouldEmit) {
@@ -224,16 +223,14 @@ export class PluginLifecycle {
     if (pluginInfo.status === PluginStatus.DISABLED) return;
 
     this.logger.debug(`Disabling plugin: ${id}`);
-    const failed = pluginInfo.status === PluginStatus.ERROR;
     await this.releasePluginResources(id, Exit.void);
 
     const releasedPluginInfo = this.plugins.get(id);
     if (
-      !failed &&
       releasedPluginInfo &&
-      releasedPluginInfo.status !== PluginStatus.DISABLED
+      pluginMachine.can(releasedPluginInfo.status, "disable")
     ) {
-      releasedPluginInfo.status = PluginStatus.DISABLED;
+      stepPlugin(releasedPluginInfo, "disable");
       this.events.emit(PluginEvent.DISABLED, id, releasedPluginInfo.plugin);
     }
     this.logger.debug(`Disabled plugin: ${id}`);

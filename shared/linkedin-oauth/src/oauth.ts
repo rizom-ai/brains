@@ -73,6 +73,15 @@ export class LinkedInOAuthClient {
     this.fetchFn = fetchFn;
   }
 
+  /** Whether these are the app and scopes this client gets tokens for. */
+  isFor(app: Pick<LinkedInOAuthConfig, "clientId" | "scopes">): boolean {
+    return (
+      this.config.clientId === app.clientId &&
+      this.config.scopes.length === app.scopes.length &&
+      this.config.scopes.every((scope) => app.scopes.includes(scope))
+    );
+  }
+
   authorizationUrl(state: string): URL {
     const url = new URL(AUTHORIZATION_URL);
     url.searchParams.set("response_type", "code");

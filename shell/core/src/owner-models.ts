@@ -28,6 +28,10 @@ import {
   RuntimeStateService,
   type IRuntimeStateNamespace,
 } from "@brains/runtime-state";
+import {
+  defineStateMachine,
+  type StateMachine,
+} from "@brains/utils/state-machine";
 import { z } from "@brains/utils/zod";
 import type { ShellConfig } from "./config";
 import { allowedModel, discoveryProviders } from "./owner-model-catalog";
@@ -58,6 +62,34 @@ const stateSchema: z.ZodType<ModelState> = z.strictObject({
   choices: modelChoicesSchema,
   running: assignment,
 });
+
+/** What the runtime runs, beside the models and keys that are chosen. */
+export type AssignmentState = "running" | "staged" | "restarting";
+export const assignmentMachine: StateMachine<
+  AssignmentState,
+  "stage" | "unstage" | "restart" | "activate"
+> = defineStateMachine({
+  name: "model assignment",
+  initial: ["running"],
+  states: ["running", "staged", "restarting"],
+  steps: {
+    /** Another model is chosen, or a key one of them uses changed. */
+    stage: { from: ["running", "staged"], to: "staged" },
+    /** The choice is what runs already. */
+    unstage: { from: ["running", "staged"], to: "running" },
+    /** An Admin accepted it; until the restart nothing changes any more. */
+    restart: { from: ["staged"], to: "restarting" },
+    /** A full runtime start runs what was chosen, however it came about. */
+    activate: { from: ["staged", "restarting"], to: "running" },
+  },
+});
+export function assignmentState(
+  config: ShellConfig,
+  state: ModelState,
+): Exclude<AssignmentState, "restarting"> {
+  const next = candidate(config, state);
+  return next && same(state.running, next) ? "running" : "staged";
+}
 export function emptyModels(): ModelState {
   return { choices: {}, accounts: {}, running: { choices: {}, keys: {} } };
 }
@@ -178,7 +210,6 @@ export function describeModels(
   revision: number,
   writable: boolean,
 ): ModelView {
-  const next = candidate(config, state);
   const providers: ModelView["providers"] = approvedProviders(config).map(
     (provider) => ({
       id: provider,
@@ -198,7 +229,7 @@ export function describeModels(
     revision,
     writable,
     providers,
-    pending: !next || !same(state.running, next),
+    pending: assignmentState(config, state) === "staged",
     choices: state.choices,
     roles: modelRoles.map((role) => ({
       role,
@@ -238,7 +269,7 @@ export async function resolveOwnerModels(
     if (activate) {
       const next = candidate(config, state);
       if (!next) throw new Error("Invalid staged assignment");
-      if (!same(state.running, next)) {
+      if (assignmentMachine.can(assignmentState(config, state), "activate")) {
         state.running = next;
         if (!(await store.replace(row.revision, "runtime-start", state)))
           throw new Error("Assignment changed during boot");

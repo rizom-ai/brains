@@ -2898,7 +2898,6 @@
         "@brains/site-composition": "workspace:*",
         "@brains/templates": "workspace:*",
         "@brains/utils": "workspace:*",
-        "xstate": "^5.32.1",
       },
       "devDependencies": {
         "@brains/test-utils": "workspace:*",

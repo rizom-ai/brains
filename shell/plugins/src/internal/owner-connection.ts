@@ -24,6 +24,10 @@ import type {
 import { modelsPath } from "@brains/contracts/owner-models";
 import { capabilityPath } from "@brains/contracts/owner-capability";
 import type { OpenOwnerSetting, OwnerSnapshot } from "./owner-setting";
+import {
+  ownerConnectionMachine,
+  type OwnerConnectionState,
+} from "./owner-connection-machine";
 
 interface Runtime {
   ownerSetting: OpenOwnerSetting;
@@ -47,6 +51,11 @@ interface Stored<T> {
   config: T;
   paused: boolean;
 }
+/** Whether this process runs the listener, and which revision it runs. */
+type Serving =
+  | { readonly status: "off" }
+  | { readonly status: "unapplied" }
+  | { readonly status: "applied"; readonly revision: number };
 
 function error(message: string, status: number): Response {
   return Response.json(
@@ -157,8 +166,8 @@ export class OwnerConnection<T, I> {
   private readonly spec: ConnectionSpec<T, I>;
   private readonly store;
   private readonly queue = new SerialQueue();
-  private serving = false;
-  private applied: number | undefined;
+  private serving: Serving = { status: "off" };
+  private leftStopped: (() => void) | undefined;
 
   constructor(runtime: Runtime, spec: ConnectionSpec<T, I>) {
     this.runtime = runtime;
@@ -197,35 +206,58 @@ export class OwnerConnection<T, I> {
   }
 
   ready(): boolean {
-    return this.serving && this.applied !== undefined;
+    return this.serving.status === "applied";
+  }
+  /**
+   * Called when a change failed and the settings it went back to could not be
+   * started either: they are stored, and nothing listens with them.
+   */
+  onLeftStopped(notify: () => void): void {
+    this.leftStopped = notify;
   }
   start(): Promise<void> {
     return this.queue.run(async () => {
-      if (this.serving) return;
-      this.serving = true;
+      if (this.serving.status !== "off") return;
+      this.serving = { status: "unapplied" };
       const row = await this.snapshot();
       await this.apply(row);
     });
   }
   stop(): Promise<void> {
     return this.queue.run(async () => {
-      this.serving = false;
-      this.applied = undefined;
+      this.serving = { status: "off" };
       await this.spec.listener?.apply(null);
     });
   }
   private async apply(row: OwnerSnapshot<Stored<T>>): Promise<void> {
-    this.applied = undefined;
+    const serves = this.serving.status !== "off";
+    if (serves) this.serving = { status: "unapplied" };
     await this.spec.listener?.apply(
       row.value && !row.value.paused && !this.spec.blocked?.(row.value.config)
         ? row.value.config
         : null,
     );
-    this.applied = row.revision;
+    if (serves) this.serving = { status: "applied", revision: row.revision };
+  }
+  private state({
+    value,
+    revision,
+  }: OwnerSnapshot<Stored<T>>): OwnerConnectionState {
+    const { blocked, listener } = this.spec;
+    if (!value) return "empty";
+    if (blocked?.(value.config)) return "blocked";
+    if (value.paused) return "paused";
+    if (!listener) return "saved";
+    return this.serving.status === "applied" &&
+      this.serving.revision === revision &&
+      listener.running()
+      ? "started"
+      : "stopped";
   }
   private view(row: OwnerSnapshot<Stored<T>>, verified?: string): Response {
     const { spec, store } = this;
     const { value, revision } = row;
+    const state = this.state(row);
     const blocked = value && spec.blocked?.(value.config);
     const body: ConnectionView = {
       revision,
@@ -234,24 +266,17 @@ export class OwnerConnection<T, I> {
         : !store
           ? "missing-key"
           : "owner",
-      instances: value
-        ? [
-            {
-              ...spec.describe(value.config),
-              ...(blocked ? { values: {} } : {}),
-              id: "primary",
-              state: blocked
-                ? "blocked"
-                : value.paused
-                  ? "paused"
-                  : !spec.listener
-                    ? "saved"
-                    : this.applied === revision && spec.listener.running()
-                      ? "started"
-                      : "stopped",
-            },
-          ]
-        : [],
+      instances:
+        value && state !== "empty"
+          ? [
+              {
+                ...spec.describe(value.config),
+                ...(blocked ? { values: {} } : {}),
+                id: "primary",
+                state,
+              },
+            ]
+          : [],
       prerequisite: blocked ?? spec.prerequisite,
       verified,
     };
@@ -270,7 +295,7 @@ export class OwnerConnection<T, I> {
         const row = await this.snapshot();
         if (!change) return this.view(row);
         if (!change.success) return error("Invalid connection request.", 400);
-        if (!this.store || (spec.listener && !this.serving))
+        if (!this.store || (spec.listener && this.serving.status === "off"))
           return error("This connection cannot be changed here.", 403);
         const input = change.data;
         const conflict = (): Response =>
@@ -280,12 +305,19 @@ export class OwnerConnection<T, I> {
           input.instanceId !== (row.value ? "primary" : undefined)
         )
           return conflict();
-        if (
-          input.action !== "disconnect" &&
-          row.value &&
-          spec.blocked?.(row.value.config)
-        )
-          return error("Account outside deployment policy.", 403);
+        const state = this.state(row);
+        const step =
+          "input" in input
+            ? state === "paused"
+              ? "revise"
+              : "save"
+            : input.action;
+        const to = ownerConnectionMachine.next(state, step);
+        if (to === undefined)
+          return state === "blocked"
+            ? error("Account outside deployment policy.", 403)
+            : conflict();
+        const paused = to === "paused";
         let next: Stored<T> | null;
         if ("input" in input) {
           const parsed = spec.input.safeParse(input.input);
@@ -306,13 +338,9 @@ export class OwnerConnection<T, I> {
             return error("Account outside deployment policy.", 403);
           if (input.action === "test")
             return this.view(row, spec.describe(config).identity);
-          next = { config, paused: row.value?.paused ?? false };
+          next = { config, paused };
         } else {
-          if (!row.value) return conflict();
-          next =
-            input.action === "disconnect"
-              ? null
-              : { ...row.value, paused: input.action === "pause" };
+          next = to === "empty" || !row.value ? null : { ...row.value, paused };
         }
         const saved = await this.store.replace(row.revision, actor, next);
         if (!saved) return conflict();
@@ -327,7 +355,11 @@ export class OwnerConnection<T, I> {
               actor,
               row.value,
             );
-            if (restored) await this.apply(restored);
+            try {
+              if (restored) await this.apply(restored);
+            } catch {
+              this.leftStopped?.();
+            }
           }
           return error(
             "Could not apply the connection. Reload to check the current settings.",
