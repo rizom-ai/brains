@@ -7,6 +7,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { StudioApi } from "./api";
 import { StudioApiProvider } from "./studio-api-context";
+import { ManagedConnection } from "./managed-connection";
 import StudioConnections from "./studio-connections";
 import StudioCapabilities from "./studio-capabilities";
 import StudioModels from "./studio-models";
@@ -634,4 +635,75 @@ it("saves in one step and goes on to the provider's consent", async () => {
   await click("Save and connect");
   expect(actions).toEqual(["save", "save"]);
   expect(visited).toEqual(["/consent"]);
+});
+
+it("asks for the fixed details and a credential anew to replace an account", async () => {
+  const type: ConnectionType = {
+    kind: "connection",
+    id: "git",
+    title: "GitHub",
+    group: "Content",
+    description: "Sync",
+    guidance: "Current guidance",
+    limit: 1,
+    replace: { label: "Move to another repository", hint: "How to move" },
+    fields: [
+      { key: "repo", label: "Repository", kind: "text", fixed: true },
+      { key: "interval", label: "Interval", kind: "text" },
+      { key: "token", label: "Token", kind: "secret" },
+    ],
+  };
+  const api = new StudioApi({
+    basePath: "/studio",
+    fetch: async (): Promise<Response> => Response.json({}),
+  });
+  await act(async () =>
+    root.render(
+      <StudioApiProvider api={api}>
+        <ManagedConnection
+          type={type}
+          instance={{
+            id: "primary",
+            state: "started",
+            identity: "example/notes",
+            values: { repo: "example/notes", interval: "5" },
+          }}
+          view={{ revision: 1, management: "owner", instances: [] }}
+          onBack={(): void => {}}
+          onSaved={(): void => {}}
+        />
+      </StudioApiProvider>,
+    ),
+  );
+  const field = (name: string): HTMLInputElement => {
+    const found = document.querySelector<HTMLInputElement>(
+      `input[name="${name}"]`,
+    );
+    if (!found) throw new Error(`No ${name}`);
+    return found;
+  };
+  const token = (): HTMLInputElement | null =>
+    document.querySelector<HTMLInputElement>('input[type="password"]');
+  const press = async (label: string): Promise<void> => {
+    const button = [...document.querySelectorAll("button")].find(
+      (each) => each.textContent === label,
+    );
+    if (!button) throw new Error(`No button ${label}`);
+    await act(async () => button.click());
+  };
+  expect(field("repo").readOnly).toBe(true);
+  expect(token()?.required).toBe(false);
+
+  await press("Move to another repository");
+  expect(field("repo")).toMatchObject({ readOnly: false, value: "" });
+  expect(field("interval").value).toBe("5");
+  expect(token()?.required).toBe(true);
+  expect(document.body.textContent).toContain("How to move");
+
+  await press("Keep example/notes");
+  expect(field("repo")).toMatchObject({
+    readOnly: true,
+    value: "example/notes",
+  });
+  expect(token()?.required).toBe(false);
 });

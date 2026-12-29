@@ -65,6 +65,7 @@ const connection = z
       .max(10)
       .optional(),
     afterChange: text.optional(),
+    replace: z.strictObject({ label: text, hint: text }).optional(),
     next: z.strictObject({ label: text, path: localPath }).optional(),
   })
   .refine((spec) => {
@@ -111,6 +112,8 @@ export interface ConnectionType extends Surface {
   variants?:
     { id: string; title: string; fields: ConnectionField[] }[] | undefined;
   afterChange?: string | undefined;
+  /** Whether a connected account can be replaced: what is fixed is asked anew. */
+  replace?: { label: string; hint: string } | undefined;
   /**
    * Where the Anchor goes straight after saving, such as a provider's consent.
    * That step checks the credentials, so the form saves without testing them.

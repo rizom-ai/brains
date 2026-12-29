@@ -33,7 +33,7 @@ import { AWAITING_REPOSITORY } from "./local-checkout";
 export type CheckoutState =
   "absent" | "building" | "attaching" | "awaiting" | "connected";
 
-type CheckoutStep = "build" | "attach" | "wait" | "reach";
+type CheckoutStep = "build" | "attach" | "move" | "release" | "wait" | "reach";
 
 export const checkoutMachine: StateMachine<CheckoutState, CheckoutStep> =
   defineStateMachine({
@@ -44,6 +44,10 @@ export const checkoutMachine: StateMachine<CheckoutState, CheckoutStep> =
     steps: {
       build: { from: ["absent", "building"], to: "building" },
       attach: { from: ["absent", "attaching", "awaiting"], to: "attaching" },
+      /** From its repository to one that holds the same history already. */
+      move: { from: ["connected"], to: "attaching" },
+      /** Back from Studio's repository to the one in brain.yaml. */
+      release: { from: ["attaching", "awaiting", "connected"], to: "awaiting" },
       /**
        * No repository is configured, or a new checkout could not reach it.
        * One being attached waits as it is: its marker is the proof to go on by.
@@ -72,7 +76,7 @@ const marked: readonly MarkedState[] = ["building", "attaching", "awaiting"];
  * repository. A repository that shares its older commits still holds what
  * was purged, and a merge would bring it back, so the two count as unrelated.
  */
-const HISTORY_REWRITTEN = "rewritten";
+export const HISTORY_REWRITTEN = "rewritten";
 
 /** Where a new `.git` gets its first marker, before it is one. */
 const STAGED_GIT_DIR = ".brains-new-git";
@@ -127,6 +131,8 @@ export async function enterCheckoutState(
     await replaceMarker(dataDir, name, text);
   if (step === "wait")
     await rm(inGitDir(dataDir, markers.building), { force: true });
+  if (step === "release")
+    await rm(inGitDir(dataDir, markers.attaching), { force: true });
 }
 
 /** The checkout is complete, and has reached its repository. */

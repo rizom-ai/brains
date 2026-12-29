@@ -13,9 +13,9 @@ import {
   resolveGitRemoteUrl,
 } from "../git-options";
 import { BrokerStartupError, GitBrokerServer } from "./server";
-import type { OwnerGitState } from "../owner-git-policy";
+import { repositoryPolicy, type OwnerGitState } from "../owner-git-policy";
 import { GITHUB, type GitHubHost } from "../github-repository";
-import { ownerRemote } from "./owner-remote";
+import { repositoryInUse } from "./owner-remote";
 import { checkoutBranch } from "../local-checkout";
 import { gitBrokerSocketPath, resolveCheckoutPath } from "./paths";
 
@@ -78,21 +78,27 @@ export async function startGitBrokerHost(
   const logger = options.logger.child("GitBroker");
   const local = git ?? directorySyncGitConfigSchema.parse({});
   // Without a remote the checkout keeps local history, on the branch it is
-  // on, until Studio connects one where the brain allows that.
+  // on, until Studio connects one. With one, Studio can move the brain.
   const branch = remoteUrl
     ? local.branch
     : await checkoutBranch(checkoutPath, local.branch);
+  // Where the operator closed it, nothing counts as connected in Studio.
+  const ownerGit: OwnerGitState | undefined =
+    config.ownerGit === false && options.ownerGit
+      ? { ...options.ownerGit, read: async () => null }
+      : options.ownerGit;
   const checkout: CheckoutExecutorOptions = {
     logger,
     dataDir: checkoutPath,
     timeoutMs: DEFAULT_GIT_TIMEOUT_MS,
-    ...(!remoteUrl && options.ownerGit
+    ...(ownerGit
       ? {
-          ownerRemote: ownerRemote({
+          repositoryInUse: repositoryInUse({
             dataDir: checkoutPath,
             branch: local.branch,
-            policy: config.ownerGit,
-            state: options.ownerGit,
+            deployed: remoteUrl === "" ? undefined : remoteUrl,
+            policy: repositoryPolicy(config),
+            state: ownerGit,
             github: options.github ?? GITHUB,
             logger,
           }),
