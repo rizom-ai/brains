@@ -18,7 +18,9 @@ import {
   retryWithBackoff,
 } from "@brains/utils/retry-backoff";
 import { KeyedSerialQueue } from "@brains/utils/serial-queue";
+import { writeStored } from "@brains/utils/write-stored";
 import { z } from "@brains/utils/zod";
+import { alertMachine } from "./alert-machine";
 import {
   recurringAlertSchema,
   recurringCheckResultSchema,
@@ -89,6 +91,7 @@ const recurringCheckStateSchema: z.ZodDiscriminatedUnion<
 ]);
 
 type RecurringCheckState = z.output<typeof recurringCheckStateSchema>;
+type StoredAlert = Extract<RecurringCheckState, { kind: "alert" }>;
 
 interface ActiveCheck {
   controller: AbortController;
@@ -641,23 +644,20 @@ export class RecurringCheckService {
 
   async resolveOpenAlert(itemId: string): Promise<void> {
     await this.alertOperations.run(itemId, async () => {
-      const state = await this.state.get(itemId);
-      const includeInInbox =
-        state?.kind === "alert" &&
-        (state.includeInInbox ??
-          this.checks.get(state.checkId)?.definition.includeInInbox !== false);
-      if (
-        state?.kind !== "alert" ||
-        state.status === "resolved" ||
-        !includeInInbox
-      ) {
-        throw new Error("Recurring-check inbox item is not open");
-      }
-      await this.state.set(itemId, {
-        ...state,
-        status: "resolved",
-        resolvedAt: this.currentTime().toISOString(),
+      const resolved = await this.changeAlert(itemId, (alert) => {
+        const includeInInbox =
+          alert.includeInInbox ??
+          this.checks.get(alert.checkId)?.definition.includeInInbox !== false;
+        const status = alertMachine.next(alert.status, "resolve");
+        return status && includeInInbox
+          ? {
+              ...alert,
+              status,
+              resolvedAt: this.currentTime().toISOString(),
+            }
+          : undefined;
       });
+      if (!resolved) throw new Error("Recurring-check inbox item is not open");
     });
   }
 
@@ -670,7 +670,7 @@ export class RecurringCheckService {
         const state = await this.state.get(record.key);
         if (
           state?.kind === "alert" &&
-          (state.status === "pending" || state.status === "suppressed")
+          alertMachine.can(state.status, "deliver")
         ) {
           await this.deliverStoredAlert(record.key, state);
         }
@@ -684,13 +684,10 @@ export class RecurringCheckService {
     });
     for (const record of records) {
       await this.alertOperations.run(record.key, async () => {
-        const state = await this.state.get(record.key);
-        if (state?.kind === "alert" && state.status === "pending") {
-          await this.state.set(record.key, {
-            ...state,
-            status: "suppressed",
-          });
-        }
+        await this.changeAlert(record.key, (alert) => {
+          const status = alertMachine.next(alert.status, "suppress");
+          return status && { ...alert, status };
+        });
       });
     }
   }
@@ -705,23 +702,23 @@ export class RecurringCheckService {
     await this.alertOperations.run(key, async () => {
       const prior = await this.state.get(key);
       if (prior?.kind === "alert") {
-        const current =
-          prior.includeInInbox === options.includeInInbox
-            ? prior
-            : { ...prior, includeInInbox: options.includeInInbox };
-        if (current !== prior) {
-          await this.state.set(key, current);
-          if (current.includeInInbox && current.status !== "resolved")
-            this.onInboxAlert?.();
-        }
-        if (current.status === "delivered" || current.status === "resolved") {
-          return;
-        }
-        if (options.deliver) await this.deliverStoredAlert(key, current);
+        const changed = await this.changeAlert(key, (alert) =>
+          alert.includeInInbox === options.includeInInbox
+            ? undefined
+            : { ...alert, includeInInbox: options.includeInInbox },
+        );
+        const current = changed ?? prior;
+        if (
+          changed?.includeInInbox &&
+          alertMachine.can(changed.status, "resolve")
+        )
+          this.onInboxAlert?.();
+        if (options.deliver && alertMachine.can(current.status, "deliver"))
+          await this.deliverStoredAlert(key, current);
         return;
       }
 
-      const pending: Extract<RecurringCheckState, { kind: "alert" }> = {
+      const pending: StoredAlert = {
         kind: "alert",
         checkId,
         dedupeKey: parsedAlert.dedupeKey,
@@ -738,17 +735,38 @@ export class RecurringCheckService {
 
   private async deliverStoredAlert(
     key: string,
-    state: Extract<RecurringCheckState, { kind: "alert" }>,
+    state: StoredAlert,
   ): Promise<void> {
     const delivered = await this.delivery.deliver(state.alert, {
       idempotencyKey: alertDeliveryKey(key, state.observedAt),
     });
     if (delivered === false) return;
-    await this.state.set(key, {
-      ...state,
-      status: "delivered",
-      deliveredAt: this.currentTime().toISOString(),
+    await this.changeAlert(key, (alert) => {
+      const status = alertMachine.next(alert.status, "deliver");
+      return (
+        status && {
+          ...alert,
+          status,
+          deliveredAt: this.currentTime().toISOString(),
+        }
+      );
     });
+  }
+
+  /**
+   * Change a stored alert as it stands now, in whichever process it was last
+   * written. Undefined when the change does not apply to it any more.
+   */
+  private async changeAlert(
+    key: string,
+    change: (alert: StoredAlert) => StoredAlert | undefined,
+  ): Promise<StoredAlert | undefined> {
+    let written: StoredAlert | undefined;
+    const result = await writeStored(this.state, key, (state) => {
+      written = state.kind === "alert" ? change(state) : undefined;
+      return written;
+    });
+    return result.outcome === "written" ? written : undefined;
   }
 
   private currentTime(): Date {
