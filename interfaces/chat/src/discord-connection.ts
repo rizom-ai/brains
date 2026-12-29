@@ -20,7 +20,19 @@ import {
   type DiscordChatAdapterConfig,
 } from "./config";
 import { discordType } from "./connection-types";
+import {
+  CHAT_START_RETRY_MAX_MS,
+  ChatListenerStartError,
+  isChatConfigurationError,
+  isListenerRefused,
+} from "./chat-start-errors";
+import {
+  discordBotMachine,
+  discordConnectionMachine,
+  type DiscordConnectionState,
+} from "./discord-machine";
 import { getThreadIdParts } from "./discord-routing";
+import { RetryingStart, type RetrySchedule } from "./retrying-start";
 
 export interface DiscordSession {
   app: ChatSdkApp;
@@ -34,6 +46,7 @@ interface ConnectionContext {
   build(config: DiscordChatAdapterConfig): DiscordSession;
   clearThreads(applicationId: string): void;
   fetch?: ChatFetch | undefined;
+  schedule?: RetrySchedule | undefined;
 }
 const snowflake = z.string().regex(/^\d{17,20}$/);
 const application = z.object({
@@ -139,11 +152,13 @@ export class DiscordConnection {
   private readonly queue = new SerialQueue();
   private readonly setting;
   private readonly ctx: ConnectionContext;
+  /** The bots that run. */
   private readonly sessions = new Map<string, DiscordSession>();
+  /** The starts of the saved bots, until a change or a stop ends them. */
+  private readonly starts = new Map<string, RetryingStart>();
   private instances: Entry[] = [];
   private revision = 0;
-  private running = false;
-  private failed = false;
+  private state: DiscordConnectionState = "stopped";
   constructor(ctx: ConnectionContext) {
     this.ctx = ctx;
     this.setting =
@@ -153,13 +168,18 @@ export class DiscordConnection {
   }
   get ready(): boolean {
     return (
-      this.running &&
-      !this.failed &&
+      this.state === "running" &&
       this.instances.every(
         ({ adapter, paused }) =>
           paused ||
           this.sessions.get(adapter.applicationId)?.listener.isRunning(),
       )
+    );
+  }
+  /** Whether a bot that could not start is tried again. */
+  get retrying(): boolean {
+    return [...this.starts.values()].some(
+      (start) => start.status === "retrying",
     );
   }
   get active(): DiscordChatAdapterConfig | undefined {
@@ -178,7 +198,7 @@ export class DiscordConnection {
    * or has yet to start: whoever asks can then try again.
    */
   botOf(channelId: string): DiscordChatAdapterConfig | undefined {
-    if (!this.running || this.failed)
+    if (this.state !== "running")
       throw new Error("The Discord bots have not started");
     const bot = this.instances.find(({ adapter }) =>
       adapter.allowedChannels.includes(channelId),
@@ -220,39 +240,33 @@ export class DiscordConnection {
   }
   start(): Promise<void> {
     return this.queue.run(async () => {
-      if (this.running) return;
-      this.running = true;
+      const running = discordConnectionMachine.next(this.state, "start");
+      if (!running) return;
+      this.state = running;
       if (!this.setting) return;
       try {
         const saved = await this.setting.read();
         this.instances = saved.value ?? [];
         this.revision = saved.revision;
-        this.failed = false;
       } catch {
-        this.failed = true;
+        this.state = discordConnectionMachine.take(this.state, "fail");
         this.ctx.runtime.logger.warn(
           "Could not restore Discord. Check the Brain encryption key.",
         );
         return;
       }
-      for (const { adapter, paused } of this.instances) {
-        if (paused) continue;
-        try {
-          this.activate(adapter.applicationId, await this.prepare(adapter));
-        } catch {
-          this.ctx.runtime.logger.warn(
-            "A Discord listener could not start. Check its settings in Connections.",
-          );
-        }
-      }
+      for (const { adapter, paused } of this.instances)
+        if (!paused) await this.startSaved(adapter);
     });
   }
   stop(): Promise<void> {
     return this.queue.run(async () => {
-      this.running = false;
+      this.state =
+        discordConnectionMachine.next(this.state, "stop") ?? this.state;
       this.instances = [];
+      const ids = new Set([...this.sessions.keys(), ...this.starts.keys()]);
       const results = await Promise.allSettled(
-        [...this.sessions.keys()].map((id) => this.retire(id)),
+        [...ids].map((id) => this.retire(id)),
       );
       if (results.some((result) => result.status === "rejected"))
         throw new Error("Discord shutdown incomplete");
@@ -263,6 +277,33 @@ export class DiscordConnection {
       [...this.sessions.values()].map(({ waiting }) => waiting.leave()),
     );
   }
+  /**
+   * Starts a saved bot, and tries again while it cannot start yet. A change
+   * to the bot, or a stop, ends the tries.
+   */
+  private startSaved(adapter: DiscordChatAdapterConfig): Promise<void> {
+    const id = adapter.applicationId;
+    const start = new RetryingStart({
+      attempt: async (signal): Promise<void> => {
+        const session = await this.prepare(adapter);
+        if (signal.aborted) await session.app.shutdown();
+        else this.activate(id, session);
+      },
+      baseDelayMs: Math.max(1, this.ctx.config.gatewayRestartDelayMs),
+      maxDelayMs: CHAT_START_RETRY_MAX_MS,
+      isPermanent: isListenerRefused,
+      onFailure: (_error, retryInMs): void =>
+        this.ctx.runtime.logger.warn(
+          retryInMs === undefined
+            ? "A Discord listener could not start. Check its settings in Connections."
+            : "A Discord listener could not start yet; trying again",
+          retryInMs === undefined ? undefined : { retryInMs },
+        ),
+      schedule: this.ctx.schedule,
+    });
+    this.starts.set(id, start);
+    return start.start();
+  }
   private async prepare(
     value: DiscordChatAdapterConfig,
   ): Promise<DiscordSession> {
@@ -270,9 +311,9 @@ export class DiscordConnection {
     try {
       await session.app.initialize();
       return session;
-    } catch {
-      await session.app.shutdown();
-      throw new Error("Discord initialization failed");
+    } catch (error) {
+      await session.app.shutdown().catch((): undefined => undefined);
+      throw new ChatListenerStartError(!isChatConfigurationError(error));
     }
   }
   private activate(id: string, session: DiscordSession): void {
@@ -281,8 +322,13 @@ export class DiscordConnection {
     void session.waiting.answerLeftWaiting();
   }
   private async retire(id: string): Promise<void> {
+    const start = this.starts.get(id);
+    this.starts.delete(id);
+    start?.stop();
     const session = this.sessions.get(id);
     this.sessions.delete(id);
+    // A try under way when it was stopped leaves nothing running.
+    await start?.settled();
     if (!session) return;
     try {
       await session.waiting.leave();
@@ -300,9 +346,9 @@ export class DiscordConnection {
           ? "operator"
           : !this.setting
             ? "missing-key"
-            : this.failed || !this.running
-              ? "unavailable"
-              : "owner",
+            : this.state === "running"
+              ? "owner"
+              : "unavailable",
       revision: this.revision,
       instances: operator
         ? [
@@ -399,8 +445,12 @@ export class DiscordConnection {
       };
     } else {
       if (!previous) return conflict();
-      if (change.action !== "disconnect")
-        next = { ...previous, paused: change.action === "pause" };
+      const state = discordBotMachine.take(
+        previous.paused ? "paused" : "on",
+        change.action,
+      );
+      if (state !== "removed")
+        next = { ...previous, paused: state === "paused" };
     }
     const id = next?.adapter.applicationId ?? change.instanceId;
     if (!id) return conflict();
@@ -426,7 +476,7 @@ export class DiscordConnection {
       try {
         await this.retire(id);
       } catch {
-        this.failed = true;
+        this.state = discordConnectionMachine.take(this.state, "fail");
         return reply(
           {
             error:
