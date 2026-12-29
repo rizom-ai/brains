@@ -248,6 +248,17 @@ describe("the history read", () => {
     expect(logMock).toHaveBeenCalledWith("post/hello.md", 10);
   });
 
+  it("looks for a note where notes are kept, at the content root", async () => {
+    const logMock = mock(async () => log);
+    const deps = depsWith({ gitSync: createMockGitSync({ log: logMock }) });
+
+    await readHistory(deps, { entityType: "note", id: "hello" });
+    await readHistory(deps, { entityType: "note", id: "projects:hello" });
+
+    expect(logMock).toHaveBeenCalledWith("hello.md", 10);
+    expect(logMock).toHaveBeenCalledWith("projects/hello.md", 10);
+  });
+
   it("reads an entry as it was at a revision", async () => {
     const show = mock(async () => "# Old content");
     const deps = depsWith({ gitSync: createMockGitSync({ show }) });

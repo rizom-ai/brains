@@ -20,11 +20,15 @@ const RETRY_MS = 5000;
 /** Reads again what a change may have made old, on whatever page shows it. */
 export async function readAgain(
   client: QueryClient,
-  { changes, missed }: Pick<EntryNews, "changes" | "missed">,
+  {
+    changes,
+    missed,
+    recheck,
+  }: Pick<EntryNews, "changes" | "missed" | "recheck">,
   pages: readonly Page[],
 ): Promise<void> {
   if (missed) return client.invalidateQueries({ queryKey: studioKeys.all() });
-  if (changes.length === 0) return;
+  if (!recheck && changes.length === 0) return;
   const types = new Set(changes.map(({ entityType }) => entityType));
   await Promise.all([
     ...changes.map(({ entityType, entityId }) =>
@@ -41,7 +45,11 @@ export async function readAgain(
           }),
         ]
       : []),
-    ...[...types].map((type) => refreshSoon(client, studioKeys.entities(type))),
+    ...(recheck
+      ? [refreshSoon(client, studioKeys.entityLists())]
+      : [...types].map((type) =>
+          refreshSoon(client, studioKeys.entities(type)),
+        )),
     // A page says which kinds of entry it shows; none of them is named here.
     ...pages
       .filter((page) => page.entityTypes.some((type) => types.has(type)))
@@ -75,6 +83,8 @@ export function useLiveStudio(
         (news) => {
           if (signal.aborted) return;
           seen = news.seen;
+          if (news.recheck || news.missed)
+            window.dispatchEvent(new Event("studio:recheck-access"));
           void readAgain(client, news, shown.current);
           again(PAUSE_MS);
         },

@@ -164,6 +164,7 @@ export function StudioWorkspacePane(
   const { declarativeHead } = props.model;
   const frame = useRef<HTMLElement>(null);
   const interaction = useRef(0);
+  const commentRow = useRef<string | undefined>(undefined);
   const returnToAsk = useRef<string | null>(null);
   const setAskOpen = props.ask?.setOpen;
   const editing = (): boolean =>
@@ -309,6 +310,13 @@ export function StudioWorkspacePane(
             noteInteraction();
         }}
         onClickCapture={(event) => {
+          commentRow.current =
+            activeWorkspaceId === "comments:comments" &&
+            event.target instanceof Element
+              ? event.target.closest<HTMLElement>("[data-row-id]")?.dataset[
+                  "rowId"
+                ]
+              : undefined;
           if (!(
             event.target instanceof HTMLInputElement ||
             event.target instanceof HTMLTextAreaElement
@@ -503,7 +511,12 @@ export function StudioWorkspacePane(
           }}
           renderHead={false}
           onDetailChange={setDetail}
-          onOpenEntity={openWorkspaceEntity}
+          onOpenEntity={
+            activeWorkspaceId === "comments:comments"
+              ? (type, id): void =>
+                  openWorkspaceEntity(type, id, commentRow.current)
+              : openWorkspaceEntity
+          }
           onLaunch={openWorkspaceLaunch}
           onAction={async (action) => {
             const id = cardId(action);

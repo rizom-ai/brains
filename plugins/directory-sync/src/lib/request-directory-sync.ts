@@ -39,13 +39,14 @@ export interface RequestDirectorySyncOptions {
 export async function requestDirectorySync(
   options: RequestDirectorySyncOptions,
 ): Promise<DirectorySyncRequestResult> {
+  const remote = options.gitSync?.hasRemote() ?? false;
   const runId = await options.operationStatus?.startRun(
     "manual",
-    options.gitSync ? "pulling" : "scanning",
+    remote ? "pulling" : "scanning",
   );
 
   try {
-    if (options.gitSync) {
+    if (remote) {
       const jobId = await options.context.jobs.enqueue({
         type: "sync-request",
         data: {
@@ -67,6 +68,8 @@ export async function requestDirectorySync(
       };
     }
 
+    // Local history keeps what the files held before the scan imports them.
+    await options.gitSync?.commit();
     await options.directorySync.settleMovedFiles();
     const result = await options.directorySync.queueSyncBatch(
       options.context,
@@ -103,7 +106,7 @@ export async function requestDirectorySync(
       await options.operationStatus?.failRun(
         runId,
         getErrorMessage(error, "Sync request failed"),
-        options.gitSync ? "git" : "source",
+        remote ? "git" : "source",
       );
     }
     throw error;

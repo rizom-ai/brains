@@ -68,11 +68,14 @@ export const commentMarkSchema: z.ZodType<CommentMark, CommentMark> =
 
 /** One thing said in a thread. */
 export interface CommentRemark extends CommentMark {
+  /** Identity of one deliberate submission, independent of its words. */
+  submissionId?: string | undefined;
   text: string;
 }
 export const commentRemarkSchema: z.ZodType<CommentRemark, CommentRemark> =
   z.object({
     ...markShape,
+    submissionId: z.uuid().optional(),
     text: z.string().min(1).max(COMMENT_TEXT_LENGTH),
   });
 
@@ -120,6 +123,8 @@ export interface CommentListRequest {
   person: CommentPerson;
 }
 export interface CommentListResponse {
+  /** Feed cursor taken before the snapshot, so no changes are missed. */
+  seen?: string | undefined;
   /** Every thread of the entry, resolved ones too, oldest first. */
   threads: CommentThread[];
   /**
@@ -137,6 +142,7 @@ export const commentListContract: BusContract<
   channel: "comments:list",
   request: z.object({ ...entry, person: commentPersonSchema }),
   response: z.object({
+    seen: z.string().min(1).max(100).optional(),
     threads: z.array(commentThreadSchema),
     proposals: z.array(commentThreadSchema),
   }),
@@ -156,12 +162,18 @@ export const commentListContract: BusContract<
 export type CommentAction =
   | {
       act: "open";
+      submissionId?: string | undefined;
       entityType: string;
       entityId: string;
       passage: CommentPassage;
       text: string;
     }
-  | { act: "answer"; threadId: string; text: string }
+  | {
+      act: "answer";
+      threadId: string;
+      text: string;
+      submissionId?: string | undefined;
+    }
   | { act: "resolve"; threadId: string }
   | { act: "reopen"; threadId: string }
   | { act: "attach"; threadId: string; passage: CommentPassage }
@@ -172,11 +184,17 @@ export const commentActionSchema: z.ZodType<CommentAction, CommentAction> =
   z.discriminatedUnion("act", [
     z.object({
       act: z.literal("open"),
+      submissionId: z.uuid().optional(),
       ...entry,
       passage: commentPassageSchema,
       text,
     }),
-    z.object({ act: z.literal("answer"), threadId, text }),
+    z.object({
+      act: z.literal("answer"),
+      threadId,
+      text,
+      submissionId: z.uuid().optional(),
+    }),
     z.object({ act: z.literal("resolve"), threadId }),
     z.object({ act: z.literal("reopen"), threadId }),
     z.object({

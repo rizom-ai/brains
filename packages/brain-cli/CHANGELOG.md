@@ -1,5 +1,23 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1281
+
+No changes in this release.
+
+## 0.2.0-alpha.1280
+
+### Patch Changes
+
+- [#2101](https://github.com/rizom-ai/brains/pull/2101) [`601a19e`](https://github.com/rizom-ai/brains/commit/601a19e9bbad78d2b0c2c3d0c3bedc81f7bd2a26) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain without a content repository now keeps the history of its content. What you save, change or delete is committed to a Git checkout on the brain's own server, with no token and no network. The sync tool's `history` action reads earlier versions, and backups include them. Take `plugins.directory-sync.git` out of `brain.yaml` and the brain goes on committing in the same checkout without contacting the former repository. Add the setting again and the local commits are merged, then pushed with the next change; a repository with other content is refused until you choose which side to keep. The brain runs one more process for this, and a deleted entry's earlier versions stay in the history. `history` also finds notes now: it looked for them in a folder they are not kept in. A Git lock file left by a killed Git process no longer blocks the brain's commits after the Git process is replaced.
+
+- [#2103](https://github.com/rizom-ai/brains/pull/2103) [`dae4710`](https://github.com/rizom-ai/brains/commit/dae47107f43bea8127ea9c5a7cdfe7059edc0d8c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Protect task edits in Chat and comment drafts beside an entry. Recognise retries after a lost comment confirmation and follow live comments without a second initial read. Open feedback at its passage, make commenting accessible on phones and improve highlight contrast. Restore Calendar and writing position, remove revoked Library results and surface assigned tasks and accessible unfinished edits on Home.
+
+## 0.2.0-alpha.1279
+
+### Patch Changes
+
+- [#2100](https://github.com/rizom-ai/brains/pull/2100) [`e680e5d`](https://github.com/rizom-ai/brains/commit/e680e5d510ec2004f9a9f45a2676b340d803d6cf) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Asking for the status of a playbook run that does not exist now answers "Playbook run not found". `playbook_manage` used to answer with the latest run instead. A guide's own name given as the run id still finds that guide's latest run.
+
 ## 0.2.0-alpha.1278
 
 ### Patch Changes

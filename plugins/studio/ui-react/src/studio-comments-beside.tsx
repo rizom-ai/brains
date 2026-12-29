@@ -24,6 +24,7 @@ import {
 } from "./comment-model";
 import { askStyles as panel } from "./studio-ask-panel.styles";
 import { commentStyles as s } from "./studio-comments.styles";
+import { useCommentDraft, type CommentDraft } from "./comment-drafts";
 import type { CommentedEntry, StudioCommentsState } from "./use-entry-comments";
 import { usePanelFocus } from "./use-panel-focus";
 
@@ -99,9 +100,12 @@ export function StudioCommentsBeside(props: {
             key={`${draft.before}\n${draft.quote}`}
             passage={draft}
             onCancel={comments.cancel}
-            onSay={(said) =>
+            draft={comments.drafts.for(draft)}
+            onSent={() => comments.sent(draft)}
+            onSay={(said, submissionId) =>
               comments.act({
                 act: "open",
+                submissionId,
                 ...entry,
                 passage: draft,
                 text: said,
@@ -189,20 +193,14 @@ function saysIt(event: {
 
 function NewThread(props: {
   passage: CommentPassage;
-  onSay: (text: string) => Promise<string | null>;
+  draft: CommentDraft;
+  onSay: (text: string, submissionId: string) => Promise<string | null>;
+  onSent: () => void;
   onCancel: () => void;
 }): ReactElement {
-  const [text, setText] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { text, busy, notice: error } = useCommentDraft(props.draft);
   const say = async (): Promise<void> => {
-    if (!text.trim() || busy) return;
-    setBusy(true);
-    // Said, this draft is gone and its thread stands in its place.
-    const failure = await props.onSay(text.trim());
-    if (failure === null) return;
-    setBusy(false);
-    setError(failure);
+    if (await props.draft.submit(props.onSay)) props.onSent();
   };
   return (
     <article {...stylex.props(s.card, s.cardActive)} data-comment-draft="">
@@ -219,12 +217,13 @@ function NewThread(props: {
           maxLength={COMMENT_TEXT_LENGTH}
           value={text}
           autoFocus
-          onChange={(event) => setText(event.target.value)}
+          onChange={(event) => props.draft.write(event.target.value)}
           onKeyDown={(event) => {
             if (saysIt(event)) {
               event.preventDefault();
               void say();
-            } else if (event.key === "Escape" && !text.trim()) props.onCancel();
+            } else if (event.key === "Escape" && !busy && !text.trim())
+              props.onCancel();
           }}
         />
         {error && (
@@ -245,6 +244,7 @@ function NewThread(props: {
             type="button"
             variant="ghost"
             size="sm"
+            disabled={busy}
             onClick={props.onCancel}
           >
             Cancel
@@ -338,13 +338,17 @@ function Thread(props: {
 }): ReactElement {
   const { thread, lost, active, comments } = props;
   const threadId = thread.id;
-  const [reply, setReply] = useState("");
+  const draft = comments.drafts.for(threadId);
+  const { text: reply, busy: sending, notice } = useCommentDraft(draft);
   const [removing, setRemoving] = useState(false);
-  const [busy, error, run] = useDoing(comments.act);
+  const [acting, failure, run] = useDoing(comments.act);
+  const busy = acting || sending;
+  const error = failure ?? notice;
   const answer = async (): Promise<void> => {
-    if (!reply.trim() || busy) return;
-    if (await run({ act: "answer", threadId, text: reply.trim() }))
-      setReply("");
+    if (!busy)
+      await draft.submit((text, submissionId) =>
+        comments.act({ act: "answer", threadId, text, submissionId }),
+      );
   };
   const { selected } = comments;
   return (
@@ -414,7 +418,7 @@ function Thread(props: {
             maxLength={COMMENT_TEXT_LENGTH}
             value={reply}
             onFocus={() => comments.setActive(threadId)}
-            onChange={(event) => setReply(event.target.value)}
+            onChange={(event) => draft.write(event.target.value)}
             onKeyDown={(event) => {
               if (saysIt(event)) {
                 event.preventDefault();

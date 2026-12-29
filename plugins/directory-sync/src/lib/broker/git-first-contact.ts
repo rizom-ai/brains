@@ -1,8 +1,9 @@
 import type { SimpleGit } from "simple-git";
-import { rm, writeFile } from "fs/promises";
+import { readFile, rm, writeFile } from "fs/promises";
 import { join } from "path";
 import type { Logger } from "@brains/utils/logger";
 import { pathExists } from "../fs-utils";
+import { AWAITING_REPOSITORY } from "../local-checkout";
 import { GIT_CONNECT_REFUSED_AT_SYNC } from "../git-connect-refusal";
 import type { WhenBothHaveContent } from "../../types/config";
 import { pushGitChanges } from "./git-commit";
@@ -10,12 +11,11 @@ import { runGitCommandWithStallTimeout } from "./git-stall";
 import type { GitNetwork } from "./git-stall";
 
 /**
- * Present in `.git` while the checkout has never reached its repository:
- * the first connection could not, so the brain started a history of its
- * own. Until a sync reaches the repository, what it holds is unknown, and
- * meeting it is still a first connection.
+ * The marker's text once local history was rewritten without a repository.
+ * A repository that shares its older commits still holds what was purged,
+ * and a merge would bring it back, so the two count as unrelated.
  */
-const AWAITING_REPOSITORY = "brains-awaiting-repository";
+const HISTORY_REWRITTEN = "rewritten";
 
 /** The commit that keeps the brain's content over the repository's. */
 export const KEEP_BRAIN_COMMIT =
@@ -38,6 +38,17 @@ export function awaitsRepository(dataDir: string): Promise<boolean> {
 
 export async function markAwaitingRepository(dataDir: string): Promise<void> {
   await writeFile(markerPath(dataDir), "");
+}
+
+export async function markHistoryRewritten(dataDir: string): Promise<void> {
+  await writeFile(markerPath(dataDir), HISTORY_REWRITTEN);
+}
+
+function historyRewritten(dataDir: string): Promise<boolean> {
+  return readFile(markerPath(dataDir), "utf8").then(
+    (text) => text.trim() === HISTORY_REWRITTEN,
+    () => false,
+  );
 }
 
 export async function repositoryReached(dataDir: string): Promise<void> {
@@ -63,8 +74,14 @@ export async function sharesHistory(
 export async function bothHaveContent(
   git: SimpleGit,
   branch: string,
+  dataDir: string,
 ): Promise<boolean> {
-  if (await sharesHistory(git, branch)) return false;
+  if (
+    (await sharesHistory(git, branch)) &&
+    !(await historyRewritten(dataDir))
+  ) {
+    return false;
+  }
   const files = await git.raw([
     "ls-files",
     "-z",
@@ -103,7 +120,7 @@ export async function refusesOnReaching(options: {
     logger.warn("Repository still not reached; not connected yet", { error });
     return false;
   }
-  if (!(await bothHaveContent(git, branch))) return false;
+  if (!(await bothHaveContent(git, branch, net.baseDir))) return false;
   await git.raw(["update-ref", "-d", `refs/remotes/origin/${branch}`]);
   return true;
 }
@@ -127,7 +144,7 @@ export async function meetRepository(options: {
 }): Promise<"settled" | "merge"> {
   const { git, logger, branch, net, signal } = options;
   const remoteRef = `refs/remotes/origin/${branch}`;
-  if (!(await bothHaveContent(git, branch))) {
+  if (!(await bothHaveContent(git, branch, net.baseDir))) {
     await repositoryReached(net.baseDir);
     return "merge";
   }

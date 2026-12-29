@@ -1,5 +1,38 @@
 # @brains/job-queue
 
+## 0.2.0-alpha.1281
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1281
+  - @brains/db@0.2.0-alpha.1281
+  - @brains/operation-context@0.2.0-alpha.1281
+  - @brains/utils@0.2.0-alpha.1281
+  - @brains/mcp-service@0.2.0-alpha.1281
+
+## 0.2.0-alpha.1280
+
+### Patch Changes
+
+- Updated dependencies [[`dae4710`](https://github.com/rizom-ai/brains/commit/dae47107f43bea8127ea9c5a7cdfe7059edc0d8c)]:
+  - @brains/contracts@0.2.0-alpha.1280
+  - @brains/operation-context@0.2.0-alpha.1280
+  - @brains/mcp-service@0.2.0-alpha.1280
+  - @brains/db@0.2.0-alpha.1280
+  - @brains/utils@0.2.0-alpha.1280
+
+## 0.2.0-alpha.1279
+
+### Patch Changes
+
+- Updated dependencies [[`2bdee85`](https://github.com/rizom-ai/brains/commit/2bdee85435b05d9cd307fdf6a98b2d77dc89d64a)]:
+  - @brains/mcp-service@0.2.0-alpha.1279
+  - @brains/contracts@0.2.0-alpha.1279
+  - @brains/db@0.2.0-alpha.1279
+  - @brains/operation-context@0.2.0-alpha.1279
+  - @brains/utils@0.2.0-alpha.1279
+
 ## 0.2.0-alpha.1278
 
 ### Patch Changes

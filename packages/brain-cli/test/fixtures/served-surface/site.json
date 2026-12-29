@@ -94,6 +94,14 @@
           "status": "healthy"
         },
         {
+          "name": "directory-sync:git-broker",
+          "status": "healthy"
+        },
+        {
+          "name": "directory-sync:git-connection",
+          "status": "healthy"
+        },
+        {
           "name": "directory-sync:git-progress",
           "status": "healthy"
         },
@@ -152,6 +160,14 @@
         },
         {
           "name": "daemons",
+          "status": "healthy"
+        },
+        {
+          "name": "directory-sync:git-broker",
+          "status": "healthy"
+        },
+        {
+          "name": "directory-sync:git-connection",
           "status": "healthy"
         },
         {
@@ -282,6 +298,14 @@
         },
         {
           "name": "daemons",
+          "status": "healthy"
+        },
+        {
+          "name": "directory-sync:git-broker",
+          "status": "healthy"
+        },
+        {
+          "name": "directory-sync:git-connection",
           "status": "healthy"
         },
         {

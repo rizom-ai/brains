@@ -22,7 +22,7 @@ export interface VerifyPilotUserResult {
   handle: string;
   bundles: ResolvedUser["bundles"];
   domain: string;
-  contentRepo: string;
+  contentRepo?: string | undefined;
   checks: string[];
   failedChecks: FailedCheck[];
 }

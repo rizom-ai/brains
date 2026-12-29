@@ -1,8 +1,4 @@
-import {
-  commentMarkSchema,
-  commentRemarkSchema,
-  type CommentRemark,
-} from "@brains/contracts";
+import { commentRemarkSchema, type CommentRemark } from "@brains/contracts";
 import { z } from "@brains/utils/zod";
 
 /**
@@ -43,9 +39,9 @@ export function decodeRemarks(body: string): CommentRemark[] {
   );
   if (starts[0] !== 0) throw new Error("A thread begins with a remark");
   return starts.map((start, index) => {
-    const head = commentMarkSchema.parse(
-      z.json().parse(JSON.parse(HEADING.exec(lines[start] ?? "")?.[1] ?? "")),
-    );
+    const head = z
+      .record(z.string(), z.unknown())
+      .parse(JSON.parse(HEADING.exec(lines[start] ?? "")?.[1] ?? ""));
     const text = lines
       .slice(start + 1, starts[index + 1])
       .map((line) => (GUARDED.test(line) ? line.slice(1) : line))

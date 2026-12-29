@@ -223,9 +223,10 @@ export function useStudioData(input: StudioDataInput): StudioData {
     enabled: collectionType !== null,
   });
   const scopedError =
-    entityCollectionQuery.projectId !== undefined &&
-    (entityListQuery.isError ||
-      entityListQuery.data?.project?.id !== entityCollectionQuery.projectId);
+    isWithdrawn(entityListQuery.error) ||
+    (entityCollectionQuery.projectId !== undefined &&
+      (entityListQuery.isError ||
+        entityListQuery.data?.project?.id !== entityCollectionQuery.projectId));
   const entities =
     collectionType && !scopedError
       ? (entityListQuery.data?.entities ?? null)

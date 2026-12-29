@@ -125,9 +125,10 @@ interface GitCaptureRecord {
   head: string;
   tree: string;
   branch: string;
-  upstream: string;
-  observedRemoteHead: string;
-  aheadBehind: string;
+  /** Null, with the two below, for a brain that keeps history without a remote. */
+  upstream: string | null;
+  observedRemoteHead: string | null;
+  aheadBehind: string | null;
   clean: boolean;
   stagedPatchBytes: number;
   unstagedPatchBytes: number;
@@ -542,21 +543,19 @@ export async function captureDatabases(
   return captures;
 }
 
-async function captureGitCheckout(
-  contentRoot: string,
-  backupDir: string,
-): Promise<GitCaptureRecord> {
-  const git = async (args: string[]): Promise<CommandResult> =>
-    runCommand("git", args, contentRoot);
-  const head = text((await git(["rev-parse", "HEAD"])).stdout);
-  const tree = text((await git(["rev-parse", "HEAD^{tree}"])).stdout);
-  const branch = text((await git(["branch", "--show-current"])).stdout);
-  const upstream = text(
-    (await git(["rev-parse", "--abbrev-ref", "@{upstream}"])).stdout,
-  );
+type RemoteCapture = Pick<
+  GitCaptureRecord,
+  "upstream" | "observedRemoteHead" | "aheadBehind"
+>;
+
+/** Where the checkout stands against the remote its brain syncs with. */
+async function captureRemote(contentRoot: string): Promise<RemoteCapture> {
+  const git = async (args: string[]): Promise<string> =>
+    text((await runCommand("git", args, contentRoot)).stdout);
+  const upstream = await git(["rev-parse", "--abbrev-ref", "@{upstream}"]);
   const remoteBranch = upstream.replace(/^[^/]+\//, "");
   if (!remoteBranch) throw new Error("Content checkout has no remote branch");
-  const observedRemote = text(
+  const observedRemoteHead = text(
     (
       await runCommand(
         "git",
@@ -566,11 +565,32 @@ async function captureGitCheckout(
       )
     ).stdout,
   ).split(/\s+/)[0];
-  if (!observedRemote) throw new Error("Content remote head is unavailable");
-  const aheadBehind = text(
-    (await git(["rev-list", "--left-right", "--count", `HEAD...${upstream}`]))
-      .stdout,
-  );
+  if (!observedRemoteHead)
+    throw new Error("Content remote head is unavailable");
+  const aheadBehind = await git([
+    "rev-list",
+    "--left-right",
+    "--count",
+    `HEAD...${upstream}`,
+  ]);
+  return { upstream, observedRemoteHead, aheadBehind };
+}
+
+async function captureGitCheckout(
+  contentRoot: string,
+  backupDir: string,
+  hasRemote: boolean,
+): Promise<GitCaptureRecord> {
+  const git = async (args: string[]): Promise<CommandResult> =>
+    runCommand("git", args, contentRoot);
+  const head = text((await git(["rev-parse", "HEAD"])).stdout);
+  const tree = text((await git(["rev-parse", "HEAD^{tree}"])).stdout);
+  const branch = text((await git(["branch", "--show-current"])).stdout);
+  // Without a remote in brain.yaml, an origin still in the checkout is one
+  // the brain no longer syncs with, and may be gone.
+  const remote: RemoteCapture = hasRemote
+    ? await captureRemote(contentRoot)
+    : { upstream: null, observedRemoteHead: null, aheadBehind: null };
   const status = await git([
     "status",
     "--porcelain=v1",
@@ -607,11 +627,18 @@ async function captureGitCheckout(
     Bun.write(`${backupDir}/content-ignored.zlist`, ignored.stdout),
     Bun.write(`${backupDir}/content-head.txt`, `${head}\n`),
     Bun.write(`${backupDir}/content-tree.txt`, `${tree}\n`),
-    Bun.write(
-      `${backupDir}/content-observed-remote.txt`,
-      `${observedRemote}\n`,
-    ),
-    Bun.write(`${backupDir}/content-ahead-behind.txt`, `${aheadBehind}\n`),
+    ...(hasRemote
+      ? [
+          Bun.write(
+            `${backupDir}/content-observed-remote.txt`,
+            `${remote.observedRemoteHead}\n`,
+          ),
+          Bun.write(
+            `${backupDir}/content-ahead-behind.txt`,
+            `${remote.aheadBehind}\n`,
+          ),
+        ]
+      : []),
   ]);
 
   await git(["bundle", "create", `${backupDir}/content.bundle`, "--all"]);
@@ -681,9 +708,7 @@ async function captureGitCheckout(
     head,
     tree,
     branch,
-    upstream,
-    observedRemoteHead: observedRemote,
-    aheadBehind,
+    ...remote,
     clean: dirtyStatus.stdout.length === 0,
     stagedPatchBytes: staged.stdout.length,
     unstagedPatchBytes: unstaged.stdout.length,
@@ -699,11 +724,6 @@ async function captureContent({
 }: PredeployCaptureConfig): Promise<
   { git: GitCaptureRecord } | { git: null; contentArchive: string }
 > {
-  // Never fall back to a plain archive if verification of a checkout fails.
-  if (lstatSync(`${contentRoot}/.git`, { throwIfNoEntry: false })) {
-    return { git: await captureGitCheckout(contentRoot, backupDir) };
-  }
-
   // Inspect the running brain's configuration copied into this snapshot, not
   // the incoming deploy or the presence of a Git credential.
   const brain: unknown = Bun.YAML.parse(
@@ -712,7 +732,16 @@ async function captureContent({
   if (!isPlainRecord(brain)) throw new Error("Invalid brain.yaml");
   const plugins = brain["plugins"];
   const sync = isPlainRecord(plugins) ? plugins["directory-sync"] : undefined;
-  if (isPlainRecord(sync) && sync["git"] !== undefined) {
+  const remote = isPlainRecord(sync) ? sync["git"] : undefined;
+  const hasRemote =
+    isPlainRecord(remote) &&
+    (remote["repo"] !== undefined || remote["gitUrl"] !== undefined);
+
+  // Never fall back to a plain archive if verification of a checkout fails.
+  if (lstatSync(`${contentRoot}/.git`, { throwIfNoEntry: false })) {
+    return { git: await captureGitCheckout(contentRoot, backupDir, hasRemote) };
+  }
+  if (hasRemote) {
     throw new Error("Content checkout missing for configured Git sync");
   }
 

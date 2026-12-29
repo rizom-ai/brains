@@ -4,7 +4,7 @@ Last updated: 2026-12-05
 
 ## Status
 
-**Partial.** Phase 1 is built: a brain without a content repo boots and mirrors to `brain-data/` with no `GIT_SYNC_TOKEN`, and a remote that asks for a credential and gets none fails at its first pull or push with a message naming the variable. Phase 2 is next: such a brain keeps no Git history yet, so the sync tool's `history` action and the predeploy backup's content capture have nothing to read. Phases 3–5 remain; the hosted fleet still uses static repository credentials. File/line references in those phases describe the 2026-09-05 tree and must be rechecked before implementation.
+**Partial.** Phase 1 is built: a brain without a content repo boots and mirrors to `brain-data/` with no `GIT_SYNC_TOKEN`, and a remote that asks for a credential and gets none fails at its first pull or push with a message naming the variable. Phase 2 is built: such a brain commits its content to a local repository, which the sync tool's `history` action and the predeploy backup read. Phases 3–5 remain; the hosted fleet still uses static repository credentials. File/line references in those phases describe the 2026-09-05 tree and must be rechecked before implementation.
 
 Pilot brains authenticate to their content repositories with a personal access token that
 defaults to a single fleet-wide value shared by every user.
@@ -31,8 +31,8 @@ entity DB ──export──> brain-data/*.md          role 1: file mirror
 
 - **Role 1 (file mirror)** is the portability guarantee — Obsidian interop and the promise that
   content is not trapped in SQLite. It stays mandatory. `directory-sync` stays in `coreBundle`.
-- **Role 2 (local history)** needs no credential. Today it exists only alongside a remote: Git
-  runs only in the broker, and no broker starts without a remote.
+- **Role 2 (local history)** needs no credential and no remote. The broker that owns a checkout
+  with a remote owns one without, and commits to it the same way.
 - **Role 3 (remote)** is the only role that needs a credential, and it is already optional in
   the config schema.
 
@@ -41,12 +41,15 @@ making the mirror optional.
 
 ## Current behavior
 
-A remote-less brain needs no broker, no network, and no credential:
+A remote-less brain needs no network and no credential:
 
 - the `git` block in `directory-sync` config is optional, and so are `repo` and `gitUrl` inside it;
-- with neither `repo` nor `gitUrl`, `resolveGitBrokerSpec` returns `undefined` and
-  `withGitBrokerSidecar` runs the app without spawning a broker;
-- the plugin then mirrors entities to `brain-data/` and imports them back, with no Git at all.
+- with neither `repo` nor `gitUrl`, `resolveGitBrokerSpec` still names the content directory for
+  a brain that runs directory-sync, and the broker owns it with an empty remote URL;
+- the broker commits on every export and periodic sync, and refuses any network operation: its one
+  way to the network needs a remote URL;
+- a brain with `ownerGit` and no active connection starts no broker, and keeps no history until it
+  connects.
 
 Credential resolution is currently static and process-wide:
 
@@ -135,24 +138,21 @@ not fail boot.
 
 ### Phase 2 — A brain without a remote keeps local history
 
-Capability: a brain with no `git` block commits its mirror to a local repository, so the sync
-tool's `history` action lists and shows an entity's earlier versions, and the predeploy backup
-captures the checkout as it does for a brain with a remote.
+Built. The [overview](../directory-sync-git.md#local-history) describes what an operator sees.
 
-Tests first:
-
-- boot a brain with no `git` block, change an entity twice, and assert `history` lists both
-  versions and returns the earlier content by its commit;
-- assert that no network command runs and no credential is read;
-- assert the predeploy backup's Git capture succeeds on that checkout.
-
-Implementation:
-
-- Start the existing Git broker in a local-only mode when no remote is configured, rather than
-  running Git a second way in the app process: the broker stays the one place Git runs, and with
-  no credential it holds nothing secret.
-- `resolveGitBrokerSpec` returns a local-only spec when there is neither `repo` nor `gitUrl`; the
-  broker initializes the repository, commits on the existing debounce, and skips pull and push.
+- **One place for Git.** The existing broker owns the checkout without a remote too. Its spec,
+  journal, crash recovery and operations are the same; only pull and push fall away.
+- **A removed remote.** The checkout goes on with the same history, on the branch it is on. What was
+  not committed is committed, and `origin` stays in its configuration, unused.
+- **A remote added later.** A checkout without a remote carries the marker of one that has not
+  reached its repository, so connecting follows the first-contact rules: shared history merges, an
+  empty repository receives everything, and unrelated content is refused unless
+  `whenBothHaveContent` decides. A local purge makes the two count as unrelated, since the
+  repository still holds the purged files.
+- **Not the brain's checkout.** A repository the brain did not make is left alone, and the brain
+  starts without history rather than not at all.
+- **Locks of a killed Git process.** A broker that finds, in its journal, an operation its
+  predecessor died in removes the lock files left in that checkout before it accepts work.
 
 ### Phase 3 — A brain authenticates to GitHub with an App installation token
 

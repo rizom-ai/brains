@@ -12,10 +12,13 @@ import type { GitConnectRefusal } from "../../types/results";
 import type { WhenBothHaveContent } from "../../types/config";
 import { MANAGED_GIT_CONFIG_ARGS } from "./git-credentials";
 import { runGitCommandWithStallTimeout } from "./git-stall";
+import { isAncestor } from "./git-reconciliation-state";
+import { prepareLocalHistory } from "./git-local-history";
 import {
   awaitsRepository,
   markAwaitingRepository,
   refusesOnReaching,
+  repositoryReached,
 } from "./git-first-contact";
 
 /**
@@ -80,8 +83,11 @@ export async function prepareGitRepository(
   if (options.ownerTarget) {
     const git = managedGit(dataDir);
     if (!(await checkoutBound(dataDir, options.ownerTarget))) {
-      await mkdir(gitDir);
-      await gitInit(dataDir, branch);
+      if (await pathExists(gitDir)) await carryHistoryTo(git, branch);
+      else {
+        await mkdir(gitDir);
+        await gitInit(dataDir, branch);
+      }
       await git.addRemote("origin", remoteUrl);
       await ensureUpstream(git, branch);
       const { repo, repositoryId } = options.ownerTarget;
@@ -90,6 +96,20 @@ export async function prepareGitRepository(
         JSON.stringify({ repo, repositoryId, branch }),
         { flag: "wx", mode: 0o600 },
       );
+      await repositoryReached(dataDir);
+    }
+    return { git, adopted: false };
+  }
+
+  if (!remoteUrl) {
+    const git = managedGit(dataDir);
+    if (!(await pathExists(gitDir))) await gitInit(dataDir, branch);
+    else await prepareLocalHistory(git, dataDir);
+    // A checkout a removed repository left half built is not to be finished:
+    // finishing replaces what the directory holds.
+    await rm(join(gitDir, CHECKOUT_IN_PROGRESS), { force: true });
+    if (!(await awaitsRepository(dataDir))) {
+      await markAwaitingRepository(dataDir);
     }
     return { git, adopted: false };
   }
@@ -101,56 +121,76 @@ export async function prepareGitRepository(
     (await pathExists(gitDir)) &&
     !(await pathExists(join(gitDir, CHECKOUT_IN_PROGRESS)));
   if (!checkedOut) {
-    if (remoteUrl) {
-      const built = await prepareRepositoryFromRemote({
-        logger,
-        dataDir,
-        remoteUrl,
-        credentialEnv,
-        branch,
-        timeoutMs,
-        whenBothHaveContent: options.whenBothHaveContent ?? "refuse",
-        ...(onProgress ? { onProgress } : {}),
-        ...(signal ? { signal } : {}),
-      });
-      if (built === "refused") return { refused: "both-have-content" };
-      adopted = built === "adopted";
-    } else {
-      await gitInit(dataDir, branch);
-    }
+    const built = await prepareRepositoryFromRemote({
+      logger,
+      dataDir,
+      remoteUrl,
+      credentialEnv,
+      branch,
+      timeoutMs,
+      whenBothHaveContent: options.whenBothHaveContent ?? "refuse",
+      ...(onProgress ? { onProgress } : {}),
+      ...(signal ? { signal } : {}),
+    });
+    if (built === "refused") return { refused: "both-have-content" };
+    adopted = built === "adopted";
   }
 
   const git = managedGit(dataDir);
 
   await repairInvalidPlaceholderHead({ logger, dataDir, branch });
 
-  if (remoteUrl) {
-    await configureRemote(git, remoteUrl);
-    await ensureUpstream(git, branch);
-    // Configured first: the remote may be reachable now because its URL or
-    // token was corrected.
-    if (
-      checkedOut &&
-      (await awaitsRepository(dataDir)) &&
-      (await refusesOnReaching({
-        git,
-        logger,
-        branch,
-        net: {
-          baseDir: dataDir,
-          timeoutMs,
-          credentialEnv,
-          ...(onProgress ? { onProgress } : {}),
-        },
-        whenBothHaveContent: options.whenBothHaveContent ?? "refuse",
-        signal,
-      }))
-    ) {
-      return { refused: "both-have-content" };
-    }
+  const awaiting = checkedOut && (await awaitsRepository(dataDir));
+  if (awaiting) await carryHistoryTo(git, branch);
+  await configureRemote(git, remoteUrl);
+  await ensureUpstream(git, branch);
+  // Configured first: the remote may be reachable now because its URL or
+  // token was corrected.
+  if (
+    awaiting &&
+    (await refusesOnReaching({
+      git,
+      logger,
+      branch,
+      net: {
+        baseDir: dataDir,
+        timeoutMs,
+        credentialEnv,
+        ...(onProgress ? { onProgress } : {}),
+      },
+      whenBothHaveContent: options.whenBothHaveContent ?? "refuse",
+      signal,
+    }))
+  ) {
+    return { refused: "both-have-content" };
   }
 
   return { git, adopted };
+}
+
+/**
+ * History kept without a repository goes on on the branch now configured.
+ * Checking that branch out instead would leave the local commits behind on
+ * the old one, and their files with them.
+ */
+async function carryHistoryTo(git: SimpleGit, branch: string): Promise<void> {
+  const answer = (args: string[]): Promise<string> =>
+    git.raw(args).then(
+      (text) => text.trim(),
+      () => "",
+    );
+  const current = await answer(["symbolic-ref", "--short", "--quiet", "HEAD"]);
+  const head = await answer(["rev-parse", "--verify", "--quiet", "HEAD"]);
+  if (!current || !head || current === branch) return;
+  const ref = `refs/heads/${branch}`;
+  const existing = await answer(["rev-parse", "--verify", "--quiet", ref]);
+  if (existing && !(await isAncestor(git, existing, head))) {
+    throw new Error(
+      `The brain's local history is on branch "${current}", and the configured branch "${branch}" holds other commits in the same checkout. Nothing was changed. Set plugins.directory-sync.git.branch to "${current}", or rename the local branch "${branch}", then restart.`,
+    );
+  }
+  await git.raw(["update-ref", ref, head]);
+  await git.raw(["symbolic-ref", "HEAD", ref]);
 }
 
 /**

@@ -107,6 +107,46 @@ describe("the thread store", () => {
       expect(await list(tomas)).toEqual([thread]);
     });
 
+    it("recognises a retried comment and reply without merging independent submissions", async () => {
+      const action = {
+        act: "open" as const,
+        entityType: "note",
+        entityId: "lantern-night",
+        passage: { quote: PASSAGE, before: "", after: "" },
+        text: "When?",
+        submissionId: crypto.randomUUID(),
+      };
+      const created = await brain.store.act(action, noor);
+      if (!created) throw new Error("No thread");
+      expect(await brain.store.act(action, noor)).toEqual(created);
+      await expect(
+        brain.store.act({ ...action, text: "Other words" }, noor),
+      ).rejects.toThrow("already in use");
+      const reply = {
+        act: "answer" as const,
+        threadId: created.id,
+        text: "Tonight",
+        submissionId: crypto.randomUUID(),
+      };
+      const answered = await brain.store.act(reply, tomas);
+      expect(await brain.store.act(reply, tomas)).toEqual(answered);
+      expect(answered?.remarks).toHaveLength(2);
+      expect(
+        (
+          await brain.store.act(
+            { ...reply, submissionId: crypto.randomUUID() },
+            tomas,
+          )
+        )?.remarks,
+      ).toHaveLength(3);
+      await brain.store.act(
+        { ...action, submissionId: crypto.randomUUID() },
+        noor,
+      );
+      await brain.store.act(action, tomas);
+      expect(await list()).toHaveLength(3);
+    });
+
     it("keeps the entry's own words for a passage read off the page", async () => {
       await rewrite(
         brain,
