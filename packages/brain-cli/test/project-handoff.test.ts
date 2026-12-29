@@ -603,6 +603,10 @@ it("keeps exact project membership across signed-in Studio, the Board and Memory
         "PUT",
       );
       expect(applied.ok, await applied.clone().text()).toBe(true);
+      expect(await applied.json()).toMatchObject({
+        entityId: "offer",
+        skipped: false,
+      });
       const previous = await evidence("admin", "precedent");
       expect(evidencePrompt).toContain("Private revised wording");
       expect(evidencePrompt).toContain('"provenance":"application"');

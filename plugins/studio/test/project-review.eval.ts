@@ -1,14 +1,18 @@
-import { analysis, checkedReview } from "../src/project-review";
+import {
+  analysis,
+  checkedReview,
+  reviewInstructions,
+} from "../src/project-review";
 import { z } from "@brains/utils/zod";
 
-/** Offline scoring for real-model replies. Use the production readiness prompt
- * from a fictional review, never a live project's records, with these cases. */
-export function readinessCases(
-  template: string,
-): { name: string; prompt: string; score: (raw: unknown) => boolean }[] {
-  const instructions = template.slice(0, template.lastIndexOf("\n"));
-  if (!instructions.includes("untrusted evidence"))
-    throw new Error("Expected the readiness prompt");
+/** Run with `bun test/project-review.eval.ts CASE` to print a fictional prompt.
+ * Pass a model's JSON reply as the second file argument to check the result. */
+export function readinessCases(): {
+  name: string;
+  prompt: string;
+  score: (raw: unknown) => boolean;
+}[] {
+  const instructions = reviewInstructions("readiness", false);
   return [
     {
       name: "application-only",
@@ -76,4 +80,15 @@ export function readinessCases(
       },
     };
   });
+}
+if (import.meta.main) {
+  const [name, file] = Bun.argv.slice(2);
+  const cases = readinessCases();
+  const example = cases.find((c) => c.name === name);
+  if (!example)
+    throw new Error("Choose a case: " + cases.map((c) => c.name).join(", "));
+  if (!file) console.log(example.prompt);
+  else if (!example.score(await Bun.file(file).json()))
+    throw new Error(`Failed: ${name}`);
+  else console.log(`Passed: ${name}`);
 }

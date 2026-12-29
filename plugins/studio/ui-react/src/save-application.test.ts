@@ -48,6 +48,37 @@ it("creates a restricted copy of the edited text, preserves the call and stops o
     },
   ]);
   writes.length = 0;
+  expect(
+    await saveApplication(
+      api,
+      { ...call, frozen: true },
+      call.frontmatter,
+      "Human edit",
+      "application-x",
+      () => true,
+    ),
+  ).toBe("blocked");
+  expect(writes).toHaveLength(0);
+  let checks = 0;
+  expect(
+    await saveApplication(
+      api,
+      call,
+      call.frontmatter,
+      "Human edit",
+      "application-x",
+      () => ++checks === 1,
+    ),
+  ).toBe("unlinked");
+  expect(writes).toHaveLength(1);
+  writes.length = 0;
+  api.updateEntity = async (input): Promise<never> => {
+    writes.push(input);
+    throw new Error("unknown link");
+  };
+  expect(await save()).toBe("unlinked");
+  expect(writes).toHaveLength(2);
+  writes.length = 0;
   api.createEntity = async (input): Promise<never> => {
     writes.push(input);
     throw new Error("lost");

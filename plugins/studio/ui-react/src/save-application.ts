@@ -54,7 +54,7 @@ export async function saveApplication(
       frontmatter: { ...fields, applications: [...links, `note/${slug}`] },
       ...audienceField(undefined, call.audience),
     });
-    return result.entityId === call.id && !result.skipped
+    return result.entityId === call.id && result.skipped === false
       ? "linked"
       : "unlinked";
   } catch {
