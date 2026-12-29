@@ -86,7 +86,7 @@ async function started(
   runtime?: string,
 ): Promise<{ sync: BrokerGitSync; stop: () => Promise<void> }> {
   const running = await start(at, git, runtime);
-  await running.sync.openAdmission();
+  await running.sync.reopenAdmission(async () => {});
   expect(await running.sync.initialize()).toBeFalsy();
   return running;
 }
@@ -280,7 +280,7 @@ describe("a brain whose git setting was removed", () => {
     const { at } = await onceConnected();
     await git(at, "checkout", "--detach");
     const { sync } = await start(at);
-    await sync.openAdmission();
+    await sync.reopenAdmission(async () => {});
     expect(await failure(sync.initialize())).toContain("on no branch");
   }, 60_000);
 });
@@ -335,7 +335,7 @@ describe("a git setting added to a brain with local history", () => {
     const local = await keptLocally(at);
 
     const { sync } = await start(at, { gitUrl: other.url });
-    await sync.openAdmission();
+    await sync.reopenAdmission(async () => {});
 
     expect(await sync.initialize()).toEqual({ refused: "both-have-content" });
     expect(await git(at, "rev-parse", "HEAD")).toBe(local);
@@ -363,7 +363,7 @@ describe("a git setting added to a brain with local history", () => {
     await git(at, "checkout", "main");
 
     const { sync } = await start(at, { gitUrl: url, branch: "content" });
-    await sync.openAdmission();
+    await sync.reopenAdmission(async () => {});
 
     const message = await failure(sync.initialize());
     expect(message).toContain('"main"');
@@ -395,7 +395,7 @@ describe("a git setting added to a brain with local history", () => {
     await local.stop();
 
     const refused = await start(at, { gitUrl: url });
-    await refused.sync.openAdmission();
+    await refused.sync.reopenAdmission(async () => {});
     expect(await refused.sync.initialize()).toEqual({
       refused: "both-have-content",
     });
@@ -438,7 +438,7 @@ describe("recovery without a remote", () => {
 
     const { sync } = await start(at);
     expect(await sync.admitsMutations()).toBe(false);
-    await sync.openAdmission();
+    await sync.reopenAdmission(async () => {});
     await sync.initialize();
 
     expect(locks.filter((lock) => existsSync(lock))).toEqual([]);
@@ -454,7 +454,7 @@ describe("recovery without a remote", () => {
     writeFileSync(lock, "");
 
     const { sync } = await start(at);
-    await sync.openAdmission();
+    await sync.reopenAdmission(async () => {});
 
     expect(await failure(sync.initialize())).toContain("index.lock");
     expect(existsSync(lock)).toBe(true);

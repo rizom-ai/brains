@@ -7,6 +7,7 @@ import {
   listMedia,
   mediaUnavailable,
   mediaUses,
+  mediaVersion,
   readMedia,
   saveMediaMetadata,
   type StudioMediaType,
@@ -17,7 +18,11 @@ import { otherBrainsDisclosure } from "./other-brains";
 import { sharingDisclosure, withSharingWrite } from "./record-sharing";
 import type { StudioContext } from "./studio-context";
 
-const IMAGE: StudioMediaType = { entityType: "image", noun: "image" };
+const IMAGE: StudioMediaType = {
+  entityType: "image",
+  noun: "image",
+  details: ["title", "alt"],
+};
 
 const detailsQuerySchema = z.object({ id: z.string().min(1) });
 
@@ -25,8 +30,8 @@ const detailsPayloadSchema = z.object({
   id: z.string().min(1),
   title: z.string().trim(),
   alt: z.string().trim(),
-  /** Content hash the edit was based on; stale writes are rejected. */
-  baseContentHash: z.string().optional(),
+  /** The version the edit was based on; stale writes are rejected. */
+  baseVersion: z.string().optional(),
   audience: z.string().length(64).optional(),
 });
 
@@ -60,6 +65,7 @@ export async function handleGetImageDetails(
     alt: metadata.alt ?? "",
     altSource: metadata.altSource ?? "fallback",
     contentHash: image.contentHash,
+    version: mediaVersion(IMAGE, image),
     visibility: image.visibility,
     updated: image.updated,
     ...(await sharingDisclosure(context, access, image)),
@@ -92,7 +98,7 @@ export async function handleUpdateImageDetails(
   );
   if (!payload.success)
     return jsonResponse({ error: "Invalid image details" }, 400);
-  const { id, title, alt, baseContentHash, audience } = payload.data;
+  const { id, title, alt, baseVersion, audience } = payload.data;
   // Read, review who will see it, and write as one step per image.
   return withSharingWrite(context, { entityType: IMAGE.entityType, id }, () =>
     saveMediaMetadata(
@@ -100,7 +106,7 @@ export async function handleUpdateImageDetails(
       IMAGE,
       {
         id,
-        baseContentHash,
+        baseVersion,
         audience,
         metadata: { title, alt, altSource: "owner" },
       },

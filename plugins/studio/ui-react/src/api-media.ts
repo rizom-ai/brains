@@ -3,6 +3,7 @@ import type {
   DocumentLibraryEntry,
   ImageDetails,
   ImageLibraryEntry,
+  SavedDetails,
 } from "./api-types";
 import type { StudioRequests } from "./api-request";
 
@@ -60,11 +61,12 @@ export class StudioMediaApi {
     id: string;
     title: string;
     alt: string;
-    baseContentHash: string;
+    /** The version that was opened; a save over a newer one is refused. */
+    baseVersion: string;
     /** The audience acknowledged for a shared image. */
     audience?: string;
-  }): Promise<{ entityId: string; skipped: boolean }> {
-    return this.requests.sendJson<{ entityId: string; skipped: boolean }>(
+  }): Promise<SavedDetails> {
+    return this.requests.sendJson<SavedDetails>(
       this.requests.path("image-details"),
       input,
       { method: "PUT" },
@@ -98,10 +100,11 @@ export class StudioMediaApi {
     id: string;
     title: string;
     description: string;
-    baseContentHash: string;
+    /** The version that was opened; a save over a newer one is refused. */
+    baseVersion: string;
     audience?: string;
-  }): Promise<{ entityId: string; skipped: boolean }> {
-    return this.requests.sendJson<{ entityId: string; skipped: boolean }>(
+  }): Promise<SavedDetails> {
+    return this.requests.sendJson<SavedDetails>(
       this.requests.path("document-details"),
       input,
       { method: "PUT" },

@@ -897,21 +897,20 @@ export class DirectorySyncService implements OwnerGitSync {
     gitSync: BrokerGitSync,
     directorySync: DirectorySync,
   ): Promise<void> {
-    if (await gitSync.admitsMutations()) return;
-
-    this.logger.warn(
-      "Git owner is holding mutations; reconciling inherited work",
-    );
-    await this.requireGitReconciliation().replayAndQueue({
-      gitSync,
-      directorySync,
-      context,
-      source: "inherited-work-replay",
-      // Called while plugins register: those after this one have no entity
-      // types yet.
-      entityTypesIncomplete: true,
+    await gitSync.reopenAdmission(async () => {
+      this.logger.warn(
+        "Git owner is holding mutations; reconciling inherited work",
+      );
+      await this.requireGitReconciliation().replayAndQueue({
+        gitSync,
+        directorySync,
+        context,
+        source: "inherited-work-replay",
+        // Called while plugins register: those after this one have no entity
+        // types yet.
+        entityTypesIncomplete: true,
+      });
     });
-    await gitSync.openAdmission();
   }
 
   private async startBackgroundWork(): Promise<void> {

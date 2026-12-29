@@ -1,4 +1,5 @@
 import type { BaseEntity } from "@brains/sdk/internal/entity-runtime";
+import { computeContentHash } from "@brains/utils/hash";
 import { z } from "@brains/utils/zod";
 import {
   recordStudioMutationAudit,
@@ -22,6 +23,25 @@ export interface StudioMediaType {
   entityType: string;
   /** What a person calls one: "image", "document". */
   noun: string;
+  /** The metadata a person writes about one, on its page. */
+  details: readonly string[];
+}
+
+/**
+ * The version of a media entry its details page shows: its file, and what is
+ * written about it. Facts the brain keeps with them are not part of it, so
+ * reading a file's text never comes between a person and their save.
+ */
+export function mediaVersion(
+  media: StudioMediaType,
+  entity: Pick<BaseEntity, "contentHash" | "metadata">,
+): string {
+  return computeContentHash(
+    JSON.stringify([
+      entity.contentHash,
+      ...media.details.map((field) => entity.metadata[field] ?? ""),
+    ]),
+  );
 }
 
 /** An entry named in another's details. */
@@ -122,7 +142,7 @@ export async function saveMediaMetadata(
   media: StudioMediaType,
   input: {
     id: string;
-    baseContentHash?: string | undefined;
+    baseVersion?: string | undefined;
     audience?: string | undefined;
     metadata: Record<string, unknown>;
   },
@@ -130,9 +150,9 @@ export async function saveMediaMetadata(
   recordAuditEvent: EditorRouteOptions["recordAuditEvent"],
 ): Promise<Response> {
   const { entityType, noun } = media;
-  const existing = await readMedia(context, media, input.id, access);
-  if (!existing) return mediaUnavailable(media);
-  if (isViaGroup(access, existing)) {
+  const readable = await readMedia(context, media, input.id, access);
+  if (!readable) return mediaUnavailable(media);
+  if (isViaGroup(access, readable)) {
     await recordStudioMutationAudit(
       recordAuditEvent,
       access,
@@ -149,9 +169,18 @@ export async function saveMediaMetadata(
       403,
     );
   }
+  // From here on it is theirs by their own view, which a write is made in.
+  const read = await context.getEntityWriteSnapshot({
+    entityType,
+    id: input.id,
+    visibilityScope: access.visibilityScope,
+    source: true,
+  });
+  if (!read) return mediaUnavailable(media);
+  const existing = read.entity;
   if (
-    input.baseContentHash !== undefined &&
-    input.baseContentHash !== existing.contentHash
+    input.baseVersion !== undefined &&
+    input.baseVersion !== mediaVersion(media, existing)
   ) {
     return mediaChanged(media, existing);
   }
@@ -184,28 +213,29 @@ export async function saveMediaMetadata(
   );
   if (review) return review;
 
+  const entity = {
+    ...existing,
+    metadata: { ...existing.metadata, ...input.metadata },
+  };
   let result;
   try {
     result = await context.entityService.updateEntity({
-      entity: {
-        ...existing,
-        metadata: { ...existing.metadata, ...input.metadata },
-      },
+      entity,
       // The record was read as stored: its content is its whole document.
       options: {
         ...studioMutationOptions(access),
         contentForm: "document",
-        expectedContentHash: existing.contentHash,
+        conditionalWrite: { expectedRevision: read.revision },
       },
     });
   } catch (error) {
+    if (error instanceof Error && error.name === "EntityWriteConflictError") {
+      const current = await readMedia(context, media, input.id, access);
+      return current ? mediaChanged(media, current) : mediaUnavailable(media);
+    }
     const invalid = editorValidationResponse(error);
     if (invalid) return invalid;
     throw error;
-  }
-  if (result.skipReason === "content-conflict") {
-    const current = await readMedia(context, media, input.id, access);
-    return current ? mediaChanged(media, current) : mediaUnavailable(media);
   }
   await recordStudioMutationAudit(
     recordAuditEvent,
@@ -215,7 +245,11 @@ export async function saveMediaMetadata(
     entityType,
     input.id,
   );
-  return jsonResponse({ entityId: result.entityId, skipped: result.skipped });
+  return jsonResponse({
+    entityId: result.entityId,
+    skipped: result.skipped,
+    version: mediaVersion(media, entity),
+  });
 }
 
 /** How many entries a media entry's details name as using it. */

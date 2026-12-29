@@ -281,6 +281,20 @@ describe("the Google Calendar connection", () => {
     ]);
   });
 
+  it("keeps no token of the Anchor before, once another one connects", async () => {
+    await saveApp();
+    await connect();
+    brain.session = { ...OWNER_SESSION, userId: "successor" };
+    expect((await connect("code=code-2")).headers.get("Location")).toContain(
+      "google=connected",
+    );
+
+    expect(
+      [...brain.accountSettings.records.keys()].map((key) => JSON.parse(key)),
+    ).toEqual([expect.arrayContaining(["successor"])]);
+    expect(await status()).toMatchObject({ status: "connected" });
+  });
+
   it("disconnects only after asking, and leaves Google's copies alone", async () => {
     await saveApp();
     await connect();

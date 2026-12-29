@@ -54,7 +54,7 @@ export interface SupervisedRun {
   state(): SupervisedRunState;
   /**
    * Resolves once the run reports ready and rejects if it fails first. Does
-   * nothing while started.
+   * nothing while started; one that failed to start is started anew.
    */
   start(): Promise<void>;
   /** Resolves once the run has ended, or has had its time to. */
@@ -172,10 +172,28 @@ export function superviseRun(options: {
     return readiness.promise;
   };
 
+  const stop = async (): Promise<void> => {
+    if (state.status === "stopped") return;
+    step("stop", { failure: state.failure });
+    const stopped = state;
+    cancelRestart?.();
+    cancelRestart = undefined;
+    lifetime.abort();
+    const late = `${subject} did not stop within ${SHUTDOWN_TIMEOUT_MS}ms`;
+    await withDaemonTimeout(current, timers, SHUTDOWN_TIMEOUT_MS, late).catch(
+      () => {
+        // It may have been started again while this run would not end.
+        if (state === stopped) state = { status: "stopped", failure: late };
+      },
+    );
+  };
+
   return {
     state: () => state,
 
     async start(): Promise<void> {
+      // A run whose time to be ready ran out may not have ended yet.
+      if (state.status === "error") await stop();
       if (state.status !== "stopped") return;
       lifetime = new AbortController();
       everReady = false;
@@ -183,20 +201,6 @@ export function superviseRun(options: {
       await launch(lifetime);
     },
 
-    async stop(): Promise<void> {
-      if (state.status === "stopped") return;
-      step("stop", { failure: state.failure });
-      const stopped = state;
-      cancelRestart?.();
-      cancelRestart = undefined;
-      lifetime.abort();
-      const late = `${subject} did not stop within ${SHUTDOWN_TIMEOUT_MS}ms`;
-      await withDaemonTimeout(current, timers, SHUTDOWN_TIMEOUT_MS, late).catch(
-        () => {
-          // It may have been started again while this run would not end.
-          if (state === stopped) state = { status: "stopped", failure: late };
-        },
-      );
-    },
+    stop,
   };
 }

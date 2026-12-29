@@ -186,7 +186,7 @@ git checkout -f -B main --track origin/main
 git clean -fd
 ```
 
-If the fetch fails, startup fails with it; the next start builds the checkout again, since an unfinished checkout is marked as such. When `ls-remote` fails or the remote has no branches, directory-sync initializes locally instead:
+If the fetch fails, startup fails with it; the next start builds the checkout again, since an unfinished checkout is marked as such. A start that can't reach the repository finishes an unfinished checkout from what was already fetched; when nothing was, reaching the repository later counts as a first connection, so what the brain wrote meanwhile isn't replaced. When `ls-remote` fails or the remote has no branches, directory-sync initializes locally instead:
 
 ```bash
 cd brain-data

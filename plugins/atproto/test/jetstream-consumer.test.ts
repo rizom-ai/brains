@@ -160,6 +160,85 @@ async function savedCursor(
   return new URL(urls[0] ?? "").searchParams.get("cursor");
 }
 
+/** A consumer whose callbacks fail as often as `failures` says. */
+function consumerThatFails(
+  shell: ReturnType<typeof createMockShell>,
+  failures: number,
+  retryAttempts: number,
+): {
+  consumer: JetstreamConsumer;
+  calls: () => number;
+} {
+  let calls = 0;
+  const failing = (): void => {
+    calls += 1;
+    if (calls <= failures) throw new Error("database is locked");
+  };
+  const consumer = new JetstreamConsumer({
+    context: createServicePluginContext(shell, "atproto"),
+    config: createConfig({ retryAttempts, perDidCooldownSeconds: 0 }),
+    callbacks: {
+      discover: mock(async () => {
+        failing();
+        return discoveredOutcome();
+      }),
+      markUnavailable: mock(async () => failing()),
+      publishHeartbeat: mock(async () => {}),
+    },
+    createSocket: (): FakeSocket => new FakeSocket(),
+    now: (): number => 1_750_000_000_000,
+  });
+  return { consumer, calls: () => calls };
+}
+
+describe("an event whose handling throws", () => {
+  const timeUs = 1_750_000_000_000_005;
+
+  for (const operation of ["create", "delete"] as const) {
+    it(`is tried again, for a ${operation}`, async () => {
+      const shell = createMockShell();
+      const { consumer, calls } = consumerThatFails(shell, 1, 2);
+      await consumer.start();
+      await consumer.handleRawMessage(
+        JSON.stringify(commitEvent({ operation, timeUs })),
+      );
+      await eventually(() => expect(calls()).toBe(2));
+      await consumer.stop();
+      expect(await savedCursor(shell)).toBe(String(timeUs));
+    });
+
+    it(`holds back nothing after its last try, for a ${operation}`, async () => {
+      const shell = createMockShell();
+      const { consumer, calls } = consumerThatFails(shell, 1, 1);
+      await consumer.start();
+      await consumer.handleRawMessage(
+        JSON.stringify(commitEvent({ operation, timeUs })),
+      );
+      await eventually(() => expect(calls()).toBe(1));
+      await consumer.handleRawMessage(
+        JSON.stringify(commitEvent({ rkey: "other", timeUs: timeUs + 1 })),
+      );
+      await Bun.sleep(20);
+      await consumer.stop();
+      expect(await savedCursor(shell)).toBe(String(timeUs + 1));
+    });
+
+    it(`comes again after a stop that kept it from its next try, for a ${operation}`, async () => {
+      const shell = createMockShell();
+      const { consumer, calls } = consumerThatFails(shell, 5, 5);
+      await consumer.start();
+      const before = await savedCursor(shell);
+      await consumer.handleRawMessage(
+        JSON.stringify(commitEvent({ operation, timeUs })),
+      );
+      await eventually(() => expect(calls()).toBe(1));
+      await consumer.stop();
+      expect(calls()).toBe(1);
+      expect(await savedCursor(shell)).toBe(before);
+    });
+  }
+});
+
 describe("a checkpoint that could not be written", () => {
   const unhandled = mock((_error: unknown) => {});
   afterEach(() => {

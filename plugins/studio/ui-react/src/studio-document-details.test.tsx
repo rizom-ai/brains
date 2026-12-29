@@ -21,7 +21,7 @@ describe("a document's details", () => {
     document.body.append(host);
     const root = createRoot(host);
     const { watch, settle } = watchRequests();
-    let saved = false;
+    const bases: unknown[] = [];
     const api = new StudioApi({
       basePath: "/studio",
       fetch: watch(async (input, init): Promise<Response> => {
@@ -29,10 +29,14 @@ describe("a document's details", () => {
         if (!url.pathname.endsWith("/document-details"))
           return new Response(new Uint8Array([1]));
         if (init?.method === "PUT") {
-          saved = true;
-          return Response.json({ entityId: "report", skipped: false });
+          bases.push(JSON.parse(String(init.body)).baseVersion);
+          return Response.json({
+            entityId: "report",
+            skipped: false,
+            version: `saved-${bases.length}`,
+          });
         }
-        if (saved) return new Response(null, { status: 503 });
+        if (bases.length > 0) return new Response(null, { status: 503 });
         return Response.json({
           id: "report",
           title: "Field report",
@@ -41,6 +45,7 @@ describe("a document's details", () => {
           visibility: "public",
           updated: "2026-07-01T00:00:00.000Z",
           contentHash: "hash-report",
+          version: "opened",
           contents: [{ title: "Soundings", depth: 0 }],
           usedIn: [],
         });
@@ -71,6 +76,9 @@ describe("a document's details", () => {
 
     expect(document.body.textContent).not.toContain("not available here");
     expect(document.body.textContent).toContain("Details saved.");
+    await act(async () => button?.click());
+    await settle();
+    expect(bases).toEqual(["opened", "saved-1"]);
     await act(async () => root.unmount());
     client.clear();
     await page.happyDOM.abort();

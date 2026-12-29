@@ -209,8 +209,11 @@ export class BrokerConnection {
       await this.#run(this.#rpc().RegisterCheckout(declaration)),
     );
   }
-  async openAdmission(): Promise<StatusMessage> {
-    return this.#statusFacade(await this.#run(this.#rpc().OpenAdmission({})));
+  /** Reopen once the doubts a role found when it began are reconciled. */
+  async openAdmission(doubts: number): Promise<StatusMessage> {
+    return this.#statusFacade(
+      await this.#run(this.#rpc().OpenAdmission({ doubts })),
+    );
   }
   async status(): Promise<StatusMessage> {
     return this.#statusFacade(await this.#run(this.#rpc().QueryStatus({})));

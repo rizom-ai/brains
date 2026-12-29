@@ -36,7 +36,7 @@ An app password:
 - is read-only unless you create it with **Allow saving changes**;
 - expires a year after it is created, and can be revoked in the same tab at any time;
 - is refused over plain HTTP, except on `localhost`;
-- stops working at once if its owner is suspended or lowered to Public.
+- stops working at once if its owner is suspended or lowered to Public. A suspension ends it for good: once reactivated, the owner creates a new one.
 
 Every request runs at the visibility of the app password's owner: a Trusted person sees public and shared entries, an Admin restricted ones too. Anything outside that is not listed and answers as a path that does not exist.
 

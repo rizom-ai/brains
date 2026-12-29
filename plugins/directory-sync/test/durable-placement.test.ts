@@ -138,6 +138,33 @@ describe("durable placement refusals", () => {
     }
   });
 
+  test("clears an export problem only once its own file is exported or gone", async () => {
+    const f = await fixture();
+    try {
+      await f.status.addExportResult({
+        exported: 0,
+        failed: 3,
+        errors: ["valid", "gone", "other"].map((entityId) => ({
+          entityType: "note",
+          entityId,
+          error: "disk unavailable",
+        })),
+      });
+      await f.status.recordIssue({
+        kind: "export",
+        message: "Entity export failed",
+      });
+      f.queue("valid");
+      f.queue("gone", "delete");
+      await f.dispatcher.settleBeforeCleanup();
+      expect((await f.status.getSnapshot()).issues.map((i) => i.path)).toEqual([
+        "note/other.md",
+      ]);
+    } finally {
+      await f.close();
+    }
+  });
+
   test("persists the issue before acknowledging and retries if status persistence fails", async () => {
     const f = await fixture();
     try {

@@ -138,6 +138,8 @@ export class GitBrokerServer {
    * to reconcile, and waiting there would be cost without safety.
    */
   #admission: AdmissionState;
+  /** How often an outcome may be on no record since this owner started. */
+  #doubts = 0;
   readonly #journal: GitBrokerJournal | null;
   readonly #scope = Effect.runSync(Scope.make());
   #socketIdentity: { dev: number; ino: number } | undefined;
@@ -161,9 +163,22 @@ export class GitBrokerServer {
     this.#admission = journal?.inheritedGeneration ? "reconciling" : "open";
   }
 
-  /** Reconciliation is complete; this owner may change the checkout again. */
-  openAdmission(): void {
+  /**
+   * Reconciliation of the doubts a role found is complete, and this owner may
+   * change the checkout again, unless another came since.
+   */
+  openAdmission(doubts: number): void {
+    if (doubts !== this.#doubts) {
+      throw new Error(
+        "Git broker journal failed again while it was being reconciled; mutation admission stays closed",
+      );
+    }
     this.#stepAdmission("reconciled");
+  }
+
+  #doubt(): void {
+    this.#doubts += 1;
+    this.#stepAdmission("doubt");
   }
 
   /** Once stopping, neither a late failure nor a late role changes that. */
@@ -288,10 +303,16 @@ export class GitBrokerServer {
           }),
         }),
       QueryStatus: () => Effect.sync(() => this.#status()),
-      OpenAdmission: () =>
-        Effect.sync(() => {
-          this.openAdmission();
-          return this.#status();
+      OpenAdmission: ({ doubts }) =>
+        Effect.try({
+          try: () => {
+            this.openAdmission(doubts);
+            return this.#status();
+          },
+          catch: (error): BrokerRpcFailure => ({
+            _tag: "BrokerError",
+            message: getErrorMessage(error),
+          }),
         }),
       ExecuteOperation: (payload) => this.#observe(payload),
     });
@@ -323,6 +344,7 @@ export class GitBrokerServer {
       evidenceComplete: this.#journal?.evidenceComplete ?? true,
       recoveryPending: this.#admission !== "open",
       admitsMutations: this.#admission === "open",
+      doubts: this.#doubts,
     };
   }
 
@@ -483,7 +505,7 @@ export class GitBrokerServer {
       // Nothing may execute unless ownership is durable. More importantly,
       // the correlated error keeps the caller from waiting forever on a
       // request the broker silently abandoned.
-      this.#stepAdmission("doubt");
+      this.#doubt();
       return {
         ok: false,
         error: new Error(
@@ -537,7 +559,7 @@ export class GitBrokerServer {
       // Git may already have changed the checkout. Without a durable settle
       // record its outcome is ambiguous, so fail closed and make that fact a
       // terminal correlated answer rather than losing completion again.
-      this.#stepAdmission("doubt");
+      this.#doubt();
       return {
         ok: false,
         error: new Error(

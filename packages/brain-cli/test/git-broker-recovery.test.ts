@@ -481,7 +481,7 @@ describe.skipIf(!LINUX)("a broker that crashes with work in flight", () => {
       mode: "full",
       reason: "missing-checkpoint",
     });
-    await replacement.openAdmission();
+    await replacement.openAdmission((await replacement.status()).doubts);
     const recoveredHealth = await createBrokerHealthCheck({
       probe: probeBrokerActivity(harness.socketPath),
     })();

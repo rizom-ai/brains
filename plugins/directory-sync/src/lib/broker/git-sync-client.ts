@@ -160,14 +160,20 @@ export class BrokerGitSync {
   }
 
   /**
-   * Report that this role has reconciled what the previous owner left.
+   * Reconcile what the owner has no whole record of, and have it admit
+   * changes again; nothing while it does already.
    *
-   * The broker cannot know this: the queue and the durable checkpoint live
-   * here, not there.
+   * The broker cannot know when that is done: the queue and the durable
+   * checkpoint live here, not there. It refuses when it lost track of
+   * something more meanwhile, which `replay` may have been too early for, and
+   * so does an owner that was replaced meanwhile.
    */
-  async openAdmission(): Promise<void> {
+  async reopenAdmission(replay: () => Promise<unknown>): Promise<void> {
     const connection = await this.#link();
-    await connection.openAdmission();
+    const { admitsMutations, doubts } = await connection.status();
+    if (admitsMutations) return;
+    await replay();
+    await connection.openAdmission(doubts);
   }
 
   hasRemote(): boolean {
