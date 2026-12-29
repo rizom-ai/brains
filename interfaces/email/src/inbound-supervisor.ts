@@ -5,6 +5,7 @@ import type {
   InboundEmailClientFactory,
   InboundEmailSelectedMailbox,
 } from "./inbound-email";
+import { inboundEmailMachine, type InboundEmailState } from "./inbound-machine";
 
 const BASE_BACKOFF_MS = 1_000;
 const MAX_BACKOFF_MS = 60_000;
@@ -43,209 +44,213 @@ interface InboundEmailConnection {
 export class InboundEmailSupervisor {
   private readonly options: InboundEmailSupervisorOptions;
   private readonly sleep: InboundEmailSleep;
-  private client: InboundEmailClient | undefined;
+  private state: InboundEmailState = "stopped";
+  private connection: InboundEmailConnection | undefined;
   private controller: AbortController | undefined;
   private loop: Promise<void> | undefined;
+  /** How this connection waits: as configured, until its IDLE fails. */
+  private mode: EmailImapConfig["pollMode"];
+  /** Connections lost since the last read that worked. */
+  private lost = 0;
+  /** Tries at the connection being made, on from those lost before it. */
+  private tries = 0;
+  /** Waits for the same held email. */
+  private heldWaits = 0;
 
   constructor(options: InboundEmailSupervisorOptions) {
     this.options = options;
     this.sleep = options.sleep ?? abortableSleep;
+    this.mode = options.config.pollMode;
   }
 
   isRunning(): boolean {
-    return this.controller !== undefined;
+    return this.state !== "stopped";
   }
 
   isConnected(): boolean {
-    return this.client !== undefined;
+    return this.connection !== undefined;
   }
 
   async start(): Promise<void> {
-    if (this.controller) return;
+    const connecting = inboundEmailMachine.next(this.state, "start");
+    if (!connecting) return;
 
+    this.state = connecting;
+    this.mode = this.options.config.pollMode;
+    this.lost = 0;
+    this.tries = 0;
+    this.heldWaits = 0;
     const controller = new AbortController();
+    const { signal } = controller;
     this.controller = controller;
     let client: InboundEmailClient | undefined;
     try {
       client = this.options.createClient(this.options.config);
       const selection = await this.connect(client);
-      if (isAborted(controller.signal)) {
+      if (isAborted(signal)) {
         await disconnectWithoutThrow(client);
         return;
       }
-      this.client = client;
+      this.connection = { client, selection };
       // The loop reads the backlog: after downtime that is every email since,
       // each one triaged, and nothing that starts after this daemon waits.
-      this.loop = this.observeLoop(
-        this.run({ client, selection }, controller.signal, true),
-        controller.signal,
-      );
+      this.take("read");
     } catch {
       if (client) await disconnectWithoutThrow(client);
-      if (isAborted(controller.signal)) return;
+      if (isAborted(signal)) return;
       this.options.logger.warn(
         "Inbound email initial connection failed; reconnecting",
       );
-      this.loop = this.observeLoop(
-        this.recover(0, controller.signal),
-        controller.signal,
-      );
+      this.take("lose");
     }
+    this.loop = this.observeLoop(this.run(signal), signal);
   }
 
   async stop(): Promise<void> {
-    const controller = this.controller;
-    const client = this.client;
-    const loop = this.loop;
+    const { controller, connection, loop } = this;
     this.controller = undefined;
     this.loop = undefined;
-    if (!controller && !client && !loop) return;
+    this.state = inboundEmailMachine.next(this.state, "stop") ?? this.state;
+    if (!controller && !connection && !loop) return;
 
     controller?.abort(new Error("Inbound email listener stopped"));
     let disconnectError: unknown;
-    if (client) {
+    if (connection) {
       try {
-        await client.disconnect();
+        await connection.client.disconnect();
       } catch (error) {
         disconnectError = error;
       }
     }
     await loop;
-    const latestClient = this.client;
-    if (latestClient && latestClient !== client) {
+    const latest = this.connection;
+    if (latest && latest.client !== connection?.client) {
       try {
-        await latestClient.disconnect();
+        await latest.client.disconnect();
       } catch (error) {
         disconnectError ??= error;
       }
     }
-    this.client = undefined;
+    this.connection = undefined;
 
     if (disconnectError) throw disconnectError;
   }
 
-  private async recover(
-    initialAttempt: number,
-    signal: AbortSignal,
-  ): Promise<void> {
-    const connection = await this.reconnect(undefined, initialAttempt, signal);
-    await this.run(connection, signal);
+  private take(step: Parameters<typeof inboundEmailMachine.take>[1]): void {
+    this.state = inboundEmailMachine.take(this.state, step);
   }
 
-  private async run(
-    initialConnection: InboundEmailConnection,
+  private async run(signal: AbortSignal): Promise<void> {
+    while (!isAborted(signal)) await this.advance(signal);
+  }
+
+  /** What the state the mailbox is in asks for, and the step it ends with. */
+  private async advance(signal: AbortSignal): Promise<void> {
+    const { connection } = this;
+    if (this.state === "reconnecting" || !connection)
+      return this.reconnect(signal);
+    if (this.state === "reading") return this.read(connection, signal);
+    if (this.state === "polling") return this.poll(connection, signal);
+    return this.idle(connection, signal);
+  }
+
+  private async read(
+    { client, selection }: InboundEmailConnection,
     signal: AbortSignal,
-    backlogUnread = false,
   ): Promise<void> {
-    let connection = initialConnection;
-    let mode = this.options.config.pollMode;
-    let reconnectAttempt = 0;
-    let heldAttempt = 0;
-    let intakeDue = backlogUnread;
-
-    while (!isAborted(signal)) {
-      if (intakeDue) {
-        intakeDue = false;
-      } else if (mode === "idle") {
-        try {
-          if (this.options.isHeld?.()) {
-            await this.waitForChangesOrRetry(
-              connection.client,
-              inboundEmailHeldRetryMs(heldAttempt),
-              signal,
-            );
-            heldAttempt += 1;
-          } else {
-            heldAttempt = 0;
-            await connection.client.waitForChanges(signal);
-          }
-        } catch {
-          if (isAborted(signal)) return;
-          mode = "interval";
-          this.options.logger.warn(
-            "Inbound email IDLE failed; falling back to interval polling",
-          );
-          continue;
-        }
-      } else {
-        try {
-          await this.sleep(this.options.config.pollIntervalMs, signal);
-        } catch {
-          if (isAborted(signal)) return;
-          this.options.logger.warn(
-            "Inbound email polling wait failed; reconnecting",
-          );
-          connection = await this.reconnect(
-            connection.client,
-            reconnectAttempt,
-            signal,
-          );
-          reconnectAttempt += 1;
-          mode = this.options.config.pollMode;
-          continue;
-        }
-      }
-
+    try {
+      const processed = await this.options.intake(client, selection);
+      this.lost = 0;
+      // An email got through, so what is held now is a new failure.
+      if (processed > 0) this.heldWaits = 0;
+    } catch {
       if (isAborted(signal)) return;
-      try {
-        const processed = await this.options.intake(
-          connection.client,
-          connection.selection,
-        );
-        reconnectAttempt = 0;
-        // An email got through, so what is held now is a new failure.
-        if (processed > 0) heldAttempt = 0;
-      } catch {
-        if (isAborted(signal)) return;
-        this.options.logger.warn("Inbound email polling failed; reconnecting");
-        connection = await this.reconnect(
-          connection.client,
-          reconnectAttempt,
+      this.options.logger.warn("Inbound email polling failed; reconnecting");
+      return this.lose(client);
+    }
+    if (!isAborted(signal)) this.wait();
+  }
+
+  /** Read: now it waits for the next email. */
+  private wait(): void {
+    if (this.mode !== "idle") return this.take("poll");
+    this.take(this.options.isHeld?.() ? "hold" : "idle");
+  }
+
+  private async idle(
+    { client }: InboundEmailConnection,
+    signal: AbortSignal,
+  ): Promise<void> {
+    try {
+      if (this.state === "holding") {
+        await this.waitForChangesOrRetry(
+          client,
+          inboundEmailHeldRetryMs(this.heldWaits),
           signal,
         );
-        reconnectAttempt += 1;
-        mode = this.options.config.pollMode;
+        this.heldWaits += 1;
+      } else {
+        this.heldWaits = 0;
+        await client.waitForChanges(signal);
       }
+    } catch {
+      if (isAborted(signal)) return;
+      this.mode = "interval";
+      this.options.logger.warn(
+        "Inbound email IDLE failed; falling back to interval polling",
+      );
+      return this.take("poll");
     }
+    if (!isAborted(signal)) this.take("read");
   }
 
-  private async reconnect(
-    previousClient: InboundEmailClient | undefined,
-    initialAttempt: number,
+  private async poll(
+    { client }: InboundEmailConnection,
     signal: AbortSignal,
-  ): Promise<InboundEmailConnection> {
-    if (previousClient) {
-      await disconnectWithoutThrow(previousClient);
-      if (this.client === previousClient) this.client = undefined;
+  ): Promise<void> {
+    try {
+      await this.sleep(this.options.config.pollIntervalMs, signal);
+    } catch {
+      if (isAborted(signal)) return;
+      this.options.logger.warn(
+        "Inbound email polling wait failed; reconnecting",
+      );
+      return this.lose(client);
     }
-    let attempt = initialAttempt;
+    if (!isAborted(signal)) this.take("read");
+  }
 
-    while (!isAborted(signal)) {
-      const retryInMs = inboundEmailBackoffMs(attempt);
-      this.options.logger.debug("Inbound email reconnect scheduled", {
-        retryInMs,
-      });
-      await this.sleep(retryInMs, signal);
-      if (isAborted(signal)) break;
+  private async lose(client: InboundEmailClient): Promise<void> {
+    this.tries = this.lost;
+    this.lost += 1;
+    this.take("lose");
+    await disconnectWithoutThrow(client);
+    if (this.connection?.client === client) this.connection = undefined;
+  }
 
-      let nextClient: InboundEmailClient | undefined;
-      try {
-        nextClient = this.options.createClient(this.options.config);
-        const selection = await this.connectAndIntake(nextClient);
-        if (isAborted(signal)) {
-          await disconnectWithoutThrow(nextClient);
-          break;
-        }
-        this.client = nextClient;
-        return { client: nextClient, selection };
-      } catch {
-        if (nextClient) await disconnectWithoutThrow(nextClient);
-        attempt += 1;
-        this.options.logger.warn("Inbound email reconnect failed");
-      }
+  /** One try at a new connection, after the wait that belongs to it. */
+  private async reconnect(signal: AbortSignal): Promise<void> {
+    const retryInMs = inboundEmailBackoffMs(this.tries);
+    this.options.logger.debug("Inbound email reconnect scheduled", {
+      retryInMs,
+    });
+    await this.sleep(retryInMs, signal);
+    if (isAborted(signal)) return;
+
+    let client: InboundEmailClient | undefined;
+    try {
+      client = this.options.createClient(this.options.config);
+      const selection = await this.connectAndIntake(client);
+      if (isAborted(signal)) return await disconnectWithoutThrow(client);
+      this.connection = { client, selection };
+    } catch {
+      if (client) await disconnectWithoutThrow(client);
+      this.tries += 1;
+      this.options.logger.warn("Inbound email reconnect failed");
+      return;
     }
-
-    throw new Error("Inbound email reconnect aborted");
+    this.mode = this.options.config.pollMode;
+    this.wait();
   }
 
   /**

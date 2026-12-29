@@ -1,5 +1,42 @@
 # @brains/core
 
+## 0.2.0-alpha.1284
+
+### Patch Changes
+
+- Updated dependencies [[`c501c01`](https://github.com/rizom-ai/brains/commit/c501c01f3e7bed44797a0ea54e23b144a3a2fafb)]:
+  - @brains/utils@0.2.0-alpha.1284
+  - @brains/recurring-checks@0.2.0-alpha.1284
+  - @brains/atproto-contracts@0.2.0-alpha.1284
+  - @brains/contracts@0.2.0-alpha.1284
+  - @brains/image@0.2.0-alpha.1284
+  - @brains/site-composition@0.2.0-alpha.1284
+  - @brains/http-host@0.2.0-alpha.1284
+  - @brains/plugins@0.2.0-alpha.1284
+  - @brains/runtime-state@0.2.0-alpha.1284
+  - @brains/scheduler@0.2.0-alpha.1284
+  - @brains/templates@0.2.0-alpha.1284
+  - @brains/operation-context@0.2.0-alpha.1284
+
+## 0.2.0-alpha.1283
+
+### Patch Changes
+
+- [#1214](https://github.com/rizom-ai/brains/pull/1214) [`7b1480f`](https://github.com/rizom-ai/brains/commit/7b1480f38461e749625d429ee961817b1c999e36) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The AI `webSearch` setting is removed. It set an Anthropic provider option the SDK does not read, so it never searched the web. No brain behaves differently.
+- Updated dependencies []:
+  - @brains/plugins@0.2.0-alpha.1283
+  - @brains/image@0.2.0-alpha.1283
+  - @brains/http-host@0.2.0-alpha.1283
+  - @brains/atproto-contracts@0.2.0-alpha.1283
+  - @brains/contracts@0.2.0-alpha.1283
+  - @brains/operation-context@0.2.0-alpha.1283
+  - @brains/site-composition@0.2.0-alpha.1283
+  - @brains/utils@0.2.0-alpha.1283
+  - @brains/recurring-checks@0.2.0-alpha.1283
+  - @brains/runtime-state@0.2.0-alpha.1283
+  - @brains/scheduler@0.2.0-alpha.1283
+  - @brains/templates@0.2.0-alpha.1283
+
 ## 0.2.0-alpha.1282
 
 ### Patch Changes

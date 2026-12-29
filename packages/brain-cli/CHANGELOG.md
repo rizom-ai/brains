@@ -1,5 +1,21 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1284
+
+### Patch Changes
+
+- [#2105](https://github.com/rizom-ai/brains/pull/2105) [`c501c01`](https://github.com/rizom-ai/brains/commit/c501c01f3e7bed44797a0ea54e23b144a3a2fafb) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An alert you dismiss stays dismissed when the brain is still sending it at that moment. Before, the send finishing put it back in the inbox.
+
+  `@brains/utils/state-machine` declares a state machine as data, and `@brains/utils/write-stored` changes a stored value only over the version it was made from.
+
+## 0.2.0-alpha.1283
+
+### Patch Changes
+
+- [#2099](https://github.com/rizom-ai/brains/pull/2099) [`cce3b20`](https://github.com/rizom-ai/brains/commit/cce3b208a16871a4483ebc6103a30fab5cdc9b17) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A task review now more often says from its first answer who should act, as in "Mina should follow up with the venue manager". The guide's own example left the name out. Brains that never edited the guide get the new version at their next start.
+
+- [#1214](https://github.com/rizom-ai/brains/pull/1214) [`7b1480f`](https://github.com/rizom-ai/brains/commit/7b1480f38461e749625d429ee961817b1c999e36) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The AI `webSearch` setting is removed. It set an Anthropic provider option the SDK does not read, so it never searched the web. No brain behaves differently.
+
 ## 0.2.0-alpha.1282
 
 ### Patch Changes
