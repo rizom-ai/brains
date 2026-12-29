@@ -344,6 +344,17 @@ export class ThreadStore {
       case "answer":
         return this.change(action.threadId, ({ entity, fields: now }) => {
           const remarks = decodeRemarks(entity.content);
+          const prior =
+            action.submissionId &&
+            remarks.find(
+              (remark) =>
+                remark.by === person.userId &&
+                remark.submissionId === action.submissionId,
+            );
+          if (prior) {
+            if (prior.text !== action.text) throw submissionConflict();
+            return undefined;
+          }
           if (remarks.length >= COMMENT_THREAD_LENGTH) {
             throw new CommentRefusal(
               "conflict",
@@ -354,7 +365,11 @@ export class ThreadStore {
             fields: now,
             content: encodeRemarks([
               ...remarks,
-              { ...this.mark(person), text: action.text },
+              {
+                ...this.mark(person),
+                text: action.text,
+                submissionId: action.submissionId,
+              },
             ]),
           };
         });
@@ -581,10 +596,32 @@ export class ThreadStore {
       resolved: false,
     };
     const content = encodeRemarks([
-      { ...this.mark(person), text: action.text },
+      {
+        ...this.mark(person),
+        text: action.text,
+        submissionId: action.submissionId,
+      },
     ]);
-    const id = await this.create(entry, fields, content, at, 1);
-    return threadOf(await this.thread(id));
+    // A lost receipt may be followed by an explicit retry in another second.
+    // Both attempts create conditionally under the same author-bound address.
+    const submission =
+      action.submissionId &&
+      `submission-${computeContentHash(JSON.stringify([person.userId, action.submissionId]))}`;
+    const id = await this.create(entry, fields, content, at, 1, submission);
+    const held = await this.thread(id);
+    if (submission) {
+      const first = decodeRemarks(held.entity.content)[0];
+      if (
+        held.fields.targetType !== action.entityType ||
+        held.fields.targetId !== action.entityId ||
+        isProposal(held.fields) ||
+        first?.by !== person.userId ||
+        first.submissionId !== action.submissionId ||
+        first.text !== action.text
+      )
+        throw submissionConflict();
+    }
+    return threadOf(held);
   }
 
   /** Create under the first free stamp of this second: `…Z`, `…Z-2`, `…Z-3`. */
@@ -594,8 +631,9 @@ export class ThreadStore {
     content: string,
     at: Date,
     attempt: number,
+    submission?: string,
   ): Promise<string> {
-    const stamp = threadStamp(at);
+    const stamp = submission ?? threadStamp(at);
     const id = threadId(
       fields.targetType,
       fields.targetId,
@@ -616,6 +654,7 @@ export class ThreadStore {
       });
       return id;
     } catch (error) {
+      if (submission && isWriteConflict(error)) return id;
       if (isWriteConflict(error) && attempt < MAX_SAME_SECOND) {
         return this.create(entry, fields, content, at, attempt + 1);
       }
@@ -646,15 +685,19 @@ export class ThreadStore {
    */
   private async change(
     id: string,
-    next: (held: Held) => {
-      content: string;
-      fields: CommentFields;
-      visibility?: BaseEntity["visibility"];
-    },
+    next: (held: Held) =>
+      | {
+          content: string;
+          fields: CommentFields;
+          visibility?: BaseEntity["visibility"];
+        }
+      | undefined,
     attempt = 1,
   ): Promise<CommentThread> {
     const held = await this.thread(id);
-    const { content, fields, visibility } = next(held);
+    const change = next(held);
+    if (!change) return threadOf(held);
+    const { content, fields, visibility } = change;
     const result = await this.deps.writes.updateEntity({
       entity: {
         ...held.entity,
@@ -751,6 +794,13 @@ function entryKey(thread: CommentThread): string {
 /** When something was last said in a thread. */
 function lastSaid(thread: CommentThread): string {
   return thread.remarks.at(-1)?.at ?? thread.created;
+}
+
+function submissionConflict(): CommentRefusal {
+  return new CommentRefusal(
+    "conflict",
+    "That submission is already in use. Review the thread before sending again.",
+  );
 }
 
 function noSuchThread(): CommentRefusal {

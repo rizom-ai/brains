@@ -60,7 +60,26 @@ export class CanvasSession {
     this.state = state;
     for (const fn of this.listeners) fn();
   }
-  open = (entry: EntityDetail, answer: string): void => {
+  application = (
+    entry: EntityDetail,
+    body: string,
+    sources: NonNullable<ChatCanvas["application"]>,
+  ): void => {
+    if (
+      entry.entityType !== "opportunity" ||
+      body.length > chatCanvasLimit ||
+      !sources.some(
+        (s) => s.entityType === entry.entityType && s.id === entry.id,
+      )
+    )
+      return;
+    this.open(entry, "", { body, application: sources });
+  };
+  open = (
+    entry: EntityDetail,
+    answer: string,
+    application?: Pick<ChatCanvas, "application" | "body">,
+  ): void => {
     if (this.state.document) return;
     this.change({
       entry,
@@ -73,6 +92,7 @@ export class CanvasSession {
         body: entry.body,
         cursor: 0,
         folded: false,
+        ...application,
       },
     });
   };

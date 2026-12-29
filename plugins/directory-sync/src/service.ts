@@ -3,6 +3,7 @@ import {
   recordConflictContract,
 } from "@brains/contracts";
 import { runtimeStateSyncBase } from "./lib/sync-base";
+import { resolve } from "node:path";
 import type { DirectorySyncContext } from "./lib/sync-context";
 import type { FirstPartyJobHandler } from "@brains/sdk/internal/service-runtime";
 import type { Logger } from "@brains/utils/logger";
@@ -14,6 +15,7 @@ import {
   probeBrokerActivity,
 } from "./lib/broker/health";
 import { resolveGitRemoteUrl } from "./lib/git-options";
+import { checkoutBranch } from "./lib/local-checkout";
 import { GIT_CONNECT_REFUSED } from "./lib/git-connect-refusal";
 import {
   createOwnerRecoveryReplay,
@@ -23,6 +25,8 @@ import type { IGitSync } from "./types";
 import type { DirectorySyncConfig } from "./types";
 import { DirectorySyncStatusFormatter } from "./formatters/directorySyncStatusFormatter";
 import { directorySyncStatusSchema } from "./schemas";
+import { directorySyncGitConfigSchema } from "./types/config";
+import { getErrorMessage } from "@brains/utils/error";
 import { DirectorySyncRequestJobHandler } from "./handlers";
 import {
   classJob,
@@ -78,10 +82,11 @@ export function resolveRuntimeSyncPath(options: {
 
 /**
  * Directory sync as it runs in one process: the brain's records mirrored to
- * a directory and, with Git configured, to the checkout the git broker
- * owns. Its class's lifecycle, on the service runtime: `register` where
- * the class registered, `ready` once the brain is ready, `shutdown` when
- * the package shuts down.
+ * a directory, which is the checkout the git broker owns: with a remote it
+ * syncs with that, without one the broker keeps its history here. Its
+ * class's lifecycle, on the service runtime: `register` where the class
+ * registered, `ready` once the brain is ready, `shutdown` when the package
+ * shuts down.
  */
 export class DirectorySyncService {
   private readonly config: DirectorySyncConfig;
@@ -117,7 +122,7 @@ export class DirectorySyncService {
   private stopInitialSync?: () => Promise<void>;
   /** Shared through runtime-state: a pull records, a delete job completes. */
   private readonly pendingDeletes: PendingDeleteRegistry;
-  /** Set when this start refused to connect the configured repository. */
+  /** Why this start runs without Git, though a checkout was asked for. */
   private gitConnectRefusal: string | undefined;
 
   private readonly delegatedGit: boolean;
@@ -245,7 +250,7 @@ export class DirectorySyncService {
     if (!common) throw new Error("Directory sync registered out of order");
     const { syncPath, recovery } = common;
 
-    if (this.isGitConfigured()) {
+    if (this.usesGit()) {
       await this.registerGit(context, syncPath, recovery);
     } else {
       await recovery.requiresRepository();
@@ -284,7 +289,7 @@ export class DirectorySyncService {
     const syncPath = resolveRuntimeSyncPath({
       configuredSyncPath: this.config.syncPath,
       dataDir: context.dataDir,
-      gitConfigured: this.isGitConfigured(),
+      gitConfigured: this.usesGit(),
       gitBrokerCheckout: context.gitBrokerCheckout,
     });
     this.directorySync = this.createDirectorySync(context, syncPath);
@@ -329,15 +334,13 @@ export class DirectorySyncService {
       );
     }
 
-    if (this.config.git && !this.isGitConfigured()) {
-      this.logger.debug(
-        "Git block present but no repo/gitUrl configured — git sync disabled",
-      );
+    if (!this.usesGit()) {
+      this.logger.debug("No checkout owner for this brain: files only");
     }
 
     // The Git sync request, declared with the other jobs: the runtime
     // registers them before Git connects.
-    if (this.isGitConfigured()) {
+    if (this.usesGit()) {
       this.syncRequestJob = classJob(
         "sync-request",
         new DirectorySyncRequestJobHandler(
@@ -358,7 +361,7 @@ export class DirectorySyncService {
     context.runtime.operationalHealth("git-progress", () =>
       this.requireOperationStatus().getOperationalHealth(),
     );
-    if (this.isGitConfigured()) {
+    if (this.usesGit()) {
       // Refused at this start, or by a sync that first reached it since.
       context.runtime.operationalHealth("git-connection", async () => {
         const refusal =
@@ -373,7 +376,7 @@ export class DirectorySyncService {
     // its own sync run; the second is whether a checkout owner answers at
     // all, and whether it is still carrying work a previous owner left.
     const socketPath = context.gitBrokerSocket;
-    if (!this.isGitConfigured() || socketPath === undefined) return;
+    if (!this.usesGit() || socketPath === undefined) return;
     context.runtime.operationalHealth(
       "git-broker",
       createBrokerHealthCheck({
@@ -420,10 +423,11 @@ export class DirectorySyncService {
       // intentionally after inherited-work replay: a replacement starts with
       // mutation admission closed, so doing this first would prevent the role
       // from ever reaching the reconciliation that opens it.
-      const refusal = await connected.initialize();
+      const refusal = await this.initializeCheckout(connected);
       if (refusal) {
         this.gitSync = undefined;
         await connected.cleanup();
+        this.gitConnectRefusal = refusal;
         return undefined;
       }
       return connected;
@@ -435,9 +439,15 @@ export class DirectorySyncService {
     if (!context.executionOnly) {
       await this.requireOperationStatus().clearIssues(["connection"]);
     }
-    this.logger.info("Git integration enabled", {
-      repo: this.config.git?.repo,
-    });
+    if (this.isGitConfigured()) {
+      this.logger.info("Git integration enabled", {
+        repo: this.config.git?.repo,
+      });
+    } else {
+      this.logger.info(
+        "Keeping local history of the content, without a remote",
+      );
+    }
 
     if (!context.executionOnly && !this.config.initialSync) {
       await this.replayAtStartup(context, gitSync, recovery);
@@ -445,24 +455,41 @@ export class DirectorySyncService {
   }
 
   /**
+   * Prepare the checkout, or answer why this start runs without it. A brain
+   * that asked for a remote does not start when that fails; one that asked
+   * for none starts without history rather than not at all.
+   */
+  private async initializeCheckout(
+    gitSync: BrokerGitSync,
+  ): Promise<string | undefined> {
+    if (this.isGitConfigured()) {
+      return (await gitSync.initialize()) ? GIT_CONNECT_REFUSED : undefined;
+    }
+    try {
+      await gitSync.initialize();
+      return undefined;
+    } catch (error) {
+      return `No history is kept of the content: ${getErrorMessage(error)}`;
+    }
+  }
+
+  /**
    * The content directory and the repository both hold content and nobody
-   * said which to keep. Nothing was checked out, cleaned or deleted; this
-   * start runs on the brain's own content as a brain without Git does, and
-   * says so wherever an operator looks.
+   * said which to keep, or the directory cannot hold local history. Nothing
+   * was checked out, cleaned or deleted; this start runs on the brain's own
+   * files alone, and says so wherever an operator looks.
    */
   private async refuseGitConnection(
     context: DirectorySyncContext,
     recovery: InterruptedPullRecovery,
   ): Promise<void> {
-    this.gitConnectRefusal = GIT_CONNECT_REFUSED;
-    this.logger.error(GIT_CONNECT_REFUSED, {
-      repo: this.config.git?.repo,
-    });
+    const reason = this.gitConnectRefusal ?? GIT_CONNECT_REFUSED;
+    this.logger.error(reason, { repo: this.config.git?.repo });
     await recovery.requiresRepository();
     if (context.executionOnly) return;
     await this.requireOperationStatus().recordIssue({
       kind: "connection",
-      message: GIT_CONNECT_REFUSED,
+      message: reason,
     });
   }
 
@@ -523,8 +550,11 @@ export class DirectorySyncService {
         logger: this.logger,
         // A revoked owner credential must not lock its owner out of Studio.
         // Scan locally first; the periodic and manual runs do the transfers.
+        // Local history has none, so a scan is all of it.
         gitSync:
-          this.gitSync && !this.delegatedGit ? this.gitSyncFacade : undefined,
+          this.gitSync?.hasRemote() && !this.delegatedGit
+            ? this.gitSyncFacade
+            : undefined,
         reconciliation: this.gitSync
           ? this.requireGitReconciliation()
           : undefined,
@@ -584,7 +614,10 @@ export class DirectorySyncService {
       context: this.getContext(),
       pluginId: this.context.pluginId,
       gitSync: this.gitSync ? this.gitSyncFacade : undefined,
-      gitConnectRefusal: (): string | undefined => this.gitConnectRefusal,
+      gitConnectRefusal: (): string | undefined =>
+        this.isGitConfigured() ? this.gitConnectRefusal : undefined,
+      noHistory: (): string | undefined =>
+        this.isGitConfigured() ? undefined : this.gitConnectRefusal,
       operationStatus: this.operationStatus,
     };
   }
@@ -641,6 +674,25 @@ export class DirectorySyncService {
     return directorySync;
   }
 
+  /**
+   * Whether this start works on a checkout: one with a remote, or the
+   * content directory itself for local history. The supervisor decides the
+   * latter by starting an owner for it; a role without one keeps files only.
+   */
+  private usesGit(): boolean {
+    if (this.isGitConfigured()) return true;
+    const { gitBrokerSocket, gitBrokerCheckout, dataDir } = this.context;
+    return (
+      gitBrokerSocket !== undefined &&
+      gitBrokerCheckout !== undefined &&
+      // Studio's connection decides for itself when its checkout exists.
+      this.config.ownerGit === undefined &&
+      // Never move a brain's content to where the owner happens to look.
+      resolve(this.config.syncPath ?? dataDir) === resolve(gitBrokerCheckout)
+    );
+  }
+
+  /** Whether a remote is configured. */
   private isGitConfigured(): boolean {
     return (
       this.config.git !== undefined &&
@@ -676,9 +728,7 @@ export class DirectorySyncService {
     syncPath: string,
     directorySync: DirectorySync,
   ): Promise<BrokerGitSync> {
-    const git = this.config.git;
-    if (!git) throw new Error("Git configuration is unavailable");
-
+    const git = this.config.git ?? directorySyncGitConfigSchema.parse({});
     const attached: { gitSync?: BrokerGitSync } = {};
     const replacementRecovery = this.getContext().executionOnly
       ? undefined
@@ -701,7 +751,9 @@ export class DirectorySyncService {
     const gitSync = await connectGitSync({
       socketPath: this.getContext().gitBrokerSocket,
       checkoutPath: syncPath,
-      branch: git.branch,
+      branch: this.isGitConfigured()
+        ? git.branch
+        : await checkoutBranch(syncPath, git.branch),
       remoteUrl: resolveGitRemoteUrl({
         logger: this.logger,
         dataDir: syncPath,

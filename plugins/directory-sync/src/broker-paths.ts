@@ -8,6 +8,7 @@ export {
 } from "./lib/broker/env";
 export {
   gitBrokerRuntimeDir,
+  fitsUnixSocket,
   gitBrokerSocketPath,
   resolveCheckoutPath,
 } from "./lib/broker/paths";

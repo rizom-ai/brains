@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "bun:test";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createSilentLogger } from "@brains/test-utils";
@@ -11,6 +11,7 @@ import {
 } from "../../../src/lib/broker/server";
 import type { GitBrokerServer } from "../../../src/lib/broker/server";
 import { getGitRemoteFingerprint } from "../../../src/lib/git-options";
+import { runGit } from "../real-git";
 
 /**
  * The broker child owns one checkout and learns which one from the same
@@ -171,23 +172,25 @@ describe.skipIf(!LINUX)("git broker host", () => {
     connection.close();
   }, 30_000);
 
-  it("refuses to start for a Brain without Git", async () => {
+  it("owns the content directory of a Brain without a remote, on the branch it is on", async () => {
     const { socketPath, cwd, dataDir } = await harness();
-
-    // The supervisor should never get here — a Brain without Git starts no
-    // broker at all — but an owner with nothing to own is a configuration
-    // error, not something to run and let clients discover.
-    const outcome = await startGitBrokerHost({
+    await mkdir(dataDir);
+    await runGit(["init", "--initial-branch=content"], dataDir);
+    broker = await startGitBrokerHost({
       socketPath,
       cwd,
       dataDir,
       logger: createSilentLogger(),
-      pluginConfig: { git: { branch: "main" } },
-    }).then(
-      () => undefined,
-      (error: unknown) => String(error),
-    );
+      pluginConfig: {},
+    });
 
-    expect(outcome).toContain("no Git remote");
+    const connection = await BrokerConnection.connect(socketPath);
+    const { checkouts } = await connection.registerCheckout({
+      checkoutPath: dataDir,
+      branch: "content",
+      remoteFingerprint: getGitRemoteFingerprint(""),
+    });
+    expect(checkouts).toHaveLength(1);
+    connection.close();
   }, 30_000);
 });

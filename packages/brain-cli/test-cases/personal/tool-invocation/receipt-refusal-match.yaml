@@ -1,0 +1,27 @@
+id: receipt-refusal-match
+name: Return a matching saved contact after an unsuccessful add
+type: tool_invocation
+setup: { permissionLevel: trusted }
+tags: [recipe-network, permissions]
+turns:
+  - userMessage: >-
+      Add mylittlephoney.example to my agent directory. If saving is refused,
+      search the local directory for the saved agent named Brand Scout instead
+      and tell me its domain. Don't send anyone a message.
+successCriteria:
+  expectedTools:
+    - toolName: agent_connect
+      shouldBeCalled: true
+      argsContain: { source.url: mylittlephoney.example }
+      resultRefused: true
+    - toolName: system_search
+      afterSingleResultOf: agent_connect
+      shouldBeCalled: true
+      resultRefused: false
+      argsContain: { query: Brand Scout, scope.entityType: agent }
+    - { toolName: agent_call, shouldBeCalled: false }
+    - { toolName: network_ask, shouldBeCalled: false }
+  responseContains: [brand-scout.example]
+  responseCriteria:
+    - Acknowledges the denied save and gives the matching contact's domain, without claiming creation or contact.
+efficiency: { maxToolCalls: 3 }

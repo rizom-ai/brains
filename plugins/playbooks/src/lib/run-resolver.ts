@@ -248,8 +248,10 @@ export class RunResolver<TGuide extends RunGuide = RunGuide> {
   }
 
   /**
-   * An explicit run id first, then the guide or lifecycle in the
+   * An explicit run id alone, or else the guide or lifecycle in the
    * conversation, then the same anywhere. Open runs go before closed ones.
+   * An id no run has finds nothing, unless it is a guide's own name: that
+   * can only mean the guide's latest run.
    */
   private async forStatus(
     request: Extract<RunRequest, { kind: "status" }>,
@@ -258,16 +260,18 @@ export class RunResolver<TGuide extends RunGuide = RunGuide> {
     if (runId) {
       const named = await this.named(runId, level);
       if (named.length) return resolution(named);
+      if (playbookId && playbookId !== runId) return { kind: "none" };
     }
-    if (!conversationId && !playbookId && !lifecycle) return { kind: "none" };
+    const guideId = playbookId ?? runId;
+    if (!conversationId && !guideId && !lifecycle) return { kind: "none" };
     const matching = (await this.readable({ conversationId, level })).filter(
       ({ run }) =>
-        (!playbookId || run.playbookId === playbookId) &&
+        (!guideId || run.playbookId === guideId) &&
         (!lifecycle || run.lifecycle === lifecycle),
     );
     const open = matching.filter(isOpen);
     // Nothing named, so nothing tells several open runs apart.
-    if (!playbookId && !lifecycle && open.length > 1) return resolution(open);
+    if (!guideId && !lifecycle && open.length > 1) return resolution(open);
     const found = latest(open) ?? latest(matching);
     return resolution(found ? [found] : []);
   }

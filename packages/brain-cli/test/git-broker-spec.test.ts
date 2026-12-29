@@ -31,22 +31,73 @@ describe("git broker spec", () => {
     }
   });
 
-  it("starts no broker for a Brain without Git", () => {
-    expect(resolveGitBrokerSpec("/brain", { brain: "brain" })).toBeUndefined();
+  it("owns the content directory of a Brain without a remote, for its local history", () => {
+    const local = {
+      socketPath: join("/brain", ".brain-runtime", "git-broker.sock"),
+      checkoutPath: join("/brain", "brain-data"),
+    };
+    expect(
+      resolveGitBrokerSpec("/brain", { brain: "brain", bundles: ["core"] }),
+    ).toEqual(local);
+    // A git block that names no remote is the same.
     expect(
       resolveGitBrokerSpec("/brain", {
         brain: "brain",
-        plugins: { "directory-sync": { autoSync: true } },
-      }),
-    ).toBeUndefined();
-    // A git block that names no remote is the "git sync disabled" case the
-    // plugin already logs; there is nothing to own.
-    expect(
-      resolveGitBrokerSpec("/brain", {
-        brain: "brain",
+        bundles: ["core"],
         plugins: { "directory-sync": { git: { branch: "main" } } },
       }),
+    ).toEqual(local);
+    // Another definition says it runs directory sync by configuring it.
+    expect(
+      resolveGitBrokerSpec("/brain", {
+        brain: "@example/brain",
+        plugins: { "directory-sync": { autoSync: true } },
+      }),
+    ).toEqual(local);
+  });
+
+  it("starts no broker for a Brain that runs no directory sync", () => {
+    expect(
+      resolveGitBrokerSpec("/brain", { brain: "@example/brain" }),
     ).toBeUndefined();
+    expect(
+      resolveGitBrokerSpec("/brain", {
+        brain: "brain",
+        bundles: ["core"],
+        remove: ["directory-sync"],
+      }),
+    ).toBeUndefined();
+  });
+
+  it("keeps no local history where the checkout would contain the socket", () => {
+    expect(
+      resolveGitBrokerSpec("/brain", {
+        brain: "brain",
+        bundles: ["core"],
+        plugins: { "directory-sync": { syncPath: "." } },
+      }),
+    ).toBeUndefined();
+  });
+
+  it("starts a Brain without a remote where no socket address fits, without history", () => {
+    const deep = join("/", "x".repeat(120));
+    const previous = process.env["TMPDIR"];
+    process.env["TMPDIR"] = join("/", "t".repeat(80));
+    try {
+      expect(
+        resolveGitBrokerSpec(deep, { brain: "brain", bundles: ["core"] }),
+      ).toBeUndefined();
+      // One that asked for a remote still hears from the broker why not.
+      expect(
+        resolveGitBrokerSpec(deep, {
+          brain: "brain",
+          plugins: { "directory-sync": { git: { repo: "example/content" } } },
+        }),
+      ).toBeDefined();
+    } finally {
+      if (previous === undefined) delete process.env["TMPDIR"];
+      else process.env["TMPDIR"] = previous;
+    }
   });
 
   it("doesn't start an idle broker before Studio connects or displace a deployment remote", async () => {

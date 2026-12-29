@@ -224,6 +224,72 @@ describe("owner GitHub content sync", () => {
       await app.close();
     }
   });
+  it("takes along the history the brain kept without a remote", async () => {
+    const dataDir = await directory();
+    const base = { dataDir, timeoutMs: 2000, logger: createSilentLogger() };
+    const local = new CheckoutOperationExecutor({
+      ...base,
+      branch: "main",
+      remoteUrl: "",
+      remoteFingerprint: "local",
+      authorName: "Brain",
+      authorEmail: "brain@localhost",
+    });
+    await writeFile(join(dataDir, "note.md"), "keep this");
+    await local.execute({ name: "initialize" });
+    const git = simpleGit(dataDir);
+    const kept = (await git.revparse(["HEAD"])).trim();
+    const api = github();
+    const app = await install(dataDir);
+    try {
+      const save = {
+        action: "save",
+        revision: 0,
+        input: { ...input, branch: "content" },
+      };
+      expect((await app.call(save)).ok).toBe(true);
+      const account: OwnerGitAccount = {
+        repo,
+        branch: "content",
+        repositoryId: 42,
+        interval: 5,
+        token: input.token,
+      };
+      const config = await approvedCheckout(base, policy, async () => account);
+      if (!config?.owner) throw new Error("Missing owner");
+      const broker = new CheckoutOperationExecutor(config);
+      await broker.execute({ name: "initialize" });
+
+      expect((await git.revparse(["content"])).trim()).toBe(kept);
+      expect(await broker.execute({ name: "get-status" })).toMatchObject({
+        branch: "content",
+        connected: true,
+        ahead: 1,
+      });
+      // Bound, on the approved branch and to the approved address.
+      await config.owner.authorize();
+    } finally {
+      api.restore();
+      await app.close();
+    }
+  });
+  it("still refuses a checkout that names an earlier remote", async () => {
+    const dir = await directory();
+    const git = simpleGit(dir);
+    await git.init();
+    await git.addRemote("origin", "https://elsewhere.invalid/old.git");
+    await writeFile(join(dir, ".git", "brains-awaiting-repository"), "");
+    const api = github();
+    const app = await install(dir);
+    try {
+      expect(
+        (await app.call({ action: "save", revision: 0, input })).status,
+      ).toBe(422);
+    } finally {
+      api.restore();
+      await app.close();
+    }
+  });
   it("initializes in place without fetching and gates each transfer on the current credential, private ID and exact push destination", async () => {
     const dataDir = await directory();
     const base = { dataDir, timeoutMs: 2000, logger: createSilentLogger() };

@@ -17,9 +17,10 @@ import {
   entityDetailQueryOptions,
   entityListQueryOptions,
   entitySchemaQueryOptions,
+  studioKeys,
 } from "./queries";
 import { emptyDraft, studioPrincipalId } from "./ui-utils";
-import { readErrorMessage } from "./read-error";
+import { isWithdrawn, readErrorMessage } from "./read-error";
 
 import { collectionQuery, collectionSearch } from "./collection-url-query";
 
@@ -27,8 +28,23 @@ import type { Dispatch, RefObject, SetStateAction } from "react";
 import type { QueryClient } from "@tanstack/react-query";
 import type { RouterHistory } from "@tanstack/react-router";
 import type { StudioPathTarget } from "../../src/studio-paths";
-import type { EntityTypeInfo, StudioApi } from "./api";
+import type { EntityPage, EntityTypeInfo, StudioApi } from "./api";
 import type { PendingOpenState } from "./use-studio-navigation-actions";
+
+/** A denied detail must not linger as a previously loaded search result. */
+function withdraw(client: QueryClient, type: string, id: string): void {
+  const queryKey = studioKeys.entities(type);
+  void client.cancelQueries({ queryKey });
+  client.setQueriesData<EntityPage>({ queryKey }, (page) => {
+    if (!page?.entities.some((row) => row.id === id)) return page;
+    return {
+      ...page,
+      entities: page.entities.filter((row) => row.id !== id),
+      total: Math.max(0, page.total - 1),
+    };
+  });
+  void client.invalidateQueries({ queryKey });
+}
 
 export interface EntityOpenerInput {
   api: StudioApi;
@@ -277,6 +293,8 @@ export function useEntityOpener(input: EntityOpenerInput): EntityOpener {
         return undefined;
       })
       .catch((error: unknown) => {
+        if (routeEntityId && isWithdrawn(error))
+          withdraw(queryClient, entityType, routeEntityId);
         if (active && requestId === openRequestId.current) {
           setLoadError(readErrorMessage(error));
         }
@@ -349,6 +367,7 @@ export function useEntityOpener(input: EntityOpenerInput): EntityOpener {
           setFieldAssistState({ kind: "idle" });
         })
         .catch((error: unknown) => {
+          if (isWithdrawn(error)) withdraw(queryClient, requestedType, id);
           if (requestId === openRequestId.current) {
             setLoadError(readErrorMessage(error));
           }

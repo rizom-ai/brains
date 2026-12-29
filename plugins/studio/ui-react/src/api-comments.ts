@@ -6,12 +6,13 @@ import {
   type CommentAction,
   type CommentThread,
 } from "@brains/contracts";
-import type { StudioRequests } from "./api-request";
+import { jsonWrite, type StudioRequests } from "./api-request";
 
 /** An entry's threads of comments, as the signed-in person may see them. */
 export interface EntryComments {
   /** Whether this brain keeps comments at all. */
   available: boolean;
+  seen?: string | undefined;
   threads: CommentThread[];
   /** What the brain proposes as threads, for this person to accept or dismiss. */
   proposals: CommentThread[];
@@ -20,6 +21,7 @@ export interface EntryComments {
 }
 const entryCommentsSchema: z.ZodType<EntryComments> = z.object({
   available: z.boolean(),
+  seen: z.string().min(1).max(100).optional(),
   threads: z.array(commentThreadSchema),
   proposals: z.array(commentThreadSchema),
   me: z.string(),
@@ -77,11 +79,20 @@ export class StudioCommentsApi {
    * Open, answer, resolve, reopen, attach or remove a thread of comments;
    * accept or dismiss one the brain proposes.
    */
-  async commentAct(action: CommentAction): Promise<CommentThread | undefined> {
+  async commentAct(
+    action: CommentAction,
+    principal?: string,
+  ): Promise<CommentThread | undefined> {
+    const init = jsonWrite(action);
+    if (principal) {
+      const headers = new Headers(init.headers);
+      headers.set("X-Studio-Principal", principal);
+      init.headers = headers;
+    }
     return commentActContract.response.parse(
-      await this.requests.sendJson<unknown>(
+      await this.requests.requestJson<unknown>(
         this.requests.path("comments"),
-        action,
+        init,
       ),
     ).thread;
   }

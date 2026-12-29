@@ -12,6 +12,7 @@ import { toSyncRelativePath } from "./path-utils";
  * directory on disk.
  */
 export {
+  buildEntityPath,
   containmentOf,
   getEntityFileExtension,
   isVersionPath,

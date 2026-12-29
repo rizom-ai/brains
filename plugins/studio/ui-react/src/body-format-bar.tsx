@@ -161,6 +161,7 @@ export function BodyFormatBar(props: {
   view: EditorView | null;
   /** Whether the writing has the focus: on a phone, when the bar shows. */
   writing: boolean;
+  onComment?: (() => void) | undefined;
   modeLabel?: string;
   onToggleMode?: () => void;
 }): ReactElement {
@@ -290,32 +291,42 @@ export function BodyFormatBar(props: {
       </span>
       {/* On a phone: the / menu, and Done to put the keyboard away. */}
       <span {...stylex.props(f.phoneOnly)}>
-        {props.onToggleMode && props.modeLabel && (
-          <Tool label={props.modeLabel} onRun={props.onToggleMode}>
-            M↓
+        {props.onComment ? (
+          <Tool label="Comment on these words" onRun={props.onComment}>
+            <span {...stylex.props(f.askLabel)}>Comment</span>
           </Tool>
+        ) : (
+          <>
+            {props.onToggleMode && props.modeLabel && (
+              <Tool label={props.modeLabel} onRun={props.onToggleMode}>
+                M↓
+              </Tool>
+            )}
+            <Tool
+              label="More blocks"
+              onRun={() => {
+                if (!view) return;
+                const line = view.state.doc.lineAt(
+                  view.state.selection.main.head,
+                );
+                const insert = line.text.trim() ? "\n/" : "/";
+                const at = line.text.trim() ? line.to : line.from;
+                view.dispatch({
+                  changes: {
+                    from: at,
+                    to: line.text.trim() ? at : line.to,
+                    insert,
+                  },
+                  selection: { anchor: at + insert.length },
+                });
+                view.focus();
+                startCompletion(view);
+              }}
+            >
+              /
+            </Tool>
+          </>
         )}
-        <Tool
-          label="More blocks"
-          onRun={() => {
-            if (!view) return;
-            const line = view.state.doc.lineAt(view.state.selection.main.head);
-            const insert = line.text.trim() ? "\n/" : "/";
-            const at = line.text.trim() ? line.to : line.from;
-            view.dispatch({
-              changes: {
-                from: at,
-                to: line.text.trim() ? at : line.to,
-                insert,
-              },
-              selection: { anchor: at + insert.length },
-            });
-            view.focus();
-            startCompletion(view);
-          }}
-        >
-          /
-        </Tool>
         <button
           type="button"
           {...stylex.props(f.done)}

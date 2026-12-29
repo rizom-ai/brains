@@ -41,7 +41,7 @@ import type {
 import type { AccountRoom, AccountRoomMember } from "./account-rooms";
 import type { DeviceProcess } from "./devices/device-client";
 import type { RoomMessage } from "./devices/protocol";
-import { listAsDirect } from "./direct-chats";
+import { listAsDirect, directAudience, joinedDirect } from "./direct-chats";
 import { RoomFeed } from "./room-feed";
 import { RoomGlimpses } from "./room-glimpses";
 import {
@@ -61,7 +61,7 @@ import {
   writerOf,
 } from "./room-messages";
 import { withoutHearts } from "./display-names";
-import type { TeamPerson } from "./team-person";
+import { isOther, viewOf, type TeamPerson } from "./team-person";
 import { RoomActivity } from "./room-activity";
 import { isBrainBot, serverOf, type VisitingTeams } from "./visiting-teams";
 
@@ -576,6 +576,13 @@ export class TeamRooms {
       kind,
       name: room.name ?? (kind === "brain" ? brain.name : names.join(", ")),
       access: "ready",
+      ...(kind === "person" &&
+        directAudience(
+          present,
+          asker.accounts,
+          others[0],
+          (id) => isBrainBot(id) || this.deps.isDoor(id),
+        )),
       ...(room.about && { about: room.about }),
       ...(teams.length > 0 && { teams }),
       people: [
@@ -839,6 +846,19 @@ export class TeamRooms {
   async send(input: RoomSendRequest): Promise<string> {
     const { userId, roomId, sendId, text, mentions = [], replyTo } = input;
     const matrixUserId = await this.enter(userId);
+    if (input.directRecipient) {
+      const room = joinedDirect(
+        await this.deps.accountRooms(userId),
+        roomId,
+        matrixUserId,
+      );
+      if (
+        !room ||
+        this.describe(room, this.personOf(userId))?.directRecipient !==
+          input.directRecipient
+      )
+        throw new Error(CLOSED);
+    }
     if (input.thread) await this.target(matrixUserId, roomId, input.thread);
     const mentioned = mentions.flatMap(
       (id) =>
@@ -965,23 +985,11 @@ export class TeamRooms {
 
 const CLOSED = "This room is not open to you";
 
-function viewOf(person: TeamPerson, asker?: TeamPerson): RoomPerson {
-  const { userId, name, accounts } = person;
-  return {
-    id: accounts[0] ?? userId,
-    name,
-    ...(person.userId === asker?.userId && { is: "you" as const }),
-  };
-}
-
 function presentIn(room: AccountRoom): Set<string> {
   return new Set(
     room.members.filter(({ present }) => present).map(({ id }) => id),
   );
 }
-
-/** Neither the one who asks nor this brain. */
-const isOther = ({ is }: RoomPerson): boolean => is !== "you" && is !== "brain";
 
 function localpart(matrixUserId: string): string {
   return matrixUserId.replace(/^@/, "").split(":")[0] ?? matrixUserId;

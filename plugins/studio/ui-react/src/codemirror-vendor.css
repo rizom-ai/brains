@@ -32,8 +32,12 @@
     color-mix(in srgb, var(--console-warn) 65%, transparent);
   border-radius: 2px;
 }
+/* Overlapping threads must not stack translucent fills over the text. */
+[data-editor="codemirror6"] .cm-comment .cm-comment {
+  background: transparent;
+}
 [data-editor="codemirror6"] .cm-comment-active {
-  background: color-mix(in srgb, var(--console-warn) 42%, transparent);
+  background: color-mix(in srgb, var(--console-warn) 32%, transparent);
   border-bottom-color: var(--console-warn);
 }
 @media (max-width: 900px) {

@@ -3,6 +3,8 @@ import * as stylex from "@stylexjs/stylex";
 /** The Chat page's frame: the room that holds the conversations and the open one, and the starters on an empty page. */
 export const chatFrameStyles: Record<
   | "canvas"
+  | "nextSteps"
+  | "followLine"
   | "canvasBody"
   | "shell"
   | "root"
@@ -28,6 +30,28 @@ export const chatFrameStyles: Record<
     overflowY: "auto",
     overflowWrap: "anywhere",
     flexShrink: 0,
+  },
+  /** What can be done next, between an answer and the message field. */
+  nextSteps: {
+    display: "grid",
+    gap: 8,
+    marginBottom: 10,
+    paddingBlock: 10,
+    paddingInline: 14,
+    borderRadius: 10,
+    backgroundColor: "var(--console-card-soft)",
+    maxHeight: "38dvh",
+    overflowY: "auto",
+    overflowWrap: "anywhere",
+  },
+  /** How following stands: one quiet line. */
+  followLine: {
+    display: "flex",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: 10,
+    fontSize: 14,
+    ":not(:empty)": { marginBottom: 10 },
   },
   canvasBody: { height: "20dvh", resize: "vertical", lineHeight: 1.6 },
   shell: {

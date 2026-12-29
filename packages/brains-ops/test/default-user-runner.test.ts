@@ -75,6 +75,20 @@ describe("createDefaultUserRunner", () => {
     expect(result.contentRepoFiles?.[0]?.content).not.toContain("kind:");
   });
 
+  it("gives a user without a content repo no Git remote and nothing to seed", async () => {
+    const { contentRepo: _repo, ...user } = baseUser;
+
+    const result = await createDefaultUserRunner("rizom-ai")(user);
+
+    expect(fromYaml(result.brainYaml ?? "")).not.toHaveProperty([
+      "plugins",
+      "directory-sync",
+    ]);
+    expect(result.brainYaml).not.toContain("GIT_SYNC_TOKEN");
+    expect(result.envFile).not.toContain("CONTENT_REPO");
+    expect(result.contentRepoFiles).toEqual([]);
+  });
+
   it("renders the user's shared conversation spaces", async () => {
     const runner = createDefaultUserRunner("rizom-team");
 

@@ -1,10 +1,15 @@
 import { afterEach, describe, expect, it } from "bun:test";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createSilentLogger } from "@brains/test-utils";
 import { startTestBroker } from "./broker-git-sync";
-import { commitTouching, pointOriginAt, stallingRemote } from "./real-git";
+import {
+  commitTouching,
+  pointOriginAt,
+  runGit,
+  stallingRemote,
+} from "./real-git";
 
 /**
  * A Git operation is more than one command: a commit is `status`, `add -A`,
@@ -35,7 +40,11 @@ describe.skipIf(!LINUX)("git operation atomicity", () => {
   it("runs no role's work inside another role's turn", async () => {
     scratch = await mkdtemp(join(tmpdir(), "operation-atomicity-"));
     const dataDir = join(scratch, "checkout");
+    const configured = join(scratch, "remote.git");
+    await mkdir(configured);
+    await runGit(["init", "--bare"], configured);
     const base = {
+      gitUrl: `file://${configured}`,
       logger: createSilentLogger(),
       dataDir,
       branch: "main",

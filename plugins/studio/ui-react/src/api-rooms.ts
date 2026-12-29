@@ -58,6 +58,7 @@ import {
   type PlanView,
   type PlanAction,
 } from "../../src/room-plan-contract";
+import type { RequestAction } from "../../src/chat-request";
 import {
   reviewView,
   type ReviewView,
@@ -87,7 +88,10 @@ export class StudioRoomsApi {
       ),
     );
   }
-  async roomPlan(expectedUserId: string, plan: PlanAction): Promise<PlanView> {
+  async roomPlan(
+    expectedUserId: string,
+    plan: PlanAction | RequestAction,
+  ): Promise<PlanView> {
     return planView.parse(
       await this.requests.sendJson<unknown>(this.requests.path("room-plan"), {
         expectedUserId,

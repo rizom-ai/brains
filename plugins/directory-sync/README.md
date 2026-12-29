@@ -2,7 +2,7 @@
 
 File-backed content synchronization for brain instances.
 
-`directory-sync` maps files in a sync directory, usually `brain-data/`, to typed markdown entities and can optionally keep that directory synchronized with git.
+`directory-sync` maps files in a sync directory, usually `brain-data/`, to typed markdown entities keeps the directory's history in git, and can synchronize it with a git remote.
 
 For a git-command-oriented explanation of the sync lifecycle and conflict policy, see [Directory Sync Git Overview](../../docs/directory-sync-git.md).
 
@@ -13,7 +13,8 @@ For a git-command-oriented explanation of the sync lifecycle and conflict policy
 - watches files and entity events for bidirectional auto-sync
 - supports images under `image/`
 - copies seed content on first run
-- optionally pulls, commits, and pushes a git-backed content repo
+- commits content changes to a local git history, without a remote or a token
+- optionally pulls from and pushes to a content repository
 - registers an optional Studio Sync workspace for operational status and manual sync
 - can bootstrap a missing/empty local `file://` bare remote from seed content
 
@@ -102,7 +103,7 @@ brain tool directory-sync_status '{}'
 brain tool directory-sync_history '{"entityType":"post","id":"my-first-post"}'
 ```
 
-`directory-sync_act` action `sync` pulls from git when configured, imports changed files, and lets auto-export/auto-commit handle entity changes; `full: true` rescans every file. `directory-sync_status` reports sync and git state. `directory-sync_history`, offered only when git is configured, reads git history for synced files.
+`directory-sync_act` action `sync` pulls from the git remote when one is configured, imports changed files, and lets auto-export/auto-commit handle entity changes; `full: true` rescans every file. `directory-sync_status` reports sync and git state. `directory-sync_history` reads git history for synced files; it is offered when the brain keeps [history](../../docs/directory-sync-git.md#local-history), with or without a remote.
 
 Queued imports capture visibility-scoped entity revisions before enqueueing, across all file batches. The importer checks those original revisions again and uses atomic conditional writes; retries never refresh a queued precondition. An intervening edit, creation or deletion makes that file's import stale: it is skipped with a visible issue, without overwriting the newer entity, clearing its pending export, or quarantining the source. Direct imports capture their plan before processing files. These are per-file optimistic preconditions, not a global sync lock or a file/database merge policy.
 

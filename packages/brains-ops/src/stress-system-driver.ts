@@ -105,7 +105,8 @@ interface SystemDriverOptions {
   runId: string;
   artifactsDir: string;
   user: ResolvedUser;
-  githubOrg: string;
+  /** `org/name` of the smoke content repository. */
+  contentRepo: string;
   rootDir: string;
   environment: z.infer<typeof requiredEnvironmentSchema>;
   fetchImpl: FetchLike;
@@ -185,7 +186,7 @@ export class SystemDirectorySyncStressDriver implements DirectorySyncStressDrive
 
     const checkout = await GitCheckout.clone(
       this.#options.commandRunner,
-      `${this.#options.githubOrg}/${this.#options.user.contentRepo}`,
+      this.#options.contentRepo,
       checkoutDir,
       this.#options.environment.CONTENT_REPO_ADMIN_TOKEN,
     );

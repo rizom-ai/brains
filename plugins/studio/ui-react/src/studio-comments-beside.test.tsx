@@ -51,6 +51,8 @@ let admin: boolean;
 let refusal: string | null;
 let acted: unknown[];
 let version: number;
+let reads: number;
+let afterSnapshot: (() => void) | undefined;
 let wake: () => void;
 let state: StudioCommentsState | undefined;
 
@@ -75,7 +77,11 @@ const fetch: FetchLike = watch(async (input, init) => {
     const action = JSON.parse(String(init.body));
     acted.push(action);
     if (refusal) return Response.json({ error: refusal }, { status: 409 });
-    const now = { ...NOOR, at: "2026-12-24T15:00:00.000Z" };
+    const now = {
+      ...NOOR,
+      at: "2026-12-24T15:00:00.000Z",
+      submissionId: action.submissionId,
+    };
     const proposed = proposals.find(({ id }) => id === action.threadId);
     if (proposed) {
       proposals = proposals.filter(({ id }) => id !== action.threadId);
@@ -112,14 +118,20 @@ const fetch: FetchLike = watch(async (input, init) => {
     version += 1;
     return Response.json(next ? { thread: next } : {});
   }
-  if (pathname.endsWith("/comments"))
-    return Response.json({
+  if (pathname.endsWith("/comments")) {
+    reads++;
+    const snapshot = Response.json({
       available,
+      seen: String(version),
       threads,
       proposals,
       me: "noor",
       admin,
     });
+    afterSnapshot?.();
+    afterSnapshot = undefined;
+    return snapshot;
+  }
   return Response.json({});
 });
 
@@ -153,6 +165,8 @@ beforeEach(() => {
   refusal = null;
   acted = [];
   version = 1;
+  reads = 0;
+  afterSnapshot = undefined;
   wake = (): void => undefined;
   state = undefined;
 });
@@ -287,7 +301,13 @@ describe("comments beside an entry", () => {
     await write("Comment", "  Is eleven right?  ");
     await press("Comment");
     expect(acted).toEqual([
-      { act: "open", ...ENTRY, passage: PASSAGE, text: "Is eleven right?" },
+      {
+        act: "open",
+        ...ENTRY,
+        passage: PASSAGE,
+        text: "Is eleven right?",
+        submissionId: expect.any(String),
+      },
     ]);
     expect(document.querySelector("[data-comment-draft]")).toBeNull();
     expect(text()).toContain("Noor Reed");
@@ -363,6 +383,25 @@ describe("comments beside an entry", () => {
     await press("Attach to the selected words");
     expect(acted).toEqual([{ act: "attach", threadId: "a", passage: PASSAGE }]);
     expect(text()).not.toContain("These words are no longer in the entry.");
+  });
+
+  it("reads unchanged threads just once and follows the snapshot cursor", async () => {
+    await show();
+    expect(reads).toBe(1);
+    await act(async () => wake());
+    await settle();
+    expect(reads).toBe(1);
+  });
+
+  it("catches a change between the snapshot and the first wait", async () => {
+    afterSnapshot = (): void => {
+      threads = [thread("b")];
+      version++;
+    };
+    await show();
+    await settle();
+    expect(text()).toContain("Is eleven right?");
+    expect(reads).toBe(2);
   });
 
   it("show what somebody else said, as soon as the brain says so", async () => {

@@ -1,3 +1,4 @@
+import { sha256Hex } from "@brains/utils/hash";
 import { z } from "@brains/utils/zod";
 import {
   roomMissedContract,
@@ -27,8 +28,41 @@ import {
   type Fact,
   type Monitor,
 } from "./project-monitor";
+import {
+  proposal,
+  destination,
+  linkedReplies,
+  type Proposal,
+  type RequestAction,
+} from "./chat-request";
 type Owner = Pick<AuthPrincipal, "userId" | "personId"> | AuthPrincipal;
-type Source = (owner: AuthPrincipal, id: string) => Promise<Fact[] | null>;
+import { evidenceKey, followSchema } from "./room-plan-contract";
+const tracked = z.object({
+  refs: followSchema,
+  versions: z.string().array(),
+  changed: z.number().optional(),
+  requirements: z.number().array().optional(),
+  members: z.string(),
+});
+function members(rows: Fact[]): string {
+  return sha256Hex(
+    JSON.stringify(
+      rows.map((r) => JSON.stringify([r.entityType, r.id])).sort(),
+    ),
+  );
+}
+function versions(refs: z.infer<typeof followSchema>, rows: Fact[]): string[] {
+  return refs.sources.map(
+    (ref) =>
+      rows.find((row) => row.entityType === ref.entityType && row.id === ref.id)
+        ?.updated ?? "",
+  );
+}
+type Source = (
+  owner: AuthPrincipal,
+  id: string,
+  evidence?: boolean,
+) => Promise<Fact[] | null>;
 interface Entry {
   rule: Rule;
   seen: string[];
@@ -37,6 +71,8 @@ interface Entry {
   expires: number;
 }
 interface Plan {
+  follow?: z.infer<typeof tracked> | undefined;
+  requests?: Proposal[] | undefined;
   monitor?: Monitor | undefined;
   revision: number;
   profile: string;
@@ -46,6 +82,8 @@ interface Plan {
 }
 const schema: z.ZodType<Plan> = z.object({
   monitor: monitorSchema.optional(),
+  follow: tracked.optional(),
+  requests: proposal.array().max(20).optional(),
   revision: z.number(),
   profile: z.string(),
   // Absent in a plan of before there was a list.
@@ -107,6 +145,8 @@ function visible(plan: Plan, rooms: Room[]): PlanView {
     .filter(({ rule, person }) => eligible(rooms, rule.roomId, person))
     .map(({ rule }) => rule);
   const view: PlanView = { profile, revision, rules, asks, done };
+  const replies = linkedReplies(plan.requests ?? [], rooms, Date.now());
+  if (replies.length) view.replies = replies;
   if (plan.monitor) {
     const { id, last, failed, daily, weekly, expires, morning } = plan.monitor;
     view.monitoring = {
@@ -117,6 +157,13 @@ function visible(plan: Plan, rooms: Room[]): PlanView {
       weekly,
       expires,
       ready: morning?.at,
+      ...(plan.follow && {
+        session: plan.follow.refs.session,
+        changed: plan.follow.changed,
+        requirements: plan.follow.requirements?.flatMap(
+          (n) => plan.follow?.refs.requirements?.[n - 1] ?? [],
+        ),
+      }),
     };
   }
   return view;
@@ -125,7 +172,14 @@ function visible(plan: Plan, rooms: Room[]): PlanView {
 export class RoomPlan {
   private readonly vault: RoomVault;
   private readonly source: Source | undefined;
-  constructor(vault: RoomVault, source?: Source) {
+  private readonly privateChat:
+    ((owner: Owner, session: string) => Promise<boolean>) | undefined;
+  constructor(
+    vault: RoomVault,
+    source?: Source,
+    privateChat?: (owner: Owner, session: string) => Promise<boolean>,
+  ) {
+    this.privateChat = privateChat;
     this.vault = vault;
     this.source = source;
   }
@@ -144,6 +198,72 @@ export class RoomPlan {
         asks: [],
         done: [],
       },
+    };
+  }
+  /** Null when nothing was sent; "unconfirmed" when it may have been. */
+  async request(
+    owner: Owner,
+    rooms: Room[],
+    action: RequestAction,
+    deliver?: (p: Proposal) => Promise<string | undefined>,
+  ): Promise<PlanView | "unconfirmed" | null> {
+    if (!(await this.privateChat?.(owner, action.session))) return null;
+    const { plan, key, token } = await this.snapshot(owner);
+    const now = Date.now();
+    const requests = (plan.requests = (plan.requests ?? []).filter(
+      (p) => p.expires > now,
+    ));
+    if (action.kind === "prepare") {
+      const audience = destination(rooms, action.roomId, action.recipient);
+      if (!audience || requests.length >= 20) return null;
+      const { kind: _kind, ...details } = action;
+      const pending = {
+        ...details,
+        audience,
+        id: crypto.randomUUID(),
+        claimed: false,
+        expires: now + 600000,
+      };
+      requests.push(pending);
+      return (await this.vault.replace(key, token, plan))
+        ? { ...visible(plan, rooms), proposal: pending }
+        : null;
+    }
+    const pending = requests.find(
+      (p) => p.id === action.id && p.session === action.session,
+    );
+    if (!pending) return null;
+    if (pending.claimed) return "unconfirmed";
+    if (action.kind === "cancel") {
+      plan.requests = requests.filter((p) => p !== pending);
+      return (await this.vault.replace(key, token, plan))
+        ? visible(plan, rooms)
+        : null;
+    }
+    if (
+      !deliver ||
+      pending.audience !== destination(rooms, pending.roomId, pending.recipient)
+    )
+      return null;
+    // Consume before transport: even an interrupted reply must not permit a second send.
+    pending.claimed = true;
+    if (!(await this.vault.replace(key, token, plan))) return null;
+    const messageId = await deliver(pending);
+    if (!messageId) return "unconfirmed";
+    for (let i = 0; i < 3; i++) {
+      const latest = await this.snapshot(owner);
+      const sent = latest.plan.requests?.find((p) => p.id === pending.id);
+      if (!sent) break;
+      sent.text = "";
+      sent.messageId = messageId;
+      sent.expires = now + 7 * 86400000;
+      if (await this.vault.replace(key, latest.token, latest.plan))
+        return { ...visible(latest.plan, rooms), proposal: sent };
+    }
+    // It was sent, even if a reply can no longer be linked to it.
+    return {
+      ...visible(plan, rooms),
+      proposal: { ...pending, text: "", messageId },
     };
   }
   async view(owner: Owner, rooms: Room[]): Promise<PlanView> {
@@ -195,7 +315,7 @@ export class RoomPlan {
         !("permissionLevel" in owner)
       )
         return null;
-      const rows = await this.source?.(owner, m.project);
+      const rows = await this.source?.(owner, m.project, !!plan.follow);
       // Stopped meanwhile: it is gone. Anything else may have changed freely.
       const { plan: latest } = await this.snapshot(owner);
       if (!rows || latest.monitor?.id !== m.id) return null;
@@ -208,6 +328,7 @@ export class RoomPlan {
     if (action.kind === "unmonitor") {
       if (plan.monitor?.id !== action.id) return null;
       delete plan.monitor;
+      delete plan.follow;
     }
     if (action.kind === "monitor") {
       if (
@@ -219,8 +340,28 @@ export class RoomPlan {
         action.weekly > now + 7 * 86400000
       )
         return null;
-      const rows = await this.source?.(owner, action.project);
+      if (
+        action.follow &&
+        !(await this.privateChat?.(owner, action.follow.session))
+      )
+        return null;
+      const rows = await this.source?.(owner, action.project, !!action.follow);
       if (!rows) return null;
+      if (action.follow) {
+        const initial = versions(action.follow, rows);
+        if (
+          initial.includes("") ||
+          action.follow.sources.some(
+            (ref, i) => ref.updated !== undefined && ref.updated !== initial[i],
+          )
+        )
+          return null;
+        plan.follow = {
+          refs: action.follow,
+          versions: initial,
+          members: members(rows),
+        };
+      }
       plan.monitor = checkProject(
         {
           id: crypto.randomUUID(),
@@ -288,13 +429,45 @@ export class RoomPlan {
     if (!state || !this.source) return;
     if (state.expires <= now) {
       delete plan.monitor;
+      delete plan.follow;
       plan.revision++;
     } else if (state.next <= now) {
       try {
-        const rows = await this.source(owner, state.project);
-        if (rows) plan.monitor = checkProject(state, rows, owner.userId, now);
-        else {
+        const rows =
+          plan.follow &&
+          !(await this.privateChat?.(owner, plan.follow.refs.session))
+            ? null
+            : await this.source(owner, state.project, !!plan.follow);
+        if (rows) {
+          plan.monitor = checkProject(state, rows, owner.userId, now);
+          if (plan.follow) {
+            const watch = plan.follow;
+            const next = versions(watch.refs, rows);
+            const membership = members(rows);
+            if (
+              membership !== watch.members ||
+              next.some((v, i) => v !== watch.versions[i])
+            ) {
+              // An earlier change they have not looked at yet still counts.
+              const open =
+                watch.changed !== undefined &&
+                !plan.done.includes(evidenceKey(state.id, watch.changed))
+                  ? (watch.requirements ?? [])
+                  : [];
+              const affected = watch.refs.sources.flatMap((ref, i) =>
+                next[i] !== watch.versions[i] ? (ref.requirements ?? []) : [],
+              );
+              watch.requirements = [...new Set([...open, ...affected])].sort(
+                (a, b) => a - b,
+              );
+              watch.members = membership;
+              plan.follow.changed = now;
+              plan.follow.versions = next;
+            }
+          }
+        } else {
           delete plan.monitor;
+          delete plan.follow;
           plan.revision++;
         }
       } catch {

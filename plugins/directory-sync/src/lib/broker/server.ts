@@ -20,6 +20,7 @@ import { CheckoutOperationExecutor } from "./checkout-executor";
 import { isMutatingOperation } from "./operations";
 import type { GitOperationName } from "./operations";
 import type { CheckoutExecutorOptions } from "./checkout-executor";
+import { removeAbandonedLocks } from "./git-locks";
 import { MAX_PAYLOAD_BYTES } from "./protocol";
 import { gitBrokerSocketPath } from "./paths";
 
@@ -213,11 +214,21 @@ export class GitBrokerServer {
       if (current) await unlink(socketPath);
     }
 
+    const journal =
+      options.journal ?? (await BrokerJournal.open(options.runtimeDir));
+    // Before anyone can reach this owner: its predecessor is gone, and died
+    // inside these, so a lock one of them held has nobody left to release it.
+    for (const request of journal.ambiguous) {
+      const checkoutPath = await canonicalCheckoutPath(request.checkoutPath);
+      if (options.resolveCheckout(checkoutPath)) {
+        await removeAbandonedLocks(checkoutPath);
+      }
+    }
     const broker = new GitBrokerServer(
       socketPath,
       options.brokerId ?? createId(10),
       options.resolveCheckout,
-      options.journal ?? (await BrokerJournal.open(options.runtimeDir)),
+      journal,
       options.answeredWindow ?? ANSWERED_WINDOW,
     );
     try {

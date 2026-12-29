@@ -1,7 +1,13 @@
 /** @jsxImportSource react */
 import type { ChatCard, ChatClient } from "@brains/contracts/chat";
 import type { QueryClient } from "@tanstack/react-query";
-import type { FormEvent, ReactElement, RefObject, UIEventHandler } from "react";
+import type {
+  FormEvent,
+  ReactElement,
+  ReactNode,
+  RefObject,
+  UIEventHandler,
+} from "react";
 import { STUDIO_ACCOUNT_WORKSPACE_ID } from "../../src/account-workspace";
 import { chatStarters } from "./chat-mentions";
 import type { ChatPageProps, useChatPage } from "./chat-page";
@@ -43,6 +49,8 @@ export function StudioChatConversation(
     | "navigate"
     | "selectWorkspace"
   > & {
+    /** What a project review offers next, below its answer. */
+    projectWork?: ReactNode;
     roomId: string | null | undefined;
     canSearchEntries: boolean | undefined;
     noteAudiences: string[] | undefined;
@@ -344,22 +352,25 @@ export function StudioChatConversation(
             : undefined
         }
         above={
-          <ChatComposerAbove
-            chatClient={chatClient}
-            sessionId={props.sessionId}
-            draft={props.composer}
-            uploads={props.uploading}
-            run={run}
-            requests={requests}
-            pendingCount={pendingCount}
-            needsApproval={needsApproval}
-            jumpToApproval={jumpToApproval}
-            playbook={playbook}
-            leaving={archiving || deletion.deleting}
-            runAction={runAction}
-            composerHasContent={composerHasContent}
-            starters={starters}
-          />
+          <>
+            {props.projectWork}
+            <ChatComposerAbove
+              chatClient={chatClient}
+              sessionId={props.sessionId}
+              draft={props.composer}
+              uploads={props.uploading}
+              run={run}
+              requests={requests}
+              pendingCount={pendingCount}
+              needsApproval={needsApproval}
+              jumpToApproval={jumpToApproval}
+              playbook={playbook}
+              leaving={archiving || deletion.deleting}
+              runAction={runAction}
+              composerHasContent={composerHasContent}
+              starters={starters}
+            />
+          </>
         }
         onJumpToLatest={props.onJumpToLatest}
         draft={draft}
@@ -371,6 +382,13 @@ export function StudioChatConversation(
         onDismissUpload={dismissAttempt}
         onDraft={setDraft}
         locked={beside.blocked || archiving || deletion.deleting}
+        lockedLabel={
+          beside.blocked
+            ? "Page not ready"
+            : deletion.deleting
+              ? "Deleting…"
+              : undefined
+        }
         onRemoveUpload={(id) =>
           setUploads((current) => current.filter((upload) => upload.id !== id))
         }

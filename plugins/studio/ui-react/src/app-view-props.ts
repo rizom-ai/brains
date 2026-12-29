@@ -114,7 +114,11 @@ export interface StudioAppViewProps {
   selectEntityType: (entityType: string) => void;
   selectWorkspace: SelectWorkspace;
   changeEntityPage: (offset: number) => void;
-  openWorkspaceEntity: (entityType: string, entityId: string) => void;
+  openWorkspaceEntity: (
+    entityType: string,
+    entityId: string,
+    threadId?: string,
+  ) => void;
   openWorkspaceLaunch: (launch: RuntimeOperatorLaunchIntent) => void;
   performLifecycleStep: (
     request: LifecycleStepRequest,

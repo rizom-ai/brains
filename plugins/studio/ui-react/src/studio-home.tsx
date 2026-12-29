@@ -202,39 +202,49 @@ function Unfinished(
             ? [{ location, type }]
             : [];
         })
-        .slice(0, 4);
-      const rows = await Promise.all(
-        candidates.map(async ({ location, type }) => {
-          const { entityType, id } = location;
-          if (!id)
+        .slice(0, 16);
+      const rows: typeof items = [];
+      for (
+        let index = 0;
+        index < candidates.length && rows.length < 4;
+        index += 4
+      ) {
+        const batch = await Promise.all(
+          candidates.slice(index, index + 4).map(async ({ location, type }) => {
+            const { entityType, id } = location;
+            if (!id)
+              return {
+                ...location,
+                title: `New ${type.singularLabel}`,
+                href: studioCreatePath(base, entityType),
+              };
+            let entry: EntityDetail;
+            try {
+              entry = await api.fetchEntity(entityType, id, owner);
+            } catch {
+              // Never reveal a local title if read access can't be confirmed.
+              // Leave the recovery copy untouched for the next visit.
+              return null;
+            }
+            if (
+              entry.id !== id ||
+              entry.entityType !== entityType ||
+              entry.frozen ||
+              entry.superseded
+            )
+              return null;
             return {
               ...location,
-              title: `New ${type.singularLabel}`,
-              href: studioCreatePath(base, entityType),
+              title: entityTitle(entry),
+              href: studioEntityPath(base, entityType, id),
             };
-          let entry: EntityDetail;
-          try {
-            entry = await api.fetchEntity(entityType, id);
-          } catch {
-            // Never reveal a local title if read access can't be confirmed.
-            // Leave the recovery copy untouched for the next visit.
-            return null;
-          }
-          if (
-            entry.id !== id ||
-            entry.entityType !== entityType ||
-            entry.frozen ||
-            entry.superseded
-          )
-            return null;
-          return {
-            ...location,
-            title: entityTitle(entry),
-            href: studioEntityPath(base, entityType, id),
-          };
-        }),
-      );
-      if (request === revision) setItems(rows.filter((row) => row !== null));
+          }),
+        );
+        if (request !== revision || owner !== studioPrincipalId()) return;
+        rows.push(...batch.filter((row) => row !== null));
+        setItems(rows.slice(0, 4));
+      }
+      if (!candidates.length && request === revision) setItems([]);
     };
     const changed = (event: StorageEvent): void => {
       if (!event.key || event.key.startsWith(draftKey(owner, "")))
@@ -243,10 +253,12 @@ function Unfinished(
     void refresh();
     window.addEventListener("storage", changed);
     window.addEventListener("focus", refresh);
+    window.addEventListener("studio:recheck-access", refresh);
     return (): void => {
       revision++;
       window.removeEventListener("storage", changed);
       window.removeEventListener("focus", refresh);
+      window.removeEventListener("studio:recheck-access", refresh);
     };
   }, [api, owner, types]);
   if (!items.length) return null;

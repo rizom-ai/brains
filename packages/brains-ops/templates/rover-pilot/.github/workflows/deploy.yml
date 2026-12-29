@@ -113,6 +113,7 @@ jobs:
         run: bun deploy/scripts/validate-secrets.ts
 
       - name: Seed content repo
+        if: steps.user_config.outputs.content_repo != ''
         env:
           CONTENT_REPO: ${{ steps.user_config.outputs.content_repo }}
         run: bun deploy/scripts/sync-content-repo.ts

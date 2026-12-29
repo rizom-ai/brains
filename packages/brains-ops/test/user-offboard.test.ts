@@ -611,6 +611,38 @@ brainVersionOverride: 0.2.0-alpha.2
   });
 });
 
+it("has no repository to look up or archive for a user without one", async () => {
+  const driver = createPilotOffboardDriver({
+    env: {
+      ...env,
+      HCLOUD_TOKEN: "mock",
+      CF_API_TOKEN: "mock",
+      CONTENT_REPO_ADMIN_TOKEN: "mock",
+    },
+    contentRepoTokenName: "CONTENT_REPO_ADMIN_TOKEN",
+    fetchImpl: async (input) => {
+      const url = new URL(String(input));
+      if (url.pathname === "/v1/servers") return Response.json({ servers: [] });
+      if (url.pathname === "/v1/servers/42")
+        return Response.json({ error: { code: "not_found" } }, { status: 404 });
+      if (url.hostname === "api.cloudflare.com")
+        return Response.json({ success: true, result: [] });
+      throw new Error(`unexpected URL: ${url.hostname}`);
+    },
+  });
+  const target: PilotOffboardTarget = {
+    handle: "bob",
+    instanceName: "rover-bob",
+    serverId: 42,
+    project: "pilot",
+    domain: "bob.rizom.ai",
+    previewDomain: "bob-preview.rizom.ai",
+    cloudflareZoneId: "zone",
+  };
+  expect((await driver.inspect(target)).contentRepoArchived).toBe(true);
+  await driver.archiveContentRepo(target);
+});
+
 it("requires the exact provider label and ID, and direct not_found evidence before treating a server as absent", async () => {
   const target: PilotOffboardTarget = {
     handle: "bob",

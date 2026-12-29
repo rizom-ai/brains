@@ -7,6 +7,7 @@ import { checkoutGitBranch } from "../git-branch";
 import { prepareGitRepository } from "./git-repository";
 import { commitGitChanges, pushGitChanges } from "./git-commit";
 import { KEEP_BRAIN_COMMIT } from "./git-first-contact";
+import { hasCommits } from "./git-local-history";
 import type { GitConnectRefusal } from "../../types/results";
 import type { WhenBothHaveContent } from "../../types/config";
 import type { OwnerGitTarget } from "../owner-git-policy";
@@ -83,6 +84,10 @@ export async function initializeGitRepository(
         "Start private content history",
       ]);
     }
+  } else if (!remoteUrl && (await hasCommits(git))) {
+    // On its branch already. What changed since its last commit, or what an
+    // interrupted merge left, becomes the next one.
+    await commitGitChanges(git, logger);
   } else await checkoutGitBranch(git, dataDir, branch);
 
   if (prepared.adopted) {

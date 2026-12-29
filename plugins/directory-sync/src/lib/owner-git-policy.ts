@@ -1,6 +1,8 @@
 import { lstat, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "@brains/utils/zod";
+import { AWAITING_REPOSITORY } from "./local-checkout";
+import { pathExists } from "./fs-utils";
 
 const repository = z
   .string()
@@ -79,6 +81,18 @@ export function sameTarget(a: OwnerGitTarget, b: OwnerGitTarget): boolean {
 }
 
 export const bindingName = "rizom-owner-git.json";
+
+/**
+ * The history this brain kept without a remote: marked as having reached no
+ * repository, and naming none. Connecting takes it along.
+ */
+async function isLocalHistory(gitDir: string): Promise<boolean> {
+  if (!(await pathExists(join(gitDir, AWAITING_REPOSITORY)))) return false;
+  if (await pathExists(join(gitDir, bindingName))) return false;
+  const config = await readFile(join(gitDir, "config"), "utf8");
+  return !/^\s*\[remote\b/m.test(config);
+}
+
 /** Only a checkout this broker created for this exact repository may be reused.
  * No marker (including an operator's existing clone) is not permission to adopt it. */
 export async function checkoutTarget(
@@ -91,6 +105,7 @@ export async function checkoutTarget(
   });
   if (!info) return null;
   if (info.isDirectory()) {
+    if (await isLocalHistory(path)) return null;
     const file = join(path, bindingName);
     if ((await lstat(file)).isFile())
       return target.parse(JSON.parse(await readFile(file, "utf8")));

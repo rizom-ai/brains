@@ -26,6 +26,10 @@ const definition = {
   interfaces: [],
 };
 
+/** A brain without a content directory to keep history of, so no Git owner. */
+const WITHOUT_CONTENT_FILES =
+  "brain: brain\nbundleContract: capability-bundles-v1\nbundles: [core]\nremove: [directory-sync]\n";
+
 function createTestBrainDir(): string {
   const dir = join(
     import.meta.dir,
@@ -33,10 +37,7 @@ function createTestBrainDir(): string {
     `brain-start-${Date.now()}-${Math.random().toString(36).slice(2)}`,
   );
   mkdirSync(dir, { recursive: true });
-  writeFileSync(
-    join(dir, "brain.yaml"),
-    "brain: brain\nbundleContract: capability-bundles-v1\nbundles: [core]\n",
-  );
+  writeFileSync(join(dir, "brain.yaml"), WITHOUT_CONTENT_FILES);
   return dir;
 }
 
@@ -193,12 +194,13 @@ describe("builtin process supervision", () => {
     });
   }
 
-  it("migrates in a child that exits, then spawns web and worker, never loading the brain itself", async () => {
+  it("migrates in a child that exits, then spawns the Git owner, web and worker, never loading the brain itself", async () => {
     const fakeProcess = fakeSignals();
     const migrateChild = fakeChild();
     const webChild = fakeChild();
     const workerChild = fakeChild();
-    const children = [migrateChild, webChild, workerChild];
+    const brokerChild = fakeChild();
+    const children = [migrateChild, brokerChild, webChild, workerChild];
     const spawned: string[][] = [];
     const spawnImpl = mock((_command: string, args: string[]) => {
       spawned.push(args);
@@ -229,14 +231,22 @@ describe("builtin process supervision", () => {
     ]);
     migrateChild.emit("close", 0, null);
     await Bun.sleep(0);
-    expect(spawned[1]).toEqual(["/tmp/brain.js", "start", "--child=web"]);
+    expect(spawned[1]).toEqual([
+      "/tmp/brain.js",
+      "start",
+      "--child=git-broker",
+    ]);
+    expect(spawned).toHaveLength(2);
+    brokerChild.emit("message", { type: "broker-ready" });
+    expect(spawned[2]).toEqual(["/tmp/brain.js", "start", "--child=web"]);
 
     webChild.emit("message", { type: "runtime-ready" });
-    expect(spawned[2]).toEqual(["/tmp/brain.js", "start", "--child=worker"]);
+    expect(spawned[3]).toEqual(["/tmp/brain.js", "start", "--child=worker"]);
     workerChild.emit("message", { type: "worker-ready" });
     fakeProcess.emit("SIGTERM");
     workerChild.emit("close", null, "SIGTERM");
     webChild.emit("close", null, "SIGTERM");
+    brokerChild.emit("close", null, "SIGTERM");
 
     expect(await resultPromise).toEqual({ success: true });
     expect(boot).not.toHaveBeenCalled();
@@ -412,9 +422,10 @@ describe("builtin process supervision", () => {
     );
     expect(boot).not.toHaveBeenCalled();
 
-    writeFileSync(join(testDir, "brain.yaml"), `model: ${model}\n`, {
-      flag: "a",
-    });
+    writeFileSync(
+      join(testDir, "brain.yaml"),
+      `${WITHOUT_CONTENT_FILES}model: ${model}\n`,
+    );
     expect(
       (await start(testDir, { chat: false, mode: "startup-check" })).success,
     ).toBeTrue();
@@ -523,10 +534,7 @@ describe("resolveRunnerType", () => {
       `brain-start-startup-check-${Date.now()}-${Math.random().toString(36).slice(2)}`,
     );
     mkdirSync(brainDir, { recursive: true });
-    writeFileSync(
-      join(brainDir, "brain.yaml"),
-      "brain: brain\nbundleContract: capability-bundles-v1\nbundles: [core]\n",
-    );
+    writeFileSync(join(brainDir, "brain.yaml"), WITHOUT_CONTENT_FILES);
 
     const seenFlags: Array<{
       chat: boolean;

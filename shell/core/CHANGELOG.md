@@ -1,5 +1,82 @@
 # @brains/core
 
+## 0.2.0-alpha.1281
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1281
+  - @brains/contracts@0.2.0-alpha.1281
+  - @brains/image@0.2.0-alpha.1281
+  - @brains/operation-context@0.2.0-alpha.1281
+  - @brains/site-composition@0.2.0-alpha.1281
+  - @brains/utils@0.2.0-alpha.1281
+  - @brains/http-host@0.2.0-alpha.1281
+  - @brains/plugins@0.2.0-alpha.1281
+  - @brains/recurring-checks@0.2.0-alpha.1281
+  - @brains/runtime-state@0.2.0-alpha.1281
+  - @brains/scheduler@0.2.0-alpha.1281
+  - @brains/templates@0.2.0-alpha.1281
+
+## 0.2.0-alpha.1280
+
+### Patch Changes
+
+- Updated dependencies [[`dae4710`](https://github.com/rizom-ai/brains/commit/dae47107f43bea8127ea9c5a7cdfe7059edc0d8c)]:
+  - @brains/contracts@0.2.0-alpha.1280
+  - @brains/atproto-contracts@0.2.0-alpha.1280
+  - @brains/operation-context@0.2.0-alpha.1280
+  - @brains/site-composition@0.2.0-alpha.1280
+  - @brains/http-host@0.2.0-alpha.1280
+  - @brains/plugins@0.2.0-alpha.1280
+  - @brains/templates@0.2.0-alpha.1280
+  - @brains/image@0.2.0-alpha.1280
+  - @brains/recurring-checks@0.2.0-alpha.1280
+  - @brains/utils@0.2.0-alpha.1280
+  - @brains/runtime-state@0.2.0-alpha.1280
+  - @brains/scheduler@0.2.0-alpha.1280
+
+## 0.2.0-alpha.1279
+
+### Patch Changes
+
+- [#2005](https://github.com/rizom-ai/brains/pull/2005) [`2bdee85`](https://github.com/rizom-ai/brains/commit/2bdee85435b05d9cd307fdf6a98b2d77dc89d64a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Distinguish an explicit request to leave a note when moving a Board card from a reason for the move. Ask for searches of multiple named entity types in parallel.
+
+- [#2005](https://github.com/rizom-ai/brains/pull/2005) [`2bdee85`](https://github.com/rizom-ai/brains/commit/2bdee85435b05d9cd307fdf6a98b2d77dc89d64a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Let the assistant request a shorter tool list when a standalone directory scan finishes or a standalone save is denied. Compound requests keep their tools without spending a step to restore them. A contact lookup by name should report a miss rather than substitute an unrelated search result. Direct tool permissions and approvals are unchanged.
+
+- [#2005](https://github.com/rizom-ai/brains/pull/2005) [`2bdee85`](https://github.com/rizom-ai/brains/commit/2bdee85435b05d9cd307fdf6a98b2d77dc89d64a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Guide the assistant to propose requested heading and body replacements together instead of stopping at a title-only metadata change.
+- Updated dependencies [[`2bdee85`](https://github.com/rizom-ai/brains/commit/2bdee85435b05d9cd307fdf6a98b2d77dc89d64a)]:
+  - @brains/templates@0.2.0-alpha.1279
+  - @brains/plugins@0.2.0-alpha.1279
+  - @brains/image@0.2.0-alpha.1279
+  - @brains/http-host@0.2.0-alpha.1279
+  - @brains/recurring-checks@0.2.0-alpha.1279
+  - @brains/atproto-contracts@0.2.0-alpha.1279
+  - @brains/contracts@0.2.0-alpha.1279
+  - @brains/operation-context@0.2.0-alpha.1279
+  - @brains/site-composition@0.2.0-alpha.1279
+  - @brains/utils@0.2.0-alpha.1279
+  - @brains/runtime-state@0.2.0-alpha.1279
+  - @brains/scheduler@0.2.0-alpha.1279
+
+## 0.2.0-alpha.1278
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1278
+  - @brains/contracts@0.2.0-alpha.1278
+  - @brains/image@0.2.0-alpha.1278
+  - @brains/operation-context@0.2.0-alpha.1278
+  - @brains/site-composition@0.2.0-alpha.1278
+  - @brains/utils@0.2.0-alpha.1278
+  - @brains/http-host@0.2.0-alpha.1278
+  - @brains/plugins@0.2.0-alpha.1278
+  - @brains/recurring-checks@0.2.0-alpha.1278
+  - @brains/runtime-state@0.2.0-alpha.1278
+  - @brains/scheduler@0.2.0-alpha.1278
+  - @brains/templates@0.2.0-alpha.1278
+
 ## 0.2.0-alpha.1277
 
 ### Patch Changes

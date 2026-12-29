@@ -62,6 +62,8 @@ import { errorMessage } from "./ui-utils";
 import { useChatDraft } from "./use-chat-draft";
 import { useChatReaders } from "./use-chat-readers";
 import type { PagePresentation } from "./page-presentation";
+import { ProjectFollowup } from "./project-followup";
+import { Collaboration, useCollaboration } from "./chat-collaboration";
 import { useChatStream } from "./use-chat-stream";
 import { useChatThread } from "./use-chat-thread";
 
@@ -206,6 +208,7 @@ export function StudioAskPanel(props: StudioAskPanelProps): ReactElement {
   }, [chatClient, sourceId, itemId, attempt]);
 
   // A chat can be shared from Chat, so this is asked and not assumed.
+  const work = useCollaboration();
   const { readers } = useChatReaders({ chatClient, sessionId });
   const privatePage =
     sessionId && readers && !readers.sharing && props.pageVersion
@@ -255,6 +258,7 @@ export function StudioAskPanel(props: StudioAskPanelProps): ReactElement {
   } = useChatStream({
     chatClient,
     queryClient,
+    onPageRead: work.receive,
     sessionId,
     apiPath: props.chatApiPath,
     draftStore,
@@ -790,6 +794,20 @@ export function StudioAskPanel(props: StudioAskPanelProps): ReactElement {
         </div>
       )}
       {readers && !readers.sharing && props.viewLink}
+      {sessionId && readers && !readers.sharing && (
+        <ProjectFollowup key={sessionId} session={sessionId} />
+      )}
+      {sessionId &&
+        work.offer?.session === sessionId &&
+        readers &&
+        !readers.sharing && (
+          <Collaboration
+            key={work.offer.key}
+            offer={work.offer}
+            chatClient={chatClient}
+            dismiss={work.dismiss}
+          />
+        )}
       {readers && (
         <p {...stylex.props(s.sees)}>
           {readers.sharing

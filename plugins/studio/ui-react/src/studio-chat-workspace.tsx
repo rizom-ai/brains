@@ -45,6 +45,8 @@ import { studioChatDraftKey } from "./studio-chat-draft-key";
 import { useChatDraft } from "./use-chat-draft";
 import { useChatSessions } from "./use-chat-sessions";
 import { useChatPage, type ChatPageProps } from "./chat-page";
+import { ProjectFollowup } from "./project-followup";
+import { Collaboration, useCollaboration } from "./chat-collaboration";
 import { useChatStream } from "./use-chat-stream";
 import { useChatUploads } from "./use-chat-uploads";
 import { useChatArchive } from "./use-chat-archive";
@@ -142,9 +144,13 @@ export function StudioChatWorkspace(
   );
   const mountedRef = useRef(false);
   const adoptedSessionRef = useRef<string | null>(null);
+  const work = useCollaboration();
   const run = useChatStream({
     viewing: beside.viewing,
-    onPageRead: beside.onPageRead,
+    onPageRead: (session, results) => {
+      beside.onPageRead?.(session, results);
+      work.receive(session, results);
+    },
     chatClient,
     queryClient,
     sessionId: props.sessionId,
@@ -529,6 +535,27 @@ export function StudioChatWorkspace(
                 >
                   {beside.notice}
                   <StudioChatConversation
+                    projectWork={
+                      props.sessionId &&
+                      readers.readers &&
+                      !readers.readers.sharing && (
+                        <>
+                          <ProjectFollowup
+                            key={props.sessionId}
+                            session={props.sessionId}
+                          />
+                          {work.offer?.session === props.sessionId && (
+                            <Collaboration
+                              key={work.offer.key}
+                              offer={work.offer}
+                              chatClient={chatClient}
+                              canvas={chatCanvas}
+                              dismiss={work.dismiss}
+                            />
+                          )}
+                        </>
+                      )
+                    }
                     sessionId={props.sessionId}
                     roomId={props.roomId}
                     types={props.types}

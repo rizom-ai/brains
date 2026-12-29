@@ -35,6 +35,14 @@ const LINUX = process.platform === "linux";
 
 const temporaryDirectories: string[] = [];
 
+/** The configuration of a brain that syncs its content with a repository. */
+async function namesRemote(backupDir: string): Promise<void> {
+  await writeFile(
+    join(backupDir, "brain.yaml"),
+    "plugins:\n  directory-sync:\n    git:\n      repo: example/content\n",
+  );
+}
+
 afterEach(async () => {
   await Promise.all(
     temporaryDirectories
@@ -709,6 +717,87 @@ describe.skipIf(!LINUX)("predeploy backup without a content repo", () => {
     ).toBe(false);
   });
 
+  /** A checkout with one commit, as the brain's local history leaves it. */
+  async function history(contentRoot: string): Promise<void> {
+    await git(contentRoot, ["init", "-b", "content"]);
+    await git(contentRoot, ["config", "user.name", "Brain"]);
+    await git(contentRoot, ["config", "user.email", "brain@localhost"]);
+    await writeFile(join(contentRoot, "note.md"), "committed\n");
+    await git(contentRoot, ["add", "-A"]);
+    await git(contentRoot, ["commit", "-m", "Auto-sync"]);
+    await writeFile(join(contentRoot, "note.md"), "not committed yet\n");
+  }
+
+  it("captures the local history of a brain that never had a remote", async () => {
+    const config = await localBrain();
+    await history(config.contentRoot);
+    const head = await git(config.contentRoot, ["rev-parse", "HEAD"]);
+
+    await capturePredeployBackup(config);
+
+    expect(
+      await Bun.file(join(config.backupDir, "manifest.json")).json(),
+    ).toMatchObject({
+      outcome: "verified",
+      git: {
+        head,
+        branch: "content",
+        upstream: null,
+        observedRemoteHead: null,
+        aheadBehind: null,
+        clean: false,
+        bundleVerified: true,
+      },
+    });
+    const restored = join(config.backupDir, "restored");
+    await git(config.backupDir, [
+      "clone",
+      "--branch",
+      "content",
+      join(config.backupDir, "content.bundle"),
+      restored,
+    ]);
+    await git(restored, [
+      "apply",
+      "--binary",
+      join(config.backupDir, "content-unstaged.patch"),
+    ]);
+    expect(await readFile(join(restored, "note.md"), "utf8")).toBe(
+      "not committed yet\n",
+    );
+  });
+
+  it("doesn't contact the remote a brain no longer has", async () => {
+    const config = await localBrain();
+    const { contentRoot, backupDir } = config;
+    await history(contentRoot);
+    const trace = join(backupDir, "origin-contacted");
+    const script = join(backupDir, "tripwire.sh");
+    await writeFile(script, `#!/bin/sh\ntouch "${trace}"\nexit 1\n`);
+    await chmod(script, 0o755);
+    const settings = {
+      "remote.origin.url": join(backupDir, "gone.git"),
+      "remote.origin.fetch": "+refs/heads/*:refs/remotes/origin/*",
+      "remote.origin.uploadpack": script,
+      "branch.content.remote": "origin",
+      "branch.content.merge": "refs/heads/content",
+    };
+    for (const [key, value] of Object.entries(settings))
+      await git(contentRoot, ["config", key, value]);
+    await git(contentRoot, [
+      "update-ref",
+      "refs/remotes/origin/content",
+      "HEAD",
+    ]);
+
+    await capturePredeployBackup(config);
+
+    expect(await Bun.file(trace).exists()).toBe(false);
+    expect(
+      await Bun.file(join(backupDir, "manifest.json")).json(),
+    ).toMatchObject({ git: { observedRemoteHead: null } });
+  });
+
   it("never treats a broken checkout as a plain directory", async () => {
     const config = await localBrain();
     await git(config.contentRoot, ["init", "-b", "main"]);
@@ -843,6 +932,7 @@ echo "pre-deploy snapshot: not applicable (new server)"
       const remoteDir = join(root, "remote.git");
       const lockerPath = join(root, "locker.ts");
       await Bun.$`mkdir -p ${backupDir} ${contentDir}`.quiet();
+      await namesRemote(backupDir);
 
       const database = new Database(sourceDatabase, { create: true });
       database.run("PRAGMA journal_mode=WAL");
@@ -929,6 +1019,7 @@ db.close(false);
 
       await Bun.write(join(root, "placeholder"), "");
       await Bun.$`mkdir -p ${backupDir} ${contentDir}`.quiet();
+      await namesRemote(backupDir);
 
       const database = new Database(sourceDatabase, { create: true });
       database.run("PRAGMA journal_mode=WAL");
@@ -1184,6 +1275,7 @@ describe.skipIf(!LINUX)("predeploy embeddings capture", () => {
       temporaryDirectories.push(root);
       const backupDir = join(root, "backup");
       await Bun.$`mkdir -p ${backupDir}`.quiet();
+      await namesRemote(backupDir);
       const source = join(root, "embeddings.db");
       await embeddingsDatabase(source, index);
 
@@ -1332,6 +1424,7 @@ describe("predeploy asset verification", () => {
     temporaryDirectories.push(root);
     const backupDir = join(root, "backup");
     await Bun.$`mkdir -p ${backupDir}`.quiet();
+    await namesRemote(backupDir);
     const source = join(root, "brain.db");
     brainDatabase(source, options);
     try {

@@ -2,7 +2,10 @@ import { dirname } from "path";
 import { canonicalCheckoutPath } from "./checkout-identity";
 import type { CheckoutExecutorOptions } from "./checkout-executor";
 import type { Logger } from "@brains/utils/logger";
-import { directorySyncConfigSchema } from "../../types/config";
+import {
+  directorySyncConfigSchema,
+  directorySyncGitConfigSchema,
+} from "../../types/config";
 import {
   DEFAULT_GIT_TIMEOUT_MS,
   getGitRemoteFingerprint,
@@ -12,6 +15,7 @@ import {
 import { BrokerStartupError, GitBrokerServer } from "./server";
 import type { ReadOwnerGit } from "../owner-git-policy";
 import { approvedCheckout } from "./owner-checkout";
+import { checkoutBranch } from "../local-checkout";
 import { gitBrokerSocketPath, resolveCheckoutPath } from "./paths";
 
 export { resolveCheckoutPath };
@@ -63,11 +67,6 @@ export async function startGitBrokerHost(
     !git && config.ownerGit && options.readOwnerGit
       ? { policy: config.ownerGit, read: options.readOwnerGit }
       : undefined;
-  if (!delegated && (!git || remoteUrl.length === 0)) {
-    throw new BrokerStartupError(
-      "This Brain configures no Git remote, so there is no checkout to own",
-    );
-  }
 
   const checkoutPath = await canonicalCheckoutPath(
     resolveCheckoutPath({
@@ -81,20 +80,23 @@ export async function startGitBrokerHost(
     dataDir: checkoutPath,
     timeoutMs: DEFAULT_GIT_TIMEOUT_MS,
   };
+  const local = git ?? directorySyncGitConfigSchema.parse({});
   const checkout = delegated
     ? await approvedCheckout(base, delegated.policy, delegated.read)
-    : git
-      ? {
-          ...base,
-          branch: git.branch,
-          remoteUrl,
-          ...(authToken === undefined ? {} : { authToken }),
-          remoteFingerprint: getGitRemoteFingerprint(remoteUrl),
-          authorName: git.authorName,
-          authorEmail: git.authorEmail,
-          whenBothHaveContent: git.whenBothHaveContent,
-        }
-      : undefined;
+    : {
+        ...base,
+        // Without a remote the checkout keeps local history, on the branch
+        // it is on.
+        branch: remoteUrl
+          ? local.branch
+          : await checkoutBranch(checkoutPath, local.branch),
+        remoteUrl,
+        ...(authToken === undefined ? {} : { authToken }),
+        remoteFingerprint: getGitRemoteFingerprint(remoteUrl),
+        authorName: local.authorName,
+        authorEmail: local.authorEmail,
+        whenBothHaveContent: local.whenBothHaveContent,
+      };
 
   // The broker binds the address its runtime dir derives. A handed socket
   // that does not match would leave the owner and its clients on different

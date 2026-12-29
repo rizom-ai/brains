@@ -9,6 +9,7 @@ import { ownView } from "./group-notes";
 import { getTypeCapabilities } from "./editor-access";
 import { configuredProjectGrouping } from "./project-binding";
 import { admittedGroupDescriptor, groupMemberRow } from "./editor-groupings";
+import { projectSources } from "./project-selection";
 import type { Fact } from "./project-monitor";
 /** Read only the selected brief and visible contributors, never a service-wide snapshot. */
 export async function projectFacts(
@@ -16,6 +17,7 @@ export async function projectFacts(
   getDefinitions: EditorRouteOptions["getGroupingDefinitions"],
   principal: AuthPrincipal,
   id: string,
+  evidence = false,
 ): Promise<Fact[] | null> {
   if (principal.status !== "active" || principal.permissionLevel === "public")
     return null;
@@ -34,6 +36,10 @@ export async function projectFacts(
   if (!(await getTypeCapabilities(context, "project", access))?.canRead)
     return null;
   const scope = await ownView(context, access);
+  const binding = evidence
+    ? await projectSources(context, access, getDefinitions, scope, id)
+    : undefined;
+  if (binding instanceof Response) return null;
   const entity = await context.entityService.getEntity({
     entityType: "project",
     id,
@@ -59,7 +65,9 @@ export async function projectFacts(
     getDefinitions,
   );
   if (!descriptor) return null;
-  const entityTypes = descriptor.types.filter((t) =>
+  if (binding && (binding.grouping !== grouping || binding.value !== value))
+    return null;
+  const entityTypes = (binding?.types ?? descriptor.types).filter((t) =>
     [
       "action-item",
       "decision",
@@ -67,6 +75,7 @@ export async function projectFacts(
       "assignment",
       "insight",
       "review",
+      ...(evidence ? ["document", "note", "opportunity", "post", "event"] : []),
     ].includes(t),
   );
   if (!entityTypes.length) return null;

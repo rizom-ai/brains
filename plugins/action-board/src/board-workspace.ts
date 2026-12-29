@@ -43,7 +43,8 @@ export async function registerBoardWorkspace(
         boardWorkspace.bind(bindingContext, {
           // A card links to whatever its source is: a summary or an Inbox item's entity.
           listEntityTypes: () => context.entityService.getEntityTypes(),
-          load: ({ caller, query }) => loadBoardPage(scope, caller, query),
+          load: ({ caller, query, reading }) =>
+            loadBoardPage(scope, caller, query, reading === "navigation"),
           actions: [
             ...STEP_ACTIONS.map((action) =>
               action.bind(bindingContext, ({ caller, input }) =>

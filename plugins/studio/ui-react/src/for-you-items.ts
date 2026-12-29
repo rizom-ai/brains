@@ -6,7 +6,11 @@ import {
   studioRoomPath,
 } from "../../src/chat-workspace";
 import { askKey, isQuestion, keptAsks } from "../../src/room-asks";
-import type { PlanView } from "../../src/room-plan-contract";
+import {
+  evidenceKey,
+  replyKey,
+  type PlanView,
+} from "../../src/room-plan-contract";
 import { getStudioRouterBasePath } from "./studio-router";
 
 /** A promise of theirs on the Board that needs them. */
@@ -120,7 +124,45 @@ export function forYouItems({
         ]
       : [];
   });
-  return [decisions, asks, promises, briefing(plan), matches, answers]
+  const replies = (plan?.replies ?? []).flatMap((r): ForYouItem[] => {
+    const room = heard.get(r.roomId);
+    return room?.directRecipient === r.recipient
+      ? [
+          {
+            key: replyKey(r),
+            title: `${room.name} replied`,
+            detail: "Open the reply to your request",
+            at: r.at,
+            url: studioRoomPath(r.roomId, r.id),
+          },
+        ]
+      : [];
+  });
+  const follow = plan?.monitoring;
+  const changes: ForYouItem[] =
+    follow?.changed && follow.session && follow.expires > Date.now()
+      ? [
+          {
+            key: evidenceKey(follow.id, follow.changed),
+            title: "Project evidence changed",
+            detail: follow.requirements?.length
+              ? `Check again: ${follow.requirements.join(", ")}`
+              : "Check the requirements again",
+            url: studioChatWorkspacePath("", follow.session),
+            at: follow.changed,
+          },
+        ]
+      : [];
+  return [
+    decisions,
+    replies,
+    changes,
+    asks,
+    promises,
+    briefing(plan),
+    matches,
+    answers,
+  ]
     .flatMap((items) => [...items].sort((a, b) => b.at - a.at))
     .filter(({ key }) => !done.has(key));
 }

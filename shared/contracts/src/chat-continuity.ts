@@ -3,7 +3,29 @@ import { chatIdSchema, type Strict } from "./chat-field-schemas";
 
 // A private working copy, never conversation content or a saved entry.
 export const chatCanvasLimit = 250_000;
+interface ApplicationSource {
+  entityType: string;
+  id: string;
+  updated: string;
+  requirements?: number[] | undefined;
+}
+const applicationSources: z.ZodType<ApplicationSource[], ApplicationSource[]> =
+  z
+    .array(
+      z.strictObject({
+        entityType: chatIdSchema,
+        id: chatIdSchema,
+        updated: z.string().max(80),
+        requirements: z
+          .array(z.number().int().min(1).max(30))
+          .max(30)
+          .optional(),
+      }),
+    )
+    .min(1)
+    .max(41);
 export const chatCanvasSchema: Strict<{
+  application: z.ZodOptional<typeof applicationSources>;
   entityType: z.ZodString;
   id: z.ZodString;
   baseContentHash: z.ZodString;
@@ -16,6 +38,7 @@ export const chatCanvasSchema: Strict<{
   baseContentHash: chatIdSchema,
   body: z.string().max(chatCanvasLimit),
   folded: z.boolean(),
+  application: applicationSources.optional(),
   cursor: z.number().int().min(0).max(chatCanvasLimit),
 });
 export const chatCanvasStateSchema: Strict<{

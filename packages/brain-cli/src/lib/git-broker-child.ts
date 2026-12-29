@@ -8,7 +8,7 @@ import { ConsoleLogger } from "@brains/utils/logger";
 import { getErrorMessage } from "@brains/utils/error";
 import { interpolateEnv } from "@brains/utils/string-utils";
 import type { CommandResult } from "./command-result";
-import { BRAIN_DEFAULT_DATA_DIR } from "./git-broker-spec";
+import { BRAIN_DEFAULT_DATA_DIR, namesGitRemote } from "./git-broker-spec";
 
 /**
  * The `--child=git-broker` role.
@@ -38,6 +38,14 @@ export interface GitBrokerChildDependencies {
   startHost?: (options: GitBrokerHostOptions) => Promise<RunningBroker>;
 }
 
+function gitBlockOf(pluginConfig: unknown): unknown {
+  return typeof pluginConfig === "object" &&
+    pluginConfig !== null &&
+    "git" in pluginConfig
+    ? pluginConfig.git
+    : undefined;
+}
+
 export async function runGitBrokerChild(
   cwd: string,
   config: GitBrokerChildConfig,
@@ -61,6 +69,19 @@ export async function runGitBrokerChild(
     config.plugins?.["directory-sync"] ?? {},
     processImpl.env,
   );
+  // Local history is for a Brain that names no remote. One that names it
+  // through a variable nobody set asked for that remote.
+  if (
+    namesGitRemote(gitBlockOf(config.plugins?.["directory-sync"])) &&
+    !namesGitRemote(gitBlockOf(pluginConfig))
+  ) {
+    return {
+      success: false,
+      message:
+        "Git broker failed to start: plugins.directory-sync.git names a remote through an environment variable that is not set",
+      exitCode: 1,
+    };
+  }
   const delegated =
     typeof pluginConfig === "object" &&
     pluginConfig !== null &&
