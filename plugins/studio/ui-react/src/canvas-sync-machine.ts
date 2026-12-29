@@ -12,8 +12,9 @@ export type CanvasSync =
   /** More text than is synced; it stays here until it is shortened. */
   | { status: "too-large" }
   | { status: "failed"; notice: string }
-  /** Both copies wait for a choice; edits are still kept here meanwhile. */
-  | { status: "conflict"; conflict: ChatCanvasState };
+  /** Both copies wait for a choice; edits are still kept here meanwhile.
+   * notice: why the other one, when chosen, could not be opened. */
+  | { status: "conflict"; conflict: ChatCanvasState; notice?: string };
 
 const settling = ["local", "pending", "synced", "failed", "too-large"] as const;
 

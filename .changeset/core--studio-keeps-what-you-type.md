@@ -12,4 +12,6 @@ Studio keeps what you type in more cases:
 
 Saving one image and picking another no longer writes the second image's title and alt text onto the first. "Keep mine" and "Use latest version" no longer ask their question later when the latest version could not be loaded. Connect in Drive works again after an app password could not be created. A page's action run from the command palette no longer closes a palette you opened since.
 
+When a chat canvas changed on two devices and the other version cannot be opened, the canvas says so and still asks which to keep.
+
 A chat canvas over 250,000 characters keeps saying it is too large to sync when a sync that was under way fails.

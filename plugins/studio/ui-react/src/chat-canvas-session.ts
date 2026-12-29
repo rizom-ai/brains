@@ -18,7 +18,7 @@ export interface CanvasDocument {
 }
 interface Snapshot {
   status: CanvasSync["status"];
-  /** What went wrong, while failed. */
+  /** What went wrong: a sync, or opening the other device's copy. */
   notice?: string;
   /** The other device's copy, while in conflict. */
   conflict?: ChatCanvasState;
@@ -247,6 +247,10 @@ export class CanvasSession {
       this.recovery.reset();
       if (canvasSyncMachine.can(this.state.status, "deny"))
         this.publish({ status: "failed", notice });
+      return;
+    }
+    if (this.state.status === "conflict") {
+      this.publish({ ...this.state, notice });
       return;
     }
     if (!canvasSyncMachine.can(this.state.status, "fail")) return;
