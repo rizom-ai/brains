@@ -58,6 +58,8 @@ interface Fixture {
     records: string[];
     archived: boolean;
     backups: OffboardBackup[];
+    /** Backups taken before the server was last used. */
+    outdated: string[];
   };
 }
 async function fixture(state = "revoked"): Promise<Fixture> {
@@ -123,6 +125,7 @@ brainVersionOverride: 0.2.0-alpha.2
     records: ["bob.rizom.ai", "bob-preview.rizom.ai"],
     archived: false,
     backups: [],
+    outdated: [],
   };
   const driver: PilotOffboardDriver = {
     async inspect() {
@@ -156,8 +159,9 @@ brainVersionOverride: 0.2.0-alpha.2
   const backups: OffboardBackupStore = {
     kind: "Hetzner image",
     async find(subject) {
-      // Like the Hetzner store: the image of this server deleted last.
-      return stateful.backups
+      // Like the Hetzner store: the image of this server taken last.
+      return [...stateful.backups]
+        .reverse()
         .filter(
           (backup) =>
             backup.serverId === subject.serverId &&
@@ -179,6 +183,9 @@ brainVersionOverride: 0.2.0-alpha.2
       };
       stateful.backups.push(backup);
       return backup;
+    },
+    async ranSince(_subject, backup) {
+      return stateful.outdated.includes(backup.id);
     },
     async expired(today) {
       return stateful.backups.filter((backup) => backup.deleteAfter <= today);
@@ -494,6 +501,62 @@ brainVersionOverride: 0.2.0-alpha.2
       logger: apply.logger,
     });
     expect(stateful.backups.map((backup) => backup.id)).toEqual(["img-2"]);
+  });
+
+  it("takes a fresh backup when the server was used again since the earlier one", async () => {
+    const { root, driver, backups, writes, stateful } = await fixture();
+    const archive = driver.archiveContentRepo;
+    driver.archiveContentRepo = async (): Promise<void> => {
+      throw new Error("GitHub repository archive failed (502)");
+    };
+    await expect(
+      offboardPilotUsers(root, { ...apply, driver, backups }),
+    ).rejects.toThrow("archive failed");
+    driver.archiveContentRepo = archive;
+    // Somebody started the brain again meanwhile, and wrote to it.
+    stateful.outdated = ["img-1"];
+    const preview: string[] = [];
+    await offboardPilotUsers(root, {
+      handles: ["bob"],
+      driver,
+      backups,
+      env,
+      now: apply.now,
+      logger: (line) => preview.push(line),
+    });
+    const lines: string[] = [];
+    await offboardPilotUsers(root, {
+      ...apply,
+      driver,
+      backups,
+      logger: (line) => lines.push(line),
+    });
+
+    expect(writes).toEqual([
+      "backup:42",
+      "backup:42",
+      "archive:rizom-ai/rover-bob-content",
+      "dns:bob.rizom.ai",
+      "dns:bob-preview.rizom.ai",
+      "server:42",
+    ]);
+    expect(lines).toContain(
+      "[bob] confirmed Hetzner image img-2 before deleting rover-bob; it will be deleted after 2027-01-19",
+    );
+    expect(preview.join("\n")).toContain(
+      "replacing Hetzner image img-1, taken before the server was last used",
+    );
+  });
+
+  it("deletes nothing when it cannot tell whether the server was used since", async () => {
+    const { root, driver, backups, writes } = await fixture();
+    backups.ranSince = async (): Promise<boolean> => {
+      throw new Error("Hetzner action lookup failed (503)");
+    };
+    await expect(
+      offboardPilotUsers(root, { ...apply, driver, backups }),
+    ).rejects.toThrow("action lookup failed");
+    expect(writes).not.toContain("server:42");
   });
 
   it("changes nothing when the backup cannot be confirmed", async () => {
