@@ -139,6 +139,7 @@ function createOperationStatus(activeBatchId?: string): {
       : {}),
     recentRuns: [],
     issues: [],
+    failures: {},
   };
   return {
     startRun: mock(async () => (activeBatchId ? undefined : "startup-run")),
