@@ -1,7 +1,11 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { readPackageManifestFromTarball } from "./package-tarball";
-import { RegistryNotReady, untilPublished } from "./registry-propagation";
+import {
+  NEVER_SERVED_ADVICE,
+  RegistryNotReady,
+  untilPublished,
+} from "./registry-propagation";
 
 export const packageIdentitySchema = z.object({
   name: z.string().min(1),
@@ -53,32 +57,35 @@ export async function downloadPublishedArtifact(
   }
 
   // Retry only registry/network propagation, never malformed or mismatched artifacts.
-  return untilPublished(async () => {
-    const response = await request(
-      `https://registry.npmjs.org/${encodeURIComponent(target.name)}/${encodeURIComponent(target.version)}`,
-    );
-    const metadata = metadataSchema.parse(await response.json());
-    assertIdentity(target, metadata, "registry");
-    const url = new URL(metadata.dist.tarball);
-    if (
-      url.origin !== "https://registry.npmjs.org" ||
-      url.username ||
-      url.password
-    ) {
-      throw new Error(`${label}: unexpected tarball origin`);
-    }
-    const tarball = await request(url.href);
-    const bytes = new Uint8Array(await tarball.arrayBuffer());
-    const integrity = `sha512-${createHash("sha512").update(bytes).digest("base64")}`;
-    if (integrity !== metadata.dist.integrity) {
-      throw new Error(`${label}: tarball integrity mismatch`);
-    }
-    const manifest = packageIdentitySchema.parse(
-      await readPackageManifestFromTarball(bytes, label),
-    );
-    assertIdentity(target, manifest, "tarball");
-    return bytes;
-  }, dependencies);
+  return untilPublished(
+    async () => {
+      const response = await request(
+        `https://registry.npmjs.org/${encodeURIComponent(target.name)}/${encodeURIComponent(target.version)}`,
+      );
+      const metadata = metadataSchema.parse(await response.json());
+      assertIdentity(target, metadata, "registry");
+      const url = new URL(metadata.dist.tarball);
+      if (
+        url.origin !== "https://registry.npmjs.org" ||
+        url.username ||
+        url.password
+      ) {
+        throw new Error(`${label}: unexpected tarball origin`);
+      }
+      const tarball = await request(url.href);
+      const bytes = new Uint8Array(await tarball.arrayBuffer());
+      const integrity = `sha512-${createHash("sha512").update(bytes).digest("base64")}`;
+      if (integrity !== metadata.dist.integrity) {
+        throw new Error(`${label}: tarball integrity mismatch`);
+      }
+      const manifest = packageIdentitySchema.parse(
+        await readPackageManifestFromTarball(bytes, label),
+      );
+      assertIdentity(target, manifest, "tarball");
+      return bytes;
+    },
+    { ...dependencies, atDeadline: NEVER_SERVED_ADVICE },
+  );
 }
 
 function assertIdentity(

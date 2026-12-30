@@ -1,4 +1,11 @@
-import { chmod, mkdir, readFile, writeFile } from "node:fs/promises";
+import {
+  chmod,
+  mkdir,
+  readFile,
+  readdir,
+  rename,
+  writeFile,
+} from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, test } from "bun:test";
 import { createTempDir } from "@brains/test-utils";
@@ -16,6 +23,11 @@ const changesetBin = join(repositoryRoot, "node_modules/.bin/changeset");
  * trusted-publishing bootstrap left.
  */
 const registryEntrySchema = z.object({ versions: z.array(z.string()) });
+const packageJsonSchema = z.object({
+  name: z.string(),
+  version: z.string(),
+  private: z.boolean().default(false),
+});
 
 const registry: Record<string, unknown> = {
   "@rizom/brain": {
@@ -210,6 +222,52 @@ async function laneTags(
   return { unwrapped, published, preState };
 }
 
+/** The workspace's packages as they are on disk now, as a release reads them. */
+async function workspacePackages(
+  root: string,
+): Promise<WorkspacePackageLike[]> {
+  const dirs = await readdir(join(root, "packages"));
+  return Promise.all(
+    dirs.map(async (name) => {
+      const dir = join(root, "packages", name);
+      return {
+        dir,
+        packageJson: packageJsonSchema.parse(
+          JSON.parse(await readFile(join(dir, "package.json"), "utf8")),
+        ),
+      };
+    }),
+  );
+}
+
+/** Publishes a lane in a process that is killed outright while publishing. */
+async function killedPublish(root: string, lane: ReleaseLane): Promise<void> {
+  const script = join(root, "killed-publish.ts");
+  const source = join(import.meta.dir, "../src/lane-publish.ts");
+  const options = {
+    repositoryRoot: root,
+    packages: await workspacePackages(root),
+    lane,
+  };
+  await writeFile(
+    script,
+    `import { runLanePublish } from ${JSON.stringify(source)};
+await runLanePublish(
+  { ...${JSON.stringify(options)}, publishedVersions: async () => [] },
+  async () => process.kill(process.pid, "SIGKILL"),
+);
+`,
+  );
+  const child = Bun.spawn([process.execPath, script], { stderr: "inherit" });
+  await child.exited;
+  expect(child.signalCode).toBe("SIGKILL");
+}
+
+async function manifestsAndBackups(root: string): Promise<string[]> {
+  const files = await readdir(join(root, "packages"), { recursive: true });
+  return files.filter((file) => file.includes("package.json")).sort();
+}
+
 describe("runLanePublish", () => {
   test("publishes every core package to latest, whatever the registry history", async () => {
     const { unwrapped, published } = await laneTags("core");
@@ -269,6 +327,73 @@ describe("runLanePublish", () => {
 
     expect(failure).toBeInstanceOf(Error);
     expect(published).toBe(false);
+  });
+
+  test("a killed publish does not leave the other lane out of the next one", async () => {
+    const { root, env } = await createWorkspace();
+    await killedPublish(root, "core");
+    const site = join(root, "packages/site-thefourth/package.json");
+    expect(JSON.parse(await readFile(site, "utf8"))).toMatchObject({
+      private: true,
+    });
+    // The prerelease state is the operator's to put back; see above.
+    await rename(
+      join(root, ".changeset/pre.json.publishing"),
+      join(root, ".changeset/pre.json"),
+    );
+
+    const published = await runLanePublish(
+      {
+        repositoryRoot: root,
+        packages: await workspacePackages(root),
+        lane: "site",
+        publishedVersions: versionsIn(registry),
+      },
+      () => plannedTags(root, env),
+    );
+
+    expect(published).toEqual({ "@rizom/site-thefourth": "latest" });
+    expect(await manifestsAndBackups(root)).toEqual(
+      Object.keys(registry)
+        .map((name) => `${name.replace("@rizom/", "")}/package.json`)
+        .sort(),
+    );
+    expect(JSON.parse(await readFile(site, "utf8"))).not.toHaveProperty(
+      "private",
+    );
+  }, 60_000);
+
+  test("refuses to guess when a hidden package changed after a killed publish", async () => {
+    const { root } = await createWorkspace();
+    await killedPublish(root, "core");
+    const site = join(root, "packages/site-thefourth/package.json");
+    const changed = JSON.stringify({
+      name: "@rizom/site-thefourth",
+      version: "0.2.0-alpha.652",
+      private: true,
+    });
+    await writeFile(site, changed);
+    let published = false;
+
+    const failure = await runLanePublish(
+      {
+        repositoryRoot: root,
+        packages: await workspacePackages(root),
+        lane: "site",
+        publishedVersions: versionsIn(registry),
+      },
+      async () => {
+        published = true;
+      },
+    ).then(
+      () => "",
+      (error: unknown) => String(error),
+    );
+
+    expect(published).toBe(false);
+    expect(failure).toContain("package.json has changed since");
+    expect(failure).toContain(`${site}.lane-backup`);
+    expect(await readFile(site, "utf8")).toBe(changed);
   });
 
   test("restores the prerelease state when the publish fails", async () => {
