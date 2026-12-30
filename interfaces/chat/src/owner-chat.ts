@@ -347,6 +347,8 @@ export function ownerMatrixDelivery(
           password: value.password,
           fetch: (url, init): Promise<Response> =>
             fetcher(url, { ...init, redirect: "error" }),
+          warn: (message, context): void =>
+            runtime.logger.warn(message, context),
         }),
       };
     return last.delivery;

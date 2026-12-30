@@ -1,5 +1,6 @@
 import { createMemoryState } from "@chat-adapter/state-memory";
 import type { ClassRuntimeState } from "@brains/sdk/internal/interface-runtime";
+import type { StoredValues } from "@brains/utils/write-stored";
 import { z } from "@brains/utils/zod";
 import type { Lock, QueueEntry, StateAdapter } from "chat";
 import { parseChatPlatform } from "./chat-platform";
@@ -56,9 +57,13 @@ const RECEIVED_TTL_MS = 5 * 60_000;
 /** Keys the Matrix adapter writes for its session, device and sync position. */
 const MATRIX_DURABLE_KEY_PREFIX = "matrix:";
 
-export interface ChatThreadSubscriptionStore {
+/** Steps from what is stored; see `followedThreadMachine`. */
+export interface ChatThreadSubscriptionStore extends StoredValues<ChatThreadSubscriptionState> {
   set(key: string, value: ChatThreadSubscriptionState): Promise<void>;
-  get(key: string): Promise<ChatThreadSubscriptionState | null>;
+  setIfNotExists(
+    key: string,
+    value: ChatThreadSubscriptionState,
+  ): Promise<boolean>;
   has(key: string): Promise<boolean>;
   delete(key: string): Promise<boolean>;
 }
@@ -184,7 +189,9 @@ class ChatSubscriptionStateAdapter implements StateAdapter {
   async subscribe(threadId: string): Promise<void> {
     const store = this.getSubscriptionStore(threadId);
     if (!store) return this.memoryState.subscribe(threadId);
-    await store.set(threadId, { subscribedAt: new Date().toISOString() });
+    await store.setIfNotExists(threadId, {
+      subscribedAt: new Date().toISOString(),
+    });
   }
 
   async unsubscribe(threadId: string): Promise<void> {

@@ -1,4 +1,5 @@
 import { describe, expect, test, afterEach } from "bun:test";
+import { storeCurrentEmbedding } from "./helpers/store-current-embedding";
 import {
   postSchema,
   postAdapter,
@@ -84,11 +85,10 @@ describe("publishedOnly reads", () => {
       });
       await seeded.entityService.createEntity({ entity });
       if (embeddingsEnabled) {
-        await seeded.entityService.storeEmbedding({
+        await storeCurrentEmbedding(seeded.entityService, {
           entityId: entity.id,
           entityType: row.entityType,
           embedding: new Float32Array(MOCK_DIMENSIONS).fill(0.1),
-          contentHash: entity.contentHash,
         });
       }
     }

@@ -18,9 +18,6 @@ import type {
   BaseEntity,
   EntityJobOptions,
   EntityMutationResult,
-  EmbeddingBackfillResult,
-  EmbeddingIndexStats,
-  StoreEmbeddingData,
   EntityEventBus,
   DeleteEntityRequest,
   RenameEntityRequest,
@@ -136,7 +133,8 @@ export class EntityMutations {
   private readonly events: EntityEventPublisher;
   private mutationAdmission?: EntityMutationAdmission;
   private readonly projectionStore: ProjectionStore;
-  private readonly embeddingIndex: EmbeddingIndexCoordinator;
+  /** The embeddings entries are searched by. */
+  public readonly embeddingIndex: EmbeddingIndexCoordinator;
   /** Text read from stored files, for the types found by it. */
   public readonly fileText: FileTextIndex;
   private projectionWakeup: (() => Promise<void>) | undefined;
@@ -156,12 +154,16 @@ export class EntityMutations {
     this.projectionStore = deps.projectionStore;
     this.logger = deps.logger.child("EntityMutations");
     this.events = new EntityEventPublisher(deps.messageBus, this.logger);
+    const runTransaction = deps.projectionStore.runTransaction.bind(
+      deps.projectionStore,
+    );
     this.embeddingIndex = new EmbeddingIndexCoordinator({
       entityDb: deps.db,
       embeddingDb: deps.embeddingDb,
       embeddingDbPath: deps.embeddingDbPath,
       entityRegistry: deps.entityRegistry,
       jobQueueService: deps.jobQueueService,
+      runTransaction,
       logger: this.logger,
       embeddingsEnabled: deps.embeddingsEnabled,
       retries: deps.embeddingRetries,
@@ -181,9 +183,7 @@ export class EntityMutations {
       entityRegistry: deps.entityRegistry,
       jobQueueService: deps.jobQueueService,
       embeddingIndex: this.embeddingIndex,
-      runTransaction: deps.projectionStore.runTransaction.bind(
-        deps.projectionStore,
-      ),
+      runTransaction,
       runWrite: deps.projectionStore.runSqliteWrite.bind(deps.projectionStore),
       readAsset: deps.assetRepository.read.bind(deps.assetRepository),
       logger: this.logger,
@@ -939,23 +939,6 @@ export class EntityMutations {
     body: string;
   }): Promise<RestatedEntity | null> {
     return this.storedForms.restateEntity(request);
-  }
-
-  /**
-   * Store embedding for an entity
-   * Used by embedding job handler to store embedding in the embeddings table
-   * Entity must already exist in entities table
-   */
-  public async storeEmbedding(data: StoreEmbeddingData): Promise<void> {
-    await this.embeddingIndex.store(data);
-  }
-
-  public async backfillMissingEmbeddings(): Promise<EmbeddingBackfillResult> {
-    return this.embeddingIndex.backfillMissing();
-  }
-
-  public async getEmbeddingIndexStats(): Promise<EmbeddingIndexStats> {
-    return this.embeddingIndex.getIndexStats();
   }
 
   private enqueueEmbedding(

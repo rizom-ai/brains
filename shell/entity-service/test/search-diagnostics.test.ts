@@ -1,5 +1,6 @@
 import { createTestEntity } from "../src/test/index";
 import { describe, test, expect, beforeEach, afterEach } from "bun:test";
+import { storeCurrentEmbedding } from "./helpers/store-current-embedding";
 import {
   setupEntityService,
   type EntityServiceTestContext,
@@ -36,11 +37,10 @@ describe("search diagnostics", () => {
     for (const { id, content } of testData) {
       const entity = createTestEntity("test", { id, content });
       await ctx.entityService.createEntity({ entity: entity });
-      await ctx.entityService.storeEmbedding({
+      await storeCurrentEmbedding(ctx.entityService, {
         entityId: id,
         entityType: "test",
         embedding: new Float32Array(MOCK_DIMENSIONS).fill(0.1),
-        contentHash: entity.contentHash,
       });
     }
 
@@ -70,17 +70,15 @@ describe("search diagnostics", () => {
     await ctx.entityService.createEntity({ entity: e2 });
 
     // Give different embeddings to simulate distance variation
-    await ctx.entityService.storeEmbedding({
+    await storeCurrentEmbedding(ctx.entityService, {
       entityId: "close",
       entityType: "test",
       embedding: new Float32Array(MOCK_DIMENSIONS).fill(0.1),
-      contentHash: e1.contentHash,
     });
-    await ctx.entityService.storeEmbedding({
+    await storeCurrentEmbedding(ctx.entityService, {
       entityId: "far",
       entityType: "test",
       embedding: new Float32Array(MOCK_DIMENSIONS).fill(0.9),
-      contentHash: e2.contentHash,
     });
 
     const results = await ctx.entityService.searchWithDistances({
@@ -131,11 +129,10 @@ describe("search diagnostics", () => {
       ] as const) {
         const entity = createTestEntity("test", { id, content: id });
         await ctx.entityService.createEntity({ entity });
-        await ctx.entityService.storeEmbedding({
+        await storeCurrentEmbedding(ctx.entityService, {
           entityId: id,
           entityType: "test",
           embedding,
-          contentHash: entity.contentHash,
         });
       }
       const { entityId } = await ctx.entityService.createEntity({
@@ -151,11 +148,10 @@ describe("search diagnostics", () => {
       );
       if (!note) throw new Error("Note should exist");
       nearNoteId = note.id;
-      await ctx.entityService.storeEmbedding({
+      await storeCurrentEmbedding(ctx.entityService, {
         entityId: note.id,
         entityType: "note",
         embedding: near,
-        contentHash: note.contentHash,
       });
     });
 

@@ -12,7 +12,11 @@ import type {
 } from "@brains/content-service";
 import type { Template } from "@brains/templates";
 import type { Logger } from "@brains/utils/logger";
-import type { IEntityService, IEntityRegistry } from "@brains/entity-service";
+import type {
+  IEntityService,
+  IEntityRegistry,
+  ProjectionRuleStanding,
+} from "@brains/entity-service";
 import type {
   Tool,
   Resource,
@@ -366,6 +370,9 @@ export interface IShell {
     ruleId: string,
     options?: { readonly inputs?: readonly ProjectionWaveInput[] },
   ): Promise<readonly ProjectionWriteIntent[]>;
+
+  /** Whether a projection rule is at work, failed, or has nothing to do. */
+  getProjectionRuleStanding(ruleId: string): Promise<ProjectionRuleStanding>;
 
   // The system_analytics reports, core's and plugins'
   getAnalyticsRegistry(): IAnalyticsRegistry;

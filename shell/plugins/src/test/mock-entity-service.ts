@@ -670,7 +670,7 @@ export function createMockEntityService(
 
     // Embeddings and projections are not modelled: the fake has no vectors, so
     // it reports an empty, ready index rather than pretending to search one.
-    storeEmbedding: async (): Promise<void> => {},
+    storeEmbedding: async (): Promise<boolean> => true,
     countEmbeddings: async (): Promise<number> => 0,
     backfillMissingEmbeddings: async () => ({ queued: 0, skipped: 0 }),
     backfillMissingReads: async () => ({ queued: 0 }),

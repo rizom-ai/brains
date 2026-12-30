@@ -152,6 +152,11 @@ when an active job already matches.
 | `skip`     | return the pending ID                           | insert one pending successor          | insert   |
 | `replace`  | fail the pending row and insert its replacement | insert one pending successor          | insert   |
 | `coalesce` | advance and return the pending row              | advance and return the processing row | insert   |
+| `once`     | return the pending ID                           | return the processing ID              | insert   |
+
+`once` also returns the ID of a finished job, completed or failed, for as long
+as the queue retains it. It is for work a job asks for again when it is run
+again, and requires a `deduplicationKey`.
 
 A non-empty `deduplicationKey` limits matching to jobs with the same metadata
 key. An absent or empty key matches every active job of the same type. Candidate

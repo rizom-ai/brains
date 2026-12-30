@@ -57,6 +57,7 @@ import type {
   DataSourceRegistry,
   IEntityRegistry,
   IEntityService,
+  ProjectionRuleStanding,
 } from "@brains/entity-service";
 
 // Content service
@@ -365,6 +366,13 @@ export class Shell implements IShell {
     );
     // A rule that abstains writes nothing.
     return Array.isArray(derived) ? derived : [];
+  }
+
+  public getProjectionRuleStanding(
+    ruleId: string,
+  ): Promise<ProjectionRuleStanding> {
+    const { entityService } = this.services;
+    return entityService.getProjectionStore().getRuleStanding(ruleId);
   }
 
   public getAgentCapabilityRegistry(): AgentCapabilityRegistry {

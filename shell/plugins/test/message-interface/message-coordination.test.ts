@@ -320,6 +320,71 @@ describe("message coordination", () => {
     });
   });
 
+  describe("tool calls of one tool in one turn", () => {
+    const call = (
+      toolCallId: string,
+      type: ToolActivityEvent["type"],
+    ): ToolActivityEvent => createToolActivityEvent({ toolCallId, type });
+    const ended = (): [string | undefined, string][] =>
+      plugin.toolStatuses
+        .filter(({ state }) => state !== "running")
+        .map(({ toolCallId, state }) => [toolCallId, state]);
+
+    it("holds the end of each call until the answer", async () => {
+      plugin.startProcessingInput();
+      await plugin.testHandleToolActivityEvent(call("one", "tool:invoking"));
+      await plugin.testHandleToolActivityEvent(call("one", "tool:completed"));
+      await plugin.testHandleToolActivityEvent(call("two", "tool:invoking"));
+      await plugin.testHandleToolActivityEvent(call("two", "tool:completed"));
+      expect(ended()).toEqual([]);
+
+      await plugin.testHandleAgentResponseToolStatuses({});
+      expect(ended()).toEqual([
+        ["one", "completed"],
+        ["two", "completed"],
+      ]);
+    });
+
+    it("keeps the end of one when another fails", async () => {
+      plugin.startProcessingInput();
+      await plugin.testHandleToolActivityEvent(call("one", "tool:completed"));
+      await plugin.testHandleToolActivityEvent(call("two", "tool:failed"));
+      await plugin.testHandleAgentResponseToolStatuses({});
+
+      expect(ended()).toEqual([
+        ["two", "failed"],
+        ["one", "completed"],
+      ]);
+    });
+
+    it.each([
+      ["the call it names", "two", ["completed", "awaiting-approval"]],
+      // Which of them it was is not said, so neither is called done.
+      [
+        "either, when it names none of them",
+        "approval:9",
+        ["awaiting-approval", "awaiting-approval"],
+      ],
+    ])("shows an approval on %s", async (_which, toolCallId, states) => {
+      plugin.startProcessingInput();
+      await plugin.testHandleToolActivityEvent(call("one", "tool:completed"));
+      await plugin.testHandleToolActivityEvent(call("two", "tool:completed"));
+      await plugin.testHandleAgentResponseToolStatuses({
+        pendingConfirmations: [
+          {
+            id: "approval-1",
+            toolCallId,
+            toolName: "system_create",
+            summary: "Create a note",
+            args: {},
+          },
+        ],
+      });
+
+      expect(ended().map(([, state]) => state)).toEqual(states);
+    });
+  });
+
   describe("progress callback", () => {
     it("should notify callback when events change", async () => {
       const receivedEvents: JobProgressEvent[][] = [];

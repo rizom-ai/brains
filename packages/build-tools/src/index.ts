@@ -39,6 +39,15 @@ export {
   type WorkspaceSourceExportsOptions,
 } from "./workspace-source-exports";
 export {
+  UNFINISHED_GRADUATION,
+  graduationMachine,
+  graduationStage,
+  type GraduationFacts,
+  type GraduationStage,
+  type GraduationStep,
+  type LaneOnNpm,
+} from "./graduation-machine";
+export {
   assertCoordinatedStableReleasePlan,
   assertReleaseConfigReferencesWorkspacePackages,
   assertReleasePlanMatchesLane,

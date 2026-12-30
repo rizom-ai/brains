@@ -30,7 +30,7 @@ import { isDeclaredEntityType } from "../src/test/declared-entity-type";
  * class's generation handler queued its follow-up work once the record was
  * written and reported its failure otherwise: told the id written (the next
  * free one when its own was taken) and its title, or the failure, with the parsed input,
- * the package's jobs and its retry scope.
+ * and the package's jobs.
  */
 
 const memoMetadata = z.object({ title: z.string() });
@@ -45,7 +45,7 @@ const followUpContract = defineJobContract({
 });
 
 const outcomes: Array<
-  Pick<GenerationOutcomeContext<unknown>, "outcome"> & { input: unknown }
+  Pick<GenerationOutcomeContext<unknown>, "outcome" | "input">
 > = [];
 
 const memo = defineEntity({
@@ -68,17 +68,12 @@ const memo = defineEntity({
         });
       },
     },
-    async ({ input, outcome, jobs, retries }) => {
+    async ({ input, outcome, jobs }) => {
       outcomes.push({ input, outcome });
       if ("written" in outcome && input?.followUp) {
-        await retries.run(
-          () =>
-            jobs.enqueue(followUpContract, {
-              memoId: outcome.written.entityId,
-            }),
-          "queue the memo's follow-up",
-          `follow-up:${outcome.written.entityId}`,
-        );
+        await jobs.enqueue(followUpContract, {
+          memoId: outcome.written.entityId,
+        });
       }
     },
   ),
@@ -170,7 +165,11 @@ describe("a first-party generation's step after it runs", () => {
         {
           input: { prompt: "Body", followUp: true },
           outcome: {
-            written: { entityId: "taken-2", title: "A Taken Memo" },
+            written: {
+              entityId: "taken-2",
+              jobId: "job-1",
+              title: "A Taken Memo",
+            },
           },
         },
       ]);

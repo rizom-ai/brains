@@ -1,5 +1,6 @@
 import { createTestEntity } from "../src/test/index";
 import { describe, test, expect, beforeEach, afterEach } from "bun:test";
+import { storeCurrentEmbedding } from "./helpers/store-current-embedding";
 import {
   setupEntityService,
   type EntityServiceTestContext,
@@ -53,11 +54,10 @@ describe("FTS5 full-text search", () => {
         });
         await ctx.entityService.createEntity({ entity });
         if (embeddingsEnabled)
-          await ctx.entityService.storeEmbedding({
+          await storeCurrentEmbedding(ctx.entityService, {
             entityId: id,
             entityType: "test",
             embedding: new Float32Array(MOCK_DIMENSIONS).fill(0.1),
-            contentHash: entity.contentHash,
           });
       }
       const ids = async (options: {
@@ -87,11 +87,10 @@ describe("FTS5 full-text search", () => {
     await ctx.entityService.createEntity({ entity: entity });
 
     // Store embedding so vector search works too
-    await ctx.entityService.storeEmbedding({
+    await storeCurrentEmbedding(ctx.entityService, {
       entityId: entity.id,
       entityType: "test",
       embedding: new Float32Array(MOCK_DIMENSIONS).fill(0.1),
-      contentHash: entity.contentHash,
     });
 
     const results = await ctx.entityService.search({ query: "TypeScript" });
@@ -105,11 +104,10 @@ describe("FTS5 full-text search", () => {
         "---\ntitle: Wiederkunft\nsection: EH-ZA-6\n---\nDer Gedanke kehrt immer wieder.",
     });
     await ctx.entityService.createEntity({ entity });
-    await ctx.entityService.storeEmbedding({
+    await storeCurrentEmbedding(ctx.entityService, {
       entityId: entity.id,
       entityType: "test",
       embedding: new Float32Array(MOCK_DIMENSIONS).fill(0.1),
-      contentHash: entity.contentHash,
     });
 
     const [result] = await ctx.entityService.search({ query: "Wiederkunft" });
@@ -213,11 +211,10 @@ describe("FTS5 full-text search", () => {
       content: "Introduction to Python programming",
     });
     await ctx.entityService.createEntity({ entity: entity });
-    await ctx.entityService.storeEmbedding({
+    await storeCurrentEmbedding(ctx.entityService, {
       entityId: entity.id,
       entityType: "test",
       embedding: new Float32Array(MOCK_DIMENSIONS).fill(0.1),
-      contentHash: entity.contentHash,
     });
 
     // Update content
@@ -227,11 +224,10 @@ describe("FTS5 full-text search", () => {
         content: "Advanced Rust memory management",
       },
     });
-    await ctx.entityService.storeEmbedding({
+    await storeCurrentEmbedding(ctx.entityService, {
       entityId: entity.id,
       entityType: "test",
       embedding: new Float32Array(MOCK_DIMENSIONS).fill(0.2),
-      contentHash: "updated-hash",
     });
 
     // Old term should not get FTS boost (lower score)
@@ -252,11 +248,10 @@ describe("FTS5 full-text search", () => {
       content: "Unique keyword: xylophone orchestration techniques",
     });
     await ctx.entityService.createEntity({ entity: entity });
-    await ctx.entityService.storeEmbedding({
+    await storeCurrentEmbedding(ctx.entityService, {
       entityId: entity.id,
       entityType: "test",
       embedding: new Float32Array(MOCK_DIMENSIONS).fill(0.1),
-      contentHash: entity.contentHash,
     });
 
     await ctx.entityService.deleteEntity({ entityType: "test", id: entity.id });
@@ -270,11 +265,10 @@ describe("FTS5 full-text search", () => {
       content: "What topics does this brain cover?",
     });
     await ctx.entityService.createEntity({ entity: entity });
-    await ctx.entityService.storeEmbedding({
+    await storeCurrentEmbedding(ctx.entityService, {
       entityId: entity.id,
       entityType: "test",
       embedding: new Float32Array(MOCK_DIMENSIONS).fill(0.1),
-      contentHash: entity.contentHash,
     });
 
     // These queries contain characters that break FTS5 if not escaped:
@@ -299,11 +293,10 @@ describe("FTS5 full-text search", () => {
       content: "Relevance threshold search content",
     });
     await ctx.entityService.createEntity({ entity: entity });
-    await ctx.entityService.storeEmbedding({
+    await storeCurrentEmbedding(ctx.entityService, {
       entityId: entity.id,
       entityType: "test",
       embedding: new Float32Array(MOCK_DIMENSIONS).fill(0.1),
-      contentHash: entity.contentHash,
     });
 
     const baseline = await ctx.entityService.search({ query: "relevance" });
@@ -335,11 +328,10 @@ describe("FTS5 full-text search", () => {
       content: "Weighted search content",
     });
     await ctx.entityService.createEntity({ entity: entity });
-    await ctx.entityService.storeEmbedding({
+    await storeCurrentEmbedding(ctx.entityService, {
       entityId: entity.id,
       entityType: "test",
       embedding: new Float32Array(MOCK_DIMENSIONS).fill(0.1),
-      contentHash: entity.contentHash,
     });
 
     const results = await ctx.entityService.search({
@@ -368,17 +360,15 @@ describe("FTS5 full-text search", () => {
     await ctx.entityService.createEntity({ entity: similar });
 
     // Give both similar vector embeddings
-    await ctx.entityService.storeEmbedding({
+    await storeCurrentEmbedding(ctx.entityService, {
       entityId: "exact-match",
       entityType: "test",
       embedding: new Float32Array(MOCK_DIMENSIONS).fill(0.1),
-      contentHash: exact.contentHash,
     });
-    await ctx.entityService.storeEmbedding({
+    await storeCurrentEmbedding(ctx.entityService, {
       entityId: "similar",
       entityType: "test",
       embedding: new Float32Array(MOCK_DIMENSIONS).fill(0.1),
-      contentHash: similar.contentHash,
     });
 
     const results = await ctx.entityService.search({ query: "TypeScript" });

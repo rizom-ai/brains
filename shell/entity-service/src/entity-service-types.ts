@@ -346,7 +346,8 @@ export interface EntityServiceClient extends ICoreEntityService, EntityUpdater {
   upsertEntity<T extends BaseEntity>(
     request: UpsertEntityRequest<T>,
   ): Promise<EntityMutationResult & { created: boolean }>;
-  storeEmbedding(data: StoreEmbeddingData): Promise<void>;
+  /** Store an embedding; false when its entry no longer holds that text. */
+  storeEmbedding(data: StoreEmbeddingData): Promise<boolean>;
   reconcileProjectionTargets(
     targets: readonly ProjectionChangedTarget[],
   ): Promise<void>;

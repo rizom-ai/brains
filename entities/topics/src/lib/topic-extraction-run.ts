@@ -1,12 +1,10 @@
 import type { BaseEntity } from "@brains/sdk/internal/entity-runtime";
 import {
   SemanticIndexingDisabledError,
-  scopedDerivedId,
   type ClassRuntimeStateStore,
 } from "@brains/sdk/internal/service-runtime";
 import type { TopicsContext } from "./topics-context";
 import type { Logger } from "@brains/utils/logger";
-import { generateIdFromText } from "@brains/utils/string-utils";
 import { computeContentHash } from "@brains/utils/hash";
 import { getErrorMessage, ReportedError } from "@brains/utils/error";
 import { z } from "@brains/utils/zod";
@@ -31,7 +29,6 @@ import {
   tallyTopicVotes,
   topicSoftCeiling,
   weakestTopic,
-  type ActiveTopic,
   type TopicTally,
 } from "./topic-selection";
 import {
@@ -39,7 +36,6 @@ import {
   attributableAnswers,
   chooseChallenger,
   descriptionPrompt,
-  earlierTopicIds,
   failedAttempts,
   isSameChoice,
   isVoteFresh,
@@ -56,6 +52,8 @@ import {
   type VoteLedger,
 } from "./topic-extraction-decisions";
 import { topicDocument } from "./topic-document";
+import type { TopicSourceCountInput } from "./topic-source-counts";
+import { readAliases, storeEntries, TopicStandings } from "./topic-standings";
 import { readTopicSourcePages } from "./topic-source-pages";
 import { TopicService } from "./topic-service";
 import { TopicMergeSynthesizer } from "./topic-merge-synthesizer";
@@ -127,6 +125,28 @@ export async function topicVotePromptVersion(
       topicVoteTemplate.basePrompt ?? "",
     ),
   );
+}
+
+/** What to count each topic's sources from, as extraction last left it. */
+export async function readTopicVotes({
+  context,
+  config,
+  stores,
+  topics,
+}: Pick<
+  TopicExtractionDeps,
+  "context" | "config" | "stores" | "topics"
+>): Promise<Omit<TopicSourceCountInput, "sources">> {
+  const [votes, aliases, promptVersion] = await Promise.all([
+    storeEntries(stores.votes),
+    readAliases({
+      topics,
+      visibility: config.extractionVisibility,
+      aliases: stores.aliases,
+    }),
+    topicVotePromptVersion(context),
+  ]);
+  return { votes, aliases, promptVersion, config };
 }
 
 export function topicExtractionDeps(
@@ -202,13 +222,6 @@ async function loadSources(
   );
 }
 
-/** A runtime-state store's records by key. */
-export async function storeEntries<T>(
-  store: ClassRuntimeStateStore<T>,
-): Promise<Map<string, T>> {
-  return new Map((await store.list()).map(({ key, value }) => [key, value]));
-}
-
 type BatchOutcome =
   | { answered: true; unanswered: BaseEntity[] }
   | { answered: false; unanswered: BaseEntity[]; error: unknown };
@@ -224,23 +237,23 @@ export class TopicExtractionRun {
   private sources: SourceRef[] = [];
   private saved = new Map<string, TopicVote>();
   private failed = new Map<string, SourceFailure>();
-  private merged = new Map<string, string>();
   private distinct = new Set<string>();
-  private active: ActiveTopic[] = [];
-  private earlier = new Set<string>();
 
   private readonly deps: TopicExtractionDeps;
   private readonly signal: AbortSignal;
   private readonly promptVersion: string;
+  private readonly standings: TopicStandings;
 
   private constructor(
     deps: TopicExtractionDeps,
     signal: AbortSignal,
     promptVersion: string,
+    standings: TopicStandings,
   ) {
     this.deps = deps;
     this.signal = signal;
     this.promptVersion = promptVersion;
+    this.standings = standings;
   }
 
   static async load(
@@ -248,7 +261,14 @@ export class TopicExtractionRun {
     signal: AbortSignal,
   ): Promise<TopicExtractionRun> {
     const promptVersion = await topicVotePromptVersion(deps.context);
-    const run = new TopicExtractionRun(deps, signal, promptVersion);
+    const standings = await TopicStandings.load({
+      topics: deps.topics,
+      visibility: deps.config.extractionVisibility,
+      promptVersion,
+      aliases: deps.stores.aliases,
+      selections: deps.stores.selections,
+    });
+    const run = new TopicExtractionRun(deps, signal, promptVersion, standings);
     await run.loadState();
     return run;
   }
@@ -260,15 +280,9 @@ export class TopicExtractionRun {
     this.saved = await storeEntries(stores.votes);
     this.failed = await storeEntries(stores.failures);
     await this.prune();
-    this.merged = await storeEntries(stores.aliases);
     this.distinct = new Set(
       (await stores.distinctPairs.list()).map(({ key }) => key),
     );
-    this.active = await this.readActive();
-    const selection = await stores.selections.get("current");
-    this.earlier = earlierTopicIds(selection, this.promptVersion, this.active);
-    if (selection?.promptVersion !== this.promptVersion)
-      await this.recordSelection();
   }
 
   /** Sources whose current content has no vote under the current prompt. */
@@ -278,7 +292,9 @@ export class TopicExtractionRun {
 
   /** Whether selection has work left for a successor job. */
   selectionPending(): boolean {
-    return this.active.length > this.ceiling() || this.choose() !== null;
+    return (
+      this.standings.active.length > this.ceiling() || this.choose() !== null
+    );
   }
 
   /** Re-read the eligible sources and drop what no longer belongs to them. */
@@ -364,29 +380,24 @@ export class TopicExtractionRun {
         }),
         this.deps.config,
       ),
-      this.merged,
+      this.standings.aliases,
     );
   }
 
   private choose(): TopicChoice | null {
-    return chooseChallenger(this.active, this.tally(), this.ceiling(), {
-      visibility: this.deps.config.extractionVisibility,
-      allRead: this.allRead(),
-    });
+    return chooseChallenger(
+      this.standings.active,
+      this.tally(),
+      this.ceiling(),
+      {
+        visibility: this.deps.config.extractionVisibility,
+        allRead: this.allRead(),
+      },
+    );
   }
 
   private async readSources(): Promise<SourceRef[]> {
     return readSources(this.deps.context, this.deps.config, this.signal);
-  }
-
-  private async readActive(): Promise<ActiveTopic[]> {
-    const { topics, adapter, config } = this.deps;
-    return (
-      await topics.listTopics({ visibility: config.extractionVisibility })
-    ).map((topic) => {
-      const title = adapter.parseTopicBody(topic.content).title;
-      return { id: topic.id, title, slug: generateIdFromText(title) };
-    });
   }
 
   private async prune(): Promise<void> {
@@ -406,47 +417,26 @@ export class TopicExtractionRun {
     }
   }
 
-  private async recordSelection(): Promise<void> {
-    const ids = new Set(this.active.map(({ id }) => id));
-    this.earlier = new Set([...this.earlier].filter((id) => ids.has(id)));
-    await this.deps.stores.selections.set("current", {
-      promptVersion: this.promptVersion,
-      earlier: [...this.earlier].sort(),
-    });
-  }
-
-  private async removeTopic(id: string): Promise<void> {
-    await this.deps.topics.deleteTopic(id);
-    this.active = this.active.filter((topic) => topic.id !== id);
-  }
-
-  /** A duplicate leaves, and its votes count for the topic it duplicates. */
-  private async absorb(topic: ActiveTopic, into: ActiveTopic): Promise<void> {
-    await this.removeTopic(topic.id);
-    await this.deps.stores.aliases.set(topic.slug, into.slug);
-    this.merged.set(topic.slug, into.slug);
-  }
-
   private async dropUnsupportedEarlier(): Promise<void> {
-    if (!this.allRead() || this.earlier.size === 0) return;
+    const { earlier } = this.standings;
+    if (!this.allRead() || earlier.length === 0) return;
     const support = this.tally();
-    for (const topic of this.active.filter(({ id }) => this.earlier.has(id))) {
+    for (const topic of earlier) {
       this.signal.throwIfAborted();
       if ((support.get(topic.slug)?.support ?? 0) > 0) continue;
-      await this.removeTopic(topic.id);
+      await this.standings.remove(topic);
     }
-    this.earlier = new Set();
-    await this.recordSelection();
+    await this.standings.supportEarlier();
   }
 
   /** A topic whose title breaks the title rules cannot be chosen again. */
   private async dropDisallowedTitles(): Promise<void> {
     if (!this.allRead()) return;
-    for (const topic of this.active.filter(
+    for (const topic of this.standings.active.filter(
       ({ title }) => !isTopicTitleAllowed(title, this.deps.config),
     )) {
       this.signal.throwIfAborted();
-      await this.removeTopic(topic.id);
+      await this.standings.remove(topic);
     }
   }
 
@@ -457,8 +447,8 @@ export class TopicExtractionRun {
    */
   private async mergeNearDuplicates(): Promise<void> {
     const { context, config, topics, adapter, synthesizer } = this.deps;
-    for (const topic of strongestFirst(this.active, this.tally())) {
-      if (!this.active.some(({ id }) => id === topic.id)) continue;
+    for (const topic of strongestFirst(this.standings.active, this.tally())) {
+      if (!this.standings.active.some(({ id }) => id === topic.id)) continue;
       this.signal.throwIfAborted();
       let near: Awaited<
         ReturnType<typeof context.entityService.nearestToEntity>
@@ -476,7 +466,7 @@ export class TopicExtractionRun {
         throw error;
       }
       for (const { entityId } of near) {
-        const other = this.active.find(({ id }) => id === entityId);
+        const other = this.standings.active.find(({ id }) => id === entityId);
         if (!other) continue;
         const pair = [topic.slug, other.slug].sort().join("|");
         if (this.distinct.has(pair)) continue;
@@ -504,7 +494,7 @@ export class TopicExtractionRun {
           this.distinct.add(pair);
           continue;
         }
-        await this.absorb(other, topic);
+        await this.standings.absorb(other, topic);
       }
     }
   }
@@ -521,15 +511,17 @@ export class TopicExtractionRun {
     let neighbourhoods: TopicNeighbourhood[];
     try {
       neighbourhoods = await Promise.all(
-        strongestFirst(this.active, this.tally()).map(async (topic) => ({
-          topicId: topic.id,
-          sources: await context.entityService.nearestToEntity({
-            origin: { entityType: "topic", entityId: topic.id },
-            types,
-            limit: SOURCES_PER_TOPIC,
-            visibilityScope: config.extractionVisibility,
+        strongestFirst(this.standings.active, this.tally()).map(
+          async (topic) => ({
+            topicId: topic.id,
+            sources: await context.entityService.nearestToEntity({
+              origin: { entityType: "topic", entityId: topic.id },
+              types,
+              limit: SOURCES_PER_TOPIC,
+              visibilityScope: config.extractionVisibility,
+            }),
           }),
-        })),
+        ),
       );
     } catch (error) {
       // Without embeddings no topic is measured against its sources.
@@ -538,21 +530,22 @@ export class TopicExtractionRun {
     }
     for (const { topicId, into } of duplicateTopics(neighbourhoods)) {
       this.signal.throwIfAborted();
-      const topic = this.active.find(({ id }) => id === topicId);
-      const owner = this.active.find(({ id }) => id === into);
+      const topic = this.standings.active.find(({ id }) => id === topicId);
+      const owner = this.standings.active.find(({ id }) => id === into);
       if (!topic || !owner) continue;
-      await this.absorb(topic, owner);
+      await this.standings.absorb(topic, owner);
     }
   }
 
   private async trimToCeiling(): Promise<void> {
-    if (!this.allRead() || this.active.length <= this.ceiling()) return;
+    if (!this.allRead() || this.standings.active.length <= this.ceiling())
+      return;
     this.signal.throwIfAborted();
     // A merge above moves the absorbed topic's votes to the topic it
     // joined, so the weakest topic is judged on a fresh tally.
-    const weakest = weakestTopic(this.active, this.tally());
+    const weakest = weakestTopic(this.standings.active, this.tally());
     if (!weakest) return;
-    await this.removeTopic(weakest.id);
+    await this.standings.remove(weakest);
     await this.trimToCeiling();
   }
 
@@ -574,9 +567,9 @@ export class TopicExtractionRun {
     this.calls++;
     this.signal.throwIfAborted();
     await this.rescan();
-    this.active = await this.readActive();
+    await this.standings.refresh();
     this.signal.throwIfAborted();
-    if (this.allRead() && this.active.length > this.ceiling()) return;
+    if (this.allRead() && this.standings.active.length > this.ceiling()) return;
     if (isSameChoice(this.choose(), choice))
       await this.admit(choice, description.content);
     await this.admitChallengers();
@@ -586,23 +579,10 @@ export class TopicExtractionRun {
     { candidate, replace }: TopicChoice,
     content: string,
   ): Promise<void> {
-    const { topics, config } = this.deps;
     // Generate before deleting. Once mutations begin, finish this small
     // commit section; an interrupted retry can fill any vacant slot.
-    if (replace) {
-      await topics.deleteTopic(replace.id);
-      this.active = this.active.filter(({ id }) => id !== replace.id);
-    }
-    await topics.createTopic({
-      title: candidate.title,
-      content,
-      visibility: config.extractionVisibility,
-    });
-    this.active.push({
-      id: scopedDerivedId(candidate.slug, config.extractionVisibility),
-      slug: candidate.slug,
-      title: candidate.title,
-    });
+    if (replace) await this.standings.remove(replace);
+    await this.standings.admit(candidate, content);
   }
 
   private async voteOn(
@@ -612,8 +592,8 @@ export class TopicExtractionRun {
     const batch = await loadSources(context, config, refs);
     if (batch.length === 0) return null;
     const titles = votePromptTitles(
-      this.active,
-      this.earlier,
+      this.standings.active,
+      new Set(this.standings.earlier.map(({ id }) => id)),
       this.tally(),
       this.ceiling(),
       config,
@@ -674,7 +654,7 @@ export class TopicExtractionRun {
     for (const source of unanswered) {
       this.signal.throwIfAborted();
       const key = sourceKey(source);
-      const count = failedAttempts(this.failed, source) + 1;
+      const count = failedAttempts(this.ledger(), source) + 1;
       if (count >= MAX_SOURCE_ATTEMPTS) {
         logger.warn("Topic votes abstained for a repeatedly failing source", {
           source: key,
@@ -689,6 +669,7 @@ export class TopicExtractionRun {
       } else {
         const next: SourceFailure = {
           contentHash: source.contentHash,
+          promptVersion: this.promptVersion,
           attempts: count,
         };
         await stores.failures.set(key, next);

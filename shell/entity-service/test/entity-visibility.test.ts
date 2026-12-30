@@ -1,5 +1,6 @@
 import { createTestEntity } from "../src/test/index";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { storeCurrentEmbedding } from "./helpers/store-current-embedding";
 import { z } from "@brains/utils/zod";
 import { createEntityDatabase } from "../src/db";
 import { entities } from "../src/schema/entities";
@@ -316,11 +317,10 @@ describe("entity visibility", () => {
 
     for (const entity of [publicEntity, sharedEntity, restrictedEntity]) {
       await ctx.entityService.createEntity({ entity });
-      await ctx.entityService.storeEmbedding({
+      await storeCurrentEmbedding(ctx.entityService, {
         entityId: entity.id,
         entityType: entity.entityType,
         embedding: new Float32Array(MOCK_DIMENSIONS).fill(0.1),
-        contentHash: entity.contentHash,
       });
     }
 
@@ -401,11 +401,10 @@ describe("entity visibility", () => {
         metadata: { title: seed.id },
       });
       await ctx.entityService.createEntity({ entity });
-      await ctx.entityService.storeEmbedding({
+      await storeCurrentEmbedding(ctx.entityService, {
         entityId: entity.id,
         entityType: entity.entityType,
         embedding: new Float32Array(MOCK_DIMENSIONS).fill(0.1),
-        contentHash: entity.contentHash,
       });
     }
 
