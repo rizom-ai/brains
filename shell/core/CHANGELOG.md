@@ -1,5 +1,24 @@
 # @brains/core
 
+## 0.2.0-alpha.1306
+
+### Patch Changes
+
+- [#2154](https://github.com/rizom-ai/brains/pull/2154) [`f206db3`](https://github.com/rizom-ai/brains/commit/f206db39612cb77e5fab5fc3f4b8e3a81d2afef9) Thanks [@yeehaa123](https://github.com/yeehaa123)! - When you ask for something by a name the brain has under another type, it now finds it. "Generate an OG image for project City Pulse" used to stop at "no such project"; it now goes on with the case study of that name. Only entries you may see from where you ask are named.
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1306
+  - @brains/contracts@0.2.0-alpha.1306
+  - @brains/image@0.2.0-alpha.1306
+  - @brains/operation-context@0.2.0-alpha.1306
+  - @brains/site-composition@0.2.0-alpha.1306
+  - @brains/utils@0.2.0-alpha.1306
+  - @brains/http-host@0.2.0-alpha.1306
+  - @brains/plugins@0.2.0-alpha.1306
+  - @brains/recurring-checks@0.2.0-alpha.1306
+  - @brains/runtime-state@0.2.0-alpha.1306
+  - @brains/scheduler@0.2.0-alpha.1306
+  - @brains/templates@0.2.0-alpha.1306
+
 ## 0.2.0-alpha.1305
 
 ### Patch Changes

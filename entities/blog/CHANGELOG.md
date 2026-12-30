@@ -1,5 +1,19 @@
 # @brains/blog
 
+## 0.2.0-alpha.1306
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1306
+  - @rizom/brain-ui@0.2.0-alpha.1306
+  - @brains/atproto-contracts@0.2.0-alpha.1306
+  - @brains/contracts@0.2.0-alpha.1306
+  - @brains/image@0.2.0-alpha.1306
+  - @brains/media-page-composer@0.2.0-alpha.1306
+  - @brains/site-composition@0.2.0-alpha.1306
+  - @brains/utils@0.2.0-alpha.1306
+
 ## 0.2.0-alpha.1305
 
 ### Patch Changes

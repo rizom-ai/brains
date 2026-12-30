@@ -1,5 +1,15 @@
 # @brains/style-guide
 
+## 0.2.0-alpha.1306
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1306
+  - @brains/content-formatters@0.2.0-alpha.1306
+  - @brains/contracts@0.2.0-alpha.1306
+  - @brains/utils@0.2.0-alpha.1306
+
 ## 0.2.0-alpha.1305
 
 ### Patch Changes
