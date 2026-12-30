@@ -9,6 +9,13 @@ export async function openMade(
   const window = new Window({
     url: `https://paperstage.example/paperstage/${key}?new=1`,
   });
+  // The page tells its own talk by a digest, which takes as long as it takes.
+  const digests: Promise<ArrayBuffer>[] = [];
+  const digest: typeof crypto.subtle.digest = (algorithm, data) => {
+    const digested = crypto.subtle.digest(algorithm, data);
+    digests.push(digested);
+    return digested;
+  };
   const scope = {
     localStorage: {
       getItem: (name: string): string | null => storage.get(name) ?? null,
@@ -19,12 +26,13 @@ export async function openMade(
         storage.delete(name);
       },
     },
-    crypto,
+    crypto: { subtle: { digest } },
     TextEncoder,
   };
   new Function("page", "scope", `with (page) with (scope) { ${NOTE_SCRIPT} }`)(
     window,
     scope,
   );
-  await Bun.sleep(5);
+  await Promise.all(digests);
+  await Bun.sleep(0);
 }
