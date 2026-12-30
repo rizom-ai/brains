@@ -1,5 +1,20 @@
 # @brains/site-organization
 
+## 0.2.0-alpha.1301
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/agent-discovery@0.2.0-alpha.1301
+  - @brains/faq@0.2.0-alpha.1301
+  - @brains/sdk@0.2.0-alpha.1301
+  - @brains/profile@0.2.0-alpha.1301
+  - @brains/site-atlas@0.2.0-alpha.1301
+  - @rizom/brain-ui@0.2.0-alpha.1301
+  - @brains/contracts@0.2.0-alpha.1301
+  - @brains/site-composition@0.2.0-alpha.1301
+  - @brains/utils@0.2.0-alpha.1301
+
 ## 0.2.0-alpha.1300
 
 ### Patch Changes

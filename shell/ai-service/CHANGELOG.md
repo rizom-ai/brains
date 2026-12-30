@@ -1,5 +1,22 @@
 # @brains/ai-service
 
+## 0.2.0-alpha.1301
+
+### Patch Changes
+
+- [#2133](https://github.com/rizom-ai/brains/pull/2133) [`b1a8e5a`](https://github.com/rizom-ai/brains/commit/b1a8e5a280065d33d59fd29c433f813d20649508) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Each question from an admin sends a hosted OpenAI model 1 to 2% less text. Notes meant for the editor are left out of the tool descriptions, and a date's format is described once instead of for every date. What the brain can do and how requests are checked stay the same.
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1301
+  - @brains/document@0.2.0-alpha.1301
+  - @brains/operation-context@0.2.0-alpha.1301
+  - @brains/utils@0.2.0-alpha.1301
+  - @brains/conversation-service@0.2.0-alpha.1301
+  - @brains/entity-service@0.2.0-alpha.1301
+  - @brains/identity-service@0.2.0-alpha.1301
+  - @brains/mcp-service@0.2.0-alpha.1301
+  - @brains/messaging-service@0.2.0-alpha.1301
+  - @brains/templates@0.2.0-alpha.1301
+
 ## 0.2.0-alpha.1300
 
 ### Patch Changes
