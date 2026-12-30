@@ -4,6 +4,7 @@ import { createBodyEditorState } from "./body-editor";
 import { ensureSyntaxTree } from "@codemirror/language";
 import {
   activeLines,
+  diagramBlocks,
   entityImageId,
   linkedPage,
   liveMarks,
@@ -156,5 +157,30 @@ describe("code fences", () => {
       .filter((mark) => mark.kind === "hide")
       .map((mark) => doc.slice(mark.from, mark.to));
     expect(hidden).toEqual(["```", "ts", "```"]);
+  });
+});
+
+describe("diagrams in the writing", () => {
+  const chart = "flowchart LR\n  A --> B";
+  const doc = `Before\n\n\`\`\`mermaid\n${chart}\n\`\`\`\n\nAfter`;
+  const sources = (text: string, cursor = 0): string[] => {
+    const state = createBodyEditorState(text);
+    return diagramBlocks(
+      state.update({ selection: EditorSelection.cursor(cursor) }).state,
+    ).map(({ source }) => source);
+  };
+
+  it("draws a diagram whole, and opens its text where the cursor is", () => {
+    expect(sources(doc)).toEqual([chart]);
+    expect(sources(doc, doc.indexOf("A -->"))).toEqual([]);
+    // Its lines are not styled as code underneath the drawing.
+    expect(marks(doc)).toEqual([]);
+  });
+
+  it("leaves other code, an unfinished block and one in a list as they are", () => {
+    expect(sources("x\n\n```ts\na\n```")).toEqual([]);
+    expect(sources(`x\n\n\`\`\`mermaid\n${chart}`)).toEqual([]);
+    expect(sources("x\n\n- a\n\n  ```mermaid\n  A\n  ```")).toEqual([]);
+    expect(sources("x\n\n```mermaid\n\n```")).toEqual([]);
   });
 });

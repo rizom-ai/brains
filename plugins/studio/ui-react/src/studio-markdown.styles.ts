@@ -15,6 +15,7 @@ type MarkdownStyle =
   | "item"
   | "code"
   | "codeBlock"
+  | "diagram"
   | "codeHeader"
   | "codeLanguage"
   | "codeActions"
@@ -101,6 +102,14 @@ export const markdownStyles: Record<MarkdownStyle, stylex.StyleXStyles> =
       borderRadius: 8,
       backgroundColor:
         "color-mix(in srgb, var(--console-text) 4%, var(--console-card))",
+    },
+    diagram: {
+      display: "block",
+      boxSizing: "border-box",
+      height: "auto",
+      maxWidth: "100%",
+      margin: "0 auto",
+      padding: 10,
     },
     codeHeader: {
       display: "flex",

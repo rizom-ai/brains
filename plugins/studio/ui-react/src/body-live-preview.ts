@@ -14,8 +14,10 @@ import {
   WidgetType,
 } from "@codemirror/view";
 
-type SyntaxNode = ReturnType<typeof syntaxTree>["topNode"];
 import { OPEN_WIKI_LINK_EVENT } from "./body-wikilink";
+import { isDiagram, watchDiagram } from "./diagram";
+
+type SyntaxNode = ReturnType<typeof syntaxTree>["topNode"];
 
 /**
  * Live preview: the Markdown reads as it will be read. Marks (`**`, `#`,
@@ -170,6 +172,8 @@ export function liveMarks(
           eachLine(node, "quote");
           return undefined;
         case "FencedCode":
+          // A diagram is drawn whole.
+          if (diagramBlock(state, node)) return false;
           eachLine(node, "code");
           // Its fences and language are marks: drawn away off the cursor's
           // line, the first and last lines stay as the block's margin.
@@ -422,6 +426,56 @@ function tableCells(line: string): string[] {
   return cells.map((cell) => cell.trim());
 }
 
+/** Whether the writer is in these lines, where the Markdown stays in view. */
+function isTouched(state: EditorState, from: number, to: number): boolean {
+  return state.selection.ranges.some(
+    (range) => range.from <= to && range.to >= from,
+  );
+}
+
+export interface DiagramBlock {
+  from: number;
+  to: number;
+  source: string;
+}
+
+/** The diagram a fenced block is to be drawn as, or null where it stays text. */
+function diagramBlock(
+  state: EditorState,
+  node: SyntaxNode,
+): DiagramBlock | null {
+  const info = node.getChild("CodeInfo");
+  const [language = ""] = info
+    ? state.doc.sliceString(info.from, info.to).split(/\s/)
+    : [];
+  // One still open runs to the end of the note; one inside a list or a quote
+  // carries their marks in its lines.
+  if (
+    !isDiagram(language) ||
+    node.getChildren("CodeMark").length < 2 ||
+    node.parent?.name !== "Document"
+  )
+    return null;
+  const from = state.doc.lineAt(node.from).from;
+  const to = state.doc.lineAt(node.to).to;
+  const source = node
+    .getChildren("CodeText")
+    .map((text) => state.doc.sliceString(text.from, text.to))
+    .join("");
+  return source.trim() && !isTouched(state, from, to)
+    ? { from, to, source }
+    : null;
+}
+
+/** Diagrams to draw: every one the selection is not in. */
+export function diagramBlocks(state: EditorState): DiagramBlock[] {
+  const tree =
+    ensureSyntaxTree(state, state.doc.length, 200) ?? syntaxTree(state);
+  return tree.topNode
+    .getChildren("FencedCode")
+    .flatMap((node) => diagramBlock(state, node) ?? []);
+}
+
 /** Tables to draw as tables: every one the selection is not in. */
 export function tableBlocks(state: EditorState): TableBlock[] {
   const tree =
@@ -432,10 +486,7 @@ export function tableBlocks(state: EditorState): TableBlock[] {
       if (ref.name !== "Table") return undefined;
       const from = state.doc.lineAt(ref.from).from;
       const to = state.doc.lineAt(ref.to).to;
-      const touched = state.selection.ranges.some(
-        (range) => range.from <= to && range.to >= from,
-      );
-      if (touched) return false;
+      if (isTouched(state, from, to)) return false;
       const lines = state.doc.sliceString(from, to).split("\n");
       const align = tableCells(lines[1] ?? "").map((cell) =>
         /^:-+:$/.test(cell) ? "center" : /-+:$/.test(cell) ? "right" : "left",
@@ -502,25 +553,91 @@ class TableWidget extends WidgetType {
   }
 }
 
-const tables = StateField.define<DecorationSet>({
-  create: (state) => drawTables(state),
+class DiagramWidget extends WidgetType {
+  readonly source: string;
+  private release: (() => void) | undefined;
+  constructor(source: string) {
+    super();
+    this.source = source;
+  }
+  override eq(other: DiagramWidget): boolean {
+    return other.source === this.source;
+  }
+  toDOM(view: EditorView): HTMLElement {
+    const wrap = document.createElement("div");
+    wrap.className = "cm-live-diagram";
+    wrap.tabIndex = 0;
+    wrap.setAttribute("role", "region");
+    wrap.setAttribute("aria-label", "Diagram, select to edit");
+    // Its text until it is drawn, and for good when it cannot be.
+    const text = document.createElement("pre");
+    text.textContent = this.source;
+    wrap.append(text);
+    this.release = watchDiagram(this.source, (diagram) => {
+      if (diagram) {
+        const image = document.createElement("img");
+        image.src = diagram.src;
+        image.width = diagram.width;
+        image.height = diagram.height;
+        image.style.minWidth = `${diagram.least}px`;
+        image.alt = diagram.title;
+        wrap.style.setProperty("--diagram-width", `${diagram.width}px`);
+        wrap.replaceChildren(image);
+      } else {
+        wrap.style.removeProperty("--diagram-width");
+        wrap.replaceChildren(text);
+      }
+      view.requestMeasure();
+    });
+    // Pressing the diagram opens its text, where it is edited. A click, so
+    // that a finger can move a wide one sideways.
+    const edit = (event: Event): void => {
+      event.preventDefault();
+      view.dispatch({ selection: { anchor: view.posAtDOM(wrap) } });
+      view.focus();
+    };
+    wrap.addEventListener("click", edit);
+    wrap.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") edit(event);
+    });
+    return wrap;
+  }
+  override destroy(): void {
+    this.release?.();
+  }
+  override ignoreEvent(): boolean {
+    return true;
+  }
+}
+
+/** What is drawn whole, across lines: tables and diagrams. */
+const blocks = StateField.define<DecorationSet>({
+  create: (state) => drawBlocks(state),
   update: (drawn, transaction) =>
     transaction.docChanged ||
     transaction.selection !== undefined ||
     syntaxTree(transaction.startState) !== syntaxTree(transaction.state)
-      ? drawTables(transaction.state)
+      ? drawBlocks(transaction.state)
       : drawn,
   provide: (field) => EditorView.decorations.from(field),
 });
 
-function drawTables(state: EditorState): DecorationSet {
+function drawBlocks(state: EditorState): DecorationSet {
+  const drawn = [
+    ...tableBlocks(state).map((block) => ({
+      ...block,
+      widget: new TableWidget(block),
+    })),
+    ...diagramBlocks(state).map((block) => ({
+      ...block,
+      widget: new DiagramWidget(block.source),
+    })),
+  ];
   return Decoration.set(
-    tableBlocks(state).map((block) =>
-      Decoration.replace({ widget: new TableWidget(block), block: true }).range(
-        block.from,
-        block.to,
-      ),
+    drawn.map(({ from, to, widget }) =>
+      Decoration.replace({ widget, block: true }).range(from, to),
     ),
+    true,
   );
 }
 
@@ -528,7 +645,7 @@ function drawTables(state: EditorState): DecorationSet {
 export function livePreview(
   options: { loadImage?: LoadImage } = {},
 ): Extension {
-  return [tables, livePreviewMarks(options.loadImage), followLinks];
+  return [blocks, livePreviewMarks(options.loadImage), followLinks];
 }
 
 /** ⌘-click (Ctrl-click) on a link to an entry opens it; a plain click edits. */

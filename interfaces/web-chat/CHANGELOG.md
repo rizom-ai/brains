@@ -1,5 +1,17 @@
 # @brains/web-chat
 
+## 0.2.0-alpha.1299
+
+### Patch Changes
+
+- [#2127](https://github.com/rizom-ai/brains/pull/2127) [`5ba6c26`](https://github.com/rizom-ai/brains/commit/5ba6c267c9dc4c1dc62dd8a5b9a3773b1d0f3d61) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Suggest private project-review writing preferences from one chosen correction. Remember only confirmed presentation choices, follow them in the answer, and forget them from the same message menu. Find earlier work and recorded contributors by what they are about, in any language, with citations, looking beyond a project only on request.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1299
+  - @brains/app-ui-react@0.2.0-alpha.1299
+  - @brains/console-theme@0.2.0-alpha.1299
+  - @brains/contracts@0.2.0-alpha.1299
+  - @brains/utils@0.2.0-alpha.1299
+
 ## 0.2.0-alpha.1298
 
 ### Patch Changes
