@@ -249,14 +249,6 @@ describe("Studio Discord connection", () => {
     await registry.startPlugin("chat");
     const slack = MockChatSdk.instances[0];
     if (!slack) throw new Error("Missing Slack app");
-    expect(
-      await (await call(plugin, { ...save, action: "test" })).json(),
-    ).toMatchObject({
-      verified: "Field notes",
-      instances: [],
-      revision: 0,
-    });
-    expect(MockChatSdk.instances).toHaveLength(1);
     const results = await Promise.all([call(plugin, save), call(plugin, save)]);
     expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
     const view = await (await call(plugin)).text();
@@ -437,11 +429,6 @@ describe("delegated Slack and Matrix", () => {
     shell.getChannelRegistry().finalize();
     const delivery = shell.getChannelRegistry().getDeliveryProvider("matrix");
     expect(await delivery?.isAvailable()).toBe(false);
-    expect(
-      (await send("slack", { action: "test", revision: 0, input: slack }))
-        .status,
-    ).toBe(200);
-    expect(MockChatSdk.instances).toHaveLength(0);
     expect(
       (
         await send("slack", {

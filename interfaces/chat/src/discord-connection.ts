@@ -431,8 +431,6 @@ export class DiscordConnection {
           { error: "Use a distinct bot and channels for each connection." },
           412,
         );
-      if (change.action === "test")
-        return reply({ ...this.view(), verified: app.name });
       next = {
         name: change.name ?? previous?.name ?? app.name,
         paused: previous?.paused ?? false,

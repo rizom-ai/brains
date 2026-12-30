@@ -412,14 +412,6 @@ describe("connecting GitHub in Studio", () => {
     expect(await studio.view()).toMatchObject({ revision: 0, instances: [] });
 
     await github.git(repo, "update-ref", "-d", "refs/heads/old");
-    // Testing it stores nothing either.
-    expect(
-      await (await studio.call({ ...save, action: "test" })).json(),
-    ).toMatchObject({
-      revision: 0,
-      instances: [],
-      verified: "example/notes · main",
-    });
   });
 
   it("changes the interval and the token, pauses, resumes and disconnects while it runs", async () => {

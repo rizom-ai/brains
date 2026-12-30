@@ -278,7 +278,6 @@ export class OwnerConnection<T, I> {
   private async view(
     asked: OwnerSnapshot<Stored<T>>,
     actor: AuthPrincipal,
-    verified?: string,
   ): Promise<Response> {
     const { spec, store } = this;
     const status = asked.value
@@ -316,7 +315,6 @@ export class OwnerConnection<T, I> {
         blocked ??
         refusal ??
         (typeof prerequisite === "function" ? prerequisite() : prerequisite),
-      verified,
     };
     return Response.json(body);
   }
@@ -393,8 +391,6 @@ export class OwnerConnection<T, I> {
             }
             if (spec.blocked?.(config))
               return error("Account outside deployment policy.", 403);
-            if (input.action === "test")
-              return this.view(row, principal, spec.describe(config).identity);
             next = { config: approved(config), paused };
           } else {
             next =

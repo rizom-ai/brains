@@ -213,12 +213,11 @@ export function ownerModelRoutes(
         const inUse =
           uses(state.choices, provider) ||
           uses(state.running.choices, provider);
-        const view = (verified?: string): Response => {
+        const view = (): Response => {
           const key = keyState(state.accounts[provider]);
           return Response.json({
             revision,
             management: operator ? "operator" : store ? "owner" : "missing-key",
-            verified,
             instances:
               key !== "empty" && !operator
                 ? [
@@ -264,8 +263,6 @@ export function ownerModelRoutes(
           if (!key) return reply(422);
           verified = await readCatalog(provider, key, fetcher);
           if (!verified) return reply(422);
-          if (change.action === "test")
-            return view(`${surface.title} model list`);
           state.accounts[provider] = { key, paused };
         } else {
           if (!current || inUse) return reply(409);

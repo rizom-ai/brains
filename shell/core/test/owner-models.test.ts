@@ -135,7 +135,7 @@ async function call(
   );
 }
 it("keeps keys private, ignores unselected keys and pins the same selection for replacement workers", async () => {
-  const checked = await call(openai, { ...save, action: "test" });
+  const checked = await call(openai, save);
   expect(checked.status).toBe(200);
   expect(await checked.text()).not.toContain(key);
   expect(requests[0]?.headers.get("Authorization")).toBe(`Bearer ${key}`);
@@ -143,7 +143,6 @@ it("keeps keys private, ignores unselected keys and pins the same selection for 
     url: "https://api.openai.com/v1/models",
     redirect: "error",
   });
-  expect((await call(openai, save)).status).toBe(200);
   expect((await resolveOwnerModels(config, true)).ai.providerKeys).toEqual({});
   const choices = {
     model,
@@ -225,7 +224,7 @@ it("keeps keys private, ignores unselected keys and pins the same selection for 
       })
     ).status,
   ).toBe(200);
-  expect(requests.length).toBe(3);
+  expect(requests.length).toBe(2);
 });
 it("enforces policy, origin, admin, revision and credential boundaries before requests", async () => {
   expect(
@@ -272,29 +271,30 @@ it("enforces policy, origin, admin, revision and credential boundaries before re
   expect((await call(openai, save)).status).toBe(403);
   expect(requests).toEqual([]);
 });
-it("checks provider catalogs without inference, redacts failures and refuses stale or paused keys", async () => {
-  expect((await call(modelsPath, { action: "check-local" })).status).toBe(204);
-  expect(requests[0]?.url).toBe("https://runtime.example.org/v1/models");
+it("checks each provider's key the way that provider asks for it", async () => {
   expect(
     (
       await call("/api/connections/ai-anthropic", {
         ...save,
-        action: "test",
         input: { apiKey: "sk-ant-test" },
       })
     ).status,
   ).toBe(200);
-  expect(requests[1]?.headers.get("x-api-key")).toBe("sk-ant-test");
+  expect(requests[0]?.headers.get("x-api-key")).toBe("sk-ant-test");
   expect(
     (
       await call("/api/connections/ai-google", {
         ...save,
-        action: "test",
+        revision: 1,
         input: { apiKey: "AIza-test" },
       })
     ).status,
   ).toBe(200);
-  expect(requests[2]?.headers.get("x-goog-api-key")).toBe("AIza-test");
+  expect(requests[1]?.headers.get("x-goog-api-key")).toBe("AIza-test");
+});
+it("checks provider catalogs without inference, redacts failures and refuses stale or paused keys", async () => {
+  expect((await call(modelsPath, { action: "check-local" })).status).toBe(204);
+  expect(requests[0]?.url).toBe("https://runtime.example.org/v1/models");
   const failed = await call(openai, { ...save, input: { apiKey: "invalid" } });
   expect(failed.status).toBe(422);
   expect(await failed.text()).not.toContain("Private provider details");
