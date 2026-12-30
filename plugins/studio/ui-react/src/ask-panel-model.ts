@@ -1,5 +1,8 @@
 import type { A2APeerAnswer } from "@brains/contracts";
-import type { ChatHistoryMessage } from "@brains/contracts/chat";
+import type {
+  ChatHistoryMessage,
+  ChatUploadResponse,
+} from "@brains/contracts/chat";
 import {
   STUDIO_ENTRY_CONTEXT_SOURCE,
   studioEntryContextItemId,
@@ -7,11 +10,24 @@ import {
 import { STUDIO_PAGE_CONTEXT_SOURCE } from "@brains/contracts/studio-page-context";
 import type { Proposal, ProposalField } from "./chat-proposals";
 
-/** A passage selected in the body when the question was asked. */
+/** A passage selected in the body. */
 export interface AskSelection {
   from: number;
   to: number;
   text: string;
+}
+
+/** The passage a question was asked about, in the body as it was then. */
+export interface AskedPassage extends AskSelection {
+  body: string;
+}
+
+/** What an answer was asked about. */
+export interface AskedAbout {
+  /** None when nothing was selected. */
+  passage: AskedPassage | null;
+  /** The passage as this brain was sent it. */
+  upload?: ChatUploadResponse | undefined;
 }
 
 /** The longest filter a question carries, as Chat accepts. */
@@ -56,25 +72,52 @@ export function asksRewrite(question: string): boolean {
   return /^rewrite\b/i.test(question.trim());
 }
 
+/** Where a text stands that is there exactly once. */
+function onlyPlaceOf(text: string, body: string): number | null {
+  const at = body.indexOf(text);
+  return at < 0 || body.indexOf(text, at + 1) >= 0 ? null : at;
+}
+
 /**
- * The body with the selected passage replaced: where it still stands, or
- * where it now appears once. Null when it is gone or ambiguous, so a
- * replacement never lands on text the reader did not select.
+ * Where a passage stands by now, or null when it no longer reads as it did.
+ * With all that was written since after it, or all before it, its place is
+ * certain. Otherwise it must have been, and still be, the only one that reads
+ * so: another passage with the same words is never taken for it.
  */
-export function replaceSelection(
+function placeOf(
+  { from, to, text, body }: AskedPassage,
+  current: string,
+): number | null {
+  if (body.slice(from, to) === text) {
+    if (current.startsWith(body.slice(0, to))) return from;
+    const rest = body.slice(from);
+    if (current.endsWith(rest)) return current.length - rest.length;
+  }
+  return onlyPlaceOf(text, body) === null ? null : onlyPlaceOf(text, current);
+}
+
+function replacedAt(
   body: string,
-  selection: AskSelection,
+  at: number | null,
+  text: string,
   replacement: string,
 ): string | null {
-  if (body.slice(selection.from, selection.to) === selection.text)
-    return (
-      body.slice(0, selection.from) + replacement + body.slice(selection.to)
-    );
-  const at = body.indexOf(selection.text);
-  if (at < 0 || body.indexOf(selection.text, at + 1) >= 0) return null;
-  return (
-    body.slice(0, at) + replacement + body.slice(at + selection.text.length)
-  );
+  return at === null
+    ? null
+    : body.slice(0, at) + replacement + body.slice(at + text.length);
+}
+
+/**
+ * The body with the passage replaced that a question was asked about. Null
+ * when it changed, so a replacement never lands on text the reader did not
+ * select.
+ */
+export function replacePassage(
+  body: string,
+  passage: AskedPassage,
+  replacement: string,
+): string | null {
+  return replacedAt(body, placeOf(passage, body), passage.text, replacement);
 }
 
 /**
@@ -209,28 +252,25 @@ export function fieldOf({ field }: Proposal): string {
   return field === "selection" ? "body" : field;
 }
 
+export const PASSAGE_CHANGED =
+  "The selected passage has changed. Select it again and ask once more.";
+
 /** A field's text with what an answer wrote put in it, or why it cannot be. */
 export function withAnswerText(
   current: string,
   proposal: Proposal,
-  selection: AskSelection | null,
+  passage: AskedPassage | null,
 ): { text: string } | { refused: string } {
   if (proposal.field === "selection") {
-    const text = selection
-      ? replaceSelection(current, selection, proposal.text)
-      : null;
-    return text === null
-      ? {
-          refused:
-            "The selected passage has changed. Select it again and ask once more.",
-        }
-      : { text };
+    const text = passage && replacePassage(current, passage, proposal.text);
+    return text === null ? { refused: PASSAGE_CHANGED } : { text };
   }
   const { from } = proposal;
   if (from !== undefined) {
-    const text = replaceSelection(
+    const text = replacedAt(
       current,
-      { from: 0, to: 0, text: from },
+      onlyPlaceOf(from, current),
+      from,
       proposal.text,
     );
     return !from || text === null
@@ -273,7 +313,7 @@ export function answerChanges(
     read: (field: string) => string;
     /** The field as it was when the question was asked. */
     asked: (field: string) => string;
-    selection: AskSelection | null;
+    passage: AskedPassage | null;
   },
 ): AnswerChanges | { refused: string } {
   return proposals
@@ -294,7 +334,7 @@ export function answerChanges(
       const next = withAnswerText(
         made.get(field)?.after ?? before,
         proposal,
-        options.selection,
+        options.passage,
       );
       return "refused" in next
         ? next

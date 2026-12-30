@@ -1,13 +1,14 @@
 /** @jsxImportSource react */
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { Window } from "happy-dom";
-import { act, createElement, useRef } from "react";
+import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { installDomGlobals, type RestoreGlobals } from "@brains/test-utils";
 import type { StudioChatHandoff } from "../../src/chat-handoff-contract";
 import { StudioChatDraftStore } from "./studio-chat-drafts";
 import { studioChatDraftKey } from "./studio-chat-draft-key";
-import { useChatHandoff } from "./use-chat-handoff";
+import { useChatDraft } from "./use-chat-draft";
+import { useChatHandoff, type ChatAttaching } from "./use-chat-handoff";
 
 let restoreGlobals: RestoreGlobals;
 let windowInstance: Window;
@@ -39,7 +40,8 @@ interface Harness {
   store: StudioChatDraftStore;
   opened: unknown[];
   navigations: (string | undefined)[];
-  errors: (string | null)[];
+  /** The item the question waits for, as the composer shows it. */
+  attaching: () => ChatAttaching | undefined;
   render: (props?: {
     handoff?: StudioChatHandoff | null;
     sessionId?: string | null;
@@ -50,22 +52,24 @@ async function renderHandoff(
   open: (request: unknown) => Promise<{ conversationId: string }>,
 ): Promise<Harness> {
   const store = new StudioChatDraftStore();
+  let shown: ChatAttaching | undefined;
   const harness: Harness = {
     store,
     opened: [],
     navigations: [],
-    errors: [],
+    attaching: () => shown,
     render: async (): Promise<void> => undefined,
   };
   function Probe(props: {
     handoff: StudioChatHandoff | null;
     sessionId: string | null;
   }): null {
-    const mountedRef = useRef(true);
-    const draftKey = studioChatDraftKey("/api/chat", props.sessionId);
-    const currentDraftKey = useRef(draftKey);
-    currentDraftKey.current = draftKey;
-    useChatHandoff({
+    const composer = useChatDraft({
+      draftStore: store,
+      apiPath: "/api/chat",
+      sessionId: props.sessionId,
+    });
+    shown = useChatHandoff({
       chatClient: {
         openContextSession: async (
           request,
@@ -75,16 +79,11 @@ async function renderHandoff(
         },
       },
       handoff: props.handoff,
-      sessionId: props.sessionId,
+      isNew: props.sessionId === null,
       apiPath: "/api/chat",
       draftStore: store,
-      draftKey,
-      currentDraftKey,
-      mountedRef,
-      setDraft: (text): void => store.update(draftKey, { text }),
-      setError: (value): void => {
-        harness.errors.push(value);
-      },
+      draftKey: composer.draftKey,
+      waiting: composer.handoff,
       navigateToSession: (id): void => {
         harness.navigations.push(id);
       },
@@ -159,10 +158,10 @@ describe("useChatHandoff", () => {
     });
 
     await harness.render();
-    expect(harness.errors).toEqual([null, "Item is not readable"]);
+    expect(harness.attaching()?.failure).toBe("Item is not readable");
     expect(harness.navigations).toEqual([]);
 
-    await harness.render({ handoff: null });
+    window.history.pushState({ __TSR_key: "opened again" }, "");
     await harness.render();
 
     expect(harness.opened).toHaveLength(2);
@@ -176,7 +175,9 @@ describe("useChatHandoff", () => {
     const key = studioChatDraftKey("/api/chat", null);
 
     await harness.render();
-    harness.store.update(key, { text: "My own question" });
+    await act(async () =>
+      harness.store.update(key, { text: "My own question" }),
+    );
     // Studio reads the handoff from the address on every render: a new object.
     await harness.render({ handoff: { ...handoff } });
 
