@@ -5,15 +5,22 @@ import type {
   RoomPageView,
   RoomSendInput,
 } from "@brains/contracts";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import type { StudioRoomsApi } from "./api-rooms";
 import { searchHistory } from "./room-history";
 import {
   olderReadingMachine,
-  outgoingMachine,
   type OlderReading,
   type OutgoingState,
 } from "./room-machines";
+import { roomOutbox } from "./room-outbox";
 
 /** What a person says: the text, who it is meant for and what it answers. */
 export type RoomDraft = Pick<
@@ -35,7 +42,7 @@ export interface OutgoingMessage extends RoomDraft {
 export interface OpenRoom {
   /** Oldest first; nothing before the room was first read. */
   messages: RoomMessageView[] | undefined;
-  outgoing: OutgoingMessage[];
+  outgoing: readonly OutgoingMessage[];
   marks: RoomMarkEvent[];
   acceptedMark: (mark: RoomMarkEvent) => void;
   hasOlder: boolean;
@@ -98,17 +105,30 @@ type RoomApi = Pick<
   "readRoom" | "waitForRoom" | "sendToRoom" | "sendRoomFile"
 >;
 
-/** Read a room, follow it while it is open, and write in it. */
+/**
+ * Read a room, follow it while it is open, and write in it. What was not sent
+ * stays with the person, also while they are elsewhere in Studio.
+ */
 export function useRoom(
   api: RoomApi,
   roomId: string,
+  personId: string | undefined,
   retryMs: number = RETRY_MS,
 ): OpenRoom {
   const [messages, setMessages] = useState<RoomMessageView[]>();
   const [before, setBefore] = useState<string>();
   const [marks, setMarks] = useState<RoomMarkEvent[]>([]);
   const [edits, setEdits] = useState<RoomEditView[]>([]);
-  const [outgoing, setOutgoing] = useState<OutgoingMessage[]>([]);
+  const outbox = useMemo(
+    () => roomOutbox(roomId, personId),
+    [roomId, personId],
+  );
+  const outgoing = useSyncExternalStore(
+    outbox.subscribe,
+    outbox.read,
+    outbox.read,
+  );
+  useEffect(() => outbox.open(), [outbox]);
   const [older, setOlder] = useState<OlderReading>("resting");
   const moveOlder = useCallback(
     (step: Parameters<typeof olderReadingMachine.next>[1]): void =>
@@ -122,8 +142,6 @@ export function useRoom(
     moveOlder("rest");
   }, [moveOlder]);
   const [away, setAway] = useState(false);
-  /** Settles once everything handed over so far was sent, or failed. */
-  const delivered = useRef(Promise.resolve());
   /** The newest page read so far. */
   const known = useRef<ReadonlySet<string>>(new Set());
 
@@ -154,14 +172,9 @@ export function useRoom(
         ),
       );
       known.current = new Set(page.messages.map(({ id }) => id));
-      const arrived = new Set(page.messages.map(({ id }) => id));
-      setOutgoing((waiting) =>
-        waiting.filter(
-          ({ messageId }) => !messageId || !arrived.has(messageId),
-        ),
-      );
+      outbox.arrived(known.current);
     },
-    [stopScan],
+    [stopScan, outbox],
   );
 
   useEffect(() => {
@@ -194,21 +207,19 @@ export function useRoom(
 
   const deliver = useCallback(
     async (sendId: string, { file, ...said }: RoomDraft): Promise<void> => {
-      const move = (step: "deliver" | "fail", messageId?: string): void =>
-        setOutgoing((waiting) => afterStep(waiting, sendId, step, messageId));
       try {
         const messageId = file
           ? await api.sendRoomFile({ roomId, sendId, file })
           : await api.sendToRoom({ roomId, sendId, ...said });
-        move("deliver", messageId);
+        outbox.step(sendId, "deliver", messageId);
         take(await api.readRoom(roomId, {}));
       } catch {
         // Not sent, whatever the reason: the message says so and stays, to be
         // tried again. Once sent, only reading failed, which the room shows.
-        move("fail");
+        outbox.step(sendId, "fail");
       }
     },
-    [api, roomId, take],
+    [api, roomId, take, outbox],
   );
 
   const load = (scan: boolean): void => {
@@ -261,17 +272,12 @@ export function useRoom(
     incomplete: older === "incomplete",
     send: (draft): void => {
       const sendId = crypto.randomUUID();
-      setOutgoing((waiting) => [
-        ...waiting,
-        { ...draft, sendId, state: "sending" },
-      ]);
-      // One after the other, so the room has them in the order they were said.
-      delivered.current = delivered.current.then(() => deliver(sendId, draft));
+      outbox.add({ ...draft, sendId, state: "sending" });
+      outbox.inTurn(() => deliver(sendId, draft));
     },
     retry: (sendId): void => {
-      const message = outgoing.find((one) => one.sendId === sendId);
-      if (!message || !outgoingMachine.can(message.state, "retry")) return;
-      setOutgoing((waiting) => afterStep(waiting, sendId, "retry"));
+      const message = outbox.step(sendId, "retry");
+      if (!message) return;
       const { text, mentions, replyTo, file, audience, thread } = message;
       void deliver(sendId, {
         text,
@@ -283,20 +289,6 @@ export function useRoom(
       });
     },
   };
-}
-
-/** One message a step later; one that may not take the step stays as it is. */
-function afterStep(
-  waiting: OutgoingMessage[],
-  sendId: string,
-  step: Parameters<typeof outgoingMachine.next>[1],
-  messageId?: string,
-): OutgoingMessage[] {
-  return waiting.map((one) => {
-    const state =
-      one.sendId === sendId ? outgoingMachine.next(one.state, step) : undefined;
-    return state ? { ...one, state, ...(messageId && { messageId }) } : one;
-  });
 }
 
 /** What was shown from before a page; the rest of it is as the page has it. */

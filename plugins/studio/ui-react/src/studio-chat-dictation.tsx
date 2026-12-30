@@ -6,6 +6,8 @@ import {
   DialogContent,
   DialogTitle,
 } from "@brains/app-ui-react";
+import { stepped } from "@brains/utils/state-machine";
+import { dictationMachine, type DictationState } from "./dictation-machine";
 import { StudioPhoneIcon } from "./studio-phone-icon";
 import { chatClass, chatLayout } from "./studio-chat-layout.styles";
 
@@ -39,9 +41,15 @@ export function Dictation({
       : (window.SpeechRecognition ?? window.webkitSpeechRecognition);
   const active = useRef<Recognition | null>(null);
   const [open, setOpen] = useState(false);
-  const [listening, setListening] = useState(false);
-  const [error, setError] = useState("");
+  const [state, setState] = useState<DictationState>({ kind: "resting" });
+  const listening = state.kind === "listening";
   const [text, setText] = useState("");
+  function move(
+    step: Parameters<typeof dictationMachine.next>[1],
+    next: DictationState,
+  ): void {
+    setState((current) => stepped(dictationMachine, current, step, next));
+  }
   function abort(): void {
     const session = active.current;
     active.current = null;
@@ -51,13 +59,12 @@ export function Dictation({
   function close(): void {
     abort();
     setOpen(false);
-    setListening(false);
     setText("");
-    setError("");
+    move("close", { kind: "resting" });
   }
   function start(): void {
     if (!Recognizer || active.current || disabled) return;
-    setError("");
+    move("start", { kind: "listening" });
     try {
       const session = new Recognizer();
       active.current = session;
@@ -71,24 +78,27 @@ export function Dictation({
       session.onerror = (): void => {
         if (active.current === session) {
           active.current = null;
-          setListening(false);
-          setError("Could not hear you. Check microphone access or try again.");
+          move("fail", {
+            kind: "failed",
+            notice: "Could not hear you. Check microphone access or try again.",
+          });
         }
       };
       session.onend = (): void => {
         if (active.current === session) {
           active.current = null;
-          setListening(false);
+          move("end", { kind: "resting" });
         }
       };
-      setListening(true);
       session.start();
     } catch {
       // Some browsers expose the constructor but reject startup synchronously.
       // Keep any prior transcript editable instead of discarding it on failure.
       active.current = null;
-      setListening(false);
-      setError("Voice input is unavailable. You can still type your message.");
+      move("fail", {
+        kind: "failed",
+        notice: "Voice input is unavailable. You can still type your message.",
+      });
     }
   }
   return (
@@ -126,14 +136,15 @@ export function Dictation({
                 onClick={() => {
                   if (listening) {
                     abort();
-                    setListening(false);
+                    move("end", { kind: "resting" });
                   } else start();
                 }}
               >
                 {listening ? "Cancel listening" : "Start listening"}
               </Button>
               <span role="status">
-                {listening ? "Listening… Finish speaking to stop." : error}
+                {listening && "Listening… Finish speaking to stop."}
+                {state.kind === "failed" && state.notice}
               </span>
               <textarea
                 aria-label="Transcript"

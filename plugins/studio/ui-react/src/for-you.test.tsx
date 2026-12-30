@@ -179,6 +179,30 @@ describe("For you", () => {
     await press("Mark done: Bob asked you · Launch");
     expect(shown()).toContain("Question $1?");
     expect(shown()).toContain("That was not saved.");
+    refuse = false;
+    await press("Try it again");
+    const done = { kind: "done", key: "ask:!launch/$1", on: true } as const;
+    expect(actions).toEqual([done, done]);
+    expect(count()).toBeUndefined();
+    expect(shown()).toContain("Done.");
+  });
+
+  it("takes back later what could not be taken back at once", async () => {
+    await show(list);
+    await press("Mark done: Bob asked you · Launch");
+    refuse = true;
+    await press("Undo");
+    expect(count()).toBeUndefined();
+    expect(shown()).toContain("That was not saved.");
+    refuse = false;
+    await press("Try it again");
+    expect(actions.map((action) => "on" in action && action.on)).toEqual([
+      true,
+      false,
+      false,
+    ]);
+    expect(count()).toBe("1 thing waits for you");
+    expect(shown()).not.toContain("That was not saved.");
   });
 
   it("keeps showing what it had when a later look fails", async () => {

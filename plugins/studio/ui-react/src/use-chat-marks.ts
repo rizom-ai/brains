@@ -1,11 +1,8 @@
-import { useEffect, useState, useMemo, useCallback } from "react";
-import type {
-  ChatClient,
-  ChatContinuityRequest,
-  ChatSession,
-} from "@brains/contracts/chat";
+import { useEffect, useRef, useState } from "react";
+import type { ChatClient, ChatSession } from "@brains/contracts/chat";
 import { z } from "@brains/utils/zod";
-import { ChatRecovery } from "./chat-recovery";
+import { ChatMarksSender } from "./chat-marks-sender";
+import { UnsentMarks, type ChatMark } from "./chat-marks-unsent";
 import { studioPrincipalId } from "./ui-utils";
 
 // Per-account browser preferences only. No prompts, titles, files or tool data.
@@ -58,69 +55,28 @@ export function useChatMarks(
       /* Keep in-memory marks. */
     }
   }, [key, marks]);
-  const writer = useMemo(
-    () => ({
-      key,
-      active: false,
-      busy: false,
-      retry: new ChatRecovery(),
-      queue: new Array<Omit<ChatContinuityRequest, "expectedUserId">>(),
-    }),
-    [key],
-  );
-  const refresh = useCallback(
-    async (
-      change?: Omit<ChatContinuityRequest, "expectedUserId">,
-    ): Promise<void> => {
-      const mounted = (): boolean => writer.active;
-      if (!principal || !sync || !mounted()) return;
-      if (change) writer.queue.push(change);
-      if (writer.busy) return;
-      writer.busy = true;
-      try {
-        do {
-          const first = writer.queue[0];
-          const {
-            since,
-            pins,
-            read,
-            bookmarks = [],
-          } = await sync({
-            ...first,
-            expectedUserId: principal,
-          });
-          if (!mounted()) return;
-          writer.retry.reset();
-          if (first) writer.queue.shift();
-          if (!writer.queue.length) setMarks({ since, pins, read, bookmarks });
-        } while (writer.queue.length);
-      } catch (cause) {
-        // Retain pending marks locally. Only retry for the mounted account.
-        if (mounted()) writer.retry.schedule(cause, () => void refresh());
-      } finally {
-        writer.busy = false;
-      }
-    },
-    [principal, sync, writer],
-  );
+  const sender = useRef<ChatMarksSender | null>(null);
+  const send = (mark: ChatMark): void => sender.current?.mark(mark);
   useEffect(() => {
-    if (!writer.key || !sync) return;
-    writer.active = true;
-    const retry = writer.retry;
-    const loadRemote = (): void => {
-      retry.reset();
-      void refresh();
-    };
-    loadRemote();
-    window.addEventListener("focus", loadRemote);
-    window.addEventListener("online", loadRemote);
+    if (!principal || !sync) return;
+    const own = new ChatMarksSender({
+      owner: principal,
+      unsent: new UnsentMarks(basePath, principal),
+      sync,
+      show: ({ since, pins, read, bookmarks = [] }): void =>
+        setMarks({ since, pins, read, bookmarks }),
+    });
+    sender.current = own;
+    own.look();
+    window.addEventListener("focus", own.look);
+    window.addEventListener("online", own.look);
     return (): void => {
-      writer.active = false;
-      retry.reset();
-      window.removeEventListener("focus", loadRemote);
-      window.removeEventListener("online", loadRemote);
+      sender.current = null;
+      own.stop();
+      window.removeEventListener("focus", own.look);
+      window.removeEventListener("online", own.look);
     };
-  }, [writer, sync, refresh]);
+  }, [basePath, principal, sync]);
   const read = new Map(marks.read);
   return {
     pins: marks.pins,
@@ -132,7 +88,8 @@ export function useChatMarks(
       const saved = rest.length === marks.bookmarks.length;
       if (saved) rest.unshift([conversationId, messageId]);
       setMarks((previous) => ({ ...previous, bookmarks: rest.slice(0, 500) }));
-      void refresh({ bookmark: { conversationId, messageId, saved } });
+      const at = new Date().toISOString();
+      send({ bookmark: { conversationId, messageId, saved, at } });
     },
     isUnread: (session): boolean => {
       const seen = read.get(session.id);
@@ -142,9 +99,8 @@ export function useChatMarks(
       );
     },
     togglePin: (id): void => {
-      void refresh({
-        pin: { id, pinned: !marks.pins.includes(id) },
-      });
+      const at = new Date().toISOString();
+      send({ pin: { id, pinned: !marks.pins.includes(id), at } });
       setMarks((previous) => ({
         ...previous,
         pins: previous.pins.includes(id)
@@ -153,9 +109,7 @@ export function useChatMarks(
       }));
     },
     markRead: (session): void => {
-      void refresh({
-        read: { id: session.id, at: session.lastActiveAt },
-      });
+      send({ read: { id: session.id, at: session.lastActiveAt } });
       setMarks((previous) => {
         if (
           previous.read.some(
