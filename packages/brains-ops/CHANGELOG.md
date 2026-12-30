@@ -1,5 +1,11 @@
 # @brains/ops
 
+## 0.2.0-alpha.1303
+
+### Patch Changes
+
+- [#2143](https://github.com/rizom-ai/brains/pull/2143) [`c78ebf2`](https://github.com/rizom-ai/brains/commit/c78ebf272739c8a03e694bea8aba751ab29aa8e3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The provider key migration checks every file before it writes the first, and one that was stopped halfway is finished by running it again. An age key that is not valid is no longer printed in the error, nor in the log of a deploy.
+
 ## 0.2.0-alpha.1302
 
 No changes in this release.

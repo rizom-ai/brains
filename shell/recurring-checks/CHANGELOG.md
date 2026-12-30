@@ -1,5 +1,15 @@
 # @brains/recurring-checks
 
+## 0.2.0-alpha.1303
+
+### Patch Changes
+
+- Updated dependencies [[`c712559`](https://github.com/rizom-ai/brains/commit/c7125598aac4b58bbd33fe6da9a620a7ecb16fb1)]:
+  - @brains/utils@0.2.0-alpha.1303
+  - @brains/job-queue@0.2.0-alpha.1303
+  - @brains/runtime-state@0.2.0-alpha.1303
+  - @brains/scheduler@0.2.0-alpha.1303
+
 ## 0.2.0-alpha.1302
 
 ### Patch Changes
