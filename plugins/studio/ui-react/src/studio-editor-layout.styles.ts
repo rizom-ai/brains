@@ -58,9 +58,11 @@ export const editorLayoutStyles: Record<LayoutStyle, stylex.StyleXStyles> =
         overflow: "hidden",
       },
     },
+    // The title, and what to know before editing, above the document.
     head: {
       gridColumn: "1 / -1",
       gridRow: "1",
+      minWidth: 0,
     },
     colophon: {
       gridColumn: { default: "2", "@media (max-width: 640px)": "1" },

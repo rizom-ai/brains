@@ -3,7 +3,6 @@ import * as stylex from "@stylexjs/stylex";
 import { VisuallyHidden } from "radix-ui";
 import { toneText } from "@brains/app-ui-react";
 import { headStyles as s } from "./studio-page-head.styles";
-import { editorLayoutStyles as layout } from "./studio-editor-layout.styles";
 import type {
   RuntimeOperatorActionControl,
   RuntimeStudioOperatorView,
@@ -119,7 +118,6 @@ export function StudioPageHead(props: {
           s.row,
           Boolean(props.action) && s.hasAction,
           s.documentInset,
-          layout.head,
           !props.documentAudience &&
             (props.titleEditor ? s.collapsedTitle : s.phoneHidden),
         )}

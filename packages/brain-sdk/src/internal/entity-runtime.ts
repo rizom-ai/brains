@@ -131,6 +131,7 @@ export {
   generateFrontmatter,
   generationMachine,
   generationState,
+  heldFromPublic,
 } from "@brains/entity-service";
 // The people groups a record is kept for, and who may change them.
 export {

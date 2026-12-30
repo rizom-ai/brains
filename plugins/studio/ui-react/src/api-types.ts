@@ -249,6 +249,9 @@ export interface EntityDetail
   accessFields?: FieldDescriptor[];
   superseded?: boolean;
   frozen?: boolean;
+  /** Public, but the brain was to write it, so what somebody wrote in it is
+   * not shown to everyone. */
+  heldFromPublic?: boolean;
   replacement?: { entityType: string; id: string };
   body: string;
   contentHash: string;
