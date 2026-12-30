@@ -290,7 +290,6 @@ class DeclarativeEntityPlugin extends PluginCore<
       jobTypeName,
       template: (localName) => this.templateName(localName),
       ownsType: (entityType) => this.ownsType(entityType),
-      retries: this.retries,
       reportsToPipeline,
       readsLegacyRawData,
       pluginId: this.id,

@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import { storeCurrentEmbedding } from "./helpers/store-current-embedding";
 import type { BaseEntity } from "../src/types";
 import { createTestEntity } from "../src/test/index";
 import {
@@ -137,11 +138,10 @@ describe("local references held by a submitted record", () => {
       const service = await open(enabled);
       await service.createEntity({ entity: holder("submitted") });
       if (enabled)
-        await service.storeEmbedding({
+        await storeCurrentEmbedding(service, {
           entityType: target.entityType,
           entityId: target.id,
           embedding: new Float32Array(MOCK_DIMENSIONS).fill(0.1),
-          contentHash: application.contentHash,
         });
       const listing = {
         entityType: target.entityType,

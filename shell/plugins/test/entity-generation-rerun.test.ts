@@ -5,16 +5,24 @@ import {
   type BaseEntity,
 } from "@brains/entity-service";
 import { migrateEntities } from "@brains/entity-service/migrate";
-import type { JobHandler, JobQueueEnqueueRequest } from "@brains/job-queue";
+import { imageGenerateJobContract } from "@brains/contracts";
+import {
+  JobQueueService,
+  type JobHandler,
+  type JobQueueEnqueueRequest,
+} from "@brains/job-queue";
+import { migrateJobQueue } from "@brains/job-queue/migrate";
 import {
   createMockProgressReporter,
   createSilentLogger,
+  createTestDatabase,
   createTestDirectory,
   waitUntil,
 } from "@brains/test-utils";
 import { z } from "@brains/utils/zod";
 import { createMockShell, type MockShell } from "../src/test/mock-shell";
 import { queuedByPackage } from "../src/test/package-job-data";
+import { refuseEnqueues } from "../src/test/refuse-enqueues";
 import {
   createTemplate,
   defineEntity,
@@ -249,7 +257,7 @@ async function killedAfterCommit(
 
 const deduplicatedCover = (jobId: string): unknown => ({
   target: "taken-2",
-  deduplication: "skip",
+  deduplication: "once",
   deduplicationKey: `${jobId}:cover-image`,
 });
 
@@ -285,6 +293,64 @@ describe("a deduplicated generation run again under its job id", () => {
     expect(state.generated).toBe(1);
     expect(state.followedUp).toEqual(["taken-2"]);
     expect(coverImages(enqueued)).toEqual([deduplicatedCover("job-retried")]);
+  });
+
+  it("queues a cover the queue refused when the queue runs the job again", async () => {
+    const state = counters("run");
+    const { handler, service, enqueued, shell } = await install(state);
+    refuseEnqueues(shell.getJobQueueService(), 1);
+
+    const refused = await run(handler, "job-refused");
+
+    // Not done while its cover is nowhere: the queue tries the job again.
+    expect(refused).toMatchObject({ success: false, entityId: "taken-2" });
+    expect(coverImages(enqueued)).toEqual([]);
+
+    const result = await run(handler, "job-refused");
+
+    expect(result).toMatchObject({ success: true, entityId: "taken-2" });
+    expect(await generatedDispatches(service)).toEqual(["taken-2"]);
+    expect(state.generated).toBe(1);
+    expect(coverImages(enqueued)).toEqual([deduplicatedCover("job-refused")]);
+  });
+
+  it("queues one cover, though the first was drawn before the job ran again", async () => {
+    const { handler, shell } = await install(counters("run"));
+    const logger = createSilentLogger();
+    const database = await createTestDatabase({
+      prefix: "brain-generation-jobs-",
+      filename: "jobs.db",
+      migrate: (url) => migrateJobQueue({ url }, logger),
+    });
+    const jobs = JobQueueService.createFresh({ url: database.url }, logger);
+    try {
+      jobs.registerHandler(imageGenerateJobContract.type, {
+        validateAndParse: (data): unknown => data,
+        process: async (): Promise<void> => undefined,
+      });
+      // The process dies once the cover is queued, before the job says so.
+      let died = false;
+      const queue = shell.getJobQueueService();
+      queue.enqueue = async (request): Promise<string> => {
+        await jobs.enqueue(request);
+        died = true;
+        return new Promise<never>(() => {});
+      };
+      void run(handler, "job-killed");
+      await waitUntil(() => died, "the first attempt to die");
+      const cover = await jobs.dequeue();
+      if (!cover) throw new Error("No cover queued");
+      await jobs.complete(cover.id, undefined, cover.attemptId ?? undefined);
+      queue.enqueue = (request): Promise<string> => jobs.enqueue(request);
+
+      const result = await run(handler, "job-killed");
+
+      expect(result).toMatchObject({ success: true, entityId: "taken-2" });
+      expect(await jobs.dequeue()).toBeNull();
+    } finally {
+      jobs.close();
+      await database.cleanup();
+    }
   });
 
   it("repeats nothing when a finished run is run again", async () => {
@@ -388,7 +454,7 @@ describe("a deduplicated generation run again under its job id", () => {
     expect(coverImages(enqueued)).toEqual([
       {
         target: "allocated",
-        deduplication: "skip",
+        deduplication: "once",
         deduplicationKey: "job-stub:cover-image",
       },
     ]);

@@ -47,15 +47,15 @@ export class EntityServiceIndex {
     this.logger = deps.logger;
   }
 
-  public async storeEmbedding(data: StoreEmbeddingData): Promise<void> {
+  public async storeEmbedding(data: StoreEmbeddingData): Promise<boolean> {
     await this.initialize();
-    return this.entityMutations.storeEmbedding(data);
+    return this.entityMutations.embeddingIndex.store(data);
   }
 
   public async backfillMissingEmbeddings(): Promise<EmbeddingBackfillResult> {
     await this.initialize();
     this.indexReady = false;
-    return this.entityMutations.backfillMissingEmbeddings();
+    return this.entityMutations.embeddingIndex.backfillMissing();
   }
 
   public async backfillMissingReads(): Promise<{ queued: number }> {
@@ -86,7 +86,12 @@ export class EntityServiceIndex {
   ): Promise<IndexReadinessStatus> {
     await this.initialize();
     const status = await awaitIndexReadiness(
-      () => this.getIndexReadinessStatus(),
+      async () => {
+        const status = await this.getIndexReadinessStatus();
+        if (!status.ready && status.activeEmbeddingJobs === 0)
+          await this.entityMutations.embeddingIndex.askForUnattended();
+        return status;
+      },
       options,
       this.logger,
     );
@@ -97,7 +102,7 @@ export class EntityServiceIndex {
   public async getIndexReadinessStatus(): Promise<IndexReadinessStatus> {
     const [activeJobs, stats] = await Promise.all([
       this.jobQueueService.getActiveJobs([SHELL_CHANNELS.embedding]),
-      this.entityMutations.getEmbeddingIndexStats(),
+      this.entityMutations.embeddingIndex.getIndexStats(),
     ]);
     return indexReadinessStatus(activeJobs.length, stats);
   }

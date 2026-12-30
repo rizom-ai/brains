@@ -329,7 +329,7 @@ export class JobQueueService implements IJobQueueService {
       admissionReservation = undefined;
 
       if (decision.kind === "skipped") {
-        this.logger.debug("Skipping duplicate job (already pending)", {
+        this.logger.debug("Skipping duplicate job", {
           type,
           existingJobId: decision.jobId,
         });

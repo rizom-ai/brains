@@ -162,12 +162,20 @@ export class EmbeddingJobHandler implements JobHandler<"embedding"> {
       });
 
       // Store the embedding in the embeddings table
-      await this.entityService.storeEmbedding({
+      const stored = await this.entityService.storeEmbedding({
         entityId: data.id,
         entityType: data.entityType,
         embedding,
         contentHash: data.contentHash,
       });
+      if (!stored) {
+        this.logger.debug("Entity changed while it was embedded", {
+          jobId,
+          entityId: data.id,
+          entityType: data.entityType,
+        });
+        return;
+      }
 
       // Emit entity:embedding:ready event after successful save
       // Note: entity:created is now emitted by createEntity() when entity is first persisted

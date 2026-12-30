@@ -200,6 +200,17 @@ export class JobQueueWrites {
       return { kind: "inserted", jobId: jobData.id };
     }
 
+    if (effectiveStrategy === "once") {
+      const queued = await this.findQueuedOnce(
+        transaction,
+        jobData.type,
+        deduplicationKey,
+      );
+      if (queued) return { kind: "skipped", jobId: queued };
+      await insert();
+      return { kind: "inserted", jobId: jobData.id };
+    }
+
     // A skip or coalesce hands the request to the job it joins. A job a newer
     // brain queued is one this brain's workers never claim, so joining it
     // would leave the request unrun for as long as this version is the one
@@ -267,6 +278,29 @@ export class JobQueueWrites {
       jobId: jobData.id,
       replacedJobId: duplicate.id,
     };
+  }
+
+  /**
+   * The key's job, whatever became of it: waiting, running, done or failed.
+   * A job leaves the queue only when its retention ends.
+   */
+  private async findQueuedOnce(
+    transaction: Transaction,
+    type: string,
+    deduplicationKey: string | undefined,
+  ): Promise<string | undefined> {
+    if (!deduplicationKey)
+      throw new Error("A job queued once needs a deduplication key");
+    const result = await transaction.execute({
+      sql: `SELECT \`id\` FROM \`job_queue\`
+            WHERE \`type\` = ?
+              AND json_extract(\`metadata\`, '$.deduplicationKey') = ?
+            ORDER BY \`createdAt\` DESC, \`id\` DESC
+            LIMIT 1`,
+      args: [type, deduplicationKey],
+    });
+    const id = result.rows[0]?.["id"];
+    return typeof id === "string" ? id : undefined;
   }
 
   /**
