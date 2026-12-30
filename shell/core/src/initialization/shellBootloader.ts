@@ -298,6 +298,14 @@ export class ShellBootloader {
         "Moved stored entities to their types' fixed visibility",
         "Entities keep a visibility their types refuse",
       );
+      // A language version, or what quotes an entry, is never read by more
+      // people than the entry. Rows an earlier release or a stopped write left
+      // wider are narrowed; those written since are held when they are written.
+      this.logRepair(
+        await this.services.entityService.holdFollowersToEntries(),
+        "Narrowed entities to the entries they follow",
+        "Entities can be read by more people than the entries they follow",
+      );
       // A type converted from an entity plugin class to a declaration reads
       // its frontmatter as metadata; rows the class wrote get it before the
       // import reads them and seeds look for them.

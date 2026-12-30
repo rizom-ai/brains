@@ -19,6 +19,7 @@ export function createCapacityTools(services: SystemServices): Tool[] {
     {
       visibility: "admin",
       sideEffects: "none",
+      changesByItself: true,
       outputSchema: z.object({
         limits: z.array(capacityLimitSchema),
         unanswered: z.number(),

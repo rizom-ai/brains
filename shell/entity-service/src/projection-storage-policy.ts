@@ -1,4 +1,5 @@
 import { validatePersist } from "./entity-write-planner";
+import type { EntityFollowers } from "./entity-followers";
 import { framedDocument, type EntitySerializer } from "./entity-serializer";
 import type { ProjectionEntityStoragePolicy } from "./projection-store";
 import type { SqliteAssetRepository } from "./sqlite-asset-repository";
@@ -13,8 +14,11 @@ export function projectionStoragePolicy(
   options: { entityRegistry: IEntityRegistry },
   assetRepository: SqliteAssetRepository,
   entitySerializer: () => EntitySerializer,
+  followers: () => Pick<EntityFollowers, "followTarget">,
 ): ProjectionEntityStoragePolicy {
   return {
+    follow: (transaction, target) =>
+      followers().followTarget(transaction, target),
     assetRepository,
     prepareEntity: async (entity, operation): Promise<BaseEntity> => {
       await options.entityRegistry.ensureGroupingsCurrent(entity.entityType);

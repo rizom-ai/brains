@@ -10,7 +10,6 @@ export {
   createCliOperatorContext,
   type CliOperatorContext,
 } from "./cli-operator";
-export { SeedDataManager } from "./seed-data-manager";
 export { MigrationManager } from "./migration-manager";
 export {
   resolveStandardConfig,

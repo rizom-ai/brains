@@ -17,6 +17,11 @@ import type {
 } from "@brains/plugins";
 import type { ProgressReporter } from "@brains/utils/progress";
 import { z } from "@brains/utils/zod";
+import {
+  announceRule,
+  type ProjectionAnnouncementDeps,
+  type ProjectionAnnouncementStore,
+} from "./projection-announcements";
 import type { PROJECTION_RULE_JOB_TYPE } from "./projection-wave-scheduler";
 
 const projectionRuleJobDataSchema: z.ZodObject<
@@ -44,7 +49,7 @@ interface PersistedProjectionWaveInput extends ProjectionWaveInput {
   generation: number;
 }
 
-export interface ProjectionRuleExecutionStore {
+export interface ProjectionRuleExecutionStore extends ProjectionAnnouncementStore {
   getWave(waveId: string): Promise<ProjectionWave | null>;
   listPendingInputs(): Promise<ProjectionDirtyInput[]>;
   supersedeWaveIfStale(waveId: string, supersededAt: number): Promise<boolean>;
@@ -107,9 +112,7 @@ export interface ProjectionRuleJobHandlerOptions {
     | undefined;
   inputContext: ProjectionInputContext;
   executionContext: ProjectionExecutionContext;
-  reconcileTargets: (
-    targets: ProjectionWaveRule["changedTargets"],
-  ) => Promise<void>;
+  reconcileTargets: ProjectionAnnouncementDeps["reconcileTargets"];
   /** Fingerprint of the projection graph this process composed. */
   graphFingerprint: string;
   now: () => number;
@@ -130,9 +133,7 @@ export class ProjectionRuleJobHandler implements JobHandler<
     | undefined;
   private readonly inputContext: ProjectionInputContext;
   private readonly executionContext: ProjectionExecutionContext;
-  private readonly reconcileTargets: (
-    targets: ProjectionWaveRule["changedTargets"],
-  ) => Promise<void>;
+  private readonly announcements: ProjectionAnnouncementDeps;
   private readonly graphFingerprint: string;
   private readonly now: () => number;
 
@@ -152,7 +153,10 @@ export class ProjectionRuleJobHandler implements JobHandler<
     this.onDiagnostic = options.onDiagnostic;
     this.inputContext = options.inputContext;
     this.executionContext = options.executionContext;
-    this.reconcileTargets = options.reconcileTargets;
+    this.announcements = {
+      store: options.store,
+      reconcileTargets: options.reconcileTargets,
+    };
     this.graphFingerprint = options.graphFingerprint;
     this.now = options.now;
   }
@@ -209,9 +213,6 @@ export class ProjectionRuleJobHandler implements JobHandler<
     if (!wave) {
       throw new Error(`Projection wave "${parsedData.waveId}" does not exist`);
     }
-    if (wave.status !== "running" && wave.status !== "superseded") {
-      throw new Error(`Projection wave "${parsedData.waveId}" is not active`);
-    }
     const currentRule = waveRules.find(
       (candidate) => candidate.ruleId === parsedData.ruleId,
     );
@@ -219,6 +220,13 @@ export class ProjectionRuleJobHandler implements JobHandler<
       throw new Error(
         `Projection rule "${parsedData.ruleId}" is not scheduled for wave "${parsedData.waveId}"`,
       );
+    }
+    // An earlier attempt stored the result. Its wave may be over since.
+    if (currentRule.status === "completed") {
+      return this.finishApplied(currentRule, wave.status === "running");
+    }
+    if (wave.status !== "running" && wave.status !== "superseded") {
+      throw new Error(`Projection wave "${parsedData.waveId}" is not active`);
     }
 
     const diagnosticBase = {
@@ -348,6 +356,7 @@ export class ProjectionRuleJobHandler implements JobHandler<
       inputFingerprint,
       writeIntents,
       completedAt: this.now(),
+      jobId,
     });
     const pendingInputs = await this.store.listPendingInputs();
     if (!outcome) {
@@ -375,14 +384,23 @@ export class ProjectionRuleJobHandler implements JobHandler<
       highestPendingGeneration: highestGeneration(pendingInputs),
     });
 
-    await this.reconcileTargets(outcome.changedTargets);
-    await this.coordinator.advanceActiveWave(parsedData.waveId);
+    return this.finishApplied(outcome, true);
+  }
+
+  /** What is left once a rule's result is stored: telling of it, and going on. */
+  private async finishApplied(
+    rule: ProjectionWaveRule,
+    waveRuns: boolean,
+  ): Promise<ProjectionRuleJobResult> {
+    const { waveId, ruleId, inputFingerprint, changedTargets } = rule;
+    await announceRule(this.announcements, { waveId, ruleId });
+    if (waveRuns) await this.coordinator.advanceActiveWave(waveId);
     return {
-      waveId: parsedData.waveId,
-      ruleId: rule.id,
+      waveId,
+      ruleId,
       outcome: "applied",
       inputFingerprint,
-      changedTargets: outcome.changedTargets,
+      changedTargets,
     };
   }
 

@@ -56,6 +56,7 @@ export function createStatusTools(services: SystemServices): Tool[] {
       {
         visibility: "public",
         sideEffects: "none",
+        changesByItself: true,
         outputSchema: z.looseObject({
           status: z.enum(["ready", "not_ready"]).optional(),
           version: z.string().optional(),

@@ -464,6 +464,11 @@ export function convertToSDKTools(
   }
   const sdkTools: SDKToolSet = {};
   const readCache = new Map<string, unknown>();
+  let changes = 0;
+  const forgetReads = (): void => {
+    readCache.clear();
+    changes += 1;
+  };
   const { userText, precedingMessage, judge, isGuestPage, entityLinks } =
     options;
   const requests = new Map<string, Promise<boolean>>();
@@ -577,17 +582,27 @@ export function convertToSDKTools(
           readForTurn(contextInfo.interfaceType, () =>
             runToolAtPlaceLevel(t, args, context),
           );
-        if (t.sideEffects !== "none" || peer) {
-          if (t.sideEffects === "writes" || t.sideEffects === "external") {
-            readCache.clear();
+        const changing =
+          t.sideEffects === "writes" ||
+          t.sideEffects === "external" ||
+          (t.changesByItself && !guest);
+        if (changing) {
+          // The calls of one step run side by side: what another reads until
+          // this one is done may be from before the change.
+          forgetReads();
+          try {
+            return await run();
+          } finally {
+            forgetReads();
           }
-          return run();
         }
+        if (t.sideEffects !== "none" || peer) return run();
 
         const cacheKey = `${t.name}:${JSON.stringify(args)}`;
         if (!guest && readCache.has(cacheKey)) {
           return markCachedToolResult(readCache.get(cacheKey));
         }
+        const readAfter = changes;
         let result: unknown;
         try {
           result = guest
@@ -612,7 +627,7 @@ export function convertToSDKTools(
           )
             return GUEST_RETRIEVAL_UNAVAILABLE;
         }
-        if (!guest) readCache.set(cacheKey, result);
+        if (!guest && changes === readAfter) readCache.set(cacheKey, result);
         return result;
       },
       contextInfo,

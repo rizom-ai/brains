@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNull, ne } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import { z } from "@brains/utils/zod";
 import type { EntityDB } from "./db";
 import type { ProjectionBatchCoordinator } from "./projection-batch-coordinator";
@@ -14,6 +14,8 @@ import {
   type ProjectionRuleMemoValue,
   type ProjectionRuleStanding,
   type ProjectionWaveRuleInput,
+  type ProjectionWaveRuleKey,
+  type UnannouncedProjectionRule,
 } from "./projection-rule-contracts";
 import {
   parseJobId,
@@ -27,6 +29,7 @@ import {
   canonicalProjectionJson,
   type ProjectionWriteIntentApplier,
 } from "./projection-write-intent-applier";
+import { entities } from "./schema/entities";
 import {
   projectionIncidents,
   projectionRuleMemos,
@@ -298,7 +301,11 @@ export class ProjectionRuleCoordinator {
           completedAt,
           key,
         );
-        if (target) changedTargets.push(target);
+        if (target)
+          changedTargets.push(
+            target,
+            ...(await this.writeIntentApplier.follow(transaction, target)),
+          );
       }
 
       const { from, to } = projectionRuleMachine.steps.complete;
@@ -308,6 +315,8 @@ export class ProjectionRuleCoordinator {
           status: to,
           inputFingerprint: key.inputFingerprint,
           changedTargets,
+          unannouncedAt: changedTargets.length > 0 ? completedAt : null,
+          ...(input.jobId !== undefined && { jobId: parseJobId(input.jobId) }),
         })
         .where(
           and(
@@ -324,6 +333,78 @@ export class ProjectionRuleCoordinator {
         );
       }
       return parseWaveRule(updatedRule);
+    });
+  }
+
+  /**
+   * The rules whose changes not everyone has been told of, or the one asked
+   * for when it is such a rule. A change that was itself changed since is left
+   * out: whoever changed it told of that.
+   */
+  public async listUnannounced(
+    rule?: ProjectionWaveRuleKey,
+  ): Promise<UnannouncedProjectionRule[]> {
+    const rows = await this.db
+      .select()
+      .from(projectionWaveRules)
+      .where(
+        and(
+          isNotNull(projectionWaveRules.unannouncedAt),
+          ...(rule
+            ? [
+                eq(projectionWaveRules.waveId, rule.waveId),
+                eq(projectionWaveRules.ruleId, rule.ruleId),
+              ]
+            : []),
+        ),
+      )
+      .orderBy(asc(projectionWaveRules.unannouncedAt));
+    return Promise.all(
+      rows.map(parseWaveRule).map(async (row) => ({
+        waveId: row.waveId,
+        ruleId: row.ruleId,
+        jobId: row.jobId,
+        targets: await this.stillSo(row.changedTargets),
+      })),
+    );
+  }
+
+  /** Everyone was told what a rule changed. */
+  public async markAnnounced(rule: ProjectionWaveRuleKey): Promise<void> {
+    await this.transactions.run(async (transaction) => {
+      await transaction
+        .update(projectionWaveRules)
+        .set({ unannouncedAt: null })
+        .where(
+          and(
+            eq(projectionWaveRules.waveId, rule.waveId),
+            eq(projectionWaveRules.ruleId, rule.ruleId),
+          ),
+        );
+    });
+  }
+
+  /** The changes that still hold: what was written is there, what went is not. */
+  private async stillSo(
+    targets: readonly ProjectionChangedTarget[],
+  ): Promise<ProjectionChangedTarget[]> {
+    const ids = JSON.stringify(targets.map(({ entityId }) => entityId));
+    const rows = await this.db
+      .select({
+        entityType: entities.entityType,
+        id: entities.id,
+        contentHash: entities.contentHash,
+      })
+      .from(entities)
+      .where(sql`${entities.id} IN (SELECT value FROM json_each(${ids}))`);
+    const stored = new Map(
+      rows.map((row) => [`${row.entityType}:${row.id}`, row.contentHash]),
+    );
+    return targets.flatMap((target) => {
+      const contentHash = stored.get(`${target.entityType}:${target.entityId}`);
+      if (target.operation === "delete")
+        return contentHash === undefined ? [target] : [];
+      return contentHash === undefined ? [] : [{ ...target, contentHash }];
     });
   }
 

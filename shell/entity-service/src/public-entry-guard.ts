@@ -44,10 +44,11 @@ async function isOnTheSite(
  *
  * This is the one place it is settled, inside the transaction every update
  * commits in: an update, an upsert, a file's import, a write made once under a
- * receipt, a fold with the entry it removes, and the language versions and
- * quoting entries that follow the change. A caller with someone to ask
- * passes their agreement; any other handles the refusal. A new entry takes
- * nothing away, so it is made and kept here.
+ * receipt, and a fold with the entry it removes. It settles it for the
+ * language versions and quoting entries that follow the change, too, and
+ * one of those written on its own is not refused for what its entry names. A
+ * caller with someone to ask passes their agreement; any other handles the
+ * refusal. A new entry takes nothing away, so it is made and kept here.
  *
  * It goes by the row as it is in the transaction, never as the write was
  * planned: an Admin may have chosen Allow sharing since, which a write that
@@ -57,10 +58,8 @@ export async function assertStaysOnTheSite(
   db: Database,
   registry: EntityRegistry,
   plan: EntityUpdatePlan,
-  /** It follows an entry whose own write settled this for both. */
-  follows: boolean,
 ): Promise<readonly string[]> {
-  const { entity, options, fold } = plan;
+  const { entity, options, fold, followed } = plan;
   const [row] = await db
     .select({ fromBrains: entities.fromBrains })
     .from(entities)
@@ -72,9 +71,11 @@ export async function assertStaysOnTheSite(
     )
     .limit(1);
   const previously = row?.fromBrains ?? [];
-  const brains = entity.fromBrains ?? [];
+  const brains = (entity.fromBrains ?? []).filter(
+    (brain) => !followed?.stored?.brains.includes(brain),
+  );
   const agreed = takeKeptHereConsent(options, entity, brains, plan);
-  if (brains.length === 0 || agreed || follows) return previously;
+  if (brains.length === 0 || agreed) return previously;
   const added = brains.filter((brain) => !previously.includes(brain));
   const leaving = [
     ...(added.length > 0

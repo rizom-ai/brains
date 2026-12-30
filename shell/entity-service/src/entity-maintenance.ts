@@ -146,6 +146,11 @@ export class EntityMaintenance {
     );
   }
 
+  /** Versions and quotes more people may read than their entry are narrowed. */
+  holdFollowersToEntries(): Promise<StoredRecordRepair> {
+    return this.deps.entityMutations.holdFollowersToEntries();
+  }
+
   /** Entities of one type still carrying a retired field, rewritten one by one. */
   private async rewriteType(type: string): Promise<StoredRecordRepair> {
     const { entityRegistry, entityQueries, logger, read, update } = this.deps;

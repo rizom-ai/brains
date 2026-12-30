@@ -7,11 +7,7 @@ import { z } from "@brains/utils/zod";
 import { EntityQueries } from "../src/entity-queries";
 import { EntitySearch } from "../src/entity-search";
 import { EntitySerializer } from "../src/entity-serializer";
-import {
-  attachEmbeddingDatabase,
-  createEmbeddingDatabase,
-  dbUrlToPath,
-} from "../src/db/embedding-db";
+import { attachEmbeddingDatabase, dbUrlToPath } from "../src/db/embedding-db";
 import { MOCK_DIMENSIONS, mockEmbeddingService } from "./helpers/mock-services";
 import {
   minimalTestAdapter,
@@ -82,10 +78,8 @@ describe("indexed entity lookups", () => {
   }
 
   function queries(): EntityQueries {
-    const embedding = createEmbeddingDatabase(ctx.embeddingDbConfig);
     return new EntityQueries({
       db: loggingDb(),
-      embeddingDb: embedding.db,
       entityRegistry: ctx.entityRegistry,
       logger: createSilentLogger(),
       serializer: new EntitySerializer(

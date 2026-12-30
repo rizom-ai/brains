@@ -1,8 +1,18 @@
+import {
+  distinctBrains,
+  isVisibleWithinScope,
+  normalizeContentVisibility,
+} from "@brains/contracts";
 import { and, eq, sql, type SQL } from "drizzle-orm";
 import type { EntityDB } from "./db";
 import { brainsBehind } from "./peer-content-reads";
 import { entities } from "./schema/entities";
-import type { DeleteEntityRequest, EntityRegistry } from "./types";
+import type {
+  BaseEntity,
+  ContentVisibility,
+  DeleteEntityRequest,
+  EntityRegistry,
+} from "./types";
 
 /** The type every language version is stored as. */
 export const TRANSLATION_TYPE = "translation";
@@ -64,31 +74,147 @@ export async function quotingOf(
   return found.flat();
 }
 
-/** The brains behind the entry an entity quotes; none for a type that quotes none. */
-export async function brainsQuoted(
+/** The entry something follows, and who may read it now. */
+export interface FollowedEntry {
+  /** A language version says what its entry says; a quote holds a passage. */
+  as: "version" | "quote";
+  entityType: string;
+  id: string;
+  /** None while the entry is not stored. */
+  stored: EntryPolicy | undefined;
+}
+
+/** Who may read a stored entry, and the brains whose words it may hold. */
+export interface EntryPolicy {
+  visibility: ContentVisibility;
+  brains: string[];
+}
+
+/** What of a stored entity says which entry it follows. */
+export type Follower = Pick<BaseEntity, "entityType" | "id"> & {
+  metadata: Record<string, unknown>;
+};
+
+/** Where the entry is that an entity is a version of, or quotes. */
+function followedAddress(
   entityRegistry: EntityRegistry,
-  entity: { entityType: string; metadata: Record<string, unknown> },
+  { entityType, id, metadata }: Follower,
+): Omit<FollowedEntry, "stored"> | undefined {
+  if (entityType === TRANSLATION_TYPE) {
+    const [type = "", ...rest] = id.split(":");
+    return { as: "version", entityType: type, id: rest.slice(0, -1).join(":") };
+  }
+  const fields = entityRegistry.getEntityTypeConfig(entityType).quotesEntry;
+  return (
+    fields && {
+      as: "quote",
+      entityType: String(metadata[fields.typeField]),
+      id: String(metadata[fields.idField]),
+    }
+  );
+}
+
+/**
+ * The entry an entity follows, as it is stored now: what it is a language
+ * version of, or quotes. None for an entity that follows none.
+ */
+export async function followedEntry(
+  entityRegistry: EntityRegistry,
+  follower: Follower,
   db: Pick<EntityDB, "select">,
-): Promise<string[]> {
-  const fields = entityRegistry.getEntityTypeConfig(
-    entity.entityType,
-  ).quotesEntry;
-  if (!fields) return [];
-  const rows = await db
+): Promise<FollowedEntry | undefined> {
+  const address = followedAddress(entityRegistry, follower);
+  return (
+    address && {
+      ...address,
+      stored: await entryPolicy(address.entityType, address.id, db),
+    }
+  );
+}
+
+/** Who may read an entry as it is stored now; none when it is not stored. */
+export async function entryPolicy(
+  entityType: string,
+  id: string,
+  db: Pick<EntityDB, "select">,
+): Promise<EntryPolicy | undefined> {
+  const [entry] = await db
     .select({
       entityType: entities.entityType,
       metadata: entities.metadata,
+      visibility: entities.visibility,
       fromBrains: entities.fromBrains,
     })
     .from(entities)
-    .where(
-      and(
-        eq(entities.entityType, String(entity.metadata[fields.typeField])),
-        eq(entities.id, String(entity.metadata[fields.idField])),
-      ),
-    )
+    .where(and(eq(entities.entityType, entityType), eq(entities.id, id)))
     .limit(1);
-  return rows.flatMap(brainsBehind);
+  return (
+    entry && {
+      visibility: normalizeContentVisibility(entry.visibility),
+      brains: brainsBehind(entry),
+    }
+  );
+}
+
+/**
+ * Who may read an entity beside its entry: nobody who may not read the
+ * entry. It is only ever held narrower; a type kept at one visibility stays
+ * at that one.
+ */
+export function visibilityBeside(
+  entityRegistry: EntityRegistry,
+  entityType: string,
+  own: ContentVisibility,
+  entry: ContentVisibility,
+): ContentVisibility {
+  const { fixedVisibility } = entityRegistry.getEntityTypeConfig(entityType);
+  // What the scope of the entry admits is as wide as the entry, or wider.
+  return fixedVisibility === undefined && isVisibleWithinScope(own, entry)
+    ? entry
+    : own;
+}
+
+/**
+ * An entity as the entry it follows allows: read by nobody who may not read
+ * that entry, and a version written from the brains its entry was. The
+ * brains behind what it quotes are settled with its own.
+ */
+export function heldToEntry<T extends BaseEntity>(
+  entityRegistry: EntityRegistry,
+  entity: T,
+  entry: FollowedEntry | undefined,
+): T {
+  if (!entry?.stored) return entity;
+  const { visibility, brains } = entry.stored;
+  return {
+    ...entity,
+    visibility: visibilityBeside(
+      entityRegistry,
+      entity.entityType,
+      entity.visibility,
+      visibility,
+    ),
+    ...(entry.as === "version" &&
+      brains.length > 0 && {
+        fromBrains: distinctBrains([...(entity.fromBrains ?? []), ...brains]),
+      }),
+  };
+}
+
+/**
+ * The brains an entity names, and which of those it has only from the entry
+ * it quotes: it gives those up when that entry does.
+ */
+export function brainsBeside(
+  own: readonly string[],
+  quoted: readonly string[],
+): { fromBrains: string[]; quotedBrains: string[] } {
+  return {
+    fromBrains: distinctBrains([...quoted, ...own]),
+    quotedBrains: distinctBrains(quoted).filter(
+      (brain) => !own.includes(brain),
+    ),
+  };
 }
 
 /** Direct dependents only: each contained entry may have its own versions. */

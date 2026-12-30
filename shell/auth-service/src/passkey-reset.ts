@@ -1,4 +1,5 @@
 import { eq, isNull } from "drizzle-orm";
+import { rememberApprovedClients } from "./client-store";
 import { revokeIdentityClaims } from "./identity-store";
 import { detachIdentitiesFromLinks } from "./linked-brains";
 import { AuthRuntimeDatabase } from "./runtime-db";
@@ -55,6 +56,7 @@ export async function resetAuthPasskeysStorage(
       const sessions = await tx
         .delete(authSessions)
         .returning({ tokenHash: authSessions.tokenHash });
+      await rememberApprovedClients(tx);
       const authorizationCodes = await tx
         .delete(oauthAuthCodes)
         .returning({ codeHash: oauthAuthCodes.codeHash });

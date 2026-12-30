@@ -327,6 +327,13 @@ describe("supervised runtime process roles", () => {
     );
     spyOn(
       shell.getEntityService(),
+      "holdFollowersToEntries",
+    ).mockImplementation(async () => {
+      order.push("followers held");
+      return { changed: 0, skipped: 0 };
+    });
+    spyOn(
+      shell.getEntityService(),
       "reconcileDeclaredMetadata",
     ).mockImplementation(async () => {
       order.push("declared metadata");
@@ -356,6 +363,7 @@ describe("supervised runtime process roles", () => {
       "groupings",
       "retired fields",
       "fixed visibility",
+      "followers held",
       "declared metadata",
       "plugins registered",
       "stored forms",
@@ -568,12 +576,14 @@ describe("supervised runtime process roles", () => {
     );
     const storedForms = spyOn(shell.getEntityService(), "rewriteStoredForms");
     const fixed = spyOn(shell.getEntityService(), "applyFixedVisibility");
+    const held = spyOn(shell.getEntityService(), "holdFollowersToEntries");
     await shell.initialize();
     expect(reproject).not.toHaveBeenCalled();
     expect(rewrite).not.toHaveBeenCalled();
     expect(reconcile).not.toHaveBeenCalled();
     expect(storedForms).not.toHaveBeenCalled();
     expect(fixed).not.toHaveBeenCalled();
+    expect(held).not.toHaveBeenCalled();
 
     const registrations = shell
       .getJobQueueService()

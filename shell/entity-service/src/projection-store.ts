@@ -22,6 +22,8 @@ export type {
   ProjectionRuleMemoValue,
   ProjectionRuleStanding,
   ProjectionWaveRuleInput,
+  ProjectionWaveRuleKey,
+  UnannouncedProjectionRule,
 } from "./projection-rule-contracts";
 import type {
   ApplyProjectionRuleResultInput,
@@ -29,6 +31,8 @@ import type {
   ProjectionRuleMemoValue,
   ProjectionRuleStanding,
   ProjectionWaveRuleInput,
+  ProjectionWaveRuleKey,
+  UnannouncedProjectionRule,
 } from "./projection-rule-contracts";
 import { ProjectionWaveCoordinator } from "./projection-wave-coordinator";
 import {
@@ -89,6 +93,12 @@ export interface MarkProjectionDirtyInput {
   operation: "upsert" | "delete";
   markedAt: number;
 }
+
+/** What a mutation does, marking each further row it writes as dirty. */
+export type DirtyMutation<TResult> = (
+  transaction: EntityTransaction,
+  markDirty: (input: MarkProjectionDirtyInput) => void,
+) => Promise<TResult>;
 
 export interface ProjectionOwnedEntityInput {
   entityType: string;
@@ -290,21 +300,27 @@ export class ProjectionStore {
 
   public withDirtyInput<TResult>(
     input: MarkProjectionDirtyInput,
-    mutation: (transaction: EntityTransaction) => Promise<TResult>,
+    mutation: DirtyMutation<TResult>,
   ): Promise<TResult> {
     return this.withDirtyInputs([input], mutation);
   }
 
-  /** Commit all dirty inputs with their mutation in one batch-owned transaction. */
+  /**
+   * Commit all dirty inputs with their mutation in one batch-owned
+   * transaction, those the mutation finds it makes among them.
+   */
   public withDirtyInputs<TResult>(
     inputs: readonly MarkProjectionDirtyInput[],
-    mutation: (transaction: EntityTransaction) => Promise<TResult>,
+    mutation: DirtyMutation<TResult>,
   ): Promise<TResult> {
-    const parsedInputs = z.array(dirtyInputSchema).min(1).parse(inputs);
+    const knownInputs = z.array(dirtyInputSchema).parse(inputs);
     return this.batches.runMutationTransaction(
       async (transaction, recordGeneration) => {
-        const result = await mutation(transaction);
-        for (const parsed of parsedInputs) {
+        const foundInputs: MarkProjectionDirtyInput[] = [];
+        const result = await mutation(transaction, (input) => {
+          foundInputs.push(dirtyInputSchema.parse(input));
+        });
+        for (const parsed of [...knownInputs, ...foundInputs]) {
           await transaction
             .delete(projectionEntityOwners)
             .where(
@@ -436,6 +452,16 @@ export class ProjectionStore {
     input: ApplyProjectionRuleResultInput,
   ): Promise<ProjectionWaveRule | null> {
     return this.rules.applyRuleResult(input);
+  }
+
+  public listUnannounced(
+    rule?: ProjectionWaveRuleKey,
+  ): Promise<UnannouncedProjectionRule[]> {
+    return this.rules.listUnannounced(rule);
+  }
+
+  public markAnnounced(rule: ProjectionWaveRuleKey): Promise<void> {
+    return this.rules.markAnnounced(rule);
   }
 
   public getRuleMemo(
