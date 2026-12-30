@@ -1,10 +1,9 @@
+import { writeStored } from "@brains/utils/write-stored";
 import type { Message } from "chat";
 import type { ChatThread } from "./types";
 import { isKnownBot } from "./discord-routing";
-import type {
-  ChatThreadSubscriptionState,
-  ChatThreadSubscriptionStore,
-} from "./subscription-state";
+import { followedThreadState, steppedThread } from "./followed-thread-machine";
+import type { ChatThreadSubscriptionStore } from "./subscription-state";
 
 const MENTION_REQUIRED_NOTICE =
   "I’ll stop auto-replying now that more people joined. Mention me if you need me.";
@@ -42,23 +41,36 @@ export class SubscriptionRouter {
    * so that when more people join, it says once that it needs a mention.
    */
   async rememberDirect(thread: ChatThread): Promise<void> {
-    const subscription = await this.getSubscriptions(thread)?.get(thread.id);
-    if (!subscription || subscription.routingMode === "mention-required")
-      await this.subscribeThread(thread);
+    const subscriptions = this.getSubscriptions(thread);
+    if (!subscriptions) return;
+    try {
+      const { outcome } = await writeStored(
+        subscriptions,
+        thread.id,
+        (stored) => steppedThread(stored, "be-alone"),
+      );
+      if (outcome === "gone") await this.subscribeThread(thread);
+    } catch (error) {
+      this.subscriptionFailed(thread, error);
+    }
   }
 
   async subscribeThread(thread: ChatThread): Promise<void> {
     try {
       await thread.subscribe();
-      await this.getSubscriptions(thread)?.set(thread.id, {
+      await this.getSubscriptions(thread)?.setIfNotExists(thread.id, {
         subscribedAt: new Date().toISOString(),
       });
     } catch (error) {
-      this.deps.logger.debug("Chat thread subscription failed", {
-        error,
-        threadId: thread.id,
-      });
+      this.subscriptionFailed(thread, error);
     }
+  }
+
+  private subscriptionFailed(thread: ChatThread, error: unknown): void {
+    this.deps.logger.debug("Chat thread subscription failed", {
+      error,
+      threadId: thread.id,
+    });
   }
 
   /** `isMention`: whether any of the messages that waited together is one. */
@@ -70,31 +82,21 @@ export class SubscriptionRouter {
     if (!subscriptions) return false;
     if (thread.isDM) return true;
 
-    const subscription = await subscriptions.get(thread.id);
-    if (!subscription) return false;
+    const state = followedThreadState(await subscriptions.get(thread.id));
+    if (state === "not-followed") return false;
+    if (
+      state === "everything" &&
+      !(await this.shouldRequireMentionInSubscribedThread(thread))
+    )
+      return true;
 
-    if (subscription.routingMode === "mention-required") {
-      if (!isMention && !subscription.mentionRequiredNoticeSent) {
-        await this.postMentionRequiredNotice(thread, subscription);
-      }
-      return isMention;
-    }
-
-    const mentionRequired =
-      await this.shouldRequireMentionInSubscribedThread(thread);
-    if (!mentionRequired) return true;
-
-    const nextSubscription: ChatThreadSubscriptionState = {
-      ...subscription,
-      routingMode: "mention-required",
-    };
-
-    if (!isMention && !subscription.mentionRequiredNoticeSent) {
-      await this.postMentionRequiredNotice(thread, nextSubscription);
+    if (isMention) {
+      await writeStored(subscriptions, thread.id, (stored) =>
+        steppedThread(stored, "need-mention"),
+      );
     } else {
-      await subscriptions.set(thread.id, nextSubscription);
+      await this.tellMentionRequired(thread, subscriptions);
     }
-
     return isMention;
   }
 
@@ -109,23 +111,33 @@ export class SubscriptionRouter {
     const subscriptions = this.getSubscriptions(thread);
     if (!subscriptions) return false;
     if (thread.isDM) return true;
-    const subscription = await subscriptions.get(thread.id);
-    if (!subscription) return false;
+    const state = followedThreadState(await subscriptions.get(thread.id));
+    if (state === "not-followed") return false;
     if (isMention) return true;
-    if (subscription.routingMode === "mention-required") return false;
+    if (state !== "everything") return false;
     return !(await this.shouldRequireMentionInSubscribedThread(thread));
   }
 
-  private async postMentionRequiredNotice(
+  /**
+   * Posts the notice once. It is stored as posted first: when the process
+   * stops in between, the notice is missed rather than posted again.
+   */
+  private async tellMentionRequired(
     thread: ChatThread,
-    subscription: ChatThreadSubscriptionState,
+    subscriptions: ChatThreadSubscriptionStore,
   ): Promise<void> {
-    await thread.post(MENTION_REQUIRED_NOTICE);
-    await this.getSubscriptions(thread)?.set(thread.id, {
-      ...subscription,
-      routingMode: "mention-required",
-      mentionRequiredNoticeSent: true,
-    });
+    const { outcome } = await writeStored(subscriptions, thread.id, (stored) =>
+      steppedThread(stored, "tell"),
+    );
+    if (outcome !== "written") return;
+    try {
+      await thread.post(MENTION_REQUIRED_NOTICE);
+    } catch (error) {
+      await writeStored(subscriptions, thread.id, (stored) =>
+        steppedThread(stored, "untell"),
+      );
+      throw error;
+    }
   }
 
   private async shouldRequireMentionInSubscribedThread(

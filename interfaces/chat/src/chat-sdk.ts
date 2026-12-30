@@ -167,8 +167,28 @@ export function createChatSdkApp(
   // The Matrix adapter syncs from initialize() onward, reconnecting on its
   // own, so it needs no listener loop. It logs in with the bot's password
   // once and keeps the session in the chat state, which persists its keys.
-  /** Rooms joined because they were said to be between two. */
+  /** Rooms being joined because they were said to be between two. */
   const forTwo = new Set<string>();
+  /**
+   * What the bot does in a room it was invited to, once it has joined or has
+   * failed to: a join that failed here may have worked there.
+   */
+  const settleIn = async (roomID: string, joined: boolean): Promise<void> => {
+    const saidForTwo = forTwo.delete(roomID);
+    const client = createdMatrixAdapter && matrixClientOf(createdMatrixAdapter);
+    if (!client || !matrix) return;
+    if (
+      !joined &&
+      !(await client.getJoinedRooms()).joined_rooms.includes(roomID)
+    )
+      return;
+    // Whoever invites says it is for two; the room says if it is.
+    if (saidForTwo && (await isCrowd(client, roomID))) {
+      await client.leave?.(roomID);
+      return;
+    }
+    await limitRoomHistory(client, roomID, matrix.userId);
+  };
   const createdMatrixAdapter: MatrixAdapter | undefined = matrix
     ? createMatrixAdapter({
         baseURL: matrix.baseUrl,
@@ -217,17 +237,8 @@ export function createChatSdkApp(
             return isAccepted;
           },
           // At once, before the person writes their first question there.
-          joined: async (roomID): Promise<void> => {
-            const client =
-              createdMatrixAdapter && matrixClientOf(createdMatrixAdapter);
-            if (!client) return;
-            // Whoever invites says it is for two; the room says if it is.
-            if (forTwo.delete(roomID) && (await isCrowd(client, roomID))) {
-              await client.leave?.(roomID);
-              return;
-            }
-            await limitRoomHistory(client, roomID, matrix.userId);
-          },
+          joined: (roomID): Promise<void> => settleIn(roomID, true),
+          failed: (roomID): Promise<void> => settleIn(roomID, false),
         },
         annotate: answerMark,
         isDirect: (room): boolean =>

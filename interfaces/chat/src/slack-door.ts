@@ -136,6 +136,12 @@ const isFileRefused = (error: unknown): boolean =>
 
 type OpenChannel = Entered<Bot, Channel>;
 
+/** A thread something was said in, each time anew. */
+interface HeardThread {
+  /** The last answer found since: until that was taken over, it is looked for. */
+  last?: string | undefined;
+}
+
 /**
  * The brain's Slack app as a room's door. What people say in the room goes
  * out under their own name, and what the brain says as the app itself.
@@ -149,11 +155,8 @@ export class SlackDoor implements ChannelDoor {
   private readonly gate: DoorGate<Bot, Channel>;
   private readonly bots = new Map<string, z.output<typeof botSchema>>();
   private readonly names = new Map<string, { name: string; at: number }>();
-  /**
-   * Threads to look in, however old the message they are about, with the
-   * last answer found there: until that was taken over, it is looked for.
-   */
-  private readonly threads = new Map<string, Map<string, string | undefined>>();
+  /** Threads to look in, however old the message they are about. */
+  private readonly threads = new Map<string, Map<string, HeardThread>>();
 
   constructor(deps: SlackDoorDeps) {
     this.deps = deps;
@@ -180,7 +183,7 @@ export class SlackDoor implements ChannelDoor {
     );
     this.threads.set(
       channelId,
-      new Map([...known.slice(1 - THREADS), [threadId, undefined]]),
+      new Map([...known.slice(1 - THREADS), [threadId, {}]]),
     );
   }
 
@@ -377,19 +380,20 @@ export class SlackDoor implements ChannelDoor {
       .sort((a, b) => (isLater(b.latest, a.latest) ? 1 : -1))
       .slice(0, after ? undefined : RECENT_THREADS)
       .map(({ ts }) => ts);
-    const heard = after ? this.heardSince(open.channel.id, after) : [];
+    const heard = after
+      ? this.heardSince(open.channel.id, after)
+      : new Map<string, HeardThread>();
     const answers: SlackMessage[] = [];
-    for (const threadId of new Set([...about, ...heard])) {
+    for (const threadId of new Set([...about, ...heard.keys()])) {
       const found = await this.repliesIn(open, threadId, from);
       answers.push(...found);
-      if (heard.includes(threadId))
-        this.threads.get(open.channel.id)?.set(
-          threadId,
-          found
-            .map(({ ts }) => ts)
-            .sort(byTime)
-            .at(-1),
-        );
+      // Hearing of the thread again meanwhile put another in this one's place.
+      const thread = heard.get(threadId);
+      if (thread)
+        thread.last = [thread.last, ...found.map(({ ts }) => ts)]
+          .filter((ts) => ts !== undefined)
+          .sort(byTime)
+          .at(-1);
     }
     const all = new Map([...answers, ...main].map((one) => [one.ts, one]));
     return {
@@ -402,11 +406,14 @@ export class SlackDoor implements ChannelDoor {
   }
 
   /** The threads something may still be in that was not taken over. */
-  private heardSince(channelId: string, after: string): string[] {
-    const known = this.threads.get(channelId) ?? new Map();
-    for (const [id, last] of known)
+  private heardSince(
+    channelId: string,
+    after: string,
+  ): Map<string, HeardThread> {
+    const known = this.threads.get(channelId) ?? new Map<string, HeardThread>();
+    for (const [id, { last }] of known)
       if (last !== undefined && !isLater(last, after)) known.delete(id);
-    return [...known.keys()];
+    return new Map(known);
   }
 
   /** The channel's own messages, oldest first, back to one at least. */

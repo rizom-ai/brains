@@ -1,5 +1,11 @@
 import { basename, dirname } from "node:path";
 import { z } from "@brains/utils/zod";
+import {
+  BRAIN_MANIFEST,
+  PRE_STATE,
+  graduationOfRelease,
+  readGraduation,
+} from "./graduation";
 import type { Git, GitResult } from "./version-commit";
 
 /**
@@ -8,8 +14,6 @@ import type { Git, GitResult } from "./version-commit";
  */
 export const NOMINATION_FILE = ".changeset/stable-candidate.json";
 
-const PRE_STATE = ".changeset/pre.json";
-export const BRAIN_MANIFEST = "packages/brain-cli/package.json";
 export const SITE_MANIFEST = "packages/site/package.json";
 
 /**
@@ -34,8 +38,6 @@ export const nominationSchema = z.strictObject({
   "@rizom/site": nomineeSchema,
 });
 export type Nomination = z.output<typeof nominationSchema>;
-
-const preStateSchema = z.looseObject({ mode: z.string() });
 
 const dependencyFields = [
   "dependencies",
@@ -117,10 +119,9 @@ export async function exitStateCommit(
   git: Git,
   release: string,
 ): Promise<string> {
-  const mode = await preMode(git, release);
-  if (mode === "exit") return release;
-  if (mode === undefined && (await preMode(git, `${release}^`)) === "exit")
-    return succeed(git, ["rev-parse", `${release}^`]);
+  const graduation = await graduationOfRelease(git, release);
+  if (graduation !== undefined && "exitState" in graduation)
+    return graduation.exitState;
   throw new Error(
     `${release} is not a prerelease exit: neither it nor its parent carries ${PRE_STATE} in exit mode.`,
   );
@@ -157,7 +158,8 @@ export async function preflightAlphas(options: SourceChecks): Promise<string> {
     "--verify",
     "HEAD^{commit}",
   ]);
-  if ((await preMode(options.git, head)) !== "pre")
+  const graduation = await readGraduation({ git: options.git, commit: head });
+  if (graduation?.stage !== "prerelease")
     throw new Error(
       "Alpha preflight requires prerelease mode, not an exit or stable commit.",
     );
@@ -283,12 +285,6 @@ async function compareSources(
           .join("\n")}`,
       );
   }, Promise.resolve());
-}
-
-async function preMode(git: Git, commit: string): Promise<string | undefined> {
-  const shown = await git(["show", `${commit}:${PRE_STATE}`]);
-  if (shown.exitCode !== 0) return undefined;
-  return preStateSchema.parse(parseJson(shown.stdout)).mode;
 }
 
 async function unexpectedPaths(

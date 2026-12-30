@@ -50,6 +50,7 @@ describe("Matrix in the chat interface", () => {
       inviteAutoJoin: {
         accept: expect.any(Function),
         joined: expect.any(Function),
+        failed: expect.any(Function),
       },
       annotate: expect.any(Function),
       isDirect: expect.any(Function),
@@ -143,6 +144,9 @@ describe("Matrix in the chat interface", () => {
       if (url.pathname.endsWith("/m.direct") && init?.method !== "PUT") {
         return Response.json({ errcode: "M_NOT_FOUND" }, { status: 404 });
       }
+      if (url.pathname.endsWith("/joined_rooms")) {
+        return Response.json({ joined_rooms: [] });
+      }
       if (url.pathname.endsWith("/createRoom")) {
         return Response.json({ room_id: "!dm:brain.example.com" });
       }
@@ -178,7 +182,9 @@ describe("Matrix in the chat interface", () => {
     expect(requests).toEqual([
       "POST /_matrix/client/v3/login",
       "GET /_matrix/client/v3/user/@_brain:brain.example.com/account_data/m.direct",
+      "GET /_matrix/client/v3/joined_rooms",
       "POST /_matrix/client/v3/createRoom",
+      "GET /_matrix/client/v3/user/@_brain:brain.example.com/account_data/m.direct",
       "PUT /_matrix/client/v3/user/@_brain:brain.example.com/account_data/m.direct",
       "GET /_matrix/client/v3/rooms/!dm:brain.example.com/state/m.room.encryption/",
       "PUT /_matrix/client/v3/rooms/!dm:brain.example.com/send/m.room.message/delivery-1",
@@ -586,6 +592,9 @@ describe("Matrix on the brain's own homeserver", () => {
           }
           if (path.endsWith("/m.direct") && init?.method !== "PUT") {
             return Response.json({ errcode: "M_NOT_FOUND" }, { status: 404 });
+          }
+          if (path.endsWith("/joined_rooms")) {
+            return Response.json({ joined_rooms: [] });
           }
           if (path.endsWith("/createRoom")) {
             return Response.json({ room_id: "!dm:brain.example.com" });

@@ -50,6 +50,11 @@ later run of the lane before its next version, pushes it. A tag on another
 commit fails the run.
 Versions published before tagging began stay untagged.
 
+Both workflows wait in one queue, so one release runs at a time and none is
+dropped. A Site Release that finds its core version missing on npm fails after
+pushing its own version commit; Core Release starts it again as soon as it has
+published.
+
 Unscoped publish commands are intentionally not exposed. The site pipeline also
 verifies prepared package metadata before npm publish and registry metadata
 after publish.
@@ -117,8 +122,9 @@ Any other change since the nomination needs new alphas and a new nomination.
 The stable version commit removes `stable-candidate.json` with `pre.json`, so
 later stable releases neither need nor read it.
 
-Freeze merges to `main` from the commit that carries the exit state until the
-stable `@rizom/brain` (0.2.0) is on npm. The release recovers when a commit
+Freeze merges to `main` from the commit that carries the exit state until npm
+has the stable version of every core package: `@rizom/brain`,
+`@rizom/brain-ui` and `@rizom/ops`. The release recovers when a commit
 lands in between, but a commit that lands while Core Release versions makes
 that run fail, the retries then run the workflow files of the new `main`
 against the version commit, and a site change that lands cannot release until
@@ -161,11 +167,37 @@ What the new run does:
 
 - The version commit was not pushed (`main` moved while versioning): it
   versions the new `main`.
-- The version commit was pushed: it resumes at that commit until its
-  `@rizom/brain` version is on npm, also after `main` has moved. It skips steps
-  2 and 3 when the whole site lane is on npm already and repeats them, pinned
-  to the same commit, otherwise.
+- The version commit was pushed: it resumes at that commit until npm has every
+  core package at the version the commit gives it, also after `main` has moved.
+  Packages that are still missing are published from that commit, never from
+  newer source. It skips steps 2 and 3 when the whole site lane is on npm
+  already and repeats them, pinned to the same commit, otherwise.
 
 Do not dispatch Site CI by hand to finish a graduation. A dispatch without the
 pin checks the tip of `main`, and Site Release then treats that tip as a
 standard release that needs the stable Brain core has not published yet.
+
+### Giving up a stable release
+
+Core Release keeps going back to the stable version commit until all of core is
+on npm. When that commit itself cannot be released, because a check fails on
+what is in it or npm never serves one of its versions, a fix on `main` does not
+help. Give the release up instead, in one reviewed commit on `main`:
+
+1. Add `.changeset/abandoned-graduation.json` with the stable version commit,
+   which the failed run names, and the reason:
+
+   ```json
+   { "commit": "<40-character id>", "reason": "<why it cannot be released>" }
+   ```
+
+2. Add the fix with a `core--` changeset, and a `site--` changeset for each site
+   package whose stable version is not on npm.
+
+The next Core Release then releases `main` as an ordinary stable release, under
+new version numbers. What was published stays on npm. Versions that were not
+published are never published from another commit: a release that would do so
+stops before it pushes anything.
+
+Nothing gives a release up by itself, and a finished one cannot be given up.
+Leave the file in place. It counts only for the commit it names.

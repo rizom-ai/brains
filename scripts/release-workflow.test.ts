@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import {
+  graduationStage,
   packageMatchesReleaseLane,
   resolveReleaseWorkflowMode,
 } from "@brains/build-tools";
@@ -38,14 +39,19 @@ function workflowStep(fileName: string, name: string): string {
 const workflowSchema = z.looseObject({
   on: z.looseObject({ workflow_run: z.unknown().optional() }),
   permissions: z.record(z.string(), z.string()).optional(),
+  concurrency: z
+    .looseObject({ group: z.string(), queue: z.string().optional() })
+    .optional(),
   jobs: z.record(
     z.string(),
     z.looseObject({
+      concurrency: z.unknown().optional(),
       if: z.string().optional(),
       needs: z.union([z.string(), z.array(z.string())]).optional(),
       steps: z.array(
         z.looseObject({
           name: z.string().optional(),
+          id: z.string().optional(),
           uses: z.string().optional(),
           run: z.string().optional(),
           if: z.string().optional(),
@@ -67,12 +73,17 @@ function parseWorkflow(fileName: string): Workflow {
   return result.data;
 }
 
-function jobCondition(workflow: Workflow, jobName: string): string {
-  return (workflow.jobs[jobName]?.if ?? "")
+/** An expression on one line, without the braces around it. */
+function expression(text: string): string {
+  return text
     .replace(/^\$\{\{|\}\}$/gu, "")
     .replace(/\s+/gu, " ")
     .replace(/\( /gu, "(")
     .trim();
+}
+
+function jobCondition(workflow: Workflow, jobName: string): string {
+  return expression(workflow.jobs[jobName]?.if ?? "");
 }
 
 // A run chained off CI may release only when that CI run was started by main
@@ -87,6 +98,8 @@ const trustedTriggerGuard = [
   "github.event.workflow_run.head_repository.full_name == github.repository &&",
   "github.event.workflow_run.head_branch == 'main'))",
 ].join(" ");
+
+const chainedReleases = ["release.yml", "site-release.yml"];
 
 const workflowFiles = readdirSync(
   join(repositoryRoot, ".github/workflows"),
@@ -212,7 +225,7 @@ describe("workflows chained off another workflow's completion", () => {
   );
 
   test("are exactly the two release workflows", () => {
-    expect(chained.sort()).toEqual(["release.yml", "site-release.yml"]);
+    expect(chained.sort()).toEqual(chainedReleases);
   });
 
   test.each(chained)(
@@ -251,6 +264,44 @@ describe("workflows chained off another workflow's completion", () => {
       .map(([jobName]) => jobName);
     expect(unverified).toEqual([]);
   });
+});
+
+// Both lanes push version commits to main and publish, one run at a time.
+// GitHub keeps one waiting run per group unless the group's queue is `max`
+// (https://docs.github.com/actions/reference/workflows-and-actions/workflow-syntax#concurrency),
+// so a second run would cancel the one that waits, whichever lane it is of.
+describe("a waiting release is never dropped by another", () => {
+  const nothingToRelease = "format('npm-release-none-{0}', github.run_id)";
+
+  test.each([
+    [
+      "release.yml",
+      `(${trustedTriggerGuard}) && 'npm-release-main' || ${nothingToRelease}`,
+    ],
+    [
+      "site-release.yml",
+      `(${trustedTriggerGuard}) && (github.event.workflow_run.event == 'workflow_dispatch' && startsWith(github.event.workflow_run.display_title, 'Site CI at ') && 'npm-stable-site-release' || 'npm-release-main') || ${nothingToRelease}`,
+    ],
+  ])(
+    "%s queues every run that may release, and no other",
+    (fileName, group) => {
+      const { concurrency } = parseWorkflow(fileName);
+      expect(concurrency?.queue).toBe("max");
+      expect(expression(concurrency?.group ?? "")).toBe(group);
+    },
+  );
+
+  // A lock on a later job alone lets a waiting run keep a commit it chose
+  // before the release it waited for pushed its version commit.
+  test.each(chainedReleases)(
+    "%s holds the lock from choosing its commit to its last step",
+    (fileName) => {
+      const { jobs } = parseWorkflow(fileName);
+      expect(
+        Object.values(jobs).filter(({ concurrency }) => concurrency),
+      ).toEqual([]);
+    },
+  );
 });
 
 /** The ref a job's first checkout step checks out. */
@@ -421,8 +472,56 @@ describe("a prerelease exit releases only the nominated candidate", () => {
     ["a stable patch release", undefined, undefined, "standard"],
     ["the exit state", "exit", "pre", "stable-exit"],
     ["the stable version commit", undefined, "exit", "stable-version"],
-  ])("%s runs in %s mode", (_label, current, previous, mode) => {
-    expect<string>(resolveReleaseWorkflowMode(current, previous)).toBe(mode);
+  ])("%s runs in %s mode", (_label, preMode, removedMode, mode) => {
+    expect<string>(
+      resolveReleaseWorkflowMode(graduationStage({ preMode, removedMode })),
+    ).toBe(mode);
+  });
+});
+
+// The stage of a graduation is read in one place, scripts/lib/graduation.ts.
+describe("both workflows read the release mode from one function", () => {
+  test.each([
+    ["release.yml", "release"],
+    ["site-release.yml", "classify"],
+  ])("%s asks release-lane.ts, which writes the outputs", (fileName, job) => {
+    const steps = parseWorkflow(fileName).jobs[job]?.steps ?? [];
+    expect(steps.find(({ id }) => id === "release_mode")?.run).toBe(
+      "bun scripts/release-lane.ts mode",
+    );
+    expect(readWorkflow(fileName)).not.toContain("HEAD^");
+    expect(readWorkflow(fileName)).not.toContain("pre.json");
+  });
+
+  test.each([
+    ["release.yml", "core", "Version core packages or coordinated stable plan"],
+    ["site-release.yml", "site", "Version site and theme packages"],
+  ])(
+    "%s withholds a graduation's unpublished versions before it pushes",
+    (fileName, lane, versioning) => {
+      const steps = parseWorkflow(fileName).jobs["release"]?.steps ?? [];
+      const at = steps.findIndex(
+        ({ run }) => run === `bun scripts/verify-withheld-versions.ts ${lane}`,
+      );
+      expect(steps[at]?.if).toBeUndefined();
+      expect(steps[at - 1]?.name).toBe(versioning);
+      expect(steps[at + 1]?.name).toBe("Commit and push version bump");
+    },
+  );
+});
+
+describe("a site version that waited for core", () => {
+  test("is released by Core Release as its last step", () => {
+    const release = parseWorkflow("release.yml").jobs["release"];
+    const last = release?.steps.at(-1);
+    expect(last?.run).toContain("bun scripts/start-waiting-site-release.ts");
+    expect(last?.if).toBeUndefined();
+    // Dispatching needs `actions: write`, which this job has for graduations.
+    expect(release?.["permissions"]).toEqual({
+      actions: "write",
+      contents: "write",
+      "id-token": "write",
+    });
   });
 });
 
@@ -609,13 +708,10 @@ describe("site release workflow", () => {
     );
   });
 
-  test("keeps standard versioning serialized while stable publication bypasses the core wait lock", () => {
+  test("versions in standard mode only and publishes after the core it needs", () => {
     const workflow = readWorkflow("site-release.yml");
 
     expect(workflow).toContain("name: Classify Site Release");
-    expect(workflow).toContain(
-      "group: ${{ needs.classify.outputs.mode == 'stable-version' && 'npm-stable-site-release' || 'npm-release-main' }}",
-    );
     expect(
       jobCondition(parseWorkflow("site-release.yml"), "release"),
     ).toContain(" && needs.classify.outputs.mode != 'stable-exit' && ");
@@ -633,9 +729,11 @@ describe("site release workflow", () => {
       "Verify compatible core runtime is published",
     );
     expect(prerequisiteStep).toContain(
-      "git show HEAD^:packages/brain-cli/package.json",
+      "BRAIN_CANDIDATE_VERSION: ${{ needs.classify.outputs.brain_candidate_version }}",
     );
-    expect(prerequisiteStep).toContain("^0\\.2\\.0-alpha\\.[0-9]+$");
+    expect(prerequisiteStep).toContain(
+      "^[0-9]+\\.[0-9]+\\.[0-9]+-alpha\\.[0-9]+$",
+    );
     expect(prerequisiteStep).toContain('npm view "@rizom/brain@${expected}"');
 
     expect(
@@ -659,6 +757,8 @@ describe("docs content sync", () => {
       "${{ needs.source.outputs.sha }}",
     );
     expect(docs?.steps[0]?.with?.["persist-credentials"]).toBe(false);
+    // Which of two synced commits is newer takes the whole history to say.
+    expect(docs?.steps[0]?.with?.["fetch-depth"]).toBe(0);
     expect(
       docs?.steps.some(
         (s) => s.run === "bun install --frozen-lockfile --ignore-scripts",

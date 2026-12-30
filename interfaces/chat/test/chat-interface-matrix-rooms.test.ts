@@ -1,4 +1,4 @@
-import { describe, expect, it, mock } from "bun:test";
+import { describe, expect, it, mock, type Mock } from "bun:test";
 import type { ChatInterfaceInstance } from "./harness/chat-interface-harness";
 import {
   MockChatSdk,
@@ -170,6 +170,23 @@ describe("ChatInterface in Matrix rooms", () => {
     expect(suite.agentService.chat).toHaveBeenCalledTimes(2);
   });
 
+  it("says so again when it was a private chat in between", async () => {
+    await suite.harness.installPlugin(matrixPlugin());
+    const room = matrixRoom([MIRA]);
+    const alone = { ...room.thread, isDM: true };
+    const { directMessages, subscribedMessages } = sdk().handlers;
+    room.invite(JO);
+    for (const time of [1, 2]) {
+      await directMessages[0]?.(alone, from(MIRA, "Plans?"), alone);
+      room.thread.post.mockClear();
+      await subscribedMessages[0]?.(room.thread, from(JO, "Lunch, Mira?"));
+      await subscribedMessages[0]?.(room.thread, from(JO, "Or dinner?"));
+
+      expect(suite.agentService.chat).toHaveBeenCalledTimes(time);
+      expect(room.thread.post).toHaveBeenCalledTimes(1);
+    }
+  });
+
   it("stops typing once it has answered, or could not", async () => {
     await suite.harness.installPlugin(matrixPlugin());
     const { thread, sendTyping } = matrixRoom([MIRA]);
@@ -208,6 +225,60 @@ describe("ChatInterface in Matrix rooms", () => {
     expect(await invited("@unlinked:brain.example.com")).toBe(false);
     // Direct messages stay off for a teammate too.
     expect(await invited(JO, true)).toBe(false);
+  });
+
+  describe("when joining a room said to be for two fails", () => {
+    const ID = "!room:brain.example.com";
+    /** The bot could not join, and is in these rooms after all. */
+    async function refused(
+      joined: string[],
+      others: string[],
+    ): Promise<{
+      hooks: NonNullable<MatrixAdapterFactoryConfig["inviteAutoJoin"]>;
+      leave: Mock<(roomId: string) => Promise<unknown>>;
+      sendStateEvent: ReturnType<typeof matrixRoom>["sendStateEvent"];
+    }> {
+      await suite.harness.installPlugin(matrixPlugin());
+      const { client, sendStateEvent } = matrixRoom(others, { botPower: 100 });
+      const leave = mock((_roomId: string) => Promise.resolve({}));
+      if (!lastAdapter.matrix) throw new Error("No Matrix adapter");
+      Object.assign(lastAdapter.matrix, {
+        getClient: () => ({
+          ...client,
+          leave,
+          getJoinedRooms: (): Promise<{ joined_rooms: string[] }> =>
+            Promise.resolve({ joined_rooms: joined }),
+        }),
+      });
+      const hooks = adapterConfig().inviteAutoJoin;
+      if (!hooks?.accept) throw new Error("No invitation is decided on");
+      await hooks.accept({ roomID: ID, inviter: STRANGER, isDirect: true });
+      await hooks.failed?.(ID);
+      return { hooks, leave, sendStateEvent };
+    }
+
+    it("stays in it once a teammate brings it in among more people", async () => {
+      const { hooks, leave, sendStateEvent } = await refused([], [MIRA, JO]);
+      expect(leave).not.toHaveBeenCalled();
+      expect(sendStateEvent).not.toHaveBeenCalled();
+
+      await hooks.accept?.({ roomID: ID, inviter: MIRA, isDirect: false });
+      await hooks.joined?.(ID);
+      expect(leave).not.toHaveBeenCalled();
+      expect(sendStateEvent).toHaveBeenCalledTimes(1);
+    });
+
+    it("leaves it when it is in there after all, among more people", async () => {
+      const { leave, sendStateEvent } = await refused([ID], [STRANGER, JO]);
+      expect(leave.mock.calls).toEqual([[ID]]);
+      expect(sendStateEvent).not.toHaveBeenCalled();
+    });
+
+    it("limits what newcomers can read when it is in there after all", async () => {
+      const { leave, sendStateEvent } = await refused([ID], [STRANGER]);
+      expect(leave).not.toHaveBeenCalled();
+      expect(sendStateEvent).toHaveBeenCalledTimes(1);
+    });
   });
 
   it("limits what newcomers can read on joining, on starting and before answering", async () => {

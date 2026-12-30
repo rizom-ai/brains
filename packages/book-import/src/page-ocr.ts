@@ -1,7 +1,8 @@
 import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { writeFileAtomic } from "@brains/utils/atomic-write";
 import { importerCacheDir, type PoliteFetch } from "./polite-fetch";
 
 /** A scanned page read anew: its hOCR. */
@@ -51,7 +52,7 @@ export function createPageOcr(options: PageOcrOptions): PageOcr {
       options.model,
     );
     await mkdir(options.cacheDir, { recursive: true });
-    await writeFile(path, hocr);
+    await writeFileAtomic(path, hocr);
     return hocr;
   };
 }
@@ -73,8 +74,16 @@ const MODELS: Record<string, string> = {
 /** The model a print's Greek is read with. */
 export const GREEK_MODEL = "grc_agocr";
 
-async function exists(path: string): Promise<boolean> {
-  return Bun.file(path).exists();
+/** The models being fetched, by where they are kept: pages read at the same time wait for one download. */
+const downloads = new Map<string, Promise<void>>();
+
+async function keepModel(
+  path: string,
+  fetchModel: () => Promise<Uint8Array>,
+): Promise<void> {
+  if (await Bun.file(path).exists()) return;
+  await mkdir(dirname(path), { recursive: true });
+  await writeFileAtomic(path, await fetchModel());
 }
 
 /**
@@ -90,10 +99,13 @@ export async function tessdataFor(
   if (!url) return null;
   const dir = join(cacheDir, "tessdata");
   const path = join(dir, `${model}.traineddata`);
-  if (!(await exists(path))) {
-    await mkdir(dir, { recursive: true });
-    await writeFile(path, await fetchModel(url));
-  }
+  const download =
+    downloads.get(path) ??
+    keepModel(path, () => fetchModel(url)).finally(() =>
+      downloads.delete(path),
+    );
+  downloads.set(path, download);
+  await download;
   return dir;
 }
 

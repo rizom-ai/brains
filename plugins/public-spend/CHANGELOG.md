@@ -1,5 +1,23 @@
 # @brains/public-spend
 
+## 0.2.0-alpha.1302
+
+### Patch Changes
+
+- Updated dependencies [[`71cb95b`](https://github.com/rizom-ai/brains/commit/71cb95b9e2ac5a6eccc5fcea46a6cba5fcaed13b)]:
+  - @brains/contracts@0.2.0-alpha.1302
+  - @brains/sdk@0.2.0-alpha.1302
+  - @brains/utils@0.2.0-alpha.1302
+
+## 0.2.0-alpha.1301
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1301
+  - @brains/contracts@0.2.0-alpha.1301
+  - @brains/utils@0.2.0-alpha.1301
+
 ## 0.2.0-alpha.1300
 
 ### Patch Changes

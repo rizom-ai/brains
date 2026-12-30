@@ -409,6 +409,80 @@ describe("book EPUB", () => {
       expect(await queued()).toEqual([]);
     });
 
+    it("withdraws the EPUB once the public can read none of its sections", async () => {
+      await keep("erstes");
+      const entities = harness.getEntityService();
+      const [mitte, vorrede] = [
+        section("erstes:00002-mitte", "erstes", 2, "Mitte"),
+        section("erstes:00001-vorrede", "erstes", 1, "Vorrede"),
+      ];
+      await entities.deleteEntity({
+        entityType: "book-section",
+        id: mitte.id,
+      });
+      await entities.updateEntity({
+        entity: { ...vorrede, visibility: "restricted" },
+      });
+
+      await changed("entity:updated", vorrede);
+
+      expect((await keptDocument("erstes"))?.visibility).toBe("restricted");
+      expect(await queued()).toEqual([]);
+    });
+
+    it("withdraws an EPUB that was finished after its book was hidden", async () => {
+      await keep("erstes");
+      await harness.getEntityService().updateEntity({
+        entity: { ...book("erstes", "Erstes Buch"), visibility: "restricted" },
+      });
+      const late = await keptDocument("erstes");
+      if (!late) throw new Error("no EPUB");
+
+      await changed("entity:updated", late);
+
+      expect((await keptDocument("erstes"))?.visibility).toBe("restricted");
+    });
+
+    it("removes an EPUB that was finished after its book was deleted", async () => {
+      await keep("erstes");
+      await harness
+        .getEntityService()
+        .deleteEntity({ entityType: "book", id: "erstes" });
+      const late = await keptDocument("erstes");
+      if (!late) throw new Error("no EPUB");
+
+      await changed("entity:created", late);
+
+      expect(await keptDocument("erstes")).toBeNull();
+    });
+
+    it("asks for nothing when a public book's EPUB was made", async () => {
+      await keep("erstes");
+      const made = await keptDocument("erstes");
+      if (!made) throw new Error("no EPUB");
+
+      await changed("entity:created", made);
+
+      expect((await keptDocument("erstes"))?.visibility).toBe("public");
+      expect(await queued()).toEqual([]);
+    });
+
+    it("removes the EPUB of a book that is gone once the brain's content has settled", async () => {
+      await keep("erstes");
+      await harness
+        .getEntityService()
+        .deleteEntity({ entityType: "book", id: "erstes" });
+
+      await harness.sendMessage(
+        "system:startup-content:settled",
+        {},
+        "shell",
+        true,
+      );
+
+      expect(await keptDocument("erstes")).toBeNull();
+    });
+
     it("removes the EPUB with its book", async () => {
       await keep("erstes");
       await harness
