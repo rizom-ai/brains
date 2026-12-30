@@ -5,7 +5,6 @@ import {
   type Room,
   type RoomDoorChange,
   type RoomDoorChanged,
-  type RoomDoorOutcome,
   type RoomDoorsView,
   type RoomPerson,
 } from "@brains/contracts";
@@ -17,6 +16,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  useAction,
 } from "@brains/app-ui-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type ReactElement, type ReactNode } from "react";
@@ -90,9 +90,11 @@ export function RoomDoor(props: {
       ]);
     }
   };
+  // Only the question open now: a change that ends late, after its question
+  // was cancelled, leaves one opened since.
   const close = (): void => {
-    setOpen(undefined);
-    setLinking(undefined);
+    setOpen((shown) => (shown === open ? undefined : shown));
+    setLinking((shown) => (shown === linking ? undefined : shown));
   };
   const taken = new Set(door?.people.map(({ linkedTo }) => linkedTo));
   const unlinked = room.people.filter(
@@ -248,6 +250,23 @@ const RULES: Record<DoorPlatform, string> = {
   slack: "",
 };
 
+/** Why a change was not made, or not all of it. */
+function problemOf(
+  { outcome, missing = [] }: RoomDoorChanged,
+  platform: DoorPlatform,
+): string | undefined {
+  switch (outcome) {
+    case "done":
+      return undefined;
+    case "not-allowed":
+      return notAllowed(platform, missing);
+    case "closed":
+      return "This channel cannot be connected to this room.";
+    case "partly":
+      return "Some messages could not be removed yet. Try again to remove the rest.";
+  }
+}
+
 /** One question, and what to do about it. */
 function Ask(props: {
   title: string;
@@ -263,32 +282,20 @@ function Ask(props: {
   onClose: () => void;
 }): ReactElement {
   const { what, platform } = props;
-  const [state, setState] = useState<
-    "idle" | "working" | "failed" | Exclude<RoomDoorOutcome, "done">
-  >("idle");
-  const [missing, setMissing] = useState<string[]>([]);
+  const changing = useAction();
   const submit = async (): Promise<void> => {
     if (!what) return;
-    setState("working");
-    try {
-      const changed = await props.change(what);
-      setMissing(changed.missing ?? []);
-      if (changed.outcome === "done") props.onClose();
-      else setState(changed.outcome);
-    } catch {
+    await changing.run(
+      async () => {
+        const failed = problemOf(await props.change(what), platform);
+        if (failed) return { failed };
+        props.onClose();
+        return undefined;
+      },
       // The brain's log has the reason; here they can try it again.
-      setState("failed");
-    }
+      { failed: "This did not work. Try it again." },
+    );
   };
-  const problem = {
-    idle: undefined,
-    working: undefined,
-    failed: "This did not work. Try it again.",
-    "not-allowed": notAllowed(platform, missing),
-    closed: "This channel cannot be connected to this room.",
-    partly:
-      "Some messages could not be removed yet. Try again to remove the rest.",
-  }[state];
   return (
     <Dialog open onOpenChange={(isOpen) => !isOpen && props.onClose()}>
       <DialogContent>
@@ -297,9 +304,9 @@ function Ask(props: {
           <DialogDescription>{props.description}</DialogDescription>
         </DialogHeader>
         {props.children}
-        {problem && (
+        {changing.failure && (
           <p role="alert" className={chatClass("", chatLayout.error)}>
-            {problem}
+            {changing.failure}
           </p>
         )}
         {what && props.first && (
@@ -311,10 +318,10 @@ function Ask(props: {
           </Button>
           <Button
             type="button"
-            disabled={!what || props.first !== undefined || state === "working"}
+            disabled={!what || props.first !== undefined || changing.running}
             onClick={() => void submit()}
           >
-            {state === "working" ? "One moment…" : props.action}
+            {changing.running ? "One moment…" : props.action}
           </Button>
         </DialogFooter>
       </DialogContent>

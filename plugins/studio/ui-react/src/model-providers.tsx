@@ -1,5 +1,5 @@
 /** @jsxImportSource react */
-import { Button } from "@brains/app-ui-react";
+import { Button, useAction } from "@brains/app-ui-react";
 import {
   connectionPath,
   connectionViewSchema,
@@ -7,7 +7,7 @@ import {
   type ConnectionView,
 } from "@brains/contracts/owner-connection";
 import type { ModelView } from "@brains/contracts/owner-models";
-import { useEffect, useState, type ReactElement } from "react";
+import { useEffect, type ReactElement } from "react";
 import { ManagedConnection } from "./managed-connection";
 import {
   accountStyles as styles,
@@ -56,6 +56,8 @@ export function ModelProviders({
   );
 }
 
+const unopened =
+  "Could not open this provider. Reload to check the latest settings.";
 export function ModelProviderEditor({
   provider,
   view,
@@ -73,14 +75,14 @@ export function ModelProviderEditor({
 }): ReactElement {
   const api = useStudioApi();
   const type = types.find((entry) => entry.id === `ai-${provider}`);
-  const [account, setAccount] = useState<ConnectionView>();
-  const [failed, setFailed] = useState(false);
-  const [saving, setSaving] = useState(false);
+  /** Ends with the account as it is kept, and runs again once that is saved. */
+  const opening = useAction<ConnectionView, string>();
+  const { state, failure, run, forget } = opening;
   useEffect(() => {
     if (!type) return;
     const controller = new AbortController();
-    const load = async (): Promise<void> => {
-      try {
+    void run(
+      async () => {
         const response = await api.fetch(connectionPath(type.id), {
           mode: "same-origin",
           redirect: "error",
@@ -91,28 +93,28 @@ export function ModelProviderEditor({
         const next = connectionViewSchema.parse(await response.json());
         if (next.management !== "owner" || next.revision !== view.revision)
           throw new Error("Stale account");
-        if (!controller.signal.aborted) setAccount(next);
-      } catch {
-        // Never expose credential or storage errors.
-        if (!controller.signal.aborted) setFailed(true);
-      }
+        return { done: next };
+      },
+      // Never expose credential or storage errors.
+      { failed: unopened },
+    );
+    return (): void => {
+      controller.abort();
+      forget();
     };
-    void load();
-    return (): void => controller.abort();
-  }, [api, type, view.revision]);
+  }, [api, type, view.revision, run, forget]);
   const backLabel = fromPicker ? "Model list" : "Models";
-  if (!type || failed)
+  if (!type || failure)
     return (
       <>
         <Button variant="link" onClick={back}>
           ← {backLabel}
         </Button>
-        <p role="alert">
-          Could not open this provider. Reload to check the latest settings.
-        </p>
+        <p role="alert">{unopened}</p>
       </>
     );
-  if (!account || saving) return <p role="status">Loading provider…</p>;
+  if (state.kind !== "done") return <p role="status">Loading provider…</p>;
+  const account = state.said;
   return (
     <ManagedConnection
       type={type}
@@ -121,10 +123,9 @@ export function ModelProviderEditor({
       inlineSetup={fromPicker || !account.instances.length}
       backLabel={backLabel}
       onBack={back}
-      onSaved={(next, message) => {
-        setSaving(true);
-        void onSaved(next.revision, message);
-      }}
+      onSaved={(next, message) =>
+        void run(() => onSaved(next.revision, message), { failed: unopened })
+      }
     />
   );
 }

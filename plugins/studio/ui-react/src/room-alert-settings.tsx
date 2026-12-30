@@ -1,6 +1,6 @@
 /** @jsxImportSource react */
 import type { Room } from "@brains/contracts";
-import { Button } from "@brains/app-ui-react";
+import { Button, useAction } from "@brains/app-ui-react";
 import { useState, type ReactElement } from "react";
 import { saveRoomFocus, useRoomFocus, type RoomFocus } from "./room-focus";
 import { chatClass } from "./studio-chat-layout.styles";
@@ -12,20 +12,22 @@ export function RoomAlertSettings({ room }: { room: Room }): ReactElement {
   const api = useStudioApi();
   const [draft, edit] = useState<string>();
   const keyword = draft ?? focus.keyword ?? "";
-  const [pending, setPending] = useState(false);
-  const [notice, tell] = useState("");
+  const saving = useAction();
   const save = async (next: RoomFocus): Promise<void> => {
-    setPending(true);
-    tell("Saving…");
-    const result = await saveRoomFocus(api.rooms, room, next);
-    setPending(false);
-    if (result && next.keyword === keyword.trim()) edit(undefined);
-    tell(
-      result === "synced"
-        ? "Saved across devices."
-        : result === "local"
-          ? "Saved on this browser."
-          : "Could not confirm. Refresh to check preferences.",
+    const failed = "Could not confirm. Refresh to check preferences.";
+    await saving.run(
+      async () => {
+        const result = await saveRoomFocus(api.rooms, room, next);
+        if (!result) return { failed };
+        if (next.keyword === keyword.trim()) edit(undefined);
+        return {
+          done:
+            result === "synced"
+              ? "Saved across devices."
+              : "Saved on this browser.",
+        };
+      },
+      { failed, saying: "Saving…" },
     );
   };
   return (
@@ -39,7 +41,7 @@ export function RoomAlertSettings({ room }: { room: Room }): ReactElement {
       <select
         className={chatClass("", roomStyles.control)}
         aria-label="Room notifications"
-        disabled={pending}
+        disabled={saving.running}
         value={focus.mode}
         onChange={(event) => {
           const mode = event.target.value;
@@ -66,13 +68,13 @@ export function RoomAlertSettings({ room }: { room: Room }): ReactElement {
           Follow a phrase
           <input
             className={chatClass("", roomStyles.control)}
-            disabled={pending}
+            disabled={saving.running}
             maxLength={80}
             placeholder="e.g. launch date"
             value={keyword}
             onChange={(event) => {
               edit(event.target.value);
-              tell("");
+              saving.clear();
             }}
           />
         </label>
@@ -80,11 +82,16 @@ export function RoomAlertSettings({ room }: { room: Room }): ReactElement {
           Checks recent message previews and file names, including in Mentions &
           follows. Clear to stop.
         </small>
-        <Button disabled={pending} type="submit" size="sm" variant="secondary">
+        <Button
+          disabled={saving.running}
+          type="submit"
+          size="sm"
+          variant="secondary"
+        >
           Save phrase
         </Button>
       </form>
-      <small role="status">{notice}</small>
+      <small role="status">{saving.said}</small>
     </section>
   );
 }

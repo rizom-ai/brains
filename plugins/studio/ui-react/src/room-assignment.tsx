@@ -1,5 +1,5 @@
 /** @jsxImportSource react */
-import { Button, Textarea } from "@brains/app-ui-react";
+import { Button, Textarea, useAction } from "@brains/app-ui-react";
 import type { Room } from "@brains/contracts";
 import { studioRoomPath } from "../../src/chat-workspace";
 import {
@@ -17,6 +17,13 @@ import type {
   RoomAssignmentAction,
   RoomAssignmentView,
 } from "../../src/room-assignment-contract";
+import {
+  saving,
+  shown,
+  unchanged,
+  unconfirmed,
+  type AssignmentPanel,
+} from "./room-assignment-machine";
 import { useStudioApi } from "./studio-api-context";
 import { WorkDraft } from "./work-draft";
 import { studioPrincipalId } from "./ui-utils";
@@ -45,45 +52,32 @@ function ShareUpdate({
   const api = useStudioApi();
   const owner = studioPrincipalId();
   const [text, edit] = useState<string>();
-  const [last, set] = useState<{
-    status: "sending" | "sent" | "unknown";
-    state: Shareable;
-  }>();
+  /** Says how the assignment stood when it was shared. */
+  const sharing = useAction<Shareable>();
   /** How the assignment stood when this text was taken from it. */
   const [taken, take] = useState<Shareable>(state);
   // What was posted while it worked leaves its result still to be told.
-  const status = last?.state === state ? last.status : undefined;
-  const sending = useRef(false);
+  const status = sharing.said === state ? sharing.state.kind : "resting";
   async function send(): Promise<void> {
-    if (
-      !owner ||
-      owner !== studioPrincipalId() ||
-      !text?.trim() ||
-      sending.current
-    )
-      return;
-    sending.current = true;
-    const settle = (status: "sending" | "sent" | "unknown"): void =>
-      set({ status, state });
-    settle("sending");
-    try {
-      const message = await api.rooms.shareAssignment(room.id, owner, {
-        id,
-        state,
-        text: text.trim(),
-        sendId: crypto.randomUUID(),
-        confirmed: true,
-        ...(root ? { thread: root } : {}),
-      });
-      posted(root ?? message);
-      settle("sent");
-      edit(undefined);
-    } catch {
+    if (!owner || owner !== studioPrincipalId() || !text?.trim()) return;
+    await sharing.run(
+      async () => {
+        const message = await api.rooms.shareAssignment(room.id, owner, {
+          id,
+          state,
+          text: text.trim(),
+          sendId: crypto.randomUUID(),
+          confirmed: true,
+          ...(root ? { thread: root } : {}),
+        });
+        posted(root ?? message);
+        // What was written since, once the assignment moved on, stays.
+        edit((written) => (written === text ? undefined : written));
+        return { done: state };
+      },
       // The room may already contain this update. Do not resend it.
-      settle("unknown");
-    } finally {
-      sending.current = false;
-    }
+      { saying: state, failed: state },
+    );
   }
   const review = (): void => {
     take(state);
@@ -91,12 +85,12 @@ function ShareUpdate({
       `Brain assignment · ${state}\n${view.instruction ?? ""}${view.result ? `\n\n${view.result}` : ""}`,
     );
   };
-  if (status)
+  if (status !== "resting")
     return (
       <p role="status">
-        {status === "unknown" ? (
+        {status === "failed" ? (
           "Check the room before sharing again."
-        ) : status === "sending" ? (
+        ) : status === "running" ? (
           "Posting…"
         ) : root ? (
           <a href={studioRoomPath(room.id, root)}>Open what you shared</a>
@@ -157,19 +151,19 @@ export function RoomAssignment({
 }): ReactElement {
   const api = useStudioApi();
   const owner = studioPrincipalId();
-  const [view, set] = useState<RoomAssignmentView>();
+  const [panel, set] = useState<AssignmentPanel>({ kind: "checking" });
+  const view = "view" in panel ? panel.view : undefined;
+  const isSaving = panel.kind === "saving";
   const [instruction, edit] = useState(
     handoff?.instruction.slice(0, 1200) ?? "",
   );
   const [thread, connect] = useState<{ assignment: string; root: string }>();
-  const [saving, save] = useState(false);
-  const [failed, fail] = useState(false);
   const version = useRef(0);
   const run = useCallback(
     async (action: RoomAssignmentAction): Promise<void> => {
       const ticket = ++version.current;
       const mutating = action.action !== "check";
-      if (mutating) save(true);
+      if (mutating) set(saving);
       try {
         if (!owner || studioPrincipalId() !== owner)
           throw new Error("Account changed");
@@ -181,18 +175,13 @@ export function RoomAssignment({
             ? { id: handoff.id, hash: handoff.hash, confirmed: true }
             : undefined,
         );
-        if (ticket !== version.current || studioPrincipalId() !== owner) return;
-        set(result);
-        fail(false);
+        if (ticket !== version.current) return;
+        if (studioPrincipalId() !== owner) return set(unchanged);
+        set(shown(result));
         if (action.action === "start" && result.id === action.id) edit("");
       } catch {
         // A lost response cannot prove whether the assignment started. Offer a status read instead of resubmission.
-        if (ticket === version.current) {
-          fail(true);
-          set(undefined);
-        }
-      } finally {
-        if (ticket === version.current) save(false);
+        if (ticket === version.current) set(unconfirmed);
       }
     },
     [api, owner, roomId, handoff?.id, handoff?.hash],
@@ -204,10 +193,10 @@ export function RoomAssignment({
     };
   }, [run]);
   useEffect(() => {
-    if (saving || view?.state !== "working") return;
+    if (panel.kind !== "shown" || panel.view.state !== "working") return;
     const timer = setTimeout(() => void run({ action: "check" }), 8000);
     return (): void => clearTimeout(timer);
-  }, [view, saving, run]);
+  }, [panel, run]);
   const id = view?.id;
   return (
     <section
@@ -215,7 +204,7 @@ export function RoomAssignment({
       aria-label="Your question about this room"
     >
       <div className={chatClass("", roomStyles.missedText)}>
-        {failed ? (
+        {panel.kind === "unconfirmed" ? (
           <p role="alert">
             Couldn’t confirm your question arrived. Check before asking again.
           </p>
@@ -235,13 +224,13 @@ export function RoomAssignment({
               placeholder="Or ask anything, e.g. draft a handover with decisions and open questions"
               maxLength={1200}
               value={instruction}
-              disabled={saving}
+              disabled={isSaving}
               onChange={(e) => edit(e.target.value)}
             />
             <Button
               type="button"
               size="sm"
-              disabled={!instruction.trim() || saving}
+              disabled={!instruction.trim() || isSaving}
               onClick={() =>
                 void run({
                   action: "start",
@@ -263,7 +252,7 @@ export function RoomAssignment({
               <Button
                 type="button"
                 size="sm"
-                disabled={saving}
+                disabled={isSaving}
                 onClick={() => {
                   edit(view.instruction ?? "");
                   void run({ action: "clear", id });
@@ -328,7 +317,7 @@ export function RoomAssignment({
                 type="button"
                 variant="secondary"
                 size="sm"
-                disabled={saving}
+                disabled={isSaving}
                 onClick={() =>
                   void run({
                     action: view.state === "working" ? "cancel" : "clear",
@@ -343,7 +332,7 @@ export function RoomAssignment({
             )}
           </>
         )}
-        {(failed ||
+        {(panel.kind === "unconfirmed" ||
           view?.state === "busy" ||
           view?.state === "unavailable") && (
           <Button

@@ -14,6 +14,7 @@ import {
   DialogHeader,
   DialogTitle,
   Input,
+  useAction,
 } from "@brains/app-ui-react";
 import { useState, type FormEvent, type ReactElement } from "react";
 import { Choice, PeoplePicker } from "./people-picker";
@@ -48,24 +49,23 @@ export function NewConversation(props: {
   const [name, setName] = useState("");
   const [chosen, setChosen] = useState<string[]>([]);
   const [invited, setInvited] = useState<string[]>([]);
-  const [unreached, setUnreached] = useState<string[]>([]);
   const [brain, setBrain] = useState(true);
   const hasTeams = invited.length > 0;
-  const [state, setState] = useState<"idle" | "opening" | "failed">("idle");
+  /** Ends with the teams that could not be reached. */
+  const opening = useAction<string[], string>();
   const brainPerson: RoomPerson = { id: "brain", name: brainName, is: "brain" };
-  const isOpening = state === "opening";
-  const open = async (input: RoomOpenInput): Promise<void> => {
-    setState("opening");
-    try {
-      const missed = await props.open(input);
-      if (missed.length === 0) return props.onClose();
-      setUnreached(missed);
-      setState("idle");
-    } catch {
+  const isOpening = opening.running;
+  const open = (input: RoomOpenInput): Promise<boolean> =>
+    opening.run(
+      async () => {
+        const missed = await props.open(input);
+        if (missed.length > 0) return { done: missed };
+        props.onClose();
+        return undefined;
+      },
       // The brain's log has the reason; here they can try it again.
-      setState("failed");
-    }
-  };
+      { failed: "This did not work. Try it again." },
+    );
   const isReady = name.trim() !== "" && (chosen.length > 0 || hasTeams);
   const submit = (event: FormEvent): void => {
     event.preventDefault();
@@ -80,14 +80,14 @@ export function NewConversation(props: {
   };
   const [title, description] = TITLES[step];
   const [first] = people;
-  if (unreached.length > 0)
+  if (opening.state.kind === "done")
     return (
       <Dialog open onOpenChange={(isOpen) => !isOpen && props.onClose()}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>The room is open</DialogTitle>
             <DialogDescription>
-              {unreachedText(teams, unreached)}
+              {unreachedText(teams, opening.state.said)}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -105,9 +105,9 @@ export function NewConversation(props: {
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
-        {state === "failed" && (
+        {opening.failure && (
           <p role="alert" className={chatClass("", chatLayout.error)}>
-            This did not work. Try it again.
+            {opening.failure}
           </p>
         )}
         {step === "what" && (

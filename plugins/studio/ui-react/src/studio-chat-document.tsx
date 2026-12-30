@@ -13,7 +13,13 @@ import {
   Dialog,
   DialogContent,
   DialogTitle,
+  useAction,
 } from "@brains/app-ui-react";
+import { stepped } from "@brains/utils/state-machine";
+import {
+  applicationCopyMachine,
+  type ApplicationCopy,
+} from "./application-copy-machine";
 import { ApplicationCheck } from "./project-followup";
 import { useQueryClient } from "@tanstack/react-query";
 import { audienceField, type EntityDetail, type EntityTypeInfo } from "./api";
@@ -22,6 +28,7 @@ import { linkedCall, saveApplication } from "./save-application";
 import { studioPrincipalId } from "./ui-utils";
 import { saveEntity } from "./mutations";
 import { studioKeys } from "./queries";
+import { canvasEntryMachine, type CanvasEntry } from "./canvas-entry-machine";
 import { useStudioApi } from "./studio-api-context";
 import { chatClass, chatLayout } from "./studio-chat-layout.styles";
 import { errorMessage } from "./studio-chat-errors";
@@ -149,6 +156,9 @@ export function DocumentEditor({
     />
   );
 }
+const NOT_CLOSED =
+  "Could not close the synced canvas. Check the draft before trying again.";
+
 function Editor({
   canSaveApplication,
   canvas,
@@ -170,37 +180,46 @@ function Editor({
   useLayoutEffect(() => {
     field.current?.setSelectionRange(cursor.current, cursor.current);
   }, [expanded, folded]);
-  const [latest, setLatest] = useState<EntityDetail>();
-  const current = latest ?? entry;
+  const [stored, setStored] = useState<CanvasEntry>({ kind: "opened" });
+  const moveStored = (
+    step: Parameters<typeof canvasEntryMachine.next>[1],
+    next: CanvasEntry,
+  ): void => setStored((now) => stepped(canvasEntryMachine, now, step, next));
+  const current = stored.kind === "newer" ? stored.entry : entry;
   const outdated = current.contentHash !== draft.baseContentHash;
-  const [savedDraft, setSavedDraft] = useState<CanvasDocument["draft"]>();
-  const committed = savedDraft === draft;
+  const committed = stored.kind === "saved" && stored.draft === draft;
   const api = useStudioApi();
   const cache = useQueryClient();
-  const [busy, setBusy] = useState(false);
+  /** One at a time: the canvas is closed, its entry saved or copied. */
+  const doing = useAction();
+  const busy = doing.running;
   const [discard, setDiscard] = useState(false);
-  const [error, setError] = useState("");
   const { entityType, id } = entry;
   const changed = body !== current.body;
   const [approval, approve] = useState<typeof draft>();
-  const [receipt, report] = useState("");
-  /** The text last saved as a note, with nothing about it left to check. */
-  const [copied, setCopied] = useState<string>();
-  const saving = useRef(false);
+  const [copied, setCopied] = useState<ApplicationCopy>({ kind: "none" });
+  const move = (
+    step: Parameters<typeof applicationCopyMachine.next>[1],
+    next: ApplicationCopy,
+  ): void =>
+    setCopied((now) => stepped(applicationCopyMachine, now, step, next));
   const copy = async (): Promise<void> => {
-    if (!draft.application || saving.current || approval !== draft) return;
-    saving.current = true;
-    setBusy(true);
-    setError("");
+    const sources = draft.application;
+    if (!sources || copied.kind === "saved" || approval !== draft) return;
     const owner = studioPrincipalId();
     const valid = (): boolean =>
       owner === studioPrincipalId() &&
       !canvas.snapshot().conflict &&
       canvas.snapshot().document?.draft === draft;
-    try {
+    /** The call the note belongs to, and what the note is saved as. */
+    const write = async (): Promise<{
+      call: EntityDetail;
+      slug: string;
+      outcome: "linked" | "unlinked" | "uncertain";
+      owner: string;
+    }> => {
       if (!owner || !(await canvas.flush(true)) || !valid())
         throw new Error("Stale canvas");
-      const sources = draft.application;
       const records = await Promise.all(
         sources.map((s) => api.fetchEntity(s.entityType, s.id, owner)),
       );
@@ -223,34 +242,42 @@ function Editor({
         valid,
       );
       if (outcome === "blocked") throw new Error("Unavailable");
-      report(
-        outcome === "linked"
-          ? `Saved and linked note/${slug}. Nothing submitted.`
-          : outcome === "unlinked"
-            ? `Saved note/${slug}. Link unconfirmed. Check the opportunity before editing.`
-            : `Save unconfirmed. Check note/${slug} in Library before saving another copy.`,
-      );
-      const linked =
-        outcome === "linked"
-          ? await linkedCall(api, call, slug, owner)
-          : undefined;
-      if (linked && valid()) {
-        canvas.linked(linked);
-        setCopied(body);
-        saving.current = false;
-      }
-      void cache.invalidateQueries({ queryKey: studioKeys.entities("note") });
-      void cache.invalidateQueries({
-        queryKey: studioKeys.entity(entityType, id),
-      });
-    } catch {
-      // Only preflight failures throw; the write helper reports uncertain receipts separately.
-      setError("Check your access, sources and canvas. No copy was started.");
-      saving.current = false;
-    } finally {
-      approve(undefined);
-      setBusy(false);
-    }
+      return { call, slug, outcome, owner };
+    };
+    await doing.run(
+      async () => {
+        try {
+          const { call, slug, outcome, owner } = await write();
+          const receipt =
+            outcome === "linked"
+              ? `Saved and linked note/${slug}. Nothing submitted.`
+              : outcome === "unlinked"
+                ? `Saved note/${slug}. Link unconfirmed. Check the opportunity before editing.`
+                : `Save unconfirmed. Check note/${slug} in Library before saving another copy.`;
+          move("save", { kind: "saved", receipt });
+          const linked =
+            outcome === "linked"
+              ? await linkedCall(api, call, slug, owner)
+              : undefined;
+          if (linked && valid()) {
+            canvas.linked(linked);
+            move("link", { kind: "linked", receipt, body });
+          }
+          void cache.invalidateQueries({
+            queryKey: studioKeys.entities("note"),
+          });
+          void cache.invalidateQueries({
+            queryKey: studioKeys.entity(entityType, id),
+          });
+        } finally {
+          approve(undefined);
+        }
+      },
+      {
+        // Only preflight failures throw; the write helper reports uncertain receipts separately.
+        failed: "Check your access, sources and canvas. No copy was started.",
+      },
+    );
   };
   const [selection, setSelection] = useState<ReturnType<typeof canvasRange>>();
   useLayoutEffect(() => {
@@ -306,72 +333,59 @@ function Editor({
         Rewrite selection
       </Button>
     ));
-  const close = async (): Promise<void> => {
-    setBusy(true);
-    if (!(await canvas.close(draft)))
-      setError(
-        "Could not close the synced canvas. Check the draft before trying again.",
-      );
-    setBusy(false);
+  const leave = async (): Promise<{ failed: string } | void> => {
+    if (!(await canvas.close(draft))) return { failed: NOT_CLOSED };
   };
+  const close = (): Promise<boolean> =>
+    doing.run(leave, { failed: NOT_CLOSED });
   const save = async (): Promise<void> => {
-    if (
-      draft.application ||
-      !changed ||
-      busy ||
-      conflict ||
-      outdated ||
-      committed
-    )
+    if (draft.application || !changed || conflict || outdated || committed)
       return;
-    setBusy(true);
-    setError("");
-    try {
-      if (status !== "too-large" && !(await canvas.flush())) {
-        setBusy(false);
-        return;
-      }
-      if (canvas.snapshot().document?.draft !== draft) {
-        setBusy(false);
-        return;
-      }
-      const schema = await api.fetchSchema(entityType, id);
-      if (!schema.hasBody)
-        throw new Error("This entry must be edited in the Library.");
-      await saveEntity(api, {
-        kind: "update",
-        entityType,
-        id,
-        baseContentHash: entry.contentHash,
-        body,
-        frontmatter: visibleFieldValues(schema.fields, entry.frontmatter),
-        ...audienceField(undefined, entry.audience),
-      });
-      for (const queryKey of [
-        ["chat-entry-preview", entityType, id],
-        studioKeys.entity(entityType, id),
-        studioKeys.entities(entityType),
-        studioKeys.workspaces(),
-        studioKeys.syncStatus(),
-      ])
-        void cache.invalidateQueries({ queryKey });
-      setSavedDraft(draft);
-      await close();
-    } catch (cause) {
-      if (cause instanceof ApiError && cause.status === 409) {
-        const newer = await api
-          .fetchEntity(entityType, id)
-          .catch(() => undefined);
-        if (newer) {
-          setLatest(newer);
-          setCompare(true);
+    await doing.run(
+      async () => {
+        if (status !== "too-large" && !(await canvas.flush())) return;
+        if (canvas.snapshot().document?.draft !== draft) return;
+        try {
+          const schema = await api.fetchSchema(entityType, id);
+          if (!schema.hasBody)
+            throw new Error("This entry must be edited in the Library.");
+          await saveEntity(api, {
+            kind: "update",
+            entityType,
+            id,
+            baseContentHash: entry.contentHash,
+            body,
+            frontmatter: visibleFieldValues(schema.fields, entry.frontmatter),
+            ...audienceField(undefined, entry.audience),
+          });
+        } catch (cause) {
+          if (cause instanceof ApiError && cause.status === 409) {
+            const newer = await api
+              .fetchEntity(entityType, id)
+              .catch(() => undefined);
+            if (newer) {
+              moveStored("refuse", { kind: "newer", entry: newer });
+              setCompare(true);
+            }
+          }
+          throw cause;
         }
-      }
-      setError(
-        errorMessage(cause, "Could not save. Your edits are still here."),
-      );
-      setBusy(false);
-    }
+        for (const queryKey of [
+          ["chat-entry-preview", entityType, id],
+          studioKeys.entity(entityType, id),
+          studioKeys.entities(entityType),
+          studioKeys.workspaces(),
+          studioKeys.syncStatus(),
+        ])
+          void cache.invalidateQueries({ queryKey });
+        moveStored("save", { kind: "saved", draft });
+        return leave();
+      },
+      {
+        failed: (cause) =>
+          errorMessage(cause, "Could not save. Your edits are still here."),
+      },
+    );
   };
   const title =
     (draft.application ? "Private application · " : "") +
@@ -432,9 +446,8 @@ function Editor({
             variant="outline"
             disabled={busy}
             onClick={() => {
-              setLatest(undefined);
-              setSavedDraft(undefined);
-              setError("");
+              moveStored("take", { kind: "opened" });
+              doing.clear();
               void canvas.resolve(true);
             }}
           >
@@ -454,8 +467,8 @@ function Editor({
             disabled={busy}
             onClick={() => {
               canvas.rebase(current);
-              setLatest(undefined);
-              setError("");
+              moveStored("take", { kind: "opened" });
+              doing.clear();
             }}
           >
             Use latest as comparison base
@@ -668,12 +681,12 @@ function Editor({
               {...input}
             />
           </div>
-          {error && (
+          {doing.failure && (
             <p role="alert" className={chatClass("", chatLayout.error)}>
-              {error}
+              {doing.failure}
             </p>
           )}
-          {receipt && <p role="status">{receipt}</p>}
+          {copied.kind !== "none" && <p role="status">{copied.receipt}</p>}
           {approval === draft && !discard && (
             <p>
               Save this text as a restricted Library note visible to
@@ -726,7 +739,8 @@ function Editor({
                 </Button>
                 {draft.application &&
                   canSaveApplication &&
-                  (!receipt || (copied !== undefined && copied !== body)) &&
+                  (copied.kind === "none" ||
+                    (copied.kind === "linked" && copied.body !== body)) &&
                   entry.frontmatter["visibility"] === "restricted" && (
                     <Button
                       type="button"

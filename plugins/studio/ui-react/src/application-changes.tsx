@@ -1,5 +1,5 @@
 import { useState, useSyncExternalStore, type ReactElement } from "react";
-import { Button } from "@brains/app-ui-react";
+import { Button, useAction } from "@brains/app-ui-react";
 import { chatCanvasLimit, type ChatCanvas } from "@brains/contracts/chat";
 import { applicationRevision } from "./application-revision";
 import type { CanvasSession } from "./chat-canvas-session";
@@ -32,8 +32,7 @@ export function ApplicationChanges({
     base: ChatCanvas;
     change: NonNullable<ReturnType<typeof applicationRevision>>;
   }>();
-  const [notice, tell] = useState("");
-  const [checking, busy] = useState(false);
+  const checking = useAction();
   const changes = draft
     ? requirements.flatMap(
         (r) =>
@@ -46,57 +45,58 @@ export function ApplicationChanges({
       )
     : [];
   const apply = async (text: string): Promise<void> => {
-    if (!review || checking) return;
+    if (!review || checking.running) return;
     const { base, change } = review;
     setReview(undefined);
-    busy(true);
-    try {
-      const sources = fresh ?? base.application ?? [];
-      // A reassessment cannot silently drop an inaccessible reference or change its target.
-      if (
-        fresh &&
-        base.application?.some(
-          (old) =>
-            !fresh.some(
-              (ref) =>
-                ref.entityType === old.entityType &&
-                ref.id === old.id &&
-                (old.entityType !== "opportunity" ||
-                  old.updated === ref.updated),
-            ),
+    await checking.run(
+      async () => {
+        const sources = fresh ?? base.application ?? [];
+        // A reassessment cannot silently drop an inaccessible reference or change its target.
+        if (
+          fresh &&
+          base.application?.some(
+            (old) =>
+              !fresh.some(
+                (ref) =>
+                  ref.entityType === old.entityType &&
+                  ref.id === old.id &&
+                  (old.entityType !== "opportunity" ||
+                    old.updated === ref.updated),
+              ),
+          )
         )
-      )
-        throw new Error("Source no longer covered");
-      const current = await Promise.all(
-        sources.map((s) => api.fetchEntity(s.entityType, s.id, owner)),
-      );
-      const body = change.apply(text);
-      if (
-        !sources.length ||
-        current.some((e, i) => e.updated !== sources[i]?.updated) ||
-        body.length > chatCanvasLimit ||
-        !(await canvas.flush(true)) ||
-        canvas.snapshot().document?.draft !== base ||
-        studioPrincipalId() !== owner
-      ) {
-        tell(
-          "The sources or canvas changed, or the draft is too long. No revision applied.",
+          throw new Error("Source no longer covered");
+        const current = await Promise.all(
+          sources.map((s) => api.fetchEntity(s.entityType, s.id, owner)),
         );
-        return;
-      }
-      canvas.edit({
-        body,
-        folded: false,
-        cursor: 0,
-        ...(fresh && { application: fresh }),
-      });
-      tell("Accepted changes applied to your private draft.");
-    } catch {
-      // Any unavailable source or failed sync blocks the entire replacement.
-      tell("Could not verify this revision. Your draft is unchanged.");
-    } finally {
-      busy(false);
-    }
+        const body = change.apply(text);
+        if (
+          !sources.length ||
+          current.some((e, i) => e.updated !== sources[i]?.updated) ||
+          body.length > chatCanvasLimit ||
+          !(await canvas.flush(true)) ||
+          canvas.snapshot().document?.draft !== base ||
+          studioPrincipalId() !== owner
+        )
+          return {
+            failed:
+              "The sources or canvas changed, or the draft is too long. No revision applied.",
+          };
+        canvas.edit({
+          body,
+          folded: false,
+          cursor: 0,
+          ...(fresh && { application: fresh }),
+        });
+        return { done: "Accepted changes applied to your private draft." };
+      },
+      {
+        // Any unavailable source or failed sync blocks the entire replacement.
+        failed: "Could not verify this revision. Your draft is unchanged.",
+        // What came of the last one stays until this one is known.
+        saying: checking.said,
+      },
+    );
   };
   return (
     <>
@@ -109,7 +109,7 @@ export function ApplicationChanges({
           type="button"
           size="sm"
           variant="outline"
-          disabled={checking || !!conflict}
+          disabled={checking.running || !!conflict}
           onClick={() => {
             if (draft) setReview({ base: draft, change });
           }}
@@ -125,7 +125,7 @@ export function ApplicationChanges({
           apply={(text) => void apply(text)}
         />
       )}
-      {notice && <span role="status">{notice}</span>}
+      {checking.said && <span role="status">{checking.said}</span>}
     </>
   );
 }

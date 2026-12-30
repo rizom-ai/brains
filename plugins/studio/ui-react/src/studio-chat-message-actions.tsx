@@ -4,6 +4,7 @@ import {
   Dialog,
   DialogContent,
   DialogTitle,
+  useAction,
 } from "@brains/app-ui-react";
 import type { ChatHistoryMessage } from "@brains/contracts/chat";
 import { useRef, useState, type ReactElement } from "react";
@@ -43,34 +44,39 @@ export function MessageActions(props: {
       ? props.writing
       : undefined;
   const audiences = copyTo && writing?.[copyTo];
-  const [status, setStatus] = useState("");
-  const [branching, setBranching] = useState(false);
+  const copying = useAction();
+  const branch = useAction();
+  const branching = branch.running;
   const [repeat, setRepeat] = useState(false);
   const canRepeat =
     !user &&
     props.onRegenerate &&
     !prompt?.attachments?.length &&
     !prompt?.cards?.some((card) => card.kind === "attachment");
-  async function copy(): Promise<void> {
-    try {
-      await navigator.clipboard.writeText(message.content);
-      setStatus("Copied to clipboard.");
-    } catch {
-      setStatus("Couldn’t copy. Select the message text to copy it manually.");
-    }
+  function copy(): Promise<boolean> {
+    branch.clear();
+    return copying.run(
+      async () => {
+        await navigator.clipboard.writeText(message.content);
+        return { done: "Copied to clipboard." };
+      },
+      {
+        failed: "Couldn’t copy. Select the message text to copy it manually.",
+      },
+    );
   }
-  async function branch(): Promise<void> {
-    setBranching(true);
-    try {
-      await props.onBranch();
-      setOpen(false);
-    } catch {
-      setStatus(
-        "Couldn’t create a branch. Check the conversation and try again.",
-      );
-    } finally {
-      setBranching(false);
-    }
+  function startBranch(): Promise<boolean> {
+    copying.clear();
+    return branch.run(
+      async () => {
+        await props.onBranch();
+        setOpen(false);
+      },
+      {
+        failed:
+          "Couldn’t create a branch. Check the conversation and try again.",
+      },
+    );
   }
   return (
     <>
@@ -81,7 +87,8 @@ export function MessageActions(props: {
         ref={trigger}
         className={chatClass("", chatLayout.turnMenu)}
         onClick={() => {
-          setStatus("");
+          copying.clear();
+          branch.clear();
           setRepeat(false);
           setOpen(true);
         }}
@@ -213,7 +220,7 @@ export function MessageActions(props: {
               type="button"
               variant="outline"
               disabled={props.disabled || branching}
-              onClick={() => void branch()}
+              onClick={() => void startBranch()}
             >
               {branching ? "Creating branch…" : "Branch from here"}
             </Button>
@@ -221,7 +228,7 @@ export function MessageActions(props: {
               Start a separate conversation with the visible text through this
               message. Files, tools and pending approvals stay in the original.
             </p>
-            <span role="status">{status}</span>
+            <span role="status">{copying.said ?? branch.failure}</span>
           </div>
         </DialogContent>
       </Dialog>

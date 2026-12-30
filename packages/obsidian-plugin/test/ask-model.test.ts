@@ -106,6 +106,7 @@ describe("a conversation with the brain", () => {
       { id: "a1", summary: "Create a link?", state: "approved" },
       { id: "a2", summary: "Publish it?", state: "waiting" },
     ]);
+    expect(decided(model, "a1", false).entries).toEqual(model.entries);
     expect(decided(waitingOn, "a2", false).entries[1]).toMatchObject({
       confirmations: [
         { id: "a1", state: "waiting" },

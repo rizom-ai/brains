@@ -1,4 +1,5 @@
 /** @jsxImportSource react */
+import { stepped } from "@brains/utils/state-machine";
 import { Button } from "@brains/app-ui-react";
 import type { ConnectionType } from "@brains/contracts/owner-connection";
 import {
@@ -26,7 +27,6 @@ import {
 import { ModelPicker } from "./model-picker";
 import { ModelProviders, ModelProviderEditor } from "./model-providers";
 import { modelsPageMachine, type ModelsWork } from "./models-page-machine";
-import { stepped } from "./stepped";
 import { useStudioApi } from "./studio-api-context";
 import {
   accountStyles as styles,

@@ -1,7 +1,27 @@
+import {
+  defineStateMachine,
+  type StateMachine,
+} from "@brains/utils/state-machine";
 import type { AskConfirmation, AskSource, AskTurn } from "@brains/vault-sync";
 import { safeLink } from "./safe-markdown";
 
 export type { AskConfirmation, AskSource, AskTurn };
+
+/** A change the brain asks about, as the panel shows it. */
+export const confirmationMachine: StateMachine<
+  "waiting" | "approved" | "declined",
+  "approve" | "decline" | "unheard"
+> = defineStateMachine({
+  name: "shown confirmation",
+  initial: ["waiting"],
+  states: ["waiting", "approved", "declined"],
+  steps: {
+    approve: { from: ["waiting"], to: "approved" },
+    decline: { from: ["waiting"], to: "declined" },
+    /** The brain did not hear the answer. */
+    unheard: { from: ["approved", "declined"], to: "waiting" },
+  },
+});
 
 export type ShownConfirmation = AskConfirmation & {
   state: "waiting" | "approved" | "declined";
@@ -71,11 +91,11 @@ export function failed(model: AskModel, reason: string): AskModel {
   };
 }
 
-/** A change as it is shown once its state is this. */
-function shownAs(
+/** The entries with this change a step later, if it may take the step. */
+function afterStep(
   model: AskModel,
   approval: string,
-  state: ShownConfirmation["state"],
+  step: Parameters<typeof confirmationMachine.next>[1],
 ): AskEntry[] {
   return model.entries.map((entry) =>
     entry.by === "brain"
@@ -83,7 +103,12 @@ function shownAs(
           ...entry,
           confirmations: entry.confirmations.map((confirmation) =>
             confirmation.id === approval
-              ? { ...confirmation, state }
+              ? {
+                  ...confirmation,
+                  state:
+                    confirmationMachine.next(confirmation.state, step) ??
+                    confirmation.state,
+                }
               : confirmation,
           ),
         }
@@ -100,7 +125,7 @@ export function decided(
   return {
     ...model,
     waiting: true,
-    entries: shownAs(model, approval, confirmed ? "approved" : "declined"),
+    entries: afterStep(model, approval, confirmed ? "approve" : "decline"),
   };
 }
 
@@ -109,7 +134,7 @@ export function decided(
  * so it waits here again, to be answered once more.
  */
 export function undecided(model: AskModel, approval: string): AskModel {
-  return { ...model, entries: shownAs(model, approval, "waiting") };
+  return { ...model, entries: afterStep(model, approval, "unheard") };
 }
 
 /** What a click on a source does. */

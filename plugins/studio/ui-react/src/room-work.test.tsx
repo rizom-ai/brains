@@ -30,8 +30,10 @@ let reviews: ReviewInput[];
 let shared: { state: string; text: string }[];
 let assignment: RoomAssignmentView;
 let refuse: boolean;
+let answering: Promise<void> | undefined;
+let actions: string[];
 
-const { watch, settle } = watchRequests();
+const { watch, held, settle } = watchRequests();
 const api = new StudioApi({
   basePath: "/studio",
   fetch: watch(async (input, init): Promise<Response> => {
@@ -39,6 +41,7 @@ const api = new StudioApi({
     const body = JSON.parse(String(init?.body));
     if (path.endsWith("/room-review")) {
       reviews.push(body.review);
+      if (answering) await held(answering);
       return refuse
         ? Response.json({ error: "no" }, { status: 502 })
         : Response.json({
@@ -57,9 +60,17 @@ const api = new StudioApi({
     }
     if (path.endsWith("/room-assignment-update")) {
       shared.push(body.update);
-      return Response.json({ messageId: "$shared" });
+      if (answering) await held(answering);
+      return refuse
+        ? Response.json({ error: "no" }, { status: 502 })
+        : Response.json({ messageId: "$shared" });
     }
-    return Response.json(assignment);
+    actions.push(body.assignment.action);
+    if (body.assignment.action === "cancel")
+      assignment = { ...assignment, state: "cancelled" };
+    return refuse && body.assignment.action !== "check"
+      ? Response.json({ error: "no" }, { status: 502 })
+      : Response.json(assignment);
   }),
 });
 const shown = (): string => document.body.textContent;
@@ -71,6 +82,10 @@ async function press(label: string): Promise<void> {
   await act(async () => button.click());
   await settle();
 }
+const offered = (label: string): HTMLButtonElement | undefined =>
+  [...document.querySelectorAll("button")].find(
+    (one) => one.textContent === label,
+  );
 async function show(kind: "review" | "assignment"): Promise<void> {
   await act(async () =>
     root.render(
@@ -101,6 +116,8 @@ beforeEach(() => {
   });
   reviews = [];
   shared = [];
+  actions = [];
+  answering = undefined;
   refuse = false;
   assignment = {
     state: "working",
@@ -141,6 +158,32 @@ describe("the minutes of a meeting", () => {
     expect(shown()).toContain("Could not check the discussion");
     expect(shown()).toContain("Launch on Friday");
   });
+
+  it("end their live updates when one fails", async () => {
+    await show("review");
+    await press("Start live minutes");
+    refuse = true;
+    await press("Update minutes");
+    expect(shown()).toContain("Could not check the discussion");
+    expect(offered("End live updates")).toBeUndefined();
+    expect(offered("Start live minutes")?.disabled).toBe(false);
+  });
+
+  it("leave out an update that was still running when they ended", async () => {
+    await show("review");
+    await press("Start live minutes");
+    const answer = Promise.withResolvers<void>();
+    answering = answer.promise;
+    await press("Update minutes");
+    expect(shown()).toContain("Checking discussion…");
+    expect(offered("Update minutes")?.disabled).toBe(true);
+    await press("End live updates");
+    expect(shown()).not.toContain("Checking discussion…");
+    await act(async () => answer.resolve());
+    await settle();
+    expect(shown()).not.toContain("Launch on Friday");
+    expect(offered("Update minutes")?.disabled).toBe(false);
+  });
 });
 
 describe("an update on an assignment", () => {
@@ -167,4 +210,64 @@ describe("an update on an assignment", () => {
     expect(shared[0]?.text).toContain("All set");
     expect(shown()).toContain("Open what you shared");
   }, 20_000);
+
+  it("is not offered again when it may have arrived", async () => {
+    await show("assignment");
+    await press("Share with the room");
+    refuse = true;
+    await press("Post update to Everyone");
+    expect(shown()).toContain("Check the room before sharing again.");
+    expect(offered("Post update to Everyone")).toBeUndefined();
+    expect(offered("Share with the room")).toBeUndefined();
+    expect(shared).toHaveLength(1);
+  });
+
+  it("keeps what is written while an earlier one is posted", async () => {
+    await show("assignment");
+    await press("Share with the room");
+    const answer = Promise.withResolvers<void>();
+    answering = answer.promise;
+    await press("Post update to Everyone");
+    expect(shown()).toContain("Posting…");
+    await press("Stop");
+    await press("Start again from the question");
+    const written = editor()?.value;
+    expect(written).toContain("cancelled");
+    await act(async () => answer.resolve());
+    await settle();
+    expect(editor()?.value).toBe(written);
+  });
+});
+
+describe("a question about a room", () => {
+  it("is only checked, not sent again, when it may have arrived", async () => {
+    assignment = { state: "idle" };
+    await show("assignment");
+    const field = document.querySelector<HTMLTextAreaElement>(
+      '[aria-label="Ask anything about this room"]',
+    );
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(
+        windowInstance.HTMLTextAreaElement.prototype,
+        "value",
+      )?.set?.call(field, "What is open?");
+      field?.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    refuse = true;
+    await press("Ask");
+    expect(document.querySelector('[role="alert"]')?.textContent).toContain(
+      "Check before asking again.",
+    );
+    expect(offered("Ask")).toBeUndefined();
+    assignment = {
+      state: "ready",
+      id: "4f9c2d1e-8a3b-4c5d-9e6f-7a8b9c0d1e2f",
+      instruction: "What is open?",
+      result: "Two things",
+    };
+    await press("Check status");
+    expect(document.querySelector('[role="alert"]')).toBeNull();
+    expect(shown()).toContain("Two things");
+    expect(actions).toEqual(["check", "start", "check"]);
+  });
 });

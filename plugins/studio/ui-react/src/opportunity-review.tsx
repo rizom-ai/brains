@@ -2,6 +2,7 @@
 import { Button, Input, NativeSelect, Textarea } from "@brains/app-ui-react";
 import { getErrorMessage } from "@brains/utils/error";
 import { isRecord } from "@brains/utils/is-record";
+import { stepped } from "@brains/utils/state-machine";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type ReactElement } from "react";
 import type { StudioNavigation, StudioMember } from "./api";
@@ -9,15 +10,16 @@ import { useStudioApi } from "./studio-api-context";
 import { studioPrincipalId, studioPrincipalIsAdmin } from "./ui-utils";
 import { editorClassName as css } from "./studio-editor.styles";
 import { home as s } from "./project-home.styles";
+import {
+  opportunityStartMachine,
+  type OpportunityStart,
+  type ProjectProposal,
+} from "./opportunity-review-machine";
 import { startOpportunityProject } from "./opportunity-start";
 import { invalidateAfterWorkspaceAction } from "./queries";
 
 const agenda = "opportunity-agenda:opportunities";
 const board = "action-board:board";
-interface Draft {
-  goal: string;
-  cards: string[];
-}
 export function OpportunityReview({
   id,
   principal,
@@ -37,10 +39,14 @@ export function OpportunityReview({
 }): ReactElement {
   const api = useStudioApi();
   const cache = useQueryClient();
-  const [busy, setBusy] = useState(false);
-  const [failure, setFailure] = useState("");
-  const [attempted, setAttempted] = useState(false);
-  const [draft, setDraft] = useState<Draft>();
+  const [start, show] = useState<OpportunityStart>({ kind: "unprepared" });
+  const move = (
+    step: Parameters<typeof opportunityStartMachine.next>[1],
+    next: OpportunityStart,
+  ): void =>
+    show((current) => stepped(opportunityStartMachine, current, step, next));
+  const draft = "proposal" in start ? start.proposal : undefined;
+  const failure = "failure" in start ? start.failure : undefined;
   const record = useQuery({
     queryKey: ["studio", "project-opportunity", principal, id],
     queryFn: () => api.fetchEntity("opportunity", id),
@@ -86,21 +92,22 @@ export function OpportunityReview({
       </p>
     );
   const prepare = async (): Promise<void> => {
-    if (busy || !sameAccount()) return;
-    setBusy(true);
-    setFailure("");
+    if (start.kind !== "unprepared" || !sameAccount()) return;
+    move("prepare", { kind: "preparing" });
     try {
-      const result = await api.runWorkspaceAction<Draft>(agenda, {
+      const proposal = await api.runWorkspaceAction<ProjectProposal>(agenda, {
         actionId: "propose-project",
         input: { id, hash: entry.contentHash },
       });
-      if (sameAccount()) setDraft(result);
+      if (sameAccount()) move("propose", { kind: "proposed", proposal });
+      else move("giveUp", { kind: "unprepared" });
     } catch {
-      setFailure(
-        "Couldn’t prepare a proposal. Reopen the opportunity and check it hasn’t changed.",
-      );
-    } finally {
-      setBusy(false);
+      // A proposal saves nothing, so whatever went wrong it can be asked for again.
+      move("giveUp", {
+        kind: "unprepared",
+        failure:
+          "Couldn’t prepare a proposal. Reopen the opportunity and check it hasn’t changed.",
+      });
     }
   };
   return (
@@ -113,8 +120,11 @@ export function OpportunityReview({
             Ask the brain to propose a goal and first tasks from this restricted
             record. Nothing is saved until you start the project.
           </p>
-          <Button disabled={busy} onClick={() => void prepare()}>
-            {busy ? "Preparing…" : "Propose a project"}
+          <Button
+            disabled={start.kind === "preparing"}
+            onClick={() => void prepare()}
+          >
+            {start.kind === "preparing" ? "Preparing…" : "Propose a project"}
           </Button>
         </>
       ) : (
@@ -122,13 +132,12 @@ export function OpportunityReview({
           className={css("", s.stack)}
           onSubmit={async (event) => {
             event.preventDefault();
-            if (busy || attempted || !sameAccount()) return;
+            if (start.kind !== "proposed" || !sameAccount()) return;
+            const { proposal } = start;
             const form = new FormData(event.currentTarget);
             const field = (key: string): string =>
               String(form.get(key) ?? "").trim();
-            setBusy(true);
-            setAttempted(true);
-            setFailure("");
+            move("start", { kind: "starting", proposal });
             try {
               const newId = await startOpportunityProject(
                 api,
@@ -142,7 +151,7 @@ export function OpportunityReview({
                   goal: field("goal"),
                   carrier: field("carrier"),
                   visibility,
-                  cards: draft.cards.map((_, i) => ({
+                  cards: proposal.cards.map((_, i) => ({
                     keep: form.has(`keep${i}`),
                     title: field(`task${i}`),
                   })),
@@ -150,19 +159,23 @@ export function OpportunityReview({
                 sameAccount,
               );
               if (sameAccount()) opened(newId);
+              move("end", { kind: "attempted", proposal });
             } catch (error) {
-              setFailure(
-                getErrorMessage(error, "Check Projects before trying again."),
-              );
-            } finally {
-              setBusy(false);
-              await Promise.all([
-                invalidateAfterWorkspaceAction(cache, board),
-                cache.invalidateQueries({
-                  queryKey: ["studio", "project-list", principal],
-                }),
-              ]);
+              move("end", {
+                kind: "attempted",
+                proposal,
+                failure: getErrorMessage(
+                  error,
+                  "Check Projects before trying again.",
+                ),
+              });
             }
+            await Promise.all([
+              invalidateAfterWorkspaceAction(cache, board),
+              cache.invalidateQueries({
+                queryKey: ["studio", "project-list", principal],
+              }),
+            ]);
           }}
         >
           <label>
@@ -267,14 +280,18 @@ export function OpportunityReview({
           )}
           <Button
             type="submit"
-            disabled={busy || attempted || creation.isFetching}
+            disabled={start.kind !== "proposed" || creation.isFetching}
           >
-            {busy ? "Starting…" : "Start the project"}
+            {start.kind === "starting" ? "Starting…" : "Start the project"}
           </Button>
         </form>
       )}
       {failure && <p role="alert">{failure}</p>}
-      <Button variant="ghost" disabled={busy} onClick={cancel}>
+      <Button
+        variant="ghost"
+        disabled={start.kind === "preparing" || start.kind === "starting"}
+        onClick={cancel}
+      >
         Back to Opportunities
       </Button>
     </div>

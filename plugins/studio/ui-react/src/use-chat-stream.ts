@@ -1,3 +1,5 @@
+import { useAction } from "@brains/app-ui-react";
+import { stepped } from "@brains/utils/state-machine";
 import {
   presentedQuery,
   type PagePresentation,
@@ -41,7 +43,6 @@ import {
   type ChatTurn,
   type InterruptedResponse,
 } from "./chat-turn-machine";
-import { stepped } from "./stepped";
 
 export interface ChatStreamInput {
   chatClient: Pick<ChatClient, "streamMessages" | "getThread" | "runAction">;
@@ -75,7 +76,7 @@ export interface ChatStream {
   interrupted: InterruptedResponse | null;
   /** Park the composer for an action on the conversation, or release it. */
   setSending: Dispatch<SetStateAction<boolean>>;
-  setError: Dispatch<SetStateAction<string | null>>;
+  setError: (value: string | null) => void;
   setPendingMessages: Dispatch<SetStateAction<ChatHistoryMessage[]>>;
   runStream: (
     conversationId: string,
@@ -162,8 +163,18 @@ export function useChatStream(input: ChatStreamInput): ChatStream {
   // An action on the conversation holds the composer beside the last turn,
   // which stays on screen meanwhile.
   const [parked, setSending] = useState(false);
-  const sending = parked || turnUnderWay(turn);
-  const [error, setError] = useState<string | null>(null);
+  const suggested = useAction();
+  const { clear: clearSuggested, forget: forgetSuggested } = suggested;
+  const sending = parked || suggested.running || turnUnderWay(turn);
+  const [notice, setNotice] = useState<string | null>(null);
+  /** One line for the conversation: the latest failure replaces any other. */
+  const setError = useCallback(
+    (value: string | null): void => {
+      clearSuggested();
+      setNotice(value);
+    },
+    [clearSuggested],
+  );
   const activeStreamRef = useRef<AbortController | null>(null);
 
   const hasActiveStream = useCallback(
@@ -188,8 +199,9 @@ export function useChatStream(input: ChatStreamInput): ChatStream {
     move("reset", { kind: "idle" });
     setActivityByMessage(new Map());
     setTrackedJobs(null);
-    setError(null);
-  }, [abortActiveStream, move]);
+    forgetSuggested();
+    setNotice(null);
+  }, [abortActiveStream, move, forgetSuggested]);
 
   const runStream = useCallback(
     async (
@@ -385,7 +397,7 @@ export function useChatStream(input: ChatStreamInput): ChatStream {
       }
       return accepted;
     },
-    [chatClient, queryClient, move],
+    [chatClient, queryClient, move, setError],
   );
 
   const submitPrompt = useCallback(
@@ -509,48 +521,45 @@ export function useChatStream(input: ChatStreamInput): ChatStream {
         return;
       }
       if (!sessionId || sending) return;
-      setSending(true);
-      setError(null);
-      try {
-        const result = await chatClient.runAction({
-          conversationId: sessionId,
-          action: {
-            type: "event",
-            event: action.event,
-            ...(action.runId ? { runId: action.runId } : {}),
-            ...(action.fromState ? { fromState: action.fromState } : {}),
-          },
-        });
-        if (!mountedRef.current || currentDraftKey.current !== draftKey) return;
-        setPendingMessages((current) => [
-          ...current,
-          {
-            id: crypto.randomUUID(),
-            role: "assistant",
-            content: result.text,
-            ...(result.cards ? { cards: result.cards } : {}),
-          },
-        ]);
-      } catch (cause) {
-        if (mountedRef.current && currentDraftKey.current === draftKey)
-          setError(errorMessage(cause, "Chat action failed"));
-      } finally {
-        // A button can advance the run without appending a stored message.
-        const refreshed = await chatClient
-          .getThread(sessionId)
-          .catch(() => undefined);
-        if (
-          refreshed &&
-          mountedRef.current &&
-          currentDraftKey.current === draftKey
-        )
-          queryClient.setQueryData(
-            studioChatKeys.messages(sessionId),
-            refreshed,
-          );
-        if (mountedRef.current && currentDraftKey.current === draftKey)
-          setSending(false);
-      }
+      setNotice(null);
+      await suggested.run(
+        async ({ current }) => {
+          const stillOpen = (): boolean =>
+            current() && currentDraftKey.current === draftKey;
+          try {
+            const result = await chatClient.runAction({
+              conversationId: sessionId,
+              action: {
+                type: "event",
+                event: action.event,
+                ...(action.runId ? { runId: action.runId } : {}),
+                ...(action.fromState ? { fromState: action.fromState } : {}),
+              },
+            });
+            if (!stillOpen()) return;
+            setPendingMessages((messages) => [
+              ...messages,
+              {
+                id: crypto.randomUUID(),
+                role: "assistant",
+                content: result.text,
+                ...(result.cards ? { cards: result.cards } : {}),
+              },
+            ]);
+          } finally {
+            // A button can advance the run without appending a stored message.
+            const refreshed = await chatClient
+              .getThread(sessionId)
+              .catch(() => undefined);
+            if (refreshed && stillOpen())
+              queryClient.setQueryData(
+                studioChatKeys.messages(sessionId),
+                refreshed,
+              );
+          }
+        },
+        { failed: (cause) => errorMessage(cause, "Chat action failed") },
+      );
     },
     [
       chatClient,
@@ -560,7 +569,7 @@ export function useChatStream(input: ChatStreamInput): ChatStream {
       queryClient,
       draftKey,
       currentDraftKey,
-      mountedRef,
+      suggested,
     ],
   );
 
@@ -570,7 +579,7 @@ export function useChatStream(input: ChatStreamInput): ChatStream {
     activityByMessage,
     trackedJobs,
     sending,
-    error,
+    error: suggested.failure ?? notice,
     interrupted: turn.kind === "interrupted" ? turn.interrupted : null,
     setSending,
     setError,

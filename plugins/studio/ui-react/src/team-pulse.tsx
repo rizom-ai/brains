@@ -1,8 +1,13 @@
 /** @jsxImportSource react */
 import { Button, Textarea } from "@brains/app-ui-react";
+import { stepped } from "@brains/utils/state-machine";
 import { useState, type ReactElement } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import type { EntityDetail, EntitySummary as Row, StudioMember } from "./api";
+import type { EntitySummary as Row, StudioMember } from "./api";
+import {
+  briefAdditionMachine,
+  type BriefAddition,
+} from "./living-brief-machine";
 import { useStudioApi } from "./studio-api-context";
 import { entityTitle, studioPrincipalId } from "./ui-utils";
 import { Alignment } from "./work-outlook";
@@ -83,6 +88,21 @@ export function TeamPulse({
     </details>
   );
 }
+/** What there is to say about an addition, wherever it has come. */
+function said(addition: BriefAddition): string | undefined {
+  switch (addition.kind) {
+    case "preparing":
+      return "Checking the brief…";
+    case "unavailable":
+      return addition.reason;
+    case "saving":
+      return "Saving…";
+    case "sent":
+      return addition.outcome;
+    default:
+      return undefined;
+  }
+}
 export function LivingBrief({
   brief,
   rows,
@@ -93,12 +113,17 @@ export function LivingBrief({
   const api = useStudioApi(),
     principal = studioPrincipalId(),
     cache = useQueryClient();
-  const [base, set] = useState<EntityDetail>();
-  const [message, tell] = useState("");
+  const [addition, show] = useState<BriefAddition>({ kind: "resting" });
+  const move = (
+    step: Parameters<typeof briefAdditionMachine.next>[1],
+    next: BriefAddition,
+  ): void =>
+    show((current) => stepped(briefAdditionMachine, current, step, next));
   const [text, edit] = useState("");
   async function prepare(): Promise<void> {
-    if (!principal) return;
-    tell("Checking the brief…");
+    if (!briefAdditionMachine.can(addition.kind, "prepare") || !principal)
+      return;
+    move("prepare", { kind: "preparing" });
     try {
       const fresh = await api.fetchEntity("project", brief.id);
       if (
@@ -106,45 +131,52 @@ export function LivingBrief({
         fresh.id !== brief.id ||
         principal !== studioPrincipalId()
       ) {
-        tell("Refresh the project before reviewing.");
+        move("refuse", {
+          kind: "unavailable",
+          reason: "Refresh the project before reviewing.",
+        });
         return;
       }
-      set(fresh);
       edit(teamPulse([{ brief, rows }], new Date().toISOString().slice(0, 10)));
-      tell("");
+      move("review", { kind: "reviewing", base: fresh });
     } catch {
       // No stale fallback for a private brief.
-      tell("Could not open the latest brief.");
+      move("refuse", {
+        kind: "unavailable",
+        reason: "Could not open the latest brief.",
+      });
     }
   }
-  if (!base)
+  if (!("base" in addition))
     return (
       <div>
         <Button
           type="button"
           variant="outline"
           size="sm"
-          disabled={!!message}
+          disabled={!briefAdditionMachine.can(addition.kind, "prepare")}
           onClick={() => void prepare()}
         >
           Suggest brief update
         </Button>
-        <small role="status">{message}</small>
+        <small role="status">{said(addition)}</small>
       </div>
     );
+  const { base } = addition;
+  const editable = addition.kind === "reviewing";
   return (
     <form
       className={css("", s.stack)}
       onSubmit={async (e) => {
         e.preventDefault();
         if (
-          message ||
+          !editable ||
           !text.trim() ||
           !principal ||
           principal !== studioPrincipalId()
         )
           return;
-        tell("Saving…");
+        move("save", { kind: "saving", base });
         try {
           await api.updateEntity({
             entityType: "project",
@@ -155,15 +187,18 @@ export function LivingBrief({
               .filter(Boolean)
               .join("\n\n"),
           });
-          tell("Appended to brief.");
+          move("send", { kind: "sent", base, outcome: "Appended to brief." });
           await cache.invalidateQueries({
             queryKey: ["studio", "project-home", principal],
           });
         } catch {
           // The brief may have changed or the save may already have landed.
-          tell(
-            "Check the latest brief before trying again. Your draft remains here.",
-          );
+          move("send", {
+            kind: "sent",
+            base,
+            outcome:
+              "Check the latest brief before trying again. Your draft remains here.",
+          });
         }
       }}
     >
@@ -176,7 +211,7 @@ export function LivingBrief({
         aria-label="Suggested addition"
         rows={8}
         value={text}
-        disabled={!!message}
+        disabled={!editable}
         onChange={(e) => edit(e.target.value)}
       />
       <label>
@@ -184,22 +219,19 @@ export function LivingBrief({
         of this brief.
       </label>
       <div className={css("", s.line)}>
-        <Button type="submit" size="sm" disabled={!!message || !text.trim()}>
+        <Button type="submit" size="sm" disabled={!editable || !text.trim()}>
           Append to brief
         </Button>
         <Button
           type="button"
           variant="ghost"
-          disabled={message === "Saving…"}
-          onClick={() => {
-            set(undefined);
-            tell("");
-          }}
+          disabled={addition.kind === "saving"}
+          onClick={() => move("close", { kind: "resting" })}
         >
           Close
         </Button>
       </div>
-      <small role="status">{message}</small>
+      <small role="status">{said(addition)}</small>
     </form>
   );
 }

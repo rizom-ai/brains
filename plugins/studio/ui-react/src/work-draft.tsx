@@ -1,7 +1,7 @@
 /** @jsxImportSource react */
-import { Button, Input, Textarea } from "@brains/app-ui-react";
+import { Button, Input, Textarea, useAction } from "@brains/app-ui-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState, useRef, type ReactElement } from "react";
+import { useState, type ReactElement } from "react";
 import { studioEntityPath } from "../../src/studio-paths";
 import type { EntitySummary as Row } from "./api";
 import { getStudioRouterBasePath } from "./studio-router";
@@ -53,9 +53,9 @@ function Edit({
 }: Props & { principal: string; close: () => void }): ReactElement {
   const api = useStudioApi(),
     cache = useQueryClient();
-  const sent = useRef(false);
-  const [message, tell] = useState("");
-  const [saved, set] = useState("");
+  /** Asked for once. Ends with the id of the saved record. */
+  const saving = useAction();
+  const asked = saving.state.kind !== "resting";
   const admin = studioPrincipalIsAdmin();
   const [share, choose] = useState(!admin);
   const guide = type === "playbook";
@@ -68,9 +68,15 @@ function Edit({
   const allowed =
     !nav.isError &&
     nav.data?.types.find((t) => t.entityType === type)?.capabilities.canCreate;
-  if (saved)
+  if (saving.state.kind === "done")
     return (
-      <a href={studioEntityPath(getStudioRouterBasePath(), type, saved)}>
+      <a
+        href={studioEntityPath(
+          getStudioRouterBasePath(),
+          type,
+          saving.state.said,
+        )}
+      >
         Open saved {type}
       </a>
     );
@@ -79,39 +85,35 @@ function Edit({
       className={css("", s.stack)}
       onSubmit={async (e) => {
         e.preventDefault();
-        if (!allowed || sent.current || principal !== studioPrincipalId())
-          return;
+        if (!allowed || asked || principal !== studioPrincipalId()) return;
         const data = new FormData(e.currentTarget);
         const title = String(data.get("title") ?? "").trim();
         if (!title || !data.has("confirm")) return;
-        sent.current = true;
-        tell("Saving…");
-        try {
-          const result = await api.createEntity({
-            entityType: type,
-            frontmatter: workHeader(
-              type,
-              title,
-              share ? "shared" : "restricted",
-              String(data.get("date") ?? ""),
-              brief,
-              kind,
-            ),
-            body: String(data.get("body") ?? ""),
-          });
-          if (principal !== studioPrincipalId()) return;
-          set(result.entityId);
-          await Promise.all(
-            ["project-home", "briefing-projects"].map((key) =>
-              cache.invalidateQueries({ queryKey: ["studio", key, principal] }),
-            ),
-          );
-        } catch {
-          // Keep the draft visible after ambiguous writes and require a fresh review before another attempt.
-          tell(
-            `Could not confirm the save. Check the ${type} list before trying again.`,
-          );
-        }
+        // Keep the draft visible after ambiguous writes and require a fresh review before another attempt.
+        const failed = `Could not confirm the save. Check the ${type} list before trying again.`;
+        await saving.run(
+          async () => {
+            const result = await api.createEntity({
+              entityType: type,
+              frontmatter: workHeader(
+                type,
+                title,
+                share ? "shared" : "restricted",
+                String(data.get("date") ?? ""),
+                brief,
+                kind,
+              ),
+              body: String(data.get("body") ?? ""),
+            });
+            if (principal !== studioPrincipalId()) return { failed };
+            for (const key of ["project-home", "briefing-projects"])
+              void cache.invalidateQueries({
+                queryKey: ["studio", key, principal],
+              });
+            return { done: result.entityId };
+          },
+          { failed, saying: "Saving…" },
+        );
       }}
     >
       <strong>
@@ -173,20 +175,20 @@ function Edit({
         {share ? "for the whole team" : "for admins only"}
       </label>
       <div className={css("", s.line)}>
-        <Button type="submit" size="sm" disabled={!allowed || !!message}>
+        <Button type="submit" size="sm" disabled={!allowed || asked}>
           Save {type}
         </Button>
         <Button
           type="button"
           variant="ghost"
           size="sm"
-          disabled={message === "Saving…"}
+          disabled={saving.running}
           onClick={close}
         >
           Cancel
         </Button>
       </div>
-      <small role="status">{message}</small>
+      <small role="status">{saving.said}</small>
     </form>
   );
 }

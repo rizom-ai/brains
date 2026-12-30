@@ -1,6 +1,6 @@
 /** @jsxImportSource react */
 import { useState, type ReactElement } from "react";
-import { Button } from "@brains/app-ui-react";
+import { Button, useAction } from "@brains/app-ui-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { slugify, truncateSlug } from "@brains/utils/string-utils";
 import type { ChatHistoryMessage } from "@brains/contracts/chat";
@@ -117,52 +117,49 @@ export function Takeaways({
 function Guide({ messages }: { messages: ChatHistoryMessage[] }): ReactElement {
   const [body, setBody] = useState<string>();
   const [title, setTitle] = useState("");
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
-  const [saved, setSaved] = useState("");
+  /** Ends with the id of the saved playbook. */
+  const saving = useAction();
   const api = useStudioApi();
   const cache = useQueryClient();
   const id = truncateSlug(slugify(title), 80);
   async function save(): Promise<void> {
-    if (!id || !body?.trim() || saving || saved) return;
-    setSaving(true);
-    setError("");
-    try {
-      const result = await saveEntity(api, {
-        kind: "create",
-        entityType: "playbook",
-        idPath: [id],
-        frontmatter: {
-          title: title.trim(),
-          status: "draft",
-          visibility: "restricted",
-          audience: "admin",
-        },
-        body,
-      });
-      setSaved(result.entityId);
-      for (const queryKey of [
-        studioKeys.entities("playbook"),
-        studioKeys.workspaces(),
-        studioKeys.syncStatus(),
-      ])
-        void cache.invalidateQueries({ queryKey });
-    } catch (cause) {
-      setError(
-        errorMessage(
-          cause,
-          "Could not save this playbook. Your draft is still here.",
-        ),
-      );
-    } finally {
-      setSaving(false);
-    }
+    if (!id || !body?.trim() || saving.state.kind === "done") return;
+    await saving.run(
+      async () => {
+        const result = await saveEntity(api, {
+          kind: "create",
+          entityType: "playbook",
+          idPath: [id],
+          frontmatter: {
+            title: title.trim(),
+            status: "draft",
+            visibility: "restricted",
+            audience: "admin",
+          },
+          body,
+        });
+        for (const queryKey of [
+          studioKeys.entities("playbook"),
+          studioKeys.workspaces(),
+          studioKeys.syncStatus(),
+        ])
+          void cache.invalidateQueries({ queryKey });
+        return { done: result.entityId };
+      },
+      {
+        failed: (cause) =>
+          errorMessage(
+            cause,
+            "Could not save this playbook. Your draft is still here.",
+          ),
+      },
+    );
   }
-  if (saved)
+  if (saving.state.kind === "done")
     return (
       <p role="status">
-        Saved playbook/{saved} as a draft. Review and activate it in the Library
-        before starting a run.
+        Saved playbook/{saving.state.said} as a draft. Review and activate it in
+        the Library before starting a run.
       </p>
     );
   if (body === undefined)
@@ -188,27 +185,27 @@ function Guide({ messages }: { messages: ChatHistoryMessage[] }): ReactElement {
         placeholder="Playbook title"
         maxLength={100}
         value={title}
-        disabled={saving}
+        disabled={saving.running}
         className={chatClass("", chatLayout.findField)}
         onChange={(e) => setTitle(e.target.value)}
       />
       <textarea
         aria-label="Playbook steps"
         rows={10}
-        disabled={saving}
+        disabled={saving.running}
         className={chatClass("", chatLayout.findField)}
         value={body}
         onChange={(e) => setBody(e.target.value)}
       />
       {id && <small>Restricted · playbook/{id}</small>}
-      {error && <p role="alert">{error}</p>}
+      {saving.failure && <p role="alert">{saving.failure}</p>}
       <Button
         type="button"
         variant="outline"
-        disabled={!id || !body.trim() || saving}
+        disabled={!id || !body.trim() || saving.running}
         onClick={() => void save()}
       >
-        {saving ? "Saving…" : "Save draft playbook"}
+        {saving.running ? "Saving…" : "Save draft playbook"}
       </Button>
     </div>
   );

@@ -2,12 +2,20 @@
 import * as stylex from "@stylexjs/stylex";
 import { Button, NativeSelect } from "@brains/app-ui-react";
 import type { FormTrialResponse } from "@brains/contracts";
-import { useEffect, useId, useState, type ReactElement } from "react";
+import { stepped } from "@brains/utils/state-machine";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useState,
+  type ReactElement,
+} from "react";
 import { ApiError } from "./api";
 import { typeName } from "./form-editor-kit";
 import { formEditorStyles as s } from "./form-editor.styles";
 import { bandsOf, partsOf, readingsOf, type FormPart } from "./form-model";
 import { questionsOf, type FormQuestion } from "./form-questions";
+import { formTrialMachine, type FormTrial } from "./form-trial-machine";
 import { useStudioApi } from "./studio-api-context";
 import { StudioStatus } from "./studio-status";
 
@@ -20,12 +28,6 @@ import { StudioStatus } from "./studio-status";
  */
 
 type Answers = Record<string, string | string[]>;
-
-type TrialState =
-  | { kind: "idle" }
-  | { kind: "scoring" }
-  | { kind: "done"; trial: FormTrialResponse }
-  | { kind: "failed"; message: string };
 
 const outcomeTitle = (
   parts: readonly FormPart[],
@@ -223,7 +225,14 @@ export function FormTrialPanel(props: {
 }): ReactElement {
   const api = useStudioApi();
   const [answers, setAnswers] = useState<Answers>({});
-  const [state, setState] = useState<TrialState>({ kind: "idle" });
+  const [state, setState] = useState<FormTrial>({ kind: "idle" });
+  const move = useCallback(
+    (
+      step: Parameters<typeof formTrialMachine.next>[1],
+      next: FormTrial,
+    ): void => setState((now) => stepped(formTrialMachine, now, step, next)),
+    [],
+  );
   const questions = questionsOf(props.draft).flatMap((step) =>
     step.fields.filter((field) => (field.options?.length ?? 0) > 0),
   );
@@ -231,21 +240,21 @@ export function FormTrialPanel(props: {
   const answersKey = JSON.stringify(answers);
   useEffect(() => {
     if (Object.keys(answers).length === 0) {
-      setState({ kind: "idle" });
+      move("clear", { kind: "idle" });
       return;
     }
     const controller = new AbortController();
-    // The last result stays until the next one comes.
-    setState((current) =>
-      current.kind === "done" ? current : { kind: "scoring" },
-    );
+    move("score", { kind: "scoring" });
     const timer = setTimeout(() => {
       api
         .tryForm({ form: props.draft, answers }, controller.signal)
-        .then((trial) => setState({ kind: "done", trial }))
+        .then((trial) => {
+          if (!controller.signal.aborted)
+            move("finish", { kind: "done", trial });
+        })
         .catch((error: unknown) => {
           if (controller.signal.aborted) return;
-          setState({
+          move("fail", {
             kind: "failed",
             message:
               error instanceof ApiError
@@ -259,7 +268,7 @@ export function FormTrialPanel(props: {
       controller.abort();
     };
     // The draft and answers are compared by what they hold.
-  }, [api, draftKey, answersKey]);
+  }, [api, draftKey, answersKey, move]);
   return (
     <aside
       aria-label="Try the test"

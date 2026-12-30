@@ -1,5 +1,6 @@
 /* @jsxImportSource react */
-import { Button, ConfirmDialog } from "@brains/app-ui-react";
+import { Button, ConfirmDialog, useAction } from "@brains/app-ui-react";
+import { stepped } from "@brains/utils/state-machine";
 import {
   Fragment,
   useCallback,
@@ -17,6 +18,13 @@ import {
 } from "../../src/cleanup-contract";
 import { studioDocumentsPath, studioEntityPath } from "../../src/studio-paths";
 import { ApiError } from "./api";
+import {
+  cleanupConfirmationMachine,
+  cleanupListingMachine,
+  type CleanupConfirmation,
+  type CleanupListing,
+  type CleanupReview,
+} from "./cleanup-machine";
 import { useStudioApi } from "./studio-api-context";
 import { accountClass as css } from "./studio-account.styles";
 import { cleanupStyles as s } from "./studio-cleanup.styles";
@@ -70,19 +78,12 @@ function distinguishFiles(page: CleanupPage): CleanupPage {
 const quantity = (n: number, one: string, many = one + "s"): string =>
   `${n} ${n === 1 ? one : many}`;
 const detail = css("", s.detail);
-interface Choice {
-  ticket: string;
-  label: string;
-}
-type Review =
-  | { kind: "copies" | "attempt"; items: Choice[] }
-  | { kind: "replace"; draft: string; copy: CleanupCopy }
-  | {
-      kind: "retry";
-      ticket: string;
-      details?: { summary: string; preview: string };
-    };
-type OpenReview = (value: Review, trigger: HTMLButtonElement) => void;
+type OpenReview = (
+  value:
+    | Exclude<CleanupReview, { kind: "retry" }>
+    | { kind: "retry"; ticket: string },
+  trigger: HTMLButtonElement,
+) => void;
 
 function Comparison({
   copy,
@@ -294,13 +295,11 @@ function FileUses({
   refresh,
 }: UseActions & { group: CleanupUses }): ReactElement {
   const api = useStudioApi();
-  const [state, setState] = useState<"ready" | "loading" | "failed" | "stale">(
-    "ready",
-  );
-  const pending = useRef<AbortController | null>(null);
+  const loading = useAction<string, "stale" | "failed">();
+  const request = useRef<AbortController | null>(null);
   const list = useRef<HTMLUListElement>(null);
   const focusNext = useRef<number | null>(null);
-  useEffect(() => (): void => pending.current?.abort(), []);
+  useEffect(() => (): void => request.current?.abort(), []);
   useEffect(() => {
     if (focusNext.current !== null) {
       list.current?.querySelectorAll("a")[focusNext.current]?.focus();
@@ -308,30 +307,27 @@ function FileUses({
     }
   }, [uses.length]);
   async function load(trigger: HTMLButtonElement): Promise<void> {
-    if (!moreTicket || pending.current) return;
-    const controller = new AbortController();
-    pending.current = controller;
-    setState("loading");
-    try {
-      const next = await api.cleanup.moreCleanupUses(
-        moreTicket,
-        controller.signal,
-      );
-      if (controller.signal.aborted) return;
-      if (next.uses.length && document.activeElement === trigger)
-        focusNext.current = uses.length;
-      append(moreTicket, next);
-      setState("ready");
-    } catch (error) {
-      if (!controller.signal.aborted)
-        setState(
+    if (!moreTicket) return;
+    await loading.run(
+      async ({ current }) => {
+        const controller = new AbortController();
+        request.current = controller;
+        const next = await api.cleanup.moreCleanupUses(
+          moreTicket,
+          controller.signal,
+        );
+        if (!current()) return;
+        if (next.uses.length && document.activeElement === trigger)
+          focusNext.current = uses.length;
+        append(moreTicket, next);
+      },
+      {
+        failed: (error) =>
           error instanceof ApiError && error.status === 409
             ? "stale"
             : "failed",
-        );
-    } finally {
-      pending.current = null;
-    }
+      },
+    );
   }
   return (
     <div className={css("", s.item)}>
@@ -398,28 +394,28 @@ function FileUses({
           <Button
             variant="outline"
             aria-label={
-              state === "stale"
+              loading.failure === "stale"
                 ? "Refresh cleanup"
                 : `Show more uses of ${fileLabel(file)}`
             }
-            aria-disabled={state === "loading"}
-            aria-busy={state === "loading"}
+            aria-disabled={loading.running}
+            aria-busy={loading.running}
             onClick={
-              state === "stale"
+              loading.failure === "stale"
                 ? refresh
                 : (event): void => void load(event.currentTarget)
             }
           >
-            {state === "stale"
+            {loading.failure === "stale"
               ? "Refresh cleanup"
-              : state === "loading"
+              : loading.running
                 ? "Loading uses…"
                 : "Show more uses"}
           </Button>
-          {state === "failed" && (
+          {loading.failure === "failed" && (
             <span role="alert">Couldn’t check more uses. Try again.</span>
           )}
-          {state === "stale" && (
+          {loading.failure === "stale" && (
             <span role="alert">This review is out of date.</span>
           )}
         </div>
@@ -545,6 +541,8 @@ function OtherTasks({
   );
 }
 
+const CLOSED: CleanupConfirmation = { kind: "closed" };
+
 export default function StudioCleanup({
   basePath,
 }: {
@@ -553,77 +551,118 @@ export default function StudioCleanup({
   const api = useStudioApi();
   const [offset, setOffset] = useState(0);
   const [refresh, setRefresh] = useState(0);
-  const [data, setPage] = useState<CleanupPage>();
+  const [listing, setListing] = useState<CleanupListing>({ kind: "loading" });
+  const list = useCallback(
+    (
+      step: Parameters<typeof cleanupListingMachine.next>[1],
+      next: CleanupListing,
+    ): void =>
+      setListing((now) => stepped(cleanupListingMachine, now, step, next)),
+    [],
+  );
   // The first editable draft (and its comparison file) may appear on a later page.
-  const page = useMemo(() => data && distinguishFiles(data), [data]);
+  const page = useMemo(
+    () =>
+      listing.kind === "read" ? distinguishFiles(listing.page) : undefined,
+    [listing],
+  );
   function append(ticket: string, next: CleanupUses): void {
-    setPage(
-      (current) =>
-        current && {
-          ...current,
-          protected: current.protected.map((group) =>
-            group.moreTicket === ticket && group.file.id === next.file.id
-              ? {
-                  ...group,
-                  newer: group.newer ?? next.newer,
-                  uses: [...group.uses, ...next.uses],
-                  moreTicket: next.moreTicket,
-                }
-              : group,
-          ),
-        },
+    setListing((now) =>
+      now.kind === "read"
+        ? stepped(cleanupListingMachine, now, "extend", {
+            kind: "read",
+            page: {
+              ...now.page,
+              protected: now.page.protected.map((group) =>
+                group.moreTicket === ticket && group.file.id === next.file.id
+                  ? {
+                      ...group,
+                      newer: group.newer ?? next.newer,
+                      uses: [...group.uses, ...next.uses],
+                      moreTicket: next.moreTicket,
+                    }
+                  : group,
+              ),
+            },
+          })
+        : now,
     );
   }
-  const [review, setReview] = useState<Review>();
+  const [confirmation, setConfirmation] = useState<CleanupConfirmation>(CLOSED);
+  const move = useCallback(
+    (
+      step: Parameters<typeof cleanupConfirmationMachine.next>[1],
+      next: CleanupConfirmation,
+    ): void =>
+      setConfirmation((now) =>
+        stepped(cleanupConfirmationMachine, now, step, next),
+      ),
+    [],
+  );
+  const isOpen = confirmation.kind !== "closed";
+  const review =
+    confirmation.kind === "asking" || confirmation.kind === "doing"
+      ? confirmation.review
+      : undefined;
+  const busy = confirmation.kind === "doing";
   const returnFocus = useRef<HTMLButtonElement | null>(null);
   const openReview: OpenReview = (value, trigger) => {
-    if (review) return;
+    if (isOpen) return;
     returnFocus.current = trigger;
-    setReview(value);
+    if (value.kind === "retry")
+      move("check", { kind: "checking", ticket: value.ticket });
+    else move("ask", { kind: "asking", review: value });
   };
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(false);
   const [results, setResults] = useState<string[]>([]);
   const result = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const controller = new AbortController();
-    setError(false);
-    setPage(undefined);
+    list("load", { kind: "loading" });
     void api.cleanup.cleanupPage(offset, controller.signal).then(
       (value) => {
-        if (!controller.signal.aborted) setPage(value);
+        if (!controller.signal.aborted)
+          list("read", { kind: "read", page: value });
       },
       () => {
-        if (!controller.signal.aborted) setError(true);
+        if (!controller.signal.aborted) list("fail", { kind: "failed" });
       },
     );
     return (): void => controller.abort();
-  }, [api, offset, refresh]);
+  }, [api, offset, refresh, list]);
   useEffect(() => {
-    if (!review) {
+    if (!isOpen) {
       returnFocus.current?.focus();
       returnFocus.current = null;
     }
-  }, [review]);
+  }, [isOpen]);
   useEffect(() => {
     if (results.length) result.current?.focus();
   }, [results]);
-  const reload = useCallback((start: number): void => {
-    setPage(undefined);
-    setOffset(start);
-    setRefresh((x) => x + 1);
-  }, []);
+  const reload = useCallback(
+    (start: number): void => {
+      list("load", { kind: "loading" });
+      setOffset(start);
+      setRefresh((x) => x + 1);
+    },
+    [list],
+  );
+  const checked =
+    confirmation.kind === "checking" ? confirmation.ticket : undefined;
   useEffect(() => {
-    if (review?.kind !== "retry" || review.details) return;
+    if (checked === undefined) return;
     // A cancelled preview must not reopen over a later review, even for the same ticket.
     let cancelled = false;
-    void api.cleanup.reviewCleanupRetry(review.ticket).then(
+    void api.cleanup.reviewCleanupRetry(checked).then(
       (details) => {
-        if (!cancelled) setReview({ ...review, details });
+        if (!cancelled)
+          move("ask", {
+            kind: "asking",
+            review: { kind: "retry", ticket: checked, ...details },
+          });
       },
       () => {
         if (cancelled) return;
-        setReview(undefined);
+        move("close", CLOSED);
         setResults([
           "This attempt can’t be retried. Check the original notes.",
         ]);
@@ -633,76 +672,62 @@ export default function StudioCleanup({
     return (): void => {
       cancelled = true;
     };
-  }, [api, review, reload]);
-  async function retryAttempt(): Promise<void> {
-    if (review?.kind !== "retry" || !review.details || busy) return;
-    setBusy(true);
-    try {
-      await api.cleanup.retryCleanup(review.ticket);
-      setResults(["Retry queued. The refined note is not ready yet."]);
-    } catch {
-      // A lost confirmation response may mean a paid retry is already queued. Never resend it automatically.
-      setResults([
-        "Couldn’t confirm whether the retry started. Check before trying again.",
-      ]);
-    } finally {
-      setBusy(false);
-      setReview(undefined);
-      reload(0);
-    }
+  }, [api, checked, move, reload]);
+  /** Do what was agreed to, say how it went, and list what is left. */
+  async function carryOut(agreed: CleanupReview): Promise<void> {
+    if (confirmation.kind !== "asking") return;
+    move("confirm", { kind: "doing", review: agreed });
+    setResults(await outcomeOf(agreed));
+    move("close", CLOSED);
+    reload(0);
   }
-  async function replaceAttachment(): Promise<void> {
-    if (review?.kind !== "replace" || busy) return;
-    setBusy(true);
-    try {
-      await api.cleanup.replaceCleanupAttachment(review.copy.ticket);
-      setResults([
-        `Updated ${review.draft} to use ${fileLabel(review.copy.newer)}. Both files were kept.`,
-      ]);
-    } catch (error) {
-      setResults([
-        error instanceof ApiError && error.status === 409
-          ? "The draft or files changed, or access expired. Review them again."
-          : "Couldn’t confirm the update. Check the draft before trying again.",
-      ]);
-    } finally {
-      setBusy(false);
-      setReview(undefined);
-      reload(0);
+  async function outcomeOf(agreed: CleanupReview): Promise<string[]> {
+    if (agreed.kind === "retry") {
+      try {
+        await api.cleanup.retryCleanup(agreed.ticket);
+        return ["Retry queued. The refined note is not ready yet."];
+      } catch {
+        // A lost confirmation response may mean a paid retry is already queued. Never resend it automatically.
+        return [
+          "Couldn’t confirm whether the retry started. Check before trying again.",
+        ];
+      }
     }
-  }
-  async function remove(): Promise<void> {
-    if (!review || review.kind === "retry" || review.kind === "replace" || busy)
-      return;
-    setBusy(true);
+    if (agreed.kind === "replace") {
+      try {
+        await api.cleanup.replaceCleanupAttachment(agreed.copy.ticket);
+        return [
+          `Updated ${agreed.draft} to use ${fileLabel(agreed.copy.newer)}. Both files were kept.`,
+        ];
+      } catch (error) {
+        return [
+          error instanceof ApiError && error.status === 409
+            ? "The draft or files changed, or access expired. Review them again."
+            : "Couldn’t confirm the update. Check the draft before trying again.",
+        ];
+      }
+    }
     try {
       const response = await api.cleanup.removeCleanup(
-        review.items.map((item) => item.ticket),
+        agreed.items.map((item) => item.ticket),
       );
-      setResults(
-        review.items.map(({ ticket, label }) => {
-          const item = response.find((r) => r.ticket === ticket);
-          if (item?.status === "removed") return `Removed: ${label}`;
-          if (item?.status !== "kept")
-            return `Couldn’t verify removal: ${label}`;
-          const reason =
-            item.reason === "used"
-              ? "a link was found"
-              : item.reason === "permission"
-                ? "you no longer have permission"
-                : "the file or its eligibility changed";
-          return `Kept — ${reason}: ${label}`;
-        }),
-      );
+      return agreed.items.map(({ ticket, label }) => {
+        const item = response.find((r) => r.ticket === ticket);
+        if (item?.status === "removed") return `Removed: ${label}`;
+        if (item?.status !== "kept") return `Couldn’t verify removal: ${label}`;
+        const reason =
+          item.reason === "used"
+            ? "a link was found"
+            : item.reason === "permission"
+              ? "you no longer have permission"
+              : "the file or its eligibility changed";
+        return `Kept — ${reason}: ${label}`;
+      });
     } catch {
       // A failed response can follow a partial commit. Refresh rather than guessing which files were removed.
-      setResults([
+      return [
         "We couldn’t confirm removal. Check the refreshed list before trying again.",
-      ]);
-    } finally {
-      setBusy(false);
-      setReview(undefined);
-      reload(0);
+      ];
     }
   }
   return (
@@ -732,7 +757,7 @@ export default function StudioCleanup({
           </Button>
         </div>
       )}
-      {error ? (
+      {listing.kind === "failed" ? (
         <p role="alert">
           We couldn’t check every file.{" "}
           <Button variant="outline" onClick={() => reload(0)}>
@@ -802,23 +827,25 @@ export default function StudioCleanup({
           </details>
         </>
       )}
-      {review?.kind === "retry" && (
+      {(checked !== undefined || review?.kind === "retry") && (
         <ConfirmDialog
           mark="↻"
           title="Retry this refinement?"
           titleId="cleanup-retry"
           pending={busy}
           cancelLabel="Cancel"
-          confirmLabel={review.details ? "Queue retry" : null}
-          onCancel={() => setReview(undefined)}
-          onConfirm={() => void retryAttempt()}
+          confirmLabel={review ? "Queue retry" : null}
+          onCancel={() => move("close", CLOSED)}
+          onConfirm={() => {
+            if (review) void carryOut(review);
+          }}
         >
           <div aria-live="polite">
-            {review.details ? (
+            {review?.kind === "retry" ? (
               <>
-                <p>{review.details.summary}</p>
+                <p>{review.summary}</p>
                 <div className={css("", s.list)}>
-                  {review.details.preview.split("\n").map((line, i) => (
+                  {review.preview.split("\n").map((line, i) => (
                     <div key={i}>{line}</div>
                   ))}
                 </div>
@@ -838,8 +865,8 @@ export default function StudioCleanup({
           pending={busy}
           cancelLabel="Cancel"
           confirmLabel="Update draft"
-          onCancel={() => setReview(undefined)}
-          onConfirm={() => void replaceAttachment()}
+          onCancel={() => move("close", CLOSED)}
+          onConfirm={() => void carryOut(review)}
         >
           <p>
             Use the newer copy in <strong>{review.draft}</strong>?
@@ -868,8 +895,8 @@ export default function StudioCleanup({
           }
           confirmVariant="danger"
           pending={busy}
-          onCancel={() => setReview(undefined)}
-          onConfirm={() => void remove()}
+          onCancel={() => move("close", CLOSED)}
+          onConfirm={() => void carryOut(review)}
         >
           <p>
             {review.kind === "attempt"

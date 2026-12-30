@@ -1,6 +1,6 @@
 /** @jsxImportSource react */
 import { ROOM_WINDOW, type Room } from "@brains/contracts";
-import { Button } from "@brains/app-ui-react";
+import { Button, useAction } from "@brains/app-ui-react";
 import { useEffect, useRef, useState, type ReactElement } from "react";
 import type { RoomMissedAnswer } from "../../src/room-missed";
 import { useStudioApi } from "./studio-api-context";
@@ -35,24 +35,25 @@ export function RoomMissed(props: {
   const { room, news, isAsked = false, onClose } = props;
   const api = useStudioApi();
   const asked = useRef<AbortController>(null);
-  const [state, setState] = useState<
-    "offered" | "asking" | "failed" | "closed" | RoomMissedAnswer
-  >("offered");
+  const [isClosed, setClosed] = useState(false);
+  /** Offered while it rests, and done with what the brain told. */
+  const telling = useAction<RoomMissedAnswer, string>();
   const tell = (): void => {
-    const controller = new AbortController();
-    asked.current = controller;
-    setState("asking");
-    api.rooms
-      .missedInRoom({ roomId: room.id, after: news.after }, controller.signal)
-      .then(
-        (answer) => {
-          if (!controller.signal.aborted)
-            setState(!answer.isAll && answer.count === 0 ? "failed" : answer);
-        },
-        () => {
-          if (!controller.signal.aborted) setState("failed");
-        },
-      );
+    const failed = "The brain could not answer just now.";
+    void telling.run(
+      async () => {
+        const controller = new AbortController();
+        asked.current = controller;
+        const answer = await api.rooms.missedInRoom(
+          { roomId: room.id, after: news.after },
+          controller.signal,
+        );
+        return !answer.isAll && answer.count === 0
+          ? { failed }
+          : { done: answer };
+      },
+      { failed },
+    );
   };
   const start = useRef(isAsked ? tell : undefined);
   useEffect(() => {
@@ -63,7 +64,7 @@ export function RoomMissed(props: {
     room.access === "ready" &&
     room.kind !== "brain" &&
     room.people.some(({ is }) => is === "brain");
-  if (!isTellable || state === "closed") return null;
+  if (!isTellable || isClosed) return null;
   if (!isAsked && news.count < WORTH_TELLING) return null;
   const close = (
     <Button
@@ -73,36 +74,35 @@ export function RoomMissed(props: {
       aria-label="Close what you missed"
       onClick={() => {
         asked.current?.abort();
-        setState("closed");
+        setClosed(true);
         onClose?.();
       }}
     >
       ×
     </Button>
   );
-  if (typeof state === "string") {
-    const said =
-      state === "failed"
-        ? "The brain could not answer just now."
-        : `${news.count >= ROOM_WINDOW ? `${ROOM_WINDOW} or more` : news.count} new messages since you were here.`;
+  if (telling.state.kind !== "done")
     return (
       <div className={chatClass("studio-room-missed", roomStyles.missed)}>
         <p role="status" className={chatClass("", roomStyles.missedText)}>
-          {state === "asking" ? "Reading what you missed…" : said}
+          {telling.running
+            ? "Reading what you missed…"
+            : (telling.failure ??
+              `${news.count >= ROOM_WINDOW ? `${ROOM_WINDOW} or more` : news.count} new messages since you were here.`)}
         </p>
         <Button
           type="button"
           variant="secondary"
           size="sm"
-          disabled={state === "asking"}
+          disabled={telling.running}
           onClick={tell}
         >
-          {state === "failed" ? "Try again" : "What did I miss?"}
+          {telling.failure ? "Try again" : "What did I miss?"}
         </Button>
         {close}
       </div>
     );
-  }
+  const answer = telling.state.said;
   return (
     <section
       aria-label="What you missed"
@@ -112,24 +112,24 @@ export function RoomMissed(props: {
         <strong>
           {news.count ? "While you were away" : "Recent discussion"}
         </strong>
-        {state.points.length > 0 ? (
+        {answer.points.length > 0 ? (
           <ul className={chatClass("", roomStyles.missedPoints)}>
-            {state.points.map((point) => (
+            {answer.points.map((point) => (
               <li key={point}>{point}</li>
             ))}
           </ul>
         ) : (
           <p className={chatClass("", roomStyles.missedPoints)}>
-            {state.isAll
+            {answer.isAll
               ? "Nothing that needs you."
               : "Nothing stood out in the messages I could read."}
           </p>
         )}
         <small>
-          Only you see this. Made from {state.isAll ? "the " : ""}
-          {state.count} {news.count ? "new" : "recent"}{" "}
-          {state.count === 1 ? "message" : "messages"}.
-          {!state.isAll && " Some messages were left out."}
+          Only you see this. Made from {answer.isAll ? "the " : ""}
+          {answer.count} {news.count ? "new" : "recent"}{" "}
+          {answer.count === 1 ? "message" : "messages"}.
+          {!answer.isAll && " Some messages were left out."}
         </small>
       </div>
       {close}

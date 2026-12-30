@@ -260,7 +260,6 @@ export function StudioChatWorkspace(
     sessionId: props.sessionId,
     draftKey,
     currentDraftKey,
-    mountedRef,
     blocked: archiveBlocked,
     setSending,
     navigateToSession,

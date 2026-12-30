@@ -1,3 +1,4 @@
+import { stepped } from "@brains/utils/state-machine";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AUTH_ACCOUNT_MUTATION_ACTIONS,
@@ -9,7 +10,6 @@ import {
   type AuthAccountSnapshot,
 } from "@brains/contracts";
 import { getErrorMessage } from "@brains/utils/error";
-import { stepped } from "../stepped";
 import {
   accountActivityMachine,
   type AccountActivity,

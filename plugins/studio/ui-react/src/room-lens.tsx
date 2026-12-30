@@ -1,5 +1,5 @@
 /** @jsxImportSource react */
-import { Button } from "@brains/app-ui-react";
+import { Button, useAction } from "@brains/app-ui-react";
 import {
   ROOM_MARKS,
   type Room,
@@ -250,7 +250,7 @@ export function RoomMessageActions({
 }): ReactElement {
   const api = useStudioApi();
   const [expanded, toggle] = useState(false);
-  const [state, setState] = useState<"ready" | "saving" | "uncertain">("ready");
+  const marking = useAction();
   const own = room.people.find((p) => p.is === "you")?.id;
   const canMark = room.access === "ready" && !!own;
   return (
@@ -269,7 +269,7 @@ export function RoomMessageActions({
           type="button"
           variant="ghost"
           size="sm"
-          disabled={state === "saving"}
+          disabled={marking.running}
           aria-expanded={expanded}
           onClick={() => toggle(!expanded)}
         >
@@ -296,26 +296,28 @@ export function RoomMessageActions({
             variant={mine ? "secondary" : "ghost"}
             size="sm"
             aria-pressed={mine}
-            disabled={!canMark || state !== "ready"}
+            disabled={!canMark || marking.state.kind !== "resting"}
             title={names || label}
             aria-label={label}
             onClick={async () => {
-              if (!own || state !== "ready") return;
+              if (!own || marking.failure) return;
               const mark = { target: message.id, symbol, on: !mine };
-              setState("saving");
-              try {
-                const id = await api.rooms.markInRoom({
-                  roomId: room.id,
-                  sendId: crypto.randomUUID(),
-                  mark,
-                });
-                accepted({ ...mark, id, from: own });
-                setState("ready");
-                toggle(false);
-              } catch {
-                // Matrix may have accepted the mark before the response was lost. Never toggle it again on a guess.
-                setState("uncertain");
-              }
+              await marking.run(
+                async () => {
+                  const id = await api.rooms.markInRoom({
+                    roomId: room.id,
+                    sendId: crypto.randomUUID(),
+                    mark,
+                  });
+                  accepted({ ...mark, id, from: own });
+                  toggle(false);
+                },
+                {
+                  // Matrix may have accepted the mark before the response was lost. Never toggle it again on a guess.
+                  failed:
+                    "Could not confirm this change. Reopen the room to check.",
+                },
+              );
             }}
           >
             {symbol === "pin" && entries.length && !expanded ? "Pinned" : label}
@@ -324,11 +326,7 @@ export function RoomMessageActions({
         );
       })}
       {expanded && <small>Visible to everyone in this Studio room.</small>}
-      {state === "uncertain" && (
-        <small role="alert">
-          Could not confirm this change. Reopen the room to check.
-        </small>
-      )}
+      {marking.failure && <small role="alert">{marking.failure}</small>}
     </div>
   );
 }

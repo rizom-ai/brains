@@ -1,5 +1,5 @@
 import { useState, type ReactElement } from "react";
-import { Button } from "@brains/app-ui-react";
+import { Button, useAction } from "@brains/app-ui-react";
 import type { ChatCanvas } from "@brains/contracts/chat";
 import { studioRoomPath } from "../../src/chat-workspace";
 import { evidenceKey, replyKey } from "../../src/room-plan-contract";
@@ -95,50 +95,46 @@ export function ApplicationCheck({
   sources: NonNullable<ChatCanvas["application"]>;
 }): ReactElement {
   const api = useStudioApi();
-  const [checking, busy] = useState(false);
-  const [notice, tell] = useState("");
-  const check = async (): Promise<void> => {
-    busy(true);
-    tell("");
-    try {
-      const entries = await Promise.all(
-        sources.map((s) =>
-          api.fetchEntity(s.entityType, s.id, studioPrincipalId()),
-        ),
-      );
-      const changed = sources.filter(
-        (s, i) => entries[i]?.updated !== s.updated,
-      );
-      const affected = [
-        ...new Set(changed.flatMap((s) => s.requirements ?? [])),
-      ].sort((a, b) => a - b);
-      tell(
-        changed.length
-          ? `Sources changed. Review ${affected.length ? `requirements ${affected.join(", ")}` : "the draft"} again.`
-          : "Referenced versions match. This does not verify the claims.",
-      );
-    } catch {
-      // Missing, forbidden and interrupted reads all leave the check incomplete.
-      // Do not reveal which source is now inaccessible or discard the draft.
-      tell(
-        "Cannot check every source. Review the project again before using the draft.",
-      );
-    } finally {
-      busy(false);
-    }
-  };
+  const checking = useAction();
+  const check = (): Promise<boolean> =>
+    checking.run(
+      async () => {
+        const entries = await Promise.all(
+          sources.map((s) =>
+            api.fetchEntity(s.entityType, s.id, studioPrincipalId()),
+          ),
+        );
+        const changed = sources.filter(
+          (s, i) => entries[i]?.updated !== s.updated,
+        );
+        const affected = [
+          ...new Set(changed.flatMap((s) => s.requirements ?? [])),
+        ].sort((a, b) => a - b);
+        return {
+          done: changed.length
+            ? `Sources changed. Review ${affected.length ? `requirements ${affected.join(", ")}` : "the draft"} again.`
+            : "Referenced versions match. This does not verify the claims.",
+        };
+      },
+      {
+        // Missing, forbidden and interrupted reads all leave the check incomplete.
+        // Do not reveal which source is now inaccessible or discard the draft.
+        failed:
+          "Cannot check every source. Review the project again before using the draft.",
+      },
+    );
   return (
     <>
       <Button
         type="button"
         variant="outline"
         size="sm"
-        disabled={checking}
+        disabled={checking.running}
         onClick={() => void check()}
       >
         Check {sources.length} sources
       </Button>
-      <span role="status">{notice}</span>
+      <span role="status">{checking.said}</span>
     </>
   );
 }

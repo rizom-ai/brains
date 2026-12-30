@@ -1,4 +1,5 @@
 /** @jsxImportSource react */
+import { stepped } from "@brains/utils/state-machine";
 import { Button, Input, Switch } from "@brains/app-ui-react";
 import type {
   AuthAccountAppPassword,
@@ -10,7 +11,6 @@ import {
   accountStyles as accountLayout,
 } from "../studio-account.styles";
 import { aiToolsStyles as s } from "../studio-ai-tools.styles";
-import { stepped } from "../stepped";
 import { ClientCard, Snippet } from "./account-ai-tools";
 import { accountDate } from "./account-format";
 import {

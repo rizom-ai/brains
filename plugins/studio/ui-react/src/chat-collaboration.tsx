@@ -1,18 +1,23 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState, type ReactElement } from "react";
-import { Button, NativeSelect } from "@brains/app-ui-react";
+import { Button, NativeSelect, useAction } from "@brains/app-ui-react";
+import { stepped } from "@brains/utils/state-machine";
 import { z } from "@brains/utils/zod";
 import type { ChatClient } from "@brains/contracts/chat";
 import {
   studioChatWorkspacePath,
   studioRoomPath,
 } from "../../src/chat-workspace";
-import { destination, type Proposal } from "../../src/chat-request";
+import { destination } from "../../src/chat-request";
 import { useStudioApi } from "./studio-api-context";
 import { studioPrincipalId } from "./ui-utils";
 import { ApiError } from "./api-errors";
 import { ApplicationChanges } from "./application-changes";
 import { applicationBody } from "./application-revision";
+import {
+  colleagueMessageMachine,
+  type ColleagueMessage,
+} from "./colleague-message-machine";
 import { colleagueRoom, directRooms, roomLabels } from "./direct-rooms";
 import { useRoomPlan } from "./use-room-plan";
 import { useChatCanvas, type ChatCanvas } from "./use-chat-canvas";
@@ -131,43 +136,52 @@ export function Collaboration({
   const [chosen, choose] = useState<string>();
   const roomId = chosen ?? colleagueRoom(rooms, colleague)?.id ?? "";
   const [text, edit] = useState(request ?? "");
-  const [pending, setPending] = useState<Proposal>();
-  const [busy, wait] = useState(false);
-  const [notice, tell] = useState("");
-  const [uncertain, lock] = useState(false);
+  const [message, setMessage] = useState<ColleagueMessage>({ kind: "writing" });
+  const move = (
+    step: Parameters<typeof colleagueMessageMachine.next>[1],
+    next: ColleagueMessage,
+  ): void =>
+    setMessage((now) => stepped(colleagueMessageMachine, now, step, next));
+  const pending = message.kind === "writing" ? undefined : message.proposal;
+  const doing = useAction();
   const [opened, open] = useState(false);
   const [follow, show] = useState(false);
   const selected = rooms.find((r) => r.id === roomId);
   const run = async (
-    work: () => Promise<void>,
-    sending = false,
+    work: () => Promise<{ failed: string } | void>,
   ): Promise<void> => {
-    if (busy || studioPrincipalId() !== owner) return;
-    wait(true);
-    tell("");
+    if (studioPrincipalId() === owner)
+      await doing.run(work, {
+        failed: "Unavailable or changed. Check the sources and try again.",
+      });
+  };
+  const send = async (id: string): Promise<{ failed: string } | void> => {
     try {
-      await work();
+      const { proposal } = await api.rooms.roomPlan(owner, {
+        kind: "send",
+        session,
+        id,
+      });
+      if (!proposal?.messageId) throw new Error("Unconfirmed");
+      move("arrive", { kind: "sent", proposal });
     } catch (error) {
-      if (!sending) {
-        tell("Unavailable or changed. Check the sources and try again.");
-      } else if (
+      if (
         error instanceof ApiError &&
         error.status === 409 &&
         error.code !== "unconfirmed"
       ) {
         // The brain refused it before anything left.
-        setPending(undefined);
-        tell(
-          "Not sent: ten minutes passed or the conversation changed. Review it again.",
-        );
-      } else {
-        lock(true);
-        tell(
-          "Delivery unconfirmed. Check the conversation before sending anything else.",
-        );
+        move("takeBack", { kind: "writing" });
+        return {
+          failed:
+            "Not sent: ten minutes passed or the conversation changed. Review it again.",
+        };
       }
-    } finally {
-      wait(false);
+      if (pending) move("doubt", { kind: "unconfirmed", proposal: pending });
+      return {
+        failed:
+          "Delivery unconfirmed. Check the conversation before sending anything else.",
+      };
     }
   };
   const body = applicationBody(review.requirements);
@@ -193,17 +207,17 @@ export function Collaboration({
       size="sm"
       type="button"
       variant={isMain ? "default" : "outline"}
-      disabled={busy || disabled}
+      disabled={doing.running || disabled}
       onClick={action}
     >
       {label}
     </Button>
   );
-  const start = async (): Promise<void> => {
-    if (!(await canvas.flush(true)) || canvas.hasDocument()) {
-      tell("Check the open canvas first. Your draft is unchanged.");
-      return;
-    }
+  const start = async (): Promise<{ failed: string } | void> => {
+    if (!(await canvas.flush(true)) || canvas.hasDocument())
+      return {
+        failed: "Check the open canvas first. Your draft is unchanged.",
+      };
     const entries = await Promise.all(
       refs.map((r) => api.fetchEntity(r.entityType, r.id, owner)),
     );
@@ -230,7 +244,7 @@ export function Collaboration({
       : review.requirements.every((r) => r.draft));
   const canFollow = plan !== undefined && !monitor;
   // Nothing to do next: no box with only a way to close it.
-  if (!composing && !notice && !rooms.length && !hasDraft && !canFollow)
+  if (!composing && !doing.failure && !rooms.length && !hasDraft && !canFollow)
     return null;
   return (
     <section
@@ -321,7 +335,7 @@ export function Collaboration({
                   className={chatClass("", chatLayout.findField)}
                   aria-label="Proposed message"
                   maxLength={1500}
-                  disabled={busy}
+                  disabled={doing.running}
                   value={text}
                   onChange={(e) => edit(e.target.value)}
                 />
@@ -343,7 +357,10 @@ export function Collaboration({
                           destination(rooms, roomId, selected.directRecipient)
                       )
                         throw new Error("Recipient changed");
-                      setPending(result.proposal);
+                      move("review", {
+                        kind: "reviewing",
+                        proposal: result.proposal,
+                      });
                     }),
                   !selected || !text.trim(),
                   true,
@@ -384,21 +401,11 @@ export function Collaboration({
                 value={pending.text}
               />
             )}
-            {!pending.claimed && !uncertain ? (
+            {message.kind === "reviewing" ? (
               <>
                 {button(
                   "Send",
-                  () =>
-                    void run(async () => {
-                      const result = await api.rooms.roomPlan(owner, {
-                        kind: "send",
-                        session,
-                        id: pending.id,
-                      });
-                      if (!result.proposal?.messageId)
-                        throw new Error("Unconfirmed");
-                      setPending(result.proposal);
-                    }, true),
+                  () => void run(() => send(pending.id)),
                   false,
                   true,
                 )}
@@ -413,7 +420,7 @@ export function Collaboration({
                             id: pending.id,
                             session,
                           });
-                          setPending(undefined);
+                          move("takeBack", { kind: "writing" });
                           if (label === "Cancel") compose(false);
                         }),
                     )}
@@ -426,7 +433,7 @@ export function Collaboration({
           </>
         )}
       </div>
-      {notice && <p role="status">{notice}</p>}
+      {doing.failure && <p role="status">{doing.failure}</p>}
     </section>
   );
 }

@@ -1,5 +1,5 @@
-import { Button } from "@brains/app-ui-react";
-import { useRef, useState, type ReactElement } from "react";
+import { Button, useAction } from "@brains/app-ui-react";
+import { useRef, type ReactElement } from "react";
 import {
   styles,
   type Style,
@@ -10,6 +10,12 @@ import { useStudioApi } from "./studio-api-context";
 import { studioPrincipalId } from "./ui-utils";
 import { chatClass, chatLayout } from "./studio-chat-layout.styles";
 
+/** The choices as they were last read or saved, and what there is to say. */
+interface Preferences {
+  readonly read: StyleResult;
+  readonly notice: string;
+}
+
 export function ReviewPreferences({
   session,
   correction,
@@ -19,49 +25,52 @@ export function ReviewPreferences({
 }): ReactElement {
   const api = useStudioApi();
   const owner = useRef(studioPrincipalId()).current;
-  const [current, show] = useState<StyleResult>();
-  const [notice, tell] = useState("");
-  const [busy, wait] = useState(false);
-  const lock = useRef(false);
+  const loading = useAction<Preferences, string>();
+  const { said } = loading;
+  const shown = typeof said === "object" ? said : undefined;
+  const current = shown?.read;
+  const busy = loading.running;
   async function load(input: {
     save?: ReviewStyle;
     correction?: string;
   }): Promise<void> {
-    if (lock.current || !owner || owner !== studioPrincipalId()) return;
-    lock.current = true;
-    wait(true);
-    try {
-      const result = await api.rooms.reviewStyle(owner, {
-        kind: "review-style",
-        session,
-        ...input,
-      });
-      if (owner !== studioPrincipalId()) return;
-      // What the message asked for stays on offer while one of it is saved.
-      show((before) => ({
-        ...result,
-        suggestions:
-          result.suggestions ?? (input.save ? before?.suggestions : undefined),
-      }));
-      tell(
-        input.save
-          ? "Private preferences updated."
-          : !result.suggestions
-            ? ""
-            : !result.suggestions.length
-              ? "No lasting writing preference found. Nothing saved."
-              : result.suggestions.every((s) => result.choices.includes(s))
-                ? "Already remembered."
-                : "",
-      );
-    } catch {
-      // A lost write response is ambiguous. Discard stale choices and require a fresh read.
-      show(undefined);
-      tell("Could not confirm preferences. Check again before making changes.");
-    } finally {
-      lock.current = false;
-      wait(false);
-    }
+    if (!owner || owner !== studioPrincipalId()) return;
+    await loading.run(
+      async () => {
+        const result = await api.rooms.reviewStyle(owner, {
+          kind: "review-style",
+          session,
+          ...input,
+        });
+        if (owner !== studioPrincipalId()) return shown && { done: shown };
+        return {
+          done: {
+            read: {
+              ...result,
+              // What the message asked for stays on offer while one of it is saved.
+              suggestions:
+                result.suggestions ??
+                (input.save ? current?.suggestions : undefined),
+            },
+            notice: input.save
+              ? "Private preferences updated."
+              : !result.suggestions
+                ? ""
+                : !result.suggestions.length
+                  ? "No lasting writing preference found. Nothing saved."
+                  : result.suggestions.every((s) => result.choices.includes(s))
+                    ? "Already remembered."
+                    : "",
+          },
+        };
+      },
+      {
+        // A lost write response is ambiguous. Discard stale choices and require a fresh read.
+        failed:
+          "Could not confirm preferences. Check again before making changes.",
+        saying: shown,
+      },
+    );
   }
   const offered = current?.suggestions?.filter(
     (suggestion) => !current.choices.includes(suggestion),
@@ -119,7 +128,9 @@ export function ReviewPreferences({
           )}
         </>
       )}
-      <span role="status">{busy ? "Checking…" : notice}</span>
+      <span role="status">
+        {busy ? "Checking…" : (loading.failure ?? shown?.notice)}
+      </span>
     </div>
   );
 }

@@ -9,6 +9,13 @@ import {
   type ReactElement,
 } from "react";
 import type { ReviewView, ReviewInput } from "../../src/room-review-contract";
+import {
+  listening,
+  read,
+  reading,
+  resting,
+  type ReviewWork,
+} from "./room-review-machine";
 import { studioRoomPath } from "../../src/chat-workspace";
 import { useStudioApi } from "./studio-api-context";
 import { studioPrincipalId } from "./ui-utils";
@@ -60,10 +67,12 @@ export function DiscussionReview({
   const [draft, revise] = useState("");
   /** When the meeting began; its minutes cover nothing said before. */
   const [since, begin] = useState<number>();
-  const [live, setLive] = useState(false);
+  /** What the last check that worked found; a later failure keeps it. */
   const [view, setView] = useState<ReviewView>();
-  const [notice, tell] = useState("");
-  const [busy, wait] = useState(false);
+  const [work, setWork] = useState<ReviewWork>({ kind: "resting" });
+  const busy = work.kind === "checking" || work.kind === "updating";
+  const live = work.kind === "listening" || work.kind === "updating";
+  const tell = (said: string): void => setWork((now) => ({ ...now, said }));
   const request = useRef<AbortController | undefined>(undefined);
   const last = useRef(latest);
   const remaining = useRef(10);
@@ -72,8 +81,7 @@ export function DiscussionReview({
     const control = new AbortController();
     request.current = control;
     last.current = latest;
-    wait(true);
-    tell("");
+    setWork(reading);
     try {
       const result = await api.rooms.reviewRoom(
         owner,
@@ -81,7 +89,9 @@ export function DiscussionReview({
         { kind, agenda, personal, since },
         control.signal,
       );
-      if (control.signal.aborted || owner !== studioPrincipalId()) return;
+      if (control.signal.aborted) return;
+      setWork(read);
+      if (owner !== studioPrincipalId()) return;
       setView(result);
       if (!meeting)
         revise(
@@ -94,17 +104,15 @@ export function DiscussionReview({
         );
     } catch {
       // Stop autonomous updates on errors, but keep what earlier ones found.
-      if (!control.signal.aborted) {
-        setLive(false);
-        tell(
-          "Could not check the discussion. Check your room access and try again.",
+      if (!control.signal.aborted)
+        setWork((now) =>
+          resting(
+            now,
+            "Could not check the discussion. Check your room access and try again.",
+          ),
         );
-      }
     } finally {
-      if (request.current === control) {
-        request.current = undefined;
-        wait(false);
-      }
+      if (request.current === control) request.current = undefined;
     }
   }, [api, owner, latest, room.id, kind, agenda, personal, meeting, since]);
   useEffect(
@@ -128,8 +136,7 @@ export function DiscussionReview({
       )
         return;
       if (remaining.current <= 0) {
-        setLive(false);
-        tell("Automatic updates finished.");
+        setWork((now) => resting(now, "Automatic updates finished."));
         return;
       }
       remaining.current--;
@@ -140,8 +147,7 @@ export function DiscussionReview({
   const stop = (): void => {
     request.current?.abort();
     request.current = undefined;
-    wait(false);
-    setLive(false);
+    setWork((now) => resting(now));
   };
   return (
     <section
@@ -203,7 +209,7 @@ export function DiscussionReview({
                 remaining.current = 10;
                 setView(undefined);
                 begin(Date.now());
-                setLive(true);
+                setWork(listening);
               }}
             >
               Start live minutes
@@ -235,10 +241,10 @@ export function DiscussionReview({
       <small role="status">
         {busy
           ? "Checking discussion…"
-          : notice ||
+          : (work.said ??
             (view
               ? `${view.count} messages${view.partial ? " · incomplete history" : ""} · ${view.points.length} supported points`
-              : "")}
+              : ""))}
       </small>
       {view && !meeting && !commitments && (
         <Textarea

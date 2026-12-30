@@ -1,19 +1,20 @@
 /** @jsxImportSource react */
 import * as stylex from "@stylexjs/stylex";
 import { Button } from "@brains/app-ui-react";
+import { stepped } from "@brains/utils/state-machine";
 import { useId, useState, type ReactElement } from "react";
 import { saveTextFile } from "./ui-utils";
 import { FORM_FILE_MAX_TEXT } from "../../src/form-file-contract";
 import { keyFrom } from "./form-comparisons";
 import { readCsv, writeCsv } from "./form-csv";
 import { formEditorStyles as s } from "./form-editor.styles";
+import { formFileMachine, type FormFile } from "./form-file-machine";
 import {
   describeChange,
   placedChanges,
   sheetChanges,
   sheetRows,
   type FormChange,
-  type NotPlaced,
   type Sheet,
 } from "./form-sheets";
 import { getErrorMessage } from "@brains/utils/error";
@@ -29,19 +30,7 @@ import { StudioStatus } from "./studio-status";
  * save keeps it.
  */
 
-type Review =
-  | { kind: "none" }
-  | { kind: "reading"; file: string }
-  | { kind: "failed"; file: string; error: string }
-  | { kind: "refused"; file: string; refusals: string[] }
-  | {
-      kind: "changes";
-      file: string;
-      /** Read by the brain from the owner's own file, not a sheet. */
-      read: boolean;
-      changes: FormChange[];
-      notPlaced: NotPlaced[];
-    };
+const NONE: FormFile = { kind: "none" };
 
 /** Hand a text to the browser as a file to save. */
 const shown = (value: string | number | undefined): string =>
@@ -68,12 +57,12 @@ export function SheetBar(props: {
   const api = useStudioApi();
   const sheetInputId = useId();
   const ownInputId = useId();
-  const [review, setReview] = useState<Review>({ kind: "none" });
-  const [dropped, setDropped] = useState<ReadonlySet<number>>(new Set());
-  const show = (next: Review): void => {
-    setDropped(new Set());
-    setReview(next);
-  };
+  const [review, setReview] = useState<FormFile>(NONE);
+  const move = (
+    step: Parameters<typeof formFileMachine.next>[1],
+    next: FormFile,
+  ): void => setReview((now) => stepped(formFileMachine, now, step, next));
+  const close = (): void => move("close", NONE);
   const fileName = [
     keyFrom(props.title, new Set()),
     props.file,
@@ -84,33 +73,37 @@ export function SheetBar(props: {
       props.sheet,
       readCsv(await file.text()),
     );
-    show(
-      refusals.length > 0
-        ? { kind: "refused", file: file.name, refusals }
-        : {
-            kind: "changes",
-            file: file.name,
-            read: false,
-            changes,
-            notPlaced: [],
-          },
-    );
+    if (refusals.length > 0)
+      move("refuse", { kind: "refused", file: file.name, refusals });
+    else
+      move("propose", {
+        kind: "changes",
+        file: file.name,
+        read: false,
+        changes,
+        notPlaced: [],
+        dropped: new Set(),
+      });
   };
   const read = async (file: File): Promise<void> => {
     const text = await file.text();
     if (text.trim() === "") {
-      show({ kind: "failed", file: file.name, error: "The file is empty." });
+      move("fail", {
+        kind: "failed",
+        file: file.name,
+        error: "The file is empty.",
+      });
       return;
     }
     if (text.length > FORM_FILE_MAX_TEXT) {
-      show({
+      move("fail", {
         kind: "failed",
         file: file.name,
         error: `The file is too long to read: ${String(text.length)} characters, where ${String(FORM_FILE_MAX_TEXT)} fit. Bring in the part with the ${props.noun}.`,
       });
       return;
     }
-    show({ kind: "reading", file: file.name });
+    move("read", { kind: "reading", file: file.name });
     try {
       const answer = await api.readFormFile({
         file: { name: file.name, text },
@@ -123,15 +116,16 @@ export function SheetBar(props: {
         },
       });
       const placed = placedChanges(props.sheet, answer.placed);
-      show({
+      move("answer", {
         kind: "changes",
         file: file.name,
         read: true,
         changes: placed.changes,
         notPlaced: [...answer.notPlaced, ...placed.notPlaced],
+        dropped: new Set(),
       });
     } catch (error) {
-      show({
+      move("fail", {
         kind: "failed",
         file: file.name,
         error: getErrorMessage(error, "The brain could not read it."),
@@ -140,7 +134,7 @@ export function SheetBar(props: {
   };
   const kept =
     review.kind === "changes"
-      ? review.changes.filter((_, index) => !dropped.has(index))
+      ? review.changes.filter((_, index) => !review.dropped.has(index))
       : [];
   return (
     <div {...stylex.props(s.sheet)} data-form-sheet={props.file}>
@@ -168,6 +162,7 @@ export function SheetBar(props: {
               id={sheetInputId}
               type="file"
               accept=".csv,text/csv,text/plain"
+              disabled={review.kind === "reading"}
               {...stylex.props(s.fileInput)}
               onChange={(event) => {
                 const file = event.currentTarget.files?.[0];
@@ -207,12 +202,7 @@ export function SheetBar(props: {
               {review.file} was not read: {review.error}
             </span>
             <span>
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                onClick={() => show({ kind: "none" })}
-              >
+              <Button type="button" size="sm" variant="ghost" onClick={close}>
                 Close
               </Button>
             </span>
@@ -229,12 +219,7 @@ export function SheetBar(props: {
               <span key={refusal}>{refusal}</span>
             ))}
             <span>
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                onClick={() => show({ kind: "none" })}
-              >
+              <Button type="button" size="sm" variant="ghost" onClick={close}>
                 Close
               </Button>
             </span>
@@ -261,15 +246,14 @@ export function SheetBar(props: {
                     <label {...stylex.props(s.changeKeep)}>
                       <input
                         type="checkbox"
-                        checked={!dropped.has(index)}
-                        onChange={() =>
-                          setDropped((before) => {
-                            const next = new Set(before);
-                            if (next.has(index)) next.delete(index);
-                            else next.add(index);
-                            return next;
-                          })
-                        }
+                        checked={!review.dropped.has(index)}
+                        onChange={(event) => {
+                          const dropped = new Set(review.dropped);
+                          if (event.currentTarget.checked)
+                            dropped.delete(index);
+                          else dropped.add(index);
+                          move("choose", { ...review, dropped });
+                        }}
                       />
                       <span {...stylex.props(s.changeWhere)}>
                         {words.where}
@@ -304,18 +288,13 @@ export function SheetBar(props: {
                 size="sm"
                 onClick={() => {
                   props.apply(kept);
-                  show({ kind: "none" });
+                  close();
                 }}
               >
                 Apply {changeWord(kept.length)}
               </Button>
             )}
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              onClick={() => show({ kind: "none" })}
-            >
+            <Button type="button" size="sm" variant="ghost" onClick={close}>
               {review.changes.length > 0 ? "Discard" : "Close"}
             </Button>
           </div>

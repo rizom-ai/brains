@@ -1,4 +1,5 @@
 /** @jsxImportSource react */
+import { stepped } from "@brains/utils/state-machine";
 import { useEffect, useRef, useState, type ReactElement } from "react";
 import * as stylex from "@stylexjs/stylex";
 import {
@@ -7,6 +8,7 @@ import {
   Dialog,
   DialogContent,
   DialogTitle,
+  useAction,
 } from "@brains/app-ui-react";
 import { getErrorMessage } from "@brains/utils/error";
 import { audienceAcknowledgement, type EntityDetail } from "./api";
@@ -16,7 +18,6 @@ import {
   type ConflictRecovery,
   type RecoveryWay,
 } from "./conflict-recovery-machine";
-import { stepped } from "./stepped";
 import { useStudioApi } from "./studio-api-context";
 import { StudioStatus } from "./studio-status";
 
@@ -49,7 +50,8 @@ export function StudioConflictRecovery(props: {
     latest: null,
     error: null,
   });
-  const [copy, setCopy] = useState<"none" | "copied" | "unavailable">("none");
+  const copying = useAction();
+  const { clear: clearCopy } = copying;
   const { conflictId } = props;
   const loading = recovery.kind === "loading";
   const resolving = recovery.kind === "resolving";
@@ -66,10 +68,7 @@ export function StudioConflictRecovery(props: {
       ? recovery.latest
       : null;
   const refused = recovery.kind === "resting" ? recovery.error : null;
-  const error =
-    copy === "unavailable"
-      ? "Copy unavailable. Select Your version manually."
-      : refused;
+  const error = copying.failure ?? refused;
   const move = (
     step: Parameters<typeof conflictRecoveryMachine.next>[1],
     next: ConflictRecovery,
@@ -129,21 +128,26 @@ export function StudioConflictRecovery(props: {
     [],
   );
   const localVersion = rescueVersion(props.draft, props.body);
-  useEffect(() => setCopy("none"), [localVersion]);
-  const copyMine = async (): Promise<void> => {
-    setCopy("none");
-    try {
-      await navigator.clipboard.writeText(localVersion);
-      setCopy("copied");
-    } catch {
-      // Clipboard may be missing or denied; keep a selectable rescue copy.
-      setCopy("unavailable");
-      setOpen(true);
-    }
+  useEffect(clearCopy, [localVersion, clearCopy]);
+  const copyMine = (): Promise<boolean> => {
+    const failed = "Copy unavailable. Select Your version manually.";
+    return copying.run(
+      async () => {
+        try {
+          await navigator.clipboard.writeText(localVersion);
+        } catch {
+          // Clipboard may be missing or denied; keep a selectable rescue copy.
+          setOpen(true);
+          return { failed };
+        }
+        return { done: "Version copied, including properties and body." };
+      },
+      { failed },
+    );
   };
   const load = async (way: RecoveryWay): Promise<void> => {
     const generation = ++request.current;
-    if (copy === "unavailable") setCopy("none");
+    if (copying.failure) clearCopy();
     move("load", { kind: "loading", way });
     try {
       const entity = await api.fetchEntity(
@@ -207,10 +211,8 @@ export function StudioConflictRecovery(props: {
           Use latest version
         </Button>
       </div>
-      {copy === "copied" && (
-        <StudioStatus>
-          Version copied, including properties and body.
-        </StudioStatus>
+      {copying.state.kind === "done" && (
+        <StudioStatus>{copying.state.said}</StudioStatus>
       )}
       <Dialog
         open={open}

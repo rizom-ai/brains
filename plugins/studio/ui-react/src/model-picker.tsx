@@ -1,5 +1,5 @@
 /** @jsxImportSource react */
-import { Button, Input } from "@brains/app-ui-react";
+import { Button, Input, useAction } from "@brains/app-ui-react";
 import type { ConnectionType } from "@brains/contracts/owner-connection";
 import {
   modelCatalogSchema,
@@ -31,24 +31,23 @@ function useCatalog(
 ): {
   catalog: ModelCatalog;
   loading: boolean;
-  error: boolean;
+  /** What could not be read. */
+  failure: string | undefined;
   refresh: () => void;
 } {
   const api = useStudioApi();
   const { role, discover } = task;
   const { revision } = view;
-  const [catalog, setCatalog] = useState<ModelCatalog>(empty);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(false);
+  const { state, running, failure, run, forget } = useAction<
+    ModelCatalog,
+    string
+  >();
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     if (!discover?.length) return;
     const controller = new AbortController();
-    async function load(): Promise<void> {
-      setLoading(true);
-      setError(false);
-      setCatalog(empty);
-      try {
+    void run(
+      async () => {
         const response = await api.postJson(
           modelsPath,
           { action: "catalog", role, revision },
@@ -60,19 +59,22 @@ function useCatalog(
           },
         );
         if (!response.ok) throw new Error("Unavailable");
-        const result = modelCatalogSchema.parse(await response.json());
-        if (!controller.signal.aborted) setCatalog(result);
-      } catch {
-        // Keep explicit operator choices usable if discovery is offline.
-        if (!controller.signal.aborted) setError(true);
-      } finally {
-        if (!controller.signal.aborted) setLoading(false);
-      }
-    }
-    void load();
-    return (): void => controller.abort();
-  }, [api, revision, role, discover, attempt]);
-  return { catalog, loading, error, refresh: () => setAttempt((n) => n + 1) };
+        return { done: modelCatalogSchema.parse(await response.json()) };
+      },
+      // Keep explicit operator choices usable if discovery is offline.
+      { failed: "the model catalog" },
+    );
+    return (): void => {
+      controller.abort();
+      forget();
+    };
+  }, [api, revision, role, discover, attempt, run, forget]);
+  return {
+    catalog: state.kind === "done" ? state.said : empty,
+    loading: running,
+    failure,
+    refresh: () => setAttempt((n) => n + 1),
+  };
 }
 
 export function ModelPicker({
@@ -93,7 +95,7 @@ export function ModelPicker({
   const [query, setQuery] = useState("");
   const [setup, setSetup] = useState<string>();
   const [expanded, setExpanded] = useState<string[]>([]);
-  const { catalog, loading, error, refresh } = useCatalog(view, task);
+  const { catalog, loading, failure, refresh } = useCatalog(view, task);
   const { role, options, running, fallback, discover = [] } = task;
   const effort = role === "reasoningEffort";
   const current = view.choices[role];
@@ -173,12 +175,11 @@ export function ModelPicker({
           Checking available models…
         </span>
       )}
-      {(error || catalog.failed.length > 0) && (
+      {(failure !== undefined || catalog.failed.length > 0) && (
         <div role="status" className={detail}>
           Could not load{" "}
-          {error
-            ? "the model catalog"
-            : catalog.failed.map((id) => providerLabel(view, id)).join(", ")}
+          {failure ??
+            catalog.failed.map((id) => providerLabel(view, id)).join(", ")}
           .{" "}
           <Button variant="link" onClick={refresh}>
             Try again

@@ -1,4 +1,5 @@
 /** @jsxImportSource react */
+import { useAction } from "@brains/app-ui-react";
 import { useEffect, useState } from "react";
 import {
   ActionsCardSchema,
@@ -313,28 +314,22 @@ export function ConfirmationPart({
     readString(data, "description") ?? readString(data, "title");
   const approval = readValue(data, "approval");
   const approvalId = readString(data, "id") ?? readString(approval, "id");
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [decision, setDecision] = useState<"approved" | "declined" | null>(
-    null,
-  );
-  const [error, setError] = useState<string | null>(null);
+  /** Ends with what was decided. */
+  const deciding = useAction<"approved" | "declined", string>();
 
-  async function submitConfirmation(confirmed: boolean): Promise<void> {
-    setIsSubmitting(true);
-    setError(null);
-    try {
-      if (!approvalId) {
-        throw new Error("Missing approval id");
-      }
-      await addToolApprovalResponse({ id: approvalId, approved: confirmed });
-      setDecision(confirmed ? "approved" : "declined");
-    } catch (caught) {
-      setError(getErrorMessage(caught, "Confirmation failed"));
-    } finally {
-      setIsSubmitting(false);
-    }
-  }
+  const submitConfirmation = (confirmed: boolean): Promise<boolean> =>
+    deciding.run(
+      async () => {
+        if (!approvalId) {
+          throw new Error("Missing approval id");
+        }
+        await addToolApprovalResponse({ id: approvalId, approved: confirmed });
+        return { done: confirmed ? "approved" : "declined" };
+      },
+      { failed: (cause) => getErrorMessage(cause, "Confirmation failed") },
+    );
 
+  const decision = deciding.state.kind === "done" ? deciding.state.said : null;
   const resolved = decision !== null;
   const display = decision
     ? formatSharedConfirmationResult({ text: "" }, decision)
@@ -373,21 +368,23 @@ export function ConfirmationPart({
             <button
               type="button"
               data-variant="primary"
-              disabled={isSubmitting}
+              disabled={deciding.running}
               onClick={() => void submitConfirmation(true)}
             >
               Approve
             </button>
             <button
               type="button"
-              disabled={isSubmitting}
+              disabled={deciding.running}
               onClick={() => void submitConfirmation(false)}
             >
               Decline
             </button>
           </div>
         )}
-        {error ? <p className="web-chat-error">{error}</p> : null}
+        {deciding.failure ? (
+          <p className="web-chat-error">{deciding.failure}</p>
+        ) : null}
       </div>
     </section>
   );

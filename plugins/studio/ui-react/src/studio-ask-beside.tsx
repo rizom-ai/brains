@@ -1,6 +1,6 @@
 /** @jsxImportSource react */
 import { ROOM_NAME_MAX_LENGTH, type Room } from "@brains/contracts";
-import { Button } from "@brains/app-ui-react";
+import { Button, useAction } from "@brains/app-ui-react";
 import * as stylex from "@stylexjs/stylex";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState, type ReactElement, type ReactNode } from "react";
@@ -263,24 +263,24 @@ function BringIn(
   const [pickup, setPickup] = useState(false);
   const canPickUp =
     entityType === "project" && readers.data?.brainReads === true;
-  const [state, setState] = useState<"idle" | "opening" | "failed">("idle");
+  const opening = useAction();
   const people = readers.data?.people;
-  const start = async (): Promise<void> => {
-    setState("opening");
-    try {
-      const { roomId } = await api.rooms.openRoom({
-        kind: "room",
-        name: name.trim(),
-        people: chosen,
-        brain: true,
-        about: canPickUp && pickup ? { ...about, projectPickup: true } : about,
-      });
-      await props.onOpened(roomId);
-    } catch {
+  const start = (): Promise<boolean> =>
+    opening.run(
+      async () => {
+        const { roomId } = await api.rooms.openRoom({
+          kind: "room",
+          name: name.trim(),
+          people: chosen,
+          brain: true,
+          about:
+            canPickUp && pickup ? { ...about, projectPickup: true } : about,
+        });
+        await props.onOpened(roomId);
+      },
       // The brain's log has the reason; here they can try it again.
-      setState("failed");
-    }
-  };
+      { failed: "This did not work. Try it again." },
+    );
   return (
     <aside {...stylex.props(s.panel)} aria-label="Bring in people">
       <Head
@@ -340,9 +340,9 @@ function BringIn(
             </p>
           </>
         )}
-        {state === "failed" && (
+        {opening.failure && (
           <p role="alert" {...stylex.props(s.notice)}>
-            This did not work. Try it again.
+            {opening.failure}
           </p>
         )}
       </div>
@@ -350,10 +350,10 @@ function BringIn(
         <Button
           type="button"
           variant="primary"
-          disabled={chosen.length === 0 || state === "opening"}
+          disabled={chosen.length === 0 || opening.running}
           onClick={() => void start()}
         >
-          {state === "opening" ? "Starting…" : "Start talking"}
+          {opening.running ? "Starting…" : "Start talking"}
         </Button>
       </div>
     </aside>

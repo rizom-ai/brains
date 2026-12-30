@@ -8,6 +8,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  useAction,
 } from "@brains/app-ui-react";
 import { useState, type ReactElement } from "react";
 import { PeoplePicker } from "./people-picker";
@@ -30,18 +31,17 @@ export function AnswerInvitation(props: {
   const [chosen, setChosen] = useState<string[]>(
     team.slice(0, 1).map(({ id }) => id),
   );
-  const [state, setState] = useState<"idle" | "working" | "failed">("idle");
-  const isWorking = state === "working";
-  const answer = async (people: string[]): Promise<void> => {
-    setState("working");
-    try {
-      await props.onAnswer(people);
-      props.onClose();
-    } catch {
+  const answering = useAction();
+  const isWorking = answering.running;
+  const answer = (people: string[]): Promise<boolean> =>
+    answering.run(
+      async () => {
+        await props.onAnswer(people);
+        props.onClose();
+      },
       // The brain's log has the reason; here they can try it again.
-      setState("failed");
-    }
-  };
+      { failed: "This did not work. Try it again." },
+    );
   return (
     <Dialog open onOpenChange={(isOpen) => !isOpen && props.onClose()}>
       <DialogContent>
@@ -70,9 +70,9 @@ export function AnswerInvitation(props: {
           </li>
           <li>Your team can leave at any time.</li>
         </ul>
-        {state === "failed" && (
+        {answering.failure && (
           <p role="alert" className={chatClass("", chatLayout.error)}>
-            This did not work. Try it again.
+            {answering.failure}
           </p>
         )}
         <DialogFooter>

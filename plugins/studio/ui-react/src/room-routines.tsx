@@ -1,5 +1,5 @@
 /** @jsxImportSource react */
-import { Button, Textarea } from "@brains/app-ui-react";
+import { Button, Textarea, useAction } from "@brains/app-ui-react";
 import type { Room } from "@brains/contracts";
 import { useState, type ReactElement } from "react";
 import { studioRoomPath } from "../../src/chat-workspace";
@@ -29,22 +29,28 @@ export function RoomRoutines({ room }: { room: Room }): ReactElement | null {
   const [question, setQuestion] = useState("");
   const [first, setFirst] = useState("");
   const [cadence, setCadence] = useState<"daily" | "weekly">("daily");
-  const [isWorking, setWorking] = useState(false);
-  const [notice, tell] = useState("");
+  const changing = useAction();
+  const isWorking = changing.running;
   if (!plan || !canAskIn(room)) return null;
   const { revision } = plan;
   const here = plan.rules.filter(({ roomId }) => roomId === room.id);
   const isFull = plan.rules.length >= MOST;
   const date = Date.parse(first);
   const isDateGood = date > Date.now() && date <= Date.now() + 7 * DAY;
-  const change = async (action: PlanAction): Promise<void> => {
-    setWorking(true);
-    const isKept = await save(action);
-    setWorking(false);
-    tell(isKept ? "Saved." : "Could not confirm. Check the list above.");
-    if (!isKept) return;
-    if (action.kind === "watch") setTopic("");
-    if (action.kind === "schedule") setQuestion("");
+  const change = (action: PlanAction): Promise<boolean> => {
+    const failed = "Could not confirm. Check the list above.";
+    return changing.run(
+      async () => {
+        if (!(await save(action))) return { failed };
+        // What was typed while it was saved stays.
+        if (action.kind === "watch")
+          setTopic((typed) => (typed === topic ? "" : typed));
+        if (action.kind === "schedule")
+          setQuestion((typed) => (typed === question ? "" : typed));
+        return { done: "Saved." };
+      },
+      { failed },
+    );
   };
   return (
     <section
@@ -185,7 +191,7 @@ export function RoomRoutines({ room }: { room: Room }): ReactElement | null {
           </details>
         </>
       )}
-      <small role="status">{notice}</small>
+      <small role="status">{changing.said}</small>
     </section>
   );
 }

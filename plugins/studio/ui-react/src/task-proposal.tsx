@@ -2,12 +2,17 @@
 import { Button } from "@brains/app-ui-react";
 import { OperatorActionButton } from "@brains/operator-view-react";
 import { isRecord } from "@brains/utils/is-record";
+import { stepped } from "@brains/utils/state-machine";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type ReactElement } from "react";
 import { STUDIO_OPERATOR_COMPONENTS } from "./app-controls";
 import { runDeclarativeWorkspaceAction } from "./mutations";
 import { invalidateAfterWorkspaceAction } from "./queries";
 import { useStudioApi } from "./studio-api-context";
+import {
+  taskProposalMachine,
+  type TaskProposalState,
+} from "./task-proposal-machine";
 import { studioPrincipalId, entityTitle } from "./ui-utils";
 const board = "action-board:board";
 export function TaskProposal({
@@ -19,17 +24,21 @@ export function TaskProposal({
   decision?: string;
   project?: string;
 }): ReactElement {
-  const [open, show] = useState(false);
+  const [state, setState] = useState<TaskProposalState>({ kind: "closed" });
+  const move = (
+    step: Parameters<typeof taskProposalMachine.next>[1],
+    kind: TaskProposalState["kind"],
+  ): void =>
+    setState((now) => stepped(taskProposalMachine, now, step, { kind }));
   const api = useStudioApi();
   const principal = studioPrincipalId();
   const cache = useQueryClient();
   const [fields, set] = useState<Record<string, string>>({
     title: title.slice(0, 500),
   });
-  const [receipt, tell] = useState("");
   const query = useQuery({
     queryKey: ["studio", "task-proposal", principal, project, decision],
-    enabled: open && !!principal,
+    enabled: state.kind === "open" && !!principal,
     gcTime: 0,
     retry: false,
     refetchOnWindowFocus: false,
@@ -57,10 +66,17 @@ export function TaskProposal({
       return { action, source };
     },
   });
-  if (receipt) return <small role="status">{receipt}</small>;
-  if (!open)
+  if (state.kind === "added" || state.kind === "unconfirmed")
     return (
-      <Button size="sm" variant="outline" onClick={() => show(true)}>
+      <small role="status">
+        {state.kind === "added"
+          ? "Added to Tasks."
+          : "Check Tasks before trying again."}
+      </small>
+    );
+  if (state.kind === "closed")
+    return (
+      <Button size="sm" variant="outline" onClick={() => move("open", "open")}>
         Review as task
       </Button>
     );
@@ -95,7 +111,7 @@ export function TaskProposal({
                 }
               : undefined,
         }}
-        onDiscardDraft={() => show(false)}
+        onDiscardDraft={() => move("close", "closed")}
         onAction={async (request) => {
           if (
             !principal ||
@@ -123,12 +139,12 @@ export function TaskProposal({
               },
             });
             if (isRecord(result) && result["status"]) return result;
-            tell("Added to Tasks.");
+            move("add", "added");
             await invalidateAfterWorkspaceAction(cache, board);
             return result;
           } catch (error) {
             // The server may already have saved the card. Never replay an ambiguous submission.
-            tell("Check Tasks before trying again.");
+            move("doubt", "unconfirmed");
             throw error;
           }
         }}

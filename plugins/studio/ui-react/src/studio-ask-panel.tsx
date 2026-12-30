@@ -1,4 +1,5 @@
 /** @jsxImportSource react */
+import { stepped } from "@brains/utils/state-machine";
 import * as stylex from "@stylexjs/stylex";
 import {
   Button,
@@ -49,7 +50,6 @@ import {
   type AskOpening,
   type SelectionUpload,
 } from "./ask-panel-machines";
-import { stepped } from "./stepped";
 import {
   splitProposals,
   type Proposal,

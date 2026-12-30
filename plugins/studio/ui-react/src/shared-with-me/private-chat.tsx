@@ -2,11 +2,16 @@
 import { NativeSelect, Textarea } from "@brains/app-ui-react";
 import { useEffect, useRef, useState, type ReactElement } from "react";
 import { saveTextFile, studioPrincipalId } from "../ui-utils";
+import {
+  ended,
+  finished,
+  hidden,
+  shown,
+  working,
+  type PrivateChatState,
+} from "./private-chat-machine";
 import { watchVisiblePage } from "./watch-visible-page";
-import type {
-  SharedChatRequest,
-  SharedChatView,
-} from "../../../src/shared-chat";
+import type { SharedChatRequest } from "../../../src/shared-chat";
 import { ApiError } from "../api";
 import { useStudioApi } from "../studio-api-context";
 import {
@@ -22,12 +27,13 @@ import {
 /** No general chat client, conversation ID, Markdown renderer or query cache. */
 export function PrivateChat({ close }: { close: () => void }): ReactElement {
   const api = useStudioApi();
-  const [view, setView] = useState<SharedChatView>();
+  const [chat, setChat] = useState<PrivateChatState>({ kind: "loading" });
+  const view = "view" in chat ? chat.view : undefined;
+  const problem = "problem" in chat ? chat.problem : undefined;
+  const busy = chat.kind === "working";
   const [sources, setSources] = useState<string[]>([]);
   const [draft, setDraft] = useState("");
   const [format, setFormat] = useState<"answer" | "summary">("answer");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
   const submit = useRef<(input: SharedChatRequest) => void>(() => {});
 
   useEffect(() => {
@@ -35,17 +41,23 @@ export function PrivateChat({ close }: { close: () => void }): ReactElement {
     let active: AbortController | undefined;
     let poll: AbortController | undefined;
     let revision: string | undefined;
-    const reset = (): void => {
+    const drop = (): void => {
       active?.abort();
       poll?.abort();
       revision = undefined;
-      setBusy(false);
       setDraft("");
       setSources([]);
-      setView(undefined);
+    };
+    const hide = (): void => {
+      drop();
+      setChat(hidden);
+    };
+    const end = (problem: string): void => {
+      drop();
+      setChat(ended(problem));
     };
     const run = (input: SharedChatRequest): void => {
-      if (document.hidden) return reset();
+      if (document.hidden) return hide();
       // A slow model call must not freeze access checks on an open transcript.
       const controller = new AbortController();
       const { signal } = controller;
@@ -56,18 +68,14 @@ export function PrivateChat({ close }: { close: () => void }): ReactElement {
         active?.abort();
         poll?.abort();
         active = controller;
-        setBusy(true);
-        setError("");
+        setChat(working);
       }
       void api.sharing
         .sharedChat(input, signal)
         .then((result) => {
           if (signal.aborted) return;
-          if (!owner || owner !== result.userId) {
-            reset();
-            setError("Your session has changed. Reload Studio to continue.");
-            return;
-          }
+          if (!owner || owner !== result.userId)
+            return end("Your session has changed. Reload Studio to continue.");
           if ("text" in result) {
             if (input.action === "download")
               saveTextFile(
@@ -90,29 +98,27 @@ export function PrivateChat({ close }: { close: () => void }): ReactElement {
               ),
             );
           revision = result.revision;
-          setError("");
-          setView(result);
+          setChat(shown(result));
         })
         .catch((failure: unknown) => {
           if (signal.aborted) return;
           const status = failure instanceof ApiError ? failure.status : 0;
           // Only the server can say that access or the conversation changed.
-          if ([401, 403, 404, 409].includes(status)) {
-            reset();
-            setError(
+          if ([401, 403, 404, 409].includes(status))
+            return end(
               "Private chat or your access changed. Reopen the chat to continue.",
             );
-            return;
-          }
           // A failed poll is checked again by the next one, and a pending
           // answer brings its own verdict. Keep the transcript and the draft.
           if (input.action === "history") return;
-          setError(
-            status === 422
-              ? "No readable text yet. Try another item."
-              : failure instanceof ApiError && status >= 500
-                ? failure.message
-                : "Private chat is unavailable. Your question is kept. Try again.",
+          setChat(
+            finished(
+              status === 422
+                ? "No readable text yet. Try another item."
+                : failure instanceof ApiError && status >= 500
+                  ? failure.message
+                  : "Private chat is unavailable. Your question is kept. Try again.",
+            ),
           );
         })
         .finally(() => {
@@ -120,12 +126,12 @@ export function PrivateChat({ close }: { close: () => void }): ReactElement {
           if (input.action === "history") poll = undefined;
           else {
             active = undefined;
-            setBusy(false);
+            setChat(finished());
           }
         });
     };
     submit.current = run;
-    const stop = watchVisiblePage(() => run({ action: "history" }), reset);
+    const stop = watchVisiblePage(() => run({ action: "history" }), hide);
     return (): void => {
       active?.abort();
       poll?.abort();
@@ -151,8 +157,8 @@ export function PrivateChat({ close }: { close: () => void }): ReactElement {
         title="Private chat"
         description="Only you can open this chat. The brain’s AI provider receives your question, the last eight exchanges and text from the items you choose. Nothing goes into regular Chat or shared memory."
       >
-        {error && <p role="alert">{error}</p>}
-        {!view && !error && <p role="status">Loading…</p>}
+        {problem && <p role="alert">{problem}</p>}
+        {chat.kind === "loading" && <p role="status">Loading…</p>}
         {view && (
           <>
             {view.turns.map((turn) => (
