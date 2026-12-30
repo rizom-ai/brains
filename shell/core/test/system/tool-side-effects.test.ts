@@ -6,7 +6,11 @@ import type { ToolContext, ToolResponse } from "@brains/mcp-service";
 import { createEntityCreateTool } from "../../src/system/entity-create-tool";
 import { createEntityDeleteTool } from "../../src/system/entity-delete-tool";
 import { createEntityReadTools } from "../../src/system/entity-read-tools";
+import { createCapacityTools } from "../../src/system/capacity-tools";
 import { createEntityUpdateTool } from "../../src/system/entity-update-tool";
+import { createJobTools } from "../../src/system/job-tools";
+import { createStatusTools } from "../../src/system/status-tools";
+import { createWorkspaceAgentTools } from "../../src/system/workspace-tools";
 import { createMockSystemServices } from "./mock-services";
 
 const now = "2026-06-24T00:00:00.000Z";
@@ -82,6 +86,28 @@ describe("system tool side-effect metadata", () => {
       system_list: "none",
       system_search: "none",
     });
+  });
+
+  it("marks the reads of what the brain does in the background", () => {
+    const services = createMockSystemServices();
+    const tools = [
+      ...createEntityReadTools(services),
+      ...createJobTools(services),
+      ...createStatusTools(services),
+      ...createCapacityTools(services),
+      ...createWorkspaceAgentTools(services.studioWorkspaces),
+    ];
+
+    expect(
+      tools
+        .filter(({ changesByItself }) => changesByItself)
+        .map(({ name }) => name),
+    ).toEqual([
+      "system_job_status",
+      "system_status",
+      "system_capacity",
+      "workspace_read",
+    ]);
   });
 
   it("marks entity mutation tools as writes", () => {

@@ -1,6 +1,6 @@
 /** @jsxImportSource react */
 import { groupingValueLabel } from "./grouping-value";
-import { useEffect, useMemo, useState, type ReactElement } from "react";
+import { useEffect, useMemo, type ReactElement } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button, NativeSelect } from "@brains/app-ui-react";
 import type { StudioGrouping } from "../../src/grouping-definitions-contract";
@@ -14,6 +14,7 @@ import type { EntityTypeInfo, GroupingPage } from "./api";
 import { studioEntityPath } from "../../src/studio-paths";
 import { isPlainLinkClick } from "./link-click";
 import { getStudioRouterBasePath } from "./studio-router";
+import { useSearchText } from "./use-search-text";
 import { useStudioApi } from "./studio-api-context";
 import {
   groupingQueryOptions,
@@ -111,20 +112,10 @@ export function StudioGroupingContent(
   const title =
     query.value === null ? grouping.label : groupingValueLabel(query.value);
   const total = page?.total ?? 0;
-  const [search, setSearch] = useState(query.q);
-  useEffect(() => {
-    setSearch(query.q);
-  }, [query.q]);
-  useEffect(() => {
-    if (search === query.q) return;
-    // Typing is continuous; each keystroke must not become its own Back step.
-    const timer = setTimeout(
-      () =>
-        props.onChange({ ...query, q: search, offset: 0 }, { replace: true }),
-      250,
-    );
-    return (): void => clearTimeout(timer);
-  }, [search, query, props.onChange]);
+  // Typing is continuous; each keystroke must not become its own Back step.
+  const [search, setSearch] = useSearchText(query.q, (q) =>
+    props.onChange({ ...query, q, offset: 0 }, { replace: true }),
+  );
   const change = (patch: Partial<StudioGroupingQuery>): void =>
     props.onChange(
       studioGroupingQuerySchema.parse({ ...query, ...patch, offset: 0 }),

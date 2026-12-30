@@ -76,14 +76,15 @@ export function registerNewsletterProvider(
 
   // Another plugin adds a reader or takes one off, such as a visitor who
   // asked for news; answered in every process, as its jobs may ask. An
-  // address the asker did not verify confirms first, as on the site's form.
+  // address the asker did not verify confirms first, as on the site's form,
+  // unless it is on the list already.
   runtime.answer(
     newsletterSubscribersContract,
     async ({ request }): Promise<NewsletterSubscriberChangeResult> => {
       try {
         const { action, email, confirmed } = request;
         if (action === "subscribe" && !confirmed)
-          return { status: await signups.request({ email }) };
+          return { status: await signups.passedOn({ email }) };
         if (action === "subscribe") await provider.createSubscriber({ email });
         else await provider.unsubscribe(email);
         return { status: "done" };

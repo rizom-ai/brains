@@ -96,9 +96,13 @@ export async function mainEraFixture(
   const path = await fixture(rows);
   const client = openOfflineEntityDatabase(path).client;
   try {
-    // Rewind the brains an entry was written from (0020), generation retention
-    // (0019), record groups (0018), the portfolio index move (0017) and sharing
-    // key (0016).
+    // Rewind rule announcements (0021), the brains an entry was written from
+    // (0020), generation retention (0019), record groups (0018), the portfolio
+    // index move (0017) and sharing key (0016).
+    await client.execute("DROP INDEX projection_wave_rules_unannounced_idx");
+    await client.execute(
+      "ALTER TABLE projection_wave_rules DROP COLUMN unannounced_at",
+    );
     await client.execute("ALTER TABLE entities DROP COLUMN from_brains");
     await client.execute("ALTER TABLE entities DROP COLUMN quoted_brains");
     await client.execute("DROP INDEX entities_generation_stub_idx");

@@ -66,6 +66,16 @@ export interface ChatStreamInput {
   onPageRead?: ((session: string, results: PageResults) => void) | undefined;
 }
 
+/** What a question carries besides its words. */
+export interface PromptOptions {
+  /** Says the entry it is about takes what the answer changes. */
+  editing?: ChatEditing | undefined;
+  /** Goes along in place of what is attached in the composer. */
+  uploads?: ChatUploadResponse[] | undefined;
+  /** What the answer is called until the history gives it an id. */
+  answerId?: string | undefined;
+}
+
 export interface ChatStream {
   pendingMessages: ChatHistoryMessage[];
   stream: StudioChatStreamState | null;
@@ -83,10 +93,9 @@ export interface ChatStream {
     messages: ChatMessage[],
     onAccepted?: () => void,
     retry?: InterruptedResponse["retry"],
-    editing?: ChatEditing,
+    options?: Pick<PromptOptions, "editing" | "answerId">,
   ) => Promise<boolean>;
-  /** `editing` says the entry it is about takes what the answer changes. */
-  submitPrompt: (prompt: string, editing?: ChatEditing) => Promise<void>;
+  submitPrompt: (prompt: string, options?: PromptOptions) => Promise<void>;
   respondToApproval: (
     approval: StudioChatApproval,
     approved: boolean,
@@ -122,7 +131,7 @@ export function useChatStream(input: ChatStreamInput): ChatStream {
     currentDraftKey,
     mountedRef,
     adoptedSessionRef,
-    uploads,
+    uploads: attached,
     uploading,
     uploadAttemptCount,
     navigateToSession,
@@ -209,7 +218,7 @@ export function useChatStream(input: ChatStreamInput): ChatStream {
       messages: ChatMessage[],
       onAccepted?: () => void,
       retry?: InterruptedResponse["retry"],
-      editing?: ChatEditing,
+      { editing, answerId }: Pick<PromptOptions, "editing" | "answerId"> = {},
     ): Promise<boolean> => {
       activeStreamRef.current?.abort();
       const stored = queryClient.getQueryData<ChatMessagesResponse>(
@@ -226,7 +235,7 @@ export function useChatStream(input: ChatStreamInput): ChatStream {
       let stoppedByServer = false;
       let next: StudioChatStreamState = {
         ...createStudioChatStreamState(),
-        messageId: crypto.randomUUID(),
+        messageId: answerId ?? crypto.randomUUID(),
       };
       move("submit", { kind: "submitting", stream: next });
       const show = (): void => setTurn((current) => withStream(current, next));
@@ -401,13 +410,16 @@ export function useChatStream(input: ChatStreamInput): ChatStream {
   );
 
   const submitPrompt = useCallback(
-    async (prompt: string, editing?: ChatEditing): Promise<void> => {
+    async (prompt: string, options: PromptOptions = {}): Promise<void> => {
       const text = prompt.trim();
+      const { uploads = attached } = options;
       if (
         (!text && uploads.length === 0) ||
         sending ||
         uploading ||
-        uploadAttemptCount > 0
+        uploadAttemptCount > 0 ||
+        // It would go out without the item it is about.
+        draftStore.read(draftKey).handoff
       )
         return;
       const conversationId = sessionId ?? `web-${crypto.randomUUID()}`;
@@ -469,7 +481,7 @@ export function useChatStream(input: ChatStreamInput): ChatStream {
           }
         },
         { text: prompt, uploads: [...uploads] },
-        editing,
+        options,
       );
       if (
         !accepted &&
@@ -501,7 +513,7 @@ export function useChatStream(input: ChatStreamInput): ChatStream {
       runStream,
       sending,
       uploading,
-      uploads,
+      attached,
       uploadAttemptCount,
     ],
   );

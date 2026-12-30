@@ -32,7 +32,7 @@ const invitationCreatedSchema = z.looseObject({
 
 const userListSchema = z.looseObject({ users: z.array(z.unknown()) });
 
-const invitedPeerSchema = z.looseObject({
+const invitedPeerSchema = invitationCreatedSchema.extend({
   user: z.looseObject({
     userId: z.string(),
     personId: z.string(),
@@ -46,7 +46,7 @@ const invitedPeerSchema = z.looseObject({
   registration: z.looseObject({
     setupUrl: z.string(),
     expiresAt: z.number(),
-    delivery: z.looseObject({ type: z.string(), label: z.string() }),
+    deliveryAttemptId: z.string(),
   }),
 });
 
@@ -441,7 +441,7 @@ describe("auth admin API", () => {
     });
   });
 
-  it("invites and resends to Public readers without sharing or permitting either peer path", async () => {
+  it("invites and resends to Public readers without sharing or permitting a peer", async () => {
     const deliveries: ChannelDeliveryInput[] = [];
     const service = await createService({
       getInvitationDeliveryProvider: getEmailDeliveryProvider(async (input) => {
@@ -471,7 +471,6 @@ describe("auth admin API", () => {
         }),
       );
     const peer = { ...invite, peerId: "peer:reader" };
-    expect((await mutate("inviteExternalPeerPerson", peer)).status).toBe(400);
     expect(
       (await mutate("createInvitation", { ...peer, idempotencyKey: "peer" }))
         .status,
@@ -993,7 +992,7 @@ describe("auth admin API", () => {
     });
   });
 
-  it("does not treat a standalone peer setup link as confirmed Matrix delivery", async () => {
+  it("does not treat a standalone setup link as confirmed Matrix delivery", async () => {
     const service = await createService({
       getChannelDescriptor: (type): ChannelDescriptor | undefined =>
         type === "matrix"
@@ -1004,18 +1003,17 @@ describe("auth admin API", () => {
       displayName: "Admin",
       role: "admin",
     });
-    const invited = await service.inviteExternalPeerPerson(
-      {
-        peerId: "did:web:reader.example",
-        displayName: "Reader",
-        role: "trusted",
-        delivery: { type: "matrix", subject: "@reader:example.com" },
-      },
+    const reader = await service.createUser({
+      displayName: "Reader",
+      role: "trusted",
+      status: "invited",
+    });
+    const registration = await service.startPasskeyRegistrationForUser(
+      reader.userId,
       { actorUserId: admin.userId },
+      { type: "matrix", subject: "@reader:example.com" },
     );
-    const token = new URL(invited.registration.setupUrl).searchParams.get(
-      "token",
-    );
+    const token = new URL(registration.setupUrl).searchParams.get("token");
     if (!token) throw new Error("Expected an admin-issued setup link");
     for (const step of ["options", "verify"]) {
       const response = await service.handleRequest(
@@ -1042,14 +1040,17 @@ describe("auth admin API", () => {
 
     const response = await service.handleRequest(
       adminRequest("/auth/admin/mutations", session.cookie, {
-        action: "inviteExternalPeerPerson",
-        confirmation: "inviteExternalPeerPerson",
+        action: "createInvitation",
+        confirmation: "createInvitation",
+        idempotencyKey: "invite-mira",
         peerId: "did:web:mira.example",
         displayName: "Mira Reyes",
         role: "trusted",
         delivery: {
-          type: "email",
-          subject: "mira@example.com",
+          type: "discord",
+          subject: "1442828818493735015",
+          label: "@mira",
+          mode: "manual",
         },
       }),
     );
@@ -1063,15 +1064,12 @@ describe("auth admin API", () => {
       verificationStatus: "unverified",
     });
     expect(invited.registration.setupUrl).toStartWith(`${ISSUER}/setup?token=`);
-    expect(invited.registration.delivery).toEqual({
-      type: "email",
-      label: "Email address",
-    });
-    expect(JSON.stringify(invited)).not.toContain("mira@example.com");
+    expect(invited.invitation.state).toBe("pending");
+    expect(JSON.stringify(invited)).not.toContain("1442828818493735015");
     expect(await service.listUserIdentities(invited.user.userId)).toEqual([
       expect.objectContaining({
-        type: "email",
-        label: "mira@example.com",
+        type: "discord",
+        label: "@mira",
         evidence: [
           expect.objectContaining({
             sourceKind: "admin",

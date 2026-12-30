@@ -252,7 +252,9 @@ describe("a form that issues its token at the save", () => {
     globalForms: 2,
     networkForms: 2,
   };
-  async function onSave(): Promise<FormHttpHandlers> {
+  async function onSave(
+    limits: Partial<typeof policy> = {},
+  ): Promise<FormHttpHandlers> {
     const harness = createPluginHarness();
     harness
       .getEntityRegistry()
@@ -262,10 +264,11 @@ describe("a form that issues its token at the save", () => {
         createTestEntityAdapter("note-request"),
       );
     const state = harness.getMockShell().getRuntimeState();
-    const admission = new FormAdmission(state, tight, {
-      namespace: "forms.quiz.admission",
-      idPrefix: "quiz",
-    });
+    const admission = new FormAdmission(
+      state,
+      { ...tight, ...limits },
+      { namespace: "forms.quiz.admission", idPrefix: "quiz" },
+    );
     const intake = new FormIntake({
       form: quiz,
       target: noteTarget,
@@ -344,6 +347,68 @@ describe("a form that issues its token at the save", () => {
       remoteAddress: peer,
     });
     expect(sent.status).toBe(303);
+  });
+
+  it("draws the form again without a token that is no use any more, keeping the answers", async () => {
+    const http = await onSave();
+    const send = (body: URLSearchParams): Promise<Response> =>
+      http.handle(post("/quiz", body), { remoteAddress: peer });
+    // Never issued, or expired since.
+    const expired = await send(answers("f".repeat(64)));
+    expect(expired.status).toBe(409);
+    const page = await expired.text();
+    expect(page).toContain('name="token" value=""');
+    expect(page).toMatch(/value="a"[^>]*checked/);
+  });
+
+  it("draws the form again with a token nothing was sent with yet", async () => {
+    const http = await onSave();
+    const { token } = issuedSchema.parse(
+      await (
+        await http.handle(post("/quiz/token"), { remoteAddress: peer })
+      ).json(),
+    );
+    const send = (choice: string): Promise<Response> =>
+      http.handle(
+        post(
+          "/quiz",
+          new URLSearchParams([
+            ["token", token],
+            ["q1", choice],
+          ]),
+        ),
+        { remoteAddress: peer },
+      );
+    // An answer the form does not have: nothing was sent with the token yet.
+    expect(await (await send("c")).text()).toContain(
+      `name="token" value="${token}"`,
+    );
+  });
+
+  it("draws the form again without a token once it went with other answers", async () => {
+    const http = await onSave({ globalRequests: 10, networkRequests: 10 });
+    const { token } = issuedSchema.parse(
+      await (
+        await http.handle(post("/quiz/token"), { remoteAddress: peer })
+      ).json(),
+    );
+    const send = (choice: string): Promise<Response> =>
+      http.handle(
+        post(
+          "/quiz",
+          new URLSearchParams([
+            ["token", token],
+            ["q1", choice],
+          ]),
+        ),
+        { remoteAddress: peer },
+      );
+    expect((await send("a")).status).toBe(303);
+    const other = await send("b");
+    expect(other.status).toBe(409);
+    expect(await other.text()).toContain('name="token" value=""');
+    // The same answers with the same token are still the same submission.
+    expect((await send("a")).status).toBe(303);
   });
 
   it("refuses a token asked for from another site or by GET", async () => {

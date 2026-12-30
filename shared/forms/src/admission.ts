@@ -248,14 +248,7 @@ export class FormAdmission {
     change: (state: FormAdmissionState, now: number) => Transition<T>,
   ): Promise<T | Denied> {
     try {
-      const now = this.now();
-      if (
-        !Number.isSafeInteger(now) ||
-        now < 0 ||
-        now > Number.MAX_SAFE_INTEGER - 86400_000
-      )
-        return denied("unavailable");
-      return await this.attempt(change, now, 16);
+      return await this.attempt(change, 16);
     } catch {
       // An ambiguous write may have consumed quota. Never guess a refund, retry
       // an uncertain write here, or leak the storage exception to the HTTP layer.
@@ -269,11 +262,18 @@ export class FormAdmission {
     T extends FormRequestResult | FormIssueResult | FormReservationResult,
   >(
     change: (state: FormAdmissionState, now: number) => Transition<T>,
-    now: number,
     attempts: number,
   ): Promise<T | Denied> {
     if (attempts === 0) return denied("unavailable");
     const stored = await this.store.get("ledger");
+    // Read after the ledger, so whoever wrote it last is never in the future.
+    const now = this.now();
+    if (
+      !Number.isSafeInteger(now) ||
+      now < 0 ||
+      now > Number.MAX_SAFE_INTEGER - 86400_000
+    )
+      return denied("unavailable");
     if (!stored) {
       await this.store.setIfNotExists("ledger", {
         revision: 0,
@@ -284,7 +284,7 @@ export class FormAdmission {
         networks: {},
         entries: {},
       });
-      return this.attempt(change, now, attempts - 1);
+      return this.attempt(change, attempts - 1);
     }
     if (now < stored.lastNow || stored.revision === Number.MAX_SAFE_INTEGER)
       return denied("unavailable");
@@ -311,8 +311,6 @@ export class FormAdmission {
       revision: stored.revision + 1,
       lastNow: now,
     });
-    return written
-      ? transition.result
-      : this.attempt(change, now, attempts - 1);
+    return written ? transition.result : this.attempt(change, attempts - 1);
   }
 }

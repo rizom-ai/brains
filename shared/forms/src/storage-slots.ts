@@ -360,31 +360,25 @@ export class FormStorageSlots {
     });
   }
 
-  private async mutate<T>(
-    change: (state: SlotState, now: number) => { result: T; next?: SlotState },
-  ): Promise<T> {
-    const now = this.now();
-    if (!Number.isSafeInteger(now) || now < 0)
-      throw new Error("Form storage unavailable");
-    return this.attempt(change, now, 16);
-  }
-
   /** One compare-and-set round; losing a race tries again, a bounded number
    * of times. */
-  private async attempt<T>(
+  private async mutate<T>(
     change: (state: SlotState, now: number) => { result: T; next?: SlotState },
-    now: number,
-    attempts: number,
+    attempts = 16,
   ): Promise<T> {
     if (attempts === 0) throw new Error("Form storage unavailable");
     const state = await this.store.get("slots");
+    // Read after the slots, so whoever wrote them last is never in the future.
+    const now = this.now();
+    if (!Number.isSafeInteger(now) || now < 0)
+      throw new Error("Form storage unavailable");
     if (!state) {
       await this.store.setIfNotExists("slots", {
         revision: 0,
         lastNow: now,
         slots: {},
       });
-      return this.attempt(change, now, attempts - 1);
+      return this.mutate(change, attempts - 1);
     }
     if (now < state.lastNow || state.revision === Number.MAX_SAFE_INTEGER)
       throw new Error("Form storage unavailable");
@@ -395,6 +389,6 @@ export class FormStorageSlots {
       revision: state.revision + 1,
       lastNow: now,
     });
-    return written ? changed.result : this.attempt(change, now, attempts - 1);
+    return written ? changed.result : this.mutate(change, attempts - 1);
   }
 }

@@ -18,6 +18,10 @@ import { z } from "@brains/utils/zod";
 import { observeChatRead, type ReportChatRead } from "./chat-read-checks";
 import { sha256Hex } from "@brains/utils/hash";
 
+/** When each thing was last marked or unmarked, by what the mark is on. */
+const markTimesSchema = z.array(z.tuple([z.string(), z.string()])).max(500);
+type MarkTimes = z.output<typeof markTimesSchema>;
+
 const stateSchema = chatContinuitySchema
   .pick({
     since: true,
@@ -40,7 +44,30 @@ const stateSchema = chatContinuitySchema
       .array(z.object({ session: z.string().nullable(), revision: z.string() }))
       .max(500)
       .optional(),
+    // Of what was unmarked too, so an older mark cannot bring it back.
+    pinTimes: markTimesSchema.optional(),
+    bookmarkTimes: markTimesSchema.optional(),
   });
+
+/**
+ * The times with this mark's added, or undefined when a later mark on the
+ * same thing is known. A mark without a time is older than one with a time.
+ */
+function withMark(
+  times: MarkTimes = [],
+  subject: string,
+  at: string | undefined,
+): MarkTimes | undefined {
+  const known = times.find(([id]) => id === subject)?.[1];
+  if (known && (!at || Date.parse(known) > Date.parse(at))) return undefined;
+  if (!at) return times;
+  // A clock that runs ahead must not hold off what is marked after this.
+  const marked = new Date(Math.min(Date.parse(at), Date.now())).toISOString();
+  return [
+    ...times.filter(([id]) => id !== subject).slice(-499),
+    [subject, marked],
+  ];
+}
 
 function canvasStore(
   runtime: ClassRuntimeState,
@@ -232,8 +259,16 @@ async function syncPersonalState(
       }
       state.projectLinks = rest;
     }
-    if (bookmark) {
+    const bookmarkTimes =
+      bookmark &&
+      withMark(
+        state.bookmarkTimes,
+        JSON.stringify([bookmark.conversationId, bookmark.messageId]),
+        bookmark.at,
+      );
+    if (bookmarkTimes) {
       const { conversationId, messageId, saved } = bookmark;
+      state.bookmarkTimes = bookmarkTimes;
       const rest = (state.bookmarks ?? []).filter(
         ([thread, message]) =>
           thread !== conversationId || message !== messageId,
@@ -241,7 +276,9 @@ async function syncPersonalState(
       if (saved) rest.unshift([conversationId, messageId]);
       state.bookmarks = rest.slice(0, 500);
     }
-    if (pin) {
+    const pinTimes = pin && withMark(state.pinTimes, pin.id, pin.at);
+    if (pinTimes) {
+      state.pinTimes = pinTimes;
       state.pins = state.pins.filter((id) => id !== pin.id);
       if (pin.pinned) state.pins.unshift(pin.id);
       state.pins = state.pins.slice(0, 500);

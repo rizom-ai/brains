@@ -75,6 +75,7 @@ export function createAgentCapabilityTools(
         description,
         visibility: "public",
         sideEffects: first.kind === "action" ? "writes" : "none",
+        ...(first.kind === "read" && { changesByItself: true }),
         keepsToPlace: true,
         handler: async (raw, call): Promise<ToolResponse> => {
           try {

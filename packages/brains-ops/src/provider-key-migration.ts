@@ -1,11 +1,13 @@
 import { readdir, readFile, writeFile } from "node:fs/promises";
-import { join } from "node:path";
-import { Decrypter, Encrypter, armor } from "age-encryption";
+import { basename, join } from "node:path";
+import { Encrypter, armor } from "age-encryption";
 import { readLocalEnvValues } from "@brains/deploy-support";
+import { getErrorMessage } from "@brains/utils/error";
 import { parseYamlDocument } from "@brains/utils/yaml";
 import { z } from "@brains/utils/zod";
 import { isMap, isScalar, parseDocument, type Document } from "yaml";
-import { readAgeIdentity } from "./secrets-encrypt";
+import { fileExists } from "./fs-paths";
+import { ageDecrypter, readAgeIdentity } from "./secrets-encrypt";
 
 /**
  * Offline migration of a pilot repo from the legacy single AI key to the
@@ -35,10 +37,19 @@ export function migrateProviderKeyFieldsYaml(input: string): string {
     : input;
 }
 
-/** The legacy AI key fields of a desired-state document, renamed in place. */
+/**
+ * The legacy AI key fields of a desired-state document, renamed in place. A
+ * document that has a field under both names is refused: which value holds is
+ * for a person to say.
+ */
 export function renameProviderKeyFields(document: Document): boolean {
   if (!isMap(document.contents)) return false;
-  const renamed = document.contents.items.filter((pair) => {
+  const { contents } = document;
+  const both = Object.entries(FIELD_RENAMES).find((names) =>
+    names.every((name) => contents.has(name)),
+  );
+  if (both) throw new Error(`it has both ${both.join(" and ")}; keep one`);
+  const renamed = contents.items.filter((pair) => {
     if (!isScalar(pair.key) || typeof pair.key.value !== "string") {
       return false;
     }
@@ -80,12 +91,13 @@ export function migratePilotEnvSchema(input: string): string {
   );
 }
 
+/** An override under either name: the desired state may be renamed already. */
 const overrideSchema = z.looseObject({
   aiApiKeyOverride: z.string().optional(),
+  openaiApiKeyOverride: z.string().optional(),
 });
-const cohortMembersSchema = z.looseObject({
+const cohortMembersSchema = overrideSchema.extend({
   members: z.array(z.string()).default([]),
-  aiApiKeyOverride: z.string().optional(),
 });
 const agePublicKeySchema = z.looseObject({ agePublicKey: z.string() });
 
@@ -99,136 +111,159 @@ async function listYaml(dir: string): Promise<string[]> {
   }
 }
 
+/** A file's text, or none for a file the pilot does not have. */
 async function readOptional(path: string): Promise<string | undefined> {
+  return (await fileExists(path)) ? readFile(path, "utf8") : undefined;
+}
+
+/** A desired-state file, refused when it cannot be read as one. */
+async function readDesiredState<T extends z.ZodType>(
+  rootDir: string,
+  file: string,
+  schema: T,
+): Promise<z.output<T>> {
+  const parsed = parseYamlDocument(
+    await readFile(join(rootDir, file), "utf8"),
+    schema,
+  );
+  if (!parsed.ok) throw new Error(`${file} cannot be read: ${parsed.error}`);
+  return parsed.data;
+}
+
+const overrides = (state: z.output<typeof overrideSchema>): boolean =>
+  Boolean(state.aiApiKeyOverride ?? state.openaiApiKeyOverride);
+
+/**
+ * Handles whose encrypted secrets can hold the legacy key: those overriding
+ * the shared one. An override under the new name counts too, since a run that
+ * stopped halfway may have renamed it and not the key in the secrets.
+ */
+async function overridingHandles(
+  rootDir: string,
+  cohortFiles: string[],
+  userFiles: string[],
+): Promise<string[]> {
+  const cohorts = await Promise.all(
+    cohortFiles.map((file) =>
+      readDesiredState(rootDir, file, cohortMembersSchema),
+    ),
+  );
+  const users = await Promise.all(
+    userFiles.map(async (file) => ({
+      handle: basename(file, ".yaml"),
+      state: await readDesiredState(rootDir, file, overrideSchema),
+    })),
+  );
+  return [
+    ...new Set([
+      ...cohorts.flatMap((cohort) => (overrides(cohort) ? cohort.members : [])),
+      ...users.flatMap(({ handle, state }) =>
+        overrides(state) ? [handle] : [],
+      ),
+    ]),
+  ];
+}
+
+/** A file of the pilot and what the migration makes of it. */
+interface Rewrite {
+  file: string;
+  contents: string;
+}
+
+/** Name the file a step was refused for; what the file holds is not told. */
+async function forFile<T>(file: string, step: () => Promise<T>): Promise<T> {
   try {
-    return await readFile(path, "utf8");
-  } catch {
-    // An absent file is one the pilot does not have.
-    return undefined;
+    return await step();
+  } catch (error) {
+    throw new Error(`${file}: ${getErrorMessage(error)}`, { cause: error });
   }
 }
 
-/** Handles whose encrypted secrets can hold the legacy key: those overriding it. */
-async function overridingHandles(rootDir: string): Promise<string[]> {
-  const cohortFiles = await listYaml(join(rootDir, "cohorts"));
-  const cohortMembers = await Promise.all(
-    cohortFiles.map(async (name) => {
-      const parsed = parseYamlDocument(
-        await readFile(join(rootDir, "cohorts", name), "utf8"),
-        cohortMembersSchema,
-      );
-      return parsed.ok && parsed.data.aiApiKeyOverride
-        ? parsed.data.members
-        : [];
-    }),
-  );
-  const userFiles = (await listYaml(join(rootDir, "users"))).filter(
-    (name) => !name.endsWith(".secrets.yaml"),
-  );
-  const overridingUsers = await Promise.all(
-    userFiles.map(async (name) => {
-      const parsed = parseYamlDocument(
-        await readFile(join(rootDir, "users", name), "utf8"),
-        overrideSchema,
-      );
-      return parsed.ok && parsed.data.aiApiKeyOverride
-        ? [name.replace(/\.yaml$/, "")]
-        : [];
-    }),
-  );
-  return [...new Set([...cohortMembers.flat(), ...overridingUsers.flat()])];
+/** One file's rewrite, or none when it is absent or migrated already. */
+async function rewriteFile(
+  rootDir: string,
+  file: string,
+  migrate: (input: string) => string,
+): Promise<Rewrite[]> {
+  const input = await readOptional(join(rootDir, file));
+  if (input === undefined) return [];
+  const contents = await forFile(file, async () => migrate(input));
+  return contents === input ? [] : [{ file, contents }];
 }
 
-/** Re-encrypt one overriding user's secrets with the OpenAI field name. */
-async function migrateEncryptedSecrets(
+/** One overriding user's secrets, encrypted again with the OpenAI field name. */
+async function rewriteSecrets(
   rootDir: string,
   handle: string,
   identity: string | undefined,
-  recipient: string,
-): Promise<boolean> {
-  const path = join(rootDir, "users", `${handle}.secrets.yaml.age`);
-  const armored = await readOptional(path);
-  if (armored === undefined) return false;
+): Promise<Rewrite[]> {
+  const file = `users/${handle}.secrets.yaml.age`;
+  const armored = await readOptional(join(rootDir, file));
+  if (armored === undefined) return [];
   if (!identity) {
     throw new Error(
-      `users/${handle}.secrets.yaml.age may hold the legacy AI key; set AGE_SECRET_KEY or AGE_SECRET_KEY_FILE to migrate it`,
+      `${file} may hold the legacy AI key; set AGE_SECRET_KEY or AGE_SECRET_KEY_FILE to migrate it`,
     );
   }
-  const decrypter = new Decrypter();
-  decrypter.addIdentity(identity);
-  const plaintext = await decrypter.decrypt(armor.decode(armored), "text");
-  const migrated = migrateProviderKeyFieldsYaml(plaintext);
-  if (migrated === plaintext) return false;
-  const encrypter = new Encrypter();
-  encrypter.addRecipient(recipient);
-  await writeFile(path, armor.encode(await encrypter.encrypt(migrated)));
-  return true;
+  return forFile(file, async () => {
+    const plaintext = await ageDecrypter(identity).decrypt(
+      armor.decode(armored),
+      "text",
+    );
+    const migrated = migrateProviderKeyFieldsYaml(plaintext);
+    if (migrated === plaintext) return [];
+    const pilot = await readDesiredState(
+      rootDir,
+      "pilot.yaml",
+      agePublicKeySchema,
+    );
+    const encrypter = new Encrypter();
+    encrypter.addRecipient(pilot.agePublicKey);
+    return [
+      { file, contents: armor.encode(await encrypter.encrypt(migrated)) },
+    ];
+  });
 }
 
 /**
- * Migrate a pilot checkout in place; returns the files it changed. Running
- * it again changes nothing.
+ * Migrate a pilot checkout in place; returns the files it changed. Every
+ * file's new contents are worked out before the first is written, so a
+ * migration that is refused changes nothing. One that stopped between two
+ * writes is finished by running it again: each file says by its field names
+ * whether it is done. Running it after that changes nothing.
  */
 export async function migratePilotRepoProviderKeys(
   rootDir: string,
   env: NodeJS.ProcessEnv,
 ): Promise<string[]> {
-  const desiredState = [
-    "pilot.yaml",
-    ...(await listYaml(join(rootDir, "cohorts"))).map(
-      (name) => `cohorts/${name}`,
-    ),
-    ...(await listYaml(join(rootDir, "users")))
-      .filter((name) => !name.endsWith(".secrets.yaml"))
-      .map((name) => `users/${name}`),
-  ];
-  // Overrides are read before the desired state is rewritten.
-  const handles = await overridingHandles(rootDir);
-
-  const rewrites = await Promise.all(
-    [
-      ...desiredState.map((file) => ({
-        file,
-        migrate: migrateProviderKeyFieldsYaml,
-      })),
-      { file: ".env.schema", migrate: migratePilotEnvSchema },
-      { file: "deploy/kamal/deploy.yml", migrate: migratePilotDeploySecrets },
-    ].map(async ({ file, migrate }) => {
-      const path = join(rootDir, file);
-      const input = await readOptional(path);
-      if (input === undefined) return [];
-      const output = migrate(input);
-      if (output === input) return [];
-      await writeFile(path, output);
-      return [file];
-    }),
+  const cohortFiles = (await listYaml(join(rootDir, "cohorts"))).map(
+    (name) => `cohorts/${name}`,
   );
-
-  const pilot = parseYamlDocument(
-    (await readOptional(join(rootDir, "pilot.yaml"))) ?? "",
-    agePublicKeySchema,
-  );
+  const userFiles = (await listYaml(join(rootDir, "users")))
+    .filter((name) => !name.endsWith(".secrets.yaml"))
+    .map((name) => `users/${name}`);
+  const handles = await overridingHandles(rootDir, cohortFiles, userFiles);
   const identity = readAgeIdentity(rootDir, env, readLocalEnvValues(rootDir));
-  const secrets =
-    handles.length === 0
-      ? []
-      : await Promise.all(
-          handles.map(async (handle) => {
-            if (!pilot.ok) {
-              throw new Error(
-                "pilot.yaml needs agePublicKey to re-encrypt secrets",
-              );
-            }
-            return (await migrateEncryptedSecrets(
-              rootDir,
-              handle,
-              identity,
-              pilot.data.agePublicKey,
-            ))
-              ? [`users/${handle}.secrets.yaml.age`]
-              : [];
-          }),
-        );
 
-  return [...rewrites.flat(), ...secrets.flat()];
+  const rewrites = (
+    await Promise.all([
+      ...["pilot.yaml", ...cohortFiles, ...userFiles].map((file) =>
+        rewriteFile(rootDir, file, migrateProviderKeyFieldsYaml),
+      ),
+      rewriteFile(rootDir, ".env.schema", migratePilotEnvSchema),
+      rewriteFile(
+        rootDir,
+        "deploy/kamal/deploy.yml",
+        migratePilotDeploySecrets,
+      ),
+      ...handles.map((handle) => rewriteSecrets(rootDir, handle, identity)),
+    ])
+  ).flat();
+
+  await Promise.all(
+    rewrites.map(({ file, contents }) =>
+      writeFile(join(rootDir, file), contents),
+    ),
+  );
+  return rewrites.map(({ file }) => file);
 }

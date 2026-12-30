@@ -1,6 +1,5 @@
 import { and, eq } from "drizzle-orm";
 import {
-  distinctBrains,
   groupsAtVisibility,
   namedBrains,
   sameBrains,
@@ -14,7 +13,12 @@ import { z } from "@brains/utils/zod";
 import type { Logger } from "@brains/utils/logger";
 import { computeContentHash } from "@brains/utils/hash";
 import type { EntityDB } from "./db";
-import { brainsQuoted } from "./entity-dependents";
+import {
+  brainsBeside,
+  followedEntry,
+  heldToEntry,
+  type FollowedEntry,
+} from "./entity-dependents";
 import type { EntityMutationReceiptEntry } from "./entity-mutation-receipt";
 import type { EntityQueries } from "./entity-queries";
 import type { EntitySerializer } from "./entity-serializer";
@@ -149,12 +153,10 @@ function writtenFrom(
     ...named.filter((brain) => !stored.quotedBrains?.includes(brain)),
     ...(states ? [] : read),
   ];
-  const brains = distinctBrains([...quoted, ...own]);
+  const { fromBrains: brains, quotedBrains } = brainsBeside(own, quoted);
   return {
     entity: brains.length > 0 ? { ...rest, fromBrains: brains } : rest,
-    quotedBrains: distinctBrains(quoted).filter(
-      (brain) => !own.includes(brain),
-    ),
+    quotedBrains,
   };
 }
 
@@ -193,6 +195,34 @@ function assertToldOfNew(entity: BaseEntity): void {
     throw StaysHereRefusal.of(entity, fromBrains);
 }
 
+/** The brains an entity has for what it quotes; a version has its own. */
+function quotedFrom(entry: FollowedEntry | undefined): readonly string[] {
+  return entry?.as === "quote" ? (entry.stored?.brains ?? []) : [];
+}
+
+/** The options of a write whose file, if it says something else than what is stored, is written back. */
+function exportedIf<T extends UpdateEntityOptions>(
+  differs: boolean,
+  options: T | undefined,
+): T | undefined {
+  return options && differs
+    ? { ...options, persistenceOrigin: "ordinary" }
+    : options;
+}
+
+/** The options of a write held to the entry it follows. */
+function exportedAsHeld<T extends UpdateEntityOptions>(
+  options: T | undefined,
+  requested: BaseEntity,
+  held: BaseEntity,
+): T | undefined {
+  return exportedIf(
+    held.visibility !== requested.visibility ||
+      !sameBrains(held.fromBrains, requested.fromBrains),
+    options,
+  );
+}
+
 export interface FoldRemoval {
   condition: EntityWritePrecondition & { expectedRevision: string };
   prior: BaseEntity;
@@ -207,6 +237,8 @@ export interface EntityWriteGuard {
   contentHash: string;
   /** The brains it names only for the entry it quotes. */
   quotedBrains: string[];
+  /** The entry it follows, as it was held to it. */
+  followed: FollowedEntry | undefined;
   stagedUpload: StagedUpload | undefined;
   options: Pick<UpdateEntityOptions, "signal" | "beforeWrite"> | undefined;
   assertGroupingsCurrent: () => Promise<void>;
@@ -320,12 +352,14 @@ export class EntityWritePlanner {
       entity["entityType"],
       entityWithDefaults,
     );
+    const followed = await this.followedBy(requested);
+    const held = heldToEntry(this.entityRegistry, requested, followed);
     const { entity: validatedEntity, quotedBrains } = writtenFrom(
       this.entityRegistry,
-      keptFor(requested, requested.groups),
+      keptFor(held, held.groups),
       options,
       {},
-      await brainsQuoted(this.entityRegistry, requested, this.db),
+      quotedFrom(followed),
     );
     assertOwnWords(this.entityRegistry, validatedEntity);
     assertToldOfNew(validatedEntity);
@@ -356,9 +390,10 @@ export class EntityWritePlanner {
 
     return {
       entity: { ...validatedEntity, id: finalId },
-      options,
+      options: exportedAsHeld(options, requested, held),
       precondition,
       receipt,
+      followed,
       assertGroupingsCurrent,
       markdown,
       metadata,
@@ -377,6 +412,11 @@ export class EntityWritePlanner {
       this.entityRegistry.getEntityTypeConfig(entityType),
       options,
     );
+  }
+
+  /** The entry a version or a quoting entity follows, as it is stored now. */
+  private followedBy(entity: BaseEntity): Promise<FollowedEntry | undefined> {
+    return followedEntry(this.entityRegistry, entity, this.db);
   }
 
   /** The markdown an update replaces, when it is stored. */
@@ -499,12 +539,14 @@ export class EntityWritePlanner {
     );
     // A write that says nothing about groups keeps the stored ones.
     const policy = await this.storedPolicy(requested);
+    const followed = await this.followedBy(requested);
+    const held = heldToEntry(this.entityRegistry, requested, followed);
     const { entity: validatedEntity, quotedBrains } = writtenFrom(
       this.entityRegistry,
-      keptFor(requested, requested.groups ?? policy.groups),
+      keptFor(held, held.groups ?? policy.groups),
       options,
       policy,
-      await brainsQuoted(this.entityRegistry, requested, this.db),
+      quotedFrom(followed),
     );
 
     const stored = this.entitySerializer.keepsStoredFrontmatter(
@@ -600,14 +642,16 @@ export class EntityWritePlanner {
       stale: false,
       plan: {
         entity: validatedEntity,
-        // The file it came from still says that nothing could be written.
-        options:
-          options && own !== current
-            ? { ...options, persistenceOrigin: "ordinary" }
-            : options,
+        options: exportedAsHeld(
+          // Its file still says that nothing could be written.
+          exportedIf(own !== current, options),
+          requested,
+          held,
+        ),
         precondition,
         fold,
         receipt,
+        followed,
         assertGroupingsCurrent,
         markdown,
         metadata,

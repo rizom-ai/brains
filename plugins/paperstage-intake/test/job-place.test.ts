@@ -1,5 +1,11 @@
 import { describe, expect, it } from "bun:test";
-import { jobPlaceOf, type QueueReads, type QueuedJob } from "../src/job-place";
+import {
+  findKeyed,
+  jobPlaceOf,
+  type LatestJobs,
+  type QueueReads,
+  type QueuedJob,
+} from "../src/job-place";
 
 const job = (
   id: string,
@@ -47,5 +53,45 @@ describe("a job's place in its queue", () => {
       ahead: 0,
     });
     expect(await jobPlaceOf(queue(jobs), "gone")).toBeNull();
+  });
+});
+
+describe("a job whose id was never written down", () => {
+  const DRAW = "paperstage-piece:draw";
+
+  /** The queue's latest jobs, newest first: each a type, the key it was queued under and when. */
+  const latest = (
+    jobs: { id: string; type: string; key?: string; createdAt: number }[],
+  ): LatestJobs => ({
+    getRecentJobs: async (types) =>
+      jobs
+        .filter(({ type }) => types?.includes(type))
+        .map(({ id, key, createdAt }) => ({
+          id,
+          createdAt,
+          metadata: key === undefined ? {} : { deduplicationKey: key },
+        })),
+  });
+
+  it("is found by the key it was queued under", async () => {
+    const find = findKeyed(
+      latest([
+        { id: "newer", type: DRAW, key: "drawn-2", createdAt: 9 },
+        { id: "bare", type: DRAW, createdAt: 8 },
+        { id: "other-type", type: "note:draw", key: "drawn-1", createdAt: 7 },
+        { id: "mine", type: DRAW, key: "drawn-1", createdAt: 5 },
+      ]),
+      [DRAW],
+    );
+    expect(await find("drawn-1", 5)).toBe("mine");
+    expect(await find("drawn-3", 0)).toBeUndefined();
+  });
+
+  it("is not one from before it was asked for", async () => {
+    const find = findKeyed(
+      latest([{ id: "earlier", type: DRAW, key: "drawn-1", createdAt: 5 }]),
+      [DRAW],
+    );
+    expect(await find("drawn-1", 6)).toBeUndefined();
   });
 });

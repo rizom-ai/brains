@@ -11,6 +11,7 @@ import { defineEntity, defineEntityPackage } from "@brains/sdk/entities";
 import { instantiatePluginPackageDefinition } from "@brains/plugins";
 import { createPluginHarness } from "@brains/plugins/test";
 import { createSilentLogger } from "@brains/test-utils";
+import type { Logger } from "@brains/utils/logger";
 import { z } from "@brains/utils/zod";
 import {
   CLAIM_FORM,
@@ -59,7 +60,9 @@ const paperstagePackage = defineEntityPackage({
   ],
 });
 
-export async function brain(options: { domain?: string } = {}): Promise<{
+export async function brain(
+  options: { domain?: string; logger?: Logger } = {},
+): Promise<{
   harness: Harness;
   now: { value: number };
 }> {

@@ -50,9 +50,10 @@ import {
   imagePasteAndDrop,
   insertImages,
   PICK_IMAGE_EVENT,
-  type BodyImage,
   type BodyImageSource,
+  type BodyImageUploadHost,
 } from "./body-images";
+import { useBodyImageUploads } from "./use-body-image-uploads";
 import { tags } from "@lezer/highlight";
 import {
   useCallback,
@@ -310,10 +311,8 @@ function CodeMirrorBodySource(props: {
   comments?: CommentMarks | undefined;
   /** Called as the cursor, selection or focus moves, to redraw the bar. */
   onActivity?: (() => void) | undefined;
-  /** Uploads a pasted or dropped image file as an image entry. */
-  uploadImage?: ((file: File) => Promise<BodyImage>) | undefined;
-  /** Says why an image could not be added. */
-  onImageFailure?: ((message: string) => void) | undefined;
+  /** Uploads pasted or dropped image files as image entries. */
+  imageUploads: BodyImageUploadHost;
   onChange: (value: string) => void;
   onSelectionChange?: (selection: SelectionRange | null) => void;
   readOnly: boolean;
@@ -332,14 +331,12 @@ function CodeMirrorBodySource(props: {
   const onSelectionChangeRef = useRef(onSelectionChange);
   const onViewRef = useRef(props.onView);
   const onActivityRef = useRef(props.onActivity);
-  const uploadImageRef = useRef(props.uploadImage);
-  const onImageFailureRef = useRef(props.onImageFailure);
+  const imageUploadsRef = useRef(props.imageUploads);
   useEffect(() => {
     onViewRef.current = props.onView;
     onActivityRef.current = props.onActivity;
-    uploadImageRef.current = props.uploadImage;
-    onImageFailureRef.current = props.onImageFailure;
-  }, [props.onView, props.onActivity, props.uploadImage, props.onImageFailure]);
+    imageUploadsRef.current = props.imageUploads;
+  }, [props.onView, props.onActivity, props.imageUploads]);
 
   const publishSelection = useCallback((view: EditorView): void => {
     const range = view.state.selection.main;
@@ -391,13 +388,13 @@ function CodeMirrorBodySource(props: {
           if (update.selectionSet || update.docChanged || update.focusChanged)
             onActivityRef.current?.();
         }),
-        imagePasteAndDrop(
-          (file) =>
-            uploadImageRef.current
-              ? uploadImageRef.current(file)
-              : Promise.reject(new Error("images cannot be added here")),
-          (message) => onImageFailureRef.current?.(message),
-        ),
+        imagePasteAndDrop({
+          upload: (file) => imageUploadsRef.current.upload(file),
+          started: (id, count) => imageUploadsRef.current.started(id, count),
+          settled: (id, failure) =>
+            imageUploadsRef.current.settled(id, failure),
+          left: (files) => imageUploadsRef.current.left(files),
+        }),
         EditorView.domEventHandlers({
           keyup: (_event, view): false => {
             publishSelection(view);
@@ -548,6 +545,8 @@ export function BodyEditor(props: {
   loadImage?: LoadImage | undefined;
   /** The brain's images and upload, to add images to the writing. */
   images?: BodyImageSource | undefined;
+  /** Images uploaded too late: the writing they were pasted in is gone. */
+  onImagesLeft?: BodyImageUploadHost["left"] | undefined;
   /** Comments on passages of the body, where the entry has them. */
   comments?: BodyComments | undefined;
   /** Finding entries to link to, and opening one a link names. */
@@ -640,7 +639,15 @@ export function BodyEditor(props: {
   const onComment =
     comments && passage ? (): void => comments.onBegin(passage) : undefined;
   usePreviewComments(preview, reading ? comments : undefined);
-  const [imageStatus, setImageStatus] = useState<string | null>(null);
+  const { said: imageStatus, putAway, follow } = useBodyImageUploads();
+  const imageUploads: BodyImageUploadHost = {
+    ...follow,
+    upload: (file) =>
+      props.images
+        ? props.images.upload(file)
+        : Promise.reject(new Error("images cannot be added here")),
+    left: (files) => props.onImagesLeft?.(files),
+  };
   // The bar and the / menu ask for the picker from inside the editor.
   useEffect(() => {
     const host = root.current;
@@ -729,8 +736,7 @@ export function BodyEditor(props: {
             header={mode === "write" ? header.replaceAll("\r\n", "\n") : ""}
             live={mode === "write"}
             loadImage={props.loadImage}
-            uploadImage={props.images?.upload}
-            onImageFailure={setImageStatus}
+            imageUploads={imageUploads}
             onView={setView}
             onActivity={() => {
               setActivity((count) => count + 1);
@@ -782,7 +788,7 @@ export function BodyEditor(props: {
           source={props.images}
           onChoose={(images) => {
             if (!view) return;
-            setImageStatus(null);
+            putAway();
             view.dispatch(insertImages(view.state, images));
             view.focus();
           }}

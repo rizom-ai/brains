@@ -46,6 +46,9 @@ export interface NewsletterDeliveryProvider extends PublishProvider {
   createSubscriber(
     input: NewsletterSubscribeInput,
   ): Promise<NewsletterSubscriber>;
+  /** Whether an address is on the list and gets its mail: told by a provider
+   * whose sign-ups the brain confirms, as nobody is asked twice. */
+  isSubscribed?(email: string): Promise<boolean>;
   unsubscribe(email: string): Promise<void>;
   listSubscribers(
     input?: NewsletterSubscriberListInput,

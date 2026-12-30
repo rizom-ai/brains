@@ -55,6 +55,9 @@ describe("Studio canonical paths", () => {
   it("has a page for the brain's images", () => {
     expect(studioImagesPath("/studio")).toBe("/studio/images");
     expect(studioImagesPath("/")).toBe("/images");
+    expect(studioImagesPath("/studio", "harbor wall")).toBe(
+      "/studio/images?id=harbor%20wall",
+    );
     expect(parseStudioPath("/studio/images", "/studio")).toEqual({
       kind: "images",
     });

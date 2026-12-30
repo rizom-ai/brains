@@ -6,6 +6,7 @@ import {
   type RefObject,
 } from "react";
 import type { ChatUploadResponse } from "@brains/contracts/chat";
+import type { StudioChatHandoff } from "../../src/chat-handoff-contract";
 import { studioChatDraftKey } from "./studio-chat-draft-key";
 import { StudioChatDraftStore } from "./studio-chat-drafts";
 
@@ -26,6 +27,8 @@ export interface ChatDraft {
   currentDraftKey: RefObject<string>;
   draft: string;
   uploads: ChatUploadResponse[];
+  /** What the question is about, until that has its conversation. */
+  handoff: StudioChatHandoff | undefined;
   setDraft: (text: string) => void;
   setUploads: (
     value:
@@ -41,7 +44,11 @@ export function useChatDraft(input: ChatDraftInput): ChatDraft {
   const draftKey = studioChatDraftKey(input.apiPath, input.sessionId);
   const currentDraftKey = useRef(draftKey);
   currentDraftKey.current = draftKey;
-  const { text: draft, uploads } = useSyncExternalStore(
+  const {
+    text: draft,
+    uploads,
+    handoff,
+  } = useSyncExternalStore(
     draftStore.subscribe,
     () => draftStore.read(draftKey),
     () => draftStore.read(draftKey),
@@ -70,6 +77,7 @@ export function useChatDraft(input: ChatDraftInput): ChatDraft {
     currentDraftKey,
     draft,
     uploads,
+    handoff,
     setDraft,
     setUploads,
   };

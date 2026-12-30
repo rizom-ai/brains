@@ -12,6 +12,8 @@ import {
   importScriptResponse,
 } from "../src/import";
 import { PASTE_FORM } from "../src";
+import { deckImporter } from "./deck-importer";
+import { openEditor, reply } from "./editor-page";
 
 const editor = (draft?: Record<string, string>): string =>
   renderEditor(formDefinitionSchema.parse(PASTE_FORM.definition), {
@@ -95,13 +97,19 @@ describe("tidying an imported deck", () => {
     expect(html).toContain("Put mine back");
   });
 
-  it("sends the outline without its frontmatter, and puts the visitor's back", () => {
-    expect(EDITOR_SCRIPT).toContain('fetch("/paperstage/tidy"');
-    expect(EDITOR_SCRIPT).toContain(
-      "JSON.stringify({ outline, stage: named() })",
-    );
-    expect(EDITOR_SCRIPT).toContain("replaceAll(untidied)");
-    expect(() => new Function(EDITOR_SCRIPT)).not.toThrow();
+  it("sends the outline without its frontmatter", async () => {
+    const page = await openEditor({
+      importer: deckImporter("---\ntitle: From a file\n---\n\n# My deck\n"),
+      answers: ({ address }) =>
+        address === "/paperstage/tidy" ? reply({ id: "tidy-1" }) : undefined,
+    });
+    await page.choose({ name: "deck.pptx", size: 10 });
+    await page.press("[data-tidy-open]");
+    await page.press("[data-tidy-go]");
+    expect(page.text.value).toContain("title: From a file");
+    expect(
+      page.asked.find(({ address }) => address === "/paperstage/tidy")?.body,
+    ).toMatchObject({ outline: "# My deck", stage: "paper" });
   });
 });
 
@@ -179,11 +187,11 @@ describe("the card and the sheet once a deck is tidied", () => {
 
   it("closes the sheet when the tidied outline is in, and shows the card", () => {
     const done = EDITOR_SCRIPT.slice(
-      EDITOR_SCRIPT.indexOf("const tidied = (outline) =>"),
+      EDITOR_SCRIPT.indexOf("const tidied = (ask, outline) =>"),
       EDITOR_SCRIPT.indexOf("const waitTidied"),
     );
     expect(done).toContain("tidyShow(false)");
-    expect(done).toContain("tidyMark(true)");
+    expect(done).toContain('tidyStep("finish")');
     expect(done).toContain("importOffer.hidden = false");
     expect(done).not.toContain("importOffer.hidden = true");
   });

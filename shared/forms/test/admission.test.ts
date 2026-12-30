@@ -6,6 +6,7 @@ import type {
   RuntimeStateScopeOptions,
 } from "@brains/plugins";
 import { FormAdmission, type FormAdmissionPolicy } from "../src";
+import { overtakenState } from "./overtaken-state";
 
 const FORM = { namespace: "contact.admission", idPrefix: "contact" };
 /** An admission ledger for an example form named like contact. */
@@ -96,6 +97,26 @@ describe("contact admission", () => {
       kind: "denied",
       reason: "invalid-token",
     });
+  });
+
+  it("lets in a visitor whom another one overtakes", async () => {
+    const state = createMemoryRuntimeStateNamespace();
+    const clock = { now: start };
+    const tick = (): number => (clock.now += 1);
+    const other = new ContactAdmission(state, policy, tick);
+    const overtaken = new ContactAdmission(
+      overtakenState(state, () => other.issue(network)),
+      policy,
+      tick,
+    );
+    const token = await issue(overtaken);
+
+    const late = new ContactAdmission(
+      overtakenState(state, () => other.issue(network)),
+      policy,
+      tick,
+    );
+    expect((await late.reserve(token, input, network)).kind).toBe("reserved");
   });
 
   it("keeps submission limits across fresh tokens, new instances and network changes", async () => {

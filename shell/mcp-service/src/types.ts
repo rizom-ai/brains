@@ -303,6 +303,12 @@ export interface Tool<TOutput = ToolResponse> {
   /** Declares whether this tool is safe to repeat/cache within one model turn. Undefined defaults to not cacheable. */
   sideEffects?: ToolSideEffects;
   /**
+   * What the tool reads goes on without a write in the turn, such as the
+   * progress of a job. A repeated call in one turn reads it again, and so does
+   * any other read after it.
+   */
+  changesByItself?: true;
+  /**
    * The tool reads and shows at userPermissionLevel and authorizes with
    * actingPermissionLevel, so in a shared place it runs as it is. Without this,
    * a call that needs more than the place may see reports only whether it ran.

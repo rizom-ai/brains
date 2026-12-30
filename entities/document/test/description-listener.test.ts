@@ -23,19 +23,42 @@ function document(id: string, metadata: Record<string, unknown>): BaseEntity {
 }
 
 function deps(
-  options: { stored?: BaseEntity[]; withText?: string[] } = {},
+  options: {
+    stored?: BaseEntity[];
+    withText?: string[];
+    /** Metadata someone else stores right before the first write. */
+    meanwhile?: Record<string, unknown>;
+  } = {},
 ): DescriptionDeps & { queued: string[]; updated: BaseEntity[] } {
   const queued: string[] = [];
   const updated: BaseEntity[] = [];
-  const stored = options.stored ?? [];
+  let stored = options.stored ?? [];
+  let { meanwhile } = options;
   return {
     queued,
     updated,
     readStored: async (id) => stored.find((entity) => entity.id === id) ?? null,
     listAll: async () => stored,
     hasText: async (entity) => (options.withText ?? []).includes(entity.id),
-    update: async (entity): Promise<void> => {
+    update: async (
+      entity,
+      expectedContentHash,
+    ): Promise<{ skipReason?: "content-conflict" }> => {
+      if (meanwhile) {
+        const metadata = meanwhile;
+        meanwhile = undefined;
+        stored = stored.map((held) =>
+          held.id === entity.id
+            ? { ...held, metadata, contentHash: "newer" }
+            : held,
+        );
+      }
+      const now = stored.find((held) => held.id === entity.id);
+      if (now?.contentHash !== expectedContentHash) {
+        return { skipReason: "content-conflict" };
+      }
       updated.push(entity);
+      return {};
     },
     enqueueDescribe: async (id): Promise<void> => {
       queued.push(id);
@@ -92,6 +115,33 @@ describe("a document change", () => {
         descriptionSource: "owner",
       }),
     ]);
+  });
+
+  it("keeps what changed right before the write", async () => {
+    const edited = document("survey", {
+      description: "Our survey of the harbor",
+      descriptionSource: "generated",
+    });
+    const change = {
+      entityType: "document",
+      entityId: "survey",
+      entity: edited,
+      previousMetadata: { ...edited.metadata, description: "Soundings." },
+    };
+    const retitled = { ...edited.metadata, title: "Harbor survey" };
+    const renamed = deps({ stored: [edited], meanwhile: retitled });
+    const rewritten = deps({
+      stored: [edited],
+      meanwhile: { ...edited.metadata, description: "Another one" },
+    });
+
+    await handleDocumentChange(renamed, change);
+    await handleDocumentChange(rewritten, change);
+
+    expect(renamed.updated.map((entity) => entity.metadata)).toEqual([
+      { ...retitled, descriptionSource: "owner" },
+    ]);
+    expect(rewritten.updated).toEqual([]);
   });
 
   it("leaves the brain's own description and an unchanged one alone", async () => {

@@ -111,6 +111,8 @@ export {
   type ProjectionRuleMemoValue,
   type ProjectionRuleStanding,
   type ProjectionWaveRuleInput,
+  type ProjectionWaveRuleKey,
+  type UnannouncedProjectionRule,
 } from "./projection-store";
 export type {
   ProjectionChangedTarget,

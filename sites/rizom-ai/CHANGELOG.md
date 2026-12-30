@@ -1,5 +1,11 @@
 # @rizom/site-rizom-ai
 
+## 0.2.0-alpha.346
+
+### Patch Changes
+
+- [#2148](https://github.com/rizom-ai/brains/pull/2148) [`c712559`](https://github.com/rizom-ai/brains/commit/c7125598aac4b58bbd33fe6da9a620a7ecb16fb1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The network on the Ask page declares whose answer lights it and whether a question waits. Nothing looks different.
+
 ## 0.2.0-alpha.345
 
 ### Patch Changes

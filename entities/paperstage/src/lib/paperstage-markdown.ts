@@ -20,6 +20,19 @@ const OPTIONAL_TEXT = [
   "expiresAt",
 ] as const;
 
+/**
+ * A stated text as the document keeps it. Only a draft has an end: a
+ * published paperstage stays, also as the draft it may become again, however
+ * it was published.
+ */
+function keptText(
+  key: (typeof OPTIONAL_TEXT)[number],
+  value: string | undefined,
+  status: unknown,
+): string | undefined {
+  return key === "expiresAt" && status === "published" ? undefined : value;
+}
+
 function text(value: unknown): string | undefined {
   if (typeof value === "string" && value.trim()) return value.trim();
   if (value instanceof Date) return value.toISOString();
@@ -67,7 +80,7 @@ export const paperstageMarkdown: EntityMarkdownCodec<
         actionHref !== undefined && { actionLabel, actionHref }),
     };
     for (const key of OPTIONAL_TEXT) {
-      const value = text(frontmatter[key]);
+      const value = keptText(key, text(frontmatter[key]), metadata.status);
       if (value !== undefined) metadata[key] = value;
     }
     return { content, metadata };
@@ -89,7 +102,7 @@ export const paperstageMarkdown: EntityMarkdownCodec<
         }),
     };
     for (const key of OPTIONAL_TEXT) {
-      const value = metadata[key];
+      const value = keptText(key, metadata[key], metadata.status);
       if (value !== undefined) frontmatter[key] = value;
     }
     return { content, frontmatter };

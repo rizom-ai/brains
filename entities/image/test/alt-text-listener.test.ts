@@ -33,11 +33,17 @@ function image(
 }
 
 function deps(
-  options: { canDescribe?: boolean; stored?: BaseEntity[] } = {},
+  options: {
+    canDescribe?: boolean;
+    stored?: BaseEntity[];
+    /** Metadata someone else stores right before the first write. */
+    meanwhile?: Record<string, unknown>;
+  } = {},
 ): AltTextDeps & { queued: string[]; updated: BaseEntity[] } {
   const queued: string[] = [];
   const updated: BaseEntity[] = [];
-  const stored = options.stored ?? [];
+  let stored = options.stored ?? [];
+  let { meanwhile } = options;
   return {
     queued,
     updated,
@@ -45,8 +51,25 @@ function deps(
     readStored: async (id) => stored.find((entity) => entity.id === id) ?? null,
     listPublic: async () =>
       stored.filter((entity) => entity.visibility === "public"),
-    update: async (entity): Promise<void> => {
+    update: async (
+      entity,
+      expectedContentHash,
+    ): Promise<{ skipReason?: "content-conflict" }> => {
+      if (meanwhile) {
+        const metadata = meanwhile;
+        meanwhile = undefined;
+        stored = stored.map((image) =>
+          image.id === entity.id
+            ? { ...image, metadata, contentHash: "newer" }
+            : image,
+        );
+      }
+      const now = stored.find((image) => image.id === entity.id);
+      if (now?.contentHash !== expectedContentHash) {
+        return { skipReason: "content-conflict" };
+      }
       updated.push(entity);
+      return {};
     },
     enqueueDescribe: async (id): Promise<void> => {
       queued.push(id);
@@ -101,6 +124,50 @@ describe("an image change", () => {
       { ...edited, altSource: "owner" },
     ]);
     expect(d.queued).toEqual([]);
+  });
+});
+
+describe("an image that changes right before the write", () => {
+  const edited = { ...ready, alt: "Our harbor", altSource: "generated" };
+  const change = {
+    entityType: "image",
+    entityId: "harbor",
+    entity: image("harbor", edited),
+    previousMetadata: { ...edited, alt: "Boats at dawn" },
+  };
+
+  it("keeps the newer title when its alt text becomes the owner's", async () => {
+    const retitled = { ...edited, title: "The old harbor" };
+    const d = deps({ stored: [image("harbor", edited)], meanwhile: retitled });
+
+    await handleImageChange(d, change);
+
+    expect(d.updated.map((entity) => entity.metadata)).toEqual([
+      { ...retitled, altSource: "owner" },
+    ]);
+  });
+
+  it("is left alone once its alt text is another one", async () => {
+    const d = deps({
+      stored: [image("harbor", edited)],
+      meanwhile: { ...edited, alt: "Ships", altSource: "generated" },
+    });
+
+    await handleImageChange(d, change);
+
+    expect(d.updated).toEqual([]);
+  });
+
+  it("keeps alt text its owner wrote before the start-up trim", async () => {
+    const cut = { ...ready, alt: "Harbor towns, and", altSource: "generated" };
+    const d = deps({
+      stored: [image("harbor", cut)],
+      meanwhile: { ...cut, alt: "Our harbor", altSource: "owner" },
+    });
+
+    await queueUndescribedImages(d);
+
+    expect(d.updated).toEqual([]);
   });
 });
 

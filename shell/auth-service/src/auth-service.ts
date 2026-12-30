@@ -15,7 +15,6 @@ import type {
   PeopleGroupAccess,
   CreateInvitationRequest,
   GrantA2APeerTrustInput,
-  InviteExternalPeerPersonRequest,
   LinkExternalPeerRequest,
   ResolveAuthIdentityInput,
   UnlinkExternalPeerRequest,
@@ -41,7 +40,6 @@ import { handleAuthAccountRequest } from "./account-endpoints";
 import type {
   AuthAdministrationService,
   CreatedInvitationAccess,
-  InvitedExternalPeerAccess,
 } from "./administration-service";
 import { handleAuthAdminRequest } from "./admin-endpoints";
 import { adminOperations } from "./admin-operations";
@@ -450,15 +448,6 @@ export class AuthService implements AuthBackend {
   ): Promise<CreatedInvitationAccess> {
     return this.withAdministration((administration) =>
       administration.resendInvitation(invitationId, context),
-    );
-  }
-
-  async inviteExternalPeerPerson(
-    input: InviteExternalPeerPersonRequest,
-    context: AuthMutationContext,
-  ): Promise<InvitedExternalPeerAccess> {
-    return this.withAdministration((administration) =>
-      administration.inviteExternalPeerPerson(input, context),
     );
   }
 

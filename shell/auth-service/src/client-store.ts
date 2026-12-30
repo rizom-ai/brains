@@ -8,7 +8,7 @@ import {
 } from "@brains/contracts";
 import { nowSeconds } from "@brains/utils/date";
 import { z } from "@brains/utils/zod";
-import type { AuthRuntimeDatabase } from "./runtime-db";
+import type { AuthRuntimeDatabase, AuthRuntimeWriter } from "./runtime-db";
 import {
   oauthAuthCodes,
   oauthClients,
@@ -131,6 +131,28 @@ export interface OAuthClientPersistence {
 
 function createClientSecret(): string {
   return `ocs_${randomUUID().replaceAll("-", "")}`;
+}
+
+/**
+ * Note on the clients someone approved that they were, before the codes and
+ * tokens that show it are deleted. It keeps their registration, and gives
+ * nothing: each has to be approved again.
+ */
+export async function rememberApprovedClients(
+  writer: AuthRuntimeWriter,
+): Promise<void> {
+  await writer
+    .update(oauthClients)
+    .set({
+      metadataJson: sql`json_patch(${oauthClients.metadataJson}, '{"_brains_registration":{"approved":true}}')`,
+    })
+    .where(
+      sql`${oauthClients.clientId} in (
+        select ${oauthAuthCodes.clientId} from ${oauthAuthCodes}
+        union
+        select ${oauthRefreshTokens.clientId} from ${oauthRefreshTokens}
+      )`,
+    );
 }
 
 export class RuntimeOAuthClientStore implements OAuthClientPersistence {
@@ -311,6 +333,7 @@ export class RuntimeOAuthClientStore implements OAuthClientPersistence {
           // A provisioned client belongs to a plugin, not to a visitor
           // who may never come back.
           sql`coalesce(json_extract(${oauthClients.metadataJson}, '$._brains_registration.method'), '') != 'provisioned'`,
+          sql`coalesce(json_extract(${oauthClients.metadataJson}, '$._brains_registration.approved'), 0) = 0`,
           notExists(
             this.database.db
               .select({ clientId: oauthAuthCodes.clientId })

@@ -1,5 +1,10 @@
 import { describe, expect, it } from "bun:test";
-import { defineStateMachine, StateStepError } from "../src/state-machine";
+import {
+  defineStateMachine,
+  machineSource,
+  StateStepError,
+  type StateMachine,
+} from "../src/state-machine";
 
 const door = defineStateMachine({
   name: "door",
@@ -66,5 +71,19 @@ describe("defineStateMachine", () => {
         steps: {},
       }),
     ).toThrow('door declares "open" more than once');
+  });
+});
+
+describe("machineSource", () => {
+  it("gives a browser script the same answers as the machine it was made from", () => {
+    const sent: Pick<
+      StateMachine<string, "close" | "open" | "lock">,
+      "next" | "can"
+    > = new Function(`return ${machineSource(door)};`)();
+    for (const state of door.states)
+      for (const step of ["close", "open", "lock"] as const) {
+        expect(sent.next(state, step)).toBe(door.next(state, step));
+        expect(sent.can(state, step)).toBe(door.can(state, step));
+      }
   });
 });

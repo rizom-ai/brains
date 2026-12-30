@@ -101,6 +101,17 @@ export function stepped<
   return machine.next(state.kind, step) === next.kind ? next : state;
 }
 
+/**
+ * The machine as text, for a script that is sent to the browser as text and
+ * can import nothing: an expression with the machine's own `next` and `can`
+ * over its steps. Its states were checked when it was declared.
+ */
+export function machineSource<State extends string, Step extends string>(
+  machine: Pick<StateMachineDefinition<State, Step>, "steps">,
+): string {
+  return `((steps) => { const next = (state, step) => steps[step].from.includes(state) ? steps[step].to : undefined; return { next, can: (state, step) => next(state, step) !== undefined }; })(${JSON.stringify(machine.steps)})`;
+}
+
 /** The states the steps lead to from `from`, those included. */
 function reachable<State extends string>(
   from: readonly State[],

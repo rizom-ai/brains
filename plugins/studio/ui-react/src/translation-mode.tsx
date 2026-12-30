@@ -285,7 +285,11 @@ function LanguageSwitch(props: {
                   event.preventDefault();
                   add();
                 }
-                if (event.key === "Escape") setAdding(false);
+                if (event.key === "Escape") {
+                  setAdding(false);
+                  setTag("");
+                  setError(undefined);
+                }
               }}
             />
             <Button type="button" variant="ghost" size="sm" onClick={add}>

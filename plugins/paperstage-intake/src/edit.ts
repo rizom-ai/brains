@@ -8,6 +8,8 @@ import { headerlessDocument } from "@brains/utils/markdown-frontmatter";
 import { z } from "@brains/utils/zod";
 import { headingTitle, pastedBody, pastedHeader } from "./paste";
 import type { PastedPaperstage } from "./paste";
+import { galleryMachine, galleryPlaceOf, keptForGood } from "./pasted-machine";
+import { expired } from "./intake-reads";
 import {
   EDIT_PATH,
   MADE_PATH,
@@ -27,8 +29,10 @@ export interface EditRuntime {
   read(id: string): Promise<PastedPaperstage | null>;
   /** Write a paperstage over the one stored, if that is still the one read; false when it changed. */
   write(next: PastedPaperstage, expectedContentHash: string): Promise<boolean>;
-  /** Its claim open again in the Inbox: a paperstage taken out of the gallery by an edit, to look at again. */
-  reviewAgain(id: string): Promise<void>;
+  /** Its claim open again in the Inbox: a paperstage an edit takes out of the gallery, to look at again; false when it could not be opened. */
+  reviewAgain(id: string, at: string): Promise<boolean>;
+  /** Its open to-do told that what it asks to show changed, if it asks. */
+  askEdited(id: string, at: string): Promise<void>;
   /** The ids of the paperstages claimed with an address, by its person key. */
   claimedBy(person: string): Promise<string[]>;
   /** Who claimed a paperstage, by their addresses' person keys. */
@@ -90,10 +94,11 @@ export function outlineOf(paperstage: PastedPaperstage): string {
     : headerlessDocument(`${body}\n`);
 }
 
-/** Whether a paperstage is shown in the gallery: published, for anyone. */
-function shown(paperstage: PastedPaperstage): boolean {
+/** Whether an edit takes a paperstage back: out of the gallery, or from
+ * anyone's sight where its owner made it public by hand. */
+function takenBack(paperstage: PastedPaperstage): boolean {
   return (
-    paperstage.metadata.status === "published" ||
+    galleryMachine.can(galleryPlaceOf(paperstage), "takeOut") ||
     paperstage.visibility === "public"
   );
 }
@@ -111,9 +116,12 @@ function edited(
   };
 }
 
-/** Out of the gallery, as before it was asked for: restricted, a draft, at its link only. */
+/**
+ * Out of the gallery, as before it was asked for: restricted, a draft, at
+ * its link only. It was kept while it was shown, and stays kept.
+ */
 function withdrawn(paperstage: PastedPaperstage): PastedPaperstage {
-  const { publishedAt: _published, ...kept } = paperstage.metadata;
+  const { publishedAt: _published, ...kept } = keptForGood(paperstage).metadata;
   return {
     ...paperstage,
     visibility: "restricted",
@@ -209,24 +217,31 @@ export class PaperstageEditing {
     if (versionOf(found) !== asked.data.version)
       return answer(409, { error: "changed" });
     const changed = edited(found, asked.data.markdown);
-    if (versionOf(changed) === versionOf(found))
-      return answer(200, { saved: 1 });
-    // A changed paperstage in the gallery leaves it, in the same write, and
-    // is shown again once the owner has looked at it again.
-    const review = shown(found);
+    const saved = { saved: 1, version: versionOf(changed) };
+    if (versionOf(changed) === versionOf(found)) return answer(200, saved);
+    // A changed paperstage in the gallery leaves it, and is shown again once
+    // the owner has looked at it again. Their to-do is opened first: stopped
+    // in between, it is still shown as it was, and saving again goes on.
+    const review = takenBack(found);
+    const at = new Date(this.now()).toISOString();
+    if (review && !(await this.runtime.reviewAgain(found.id, at)))
+      return answer(503, { error: "unavailable" });
     const next = review ? withdrawn(changed) : changed;
     if (!(await this.runtime.write(next, found.contentHash)))
       return answer(409, { error: "changed" });
-    if (!review) return answer(200, { saved: 1 });
-    await this.runtime.reviewAgain(found.id);
-    return answer(200, { saved: 1, review: true });
+    // One that still waits for the owner says that it changed. The edit is
+    // saved either way: an approval names the version it is for.
+    if (!review)
+      await this.runtime.askEdited(found.id, at).catch(() => undefined);
+    return answer(200, { ...saved, ...(review && { review: true }) });
   }
 
   /**
    * `POST /paperstage/mine/made` `{secrets}`: a signed-in browser claims the
    * paperstages it made for its email, each proved by the form's token it
    * made it with, unless another address claimed it first. What it may stop
-   * sending comes back as settled: kept, another's, or gone.
+   * sending comes back as settled: kept, another's, or expired. One the brain
+   * does not know may still be on its way, so it stays to be asked again.
    */
   async keepMade(
     request: Request,
@@ -244,17 +259,20 @@ export class PaperstageEditing {
         const key = sha256Hex(secret);
         const id = idOf(key);
         const paperstage = id ? await this.runtime.read(id) : null;
-        if (!id || !paperstage || this.expired(paperstage))
-          return { key, kept: false };
+        if (!id || !paperstage) return { key, kept: false, settled: false };
+        if (expired(paperstage, this.now()))
+          return { key, kept: false, settled: true };
         const claimants = await this.runtime.claimantsOf(id);
-        if (claimants.length > 0) return { key, kept: false };
+        if (claimants.length > 0) return { key, kept: false, settled: true };
         await this.runtime.keep(id, email, new Date(this.now()).toISOString());
-        return { key, kept: true };
+        return { key, kept: true, settled: true };
       }),
     );
     return answer(200, {
       kept: outcomes.filter((outcome) => outcome.kept).length,
-      settled: outcomes.map((outcome) => outcome.key),
+      settled: outcomes
+        .filter((outcome) => outcome.settled)
+        .map((outcome) => outcome.key),
     });
   }
 
@@ -279,7 +297,7 @@ export class PaperstageEditing {
     const found = await Promise.all(
       ids.map(async (id) => {
         const paperstage = await this.runtime.read(id);
-        return paperstage && !this.expired(paperstage)
+        return paperstage && !expired(paperstage, this.now())
           ? [{ key: id.slice(-64), title: paperstage.metadata.title }]
           : [];
       }),
@@ -295,16 +313,12 @@ export class PaperstageEditing {
     const id = idOf(asked.key);
     const paperstage = id ? await this.runtime.read(id) : null;
     if (!paperstage || !id) return answer(404, { error: "not-found" });
-    if (this.expired(paperstage)) return answer(410, { error: "expired" });
+    if (expired(paperstage, this.now()))
+      return answer(410, { error: "expired" });
     const made =
       asked.secret !== undefined && sha256Hex(asked.secret) === asked.key;
     if (!made && !(await this.owns(request, id)))
       return answer(401, { error: "sign-in" });
     return paperstage;
-  }
-
-  private expired(paperstage: PastedPaperstage): boolean {
-    const at = paperstage.metadata.expiresAt;
-    return at !== undefined && Date.parse(at) <= this.now();
   }
 }

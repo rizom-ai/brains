@@ -58,10 +58,14 @@ function altTextDeps(runtime: ServiceRuntime): AltTextDeps {
         options: { filter: { visibilityScope: "public" } },
       }),
     // Signed as the service, so the listener never takes it for the owner's.
-    update: (entity): Promise<unknown> =>
+    update: (
+      entity,
+      expectedContentHash,
+    ): ReturnType<ServiceRuntime["entityWrites"]["updateEntity"]> =>
       runtime.entityWrites.updateEntity({
         entity,
         options: {
+          expectedContentHash,
           carriesNoReadContent: true,
           eventContext: {
             actor: { kind: "service", serviceId: "image-alt-text" },

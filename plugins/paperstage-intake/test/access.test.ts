@@ -25,6 +25,7 @@ import {
 } from "../src/access";
 import { PieceDrawing, type DrawRuntime } from "../src/draw";
 import type { JobPlace } from "../src/job-place";
+import { readAtOnce } from "./wrapped-state";
 import { fakeBudget } from "./paid";
 
 const ORIGIN = "https://paperstage.test";
@@ -49,8 +50,10 @@ interface Setup {
   };
 }
 
-function setup(budgetUsd = 5): Setup {
-  const state = createMemoryRuntimeStateNamespace();
+function setup(
+  budgetUsd = 5,
+  state: Setup["state"] = createMemoryRuntimeStateNamespace(),
+): Setup {
   const clock = { now: NOON };
   const mails: Setup["mails"] = [];
   const changes: ListChange[] = [];
@@ -94,6 +97,7 @@ function setup(budgetUsd = 5): Setup {
       const status = jobs.get(id);
       return status === undefined ? null : { status, ahead: 0 };
     },
+    keyed: async (): Promise<string | undefined> => undefined,
     storedPiece: async (): Promise<string | null> => null,
     readAsset: async (): Promise<Uint8Array> => new Uint8Array(),
     state,
@@ -964,6 +968,60 @@ describe("a code from the email, for a browser or app the link does not open in"
       "sign-in",
     );
     expect(link.headers.get("location")).toBe("/paperstage/mine?link=expired");
+  });
+
+  /** Codes for one link that all arrive before any is answered. */
+  const together = (codes: number): Setup =>
+    setup(
+      5,
+      readAtOnce(
+        createMemoryRuntimeStateNamespace(),
+        "paperstage-draw-links",
+        codes,
+      ),
+    );
+
+  it("counts wrong codes sent at the same moment, each of them", async () => {
+    const s = together(CODE_TRIES);
+    const asked = await s.access.requestSignIn(
+      signInAsk({ email: "maker@example.com" }),
+      { remoteAddress: PEER },
+    );
+    const code = s.mails[0]?.code ?? "";
+    const pending = pendingOf(asked);
+    const from = (remoteAddress: string, tried: string): Promise<Response> =>
+      s.access.useCode(codeAsk(tried, pending), { remoteAddress }, "sign-in");
+    const answers = await Promise.all(
+      Array.from({ length: CODE_TRIES }, (_, n) =>
+        from(`198.51.100.${n + 1}`, wrong(code)),
+      ),
+    );
+    expect(new Set(answers.map((a) => a.headers.get("location")))).toEqual(
+      new Set(["/paperstage/mine?sent=1&code=wrong"]),
+    );
+    expect((await from(PEER, code)).headers.get("set-cookie")).toBeNull();
+  });
+
+  it("looks at no more than five codes, however many arrive at once", async () => {
+    const s = together(CODE_TRIES + 1);
+    const asked = await s.access.requestSignIn(
+      signInAsk({ email: "maker@example.com" }),
+      { remoteAddress: PEER },
+    );
+    const code = s.mails[0]?.code ?? "";
+    // The right one comes sixth, before any of the five was answered.
+    const answers = await Promise.all(
+      Array.from({ length: CODE_TRIES + 1 }, (_, n) =>
+        s.access.useCode(
+          codeAsk(n === CODE_TRIES ? code : wrong(code), pendingOf(asked)),
+          { remoteAddress: `198.51.100.${n + 1}` },
+          "sign-in",
+        ),
+      ),
+    );
+    expect(answers.map((a) => a.headers.get("set-cookie"))).toEqual(
+      answers.map(() => null),
+    );
   });
 
   it("lives as long as the link", async () => {

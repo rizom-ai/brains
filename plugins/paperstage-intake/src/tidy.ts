@@ -1,4 +1,3 @@
-import { randomBytes } from "node:crypto";
 import {
   tidiedOutlineSchema,
   tidyOutlineInputSchema,
@@ -7,15 +6,14 @@ import {
 } from "@brains/paperstage-format";
 import type {
   IRuntimeStateNamespace,
-  IRuntimeStateStore,
   ServiceRuntime,
 } from "@brains/sdk/internal/service-runtime";
 import type {
   WebRouteDefinition,
   WebRouteTransportContext,
 } from "@brains/sdk/internal/interface-runtime";
-import { z } from "@brains/utils/zod";
-import { aheadOf } from "./job-place";
+import { AskedJobs, idOfAsk } from "./asked-jobs";
+import { aheadOf, findKeyed, type FindKeyed } from "./job-place";
 import { WRITE_ASKS, WRITE_LIMITS, type OutlineJob } from "./outline";
 import { busPaidCalls, type PaidCalls } from "./paid-calls";
 import { PASTE_PAGE_PATH } from "./state";
@@ -27,11 +25,12 @@ export const TIDY_PATH: string = `${PASTE_PAGE_PATH}/tidy`;
 /** A tidying's id: `tidy-` and a random tail, never one a visitor picks. */
 const TIDY_ID = /^tidy-[a-f0-9]{20}$/;
 
-const askedSchema = z.object({ jobId: z.string(), at: z.number() });
-
 /** What tidying takes: a queue for the job, its status, and the ledger's state and budget. */
 export interface TidyRuntime {
-  queue(input: TidyOutlineInput): Promise<string>;
+  /** Queue a tidying under a key; its job id. */
+  queue(input: TidyOutlineInput, key: string): Promise<string>;
+  /** The job queued under a key. */
+  readonly keyed: FindKeyed;
   job(jobId: string): Promise<OutlineJob | null>;
   readonly state: IRuntimeStateNamespace;
   readonly paid: PaidCalls;
@@ -40,10 +39,11 @@ export interface TidyRuntime {
 /** Tidying outlines, from a service's runtime. */
 export function tidyRuntime(runtime: ServiceRuntime): TidyRuntime {
   return {
-    queue: (input) =>
+    queue: (input, key) =>
       runtime.jobs.enqueue(tidyOutlineJobContract, input, {
         options: {
           source: "paperstage-tidy",
+          deduplicationKey: key,
           // Each tidying costs money: a failed one is not tried again.
           maxRetries: 0,
           // A visitor is waiting for it.
@@ -51,6 +51,7 @@ export function tidyRuntime(runtime: ServiceRuntime): TidyRuntime {
           metadata: { operationType: "content_operations" },
         },
       }),
+    keyed: findKeyed(runtime.jobs, [tidyOutlineJobContract.type]),
     job: async (jobId): Promise<OutlineJob | null> => {
       const job = await runtime.jobs.getStatus(jobId);
       return job
@@ -68,18 +69,17 @@ export function tidyRuntime(runtime: ServiceRuntime): TidyRuntime {
 
 /**
  * Tidying an imported outline into layers, on request: counted with Write it
- * for me against its network's hour and the brain's budget, never retried.
- * Nothing but the outline is sent; the editor polls until it is back.
+ * for me against its network's hour and the brain's budget, never retried;
+ * one sent again under the same name is followed, not tidied twice. Nothing
+ * but the outline is sent; the editor polls until it is back.
  */
 export class OutlineTidying {
   private readonly ledger: VisitorLedger;
-  private readonly asked: IRuntimeStateStore<z.output<typeof askedSchema>>;
+  private readonly asked: AskedJobs;
   private readonly runtime: TidyRuntime;
-  private readonly now: () => number;
 
   constructor(runtime: TidyRuntime, now: () => number = Date.now) {
     this.runtime = runtime;
-    this.now = now;
     // The same ledger as writing: one hour's limit for both.
     this.ledger = new VisitorLedger(
       runtime.state,
@@ -88,10 +88,12 @@ export class OutlineTidying {
       now,
       runtime.paid,
     );
-    this.asked = runtime.state.scoped({
-      namespace: "paperstage-tidyings",
-      schema: askedSchema,
-    });
+    this.asked = new AskedJobs(
+      runtime.state,
+      "paperstage-tidyings",
+      runtime.keyed,
+      now,
+    );
   }
 
   /** `POST /paperstage/tidy`. Its progress, `tidy/<id>`, is read through the page's route. */
@@ -115,14 +117,23 @@ export class OutlineTidying {
     const body: unknown = await request.json().catch(() => null);
     const input = tidyOutlineInputSchema.safeParse(body);
     if (!input.success) return answer(400, { error: "invalid" });
+    const id = idOfAsk("tidy", body);
+    if (!(await this.asked.ask(id, input.data.stage)))
+      return answer(202, { id, status: "tidying" });
     const admitted = await this.ledger.admit(network, "tidy");
-    if (admitted.status !== "allowed")
+    if (admitted.status !== "allowed") {
+      await this.asked.refused(id);
       return answer(429, { error: admitted.status });
-    const jobId = await this.runtime.queue(input.data).catch(() => undefined);
+    }
+    const jobId = await this.runtime
+      .queue(input.data, id)
+      .catch(() => undefined);
     await this.ledger.settle(admitted.leaseId, jobId ? "unknown" : 0);
-    if (!jobId) return answer(503, { error: "unavailable" });
-    const id = `tidy-${randomBytes(10).toString("hex")}`;
-    await this.asked.set(id, { jobId, at: this.now() });
+    if (!jobId) {
+      await this.asked.refused(id);
+      return answer(503, { error: "unavailable" });
+    }
+    await this.asked.queued(id, jobId);
     return answer(202, { id, status: "tidying" });
   }
 
@@ -130,8 +141,10 @@ export class OutlineTidying {
   async progress(request: Request): Promise<Response> {
     const id = new URL(request.url).pathname.slice(TIDY_PATH.length + 1);
     if (!TIDY_ID.test(id)) return answer(404, { error: "not-found" });
-    const asked = await this.asked.get(id);
+    const asked = await this.asked.find(id);
     if (!asked) return answer(404, { error: "not-found" });
+    if (asked.jobId === undefined)
+      return answer(200, { id, status: "tidying" });
     const job = await this.runtime.job(asked.jobId);
     if (job?.status === "completed") {
       const tidied = tidiedOutlineSchema.safeParse(job.result);

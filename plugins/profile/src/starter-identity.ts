@@ -1,4 +1,5 @@
 import {
+  EntityWriteConflictError,
   generateMarkdownWithFrontmatter,
   parseMarkdownWithFrontmatter,
   type BaseEntity,
@@ -13,6 +14,7 @@ import {
 } from "@brains/sdk/internal/service-runtime";
 import { createHash } from "node:crypto";
 import type { Logger } from "@brains/utils/logger";
+import { writeOnCurrent } from "@brains/utils/write-on-current";
 import { z } from "@brains/utils/zod";
 
 /**
@@ -319,28 +321,50 @@ export function createStarterAnchorProfileContent(
   );
 }
 
+type IdentityType = "brain-character" | "anchor-profile";
+
+function loadIdentityEntity(
+  entityService: StarterIdentityStore,
+  entityType: IdentityType,
+): Promise<BaseEntity | null> {
+  return entityService.getEntity({
+    entityType,
+    id: entityType,
+    visibilityScope: internalFullScope("bootstrap singleton identity load"),
+  });
+}
+
+/**
+ * Write a starter record where there is none, or over a placeholder. What
+ * someone wrote since `existing` was read is theirs, and stays.
+ */
 async function persistIdentityEntity(
   entityService: StarterIdentityStore,
   existing: BaseEntity | null,
-  entityType: "brain-character" | "anchor-profile",
+  entityType: IdentityType,
   content: string,
-): Promise<"created" | "migrated"> {
-  if (existing) {
-    await entityService.updateEntity({
-      entity: { ...existing, content },
-    });
-    return "migrated";
+  isPlaceholder: (content: string) => boolean,
+): Promise<"unchanged" | "created" | "migrated"> {
+  if (!existing) {
+    try {
+      await entityService.createEntity({
+        entity: { id: entityType, entityType, content, metadata: {} },
+        options: { conditionalWrite: { expectedRevision: null } },
+      });
+      return "created";
+    } catch (error) {
+      if (!(error instanceof EntityWriteConflictError)) throw error;
+    }
   }
-
-  await entityService.createEntity({
-    entity: {
-      id: entityType,
-      entityType,
-      content,
-      metadata: {},
-    },
+  const outcome = await writeOnCurrent<BaseEntity>({
+    from: existing ?? undefined,
+    read: () => loadIdentityEntity(entityService, entityType),
+    change: (current) =>
+      isPlaceholder(current.content) ? { ...current, content } : undefined,
+    write: (entity, expectedContentHash) =>
+      entityService.updateEntity({ entity, options: { expectedContentHash } }),
   });
-  return "created";
+  return outcome === "written" ? "migrated" : "unchanged";
 }
 
 export async function seedOrMigrateStarterIdentity(options: {
@@ -362,16 +386,8 @@ export async function seedOrMigrateStarterIdentity(options: {
     logger,
   } = options;
   const [brainEntity, anchorEntity] = await Promise.all([
-    entityService.getEntity({
-      entityType: "brain-character",
-      id: "brain-character",
-      visibilityScope: internalFullScope("bootstrap singleton identity load"),
-    }),
-    entityService.getEntity({
-      entityType: "anchor-profile",
-      id: "anchor-profile",
-      visibilityScope: internalFullScope("bootstrap singleton identity load"),
-    }),
+    loadIdentityEntity(entityService, "brain-character"),
+    loadIdentityEntity(entityService, "anchor-profile"),
   ]);
 
   const starter = deriveStarterIdentity(identifier);
@@ -402,12 +418,19 @@ export async function seedOrMigrateStarterIdentity(options: {
       brainEntity,
       "brain-character",
       createStarterBrainCharacterContent(generatedCharacter),
+      isLegacyBrainCharacterContent,
     );
   }
 
-  const representedBrainName = generatedCharacter
-    ? generatedCharacter.name
-    : (readBrainName(brainEntity) ?? starter.name);
+  const usedCharacter =
+    brainCharacter === "unchanged" ? null : generatedCharacter;
+  // Someone wrote their own while one was being generated: that is its name.
+  const ownBrain =
+    generatedCharacter && !usedCharacter
+      ? await loadIdentityEntity(entityService, "brain-character")
+      : brainEntity;
+  const representedBrainName =
+    usedCharacter?.name ?? readBrainName(ownBrain) ?? starter.name;
 
   let anchorProfile: StarterIdentityMigrationResult["anchorProfile"] =
     "unchanged";
@@ -417,6 +440,7 @@ export async function seedOrMigrateStarterIdentity(options: {
       anchorEntity,
       "anchor-profile",
       createStarterAnchorProfileContent(representedBrainName, profileCategory),
+      isLegacyAnchorProfileContent,
     );
   }
 

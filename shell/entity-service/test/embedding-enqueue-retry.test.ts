@@ -83,7 +83,16 @@ describe("EntityService embedding enqueues the queue refuses", () => {
     const result = await entityService.createEntity({
       entity: note("first"),
     });
-    expect(result).toEqual({ entityId: "note-1", jobId: "", skipped: false });
+    const stored = await entityService.getEntity({
+      entityType: "note",
+      id: "note-1",
+    });
+    expect(result).toEqual({
+      entityId: "note-1",
+      jobId: "",
+      skipped: false,
+      contentHash: stored?.contentHash ?? "",
+    });
     expect(enqueue).toHaveBeenCalledTimes(1);
 
     queue.refusing = false;
@@ -92,10 +101,6 @@ describe("EntityService embedding enqueues the queue refuses", () => {
       "the refused embedding to be queued",
       { timeoutMs: 5_000 },
     );
-    const stored = await entityService.getEntity({
-      entityType: "note",
-      id: "note-1",
-    });
     expect(admittedHashes()).toEqual([stored?.contentHash ?? ""]);
   });
 

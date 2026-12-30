@@ -558,6 +558,76 @@ describe("the thread store", () => {
       });
     });
 
+    describe("while its entry gets a new name", () => {
+      const oldId = "note:lantern-night:20261224T140200Z";
+      const newId = "note:lantern-evening:20261224T140200Z";
+
+      /**
+       * Move the threads of the entry to its new name, with `meanwhile` done
+       * once the thread is there and still under its old name too.
+       */
+      async function moveWhile(
+        meanwhile: () => Promise<unknown>,
+      ): Promise<CommentThread[]> {
+        await open();
+        await seed(brain, "lantern-evening");
+        const remove = brain.service.deleteEntity.bind(brain.service);
+        brain.service.deleteEntity = async (request): Promise<boolean> => {
+          brain.service.deleteEntity = remove;
+          await meanwhile();
+          return remove(request);
+        };
+        await brain.store.entryRenamed(
+          "note",
+          "lantern-night",
+          "lantern-evening",
+        );
+        expect(await list()).toEqual([]);
+        return list(noor, "lantern-evening");
+      }
+
+      const answer = (
+        id: string,
+        text: string,
+      ): Promise<CommentThread | undefined> =>
+        brain.store.act({ act: "answer", threadId: id, text }, tomas);
+
+      it("keeps a remark that is added", async () => {
+        const [moved] = await moveWhile(() => answer(oldId, "Make it ten."));
+        expect(moved?.entityId).toBe("lantern-evening");
+        expect(moved?.remarks.map(({ text }) => text)).toEqual([
+          "Is eleven right?",
+          "Make it ten.",
+        ]);
+      });
+
+      it("keeps the remarks added under both names", async () => {
+        const [moved] = await moveWhile(async () => {
+          await answer(newId, "Under the new name.");
+          await answer(oldId, "Under the old name.");
+        });
+        expect(moved?.remarks.map(({ text }) => text).sort()).toEqual([
+          "Is eleven right?",
+          "Under the new name.",
+          "Under the old name.",
+        ]);
+      });
+
+      it("stays resolved when someone resolves it", async () => {
+        const [moved] = await moveWhile(() =>
+          brain.store.act({ act: "resolve", threadId: oldId }, noor),
+        );
+        expect(moved?.resolved).toMatchObject({ by: noor.userId });
+      });
+
+      it("stays removed when someone removes it", async () => {
+        const threads = await moveWhile(() =>
+          brain.store.act({ act: "remove", threadId: oldId }, noor),
+        );
+        expect(threads).toEqual([]);
+      });
+    });
+
     it("takes its threads with it when it is removed", async () => {
       await open();
       await open("Volunteers meet", "When?");

@@ -410,8 +410,6 @@ describe("field assists", () => {
         descriptor: tagsField,
         state: {
           kind: "suggested",
-          field: "tags",
-          variant: "tag-suggest",
           suggestion: ["studio", "authoring"],
         },
         onRun: () => {},
@@ -877,7 +875,12 @@ function renderCapabilityView(
       save: { kind: "idle" },
       deleteOpen: false,
     },
-    fieldAssistState: { kind: "idle" },
+    fieldAssist: {
+      of: () => ({ kind: "idle" }),
+      run: () => {},
+      apply: () => {},
+      discard: () => {},
+    },
     bodyMode: "write",
     mobilePane: page.mobilePane ?? "details",
     syncStatus: null,
@@ -897,7 +900,6 @@ function renderCapabilityView(
     hasUnsavedChanges: page.dirty ?? false,
     navigationBlocked: false,
     dispatchEditor: () => {},
-    setFieldAssistState: () => {},
     setBodyMode: () => {},
     setMobilePane: () => {},
     backToList: () => {},
@@ -911,8 +913,6 @@ function renderCapabilityView(
     onWorkspaceQueryChange: () => {},
     startCreate: () => {},
     openEntity: () => {},
-    runFieldAssist: () => {},
-    applyFieldAssist: () => {},
     save: () => {},
     remove: () => {},
     onNavigationReset: () => {},
@@ -1261,7 +1261,7 @@ it.each([1440, 390])(
             <span>Body</span>
           </StudioCreationLayout>,
         ),
-      ).toBe("<span>Body</span>");
+      ).not.toContain("data-studio-creation-layout");
       doc.body.innerHTML = renderCapabilityView(
         {
           canRead: true,

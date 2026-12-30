@@ -110,6 +110,50 @@ describe("AuthIdentityStore", () => {
     }
   });
 
+  it("revokes a claim once, asserted or verified, and for good", async () => {
+    const storageDir = await mkdtemp(join(tmpdir(), "brains-auth-identities-"));
+    tempDirs.push(storageDir);
+    const database = new AuthRuntimeDatabase({ storageDir });
+    await database.start();
+    try {
+      const user = await new AuthUserStore(database.db).createUser({
+        displayName: "Identity Owner",
+      });
+      const identities = new AuthIdentityStore(
+        database.db,
+        registeredTestChannels,
+      );
+      const attach = (
+        subject: string,
+        verifiedAt?: number,
+      ): ReturnType<AuthIdentityStore["attachIdentity"]> =>
+        identities.attachIdentity({
+          userId: user.id,
+          type: "email",
+          subject,
+          source: { kind: "provider", id: "email" },
+          ...(verifiedAt !== undefined && { verifiedAt }),
+        });
+      const asserted = await attach("asserted@example.com");
+      const verified = await attach("verified@example.com", 123);
+      const kept = await attach("kept@example.com", 123);
+
+      for (const { id } of [asserted, verified]) {
+        const { revokedAt } = await identities.detachIdentity(id);
+        expect(revokedAt).toBeNumber();
+        await Bun.sleep(2);
+        expect((await identities.detachIdentity(id)).revokedAt).toBe(revokedAt);
+      }
+
+      const left = await identities.listIdentities(user.id);
+      expect(
+        left.filter(({ revokedAt }) => !revokedAt).map(({ id }) => id),
+      ).toEqual([kept.id]);
+    } finally {
+      await database.stop();
+    }
+  });
+
   it("owns identity claims, evidence, and access resolution independently", async () => {
     const storageDir = await mkdtemp(join(tmpdir(), "brains-auth-identities-"));
     tempDirs.push(storageDir);

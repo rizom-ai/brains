@@ -456,3 +456,22 @@ test("a text the entry leaves empty shows while its version translates it, to ed
     { steps: [{ id: "one", fields: [{ id: "q1", label: "選一個" }] }] },
   ]);
 });
+
+test("Escape takes back the language that was typed, and what was said of it", async () => {
+  await render("panel");
+  await click(buttonNamed("Add language"));
+  const tag = (): HTMLInputElement | null =>
+    document.querySelector('input[aria-label="Language tag"]');
+  await type(tag(), "not a language");
+  await click(buttonNamed("Add"));
+  expect(document.body.textContent).toContain("not a language tag");
+  await act(async () =>
+    tag()?.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+    ),
+  );
+  expect(tag()).toBeNull();
+  expect(document.body.textContent).not.toContain("not a language tag");
+  await click(buttonNamed("Add language"));
+  expect(tag()?.value).toBe("");
+});

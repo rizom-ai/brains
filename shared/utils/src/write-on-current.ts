@@ -46,7 +46,14 @@ async function attempt<T extends { contentHash: string }>(
   if (!current) return "gone";
   const changed = await options.change(current);
   if (changed === undefined) return "dropped";
-  const result = await options.write(changed, current.contentHash);
+  const result = await options
+    .write(changed, current.contentHash)
+    .catch(async (error: unknown) => {
+      // A store refuses to write what was deleted meanwhile.
+      if ((await options.read()) === null) return undefined;
+      throw error;
+    });
+  if (!result) return "gone";
   if (result.skipReason !== "content-conflict") return "written";
   if (attemptsLeft <= 1) {
     throw new Error("The entity kept changing while it was being written");

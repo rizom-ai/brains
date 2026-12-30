@@ -32,9 +32,11 @@ import {
 import { studioArea } from "./studio-areas";
 import { TypeSwitcher } from "./studio-type-navigation";
 import { studioDocumentTitle } from "./studio-document-title";
+import { clearUnsentMarks } from "./chat-marks-unsent";
 import { clearDrafts } from "./draft-store";
 import { clearTabPlaces } from "./tab-places";
 import { usePhoneBar } from "./phone-bar";
+import { StudioNoticeLines } from "./studio-notices";
 import { StudioPhoneIcon } from "./studio-phone-icon";
 import { usePhoneLayout } from "./use-phone-layout";
 import { ACCOUNT_PANELS } from "./account/account-panels";
@@ -44,6 +46,7 @@ import type { SelectWorkspace } from "./use-studio-navigation-actions";
 
 function clearBrowserDrafts(principalId: string): void {
   clearTabPlaces(principalId);
+  clearUnsentMarks(getStudioRouterBasePath(), principalId);
   try {
     clearDrafts(window.localStorage, principalId);
   } catch {
@@ -163,7 +166,16 @@ export interface StudioChromeNavigation {
   editing?: boolean | undefined;
 }
 
-export function StudioChrome(props: {
+export function StudioChrome(props: StudioChromeProps): ReactElement {
+  return (
+    <>
+      <TopBar {...props} />
+      <StudioNoticeLines />
+    </>
+  );
+}
+
+interface StudioChromeProps {
   contextLabel: string;
   /** The open page's own name, such as an entry's title, ahead of its context. */
   pageTitle?: string | undefined;
@@ -171,7 +183,9 @@ export function StudioChrome(props: {
   navigation?: StudioChromeNavigation | undefined;
   /** Whether Ask is offered; by default, whether this brain has chat. */
   canAsk?: boolean | undefined;
-}): ReactElement {
+}
+
+function TopBar(props: StudioChromeProps): ReactElement {
   const studioPath = getStudioRouterBasePath();
   const brandName = rootAttribute("data-studio-brand-name", "Brain");
   const displayName = rootAttribute(
@@ -693,7 +707,7 @@ export function StudioChrome(props: {
             <DropdownMenuItem
               variant="destructive"
               onSelect={() => {
-                // Drafts kept in this browser leave with the person.
+                // Drafts and marks kept in this browser leave with the person.
                 if (principalId) clearBrowserDrafts(principalId);
                 logoutForm.current?.requestSubmit();
               }}

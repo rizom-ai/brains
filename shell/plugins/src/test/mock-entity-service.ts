@@ -272,6 +272,12 @@ export function createMockEntityService(
       const { groups, fromBrains, ...input } = request.entity;
       const now = new Date().toISOString();
       const id = input.id ?? `entity-${Date.now()}`;
+      if (
+        request.options?.conditionalWrite?.expectedRevision === null &&
+        store.entities.has(store.entityKey(input.entityType, id))
+      ) {
+        throw new EntityWriteConflictError(input.entityType, id);
+      }
       const entity: BaseEntity = {
         ...input,
         id,
@@ -291,11 +297,12 @@ export function createMockEntityService(
         undefined,
         request.options,
       );
+      const contentHash = computeContentHash(content);
       store.entities.set(store.entityKey(entity.entityType, id), {
         ...entity,
         content,
         metadata,
-        contentHash: computeContentHash(content),
+        contentHash,
       });
       store.markExportIntent(
         entity.entityType,
@@ -303,7 +310,7 @@ export function createMockEntityService(
         "upsert",
         request.options?.persistenceOrigin,
       );
-      return { entityId: id, jobId: `job-${id}`, skipped: false };
+      return { entityId: id, jobId: `job-${id}`, skipped: false, contentHash };
     },
     createEntityFromMarkdown: async (request: {
       input: {
@@ -384,7 +391,7 @@ export function createMockEntityService(
           "upsert",
           request.options?.persistenceOrigin,
         );
-        return { entityId: entity.id, jobId: "", skipped: true };
+        return { entityId: entity.id, jobId: "", skipped: true, contentHash };
       }
       store.entities.set(store.entityKey(entity.entityType, entity.id), {
         ...entity,
@@ -398,7 +405,12 @@ export function createMockEntityService(
         "upsert",
         request.options?.persistenceOrigin,
       );
-      return { entityId: entity.id, jobId: `job-${entity.id}`, skipped: false };
+      return {
+        entityId: entity.id,
+        jobId: `job-${entity.id}`,
+        skipped: false,
+        contentHash,
+      };
     },
     foldEntity: async (request): Promise<EntityMutationResult> => {
       const { source, entity } = structuredClone({
@@ -464,7 +476,12 @@ export function createMockEntityService(
         "delete",
         request.options?.persistenceOrigin,
       );
-      return { entityId: entity.id, jobId: `job-${entity.id}`, skipped: false };
+      return {
+        entityId: entity.id,
+        jobId: `job-${entity.id}`,
+        skipped: false,
+        contentHash: prepared.contentHash,
+      };
     },
     purgeEntityType: async (entityType: string): Promise<number> => {
       const ids = [...store.entities.values()]
@@ -582,13 +599,14 @@ export function createMockEntityService(
         undefined,
         request.options,
       );
+      const contentHash = computeContentHash(content);
       store.entities.set(key, {
         ...entity,
         id,
         content,
         metadata,
         visibility: entity.visibility,
-        contentHash: computeContentHash(content),
+        contentHash,
       });
       store.markExportIntent(
         entity.entityType,
@@ -601,6 +619,7 @@ export function createMockEntityService(
         jobId: `job-${id}`,
         created: !exists,
         skipped: false,
+        contentHash,
       };
     },
     getEntityTypeConfig: store.typeConfig,
@@ -679,6 +698,7 @@ export function createMockEntityService(
     fileTextOf: async () => undefined,
     searchTextOf: async (entity: BaseEntity) => entity.content,
     applyFixedVisibility: async () => ({ changed: 0, skipped: 0 }),
+    holdFollowersToEntries: async () => ({ changed: 0, skipped: 0 }),
     rewriteRetiredFields: async () => ({ changed: 0, skipped: 0 }),
     reconcileDeclaredMetadata: async () => ({ reconciled: 0 }),
     restateEntity: async () => null,

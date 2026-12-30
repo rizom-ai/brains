@@ -1,8 +1,13 @@
 /** @jsxImportSource react */
-import { ConfirmDialog, Input, NativeSelect } from "@brains/app-ui-react";
+import {
+  ConfirmDialog,
+  Input,
+  NativeSelect,
+  useAction,
+} from "@brains/app-ui-react";
 import { slugify, truncateSlug } from "@brains/utils/string-utils";
 import * as stylex from "@stylexjs/stylex";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { useId, useState, type ReactElement } from "react";
 import { ApiError, type EntityDetail } from "./api";
 import { studioKeys } from "./queries";
@@ -19,6 +24,35 @@ interface WritingProps {
   audiences: string[];
   cancel: () => void;
   open: (id: string) => void;
+}
+
+/** Why nothing was saved, or that nobody knows whether it was. */
+interface NotSaved {
+  why: string;
+  uncertain: boolean;
+}
+
+function notSaved(failure: unknown, asNote: boolean): NotSaved {
+  if (
+    !(failure instanceof ApiError) ||
+    failure.status < 400 ||
+    failure.status >= 500
+  )
+    return {
+      why: `Could not confirm the save. Check ${asNote ? "Notes" : "Posts"} before trying again.`,
+      uncertain: true,
+    };
+  const taken =
+    failure.status === 409 &&
+    failure.issues.some((issue) => issue.path[0] === "segment");
+  return {
+    why: taken
+      ? asNote
+        ? "A note already uses this name. Choose another title or open the existing note."
+        : "A post already uses this name. Choose another title or open the existing post."
+      : failure.message,
+    uncertain: false,
+  };
 }
 
 export function NotePostDraft(
@@ -41,88 +75,76 @@ export function WritingDialog(
   const titleId = useId();
   const [title, setTitle] = useState(props.title);
   const [visibility, setVisibility] = useState("");
-  const [error, setError] = useState("");
-  const [uncertain, setUncertain] = useState(false);
-  const [saved, setSaved] = useState("");
+  /** What is missing before anything is sent. */
+  const [missing, setMissing] = useState("");
+  const { state, running, failure, run, clear } = useAction<string, NotSaved>();
+  const saved = state.kind === "done" ? state.said : "";
+  const uncertain = failure?.uncertain === true;
+  const error = missing || failure?.why;
   const { note, reply, cancel, open } = props;
   const entityType = reply?.entityType ?? "post";
   const asNote = entityType === "note";
   const source = note?.frontmatter["visibility"];
-  const save = useMutation({
-    retry: false,
-    mutationFn: async (slug: string) => {
-      const result = await api.createEntity({
-        entityType,
-        idPath: [slug],
-        frontmatter: {
-          title: title.trim(),
-          visibility,
-          ...(reply && !asNote && { status: "draft", author: "", excerpt: "" }),
-        },
-        ...(note
-          ? {
-              fromNote: sourceNoteSchema.parse({
-                id: note.id,
-                contentHash: note.contentHash,
-                visibility: source,
-              }),
-            }
-          : { body: reply.body }),
-      });
-      if (result.entityId !== slug) throw new Error("Draft not confirmed");
-      return result;
-    },
-    onSettled: () => {
-      void client.invalidateQueries({ queryKey: studioKeys.workspaces() });
-      void client.invalidateQueries({
-        queryKey: studioKeys.entities(entityType),
-      });
-      void client.invalidateQueries({ queryKey: studioKeys.navigation() });
-      void client.invalidateQueries({ queryKey: ["studio", "home"] });
-    },
-  });
+  const refresh = (): void => {
+    void client.invalidateQueries({ queryKey: studioKeys.workspaces() });
+    void client.invalidateQueries({
+      queryKey: studioKeys.entities(entityType),
+    });
+    void client.invalidateQueries({ queryKey: studioKeys.navigation() });
+    void client.invalidateQueries({ queryKey: ["studio", "home"] });
+  };
+  const save = async (
+    slug: string,
+  ): Promise<{ sourceLinkFailed?: boolean | undefined }> => {
+    const result = await api.createEntity({
+      entityType,
+      idPath: [slug],
+      frontmatter: {
+        title: title.trim(),
+        visibility,
+        ...(reply && !asNote && { status: "draft", author: "", excerpt: "" }),
+      },
+      ...(note
+        ? {
+            fromNote: sourceNoteSchema.parse({
+              id: note.id,
+              contentHash: note.contentHash,
+              visibility: source,
+            }),
+          }
+        : { body: reply.body }),
+    });
+    if (result.entityId !== slug) throw new Error("Draft not confirmed");
+    return result;
+  };
+  const edited = (): void => {
+    setMissing("");
+    clear();
+  };
   usePickerBack(true, () => {
-    if (!save.isPending) cancel();
+    if (!running) cancel();
   });
   const confirm = (): void => {
     if (saved) return open(saved);
-    if (save.isPending || uncertain) return;
+    if (running || uncertain) return;
     const slug = truncateSlug(slugify(title), 80);
-    if (!slug) return setError("Enter a title with letters or numbers.");
+    if (!slug) return setMissing("Enter a title with letters or numbers.");
     if (!props.audiences.includes(visibility))
-      return setError(
+      return setMissing(
         asNote
           ? "Choose who can read the note."
           : "Choose who can read the draft.",
       );
-    setError("");
-    save.mutate(slug, {
-      onSuccess: (result) => {
-        if (reply || result.sourceLinkFailed) setSaved(result.entityId);
-        else open(result.entityId);
+    setMissing("");
+    void run(
+      async ({ current }) => {
+        const { sourceLinkFailed } = await save(slug).finally(refresh);
+        if (reply || sourceLinkFailed) return { done: slug };
+        if (current()) open(slug);
+        return undefined;
       },
-      onError: (failure) => {
-        if (
-          failure instanceof ApiError &&
-          failure.status >= 400 &&
-          failure.status < 500
-        ) {
-          setError(
-            failure.status === 409 &&
-              failure.issues.some((issue) => issue.path[0] === "segment")
-              ? asNote
-                ? "A note already uses this name. Choose another title or open the existing note."
-                : "A post already uses this name. Choose another title or open the existing post."
-              : failure.message,
-          );
-          return;
-        }
-        setUncertain(true);
-        setError(
-          `Could not confirm the save. Check ${asNote ? "Notes" : "Posts"} before trying again.`,
-        );
-      },
-    });
+      { failed: (cause) => notSaved(cause, asNote) },
+    );
   };
   return (
     <ConfirmDialog
@@ -143,13 +165,13 @@ export function WritingDialog(
             ? asNote
               ? "Open note"
               : "Open draft"
-            : save.isPending
+            : running
               ? "Creating…"
               : asNote
                 ? "Save note"
                 : "Create draft"
       }
-      pending={save.isPending}
+      pending={running}
       onCancel={cancel}
       onConfirm={confirm}
     >
@@ -175,10 +197,10 @@ export function WritingDialog(
             <Input
               xstyle={editorStyles.draftControl}
               value={title}
-              disabled={save.isPending || uncertain}
+              disabled={running || uncertain}
               onChange={(event) => {
                 setTitle(event.currentTarget.value);
-                setError("");
+                edited();
               }}
             />
           </label>
@@ -189,10 +211,10 @@ export function WritingDialog(
             <NativeSelect
               xstyle={editorStyles.draftControl}
               value={visibility}
-              disabled={save.isPending || uncertain}
+              disabled={running || uncertain}
               onChange={(event) => {
                 setVisibility(event.currentTarget.value);
-                setError("");
+                edited();
               }}
             >
               <option value="" disabled>

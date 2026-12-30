@@ -780,6 +780,68 @@ test("brings in a sheet of lines into the language being written", async () => {
   });
 });
 
+test("puts a sheet away when another language is written, so its texts go nowhere else", async () => {
+  const versions: unknown[] = [];
+  await renderTranslating((language, texts) => versions.push(language, texts), {
+    title: "品牌測驗",
+  });
+  await open("Lines");
+  await bringIn(
+    [
+      "key,Brand type,Guest seeking [seeking],Guest care [care]",
+      "seeking,Brand seeking,同一張地圖。,",
+      "care,Brand care,,",
+    ].join("\n"),
+    "lines-fit",
+  );
+  expect(document.querySelector("[data-form-review]")).not.toBeNull();
+  const original = [
+    ...document.querySelectorAll<HTMLButtonElement>(
+      "[data-studio-language-switch] button",
+    ),
+  ].find((button) => button.textContent === "Original");
+  await act(async () => original?.click());
+  expect(document.querySelector("[data-form-review]")).toBeNull();
+  expect(versions).toEqual([]);
+});
+
+test("puts a sheet away when another comparison is read", async () => {
+  const [fit] = draft.scoring.readings;
+  const second = { ...fit, id: "clash", title: "Clash" };
+  await act(async () =>
+    root.render(
+      <FormEditor
+        fields={fields}
+        draft={{
+          ...draft,
+          scoring: { ...draft.scoring, readings: [fit, second] },
+        }}
+        readOnly={false}
+        issues={undefined}
+        onChange={() => {}}
+      />,
+    ),
+  );
+  await open("Lines");
+  await bringIn(
+    [
+      "key,Brand type,Guest seeking [seeking],Guest care [care]",
+      "seeking,Brand seeking,Lost together.,Calm them first.",
+      "care,Brand care,,",
+    ].join("\n"),
+    "lines-fit",
+  );
+  expect(document.querySelector("[data-form-review]")).not.toBeNull();
+  const clash = [...document.querySelectorAll("button")].find(
+    (button) => button.textContent === "Clash",
+  );
+  await act(async () => clash?.click());
+  expect(
+    document.querySelector('[data-form-sheet="lines-clash"]'),
+  ).toBeTruthy();
+  expect(document.querySelector("[data-form-review]")).toBeNull();
+});
+
 test("reads an owner's own file into the result texts, shows what it could not place, and applies only the changes kept", async () => {
   const sent: { url: string; body: unknown }[] = [];
   const changes: { name: string; value: unknown }[] = [];

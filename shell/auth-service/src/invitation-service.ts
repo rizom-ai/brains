@@ -661,6 +661,19 @@ export class AuthInvitationService {
         deliveryType: input.delivery.type,
       },
     });
+    if (created.peer) {
+      await this.audit.append({
+        actorUserId: input.actorUserId,
+        action: "auth.external_peer.invited",
+        targetType: "external_peer",
+        targetId: created.peer.peerId,
+        metadata: {
+          personId: created.user.personId,
+          userId: created.user.id,
+          role: created.user.role,
+        },
+      });
+    }
     const invitation =
       created.deliveryMode === "manual"
         ? created.invitation

@@ -104,6 +104,33 @@ describe("writeOnCurrent", () => {
     expect(docs.writes).toEqual([]);
   });
 
+  it("is over when the entity is deleted before its write", async () => {
+    const docs = store(first);
+
+    const outcome = await writeOnCurrent({
+      ...docs,
+      change: tagged,
+      write: async () => {
+        docs.current = null;
+        throw new Error("Entity not found");
+      },
+    });
+
+    expect(outcome).toBe("gone");
+  });
+
+  it("says why a write of an entity that is there failed", async () => {
+    const outcome = writeOnCurrent({
+      ...store(first),
+      change: tagged,
+      write: async () => {
+        throw new Error("The disk is full");
+      },
+    });
+
+    await expect(outcome).rejects.toThrow("The disk is full");
+  });
+
   it("gives up on an entity that keeps changing", async () => {
     const docs = store(first);
     let edits = 0;

@@ -6,10 +6,20 @@ import type {
   WebRouteDefinition,
   WebRouteTransportContext,
 } from "@brains/sdk/internal/interface-runtime";
+import { getErrorMessage } from "@brains/utils/error";
+import type { Logger } from "@brains/utils/logger";
+import { withoutAddress } from "@brains/utils/without-address";
+import { writeStored } from "@brains/utils/write-stored";
 import { z } from "@brains/utils/zod";
-import { LINK_LIMITS, personKey, type AccessRuntime } from "./access";
+import {
+  LINK_LIMITS,
+  personKey,
+  type AccessRuntime,
+  type ListChangeResult,
+} from "./access";
 import { PASTE_PAGE_PATH } from "./state";
 import { HourlyCount, answer, visitorNetwork } from "./visitors";
+import { waitlistMachine, type WaitlistPlace } from "./waitlist-machine";
 
 /** Where the Pricing page asks for the notice (GET) and joins the list (POST). */
 export const WAITLIST_PATH: string = `${PASTE_PAGE_PATH}/waitlist`;
@@ -47,9 +57,11 @@ type EntrySchema = z.ZodObject<{
   consent: z.ZodObject<{ at: z.ZodString; notice: z.ZodString }>;
   list: z.ZodEnum<{
     pending: "pending";
+    asking: "asking";
     confirming: "confirming";
     added: "added";
   }>;
+  askedAt: z.ZodOptional<z.ZodNumber>;
 }>;
 
 const entrySchema: EntrySchema = z.object({
@@ -57,14 +69,28 @@ const entrySchema: EntrySchema = z.object({
   email: z.string(),
   joinedAt: z.string(),
   consent: z.object({ at: z.string(), notice: z.string() }),
-  /** Whether the newsletter has the address: it waits for a newsletter, was
-   * asked by mail to confirm, or was handed over. */
-  list: z.enum(["pending", "confirming", "added"]),
+  /** Where the address is with the newsletter: it waits for one, is being
+   * passed on to it, was asked by mail to confirm, or is on it. */
+  list: z.enum(["pending", "asking", "confirming", "added"]),
+  /** When the newsletter was last asked to take it. */
+  askedAt: z.number().optional(),
 });
 type Entry = z.output<typeof entrySchema>;
 
 /** An entry on the list, as the owner reads it. */
-export type WaitlistEntry = Omit<Entry, "revision">;
+export type WaitlistEntry = Omit<Entry, "revision" | "askedAt">;
+
+/** After this, whoever was asking the newsletter has stopped: it takes
+ * seconds, and the mail with it. */
+const ASK_LIFE_MS = 600_000;
+
+/** What the newsletter's answer does with an entry. */
+const STEP_AFTER = {
+  done: "add",
+  confirming: "mailed",
+  failed: "unsent",
+  unavailable: "unsent",
+} as const satisfies Record<ListChangeResult, string>;
 
 /** How many wait, and of them how many the newsletter has, how many were
  * asked to confirm by mail, and how many wait for a newsletter. */
@@ -90,13 +116,13 @@ export async function countWaitlist(
   state: Pick<IRuntimeStateNamespace, "scoped">,
 ): Promise<WaitlistCount> {
   const entries = await waitlistStore(state).list();
-  const count = (list: Entry["list"]): number =>
-    entries.filter(({ value }) => value.list === list).length;
+  const count = (...lists: WaitlistPlace[]): number =>
+    entries.filter(({ value }) => lists.includes(value.list)).length;
   return {
     waiting: entries.length,
     onNewsletter: count("added"),
     confirming: count("confirming"),
-    pending: count("pending"),
+    pending: count("pending", "asking"),
   };
 }
 
@@ -107,8 +133,13 @@ export async function waitlistJoins(
   return (await waitlistStore(state).list()).map(({ value }) => value.joinedAt);
 }
 
-/** What the list takes: state, and the newsletter's list to add to. */
-export type WaitlistRuntime = Pick<AccessRuntime, "state" | "changeList">;
+/** What the list takes: state, the newsletter's list to add to, and a log. */
+export interface WaitlistRuntime extends Pick<
+  AccessRuntime,
+  "state" | "changeList"
+> {
+  readonly logger: Pick<Logger, "error">;
+}
 
 /**
  * The paid plan's waitlist. A visitor leaves an address on the Pricing page;
@@ -125,6 +156,8 @@ export class PaidWaitlist {
   private readonly networks: HourlyCount;
   private readonly addresses: HourlyCount;
   private readonly brain: HourlyCount;
+  /** Sign-ups on their way to the newsletter, their visitors answered. */
+  private readonly passing = new Set<Promise<void>>();
 
   constructor(runtime: WaitlistRuntime, now: () => number = Date.now) {
     this.runtime = runtime;
@@ -172,7 +205,9 @@ export class PaidWaitlist {
 
   /**
    * `POST /paperstage/waitlist` `{email}`: join, if the hour's limits allow.
-   * An address already on the list gets the same answer as a new one.
+   * Every address gets the same answer after the same work: anybody can type
+   * one, and may not learn who is on the list or the newsletter, nor from how
+   * long it takes.
    */
   async join(
     request: Request,
@@ -188,6 +223,9 @@ export class PaidWaitlist {
       .safeParse(asked.success ? asked.data.email.trim() : "");
     if (!email.success) return answer(400, { error: "invalid-email" });
     const person = personKey(email.data);
+    // Read first: whoever has them mailed meanwhile changes it, and then
+    // this ask has no other mail sent.
+    const seen = await this.entries.get(person);
     if (
       (await this.networks.count(network)) !== "allowed" ||
       (await this.addresses.count(person)) !== "allowed" ||
@@ -195,24 +233,49 @@ export class PaidWaitlist {
     )
       return answer(429, { error: "rate-limited" });
     const at = new Date(this.now()).toISOString();
-    await this.entries.setIfNotExists(person, {
+    const fresh: Entry = {
       revision: 1,
       email: email.data,
       joinedAt: at,
       consent: { at, notice: WAITLIST_NOTICE.version },
       list: "pending",
-    });
+    };
+    const added = await this.entries.setIfNotExists(person, fresh);
     // One asked before may have lost its mail: asking again sends another.
-    await this.syncOne(person, ["pending", "confirming"]);
+    // One who confirmed is on the newsletter, and gets none.
+    const entry = seen ?? (added ? fresh : undefined);
+    if (entry) this.passOn(person, entry);
     return answer(200, { status: "joined" });
+  }
+
+  /**
+   * A reader confirmed the newsletter: their entry, if they joined the
+   * waitlist, is on it now. Someone who did not join is not put on the list.
+   */
+  async confirmed(email: string, attempts = 8): Promise<void> {
+    const person = personKey(email);
+    const current = await this.entries.get(person);
+    const list = current && waitlistMachine.next(current.list, "confirm");
+    if (!current || !list || attempts === 0) return;
+    const moved = await this.entries.compareAndSet(person, current, {
+      ...current,
+      revision: current.revision + 1,
+      list,
+    });
+    if (!moved) await this.confirmed(email, attempts - 1);
   }
 
   /** An address's entry, if it is on the list. */
   async entryOf(email: string): Promise<WaitlistEntry | undefined> {
     const entry = await this.entries.get(personKey(email));
     if (!entry) return undefined;
-    const { revision: _revision, ...kept } = entry;
+    const { revision: _revision, askedAt: _askedAt, ...kept } = entry;
     return kept;
+  }
+
+  /** When every sign-up that a visitor left behind is over. */
+  async settled(): Promise<void> {
+    await Promise.all(this.passing);
   }
 
   /** How many wait for the paid plan, and how many the newsletter has. */
@@ -220,32 +283,73 @@ export class PaidWaitlist {
     return countWaitlist(this.runtime.state);
   }
 
-  /** Make the newsletter sign-ups that waited; how many were made. */
-  async syncList(): Promise<number> {
-    const entries = await this.entries.list();
-    const results = await Promise.all(
-      entries
-        .filter(({ value }) => value.list === "pending")
-        .map(({ key }) => this.syncOne(key)),
-    );
-    return results.filter(Boolean).length;
+  /**
+   * Have the newsletter take an address once its visitor has their answer,
+   * which waits for none of it. The entry is kept already: a sign-up that
+   * fails or stops halfway is the maintenance's to make.
+   */
+  private passOn(person: string, entry: Entry): void {
+    const passing = new Promise((resolve) => setTimeout(resolve, 0))
+      .then(() => this.signUp(person, entry))
+      .then(
+        () => undefined,
+        (error: unknown) => this.logFailure(error),
+      )
+      .finally(() => this.passing.delete(passing));
+    this.passing.add(passing);
   }
 
-  /** One entry's waiting sign-up, made if the newsletter is there. */
-  private async syncOne(
-    person: string,
-    from: readonly Entry["list"][] = ["pending"],
-  ): Promise<boolean> {
-    const current = await this.entries.get(person);
-    if (!current || !from.includes(current.list)) return false;
+  /** What failed, without an address it may quote. */
+  private logFailure(error: unknown): void {
+    this.runtime.logger.error(
+      "Passing a waitlist entry on to the newsletter failed",
+      { error: withoutAddress(getErrorMessage(error)) },
+    );
+  }
+
+  /** Make the newsletter sign-ups that waited; how many were made. */
+  async syncList(): Promise<number> {
+    const waiting = (await this.entries.list()).filter(
+      ({ value }) => value.list === "pending" || value.list === "asking",
+    );
+    let made = 0;
+    // One after the other: the newsletter's provider takes few at a time.
+    for (const { key, value } of waiting)
+      if (await this.signUp(key, value)) made += 1;
+    return made;
+  }
+
+  /**
+   * Have the newsletter take an address, from its entry as it was seen:
+   * whether it did. Who writes the entry down as being asked for is the one
+   * who asks; one that changed since it was seen is another's to ask for.
+   */
+  private async signUp(person: string, seen: Entry): Promise<boolean> {
+    const at = this.now();
+    const stopped = at - (seen.askedAt ?? 0) >= ASK_LIFE_MS;
+    const list = waitlistMachine.next(
+      seen.list,
+      seen.list === "asking" && stopped ? "sendOnceMore" : "send",
+    );
+    if (!list) return false;
+    const asking = { ...seen, revision: seen.revision + 1, list, askedAt: at };
+    if (!(await this.entries.compareAndSet(person, seen, asking))) return false;
     const result = await this.runtime
-      .changeList({ action: "subscribe", email: current.email })
-      .catch(() => "failed" as const);
-    if (result !== "done" && result !== "confirming") return false;
-    return this.entries.compareAndSet(person, current, {
-      ...current,
-      revision: current.revision + 1,
-      list: result === "done" ? "added" : "confirming",
+      .changeList({ action: "subscribe", email: seen.email })
+      .catch((error: unknown) => {
+        this.logFailure(error);
+        return "failed" as const;
+      });
+    // Not written over one that confirmed meanwhile, or another's ask.
+    const { outcome } = await writeStored(this.entries, person, (current) => {
+      const next =
+        current.askedAt === at
+          ? waitlistMachine.next(current.list, STEP_AFTER[result])
+          : undefined;
+      return next && { ...current, revision: current.revision + 1, list: next };
     });
+    return (
+      outcome === "written" && (result === "done" || result === "confirming")
+    );
   }
 }

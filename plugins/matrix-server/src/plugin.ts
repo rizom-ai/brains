@@ -50,6 +50,7 @@ import {
   type MatrixHandlers,
   type MatrixWorkspaceDeps,
 } from "./matrix-workspace";
+import { PeerRoomTrust } from "./peer-room-trust";
 import { PeerRooms } from "./peer-rooms";
 import {
   PERSON_SECRETS,
@@ -72,7 +73,10 @@ import { startTeam } from "./start-team";
 const MATRIX_WORKSPACE_PATH =
   "/studio/workspaces/studio%3Aaccount?section=matrix-server%3Amatrix";
 
-/** How often a peer's room that is not encrypted yet is looked at again. */
+/**
+ * How often the peers' rooms are looked at again: whether one can be
+ * encrypted by now, and whether a peer that is not trusted any more is out.
+ */
 const PEER_ROOMS_ROUND_MS = 60_000;
 
 /**
@@ -287,22 +291,30 @@ export function createMatrixServerPackage(
         });
 
         // A room per trusted peer, opened and closed as trust changes.
-        const peerRooms = secrets.then(
-          (held) =>
-            held &&
+        const peerRooms = botSession.then(
+          (bot) =>
+            bot &&
             new PeerRooms({
-              homeserverUrl: config.homeserverUrl,
+              bot,
               serverName: config.serverName,
               botUserId,
-              botPassword: held.botPassword,
               chatDeviceId: (): string | undefined =>
                 chatEncryption?.value?.deviceId,
               logger: runtime.logger,
-              ...(deps.fetch ? { fetch: deps.fetch } : {}),
             }),
         );
+        const trustedPeers = async (): Promise<string[]> =>
+          ((await runtime.auth()?.listA2APeerTrust()) ?? [])
+            .filter(({ grantedLevel }) => grantedLevel === "trusted")
+            .map(({ domain }) => domain);
         let tendRooms: (() => Promise<void>) | undefined;
         let withdrawFrom: ((teamId: string) => Promise<void>) | undefined;
+        const peerTrust = new PeerRoomTrust({
+          rooms: (): Promise<PeerRooms | undefined> => peerRooms,
+          trusted: trustedPeers,
+          withdraw: async (domain): Promise<void> => withdrawFrom?.(domain),
+          logger: runtime.logger,
+        });
         // Answered from the start: until its room is reached, a connected
         // channel would otherwise be answered in the other app itself.
         const doorStore = new DoorStore((options) =>
@@ -323,23 +335,12 @@ export function createMatrixServerPackage(
         runtime.listen(
           a2aPeerTrustChangedChannel,
           async ({ payload }) => {
-            try {
-              const rooms = await peerRooms;
-              if (!rooms) return;
-              await (payload.level === "trusted"
-                ? rooms.trusted(payload.domain)
-                : rooms.revoked(payload.domain));
-              if (payload.level !== "trusted")
-                await withdrawFrom?.(payload.domain);
-              // Whom people can share a room with.
-              void tendRooms?.();
-            } catch (error) {
-              runtime.logger.warn("Could not update the peer's Matrix room", {
-                error,
-                domain: payload.domain,
-                level: payload.level,
-              });
-            }
+            await peerTrust.changed(
+              payload.domain,
+              payload.level === "trusted",
+            );
+            // Whom people can share a room with.
+            void tendRooms?.();
           },
           { mode: "observe" },
         );
@@ -389,6 +390,14 @@ export function createMatrixServerPackage(
             botExists,
           });
 
+          // Without sign-in nothing says whom the brain trusts.
+          if (runtime.auth()) {
+            setInterval(
+              () => void peerTrust.round(),
+              deps.peerRoomsRoundMs ?? PEER_ROOMS_ROUND_MS,
+            ).unref();
+          }
+
           // The chat bot's encryption: its keys, set up once, and a fresh
           // chat device for this start, signed once the chat brings it up.
           const homeserverBase = `${config.homeserverUrl.replace(/\/+$/, "")}/_matrix/client/v3`;
@@ -418,20 +427,17 @@ export function createMatrixServerPackage(
           const encryptPeerRooms = async (): Promise<void> => {
             const rooms = await peerRooms;
             if (!rooms) return;
-            const peers = (await runtime.auth()?.listA2APeerTrust()) ?? [];
             await Promise.all(
-              peers
-                .filter(({ grantedLevel }) => grantedLevel === "trusted")
-                .map(({ domain }) =>
-                  rooms
-                    .encrypt(domain)
-                    .catch((error: unknown) =>
-                      runtime.logger.warn(
-                        "Could not see to the encryption of a peer's Matrix room",
-                        { error, domain },
-                      ),
+              (await trustedPeers()).map((domain) =>
+                rooms
+                  .encrypt(domain)
+                  .catch((error: unknown) =>
+                    runtime.logger.warn(
+                      "Could not see to the encryption of a peer's Matrix room",
+                      { error, domain },
                     ),
-                ),
+                  ),
+              ),
             );
           };
           setInterval(

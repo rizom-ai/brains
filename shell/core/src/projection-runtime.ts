@@ -11,6 +11,7 @@ import type {
   ProjectionRule,
 } from "@brains/plugins";
 import type { Logger } from "@brains/utils/logger";
+import { announceLeftBehind } from "./projection-announcements";
 import {
   ProjectionRuleJobHandler,
   type ProjectionRuleDiagnostic,
@@ -132,6 +133,13 @@ export async function activateProjectionRuntime(
     if (options.activationMode !== "executor") {
       const performSweep = async (recoverBatches: boolean): Promise<void> => {
         if (recoverBatches) await options.reconcileBatches?.();
+        if (!closing)
+          await announceLeftBehind({
+            store: options.store,
+            reconcileTargets: options.reconcileTargets,
+            getJobStatus: (jobId) => options.queue.getStatus(jobId),
+            logger: options.logger,
+          });
         if (!closing) await scheduler.startNextWave();
       };
       const sweep = (recoverBatches: boolean): Promise<void> => {

@@ -36,6 +36,22 @@ export function createGroupingDefinitionDraft(
   }));
   return { rows, nextId: rows.length };
 }
+/** The same rows, those saved by now with their key fixed. What is still
+ * being written, such as a key another row has, stays. */
+export function groupingDefinitionsSaved(
+  draft: GroupingDefinitionDraft,
+  savedKeys: readonly string[],
+): GroupingDefinitionDraft {
+  return {
+    ...draft,
+    rows: draft.rows.map(({ savedKey: _was, ...row }, at) =>
+      savedKeys.includes(row.key) &&
+      draft.rows.findIndex(({ key }) => key === row.key) === at
+        ? { ...row, savedKey: row.key }
+        : row,
+    ),
+  };
+}
 export function addGroupingDefinition(
   draft: GroupingDefinitionDraft,
 ): GroupingDefinitionDraft {

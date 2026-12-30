@@ -1003,6 +1003,16 @@ describe("asking to show a paperstage in the gallery", () => {
     return galleryActions({ entityReads: entities, entityWrites: entities });
   }
 
+  /** The owner's approval of a to-do as the Inbox lists it. */
+  async function approve(
+    harness: Harness,
+    claim: PaperstageClaim,
+  ): Promise<boolean> {
+    const offered = await actions(harness).offered([claim]);
+    const id = offered.get(claim.id)?.[0]?.id;
+    return id !== undefined && actions(harness).take(claim, id);
+  }
+
   it("offers the claim form's visitor a box to ask for the gallery", async () => {
     const { harness, now } = await brain();
     const { http } = handlers(harness, now, "claim");
@@ -1027,10 +1037,15 @@ describe("asking to show a paperstage in the gallery", () => {
 
     const offered = await actions(harness).offered([claim]);
     expect(offered.get(claimId)).toEqual([
-      { id: "show-in-gallery", label: "Show in the gallery" },
+      {
+        id: expect.stringMatching(/^show-in-gallery-[a-f0-9]{32}$/),
+        label: "Show in the gallery",
+      },
     ]);
 
-    expect(await actions(harness).take(claim, "show-in-gallery")).toBe(true);
+    // Approved without saying which version: nothing is shown.
+    expect(await actions(harness).take(claim, "show-in-gallery")).toBe(false);
+    expect(await approve(harness, claim)).toBe(true);
     const shown = await harness.getEntityService().getEntity({
       entityType: "paperstage",
       id: `paperstage-paste-${key}`,
@@ -1075,7 +1090,7 @@ describe("asking to show a paperstage in the gallery", () => {
       },
     });
     const claim = await claimOf(harness, claimId);
-    expect(await actions(harness).take(claim, "show-in-gallery")).toBe(true);
+    expect(await approve(harness, claim)).toBe(true);
     const shown = await harness.getEntityService().listEntities({
       entityType: "paperstage",
       options: { filter: { visibilityScope: "public" } },

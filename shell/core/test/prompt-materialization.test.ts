@@ -16,6 +16,7 @@ import {
 } from "@brains/entity-service/test";
 import { InMemoryTemplateRegistry } from "@brains/templates";
 import type { Template } from "@brains/templates";
+import { computeContentHash } from "@brains/utils/hash";
 import { z } from "@brains/utils/zod";
 
 function template(name: string, basePrompt?: string): Template {
@@ -38,12 +39,18 @@ function registry(
 
 /** An entity service holding prompt entities in memory, so writes are read back. */
 function createPromptStore(
-  options: { entityTypes?: string[]; unreadable?: string } = {},
+  options: {
+    entityTypes?: string[];
+    unreadable?: string;
+    /** Runs once, right before the first update: another writer. */
+    meanwhile?: () => void;
+  } = {},
 ): {
   service: IEntityService;
   prompts: Map<string, BaseEntity>;
 } {
   const { entityTypes = ["prompt"], unreadable } = options;
+  let { meanwhile } = options;
   const prompts = new Map<string, BaseEntity>();
   const service = createMockEntityService({ entityTypes });
   // Reads as the entity service does: an unscoped read fails closed to public.
@@ -74,8 +81,26 @@ function createPromptStore(
     );
     return { entityId: id, jobId: "", skipped: false };
   });
-  spyOn(service, "updateEntity").mockImplementation(async ({ entity }) => {
-    prompts.set(entity.id, entity);
+  spyOn(service, "updateEntity").mockImplementation(async (request) => {
+    const { entity } = request;
+    const expected = request.options?.expectedContentHash;
+    meanwhile?.();
+    meanwhile = undefined;
+    if (
+      expected !== undefined &&
+      prompts.get(entity.id)?.contentHash !== expected
+    ) {
+      return {
+        entityId: entity.id,
+        jobId: "",
+        skipped: true,
+        skipReason: "content-conflict",
+      };
+    }
+    prompts.set(entity.id, {
+      ...entity,
+      contentHash: computeContentHash(entity.content),
+    });
     return { entityId: entity.id, jobId: "", skipped: false };
   });
   spyOn(service, "deleteEntity").mockImplementation(async ({ id }) =>
@@ -235,6 +260,55 @@ describe("materializePrompts", () => {
     expect(body).toBe("New.");
     expect(frontmatter["defaultHash"]).not.toBe(oldHash);
     expect(entity.metadata["defaultHash"]).toBe(frontmatter["defaultHash"]);
+  });
+
+  it("keeps a copy edited right before its new default is written", async () => {
+    const { service, prompts } = createPromptStore({
+      meanwhile: () => editBody(prompts, "blog-generation", "My own words."),
+    });
+    await materializePrompts(
+      registry([["blog:generation", template("blog:generation", "First.")]]),
+      service,
+    );
+
+    const report = await materializePrompts(
+      registry([["blog:generation", template("blog:generation", "Second.")]]),
+      service,
+    );
+
+    expect(stored(prompts, "blog-generation").body).toBe("My own words.");
+    expect(report).toMatchObject({
+      refreshed: [],
+      staleOverrides: ["blog:generation"],
+      failed: [],
+    });
+  });
+
+  it("keeps a body edited right before its title is corrected", async () => {
+    const { service, prompts } = createPromptStore({
+      meanwhile: () => editBody(prompts, "ai-generation", "My own words."),
+    });
+    await materializePrompts(
+      registry([["ai:generation", template("ai:generation", "First.")]]),
+      service,
+    );
+    const { frontmatter } = stored(prompts, "ai-generation");
+    seed(
+      prompts,
+      "ai-generation",
+      { ...frontmatter, title: "Ai Generation" },
+      "First.",
+    );
+
+    const report = await materializePrompts(
+      registry([["ai:generation", template("ai:generation", "First.")]]),
+      service,
+    );
+
+    const copy = stored(prompts, "ai-generation");
+    expect(copy.body).toBe("My own words.");
+    expect(copy.frontmatter["title"]).toBe("AI generation");
+    expect(report.retitled).toEqual(["ai:generation"]);
   });
 
   it("keeps a customised title when refreshing", async () => {

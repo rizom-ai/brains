@@ -1,6 +1,6 @@
 /** @jsxImportSource react */
 import * as stylex from "@stylexjs/stylex";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type ReactElement } from "react";
 import { NativeSelect } from "@brains/app-ui-react";
 import type { AuthAccountRole } from "@brains/contracts";
@@ -19,7 +19,9 @@ import { libraryStyles } from "./studio-library.styles";
 import { StudioStatus } from "./studio-status";
 import { errorMessage } from "./ui-utils";
 import { DOCUMENT_UPLOAD_ACCEPT, uploadDocument } from "./mutations";
-import { invalidateAfterUpload } from "./queries";
+import { MediaUploadStatus, useMediaUpload } from "./studio-media-upload";
+import { getStudioRouterBasePath } from "./studio-router";
+import { studioDocumentsPath } from "../../src/studio-paths";
 
 const PAGE = { offset: 0, limit: 96 };
 
@@ -43,22 +45,18 @@ export function StudioDocumentsView(props: {
     queryKey: ["studio", "document-library", PAGE.offset, PAGE.limit],
     queryFn: () => api.media.fetchDocumentLibrary(PAGE),
   });
-  const queryClient = useQueryClient();
   const [visibility, setVisibility] = useState(
     props.noPublic ? "shared" : "public",
   );
-  // A new document opens at once, so it can be titled while it is in mind.
-  const upload = useMutation({
-    mutationFn: (file: File) => uploadDocument(api, file, visibility),
-    onSuccess: async (result) => {
-      await Promise.all([
-        invalidateAfterUpload(queryClient),
-        queryClient.invalidateQueries({
-          queryKey: ["studio", "document-library"],
-        }),
-      ]);
-      onPick(result.entityId);
-    },
+  const upload = useMediaUpload({
+    send: (file) => uploadDocument(api, file, visibility),
+    library: "document-library",
+    opened: picked,
+    onOpen: onPick,
+    linkTo: (id) => ({
+      label: "Open it",
+      path: studioDocumentsPath(getStudioRouterBasePath(), id),
+    }),
   });
   const panel = useRef<HTMLElement>(null);
   // On a phone the details sit over the list; bring them into view.
@@ -87,7 +85,7 @@ export function StudioDocumentsView(props: {
           <NativeSelect
             aria-label="Who can read the uploaded document"
             value={visibility}
-            disabled={upload.isPending}
+            disabled={upload.running}
             onChange={(event) => setVisibility(event.currentTarget.value)}
           >
             {noteAudiences(props.role, props.noPublic).map(
@@ -105,24 +103,16 @@ export function StudioDocumentsView(props: {
             type="file"
             aria-label="Upload document"
             accept={DOCUMENT_UPLOAD_ACCEPT}
-            disabled={upload.isPending}
+            disabled={upload.running}
             {...stylex.props(media.file)}
             onChange={(event) => {
               const file = event.currentTarget.files?.[0];
               event.currentTarget.value = "";
-              if (file) upload.mutate(file);
+              if (file) upload.start(file);
             }}
           />
         </label>
-        <span role="status" aria-live="polite">
-          {upload.isPending ? (
-            <StudioStatus>Uploading…</StudioStatus>
-          ) : upload.error ? (
-            <StudioStatus tone="error">
-              {errorMessage(upload.error)}
-            </StudioStatus>
-          ) : null}
-        </span>
+        <MediaUploadStatus upload={upload} />
       </div>
       {library.error ? (
         <StudioStatus tone="error">{errorMessage(library.error)}</StudioStatus>

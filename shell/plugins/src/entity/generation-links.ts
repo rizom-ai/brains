@@ -1,4 +1,6 @@
+import type { BaseEntity } from "@brains/entity-service";
 import { parseMarkdown, updateFrontmatterField } from "@brains/utils/markdown";
+import { writeOnCurrent } from "@brains/utils/write-on-current";
 import { z } from "@brains/utils/zod";
 import type { EntityPluginContext } from "./context";
 import type { EntityGenerationLink } from "./entity-definition-contract";
@@ -164,18 +166,36 @@ export async function writeGenerationLink(
   link: EntityGenerationLink,
   authority: EntityRunAuthority,
 ): Promise<void> {
-  // As stored, so the target is written back with its own references rather
-  // than their resolved data; read as the run reads, as the check was.
-  const target = await context.entityService.getEntityRaw({
-    entityType: link.entityType,
-    id: link.entityId,
-    visibilityScope: authority.scope(link.entityType),
+  const outcome = await writeOnCurrent<BaseEntity>({
+    // As stored, so the target is written back with its own references rather
+    // than their resolved data; read as the run reads, as the check was.
+    read: () =>
+      context.entityService.getEntityRaw({
+        entityType: link.entityType,
+        id: link.entityId,
+        visibilityScope: authority.scope(link.entityType),
+      }),
+    change: (target) => linkedTarget(context, target, entityId, link),
+    write: (entity, expectedContentHash) =>
+      context.entityService.updateEntity({
+        entity,
+        options: { expectedContentHash, carriesNoReadContent: true },
+      }),
   });
-  if (!target) {
+  if (outcome === "gone") {
     throw new Error(
       `Cannot link ${entityId} into ${link.entityType}/${link.entityId}, which does not exist`,
     );
   }
+}
+
+/** The target with the link in it. */
+function linkedTarget(
+  context: EntityPluginContext,
+  target: BaseEntity,
+  entityId: string,
+  link: EntityGenerationLink,
+): BaseEntity {
   // A declared type's metadata is its frontmatter and its content is the
   // body, so the link is a metadata write. Other types keep the field in the
   // file, and their content is the file.
@@ -197,18 +217,15 @@ export async function writeGenerationLink(
             listHoldsText(context, link.entityType, link.list),
           ),
         ];
-  await context.entityService.updateEntity({
-    entity: {
-      ...target,
-      content: declared
-        ? target.content
-        : updateFrontmatterField(target.content, field, value),
-      // Metadata that already carries the field must agree with the file.
-      metadata:
-        declared || Object.hasOwn(target.metadata, field)
-          ? { ...target.metadata, [field]: value }
-          : target.metadata,
-    },
-    options: { carriesNoReadContent: true },
-  });
+  return {
+    ...target,
+    content: declared
+      ? target.content
+      : updateFrontmatterField(target.content, field, value),
+    // Metadata that already carries the field must agree with the file.
+    metadata:
+      declared || Object.hasOwn(target.metadata, field)
+        ? { ...target.metadata, [field]: value }
+        : target.metadata,
+  };
 }

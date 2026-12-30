@@ -21,9 +21,9 @@ import type {
   WebRouteTransportContext,
 } from "@brains/sdk/internal/interface-runtime";
 import { z } from "@brains/utils/zod";
-import type { DrawAccess } from "./access";
-import { DRAW_LIMITS } from "./draw";
+import { DRAW_LIMITS, type DrawGate } from "./draw";
 import { DrawRecords } from "./draw-records";
+import { findKeyed, type FindKeyed } from "./job-place";
 import {
   PAID_CALL_COST_MICRO_USD,
   busPaidCalls,
@@ -56,6 +56,8 @@ export interface RedrawRuntime {
   queue(input: RedrawPieceInput): Promise<string>;
   /** How a queued job stands; null once it is gone. */
   jobStatus(jobId: string): Promise<string | null>;
+  /** The redraw queued under a drawing's id. */
+  readonly keyed: FindKeyed;
   /** A drawn piece or a drawing, read at public scope, if it is there. */
   piece(id: string): Promise<{ metadata: Record<string, unknown> } | null>;
   /** The family of every piece on the brain's published shelves, by image id. */
@@ -64,9 +66,6 @@ export interface RedrawRuntime {
   /** The brain's budget for calls made for other people. */
   readonly paid: PaidCalls;
 }
-
-/** The email gate a redraw goes through, as drawing does. */
-export type RedrawAccess = Pick<DrawAccess, "drawerOf" | "take" | "refund">;
 
 /** The family a shelf's pieces are in: the one its stages share, else cut paper. */
 export function shelfFamily(stages: readonly string[]): DrawnFamily {
@@ -82,12 +81,14 @@ export function redrawRuntime(runtime: ServiceRuntime): RedrawRuntime {
       runtime.jobs.enqueue(redrawPieceJobContract, input, {
         options: {
           source: "paperstage-redraw",
+          deduplicationKey: familyDrawingId(input.from, input.family),
           // Each redraw costs money: a failed one is not drawn again.
           maxRetries: 0,
           priority: input.spendLeaseId ? -10 : 0,
           metadata: { operationType: "content_operations" },
         },
       }),
+    keyed: findKeyed(runtime.jobs, [redrawPieceJobContract.type]),
     jobStatus: async (jobId) =>
       (await runtime.jobs.getStatus(jobId))?.status ?? null,
     piece: async (
@@ -147,12 +148,12 @@ export class PieceRedrawing {
   private readonly ledger: VisitorLedger;
   private readonly draws: DrawRecords;
   private readonly now: () => number;
-  private readonly access: RedrawAccess | undefined;
+  private readonly access: DrawGate | undefined;
 
   constructor(
     runtime: RedrawRuntime,
     now: () => number = Date.now,
-    access?: RedrawAccess,
+    access?: DrawGate,
   ) {
     this.runtime = runtime;
     this.now = now;
@@ -169,6 +170,7 @@ export class PieceRedrawing {
       runtime.state,
       {
         jobStatus: (jobId): Promise<string | null> => runtime.jobStatus(jobId),
+        keyed: runtime.keyed,
         drawn: async (id): Promise<boolean> =>
           (await runtime.piece(id)) !== null,
       },
@@ -283,7 +285,7 @@ export class PieceRedrawing {
         asked.push({ from, id, status: "drawn", url });
         continue;
       }
-      if (await this.draws.ask(id, person)) {
+      if (await this.draws.ask(id)) {
         stopped = await this.queueOne(network, person, from, family, stage);
         if (stopped) {
           await this.draws.refused(id);
@@ -299,7 +301,7 @@ export class PieceRedrawing {
     });
   }
 
-  /** One asked redraw through the gate and into the queue; why it stopped, if it did. */
+  /** One asked redraw through the gate and into the queue; why it stopped, if it did, for the caller to refuse the ask. */
   private async queueOne(
     network: string,
     person: string | undefined,
@@ -307,17 +309,14 @@ export class PieceRedrawing {
     family: DrawnFamily,
     stage: string | undefined,
   ): Promise<string | undefined> {
-    const countedAt = this.now();
-    if (this.access && person && (await this.access.take(person)) !== "allowed")
-      return "allowance";
-    const giveBack = async (): Promise<void> => {
-      if (this.access && person) await this.access.refund(person, countedAt);
-    };
-    const admitted = await this.ledger.admit(network, "redraw");
-    if (admitted.status !== "allowed") {
-      await giveBack();
-      return admitted.status;
+    const id = familyDrawingId(from, family);
+    if (this.access && person) {
+      const countedAt = this.now();
+      if ((await this.access.take(person)) !== "allowed") return "allowance";
+      await this.draws.counted(id, person, countedAt);
     }
+    const admitted = await this.ledger.admit(network, "redraw");
+    if (admitted.status !== "allowed") return admitted.status;
     const jobId = await this.runtime
       .queue({
         from,
@@ -328,10 +327,9 @@ export class PieceRedrawing {
       .catch(() => undefined);
     if (!jobId) {
       await this.ledger.settle(admitted.leaseId, 0);
-      await giveBack();
       return "unavailable";
     }
-    await this.draws.queued(familyDrawingId(from, family), jobId, person);
+    await this.draws.queued(id, jobId);
     return undefined;
   }
 

@@ -12,6 +12,10 @@ import type { TemplateRegistry } from "@brains/templates";
 import { getErrorMessage } from "@brains/utils/error";
 import { computeContentHash } from "@brains/utils/hash";
 import { formatLabel } from "@brains/utils/string-utils";
+import {
+  writeOnCurrent,
+  type WriteOnCurrentOutcome,
+} from "@brains/utils/write-on-current";
 import { z } from "@brains/utils/zod";
 
 /** A prompt copy is written as its whole document: its fields above its body. */
@@ -227,24 +231,66 @@ type SyncOutcome = Exclude<
   "failed" | "retitled"
 >;
 
-async function writeDefaultHash(
+/** One prompt copy as stored: its fields above its text. */
+function readPromptCopy(
   entityService: PromptMaterializationStore,
-  entity: BaseEntity,
-  frontmatter: Record<string, unknown>,
-  body: string,
-  defaultHash: string,
-): Promise<void> {
-  await entityService.updateEntity({
-    entity: {
-      ...entity,
-      content: generateMarkdownWithFrontmatter(body, {
-        ...frontmatter,
-        defaultHash,
-      }),
-      metadata: { ...entity.metadata, defaultHash },
-    },
-    options: asShipped,
+  target: string,
+): Promise<BaseEntity | null> {
+  return entityService.getEntity({
+    entityType: "prompt",
+    id: targetToEntityId(target),
+    source: true,
+    visibilityScope: promptReadScope,
   });
+}
+
+/** Change a prompt copy as it is now, so an edit made meanwhile is kept. */
+function changePromptCopy(
+  entityService: PromptMaterializationStore,
+  target: string,
+  change: (copy: BaseEntity) => BaseEntity | undefined,
+  from?: BaseEntity,
+): Promise<WriteOnCurrentOutcome> {
+  return writeOnCurrent<BaseEntity>({
+    from,
+    read: () => readPromptCopy(entityService, target),
+    change,
+    write: (entity, expectedContentHash) =>
+      entityService.updateEntity({
+        entity,
+        options: { ...asShipped, expectedContentHash },
+      }),
+  });
+}
+
+/** What a copy needs to be in step with its default, and the copy so changed. */
+function inStep(
+  copy: BaseEntity,
+  fallback: string,
+): { outcome?: SyncOutcome; entity?: BaseEntity } {
+  const { body, frontmatter } = parsePrompt(copy.content);
+  const defaultHash = hashPromptBody(fallback);
+  const bodyHash = hashPromptBody(body);
+  const recorded =
+    typeof frontmatter["defaultHash"] === "string"
+      ? frontmatter["defaultHash"]
+      : undefined;
+  const holding = (text: string): BaseEntity => ({
+    ...copy,
+    content: generateMarkdownWithFrontmatter(text, {
+      ...frontmatter,
+      defaultHash,
+    }),
+    metadata: { ...copy.metadata, defaultHash },
+  });
+
+  if (recorded === defaultHash) return {};
+  if (bodyHash === defaultHash) {
+    return { outcome: "stamped", entity: holding(body) };
+  }
+  if (recorded === undefined) return { outcome: "unverifiedOverrides" };
+  if (bodyHash !== recorded) return { outcome: "staleOverrides" };
+  return { outcome: "refreshed", entity: holding(fallback) };
 }
 
 /**
@@ -256,12 +302,7 @@ async function syncPromptDefault(
   target: string,
   fallback: string,
 ): Promise<SyncOutcome | undefined> {
-  const entity = await entityService.getEntity({
-    entityType: "prompt",
-    id: targetToEntityId(target),
-    source: true,
-    visibilityScope: promptReadScope,
-  });
+  const entity = await readPromptCopy(entityService, target);
   if (!entity) {
     await entityService.createEntity({
       entity: defaultPromptEntity(target, fallback),
@@ -271,37 +312,18 @@ async function syncPromptDefault(
     return "created";
   }
 
-  const { body, frontmatter } = parsePrompt(entity.content);
-  const defaultHash = hashPromptBody(fallback);
-  const bodyHash = hashPromptBody(body);
-  const recorded =
-    typeof frontmatter["defaultHash"] === "string"
-      ? frontmatter["defaultHash"]
-      : undefined;
-
-  if (bodyHash === defaultHash) {
-    if (recorded === defaultHash) return undefined;
-    await writeDefaultHash(
-      entityService,
-      entity,
-      frontmatter,
-      body,
-      defaultHash,
-    );
-    return "stamped";
-  }
-  if (recorded === undefined) return "unverifiedOverrides";
-  if (recorded === defaultHash) return undefined;
-  if (bodyHash !== recorded) return "staleOverrides";
-
-  await writeDefaultHash(
+  let outcome: SyncOutcome | undefined;
+  const written = await changePromptCopy(
     entityService,
+    target,
+    (copy) => {
+      const step = inStep(copy, fallback);
+      outcome = step.outcome;
+      return step.entity;
+    },
     entity,
-    frontmatter,
-    fallback,
-    defaultHash,
   );
-  return "refreshed";
+  return written === "gone" ? undefined : outcome;
 }
 
 /**
@@ -313,24 +335,16 @@ async function correctGeneratedTitle(
   target: string,
 ): Promise<boolean> {
   const title = targetToTitle(target);
-  const entity = await entityService.getEntity({
-    entityType: "prompt",
-    id: targetToEntityId(target),
-    source: true,
-    visibilityScope: promptReadScope,
-  });
-  if (!entity) return false;
-  const { body, frontmatter } = parsePrompt(entity.content);
-  if (!isEarlierGeneratedTitle(frontmatter["title"], title)) return false;
-  await entityService.updateEntity({
-    entity: {
-      ...entity,
+  const written = await changePromptCopy(entityService, target, (copy) => {
+    const { body, frontmatter } = parsePrompt(copy.content);
+    if (!isEarlierGeneratedTitle(frontmatter["title"], title)) return undefined;
+    return {
+      ...copy,
       content: generateMarkdownWithFrontmatter(body, { ...frontmatter, title }),
-      metadata: { ...entity.metadata, title },
-    },
-    options: asShipped,
+      metadata: { ...copy.metadata, title },
+    };
   });
-  return true;
+  return written === "written";
 }
 
 /**

@@ -22,10 +22,12 @@ import {
 } from "@brains/paperstage-format";
 import { PAPERSTAGE_CARD } from "./card";
 import { cutoutUrl } from "./cutouts";
+import { KEPT_DRAFT } from "./draft";
 import { DRAWN_PATH } from "./draw";
 import { EDITOR_SCRIPT } from "./editor";
 import type { PaperstageModel } from "@brains/paperstage-format";
 import type { PastedPaperstage } from "./paste";
+import { endOf } from "./pasted-machine";
 import { GALLERY_PATH, PAPER_CSS, PRIVACY_LINK, paperBar } from "./paper";
 import { scriptResponse, scriptSrc } from "./scripts";
 import { SIGN_IN_CODE_PATH } from "./access";
@@ -39,7 +41,7 @@ import {
 /**
  * Claim for the signed-in email what this browser made, by the form tokens
  * the editor kept at Make: `keepMade(key?)`, all of them or the one, to how
- * many were kept. What the brain settled (kept, another's, gone) is marked
+ * many were kept. What the brain settled (kept, another's, expired) is marked
  * and never sent again; a browser not signed in settles nothing.
  */
 const KEEP_MADE_SCRIPT = `const keepMade = (only) => {
@@ -115,6 +117,20 @@ if (own && window.crypto) {
   madeHere(made, key).then((yes) => {
     if (yes) own.hidden = false;
   });
+}
+// The talk is made: the draft kept with the token it was made with is
+// forgotten, unless something else was kept there since.
+{
+  const sentDraft = () => {
+    try {
+      return JSON.parse(localStorage.getItem("${KEPT_DRAFT}") || "null")?.sent;
+    } catch {}
+  };
+  const sent = sentDraft();
+  if (sent)
+    madeHere([sent], key).then((yes) => {
+      if (yes && sentDraft() === sent) localStorage.removeItem("${KEPT_DRAFT}");
+    });
 }
 // Made while signed in: kept with that email at once, then shown as kept.
 // A browser not signed in asks nothing: the page says which it is.
@@ -298,7 +314,7 @@ function note(
   // by the page to its signed-in owner and by the note's script to the
   // browser that made it.
   const aside = `<aside class="ps-paste-note" data-owner-only${owner ? "" : " hidden"}${signedIn ? " data-signed-in" : ""}>`;
-  const expiresAt = paperstage.metadata.expiresAt;
+  const expiresAt = endOf(paperstage);
   if (!expiresAt && !isNew) return `${aside}${saved}${editLink(key)}</aside>`;
   const until =
     expiresAt &&

@@ -123,6 +123,8 @@ export interface EntityMutationResult {
   jobId: string;
   skipped: boolean;
   skipReason?: "content-conflict" | undefined;
+  /** The hash of the content as this write left it stored; none when refused. */
+  contentHash?: string | undefined;
 }
 
 /**

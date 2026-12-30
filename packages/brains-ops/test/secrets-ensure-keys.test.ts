@@ -125,6 +125,28 @@ describe("ensureBrainEncryptionKeys", () => {
     expect(String(error)).toContain("age identity");
   });
 
+  it("never shows an age identity that was mistyped", async () => {
+    const identity = await generateIdentity();
+    const agePublicKey = await identityToRecipient(identity);
+    const root = await pilotRepo(agePublicKey);
+    await encryptTo(
+      join(root, "users/alice.secrets.yaml.age"),
+      agePublicKey,
+      "gitSyncToken: made-up-token\n",
+    );
+    const mistyped = `${identity.slice(0, -1)}${identity.endsWith("Q") ? "P" : "Q"}`;
+
+    const error = await ensureBrainEncryptionKeys(root, {
+      env: { AGE_SECRET_KEY: mistyped },
+    }).then(
+      () => undefined,
+      (failure: unknown) => failure,
+    );
+
+    expect(String(error)).toContain("not a valid AGE-SECRET-KEY");
+    expect(String(error).toUpperCase()).not.toContain(identity.slice(16, 40));
+  });
+
   it("refuses a secrets file that still uses the key's earlier name", async () => {
     const identity = await generateIdentity();
     const agePublicKey = await identityToRecipient(identity);

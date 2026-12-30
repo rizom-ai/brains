@@ -1,0 +1,2 @@
+ALTER TABLE `projection_wave_rules` ADD `unannounced_at` integer;--> statement-breakpoint
+CREATE INDEX `projection_wave_rules_unannounced_idx` ON `projection_wave_rules` (`unannounced_at`) WHERE "projection_wave_rules"."unannounced_at" IS NOT NULL;

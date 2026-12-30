@@ -64,9 +64,15 @@ import { headStyles } from "./studio-page-head.styles";
 import { systemFieldStyles } from "./studio-system-fields.styles";
 import { typographyStyles } from "./studio-typography.styles";
 import { entityTitle, studioPrincipalId } from "./ui-utils";
-import { useBodyImages, useBodyLinks } from "./use-body-sources";
+import {
+  useBodyImages,
+  useBodyLinks,
+  useImagesLeftNotice,
+} from "./use-body-sources";
 import { useEditorAutosave } from "./use-editor-autosave";
+import { useEditorSession } from "./use-editor-session";
 import { useInspectorPreference } from "./use-inspector-preference";
+import { rememberField } from "./use-unsaved-work";
 import { StudioShortcuts } from "./studio-shortcuts";
 import { FieldIssueSource } from "./field-issue-source";
 import { StudioDocumentMenu, StudioSyncDetails } from "./studio-document-menu";
@@ -290,6 +296,12 @@ export function StudioEditorPane(
   const openEntity = props.openEntity;
   const bodyLinks = useBodyLinks(openEntity);
   const bodyImages = useBodyImages();
+  const editorSession = useEditorSession(selectedEntityType, editor);
+  const sayImagesLeft = useImagesLeftNotice({
+    entityType: selectedEntityType,
+    entityId: mode.kind === "edit" ? mode.entity.id : null,
+    title: editorHead.title,
+  });
   const changeBodyMode = (nextMode: BodyMode): void => {
     setBodyMode(nextMode);
     writePreferredBodyMode(nextMode);
@@ -423,15 +435,7 @@ export function StudioEditorPane(
   return (
     <form
       aria-label="Document editor"
-      onFocusCapture={(event) => {
-        const field = event.target;
-        if (!field.matches('input, textarea, select, [contenteditable="true"]'))
-          return;
-        event.currentTarget
-          .querySelector("[data-last-field]")
-          ?.removeAttribute("data-last-field");
-        field.setAttribute("data-last-field", "");
-      }}
+      onFocusCapture={rememberField}
       className={editorClass(
         "",
         layout.editor,
@@ -757,7 +761,7 @@ export function StudioEditorPane(
                   </header>
                 )}
                 <BodyEditor
-                  key={editorDocumentKey(selectedEntityType, mode)}
+                  key={editorSession}
                   revision={
                     mode.kind === "edit" &&
                     !hasUnsavedChanges &&
@@ -781,6 +785,7 @@ export function StudioEditorPane(
                     api.media.fetchImagePreview(id, signal)
                   }
                   images={bodyImages}
+                  onImagesLeft={sayImagesLeft}
                   links={bodyLinks}
                   readOnly={!canEdit}
                   documentTitle={titleField ? titleValue : editorHead.title}

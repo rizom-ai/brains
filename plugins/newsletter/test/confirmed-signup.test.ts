@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, setSystemTime } from "bun:test";
+import { newsletterConfirmedContract } from "@brains/contracts/newsletter-subscribers";
 import {
   newsletterSubscribersContract,
   notificationsSendContract,
@@ -35,6 +36,8 @@ const config = {
 interface Contact {
   unsubscribed: boolean;
   inSegment: boolean;
+  /** Left the newsletter's topic, and still a contact of its list. */
+  leftTopic?: boolean;
 }
 
 interface Mail {
@@ -112,6 +115,15 @@ async function brain(
     if (method === "GET" && path.endsWith("/segments"))
       return Response.json({
         data: contact.inSegment ? [{ id: "segment-1" }] : [],
+      });
+    if (method === "GET" && path.endsWith("/topics"))
+      return Response.json({
+        data: [
+          {
+            id: "topic-1",
+            subscription: contact.leftTopic ? "opt_out" : "opt_in",
+          },
+        ],
       });
     return Response.json({ id: `contact-${email}`, email, ...contact });
   };
@@ -219,6 +231,10 @@ async function brain(
   };
 }
 
+/** What Resend was asked to change, of all it was asked. */
+const changes = (b: Brain): string[] =>
+  b.calls.filter((call) => !call.startsWith("GET "));
+
 describe("a public newsletter sign-up on Resend", () => {
   it("changes nothing for someone who unsubscribed until they follow the mailed link", async () => {
     const b = await brain();
@@ -297,6 +313,40 @@ describe("a public newsletter sign-up on Resend", () => {
     ).toBe(410);
     expect(b.calls).toHaveLength(made);
     expect(b.contacts.get(GONE)?.unsubscribed).toBe(true);
+  });
+
+  it("tells the brain's other plugins who confirmed, once they have and not before", async () => {
+    const b = await brain();
+    const confirmed: unknown[] = [];
+    b.harness.subscribe<unknown>(
+      newsletterConfirmedContract.name,
+      async (message) => {
+        confirmed.push(message.payload);
+        return { success: true };
+      },
+    );
+    await b.ask("new@example.com");
+    await b.open(b.link());
+    b.resend.works = false;
+    expect((await b.confirm(b.link())).status).toBe(503);
+    expect(confirmed).toEqual([]);
+    b.resend.works = true;
+    expect((await b.confirm(b.link())).status).toBe(200);
+    expect((await b.confirm(b.link())).status).toBe(410);
+    expect(confirmed).toEqual([{ email: "new@example.com" }]);
+  });
+
+  it("confirms a reader all the same when a plugin that hears of it fails", async () => {
+    const b = await brain();
+    b.harness.subscribe<unknown>(newsletterConfirmedContract.name, async () => {
+      throw new Error("Not now");
+    });
+    await b.ask("new@example.com");
+    expect((await b.confirm(b.link())).status).toBe(200);
+    expect(b.contacts.get("new@example.com")).toEqual({
+      unsubscribed: false,
+      inSegment: true,
+    });
   });
 
   it("voids an address's other links once one is used", async () => {
@@ -398,7 +448,7 @@ describe("another plugin adding a reader on Resend", () => {
   it("has the address confirm first, unless the asker already confirmed it", async () => {
     const b = await brain();
     expect(await b.ask(GONE)).toBe("confirming");
-    expect(b.calls).toEqual([]);
+    expect(changes(b)).toEqual([]);
     expect(b.mails).toHaveLength(1);
 
     expect(await b.ask(GONE, { confirmed: true })).toBe("done");
@@ -406,10 +456,47 @@ describe("another plugin adding a reader on Resend", () => {
     expect(b.mails).toHaveLength(1);
   });
 
+  it("mails no link to someone who is on the list already, and changes nothing", async () => {
+    const b = await brain();
+    expect(await b.ask("reader@example.com")).toBe("done");
+    expect(b.mails).toEqual([]);
+    expect(changes(b)).toEqual([]);
+  });
+
+  it("mails a link to someone new, or who left the list, its topic or every mail", async () => {
+    const b = await brain();
+    b.contacts.set("off@example.com", {
+      unsubscribed: false,
+      inSegment: false,
+    });
+    b.contacts.set("out@example.com", { unsubscribed: true, inSegment: true });
+    b.contacts.set("quiet@example.com", {
+      unsubscribed: false,
+      inSegment: true,
+      leftTopic: true,
+    });
+    const asked = [
+      "new@example.com",
+      "off@example.com",
+      "out@example.com",
+      "quiet@example.com",
+    ];
+    for (const email of asked) expect(await b.ask(email)).toBe("confirming");
+    expect(b.mails.map((mail) => mail.to)).toEqual(asked);
+    expect(changes(b)).toEqual([]);
+  });
+
+  it("mails a link when Resend cannot say who is on the list", async () => {
+    const b = await brain();
+    b.resend.works = false;
+    expect(await b.ask("reader@example.com")).toBe("confirming");
+    expect(b.mails).toHaveLength(1);
+  });
+
   it("is refused while the brain sends no mail, so the asker keeps it", async () => {
     const b = await brain({ mail: false });
     expect(await b.ask(GONE)).toBe("failed");
-    expect(b.calls).toEqual([]);
+    expect(changes(b)).toEqual([]);
   });
 });
 

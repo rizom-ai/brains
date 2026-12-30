@@ -182,8 +182,8 @@ describe("cleanup across the three stores", () => {
     });
     let message: Promise<void> | undefined;
     store.withDirtyInputs = (inputs, mutate): Promise<never> =>
-      run(inputs, async (transaction) => {
-        await mutate(transaction);
+      run(inputs, async (transaction, markDirty) => {
+        await mutate(transaction, markDirty);
         // The row is gone inside this transaction, but its commit is still ahead.
         expect(await jobs.reserveUnusedArtifact("unrelated")).toBeNull();
         message = attach();

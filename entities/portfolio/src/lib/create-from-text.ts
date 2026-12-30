@@ -99,7 +99,7 @@ async function readCaseStudyText(
     return {
       kind: "question",
       asks: "fields",
-      question: "Which year did this project begin?",
+      question: "Which year did the project in this case study begin?",
       answerWith: "Pass the answer as fields { year }.",
     };
   }
@@ -107,7 +107,7 @@ async function readCaseStudyText(
     return {
       kind: "question",
       asks: "fields",
-      question: "How would you sum up this project in a sentence?",
+      question: "How would you sum up this case study in a sentence?",
       answerWith: "Pass the answer as fields { description }.",
     };
   }

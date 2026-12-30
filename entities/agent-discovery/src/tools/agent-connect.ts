@@ -14,6 +14,7 @@ import { extractDomain } from "../lib/extract-domain";
 import { buildAgentFromCard } from "../lib/build-agent-content";
 import { agentEntitySchema, type AgentEntity } from "../schemas/agent";
 import { getErrorMessage } from "@brains/utils/error";
+import { writeOnCurrent } from "@brains/utils/write-on-current";
 import {
   ConfirmationArgsStore,
   fetchVerifiedAgentCard,
@@ -125,59 +126,32 @@ function refusalForSaved(
       );
 }
 
-async function upsertConnectedAgent(params: {
-  context: AgentConnectContext;
-  entityId: string;
-  existing: AgentEntity | null;
-  card: ParsedAgentCard;
-}): Promise<{ entity: AgentEntity; created: boolean }> {
-  const { context, entityId, existing, card } = params;
-  const now = new Date().toISOString();
-  // A saved contact keeps the standing it has; only a new one gets one here.
-  const built = buildAgentFromCard(card, {
-    status: existing?.metadata.status ?? "approved",
-  });
-  const parsedContent = agentFromMarkdown(built.content);
-  const metadata = {
-    ...parsedContent.metadata,
-    ...built.metadata,
+/** What a contact's entry says once its card is read, with its standing. */
+function contactFromCard(
+  card: ParsedAgentCard,
+  status: AgentEntity["metadata"]["status"],
+): Pick<AgentEntity, "content" | "metadata"> {
+  const built = buildAgentFromCard(card, { status });
+  return {
+    content: built.content,
+    metadata: {
+      ...agentFromMarkdown(built.content).metadata,
+      ...built.metadata,
+    },
   };
+}
 
-  if (existing) {
-    // The card refreshes what the peer says of itself; the name the owner
-    // shows it under and the owner's notes are no part of the card.
-    const kept = parseAgentEntity(existing);
-    const content = rewriteAgentContent(
-      parseAgentEntity({ content: built.content }),
-      {
-        shownAs: kept.frontmatter.shownAs,
-        notes: kept.body.notes,
-      },
-    );
-    const updated: AgentEntity = {
-      ...existing,
-      content,
-      metadata: {
-        ...metadata,
-        ...(kept.frontmatter.shownAs && { shownAs: kept.frontmatter.shownAs }),
-      },
-      updated: now,
-    };
-    await context.entityService.updateEntity({
-      entity: updated,
-      options: {
-        expectedContentHash: existing.contentHash,
-        carriesNoReadContent: true,
-      },
-    });
-    return { entity: updated, created: false };
-  }
-
+/** Save a contact nobody saved before, under the standing connecting gives. */
+async function createConnectedAgent(
+  context: AgentConnectContext,
+  entityId: string,
+  card: ParsedAgentCard,
+): Promise<void> {
+  const now = new Date().toISOString();
   const entity: AgentEntity = {
     id: entityId,
     entityType: AGENT_ENTITY_TYPE,
-    content: built.content,
-    metadata,
+    ...contactFromCard(card, "approved"),
     contentHash: "",
     visibility: "public",
     created: now,
@@ -188,7 +162,51 @@ async function upsertConnectedAgent(params: {
     entity,
     options: { carriesNoReadContent: true },
   });
-  return { entity, created: true };
+}
+
+/**
+ * Refresh what a saved contact says of itself from its card. The name the
+ * owner shows it under and the owner's notes are no part of the card; its
+ * standing stays the one it has, and one changed meanwhile may refuse it.
+ */
+async function refreshConnectedAgent(
+  context: AgentConnectContext,
+  existing: AgentEntity,
+  card: ParsedAgentCard,
+  toolContext: ToolContext,
+): Promise<ToolResponse | undefined> {
+  let refused: ToolResponse | undefined;
+  const outcome = await writeOnCurrent<AgentEntity>({
+    from: existing,
+    read: () => findSavedAgent(context, existing.id),
+    change: (saved) => {
+      refused = refusalForSaved(saved, toolContext);
+      if (refused) return undefined;
+      const built = contactFromCard(card, saved.metadata.status);
+      const { frontmatter, body } = parseAgentEntity(saved);
+      const { shownAs } = frontmatter;
+      return {
+        ...saved,
+        content: rewriteAgentContent(parseAgentEntity(built), {
+          shownAs,
+          notes: body.notes,
+        }),
+        metadata: { ...built.metadata, ...(shownAs && { shownAs }) },
+        updated: new Date().toISOString(),
+      };
+    },
+    write: (entity, expectedContentHash) =>
+      context.entityService.updateEntity({
+        entity,
+        options: { expectedContentHash, carriesNoReadContent: true },
+      }),
+  });
+  if (outcome !== "gone") return refused;
+  return {
+    success: false,
+    error: `Agent ${existing.id} was deleted while it was being connected, so nothing was saved.`,
+    code: "agent_deleted",
+  };
 }
 
 export function createAgentConnectTool(
@@ -301,36 +319,36 @@ export function createAgentConnectTool(
         // Read again: the contact may have been saved or archived while its
         // card was fetched.
         const existing = await findSavedAgent(context, normalized.domain);
-        const refusedSince = refusalForSaved(existing, toolContext);
-        if (refusedSince) return refusedSince;
-        // Connecting a new contact approves it; the saved entry shows it.
-        if (!existing) {
-          await approvals.approve(
-            normalized.domain,
-            authenticatedUserId(toolContext),
+        const entityId = normalized.domain;
+        if (existing) {
+          const refusedSince = await refreshConnectedAgent(
+            context,
+            existing,
+            card,
+            toolContext,
           );
+          if (refusedSince) return refusedSince;
+        } else {
+          // Connecting a new contact approves it; the saved entry shows it.
+          await approvals.approve(entityId, authenticatedUserId(toolContext));
+          await createConnectedAgent(context, entityId, card);
         }
-        const { entity, created } = await upsertConnectedAgent({
-          context,
-          entityId: normalized.domain,
-          existing,
-          card,
-        });
         // What the peer shows only the brains it trusts, should it already
         // trust this one; the daily refresh hears it once it does.
         await waitForConnectRefresh(
-          refreshTrustedSkills(context, entity.id),
+          refreshTrustedSkills(context, entityId),
           context.logger,
-          entity.id,
+          entityId,
         );
 
         return {
           success: true,
           data: {
-            status: entity.metadata.status,
-            entityId: entity.id,
+            // Connecting refuses any contact that is not approved.
+            status: "approved",
+            entityId,
             connected: true,
-            created,
+            created: !existing,
             a2aEndpoint: card.url,
             skills: card.skills.map((skill) => ({
               name: skill.name,

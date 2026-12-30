@@ -389,7 +389,7 @@ export class EmbeddingIndexCoordinator {
             : "disabled indexing"
         }: ${entityType}:${entityId}`,
       );
-      return { entityId, jobId: "", skipped: false };
+      return { entityId, jobId: "", skipped: false, contentHash };
     }
 
     const jobData: EmbeddingJobData = {
@@ -451,14 +451,14 @@ export class EmbeddingIndexCoordinator {
         `queue the embedding for ${key}`,
         key,
       );
-      return { entityId, jobId: "", skipped: false };
+      return { entityId, jobId: "", skipped: false, contentHash };
     }
     // A queued embedding of newer content replaces an older pending retry.
     this.retries?.cancel(key);
     this.logger.debug(
       `Queued embedding job for ${entityType}:${entityId} (job: ${jobId})`,
     );
-    return { entityId, jobId, skipped: false };
+    return { entityId, jobId, skipped: false, contentHash };
   }
 
   private async getBackfillCandidates(): Promise<EmbeddingBackfillCandidates> {

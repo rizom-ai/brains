@@ -30,6 +30,8 @@ const pictureType = (type: string): ReturnType<typeof defineEntityPackage> =>
 const ONLY_HERE = "drawn-a1b2c3d4e5f6a1b2c3d4";
 const ALSO_ELSEWHERE = "drawn-b1b2c3d4e5f6a1b2c3d4";
 const IN_A_SET = "drawn-c1b2c3d4e5f6a1b2c3d4";
+const ORPHAN = "drawn-e1b2c3d4e5f6a1b2c3d4--flat";
+const LATER_ORPHAN = "drawn-f1b2c3d4e5f6a1b2c3d4--flat";
 const LIBRARY = "ag-kite";
 const COVER = "goes-cover";
 const SHARED_COVER = "shared-cover";
@@ -192,6 +194,30 @@ describe("a deleted talk's pictures", () => {
   });
 });
 
+describe("a deleted talk's picture that cannot be removed", () => {
+  it("does not keep its cover", async () => {
+    const { harness, runtime } = await withPictures();
+    const refusing: Runtime = {
+      ...runtime,
+      entityWrites: {
+        ...runtime.entityWrites,
+        deleteEntity: async (request) => {
+          if (request.id === ONLY_HERE) throw new Error("The file is in use");
+          return runtime.entityWrites.deleteEntity(request);
+        },
+      },
+    };
+
+    const failure = await removePicturesOf(refusing, {
+      content: `<!-- .actor: src="${ONLY_HERE}" -->`,
+      metadata: { coverImageId: COVER },
+    }).catch((error: unknown) => error);
+
+    expect(String(failure)).toContain("1 of 2 failed: The file is in use");
+    expect(await ids(harness, "image")).toEqual([SHARED_COVER]);
+  });
+});
+
 describe("unused drawings", () => {
   it("wait as long as a draft does: a picture drawn for a talk still being written stays", () => {
     expect(UNUSED_DRAWING_DAYS).toBeGreaterThanOrEqual(KEPT_DRAFT_DAYS);
@@ -226,6 +252,37 @@ describe("unused drawings", () => {
     ).toEqual([ONLY_HERE]);
     expect(await ids(harness, "paperstage-piece")).toEqual(
       [ALSO_ELSEWHERE, IN_A_SET, LIBRARY].sort(),
+    );
+  });
+
+  it("that cannot be removed does not keep the others", async () => {
+    const { harness, runtime } = await withPictures(undefined, [
+      ORPHAN,
+      LATER_ORPHAN,
+    ]);
+    const refused: string[] = [];
+    const refusing: Runtime = {
+      ...runtime,
+      entityWrites: {
+        ...runtime.entityWrites,
+        deleteEntity: async (request) => {
+          if (refused.length > 0)
+            return runtime.entityWrites.deleteEntity(request);
+          refused.push(request.id);
+          throw new Error("The file is in use");
+        },
+      },
+    };
+
+    const failure = await sweepUnusedDrawings(
+      refusing,
+      new AbortController().signal,
+    ).catch((error: unknown) => error);
+
+    expect(String(failure)).toContain("1 of 2 failed: The file is in use");
+    const left = await ids(harness, "paperstage-piece");
+    expect([ORPHAN, LATER_ORPHAN].filter((id) => left.includes(id))).toEqual(
+      refused,
     );
   });
 });

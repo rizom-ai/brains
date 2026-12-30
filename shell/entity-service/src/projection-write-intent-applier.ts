@@ -44,6 +44,11 @@ export interface ProjectionEntityStoragePolicy {
     entity: ProjectionPersistEntity,
     operation: "create" | "update",
   ): Promise<ProjectionPersistEntity>;
+  /** Bring what follows a written entity to it, in the same transaction. */
+  follow?(
+    transaction: EntityTransaction,
+    target: ProjectionChangedTarget,
+  ): Promise<ProjectionChangedTarget[]>;
 }
 
 export interface ProjectionWriteIntentOwner {
@@ -83,6 +88,15 @@ export class ProjectionWriteIntentApplier {
     this.entityExportStore = options.entityExportStore;
     this.mutationAdmission = options.mutationAdmission;
     this.storagePolicy = options.storagePolicy;
+  }
+
+  /** What follows a target just applied and changed with it. */
+  public async follow(
+    transaction: EntityTransaction,
+    target: ProjectionChangedTarget,
+  ): Promise<ProjectionChangedTarget[]> {
+    if (target.operation === "delete") return [];
+    return (await this.storagePolicy?.follow?.(transaction, target)) ?? [];
   }
 
   public async apply(

@@ -13,6 +13,7 @@ import type { EntityTypeInfo, StudioWorkspaceInfo } from "./api";
 import { studioCollectionQuerySchema } from "../../src/collection-query";
 import { createStudioQueryClient } from "./query-client";
 import {
+  ADDRESS_UNAVAILABLE,
   useStudioRouteEffects,
   type StudioRouteEffectsInput,
 } from "./use-studio-route-effects";
@@ -104,6 +105,7 @@ async function renderEffects(
       routeTarget: { kind: "home" },
       routePathname: history.location.pathname,
       routeSearch: "",
+      createMode: false,
       entityType: null,
       activeWorkspaceId: null,
       types: [typeInfo()],
@@ -174,7 +176,7 @@ describe("useStudioRouteEffects", () => {
       expect(harness.entityTypes.at(-1)).toBeNull();
       expect(harness.supersedes).toBe(1);
       expect(harness.loadErrors.at(-1)).toBe(
-        admitted ? null : "Collection unavailable for this account.",
+        admitted ? null : ADDRESS_UNAVAILABLE,
       );
     },
   );
@@ -236,11 +238,10 @@ describe("useStudioRouteEffects", () => {
       routeTarget: { kind: "collection", entityType: "secret" },
     });
 
-    expect(harness.loadErrors.at(-1)).toBe(
-      "Collection unavailable for this account: secret",
-    );
+    expect(harness.loadErrors.at(-1)).toBe(ADDRESS_UNAVAILABLE);
     expect(harness.supersedes).toBe(1);
-    expect(harness.entityTypes).toEqual([]);
+    expect(harness.entityTypes).toEqual([null]);
+    expect(harness.activeWorkspaceIds).toEqual([null]);
   });
 
   it("reports a workspace this account cannot open", async () => {
@@ -249,10 +250,9 @@ describe("useStudioRouteEffects", () => {
       workspaces: [workspaceInfo()],
     });
 
-    expect(harness.loadErrors.at(-1)).toBe(
-      "Workspace unavailable for this account: ghost",
-    );
+    expect(harness.loadErrors.at(-1)).toBe(ADDRESS_UNAVAILABLE);
     expect(harness.supersedes).toBe(1);
+    expect(harness.activeWorkspaceIds.at(-1)).toBeNull();
   });
 
   it("reports an unparseable route as not found", async () => {
@@ -260,10 +260,10 @@ describe("useStudioRouteEffects", () => {
       routeTarget: { kind: "not-found", pathname: "/studio/nope" },
     });
 
-    expect(harness.loadErrors.at(-1)).toBe(
-      "Studio route not found: /studio/nope",
-    );
+    expect(harness.loadErrors.at(-1)).toBe(ADDRESS_UNAVAILABLE);
     expect(harness.supersedes).toBe(1);
+    expect(harness.activeWorkspaceIds.at(-1)).toBeNull();
+    expect(harness.entityTypes.at(-1)).toBeNull();
   });
 
   it("clamps an offset that is past the end of the collection", async () => {

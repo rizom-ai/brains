@@ -37,6 +37,16 @@ export const recurringCheckResultSchema: z.ZodObject<
 
 export type RecurringCheckResult = z.output<typeof recurringCheckResultSchema>;
 
+/** What a run gives the service: its alerts, and what to do once they are kept. */
+export interface RecurringCheckRun extends RecurringCheckResult {
+  /**
+   * Called once every alert of the run is stored, before any is sent. What
+   * the alerts were made from is dropped here, not in `run`: a run that ends
+   * before this is made again from the same.
+   */
+  recorded?: (() => Promise<void>) | undefined;
+}
+
 export interface RecurringCheckRunContext {
   /** Aborted when the caller cancels or the recurring-check daemon stops. */
   signal: AbortSignal;
@@ -49,7 +59,7 @@ export interface RecurringCheckDefinition {
   deliverAlerts?: boolean | undefined;
   /** Project returned alerts into the shared Inbox. Defaults to true. */
   includeInInbox?: boolean | undefined;
-  run(context: RecurringCheckRunContext): Promise<RecurringCheckResult>;
+  run(context: RecurringCheckRunContext): Promise<RecurringCheckRun>;
 }
 
 export interface RecurringCheckOpenAlert {

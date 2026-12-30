@@ -11,7 +11,6 @@ import { act, createElement, type ReactElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import {
   ApiError,
-  StudioApi,
   type EntityDetail,
   type StudioTypeCapabilities,
   type TypeSchema,
@@ -32,7 +31,6 @@ import type {
 import { SaveStateNotice } from "./editor-status";
 import { createStudioQueryClient } from "./query-client";
 import { studioKeys } from "./queries";
-import type { FieldAssistState } from "./entity-fields";
 import {
   useEditorActions,
   type EditorActions,
@@ -97,7 +95,7 @@ afterEach(async () => {
   restoreGlobals();
 });
 
-const { watch, settle } = watchRequests();
+const { settle } = watchRequests();
 
 interface Harness {
   history: RouterHistory;
@@ -105,8 +103,6 @@ interface Harness {
   saves: SaveEntityInput[];
   deletes: DeleteEntityInput[];
   opened: Array<[string, unknown]>;
-  assistStates: FieldAssistState[];
-  assistRequests: number;
   /** Bump to make every save started before the bump look superseded. */
   requestId: { current: number };
   saveGate: Deferred;
@@ -129,8 +125,6 @@ async function renderActions(
     saves: [],
     deletes: [],
     opened: [],
-    assistStates: [],
-    assistRequests: 0,
     requestId: { current: 1 },
     saveGate: deferred(),
     saveError: null,
@@ -141,21 +135,6 @@ async function renderActions(
     },
   };
   harness.saveGate.resolve();
-  const api = new StudioApi({
-    basePath: "/studio",
-    fetch: watch(async (input): Promise<Response> => {
-      const url = new URL(String(input), "http://brain.test");
-      if (url.pathname.endsWith("/assist")) {
-        harness.assistRequests += 1;
-        return Response.json({
-          variant: "summarize",
-          targetField: "summary",
-          suggestion: "A short summary.",
-        });
-      }
-      return Response.json({}, { status: 404 });
-    }),
-  });
   const client = createStudioQueryClient();
   let latest: EditorActions | undefined;
   function Probe(): ReactElement | null {
@@ -183,7 +162,6 @@ async function renderActions(
       },
     });
     latest = useEditorActions({
-      api,
       queryClient: client,
       history,
       studioBasePath: "/studio",
@@ -207,13 +185,6 @@ async function renderActions(
       },
       currentOpenRequest: (): number => harness.requestId.current,
       setMobilePane: () => undefined,
-      setFieldAssistState: (update): void => {
-        harness.assistStates.push(
-          typeof update === "function"
-            ? update(harness.assistStates.at(-1) ?? { kind: "idle" })
-            : update,
-        );
-      },
       ...overrides,
     });
     return null;
@@ -570,32 +541,6 @@ describe("useEditorActions", () => {
       { entityType: "memo", id: "n1", baseContentHash: "hash-1" },
     ]);
     expect(harness.history.location.pathname).toBe("/studio/entities/note");
-  });
-
-  it("requests a field suggestion and applies it back into the draft", async () => {
-    const harness = await renderActions();
-
-    await act(async () =>
-      harness.actions().runFieldAssist("summarize", "summary"),
-    );
-    await settle();
-
-    expect(harness.assistRequests).toBe(1);
-    expect(harness.assistStates.map((state) => state.kind)).toEqual([
-      "loading",
-      "suggested",
-    ]);
-
-    await act(async () =>
-      harness.actions().applyFieldAssist("summary", "A short summary."),
-    );
-
-    expect(harness.dispatches.at(-1)).toEqual({
-      type: "fieldAssistApplied",
-      field: "summary",
-      suggestion: "A short summary.",
-    });
-    expect(harness.assistStates.at(-1)).toEqual({ kind: "idle" });
   });
 });
 

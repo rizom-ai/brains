@@ -159,7 +159,8 @@ export const messages: MessagesTable = sqliteTable(
 );
 
 /**
- * Summary tracking table - tracks when summaries were created
+ * Summary tracking table - nothing reads or writes it. It is declared because
+ * every brain's database holds it, and goes with its conversation.
  */
 export const summaryTracking: SummaryTrackingTable = sqliteTable(
   "summary_tracking",
@@ -179,5 +180,3 @@ export type Conversation = typeof conversations.$inferSelect;
 export type NewConversation = typeof conversations.$inferInsert;
 export type Message = typeof messages.$inferSelect;
 export type NewMessage = typeof messages.$inferInsert;
-export type SummaryTracking = typeof summaryTracking.$inferSelect;
-export type NewSummaryTracking = typeof summaryTracking.$inferInsert;

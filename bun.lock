@@ -1668,6 +1668,7 @@
         "@types/react": "^19.2.17",
         "@types/react-dom": "^19.0.3",
         "bun-types": "^1.5.0",
+        "happy-dom": "^20.14.6",
         "pngjs": "^7.0.0",
         "typescript": "^7.1.2",
       },
@@ -3144,7 +3145,7 @@
     },
     "sites/rizom-ai": {
       "name": "@rizom/site-rizom-ai",
-      "version": "0.2.0-alpha.345",
+      "version": "0.2.0-alpha.346",
       "dependencies": {
         "@rizom/site": "0.2.0-alpha.267",
         "clsx": "^2.1.0",
@@ -3180,10 +3181,10 @@
     },
     "sites/rizom-work": {
       "name": "@rizom/site-rizom-work",
-      "version": "0.2.0-alpha.288",
+      "version": "0.2.0-alpha.289",
       "dependencies": {
         "@rizom/site": "0.2.0-alpha.267",
-        "@rizom/site-rizom-ai": "0.2.0-alpha.345",
+        "@rizom/site-rizom-ai": "0.2.0-alpha.346",
       },
       "devDependencies": {
         "@brains/build-tools": "workspace:*",

@@ -550,6 +550,76 @@ describe("a contract job's link", () => {
     });
   });
 
+  /** Has `change` made to the target right before a link is written into it. */
+  function rightBeforeTheLink(
+    service: EntityService,
+    change: () => Promise<unknown>,
+  ): void {
+    const update = service.updateEntity.bind(service);
+    service.updateEntity = async (request): ReturnType<typeof update> => {
+      service.updateEntity = update;
+      await change();
+      return update(request);
+    };
+  }
+
+  it("keeps what someone wrote in the target right before the link", async () => {
+    const { shell, service } = await install();
+    rightBeforeTheLink(service, async () => {
+      const target = await service.getEntityRaw({
+        entityType: "post",
+        id: "public-post",
+      });
+      if (!target) throw new Error("No post");
+      await service.updateEntity({
+        entity: {
+          ...target,
+          content: "Rewritten by hand",
+          metadata: {
+            ...target.metadata,
+            title: "A better title",
+            documents: [{ id: "their-pdf" }],
+          },
+        },
+      });
+    });
+
+    await run(shell, {
+      renderId: "first-pdf",
+      link: { entityType: "post", entityId: "public-post", list: "documents" },
+    });
+
+    const post = await service.getEntity({
+      entityType: "post",
+      id: "public-post",
+    });
+    expect(post?.content).toContain("Rewritten by hand");
+    expect(post?.metadata).toMatchObject({
+      title: "A better title",
+      documents: [{ id: "their-pdf" }, { id: "first-pdf" }],
+    });
+  });
+
+  it("says so when the target is deleted right before the link", async () => {
+    const { shell, service } = await install();
+    rightBeforeTheLink(service, () =>
+      service.deleteEntity({ entityType: "post", id: "public-post" }),
+    );
+
+    await expect(
+      run(shell, {
+        renderId: "cover",
+        link: {
+          entityType: "post",
+          entityId: "public-post",
+          field: "coverImageId",
+        },
+      }),
+    ).rejects.toThrow(
+      "Cannot link cover into post/public-post, which does not exist",
+    );
+  });
+
   it("adds to a list and drops the entries it supersedes", async () => {
     const { shell, service } = await install();
     await run(shell, {

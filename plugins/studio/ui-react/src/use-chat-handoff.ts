@@ -1,99 +1,112 @@
-import { useEffect, useRef } from "react";
-import type { RefObject } from "react";
+import { useAction } from "@brains/app-ui-react";
+import { useCallback, useEffect } from "react";
 import type { ChatClient } from "@brains/contracts/chat";
 import type { StudioChatHandoff } from "../../src/chat-handoff-contract";
 import { studioChatDraftKey } from "./studio-chat-draft-key";
 import type { StudioChatDraftStore } from "./studio-chat-drafts";
 import { errorMessage } from "./studio-chat-errors";
+import { historyEntry } from "./tab-places";
 
 export interface ChatHandoffInput {
   chatClient: Pick<ChatClient, "openContextSession">;
   handoff: StudioChatHandoff | null | undefined;
-  sessionId: string | null | undefined;
+  /** Whether a new conversation is open, rather than another one or a room. */
+  isNew: boolean;
   apiPath: string | undefined;
   draftStore: StudioChatDraftStore;
   draftKey: string;
-  currentDraftKey: RefObject<string>;
-  mountedRef: RefObject<boolean>;
-  setDraft: (text: string) => void;
-  setError: (value: string | null) => void;
-  navigateToSession: (sessionId: string | undefined, replace: boolean) => void;
+  /** What the question in the composer is about, while it is not attached. */
+  waiting: StudioChatHandoff | undefined;
+  navigateToSession: (
+    sessionId: string | undefined,
+    preserveWork: boolean,
+  ) => void;
+}
+
+/** The item a question waits for; it is not sent before that is attached. */
+export interface ChatAttaching {
+  label: string;
+  /** Why it could not be attached. */
+  failure: string | undefined;
+  retry: () => void;
+  /** Ask without it. */
+  drop: () => void;
 }
 
 /**
- * Turns an operator handoff into a conversation: seeds the composer with the
- * prompt, opens a context session for the item, and moves the draft over to
- * the conversation the server names.
+ * Turns an operator handoff into a conversation: puts its prompt in the
+ * composer as a question about the item, opens a context session for that item,
+ * and moves the question to the conversation the server names.
  *
- * One handoff is acted on once. The source and item make the key, so a rerender
- * with the same handoff object — or a different one — is distinguished by what
- * it points at rather than by identity. After a failure the reader can retry by
- * opening the item again: the key is cleared once the failed handoff is gone, as
- * clearing it at once would repeat the request, and replace the composer's text,
- * on the next render. A success leaves it set, because the draft has moved and
- * reopening the same item would seed a second conversation.
+ * The question itself remembers what it is about, so an item left behind while
+ * it was being attached is taken up again when the question is back in view.
+ * A handoff belongs to one entry in the browser's history and is taken up once
+ * for it. Opening the item again makes a new entry, so it is attached again;
+ * going back to an old one leads no one on to the item's conversation.
  */
-export function useChatHandoff(input: ChatHandoffInput): void {
+export function useChatHandoff(
+  input: ChatHandoffInput,
+): ChatAttaching | undefined {
   const {
     chatClient,
     handoff,
-    sessionId,
+    isNew,
     apiPath,
     draftStore,
     draftKey,
-    currentDraftKey,
-    mountedRef,
-    setDraft,
-    setError,
+    waiting,
     navigateToSession,
   } = input;
-  const handledRef = useRef<string | null>(null);
-  const failedRef = useRef(false);
+  const visit = historyEntry();
+  const { run, forget, failure } = useAction();
+  const item = isNew ? waiting : undefined;
+
+  const attach = useCallback(
+    (about: StudioChatHandoff): void => {
+      void run(
+        async ({ current }) => {
+          const { conversationId } = await chatClient.openContextSession({
+            version: 1,
+            sourceId: about.sourceId,
+            itemId: about.itemId,
+            titleSeed: about.label,
+          });
+          if (!current()) return;
+          draftStore.attached(
+            draftKey,
+            studioChatDraftKey(apiPath, conversationId),
+          );
+          navigateToSession(conversationId, true);
+        },
+        {
+          failed: (cause) =>
+            errorMessage(cause, "Context could not be attached"),
+        },
+      );
+    },
+    [run, chatClient, draftStore, draftKey, apiPath, navigateToSession],
+  );
 
   useEffect(() => {
-    if (!handoff && failedRef.current) {
-      failedRef.current = false;
-      handledRef.current = null;
+    if (!handoff || !isNew) return;
+    // A page without named entries tells handoffs apart by their item.
+    const { sourceId, itemId } = handoff;
+    const from = visit ?? JSON.stringify([sourceId, itemId]);
+    draftStore.bringItem(draftKey, handoff, from);
+  }, [handoff, isNew, visit, draftStore, draftKey]);
+
+  useEffect(() => {
+    if (!item) return undefined;
+    attach(item);
+    return forget;
+  }, [item]);
+
+  return (
+    item && {
+      label: item.label,
+      failure,
+      retry: (): void => attach(item),
+      drop: (): void => draftStore.update(draftKey, { handoff: undefined }),
     }
-    if (!handoff || sessionId) return;
-    const handoffKey = `${handoff.sourceId}\u0000${handoff.itemId}`;
-    if (handledRef.current === handoffKey) return;
-    handledRef.current = handoffKey;
-    failedRef.current = false;
-    setDraft(handoff.prompt);
-    setError(null);
-    const stillOurs = (): boolean =>
-      mountedRef.current === true &&
-      currentDraftKey.current === draftKey &&
-      handledRef.current === handoffKey;
-    void chatClient
-      .openContextSession({
-        version: 1,
-        sourceId: handoff.sourceId,
-        itemId: handoff.itemId,
-        titleSeed: handoff.label,
-      })
-      .then(({ conversationId }) => {
-        if (!stillOurs()) return;
-        draftStore.adopt(draftKey, studioChatDraftKey(apiPath, conversationId));
-        navigateToSession(conversationId, true);
-      })
-      .catch((cause: unknown) => {
-        if (!stillOurs()) return;
-        failedRef.current = true;
-        setError(errorMessage(cause, "Context could not be attached"));
-      });
-  }, [
-    chatClient,
-    handoff,
-    sessionId,
-    apiPath,
-    draftStore,
-    draftKey,
-    currentDraftKey,
-    mountedRef,
-    setDraft,
-    setError,
-    navigateToSession,
-  ]);
+  );
 }

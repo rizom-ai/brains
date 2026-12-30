@@ -12,10 +12,18 @@ import {
 import { OtherBrains } from "./other-brains";
 import { formatByteSize } from "@brains/utils/string-utils";
 import type { DocumentDetails, DocumentLibraryEntry, StudioApi } from "./api";
+import {
+  draftOver,
+  draftUnsaved,
+  draftWritten,
+  type DocumentDraft,
+  type DocumentField,
+} from "./document-draft";
 import { useStudioApi } from "./studio-api-context";
 import { StudioStatus } from "./studio-status";
 import { fieldStyles as f } from "./studio-fields.styles";
 import { errorMessage, formatDay } from "./ui-utils";
+import { rememberField } from "./use-unsaved-work";
 import { imageDetailsStyles as shared } from "./studio-image-details.styles";
 import { documentsStyles as styles } from "./studio-documents-view.styles";
 import { studioEntityPath } from "../../src/studio-paths";
@@ -219,6 +227,33 @@ function facts(details: DocumentDetails): Array<[string, string]> {
   ];
 }
 
+/** Said under a field that was changed elsewhere while it was written in. */
+function NewerWords(props: {
+  field: string;
+  newer: string | undefined;
+  onUse: (newer: string) => void;
+}): ReactElement {
+  const { field, newer, onUse } = props;
+  return (
+    <div role="status">
+      {newer !== undefined && (
+        <StudioStatus>
+          The {field} was changed elsewhere to “{newer}”. Yours is kept; saving
+          replaces it.{" "}
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => onUse(newer)}
+          >
+            Use the newer one
+          </Button>
+        </StudioStatus>
+      )}
+    </div>
+  );
+}
+
 /**
  * A document opened: its file to read, a title to give it, the facts of the
  * file, the entries that attach it and the entry it was made from.
@@ -236,19 +271,18 @@ export function StudioDocumentDetails(props: {
     queryFn: () => api.media.fetchDocumentDetails(props.documentId),
     retry: false,
   });
-  const [title, setTitle] = useState("");
-  const [description, setDescription] = useState("");
-  // The field takes the stored title of each version it opens; a refetch of
-  // the same version leaves what a person is typing.
-  const storedTitle = details.data?.title;
-  const storedDescription = details.data?.description ?? "";
-  const version = details.data
-    ? `${details.data.id}:${details.data.contentHash}`
-    : null;
-  useEffect(() => {
-    if (storedTitle !== undefined) setTitle(storedTitle);
-    setDescription(storedDescription);
-  }, [version, storedTitle, storedDescription]);
+  // What is being written stays over every version read meanwhile.
+  const [held, setHeld] = useState<DocumentDraft | null>(null);
+  const draft =
+    details.data && details.data !== held?.read
+      ? draftOver(held, details.data)
+      : held;
+  if (draft !== held) setHeld(draft);
+  const title = draft?.title ?? "";
+  const description = draft?.description ?? "";
+  const unsaved = draft !== null && draftUnsaved(draft);
+  const write = (words: Partial<Record<DocumentField, string>>): void =>
+    setHeld((now) => now && draftWritten(now, words));
   const sharing = useSharingState(details.data, details.data?.audience);
   const save = useMutation({
     mutationFn: ({
@@ -298,7 +332,12 @@ export function StudioDocumentDetails(props: {
   const review = audienceAcknowledgement(save.error);
 
   return (
-    <div {...stylex.props(shared.details)} data-studio-document-details="">
+    <div
+      {...stylex.props(shared.details)}
+      data-studio-document-details=""
+      data-unsaved={unsaved ? "" : undefined}
+      onFocusCapture={rememberField}
+    >
       {!loaded ? (
         <StudioStatus>Loading document…</StudioStatus>
       ) : loaded.contents ? (
@@ -318,11 +357,7 @@ export function StudioDocumentDetails(props: {
           <OtherBrains
             key={`brains:${loaded.id}:${loaded.contentHash}`}
             entity={{ ...loaded, entityType: "document" }}
-            dirty={
-              save.isPending ||
-              title !== loaded.title ||
-              description !== storedDescription
-            }
+            dirty={save.isPending || unsaved}
             onCleared={() => void queryClient.invalidateQueries({ queryKey })}
           />
         )}
@@ -334,9 +369,14 @@ export function StudioDocumentDetails(props: {
             value={title}
             placeholder={loaded?.filename}
             disabled={!loaded || save.isPending}
-            onChange={(event) => setTitle(event.currentTarget.value)}
+            onChange={(event) => write({ title: event.currentTarget.value })}
           />
         </label>
+        <NewerWords
+          field="title"
+          newer={draft?.newer.title}
+          onUse={(newer) => write({ title: newer })}
+        />
         <label {...stylex.props(shared.label)}>
           <span {...stylex.props(f.label)}>Description</span>
           <Textarea
@@ -344,9 +384,16 @@ export function StudioDocumentDetails(props: {
             rows={2}
             value={description}
             disabled={!loaded || save.isPending}
-            onChange={(event) => setDescription(event.currentTarget.value)}
+            onChange={(event) =>
+              write({ description: event.currentTarget.value })
+            }
           />
         </label>
+        <NewerWords
+          field="description"
+          newer={draft?.newer.description}
+          onUse={(newer) => write({ description: newer })}
+        />
         {loaded && descriptionNote(loaded) && (
           <p {...stylex.props(shared.source)}>{descriptionNote(loaded)}</p>
         )}
@@ -369,11 +416,7 @@ export function StudioDocumentDetails(props: {
                 frontmatter: { visibility: loaded.visibility },
                 displayTitle: loaded.title || loaded.filename,
               }}
-              dirty={
-                save.isPending ||
-                title !== loaded.title ||
-                description !== storedDescription
-              }
+              dirty={save.isPending || unsaved}
               onChange={sharing.setAdditional}
               onWritten={() => void queryClient.invalidateQueries({ queryKey })}
             />

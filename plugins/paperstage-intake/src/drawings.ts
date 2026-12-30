@@ -4,6 +4,7 @@ import {
 } from "@brains/sdk/internal/service-runtime";
 import { DRAWN_PIECE_ID, familyDrawingFrom } from "@brains/paperstage-format";
 import { KEPT_DRAFT_DAYS } from "./draft";
+import { eachApart } from "./maintenance";
 
 /** What removing a talk's pictures takes. */
 export interface PicturesRuntime {
@@ -108,9 +109,11 @@ export async function removePicturesOf(
     ...covers.map((id): [string, string] => [IMAGE, id]),
   ];
   const removed: string[] = [];
-  for (const [entityType, id] of pictures) {
+  // Never stopped halfway: no later sweep takes a cover that is left.
+  const { signal } = new AbortController();
+  await eachApart(pictures, signal, async ([entityType, id]) => {
     removed.push(...(await removeUnused(runtime, entityType, id)));
-  }
+  });
   return removed;
 }
 
@@ -127,23 +130,21 @@ export async function sweepUnusedDrawings(
 ): Promise<string[]> {
   const pieces = await allPieces(runtime);
   const known = new Set(pieces.map((piece) => piece.id));
-  const removed: string[] = [];
-  for (const piece of pieces) {
-    signal.throwIfAborted();
+  const due = pieces.filter((piece) => {
     const drawingOf = familyDrawingFrom(piece.id)?.from;
-    if (drawingOf && DRAWN_PIECE_ID.test(drawingOf) && !known.has(drawingOf)) {
-      removed.push(
-        ...(await removeUnused(runtime, PIECE, piece.id, piece.contentHash)),
-      );
-      continue;
-    }
-    if (!DRAWN_PIECE_ID.test(piece.id)) continue;
-    if (now - Date.parse(piece.updated) < UNUSED_DRAWING_DAYS * DAY_MS)
-      continue;
+    if (drawingOf && DRAWN_PIECE_ID.test(drawingOf) && !known.has(drawingOf))
+      return true;
+    return (
+      DRAWN_PIECE_ID.test(piece.id) &&
+      now - Date.parse(piece.updated) >= UNUSED_DRAWING_DAYS * DAY_MS
+    );
+  });
+  const removed: string[] = [];
+  await eachApart(due, signal, async (piece) => {
     removed.push(
       ...(await removeUnused(runtime, PIECE, piece.id, piece.contentHash)),
     );
-  }
+  });
   return removed;
 }
 

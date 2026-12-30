@@ -106,6 +106,7 @@ describe("a package's read", () => {
     expect(tool.description).toBe(tides.description);
     expect(tool.visibility).toBe("admin");
     expect(tool.sideEffects).toBe("none");
+    expect(tool.changesByItself).toBe(true);
     expect(Object.keys(tool.inputSchema)).toEqual(["limit"]);
   });
 

@@ -8,6 +8,7 @@ import type {
   ProjectionWave,
   ProjectionWaveInput,
   ProjectionWaveRule,
+  UnannouncedProjectionRule,
 } from "@brains/entity-service";
 import {
   defineProjectionRule,
@@ -24,6 +25,7 @@ import {
 import { migrateJobQueue } from "@brains/job-queue/migrate";
 import { migrateRuntimeState } from "@brains/runtime-state/migrate";
 import { createSilentLogger, createTestDirectory } from "@brains/test-utils";
+import { getErrorMessage } from "@brains/utils/error";
 import { CallbackProgressReporter } from "@brains/utils/progress";
 import { z } from "@brains/utils/zod";
 import {
@@ -75,6 +77,10 @@ class MemoryExecutionStore implements ProjectionRuleExecutionStore {
   waveCompletedAt: number | null = null;
   readonly supersededWaves: Array<{ waveId: string; supersededAt: number }> =
     [];
+  /** What the rule stored and nobody has told of yet. */
+  unannounced: UnannouncedProjectionRule[] = [];
+  /** An earlier attempt of the job stored the rule's result. */
+  completed: ProjectionWaveRule | null = null;
   /** The scheduler's sweep supersedes the wave right after a handler reads it. */
   sweepSupersedesAfterRead = false;
 
@@ -134,6 +140,7 @@ class MemoryExecutionStore implements ProjectionRuleExecutionStore {
   }
 
   listWaveRules(_waveId: string): Promise<ProjectionWaveRule[]> {
+    if (this.completed) return Promise.resolve([this.completed]);
     return Promise.resolve([
       {
         waveId: "wave-1",
@@ -159,7 +166,7 @@ class MemoryExecutionStore implements ProjectionRuleExecutionStore {
   ): Promise<ProjectionWaveRule | null> {
     this.applied = input;
     if (this.staleAtApply) return Promise.resolve(null);
-    return Promise.resolve({
+    this.completed = {
       waveId: input.waveId,
       ruleId: input.ruleId,
       targetType: "topic",
@@ -181,7 +188,20 @@ class MemoryExecutionStore implements ProjectionRuleExecutionStore {
               operation: "delete" as const,
             },
       ),
-    });
+    };
+    const { waveId, ruleId, jobId, changedTargets } = this.completed;
+    if (changedTargets.length > 0)
+      this.unannounced = [{ waveId, ruleId, jobId, targets: changedTargets }];
+    return Promise.resolve(this.completed);
+  }
+
+  listUnannounced(): Promise<UnannouncedProjectionRule[]> {
+    return Promise.resolve(this.unannounced);
+  }
+
+  markAnnounced(): Promise<void> {
+    this.unannounced = [];
+    return Promise.resolve();
   }
 }
 
@@ -702,6 +722,55 @@ describe("ProjectionRuleJobHandler", () => {
     expect(reconcileTargets).not.toHaveBeenCalled();
     expect(coordinator.advancedWaveIds).toEqual([]);
     expect(coordinator.continuedWaveIds).toEqual(["wave-1"]);
+  });
+
+  it("tells of a stored result when it is run again, also after its wave ended", async () => {
+    const derive = mock(async (): Promise<ProjectionWriteIntent[]> => [
+      { operation: "delete", entityType: "topic", id: "stale-topic" },
+    ]);
+    const store = new MemoryExecutionStore(1);
+    const coordinator = new MemoryCoordinator();
+    const told: string[] = [];
+    let stops = true;
+    const handler = new ProjectionRuleJobHandler({
+      rules: [
+        defineProjectionRule({
+          id: "topics",
+          version: "1",
+          sources: [{ kind: "entity", types: ["document"] }],
+          targetType: "topic",
+          inputSchema: z.object({}),
+          selectInput: async () => ({}),
+          derive,
+        }),
+      ],
+      store,
+      coordinator,
+      inputContext,
+      executionContext,
+      reconcileTargets: async (targets): Promise<void> => {
+        if (stops) throw new Error("the worker stopped");
+        told.push(...targets.map(({ entityId }) => entityId));
+      },
+      graphFingerprint: "graph",
+      now: (): number => 20,
+    });
+    const run = (): Promise<unknown> =>
+      handler.process(
+        { waveId: "wave-1", ruleId: "topics" },
+        "job-1",
+        progressReporter,
+        new AbortController().signal,
+      );
+
+    expect(await run().catch(getErrorMessage)).toBe("the worker stopped");
+    stops = false;
+    store.waveStatus = "completed";
+    expect(await run()).toMatchObject({ outcome: "applied" });
+    expect(told).toEqual(["stale-topic"]);
+    await run();
+    expect(told).toEqual(["stale-topic"]);
+    expect(derive).toHaveBeenCalledTimes(1);
   });
 
   it("fails the active wave after terminal queue exhaustion", async () => {
