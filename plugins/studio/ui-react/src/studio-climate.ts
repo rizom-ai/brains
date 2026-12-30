@@ -58,7 +58,8 @@ export function applyClimateChoice(
   env.root.setAttribute("data-theme", climate === "paper" ? "light" : "dark");
 }
 
-function subscribe(onChange: () => void): () => void {
+/** Calls back whenever the climate changes, until stopped. */
+export function onClimateChange(onChange: () => void): () => void {
   // The document's own window: a server render or a bare test has none.
   const Observer = document.defaultView?.MutationObserver;
   if (!Observer) return () => {};
@@ -73,7 +74,7 @@ function subscribe(onChange: () => void): () => void {
 /** The choice as made, redrawn whenever the climate changes. */
 export function useClimateChoice(): ClimateChoice {
   return useSyncExternalStore(
-    subscribe,
+    onClimateChange,
     () => readClimateChoice(),
     () => "system",
   );
@@ -82,7 +83,7 @@ export function useClimateChoice(): ClimateChoice {
 /** The climate in effect, light or dark. */
 export function useClimate(): Climate {
   return useSyncExternalStore(
-    subscribe,
+    onClimateChange,
     () =>
       document.documentElement.getAttribute("data-climate") === "instrument"
         ? "instrument"
