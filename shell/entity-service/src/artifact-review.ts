@@ -8,13 +8,46 @@ import { dependentsOf } from "./entity-dependents";
 import type { EntityQueries } from "./entity-queries";
 import { entityRevision } from "./entity-revision";
 import type { EntitySerializer } from "./entity-serializer";
-import { verifiedFailure } from "./generation-retention";
+import { untouchedFailure, verifiedFailure } from "./generation-retention";
 import { readerConditions } from "./reader-conditions";
 import { entities } from "./schema/entities";
 import type { EntityRegistry } from "./types";
 import type { ArtifactRequest, ArtifactReview } from "./entity-service-types";
 
 const USES_PER_PAGE = 5;
+
+/**
+ * The proof that a new attempt may take the place of this entry: a
+ * placeholder the brain made that failed, that nobody wrote to since and
+ * that holds no other entry. Nothing for any other entry, a failed one with
+ * text among them. Being named somewhere is no reason to keep it, as the new
+ * attempt has its id. Deletion checks the proof again.
+ */
+export async function replaceableFailure(
+  db: EntityDB,
+  registry: EntityRegistry,
+  request: Pick<ArtifactRequest, "entityType" | "id" | "visibilityScope">,
+): Promise<string | null> {
+  const { entityType, id, visibilityScope } = request;
+  const [row] = await db
+    .select({
+      ...getTableColumns(entities),
+      ...frozenColumn(registry, entityType),
+    })
+    .from(entities)
+    .where(
+      and(
+        eq(entities.entityType, entityType),
+        eq(entities.id, id),
+        ...readerConditions(visibilityScope),
+      ),
+    )
+    .limit(1);
+  const failure = row && !row.frozen ? untouchedFailure(row) : undefined;
+  if (!failure || (await dependentsOf(registry, request, db)).length)
+    return null;
+  return failure.proof;
+}
 
 /** Inspect only a visible candidate. Check blockers at every visibility, but
  * disclose only readable addresses. Deletion rechecks inside the transaction. */

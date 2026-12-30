@@ -18,20 +18,36 @@ import { z } from "@brains/utils/zod";
 import type { EntityDB } from "./db";
 import { entityRevision } from "./entity-revision";
 import type { EntityWriteGuard } from "./entity-write-planner";
+import type { StubSource } from "./entity-write-types";
 import { entities, type Entity } from "./schema/entities";
 
 const RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 const PAGE_SIZE = 50;
 /** How long a queue has to take a new placeholder's job. */
 const ORPHAN_AFTER_MS = 60 * 60 * 1000;
-const failureSchema = z.object({
-  revision: z.string(),
+const allocationSchema = z.object({ revision: z.string() });
+const failureSchema = allocationSchema.extend({
+  /** Set for one an upload is to fill, which only a new attempt removes. */
+  upload: z.literal(true).optional(),
   failedAt: z.number().int().positive(),
 });
 
+function markerOf(
+  source: StubSource,
+  revision: string,
+  failedAt?: number,
+): string {
+  return JSON.stringify({
+    revision,
+    ...(source === "upload" && { upload: true }),
+    ...(failedAt !== undefined && { failedAt }),
+  });
+}
+
 export type GenerationStubState = "none" | "allocated" | "failed" | "removed";
 
-export type GenerationStubStep = "allocate" | "fail" | "clear" | "remove";
+export type GenerationStubStep =
+  "allocate" | "fail" | "failAgain" | "clear" | "remove" | "takeBack";
 
 /**
  * An entry made to hold a generation before there is one. Its state is its
@@ -48,10 +64,14 @@ export const generationStubMachine: StateMachine<
   steps: {
     allocate: { from: ["none"], to: "allocated" },
     fail: { from: ["allocated"], to: "failed" },
+    /** A further attempt of its job failed too: only the reason changed. */
+    failAgain: { from: ["failed"], to: "failed" },
     /** Anything else was written to the entry, so it is an entry like others. */
     clear: { from: ["none", "allocated", "failed"], to: "none" },
-    /** Only an untouched failure goes, once expired or reviewed. */
+    /** Only an untouched failure goes: expired, reviewed or tried anew. */
     remove: { from: ["failed"], to: "removed" },
+    /** Its job was never queued, so nothing will come to it. */
+    takeBack: { from: ["allocated"], to: "removed" },
   },
 });
 
@@ -64,18 +84,21 @@ export function generationStubState(
     : "allocated";
 }
 
-/** Even a marked generation may carry authored text or a file. Never expire those. */
-function placeholder(
+/** Even a marked generation may carry a file somebody uploaded. */
+function fromUpload(metadata: Record<string, unknown>): boolean {
+  return (
+    Boolean(metadata["sourceUploadId"]) ||
+    metadata["attachmentType"] === "uploaded"
+  );
+}
+
+/** Whether it holds nothing: no text of anyone's, and no file. */
+function empty(
   entityType: string,
   content: string,
   metadata: Record<string, unknown>,
 ): boolean {
-  if (
-    metadata["sourceUploadId"] ||
-    metadata["superseded"] ||
-    metadata["attachmentType"] === "uploaded"
-  )
-    return false;
+  if (metadata["superseded"]) return false;
   if (entityType === "document" || entityType === "image")
     return content === "";
   const body = markdownBody(content, { trim: true });
@@ -99,14 +122,18 @@ function revisionOf({
 }
 
 /** These private markers never travel through frontmatter, sync or a caller's metadata. */
-export function allocatedStub(write: EntityWriteGuard): string | null {
+export function allocatedStub(
+  write: EntityWriteGuard,
+  source: StubSource,
+): string | null {
   const { entity, markdown, metadata } = write;
   if (
     (metadata["status"] !== "generating" && metadata["status"] !== "pending") ||
-    !placeholder(entity.entityType, markdown, metadata)
+    !empty(entity.entityType, markdown, metadata) ||
+    (source === "generation" && fromUpload(metadata))
   )
     return null;
-  return JSON.stringify({ revision: revisionOf(write) });
+  return markerOf(source, revisionOf(write));
 }
 
 /** Whether nothing was written yet where a generation is to write: any other
@@ -117,8 +144,9 @@ export function untouchedStub({
   return generationStubState(generationStub) !== "none";
 }
 
-/** A real failure is eligible only if the original allocation is still untouched.
- * Every other update clears eligibility, even an edit later undone. */
+/** A real failure is eligible only if the original allocation, or its earlier
+ * failure, is still untouched. Every other update clears eligibility, even an
+ * edit later undone. */
 export function failedStub(
   write: EntityWriteGuard,
   previousRevision: string | undefined,
@@ -127,27 +155,31 @@ export function failedStub(
   if (
     !previousRevision ||
     metadata["status"] !== "failed" ||
-    !placeholder(entity.entityType, markdown, metadata)
+    !empty(entity.entityType, markdown, metadata)
   )
     return null;
-  const pending = JSON.stringify({ revision: previousRevision });
-  const failed = JSON.stringify({
-    revision: revisionOf(write),
-    failedAt: Date.now(),
-  });
-  return sql`CASE WHEN ${entities.generationStub} = ${pending} THEN ${failed} ELSE NULL END`;
+  const marker = entities.generationStub;
+  const revision = revisionOf(write);
+  const failedAt = Date.now();
+  return sql`CASE
+    WHEN json_extract(${marker}, '$.revision') IS NOT ${previousRevision} THEN NULL
+    WHEN json_extract(${marker}, '$.upload') THEN ${markerOf("upload", revision, failedAt)}
+    ELSE ${markerOf("generation", revision, failedAt)}
+  END`;
 }
 
-/** A manual review can waive the wait, never proof of an untouched failure. */
-export function verifiedFailure(
+/**
+ * Proof that an entry is a placeholder the brain made for something that then
+ * failed, and that nobody wrote to it since. Whatever was asked for may be
+ * tried again in its place: it holds nothing.
+ */
+export function untouchedFailure(
   row: Entity,
-): { proof: string; failedAt: number } | undefined {
+): { proof: string; failedAt: number; source: StubSource } | undefined {
   const marker = row.generationStub;
   if (
     !marker ||
     !generationStubMachine.can(generationStubState(marker), "remove") ||
-    row.groups !== null ||
-    row.sharingKey !== null ||
     row.metadata["status"] !== "failed"
   )
     return undefined;
@@ -155,10 +187,55 @@ export function verifiedFailure(
   if (
     !failure.success ||
     entityRevision(row) !== failure.data.revision ||
-    !placeholder(row.entityType, row.content, row.metadata)
+    !empty(row.entityType, row.content, row.metadata)
   )
     return undefined;
-  return { proof: computeContentHash(marker), failedAt: failure.data.failedAt };
+  return {
+    proof: computeContentHash(marker),
+    failedAt: failure.data.failedAt,
+    source: failure.data.upload ? "upload" : "generation",
+  };
+}
+
+/** One that may go for good, with nothing in its place: a manual review can
+ * waive the wait, never this. What an upload was to fill says that the file
+ * is not in the brain, so it stays. */
+export function verifiedFailure(
+  row: Entity,
+): { proof: string; failedAt: number } | undefined {
+  const failure = untouchedFailure(row);
+  if (
+    failure?.source !== "generation" ||
+    fromUpload(row.metadata) ||
+    row.groups !== null ||
+    row.sharingKey !== null
+  )
+    return undefined;
+  return { proof: failure.proof, failedAt: failure.failedAt };
+}
+
+/** Whether it is still the empty placeholder that was made for a job. */
+function untouchedAllocation(row: Entity): boolean {
+  const marker = row.generationStub;
+  if (
+    !marker ||
+    !generationStubMachine.can(generationStubState(marker), "takeBack")
+  )
+    return false;
+  const allocation = allocationSchema.safeParse(JSON.parse(marker));
+  return (
+    allocation.success &&
+    entityRevision(row) === allocation.data.revision &&
+    empty(row.entityType, row.content, row.metadata)
+  );
+}
+
+/** What a deletion says of the placeholder it removes. */
+export interface StubGuard {
+  expiredStub?: string;
+  reviewedStub?: string;
+  replacedStub?: string;
+  unqueuedStub?: true;
 }
 
 /** Recheck the exact evidence and, for automatic expiry, the clock, at deletion. */
@@ -166,13 +243,16 @@ export async function canRemoveStub(
   db: Pick<EntityDB, "select">,
   entityType: string,
   id: string,
-  guard: { expiredStub?: string; reviewedStub?: string },
+  guard: StubGuard,
 ): Promise<boolean> {
   const [row] = await db
     .select()
     .from(entities)
     .where(and(eq(entities.entityType, entityType), eq(entities.id, id)));
   if (!row) return false;
+  if (guard.unqueuedStub) return untouchedAllocation(row);
+  if (guard.replacedStub !== undefined)
+    return untouchedFailure(row)?.proof === guard.replacedStub;
   const failure = verifiedFailure(row);
   if (!failure) return false;
   return guard.expiredStub !== undefined
@@ -192,6 +272,7 @@ export async function waitingStubs(
       and(
         isNotNull(entities.generationStub),
         sql`json_extract(${entities.generationStub}, '$.failedAt') IS NULL`,
+        sql`json_extract(${entities.generationStub}, '$.upload') IS NULL`,
         lte(entities.created, Date.now() - ORPHAN_AFTER_MS),
       ),
     );
@@ -220,6 +301,7 @@ export async function expiredStubPage(
         isNotNull(entities.generationStub),
         isNull(entities.groups),
         isNull(entities.sharingKey),
+        sql`json_extract(${entities.generationStub}, '$.upload') IS NULL`,
         sql`${cursor} > ${after}`,
         sql`json_extract(${entities.generationStub}, '$.failedAt') <= ${Date.now() - RETENTION_MS}`,
       ),

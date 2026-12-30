@@ -11,7 +11,10 @@ import type {
   EntityGroupingMembers,
   EntityRegistry,
 } from "./types";
-import type { RecordWithGroups } from "./entity-service-types";
+import type {
+  ReadableEntriesRequest,
+  RecordWithGroups,
+} from "./entity-service-types";
 import type {
   QueryGroupingCatalogRequest,
   QueryGroupingMembersRequest,
@@ -412,6 +415,27 @@ export class EntityQueries {
     return rows.flatMap(({ groups, ...address }) =>
       groups?.length ? [{ ...address, groups }] : [],
     );
+  }
+
+  public async readableEntries({
+    entries,
+    visibilityScope,
+  }: ReadableEntriesRequest): Promise<Pick<EntityData, "entityType" | "id">[]> {
+    if (!entries.length) return [];
+    const asked = JSON.stringify(
+      entries.map(({ entityType, id }) => [id, entityType]),
+    );
+    return this.db
+      .select({ entityType: entities.entityType, id: entities.id })
+      .from(entities)
+      .where(
+        and(
+          sql`(${entities.id}, ${entities.entityType}) IN (
+            SELECT value ->> 0, value ->> 1 FROM json_each(${asked})
+          )`,
+          ...readerConditions(visibilityScope),
+        ),
+      );
   }
 
   /** The ids of a type's stored rows, whether or not the type is registered. */

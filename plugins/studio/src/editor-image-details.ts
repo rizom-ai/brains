@@ -84,8 +84,9 @@ export async function handleGetImageDetails(
 }
 
 /**
- * Save an image's title and alt text. The alt text becomes the owner's, so
- * the brain's vision model never replaces it; the bytes are left as stored.
+ * Save an image's title and alt text; the bytes are left as stored. Alt text
+ * the person changed becomes the owner's, which the brain's vision model
+ * never replaces.
  */
 export async function handleUpdateImageDetails(
   context: StudioContext,
@@ -100,19 +101,29 @@ export async function handleUpdateImageDetails(
     return jsonResponse({ error: "Invalid image details" }, 400);
   const { id, title, alt, baseVersion, audience } = payload.data;
   // Read, review who will see it, and write as one step per image.
-  return withSharingWrite(context, { entityType: IMAGE.entityType, id }, () =>
-    saveMediaMetadata(
-      context,
-      IMAGE,
-      {
-        id,
-        baseVersion,
-        audience,
-        metadata: { title, alt, altSource: "owner" },
-      },
-      access,
-      recordAuditEvent,
-    ),
+  return withSharingWrite(
+    context,
+    { entityType: IMAGE.entityType, id },
+    async () => {
+      const stored = await readMedia(context, IMAGE, id, access);
+      if (!stored) return mediaUnavailable(IMAGE);
+      const before = storedMetadataSchema.parse(stored.metadata).alt ?? "";
+      return saveMediaMetadata(
+        context,
+        IMAGE,
+        {
+          id,
+          baseVersion,
+          audience,
+          metadata: {
+            title,
+            ...(alt !== before.trim() && { alt, altSource: "owner" }),
+          },
+        },
+        access,
+        recordAuditEvent,
+      );
+    },
   );
 }
 

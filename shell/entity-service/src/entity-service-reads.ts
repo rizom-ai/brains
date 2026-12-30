@@ -13,7 +13,10 @@ import {
 } from "./entity-read-policy";
 import type { EntitySearch } from "./entity-search";
 import type { EntitySerializer } from "./entity-serializer";
-import type { RecordWithGroups } from "./entity-service-types";
+import type {
+  ReadableEntriesRequest,
+  RecordWithGroups,
+} from "./entity-service-types";
 import type { EntityServiceGroupings } from "./entity-service-groupings";
 import {
   currentSharingTarget,
@@ -255,6 +258,13 @@ export class EntityServiceReads {
   public async listRecordsWithGroups(): Promise<RecordWithGroups[]> {
     await this.initialize();
     return this.entityQueries.listRecordsWithGroups();
+  }
+
+  public async readableEntries(
+    request: ReadableEntriesRequest,
+  ): Promise<Pick<BaseEntity, "entityType" | "id">[]> {
+    await this.initialize();
+    return this.entityQueries.readableEntries(request);
   }
 
   public async countEntities(request: CountEntitiesRequest): Promise<number> {

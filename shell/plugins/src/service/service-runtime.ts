@@ -285,6 +285,8 @@ export interface ServiceRuntime {
   entitySharing(): ServiceEntitySharing;
   /** Studio's checked cleanup inventory. */
   readonly reviewArtifact: ServicePluginContext["reviewArtifact"];
+  /** Which of these entries a scope reads now, in one read, for Studio's History. */
+  readonly readableEntries: ServicePluginContext["entityService"]["readableEntries"];
   /**
    * The records kept for a signed-in person's groups, for the drive, which
    * authenticates each request itself, the Board, whose cards a group may

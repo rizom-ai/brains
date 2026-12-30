@@ -624,7 +624,8 @@ describe("saving an entry's language versions", () => {
           texts: { title: "壹" },
           baseContentHash: "zh-1",
         },
-        { language: "fr", texts: { title: "Un" } },
+        // Opened without one: written meanwhile, it is not saved over.
+        { language: "fr", texts: { title: "Un" }, baseContentHash: null },
       ],
     });
     expect(harness.opened).toEqual([["n1", { kind: "saved", noop: false }]]);

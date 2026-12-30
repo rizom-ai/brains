@@ -2,6 +2,7 @@ import { authenticatedUserId } from "@brains/contracts";
 import {
   EntityWriteConflictError,
   createResultAttachmentSchema,
+  discardUnqueued,
   internalFullScope,
   permissionToVisibilityScope,
   type ContentVisibility,
@@ -600,21 +601,29 @@ export class EntityCreateRouter {
     } catch (error) {
       // No job will fill a placeholder this create wrote; left behind it
       // would stay generating forever.
-      if (allocated.written) await this.discardUnqueued(allocated.written);
+      if (allocated.written)
+        await this.discardUnqueued(allocated.written, error);
       return createFailure(getErrorMessage(error));
     }
   }
 
-  /** Remove a placeholder this create wrote and no job will fill. */
-  private async discardUnqueued(entityId: string): Promise<void> {
-    await this.context.entityService
-      .deleteEntity({ entityType: this.entityType, id: entityId })
-      .catch((error: unknown) => {
-        this.context.logger.warn("Failed to remove an unqueued placeholder", {
-          entityId,
-          error,
-        });
+  /** Take back a placeholder this create wrote and no job will fill. */
+  private async discardUnqueued(
+    entityId: string,
+    refusal: unknown,
+  ): Promise<void> {
+    const { entityService, entities, logger } = this.context;
+    await discardUnqueued(entityService, {
+      entityType: this.entityType,
+      id: entityId,
+      adapter: entities.getAdapter(this.entityType),
+      reason: getErrorMessage(refusal),
+    }).catch((error: unknown) => {
+      logger.warn("Failed to take back an unqueued placeholder", {
+        entityId,
+        error,
       });
+    });
   }
 
   private async allocate(
@@ -655,8 +664,11 @@ export class EntityCreateRouter {
       },
       options: {
         deduplicateId: true,
-        ...(allocation.delegate.job === "generation" &&
-          input.from?.kind !== "upload" && { generationStub: true }),
+        ...(input.from?.kind === "upload"
+          ? { generationStub: "upload" }
+          : allocation.delegate.job === "generation" && {
+              generationStub: "generation",
+            }),
         eventContext: eventContextOf(executionContext),
       },
     });
@@ -700,7 +712,9 @@ export class EntityCreateRouter {
           updated: now,
         },
         options: {
-          ...(placeholder.generationStub && { generationStub: true }),
+          ...(placeholder.generationStub && {
+            generationStub: placeholder.generationStub,
+          }),
           ...(attributed && { eventContext: eventContextOf(executionContext) }),
         },
       });
@@ -752,7 +766,9 @@ export class EntityCreateRouter {
       },
       options: {
         deduplicateId: true,
-        ...(placeholder.generationStub && { generationStub: true }),
+        ...(placeholder.generationStub && {
+          generationStub: placeholder.generationStub,
+        }),
         ...(isAttributed(queued) && {
           eventContext: eventContextOf(executionContext),
         }),
@@ -782,7 +798,7 @@ export class EntityCreateRouter {
 
   /**
    * Queue a queued create's job and answer generating. A placeholder this
-   * create wrote goes again when the job is refused.
+   * create wrote is taken back when the job is refused.
    */
   private async queueFill(
     queued: QueuedCreate,
@@ -795,7 +811,7 @@ export class EntityCreateRouter {
       executionContext,
       entityId,
     ).catch(async (error: unknown) => {
-      if (written) await this.discardUnqueued(entityId);
+      if (written) await this.discardUnqueued(entityId, error);
       throw error;
     });
     return {

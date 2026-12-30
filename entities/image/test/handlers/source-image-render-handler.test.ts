@@ -124,7 +124,7 @@ describe("SourceImageRenderJobHandler deduplication", () => {
         content: "",
         metadata: { title: "OG", alt: "OG", status: "pending" },
       },
-      options: { generationStub: true },
+      options: { generationStub: "generation" },
     });
 
     expect(await jobs.run("image:image-render-source", render)).toMatchObject({

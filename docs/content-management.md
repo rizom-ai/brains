@@ -164,7 +164,7 @@ An essay can be kept as a post with its original publication facts: name the dat
 
 Several files attached to one request are saved together. The brain makes one `system_create` call with `source.kind: "uploads"` listing every file (2 to 20), each with its own transform, title, and fields. The confirmation lists every file and what it becomes, and nothing is saved until you approve. Two files that would land on the same entity are refused before the confirmation; a file that fails to save does not stop the others.
 
-When processing a saved file fails, its entry is left with `status: failed`. An Admin who retries it under the same title replaces the failed entry, keeping its id, instead of being refused as a duplicate; the confirmation says which failed entry it replaces.
+When processing a saved file fails, its entry is left with `status: failed`. An Admin who retries it under the same title replaces the failed entry, keeping its id, instead of being refused as a duplicate; the confirmation says which failed entry it replaces. Only an entry that nothing was written in is replaced. A failed entry with text, such as a post whose publication failed, is kept: edit it instead.
 
 AI tools connected over MCP, such as Claude Desktop, send text only: the MCP `chat` tool takes a message and no attachments. To save a file from there, paste its text, or attach the file in Studio Chat.
 

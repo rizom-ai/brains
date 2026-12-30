@@ -105,6 +105,7 @@ describe("an image's details", () => {
     const page = new Window({ url: "http://brain.test/studio/images" });
     const restore = installDomGlobals(page, {
       HTMLInputElement: page.HTMLInputElement,
+      HTMLTextAreaElement: page.HTMLTextAreaElement,
       Event: page.Event,
     });
     const host = document.createElement("div");
@@ -154,9 +155,19 @@ describe("an image's details", () => {
     await settle();
 
     expect(document.body.textContent).toContain("Image details saved.");
-    expect(document.body.textContent).toContain("Written by you");
+    // Only what the person changed is theirs: here nothing of the alt text.
+    expect(document.body.textContent).toContain("Written by the brain");
+    const alt = document.querySelector("textarea");
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(
+        HTMLTextAreaElement.prototype,
+        "value",
+      )?.set?.call(alt, "A page of figures in ink");
+      alt?.dispatchEvent(new Event("input", { bubbles: true }));
+    });
     await act(async () => button?.click());
     await settle();
+    expect(document.body.textContent).toContain("Written by you");
     expect(bases).toEqual(["opened", "saved-1"]);
     await act(async () => root.unmount());
     await page.happyDOM.abort();

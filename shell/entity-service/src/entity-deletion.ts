@@ -186,7 +186,11 @@ export class EntityDeletion {
       request.options?.retireIfUnused !== undefined ||
       request.options?.expiredStub !== undefined ||
       request.options?.reviewedStub !== undefined;
-    if (!plans.length || (cleanup && plans.length !== 1)) return false;
+    const single =
+      cleanup ||
+      request.options?.replacedStub !== undefined ||
+      request.options?.unqueuedStub === true;
+    if (!plans.length || (single && plans.length !== 1)) return false;
     if (!(await this.commitDelete(plans, cleanup))) return false;
 
     for (const { entityType, id } of plans)
@@ -275,6 +279,13 @@ export class EntityDeletion {
             )
               throw new StaleEntityUpdateError();
             await assertNotFrozen(transaction, this.entityRegistry, plan);
+            // A new attempt takes the id of the one it replaces, so what names
+            // it stays right; one never queued has not been named yet.
+            if (
+              (options?.replacedStub !== undefined || options?.unqueuedStub) &&
+              !(await canRemoveStub(transaction, entityType, id, options))
+            )
+              throw new StaleEntityUpdateError();
             if (
               options?.retireIfUnused &&
               !(await canRetire(transaction, plan))
