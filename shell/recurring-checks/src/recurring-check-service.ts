@@ -349,27 +349,36 @@ export class RecurringCheckService {
     const performCheck = async (effectSignal: AbortSignal): Promise<void> => {
       const checkSignal = AbortSignal.any([runSignal, effectSignal]);
       const deliverAlerts = registered.definition.deliverAlerts !== false;
+      const refusals: unknown[] = [];
       if (deliverAlerts) {
-        await this.flushPendingAlerts(checkId);
+        refusals.push(...(await this.flushPendingAlerts(checkId)));
       } else {
         await this.suppressPendingAlerts(checkId);
       }
       checkSignal.throwIfAborted();
-      const rawResult = await registered.definition.run({
+      const { recorded, ...rawResult } = await registered.definition.run({
         signal: checkSignal,
       });
       checkSignal.throwIfAborted();
       const result = recurringCheckResultSchema.parse(rawResult);
+      const keys: string[] = [];
       for (const alert of result.alerts ?? []) {
         checkSignal.throwIfAborted();
-        await this.recordAlert(checkId, alert, {
-          deliver: deliverAlerts,
-          includeInInbox:
-            alert.includeInInbox ??
-            registered.definition.includeInInbox !== false,
-        });
+        keys.push(
+          await this.recordAlert(checkId, alert, {
+            deliver: deliverAlerts,
+            includeInInbox:
+              alert.includeInInbox ??
+              registered.definition.includeInInbox !== false,
+          }),
+        );
+      }
+      await recorded?.();
+      if (deliverAlerts) {
+        refusals.push(...(await this.deliverAlerts(keys, checkSignal)));
       }
       checkSignal.throwIfAborted();
+      throwAll(refusals, "Recurring alerts could not be delivered");
       await this.state.set(this.lastSuccessKey(checkId), {
         kind: "last-success",
         checkId,
@@ -471,10 +480,7 @@ export class RecurringCheckService {
     for (const result of results) {
       if (result.status === "rejected") errors.push(result.reason);
     }
-    if (errors.length === 1) throw errors[0];
-    if (errors.length > 1) {
-      throw new AggregateError(errors, "Recurring check cleanup failed");
-    }
+    throwAll(errors, "Recurring check cleanup failed");
   }
 
   private schedule(registered: RegisteredCheck): void {
@@ -664,21 +670,41 @@ export class RecurringCheckService {
     });
   }
 
-  private async flushPendingAlerts(checkId: string): Promise<void> {
+  private async flushPendingAlerts(checkId: string): Promise<unknown[]> {
     const records = await this.state.list({
       keyPrefix: this.alertKeyPrefix(checkId),
     });
-    for (const record of records) {
-      await this.alertOperations.run(record.key, async () => {
-        const state = await this.state.get(record.key);
-        if (
-          state?.kind === "alert" &&
-          alertMachine.can(state.status, "deliver")
-        ) {
-          await this.deliverStoredAlert(record.key, state);
-        }
-      });
+    return this.deliverAlerts(records.map(({ key }) => key));
+  }
+
+  /**
+   * Send each stored alert that is still to be sent. One that cannot be sent
+   * stays stored for the next run and does not hold up the others; what
+   * stopped it is returned.
+   */
+  private async deliverAlerts(
+    keys: readonly string[],
+    signal?: AbortSignal,
+  ): Promise<unknown[]> {
+    const refusals: unknown[] = [];
+    for (const key of keys) {
+      signal?.throwIfAborted();
+      try {
+        await this.alertOperations.run(key, async () => {
+          const state = await this.state.get(key);
+          if (
+            state?.kind === "alert" &&
+            alertMachine.can(state.status, "deliver")
+          ) {
+            await this.deliverStoredAlert(key, state);
+          }
+        });
+      } catch (error) {
+        this.logger.warn("Recurring alert could not be delivered", error);
+        refusals.push(error);
+      }
     }
+    return refusals;
   }
 
   private async suppressPendingAlerts(checkId: string): Promise<void> {
@@ -695,11 +721,12 @@ export class RecurringCheckService {
     }
   }
 
+  /** Store an alert to be sent, unless its episode is stored already; its key. */
   private async recordAlert(
     checkId: string,
     alert: RecurringAlert,
     options: { deliver: boolean; includeInInbox: boolean },
-  ): Promise<void> {
+  ): Promise<string> {
     const parsedAlert = recurringAlertSchema.parse(alert);
     const key = this.alertKey(checkId, parsedAlert.dedupeKey);
     await this.alertOperations.run(key, async () => {
@@ -710,14 +737,11 @@ export class RecurringCheckService {
             ? undefined
             : { ...alert, includeInInbox: options.includeInInbox },
         );
-        const current = changed ?? prior;
         if (
           changed?.includeInInbox &&
           alertMachine.can(changed.status, "resolve")
         )
           this.onInboxAlert?.();
-        if (options.deliver && alertMachine.can(current.status, "deliver"))
-          await this.deliverStoredAlert(key, current);
         return;
       }
 
@@ -732,8 +756,8 @@ export class RecurringCheckService {
       };
       await this.state.set(key, pending);
       if (pending.includeInInbox) this.onInboxAlert?.();
-      if (options.deliver) await this.deliverStoredAlert(key, pending);
     });
+    return key;
   }
 
   private async deliverStoredAlert(
@@ -789,6 +813,12 @@ export class RecurringCheckService {
   private alertKey(checkId: string, dedupeKey: string): string {
     return `${this.alertKeyPrefix(checkId)}${computeContentHash(dedupeKey)}`;
   }
+}
+
+/** Throw what went wrong, if anything did: one error as it is, more together. */
+function throwAll(errors: readonly unknown[], message: string): void {
+  if (errors.length === 1) throw errors[0];
+  if (errors.length > 1) throw new AggregateError(errors, message);
 }
 
 /**

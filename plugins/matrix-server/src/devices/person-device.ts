@@ -12,6 +12,7 @@ import { userIds, type CryptoMachine } from "./crypto-machine";
 import {
   openStore,
   removeStore,
+  StoreInDoubtError,
   type DeviceStoreOptions,
 } from "./device-store";
 import { DeviceVerifications } from "./device-verifications";
@@ -48,7 +49,8 @@ const OLD_KEYS_RETRY_CAP_MS = 5 * 60_000;
  * - `running`: it runs, with the person's keys, until it is closed.
  * - `elsewhere`: another app holds the keys of the account.
  * - `unusable`: its store is gone, damaged or older than the account knows
- *   it, or keeps ending the process; the person needs a new device.
+ *   it, or keeps ending the process; the person needs a new device. A store
+ *   that may still be the one in use is a `StoreInDoubtError` instead.
  * - `signed-out`: its session ended.
  * - `held-back`: its data ended the process before; it has to wait.
  */
@@ -126,11 +128,19 @@ export class PersonDevice {
   }
 
   static async open(options: PersonDeviceOptions): Promise<OpenedDevice> {
+    const { matrixUserId, deviceId, recoveryKey } = options;
     const api = new HomeserverApi(options);
-    const opened = await openStore({ ...options, api });
+    const opened = await openStore({ ...options, api }).catch(
+      async (error: unknown) => {
+        if (!(error instanceof StoreInDoubtError)) throw error;
+        if (await isSignedOut(api, matrixUserId, deviceId)) {
+          return { status: "signed-out" as const };
+        }
+        throw error;
+      },
+    );
     if (opened.status !== "open") return { status: opened.status };
     const { database, machine } = opened;
-    const { matrixUserId, deviceId, recoveryKey } = options;
     const accountData = new AccountData(api, matrixUserId);
     const device = new PersonDevice(options, {
       database,
@@ -247,8 +257,20 @@ export class PersonDevice {
     if (deviceKey !== undefined && deviceKey !== machine.identityKey) {
       return "unusable";
     }
-    if (!(await mark.matches())) return "unusable";
+    const found = await mark.compare();
+    if (found === "outdated") return "unusable";
+    if (found === "in-doubt") {
+      throw new StoreInDoubtError(
+        "The account does not say which store its device uses",
+      );
+    }
     if (published.accountHasIdentity && !(await accountKeys.held())) {
+      const isSetUp = database.read("keys") === "ready";
+      if (isSetUp && !(await accountKeys.tellsOfSecrets())) {
+        throw new StoreInDoubtError(
+          "The account does not say who holds its keys",
+        );
+      }
       return "elsewhere";
     }
     await mark.renew();
@@ -508,4 +530,17 @@ export class PersonDevice {
 export interface StoppedDevice {
   reason: "closed" | "signed-out" | "failed";
   error?: unknown;
+}
+
+async function isSignedOut(
+  api: HomeserverApi,
+  matrixUserId: string,
+  deviceId: string,
+): Promise<boolean> {
+  try {
+    await publishedKeys(api, matrixUserId, deviceId);
+    return false;
+  } catch (error) {
+    return error instanceof HomeserverError && error.signedOut;
+  }
 }

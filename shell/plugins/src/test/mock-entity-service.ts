@@ -272,6 +272,12 @@ export function createMockEntityService(
       const { groups, fromBrains, ...input } = request.entity;
       const now = new Date().toISOString();
       const id = input.id ?? `entity-${Date.now()}`;
+      if (
+        request.options?.conditionalWrite?.expectedRevision === null &&
+        store.entities.has(store.entityKey(input.entityType, id))
+      ) {
+        throw new EntityWriteConflictError(input.entityType, id);
+      }
       const entity: BaseEntity = {
         ...input,
         id,

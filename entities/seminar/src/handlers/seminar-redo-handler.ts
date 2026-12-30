@@ -31,10 +31,11 @@ export const seminarRedoJobSchema: z.ZodObject<{
 
 export type SeminarRedoJobData = z.output<typeof seminarRedoJobSchema>;
 
-/** A seminar as stored: its id, its body and its fields. */
+/** A seminar as stored: its id, its version, its body and its fields. */
 export interface StoredSeminar {
   id: string;
   entityType: "seminar";
+  contentHash: string;
   content: string;
   metadata: SeminarMetadata;
 }
@@ -42,8 +43,11 @@ export interface StoredSeminar {
 export interface SeminarRedoDeps extends SeminarTurnDeps {
   /** The stored seminar under `id`, if there is one. */
   load(id: string): Promise<StoredSeminar | null>;
-  /** Store the seminar over the one it was loaded from. */
-  save(seminar: StoredSeminar): Promise<void>;
+  /**
+   * Store the seminar over the version it was loaded from; false, with
+   * nothing stored, when that version is no longer the current one.
+   */
+  save(seminar: StoredSeminar): Promise<boolean>;
 }
 
 export interface SeminarRedoResult {
@@ -57,6 +61,7 @@ export interface SeminarRedoResult {
  * held again; from the closing, every turn stays and the closing is written
  * again. Openings are never redone: a new seminar asks them again. A redo
  * whose step fails changes nothing, and a published seminar is not redone.
+ * Neither is one that was edited or published while its turns were taken.
  */
 export async function redoSeminar(
   deps: SeminarRedoDeps,
@@ -96,13 +101,18 @@ export async function redoSeminar(
   const closing = await closingOf(deps, asked, next);
   if (data.from === "closing" && !closing) throw new Error(CLOSING_FAILED);
 
-  await deps.save({
+  const saved = await deps.save({
     ...stored,
     ...seminarRecord(frontmatter, {
       turns: next,
       ...(closing ? { closing } : {}),
     }),
   });
+  if (!saved) {
+    throw new Error(
+      `Seminar ${data.seminar} changed while it was redone, so nothing was changed`,
+    );
+  }
   return { seminarId: stored.id, from: data.from };
 }
 

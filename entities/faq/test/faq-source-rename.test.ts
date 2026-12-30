@@ -103,6 +103,90 @@ describe("FAQ sources when a cited entry is renamed", () => {
     ]);
   });
 
+  /** The service, with `meanwhile` run once, right before a FAQ is written. */
+  function interrupted(
+    meanwhile: () => Promise<unknown>,
+  ): Parameters<typeof followSourceRename>[0]["entityService"] {
+    let ran = false;
+    return {
+      listEntities: service.listEntities.bind(service),
+      getEntity: service.getEntity.bind(service),
+      updateEntity: async (
+        request,
+      ): ReturnType<EntityService["updateEntity"]> => {
+        if (!ran) {
+          ran = true;
+          await meanwhile();
+        }
+        return service.updateEntity(request);
+      },
+    };
+  }
+
+  it("rewrites a FAQ that was edited meanwhile, and keeps the edit", async () => {
+    await seed("steeping", [{ id: "note:tea", title: "Tea" }]);
+    const edited: FaqSource[] = [
+      { id: "note:tea", title: "Tea" },
+      { id: "note:water", title: "Water" },
+    ];
+
+    const updated = await followSourceRename(
+      {
+        entityService: interrupted(async () => {
+          const stored = await service.getEntity({
+            entityType: "faq",
+            id: "steeping",
+            visibilityScope: internalFullScope("FAQ rename test"),
+          });
+          if (!stored) throw new Error("No FAQ");
+          await service.updateEntity({
+            entity: {
+              ...stored,
+              content: faqDocument(fields, "Five minutes.", [], edited),
+              metadata: faqMetadata(fields),
+            },
+            options: { contentForm: "document" },
+          });
+        }),
+        logger: createSilentLogger(),
+      },
+      { entityType: "note", previousId: "tea", entityId: "green-tea" },
+    );
+
+    expect(updated).toEqual(["steeping"]);
+    expect(await sourcesOf("steeping")).toEqual([
+      { id: "note:green-tea", title: "Tea" },
+      { id: "note:water", title: "Water" },
+    ]);
+  });
+
+  it("does not name a FAQ that was deleted meanwhile, and goes on", async () => {
+    await seed("steeping", [{ id: "note:tea", title: "Tea" }]);
+    await seed("teapots", [{ id: "note:tea", title: "Tea" }]);
+    let deleted = "";
+
+    const updated = await followSourceRename(
+      {
+        entityService: interrupted(async () => {
+          const [first] = await service.listEntities({
+            entityType: "faq",
+            options: {
+              filter: { visibilityScope: internalFullScope("FAQ rename test") },
+            },
+          });
+          deleted = first?.id ?? "";
+          await service.deleteEntity({ entityType: "faq", id: deleted });
+        }),
+        logger: createSilentLogger(),
+      },
+      { entityType: "note", previousId: "tea", entityId: "green-tea" },
+    );
+
+    expect(updated).toEqual(
+      ["steeping", "teapots"].filter((id) => id !== deleted),
+    );
+  });
+
   it("changes nothing when no FAQ cites the entry", async () => {
     await seed("brewing", [{ id: "note:coffee", title: "Coffee" }]);
 

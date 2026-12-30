@@ -156,6 +156,8 @@ const FAILURE_LIMIT = 3;
  *   one that takes the person's keys with the recovery key. The old one is
  *   removed once the new one runs;
  * - a store another process holds, as during a deploy, is waited for;
+ * - a store of which it cannot be told whether it is still the one in use is
+ *   left as it is, and the person counts as failing until that is settled;
  * - a person whose data ended the process is held back there for a while, and
  *   counts as failing until their device runs again.
  */

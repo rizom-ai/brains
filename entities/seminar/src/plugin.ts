@@ -141,15 +141,23 @@ function redoDeps(
     load: async (id): Promise<StoredSeminar | null> => {
       const entity = await stored(id);
       if (!entity) return null;
-      const { content, metadata } = seminarSchema.parse(entity);
-      return { id: entity.id, entityType: seminar.type, content, metadata };
+      const { contentHash, content, metadata } = seminarSchema.parse(entity);
+      return {
+        id: entity.id,
+        entityType: seminar.type,
+        contentHash,
+        content,
+        metadata,
+      };
     },
-    save: async ({ id, content, metadata }): Promise<void> => {
+    save: async ({ id, contentHash, content, metadata }): Promise<boolean> => {
       const entity = await stored(id);
       if (!entity) throw new Error(`No seminar ${id}`);
-      await runtime.entityWrites.updateEntity({
+      const { skipReason } = await runtime.entityWrites.updateEntity({
         entity: { ...entity, content, metadata },
+        options: { expectedContentHash: contentHash },
       });
+      return skipReason !== "content-conflict";
     },
   };
 }

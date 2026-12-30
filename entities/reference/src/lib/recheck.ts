@@ -16,6 +16,10 @@ import {
 } from "@brains/sdk/internal/service-runtime";
 import type { BaseEntity } from "@brains/sdk/internal/entity-runtime";
 import { getErrorMessage } from "@brains/utils/error";
+import {
+  writeOnCurrent,
+  type WriteOnCurrentOutcome,
+} from "@brains/utils/write-on-current";
 import { z } from "@brains/utils/zod";
 import {
   referenceMetadataSchema,
@@ -127,19 +131,38 @@ function isSourceGone(error: unknown): boolean {
   );
 }
 
-/** Write a reference's metadata over the version read; a newer one is left alone. */
-async function writeMetadata(
+/**
+ * Change a reference's metadata as it is now: one that changed while its
+ * record was read is read again, and keeps what someone else changed.
+ */
+function changeMetadata(
   context: RecheckContext,
   stored: StoredReference,
-  metadata: ReferenceMetadata,
-): Promise<void> {
-  // From its author's record alone, never from the references beside it.
-  await context.entityService.updateEntity({
-    entity: { ...stored.entity, metadata },
-    options: {
-      expectedContentHash: stored.entity.contentHash,
-      carriesNoReadContent: true,
+  change: (metadata: ReferenceMetadata) => ReferenceMetadata | undefined,
+): Promise<WriteOnCurrentOutcome> {
+  const { id } = stored.entity;
+  return writeOnCurrent<BaseEntity>({
+    from: stored.entity,
+    read: () =>
+      context.entityService.getEntity({
+        entityType: "reference",
+        id,
+        visibilityScope: allReferences,
+      }),
+    change: (entity) => {
+      const metadata = referenceMetadataSchema.parse(entity.metadata);
+      if (metadata.sourceUri !== stored.metadata.sourceUri) {
+        throw new Error(`Reference ${id} names another record by now`);
+      }
+      const changed = change(metadata);
+      return changed && { ...entity, metadata: changed };
     },
+    // From its author's record alone, never from the references beside it.
+    write: (entity, expectedContentHash) =>
+      context.entityService.updateEntity({
+        entity,
+        options: { expectedContentHash, carriesNoReadContent: true },
+      }),
   });
 }
 
@@ -157,40 +180,42 @@ async function recheckOne(
   state: SourceCheckState,
   now: string,
 ): Promise<Outcome> {
-  const { metadata } = stored;
-
   if (!source) {
-    if (metadata.sourceState === "withdrawn") return "unchanged";
-    await writeMetadata(context, stored, {
-      ...metadata,
-      sourceState: "withdrawn",
-    });
+    const outcome = await changeMetadata(context, stored, (metadata) =>
+      metadata.sourceState === "withdrawn"
+        ? undefined
+        : { ...metadata, sourceState: "withdrawn" },
+    );
+    if (outcome !== "written") return "unchanged";
     await context.checks.set(stored.entity.id, { lastCheckedAt: now });
     return "withdrawn";
   }
 
   const { record, author } = source;
-  // The byline is the author's own; a card that cannot be read keeps the last one.
-  const byline = author ?? metadata.author;
-  const seen =
-    record.cid === state.cid &&
-    byline === metadata.author &&
-    metadata.sourceState === "active";
-  if (!seen) {
-    await writeMetadata(context, stored, {
-      ...metadata,
-      ...sourceFieldsOf(record, byline),
-      sourceState: "active",
-    });
-  }
-  if (!seen || state.failureCount !== undefined) {
+  const outcome = await changeMetadata(context, stored, (metadata) => {
+    // The byline is the author's own; a card that cannot be read keeps the last one.
+    const byline = author ?? metadata.author;
+    const seen =
+      record.cid === state.cid &&
+      byline === metadata.author &&
+      metadata.sourceState === "active";
+    return seen
+      ? undefined
+      : {
+          ...metadata,
+          ...sourceFieldsOf(record, byline),
+          sourceState: "active",
+        };
+  });
+  if (outcome === "gone") return "unchanged";
+  if (outcome === "written" || state.failureCount !== undefined) {
     await context.checks.set(stored.entity.id, {
       cid: record.cid,
-      author: byline,
+      author: author ?? stored.metadata.author,
       lastCheckedAt: now,
     });
   }
-  return seen ? "unchanged" : "updated";
+  return outcome === "written" ? "updated" : "unchanged";
 }
 
 export interface RecheckResult {

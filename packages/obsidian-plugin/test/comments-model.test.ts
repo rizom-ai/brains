@@ -7,6 +7,7 @@ import type {
 } from "@brains/vault-sync";
 import { connect, fresh, type Synced } from "@brains/vault-sync/test";
 import {
+  DRAFT,
   NoteComments,
   commentMarks,
   markedThreads,
@@ -453,6 +454,72 @@ describe("the comments on the open note", () => {
     asked.connected = false;
     comments.cancel();
     expect(comments.shown.draft).toBeUndefined();
+  });
+});
+
+describe("a comment that is not sent yet", () => {
+  const passage = { quote: "at six", before: "Doors open ", after: "." };
+
+  async function writtenOnLanterns(): Promise<{
+    asked: AskedBrain;
+    comments: NoteComments;
+  }> {
+    const asked = brain();
+    const comments = new NoteComments(asked, () => undefined);
+    await comments.show("lanterns.md");
+    comments.compose(passage);
+    comments.unsent.writing.set(DRAFT, "Six sharp?");
+    comments.unsent.failed.set(DRAFT, "Your brain cannot be reached.");
+    return { asked, comments };
+  }
+
+  it("stays with its note when another one opens", async () => {
+    const { comments } = await writtenOnLanterns();
+
+    await comments.show("ferry.md");
+    comments.compose({ quote: "last ferry", before: "", after: "" });
+    expect(comments.unsent.writing.get(DRAFT)).toBeUndefined();
+    expect(comments.unsent.failed.get(DRAFT)).toBeUndefined();
+
+    await comments.show("lanterns.md");
+    expect(comments.shown.draft).toEqual(passage);
+    expect(comments.unsent.writing.get(DRAFT)).toBe("Six sharp?");
+  });
+
+  it("goes along when its note gets another name", async () => {
+    const { comments } = await writtenOnLanterns();
+
+    comments.moved("lanterns.md", "evening/lanterns.md");
+    await comments.show("evening/lanterns.md");
+
+    expect(comments.shown.draft).toEqual(passage);
+    expect(comments.unsent.writing.get(DRAFT)).toBe("Six sharp?");
+  });
+
+  it("is done with once it arrived, also when another note is open by then", async () => {
+    const { comments } = await writtenOnLanterns();
+
+    const sent = comments.act({ act: "open", passage, text: "Six sharp?" });
+    await comments.show("ferry.md");
+    const other = { quote: "last ferry", before: "", after: "" };
+    comments.compose(other);
+    expect(await sent).toBeUndefined();
+
+    expect(comments.shown.draft).toEqual(other);
+    await comments.show("lanterns.md");
+    expect(comments.shown.draft).toBeUndefined();
+  });
+
+  it("is gone when it is canceled", async () => {
+    const { comments } = await writtenOnLanterns();
+
+    comments.cancel();
+    await comments.show("ferry.md");
+    await comments.show("lanterns.md");
+
+    expect(comments.shown.draft).toBeUndefined();
+    expect(comments.unsent.writing.get(DRAFT)).toBeUndefined();
+    expect(comments.unsent.failed.get(DRAFT)).toBeUndefined();
   });
 });
 

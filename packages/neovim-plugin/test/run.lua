@@ -2206,6 +2206,25 @@ test("related across brains, when on: asked after 2 s on a note, kept until it i
   brain.setup({})
 end)
 
+test("related across brains: an answer that comes after a save is not kept for the note as it was saved", function()
+  local f = across("across-late", true)
+  vim.cmd("Brain related")
+  wait_for("the ask", function()
+    return #across_asks(f) == 1
+  end)
+  -- Saved before the brain answers, and left before it is asked again.
+  vim.cmd("write")
+  vim.wait(1200)
+  vim.cmd("edit " .. f .. "/coffee.md")
+  vim.wait(400)
+  vim.cmd("edit " .. f .. "/tea.md")
+  wait_for("asked about the note as it was saved", function()
+    return #across_asks(f) == 2
+  end)
+  vim.cmd("Brain related")
+  brain.setup({})
+end)
+
 test("related across brains says when the brain is from before it could ask other brains", function()
   local f = across("before", true)
   vim.cmd("Brain related")

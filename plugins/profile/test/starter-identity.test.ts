@@ -771,6 +771,93 @@ Authored story.
     expect(generationCalls).toBe(0);
   });
 
+  test.each([
+    ["placeholders", currentLegacyBrain, legacyAnchor],
+    ["nothing", undefined, undefined],
+  ])(
+    "keeps what was written over %s while the character was being made",
+    async (_case, brainBefore, anchorBefore) => {
+      const harness = createHarness();
+      const entities = harness.getEntityService();
+      const store = async (
+        entityType: string,
+        content: string,
+      ): Promise<void> => {
+        const entity = {
+          id: entityType,
+          entityType,
+          content,
+          metadata: {},
+        };
+        const stored = await entities.getEntity({ entityType, id: entityType });
+        if (stored)
+          await entities.updateEntity({ entity: { ...stored, content } });
+        else await entities.createEntity({ entity });
+      };
+      const read = async (entityType: string): Promise<string | undefined> =>
+        (await entities.getEntity({ entityType, id: entityType }))?.content;
+      const ownBrain = currentLegacyBrain
+        .replace("name: Brain", "name: Ada's brain")
+        .replace("role: Knowledge assistant", "role: Research partner");
+      const ownAnchor = "---\nname: Ada\nkind: person\n---\nAuthored story.\n";
+      await installTestProfile(harness, {
+        generateCharacter: async () => {
+          await store("brain-character", ownBrain);
+          await store("anchor-profile", ownAnchor);
+          return generatedCharacter;
+        },
+      });
+      await signalShellReady(harness);
+      if (brainBefore) await store("brain-character", brainBefore);
+      if (anchorBefore) await store("anchor-profile", anchorBefore);
+
+      await harness.sendMessage(
+        "sync:initial:completed",
+        { success: true },
+        "directory-sync",
+      );
+
+      expect(await read("brain-character")).toBe(ownBrain);
+      expect(await read("anchor-profile")).toBe(ownAnchor);
+    },
+  );
+
+  test("names the brain's own name in the anchor's placeholder when it got one meanwhile", async () => {
+    const harness = createHarness();
+    const entities = harness.getEntityService();
+    await installTestProfile(harness, {
+      generateCharacter: async () => {
+        await entities.createEntity({
+          entity: {
+            id: "brain-character",
+            entityType: "brain-character",
+            content: currentLegacyBrain
+              .replace("name: Brain", "name: Ada's brain")
+              .replace("role: Knowledge assistant", "role: Research partner"),
+            metadata: {},
+          },
+        });
+        return generatedCharacter;
+      },
+    });
+    await signalShellReady(harness);
+
+    await harness.sendMessage(
+      "sync:initial:completed",
+      { success: true },
+      "directory-sync",
+    );
+
+    expect(
+      (
+        await entities.getEntity({
+          entityType: "anchor-profile",
+          id: "anchor-profile",
+        })
+      )?.content,
+    ).toContain("Ada's brain");
+  });
+
   test("defers all mutation after AI failure and retries later", async () => {
     const harness = createHarness();
     let shouldFail = true;

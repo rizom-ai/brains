@@ -1,26 +1,27 @@
 import { BRAIN_BOT_LOCALPART } from "@brains/contracts";
 import { z } from "@brains/utils/zod";
-import type { MatrixFetch } from "./bot-account";
 import { CHAT_DEVICE_PREFIX } from "./bot-keys";
-import { BOT_ROOMS_DEVICE_ID, BotSession } from "./bot-session";
+import type { BotSession } from "./bot-session";
 import { ENCRYPTED_ROOM } from "./closed-room";
 
 export interface PeerRoomsOptions {
-  homeserverUrl: string;
+  /** The bot, by the session it does all its room work with. */
+  bot: Pick<BotSession, "request">;
   serverName: string;
   botUserId: string;
-  botPassword: string;
   /** This start's chat device, when the bot chats with encryption. */
   chatDeviceId: () => string | undefined;
   logger: {
     info(message: string, context?: Record<string, unknown>): void;
     warn(message: string, context?: Record<string, unknown>): void;
   };
-  fetch?: MatrixFetch;
 }
 
 const roomIdSchema = z.object({ room_id: z.string().min(1) });
 const memberSchema = z.object({ membership: z.string() });
+const joinedRoomsSchema = z.object({ joined_rooms: z.array(z.string()) });
+const aclSchema = z.object({ allow: z.array(z.string()).default([]) });
+const canonicalAliasSchema = z.object({ alias: z.string() });
 /** The devices that can read encrypted messages, by user. */
 const deviceKeysSchema = z.object({
   device_keys: z
@@ -45,7 +46,6 @@ const deviceKeysSchema = z.object({
  */
 export class PeerRooms {
   private readonly options: PeerRoomsOptions;
-  private readonly bot: BotSession;
   /** The peers whose room is known to be encrypted. */
   private readonly encrypted = new Set<string>();
   /** The peers whose room was said to wait for them. */
@@ -53,13 +53,42 @@ export class PeerRooms {
 
   constructor(options: PeerRoomsOptions) {
     this.options = options;
-    this.bot = new BotSession({
-      homeserverUrl: options.homeserverUrl,
-      botUserId: options.botUserId,
-      botPassword: options.botPassword,
-      deviceId: BOT_ROOMS_DEVICE_ID,
-      fetch: options.fetch,
-    });
+  }
+
+  /**
+   * The peers whose room is open to their server, as the homeserver has it:
+   * a room whose alias is the one kept for a server it admits.
+   */
+  async admitted(): Promise<string[]> {
+    const { joined_rooms: roomIds } = joinedRoomsSchema.parse(
+      await this.request("GET", "/joined_rooms"),
+    );
+    const found: string[] = [];
+    for (const roomId of roomIds) {
+      const state = `/rooms/${encodeURIComponent(roomId)}/state`;
+      const acl = aclSchema.safeParse(
+        await this.request(
+          "GET",
+          `${state}/m.room.server_acl/`,
+          undefined,
+          [404],
+        ),
+      ).data;
+      if (!acl) continue;
+      const { alias } =
+        canonicalAliasSchema.safeParse(
+          await this.request(
+            "GET",
+            `${state}/m.room.canonical_alias/`,
+            undefined,
+            [404],
+          ),
+        ).data ?? {};
+      found.push(
+        ...acl.allow.filter((domain) => this.aliasFor(domain) === alias),
+      );
+    }
+    return found;
   }
 
   async trusted(domain: string): Promise<void> {
@@ -155,16 +184,43 @@ export class PeerRooms {
       [403],
     );
     if (invited) return;
-    const member = memberSchema.safeParse(
+    if ((await this.membership(roomId, peerBot)) !== "join")
+      throw new Error(`The homeserver refused to invite ${peerBot}: 403`);
+  }
+
+  /**
+   * Removes the peer's bot. The homeserver refuses (403) one that is not in
+   * the room any more, which is as good; any other refusal is an error.
+   */
+  private async remove(roomId: string, peerBot: string): Promise<void> {
+    const removed = await this.request(
+      "POST",
+      `/rooms/${encodeURIComponent(roomId)}/kick`,
+      {
+        user_id: peerBot,
+        reason: "This brain no longer trusts the peer.",
+      },
+      [403],
+    );
+    if (removed) return;
+    const membership = await this.membership(roomId, peerBot);
+    if (membership && ["join", "invite", "knock"].includes(membership))
+      throw new Error(`The homeserver refused to remove ${peerBot}: 403`);
+  }
+
+  /** What someone is to a room, or undefined when they never were in it. */
+  private async membership(
+    roomId: string,
+    userId: string,
+  ): Promise<string | undefined> {
+    return memberSchema.safeParse(
       await this.request(
         "GET",
-        `${room}/state/m.room.member/${encodeURIComponent(peerBot)}`,
+        `/rooms/${encodeURIComponent(roomId)}/state/m.room.member/${encodeURIComponent(userId)}`,
         undefined,
         [404],
       ),
-    );
-    if (member.data?.membership !== "join")
-      throw new Error(`The homeserver refused to invite ${peerBot}: 403`);
+    ).data?.membership;
   }
 
   /**
@@ -182,13 +238,14 @@ export class PeerRooms {
     );
   }
 
+  /**
+   * Remove the peer's bot, then close the room to its server: a room still
+   * open to a server is one that its bot may still be in.
+   */
   async revoked(domain: string): Promise<void> {
     const existing = await this.roomFor(domain);
     if (!existing) return;
-    await this.request("POST", `/rooms/${encodeURIComponent(existing)}/kick`, {
-      user_id: peerBotId(domain),
-      reason: "This brain no longer trusts the peer.",
-    });
+    await this.remove(existing, peerBotId(domain));
     await this.request(
       "PUT",
       `/rooms/${encodeURIComponent(existing)}/state/m.room.server_acl/`,
@@ -200,11 +257,14 @@ export class PeerRooms {
     return { allow, deny: [], allow_ip_literals: false };
   }
 
+  private aliasFor(domain: string): string {
+    return `#${aliasLocalpart(domain)}:${this.options.serverName}`;
+  }
+
   private async roomFor(domain: string): Promise<string | undefined> {
-    const alias = `#${aliasLocalpart(domain)}:${this.options.serverName}`;
     const found = await this.request(
       "GET",
-      `/directory/room/${encodeURIComponent(alias)}`,
+      `/directory/room/${encodeURIComponent(this.aliasFor(domain))}`,
       undefined,
       [404],
     );
@@ -218,7 +278,7 @@ export class PeerRooms {
     body?: unknown,
     allowedStatuses: readonly number[] = [],
   ): Promise<unknown> {
-    return this.bot.request(method, path, body, allowedStatuses);
+    return this.options.bot.request(method, path, body, allowedStatuses);
   }
 }
 

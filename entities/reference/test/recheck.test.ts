@@ -87,6 +87,47 @@ describe("the daily recheck of what a brain features", () => {
     expect(JSON.stringify(await brain.references())).not.toContain("BODY");
   });
 
+  it("updates an entry someone changed meanwhile, and keeps their change", async () => {
+    const { repo, brain } = await featured();
+    repo.posts.set("essay", postRecord("essay", { title: "A better title" }));
+    repo.meanwhile = (): Promise<void> => brain.setStatus(ID, "draft");
+
+    await brain.recheck();
+
+    expect(await metadataOf(brain)).toMatchObject({
+      status: "draft",
+      title: "A better title",
+    });
+  });
+
+  it("withdraws an entry someone changed meanwhile, and keeps their change", async () => {
+    const { repo, brain } = await featured();
+    repo.posts.delete("essay");
+    repo.meanwhile = (): Promise<void> => brain.setStatus(ID, "draft");
+
+    await brain.recheck();
+
+    expect(await metadataOf(brain)).toMatchObject({
+      status: "draft",
+      sourceState: "withdrawn",
+    });
+    expect(brain.rebuilds).toHaveLength(1);
+  });
+
+  it("says nothing of an entry that was deleted meanwhile", async () => {
+    const { repo, brain } = await featured();
+    repo.posts.delete("essay");
+    repo.meanwhile = (): Promise<unknown> =>
+      brain.harness
+        .getEntityService()
+        .deleteEntity({ entityType: "reference", id: ID });
+
+    await brain.recheck();
+
+    expect(await brain.references()).toEqual([]);
+    expect(brain.rebuilds).toEqual([]);
+  });
+
   it("keeps the byline the author's own", async () => {
     const { repo, brain } = await featured();
     repo.card = { anchor: { name: "Ada, Renamed" } };

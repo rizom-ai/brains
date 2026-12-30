@@ -2,10 +2,12 @@ import { describe, expect, it } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createMemoryRuntimeStateNamespace } from "@brains/plugins/test";
 import { RuntimeStateService } from "@brains/runtime-state";
 import { migrateRuntimeState } from "@brains/runtime-state/migrate";
 import { z } from "@brains/utils/zod";
 import { FormStorageSlots } from "../src/storage-slots";
+import { overtakenState } from "./overtaken-state";
 
 const SLOTS = {
   namespace: "contact.storage",
@@ -57,6 +59,28 @@ describe("form storage slots", () => {
       state.close();
       await rm(directory, { recursive: true, force: true });
     }
+  });
+
+  it("takes a submission that another one overtakes", async () => {
+    const state = createMemoryRuntimeStateNamespace();
+    const clock = { now: start };
+    const tick = (): number => (clock.now += 1);
+    const other = new FormStorageSlots(state, SLOTS, tick);
+    const overtaken = new FormStorageSlots(
+      overtakenState(state, () =>
+        other.claim(`contact-${"a".repeat(64)}`, start, 1000),
+      ),
+      SLOTS,
+      tick,
+    );
+
+    const claim = await overtaken.claim(
+      `contact-${"b".repeat(64)}`,
+      start,
+      1000,
+    );
+
+    expect(claim.kind).toBe("new");
   });
 
   it("holds only in-flight work across SQLite connections, keeps uncertain writes across restart, and releases a slot once its delivery settles", async () => {

@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it } from "bun:test";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createSilentLogger } from "@brains/test-utils";
+import { createSilentLogger, waitUntil } from "@brains/test-utils";
+import { deferred } from "@brains/utils/deferred";
 import { sha256Hex } from "@brains/utils/hash";
 import { BrokerConnection } from "../../../src/lib/broker/client";
 import { BrokerGitSync } from "../../../src/lib/broker/git-sync-client";
@@ -19,9 +20,14 @@ const FINGERPRINT = sha256Hex("");
 let scratch: string | undefined;
 let broker: GitBrokerServer | undefined;
 
-async function harness(): Promise<{
+async function harness(
+  /** Awaited once a connection is open, before the client has it. */
+  opening: () => Promise<void> = async (): Promise<void> => {},
+): Promise<{
   client: BrokerGitSync;
   checkout: string;
+  /** Every connection the client opened. */
+  opened: BrokerConnection[];
 }> {
   scratch = await mkdtemp(join(tmpdir(), "broker-gitsync-"));
   const checkout = join(scratch, "checkout");
@@ -44,9 +50,14 @@ async function harness(): Promise<{
   });
 
   const socketPath = broker.socketPath;
+  const opened: BrokerConnection[] = [];
   const client = new BrokerGitSync({
-    connect: (): Promise<BrokerConnection> =>
-      BrokerConnection.connect(socketPath),
+    connect: async (): Promise<BrokerConnection> => {
+      const connection = await BrokerConnection.connect(socketPath);
+      opened.push(connection);
+      await opening();
+      return connection;
+    },
     checkoutPath: checkout,
     branch: "main",
     remoteFingerprint: FINGERPRINT,
@@ -54,7 +65,15 @@ async function harness(): Promise<{
   });
   await client.attach();
 
-  return { client, checkout };
+  return { client, checkout, opened };
+}
+
+/** Whether a connection still answers. */
+function answers(connection: BrokerConnection): Promise<boolean> {
+  return connection.status().then(
+    () => true,
+    () => false,
+  );
 }
 
 afterEach(async () => {
@@ -89,6 +108,44 @@ describe.skipIf(!LINUX)("broker-backed IGitSync", () => {
     expect(delta.mode).toBe("incremental");
 
     await client.cleanup();
+  }, 60_000);
+
+  it("opens one connection for calls that find the last one lost together", async () => {
+    const { client, opened } = await harness();
+    await client.initialize();
+    opened[0]?.close();
+
+    await Promise.all([
+      client.getStatus(),
+      client.hasLocalChanges(),
+      client.getStatus(),
+    ]);
+
+    expect(opened).toHaveLength(2);
+    await client.cleanup();
+    expect(await Promise.all(opened.map(answers))).toEqual([false, false]);
+  }, 60_000);
+
+  it("keeps no connection that opens after it is cleaned up", async () => {
+    const registered = deferred();
+    const gate: { hold?: Promise<void> } = {};
+    const { client, opened } = await harness(async () => gate.hold);
+    await client.initialize();
+    gate.hold = registered.promise;
+    opened[0]?.close();
+
+    const late = client.getStatus().then(
+      () => "answered",
+      () => "refused",
+    );
+    await waitUntil(() => opened.length === 2, "another connection to open");
+    await client.cleanup();
+    registered.resolve();
+
+    expect(await late).toBe("refused");
+    expect(await Promise.all(opened.map(answers))).toEqual(
+      opened.map(() => false),
+    );
   }, 60_000);
 
   it("exposes no lease", () => {
