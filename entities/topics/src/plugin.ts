@@ -51,15 +51,15 @@ import {
   topicSourceTypes,
 } from "./lib/topic-source-policy";
 import {
-  storeEntries,
+  readTopicVotes,
   topicExtractionStores,
-  topicVotePromptVersion,
 } from "./lib/topic-extraction-run";
 import {
   countTopicSources,
   topicSourcesBySlug,
 } from "./lib/topic-source-counts";
 import { answerTopicMembers } from "./lib/topic-members";
+import { TopicService } from "./lib/topic-service";
 import { readVisibleSources } from "./lib/topic-visible-sources";
 import { topicsContextOf, type TopicsContext } from "./lib/topics-context";
 import { TOPIC_ENTITY_TYPE } from "./lib/constants";
@@ -242,7 +242,12 @@ const topicsService = withJobHandlers<
         }),
         { everyProcess: true },
       );
-      const extractionStores = topicExtractionStores(context);
+      const extraction = {
+        context,
+        config,
+        stores: topicExtractionStores(context),
+        topics: new TopicService(context.entityService, runtime.logger),
+      };
       // Which entries belong to a topic, for Studio: the visible sources
       // whose current votes support it, counted as the distribution counts.
       if (!runtime.executionOnly) {
@@ -278,20 +283,11 @@ const topicsService = withJobHandlers<
                   visibilityScope,
                 )
               ).filter((source) => source.eligible),
-            sourcesBySlug: async (sources) => {
-              const [votes, aliases, promptVersion] = await Promise.all([
-                storeEntries(extractionStores.votes),
-                storeEntries(extractionStores.aliases),
-                topicVotePromptVersion(context),
-              ]);
-              return topicSourcesBySlug({
+            sourcesBySlug: async (sources) =>
+              topicSourcesBySlug({
                 sources,
-                votes,
-                aliases,
-                promptVersion,
-                config,
-              }).bySlug;
-            },
+                ...(await readTopicVotes(extraction)),
+              }).bySlug,
           }),
         );
       }
@@ -307,20 +303,11 @@ const topicsService = withJobHandlers<
             isTopicSourceEligible(entity, config),
           autoExtraction: gate.enabled,
           // Counted from extraction's votes, read as extraction reads them.
-          countSources: async (sources) => {
-            const [votes, aliases, promptVersion] = await Promise.all([
-              storeEntries(extractionStores.votes),
-              storeEntries(extractionStores.aliases),
-              topicVotePromptVersion(context),
-            ]);
-            return countTopicSources({
+          countSources: async (sources) =>
+            countTopicSources({
               sources,
-              votes,
-              aliases,
-              promptVersion,
-              config,
-            });
-          },
+              ...(await readTopicVotes(extraction)),
+            }),
         }),
       );
       // The topic list on the Dashboard. The knowledge map is its own

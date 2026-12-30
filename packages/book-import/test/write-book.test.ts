@@ -55,6 +55,52 @@ describe("writeBook", () => {
     ).toBe("bleibt");
   });
 
+  it("keeps the book as it was when the new one cannot be written", async () => {
+    await writeBook(brainData, "eb", [
+      { path: "book/eb.md", markdown: "buch" },
+      { path: "book/eb/00001-eins.md", markdown: "eins" },
+    ]);
+
+    // The second section asks for a folder where the first is a file.
+    await expect(
+      writeBook(brainData, "eb", [
+        { path: "book/eb.md", markdown: "neu" },
+        { path: "book/eb/00001-neu.md", markdown: "neu" },
+        { path: "book/eb/00001-neu.md/00002-neu.md", markdown: "neu" },
+      ]),
+    ).rejects.toThrow();
+
+    expect(await readFile(join(brainData, "book/eb.md"), "utf8")).toBe("buch");
+    expect(
+      await readFile(join(brainData, "book/eb/00001-eins.md"), "utf8"),
+    ).toBe("eins");
+    expect((await readdir(join(brainData, "book"))).sort()).toEqual([
+      "eb",
+      "eb.md",
+    ]);
+  });
+
+  it("puts the old sections back when the new book cannot take its place", async () => {
+    await mkdir(join(brainData, "book/eb.md/taken"), { recursive: true });
+    await mkdir(join(brainData, "book/eb"));
+    await writeFile(join(brainData, "book/eb/00001-eins.md"), "eins");
+
+    await expect(
+      writeBook(brainData, "eb", [
+        { path: "book/eb.md", markdown: "neu" },
+        { path: "book/eb/00001-neu.md", markdown: "neu" },
+      ]),
+    ).rejects.toThrow();
+
+    expect(await readdir(join(brainData, "book/eb"))).toEqual([
+      "00001-eins.md",
+    ]);
+    expect((await readdir(join(brainData, "book"))).sort()).toEqual([
+      "eb",
+      "eb.md",
+    ]);
+  });
+
   it("refuses files outside the book and its sections", async () => {
     await expect(
       writeBook(brainData, "eb", [{ path: "book/anderes/x.md", markdown: "" }]),

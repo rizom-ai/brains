@@ -2,7 +2,7 @@ import {
   internalFullScope,
   type ServiceRuntime,
 } from "@brains/sdk/internal/service-runtime";
-import { DRAWN_PIECE_ID } from "@brains/paperstage-format";
+import { DRAWN_PIECE_ID, familyDrawingFrom } from "@brains/paperstage-format";
 import { KEPT_DRAFT_DAYS } from "./draft";
 
 /** What removing a talk's pictures takes. */
@@ -63,18 +63,31 @@ async function stillUsed(
   return false;
 }
 
+/** Removes a picture nothing shows, and a piece's drawings in the other families with it. Answers what went. */
 async function removeUnused(
   runtime: PicturesRuntime,
   entityType: string,
   id: string,
   expectedContentHash?: string,
-): Promise<boolean> {
-  if (await stillUsed(runtime, entityType, id)) return false;
-  return runtime.entityWrites.deleteEntity({
+): Promise<string[]> {
+  if (await stillUsed(runtime, entityType, id)) return [];
+  const removed = await runtime.entityWrites.deleteEntity({
     entityType,
     id,
     ...(expectedContentHash ? { options: { expectedContentHash } } : {}),
   });
+  if (!removed) return [];
+  if (entityType !== PIECE) return [id];
+  const drawings = await runtime.entityReads.listEntities({
+    entityType: PIECE,
+    options: { filter: { metadata: { from: id }, visibilityScope: SCOPE } },
+  });
+  for (const drawing of drawings)
+    await runtime.entityWrites.deleteEntity({
+      entityType: PIECE,
+      id: drawing.id,
+    });
+  return [id, ...drawings.map((drawing) => drawing.id)];
 }
 
 /**
@@ -96,7 +109,7 @@ export async function removePicturesOf(
   ];
   const removed: string[] = [];
   for (const [entityType, id] of pictures) {
-    if (await removeUnused(runtime, entityType, id)) removed.push(id);
+    removed.push(...(await removeUnused(runtime, entityType, id)));
   }
   return removed;
 }
@@ -104,7 +117,8 @@ export async function removePicturesOf(
 /**
  * Remove drawn pieces nothing shows once they are older than
  * `UNUSED_DRAWING_DAYS`: drawn for a talk never made, or for one deleted
- * before its pictures went with it. Answers what went.
+ * before its pictures went with it. A drawing in another family goes as soon
+ * as its piece is gone: it may have been finished after. Answers what went.
  */
 export async function sweepUnusedDrawings(
   runtime: PicturesRuntime,
@@ -112,15 +126,23 @@ export async function sweepUnusedDrawings(
   now: number = Date.now(),
 ): Promise<string[]> {
   const pieces = await allPieces(runtime);
+  const known = new Set(pieces.map((piece) => piece.id));
   const removed: string[] = [];
   for (const piece of pieces) {
     signal.throwIfAborted();
+    const drawingOf = familyDrawingFrom(piece.id)?.from;
+    if (drawingOf && DRAWN_PIECE_ID.test(drawingOf) && !known.has(drawingOf)) {
+      removed.push(
+        ...(await removeUnused(runtime, PIECE, piece.id, piece.contentHash)),
+      );
+      continue;
+    }
     if (!DRAWN_PIECE_ID.test(piece.id)) continue;
     if (now - Date.parse(piece.updated) < UNUSED_DRAWING_DAYS * DAY_MS)
       continue;
-    if (await removeUnused(runtime, PIECE, piece.id, piece.contentHash)) {
-      removed.push(piece.id);
-    }
+    removed.push(
+      ...(await removeUnused(runtime, PIECE, piece.id, piece.contentHash)),
+    );
   }
   return removed;
 }

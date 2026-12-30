@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
-import { mkdtemp, rm } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { lstat, mkdtemp, readdir, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createPoliteFetch, type FetchText } from "../src/polite-fetch";
@@ -48,6 +49,25 @@ describe("createPoliteFetch", () => {
 
     expect(calls).toHaveLength(1);
     expect(calls[0]?.userAgent).toBe("book-import (test@example.org)");
+  });
+
+  it("puts a page in the cache whole, never written in place", async () => {
+    const url = "https://example.org/a";
+    const name = `${createHash("sha256").update(url).digest("hex")}.txt`;
+    const { fetchFn } = recorder();
+    // Writing in place would follow the link and leave it standing; a
+    // finished file put in its place replaces it.
+    await symlink(join(cacheDir, "elsewhere"), join(cacheDir, name));
+
+    await createPoliteFetch({
+      cacheDir,
+      userAgent: "book-import (test@example.org)",
+      minIntervalMs: 0,
+      fetchFn,
+    })(url);
+
+    expect((await lstat(join(cacheDir, name))).isFile()).toBe(true);
+    expect(await readdir(cacheDir)).toEqual([name]);
   });
 
   it("sends the headers a source asks for", async () => {

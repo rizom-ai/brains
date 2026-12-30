@@ -175,6 +175,104 @@ describe("runWithPreparedPublishManifests", () => {
   });
 });
 
+/** A package a killed publish left: prepared, its source in the backup. */
+async function interrupted(): Promise<{
+  dir: string;
+  manifestPath: string;
+  backupPath: string;
+  original: string;
+}> {
+  const dir = await createPackage(manifest);
+  await createWorkspaceDep(dir);
+  const manifestPath = join(dir, "package.json");
+  const original = await readFile(manifestPath, "utf8");
+  await preparePublishManifest(dir);
+  return {
+    dir,
+    manifestPath,
+    backupPath: join(dir, "package.json.publish-backup"),
+    original,
+  };
+}
+
+const exists = (path: string): Promise<boolean> =>
+  stat(path).then(
+    () => true,
+    () => false,
+  );
+
+const failureOf = (run: Promise<unknown>): Promise<string> =>
+  run.then(
+    () => "",
+    (error: unknown) => String(error),
+  );
+
+describe("a backup that a killed publish left", () => {
+  const changed = `${JSON.stringify({ ...manifest, version: "1.1.0" }, null, 2)}\n`;
+
+  test("is never restored over a package.json that changed since", async () => {
+    const { dir, manifestPath, backupPath, original } = await interrupted();
+    await writeFile(manifestPath, changed);
+    let published = false;
+
+    const failure = await failureOf(
+      runWithPreparedPublishManifests([dir], async () => {
+        published = true;
+      }),
+    );
+
+    expect(published).toBe(false);
+    expect(await readFile(manifestPath, "utf8")).toBe(changed);
+    expect(await readFile(backupPath, "utf8")).toBe(original);
+    expect(failure).toContain("package.json has changed since");
+    expect(failure).toContain(`rm ${backupPath}`);
+    expect(failure).toContain(`mv ${backupPath} ${manifestPath}`);
+
+    expect(await failureOf(restorePublishManifest(dir))).toBe(failure);
+    expect(await readFile(manifestPath, "utf8")).toBe(changed);
+  });
+
+  test("leaves the packages prepared before it as they were", async () => {
+    const stale = await interrupted();
+    await writeFile(stale.manifestPath, changed);
+    const first = await createPackage(manifest);
+    await createWorkspaceDep(first);
+
+    const failure = await failureOf(
+      runWithPreparedPublishManifests([first, stale.dir], async () => {}),
+    );
+
+    expect(failure).toContain(stale.backupPath);
+    expect(await readFile(join(first, "package.json"), "utf8")).toBe(
+      stale.original,
+    );
+    expect(await exists(join(first, "package.json.publish-backup"))).toBe(
+      false,
+    );
+  });
+
+  test("is dropped when package.json is already its source again", async () => {
+    const { dir, manifestPath, backupPath, original } = await interrupted();
+    await writeFile(manifestPath, original);
+
+    await runWithPreparedPublishManifests([dir], async () => {
+      expect((await readManifest(dir))["publishExports"]).toBeUndefined();
+    });
+
+    expect(await readFile(manifestPath, "utf8")).toBe(original);
+    expect(await exists(backupPath)).toBe(false);
+  });
+
+  test("is restored by the next run when package.json is still prepared", async () => {
+    const { dir, manifestPath, backupPath, original } = await interrupted();
+
+    await runWithPreparedPublishManifests([dir], async () => {});
+
+    expect(await readFile(manifestPath, "utf8")).toBe(original);
+    expect(await exists(backupPath)).toBe(false);
+  });
+});
+
 describe("publishManifestFor", () => {
   test("returns the manifest a publish would write, leaving the package untouched", async () => {
     const dir = await createPackage(manifest);

@@ -109,6 +109,7 @@ export {
   type ProjectionIncidentDiagnostics,
   type ProjectionIncidentInput,
   type ProjectionRuleMemoValue,
+  type ProjectionRuleStanding,
   type ProjectionWaveRuleInput,
   type ProjectionWaveRuleKey,
   type UnannouncedProjectionRule,

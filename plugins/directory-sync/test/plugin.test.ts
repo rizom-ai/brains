@@ -293,6 +293,61 @@ describe("DirectorySyncPlugin", () => {
     });
   });
 
+  describe("a repository taken out of the configuration", () => {
+    it("leaves no failed pull behind", async () => {
+      const path = mkdtempSync(join(tmpdir(), "test-former-repository-"));
+      const localHarness = createPluginHarness({ dataDir: path });
+      const runtimeState = localHarness.getMockShell().getRuntimeState();
+      const statusStore = runtimeState.scoped<unknown>({
+        namespace: "directory-sync.operation-status",
+        schema: z.unknown(),
+      });
+      await statusStore.set("current", {
+        recentRuns: [],
+        issues: [
+          {
+            id: "git:Could not resolve host",
+            kind: "git",
+            message: "Could not resolve host",
+            occurredAt: "2026-07-16T12:00:00.000Z",
+          },
+        ],
+        failures: {
+          git: {
+            since: "2026-07-16T10:00:00.000Z",
+            latest: "2026-07-16T12:00:00.000Z",
+          },
+        },
+      });
+
+      await localHarness.installPlugin(
+        createDirectorySyncPlugin({
+          syncPath: path,
+          autoSync: false,
+          initialSync: false,
+        }),
+      );
+
+      expect(await statusStore.get("current")).toMatchObject({
+        issues: [],
+        failures: {},
+      });
+      expect(
+        await localHarness
+          .getMockShell()
+          .getOperationalHealthRegistry()
+          .getChecks(),
+      ).toContainEqual({
+        name: "directory-sync:git-progress",
+        status: "healthy",
+        message: "No stale directory Git pull",
+      });
+
+      await localHarness.reset();
+      rmSync(path, { recursive: true, force: true });
+    });
+  });
+
   describe("git config without repo or gitUrl", () => {
     // Defaults supplied because the resolved DirectorySyncConfig type has them
     // as required (they're zod .default() fields, so resolution always fills them).

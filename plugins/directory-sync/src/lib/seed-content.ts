@@ -1,7 +1,8 @@
 import { readdir, mkdir, copyFile, rename, rm, writeFile } from "fs/promises";
 import { basename, dirname, join, resolve } from "path";
+import { ATOMIC_WRITE_SUFFIX } from "@brains/utils/atomic-write";
 import type { Logger } from "@brains/utils/logger";
-import { ATOMIC_WRITE_SUFFIX, moveFileWithoutReplacing } from "./atomic-write";
+import { moveFileWithoutReplacing } from "./atomic-write";
 import { pathExists } from "./fs-utils";
 import type { IGitSync } from "../types";
 

@@ -98,6 +98,7 @@ bun.lockb
 
 *.tgz
 package.json.publish-backup
+package.json.lane-backup
 
 # Yarn Integrity file
 

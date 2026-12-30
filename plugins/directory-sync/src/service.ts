@@ -258,11 +258,11 @@ export class DirectorySyncService implements OwnerGitSync {
     if (this.usesGit()) {
       await this.registerGit(context, syncPath, recovery);
     } else {
-      await recovery.requiresRepository();
-      // No repository is configured any more, so none is refused.
+      // No repository is configured any more, so none is refused or fails.
       if (!context.executionOnly) {
-        await this.requireOperationStatus().clearIssues(["connection"]);
+        await this.requireOperationStatus().clearIssues(["connection", "git"]);
       }
+      await recovery.requiresRepository();
     }
 
     if (context.executionOnly) {

@@ -62,6 +62,13 @@ export interface UnannouncedProjectionRule extends ProjectionWaveRuleKey {
   targets: ProjectionChangedTarget[];
 }
 
+/**
+ * What becomes of a rule's target: `running` while a wave is to write it,
+ * `failed` when the last wave to try could not and none has made up for it,
+ * `idle` when no wave has anything to write.
+ */
+export type ProjectionRuleStanding = "running" | "failed" | "idle";
+
 export interface ProjectionRuleMemoValue extends Omit<
   ProjectionRuleMemo,
   "writeIntents"

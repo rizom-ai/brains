@@ -205,6 +205,30 @@ describe("reading Slack", () => {
     ]);
   });
 
+  it("brings an answer in an old thread it hears of while it looks in there", async () => {
+    const old = slack.say("Long ago");
+    slack.say("Later");
+    slack.say("Later still");
+    const after = slack.say("Seen");
+    slack.say("First answer", { thread_ts: old });
+    // So short that the old message is on none of the pages it looks at.
+    slack.mostOnPage = 2;
+    door.heardIn(TEAM, old);
+    let looks = 0;
+    slack.instead = ({ method }): undefined => {
+      // It looks twice. During the second, Slack says there is another one,
+      // which the answer it is waiting for does not have yet.
+      if (method === "conversations.replies" && ++looks === 2)
+        door.heardIn(TEAM, old);
+    };
+    const taken = await read(after);
+    slack.instead = undefined;
+    expect(taken.map(({ text }) => text)).toEqual(["First answer"]);
+    slack.say("Second answer", { thread_ts: old });
+
+    expect(await texts(taken.at(-1)?.id)).toEqual(["Second answer"]);
+  });
+
   it("brings messages people pass on, and what apps say in a card", async () => {
     slack.say("Look at this", {
       attachments: [{ is_share: true, author_name: "Tomas", text: "Boats!" }],

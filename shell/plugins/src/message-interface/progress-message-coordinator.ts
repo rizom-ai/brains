@@ -4,7 +4,8 @@ import type { AgentResponse } from "../contracts/agent";
 import type { ToolActivityEvent } from "./tool-event-handler";
 import { KeyedCleanupSupervisor } from "./keyed-cleanup-supervisor";
 import {
-  responseHasPendingConfirmationForTool,
+  getToolStatusKey,
+  isAwaitingApproval,
   toToolStatusUpdate,
   type ToolStatusUpdate,
 } from "./tool-status";
@@ -101,8 +102,8 @@ export class ProgressMessageCoordinator {
     ProgressMessageTracking
   >();
   /**
-   * Tool completions whose final status depends on the agent response.
-   * Keyed by interface/conversation/tool so failed retries clear stale state.
+   * Tool completions whose final status depends on the agent response, one
+   * per call.
    */
   private readonly pendingToolCompletions = new Map<
     string,
@@ -305,10 +306,7 @@ export class ProgressMessageCoordinator {
 
     for (const event of completions) {
       this.pendingToolCompletions.delete(this.getToolCompletionKey(event));
-      const state = responseHasPendingConfirmationForTool(
-        response,
-        event.toolName,
-      )
+      const state = isAwaitingApproval(response, event, completions)
         ? "awaiting-approval"
         : "completed";
       await this.transport.handleToolStatusUpdate(
@@ -528,7 +526,7 @@ export class ProgressMessageCoordinator {
   }
 
   private getToolCompletionKey(event: ToolActivityEvent): string {
-    return `${event.interfaceType}:${event.conversationId}:${event.toolName}`;
+    return `${event.interfaceType}:${getToolStatusKey(event)}`;
   }
 
   private notifyProgressCallback(): void {

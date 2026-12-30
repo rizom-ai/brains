@@ -40,7 +40,13 @@ const client = {
     getContent: (): unknown => ({ "@ada:brain.test": direct }),
   }),
   joinRoom: async (id: string): Promise<void> => {
+    if (id === "!closed:brain.test") throw new Error("M_FORBIDDEN");
     events.push(`join ${id}`);
+  },
+  getAccountDataFromServer: async (): Promise<unknown> => ({}),
+  setAccountData: async (): Promise<void> => {
+    events.push("the list is refused");
+    throw new Error("M_LIMIT_EXCEEDED");
   },
 };
 const adapter = createMatrixAdapter({
@@ -52,20 +58,27 @@ const adapter = createMatrixAdapter({
     joined: async (id) => {
       events.push(`joined ${id}`);
     },
+    failed: async (id) => {
+      events.push(`failed ${id}`);
+    },
   },
 });
 // What initialize leaves behind, without its login and sync.
 Reflect.set(adapter, "client", client);
 Reflect.set(adapter, "userID", BOT);
-await Reflect.apply(Reflect.get(adapter, "maybeAutoJoinInvite"), adapter, [
-  {
-    getType: (): string => "m.room.member",
-    getContent: (): unknown => ({ membership: "invite" }),
-    getStateKey: (): string => BOT,
-    getSender: (): string => "@ada:brain.test",
-  },
-  "!new:brain.test",
-]);
+const invite = (id: string, content: object = {}): Promise<void> =>
+  Reflect.apply(Reflect.get(adapter, "maybeAutoJoinInvite"), adapter, [
+    {
+      getType: (): string => "m.room.member",
+      getContent: (): unknown => ({ membership: "invite", ...content }),
+      getStateKey: (): string => BOT,
+      getSender: (): string => "@ada:brain.test",
+    },
+    id,
+  ]);
+await invite("!new:brain.test");
+await invite("!direct:brain.test", { is_direct: true });
+await invite("!closed:brain.test", { is_direct: true });
 const isDM = (id: string): boolean =>
   Reflect.apply(Reflect.get(adapter, "isDM"), adapter, [
     `matrix:${encodeURIComponent(id)}`,
