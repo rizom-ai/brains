@@ -7,8 +7,9 @@ import {
   refineNotice,
   refineSiteWarning,
   togglePick,
-  type RefineOutcome,
+  type RefineNotice,
 } from "./refine";
+import { refineRead, type RefineOutcome } from "./refine-machine";
 
 const entry = (
   id: string,
@@ -29,6 +30,16 @@ const outcome: RefineOutcome = {
   targetLabel: "Refined Note",
   entityId: "dashboard-drop-off",
 };
+
+/** What is said once the entry was read, in the collection it lands in. */
+const told = (
+  followed: RefineOutcome,
+  read: EntitySummary | null,
+): RefineNotice | null =>
+  refineNotice(
+    refineRead({ kind: "writing", outcome: followed }, read),
+    "refined-note",
+  );
 
 describe("picking entries to refine", () => {
   it("adds an entry that is not picked and drops one that is", () => {
@@ -60,9 +71,7 @@ describe("picking entries to refine", () => {
 describe("what Studio says after a refine was confirmed", () => {
   it("says the brain is writing while the entry is a placeholder", () => {
     expect(
-      refineNotice(outcome, "refined-note", [
-        entry("dashboard-drop-off", { status: "generating" }),
-      ]),
+      told(outcome, entry("dashboard-drop-off", { status: "generating" })),
     ).toEqual({
       state: "writing",
       tone: "info",
@@ -70,20 +79,25 @@ describe("what Studio says after a refine was confirmed", () => {
     });
   });
 
-  it("says so too before the list has shown the entry", () => {
-    expect(refineNotice(outcome, "refined-note", [])).toMatchObject({
-      state: "writing",
+  it("says so when the entry is gone before it was written", () => {
+    expect(told(outcome, null)).toEqual({
+      state: "failed",
+      tone: "error",
+      text: "The refined note was deleted before the brain had written it. Your 3 notes are still in Notes.",
     });
-    expect(refineNotice(outcome, "refined-note", null)).toMatchObject({
-      state: "writing",
-    });
+  });
+
+  it("keeps the end it read, whatever happens to the entry after", () => {
+    const written = refineRead(
+      { kind: "writing", outcome },
+      entry("dashboard-drop-off", { title: "Push beats pull" }),
+    );
+    expect(refineRead(written, null)).toBe(written);
   });
 
   it("names the refined note once the brain has written it", () => {
     expect(
-      refineNotice(outcome, "refined-note", [
-        entry("dashboard-drop-off", { title: "Push beats pull" }),
-      ]),
+      told(outcome, entry("dashboard-drop-off", { title: "Push beats pull" })),
     ).toEqual({
       state: "done",
       tone: "success",
@@ -93,12 +107,13 @@ describe("what Studio says after a refine was confirmed", () => {
 
   it("says the entries are kept when the brain could not write it", () => {
     expect(
-      refineNotice(outcome, "refined-note", [
+      told(
+        outcome,
         entry("dashboard-drop-off", {
           status: "failed",
           error: "Model unavailable",
         }),
-      ]),
+      ),
     ).toEqual({
       state: "failed",
       tone: "error",
@@ -109,28 +124,25 @@ describe("what Studio says after a refine was confirmed", () => {
   it("speaks of one entry as that entry, not as one of a number", () => {
     const one = { ...outcome, count: 1 };
 
-    expect(refineNotice(one, "refined-note", [])?.text).toBe(
-      "Refining the note. The original will stay in Notes.",
-    );
     expect(
-      refineNotice(one, "refined-note", [
-        entry("dashboard-drop-off", { title: "Push beats pull" }),
-      ])?.text,
+      refineNotice({ kind: "writing", outcome: one }, "refined-note")?.text,
+    ).toBe("Refining the note. The original will stay in Notes.");
+    expect(
+      told(one, entry("dashboard-drop-off", { title: "Push beats pull" }))
+        ?.text,
     ).toBe(
       "Refined the note into “Push beats pull”. The original is still in Notes.",
     );
     expect(
-      refineNotice(one, "refined-note", [
-        entry("dashboard-drop-off", { status: "failed" }),
-      ])?.text,
+      told(one, entry("dashboard-drop-off", { status: "failed" }))?.text,
     ).toBe(
       "The brain could not write the refined note. Your note is still in Notes.",
     );
   });
 
   it("says nothing in any other collection", () => {
-    expect(refineNotice(outcome, "note", [])).toBeNull();
-    expect(refineNotice(null, "refined-note", [])).toBeNull();
+    expect(refineNotice({ kind: "writing", outcome }, "note")).toBeNull();
+    expect(refineNotice({ kind: "none" }, "refined-note")).toBeNull();
   });
 });
 

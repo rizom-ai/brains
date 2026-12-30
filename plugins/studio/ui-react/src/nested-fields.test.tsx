@@ -742,3 +742,19 @@ test("a map of maps that may not be edited reads as content", async () => {
   expect(document.body.textContent).toContain("amsterdam");
   expect(document.body.textContent).toContain("40");
 });
+
+test("a key added to a map closes and opens like any other", async () => {
+  await render(translations, {});
+  await type(
+    document.querySelector(
+      '[aria-label="Translations"] input[data-studio-map-key]',
+    ) ?? document.querySelector("input[data-studio-map-key]"),
+    "zh-TW",
+  );
+  await click(buttonNamed("Add key"));
+  expect(toggleNamed("zh-TW")?.getAttribute("aria-expanded")).toBe("true");
+  await click(toggleNamed("zh-TW"));
+  expect(toggleNamed("zh-TW")?.getAttribute("aria-expanded")).toBe("false");
+  await click(toggleNamed("zh-TW"));
+  expect(toggleNamed("zh-TW")?.getAttribute("aria-expanded")).toBe("true");
+});

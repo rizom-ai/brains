@@ -23,7 +23,6 @@ import {
   STUDIO_CHAT_WORKSPACE_RENDERER,
   studioChatWorkspacePath,
 } from "../../src/chat-workspace";
-import { type FieldAssistState } from "./entity-fields";
 import { type SaveState } from "./editor-workflow";
 import {
   createStudioChatHandoffState,
@@ -75,7 +74,6 @@ export interface StudioNavigationActionsInput {
   activeCapabilities: StudioTypeCapabilities | undefined;
   /** The opener consumes this when the pushed route mounts its document. */
   pendingOpenState: RefObject<PendingOpenState | null>;
-  setFieldAssistState: Dispatch<SetStateAction<FieldAssistState>>;
   setWorkspaceQueries: Dispatch<
     SetStateAction<Record<string, WorkspaceQueryState>>
   >;
@@ -125,7 +123,6 @@ export function useStudioNavigationActions(
     schema,
     activeCapabilities,
     pendingOpenState,
-    setFieldAssistState,
     setWorkspaceQueries,
   } = input;
   const listingType = collectionType ?? entityType;
@@ -429,7 +426,6 @@ export function useStudioNavigationActions(
           studioCollectionPath: `${studioCollectionPath(studioBasePath, entityType)}${collectionSearch(entityCollectionQuery)}`,
         },
       );
-      setFieldAssistState({ kind: "idle" });
     },
     [
       activeCapabilities,

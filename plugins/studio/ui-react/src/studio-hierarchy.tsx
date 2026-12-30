@@ -154,15 +154,18 @@ export function StudioCreationLayout(props: {
   active: boolean;
   children: ReactNode;
 }): ReactElement {
-  return props.active ? (
+  // One element either way: what it holds stays mounted, and its images keep
+  // uploading, when a new entry is saved and becomes a stored one.
+  return (
     <div
-      data-studio-creation-layout
-      className={editorClassName("", styles.creationBody)}
+      data-studio-creation-layout={props.active ? "" : undefined}
+      className={editorClassName(
+        "",
+        props.active ? styles.creationBody : styles.plain,
+      )}
     >
       {props.children}
     </div>
-  ) : (
-    <>{props.children}</>
   );
 }
 

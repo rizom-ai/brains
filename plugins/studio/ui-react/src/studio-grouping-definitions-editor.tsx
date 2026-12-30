@@ -10,6 +10,7 @@ import {
 import {
   addGroupingDefinition,
   createGroupingDefinitionDraft,
+  groupingDefinitionsSaved,
   inspectGroupingDefinitionDraft,
   removeGroupingDefinition,
   replaceGroupingDefinitionRow,
@@ -71,8 +72,13 @@ export function StudioGroupingDefinitionsEditor(props: {
   useEffect(() => {
     if (sourceDigest === published.current && savedDigest === lastSaved.current)
       return;
+    const written = sourceDigest === published.current;
     published.current = sourceDigest;
     lastSaved.current = savedDigest;
+    if (written) {
+      setDraft((now) => groupingDefinitionsSaved(now, props.savedKeys));
+      return;
+    }
     setDraft(createGroupingDefinitionDraft(props.value, props.savedKeys));
     setConfirmation(null);
   }, [sourceDigest, props.value, savedDigest, props.savedKeys]);

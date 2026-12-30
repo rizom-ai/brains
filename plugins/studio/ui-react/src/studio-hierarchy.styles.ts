@@ -17,7 +17,8 @@ export const hierarchyStyles: Record<
   | "error"
   | "context"
   | "destinationFrame"
-  | "creationBody",
+  | "creationBody"
+  | "plain",
   stylex.StyleXStyles
 > = stylex.create({
   trail: {
@@ -95,6 +96,7 @@ export const hierarchyStyles: Record<
     minHeight: 0,
     overflowY: "auto",
   },
+  plain: { display: "contents" },
   destinationFrame: {
     gridColumn: "1 / -1",
     gridRow: "1",

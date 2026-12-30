@@ -1710,9 +1710,7 @@ describe("Studio App transport", () => {
         </QueryClientProvider>,
       ),
     );
-    await waitFor(() =>
-      document.body.textContent.includes("Collection unavailable"),
-    );
+    await waitFor(() => document.body.textContent.includes("not open to you"));
     expect(document.body.textContent).not.toContain("No readable collections");
     await act(async () => {
       [...document.querySelectorAll("button")]
@@ -2044,7 +2042,7 @@ describe("Studio App transport", () => {
     await act(async () =>
       pending.resolve(Response.json({ entityId: "late-image" })),
     );
-    await untilIdle(() => client.isMutating() > 0);
+    await untilIdle(() => client.isFetching() > 0);
     expect(changes).toEqual([]);
     // The second record keeps its own image: the late upload is not shown
     // as its own.

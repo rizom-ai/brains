@@ -1,7 +1,7 @@
 /** @jsxImportSource react */
 import * as stylex from "@stylexjs/stylex";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState, type ReactElement } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef, type ReactElement } from "react";
 import { STUDIO_THUMBNAIL_WIDTH } from "../../src/studio-thumbnail";
 import { useStudioApi } from "./studio-api-context";
 import { StudioEntityImage } from "./studio-entity-image";
@@ -14,7 +14,9 @@ import { libraryStyles } from "./studio-library.styles";
 import { StudioStatus } from "./studio-status";
 import { errorMessage } from "./ui-utils";
 import { uploadImage } from "./mutations";
-import { invalidateAfterUpload } from "./queries";
+import { MediaUploadStatus, useMediaUpload } from "./studio-media-upload";
+import { getStudioRouterBasePath } from "./studio-router";
+import { studioImagesPath } from "../../src/studio-paths";
 
 const PAGE = { offset: 0, limit: 96 };
 
@@ -23,28 +25,30 @@ const PAGE = { offset: 0, limit: 96 };
  * text, so an image nobody has described can be described here.
  */
 export function StudioImagesView(props: {
+  /** The open image; the host keeps it in the address. */
+  imageId: string | null;
+  onPick: (id: string | null) => void;
+  /** The open image is gone. */
+  onDeleted: () => void;
   /** Open an entry that uses an image, in place. */
   onOpen?: (entityType: string, id: string) => void;
 }): ReactElement {
   const api = useStudioApi();
+  const { imageId: picked, onPick } = props;
   const library = useQuery({
     queryKey: ["studio", "image-library", PAGE.offset, PAGE.limit],
     queryFn: () => api.media.fetchImageLibrary(PAGE),
   });
-  const [picked, setPicked] = useState<string | null>(null);
   const queryClient = useQueryClient();
-  // A new image opens at once, so it can be described while it is in mind.
-  const upload = useMutation({
-    mutationFn: (file: File) => uploadImage(api, file),
-    onSuccess: async (result) => {
-      await Promise.all([
-        invalidateAfterUpload(queryClient),
-        queryClient.invalidateQueries({
-          queryKey: ["studio", "image-library"],
-        }),
-      ]);
-      setPicked(result.entityId);
-    },
+  const upload = useMediaUpload({
+    send: (file) => uploadImage(api, file),
+    library: "image-library",
+    opened: picked,
+    onOpen: onPick,
+    linkTo: (id) => ({
+      label: "Open it",
+      path: studioImagesPath(getStudioRouterBasePath(), id),
+    }),
   });
   const panel = useRef<HTMLElement>(null);
   // On a phone the details sit under the grid; bring them into view.
@@ -74,24 +78,16 @@ export function StudioImagesView(props: {
             type="file"
             aria-label="Upload image"
             accept="image/png,image/jpeg,image/gif,image/webp"
-            disabled={upload.isPending}
+            disabled={upload.running}
             {...stylex.props(styles.file)}
             onChange={(event) => {
               const file = event.currentTarget.files?.[0];
               event.currentTarget.value = "";
-              if (file) upload.mutate(file);
+              if (file) upload.start(file);
             }}
           />
         </label>
-        <span role="status" aria-live="polite">
-          {upload.isPending ? (
-            <StudioStatus>Uploading…</StudioStatus>
-          ) : upload.error ? (
-            <StudioStatus tone="error">
-              {errorMessage(upload.error)}
-            </StudioStatus>
-          ) : null}
-        </span>
+        <MediaUploadStatus upload={upload} />
       </div>
       {library.error ? (
         <StudioStatus tone="error">{errorMessage(library.error)}</StudioStatus>
@@ -111,7 +107,7 @@ export function StudioImagesView(props: {
                     styles.card,
                     picked === image.id && styles.cardPicked,
                   )}
-                  onClick={() => setPicked(image.id)}
+                  onClick={() => onPick(image.id)}
                 >
                   <span {...stylex.props(styles.thumb)}>
                     <StudioEntityImage
@@ -151,7 +147,7 @@ export function StudioImagesView(props: {
               <button
                 type="button"
                 {...stylex.props(sheet.sheetDone)}
-                onClick={() => setPicked(null)}
+                onClick={() => onPick(null)}
               >
                 Done
               </button>
@@ -160,7 +156,7 @@ export function StudioImagesView(props: {
               imageId={picked}
               {...(props.onOpen && { onOpen: props.onOpen })}
               onDeleted={() => {
-                setPicked(null);
+                props.onDeleted();
                 void queryClient.invalidateQueries({
                   queryKey: ["studio", "image-library"],
                 });

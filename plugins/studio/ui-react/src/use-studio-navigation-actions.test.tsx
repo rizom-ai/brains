@@ -65,7 +65,6 @@ interface Harness {
   history: RouterHistory;
   pendingOpen: RefObject<PendingOpenState | null>;
   workspaceQueries: Record<string, WorkspaceQueryState>;
-  fieldAssistResets: number;
   actions: () => StudioNavigationActions;
 }
 
@@ -79,7 +78,6 @@ async function renderActions(
     history,
     pendingOpen,
     workspaceQueries: {},
-    fieldAssistResets: 0,
     actions: () => {
       throw new Error("hook did not render");
     },
@@ -98,9 +96,6 @@ async function renderActions(
       schema: noteSchema,
       activeCapabilities: capabilities,
       pendingOpenState: pendingOpen,
-      setFieldAssistState: () => {
-        harness.fieldAssistResets += 1;
-      },
       setWorkspaceQueries: (update) => {
         harness.workspaceQueries =
           typeof update === "function"
@@ -170,7 +165,6 @@ describe("useStudioNavigationActions", () => {
     expect(allowed.history.location.state).toMatchObject({
       studioCollectionPath: expect.stringContaining("/studio/entities/note"),
     });
-    expect(allowed.fieldAssistResets).toBe(1);
   });
 
   it("starts a creation from a starter by naming it in the route", async () => {

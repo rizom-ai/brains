@@ -363,6 +363,7 @@ export function StudioLibraryPane(
         )}
       {!entitySchema.isSingleton && (
         <StudioCollectionControls
+          key={props.entityType}
           kind={hierarchyKind}
           query={props.collectionQuery}
           fields={entitySchema.fields}

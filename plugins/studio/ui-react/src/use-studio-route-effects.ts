@@ -22,12 +22,17 @@ import type { StudioPathTarget } from "../../src/studio-paths";
 import type { EntityTypeInfo, StudioWorkspaceInfo } from "./api";
 import type { StudioWorkspaceQuery } from "./queries";
 
+/** Said the same way for every address: which of the two it is stays unsaid. */
+export const ADDRESS_UNAVAILABLE =
+  "This page was not found, or not open to you.";
+
 export interface StudioRouteEffectsInput {
   history: RouterHistory;
   studioBasePath: string;
   routeTarget: StudioPathTarget;
   routePathname: string;
   routeSearch: string;
+  createMode: boolean;
   entityType: string | null;
   activeWorkspaceId: string | null;
   types: EntityTypeInfo[] | null;
@@ -58,6 +63,7 @@ export function useStudioRouteEffects(input: StudioRouteEffectsInput): void {
     routeTarget,
     routePathname,
     routeSearch,
+    createMode,
     entityType,
     activeWorkspaceId,
     types,
@@ -134,16 +140,24 @@ export function useStudioRouteEffects(input: StudioRouteEffectsInput): void {
     history,
   ]);
 
-  // Refreshed navigation counts must not dismiss an entry denial.
+  // Refreshed navigation counts must not dismiss an entry denial. Nor may
+  // filters: only what opens something again may take its error away.
+  const creationSearch = createMode ? routeSearch : "";
   useEffect(() => {
     setLoadError(null);
-  }, [routePathname, routeSearch, setLoadError]);
+  }, [routePathname, creationSearch, setLoadError]);
 
   useEffect(() => {
     if (!types) return;
-    if (routeTarget.kind === "not-found") {
+    // What was open before is not what this address names.
+    const unavailable = (): void => {
       supersedeOpen();
-      setLoadError(`Studio route not found: ${routeTarget.pathname}`);
+      setActiveWorkspaceId(null);
+      setEntityType(null);
+      setLoadError(ADDRESS_UNAVAILABLE);
+    };
+    if (routeTarget.kind === "not-found") {
+      unavailable();
       return;
     }
 
@@ -159,7 +173,7 @@ export function useStudioRouteEffects(input: StudioRouteEffectsInput): void {
       setActiveWorkspaceId(null);
       setEntityType(null);
       if (!groupings.some((grouping) => grouping.key === routeTarget.grouping))
-        setLoadError("Collection unavailable for this account.");
+        setLoadError(ADDRESS_UNAVAILABLE);
       return;
     }
 
@@ -178,10 +192,7 @@ export function useStudioRouteEffects(input: StudioRouteEffectsInput): void {
           history.replace(aliasHref);
           return;
         }
-        supersedeOpen();
-        setLoadError(
-          `Workspace unavailable for this account: ${routeTarget.workspaceId}`,
-        );
+        unavailable();
         return;
       }
       setActiveWorkspaceId(workspace.id);
@@ -215,8 +226,7 @@ export function useStudioRouteEffects(input: StudioRouteEffectsInput): void {
       requestedType !== undefined &&
       !types.some((info) => info.entityType === requestedType)
     ) {
-      supersedeOpen();
-      setLoadError(`Collection unavailable for this account: ${requestedType}`);
+      unavailable();
       return;
     }
 

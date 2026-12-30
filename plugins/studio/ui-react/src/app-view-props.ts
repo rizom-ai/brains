@@ -27,14 +27,16 @@ import type {
   PageTexts,
 } from "./api";
 import type { BodyMode } from "./body-editor";
+import type { WantedAction } from "./use-wanted-action";
 import type { StudioWorkspaceQuery } from "./queries";
-import type { FieldAssistState, FieldAssistVariant } from "./entity-fields";
+import type { FieldAssistState } from "./use-field-assist";
 import type {
   EditorWorkflowAction,
   EditorWorkflowState,
 } from "./editor-workflow";
 import type { StudioCollectionQuery } from "../../src/collection-query";
-import type { RefineNotice, RefineOutcome } from "./refine";
+import type { RefineNotice } from "./refine";
+import type { RefineOutcome } from "./refine-machine";
 
 /** On a phone: the writing, or Details pulled up over it. */
 export type MobileEditorPane = "details" | "write";
@@ -64,6 +66,8 @@ export interface StudioAppViewProps {
   /** Existing values per grouping field, offered while editing membership. */
   groupingSuggestions?: Record<string, readonly string[]> | undefined;
   activeWorkspaceId: string | null;
+  /** The open workspace's action whose form was asked for, as by ⌘K. */
+  wantedAction?: WantedAction | null | undefined;
   types: EntityTypeInfo[];
   workspaces: StudioWorkspaceInfo[];
   workspaceError: string | null;
@@ -97,7 +101,7 @@ export interface StudioAppViewProps {
   entityListLoading: boolean;
   schema: TypeSchema | null;
   editor: EditorWorkflowState;
-  fieldAssistState: FieldAssistState;
+  fieldAssist: FieldAssistState;
   bodyMode: BodyMode;
   mobilePane: MobileEditorPane;
   syncStatus: SyncStatus | null;
@@ -107,7 +111,6 @@ export interface StudioAppViewProps {
   hasUnsavedChanges: boolean;
   navigationBlocked: boolean;
   dispatchEditor: Dispatch<EditorWorkflowAction>;
-  setFieldAssistState: Dispatch<SetStateAction<FieldAssistState>>;
   setBodyMode: Dispatch<SetStateAction<BodyMode>>;
   setMobilePane: (pane: MobileEditorPane) => void;
   backToList: () => void;
@@ -135,8 +138,6 @@ export interface StudioAppViewProps {
   startCreate: (starter?: string) => void;
   /** Open a listed entry; a collection can list its contents' type too. */
   openEntity: (entityId: string, entityType: string) => void;
-  runFieldAssist: (variant: FieldAssistVariant, field: string) => void;
-  applyFieldAssist: (field: string, suggestion: string | string[]) => void;
   save: (acknowledgement?: string) => void;
   remove: () => void;
   onNavigationReset: () => void;

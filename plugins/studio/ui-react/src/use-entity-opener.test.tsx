@@ -313,7 +313,6 @@ function createHarness(transport: Transport, initialPath: string): Harness {
       dispatches.push(action);
     },
     setMobilePane: () => undefined,
-    setFieldAssistState: () => undefined,
   });
   let input = baseInput();
   // One component for every render, as the page keeps its own.

@@ -133,6 +133,7 @@ export function StudioWorkspacePane(
   props: Pick<
     StudioAppViewProps,
     | "activeWorkspaceId"
+    | "wantedAction"
     | "workspaceError"
     | "declarativeWorkspaceData"
     | "workspaceQuery"
@@ -268,20 +269,7 @@ export function StudioWorkspacePane(
     tell: ask?.setBeside,
   });
   const beside = record ?? page;
-  // Reached from ⌘K to fill in an action: its form opens, once.
-  const [wanted] = useState(() =>
-    typeof window === "undefined"
-      ? ""
-      : window.location.hash.replace(/^#action-/, ""),
-  );
-  useEffect(() => {
-    if (!wanted || typeof window === "undefined") return;
-    window.history.replaceState(
-      window.history.state,
-      "",
-      `${window.location.pathname}${window.location.search}`,
-    );
-  }, [wanted]);
+  const { wantedAction } = props;
   const Surface = props.besideChat ? "section" : "main";
   return workspaceError && !declarativeWorkspaceData ? (
     <Surface className={workspaceClassName("")}>
@@ -424,18 +412,20 @@ export function StudioWorkspacePane(
                   (activeWorkspaceId === "action-board:board" &&
                   declarativeHead.primaryAction.actionId === "create" ? (
                     <NewCardAction
+                      key={wantedAction?.visit ?? 0}
                       grouping={props.projectGrouping}
                       action={declarativeHead.primaryAction}
-                      opened={wanted === "create"}
+                      opened={wantedAction?.name === "create"}
                       onAction={performDeclarativeAction}
                     />
                   ) : (
                     <OperatorActionButton
+                      key={wantedAction?.visit ?? 0}
                       action={declarativeHead.primaryAction}
                       primary
                       opened={
-                        wanted !== "" &&
-                        declarativeHead.primaryAction.actionId === wanted
+                        declarativeHead.primaryAction.actionId ===
+                        wantedAction?.name
                       }
                       onAction={performDeclarativeAction}
                       components={STUDIO_OPERATOR_COMPONENTS}
