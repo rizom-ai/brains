@@ -287,6 +287,7 @@ export {
   generationState,
   type GenerationState,
 } from "./generation-machine";
+export { heldFromPublic } from "./generation-take-over";
 export { internalFullScope } from "./internal-scope";
 export { readAsPeerBrain, readForOthers } from "./reader-conditions";
 export { scopeEntityReads } from "./scoped-entity-reads";

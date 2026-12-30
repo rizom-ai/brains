@@ -3,6 +3,7 @@ import blogPackage from "@brains/blog";
 import {
   buildGenerationStubEntity,
   failedGeneration,
+  heldFromPublic,
   type BaseEntity,
   type ContentVisibility,
   type EntityGrouping,
@@ -134,6 +135,24 @@ async function shown(
   return [...listed, ...found.map(({ entity }) => entity)].map(({ id }) => id);
 }
 
+/** Whether what somebody wrote is held back from everyone, as Studio asks. */
+async function held(
+  opened: DeclaredEntityStore,
+  entityType: string,
+): Promise<boolean> {
+  const entity = await opened.service.getEntityRaw({
+    entityType,
+    id: "harvest",
+    visibilityScope: "restricted",
+    source: true,
+  });
+  if (!entity) throw new Error("The entry is gone");
+  const { frontmatterSchema } = opened.shell
+    .getEntityRegistry()
+    .getAdapter(entityType);
+  return heldFromPublic(entity, frontmatterSchema);
+}
+
 describe.each(["body", "document"] as const)(
   "text a person writes in what the brain could not write, as a %s",
   (form) => {
@@ -149,6 +168,7 @@ describe.each(["body", "document"] as const)(
         status: "draft",
       });
       expect(await shown(opened, "post")).toEqual([]);
+      expect(await held(opened, "post")).toBe(false);
     });
 
     test("makes a post a draft whose title was changed before", async () => {
@@ -189,16 +209,20 @@ describe.each(["body", "document"] as const)(
         return (await read(opened, "note")).metadata["status"];
       };
 
+      expect(await held(opened, "note")).toBe(false);
       const content = await write(opened, "note", "The apples are in.", form);
       expect(content).toContain("status: failed\n");
       expect(content).toContain("The apples are in.");
       expect(await shown(opened, "note")).toEqual([]);
+      expect(await held(opened, "note")).toBe(true);
 
       expect(await save("shared")).toBeUndefined();
       expect(await shown(opened, "note")).toEqual([]);
+      expect(await held(opened, "note")).toBe(false);
 
       expect(await save("public")).toBeUndefined();
       expect(await shown(opened, "note")).toEqual(["harvest", "harvest"]);
+      expect(await held(opened, "note")).toBe(false);
     });
   },
 );

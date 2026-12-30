@@ -1,4 +1,5 @@
 import {
+  heldFromPublic,
   type BaseEntity,
   type EntityIdPath,
   type GetEntityRequest,
@@ -252,6 +253,10 @@ export async function handleGetEntities(
         ...(sourceNoteId && { sourceNoteId }),
         ...(superseded && { superseded, replacement }),
         ...(entity.frozen && { frozen: true }),
+        ...(heldFromPublic(
+          entity,
+          context.entities.getEffectiveFrontmatterSchema(entityType),
+        ) && { heldFromPublic: true }),
         ...(versions && { versions }),
         ...(reference && { reference }),
         ...(await sharingDisclosure(context, access, entity)),

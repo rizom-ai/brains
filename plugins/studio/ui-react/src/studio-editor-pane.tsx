@@ -473,82 +473,91 @@ export function StudioEditorPane(
           />
         )}
       <FieldIssueSource value={saveState.kind === "error" ? "save" : "check"}>
-        <StudioPageHead
-          model={editorHead}
-          appearance="document"
-          titleEditor={titleEditor}
-          titleInBody={titleInBody}
-          documentAudience={audience}
-          navigation={
-            !entitySchema.isSingleton ? (
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={backToList}
-                aria-label={`Back to ${returnLabel}`}
-              >
-                <span aria-hidden="true">←</span> Back to {returnLabel}
-              </Button>
-            ) : undefined
-          }
-          action={
-            editable ? (
-              <>
-                {mode.kind === "edit" && mode.entity.canShare && (
-                  <RecordSharing
-                    key={`${mode.entity.entityType}:${mode.entity.id}:${mode.entity.contentHash}`}
-                    entity={mode.entity}
-                    dirty={hasUnsavedChanges}
-                    onChange={sharing.setAdditional}
-                    onWritten={() =>
-                      props.openEntity(mode.entity.id, mode.entity.entityType)
-                    }
-                  />
-                )}
-                {props.ask && canAsk && (
-                  <StudioAskToggle ask={props.ask} placement="head" />
-                )}
-                {comments && (
-                  <StudioCommentsToggle comments={comments} placement="head" />
-                )}
-                {inspecting && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    className="studio-inspector-toggle"
-                    xstyle={layout.desktopOnly}
-                    aria-pressed={!inspectorHidden}
-                    aria-keyshortcuts="Control+Backslash Meta+Backslash"
-                    title="Details (Ctrl+\\ or ⌘\\)"
-                    onClick={() => setInspectorHidden(!inspectorHidden)}
-                  >
-                    Details
-                  </Button>
-                )}
-                {saveButton}
-                {(canDelete || entitySchema.hasBody) && (
-                  <StudioDocumentMenu {...documentActions} />
-                )}
-              </>
-            ) : (
-              <>
-                {props.ask && canAsk && (
-                  <StudioAskToggle ask={props.ask} placement="only" />
-                )}
-                {comments && (
-                  <StudioCommentsToggle comments={comments} placement="only" />
-                )}
-              </>
-            )
-          }
-        />
-        {mode.kind === "edit" && (
-          <StudioEditorNotices
-            entity={mode.entity}
-            additional={additional}
-            openEntity={openEntity}
+        <div className={editorClass("", layout.head)}>
+          <StudioPageHead
+            model={editorHead}
+            appearance="document"
+            titleEditor={titleEditor}
+            titleInBody={titleInBody}
+            documentAudience={audience}
+            navigation={
+              !entitySchema.isSingleton ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={backToList}
+                  aria-label={`Back to ${returnLabel}`}
+                >
+                  <span aria-hidden="true">←</span> Back to {returnLabel}
+                </Button>
+              ) : undefined
+            }
+            action={
+              editable ? (
+                <>
+                  {mode.kind === "edit" && mode.entity.canShare && (
+                    <RecordSharing
+                      key={`${mode.entity.entityType}:${mode.entity.id}:${mode.entity.contentHash}`}
+                      entity={mode.entity}
+                      dirty={hasUnsavedChanges}
+                      onChange={sharing.setAdditional}
+                      onWritten={() =>
+                        props.openEntity(mode.entity.id, mode.entity.entityType)
+                      }
+                    />
+                  )}
+                  {props.ask && canAsk && (
+                    <StudioAskToggle ask={props.ask} placement="head" />
+                  )}
+                  {comments && (
+                    <StudioCommentsToggle
+                      comments={comments}
+                      placement="head"
+                    />
+                  )}
+                  {inspecting && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      className="studio-inspector-toggle"
+                      xstyle={layout.desktopOnly}
+                      aria-pressed={!inspectorHidden}
+                      aria-keyshortcuts="Control+Backslash Meta+Backslash"
+                      title="Details (Ctrl+\\ or ⌘\\)"
+                      onClick={() => setInspectorHidden(!inspectorHidden)}
+                    >
+                      Details
+                    </Button>
+                  )}
+                  {saveButton}
+                  {(canDelete || entitySchema.hasBody) && (
+                    <StudioDocumentMenu {...documentActions} />
+                  )}
+                </>
+              ) : (
+                <>
+                  {props.ask && canAsk && (
+                    <StudioAskToggle ask={props.ask} placement="only" />
+                  )}
+                  {comments && (
+                    <StudioCommentsToggle
+                      comments={comments}
+                      placement="only"
+                    />
+                  )}
+                </>
+              )
+            }
           />
-        )}
+          {mode.kind === "edit" && (
+            <StudioEditorNotices
+              entity={mode.entity}
+              additional={additional}
+              canPublish={props.model.canPublish}
+              openEntity={openEntity}
+            />
+          )}
+        </div>
         {saveState.kind === "error" && saveState.acknowledgement && (
           <AudienceReviewDialog
             titleId="record-sharing-confirm"

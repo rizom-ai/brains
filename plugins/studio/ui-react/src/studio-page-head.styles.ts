@@ -7,6 +7,7 @@ export const headStyles: Record<
   | "root"
   | "inset"
   | "documentInset"
+  | "documentNotice"
   | "row"
   | "hasAction"
   | "controlAndAction"
@@ -108,6 +109,16 @@ export const headStyles: Record<
       marginTop: PHONE_TOP_INSET,
       marginInline: PHONE_INLINE_INSET,
     },
+  },
+  // A line between the document's title and its text, in line with the title.
+  documentNotice: {
+    paddingBlock: 12,
+    paddingInline: WIDE_INSET,
+    "@media (min-width: 641px) and (max-height: 520px)": {
+      paddingBlock: 6,
+      paddingInline: 16,
+    },
+    "@media (max-width: 640px)": { paddingInline: PHONE_INLINE_INSET },
   },
   root: {
     display: "grid",

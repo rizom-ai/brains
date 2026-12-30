@@ -63,6 +63,25 @@ export function writesUngenerated(entity: BaseEntity): boolean {
 }
 
 /**
+ * Whether the text in an entry is held back from everyone: it is public, and
+ * the status of the generation that was to write it stayed, since without it
+ * everyone could read what somebody wrote there instead. It goes once the
+ * entry is saved for fewer people, and stays gone when it is made public again.
+ */
+export function heldFromPublic(
+  entity: BaseEntity,
+  frontmatterSchema: z.ZodObject<z.ZodRawShape> | undefined,
+): boolean {
+  const field: unknown = frontmatterSchema?.shape["status"];
+  return (
+    entity.visibility === "public" &&
+    field instanceof z.ZodType &&
+    tellsGenerationOnly(field) &&
+    writesUngenerated(entity)
+  );
+}
+
+/**
  * The entry as somebody's own, once they wrote in what a generation was to
  * write: without the status of a generation and why it failed. It goes for
  * an entry that held nothing until then, and for any entry whose status can

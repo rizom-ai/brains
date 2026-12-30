@@ -174,6 +174,8 @@ Several files attached to one request are saved together. The brain makes one `s
 
 When processing a saved file fails, its entry is left with `status: failed`. An Admin who retries it under the same title replaces the failed entry, keeping its id, instead of being refused as a duplicate; the confirmation says which failed entry it replaces. Only an entry that nothing was written in is replaced. A failed entry with text, such as a post whose publication failed, is kept: edit it instead.
 
+A public note or refined note the brain could not write is not on the site, and stays off it when you write in it yourself. Studio says so above the entry. To show it, set **Visibility** to Shared and save, then set it to Public and save again.
+
 AI tools connected over MCP, such as Claude Desktop, send text only: the MCP `chat` tool takes a message and no attachments. To save a file from there, paste its text, or attach the file in Studio Chat.
 
 ### Studio
