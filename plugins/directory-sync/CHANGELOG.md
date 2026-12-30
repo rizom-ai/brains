@@ -1,5 +1,19 @@
 # @brains/directory-sync
 
+## 0.2.0-alpha.1305
+
+### Patch Changes
+
+- [#2152](https://github.com/rizom-ai/brains/pull/2152) [`414f12e`](https://github.com/rizom-ai/brains/commit/414f12e323b5609e00bbd69c72f8b79e65971eab) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Pack a brain's Git history. Git keeps a few small files for every commit, and a brain never joined them, so they piled up: one brain with 118,000 commits held 450,000 files, 1.8 GB for 73 MB of history, and could not be backed up. After a sync or commit, at most once an hour, the brain now joins them when there are 1,000 or more. No commit changes. Syncs and commits wait meanwhile, usually a few seconds; the first time takes minutes on a brain like that one.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1305
+  - @brains/content-formatters@0.2.0-alpha.1305
+  - @brains/contracts@0.2.0-alpha.1305
+  - @brains/document@0.2.0-alpha.1305
+  - @brains/entity-placement@0.2.0-alpha.1305
+  - @brains/image@0.2.0-alpha.1305
+  - @brains/utils@0.2.0-alpha.1305
+
 ## 0.2.0-alpha.1304
 
 ### Patch Changes

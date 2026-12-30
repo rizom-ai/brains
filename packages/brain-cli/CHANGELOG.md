@@ -1,5 +1,20 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1305
+
+### Patch Changes
+
+- [#2150](https://github.com/rizom-ai/brains/pull/2150) [`8cbae55`](https://github.com/rizom-ai/brains/commit/8cbae55bde0d755385a2a154c313cb021d0928ab) Thanks [@yeehaa123](https://github.com/yeehaa123)! - What the brain could not write is no longer lost, hidden or stuck.
+
+  - **Search:** an entry with text whose publication failed, such as a post, is found again by people who may read it. Empty entries the brain is still writing, or failed to write, stay out of the results. A failed one from before this release can appear, by its title.
+  - **Writing it yourself:** write your own text in an empty entry the brain was still writing or could not write, and it becomes yours: a draft, without "failed" and its reason. This works the same in Studio, in Chat and over MCP, also when you changed its title first. Nothing is published by it. A public note or refined note, and any other entry that would then appear on the site, stays marked failed with your text in it. Save it as shared or private to make it an ordinary note, and make it public again when you want it shown.
+  - **Links:** a link the brain could not capture is left empty for you to write in, and says why under Processing Error. Asking for a link again no longer writes over a summary you wrote: the brain answers with the link as you have it.
+  - **Uploads, links and images:** when the brain stops before it starts on something you gave it, the entry is marked failed after an hour and says why, instead of waiting forever. A file or a link is never removed, and a link keeps its address, so you can ask for it again. An image that is still in line to be made is no longer marked failed.
+
+- [#2152](https://github.com/rizom-ai/brains/pull/2152) [`414f12e`](https://github.com/rizom-ai/brains/commit/414f12e323b5609e00bbd69c72f8b79e65971eab) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Pack a brain's Git history. Git keeps a few small files for every commit, and a brain never joined them, so they piled up: one brain with 118,000 commits held 450,000 files, 1.8 GB for 73 MB of history, and could not be backed up. After a sync or commit, at most once an hour, the brain now joins them when there are 1,000 or more. No commit changes. Syncs and commits wait meanwhile, usually a few seconds; the first time takes minutes on a brain like that one.
+
+- [#2151](https://github.com/rizom-ai/brains/pull/2151) [`d1569ae`](https://github.com/rizom-ai/brains/commit/d1569aea8c502c6d578423876c8aaee9d342fa4a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Renaming the file of an entry that has translations takes the translations along: they get the new name in the brain and in the content folder. Until now they stayed behind under the old name, so the renamed entry had none. Comments on a translation move with it.
+
 ## 0.2.0-alpha.1304
 
 ### Patch Changes
