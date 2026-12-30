@@ -259,7 +259,7 @@ export function createModelInput(
         fields: changes
           .optional()
           .describe(
-            "Only facts the user states outside the source text and frontmatter. Omit absent fields; never fill in one the user did not state, such as a default section: leave it out, and the tool asks for it. Never infer a doc section from its topic, title or headings. Use the exact section named. Each name lists its allowed entity types. Example for a post published elsewhere: [{ name: 'status', value: 'published' }, { name: 'publishedAt', value: '2025-03-12' }, { name: 'canonicalUrl', value }].",
+            "Only facts the user states outside the source text and frontmatter. Omit absent fields; never fill in one the user did not state, such as a default section: leave it out, and the tool asks for it. Never infer a doc section from its topic, title or headings. Copy the whole section name as the user wrote it, including a team or project name in front: for 'in the Harbor Team guides section', 'Harbor Team guides'. Each name lists its allowed entity types. Example for a post published elsewhere: [{ name: 'status', value: 'published' }, { name: 'publishedAt', value: '2025-03-12' }, { name: 'canonicalUrl', value }].",
           ),
       };
     },

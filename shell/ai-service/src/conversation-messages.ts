@@ -479,6 +479,8 @@ export function buildMessageWithAttachments(
     .filter((attachment) => attachment.kind === "text")
     .map(formatTextAttachment);
   const text = [
+    // Before the message: after it, a model takes the hint for its last line.
+    nativeAttachments.length === 0 ? formatPastedPageSource(message) : "",
     message,
     formatPastedTextSource(message),
     ...textAttachments,
@@ -544,6 +546,24 @@ function formatPastedTextSource(message: string): string {
   if (startAfter === undefined) return "";
   const endBefore = `END${startAfter.slice("BEGIN".length)}`;
   return `Available source for the text between the lines ${JSON.stringify(startAfter)} and ${JSON.stringify(endBefore)} of this message, read from the message instead of copied, as system_create source or system_update operation.source: { kind: "user-message", boundaryMode: "lines", startAfter: ${JSON.stringify(startAfter)}, endBefore: ${JSON.stringify(endBefore)} }`;
+}
+
+/**
+ * The source for one Markdown page pasted under a line that says what to do
+ * with it. The page starts at its heading, which a model otherwise takes for
+ * the line before the text and leaves out of what it saves.
+ */
+function formatPastedPageSource(message: string): string {
+  const instruction = /^[^\r\n]{1,256}\r?\n[ \t]{0,32}\r?\n(?=# \S)/.exec(
+    message,
+  )?.[0];
+  if (!instruction?.trim() || message.indexOf(instruction, 1) !== -1) return "";
+  const lines = message.split(/\r?\n/).map((line) => line.trim());
+  const isOnePage =
+    lines.filter((line) => /^#\s/.test(line)).length === 1 &&
+    !lines.some((line) => /^(?:BEGIN\b|END\b|---$|```|~~~)/.test(line));
+  if (!isOnePage) return "";
+  return `Source hint, not part of the message: only if asked to save the page below, use this system_create source, which keeps its heading: { kind: "user-message", boundaryMode: "literal", startAfter: ${JSON.stringify(instruction)} }.`;
 }
 
 function formatTextAttachment(
