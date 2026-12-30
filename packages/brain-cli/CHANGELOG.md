@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1304
+
+### Patch Changes
+
+- [#2149](https://github.com/rizom-ai/brains/pull/2149) [`8860b36`](https://github.com/rizom-ai/brains/commit/8860b36a20b3b677bf71f2f2117e00e6266e58c1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Changing or removing an image in an entry asks first when the title or alt text you wrote for that image is not saved yet. While another image is being uploaded in its place, those two fields wait.
+
 ## 0.2.0-alpha.1303
 
 ### Patch Changes
