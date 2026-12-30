@@ -10,6 +10,9 @@ import type {
 } from "@brains/contracts";
 import type { EntityMutationReceiptKey } from "./entity-mutation-receipt";
 
+/** What a placeholder is to be filled from. */
+export type StubSource = "generation" | "upload";
+
 /**
  * A row a quiet rewrite restated: the same entity, its document written in
  * the form its type writes now. What derives from its meaning (a vote, a
@@ -62,8 +65,8 @@ export interface EntityWriteSnapshot {
  * Options for entity creation (extends EntityJobOptions with deduplication)
  */
 export interface CreateEntityOptions extends EntityJobOptions {
-  /** Runtime allocated a placeholder for a generation, not an upload or import. */
-  generationStub?: true;
+  /** The runtime allocated an empty placeholder, and what is to fill it. */
+  generationStub?: StubSource;
   /** Cancel before the atomic write boundary, not after a mutation commits. */
   signal?: AbortSignal;
   /** Runtime-only guard over the final persisted fields, immediately before writing. */
@@ -179,6 +182,10 @@ export interface DeleteEntityRequest {
         expiredStub?: string;
         /** Explicit manual removal of this verified empty failure, without waiting for expiry. */
         reviewedStub?: string;
+        /** Make room for a new attempt: remove it only while this proof that it is an untouched, empty failure holds. */
+        replacedStub?: string;
+        /** Take back a placeholder whose job was never queued: remove it only while it is untouched and empty. */
+        unqueuedStub?: true;
         /** Retire a single unused record only while both reviewed revisions still exist. */
         retireIfUnused?: {
           expectedRevision: string;

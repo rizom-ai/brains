@@ -177,17 +177,14 @@ export function StudioChatWorkspace(
     reset: resetStream,
   } = run;
 
-  useChatHandoff({
+  const attaching = useChatHandoff({
     chatClient,
     handoff: props.handoff,
-    sessionId: props.sessionId,
+    isNew: !props.sessionId && !props.roomId,
     apiPath: props.apiPath,
     draftStore,
     draftKey,
-    currentDraftKey,
-    mountedRef,
-    setDraft,
-    setError,
+    waiting: composer.handoff,
     navigateToSession,
   });
   useChatQuestion({
@@ -572,6 +569,7 @@ export function StudioChatWorkspace(
                     beside={beside}
                     composer={composer}
                     uploading={uploader}
+                    attaching={attaching}
                     run={run}
                     thread={thread}
                     canvas={chatCanvas}

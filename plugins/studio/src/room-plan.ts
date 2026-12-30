@@ -33,9 +33,13 @@ import {
   proposal,
   destination,
   linkedReplies,
+  preparedRequest,
+  steppedRequest,
+  type ChatRequestWrite,
   type Proposal,
   type RequestAction,
 } from "./chat-request";
+import { chatRequestMachine, chatRequestState } from "./chat-request-machine";
 type Owner = Pick<AuthPrincipal, "userId" | "personId"> | AuthPrincipal;
 import { evidenceKey, followSchema } from "./room-plan-contract";
 const tracked = z.object({
@@ -227,19 +231,13 @@ export class RoomPlan {
     const { plan, key, token } = await this.snapshot(owner);
     const now = Date.now();
     const requests = (plan.requests = (plan.requests ?? []).filter(
-      (p) => p.expires > now,
+      (p) => chatRequestState(p, now) !== "expired",
     ));
     if (action.kind === "prepare") {
       const audience = destination(rooms, action.roomId, action.recipient);
       if (!audience || requests.length >= 20) return null;
       const { kind: _kind, ...details } = action;
-      const pending = {
-        ...details,
-        audience,
-        id: crypto.randomUUID(),
-        claimed: false,
-        expires: now + 600000,
-      };
+      const pending = preparedRequest({ ...details, audience }, now);
       requests.push(pending);
       return (await this.vault.replace(key, token, plan))
         ? { ...visible(plan, rooms), proposal: pending }
@@ -249,7 +247,10 @@ export class RoomPlan {
       (p) => p.id === action.id && p.session === action.session,
     );
     if (!pending) return null;
-    if (pending.claimed) return "unconfirmed";
+    const step = action.kind === "send" ? "claim" : "cancel";
+    // It left already: whether it arrived is told by the conversation.
+    if (!chatRequestMachine.can(chatRequestState(pending, now), step))
+      return "unconfirmed";
     if (action.kind === "cancel") {
       plan.requests = requests.filter((p) => p !== pending);
       return (await this.vault.replace(key, token, plan))
@@ -262,25 +263,43 @@ export class RoomPlan {
     )
       return null;
     // Consume before transport: even an interrupted reply must not permit a second send.
-    pending.claimed = true;
-    if (!(await this.vault.replace(key, token, plan))) return null;
+    // Where another yes came first, the answer is that it left already.
+    if (!(await this.writeRequest(owner, pending.id, { step: "claim" })))
+      return this.request(owner, rooms, action);
     const messageId = await deliver(pending);
-    if (!messageId) return "unconfirmed";
-    for (let i = 0; i < 3; i++) {
-      const latest = await this.snapshot(owner);
-      const sent = latest.plan.requests?.find((p) => p.id === pending.id);
-      if (!sent) break;
-      sent.text = "";
-      sent.messageId = messageId;
-      sent.expires = now + 7 * 86400000;
-      if (await this.vault.replace(key, latest.token, latest.plan))
-        return { ...visible(latest.plan, rooms), proposal: sent };
+    if (!messageId) {
+      await this.writeRequest(owner, pending.id, { step: "doubt" });
+      return "unconfirmed";
     }
+    const sent = await this.writeRequest(owner, pending.id, {
+      step: "arrive",
+      messageId,
+    });
     // It was sent, even if a reply can no longer be linked to it.
     return {
-      ...visible(plan, rooms),
-      proposal: { ...pending, text: "", messageId },
+      ...visible(sent?.plan ?? plan, rooms),
+      proposal: sent?.request ?? { ...pending, text: "", messageId },
     };
+  }
+  /**
+   * Store a step of one message, over whatever else changed in the plan
+   * meanwhile; undefined when it may not take it, or every try lost a race.
+   */
+  private async writeRequest(
+    owner: Owner,
+    id: string,
+    write: ChatRequestWrite,
+    tries = 3,
+  ): Promise<{ plan: Plan; request: Proposal } | undefined> {
+    const { key, token, plan } = await this.snapshot(owner);
+    const current = plan.requests?.find((p) => p.id === id);
+    const request = current && steppedRequest(current, write, Date.now());
+    if (!request) return undefined;
+    plan.requests = plan.requests?.map((p) => (p === current ? request : p));
+    if (await this.vault.replace(key, token, plan)) return { plan, request };
+    return tries > 1
+      ? this.writeRequest(owner, id, write, tries - 1)
+      : undefined;
   }
   async view(owner: Owner, rooms: Room[]): Promise<PlanView> {
     return visible((await this.snapshot(owner)).plan, rooms);

@@ -24,6 +24,7 @@ import type { SystemServices } from "./types";
 import {
   buildEntityMutationEventContext,
   entityTypeRefusal,
+  failedEntryChanged,
   guardError,
   guardRefusal,
   removeFailedTarget,
@@ -181,33 +182,34 @@ export async function runCreate(
   if (target && (expected || toolContext.interfaceType === "studio")) {
     // Studio retry must not turn a failed delivery or a concurrent edit into
     // a delete. Require the same untouched failure as an explicit cleanup.
+    const { entityType, id } = target;
     const eventContext = buildEntityMutationEventContext(toolContext);
     const review = await services.entityService.reviewArtifact(
       {
-        ...target,
+        entityType,
+        id,
         visibilityScope: permissionToVisibilityScope(
           toolContext.userPermissionLevel,
         ),
       },
-      async (id) =>
-        (await services.conversationService.mentionsArtifact?.(id)) ?? true,
+      async (mentioned) =>
+        (await services.conversationService.mentionsArtifact?.(mentioned)) ??
+        true,
     );
     if (
       review?.kind !== "failed" ||
       (expected && expected.proof !== review.proof) ||
       !(await services.entityService.deleteEntity({
-        ...target,
+        entityType,
+        id,
         options: {
           reviewedStub: review.proof,
           ...(eventContext && { eventContext }),
         },
       }))
     )
-      return {
-        success: false,
-        error: "The failed entry changed or is in use. Check it again.",
-      };
-  } else {
+      return failedEntryChanged;
+  } else if (target) {
     const replaceError = await removeFailedTarget(services, target);
     if (replaceError) return replaceError;
   }

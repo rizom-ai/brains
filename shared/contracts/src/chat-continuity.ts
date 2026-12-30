@@ -68,11 +68,18 @@ export type ChatCanvasRequest = z.output<typeof chatCanvasRequestSchema>;
 export type ChatCanvasResponse = z.output<typeof chatCanvasResponseSchema>;
 
 const draftText = z.string().max(32000);
+const markedAt = z.string().datetime({ offset: true });
 type DraftSchema = Strict<{ text: z.ZodString; revision: z.ZodString }>;
 export const chatContinuityRequestSchema: Strict<{
   expectedUserId: z.ZodString;
   session: z.ZodOptional<z.ZodNullable<z.ZodString>>;
-  pin: z.ZodOptional<Strict<{ id: z.ZodString; pinned: z.ZodBoolean }>>;
+  pin: z.ZodOptional<
+    Strict<{
+      id: z.ZodString;
+      pinned: z.ZodBoolean;
+      at: z.ZodOptional<z.ZodString>;
+    }>
+  >;
   projectLink: z.ZodOptional<
     Strict<{
       conversationId: z.ZodString;
@@ -85,6 +92,7 @@ export const chatContinuityRequestSchema: Strict<{
       conversationId: z.ZodString;
       messageId: z.ZodString;
       saved: z.ZodBoolean;
+      at: z.ZodOptional<z.ZodString>;
     }>
   >;
   read: z.ZodOptional<Strict<{ id: z.ZodString; at: z.ZodString }>>;
@@ -93,7 +101,14 @@ export const chatContinuityRequestSchema: Strict<{
   expectedUserId: chatIdSchema,
   // Omit for marks only; null explicitly selects the new-conversation draft.
   session: chatIdSchema.nullable().optional(),
-  pin: z.strictObject({ id: chatIdSchema, pinned: z.boolean() }).optional(),
+  // The later of two marks on one thing is kept; one without a time is older.
+  pin: z
+    .strictObject({
+      id: chatIdSchema,
+      pinned: z.boolean(),
+      at: markedAt.optional(),
+    })
+    .optional(),
   projectLink: z
     .strictObject({
       conversationId: chatIdSchema,
@@ -106,12 +121,13 @@ export const chatContinuityRequestSchema: Strict<{
       conversationId: chatIdSchema,
       messageId: chatIdSchema,
       saved: z.boolean(),
+      at: markedAt.optional(),
     })
     .optional(),
   read: z
     .strictObject({
       id: chatIdSchema,
-      at: z.string().datetime({ offset: true }),
+      at: markedAt,
     })
     .optional(),
   draft: z

@@ -217,6 +217,15 @@ async function storedVersion(
   });
 }
 
+/** What the editor opened a version at. */
+async function openedAt(
+  shell: MockShell,
+  language: string,
+): Promise<{ baseContentHash: string | null }> {
+  const version = await storedVersion(shell, language);
+  return { baseContentHash: version?.contentHash ?? null };
+}
+
 const openedSchema = z.object({
   entity: z.object({
     versions: z
@@ -352,6 +361,7 @@ describe("an entry's language versions in Studio", () => {
     const updated = await saveVersion(context, {
       language: "zh-tw",
       texts: { title: "品牌測驗", steps: [{ id: "one", title: "你是誰" }] },
+      ...(await openedAt(context.shell, "zh-TW")),
     });
     expect(updated.status).toBe(200);
     expect(textsOf(await storedVersion(context.shell, "zh-TW"))).toEqual({
@@ -362,8 +372,7 @@ describe("an entry's language versions in Studio", () => {
     const cleared = await saveVersion(context, {
       language: "zh-TW",
       texts: {},
-      baseContentHash: (await storedVersion(context.shell, "zh-TW"))
-        ?.contentHash,
+      ...(await openedAt(context.shell, "zh-TW")),
     });
     expect(await cleared.json()).toMatchObject({ deleted: true });
     expect(await storedVersion(context.shell, "zh-TW")).toBeNull();
@@ -378,6 +387,10 @@ describe("an entry's language versions in Studio", () => {
     await saveVersion(context, {
       language: "fr",
       texts: { steps: [{ id: "one", title: "Premier" }], title: "Test" },
+      ...(await openedAt(context.shell, "fr")),
+    });
+    expect(textsOf(await storedVersion(context.shell, "fr"))).toMatchObject({
+      steps: [{ title: "Premier" }],
     });
     expect(
       Object.keys(textsOf(await storedVersion(context.shell, "fr")) ?? {}),
@@ -392,6 +405,26 @@ describe("an entry's language versions in Studio", () => {
       baseContentHash: "a-version-long-gone",
     });
     expect(response.status).toBe(409);
+    expect(textsOf(await storedVersion(context.shell, "zh-TW"))).toEqual({
+      title: "品牌測驗",
+    });
+  });
+
+  it("refuses a version over one written since the entry was opened without it", async () => {
+    const context = await setup();
+    // The editor says it opened without one; a page that does not is no
+    // more certain of it.
+    for (const base of [{ baseContentHash: null }, {}]) {
+      const response = await saveVersion(context, {
+        language: "zh-TW",
+        texts: { title: "測驗" },
+        ...base,
+      });
+      expect(response.status).toBe(409);
+      expect(await response.json()).toMatchObject({
+        error: expect.stringContaining("Reload to review"),
+      });
+    }
     expect(textsOf(await storedVersion(context.shell, "zh-TW"))).toEqual({
       title: "品牌測驗",
     });

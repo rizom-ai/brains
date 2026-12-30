@@ -156,6 +156,7 @@ describe("the generate-from-sources contract", () => {
               ? null
               : failed
             : get(query),
+        replaceableFailure: async () => "untouched",
         reviewArtifact: async () => ({
           kind: "failed",
           entity: failed,

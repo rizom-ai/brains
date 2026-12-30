@@ -405,8 +405,8 @@ interface SourceWithRetry {
 
 /**
  * Resolve the requested source. A retry after a question saves the text
- * pinned when the question was asked: when the source it names no longer
- * resolves, or resolves to the model's own copy of that text.
+ * pinned when the question was asked: when the source it names resolves only
+ * in the message that text came from, or to the model's own copy of it.
  */
 export async function resolveSourceWithRetry(
   services: SystemServices,
@@ -417,10 +417,17 @@ export async function resolveSourceWithRetry(
 ): Promise<Guarded<SourceWithRetry>> {
   const resolved = await resolveCreateSource(services, input, toolContext);
   if (resolved.kind === "error") {
-    const pinned = pendingKey
-      ? pending.resolveUnresolvable(pendingKey, input.source)
+    const original = pendingKey
+      ? pending.fromOriginal(pendingKey, input.source)
       : undefined;
-    if (!pinned) return resolved;
+    if (!original) return resolved;
+    const fits = await resolveCreateSource(
+      services,
+      { ...input, source: original.source },
+      toolContext,
+    );
+    if (fits.kind === "error") return resolved;
+    const { pinned } = original;
     return {
       kind: "ok",
       value: {

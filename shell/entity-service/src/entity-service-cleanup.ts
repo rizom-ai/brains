@@ -1,13 +1,11 @@
 import type { IJobQueueService } from "@brains/job-queue";
-import { writeOnCurrent } from "@brains/utils/write-on-current";
-import { reviewArtifact } from "./artifact-review";
+import { replaceableFailure, reviewArtifact } from "./artifact-review";
 import type { EntityDB } from "./db";
 import type { EntityQueries } from "./entity-queries";
 import type { EntitySerializer } from "./entity-serializer";
 import type { ArtifactRequest, ArtifactReview } from "./entity-service-types";
-import { failedGeneration } from "./generation-machine";
+import { failWaitingEntry } from "./generation-discard";
 import { expiredStubPage, waitingStubs } from "./generation-retention";
-import { internalFullScope } from "./internal-scope";
 import type {
   BaseEntity,
   DeleteEntityRequest,
@@ -80,6 +78,13 @@ export class EntityServiceCleanup {
     );
   }
 
+  public async replaceableFailure(
+    request: Pick<ArtifactRequest, "entityType" | "id" | "visibilityScope">,
+  ): Promise<string | null> {
+    await this.initialize();
+    return replaceableFailure(this.db, this.entityRegistry, request);
+  }
+
   public async expireGenerationStubs(
     mentionedInChat: (id: string) => Promise<boolean>,
   ): Promise<number> {
@@ -129,31 +134,15 @@ export class EntityServiceCleanup {
     );
     await Promise.all(
       orphans.map(({ entityType, id }) =>
-        writeOnCurrent<BaseEntity>({
-          read: () =>
-            this.getEntity({
-              entityType,
-              id,
-              visibilityScope: internalFullScope(
-                "mark a placeholder no job will fill as failed",
-              ),
-            }),
-          change: (entity) =>
-            failedGeneration(
-              entity,
-              NEVER_STARTED,
-              this.entityRegistry.getAdapter(entityType),
-            ),
-          write: (entity, expectedContentHash) =>
-            this.updateEntity({
-              entity,
-              options: {
-                expectedContentHash,
-                generationFailure: true,
-                carriesNoReadContent: true,
-              },
-            }),
-        }),
+        failWaitingEntry(
+          { getEntity: this.getEntity, updateEntity: this.updateEntity },
+          {
+            entityType,
+            id,
+            adapter: this.entityRegistry.getAdapter(entityType),
+            reason: NEVER_STARTED,
+          },
+        ),
       ),
     );
   }

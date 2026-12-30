@@ -32,6 +32,7 @@ import {
 import { studioArea } from "./studio-areas";
 import { TypeSwitcher } from "./studio-type-navigation";
 import { studioDocumentTitle } from "./studio-document-title";
+import { clearUnsentMarks } from "./chat-marks-unsent";
 import { clearDrafts } from "./draft-store";
 import { clearTabPlaces } from "./tab-places";
 import { usePhoneBar } from "./phone-bar";
@@ -45,6 +46,7 @@ import type { SelectWorkspace } from "./use-studio-navigation-actions";
 
 function clearBrowserDrafts(principalId: string): void {
   clearTabPlaces(principalId);
+  clearUnsentMarks(getStudioRouterBasePath(), principalId);
   try {
     clearDrafts(window.localStorage, principalId);
   } catch {
@@ -705,7 +707,7 @@ function TopBar(props: StudioChromeProps): ReactElement {
             <DropdownMenuItem
               variant="destructive"
               onSelect={() => {
-                // Drafts kept in this browser leave with the person.
+                // Drafts and marks kept in this browser leave with the person.
                 if (principalId) clearBrowserDrafts(principalId);
                 logoutForm.current?.requestSubmit();
               }}

@@ -28,6 +28,10 @@ const prefix = "Save this as a project.\n\n";
 const pasted =
   '# River Atlas\n\nWe mapped the river by canoe, one bend a week.\n\nThe town\'s map is "ours" now.';
 
+/** Another project's text, less than half as long. */
+const otherText = "Lamps along the quay, by night.";
+const otherDocument = `---\ntitle: Harbor Lights\nstatus: draft\n---\n\n${otherText}\n`;
+
 function message(content: string, id: string): Message {
   return {
     id,
@@ -599,6 +603,122 @@ describe("system_create when the type needs an answer first", () => {
     expect(savedContent(setup)).toEqual([replacement]);
   });
 
+  test.each([
+    ["text", { kind: "text", content: otherText }],
+    ["document", { kind: "document", document: otherDocument }],
+  ])(
+    "saves another text the model passes as %s, not the one it asked about",
+    async (_kind, source) => {
+      const setup = fixture();
+      await askedOnce(setup);
+
+      const pending = await setup.tool.handler(
+        {
+          entityType: "project",
+          title: "Harbor Lights",
+          source,
+          fields: { year: 2022 },
+        },
+        context,
+      );
+      const args = expectConfirmationArgs(pending);
+      expect(args).toMatchObject({ title: "Harbor Lights", source });
+      await setup.tool.handler(args, context);
+      expect(setup.saved).toHaveLength(1);
+      expect(setup.saved[0]?.content).not.toContain("canoe");
+    },
+  );
+
+  test("saves a shorter text selected from the latest message, not the one it asked about", async () => {
+    const setup = fixture();
+    await askedOnce(setup);
+    const instruction = "Leave that one. Save this project instead: ";
+    setup.messages.push(message(`${instruction}${otherText}`, "other"));
+
+    await confirm(setup.tool, {
+      entityType: "project",
+      title: "Harbor Lights",
+      source: { kind: "user-message", startAfter: instruction },
+      fields: { year: 2022 },
+    });
+    expect(savedContent(setup)).toEqual([otherText]);
+  });
+
+  test("does not take a long text for an answer, however long the one it asked about was", async () => {
+    const setup = fixture();
+    const long = `${pasted}\n\n${"The river moved again this spring. ".repeat(60)}`;
+    setup.messages.splice(0, 1, message(`${prefix}${long}`, "pasted"));
+    await askedOnce(setup);
+    const other = `# Harbor Lights\n\n${"Every lamp on the quay was drawn by hand. ".repeat(15)}`;
+    setup.messages.push(message(other, "other"));
+
+    await confirm(setup.tool, {
+      entityType: "project",
+      title: "Harbor Lights",
+      source: { kind: "user-message" },
+      fields: { year: 2022 },
+    });
+    expect(savedContent(setup)).toEqual([other]);
+  });
+
+  test("says that boundaries fit no message rather than save the text it asked about", async () => {
+    const setup = fixture();
+    await askedOnce(setup);
+    setup.messages.push(message(`Save this too:\n${otherText}`, "other"));
+
+    const result = await setup.tool.handler(
+      {
+        entityType: "project",
+        title: "Harbor Lights",
+        source: { kind: "user-message", startAfter: "Save this as well:" },
+        fields: { year: 2022 },
+      },
+      context,
+    );
+    expect(expectToolError(result).error).toContain("does not occur");
+  });
+
+  test.each([
+    [
+      "shortened",
+      "# River Atlas\n\nWe mapped the river by canoe, one bend a week.",
+    ],
+    [
+      "retyped with a few words changed",
+      pasted.replace("one bend a week", "a bend each week"),
+    ],
+    [
+      "retyped without its Markdown",
+      "River Atlas. We mapped the river by canoe, one bend a week. The town’s map is “ours” now.",
+    ],
+  ])("saves the original for a copy that is %s", async (_how, copy) => {
+    const setup = fixture();
+    await askedOnce(setup);
+
+    await confirm(setup.tool, {
+      entityType: "project",
+      title: "River Atlas",
+      source: { kind: "text", content: copy },
+      fields: { year: 2019 },
+    });
+    expect(savedContent(setup)).toEqual([pasted]);
+  });
+
+  test("saves the original for a copy given as a whole document", async () => {
+    const setup = fixture();
+    await askedOnce(setup);
+
+    await confirm(setup.tool, {
+      entityType: "project",
+      source: {
+        kind: "document",
+        document: `---\ntitle: River Atlas\nstatus: published\ndescription: Something the model wrote itself.\n---\n\n${pasted}`,
+      },
+      fields: { year: 2019 },
+    });
+    expect(savedContent(setup)).toEqual([pasted]);
+  });
+
   test("leaves creates of other types alone", async () => {
     const setup = fixture();
     await askedOnce(setup);
@@ -643,14 +763,15 @@ describe("PendingCreateTexts", () => {
     let now = 0;
     const pending = new PendingCreateTexts(() => now);
     const source = { kind: "text" as const, content: pasted };
+    const retyped = pasted.replace("town's", "town’s");
     pending.pin("conversation\u0000project", {
       source,
       content: pasted,
       question: "fields",
     });
     const retry = {
-      source: { kind: "text" as const, content: "retyped" },
-      content: "retyped",
+      source: { kind: "text" as const, content: retyped },
+      content: retyped,
       resolvedMessageId: undefined,
     };
     expect(pending.resolve("conversation\u0000project", retry)).toEqual({

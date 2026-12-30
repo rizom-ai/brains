@@ -130,7 +130,8 @@ const versionPayloadSchema = z.object({
   id: z.string().min(1),
   language: z.string().min(1),
   texts: z.record(z.string(), z.unknown()),
-  baseContentHash: z.string().optional(),
+  /** The version the entry was opened with; null when it had none yet. */
+  baseContentHash: z.string().nullable().default(null),
 });
 
 /** A language tag as written canonically ("zh-tw" is "zh-TW"). */
@@ -389,10 +390,8 @@ export async function handleSaveVersion(
       existing.visibility === original.visibility
     )
       return jsonResponse({ entityId: versionId, skipped: true });
-    if (
-      payload.baseContentHash !== undefined &&
-      payload.baseContentHash !== existing.contentHash
-    )
+    // Nor is one changed, or first written, since then written over.
+    if (payload.baseContentHash !== existing.contentHash)
       return staleVersion(existing);
     const result = await context.entityService.updateEntity({
       entity: {

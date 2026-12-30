@@ -126,7 +126,7 @@ async function routeAttachment(
       placeholder: {
         content: pending.content,
         metadata: pending.metadata,
-        generationStub: true as const,
+        generationStub: "generation" as const,
       },
     }),
     job: {

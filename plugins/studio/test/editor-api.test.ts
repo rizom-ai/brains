@@ -3531,6 +3531,50 @@ describe("studio image details", () => {
     });
   });
 
+  it.each(["generated", undefined])(
+    "leaves who wrote the alt text (%s) as it is when only the title changes",
+    async (altSource) => {
+      const { shell, plugin, cookie } = await detailsShell();
+      const harbor = (): Promise<BaseEntity | null> =>
+        shell.getEntityService().getEntityRaw({
+          entityType: "image",
+          id: "harbor",
+          visibilityScope: "restricted",
+          source: true,
+        });
+      const image = await harbor();
+      if (!image) throw new Error("No image");
+      const { altSource: _written, ...metadata } = image.metadata;
+      await shell.getEntityService().updateEntity({
+        entity: {
+          ...image,
+          metadata: { ...metadata, ...(altSource && { altSource }) },
+        },
+      });
+
+      const response = await findRoute(
+        plugin,
+        "/studio/api/image-details",
+        "PUT",
+      ).handler(
+        apiRequest("/studio/api/image-details", {
+          cookie,
+          method: "PUT",
+          body: {
+            id: "harbor",
+            title: "Our harbor",
+            alt: "Fishing boats moored at dawn",
+          },
+        }),
+      );
+
+      expect(response.status).toBe(200);
+      const stored = await harbor();
+      expect(stored?.metadata["title"]).toBe("Our harbor");
+      expect(stored?.metadata["altSource"]).toBe(altSource);
+    },
+  );
+
   it("refuses the later of two saves of the same title and alt text", async () => {
     await expectLaterSaveRefused(await detailsShell(), {
       type: "image",

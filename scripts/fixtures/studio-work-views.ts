@@ -196,7 +196,7 @@ export async function createWorkViewFixtures(
         pluginsWithAttention: workspaces.pluginsWithAttention(),
         contributions: await registry.load(actor),
         failedJobs: registry
-          .listActivity()
+          .listActivity(actor.visibilityScope)
           .filter((item) => item.tone === "error"),
         drafts: entries.filter((entry) => "updated" in entry),
         published: entries.filter((entry) => "publishedAt" in entry),

@@ -87,7 +87,8 @@ export const caseStudy: EntityDefinition<
     restatingMetadata(
       defineEntity({
         type: "case-study",
-        purpose: "A portfolio case study.",
+        purpose:
+          "A portfolio project or case study. Can be rendered as a printable PDF or a social image.",
         metadata: caseStudyMetadataSchema,
         markdown: caseStudyMarkdown,
         config: { projectionSourceRole: "secondary" },

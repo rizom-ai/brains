@@ -6,36 +6,42 @@ import {
   peerAnswerCards,
   peerAnswerError,
   peerPassage,
-  replaceSelection,
+  replacePassage,
   pageQuery,
 } from "./ask-panel-model";
 
 const body = "One. The usual reason is privacy. Three.";
 const selection = { from: 5, to: 33, text: "The usual reason is privacy." };
+const passage = { ...selection, body };
 
 // Replace selection changes only the draft, and only what was selected.
-describe("replacing the selection", () => {
-  it("replaces the selected passage where it still stands", () => {
-    expect(replaceSelection(body, selection, "Privacy is the excuse.")).toBe(
+describe("replacing the passage a question was about", () => {
+  it("replaces it where it still stands", () => {
+    expect(replacePassage(body, passage, "Privacy is the excuse.")).toBe(
       "One. Privacy is the excuse. Three.",
     );
   });
 
-  it("finds the passage once the text before it has changed", () => {
+  it("finds it once the text around it has changed", () => {
     expect(
-      replaceSelection(`Zero. ${body}`, selection, "Privacy is the excuse."),
+      replacePassage(`Zero. ${body}`, passage, "Privacy is the excuse."),
     ).toBe("Zero. One. Privacy is the excuse. Three.");
+    expect(
+      replacePassage(`Zero. ${body} Four.`, passage, "Privacy is the excuse."),
+    ).toBe("Zero. One. Privacy is the excuse. Three. Four.");
   });
 
-  it("refuses when the passage is gone or appears twice", () => {
-    expect(replaceSelection("Rewritten.", selection, "x")).toBeNull();
+  it("refuses when it is gone, or cannot be told from another", () => {
+    expect(replacePassage("Rewritten.", passage, "x")).toBeNull();
+    const twice = `${body} ${selection.text}`;
     expect(
-      replaceSelection(
-        "The usual reason is privacy. The usual reason is privacy.",
-        { from: 1, to: 29, text: selection.text },
+      replacePassage(
+        `One.${selection.text} Three.`,
+        { ...selection, body: twice },
         "x",
       ),
     ).toBeNull();
+    expect(replacePassage(`Zero. ${twice} Four.`, passage, "x")).toBeNull();
   });
 });
 

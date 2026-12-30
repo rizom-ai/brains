@@ -166,7 +166,7 @@ export function useEditorActions(input: EditorActionsInput): EditorActions {
             return {
               language,
               texts: editor.versions?.[language] ?? {},
-              ...(stored && { baseContentHash: stored.contentHash }),
+              baseContentHash: stored?.contentHash ?? null,
             };
           })
         : [];
