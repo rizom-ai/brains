@@ -18,6 +18,7 @@ import {
 } from "react";
 import { CHAT_UPLOAD_GUIDANCE } from "./studio-chat-contracts";
 import type { ChatUploadAttempt } from "./studio-chat-contracts";
+import type { ChatAttaching } from "./use-chat-handoff";
 
 function fitMessage(input: HTMLTextAreaElement): void {
   // Measuring at `auto` briefly shrinks a multiline field. Keep the form's
@@ -39,6 +40,8 @@ export function Composer(props: {
   draft: string;
   uploads: ChatUploadResponse[];
   uploadAttempts: ChatUploadAttempt[];
+  /** The item the message is about, which it waits for. */
+  attaching?: ChatAttaching | undefined;
   onRetryUpload: (attempts: ChatUploadAttempt[]) => void;
   onDismissUpload: (id: string) => void;
   sending: boolean;
@@ -92,7 +95,9 @@ export function Composer(props: {
     props.allowFiles !== false &&
     !props.locked &&
     !props.sending &&
-    !props.uploading;
+    !props.uploading &&
+    // The message moves to the item's conversation once that is there.
+    (!props.attaching || props.attaching.failure !== undefined);
   const [dragging, setDragging] = useState(false);
   const attach = props.allowFiles !== false && (
     <label
@@ -194,7 +199,9 @@ export function Composer(props: {
             Drop to attach files
           </span>
         )}
-        {(props.uploadAttempts.length > 0 || props.uploads.length > 0) && (
+        {(props.attaching !== undefined ||
+          props.uploadAttempts.length > 0 ||
+          props.uploads.length > 0) && (
           <div
             className={chatClass(
               "studio-chat-upload-strip",
@@ -212,9 +219,22 @@ export function Composer(props: {
               aria-label={
                 props.uploadAttempts.length > 0
                   ? "File upload progress"
-                  : "Attached files"
+                  : props.attaching
+                    ? "Attachment progress"
+                    : "Attached files"
               }
             >
+              {props.attaching && (
+                <AttachingItem
+                  item={props.attaching}
+                  disabled={
+                    props.uploading ||
+                    props.uploadAttempts.length > 0 ||
+                    props.sending ||
+                    props.locked
+                  }
+                />
+              )}
               {props.uploadAttempts.map((attempt) => (
                 <li
                   key={attempt.id}
@@ -417,6 +437,7 @@ export function Composer(props: {
               disabled={
                 props.uploading ||
                 props.uploadAttempts.length > 0 ||
+                props.attaching !== undefined ||
                 (!props.draft.trim() && props.uploads.length === 0)
               }
             >
@@ -443,6 +464,56 @@ export function Composer(props: {
           : "Enter to send · Shift+Enter for a new line"}
       </small>
     </footer>
+  );
+}
+
+/** The item a message waits for, and what to do when it was not attached. */
+function AttachingItem({
+  item,
+  disabled,
+}: {
+  item: ChatAttaching;
+  disabled: boolean;
+}): ReactElement {
+  const { label, failure } = item;
+  return (
+    <li className={chatClass("studio-chat-upload", chatLayout.upload)}>
+      <div className={chatClass("", chatLayout.uploadName)}>
+        {failure === undefined ? (
+          <>
+            <span role="status">Attaching “{label}”…</span>
+            <progress aria-label={`Attaching ${label}`} />
+          </>
+        ) : (
+          <span role="alert">
+            “{label}” is not attached: {failure}
+          </span>
+        )}
+      </div>
+      {failure !== undefined && (
+        <>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            xstyle={chatLayout.toolbarButton}
+            disabled={disabled}
+            onClick={item.retry}
+          >
+            Try again
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            xstyle={chatLayout.toolbarButton}
+            onClick={item.drop}
+          >
+            Ask without it
+          </Button>
+        </>
+      )}
+    </li>
   );
 }
 

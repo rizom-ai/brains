@@ -203,7 +203,12 @@ describe("JSON writes", () => {
         ),
       (): Promise<unknown> => api.updateEntity({ ...entry, frontmatter: {} }),
       (): Promise<unknown> =>
-        api.saveTranslation({ ...entry, language: "nl", texts: {} }),
+        api.saveTranslation({
+          ...entry,
+          language: "nl",
+          texts: {},
+          baseContentHash: null,
+        }),
       (): Promise<unknown> =>
         api.readFormFile({
           file: { name: "f.txt", text: "x" },

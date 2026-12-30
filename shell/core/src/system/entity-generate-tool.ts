@@ -4,6 +4,7 @@ import type {
 } from "@brains/entity-service";
 import {
   buildGenerationStubEntity,
+  discardUnqueued,
   permissionToVisibilityScope,
   resolveEntityOrError,
 } from "@brains/entity-service";
@@ -328,7 +329,7 @@ async function executePromptGenerate(
     const result = await entityService.createEntity({
       entity: stub,
       options: {
-        generationStub: true,
+        generationStub: "generation",
         deduplicateId: true,
         ...(eventContext ? { eventContext } : {}),
       },
@@ -379,22 +380,20 @@ async function executePromptGenerate(
     };
   } catch (error) {
     // No job will ever fill the stub; left behind it would stay "generating".
-    await entityService
-      .deleteEntity({
+    const reason = getErrorMessage(error, "Failed to queue generation job");
+    await discardUnqueued(entityService, {
+      entityType: createInput.entityType,
+      id: resolvedEntityId,
+      adapter: services.entityRegistry.getAdapter(createInput.entityType),
+      reason,
+    }).catch((cleanupError: unknown) => {
+      services.logger.warn("Failed to take back an unqueued generation stub", {
         entityType: createInput.entityType,
-        id: resolvedEntityId,
-      })
-      .catch((cleanupError: unknown) => {
-        services.logger.warn("Failed to remove unqueued generation stub", {
-          entityType: createInput.entityType,
-          entityId: resolvedEntityId,
-          error: cleanupError,
-        });
+        entityId: resolvedEntityId,
+        error: cleanupError,
       });
-    return {
-      success: false,
-      error: getErrorMessage(error, "Failed to queue generation job"),
-    };
+    });
+    return { success: false, error: reason };
   }
 }
 
@@ -756,7 +755,7 @@ export function createEntityGenerateTool(services: SystemServices): Tool {
 
   return createSystemTool(
     "generate",
-    "Generate durable content or artifacts. Requires confirmation: calling this tool without confirmed is how you request it, so when the user asks to create, write, draft, or generate new durable content without supplying final exact content, call it instead of drafting the content in chat, asking for separate prose approval, or saying 'I can generate it if you want' or 'I need to queue it first'. Critical: broad or underspecified topical generation uses operation.kind prompt with no source field, also in the same turn after an optional search finds no source; preserve the user's wording as the prompt and do not stop to ask what details to highlight. Critical: to generate from an existing source such as 'my latest blog post', resolve it with read/search/list tools unless the user gives an exact entity id in quotes, then call operation.kind prompt-from-source right away, for example { kind: 'prompt-from-source', entityType: 'newsletter', source: { entityType: 'post', entityId: '...' }, prompt: '...' }. For the latest published/blog source, use system_list on that type (blog posts: entityType post) and choose the newest candidate by publishedAt, not updated/created or semantic search order; do not stop with prose like 'I found it and can generate it' or 'if that is the one you mean.' Never invent source IDs, use brain-character/profile, uploads, filenames, guessed ids, or placeholders as source refs. Turning an existing entity into another type ('turn my note X into a post') keeps its text and is not generation: call system_create with source.kind entity, also after a search resolves it. Turning an uploaded file into a note is extraction too: system_create on the upload with transform extract-markdown, never generation, however little text it holds. Use system_create as well for saving/importing existing text, URLs, uploads, prior assistant responses, or raw uploaded files. Critical: for a request to generate a post/social-post/newsletter/etc. with a cover image, call only the prompt generation first; call cover-image only once the target entity exists after confirmation, never guess its future id, and never use standalone-image as a substitute for a requested cover. When a cover-image request names the target's exact id in quotes or a search/get resolves a clear target, call cover-image in the same turn; do not stop after saying you found the entity. Use attachment for source-derived artifacts: attachmentType og-image for OG/social preview renders (the provider updates ogImageId), carousel for deck carousel PDFs, printable for post/project PDFs. Call it immediately for save/render requests, with replace:true for regenerate/replace/refresh, instead of saying you can queue it later. To attach a generated artifact to another entity, generate the artifact first in the same turn — do not ask whether they mean an existing artifact when the source entity is explicit or given as a quoted id such as deck `distributed-systems-primer` — and update the target only after the real artifact ID exists.",
+    "Generate durable content or artifacts. Requires confirmation: calling this tool without confirmed is how you request it, so when the user asks to create, write, draft, or generate new durable content without supplying final exact content, call it instead of drafting the content in chat, asking for separate prose approval, or saying 'I can generate it if you want' or 'I need to queue it first'. Critical: broad or underspecified topical generation uses operation.kind prompt with no source field, also in the same turn after an optional search finds no source; preserve the user's wording as the prompt and do not stop to ask what details to highlight. Critical: to generate from an existing source such as 'my latest blog post', resolve it with read/search/list tools unless the user gives an exact entity id in quotes, then call operation.kind prompt-from-source right away, for example { kind: 'prompt-from-source', entityType: 'newsletter', source: { entityType: 'post', entityId: '...' }, prompt: '...' }. For the latest published/blog source, use system_list on that type (blog posts: entityType post) and choose the newest candidate by publishedAt, not updated/created or semantic search order; do not stop with prose like 'I found it and can generate it' or 'if that is the one you mean.' Never invent source IDs, use brain-character/profile, uploads, filenames, guessed ids, or placeholders as source refs. Turning an existing entity into another type ('turn my note X into a post') keeps its text and is not generation: call system_create with source.kind entity, also after a search resolves it. Turning an uploaded file into a note is extraction too: system_create on the upload with transform extract-markdown, never generation, however little text it holds. Use system_create as well for saving/importing existing text, URLs, uploads, prior assistant responses, or raw uploaded files. Critical: for a request to generate a post/social-post/newsletter/etc. with a cover image, call only the prompt generation first; call cover-image only once the target entity exists after confirmation, never guess its future id, and never use standalone-image as a substitute for a requested cover. When a cover-image request names the target's exact id in quotes or a search/get resolves a clear target, call cover-image in the same turn; do not stop after saying you found the entity. Use attachment for source-derived artifacts: attachmentType og-image for OG/social preview renders (the provider updates ogImageId), carousel for deck carousel PDFs, printable for post and case-study PDFs. Call it immediately for save/render requests, with replace:true for regenerate/replace/refresh, instead of saying you can queue it later. To attach a generated artifact to another entity, generate the artifact first in the same turn — do not ask whether they mean an existing artifact when the source entity is explicit or given as a quoted id such as deck `distributed-systems-primer` — and update the target only after the real artifact ID exists.",
     generateInputSchema,
     async (input, toolContext) => {
       const unknown = await noteWrittenFrom(services, input);
@@ -819,7 +818,7 @@ export function createEntityGenerateTool(services: SystemServices): Tool {
       visibility: "trusted",
       sideEffects: "writes",
       keepsToPlace: true,
-      localDescription: `Generate durable content or artifacts. Call without confirmed to request confirmation; do not draft, defer or request prose approval. For a topic use operation.kind prompt with original wording, no source, even after an empty search. For a named source, resolve it first unless given an exact quoted entity ID, then immediately use prompt-from-source. Latest published post: system_list entityType post, newest publishedAt, not updated/created or semantic order. Never guess source IDs or use identity/profile, filenames or uploads as references. Save supplied material with system_create, also for conversions (source.kind entity) and uploaded notes (transform extract-markdown). Existing cover image ID: use system_update fields.coverImageId, never generate. For a NEW cover only, generate the target first if needed, then request cover-image immediately with its ID, not standalone-image. Use attachment with attachmentType og-image, carousel or printable immediately for social previews, deck carousel or post/project PDFs, replace:true for regeneration. Generate artifacts before linking them to other entities with their real IDs.`,
+      localDescription: `Generate durable content or artifacts. Call without confirmed to request confirmation; do not draft, defer or request prose approval. For a topic use operation.kind prompt with original wording, no source, even after an empty search. For a named source, resolve it first unless given an exact quoted entity ID, then immediately use prompt-from-source. Latest published post: system_list entityType post, newest publishedAt, not updated/created or semantic order. Never guess source IDs or use identity/profile, filenames or uploads as references. Save supplied material with system_create, also for conversions (source.kind entity) and uploaded notes (transform extract-markdown). Existing cover image ID: use system_update fields.coverImageId, never generate. For a NEW cover only, generate the target first if needed, then request cover-image immediately with its ID, not standalone-image. Use attachment with attachmentType og-image, carousel or printable immediately for social previews, deck carousel or post and case-study PDFs, replace:true for regeneration. Generate artifacts before linking them to other entities with their real IDs.`,
       outputSchema: createOutputSchema.loose(),
     },
   );

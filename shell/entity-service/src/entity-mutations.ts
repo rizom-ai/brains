@@ -344,7 +344,9 @@ export class EntityMutations {
           groups: entity.groups ?? null,
           fromBrains: entity.fromBrains ?? null,
           quotedBrains: plan.quotedBrains.length ? plan.quotedBrains : null,
-          generationStub: options?.generationStub ? allocatedStub(plan) : null,
+          generationStub: options?.generationStub
+            ? allocatedStub(plan, options.generationStub)
+            : null,
           metadata,
           created: new Date(entity.created).getTime(),
           updated: new Date(entity.updated).getTime(),

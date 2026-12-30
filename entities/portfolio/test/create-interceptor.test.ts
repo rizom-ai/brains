@@ -155,7 +155,7 @@ describe("the project create routes", () => {
     expect(result).toMatchObject({
       kind: "question",
       asks: "fields",
-      question: "Which year did this project begin?",
+      question: "Which year did the project in this case study begin?",
     });
     if (result.kind !== "question") throw new Error("Expected a question");
     expectUserFacing(result.question);

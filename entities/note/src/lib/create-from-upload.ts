@@ -66,6 +66,7 @@ export const noteFromUpload: EntityCreateRoute<typeof noteMetadataSchema> = {
           ...(input.visibility !== undefined && {
             visibility: input.visibility,
           }),
+          generationStub: "upload",
           deduplicate: true,
         },
         job: {

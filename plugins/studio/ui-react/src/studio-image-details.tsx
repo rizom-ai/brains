@@ -33,7 +33,7 @@ const SOURCE_NOTE: Record<ImageDetails["altSource"], string> = {
 
 /**
  * An image a field refers to, opened with its preview, title and alt text.
- * Saving makes the alt text the owner's.
+ * Changing the alt text makes it the owner's.
  */
 export function StudioImageDetails(props: {
   imageId: string;
@@ -129,14 +129,16 @@ function ImageDetailsPanel(
         baseVersion: details.version,
         ...(audience && { audience }),
       });
-      // Saved, whether or not it can be read back.
+      // Saved, whether or not it can be read back. Alt text saved as it was
+      // is still whose it was, as the brain keeps it.
       const reloaded = await api.media
         .fetchImageDetails(details.id)
         .catch((): ImageDetails => ({
           ...details,
           title,
           alt,
-          altSource: "owner",
+          altSource:
+            alt.trim() === details.alt.trim() ? details.altSource : "owner",
           version,
         }));
       setShared(undefined);

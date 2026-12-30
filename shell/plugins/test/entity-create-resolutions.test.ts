@@ -267,11 +267,9 @@ describe("a queued create", () => {
     });
   });
 
-  it("leaves no placeholder behind when its job is refused, and keeps a record it reused", async () => {
+  it("marks a placeholder with words in it failed when its job is refused, and leaves a record it reused as it is", async () => {
     const { shell, service } = await install();
-    const queue = shell.getJobQueueService();
-    const enqueue = queue.enqueue;
-    queue.enqueue = async (): Promise<string> => {
+    shell.getJobQueueService().enqueue = async (): Promise<string> => {
       throw new Error("database is locked");
     };
     const read = (): Promise<unknown> =>
@@ -279,19 +277,14 @@ describe("a queued create", () => {
     answer = (context): { readonly refuse: string } => queued(context);
 
     await expect(create(shell)).rejects.toThrow("database is locked");
-    expect(await read()).toBeNull();
-
-    await service.createEntity({
-      entity: {
-        id: "dot",
-        entityType: "scan",
-        content: "done",
-        metadata: { title: "Dot", status: "draft" },
-      },
+    const failed = await read();
+    expect(failed).toMatchObject({
+      content: "pending",
+      metadata: { title: "Dot", status: "failed" },
     });
+
     await expect(create(shell)).rejects.toThrow("database is locked");
-    expect(await read()).not.toBeNull();
-    queue.enqueue = enqueue;
+    expect(await read()).toEqual(failed);
   });
 
   it("attributes the job to the caller when asked", async () => {
@@ -375,7 +368,7 @@ describe("a queued create attributed as data processing in the caller's channel"
 });
 
 describe("a queued create that lands beside a taken id", () => {
-  it("removes only what it wrote when its job is refused", async () => {
+  it("takes back only the empty one it wrote when its job is refused", async () => {
     const { shell, service } = await install();
     shell.getJobQueueService().enqueue = async (): Promise<string> => {
       throw new Error("database is locked");
@@ -392,8 +385,9 @@ describe("a queued create that lands beside a taken id", () => {
       entityRuntime(context).queued({
         entityId: "dot",
         placeholder: {
-          content: "pending",
+          content: "",
           metadata: { title: "Dot", status: "pending" },
+          generationStub: "generation",
           deduplicate: true,
         },
         job: {

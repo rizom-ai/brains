@@ -3,6 +3,7 @@ import type { CreateQuestion } from "@brains/entity-service";
 import type { ToolContext } from "@brains/mcp-service";
 import type { z } from "@brains/utils/zod";
 import type { createInputSchema } from "./schemas";
+import { isCopyOf } from "./text-copy";
 
 type CreateSource = z.infer<typeof createInputSchema>["source"];
 
@@ -43,6 +44,9 @@ function pinnedText(
 
 const PIN_LIFETIME_MS = 30 * 60 * 1000;
 
+/** The longest message still read as the answer to a question. */
+const ANSWER_MAX_LENGTH = 400;
+
 /** Slide separators a writer adds when told where a deck's slides break. */
 const SEPARATOR_LINE = /^[ \t]*---[ \t]*$/gm;
 
@@ -62,14 +66,36 @@ function pinnedMessageId(source: CreateSource): string | undefined {
   return source.kind === "user-message" ? source.messageId : undefined;
 }
 
+/** Whether a retry selects its own part of a message, not the pinned one's. */
+function selectsAnew(source: CreateSource, pinned: CreateSource): boolean {
+  if (source.kind !== "user-message") return false;
+  const { startAfter, endBefore } = source;
+  if (!startAfter && !endBefore) return false;
+  return (
+    pinned.kind !== "user-message" ||
+    startAfter !== pinned.startAfter ||
+    endBefore !== pinned.endBefore
+  );
+}
+
+/** Whether the latest message, as a retry selects it, is the user's answer. */
+function isAnswer(pending: PendingText, retry: RetrySource): boolean {
+  const length = retry.content?.length ?? 0;
+  return (
+    length <= ANSWER_MAX_LENGTH &&
+    length * 2 < pending.content.length &&
+    !selectsAnew(retry.source, pending.source)
+  );
+}
+
 /**
  * Verbatim text survives a clarifying question. When a type asks the user
  * something before a create is confirmed (a project's year, a doc's
  * section, where a deck's slides break), the text it was given is pinned
- * per caller, audience, conversation and type. The retry saves those bytes,
- * whatever the model resends: its own copy of the text, or the latest
- * message, which holds the answer. Only new text the user pastes, or
- * separators added after a slide-break question, replace the original.
+ * per caller, audience, conversation and type. The retry saves those bytes
+ * when the model resends its own copy of the text, or the latest message,
+ * which holds the answer. Any other text is saved as given and ends the pin.
+ * Separators added after a slide-break question are saved as given too.
  */
 export class PendingCreateTexts {
   private readonly pins = new Map<string, PendingText>();
@@ -105,19 +131,25 @@ export class PendingCreateTexts {
   }
 
   /**
-   * A retry whose boundaries only fit the original message: the latest
-   * message, which holds the answer, does not contain them. Save the
-   * original instead of failing the retry.
+   * For a retry whose boundaries the latest message, which holds the answer,
+   * does not contain: the same selection in the original message, and the
+   * original to save when they fit there.
    */
-  resolveUnresolvable(
+  fromOriginal(
     key: string,
     source: CreateSource,
-  ): Extract<RetryResolution, { kind: "pinned" }> | undefined {
+  ):
+    | {
+        source: CreateSource;
+        pinned: Extract<RetryResolution, { kind: "pinned" }>;
+      }
+    | undefined {
     const pending = this.live(key);
-    if (!pending || source.kind !== "user-message" || source.messageId) {
+    const messageId = pending && pinnedMessageId(pending.source);
+    if (!messageId || source.kind !== "user-message" || source.messageId) {
       return undefined;
     }
-    return pinnedText(pending);
+    return { source: { ...source, messageId }, pinned: pinnedText(pending) };
   }
 
   resolve(key: string, retry: RetrySource): RetryResolution {
@@ -143,15 +175,16 @@ export class PendingCreateTexts {
     if (withSlideBreaks(pending, retry.content)) {
       return { kind: "as-given" };
     }
-    if (retry.source.kind === "text" || retry.source.kind === "document")
-      return pinnedText(pending);
+    if (retry.source.kind === "text" || retry.source.kind === "document") {
+      if (isCopyOf(retry.content, pending.content)) return pinnedText(pending);
+      this.pins.delete(key);
+    }
     if (
       retry.source.kind === "user-message" &&
       retry.resolvedMessageId !== pinnedId
     ) {
       // The latest message: the user's short answer, or new text they pasted.
-      if (retry.content.length * 2 < pending.content.length)
-        return pinnedText(pending);
+      if (isAnswer(pending, retry)) return pinnedText(pending);
       this.pins.delete(key);
     }
     return { kind: "as-given" };

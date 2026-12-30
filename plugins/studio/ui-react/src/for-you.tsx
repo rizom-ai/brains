@@ -21,10 +21,15 @@ export function ForYou({
 }): ReactElement | null {
   const { items, isPartial, mark } = useForYou(apiPath);
   const [showsAll, showAll] = useState(false);
-  const [last, setLast] = useState<{ item: ForYouItem; failed: boolean }>();
+  /** What was last marked done (on) or taken back, and whether it was saved. */
+  const [last, setLast] = useState<{
+    item: ForYouItem;
+    on: boolean;
+    failed: boolean;
+  }>();
   const set = async (item: ForYouItem, on: boolean): Promise<void> => {
     const isKept = (await mark?.(item.key, on)) ?? false;
-    setLast(on || !isKept ? { item, failed: !isKept } : undefined);
+    setLast(on || !isKept ? { item, on, failed: !isKept } : undefined);
   };
   if (items.length === 0 && !isPartial && !last) return null;
   const shown = showsAll ? items : items.slice(0, SHOWN);
@@ -72,7 +77,19 @@ export function ForYou({
         </Button>
       )}
       <div role="status" className={chatClass("", roomStyles.forYouNote)}>
-        {last?.failed && "That was not saved. Try it again."}
+        {last?.failed && (
+          <>
+            That was not saved.{" "}
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              onClick={() => void set(last.item, last.on)}
+            >
+              Try it again
+            </Button>
+          </>
+        )}
         {last && !last.failed && (
           <>
             Done.{" "}

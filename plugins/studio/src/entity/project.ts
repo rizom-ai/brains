@@ -85,7 +85,7 @@ export const projectEntity: EntityDefinition<"project", typeof projectFields> =
     defineEntity({
       type: "project",
       purpose:
-        "A work project brief with a goal and working instructions. Its resources and cards share one exact grouping value. Not a published portfolio case study.",
+        "A work project brief with a goal and working instructions. Its resources and cards share one exact grouping value. Not a portfolio project, which is a case study.",
       // The brief defines a binding; it is not itself a resource in every grouping.
       classification: "system",
       metadata: projectFields,

@@ -347,15 +347,18 @@ export async function isUploadRefInConversation(
 export interface FailedCreateTarget {
   entityType: string;
   id: string;
+  /** The store's proof that it is empty and untouched, checked again as it goes. */
+  proof: string;
 }
 
 /**
  * Check the id a create or generation will take. An existing entity there is
- * refused: the caller wants system_update, or `replace` for a new copy. A
- * placeholder whose processing failed (`status: failed`) is not content to
- * update but an attempt to retry: for a caller who may delete it (an Admin
- * the delete policy allows), it is returned to be replaced, so the retry is
- * saved under the same id.
+ * refused: the caller wants system_update, or `replace` for a new copy. So
+ * is one marked failed that holds what somebody wrote, as a post whose
+ * publication failed does. Only an empty placeholder the store proves to be
+ * the brain's own is an attempt to retry: for a caller who may delete it (an
+ * Admin the delete policy allows), it is returned to be replaced, so the
+ * retry is saved under the same id.
  */
 export async function resolveCreateTarget(
   services: SystemServices,
@@ -371,17 +374,17 @@ export async function resolveCreateTarget(
   if (target.replace || !target.candidateId) {
     return { kind: "ok", value: undefined };
   }
-  const existing = await services.entityService.getEntity({
+  const request = {
     entityType: target.entityType,
     id: target.candidateId,
     visibilityScope: permissionToVisibilityScope(
       toolContext.userPermissionLevel,
     ),
-  });
+  };
+  const existing = await services.entityService.getEntity(request);
   if (!existing) return { kind: "ok", value: undefined };
   // Replacing deletes, so it takes the authority system_delete takes.
-  if (
-    existing.metadata["status"] === "failed" &&
+  const proof =
     actingPermissionLevel(toolContext) === "admin" &&
     !(await entityActionRefusal(
       services,
@@ -389,31 +392,43 @@ export async function resolveCreateTarget(
       "delete",
       toolContext,
     ))
-  ) {
-    return {
-      kind: "ok",
-      value: { entityType: existing.entityType, id: existing.id },
-    };
+      ? await services.entityService.replaceableFailure(request)
+      : null;
+  if (proof !== null) {
+    const { entityType, id } = existing;
+    return { kind: "ok", value: { entityType, id, proof } };
   }
   return guardError(
     `A ${target.entityType} already exists for "${target.candidateId}". To change it, use system_update on that ${target.entityType} in this turn, without asking first; pass replace:true to ${target.copyHint}.`,
   );
 }
 
+/** The answer when a failed entry is no longer what was reviewed or proven. */
+export const failedEntryChanged: ToolResponse = {
+  success: false,
+  error: "The failed entry changed or is in use. Check it again.",
+};
+
 /** The confirmation line naming the failed placeholder a create replaces. */
 export function replacesFailedLine(target: FailedCreateTarget): string {
   return `Replaces: failed ${target.entityType} "${target.id}"`;
 }
 
-/** Remove the failed placeholder a confirmed create replaces. */
+/**
+ * Remove the failed placeholder a confirmed create replaces, as long as the
+ * store still proves it empty and untouched.
+ */
 export async function removeFailedTarget(
   services: SystemServices,
-  target: FailedCreateTarget | undefined,
+  { entityType, id, proof }: FailedCreateTarget,
 ): Promise<ToolResponse | undefined> {
-  if (!target) return undefined;
   try {
-    await services.entityService.deleteEntity(target);
-    return undefined;
+    const removed = await services.entityService.deleteEntity({
+      entityType,
+      id,
+      options: { replacedStub: proof },
+    });
+    return removed ? undefined : failedEntryChanged;
   } catch (error) {
     return {
       success: false,

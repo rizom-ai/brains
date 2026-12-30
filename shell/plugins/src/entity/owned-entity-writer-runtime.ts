@@ -2,6 +2,8 @@ import type { CallerAccess } from "@brains/content-service";
 import { SdkError, type ActorRef } from "@brains/contracts";
 import {
   assetRefSchema,
+  generationMachine,
+  generationState,
   internalFullScope,
   type BaseEntity,
   type ContentVisibility,
@@ -107,6 +109,22 @@ function parseOwnedMetadata(
     });
   }
   return parsed.data;
+}
+
+/** Whether a write says why the job of a still empty entry made nothing. */
+function recordsFailure(
+  stored: BaseEntity,
+  metadata: Readonly<Record<string, unknown>> | undefined,
+): boolean {
+  const state = generationState(stored);
+  return (
+    (generationMachine.can(state, "fail") ||
+      generationMachine.can(state, "failAgain")) &&
+    metadata?.["status"] === "failed" &&
+    [metadata["processingError"], metadata["error"]].some(
+      (reason) => typeof reason === "string",
+    )
+  );
 }
 
 function conflict(entityType: string, id: string): SdkError {
@@ -219,14 +237,12 @@ export function createOwnedEntityWriter<TCall extends OwnedWriteCall>(
         options: {
           expectedContentHash: record.contentHash,
           eventContext: call.eventContext,
-          ...(stored.metadata["status"] === "pending" &&
-            change.metadata?.["status"] === "failed" &&
-            typeof change.metadata["processingError"] === "string" && {
-              generationFailure: true,
-              ...(change.content === undefined && {
-                carriesNoReadContent: true,
-              }),
+          ...(recordsFailure(stored, change.metadata) && {
+            generationFailure: true,
+            ...(change.content === undefined && {
+              carriesNoReadContent: true,
             }),
+          }),
           ...(change.content !== undefined &&
             change.contentForm !== undefined && {
               contentForm: change.contentForm,

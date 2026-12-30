@@ -1,5 +1,8 @@
 import type { JobContract } from "@brains/contracts";
-import type { CreateResultAttachment } from "@brains/entity-service";
+import type {
+  CreateResultAttachment,
+  StubSource,
+} from "@brains/entity-service";
 import type { z } from "@brains/utils/zod";
 import type { EntityVisibility } from "./entity-storage-contract";
 
@@ -45,8 +48,8 @@ export interface QueuedCreate {
     | {
         readonly content: string;
         readonly metadata: Readonly<Record<string, unknown>>;
-        /** An empty generated asset, not an upload or enrichment job. */
-        readonly generationStub?: true;
+        /** What fills it, when it holds nothing until then. */
+        readonly generationStub?: StubSource;
         /** Unset, the store's default; set, a record that exists at another is refused. */
         readonly visibility?: EntityVisibility | undefined;
         /**

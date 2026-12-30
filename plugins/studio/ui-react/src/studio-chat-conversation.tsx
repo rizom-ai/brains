@@ -28,6 +28,7 @@ import type { ChatArchive } from "./use-chat-archive";
 import type { ChatCanvas } from "./use-chat-canvas";
 import type { ChatDelete } from "./use-chat-delete";
 import type { ChatDraft } from "./use-chat-draft";
+import type { ChatAttaching } from "./use-chat-handoff";
 import type { ChatReadersState } from "./use-chat-readers";
 import type { ChatSessions } from "./use-chat-sessions";
 import type { ChatStream } from "./use-chat-stream";
@@ -65,6 +66,8 @@ export function StudioChatConversation(
     >;
     composer: ChatDraft;
     uploading: ChatUploads;
+    /** The item the question is about, while it is not attached. */
+    attaching: ChatAttaching | undefined;
     run: ChatStream;
     thread: ChatThread;
     canvas: ChatCanvas;
@@ -179,6 +182,7 @@ export function StudioChatConversation(
       sending ||
       uploading ||
       uploadAttempts.length ||
+      props.attaching ||
       (!text.trim() && !uploads.length)
     )
       return;
@@ -381,6 +385,7 @@ export function StudioChatConversation(
         uploading={uploading}
         uploads={uploads}
         uploadAttempts={uploadAttempts}
+        attaching={props.attaching}
         onRetryUpload={(attempts) => void runUploads(attempts)}
         onDismissUpload={dismissAttempt}
         onDraft={setDraft}

@@ -71,6 +71,7 @@ type HomeSchema = z.ZodObject<
   {
     now: z.ZodISODateTime;
     needsYou: z.ZodArray<AttentionSchema>;
+    needsYouCount: z.ZodNumber;
     drafts: z.ZodArray<DraftSchema>;
     published: z.ZodArray<PublishedSchema>;
     status: z.ZodObject<
@@ -85,10 +86,15 @@ type HomeSchema = z.ZodObject<
   z.core.$strict
 >;
 
+/** How many things Home lists under "Needs you". */
+export const HOME_ATTENTION_LIMIT = 50;
+
 const homeSchema: HomeSchema = z.strictObject({
   /** When Home was composed, as an ISO timestamp; the page dates itself by it. */
   now: z.iso.datetime(),
-  needsYou: z.array(attentionSchema).max(50),
+  needsYou: z.array(attentionSchema).max(HOME_ATTENTION_LIMIT),
+  /** Everything that needs the person, also what the list has no line for. */
+  needsYouCount: z.number().int().nonnegative(),
   /** Drafts most recently edited first. */
   drafts: z.array(draftSchema).max(10),
   /** What went out, most recent first. */
