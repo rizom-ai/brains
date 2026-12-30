@@ -659,7 +659,10 @@ Key frontmatter/body:
 - `title`
 - `slug`
 - `coverImageId`
+- `generatedDescriptionHash`: the brain's mark on a description it wrote itself; it no longer fits once somebody edits the text
 - body `description`
+
+A series renamed on its members keeps its description, cover, and visibility, also when they are renamed one at a time. When the last member leaves, they go to the one newer series it joined, unless somebody wrote a description there. A text the brain wrote gives way to one a person wrote, never the other way around.
 
 ### `deck`
 
