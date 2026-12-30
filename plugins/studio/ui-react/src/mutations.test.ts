@@ -242,7 +242,7 @@ describe("saving an entry with its language versions", () => {
           texts: { title: "品牌測驗" },
           baseContentHash: "zh-1",
         },
-        { language: "fr", texts: { title: "Test" } },
+        { language: "fr", texts: { title: "Test" }, baseContentHash: null },
       ],
     });
 
@@ -276,7 +276,9 @@ describe("saving an entry with its language versions", () => {
       id: "brand-test",
       frontmatter: { title: "Brand test" },
       baseContentHash: "hash-1",
-      versions: [{ language: "fr", texts: { title: "Test" } }],
+      versions: [
+        { language: "fr", texts: { title: "Test" }, baseContentHash: null },
+      ],
       entryUnchanged: true,
     });
     expect(urls).toEqual(["/studio/api/translations"]);
@@ -295,7 +297,9 @@ describe("saving an entry with its language versions", () => {
       id: "brand-test",
       frontmatter: {},
       baseContentHash: "hash-1",
-      versions: [{ language: "fr", texts: { title: "Test" } }],
+      versions: [
+        { language: "fr", texts: { title: "Test" }, baseContentHash: null },
+      ],
     }).then(
       () => null,
       (error: unknown) => error,

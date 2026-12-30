@@ -469,7 +469,7 @@ describe("the declared refined note generation on the entity store", () => {
     if (!stub) throw new Error("Missing stub");
     await opened.service.createEntity({
       entity: { id: "failed-allocation", entityType: "refined-note", ...stub },
-      options: { generationStub: true },
+      options: { generationStub: "generation" },
     });
     reply = written;
     choice = { grouping: "projects", value: "Tides" };

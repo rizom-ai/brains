@@ -1,4 +1,8 @@
-import type { StudioHome, StudioHomeAttention } from "./home-contract";
+import {
+  HOME_ATTENTION_LIMIT,
+  type StudioHome,
+  type StudioHomeAttention,
+} from "./home-contract";
 import type {
   BrainFacts,
   LoadedContribution,
@@ -135,6 +139,30 @@ function jobAction(
     : { label: "See history", href: paths.history };
 }
 
+/**
+ * As many as Home lists, the most severe first. When there are more, the
+ * last line says how many, and leads to History.
+ */
+function listed(
+  needsYou: readonly StudioHomeAttention[],
+  history: string,
+): StudioHomeAttention[] {
+  const shown = needsYou.slice(0, HOME_ATTENTION_LIMIT - 1);
+  const [next, ...others] = needsYou.slice(shown.length);
+  if (!next) return shown;
+  if (others.length === 0) return [...shown, next];
+  return [
+    ...shown,
+    {
+      id: "home:more",
+      title: `${others.length + 1} more need you`,
+      severity: next.severity,
+      source: "Home",
+      action: { label: "See history", href: history },
+    },
+  ];
+}
+
 export function composeStudioHome(input: StudioHomeInput): StudioHome {
   const fromWorkspaces = input.workspaceAttention.flatMap((workspace) =>
     workspace.items.map((item): StudioHomeAttention => ({
@@ -166,7 +194,8 @@ export function composeStudioHome(input: StudioHomeInput): StudioHome {
   );
   return {
     now: input.now.toISOString(),
-    needsYou,
+    needsYou: listed(needsYou, input.paths.history),
+    needsYouCount: needsYou.length,
     drafts: input.drafts,
     published: input.published,
     status: statusLine(input.facts, input.paths.history),

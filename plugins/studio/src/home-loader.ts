@@ -127,7 +127,7 @@ export async function loadStudioHome(
     ]);
   const pluginsWithAttention = workspaces.pluginsWithAttention();
   const failedJobs = overview
-    .listActivity()
+    .listActivity(actor.visibilityScope)
     .filter((activity) => activity.tone === "error");
   // The pages of the plugins whose widgets show, and of the plugins whose
   // jobs failed, where those failures can be read and run again.

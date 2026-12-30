@@ -295,7 +295,9 @@ describe("Overview composition", () => {
         retryCount: 0,
       },
     });
-    expect(registry.listActivity()[0]?.source).toBe("site-builder:site-build");
+    expect(registry.listActivity("restricted")[0]?.source).toBe(
+      "site-builder:site-build",
+    );
   });
 
   it("lists failures in History beside everything else", async () => {
@@ -370,7 +372,8 @@ describe("Overview composition", () => {
       message: "word ".repeat(200),
     });
 
-    const description = registry.listActivity()[0]?.description ?? "";
+    const description =
+      registry.listActivity("restricted")[0]?.description ?? "";
     expect(description.length).toBeLessThanOrEqual(500);
     expect(description.endsWith("...")).toBe(true);
   });
@@ -389,7 +392,7 @@ describe("Overview composition", () => {
       },
     });
 
-    expect(registry.listActivity()[0]?.title).toBe(
+    expect(registry.listActivity("restricted")[0]?.title).toBe(
       "Newsletter dispatch completed",
     );
   });
@@ -409,7 +412,9 @@ describe("Overview composition", () => {
       });
     }
 
-    const titles = registry.listActivity().map((item) => item.title);
+    const titles = registry
+      .listActivity("restricted")
+      .map((item) => item.title);
     expect(titles).toHaveLength(30);
     expect(titles).not.toContain("last-month");
   });
@@ -467,10 +472,10 @@ describe("Overview composition", () => {
 
       const after = new StudioOverviewRegistry({ now, store });
       await after.restore();
-      expect(after.listActivity().map((item) => item.title)).toEqual(
-        before.listActivity().map((item) => item.title),
-      );
-      expect(after.listActivity()).toHaveLength(2);
+      expect(
+        after.listActivity("restricted").map((item) => item.title),
+      ).toEqual(before.listActivity("restricted").map((item) => item.title));
+      expect(after.listActivity("restricted")).toHaveLength(2);
     });
 
     it("forgets activity older than a week, in the store too", async () => {
@@ -491,7 +496,7 @@ describe("Overview composition", () => {
         store,
       });
       await after.restore();
-      expect(after.listActivity()).toHaveLength(0);
+      expect(after.listActivity("restricted")).toHaveLength(0);
       expect(store.records.size).toBe(0);
     });
 
@@ -516,9 +521,9 @@ describe("Overview composition", () => {
       });
       await registry.restore();
       await registry.settled();
-      expect(registry.listActivity().map((item) => item.title)).toEqual([
-        "still-shown",
-      ]);
+      expect(
+        registry.listActivity("restricted").map((item) => item.title),
+      ).toEqual(["still-shown"]);
       expect(failures.length).toBeGreaterThan(0);
     });
   });
@@ -559,7 +564,7 @@ it("names entity activity by its title and readable type", async () => {
     }),
   );
 
-  const [derived, deleted, updated] = registry.listActivity();
+  const [derived, deleted, updated] = registry.listActivity("restricted");
   expect(derived?.title).toBe("Design resilient systems");
   expect(derived?.metadata[0]).toBe("Skill updated");
   expect(updated?.title).toBe("Resilience Is Not Redundancy");
@@ -789,10 +794,15 @@ describe("Studio Overview workspace", () => {
     const cookie = await createSession(shell, "trusted");
     const plugin = studioPlugin();
     await plugin.register(shell);
+    const entity = createTestEntity("note", {
+      id: "field-log",
+      visibility: "shared",
+    });
+    shell.addEntities([entity]);
     await shell.getMessageBus().send({
       type: ENTITY_CHANNELS.updated,
       sender: "test",
-      payload: { entityType: "note", entityId: "field-log" },
+      payload: { entityType: "note", entityId: "field-log", entity },
     });
     await shell.getMessageBus().send({
       type: JOB_CHANNELS.progress,
@@ -847,7 +857,8 @@ describe("Studio Overview workspace", () => {
     expect(payload).toContain('"presentation":"log"');
     expect(payload).toContain("Site build completed");
     expect(payload).toContain("Newsletter dispatch failed");
-    expect(payload).toContain("Transport rejected the payload");
+    // A job's own words are for an Admin.
+    expect(payload).not.toContain("Transport rejected the payload");
     expect(payload).toContain('"title":"field-log"');
     expect(payload).toContain("Note updated");
   });
@@ -858,9 +869,15 @@ describe("Studio Overview workspace", () => {
     const plugin = studioPlugin();
     await plugin.register(shell);
 
+    const entity = createTestEntity("note", {
+      id: "synced-from-git",
+      visibility: "shared",
+    });
+    shell.addEntities([entity]);
     await shell.getMessageBus().deliverPeer(ENTITY_CHANNELS.created, {
       entityType: "note",
       entityId: "synced-from-git",
+      entity: { ...entity },
     });
 
     const response = await findRoute(plugin, "/studio/api/workspace").handler(

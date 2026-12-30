@@ -198,6 +198,13 @@ export interface RecordWithGroups {
   groups: string[];
 }
 
+/** The entries to ask about, and the scope of whoever asks. */
+export interface ReadableEntriesRequest {
+  entries: readonly Pick<BaseEntity, "entityType" | "id">[];
+  /** Fails closed, as every read does: none admits public entries alone. */
+  visibilityScope: ContentVisibility | undefined;
+}
+
 /** One visibility-scoped, mixed-type member page. */
 export interface EntityGroupingMembers {
   entities: BaseEntity[];
@@ -335,6 +342,13 @@ export interface EntityServiceClient extends ICoreEntityService, EntityUpdater {
   /** Every record that names a people group, whatever its visibility: for the
    * runtime to bring access in line, never for a reader. */
   listRecordsWithGroups(): Promise<RecordWithGroups[]>;
+  /**
+   * Which of these entries are stored now and within the scope, in one read
+   * that fetches no content. One left out is gone, or not theirs to read.
+   */
+  readableEntries(
+    request: ReadableEntriesRequest,
+  ): Promise<Pick<BaseEntity, "entityType" | "id">[]>;
   foldEntity(request: FoldEntityRequest): Promise<EntityMutationResult>;
   renameEntity(request: RenameEntityRequest): Promise<RenameEntityResult>;
   getEntityMutationReceipt(
@@ -358,6 +372,14 @@ export interface EntityServiceClient extends ICoreEntityService, EntityUpdater {
     request: ArtifactRequest,
     mentionedInChat: (id: string) => Promise<boolean>,
   ): Promise<ArtifactReview | null>;
+  /**
+   * The proof that this entry is an empty placeholder of the brain's own that
+   * failed, for `replacedStub` when a new attempt takes its place; null for
+   * any other entry.
+   */
+  replaceableFailure(
+    request: Pick<ArtifactRequest, "entityType" | "id" | "visibilityScope">,
+  ): Promise<string | null>;
   /**
    * One maintenance run: placeholders no job will fill are marked failed, and
    * a bounded page of unchanged failed ones is removed once they are old.

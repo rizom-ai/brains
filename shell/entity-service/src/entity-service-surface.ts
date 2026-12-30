@@ -14,6 +14,7 @@ import type {
   QueryGroupingUsageRequest,
 } from "./entity-grouping";
 import type {
+  ReadableEntriesRequest,
   RecordWithGroups,
   ArtifactRequest,
   ArtifactReview,
@@ -242,6 +243,12 @@ export abstract class EntityServiceSurface implements IEntityService {
     return this.reads.listRecordsWithGroups();
   }
 
+  public readableEntries(
+    request: ReadableEntriesRequest,
+  ): Promise<Pick<BaseEntity, "entityType" | "id">[]> {
+    return this.reads.readableEntries(request);
+  }
+
   public purgeEntityType(entityType: string): Promise<number> {
     return this.writes.purgeEntityType(entityType);
   }
@@ -271,6 +278,12 @@ export abstract class EntityServiceSurface implements IEntityService {
     mentionedInChat: (id: string) => Promise<boolean>,
   ): Promise<ArtifactReview | null> {
     return this.cleanup.reviewArtifact(request, mentionedInChat);
+  }
+
+  public replaceableFailure(
+    request: Pick<ArtifactRequest, "entityType" | "id" | "visibilityScope">,
+  ): Promise<string | null> {
+    return this.cleanup.replaceableFailure(request);
   }
 
   public expireGenerationStubs(

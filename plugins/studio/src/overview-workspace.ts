@@ -2,6 +2,7 @@ import {
   DECLARATIVE_STUDIO_WORKSPACE_RENDERER,
   entityCreatedChannel,
   entityDeletedChannel,
+  entityRenamedChannel,
   entityUpdatedChannel,
   safeParseRuntimeDashboardWidgetData,
   studioOverviewContributionSchema,
@@ -17,8 +18,13 @@ import {
   type StudioWorkspaceActor,
   type StudioWorkspaceRegistration,
   hasPermission,
+  internalFullScope,
   type ServiceRuntime,
 } from "@brains/sdk/internal/service-runtime";
+import {
+  isVisibleWithinScope,
+  type BaseEntity,
+} from "@brains/sdk/internal/entity-runtime";
 import {
   jobProgressChannel,
   type JobProgressEvent,
@@ -59,9 +65,13 @@ export type DescribeEntityActivity = (
   entityId: string,
 ) => EntityActivityDescription | Promise<EntityActivityDescription>;
 
+type Visibility = BaseEntity["visibility"];
+
 interface EntityActivityDescription {
   title: string | undefined;
   typeLabel: string;
+  /** Who may read the entry, as stored, when its event did not carry it. */
+  visibility?: Visibility | undefined;
 }
 
 const describeByType: DescribeEntityActivity = (entityType) => ({
@@ -83,6 +93,9 @@ export const overviewActivitySchema: z.ZodObject<{
     error: "error";
   }>;
   source: z.ZodOptional<z.ZodString>;
+  visibility: z.ZodOptional<
+    z.ZodEnum<{ public: "public"; shared: "shared"; restricted: "restricted" }>
+  >;
   link: z.ZodOptional<
     z.ZodObject<{
       kind: z.ZodLiteral<"entity">;
@@ -90,6 +103,7 @@ export const overviewActivitySchema: z.ZodObject<{
       id: z.ZodString;
     }>
   >;
+  gone: z.ZodOptional<z.ZodLiteral<true>>;
 }> = z.object({
   id: z.string().min(1),
   /** When the event happened, as an ISO timestamp. */
@@ -100,6 +114,8 @@ export const overviewActivitySchema: z.ZodObject<{
   tone: z.enum(["good", "warn", "neutral", "error"]),
   /** The job type behind a job's line, `plugin:name`, naming its plugin. */
   source: z.string().optional(),
+  /** Who may read the line: whoever could read its entry then. None says an Admin. */
+  visibility: z.enum(["public", "shared", "restricted"]).optional(),
   link: z
     .object({
       kind: z.literal("entity"),
@@ -107,6 +123,8 @@ export const overviewActivitySchema: z.ZodObject<{
       id: z.string(),
     })
     .optional(),
+  /** Set when the entry was deleted, so nothing is left to say who reads it. */
+  gone: z.literal(true).optional(),
 });
 
 export type OverviewActivity = z.output<typeof overviewActivitySchema>;
@@ -131,6 +149,36 @@ export interface LoadedContribution {
   readonly digest: readonly DashboardDigestLine[];
   readonly attention: number;
   readonly failed: boolean;
+}
+
+/** Whether a scope reads a line, by what the line itself says. */
+function lineReads(
+  { visibility }: OverviewActivity,
+  scope: Visibility,
+): boolean {
+  return isVisibleWithinScope(visibility ?? "restricted", scope);
+}
+
+function addressKey({
+  entityType,
+  id,
+}: Pick<BaseEntity, "entityType" | "id">): string {
+  return JSON.stringify([entityType, id]);
+}
+
+/** The entry a line is about, as one string; none for a job's. */
+function entryKey({ link }: OverviewActivity): string | undefined {
+  return link && addressKey(link);
+}
+
+/** The newest line of each entry: the lines come newest first. */
+function newestByEntry(
+  activity: readonly OverviewActivity[],
+): Map<string, OverviewActivity> {
+  return activity.reduce((newest, item) => {
+    const key = entryKey(item);
+    return key && !newest.has(key) ? newest.set(key, item) : newest;
+  }, new Map<string, OverviewActivity>());
 }
 
 const permissionRank: Record<UserPermissionLevel, number> = {
@@ -484,11 +532,12 @@ export class StudioOverviewRegistry {
     describe: DescribeEntityActivity = describeByType,
   ): Promise<void> {
     const timestamp = new Date(this.now()).toISOString();
-    const { title, typeLabel } = await describe(
+    const { title, typeLabel, visibility } = await describe(
       change.entityType,
       change.entity,
       change.entityId,
     );
+    const readers = change.entity?.visibility ?? visibility;
     const next: OverviewActivity = {
       id: boundedId(
         "entity",
@@ -503,14 +552,30 @@ export class StudioOverviewRegistry {
           : action === "created"
             ? "good"
             : "neutral",
+      ...(readers && { visibility: readers }),
       link: {
         kind: "entity",
         entityType: change.entityType,
         id: change.entityId,
       },
+      ...(action === "deleted" && { gone: true }),
     };
     this.keep([next, ...this.activity]);
     this.persist(next);
+  }
+
+  /** An entry has another id: what happened to it is told of it there. */
+  followRename(
+    entityType: string,
+    { from, to }: { from: string; to: string },
+  ): void {
+    this.activity = this.activity.map((item) => {
+      if (item.link?.entityType !== entityType || item.link.id !== from)
+        return item;
+      const moved = { ...item, link: { ...item.link, id: to } };
+      this.persist(moved);
+      return moved;
+    });
   }
 
   recordJob(event: JobProgressEvent): void {
@@ -529,6 +594,7 @@ export class StudioOverviewRegistry {
         : {}),
       metadata: [JOB_ACTIVITY, timestamp, ...(progress ? [progress] : [])],
       source: jobType,
+      visibility: "shared",
       tone:
         event.status === "failed"
           ? "error"
@@ -553,9 +619,23 @@ export class StudioOverviewRegistry {
     this.activity = kept;
   }
 
-  listActivity(): readonly OverviewActivity[] {
+  /**
+   * What a scope reads of the last week, newest first: the lines within it,
+   * and none of an entry whose newest line is not. A job's message is the
+   * job's own words and can name any entry, so only the full scope reads it.
+   */
+  listActivity(scope: Visibility): readonly OverviewActivity[] {
     const since = this.now() - ACTIVITY_WINDOW_MS;
-    return this.activity.filter((item) => Date.parse(item.at) >= since);
+    const recent = this.activity.filter((item) => Date.parse(item.at) >= since);
+    if (scope === "restricted") return recent;
+    const newest = newestByEntry(recent);
+    return recent
+      .filter(
+        (item) =>
+          lineReads(item, scope) &&
+          lineReads(newest.get(entryKey(item) ?? "") ?? item, scope),
+      )
+      .map(({ description: _description, ...line }) => line);
   }
 
   private list(permission: UserPermissionLevel): StoredContribution[] {
@@ -638,8 +718,40 @@ async function homeAttentionCount(
       pluginsWithAttention:
         input.workspaces?.pluginsWithAttention() ?? new Set(),
     }).length +
-    input.registry.listActivity().filter((item) => item.tone === "error").length
+    input.registry
+      .listActivity(actor.visibilityScope)
+      .filter((item) => item.tone === "error").length
   );
+}
+
+/**
+ * What happened, for one person: the lines within their scope, less those of
+ * an entry that is out of it by now. The store is asked, since an entry can
+ * have changed while nothing listened here. A deleted one goes by its newest
+ * line; one that is missing otherwise may have another id, and is told to an
+ * Admin alone.
+ */
+async function readableHistory(
+  { context, registry }: HomeSourcesInput,
+  { visibilityScope }: StudioWorkspaceActor,
+): Promise<readonly OverviewActivity[]> {
+  const activity = registry.listActivity(visibilityScope);
+  if (visibilityScope === "restricted") return activity;
+  const newest = newestByEntry(activity);
+  const readable = await context
+    .readableEntries({
+      entries: [...newest.values()].flatMap(({ link, gone }) =>
+        link && !gone ? [link] : [],
+      ),
+      visibilityScope,
+    })
+    // Unread, nobody can say who may read them.
+    .catch(() => []);
+  const told = new Set(readable.map(addressKey));
+  return activity.filter((item) => {
+    const key = entryKey(item);
+    return key === undefined || newest.get(key)?.gone === true || told.has(key);
+  });
 }
 
 /**
@@ -687,7 +799,7 @@ export function createStudioHistoryWorkspace(
         view: {
           title: "History",
           facts: overviewStatusFacts(facts),
-          blocks: [historyCard(input.registry.listActivity())],
+          blocks: [historyCard(await readableHistory(input, actor))],
         },
         refreshAfterMs: STUDIO_OVERVIEW_REFRESH_MS,
       };
@@ -695,20 +807,21 @@ export function createStudioHistoryWorkspace(
   };
 }
 
-/** The title of an entry as stored, when an event did not carry it. */
-async function storedTitle(
+/** An entry as stored now, whoever may read it. */
+function storedEntry(
   context: StudioContext,
-  entityType: string,
-  entityId: string,
-): Promise<string | undefined> {
-  // A missing or unreadable entry keeps its id in the feed; activity is
-  // informational and must not fail the event it observes.
-  // Only its title is read: binary content stays its stored reference.
-  // Read as stored, as Studio names an entry from its stored document.
-  const entity = await context.entityService
-    .getEntity({ entityType, id: entityId, source: true })
-    .catch(() => null);
-  return entity ? entityDisplayTitle(context, entity) : undefined;
+  { entityType, id }: Pick<BaseEntity, "entityType" | "id">,
+): Promise<BaseEntity | null> {
+  // Only its title and visibility are read: binary content stays its stored
+  // reference. Read as stored, as Studio names an entry from its document.
+  return context.entityService.getEntity({
+    entityType,
+    id,
+    source: true,
+    visibilityScope: internalFullScope(
+      "naming an entry in what happened, and who may read it",
+    ),
+  });
 }
 
 /**
@@ -721,13 +834,21 @@ export function studioActivityDescriber(
   getEntityDisplay: () =>
     Partial<Record<string, EntityDisplayLabel>> | undefined = () => undefined,
 ): DescribeEntityActivity {
-  return async (entityType, entity, entityId) => ({
-    title: entity
-      ? entityDisplayTitle(context, entity)
-      : await storedTitle(context, entityType, entityId),
-    typeLabel: entityTypeLabels(entityType, getEntityDisplay()?.[entityType])
-      .label,
-  });
+  return async (entityType, entity, entityId) => {
+    // A missing or unreadable entry keeps its id in the feed, for an Admin:
+    // activity is informational and must not fail the event it observes.
+    const named =
+      entity ??
+      (await storedEntry(context, { entityType, id: entityId }).catch(
+        () => null,
+      ));
+    return {
+      title: named ? entityDisplayTitle(context, named) : undefined,
+      typeLabel: entityTypeLabels(entityType, getEntityDisplay()?.[entityType])
+        .label,
+      visibility: named?.visibility,
+    };
+  };
 }
 
 export function registerStudioOverviewActivity(
@@ -759,6 +880,13 @@ export function registerStudioOverviewActivity(
     entityDeletedChannel,
     async ({ payload }) => {
       await registry.recordEntity("deleted", payload, describe);
+    },
+    observed,
+  );
+  listen(
+    entityRenamedChannel,
+    ({ payload: { entityType, previousId, entityId } }) => {
+      registry.followRename(entityType, { from: previousId, to: entityId });
     },
     observed,
   );

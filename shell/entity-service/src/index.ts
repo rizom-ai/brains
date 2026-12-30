@@ -237,6 +237,7 @@ export type {
   ContentVisibility,
   RawContentVisibility,
   CreateEntityOptions,
+  StubSource,
   UpdateEntityOptions,
   CreateEntityFromMarkdownInput,
   EntityMutationResult,
@@ -276,6 +277,7 @@ export {
   type EntityChangePayload,
 } from "./entity-event-channels";
 export { buildGenerationStubEntity } from "./generation-stub";
+export { discardUnqueued } from "./generation-discard";
 export {
   failedGeneration,
   generationMachine,

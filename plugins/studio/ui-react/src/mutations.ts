@@ -8,8 +8,8 @@ import { errorMessage } from "./ui-utils";
 export interface VersionInput {
   language: string;
   texts: Record<string, unknown>;
-  /** The version it was opened at, when it was stored. */
-  baseContentHash?: string;
+  /** The version it was opened at; null when none was stored then. */
+  baseContentHash: string | null;
 }
 
 export type SaveEntityInput =

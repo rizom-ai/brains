@@ -144,6 +144,7 @@ export function createMockEntityService(
     sharingTarget: mock(async () => null),
     readGrantedEntity: mock(async () => null),
     listRecordsWithGroups: mock(async () => []),
+    readableEntries: mock(async () => []),
     textSimilarity: mock(async () => undefined),
     stageAsset: mock(assetStore.stageAsset),
     discardStagedAsset: mock(assetStore.discardStagedAsset),
@@ -249,6 +250,7 @@ export function createMockEntityService(
     reconcileProjectionTargets: mock(() => Promise.resolve()),
     backfillMissingReads: mock(async () => ({ queued: 0 })),
     reviewArtifact: mock(async () => null),
+    replaceableFailure: mock(async () => null),
     expireGenerationStubs: mock(async () => 0),
     searchTextOf: mock(async (entity: BaseEntity) => entity.content),
     backfillMissingEmbeddings: mock(() =>

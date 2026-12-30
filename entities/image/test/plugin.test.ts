@@ -202,6 +202,7 @@ describe("ImagePlugin", () => {
             actor: { kind: "user", userId: "operator" },
             interfaceType: "web-chat",
           },
+          generationStub: "upload",
         },
       }),
     );
