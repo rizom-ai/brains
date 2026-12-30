@@ -6,8 +6,6 @@ export interface BotSessionOptions {
   /** The bot's full Matrix user id. */
   botUserId: string;
   botPassword: string;
-  /** The device the session logs in as, so the bot keeps one device. */
-  deviceId?: string | undefined;
   fetch?: MatrixFetch | undefined;
 }
 
@@ -29,19 +27,20 @@ const identitiesSchema = z.object({
 });
 const interactiveAuthSchema = z.object({ session: z.string() });
 
-/** The device the brain's own room work logs in as. */
-export const BOT_ROOMS_DEVICE_ID = "brain-peer-rooms";
+/** The device the brain's own room work logs in as, so the bot keeps one. */
+const BOT_ROOMS_DEVICE_ID = "brain-peer-rooms";
 
 /**
  * The brain's bot, signed in to its homeserver for the brain's own room
  * work: logs in with its password on first use, and again when the
- * homeserver has forgotten the session.
+ * homeserver has ended the session. A login ends the session its device had,
+ * so everything the brain does as this device shares one of these.
  */
 export class BotSession {
   private readonly base: string;
   private readonly options: BotSessionOptions;
   private readonly fetch: MatrixFetch;
-  private accessToken: string | undefined;
+  private session: Promise<string> | undefined;
 
   constructor(options: BotSessionOptions) {
     this.base = `${options.homeserverUrl.replace(/\/+$/, "")}/_matrix/client/v3`;
@@ -56,20 +55,8 @@ export class BotSession {
     body?: unknown,
     allowedStatuses: readonly number[] = [],
   ): Promise<unknown> {
-    this.accessToken ??= await this.login();
-    const response = await this.fetch(`${this.base}${path}`, {
-      method,
-      headers: {
-        authorization: `Bearer ${this.accessToken}`,
-        ...(body === undefined ? {} : { "content-type": "application/json" }),
-      },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    });
+    const response = await this.send(method, path, body);
     if (allowedStatuses.includes(response.status)) return undefined;
-    if (response.status === 401) {
-      // The homeserver forgot the session; the next request logs in again.
-      this.accessToken = undefined;
-    }
     if (!response.ok) {
       throw new Error(`Matrix ${method} ${path} failed: ${response.status}`);
     }
@@ -101,17 +88,8 @@ export class BotSession {
 
   /** Remove one of the bot's devices, confirming with its password. */
   async deleteDevice(deviceId: string): Promise<void> {
-    this.accessToken ??= await this.login();
-    const url = `${this.base}/devices/${encodeURIComponent(deviceId)}`;
     const remove = (body: unknown): Promise<Response> =>
-      this.fetch(url, {
-        method: "DELETE",
-        headers: {
-          authorization: `Bearer ${this.accessToken ?? ""}`,
-          "content-type": "application/json",
-        },
-        body: JSON.stringify(body),
-      });
+      this.send("DELETE", `/devices/${encodeURIComponent(deviceId)}`, body);
     const first = await remove({});
     if (first.ok || first.status === 404) return;
     if (first.status !== 401) {
@@ -132,6 +110,40 @@ export class BotSession {
     }
   }
 
+  /** A request as the bot, made again once when its session was ended. */
+  private async send(
+    method: "GET" | "POST" | "PUT" | "DELETE",
+    path: string,
+    body: unknown,
+  ): Promise<Response> {
+    const session = this.signedIn();
+    const call = async (accessToken: string): Promise<Response> =>
+      this.fetch(`${this.base}${path}`, {
+        method,
+        headers: {
+          authorization: `Bearer ${accessToken}`,
+          ...(body === undefined ? {} : { "content-type": "application/json" }),
+        },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      });
+    const response = await call(await session);
+    if (!(await endedSession(response))) return response;
+    // Another request may have logged in again by now.
+    if (this.session === session) this.session = undefined;
+    return call(await this.signedIn());
+  }
+
+  /** The session's token, from the login under way when there is one. */
+  private signedIn(): Promise<string> {
+    if (this.session) return this.session;
+    const session = this.login();
+    this.session = session;
+    session.catch(() => {
+      if (this.session === session) this.session = undefined;
+    });
+    return session;
+  }
+
   private localpart(): string {
     return this.options.botUserId.slice(1).split(":")[0] ?? "";
   }
@@ -144,10 +156,10 @@ export class BotSession {
         type: "m.login.password",
         identifier: {
           type: "m.id.user",
-          user: this.options.botUserId.slice(1).split(":")[0] ?? "",
+          user: this.localpart(),
         },
         password: this.options.botPassword,
-        device_id: this.options.deviceId ?? BOT_ROOMS_DEVICE_ID,
+        device_id: BOT_ROOMS_DEVICE_ID,
       }),
     });
     if (!response.ok) {
@@ -155,4 +167,18 @@ export class BotSession {
     }
     return loginSchema.parse(await response.json()).access_token;
   }
+}
+
+/**
+ * Whether the homeserver refused a request because its session is over. It
+ * answers 401 too when it asks for the password before a change; that answer
+ * names a session of its own.
+ */
+async function endedSession(response: Response): Promise<boolean> {
+  if (response.status !== 401) return false;
+  const answer: unknown = await response
+    .clone()
+    .json()
+    .catch(() => undefined);
+  return !interactiveAuthSchema.safeParse(answer).success;
 }

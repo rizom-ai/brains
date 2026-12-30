@@ -100,8 +100,11 @@ export function recordApplied(
   store: CardRefreshStore,
   agentId: string,
   cid: string,
+  now: string,
 ): Promise<void> {
-  return store.set(agentId, { cid });
+  return changeRecord(store, agentId, (record) =>
+    cardMachine.can(cardState(record, now), "apply") ? { cid } : record,
+  );
 }
 
 /** A check could not read or apply the card; the last good snapshot stays. */
@@ -113,14 +116,17 @@ export function recordFailure(
 ): Promise<void> {
   return changeRecord(store, agentId, (record) => {
     const failureCount = (record.failureCount ?? 0) + 1;
-    const unavailableAt =
-      record.unavailableAt ??
-      (failureCount >= CARD_UNAVAILABLE_FAILURE_THRESHOLD ? now : undefined);
+    const step =
+      failureCount >= CARD_UNAVAILABLE_FAILURE_THRESHOLD ? "lose" : "fail";
+    const to = cardMachine.next(cardState(record, now), step);
+    // A card that is unavailable already stays so, since when it was.
     return {
       ...record,
       lastError: error,
       failureCount,
-      ...(unavailableAt && { unavailableAt }),
+      ...(to === "unavailable" && {
+        unavailableAt: record.unavailableAt ?? now,
+      }),
     };
   });
 }
@@ -132,6 +138,8 @@ export function recordUnavailable(
   input: { observedAt: string; error: string; staleAfter?: string | undefined },
 ): Promise<void> {
   return changeRecord(store, agentId, (record) => {
+    const from = cardState(record, input.observedAt);
+    if (!cardMachine.can(from, "lose")) return record;
     // An event without a stale deadline keeps the one already recorded.
     const staleAfter = input.staleAfter ?? record.staleAfter;
     return {

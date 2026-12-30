@@ -531,7 +531,8 @@ export class ThreadStore {
   ): Promise<string[]> {
     const threads = await this.held(entityType, previousId);
     return Promise.all(
-      threads.map(async ({ entity, fields }) => {
+      threads.map(async (thread) => {
+        const { entity, fields } = thread;
         const prefix = threadId(entityType, previousId, "");
         const stamp = entity.id.startsWith(prefix)
           ? entity.id.slice(prefix.length)
@@ -552,13 +553,54 @@ export class ThreadStore {
             carriesNoReadContent: true,
           },
         });
-        await this.deps.writes.deleteEntity({
-          entityType: COMMENT_ENTITY_TYPE,
-          id: entity.id,
-        });
+        await this.handOver(thread, id);
         return id;
       }),
     );
+  }
+
+  /**
+   * Delete a thread that was copied to a new id, only as the version that
+   * was copied. What was said or done in it since is brought to the new id
+   * first; one that was removed since is removed there too.
+   */
+  private async handOver(
+    copied: Held,
+    newId: string,
+    attempt = 1,
+  ): Promise<void> {
+    const { id } = copied.entity;
+    const deleted = await this.deps.writes.deleteEntity({
+      entityType: COMMENT_ENTITY_TYPE,
+      id,
+      options: { expectedContentHash: copied.entity.contentHash },
+    });
+    if (deleted) return;
+    if (attempt >= MAX_TRIES) throw keptChanging();
+    const now = await this.find(id);
+    if (!now) {
+      await this.deps.writes.deleteEntity({
+        entityType: COMMENT_ENTITY_TYPE,
+        id: newId,
+      });
+      return;
+    }
+    const { fields } = await this.thread(newId);
+    const entry = await this.deps.reads.getEntity({
+      entityType: fields.targetType,
+      id: fields.targetId,
+      visibilityScope: SYSTEM_SCOPE,
+    });
+    await this.change(newId, (moved) => {
+      const caughtUp = withLaterChanges(moved, copied, now);
+      return {
+        ...caughtUp,
+        visibility: entry
+          ? threadVisibility(entry.visibility, caughtUp.fields)
+          : moved.entity.visibility,
+      };
+    });
+    return this.handOver(now, newId, attempt + 1);
   }
 
   /** An entry was removed: so are its threads. How many there were. */
@@ -876,6 +918,29 @@ function passageAt(
     // Longer than a passage may be: the kept words stay.
     return undefined;
   }
+}
+
+/** A moved thread with what changed in the one it was copied from since. */
+function withLaterChanges(
+  moved: Held,
+  copied: Held,
+  now: Held,
+): { content: string; fields: CommentFields } {
+  const words = (held: Held): string[] =>
+    decodeRemarks(held.entity.content).map((remark) => JSON.stringify(remark));
+  const known = new Set([...words(copied), ...words(moved)]);
+  const added = decodeRemarks(now.entity.content).filter(
+    (remark) => !known.has(JSON.stringify(remark)),
+  );
+  return {
+    content: added.length
+      ? encodeRemarks([...decodeRemarks(moved.entity.content), ...added])
+      : moved.entity.content,
+    fields:
+      JSON.stringify(now.fields) === JSON.stringify(copied.fields)
+        ? moved.fields
+        : { ...now.fields, targetId: moved.fields.targetId },
+  };
 }
 
 function samePassage(left: CommentPassage, right: CommentPassage): boolean {

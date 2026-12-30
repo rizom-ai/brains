@@ -229,7 +229,7 @@ export async function upsertAgentFromCard(
   // Recorded once the agent holds the snapshot: one that could not be
   // written is applied by the next check.
   const applied = (): Promise<void> =>
-    recordApplied(cardRefreshStore(context), agentId, input.cid);
+    recordApplied(cardRefreshStore(context), agentId, input.cid, now);
 
   if (existing) {
     // Over the version read only. An agent that changed meanwhile is

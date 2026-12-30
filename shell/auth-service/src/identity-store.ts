@@ -14,7 +14,7 @@ import type {
   AuthRuntimeWriter,
   AuthTransaction,
 } from "./runtime-db";
-import { allOf } from "./stored-state";
+import { allOf, inStates, type StoredStates } from "./stored-state";
 import { requireAuthUser } from "./user-store";
 import {
   authIdentities,
@@ -59,27 +59,44 @@ export function identityClaimState(claim: {
   return claim.verifiedAt === null ? "asserted" : "verified";
 }
 
-/**
- * Revokes the claims that match, and names those it revoked. Every state but
- * revoked may take the step, so the claim's own column is the condition.
- */
-export function revokeIdentityClaims(
-  writer: AuthRuntimeWriter,
-  which: SQL,
-): Promise<{ id: string }[]> {
-  return writer
-    .update(authIdentities)
-    .set({ revokedAt: Date.now() })
-    .where(and(which, isNull(authIdentities.revokedAt)))
-    .returning({ id: authIdentities.id });
-}
-
 /** Evidence that verified an identity claim, not one that only asserted it. */
 export function verifiedEvidence(): SQL | undefined {
   return and(
     eq(authIdentityEvidence.assurance, "verified"),
     isNotNull(authIdentityEvidence.verifiedAt),
   );
+}
+
+/** Whether any evidence verified the claim of the row, as a condition. */
+const isVerified = (): SQL =>
+  sql`exists (select 1 from ${authIdentityEvidence} where ${and(
+    eq(authIdentityEvidence.claimId, authIdentities.id),
+    verifiedEvidence(),
+  )})`;
+
+const storedClaims: StoredStates<IdentityClaimState> = {
+  asserted: () =>
+    allOf(isNull(authIdentities.revokedAt), sql`not ${isVerified()}`),
+  verified: () => allOf(isNull(authIdentities.revokedAt), isVerified()),
+  revoked: () => isNotNull(authIdentities.revokedAt),
+};
+
+/** Revokes the claims that match, and names those it revoked. */
+export function revokeIdentityClaims(
+  writer: AuthRuntimeWriter,
+  which: SQL,
+): Promise<{ id: string }[]> {
+  const now = Date.now();
+  return writer
+    .update(authIdentities)
+    .set({ revokedAt: now })
+    .where(
+      and(
+        which,
+        inStates(storedClaims, identityClaimMachine.steps.revoke.from, now),
+      ),
+    )
+    .returning({ id: authIdentities.id });
 }
 
 /**

@@ -22,6 +22,7 @@ import {
   type MailTriageStatusActionResult,
 } from "./schemas/operator";
 import { definedFields } from "@brains/utils/strip-undefined";
+import { writeOnCurrent } from "@brains/utils/write-on-current";
 import type { EmailContext } from "./lib/email-context";
 
 const INBOX_ITEM_LIMIT = 100;
@@ -114,42 +115,41 @@ export class MailTriageOperatorService {
       "update",
       actor,
     );
-    const entity = await this.context.entityService.getEntity(
-      {
-        entityType: "mail-item",
-        id: action.id,
-        visibilityScope: permissionToVisibilityScope(
-          actor.userPermissionLevel ?? "public",
-        ),
-      },
-      mailItemSchema,
-    );
-    if (!entity) throw new Error("Mail item not found");
-
-    const parsedEntity = mailItemSchema.parse(entity);
-    const { frontmatter, summary } = mailItemAdapter.parseMailItemContent(
-      parsedEntity.content,
-    );
     const status = statusForAction(action.type);
-    assertStatusTransition(frontmatter.status, status);
-    if (frontmatter.status === status) {
-      return mailTriageStatusActionResultSchema.parse({
-        id: action.id,
-        status,
-      });
-    }
-    const content = mailItemAdapter.createMailItemContent(
-      { ...frontmatter, status },
-      summary,
-    );
-    await this.context.entityService.updateEntity({
-      entity: {
-        ...parsedEntity,
-        content,
-        metadata: { ...parsedEntity.metadata, status },
+    const outcome = await writeOnCurrent<MailItemEntity>({
+      read: () =>
+        this.context.entityService.getEntity(
+          {
+            entityType: "mail-item",
+            id: action.id,
+            visibilityScope: permissionToVisibilityScope(
+              actor.userPermissionLevel ?? "public",
+            ),
+          },
+          mailItemSchema,
+        ),
+      change: (entity) => {
+        const { frontmatter, summary } = mailItemAdapter.parseMailItemContent(
+          entity.content,
+        );
+        assertStatusTransition(frontmatter.status, status);
+        if (frontmatter.status === status) return undefined;
+        return {
+          ...entity,
+          content: mailItemAdapter.createMailItemContent(
+            { ...frontmatter, status },
+            summary,
+          ),
+          metadata: { ...entity.metadata, status },
+        };
       },
-      options: { carriesNoReadContent: true },
+      write: (entity, expectedContentHash) =>
+        this.context.entityService.updateEntity({
+          entity,
+          options: { expectedContentHash, carriesNoReadContent: true },
+        }),
     });
+    if (outcome === "gone") throw new Error("Mail item not found");
 
     return mailTriageStatusActionResultSchema.parse({ id: action.id, status });
   }

@@ -1305,6 +1305,91 @@ describe("RecurringCheckService", () => {
     expect(delivered).toEqual(["one"]);
     expect(runs).toBe(2);
   });
+
+  it("stores every alert, then says so, before it sends any", async () => {
+    const steps: string[] = [];
+    const state = new MemoryRuntimeState();
+    const { service } = createService({
+      state,
+      delivery: async (body) => {
+        steps.push(`sent ${body}`);
+      },
+    });
+    service.namespace("agent").register({
+      id: "directory-scan",
+      cadence: "daily",
+      run: async () => ({
+        alerts: [
+          { dedupeKey: "first", title: "First", body: "one" },
+          { dedupeKey: "second", title: "Second", body: "two" },
+        ],
+        recorded: async (): Promise<void> => {
+          steps.push(`recorded ${state.snapshot().length}`);
+        },
+      }),
+    });
+
+    await service.runNow("agent:directory-scan");
+
+    expect(steps).toEqual(["recorded 2", "sent one", "sent two"]);
+  });
+
+  it("sends the other alerts when one cannot be sent, and fails the run", async () => {
+    const { service, delivered } = createService({
+      delivery: async (body) => {
+        if (body === "one") throw new Error("refused");
+      },
+    });
+    service.namespace("agent").register({
+      id: "directory-scan",
+      cadence: "daily",
+      run: async () => ({
+        alerts: [
+          { dedupeKey: "first", title: "First", body: "one" },
+          { dedupeKey: "second", title: "Second", body: "two" },
+        ],
+      }),
+    });
+
+    await expect(service.runNow("agent:directory-scan")).rejects.toThrow(
+      "refused",
+    );
+
+    expect(delivered).toEqual(["two"]);
+    expect(
+      (await service.listOpenAlerts()).map(({ title }) => title).sort(),
+    ).toEqual(["First", "Second"]);
+  });
+
+  it("runs the check while an earlier alert cannot be sent", async () => {
+    let runs = 0;
+    const { service, delivered } = createService({
+      delivery: async (body) => {
+        if (body === "one") throw new Error("refused");
+      },
+    });
+    service.namespace("agent").register({
+      id: "directory-scan",
+      cadence: "daily",
+      run: async () => {
+        runs += 1;
+        return {
+          alerts: [
+            runs === 1
+              ? { dedupeKey: "first", title: "First", body: "one" }
+              : { dedupeKey: "second", title: "Second", body: "two" },
+          ],
+        };
+      },
+    });
+    const run = (): Promise<unknown> => service.runNow("agent:directory-scan");
+
+    await expect(run()).rejects.toThrow("refused");
+    await expect(run()).rejects.toThrow("refused");
+
+    expect(runs).toBe(2);
+    expect(delivered).toEqual(["two"]);
+  });
 });
 
 /**

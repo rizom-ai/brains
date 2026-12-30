@@ -211,6 +211,103 @@ describe("mail triage operator service", () => {
     }
   });
 
+  /** Has `meanwhile` done right before the next write of a mail item. */
+  function justBeforeTheWrite(
+    harness: ReturnType<typeof createPluginHarness>,
+    meanwhile: () => Promise<unknown>,
+  ): void {
+    const service = harness.getEntityService();
+    const update = service.updateEntity;
+    service.updateEntity = async (request): ReturnType<typeof update> => {
+      service.updateEntity = update;
+      await meanwhile();
+      return update(request);
+    };
+  }
+
+  async function newLetter(): Promise<{
+    harness: ReturnType<typeof createPluginHarness>;
+    operator: MailTriageOperatorService;
+    id: string;
+    stored(): Promise<BaseEntity | null>;
+  }> {
+    const harness = createOperatorHarness();
+    await harness.installPlugin(createMailItemPlugin());
+    const id = await persistItem(harness, {
+      id: "letter",
+      title: "Client letter",
+      category: "work",
+      priority: "normal",
+      needsReply: true,
+    });
+    return {
+      harness,
+      id,
+      operator: new MailTriageOperatorService(
+        harness.getServiceContext("email-workflows"),
+      ),
+      stored: () =>
+        harness.getEntityService().getEntity({
+          entityType: "mail-item",
+          id,
+          visibilityScope: "restricted",
+        }),
+    };
+  }
+
+  const admin = { userPermissionLevel: "admin" } as const;
+
+  it("does not take an item back that someone moved further meanwhile", async () => {
+    const { harness, operator, id, stored } = await newLetter();
+    justBeforeTheWrite(harness, () =>
+      operator.act({ type: "archive", id }, admin),
+    );
+
+    await expect(
+      operator.act({ type: "mark-reviewed", id }, admin),
+    ).rejects.toThrow("Invalid mail item status transition");
+
+    expect((await stored())?.metadata["status"]).toBe("archived");
+  });
+
+  it("keeps what changed in an item right before its status is set", async () => {
+    const { harness, operator, id, stored } = await newLetter();
+    justBeforeTheWrite(harness, async () => {
+      const entity = await stored();
+      if (!entity) throw new Error("No mail item");
+      await harness.getEntityService().updateEntity({
+        entity: {
+          ...entity,
+          content: entity.content.replace("Client letter", "Letter from Ada"),
+          metadata: { ...entity.metadata, title: "Letter from Ada" },
+        },
+      });
+    });
+
+    expect(await operator.act({ type: "mark-handled", id }, admin)).toEqual({
+      id,
+      status: "handled",
+    });
+
+    const now = await stored();
+    expect(now?.content).toContain("Letter from Ada");
+    expect(now?.metadata).toMatchObject({
+      status: "handled",
+      title: "Letter from Ada",
+    });
+  });
+
+  it("says so when an item is deleted right before its status is set", async () => {
+    const { harness, operator, id } = await newLetter();
+    justBeforeTheWrite(harness, () =>
+      harness.getEntityService().deleteEntity({ entityType: "mail-item", id }),
+    );
+
+    await expect(
+      operator.act({ type: "mark-handled", id }, admin),
+    ).rejects.toThrow("Mail item not found");
+  });
+
   it("keeps inbox attention new-only while retaining reviewed history", async () => {
     const harness = createOperatorHarness();
     await harness.installPlugin(createMailItemPlugin());

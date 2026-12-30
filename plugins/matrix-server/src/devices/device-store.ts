@@ -21,6 +21,20 @@ export interface DeviceStoreOptions extends Omit<
   };
 }
 
+/**
+ * Whether a store is still the one its device uses cannot be told, so it is
+ * neither used nor deleted. Ending the device's session settles it: the
+ * person then gets a new device.
+ */
+export class StoreInDoubtError extends Error {
+  constructor(reason: string, options?: ErrorOptions) {
+    super(
+      `${reason}; the device's store is left as it is. End the session of the brain's device to have it replaced`,
+      options,
+    );
+  }
+}
+
 export type OpenedStore =
   | { status: "open"; database: DeviceDatabase; machine: CryptoMachine }
   /** What is there cannot be used, or its owner has to wait. */
@@ -53,11 +67,9 @@ export async function openStore(
   } catch (error) {
     if (error instanceof DeviceProcessError) throw error;
     await database.close();
-    options.logger.warn("A person's device store could not be opened", {
-      error,
+    throw new StoreInDoubtError("The crypto library could not open the store", {
+      cause: error,
     });
-    await removeStore(options.store.path);
-    return { status: "unusable" };
   }
 }
 

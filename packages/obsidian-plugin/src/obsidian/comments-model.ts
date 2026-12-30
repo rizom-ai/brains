@@ -208,6 +208,19 @@ export interface CommentsShown {
 
 const NO_NOTE = "Open a note to see its comments.";
 
+/** What is written about the words being commented on, among the replies. */
+export const DRAFT = "draft";
+
+/** What is written on one note and not yet sent. */
+export interface UnsentComments {
+  /** The words a new thread is being written about. */
+  draft: CommentPassage | undefined;
+  /** What is being written, by thread. */
+  readonly writing: Map<string, string>;
+  /** Why the last try at a thread did not work, by thread. */
+  readonly failed: Map<string, string>;
+}
+
 /**
  * The comments on the note that is open: read from the brain when the note
  * opens and whenever asked again, and changed through the brain only. Every
@@ -225,6 +238,8 @@ export class NoteComments {
     active: undefined,
     draft: undefined,
   };
+  /** What is not sent yet, by the note it was typed on. */
+  private readonly unsentOn = new Map<string, UnsentComments>();
   /** Whether the brain does not hold the open note, as far as was read. */
   private absent = false;
   /** The reads so far; an answer to an earlier one is dropped. */
@@ -237,6 +252,23 @@ export class NoteComments {
 
   get shown(): CommentsShown {
     return this.state;
+  }
+
+  /** What is not sent yet on the open note. */
+  get unsent(): UnsentComments {
+    return this.unsentAt(this.state.path);
+  }
+
+  private unsentAt(path = ""): UnsentComments {
+    const held = this.unsentOn.get(path);
+    if (held) return held;
+    const none: UnsentComments = {
+      draft: undefined,
+      writing: new Map(),
+      failed: new Map(),
+    };
+    this.unsentOn.set(path, none);
+    return none;
   }
 
   private set(change: Partial<CommentsShown>): void {
@@ -255,10 +287,18 @@ export class NoteComments {
         threads: [],
         proposals: [],
         active: undefined,
-        draft: undefined,
+        draft: this.unsentAt(path).draft,
       });
     }
     await this.read();
+  }
+
+  /** A note got another name: what is not sent yet goes along. */
+  moved(from: string, to: string): void {
+    const held = this.unsentOn.get(from);
+    if (!held) return;
+    this.unsentOn.delete(from);
+    this.unsentOn.set(to, held);
   }
 
   /** Read the open note's comments again. */
@@ -314,11 +354,16 @@ export class NoteComments {
 
   /** Start a thread about these words. */
   compose(passage: CommentPassage): void {
+    this.unsent.draft = passage;
     this.set({ draft: passage, active: undefined });
   }
 
   /** The thread being started is not wanted after all. */
   cancel(): void {
+    const { unsent } = this;
+    unsent.draft = undefined;
+    unsent.writing.delete(DRAFT);
+    unsent.failed.delete(DRAFT);
     this.set({ draft: undefined });
   }
 
@@ -335,9 +380,11 @@ export class NoteComments {
   async act(action: CommentAction): Promise<string | undefined> {
     const { path } = this.state;
     if (path === undefined) return NO_NOTE;
+    const { unsent } = this;
     const answer = await reach(() => this.brain.act(path, action));
     if (typeof answer === "string") return answer;
     if (answer?.status !== "ok") return said(answer);
+    if (action.act === "open") unsent.draft = undefined;
     if (path !== this.state.path) return undefined;
     this.set({
       threads: withThread(this.state.threads, action, answer.thread),

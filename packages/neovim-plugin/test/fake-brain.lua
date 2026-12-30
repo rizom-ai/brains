@@ -432,6 +432,10 @@ for line in io.stdin:lines() do
     -- Across brains, yeehaa.io holds an essay near it, slow.example does not
     -- answer and busy.example is busy; a brain vault in a folder named
     -- before is from before it could ask other brains, and says nothing of them.
+    -- In a folder named across-late, other brains take a while.
+    if command.brains and vim.fs.basename(folder) == "across-late" then
+      vim.uv.sleep(700)
+    end
     if command.path == "tea.md" then
       local answer = {
         type = "related",

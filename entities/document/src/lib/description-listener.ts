@@ -5,6 +5,10 @@ import {
   type DocumentMetadata,
 } from "@brains/document";
 import type { BaseEntity } from "@brains/sdk/internal/entity-runtime";
+import {
+  writeOnCurrent,
+  type WriteOnCurrentOptions,
+} from "@brains/utils/write-on-current";
 
 /** What the description listener reads, writes and queues through. */
 export interface DescriptionDeps {
@@ -14,7 +18,8 @@ export interface DescriptionDeps {
   readonly listAll: () => Promise<BaseEntity[]>;
   /** Whether text was read from the document's file. */
   readonly hasText: (document: BaseEntity) => Promise<boolean>;
-  readonly update: (entity: BaseEntity) => Promise<unknown>;
+  /** Write a document over the version that was read, or be refused. */
+  readonly update: WriteOnCurrentOptions<BaseEntity>["write"];
   readonly enqueueDescribe: (documentId: string) => Promise<unknown>;
 }
 
@@ -64,13 +69,17 @@ export async function handleDocumentChange(
     previous["descriptionSource"] === metadata.descriptionSource &&
     metadata.descriptionSource !== "owner";
   if (!rewritten) return;
-  // The record as stored now: its description must still be the edit's.
-  const stored = await deps.readStored(change.entityId);
-  if (!stored || stored.metadata["description"] !== metadata.description)
-    return;
-  await deps.update({
-    ...stored,
-    metadata: { ...stored.metadata, descriptionSource: "owner" },
+  await writeOnCurrent<BaseEntity>({
+    read: () => deps.readStored(change.entityId),
+    // The description stored now must still be the edit's.
+    change: (stored) =>
+      stored.metadata["description"] === metadata.description
+        ? {
+            ...stored,
+            metadata: { ...stored.metadata, descriptionSource: "owner" },
+          }
+        : undefined,
+    write: deps.update,
   });
 }
 

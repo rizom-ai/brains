@@ -97,6 +97,15 @@ const storedDevices: StoredStates<NotificationDeviceState> = {
     ),
 };
 
+/** Where the notification device of a session's row stands. */
+function notificationDeviceState(
+  row: { deviceId: string | null; until: number | null },
+  now: number,
+): NotificationDeviceState {
+  if (row.deviceId === null) return "none";
+  return row.until !== null && row.until > now ? "live" : "lapsed";
+}
+
 /** What the columns hold for a session without a notification device. */
 const NO_DEVICE = { notificationDevice: null, notificationUntil: null };
 
@@ -368,25 +377,27 @@ export class RuntimeAuthSessionStore implements AuthSessionPersistence {
       .from(authSessions)
       .where(current);
     if (!row) return undefined;
+    const state = notificationDeviceState(row, nowSeconds());
     if (action === "status")
-      return {
-        deviceId: row.until && row.until > nowSeconds() ? row.deviceId : null,
-      };
-    const token = action === "enable" ? `notify_${randomUUID()}` : null;
+      return { deviceId: state === "live" ? row.deviceId : null };
+    const step = action === "enable" ? "enable" : "disconnect";
+    const token = step === "enable" ? `notify_${randomUUID()}` : null;
     const deviceId = token ? hashToken(token) : null;
-    const updated = await this.database.db
-      .update(authSessions)
-      .set(
-        deviceId
-          ? {
-              notificationDevice: deviceId,
-              notificationUntil: nowSeconds() + NOTIFICATION_TTL_SECONDS,
-            }
-          : NO_DEVICE,
-      )
-      .where(current)
-      .returning({ id: authSessions.tokenHash });
-    if (!updated.length) return undefined;
+    if (notificationDeviceMachine.can(state, step)) {
+      const updated = await this.database.db
+        .update(authSessions)
+        .set(
+          deviceId
+            ? {
+                notificationDevice: deviceId,
+                notificationUntil: nowSeconds() + NOTIFICATION_TTL_SECONDS,
+              }
+            : NO_DEVICE,
+        )
+        .where(current)
+        .returning({ id: authSessions.tokenHash });
+      if (!updated.length) return undefined;
+    }
     return {
       deviceId: deviceId ?? row.deviceId,
       cookie: token
@@ -481,7 +492,16 @@ export class RuntimeAuthSessionStore implements AuthSessionPersistence {
       await this.database.db
         .update(authSessions)
         .set(NO_DEVICE)
-        .where(eq(authSessions.notificationDevice, device));
+        .where(
+          allOf(
+            eq(authSessions.notificationDevice, device),
+            inStates(
+              storedDevices,
+              notificationDeviceMachine.steps.disconnect.from,
+              nowSeconds(),
+            ),
+          ),
+        );
     const token = getSessionTokenFromRequest(request);
     if (!token) return false;
     const revoked = await revokeSessions(

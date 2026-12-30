@@ -1,3 +1,4 @@
+import type { BaseEntity } from "@brains/sdk/internal/entity-runtime";
 import {
   internalFullScope,
   type ServiceEntityReads,
@@ -5,6 +6,7 @@ import {
 } from "@brains/sdk/internal/service-runtime";
 import { getErrorMessage } from "@brains/utils/error";
 import type { Logger } from "@brains/utils/logger";
+import { writeOnCurrent } from "@brains/utils/write-on-current";
 import { faqSchema, type FaqEntity } from "../schemas/faq";
 import { faqRecord, readFaq, type FaqParts } from "./faq-body";
 
@@ -15,7 +17,7 @@ const SCOPE = internalFullScope(
 const LIMIT = 500;
 
 export interface SourceRenameDeps {
-  entityService: Pick<ServiceEntityReads, "listEntities"> &
+  entityService: Pick<ServiceEntityReads, "listEntities" | "getEntity"> &
     Pick<ServiceEntityWrites, "updateEntity">;
   logger: Pick<Logger, "warn">;
 }
@@ -62,34 +64,52 @@ export async function followSourceRename(
       limit: LIMIT,
     },
   });
-  const updated: string[] = [];
-  for (const entity of citing) {
+  /** The FAQ citing the new id, or none when it does not cite the old one. */
+  const recited = (entity: BaseEntity): BaseEntity | undefined => {
     const read = readable(deps, entity);
-    if (!read) continue;
-    const { faq } = read;
+    if (!read) return undefined;
     const { frontmatter, answer, alternatives, sources } = read.parts;
     if (
       !sources.some(
         (source) => source.id === previous && source.brain === undefined,
       )
     )
-      continue;
+      return undefined;
     const cited = sources.map((source) =>
       source.id === previous && source.brain === undefined
         ? { ...source, id: next }
         : source,
     );
-    await deps.entityService.updateEntity({
-      entity: {
-        ...faq,
-        ...faqRecord(frontmatter, answer, alternatives, cited),
-      },
-      options: {
-        expectedContentHash: faq.contentHash,
-        carriesNoReadContent: true,
-      },
-    });
-    updated.push(faq.id);
+    return {
+      ...read.faq,
+      ...faqRecord(frontmatter, answer, alternatives, cited),
+    };
+  };
+  const updated: string[] = [];
+  for (const entity of citing) {
+    try {
+      const outcome = await writeOnCurrent<BaseEntity>({
+        from: entity,
+        read: () =>
+          deps.entityService.getEntity({
+            entityType: "faq",
+            id: entity.id,
+            visibilityScope: SCOPE,
+          }),
+        change: recited,
+        write: (faq, expectedContentHash) =>
+          deps.entityService.updateEntity({
+            entity: faq,
+            options: { expectedContentHash, carriesNoReadContent: true },
+          }),
+      });
+      if (outcome === "written") updated.push(entity.id);
+    } catch (error) {
+      deps.logger.warn(
+        `FAQ ${entity.id} still cites the renamed source by its old id`,
+        { faqId: entity.id, error: getErrorMessage(error) },
+      );
+    }
   }
   return updated;
 }

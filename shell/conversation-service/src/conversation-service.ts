@@ -31,9 +31,8 @@ import type {
   Message,
   NewConversation,
   NewMessage,
-  NewSummaryTracking,
 } from "./schema";
-import { conversations, messages, summaryTracking } from "./schema";
+import { conversations, messages } from "./schema";
 
 // Timestamps have millisecond precision, so messages added within one
 // millisecond tie; the row's insertion order keeps them in sequence.
@@ -264,16 +263,8 @@ export class ConversationService implements IConversationService {
         : {}),
     });
 
-    // Ask transcripts never enter general lifecycle hooks or memory tracking.
+    // Ask transcripts never enter routine logs.
     if (guest || consultation) return sessionId;
-
-    // Initialize summary tracking
-    const tracking: NewSummaryTracking = {
-      conversationId: sessionId,
-      messagesSinceSummary: 0,
-      updated: now,
-    };
-    await this.db.insert(summaryTracking).values(tracking);
 
     this.logger.debug("Started new conversation", {
       conversationId: sessionId,
@@ -362,16 +353,6 @@ export class ConversationService implements IConversationService {
     // The review is a private receipt, not a public answer for FAQ capture
     // or a member chat for summaries, memory pickup or playbooks.
     if (conversation.interfaceType === consultationInterfaceType) return;
-
-    // Update summary tracking
-    await this.db
-      .update(summaryTracking)
-      .set({
-        messagesSinceSummary: sql`${summaryTracking.messagesSinceSummary} + 1`,
-        lastMessageId: messageId,
-        updated: now,
-      })
-      .where(eq(summaryTracking.conversationId, conversationId));
 
     this.logger.debug("Added message to conversation", {
       conversationId,

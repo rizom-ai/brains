@@ -660,6 +660,60 @@ describe("rooms for trusted peers, as the plugin hears them", () => {
   });
 });
 
+describe("a peer that is no longer trusted", () => {
+  it("is out of its room once the homeserver is back, and the rounds stop there", async () => {
+    let isAway = true;
+    let isAdmitted = true;
+    const done: string[] = [];
+    const { shell, plugins } = await installed({
+      peerRoomsRoundMs: 5,
+      auth: { listA2APeerTrust: async () => [] },
+      fetch: async (input, init) => {
+        const path = decodeURIComponent(new URL(String(input)).pathname);
+        if (path.endsWith("/joined_rooms"))
+          return Response.json({ joined_rooms: ["!peer:brain.example.com"] });
+        if (path.includes("/directory/room/"))
+          return Response.json({ room_id: "!peer:brain.example.com" });
+        if (path.endsWith("/state/m.room.canonical_alias/"))
+          return Response.json({ alias: "#team-rizom-ai:brain.example.com" });
+        if (path.endsWith("/state/m.room.server_acl/")) {
+          if (init?.method === "PUT") {
+            isAdmitted = false;
+            done.push("closed");
+          }
+          return Response.json({
+            allow: [
+              "brain.example.com",
+              ...(isAdmitted ? ["team.rizom.ai"] : []),
+            ],
+          });
+        }
+        if (path.endsWith("/kick")) {
+          if (isAway) return new Response("Bad gateway", { status: 502 });
+          done.push("removed");
+        }
+        return Response.json({ access_token: "t" });
+      },
+    });
+    await Promise.all(
+      plugins.map((plugin) => plugin.ready?.() ?? Promise.resolve()),
+    );
+    await shell.getMessageBus().send({
+      type: a2aPeerTrustChangedChannel.name,
+      payload: { domain: "team.rizom.ai", level: "public" },
+      sender: "agent-discovery",
+      broadcast: true,
+    });
+    expect(done).toEqual([]);
+
+    isAway = false;
+    await until(() => done.length > 1);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    expect(done).toEqual(["removed", "closed"]);
+  });
+});
+
 describe("a room for a trusted peer from before those were encrypted", () => {
   it("is encrypted once both bots are seen to hold keys", async () => {
     let chatDevice = "";

@@ -144,6 +144,37 @@ describe("RuntimeAuthSessionStore", () => {
     });
   }
 
+  it("turns reminders off whether the device is live, lapsed or not there", async () => {
+    await withStore(async ({ database, sessions, userId }) => {
+      const login = await sessions.createSession(userId);
+      const request = new Request("https://brain.test", {
+        headers: { cookie: login.cookie },
+      });
+      const held = async (): Promise<unknown[]> =>
+        database.db
+          .select({
+            device: authSessions.notificationDevice,
+            until: authSessions.notificationUntil,
+          })
+          .from(authSessions);
+      const cleared = expect.stringContaining("Max-Age=0");
+
+      expect(
+        await sessions.notificationDevice(request, userId, "disable"),
+      ).toEqual({ deviceId: null, cookie: cleared });
+      for (const lapsed of [false, true]) {
+        const on = await sessions.notificationDevice(request, userId, "enable");
+        if (lapsed) {
+          await database.db.update(authSessions).set({ notificationUntil: 1 });
+        }
+        expect(
+          await sessions.notificationDevice(request, userId, "disable"),
+        ).toEqual({ deviceId: on?.deviceId ?? "none", cookie: cleared });
+        expect(await held()).toEqual([{ device: null, until: null }]);
+      }
+    });
+  });
+
   it("disconnects rather than transferring consent when another person signs in", async () => {
     await withStore(async ({ database, sessions, userId }) => {
       const other = await new AuthUserStore(database.db).createUser({

@@ -38,6 +38,11 @@ export class SecretStorage {
     this.key = key;
   }
 
+  /** Whether the account says which key is the one to it, or that none is. */
+  static async isKnown(accountData: AccountData): Promise<boolean> {
+    return (await accountData.get(DEFAULT_KEY)) !== undefined;
+  }
+
   /** The account's secret storage, if this recovery key is the one to it. */
   static async open(
     accountData: AccountData,
