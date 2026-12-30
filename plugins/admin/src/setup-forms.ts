@@ -86,6 +86,25 @@ export function invitationRoleField(
   };
 }
 
+const DELIVERY_MODE_LABELS: Record<InvitationDeliveryMode, string> = {
+  automatic: "Automatic",
+  manual: "Manual",
+};
+
+/** A delivery mode's name, with the channels it works for when not for all. */
+function deliveryModeLabel(
+  channels: readonly InvitationChannel[],
+  mode: InvitationDeliveryMode,
+): string {
+  const able = channels.filter((channel) =>
+    channel.deliveryModes.includes(mode),
+  );
+  const label = DELIVERY_MODE_LABELS[mode];
+  return able.length === channels.length
+    ? label
+    : `${label} (${able.map((channel) => channel.displayName).join(", ")} only)`;
+}
+
 /** Where and how an invitation is delivered; the destination's label follows the channel. */
 export function invitationDeliveryFields(
   channels: readonly InvitationChannel[],
@@ -127,7 +146,7 @@ export function invitationDeliveryFields(
       hint: "Automatic sends the invitation for you; manual gives you the link to pass on, then you confirm it was delivered.",
       options: modes.map((mode) => ({
         value: mode,
-        label: mode === "automatic" ? "Automatic" : "Manual",
+        label: deliveryModeLabel(channels, mode),
       })),
     },
   };

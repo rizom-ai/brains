@@ -12,7 +12,6 @@ export const AUTH_ADMIN_MUTATION_ACTIONS = {
   confirmManualInvitationDelivery: "confirmManualInvitationDelivery",
   createInvitation: "createInvitation",
   createUser: "createUser",
-  inviteExternalPeerPerson: "inviteExternalPeerPerson",
   linkExternalPeer: "linkExternalPeer",
   unlinkExternalPeer: "unlinkExternalPeer",
   updateUserRole: "updateUserRole",

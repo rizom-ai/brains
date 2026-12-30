@@ -12,10 +12,7 @@ const encryptedPath = `users/${handle}.secrets.yaml.age`;
 const armored = readFileSync(encryptedPath, "utf8");
 const decoded = armor.decode(armored);
 
-const decrypter = new Decrypter();
-decrypter.addIdentity(ageSecretKey);
-
-const plaintext = await decrypter.decrypt(decoded, "text");
+const plaintext = await decrypterFor(ageSecretKey).decrypt(decoded, "text");
 const secrets = parseStringYamlMapping(plaintext);
 const pilot = parseStringYamlMapping(readFileSync("pilot.yaml", "utf8"));
 // Validate the entire override before emitting even an unrelated secret.
@@ -134,6 +131,17 @@ function extractAgeIdentity(contents: string): string {
   }
 
   return line;
+}
+
+function decrypterFor(identity: string): Decrypter {
+  const decrypter = new Decrypter();
+  try {
+    decrypter.addIdentity(identity);
+  } catch {
+    // The library's own error repeats the whole key.
+    throw new Error("AGE_SECRET_KEY is not a valid age key");
+  }
+  return decrypter;
 }
 
 function parseStringYamlMapping(contents: string): Record<string, string> {

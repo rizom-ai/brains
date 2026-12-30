@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { createSilentLogger } from "@brains/test-utils";
+import { getErrorMessage } from "@brains/utils/error";
 import { z } from "@brains/utils/zod";
 import { createPluginHarness } from "../src/test/harness";
 import {
@@ -130,6 +131,43 @@ describe("a package declaring several message interfaces", () => {
       .scoped({ namespace: "fixture.chat.cursor", schema: cursor });
     expect(await stored.get("discord")).toEqual({ at: "discord-room" });
     expect(await stored.get("slack")).toEqual({ at: "slack-room" });
+    await harness.reset();
+  });
+
+  it("releases everything setup acquired when one cleanup fails", async () => {
+    const released: string[] = [];
+    const wire = defineMessageInterface({
+      id: "wire",
+      config,
+      channel: {
+        type: "wire",
+        displayName: "Wire",
+        subjectLabel: "User",
+        recipient: z.string(),
+      },
+      setup: ({ lifecycle }) => {
+        lifecycle.onCleanup(() => {
+          released.push("connection");
+        });
+        lifecycle.onCleanup(() => {
+          released.push("poller");
+          throw new Error("The poller did not stop");
+        });
+        return {};
+      },
+    });
+    const harness = createPluginHarness({ logger: createSilentLogger() });
+    const [plugin] = instantiatePluginPackageDefinition(wire, {}, METADATA);
+    if (!plugin) throw new Error("No interface");
+    await harness.installPlugin(plugin);
+
+    const stopped = await plugin.shutdown?.().then(
+      () => "stopped",
+      (error: unknown) => getErrorMessage(error),
+    );
+
+    expect(released).toEqual(["poller", "connection"]);
+    expect(stopped).toBe("The poller did not stop");
     await harness.reset();
   });
 

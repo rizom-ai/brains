@@ -13,7 +13,6 @@ import type {
   EntityMutationReceiptKey,
 } from "@brains/entity-service";
 import type { Logger } from "@brains/utils/logger";
-import type { RetryScope } from "@brains/utils/retry-backoff";
 import type { ProgressReporter } from "@brains/utils/progress";
 import { isPlainRecord } from "@brains/utils/predicates";
 import { getErrorMessage } from "@brains/utils/error";
@@ -47,13 +46,6 @@ export interface GenerationJobHandlerConfig<TInput> {
   jobTypeName: string;
   /** Entity type being generated (e.g., "post", "note", "deck") */
   entityType: string;
-  /**
-   * The owning plugin's retry scope (`this.retries`). A follow-up job the
-   * queue refuses after the entity is created, such as its cover image, is
-   * retried through it instead of failing the generation. Without it the
-   * refusal fails the job.
-   */
-  retries?: RetryScope | undefined;
 }
 
 /**
@@ -232,7 +224,6 @@ export abstract class BaseGenerationJobHandler<
 > extends BaseJobHandler<string, TInput, TResult> {
   protected readonly context: EntityPluginContext;
   protected readonly entityType: string;
-  private readonly retries: RetryScope | undefined;
 
   constructor(
     logger: Logger,
@@ -245,25 +236,6 @@ export abstract class BaseGenerationJobHandler<
     });
     this.context = context;
     this.entityType = config.entityType;
-    this.retries = config.retries;
-  }
-
-  /**
-   * Enqueue a follow-up job for an entity this generation created. The entity
-   * exists by now, so a refusal (another process holding the job queue's
-   * write lock) leaves the job pending in the plugin's retry scope, one retry
-   * per `key`, and the generation succeeds.
-   */
-  protected async enqueueFollowUp(
-    enqueue: () => Promise<string>,
-    description: string,
-    key: string,
-  ): Promise<void> {
-    if (!this.retries) {
-      await enqueue();
-      return;
-    }
-    await this.retries.run(enqueue, description, key);
   }
 
   /**
@@ -543,8 +515,11 @@ export abstract class BaseGenerationJobHandler<
 
   /**
    * Run the post-creation hooks unless this job already ran them all, then
-   * mark them done; a later run tries only what they left undone. A kill between a follow-up and the mark reruns them;
-   * a follow-up job queued with a key of its own is skipped while pending.
+   * mark them done; a later run tries only what they left undone. A hook that
+   * throws, as when the job queue refuses a follow-up job, fails the attempt
+   * unmarked, and the queue's next attempt runs them again. So does a kill
+   * before the mark: a follow-up job is queued `once` under a key of this
+   * job's own, whatever became of the first.
    */
   private async followUpOnce(
     data: TInput,
@@ -807,36 +782,29 @@ export abstract class BaseGenerationJobHandler<
     });
 
     const title = generated.title ?? entityId;
-    await this.enqueueFollowUp(
-      () =>
-        this.context.jobs.enqueue(
-          imageGenerateJobContract,
-          {
-            prompt:
-              coverImage.prompt ?? `Editorial cover image for: ${title}. `,
-            title: `${title} Cover`,
-            aspectRatio: "16:9",
-            targetEntityType: this.entityType,
-            targetEntityId: entityId,
-            entityTitle: title,
-            entityContent: generated.content,
-          },
-          {
-            toolContext: {
-              interfaceType: "job",
-              actor: { kind: "service", serviceId: "generation-job-handler" },
-            },
-            // A rerun of this job queues no second cover while one waits.
-            options: {
-              source: "generation-job-handler",
-              metadata: { operationType: "data_processing" },
-              deduplication: "skip",
-              deduplicationKey: `${jobId}:cover-image`,
-            },
-          },
-        ),
-      `queue the cover image for ${this.entityType}:${entityId}`,
-      `cover-image:${this.entityType}:${entityId}`,
+    await this.context.jobs.enqueue(
+      imageGenerateJobContract,
+      {
+        prompt: coverImage.prompt ?? `Editorial cover image for: ${title}. `,
+        title: `${title} Cover`,
+        aspectRatio: "16:9",
+        targetEntityType: this.entityType,
+        targetEntityId: entityId,
+        entityTitle: title,
+        entityContent: generated.content,
+      },
+      {
+        toolContext: {
+          interfaceType: "job",
+          actor: { kind: "service", serviceId: "generation-job-handler" },
+        },
+        options: {
+          source: "generation-job-handler",
+          metadata: { operationType: "data_processing" },
+          deduplication: "once",
+          deduplicationKey: `${jobId}:cover-image`,
+        },
+      },
     );
   }
 

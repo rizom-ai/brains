@@ -14,7 +14,6 @@ import type {
   AuthAuditQueryResult,
   AuthBearerGrant,
   AuthBrainAnchorSummary,
-  AuthExternalPeerInvitationAccess,
   AuthIdentityAccessResolution,
   AuthInvitationAccess,
   AuthInvitationChannelSummary,
@@ -25,7 +24,6 @@ import type {
   PeopleGroupAccess,
   CreateInvitationRequest,
   GrantA2APeerTrustInput,
-  InviteExternalPeerPersonRequest,
   ProvisionOAuthClientInput,
   LinkExternalPeerRequest,
   ResolveAuthIdentityInput,
@@ -130,10 +128,6 @@ export interface AuthBackend {
     deliveryAttemptId: string,
     context: AuthMutationContext,
   ): Promise<AuthInvitationSummary>;
-  inviteExternalPeerPerson(
-    input: InviteExternalPeerPersonRequest,
-    context: AuthMutationContext,
-  ): Promise<AuthExternalPeerInvitationAccess>;
   linkExternalPeer(
     input: LinkExternalPeerRequest,
     context: AuthMutationContext,

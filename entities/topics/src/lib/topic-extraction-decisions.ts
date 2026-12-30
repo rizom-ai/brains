@@ -22,9 +22,12 @@ const MAX_DESCRIPTION_PROPOSALS = 8;
 
 export const sourceFailureSchema: z.ZodObject<{
   contentHash: z.ZodString;
+  promptVersion: z.ZodOptional<z.ZodString>;
   attempts: z.ZodNumber;
 }> = z.object({
   contentHash: z.string(),
+  /** The votes prompt it failed under; a failure without one is stale. */
+  promptVersion: z.string().optional(),
   attempts: z.number().int().positive(),
 });
 
@@ -73,13 +76,19 @@ export function isVoteFresh(
   );
 }
 
-/** Failed attempts at reading this content; an edit starts the count over. */
+/**
+ * Failed attempts at reading this content under this votes prompt; an edit
+ * of either starts the count over.
+ */
 export function failedAttempts(
-  failures: ReadonlyMap<string, SourceFailure>,
+  ledger: Pick<VoteLedger, "failures" | "promptVersion">,
   source: { entityType: string; id: string; contentHash: string },
 ): number {
-  const failure = failures.get(sourceKey(source));
-  return failure?.contentHash === source.contentHash ? failure.attempts : 0;
+  const failure = ledger.failures.get(sourceKey(source));
+  return failure?.contentHash === source.contentHash &&
+    failure.promptVersion === ledger.promptVersion
+    ? failure.attempts
+    : 0;
 }
 
 /**
@@ -92,8 +101,7 @@ export function allSourcesRead(
 ): boolean {
   return sources.every(
     (source) =>
-      isVoteFresh(ledger, source) ||
-      failedAttempts(ledger.failures, source) > 0,
+      isVoteFresh(ledger, source) || failedAttempts(ledger, source) > 0,
   );
 }
 
@@ -108,7 +116,7 @@ export function voteBatches(
 ): SourceRef[][] {
   const stale = sources.filter((source) => !isVoteFresh(ledger, source));
   const failing = (source: SourceRef): boolean =>
-    failedAttempts(ledger.failures, source) > 0;
+    failedAttempts(ledger, source) > 0;
   return [
     ...stale.filter(failing).map((source) => [source]),
     ...chunk(

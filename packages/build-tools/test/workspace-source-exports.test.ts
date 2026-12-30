@@ -1,4 +1,4 @@
-import { mkdir, symlink, writeFile } from "node:fs/promises";
+import { mkdir, readFile, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, test } from "bun:test";
 import { createTempDir } from "@brains/test-utils";
@@ -107,6 +107,31 @@ describe("workspaceSourceExports", () => {
     expect(resolved.success).toBe(true);
     expect(resolved.text).toContain("internal-entry");
     expect(resolved.text).toContain("public-entry");
+  });
+
+  test("a build does not read old exports from a backup a killed publish left", async () => {
+    const { root, library, entry } = await createWorkspace();
+    const manifestPath = join(library, "package.json");
+    const source = await readFile(manifestPath, "utf8");
+    await preparePublishManifest(library);
+    await writeFile(manifestPath, source.replace("1.0.0", "1.1.0"));
+
+    const refused = await bundle(entry, [workspaceSourceExports({ root })]);
+    expect(refused.success).toBe(false);
+    expect(refused.text).toContain("package.json has changed since");
+    expect(refused.text).toContain("package.json.publish-backup");
+  });
+
+  test("a build reads a package.json that is its source again, whatever backup is left", async () => {
+    const { root, library, entry } = await createWorkspace();
+    const manifestPath = join(library, "package.json");
+    const source = await readFile(manifestPath, "utf8");
+    await preparePublishManifest(library);
+    await writeFile(manifestPath, source);
+
+    const resolved = await bundle(entry, [workspaceSourceExports({ root })]);
+    expect(resolved.success).toBe(true);
+    expect(resolved.text).toContain("internal-entry");
   });
 
   test("refuses a subpath the source manifest does not export", async () => {

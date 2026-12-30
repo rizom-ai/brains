@@ -17,13 +17,17 @@ import {
 } from "@brains/sdk/services";
 import { capitalize } from "@brains/utils/string-utils";
 import { z } from "@brains/utils/zod";
+import { randomUUID } from "node:crypto";
+import {
+  invitationSetupResultSchema,
+  type InvitationHandlers,
+} from "./invitations-workspace";
 import {
   invitationChannelSchema,
   invitationDeliveryFields,
   invitationDeliveryModes,
   invitationRoleField,
   setupResultPresentation as setupResultPresentationFor,
-  setupResultSchema,
   statusResultSchema,
 } from "./setup-forms";
 import {
@@ -48,6 +52,7 @@ const peersQuerySchema: PeersQuerySchema = z.strictObject({
   displayName: z.string().trim().max(200).optional(),
 });
 const inviteInputSchema = z.strictObject({
+  idempotencyKey: z.string().min(1),
   peerId: z.string().trim().min(1).max(2_000),
   displayName: z.string().trim().min(1).max(200),
   role: z.enum(["admin", "trusted"]),
@@ -73,7 +78,7 @@ const invitePeer = defineWorkspaceAction({
     message: "Create this local member and bind them to the external peer?",
   },
   input: inviteInputSchema,
-  output: setupResultSchema,
+  output: invitationSetupResultSchema,
 });
 export const linkExternalPeer: ActionDefinition<
   "link-external-peer",
@@ -94,6 +99,7 @@ const linkPeer = workspaceActionOf(linkExternalPeer, {
 
 type PeersDataSchema = Strict<{
   query: PeersQuerySchema;
+  idempotencyKey: z.ZodString;
   peers: z.ZodArray<
     Strict<{
       peerId: z.ZodString;
@@ -113,6 +119,7 @@ export type PeersData = z.output<PeersDataSchema>;
 
 const peersDataSchema: PeersDataSchema = z.strictObject({
   query: peersQuerySchema,
+  idempotencyKey: z.string(),
   peers: z.array(
     z.strictObject({
       peerId: z.string(),
@@ -225,12 +232,13 @@ const peerTabProvider = defineStudioWorkspace({
         blocks: [
           {
             type: "text",
-            text: "Create a local member for a person known first through another brain, then issue their single-use passkey setup link.",
+            text: "Create a local member for a person known first through another brain. Their invitation then waits under Invitations, like any other.",
           },
           {
             type: "action",
             action: invitePeer,
             input: {
+              idempotencyKey: data.idempotencyKey,
               ...(data.query.peerId ? { peerId: data.query.peerId } : {}),
               ...(data.query.displayName
                 ? { displayName: data.query.displayName }
@@ -339,6 +347,7 @@ type StatusResult = z.output<StatusResultSchema>;
 
 /** What the Peers tab and the agent's admin tools run, one place for both. */
 export interface PeerHandlers {
+  invite: InvitationHandlers["create"];
   read(query: z.output<PeersQuerySchema>): Promise<PeersData>;
   link(
     caller: OperatorCaller | null,
@@ -349,9 +358,11 @@ export interface PeerHandlers {
 
 export function createPeerHandlers(
   runtime: Pick<ServiceRuntime, "auth">,
+  invitations: Pick<InvitationHandlers, "create">,
 ): PeerHandlers {
   const auth = (): AuthBackend => requireAuthBackend(runtime);
   return {
+    invite: (caller, input) => invitations.create(caller, input),
     read: async (normalized): Promise<PeersData> => {
       const [users, channels] = await Promise.all([
         auth().listAdminUsers(),
@@ -360,6 +371,7 @@ export function createPeerHandlers(
       const people = users.filter((user) => user.status !== "invited");
       return {
         query: normalized,
+        idempotencyKey: randomUUID(),
         peers: users.flatMap((user) =>
           user.externalPeers.map((peer) => ({
             peerId: peer.peerId,
@@ -402,41 +414,16 @@ export function createPeerHandlers(
 
 export function createPeerTabSource(
   runtime: ServiceRuntime,
-  handlers: PeerHandlers = createPeerHandlers(runtime),
+  handlers: PeerHandlers,
 ): AdminWorkspaceSource {
-  const authService = requireAuthBackend(runtime);
   const registration = runtime.studio.source({
     definition: peerTabProvider,
-    bind: (bindingContext) => {
-      const invite = invitePeer.bind(
-        bindingContext,
-        async ({ input, caller }) => {
-          const access = await authService.inviteExternalPeerPerson(
-            {
-              peerId: input.peerId,
-              displayName: input.displayName,
-              role: input.role,
-              delivery: {
-                type: input.deliveryType,
-                subject: input.deliverySubject,
-                ...(input.deliveryLabel ? { label: input.deliveryLabel } : {}),
-                mode: input.deliveryMode,
-              },
-            },
-            mutationContext(caller),
-          );
-          return {
-            status: `Created ${access.user.displayName} and linked ${access.peer.peerId}. Deliver only through ${access.registration.delivery.label}.`,
-            setupUrl: access.registration.setupUrl,
-            expiresAt: new Date(
-              access.registration.expiresAt * 1_000,
-            ).toISOString(),
-          };
-        },
-      );
-      return peerTabProvider.bind(bindingContext, {
+    bind: (bindingContext) =>
+      peerTabProvider.bind(bindingContext, {
         actions: [
-          invite,
+          invitePeer.bind(bindingContext, ({ input, caller }) =>
+            handlers.invite(caller, input),
+          ),
           linkPeer.bind(
             bindingContext,
             ({ input, caller }) => handlers.link(caller, input),
@@ -444,8 +431,7 @@ export function createPeerTabSource(
           ),
         ],
         load: ({ query }) => handlers.read(query.get(peersQuerySchema)),
-      });
-    },
+      }),
   });
   return adminWorkspaceSource(registration, peerTabProvider.actions);
 }

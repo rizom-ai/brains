@@ -16,11 +16,20 @@ import type {
 } from "../types";
 import {
   activeDirectorySyncRunSchema,
-  directorySyncIssueSchema,
   recentDirectorySyncRunSchema,
   type ActiveDirectorySyncRun,
   type DirectorySyncOperationStatusService,
 } from "./directory-sync-operation-status";
+import {
+  failingSyncText,
+  syncFailuresSchema,
+  type FailingSyncKind,
+} from "./sync-failures";
+import {
+  directorySyncIssueSchema,
+  sanitizeMessage,
+  type DirectorySyncIssue,
+} from "./sync-issues";
 import { runSync, syncAction } from "./sync-operations";
 import { notConnectedReason } from "./git-connect-refusal";
 import { notSyncingSchema, type NotSyncing } from "../types/results";
@@ -73,6 +82,7 @@ const directorySyncWorkspaceSnapshotSchema: z.ZodObject<{
   activeRun: z.ZodOptional<typeof activeDirectorySyncRunSchema>;
   recentRuns: z.ZodArray<typeof recentDirectorySyncRunSchema>;
   issues: z.ZodArray<typeof directorySyncIssueSchema>;
+  failures: z.ZodOptional<typeof syncFailuresSchema>;
 }> = z.object({
   health: z.enum(["healthy", "active", "not-connected", "paused", "attention"]),
   directory: z.object({
@@ -113,6 +123,7 @@ const directorySyncWorkspaceSnapshotSchema: z.ZodObject<{
   activeRun: activeDirectorySyncRunSchema.optional(),
   recentRuns: z.array(recentDirectorySyncRunSchema),
   issues: z.array(directorySyncIssueSchema),
+  failures: syncFailuresSchema.optional(),
 });
 
 export type DirectorySyncWorkspaceSnapshot = z.output<
@@ -356,12 +367,14 @@ const directorySyncWorkspace = defineStudioWorkspace({
             type: "notice" as const,
             id: `sync-issues-${kind}`,
             title: `${operation} needs attention`,
-            text: [
-              `${ordered.length} recorded ${ordered.length === 1 ? "issue" : "issues"}`,
-              latest.path,
-            ]
-              .filter(Boolean)
-              .join(" · "),
+            text:
+              failingSyncText(data.failures ?? {}, kind) ??
+              [
+                `${ordered.length} recorded ${ordered.length === 1 ? "issue" : "issues"}`,
+                latest.path,
+              ]
+                .filter(Boolean)
+                .join(" · "),
             tone: "warn" as const,
             details: ordered.map((issue) =>
               [
@@ -461,6 +474,22 @@ const directorySyncWorkspace = defineStudioWorkspace({
   },
 });
 
+/**
+ * What a load of the page finds wrong by itself. It is shown while it lasts
+ * and never recorded, so the record holds only what syncs did.
+ */
+function foundIssue(
+  kind: FailingSyncKind,
+  message: string,
+): DirectorySyncIssue {
+  return {
+    id: `found:${kind}`,
+    kind,
+    message: sanitizeMessage(message),
+    occurredAt: new Date().toISOString(),
+  };
+}
+
 export interface DirectorySyncWorkspaceProviderOptions {
   context: DirectorySyncCore & {
     readonly runtime: Pick<DirectorySyncContext["runtime"], "studio">;
@@ -484,37 +513,24 @@ export class DirectorySyncWorkspaceProvider {
   async getSnapshot(): Promise<DirectorySyncWorkspaceSnapshot> {
     const directory = await this.options.getDirectorySync().getStatus();
     this.options.operationStatus.setSyncPath(directory.syncPath);
+    const found: DirectorySyncIssue[] = directory.exists
+      ? []
+      : [foundIssue("source", "The configured sync directory is unavailable")];
     let gitStatus: GitSyncStatus | undefined;
     const gitSync = this.options.getGitSync();
     if (gitSync) {
       try {
         gitStatus = await gitSync.getStatus();
-        // Never reached, a clean checkout is not in order: the failed
-        // sync's issue keeps the reason.
-        if (
-          gitStatus.connected &&
-          !gitStatus.hasChanges &&
-          gitStatus.ahead === 0 &&
-          gitStatus.behind === 0
-        ) {
-          await this.options.operationStatus.clearIssues(["git"]);
-        }
       } catch (error) {
-        await this.options.operationStatus.recordIssue({
-          kind: "git",
-          message: getErrorMessage(error, "Git status unavailable"),
-        });
+        found.push(
+          foundIssue("git", getErrorMessage(error, "Git status unavailable")),
+        );
       }
     }
-    if (!directory.exists) {
-      await this.options.operationStatus.recordIssue({
-        kind: "source",
-        message: "The configured sync directory is unavailable",
-      });
-    } else {
-      await this.options.operationStatus.clearIssues(["source"]);
-    }
+    // A clean checkout does not tell that its repository is reached: a failed
+    // sync stands until one works.
     const operations = await this.options.operationStatus.getSnapshot();
+    const issues = [...found, ...operations.issues];
     const lastSettledAt =
       operations.recentRuns[0]?.completedAt ??
       directory.lastSync?.toISOString();
@@ -525,7 +541,7 @@ export class DirectorySyncWorkspaceProvider {
           ? "not-connected"
           : gitStatus?.notSyncing?.state === "paused"
             ? "paused"
-            : operations.issues.length > 0 || gitStatus?.notSyncing
+            : issues.length > 0 || gitStatus?.notSyncing
               ? "attention"
               : "healthy",
       directory: {
@@ -556,7 +572,8 @@ export class DirectorySyncWorkspaceProvider {
       },
       ...(operations.activeRun ? { activeRun: operations.activeRun } : {}),
       recentRuns: operations.recentRuns,
-      issues: operations.issues,
+      issues,
+      failures: operations.failures,
     });
   }
 

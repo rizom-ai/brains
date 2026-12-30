@@ -19,7 +19,10 @@ const pictureType = (type: string): ReturnType<typeof defineEntityPackage> =>
       defineEntity({
         type,
         purpose: "A picture.",
-        metadata: z.object({ format: z.string().optional() }),
+        metadata: z.object({
+          format: z.string().optional(),
+          from: z.string().optional(),
+        }),
       }),
     ],
   });
@@ -33,7 +36,10 @@ const SHARED_COVER = "shared-cover";
 
 type Runtime = Parameters<typeof removePicturesOf>[0];
 
-async function withPictures(domain?: string): Promise<{
+async function withPictures(
+  domain?: string,
+  drawnInFamilies: string[] = [],
+): Promise<{
   harness: Harness;
   runtime: Runtime;
 }> {
@@ -56,11 +62,20 @@ async function withPictures(domain?: string): Promise<{
         entityType,
         visibility: "public",
         content: "bytes",
-        metadata: { format: "webp" },
+        metadata: {
+          format: "webp",
+          ...(id.includes("--") && { from: id.split("--")[0] }),
+        },
       },
     });
   };
-  for (const id of [ONLY_HERE, ALSO_ELSEWHERE, IN_A_SET, LIBRARY]) {
+  for (const id of [
+    ONLY_HERE,
+    ALSO_ELSEWHERE,
+    IN_A_SET,
+    LIBRARY,
+    ...drawnInFamilies,
+  ]) {
     await picture("paperstage-piece", id);
   }
   await picture("image", COVER);
@@ -134,6 +149,31 @@ describe("a deleted talk's pictures", () => {
     expect(await ids(harness, "image")).toEqual([SHARED_COVER]);
   });
 
+  it("takes a piece's drawings in the other families with it, and no other's", async () => {
+    const { harness, runtime } = await withPictures(undefined, [
+      `${ONLY_HERE}--flat`,
+      `${ONLY_HERE}--print`,
+      `${ALSO_ELSEWHERE}--flat`,
+      `${LIBRARY}--flat`,
+    ]);
+    const body = [ONLY_HERE, ALSO_ELSEWHERE, LIBRARY]
+      .map((id) => `<!-- .actor: src="${id}" -->`)
+      .join("\n\n");
+
+    expect((await removePicturesOf(runtime, goneTalk(body))).sort()).toEqual(
+      [ONLY_HERE, `${ONLY_HERE}--flat`, `${ONLY_HERE}--print`].sort(),
+    );
+    expect(await ids(harness, "paperstage-piece")).toEqual(
+      [
+        ALSO_ELSEWHERE,
+        `${ALSO_ELSEWHERE}--flat`,
+        IN_A_SET,
+        LIBRARY,
+        `${LIBRARY}--flat`,
+      ].sort(),
+    );
+  });
+
   it("keeps a cover image another talk also has", async () => {
     const { harness, runtime } = await withPictures();
 
@@ -187,6 +227,46 @@ describe("unused drawings", () => {
     expect(await ids(harness, "paperstage-piece")).toEqual(
       [ALSO_ELSEWHERE, IN_A_SET, LIBRARY].sort(),
     );
+  });
+});
+
+describe("a drawing in another family", () => {
+  const GONE = "drawn-d1b2c3d4e5f6a1b2c3d4";
+
+  it("is swept at once when its piece is gone, as one finished after its talk was deleted", async () => {
+    const { harness, runtime } = await withPictures(undefined, [
+      `${GONE}--flat`,
+      `${ONLY_HERE}--flat`,
+      `${LIBRARY}--flat`,
+    ]);
+
+    expect(
+      await sweepUnusedDrawings(runtime, new AbortController().signal),
+    ).toEqual([`${GONE}--flat`]);
+    expect(await ids(harness, "paperstage-piece")).toEqual(
+      [
+        ONLY_HERE,
+        `${ONLY_HERE}--flat`,
+        ALSO_ELSEWHERE,
+        IN_A_SET,
+        LIBRARY,
+        `${LIBRARY}--flat`,
+      ].sort(),
+    );
+  });
+
+  it("is swept with its piece", async () => {
+    const { runtime } = await withPictures(undefined, [`${ONLY_HERE}--flat`]);
+
+    expect(
+      (
+        await sweepUnusedDrawings(
+          runtime,
+          new AbortController().signal,
+          Date.now() + (UNUSED_DRAWING_DAYS + 1) * DAY,
+        )
+      ).sort(),
+    ).toEqual([ONLY_HERE, `${ONLY_HERE}--flat`]);
   });
 });
 

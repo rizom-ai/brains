@@ -1,6 +1,7 @@
 import { describe, it, expect } from "bun:test";
 import { createPluginHarness } from "@brains/plugins/test";
 import { createSilentLogger } from "@brains/test-utils";
+import { seriesFrontmatterSchema } from "../src/schemas/series";
 import { seriesPlugin, type SeriesEntityPlugin } from "./series-plugin";
 
 /**
@@ -94,13 +95,21 @@ describe("the series package", () => {
 });
 
 describe("the series document", () => {
-  function written(content: string): string {
+  function written(
+    content: string,
+    metadata: Record<string, unknown> = {},
+  ): string {
     return seriesPlugin().adapter.toMarkdown({
       id: "systems",
       entityType: "series",
       content,
       contentHash: "hash:systems",
-      metadata: { title: "Systems", slug: "systems", coverImageId: null },
+      metadata: {
+        title: "Systems",
+        slug: "systems",
+        coverImageId: null,
+        ...metadata,
+      },
       visibility: "public",
       created: "2025-01-01T00:00:00.000Z",
       updated: "2025-01-01T00:00:00.000Z",
@@ -111,6 +120,23 @@ describe("the series document", () => {
     expect(written("# Systems\n\n## Description\nExisting.\n")).toBe(
       "---\ntitle: Systems\nslug: systems\n---\n## Description\n\nExisting.\n",
     );
+  });
+
+  it("keeps the brain's mark on its own description, off the Studio form", () => {
+    const document =
+      "---\ntitle: Systems\nslug: systems\ngeneratedDescriptionHash: abc\n---\n## Description\n\nExisting.\n";
+
+    expect(
+      seriesPlugin().adapter.fromMarkdown(document).metadata,
+    ).toMatchObject({ generatedDescriptionHash: "abc" });
+    expect(
+      written("## Description\n\nExisting.\n", {
+        generatedDescriptionHash: "abc",
+      }),
+    ).toBe(document);
+    expect(
+      seriesFrontmatterSchema.shape.generatedDescriptionHash.meta(),
+    ).toMatchObject({ studioWidget: "hidden" });
   });
 
   it("keeps a body the owner wrote outside the series body's form", () => {

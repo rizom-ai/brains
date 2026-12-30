@@ -183,13 +183,17 @@ function named(
   }));
 }
 
-/** Store a found claim under its id: a decision by who decided it, an insight by who stated it. */
+/**
+ * Store a found claim under its id: a decision by who decided it, an insight
+ * by who stated it. Returns the hash of what this wrote, which an edit saved
+ * right after it does not carry.
+ */
 async function writeClaim(
   deps: ClaimPickupDeps,
   origin: ChannelOrigin,
   claim: FoundClaim,
   id: string,
-): Promise<void> {
+): Promise<string | undefined> {
   const speaker = personOf(claim.source);
   const named_ = new Set(
     claim.by.map((person) => JSON.stringify(person.identity)),
@@ -217,7 +221,7 @@ async function writeClaim(
     ...(project && { contentForm: "document" as const }),
     eventContext: { actor: speaker?.identity ?? UNKNOWN_SPEAKER },
   };
-  await deps.entityService.createEntity(
+  const written = await deps.entityService.createEntity(
     claim.kind === "insight"
       ? {
           entity: {
@@ -248,6 +252,7 @@ async function writeClaim(
           options,
         },
   );
+  return written.contentHash;
 }
 
 /**
@@ -293,7 +298,7 @@ export async function pickUpClaims(
           },
         ];
       }
-      await writeClaim(deps, origin, claim, id);
+      const hash = await writeClaim(deps, origin, claim, id);
       return [
         ...done,
         {
@@ -301,8 +306,7 @@ export async function pickUpClaims(
           id,
           title: claim.title,
           sourceMessageId,
-          hash: (await storedClaim(deps.entityService, claim.kind, id))
-            ?.contentHash,
+          hash,
         },
       ];
     },

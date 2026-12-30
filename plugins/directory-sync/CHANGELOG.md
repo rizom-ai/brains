@@ -1,5 +1,19 @@
 # @brains/directory-sync
 
+## 0.2.0-alpha.1302
+
+### Patch Changes
+
+- [#2135](https://github.com/rizom-ai/brains/pull/2135) [`71cb95b`](https://github.com/rizom-ai/brains/commit/71cb95b9e2ac5a6eccc5fcea46a6cba5fcaed13b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Connect a service in Studio in one step. **Connect** and **Save changes** always checked the account themselves, so the separate **Test connection** and the review after it are gone. The GitHub connection shows that a sync is done without a reload, and no longer names the former repository as the current one after a move.
+- Updated dependencies [[`71cb95b`](https://github.com/rizom-ai/brains/commit/71cb95b9e2ac5a6eccc5fcea46a6cba5fcaed13b)]:
+  - @brains/contracts@0.2.0-alpha.1302
+  - @brains/sdk@0.2.0-alpha.1302
+  - @brains/content-formatters@0.2.0-alpha.1302
+  - @brains/document@0.2.0-alpha.1302
+  - @brains/image@0.2.0-alpha.1302
+  - @brains/entity-placement@0.2.0-alpha.1302
+  - @brains/utils@0.2.0-alpha.1302
+
 ## 0.2.0-alpha.1301
 
 ### Patch Changes

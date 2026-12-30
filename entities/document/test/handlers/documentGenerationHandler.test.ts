@@ -798,6 +798,63 @@ describe("DocumentGenerationJobHandler", () => {
       });
     });
 
+    describe("withdrawn from the public with its source", () => {
+      const source = {
+        id: "post-1",
+        entityType: "social-post",
+        content: "# Post",
+        metadata: {},
+      };
+
+      /** A kept EPUB, taken from the public, whose next making fails. */
+      async function withdrawnThenFailing(
+        sourceVisibility: "public" | "restricted",
+      ): Promise<BaseEntity | null> {
+        let key = "v1";
+        let gone = false;
+        provide(
+          () => key,
+          () => {
+            if (gone) throw new Error("the public cannot read it");
+            return epub;
+          },
+        );
+        await run();
+        await context.entityService.createEntity({
+          entity: { ...source, visibility: sourceVisibility },
+        });
+        const document = await stored();
+        if (!document) throw new Error("no EPUB stored");
+        await context.entityService.updateEntity({
+          entity: { ...document, visibility: "restricted" },
+        });
+        key = "v2";
+        gone = true;
+        await expect(run()).rejects.toThrow("the public cannot read it");
+        return context.entityService.getEntity({
+          entityType: "document",
+          id: "post-1-epub",
+          visibilityScope: "restricted",
+        });
+      }
+
+      it("stays as it is when a job asked for before finds nothing to make", async () => {
+        const document = await withdrawnThenFailing("restricted");
+
+        expect(document?.visibility).toBe("restricted");
+        expect(document?.metadata).toMatchObject({ status: "draft" });
+        expect(document?.metadata).not.toHaveProperty("processingError");
+        expect(await generatedPdf(document)).toEqual(epub);
+      });
+
+      it("says why making it failed once the public can read its source again", async () => {
+        expect((await withdrawnThenFailing("public"))?.metadata).toMatchObject({
+          status: "failed",
+          processingError: "the public cannot read it",
+        });
+      });
+    });
+
     it("is tried again after a failure, though what it depends on is the same", async () => {
       let fail = true;
       const calls = provide(

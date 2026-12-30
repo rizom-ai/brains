@@ -20,12 +20,14 @@ export type {
   ApplyProjectionRuleResultInput,
   GetProjectionRuleMemoInput,
   ProjectionRuleMemoValue,
+  ProjectionRuleStanding,
   ProjectionWaveRuleInput,
 } from "./projection-rule-contracts";
 import type {
   ApplyProjectionRuleResultInput,
   GetProjectionRuleMemoInput,
   ProjectionRuleMemoValue,
+  ProjectionRuleStanding,
   ProjectionWaveRuleInput,
 } from "./projection-rule-contracts";
 import { ProjectionWaveCoordinator } from "./projection-wave-coordinator";
@@ -423,6 +425,11 @@ export class ProjectionStore {
     ruleId: string,
   ): Promise<ProjectionWaveRule | null> {
     return this.rules.getWaveRule(waveId, ruleId);
+  }
+
+  /** What becomes of the rule's target, from the waves as they stand. */
+  public getRuleStanding(ruleId: string): Promise<ProjectionRuleStanding> {
+    return this.rules.getRuleStanding(ruleId);
   }
 
   public applyRuleResult(

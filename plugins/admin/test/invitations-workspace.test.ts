@@ -229,8 +229,11 @@ describe("Administration Invitations tab", () => {
         required: true,
         hint: "Automatic sends the invitation for you; manual gives you the link to pass on, then you confirm it was delivered.",
         options: [
-          { value: "automatic", label: "Automatic" },
-          { value: "manual", label: "Manual" },
+          {
+            value: "automatic",
+            label: "Automatic (Failing automatic test only)",
+          },
+          { value: "manual", label: "Manual (Manual test only)" },
         ],
       },
     ];

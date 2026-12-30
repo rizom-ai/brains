@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import { storeCurrentEmbedding } from "./helpers/store-current-embedding";
 import { Database } from "bun:sqlite";
 import { fileURLToPath } from "node:url";
 import { createTestEntity } from "../src/test/index";
@@ -64,11 +65,10 @@ describe("search over rows of a type this brain does not load", () => {
           embedding: queryVector,
           contentHash: "leftover-hash",
         });
-        await ctx.entityService.storeEmbedding({
+        await storeCurrentEmbedding(ctx.entityService, {
           entityId: entity.id,
           entityType: "test",
           embedding: nearVector,
-          contentHash: entity.contentHash,
         });
       }
 

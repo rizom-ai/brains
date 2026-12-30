@@ -356,14 +356,8 @@ export interface CreateInvitationRequest {
   displayName: string;
   role: AuthAdminRole;
   delivery: AuthSetupDeliveryInput;
+  /** The external peer they are known through; it takes Trusted or Admin. */
   peerId?: string;
-}
-
-export interface InviteExternalPeerPersonRequest {
-  peerId: string;
-  displayName: string;
-  role: "admin" | "trusted";
-  delivery: AuthSetupDeliveryInput;
 }
 
 export interface LinkExternalPeerRequest {
@@ -394,13 +388,6 @@ export interface AuthInvitationAccess {
     expiresAt: number;
     deliveryAttemptId: string;
   };
-}
-
-/** A person created for an external peer, linked and sent a passkey setup. */
-export interface AuthExternalPeerInvitationAccess {
-  user: AuthPrincipal;
-  peer: { peerId: string };
-  registration: UserPasskeyRegistration;
 }
 
 /** A brain member as people fields offer them: an id and a name. */

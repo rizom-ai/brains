@@ -4,18 +4,19 @@ export class CommandHistory {
   private maxSize = 1000;
 
   add(command: string): void {
-    // Don't add empty commands or duplicates of the last command
-    if (!command.trim() || command === this.history[this.history.length - 1]) {
-      return;
+    if (!command.trim()) return;
+
+    // The last command sent again is kept once.
+    if (command !== this.history[this.history.length - 1]) {
+      this.history.push(command);
+
+      // Limit history size
+      if (this.history.length > this.maxSize) {
+        this.history.shift();
+      }
     }
 
-    this.history.push(command);
-
-    // Limit history size
-    if (this.history.length > this.maxSize) {
-      this.history.shift();
-    }
-
+    // Every command sent puts the next Up back at the last one.
     this.index = this.history.length;
   }
 
