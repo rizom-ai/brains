@@ -41,24 +41,15 @@ async function commitFiles(
     ),
   );
   await runGit(["add", "-A"], checkout);
-  await runGit(
-    [
-      "-c",
-      "user.name=Test",
-      "-c",
-      "user.email=test@example.com",
-      "commit",
-      "-qm",
-      `notes from ${from}`,
-    ],
-    checkout,
-  );
+  await runGit(["commit", "-qm", `notes from ${from}`], checkout);
 }
 
 async function checkoutWith(count: number): Promise<string> {
   scratch = await mkdtemp(join(tmpdir(), "pack-history-"));
   const checkout = join(scratch, "checkout");
   await runGit(["init", "-q", "--initial-branch=main", checkout], scratch);
+  await runGit(["config", "user.name", "Test"], checkout);
+  await runGit(["config", "user.email", "test@example.com"], checkout);
   await commitFiles(checkout, 0, count);
   return checkout;
 }

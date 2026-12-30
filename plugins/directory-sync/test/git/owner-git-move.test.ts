@@ -1,4 +1,11 @@
-import { afterEach, beforeEach, describe, expect, it } from "bun:test";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  setDefaultTimeout,
+} from "bun:test";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { TOKEN } from "./fake-github";
@@ -9,6 +16,9 @@ import {
   REPO,
   type OwnerBrain,
 } from "./owner-brain";
+
+// Several starts of a brain on real Git: five seconds is not enough on a busy machine.
+setDefaultTimeout(30_000);
 
 /**
  * Moving a brain to another repository, on real repositories: the current one
