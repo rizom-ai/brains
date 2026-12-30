@@ -2,6 +2,7 @@ import { describe, expect, it, mock } from "bun:test";
 import { asSchema } from "@ai-sdk/provider-utils";
 import type { Tool } from "@brains/mcp-service";
 import { z } from "@brains/utils/zod";
+import { inlineToolDefinitions } from "../src/inline-tool-definitions";
 import { convertToSDKTools, toSDKInputSchema } from "../src/sdk-tools";
 import {
   dropModelNulls,
@@ -31,6 +32,44 @@ describe("a tool's strict model schema", () => {
       required: ["title", "id"],
       additionalProperties: false,
     });
+  });
+
+  it("omits editor annotations only at schema positions in strict prompts", async () => {
+    const annotations = {
+      studioColumn: 1,
+      studioWidget: "text",
+      translationKey: "title",
+      translatable: true,
+    };
+    const shape = {
+      rows: z.array(
+        z.strictObject({
+          translationKey: z.string().min(2).meta(annotations),
+        }),
+      ),
+      settings: z.strictObject({ translatable: z.boolean() }).default({
+        translatable: true,
+      }),
+    };
+    const { inputSchema, strict } = toSDKInputSchema(shape, true);
+    expect(strict).toBe(true);
+    const path = "properties.rows.items.properties.translationKey";
+    const constraints = { type: "string", minLength: 2 };
+    expect(inputSchema.jsonSchema).toHaveProperty(path, constraints);
+    expect(
+      toSDKInputSchema(shape, false).inputSchema.jsonSchema,
+    ).toHaveProperty(path, { ...constraints, ...annotations });
+    expect(JSON.stringify(inputSchema.jsonSchema)).toContain(
+      '"default":{"translatable":true}',
+    );
+    expect(
+      (
+        await inputSchema.validate?.({
+          rows: [{ translationKey: "a" }],
+          settings: null,
+        })
+      )?.success,
+    ).toBe(false);
   });
 
   it("keeps a field that already accepts null as it is", () => {
@@ -195,6 +234,89 @@ describe("definitions in a strict tool's model prompt", () => {
       (await inputSchema.validate?.({ entry: { tag: "x", count: null } }))
         ?.success,
     ).toBe(false);
+  });
+
+  it("factors dates even without other definitions", () => {
+    const { inputSchema } = toSDKInputSchema(
+      { start: z.iso.date(), end: z.iso.date() },
+      true,
+    );
+    const json = JSON.stringify(inputSchema.jsonSchema);
+    expect(json.match(/"format":"date"/g)).toHaveLength(1);
+    expect(json.match(/"\$ref":/g)).toHaveLength(2);
+  });
+
+  it("shares the live uses of single-use dates, not the detached definitions", () => {
+    const date = jsonOf(z.iso.date());
+    const schema = {
+      type: "object",
+      definitions: { a: { ...date }, b: { ...date } },
+      properties: {
+        start: { $ref: "#/definitions/a" },
+        end: { $ref: "#/definitions/b" },
+      },
+    };
+    inlineToolDefinitions(schema);
+    const json = JSON.stringify(schema);
+    expect(json.match(/"format":"date"/g)).toHaveLength(1);
+    expect(json.match(/"\$ref":/g)).toHaveLength(2);
+    expect(schema.properties.start.$ref).toEqual(schema.properties.end.$ref);
+    expect(Object.keys(schema.definitions)).toEqual([
+      schema.properties.start.$ref.replace("#/definitions/", ""),
+    ]);
+  });
+
+  it("keeps a wrapped date inline beside the wrapper's own constraint", () => {
+    const date = jsonOf(z.iso.datetime());
+    const schema = {
+      type: "object",
+      definitions: { timestamp: { ...date } },
+      properties: {
+        start: { maxLength: 20, allOf: [{ $ref: "#/definitions/timestamp" }] },
+        end: { ...date },
+      },
+      required: ["start", "end"],
+    };
+    inlineToolDefinitions(schema);
+    expect(toStrictModelSchema(schema)).toMatchObject({
+      properties: { start: { ...date, maxLength: 20 }, end: date },
+    });
+  });
+
+  it("shares matching date patterns in the prompt only, not the validators", async () => {
+    const a = z.iso.date().refine((v) => v !== "2025-10-01");
+    const shape = {
+      start: a,
+      end: z.iso.date(),
+      other: z.iso.date().describe("Other date"),
+      time: z.iso.datetime(),
+      note: z.string().optional().describe("Note"),
+    };
+    const { strict, inputSchema } = toSDKInputSchema(shape, true, {
+      shape,
+      toToolInput: (input) => input,
+    });
+    expect(strict).toBe(true);
+    const json = JSON.stringify(inputSchema.jsonSchema);
+    expect(json.match(/"format":"date"/g)).toHaveLength(2);
+    expect(json).toContain("Other date");
+    expect(json).toContain('"format":"date-time"');
+    const input = {
+      start: "2025-09-30",
+      end: "2025-10-01",
+      other: "2025-10-02",
+      time: "2025-10-02T00:00:00Z",
+      note: null,
+    };
+    expect((await inputSchema.validate?.(input))?.success).toBe(true);
+    expect(
+      (await inputSchema.validate?.({ ...input, start: input.end }))?.success,
+    ).toBe(false);
+    expect(
+      JSON.stringify(
+        toSDKInputSchema(shape, false).inputSchema.jsonSchema,
+      ).match(/"format":"date"/g),
+    ).toHaveLength(3);
   });
 
   it("keeps the non-strict fallback for an open record in a draft-7 tuple", () => {
