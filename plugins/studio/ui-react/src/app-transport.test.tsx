@@ -624,6 +624,7 @@ describe("Studio App transport", () => {
           return Response.json({
             now,
             needsYou: [],
+            needsYouCount: 0,
             drafts: [],
             published: [],
             status: {
@@ -706,6 +707,7 @@ describe("Studio App transport", () => {
         Response.json({
           now,
           needsYou: [],
+          needsYouCount: 0,
           drafts: [],
           published: [],
           status: {
@@ -783,6 +785,7 @@ describe("Studio App transport", () => {
         return Response.json({
           now: "2026-07-11T10:00:00Z",
           needsYou: [],
+          needsYouCount: 0,
           drafts: [],
           published: [],
           status: {

@@ -102,6 +102,7 @@ export interface StudioContext {
   readonly readiness: ServiceRuntime["readiness"];
   readonly capacity: ServiceRuntime["capacity"];
   readonly reviewArtifact: ServiceRuntime["reviewArtifact"];
+  readonly readableEntries: ServiceRuntime["readableEntries"];
   readonly getEntityWriteSnapshot: ServiceRuntime["entityMutations"]["getEntityWriteSnapshot"];
   readonly recentRefinements: () => ReturnType<
     ServiceRuntime["jobs"]["getRecentJobs"]
@@ -175,6 +176,7 @@ export function studioContextOf(
     readiness: () => runtime.readiness(),
     capacity: () => runtime.capacity(),
     reviewArtifact: (request) => runtime.reviewArtifact(request),
+    readableEntries: (request) => runtime.readableEntries(request),
     getEntityWriteSnapshot: (request) =>
       runtime.entityMutations.getEntityWriteSnapshot(request),
     recentRefinements: () =>

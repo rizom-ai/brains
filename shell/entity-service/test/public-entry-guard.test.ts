@@ -348,7 +348,7 @@ describe("a public entry that would leave the site", () => {
         visibility: "public",
         metadata: { status: "generating" },
       }),
-      options: { generationStub: true },
+      options: { generationStub: "generation" },
     });
     const { entity } = await stored("stub");
     await trackPeerContent(

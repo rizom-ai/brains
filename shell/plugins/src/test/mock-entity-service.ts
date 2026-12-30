@@ -652,6 +652,11 @@ export function createMockEntityService(
     sharingTarget: async () => null,
     readGrantedEntity: async () => null,
     listRecordsWithGroups: async () => [],
+    readableEntries: async ({ entries, visibilityScope }) =>
+      entries.filter(({ entityType, id }) => {
+        const entity = store.entities.get(store.entityKey(entityType, id));
+        return entity !== undefined && readableAt(visibilityScope)(entity);
+      }),
     textSimilarity: async () => undefined,
     getEntityWriteSnapshot: async (
       request,
@@ -669,6 +674,7 @@ export function createMockEntityService(
     backfillMissingEmbeddings: async () => ({ queued: 0, skipped: 0 }),
     backfillMissingReads: async () => ({ queued: 0 }),
     reviewArtifact: async () => null,
+    replaceableFailure: async () => null,
     expireGenerationStubs: async () => 0,
     fileTextOf: async () => undefined,
     searchTextOf: async (entity: BaseEntity) => entity.content,

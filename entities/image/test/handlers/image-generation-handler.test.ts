@@ -57,7 +57,7 @@ async function seedPending(jobs: ImageJobs, id: string): Promise<void> {
       content: "",
       metadata: { title: id, alt: id, status: "pending" },
     },
-    options: { generationStub: true },
+    options: { generationStub: "generation" },
   });
 }
 
@@ -297,7 +297,7 @@ describe("ImageGenerationJobHandler", () => {
               }),
             },
           },
-          options: uploaded ? {} : { generationStub: true },
+          options: uploaded ? {} : { generationStub: "generation" },
         });
         expect(
           (await generate(jobs, createValidJobData({ title }))).success,

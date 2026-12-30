@@ -166,10 +166,13 @@ export class DurableEntityExportDispatcher {
    * writes kept arriving: a later drain continues, which is not a failure.
    */
   private async drain(): Promise<boolean> {
-    return this.queue.run(() => this.drainPass(MAX_DRAIN_PASSES));
+    return this.queue.run(() => this.drainPass(MAX_DRAIN_PASSES, false));
   }
 
-  private async drainPass(remainingPasses: number): Promise<boolean> {
+  private async drainPass(
+    remainingPasses: number,
+    pushedBefore: boolean,
+  ): Promise<boolean> {
     const baseDeps = {
       listPendingEntityExports: (): ReturnType<
         DurableEntityExportDispatcherOptions["entityService"]["listPendingEntityExports"]
@@ -253,15 +256,16 @@ export class DurableEntityExportDispatcher {
         })
       : await drainDurableEntityExports(baseDeps);
 
+    const pushed = pushedBefore || result.pushed;
     if (!(await this.entityService.hasPendingEntityExports())) {
-      await this.operationStatus?.exportsDrained();
+      await this.operationStatus?.exportsDrained(pushed);
       return true;
     }
     if (result.processed === 0) {
       throw new Error("Durable entity exports could not make progress");
     }
     if (remainingPasses <= 1) return false;
-    return this.drainPass(remainingPasses - 1);
+    return this.drainPass(remainingPasses - 1, pushed);
   }
 
   private async recordFailure(error: unknown): Promise<void> {

@@ -109,6 +109,7 @@ export {
   type ProjectionIncidentDiagnostics,
   type ProjectionIncidentInput,
   type ProjectionRuleMemoValue,
+  type ProjectionRuleStanding,
   type ProjectionWaveRuleInput,
 } from "./projection-store";
 export type {
@@ -237,6 +238,7 @@ export type {
   ContentVisibility,
   RawContentVisibility,
   CreateEntityOptions,
+  StubSource,
   UpdateEntityOptions,
   CreateEntityFromMarkdownInput,
   EntityMutationResult,
@@ -276,6 +278,7 @@ export {
   type EntityChangePayload,
 } from "./entity-event-channels";
 export { buildGenerationStubEntity } from "./generation-stub";
+export { discardUnqueued } from "./generation-discard";
 export {
   failedGeneration,
   generationMachine,

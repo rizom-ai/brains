@@ -103,6 +103,7 @@ const statusStyle: Record<StudioHome["status"]["tone"], stylex.StyleXStyles> = {
 
 function NeedsYou(props: {
   items: StudioHome["needsYou"];
+  count: number;
   onNavigate: (href: string) => void;
 }): ReactElement {
   const phone = usePhoneLayout();
@@ -110,8 +111,8 @@ function NeedsYou(props: {
     <section aria-labelledby="home-needs-you">
       <h2 id="home-needs-you" className={cx(styles.bandHead)}>
         Needs you
-        {props.items.length > 0 && (
-          <span className={cx(styles.bandCount)}>{props.items.length}</span>
+        {props.count > 0 && (
+          <span className={cx(styles.bandCount)}>{props.count}</span>
         )}
       </h2>
       {props.items.length === 0 ? (
@@ -648,7 +649,7 @@ export function StudioHomeView(props: StudioHomeProps): ReactElement {
           conversations.length === 0
             ? "What would you like to remember?"
             : homeSentence({
-                needs: data.needsYou.length,
+                needs: data.needsYouCount,
                 drafts: data.drafts.length,
               })}
         </h1>
@@ -661,7 +662,11 @@ export function StudioHomeView(props: StudioHomeProps): ReactElement {
         canAsk={props.chatApiPath !== undefined}
       />
       <div className={cx(styles.columns)}>
-        <NeedsYou items={data.needsYou} onNavigate={props.onNavigate} />
+        <NeedsYou
+          items={data.needsYou}
+          count={data.needsYouCount}
+          onNavigate={props.onNavigate}
+        />
         <div>
           {owner && props.types && (
             <Unfinished

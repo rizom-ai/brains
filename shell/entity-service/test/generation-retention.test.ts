@@ -51,6 +51,7 @@ describe("failed generation retention", () => {
     options: {
       content?: string;
       tracked?: boolean;
+      source?: "generation" | "upload";
       status?: string;
       upload?: boolean;
       groups?: string[];
@@ -69,10 +70,17 @@ describe("failed generation retention", () => {
           ...(options.upload && { sourceUploadId: "file" }),
         },
       },
-      options: options.tracked === false ? {} : { generationStub: true },
+      options:
+        options.tracked === false
+          ? {}
+          : { generationStub: options.source ?? "generation" },
     });
   }
-  async function fail(id: string, generationFailure = true): Promise<void> {
+  async function fail(
+    id: string,
+    generationFailure = true,
+    error = "generation failed",
+  ): Promise<void> {
     const entity = await read(id);
     await ctx.entityService.updateEntity({
       entity: {
@@ -80,7 +88,7 @@ describe("failed generation retention", () => {
         metadata: {
           ...entity.metadata,
           status: "failed",
-          error: "generation failed",
+          error,
         },
       },
       options: generationFailure ? { generationFailure: true } : {},
@@ -129,6 +137,129 @@ describe("failed generation retention", () => {
     });
     expect(await remove(retry.proof)).toBe(false);
     expect(await service.reviewArtifact(request, noChat)).toBeNull();
+  });
+  describe("a new attempt in the place of a failed one", () => {
+    const request = (
+      id: string,
+    ): {
+      entityType: string;
+      id: string;
+      visibilityScope: "restricted";
+    } => ({ entityType: "test", id, visibilityScope: "restricted" });
+    const proofOf = (id: string): Promise<string | null> =>
+      ctx.entityService.replaceableFailure(request(id));
+    const replace = (id: string, proof: string): Promise<boolean> =>
+      ctx.entityService.deleteEntity({
+        entityType: "test",
+        id,
+        options: { replacedStub: proof },
+      });
+    async function proven(id: string): Promise<string> {
+      const proof = await proofOf(id);
+      if (proof === null) throw new Error("Not proven");
+      return proof;
+    }
+
+    test("takes over an empty failure that is linked to and kept for a group", async () => {
+      await allocate("letter", { groups: ["board"] });
+      await fail("letter");
+      await allocate("draft", { content: "See letter", tracked: false });
+
+      expect(await replace("letter", await proven("letter"))).toBe(true);
+    });
+
+    test("never takes over what somebody wrote", async () => {
+      // A publication failed: the entry is somebody's, whatever its status.
+      await allocate("post", { content: "Written", status: "queued" });
+      await fail("post", false);
+      expect(await proofOf("post")).toBeNull();
+      // The same without a body: nothing says the brain made it.
+      await allocate("fields-only", { status: "queued" });
+      await fail("fields-only", false);
+      expect(await proofOf("fields-only")).toBeNull();
+      // A placeholder that got the text first, and then failed.
+      await allocate("pamphlet", { content: "Written" });
+      await fail("pamphlet");
+      expect(await proofOf("pamphlet")).toBeNull();
+      expect(await replace("post", "made up")).toBe(false);
+    });
+
+    test("checks the proof again as it deletes", async () => {
+      await allocate("letter");
+      expect(await proofOf("letter")).toBeNull();
+      await fail("letter");
+      const proof = await proven("letter");
+      await ctx.entityService.updateEntity({
+        entity: { ...(await read("letter")), content: "Written since" },
+      });
+
+      expect(await replace("letter", proof)).toBe(false);
+      expect((await read("letter")).content).toContain("Written since");
+      expect(await proofOf("letter")).toBeNull();
+    });
+
+    test("is still possible once a further run of the same job failed", async () => {
+      await allocate("letter");
+      await fail("letter");
+      const first = await proven("letter");
+      setSystemTime(now + 1);
+      await fail("letter", true, "failed again");
+
+      expect(await replace("letter", first)).toBe(false);
+      expect(await replace("letter", await proven("letter"))).toBe(true);
+    });
+
+    test("takes over a failed upload, which nothing else removes", async () => {
+      await allocate("import", { source: "upload" });
+      await fail("import");
+      await allocate("photo", { source: "upload", upload: true });
+      await fail("photo");
+      const service = ctx.entityService;
+      for (const id of ["import", "photo"])
+        expect(await service.reviewArtifact(request(id), noChat)).toBeNull();
+      setSystemTime(now + 2 * month);
+      expect(await service.expireGenerationStubs(noChat)).toBe(0);
+
+      for (const id of ["import", "photo"])
+        expect(await replace(id, await proven(id))).toBe(true);
+    });
+
+    test("is not offered to somebody who may not see the failed one", async () => {
+      await allocate("letter");
+      await fail("letter");
+
+      expect(
+        await ctx.entityService.replaceableFailure({
+          ...request("letter"),
+          visibilityScope: "shared",
+        }),
+      ).toBeNull();
+    });
+  });
+  test("takes back only an untouched, empty placeholder that did not fail", async () => {
+    const takeBack = (id: string): Promise<boolean> =>
+      ctx.entityService.deleteEntity({
+        entityType: "test",
+        id,
+        options: { unqueuedStub: true },
+      });
+    await allocate("letter");
+    await allocate("photo", { source: "upload", upload: true });
+    for (const id of ["letter", "photo"]) expect(await takeBack(id)).toBe(true);
+
+    await allocate("failed");
+    await fail("failed");
+    await allocate("unmarked", { tracked: false });
+    await allocate("pamphlet", { content: "Written" });
+    await allocate("written-in");
+    const entity = await read("written-in");
+    await ctx.entityService.updateEntity({
+      entity: { ...entity, content: "Written since" },
+    });
+    // Emptied again: somebody has been in it, so it is not the brain's.
+    await ctx.entityService.updateEntity({ entity });
+    for (const id of ["failed", "unmarked", "pamphlet", "written-in"])
+      expect(await takeBack(id)).toBe(false);
   });
   test("a retry queued after review or the expiry scan protects the stub at deletion", async () => {
     const { entityService: service, jobQueueService: jobs } = ctx;

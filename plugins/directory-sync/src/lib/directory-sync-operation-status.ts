@@ -19,7 +19,21 @@ import {
   type DirectorySyncRunOutcome,
   type DirectorySyncRunState,
 } from "./directory-sync-run-machine";
-import { GIT_CONNECT_REFUSED_AT_SYNC } from "./git-connect-refusal";
+import {
+  failingPullHealth,
+  isFailingSyncKind,
+  noteFailedSync,
+  syncFailuresSchema,
+  type FailingSyncKind,
+} from "./sync-failures";
+import {
+  directorySyncIssueSchema,
+  isImportIssue,
+  sanitizeMessage,
+  standingKind,
+  type DirectorySyncIssue,
+  type DirectorySyncIssueKind,
+} from "./sync-issues";
 
 const runSourceSchema: z.ZodEnum<{
   manual: "manual";
@@ -29,26 +43,6 @@ const runSourceSchema: z.ZodEnum<{
   startup: "startup";
 }> = z.enum(["manual", "periodic", "watcher", "save", "startup"]);
 export type DirectorySyncRunSource = z.output<typeof runSourceSchema>;
-
-const issueKindSchema: z.ZodEnum<{
-  quarantined: "quarantined";
-  import: "import";
-  export: "export";
-  placement: "placement";
-  git: "git";
-  source: "source";
-  connection: "connection";
-}> = z.enum([
-  "quarantined",
-  "import",
-  "export",
-  "placement",
-  "git",
-  "source",
-  // The repository is configured and was not connected; stands until it is.
-  "connection",
-]);
-export type DirectorySyncIssueKind = z.output<typeof issueKindSchema>;
 
 type RunMetricsSchema = z.ZodObject<{
   imported: z.ZodNumber;
@@ -129,32 +123,20 @@ export type RecentDirectorySyncRun = z.output<
   typeof recentDirectorySyncRunSchema
 >;
 
-export const directorySyncIssueSchema: z.ZodObject<{
-  id: z.ZodString;
-  kind: typeof issueKindSchema;
-  path: z.ZodOptional<z.ZodString>;
-  message: z.ZodString;
-  occurredAt: z.ZodString;
-}> = z.object({
-  id: z.string().min(1),
-  kind: issueKindSchema,
-  path: z.string().min(1).max(300).optional(),
-  message: z.string().min(1).max(400),
-  occurredAt: z.string().datetime(),
-});
-export type DirectorySyncIssue = z.output<typeof directorySyncIssueSchema>;
-
 const storedStatusSchema: z.ZodObject<{
   activeRun: z.ZodOptional<typeof activeDirectorySyncRunSchema>;
   recentRuns: z.ZodArray<typeof recentDirectorySyncRunSchema>;
   lastStartupRun: z.ZodOptional<typeof recentDirectorySyncRunSchema>;
   issues: z.ZodArray<typeof directorySyncIssueSchema>;
+  failures: z.ZodDefault<typeof syncFailuresSchema>;
 }> = z.object({
   activeRun: activeDirectorySyncRunSchema.optional(),
   recentRuns: z.array(recentDirectorySyncRunSchema).max(5),
   // Kept apart from the five recent runs, which periodic syncs push it out of.
   lastStartupRun: recentDirectorySyncRunSchema.optional(),
   issues: z.array(directorySyncIssueSchema),
+  // Kept apart from the issues, of which only the most recent are kept.
+  failures: syncFailuresSchema.default(() => ({})),
 });
 export type DirectorySyncOperationSnapshot = z.output<
   typeof storedStatusSchema
@@ -178,6 +160,7 @@ const EMPTY_METRICS: DirectorySyncRunMetrics = {
 const EMPTY_STATUS: DirectorySyncOperationSnapshot = {
   recentRuns: [],
   issues: [],
+  failures: {},
 };
 const progressSchema = z.object({
   lastProgressAt: z.string().datetime(),
@@ -497,11 +480,20 @@ export class DirectorySyncOperationStatusService {
     );
   }
 
+  /** A pull failed while another run was active: it stands on its own. */
+  recordFailedPull(message: string): Promise<void> {
+    return this.mutate((status) =>
+      this.failSync(status, { kind: "git", message }),
+    );
+  }
+
   clearIssues(kinds: DirectorySyncIssueKind[]): Promise<void> {
     return this.mutate((status) => {
       status.issues = status.issues.filter(
         (issue) => !kinds.includes(issue.kind),
       );
+      for (const kind of kinds.filter(isFailingSyncKind))
+        delete status.failures[kind];
     });
   }
 
@@ -520,15 +512,16 @@ export class DirectorySyncOperationStatusService {
   }
 
   /**
-   * Every change waiting to be exported is, and pushed. A file an earlier
-   * export could not write was not among them unless it was written now.
+   * Every change waiting to be exported is. A file an earlier export could
+   * not write was not among them unless it was written now. Only a push
+   * reached the repository, and it is refused while the repository is ahead.
    */
-  exportsDrained(): Promise<void> {
+  exportsDrained(pushed: boolean): Promise<void> {
     return this.mutate((status) => {
       status.issues = status.issues.filter(
-        ({ kind, path }) =>
-          kind !== "git" && (kind !== "export" || path !== undefined),
+        ({ kind, path }) => kind !== "export" || path !== undefined,
       );
+      if (pushed) this.settleSyncs(status, "git");
     });
   }
 
@@ -560,12 +553,8 @@ export class DirectorySyncOperationStatusService {
     await this.mutate((status) => {
       const active = status.activeRun;
       if (active?.id !== runId) return;
-      const safeMessage = sanitizeMessage(message);
-      this.endRun(status, active, "fail", safeMessage);
-      this.prependIssue(status, {
-        kind: standingKind({ kind, message }),
-        message: safeMessage,
-      });
+      this.endRun(status, active, "fail", sanitizeMessage(message));
+      this.failSync(status, { kind, message });
     });
     await this.clearProgress(runId);
   }
@@ -577,14 +566,15 @@ export class DirectorySyncOperationStatusService {
     await this.mutate((status) => {
       const active = status.activeRun;
       if (active?.id !== runId || active.state !== "pulling") return;
-      const safeMessage = sanitizeMessage(recovery.message);
+      const issue = { kind: "git", message: recovery.message } as const;
       this.endRun(
         status,
         active,
         recovery.recovered ? "attend" : "fail",
-        safeMessage,
+        sanitizeMessage(issue.message),
       );
-      this.prependIssue(status, { kind: "git", message: safeMessage });
+      if (recovery.recovered) this.prependIssue(status, issue);
+      else this.failSync(status, issue);
     });
     await this.clearProgress(runId);
   }
@@ -711,21 +701,20 @@ export class DirectorySyncOperationStatusService {
 
   async getOperationalHealth(): Promise<Omit<RuntimeHealthCheck, "name">> {
     const status = await this.store.snapshot();
-    if (status.activeRun?.state !== "pulling") {
-      return healthyGitProgress();
-    }
+    const moving = failingPullHealth(status.failures) ?? healthyGitProgress();
+    if (status.activeRun?.state !== "pulling") return moving;
 
     const active = await this.withEffectiveProgress(status.activeRun);
     if (active.jobId) {
       const job = await this.jobs.getStatus(active.jobId);
-      if (job?.status !== "processing") return healthyGitProgress();
+      if (job?.status !== "processing") return moving;
     }
     const inactivityMs = Math.max(
       0,
       this.now() - Date.parse(active.lastProgressAt),
     );
     const staleAfterMs = this.inactivityTimeoutMs + this.staleGraceMs;
-    if (inactivityMs <= staleAfterMs) return healthyGitProgress();
+    if (inactivityMs <= staleAfterMs) return moving;
 
     return {
       status: "degraded",
@@ -749,10 +738,14 @@ export class DirectorySyncOperationStatusService {
       const clean = active.failed === 0 && active.quarantined === 0;
       this.endRun(status, active, clean ? "succeed" : "attend", summary);
       if (!clean) return;
+      this.settleSyncs(status, "source");
+      // A pull of its own settled the repository's trouble. Without one, as
+      // on a brain that lost its repository, a whole sync settles what it
+      // found; a watched change tells nothing of the repository.
+      if (active.source !== "watcher")
+        this.settleSyncs(status, "git", active.startedAt);
       status.issues = status.issues.filter(
         (issue) =>
-          issue.kind !== "git" &&
-          issue.kind !== "source" &&
           // An import that stopped names no file: every file of a batch
           // imported since is what tells that it is over.
           !(
@@ -811,16 +804,43 @@ export class DirectorySyncOperationStatusService {
     if (recent.source === "startup") status.lastStartupRun = recent;
   }
 
+  /** A sync failed: its reason joins the issues, and its time the failures. */
+  private failSync(
+    status: DirectorySyncOperationSnapshot,
+    input: { kind: DirectorySyncIssueKind; message: string },
+  ): void {
+    const kind = standingKind(input);
+    this.prependIssue(status, { kind, message: input.message });
+    if (isFailingSyncKind(kind))
+      noteFailedSync(status.failures, kind, new Date(this.now()).toISOString());
+  }
+
+  /** A sync of this kind worked, so the ones that failed up to then are over. */
+  private settleSyncs(
+    status: DirectorySyncOperationSnapshot,
+    kind: FailingSyncKind,
+    until?: string,
+  ): void {
+    const over = (at: string): boolean => until === undefined || at <= until;
+    status.issues = status.issues.filter(
+      (issue) => issue.kind !== kind || !over(issue.occurredAt),
+    );
+    const failing = status.failures[kind];
+    if (failing && over(failing.latest)) delete status.failures[kind];
+  }
+
   /**
    * A Git run leaving its pull without failing reached the repository and
-   * connected it, so a refusal a sync recorded no longer stands. Only Git
-   * runs pull, and a refused start runs without Git, so its refusal stays.
+   * connected it, so neither a refusal a sync recorded nor an earlier failure
+   * stands. Only Git runs pull, and a refused start runs without Git, so its
+   * refusal stays.
    */
   private leavePulling(
     status: DirectorySyncOperationSnapshot,
     active: ActiveDirectorySyncRun,
   ): void {
     if (active.state !== "pulling") return;
+    this.settleSyncs(status, "git");
     status.issues = status.issues.filter(
       (issue) => issue.kind !== "connection",
     );
@@ -901,23 +921,6 @@ function isPartOf(
   return active.batchId === undefined || active.batchId === job.batchId;
 }
 
-function isImportIssue(issue: DirectorySyncIssue): boolean {
-  return issue.kind === "import" || issue.kind === "quarantined";
-}
-
-/**
- * A sync that first reached the repository and refused to connect it is the
- * refusal a start makes, and stands as that one does.
- */
-function standingKind(issue: {
-  kind: DirectorySyncIssueKind;
-  message: string;
-}): DirectorySyncIssueKind {
-  return issue.message.includes(GIT_CONNECT_REFUSED_AT_SYNC)
-    ? "connection"
-    : issue.kind;
-}
-
 function exists(file: string): Promise<boolean> {
   return access(file).then(
     () => true,
@@ -942,15 +945,4 @@ function parseStoredJobResult(result: unknown): unknown {
 function normalizeRelativePath(path: string): string {
   const normalized = path.replaceAll("\\", "/").replace(/^\.\//, "");
   return normalized.slice(0, 300) || "content file";
-}
-
-function sanitizeMessage(message: string, maxLength = 400): string {
-  return (
-    message
-      .replace(/([a-z][a-z0-9+.-]*:\/\/)[^\s/@]+:[^\s/@]+@/gi, "$1[redacted]@")
-      .replace(/(token|password|authorization)=([^\s&]+)/gi, "$1=[redacted]")
-      .replace(/\s+/g, " ")
-      .trim()
-      .slice(0, maxLength) || "Directory sync operation failed"
-  );
 }

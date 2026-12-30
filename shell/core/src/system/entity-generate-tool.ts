@@ -4,6 +4,7 @@ import type {
 } from "@brains/entity-service";
 import {
   buildGenerationStubEntity,
+  discardUnqueued,
   permissionToVisibilityScope,
   resolveEntityOrError,
 } from "@brains/entity-service";
@@ -328,7 +329,7 @@ async function executePromptGenerate(
     const result = await entityService.createEntity({
       entity: stub,
       options: {
-        generationStub: true,
+        generationStub: "generation",
         deduplicateId: true,
         ...(eventContext ? { eventContext } : {}),
       },
@@ -379,22 +380,20 @@ async function executePromptGenerate(
     };
   } catch (error) {
     // No job will ever fill the stub; left behind it would stay "generating".
-    await entityService
-      .deleteEntity({
+    const reason = getErrorMessage(error, "Failed to queue generation job");
+    await discardUnqueued(entityService, {
+      entityType: createInput.entityType,
+      id: resolvedEntityId,
+      adapter: services.entityRegistry.getAdapter(createInput.entityType),
+      reason,
+    }).catch((cleanupError: unknown) => {
+      services.logger.warn("Failed to take back an unqueued generation stub", {
         entityType: createInput.entityType,
-        id: resolvedEntityId,
-      })
-      .catch((cleanupError: unknown) => {
-        services.logger.warn("Failed to remove unqueued generation stub", {
-          entityType: createInput.entityType,
-          entityId: resolvedEntityId,
-          error: cleanupError,
-        });
+        entityId: resolvedEntityId,
+        error: cleanupError,
       });
-    return {
-      success: false,
-      error: getErrorMessage(error, "Failed to queue generation job"),
-    };
+    });
+    return { success: false, error: reason };
   }
 }
 

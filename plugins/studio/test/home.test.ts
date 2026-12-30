@@ -5,6 +5,7 @@ import {
   type StudioOverviewContributionRegistration,
 } from "@brains/plugins";
 import { composeStudioHome, type StudioHomeInput } from "../src/home";
+import { parseStudioHome, type StudioHome } from "../src/home-contract";
 import type { BrainFacts, LoadedContribution } from "../src/overview-workspace";
 
 const NOW = new Date("2026-11-26T17:03:00.000Z");
@@ -185,6 +186,45 @@ describe("Home", () => {
         },
       },
     ]);
+  });
+
+  it("shows the most severe when more waits than it can list, and says how many more, in History", () => {
+    const failures = (count: number): StudioHomeInput["failedJobs"] =>
+      Array.from({ length: count }, (_, index) => ({
+        id: `build-${index}`,
+        at: "2026-11-26T16:40:00.000Z",
+        title: "Site build failed",
+        metadata: ["Job activity"],
+        tone: "error" as const,
+      }));
+    const waiting = (failed: number): StudioHome =>
+      parseStudioHome(
+        composeStudioHome(
+          input({ contributions: [pipeline(1)], failedJobs: failures(failed) }),
+        ),
+      );
+
+    // All of it while it fits: 49 failures and the one that waits.
+    expect(waiting(49).needsYou).toHaveLength(50);
+    expect(waiting(49).needsYouCount).toBe(50);
+    expect(waiting(49).needsYou.at(-1)?.title).toBe("Publishing");
+
+    const { needsYou, needsYouCount } = waiting(70);
+    expect(needsYouCount).toBe(71);
+    expect(needsYou).toHaveLength(50);
+    expect(
+      needsYou.slice(0, 49).every(({ severity }) => severity === "error"),
+    ).toBe(true);
+    expect(needsYou.at(-1)).toEqual({
+      id: "home:more",
+      title: "22 more need you",
+      severity: "error",
+      source: "Home",
+      action: {
+        label: "See history",
+        href: "/studio/workspaces/studio%3Ahistory",
+      },
+    });
   });
 
   it("leaves a source's widget out when its workspace says what needs the person", () => {

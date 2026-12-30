@@ -438,7 +438,7 @@ export class StudioApi {
     id: string;
     language: string;
     texts: Record<string, unknown>;
-    baseContentHash?: string;
+    baseContentHash: string | null;
   }): Promise<{ entityId: string; skipped?: boolean; deleted?: boolean }> {
     return this.requests.sendJson<{
       entityId: string;

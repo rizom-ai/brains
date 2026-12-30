@@ -31,6 +31,7 @@ import {
   type AttachmentResolveRequest,
 } from "@brains/plugins";
 import type { PublishMediaData } from "@brains/contracts";
+import { markdownBody } from "@brains/utils/markdown-frontmatter";
 import { z } from "@brains/utils/zod";
 import { PermissionService } from "@brains/templates";
 
@@ -471,6 +472,14 @@ export function createMockSystemServices(
       const entity = request.entity;
       entities.set(entity.id, entity);
       return { entityId: entity.id, jobId: `job-${entity.id}`, skipped: false };
+    },
+    // The double marks no placeholder, so a failed entry without text is one.
+    replaceableFailure: async (request: Parameters<typeof readEntity>[0]) => {
+      const entity = await readEntity(request);
+      return entity?.metadata["status"] === "failed" &&
+        markdownBody(entity.content, { trim: true }) === ""
+        ? "untouched"
+        : null;
     },
     deleteEntity: async (request: { entityType: string; id: string }) => {
       entities.delete(request.id);

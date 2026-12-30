@@ -1,3 +1,4 @@
+import { deferred, type Deferred } from "@brains/utils/deferred";
 import { getErrorMessage } from "@brains/utils/error";
 import type {
   BrowserFactory,
@@ -9,6 +10,8 @@ import type {
 import { MediaRenderError } from "./media-render-error";
 
 const NETWORK_IDLE_MS = 500;
+/** How long a browser is given to start and open an empty page. */
+const BROWSER_LAUNCH_TIMEOUT_MS = 30_000;
 /**
  * How long a shut-down browser is given to exit. WebView kills it without
  * telling when it is gone, and a view created meanwhile attaches to the
@@ -36,10 +39,13 @@ const PDF_FORMAT_DIMENSIONS: Readonly<
 let activeBrowserLeases = 0;
 let scheduledBrowserShutdown: ReturnType<typeof setTimeout> | undefined;
 let browserShutdown: Promise<void> | undefined;
+/** A browser that did not open: it settles once that one is gone. */
+let retiredBrowser: Deferred<void> | undefined;
 
 export interface BrowserLaunchOptions {
   executablePath?: string;
   args?: string[];
+  launchTimeoutMs?: number;
 }
 
 interface PrintToPdfResult {
@@ -90,12 +96,25 @@ export function createChromiumBrowserFactory(
 }
 
 async function acquireBrowserLease(): Promise<void> {
+  const leaving = retiredBrowser?.promise ?? browserShutdown;
+  if (leaving) {
+    await leaving;
+    return acquireBrowserLease();
+  }
   if (scheduledBrowserShutdown !== undefined) {
     clearTimeout(scheduledBrowserShutdown);
     scheduledBrowserShutdown = undefined;
   }
-  if (browserShutdown) await browserShutdown;
   activeBrowserLeases++;
+}
+
+/**
+ * Let no new lease join the shared browser, so that it closes with the leases
+ * it has. Renders that follow each other closely would otherwise keep one
+ * that does not answer, and fail on it in turn.
+ */
+function retireBrowser(): void {
+  retiredBrowser ??= deferred<void>();
 }
 
 function scheduleBrowserShutdown(): void {
@@ -112,6 +131,8 @@ function scheduleBrowserShutdown(): void {
     browserShutdown = shutdown;
     void shutdown.then(() => {
       if (browserShutdown === shutdown) browserShutdown = undefined;
+      retiredBrowser?.resolve();
+      retiredBrowser = undefined;
     });
   }, 0);
 }
@@ -131,7 +152,16 @@ class WebViewMediaBrowser implements MediaBrowser {
     this.leased = true;
     const view = this.createView({ width: 800, height: 600 });
     this.initialView = view;
-    await view.navigate("about:blank");
+    try {
+      await withTimeout(
+        view.navigate("about:blank"),
+        this.options.launchTimeoutMs ?? BROWSER_LAUNCH_TIMEOUT_MS,
+        "Opening the browser",
+      );
+    } catch (error) {
+      retireBrowser();
+      throw error;
+    }
   }
 
   public async newPage(options?: {

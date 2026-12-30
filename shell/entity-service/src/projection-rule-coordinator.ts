@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, ne } from "drizzle-orm";
 import { z } from "@brains/utils/zod";
 import type { EntityDB } from "./db";
 import type { ProjectionBatchCoordinator } from "./projection-batch-coordinator";
@@ -12,6 +12,7 @@ import {
   type ApplyProjectionRuleResultInput,
   type GetProjectionRuleMemoInput,
   type ProjectionRuleMemoValue,
+  type ProjectionRuleStanding,
   type ProjectionWaveRuleInput,
 } from "./projection-rule-contracts";
 import {
@@ -27,8 +28,10 @@ import {
   type ProjectionWriteIntentApplier,
 } from "./projection-write-intent-applier";
 import {
+  projectionIncidents,
   projectionRuleMemos,
   projectionWaveRules,
+  projectionWaves,
   type ProjectionChangedTarget,
   type ProjectionWaveRule,
 } from "./schema/projection-state";
@@ -150,6 +153,39 @@ export class ProjectionRuleCoordinator {
       .limit(1);
     const rule = rows[0];
     return rule ? parseWaveRule(rule) : null;
+  }
+
+  /**
+   * A failed wave is tried again until one completes, so a rule it left
+   * unfinished stays failed while the next wave runs.
+   */
+  public async getRuleStanding(
+    ruleId: string,
+  ): Promise<ProjectionRuleStanding> {
+    const unfinished = and(
+      eq(projectionWaveRules.ruleId, parseRuleId(ruleId)),
+      ne(projectionWaveRules.status, "completed"),
+    );
+    const failed = await this.db
+      .select({ waveId: projectionWaveRules.waveId })
+      .from(projectionWaveRules)
+      .innerJoin(
+        projectionIncidents,
+        eq(projectionIncidents.waveId, projectionWaveRules.waveId),
+      )
+      .where(and(unfinished, isNull(projectionIncidents.resolvedAt)))
+      .limit(1);
+    if (failed.length > 0) return "failed";
+    const running = await this.db
+      .select({ waveId: projectionWaveRules.waveId })
+      .from(projectionWaveRules)
+      .innerJoin(
+        projectionWaves,
+        eq(projectionWaves.id, projectionWaveRules.waveId),
+      )
+      .where(and(unfinished, eq(projectionWaves.status, "running")))
+      .limit(1);
+    return running.length > 0 ? "running" : "idle";
   }
 
   public async applyRuleResult(

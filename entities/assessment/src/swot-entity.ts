@@ -121,7 +121,7 @@ function swotDefinition(rule: ProjectionRule): SwotDefinition {
           ),
         ),
     },
-    dashboardWidgets: (context) => [swotWidgetOf(context, definition)],
+    dashboardWidgets: (context) => [swotWidgetOf(context, definition, rule)],
   });
   return definition;
 }
