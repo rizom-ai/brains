@@ -1,5 +1,6 @@
-import { basename } from "node:path";
+import { basename, extname } from "node:path";
 import { CONFLICT_ENTITY_TYPE } from "@brains/contracts";
+import { TRANSLATION_TYPE } from "@brains/entity-placement";
 import {
   internalFullScope,
   type ServiceEntityMirrorClient,
@@ -32,8 +33,10 @@ export interface SettleRenamesDeps {
     | "getAllSyncFiles"
     | "getEntityDeletePaths"
     | "getEntityFilePath"
+    | "getFilePath"
     | "getPendingDeleteTarget"
     | "moveDocumentSidecar"
+    | "moveEntityFile"
     | "readStoredText"
   >;
   base: SyncBaseStore;
@@ -48,6 +51,9 @@ export interface SettleRenamesDeps {
  * file and a new one: a file that changed type, an id that is taken, or an
  * entity that cannot be renamed.
  *
+ * An entry takes its language versions along. One whose own file was renamed
+ * too goes first, as the rename it is.
+ *
  * Only the id changes here. The file under its new name is imported as any
  * changed file is, against the version it last agreed with the entity on.
  */
@@ -56,7 +62,13 @@ export async function settleRenames(
   renames: readonly FileRename[],
 ): Promise<FileRename[]> {
   const settled: FileRename[] = [];
-  for (const rename of renames) {
+  const isVersion = ({ from }: FileRename): boolean =>
+    deps.fileOperations.getPendingDeleteTarget(from)?.entityType ===
+    TRANSLATION_TYPE;
+  for (const rename of [
+    ...renames.filter(isVersion),
+    ...renames.filter((rename) => !isVersion(rename)),
+  ]) {
     if (await settleRename(deps, rename)) settled.push(rename);
   }
   return settled;
@@ -104,12 +116,49 @@ async function settleRename(
   }
   await base.set(entityType, newId, hash, fileBytes);
   await base.delete(entityType, id);
+  await moveVersionFiles(deps, { entityType, id, newId });
   logger.info("Renamed an entity with its file", {
     entityType,
     from: id,
     to: newId,
   });
   return true;
+}
+
+/**
+ * Put the files of an entry's language versions beside its own again: their
+ * entities went with it, and a file left behind would be read as a version of
+ * an entry that is gone. Where a file is in the way both stay, to be imported.
+ */
+async function moveVersionFiles(
+  { base, entityService, fileOperations }: SettleRenamesDeps,
+  { entityType, id, newId }: { entityType: string; id: string; newId: string },
+): Promise<void> {
+  if (entityService.getEntityTypeConfig(entityType).translatable !== true)
+    return;
+  const prefix = `${entityType}:${id}:`;
+  for (const path of await fileOperations.getAllSyncFiles()) {
+    const version = fileOperations.getPendingDeleteTarget(path);
+    if (
+      version?.entityType !== TRANSLATION_TYPE ||
+      !version.entityId.startsWith(prefix)
+    )
+      continue;
+    const language = version.entityId.slice(prefix.length);
+    if (language.includes(":")) continue;
+    const renamed = `${entityType}:${newId}:${language}`;
+    const target = fileOperations.getFilePath(
+      renamed,
+      TRANSLATION_TYPE,
+      extname(path),
+    );
+    if (!(await fileOperations.moveEntityFile(path, target))) continue;
+    const hash = await base.get(TRANSLATION_TYPE, version.entityId);
+    if (hash === undefined) continue;
+    const fileBytes = await base.fileBytes(TRANSLATION_TYPE, version.entityId);
+    await base.set(TRANSLATION_TYPE, renamed, hash, fileBytes);
+    await base.delete(TRANSLATION_TYPE, version.entityId);
+  }
 }
 
 /** Give an entity its new id, unless that is taken or the entity changed. */

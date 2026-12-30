@@ -265,7 +265,7 @@ export class EntityMutations {
       embeddingIndex: this.embeddingIndex,
       events: this.events,
       recorder: this.recorder,
-      projectionNow: deps.projectionNow,
+      followers: this.followers,
       notifyProjectionScheduler,
     });
   }

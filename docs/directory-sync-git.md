@@ -325,19 +325,19 @@ When a watched file is removed and `deleteOnFileRemoval` is enabled (the default
 
 ### Renamed files
 
-A renamed file is the same entity under another id. Comments and everything else kept for the entity move with it.
+A renamed file is the same entity under another id. Comments and everything else kept for the entity move with it. So do its translations: the brain renames the files beside it, `form/feedback.nl.yaml` with `form/feedback.yaml`.
 
 ```text
 a file is gone and a new one of the same type is there
   -> the new file holds exactly what the old one last held
        -> the entity is renamed
   -> the file was edited too, is empty, or its new id is already taken
-       -> the old entity is deleted, with its comments, and the new file is imported
+       -> the old entity is deleted, with its comments and translations, and the new file is imported
   -> the brain changed the entity since its file last held it
        -> the entity stays and its file is written back; the new file is imported as another entity
 ```
 
-The rule is the same for a Git pull and for the synced directory. To rename and edit a file without losing its comments, sync the rename first and the edit after it. The watcher waits three seconds after a file is removed, so that a file that turns up under a new name is recognized as a rename. Links to the old name are not rewritten. With `deleteOnFileRemoval` off, the old entity stays and the renamed file is imported as a new one.
+The rule is the same for a Git pull and for the synced directory. To rename and edit a file without losing its comments and translations, sync the rename first and the edit after it. The watcher waits three seconds after a file is removed, so that a file that turns up under a new name is recognized as a rename. Links to the old name are not rewritten. With `deleteOnFileRemoval` off, the old entity stays and the renamed file is imported as a new one.
 
 ## Manual sync
 
