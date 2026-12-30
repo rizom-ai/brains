@@ -1368,6 +1368,23 @@ describe("ConversationService", () => {
   });
 
   describe("deleteConversation", () => {
+    it("keeps no summary tracking of a conversation", async () => {
+      await service.startConversation({
+        sessionId: "conv-untracked",
+        interfaceType: "web-chat",
+        channelId: "web-channel",
+        metadata: testMetadata,
+      });
+      await service.addMessage({
+        conversationId: "conv-untracked",
+        role: "user",
+        content: "Nothing reads that table",
+      });
+
+      const tracking = await client.execute("SELECT * FROM summary_tracking");
+      expect(tracking.rows).toHaveLength(0);
+    });
+
     it("should delete a conversation and cascade related rows", async () => {
       const conversationId = "conv-delete";
       await service.startConversation({
@@ -1380,6 +1397,11 @@ describe("ConversationService", () => {
         conversationId,
         role: "user",
         content: "Delete this thread",
+      });
+      // As a conversation of before still has one.
+      await client.execute({
+        sql: "INSERT INTO summary_tracking (conversation_id, updated) VALUES (?, ?)",
+        args: [conversationId, "2026-01-01T00:00:00.000Z"],
       });
 
       const deleted = await service.deleteConversation(conversationId);

@@ -1,6 +1,11 @@
 import type { ActorRef } from "@brains/contracts";
 import { imageMetadataSchema, type ImageMetadata } from "@brains/image";
 import type { BaseEntity } from "@brains/sdk/internal/entity-runtime";
+import {
+  writeOnCurrent,
+  type WriteOnCurrentOptions,
+  type WriteOnCurrentOutcome,
+} from "@brains/utils/write-on-current";
 import { endsHanging, withoutDanglingEnd } from "../jobs/describe-image";
 import { altTextAction } from "./alt-text-policy";
 
@@ -12,7 +17,8 @@ export interface AltTextDeps {
   readonly readStored: (id: string) => Promise<BaseEntity | null>;
   /** The public images, as stored. */
   readonly listPublic: () => Promise<BaseEntity[]>;
-  readonly update: (entity: BaseEntity) => Promise<unknown>;
+  /** Write an image over the version that was read, or be refused. */
+  readonly update: WriteOnCurrentOptions<BaseEntity>["write"];
   readonly enqueueDescribe: (imageId: string) => Promise<unknown>;
 }
 
@@ -30,6 +36,32 @@ const metadataOf = (value: unknown): Partial<ImageMetadata> | undefined => {
   const parsed = imageMetadataSchema.safeParse(value);
   return parsed.success ? parsed.data : undefined;
 };
+
+/** Whether alt text the brain wrote was cut on a word that leaves it hanging. */
+const isCutShort = (
+  metadata: Partial<ImageMetadata> | undefined,
+): metadata is Partial<ImageMetadata> & { alt: string } =>
+  metadata?.altSource === "generated" &&
+  metadata.alt !== undefined &&
+  endsHanging(metadata.alt);
+
+/** Change the record as stored now, its bytes left as they are. */
+function changeStored(
+  deps: AltTextDeps,
+  id: string,
+  change: (metadata: BaseEntity["metadata"]) => Partial<ImageMetadata> | null,
+): Promise<WriteOnCurrentOutcome> {
+  return writeOnCurrent<BaseEntity>({
+    read: () => deps.readStored(id),
+    change: (image) => {
+      const changed = change(image.metadata);
+      return changed
+        ? { ...image, metadata: { ...image.metadata, ...changed } }
+        : undefined;
+    },
+    write: deps.update,
+  });
+}
 
 /**
  * Queue a description for a public image whose alt text is a stand-in, or
@@ -53,13 +85,10 @@ export async function handleImageChange(
     await deps.enqueueDescribe(change.entityId);
   }
   if (action === "mark-owner" && change.actor?.kind !== "service") {
-    // The record as stored now: its alt text must still be the edit's.
-    const stored = await deps.readStored(change.entityId);
-    if (!stored || stored.metadata["alt"] !== metadata.alt) return;
-    await deps.update({
-      ...stored,
-      metadata: { ...stored.metadata, altSource: "owner" },
-    });
+    // The alt text stored now must still be the edit's.
+    await changeStored(deps, change.entityId, (stored) =>
+      stored["alt"] === metadata.alt ? { altSource: "owner" } : null,
+    );
   }
 }
 
@@ -73,21 +102,11 @@ export async function queueUndescribedImages(deps: AltTextDeps): Promise<void> {
   for (const image of images) {
     const metadata = metadataOf(image.metadata);
     if (!metadata) continue;
-    if (
-      metadata.altSource === "generated" &&
-      metadata.alt !== undefined &&
-      endsHanging(metadata.alt)
-    ) {
-      // The record as stored, its bytes left as they are.
-      const stored = await deps.readStored(image.id);
-      if (stored)
-        await deps.update({
-          ...stored,
-          metadata: {
-            ...stored.metadata,
-            alt: withoutDanglingEnd(metadata.alt),
-          },
-        });
+    if (isCutShort(metadata)) {
+      await changeStored(deps, image.id, (stored) => {
+        const now = metadataOf(stored);
+        return isCutShort(now) ? { alt: withoutDanglingEnd(now.alt) } : null;
+      });
     } else if (
       deps.canDescribe() &&
       altTextAction({ visibility: image.visibility, metadata }) === "describe"

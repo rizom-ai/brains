@@ -72,6 +72,8 @@ export interface AuthorRepo {
   tombstoned: boolean;
   /** Set to make the PDS refuse every record read with this error code. */
   accountError: string | undefined;
+  /** Runs while a record is being read, as someone else's work may. */
+  meanwhile: (() => Promise<unknown>) | undefined;
   urls: string[];
   fetch: FetchLike;
 }
@@ -94,6 +96,7 @@ export function authorRepo(
     unresolvable: false,
     tombstoned: false,
     accountError: undefined,
+    meanwhile: undefined,
     urls: [],
     fetch: async (request, init) => {
       const url = requestedUrl(request, init);
@@ -154,6 +157,7 @@ export function authorRepo(
       }
       if (url.pathname === "/xrpc/com.atproto.repo.getRecord") {
         const rkey = url.searchParams.get("rkey") ?? "";
+        await repo.meanwhile?.();
         const value =
           collection === "ai.rizom.brain.card"
             ? repo.card
@@ -194,6 +198,7 @@ export interface ReferenceBrain {
   references(): Promise<StoredReference[]>;
   /** Mark a stored reference published, as a curator does. */
   publish(id: string): Promise<void>;
+  setStatus(id: string, status: "draft" | "published"): Promise<void>;
   /** Run the daily recheck. */
   recheck(): Promise<void>;
   /** What the recheck keeps about one reference, outside the entity. */
@@ -251,25 +256,24 @@ export async function referenceBrain(
     return { success: true };
   });
   const entityService = harness.getEntityService();
+  const setStatus: ReferenceBrain["setStatus"] = async (id, status) => {
+    const entity = await entityService.getEntity({
+      entityType: "reference",
+      id,
+      visibilityScope: "restricted",
+    });
+    if (!entity) throw new Error(`No reference ${id}`);
+    await entityService.updateEntity({
+      entity: { ...entity, metadata: { ...entity.metadata, status } },
+    });
+  };
   return {
     harness,
+    setStatus,
     rebuilds,
     checkState: (id) =>
       sourceCheckStore(harness.getMockShell().getRuntimeState()).get(id),
-    publish: async (id): Promise<void> => {
-      const entity = await entityService.getEntity({
-        entityType: "reference",
-        id,
-        visibilityScope: "restricted",
-      });
-      if (!entity) throw new Error(`No reference ${id}`);
-      await entityService.updateEntity({
-        entity: {
-          ...entity,
-          metadata: { ...entity.metadata, status: "published" },
-        },
-      });
-    },
+    publish: (id): Promise<void> => setStatus(id, "published"),
     recheck: async (): Promise<void> => {
       const check = harness
         .getMockShell()

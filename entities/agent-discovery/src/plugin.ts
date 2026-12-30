@@ -297,9 +297,6 @@ export function createAgentDiscoveryPackages(
                 title: "New ATProto agents awaiting review",
                 body: `${countLabel} awaiting review: ${names}${overflow}. Review: /agents?status=discovered`,
               });
-              for (const record of pending) {
-                await atprotoNotifications.delete(record.key);
-              }
             }
 
             const conflictRecords = await atprotoConflicts.list({
@@ -321,12 +318,21 @@ export function createAgentDiscoveryPackages(
                 title: "ATProto identity conflict",
                 body: `${conflictRecords.length} conflicting repo claim${conflictRecords.length === 1 ? "" : "s"} blocked for ${domains.join(", ")}. Existing approvals were preserved.`,
               });
-              for (const record of conflictRecords) {
-                await atprotoConflicts.delete(record.key);
-              }
             }
 
-            return alerts.length > 0 ? { alerts } : {};
+            if (alerts.length === 0) return {};
+            return {
+              alerts,
+              // What was seen waits here until its alert is stored.
+              recorded: async (): Promise<void> => {
+                for (const { key } of pending) {
+                  await atprotoNotifications.delete(key);
+                }
+                for (const { key } of conflictRecords) {
+                  await atprotoConflicts.delete(key);
+                }
+              },
+            };
           },
         });
         return {};

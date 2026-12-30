@@ -379,6 +379,92 @@ describe("agent_connect for a contact already saved", () => {
     const saved = await readFull(service, "peer.example");
     expect(saved?.metadata.status).toBe("archived");
   });
+
+  /** Has `change` saved right before the contact's next write. */
+  function savedJustBefore(
+    service: EntityService,
+    change: AgentEntity | undefined,
+  ): void {
+    const update = service.updateEntity.bind(service);
+    service.updateEntity = async (request): ReturnType<typeof update> => {
+      service.updateEntity = update;
+      if (change) await update({ entity: change });
+      else {
+        await service.deleteEntity({
+          entityType: AGENT_ENTITY_TYPE,
+          id: "peer.example",
+        });
+      }
+      return update(request);
+    };
+  }
+
+  it("refreshes a contact whose notes changed right before the write, and keeps them", async () => {
+    const service = await realEntityService();
+    const saved = savedAgent("peer.example", "public", "approved");
+    await service.createEntity({ entity: saved });
+    savedJustBefore(service, {
+      ...saved,
+      content: saved.content.replace("## Notes\n", "## Notes\n\nMet in May.\n"),
+    });
+
+    const result = await connect(
+      service,
+      network().fetch,
+      "peer.example",
+      "admin",
+    );
+
+    expect(result).toMatchObject({ success: true, data: { created: false } });
+    const now = await readFull(service, "peer.example");
+    expect(now?.content).toContain("Met in May.");
+    expect(now?.content).toContain("peer.example Brain");
+  });
+
+  it("does not say it connected a contact archived right before the write", async () => {
+    const service = await realEntityService();
+    await service.createEntity({
+      entity: savedAgent("peer.example", "public", "approved"),
+    });
+    savedJustBefore(service, savedAgent("peer.example", "public", "archived"));
+
+    const result = await connect(
+      service,
+      network().fetch,
+      "peer.example",
+      "admin",
+    );
+
+    expect(result).toMatchObject({
+      success: false,
+      code: "agent_already_saved",
+    });
+    const now = await readFull(service, "peer.example");
+    expect(now?.metadata.status).toBe("archived");
+  });
+
+  it("does not say it connected a contact deleted right before the write", async () => {
+    const service = await realEntityService();
+    await service.createEntity({
+      entity: savedAgent("peer.example", "public", "approved"),
+    });
+    savedJustBefore(service, undefined);
+
+    const result = await connect(
+      service,
+      network().fetch,
+      "peer.example",
+      "admin",
+    );
+
+    expect(result).toEqual({
+      success: false,
+      error:
+        "Agent peer.example was deleted while it was being connected, so nothing was saved.",
+      code: "agent_deleted",
+    });
+    expect(await readFull(service, "peer.example")).toBeNull();
+  });
 });
 
 describe("agent_scan_directories for sightings already saved above public", () => {

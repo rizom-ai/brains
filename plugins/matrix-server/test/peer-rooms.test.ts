@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { z } from "@brains/utils/zod";
+import { BotSession } from "../src/bot-session";
 import { PeerRooms } from "../src/peer-rooms";
 
 const SERVER = "host.example";
@@ -20,6 +21,9 @@ interface Call {
 }
 
 const jsonBody = z.record(z.string(), z.unknown());
+const initialStateSchema = z.object({
+  initial_state: z.array(z.object({ type: z.string(), content: z.unknown() })),
+});
 
 /** A homeserver that keeps rooms by alias and records each call. */
 function fakeHomeserver(
@@ -27,6 +31,8 @@ function fakeHomeserver(
     joinStatus?: number;
     /** Refuses an invite, with the peer's bot in the room this way. */
     inviteRefusedTo?: "join" | "ban";
+    /** Refuses a kick, with the peer's bot in the room this way. */
+    kickRefusedTo?: "join" | "leave";
     /** The devices with encryption keys, by user, as they are now. */
     devices?: Record<string, string[]>;
   } = {},
@@ -40,6 +46,7 @@ function fakeHomeserver(
   const calls: Call[] = [];
   const aliases = new Map<string, string>();
   const encryption = new Map<string, unknown>();
+  const acls = new Map<string, unknown>();
   const fetch = async (
     input: string | URL | Request,
     init?: RequestInit,
@@ -86,13 +93,42 @@ function fakeHomeserver(
     if (path.endsWith("/invite") && options.inviteRefusedTo) {
       return Response.json({ errcode: "M_FORBIDDEN" }, { status: 403 });
     }
+    if (path.endsWith("/kick") && options.kickRefusedTo) {
+      return Response.json({ errcode: "M_FORBIDDEN" }, { status: 403 });
+    }
     if (path.includes("/state/m.room.member/")) {
-      return Response.json({ membership: options.inviteRefusedTo });
+      return Response.json({
+        membership: options.inviteRefusedTo ?? options.kickRefusedTo,
+      });
+    }
+    if (path === "/joined_rooms") {
+      return Response.json({
+        joined_rooms: [...aliases.values(), "!chat:host.example"],
+      });
+    }
+    if (path.endsWith("/state/m.room.canonical_alias/")) {
+      const kept = [...aliases].find(([, roomId]) => path.includes(roomId));
+      return kept
+        ? Response.json({ alias: kept[0] })
+        : Response.json({ errcode: "M_NOT_FOUND" }, { status: 404 });
+    }
+    if (path.endsWith("/state/m.room.server_acl/")) {
+      if (method === "PUT") acls.set(path, body);
+      return acls.has(path)
+        ? Response.json(acls.get(path))
+        : Response.json({ errcode: "M_NOT_FOUND" }, { status: 404 });
     }
     if (path === "/createRoom") {
       const roomId = `!peer${aliases.size + 1}:${SERVER}`;
       const localAlias = jsonBody.parse(body)["room_alias_name"];
       aliases.set(`#${String(localAlias)}:${SERVER}`, roomId);
+      acls.set(
+        `/rooms/${roomId}/state/m.room.server_acl/`,
+        initialStateSchema
+          .parse(body)
+          .initial_state.find(({ type }) => type === "m.room.server_acl")
+          ?.content,
+      );
       return Response.json({ room_id: roomId });
     }
     return Response.json({});
@@ -111,11 +147,14 @@ function peerRooms(
       info: (): void => undefined,
       warn: (message): void => void warnings.push(message),
     },
-    homeserverUrl: "http://homeserver.internal:8008",
     serverName: SERVER,
     botUserId: `@_brain:${SERVER}`,
-    botPassword: "bot-password-0123456789",
-    fetch: server.fetch,
+    bot: new BotSession({
+      homeserverUrl: "http://homeserver.internal:8008",
+      botUserId: `@_brain:${SERVER}`,
+      botPassword: "bot-password-0123456789",
+      fetch: server.fetch,
+    }),
   });
 }
 
@@ -243,6 +282,42 @@ describe("rooms for trusted peers", () => {
         body: { allow: [SERVER], deny: [], allow_ip_literals: false },
       },
     ]);
+  });
+
+  it("closes the room on a revoke when the peer's bot left it by itself", async () => {
+    const server = fakeHomeserver({ kickRefusedTo: "leave" });
+    const rooms = peerRooms(server);
+    await rooms.trusted(PEER);
+
+    await rooms.revoked(PEER);
+
+    expect(server.calls.at(-1)).toEqual({
+      method: "PUT",
+      path: `/rooms/!peer1:${SERVER}/state/m.room.server_acl/`,
+      body: { allow: [SERVER], deny: [], allow_ip_literals: false },
+    });
+  });
+
+  it("fails a revoke that leaves the peer's bot in the room, which stays listed as open", async () => {
+    const server = fakeHomeserver({ kickRefusedTo: "join" });
+    const rooms = peerRooms(server);
+    await rooms.trusted(PEER);
+
+    await expect(rooms.revoked(PEER)).rejects.toThrow("refused to remove");
+
+    expect(await rooms.admitted()).toEqual([PEER]);
+  });
+
+  it("lists the peers whose room is open to them", async () => {
+    const server = fakeHomeserver();
+    const rooms = peerRooms(server);
+    expect(await rooms.admitted()).toEqual([]);
+
+    await rooms.trusted(PEER);
+    await rooms.trusted("other-brain.example");
+    await rooms.revoked("other-brain.example");
+
+    expect(await rooms.admitted()).toEqual([PEER]);
   });
 
   it("does nothing on a revoke for a peer that never had a room", async () => {

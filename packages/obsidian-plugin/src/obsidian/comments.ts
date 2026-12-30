@@ -199,8 +199,9 @@ export function commentOnNotes(
   plugin.registerEvent(workspace.on("file-open", follow));
   plugin.registerEvent(
     plugin.app.vault.on("rename", (file, oldPath) => {
-      if (file instanceof TFile && oldPath === comments.shown.path)
-        follow(file);
+      if (!(file instanceof TFile)) return;
+      comments.moved(oldPath, file.path);
+      if (oldPath === comments.shown.path) follow(file);
     }),
   );
   workspace.onLayoutReady(() => follow(workspace.getActiveFile()));

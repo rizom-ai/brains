@@ -116,6 +116,7 @@ export function createTool<
     visibility?: Tool["visibility"];
     localDescription?: string;
     sideEffects?: Tool["sideEffects"];
+    changesByItself?: Tool["changesByItself"];
     agentTool?: Tool["agentTool"];
     directMcpExposure?: Tool["directMcpExposure"];
     annotations?: Tool["annotations"];
@@ -129,6 +130,7 @@ export function createTool<
   const {
     visibility = "admin",
     sideEffects,
+    changesByItself,
     agentTool,
     directMcpExposure,
     annotations,
@@ -179,6 +181,7 @@ export function createTool<
     },
     visibility,
     ...(sideEffects ? { sideEffects } : {}),
+    ...(changesByItself && { changesByItself }),
     ...(agentTool !== undefined ? { agentTool } : {}),
     ...(directMcpExposure !== undefined ? { directMcpExposure } : {}),
     ...(annotations ? { annotations } : {}),

@@ -99,6 +99,16 @@ export function canConfirmPendingAction(
   );
 }
 
+/** Whether an action waits because this actor asked for it. */
+export function askedFor(
+  { requester }: RuntimePendingConfirmation,
+  actor: ConversationMessageActor | null,
+): boolean {
+  return (
+    requester.actorKey === undefined || requester.actorKey === actorKey(actor)
+  );
+}
+
 /**
  * Build the confirmation context for a caller, filling transport fields
  * from the machine's previous context. Returns null when the caller did

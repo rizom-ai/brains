@@ -177,6 +177,7 @@ export class EntityService
         options,
         this.assetRepository,
         () => this.entitySerializer,
+        () => this.entityMutations.followers,
       ),
       inContentRepo,
     );
@@ -206,7 +207,6 @@ export class EntityService
         entityRegistry: this.entityRegistry,
         serializer: this.entitySerializer,
         logger: this.logger,
-        embeddingDb: this.embeddingDb,
       });
       const embeddingsEnabled = options.embeddingsEnabled ?? true;
       if (embeddingsEnabled)

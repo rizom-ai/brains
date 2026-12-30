@@ -11,6 +11,7 @@ import type {
   SqliteJsonColumn,
   SqliteTextColumn,
 } from "@brains/db";
+import { sql } from "drizzle-orm";
 import type { ProjectionWriteIntent } from "../projection-contracts";
 
 export type ProjectionTextColumn<
@@ -277,6 +278,11 @@ type ProjectionWaveRulesTable = SQLiteTableWithColumns<{
       ProjectionChangedTarget[],
       true
     >;
+    unannouncedAt: ProjectionIntegerColumn<
+      "projection_wave_rules",
+      "unannounced_at",
+      false
+    >;
   };
   dialect: "sqlite";
 }>;
@@ -420,6 +426,8 @@ export const projectionWaveRules: ProjectionWaveRulesTable = sqliteTable(
       .$type<ProjectionChangedTarget[]>()
       .notNull()
       .default([]),
+    /** When its changes were stored, until everyone has been told of them. */
+    unannouncedAt: integer("unannounced_at"),
   },
   (table) => ({
     pk: primaryKey({ columns: [table.waveId, table.ruleId] }),
@@ -428,6 +436,9 @@ export const projectionWaveRules: ProjectionWaveRulesTable = sqliteTable(
       table.status,
       table.level,
     ),
+    unannouncedIdx: index("projection_wave_rules_unannounced_idx")
+      .on(table.unannouncedAt)
+      .where(sql`${table.unannouncedAt} IS NOT NULL`),
   }),
 );
 
@@ -453,5 +464,7 @@ export type ProjectionDirtyInput = typeof projectionDirtyInputs.$inferSelect;
 export type ProjectionIncident = typeof projectionIncidents.$inferSelect;
 export type ProjectionWave = typeof projectionWaves.$inferSelect;
 export type ProjectionWaveInput = typeof projectionWaveInputs.$inferSelect;
-export type ProjectionWaveRule = typeof projectionWaveRules.$inferSelect;
+export type ProjectionWaveRuleRow = typeof projectionWaveRules.$inferSelect;
+/** A rule of a wave. Whether its changes were announced is asked for apart. */
+export type ProjectionWaveRule = Omit<ProjectionWaveRuleRow, "unannouncedAt">;
 export type ProjectionRuleMemo = typeof projectionRuleMemos.$inferSelect;

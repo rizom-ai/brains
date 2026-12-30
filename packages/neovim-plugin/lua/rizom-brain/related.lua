@@ -32,6 +32,8 @@ local pane = {
   dwell = nil,
   -- What other brains answered, by note, until the note is saved.
   kept = {},
+  -- How often each note was saved, to tell an answer from before a save.
+  saves = {},
 }
 
 -- How long a run of note changes settles before the brain is asked.
@@ -67,6 +69,7 @@ vim.api.nvim_create_autocmd("BufWritePost", {
     local note = note_of(args.buf)
     if note then
       pane.kept[note.key] = nil
+      pane.saves[note.key] = (pane.saves[note.key] or 0) + 1
     end
   end,
 })
@@ -163,6 +166,7 @@ local function across_brains(buffer, note, this)
         return
       end
       show_across({ "_Asking…_" })
+      local saves = pane.saves[note.key]
       vim.api.nvim_buf_call(buffer, function()
         brain.related(function(answer)
           if not answer then
@@ -174,7 +178,10 @@ local function across_brains(buffer, note, this)
             return
           end
           local lines, addresses = across_lines(answer)
-          pane.kept[note.key] = { lines = lines, addresses = addresses }
+          -- An answer from before a save is about the note as it was.
+          if saves == pane.saves[note.key] then
+            pane.kept[note.key] = { lines = lines, addresses = addresses }
+          end
           if this == pane.asked then
             show_across(lines, addresses)
           end

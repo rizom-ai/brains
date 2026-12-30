@@ -1,4 +1,3 @@
-import { deleteEntityFts } from "./entity-fts";
 import type { EntityDB } from "./db";
 import {
   publishedStatusCondition,
@@ -29,7 +28,6 @@ import {
   buildOrderByClauses,
   buildWhereConditions,
 } from "./entity-query-conditions";
-import type { EmbeddingDB } from "./db/embedding-db";
 import {
   type BaseEntity,
   type ContentVisibility,
@@ -42,7 +40,6 @@ import { admitKept } from "./kept-targets";
 import { readerConditions, writerConditions } from "./reader-conditions";
 import { currentEntities, frozenColumn } from "./current-entities";
 import { entityRevision } from "./entity-revision";
-import { embeddings } from "./schema/embeddings";
 import {
   idsCarryingFrontmatterFields,
   reconcileDeclaredMetadata,
@@ -71,12 +68,10 @@ export interface EntityQueryDeps {
   serializer: EntitySerializer;
   logger: Logger;
   /** Embedding DB for delete cascading (separate from entity DB). */
-  embeddingDb: EmbeddingDB;
 }
 
 export class EntityQueries {
   private db: EntityDB;
-  private embeddingDb: EmbeddingDB;
   private serializer: EntitySerializer;
   private logger: Logger;
   private entityRegistry: EntityRegistry;
@@ -85,7 +80,6 @@ export class EntityQueries {
   constructor(deps: EntityQueryDeps) {
     this.db = deps.db;
     this.entityRegistry = deps.entityRegistry;
-    this.embeddingDb = deps.embeddingDb;
     this.serializer = deps.serializer;
     this.logger = deps.logger.child("EntityQueries");
     this.groupingQueries = new EntityGroupingQueries(deps);
@@ -445,41 +439,5 @@ export class EntityQueries {
       .from(entities)
       .where(eq(entities.entityType, entityType));
     return rows.map((row) => row.id);
-  }
-
-  /**
-   * Delete an entity by type and ID
-   */
-  public async deleteEntity(entityType: string, id: string): Promise<boolean> {
-    this.logger.debug(`Deleting entity of type ${entityType} with ID ${id}`);
-
-    // First check if entity exists
-    const exists = await this.entityExists(entityType, id);
-
-    if (!exists) {
-      this.logger.debug(
-        `Entity of type ${entityType} with ID ${id} not found for deletion`,
-      );
-      return false;
-    }
-
-    // Delete embedding first (no foreign key constraint, so manual cascade)
-    // Uses embedding DB (which may be separate from entity DB)
-    await this.embeddingDb
-      .delete(embeddings)
-      .where(
-        and(eq(embeddings.entityType, entityType), eq(embeddings.entityId, id)),
-      );
-
-    // Delete FTS5 index entry
-    await deleteEntityFts(this.db, entityType, id);
-
-    // Delete entity
-    await this.db
-      .delete(entities)
-      .where(and(eq(entities.entityType, entityType), eq(entities.id, id)));
-
-    this.logger.debug(`Deleted entity of type ${entityType} with ID ${id}`);
-    return true;
   }
 }

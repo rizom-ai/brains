@@ -78,8 +78,36 @@ describe("ATProto discovery notifications", () => {
     ]);
     expect(first.alerts?.[0]?.body).toContain("/agents?status=discovered");
 
+    await first.recorded?.();
     const second = await check.run({ signal: new AbortController().signal });
     expect(second.alerts ?? []).toEqual([]);
+  });
+
+  it("raises a digest again when the run ended before it was recorded", async () => {
+    const { shell, check } = await installWithCapturedCheck(true);
+    await shell.getMessageBus().send({
+      type: ATPROTO_BRAIN_DISCOVERED,
+      payload: discoveredPayload,
+      sender: "agent-discovery",
+      broadcast: true,
+    });
+    await shell.getMessageBus().send({
+      type: ATPROTO_BRAIN_CARD_CONFLICT,
+      payload: {
+        domain: "peer.example.com",
+        candidateRepoDid: "did:plc:attacker",
+        observedAt: "2026-07-22T13:00:00.000Z",
+        reason: "ATProto agent identity collision",
+      },
+      sender: "atproto",
+      broadcast: true,
+    });
+
+    const ended = await check.run({ signal: new AbortController().signal });
+    const again = await check.run({ signal: new AbortController().signal });
+
+    expect(ended.alerts).toHaveLength(2);
+    expect(again.alerts).toEqual(ended.alerts);
   });
 
   it("delivers identity collisions as a separate bounded security digest", async () => {
@@ -106,6 +134,10 @@ describe("ATProto discovery notifications", () => {
         body: expect.stringContaining("peer.example.com"),
       }),
     ]);
+
+    await result.recorded?.();
+    const second = await check.run({ signal: new AbortController().signal });
+    expect(second.alerts ?? []).toEqual([]);
   });
 
   it("does not queue an ATProto digest when notifications are disabled", async () => {

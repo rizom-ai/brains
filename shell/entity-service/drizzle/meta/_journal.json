@@ -148,6 +148,13 @@
       "when": 1798229072696,
       "tag": "0020_entity_from_brains",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "6",
+      "when": 1798613416826,
+      "tag": "0021_rule_announcements",
+      "breakpoints": true
     }
   ]
 }

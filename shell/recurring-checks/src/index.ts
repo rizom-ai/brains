@@ -17,5 +17,6 @@ export {
   type RecurringCheckDefinition,
   type RecurringCheckOpenAlert,
   type RecurringCheckResult,
+  type RecurringCheckRun,
   type RecurringCheckRunContext,
 } from "./types";

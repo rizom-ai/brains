@@ -15,7 +15,7 @@ import type {
   SqliteAssetRepository,
   StagedUpload,
 } from "./sqlite-asset-repository";
-import type { EntityJobOptions, EntityRegistry } from "./types";
+import type { BaseEntity, EntityJobOptions, EntityRegistry } from "./types";
 
 export interface EntityWriteRecorderDeps {
   entityRegistry: EntityRegistry;
@@ -142,7 +142,12 @@ export class EntityWriteRecorder {
 
   /** The projection dirty input that journals an entity row being written. */
   public dirtyUpsert(
-    write: Pick<EntityWriteGuard, "entity" | "contentHash" | "metadata">,
+    write: Pick<EntityWriteGuard, "contentHash" | "metadata"> & {
+      entity: Pick<
+        BaseEntity,
+        "entityType" | "id" | "visibility" | "groups" | "fromBrains"
+      >;
+    },
   ): MarkProjectionDirtyInput {
     return {
       sourceType: write.entity.entityType,

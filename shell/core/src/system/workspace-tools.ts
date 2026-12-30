@@ -122,6 +122,7 @@ export function createWorkspaceAgentTools(
     inputSchema: readInputShape,
     visibility: "trusted",
     sideEffects: "none",
+    changesByItself: true,
     outputSchema: z.union([
       z.object({
         workspaces: z.array(

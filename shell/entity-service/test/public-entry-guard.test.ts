@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { StaysHereRefusal } from "@brains/contracts";
 import { trackPeerContent } from "@brains/operation-context";
 import { caughtError } from "@brains/test-utils";
+import { createClient } from "@libsql/client";
 import { withKeptHereConsent } from "../src/kept-here-consent";
 import { createTestEntity, createTestEntityAdapter } from "../src/test/index";
 import {
@@ -300,10 +301,19 @@ describe("a public entry that would leave the site", () => {
       { metadata: { onType: "note", onId: "page" } },
       "remark",
     );
-    // Shared, so that only the remark is on the site.
+    // Shared, so that only the remark is on the site, as an earlier release
+    // could leave it.
     await ctx.entityService.updateEntity({
       entity: { ...(await stored("page")).entity, visibility: "shared" },
     });
+    const db = createClient({ url: ctx.dbConfig.url });
+    try {
+      await db.execute(
+        "UPDATE entities SET visibility = 'public' WHERE entityType = 'remark'",
+      );
+    } finally {
+      db.close();
+    }
     const mark = async (options: Options): Promise<unknown> =>
       ctx.entityService.updateEntity({
         entity: { ...(await stored("page")).entity, fromBrains: [BRAIN] },

@@ -61,6 +61,8 @@ export interface BrokerGitSyncOptions {
 export class BrokerGitSync {
   readonly #options: BrokerGitSyncOptions;
   #connection: BrokerConnection | null = null;
+  /** The connection being opened, shared by every call that needs one. */
+  #linking: Promise<BrokerConnection> | null = null;
   #ownerId: string | null = null;
   #closed = false;
 
@@ -74,15 +76,25 @@ export class BrokerGitSync {
   }
 
   async #link(): Promise<BrokerConnection> {
-    if (this.#closed) {
-      // Reattaching is for an owner that was replaced, not for a client that
-      // shut itself down. Reconnecting here would resurrect a role mid-exit.
-      throw new BrokerUnavailableError(
-        this.#options.checkoutPath,
-        "this client has been cleaned up",
-      );
-    }
+    this.#assertOpen();
     if (this.#connection) return this.#connection;
+    this.#linking ??= this.#open().finally(() => {
+      this.#linking = null;
+    });
+    return this.#linking;
+  }
+
+  #assertOpen(): void {
+    if (!this.#closed) return;
+    // Reattaching is for an owner that was replaced, not for a client that
+    // shut itself down. Reconnecting here would resurrect a role mid-exit.
+    throw new BrokerUnavailableError(
+      this.#options.checkoutPath,
+      "this client has been cleaned up",
+    );
+  }
+
+  async #open(): Promise<BrokerConnection> {
     const connection = await this.#options.connect();
     let status: StatusMessage;
     try {
@@ -93,6 +105,7 @@ export class BrokerGitSync {
         branch: this.#options.branch,
         remoteFingerprint: this.#options.remoteFingerprint,
       });
+      this.#assertOpen();
     } catch (error) {
       connection.close();
       throw error;
@@ -141,7 +154,8 @@ export class BrokerGitSync {
       );
     } catch (error) {
       if (!(error instanceof BrokerUnavailableError)) throw error;
-      this.#connection = null;
+      // Another call may have reattached since: that connection stays.
+      if (this.#connection === connection) this.#connection = null;
       if (isMutatingOperation(operation)) throw error;
 
       const replacement = await this.#link();

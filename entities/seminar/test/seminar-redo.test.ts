@@ -61,6 +61,7 @@ function seminarOf(status: SeminarStatus = "draft"): StoredSeminar {
   return {
     id: ID,
     entityType: "seminar",
+    contentHash: "as-loaded",
     ...seminarRecord(
       {
         question: "What is religion?",
@@ -87,6 +88,8 @@ function redoing(
     stored?: StoredSeminar | null;
     challenge?: () => Promise<ChairChallenge>;
     closing?: () => Promise<ChairClosing>;
+    /** What the store answers when another version is stored by now. */
+    changedMeanwhile?: boolean;
   } = {},
 ): Redone {
   const asked: string[] = [];
@@ -97,8 +100,10 @@ function redoing(
     deps: {
       load: async () =>
         options.stored === undefined ? seminarOf() : options.stored,
-      save: async (seminar): Promise<void> => {
+      save: async (seminar): Promise<boolean> => {
+        if (options.changedMeanwhile) return false;
         saved.push(seminar);
+        return true;
       },
       askTurn: async (agent): Promise<A2APeerAnswer> => {
         asked.push(agent);
@@ -191,6 +196,15 @@ describe("redoing a draft seminar", () => {
     await expect(
       redoSeminar(deps, { seminar: ID, from: "closing" }),
     ).rejects.toThrow("The chair could not write the closing");
+    expect(saved).toEqual([]);
+  });
+
+  it("says so when the seminar changed while its turns were taken", async () => {
+    const { deps, saved } = redoing({ changedMeanwhile: true });
+
+    await expect(
+      redoSeminar(deps, { seminar: ID, from: "chair-turn" }),
+    ).rejects.toThrow("changed while it was redone, so nothing was changed");
     expect(saved).toEqual([]);
   });
 

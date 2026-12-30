@@ -5,6 +5,7 @@ import type {
   CommentThread,
 } from "@brains/vault-sync";
 import {
+  DRAFT,
   passageLine,
   placeComments,
   proposalSource,
@@ -24,9 +25,6 @@ export interface CommentedNote {
   reveal(thread: CommentThread): void;
 }
 
-/** What is written about the words being commented on, among the replies. */
-const DRAFT = "draft";
-
 /**
  * A side panel: the threads of comments on the open note, one per passage,
  * in the order the passages come in the note. A thread whose passage is no
@@ -37,10 +35,6 @@ const DRAFT = "draft";
 export class CommentsView extends ItemView {
   private readonly comments: NoteComments;
   private readonly note: CommentedNote;
-  /** What is being written and not yet sent, by thread. */
-  private readonly writing = new Map<string, string>();
-  /** Why the last try at a thread did not work, by thread. */
-  private readonly failed = new Map<string, string>();
   /** The thread asked to be removed, until that is confirmed or not. */
   private removing: string | undefined;
   /** Whether the brain is being asked to do something right now. */
@@ -88,18 +82,20 @@ export class CommentsView extends ItemView {
 
   private async run(key: string, action: CommentAction): Promise<void> {
     if (this.doing) return;
+    // Of the note it is sent from; another one may be open when it arrives.
+    const { writing, failed } = this.comments.unsent;
     this.doing = true;
     this.render();
     const failure = await this.comments.act(action);
     this.doing = false;
     this.removing = undefined;
     if (failure === undefined) {
-      this.failed.delete(key);
+      failed.delete(key);
       if (action.act === "open" || action.act === "answer") {
-        this.writing.delete(key);
+        writing.delete(key);
       }
     } else {
-      this.failed.set(key, failure);
+      failed.set(key, failure);
     }
     this.render();
   }
@@ -197,9 +193,10 @@ export class CommentsView extends ItemView {
       cls: "rizom-brain-comment-box",
       attr: { rows: key === DRAFT ? "3" : "1", placeholder, "data-for": key },
     });
-    box.value = this.writing.get(key) ?? "";
+    const { writing } = this.comments.unsent;
+    box.value = writing.get(key) ?? "";
     box.addEventListener("input", () => {
-      this.writing.set(key, box.value);
+      writing.set(key, box.value);
     });
     box.addEventListener("keydown", (event) => {
       // Enter sends; Shift+Enter is a new line.
@@ -226,7 +223,7 @@ export class CommentsView extends ItemView {
   }
 
   private failure(container: HTMLElement, key: string): void {
-    const failure = this.failed.get(key);
+    const failure = this.comments.unsent.failed.get(key);
     if (failure !== undefined) {
       container.createDiv({ text: failure, cls: "rizom-brain-ask-error" });
     }
@@ -254,11 +251,7 @@ export class CommentsView extends ItemView {
       },
       "mod-cta",
     );
-    this.button(buttons, "Cancel", () => {
-      this.writing.delete(DRAFT);
-      this.failed.delete(DRAFT);
-      this.comments.cancel();
-    });
+    this.button(buttons, "Cancel", () => this.comments.cancel());
   }
 
   private remarks(card: HTMLElement, thread: CommentThread): void {
@@ -346,7 +339,7 @@ export class CommentsView extends ItemView {
           void this.run(threadId, { act: "attach", threadId, passage });
           return;
         }
-        this.failed.set(
+        this.comments.unsent.failed.set(
           threadId,
           "Select the words in the note this is about first, 2,000 characters at most.",
         );

@@ -36,6 +36,7 @@ import { createActor, fromPromise, waitFor } from "xstate";
 import { ConversationActorRegistry } from "./conversation-actor-registry";
 import {
   ConfirmationCoordinator,
+  askedFor,
   canConfirmPendingAction,
 } from "./confirmation-coordinator";
 import { TurnProcessor } from "./turn-processor";
@@ -487,16 +488,28 @@ export class AgentService implements IAgentService {
               canConfirmPendingAction(confirmation, confirmationContext),
           );
 
-          // A caller who cannot decide must not implicitly decline an action
-          // or receive its preview as a fresh approval request over MCP.
-          if (authorizedConfirmations.length === 0) {
+          // A message that decides nothing puts aside only what its own writer
+          // asked for, and only when that leaves nothing waiting: the turn
+          // starts once every approval is gone. Anyone else is told what waits,
+          // and nobody receives the preview of a message they cannot release.
+          const putsAside =
+            authorizedConfirmations.length === pendingConfirmations.length &&
+            authorizedConfirmations.every((confirmation) =>
+              askedFor(confirmation, confirmationContext.actor),
+            );
+          if (
+            authorizedConfirmations.length === 0 ||
+            (!parsedConfirmation && !putsAside)
+          ) {
             return {
               text: parsedConfirmation
                 ? "You are not authorized to confirm this pending action."
                 : "A pending action is awaiting confirmation. Please try again once it has been resolved.",
               approvalState: "waiting" as const,
               pendingConfirmations: pendingConfirmations.filter(
-                (item) => !isPeerMessageTool(item.toolName),
+                (item) =>
+                  authorizedConfirmations.includes(item) ||
+                  !isPeerMessageTool(item.toolName),
               ),
               usage: emptyUsage,
             };

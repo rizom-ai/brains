@@ -114,6 +114,11 @@ export class AccountKeys {
     return (await this.secrets()) !== undefined;
   }
 
+  /** Whether the account says where its secrets are, or that it has none. */
+  tellsOfSecrets(): Promise<boolean> {
+    return SecretStorage.isKnown(this.accountData);
+  }
+
   /**
    * The account's first keys. What the recovery key opens is stored before
    * the identity is published, so an interrupted start is done over, and an

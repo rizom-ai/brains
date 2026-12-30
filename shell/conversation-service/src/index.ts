@@ -54,6 +54,4 @@ export type {
   Message,
   NewConversation,
   NewMessage,
-  SummaryTracking,
-  NewSummaryTracking,
 } from "./schema";

@@ -11,8 +11,14 @@ import type {
   ProjectionWaveInput,
   ProjectionWaveRule,
   ProjectionWaveRuleInput,
+  ProjectionWaveRuleKey,
+  UnannouncedProjectionRule,
 } from "@brains/entity-service";
-import type { JobHandler, JobQueueEnqueueRequest } from "@brains/job-queue";
+import type {
+  JobHandler,
+  JobInfo,
+  JobQueueEnqueueRequest,
+} from "@brains/job-queue";
 import {
   defineProjectionRule,
   type ProjectionExecutionContext,
@@ -31,6 +37,9 @@ class MemoryRuntimeStore implements ProjectionRuntimeStore {
   private active: ProjectionWave | null = null;
   private pending = true;
   private rules: ProjectionWaveRule[] = [];
+  /** What rules stored and nobody has told of yet. */
+  unannounced: UnannouncedProjectionRule[] = [];
+
   setPending(pending: boolean): void {
     this.pending = pending;
   }
@@ -199,6 +208,18 @@ class MemoryRuntimeStore implements ProjectionRuntimeStore {
     return Promise.resolve(false);
   }
 
+  listUnannounced(): Promise<UnannouncedProjectionRule[]> {
+    return Promise.resolve(this.unannounced);
+  }
+
+  markAnnounced(announced: ProjectionWaveRuleKey): Promise<void> {
+    this.unannounced = this.unannounced.filter(
+      ({ waveId, ruleId }) =>
+        waveId !== announced.waveId || ruleId !== announced.ruleId,
+    );
+    return Promise.resolve();
+  }
+
   getRuleMemo(
     _input: GetProjectionRuleMemoInput,
   ): Promise<ProjectionRuleMemoValue | null> {
@@ -266,6 +287,37 @@ class LiveDurableRootRuntimeStore extends MemoryRuntimeStore {
     this.pendingInputCount = 0;
     return Promise.resolve(wave);
   }
+}
+
+function processingJob(id: string): JobInfo {
+  return {
+    id,
+    type: "shell:projection-rule",
+    data: "{}",
+    status: "processing",
+    source: "projection-scheduler",
+    priority: 0,
+    retryCount: 0,
+    maxRetries: 3,
+    lastError: null,
+    lastErrorPublic: null,
+    createdAt: 10,
+    scheduledFor: 10,
+    startedAt: 10,
+    completedAt: null,
+    attemptId: null,
+    workerSlotId: null,
+    workerSessionId: null,
+    leaseExpiresAt: null,
+    attemptHeartbeatAt: null,
+    runtimeUpdatedAt: null,
+    metadata: {
+      rootJobId: "projection-wave:wave-1",
+      operationType: "data_processing",
+    },
+    progress: null,
+    result: null,
+  };
 }
 
 const projectionRule = defineProjectionRule({
@@ -395,6 +447,65 @@ describe("activateProjectionRuntime", () => {
 
     await runtime.dispose();
     expect(sweepCancelled).toBe(true);
+  });
+
+  it("tells of what a rule changed whose job is over without having told it", async () => {
+    const store = new MemoryRuntimeStore();
+    store.setPending(false);
+    const left = (
+      ruleId: string,
+      jobId: string,
+    ): UnannouncedProjectionRule => ({
+      waveId: "wave-done",
+      ruleId,
+      jobId,
+      targets: [
+        { entityType: "summary", entityId: ruleId, operation: "delete" },
+      ],
+    });
+    store.unannounced = [left("first", "job-gone"), left("second", "job-held")];
+    const told: string[] = [];
+    let refuses = true;
+    let held = true;
+    let scheduledSweep: (() => Promise<void>) | undefined;
+    const runtime = await activateProjectionRuntime({
+      store,
+      queue: {
+        enqueue: async () => "job",
+        getStatus: async (id) =>
+          id === "job-held" && held ? processingJob(id) : null,
+        registerHandler: (): void => {},
+        unregisterHandler: (): void => {},
+      },
+      setWakeup: (): (() => void) => () => {},
+      graph,
+      rules: [projectionRule],
+      inputContext,
+      executionContext,
+      reconcileTargets: async (targets): Promise<void> => {
+        if (refuses) throw new Error("the queue is busy");
+        told.push(...targets.map(({ entityId }) => entityId));
+      },
+      beforeWaveCompletion: async () => {},
+      logger: createSilentLogger(),
+      createWaveId: () => "wave",
+      now: () => 10,
+      scheduleSweep: (_intervalMs, sweep): (() => void) => {
+        scheduledSweep = sweep;
+        return () => {};
+      },
+    });
+
+    // The brain starts all the same, and tells it once it can.
+    expect(told).toEqual([]);
+    refuses = false;
+    await scheduledSweep?.();
+    expect(told).toEqual(["first"]);
+    held = false;
+    await scheduledSweep?.();
+    await scheduledSweep?.();
+    expect(told).toEqual(["first", "second"]);
+    await runtime.dispose();
   });
 
   it("activates past a wave left running under a different plugin set", async () => {

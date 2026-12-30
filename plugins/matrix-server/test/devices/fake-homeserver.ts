@@ -78,6 +78,8 @@ export class FakeHomeserver {
   readonly requests: string[] = [];
   /** Requests matching this fail as if the network did. */
   failing: ((request: string) => boolean) | undefined;
+  /** Requests matching this are done, and their answer is lost. */
+  losing: ((request: string) => boolean) | undefined;
   /** Requests matching this are refused, whenever they are made. */
   refusing: ((request: string) => boolean) | undefined;
   /** What a device must never do, if one did it. */
@@ -126,6 +128,17 @@ export class FakeHomeserver {
     this.sessions.delete(accessToken);
     this.account(session.userId).devices.delete(session.deviceId);
     this.keysChanged(session.userId);
+  }
+
+  accountData(userId: string, type: string): unknown {
+    return this.account(userId).data.get(type)?.content;
+  }
+
+  /** What another app of the person's keeps there, or nothing any more. */
+  setAccountData(userId: string, type: string, content?: unknown): void {
+    const { data } = this.account(userId);
+    if (content === undefined) data.delete(type);
+    else data.set(type, { at: this.tick(), content });
   }
 
   /** From now on the account's identity is replaced only with its password. */
@@ -309,14 +322,14 @@ export class FakeHomeserver {
       if (this.refusing?.(name)) throw new Refusal(403, "M_FORBIDDEN");
       if (!session) throw new Refusal(401, "M_UNKNOWN_TOKEN");
       const text = await request.text();
-      return Response.json(
-        await this.route(request.method, {
-          session,
-          path: url.pathname.split("/").slice(4).map(decodeURIComponent),
-          query: url.searchParams,
-          body: json.parse(text ? JSON.parse(text) : {}),
-        }),
-      );
+      const answer = await this.route(request.method, {
+        session,
+        path: url.pathname.split("/").slice(4).map(decodeURIComponent),
+        query: url.searchParams,
+        body: json.parse(text ? JSON.parse(text) : {}),
+      });
+      if (this.losing?.(name)) return new Response("gone", { status: 502 });
+      return Response.json(answer);
     } catch (error) {
       if (!(error instanceof Refusal)) throw error;
       return Response.json(
