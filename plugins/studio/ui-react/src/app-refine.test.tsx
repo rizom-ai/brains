@@ -36,6 +36,8 @@ interface Server {
   /** What the refine route answers to a request with no approval. */
   ask: () => Response;
   refined: Record<string, unknown>[];
+  /** Which of them the list shows, as a filter or another page leaves some out. */
+  listed?: Record<string, unknown>[];
 }
 
 const capabilities = {
@@ -130,14 +132,20 @@ function fakeServer(server: Server): FetchLike {
       });
     if (url.pathname.endsWith("/hierarchy")) {
       const entities =
-        url.searchParams.get("type") === "note" ? notes : server.refined;
+        url.searchParams.get("type") === "note"
+          ? notes
+          : (server.listed ?? server.refined);
       return Response.json({ entities, folders: [], total: entities.length });
     }
     if (url.pathname.endsWith("/entities")) {
       // One entry, as the editor reads it when a title is opened.
       const id = url.searchParams.get("id");
-      const found = notes.find((candidate) => candidate["id"] === id);
-      return Response.json({ entity: { ...found, body: "" } });
+      const found = (
+        url.searchParams.get("type") === "note" ? notes : server.refined
+      ).find((candidate) => candidate["id"] === id);
+      return found
+        ? Response.json({ entity: { ...found, body: "" } })
+        : Response.json({ error: "Not found" }, { status: 404 });
     }
     return Response.json({ directorySync: null, git: null });
   };
@@ -163,7 +171,10 @@ async function waitFor(
 
 async function mount(server: Server): Promise<{
   history: ReturnType<typeof createMemoryHistory>;
+  /** Reads the entry being written again, as Studio does every few seconds. */
+  lookAgain: () => Promise<void>;
 }> {
+  const client = createStudioQueryClient();
   const api = new StudioApi({ basePath: "/studio", fetch: fakeServer(server) });
   const history = createMemoryHistory({
     initialEntries: ["/studio/entities/note"],
@@ -173,7 +184,7 @@ async function mount(server: Server): Promise<{
     root.render(
       createElement(
         QueryClientProvider,
-        { client: createStudioQueryClient() },
+        { client },
         createElement(
           StudioApiProvider,
           { api },
@@ -185,7 +196,13 @@ async function mount(server: Server): Promise<{
   await waitFor(
     () => document.querySelectorAll("[data-studio-record]").length === 3,
   );
-  return { history };
+  return {
+    history,
+    lookAgain: (): Promise<void> =>
+      act(async () => {
+        await client.invalidateQueries({ queryKey: ["studio-refine"] });
+      }),
+  };
 }
 
 function server(overrides: Partial<Server> = {}): Server {
@@ -354,9 +371,7 @@ describe("picking notes in a collection that can be refined", () => {
 });
 
 describe("confirming a refine", () => {
-  async function pickTwoAndAsk(state: Server): Promise<{
-    history: ReturnType<typeof createMemoryHistory>;
-  }> {
+  async function pickTwoAndAsk(state: Server): ReturnType<typeof mount> {
     const mounted = await mount(state);
     // Picked out of order; asked for in the order the list shows them.
     await click(mark(1));
@@ -444,6 +459,47 @@ describe("confirming a refine", () => {
       ),
     );
     expect(document.querySelector('[role="alertdialog"]')).toBeNull();
+  });
+
+  const says = (words: string): boolean =>
+    document.body.textContent.includes(words);
+
+  it("tells the end of a note the list does not show, once", async () => {
+    const state = server();
+    const { history, lookAgain } = await pickTwoAndAsk(state);
+    state.listed = [];
+    await click(dialogButton("Refine"));
+    await waitFor(() => says("Refining 2 notes into one."));
+    state.refined = [
+      {
+        ...state.refined[0],
+        frontmatter: { title: "Push beats pull", status: "draft" },
+      },
+    ];
+    await lookAgain();
+    await waitFor(() => says("Refined 2 notes into “Push beats pull”."));
+    // Told where it landed; after that the collection is a list like any other.
+    await act(async () => history.push("/studio/entities/note"));
+    await waitFor(() => !says("Refined 2 notes"));
+    await act(async () => history.push("/studio/entities/refined-note"));
+    await waitFor(() => says("Refined Notes"));
+    await settle();
+    expect(says("Refined 2 notes")).toBe(false);
+  });
+
+  it("says that the note was deleted while the brain wrote it", async () => {
+    const state = server();
+    const { lookAgain } = await pickTwoAndAsk(state);
+    await click(dialogButton("Refine"));
+    await waitFor(() => says("Refining 2 notes into one."));
+    state.refined = [];
+    await lookAgain();
+    await waitFor(() =>
+      says(
+        "The refined note was deleted before the brain had written it. Your 2 notes are still in Notes.",
+      ),
+    );
+    expect(says("Refining 2 notes")).toBe(false);
   });
 
   it("changes nothing on Cancel, and keeps the notes picked", async () => {

@@ -35,6 +35,7 @@ import { studioDocumentTitle } from "./studio-document-title";
 import { clearDrafts } from "./draft-store";
 import { clearTabPlaces } from "./tab-places";
 import { usePhoneBar } from "./phone-bar";
+import { StudioNoticeLines } from "./studio-notices";
 import { StudioPhoneIcon } from "./studio-phone-icon";
 import { usePhoneLayout } from "./use-phone-layout";
 import { ACCOUNT_PANELS } from "./account/account-panels";
@@ -163,7 +164,16 @@ export interface StudioChromeNavigation {
   editing?: boolean | undefined;
 }
 
-export function StudioChrome(props: {
+export function StudioChrome(props: StudioChromeProps): ReactElement {
+  return (
+    <>
+      <TopBar {...props} />
+      <StudioNoticeLines />
+    </>
+  );
+}
+
+interface StudioChromeProps {
   contextLabel: string;
   /** The open page's own name, such as an entry's title, ahead of its context. */
   pageTitle?: string | undefined;
@@ -171,7 +181,9 @@ export function StudioChrome(props: {
   navigation?: StudioChromeNavigation | undefined;
   /** Whether Ask is offered; by default, whether this brain has chat. */
   canAsk?: boolean | undefined;
-}): ReactElement {
+}
+
+function TopBar(props: StudioChromeProps): ReactElement {
   const studioPath = getStudioRouterBasePath();
   const brandName = rootAttribute("data-studio-brand-name", "Brain");
   const displayName = rootAttribute(

@@ -49,6 +49,7 @@ export async function mountStudio(
     ResizeObserver: window.ResizeObserver,
     NodeFilter: window.NodeFilter,
     HTMLInputElement: window.HTMLInputElement,
+    HTMLTextAreaElement: window.HTMLTextAreaElement,
     requestAnimationFrame: window.requestAnimationFrame.bind(window),
     cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
     getComputedStyle: window.getComputedStyle.bind(window),

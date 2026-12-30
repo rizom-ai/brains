@@ -39,7 +39,7 @@ const shown = (value: string | number | undefined): string =>
 const changeWord = (count: number): string =>
   `${count} ${count === 1 ? "change" : "changes"}`;
 
-export function SheetBar(props: {
+interface SheetBarProps {
   sheet: Sheet;
   /** The form's title, which names the file. */
   title: string;
@@ -53,7 +53,20 @@ export function SheetBar(props: {
   note: string;
   readOnly: boolean;
   apply: (changes: readonly FormChange[]) => void;
-}): ReactElement {
+}
+
+/**
+ * A file belongs to the table and the language it was brought in for. When
+ * another table or language takes its place, the file is put away, and what
+ * the brain still reads of it is not shown.
+ */
+export function SheetBar(props: SheetBarProps): ReactElement {
+  return (
+    <SheetFile key={JSON.stringify([props.file, props.language])} {...props} />
+  );
+}
+
+function SheetFile(props: SheetBarProps): ReactElement {
   const api = useStudioApi();
   const sheetInputId = useId();
   const ownInputId = useId();

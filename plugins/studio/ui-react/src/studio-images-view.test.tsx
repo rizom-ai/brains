@@ -3,13 +3,25 @@ import { installDomGlobals, type RestoreGlobals } from "@brains/test-utils";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, expect, it } from "bun:test";
 import { Window } from "happy-dom";
-import { act } from "react";
+import { act, useState, type ReactElement } from "react";
 import { z } from "@brains/utils/zod";
 import { createRoot, type Root } from "react-dom/client";
 import { StudioApi } from "./api";
 import { createStudioQueryClient } from "./query-client";
 import { StudioApiProvider } from "./studio-api-context";
 import { StudioImagesView } from "./studio-images-view";
+
+/** Keeps the open image, as the address does. */
+function ImagesPage(): ReactElement {
+  const [imageId, setImageId] = useState<string | null>(null);
+  return (
+    <StudioImagesView
+      imageId={imageId}
+      onPick={setImageId}
+      onDeleted={() => setImageId(null)}
+    />
+  );
+}
 
 let windowInstance: Window;
 let restore: RestoreGlobals;
@@ -96,7 +108,7 @@ it("shows the brain's images and opens one to describe it", async () => {
     root.render(
       <QueryClientProvider client={createStudioQueryClient()}>
         <StudioApiProvider api={api}>
-          <StudioImagesView />
+          <ImagesPage />
         </StudioApiProvider>
       </QueryClientProvider>,
     ),
@@ -173,7 +185,7 @@ it("uploads an image and opens it to describe", async () => {
     root.render(
       <QueryClientProvider client={createStudioQueryClient()}>
         <StudioApiProvider api={api}>
-          <StudioImagesView />
+          <ImagesPage />
         </StudioApiProvider>
       </QueryClientProvider>,
     ),
@@ -247,7 +259,7 @@ it("names the open image and deletes it when no entry uses it", async () => {
       root.render(
         <QueryClientProvider client={createStudioQueryClient()}>
           <StudioApiProvider api={api}>
-            <StudioImagesView />
+            <ImagesPage />
           </StudioApiProvider>
         </QueryClientProvider>,
       ),
@@ -364,7 +376,7 @@ it("refuses to delete an image changed since it was shown, then shows the latest
     root.render(
       <QueryClientProvider client={createStudioQueryClient()}>
         <StudioApiProvider api={api}>
-          <StudioImagesView />
+          <ImagesPage />
         </StudioApiProvider>
       </QueryClientProvider>,
     ),

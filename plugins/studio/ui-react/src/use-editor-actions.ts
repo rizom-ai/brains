@@ -10,17 +10,8 @@ import { studioCollectionPath } from "../../src/studio-paths";
 import { GROUPING_DEFINITIONS_TYPE } from "../../src/grouping-definitions-contract";
 import type { StudioCollectionQuery } from "../../src/collection-query";
 import { type MobileEditorPane } from "./app-view";
-import {
-  ApiError,
-  audienceAcknowledgement,
-  audienceField,
-  type FieldAssistResponse,
-} from "./api";
-import {
-  visibleFieldValues,
-  type FieldAssistState,
-  type FieldAssistVariant,
-} from "./entity-fields";
+import { ApiError, audienceAcknowledgement, audienceField } from "./api";
+import { visibleFieldValues } from "./entity-fields";
 import { derivePipeline } from "./editor-status";
 import { unconfirmed } from "./api-save";
 import { studioKeys } from "./queries";
@@ -34,12 +25,7 @@ import type { Dispatch, SetStateAction } from "react";
 import type { QueryClient, UseMutationResult } from "@tanstack/react-query";
 import type { RouterHistory } from "@tanstack/react-router";
 import type { EntityIdPath } from "@brains/sdk/internal/entity-runtime";
-import type {
-  StudioApi,
-  StudioTypeCapabilities,
-  SyncStatus,
-  TypeSchema,
-} from "./api";
+import type { StudioTypeCapabilities, SyncStatus, TypeSchema } from "./api";
 import type {
   DeleteEntityInput,
   SaveEntityInput,
@@ -54,7 +40,6 @@ import type {
 import { saveUnderWay } from "./editor-save-machine";
 
 export interface EditorActionsInput {
-  api: StudioApi;
   queryClient: QueryClient;
   history: RouterHistory;
   studioBasePath: string;
@@ -85,12 +70,9 @@ export interface EditorActionsInput {
   /** The document on screen; a save result for an earlier one is dropped. */
   currentOpenRequest: () => number;
   setMobilePane: Dispatch<SetStateAction<MobileEditorPane>>;
-  setFieldAssistState: Dispatch<SetStateAction<FieldAssistState>>;
 }
 
 export interface EditorActions {
-  runFieldAssist: (variant: FieldAssistVariant, field: string) => void;
-  applyFieldAssist: (field: string, suggestion: string | string[]) => void;
   save: (acknowledgement?: string) => void;
   remove: () => void;
   /** The git commit the pipeline strip measures a save against. */
@@ -100,7 +82,6 @@ export interface EditorActions {
 /** The actions that write the open document, and the polling that follows a save. */
 export function useEditorActions(input: EditorActionsInput): EditorActions {
   const {
-    api,
     queryClient,
     history,
     studioBasePath,
@@ -120,7 +101,6 @@ export function useEditorActions(input: EditorActionsInput): EditorActions {
     openEntity,
     currentOpenRequest,
     setMobilePane,
-    setFieldAssistState,
   } = input;
   const { mode, draft, body, save: saveState } = editor;
   const [baselineCommit, setBaselineCommit] = useState<string | null>(null);
@@ -145,55 +125,6 @@ export function useEditorActions(input: EditorActionsInput): EditorActions {
     }, 900);
     return (): void => window.clearTimeout(timer);
   }, [saveState, syncStatus, baselineCommit, queryClient]);
-
-  const runFieldAssist = useCallback(
-    (variant: FieldAssistVariant, field: string): void => {
-      if (
-        !entityType ||
-        mode.kind !== "edit" ||
-        activeCapabilities?.canUpdate !== true ||
-        activeCapabilities.canAssist !== true ||
-        body.trim().length === 0
-      )
-        return;
-      setFieldAssistState({ kind: "loading", field, variant });
-      api
-        .requestFieldAssist({
-          variant,
-          entityType,
-          id: mode.entity.id,
-          targetField: field,
-        })
-        .then((response: FieldAssistResponse) => {
-          const suggestion =
-            response.variant === "summarize"
-              ? response.suggestion
-              : response.suggestions;
-          setFieldAssistState({
-            kind: "suggested",
-            field: response.targetField,
-            variant: response.variant,
-            suggestion,
-          });
-        })
-        .catch((error: unknown) => {
-          setFieldAssistState({
-            kind: "error",
-            field,
-            message: errorMessage(error),
-          });
-        });
-    },
-    [activeCapabilities, body, entityType, mode],
-  );
-
-  const applyFieldAssist = useCallback(
-    (field: string, suggestion: string | string[]): void => {
-      dispatchEditor({ type: "fieldAssistApplied", field, suggestion });
-      setFieldAssistState({ kind: "idle" });
-    },
-    [],
-  );
 
   function saveDocument(ack?: string): void {
     if (
@@ -502,5 +433,5 @@ export function useEditorActions(input: EditorActionsInput): EditorActions {
     entityCollectionQuery,
   ]);
 
-  return { runFieldAssist, applyFieldAssist, save, remove, baselineCommit };
+  return { save, remove, baselineCommit };
 }

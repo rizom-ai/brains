@@ -7,6 +7,7 @@ import type { FieldDescriptor } from "./api";
 import { applyFieldChange } from "./editor-workflow";
 import { fieldStyles as f } from "./studio-fields.styles";
 import { AtPath, useTranslating } from "./translation-mode";
+import { useItemKeys } from "./use-item-keys";
 import { itemSegment, uniqueItemKey } from "../../src/translation-texts";
 
 /** How a nested field is drawn: as the field component draws any field. */
@@ -203,6 +204,20 @@ export function newVariantItem(
   };
 }
 
+/** The list with one item moved to another place. */
+function moved<Item>(
+  list: readonly Item[],
+  from: number,
+  to: number,
+): readonly Item[] {
+  const rest = list.filter((_, at) => at !== from);
+  return [
+    ...rest.slice(0, to),
+    ...list.slice(from, from + 1),
+    ...rest.slice(to),
+  ];
+}
+
 /** How an item's fields are drawn: the side panel stacks them, the full
  * editor sets them in its grid. */
 export type RenderItemFields = (
@@ -233,47 +248,34 @@ export function GroupListField(props: {
   const items = (Array.isArray(props.value) ? props.value : []).map((item) =>
     isRecord(item) ? item : {},
   );
-  // Which items are open, by position; moves carry it with the item.
+  // An item keeps its key, and stays open, wherever it is moved.
+  const { keys, next: nextKey, reorder } = useItemKeys(items.length);
   const [open, setOpen] = useState<ReadonlySet<number>>(new Set());
   const replace = (index: number, next: Record<string, unknown>): void =>
     props.onChange(items.map((item, at) => (at === index ? next : item)));
   const move = (from: number, to: number): void => {
-    const next = [...items];
-    const [moved] = next.splice(from, 1);
-    if (moved) next.splice(to, 0, moved);
-    setOpen(
-      (current) =>
-        new Set(
-          [...current].map((at) => (at === from ? to : at === to ? from : at)),
-        ),
-    );
-    props.onChange(next);
+    reorder((current) => moved(current, from, to));
+    props.onChange(moved(items, from, to));
   };
   const remove = (index: number): void => {
-    setOpen(
-      (current) =>
-        new Set(
-          [...current]
-            .filter((at) => at !== index)
-            .map((at) => (at > index ? at - 1 : at)),
-        ),
-    );
+    reorder((current) => current.filter((_, at) => at !== index));
     props.onChange(items.filter((_, at) => at !== index));
   };
-  const toggle = (index: number): void =>
+  const toggle = (key: number): void =>
     setOpen((current) => {
       const next = new Set(current);
-      if (next.has(index)) next.delete(index);
-      else next.add(index);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
       return next;
     });
   // A list whose items a language version matches by key gives a new item
   // a key of its own, until the owner names it.
-  const key = props.descriptor.translationKey;
+  const named = props.descriptor.translationKey;
   const keyed = (item: Record<string, unknown>): Record<string, unknown> =>
-    key === undefined || (typeof item[key] === "string" && item[key] !== "")
+    named === undefined ||
+    (typeof item[named] === "string" && item[named] !== "")
       ? item
-      : { ...item, [key]: uniqueItemKey(props.noun, items, key) };
+      : { ...item, [named]: uniqueItemKey(props.noun, items, named) };
   return (
     <div {...stylex.props(f.field)} data-studio-field="group-list">
       {props.label !== false && (
@@ -281,14 +283,15 @@ export function GroupListField(props: {
       )}
       {items.map((item, index) => {
         const title = itemTitle(item, fields, props.noun, index);
-        const expanded = open.has(index);
+        const key = keys[index] ?? index;
+        const expanded = open.has(key);
         return (
-          <section key={index} aria-label={title} {...stylex.props(f.item)}>
+          <section key={key} aria-label={title} {...stylex.props(f.item)}>
             <div {...stylex.props(f.itemHead)}>
               <button
                 type="button"
                 aria-expanded={expanded}
-                onClick={() => toggle(index)}
+                onClick={() => toggle(key)}
                 {...stylex.props(f.itemToggle)}
               >
                 <span aria-hidden="true">{expanded ? "▾" : "▸"}</span>
@@ -342,7 +345,7 @@ export function GroupListField(props: {
           variant="ghost"
           size="sm"
           onClick={() => {
-            setOpen((current) => new Set([...current, items.length]));
+            setOpen((current) => new Set([...current, nextKey]));
             props.onChange([
               ...items,
               keyed(props.createItem ? props.createItem() : newItem(fields)),
@@ -508,7 +511,7 @@ export function MapField(props: {
               )}
             </section>
           );
-        const expanded = open.has(key) || added.includes(key);
+        const expanded = open.has(key);
         return (
           <section key={key} aria-label={key} {...stylex.props(f.item)}>
             <div {...stylex.props(f.itemHead)}>

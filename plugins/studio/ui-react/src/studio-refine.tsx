@@ -10,7 +10,8 @@ import {
   useState,
   type ReactElement,
 } from "react";
-import type { EntitySummary, EntityTypeInfo } from "./api";
+import { stepped } from "@brains/utils/state-machine";
+import { ApiError, type EntitySummary, type EntityTypeInfo } from "./api";
 import { studioKeys } from "./queries";
 import {
   pickedInListOrder,
@@ -21,6 +22,11 @@ import {
   type RefineNotice,
   type RefineOutcome,
 } from "./refine";
+import {
+  refineMachine,
+  refineRead,
+  type RefineProgress,
+} from "./refine-machine";
 import { useStudioApi } from "./studio-api-context";
 import { refineStyles as s } from "./studio-refine.styles";
 import { StudioStatus } from "./studio-status";
@@ -29,69 +35,77 @@ import { libraryStyles as library } from "./studio-library.styles";
 import { entityPublicationState, entityTitle, sentenceLabel } from "./ui-utils";
 import { getErrorMessage } from "@brains/utils/error";
 
-/** Where the confirmed refine is kept: outside the lists a refresh re-reads. */
-const REFINE_OUTCOME_KEY = ["studio-refine", "outcome"] as const;
-
-/** How often the list is read again while the brain writes a refined entry. */
+/** How often the entry is read again while the brain writes it. */
 const WRITING_POLL_MS = 3_000;
 
 /**
- * The refine the person last confirmed, followed to its end: kept beside
- * the cached lists so it survives the move to where the refined entry
- * lands, with that list read again until the brain has written it. Once it
- * is written, the originals are now historical, so their list and the counts
- * are read again too.
+ * The refine the person last confirmed, followed to its end by the entry the
+ * brain writes, whatever list is on screen: a filter or another page may leave
+ * it out. Its end is told in the collection it landed in, until the person
+ * leaves that. The originals are historical by then, so their list and the
+ * counts are read again too.
  */
-export function useRefineOutcome(view: {
-  entityType: string | null;
-  entities: readonly EntitySummary[] | null;
-}): {
+export function useRefineOutcome(view: { entityType: string | null }): {
   notice: RefineNotice | null;
   confirmed(outcome: RefineOutcome): void;
 } {
+  const api = useStudioApi();
   const queryClient = useQueryClient();
-  const { data: outcome = null } = useQuery({
-    queryKey: REFINE_OUTCOME_KEY,
-    queryFn: (): RefineOutcome | null =>
-      queryClient.getQueryData<RefineOutcome | null>(REFINE_OUTCOME_KEY) ??
-      null,
-    staleTime: Number.POSITIVE_INFINITY,
-    gcTime: Number.POSITIVE_INFINITY,
+  const [progress, setProgress] = useState<RefineProgress>({ kind: "none" });
+  const writing = progress.kind === "writing" ? progress.outcome : null;
+  const { data: entry } = useQuery({
+    queryKey: ["studio-refine", writing],
+    queryFn: async (): Promise<{ read: EntitySummary | null }> => {
+      if (!writing) return { read: null };
+      try {
+        const { targetType, entityId } = writing;
+        return { read: await api.fetchEntity(targetType, entityId) };
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 404)
+          return { read: null };
+        throw error;
+      }
+    },
+    enabled: writing !== null,
+    // Nothing announces it, and one read that fails is followed by another.
+    refetchInterval: WRITING_POLL_MS,
+    staleTime: 0,
+    gcTime: 0,
   });
-  const notice = refineNotice(outcome, view.entityType, view.entities);
-  const writing = notice?.state === "writing";
-  const settled = notice !== null && !writing;
-  const sourceType = outcome?.sourceType;
-  const targetType = outcome?.targetType;
 
-  // Read the list again while the brain writes, since nothing announces it.
+  const notice = refineNotice(progress, view.entityType);
+  const { kind } = progress;
+  const told = notice !== null && kind !== "writing";
+
   useEffect(() => {
-    if (!writing || !targetType) return undefined;
-    const timer = setInterval(() => {
+    if (!entry || !writing) return;
+    setProgress((now) => refineRead(now, entry.read));
+  }, [entry, writing]);
+
+  const lists = progress.kind === "none" ? null : progress.outcome;
+  useEffect(() => {
+    if (!lists) return;
+    for (const type of [lists.sourceType, lists.targetType])
       void queryClient.invalidateQueries({
-        queryKey: studioKeys.entities(targetType),
+        queryKey: studioKeys.entities(type),
       });
-    }, WRITING_POLL_MS);
-    return (): void => clearInterval(timer);
-  }, [writing, targetType, queryClient]);
+    void queryClient.invalidateQueries({ queryKey: studioKeys.navigation() });
+  }, [kind, lists, queryClient]);
 
   useEffect(() => {
-    if (!settled || !sourceType) return;
-    void queryClient.invalidateQueries({
-      queryKey: studioKeys.entities(sourceType),
-    });
-    void queryClient.invalidateQueries({ queryKey: studioKeys.navigation() });
-  }, [settled, sourceType, queryClient]);
+    if (!told) return undefined;
+    return (): void =>
+      setProgress((now) =>
+        stepped(refineMachine, now, "putAway", { kind: "none" }),
+      );
+  }, [told]);
 
   const confirmed = useCallback(
-    (next: RefineOutcome): void => {
-      queryClient.setQueryData(REFINE_OUTCOME_KEY, next);
-      void queryClient.invalidateQueries({
-        queryKey: studioKeys.entities(next.targetType),
-      });
-      void queryClient.invalidateQueries({ queryKey: studioKeys.navigation() });
-    },
-    [queryClient],
+    (outcome: RefineOutcome): void =>
+      setProgress((now) =>
+        stepped(refineMachine, now, "confirm", { kind: "writing", outcome }),
+      ),
+    [],
   );
 
   return { notice, confirmed };

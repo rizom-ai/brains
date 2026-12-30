@@ -21,7 +21,7 @@ import { FORM_TYPE } from "./form-model";
 export function StudioEditorFields(
   props: StudioAppViewProps & { model: StudioAppModel },
 ): ReactElement {
-  const { editor, dispatchEditor, fieldAssistState } = props;
+  const { editor, dispatchEditor, fieldAssist } = props;
   const { mode, draft, body } = editor;
   const {
     entitySchema,
@@ -44,10 +44,10 @@ export function StudioEditorFields(
     assistAvailable && !groupingVocabularies[descriptor.name]?.values ? (
       <FieldAssistControls
         descriptor={descriptor}
-        state={fieldAssistState}
-        onRun={props.runFieldAssist}
-        onApply={props.applyFieldAssist}
-        onDiscard={() => props.setFieldAssistState({ kind: "idle" })}
+        state={fieldAssist.of(descriptor.name)}
+        onRun={(variant) => fieldAssist.run(variant, descriptor.name)}
+        onApply={() => fieldAssist.apply(descriptor.name)}
+        onDiscard={() => fieldAssist.discard(descriptor.name)}
       />
     ) : null;
   const onFieldChange = (descriptor: FieldDescriptor, raw: unknown): void =>

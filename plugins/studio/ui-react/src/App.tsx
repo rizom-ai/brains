@@ -31,7 +31,7 @@ import {
   type MobileEditorPane,
 } from "./app-view";
 import type { BodyMode } from "./body-editor";
-import { type FieldAssistState } from "./entity-fields";
+import { useFieldAssist } from "./use-field-assist";
 import { useLiveEntry, useLiveStudio } from "./use-live-studio";
 import {
   editorWorkflowReducer,
@@ -70,12 +70,22 @@ import {
   StudioPrivatePageView,
 } from "./studio-private-pages";
 import { StudioAppPalette } from "./studio-app-palette";
+import { StudioNoticeProvider } from "./studio-notices";
 import { unsavedForm, useUnsavedWork } from "./use-unsaved-work";
 import { useAskBeside, useAskTriggers } from "./use-ask-beside";
 import { useStudioRedirects } from "./use-studio-redirects";
+import { useWantedAction } from "./use-wanted-action";
 import { useRecentEntries } from "./use-recent-entries";
 
 export function App(): ReactElement {
+  return (
+    <StudioNoticeProvider>
+      <StudioApp />
+    </StudioNoticeProvider>
+  );
+}
+
+function StudioApp(): ReactElement {
   const {
     router,
     routePathname,
@@ -101,6 +111,9 @@ export function App(): ReactElement {
     initialEditorWorkflowState,
   );
   const { mode } = editor;
+  const wantedAction = useWantedAction(
+    routeTarget.kind === "workspace" ? routeTarget.workspaceId : null,
+  );
   const hasUnsavedChanges = hasUnsavedEditorChanges(editor);
   const { pendingAsk, questionHandled, askInChat } = useAskInChat(router);
   const {
@@ -109,10 +122,8 @@ export function App(): ReactElement {
     chatNavigation,
     setChatNavigation,
     navigationBlocker,
+    keepEditing,
   } = useUnsavedWork({ hasUnsavedChanges, routePathname });
-  const [fieldAssistState, setFieldAssistState] = useState<FieldAssistState>({
-    kind: "idle",
-  });
   // An entry opens on the writing, or on its Markdown for someone who chose
   // that: the choice is kept in this browser.
   const [chatPlaces] = useState(() => new Map<string, ChatPagePlace>());
@@ -227,7 +238,7 @@ export function App(): ReactElement {
     askInChat,
   });
   // A confirmed refine is followed to its end wherever the person goes.
-  const refineOutcome = useRefineOutcome({ entityType, entities });
+  const refineOutcome = useRefineOutcome({ entityType });
   // Unsaved edits are kept in this browser for this person, and offered back.
   const draftRecovery = useDraftRecovery({
     principalId: studioPrincipalId() ?? null,
@@ -281,7 +292,6 @@ export function App(): ReactElement {
     preferredMobilePane,
     dispatchEditor,
     setMobilePane,
-    setFieldAssistState,
   });
 
   useEffect(() => {
@@ -297,7 +307,6 @@ export function App(): ReactElement {
     supersedeOpen();
     withdraw(queryClient, entityType, mode.entity.id);
     setAskOpen(false);
-    setFieldAssistState({ kind: "idle" });
     dispatchEditor({ type: "collectionChanged" });
     setLoadError("This entry is no longer available.");
   }, [entryWithdrawn, mode, entityType]);
@@ -308,6 +317,7 @@ export function App(): ReactElement {
     routeTarget,
     routePathname,
     routeSearch,
+    createMode,
     entityType,
     activeWorkspaceId,
     types,
@@ -347,34 +357,37 @@ export function App(): ReactElement {
     schema,
     activeCapabilities,
     pendingOpenState,
-    setFieldAssistState,
     setWorkspaceQueries,
   });
 
-  const { runFieldAssist, applyFieldAssist, save, remove, baselineCommit } =
-    useEditorActions({
-      api,
-      queryClient,
-      history: router.history,
-      studioBasePath,
-      entityType,
-      collectionType,
-      entityCollectionQuery,
-      groupReturnPath,
-      activeCapabilities,
-      schema,
-      editor,
-      dispatchEditor,
-      createPath,
-      syncStatus,
-      deleting,
-      saveEntityMutation,
-      deleteEntityMutation,
-      openEntity,
-      currentOpenRequest,
-      setMobilePane,
-      setFieldAssistState,
-    });
+  const fieldAssist = useFieldAssist({
+    api,
+    entityType,
+    editor,
+    capabilities: activeCapabilities,
+    dispatchEditor,
+  });
+  const { save, remove, baselineCommit } = useEditorActions({
+    queryClient,
+    history: router.history,
+    studioBasePath,
+    entityType,
+    collectionType,
+    entityCollectionQuery,
+    groupReturnPath,
+    activeCapabilities,
+    schema,
+    editor,
+    dispatchEditor,
+    createPath,
+    syncStatus,
+    deleting,
+    saveEntityMutation,
+    deleteEntityMutation,
+    openEntity,
+    currentOpenRequest,
+    setMobilePane,
+  });
 
   const { performLifecycleStep, performDeclarativeAction } =
     useWorkspaceActions({
@@ -513,19 +526,7 @@ export function App(): ReactElement {
           <StudioChatLeaveDialog
             dirtyCanvas={chatNavigation.dirtyCanvas}
             dirtyForm={!!unsavedForm()}
-            onStay={() => {
-              const field =
-                unsavedForm()?.querySelector<HTMLElement>("[data-last-field]");
-              navigationBlocker.reset();
-              if (field)
-                requestAnimationFrame(() => {
-                  if (
-                    field.isConnected &&
-                    document.activeElement === document.body
-                  )
-                    field.focus();
-                });
-            }}
+            onStay={keepEditing}
             onLeave={() => navigationBlocker.proceed()}
           />
         )}
@@ -605,6 +606,7 @@ export function App(): ReactElement {
           ) : null
         }
         activeWorkspaceId={activeWorkspaceId}
+        wantedAction={wantedAction}
         types={types}
         workspaces={workspaces}
         workspaceError={workspaceError}
@@ -654,7 +656,7 @@ export function App(): ReactElement {
         entityListLoading={entityListQuery.isPending}
         schema={schema}
         editor={editor}
-        fieldAssistState={fieldAssistState}
+        fieldAssist={fieldAssist}
         bodyMode={bodyMode}
         mobilePane={mobilePane}
         syncStatus={syncStatus}
@@ -688,7 +690,6 @@ export function App(): ReactElement {
         hasUnsavedChanges={hasUnsavedChanges}
         navigationBlocked={navigationBlocker.status === "blocked"}
         dispatchEditor={dispatchEditor}
-        setFieldAssistState={setFieldAssistState}
         setBodyMode={setBodyMode}
         setMobilePane={selectMobilePane}
         backToList={backToList}
@@ -705,24 +706,9 @@ export function App(): ReactElement {
         onWorkspaceQueryChange={changeWorkspaceQuery}
         startCreate={startCreate}
         openEntity={(id, type) => openEntity(id, undefined, type)}
-        runFieldAssist={runFieldAssist}
-        applyFieldAssist={applyFieldAssist}
         save={save}
         remove={remove}
-        onNavigationReset={() => {
-          const field =
-            unsavedForm()?.querySelector<HTMLElement>("[data-last-field]") ??
-            (hasUnsavedChanges &&
-              document.querySelector<HTMLElement>(
-                "[data-studio-editor] [data-last-field]",
-              ));
-          navigationBlocker.reset?.();
-          if (field)
-            requestAnimationFrame(() => {
-              if (field.isConnected && document.activeElement === document.body)
-                field.focus();
-            });
-        }}
+        onNavigationReset={keepEditing}
         draftRecovery={draftRecovery}
         onNavigationProceed={() => {
           // Discarding the edits to leave discards their kept copy too.

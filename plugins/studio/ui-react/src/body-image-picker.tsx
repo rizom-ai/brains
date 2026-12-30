@@ -37,10 +37,10 @@ export function BodyImagePicker(props: {
   const loading = useAction();
   const uploading = useAction();
   const { run: load, forget } = loading;
-  const { clear } = uploading;
+  // Closing takes back what is still uploading: it goes nowhere.
+  const { forget: takeBack } = uploading;
   useEffect(() => {
     if (!open) return;
-    clear();
     void load(
       async ({ current }) => {
         const images = await source.library();
@@ -48,8 +48,11 @@ export function BodyImagePicker(props: {
       },
       { failed: "Your images could not be loaded. You can still upload." },
     );
-    return forget;
-  }, [open, source, clear, load, forget]);
+    return (): void => {
+      forget();
+      takeBack();
+    };
+  }, [open, source, load, forget, takeBack]);
 
   const choose = (images: BodyImage[]): void => {
     props.onChoose(images);
@@ -62,8 +65,9 @@ export function BodyImagePicker(props: {
     const missed = (count: number): string =>
       `${count} of ${files.length} could not be uploaded.`;
     void uploading.run(
-      async () => {
+      async ({ current }) => {
         const results = await Promise.allSettled(files.map(source.upload));
+        if (!current()) return undefined;
         const added = results.flatMap((result) =>
           result.status === "fulfilled" ? [result.value] : [],
         );

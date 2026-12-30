@@ -19,6 +19,7 @@ import { StudioEntityImage } from "./studio-entity-image";
 import { StudioStatus } from "./studio-status";
 import { fieldStyles as f } from "./studio-fields.styles";
 import { errorMessage } from "./ui-utils";
+import { rememberField } from "./use-unsaved-work";
 import { imageDetailsStyles as styles } from "./studio-image-details.styles";
 import { studioEntityPath } from "../../src/studio-paths";
 import { getStudioRouterBasePath } from "./studio-router";
@@ -68,6 +69,8 @@ function ImageDetailsPanel(
   const [title, setTitle] = useState("");
   const [alt, setAlt] = useState("");
   const [shared, setShared] = useState<boolean>();
+  const unsaved =
+    details !== null && (title !== details.title || alt !== details.alt);
   const onScreen = useRef(false);
   const remove = async (): Promise<void> => {
     if (!details) return;
@@ -194,7 +197,12 @@ function ImageDetailsPanel(
   };
 
   return (
-    <div {...stylex.props(styles.details)} data-studio-image-details="">
+    <div
+      {...stylex.props(styles.details)}
+      data-studio-image-details=""
+      data-unsaved={unsaved ? "" : undefined}
+      onFocusCapture={rememberField}
+    >
       <StudioEntityImage
         imageId={props.imageId}
         alt={alt}
@@ -214,7 +222,7 @@ function ImageDetailsPanel(
             <OtherBrains
               key={`brains:${details.id}:${details.contentHash}`}
               entity={{ ...details, entityType: "image" }}
-              dirty={saving || title !== details.title || alt !== details.alt}
+              dirty={saving || unsaved}
               onCleared={reload}
             />
           )}
@@ -262,7 +270,7 @@ function ImageDetailsPanel(
                   frontmatter: { visibility: details.visibility },
                   displayTitle: details.title || "Image",
                 }}
-                dirty={saving || title !== details.title || alt !== details.alt}
+                dirty={saving || unsaved}
                 onChange={setShared}
                 onWritten={reload}
               />

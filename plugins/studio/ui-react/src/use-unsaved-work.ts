@@ -1,8 +1,11 @@
 import { useBlocker } from "@tanstack/react-router";
 import {
+  useEffect,
+  useRef,
   useState,
   useSyncExternalStore,
   type Dispatch,
+  type FocusEvent,
   type SetStateAction,
 } from "react";
 import { STUDIO_CHAT_ROUTE_PATH } from "../../src/chat-workspace";
@@ -26,13 +29,25 @@ export interface UnsavedWork {
   chatNavigation: StudioChatNavigationState;
   setChatNavigation: Dispatch<SetStateAction<StudioChatNavigationState>>;
   navigationBlocker: NavigationBlocker;
+  /** Answers the question with staying, back in the field last written in. */
+  keepEditing: () => void;
 }
 
-// Read at navigation time: in-place forms own their values, not the router.
-export const unsavedForm = (): HTMLFormElement | null =>
-  document.querySelector(
-    "[data-studio-shell] form[data-action-form][data-unsaved]",
-  );
+// Read at navigation time: in-place forms and the details of an image or
+// document own their values, not the router.
+export const unsavedForm = (): HTMLElement | null =>
+  document.querySelector("[data-studio-shell] [data-unsaved]");
+
+/** Marks the field last written in, where "Keep editing" returns to. */
+export function rememberField(event: FocusEvent<HTMLElement>): void {
+  const field = event.target;
+  if (!field.matches('input, textarea, select, [contenteditable="true"]'))
+    return;
+  event.currentTarget
+    .querySelector("[data-last-field]")
+    ?.removeAttribute("data-last-field");
+  field.setAttribute("data-last-field", "");
+}
 
 /**
  * The work that is not saved yet, anywhere in Studio, and the questions
@@ -95,11 +110,32 @@ export function useUnsavedWork(input: {
       !!unsavedForm(),
     withResolver: true,
   });
+  // The question leaves the page some time after its answer; until then it
+  // holds the focus.
+  const returnTo = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (navigationBlocker.status === "blocked") return;
+    const field = returnTo.current;
+    returnTo.current = null;
+    if (field?.isConnected && document.activeElement === document.body)
+      field.focus();
+  }, [navigationBlocker.status]);
+  const keepEditing = (): void => {
+    returnTo.current =
+      unsavedForm()?.querySelector<HTMLElement>("[data-last-field]") ??
+      (hasUnsavedChanges
+        ? document.querySelector<HTMLElement>(
+            "[data-studio-editor] [data-last-field]",
+          )
+        : null);
+    navigationBlocker.reset?.();
+  };
   return {
     notes,
     chatDraftStore,
     chatNavigation,
     setChatNavigation,
     navigationBlocker,
+    keepEditing,
   };
 }

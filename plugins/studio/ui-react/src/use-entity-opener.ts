@@ -11,7 +11,6 @@ import {
   routeStarter,
   withoutStudioCreatePrefill,
 } from "./create-prefill";
-import type { FieldAssistState } from "./entity-fields";
 import type { EditorWorkflowAction, SaveState } from "./editor-workflow";
 import {
   entityDetailQueryOptions,
@@ -64,7 +63,6 @@ export interface EntityOpenerInput {
   preferredMobilePane: RefObject<MobileEditorPane | null>;
   dispatchEditor: Dispatch<EditorWorkflowAction>;
   setMobilePane: Dispatch<SetStateAction<MobileEditorPane>>;
-  setFieldAssistState: Dispatch<SetStateAction<FieldAssistState>>;
 }
 
 export interface EntityOpener {
@@ -117,7 +115,6 @@ export function useEntityOpener(input: EntityOpenerInput): EntityOpener {
     preferredMobilePane,
     dispatchEditor,
     setMobilePane,
-    setFieldAssistState,
   } = input;
   // Primitives, so a refetched type list that changed nothing else does not
   // restart an open that is already under way.
@@ -178,7 +175,6 @@ export function useEntityOpener(input: EntityOpenerInput): EntityOpener {
         studioEntityPath(studioBasePath, entityType, routeEntityId);
     if (!pendingCreation) dispatchEditor({ type: "collectionChanged" });
     setMobilePane("details");
-    setFieldAssistState({ kind: "idle" });
     let active = true;
     const isCurrentRequest = (): boolean =>
       active && requestId === openRequestId.current;
@@ -385,7 +381,6 @@ export function useEntityOpener(input: EntityOpenerInput): EntityOpener {
             save: nextState,
             keepEdits: true,
           });
-          setFieldAssistState({ kind: "idle" });
         })
         .catch((error: unknown) => {
           if (isWithdrawn(error)) withdraw(queryClient, requestedType, id);

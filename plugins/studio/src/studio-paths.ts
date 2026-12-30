@@ -32,9 +32,10 @@ export function studioGroupingPath(
   return `${normalizeStudioBasePath(routePath)}/groups/${encodeURIComponent(grouping)}`;
 }
 
-/** The page that shows the brain's images. */
-export function studioImagesPath(routePath: string): string {
-  return `${normalizeStudioBasePath(routePath)}/images`;
+/** The page that shows the brain's images, opened on one when named. */
+export function studioImagesPath(routePath: string, id?: string): string {
+  const path = `${normalizeStudioBasePath(routePath)}/images`;
+  return id === undefined ? path : `${path}?id=${encodeURIComponent(id)}`;
 }
 
 /** The page that shows the brain's documents, opened on one when named. */

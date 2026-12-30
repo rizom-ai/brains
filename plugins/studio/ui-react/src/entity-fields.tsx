@@ -5,6 +5,7 @@ import { fieldStyles as f } from "./studio-fields.styles";
 import { groupingValueLabel } from "./grouping-value";
 import type { GroupingValueRules } from "../../src/grouping-definitions-contract";
 import { GroupingMembershipField } from "./grouping-membership-field";
+import { useStudioNotice } from "./studio-notices";
 import { StudioStatus } from "./studio-status";
 import { SystemReadOnlyValue } from "./read-only-value";
 import { BrainMembersField, PeopleNames } from "./people-fields";
@@ -15,14 +16,23 @@ import {
   NativeSelect,
   Switch,
   Textarea,
+  useAction,
 } from "@brains/app-ui-react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useId, useRef, useState, type ReactElement } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactElement,
+} from "react";
 import type { FieldDescriptor, ValidationIssue } from "./api";
-import { uploadImage, type UploadFileResult } from "./mutations";
+import { uploadImage } from "./mutations";
 import { invalidateAfterUpload } from "./queries";
 import { useStudioApi } from "./studio-api-context";
 import { StudioImageDetails } from "./studio-image-details";
+import type { FieldAssist, FieldAssistVariant } from "./field-assist-machine";
 import { useFieldIssueOrigin } from "./field-issue-source";
 import {
   GroupField,
@@ -80,6 +90,12 @@ export function visibleFieldValues(
   );
 }
 
+/** An upload that failed, kept to try again. */
+interface FailedUpload {
+  file: File;
+  why: string;
+}
+
 /**
  * Image-reference widget: uploads go to the configured Studio upload API, which promotes the
  * bytes into an `image` entity through the owning plugin's pipeline; the
@@ -93,30 +109,45 @@ function ImageField(props: {
   const { descriptor, value, onChange } = props;
   const queryClient = useQueryClient();
   const api = useStudioApi();
-  const uploadMutation = useMutation({
-    mutationFn: (file: File): Promise<UploadFileResult> =>
-      uploadImage(api, file),
-    onSuccess: () => {
-      void invalidateAfterUpload(queryClient);
-    },
-  });
+  const say = useStudioNotice();
+  const { state, running, run, forget } = useAction<string, FailedUpload>();
   const current = typeof value === "string" && value.length > 0 ? value : null;
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
-  const uploading = useRef(false);
+  // The entry goes on being written while an image uploads: what it holds by
+  // then is what the image is added to.
+  const change = useRef(onChange);
+  useLayoutEffect(() => {
+    change.current = onChange;
+  }, [onChange]);
   const startUpload = (file: File): void => {
-    if (uploading.current) return;
-    uploading.current = true;
-    setSelectedFile(file);
-    uploadMutation.mutate(file, {
-      onSuccess: (result) => {
-        onChange(result.entityId);
-        setSelectedFile(null);
+    void run(
+      async (action) => {
+        const uploaded = await uploadImage(api, file).catch(
+          (cause: unknown) => ({ why: errorMessage(cause) }),
+        );
+        if ("why" in uploaded) {
+          const { why } = uploaded;
+          if (!action.current())
+            say({ message: `${file.name} could not be uploaded: ${why}` });
+          return { failed: { file, why } };
+        }
+        void invalidateAfterUpload(queryClient);
+        if (!action.current()) {
+          say({
+            message: `${file.name} was not added to ${descriptor.label}: that was closed before it was uploaded. It is among your images.`,
+          });
+          return undefined;
+        }
+        change.current(uploaded.entityId);
+        return {
+          done: `Uploaded ${file.name}. It stays once the entry is saved.`,
+        };
       },
-      onSettled: () => {
-        uploading.current = false;
+      {
+        failed: (cause) => ({ file, why: errorMessage(cause) }),
+        saying: `Uploading ${file.name}… Wait for the upload before saving this reference.`,
       },
-    });
+    );
   };
 
   // One input serves the empty field's drop area and a chosen image's Change.
@@ -132,7 +163,7 @@ function ImageField(props: {
       }
       type="file"
       accept="image/png,image/jpeg,image/gif,image/webp"
-      disabled={uploadMutation.isPending}
+      disabled={running}
       onChange={(event) => {
         const file = event.currentTarget.files?.[0];
         event.currentTarget.value = "";
@@ -152,7 +183,7 @@ function ImageField(props: {
               variant="link"
               size="xs"
               xstyle={f.clear}
-              disabled={uploadMutation.isPending}
+              disabled={running}
               onClick={() => fileRef.current?.click()}
             >
               Change
@@ -163,11 +194,10 @@ function ImageField(props: {
               variant="link"
               size="xs"
               xstyle={f.clear}
-              disabled={uploadMutation.isPending}
+              disabled={running}
               onClick={() => {
                 onChange("");
-                setSelectedFile(null);
-                uploadMutation.reset();
+                forget();
               }}
             >
               Remove
@@ -187,45 +217,30 @@ function ImageField(props: {
         </label>
       )}
       <div role="status" aria-live="polite">
-        {uploadMutation.isPending && (
-          <StudioStatus>
-            Uploading {selectedFile?.name}… Wait for the upload before saving
-            this reference.
-          </StudioStatus>
+        {state.kind === "running" && typeof state.said === "string" && (
+          <StudioStatus>{state.said}</StudioStatus>
         )}
-        {uploadMutation.isSuccess && (
-          <StudioStatus tone="good">
-            Uploaded {uploadMutation.variables.name}. It stays once the entry is
-            saved.
-          </StudioStatus>
+        {state.kind === "done" && (
+          <StudioStatus tone="good">{state.said}</StudioStatus>
         )}
       </div>
-      {uploadMutation.error && (
+      {state.kind === "failed" && (
         <StudioStatus tone="error">
           <span>
-            {selectedFile?.name}: {errorMessage(uploadMutation.error)} Your
-            previous image reference is unchanged.
+            {state.said.file.name}: {state.said.why} Your previous image
+            reference is unchanged.
             <br />
             Choose another file, or retry. If the previous upload reached the
             server, retrying may create another image.
             <br />
-            {selectedFile && (
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => startUpload(selectedFile)}
-              >
-                Retry upload
-              </Button>
-            )}
             <Button
               type="button"
-              variant="ghost"
-              onClick={() => {
-                setSelectedFile(null);
-                uploadMutation.reset();
-              }}
+              variant="outline"
+              onClick={() => startUpload(state.said.file)}
             >
+              Retry upload
+            </Button>
+            <Button type="button" variant="ghost" onClick={forget}>
               Dismiss upload error
             </Button>
           </span>
@@ -363,19 +378,6 @@ function StringListField(props: {
   );
 }
 
-export type FieldAssistVariant = "summarize" | "tag-suggest";
-
-export type FieldAssistState =
-  | { kind: "idle" }
-  | { kind: "loading"; field: string; variant: FieldAssistVariant }
-  | {
-      kind: "suggested";
-      field: string;
-      variant: FieldAssistVariant;
-      suggestion: string | string[];
-    }
-  | { kind: "error"; field: string; message: string };
-
 export function fieldAssistVariant(
   descriptor: FieldDescriptor,
 ): FieldAssistVariant | null {
@@ -396,17 +398,17 @@ export function applyFieldAssistSuggestion(
 
 export function FieldAssistControls(props: {
   descriptor: FieldDescriptor;
-  state: FieldAssistState;
-  onRun: (variant: FieldAssistVariant, field: string) => void;
-  onApply: (field: string, suggestion: string | string[]) => void;
+  /** What was asked for this field. */
+  state: FieldAssist;
+  onRun: (variant: FieldAssistVariant) => void;
+  onApply: () => void;
   onDiscard: () => void;
 }): ReactElement | null {
   const { descriptor, state, onRun, onApply, onDiscard } = props;
   const variant = fieldAssistVariant(descriptor);
   if (!variant) return null;
-  const active = "field" in state && state.field === descriptor.name;
 
-  if (active && state.kind === "suggested") {
+  if (state.kind === "suggested") {
     return (
       <div {...stylex.props(f.suggestion)}>
         {Array.isArray(state.suggestion) ? (
@@ -420,11 +422,7 @@ export function FieldAssistControls(props: {
         ) : (
           <span {...stylex.props(f.suggestionCopy)}>{state.suggestion}</span>
         )}
-        <Button
-          type="button"
-          size="xs"
-          onClick={() => onApply(state.field, state.suggestion)}
-        >
+        <Button type="button" size="xs" onClick={onApply}>
           Apply
         </Button>
         <Button type="button" variant="ghost" size="xs" onClick={onDiscard}>
@@ -440,16 +438,16 @@ export function FieldAssistControls(props: {
         type="button"
         variant="outline"
         size="xs"
-        disabled={active && state.kind === "loading"}
-        onClick={() => onRun(variant, descriptor.name)}
+        disabled={state.kind === "loading"}
+        onClick={() => onRun(variant)}
       >
-        {active && state.kind === "loading"
+        {state.kind === "loading"
           ? "Thinking…"
           : variant === "summarize"
             ? "Write one for me"
             : `Suggest ${descriptor.label.toLowerCase()}`}
       </Button>
-      {active && state.kind === "error" && (
+      {state.kind === "error" && (
         <StudioStatus inline tone="error">
           {state.message}
         </StudioStatus>

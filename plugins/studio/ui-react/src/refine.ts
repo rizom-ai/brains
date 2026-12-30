@@ -1,5 +1,6 @@
 import type { EntitySummary } from "./api";
-import { entityPublicationState, entityTitle, sentenceLabel } from "./ui-utils";
+import type { RefineProgress } from "./refine-machine";
+import { entityPublicationState, sentenceLabel } from "./ui-utils";
 
 /**
  * Refining from the library: picking entries in a collection whose entries
@@ -82,19 +83,20 @@ export function refineQuestion(
  * could not write and they are kept. Nothing in any other collection.
  */
 export function refineNotice(
-  outcome: RefineOutcome | null,
+  progress: RefineProgress,
   entityType: string | null,
-  entities: readonly EntitySummary[] | null,
 ): RefineNotice | null {
-  if (outcome?.targetType !== entityType) return null;
+  if (progress.kind === "none") return null;
+  const { outcome } = progress;
+  if (outcome.targetType !== entityType) return null;
   const { count, entryLabel, sourceLabel } = outcome;
   const one = count === 1;
   const entry = sentenceLabel(one ? entryLabel : sourceLabel);
   // One entry is that entry; several are a number of them.
   const numbered = one ? entry : `${count} ${entry}`;
-  const written = entities?.find(({ id }) => id === outcome.entityId);
-  const status = written?.frontmatter["status"];
-  if (!written || status === "generating") {
+  const target = sentenceLabel(outcome.targetLabel);
+  const kept = `Your ${numbered} ${one ? "is" : "are"} still in ${sourceLabel}.`;
+  if (progress.kind === "writing") {
     return {
       state: "writing",
       tone: "info",
@@ -103,21 +105,25 @@ export function refineNotice(
         : `Refining ${numbered} into one. The originals will stay in ${sourceLabel}.`,
     };
   }
-  if (status === "failed") {
-    const error = written.frontmatter["error"];
-    const why = typeof error === "string" && error.trim() ? `: ${error}` : "";
+  if (progress.kind === "gone") {
     return {
       state: "failed",
       tone: "error",
-      text: `The brain could not write the ${sentenceLabel(outcome.targetLabel)}${why}. Your ${numbered} ${
-        one ? "is" : "are"
-      } still in ${sourceLabel}.`,
+      text: `The ${target} was deleted before the brain had written it. ${kept}`,
+    };
+  }
+  if (progress.kind === "failed") {
+    const why = progress.why ? `: ${progress.why}` : "";
+    return {
+      state: "failed",
+      tone: "error",
+      text: `The brain could not write the ${target}${why}. ${kept}`,
     };
   }
   return {
     state: "done",
     tone: "success",
-    text: `Refined ${one ? `the ${entry}` : numbered} into “${entityTitle(written)}”. The ${one ? "original is" : "originals are"} still in ${sourceLabel}.`,
+    text: `Refined ${one ? `the ${entry}` : numbered} into “${progress.title}”. The ${one ? "original is" : "originals are"} still in ${sourceLabel}.`,
   };
 }
 

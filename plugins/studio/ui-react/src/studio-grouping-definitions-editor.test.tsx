@@ -307,3 +307,20 @@ test("malformed top-level source is retained until an explicit confirmed reset",
   expect(value).toEqual({});
   expect(status.issues).toEqual([]);
 });
+
+test("a section being written stays when the one before it is saved", async () => {
+  const saved = {
+    ...initial,
+    topics: { label: "Topics", multiple: true },
+  };
+  await act(async () => root.render(<Fixture source={saved} />));
+  await click("Add grouping");
+  await input("New grouping key", "clients");
+  await act(async () =>
+    root.render(<Fixture source={saved} savedKeys={["clients", "topics"]} />),
+  );
+  expect(
+    element<HTMLInputElement>('input[aria-label="New grouping key"]').value,
+  ).toBe("clients");
+  expect(status.pendingChanges).toBe(true);
+});

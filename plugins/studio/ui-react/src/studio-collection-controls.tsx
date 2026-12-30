@@ -1,11 +1,5 @@
 /** @jsxImportSource react */
-import {
-  useEffect,
-  useRef,
-  useState,
-  type ReactElement,
-  type ReactNode,
-} from "react";
+import { useEffect, useRef, type ReactElement, type ReactNode } from "react";
 import { Button, NativeSelect } from "@brains/app-ui-react";
 import {
   studioCollectionQuerySchema,
@@ -20,6 +14,7 @@ import { StudioSearchField } from "./studio-search-field";
 import type { HierarchyKind } from "./studio-hierarchy";
 import { optionLabel } from "./ui-utils";
 import type { RowDensity } from "./use-density-preference";
+import { useSearchText } from "./use-search-text";
 
 /** Presentation only: Library and Chat retain their own query contracts. */
 export function StudioCollectionBar(props: {
@@ -283,8 +278,6 @@ export function StudioCollectionPager(
   );
 }
 
-const SEARCH_DEBOUNCE_MS = 250;
-
 export function StudioCollectionControls(props: {
   kind?: HierarchyKind;
   query: StudioCollectionQuery;
@@ -298,32 +291,7 @@ export function StudioCollectionControls(props: {
   density?: RowDensity;
   onDensityChange?: (density: RowDensity) => void;
 }): ReactElement {
-  const [search, setSearch] = useState(props.query.q);
-  const [place, setPlace] = useState(props.query.place ?? "");
-  useEffect(() => setPlace(props.query.place ?? ""), [props.query.place]);
-  useEffect(() => setSearch(props.query.q), [props.query.q]);
-  const onChange = useRef(props.onChange);
-  onChange.current = props.onChange;
-  const committed = useRef(props.query);
-  committed.current = props.query;
   // Filters use the committed query, never an unsettled input value.
-  useEffect(() => {
-    if (
-      search === committed.current.q &&
-      place === (committed.current.place ?? "")
-    )
-      return;
-    const timer = window.setTimeout(() => {
-      const parsed = studioCollectionQuerySchema.safeParse({
-        ...committed.current,
-        q: search,
-        place: place.trim() || undefined,
-        offset: 0,
-      });
-      if (parsed.success) onChange.current(parsed.data);
-    }, SEARCH_DEBOUNCE_MS);
-    return (): void => window.clearTimeout(timer);
-  }, [search, place]);
   const commit = (change: Record<string, unknown>): void => {
     const parsed = studioCollectionQuerySchema.safeParse({
       ...props.query,
@@ -332,6 +300,12 @@ export function StudioCollectionControls(props: {
     });
     if (parsed.success) props.onChange(parsed.data);
   };
+  const [search, setSearch] = useSearchText(props.query.q, (q) =>
+    commit({ q }),
+  );
+  const [place, setPlace] = useSearchText(props.query.place ?? "", (next) =>
+    commit({ place: next || undefined }),
+  );
   const statuses = [
     ...new Set(
       [

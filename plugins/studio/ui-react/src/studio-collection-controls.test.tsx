@@ -239,3 +239,35 @@ it("offers compact rows where rows have more than a title to show", async () => 
       ?.getAttribute("aria-pressed"),
   ).toBe("true");
 });
+
+it("keeps the letters typed before the address follows the search", async () => {
+  const asked: string[] = [];
+  const onChange = (next: StudioCollectionQuery): void => {
+    asked.push(next.q);
+  };
+  const type = (value: string): Promise<void> =>
+    act(async () => {
+      const input = document.querySelector<HTMLInputElement>(
+        'input[aria-label="Search title or content"]',
+      );
+      if (!input) throw new Error("No search field");
+      Object.getOwnPropertyDescriptor(
+        windowInstance.HTMLInputElement.prototype,
+        "value",
+      )?.set?.call(input, value);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  const pause = (): Promise<void> => act(async () => Bun.sleep(280));
+  await mount({}, onChange);
+  await type("har");
+  await pause();
+  await type("harbor");
+  await mount({ q: "har" }, onChange);
+  expect(
+    document.querySelector<HTMLInputElement>(
+      'input[aria-label="Search title or content"]',
+    )?.value,
+  ).toBe("harbor");
+  await pause();
+  expect(asked).toEqual(["har", "harbor"]);
+});
