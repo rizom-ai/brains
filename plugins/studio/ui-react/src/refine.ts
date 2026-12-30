@@ -8,22 +8,6 @@ import { entityPublicationState, sentenceLabel } from "./ui-utils";
  * was confirmed. The words are the ones chat uses for the same thing.
  */
 
-/** A confirmed refine: what was picked, and the entry the brain is writing. */
-export interface RefineOutcome {
-  /** The collection the entries were picked in. */
-  sourceType: string;
-  /** What one of its entries is called, e.g. "Note". */
-  entryLabel: string;
-  /** What the collection is called, e.g. "Notes". */
-  sourceLabel: string;
-  count: number;
-  /** The collection the refined entry lands in, and what one is called. */
-  targetType: string;
-  targetLabel: string;
-  /** The placeholder the generation fills. */
-  entityId: string;
-}
-
 export interface RefineNotice {
   state: "writing" | "done" | "failed";
   tone: "info" | "success" | "error";

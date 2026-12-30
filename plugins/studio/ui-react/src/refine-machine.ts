@@ -4,8 +4,23 @@ import {
   type StateMachine,
 } from "@brains/utils/state-machine";
 import type { EntitySummary } from "./api";
-import type { RefineOutcome } from "./refine";
 import { entityTitle } from "./ui-utils";
+
+/** A confirmed refine: what was picked, and the entry the brain is writing. */
+export interface RefineOutcome {
+  /** The collection the entries were picked in. */
+  sourceType: string;
+  /** What one of its entries is called, e.g. "Note". */
+  entryLabel: string;
+  /** What the collection is called, e.g. "Notes". */
+  sourceLabel: string;
+  count: number;
+  /** The collection the refined entry lands in, and what one is called. */
+  targetType: string;
+  targetLabel: string;
+  /** The placeholder the generation fills. */
+  entityId: string;
+}
 
 /** A confirmed refine, from the entry being written until its end was read. */
 export type RefineProgress =

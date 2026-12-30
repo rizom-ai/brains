@@ -8,9 +8,8 @@ import {
   refineSiteWarning,
   togglePick,
   type RefineNotice,
-  type RefineOutcome,
 } from "./refine";
-import { refineRead } from "./refine-machine";
+import { refineRead, type RefineOutcome } from "./refine-machine";
 
 const entry = (
   id: string,

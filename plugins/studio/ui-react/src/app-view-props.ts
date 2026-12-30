@@ -35,7 +35,8 @@ import type {
   EditorWorkflowState,
 } from "./editor-workflow";
 import type { StudioCollectionQuery } from "../../src/collection-query";
-import type { RefineNotice, RefineOutcome } from "./refine";
+import type { RefineNotice } from "./refine";
+import type { RefineOutcome } from "./refine-machine";
 
 /** On a phone: the writing, or Details pulled up over it. */
 export type MobileEditorPane = "details" | "write";

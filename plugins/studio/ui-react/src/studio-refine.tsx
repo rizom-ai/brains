@@ -20,11 +20,11 @@ import {
   refineSiteWarning,
   togglePick,
   type RefineNotice,
-  type RefineOutcome,
 } from "./refine";
 import {
   refineMachine,
   refineRead,
+  type RefineOutcome,
   type RefineProgress,
 } from "./refine-machine";
 import { useStudioApi } from "./studio-api-context";
