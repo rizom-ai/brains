@@ -128,6 +128,7 @@ describe("topic extraction run", () => {
     ]);
     expect(await deps.stores.failures.get("note:note-001")).toEqual({
       contentHash: "hash-1",
+      promptVersion: expect.any(String),
       attempts: 1,
     });
     expect(run.remaining()).toBe(1);

@@ -1,4 +1,8 @@
-import { defineJobContract, type PublishMediaData } from "@brains/contracts";
+import {
+  defineJobContract,
+  type ContentVisibility,
+  type PublishMediaData,
+} from "@brains/contracts";
 import {
   documentMetadataSchema,
   normalizeDocumentId,
@@ -361,21 +365,46 @@ const FAIL_STEP = {
 } as const;
 
 /**
+ * Whether a document a job was to make for the public was taken from them,
+ * its source with it: there is nothing to make for them, so nothing failed.
+ */
+async function withdrawnWithSource(
+  runtime: EntityRuntime,
+  document: { visibility: ContentVisibility },
+  { visibility, sourceEntityType, sourceEntityId }: DocumentGenerationJobData,
+): Promise<boolean> {
+  if (visibility !== "public" || document.visibility === "public") return false;
+  // Read as the public reads.
+  const source = await runtime.anyEntities.getEntity({
+    entityType: sourceEntityType,
+    id: sourceEntityId,
+  });
+  return source === null;
+}
+
+/**
  * Mark the document a job was to write failed, keeping it to be seen and
- * retried. One made before keeps its file and says it is out of date. It is
- * read as stored, so no bytes are loaded and none are written back.
+ * retried. One made before keeps its file and says it is out of date, and
+ * one withdrawn with its source stays as it is. It is read as stored, so no
+ * bytes are loaded and none are written back.
  */
 async function failPendingDocument(
   entities: DocumentEntities,
   runtime: EntityRuntime,
   document: DocumentDefinition,
   id: string,
+  data: DocumentGenerationJobData,
   error: string,
 ): Promise<void> {
   const existing = await runtime.assets.getStored(document, id);
   if (!existing) return;
   const state = generationState(existing);
   if (state === "takenOver" || !generationMachine.can(state, FAIL_STEP[state]))
+    return;
+  if (
+    state !== "waiting" &&
+    (await withdrawnWithSource(runtime, existing, data))
+  )
     return;
   await entities.update(document, existing, {
     metadata: {
@@ -603,6 +632,7 @@ export function generateDocumentJob(
             runtime,
             document(),
             waiting,
+            data,
             errorMessage,
           );
         }

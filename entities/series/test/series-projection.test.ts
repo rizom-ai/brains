@@ -6,6 +6,7 @@ import type {
   ListEntitiesRequest,
   ProjectionExecutionContext,
   ProjectionInputContext,
+  ProjectionWriteIntent,
 } from "@brains/plugins";
 import { createSilentLogger } from "@brains/test-utils";
 import { createSeriesProjectionRule } from "../src/lib/series-projection";
@@ -221,7 +222,11 @@ describe("series projection rule", () => {
           entity: expect.objectContaining({
             id: "practice",
             entityType: "series",
-            metadata: { title: "Practice", slug: "practice" },
+            metadata: {
+              title: "Practice",
+              slug: "practice",
+              generatedDescriptionHash: expect.any(String),
+            },
           }),
         }),
         expect.objectContaining({
@@ -229,7 +234,11 @@ describe("series projection rule", () => {
           entity: expect.objectContaining({
             id: "systems",
             entityType: "series",
-            metadata: { title: "Systems", slug: "systems" },
+            metadata: {
+              title: "Systems",
+              slug: "systems",
+              generatedDescriptionHash: expect.any(String),
+            },
           }),
         }),
       ]),
@@ -424,6 +433,276 @@ describe("series projection rule on a renamed series", () => {
   });
 });
 
+describe("series projection rule on a series renamed one post at a time", () => {
+  const ownerText = "What the owner wrote.";
+  const oldSeries: BaseEntity = {
+    ...entity({
+      id: "systems",
+      entityType: "series",
+      content: `---\ntitle: Systems\nslug: systems\ncoverImageId: systems-cover\n---\n## Description\n\n${ownerText}\n`,
+      metadata: {
+        title: "Systems",
+        slug: "systems",
+        coverImageId: "systems-cover",
+      },
+    }),
+    visibility: "shared",
+  };
+
+  function post(id: string, series: string): BaseEntity {
+    return entity({
+      id,
+      entityType: "post",
+      metadata: { title: id, series: [series] },
+    });
+  }
+
+  /** What the rule writes when these posts changed since it last ran. */
+  async function derived(
+    entities: BaseEntity[],
+    changed: string[],
+  ): Promise<readonly ProjectionWriteIntent[]> {
+    const rule = createSeriesProjectionRule("series:description");
+    const signal = new AbortController().signal;
+    const selected = await rule.selectInput(
+      {
+        waveId: "wave-1",
+        inputs: changed.map((sourceId) => ({
+          sourceType: "post",
+          sourceId,
+          revision: "1",
+          operation: "upsert",
+        })),
+      },
+      inputContext(entities),
+      signal,
+    );
+    return rule.derive(selected, executionContext().context, signal);
+  }
+
+  /** The series as stored once the rule has written it, after the old one. */
+  function stored(
+    intents: readonly ProjectionWriteIntent[],
+    id: string,
+    change: (content: string) => string = (content) => content,
+  ): BaseEntity {
+    const written = intents.find(
+      (intent) => intent.operation === "upsert" && intent.entity.id === id,
+    );
+    if (written?.operation !== "upsert") throw new Error(`${id} not written`);
+    return {
+      ...entity({
+        id,
+        entityType: "series",
+        content: change(written.entity.content),
+        metadata: { ...written.entity.metadata },
+      }),
+      visibility: written.entity.visibility,
+      created: "2025-02-01T00:00:00.000Z",
+    };
+  }
+
+  function upsertOf(
+    intents: readonly ProjectionWriteIntent[],
+    id: string,
+  ): ProjectionWriteIntent | undefined {
+    return intents.find(
+      (intent) => intent.operation === "upsert" && intent.entity.id === id,
+    );
+  }
+
+  /** The new series, after the first of the two posts moved to it. */
+  async function newSeries(
+    change?: (content: string) => string,
+  ): Promise<BaseEntity> {
+    const intents = await derived(
+      [post("one", "System Notes"), post("two", "Systems"), oldSeries],
+      ["one"],
+    );
+    return stored(intents, "system-notes", change);
+  }
+
+  it("hands the owner's text, cover and visibility over when the last post leaves", async () => {
+    const intents = await derived(
+      [
+        post("one", "System Notes"),
+        post("two", "System Notes"),
+        oldSeries,
+        await newSeries(),
+      ],
+      ["two"],
+    );
+
+    expect(intents).toEqual([
+      {
+        operation: "upsert",
+        entity: {
+          id: "system-notes",
+          entityType: "series",
+          content: `---\ntitle: System Notes\nslug: system-notes\ncoverImageId: systems-cover\n---\n## Description\n\n${ownerText}\n`,
+          metadata: {
+            title: "System Notes",
+            slug: "system-notes",
+            coverImageId: "systems-cover",
+          },
+          visibility: "shared",
+        },
+      },
+      { operation: "delete", entityType: "series", id: "systems" },
+    ]);
+  });
+
+  it("never replaces what somebody wrote for the new series", async () => {
+    const rewritten = await newSeries((content) =>
+      content.replace("A connected body of work.", "Their own words."),
+    );
+    const intents = await derived(
+      [
+        post("one", "System Notes"),
+        post("two", "System Notes"),
+        oldSeries,
+        rewritten,
+      ],
+      ["two"],
+    );
+
+    expect(upsertOf(intents, "system-notes")).toMatchObject({
+      entity: { content: rewritten.content, visibility: "public" },
+    });
+  });
+
+  it("never replaces a description it cannot tell the brain wrote", async () => {
+    const unmarked = entity({
+      id: "system-notes",
+      entityType: "series",
+      content:
+        "---\ntitle: System Notes\nslug: system-notes\n---\n## Description\n\nFrom before.\n",
+      metadata: { title: "System Notes", slug: "system-notes" },
+    });
+    const intents = await derived(
+      [
+        post("one", "System Notes"),
+        post("two", "System Notes"),
+        oldSeries,
+        unmarked,
+      ],
+      ["two"],
+    );
+
+    expect(upsertOf(intents, "system-notes")).toMatchObject({
+      entity: { content: unmarked.content },
+    });
+  });
+
+  it("keeps the cover chosen for the new series", async () => {
+    const covered = await newSeries((content) =>
+      content.replace(
+        "slug: system-notes\n",
+        "slug: system-notes\ncoverImageId: notes-cover\n",
+      ),
+    );
+    const intents = await derived(
+      [
+        post("one", "System Notes"),
+        post("two", "System Notes"),
+        oldSeries,
+        covered,
+      ],
+      ["two"],
+    );
+
+    expect(upsertOf(intents, "system-notes")).toMatchObject({
+      entity: {
+        content: expect.stringContaining(ownerText),
+        metadata: { coverImageId: "notes-cover" },
+      },
+    });
+  });
+
+  it("leaves a series that was there before the old one as it is", async () => {
+    const older = {
+      ...(await newSeries()),
+      created: "2024-01-01T00:00:00.000Z",
+    };
+    const intents = await derived(
+      [
+        post("one", "System Notes"),
+        post("two", "System Notes"),
+        oldSeries,
+        older,
+      ],
+      ["two"],
+    );
+
+    expect(upsertOf(intents, "system-notes")).toMatchObject({
+      entity: { content: older.content, visibility: "public" },
+    });
+  });
+
+  it("hands nothing over when the last posts left for different series", async () => {
+    const notes = await newSeries();
+    const work = {
+      ...notes,
+      id: "field-work",
+      content: notes.content
+        .replaceAll("System Notes", "Field Work")
+        .replaceAll("system-notes", "field-work"),
+      metadata: { ...notes.metadata, title: "Field Work", slug: "field-work" },
+    };
+    const intents = await derived(
+      [
+        post("one", "System Notes"),
+        post("two", "Field Work"),
+        oldSeries,
+        notes,
+        work,
+      ],
+      ["one", "two"],
+    );
+
+    expect(upsertOf(intents, "system-notes")).toMatchObject({
+      entity: { content: notes.content },
+    });
+    expect(upsertOf(intents, "field-work")).toMatchObject({
+      entity: { content: work.content },
+    });
+  });
+
+  it("writes a series it described the same again when nothing changed", async () => {
+    const described = await newSeries();
+    const intents = await derived([post("one", "System Notes"), described], []);
+
+    expect(intents).toHaveLength(1);
+    expect(upsertOf(intents, "system-notes")).toMatchObject({
+      entity: { content: described.content, visibility: "public" },
+    });
+    expect(stored(intents, "system-notes").metadata).toEqual(
+      described.metadata,
+    );
+  });
+
+  it("keeps the cover in the document of a series it describes", async () => {
+    const intents = await derived(
+      [
+        post("one", "Systems"),
+        {
+          ...oldSeries,
+          content:
+            "---\ntitle: Systems\nslug: systems\ncoverImageId: systems-cover\n---\n",
+        },
+      ],
+      ["one"],
+    );
+
+    expect(upsertOf(intents, "systems")).toMatchObject({
+      entity: {
+        content: expect.stringContaining("coverImageId: systems-cover"),
+        metadata: { coverImageId: "systems-cover" },
+      },
+    });
+  });
+});
+
 describe("series projection rule on declared series reads", () => {
   // A declared series reads back its body alone; its stored record keeps
   // the frontmatter, as the series plugin class stored and read it.
@@ -476,7 +755,7 @@ describe("series projection rule on declared series reads", () => {
     };
   }
 
-  it("selects an existing series as stored, so its input and fingerprint stay those the class read", async () => {
+  it("selects an existing series as stored", async () => {
     const rule = createSeriesProjectionRule("series:description");
     const { context } = declaredContext();
 
@@ -502,9 +781,11 @@ describe("series projection rule on declared series reads", () => {
           title: "Systems",
           slug: "systems",
           visibility: "public",
-          hasDescription: true,
+          created: "2025-01-01T00:00:00.000Z",
+          writtenBy: "person",
         },
       ],
+      joinedSeries: [],
       voiceGuidance: "",
     });
   });

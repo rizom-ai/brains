@@ -24,6 +24,7 @@ import {
   type ChatSession,
 } from "./owner-chat";
 import { DiscordGatewayLoop } from "./discord-gateway-loop";
+import { RunningCount } from "./running-count";
 import { SlackSocketLoop } from "./slack-socket-loop";
 import {
   ChatSdkAppHost,
@@ -127,7 +128,10 @@ export function createChatInterface(
 
       const threadRegistry = new ThreadRegistry();
       const promptActions = new PromptActionStore(MAX_PROMPT_ACTIONS);
-      const toolStatusMessenger = new ToolStatusMessenger(threadRegistry);
+      const toolStatusMessenger = new ToolStatusMessenger({
+        threadRegistry,
+        logger,
+      });
       const uploadCoordinator = new ChatUploadCoordinator({
         host: runtime,
         logger,
@@ -322,7 +326,7 @@ export function createChatInterface(
         threadRegistry,
         findThread,
         toolStatusMessenger,
-        compactingSlackApprovalToolStatuses: new Set<string>(),
+        compactingSlackApprovals: new RunningCount(),
         uploadCoordinator,
         responseCoordinator: new ChatResponseCoordinator({
           host: runtime,
@@ -465,6 +469,7 @@ export function createChatInterface(
         placeOf,
         promptActions,
         threadRegistry,
+        toolStatusMessenger,
         uploadCoordinator,
         responseCoordinator: state.responseCoordinator,
         forgottenMessages,

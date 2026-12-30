@@ -109,6 +109,7 @@ export {
   type ProjectionIncidentDiagnostics,
   type ProjectionIncidentInput,
   type ProjectionRuleMemoValue,
+  type ProjectionRuleStanding,
   type ProjectionWaveRuleInput,
 } from "./projection-store";
 export type {

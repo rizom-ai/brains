@@ -1,17 +1,30 @@
 import { StructuredContentFormatter } from "@brains/content-formatters";
 import { z } from "@brains/sdk/entities";
+import { computeContentHash } from "@brains/utils/hash";
 
 type NullableStringSchema = z.ZodDefault<z.ZodNullable<z.ZodString>>;
 type NullableNumberSchema = z.ZodDefault<z.ZodNullable<z.ZodNumber>>;
+
+/**
+ * The hash of the description the brain wrote for a series. While the text
+ * still has it, nobody has written there; a text without one counts as a
+ * person's.
+ */
+const generatedDescriptionHashSchema: z.ZodOptional<z.ZodString> = z
+  .string()
+  .optional()
+  .meta({ studioWidget: "hidden" });
 
 export const seriesFrontmatterSchema: z.ZodObject<{
   title: z.ZodString;
   slug: z.ZodString;
   coverImageId: NullableStringSchema;
+  generatedDescriptionHash: typeof generatedDescriptionHashSchema;
 }> = z.object({
   title: z.string(),
   slug: z.string(),
   coverImageId: z.string().nullable().default(null),
+  generatedDescriptionHash: generatedDescriptionHashSchema,
 });
 
 export type SeriesFrontmatter = z.output<typeof seriesFrontmatterSchema>;
@@ -24,10 +37,12 @@ export const seriesMetadataSchema: z.ZodObject<{
   title: z.ZodString;
   slug: z.ZodString;
   coverImageId: NullableStringSchema;
+  generatedDescriptionHash: typeof generatedDescriptionHashSchema;
 }> = z.object({
   title: z.string(),
   slug: z.string(),
   coverImageId: z.string().nullable().default(null),
+  generatedDescriptionHash: generatedDescriptionHashSchema,
 });
 
 export type SeriesMetadata = z.output<typeof seriesMetadataSchema>;
@@ -111,6 +126,11 @@ export function seriesBodyText(body: string): string[] {
     .split("\n")
     .map((line) => line.trim())
     .filter((line) => line !== "" && !line.startsWith("#"));
+}
+
+/** The hash of a series' writing, the same in either layout of its body. */
+export function seriesTextHash(body: string): string {
+  return computeContentHash(seriesBodyText(body).join("\n"));
 }
 
 /**

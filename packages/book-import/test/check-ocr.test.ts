@@ -5,6 +5,7 @@ import {
   modernForms,
   referenceCorrections,
   referenceText,
+  withReferenceFixes,
 } from "../src/check-ocr";
 
 const reference =
@@ -405,6 +406,64 @@ describe("lostHyphens", () => {
         to: "französische Bour-",
       },
     ]);
+  });
+});
+
+describe("withReferenceFixes", () => {
+  const misread = {
+    page: 12,
+    text: "Den Menschen der Vorzeit kennen wir in den Entwicklungsstadien, die er durchlaufeu hat, durch die unbelebten Denkmäler",
+  };
+  const clean = {
+    page: 12,
+    text: "Er ist noch in gewissem Sinne unser Zeitgenosse; es leben Menschen, von denen wir glauben",
+  };
+  const fix = {
+    page: 12,
+    from: "die er durchlaufeu hat, durch",
+    to: "die er durchlaufen hat, durch",
+    by: "reference" as const,
+  };
+
+  it("files each fix under the scan whose page it is", () => {
+    expect(
+      withReferenceFixes(
+        {},
+        [
+          { item: "volume-1", pages: [clean] },
+          { item: "volume-2", pages: [misread] },
+        ],
+        reference,
+      ),
+    ).toEqual({ "volume-2": [fix] });
+  });
+
+  it("adds a fix once where two parts of a book are read from one scan", () => {
+    expect(
+      withReferenceFixes(
+        {},
+        [
+          { item: "volume-1", pages: [misread] },
+          { item: "volume-1", pages: [misread, { ...clean, page: 13 }] },
+        ],
+        reference,
+      ),
+    ).toEqual({ "volume-1": [fix] });
+  });
+
+  it("keeps the corrections there are, and adds none for a place that has one", () => {
+    const known = {
+      "volume-1": [{ ...fix, to: "as the scan reads", by: "scan" as const }],
+      "volume-3": [{ page: 1, from: "a", to: "b", by: "scan" as const }],
+    };
+
+    expect(
+      withReferenceFixes(
+        known,
+        [{ item: "volume-1", pages: [misread] }],
+        reference,
+      ),
+    ).toEqual(known);
   });
 });
 

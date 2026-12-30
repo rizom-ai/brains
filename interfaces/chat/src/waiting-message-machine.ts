@@ -5,6 +5,30 @@ import {
 
 export type QueuedMessageState = "waiting" | "picked-up" | "left-out";
 export type WaitingRecordState = "kept" | "marked" | "answering";
+export type QueueInstanceState =
+  "idle" | "alive" | "connected" | "leaving" | "left";
+
+/**
+ * This instance, as the owner of a queue. It hands out turns until it is
+ * leaving, and answers for crashed instances only while it is connected.
+ */
+export const queueInstanceMachine: StateMachine<
+  QueueInstanceState,
+  "start" | "connect" | "leave" | "finish"
+> = defineStateMachine({
+  name: "queue instance",
+  initial: ["idle"],
+  states: ["idle", "alive", "connected", "leaving", "left"],
+  steps: {
+    /** It says it is alive from here on. */
+    start: { from: ["idle", "left"], to: "alive" },
+    /** The platforms can be reached; again after a connection was lost. */
+    connect: { from: ["alive", "connected"], to: "connected" },
+    leave: { from: ["idle", "alive", "connected"], to: "leaving" },
+    /** Its senders were told, or there was no more time for it. */
+    finish: { from: ["leaving"], to: "left" },
+  },
+});
 
 /**
  * A message in this instance's queue. Its wait ends once: with a turn that

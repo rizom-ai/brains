@@ -136,6 +136,18 @@ describe("wish creation", () => {
     expect(stored[0]?.metadata["requested"]).toBe(2);
   });
 
+  it("counts everyone who asks for the same wish at the same time", async () => {
+    await create({ title: "Send emails", content: "First ask" });
+
+    await Promise.all(
+      ["Second", "Third", "Fourth"].map((content) =>
+        create({ title: "Send emails", content }),
+      ),
+    );
+
+    expect((await wishes())[0]?.metadata["requested"]).toBe(4);
+  });
+
   it("counts a reworded wish within the configured distance", async () => {
     const shell = harness.getMockShell();
     spyOn(shell, "generateObject").mockResolvedValue({

@@ -640,6 +640,83 @@ describe("bounded ranked topic extraction", () => {
     expect(await aliases.get("cultural-formation")).toBe("bildung");
   });
 
+  const aliasesOf = (f: Fixture): IRuntimeStateStore<string> =>
+    f.context.runtimeState.scoped({
+      namespace: "topics.aliases",
+      schema: z.string(),
+    });
+
+  it("counts the votes for a merged name for the topic that has it again", async () => {
+    const f = fixture(8);
+    await f.run();
+    const [seeded] = await f.store.list();
+    if (!seeded) throw new Error("missing vote");
+    const votesFor: [string, number][] = [
+      ["Architecture", 1],
+      ["Architecture", 1],
+      ["Cee", 0.8],
+      ["Dee", 1],
+      ["Eee", 1],
+      ["Eff", 1],
+      ["Gee", 1],
+    ];
+    for (const [index, [title, relevanceScore]] of votesFor.entries())
+      await f.store.set(`note:note-00${index}`, {
+        ...seeded.value,
+        contentHash: `hash-${index}`,
+        supported: [{ slug: title.toLowerCase(), title, relevanceScore }],
+      });
+    // Architecture was merged into Systems, which its owner then renamed.
+    await aliasesOf(f).set("architecture", "systems");
+    f.addTopic("Architecture", "systems");
+    for (const title of ["Cee", "Dee", "Eee", "Eff", "Gee"]) f.addTopic(title);
+
+    await f.run("renamed");
+
+    expect(f.entities.has("topic:systems")).toBe(true);
+    expect(f.entities.has("topic:cee")).toBe(false);
+    expect(f.createdTopics).toEqual([]);
+    expect(await aliasesOf(f).get("architecture")).toBeNull();
+  });
+
+  it("remembers what a topic was merged into before the topic leaves", async () => {
+    const f = fixture(8, { mergeVerdict: "merge" });
+    f.addTopic("Bildung");
+    f.addTopic("Education");
+    neighbours(f, "bildung", "education");
+    const remove = f.service.deleteEntity;
+    const mergedInto: (string | null)[] = [];
+    f.service.deleteEntity = mock(async () => {
+      mergedInto.push(await aliasesOf(f).get("education"));
+      throw new Error("the worker stopped");
+    });
+
+    expect(await f.run().catch((error: unknown) => error)).toHaveProperty(
+      "message",
+      "the worker stopped",
+    );
+    expect(mergedInto).toEqual(["bildung"]);
+
+    f.service.deleteEntity = remove;
+    await f.run("again");
+    expect(f.entities.has("topic:education")).toBe(false);
+    expect(await aliasesOf(f).get("education")).toBe("bildung");
+  });
+
+  it("keeps the votes for a name another topic also has, when one of the two is merged away", async () => {
+    const f = fixture(8, { mergeVerdict: "merge" });
+    f.addTopic("Bildung");
+    f.addTopic("Education");
+    f.addTopic("Education", "schooling");
+    neighbours(f, "bildung", "schooling");
+
+    await f.run();
+
+    expect(f.entities.has("topic:schooling")).toBe(false);
+    expect(f.entities.has("topic:education")).toBe(true);
+    expect(await aliasesOf(f).get("education")).toBeNull();
+  });
+
   it("lets topics chosen under an earlier prompt go once the corpus is re-read", async () => {
     const f = fixture(8, { propose: true });
     f.addTopic("Legacy");
