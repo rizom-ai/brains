@@ -1,4 +1,5 @@
 import type { SentMessage } from "chat";
+import { RunningCount } from "./running-count";
 import type { ChatThread } from "./types";
 
 const DEFAULT_TTL_MS = 60 * 60 * 1000;
@@ -21,7 +22,7 @@ export class ThreadRegistry {
     string,
     { channelId: string; message: SentMessage }
   >();
-  private readonly activeTurns = new Map<string, number>();
+  private readonly activeTurns = new RunningCount();
   private readonly ttlMs: number;
   private readonly maxSentMessages: number;
 
@@ -65,12 +66,11 @@ export class ThreadRegistry {
 
   /** Protect progress in a running turn from traffic in other threads. */
   beginTurn(channelId: string): () => void {
-    this.activeTurns.set(channelId, (this.activeTurns.get(channelId) ?? 0) + 1);
-    return (): void => {
-      const remaining = (this.activeTurns.get(channelId) ?? 0) - 1;
-      if (remaining > 0) this.activeTurns.set(channelId, remaining);
-      else this.activeTurns.delete(channelId);
-    };
+    return this.activeTurns.begin(channelId);
+  }
+
+  isInTurn(channelId: string): boolean {
+    return this.activeTurns.has(channelId);
   }
 
   trackMessage(channelId: string, message: SentMessage): void {

@@ -5,7 +5,7 @@ import {
   getToolStatusFallbackPrefix,
   getToolStatusKey,
   getToolStatusTitle,
-  responseHasPendingConfirmationForTool,
+  isAwaitingApproval,
   toToolStatusUpdate,
 } from "../../src/message-interface/tool-status";
 
@@ -15,10 +15,15 @@ describe("tool status helpers", () => {
       getToolStatusKey({
         conversationId: "conv-1",
         toolName: "system_create",
-        interfaceType: "discord",
-        state: "running",
       }),
     ).toBe("conv-1:system_create");
+  });
+
+  it("tells two calls of one tool apart", () => {
+    const call = { conversationId: "conv-1", toolName: "system_create" };
+    expect(getToolStatusKey({ ...call, toolCallId: "one" })).not.toBe(
+      getToolStatusKey({ ...call, toolCallId: "two" }),
+    );
   });
 
   it("formats tool labels", () => {
@@ -81,7 +86,7 @@ describe("tool status helpers", () => {
 
   it("detects pending confirmations for a tool", () => {
     expect(
-      responseHasPendingConfirmationForTool(
+      isAwaitingApproval(
         {
           pendingConfirmations: [
             {
@@ -92,7 +97,8 @@ describe("tool status helpers", () => {
             },
           ],
         },
-        "system_publish",
+        { toolName: "system_publish" },
+        [{ toolName: "system_publish" }],
       ),
     ).toBe(true);
   });

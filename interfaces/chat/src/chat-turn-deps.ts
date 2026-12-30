@@ -25,6 +25,7 @@ import {
   createThreadSubscriptionStore,
   type ChatThreadSubscriptionStore,
 } from "./subscription-state";
+import type { ToolStatusMessenger } from "./tool-status-messenger";
 import { CHAT_PLATFORMS } from "./types";
 
 type ChatTurnDeps = ConstructorParameters<typeof ChatTurnController>[0];
@@ -40,6 +41,7 @@ interface ChatTurnSources extends Pick<
   | "responseCoordinator"
 > {
   runtime: InterfaceRuntime;
+  toolStatusMessenger: ToolStatusMessenger;
   config: ChatConfig;
   /** The settings with those of the delegated connections filled in. */
   effective: ChatConfig;
@@ -58,6 +60,7 @@ export function chatTurnDeps({
   placeOf,
   promptActions,
   threadRegistry,
+  toolStatusMessenger,
   uploadCoordinator,
   responseCoordinator,
   forgottenMessages,
@@ -111,8 +114,14 @@ export function chatTurnDeps({
       startProcessingInput: (channelId): void => {
         messages.startProcessingInput(channelId);
       },
-      endProcessingInput: (channelId): void => {
+      endProcessingInput: async (channelId, conversationId): Promise<void> => {
         messages.endProcessingInput(channelId);
+        // A turn that still runs there may be showing its own tools.
+        if (threadRegistry.isInTurn(channelId)) return;
+        await toolStatusMessenger.endTurn(channelId);
+        // Calls that ended while an answer was awaited that never came: their
+        // cards are gone, and the next answer is not about them.
+        await messages.handleAgentResponseToolStatuses({}, conversationId);
       },
       extractCaptureableUrls: (content, blockedDomains): string[] =>
         extractCaptureableUrls(content, blockedDomains),

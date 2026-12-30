@@ -1,5 +1,11 @@
-import { readFile, writeFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import {
+  UNFINISHED_GRADUATION,
+  graduationMachine,
+  type GraduationStage,
+} from "./graduation-machine";
 import { isJsonObject, parseJsonObject } from "./json";
 
 export type ReleaseLane = "core" | "site";
@@ -33,26 +39,24 @@ export function packageMatchesReleaseLane(
   return isSiteReleasePackage(name) === (lane === "site");
 }
 
-/** Classify the checked-out release revision from current and parent pre state. */
+/**
+ * How a release runs, from the stage of the graduation that the released
+ * commit itself is part of; undefined for any other commit.
+ */
 export function resolveReleaseWorkflowMode(
-  currentPreMode: string | undefined,
-  previousPreMode: string | undefined,
+  stage: GraduationStage | undefined,
 ): ReleaseWorkflowMode {
-  if (currentPreMode === "exit") {
-    return "stable-exit";
-  }
-  if (currentPreMode === undefined && previousPreMode === "exit") {
-    return "stable-version";
-  }
-  return "standard";
+  if (stage === undefined) return "standard";
+  if (graduationMachine.can(stage, "version")) return "stable-exit";
+  return UNFINISHED_GRADUATION.includes(stage) ? "stable-version" : "standard";
 }
 
 /** Core versions a prerelease exit globally; the site lane waits for that commit. */
 export function resolveReleaseVersionStrategy(
   lane: ReleaseLane,
-  preMode: string | undefined,
+  stage: GraduationStage | undefined,
 ): ReleaseVersionStrategy {
-  if (preMode !== "exit") {
+  if (stage === undefined || !graduationMachine.can(stage, "version")) {
     return "lane";
   }
   return lane === "core" ? "stable" : "defer";
@@ -191,12 +195,55 @@ export function assertCoordinatedStableReleasePlan(
   }
 }
 
+/** A hidden package's own manifest, beside the private one in its place. */
+const HIDDEN_BACKUP = "package.json.lane-backup";
+
+function hiddenManifestText(original: string, manifestPath: string): string {
+  const manifest = parseJsonObject(original, manifestPath);
+  manifest["private"] = true;
+  return `${JSON.stringify(manifest, null, 2)}\n`;
+}
+
+/**
+ * Shows the packages again that a killed publish left hidden, and returns the
+ * workspace as it then is. A hidden package is private, so a publish of its
+ * own lane would pass over it without a word. One whose manifest changed
+ * while it was hidden is refused: it may have been made private on purpose.
+ */
+export async function restoreHiddenPackages(
+  packages: readonly WorkspacePackageLike[],
+): Promise<WorkspacePackageLike[]> {
+  return Promise.all(
+    packages.map(async (pkg) => {
+      const manifestPath = join(pkg.dir, "package.json");
+      const backupPath = join(pkg.dir, HIDDEN_BACKUP);
+      if (!existsSync(backupPath)) return pkg;
+      const original = await readFile(backupPath, "utf8");
+      const current = await readFile(manifestPath, "utf8");
+      if (current === original) {
+        await rm(backupPath);
+        return pkg;
+      }
+      if (current !== hiddenManifestText(original, manifestPath))
+        throw new Error(
+          `${backupPath} was left by a publish of the other lane that was killed, and package.json has changed since. Neither file was touched. To keep package.json as it is, remove "private" if that publish added it and run: rm ${backupPath}. To go back to the backup, run: mv ${backupPath} ${manifestPath}`,
+        );
+      await rename(backupPath, manifestPath);
+      console.warn(
+        `${pkg.packageJson.name} was still hidden by a publish that was killed; it is public again.`,
+      );
+      return { ...pkg, packageJson: { ...pkg.packageJson, private: false } };
+    }),
+  );
+}
+
 /**
  * Hide the opposite lane from `changeset publish`, restoring every source
  * manifest exactly after success or failure. Changesets has no publish-time
  * package filter, so marking the other public packages private is the narrowest
  * way to retain its registry checks, prerelease tags, and git tags without
- * allowing one pipeline to publish the other lane.
+ * allowing one pipeline to publish the other lane. Each original waits beside
+ * its hidden manifest, for `restoreHiddenPackages` after a killed publish.
  */
 export async function runWithScopedReleasePackages<T>(
   packages: readonly WorkspacePackageLike[],
@@ -208,17 +255,17 @@ export async function runWithScopedReleasePackages<T>(
       packageJson.private !== true &&
       !packageMatchesReleaseLane(packageJson.name, lane),
   );
-  const originals = new Map<string, string>();
+  const hiddenDirs: string[] = [];
   let operationResult: { value: T } | { error: unknown };
 
   try {
     for (const { dir } of hidden) {
       const manifestPath = join(dir, "package.json");
       const original = await readFile(manifestPath, "utf8");
-      const manifest = parseJsonObject(original, manifestPath);
-      manifest["private"] = true;
-      originals.set(manifestPath, original);
-      await writeFile(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
+      const hiddenText = hiddenManifestText(original, manifestPath);
+      await writeFile(join(dir, HIDDEN_BACKUP), original);
+      hiddenDirs.push(dir);
+      await writeFile(manifestPath, hiddenText);
     }
 
     try {
@@ -231,9 +278,9 @@ export async function runWithScopedReleasePackages<T>(
   }
 
   const restoreErrors: unknown[] = [];
-  for (const [manifestPath, original] of [...originals].reverse()) {
+  for (const dir of hiddenDirs.reverse()) {
     try {
-      await writeFile(manifestPath, original);
+      await rename(join(dir, HIDDEN_BACKUP), join(dir, "package.json"));
     } catch (error) {
       restoreErrors.push(error);
     }

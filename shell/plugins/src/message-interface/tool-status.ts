@@ -12,6 +12,8 @@ export interface ToolStatusUpdate {
   interfaceType: string;
   channelId?: string;
   channelName?: string;
+  /** Which call of the tool it is, where the model's provider names one. */
+  toolCallId?: string;
   error?: string;
 }
 
@@ -34,12 +36,25 @@ export function toToolStatusUpdate(
     interfaceType: event.interfaceType,
     ...(event.channelId !== undefined && { channelId: event.channelId }),
     ...(event.channelName !== undefined && { channelName: event.channelName }),
+    ...(event.toolCallId !== undefined && { toolCallId: event.toolCallId }),
     ...(event.error !== undefined && { error: event.error }),
   };
 }
 
-export function getToolStatusKey(update: ToolStatusUpdate): string {
-  return `${update.conversationId}:${update.toolName}`;
+/** One call of a tool. Not every model's provider gives its calls an id. */
+interface ToolCall {
+  toolName: string;
+  toolCallId?: string | undefined;
+}
+
+/** One key per call: a turn may call the same tool more than once. */
+export function getToolStatusKey(
+  call: ToolCall & { conversationId: string },
+): string {
+  const { conversationId, toolName, toolCallId } = call;
+  return [conversationId, toolName, ...(toolCallId ? [toolCallId] : [])].join(
+    ":",
+  );
 }
 
 export function formatToolStatusLabel(toolName: string): string {
@@ -97,16 +112,23 @@ export function getToolStatusDisplay(
   };
 }
 
-export function responseHasPendingConfirmationForTool(
+/**
+ * Whether an ended call waits for an approval. An approval that names one of
+ * the calls is about that one; one that names none of them may be about any
+ * call of its tool.
+ */
+export function isAwaitingApproval(
   response: Pick<AgentResponse, "cards" | "pendingConfirmations">,
-  toolName: string,
+  call: ToolCall,
+  calls: readonly ToolCall[],
 ): boolean {
-  return (
-    response.pendingConfirmations?.some(
-      (confirmation) => confirmation.toolName === toolName,
-    ) === true ||
-    getPendingApprovalCards(response.cards).some(
-      (card) => card.toolName === toolName,
-    )
+  const asked: ToolCall[] = [
+    ...(response.pendingConfirmations ?? []),
+    ...getPendingApprovalCards(response.cards),
+  ].filter(({ toolName }) => toolName === call.toolName);
+  return asked.some(
+    ({ toolCallId }) =>
+      toolCallId === call.toolCallId ||
+      !calls.some((other) => other.toolCallId === toolCallId),
   );
 }

@@ -1,6 +1,5 @@
 import type { AgentResponse } from "@brains/contracts";
 import {
-  getToolStatusKey,
   interfaceRuntime,
   withMessageTransport,
   type JobProgressEvent,
@@ -143,8 +142,8 @@ export function withChatTransport(
             );
           const isCompactedApprovalStatus =
             isSlack &&
-            state.compactingSlackApprovalToolStatuses.has(
-              getToolStatusKey(update),
+            state.compactingSlackApprovals.has(
+              toolOf(update.conversationId, update.toolName),
             );
           if (
             isCompactedApprovalStatus ||
@@ -169,21 +168,25 @@ export function withChatTransport(
               .filter((card) => card.kind === "tool-approval")
               .map((card) => card.toolName),
           ]);
-          const compactedKeys = conversationId.startsWith("slack-")
-            ? [...toolNames].map((toolName) => `${conversationId}:${toolName}`)
+          const ended = conversationId.startsWith("slack-")
+            ? [...toolNames].map((toolName) =>
+                state.compactingSlackApprovals.begin(
+                  toolOf(conversationId, toolName),
+                ),
+              )
             : [];
-          for (const key of compactedKeys) {
-            state.compactingSlackApprovalToolStatuses.add(key);
-          }
           try {
             await next();
           } finally {
-            for (const key of compactedKeys) {
-              state.compactingSlackApprovalToolStatuses.delete(key);
-            }
+            ended.forEach((end) => end());
           }
         },
       };
     },
   );
+}
+
+/** A tool in a conversation, whichever call of it: approvals go by the name. */
+function toolOf(conversationId: string, toolName: string): string {
+  return `${conversationId}:${toolName}`;
 }
