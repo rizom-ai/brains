@@ -1,5 +1,20 @@
 # @brains/decks
 
+## 0.2.0-alpha.1303
+
+### Patch Changes
+
+- Updated dependencies [[`c712559`](https://github.com/rizom-ai/brains/commit/c7125598aac4b58bbd33fe6da9a620a7ecb16fb1)]:
+  - @brains/contracts@0.2.0-alpha.1303
+  - @brains/utils@0.2.0-alpha.1303
+  - @brains/sdk@0.2.0-alpha.1303
+  - @brains/image@0.2.0-alpha.1303
+  - @brains/media-page-composer@0.2.0-alpha.1303
+  - @rizom/brain-ui@0.2.0-alpha.1303
+  - @brains/atproto-contracts@0.2.0-alpha.1303
+  - @brains/content-formatters@0.2.0-alpha.1303
+  - @brains/site-composition@0.2.0-alpha.1303
+
 ## 0.2.0-alpha.1302
 
 ### Patch Changes
