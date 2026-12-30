@@ -61,7 +61,9 @@ function sourceExportsOf(dir: string): SourceExports | undefined {
  * prepared package exports only what it publishes. A first-party subpath
  * such as `@rizom/brain-ui/internal` then no longer resolves, and the brain's
  * bundle fails to build. With this plugin the build reads the backup the
- * preparation keeps, so it bundles the same source files in both states.
+ * preparation keeps, so it bundles the same source files in both states. A
+ * backup that a killed publish left and package.json moved on from fails the
+ * build instead of giving it old exports.
  */
 export function workspaceSourceExports(
   options: WorkspaceSourceExportsOptions,

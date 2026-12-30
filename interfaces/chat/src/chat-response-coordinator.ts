@@ -37,6 +37,7 @@ import {
   type Place,
   type PlacedThread,
 } from "./place-level";
+import { RunningCount } from "./running-count";
 import type { ThreadRegistry } from "./thread-registry";
 import type { ChatThread } from "./types";
 
@@ -108,7 +109,8 @@ export class ChatResponseCoordinator {
     string,
     PendingJobArtifactDelivery[]
   >();
-  private readonly activeSlackConfirmationConversations = new Set<string>();
+  /** Slack conversations with an approval being carried out. */
+  private readonly slackConfirmations = new RunningCount();
   private readonly cardBuilder: ChatCardBuilder;
   private readonly artifactDelivery: ArtifactDeliveryResolver;
   private readonly approvalCards: ApprovalCardTracker;
@@ -128,6 +130,7 @@ export class ChatResponseCoordinator {
     this.approvalCards = new ApprovalCardTracker({
       cardBuilder: this.cardBuilder,
       clearMessageComponents: deps.clearMessageComponents,
+      logger: deps.logger,
     });
     this.pendingApprovals = new PendingApprovalTracker({
       loadMessages: async (conversationId): Promise<readonly unknown[]> => {
@@ -150,7 +153,7 @@ export class ChatResponseCoordinator {
   }
 
   isActiveSlackConfirmation(conversationId: string): boolean {
-    return this.activeSlackConfirmationConversations.has(conversationId);
+    return this.slackConfirmations.has(conversationId);
   }
 
   async getPendingApprovalIds(conversationId: string): Promise<Set<string>> {
@@ -225,10 +228,10 @@ export class ChatResponseCoordinator {
     metadata?: Record<string, unknown>;
   }): Promise<void> {
     const platform = input.thread.adapter.name;
-    const compactSlackConfirmation = platform === "slack";
-    if (compactSlackConfirmation) {
-      this.activeSlackConfirmationConversations.add(input.conversationId);
-    }
+    const ended =
+      platform === "slack"
+        ? this.slackConfirmations.begin(input.conversationId)
+        : undefined;
     try {
       const resolve = (): Promise<AgentResponse> =>
         this.deps.host.agent.confirmPendingAction(
@@ -293,9 +296,7 @@ export class ChatResponseCoordinator {
         },
       });
     } finally {
-      if (compactSlackConfirmation) {
-        this.activeSlackConfirmationConversations.delete(input.conversationId);
-      }
+      ended?.();
     }
   }
 

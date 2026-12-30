@@ -3,13 +3,13 @@ import {
   assertCoordinatedStableReleasePlan,
   assertReleaseConfigReferencesWorkspacePackages,
   assertReleasePlanMatchesLane,
+  graduationMachine,
+  graduationStage,
   inferReleaseLane,
   migratePrereleaseHistory,
-  parsePrereleaseState,
   readPrereleaseHistory,
   packageMatchesReleaseLane,
   resolveReleaseVersionStrategy,
-  resolveReleaseWorkflowMode,
   type ReleaseLane,
 } from "@brains/build-tools";
 import assembleReleasePlan from "@changesets/assemble-release-plan";
@@ -26,10 +26,12 @@ import {
   rm,
   rmdir,
 } from "node:fs/promises";
-import { existsSync } from "node:fs";
+import { appendFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
+import { releaseMode } from "./lib/graduation";
 import { RELEASE_LINE_FILE, readReleaseLine } from "./lib/release-line";
 import { NOMINATION_FILE } from "./lib/stable-candidate";
+import { gitIn } from "./lib/version-commit";
 
 const repositoryRoot = process.cwd();
 const changesetDir = join(repositoryRoot, ".changeset");
@@ -66,11 +68,7 @@ if (command === "add") {
 } else if (command === "version") {
   await versionLane(parseLane(requestedLane));
 } else if (command === "mode") {
-  const currentPreState = await readPreState();
-  const previousPreState = await readPreviousPreState();
-  console.log(
-    resolveReleaseWorkflowMode(currentPreState?.mode, previousPreState?.mode),
-  );
+  await reportMode();
 } else {
   throw new Error(
     "Usage: bun scripts/release-lane.ts <add|check|version|mode> [core|site]",
@@ -122,9 +120,30 @@ async function addChangeset(
   console.log(`Queued .changeset/${targetName} for the ${lane} release lane.`);
 }
 
+/**
+ * Prints how a release of the checked-out commit runs, and writes it to
+ * GITHUB_OUTPUT with the brain alpha that a stable release graduates.
+ */
+async function reportMode(): Promise<void> {
+  const { mode, brainAlpha = "" } = await releaseMode(
+    gitIn(repositoryRoot),
+    "HEAD",
+  );
+  const outputFile = process.env["GITHUB_OUTPUT"];
+  if (outputFile)
+    appendFileSync(
+      outputFile,
+      `mode=${mode}\nbrain_candidate_version=${brainAlpha}\n`,
+    );
+  console.log(`Release mode: ${mode}`);
+}
+
 async function versionLane(lane: ReleaseLane): Promise<void> {
   const preState = await readPreState();
-  const strategy = resolveReleaseVersionStrategy(lane, preState?.mode);
+  const strategy = resolveReleaseVersionStrategy(
+    lane,
+    graduationStage({ preMode: preState?.mode }),
+  );
   const pending = await validateRepository();
 
   if (strategy === "defer") {
@@ -238,7 +257,7 @@ async function validateRepository(): Promise<PendingChangeset[]> {
   }
 
   const preState = await readPreState();
-  if (preState?.mode === "exit") {
+  if (preState !== undefined && versionsGlobally(preState)) {
     await validateStableReleasePlan(pending, preState);
   } else {
     for (const lane of ["core", "site"] as const) {
@@ -259,11 +278,19 @@ async function validateLane(
   const pending = knownPending ?? (await pendingChangesets());
   assertChangesetsMatchLane(lane, pending);
   const preState = await readPreState();
-  if (preState?.mode === "exit") {
+  if (preState !== undefined && versionsGlobally(preState)) {
     await validateStableReleasePlan(pending, preState);
     return;
   }
   await validateLanePlan(lane, pending, preState);
+}
+
+/** Whether the next version step is a stable graduation's, for both lanes. */
+function versionsGlobally({
+  mode,
+}: NonNullable<Parameters<typeof assembleReleasePlan>[3]>): boolean {
+  const stage = graduationStage({ preMode: mode });
+  return stage !== undefined && graduationMachine.can(stage, "version");
 }
 
 function assertChangesetsMatchLane(
@@ -521,21 +548,6 @@ async function readPreState(): Promise<
   Parameters<typeof assembleReleasePlan>[3]
 > {
   return (await readPrereleaseHistory(repositoryRoot)).state;
-}
-
-async function readPreviousPreState(): Promise<
-  Parameters<typeof assembleReleasePlan>[3]
-> {
-  const child = Bun.spawn(["git", "show", "HEAD^:.changeset/pre.json"], {
-    cwd: repositoryRoot,
-    stdout: "pipe",
-    stderr: "ignore",
-  });
-  const [exitCode, text] = await Promise.all([
-    child.exited,
-    new Response(child.stdout).text(),
-  ]);
-  return exitCode === 0 ? parsePrereleaseState(text) : undefined;
 }
 
 function laneFromFileName(fileName: string): ReleaseLane | undefined {

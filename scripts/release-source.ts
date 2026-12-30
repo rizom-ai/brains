@@ -4,12 +4,13 @@
  *
  * Usage: bun scripts/release-source.ts <CI workflow file> [--resume-graduation]
  *
- * With --resume-graduation (core), a stable graduation whose Brain version is
- * not on npm yet is resumed at its version commit; see unfinishedGraduation.
- * VERIFIED_SHA is the commit whose CI run triggered the release; empty for a
- * manual run. GRADUATION_SHA (site) is the commit that CI run was pinned to
- * instead, which must be the unfinished graduation; see graduationSource. The
- * CI workflow's `on.push.paths` says which commits that CI runs for. Writes
+ * With --resume-graduation (core), a stable graduation of which npm does not
+ * have every core package is resumed at its version commit; see
+ * unfinishedGraduation. VERIFIED_SHA is the commit whose CI run triggered the
+ * release; empty for a manual run. GRADUATION_SHA (site) is the commit that CI
+ * run was pinned to instead, which must be the unfinished graduation; see
+ * graduationSource. The CI workflow's `on.push.paths` says which commits that
+ * CI runs for, and GitHub whether it did (GH_TOKEN, GITHUB_REPOSITORY). Writes
  * release, sha and verified to GITHUB_OUTPUT.
  */
 import { appendFileSync, readFileSync } from "node:fs";
@@ -17,11 +18,17 @@ import { join } from "node:path";
 import { getErrorMessage } from "@brains/utils/error";
 import { parseYamlDocument } from "@brains/utils/yaml";
 import { z } from "@brains/utils/zod";
+import { ciRunsSchema, startedFor } from "./lib/ci-runs";
+import {
+  readGraduation,
+  unfinishedGraduation,
+  type Graduation,
+} from "./lib/graduation";
+import { npmServes } from "./lib/npm-serves";
 import {
   graduationSource,
   pushPathFilter,
   releaseSource,
-  unfinishedGraduation,
   type ReleaseSource,
 } from "./lib/release-source";
 import { gitIn } from "./lib/version-commit";
@@ -41,10 +48,14 @@ if (!workflowFile || flags.some((flag) => flag !== "--resume-graduation")) {
 }
 const resumeGraduation = flags.includes("--resume-graduation");
 
-/** Whether npm serves this @rizom/brain version. */
-async function brainPublished(version: string): Promise<boolean> {
+/** Whether GitHub lists a run of the CI workflow on main for these commits. */
+async function startedCi(commits: readonly string[]): Promise<boolean> {
   const child = Bun.spawn(
-    ["npm", "view", `@rizom/brain@${version}`, "version"],
+    [
+      "gh",
+      "api",
+      `repos/${process.env["GITHUB_REPOSITORY"]}/actions/workflows/${workflowFile}/runs?branch=main&per_page=100`,
+    ],
     { stdout: "pipe", stderr: "pipe" },
   );
   const [exitCode, stdout, stderr] = await Promise.all([
@@ -52,11 +63,9 @@ async function brainPublished(version: string): Promise<boolean> {
     new Response(child.stdout).text(),
     new Response(child.stderr).text(),
   ]);
-  if (exitCode !== 0 && !`${stdout}${stderr}`.includes("E404"))
-    throw new Error(
-      `npm view @rizom/brain@${version} failed: ${stderr.trim()}`,
-    );
-  return stdout.trim() === version;
+  if (exitCode !== 0)
+    throw new Error(`Listing ${workflowFile} runs failed: ${stderr.trim()}`);
+  return startedFor(ciRunsSchema.parse(JSON.parse(stdout)), commits);
 }
 
 try {
@@ -74,6 +83,8 @@ try {
   const main = process.env["MAIN_REF"] ?? "origin/main";
   const verified = process.env["VERIFIED_SHA"]?.trim();
   const pinned = process.env["GRADUATION_SHA"]?.trim();
+  const graduationOnMain = (): Promise<Graduation | undefined> =>
+    readGraduation({ git, commit: main, isPublished: npmServes });
   const chosen =
     pinned === undefined || pinned === ""
       ? await releaseSource({
@@ -82,24 +93,27 @@ try {
           verified: verified === "" ? undefined : verified,
           main,
           inScope: pushPathFilter(workflow.data.on.push.paths),
+          startedCi,
         })
-      : await graduationSource({
-          git,
+      : graduationSource({
+          graduation: await graduationOnMain(),
           main,
           pinned,
-          isPublished: brainPublished,
         });
   const graduation =
-    resumeGraduation && chosen.release
-      ? await unfinishedGraduation({ git, main, isPublished: brainPublished })
-      : undefined;
+    resumeGraduation && chosen.release ? await graduationOnMain() : undefined;
+  const resumed = unfinishedGraduation(graduation);
   const source: ReleaseSource =
-    chosen.release && graduation !== undefined
-      ? { ...chosen, sha: graduation }
+    chosen.release && resumed !== undefined
+      ? { ...chosen, sha: resumed }
       : chosen;
-  if (graduation !== undefined)
+  if (resumed !== undefined)
     console.log(
-      `::notice title=Resuming stable graduation::The stable Brain version from ${graduation} is not on npm; this run finishes that release before anything newer.`,
+      `::notice title=Resuming stable graduation::npm does not have every core package of ${resumed} (${graduation?.stage}); this run finishes that release before anything newer.`,
+    );
+  if (graduation?.stage === "abandoned")
+    console.log(
+      `::notice title=Stable graduation given up::Main gives up ${graduation.versionCommit}; this run releases main instead.`,
     );
 
   const outputs = source.release
