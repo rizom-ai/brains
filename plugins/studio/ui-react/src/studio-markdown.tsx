@@ -5,6 +5,7 @@ import {
   createContext,
   isValidElement,
   useContext,
+  useEffect,
   useId,
   useMemo,
   useState,
@@ -28,6 +29,7 @@ import { editorClassName as classes } from "./studio-editor.styles";
 import { markdownStyles as s } from "./studio-markdown.styles";
 import { typographyStyles } from "./studio-typography.styles";
 import { codeTokens } from "./code-tokens";
+import { drawDiagram, isDiagram, watchDiagram, type Diagram } from "./diagram";
 import { isPlainLinkClick } from "./link-click";
 import { WIKI_LINK_MARKER, wikiLinkRemarkPlugin } from "./markdown-wikilinks";
 import { getStudioRouterBasePath } from "./studio-router";
@@ -47,6 +49,35 @@ function sourceText(children: ReactNode): string {
   return source.endsWith("\n") ? source.slice(0, -1) : source;
 }
 
+/** How diagrams are drawn; a test draws without Mermaid. */
+export const DiagramDrawing: Context<(source: string) => Promise<Diagram>> =
+  createContext(drawDiagram);
+
+/** An answer still being written changes with every word: wait for a pause. */
+const SETTLED_MS = 300;
+
+/** A diagram's picture: undefined until it is known, null when it has none. */
+function useDiagram(
+  source: string,
+  language: string,
+): Diagram | null | undefined {
+  const [diagram, setDiagram] = useState<Diagram | null>();
+  const draw = useContext(DiagramDrawing);
+  const wanted = isDiagram(language) && source.trim() !== "";
+  useEffect(() => {
+    if (!wanted) return undefined;
+    let stop: (() => void) | undefined;
+    const timer = setTimeout(() => {
+      stop = watchDiagram(source, setDiagram, draw);
+    }, SETTLED_MS);
+    return (): void => {
+      clearTimeout(timer);
+      stop?.();
+    };
+  }, [source, wanted, draw]);
+  return wanted ? diagram : undefined;
+}
+
 function MarkdownCode({
   node: _node,
   className,
@@ -57,6 +88,7 @@ function MarkdownCode({
   const language =
     /(?:^|\s)language-([^\s]+)/.exec(className ?? "")?.[1] ?? "text";
   const lines = useMemo(() => codeTokens(source, language), [source, language]);
+  const diagram = useDiagram(source, language);
 
   return (
     <figure
@@ -68,7 +100,9 @@ function MarkdownCode({
         {...stylex.props(s.codeHeader)}
         data-streamdown="code-block-header"
       >
-        <span {...stylex.props(s.codeLanguage)}>{language}</span>
+        <span {...stylex.props(s.codeLanguage)}>
+          {diagram === null ? `${language}, cannot be drawn` : language}
+        </span>
         <span
           {...stylex.props(s.codeActions)}
           data-streamdown="code-block-actions"
@@ -84,32 +118,43 @@ function MarkdownCode({
         data-streamdown="code-block-body"
         tabIndex={0}
         role="region"
-        aria-label={`${language} code; scroll horizontally when needed`}
+        aria-label={`${language} ${diagram ? "diagram" : "code"}; scroll horizontally when needed`}
       >
-        <pre {...stylex.props(s.codePre)}>
-          <code {...props} className={classes(className ?? "", s.codeBody)}>
-            {lines.map((line, index) => (
-              <span {...stylex.props(s.codeLine)} key={index}>
-                <span {...stylex.props(s.lineNumber)} aria-hidden="true">
-                  {index + 1}
+        {diagram ? (
+          <img
+            {...stylex.props(s.diagram)}
+            src={diagram.src}
+            width={diagram.width}
+            height={diagram.height}
+            style={{ minWidth: diagram.least }}
+            alt={diagram.title}
+          />
+        ) : (
+          <pre {...stylex.props(s.codePre)}>
+            <code {...props} className={classes(className ?? "", s.codeBody)}>
+              {lines.map((line, index) => (
+                <span {...stylex.props(s.codeLine)} key={index}>
+                  <span {...stylex.props(s.lineNumber)} aria-hidden="true">
+                    {index + 1}
+                  </span>
+                  <span>
+                    {line.length
+                      ? line.map((token, tokenIndex) => (
+                          <span
+                            {...stylex.props(s[token.kind])}
+                            data-code-token={token.kind}
+                            key={tokenIndex}
+                          >
+                            {token.text}
+                          </span>
+                        ))
+                      : "\u200b"}
+                  </span>
                 </span>
-                <span>
-                  {line.length
-                    ? line.map((token, tokenIndex) => (
-                        <span
-                          {...stylex.props(s[token.kind])}
-                          data-code-token={token.kind}
-                          key={tokenIndex}
-                        >
-                          {token.text}
-                        </span>
-                      ))
-                    : "\u200b"}
-                </span>
-              </span>
-            ))}
-          </code>
-        </pre>
+              ))}
+            </code>
+          </pre>
+        )}
       </div>
     </figure>
   );
