@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { downloadPublishedArtifact } from "./published-artifact";
+import { NEVER_SERVED_ADVICE } from "./registry-propagation";
 
 const target = { name: "@rizom/brain", version: "1.2.3" };
 const tarballUrl = "https://registry.npmjs.org/@rizom/brain/-/brain-1.2.3.tgz";
@@ -86,8 +87,12 @@ describe("published artifact verification", () => {
       },
     }).catch((error: unknown) => error);
     expect(error).toBeInstanceOf(Error);
+    // npm can accept a version and never serve it: name it, and say what to do.
     expect(error).toMatchObject({
-      message: expect.stringContaining("HTTP 404"),
+      message: expect.stringContaining("@rizom/brain@1.2.3: HTTP 404"),
+    });
+    expect(error).toMatchObject({
+      message: expect.stringContaining(NEVER_SERVED_ADVICE),
     });
     expect(calls).toBe(delays.length + 1);
     expect(Math.max(...delays)).toBe(60000);

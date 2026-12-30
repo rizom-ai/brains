@@ -3,13 +3,12 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gitIn } from "./version-commit";
-import { rm as remove } from "node:fs/promises";
 import {
   RELEASE_BOT_EMAIL,
-  graduationSource,
   pushPathFilter,
   releaseSource,
-  unfinishedGraduation,
+  type CiStarted,
+  type PathScope,
 } from "./release-source";
 
 // Real repositories, isolated from the machine's git configuration.
@@ -61,16 +60,28 @@ const version = (
 
 // Core CI's own shape: everything except docs and markdown.
 const coreCi = pushPathFilter(["**", "!docs/**", "!**/*.md"]);
+/** Site CI's own shape: the site lane's directories only. */
+const siteCi = pushPathFilter(["sites/docs/**"]);
 
 function decide(
   verified: string | undefined,
+  options: { inScope?: PathScope; startedCi?: CiStarted } = {},
 ): ReturnType<typeof releaseSource> {
   return releaseSource({
     git: gitIn(repo, developerEnv),
     verified,
     main: "main",
-    inScope: coreCi,
+    inScope: options.inScope ?? coreCi,
+    startedCi: options.startedCi ?? (async (): Promise<boolean> => true),
   });
+}
+
+const checkout = (...args: string[]): Promise<string> =>
+  git(developerEnv, "checkout", "--quiet", ...args);
+
+async function merge(branch: string, subject: string): Promise<string> {
+  await git(developerEnv, "merge", "--quiet", "--no-ff", "-m", subject, branch);
+  return git(developerEnv, "rev-parse", "HEAD");
 }
 
 beforeEach(async () => {
@@ -143,6 +154,97 @@ describe("releaseSource after Core CI passed a commit", () => {
     expect(await decide(verified)).toMatchObject({ release: false });
   });
 
+  // 85adf99671: a pull request changed only README.md, but its branch had
+  // main merged into it (de2ba9a966), which reads as every core change since
+  // the branch began. Merging it started no Core CI run.
+  test.each([
+    ["core", coreCi, "src/log.ts"],
+    ["site", siteCi, "sites/docs/page.ts"],
+  ])(
+    "a docs branch that took main in is no newer %s commit",
+    async (_lane, inScope, file) => {
+      await land("feat: a", file);
+      await checkout("-b", "statement");
+      await land("docs: statement", "README.md");
+      await checkout("main");
+      const verified = await land("feat: b", file);
+      await checkout("statement");
+      await merge("main", "chore: update statement with main");
+      await checkout("main");
+      const tip = await merge("statement", "docs(readme): add statement");
+      const asked: string[] = [];
+      expect(
+        await decide(verified, {
+          inScope,
+          startedCi: async (commits) => {
+            asked.push(...commits);
+            return true;
+          },
+        }),
+      ).toEqual({ release: true, sha: tip, verified });
+      expect(asked).toEqual([]);
+    },
+  );
+
+  test("waits only for a commit that CI really started for", async () => {
+    // A push that starts no run releases nothing, so waiting for one strands
+    // what this run verified.
+    const verified = await land("feat: a");
+    const docs = await land("docs: guide", "docs/guide.md");
+    const later = await land("feat: b");
+    const tip = await land("docs: more", "docs/more.md");
+    const asked: string[][] = [];
+    const answer =
+      (started: boolean): CiStarted =>
+      async (commits) => {
+        asked.push([...commits]);
+        return started;
+      };
+    expect(await decide(verified, { startedCi: answer(true) })).toEqual({
+      release: false,
+      reason: expect.stringContaining(later),
+    });
+    expect(await decide(verified, { startedCi: answer(false) })).toEqual({
+      release: true,
+      sha: docs,
+      verified,
+    });
+    expect(asked).toEqual([
+      [tip, later],
+      [tip, later],
+    ]);
+  });
+
+  test("releases nothing from below a version commit it would repeat", async () => {
+    // The version commit took the next number already. Versioning what lies
+    // below it again would reuse that number for other content.
+    const verified = await land("feat: a");
+    const later = await land("feat: b");
+    await version();
+    const started = decide(verified, { startedCi: async () => false });
+    await expect(started).rejects.toThrow(later);
+    await expect(started).rejects.toThrow("Dispatch that CI on main");
+  });
+
+  test("releases the verified commit when a fast-forward hides main behind a branch", async () => {
+    // The branch took main in and was pushed as main itself, so main's
+    // first parents run through the branch and past the verified commit.
+    await land("feat: a");
+    await checkout("-b", "statement");
+    await land("docs: statement", "README.md");
+    await checkout("main");
+    const verified = await land("feat: b");
+    await checkout("statement");
+    await merge("main", "chore: update statement with main");
+    await checkout("main");
+    await git(developerEnv, "merge", "--quiet", "--ff-only", "statement");
+    expect(await decide(verified, { startedCi: async () => false })).toEqual({
+      release: true,
+      sha: verified,
+      verified,
+    });
+  });
+
   test("a version commit's subject alone does not make it a release commit", async () => {
     const verified = await land("feat: a");
     await land("chore(release): version packages");
@@ -206,129 +308,6 @@ describe("releaseSource for a manual run", () => {
       release: true,
       sha: tip,
       verified: tip,
-    });
-  });
-});
-
-/** Commits exact file contents; null deletes the file. */
-async function commitFiles(
-  env: Record<string, string | undefined>,
-  subject: string,
-  files: Record<string, string | null>,
-): Promise<string> {
-  await Promise.all(
-    Object.entries(files).map(([file, text]) =>
-      text === null
-        ? remove(join(repo, file))
-        : Bun.write(join(repo, file), text),
-    ),
-  );
-  await git(env, "add", "-A");
-  await git(env, "commit", "--quiet", "-m", subject);
-  return git(env, "rev-parse", "HEAD");
-}
-
-const PRE = ".changeset/pre.json";
-const BRAIN = "packages/brain-cli/package.json";
-const preState = (mode: string): string =>
-  JSON.stringify({ mode, tag: "alpha" });
-const brain = (version: string): string =>
-  JSON.stringify({ name: "@rizom/brain", version });
-
-describe("unfinishedGraduation", () => {
-  /** The stable exit as it lands: an exit commit, then the version commit. */
-  async function graduate(): Promise<string> {
-    await commitFiles(developerEnv, "chore: start", {
-      [PRE]: preState("pre"),
-      [BRAIN]: brain("0.2.0-alpha.5"),
-    });
-    await commitFiles(developerEnv, "chore: exit prerelease", {
-      [PRE]: preState("exit"),
-    });
-    return commitFiles(botEnv, "chore(release): version packages", {
-      [PRE]: null,
-      [BRAIN]: brain("0.2.0"),
-    });
-  }
-
-  const finding = (
-    published: readonly string[],
-    asked: string[] = [],
-  ): ReturnType<typeof unfinishedGraduation> =>
-    unfinishedGraduation({
-      git: gitIn(repo, developerEnv),
-      main: "main",
-      isPublished: async (version) => {
-        asked.push(version);
-        return published.includes(version);
-      },
-    });
-
-  test("finds nothing while the prerelease line runs, without asking npm", async () => {
-    await commitFiles(developerEnv, "chore: start", {
-      [PRE]: preState("pre"),
-      [BRAIN]: brain("0.2.0-alpha.5"),
-    });
-    const asked: string[] = [];
-    expect(await finding([], asked)).toBeUndefined();
-    expect(asked).toEqual([]);
-  });
-
-  test("resumes at the stable version commit whose Brain is not on npm", async () => {
-    // A run failed after pushing the version commit, and a pull request
-    // landed before the rerun: releasing that pull request's commit would
-    // publish core stable without the site-first order.
-    const version = await graduate();
-    await land("feat: landed meanwhile");
-    expect(await finding([])).toBe(version);
-  });
-
-  test("finds nothing once the stable Brain is published", async () => {
-    await graduate();
-    await land("feat: after the release");
-    expect(await finding(["0.2.0"])).toBeUndefined();
-  });
-
-  describe("as the commit a Site CI run was pinned to", () => {
-    const pinned = (
-      sha: string,
-      published: readonly string[] = [],
-    ): ReturnType<typeof graduationSource> =>
-      graduationSource({
-        git: gitIn(repo, developerEnv),
-        main: "main",
-        pinned: sha,
-        isPublished: async (version) => published.includes(version),
-      });
-    const refusal = "is not an unfinished stable graduation";
-
-    test("is released from itself once main has moved", async () => {
-      const version = await graduate();
-      await land("feat: landed meanwhile");
-      expect(await pinned(version)).toEqual({
-        release: true,
-        sha: version,
-        verified: version,
-      });
-    });
-
-    test("refuses any other commit on main", async () => {
-      await graduate();
-      const later = await land("feat: landed meanwhile");
-      await expect(pinned(later)).rejects.toThrow(refusal);
-    });
-
-    test("refuses the graduation once its Brain is published", async () => {
-      const version = await graduate();
-      await expect(pinned(version, ["0.2.0"])).rejects.toThrow(refusal);
-    });
-
-    test("refuses every pin while the prerelease line runs", async () => {
-      const start = await commitFiles(developerEnv, "chore: start", {
-        [PRE]: preState("pre"),
-        [BRAIN]: brain("0.2.0-alpha.5"),
-      });
-      await expect(pinned(start)).rejects.toThrow(refusal);
     });
   });
 });

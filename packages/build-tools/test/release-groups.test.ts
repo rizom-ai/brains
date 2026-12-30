@@ -365,13 +365,13 @@ test("release lane guard rejects core/site plan crossover", () => {
 test("stable prerelease exit is versioned globally by the core lane", () => {
   expect(resolveReleaseVersionStrategy("core", "exit")).toBe("stable");
   expect(resolveReleaseVersionStrategy("site", "exit")).toBe("defer");
-  expect(resolveReleaseVersionStrategy("core", "pre")).toBe("lane");
+  expect(resolveReleaseVersionStrategy("core", "prerelease")).toBe("lane");
   expect(resolveReleaseVersionStrategy("site", undefined)).toBe("lane");
 
-  expect(resolveReleaseWorkflowMode("exit", "pre")).toBe("stable-exit");
-  expect(resolveReleaseWorkflowMode(undefined, "exit")).toBe("stable-version");
-  expect(resolveReleaseWorkflowMode("pre", "pre")).toBe("standard");
-  expect(resolveReleaseWorkflowMode(undefined, undefined)).toBe("standard");
+  expect(resolveReleaseWorkflowMode("exit")).toBe("stable-exit");
+  expect(resolveReleaseWorkflowMode("versioned")).toBe("stable-version");
+  expect(resolveReleaseWorkflowMode("prerelease")).toBe("standard");
+  expect(resolveReleaseWorkflowMode(undefined)).toBe("standard");
 });
 
 test("coordinated stable plan accepts both lanes but only stable versions", () => {
