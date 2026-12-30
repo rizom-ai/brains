@@ -124,12 +124,13 @@ export async function imageJobs(
   }
   const dbConfig = { url: `file:${directory.dir}/entities.db` };
   await migrateEntities(dbConfig, logger);
+  const queue = createMockShell().getJobQueueService();
   const service = EntityService.createFresh({
     dbConfig,
     embeddingDbConfig: { url: `file:${directory.dir}/embeddings.db` },
     entityRegistry: registry,
     logger,
-    jobQueueService: createMockShell().getJobQueueService(),
+    jobQueueService: queue,
     reserveChatArtifact: async () => (): void => {},
     embeddingsEnabled: false,
     embeddingService: {
@@ -149,6 +150,9 @@ export async function imageJobs(
     entityService,
     dataDir: directory.dir,
   });
+  // The store's cleanup asks the queue the routes put their jobs on.
+  queue.getActiveJobs = (types): ReturnType<typeof queue.getActiveJobs> =>
+    shell.getJobQueueService().getActiveJobs(types);
   const generated =
     options.generateImage ??
     (async (): Promise<{ base64: string; dataUrl: string }> => ({

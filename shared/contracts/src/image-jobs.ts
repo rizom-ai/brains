@@ -22,6 +22,7 @@ export type ImageAspectRatio = z.output<typeof imageAspectRatioSchema>;
 
 type ImageGenerateJobInputSchema = z.ZodObject<{
   prompt: z.ZodString;
+  imageId: z.ZodOptional<z.ZodString>;
   title: z.ZodOptional<z.ZodString>;
   aspectRatio: z.ZodOptional<ImageAspectRatioSchema>;
   targetEntityType: z.ZodOptional<z.ZodString>;
@@ -34,6 +35,8 @@ export const imageGenerateJobInputSchema: ImageGenerateJobInputSchema =
   z.object({
     /** Text prompt for image generation (used directly when provided without entityContent) */
     prompt: z.string(),
+    /** The pending image it fills; derived from the title if omitted */
+    imageId: z.string().min(1).optional(),
     /** Title for the generated image (derived from prompt if omitted) */
     title: z.string().optional(),
     aspectRatio: imageAspectRatioSchema.optional(),

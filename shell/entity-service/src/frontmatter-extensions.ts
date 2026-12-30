@@ -207,14 +207,31 @@ export function withStoredFields<
   fields: readonly string[],
   stored?: { content: string; metadata: Record<string, unknown> },
 ): T {
+  return withFields(written, fields, stored?.metadata ?? {}, () =>
+    storedHeader(stored),
+  );
+}
+
+/**
+ * A written record with the given fields as these values state them, in its
+ * metadata and in the header of its document: absent where they state none.
+ */
+export function withFields<
+  T extends { content: string; metadata: Record<string, unknown> },
+>(
+  written: T,
+  fields: readonly string[],
+  values: Record<string, unknown>,
+  headerValues: () => Record<string, unknown>,
+): T {
   if (fields.length === 0) return written;
-  const metadata = withKeysOf(written.metadata, fields, stored?.metadata ?? {});
+  const metadata = withKeysOf(written.metadata, fields, values);
   const document = readMarkdownFrontmatter(written.content);
   const header = recordSchema.safeParse(document.data);
   // A body alone states no header: its fields are the metadata's to write.
   const kept =
     header.success && Object.keys(header.data).length > 0
-      ? withKeysOf(header.data, fields, storedHeader(stored))
+      ? withKeysOf(header.data, fields, headerValues())
       : undefined;
   return {
     ...written,

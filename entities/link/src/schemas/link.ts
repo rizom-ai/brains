@@ -45,6 +45,7 @@ type LinkFrontmatterSchema = z.ZodObject<{
   description: z.ZodOptional<z.ZodString>;
   capturedAt: z.ZodString;
   source: LinkSourceSchema;
+  processingError: z.ZodOptional<z.ZodString>;
 }>;
 
 export const linkFrontmatterSchema: LinkFrontmatterSchema = z.object({
@@ -54,6 +55,8 @@ export const linkFrontmatterSchema: LinkFrontmatterSchema = z.object({
   description: z.string().optional().meta({ studioColumn: "excerpt" }),
   capturedAt: z.string().datetime().meta({ studioWidget: "provenance" }),
   source: linkSourceSchema.meta({ studioWidget: "provenance" }),
+  /** Why a failed link could not be captured, or not in full. */
+  processingError: z.string().optional().meta({ studioWidget: "provenance" }),
 });
 
 export type LinkFrontmatter = z.output<typeof linkFrontmatterSchema>;

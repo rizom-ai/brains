@@ -143,7 +143,7 @@ async function routeGeneration(
       }),
       job: {
         contract: imageGenerateJobContract,
-        data: { prompt, ...(title && { title }) },
+        data: { prompt, imageId: entityId, ...(title && { title }) },
       },
       attachment: buildPredictedImageAttachment(entityId),
     });
@@ -183,6 +183,7 @@ async function routeGeneration(
       contract: imageGenerateJobContract,
       data: {
         prompt,
+        imageId: entityId,
         ...(input.title && { title: input.title }),
         targetEntityType,
         targetEntityId: target.id,

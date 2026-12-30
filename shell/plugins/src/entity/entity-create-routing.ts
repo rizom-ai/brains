@@ -3,6 +3,7 @@ import {
   EntityWriteConflictError,
   createResultAttachmentSchema,
   discardUnqueued,
+  failWaitingEntry,
   internalFullScope,
   permissionToVisibilityScope,
   type ContentVisibility,
@@ -607,13 +608,16 @@ export class EntityCreateRouter {
     }
   }
 
-  /** Take back a placeholder this create wrote and no job will fill. */
+  /** Take back a placeholder this create wrote and no job will fill, or
+   * keep it, marked failed. */
   private async discardUnqueued(
     entityId: string,
     refusal: unknown,
+    keep = false,
   ): Promise<void> {
     const { entityService, entities, logger } = this.context;
-    await discardUnqueued(entityService, {
+    const settle = keep ? failWaitingEntry : discardUnqueued;
+    await settle(entityService, {
       entityType: this.entityType,
       id: entityId,
       adapter: entities.getAdapter(this.entityType),
@@ -798,7 +802,7 @@ export class EntityCreateRouter {
 
   /**
    * Queue a queued create's job and answer generating. A placeholder this
-   * create wrote is taken back when the job is refused.
+   * create wrote is taken back when the job is refused, or kept if it says so.
    */
   private async queueFill(
     queued: QueuedCreate,
@@ -811,7 +815,12 @@ export class EntityCreateRouter {
       executionContext,
       entityId,
     ).catch(async (error: unknown) => {
-      if (written) await this.discardUnqueued(entityId, error);
+      if (written)
+        await this.discardUnqueued(
+          entityId,
+          error,
+          queued.placeholder?.keepRefused,
+        );
       throw error;
     });
     return {

@@ -280,7 +280,7 @@ export {
   type EntityChangePayload,
 } from "./entity-event-channels";
 export { buildGenerationStubEntity } from "./generation-stub";
-export { discardUnqueued } from "./generation-discard";
+export { discardUnqueued, failWaitingEntry } from "./generation-discard";
 export {
   failedGeneration,
   generationMachine,

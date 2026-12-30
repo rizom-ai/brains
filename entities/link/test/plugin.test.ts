@@ -127,18 +127,17 @@ describe("the link create routes", () => {
       status: "pending",
       title: "anthropic.com",
       url: "https://anthropic.com/research",
-      description: "Link capture is in progress.",
+      description: "",
       capturedAt: expect.any(String),
       source: { ref: "matrix:!room:test", label: "#test" },
     });
-    expect(pending?.content).toBe(
-      "Pending link capture for https://anthropic.com/research.",
-    );
+    expect(pending?.content).toBe("");
     expect(pending?.visibility).toBe("shared");
     expect(await queued()).toEqual([
       {
         type: "link:capture",
         data: {
+          entityId: "anthropic-com-abdc4a",
           url: "https://anthropic.com/research",
           metadata: {
             interfaceId: "test",
@@ -165,6 +164,7 @@ describe("the link create routes", () => {
     });
     expect((await queued()).map(({ data }) => data)).toEqual([
       {
+        entityId: "anthropic-com-abdc4a",
         url: "https://anthropic.com/research",
         metadata: {
           interfaceId: "test",

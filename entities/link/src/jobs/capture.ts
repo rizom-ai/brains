@@ -20,6 +20,7 @@ import {
   type WriteOnCurrentOutcome,
 } from "@brains/utils/write-on-current";
 import { z } from "@brains/utils/zod";
+import { holdsNoText, ownDescription } from "../lib/capture-lines";
 import { linkMachine } from "../lib/link-machine";
 import { UrlFetcher } from "../lib/url-fetcher";
 import { UrlUtils } from "../lib/url-utils";
@@ -27,9 +28,13 @@ import {
   linkStatusSchema,
   type LinkMetadata,
   type LinkSource,
+  type LinkStatus,
   type linkMetadataSchema,
 } from "../schemas/link";
-import { linkExtractionSchema } from "../templates/extraction-template";
+import {
+  linkExtractionSchema,
+  type LinkExtractionResult,
+} from "../templates/extraction-template";
 
 type LinkDefinition = EntityDefinition<"link", typeof linkMetadataSchema>;
 
@@ -49,11 +54,16 @@ const linkCaptureMetadataSchema: z.ZodObject<{
 
 export type LinkCaptureMetadata = z.output<typeof linkCaptureMetadataSchema>;
 
-/** A capture: the URL, and where the request for it came from. */
+/**
+ * A capture: the URL, and where the request for it came from. Its link is
+ * the URL's own; naming it shows that this job is still to fill it.
+ */
 export const linkCaptureJobSchema: z.ZodObject<{
+  entityId: z.ZodOptional<z.ZodString>;
   url: z.ZodURL;
   metadata: z.ZodOptional<typeof linkCaptureMetadataSchema>;
 }> = z.object({
+  entityId: z.string().optional(),
   url: z.url(),
   metadata: linkCaptureMetadataSchema.optional(),
 });
@@ -151,6 +161,54 @@ function changeLink(
   });
 }
 
+/** The status a capture's step gives a link; none once it holds text of somebody's. */
+function capturedStatus(
+  link: LinkRecord,
+  step: LinkFinding["step"],
+): LinkStatus | undefined {
+  return holdsNoText(link)
+    ? linkMachine.next(link.metadata.status, step)
+    : undefined;
+}
+
+/**
+ * A link asked for again, when that changes it: one whose capture failed
+ * waits for it once more, and one somebody wrote in is their draft.
+ */
+function askedAgain(link: LinkRecord): LinkRecord | undefined {
+  const { processingError: _, ...metadata } = link.metadata;
+  if (metadata.status !== "pending" && metadata.status !== "failed")
+    return undefined;
+  const nobodys = holdsNoText(link);
+  const status = linkMachine.next(metadata.status, nobodys ? "retry" : "write");
+  return (
+    status && {
+      ...link,
+      content: nobodys ? "" : link.content,
+      metadata: {
+        ...metadata,
+        status,
+        description: ownDescription(metadata.description),
+      },
+    }
+  );
+}
+
+/** What an extraction did not find, after why where it says so. */
+function whyIncomplete(extraction: LinkExtractionResult): string {
+  const missing = (["title", "description", "summary"] as const).filter(
+    (field) => !extraction[field],
+  );
+  const listed = [missing.slice(0, -1).join(", "), ...missing.slice(-1)]
+    .filter(Boolean)
+    .join(" or ");
+  return (
+    [extraction.error.trim(), listed && `The page gave no ${listed}.`]
+      .filter(Boolean)
+      .join(" ") || "The page could not be read."
+  );
+}
+
 /**
  * Write what a capture found, and answer the link as it now is. One that was
  * there when the capture started is written only while it still waits for
@@ -173,7 +231,7 @@ async function saveLink(
     return { saved: true, metadata };
   }
   const outcome = await changeLink(link, context, entityId, (current) => {
-    const status = linkMachine.next(current.metadata.status, found.step);
+    const status = capturedStatus(current, found.step);
     return (
       status && {
         ...current,
@@ -187,7 +245,7 @@ async function saveLink(
   return { saved: outcome === "written", metadata: stored.metadata };
 }
 
-/** Mark a link still waiting for its capture failed, with why. */
+/** Mark a link still waiting for its capture failed, with why, and empty. */
 async function failLink(
   link: LinkDefinition,
   context: EntityJobHandleContext<LinkCaptureJobData>,
@@ -195,13 +253,17 @@ async function failLink(
 ): Promise<void> {
   const entityId = UrlUtils.generateEntityId(context.input.url);
   await changeLink(link, context, entityId, (current) => {
-    const status = linkMachine.next(current.metadata.status, "fail");
-    const description = `Could not capture link: ${reason}`;
+    const status = capturedStatus(current, "fail");
     return (
       status && {
         ...current,
-        content: description,
-        metadata: { ...current.metadata, status, description },
+        content: "",
+        metadata: {
+          ...current.metadata,
+          status,
+          description: ownDescription(current.metadata.description),
+          processingError: reason,
+        },
       }
     );
   });
@@ -227,23 +289,9 @@ async function capture(
     total: 100,
     message: "Checking for existing link",
   });
+  await changeLink(link, context, entityId, askedAgain);
   const existing = await context.entities.get(link, entityId);
-  const waits =
-    existing?.metadata.status === "failed"
-      ? (await changeLink(link, context, entityId, (current) => {
-          const status = linkMachine.next(current.metadata.status, "retry");
-          return (
-            status && {
-              ...current,
-              metadata: {
-                ...current.metadata,
-                status,
-                description: "Link capture is in progress.",
-              },
-            }
-          );
-        })) === "written"
-      : existing?.metadata.status === "pending";
+  const waits = existing?.metadata.status === "pending";
   if (existing && !waits) {
     runtime.logger.info("Link already captured, returning existing", {
       url,
@@ -266,6 +314,11 @@ async function capture(
 
   const source = linkSource(metadata);
   const capturedAt = new Date().toISOString();
+  // What a link that cannot be captured goes on saying of itself.
+  const known = {
+    title: existing?.metadata.title ?? new URL(url).hostname,
+    description: ownDescription(existing?.metadata.description),
+  };
 
   await progress.report({
     progress: PROGRESS_STEPS.FETCH,
@@ -283,8 +336,6 @@ async function capture(
       errorType: fetched.errorType,
       error: fetched.error,
     });
-    const title = new URL(url).hostname;
-    const error = `Could not capture link: ${fetched.error}`;
     const { saved, metadata: kept } = await saveLink(
       link,
       context,
@@ -292,8 +343,14 @@ async function capture(
       waits,
       {
         step: "fail",
-        content: error,
-        metadata: { title, url, description: error, capturedAt, source },
+        content: "",
+        metadata: {
+          ...known,
+          url,
+          capturedAt,
+          source,
+          processingError: fetched.error,
+        },
       },
     );
     return {
@@ -302,7 +359,7 @@ async function capture(
       title: kept.title,
       url,
       status: kept.status,
-      ...(saved && { error }),
+      ...(saved && { error: `Could not capture link: ${fetched.error}` }),
     };
   }
 
@@ -330,14 +387,14 @@ async function capture(
     message: "Processing extraction results",
   });
 
-  // Incomplete extraction: marked failed, with what it found.
+  // Incomplete extraction: marked failed, with what it found and what not.
+  // Its text stays empty, for somebody to write or a further try to fill.
   if (
     !extraction.success ||
     !extraction.title ||
     !extraction.description ||
     !extraction.summary
   ) {
-    const title = extraction.title || new URL(url).hostname;
     runtime.logger.info("Incomplete extraction, saving as failed", { url });
     await progress.report({
       progress: PROGRESS_STEPS.SAVE,
@@ -346,13 +403,15 @@ async function capture(
     });
     const { metadata: kept } = await saveLink(link, context, entityId, waits, {
       step: "fail",
-      content: extraction.summary,
+      content: "",
       metadata: {
-        title,
+        title: extraction.title || known.title,
         url,
-        description: extraction.description,
+        description:
+          extraction.description || extraction.summary || known.description,
         capturedAt,
         source,
+        processingError: whyIncomplete(extraction),
       },
     });
     await progress.report({

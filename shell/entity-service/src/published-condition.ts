@@ -35,6 +35,18 @@ export function publishedStatusCondition(gate?: PublishGate): SQL {
   return sql`(${statusExpr} = 'published' OR ${statusExpr} = 'active' OR ${statusExpr} IS NULL)`;
 }
 
+/** Whether a status counts as published, by the same gate. */
+export function countsAsPublished(
+  status: string | undefined,
+  gate?: PublishGate,
+): boolean {
+  if (gate && "except" in gate && gate.except.length > 0)
+    return status === undefined || !gate.except.includes(status);
+  if (gate && !("except" in gate) && gate.length > 0)
+    return status !== undefined && gate.includes(status);
+  return status === undefined || status === "published" || status === "active";
+}
+
 /** Whether a type declared a gate of its own. */
 function declares(gate: PublishGate): boolean {
   return "except" in gate ? gate.except.length > 0 : gate.length > 0;

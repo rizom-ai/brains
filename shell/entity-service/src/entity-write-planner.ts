@@ -30,6 +30,7 @@ import {
 } from "./entity-write-contracts";
 import type { EntityWritePrecondition } from "./entity-write-state";
 import { withheldFields, withStoredFields } from "./frontmatter-extensions";
+import { takenOver, writesUngenerated } from "./generation-take-over";
 import {
   isSchemaPhaseValidationError,
   toEntityValidationError,
@@ -199,20 +200,27 @@ function quotedFrom(entry: FollowedEntry | undefined): readonly string[] {
   return entry?.as === "quote" ? (entry.stored?.brains ?? []) : [];
 }
 
-/**
- * The options of a write held to the entry it follows: a file that says
- * something else than what is stored is written back.
- */
+/** The options of a write whose file, if it says something else than what is stored, is written back. */
+function exportedIf<T extends UpdateEntityOptions>(
+  differs: boolean,
+  options: T | undefined,
+): T | undefined {
+  return options && differs
+    ? { ...options, persistenceOrigin: "ordinary" }
+    : options;
+}
+
+/** The options of a write held to the entry it follows. */
 function exportedAsHeld<T extends UpdateEntityOptions>(
   options: T | undefined,
   requested: BaseEntity,
   held: BaseEntity,
 ): T | undefined {
-  return options &&
-    (held.visibility !== requested.visibility ||
-      !sameBrains(held.fromBrains, requested.fromBrains))
-    ? { ...options, persistenceOrigin: "ordinary" }
-    : options;
+  return exportedIf(
+    held.visibility !== requested.visibility ||
+      !sameBrains(held.fromBrains, requested.fromBrains),
+    options,
+  );
 }
 
 export interface FoldRemoval {
@@ -433,6 +441,16 @@ export class EntityWritePlanner {
     return rows.at(0);
   }
 
+  /** An update as it is stored: its writer's own, once text of theirs is in it. */
+  private async asTheirOwn<T extends BaseEntity>(
+    entity: T,
+    options: UpdateEntityOptions | undefined,
+  ): Promise<T> {
+    if (options?.generationFailure || !writesUngenerated(entity)) return entity;
+    const stored = await this.storedText(entity);
+    return stored ? takenOver(this.entityRegistry, entity, stored) : entity;
+  }
+
   /** Who the stored row is kept for and written from, when it is stored. */
   private async storedPolicy(
     entity: BaseEntity,
@@ -508,10 +526,11 @@ export class EntityWritePlanner {
         ? await this.storedContent(entity)
         : undefined,
     );
+    const own = await this.asTheirOwn(current, options);
     const updatedEntity = {
-      ...current,
+      ...own,
       updated: new Date().toISOString(),
-      contentHash: computeContentHash(current.content),
+      contentHash: computeContentHash(own.content),
     };
 
     const requested = this.entityRegistry.validateEntity(
@@ -623,7 +642,12 @@ export class EntityWritePlanner {
       stale: false,
       plan: {
         entity: validatedEntity,
-        options: exportedAsHeld(options, requested, held),
+        options: exportedAsHeld(
+          // Its file still says that nothing could be written.
+          exportedIf(own !== current, options),
+          requested,
+          held,
+        ),
         precondition,
         fold,
         receipt,

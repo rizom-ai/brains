@@ -20,6 +20,7 @@ describe("a link in Studio", () => {
     ).toEqual({
       capturedAt: "provenance",
       source: "provenance",
+      processingError: "provenance",
     });
   });
 });

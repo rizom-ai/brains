@@ -10,7 +10,10 @@ import type {
 } from "@brains/contracts";
 import type { EntityMutationReceiptKey } from "./entity-mutation-receipt";
 
-/** What a placeholder is to be filled from. */
+/**
+ * What a placeholder is to be filled from: what the brain writes itself, or
+ * what a person gave it, a file or an address.
+ */
 export type StubSource = "generation" | "upload";
 
 /**

@@ -50,6 +50,11 @@ export interface QueuedCreate {
         readonly metadata: Readonly<Record<string, unknown>>;
         /** What fills it, when it holds nothing until then. */
         readonly generationStub?: StubSource;
+        /**
+         * It names what the person gave, such as an address: when its job is
+         * refused it stays, marked failed. Unset, an empty one is taken back.
+         */
+        readonly keepRefused?: boolean | undefined;
         /** Unset, the store's default; set, a record that exists at another is refused. */
         readonly visibility?: EntityVisibility | undefined;
         /**

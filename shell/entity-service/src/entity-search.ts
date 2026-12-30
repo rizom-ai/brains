@@ -396,10 +396,16 @@ export class EntitySearch {
     return this.mapSearchResults(results, query);
   }
 
+  /**
+   * What a generation is still to write, and what it failed to write, hold
+   * nothing to find. An entry marked failed that is not the brain's own
+   * placeholder holds somebody's text, as a post whose publication failed.
+   */
   private buildGenerationStatusConditions(includeUngenerated: boolean): SQL[] {
     if (includeUngenerated) return [];
+    const status = sql`json_extract(${entities.metadata}, '$.status')`;
     return [
-      sql`(json_extract(${entities.metadata}, '$.status') IS NULL OR json_extract(${entities.metadata}, '$.status') NOT IN ('generating', 'failed'))`,
+      sql`(${status} IS NOT 'generating' AND (${status} IS NOT 'failed' OR ${entities.generationStub} IS NULL))`,
     ];
   }
 

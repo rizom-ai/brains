@@ -324,6 +324,39 @@ describe("failed generation retention", () => {
     setSystemTime(now + hour + month);
     expect(await service.expireGenerationStubs(noChat)).toBe(2);
   });
+  test("marks what a person gave failed too, and never removes it", async () => {
+    const { entityService: service, jobQueueService: jobs } = ctx;
+    const given = { source: "upload", status: "pending" } as const;
+    await allocate("lost-file", { ...given, upload: true });
+    await allocate("queued-file", { ...given, upload: true });
+    await allocate("lost-address", given);
+    await jobs.enqueue({
+      type: "test:generation",
+      data: { entityId: "queued-file" },
+    });
+
+    setSystemTime(now + hour - 1);
+    await service.expireGenerationStubs(noChat);
+    expect((await read("lost-file")).metadata["status"]).toBe("pending");
+
+    setSystemTime(now + hour);
+    await service.expireGenerationStubs(noChat);
+    const failed = {
+      status: "failed",
+      processingError: expect.stringContaining("never started"),
+    };
+    expect((await read("lost-file")).metadata).toMatchObject({
+      ...failed,
+      sourceUploadId: "file",
+    });
+    expect((await read("lost-address")).metadata).toMatchObject(failed);
+    expect((await read("queued-file")).metadata["status"]).toBe("pending");
+
+    setSystemTime(now + hour + 2 * month);
+    expect(await service.expireGenerationStubs(noChat)).toBe(0);
+    expect((await read("lost-file")).metadata).toMatchObject(failed);
+    expect((await read("lost-address")).metadata).toMatchObject(failed);
+  });
   test("starts at failure, not allocation, and deletes through the export journal", async () => {
     const service = ctx.entityService;
     await allocate("late");
