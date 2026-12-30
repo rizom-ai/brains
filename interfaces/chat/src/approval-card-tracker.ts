@@ -5,6 +5,7 @@ import {
 } from "@brains/sdk/internal/interface-runtime";
 import type { SentMessage } from "chat";
 import type { ChatCardBuilder } from "./chat-cards";
+import type { ChatCardOutput } from "./chat-output";
 import type { ChatThread } from "./types";
 
 interface ApprovalCardTrackerDeps {
@@ -14,6 +15,9 @@ interface ApprovalCardTrackerDeps {
     threadId: string,
     messageId: string,
   ) => Promise<void>;
+  logger: {
+    debug: (message: string, context?: Record<string, unknown>) => void;
+  };
 }
 
 interface TrackedCard {
@@ -27,6 +31,9 @@ interface TrackedCard {
  * later confirm/cancel can edit it in place to its resolved state. Keyed by
  * conversation + approval id. Extracted from the chat interface; adapter-specific
  * component cleanup is injected.
+ *
+ * The action has run by the time its card is edited, so a card the platform
+ * will not change is not an error here: whoever asked is told in the thread.
  */
 export class ApprovalCardTracker {
   private readonly deps: ApprovalCardTrackerDeps;
@@ -78,38 +85,47 @@ export class ApprovalCardTracker {
    * for: people may read along now who could not when it was asked.
    */
   async expire(conversationId: string, approvalId: string): Promise<void> {
-    const tracked = this.take(conversationId, approvalId);
-    if (!tracked) return;
-    await tracked.message.edit({
+    await this.close(conversationId, approvalId, () => ({
       card: this.deps.cardBuilder.buildExpiredApprovalCard(),
       fallbackText: "Approval expired",
-    });
-    await this.deps.clearMessageComponents(
-      tracked.threadId,
-      tracked.message.id,
-    );
+    }));
   }
 
+  /** Whether the card now says what came of the approval. */
   async resolve(
     conversationId: string,
     approvalId: string,
     resolution: { title: string; detail: string },
   ): Promise<boolean> {
-    const tracked = this.take(conversationId, approvalId);
-    if (!tracked) return false;
-    await tracked.message.edit({
+    return this.close(conversationId, approvalId, ({ summary }) => ({
       card: this.deps.cardBuilder.buildResolvedApprovalCard(
-        tracked.summary,
+        summary,
         resolution,
       ),
-      fallbackText: `${resolution.title}: ${tracked.summary}${
+      fallbackText: `${resolution.title}: ${summary}${
         resolution.title === "Action failed" ? `\n${resolution.detail}` : ""
       }`,
-    });
-    await this.deps.clearMessageComponents(
-      tracked.threadId,
-      tracked.message.id,
-    );
+    }));
+  }
+
+  private async close(
+    conversationId: string,
+    approvalId: string,
+    closed: (card: TrackedCard) => ChatCardOutput,
+  ): Promise<boolean> {
+    const tracked = this.take(conversationId, approvalId);
+    if (!tracked) return false;
+    const { message, threadId } = tracked;
+    try {
+      await message.edit(closed(tracked));
+    } catch (error) {
+      this.deps.logger.debug("Could not close an approval card", {
+        error,
+        threadId,
+      });
+      return false;
+    }
+    await this.deps.clearMessageComponents(threadId, message.id);
     return true;
   }
 

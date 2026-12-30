@@ -31,7 +31,7 @@ describe("the patched Matrix adapter's saved session", () => {
 });
 
 describe("the patched Matrix adapter's rooms", () => {
-  it("are direct chats by who is in them, and are reported once joined", async () => {
+  it("are direct chats by who is in them, and are reported once joined, or not", async () => {
     const run = Bun.spawn(
       ["bun", join(import.meta.dir, "fixtures", "matrix-adapter-rooms.ts")],
       { stdout: "pipe", stderr: "ignore" },
@@ -40,7 +40,14 @@ describe("the patched Matrix adapter's rooms", () => {
     expect(await run.exited).toBe(0);
     expect(JSON.parse(lines.at(-1) ?? "")).toEqual({
       direct: [true, false, false],
-      events: ["join !new:brain.test", "joined !new:brain.test"],
+      events: [
+        "join !new:brain.test",
+        "joined !new:brain.test",
+        "join !direct:brain.test",
+        "the list is refused",
+        "joined !direct:brain.test",
+        "failed !closed:brain.test",
+      ],
     });
   });
 });

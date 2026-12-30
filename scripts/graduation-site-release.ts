@@ -11,6 +11,7 @@
  */
 import { getErrorMessage } from "@brains/utils/error";
 import { z } from "@brains/utils/zod";
+import { dispatchOnMain } from "./lib/dispatch-workflow";
 import {
   publishGraduationSiteLane,
   type WorkflowRuns,
@@ -68,19 +69,7 @@ const runs: WorkflowRuns = {
     const found = listed.find((listedRun) => listedRun.displayTitle === title);
     return found === undefined ? undefined : String(found.databaseId);
   },
-  dispatch: async (workflowFile, inputs) => {
-    await gh([
-      "workflow",
-      "run",
-      workflowFile,
-      "--ref",
-      "main",
-      ...Object.entries(inputs).flatMap(([name, value]) => [
-        "-f",
-        `${name}=${value}`,
-      ]),
-    ]);
-  },
+  dispatch: dispatchOnMain,
   succeeded: async (runId) =>
     (await run(["gh", "run", "watch", runId, "--exit-status"], "inherit"))
       .exitCode === 0,
