@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1300
+
+### Patch Changes
+
+- [#2132](https://github.com/rizom-ai/brains/pull/2132) [`032f894`](https://github.com/rizom-ai/brains/commit/032f8942677ef39a372c858d4bcd52c7299ee6b0) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Draw Mermaid diagrams in Studio: in the writing view, in records shared with you and in Chat.
+
 ## 0.2.0-alpha.1299
 
 ### Patch Changes

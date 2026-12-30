@@ -6,8 +6,12 @@ import { z } from "@brains/utils/zod";
 const packageSchema = z.object({
   name: z.string().min(1),
   version: z.string().min(1),
-  license: z.string().min(1),
+  license: z.string().min(1).optional(),
 });
+
+// These name their license only in the license file they ship, not in
+// package.json. Read the file before adding one.
+const named = new Map([["khroma", "MIT"]]);
 
 // These tarballs don't include a top-level license file. Preserve the
 // notices from their upstream licenses or READMEs alongside the terms.
@@ -42,6 +46,7 @@ const supplements = new Map([
     "https-proxy-agent",
     "Copyright (c) 2013 Nathan Rajlich <nathan@tootallnate.net>",
   ],
+  ["fastdom", "Copyright (c) 2016 Wilson Page <wilsonpage@me.com>"],
   ["http_ece", "Copyright (c) 2015 Martin Thomson"],
   [
     "@beeper/chat-adapter-matrix",
@@ -70,9 +75,15 @@ function uiPackages(root: string): string[] {
 }
 
 function packageNotice(directory: string): string {
-  const { name, version, license } = packageSchema.parse(
+  const {
+    name,
+    version,
+    license = named.get(name),
+  } = packageSchema.parse(
     JSON.parse(readFileSync(join(directory, "package.json"), "utf8")),
   );
+  if (!license)
+    throw new Error(`Check the unnamed license of ${name}@${version}`);
   const files = readdirSync(directory, { withFileTypes: true })
     .filter(
       (entry) =>

@@ -1,5 +1,22 @@
 # @brains/studio
 
+## 0.2.0-alpha.1300
+
+### Patch Changes
+
+- [#2132](https://github.com/rizom-ai/brains/pull/2132) [`032f894`](https://github.com/rizom-ai/brains/commit/032f8942677ef39a372c858d4bcd52c7299ee6b0) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Draw Mermaid diagrams in Studio: in the writing view, in records shared with you and in Chat.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1300
+  - @brains/app-ui-react@0.2.0-alpha.1300
+  - @brains/brand-rizom@0.2.0-alpha.1300
+  - @brains/console-theme@0.2.0-alpha.1300
+  - @brains/contracts@0.2.0-alpha.1300
+  - @brains/document@0.2.0-alpha.1300
+  - @brains/installable@0.2.0-alpha.1300
+  - @brains/operator-view-react@0.2.0-alpha.1300
+  - @brains/project-evidence@0.2.0-alpha.1300
+  - @brains/utils@0.2.0-alpha.1300
+
 ## 0.2.0-alpha.1299
 
 ### Patch Changes
