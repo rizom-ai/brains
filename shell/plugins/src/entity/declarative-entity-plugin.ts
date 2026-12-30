@@ -439,7 +439,9 @@ class DeclarativeEntityPlugin extends PluginCore<
     // Built once, with the plugin's logger and messaging, when the runtime builds it.
     const provider = publishProvider(this.host);
     this.registerAnalyticsReports();
-    const widgets = this.widgets.boundWidgets(this.host);
+    const widgets = this.widgets.boundWidgets(this.host, async (ruleId) =>
+      this.shellForOwnRule(ruleId).getProjectionRuleStanding(ruleId),
+    );
     this.registerInboxSource();
     this.releases = [
       ...this.answerEntityContracts(),
@@ -787,11 +789,15 @@ class DeclarativeEntityPlugin extends PluginCore<
     ruleId: string,
     options?: { readonly inputs?: readonly ProjectionWaveInput[] },
   ): Promise<readonly ProjectionWriteIntent[]> {
+    return this.shellForOwnRule(ruleId).runProjectionRule(ruleId, options);
+  }
+
+  private shellForOwnRule(ruleId: string): IShell {
     const shell = this.scopedShell;
     if (!shell || !this.projectionRules.some(({ id }) => id === ruleId)) {
       throw new Error(`Unknown projection rule "${ruleId}" for ${this.id}`);
     }
-    return shell.runProjectionRule(ruleId, options);
+    return shell;
   }
 
   /**

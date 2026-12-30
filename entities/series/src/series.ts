@@ -30,6 +30,9 @@ function seriesDocument(
       ...(metadata.coverImageId !== null && {
         coverImageId: metadata.coverImageId,
       }),
+      ...(metadata.generatedDescriptionHash !== undefined && {
+        generatedDescriptionHash: metadata.generatedDescriptionHash,
+      }),
     },
   };
 }
@@ -57,6 +60,9 @@ export const series: EntityDefinition<"series", typeof seriesMetadataSchema> =
             title: parsed.title,
             slug: parsed.slug,
             coverImageId: parsed.coverImageId,
+            ...(parsed.generatedDescriptionHash !== undefined && {
+              generatedDescriptionHash: parsed.generatedDescriptionHash,
+            }),
           },
         };
       },

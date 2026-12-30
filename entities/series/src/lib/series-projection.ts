@@ -1,4 +1,8 @@
-import { formatVoiceGuidance, styleGuideFromRecord } from "@brains/contracts";
+import {
+  formatVoiceGuidance,
+  isVisibleWithinScope,
+  styleGuideFromRecord,
+} from "@brains/contracts";
 import {
   defineProjectionRule,
   z,
@@ -10,7 +14,11 @@ import {
   readMarkdownFrontmatter,
 } from "@brains/utils/markdown-frontmatter";
 import { slugify } from "@brains/utils/string-utils";
-import { createSeriesBodyFormatter, seriesBodyText } from "../schemas/series";
+import {
+  createSeriesBodyFormatter,
+  seriesBodyText,
+  seriesTextHash,
+} from "../schemas/series";
 import { getSeriesName } from "./series-metadata";
 
 const seriesMemberSchema = z.object({
@@ -26,12 +34,21 @@ const existingSeriesSchema = z.object({
   title: z.string(),
   slug: z.string(),
   visibility: z.enum(["public", "shared", "restricted"]),
-  hasDescription: z.boolean(),
+  created: z.string(),
+  /** Whose writing it holds. The brain's, once edited, is a person's. */
+  writtenBy: z.enum(["nobody", "brain", "person"]),
 });
+
+type ExistingSeries = z.output<typeof existingSeriesSchema>;
 
 const seriesProjectionInputSchema = z.object({
   members: z.array(seriesMemberSchema),
   existingSeries: z.array(existingSeriesSchema),
+  /**
+   * The series the posts changed since the last run are in now, named only
+   * when a series has lost its last post: where that post may have gone.
+   */
+  joinedSeries: z.array(z.string()),
   voiceGuidance: z.string(),
 });
 
@@ -54,22 +71,43 @@ function memberInput(entity: {
   };
 }
 
+/** What a stored series keeps in its frontmatter beside its name. */
+const seriesKeepsSchema = z.object({
+  coverImageId: z.string().optional().catch(undefined),
+  generatedDescriptionHash: z.string().optional().catch(undefined),
+});
+
+type SeriesKeeps = z.output<typeof seriesKeepsSchema>;
+
+function seriesKeeps(series: { content: string } | undefined): SeriesKeeps {
+  return series
+    ? seriesKeepsSchema.parse(readMarkdownFrontmatter(series.content).data)
+    : {};
+}
+
 /**
- * Whether a stored series holds writing, its own or its owner's: one that
- * does is kept as written, and only one without any is described.
+ * Whose writing a stored series holds: one with any is kept as written, and
+ * only one without is described.
  */
-function hasSeriesDescription(content: string): boolean {
-  return seriesBodyText(readMarkdownFrontmatter(content).content).length > 0;
+function seriesWriter(series: {
+  content: string;
+}): ExistingSeries["writtenBy"] {
+  const body = readMarkdownFrontmatter(series.content).content;
+  if (seriesBodyText(body).length === 0) return "nobody";
+  return seriesKeeps(series).generatedDescriptionHash === seriesTextHash(body)
+    ? "brain"
+    : "person";
 }
 
 async function selectSeriesInput(
+  trigger: Parameters<ProjectionRule["selectInput"]>[0],
   context: Parameters<ProjectionRule["selectInput"]>[1],
 ): Promise<SeriesProjectionInput> {
   const entityTypes = context.entities
     .getEntityTypes()
     .filter((entityType) => entityType !== "series")
     .sort();
-  const members = (
+  const entities = (
     await Promise.all(
       entityTypes.map(async (entityType) =>
         context.entities.listEntities({
@@ -77,8 +115,8 @@ async function selectSeriesInput(
         }),
       ),
     )
-  )
-    .flat()
+  ).flat();
+  const members = entities
     .map(memberInput)
     .filter((member): member is NonNullable<typeof member> => member !== null)
     .sort(
@@ -104,10 +142,32 @@ async function selectSeriesInput(
         title: parsedMetadata.title,
         slug: parsedMetadata.slug,
         visibility: entity.visibility,
-        hasDescription: hasSeriesDescription(entity.content),
+        created: entity.created,
+        writtenBy: seriesWriter(entity),
       };
     })
     .sort((left, right) => left.id.localeCompare(right.id));
+  const activeIds = new Set(
+    members.map(({ seriesName }) => slugify(seriesName)),
+  );
+  const changed = new Set(
+    trigger.inputs.map(({ sourceType, sourceId }) =>
+      JSON.stringify([sourceType, sourceId]),
+    ),
+  );
+  const joinedSeries = existingSeries.every(({ id }) => activeIds.has(id))
+    ? []
+    : [
+        ...new Set(
+          entities
+            .filter(({ entityType, id }) =>
+              changed.has(JSON.stringify([entityType, id])),
+            )
+            .map((entity) => getSeriesName(entity))
+            .filter((name) => name !== undefined)
+            .map((name) => slugify(name)),
+        ),
+      ].sort();
   const styleGuideEntity = await context.entities.getEntity({
     entityType: "style-guide",
     id: "style-guide",
@@ -121,42 +181,65 @@ async function selectSeriesInput(
         ),
       )
     : "";
-  return { members, existingSeries, voiceGuidance };
+  return { members, existingSeries, joinedSeries, voiceGuidance };
 }
 
 /**
- * The cover a stored series names in its frontmatter. The series' metadata
- * carries it too, and an upsert names it so the written metadata keeps it.
- */
-function storedCoverImageId(content: string | undefined): string | null {
-  if (content === undefined) return null;
-  const cover = z
-    .looseObject({ coverImageId: z.string().optional() })
-    .safeParse(readMarkdownFrontmatter(content).data);
-  return cover.success ? (cover.data.coverImageId ?? null) : null;
-}
-
-/**
- * The series a new name renames: when one stored series has lost every
- * member and one name has no series yet, the members moved from the one to
- * the other, and the new series carries what was written in the old before
- * the old is deleted. More of either cannot be paired, so none are.
+ * The series a stored one was renamed to, once its last member has left: the
+ * one name without a series yet, or else the one series its last members
+ * joined that is newer than it and holds nothing a person wrote. It carries
+ * what was written in the old before the old is deleted. More than one of
+ * either cannot be paired, so none are.
  */
 function renamedSeries(
-  existingSeries: SeriesProjectionInput["existingSeries"],
+  { existingSeries, joinedSeries }: SeriesProjectionInput,
   activeIds: ReadonlySet<string>,
-): ReadonlyMap<string, SeriesProjectionInput["existingSeries"][number]> {
-  const existingIds = new Set(existingSeries.map((series) => series.id));
-  const orphans = existingSeries.filter((series) => !activeIds.has(series.id));
-  const unstored = [...activeIds].filter((id) => !existingIds.has(id));
-  const [orphan] = orphans;
-  const [newId] = unstored;
-  return orphans.length === 1 &&
-    unstored.length === 1 &&
-    orphan !== undefined &&
-    newId !== undefined
+): ReadonlyMap<string, ExistingSeries> {
+  const existingById = new Map(
+    existingSeries.map((series) => [series.id, series]),
+  );
+  const [orphan, ...otherOrphans] = existingSeries.filter(
+    (series) => !activeIds.has(series.id),
+  );
+  if (!orphan || otherOrphans.length > 0) return new Map();
+  const unstored = [...activeIds].filter((id) => !existingById.has(id));
+  const begun = joinedSeries.filter((id) => {
+    const series = existingById.get(id);
+    return (
+      series !== undefined &&
+      series.writtenBy !== "person" &&
+      Date.parse(series.created) > Date.parse(orphan.created)
+    );
+  });
+  const [newId, ...otherIds] = unstored.length > 0 ? unstored : begun;
+  return newId !== undefined && otherIds.length === 0
     ? new Map([[newId, orphan]])
     : new Map();
+}
+
+/** The more private of two series' visibilities, so a rename widens neither. */
+function renamedVisibility(
+  existing: ExistingSeries | undefined,
+  renamed: ExistingSeries | undefined,
+): ExistingSeries["visibility"] {
+  if (!existing || !renamed) {
+    return (existing ?? renamed)?.visibility ?? "public";
+  }
+  return isVisibleWithinScope(existing.visibility, renamed.visibility)
+    ? renamed.visibility
+    : existing.visibility;
+}
+
+/** A person's text before the brain's, and the series' own before the old one's. */
+function describedSeries(
+  existing: ExistingSeries | undefined,
+  renamed: ExistingSeries | undefined,
+): ExistingSeries | undefined {
+  return [
+    renamed?.writtenBy === "person" ? renamed : undefined,
+    existing,
+    renamed,
+  ].find((series) => series !== undefined && series.writtenBy !== "nobody");
 }
 
 async function deriveSeries(
@@ -178,8 +261,36 @@ async function deriveSeries(
   const activeIds = new Set(
     [...membersBySeries.keys()].map((seriesName) => slugify(seriesName)),
   );
-  const renamedFrom = renamedSeries(input.existingSeries, activeIds);
+  const renamedFrom = renamedSeries(input, activeIds);
   const intents: ProjectionWriteIntent[] = [];
+
+  const generateDescription = async (
+    seriesName: string,
+    members: typeof input.members,
+  ): Promise<string> => {
+    const memberSummaries = members.map(
+      (member) => `- "${member.title ?? member.id}": ${member.excerpt ?? ""}`,
+    );
+    const generated = await context.ai.generate(
+      {
+        prompt: `Series name: ${seriesName}\n\nContent in this series:\n${memberSummaries.join("\n")}`,
+        templateName: descriptionTemplate,
+        representedIdentity: "none",
+        ...(input.voiceGuidance && {
+          styleGuide: { voice: input.voiceGuidance },
+        }),
+      },
+      z.object({ description: z.string() }),
+    );
+    if (!generated.description) {
+      throw new Error(
+        `Failed to generate description for series: ${seriesName}`,
+      );
+    }
+    return createSeriesBodyFormatter(seriesName).format({
+      description: generated.description,
+    });
+  };
 
   for (const [seriesName, members] of [...membersBySeries.entries()].sort(
     ([left], [right]) => left.localeCompare(right),
@@ -187,58 +298,37 @@ async function deriveSeries(
     if (signal.aborted) throw signal.reason;
     const id = slugify(seriesName);
     const renamed = renamedFrom.get(id);
-    const existing = existingById.get(id) ?? renamed;
-    const coverImageId = storedCoverImageId(existing?.content);
-    let content =
-      renamed?.hasDescription === true
-        ? generateMarkdown(
-            {
-              title: seriesName,
-              slug: id,
-              ...(coverImageId !== null && { coverImageId }),
-            },
-            readMarkdownFrontmatter(renamed.content).content,
-          )
-        : existing?.content;
-
-    if (!content || !existing?.hasDescription) {
-      const memberSummaries = members.map(
-        (member) => `- "${member.title ?? member.id}": ${member.excerpt ?? ""}`,
-      );
-      const generated = await context.ai.generate(
-        {
-          prompt: `Series name: ${seriesName}\n\nContent in this series:\n${memberSummaries.join("\n")}`,
-          templateName: descriptionTemplate,
-          representedIdentity: "none",
-          ...(input.voiceGuidance && {
-            styleGuide: { voice: input.voiceGuidance },
-          }),
-        },
-        z.object({ description: z.string() }),
-      );
-      if (!generated.description) {
-        throw new Error(
-          `Failed to generate description for series: ${seriesName}`,
-        );
-      }
-      const body = createSeriesBodyFormatter(seriesName).format({
-        description: generated.description,
-      });
-      content = generateMarkdown({ title: seriesName, slug: id }, body);
-    }
+    const existing = existingById.get(id);
+    const described = describedSeries(existing, renamed);
+    const description = described
+      ? readMarkdownFrontmatter(described.content).content
+      : await generateDescription(seriesName, members);
+    const coverImageId =
+      seriesKeeps(existing).coverImageId ?? seriesKeeps(renamed).coverImageId;
+    const generatedDescriptionHash = described
+      ? seriesKeeps(described).generatedDescriptionHash
+      : seriesTextHash(description);
+    const metadata = {
+      title: seriesName,
+      slug: id,
+      ...(coverImageId !== undefined && { coverImageId }),
+      ...(generatedDescriptionHash !== undefined && {
+        generatedDescriptionHash,
+      }),
+    };
 
     intents.push({
       operation: "upsert",
       entity: {
         id,
         entityType: "series",
-        content,
-        metadata: {
-          title: seriesName,
-          slug: id,
-          ...(coverImageId !== null && { coverImageId }),
-        },
-        visibility: existing?.visibility ?? "public",
+        // A series that takes over nothing keeps its document as it is.
+        content:
+          existing && described === existing && !renamed
+            ? existing.content
+            : generateMarkdown(metadata, description),
+        metadata,
+        visibility: renamedVisibility(existing, renamed),
       },
     });
   }
@@ -270,7 +360,8 @@ export function createSeriesProjectionRule(
     sources: [{ kind: "entity", types: ["*"], excludeTypes: ["series"] }],
     targetType: "series",
     inputSchema: seriesProjectionInputSchema,
-    selectInput: async (_trigger, context) => selectSeriesInput(context),
+    selectInput: async (trigger, context) =>
+      selectSeriesInput(trigger, context),
     derive: (input, context, signal) =>
       deriveSeries(descriptionTemplate, input, context, signal),
   });

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
-import { mkdtemp, rm } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { lstat, mkdtemp, readdir, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -257,6 +258,64 @@ describe("createPageOcr", () => {
     await ocrWith("margin 40")(column);
 
     expect(recognised).toEqual(["margin 0", "margin 0", "margin 40"]);
+  });
+
+  it("puts a recognised page in the cache whole, never written in place", async () => {
+    const url = "https://archive.org/download/item/page/n3_w1600.jpg";
+    const key = createHash("sha256").update(`frak2021\n\n${url}`).digest("hex");
+    const name = `ocr-${key}.html`;
+    // Writing in place would follow the link and leave it standing; a
+    // finished file put in its place replaces it.
+    await symlink(join(cacheDir, "elsewhere"), join(cacheDir, name));
+
+    await createPageOcr({
+      cacheDir,
+      model: "frak2021",
+      fetchImage: async () => new Uint8Array([1]),
+      recognise: async () => tesseractPage("page"),
+    })(url);
+
+    expect((await lstat(join(cacheDir, name))).isFile()).toBe(true);
+    expect(await readdir(cacheDir)).toEqual([name]);
+  });
+
+  it("fetches a model once for pages read at the same time, each waiting until it is whole", async () => {
+    const asked: string[] = [];
+    const arrival = Promise.withResolvers<Uint8Array>();
+    const fetchModel = (url: string): Promise<Uint8Array> => {
+      asked.push(url);
+      return arrival.promise;
+    };
+    const model = async (): Promise<Uint8Array> => {
+      const dir = await tessdataFor("frak2021", cacheDir, fetchModel);
+      return Bun.file(join(dir ?? "", "frak2021.traineddata")).bytes();
+    };
+
+    const reads = [model(), model(), model()];
+    await Bun.sleep(5);
+    arrival.resolve(new Uint8Array([7, 7]));
+
+    expect(await Promise.all(reads)).toEqual([
+      new Uint8Array([7, 7]),
+      new Uint8Array([7, 7]),
+      new Uint8Array([7, 7]),
+    ]);
+    expect(asked).toHaveLength(1);
+    expect(await readdir(join(cacheDir, "tessdata"))).toEqual([
+      "frak2021.traineddata",
+    ]);
+  });
+
+  it("asks for a model again after a download that failed", async () => {
+    await expect(
+      tessdataFor("frak2021", cacheDir, async () => {
+        throw new Error("connection reset");
+      }),
+    ).rejects.toThrow("connection reset");
+
+    expect(
+      await tessdataFor("frak2021", cacheDir, async () => new Uint8Array([7])),
+    ).toBe(join(cacheDir, "tessdata"));
   });
 
   it("fetches a model Tesseract lacks once, and leaves its own models to it", async () => {
