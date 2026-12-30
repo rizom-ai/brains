@@ -12,7 +12,9 @@ type NewsletterSubscriberChangeSchema = z.ZodObject<
 
 /**
  * Add a reader to the brain's newsletter, or take one off. A reader whose
- * address the asker did not verify confirms by mail before anything changes.
+ * address the asker did not verify confirms by mail before anything changes,
+ * unless they are on the list already: then it is done, and the asker shows
+ * nobody that it was.
  */
 export const newsletterSubscriberChangeSchema: NewsletterSubscriberChangeSchema =
   z.strictObject({
@@ -59,4 +61,26 @@ export const newsletterSubscribersContract: BusContract<
   request: newsletterSubscriberChangeSchema,
   response: newsletterSubscriberChangeResultSchema,
   delivery: "request",
+});
+
+type NewsletterConfirmedSchema = z.ZodObject<
+  { email: z.ZodEmail },
+  z.core.$strict
+>;
+
+/**
+ * A reader followed the link the brain mailed them and is on the newsletter
+ * now, for a plugin that asked for them and was told they still had to
+ * confirm. It is their yes to the newsletter alone: nobody is put on another
+ * list by it.
+ */
+export const newsletterConfirmedContract: BusContract<
+  NewsletterConfirmedSchema,
+  z.ZodVoid,
+  "command"
+> = defineBusContract({
+  channel: "newsletter:confirmed",
+  request: z.strictObject({ email: z.email() }),
+  response: z.void(),
+  delivery: "command",
 });

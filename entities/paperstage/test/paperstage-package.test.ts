@@ -538,6 +538,25 @@ describe("the paperstage document", () => {
     });
   });
 
+  it("has an end only while it is a draft: published, it stays", () => {
+    const expiresAt = "2026-12-31T00:00:00.000Z";
+    const stated = { title: "Pitch", slug: "pitch", expiresAt };
+    const decoded = (status: string): string | undefined =>
+      paperstageMarkdown.decode({
+        content: "body",
+        frontmatter: { ...stated, status },
+      }).metadata.expiresAt;
+    expect(decoded("draft")).toBe(expiresAt);
+    expect(decoded("published")).toBeUndefined();
+    const written = (status: "draft" | "published"): unknown =>
+      paperstageMarkdown.encode?.({
+        content: "body",
+        metadata: { ...stated, status },
+      }).frontmatter["expiresAt"];
+    expect(written("draft")).toBe(expiresAt);
+    expect(written("published")).toBeUndefined();
+  });
+
   it("reads any well-formed stage and paper, and drops malformed ones", () => {
     expect(
       paperstageMarkdown.decode({

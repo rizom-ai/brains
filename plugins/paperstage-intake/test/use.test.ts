@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { createMemoryRuntimeStateNamespace } from "@brains/plugins/test";
 import { USE_EVENTS_PATH } from "@brains/paperstage-format";
+import { createSilentLogger } from "@brains/test-utils";
 import { z } from "@brains/utils/zod";
 import { OUTLINES_NAMESPACE } from "../src/outline";
 import {
@@ -316,6 +317,7 @@ describe("counting what the brain does", () => {
     const waitlist = new PaidWaitlist(
       {
         state: s.state,
+        logger: createSilentLogger(),
         changeList: async (): Promise<"unavailable"> => "unavailable",
       },
       () => NOON - 20 * DAY,

@@ -2,6 +2,8 @@
  * Editing a made paperstage and making one, in the editor. Part of the
  * editor's script, which runs it in its own scope.
  */
+import { machineSource } from "@brains/utils/state-machine";
+import { makingMachine } from "./making-machine";
 import {
   EDITOR_PAGE_PATH,
   EDIT_PATH,
@@ -83,14 +85,11 @@ export const MAKING_LOGIC: string = `  // Editing a made paperstage: its outline
         postJson("${EDIT_PATH}", secret ? { key: askedEdit, secret } : { key: askedEdit }).then(({ status, answer }) => {
           if (status === 401) return signIn(askedEdit);
           if (status !== 200) return sayEdit(EDIT_SAYS[answer.error] ?? EDIT_SAYS.failed);
-          text.value = answer.markdown;
+          putOutline(answer.markdown, "bring");
           baseline = answer.markdown;
           // Changes not yet saved, from before a reload, come back over it.
           const kept = keptDraft();
-          if (kept !== null && kept !== answer.markdown) {
-            text.value = kept;
-            saidDraftBack();
-          }
+          if (kept !== null) bringBack(kept);
           enterEdit({ key: askedEdit, version: answer.version, ...(secret ? { secret } : {}) });
           keepReady = true;
           play();
@@ -106,20 +105,28 @@ export const MAKING_LOGIC: string = `  // Editing a made paperstage: its outline
   };
   // One Make at a time: its buttons wait until the answer, and come back
   // when it fails or the page is shown again from the history.
-  const making = makeGuard();
-  let submitted = false;
-  const busyMaking = (on) => {
-    if (!on) making.done();
+  const MAKING = ${machineSource(makingMachine)};
+  let making = "ready";
+  const makingStep = (step) => {
+    const next = MAKING.next(making, step);
+    if (next === undefined) return false;
+    making = next;
     form.querySelectorAll('button[type="submit"]').forEach((button) => {
-      button.disabled = on;
-      button.toggleAttribute("aria-busy", on);
+      button.disabled = making !== "ready";
+      button.toggleAttribute("aria-busy", making !== "ready");
     });
+    return true;
   };
+  const tokenField = form.querySelector('input[name="token"]');
+  // A page drawn with a token was drawn again after a refusal: its outline
+  // went with that token.
+  if (tokenField?.value) sent = { token: tokenField.value, markdown: text.value };
   window.addEventListener("pageshow", (event) => {
     if (!event.persisted) return;
-    submitted = false;
     leaving = false;
-    busyMaking(false);
+    if (!makingStep("return")) return;
+    // The made talk's page forgot the draft: what was sent is made.
+    if (sent?.kept && keptDraft() === null) baseline = sent.markdown;
   });
   form.addEventListener("submit", (event) => {
     // Past the limit, Make says so here, before asking for anything.
@@ -132,11 +139,11 @@ export const MAKING_LOGIC: string = `  // Editing a made paperstage: its outline
       return;
     }
     if (!editing) {
-      const field = form.querySelector('input[name="token"]');
-      if (field && !field.value) {
+      // Another outline than the one a token went with needs its own.
+      if (tokenField && sent?.token === tokenField.value && sent.markdown !== text.value) tokenField.value = "";
+      if (tokenField && !tokenField.value) {
         event.preventDefault();
-        if (!making.start()) return;
-        busyMaking(true);
+        if (!makingStep("prepare")) return;
         sayEdit("");
         const submitter = event.submitter;
         fetch("${EDITOR_PAGE_PATH}/token", { method: "POST", cache: "no-store" })
@@ -148,32 +155,34 @@ export const MAKING_LOGIC: string = `  // Editing a made paperstage: its outline
           )
           .then(({ ok, answer }) => {
             if (!ok || typeof answer.token !== "string") {
-              busyMaking(false);
+              makingStep("refuse");
               return sayEdit(MAKE_SAYS[answer.error] ?? MAKE_SAYS.failed);
             }
-            field.value = answer.token;
+            tokenField.value = answer.token;
             form.requestSubmit(submitter && submitter.form === form ? submitter : undefined);
+            // Emptied or grown past the limit meanwhile, it did not go.
+            makingStep("refuse");
           })
           .catch(() => {
-            busyMaking(false);
+            makingStep("refuse");
             sayEdit(MAKE_SAYS.failed);
           });
         return;
       }
       // The post itself goes once; the page it leads to is the answer.
-      if (submitted) {
+      if (!makingStep("send")) {
         event.preventDefault();
         return;
       }
-      submitted = true;
       noteChange();
       if (changedHere && unsaved(text.value, baseline)) milestone('create-request');
-      making.start();
-      busyMaking(true);
+      // Kept with its token until the made talk's page forgets it.
+      const token = tokenField?.value ?? "";
+      sent = { token, markdown: text.value };
+      keepDraft();
+      sent.kept = keptDraft() !== null;
       leaving = true;
-      forgetDraft();
       // Made here: the token is this browser's proof, to edit it later.
-      const token = field?.value;
       if (token)
         try {
           localStorage.setItem(MADE, JSON.stringify([token, ...madeTokens().filter((kept) => kept !== token)].slice(0, 100)));
@@ -181,23 +190,27 @@ export const MAKING_LOGIC: string = `  // Editing a made paperstage: its outline
       return;
     }
     event.preventDefault();
-    if (!making.start()) return;
-    busyMaking(true);
+    if (!makingStep("save")) return;
     sayEdit("");
     const { key, version, secret } = editing;
-    postJson("${SAVE_PATH}", { key, version, markdown: text.value, ...(secret ? { secret } : {}) })
+    const markdown = text.value;
+    postJson("${SAVE_PATH}", { key, version, markdown, ...(secret ? { secret } : {}) })
       .then(({ status, answer }) => {
         if (status === 200) {
+          makingStep("finish");
+          // Back from the talk's page, the next save starts from this one.
+          editing = { ...editing, version: answer.version ?? version };
+          baseline = markdown;
           leaving = true;
           forgetDraft();
           return location.assign("${PASTE_PAGE_PATH}/" + key + (answer.review ? "?review=1" : ""));
         }
+        makingStep("refuse");
         if (status === 401) return signIn(key);
-        busyMaking(false);
         sayEdit(EDIT_SAYS[answer.error] ?? EDIT_SAYS.failed);
       })
       .catch(() => {
-        busyMaking(false);
+        makingStep("refuse");
         sayEdit(EDIT_SAYS.failed);
       });
   });`;

@@ -4,24 +4,26 @@ import { EDITOR_SCRIPT, renderEditor } from "../src/editor";
 import { DRAFT_LOGIC } from "../src/draft";
 import { PASTE_FORM } from "../src";
 
-interface Guard {
-  start(): boolean;
-  done(): void;
-  readonly busy: boolean;
+/** A kept draft: its words, whose they are, the visitor's own kept beside
+ * them, and the token they went to be made with. */
+interface Draft {
+  markdown: string;
+  whose: string;
+  mine: string[];
+  sent: string;
 }
 
 interface DraftLogic {
   KEPT_DRAFT: string;
   keptDraftKey: (edit: string) => string;
   unsaved: (value: string, baseline: string) => boolean;
-  keptDraftFor: (saved: unknown, edit: string, now: number) => string | null;
+  keptDraftFor: (saved: unknown, edit: string, now: number) => Draft | null;
   draftToKeep: (markdown: string, edit: string, now: number) => unknown;
-  makeGuard: () => Guard;
   writeFailTo: (fromStarter: boolean, typed: boolean) => "starter" | "drawer";
 }
 
 const logic: DraftLogic = new Function(
-  `${DRAFT_LOGIC}; return { KEPT_DRAFT, keptDraftKey, unsaved, keptDraftFor, draftToKeep, makeGuard, writeFailTo };`,
+  `${DRAFT_LOGIC}; return { KEPT_DRAFT, keptDraftKey, unsaved, keptDraftFor, draftToKeep, writeFailTo };`,
 )();
 
 const DAY = 86_400_000;
@@ -43,10 +45,12 @@ describe("the draft kept in this browser", () => {
 
   it("comes back for the same editor: a new talk's for a new talk, an edit's for that edit", () => {
     const fresh = logic.draftToKeep("# Mine", "", now);
-    expect(logic.keptDraftFor(fresh, "", now + DAY)).toBe("# Mine");
+    expect(logic.keptDraftFor(fresh, "", now + DAY)?.markdown).toBe("# Mine");
     expect(logic.keptDraftFor(fresh, "a".repeat(64), now)).toBeNull();
     const edit = logic.draftToKeep("# Edited", "b".repeat(64), now);
-    expect(logic.keptDraftFor(edit, "b".repeat(64), now)).toBe("# Edited");
+    expect(logic.keptDraftFor(edit, "b".repeat(64), now)?.markdown).toBe(
+      "# Edited",
+    );
     expect(logic.keptDraftFor(edit, "", now)).toBeNull();
     expect(logic.keptDraftKey("")).toBe(logic.KEPT_DRAFT);
     expect(logic.keptDraftKey("b".repeat(64))).not.toBe(logic.KEPT_DRAFT);
@@ -89,24 +93,6 @@ describe("the draft kept in this browser", () => {
     expect(editor()).toMatch(
       /<textarea name="markdown"[^>]*autocomplete="off"/,
     );
-  });
-});
-
-describe("Make, pressed twice", () => {
-  it("goes once: a second press while the first is on its way does nothing", () => {
-    const guard = logic.makeGuard();
-    expect(guard.start()).toBe(true);
-    expect(guard.busy).toBe(true);
-    expect(guard.start()).toBe(false);
-    guard.done();
-    expect(guard.busy).toBe(false);
-    expect(guard.start()).toBe(true);
-  });
-
-  it("disables the Make buttons while it goes, and frees them when it fails or the page comes back", () => {
-    expect(EDITOR_SCRIPT).toContain("making.start()");
-    expect(EDITOR_SCRIPT).toContain("button.disabled = on");
-    expect(EDITOR_SCRIPT).toContain('addEventListener("pageshow"');
   });
 });
 

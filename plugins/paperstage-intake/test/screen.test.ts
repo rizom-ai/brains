@@ -213,7 +213,7 @@ describe("the Screen panel", () => {
 
   it("plays a change once, so nothing cuts what the stage shows short", () => {
     expect(EDITOR_SCRIPT).toMatch(
-      /edited = true;\s+\/\/[^\n]*\n\s+clearTimeout\(timer\);\s+play\(\);/,
+      /changed\(\);\s+\/\/[^\n]*\n\s+clearTimeout\(timer\);\s+play\(\);/,
     );
   });
 

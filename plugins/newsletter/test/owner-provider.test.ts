@@ -1,9 +1,11 @@
 import { expect, it } from "bun:test";
 import {
+  createServicePluginContext,
   instantiatePluginPackageDefinition,
   SYSTEM_CHANNELS,
 } from "@brains/plugins";
 import {
+  newsletterSubscribersContract,
   publishRegisterContract,
   type PublishProvider,
 } from "@brains/contracts";
@@ -51,6 +53,14 @@ it("a registered publisher follows the current key, refuses a cross-provider cre
           data: [{ name: "example.org", status: "verified" }],
         });
       if (init?.method === "POST") return Response.json({ id: "sent" });
+      if (String(url).endsWith("/contacts/reader%40example.org"))
+        return Response.json({
+          id: "contact",
+          email: "reader@example.org",
+          unsubscribed: false,
+        });
+      if (String(url).includes("/contacts/reader%40example.org/segments"))
+        return Response.json({ data: [{ id: "segment" }] });
       return Response.json({ id: "segment" });
     }),
     { autoSendOnPublish: false },
@@ -115,6 +125,15 @@ it("a registered publisher follows the current key, refuses a cross-provider cre
   expect(await publisher.validateCredentials?.()).toBe(false);
   expect((await change("save", 0, save)).status).toBe(200);
   expect(await publisher.validateCredentials?.()).toBe(true);
+  // A plugin's sign-up for someone on the owner's list needs no mailed link.
+  const asked = await createServicePluginContext(
+    shell,
+    "paperstage-paste",
+  ).messaging.request(newsletterSubscribersContract, {
+    action: "subscribe",
+    email: "reader@example.org",
+  });
+  expect(asked).toMatchObject({ status: "answered", data: { status: "done" } });
   expect((await change("save", 1, { provider: "buttondown" })).status).toBe(
     422,
   );

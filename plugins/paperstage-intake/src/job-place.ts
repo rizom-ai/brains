@@ -12,6 +12,44 @@ export interface QueueReads {
   getActiveJobs(types?: string[]): Promise<QueuedJob[]>;
 }
 
+/** Finds a job by the key it was queued under, at `since` or after; undefined when there is none. */
+export type FindKeyed = (
+  key: string,
+  since: number,
+) => Promise<string | undefined>;
+
+/** The queue's latest jobs, as a key is looked for among them. */
+export interface LatestJobs {
+  getRecentJobs(
+    types?: string[],
+    limit?: number,
+  ): Promise<
+    readonly {
+      readonly id: string;
+      readonly createdAt: number;
+      readonly metadata: Readonly<Record<string, unknown>>;
+    }[]
+  >;
+}
+
+/** How many of the latest jobs are looked through for a key. */
+const LATEST = 500;
+
+/**
+ * The id of a job by its key, for one whose id was never written down: the
+ * brain stopped between queueing it and saying so.
+ */
+export function findKeyed(
+  jobs: LatestJobs,
+  types: readonly string[],
+): FindKeyed {
+  return async (key, since): Promise<string | undefined> =>
+    (await jobs.getRecentJobs([...types], LATEST)).find(
+      (job) =>
+        job.createdAt >= since && job.metadata["deduplicationKey"] === key,
+    )?.id;
+}
+
 /** Where a visitor's job stands: its status, and while it waits, how many
  * of its type wait ahead of it. */
 export interface JobPlace {

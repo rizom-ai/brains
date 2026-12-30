@@ -22,6 +22,10 @@
       "types": "./src/dashboard-appearance.ts",
       "default": "./src/dashboard-appearance.ts"
     },
+    "./newsletter-subscribers": {
+      "types": "./src/newsletter-subscribers.ts",
+      "default": "./src/newsletter-subscribers.ts"
+    },
     "./owner-capability": {
       "types": "./src/owner-capability.ts",
       "default": "./src/owner-capability.ts"

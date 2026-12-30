@@ -47,6 +47,8 @@ import {
   newsletterSubscribersContract,
   notificationsSendContract,
 } from "@brains/contracts";
+import { newsletterConfirmedContract } from "@brains/contracts/newsletter-subscribers";
+import { withinTime } from "@brains/utils/within-time";
 import { ownOrigins } from "./origins";
 import { insecurePage } from "./page";
 import { busPaidCalls } from "./paid-calls";
@@ -57,6 +59,7 @@ import { barSlots } from "./bar-slots";
 import { PaidWaitlist } from "./waitlist";
 import { PaperstageUse } from "./use";
 import { embedRoute, pastePageRoute, useTalkAt } from "./intake-pages";
+import { runChores, type Chore } from "./maintenance";
 import {
   applyClaim,
   applyClaims,
@@ -64,6 +67,9 @@ import {
   galleryActions,
   removeExpired,
 } from "./intake-claims";
+
+/** How long a stopping brain waits for what no visitor waits for. */
+const STOP_WAIT_MS = 10_000;
 
 /**
  * The try-it page: a visitor pastes an outline and gets a pasted paperstage at
@@ -103,7 +109,14 @@ export function createPaperstagePastePackage(): ServicePackageDefinition<
       const tidying = new OutlineTidying(tidyRuntime(runtime), Date.now);
       const inked = new InkedPictures(inkedRuntime(runtime));
       const editing = new PaperstageEditing(editRuntime(runtime, use), access);
-      const waitlist = new PaidWaitlist(accessRuntime(runtime));
+      const waitlist = new PaidWaitlist({
+        ...accessRuntime(runtime),
+        logger: runtime.logger,
+      });
+      // Someone on it who followed the newsletter's link is not mailed another.
+      runtime.answer(newsletterConfirmedContract, ({ request }) =>
+        waitlist.confirmed(request.email),
+      );
       // A deleted talk takes its pictures, drawn pieces and cover, whoever deleted it:
       // its expiry, its owner, or the brain's owner.
       runtime.listen(
@@ -114,6 +127,27 @@ export function createPaperstagePastePackage(): ServicePackageDefinition<
         },
         { mode: "observe" },
       );
+      const chores: Chore[] = [
+        {
+          name: "removing expired talks",
+          run: (signal) => removeExpired(runtime, signal),
+        },
+        // Drawn for no talk, or for one deleted before they went with it.
+        {
+          name: "removing unused drawings",
+          run: (signal) => sweepUnusedDrawings(runtime, signal),
+        },
+        // Draws that failed after their visitor left are not counted.
+        { name: "settling drawings", run: () => drawing.settleDraws() },
+        // Additions to the newsletter that waited for one to be set up.
+        { name: "adding to the newsletter", run: () => access.syncList() },
+        {
+          name: "adding the waitlist to the newsletter",
+          run: () => waitlist.syncList(),
+        },
+        // Counting what happens begins once the page is served.
+        { name: "starting to count use", run: () => use.start() },
+      ];
       return {
         routes: [
           pastePageRoute(runtime, {
@@ -142,19 +176,9 @@ export function createPaperstagePastePackage(): ServicePackageDefinition<
         stored: async (_form, id): Promise<void> => {
           await use.made(id).catch(() => undefined);
         },
-        maintain: async (signal): Promise<void> => {
-          await removeExpired(runtime, signal);
-          // Pictures drawn for no talk, or for one deleted before they went with it.
-          await sweepUnusedDrawings(runtime, signal);
-          // Draws that failed after their visitor left are not counted.
-          await drawing.settleDraws();
-          // Additions to the newsletter that waited for one to be set up.
-          await access.syncList();
-          // And the paid waitlist's.
-          await waitlist.syncList();
-          // Counting what happens begins once the page is served.
-          await use.start();
-        },
+        maintain: (signal) => runChores(chores, signal, runtime.logger),
+        // A sign-up not over by then is made by the maintenance.
+        shutdown: () => withinTime(STOP_WAIT_MS, () => waitlist.settled()),
       };
     },
   });
@@ -229,7 +253,17 @@ export function createPaperstageClaimPackage(): ServicePackageDefinition<
       stored: async (_form, id): Promise<void> => {
         await applyClaim(runtime, id);
       },
-      maintain: (signal) => applyClaims(runtime, signal),
+      maintain: (signal) =>
+        runChores(
+          [
+            {
+              name: "applying claims",
+              run: (stop) => applyClaims(runtime, stop),
+            },
+          ],
+          signal,
+          runtime.logger,
+        ),
       inbox: galleryActions(runtime),
     }),
   });

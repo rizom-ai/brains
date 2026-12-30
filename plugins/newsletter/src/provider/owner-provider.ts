@@ -218,6 +218,8 @@ export function ownerNewsletterPackage(
         signupConfirmation: () => run((client) => client.signupConfirmation()),
         createSubscriber: (subscriber) =>
           run((client) => client.createSubscriber(subscriber)),
+        isSubscribed: (email) =>
+          run(async (client) => (await client.isSubscribed?.(email)) ?? false),
         unsubscribe: (email) => run((client) => client.unsubscribe(email)),
         listSubscribers: (filters) =>
           run((client) => client.listSubscribers(filters)),

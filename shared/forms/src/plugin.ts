@@ -49,6 +49,9 @@ export interface FormPackageExtension<E extends BaseEntity = BaseEntity> {
   stored?: ((form: FormDefinition, id: string) => Promise<void>) | undefined;
   /** Its own recovery, run with the engine's maintenance. */
   maintain?: ((signal: AbortSignal) => Promise<void>) | undefined;
+  /** Waited for as the brain stops, after its forms closed: work of its own
+   * that no request waits for. */
+  shutdown?: (() => Promise<void>) | undefined;
   /** Its own jobs, beside the owner's alert. */
   jobs?: FirstPartyJobHandler[] | undefined;
   /** Its own pages, beside its forms', such as a page for each record. */
@@ -122,7 +125,10 @@ export function defineFormPackage<E extends BaseEntity>(
       });
       await forms.register(runtime);
       runtime.ready(() => forms.ready());
-      context.lifecycle.onCleanup(() => forms.shutdown());
+      context.lifecycle.onCleanup(async () => {
+        await forms.shutdown();
+        await extension.shutdown?.();
+      });
       return {
         forms,
         jobs: extension.jobs ?? [],

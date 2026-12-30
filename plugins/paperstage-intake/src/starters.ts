@@ -195,9 +195,8 @@ export const START_SCRIPT: string = String.raw`
   const starts = ${JSON.stringify(STARTS.map((entry) => entry.outline))};
   starter.querySelector('.ps-starts')?.addEventListener('click', (event) => {
     const choice = event.target.closest('[data-intent]');
-    if (!choice || starter.hidden) return;
+    if (!choice || starter.hidden || !putOutline(starts[Number(choice.dataset.intent)], "give")) return;
     close();
-    text.value = starts[Number(choice.dataset.intent)];
     baseline = text.value;
     edited = false;
     placeCaret(screenHome(text.value, 0));

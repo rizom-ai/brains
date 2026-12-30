@@ -21,6 +21,7 @@ import {
   inspectorPanel,
 } from "./inspector";
 import { DRAFT_LOGIC, LENGTH_LOGIC } from "./draft";
+import { OWN_WORDS_LOGIC } from "./own-words";
 import { HIGHLIGHT_CSS, HIGHLIGHT_LOGIC, HIGHLIGHT_SCRIPT } from "./highlight";
 import {
   DIRECTIONS_CSS,
@@ -101,7 +102,7 @@ ${HIGHLIGHT_LOGIC}
   const wordsMirror = form.querySelector("[data-words-mirror]");
   let wordsOn = false;
   const typingIn = () => document.activeElement === text || (wordsOn && document.activeElement === wordsField);
-${SHEET_LOGIC}${DRAFT_LOGIC}${LENGTH_LOGIC}
+${SHEET_LOGIC}${DRAFT_LOGIC}${OWN_WORDS_LOGIC}${LENGTH_LOGIC}
   // How long the outline is, beside it, once that is near the limit.
   const lengthCount = form.querySelector("[data-length-count]");
   const countLength = () => {
@@ -117,6 +118,10 @@ ${SHEET_LOGIC}${DRAFT_LOGIC}${LENGTH_LOGIC}
   let baseline = "";
   let keepReady = false;
   let leaving = false;
+  // What was last sent to be made, and the token it went with: the server
+  // takes that token for that outline alone, however often it is sent.
+  let sent = null;
+  const sentAsItIs = () => (sent !== null && sent.markdown === text.value ? { sent: sent.token } : {});
   const keptDraftNow = () => keptDraftKey(form.dataset.edit ?? "");
   const draftState = (message) => {
     for (const node of form.querySelectorAll('[data-draft-state]')) if(node.textContent!==message)node.textContent=message;
@@ -124,22 +129,54 @@ ${SHEET_LOGIC}${DRAFT_LOGIC}${LENGTH_LOGIC}
   // Page-local milestones only. A restored draft or untouched example is not
   // a change. No outline, talk key or visitor identifier leaves the page.
   let changedHere = false;
+  let edited = false;
+  // Whose words the outline holds, and the visitor's own to put back. What
+  // the page was drawn with is an outline the visitor sent before.
+  const words = ownWords();
+  words.typed(text.value);
+  // What runs once the visitor's own to put back are others than before.
+  const afterKeeping = [];
+  // The visitor changed the outline, by hand or with one of the tools.
+  const changed = () => {
+    edited = true;
+    words.typed(text.value);
+  };
+  // Another outline in the place of the one that stands: the visitor's own
+  // are kept first. Nothing to start from takes the place of words.
+  const putOutline = (outline, step) => {
+    if (!words.can(step)) return false;
+    words.keep(text.value);
+    text.value = outline;
+    words.step(step);
+    afterKeeping.forEach((run) => run());
+    return true;
+  };
   const milestone = (kind) => document.dispatchEvent(new CustomEvent('paperstage:use', {detail:{kind}}));
   const noteChange = () => {
     if (changedHere || form.dataset.edit || editing || !edited || !unsaved(text.value, baseline)) return;
     changedHere = true;
     milestone('first-change');
   };
-  // Once Make or Save is on its way, the draft is not kept again.
+  // Once Make or Save is on its way, the draft stays as it was kept then.
   const keepDraft = () => {
     if (!keepReady || leaving) return;
     noteChange();
+    const store = (more) =>
+      localStorage.setItem(keptDraftNow(), JSON.stringify(draftToKeep(text.value, form.dataset.edit ?? "", Date.now(), { whose: words.whose, ...sentAsItIs(), ...more })));
     try {
       if (unsaved(text.value, baseline))
-        localStorage.setItem(keptDraftNow(), JSON.stringify(draftToKeep(text.value, form.dataset.edit ?? "", Date.now())));
+        try {
+          store({ mine: words.kept });
+        } catch {
+          // No room for all of it: the outline itself comes first.
+          store({});
+        }
       else localStorage.removeItem(keptDraftNow());
       draftState(unsaved(text.value,baseline) ? 'Draft saved on this device' : '');
-    } catch { draftState('Draft not saved'); }
+    } catch {
+      // Private browsing, or a full browser: writing goes on, and says so.
+      draftState('Draft not saved');
+    }
   };
   const forgetDraft = () => {
     try {
@@ -164,10 +201,15 @@ ${SHEET_LOGIC}${DRAFT_LOGIC}${LENGTH_LOGIC}
   });
   // A draft brought back says so, with a way to start over.
   const draftBack = form.querySelector("[data-draft-back]");
-  const saidDraftBack = () => {
-    if (draftBack) draftBack.hidden = false;
-    const copy = form.querySelector("[data-example-copy]");
-    if (copy) copy.hidden = true;
+  const bringBack = (draft) => {
+    if (text.value !== draft.markdown) {
+      putOutline(draft.markdown, "bring");
+      if (draftBack) draftBack.hidden = false;
+      const copy = form.querySelector("[data-example-copy]");
+      if (copy) copy.hidden = true;
+    }
+    words.restore(draft);
+    afterKeeping.forEach((run) => run());
   };
   draftBack?.querySelector("[data-draft-fresh]")?.addEventListener("click", () => {
     forgetDraft();
@@ -388,7 +430,7 @@ ${REDRAW_LOGIC}
     if (!done) text.value = expected;
     placeCaret(caret);
     text.scrollTop = top;
-    edited = true;
+    changed();
     // Typed in, the change asked to play again soon: it plays now, once.
     clearTimeout(timer);
     play();
@@ -425,11 +467,11 @@ ${STARTER_LOGIC}
   });
   paperPick?.addEventListener("change", () => {
     setField("paper", paperPick.value);
-    edited = true;
+    changed();
     play();
   });
   text.addEventListener("input", () => {
-    edited = true;
+    changed();
     draftState('Saving draft…');
     if (draftBack) draftBack.hidden = true;
     countLength();
@@ -452,13 +494,20 @@ ${REDRAW_SCRIPT}
   if (!askedEdit) {
     const kept = keptDraft();
     const from = new URLSearchParams(location.search).get("from");
-    if (kept !== null && !from && text.value !== kept) {
-      text.value = kept;
-      saidDraftBack();
+    if (kept !== null && !from) {
+      const token = form.querySelector('input[name="token"]');
+      // Sent before, and never answered: it goes again as it went. A page
+      // drawn with an outline and no token was told that token is no use.
+      if (kept.sent && token && !token.value && text.value.trim() === "") {
+        token.value = kept.sent;
+        sent = { token: kept.sent, markdown: kept.markdown };
+      }
+      bringBack(kept);
     }
     // An outline the browser put back itself, on Back and Forward, is not
     // covered by the start screen either.
     const settle = () => {
+      if (words.whose === "empty") words.typed(text.value);
       if (!from && text.value.trim() && starter && !starter.hidden) closeStarter();
     };
     settle();
@@ -712,7 +761,7 @@ export function renderEditor(
   return `<div class="ps-editor" data-form="${escapeHtml(form.id)}"><style>${EDITOR_CSS}</style>
 <form class="ps-editor__frame" data-mode="write" method="post" action="${escapeHtml(form.path)}" accept-charset="UTF-8"${edit ? ` data-edit="${edit}"` : ""}>
 ${editorBar(submitLabel)}
-${notice}<p class="ps-editor__notice" data-edit-notice role="alert" hidden></p><p class="ps-editor__copy" data-example-copy role="status" hidden>Drag a picture to move it from this step on. The original stays unchanged.</p><p class="ps-editor__copy" data-draft-back role="status" hidden>Your draft is back, as you left it. <button type="button" class="ps-btn ps-btn--quiet ps-btn--sm" data-draft-fresh>Start over</button></p>${text === "" && !edit ? starter() + importSheet() + tidySheet() : ""}${importOffer()}${writerDrawer()}${pictures()}${screenPanel()}${menuSheet(submitLabel)}${directingTools()}<input type="hidden" name="token" value="${escapeHtml(options.token)}">
+${notice}<p class="ps-editor__notice" data-edit-notice role="alert" hidden></p><p class="ps-editor__copy" data-example-copy role="status" hidden>Drag a picture to move it from this step on. The original stays unchanged.</p><p class="ps-editor__copy" data-draft-back role="status" hidden>Your draft is back, as you left it. <button type="button" class="ps-btn ps-btn--quiet ps-btn--sm" data-draft-fresh>Start over</button></p>${text === "" && !edit ? starter() + importSheet() + tidySheet() : ""}${importOffer()}${writerDrawer()}${pictures()}${screenPanel()}${menuSheet(submitLabel)}${directingTools()}<input type="hidden" name="token" value="${escapeHtml(options.token)}" autocomplete="off">
 ${whereStrip()}${stageHead()}<label class="ps-editor__write"><span class="ps-editor__label">Your outline, in markdown<small class="ps-editor__how">: <code>##</code> starts a screen, <code>---</code> starts one without a heading, <code>###</code> puts detail behind it</small><span class="ps-editor__count" data-length-count aria-live="polite" hidden></span></span><div class="ps-editor__code"><pre class="ps-editor__mirror" data-mirror aria-hidden="true"></pre><textarea name="markdown" required maxlength="${PASTE_MAX_LENGTH}" spellcheck="true" autocomplete="off">${escapeHtml(text)}</textarea>${wordsPane()}<div class="ps-editor__hit" data-hit hidden></div></div></label>${inspectorPanel()}
 <section class="ps-editor__watch" aria-label="How it plays"><div class="ps-editor__stage" data-paperstage-preview></div>${placingHandles()}<p class="ps-editor__fallback">The stage plays here as you write.</p></section>${stageInfo(onStageStrip())}${modeSwitch()}
 <div class="ps-editor__trap" aria-hidden="true"><label>Leave this empty<input name="website" tabindex="-1" autocomplete="off" value=""></label></div>

@@ -475,14 +475,10 @@ export class DrawAccess {
         : see(`${MINE_PATH}?sent=1&code=rate-limited`);
     const waiting = cookieOf(request, PENDING);
     const pending = waiting ? await this.pending.get(sha256Hex(waiting)) : null;
-    const link = pending ? await this.links.get(pending.link) : null;
-    if (!pending || link?.purpose !== purpose || link.expiresAt <= this.now())
-      return wrong();
+    const link = pending ? await this.tryCode(pending.link, purpose) : null;
+    if (!pending || !link) return wrong();
     if (!code || codeHash(pending.link, code) !== link.codeHash) {
-      const tries = link.tries + 1;
-      if (tries >= CODE_TRIES) await this.links.delete(pending.link);
-      else
-        await this.links.compareAndSet(pending.link, link, { ...link, tries });
+      if (link.tries >= CODE_TRIES) await this.links.delete(pending.link);
       return wrong();
     }
     // Single use, as the link: whoever deletes it first has it.
@@ -494,6 +490,31 @@ export class DrawAccess {
     const ready = answer(200, { status: "ready" });
     ready.headers.set("Set-Cookie", cookie["Set-Cookie"]);
     return ready;
+  }
+
+  /**
+   * The link a code is tried on, with the try counted before the code is
+   * looked at, so codes sent at the same moment each use one; null when the
+   * link is gone, not for this, or out of tries. A lost write means another
+   * try was counted, so there are never more rounds than tries.
+   */
+  private async tryCode(
+    key: string,
+    purpose: LinkPurpose,
+    rounds: number = CODE_TRIES + 1,
+  ): Promise<Link | null> {
+    const link = await this.links.get(key);
+    if (
+      link?.purpose !== purpose ||
+      link.expiresAt <= this.now() ||
+      link.tries >= CODE_TRIES ||
+      rounds === 0
+    )
+      return null;
+    const tried = { ...link, tries: link.tries + 1 };
+    return (await this.links.compareAndSet(key, link, tried))
+      ? tried
+      : this.tryCode(key, purpose, rounds - 1);
   }
 
   /** A used link's session: this browser signed in as its address, and a drawing link's choice kept. */

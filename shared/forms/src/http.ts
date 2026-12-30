@@ -109,9 +109,18 @@ export interface FormHttpOptions {
    * it with the page. "save" serves the page without one, so loading the
    * page counts against no limit, and issues it at a POST to the token path
    * beneath the form, which the page's script asks before posting; a post
-   * that comes without one is issued one then. */
+   * that comes without one is issued one then. Refused because its token is
+   * no use any more, such a form is drawn again without one, so sending it
+   * again gets it a new one. */
   tokenAt?: "page" | "save" | undefined;
 }
+
+/** Refusals after which a token is never taken again for what the visitor
+ * sends: it expired, or it went with other answers. */
+const SPENT_TOKEN: readonly FormDenialReason[] = [
+  "invalid-token",
+  "submission-conflict",
+];
 
 /** A form's section: the form itself, with its token, draft and notice. */
 export type FormSectionRenderer = (
@@ -292,6 +301,7 @@ export class FormHttpHandlers {
   ): Promise<Response> {
     const presentation = this.presentation(request);
     let token = "";
+    let spent = false;
     let draft: FormDraft = {};
     let errors: Record<string, string> = {};
     try {
@@ -420,6 +430,7 @@ export class FormHttpHandlers {
       );
       if (result.kind === "denied") {
         errors = result.errors ?? {};
+        spent = this.tokenAt === "save" && SPENT_TOKEN.includes(result.reason);
         throw this.denial(result.reason);
       }
       // A form whose record has a page of its own sends the visitor there.
@@ -453,7 +464,7 @@ export class FormHttpHandlers {
         error instanceof FormHttpError ? error : this.denial("unavailable");
       const section = token
         ? this.render(this.form, {
-            token,
+            token: spent ? "" : token,
             draft,
             errors,
             notice: failure.message,

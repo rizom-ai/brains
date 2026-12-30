@@ -1,16 +1,7 @@
 import { describe, expect, it } from "bun:test";
-import { formDefinitionSchema, type FormHttpHandlers } from "@brains/forms";
+import { formDefinitionSchema } from "@brains/forms";
 import { sha256Hex } from "@brains/utils/hash";
-import { z } from "@brains/utils/zod";
-import {
-  PASTE_FORM,
-  applyClaim,
-  galleryActions,
-  pastePageRoute,
-  paperstageClaimTarget,
-  type PaperstageClaim,
-} from "../src";
-import { personKey } from "../src/access";
+import { PASTE_FORM } from "../src";
 import { EDITOR_SCRIPT, renderEditor } from "../src/editor";
 import {
   EDIT_PATH,
@@ -20,208 +11,25 @@ import {
   SAVES_PER_HOUR,
   type EditRuntime,
 } from "../src/edit";
-import { editRuntime } from "../src/intake-claims";
 import { pastedPaperstageSchema, type PastedPaperstage } from "../src/paste";
+import { DAY, brain, formToken, origin, peer } from "./brain";
 import {
-  DAY,
-  brain,
-  formToken,
-  handlers,
-  origin,
-  peer,
-  submit,
-  type Harness,
-} from "./brain";
-
-const OUTLINE = `---
-title: Pasted with a title
-stage: night
-paper: kraft
----
-
-# How a brain works
-
-## Files
-
-Plain text.
-`;
-
-const MAKER = "maker@example.com";
-/** A browser signed in as the maker, as the session cookie names them. */
-const SIGNED_IN = "ps_drawer=maker";
-const OTHER = "ps_drawer=other";
-
-interface Setup {
-  harness: Harness;
-  now: { value: number };
-  editing: PaperstageEditing;
-  paste: FormHttpHandlers;
-  claim: FormHttpHandlers;
-}
-
-async function setup(): Promise<Setup> {
-  const { harness, now } = await brain();
-  const entities = harness.getEntityService();
-  const sessions = {
-    personOf: async (request: Request): Promise<string | undefined> => {
-      const cookie = request.headers.get("cookie");
-      if (cookie === SIGNED_IN) return personKey(MAKER);
-      if (cookie === OTHER) return personKey("other@example.com");
-      return undefined;
-    },
-    emailOf: async (request: Request): Promise<string | undefined> => {
-      const cookie = request.headers.get("cookie");
-      if (cookie === SIGNED_IN) return MAKER;
-      if (cookie === OTHER) return "other@example.com";
-      return undefined;
-    },
-  };
-  const editing = new PaperstageEditing(
-    editRuntime({
-      entityReads: entities,
-      entityWrites: entities,
-      classRuntimeState: harness.getMockShell().getRuntimeState(),
-    }),
-    sessions,
-    () => now.value,
-  );
-  return {
-    harness,
-    now,
-    editing,
-    paste: handlers(harness, now, "paste").http,
-    claim: handlers(harness, now, "claim").http,
-  };
-}
-
-/** Make a paperstage as a browser does: the key in its link, and the form's token it kept. */
-async function make(
-  s: Setup,
-  markdown = OUTLINE,
-): Promise<{ key: string; secret: string }> {
-  const secret = await formToken(s.paste, "/write");
-  const made = await s.paste.handle(
-    new Request(`${origin}/write`, {
-      method: "POST",
-      body: new URLSearchParams({
-        token: secret,
-        markdown,
-        website: "",
-      }).toString(),
-      headers: { origin, "content-type": "application/x-www-form-urlencoded" },
-    }),
-    { remoteAddress: peer },
-  );
-  const key = /\/paperstage\/([a-f0-9]{64})/.exec(
-    made.headers.get("location") ?? "",
-  )?.[1];
-  if (!key) throw new Error("No key");
-  return { key, secret };
-}
-
-async function claimIt(
-  s: Setup,
-  key: string,
-  email = MAKER,
-  gallery = false,
-): Promise<void> {
-  await submit(s.claim, "/paperstage/claim", {
-    link: `${origin}/paperstage/${key}`,
-    email,
-    ...(gallery && { gallery: "show" }),
-  });
-}
-
-const post = (
-  path: string,
-  body: unknown,
-  { cookie, from = origin }: { cookie?: string; from?: string } = {},
-): Request =>
-  new Request(`${origin}${path}`, {
-    method: "POST",
-    headers: {
-      origin: from,
-      "content-type": "application/json",
-      ...(cookie ? { cookie } : {}),
-    },
-    body: JSON.stringify(body),
-  });
-
-const loaded = z.object({ markdown: z.string(), version: z.string() });
-
-async function load(
-  s: Setup,
-  body: unknown,
-  options: { cookie?: string } = {},
-): Promise<Response> {
-  return s.editing.load(post(EDIT_PATH, body, options), {
-    remoteAddress: peer,
-  });
-}
-
-async function keepMade(
-  s: Setup,
-  secrets: string[],
-  cookie?: string,
-): Promise<Response> {
-  return s.editing.keepMade(
-    post(MADE_PATH, { secrets }, cookie ? { cookie } : {}),
-    { remoteAddress: peer },
-  );
-}
-
-async function claims(
-  s: Setup,
-): Promise<{ content: string; metadata: Record<string, unknown> }[]> {
-  return s.harness.getEntityService().listEntities({
-    entityType: "paperstage-claim",
-    options: { filter: { visibilityScope: "restricted" } },
-  });
-}
-
-function storedPaste(
-  s: Setup,
-  key: string,
-): ReturnType<ReturnType<Harness["getEntityService"]>["getEntity"]> {
-  return s.harness.getEntityService().getEntity({
-    entityType: "paperstage",
-    id: `paperstage-paste-${key}`,
-    visibilityScope: "restricted",
-  });
-}
-
-async function save(
-  s: Setup,
-  body: unknown,
-  options: { cookie?: string; from?: string; peer?: string } = {},
-): Promise<Response> {
-  return s.editing.save(post(SAVE_PATH, body, options), {
-    remoteAddress: options.peer ?? peer,
-  });
-}
-
-function pageRoute(s: Setup): ReturnType<typeof pastePageRoute> {
-  return pastePageRoute(
-    {
-      entityReads: s.harness.getEntityService(),
-      themeCSS: "",
-      siteUrl: origin,
-      localSiteUrl: undefined,
-      preferLocalUrls: false,
-    },
-    { editing: s.editing },
-  );
-}
-
-async function open(
-  s: Setup,
-  path: string,
-  cookie?: string,
-): Promise<Response> {
-  return pageRoute(s).handler(
-    new Request(`${origin}${path}`, cookie ? { headers: { cookie } } : {}),
-  );
-}
+  OUTLINE,
+  MAKER,
+  SIGNED_IN,
+  OTHER,
+  setup,
+  make,
+  claimIt,
+  post,
+  loaded,
+  load,
+  keepMade,
+  claims,
+  storedPaste,
+  save,
+  open,
+} from "./editing";
 
 describe("editing a paperstage in the browser that made it", () => {
   it("loads its outline, with its title, stage and paper", async () => {
@@ -444,10 +252,8 @@ describe("My paperstages", () => {
 
     const kept = await keepMade(s, [made.secret, "f".repeat(64)], SIGNED_IN);
     expect(kept.status).toBe(200);
-    expect(await kept.json()).toEqual({
-      kept: 1,
-      settled: [made.key, sha256Hex("f".repeat(64))],
-    });
+    // One the brain does not know stays open: it may still be on its way.
+    expect(await kept.json()).toEqual({ kept: 1, settled: [made.key] });
 
     const after = await (await open(s, "/paperstage/mine", SIGNED_IN)).text();
     expect(after).toContain("Pasted with a title");
@@ -477,6 +283,43 @@ describe("My paperstages", () => {
     expect((await load(s, { key: made.key }, { cookie: OTHER })).status).toBe(
       401,
     );
+  });
+
+  it("keeps a talk made after the browser first asked about it", async () => {
+    const s = await setup();
+    const secret = await formToken(s.paste, "/write");
+    // My paperstages is opened while the talk is on its way.
+    const early = await keepMade(s, [secret], SIGNED_IN);
+    expect(await early.json()).toEqual({ kept: 0, settled: [] });
+    const made = await s.paste.handle(
+      new Request(`${origin}/write`, {
+        method: "POST",
+        body: new URLSearchParams({
+          token: secret,
+          markdown: OUTLINE,
+          website: "",
+        }).toString(),
+        headers: {
+          origin,
+          "content-type": "application/x-www-form-urlencoded",
+        },
+      }),
+      { remoteAddress: peer },
+    );
+    expect(made.status).toBe(303);
+    const later = await keepMade(s, [secret], SIGNED_IN);
+    expect(await later.json()).toEqual({
+      kept: 1,
+      settled: [sha256Hex(secret)],
+    });
+  });
+
+  it("settles a talk whose time ran out: it is not kept any more", async () => {
+    const s = await setup();
+    const made = await make(s);
+    s.now.value += 31 * DAY;
+    const late = await keepMade(s, [made.secret], SIGNED_IN);
+    expect(await late.json()).toEqual({ kept: 0, settled: [made.key] });
   });
 
   it("claims each once: again, or after a save, makes no second claim", async () => {
@@ -620,217 +463,6 @@ describe("Edit, where it shows", () => {
   });
 });
 
-describe("editing a paperstage shown in the gallery", () => {
-  const entities = (s: Setup): ReturnType<Harness["getEntityService"]> =>
-    s.harness.getEntityService();
-  const gallery = (s: Setup): ReturnType<typeof galleryActions> =>
-    galleryActions({ entityReads: entities(s), entityWrites: entities(s) });
-
-  async function onlyClaim(s: Setup): Promise<PaperstageClaim> {
-    const claims = await entities(s).listEntities({
-      entityType: "paperstage-claim",
-      options: { filter: { visibilityScope: "restricted" } },
-    });
-    const parsed = paperstageClaimTarget.schema.safeParse(claims[0]);
-    if (claims.length !== 1 || !parsed.success) throw new Error("No claim");
-    return parsed.data;
-  }
-
-  const stored = (
-    s: Setup,
-    key: string,
-  ): ReturnType<ReturnType<Harness["getEntityService"]>["getEntity"]> =>
-    entities(s).getEntity({
-      entityType: "paperstage",
-      id: `paperstage-paste-${key}`,
-      visibilityScope: "restricted",
-    });
-
-  /** Made, claimed with the gallery box ticked, and approved by the owner. */
-  async function shown(s: Setup): Promise<{ key: string; secret: string }> {
-    const made = await make(s);
-    await claimIt(s, made.key, MAKER, true);
-    expect(await gallery(s).take(await onlyClaim(s), "show-in-gallery")).toBe(
-      true,
-    );
-    expect((await stored(s, made.key))?.visibility).toBe("public");
-    return made;
-  }
-
-  async function edit(
-    s: Setup,
-    made: { key: string; secret: string },
-    markdown: string,
-  ): Promise<Response> {
-    const { version } = loaded.parse(await (await load(s, made)).json());
-    return save(s, { ...made, version, markdown });
-  }
-
-  /** Made, and shown by the owner in Studio without any claim. */
-  async function shownUnclaimed(
-    s: Setup,
-  ): Promise<{ key: string; secret: string }> {
-    const made = await make(s);
-    const paperstage = await stored(s, made.key);
-    if (!paperstage) throw new Error("No paperstage");
-    await entities(s).updateEntity({
-      entity: {
-        ...paperstage,
-        visibility: "public",
-        metadata: {
-          ...paperstage.metadata,
-          slug: "a-talk",
-          status: "published",
-        },
-      },
-    });
-    return made;
-  }
-
-  it("puts a to-do in the Inbox for a gallery paperstage no one claimed", async () => {
-    const s = await setup();
-    const made = await shownUnclaimed(s);
-    const saved = await edit(s, made, "# Swapped\n\n## Something else\n");
-    expect(await saved.json()).toEqual({ saved: 1, review: true });
-    expect((await stored(s, made.key))?.visibility).toBe("restricted");
-
-    const review = await onlyClaim(s);
-    expect(review.metadata.status).toBe("new");
-    expect(review.metadata.notification).toBe("none");
-    expect(paperstageClaimTarget.inbox.item(review)?.summary).toBe(
-      "A paperstage in the gallery was edited and needs review again.",
-    );
-    expect(paperstageClaimTarget.inbox.detail(review)).toContain(
-      "Email: none, not claimed",
-    );
-    expect(paperstageClaimTarget.inbox.detail(review)).toContain(
-      `/paperstage/${made.key}`,
-    );
-    expect(await gallery(s).take(review, "show-in-gallery")).toBe(true);
-    expect((await stored(s, made.key))?.visibility).toBe("public");
-    expect(paperstageClaimTarget.handled(await onlyClaim(s))).toBe(true);
-
-    // Edited again: the same to-do opens again, not a second one.
-    await edit(s, made, "# Swapped twice\n\n## Again\n");
-    expect((await onlyClaim(s)).metadata.status).toBe("new");
-  });
-
-  it("does not let the review to-do keep a paperstage or list it as anyone's", async () => {
-    const s = await setup();
-    const made = await shownUnclaimed(s);
-    await edit(s, made, "# Swapped\n\n## Something else\n");
-    const review = await onlyClaim(s);
-    const runtime = { entityReads: entities(s), entityWrites: entities(s) };
-    expect(await applyClaim(runtime, review.id)).toBe(false);
-    expect((await stored(s, made.key))?.metadata["expiresAt"]).toBeDefined();
-    const html = await (await open(s, "/paperstage/mine", SIGNED_IN)).text();
-    expect(html).not.toContain(`href="/paperstage/${made.key}"`);
-    // Edit stays the making browser's: the to-do is no claim.
-    expect(await (await open(s, `/paperstage/${made.key}`)).text()).toContain(
-      "data-owner-only hidden",
-    );
-  });
-
-  it("takes it out of the gallery for review again, and the link shows the new version", async () => {
-    const s = await setup();
-    const made = await shown(s);
-    const saved = await edit(s, made, "# Swapped\n\n## Something else\n");
-    expect(saved.status).toBe(200);
-    expect(await saved.json()).toEqual({ saved: 1, review: true });
-
-    const after = await stored(s, made.key);
-    expect(after?.visibility).toBe("restricted");
-    expect(after?.metadata["status"]).toBe("draft");
-    expect(after?.metadata["slug"]).toBe("pasted");
-    expect(after?.metadata["publishedAt"]).toBeUndefined();
-    // Kept: the claim's keeping stands.
-    expect(after?.metadata["expiresAt"]).toBeUndefined();
-    const inGallery = await entities(s).listEntities({
-      entityType: "paperstage",
-      options: { filter: { visibilityScope: "public" } },
-    });
-    expect(inGallery).toHaveLength(0);
-
-    const html = await (await open(s, `/paperstage/${made.key}`)).text();
-    expect(html).toContain("Something else");
-  });
-
-  it("puts a to-do in the Inbox, and approving it shows the new version again", async () => {
-    const s = await setup();
-    const made = await shown(s);
-    await edit(s, made, "# Swapped\n\n## Something else\n");
-
-    const claim = await onlyClaim(s);
-    expect(paperstageClaimTarget.handled(claim)).toBe(false);
-    expect(claim.metadata.status).toBe("new");
-    expect(paperstageClaimTarget.inbox.item(claim)?.summary).toBe(
-      "A paperstage in the gallery was edited and needs review again.",
-    );
-    expect(paperstageClaimTarget.inbox.detail(claim)).toContain(
-      "Gallery: edited, review again",
-    );
-    expect((await gallery(s).offered([claim])).get(claim.id)).toEqual([
-      { id: "show-in-gallery", label: "Show in the gallery" },
-    ]);
-
-    expect(await gallery(s).take(claim, "show-in-gallery")).toBe(true);
-    const back = await entities(s).listEntities({
-      entityType: "paperstage",
-      options: { filter: { visibilityScope: "public" } },
-    });
-    expect(back).toHaveLength(1);
-    expect(back[0]?.content).toContain("Something else");
-    expect(back[0]?.metadata["slug"]).toBe("swapped");
-    expect(paperstageClaimTarget.handled(await onlyClaim(s))).toBe(true);
-  });
-
-  it("tells the maker it is back in the gallery once looked at again", async () => {
-    const s = await setup();
-    const made = await shown(s);
-    await edit(s, made, "# Swapped\n\n## Something else\n");
-    const html = await (
-      await open(s, `/paperstage/${made.key}?review=1`)
-    ).text();
-    expect(html).toContain(
-      "Saved. It's back in the gallery once it's been looked at again.",
-    );
-    // Not on a plain visit, nor once it is shown again.
-    expect(
-      await (await open(s, `/paperstage/${made.key}`)).text(),
-    ).not.toContain("looked at again");
-    await gallery(s).take(await onlyClaim(s), "show-in-gallery");
-    expect(
-      await (await open(s, `/paperstage/${made.key}?review=1`)).text(),
-    ).not.toContain("looked at again");
-    expect(EDITOR_SCRIPT).toContain("?review=1");
-  });
-
-  it("leaves the gallery alone on a save that changes nothing", async () => {
-    const s = await setup();
-    const made = await shown(s);
-    const { markdown, version } = loaded.parse(
-      await (await load(s, made)).json(),
-    );
-    const saved = await save(s, { ...made, version, markdown });
-    expect(await saved.json()).toEqual({ saved: 1 });
-    expect((await stored(s, made.key))?.visibility).toBe("public");
-    expect(paperstageClaimTarget.handled(await onlyClaim(s))).toBe(true);
-  });
-
-  it("changes nothing else for a paperstage not in the gallery", async () => {
-    const s = await setup();
-    const made = await make(s);
-    await claimIt(s, made.key, MAKER, true);
-    const saved = await edit(s, made, "# Waiting\n\n## Still waiting\n");
-    expect(await saved.json()).toEqual({ saved: 1 });
-    const claim = await onlyClaim(s);
-    expect(paperstageClaimTarget.inbox.item(claim)?.summary).toContain(
-      "asks to show it in the gallery",
-    );
-    expect((await stored(s, made.key))?.visibility).toBe("restricted");
-  });
-});
-
 describe("making a paperstage in the editor", () => {
   it("asks for the form's token at Make, then sends the form with it", () => {
     expect(EDITOR_SCRIPT).toContain('fetch("/write/token", { method: "POST"');
@@ -867,7 +499,8 @@ describe("a paperstage whose body opens with a `---` block", () => {
         stored = { ...next, contentHash: sha256Hex(next.content) };
         return true;
       },
-      reviewAgain: async () => {},
+      reviewAgain: async () => true,
+      askEdited: async () => undefined,
       claimedBy: async () => [],
       claimantsOf: async () => [],
       keep: async () => {},

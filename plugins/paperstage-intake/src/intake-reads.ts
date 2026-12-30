@@ -3,6 +3,7 @@ import {
   type ServiceRuntime,
 } from "@brains/sdk/internal/service-runtime";
 import { pastedPaperstageSchema, type PastedPaperstage } from "./paste";
+import { endOf } from "./pasted-machine";
 
 /** What reading pasted paperstage and claims takes. */
 export interface IntakeReads {
@@ -41,6 +42,8 @@ export async function readPasted(
   return parsed.success ? parsed.data : null;
 }
 
-export const expired = (paperstage: PastedPaperstage, now: number): boolean =>
-  paperstage.metadata.expiresAt !== undefined &&
-  Date.parse(paperstage.metadata.expiresAt) <= now;
+/** Whether a paperstage's time ran out; a kept one has none. */
+export function expired(paperstage: PastedPaperstage, now: number): boolean {
+  const end = endOf(paperstage);
+  return end !== undefined && Date.parse(end) <= now;
+}

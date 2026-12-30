@@ -29,6 +29,7 @@
     "./date": "./src/date.ts",
     "./deferred": "./src/deferred.ts",
     "./within-time": "./src/within-time.ts",
+    "./without-address": "./src/without-address.ts",
     "./drain-server": "./src/drain-server.ts",
     "./debounce": "./src/debounce.ts",
     "./effect": "./src/effect.ts",

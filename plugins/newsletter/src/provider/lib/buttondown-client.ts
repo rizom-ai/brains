@@ -1,6 +1,6 @@
 import type { Logger } from "@brains/utils/logger";
 import { z } from "@brains/utils/zod";
-import { withoutAddress } from "./without-address";
+import { withoutAddress } from "@brains/utils/without-address";
 
 export interface ButtondownConfig {
   apiKey: string;

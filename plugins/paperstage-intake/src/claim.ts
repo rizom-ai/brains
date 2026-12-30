@@ -26,6 +26,7 @@ import {
   idOf,
   keyInLink,
 } from "./state";
+import type { GalleryAsk } from "./pasted-machine";
 import { PRIVACY_PATH } from "./paper";
 
 const statusSchema: z.ZodEnum<{ new: "new"; handled: "handled" }> = z.enum([
@@ -47,6 +48,7 @@ type ClaimHeaderSchema = z.ZodObject<
     paperstageId: z.ZodOptional<z.ZodString>;
     gallery: z.ZodOptional<z.ZodBoolean>;
     edited: z.ZodOptional<z.ZodBoolean>;
+    editedAt: z.ZodOptional<z.ZodISODateTime>;
     receivedAt: z.ZodISODateTime;
     status: typeof statusSchema;
     notification: typeof notificationSchema;
@@ -71,6 +73,8 @@ export const claimHeaderSchema: ClaimHeaderSchema = z.strictObject({
   gallery: z.boolean().optional().meta({ studioWidget: "provenance" }),
   /** Its paperstage was edited after it was shown in the gallery, and waits to be looked at again. */
   edited: z.boolean().optional().meta({ studioWidget: "provenance" }),
+  /** When its paperstage last changed since it was asked for, or shown. */
+  editedAt: z.iso.datetime().optional().meta({ studioWidget: "provenance" }),
   receivedAt: z.iso.datetime().meta({ studioWidget: "provenance" }),
   status: statusSchema,
   notification: notificationSchema.meta({ studioWidget: "provenance" }),
@@ -185,17 +189,31 @@ export function claimAsksGallery(claim: PaperstageClaim): boolean {
   return header(claim.content).gallery === true;
 }
 
+/** A claim's ask for the gallery, open until its owner is done with it. */
+export function galleryAsk(claim: PaperstageClaim): GalleryAsk | undefined {
+  const { gallery, edited, status } = header(claim.content);
+  return gallery === true
+    ? { open: status === "new", edited: edited === true }
+    : undefined;
+}
+
 /**
  * The claim open again as a gallery ask: its paperstage was edited after it
  * was shown, and waits to be looked at again before it is shown.
  */
-export function reviewAgain(claim: PaperstageClaim): FormRecord {
+export function reviewAgain(claim: PaperstageClaim, at: string): FormRecord {
   return claimRecord({
     ...header(claim.content),
     gallery: true,
     edited: true,
+    editedAt: at,
     status: "new",
   });
+}
+
+/** The claim of a paperstage that was edited while its ask waits: what its owner looked at is no longer what it says. */
+export function askEdited(claim: PaperstageClaim, at: string): FormRecord {
+  return claimRecord({ ...header(claim.content), editedAt: at });
 }
 
 /**
@@ -337,15 +355,16 @@ export const paperstageClaimTarget: FormInboxTarget<PaperstageClaim> = {
           ? claim.edited
             ? "A paperstage in the gallery was edited and needs review again."
             : claim.gallery
-              ? "A visitor wants to keep a paperstage they made, and asks to show it in the gallery."
+              ? `A visitor wants to keep a paperstage they made, and asks to show it in the gallery.${claim.editedAt ? " It was edited since they asked." : ""}`
               : "A visitor wants to keep a paperstage they made."
           : "A visitor claimed a link that names no paperstage.",
-        receivedAt: claim.receivedAt,
+        // An edit makes it new again: there is something else to look at.
+        receivedAt: claim.editedAt ?? claim.receivedAt,
       };
     },
     detail(entity: PaperstageClaim): string {
       const claim = header(entity.content);
-      return `Email: ${claim.email ?? "none, not claimed"}\nLink: ${claim.link}\nPaperstage: ${claim.paperstageId ?? "none"}\nNotification: ${claim.notification}${claim.edited ? "\nGallery: edited, review again" : claim.gallery ? "\nGallery: asked" : ""}`;
+      return `Email: ${claim.email ?? "none, not claimed"}\nLink: ${claim.link}\nPaperstage: ${claim.paperstageId ?? "none"}\nNotification: ${claim.notification}${claim.edited ? "\nGallery: edited, review again" : claim.gallery ? `\nGallery: asked${claim.editedAt ? ", edited since" : ""}` : ""}`;
     },
     withHandled(entity: PaperstageClaim): FormRecord {
       return claimRecord({ ...header(entity.content), status: "handled" });

@@ -12,15 +12,13 @@ import { PASTE_PAGE_PATH } from "./state";
  * The brain writing an outline from the talk described, put in as one edit
  * the browser can undo.
  */
-export const WRITING_LOGIC: string = `  let edited = false;
-  // Writing an outline: the talk described, the brain writes it, staged with
-  // this stage's pieces. It goes in as one edit, so undo brings the visitor's
-  // own back; where there is no undo key, a button puts it back.
+export const WRITING_LOGIC: string = `  // Writing an outline: the talk described, the brain writes it, staged with
+  // this stage's pieces. It goes in as one edit, so undo brings back what
+  // stood there; a button puts the visitor's own back.
   const writeAsk = writer?.querySelector("textarea");
   const writeGo = writer?.querySelector("[data-writer-go]");
   const writeSay = writer?.querySelector("[data-writer-status]");
   const writeUndo = writer?.querySelector("[data-writer-undo]");
-  let mine = null;
   const WRITE_SAYS = {
     "rate-limited": "That is enough writing for now. Try again in an hour.",
     spent: "Writing is paused: this site's writing budget is used up for now.",
@@ -65,7 +63,8 @@ export const WRITING_LOGIC: string = `  let edited = false;
     if (to === "starter") backToStarter(say);
   };
   // The whole outline replaced as one edit the browser can undo.
-  const replaceAll = (outline) => {
+  const replaceAll = (outline, step) => {
+    words.keep(text.value);
     let typed = false;
     if (!wordsOn) {
       text.focus({ preventScroll: true });
@@ -76,58 +75,54 @@ export const WRITING_LOGIC: string = `  let edited = false;
     placeCaret(0);
     text.scrollTop = 0;
     edited = true;
+    // Put in as typing is, it was taken for the visitor's own.
+    words.step(step);
+    afterKeeping.forEach((run) => run());
     play();
   };
+  // The visitor's own in the place of what stands; whether there were any.
+  const putMineBack = () => {
+    const own = words.takeBack(text.value);
+    if (own === undefined) return false;
+    replaceAll(own, "putBack");
+    // An outline still being written goes on, and says so.
+    if (writeClock === 0) writing(false, "");
+    afterPutBack.forEach((run) => run());
+    return true;
+  };
+  // What runs once the visitor's own stand there again.
+  const afterPutBack = [];
+  afterKeeping.push(() => {
+    if (writeUndo) writeUndo.hidden = words.kept.length === 0;
+  });
   const written = (outline) => {
     const front = FRONT.exec(text.value);
     const paper = front && /^paper:\\s*["']?([a-z][a-z0-9-]*)/m.exec(front[1]);
     // The paper the visitor chose stays theirs.
     const dressed = paper ? outline.replace("\\n---\\n", "\\npaper: " + paper[1] + "\\n---\\n") : outline;
-    mine = edited && text.value.trim() ? text.value : null;
-    replaceAll(dressed);
-    if (writeUndo) writeUndo.hidden = mine === null;
-    writing(false, mine === null ? "Written. Change anything; it is yours now." : "Written. Undo, or put yours back, to return to your own.");
+    replaceAll(dressed, "write");
+    writing(false, words.kept.length === 0 ? "Written. Change anything; it is yours now." : "Written. Undo, or put yours back, to return to your own.");
   };
-  writeUndo?.addEventListener("click", () => {
-    if (mine === null) return;
-    replaceAll(mine);
-    mine = null;
-    writeUndo.hidden = true;
-    writing(false, "");
-  });
-  // Asks every few seconds while the job is alive, as drawing does.
-  const waitWritten = (id, since) =>
-    new Promise((resolve) => setTimeout(resolve, 3000))
-      .then(() => fetch("${WRITE_PATH}/" + id, { cache: "no-store" }))
-      .then(
-        (response) => (response.ok ? response.json() : { status: "failed" }),
-        () => ({ status: "offline" }),
-      )
-      .then((answer) => {
-        if (answer.status === "written" && typeof answer.outline === "string") {
-          writeFromStarter = false;
-          return written(answer.outline);
-        }
-        if (answer.status === "failed" || answer.status === "written") return writeFailed(WRITE_SAYS.failed);
-        if (Date.now() - since > WAIT_LIMIT_MS) return writeFailed(WRITE_SAYS.stalled);
-        // Out of the queue, the clock starts again from when it began.
-        if (answer.status === "writing" && writeAnswer.status === "waiting") writeSince = Date.now();
-        if (answer.status === "waiting" || answer.status === "writing") writeAnswer = answer;
-        return waitWritten(id, since);
-      });
+  writeUndo?.addEventListener("click", putMineBack);
+  // Followed while the job is alive, as drawing is.
+  const waitWritten = (id) =>
+    followJob("${WRITE_PATH}/" + id, Date.now(), (answer) => {
+      // Out of the queue, the clock starts again from when it began.
+      if (answer.status === "writing" && writeAnswer.status === "waiting") writeSince = Date.now();
+      writeAnswer = answer;
+    }).then(({ state, answer }) => {
+      if (typeof answer?.outline !== "string") return writeFailed(WRITE_SAYS[state] ?? WRITE_SAYS.failed);
+      writeFromStarter = false;
+      written(answer.outline);
+    });
   const askWrite = () => {
     const prompt = writeAsk?.value.trim() ?? "";
     if (prompt.length < 10) return writing(false, WRITE_SAYS.invalid);
     startWriteClock();
-    fetch("${WRITE_PATH}", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ prompt, stage: named() }),
-    })
-      .then((response) => response.json().then((answer) => ({ ok: response.ok, answer })))
+    askJob("${WRITE_PATH}", { prompt, stage: named() })
       .then(({ ok, answer }) => {
         if (!ok) return writeFailed(WRITE_SAYS[answer.error] ?? WRITE_SAYS.failed);
-        return waitWritten(answer.id, Date.now());
+        return waitWritten(answer.id);
       })
       .catch(() => writeFailed(WRITE_SAYS.failed));
   };
@@ -221,8 +216,8 @@ export const STARTER_LOGIC: string = `  // The starter, over an empty outline: t
           // A slow response must not replace a newer choice or words already typed.
           if (starter.hidden || request !== opening || text.value.trim()) return;
           if (!outline.trim()) throw new Error("Empty example");
+          if (!putOutline(outline, "give")) return;
           close();
-          text.value = outline;
           baseline = outline;
           edited = false;
           placeCaret(0);
@@ -257,7 +252,7 @@ ${START_SCRIPT}
     const own = () => {
       close();
       const title = "Your talk's title";
-      text.value = "# " + title + "\\n\\nWhat it is about, in a line.\\n\\n## The first screen\\n\\nWhat you say on it.\\n";
+      putOutline("# " + title + "\\n\\nWhat it is about, in a line.\\n\\n## The first screen\\n\\nWhat you say on it.\\n", "give");
       baseline = text.value;
       text.focus();
       text.setSelectionRange(2, 2 + title.length);
