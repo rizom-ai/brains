@@ -110,6 +110,8 @@ export {
   type ProjectionIncidentInput,
   type ProjectionRuleMemoValue,
   type ProjectionWaveRuleInput,
+  type ProjectionWaveRuleKey,
+  type UnannouncedProjectionRule,
 } from "./projection-store";
 export type {
   ProjectionChangedTarget,

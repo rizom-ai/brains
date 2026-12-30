@@ -169,6 +169,8 @@ export function serviceReadTool(
     outputSchema: definition.output,
     visibility: definition.permission,
     sideEffects: "none",
+    // A plugin's own state: syncs, queues and inboxes move in the background.
+    changesByItself: true,
     ...(operation.agentRoute && { agentTool: false }),
     handler: async (input, context): Promise<ToolResponse> => {
       try {

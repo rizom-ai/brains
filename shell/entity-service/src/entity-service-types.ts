@@ -377,6 +377,11 @@ export interface EntityServiceClient extends ICoreEntityService, EntityUpdater {
    * it, each through an ordinary update, so saves and imports are accepted.
    */
   applyFixedVisibility(): Promise<StoredRecordRepair>;
+  /**
+   * Narrow each stored language version, and each entity that quotes an
+   * entry, that more people may read than that entry. Never widens one.
+   */
+  holdFollowersToEntries(): Promise<StoredRecordRepair>;
   /** Re-derive declared types' stored metadata from their stored markdown, the metadata column alone. */
   reconcileDeclaredMetadata(): Promise<{ reconciled: number }>;
   /**

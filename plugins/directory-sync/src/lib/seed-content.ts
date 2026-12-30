@@ -1,8 +1,15 @@
-import { readdir, mkdir, copyFile } from "fs/promises";
-import { join, resolve } from "path";
+import { readdir, mkdir, copyFile, rename, rm, writeFile } from "fs/promises";
+import { basename, dirname, join, resolve } from "path";
 import type { Logger } from "@brains/utils/logger";
+import { ATOMIC_WRITE_SUFFIX, moveFileWithoutReplacing } from "./atomic-write";
 import { pathExists } from "./fs-utils";
 import type { IGitSync } from "../types";
+
+/**
+ * There from before the first seed file is copied until after the last. Named
+ * as an in-flight write is, so neither the import nor Git takes it for content.
+ */
+const SEEDING_MARK = `.seed-content${ATOMIC_WRITE_SUFFIX}`;
 
 /**
  * Check whether a brain-data directory is effectively empty.
@@ -52,6 +59,7 @@ export async function isBrainDataEmpty(
   return true;
 }
 
+/** Copy the files that are not there yet. */
 async function copyDirectory(src: string, dest: string): Promise<void> {
   const entries = await readdir(src, { withFileTypes: true });
 
@@ -65,14 +73,38 @@ async function copyDirectory(src: string, dest: string): Promise<void> {
       }
       await copyDirectory(srcPath, destPath);
     } else {
-      await copyFile(srcPath, destPath);
+      await copyMissingFile(srcPath, destPath);
     }
   }
 }
 
 /**
+ * Copy one file beside its place and move it there whole, unless the place is
+ * taken. A copy that stopped is made again under the same name.
+ */
+async function copyMissingFile(src: string, dest: string): Promise<void> {
+  const copy = join(
+    dirname(dest),
+    `.${basename(dest)}.seed${ATOMIC_WRITE_SUFFIX}`,
+  );
+  if (!(await pathExists(dest))) {
+    await copyFile(src, copy);
+    try {
+      await moveFileWithoutReplacing(copy, dest);
+    } catch (error) {
+      // Some mounted folders have no hard links, which that move takes.
+      if (await pathExists(dest)) throw error;
+      await rename(copy, dest);
+    }
+  }
+  await rm(copy, { force: true });
+}
+
+/**
  * Copy seed content into the brain-data directory if it is empty and
- * a seed-content directory exists.
+ * a seed-content directory exists. The directory can be a mount or a Git
+ * checkout, which nothing can be renamed over, so a mark in it says that the
+ * copy is not finished: the next start then copies what is still missing.
  *
  * When seedContentPath is provided (e.g. from a brain model package),
  * it is used directly. Otherwise falls back to `${CWD}/seed-content`.
@@ -88,13 +120,19 @@ export async function copySeedContentIfNeeded(
     ? resolve(seedContentPath)
     : resolve(process.cwd(), "seed-content");
 
-  const isEmpty = await isBrainDataEmpty(brainDataPath, logger, gitSync);
+  const mark = join(brainDataPath, SEEDING_MARK);
+  const toSeed =
+    (await pathExists(mark)) ||
+    (await isBrainDataEmpty(brainDataPath, logger, gitSync));
 
-  if (isEmpty && (await pathExists(seedContentPath))) {
+  if (toSeed && (await pathExists(seedContentPath))) {
     logger.debug("Copying seed content to brain-data directory");
+    await mkdir(brainDataPath, { recursive: true });
+    await writeFile(mark, "");
     await copyDirectory(seedContentPath, brainDataPath);
+    await rm(mark, { force: true });
     logger.debug("Seed content copied successfully");
-  } else if (isEmpty) {
+  } else if (toSeed) {
     logger.debug(
       "No seed content directory found, starting with empty brain-data",
     );

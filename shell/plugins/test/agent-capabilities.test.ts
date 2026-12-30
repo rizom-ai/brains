@@ -150,6 +150,11 @@ describe("agent capability contracts", () => {
     ).toEqual(["books_act", "books_count", "reviews_act", "reviews_count"]);
     const read = agent.find(({ name }) => name === "capability_counts");
     if (!read) throw new Error("Missing read");
+    expect(
+      agent
+        .filter(({ changesByItself }) => changesByItself)
+        .map(({ name }) => name),
+    ).toEqual(["capability_counts"]);
     const input = { member: "books", params: {} };
     expect(await read.handler(input, trusted)).toMatchObject({
       success: true,

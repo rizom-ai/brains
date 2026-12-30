@@ -33,12 +33,15 @@ import type {
   EntityRegistry,
   EntityMutationAdmission,
 } from "./types";
-import type { RestatedEntity, StoredFormRewrite } from "./types";
+import type {
+  RestatedEntity,
+  StoredFormRewrite,
+  StoredRecordRepair,
+} from "./types";
 import { type EntitySerializer } from "./entity-serializer";
 import type { EntityQueries } from "./entity-queries";
 import type { ProjectionStore } from "./projection-store";
 import type { EntityExportStore } from "./entity-export-store";
-import { sameBrains } from "@brains/contracts";
 import type { IJobQueueService } from "@brains/job-queue";
 import { z } from "@brains/utils/zod";
 import type { Logger } from "@brains/utils/logger";
@@ -70,7 +73,11 @@ import {
   type FoldRemoval,
 } from "./entity-write-planner";
 import { EntityWriteRecorder } from "./entity-write-recorder";
-import { quotingOf, TRANSLATION_TYPE, versionsOf } from "./entity-dependents";
+import {
+  EntityFollowers,
+  FollowedEntryChangedError,
+  type FollowedWrite,
+} from "./entity-followers";
 import { EntityDeletion, type ReserveUnusedArtifact } from "./entity-deletion";
 import { EntityRenamer } from "./entity-renamer";
 import { assertStaysOnTheSite } from "./public-entry-guard";
@@ -93,6 +100,12 @@ const foldSourceSchema = z.strictObject({
   id: z.string().min(1),
   expectedRevision: z.string().min(1),
 });
+
+/** A write planned beside an entry that has changed since is planned again. */
+function replanWhenFollowedChanged(error: unknown): "replan" {
+  if (error instanceof FollowedEntryChangedError) return "replan";
+  throw error;
+}
 
 /** The stored content hash no longer matches the caller's expectation. */
 function contentConflict(entityId: string): EntityMutationResult {
@@ -128,7 +141,6 @@ export interface EntityMutationDeps {
  * Extracted from EntityService for single responsibility
  */
 export class EntityMutations {
-  private db: EntityDB;
   private readonly mutationReceipts: EntityMutationReceiptStore;
   private entityRegistry: EntityRegistry;
   private entitySerializer: EntitySerializer;
@@ -143,12 +155,13 @@ export class EntityMutations {
   private readonly storedForms: StoredFormRewriter;
   private readonly planner: EntityWritePlanner;
   private readonly recorder: EntityWriteRecorder;
+  /** What follows an entry, brought along by whatever writes the entry. */
+  public readonly followers: EntityFollowers;
   private readonly deletion: EntityDeletion;
   private readonly renamer: EntityRenamer;
   private logger: Logger;
 
   constructor(deps: EntityMutationDeps) {
-    this.db = deps.db;
     this.mutationReceipts = new EntityMutationReceiptStore(deps.db);
     this.entityRegistry = deps.entityRegistry;
     this.entitySerializer = deps.entitySerializer;
@@ -213,6 +226,19 @@ export class EntityMutations {
     });
     const notifyProjectionScheduler = (): Promise<void> =>
       this.notifyProjectionScheduler();
+    this.followers = new EntityFollowers({
+      db: deps.db,
+      entityRegistry: deps.entityRegistry,
+      entitySerializer: deps.entitySerializer,
+      mutationAdmission: deps.mutationAdmission,
+      recorder: this.recorder,
+      projectionNow: deps.projectionNow,
+      projectionStore: deps.projectionStore,
+      embeddingIndex: this.embeddingIndex,
+      events: this.events,
+      notifyProjectionScheduler,
+      logger: this.logger,
+    });
     this.deletion = new EntityDeletion({
       db: deps.db,
       reserveChatArtifact: deps.reserveChatArtifact,
@@ -316,19 +342,25 @@ export class EntityMutations {
       entityId: plan.entity.id,
     });
 
-    await this.commitCreate(plan);
-    return this.afterCreateCommit(plan);
+    const followers = await this.commitCreate(plan).catch(
+      replanWhenFollowedChanged,
+    );
+    if (followers === "replan")
+      return this.writeCreatedEntity(request, receipt);
+    return this.afterCreateCommit(plan, followers);
   }
 
   /**
-   * Commit the created row with its FTS, both durable journals and its
-   * receipt in one transaction.
+   * Commit the created row with its FTS, what follows it, both durable
+   * journals and its receipt in one transaction. A row whose own entry
+   * changed since it was planned commits nothing and is planned again.
    */
-  private async commitCreate(plan: EntityCreatePlan): Promise<void> {
+  private async commitCreate(plan: EntityCreatePlan): Promise<FollowedWrite[]> {
     const { entity, options, precondition, receipt, markdown, metadata } = plan;
-    await this.projectionStore.withDirtyInput(
+    return this.projectionStore.withDirtyInput(
       this.recorder.dirtyUpsert(plan),
-      async (transaction) => {
+      async (transaction, markDirty) => {
+        await this.followers.assertCurrent(transaction, plan);
         if (receipt)
           await this.mutationReceipts.assertVacant(transaction, receipt);
         if (precondition)
@@ -362,15 +394,23 @@ export class EntityMutations {
           receipt,
           options?.persistenceOrigin,
         );
+        return this.followers.follow(
+          transaction,
+          { ...entity, metadata },
+          undefined,
+          markDirty,
+        );
       },
     );
   }
 
   private async afterCreateCommit(
     plan: EntityCreatePlan,
+    followers: readonly FollowedWrite[],
   ): Promise<EntityMutationResult> {
     const { entity, options } = plan;
     await this.notifyProjectionScheduler();
+    await this.followers.announce(followers);
 
     this.logger.debug(
       `Persisted entity ${entity.entityType}:${entity.id} immediately`,
@@ -468,8 +508,6 @@ export class EntityMutations {
     request: UpdateEntityRequest<T>,
     fold?: FoldRemoval,
     receipt?: EntityMutationReceiptEntry,
-    /** It brings an entity after the entry it follows, already written. */
-    follows = false,
   ): Promise<EntityMutationResult> {
     const prepared = await this.planner.prepareUpdate(request, fold, receipt);
     if (prepared.stale) return contentConflict(prepared.entityId);
@@ -482,9 +520,13 @@ export class EntityMutations {
       entityId: plan.entity.id,
     });
 
-    const committed = await this.commitUpdate(plan, follows);
+    const committed = await this.commitUpdate(plan).catch(
+      replanWhenFollowedChanged,
+    );
+    if (committed === "replan")
+      return this.writeUpdatedEntity(request, fold, receipt);
     if (!committed) return contentConflict(plan.entity.id);
-    return this.afterUpdateCommit(plan, committed.previousFromBrains);
+    return this.afterUpdateCommit(plan, committed);
   }
 
   /**
@@ -544,15 +586,15 @@ export class EntityMutations {
   }
 
   /**
-   * Commit the update with its fold removal, FTS, both durable journals and
-   * its receipt in one transaction. A row whose expected content hash changed
-   * after preparation commits nothing and answers nothing; otherwise the
-   * brains the row was written from until now.
+   * Commit the update with its fold removal, FTS, what follows it, both
+   * durable journals and its receipt in one transaction. A row whose expected
+   * content hash changed after preparation commits nothing and answers
+   * nothing, and one whose own entry changed is planned again; otherwise
+   * what followed.
    */
   private async commitUpdate(
     plan: EntityUpdatePlan,
-    follows: boolean,
-  ): Promise<{ previousFromBrains: readonly string[] } | undefined> {
+  ): Promise<FollowedWrite[] | undefined> {
     const {
       entity,
       options,
@@ -563,9 +605,8 @@ export class EntityMutations {
       metadata,
       contentHash,
     } = plan;
-    let previousFromBrains: readonly string[] = [];
     try {
-      await this.projectionStore.withDirtyInputs(
+      return await this.projectionStore.withDirtyInputs(
         [
           this.recorder.dirtyUpsert(plan),
           ...(fold
@@ -577,7 +618,8 @@ export class EntityMutations {
               ]
             : []),
         ],
-        async (transaction) => {
+        async (transaction, markDirty) => {
+          await this.followers.assertCurrent(transaction, plan);
           if (receipt)
             await this.mutationReceipts.assertVacant(transaction, receipt);
           if (fold)
@@ -591,11 +633,10 @@ export class EntityMutations {
           await assertNotFrozen(transaction, this.entityRegistry, entity);
           if (fold)
             await assertNotFrozen(transaction, this.entityRegistry, fold.prior);
-          previousFromBrains = await assertStaysOnTheSite(
+          const previousFromBrains = await assertStaysOnTheSite(
             transaction,
             this.entityRegistry,
             plan,
-            follows,
           );
           await this.recorder.guardEntityWrite(transaction, plan);
           // Cancellation after this boundary must not split the entity from its journals.
@@ -669,6 +710,12 @@ export class EntityMutations {
             receipt,
             options?.persistenceOrigin,
           );
+          return this.followers.follow(
+            transaction,
+            { ...entity, metadata },
+            previousFromBrains,
+            markDirty,
+          );
         },
       );
     } catch (error) {
@@ -678,12 +725,11 @@ export class EntityMutations {
       );
       return undefined;
     }
-    return { previousFromBrains };
   }
 
   private async afterUpdateCommit(
     plan: EntityUpdatePlan,
-    previousFromBrains: readonly string[],
+    followers: readonly FollowedWrite[],
   ): Promise<EntityMutationResult> {
     const { entity, options, fold } = plan;
     // Recoverable cross-database/index and notification work starts only after
@@ -705,8 +751,7 @@ export class EntityMutations {
     this.logger.debug(
       `Updated entity ${entity.entityType}:${entity.id} immediately`,
     );
-    await this.versionsFollow(entity, previousFromBrains);
-    await this.quotingFollow(entity, previousFromBrains);
+    await this.followers.announce(followers);
 
     await this.events.changed(entityUpdatedChannel, {
       entityType: entity.entityType,
@@ -736,92 +781,9 @@ export class EntityMutations {
     );
   }
 
-  /**
-   * Bring an entry's language versions to its visibility, and to a change in
-   * the brains it was written from: what they say beside those, a version
-   * was itself written from, and keeps.
-   */
-  private async versionsFollow(
-    entity: BaseEntity,
-    previously: readonly string[],
-  ): Promise<void> {
-    const brains = entity.fromBrains ?? [];
-    const moved = !sameBrains(brains, previously);
-    const behind = (
-      await versionsOf(
-        this.entityRegistry,
-        entity.entityType,
-        entity.id,
-        this.db,
-      )
-    ).filter(({ visibility }) => moved || visibility !== entity.visibility);
-    await behind.reduce<Promise<void>>(async (previous, { id }) => {
-      await previous;
-      const data = await this.entityQueries.getEntityData(
-        TRANSLATION_TYPE,
-        id,
-        internalFullScope("language version follows its entry's visibility"),
-      );
-      const version = data
-        ? await this.entitySerializer.convertToEntity(data)
-        : null;
-      if (version)
-        await this.follow({
-          ...version,
-          visibility: entity.visibility,
-          fromBrains: [
-            ...(version.fromBrains ?? []).filter(
-              (brain) => !previously.includes(brain),
-            ),
-            ...brains,
-          ],
-        });
-    }, Promise.resolve());
-  }
-
-  /**
-   * Bring what quotes an entry to a change in the brains it was written from,
-   * as its language versions are. Who may read it is its own type's to say.
-   */
-  private async quotingFollow(
-    entity: BaseEntity,
-    previously: readonly string[],
-  ): Promise<void> {
-    if (sameBrains(entity.fromBrains, previously)) return;
-    const quoting = await quotingOf(
-      this.entityRegistry,
-      entity.entityType,
-      entity.id,
-      this.db,
-    );
-    await quoting.reduce<Promise<void>>(
-      async (previous, { entityType, id }) => {
-        await previous;
-        const data = await this.entityQueries.getEntityData(
-          entityType,
-          id,
-          internalFullScope(
-            "what quotes an entry follows whose words it holds",
-          ),
-        );
-        const held = data
-          ? await this.entitySerializer.convertToEntity(data)
-          : null;
-        // What it holds for this entry is taken anew, and nothing else.
-        if (held) await this.follow(held);
-      },
-      Promise.resolve(),
-    );
-  }
-
-  /** Write what follows an entry, whose write settled who may read both. */
-  private follow(entity: BaseEntity): Promise<EntityMutationResult> {
-    return this.writeUpdatedEntity(
-      { entity, options: { statesFromBrains: true } },
-      undefined,
-      undefined,
-      true,
-    );
+  /** Hold stored versions and quotes to their entries; see EntityFollowers. */
+  public holdFollowersToEntries(): Promise<StoredRecordRepair> {
+    return this.followers.holdAll();
   }
 
   /** Delete an entry with its contents and language versions; see EntityDeletion. */

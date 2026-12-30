@@ -8,7 +8,6 @@ import { computeContentHash } from "@brains/utils/hash";
 import { z } from "@brains/utils/zod";
 import { EntityQueries } from "../src/entity-queries";
 import { EntitySerializer } from "../src/entity-serializer";
-import { createEmbeddingDatabase } from "../src/db/embedding-db";
 import {
   minimalTestAdapter,
   minimalTestSchema,
@@ -34,7 +33,6 @@ test("10k-entity / 5k-value grouping query and startup gate", async () => {
   });
   const fixture = new Database(fileURLToPath(ctx.dbConfig.url));
   const client = createClient({ url: ctx.dbConfig.url });
-  const embedding = createEmbeddingDatabase(ctx.embeddingDbConfig);
   try {
     const insert = fixture.prepare(
       "INSERT INTO entities (id, entityType, content, contentHash, metadata, visibility, created, updated) VALUES (?, ?, ?, ?, '{}', 'public', ?, ?)",
@@ -68,7 +66,6 @@ test("10k-entity / 5k-value grouping query and startup gate", async () => {
     });
     const queries = new EntityQueries({
       db,
-      embeddingDb: embedding.db,
       entityRegistry: ctx.entityRegistry,
       logger: createSilentLogger(),
       serializer: new EntitySerializer(
@@ -122,7 +119,6 @@ test("10k-entity / 5k-value grouping query and startup gate", async () => {
   } finally {
     fixture.close();
     client.close();
-    embedding.client.close();
     ctx.entityService.close();
     await ctx.cleanup();
   }

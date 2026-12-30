@@ -103,6 +103,7 @@ export function createJobTools(services: SystemServices): Tool[] {
       {
         visibility: "public",
         sideEffects: "none",
+        changesByItself: true,
         outputSchema: z.union([
           z.object({ jobId: z.string(), status: z.string() }),
           z.looseObject({
