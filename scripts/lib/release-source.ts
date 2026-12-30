@@ -1,3 +1,4 @@
+import { unfinishedGraduation, type Graduation } from "./graduation";
 import type { Git, GitResult } from "./version-commit";
 
 /** The identity release workflows commit version bumps under. */
@@ -24,6 +25,9 @@ export type ReleaseSource =
 
 /** Whether a push touching this path runs the lane's CI. */
 export type PathScope = (path: string) => boolean;
+
+/** Whether the lane's CI started on main for any of these commits. */
+export type CiStarted = (commits: readonly string[]) => Promise<boolean>;
 
 interface MainCommit {
   sha: string;
@@ -64,6 +68,13 @@ const isReleaseCommit = (commit: MainCommit): boolean =>
  * for. When a newer commit landed that CI does run for, this run skips: that
  * commit's own CI run releases both, and only if it passes.
  *
+ * What landed after `verified` is read along main's first parents: a merged
+ * branch counts for what it changed on main, not for the commits inside it,
+ * which may hold all of main when the branch took main in. And a newer commit
+ * is waited for only when its CI run exists. Without one nothing would ever
+ * release either, so this run releases what precedes that commit, unless main
+ * was versioned since.
+ *
  * A manual run (`verified` absent) releases main and names the newest commit
  * CI ran for, whose run must have passed.
  */
@@ -72,8 +83,9 @@ export async function releaseSource(options: {
   verified: string | undefined;
   main: string;
   inScope: PathScope;
+  startedCi: CiStarted;
 }): Promise<ReleaseSource> {
-  const { git, main, inScope } = options;
+  const { git, main, inScope, startedCi } = options;
   const tip = await succeed(git, ["rev-parse", `${main}^{commit}`]);
   const tested = (commit: MainCommit): boolean =>
     !isReleaseCommit(commit) && commit.files.some(inScope);
@@ -101,63 +113,36 @@ export async function releaseSource(options: {
     };
   if (onMain.exitCode !== 0) throw failure("git merge-base", onMain);
 
-  const newer = (await commits(git, [`${verified}..${tip}`])).find(tested);
-  if (newer)
+  const later = await commits(git, ["--first-parent", `${verified}..${tip}`]);
+  const newer = later.find(tested);
+  if (!newer) return { release: true, sha: tip, verified };
+  // A push runs CI at its last commit, so the run may be at any later one.
+  const oldest = later.map(tested).lastIndexOf(true);
+  const waitedFor = later.slice(0, oldest + 1);
+  if (await startedCi(waitedFor.map(({ sha }) => sha)))
     return {
       release: false,
       reason: `main has a newer commit, ${newer.sha} (${newer.subject}), than the verified ${verified}. Its own CI run releases both, once it passes.`,
     };
-  return { release: true, sha: tip, verified };
-}
-
-const PRE_STATE = ".changeset/pre.json";
-const BRAIN_MANIFEST = "packages/brain-cli/package.json";
-
-/**
- * The stable version commit of a graduation that has not finished, if any.
- *
- * Stable graduation versions every package in one commit, which deletes the
- * prerelease state its parent left in `exit` mode, and then publishes site
- * before core. A run that fails after pushing that commit leaves core
- * unpublished. A release of any later commit would see a plain stable line
- * and publish core without the site-first order, so the core release
- * resumes at that commit until its Brain version is on npm.
- */
-export async function unfinishedGraduation(options: {
-  git: Git;
-  main: string;
-  isPublished: (brainVersion: string) => Promise<boolean>;
-}): Promise<string | undefined> {
-  const { git, main } = options;
-  // In prerelease mode there is nothing to graduate; npm is never asked.
-  if ((await git(["cat-file", "-e", `${main}:${PRE_STATE}`])).exitCode === 0)
-    return undefined;
-  const removal = await succeed(git, [
-    "log",
-    "-1",
-    "--format=%H",
-    "--diff-filter=D",
-    main,
-    "--",
-    PRE_STATE,
+  // A version commit up there may have given out the numbers this run would.
+  if (waitedFor.some(isReleaseCommit))
+    throw new Error(
+      `main has a newer commit, ${newer.sha} (${newer.subject}), that no run of this lane's CI started for, and a version commit since the verified ${verified}. Dispatch that CI on main: the release follows once it passes.`,
+    );
+  const before = later[oldest + 1]?.sha ?? verified;
+  const holdsVerified = await git([
+    "merge-base",
+    "--is-ancestor",
+    verified,
+    before,
   ]);
-  if (removal === "") return undefined;
-  const parentState = await git(["show", `${removal}^:${PRE_STATE}`]);
-  if (
-    parentState.exitCode !== 0 ||
-    !/"mode":\s*"exit"/u.test(parentState.stdout)
-  )
-    return undefined;
-  const manifest: unknown = JSON.parse(
-    await succeed(git, ["show", `${removal}:${BRAIN_MANIFEST}`]),
-  );
-  const version =
-    typeof manifest === "object" && manifest !== null && "version" in manifest
-      ? manifest.version
-      : undefined;
-  if (typeof version !== "string")
-    throw new Error(`${BRAIN_MANIFEST} has no version at ${removal}.`);
-  return (await options.isPublished(version)) ? undefined : removal;
+  if (holdsVerified.exitCode > 1)
+    throw failure("git merge-base", holdsVerified);
+  return {
+    release: true,
+    sha: holdsVerified.exitCode === 0 ? before : verified,
+    verified,
+  };
 }
 
 /**
@@ -170,14 +155,13 @@ export async function unfinishedGraduation(options: {
  * graduation is refused, and outside one every run releases what
  * releaseSource chooses.
  */
-export async function graduationSource(options: {
-  git: Git;
+export function graduationSource(options: {
+  graduation: Graduation | undefined;
   main: string;
   pinned: string;
-  isPublished: (brainVersion: string) => Promise<boolean>;
-}): Promise<ReleaseSource> {
-  const { pinned } = options;
-  if ((await unfinishedGraduation(options)) !== pinned)
+}): ReleaseSource {
+  const { graduation, pinned } = options;
+  if (unfinishedGraduation(graduation) !== pinned)
     throw new Error(
       `Site CI was pinned to ${pinned}, which is not an unfinished stable graduation on ${options.main}.`,
     );

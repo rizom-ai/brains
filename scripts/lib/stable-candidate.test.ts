@@ -3,8 +3,8 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { getErrorMessage } from "@brains/utils/error";
+import { BRAIN_MANIFEST } from "./graduation";
 import {
-  BRAIN_MANIFEST,
   NOMINATION_FILE,
   SITE_MANIFEST,
   preflightAlphas,

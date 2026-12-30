@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
+  NEVER_SERVED_ADVICE,
   REGISTRY_PROPAGATION_DEADLINE_MS,
   RegistryNotReady,
   untilPublished,
@@ -53,6 +54,28 @@ describe("waiting for a fresh publish to reach the registry", () => {
     // npm has taken over 20 minutes to serve a new version.
     expect(waited).toBeGreaterThan(25 * 60_000);
     expect(waited).toBeLessThanOrEqual(REGISTRY_PROPAGATION_DEADLINE_MS);
+  });
+
+  test("says what to do once the deadline has passed, not on every check", async () => {
+    const time = clock();
+    const messages: string[] = [];
+    const error = await untilPublished(
+      async () => {
+        throw new RegistryNotReady("@rizom/brain@0.2.0: HTTP 404");
+      },
+      {
+        now: time.now,
+        sleep: time.sleep,
+        warn: (message) => messages.push(message),
+        atDeadline: NEVER_SERVED_ADVICE,
+      },
+    ).catch((error: unknown) => error);
+    expect(error).toBeInstanceOf(RegistryNotReady);
+    expect(error).toMatchObject({
+      message: `@rizom/brain@0.2.0: HTTP 404. ${NEVER_SERVED_ADVICE}`,
+    });
+    expect(messages.length).toBe(time.delays.length);
+    expect(messages.join("\n")).not.toContain(NEVER_SERVED_ADVICE);
   });
 
   test("fails at once on anything but propagation", async () => {

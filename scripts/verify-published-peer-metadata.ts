@@ -8,7 +8,11 @@ import { getPackages } from "@manypkg/get-packages";
 import { verifyDistTags } from "./lib/dist-tags";
 import { readPackageManifestFromTarball } from "./lib/package-tarball";
 import { findSitePublishTargets } from "./lib/site-publish-targets";
-import { RegistryNotReady, untilPublished } from "./lib/registry-propagation";
+import {
+  NEVER_SERVED_ADVICE,
+  RegistryNotReady,
+  untilPublished,
+} from "./lib/registry-propagation";
 
 interface RegistryVersionMetadata extends PublishedPackageManifest {
   dist?: { tarball?: string };
@@ -35,24 +39,27 @@ console.log(`Verified dist-tags for ${targets.length} site/theme packages.`);
 async function verifyWithRetries(
   target: PublishedCompatibilityTarget,
 ): Promise<void> {
-  await untilPublished(async () => {
-    const registryManifest = await fetchRegistryManifest(target);
-    assertPublishedCompatibilityMetadata(
-      target,
-      registryManifest,
-      "registry packument",
-    );
-    const tarballManifest = await fetchTarballManifest(
-      target,
-      registryManifest,
-    );
-    assertPublishedCompatibilityMetadata(
-      target,
-      tarballManifest,
-      "tarball manifest",
-    );
-    console.log(`✓ ${target.name}@${target.version}`);
-  });
+  await untilPublished(
+    async () => {
+      const registryManifest = await fetchRegistryManifest(target);
+      assertPublishedCompatibilityMetadata(
+        target,
+        registryManifest,
+        "registry packument",
+      );
+      const tarballManifest = await fetchTarballManifest(
+        target,
+        registryManifest,
+      );
+      assertPublishedCompatibilityMetadata(
+        target,
+        tarballManifest,
+        "tarball manifest",
+      );
+      console.log(`✓ ${target.name}@${target.version}`);
+    },
+    { atDeadline: NEVER_SERVED_ADVICE },
+  );
 }
 
 async function fetchRegistryManifest(

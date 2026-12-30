@@ -16,9 +16,27 @@ on:
   # an already-bumped main, or for running a release out of band.
   workflow_dispatch:
 
-# Shared with standard Site Release runs so two version commits cannot race on
-# main. Coordinated stable site publication uses a separate publish-only lock.
-concurrency: npm-release-main
+# One release of either lane at a time, from choosing its commit to its last
+# step: a run that waited chooses after the release before it has pushed its
+# version commit. `queue: max` keeps every waiting run. The default keeps one,
+# and the release of one lane would then cancel a waiting release of the other.
+# A run that may not release at all, such as one raised by a failed Core CI run
+# (the condition below is every job's), waits in a group of its own and never
+# holds a release up. Coordinated stable site publication uses a separate lock.
+concurrency:
+  group: >-
+    ${{
+      (github.repository == 'rizom-ai/brains' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event.workflow_run.conclusion == 'success' &&
+        (github.event.workflow_run.event == 'push' ||
+         github.event.workflow_run.event == 'workflow_dispatch') &&
+        github.event.workflow_run.head_repository.full_name == github.repository &&
+        github.event.workflow_run.head_branch == 'main'))) &&
+      'npm-release-main' ||
+      format('npm-release-none-{0}', github.run_id)
+    }}
+  queue: max
 
 jobs:
   # Chooses what this run publishes: the commit Core CI passed, or main when
@@ -63,6 +81,9 @@ jobs:
       - name: Choose the commit Core CI verified
         id: source
         env:
+          # Lists Core CI's runs: a newer commit is waited for only when one
+          # started for it.
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VERIFIED_SHA: ${{ github.event.workflow_run.head_sha }}
         run: bun scripts/release-source.ts ci.yml --resume-graduation
       - name: Require a passing Core CI run for a manual release
@@ -141,22 +162,11 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
+      # Writes `mode`, and for a stable graduation `brain_candidate_version`:
+      # the brain alpha in its exit state.
       - name: Detect release mode
         id: release_mode
-        run: |
-          set -euo pipefail
-          mode="$(bun scripts/release-lane.ts mode)"
-          echo "mode=$mode" >> "$GITHUB_OUTPUT"
-          echo "Release mode: $mode"
-
-          if [ "$mode" = "stable-exit" ]; then
-            candidate="$(bun -e 'console.log((await Bun.file("packages/brain-cli/package.json").json()).version)')"
-          elif [ "$mode" = "stable-version" ]; then
-            candidate="$(git show HEAD^:packages/brain-cli/package.json | bun -e 'console.log(JSON.parse(await Bun.stdin.text()).version)')"
-          else
-            candidate=""
-          fi
-          echo "brain_candidate_version=$candidate" >> "$GITHUB_OUTPUT"
+        run: bun scripts/release-lane.ts mode
 
       # A prerelease exit releases only the nominated alphas' source. The
       # reviewed exit state names them in .changeset/stable-candidate.json, and
@@ -180,6 +190,11 @@ jobs:
           # writes package.json or CHANGELOG.md.
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: bun run changeset:version:core
+
+      # A stable version that a graduation left unpublished goes out from its
+      # own version commit or not at all. Fails before anything is pushed.
+      - name: Keep unfinished stable versions to their own commit
+        run: bun scripts/verify-withheld-versions.ts core
 
       # A pull request merged while this run versioned main would reject a
       # plain push. Standard releases merge the version commit into the moved
@@ -216,7 +231,7 @@ jobs:
         run: |
           set -euo pipefail
           site_version="$(bun -e 'console.log((await Bun.file("packages/site/package.json").json()).version)')"
-          if [[ ! "$RIZOM_PUBLIC_API_BRAIN_VERSION" =~ ^0\.2\.0-alpha\.[0-9]+$ ]]; then
+          if [[ ! "$RIZOM_PUBLIC_API_BRAIN_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+-alpha\.[0-9]+$ ]]; then
             echo "Stable graduation requires an exact final Brain alpha, received: $RIZOM_PUBLIC_API_BRAIN_VERSION" >&2
             exit 1
           fi
@@ -255,6 +270,15 @@ jobs:
       - name: Tag published versions
         run: bun scripts/push-release-tags.ts core
 
+      # A Site Release that found this core version missing on npm failed after
+      # pushing its own version commit, and nothing else starts it again.
+      - name: Release a site version that waited for core
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
+          bun scripts/start-waiting-site-release.ts
+
   # Do not give the package build, its dependencies, tests or downstream
   # install checks the separate credential for the docs Brain's content.
   docs:
@@ -278,6 +302,8 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           ref: ${{ needs.source.outputs.sha }}
+          # The history says which of two synced commits is newer.
+          fetch-depth: 0
           persist-credentials: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
@@ -303,6 +329,21 @@ jobs:
           git -C "$workdir/content" config user.name "github-actions[bot]"
           git -C "$workdir/content" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
+          # Each sync names the commit its docs came from. A re-run of an older
+          # release must not put its docs back over newer ones.
+          last="$(git -C "$workdir/content" log -1 --format=%s --extended-regexp \
+            --grep='^docs: sync from rizom-ai/brains@[0-9a-f]{7,40}$')"
+          if [[ -n "$last" ]]; then
+            if ! synced_sha="$(git rev-parse --verify --quiet "${last##*@}^{commit}")"; then
+              echo "::error title=Docs not synced::The docs were last synced from ${last##*@}, which this repository does not have, so it is unknown whether $source_sha is newer." >&2
+              exit 1
+            fi
+            if ! git merge-base --is-ancestor "$synced_sha" "$source_sha"; then
+              echo "::notice title=Docs not synced::The docs of $synced_sha are in place, and $source_sha is older."
+              exit 0
+            fi
+          fi
+
           # Replace only the top-level Markdown files managed by the renderer.
           # Never follow a link in either tree or publish an empty collection.
           shopt -s nullglob dotglob
@@ -325,7 +366,7 @@ jobs:
           if git -C "$workdir/content" diff --cached --quiet; then
             echo "Docs content is already up to date."
           else
-            git -C "$workdir/content" commit -m "docs: sync from rizom-ai/brains@${source_sha:0:7}"
+            git -C "$workdir/content" commit -m "docs: sync from rizom-ai/brains@$source_sha"
             git -C "$workdir/content" push origin HEAD:main ||
               { git -C "$workdir/content" pull --rebase origin main &&
                 git -C "$workdir/content" push origin HEAD:main; }
