@@ -22,7 +22,10 @@ export class RoomVault {
     this.store = store;
     this.sealer = sealer;
   }
-  key(kind: "assignment" | "preferences" | "plan", scope: string): string {
+  key(
+    kind: "assignment" | "preferences" | "plan" | "review-style",
+    scope: string,
+  ): string {
     return `${kind}:${sha256Hex(scope)}`;
   }
   async read<T>(

@@ -60,6 +60,11 @@ import {
 } from "../../src/room-plan-contract";
 import type { RequestAction } from "../../src/chat-request";
 import {
+  styleResult,
+  type StyleResult,
+  type StyleRequest,
+} from "../../src/review-style";
+import {
   reviewView,
   type ReviewView,
   type ReviewInput,
@@ -86,6 +91,17 @@ export class StudioRoomsApi {
         { expectedUserId, roomId, review },
         { signal },
       ),
+    );
+  }
+  async reviewStyle(
+    expectedUserId: string,
+    plan: StyleRequest,
+  ): Promise<StyleResult> {
+    return styleResult.parse(
+      await this.requests.sendJson<unknown>(this.requests.path("room-plan"), {
+        expectedUserId,
+        plan,
+      }),
     );
   }
   async roomPlan(

@@ -89,6 +89,32 @@ test("only an approved private request reaches the room contract, with the revie
   };
   const act = (plan: unknown): ReturnType<typeof call> =>
     call("room-plan", { roomPlan, body: { expectedUserId: "ada", plan } });
+  const preference = { kind: "review-style", session: "private" };
+  const suggest = {
+    ...preference,
+    correction: "Please be shorter, personal detail",
+  };
+  expect((await act({ ...suggest, session: "shared" })).status).toBe(409);
+  shell.generateObject = async <T>(
+    _prompt: string,
+    schema: { parse(raw: unknown): T },
+  ): Promise<{ object: T }> => ({
+    object: schema.parse({ suggestions: ["concise", "gaps-first", "concise"] }),
+  });
+  expect(await act(suggest)).toEqual({
+    status: 200,
+    body: { revision: 0, choices: [], suggestions: ["concise", "gaps-first"] },
+  });
+  expect(rows.size).toBe(0);
+  const save = { ...preference, save: { revision: 0, choices: ["concise"] } };
+  expect((await act({ ...save, correction: "Do both" })).status).toBe(400);
+  expect((await act(save)).body).toEqual({ revision: 1, choices: ["concise"] });
+  expect(JSON.stringify([...rows])).not.toContain("personal detail");
+  expect((await act(save)).status).toBe(409);
+  expect(
+    (await act({ ...preference, save: { revision: 1, choices: [] } })).body,
+  ).toEqual({ revision: 2, choices: [] });
+  expect(asked).toHaveLength(0);
   const prepared = await act(prepare);
   expect(prepared.status, JSON.stringify(prepared.body)).toBe(200);
   const pending = planView.parse(prepared.body).proposal;
