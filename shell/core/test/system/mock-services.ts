@@ -362,9 +362,11 @@ export function createMockSystemServices(
     entityType: string;
     id: string;
     visibilityScope?: BaseEntity["visibility"];
+    publishedOnly?: boolean;
   }): Promise<SeedEntity | null> => {
     const entity = entities.get(request.id);
     if (entity?.entityType !== request.entityType) return null;
+    if (request.publishedOnly && !isPublished(entity)) return null;
     const scope = request.visibilityScope ?? "public";
     const allowed = new Set(getVisibleContentVisibilities(scope));
     return allowed.has(entity.visibility) ? entity : null;

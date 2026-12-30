@@ -78,3 +78,23 @@ export function systemToolsNeverWrite(
     permissionService.getEntityActionRequiredLevel(entityType, action) ===
     "never";
 }
+
+/**
+ * Whether no system tool can act on the type: it is never created, updated
+ * or deleted through them, and search cannot find it, as a type kept out of
+ * embeddings and full-text search. Its own tools or the Inbox handle it.
+ */
+export function outOfSystemTools(
+  services: Pick<SystemServices, "entityRegistry" | "permissionService">,
+  type: string,
+): boolean {
+  const neverWrites = systemToolsNeverWrite(services.permissionService);
+  const config = services.entityRegistry.getEntityTypeConfig(type);
+  return (
+    (["create", "update", "delete"] as const).every((action) =>
+      neverWrites(type, action),
+    ) &&
+    config.embeddable === false &&
+    config.fullTextSearchable === false
+  );
+}
