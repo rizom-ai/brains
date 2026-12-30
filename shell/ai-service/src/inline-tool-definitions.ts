@@ -6,9 +6,28 @@ type Schema = Record<string, unknown>;
  * Inline those in a freshly generated draft-7 tool schema. Keep actual sharing
  * and recursion, and leave non-local references and custom scopes alone. */
 export function inlineToolDefinitions(root: Schema): void {
-  if (!isPlainRecord(root["definitions"])) return;
-  const definitions = root["definitions"];
+  const existing = root["definitions"];
+  if (existing !== undefined && !isPlainRecord(existing)) return;
+  const definitions: Schema = existing ?? {};
+  const targets = new Set(Object.values(definitions));
   const uses = new Map<string, Schema | null>();
+  const wrapped = new WeakSet<Schema>();
+  const dates = new Map<string, Schema[]>();
+  // Independently declared ISO dates can carry the same long pattern.
+  // Share only the prompt representation, never the Zod validators.
+  function rememberDate(node: Schema): void {
+    if (
+      node["type"] === "string" &&
+      (node["format"] === "date" || node["format"] === "date-time") &&
+      typeof node["pattern"] === "string" &&
+      node["pattern"].length > 100 &&
+      Object.keys(node).length === 3 &&
+      !targets.has(node)
+    ) {
+      const key = JSON.stringify(node);
+      dates.set(key, [...(dates.get(key) ?? []), node]);
+    }
+  }
   function visit(node: unknown, wrapper?: Schema): boolean {
     if (!isPlainRecord(node)) return true;
     if (
@@ -25,12 +44,14 @@ export function inlineToolDefinitions(root: Schema): void {
       "else" in node
     )
       return false;
+    if (!wrapper) rememberDate(node);
     const ref = node["$ref"];
     if (typeof ref === "string") {
       const name = /^#\/definitions\/([\w-]+)$/.exec(ref)?.[1];
       if (!name) return false;
       // Strict conversion flattens a one-branch allOf. Keep the reference
       // if flattening it would replace e.g. the outer field description.
+      if (wrapper) wrapped.add(node);
       const target = definitions[name];
       const collision =
         wrapper &&
@@ -83,6 +104,23 @@ export function inlineToolDefinitions(root: Schema): void {
     delete use["$ref"];
     Object.assign(use, target);
     delete definitions[name];
+    // Keep the type inline when allOf will merge it with outer bounds.
+    if (!wrapped.has(use)) rememberDate(use);
   }
-  if (!Object.keys(definitions).length) delete root["definitions"];
+  let index = 0;
+  for (const nodes of dates.values()) {
+    const [first] = nodes;
+    if (!first || nodes.length < 2) continue;
+    const name = `__date${index++}`;
+    if (Object.hasOwn(definitions, name) || uses.has(name)) continue;
+    definitions[name] = { ...first };
+    for (const node of nodes) {
+      delete node["type"];
+      delete node["format"];
+      delete node["pattern"];
+      node["$ref"] = `#/definitions/${name}`;
+    }
+  }
+  if (Object.keys(definitions).length) root["definitions"] = definitions;
+  else delete root["definitions"];
 }
