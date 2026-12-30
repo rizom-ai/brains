@@ -1,5 +1,19 @@
 # @brains/scheduler
 
+## 0.2.0-alpha.1302
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.1302
+
+## 0.2.0-alpha.1301
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.1301
+
 ## 0.2.0-alpha.1300
 
 ### Patch Changes

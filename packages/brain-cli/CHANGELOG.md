@@ -1,5 +1,17 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1302
+
+### Patch Changes
+
+- [#2135](https://github.com/rizom-ai/brains/pull/2135) [`71cb95b`](https://github.com/rizom-ai/brains/commit/71cb95b9e2ac5a6eccc5fcea46a6cba5fcaed13b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Connect a service in Studio in one step. **Connect** and **Save changes** always checked the account themselves, so the separate **Test connection** and the review after it are gone. The GitHub connection shows that a sync is done without a reload, and no longer names the former repository as the current one after a move.
+
+## 0.2.0-alpha.1301
+
+### Patch Changes
+
+- [#2134](https://github.com/rizom-ai/brains/pull/2134) [`34b1203`](https://github.com/rizom-ai/brains/commit/34b1203a0ff03e5a29008919f73eb36fb5e92bf5) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio and the public Ask box say where every action stands in one place, and a second press no longer starts it twice. This also fixes text started afresh being cleared by an earlier assignment, "Discard changes" for featured records in the dashboard's appearance, a review of a question to other brains that could no longer be prepared, and brief and task plan forms that stayed shut after a failed read or an unchanged save.
+
 ## 0.2.0-alpha.1300
 
 ### Patch Changes
