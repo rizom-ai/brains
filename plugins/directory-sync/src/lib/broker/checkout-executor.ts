@@ -3,6 +3,7 @@ import type { Logger } from "@brains/utils/logger";
 import { SerialQueue } from "@brains/utils/serial-queue";
 import { commitGitChanges, pushGitChanges } from "./git-commit";
 import { getFileHistory, showFileAtCommit } from "./git-history";
+import { PACK_EVERY_MS, packHistory } from "./git-pack";
 import { initializeGitRepository } from "./git-init";
 import type { GitNetwork } from "./git-stall";
 import {
@@ -27,7 +28,7 @@ import {
   buildGitCredentialEnv,
   MANAGED_GIT_CONFIG_ARGS,
 } from "./git-credentials";
-import { parseGitOperationResult } from "./operations";
+import { isMutatingOperation, parseGitOperationResult } from "./operations";
 import type { GitOperation, GitOperationResult } from "./operations";
 import type {
   GitReconciliationCheckpoint,
@@ -79,6 +80,8 @@ export interface CheckoutExecutorOptions {
    * tests hold it to keep a turn owned after its work has landed.
    */
   afterOperation?: ((operation: GitOperation) => Promise<void>) | undefined;
+  /** How often the history may be packed, counted from the start. */
+  packEveryMs?: number | undefined;
 }
 
 export interface OperationRunOptions {
@@ -97,6 +100,8 @@ export class CheckoutOperationExecutor {
   readonly #queue = new SerialQueue();
   readonly #options: CheckoutExecutorOptions;
   #git: SimpleGit | null = null;
+  /** A start has enough to do, so it counts as the last packing. */
+  #packedAt = Date.now();
   /** Why the last sync with a repository connected in Studio failed. */
   #ownerFailure: { remoteUrl: string; reason: string } | undefined;
   /** Why the last try to move to another repository failed. */
@@ -123,8 +128,29 @@ export class CheckoutOperationExecutor {
       // After the adapter returned, still inside the turn: holding here keeps
       // the turn owned by an operation that has already changed the checkout.
       await this.#options.afterOperation?.(operation);
-      return parseGitOperationResult<TOperation["name"]>(operation.name, value);
+      const result = parseGitOperationResult<TOperation["name"]>(
+        operation.name,
+        value,
+      );
+      if (isMutatingOperation(operation)) this.#packWhenDue();
+      return result;
     }, runOptions.signal);
+  }
+
+  /** In a turn of its own, so whoever asked for the operation has its answer. */
+  #packWhenDue(): void {
+    const { dataDir, logger, packEveryMs = PACK_EVERY_MS } = this.#options;
+    if (Date.now() - this.#packedAt < packEveryMs) return;
+    this.#packedAt = Date.now();
+    void this.#queue
+      .run(() => packHistory(dataDir))
+      .then(
+        (packed) => packed && logger.info("Packed the Git history"),
+        (error: unknown) =>
+          logger.warn("Packing the Git history failed; it is tried again", {
+            error,
+          }),
+      );
   }
 
   get #client(): SimpleGit {
