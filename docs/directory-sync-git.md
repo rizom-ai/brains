@@ -382,6 +382,12 @@ git merge --no-edit refs/remotes/origin/main
 
 If files changed, it queues imports through the job system. Resulting entity changes are committed and pushed by auto-commit. `syncInterval` sets the period in minutes (default 2).
 
+## <a name="packing-history"></a>Packing the history
+
+Git stores each commit as a few small files. At most once an hour, after a sync or commit, the brain counts them, and joins 1,000 or more into a pack with `git repack`. This changes no commit. Syncs and commits wait until it is done, usually a few seconds. The first time takes longer on a brain that has saved very often: 450,000 files took between half a minute and four minutes in a trial. A brain stopped halfway loses nothing, and packs again after its next start.
+
+Git's own automatic maintenance stays off, because it can go on after the command that started it.
+
 ## Purging deleted files from history
 
 A deleted entity's file leaves the checkout, but every earlier commit still holds it. An entity type whose records must really go when deleted declares `deletedHistory: "purged"` (Paperstage talks, their drawn pictures and claims do). Each periodic sync, after its pull, checks the folders of those types:
