@@ -57,8 +57,8 @@ export async function storedClaim(
  * Say whether a claim the pickup wrote still holds, only while the claim
  * still reads as the pickup wrote it: `written` is the hash the bookmark
  * recorded. A claim edited since, or with no record, belongs to whoever
- * edited it and is left as it is. Returns the claim's title and the hash it
- * now has, to record in place of the old one.
+ * edited it and is left as it is. Returns the claim's title and the hash of
+ * what this wrote, to record in place of the old one.
  */
 export async function rewriteOwnClaim(
   entityService: Pick<MemoryEntityService, "getEntity" | "updateEntity">,
@@ -86,12 +86,8 @@ export async function rewriteOwnClaim(
     },
     options: { expectedContentHash: written, carriesNoReadContent: true },
   });
-  if (result.skipReason === "content-conflict") return undefined;
-  const rewritten = await storedClaim(entityService, claim.kind, claim.id);
-  return rewritten
-    ? {
-        title: headingAndText(rewritten.content).title,
-        hash: rewritten.contentHash,
-      }
+  // A refused write has no hash.
+  return result.contentHash
+    ? { title: headingAndText(entity.content).title, hash: result.contentHash }
     : undefined;
 }

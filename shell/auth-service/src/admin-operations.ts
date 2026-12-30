@@ -28,7 +28,6 @@ export interface AdministeredAuth extends Pick<
   | "confirmManualInvitationDelivery"
   | "createInvitation"
   | "createUser"
-  | "inviteExternalPeerPerson"
   | "resendInvitation"
   | "linkExternalPeer"
   | "unlinkExternalPeer"
@@ -92,8 +91,6 @@ export function adminOperations(
     createInvitation: (input, actorUserId) =>
       auth.createInvitation(input, { actorUserId }),
     createUser: (input, actorUserId) => auth.createUser(input, { actorUserId }),
-    inviteExternalPeerPerson: (input, actorUserId) =>
-      auth.inviteExternalPeerPerson(input, { actorUserId }),
     resendInvitation: (invitationId, actorUserId) =>
       auth.resendInvitation(invitationId, { actorUserId }),
     linkExternalPeer: (input, actorUserId) =>

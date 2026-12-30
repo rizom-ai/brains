@@ -472,9 +472,7 @@ async function readExistingEncryptedUserSecrets(
   try {
     const armored = readFileSync(encryptedPath, "utf8");
     const decoded = armor.decode(armored);
-    const decrypter = new Decrypter();
-    decrypter.addIdentity(identity);
-    plaintext = await decrypter.decrypt(decoded, "text");
+    plaintext = await ageDecrypter(identity).decrypt(decoded, "text");
   } catch (error) {
     throw new Error(unreadable.message, { cause: error });
   }
@@ -520,6 +518,18 @@ export function readAgeIdentity(
   } catch {
     return undefined;
   }
+}
+
+/** A decrypter for an age identity, which is never shown when it is refused. */
+export function ageDecrypter(identity: string): Decrypter {
+  const decrypter = new Decrypter();
+  try {
+    decrypter.addIdentity(identity);
+  } catch {
+    // The library's own error repeats the whole key.
+    throw new Error("The age identity is not a valid AGE-SECRET-KEY");
+  }
+  return decrypter;
 }
 
 export function parseUserSecrets(

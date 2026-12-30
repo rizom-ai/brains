@@ -495,7 +495,7 @@ export class EntityMutations {
   private async refreshUnchangedEntity(
     plan: EntityUpdatePlan,
   ): Promise<EntityMutationResult> {
-    const { entity, options } = plan;
+    const { entity, options, contentHash } = plan;
     await this.projectionStore.transferEntityAuthority(
       {
         entityType: entity.entityType,
@@ -540,7 +540,7 @@ export class EntityMutations {
         eventContext: options.eventContext,
       });
     }
-    return { entityId: entity.id, jobId: "", skipped: true };
+    return { entityId: entity.id, jobId: "", skipped: true, contentHash };
   }
 
   /**

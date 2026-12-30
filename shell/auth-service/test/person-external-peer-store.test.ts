@@ -49,35 +49,6 @@ afterEach(async () => {
 });
 
 describe("PersonExternalPeerStore", () => {
-  it("atomically creates an invited account and independent peer link", async () => {
-    await withStores(async (users, peers) => {
-      const admin = await users.ensureFirstAdminUser({ displayName: "Admin" });
-
-      const invited = await peers.invitePeerPerson({
-        peerId: "did:web:mira.example",
-        displayName: "Mira Reyes",
-        role: "trusted",
-        createdByUserId: admin.id,
-      });
-
-      expect(invited.person).toMatchObject({
-        displayName: "Mira Reyes",
-        profileEntityId: null,
-      });
-      expect(invited.user).toMatchObject({
-        personId: invited.person.id,
-        role: "trusted",
-        status: "invited",
-      });
-      expect(invited.peer).toMatchObject({
-        peerId: "did:web:mira.example",
-        personId: invited.person.id,
-        verificationStatus: "unverified",
-        createdByUserId: admin.id,
-      });
-    });
-  });
-
   it("links a peer as an independent facet without inherited access", async () => {
     await withStores(async (users, peers) => {
       const admin = await users.ensureFirstAdminUser({ displayName: "Admin" });

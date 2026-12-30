@@ -1,34 +1,12 @@
 import { and, eq, sql } from "drizzle-orm";
-import { createPrefixedId } from "@brains/utils/id";
-import { z } from "@brains/utils/zod";
-import { authInvitations } from "./invitation-schema";
 import type { AuthRuntimeDB } from "./runtime-db";
 import {
   authPeople,
   authUsers,
   personExternalPeers,
-  type AuthPerson,
   type AuthUser,
   type PersonExternalPeer,
 } from "./runtime-schema";
-
-const peerRole: z.ZodEnum<{ admin: "admin"; trusted: "trusted" }> = z.enum([
-  "admin",
-  "trusted",
-]);
-
-export interface InviteExternalPeerPersonInput {
-  peerId: string;
-  displayName: string;
-  role: z.output<typeof peerRole>;
-  createdByUserId: string;
-}
-
-export interface InvitedExternalPeerPerson {
-  person: AuthPerson;
-  user: AuthUser;
-  peer: PersonExternalPeer;
-}
 
 export interface LinkExternalPeerInput {
   peerId: string;
@@ -48,78 +26,6 @@ export class PersonExternalPeerStore {
 
   constructor(db: AuthRuntimeDB) {
     this.db = db;
-  }
-
-  /**
-   * Creates the person an external peer speaks for, as invited. Someone
-   * invited this way before who has not come in yet is found again, so they
-   * can be sent another link: no invitation stands for them to resend.
-   */
-  async invitePeerPerson(
-    input: InviteExternalPeerPersonInput,
-  ): Promise<InvitedExternalPeerPerson> {
-    const role = peerRole.parse(input.role);
-    const peerId = normalizePeerId(input.peerId);
-    return this.db.transaction(async (tx) => {
-      await requireActiveAdmin(tx, input.createdByUserId);
-      const [existing] = await tx
-        .select({
-          peer: personExternalPeers,
-          person: authPeople,
-          user: authUsers,
-          invitationId: authInvitations.id,
-        })
-        .from(personExternalPeers)
-        .innerJoin(authPeople, eq(authPeople.id, personExternalPeers.personId))
-        .leftJoin(
-          authUsers,
-          eq(authUsers.personId, personExternalPeers.personId),
-        )
-        .leftJoin(authInvitations, eq(authInvitations.userId, authUsers.id))
-        .where(eq(personExternalPeers.peerId, peerId))
-        .limit(1);
-      if (existing) {
-        const { peer, person, user, invitationId } = existing;
-        if (user?.status !== "invited" || user.role !== role || invitationId) {
-          throw new Error("External peer is already linked");
-        }
-        return { person, user, peer };
-      }
-
-      const now = Date.now();
-      const person = {
-        id: createPrefixedId("prsn"),
-        displayName: input.displayName,
-        profileEntityId: null,
-        createdAt: now,
-        updatedAt: now,
-      } satisfies typeof authPeople.$inferInsert;
-      const userId = createPrefixedId("usr");
-      const user = {
-        id: userId,
-        personId: person.id,
-        displayName: input.displayName,
-        role,
-        status: "invited",
-        canonicalId: `user:${userId.slice("usr_".length)}`,
-        username: null,
-        createdAt: now,
-        updatedAt: now,
-      } satisfies typeof authUsers.$inferInsert;
-      const peer = {
-        peerId,
-        personId: person.id,
-        verificationStatus: "unverified",
-        createdByUserId: input.createdByUserId,
-        createdAt: now,
-        updatedAt: now,
-      } satisfies typeof personExternalPeers.$inferInsert;
-
-      await tx.insert(authPeople).values(person);
-      await tx.insert(authUsers).values(user);
-      await tx.insert(personExternalPeers).values(peer);
-      return { person, user, peer };
-    });
   }
 
   async linkPeer(input: LinkExternalPeerInput): Promise<PersonExternalPeer> {

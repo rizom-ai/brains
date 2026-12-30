@@ -212,11 +212,12 @@ export interface AdminHandlers {
 export function createAdminHandlers(
   runtime: Pick<ServiceRuntime, "auth" | "messaging">,
 ): AdminHandlers {
+  const invitations = createInvitationHandlers(runtime);
   return {
     people: createPeopleHandlers(runtime),
     groups: createGroupHandlers(runtime),
-    invitations: createInvitationHandlers(runtime),
-    peers: createPeerHandlers(runtime),
+    invitations,
+    peers: createPeerHandlers(runtime, invitations),
   };
 }
 

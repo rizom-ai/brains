@@ -59,9 +59,6 @@ describe("AuthAdministrationService", () => {
             throw new Error("not used");
           },
         },
-        startPasskeyRegistration: async (): Promise<never> => {
-          throw new Error("not used");
-        },
       });
       const admin = await users.ensureFirstAdminUser({ displayName: "Admin" });
 

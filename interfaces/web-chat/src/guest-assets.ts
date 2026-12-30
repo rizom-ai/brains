@@ -167,7 +167,7 @@ export class GuestAssets {
   /**
    * Names this build of the Ask box: its boot and the guest bundle it loads.
    * A release changes it, so their versioned addresses are never served from
-   * an older cache.
+   * an older cache. A failed read is not kept: the next request reads again.
    */
   private guestAssetVersion(): Promise<string> {
     this.guestAssetVersionPromise ??= Promise.all(
@@ -178,9 +178,14 @@ export class GuestAssets {
         const file = Bun.file(path);
         return (await file.exists()) ? file.text() : "";
       }),
-    ).then((files) =>
-      Bun.hash([askBoxBootScript(""), ...files].join("\0")).toString(36),
-    );
+    )
+      .then((files) =>
+        Bun.hash([askBoxBootScript(""), ...files].join("\0")).toString(36),
+      )
+      .catch((error: unknown) => {
+        this.guestAssetVersionPromise = undefined;
+        throw error;
+      });
     return this.guestAssetVersionPromise;
   }
 

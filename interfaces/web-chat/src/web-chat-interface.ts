@@ -458,20 +458,29 @@ class WebChatHost {
       : this.config.routePath;
   }
 
+  /**
+   * The policy guest pages are served under. The brain's own applies unless
+   * the brain is known to have no budget: with one that is used up or cannot
+   * be read the pages stay, and say that they cannot answer.
+   */
+  private async servedGuestPolicy(): Promise<GuestPolicy> {
+    const managed = this.guestControl?.policy;
+    return managed && (await this.guestControl?.hasBudget()) !== false
+      ? managed
+      : this.guestPolicy;
+  }
+
   private async canServeGuestAssets(request: Request): Promise<boolean> {
     const managed = this.guestControl?.policy;
-    return managed
-      ? matchesGuestOrigin(request, managed) &&
-          (await this.guestControl?.hasBudget()) === true
-      : this.guestPolicy.enabled;
+    if (!managed) return this.guestPolicy.enabled;
+    return (
+      matchesGuestOrigin(request, managed) &&
+      (await this.servedGuestPolicy()) === managed
+    );
   }
 
   private async handleChatPage(request: Request): Promise<Response> {
-    const managed = this.guestControl?.policy;
-    const policy =
-      managed && (await this.guestControl?.hasBudget())
-        ? managed
-        : this.guestPolicy;
+    const policy = await this.servedGuestPolicy();
     if (policy.enabled) {
       if (!matchesGuestOrigin(request, policy)) {
         if (policy.budgeted) return this.handleAuthenticatedChatPage();

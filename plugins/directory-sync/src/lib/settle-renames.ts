@@ -33,6 +33,7 @@ export interface SettleRenamesDeps {
     | "getEntityDeletePaths"
     | "getEntityFilePath"
     | "getPendingDeleteTarget"
+    | "moveDocumentSidecar"
     | "readStoredText"
   >;
   base: SyncBaseStore;
@@ -65,7 +66,7 @@ async function settleRename(
   deps: SettleRenamesDeps,
   { from, to }: FileRename,
 ): Promise<boolean> {
-  const { base, entityService, fileOperations, logger } = deps;
+  const { base, fileOperations, logger } = deps;
   // A document's sidecar goes where its file goes.
   if (isDocumentSidecarFile(from) || isDocumentSidecarFile(to)) return false;
   const old = fileOperations.getPendingDeleteTarget(from);
@@ -90,27 +91,15 @@ async function settleRename(
   const hash = await base.get(entityType, id);
   if (hash !== entity.contentHash) return false;
   const fileBytes = await base.fileBytes(entityType, id);
-  try {
-    const result = await entityService.renameEntity({
-      entityType,
-      id,
-      newId,
-      options: {
-        // The file holds this version already: there is nothing to export.
-        persistenceOrigin: "directory-sync",
-        expectedContentHash: hash,
-      },
-    });
-    if (!result.renamed) return false;
-  } catch (error) {
-    // The new id is taken, or the entity changed meanwhile. The removal and
-    // the new file are then synced each for itself, as before.
-    logger.info("A renamed file's entity could not be renamed with it", {
-      entityType,
-      from: id,
-      to: newId,
-      error: getErrorMessage(error),
-    });
+  // A file renamed by itself leaves its sidecar behind. It goes first: read
+  // without it, the file under its new name would say nothing of who may
+  // read the document.
+  const broughtSidecar =
+    entityType === "document" &&
+    (await fileOperations.moveDocumentSidecar(old.filePath, renamed.filePath));
+  if (!(await renameEntity(deps, { entityType, id, newId, hash }))) {
+    if (broughtSidecar)
+      await fileOperations.moveDocumentSidecar(renamed.filePath, old.filePath);
     return false;
   }
   await base.set(entityType, newId, hash, fileBytes);
@@ -123,13 +112,53 @@ async function settleRename(
   return true;
 }
 
-/** Whether a file still holds the entity, or was set aside as unreadable. */
+/** Give an entity its new id, unless that is taken or the entity changed. */
+async function renameEntity(
+  { entityService, logger }: SettleRenamesDeps,
+  {
+    entityType,
+    id,
+    newId,
+    hash,
+  }: { entityType: string; id: string; newId: string; hash: string },
+): Promise<boolean> {
+  try {
+    const result = await entityService.renameEntity({
+      entityType,
+      id,
+      newId,
+      options: {
+        // The file holds this version already: there is nothing to export.
+        persistenceOrigin: "directory-sync",
+        expectedContentHash: hash,
+      },
+    });
+    return result.renamed;
+  } catch (error) {
+    // The new id is taken, or the entity changed meanwhile. The removal and
+    // the new file are then synced each for itself, as before.
+    logger.info("A renamed file's entity could not be renamed with it", {
+      entityType,
+      from: id,
+      to: newId,
+      error: getErrorMessage(error),
+    });
+    return false;
+  }
+}
+
+/**
+ * Whether a file still holds the entity, or was set aside as unreadable. A
+ * document's sidecar holds none without its file.
+ */
 async function hasFileLeft(
   deps: SettleRenamesDeps,
   entityType: string,
   id: string,
 ): Promise<boolean> {
-  const paths = deps.fileOperations.getEntityDeletePaths(entityType, id);
+  const paths = deps.fileOperations
+    .getEntityDeletePaths(entityType, id)
+    .filter((path) => !isDocumentSidecarFile(path));
   const present = await Promise.all(
     paths
       .flatMap((path) => [path, `${path}.invalid`])

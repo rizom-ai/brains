@@ -1,3 +1,4 @@
+import { isDocumentSidecarFile } from "../lib/document-file-utils";
 import type { DirectorySyncCore } from "../lib/sync-context";
 import type { Logger } from "@brains/utils/logger";
 import type { ProgressReporter } from "@brains/utils/progress";
@@ -190,6 +191,7 @@ export class DirectoryDeleteJobHandler {
     }
   }
 
+  /** The files on disk that hold the entity; a document's sidecar alone does not. */
   private async remainingFiles(
     deletion: DirectoryDeleteTarget,
   ): Promise<string[]> {
@@ -201,7 +203,7 @@ export class DirectoryDeleteJobHandler {
           deletion.entityId,
         ),
       ]),
-    ];
+    ].filter((path) => !isDocumentSidecarFile(path));
     const present = await Promise.all(
       candidates.map((path) => this.directorySync.fileOps.fileExists(path)),
     );

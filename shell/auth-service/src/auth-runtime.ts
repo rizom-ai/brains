@@ -469,8 +469,6 @@ export class AuthRuntime {
       getJwks: (): Promise<JwksResponse> => this.getJwks(),
       getInvitationService: (): AuthInvitationService =>
         this.getInvitationService(),
-      getPasskeySetupCoordinator: (): PasskeySetupCoordinator =>
-        this.getPasskeySetupCoordinator(),
       logger: this.logger,
     });
   }
