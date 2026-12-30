@@ -159,15 +159,18 @@ it("reads the encrypted Resend account saved before provider selection without r
   }
 });
 
-it("verifies Lettermint on the fixed STARTTLS relay, rotates while paused and never tests by sending", async () => {
+it("verifies Lettermint on the fixed STARTTLS relay, rotates while paused and never checks by sending", async () => {
   const app = await install(config);
   try {
-    expect(
-      (await app.call({ action: "test", revision: 0, input: lettermint }))
-        .status,
-    ).toBe(200);
-    expect(app.events).toEqual(["verify", "close"]);
     expect(await app.available()).toBe(false);
+    const result = await app.call({
+      action: "save",
+      revision: 0,
+      input: lettermint,
+    });
+    expect(result.status).toBe(200);
+    expect(await result.text()).not.toContain(lettermint.token);
+    expect(app.events).toEqual(["verify", "close"]);
     expect(app.opened[0]).toMatchObject({
       host: "smtp.lettermint.co",
       port: 587,
@@ -176,25 +179,11 @@ it("verifies Lettermint on the fixed STARTTLS relay, rotates while paused and ne
       forceAuth: true,
       auth: { user: "lettermint", pass: lettermint.token },
     });
-    const result = await app.call({
-      action: "save",
-      revision: 0,
-      input: lettermint,
-    });
-    expect(result.status).toBe(200);
-    expect(await result.text()).not.toContain(lettermint.token);
     expect(await app.send()).toMatchObject({
       status: "sent",
       providerDeliveryId: "delivered",
     });
-    expect(app.events).toEqual([
-      "verify",
-      "close",
-      "verify",
-      "close",
-      `send:${from}`,
-      "close",
-    ]);
+    expect(app.events).toEqual(["verify", "close", `send:${from}`, "close"]);
     const bad = await app.call({
       ...saved,
       action: "save",
@@ -206,7 +195,7 @@ it("verifies Lettermint on the fixed STARTTLS relay, rotates while paused and ne
     expect(await app.send()).toMatchObject({ status: "sent" });
     expect(app.opened.at(-1)?.auth.pass).toBe(lettermint.token);
     expect(
-      (await app.call({ ...saved, action: "test", input: smtp })).status,
+      (await app.call({ ...saved, action: "save", input: smtp })).status,
     ).toBe(422);
     expect(
       (
@@ -255,7 +244,7 @@ it("binds SMTP login and even stale forms to one approved destination across pol
   expect(view).not.toContain(smtp.password);
   const edit = await app.call({
     ...saved,
-    action: "test",
+    action: "save",
     input: { provider: smtp.provider, from: "updated@example.org" },
   });
   expect(edit.status).toBe(200);
@@ -267,6 +256,7 @@ it("binds SMTP login and even stale forms to one approved destination across pol
     ...config,
     ownerSmtp: { ...relay, host: "another.example.org" },
   };
+  const edited = { ...saved, revision: 2 };
   const changed = await install(other, app.harness);
   const restored = await install(config, app.harness);
   try {
@@ -275,18 +265,18 @@ it("binds SMTP login and even stale forms to one approved destination across pol
     });
     expect(await changed.available()).toBe(false);
     expect(await changed.send()).toMatchObject({ status: "failed" });
-    expect((await changed.call({ ...saved, action: "resume" })).status).toBe(
+    expect((await changed.call({ ...edited, action: "resume" })).status).toBe(
       403,
     );
     expect(
-      (await changed.call({ ...saved, action: "test", input: smtp })).status,
+      (await changed.call({ ...edited, action: "save", input: smtp })).status,
     ).toBe(403);
     expect(await restored.available()).toBe(true);
     expect(
-      (await changed.call({ ...saved, action: "disconnect" })).status,
+      (await changed.call({ ...edited, action: "disconnect" })).status,
     ).toBe(200);
     expect(await restored.available()).toBe(false);
-    expect((await changed.call({ ...change, revision: 2 })).status).toBe(422);
+    expect((await changed.call({ ...change, revision: 3 })).status).toBe(422);
     expect(changed.opened).toEqual([]);
   } finally {
     await changed.harness.reset();
@@ -299,7 +289,7 @@ it("does not widen Resend-only permission or replace a deployment-managed sender
   const managed = await install({ ...config, apiKey: "re_operator", from });
   try {
     expect(
-      (await limited.call({ action: "test", revision: 0, input: lettermint }))
+      (await limited.call({ action: "save", revision: 0, input: lettermint }))
         .status,
     ).toBe(422);
     expect(

@@ -25,6 +25,8 @@ const statuses = {
   stopped: "Needs attention",
   blocked: "Blocked by policy",
 };
+/** How soon a status that is still changing is asked again. */
+const STATUS_AGAIN_MS = 3_000;
 function restriction(
   view: ConnectionView | null | undefined,
 ): string | undefined {
@@ -83,6 +85,15 @@ export default function StudioConnections({
     }
     return (): void => controller.abort();
   }, [api, types, refresh]);
+  // One that is still syncing says so only until it is done.
+  const waits = Object.values(views).some((view) =>
+    view?.instances.some(({ status }) => status?.pending),
+  );
+  useEffect(() => {
+    if (!waits || selection) return;
+    const timer = setTimeout(() => setRefresh((n) => n + 1), STATUS_AGAIN_MS);
+    return (): void => clearTimeout(timer);
+  }, [waits, selection, views]);
   // A link opens its form once; going back shows the list as usual.
   const linked = useRef<string>(undefined);
   useEffect(() => {

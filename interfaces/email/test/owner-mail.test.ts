@@ -79,8 +79,6 @@ it("reads active mail credentials per delivery and never sends a verification em
     sensitivity: "secret" as const,
   };
   expect(await provider.isAvailable()).toBe(false);
-  expect((await change("test", 0, mail)).status).toBe(200);
-  expect(await provider.isAvailable()).toBe(false);
   expect(
     (await change("save", 0, { ...mail, from: "sender@another.org" })).status,
   ).toBe(422);

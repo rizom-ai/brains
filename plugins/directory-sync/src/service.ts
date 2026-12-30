@@ -747,16 +747,18 @@ export class DirectorySyncService implements OwnerGitSync {
       gitSync.getStatus().catch(() => undefined),
       Bun.sleep(3_000).then(() => "busy" as const),
     ]);
-    if (status === "busy") return { text: "A sync is running.", ok: true };
+    if (status === "busy")
+      return { text: "A sync is running.", ok: true, pending: true };
     if (!status?.isRepo)
       return { text: "Failed. The sync process does not answer.", ok: false };
     const held = status.notSyncing ?? status.moving;
-    return held
-      ? {
-          text: held.reason,
-          ok: held === status.moving && held.state === "pending",
-        }
-      : { text: "Connected", ok: true };
+    if (!held) return { text: "Connected", ok: true };
+    const pending = held.state === "pending";
+    return {
+      text: held.reason,
+      ok: pending && held === status.moving,
+      pending,
+    };
   }
 
   /** Why Studio can't connect a repository to this brain as it runs. */

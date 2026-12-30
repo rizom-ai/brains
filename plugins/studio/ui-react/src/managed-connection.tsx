@@ -92,10 +92,9 @@ export function ManagedConnection({
     next: ConnectionWork,
   ): void =>
     setWork((current) => stepped(connectionMachine, current, step, next));
-  const busy = work.kind === "testing" || work.kind === "changing";
+  const busy = work.kind === "changing";
   const blocked = work.kind === "blocked";
   const error = "error" in work ? work.error : "";
-  const review = "review" in work ? work.review : undefined;
   const confirm = "action" in work ? work.action : undefined;
   const secrets = useRef(new Map<string, HTMLInputElement>());
   // Another account takes the place of this one, so its details are asked anew.
@@ -103,7 +102,6 @@ export function ManagedConnection({
   const replace = instance && !inlineSetup ? type.replace : undefined;
   const policyBlocked = instance?.state === "blocked";
   const resume = instance?.state === "paused" || instance?.state === "stopped";
-  // The provider's own consent checks the app, so there is nothing to test.
   const next = resume ? undefined : type.next;
   const title = instance?.name ?? type.title;
   const disabled = busy || blocked;
@@ -120,14 +118,10 @@ export function ManagedConnection({
     if (blocked) move("block", { kind: "blocked", error });
     else move("edit", { kind: "editing", error: "" });
   }
-  async function run(
-    change: ConnectionChange,
-    summary: string[] = [],
-  ): Promise<void> {
+  async function run(change: ConnectionChange): Promise<void> {
     if (disabled || !window.isSecureContext || view.management !== "owner")
       return;
-    if (change.action === "test") move("test", { kind: "testing" });
-    else move("change", { kind: "changing", review, action: confirm });
+    move("change", { kind: "changing", action: confirm });
     const refuse = (reason: string): void =>
       move("refuse", { kind: "editing", error: reason });
     try {
@@ -168,14 +162,6 @@ export function ManagedConnection({
         return;
       }
       const saved = connectionViewSchema.parse(await response.json());
-      if (change.action === "test") {
-        if (!saved.verified) throw new Error("Missing verification");
-        move("review", {
-          kind: "reviewed",
-          review: { identity: saved.verified, summary },
-        });
-        return;
-      }
       for (const input of secrets.current.values()) input.value = "";
       setReplacing(false);
       const message =
@@ -195,7 +181,7 @@ export function ManagedConnection({
       if (change.action === "save" && next) window.location.assign(next.path);
     } catch {
       // A write may have committed. Never retry or render an untrusted provider response.
-      move("block", { kind: "blocked", error: uncertain, review });
+      move("block", { kind: "blocked", error: uncertain });
     }
   }
   return (
@@ -224,250 +210,183 @@ export function ManagedConnection({
           onSubmit={(event) => {
             event.preventDefault();
             if (disabled) return;
-            const submitter =
-              event.nativeEvent instanceof SubmitEvent
-                ? event.nativeEvent.submitter
-                : null;
-            const save =
-              inlineSetup === true ||
-              next !== undefined ||
-              (review && submitter?.getAttribute("value") === "save");
             const data = new FormData(event.currentTarget);
             const input: Record<string, unknown> = {};
-            const summary: string[] = [];
             const name = String(data.get("_name") ?? "").trim();
-            if (name) summary.push(`Connection: ${name}`);
-            if (variant) {
-              input["provider"] = variant.id;
-              summary.push(`Provider: ${variant.title}`);
-            }
+            if (variant) input["provider"] = variant.id;
             for (const field of fields) {
-              const { key, kind, label, enabledBy } = field;
+              const { key, kind, enabledBy } = field;
               if (secret(field)) {
                 const raw = secrets.current.get(key)?.value ?? "";
                 const value = kind === "secret" ? raw.trim() : raw;
                 if (value) input[key] = value;
               } else if (kind === "toggle") {
-                const value =
-                  (!enabledBy || checked(enabledBy)) && checked(key);
-                input[key] = value;
-                summary.push(`${label}: ${value ? "Yes" : "No"}`);
+                input[key] = (!enabledBy || checked(enabledBy)) && checked(key);
               } else {
                 const text = String(data.get(key) ?? "").trim();
                 input[key] =
                   kind === "list" ? text.split(/[,\s]+/).filter(Boolean) : text;
-                summary.push(`${label}: ${text}`);
               }
             }
-            void run(
-              {
-                action: save ? "save" : "test",
-                instanceId: instance?.id,
-                revision: view.revision,
-                name: name || undefined,
-                input,
-              },
-              summary,
-            );
+            void run({
+              action: "save",
+              instanceId: instance?.id,
+              revision: view.revision,
+              name: name || undefined,
+              input,
+            });
           }}
         >
-          <div hidden={!!review}>
-            <div className={css("", styles.stack)}>
-              <h2 className={css("", styles.subsection, styles.subTitle)}>
-                {inlineSetup
-                  ? `Connect ${type.title}`
-                  : replacing && replace
-                    ? replace.label
-                    : instance
-                      ? "Edit settings"
-                      : "Set up your account"}
-              </h2>
-              <span className={detail}>
-                {replacing && replace ? replace.hint : type.guidance}
-              </span>
-              {Object.keys(prefill).length > 0 && (
-                <p role="note" className={css("", styles.note)}>
-                  The link you opened filled in some details. Check them before
-                  you save.
-                </p>
-              )}
-              {type.limit > 1 && (
-                <label className={fieldClass}>
-                  <span className={caption}>Connection name</span>
-                  <Input
-                    name="_name"
-                    defaultValue={instance?.name}
-                    maxLength={64}
-                    required
-                    disabled={disabled}
-                    placeholder="A name your team will recognize"
-                  />
-                </label>
-              )}
-              {type.variants && (
-                <label className={fieldClass}>
-                  <span className={caption}>Delivery provider</span>
-                  <NativeSelect
-                    disabled={
-                      disabled || !!instance || type.variants.length === 1
+          <div className={css("", styles.stack)}>
+            <h2 className={css("", styles.subsection, styles.subTitle)}>
+              {inlineSetup
+                ? `Connect ${type.title}`
+                : replacing && replace
+                  ? replace.label
+                  : instance
+                    ? "Edit settings"
+                    : "Set up your account"}
+            </h2>
+            <span className={detail}>
+              {/* One that can be replaced has guidance for the first time only. */}
+              {replacing && replace
+                ? replace.hint
+                : replace
+                  ? type.afterChange
+                  : type.guidance}
+            </span>
+            {Object.keys(prefill).length > 0 && (
+              <p role="note" className={css("", styles.note)}>
+                The link you opened filled in some details. Check them before
+                you save.
+              </p>
+            )}
+            {type.limit > 1 && (
+              <label className={fieldClass}>
+                <span className={caption}>Connection name</span>
+                <Input
+                  name="_name"
+                  defaultValue={instance?.name}
+                  maxLength={64}
+                  required
+                  disabled={disabled}
+                  placeholder="A name your team will recognize"
+                />
+              </label>
+            )}
+            {type.variants && (
+              <label className={fieldClass}>
+                <span className={caption}>Delivery provider</span>
+                <NativeSelect
+                  disabled={
+                    disabled || !!instance || type.variants.length === 1
+                  }
+                  value={provider}
+                  onChange={(event) => {
+                    setProvider(event.currentTarget.value);
+                    setToggles({});
+                    invalidate();
+                  }}
+                >
+                  {type.variants.map((option) => (
+                    <option key={option.id} value={option.id}>
+                      {option.title}
+                    </option>
+                  ))}
+                </NativeSelect>
+              </label>
+            )}
+            {fields
+              .filter((f) => f.kind !== "toggle")
+              .map((field) => {
+                const anew = replacing && field.fixed;
+                const value = anew
+                  ? undefined
+                  : (instance?.values[field.key] ?? prefill[field.key]);
+                return (
+                  <label
+                    key={
+                      secret(field) || !type.fields.includes(field)
+                        ? `${provider}-${field.key}`
+                        : `${field.key}${anew ? "-anew" : ""}`
                     }
-                    value={provider}
-                    onChange={(event) => {
-                      setProvider(event.currentTarget.value);
-                      setToggles({});
-                      invalidate();
-                    }}
+                    className={fieldClass}
                   >
-                    {type.variants.map((option) => (
-                      <option key={option.id} value={option.id}>
-                        {option.title}
-                      </option>
-                    ))}
-                  </NativeSelect>
-                </label>
-              )}
+                    <span className={caption}>{field.label}</span>
+                    {secret(field) ? (
+                      <Input
+                        type="password"
+                        required={!instance || replacing}
+                        autoComplete="off"
+                        disabled={disabled}
+                        placeholder={
+                          instance && !replacing
+                            ? "Leave blank to keep the current credential"
+                            : undefined
+                        }
+                        ref={(node) => {
+                          if (node) secrets.current.set(field.key, node);
+                          else secrets.current.delete(field.key);
+                        }}
+                      />
+                    ) : (
+                      <Input
+                        name={field.key}
+                        required={!field.optional}
+                        disabled={disabled}
+                        readOnly={!!instance && field.fixed && !replacing}
+                        type={field.kind === "email" ? "email" : "text"}
+                        defaultValue={
+                          Array.isArray(value)
+                            ? value.join(", ")
+                            : String(value ?? "")
+                        }
+                      />
+                    )}
+                    {field.hint && <span className={detail}>{field.hint}</span>}
+                  </label>
+                );
+              })}
+          </div>
+          {fields.some((field) => field.kind === "toggle") && (
+            <div className={css("", styles.rows)}>
               {fields
-                .filter((f) => f.kind !== "toggle")
+                .filter((f) => f.kind === "toggle")
                 .map((field) => {
-                  const anew = replacing && field.fixed;
-                  const value = anew
-                    ? undefined
-                    : (instance?.values[field.key] ?? prefill[field.key]);
+                  const enabled = !field.enabledBy || checked(field.enabledBy);
                   return (
-                    <label
-                      key={
-                        secret(field) || !type.fields.includes(field)
-                          ? `${provider}-${field.key}`
-                          : `${field.key}${anew ? "-anew" : ""}`
-                      }
-                      className={fieldClass}
-                    >
-                      <span className={caption}>{field.label}</span>
-                      {secret(field) ? (
-                        <Input
-                          type="password"
-                          required={!instance || replacing}
-                          autoComplete="off"
-                          disabled={disabled}
-                          placeholder={
-                            instance && !replacing
-                              ? "Leave blank to keep the current credential"
-                              : undefined
-                          }
-                          ref={(node) => {
-                            if (node) secrets.current.set(field.key, node);
-                            else secrets.current.delete(field.key);
-                          }}
-                        />
-                      ) : (
-                        <Input
-                          name={field.key}
-                          required={!field.optional}
-                          disabled={disabled}
-                          readOnly={!!instance && field.fixed && !replacing}
-                          type={field.kind === "email" ? "email" : "text"}
-                          defaultValue={
-                            Array.isArray(value)
-                              ? value.join(", ")
-                              : String(value ?? "")
-                          }
-                        />
-                      )}
-                      {field.hint && (
-                        <span className={detail}>{field.hint}</span>
-                      )}
+                    <label key={field.key} className={css("", styles.row)}>
+                      <span className={css("", styles.rowWhat)}>
+                        <span className={css("", styles.rowName)}>
+                          {field.label}
+                        </span>
+                        {field.hint && (
+                          <span className={detail}>{field.hint}</span>
+                        )}
+                      </span>
+                      <Switch
+                        aria-label={field.label}
+                        className={css("", styles.fixedControl)}
+                        checked={enabled && checked(field.key)}
+                        disabled={!enabled || disabled}
+                        onCheckedChange={(value) => {
+                          invalidate();
+                          setToggles((current) => ({
+                            ...current,
+                            [field.key]: value,
+                          }));
+                        }}
+                      />
                     </label>
                   );
                 })}
             </div>
-            {fields.some((field) => field.kind === "toggle") && (
-              <div className={css("", styles.rows)}>
-                {fields
-                  .filter((f) => f.kind === "toggle")
-                  .map((field) => {
-                    const enabled =
-                      !field.enabledBy || checked(field.enabledBy);
-                    return (
-                      <label key={field.key} className={css("", styles.row)}>
-                        <span className={css("", styles.rowWhat)}>
-                          <span className={css("", styles.rowName)}>
-                            {field.label}
-                          </span>
-                          {field.hint && (
-                            <span className={detail}>{field.hint}</span>
-                          )}
-                        </span>
-                        <Switch
-                          aria-label={field.label}
-                          className={css("", styles.fixedControl)}
-                          checked={enabled && checked(field.key)}
-                          disabled={!enabled || disabled}
-                          onCheckedChange={(value) => {
-                            invalidate();
-                            setToggles((current) => ({
-                              ...current,
-                              [field.key]: value,
-                            }));
-                          }}
-                        />
-                      </label>
-                    );
-                  })}
-              </div>
-            )}
-          </div>
-          {review && (
-            <div role="status" className={css("", styles.rows)}>
-              <h2 className={css("", styles.subTitle)}>Review {type.title}</h2>
-              <p className={css("", styles.intro)}>
-                Checked {review.identity}. No content was sent or settings
-                saved.
-                {type.afterChange && ` ${type.afterChange}`}
-              </p>
-              {review.summary.map((line, index) => (
-                <span className={detail} key={index}>
-                  {line}
-                </span>
-              ))}
-              {instance?.state === "paused" && (
-                <p className={detail}>
-                  Saving changes won’t resume this connection.
-                </p>
-              )}
-            </div>
           )}
           <div className={css("", styles.actions)}>
-            {review ? (
-              <>
-                <Button
-                  type="submit"
-                  variant="primary"
-                  value="save"
-                  disabled={disabled}
-                >
-                  {instance ? "Save changes" : `Connect ${type.title}`}
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={invalidate}
-                  disabled={busy}
-                >
-                  Back to settings
-                </Button>
-              </>
-            ) : (
-              <Button
-                type="submit"
-                variant="primary"
-                value="test"
-                disabled={disabled}
-              >
-                {inlineSetup
-                  ? `Verify and connect ${type.title}`
-                  : (next?.label ?? "Test connection")}
-              </Button>
-            )}
+            <Button type="submit" variant="primary" disabled={disabled}>
+              {next?.label ??
+                (instance ? "Save changes" : `Connect ${type.title}`)}
+            </Button>
           </div>
         </form>
       )}
@@ -484,7 +403,7 @@ export function ManagedConnection({
           {error}
         </p>
       )}
-      {instance && !review && !view.inUse && (
+      {instance && !view.inUse && (
         <div className={css("", styles.actions)}>
           {replace && !policyBlocked && !view.prerequisite && (
             <Button

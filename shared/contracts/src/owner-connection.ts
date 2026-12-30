@@ -145,7 +145,9 @@ const instance = z.strictObject({
   name: text.optional(),
   identity: text,
   state: z.enum(["paused", "saved", "started", "stopped", "blocked"]),
-  status: z.strictObject({ text, ok: z.boolean() }).optional(),
+  status: z
+    .strictObject({ text, ok: z.boolean(), pending: z.boolean().optional() })
+    .optional(),
   values: z.record(
     key,
     z.union([z.string(), z.boolean(), z.array(z.string())]),
@@ -163,6 +165,8 @@ export interface ConnectionInstance {
 export interface ConnectionStatus {
   text: string;
   ok: boolean;
+  /** It will change by itself soon, so whoever shows it asks again. */
+  pending?: boolean | undefined;
 }
 export type ConnectionDetails = Pick<ConnectionInstance, "identity" | "values">;
 const view = z.strictObject({
@@ -177,7 +181,6 @@ const view = z.strictObject({
   instances: z.array(instance),
   prerequisite: text.optional(),
   inUse: z.boolean().optional(),
-  verified: text.optional(),
 });
 export interface ConnectionView {
   /** Refused is for the Admin who asks; the prerequisite says why. */
@@ -186,7 +189,6 @@ export interface ConnectionView {
   instances: ConnectionInstance[];
   prerequisite?: string | undefined;
   inUse?: boolean | undefined;
-  verified?: string | undefined;
 }
 export const connectionViewSchema: z.ZodType<ConnectionView> = view;
 
@@ -194,7 +196,7 @@ const revision = z.number().int().nonnegative();
 const change = z.union([
   z.strictObject({
     revision,
-    action: z.enum(["test", "save"]),
+    action: z.literal("save"),
     instanceId: instanceId.optional(),
     name: z.string().trim().min(1).max(64).optional(),
     input: z.unknown(),
@@ -211,7 +213,7 @@ export const connectionRefusalSchema: z.ZodType<{ reason: string }> = z.object({
 });
 export type ConnectionChange = { revision: number } & (
   | {
-      action: "test" | "save";
+      action: "save";
       instanceId?: string | undefined;
       name?: string | undefined;
       input: unknown;

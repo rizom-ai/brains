@@ -246,7 +246,7 @@ it("connects inline and applies the reviewed revision without leaving Models", a
   const secret = field("input[type=password]");
   expect(secret.name).toBe("");
   secret.value = "synthetic";
-  await click("Verify and connect OpenAI");
+  await click("Connect OpenAI");
   expect(secret.value).toBe("");
   expect(document.body.textContent).not.toContain("synthetic");
   await click("Select GPT-5.4 Mini");
@@ -375,7 +375,7 @@ async function show(
       if (String(url) !== "/api/connections/calendar")
         throw new Error("Unexpected endpoint");
       if (init?.method === "POST" && post) return post(init);
-      return Response.json(view);
+      return Response.json(typeof view === "function" ? view() : view);
     },
   });
   await act(async () =>
@@ -440,11 +440,30 @@ it("shows how an account stands and why a change was refused, in the service's w
   expect(document.body.textContent).not.toContain("Listener started");
   await click("Manage Work");
   expect(document.body.textContent).toContain("Failed. The key expired.");
-  await click("Test connection");
+  await click("Save changes");
   expect(document.querySelector('[role="alert"]')?.textContent).toBe(
     "The key can't read folders.",
   );
 });
+it("shows that a sync is done without a reload", async () => {
+  const [account] = saved.instances;
+  const standing = (text: string, pending: boolean): unknown => ({
+    ...saved,
+    instances: [{ ...account, status: { text, ok: true, pending } }],
+  });
+  const answers = [standing("A sync is running.", true)];
+  let asked = 0;
+  await show(() => {
+    asked += 1;
+    return answers.shift() ?? standing("Connected", false);
+  });
+  expect(document.body.textContent).toContain("A sync is running.");
+  await act(() => Bun.sleep(3_200));
+  expect(document.body.textContent).toContain("Connected");
+  expect(document.body.textContent).not.toContain("A sync is running.");
+  await act(() => Bun.sleep(3_200));
+  expect(asked).toBe(2);
+}, 10_000);
 it("does not render credentials on insecure origins", async () => {
   Object.defineProperty(dom, "isSecureContext", { value: false });
   await show(empty);
@@ -452,13 +471,11 @@ it("does not render credentials on insecure origins", async () => {
   expect(document.body.textContent).toContain("HTTPS");
   expect(document.querySelector("input")).toBeNull();
 });
-it("shows only configured instances and tests before saving on the private route", async () => {
+it("shows only configured instances and connects in one step on the private route", async () => {
   const posts: RequestInit[] = [];
   await show(empty, (request) => {
     posts.push(request);
-    return Response.json(
-      posts.length === 1 ? { ...empty, verified: "Main office" } : saved,
-    );
+    return Response.json(saved);
   });
   expect(document.body.textContent).not.toContain("Calendar");
   await click("+ Add connection");
@@ -468,13 +485,14 @@ it("shows only configured instances and tests before saving on the private route
   token.value = "synthetic-only";
   field("input[name=_name]").value = "Work";
   field("input[name=folders]").value = "today, tomorrow";
-  await click("Test connection");
+  expect(document.body.textContent).not.toContain("Test connection");
+  await click("Connect Calendar");
   expect(posts).toHaveLength(1);
   expect(posts[0]?.mode).toBe("same-origin");
   expect(posts[0]?.redirect).toBe("error");
   expect(JSON.parse(String(posts[0]?.body))).toEqual({
     revision: 0,
-    action: "test",
+    action: "save",
     name: "Work",
     input: {
       apiKey: "synthetic-only",
@@ -482,12 +500,7 @@ it("shows only configured instances and tests before saving on the private route
       readOnly: true,
     },
   });
-  expect(document.body.textContent).toContain(
-    "No content was sent or settings saved",
-  );
   expect(document.body.textContent).not.toContain("synthetic-only");
-  await click("Connect Calendar");
-  expect(posts).toHaveLength(2);
   expect(token.value).toBe("");
   expect(document.body.textContent).toContain("Listener started");
   expect(document.querySelector("form")).toBeNull();
@@ -516,17 +529,17 @@ it("targets the selected instance, blocks ambiguous retries and never renders ra
     return new Response("provider secret", { status: 409 });
   });
   await click("Manage Work");
-  await click("Test connection");
+  await click("Save changes");
   expect(JSON.parse(String(posts[0]?.body))).toEqual({
     revision: 1,
     instanceId: "cal-1",
-    action: "test",
+    action: "save",
     name: "Work",
     input: { folders: ["today"], readOnly: true },
   });
   expect(document.body.textContent).toContain("Reload");
   expect(document.body.textContent).not.toContain("provider secret");
-  await click("Test connection");
+  await click("Save changes");
   expect(posts).toHaveLength(1);
 });
 it("only offers disconnect when a saved provider is outside current policy", async () => {
@@ -644,7 +657,8 @@ it("asks for the fixed details and a credential anew to replace an account", asy
     title: "GitHub",
     group: "Content",
     description: "Sync",
-    guidance: "Current guidance",
+    guidance: "How to start",
+    afterChange: "How to leave",
     limit: 1,
     replace: { label: "Move to another repository", hint: "How to move" },
     fields: [
@@ -693,6 +707,8 @@ it("asks for the fixed details and a credential anew to replace an account", asy
   };
   expect(field("repo").readOnly).toBe(true);
   expect(token()?.required).toBe(false);
+  expect(document.body.textContent).toContain("How to leave");
+  expect(document.body.textContent).not.toContain("How to start");
 
   await press("Move to another repository");
   expect(field("repo")).toMatchObject({ readOnly: false, value: "" });
