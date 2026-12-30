@@ -11,6 +11,16 @@ const UNSUPPORTED = [
   "if",
 ];
 
+// Editor and translation hints are not constraints in a tool schema.
+const EDITOR_HINTS = new Set([
+  "studioColumn",
+  "studioWidget",
+  "translatable",
+  "translationKey",
+]);
+
+// Kept as a branch of its own. Written as type: ["string", "null"], an optional
+// field was filled in by the model instead of left null, at the cost of a lookup.
 const nullSchema = { type: "null" };
 
 /**
@@ -87,7 +97,8 @@ function strictNode(schema: unknown): unknown {
 
   const out: JsonSchema = {};
   for (const [key, value] of Object.entries(schema)) {
-    if (key === "properties" || key === "required") continue;
+    if (key === "properties" || key === "required" || EDITOR_HINTS.has(key))
+      continue;
     if (key === "format" && !STRICT_FORMATS.has(String(value))) continue;
     // A discriminated union's branches exclude each other by their
     // discriminator, so anyOf says the same; strict mode only has anyOf.

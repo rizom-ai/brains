@@ -2,7 +2,7 @@
 
 ## Status
 
-**In progress.** Built and released in 0.2.0-alpha.1296; a trial on a hosted brain is left. The owner of a brain that already has a repository can move it to an empty private GitHub repository of their own, in Studio. This holds for a repository named in `brain.yaml` and for one [connected in Studio](../directory-sync-git.md#connect-a-private-github-repository-in-studio).
+**In progress.** Built, released in 0.2.0-alpha.1296 and tried on a hosted brain. What is left is closing it for `docs`. The owner of a brain that already has a repository can move it to an empty private GitHub repository of their own, in Studio. This holds for a repository named in `brain.yaml` and for one [connected in Studio](../directory-sync-git.md#connect-a-private-github-repository-in-studio).
 
 - **A brain moves only when its owner asks for it.** Nothing here moves, removes or replaces a repository by itself.
 - **The former repository is never deleted, rewritten or forced.** Until the switch it is synced as before; after it, the brain does not contact it.
@@ -67,4 +67,4 @@ Only the brain's own branch moves. Issues, other branches and settings on GitHub
 1. Built, and in use in the fleet: the backup before a deploy records the checkout of a brain connected in Studio without asking its remote.
 2. Built: `ownerGit: false`. Left: the fleet's generated `brain.yaml` can carry it, and `docs` has it.
 3. Built: the move, and disconnecting after it, tested on real Git repositories with the brain stopped after every Git call.
-4. Left: a trial on a hosted test brain, to a throwaway GitHub repository and back.
+4. Done: a hosted test brain moved to a throwaway GitHub repository and back. All 330 commits arrived, the former repository stayed as it was, an update with its backup worked while it was moved, and disconnecting brought back what changed since.
