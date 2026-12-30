@@ -1,6 +1,7 @@
 import { createTestEntity } from "../src/test/index";
 import { createMockJobQueueService } from "@brains/job-queue/test";
 import { describe, test, expect, beforeEach, afterEach } from "bun:test";
+import { storeCurrentEmbedding } from "./helpers/store-current-embedding";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -70,11 +71,10 @@ describe("Separate embedding database", () => {
     // Store an embedding via the service
     const testEntity = createTestEntity("test", { content: "Hello" });
     await entityService.createEntity({ entity: testEntity });
-    await entityService.storeEmbedding({
+    await storeCurrentEmbedding(entityService, {
       entityId: testEntity.id,
       entityType: "test",
       embedding: new Float32Array(MOCK_DIMENSIONS).fill(0.1),
-      contentHash: testEntity.contentHash,
     });
 
     // Entity DB's embeddings table (from migration) should be empty —
@@ -91,11 +91,10 @@ describe("Separate embedding database", () => {
     const testEntity = createTestEntity("test", { content: "Hello world" });
     await entityService.createEntity({ entity: testEntity });
 
-    await entityService.storeEmbedding({
+    await storeCurrentEmbedding(entityService, {
       entityId: testEntity.id,
       entityType: "test",
       embedding: new Float32Array(MOCK_DIMENSIONS).fill(0.1),
-      contentHash: testEntity.contentHash,
     });
 
     // Verify embedding is in the separate DB
@@ -116,11 +115,10 @@ describe("Separate embedding database", () => {
       content: "TypeScript programming guide",
     });
     await entityService.createEntity({ entity: testEntity });
-    await entityService.storeEmbedding({
+    await storeCurrentEmbedding(entityService, {
       entityId: testEntity.id,
       entityType: "test",
       embedding: new Float32Array(MOCK_DIMENSIONS).fill(0.1),
-      contentHash: testEntity.contentHash,
     });
 
     // createEntity commits through ProjectionStore.withDirtyInput(). Search
@@ -163,24 +161,24 @@ describe("Separate embedding database", () => {
     const testEntity = createTestEntity("test", { content: "Hello" });
     await entityService.createEntity({ entity: testEntity });
 
-    await entityService.storeEmbedding({
+    await storeCurrentEmbedding(entityService, {
       entityId: testEntity.id,
       entityType: "test",
       embedding: new Float32Array(MOCK_DIMENSIONS).fill(0.1),
-      contentHash: "hash-1",
     });
 
-    await entityService.storeEmbedding({
+    await storeCurrentEmbedding(entityService, {
       entityId: testEntity.id,
       entityType: "test",
       embedding: new Float32Array(MOCK_DIMENSIONS).fill(0.5),
-      contentHash: "hash-2",
     });
 
     const embClient = createClient({ url: embeddingDbConfig.url });
     const result = await embClient.execute("SELECT * FROM embeddings");
     expect(result.rows).toHaveLength(1);
-    expect(result.rows[0]?.["content_hash"]).toBe("hash-2");
+    expect(result.rows[0]?.["embedding"]).toEqual(
+      new Float32Array(MOCK_DIMENSIONS).fill(0.5).buffer,
+    );
     embClient.close();
   });
 
@@ -188,11 +186,10 @@ describe("Separate embedding database", () => {
     const testEntity = createTestEntity("test", { content: "To be deleted" });
     await entityService.createEntity({ entity: testEntity });
 
-    await entityService.storeEmbedding({
+    await storeCurrentEmbedding(entityService, {
       entityId: testEntity.id,
       entityType: "test",
       embedding: new Float32Array(MOCK_DIMENSIONS).fill(0.1),
-      contentHash: testEntity.contentHash,
     });
 
     await entityService.deleteEntity({ entityType: "test", id: testEntity.id });

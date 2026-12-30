@@ -1,4 +1,5 @@
 import { describe, expect, test, beforeEach, afterEach } from "bun:test";
+import { storeCurrentEmbedding } from "./helpers/store-current-embedding";
 import {
   noteSchema,
   noteAdapter,
@@ -61,7 +62,7 @@ describe("EntityTypeConfig embeddable flag", () => {
       expect.objectContaining({
         type: "shell:embedding",
         options: expect.objectContaining({
-          deduplication: "coalesce",
+          deduplication: "skip",
           deduplicationKey: expect.stringMatching(
             /^embedding:note:dedupe-note:[a-f0-9]{64}$/,
           ),
@@ -260,16 +261,18 @@ describe("EntityTypeConfig embeddable flag", () => {
         "stale-embedding-note",
       ),
     });
-    const staleEntity = await ctx.entityService.getEntity({
-      entityType: "note",
-      id: "stale-embedding-note",
-    });
-    if (!staleEntity) throw new Error("Expected stale test entity");
-    await ctx.entityService.storeEmbedding({
+    await storeCurrentEmbedding(ctx.entityService, {
       entityId: "stale-embedding-note",
       entityType: "note",
       embedding: new Float32Array(MOCK_DIMENSIONS).fill(0.1),
-      contentHash: "stale-hash",
+    });
+    const embedded = await ctx.entityService.getEntity({
+      entityType: "note",
+      id: "stale-embedding-note",
+    });
+    if (!embedded) throw new Error("Expected the embedded note");
+    await ctx.entityService.updateEntity({
+      entity: { ...embedded, content: "Rewritten since" },
     });
 
     await ctx.entityService.createEntity({
@@ -282,23 +285,17 @@ describe("EntityTypeConfig embeddable flag", () => {
         "current-embedding-note",
       ),
     });
-    const currentEntity = await ctx.entityService.getEntity({
-      entityType: "note",
-      id: "current-embedding-note",
-    });
-    if (!currentEntity) throw new Error("Expected current test entity");
-    await ctx.entityService.storeEmbedding({
+    await storeCurrentEmbedding(ctx.entityService, {
       entityId: "current-embedding-note",
       entityType: "note",
       embedding: new Float32Array(MOCK_DIMENSIONS).fill(0.1),
-      contentHash: currentEntity.contentHash,
     });
 
     const result = await ctx.entityService.backfillMissingEmbeddings();
 
     expect(result.queued).toBe(1);
-    expect(ctx.jobQueueService.enqueue).toHaveBeenCalledTimes(3);
-    expect(ctx.jobQueueService.enqueue).toHaveBeenCalledWith(
+    expect(ctx.jobQueueService.enqueue).toHaveBeenCalledTimes(4);
+    expect(ctx.jobQueueService.enqueue).toHaveBeenLastCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({
           id: "stale-embedding-note",

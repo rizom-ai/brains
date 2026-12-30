@@ -1,5 +1,6 @@
 import { createTestEntity } from "../src/test/index";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { storeCurrentEmbedding } from "./helpers/store-current-embedding";
 import {
   setupEntityService,
   type EntityServiceTestContext,
@@ -45,11 +46,10 @@ describe("nearestToEntity", () => {
     embedding.set(options.values);
 
     await ctx.entityService.createEntity({ entity });
-    await ctx.entityService.storeEmbedding({
+    await storeCurrentEmbedding(ctx.entityService, {
       entityId: entity.id,
       entityType,
       embedding,
-      contentHash: entity.contentHash,
     });
   }
 

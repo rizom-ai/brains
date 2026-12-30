@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { storeCurrentEmbedding } from "./helpers/store-current-embedding";
 import { Database } from "bun:sqlite";
 import { createMockJobQueueService } from "@brains/job-queue/test";
 import { createSilentLogger } from "@brains/test-utils";
@@ -68,11 +69,10 @@ describe("purging an entity type the brain no longer registers", () => {
           metadata: {},
         },
       });
-      await ctx.entityService.storeEmbedding({
+      await storeCurrentEmbedding(ctx.entityService, {
         entityId: id,
         entityType: "peer",
         embedding: new Float32Array(MOCK_DIMENSIONS).fill(0.1),
-        contentHash: "hash",
       });
     }
     await ctx.entityService.createEntity({

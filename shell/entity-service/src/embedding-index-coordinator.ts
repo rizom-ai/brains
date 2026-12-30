@@ -100,6 +100,10 @@ export interface EmbeddingIndexCoordinatorOptions {
   embeddingDbPath: string;
   entityRegistry: EntityRegistry;
   jobQueueService: IJobQueueService;
+  /** Runs one transaction in turn with the entity database's others. */
+  runTransaction: <T>(
+    work: (transaction: EntityTransaction) => Promise<T>,
+  ) => Promise<T>;
   logger: Logger;
   embeddingsEnabled: boolean;
   /**
@@ -116,9 +120,15 @@ export class EmbeddingIndexCoordinator {
   private readonly embeddingDbPath: string;
   private readonly entityRegistry: EntityRegistry;
   private readonly jobQueueService: IJobQueueService;
+  private readonly runTransaction: EmbeddingIndexCoordinatorOptions["runTransaction"];
   private readonly logger: Logger;
   private readonly embeddingsEnabled: boolean;
   private readonly retries: RetryScope | undefined;
+  /**
+   * The entries `askForUnattended` asked for, by content. Once no job is on
+   * one and it still has no embedding, it counts as failed.
+   */
+  private readonly askedAgain = new Set<string>();
 
   public constructor(options: EmbeddingIndexCoordinatorOptions) {
     this.entityDb = options.entityDb;
@@ -126,6 +136,7 @@ export class EmbeddingIndexCoordinator {
     this.embeddingDbPath = options.embeddingDbPath;
     this.entityRegistry = options.entityRegistry;
     this.jobQueueService = options.jobQueueService;
+    this.runTransaction = options.runTransaction;
     this.logger = options.logger;
     this.embeddingsEnabled = options.embeddingsEnabled;
     this.retries = options.retries;
@@ -133,7 +144,8 @@ export class EmbeddingIndexCoordinator {
 
   /**
    * Keep a renamed entity's embedding under its new id. The text it was
-   * made from did not change, so nothing is embedded again.
+   * made from did not change, so an embedding of it is not made again; one
+   * still being made is for the old id, and is asked for under the new one.
    */
   public async renameEmbedding(
     entityType: string,
@@ -151,6 +163,7 @@ export class EmbeddingIndexCoordinator {
           eq(embeddings.entityId, from),
         ),
       );
+    await this.askUnlessCurrent(entityType, to);
   }
 
   /** The search connection's attachment isn't visible on the transaction's
@@ -186,7 +199,71 @@ export class EmbeddingIndexCoordinator {
       );
   }
 
-  public async store(data: StoreEmbeddingData): Promise<void> {
+  /**
+   * Store an embedding if its entry still holds the text it was made from,
+   * and say whether it was stored. The entry is read and the embedding
+   * written under the entity database's write lock: no edit or deletion
+   * falls between the two. The embedding of an entry that changed meanwhile
+   * is left to the job for its current text, asked for when there is none.
+   */
+  public async store(data: StoreEmbeddingData): Promise<boolean> {
+    const stored = await this.runTransaction(async (transaction) => {
+      const [entry] = await transaction
+        .select({ contentHash: entities.contentHash })
+        .from(entities)
+        .where(
+          and(
+            eq(entities.entityType, data.entityType),
+            eq(entities.id, data.entityId),
+          ),
+        );
+      if (entry?.contentHash !== data.contentHash) return false;
+      await this.write(data);
+      return true;
+    });
+    if (!stored) await this.askUnlessCurrent(data.entityType, data.entityId);
+    return stored;
+  }
+
+  /** Ask for an entry's embedding, unless the index holds its current text's. */
+  private async askUnlessCurrent(
+    entityType: string,
+    entityId: string,
+  ): Promise<void> {
+    const [entry] = await this.entityDb
+      .select({ contentHash: entities.contentHash })
+      .from(entities)
+      .where(
+        and(eq(entities.entityType, entityType), eq(entities.id, entityId)),
+      );
+    if (!entry) return;
+    const [embedded] = await this.embeddingDb
+      .select({ contentHash: embeddings.contentHash })
+      .from(embeddings)
+      .where(
+        and(
+          eq(embeddings.entityType, entityType),
+          eq(embeddings.entityId, entityId),
+        ),
+      );
+    if (embedded?.contentHash === entry.contentHash) return;
+    await this.ask({ id: entityId, entityType, ...entry });
+  }
+
+  /** Ask for an entry's embedding; a job at work on the same text will do. */
+  private ask(row: EmbeddingBackfillCandidate): Promise<EntityMutationResult> {
+    return this.enqueue(
+      {
+        entityId: row.id,
+        entityType: row.entityType,
+        contentHash: row.contentHash,
+        operation: "update",
+      },
+      "coalesce",
+    );
+  }
+
+  private async write(data: StoreEmbeddingData): Promise<void> {
     await this.embeddingDb
       .insert(embeddings)
       .values({
@@ -249,17 +326,26 @@ export class EmbeddingIndexCoordinator {
       ...candidates.rowsToBackfill,
       ...candidates.failedRows,
     ]) {
-      const result = await this.enqueue({
-        entityId: row.id,
-        entityType: row.entityType,
-        contentHash: row.contentHash,
-        operation: "update",
-      });
+      const result = await this.ask(row);
       if (result.jobId) queued++;
       else skipped++;
     }
 
     return { queued, skipped };
+  }
+
+  /**
+   * With no embedding job left, ask once for each entry still without its
+   * embedding: its job was lost, or ended before there was text to embed.
+   * Waiting for one that was asked for already would never end.
+   */
+  public async askForUnattended(): Promise<void> {
+    const { rowsToBackfill } = await this.getBackfillCandidates();
+    for (const row of rowsToBackfill) {
+      const { jobId } = await this.ask(row);
+      if (!jobId) continue;
+      this.askedAgain.add(embeddingReferenceKey({ ...row, entityId: row.id }));
+    }
   }
 
   public async getIndexStats(): Promise<EmbeddingIndexStats> {
@@ -273,8 +359,15 @@ export class EmbeddingIndexCoordinator {
     };
   }
 
+  /**
+   * Queue the embedding of an entry's text. A job for the same text that is
+   * still waiting serves this request too. One already running may have read
+   * the entry before what prompted it, such as a reading of its file, so by
+   * default another is queued behind it.
+   */
   public async enqueue(
     input: EnqueueEmbeddingInput,
+    deduplication: "skip" | "coalesce" = "skip",
   ): Promise<EntityMutationResult> {
     const {
       entityId,
@@ -314,7 +407,7 @@ export class EmbeddingIndexCoordinator {
           priority: priority ?? EMBEDDING_JOB_PRIORITY,
           ...(maxRetries !== undefined && { maxRetries }),
           source: "entity-service",
-          deduplication: "coalesce",
+          deduplication,
           deduplicationKey: `embedding:${entityType}:${entityId}:${contentHash}`,
           metadata: {
             operationType: "data_processing",
@@ -415,27 +508,26 @@ export class EmbeddingIndexCoordinator {
       embeddingHashes.set(`${row.entityType}:${row.entityId}`, row.contentHash);
     }
 
+    // With semantic indexing off nothing is embedded, nor waited for.
     const entries = entityRows
       .filter(
         (row) =>
+          this.embeddingsEnabled &&
           this.entityRegistry.getEntityTypeConfig(row.entityType).embeddable !==
             false &&
           (!readsFiles(row.entityType) || read.has(row.contentHash)),
       )
-      .map((row) => ({
-        row,
-        state: embeddingEntryState({
-          contentHash: row.contentHash,
-          embeddedHash: embeddingHashes.get(`${row.entityType}:${row.id}`),
-          failed: failedEmbeddingKeys.has(
-            embeddingReferenceKey({
-              entityId: row.id,
-              entityType: row.entityType,
-              contentHash: row.contentHash,
-            }),
-          ),
-        }),
-      }));
+      .map((row) => {
+        const key = embeddingReferenceKey({ ...row, entityId: row.id });
+        return {
+          row,
+          state: embeddingEntryState({
+            contentHash: row.contentHash,
+            embeddedHash: embeddingHashes.get(`${row.entityType}:${row.id}`),
+            failed: failedEmbeddingKeys.has(key) || this.askedAgain.has(key),
+          }),
+        };
+      });
     const rowsIn = (
       ...states: readonly EmbeddingEntryState[]
     ): EmbeddingBackfillCandidate[] =>

@@ -1,5 +1,6 @@
 import { createTestEntity } from "../src/test/index";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { storeCurrentEmbedding } from "./helpers/store-current-embedding";
 import {
   setupEntityService,
   type EntityServiceTestContext,
@@ -31,11 +32,10 @@ describe("EntityTypeConfig includeInBroadSearch", () => {
         content: "A field guide to the quokka",
       });
       await ctx.entityService.createEntity({ entity });
-      await ctx.entityService.storeEmbedding({
+      await storeCurrentEmbedding(ctx.entityService, {
         entityId: entity.id,
         entityType,
         embedding: new Float32Array(MOCK_DIMENSIONS).fill(0.1),
-        contentHash: entity.contentHash,
       });
     }
   });
