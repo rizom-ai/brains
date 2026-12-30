@@ -3,7 +3,6 @@ import type {
   RoomMarkEvent,
   RoomMessageView,
   RoomPageView,
-  RoomSendInput,
 } from "@brains/contracts";
 import {
   useCallback,
@@ -15,29 +14,12 @@ import {
 } from "react";
 import type { StudioRoomsApi } from "./api-rooms";
 import { searchHistory } from "./room-history";
+import { olderReadingMachine, type OlderReading } from "./room-machines";
 import {
-  olderReadingMachine,
-  type OlderReading,
-  type OutgoingState,
-} from "./room-machines";
-import { roomOutbox } from "./room-outbox";
-
-/** What a person says: the text, who it is meant for and what it answers. */
-export type RoomDraft = Pick<
-  RoomSendInput,
-  "text" | "mentions" | "replyTo" | "audience" | "thread"
-> & {
-  /** Sent on its own; the text is its name. */
-  file?: File;
-};
-
-/** A message of the person's that the room does not show yet. */
-export interface OutgoingMessage extends RoomDraft {
-  sendId: string;
-  state: OutgoingState;
-  /** The room's own id for it, once it was sent. */
-  messageId?: string | undefined;
-}
+  roomOutbox,
+  type OutgoingMessage,
+  type RoomDraft,
+} from "./room-outbox";
 
 export interface OpenRoom {
   /** Oldest first; nothing before the room was first read. */

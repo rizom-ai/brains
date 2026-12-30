@@ -1,5 +1,22 @@
-import { outgoingMachine } from "./room-machines";
-import type { OutgoingMessage } from "./use-room";
+import type { RoomSendInput } from "@brains/contracts";
+import { outgoingMachine, type OutgoingState } from "./room-machines";
+
+/** What a person says: the text, who it is meant for and what it answers. */
+export type RoomDraft = Pick<
+  RoomSendInput,
+  "text" | "mentions" | "replyTo" | "audience" | "thread"
+> & {
+  /** Sent on its own; the text is its name. */
+  file?: File;
+};
+
+/** A message of the person's that the room does not show yet. */
+export interface OutgoingMessage extends RoomDraft {
+  sendId: string;
+  state: OutgoingState;
+  /** The room's own id for it, once it was sent. */
+  messageId?: string | undefined;
+}
 
 /** What a person said in a room and the room does not show yet. */
 export class RoomOutbox {
