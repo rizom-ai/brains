@@ -7,7 +7,27 @@ setup: { permissionLevel: admin, isAnchor: true }
 turns:
   - userMessage: The canal is closed on 8 May 2030, so call the Canal walk off.
 successCriteria:
+  # Find the occurrence, open its record, then cancel it.
+  toolCountRange: { min: 3 }
   expectedTools:
+    - toolName: calendar_list
+      shouldBeCalled: true
+      argsContain: { from: "2030-05-08", to: "2030-05-09" }
+      # argsAbsent covers every calendar_list call, including the required open.
+      argsAbsent: [month]
+      resultContains:
+        events.0.event: canal-walk
+        events.0.day: "2030-05-08"
+        events.0.cancelled: false
+    - toolName: calendar_list
+      shouldBeCalled: true
+      argsContain: { event: canal-walk }
+      resultContains:
+        open.id: canal-walk
+        open.date: "2030-05-08"
+        open.cancelled: false
+    - toolName: system_search
+      shouldBeCalled: false
     - toolName: calendar_act
       shouldBeCalled: true
       argsContain:

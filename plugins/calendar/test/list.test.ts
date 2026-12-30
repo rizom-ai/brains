@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it } from "bun:test";
 import type { z } from "@brains/utils/zod";
-import { listingOf, listOutput } from "../src/reading";
+import { calendarList, listingOf, listOutput } from "../src/reading";
+import { calendarDetails } from "../src/event-changes";
+import { eventEntity } from "../src/entity/event-entity";
 import { calendarBrain, MEMBER, type CalendarBrain } from "./brain";
 
 type Listed = z.output<typeof listOutput>;
@@ -132,6 +134,61 @@ describe("reading the calendar", () => {
       ["Standup", "2027-03-29", "09:30–09:45"],
       ["Standup", "2027-04-05", "09:30–09:45"],
     ]);
+  });
+
+  it("finds an event for a change by its occurrence date, not a text match", async () => {
+    expect(eventEntity.instructions).toContain(
+      "Start with calendar_list even when the exact event name is given",
+    );
+    expect(eventEntity.instructions).toContain(
+      "Do not use system_search to find a cancellation target",
+    );
+    expect(calendarList.description).toContain("not system_search");
+    expect(calendarList.description).toContain(
+      "from that date, to the next date",
+    );
+    expect(calendarDetails.input.shape.cancelled.description).toContain(
+      "calendar_list({event: id})",
+    );
+    expect(calendarDetails.input.shape.cancelled.description).toContain(
+      "For one occurrence of a series use excludedDates instead",
+    );
+    const { events } = await list({ from: "2027-03-22", to: "2027-03-23" });
+    expect(events).toHaveLength(1);
+    const occurrence = events[0];
+    expect(occurrence).toMatchObject({
+      title: "Standup",
+      day: "2027-03-22",
+      event: "standup-2027-03-08",
+    });
+    const { open } = await list({ event: occurrence?.event });
+    expect(open?.id).toBe("standup-2027-03-08");
+  });
+
+  it("finds a skipped day through another occurrence before restoring it", async () => {
+    const day = "2027-03-23";
+    const window = { from: day, to: "2027-03-24" };
+    await brain.event("Office hours", {
+      start: "2027-03-16T10:00:00+01:00",
+      timezone: "Europe/Amsterdam",
+      recurrence: "FREQ=WEEKLY;BYDAY=TU",
+      excludedDates: [day],
+    });
+    expect((await list(window)).events).toEqual([]);
+    const { events } = await list({ from: "2027-03-30", to: "2027-03-31" });
+    const event = events[0]?.event;
+    expect(event).toBe("office-hours-2027-03-16");
+    const { open } = await list({ event });
+    expect(open?.excludedDates).toEqual([day]);
+    await brain.call("calendar_act", {
+      action: "details",
+      items: [
+        { event, excludedDates: [], removeExclusionsRevision: open?.revision },
+      ],
+    });
+    expect((await list(window)).events).toMatchObject([{ event, day }]);
+    expect(calendarList.description).toContain("through another occurrence");
+    expect(calendarList.description).toContain("in open.excludedDates");
   });
 
   it("says what each event is", async () => {
