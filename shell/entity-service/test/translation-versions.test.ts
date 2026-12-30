@@ -5,6 +5,7 @@ import { createClient } from "@libsql/client";
 import { MOCK_DIMENSIONS } from "./helpers/mock-services";
 import { postAdapter, postSchema } from "./helpers/test-schemas";
 import { BaseEntityAdapter } from "../src/adapters/base-entity-adapter";
+import { EntityWriteConflictError } from "../src/entity-write-contracts";
 import { withKeptHereConsent } from "../src/kept-here-consent";
 import { baseEntitySchema, type BaseEntity } from "../src/types";
 import {
@@ -53,9 +54,11 @@ class TranslationAdapter extends BaseEntityAdapter<BaseEntity> {
 describe("an entry's language versions", () => {
   let ctx: EntityServiceTestContext;
   let onDelete: (() => Promise<void>) | undefined;
+  let renamed: unknown[];
 
   beforeEach(async () => {
     onDelete = undefined;
+    renamed = [];
     ctx = await setupEntityService(
       [
         { name: "page", schema: baseEntitySchema, adapter: new PageAdapter() },
@@ -66,6 +69,11 @@ describe("an entry's language versions", () => {
         },
       ],
       {
+        messageBus: {
+          send: async ({ type, payload }) => {
+            if (type === "entity:renamed") renamed.push(payload);
+          },
+        },
         mutationAdmission: {
           async assertMutationAdmission({
             operation,
@@ -154,6 +162,79 @@ describe("an entry's language versions", () => {
     ).toBe(true);
     expect(await read("translation", "page:home:zh-TW")).toBeNull();
     expect(await read("translation", "page:home:cover:zh-TW")).not.toBeNull();
+  });
+
+  const rename = (id: string, newId: string): Promise<unknown> =>
+    ctx.entityService.renameEntity({ entityType: "page", id, newId });
+
+  test("move with their entry to its new name, and only its own", async () => {
+    await create("page", "home");
+    await create("translation", "page:home:zh-TW");
+    await create("translation", "page:home:cover:zh-TW");
+    const version = await read("translation", "page:home:zh-TW");
+    await ctx.entityService.acknowledgeEntityExports({
+      intents: await ctx.entityService.listPendingEntityExports(),
+    });
+
+    await rename("home", "start");
+
+    expect(await read("translation", "page:home:zh-TW")).toBeNull();
+    expect(await read("translation", "page:start:zh-TW")).toMatchObject({
+      content: version?.content,
+      contentHash: version?.contentHash,
+      created: version?.created,
+    });
+    expect(await read("translation", "page:home:cover:zh-TW")).not.toBeNull();
+    // Their files move too, and what is kept by their id hears of it.
+    expect(
+      (await ctx.entityService.listPendingEntityExports())
+        .map(({ entityId, operation }) => `${operation} ${entityId}`)
+        .sort(),
+    ).toEqual([
+      "delete home",
+      "delete page:home:zh-TW",
+      "upsert page:start:zh-TW",
+      "upsert start",
+    ]);
+    expect(renamed).toMatchObject([
+      { entityType: "page", previousId: "home", entityId: "start" },
+      {
+        entityType: "translation",
+        previousId: "page:home:zh-TW",
+        entityId: "page:start:zh-TW",
+      },
+    ]);
+  });
+
+  test("stay with their entry when one is already under the new name", async () => {
+    await create("page", "home");
+    await create("translation", "page:home:fr");
+    await create("translation", "page:start:fr");
+
+    expect(await rename("home", "start").catch(caughtError)).toBeInstanceOf(
+      EntityWriteConflictError,
+    );
+
+    expect(await read("page", "home")).not.toBeNull();
+    expect(await read("page", "start")).toBeNull();
+    expect((await read("translation", "page:home:fr"))?.content).toContain(
+      "page:home:fr",
+    );
+    expect((await read("translation", "page:start:fr"))?.content).toContain(
+      "page:start:fr",
+    );
+    expect(renamed).toEqual([]);
+  });
+
+  test("left under a new name are held to the entry that takes it", async () => {
+    await create("page", "home", "restricted");
+    await create("translation", "page:start:de");
+
+    await rename("home", "start");
+
+    expect((await read("translation", "page:start:de"))?.visibility).toBe(
+      "restricted",
+    );
   });
 
   async function pageWithDependents(): Promise<BaseEntity> {

@@ -34,12 +34,12 @@ import { memorySyncBase, type SyncBaseStore } from "../src/lib/sync-base";
 import { TINY_PDF_BYTES, TINY_PNG_BYTES } from "./fixtures";
 
 class PlainAdapter extends BaseEntityAdapter<BaseEntity> {
-  constructor(entityType: string) {
+  constructor(entityType: string, frontmatterSchema = z.object({})) {
     super({
       entityType,
       purpose: "Rename test type",
       schema: baseEntitySchema,
-      frontmatterSchema: z.object({}),
+      frontmatterSchema,
     });
   }
   public override toMarkdown(entity: BaseEntity): string {
@@ -63,7 +63,15 @@ describe("settling renamed files", () => {
     const dbConfig = { url: `file:${root}/entities.db` };
     await migrateEntities(dbConfig, logger);
     const registry = EntityRegistry.createFresh(logger);
-    for (const type of ["post", "page", "conflict"]) {
+    registry.registerEntityType(
+      "form",
+      baseEntitySchema,
+      new PlainAdapter(
+        "form",
+        z.object({ title: z.string().meta({ translatable: true }).optional() }),
+      ),
+    );
+    for (const type of ["post", "page", "conflict", "translation"]) {
       registry.registerEntityType(
         type,
         baseEntitySchema,
@@ -140,18 +148,16 @@ describe("settling renamed files", () => {
   const isTheSame = async (type: string, id: string): Promise<boolean> =>
     (await stored(type, id))?.created === CREATED;
   /** A post and its file that agree, as after any earlier sync. */
-  async function synced(id: string, text: string): Promise<void> {
+  async function synced(
+    id: string,
+    text: string,
+    { entityType, path } = { entityType: "post", path: `post/${id}.md` },
+  ): Promise<void> {
     await service.createEntity({
-      entity: {
-        id,
-        entityType: "post",
-        content: text,
-        metadata: {},
-        created: CREATED,
-      },
+      entity: { id, entityType, content: text, metadata: {}, created: CREATED },
     });
-    write(`post/${id}.md`, text);
-    await sync.importEntities([`post/${id}.md`]);
+    write(path, text);
+    await sync.importEntities([path]);
   }
 
   it("moves the version the file and its entity last agreed on", async () => {
@@ -232,6 +238,51 @@ describe("settling renamed files", () => {
       ]),
     ).toEqual([]);
     expect(await isTheSame("post", "a")).toBe(true);
+  });
+
+  describe("an entry with a language version", () => {
+    beforeEach(async () => {
+      await synced("a", "Hello\n", { entityType: "form", path: "form/a.md" });
+      await synced("form:a:fr", "Bonjour\n", {
+        entityType: "translation",
+        path: "form/a.fr.md",
+      });
+      await sync.sync();
+      move("form/a.md", "form/b.md");
+    });
+
+    /** The entry and its version are the ones there were, under new names. */
+    async function expectRenamed(): Promise<void> {
+      expect(await isTheSame("form", "b")).toBe(true);
+      expect(await isTheSame("translation", "form:b:fr")).toBe(true);
+      expect(await stored("form", "a")).toBeNull();
+      expect(await stored("translation", "form:a:fr")).toBeNull();
+      expect(existsSync(file("form/a.fr.md"))).toBe(false);
+      expect(readFileSync(file("form/b.fr.md"), "utf8")).toBe("Bonjour\n");
+      expect(conflicts).toEqual([]);
+    }
+
+    it("takes the version along when its file alone is renamed", async () => {
+      await sync.sync();
+      await expectRenamed();
+      await sync.sync();
+      await expectRenamed();
+    });
+
+    it("is one rename each when both files are renamed", async () => {
+      move("form/a.fr.md", "form/b.fr.md");
+      const renames = [
+        { from: "form/a.md", to: "form/b.md" },
+        { from: "form/a.fr.md", to: "form/b.fr.md" },
+      ];
+
+      expect(await sync.settleRenames(renames)).toEqual(
+        expect.arrayContaining(renames),
+      );
+      expect(await service.hasPendingEntityExports()).toBe(false);
+      await sync.sync();
+      await expectRenamed();
+    });
   });
 
   describe("a document with details beside its file", () => {
