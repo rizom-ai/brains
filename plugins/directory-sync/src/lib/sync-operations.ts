@@ -254,6 +254,7 @@ export async function readStatus(
             remote: git.remote,
             connected: git.connected,
             ...(git.notSyncing ? { notSyncing: git.notSyncing } : {}),
+            ...(git.moving ? { moving: git.moving } : {}),
             // Not reached, or reached and refused by a sync since.
             ...(git.isRepo && !git.connected && !git.notSyncing
               ? {

@@ -576,10 +576,20 @@ async function captureRemote(contentRoot: string): Promise<RemoteCapture> {
   return { upstream, observedRemoteHead, aheadBehind };
 }
 
+/**
+ * Whether the checkout belongs to a repository its owner connected in Studio.
+ * The brain keeps that connection's token to itself, so the remote can't be
+ * asked here, whatever brain.yaml names.
+ */
+function connectedInStudio(contentRoot: string): boolean {
+  const binding = `${contentRoot}/.git/rizom-owner-git.json`;
+  return lstatSync(binding, { throwIfNoEntry: false }) !== undefined;
+}
+
 async function captureGitCheckout(
   contentRoot: string,
   backupDir: string,
-  hasRemote: boolean,
+  asksRemote: boolean,
 ): Promise<GitCaptureRecord> {
   const git = async (args: string[]): Promise<CommandResult> =>
     runCommand("git", args, contentRoot);
@@ -588,7 +598,7 @@ async function captureGitCheckout(
   const branch = text((await git(["branch", "--show-current"])).stdout);
   // Without a remote in brain.yaml, an origin still in the checkout is one
   // the brain no longer syncs with, and may be gone.
-  const remote: RemoteCapture = hasRemote
+  const remote: RemoteCapture = asksRemote
     ? await captureRemote(contentRoot)
     : { upstream: null, observedRemoteHead: null, aheadBehind: null };
   const status = await git([
@@ -627,7 +637,7 @@ async function captureGitCheckout(
     Bun.write(`${backupDir}/content-ignored.zlist`, ignored.stdout),
     Bun.write(`${backupDir}/content-head.txt`, `${head}\n`),
     Bun.write(`${backupDir}/content-tree.txt`, `${tree}\n`),
-    ...(hasRemote
+    ...(asksRemote
       ? [
           Bun.write(
             `${backupDir}/content-observed-remote.txt`,
@@ -739,7 +749,10 @@ async function captureContent({
 
   // Never fall back to a plain archive if verification of a checkout fails.
   if (lstatSync(`${contentRoot}/.git`, { throwIfNoEntry: false })) {
-    return { git: await captureGitCheckout(contentRoot, backupDir, hasRemote) };
+    const asksRemote = hasRemote && !connectedInStudio(contentRoot);
+    return {
+      git: await captureGitCheckout(contentRoot, backupDir, asksRemote),
+    };
   }
   if (hasRemote) {
     throw new Error("Content checkout missing for configured Git sync");

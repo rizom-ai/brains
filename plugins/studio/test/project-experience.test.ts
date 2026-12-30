@@ -1,5 +1,5 @@
 import { expect, it } from "bun:test";
-import { relatedWork, contributors, termsOf } from "../src/project-experience";
+import { contributors, exampleOf, passageOf } from "../src/project-experience";
 const people = [
   { id: "m", name: "Maria" },
   { id: "j", name: "Jan" },
@@ -46,46 +46,41 @@ it("attributes recorded work only to current members, never mentions or proposal
     ]),
   ).toEqual([]);
 });
-it("requires matching words in the work itself, not headers, and distinguishes outcomes from proposals", () => {
-  const terms = termsOf("River recording grant");
-  const row = {
+it("names what makes a record an example, and distinguishes outcomes from proposals", () => {
+  const opportunity = (
+    status: string,
+  ): { entityType: string; metadata: Record<string, unknown> } => ({
     entityType: "opportunity",
-    id: "old",
-    title: "Listening",
-    content: "---\nproject: river\n---\nA recording on the river.",
-    metadata: { status: "lost" },
-  };
-  expect(relatedWork("experience", row, terms, people)).toMatchObject({
-    reason: "Opportunity · lost",
-    matches: ["river", "recording"],
+    metadata: { status },
   });
+  expect(exampleOf("experience", opportunity("lost"), people)).toBe(
+    "Opportunity · lost",
+  );
+  expect(exampleOf("experience", opportunity("drafting"), people)).toBeNull();
   expect(
-    relatedWork(
+    exampleOf(
       "experience",
-      { ...row, content: "---\nproject: river\n---\nUnrelated" },
-      terms,
-      people,
-    ),
-  ).toBeNull();
-  expect(
-    relatedWork(
-      "experience",
-      { ...row, metadata: { status: "drafting" } },
-      terms,
-      people,
-    ),
-  ).toBeNull();
-  expect(
-    relatedWork(
-      "contributors",
       {
-        ...row,
-        entityType: "action-item",
-        metadata: { status: "done", assignedTo },
+        entityType: "decision",
+        metadata: { status: "active", supersededBy: "x" },
       },
-      terms,
       people,
     ),
-  ).toMatchObject({ reason: "Completed task · Maria" });
-  expect(termsOf("the project and a grant")).toEqual([]);
+  ).toBeNull();
+  expect(
+    exampleOf(
+      "contributors",
+      { entityType: "action-item", metadata: { status: "done", assignedTo } },
+      people,
+    ),
+  ).toBe("Completed task · Maria");
+});
+it("quotes the part that names the subject, never the header, else the beginning", () => {
+  const row = {
+    title: "Listening",
+    content: `---\nproject: river\n---\nWe began in March. ${"x ".repeat(200)}A recording on the river.`,
+  };
+  expect(passageOf(row, "River recording")).toContain("on the river");
+  expect(passageOf(row, "geluid")).toStartWith("We began in March.");
+  expect(passageOf({ ...row, content: "" }, "geluid")).toBe("Listening");
 });

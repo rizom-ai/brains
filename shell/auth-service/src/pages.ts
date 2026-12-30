@@ -33,6 +33,7 @@ export function renderInactiveSetupPage(nonce: string): string {
     <main class="card">
       <h1>This setup link is no longer active</h1>
       <p>This brain uses passkeys, not passwords. If setup was completed, sign in with the passkey saved on your device or in your password manager.</p>
+      <p>If you were sent more than one link, use the newest: each new link ends the one before it.</p>
       <p>If that passkey is unavailable, ask your brain administrator for a replacement setup link. The old invitation link cannot be reused.</p>
       <a class="button-link" href="/login">Sign in with a passkey</a>
     </main>

@@ -32,6 +32,7 @@ describe("active sync facades", () => {
   it("forwards durable batch identity through the active generation", async () => {
     const active = directoryAt("/batch");
     const imported = spyOn(active, "importEntitiesWithProgress");
+    const importedOne = spyOn(active, "importEntities");
     const cleaned = spyOn(active, "removeOrphanedEntities");
     const facade = createDirectorySyncFacade(() => active);
     const batch = {
@@ -56,6 +57,7 @@ describe("active sync facades", () => {
       batch,
       plan,
     );
+    await facade.importEntities(["note.md"], batch);
     await facade.removeOrphanedEntities(batch);
     expect(imported).toHaveBeenCalledWith(
       ["note.md"],
@@ -64,10 +66,11 @@ describe("active sync facades", () => {
       batch,
       plan,
     );
+    expect(importedOne).toHaveBeenCalledWith(["note.md"], batch);
     expect(cleaned).toHaveBeenCalledWith(batch);
   });
 
-  it("resolves the active Git generation and forwards cancellation", async () => {
+  it("resolves the active Git generation and forwards cancellation and progress", async () => {
     const firstPull = mock(async () => ({ files: ["first.md"] }));
     const secondPull = mock(async (signal?: AbortSignal) => {
       signal?.throwIfAborted();
@@ -79,9 +82,10 @@ describe("active sync facades", () => {
     expect(await facade.pull()).toEqual({ files: ["first.md"] });
     active = createMockGitSync({ pull: secondPull });
     const controller = new AbortController();
-    expect(await facade.pull(controller.signal)).toEqual({
+    const progress = (): void => {};
+    expect(await facade.pull(controller.signal, progress)).toEqual({
       files: ["second.md"],
     });
-    expect(secondPull).toHaveBeenCalledWith(controller.signal);
+    expect(secondPull).toHaveBeenCalledWith(controller.signal, progress);
   });
 });

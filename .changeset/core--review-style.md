@@ -4,4 +4,4 @@
 "@brains/web-chat": patch
 ---
 
-Suggest a private project-review writing preference from one chosen correction. Remember only a confirmed presentation choice, and forget it from the same message menu. Find relevant earlier work and recorded contributors with citations, looking beyond a project only on request.
+Suggest private project-review writing preferences from one chosen correction. Remember only confirmed presentation choices, follow them in the answer, and forget them from the same message menu. Find earlier work and recorded contributors by what they are about, in any language, with citations, looking beyond a project only on request.

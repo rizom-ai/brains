@@ -20,7 +20,8 @@ import type {
 
 export interface OwnerRecoveryClient {
   admitsMutations(): Promise<boolean>;
-  openAdmission(): Promise<unknown>;
+  /** Nothing while changes are admitted already. */
+  reopenAdmission(replay: () => Promise<unknown>): Promise<unknown>;
 }
 
 /**
@@ -39,9 +40,7 @@ export function createOwnerRecoveryReplay<
   return async (): Promise<void> => {
     const client = options.client();
     if (!client) throw new Error("Git broker client is unavailable");
-    if (await client.admitsMutations()) return;
-    await options.replay(client);
-    await client.openAdmission();
+    await client.reopenAdmission(() => options.replay(client));
   };
 }
 

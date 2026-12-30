@@ -262,14 +262,15 @@ export function StudioDocumentDetails(props: {
         id: loaded.id,
         title,
         description,
-        baseContentHash: loaded.contentHash,
+        baseVersion: loaded.version,
         ...audienceField(acknowledgement, loaded.audience),
       });
     },
-    onSuccess: (_saved, { loaded }) => {
+    onSuccess: ({ version }, { loaded }) => {
       // Saved, whether or not it can be read back.
       queryClient.setQueryData<DocumentDetails>(queryKey, {
         ...loaded,
+        version,
         title,
         description,
         ...(description !== (loaded.description ?? "") && {

@@ -201,9 +201,9 @@ export class DurableEntityExportDispatcher {
           }
           throw error;
         }
-        await this.operationStatus?.clearIssue({
-          kind: "placement",
-          path: `${entity.entityType}/${entity.id}`,
+        await this.operationStatus?.clearEntityIssues({
+          entityType: entity.entityType,
+          entityId: entity.id,
         });
       },
       deleteEntityFile: async (
@@ -230,10 +230,7 @@ export class DurableEntityExportDispatcher {
       ): Promise<number> => {
         for (const intent of request.intents) {
           if (intent.operation === "delete") {
-            await this.operationStatus?.clearIssue({
-              kind: "placement",
-              path: `${intent.entityType}/${intent.entityId}`,
-            });
+            await this.operationStatus?.clearEntityIssues(intent);
           }
         }
         return this.entityService.acknowledgeEntityExports(request);
@@ -257,7 +254,7 @@ export class DurableEntityExportDispatcher {
       : await drainDurableEntityExports(baseDeps);
 
     if (!(await this.entityService.hasPendingEntityExports())) {
-      await this.operationStatus?.clearIssues(["export", "git"]);
+      await this.operationStatus?.exportsDrained();
       return true;
     }
     if (result.processed === 0) {

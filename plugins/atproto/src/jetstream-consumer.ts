@@ -115,6 +115,13 @@ interface QueuedCandidate {
   events: SequencedEvent[];
 }
 
+/** A try that threw, which is worth another like one that says it is. */
+interface FailedAttempt {
+  status: "skipped";
+  retryable: true;
+  error: string;
+}
+
 interface TerminalSequence {
   timeUs: number;
   dedupeKey: string;
@@ -488,11 +495,20 @@ export class JetstreamConsumer {
   private async processCandidate(candidate: QueuedCandidate): Promise<void> {
     const event = candidate.latest;
     if (event.operation === "delete") {
-      await this.callbacks.markUnavailable(
-        event.did,
-        new Date(Math.floor(event.timeUs / 1000)).toISOString(),
-      );
-      await this.markTerminal(candidate.events);
+      const observedAt = new Date(
+        Math.floor(event.timeUs / 1000),
+      ).toISOString();
+      const marked = await this.attempt(async () => {
+        await this.callbacks.markUnavailable(event.did, observedAt);
+        return { retryable: false } as const;
+      });
+      if (marked.retryable) {
+        this.context.logger.warn(
+          "Jetstream brain-card deletion could not be recorded",
+          { repoDid: event.did, error: marked.error },
+        );
+      }
+      await this.settle(candidate, marked);
       return;
     }
 
@@ -507,36 +523,25 @@ export class JetstreamConsumer {
       return;
     }
 
-    let outcome: JetstreamDiscoveryOutcome = {
-      status: "skipped",
-      retryable: true,
-      error: "Discovery did not run",
-    };
-    for (let attempt = 0; attempt < this.config.retryAttempts; attempt += 1) {
-      if (!this.reserveFetch()) {
-        outcome = {
-          status: "skipped",
-          retryable: false,
-          error: "Jetstream global fetch budget exhausted",
-        };
-        break;
-      }
-      this.state.didCooldowns[event.did] = this.now();
-      const allowNewCandidate = this.canCreateCandidate();
-      if (!allowNewCandidate) {
-        this.context.logger.warn(
-          "Jetstream new-agent creation budget exhausted",
-          { repoDid: event.did },
-        );
-      }
-      outcome = await this.callbacks.discover(event.did, {
-        allowNewCandidate,
+    const outcome: JetstreamDiscoveryOutcome =
+      await this.attempt<JetstreamDiscoveryOutcome>(async () => {
+        if (!this.reserveFetch()) {
+          return {
+            status: "skipped",
+            retryable: false,
+            error: "Jetstream global fetch budget exhausted",
+          };
+        }
+        this.state.didCooldowns[event.did] = this.now();
+        const allowNewCandidate = this.canCreateCandidate();
+        if (!allowNewCandidate) {
+          this.context.logger.warn(
+            "Jetstream new-agent creation budget exhausted",
+            { repoDid: event.did },
+          );
+        }
+        return this.callbacks.discover(event.did, { allowNewCandidate });
       });
-      if (outcome.status === "discovered" || !outcome.retryable) break;
-      if (attempt + 1 < this.config.retryAttempts) {
-        await Bun.sleep(Math.min(2_000, 500 * 2 ** attempt));
-      }
-    }
 
     if (outcome.created) this.state.creationTimestamps.push(this.now());
     this.context.logger.debug("Jetstream candidate reached terminal outcome", {
@@ -553,6 +558,39 @@ export class JetstreamConsumer {
         error: outcome.error ?? "unknown error",
       });
     }
+    await this.settle(candidate, outcome);
+  }
+
+  /**
+   * Try up to the configured number of times, while another is worth it. A
+   * stop ends the tries.
+   */
+  private async attempt<T extends { retryable?: boolean | undefined }>(
+    run: () => Promise<T>,
+    tried = 0,
+  ): Promise<T | FailedAttempt> {
+    const outcome = await run().catch((error: unknown): FailedAttempt => ({
+      status: "skipped",
+      retryable: true,
+      error: getErrorMessage(error),
+    }));
+    if (!outcome.retryable || tried + 1 >= this.config.retryAttempts)
+      return outcome;
+    await Bun.sleep(Math.min(2_000, 500 * 2 ** tried));
+    return this.connection.state === "stopped"
+      ? outcome
+      : this.attempt(run, tried + 1);
+  }
+
+  /**
+   * An event that did not work out holds back nothing after its last try. One
+   * a stop got in the way of comes again after the restart.
+   */
+  private async settle(
+    candidate: QueuedCandidate,
+    outcome: { retryable?: boolean | undefined },
+  ): Promise<void> {
+    if (outcome.retryable && this.connection.state === "stopped") return;
     await this.markTerminal(candidate.events);
   }
 

@@ -42,8 +42,12 @@ export interface OwnerBrain {
   git(...args: string[]): Promise<string>;
   /** Create a repository on GitHub and save it as connected. */
   connect(repo?: string, branch?: string): Promise<OwnerGitSetting>;
-  /** Replace the broker, with the operator's list; null for none. */
-  restart(repositories?: string[] | null): Promise<void>;
+  /** Save another repository to move to, as Studio does. */
+  moveTo(repo: string, branch?: string): Promise<OwnerGitSetting>;
+  /** Replace the broker, with the operator's list; null for none, false when nothing may be connected. */
+  restart(repositories?: string[] | null | false): Promise<void>;
+  /** End the broker, as a stop of the brain does. */
+  halt(): Promise<void>;
   stop(): Promise<void>;
 }
 
@@ -73,17 +77,21 @@ export async function ownerBrain({
   };
   const running: { sync?: BrokerGitSync; stop?: () => Promise<void> } = {};
 
-  const restart = async (
-    repositories: string[] | null = [REPO, OTHER],
-  ): Promise<void> => {
+  const halt = async (): Promise<void> => {
     await running.stop?.();
     delete running.stop;
+  };
+  const restart = async (
+    repositories: string[] | null | false = [REPO, OTHER],
+  ): Promise<void> => {
+    await halt();
     const socketPath = gitBrokerSocketPath(join(root, "runtime"));
     const owner = await startGitBrokerHost({
       socketPath,
       cwd: root,
       dataDir: "./brain-data",
       pluginConfig: {
+        ...(repositories === false && { ownerGit: false }),
         ...(repositories && { ownerGit: { repositories } }),
         ...(deployed && { git }),
       },
@@ -100,6 +108,14 @@ export async function ownerBrain({
               config: { ...config, approval: { lapsed } },
               paused: true,
             };
+        },
+        settled: async ({ config }) => {
+          if (saved.setting?.config !== config) return;
+          const { from: _from, ...rest } = config;
+          saved.setting = {
+            ...saved.setting,
+            config: { ...rest, moved: true },
+          };
         },
         person: async (userId) => {
           brain.onPerson?.();
@@ -124,7 +140,7 @@ export async function ownerBrain({
       await owner.stop();
     };
     // A replaced broker holds changes until its role has reconciled.
-    await sync.openAdmission();
+    await sync.reopenAdmission(async () => {});
     await sync.initialize();
   };
 
@@ -162,7 +178,20 @@ export async function ownerBrain({
       saved.setting = setting;
       return setting;
     },
+    moveTo: async (repo, branch = "main"): Promise<OwnerGitSetting> => {
+      const from = saved.setting?.config;
+      const setting = await brain.connect(repo, branch);
+      if (!from) return setting;
+      setting.config.from = {
+        repo: from.repo,
+        branch: from.branch,
+        repositoryId: from.repositoryId,
+        token: from.token,
+      };
+      return setting;
+    },
     restart,
+    halt,
     stop: async (): Promise<void> => {
       await running.stop?.();
       await github.stop();

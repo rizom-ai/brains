@@ -102,6 +102,7 @@ function apiFor(server: Server): StudioApi {
           title: found.id === "harbor-deck-carousel" ? "" : found.title,
           filename: `${found.id}.pdf`,
           contentHash: "hash",
+          version: "version",
           usedIn:
             found.id === "field-report"
               ? [{ entityType: "post", id: "launch", title: "Launch post" }]
@@ -333,7 +334,7 @@ it("saves a document's title against the version it opened", async () => {
       id: "field-report",
       title: "Field report, spring",
       description: "",
-      baseContentHash: "hash",
+      baseVersion: "version",
     },
   ]);
 });

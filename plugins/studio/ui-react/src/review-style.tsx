@@ -37,13 +37,22 @@ export function ReviewPreferences({
         ...input,
       });
       if (owner !== studioPrincipalId()) return;
-      show(result);
+      // What the message asked for stays on offer while one of it is saved.
+      show((before) => ({
+        ...result,
+        suggestions:
+          result.suggestions ?? (input.save ? before?.suggestions : undefined),
+      }));
       tell(
         input.save
           ? "Private preferences updated."
-          : result.suggestion === "none"
-            ? "No lasting writing preference found. Nothing saved."
-            : "",
+          : !result.suggestions
+            ? ""
+            : !result.suggestions.length
+              ? "No lasting writing preference found. Nothing saved."
+              : result.suggestions.every((s) => result.choices.includes(s))
+                ? "Already remembered."
+                : "",
       );
     } catch {
       // A lost write response is ambiguous. Discard stale choices and require a fresh read.
@@ -54,7 +63,9 @@ export function ReviewPreferences({
       wait(false);
     }
   }
-  const suggestion = current?.suggestion;
+  const offered = current?.suggestions?.filter(
+    (suggestion) => !current.choices.includes(suggestion),
+  );
   const save = (choices: Style[]): void => {
     if (current) void load({ save: { choices, revision: current.revision } });
   };
@@ -86,29 +97,25 @@ export function ReviewPreferences({
               Forget: {styles[choice]}
             </Button>
           ))}
-          {suggestion && suggestion !== "none" ? (
-            current.choices.includes(suggestion) ? (
-              <span>Already remembered: {styles[suggestion]}</span>
-            ) : (
-              <Button
-                type="button"
-                disabled={busy}
-                onClick={() => save([...current.choices, suggestion])}
-              >
-                Remember: {styles[suggestion]}
-              </Button>
-            )
-          ) : (
-            correction.length <= 4000 && (
-              <Button
-                type="button"
-                variant="outline"
-                disabled={busy}
-                onClick={() => void load({ correction })}
-              >
-                Suggest a preference from this message
-              </Button>
-            )
+          {offered?.map((suggestion) => (
+            <Button
+              key={suggestion}
+              type="button"
+              disabled={busy}
+              onClick={() => save([...current.choices, suggestion])}
+            >
+              Remember: {styles[suggestion]}
+            </Button>
+          ))}
+          {!current.suggestions?.length && correction.length <= 4000 && (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={busy}
+              onClick={() => void load({ correction })}
+            >
+              Suggest a preference from this message
+            </Button>
           )}
         </>
       )}

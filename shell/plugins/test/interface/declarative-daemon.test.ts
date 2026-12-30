@@ -286,6 +286,37 @@ describe("declarative daemon restart", () => {
     expect((await daemon.healthCheck?.())?.status).toBe("error");
   });
 
+  it("starts anew after a failed start", async () => {
+    const { attempts, daemon } = scriptedDaemon();
+    const failed = daemon.start().catch((error: unknown) => error);
+    await settle();
+    requireAttempt(attempts, 0).fail(new Error("bad token"));
+    expect(await failed).toEqual(new Error("bad token"));
+
+    const started = daemon.start();
+    await settle();
+    expect(attempts).toHaveLength(2);
+    requireAttempt(attempts, 1).health.ready();
+    await started;
+    expect((await daemon.healthCheck?.())?.status).toBe("healthy");
+    await daemon.stop();
+  });
+
+  it("says that a second start failed as well", async () => {
+    const { attempts, daemon } = scriptedDaemon();
+    const start = async (index: number): Promise<unknown> => {
+      const outcome = daemon.start().then(
+        () => "started",
+        (error: unknown) => String(error),
+      );
+      await settle();
+      requireAttempt(attempts, index).fail(new Error(`refused ${index}`));
+      return outcome;
+    };
+    expect(await start(0)).toBe("Error: refused 0");
+    expect(await start(1)).toBe("Error: refused 1");
+  });
+
   it("logs a failure's message and nothing it carries", async () => {
     const { attempts, logged, daemon } = scriptedDaemon();
     await startReady(daemon, attempts);

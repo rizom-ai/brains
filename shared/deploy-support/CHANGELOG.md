@@ -1,5 +1,27 @@
 # @brains/deploy-support
 
+## 0.2.0-alpha.1297
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.1297
+
+## 0.2.0-alpha.1296
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.1296
+
+## 0.2.0-alpha.1295
+
+### Patch Changes
+
+- [#2126](https://github.com/rizom-ai/brains/pull/2126) [`57e9c61`](https://github.com/rizom-ai/brains/commit/57e9c617dba7069a3040370c667e3e88d2b39ebd) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The backup before a deploy no longer asks GitHub about a repository the owner connected in Studio: only the running brain has its token. The backup still holds the content, its full Git history and what is not committed yet.
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.1295
+
 ## 0.2.0-alpha.1294
 
 ### Patch Changes

@@ -24,7 +24,7 @@ Once back in, open a familiar entry and check your role in **Account**. Seeing o
 **Admin:** agree on the handover and the time access ends. Make sure another admin can sign in. Transfer responsibility for shared work, scheduled posts and integrations without exchanging personal credentials.
 
 1. In **Brain → Administration → People**, verify the person and choose **Suspend person**. Read the confirmation. If the action is unavailable, check the warning and involve another administrator. Do not delete the account just to stop access.
-2. Check that People shows **Suspended** and review **Access activity**. Cancel any outstanding invitations for the person. A suspended person's Drive app passwords stop working; downloaded files don't disappear.
+2. Check that People shows **Suspended** and review **Access activity**. Cancel any outstanding invitations for the person. A suspended person's Drive app passwords end for good, so they create new ones if you reactivate them; downloaded files don't disappear.
 3. Review linked chat accounts, repository membership, shared channels, external services and any credentials the person controlled. Remove access at those services separately. Check whether shared work still runs under an appropriate owner.
 4. Have a remaining member open the handover note and verify its sources. Decide separately what records must be retained or deleted.
 

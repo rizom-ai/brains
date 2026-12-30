@@ -18,6 +18,7 @@ import {
   listMedia,
   mediaUnavailable,
   mediaUses,
+  mediaVersion,
   readMedia,
   saveMediaMetadata,
   type StudioEntryLink,
@@ -26,7 +27,11 @@ import {
 import { jsonResponse } from "./editor-response";
 import type { StudioContext } from "./studio-context";
 
-const DOCUMENT: StudioMediaType = { entityType: "document", noun: "document" };
+const DOCUMENT: StudioMediaType = {
+  entityType: "document",
+  noun: "document",
+  details: ["title", "description"],
+};
 
 const idQuerySchema = z.object({ id: z.string().min(1) });
 
@@ -39,8 +44,8 @@ const detailsPayloadSchema = z.object({
   title: z.string().trim(),
   /** One line saying what the document is; a change makes it the owner's. */
   description: z.string().trim().optional(),
-  /** Content hash the edit was based on; stale writes are rejected. */
-  baseContentHash: z.string().optional(),
+  /** The version the edit was based on; stale writes are rejected. */
+  baseVersion: z.string().optional(),
   audience: z.string().length(64).optional(),
 });
 
@@ -228,6 +233,7 @@ export async function handleGetDocumentDetails(
       descriptionSource: metadata.descriptionSource,
     }),
     contentHash: document.contentHash,
+    version: mediaVersion(DOCUMENT, document),
     visibility: document.visibility,
     ...sharing,
     ...otherBrainsDisclosure(access, document),
@@ -254,7 +260,7 @@ export async function handleUpdateDocumentDetails(
   );
   if (!payload.success)
     return jsonResponse({ error: "Invalid document details" }, 400);
-  const { id, title, description, baseContentHash } = payload.data;
+  const { id, title, description, baseVersion } = payload.data;
   return withSharingWrite(
     context,
     { entityType: DOCUMENT.entityType, id },
@@ -269,7 +275,7 @@ export async function handleUpdateDocumentDetails(
         DOCUMENT,
         {
           id,
-          baseContentHash,
+          baseVersion,
           audience: payload.data.audience,
           metadata: {
             title,

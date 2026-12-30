@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createSilentLogger } from "@brains/test-utils";
 import { BrokerConnection } from "../../../src/lib/broker/client";
+import { connectGitSync } from "../../../src/lib/broker/connect";
 import {
   GitBrokerServer,
   type GitBrokerJournal,
@@ -26,9 +27,17 @@ class FailingJournal implements GitBrokerJournal {
   readonly ambiguous = [];
   readonly evidenceComplete = true;
   readonly inheritedGeneration = false;
-  readonly #failure: "start" | "settled";
+  #failure: "start" | "settled" | undefined;
 
   constructor(failure: "start" | "settled") {
+    this.#failure = failure;
+  }
+
+  recover(): void {
+    this.#failure = undefined;
+  }
+
+  fail(failure: "start" | "settled"): void {
     this.#failure = failure;
   }
 
@@ -48,13 +57,15 @@ class FailingJournal implements GitBrokerJournal {
 async function start(failure: "start" | "settled"): Promise<{
   checkout: string;
   connection: BrokerConnection;
+  journal: FailingJournal;
 }> {
   scratch = await mkdtemp(join(tmpdir(), "broker-journal-failure-"));
   const checkout = join(scratch, "checkout");
   const remoteFingerprint = getGitRemoteFingerprint("");
+  const journal = new FailingJournal(failure);
   broker = await GitBrokerServer.start({
     runtimeDir: join(scratch, "runtime"),
-    journal: new FailingJournal(failure),
+    journal,
     resolveCheckout: (path) =>
       path === checkout
         ? {
@@ -75,7 +86,7 @@ async function start(failure: "start" | "settled"): Promise<{
     branch: "main",
     remoteFingerprint,
   });
-  return { checkout, connection };
+  return { checkout, connection, journal };
 }
 
 afterEach(async () => {
@@ -86,6 +97,43 @@ afterEach(async () => {
 });
 
 describe.skipIf(!LINUX)("a broker journal write failure", () => {
+  it("keeps changes held when another comes while a role reconciles the first", async () => {
+    const { checkout, connection, journal } = await start("settled");
+    await connection
+      .execute(checkout, { name: "initialize" })
+      .catch(() => undefined);
+    journal.recover();
+    const gitSync = await connectGitSync({
+      socketPath: broker?.socketPath ?? "",
+      checkoutPath: checkout,
+      branch: "main",
+      remoteUrl: "",
+      logger: createSilentLogger(),
+    });
+
+    const reopened = await gitSync
+      .reopenAdmission(async () => {
+        // Another process asks for something while this one reconciles.
+        journal.fail("settled");
+        await connection
+          .execute(checkout, { name: "get-status" })
+          .catch(() => undefined);
+        journal.recover();
+      })
+      .then(
+        () => "reopened",
+        (error: unknown) => String(error),
+      );
+
+    expect(reopened).toContain("while it was being reconciled");
+    expect(await gitSync.admitsMutations()).toBe(false);
+
+    await gitSync.reopenAdmission(async () => {});
+    expect(await gitSync.admitsMutations()).toBe(true);
+    await gitSync.cleanup();
+    connection.close();
+  });
+
   it("answers the caller and executes nothing when start is not durable", async () => {
     const { checkout, connection } = await start("start");
 

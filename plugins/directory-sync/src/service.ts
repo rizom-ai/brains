@@ -43,7 +43,11 @@ import {
 } from "./lib/interrupted-pull-recovery";
 import { validateSeedContentEntityTypes } from "./lib/file-discovery";
 import { setupPeriodicGitSync } from "./lib/git-periodic-sync";
-import { connectsInStudio, type OwnerGitSync } from "./lib/owner-git";
+import {
+  connectsInStudio,
+  isDeployed,
+  type OwnerGitSync,
+} from "./lib/owner-git";
 import type { OwnerGitAccount } from "./lib/owner-git-policy";
 import { requestDirectorySync } from "./lib/request-directory-sync";
 import type { ConnectionStatus } from "@brains/contracts/owner-connection";
@@ -706,11 +710,18 @@ export class DirectorySyncService implements OwnerGitSync {
     if (atStart) return;
     if (!account) {
       // Not awaited: a transfer that runs still would hold up the stop.
-      this.runtime.scheduleTrailing("git-connection", 0, () =>
-        this.noteOwnerConnection(),
-      );
+      this.runtime.scheduleTrailing("git-connection", 0, async () => {
+        // Back to the repository in brain.yaml, which lacks what changed.
+        if (this.isGitConfigured()) await this.syncWithConnected();
+        await this.noteOwnerConnection();
+      });
       return;
     }
+    await this.syncWithConnected();
+  }
+
+  /** Queue a sync, after what Studio connected has changed. */
+  private async syncWithConnected(): Promise<void> {
     try {
       await requestDirectorySync({
         context: this.context,
@@ -739,8 +750,12 @@ export class DirectorySyncService implements OwnerGitSync {
     if (status === "busy") return { text: "A sync is running.", ok: true };
     if (!status?.isRepo)
       return { text: "Failed. The sync process does not answer.", ok: false };
-    return status.notSyncing
-      ? { text: status.notSyncing.reason, ok: false }
+    const held = status.notSyncing ?? status.moving;
+    return held
+      ? {
+          text: held.reason,
+          ok: held === status.moving && held.state === "pending",
+        }
       : { text: "Connected", ok: true };
   }
 
@@ -761,14 +776,16 @@ export class DirectorySyncService implements OwnerGitSync {
     const { gitSync } = this;
     if (!gitSync || !connectsInStudio(this.config)) return;
     try {
-      const { notSyncing } = await gitSync.getStatus();
+      const { connected, notSyncing } = await gitSync.getStatus();
       const status = this.requireOperationStatus();
       if (notSyncing?.state === "attention")
         await status.recordIssue({
           kind: "connection",
           message: notSyncing.reason,
         });
-      else await status.clearIssues(["connection"]);
+      // A refused first connection to the one in brain.yaml stands.
+      else if (connected || !this.isGitConfigured())
+        await status.clearIssues(["connection"]);
     } catch (error) {
       this.logger.debug("The connection's status is not known", { error });
     }
@@ -780,11 +797,7 @@ export class DirectorySyncService implements OwnerGitSync {
 
   /** Whether a remote is configured. */
   private isGitConfigured(): boolean {
-    return (
-      this.config.git !== undefined &&
-      (this.config.git.repo !== undefined ||
-        this.config.git.gitUrl !== undefined)
-    );
+    return isDeployed(this.config);
   }
 
   private async bootstrapContentRemote(): Promise<void> {
@@ -884,21 +897,20 @@ export class DirectorySyncService implements OwnerGitSync {
     gitSync: BrokerGitSync,
     directorySync: DirectorySync,
   ): Promise<void> {
-    if (await gitSync.admitsMutations()) return;
-
-    this.logger.warn(
-      "Git owner is holding mutations; reconciling inherited work",
-    );
-    await this.requireGitReconciliation().replayAndQueue({
-      gitSync,
-      directorySync,
-      context,
-      source: "inherited-work-replay",
-      // Called while plugins register: those after this one have no entity
-      // types yet.
-      entityTypesIncomplete: true,
+    await gitSync.reopenAdmission(async () => {
+      this.logger.warn(
+        "Git owner is holding mutations; reconciling inherited work",
+      );
+      await this.requireGitReconciliation().replayAndQueue({
+        gitSync,
+        directorySync,
+        context,
+        source: "inherited-work-replay",
+        // Called while plugins register: those after this one have no entity
+        // types yet.
+        entityTypesIncomplete: true,
+      });
     });
-    await gitSync.openAdmission();
   }
 
   private async startBackgroundWork(): Promise<void> {

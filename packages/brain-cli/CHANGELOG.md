@@ -1,5 +1,39 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1297
+
+### Patch Changes
+
+- [#2129](https://github.com/rizom-ai/brains/pull/2129) [`3f81990`](https://github.com/rizom-ai/brains/commit/3f8199037c1c91ce0ba996f0e2989eb868986845) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Creating or deleting a person and noting it in the access log are now one step, so neither is there without the other.
+
+- [#2129](https://github.com/rizom-ai/brains/pull/2129) [`3f81990`](https://github.com/rizom-ai/brains/commit/3f8199037c1c91ce0ba996f0e2989eb868986845) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A network event the brain cannot handle is tried again and then passed over, so later ones are no longer read again after a restart. Connecting Google Calendar as a new Anchor deletes the token of the one before.
+
+- [#2129](https://github.com/rizom-ai/brains/pull/2129) [`3f81990`](https://github.com/rizom-ai/brains/commit/3f8199037c1c91ce0ba996f0e2989eb868986845) Thanks [@yeehaa123](https://github.com/yeehaa123)! - When two people edit the title, alt text or description of the same image or document in Studio, the later save is refused and says that it changed, where it used to replace the earlier one without a word.
+
+- [#2129](https://github.com/rizom-ai/brains/pull/2129) [`3f81990`](https://github.com/rizom-ai/brains/commit/3f8199037c1c91ce0ba996f0e2989eb868986845) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Suspending someone ends their app passwords for good. When they are reactivated they create new ones; passwords from before the suspension no longer work again. A page for a setup link that ended says to use the newest link.
+
+- [#2129](https://github.com/rizom-ai/brains/pull/2129) [`3f81990`](https://github.com/rizom-ai/brains/commit/3f8199037c1c91ce0ba996f0e2989eb868986845) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Exporting one file no longer clears the reported export problems of others, and content sync stays closed when its progress could not be recorded a second time while the first was being reconciled.
+
+- [#2129](https://github.com/rizom-ai/brains/pull/2129) [`3f81990`](https://github.com/rizom-ai/brains/commit/3f8199037c1c91ce0ba996f0e2989eb868986845) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain that stopped halfway through its first checkout of a repository and then started without reaching it no longer replaces what was written in between. It finishes the checkout from what it had fetched, or treats the next contact as a first connection.
+
+## 0.2.0-alpha.1296
+
+### Patch Changes
+
+- [#2128](https://github.com/rizom-ai/brains/pull/2128) [`ac1949a`](https://github.com/rizom-ai/brains/commit/ac1949aa065dd8dd138d0485baf54bc1985b3dea) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Move a brain to another private GitHub repository in Studio, also when `brain.yaml` names one. The new repository gets the content and its history first, and only then the brain leaves the former one, which stays as it is. Disconnecting goes back to the repository in `brain.yaml`. A personal brain's owner chooses freely; a team or an organization needs the operator's list in `ownerGit.repositories`. Set `ownerGit: false` to close this for a brain whose repository other systems write to.
+
+## 0.2.0-alpha.1295
+
+### Patch Changes
+
+- [#2125](https://github.com/rizom-ai/brains/pull/2125) [`ef82165`](https://github.com/rizom-ai/brains/commit/ef821656293a10f59a8c0779cdd8936e095aa2d7) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A synced file that was moved to another folder no longer leaves a failing clean-up job behind.
+
+- [#2126](https://github.com/rizom-ai/brains/pull/2126) [`57e9c61`](https://github.com/rizom-ai/brains/commit/57e9c617dba7069a3040370c667e3e88d2b39ebd) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The backup before a deploy no longer asks GitHub about a repository the owner connected in Studio: only the running brain has its token. The backup still holds the content, its full Git history and what is not committed yet.
+
+- [#2106](https://github.com/rizom-ai/brains/pull/2106) [`27d83c9`](https://github.com/rizom-ai/brains/commit/27d83c9f14e81f38e5864837519c90fe49e968d7) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Seal private canvases and compare project requirements with current evidence. Review a restricted application save, consult precedent and follow sources without briefings.
+
+- [#2124](https://github.com/rizom-ai/brains/pull/2124) [`18ce43d`](https://github.com/rizom-ai/brains/commit/18ce43d3016fca5c0f77ac82ed00dda72354a5af) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Save the last words of a draft that could not be read back, settle a conflict once and say when that is refused, keep saving a file a drive made empty first, name a stored discussion that cannot be read, and keep words written into a reply while it is sent.
+
 ## 0.2.0-alpha.1294
 
 ### Patch Changes

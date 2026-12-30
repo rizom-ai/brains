@@ -364,6 +364,14 @@ export function createMockEntityService(
           skipReason: "content-conflict" as const,
         };
       }
+      const condition = request.options?.conditionalWrite;
+      if (
+        condition &&
+        (existing ? entityRevision(existing) : null) !==
+          condition.expectedRevision
+      ) {
+        throw new EntityWriteConflictError(entity.entityType, entity.id);
+      }
       if (
         existing?.contentHash === contentHash &&
         existing.visibility === entity.visibility &&

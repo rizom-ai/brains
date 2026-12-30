@@ -24,21 +24,16 @@ interface Work {
   content: string;
   metadata: Record<string, unknown>;
 }
-const words = (s: string): string[] =>
-  s
-    .normalize("NFKC")
-    .toLowerCase()
-    .match(/[\p{L}\p{N}]+/gu) ?? [];
-const common = new Set(
-  "the a an for from into this that and with our project projects work grant application opportunity what who can could help similar previous".split(
-    " ",
-  ),
-);
-export function termsOf(focus: string): string[] {
-  return [...new Set(words(focus))]
-    .filter((t) => t.length >= 3 && !common.has(t))
-    .slice(0, 12);
-}
+/**
+ * How close a record must be in the brain's own search to count. Measured on
+ * English and Dutch questions: records about the subject score above it,
+ * records that only share everyday words below.
+ */
+const RELATED = 0.455;
+/** The closest records of the whole brain; the project's own are taken from these. */
+const CLOSEST = 300;
+const keyOf = (row: { entityType: string; id: string }): string =>
+  JSON.stringify([row.entityType, row.id]);
 const roles: Record<string, { status: string; field: string; label: string }> =
   {
     "action-item": {
@@ -100,49 +95,45 @@ export function contributors(
     )
     .map((m) => m.name);
 }
-interface Match {
-  reason: string;
-  matches: string[];
-  quote: string;
-}
-export function relatedWork(
+/** What makes a record an example for this question, or null when it is none. */
+export function exampleOf(
   mode: Mode,
-  row: Work,
-  terms: string[],
+  { entityType: type, metadata }: Pick<Work, "entityType" | "metadata">,
   members: readonly Member[],
-): Match | null {
-  const { entityType: type, metadata } = row;
+): string | null {
   if (metadata["supersededBy"]) return null;
   const status = metadata["status"];
-  let reason: string;
   if (mode === "contributors") {
     const people = contributors(type, metadata, members);
-    if (!people.length) return null;
-    reason = `${roles[type]?.label} · ${people.slice(0, 5).join(", ")}`;
-  } else if (
+    return people.length
+      ? `${roles[type]?.label} · ${people.slice(0, 5).join(", ")}`
+      : null;
+  }
+  if (
     type === "opportunity" &&
     typeof status === "string" &&
     ["won", "lost", "submitted", "passed"].includes(status)
   )
-    reason = `Opportunity · ${status}`;
-  else if (type === "review" && status === "reviewed")
-    reason =
-      metadata["kind"] === "retrospective"
-        ? "Retrospective"
-        : "Reviewed record";
-  else if (type === "decision" && status === "active")
-    reason = "Earlier decision";
-  else return null;
+    return `Opportunity · ${status}`;
+  if (type === "review" && status === "reviewed")
+    return metadata["kind"] === "retrospective"
+      ? "Retrospective"
+      : "Reviewed record";
+  if (type === "decision" && status === "active") return "Earlier decision";
+  return null;
+}
+/** The part of a record that names what was asked, else how it begins. */
+export function passageOf(
+  row: Pick<Work, "title" | "content">,
+  focus: string,
+): string {
   const body = readMarkdownFrontmatter(row.content).content.trim();
-  const tokens = new Set(words(row.title + " " + body));
-  const matches = terms.filter((t) => tokens.has(t));
-  if (!matches.length) return null;
-  const position =
-    matches.map((t) => body.toLowerCase().indexOf(t)).find((n) => n >= 0) ?? 0;
-  const start = Math.max(0, position - 100);
-  const quote =
-    body.slice(start, start + 450).trim() || row.title.slice(0, 450);
-  return quote ? { reason, matches, quote } : null;
+  const lower = body.toLowerCase();
+  const position = (focus.toLowerCase().match(/[\p{L}\p{N}]{4,}/gu) ?? [])
+    .map((word) => lower.indexOf(word))
+    .find((at) => at >= 0);
+  const start = Math.max(0, (position ?? 0) - 100);
+  return body.slice(start, start + 450).trim() || row.title.slice(0, 450);
 }
 interface Source {
   entityType: string;
@@ -153,7 +144,10 @@ interface Source {
   title: string;
   provenance: "application" | "precedent";
 }
-interface Finding extends Match {
+interface Finding {
+  reason: string;
+  quote: string;
+  score: number;
   row: Pick<Work, "id" | "entityType" | "title"> & { updated: string };
   project: string;
   links: string[];
@@ -194,26 +188,45 @@ export async function relatedProjects(
   read: () => Promise<Origin>,
   signal: AbortSignal,
 ): Promise<Findings> {
-  const lookup = (snapshot: Origin): Promise<Findings> => {
-    const target = snapshot.sources.find(
-      (s) => s.entityType === "opportunity" && s.id === snapshot.opportunity,
-    );
-    const focus =
-      options.focus ??
-      (target
-        ? `${target.title} ${readMarkdownFrontmatter(target.text).content.slice(0, 500)}`
-        : "");
-    return examples(
+  const target = before.sources.find(
+    (s) => s.entityType === "opportunity" && s.id === before.opportunity,
+  );
+  const focus =
+    options.focus ??
+    (target &&
+      `${target.title} ${readMarkdownFrontmatter(target.text).content.slice(0, 500)}`);
+  if (!focus?.trim())
+    throw new SdkError("invalid_input", {
+      publicMessage: "Give a topic or a linked opportunity to compare.",
+    });
+  // Asked once: the two lookups below must differ only when a record does.
+  const closest = await context.entityService.search({
+    query: focus,
+    options: {
+      types:
+        mode === "contributors"
+          ? Object.keys(roles)
+          : ["review", "decision", "opportunity"],
+      visibilityScope: before.access.visibilityScope,
+      includeHistory: true,
+      minScore: RELATED,
+      limit: CLOSEST,
+    },
+  });
+  const scores = new Map(
+    closest.map(({ entity, score }) => [keyOf(entity), score]),
+  );
+  const lookup = (snapshot: Origin): Promise<Findings> =>
+    examples(
       context,
       definitions,
       route,
       mode,
       !!options.acrossProjects,
       snapshot,
-      focus,
+      { focus, scores },
       signal,
     );
-  };
   const found = await lookup(before);
   const fresh = await read();
   if (
@@ -234,15 +247,9 @@ async function examples(
   mode: Mode,
   across: boolean,
   origin: Origin,
-  focus: string,
+  { focus, scores }: { focus: string; scores: ReadonlyMap<string, number> },
   signal: AbortSignal,
 ): Promise<Findings> {
-  const terms = termsOf(focus);
-  if (!terms.length)
-    throw new SdkError("invalid_input", {
-      publicMessage:
-        "Give a distinctive topic or a linked opportunity to compare.",
-    });
   const { visibilityScope } = origin.access;
   const canReadNotes =
     mode === "experience" &&
@@ -334,7 +341,7 @@ async function examples(
       )
         unavailable();
       for (const entity of page.entities) {
-        const key = JSON.stringify([entity.entityType, entity.id]);
+        const key = keyOf(entity);
         if (local.has(key)) unavailable();
         local.add(key);
         if (
@@ -344,12 +351,16 @@ async function examples(
         )
           continue;
         seen.add(key);
+        const score = scores.get(key);
+        if (score === undefined) continue;
+        const reason = exampleOf(mode, entity, members);
+        if (!reason) continue;
         const title = entityDisplayTitle(context, entity) ?? entity.id;
-        const match = relatedWork(mode, { ...entity, title }, terms, members);
-        if (!match) continue;
         const links = entity.metadata["applications"];
         best.push({
-          ...match,
+          reason,
+          score,
+          quote: passageOf({ ...entity, title }, focus),
           project:
             scope.value === scope.title
               ? scope.title
@@ -371,7 +382,7 @@ async function examples(
         });
         best.sort(
           (a, b) =>
-            b.matches.length - a.matches.length ||
+            b.score - a.score ||
             b.row.updated.localeCompare(a.row.updated) ||
             a.row.id.localeCompare(b.row.id),
         );
@@ -384,7 +395,7 @@ async function examples(
   }
   const sources: Source[] = [];
   const points: Findings["points"] = [];
-  for (const { row, project, matches, reason, quote, links } of best) {
+  for (const { row, project, reason, quote, links } of best) {
     const number = sources.length + 1;
     sources.push({
       ...row,
@@ -421,10 +432,7 @@ async function examples(
       evidence.push({ source: n, quote: passage });
     }
     points.push({
-      text: `${reason} — ${row.title} (${project}). Matched: ${matches.join(", ")}.`.slice(
-        0,
-        1200,
-      ),
+      text: `${reason} — ${row.title} (${project}).`.slice(0, 1200),
       evidence,
     });
   }
@@ -432,6 +440,6 @@ async function examples(
     sources,
     points,
     total: sources.length,
-    notice: `Examples only: ${across ? "this and up to twelve recent readable projects" : "this project only"}, at most 3,000 membership rows and eight matching records. Total counts returned sources only. Completed work names recorded owners, not necessarily authors. Do not infer skill, availability, commitment or present eligibility. Applications are proposals, not proof. No messages sent.`,
+    notice: `Examples only, found by what they are about: ${across ? "this and up to twelve recent readable projects" : "this project only"}, at most 3,000 membership rows and eight matching records. Total counts returned sources only. Completed work names recorded owners, not necessarily authors. Do not infer skill, availability, commitment or present eligibility. Applications are proposals, not proof. No messages sent.`,
   };
 }

@@ -38,6 +38,13 @@ export type ExecuteOperationPayload = z.output<
   typeof executeOperationPayloadSchema
 >;
 const emptyPayloadSchema = z.strictObject({});
+/**
+ * What the role has reconciled: every doubt the owner had when it began. One
+ * that came since is not among them, and keeps changes held.
+ */
+const openAdmissionPayloadSchema: Strict<{ doubts: z.ZodNumber }> =
+  z.strictObject({ doubts: z.number().int().nonnegative() });
+type OpenAdmissionPayload = z.output<typeof openAdmissionPayloadSchema>;
 const statusSchema: Strict<{
   brokerId: z.ZodString;
   checkouts: z.ZodArray<z.ZodString>;
@@ -45,6 +52,7 @@ const statusSchema: Strict<{
   evidenceComplete: z.ZodBoolean;
   recoveryPending: z.ZodBoolean;
   admitsMutations: z.ZodBoolean;
+  doubts: z.ZodNumber;
 }> = z.strictObject({
   brokerId: z.string().min(1),
   checkouts: z.array(z.string()),
@@ -52,6 +60,7 @@ const statusSchema: Strict<{
   evidenceComplete: z.boolean(),
   recoveryPending: z.boolean(),
   admitsMutations: z.boolean(),
+  doubts: z.number().int().nonnegative(),
 });
 export type BrokerRpcStatus = z.output<typeof statusSchema>;
 const failureSchema: Strict<{
@@ -115,7 +124,7 @@ type ExecuteRpc = ReturnType<
 export type BrokerRpc =
   | StatusRpc<"RegisterCheckout", RegisterCheckoutPayload>
   | StatusRpc<"QueryStatus", Record<string, never>>
-  | StatusRpc<"OpenAdmission", Record<string, never>>
+  | StatusRpc<"OpenAdmission", OpenAdmissionPayload>
   | ExecuteRpc;
 
 export const BrokerRpcs: RpcGroup.RpcGroup<BrokerRpc> = RpcGroup.make(
@@ -130,7 +139,7 @@ export const BrokerRpcs: RpcGroup.RpcGroup<BrokerRpc> = RpcGroup.make(
     error: wireSchema(failureSchema),
   }),
   Rpc.make("OpenAdmission", {
-    payload: wireSchema(emptyPayloadSchema),
+    payload: wireSchema(openAdmissionPayloadSchema),
     success: wireSchema(statusSchema),
     error: wireSchema(failureSchema),
   }),
@@ -173,7 +182,7 @@ const requestSchema = z.discriminatedUnion("tag", [
   z.strictObject({
     ...requestFields,
     tag: z.literal("OpenAdmission"),
-    payload: emptyPayloadSchema,
+    payload: openAdmissionPayloadSchema,
   }),
 ]);
 // Defects are opaque codec values, not operation inputs or native argv.

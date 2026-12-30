@@ -37,6 +37,7 @@ describe("AuthAdministrationService", () => {
           revokeTokensForSubject: async (): Promise<number> => 0,
         },
         authCodes: { revokeCodesForSubject: async (): Promise<number> => 0 },
+        appPasswords: { revokeAll: async (): Promise<number> => 0 },
         endPendingBrainSignIns: (): void => {},
       });
       const service = new AuthAdministrationService({

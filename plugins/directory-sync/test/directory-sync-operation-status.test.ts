@@ -66,6 +66,55 @@ describe("DirectorySyncOperationStatusService", () => {
     });
   });
 
+  describe("the files that could not be exported", () => {
+    const failed = (
+      entityType: string,
+      entityId: string,
+    ): { entityType: string; entityId: string; error: string } => ({
+      entityType,
+      entityId,
+      error: "disk unavailable",
+    });
+    const paths = async (
+      service: DirectorySyncOperationStatusService,
+    ): Promise<(string | undefined)[]> =>
+      (await service.getSnapshot()).issues.map(({ path }) => path).sort();
+
+    it("stay on the list through an export of other types", async () => {
+      const service = createService(createContext());
+      await service.addExportResult({
+        exported: 0,
+        failed: 2,
+        errors: [failed("note", "plan"), failed("doc", "guide")],
+      });
+
+      await service.addExportResult({ exported: 1, failed: 0, errors: [] }, [
+        "doc",
+      ]);
+      expect(await paths(service)).toEqual(["note/plan.md"]);
+
+      await service.addExportResult({ exported: 2, failed: 0, errors: [] });
+      expect(await paths(service)).toEqual([]);
+    });
+
+    it("leave the list when they are exported, while another still fails", async () => {
+      const service = createService(createContext());
+      await service.addExportResult({
+        exported: 0,
+        failed: 2,
+        errors: [failed("note", "plan"), failed("note", "idea")],
+      });
+
+      await service.addExportResult({
+        exported: 1,
+        failed: 1,
+        errors: [failed("note", "idea")],
+      });
+
+      expect(await paths(service)).toEqual(["note/idea.md"]);
+    });
+  });
+
   // A refusal stands until a Git run connects: one recorded by a refused
   // start, which then runs without Git, outlasts every run that does not pull.
   it("keeps a refused connection standing until a Git run gets past its pull", async () => {

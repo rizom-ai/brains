@@ -453,7 +453,14 @@ export class DirectorySyncOperationStatusService {
     return new Set(paths.filter((_, index) => !present[index]));
   }
 
-  addExportResult(result: ExportResult): Promise<void> {
+  /**
+   * An export of these entity types, or of all of them, looked at every file
+   * it covers: those it could not write are problems, and the others none.
+   */
+  addExportResult(
+    result: ExportResult,
+    entityTypes?: readonly string[],
+  ): Promise<void> {
     const now = this.now();
     return this.mutate((status) => {
       if (status.activeRun) {
@@ -462,16 +469,18 @@ export class DirectorySyncOperationStatusService {
         status.activeRun.lastProgressAt = new Date(now).toISOString();
         this.lastProgressPersistence.set(status.activeRun.id, now);
       }
-      if (result.errors.length === 0) {
-        status.issues = status.issues.filter(
-          (issue) => issue.kind !== "export",
+      status.issues = status.issues.filter(({ kind, path }) => {
+        if (kind !== "export") return true;
+        if (path === undefined) return result.errors.length > 0;
+        return (
+          entityTypes !== undefined &&
+          !entityTypes.some((type) => path.startsWith(`${type}/`))
         );
-        return;
-      }
+      });
       for (const error of result.errors) {
         this.prependIssue(status, {
           kind: "export",
-          path: `${error.entityType}/${error.entityId}${this.fileExtension(error.entityType)}`,
+          path: this.exportPath(error),
           message: error.error,
         });
       }
@@ -496,18 +505,37 @@ export class DirectorySyncOperationStatusService {
     });
   }
 
-  /** Clear a standing issue without clearing unrelated entities' diagnostics. */
-  clearIssue(input: {
-    kind: DirectorySyncIssueKind;
-    path: string;
+  /** An entity's file is written, or gone with it: neither is a problem. */
+  clearEntityIssues(entity: {
+    entityType: string;
+    entityId: string;
   }): Promise<void> {
-    const path =
-      input.kind === "placement" ? input.path : this.safePath(input.path);
+    const settled = [
+      `placement:${entity.entityType}/${entity.entityId}`,
+      `export:${this.exportPath(entity)}`,
+    ];
+    return this.mutate((status) => {
+      status.issues = status.issues.filter(({ id }) => !settled.includes(id));
+    });
+  }
+
+  /**
+   * Every change waiting to be exported is, and pushed. A file an earlier
+   * export could not write was not among them unless it was written now.
+   */
+  exportsDrained(): Promise<void> {
     return this.mutate((status) => {
       status.issues = status.issues.filter(
-        (issue) => issue.id !== `${input.kind}:${path}`,
+        ({ kind, path }) =>
+          kind !== "git" && (kind !== "export" || path !== undefined),
       );
     });
+  }
+
+  private exportPath(entity: { entityType: string; entityId: string }): string {
+    return this.safePath(
+      `${entity.entityType}/${entity.entityId}${this.fileExtension(entity.entityType)}`,
+    );
   }
 
   completeRun(runId: string, summary: string): Promise<void> {

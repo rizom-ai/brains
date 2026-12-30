@@ -294,7 +294,8 @@ it("keeps exact project membership across signed-in Studio, the Board and Memory
           mode,
           ...(opportunity && { opportunity }),
           ...(focus && { focus }),
-          ...(acrossProjects && { acrossProjects }),
+          // A model says it is not wanted as readily as it leaves it out.
+          acrossProjects: acrossProjects ?? false,
         },
         {
           interfaceType: "mcp",
@@ -502,6 +503,8 @@ it("keeps exact project membership across signed-in Studio, the Board and Memory
         expect(evidencePrompt.includes("Keep answers short")).toBe(
           mode === "summary",
         );
+        // The person reads the answer, so it is told as well.
+        expect(result.includes("at most 80 words")).toBe(mode === "summary");
         if (mode === "summary") expect((await style(1, [])).status).toBe(200);
         expect(question).toContain(project);
         expect(question).toContain("studio_project-review");

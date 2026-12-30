@@ -98,6 +98,9 @@ export function ManagedConnection({
   const review = "review" in work ? work.review : undefined;
   const confirm = "action" in work ? work.action : undefined;
   const secrets = useRef(new Map<string, HTMLInputElement>());
+  // Another account takes the place of this one, so its details are asked anew.
+  const [replacing, setReplacing] = useState(false);
+  const replace = instance && !inlineSetup ? type.replace : undefined;
   const policyBlocked = instance?.state === "blocked";
   const resume = instance?.state === "paused" || instance?.state === "stopped";
   // The provider's own consent checks the app, so there is nothing to test.
@@ -174,6 +177,7 @@ export function ManagedConnection({
         return;
       }
       for (const input of secrets.current.values()) input.value = "";
+      setReplacing(false);
       const message =
         change.action === "disconnect"
           ? `${title} disconnected.`
@@ -272,11 +276,15 @@ export function ManagedConnection({
               <h2 className={css("", styles.subsection, styles.subTitle)}>
                 {inlineSetup
                   ? `Connect ${type.title}`
-                  : instance
-                    ? "Edit settings"
-                    : "Set up your account"}
+                  : replacing && replace
+                    ? replace.label
+                    : instance
+                      ? "Edit settings"
+                      : "Set up your account"}
               </h2>
-              <span className={detail}>{type.guidance}</span>
+              <span className={detail}>
+                {replacing && replace ? replace.hint : type.guidance}
+              </span>
               {Object.keys(prefill).length > 0 && (
                 <p role="note" className={css("", styles.note)}>
                   The link you opened filled in some details. Check them before
@@ -321,14 +329,16 @@ export function ManagedConnection({
               {fields
                 .filter((f) => f.kind !== "toggle")
                 .map((field) => {
-                  const value =
-                    instance?.values[field.key] ?? prefill[field.key];
+                  const anew = replacing && field.fixed;
+                  const value = anew
+                    ? undefined
+                    : (instance?.values[field.key] ?? prefill[field.key]);
                   return (
                     <label
                       key={
                         secret(field) || !type.fields.includes(field)
                           ? `${provider}-${field.key}`
-                          : field.key
+                          : `${field.key}${anew ? "-anew" : ""}`
                       }
                       className={fieldClass}
                     >
@@ -336,11 +346,11 @@ export function ManagedConnection({
                       {secret(field) ? (
                         <Input
                           type="password"
-                          required={!instance}
+                          required={!instance || replacing}
                           autoComplete="off"
                           disabled={disabled}
                           placeholder={
-                            instance
+                            instance && !replacing
                               ? "Leave blank to keep the current credential"
                               : undefined
                           }
@@ -354,7 +364,7 @@ export function ManagedConnection({
                           name={field.key}
                           required={!field.optional}
                           disabled={disabled}
-                          readOnly={!!instance && field.fixed}
+                          readOnly={!!instance && field.fixed && !replacing}
                           type={field.kind === "email" ? "email" : "text"}
                           defaultValue={
                             Array.isArray(value)
@@ -476,6 +486,18 @@ export function ManagedConnection({
       )}
       {instance && !review && !view.inUse && (
         <div className={css("", styles.actions)}>
+          {replace && !policyBlocked && !view.prerequisite && (
+            <Button
+              variant="outline"
+              disabled={disabled}
+              onClick={() => {
+                invalidate();
+                setReplacing(!replacing);
+              }}
+            >
+              {replacing ? `Keep ${instance.identity}` : replace.label}
+            </Button>
+          )}
           {!policyBlocked && (
             <Button
               variant="outline"

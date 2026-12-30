@@ -99,11 +99,11 @@ test("only an approved private request reaches the room contract, with the revie
     _prompt: string,
     schema: { parse(raw: unknown): T },
   ): Promise<{ object: T }> => ({
-    object: schema.parse({ suggestion: "concise" }),
+    object: schema.parse({ suggestions: ["concise", "gaps-first", "concise"] }),
   });
   expect(await act(suggest)).toEqual({
     status: 200,
-    body: { revision: 0, choices: [], suggestion: "concise" },
+    body: { revision: 0, choices: [], suggestions: ["concise", "gaps-first"] },
   });
   expect(rows.size).toBe(0);
   const save = { ...preference, save: { revision: 0, choices: ["concise"] } };

@@ -102,7 +102,7 @@ describe.skipIf(!LINUX)("an operational health request", () => {
     const recovery = await import("../../../src/lib/broker/client").then(
       ({ BrokerConnection }) => BrokerConnection.connect(owned.socketPath),
     );
-    await recovery.openAdmission();
+    await recovery.openAdmission((await recovery.status()).doubts);
     recovery.close();
     const recovered = await createBrokerHealthCheck({
       probe: probeBrokerActivity(owned.socketPath),

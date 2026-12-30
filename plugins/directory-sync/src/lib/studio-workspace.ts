@@ -24,6 +24,7 @@ import {
 import { runSync, syncAction } from "./sync-operations";
 import { notConnectedReason } from "./git-connect-refusal";
 import { notSyncingSchema, type NotSyncing } from "../types/results";
+import { splitGitRemoteCredential } from "./git-options";
 
 export interface DirectorySyncWorkspaceAction {
   type: "sync";
@@ -51,6 +52,7 @@ const directorySyncWorkspaceSnapshotSchema: z.ZodObject<{
       remoteLabel: z.ZodOptional<z.ZodString>;
       connected: z.ZodBoolean;
       notSyncing: z.ZodOptional<typeof notSyncingSchema>;
+      moving: z.ZodOptional<typeof notSyncingSchema>;
       hasChanges: z.ZodBoolean;
       ahead: z.ZodNumber;
       behind: z.ZodNumber;
@@ -89,6 +91,8 @@ const directorySyncWorkspaceSnapshotSchema: z.ZodObject<{
       connected: z.boolean(),
       /** Why a repository connected in Studio is not synced now. */
       notSyncing: notSyncingSchema.optional(),
+      /** Why it is not with the repository its owner moves it to yet. */
+      moving: notSyncingSchema.optional(),
       hasChanges: z.boolean(),
       ahead: z.number().int().nonnegative(),
       behind: z.number().int().nonnegative(),
@@ -293,13 +297,17 @@ const directorySyncWorkspace = defineStudioWorkspace({
     // Not reached, or reached and refused: the notice says which, in the
     // words sync status uses, and stands for a refusal's recorded issue.
     const refused = issueGroups.has("connection");
-    const held = data.git?.notSyncing;
+    const moving = data.git?.moving;
+    const held = data.git?.notSyncing ?? moving;
     const notConnected: SyncRegionBlock[] = held
       ? [
           {
             type: "notice",
             id: "sync-not-syncing",
-            title: NOT_SYNCING_TITLES[held.state],
+            title:
+              held === moving
+                ? "Moving to another repository"
+                : NOT_SYNCING_TITLES[held.state],
             text: held.reason,
             tone:
               held.state === "attention" || held.state === "failed"
@@ -594,13 +602,20 @@ export class DirectorySyncWorkspaceProvider {
       path: normalizeGitPath(file.path),
       status: file.status.trim() || "changed",
     }));
+    // One connected in Studio takes the place of the one in brain.yaml.
+    const configured =
+      status.remote === undefined ||
+      splitGitRemoteCredential(status.remote).remoteUrl ===
+        configuredRemote(this.options.config);
     const remoteLabel =
-      safeRemoteLabel(this.options.config) ?? ownerLabel(status.remote);
+      (configured ? safeRemoteLabel(this.options.config) : undefined) ??
+      ownerLabel(status.remote);
     return {
       branch: status.branch,
       ...(remoteLabel ? { remoteLabel } : {}),
       connected: status.connected,
       ...(status.notSyncing ? { notSyncing: status.notSyncing } : {}),
+      ...(status.moving ? { moving: status.moving } : {}),
       hasChanges: status.hasChanges,
       ahead: status.ahead,
       behind: status.behind,
@@ -622,6 +637,14 @@ function normalizeGitPath(path: string): string {
 /** The owner/name of a repository connected in Studio. */
 function ownerLabel(remote: string | undefined): string | undefined {
   return /([^/]+\/[^/]+?)\.git$/.exec(remote ?? "")?.[1];
+}
+
+/** The address of the repository in brain.yaml, as Git status gives it. */
+function configuredRemote({ git }: DirectorySyncConfig): string | undefined {
+  if (!git?.repo && !git?.gitUrl) return undefined;
+  const { repo, gitUrl } = git;
+  return splitGitRemoteCredential(gitUrl ?? `https://github.com/${repo}.git`)
+    .remoteUrl;
 }
 
 function safeRemoteLabel(config: DirectorySyncConfig): string | undefined {

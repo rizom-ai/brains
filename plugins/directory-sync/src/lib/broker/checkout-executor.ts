@@ -5,8 +5,14 @@ import { commitGitChanges, pushGitChanges } from "./git-commit";
 import { getFileHistory, showFileAtCommit } from "./git-history";
 import { initializeGitRepository } from "./git-init";
 import type { GitNetwork } from "./git-stall";
-import { transferFailure, type OwnerRemote } from "./owner-remote";
-import { syncOwnerRepository } from "./owner-pull";
+import {
+  transferFailure,
+  type OwnerRemote,
+  type RepositoryInUse,
+} from "./owner-remote";
+import { moveRepository, type RepositoryMove } from "./owner-move";
+import { aheadOf, syncOwnerRepository } from "./owner-pull";
+import { awaitsRepository } from "../checkout-state";
 import { checkoutTarget } from "../owner-git-policy";
 import { commitWithoutPull, pullGitChanges } from "./git-pull";
 import { purgeDeletedHistory } from "./git-purge";
@@ -58,11 +64,10 @@ export interface CheckoutExecutorOptions {
    */
   authToken?: string | undefined;
   /**
-   * For a brain without a configured remote whose owner may connect one in
-   * Studio: what is connected now, asked by every operation. The remote
-   * above then stays empty.
+   * What the owner connected in Studio, asked by every operation: it counts
+   * instead of the remote above, or that one does until the brain has moved.
    */
-  ownerRemote?: (() => Promise<OwnerRemote>) | undefined;
+  repositoryInUse?: (() => Promise<RepositoryInUse>) | undefined;
   remoteFingerprint: string;
   timeoutMs: number;
   authorName?: string | undefined;
@@ -94,6 +99,8 @@ export class CheckoutOperationExecutor {
   #git: SimpleGit | null = null;
   /** Why the last sync with a repository connected in Studio failed. */
   #ownerFailure: { remoteUrl: string; reason: string } | undefined;
+  /** Why the last try to move to another repository failed. */
+  #moveFailure: { remoteUrl: string; reason: string } | undefined;
 
   constructor(options: CheckoutExecutorOptions) {
     this.#options = options;
@@ -164,7 +171,8 @@ export class CheckoutOperationExecutor {
     runOptions: OperationRunOptions,
   ): Promise<GitOperationResult> {
     const { logger, dataDir } = this.#options;
-    const owner = await this.#options.ownerRemote?.();
+    const inUse = (await this.#options.repositoryInUse?.()) ?? {};
+    const { owner, move } = inUse;
     const { branch, remoteUrl, remoteFingerprint } = owner ?? this.#options;
     const identity: ReconciliationIdentity = { branch, remoteFingerprint };
     // Whether the brain's commits go to a repository now. One connected in
@@ -177,7 +185,7 @@ export class CheckoutOperationExecutor {
           logger,
           dataDir,
           // What Studio connects is attached by a sync, never by a start.
-          remoteUrl: this.#options.remoteUrl,
+          remoteUrl: owner ? "" : this.#options.remoteUrl,
           credentialEnv: this.#credentialEnv,
           attached: owner !== undefined && (await belongsToOwner(dataDir)),
           branch,
@@ -209,7 +217,10 @@ export class CheckoutOperationExecutor {
           remoteUrl,
           dataDir,
         );
-        return owner ? this.#ownerStatus(status, owner) : status;
+        return {
+          ...(owner ? this.#ownerStatus(status, owner) : status),
+          ...(move && { moving: this.#moveStatus(move) }),
+        };
       }
 
       case "has-local-changes":
@@ -279,18 +290,12 @@ export class CheckoutOperationExecutor {
       }
 
       case "pull":
-        if (owner) return this.#syncOwner(owner, runOptions);
-        if (!remoteUrl) {
-          return commitWithoutPull(this.#client, logger, dataDir);
-        }
-        return pullGitChanges(
-          this.#client,
-          logger,
-          branch,
-          this.#netFor(runOptions),
-          runOptions.signal,
-          this.#options.whenBothHaveContent,
-        );
+        return this.#moving(inUse, branch, runOptions, () => {
+          if (owner) return this.#syncOwner(owner, runOptions);
+          if (!remoteUrl)
+            return commitWithoutPull(this.#client, logger, dataDir);
+          return this.#syncDeployed(branch, runOptions);
+        });
 
       case "purge-deleted-history":
         // A repository that can't be reached now still holds the files, and
@@ -343,6 +348,102 @@ export class CheckoutOperationExecutor {
     }
   }
 
+  /** Sync with the repository in brain.yaml. */
+  async #syncDeployed(
+    branch: string,
+    runOptions: OperationRunOptions,
+  ): Promise<PullResult> {
+    const { logger, dataDir } = this.#options;
+    const net = this.#netFor(runOptions);
+    // Back from one connected in Studio, it lacks what changed meanwhile.
+    const returned = await awaitsRepository(dataDir);
+    const pulled = await pullGitChanges(
+      this.#client,
+      logger,
+      branch,
+      net,
+      runOptions.signal,
+      this.#options.whenBothHaveContent,
+    );
+    if (returned && (await aheadOf(this.#client, branch)))
+      await pushGitChanges(logger, branch, net, runOptions.signal);
+    return pulled;
+  }
+
+  /**
+   * Sync with the current repository, and then move on when the owner chose
+   * another. A move that fails is no failed sync: the brain stays where it
+   * is, and the next sync tries again.
+   */
+  async #moving(
+    { owner, move }: RepositoryInUse,
+    branch: string,
+    runOptions: OperationRunOptions,
+    sync: () => Promise<PullResult>,
+  ): Promise<PullResult> {
+    if (!move || move.held) return sync();
+    const failed = (reason: string, error: unknown): void => {
+      this.#options.logger.warn("Moving to another repository failed", {
+        reason,
+        error,
+      });
+      this.#moveFailure = { remoteUrl: move.remoteUrl, reason };
+    };
+    let pulled: PullResult;
+    try {
+      pulled = await sync();
+    } catch (error) {
+      if (!runOptions.signal?.aborted)
+        failed("The current repository could not be synced first.", error);
+      throw error;
+    }
+    // The brain takes in what came first: these changes are counted from the
+    // repository they came from.
+    if (pulled.files.length > 0 || pulled.deletedFiles?.length) return pulled;
+    try {
+      await moveRepository({
+        git: this.#client,
+        logger: this.#options.logger,
+        move,
+        branch,
+        current:
+          owner && !owner.open ? undefined : this.#netFor(runOptions, owner),
+        leavesDeployment: !owner,
+        net: {
+          baseDir: this.#options.dataDir,
+          timeoutMs: this.#options.timeoutMs,
+          ...(runOptions.onProgress && { onProgress: runOptions.onProgress }),
+        },
+        signal: runOptions.signal,
+      });
+      this.#moveFailure = undefined;
+    } catch (error) {
+      if (runOptions.signal?.aborted) throw error;
+      failed(transferFailure(error), error);
+      return pulled;
+    }
+    const { owner: next } = (await this.#options.repositoryInUse?.()) ?? {};
+    if (!next) return pulled;
+    const settled = await this.#syncOwner(next, runOptions);
+    await move.settled();
+    return settled;
+  }
+
+  #moveStatus({ held, remoteUrl }: RepositoryMove): NotSyncing {
+    if (held) return held;
+    const failure = this.#moveFailure;
+    return failure?.remoteUrl === remoteUrl
+      ? {
+          state: "failed",
+          reason: `Not moved yet. ${failure.reason} The brain goes on with its current repository, and the next sync tries again.`,
+        }
+      : {
+          state: "pending",
+          reason:
+            "Moving. The brain goes on with its current repository until the new one has everything.",
+        };
+  }
+
   /**
    * Sync with the repository connected in Studio, or commit here while
    * nothing may be transferred.
@@ -369,7 +470,7 @@ export class CheckoutOperationExecutor {
     } catch (error) {
       if (runOptions.signal?.aborted) throw error;
       // Stopped in Studio meanwhile: that is no failure.
-      if (!(await this.#options.ownerRemote?.())?.open)
+      if (!(await this.#options.repositoryInUse?.())?.owner?.open)
         return commitWithoutPull(this.#client, logger, dataDir);
       throw new Error(this.#ownerFailed(owner, error), { cause: error });
     }

@@ -12,15 +12,19 @@ import {
 import { checkoutBranch } from "../local-checkout";
 import {
   checkoutTarget,
+  leftDeployment,
   OwnerGitError,
   ownerGitObjection,
   sameTarget,
   type OwnerGitAccount,
+  type OwnerGitFormer,
   type OwnerGitLapse,
   type OwnerGitPolicy,
   type OwnerGitState,
   type OwnerGitTarget,
+  type SavedOwnerGit,
 } from "../owner-git-policy";
+import { returnToDeployment, type RepositoryMove } from "./owner-move";
 import {
   buildGitCredentialEnv,
   MANAGED_GIT_CONFIG_ARGS,
@@ -46,10 +50,19 @@ export interface OwnerRemote {
   };
 }
 
+/** What one operation works with. */
+export interface RepositoryInUse {
+  /** From Studio; absent while the one in brain.yaml counts. */
+  owner?: OwnerRemote;
+  move?: RepositoryMove;
+}
+
 export interface OwnerRemoteOptions {
   dataDir: string;
-  /** The branch of a checkout that is on none yet. */
+  /** The branch of a checkout that is on none yet, or from brain.yaml. */
   branch: string;
+  /** The address of the repository in brain.yaml, when it names one. */
+  deployed: string | undefined;
   /** The operator's list, when there is one. */
   policy: OwnerGitPolicy | undefined;
   state: OwnerGitState;
@@ -60,8 +73,8 @@ export interface OwnerRemoteOptions {
 /** What the saved connection allows at this moment. */
 type Standing =
   | { kind: "none" }
-  | { kind: "held"; repo?: string; why: NotSyncing }
-  | { kind: "open"; account: OwnerGitAccount };
+  | { kind: "held"; account?: OwnerGitAccount; why: NotSyncing }
+  | { kind: "open"; account: OwnerGitAccount; saved: SavedOwnerGit };
 
 const lapses: Record<OwnerGitLapse, string> = {
   admin:
@@ -85,10 +98,10 @@ const attention = (reason: string): NotSyncing => ({
  * never a socket client, and only from the sealed setting: nothing in the
  * checkout can name a destination.
  */
-export function ownerRemote(
+export function repositoryInUse(
   options: OwnerRemoteOptions,
-): () => Promise<OwnerRemote> {
-  const { dataDir, github, logger } = options;
+): () => Promise<RepositoryInUse> {
+  const { dataDir, deployed, github, logger } = options;
   let logged: string | undefined;
   /** A connection that can't be used is in the log once, not per operation. */
   const report = (why: NotSyncing | undefined): void => {
@@ -99,15 +112,69 @@ export function ownerRemote(
       });
     logged = reason;
   };
-  return async (): Promise<OwnerRemote> => {
+  const moveTo = (standing: Standing): RepositoryMove | undefined => {
+    if (standing.kind === "none" || !standing.account) return undefined;
+    const target = targetOf(standing.account);
+    return {
+      target,
+      remoteUrl: repositoryUrl(github, target.repo),
+      ...(standing.kind === "held" && { held: standing.why }),
+      authorize: (empty) =>
+        permit(options, target, async (ask) => {
+          // The address is named to Git itself, so no rule may rewrite it.
+          const rules = ["config", "--get-regexp", "^url\\."];
+          if (await ask(rules)) throw changedByHand();
+          return empty;
+        }),
+      settled: () => settle(options, target),
+    };
+  };
+  return async (): Promise<RepositoryInUse> => {
+    const standing = await readStanding(options);
+    const account = standing.kind === "none" ? undefined : standing.account;
+    if (deployed) {
+      const left = account?.moved === true || (await leftDeployment(dataDir));
+      if (left && standing.kind === "none")
+        await returnToDeployment({
+          dataDir,
+          remoteUrl: deployed,
+          branch: options.branch,
+          logger,
+        });
+      if (!left || standing.kind === "none") {
+        const move = moveTo(standing);
+        report(move?.held);
+        return move ? { move } : {};
+      }
+    }
     const bound = await checkoutTarget(dataDir).catch(() => undefined);
+    const from = account?.from;
+    const move =
+      account && from && bound && sameTarget(bound, from)
+        ? moveTo(standing)
+        : undefined;
+    const owner = await ownerRemote(standing, bound, move && from);
+    if (
+      standing.kind === "open" &&
+      bound &&
+      sameTarget(bound, standing.account) &&
+      (from || (deployed && !account?.moved))
+    )
+      await settle(options, targetOf(standing.account));
+    return move ? { owner, move } : { owner };
+  };
+  /** What Studio connected, or while the brain moves, what it leaves. */
+  async function ownerRemote(
+    standing: Standing,
+    bound: OwnerGitTarget | null | undefined,
+    leaving: OwnerGitFormer | undefined,
+  ): Promise<OwnerRemote> {
     const base = {
       branch: await checkoutBranch(dataDir, options.branch),
       remoteFingerprint: getGitRemoteFingerprint(
         bound ? repositoryUrl(github, bound.repo) : "",
       ),
     };
-    const standing = await readStanding(options);
     if (standing.kind === "none") {
       report(undefined);
       return { ...base, remoteUrl: "" };
@@ -116,13 +183,16 @@ export function ownerRemote(
       report(standing.why);
       return {
         ...base,
-        remoteUrl: standing.repo ? repositoryUrl(github, standing.repo) : "",
+        remoteUrl: standing.account
+          ? repositoryUrl(github, (leaving ?? standing.account).repo)
+          : "",
         held: standing.why,
       };
     }
-    const { repo, branch, repositoryId } = standing.account;
-    const target = { repo, branch, repositoryId };
-    const remoteUrl = repositoryUrl(github, repo);
+    // Disconnected before the move: nothing is synced with it any more.
+    if (leaving && !leaving.token) return { ...base, remoteUrl: "" };
+    const target = targetOf(leaving ?? standing.account);
+    const remoteUrl = repositoryUrl(github, target.repo);
     if (bound === undefined || (bound && !sameTarget(bound, target))) {
       const why = attention(
         "Paused. The content directory belongs to another Git repository. Ask the operator to check it.",
@@ -140,7 +210,37 @@ export function ownerRemote(
         authorize: (transfer) => authorize(options, target, transfer),
       },
     };
-  };
+  }
+}
+
+const targetOf = ({
+  repo,
+  branch,
+  repositoryId,
+}: OwnerGitTarget): OwnerGitTarget => ({ repo, branch, repositoryId });
+
+/** The token for this repository: the one connected, or the one left. */
+function tokenFor(
+  account: OwnerGitAccount,
+  target: OwnerGitTarget,
+): string | undefined {
+  if (sameTarget(account, target)) return account.token;
+  const { from } = account;
+  return from && sameTarget(from, target) ? from.token : undefined;
+}
+
+/** Forget the former token, and note that this repository counts now. */
+async function settle(
+  { state, logger }: OwnerRemoteOptions,
+  target: OwnerGitTarget,
+): Promise<void> {
+  try {
+    const saved = await state.read();
+    if (saved && sameTarget(saved.config, target)) await state.settled(saved);
+  } catch {
+    // The checkout says so already, and the next operation notes it.
+    logger.warn("Could not note that the brain moved");
+  }
 }
 
 /**
@@ -164,10 +264,10 @@ async function readStanding({
   }
   if (!saved) return { kind: "none" };
   const { config: account, paused } = saved;
-  const { repo, approval } = account;
+  const { repo, from, approval } = account;
   const lapsed = (why: OwnerGitLapse): Standing => ({
     kind: "held",
-    repo,
+    account,
     why: attention(
       `Paused, approval required. ${lapses[why]} Someone who may connect it can approve it again with Resume.`,
     ),
@@ -176,7 +276,7 @@ async function readStanding({
   if (paused) {
     return {
       kind: "held",
-      repo,
+      account,
       why: { state: "paused", reason: "Paused in Studio." },
     };
   }
@@ -186,14 +286,17 @@ async function readStanding({
   if (approval && !person) {
     return {
       kind: "held",
-      repo,
+      account,
       why: attention(
         "Paused. The brain could not check who approved this connection. It tries again at the next sync.",
       ),
     };
   }
-  const why = person ? ownerGitObjection(policy, person, repo) : "unrecorded";
-  if (!why) return { kind: "open", account };
+  const why = person
+    ? (ownerGitObjection(policy, person, repo) ??
+      (from?.token && ownerGitObjection(policy, person, from.repo)))
+    : "unrecorded";
+  if (!why) return { kind: "open", account, saved };
   await state.lapse(saved, why).catch(() => {
     // Nothing is transferred now, and the next check notes it.
     logger.warn("Could not pause the connection that needs approval");
@@ -201,65 +304,79 @@ async function readStanding({
   return lapsed(why);
 }
 
+const changedByHand = (): OwnerGitError =>
+  new OwnerGitError(
+    "The Git settings in the content directory were changed by hand. Ask the operator to check them.",
+  );
+
 /**
  * Right before each fetch and push: the connection, the checkout and the
  * repository are still the approved ones.
  */
-async function authorize(
+function authorize(
   options: OwnerRemoteOptions,
   target: OwnerGitTarget,
   transfer: "fetch" | "push",
 ): Promise<Record<string, string>> {
+  const url = repositoryUrl(options.github, target.repo);
+  return permit(options, target, async (ask) => {
+    // Both effective addresses, including pushurl and insteadOf rules.
+    const addresses = [
+      await ask(["remote", "get-url", "--all", "origin"]),
+      await ask(["remote", "get-url", "--push", "--all", "origin"]),
+    ];
+    if (
+      addresses.some((address) => address !== url) ||
+      (await ask(["symbolic-ref", "HEAD"])) !== `refs/heads/${target.branch}`
+    )
+      throw changedByHand();
+    const known = await ask([
+      "for-each-ref",
+      "--format=%(refname)",
+      `refs/remotes/origin/${target.branch}`,
+    ]);
+    // The brain only ever starts a repository, it never adds to somebody's.
+    return transfer === "push" && !known;
+  });
+}
+
+/**
+ * The environment of one transfer, once the connection and the repository
+ * on GitHub are still the approved ones. `inspect` checks the checkout, and
+ * says whether the repository still has to be empty.
+ */
+async function permit(
+  options: OwnerRemoteOptions,
+  target: OwnerGitTarget,
+  inspect: (ask: (args: string[]) => Promise<string>) => Promise<boolean>,
+): Promise<Record<string, string>> {
   const { dataDir, github } = options;
-  const url = repositoryUrl(github, target.repo);
-  const current = async (): Promise<OwnerGitAccount> => {
+  const current = async (): Promise<string> => {
     const standing = await readStanding(options);
     if (standing.kind === "held") throw new OwnerGitError(standing.why.reason);
-    if (standing.kind === "none" || !sameTarget(standing.account, target))
+    const token =
+      standing.kind === "open" && tokenFor(standing.account, target);
+    if (!token)
       throw new OwnerGitError("The connection was changed or removed.");
-    return standing.account;
+    return token;
   };
-  const account = await current();
+  const token = await current();
   const git = simpleGit(dataDir, {
     config: MANAGED_GIT_CONFIG_ARGS,
     unsafe: { allowUnsafeHooksPath: true },
   });
-  const ask = async (args: string[]): Promise<string> =>
-    (await git.raw(args)).trim();
-  // Both effective addresses, including pushurl and insteadOf rules.
-  const addresses = [
-    await ask(["remote", "get-url", "--all", "origin"]),
-    await ask(["remote", "get-url", "--push", "--all", "origin"]),
-  ];
-  if (
-    addresses.some((address) => address !== url) ||
-    (await ask(["symbolic-ref", "HEAD"])) !== `refs/heads/${target.branch}`
-  )
-    throw new OwnerGitError(
-      "The Git settings in the content directory were changed by hand. Ask the operator to check them.",
-    );
-  const known = await ask([
-    "for-each-ref",
-    "--format=%(refname)",
-    `refs/remotes/origin/${target.branch}`,
-  ]);
-  // The brain only ever starts a repository, it never adds to somebody's.
-  const id = await verifyOwnerGit(
-    github,
-    target.repo,
-    account.token,
-    transfer === "push" && !known,
-  );
+  const empty = await inspect(async (args) => (await git.raw(args)).trim());
+  const id = await verifyOwnerGit(github, target.repo, token, empty);
   if (id !== target.repositoryId)
     throw new OwnerGitError(
       "Another repository now has this name on GitHub, so nothing was sent to it.",
     );
   // A stop, or a new token, wins over a check that began before it.
-  if ((await current()).token !== account.token)
+  if ((await current()) !== token)
     throw new OwnerGitError(
       "The token was changed during the sync. The next sync uses the new one.",
     );
-  const env = buildGitCredentialEnv(url, account.token);
+  const env = buildGitCredentialEnv(repositoryUrl(github, target.repo), token);
   const n = Number(env["GIT_CONFIG_COUNT"]);
   return {
     ...env,

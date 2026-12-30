@@ -1,5 +1,33 @@
 # @brains/discussions
 
+## 0.2.0-alpha.1297
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1297
+  - @brains/contracts@0.2.0-alpha.1297
+  - @brains/utils@0.2.0-alpha.1297
+
+## 0.2.0-alpha.1296
+
+### Patch Changes
+
+- Updated dependencies [[`ac1949a`](https://github.com/rizom-ai/brains/commit/ac1949aa065dd8dd138d0485baf54bc1985b3dea)]:
+  - @brains/contracts@0.2.0-alpha.1296
+  - @brains/sdk@0.2.0-alpha.1296
+  - @brains/utils@0.2.0-alpha.1296
+
+## 0.2.0-alpha.1295
+
+### Patch Changes
+
+- [#2124](https://github.com/rizom-ai/brains/pull/2124) [`18ce43d`](https://github.com/rizom-ai/brains/commit/18ce43d3016fca5c0f77ac82ed00dda72354a5af) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Save the last words of a draft that could not be read back, settle a conflict once and say when that is refused, keep saving a file a drive made empty first, name a stored discussion that cannot be read, and keep words written into a reply while it is sent.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1295
+  - @brains/contracts@0.2.0-alpha.1295
+  - @brains/utils@0.2.0-alpha.1295
+
 ## 0.2.0-alpha.1294
 
 ### Patch Changes

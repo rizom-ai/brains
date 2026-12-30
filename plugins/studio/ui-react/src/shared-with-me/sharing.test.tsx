@@ -903,6 +903,56 @@ it("offers Share on an image and asks before a save reaches its readers", async 
   expect(saves[1]).toContain(`"audience":"${acknowledgement}"`);
   expect(document.body.textContent).toContain("Image details saved.");
 });
+it("saves an image's details over the version that was opened, though who may read it changed since", async () => {
+  const bases: unknown[] = [];
+  let cleared = false;
+  const api = new StudioApi({
+    basePath: "/tools/studio",
+    fetch: async (input, init): Promise<Response> => {
+      if (!String(input).includes("image-details")) {
+        cleared ||= init?.method !== undefined && init.method !== "GET";
+        return Response.json({});
+      }
+      if (init?.method === "PUT") {
+        bases.push(JSON.parse(String(init.body)).baseVersion);
+        return Response.json({ error: "Changed" }, { status: 409 });
+      }
+      // Somebody else gave it another title meanwhile.
+      return Response.json({
+        id: "cover",
+        title: cleared ? "Theirs" : "Cover",
+        alt: "A harbor",
+        altSource: "owner",
+        contentHash: "hash",
+        version: cleared ? "theirs" : "opened",
+        visibility: "restricted",
+        usedIn: [],
+        ...(cleared
+          ? {}
+          : { fromBrains: ["atlas.example"], canClearFromBrains: true }),
+      });
+    },
+  });
+  await act(async () =>
+    root.render(
+      <StudioApiProvider api={api}>
+        <StudioImageDetails imageId="cover" />
+      </StudioApiProvider>,
+    ),
+  );
+  await act(async () => buttonNamed("Allow sharing").click());
+  const confirm = [...document.querySelectorAll("button")]
+    .filter(({ textContent }) => textContent === "Allow sharing")
+    .at(-1);
+  await act(async () => confirm?.click());
+  await untilShown(
+    () => !document.body.textContent.includes("atlas.example"),
+    "the image as it is now",
+  );
+  await act(async () => buttonNamed("Save image details").click());
+
+  expect(bases).toEqual(["opened"]);
+});
 it("offers Share on a workspace's open record and says when its readers see changes", async () => {
   const requested: string[] = [];
   const api = new StudioApi({

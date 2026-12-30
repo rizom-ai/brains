@@ -171,7 +171,7 @@ describe.skipIf(!LINUX)("reattaching to a replacement owner", () => {
     // Reconciliation uses reads and explicitly opens this replacement. The
     // interrupted mutation itself is never replayed from intent.
     expect((await gitSync.getStatus()).isRepo).toBe(true);
-    await gitSync.openAdmission();
+    await gitSync.reopenAdmission(async () => {});
 
     // Only one commit exists for the file, whatever the caller does next.
     await gitSync.commit("second change");

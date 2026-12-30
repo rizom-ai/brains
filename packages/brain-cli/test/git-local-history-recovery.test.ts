@@ -131,7 +131,7 @@ describe.skipIf(process.platform === "win32")(
       const status = await second.connection.status();
       expect(status.admitsMutations).toBe(false);
       expect(status.ambiguousRequestIds).toHaveLength(1);
-      await second.connection.openAdmission();
+      await second.connection.openAdmission(status.doubts);
       await second.connection.execute(checkout, { name: "initialize" });
 
       expect(await git("show", "HEAD:note.md")).toBe("Two");
