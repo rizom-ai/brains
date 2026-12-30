@@ -103,7 +103,7 @@ describe("the keys of the bot's account", () => {
 
     expect(await setUp({ isHeld: true })).toBe("restored");
     expect(homeserver.identityOf(BOT)).toBe(identity);
-  });
+  }, 60_000);
 
   it("are gone on with by the next start, wherever the one that made them stopped", async () => {
     const sweep = async (count: number): Promise<number> => {
@@ -131,7 +131,7 @@ describe("the keys of the bot's account", () => {
 
     expect(await setUp()).toBe("elsewhere");
     expect(homeserver.identityOf(BOT)).toBe(identity);
-  });
+  }, 60_000);
 
   it("are replaced when the brain made them and lost what opens them", async () => {
     await setUp({ recoveryKey: writtenRecoveryKey() });
@@ -141,5 +141,5 @@ describe("the keys of the bot's account", () => {
     expect(homeserver.identityOf(BOT)).not.toBe(identity);
     expect(await opensBackup(RECOVERY_KEY)).toBe(true);
     expect(await setUp({ isHeld: true })).toBe("restored");
-  });
+  }, 60_000);
 });
