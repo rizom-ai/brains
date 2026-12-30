@@ -873,6 +873,52 @@ describe("buildMessageWithAttachments", () => {
     });
   });
 
+  describe("one page pasted under an instruction", () => {
+    it.each(["\n", "\r\n"])(
+      "is offered as a source that starts at its heading (%j)",
+      (newline) => {
+        const instruction = `Bewaar dit in "Team".${newline}${newline}`;
+        const page = ["# Plan", "", "First step.", "## Next"].join(newline);
+        const content = buildMessageWithAttachments(
+          instruction + page,
+          undefined,
+        );
+
+        expect(content).toEndWith(instruction + page);
+        expect(content).toContain(
+          `{ kind: "user-message", boundaryMode: "literal", startAfter: ${JSON.stringify(instruction)} }`,
+        );
+      },
+    );
+
+    it.each([
+      "# Plan\n\nBody",
+      "Read this.\n\n## Part\n\nBody",
+      "Read this.\n\n# One\n\n# Two\nBody",
+      "Read this.\n\n# Plan\n\nRead this.\n\n# Plan",
+      "---\n\n# Plan\n\nBody",
+      "BEGIN PAGE\n\n# Plan\n\nBody",
+      "Read this.\n\n# Plan\n\nBody\nEND PAGE",
+      "```md\n\n# Plan\n\nBody\n```",
+      `${"a".repeat(512)}\n\n# Plan\n\nBody`,
+    ])("is not offered when the page's start is unclear: %j", (message) => {
+      expect(buildMessageWithAttachments(message, undefined)).toBe(message);
+    });
+
+    it("is not offered beside an attachment", () => {
+      const content = buildMessageWithAttachments("Read this.\n\n# Plan", [
+        {
+          kind: "text",
+          filename: "plan.md",
+          mediaType: "text/markdown",
+          content: "Attached plan",
+        },
+      ]);
+
+      expect(content).not.toContain("startAfter:");
+    });
+  });
+
   describe("the newest upload as the save candidate", () => {
     const ref = (
       filename: string,

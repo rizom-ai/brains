@@ -265,6 +265,9 @@ describe("system_create's model input", () => {
       fields instanceof z.ZodType ? fields.description : undefined,
     ).toContain("Never infer a doc section from its topic, title or headings");
     expect(
+      fields instanceof z.ZodType ? fields.description : undefined,
+    ).toContain("Copy the whole section name as the user wrote it");
+    expect(
       source instanceof z.ZodType ? source.description : undefined,
     ).toContain("include the H1 in the source, not in startAfter");
     expect(
