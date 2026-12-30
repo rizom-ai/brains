@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
+import { storeCurrentEmbedding } from "./helpers/store-current-embedding";
 import { SHARED_COPY_ENTITY_TYPE } from "@brains/contracts";
 import { withKeptHereConsent } from "../src/kept-here-consent";
 import { readAsPeerBrain } from "../src/reader-conditions";
@@ -117,11 +118,10 @@ describe("a read made for another brain", () => {
           metadata: { address: `@${COPIED_FROM}/note/${id}` },
         });
         await ctx.entityService.createEntity({ entity });
-        await ctx.entityService.storeEmbedding({
+        await storeCurrentEmbedding(ctx.entityService, {
           entityId: id,
           entityType,
           embedding: new Float32Array(MOCK_DIMENSIONS).fill(0.1),
-          contentHash: entity.contentHash,
         });
       }
   });
@@ -409,12 +409,10 @@ describe("a read made for another brain", () => {
 
     it("is given to its own people, and to no peer and no public read", async () => {
       await trackPeerContent(() => write("made", "Harborside"), [COPIED_FROM]);
-      const made = await note("made");
-      await ctx.entityService.storeEmbedding({
+      await storeCurrentEmbedding(ctx.entityService, {
         entityId: "made",
         entityType: "note",
         embedding: new Float32Array(MOCK_DIMENSIONS).fill(0.1),
-        contentHash: made?.contentHash ?? "",
       });
       const reads = async (
         visibilityScope: "public" | "shared" | "restricted",

@@ -1,4 +1,5 @@
 import { describe, expect, test, beforeEach, afterEach } from "bun:test";
+import { storeCurrentEmbedding } from "./helpers/store-current-embedding";
 import {
   noteSchema,
   noteAdapter,
@@ -37,6 +38,29 @@ async function createCurrentEmbeddedNote(
     contentHash: entity.contentHash,
   });
   await ctx.jobQueueService.complete(result.jobId, { entityId: id });
+}
+
+/** End the embedding jobs at work, whatever the index holds. */
+async function completeEmbeddingJobs(
+  ctx: EntityServiceTestContext,
+): Promise<void> {
+  const jobs = await ctx.jobQueueService.getActiveJobs();
+  await Promise.all(
+    jobs.map((job) => ctx.jobQueueService.complete(job.id, undefined)),
+  );
+}
+
+/** What the embedding job of a note leaves: its embedding, and no job. */
+async function embedCurrentJob(
+  ctx: EntityServiceTestContext,
+  id: string,
+): Promise<void> {
+  await storeCurrentEmbedding(ctx.entityService, {
+    entityId: id,
+    entityType: "note",
+    embedding: new Float32Array(MOCK_DIMENSIONS).fill(0.1),
+  });
+  await completeEmbeddingJobs(ctx);
 }
 
 describe("EntityService index readiness", () => {
@@ -201,17 +225,24 @@ describe("EntityService index readiness", () => {
       entity: createNoteInput(
         {
           title: "Stale Embedding",
-          content: "This entity has an old embedding",
+          content: "This text has an embedding",
           tags: [],
         },
         "stale-index-note",
       ),
     });
-    await ctx.entityService.storeEmbedding({
+    await storeCurrentEmbedding(ctx.entityService, {
       entityId: "stale-index-note",
       entityType: "note",
       embedding: new Float32Array(MOCK_DIMENSIONS).fill(0.1),
-      contentHash: "stale-hash",
+    });
+    const embedded = await ctx.entityService.getEntity({
+      entityType: "note",
+      id: "stale-index-note",
+    });
+    if (!embedded) throw new Error("Expected the embedded note");
+    await ctx.entityService.updateEntity({
+      entity: { ...embedded, content: "Rewritten since" },
     });
 
     const status = await ctx.entityService.awaitIndexReady({
@@ -222,6 +253,82 @@ describe("EntityService index readiness", () => {
     expect(status.ready).toBe(false);
     expect(status.missingEmbeddings).toBe(0);
     expect(status.staleEmbeddings).toBe(1);
+  });
+
+  test("awaitIndexReady asks again for an entry whose job was lost", async () => {
+    const created = await ctx.entityService.createEntity({
+      entity: createNoteInput(
+        { title: "Lost", content: "Its job ended unnoticed", tags: [] },
+        "lost-job-note",
+      ),
+    });
+    await ctx.jobQueueService.complete(created.jobId, undefined);
+
+    const status = await ctx.entityService.awaitIndexReady({
+      timeoutMs: 20,
+      intervalMs: 1,
+    });
+
+    expect(status.ready).toBe(false);
+    expect(status.activeEmbeddingJobs).toBe(1);
+    // Asked for once: the job that is on it now is waited for.
+    expect(ctx.jobQueueService.enqueue).toHaveBeenCalledTimes(2);
+    await embedCurrentJob(ctx, "lost-job-note");
+    const settled = await ctx.entityService.awaitIndexReady({
+      timeoutMs: 50,
+      intervalMs: 5,
+    });
+    expect(settled).toMatchObject({ ready: true, degraded: false });
+  });
+
+  test("awaitIndexReady does not wait for an entry no job can embed", async () => {
+    const created = await ctx.entityService.createEntity({
+      entity: createNoteInput(
+        { title: "Never", content: "Every job ends without it", tags: [] },
+        "unembedded-note",
+      ),
+    });
+    await ctx.jobQueueService.complete(created.jobId, undefined);
+    await ctx.entityService.awaitIndexReady({ timeoutMs: 20, intervalMs: 1 });
+    await completeEmbeddingJobs(ctx);
+
+    const status = await ctx.entityService.awaitIndexReady({
+      timeoutMs: 50,
+      intervalMs: 5,
+    });
+
+    expect(status).toMatchObject({
+      ready: true,
+      degraded: true,
+      failedEmbeddings: 1,
+    });
+    expect(ctx.jobQueueService.enqueue).toHaveBeenCalledTimes(2);
+    // The model settings read the status itself and wait for it too.
+    expect((await ctx.entityService.getIndexReadinessStatus()).ready).toBe(
+      true,
+    );
+  });
+
+  test("awaitIndexReady waits for nothing where semantic indexing is off", async () => {
+    const off = await setupEntityService(
+      [{ name: "note", schema: noteSchema, adapter: noteAdapter }],
+      { embeddingsEnabled: false },
+    );
+    try {
+      await off.entityService.createEntity({
+        entity: createNoteInput(
+          { title: "Plain", content: "Found by its words", tags: [] },
+          "plain-note",
+        ),
+      });
+      const status = await off.entityService.awaitIndexReady({
+        timeoutMs: 20,
+        intervalMs: 1,
+      });
+      expect(status).toMatchObject({ ready: true, degraded: false });
+    } finally {
+      await off.cleanup();
+    }
   });
 
   test("a stored entry of a type this brain does not load leaves the index ready", async () => {

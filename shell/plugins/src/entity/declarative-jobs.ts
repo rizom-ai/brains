@@ -14,7 +14,6 @@ import { headerlessDocument } from "@brains/utils/markdown-frontmatter";
 import { parseWithSchema } from "@brains/utils/parse-schema";
 import { isPlainRecord } from "@brains/utils/predicates";
 import type { ProgressReporter } from "@brains/utils/progress";
-import type { RetryScope } from "@brains/utils/retry-backoff";
 import { definedFields } from "@brains/utils/strip-undefined";
 import { escapeRegExp, slugify } from "@brains/utils/string-utils";
 import type { Logger } from "@brains/utils/logger";
@@ -152,7 +151,6 @@ export interface GenerationTarget {
   readonly template: (localName: string) => string;
   /** Whether a type is one the declaring package owns. */
   readonly ownsType: (entityType: string) => boolean;
-  readonly retries?: RetryScope | undefined;
   /** Tell the content pipeline how each run went: the type is scheduled. */
   readonly reportsToPipeline?: boolean | undefined;
   /**
@@ -247,7 +245,6 @@ export class DeclarativeGenerationHandler extends BaseGenerationJobHandler<unkno
       schema: declaration.input,
       jobTypeName: target.jobTypeName,
       entityType: target.entityType,
-      retries: target.retries,
     });
     this.declaration = declaration;
     this.target = target;
@@ -457,7 +454,11 @@ export class DeclarativeGenerationHandler extends BaseGenerationJobHandler<unkno
     }
     await this.finishSources(entityId, sourcesRead);
     await this.runStep({
-      written: { entityId, ...definedFields({ title: generated.title }) },
+      written: {
+        entityId,
+        jobId: this.currentRun().jobId,
+        ...definedFields({ title: generated.title }),
+      },
     });
     if (this.target.reportsToPipeline) {
       await this.context.messaging.command(generateReportSuccessContract, {
@@ -524,12 +525,11 @@ export class DeclarativeGenerationHandler extends BaseGenerationJobHandler<unkno
 
   /**
    * The step a first-party generation carries after it runs, given the
-   * input as its schema reads it and the package's jobs and retries.
+   * input as its schema reads it and the package's messaging and jobs.
    */
   private async runStep(outcome: GenerationOutcome): Promise<void> {
     const step = afterGenerationOf(this.declaration);
-    const retries = this.target.retries;
-    if (!step || !retries) return;
+    if (!step) return;
     const parsed = this.declaration.input.safeParse(
       this.runs.getStore()?.input,
     );
@@ -538,7 +538,6 @@ export class DeclarativeGenerationHandler extends BaseGenerationJobHandler<unkno
       outcome,
       messaging: this.context.messaging,
       jobs: this.context.jobs,
-      retries,
     });
   }
 

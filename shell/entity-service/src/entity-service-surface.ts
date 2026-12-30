@@ -252,7 +252,7 @@ export abstract class EntityServiceSurface implements IEntityService {
     return this.writes.upsertEntity(request);
   }
 
-  public storeEmbedding(data: StoreEmbeddingData): Promise<void> {
+  public storeEmbedding(data: StoreEmbeddingData): Promise<boolean> {
     return this.index.storeEmbedding(data);
   }
 

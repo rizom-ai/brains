@@ -9,18 +9,19 @@ import {
   type AuthInvitation,
   type AuthInvitationDeliveryAttempt,
 } from "./invitation-schema";
-import type { AuthRuntimeDB } from "./runtime-db";
+import type { AuthRuntimeDB, AuthTransaction } from "./runtime-db";
 import {
   authIdentities,
   authIdentityEvidence,
   authPeople,
   authUsers,
   personExternalPeers,
-  setupTokens,
+  type AuthIdentity,
   type AuthUser,
   type PersonExternalPeer,
 } from "./runtime-schema";
 import { setupTokenId } from "./setup-state-store";
+import { issueUserSetupToken } from "./setup-token";
 
 /** Provider id recorded for a delivery an Admin confirms by hand. */
 export const MANUAL_DELIVERY_PROVIDER_ID = "manual://admin-confirmation";
@@ -91,8 +92,12 @@ export async function createDurableInvitation(
       throw new Error("An active Admin is required to create invitations");
     }
 
+    const peerId = input.peerId?.trim();
+    const waiting = peerId
+      ? await personAwaitingInvitation(tx, peerId, input.role)
+      : undefined;
     const [boundIdentity] = await tx
-      .select({ id: authIdentities.id })
+      .select()
       .from(authIdentities)
       .where(
         and(
@@ -101,45 +106,33 @@ export async function createDurableInvitation(
         ),
       )
       .limit(1);
-    if (boundIdentity) {
+    if (
+      boundIdentity &&
+      (boundIdentity.personId !== waiting?.user.personId ||
+        boundIdentity.type !== input.delivery.type)
+    ) {
       throw new Error("Delivery identity is already connected");
     }
 
-    const person = {
-      id: createPrefixedId("prsn"),
-      displayName,
-      profileEntityId: null,
-      createdAt: now,
-      updatedAt: now,
-    } satisfies typeof authPeople.$inferInsert;
-    const userId = createPrefixedId("usr");
-    const user = {
-      id: userId,
-      personId: person.id,
-      displayName,
-      role: input.role,
-      status: "invited" as const,
-      canonicalId: `user:${userId.slice("usr_".length)}`,
-      username: null,
-      createdAt: now,
-      updatedAt: now,
-    } satisfies typeof authUsers.$inferInsert;
-    const claim = {
+    const user =
+      waiting?.user ??
+      (await insertInvitedUser(tx, { displayName, role: input.role, now }));
+    const claim = await deliveryClaim(tx, boundIdentity, {
       id: createPrefixedId("aid"),
-      personId: person.id,
+      personId: user.personId,
       type: input.delivery.type,
       issuer: null,
       identityKeyHash,
       deliverySubject: recipient,
       label:
         deliveryLabel && deliveryLabel.length > 0 ? deliveryLabel : recipient,
-      visibility: "private" as const,
+      visibility: "private",
       revokedAt: null,
       createdAt: now,
-    } satisfies typeof authIdentities.$inferInsert;
+    });
     const invitation = {
       id: createPrefixedId("inv"),
-      userId,
+      userId: user.id,
       deliveryClaimId: claim.id,
       currentSetupTokenHash: tokenHash,
       createdByUserId: input.actorUserId,
@@ -169,9 +162,6 @@ export async function createDurableInvitation(
       completedAt: null,
     } satisfies typeof authInvitationDeliveryAttempts.$inferInsert;
 
-    await tx.insert(authPeople).values(person);
-    await tx.insert(authUsers).values(user);
-    await tx.insert(authIdentities).values(claim);
     await tx.insert(authIdentityEvidence).values({
       id: createPrefixedId("aev"),
       claimId: claim.id,
@@ -181,18 +171,11 @@ export async function createDurableInvitation(
       verifiedAt: null,
       createdAt: now,
     });
-    let peer: PersonExternalPeer | undefined;
-    if (input.peerId?.trim()) {
-      const peerId = input.peerId.trim();
-      const [existingPeer] = await tx
-        .select({ peerId: personExternalPeers.peerId })
-        .from(personExternalPeers)
-        .where(eq(personExternalPeers.peerId, peerId))
-        .limit(1);
-      if (existingPeer) throw new Error("External peer is already linked");
+    let peer = waiting?.peer;
+    if (peerId && !peer) {
       peer = {
         peerId,
-        personId: person.id,
+        personId: user.personId,
         verificationStatus: "unverified",
         createdByUserId: input.actorUserId,
         createdAt: now,
@@ -200,16 +183,16 @@ export async function createDurableInvitation(
       };
       await tx.insert(personExternalPeers).values(peer);
     }
-    await tx.insert(setupTokens).values({
-      tokenHash,
-      purpose: "passkey_setup",
-      targetUserId: userId,
-      deliveryClaimId: claim.id,
-      expiresAt,
-      consumedAt: null,
-      deliveryKeyHash: null,
-      createdAt: Math.floor(now / 1000),
-    });
+    await issueUserSetupToken(
+      tx,
+      {
+        tokenHash,
+        targetUserId: user.id,
+        deliveryClaimId: claim.id,
+        expiresAt,
+      },
+      Math.floor(now / 1000),
+    );
     await tx.insert(authInvitations).values(invitation);
     await tx.insert(authInvitationDeliveryAttempts).values(attempt);
 
@@ -218,12 +201,93 @@ export async function createDurableInvitation(
       user,
       ...(peer ? { peer } : {}),
       attempt,
-      recipient,
+      recipient: claim.deliverySubject,
       setupToken,
       expiresAt,
       deliveryMode,
     };
   });
+}
+
+/**
+ * The person a peer already speaks for, when an admin made their account and
+ * they have neither come in nor an invitation that can be resent. Theirs is
+ * the account to invite; anyone else's peer is taken.
+ */
+async function personAwaitingInvitation(
+  tx: AuthTransaction,
+  peerId: string,
+  role: AuthUser["role"],
+): Promise<{ user: AuthUser; peer: PersonExternalPeer } | undefined> {
+  const [linked] = await tx
+    .select({
+      peer: personExternalPeers,
+      user: authUsers,
+      invitationId: authInvitations.id,
+    })
+    .from(personExternalPeers)
+    .leftJoin(authUsers, eq(authUsers.personId, personExternalPeers.personId))
+    .leftJoin(authInvitations, eq(authInvitations.userId, authUsers.id))
+    .where(eq(personExternalPeers.peerId, peerId))
+    .limit(1);
+  if (!linked) return undefined;
+  const { peer, user, invitationId } = linked;
+  if (user?.status !== "invited" || user.role !== role || invitationId) {
+    throw new Error("External peer is already linked");
+  }
+  return { user, peer };
+}
+
+async function insertInvitedUser(
+  tx: AuthTransaction,
+  {
+    displayName,
+    role,
+    now,
+  }: { displayName: string; role: AuthUser["role"]; now: number },
+): Promise<AuthUser> {
+  const person = {
+    id: createPrefixedId("prsn"),
+    displayName,
+    profileEntityId: null,
+    createdAt: now,
+    updatedAt: now,
+  } satisfies typeof authPeople.$inferInsert;
+  const userId = createPrefixedId("usr");
+  const user = {
+    id: userId,
+    personId: person.id,
+    displayName,
+    role,
+    status: "invited",
+    canonicalId: `user:${userId.slice("usr_".length)}`,
+    username: null,
+    createdAt: now,
+    updatedAt: now,
+  } satisfies typeof authUsers.$inferInsert;
+  await tx.insert(authPeople).values(person);
+  await tx.insert(authUsers).values(user);
+  return user;
+}
+
+/** The address the invitation goes to: one the person has, or a new one. */
+async function deliveryClaim(
+  tx: AuthTransaction,
+  existing: AuthIdentity | undefined,
+  claim: AuthIdentity & { deliverySubject: string },
+): Promise<AuthIdentity & { deliverySubject: string }> {
+  if (!existing) {
+    await tx.insert(authIdentities).values(claim);
+    return claim;
+  }
+  const deliverySubject = existing.deliverySubject ?? claim.deliverySubject;
+  if (!existing.deliverySubject) {
+    await tx
+      .update(authIdentities)
+      .set({ deliverySubject })
+      .where(eq(authIdentities.id, existing.id));
+  }
+  return { ...existing, deliverySubject };
 }
 
 export async function findByIdempotencyKey(

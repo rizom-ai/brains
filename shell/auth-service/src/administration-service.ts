@@ -3,13 +3,10 @@ import type {
   AuthAuditEvent,
   AuthMutationContext,
   AuthPrincipal,
-  UserPasskeyRegistration,
 } from "@brains/contracts";
 import type {
-  AuthExternalPeerInvitationAccess,
   AuthInvitationAccess,
   CreateInvitationRequest,
-  InviteExternalPeerPersonRequest,
   LinkExternalPeerRequest,
   UnlinkExternalPeerRequest,
 } from "@brains/contracts";
@@ -21,7 +18,6 @@ import type {
   AuthIdentityDetail,
   AuthInvitationSummary,
   AuthPasskeySummary,
-  AuthSetupDeliveryInput,
 } from "@brains/contracts";
 import { AuthAuditStore } from "./audit-store";
 import type { AuthCredentialStore } from "./credential-store";
@@ -48,10 +44,6 @@ export interface CreatedInvitationAccess extends AuthInvitationAccess {
   peer?: PersonExternalPeer;
 }
 
-export interface InvitedExternalPeerAccess extends AuthExternalPeerInvitationAccess {
-  peer: PersonExternalPeer;
-}
-
 export interface AuthAdministrationServiceOptions {
   configuredAnchorKind: AuthBrainAnchorConfigKind;
   resolveProfileDisplayName?: (
@@ -66,11 +58,6 @@ export interface AuthAdministrationServiceOptions {
   management: AuthUserManagementService;
   linkedBrains: Pick<LinkedBrains, "remove">;
   getChannelDescriptor?: (channelType: string) => ChannelDescriptor | undefined;
-  startPasskeyRegistration: (
-    userId: string,
-    context: AuthMutationContext,
-    delivery: AuthSetupDeliveryInput,
-  ) => Promise<UserPasskeyRegistration>;
 }
 
 export class AuthAdministrationService {
@@ -87,11 +74,6 @@ export class AuthAdministrationService {
   private readonly linkedBrains: Pick<LinkedBrains, "remove">;
   private readonly getChannelDescriptor:
     ((channelType: string) => ChannelDescriptor | undefined) | undefined;
-  private readonly startPasskeyRegistration: (
-    userId: string,
-    context: AuthMutationContext,
-    delivery: AuthSetupDeliveryInput,
-  ) => Promise<UserPasskeyRegistration>;
 
   constructor(options: AuthAdministrationServiceOptions) {
     this.configuredAnchorKind = options.configuredAnchorKind;
@@ -105,7 +87,6 @@ export class AuthAdministrationService {
     this.management = options.management;
     this.linkedBrains = options.linkedBrains;
     this.getChannelDescriptor = options.getChannelDescriptor;
-    this.startPasskeyRegistration = options.startPasskeyRegistration;
   }
 
   async revokePasskey(
@@ -206,40 +187,6 @@ export class AuthAdministrationService {
       user: await this.principalFromUser(resent.user),
       ...(resent.peer ? { peer: resent.peer } : {}),
       ...(resent.registration ? { registration: resent.registration } : {}),
-    };
-  }
-
-  async inviteExternalPeerPerson(
-    input: InviteExternalPeerPersonRequest,
-    context: AuthMutationContext,
-  ): Promise<InvitedExternalPeerAccess> {
-    if (!context.actorUserId) {
-      throw new Error("Authenticated actor is required for peer invitation");
-    }
-    const invited = await this.externalPeers.invitePeerPerson({
-      ...input,
-      createdByUserId: context.actorUserId,
-    });
-    const registration = await this.startPasskeyRegistration(
-      invited.user.id,
-      context,
-      input.delivery,
-    );
-    await this.audit.append({
-      ...auditActor(context),
-      action: "auth.external_peer.invited",
-      targetType: "external_peer",
-      targetId: invited.peer.peerId,
-      metadata: {
-        personId: invited.person.id,
-        userId: invited.user.id,
-        role: invited.user.role,
-      },
-    });
-    return {
-      user: await this.principalFromUser(invited.user),
-      peer: invited.peer,
-      registration,
     };
   }
 

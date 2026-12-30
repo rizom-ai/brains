@@ -122,6 +122,13 @@ is intentionally not a file browser or configuration editor. It exposes relative
 paths and a sanitized remote label; credentials and internal stack traces are never sent
 to the browser.
 
+A sync that failed stays on the page until one works, with the time since which none has. For the
+repository, that is a pull that went through or an export that was pushed; a watched change that
+imported is neither. What a load of the page finds wrong itself, a missing directory or an unreadable
+checkout, is shown while it lasts and is not recorded. Once pulls have failed for half an hour, from
+the first to the latest, the `git-progress` operational health check reports a `warning`: the brain
+stays operational, so a deploy goes on.
+
 Dashboard's existing read-only Content sync card links to the workspace when Studio returns a
 management URL. Without Studio, tools, messages, watcher, periodic sync, and Git automation
 continue unchanged.

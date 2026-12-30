@@ -21,6 +21,7 @@ import type {
   EntityDashboardBindingContext,
   EntityDashboardWidget,
 } from "./entity-definition-contract";
+import { withDashboardRuntime, type EntityRuntime } from "./entity-runtime";
 import type { DeclaredEntityHost, Release } from "./declared-entity-host";
 
 export type BoundEntityWidget = EntityDashboardWidget &
@@ -95,10 +96,17 @@ export class DeclaredEntityWidgets {
   private readonly widgetAbort: AbortController = new AbortController();
 
   /** The dashboard widgets this type binds, each bound once. */
-  public boundWidgets(host: DeclaredEntityHost): readonly BoundEntityWidget[] {
-    const widgets = (
-      host.definition.dashboardWidgets?.(entityDashboardBinding) ?? []
-    ).map((widget) => this.boundWidget(host, widget));
+  public boundWidgets(
+    host: DeclaredEntityHost,
+    projectionRuleStanding: EntityRuntime["projectionRuleStanding"],
+  ): readonly BoundEntityWidget[] {
+    const binding = withDashboardRuntime(
+      { ...entityDashboardBinding },
+      projectionRuleStanding,
+    );
+    const widgets = (host.definition.dashboardWidgets?.(binding) ?? []).map(
+      (widget) => this.boundWidget(host, widget),
+    );
     const widgetIds = widgets.map(({ definition }) => definition.id);
     const repeated = widgetIds.find(
       (id, index) => widgetIds.indexOf(id) !== index,

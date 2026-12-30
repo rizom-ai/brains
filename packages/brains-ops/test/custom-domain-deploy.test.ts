@@ -384,7 +384,10 @@ describe("rover-pilot custom-domain TLS", () => {
       await encryptForRecipient(plaintext, recipient),
     );
 
-  const runDecrypt = async (expectedError?: string): Promise<string> => {
+  const runDecrypt = async (
+    expectedError?: string,
+    ageSecretKey: string = identity,
+  ): Promise<string> => {
     await Promise.all([writeFile(envPath, ""), writeFile(outputPath, "")]);
 
     const result = await runProcess(
@@ -394,7 +397,7 @@ describe("rover-pilot custom-domain TLS", () => {
         env: {
           ...process.env,
           GITHUB_ACTIONS: "true",
-          AGE_SECRET_KEY: identity,
+          AGE_SECRET_KEY: ageSecretKey,
           GITHUB_ENV: envPath,
           GITHUB_OUTPUT: outputPath,
           CERTIFICATE_PEM: "shared-certificate",
@@ -409,10 +412,21 @@ describe("rover-pilot custom-domain TLS", () => {
       expect(
         /BEGIN (?:CERTIFICATE|PRIVATE KEY)|secret-sentinel/.test(result.stderr),
       ).toBe(false);
+      expect(result.stderr.includes(ageSecretKey)).toBe(false);
     }
 
     return readFile(envPath, "utf8");
   };
+
+  it("never shows an age key it cannot use", async () => {
+    await writeSecrets("atprotoAppPassword: app-password\n");
+    const lastCharacter = identity.endsWith("Q") ? "P" : "Q";
+    const passedOn = await runDecrypt(
+      "AGE_SECRET_KEY is not a valid age key",
+      identity.slice(0, -1) + lastCharacter,
+    );
+    expect(passedOn).toBe("");
+  });
 
   it("round-trips real PEM files", async () => {
     const { certificatePem, privateKeyPem } = pems;

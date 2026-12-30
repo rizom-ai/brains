@@ -124,8 +124,8 @@ export function setupPeriodicGitSync(
         logger.error("Periodic git sync failed", { error });
         const message = getErrorMessage(error, "Periodic Git sync failed");
         if (runId) await operationStatus?.failRun(runId, message);
-        // Another run is still importing: the failure stands on its own.
-        else await operationStatus?.recordIssue({ kind: "git", message });
+        // Another run is still importing.
+        else await operationStatus?.recordFailedPull(message);
       }
     }
   };

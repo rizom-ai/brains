@@ -290,41 +290,32 @@ export const socialPostGeneration: EntityGenerationDeclaration<
   typeof socialPostMetadataSchema
 > = afterGeneration(
   socialPostGenerationDeclaration,
-  async ({ input, outcome, jobs, retries }) => {
+  async ({ input, outcome, jobs }) => {
     if (!("written" in outcome) || !input?.generateImage) return;
-    const { entityId } = outcome.written;
+    const { entityId, jobId } = outcome.written;
     const title = outcome.written.title ?? "Social Post";
-    await retries.run(
-      () =>
-        jobs.enqueue(
-          imageGenerateJobContract,
-          {
-            prompt: `Social media graphic for: ${title}`,
-            title: `${title} Image`,
-            aspectRatio: "16:9",
-            targetEntityType: "social-post",
-            targetEntityId: entityId,
-          },
-          {
-            toolContext: {
-              interfaceType: "job",
-              actor: {
-                kind: "service",
-                serviceId: "social-media-generation",
-              },
-            },
-            // The post's id is its job's own: a rerun of the job queues no
-            // second image while the first waits.
-            options: {
-              source: "social-media-generation",
-              metadata: { operationType: "data_processing" },
-              deduplication: "skip",
-              deduplicationKey: `social-image:social-post:${entityId}`,
-            },
-          },
-        ),
-      `queue the image for social-post:${entityId}`,
-      `social-image:social-post:${entityId}`,
+    await jobs.enqueue(
+      imageGenerateJobContract,
+      {
+        prompt: `Social media graphic for: ${title}`,
+        title: `${title} Image`,
+        aspectRatio: "16:9",
+        targetEntityType: "social-post",
+        targetEntityId: entityId,
+      },
+      {
+        toolContext: {
+          interfaceType: "job",
+          actor: { kind: "service", serviceId: "social-media-generation" },
+        },
+        // A rerun of the job that wrote the post queues no second image.
+        options: {
+          source: "social-media-generation",
+          metadata: { operationType: "data_processing" },
+          deduplication: "once",
+          deduplicationKey: `${jobId}:social-image`,
+        },
+      },
     );
   },
 );

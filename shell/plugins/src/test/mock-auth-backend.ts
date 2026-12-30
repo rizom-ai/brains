@@ -57,7 +57,6 @@ export function createMockAuthBackend(
     confirmManualInvitationDelivery: unstubbed(
       "confirmManualInvitationDelivery",
     ),
-    inviteExternalPeerPerson: unstubbed("inviteExternalPeerPerson"),
     linkExternalPeer: unstubbed("linkExternalPeer"),
     unlinkExternalPeer: unstubbed("unlinkExternalPeer"),
     recordAuditEvent: unstubbed("recordAuditEvent"),

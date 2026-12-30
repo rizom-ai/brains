@@ -1661,6 +1661,10 @@
               "type": "null"
             }
           ]
+        },
+        "generatedDescriptionHash": {
+          "type": "string",
+          "studioWidget": "hidden"
         }
       },
       "required": ["title", "slug"]

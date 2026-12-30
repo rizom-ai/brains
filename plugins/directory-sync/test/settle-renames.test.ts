@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -17,13 +18,20 @@ import {
 import { migrateEntities } from "@brains/entity-service/migrate";
 import { createRefusingEmbeddingService } from "@brains/entity-service/test";
 import { BaseEntityAdapter, type BaseEntity } from "@brains/plugins";
-import { createMockShell } from "@brains/plugins/test";
-import { createSilentLogger } from "@brains/test-utils";
+import {
+  createMockServicePluginContext,
+  createMockShell,
+} from "@brains/plugins/test";
+import {
+  createMockProgressReporter,
+  createSilentLogger,
+} from "@brains/test-utils";
 import { computeContentHash } from "@brains/utils/hash";
 import { z } from "@brains/utils/zod";
+import { DirectoryDeleteJobHandler } from "../src/handlers/directoryDeleteJobHandler";
 import { DirectorySync } from "../src/lib/directory-sync";
 import { memorySyncBase, type SyncBaseStore } from "../src/lib/sync-base";
-import { TINY_PNG_BYTES } from "./fixtures";
+import { TINY_PDF_BYTES, TINY_PNG_BYTES } from "./fixtures";
 
 class PlainAdapter extends BaseEntityAdapter<BaseEntity> {
   constructor(entityType: string) {
@@ -68,12 +76,14 @@ describe("settling renamed files", () => {
       new PlainAdapter("draft"),
       { contentRepo: false },
     );
-    registry.registerEntityType(
-      "image",
-      baseEntitySchema,
-      new PlainAdapter("image"),
-      { binaryStorage: "asset" },
-    );
+    for (const type of ["image", "document"]) {
+      registry.registerEntityType(
+        type,
+        baseEntitySchema,
+        new PlainAdapter(type),
+        { binaryStorage: "asset" },
+      );
+    }
     service = EntityService.createFresh({
       dbConfig,
       embeddingDbConfig: { url: `file:${root}/embeddings.db` },
@@ -222,6 +232,108 @@ describe("settling renamed files", () => {
       ]),
     ).toEqual([]);
     expect(await isTheSame("post", "a")).toBe(true);
+  });
+
+  describe("a document with details beside its file", () => {
+    const REPORT = "document/report.pdf";
+    const ANNUAL = "document/annual.pdf";
+    const details = (path: string): string => `${path}.meta.json`;
+
+    /** A restricted document and its two files, as after any earlier sync. */
+    async function syncedReport(): Promise<void> {
+      write(REPORT, TINY_PDF_BYTES);
+      write(
+        details(REPORT),
+        JSON.stringify({ title: "Report", visibility: "restricted" }),
+      );
+      await sync.importEntities([REPORT]);
+      expect((await stored("document", "report"))?.visibility).toBe(
+        "restricted",
+      );
+    }
+
+    /** What the delete job makes of a file that was removed. */
+    async function removed(path: string, entityId: string): Promise<boolean> {
+      const result = await new DirectoryDeleteJobHandler(
+        createSilentLogger(),
+        createMockServicePluginContext(),
+        sync,
+      ).process(
+        { entityType: "document", entityId, filePath: file(path) },
+        "job-1",
+        createMockProgressReporter(),
+      );
+      if (Array.isArray(result)) throw new Error("Expected one deletion");
+      return result.deleted;
+    }
+
+    it("is deleted when its file is removed and only the details stay", async () => {
+      await syncedReport();
+      rmSync(file(REPORT));
+
+      expect(await removed(REPORT, "report")).toBe(true);
+
+      expect(await stored("document", "report")).toBeNull();
+      expect(existsSync(file(REPORT))).toBe(false);
+    });
+
+    it("stays when only the details are removed", async () => {
+      await syncedReport();
+      rmSync(file(details(REPORT)));
+
+      expect(await removed(REPORT, "report")).toBe(false);
+
+      expect((await stored("document", "report"))?.visibility).toBe(
+        "restricted",
+      );
+    });
+
+    it("stays when another file of it is still there", async () => {
+      await syncedReport();
+      rmSync(file(REPORT));
+      write("document/report.epub", "Not read here");
+
+      expect(await removed(REPORT, "report")).toBe(false);
+
+      expect(await stored("document", "report")).not.toBeNull();
+    });
+
+    it("keeps its details when its file alone is renamed", async () => {
+      await syncedReport();
+      move(REPORT, ANNUAL);
+
+      await sync.sync();
+
+      expect(await stored("document", "report")).toBeNull();
+      const after = await stored("document", "annual");
+      expect(after?.visibility).toBe("restricted");
+      expect(after?.metadata["title"]).toBe("Report");
+      expect(existsSync(file(details(REPORT)))).toBe(false);
+      expect(JSON.parse(readFileSync(file(details(ANNUAL)), "utf8"))).toEqual({
+        title: "Report",
+        visibility: "restricted",
+      });
+    });
+
+    it("leaves the details where they are when the new name is taken", async () => {
+      await syncedReport();
+      await service.createEntity({
+        entity: {
+          id: "annual",
+          entityType: "document",
+          content: (await stored("document", "report"))?.content ?? "",
+          metadata: { title: "Annual" },
+        },
+      });
+      move(REPORT, ANNUAL);
+
+      expect(await sync.settleRenames([{ from: REPORT, to: ANNUAL }])).toEqual(
+        [],
+      );
+
+      expect(existsSync(file(details(REPORT)))).toBe(true);
+      expect(existsSync(file(details(ANNUAL)))).toBe(false);
+    });
   });
 
   describe("over a whole directory", () => {

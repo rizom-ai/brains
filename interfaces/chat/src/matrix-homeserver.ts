@@ -80,7 +80,7 @@ export async function prepareMatrixBot(
 export function matrixDelivery(
   config: MatrixChatAdapterConfig,
   fetchFn: ChatFetch | undefined,
-  runtime: Pick<InterfaceRuntime, "request">,
+  runtime: Pick<InterfaceRuntime, "request" | "logger">,
 ): {
   isAvailable(): Promise<boolean>;
   send(input: ChannelDeliveryInput): Promise<ChannelDeliveryResult>;
@@ -108,6 +108,7 @@ export function matrixDelivery(
           },
         }),
     ...(fetchFn ? { fetch: fetchFn } : {}),
+    warn: (message, context): void => runtime.logger.warn(message, context),
   });
   return {
     isAvailable: (): Promise<boolean> => Promise.resolve(true),

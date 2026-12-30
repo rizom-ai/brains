@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
-import { Decrypter, Encrypter, armor } from "age-encryption";
+import { Encrypter, armor } from "age-encryption";
 import { readLocalEnvValues } from "@brains/deploy-support";
 import { toYaml } from "@brains/utils/yaml";
 
@@ -11,6 +11,7 @@ import { loadPilotRegistry } from "./load-registry";
 import {
   assertPlaintextRoundTrip,
   parseUserSecrets,
+  ageDecrypter,
   readAgeIdentity,
   type EncryptedUserSecrets,
 } from "./secrets-encrypt";
@@ -65,7 +66,6 @@ export async function ensureBrainEncryptionKeys(
 }
 
 async function decrypt(path: string, identity: string): Promise<string> {
-  const decrypter = new Decrypter();
-  decrypter.addIdentity(identity);
-  return decrypter.decrypt(armor.decode(await readFile(path, "utf8")), "text");
+  const decoded = armor.decode(await readFile(path, "utf8"));
+  return ageDecrypter(identity).decrypt(decoded, "text");
 }

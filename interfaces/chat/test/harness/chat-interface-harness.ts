@@ -154,6 +154,7 @@ export interface MatrixAdapterFactoryConfig {
       isDirect: boolean;
     }) => Promise<boolean>;
     joined?: (roomID: string) => Promise<void>;
+    failed?: (roomID: string) => Promise<void>;
   };
   matrixSDKLogLevel?: string;
 }
@@ -362,10 +363,11 @@ export class MockChatSdk {
     discord?: Mock<(request: Request) => Promise<Response>>;
     slack?: Mock<(request: Request) => Promise<Response>>;
   };
-  initialize: Mock<() => Promise<void>> = mock(() => {
+  /** As the SDK does: its state first, and then the adapters. */
+  initialize: Mock<() => Promise<void>> = mock(async () => {
+    await this.config.state?.connect();
     const failures = state().initializeFailures;
-    if (failures.length === 0) return Promise.resolve();
-    return Promise.reject(failures.shift());
+    if (failures.length > 0) throw failures.shift();
   });
   shutdown: Mock<() => Promise<void>> = mock(() => Promise.resolve());
 

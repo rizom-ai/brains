@@ -30,6 +30,19 @@ function bookOfSection(
   return end > 0 ? slug.slice(0, end) : undefined;
 }
 
+/** The book a document is the EPUB of, when it is one. */
+function bookOfEpub(document: {
+  id: string;
+  metadata: Record<string, unknown>;
+}): string | undefined {
+  const bookId = document.metadata["sourceEntityId"];
+  return typeof bookId === "string" &&
+    document.id === bookEpubDocumentId(bookId) &&
+    isBookEpub(document, bookId)
+    ? bookId
+    : undefined;
+}
+
 /** Whether a document is the EPUB kept for this book, and not another's file. */
 function isBookEpub(
   document: { metadata: Record<string, unknown> },
@@ -44,8 +57,10 @@ function isBookEpub(
 
 /**
  * Keep each public book's EPUB as a document: made again when the book or
- * one of its sections changes, withdrawn from the public when its book is,
- * and removed with its book. A brain without the document type keeps none.
+ * one of its sections changes, withdrawn from the public when its book or
+ * the last section they can read is, and removed with its book. An EPUB that
+ * was being made meanwhile is held to the same once it is stored. A brain
+ * without the document type keeps none.
  *
  * The render job decides whether anything changed, from the key the book's
  * EPUB names: a change only asks. The queue skips an ask behind a pending
@@ -90,8 +105,15 @@ export function keepBookEpubs(runtime: KeeperRuntime): void {
     });
   };
 
-  const keep = async (bookId: string): Promise<void> => {
-    if (!keepsDocuments()) return;
+  /**
+   * The book, when the public can read it and its text. Otherwise its EPUB
+   * goes out of their reach, or goes with the book.
+   */
+  const readable = async (
+    bookId: string,
+  ): Promise<Awaited<
+    ReturnType<KeeperRuntime["entityReads"]["getEntity"]>
+  > | null> => {
     // Read as the public reads: a book they cannot see has no public EPUB.
     const book = await runtime.entityReads.getEntity({
       entityType: BOOK,
@@ -106,7 +128,7 @@ export function keepBookEpubs(runtime: KeeperRuntime): void {
         ),
       });
       await (exists ? withdraw(bookId) : remove(bookId));
-      return;
+      return null;
     }
     const sections = await runtime.entityReads.countEntities({
       entityType: BOOK_SECTION,
@@ -114,8 +136,16 @@ export function keepBookEpubs(runtime: KeeperRuntime): void {
         filter: { metadataPrefix: { slug: bookSectionSlugPrefix(bookId) } },
       },
     });
+    if (sections > 0) return book;
     // A book without sections has no text to carry.
-    if (sections === 0) return;
+    await withdraw(bookId);
+    return null;
+  };
+
+  const keep = async (bookId: string): Promise<void> => {
+    if (!keepsDocuments()) return;
+    const book = await readable(bookId);
+    if (!book) return;
     await runtime.jobs.enqueue(
       documentKeepJobContract,
       {
@@ -161,7 +191,27 @@ export function keepBookEpubs(runtime: KeeperRuntime): void {
         },
       },
     });
-    await Promise.all(books.map((book) => ask(book.id)));
+    // An EPUB may have outlived its book.
+    const kept = await runtime.entityReads.listEntities({
+      entityType: DOCUMENT,
+      options: {
+        limit: BOOK_LIMIT,
+        filter: {
+          metadata: {
+            sourceEntityType: BOOK,
+            attachmentType: BOOK_EPUB_ATTACHMENT,
+          },
+          visibilityScope: internalFullScope(
+            "every book's EPUB, to remove one whose book is gone",
+          ),
+        },
+      },
+    });
+    const ids = new Set([
+      ...books.map((book) => book.id),
+      ...kept.flatMap((document) => bookOfEpub(document) ?? []),
+    ]);
+    await Promise.all([...ids].map(ask));
   };
 
   for (const channel of [
@@ -176,6 +226,17 @@ export function keepBookEpubs(runtime: KeeperRuntime): void {
       async ({ payload: change }) => {
         if (change.entityType === BOOK) {
           await ask(change.entityId);
+          return;
+        }
+        if (change.entityType === DOCUMENT) {
+          const epubOf = change.entity && bookOfEpub(change.entity);
+          // Its book may have been hidden or deleted while it was made.
+          if (epubOf)
+            await runtime.retries.run(
+              () => readable(epubOf).then(() => undefined),
+              `hold the EPUB of ${epubOf} to what the public may read`,
+              `book-epub-stored:${epubOf}`,
+            );
           return;
         }
         if (change.entityType !== BOOK_SECTION) return;

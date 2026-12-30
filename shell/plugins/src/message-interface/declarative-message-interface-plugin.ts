@@ -21,6 +21,7 @@ import {
   createDeclarativeDaemon,
   declaredDaemon,
 } from "../interface/declarative-daemon";
+import { runPluginCleanups } from "../internal/plugin-cleanup";
 import { packageRuntimeState } from "../internal/state-namespace";
 import {
   identityConfigSchema,
@@ -341,11 +342,11 @@ class DeclarativeMessageInterfacePlugin<
     this.accountSettingsRegistration = undefined;
     this.hasRequiredDaemon = false;
     this.state = undefined;
-    for (const cleanup of this.cleanups.splice(0).reverse()) {
-      await cleanup();
-    }
-    // Interrupt delayed cleanup before the progress state is released.
-    await this.progress.close();
+    await runPluginCleanups([
+      ...this.cleanups.splice(0).reverse(),
+      // Interrupt delayed cleanup before the progress state is released.
+      (): Promise<void> => this.progress.close(),
+    ]);
   }
 
   private requireState(): TState {

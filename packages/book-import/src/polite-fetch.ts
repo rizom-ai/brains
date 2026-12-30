@@ -1,7 +1,8 @@
 import { createHash } from "node:crypto";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { writeFileAtomic } from "@brains/utils/atomic-write";
 
 export interface PoliteFetchOptions {
   /** Responses are kept here and never fetched again. */
@@ -134,7 +135,7 @@ export function createPoliteFetch(options: PoliteFetchOptions): PoliteFetch {
     if (cached !== null) return cached;
     const body = await decoded(await queued(url));
     await mkdir(options.cacheDir, { recursive: true });
-    await writeFile(path, body);
+    await writeFileAtomic(path, body);
     return body;
   };
 

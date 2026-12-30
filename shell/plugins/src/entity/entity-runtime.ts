@@ -10,6 +10,7 @@ import {
   type ContentVisibility,
   type EntityContentForm,
   type IEntityService,
+  type ProjectionRuleStanding,
   type SearchWithDistancesRequest,
   type AssetSource,
   type StageAssetOptions,
@@ -184,6 +185,12 @@ export interface EntityRuntime {
     ruleId: string,
     options?: { readonly inputs?: readonly ProjectionWaveInput[] },
   ): Promise<readonly ProjectionWriteIntent[]>;
+  /**
+   * Whether one of the declaring type's own projection rules is at work,
+   * failed, or has nothing to do. A rule the declaring type does not declare
+   * is refused. Dashboard widgets only.
+   */
+  projectionRuleStanding(ruleId: string): Promise<ProjectionRuleStanding>;
   /**
    * Point a target at a record of the declaring type: set a field, or add
    * to a list, dropping entries the record supersedes. The generation-link
@@ -414,6 +421,9 @@ export interface EntityRuntimeBinding {
   readonly runGeneration?: EntityRuntime["runGeneration"] | undefined;
   /** The declaring type's own projection rules, run; unset, refused. */
   readonly runProjectionRule?: EntityRuntime["runProjectionRule"] | undefined;
+  /** How the declaring type's own projection rules stand; unset, refused. */
+  readonly projectionRuleStanding?:
+    EntityRuntime["projectionRuleStanding"] | undefined;
   /** Asset reads (and writes) outside a contract job; unset, the job's. */
   readonly assets?: EntityRuntimeAssets | undefined;
 }
@@ -701,6 +711,13 @@ function bindEntityRuntime(binding: EntityRuntimeBinding): EntityRuntime {
           `runProjectionRule is not available in ${binding.where}`,
         );
       }),
+    projectionRuleStanding:
+      binding.projectionRuleStanding ??
+      (async (): Promise<never> => {
+        throw new Error(
+          `projectionRuleStanding is not available in ${binding.where}`,
+        );
+      }),
     linkInto: (entityId: string, link: EntityGenerationLink): Promise<void> =>
       job.linkInto(entityId, link),
   });
@@ -715,7 +732,26 @@ export function withDataSourceRuntime<TContext extends object>(
   context: TContext,
   service: AnyEntityService,
 ): Readonly<TContext> {
-  const where = "a data source";
+  return withOnly(context, "a data source", { anyEntities: { service } });
+}
+
+/**
+ * What an entity type binds its Dashboard widgets to, with how the type's
+ * own projection rules stand and nothing else.
+ */
+export function withDashboardRuntime<TContext extends object>(
+  context: TContext,
+  projectionRuleStanding: EntityRuntime["projectionRuleStanding"],
+): Readonly<TContext> {
+  return withOnly(context, "a dashboard widget", { projectionRuleStanding });
+}
+
+/** A context whose runtime refuses everything but what it is given. */
+function withOnly<TContext extends object>(
+  context: TContext,
+  where: string,
+  given: Pick<EntityRuntimeBinding, "anyEntities" | "projectionRuleStanding">,
+): Readonly<TContext> {
   const refusingReader: EntityReader = Object.freeze({
     get: unavailable("packageEntities", where),
     list: unavailable("packageEntities", where),
@@ -729,7 +765,7 @@ export function withDataSourceRuntime<TContext extends object>(
     ownsType: () => true,
     searchWithDistances: unavailable("nearest", where),
     generateObject: unavailable("generateObject", where),
-    anyEntities: { service },
+    ...given,
   });
   return attachEntityRuntime(context, runtime);
 }

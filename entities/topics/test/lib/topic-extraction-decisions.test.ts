@@ -96,12 +96,29 @@ describe("vote freshness", () => {
 
 describe("failed attempts", () => {
   it("counts failures only for the content that failed", () => {
-    const failures = new Map([
-      ["note:a", { contentHash: "hash-a", attempts: 2 }],
-    ]);
-    expect(failedAttempts(failures, ref("a"))).toBe(2);
-    expect(failedAttempts(failures, ref("a", "edited"))).toBe(0);
-    expect(failedAttempts(failures, ref("b"))).toBe(0);
+    const failed = ledger({
+      failures: new Map([
+        [
+          "note:a",
+          { contentHash: "hash-a", promptVersion: "prompt-1", attempts: 2 },
+        ],
+      ]),
+    });
+    expect(failedAttempts(failed, ref("a"))).toBe(2);
+    expect(failedAttempts(failed, ref("a", "edited"))).toBe(0);
+    expect(failedAttempts(failed, ref("b"))).toBe(0);
+  });
+
+  it("starts the count over under another votes prompt, or none", () => {
+    const failed = (promptVersion?: string): VoteLedger =>
+      ledger({
+        failures: new Map([
+          ["note:a", { contentHash: "hash-a", promptVersion, attempts: 2 }],
+        ]),
+      });
+    expect(failedAttempts(failed("prompt-0"), ref("a"))).toBe(0);
+    expect(failedAttempts(failed(), ref("a"))).toBe(0);
+    expect(allSourcesRead(failed("prompt-0"), [ref("a")])).toBe(false);
   });
 });
 
@@ -115,7 +132,10 @@ describe("all sources read", () => {
         ledger({
           votes,
           failures: new Map([
-            ["note:b", { contentHash: "hash-b", attempts: 1 }],
+            [
+              "note:b",
+              { contentHash: "hash-b", promptVersion: "prompt-1", attempts: 1 },
+            ],
           ]),
         }),
         sources,
@@ -131,7 +151,12 @@ describe("vote batches", () => {
     const batches = voteBatches(
       ledger({
         votes: new Map([["note:a", vote("hash-a")]]),
-        failures: new Map([["note:e", { contentHash: "hash-e", attempts: 1 }]]),
+        failures: new Map([
+          [
+            "note:e",
+            { contentHash: "hash-e", promptVersion: "prompt-1", attempts: 1 },
+          ],
+        ]),
       }),
       sources,
       2,

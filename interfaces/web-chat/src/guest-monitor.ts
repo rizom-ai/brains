@@ -55,8 +55,8 @@ const monitorDataSchema = z.object({
     managed: z.boolean(),
     open: z.boolean(),
     ready: z.boolean(),
-    /** The brain has a budget, set under Brain → Spending. */
-    budgetSet: z.boolean(),
+    /** The brain's budget, set under Brain → Spending. */
+    budget: z.enum(["set", "none", "unreadable"]),
     /** That budget has money left. */
     funded: z.boolean(),
   }),
@@ -163,7 +163,10 @@ function money(microUsd: number): string {
 /** Why managed guest chat is on or off, by the brain's budget. */
 function managedLabel(door: MonitorData["door"]): string {
   if (door.open) return "Guest chat is on — it spends from the brain's budget";
-  if (!door.budgetSet) return "Off: no budget set under Brain → Spending";
+  if (door.budget === "unreadable")
+    return "Off: the brain's budget cannot be read right now";
+  if (door.budget === "none")
+    return "Off: no budget set under Brain → Spending";
   if (!door.funded) return "Off: the brain's budget is used up";
   return "Off: the guest profile is not ready yet";
 }
@@ -418,7 +421,12 @@ async function load(
       managed: control !== undefined,
       open: control ? status?.enabled === true : deps.configuredOpen(),
       ready: status?.ready ?? true,
-      budgetSet: (status?.budgetMicroUsd ?? 0) > 0,
+      budget:
+        control && !status
+          ? "unreadable"
+          : (status?.budgetMicroUsd ?? 0) > 0
+            ? "set"
+            : "none",
       funded: status?.funded === true,
     },
     today: period(events, today),

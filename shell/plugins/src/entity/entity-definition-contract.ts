@@ -633,6 +633,11 @@ export type EntityCreateResolution<
         readonly id: string;
         readonly content: string;
         readonly metadata: EntityMetadataInput<TMetadataSchema>;
+        /**
+         * The `contentHash` of the record as it was read. When the record has
+         * changed since, nothing is written and the route is asked again.
+         */
+        readonly expectedContentHash?: string | undefined;
       };
     }
   | { readonly refuse: string };

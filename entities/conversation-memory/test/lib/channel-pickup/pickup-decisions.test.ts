@@ -449,6 +449,69 @@ describe("picking up a channel's decisions", () => {
       ).toHaveLength(1);
     });
 
+    /** A person saves their own words right after the pickup's write of a decision. */
+    async function editRightAfterWrite(id: string): Promise<void> {
+      const written = await byId(id);
+      if (!written) throw new Error(`Nothing was written as ${id}`);
+      await harness.getEntityService().updateEntity({
+        entity: {
+          ...written,
+          content: "# Drop the company field\n\nOnly for freelancers.",
+        },
+      });
+    }
+
+    it("never takes an edit saved right after it wrote a decision for its own", async () => {
+      const service = harness.getEntityService();
+      const pickup = deps;
+      deps = {
+        ...pickup,
+        entityService: {
+          ...service,
+          createEntity: async (
+            request,
+          ): ReturnType<typeof service.createEntity> => {
+            const result = await service.createEntity(request);
+            await editRightAfterWrite(OLD);
+            return result;
+          },
+        },
+      };
+      await overturned();
+      deps = pickup;
+
+      await pickUpChannel(deps, CONVERSATION, "job-2");
+
+      const kept = await byId(OLD);
+      expect(kept?.metadata.status).toBe("active");
+      expect(kept?.content).toContain("Only for freelancers.");
+    });
+
+    it("never takes an edit saved right after it superseded a decision for its own", async () => {
+      await overturned();
+      const service = harness.getEntityService();
+
+      await pickUpChannel(
+        {
+          ...deps,
+          entityService: {
+            ...service,
+            updateEntity: async (request) => {
+              const result = await service.updateEntity(request);
+              await editRightAfterWrite(OLD);
+              return result;
+            },
+          },
+        },
+        CONVERSATION,
+        "job-2",
+      );
+
+      const own = (await deps.bookmarks.get(CONVERSATION))?.own;
+      expect(own?.[OLD]).toEqual(expect.any(String));
+      expect(own?.[OLD]).not.toBe((await byId(OLD))?.contentHash ?? "");
+    });
+
     it("leaves a decision alone when what replaces it was taken back", async () => {
       await overturned();
       const bookmark = await deps.bookmarks.get(CONVERSATION);

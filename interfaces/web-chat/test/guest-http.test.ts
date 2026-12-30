@@ -2177,6 +2177,15 @@ describe("guest chat monitor in Studio", () => {
     expect(shown).toContain("Recording guest questions");
   });
 
+  it("says the budget cannot be read, not that none is set", async () => {
+    const state = await setup(managed);
+    openWithBudget(state);
+    state.spend.reachable = false;
+    const shown = await view(state);
+    expect(shown).toContain("Off: the brain's budget cannot be read right now");
+    expect(shown).not.toContain("no budget set");
+  });
+
   it("has no switch: the door follows the brain's budget, and the tab says why", async () => {
     const state = await setup(managed);
     for (const actionId of ["switch-on", "switch-off"])

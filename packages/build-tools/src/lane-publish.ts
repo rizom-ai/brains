@@ -5,6 +5,7 @@ import { runWithPreparedPublishManifests } from "./publish-workspace";
 import {
   packageMatchesReleaseLane,
   preparedManifestPackageDirs,
+  restoreHiddenPackages,
   runWithScopedReleasePackages,
   type ReleaseLane,
   type WorkspacePackageLike,
@@ -98,17 +99,19 @@ async function runWithLatestDistTag<T>(
 /**
  * Run one lane's publish the way a release does: the other lane's packages
  * hidden, this lane's publish manifests prepared, and every package
- * published to `latest` until the lane has a stable release.
+ * published to `latest` until the lane has a stable release. Packages of this
+ * lane that a killed publish left hidden are shown again first.
  */
 export async function runLanePublish<T>(
   {
     repositoryRoot,
-    packages,
+    packages: workspace,
     lane,
     publishedVersions = npmPublishedVersions,
   }: LanePublishOptions,
   publish: () => Promise<T>,
 ): Promise<T> {
+  const packages = await restoreHiddenPackages(workspace);
   const laneNames = packages
     .filter(
       (pkg) =>

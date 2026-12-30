@@ -22,8 +22,7 @@ function asPackage(input: unknown): unknown {
 /**
  * A social post generation the queue runs again under its job id, after
  * its attempt died once the post was written: one post, queued for
- * publishing once, and its image queued with a key a rerun's enqueue is
- * skipped by while the first waits.
+ * publishing once, and its image queued once under the job's own key.
  */
 describe("a social post generation run again under its job id", () => {
   it("writes one queued post and queues its image under one key", async () => {
@@ -80,8 +79,8 @@ describe("a social post generation run again under its job id", () => {
       })),
     ).toEqual([
       {
-        deduplication: "skip",
-        deduplicationKey: `social-image:social-post:${posts[0]?.id}`,
+        deduplication: "once",
+        deduplicationKey: "job-social:social-image",
       },
     ]);
   });

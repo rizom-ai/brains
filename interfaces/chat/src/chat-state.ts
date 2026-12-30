@@ -14,6 +14,7 @@ import type { DiscordGatewayLoop } from "./discord-gateway-loop";
 import type { ChatConnections } from "./owner-chat";
 import type { ProgressPlaces } from "./progress-place";
 import type { RetryingStart } from "./retrying-start";
+import type { RunningCount } from "./running-count";
 import type { SlackSocketLoop } from "./slack-socket-loop";
 import type { ThreadRegistry } from "./thread-registry";
 import type { ToolStatusMessenger } from "./tool-status-messenger";
@@ -28,7 +29,8 @@ export interface ChatState {
   /** The thread by its id, also when the registry has forgotten it. */
   readonly findThread: (threadId: string) => Promise<ChatThread | undefined>;
   readonly toolStatusMessenger: ToolStatusMessenger;
-  readonly compactingSlackApprovalToolStatuses: Set<string>;
+  /** Tools, by conversation, whose approval Slack is being shown a card of. */
+  readonly compactingSlackApprovals: RunningCount;
   readonly uploadCoordinator: ChatUploadCoordinator;
   readonly responseCoordinator: ChatResponseCoordinator;
   /** Whether a job's progress may still be posted where it was started. */

@@ -15,11 +15,33 @@ on:
     branches: [main]
   workflow_dispatch:
 
+# Shares Core Release's lock: one release of either lane at a time, from
+# choosing its commit to its last step, and every waiting run stays queued; see
+# release.yml. A run that Core Release waits for, after the Site CI run it
+# pinned to the stable version commit, only publishes. It uses a lock of its
+# own, because Core Release holds the shared one while it waits. A run that may
+# not release at all (the condition below is every job's) waits in a group of
+# its own and never holds a release up.
+concurrency:
+  group: >-
+    ${{
+      (github.repository == 'rizom-ai/brains' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event.workflow_run.conclusion == 'success' &&
+        (github.event.workflow_run.event == 'push' ||
+         github.event.workflow_run.event == 'workflow_dispatch') &&
+        github.event.workflow_run.head_repository.full_name == github.repository &&
+        github.event.workflow_run.head_branch == 'main'))) &&
+      (github.event.workflow_run.event == 'workflow_dispatch' &&
+       startsWith(github.event.workflow_run.display_title, 'Site CI at ') &&
+       'npm-stable-site-release' ||
+       'npm-release-main') ||
+      format('npm-release-none-{0}', github.run_id)
+    }}
+  queue: max
+
 jobs:
-  # Mode must be known before assigning release concurrency. Standard site
-  # releases share the main version-commit lock with Core Release. A generated
-  # stable version commit needs no second version pass, so its publish job uses
-  # a distinct lock and can run while Core Release waits for the stable SDK.
+  # Says how this run releases before the job with release rights starts.
   classify:
     name: Classify Site Release
     # Site CI also runs for pull requests, and a pull request from a fork whose
@@ -48,6 +70,7 @@ jobs:
       contents: read
     outputs:
       mode: ${{ steps.release_mode.outputs.mode }}
+      brain_candidate_version: ${{ steps.release_mode.outputs.brain_candidate_version }}
       release: ${{ steps.source.outputs.release }}
       sha: ${{ steps.source.outputs.sha }}
       graduation: ${{ steps.pin.outputs.sha }}
@@ -89,12 +112,11 @@ jobs:
         with:
           bun-version-file: package.json
       - run: bun install --frozen-lockfile
+      # Writes `mode`, and for a stable graduation `brain_candidate_version`:
+      # the brain alpha in its exit state.
       - name: Detect release mode
         id: release_mode
-        run: |
-          mode="$(bun scripts/release-lane.ts mode)"
-          echo "mode=$mode" >> "$GITHUB_OUTPUT"
-          echo "Release mode: $mode"
+        run: bun scripts/release-lane.ts mode
       # What a standard release publishes: the commit Site CI passed, or main
       # when everything after it is version commits or changes Site CI never
       # runs for. A newer commit Site CI does run for releases both from its
@@ -103,6 +125,9 @@ jobs:
       - name: Choose the commit Site CI verified
         id: source
         env:
+          # Lists Site CI's runs: a newer commit is waited for only when one
+          # started for it.
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VERIFIED_SHA: ${{ github.event.workflow_run.head_sha }}
           GRADUATION_SHA: ${{ steps.pin.outputs.sha }}
         run: bun scripts/release-source.ts site-ci.yml
@@ -133,9 +158,6 @@ jobs:
       needs.classify.outputs.mode != 'stable-exit' &&
       (needs.classify.outputs.mode == 'stable-version' ||
        needs.classify.outputs.release == 'true')
-    concurrency:
-      group: ${{ needs.classify.outputs.mode == 'stable-version' && 'npm-stable-site-release' || 'npm-release-main' }}
-      cancel-in-progress: false
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -191,6 +213,11 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: bun run changeset:version:site
 
+      # A stable version that a graduation left unpublished goes out from its
+      # own version commit or not at all. Fails before anything is pushed.
+      - name: Keep unfinished stable versions to their own commit
+        run: bun scripts/verify-withheld-versions.ts site
+
       # A pull request merged while this run versioned main is merged with the
       # version commit; the run still publishes the version commit it verified.
       - name: Commit and push version bump
@@ -205,12 +232,18 @@ jobs:
       # graduation intentionally reverses that order: the site lane verifies
       # the final Brain alpha from the parent revision, publishes the stable SDK,
       # and leaves stable Brain publication to the waiting Core Release.
+      #
+      # A standard release has pushed its version commit by now. When it stops
+      # here, Core Release starts this workflow again once it has published.
       - name: Verify compatible core runtime is published
+        env:
+          RELEASE_MODE: ${{ needs.classify.outputs.mode }}
+          BRAIN_CANDIDATE_VERSION: ${{ needs.classify.outputs.brain_candidate_version }}
         run: |
           set -euo pipefail
-          if [ "${{ needs.classify.outputs.mode }}" = "stable-version" ]; then
-            expected="$(git show HEAD^:packages/brain-cli/package.json | bun -e 'console.log(JSON.parse(await Bun.stdin.text()).version)')"
-            if [[ ! "$expected" =~ ^0\.2\.0-alpha\.[0-9]+$ ]]; then
+          if [ "$RELEASE_MODE" = "stable-version" ]; then
+            expected="$BRAIN_CANDIDATE_VERSION"
+            if [[ ! "$expected" =~ ^[0-9]+\.[0-9]+\.[0-9]+-alpha\.[0-9]+$ ]]; then
               echo "Stable site publication requires an exact final Brain alpha, received: $expected" >&2
               exit 1
             fi
@@ -230,7 +263,7 @@ jobs:
               sleep "$sleep_seconds"
             fi
           done
-          echo "@rizom/brain@${expected} must be published before the site lane publishes." >&2
+          echo "@rizom/brain@${expected} must be published before the site lane publishes. Core Release starts Site Release again once it has published it." >&2
           exit 1
 
       - name: Run packed compatibility matrix
