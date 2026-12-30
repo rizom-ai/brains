@@ -8,9 +8,11 @@ import type { QueueEntry, StateAdapter } from "chat";
 import { parseChatPlatform } from "./chat-platform";
 import type { ChatPlatform } from "./types";
 import {
+  queueInstanceMachine,
   queuedMessageMachine,
   waitingRecordMachine,
   waitingRecordState,
+  type QueueInstanceState,
   type QueuedMessageState,
 } from "./waiting-message-machine";
 
@@ -202,14 +204,22 @@ export class WaitingMessages implements ChatQueue {
   private readonly work = new Set<Promise<unknown>>();
   private stopBeating: (() => void) | undefined;
   private leaving: Promise<void> | undefined;
-  private stopped = false;
-  /** Whether the platforms can be reached to answer for another instance. */
-  private connected = false;
+  private state: QueueInstanceState = "idle";
   private startedAt = 0;
   private emptied: (() => void) | undefined;
 
   constructor(deps: WaitingMessagesDeps) {
     this.deps = deps;
+  }
+
+  private get stopped(): boolean {
+    return this.state === "leaving" || this.state === "left";
+  }
+
+  private take(step: "start" | "connect" | "leave" | "finish"): boolean {
+    const next = queueInstanceMachine.next(this.state, step);
+    if (next) this.state = next;
+    return next !== undefined;
   }
 
   async claim(
@@ -331,14 +341,12 @@ export class WaitingMessages implements ChatQueue {
 
   /** Says this instance is alive, before it takes on any message. */
   async start(): Promise<void> {
-    if (this.stopBeating) return;
-    this.stopped = false;
-    this.connected = false;
+    if (!this.take("start")) return;
     this.startedAt = this.deps.now();
     this.leaving = undefined;
     this.stopBeating = this.deps.every(INSTANCE_BEAT_MS, () => {
       void this.beat();
-      if (this.connected && !this.stopped) void this.takeOver();
+      if (this.state === "connected") void this.takeOver();
     });
     await this.beat();
   }
@@ -348,8 +356,10 @@ export class WaitingMessages implements ChatQueue {
    * for a short while, and then tells the senders of the waiting messages.
    */
   leave(): Promise<void> {
-    this.stopped = true;
-    this.leaving ??= this.settleQueues();
+    this.take("leave");
+    this.leaving ??= this.settleQueues().then(() => {
+      this.take("finish");
+    });
     return this.leaving;
   }
 
@@ -358,8 +368,7 @@ export class WaitingMessages implements ChatQueue {
    * that crashed, now and for as long as this instance runs.
    */
   async answerLeftWaiting(): Promise<void> {
-    this.connected = true;
-    await this.takeOver();
+    if (this.take("connect")) await this.takeOver();
   }
 
   private async takeOver(): Promise<void> {

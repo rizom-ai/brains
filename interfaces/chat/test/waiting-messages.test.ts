@@ -249,6 +249,7 @@ describe("WaitingMessages", () => {
     const { waiting, seen, arrive, kept } = setUp();
     await arrive("one");
     await settle();
+    await waiting.start();
     await waiting.answerLeftWaiting();
     await settle();
     expect(seen).toEqual(["+one"]);
@@ -317,6 +318,7 @@ describe("WaitingMessages", () => {
       },
       actions: { reply: refuse },
     });
+    await waiting.start();
     await waiting.answerLeftWaiting();
     await arrive("one");
     clock.now = TTL + 1;
@@ -411,6 +413,22 @@ describe("two instances of a brain, side by side in a deploy", () => {
     expect(next.seen).toEqual([]);
     expect(old.seen).toEqual(["+one"]);
     expect(await old.kept()).toEqual(["one"]);
+  });
+
+  it("has an instance that is leaving take nothing over, until it runs again", async () => {
+    const { old, next, clock } = await setUpPair();
+    await old.arrive("one");
+    await settle();
+    // The old one crashed long ago, and the next one is on its way out.
+    clock.now += 30 * INSTANCE_BEAT_MS;
+    await next.waiting.leave();
+    await next.waiting.answerLeftWaiting();
+    await settle();
+    expect(told(next)).toEqual([]);
+    expect(await old.kept()).toEqual(["one"]);
+
+    await connect(next);
+    expect(told(next)).toEqual(["!one"]);
   });
 
   it("has an instance that stops tell its own senders, once its turn ended", async () => {
