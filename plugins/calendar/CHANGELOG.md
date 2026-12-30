@@ -1,5 +1,15 @@
 # @brains/calendar
 
+## 0.2.0-alpha.1298
+
+### Patch Changes
+
+- [#2130](https://github.com/rizom-ai/brains/pull/2130) [`2008da7`](https://github.com/rizom-ai/brains/commit/2008da78b25c16d349e42cdda9d6a8c4eea3e40b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A skipped day you put back stays back. Before, the assistant could skip another day from an older copy of the event and cancel yours again. Callers changing `excludedDates` through `calendar_act` now read the event with `calendar_list` and send `open.revision` as `addExclusionsRevision` to skip days or `removeExclusionsRevision` to put them back, one direction at a time. To cancel an event on a given date, the assistant looks it up on that day in the calendar rather than by a text search.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1298
+  - @brains/contracts@0.2.0-alpha.1298
+  - @brains/utils@0.2.0-alpha.1298
+
 ## 0.2.0-alpha.1297
 
 ### Patch Changes

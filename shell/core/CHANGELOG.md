@@ -1,5 +1,24 @@
 # @brains/core
 
+## 0.2.0-alpha.1298
+
+### Patch Changes
+
+- [#2131](https://github.com/rizom-ai/brains/pull/2131) [`7123d2a`](https://github.com/rizom-ai/brains/commit/7123d2a49136c11418684a692735cea282c28944) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Paste a page under a line such as "Save this as a doc in the Harbor guides section" and the brain keeps the page's heading and files it in the section you named. Before, it sometimes shortened the section's name or left the heading out.
+- Updated dependencies []:
+  - @brains/plugins@0.2.0-alpha.1298
+  - @brains/image@0.2.0-alpha.1298
+  - @brains/http-host@0.2.0-alpha.1298
+  - @brains/atproto-contracts@0.2.0-alpha.1298
+  - @brains/contracts@0.2.0-alpha.1298
+  - @brains/operation-context@0.2.0-alpha.1298
+  - @brains/site-composition@0.2.0-alpha.1298
+  - @brains/utils@0.2.0-alpha.1298
+  - @brains/recurring-checks@0.2.0-alpha.1298
+  - @brains/runtime-state@0.2.0-alpha.1298
+  - @brains/scheduler@0.2.0-alpha.1298
+  - @brains/templates@0.2.0-alpha.1298
+
 ## 0.2.0-alpha.1297
 
 ### Patch Changes
