@@ -29,4 +29,4 @@ A user without the setting keeps today's behavior: a repository named after the 
 3. Built: the check of the approver, and the free choice of a personal brain's owner.
 4. Built: `user:add` and first installation for a brain without a repository. Switched off in the fleet until one new server has been installed this way.
 
-Not included: GitHub App sign-in instead of a pasted token ([Git sync credentials](./git-sync-credentials.md), phase 3), hosts other than GitHub. Moving to another repository has [its own plan](./studio-git-move.md).
+Not included: GitHub App sign-in instead of a pasted token ([Git sync credentials](./git-sync-credentials.md), phase 3), hosts other than GitHub. A brain that has a repository can [move to another one](../directory-sync-git.md#move-to-another-repository).

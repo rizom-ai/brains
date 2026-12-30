@@ -103,7 +103,6 @@ Plans:
 - [artifacts-content-repos.md](./plans/artifacts-content-repos.md) — move pilot content repositories from GitHub to Cloudflare Artifacts, with a repo-scoped token per brain and Studio clone access for each user.
 - [operational-alert-delivery.md](./plans/operational-alert-delivery.md) — deliver sustained operational degradation to a human over a path that survives a dead worker.
 - [studio-git-remotes.md](./plans/studio-git-remotes.md) — connect a private GitHub repository in Studio without a restart. New fleet brains start without a repository, with nightly backups; existing ones keep theirs.
-- [studio-git-move.md](./plans/studio-git-move.md) — let the owner of a brain that already has a Git repository move it to an empty private one of their own in Studio. The former repository is never changed, and nothing moves unasked.
 - [git-sync-credentials.md](./plans/git-sync-credentials.md) — a brain without a content repo needs no Git token and keeps local history. Replacing fleet-wide credentials with repository-scoped GitHub App tokens overlaps the Artifacts move.
 - [public-brain-hardening.md](./plans/public-brain-hardening.md) — what a brain open to the public needs by default: the visitor's real address behind the proxy, admission limits without a 1,000 ceiling, edge caching the brain owns, a one-command fleet bump, browser code as tested modules, a capacity report, and change notices that name entries.
 
