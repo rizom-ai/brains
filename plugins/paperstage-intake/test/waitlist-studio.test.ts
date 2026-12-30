@@ -10,6 +10,7 @@ import {
   type StudioWorkspaceActor,
   type StudioWorkspaceRegistration,
 } from "@brains/plugins";
+import { createSilentLogger } from "@brains/test-utils";
 import { z } from "@brains/utils/zod";
 import { PaidWaitlist, WAITLIST_PATH } from "../src/waitlist";
 import { paperstageWaitlistPackage } from "../src";
@@ -74,12 +75,14 @@ async function studio(
   for (const plugin of plugins) await harness.installPlugin(plugin);
   for (const plugin of plugins) await plugin.finalizeRegistration?.();
   // Visitors joined on the Pricing page, in the web process.
-  for (const [i, { email, newsletter }] of joined.entries())
-    await new PaidWaitlist({
+  for (const [i, { email, newsletter }] of joined.entries()) {
+    const waitlist = new PaidWaitlist({
       state: shell.getRuntimeState(),
+      logger: createSilentLogger(),
       changeList: async (): Promise<"done" | "unavailable"> =>
         newsletter ? "done" : "unavailable",
-    }).join(
+    });
+    await waitlist.join(
       new Request(`https://paperstage.test${WAITLIST_PATH}`, {
         method: "POST",
         headers: {
@@ -90,6 +93,8 @@ async function studio(
       }),
       { remoteAddress: `198.51.${i}.7` },
     );
+    await waitlist.settled();
+  }
   const workspace = workspaces.find(
     (registered) => registered.id === "paperstage-waitlist:paid-waitlist",
   );

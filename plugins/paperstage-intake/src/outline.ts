@@ -1,4 +1,3 @@
-import { randomBytes } from "node:crypto";
 import {
   writeOutlineInputSchema,
   writeOutlineJobContract,
@@ -8,15 +7,14 @@ import {
 } from "@brains/paperstage-format";
 import type {
   IRuntimeStateNamespace,
-  IRuntimeStateStore,
   ServiceRuntime,
 } from "@brains/sdk/internal/service-runtime";
 import type {
   WebRouteDefinition,
   WebRouteTransportContext,
 } from "@brains/sdk/internal/interface-runtime";
-import { z } from "@brains/utils/zod";
-import { aheadOf } from "./job-place";
+import { AskedJobs, idOfAsk } from "./asked-jobs";
+import { aheadOf, findKeyed, type FindKeyed } from "./job-place";
 import { busPaidCalls, type PaidCalls } from "./paid-calls";
 import { PASTE_PAGE_PATH } from "./state";
 import {
@@ -41,12 +39,6 @@ const OUTLINE_ID = /^outline-[a-f0-9]{20}$/;
 /** Where each "Write it for me" run is kept, by the id the editor polls. */
 export const OUTLINES_NAMESPACE = "paperstage-outlines";
 
-const askedSchema = z.object({
-  jobId: z.string(),
-  stage: z.string(),
-  at: z.number(),
-});
-
 /** A queued job as the editor's poll needs it: how it stands, and what it left. */
 export interface OutlineJob {
   status: string;
@@ -57,8 +49,10 @@ export interface OutlineJob {
 
 /** What writing takes: a queue for the job, its status, and a ledger. */
 export interface OutlineRuntime {
-  /** Queue an outline; its job id. */
-  queue(input: WriteOutlineInput): Promise<string>;
+  /** Queue an outline under a key; its job id. */
+  queue(input: WriteOutlineInput, key: string): Promise<string>;
+  /** The job queued under a key. */
+  readonly keyed: FindKeyed;
   /** A queued outline's job; null once it is gone. */
   job(jobId: string): Promise<OutlineJob | null>;
   readonly state: IRuntimeStateNamespace;
@@ -69,10 +63,11 @@ export interface OutlineRuntime {
 /** Writing outlines, from a service's runtime. */
 export function outlineRuntime(runtime: ServiceRuntime): OutlineRuntime {
   return {
-    queue: (input) =>
+    queue: (input, key) =>
       runtime.jobs.enqueue(writeOutlineJobContract, input, {
         options: {
           source: "paperstage-write",
+          deduplicationKey: key,
           // Each outline costs money: a failed one is not written again.
           maxRetries: 0,
           // A visitor is waiting for it: it goes before background work.
@@ -80,6 +75,7 @@ export function outlineRuntime(runtime: ServiceRuntime): OutlineRuntime {
           metadata: { operationType: "content_operations" },
         },
       }),
+    keyed: findKeyed(runtime.jobs, [writeOutlineJobContract.type]),
     job: async (jobId): Promise<OutlineJob | null> => {
       const job = await runtime.jobs.getStatus(jobId);
       return job
@@ -99,17 +95,16 @@ export function outlineRuntime(runtime: ServiceRuntime): OutlineRuntime {
  * Writing an outline on request: a visitor says what their talk is, the
  * brain writes it as a paperstage staged with the stage's pieces, and the
  * editor polls until it is there. Every ask is counted against its
- * network's hour and the brain's day before it is queued, and never retried.
+ * network's hour and the brain's day before it is queued, and never retried;
+ * one sent again under the same name is followed, not written twice.
  */
 export class OutlineWriting {
   private readonly ledger: VisitorLedger;
-  private readonly asked: IRuntimeStateStore<z.output<typeof askedSchema>>;
+  private readonly asked: AskedJobs;
   private readonly runtime: OutlineRuntime;
-  private readonly now: () => number;
 
   constructor(runtime: OutlineRuntime, now: () => number = Date.now) {
     this.runtime = runtime;
-    this.now = now;
     this.ledger = new VisitorLedger(
       runtime.state,
       WRITE_ASKS,
@@ -117,10 +112,12 @@ export class OutlineWriting {
       now,
       runtime.paid,
     );
-    this.asked = runtime.state.scoped({
-      namespace: OUTLINES_NAMESPACE,
-      schema: askedSchema,
-    });
+    this.asked = new AskedJobs(
+      runtime.state,
+      OUTLINES_NAMESPACE,
+      runtime.keyed,
+      now,
+    );
   }
 
   /** The one route of its own: `POST /paperstage/write`. The paste page's
@@ -145,19 +142,24 @@ export class OutlineWriting {
     const body: unknown = await request.json().catch(() => null);
     const input = writeOutlineInputSchema.safeParse(body);
     if (!input.success) return answer(400, { error: "invalid" });
+    const id = idOfAsk("outline", body);
+    if (!(await this.asked.ask(id, input.data.stage)))
+      return answer(202, { id, status: "writing" });
     const admitted = await this.ledger.admit(network, "outline");
-    if (admitted.status !== "allowed")
+    if (admitted.status !== "allowed") {
+      await this.asked.refused(id);
       return answer(429, { error: admitted.status });
+    }
     // A brain without the paperstage package queues nothing.
-    const jobId = await this.runtime.queue(input.data).catch(() => undefined);
+    const jobId = await this.runtime
+      .queue(input.data, id)
+      .catch(() => undefined);
     await this.ledger.settle(admitted.leaseId, jobId ? "unknown" : 0);
-    if (!jobId) return answer(503, { error: "unavailable" });
-    const id = `outline-${randomBytes(10).toString("hex")}`;
-    await this.asked.set(id, {
-      jobId,
-      stage: input.data.stage,
-      at: this.now(),
-    });
+    if (!jobId) {
+      await this.asked.refused(id);
+      return answer(503, { error: "unavailable" });
+    }
+    await this.asked.queued(id, jobId);
     return answer(202, { id, status: "writing" });
   }
 
@@ -165,8 +167,10 @@ export class OutlineWriting {
   async progress(request: Request): Promise<Response> {
     const id = new URL(request.url).pathname.slice(WRITE_PATH.length + 1);
     if (!OUTLINE_ID.test(id)) return answer(404, { error: "not-found" });
-    const asked = await this.asked.get(id);
+    const asked = await this.asked.find(id);
     if (!asked) return answer(404, { error: "not-found" });
+    if (asked.jobId === undefined)
+      return answer(200, { id, status: "writing" });
     const job = await this.runtime.job(asked.jobId);
     if (job?.status === "completed") {
       const written = writtenOutlineSchema.safeParse(job.result);

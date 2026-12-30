@@ -1,6 +1,6 @@
 import type { Logger } from "@brains/utils/logger";
 import { z } from "@brains/utils/zod";
-import { withoutAddress } from "../lib/without-address";
+import { withoutAddress } from "@brains/utils/without-address";
 
 const RESEND_API_URL = "https://api.resend.com";
 
@@ -63,6 +63,10 @@ const contactListSchema = z.looseObject({
 const segmentListSchema = z.looseObject({
   data: z.array(z.looseObject({ id: z.string() })),
   has_more: z.boolean().default(false),
+});
+
+const topicListSchema = z.looseObject({
+  data: z.array(z.looseObject({ id: z.string(), subscription: z.string() })),
 });
 
 const broadcastSchema = z.looseObject({ id: z.string() });
@@ -177,6 +181,16 @@ export class ResendNewsletterClient {
     };
   }
 
+  /** Whether an address gets this newsletter: in its segment, and out of
+   * neither every mail nor its topic. */
+  async isSubscribed(email: string): Promise<boolean> {
+    const contact = await this.getContactIfPresent(email);
+    if (!contact || contact.unsubscribed) return false;
+    return (
+      (await this.isContactInSegment(email)) && (await this.isInTopic(email))
+    );
+  }
+
   async unsubscribe(email: string): Promise<void> {
     await this.request(
       `/contacts/${encodeURIComponent(email)}/segments/${encodeURIComponent(this.config.segmentId)}`,
@@ -255,6 +269,19 @@ export class ResendNewsletterClient {
       ),
     );
     return result.data.some((segment) => segment.id === this.config.segmentId);
+  }
+
+  private async isInTopic(email: string): Promise<boolean> {
+    if (!this.config.topicId) return true;
+    const result = topicListSchema.parse(
+      await this.request(
+        `/contacts/${encodeURIComponent(email)}/topics?limit=100`,
+      ),
+    );
+    return result.data.some(
+      (topic) =>
+        topic.id === this.config.topicId && topic.subscription === "opt_in",
+    );
   }
 
   private async request(

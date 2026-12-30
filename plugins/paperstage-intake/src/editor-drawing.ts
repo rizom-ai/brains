@@ -70,16 +70,19 @@ export const DRAWING_LOGIC: string = `  const DRAFT = "paperstage-draft";
     } catch {}
     onVerified.forEach((run) => run());
   };
-  // While the link is on its way: drawing resumes here once it is opened.
+  // While the link is on its way: drawing resumes here once it is opened, or
+  // its code was typed. No answer, or one that cannot be read, is not yet.
   const watchAccess = (tries) =>
-    new Promise((resolve) => setTimeout(resolve, 4000))
-      .then(() => fetch("${ACCESS_PATH}", { cache: "no-store" }))
-      .then((response) => (response.ok ? response.json() : { verified: false }))
-      .then((answer) => {
-        if (answer.verified) return verified();
-        if (tries > 1) return watchAccess(tries - 1);
-      })
-      .catch(() => {});
+    new Promise((resolve) => setTimeout(resolve, 4000)).then(() => {
+      if (access.hidden) return;
+      return fetch("${ACCESS_PATH}", { cache: "no-store" })
+        .then((response) => (response.ok ? response.json() : {}))
+        .catch(() => ({}))
+        .then((answer) => {
+          if (answer.verified) return verified();
+          if (tries > 1) return watchAccess(tries - 1);
+        });
+    });
   const sendLink = () => {
     const email = accessEmail?.value.trim() ?? "";
     if (!accessEmail?.checkValidity() || email === "") {
@@ -200,52 +203,27 @@ export const DRAWING_LOGIC: string = `  const DRAFT = "paperstage-draft";
     } catch {}
   };
   const landed = (id) => setComing(coming().filter((other) => other.id !== id));
-  // Asks every few seconds while the job is alive: waiting for a turn, then
-  // drawing, with the time it has taken since it began.
-  const wait = (item, put, started) =>
-    new Promise((resolve) => setTimeout(resolve, 3000))
-      .then(() => fetch("${DRAW_PATH}/" + item.id, { cache: "no-store" }))
-      .then(
-        (response) => (response.ok ? response.json() : { status: "failed" }),
-        () => ({ status: "offline" }),
-      )
-      .then((answer) => {
-        const settle = (say) => {
-          landed(item.id);
-          onTheWay.delete(item.id);
-          note(say);
-          report();
-        };
-        if (answer.status === "drawn") {
-          settle(put ? "" : "Your drawing came: it is in Pictures.");
-          return keep(item.id, item.alt, item.depth, put);
-        }
-        if (answer.status === "failed") return settle(DRAW_SAYS.failed);
-        // Past the limit it may still come, so it is not said to be uncounted.
-        if (Date.now() - item.at > WAIT_LIMIT_MS) return settle(DRAW_SAYS.stalled);
-        const begun = answer.status === "drawing" ? (started ?? Date.now()) : started;
-        if (answer.status !== "offline") {
-          onTheWay.set(item.id, {
-            status: answer.status === "waiting" ? "waiting" : "drawing",
-            ahead: answer.ahead,
-            since: begun ?? Date.now(),
-          });
-          report();
-        }
-        return wait(item, put, begun);
-      });
+  // Followed while the job is alive: waiting for a turn, then drawing, with
+  // the time it has taken since it began.
+  const wait = (item, put) =>
+    followJob("${DRAW_PATH}/" + item.id, item.at, (answer, begun) => {
+      onTheWay.set(item.id, { status: answer.status, ahead: answer.ahead, since: begun ?? Date.now() });
+      report();
+    }).then(({ state }) => {
+      landed(item.id);
+      onTheWay.delete(item.id);
+      // Past the limit it may still come, so it is not said to be uncounted.
+      note(state === "done" ? (put ? "" : "Your drawing came: it is in Pictures.") : DRAW_SAYS[state]);
+      report();
+      if (state === "done") keep(item.id, item.alt, item.depth, put);
+    });
   const ask = () => {
     const prompt = drawPrompt?.value.trim() ?? "";
     if (prompt.length < 3) return drawing(false, DRAW_SAYS.invalid);
     const [kind, depth] = (drawKind?.value ?? "piece").split(" ");
     // Busy only while asking: once it is queued, the next can be described.
     drawing(true, "Asking for your drawing…");
-    fetch("${DRAW_PATH}", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ prompt, stage: named(), kind, ...(depth ? { depth } : {}) }),
-    })
-      .then((response) => response.json().then((answer) => ({ ok: response.ok, answer })))
+    askJob("${DRAW_PATH}", { prompt, stage: named(), kind, ...(depth ? { depth } : {}) })
       .then(({ ok, answer }) => {
         if (!ok && answer.error === "email-needed") {
           drawing(false, "");
@@ -280,11 +258,15 @@ export const DRAWING_LOGIC: string = `  const DRAFT = "paperstage-draft";
     const restored = draft && typeof draft.markdown === "string" && draft.markdown.trim() && !text.value.trim();
     if (restored) {
       form.querySelector("[data-starter]")?.remove();
-      text.value = draft.markdown;
+      putOutline(draft.markdown, "bring");
       if (drawPrompt && typeof draft.prompt === "string") drawPrompt.value = draft.prompt;
       if (drawKind && typeof draft.kind === "string") drawKind.value = draft.kind;
       // An edit goes on: Save still saves over the paperstage it started from.
-      if (draft.edit && typeof draft.edit.key === "string" && typeof draft.edit.version === "string") enterEdit(draft.edit);
+      // Its changes are kept as that edit's, not as a new talk's.
+      if (draft.edit && typeof draft.edit.key === "string" && typeof draft.edit.version === "string") {
+        form.dataset.edit = draft.edit.key;
+        enterEdit(draft.edit);
+      }
       play();
       if (drawer?.hidden) toggle?.click();
     }

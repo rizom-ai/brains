@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { notificationsSendContract } from "@brains/contracts";
+import { newsletterConfirmedContract } from "@brains/contracts/newsletter-subscribers";
 import type {
   IRuntimeStateStore,
   ServiceRuntime,
@@ -132,6 +133,19 @@ export class NewsletterSignups {
     );
   }
 
+  /**
+   * Take a sign-up another plugin passes on. A reader who is on the list
+   * already is asked nothing: the plugin hears so, and shows it to no one, as
+   * anybody can type an address. One the provider cannot tell of is mailed a
+   * link, as anyone.
+   */
+  async passedOn(input: NewsletterSubscribeInput): Promise<SignupResult> {
+    const onList =
+      (await this.provider.signupConfirmation()) === "brain" &&
+      (await this.provider.isSubscribed?.(input.email).catch(() => false));
+    return onList ? "done" : this.request(input);
+  }
+
   /** Take one sign-up. Throws when it could not be taken. */
   async request(input: NewsletterSubscribeInput): Promise<SignupResult> {
     if ((await this.provider.signupConfirmation()) !== "brain") {
@@ -222,7 +236,21 @@ export class NewsletterSignups {
         .filter(({ value }) => value.person === link.person)
         .map(({ key: other }) => this.links.delete(other)),
     );
+    await this.tellConfirmed(link.email);
     return "confirmed";
+  }
+
+  /** Tell the plugins that asked for a reader that they are on the list now. */
+  private async tellConfirmed(email: string): Promise<void> {
+    try {
+      await this.runtime.messaging.command(newsletterConfirmedContract, {
+        email,
+      });
+    } catch {
+      // The reader is subscribed whether anyone hears of it or not, and an
+      // error may quote the address: it stays unlogged.
+      this.runtime.logger.warn("Newsletter confirmation was not passed on");
+    }
   }
 
   /** The brain's configured address: a request's Host is never mailed. */

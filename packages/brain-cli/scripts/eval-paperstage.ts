@@ -15,6 +15,7 @@ import {
   WAITLIST_PATH,
 } from "@brains/paperstage-intake";
 import type { IRuntimeStateNamespace } from "@brains/plugins";
+import { createSilentLogger } from "@brains/test-utils";
 import { z } from "@brains/utils/zod";
 
 /** Seed through the real ledgers, without reaching a newsletter provider. */
@@ -29,11 +30,13 @@ export async function seedPaperstageCounts(
     ).made(`talk-${age}`);
   }
   for (const i of [1, 2, 3]) {
-    await new PaidWaitlist({
+    const waitlist = new PaidWaitlist({
       state,
+      logger: createSilentLogger(),
       changeList: async (): Promise<"unavailable" | "done"> =>
         i === 1 ? "unavailable" : "done",
-    }).join(
+    });
+    await waitlist.join(
       new Request(`https://paperstage.test${WAITLIST_PATH}`, {
         method: "POST",
         headers: {
@@ -44,6 +47,8 @@ export async function seedPaperstageCounts(
       }),
       { remoteAddress: `198.51.${i}.7` },
     );
+    // Passed on after the answer: the counts are read once it is.
+    await waitlist.settled();
   }
 }
 

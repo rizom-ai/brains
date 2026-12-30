@@ -1,3 +1,5 @@
+import { machineSource } from "@brains/utils/state-machine";
+import { importMachine, tidyMachine } from "./import-machine";
 import {
   paperstageImportScript,
   pdfScript,
@@ -61,6 +63,8 @@ export const IMPORT_SAYS: Readonly<Record<string, string>> = {
     "These slides have no words to bring in: pictures aren't imported yet.",
   damaged:
     "This file couldn't be opened. It may be damaged; try exporting it again.",
+  "not-loaded":
+    "What reads your file didn't load. Check your connection, then choose the file again.",
   "too-long": `This deck has more words than one paperstage holds (${PASTE_MAX_LENGTH.toLocaleString("en-US")} characters). Export only the slides you need, and import those.`,
 };
 
@@ -257,25 +261,35 @@ export const IMPORT_SCRIPT: string = String.raw`
   const importScrim = document.querySelector("[data-import-scrim]");
   const importOffer = form.querySelector("[data-import-offer]");
   const importPart = (name) => importSheet?.querySelector("[data-import-" + name + "]");
+  const IMPORTING = ${machineSource(importMachine)};
+  let importing = "closed";
+  const importStep = (step) => {
+    const next = IMPORTING.next(importing, step);
+    if (next === undefined) return false;
+    importing = next;
+    return true;
+  };
+  // Stops the file being read; what is still said of an earlier one is not heard.
   let importStop = null;
   // Open, the sheet is all that can be reached: the start screen behind it
   // is inert, and closing gives the focus back to what opened it.
   const importModal = importSheet ? sheetModal(importSheet, importScrim, starter) : null;
   // Each state's own way on, where the focus goes when it shows.
   const IMPORT_FOCUS = { pick: "choose", reading: "stop", failed: "again" };
-  // One of the sheet's three states: choosing, reading, or why it could not.
-  const importShow = (state) => {
+  // The open sheet, as it stands: choosing, reading, or why it could not.
+  const importShow = () => {
     if (!importSheet) return;
     importModal?.open();
     for (const name of ["pick", "reading", "failed"]) {
       const part = importPart(name);
-      if (part) part.hidden = name !== state;
+      if (part) part.hidden = name !== importing;
     }
-    importPart(IMPORT_FOCUS[state])?.focus({ preventScroll: true });
+    importPart(IMPORT_FOCUS[importing])?.focus({ preventScroll: true });
   };
   const importHide = () => {
     importStop?.abort();
     importStop = null;
+    importStep("close");
     importModal?.close();
   };
   // Escape closes the sheet wherever the focus is; Tab stays in it.
@@ -288,10 +302,11 @@ export const IMPORT_SCRIPT: string = String.raw`
     } else keepFocusIn(importSheet, event);
   });
   const importFail = (reason) => {
+    if (!importStep("fail")) return;
     importStop = null;
     const said = importPart("said");
     if (said) said.textContent = IMPORT_SAYS[reason] ?? IMPORT_SAYS.damaged;
-    importShow("failed");
+    importShow();
   };
   const loadScript = (src) =>
     new Promise((resolve, reject) => {
@@ -302,10 +317,16 @@ export const IMPORT_SCRIPT: string = String.raw`
       document.head.append(script);
     });
   let importer = null;
-  const importerReady = () =>
-    (importer ??= window.PaperstageImport
+  const importerReady = () => {
+    const loading = (importer ??= window.PaperstageImport
       ? Promise.resolve(window.PaperstageImport)
-      : loadScript("${IMPORT_SCRIPT_PATH}").then(() => window.PaperstageImport));
+      : loadScript("${IMPORT_SCRIPT_PATH}").then(() => window.PaperstageImport ?? Promise.reject(new Error("No importer"))));
+    // One that did not load is loaded again for the next file.
+    loading.catch(() => {
+      if (importer === loading) importer = null;
+    });
+    return loading;
+  };
   // pdf.js reads a page's text as a stream it iterates, which Safari's streams
   // cannot be yet: each is given a reader that can.
   const iterableStreams = () => {
@@ -325,12 +346,21 @@ export const IMPORT_SCRIPT: string = String.raw`
     };
   };
   // pdf.js is large: it comes only for a PDF, with its worker beside it.
+  // A browser may remember that an address did not load: tried again, it is
+  // asked for by another.
+  let pdfTries = 0;
   const pdfjs = () =>
-    import("${PDF_SCRIPT_PATH}").then((pdf) => {
-      iterableStreams();
-      pdf.GlobalWorkerOptions.workerSrc = "${PDF_WORKER_PATH}";
-      return pdf;
-    });
+    import("${PDF_SCRIPT_PATH}" + (pdfTries > 0 ? "&again=" + pdfTries : "")).then(
+      (pdf) => {
+        iterableStreams();
+        pdf.GlobalWorkerOptions.workerSrc = "${PDF_WORKER_PATH}";
+        return pdf;
+      },
+      (error) => {
+        pdfTries += 1;
+        throw error;
+      },
+    );
   const importRead = (file) => {
     if (!file) return;
     const name = importPart("name");
@@ -339,43 +369,51 @@ export const IMPORT_SCRIPT: string = String.raw`
     if (meter) meter.style.width = "0";
     const progress = importPart("progress");
     if (progress) progress.textContent = "Opening…";
-    importShow("reading");
-    const pdf = /\.pdf$/i.test(file.name) || file.type === "application/pdf";
+    // Another file chosen lets go of the one being read.
+    importStop?.abort();
     const stop = new AbortController();
     importStop = stop;
+    importStep("read");
+    importShow();
+    const pdf = /\.pdf$/i.test(file.name) || file.type === "application/pdf";
+    const triesBefore = pdfTries;
+    const current = () => importStop === stop && !stop.signal.aborted;
+    const fail = (reason) => {
+      if (current()) importFail(reason);
+    };
     importerReady()
       .then((api) => {
-        if (!api) return importFail("unsupported");
-        if (file.size > api.maxBytes) return importFail("too-big");
+        if (!current()) return;
+        if (file.size > api.maxBytes) return fail("too-big");
         return file.arrayBuffer().then((buffer) =>
           api.importDeck(new Uint8Array(buffer), {
             name: file.name,
             signal: stop.signal,
             pdfjs,
             onProgress: (done, total) => {
+              if (!current()) return;
               if (meter) meter.style.width = Math.round((done / total) * 100) + "%";
               if (progress) progress.textContent = "Reading " + (pdf ? "page " : "slide ") + done + " of " + total + "…";
             },
           }),
         );
-      })
+      }, () => fail("not-loaded"))
       .then((result) => {
-        if (!result || stop.signal.aborted || importStop !== stop) return;
-        if (result.status === "failed") return importFail(result.reason);
+        if (!result || !current()) return;
+        // The importer calls a PDF damaged when pdf.js did not come.
+        if (result.status === "failed") return fail(pdfTries > triesBefore ? "not-loaded" : result.reason);
         if (result.status !== "read") return;
-        if (result.deck.outline.length > ${PASTE_MAX_LENGTH}) return importFail("too-long");
-        importStop = null;
+        if (result.deck.outline.length > ${PASTE_MAX_LENGTH}) return fail("too-long");
+        importStep("finish");
         importHide();
         close();
-        text.value = result.deck.outline;
+        putOutline(result.deck.outline, "bring");
         edited = false;
         text.scrollTop = 0;
         play();
         importOffered(result.deck);
       })
-      .catch(() => {
-        if (importStop === stop) importFail("damaged");
-      });
+      .catch(() => fail("damaged"));
   };
   // What came in, and what did not, over the outline.
   const importOffered = (deck) => {
@@ -391,12 +429,12 @@ export const IMPORT_SCRIPT: string = String.raw`
     importOffer.hidden = false;
     importOffer.dataset.slides = String(deck.slides);
     // A new deck is not tidied yet, whatever the last one was.
-    untidied = null;
-    tidyMark(false);
+    tidyStep("arrive");
     tidying(false, "Sends this outline to be tidied. Put mine back undoes it.");
   };
+  // Kept as it is, whatever is still on its way for it.
   importOffer?.querySelector("[data-import-keep]")?.addEventListener("click", () => {
-    importOffer.hidden = true;
+    if (tidyStep("keep")) importOffer.hidden = true;
   });
   // Tidy it into layers: the outline sent once, rearranged, and the visitor's
   // own kept to put back.
@@ -406,9 +444,15 @@ export const IMPORT_SCRIPT: string = String.raw`
   const tidySaid = tidySheet?.querySelector("[data-tidy-said]");
   const tidyUndo = tidySheet?.querySelector("[data-tidy-undo]");
   const tidyBack = importOffer?.querySelector("[data-tidy-back]");
-  let untidied = null;
   ${TIDY_MARKS}
-  const tidyMark = (done) =>
+  const TIDYING = ${machineSource(tidyMachine)};
+  let tidy = "none";
+  // The last ask: what is still said of an earlier one is not heard.
+  let tidyAsk = 0;
+  const tidyStep = (step) => {
+    const next = TIDYING.next(tidy, step);
+    if (next === undefined) return false;
+    tidy = next;
     tidyMarks(
       {
         line: importOffer?.querySelector("[data-import-line]"),
@@ -418,8 +462,10 @@ export const IMPORT_SCRIPT: string = String.raw`
         go: tidyGo,
         undo: tidyUndo,
       },
-      done,
+      tidy === "tidied",
     );
+    return true;
+  };
   const tidyShow = (open) => {
     if (tidySheet) tidySheet.hidden = !open;
     if (importScrim) importScrim.hidden = !open;
@@ -429,56 +475,42 @@ export const IMPORT_SCRIPT: string = String.raw`
     if (tidySaid) tidySaid.textContent = say;
   };
   const TIDY_FRONT = /^---\n[\s\S]*?\n---\n*/;
-  const tidied = (outline) => {
-    untidied = text.value;
+  const tidied = (ask, outline) => {
+    if (ask !== tidyAsk || !tidyStep("finish")) return;
     const front = TIDY_FRONT.exec(text.value)?.[0] ?? "";
-    replaceAll(front + outline.trim() + "\n");
-    tidyMark(true);
+    replaceAll(front + outline.trim() + "\n", "write");
     tidying(false, "Tidied. Change anything; Put mine back returns the deck as it came in.");
     // The result, at once: the sheet closes and the card says it is tidied.
     tidyShow(false);
     if (importOffer) importOffer.hidden = false;
   };
-  const waitTidied = (id, since, started) =>
-    new Promise((resolve) => setTimeout(resolve, 3000))
-      .then(() => fetch("${TIDY_PATH}/" + id, { cache: "no-store" }))
-      .then(
-        (response) => (response.ok ? response.json() : { status: "failed" }),
-        () => ({ status: "offline" }),
-      )
-      .then((answer) => {
-        if (answer.status === "tidied" && typeof answer.outline === "string") return tidied(answer.outline);
-        if (answer.status === "failed" || answer.status === "tidied") return tidying(false, TIDY_SAYS.failed);
-        if (Date.now() - since > WAIT_LIMIT_MS) return tidying(false, TIDY_SAYS.stalled);
-        const begun = answer.status === "tidying" ? (started ?? Date.now()) : started;
-        if (answer.status !== "offline") tidying(true, waitSay(answer, "Tidying", begun ?? Date.now(), Date.now()));
-        return waitTidied(id, since, begun);
-      });
+  const notTidied = (ask, say) => {
+    if (ask === tidyAsk && tidyStep("fail")) tidying(false, say ?? TIDY_SAYS.failed);
+  };
+  const waitTidied = (ask, id) =>
+    followJob("${TIDY_PATH}/" + id, Date.now(), (answer, begun) => {
+      if (ask === tidyAsk && tidy === "tidying") tidying(true, waitSay(answer, "Tidying", begun ?? Date.now(), Date.now()));
+    }).then(({ state, answer }) =>
+      typeof answer?.outline === "string" ? tidied(ask, answer.outline) : notTidied(ask, TIDY_SAYS[state]),
+    );
   tidyGo?.addEventListener("click", () => {
     const outline = text.value.replace(TIDY_FRONT, "").trim();
     if (!outline) return tidying(false, TIDY_SAYS.invalid);
+    if (!tidyStep("ask")) return;
+    const ask = (tidyAsk += 1);
     tidying(true, "Tidying… this takes about a minute.");
-    fetch("${TIDY_PATH}", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ outline, stage: named() }),
-    })
-      .then((response) => response.json().then((answer) => ({ ok: response.ok, answer })))
+    askJob("${TIDY_PATH}", { outline, stage: named() })
       .then(({ ok, answer }) => {
-        if (!ok) return tidying(false, TIDY_SAYS[answer.error] ?? TIDY_SAYS.failed);
-        return waitTidied(answer.id, Date.now());
+        if (!ok) return notTidied(ask, TIDY_SAYS[answer.error]);
+        return waitTidied(ask, answer.id);
       })
-      .catch(() => tidying(false, TIDY_SAYS.failed));
+      .catch(() => notTidied(ask));
   });
-  const putBack = () => {
-    if (untidied === null) return;
-    replaceAll(untidied);
-    untidied = null;
-    tidyMark(false);
-    tidying(false, "Your deck is back as it came in.");
-  };
-  tidyUndo?.addEventListener("click", putBack);
-  tidyBack?.addEventListener("click", putBack);
+  afterPutBack.push(() => {
+    if (tidyStep("putBack")) tidying(false, "Your deck is back as it came in.");
+  });
+  tidyUndo?.addEventListener("click", putMineBack);
+  tidyBack?.addEventListener("click", putMineBack);
   importOffer?.querySelector("[data-tidy-open]")?.addEventListener("click", () => tidyShow(true));
   tidySheet?.querySelector("[data-tidy-close]")?.addEventListener("click", () => tidyShow(false));
   importScrim?.addEventListener("click", () => tidyShow(false));
@@ -491,8 +523,9 @@ export const IMPORT_SCRIPT: string = String.raw`
   // A phone opens the sheet first; a desktop picks the file at once.
   form.querySelector("[data-import-open]")?.addEventListener("click", () => {
     const phone = window.matchMedia?.("(max-width: 700px)").matches ?? true;
-    if (phone) importShow("pick");
-    else choose();
+    if (!phone) return choose();
+    importStep("open");
+    importShow();
   });
   importPart("choose")?.addEventListener("click", choose);
   importPart("again")?.addEventListener("click", choose);

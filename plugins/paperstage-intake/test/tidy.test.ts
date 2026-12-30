@@ -4,6 +4,7 @@ import type { TidyOutlineInput } from "@brains/paperstage-format";
 import { z } from "@brains/utils/zod";
 import { PAID_CALL_COST_MICRO_USD } from "../src/paid-calls";
 import { fakeBudget } from "./paid";
+import { untilStopped } from "./wrapped-state";
 import {
   OutlineWriting,
   WRITE_LIMITS,
@@ -16,25 +17,35 @@ const ORIGIN = "https://paperstage.test";
 const OUTLINE =
   "# Quarterly review\n\n## Revenue grew 12%\n\n- North\n- South\n";
 
-function setup(budgetUsd = 5): {
+function setup(
+  budgetUsd = 5,
+  stopsOnceQueued = false,
+): {
   tidying: OutlineTidying;
+  /** The brain started again, over the state and the queue it left. */
+  restarted: () => OutlineTidying;
   writing: OutlineWriting;
   queued: TidyOutlineInput[];
   jobs: Map<string, OutlineJob>;
   paid: ReturnType<typeof fakeBudget>;
 } {
-  const state = createMemoryRuntimeStateNamespace();
+  const kept = createMemoryRuntimeStateNamespace();
+  const { state, stop } = untilStopped(kept);
+  const keys = new Map<string, string>();
   const paid = fakeBudget(budgetUsd);
   const queued: TidyOutlineInput[] = [];
   const jobs = new Map<string, OutlineJob>();
   const tidyRuntime: TidyRuntime = {
-    queue: async (input): Promise<string> => {
+    queue: async (input, key): Promise<string> => {
       queued.push(input);
       const id = `job-${queued.length}`;
       jobs.set(id, { status: "pending", result: null, ahead: 1 });
+      keys.set(key, id);
+      if (stopsOnceQueued) stop();
       return id;
     },
     job: async (id): Promise<OutlineJob | null> => jobs.get(id) ?? null,
+    keyed: async (key): Promise<string | undefined> => keys.get(key),
     state,
     paid,
   };
@@ -42,11 +53,14 @@ function setup(budgetUsd = 5): {
   const writeRuntime: OutlineRuntime = {
     queue: async (): Promise<string> => "write-job",
     job: async (): Promise<OutlineJob | null> => null,
+    keyed: async (): Promise<string | undefined> => undefined,
     state,
     paid,
   };
   return {
     tidying: new OutlineTidying(tidyRuntime, () => 1_000_000),
+    restarted: () =>
+      new OutlineTidying({ ...tidyRuntime, state: kept }, () => 1_000_000),
     writing: new OutlineWriting(writeRuntime, () => 1_000_000),
     queued,
     jobs,
@@ -140,6 +154,34 @@ describe("tidying an outline into layers", () => {
     );
     expect(empty.status).toBe(400);
     expect(queued).toEqual([]);
+  });
+
+  it("finds the tidying again after the brain stopped right after queueing it, and pays for it once", async () => {
+    const s = setup(5, true);
+    const sent = (): Request =>
+      post("/paperstage/tidy", {
+        outline: OUTLINE,
+        stage: "paper",
+        ask: "a1".repeat(16),
+      });
+    const peer = { remoteAddress: "203.0.113.5" };
+    await expect(s.tidying.start(sent(), peer)).rejects.toThrow(
+      "The brain stopped",
+    );
+    const tidying = s.restarted();
+    const { id } = await read(await tidying.start(sent(), peer));
+    expect(s.queued).toHaveLength(1);
+    expect(s.paid.charged()).toBe(PAID_CALL_COST_MICRO_USD.tidy);
+    s.jobs.set("job-1", {
+      status: "completed",
+      result: { outline: "# Quarterly review\n" },
+      ahead: 0,
+    });
+    expect(
+      await read(
+        await tidying.progress(new Request(`${ORIGIN}/paperstage/tidy/${id}`)),
+      ),
+    ).toMatchObject({ status: "tidied" });
   });
 
   it("knows no tidying it did not start", async () => {

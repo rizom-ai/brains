@@ -1,4 +1,3 @@
-import { randomBytes } from "node:crypto";
 import { assetRefSchema, type AssetRef } from "@brains/assets";
 import {
   DRAWN_PIECE_ID,
@@ -7,6 +6,7 @@ import {
   familyDrawingFrom,
   familyDrawingUrl,
   drawPieceJobContract,
+  redrawPieceJobContract,
   withCurrentFlatTones,
   type DrawPieceInput,
 } from "@brains/paperstage-format";
@@ -19,8 +19,14 @@ import type {
   WebRouteTransportContext,
 } from "@brains/sdk/internal/interface-runtime";
 import type { DrawAccess } from "./access";
+import { idOfAsk } from "./asked-jobs";
 import { DrawRecords } from "./draw-records";
-import { jobPlaceOf, type JobPlace } from "./job-place";
+import {
+  findKeyed,
+  jobPlaceOf,
+  type FindKeyed,
+  type JobPlace,
+} from "./job-place";
 import { busPaidCalls, type PaidCalls } from "./paid-calls";
 import { PASTE_PAGE_PATH } from "./state";
 import {
@@ -38,10 +44,15 @@ export const DRAWN_PATH: string = DRAWN_PIECE_PATH;
 /** How many pieces one network may have drawn in an hour; the brain draws as many as its budget pays for. */
 export const DRAW_LIMITS: VisitorLimits = { perAskerPerHour: 6 };
 
+/** The email gate a drawing goes through: who asks, and their day's count. */
+export type DrawGate = Pick<DrawAccess, "drawerOf" | "take" | "refund">;
+
 /** What drawing takes: a queue for the job, the pieces it saved, and a ledger. */
 export interface DrawRuntime {
-  /** Queue a draw; its job id. */
+  /** Queue a draw under its piece's id; its job id. */
   queue(input: DrawPieceInput): Promise<string>;
+  /** The job queued under a drawing's id, drawn new or in another family. */
+  readonly keyed: FindKeyed;
   /** Where a queued draw's job stands; null once it is gone. */
   jobPlace(jobId: string): Promise<JobPlace | null>;
   /** A drawn piece's stored content, read at public scope, if it is there. */
@@ -59,6 +70,7 @@ export function drawRuntime(runtime: ServiceRuntime): DrawRuntime {
       runtime.jobs.enqueue(drawPieceJobContract, input, {
         options: {
           source: "paperstage-draw",
+          deduplicationKey: input.id,
           // Each draw costs money: a failed one is not drawn again.
           maxRetries: 0,
           // A visitor is watching it come: it goes before background work.
@@ -66,6 +78,10 @@ export function drawRuntime(runtime: ServiceRuntime): DrawRuntime {
           metadata: { operationType: "content_operations" },
         },
       }),
+    keyed: findKeyed(runtime.jobs, [
+      drawPieceJobContract.type,
+      redrawPieceJobContract.type,
+    ]),
     jobPlace: (jobId) => jobPlaceOf(runtime.jobs, jobId),
     storedPiece: async (id) =>
       (
@@ -85,19 +101,20 @@ export function drawRuntime(runtime: ServiceRuntime): DrawRuntime {
  * Drawing pieces on request: a visitor describes one, the brain draws it in
  * their stage's style, and the page polls until it is there. Each draw costs
  * money, so every one is counted against its network's hour and the brain's
- * day before it is queued, and never retried.
+ * day before it is queued, and never retried; one sent again under the same
+ * name is followed, not drawn twice.
  */
 export class PieceDrawing {
   private readonly ledger: VisitorLedger;
   private readonly draws: DrawRecords;
   private readonly runtime: DrawRuntime;
   private readonly now: () => number;
-  private readonly access: DrawAccess | undefined;
+  private readonly access: DrawGate | undefined;
 
   constructor(
     runtime: DrawRuntime,
     now: () => number = Date.now,
-    access?: DrawAccess,
+    access?: DrawGate,
   ) {
     this.runtime = runtime;
     this.now = now;
@@ -114,6 +131,7 @@ export class PieceDrawing {
       {
         jobStatus: async (jobId): Promise<string | null> =>
           (await runtime.jobPlace(jobId))?.status ?? null,
+        keyed: runtime.keyed,
         drawn: async (id): Promise<boolean> =>
           (await runtime.storedPiece(id)) !== null,
       },
@@ -142,7 +160,7 @@ export class PieceDrawing {
     const network = visitorNetwork(request, transport, DRAW_PATH);
     if (network instanceof Response) return network;
     const body: unknown = await request.json().catch(() => null);
-    const id = `drawn-${randomBytes(10).toString("hex")}`;
+    const id = idOfAsk("drawn", body);
     const input = drawPieceInputSchema.safeParse({
       ...(typeof body === "object" && body),
       id,
@@ -153,18 +171,22 @@ export class PieceDrawing {
       ? await this.access.drawerOf(request)
       : undefined;
     if (this.access && !person) return answer(401, { error: "email-needed" });
-    const countedAt = this.now();
-    if (this.access && person && (await this.access.take(person)) !== "allowed")
-      return answer(429, { error: "allowance" });
-    const giveBack = async (): Promise<void> => {
-      if (this.access && person) await this.access.refund(person, countedAt);
-    };
+    if (!(await this.draws.ask(id)))
+      return answer(202, { id, status: "drawing" });
+    if (this.access && person) {
+      const countedAt = this.now();
+      if ((await this.access.take(person)) !== "allowed") {
+        await this.draws.refused(id);
+        return answer(429, { error: "allowance" });
+      }
+      await this.draws.counted(id, person, countedAt);
+    }
     const admitted = await this.ledger.admit(
       network,
       input.data.kind === "strip" ? "strip" : "piece",
     );
     if (admitted.status !== "allowed") {
-      await giveBack();
+      await this.draws.refused(id);
       return answer(429, { error: admitted.status });
     }
     // A brain without the drawing package queues nothing.
@@ -174,10 +196,10 @@ export class PieceDrawing {
       .catch(() => undefined);
     if (!jobId) {
       await this.ledger.settle(admitted.leaseId, 0);
-      await giveBack();
+      await this.draws.refused(id);
       return answer(503, { error: "unavailable" });
     }
-    await this.draws.queued(id, jobId, person);
+    await this.draws.queued(id, jobId);
     return answer(202, { id, status: "drawing" });
   }
 
@@ -185,8 +207,7 @@ export class PieceDrawing {
   async progress(request: Request): Promise<Response> {
     const id = new URL(request.url).pathname.slice(DRAW_PATH.length + 1);
     if (!servedUrl(id)) return answer(404, { error: "not-found" });
-    const draw = await this.draws.get(id);
-    if (!draw) return answer(404, { error: "not-found" });
+    if (!(await this.draws.get(id))) return answer(404, { error: "not-found" });
     if (await this.runtime.storedPiece(id))
       return answer(200, {
         id,
@@ -197,7 +218,8 @@ export class PieceDrawing {
     if ((await this.draws.settle(id)) === "failed")
       return answer(200, { id, status: "failed" });
     // Waiting for a slot: the page says how many are ahead.
-    const place = draw.jobId ? await this.runtime.jobPlace(draw.jobId) : null;
+    const jobId = (await this.draws.get(id))?.jobId;
+    const place = jobId ? await this.runtime.jobPlace(jobId) : null;
     if (place?.status === "pending")
       return answer(200, { id, status: "waiting", ahead: place.ahead });
     return answer(200, { id, status: "drawing" });

@@ -1,4 +1,4 @@
-import { type FormInboxActions } from "@brains/forms";
+import type { FormInboxAction, FormInboxActions } from "@brains/forms";
 import { slugify } from "@brains/utils/string-utils";
 import {
   internalFullScope,
@@ -9,14 +9,23 @@ import {
   claimedPaperstageId,
   paperstageClaimSchema,
   claimEmail,
+  askEdited,
+  galleryAsk,
   reviewAgain,
   keptClaim,
   paperstageClaimTarget,
   unclaimedReview,
   type PaperstageClaim,
 } from "./claim";
-import { type EditRuntime } from "./edit";
+import { versionOf, type EditRuntime } from "./edit";
 import { pastedPaperstageSchema, type PastedPaperstage } from "./paste";
+import {
+  galleryMachine,
+  galleryPlaceOf,
+  keptForGood,
+  lifetimeOf,
+} from "./pasted-machine";
+import { eachApart } from "./maintenance";
 import { CLAIM_ID_PREFIX, PASTE_PAGE_PATH, keyOf } from "./state";
 import { personKey } from "./access";
 import type { PaperstageUse } from "./use";
@@ -86,33 +95,49 @@ export function editRuntime(
       await use?.count("edited").catch(() => undefined);
       return true;
     },
-    reviewAgain: async (id): Promise<void> => {
+    reviewAgain: async (id, at): Promise<boolean> => {
       const claim = await reviewedClaim(runtime, id);
       const key = keyOf(id);
       if (!claim) {
         // No one claimed it: a to-do of its own, opened again on later edits.
-        if (key)
-          await runtime.entityWrites.createEntity({
-            entity: {
-              id: `${CLAIM_ID_PREFIX}-review-${key}`,
-              entityType: "paperstage-claim",
-              visibility: "restricted",
-              ...unclaimedReview(
-                id,
-                `${PASTE_PAGE_PATH}/${key}`,
-                new Date().toISOString(),
-              ),
-            },
-          });
-        return;
+        if (!key) return false;
+        await runtime.entityWrites.createEntity({
+          entity: {
+            id: `${CLAIM_ID_PREFIX}-review-${key}`,
+            entityType: "paperstage-claim",
+            visibility: "restricted",
+            ...unclaimedReview(id, `${PASTE_PAGE_PATH}/${key}`, at),
+          },
+        });
+        return true;
       }
-      await runtime.entityWrites.updateEntity({
-        entity: { ...claim, ...reviewAgain(claim) },
+      const opened = await runtime.entityWrites.updateEntity({
+        entity: { ...claim, ...reviewAgain(claim, at) },
         options: {
           expectedContentHash: claim.contentHash,
           carriesNoReadContent: true,
         },
       });
+      // One that was open already is left as it is, which is no refusal.
+      return opened.skipReason !== "content-conflict";
+    },
+    askEdited: async (id, at): Promise<void> => {
+      const asking = (
+        await allClaims(runtime, "an edited paperstage's to-do says so")
+      ).filter(
+        (claim) => claimedPaperstageId(claim) === id && galleryAsk(claim)?.open,
+      );
+      await Promise.all(
+        asking.map((claim) =>
+          runtime.entityWrites.updateEntity({
+            entity: { ...claim, ...askEdited(claim, at) },
+            options: {
+              expectedContentHash: claim.contentHash,
+              carriesNoReadContent: true,
+            },
+          }),
+        ),
+      );
     },
     claimantsOf: async (id): Promise<string[]> =>
       (await allClaims(runtime, "a paperstage is kept by one address"))
@@ -153,7 +178,27 @@ export function editRuntime(
   };
 }
 
-/** Removes pasted paperstage whose time ran out without a claim. */
+/** Take the end off a paperstage's record, if it names one. Safe to repeat. */
+async function dropEnd(
+  runtime: IntakeWrites,
+  paperstage: PastedPaperstage,
+): Promise<boolean> {
+  if (paperstage.metadata.expiresAt === undefined) return true;
+  const result = await runtime.entityWrites.updateEntity({
+    entity: keptForGood(paperstage),
+    options: {
+      expectedContentHash: paperstage.contentHash,
+      carriesNoReadContent: true,
+    },
+  });
+  return !result.skipped;
+}
+
+/**
+ * Removes pasted paperstages whose time ran out with no claim. One that was
+ * published stays, and its record's end goes, so that it also stays when it
+ * is taken back to a draft.
+ */
 export async function removeExpired(
   runtime: IntakeWrites,
   signal: AbortSignal,
@@ -167,18 +212,22 @@ export async function removeExpired(
     },
   });
   let removed = 0;
-  for (const entity of entities) {
-    signal.throwIfAborted();
-    if (!keyOf(entity.id)) continue;
+  await eachApart(entities, signal, async (entity) => {
+    if (!keyOf(entity.id)) return;
     const parsed = pastedPaperstageSchema.safeParse(entity);
-    if (!parsed.success || !expired(parsed.data, now)) continue;
+    if (!parsed.success) return;
+    if (lifetimeOf(parsed.data) === "kept") {
+      await dropEnd(runtime, parsed.data);
+      return;
+    }
+    if (!expired(parsed.data, now)) return;
     await runtime.entityWrites.deleteEntity({
       entityType: "paperstage",
       id: entity.id,
       options: { expectedContentHash: entity.contentHash },
     });
     removed++;
-  }
+  });
   return removed;
 }
 
@@ -200,17 +249,7 @@ export async function applyClaim(
   const paperstage = paperstageId
     ? await readPasted(runtime, paperstageId)
     : null;
-  if (!paperstage) return false;
-  if (paperstage.metadata.expiresAt === undefined) return true;
-  const { expiresAt: _kept, ...metadata } = paperstage.metadata;
-  const result = await runtime.entityWrites.updateEntity({
-    entity: { ...paperstage, metadata },
-    options: {
-      expectedContentHash: paperstage.contentHash,
-      carriesNoReadContent: true,
-    },
-  });
-  return !result.skipped;
+  return paperstage ? dropEnd(runtime, paperstage) : false;
 }
 
 /** Claims whose paperstage still expire, applied again: a claim stored while its
@@ -228,14 +267,20 @@ export async function applyClaims(
       },
     },
   });
-  for (const claim of claims) {
-    signal.throwIfAborted();
-    await applyClaim(runtime, claim.id);
-  }
+  await eachApart(claims, signal, (claim) => applyClaim(runtime, claim.id));
 }
 
-/** The Inbox action that shows a claimed paperstage in the gallery. */
-const SHOW_IN_GALLERY = { id: "show-in-gallery", label: "Show in the gallery" };
+/**
+ * The Inbox action that shows a claimed paperstage in the gallery, as it is
+ * now: its id names the version, so an approval given for another shows
+ * nothing.
+ */
+function showInGallery(paperstage: PastedPaperstage): FormInboxAction {
+  return {
+    id: `show-in-gallery-${versionOf(paperstage)}`,
+    label: "Show in the gallery",
+  };
+}
 
 /** A slug no published paperstage has yet: the title's, numbered when taken. */
 async function freeSlug(runtime: IntakeReads, title: string): Promise<string> {
@@ -259,10 +304,12 @@ async function waitingToShow(
   runtime: IntakeReads,
   claim: PaperstageClaim,
 ): Promise<PastedPaperstage | null> {
-  if (!claimAsksGallery(claim)) return null;
+  const ask = galleryAsk(claim);
+  if (!ask) return null;
   const id = claimedPaperstageId(claim);
   const paperstage = id ? await readPasted(runtime, id) : null;
-  return paperstage && paperstage.metadata.status !== "published"
+  return paperstage &&
+    galleryMachine.can(galleryPlaceOf(paperstage, ask), "show")
     ? paperstage
     : null;
 }
@@ -270,6 +317,8 @@ async function waitingToShow(
 /**
  * The owner's approval of a gallery ask: the claimed paperstage is published,
  * public under a slug of its own and kept for good, and the to-do is done.
+ * Only the version the to-do offered: one edited since stays as it is, and
+ * its to-do offers the new version.
  */
 export function galleryActions(
   runtime: IntakeWrites,
@@ -277,19 +326,20 @@ export function galleryActions(
   return {
     offered: async (
       claims,
-    ): Promise<ReadonlyMap<string, (typeof SHOW_IN_GALLERY)[]>> => {
+    ): Promise<ReadonlyMap<string, FormInboxAction[]>> => {
       const waiting = await Promise.all(
-        claims.map(async (claim) =>
-          (await waitingToShow(runtime, claim)) ? [claim.id] : [],
-        ),
+        claims.map(async (claim): Promise<[string, FormInboxAction[]][]> => {
+          const paperstage = await waitingToShow(runtime, claim);
+          return paperstage ? [[claim.id, [showInGallery(paperstage)]]] : [];
+        }),
       );
-      return new Map(waiting.flat().map((id) => [id, [SHOW_IN_GALLERY]]));
+      return new Map(waiting.flat());
     },
     take: async (claim, actionId): Promise<boolean> => {
-      if (actionId !== SHOW_IN_GALLERY.id) return false;
       const paperstage = await waitingToShow(runtime, claim);
-      if (!paperstage) return false;
-      const { expiresAt: _kept, ...metadata } = paperstage.metadata;
+      if (!paperstage || actionId !== showInGallery(paperstage).id)
+        return false;
+      const { metadata } = keptForGood(paperstage);
       const shown = await runtime.entityWrites.updateEntity({
         entity: {
           ...paperstage,

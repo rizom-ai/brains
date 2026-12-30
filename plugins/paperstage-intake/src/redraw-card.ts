@@ -84,12 +84,13 @@ export const REDRAW_SCRIPT: string = `
     if (ids.length === 0) return Promise.resolve();
     ids.forEach((id) => asked.add(id));
     return fetch("${DRAWINGS_PATH}?ids=" + ids.map(encodeURIComponent).join(","), { cache: "no-store" })
-      .then((response) => (response.ok ? response.json() : { pieces: {} }))
+      .then((response) => (response.ok ? response.json() : Promise.reject(response.status)))
       .then(({ pieces }) => {
         Object.assign(families, pieces);
         if (Object.keys(pieces).length > 0) refreshPreview();
         else showRedraw();
       })
+      // Not answered, they are asked about again when the outline plays next.
       .catch(() => ids.forEach((id) => asked.delete(id)));
   };
   const needing = (family) =>
@@ -118,21 +119,6 @@ export const REDRAW_SCRIPT: string = `
     if (families[from]) families[from].drawings[family] = url;
     refreshPreview();
   };
-  // Asks while the job is alive (WAIT_LOGIC): a queue of visitors' drawings
-  // can keep a redraw waiting for its turn for minutes.
-  const waitDrawing = (id, since) =>
-    new Promise((resolve) => setTimeout(resolve, 3000))
-      .then(() => fetch("${DRAW_PATH}/" + id, { cache: "no-store" }))
-      .then(
-        (response) => (response.ok ? response.json() : { status: "failed" }),
-        () => ({ status: "offline" }),
-      )
-      .then((answer) => {
-        if (answer.status === "drawn") return answer.url;
-        if (answer.status === "failed" || Date.now() - since > WAIT_LIMIT_MS) return null;
-        return waitDrawing(id, since);
-      })
-      .catch(() => null);
   const redraw = (family) => {
     const ids = needing(family);
     if (ids.length === 0) return showRedraw();
@@ -160,6 +146,7 @@ export const REDRAW_SCRIPT: string = `
         answer.drawings.filter((one) => one.status === "drawn").forEach((one) => drawingArrived(family, one.from, one.url));
         let done = 0;
         let failed = 0;
+        let stalled = 0;
         const total = coming.length;
         const progress = () => {
           if (redrawing === family && total > 0) redrawTell("Drawing " + total + " as " + FAMILY_AS[family] + "… " + done + " of " + total + " done");
@@ -167,9 +154,12 @@ export const REDRAW_SCRIPT: string = `
         progress();
         return Promise.all(
           coming.map((one) =>
-            waitDrawing(one.id, Date.now()).then((url) => {
+            // A queue of visitors' drawings can keep a redraw waiting for its
+            // turn for minutes.
+            followJob("${DRAW_PATH}/" + one.id, Date.now()).then(({ state, answer }) => {
               done += 1;
-              if (url) drawingArrived(family, one.from, url);
+              if (answer?.url) drawingArrived(family, one.from, answer.url);
+              else if (state === "stalled") stalled += 1;
               else failed += 1;
               progress();
             }),
@@ -177,6 +167,8 @@ export const REDRAW_SCRIPT: string = `
         ).then(() => {
           redrawing = null;
           if (answer.stopped) return redrawTell(DRAW_SAYS[answer.stopped] ?? DRAW_SAYS.failed);
+          // One that may still come is not said to be uncounted.
+          if (stalled > 0) return redrawTell(DRAW_SAYS.stalled);
           if (failed > 0) return redrawTell(failed === 1 ? DRAW_SAYS.failed : failed + " didn't work; they aren't counted. Try again.");
           showRedraw();
         });

@@ -1,4 +1,10 @@
 import type { AskSourcesDetail } from "@brains/contracts/chat";
+import type {
+  NetworkLights,
+  NetworkTurn,
+  networkLightsMachine,
+  networkTurnMachine,
+} from "./network-lights-machine";
 
 /** Inline in story.js. Keep the SVG's real route as the centreline for both
  * directions of travel. Batch the tiny branches by weight, not one DOM node
@@ -253,10 +259,13 @@ export function spaceNetwork(
 }
 
 /** The room kit owns source matching and lending the drawing to a phone.
- * This page adds the question stem and temporary inspection over its matches. */
+ * This page adds the question stem and temporary inspection over its matches.
+ * Sent as text, it borrows nothing: what it uses is handed to it. */
 export function listenToNetwork(
   fan: typeof fanNetwork,
   space: typeof spaceNetwork,
+  turns: Pick<typeof networkTurnMachine, "can" | "next">,
+  lights: Pick<typeof networkLightsMachine, "can" | "next">,
 ): void {
   const starters = document.querySelector("[data-kept-questions]");
   if (starters) {
@@ -488,17 +497,24 @@ export function listenToNetwork(
   });
   const sources = new Map<string, string>();
   let conversation: AskSourcesDetail["sources"] = [];
-  let saved: Element | null = null;
+  let lighting: NetworkLights = "conversation";
+  function light(step: Parameters<typeof lights.next>[1]): void {
+    lighting = lights.next(lighting, step) ?? lighting;
+  }
+  function openedAnswer(): Element | null {
+    return document.querySelector("details[data-ask-answer][open]");
+  }
   // Web Chat can announce the sources before React commits the rows. Resolve
   // the owning reply at interaction time, not when the event arrives.
   function activeAnswer(): Element | null {
+    const saved = lighting === "saved" ? openedAnswer() : null;
     if (saved) return saved;
     const replies = host?.querySelectorAll(".guest-assistant");
     return replies?.[replies.length - 1] ?? host;
   }
   let pinned: HTMLElement | null = null;
   let anchor: Element | null = null;
-  let asking = false;
+  let turn: NetworkTurn = "resting";
   let captionKey = "";
   // Without script the marks are ordinary profile links. With the drawing
   // active they toggle inspection; the caption carries the profile link.
@@ -551,7 +567,8 @@ export function listenToNetwork(
   // phone sheet the composer is below the scrolling answer: stop at the dock.
   function connect(): void {
     if (!stem) return;
-    const from = asking ? host?.querySelector(".prompt-row") : anchor;
+    const from =
+      turn === "asking" ? host?.querySelector(".prompt-row") : anchor;
     const box = stem.getBoundingClientRect();
     const start = from?.getBoundingClientRect();
     const narrow = window.matchMedia("(max-width: 60rem)").matches;
@@ -560,7 +577,7 @@ export function listenToNetwork(
     if (
       !start?.height ||
       !box.width ||
-      (!asking && narrow) ||
+      (turn !== "asking" && narrow) ||
       (!narrow &&
         (y < 0 ||
           y > window.innerHeight ||
@@ -614,7 +631,7 @@ export function listenToNetwork(
         anchor ??= item;
       }
     }
-    layer?.classList.toggle("tracing", !!anchor && !asking);
+    layer?.classList.toggle("tracing", !!anchor && turn !== "asking");
     connect();
     // Do not replace a profile link between pointer-down and click.
     const key = `${id ?? ""}:${local}:${mark === pinned}`;
@@ -664,7 +681,7 @@ export function listenToNetwork(
     if (!(event instanceof window.CustomEvent)) return;
     const detail: AskSourcesDetail = event.detail;
     conversation = detail.sources;
-    saved = null;
+    light("converse");
     fold(true);
   });
   document.addEventListener("ask:cited", (event) => {
@@ -682,7 +699,7 @@ export function listenToNetwork(
         sources.set(source.id, "");
     }
     const local = [...sources.values()].includes("");
-    if (!saved) {
+    if (lighting === "conversation") {
       const names = marks
         .filter((mark) => lit.has(mark.dataset["brain"] ?? ""))
         .map((mark) => mark.querySelector("a")?.getAttribute("aria-label"));
@@ -703,8 +720,8 @@ export function listenToNetwork(
     );
   }
   document.addEventListener("ask:lent", () => {
-    if (!saved) return;
-    saved = null;
+    if (!lights.can(lighting, "close")) return;
+    light("close");
     cite(conversation);
   });
   document.addEventListener(
@@ -715,7 +732,8 @@ export function listenToNetwork(
         !event.target.hasAttribute("data-ask-answer")
       )
         return;
-      saved = document.querySelector("details[data-ask-answer][open]");
+      const saved = openedAnswer();
+      light(saved ? "open" : "close");
       if (!saved) return cite(conversation);
       try {
         cite(JSON.parse(saved.getAttribute("data-ask-answer") ?? "[]"));
@@ -822,23 +840,24 @@ export function listenToNetwork(
   // lazy-loaded submission. It goes away on streaming, failure or stop.
   new window.MutationObserver(() => {
     watchComposer();
-    const pending = !!host.querySelector(".brain-box-waiting");
+    const waiting = host.querySelector(".brain-box-waiting");
+    const next = turns.next(turn, waiting ? "ask" : "settle");
     // The completion event can precede React removing the waiting row.
     // Only the start of a new turn should unfold the map again.
-    if ((pending && !asking) || !host.querySelector(".guest-message"))
+    if (next === "asking" || !host.querySelector(".guest-message"))
       toggle.removeAttribute("aria-expanded");
-    if (pending === asking) return;
-    asking = pending;
-    layer.classList.toggle("asking", asking);
-    if (asking) {
-      saved = null;
+    if (!next) return;
+    turn = next;
+    layer.classList.toggle("asking", turn === "asking");
+    if (turn === "asking") {
+      light("converse");
       conversation = [];
       cite(conversation);
     }
     connect();
   }).observe(host, { childList: true, subtree: true });
   const follow = (): void => {
-    if (asking || anchor) connect();
+    if (turn === "asking" || anchor) connect();
   };
   document.addEventListener("scroll", follow, true);
   window.addEventListener("resize", follow);

@@ -6,6 +6,7 @@ import { DRAW_LIMITS, PieceDrawing, type DrawRuntime } from "../src/draw";
 import { PAID_CALL_COST_MICRO_USD } from "../src/paid-calls";
 import type { JobPlace } from "../src/job-place";
 import { fakeBudget, type FakeBudget } from "./paid";
+import { untilStopped } from "./wrapped-state";
 
 const ORIGIN = "https://paperstage.test";
 const REF = `asset://sha256/${"a".repeat(64)}`;
@@ -17,21 +18,34 @@ interface Setup {
   jobs: Map<string, string>;
   clock: { now: number };
   failEnqueue: () => void;
+  /** The brain started again, over the state and the queue it left. */
+  restarted: () => PieceDrawing;
 }
 
-function setup(): Setup {
+/** Where a brain stops for good: as it queues the job, or once it is queued. */
+type StopsAt = "queue" | "queued";
+
+function setup(stopsAt?: StopsAt): Setup {
   let broken = false;
+  const kept = createMemoryRuntimeStateNamespace();
+  const { state, stop } = untilStopped(kept);
   const queued: DrawPieceInput[] = [];
   const pieces = new Map<string, string>();
   const jobs = new Map<string, string>();
   const clock = { now: 1_000_000 };
   const runtime: DrawRuntime = {
     queue: async (input): Promise<string> => {
-      if (broken) throw new Error("No handler");
+      if (stopsAt === "queue") stop();
+      if (broken || stopsAt === "queue") throw new Error("No handler");
       queued.push(input);
       const id = `job-${queued.length}`;
       jobs.set(id, "pending");
+      if (stopsAt === "queued") stop();
       return id;
+    },
+    keyed: async (key): Promise<string | undefined> => {
+      const at = queued.findIndex(({ id }) => id === key);
+      return at < 0 ? undefined : `job-${at + 1}`;
     },
     jobPlace: async (id): Promise<JobPlace | null> => {
       const status = jobs.get(id);
@@ -46,11 +60,13 @@ function setup(): Setup {
     storedPiece: async (id): Promise<string | null> => pieces.get(id) ?? null,
     readAsset: async (): Promise<Uint8Array> =>
       new Uint8Array([82, 73, 70, 70]),
-    state: createMemoryRuntimeStateNamespace(),
+    state,
     paid: fakeBudget(10),
   };
   return {
     drawing: new PieceDrawing(runtime, () => clock.now),
+    restarted: () =>
+      new PieceDrawing({ ...runtime, state: kept }, () => clock.now),
     queued,
     pieces,
     jobs,
@@ -250,6 +266,69 @@ describe("drawing a piece on request", () => {
     ).toBe(403);
   });
 
+  it("draws an ask sent again once", async () => {
+    const { drawing, queued } = setup();
+    const named = { ...ASK, ask: "a1".repeat(16) };
+    const peer = { remoteAddress: "203.0.113.9" };
+    const answers = await Promise.all(
+      [1, 2].map(async () => drawing.start(ask(named), peer)),
+    );
+    expect(answers.map(({ status }) => status)).toEqual([202, 202]);
+    const ids = await Promise.all(
+      answers.map(async (answer) => (await read(answer)).id),
+    );
+    expect(ids[0]).toMatch(/^drawn-[a-f0-9]{20}$/);
+    expect(ids[1]).toBe(ids[0] ?? "");
+    expect(queued).toHaveLength(1);
+  });
+
+  it("finds a drawing again after the brain stopped right after queueing it, and pays for it once", async () => {
+    const s = setup("queued");
+    const named = { ...ASK, ask: "a1".repeat(16) };
+    const peer = { remoteAddress: "203.0.113.9" };
+    await expect(s.drawing.start(ask(named), peer)).rejects.toThrow(
+      "The brain stopped",
+    );
+    const drawing = s.restarted();
+    const { id } = await read(await drawing.start(ask(named), peer));
+    expect(s.queued.map((one) => one.id)).toEqual([id]);
+    s.jobs.set("job-1", "processing");
+    const poll = async (): Promise<string> =>
+      (
+        await read(
+          await drawing.progress(
+            new Request(`${ORIGIN}/paperstage/draw/${id}`),
+          ),
+        )
+      ).status;
+    expect(await poll()).toBe("drawing");
+    s.pieces.set(id, REF);
+    expect(await poll()).toBe("drawn");
+  });
+
+  it("says a drawing failed that never got a job, once that is certain", async () => {
+    const s = setup("queue");
+    const named = { ...ASK, ask: "a1".repeat(16) };
+    const peer = { remoteAddress: "203.0.113.9" };
+    await expect(s.drawing.start(ask(named), peer)).rejects.toThrow(
+      "The brain stopped",
+    );
+    const drawing = s.restarted();
+    const { id } = await read(await drawing.start(ask(named), peer));
+    const poll = async (): Promise<string> =>
+      (
+        await read(
+          await drawing.progress(
+            new Request(`${ORIGIN}/paperstage/draw/${id}`),
+          ),
+        )
+      ).status;
+    expect(await poll()).toBe("drawing");
+    s.clock.now += 60_000;
+    expect(await poll()).toBe("failed");
+    expect(s.queued).toHaveLength(0);
+  });
+
   it("says drawing is unavailable on a brain that cannot queue it", async () => {
     const { drawing, failEnqueue } = setup();
     failEnqueue();
@@ -337,6 +416,7 @@ describe("drawing against the brain's budget for calls made for others", () => {
       status: "pending",
       ahead: 0,
     }),
+    keyed: async (): Promise<string | undefined> => undefined,
     storedPiece: async (): Promise<string | null> => null,
     readAsset: async (): Promise<Uint8Array> => new Uint8Array(),
     state: createMemoryRuntimeStateNamespace(),

@@ -163,8 +163,12 @@ export const PASTE_COPY: FormCopy = {
   denials: {
     ...FORM_COPY.denials,
     "invalid-submission": `Paste an outline of at most ${PASTE_MAX_LENGTH.toLocaleString("en-US")} characters.`,
+    // Either way the page comes back with the outline and without its token,
+    // so making it again asks for a new one.
     "invalid-token":
-      "This page has expired. Copy your outline before opening it again.",
+      "This page had expired. Your outline is still here: press Create share link again.",
+    "submission-conflict":
+      "An earlier version of this outline was already sent. Press Create share link again to send this one.",
     capacity:
       "There’s no room for new paperstages right now. Please try again later.",
   },

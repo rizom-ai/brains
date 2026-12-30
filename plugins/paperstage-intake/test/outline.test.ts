@@ -4,6 +4,7 @@ import type { WriteOutlineInput } from "@brains/paperstage-format";
 import { z } from "@brains/utils/zod";
 import { PAID_CALL_COST_MICRO_USD } from "../src/paid-calls";
 import { fakeBudget, type FakeBudget } from "./paid";
+import { untilStopped } from "./wrapped-state";
 import {
   OutlineWriting,
   WRITE_LIMITS,
@@ -20,28 +21,42 @@ interface Setup {
   jobs: Map<string, OutlineJob>;
   clock: { now: number };
   failEnqueue: () => void;
+  /** The brain started again, over the state and the queue it left. */
+  restarted: () => OutlineWriting;
 }
 
-function setup(budgetUsd: number | null = 5): Setup {
+/** Where a brain stops for good: as it queues the job, or once it is queued. */
+type StopsAt = "queue" | "queued";
+
+function setup(budgetUsd: number | null = 5, stopsAt?: StopsAt): Setup {
   let broken = false;
+  const kept = createMemoryRuntimeStateNamespace();
+  const { state, stop } = untilStopped(kept);
+  const keys = new Map<string, string>();
   const queued: WriteOutlineInput[] = [];
   const jobs = new Map<string, OutlineJob>();
   const paid = fakeBudget(budgetUsd ?? undefined);
   const clock = { now: 1_000_000 };
   const runtime: OutlineRuntime = {
-    queue: async (input): Promise<string> => {
-      if (broken) throw new Error("No handler");
+    queue: async (input, key): Promise<string> => {
+      if (stopsAt === "queue") stop();
+      if (broken || stopsAt === "queue") throw new Error("No handler");
       queued.push(input);
       const id = `job-${queued.length}`;
       jobs.set(id, { status: "pending", result: null, ahead: 0 });
+      keys.set(key, id);
+      if (stopsAt === "queued") stop();
       return id;
     },
     job: async (id): Promise<OutlineJob | null> => jobs.get(id) ?? null,
-    state: createMemoryRuntimeStateNamespace(),
+    keyed: async (key): Promise<string | undefined> => keys.get(key),
+    state,
     paid,
   };
   return {
     writing: new OutlineWriting(runtime, () => clock.now),
+    restarted: () =>
+      new OutlineWriting({ ...runtime, state: kept }, () => clock.now),
     paid,
     queued,
     jobs,
@@ -226,6 +241,86 @@ describe("writing an outline on request", () => {
     expect((await read(answer)).error).toBe("unavailable");
     expect(paid.charged()).toBe(0);
     expect(paid.open()).toBe(0);
+  });
+
+  it("queues an ask sent again once: the second gets the first's outline", async () => {
+    const { writing, queued, paid } = setup();
+    const named = { ...ASK, ask: "a1".repeat(16) };
+    const peer = { remoteAddress: "203.0.113.9" };
+    const answers = await Promise.all(
+      [1, 2].map(async () => read(await writing.start(ask(named), peer))),
+    );
+    expect(answers[0]?.id).toMatch(/^outline-[a-f0-9]{20}$/);
+    expect(answers[1]?.id).toBe(answers[0]?.id ?? "");
+    expect(queued).toEqual([ASK]);
+    expect(paid.charged()).toBe(PAID_CALL_COST_MICRO_USD.outline);
+    // The id says nothing of the name the browser gave it.
+    expect(answers[0]?.id).not.toContain("a1a1");
+    // Another ask for the same words is another outline.
+    const other = { ...named, ask: "b2".repeat(16) };
+    expect((await read(await writing.start(ask(other), peer))).id).not.toBe(
+      answers[0]?.id,
+    );
+    expect(queued).toHaveLength(2);
+  });
+
+  it("finds the outline again after the brain stopped right after queueing it, and pays for it once", async () => {
+    const s = setup(5, "queued");
+    const named = { ...ASK, ask: "a1".repeat(16) };
+    const peer = { remoteAddress: "203.0.113.9" };
+    await expect(s.writing.start(ask(named), peer)).rejects.toThrow(
+      "The brain stopped",
+    );
+    expect(s.queued).toHaveLength(1);
+
+    const writing = s.restarted();
+    const { id } = await read(await writing.start(ask(named), peer));
+    expect(s.queued).toHaveLength(1);
+    expect(s.paid.charged()).toBe(PAID_CALL_COST_MICRO_USD.outline);
+    s.jobs.set("job-1", {
+      ahead: 0,
+      status: "completed",
+      result: { title: "Trees", description: "Shade.", outline: "# Trees\n" },
+    });
+    const done = await read(await poll(writing, id));
+    expect(done.status).toBe("written");
+    expect(done.outline).toContain("stage: theatre");
+  });
+
+  it("asks again where the brain stopped before there was a job, once that is certain", async () => {
+    const s = setup(5, "queue");
+    const named = { ...ASK, ask: "a1".repeat(16) };
+    const peer = { remoteAddress: "203.0.113.9" };
+    await expect(s.writing.start(ask(named), peer)).rejects.toThrow(
+      "The brain stopped",
+    );
+    const writing = s.restarted();
+    // Its job may still be on its way into the queue.
+    const { id } = await read(await writing.start(ask(named), peer));
+    expect((await read(await poll(writing, id))).status).toBe("writing");
+    s.clock.now += 60_000;
+    expect((await poll(writing, id)).status).toBe(404);
+    expect(s.queued).toHaveLength(0);
+  });
+
+  it("takes an ask that was refused again", async () => {
+    const { writing, clock } = setup();
+    const peer = { remoteAddress: "203.0.113.9" };
+    const each = Array.from(
+      { length: WRITE_LIMITS.perAskerPerHour + 1 },
+      (_, n) => ({ ...ASK, ask: String(n).repeat(32) }),
+    );
+    const last = each.at(-1);
+    const statuses = await each.reduce<Promise<number[]>>(
+      async (done, one) => [
+        ...(await done),
+        (await writing.start(ask(one), peer)).status,
+      ],
+      Promise.resolve([]),
+    );
+    expect(statuses.at(-1)).toBe(429);
+    clock.now += 3_600_000;
+    expect((await writing.start(ask(last), peer)).status).toBe(202);
   });
 
   it("charges a queued outline its quote, and writes nothing without a budget", async () => {

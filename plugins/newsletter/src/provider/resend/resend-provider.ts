@@ -78,6 +78,10 @@ export class ResendNewsletterProvider implements NewsletterDeliveryProvider {
     };
   }
 
+  async isSubscribed(email: string): Promise<boolean> {
+    return this.client.isSubscribed(email);
+  }
+
   async unsubscribe(email: string): Promise<void> {
     await this.client.unsubscribe(email);
   }

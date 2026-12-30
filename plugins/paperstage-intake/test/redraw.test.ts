@@ -2,12 +2,9 @@ import { describe, expect, it } from "bun:test";
 import { createMemoryRuntimeStateNamespace } from "@brains/plugins/test";
 import type { RedrawPieceInput, DrawnFamily } from "@brains/paperstage-format";
 import { z } from "@brains/utils/zod";
-import { PieceDrawing, type DrawRuntime } from "../src/draw";
-import {
-  PieceRedrawing,
-  type RedrawAccess,
-  type RedrawRuntime,
-} from "../src/redraw";
+import { PieceDrawing, type DrawGate, type DrawRuntime } from "../src/draw";
+import { PieceRedrawing, type RedrawRuntime } from "../src/redraw";
+import { untilStopped } from "./wrapped-state";
 import { fakeBudget, type FakeBudget } from "./paid";
 
 const ORIGIN = "https://paperstage.test";
@@ -24,30 +21,56 @@ interface Setup {
   budget: FakeBudget;
   taken: string[];
   refunded: string[];
+  clock: { now: number };
+  /** The brain started again, over the state and the queue it left. */
+  restarted: () => { redrawing: PieceRedrawing; drawing: PieceDrawing };
 }
 
 /** The brain: one drawn piece in cut paper, a shelf with a cut-paper tree and a print bin. */
 function setup(
-  options: { person?: string; left?: number; budgetUsd?: number } = {},
+  options: {
+    person?: string;
+    left?: number;
+    budgetUsd?: number;
+    /** Where the brain stops for good: as it queues a redraw, or once it is queued. */
+    stopsAt?: "queue" | "queued";
+  } = {},
 ): Setup {
+  let { stopsAt } = options;
+  const clock = { now: 1_000_000 };
   const queued: RedrawPieceInput[] = [];
   const records = new Map<string, Record<string, unknown>>([
     [DRAWN, { stage: "paper", mediaType: "image/webp" }],
   ]);
   const jobs = new Map<string, string>();
-  const state = createMemoryRuntimeStateNamespace();
+  const kept = createMemoryRuntimeStateNamespace();
+  const { state, stop } = untilStopped(kept);
   const budget = fakeBudget(options.budgetUsd ?? 10);
   const shelf: Record<string, DrawnFamily> = {
     "org-tree": "cut-paper",
     "pit-bin": "print",
   };
+  const keyed = async (key: string): Promise<string | undefined> => {
+    const at = queued.findIndex(
+      ({ from, family }) => `${from}--${family}` === key,
+    );
+    return at < 0 ? undefined : `job-${at + 1}`;
+  };
   const runtime: RedrawRuntime = {
     queue: async (input): Promise<string> => {
+      const stopsNow = stopsAt;
+      stopsAt = undefined;
+      if (stopsNow === "queue") {
+        stop();
+        throw new Error("No handler");
+      }
       queued.push(input);
       const id = `job-${queued.length}`;
       jobs.set(id, "pending");
+      if (stopsNow === "queued") stop();
       return id;
     },
+    keyed,
     jobStatus: async (id): Promise<string | null> => jobs.get(id) ?? null,
     piece: async (id) => {
       const metadata = records.get(id);
@@ -60,7 +83,7 @@ function setup(
   const taken: string[] = [];
   const refunded: string[] = [];
   let left = options.left ?? 5;
-  const access: RedrawAccess = {
+  const access: DrawGate = {
     drawerOf: async () => options.person,
     take: async (person) => {
       if (left === 0) return "used-up";
@@ -75,6 +98,7 @@ function setup(
   };
   const drawRuntime: DrawRuntime = {
     queue: async () => "job-draw",
+    keyed,
     jobPlace: async (id) => {
       const status = jobs.get(id);
       return status === undefined ? null : { status, ahead: 0 };
@@ -95,8 +119,21 @@ function setup(
     paid: budget,
   };
   return {
-    redrawing: new PieceRedrawing(runtime, () => 1_000_000, access),
-    drawing: new PieceDrawing(drawRuntime, () => 1_000_000),
+    redrawing: new PieceRedrawing(runtime, () => clock.now, access),
+    drawing: new PieceDrawing(drawRuntime, () => clock.now),
+    restarted: () => ({
+      redrawing: new PieceRedrawing(
+        { ...runtime, state: kept },
+        () => clock.now,
+        access,
+      ),
+      drawing: new PieceDrawing(
+        { ...drawRuntime, state: kept },
+        () => clock.now,
+        access,
+      ),
+    }),
+    clock,
     queued,
     records,
     shelf,
@@ -277,6 +314,51 @@ describe("drawing a talk's pictures in another family", () => {
 
     expect(queued).toHaveLength(2);
     expect(refunded).toEqual(["p1"]);
+  });
+
+  it("finds a redraw again after the brain stopped right after queueing it, however much later, and pays for it once", async () => {
+    const s = setup({ person: "p1", stopsAt: "queued" });
+    const start = (redrawing: PieceRedrawing): Promise<Response> =>
+      redrawing.start(ask({ ids: [DRAWN], family: "flat" }), {
+        remoteAddress: "203.0.113.9",
+      });
+    await expect(start(s.redrawing)).rejects.toThrow("The brain stopped");
+
+    s.clock.now += 10 * 60_000;
+    const { redrawing } = s.restarted();
+    const again = startedSchema.parse(await (await start(redrawing)).json());
+    expect(again.drawings).toEqual([
+      { from: DRAWN, id: `${DRAWN}--flat`, status: "drawing" },
+    ]);
+    expect(s.queued).toHaveLength(1);
+    expect(s.taken).toEqual(["p1"]);
+    expect(s.refunded).toEqual([]);
+
+    // It counts as any other: given back when it fails.
+    s.jobs.set("job-1", "failed");
+    await s.restarted().drawing.settleDraws();
+    expect(s.refunded).toEqual(["p1"]);
+  });
+
+  it("gives back a redraw the brain stopped over before it had a job, once, and draws it when asked again", async () => {
+    const s = setup({ person: "p1", stopsAt: "queue" });
+    const start = (redrawing: PieceRedrawing): Promise<Response> =>
+      redrawing.start(ask({ ids: [DRAWN], family: "flat" }), {
+        remoteAddress: "203.0.113.9",
+      });
+    await expect(start(s.redrawing)).rejects.toThrow("The brain stopped");
+    expect(s.taken).toEqual(["p1"]);
+    const { drawing, redrawing } = s.restarted();
+    await drawing.settleDraws();
+    expect(s.refunded).toEqual([]);
+    s.clock.now += 60_000;
+    await drawing.settleDraws();
+    await drawing.settleDraws();
+    expect(s.refunded).toEqual(["p1"]);
+
+    await start(redrawing);
+    expect(s.queued).toHaveLength(1);
+    expect(s.taken).toEqual(["p1", "p1"]);
   });
 
   it("stops at the address's day, keeping what it queued", async () => {
