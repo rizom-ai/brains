@@ -1,5 +1,71 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1303
+
+### Patch Changes
+
+- [#2137](https://github.com/rizom-ai/brains/pull/2137) [`b7c94ae`](https://github.com/rizom-ai/brains/commit/b7c94ae6aa8ad3752476028cdea52c293295b25c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Chats on Slack, Discord and Matrix keep up with what happened. Each tool a turn uses has a card of its own, and none stays on "running" after the turn. An approved action always tells its result, also when its card can no longer be changed. The notice that a thread needs a mention is posted once. An answer in an old Slack thread is no longer missed when it arrives while the brain is reading there. Matrix messages sent at the same time no longer end each other's login or open a second room, and a room left unrecorded by a failure is used again.
+
+- [#2140](https://github.com/rizom-ai/brains/pull/2140) [`479a0fb`](https://github.com/rizom-ai/brains/commit/479a0fb898de9355f00f6950becb4a4a031d5508) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Content sync keeps showing a failed sync, and since when none has worked, until one works. Opening the page used to clear it. The health check warns once pulls have failed for half an hour; it does not stop a deploy. A browser that starts but never answers no longer blocks later images and PDFs until a restart.
+
+- [#2138](https://github.com/rizom-ai/brains/pull/2138) [`cecc9e2`](https://github.com/rizom-ai/brains/commit/cecc9e25c3a6afd5a20e4f383d0a29bdbf18066a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Close faults in topics, series, wishes, the SWOT widget, and kept EPUBs. A topic renamed to a name that was once merged away counts its entries again, and a source that failed under an older topic prompt is tried again under the new one. The SWOT widget says **Generating** only while one is being written, and otherwise says that there is none, that writing it failed, or that it is switched off. Everyone who asks for the same wish at the same moment is counted. A series renamed one post at a time keeps its description, cover, and visibility. A book's EPUB that was withdrawn with its book is no longer marked failed. An EPUB that was finished after its book was hidden or deleted is withdrawn or removed as well, also when the brain was not running at that moment. A drawn piece's drawings in other styles go with it when it is deleted.
+
+  A `create` route that answers `update` can name the `expectedContentHash` it worked from: when the record has changed since, the route is asked again and nothing is overwritten.
+
+- [#2146](https://github.com/rizom-ai/brains/pull/2146) [`3fca335`](https://github.com/rizom-ai/brains/commit/3fca335c7afc7f2828d248fa578a4cd570bc3e63) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A translation, and what quotes an entry, can never be read by more people than the entry itself, also when the brain stops halfway through a change. At the first start after this update the brain narrows the ones that were left too open; the log says how many. A message in a shared chat no longer cancels what someone else is waiting to approve. "Is it done yet?" always gets the current answer. Starting content that was only half copied is finished at the next start, and connected apps stay registered after a passkey reset; each still has to be approved again.
+
+- [#2143](https://github.com/rizom-ai/brains/pull/2143) [`c78ebf2`](https://github.com/rizom-ai/brains/commit/c78ebf272739c8a03e694bea8aba751ab29aa8e3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A person known first through another brain is now invited like anyone else: "Automatic" sends the invitation on every channel that can, and "Manual" gives a link that works once an admin confirms it was delivered. An invitation made the old way can be sent again. Removing a PDF or an EPUB from the content folder removes its document, and renaming one keeps its title and who may read it. The Ask page stays when the brain's budget cannot be read for a moment, and a failed read of its files is tried again. An edit saved right after the brain's own write is no longer overwritten. In the terminal chat, Up starts at the last command again.
+
+- [#2148](https://github.com/rizom-ai/brains/pull/2148) [`c712559`](https://github.com/rizom-ai/brains/commit/c7125598aac4b58bbd33fe6da9a620a7ecb16fb1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Paperstage no longer loses a visitor's work. Their own words, whether typed, brought back after a reload or imported, are kept before anything is written over them, and **Put mine back** returns them however many times that happened. A talk's draft stays in the browser until the talk is there. Going back from a made talk gives an editor that works. A drawing, a redraw, an outline or a tidied deck is waited for through a restart of the server, and is called failed only when the server says so. When the answer to a press was lost, pressing again follows the same drawing or outline, and nothing is paid for twice.
+
+  A published talk stays, whichever way it was published: it no longer goes when the 30 days of an unclaimed talk are over, and taken back to a draft it stays too. **Show in the gallery** publishes the version its owner was shown; a talk edited meanwhile comes back to the Inbox as it is now.
+
+  A file that could not be read because its reader did not load can be tried again, an answer about an earlier file is ignored, and "Keep it as it is" holds when the tidied deck arrives later. A talk that an edit takes out of the gallery always has its to-do in the Inbox. A talk made just after My paperstages was opened is kept with its maker's email. The editor goes on waiting for the mailed drawing link through a lost connection, and five wrong codes are five, also when they are sent at once.
+
+  Someone on the paid waitlist who is on the newsletter already is not mailed another link, and joining while the daily maintenance runs sends one mail. The answer to a join no longer waits for the newsletter, so how long it takes tells nobody whether an address is on it. One part of that maintenance that fails no longer stops the others, and each failure is in the log by itself. The page still closes until a maintenance succeeds.
+
+- [#2145](https://github.com/rizom-ai/brains/pull/2145) [`eed0b68`](https://github.com/rizom-ai/brains/commit/eed0b6882a5a636b91872c076785b4f2ad8f113d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Work the brain does by itself no longer overwrites what someone changed meanwhile, and no longer drops what it could not finish.
+
+  - **Your edit stays.** Seminar redos, links into another entry, prompt defaults, alt text, document descriptions, mail items, contacts, FAQs, references and the first brain profile are written only over the version they were made from. When yours came in between, it stays.
+  - **A seminar is not redone over a newer or published one.** The redo stops and says that nothing was changed.
+  - **Alerts.** A contact that waits for your review stays on the list until its alert is stored. One alert that cannot be sent no longer holds up the others; it is sent later.
+  - **Comments.** A reply given while an entry was being renamed goes along to the new name. In Obsidian, what you typed about one note stays with that note.
+  - **Matrix, brains you no longer trust.** A brain that could not be removed from its room at once is removed as soon as that works, also after a restart.
+  - **Matrix, message keys.** The brain no longer deletes a person's message keys when it cannot tell whether they are still in use. It stops for that person and says so; ending the session of the brain's device gives them a new one.
+  - **Forms.** A visitor is no longer refused because someone else sent a form at the same moment.
+
+- [#2142](https://github.com/rizom-ai/brains/pull/2142) [`216ddb6`](https://github.com/rizom-ai/brains/commit/216ddb6b9469f9af5d8a9714633d728c1dcd031e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Work the brain does in the background after a change is no longer lost or overtaken:
+
+  - Search goes by the latest text of an entry, also when you edit, rename or delete it while the brain is still indexing it. A document whose text was read at an unlucky moment is no longer left out of search by meaning until the next start.
+  - Chat no longer keeps saying that it is getting the knowledge base ready because of one entry that could not be indexed. The brain asks for that entry once more, then goes on without it and says so in the log.
+  - A cover image or social post image you asked for is still made when the brain was busy or restarted, and is made once. When it cannot be made at all, for example without the image package, the job says so instead of reporting success. The text is saved either way.
+  - A message interface from another package that fails to stop one of its parts now still stops the others.
+
+- [#2141](https://github.com/rizom-ai/brains/pull/2141) [`d4c0865`](https://github.com/rizom-ai/brains/commit/d4c08658e488023b8da5ad4d8e51080068ad6b05) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio keeps track of what you ask, send and mark in Chat. **Replace selection** changes only the passage that answer was about, and says so when that passage has changed. A room message that could not be sent is still there to retry after you open another room. A question about an Inbox item waits until the item is attached, and opening the same item again attaches it again. Pins, bookmarks and read marks you make offline are sent once you are back online, and when two devices marked the same chat, the later mark counts. In **For you**, a change that was not saved has a **Try it again** button.
+
+- [#2147](https://github.com/rizom-ai/brains/pull/2147) [`f16d78c`](https://github.com/rizom-ai/brains/commit/f16d78cbe7f2343f6f9d3d3855fe7c4260a19f80) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio keeps what you write where you wrote it:
+
+  - **Images in a text:** a pasted or dropped image arrives where you put it, even when you write on meanwhile, and the cursor stays where you type. If you left the entry before the upload was done, a line under the top bar says so. Closing the image picker stops the image from being added.
+  - **Images and Documents:** opening another one, or leaving the page, asks first when a title, alt text or description is not saved. A finished upload no longer opens over what you are writing, or takes you back from another page. When a document was changed elsewhere, your words stay, and you can choose the newer ones.
+  - **Write one for me:** a suggestion stays with its own entry and field, and you can ask for several fields at once.
+  - **Translations of a form:** a translation sheet is put away when you choose another language, so its texts cannot land in the wrong one.
+  - **Lists in an entry:** an image uploaded into a list item no longer undoes what you typed meanwhile, and follows the item when you move it. A key you added to a map can be closed again.
+  - **Search:** in the library and in groups, a space after a word and fast typing are kept.
+  - **Refine:** always says how it ended, also when the refined note was deleted.
+  - **Groupings:** what you are writing in one stays when another is saved.
+
+  A wrong address says that the page was not found, instead of showing an empty page or the entry that was open. An action chosen in the command palette opens its form, also on the page you are already on. After **Keep editing** the cursor is always back in the field you were in.
+
+- [#2144](https://github.com/rizom-ai/brains/pull/2144) [`f1c55cc`](https://github.com/rizom-ai/brains/commit/f1c55cce045abf0ab7aea50754d9753c3a7ba8e6) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Fixes for text that could be lost, and for who could read what in Studio's History.
+
+  - **Your text stays.** A create or generate in chat, or from a connected AI tool, no longer deletes an entry with the same title because its publication failed. Only an empty placeholder the brain made itself is replaced. When a job cannot be started, an entry that already holds text stays and is marked failed.
+  - **New text is saved as you gave it.** The brain no longer saves the text of an earlier question in its place. A short text sent as a whole message can still be read as the answer to that question: check the preview before you approve.
+  - **History shows people only what they may read.** Trusted people no longer see titles of restricted entries, also when an entry was renamed or restricted later. The message of a background job is for Admins. Lines from before this update are shown to Admins only.
+  - **A message to a colleague is not sent twice.** When it is not certain that a message arrived, Studio keeps saying so and asks you to check the conversation.
+  - **Translations.** Opening a new translation can no longer overwrite one that a colleague saved in the meantime.
+  - **Images.** Changing only an image's title no longer marks its alt text as written by you.
+  - **Home** opens when more than 50 things need you. It lists the most severe and counts all of them.
+
 ## 0.2.0-alpha.1302
 
 ### Patch Changes

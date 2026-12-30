@@ -1,5 +1,19 @@
 # @brains/portfolio
 
+## 0.2.0-alpha.1303
+
+### Patch Changes
+
+- [#2139](https://github.com/rizom-ai/brains/pull/2139) [`d4c0ca2`](https://github.com/rizom-ai/brains/commit/d4c0ca2fba1b1a749bee8c09d98e537198e025db) Thanks [@yeehaa123](https://github.com/yeehaa123)! - "Save this as a portfolio project" saves a case study again. Since portfolio projects became case studies, the brain tried to save a team project instead, and nothing was kept. Asking for a project's printable PDF finds the case study too.
+- Updated dependencies [[`c712559`](https://github.com/rizom-ai/brains/commit/c7125598aac4b58bbd33fe6da9a620a7ecb16fb1)]:
+  - @brains/contracts@0.2.0-alpha.1303
+  - @brains/utils@0.2.0-alpha.1303
+  - @brains/sdk@0.2.0-alpha.1303
+  - @brains/media-page-composer@0.2.0-alpha.1303
+  - @rizom/brain-ui@0.2.0-alpha.1303
+  - @brains/atproto-contracts@0.2.0-alpha.1303
+  - @brains/content-formatters@0.2.0-alpha.1303
+
 ## 0.2.0-alpha.1302
 
 ### Patch Changes
