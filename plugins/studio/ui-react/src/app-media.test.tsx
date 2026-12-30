@@ -389,6 +389,49 @@ describe("an unsaved title or description", () => {
     expect(title()?.value).toBe("Seen at dusk");
   });
 
+  it("is asked about when the entry gets no image, or another one", async () => {
+    await open("/studio/entities/note/harbor");
+    await writeTitle("Seen at dusk");
+    await studio.click("Remove");
+    expect(question()).toContain("Discard unsaved changes?");
+    await studio.click("Keep editing");
+    await settle();
+    expect(title()?.value).toBe("Seen at dusk");
+
+    let picking = 0;
+    document
+      .querySelector("input[type=file]")
+      ?.addEventListener("click", () => (picking += 1));
+    await studio.click("Change");
+    expect(question()).toContain("Discard unsaved changes?");
+    expect(picking).toBe(0);
+    await studio.click("Discard and continue");
+    expect(picking).toBe(1);
+    expect(title()?.value).toBe("Seen at dusk");
+
+    await studio.click("Remove");
+    await studio.click("Discard and continue");
+    await settle();
+    expect(document.querySelector("[data-studio-image-details]")).toBeNull();
+  });
+
+  it("asks nothing in an entry whose image has nothing written", async () => {
+    await open("/studio/entities/note/harbor");
+    await studio.click("Remove");
+    expect(question()).toBeUndefined();
+    expect(document.querySelector("[data-studio-image-details]")).toBeNull();
+  });
+
+  it("cannot be started while another image is on its way to the entry", async () => {
+    await open("/studio/entities/note/harbor");
+    expect(title()?.closest("[inert]")).toBeNull();
+    await choose("dusk.png", "image/png");
+    expect(title()?.closest("[inert]")).not.toBeNull();
+    await act(async () => upload(Response.json({}, { status: 500 })));
+    await settle();
+    expect(title()?.closest("[inert]")).toBeNull();
+  });
+
   it("goes with an image that is deleted", async () => {
     await open("/studio/images");
     await pick("[data-studio-image=wall]");

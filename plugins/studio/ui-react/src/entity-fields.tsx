@@ -12,6 +12,7 @@ import { BrainMembersField, PeopleNames } from "./people-fields";
 import { ProvenanceFact } from "./provenance-field";
 import {
   Button,
+  ConfirmDialog,
   Input,
   NativeSelect,
   Switch,
@@ -113,6 +114,22 @@ function ImageField(props: {
   const { state, running, run, forget } = useAction<string, FailedUpload>();
   const current = typeof value === "string" && value.length > 0 ? value : null;
   const fileRef = useRef<HTMLInputElement>(null);
+  const details = useRef<HTMLDivElement>(null);
+  /** What waits for an answer: the image's own words are not saved yet. */
+  const [asked, setAsked] = useState<"change" | "remove" | null>(null);
+  const replace = (how: "change" | "remove"): void => {
+    setAsked(null);
+    if (how === "change") {
+      fileRef.current?.click();
+      return;
+    }
+    onChange("");
+    forget();
+  };
+  const ask = (how: "change" | "remove"): void => {
+    if (details.current?.querySelector("[data-unsaved]")) setAsked(how);
+    else replace(how);
+  };
   // The entry goes on being written while an image uploads: what it holds by
   // then is what the image is added to.
   const change = useRef(onChange);
@@ -176,7 +193,11 @@ function ImageField(props: {
       <span {...stylex.props(f.label)}>{descriptor.label}</span>
       {current ? (
         <>
-          <StudioImageDetails imageId={current} tucked />
+          {/* Another image is about to take its place: nothing is written here
+           * that would go with it. */}
+          <div ref={details} inert={running}>
+            <StudioImageDetails imageId={current} tucked />
+          </div>
           <p {...stylex.props(f.imageRef)}>
             <Button
               type="button"
@@ -184,7 +205,7 @@ function ImageField(props: {
               size="xs"
               xstyle={f.clear}
               disabled={running}
-              onClick={() => fileRef.current?.click()}
+              onClick={() => ask("change")}
             >
               Change
             </Button>
@@ -195,14 +216,28 @@ function ImageField(props: {
               size="xs"
               xstyle={f.clear}
               disabled={running}
-              onClick={() => {
-                onChange("");
-                forget();
-              }}
+              onClick={() => ask("remove")}
             >
               Remove
             </Button>
           </p>
+          {asked && (
+            <ConfirmDialog
+              mark="↩"
+              title="Discard unsaved changes?"
+              titleId="discard-image-details-title"
+              cancelLabel="Keep editing"
+              confirmLabel="Discard and continue"
+              confirmVariant="danger"
+              onCancel={() => setAsked(null)}
+              onConfirm={() => replace(asked)}
+            >
+              <p>
+                The title or alt text you wrote for this image is not saved, and
+                goes with it.
+              </p>
+            </ConfirmDialog>
+          )}
         </>
       ) : (
         <label {...stylex.props(f.upload)}>
