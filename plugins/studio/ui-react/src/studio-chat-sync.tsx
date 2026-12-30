@@ -1,7 +1,8 @@
 /** @jsxImportSource react */
+import { stepped } from "@brains/utils/state-machine";
 import { useEffect, useRef, useState, type ReactElement } from "react";
 import { Button } from "@brains/app-ui-react";
-import type { ChatClient, ChatContinuity } from "@brains/contracts/chat";
+import type { ChatClient } from "@brains/contracts/chat";
 import { ChatRecovery, chatRecoveryMessage } from "./chat-recovery";
 import { studioPrincipalId } from "./ui-utils";
 import type { StudioChatDraftStore } from "./studio-chat-drafts";
@@ -11,7 +12,6 @@ import {
   type DraftRequest,
   type DraftSync,
 } from "./chat-draft-sync-machine";
-import { stepped } from "./stepped";
 import { chatClass, chatLayout } from "./studio-chat-layout.styles";
 
 /** One serialized writer per open draft. Never move upload references between devices. */
@@ -27,7 +27,7 @@ export function ChatDraftSync({
   sync: ChatClient["syncChat"];
 }): ReactElement | null {
   const [notice, setNotice] = useState("");
-  const [conflict, setConflict] = useState<ChatContinuity["draft"]>();
+  const [shown, show] = useState<DraftSync>({ kind: "unread" });
   const resolve = useRef<(choice: "remote" | "local" | "retry") => void>(
     () => {},
   );
@@ -47,6 +47,7 @@ export function ChatDraftSync({
       next: DraftSync,
     ): void => {
       now.sync = stepped(draftSyncMachine, now.sync, step, next);
+      if (!closed) show(now.sync);
     };
     const queue = (): void => {
       now.request = draftRequestMachine.take(now.request, "queue");
@@ -104,7 +105,6 @@ export function ChatDraftSync({
             (last || dirty))
         ) {
           move("clash", { kind: "conflict", remote });
-          if (!closed) setConflict(remote);
           return;
         }
         if (
@@ -139,7 +139,6 @@ export function ChatDraftSync({
       if (now.sync.kind === "conflict") {
         const { remote } = now.sync;
         move("choose", { kind: "known", base: remote });
-        setConflict(undefined);
         if (choice === "remote") {
           last = remote.text;
           store.update(draftKey, { text: last });
@@ -175,6 +174,7 @@ export function ChatDraftSync({
         void flush();
     };
   }, [principal, draftKey, store, sync, session]);
+  const conflict = shown.kind === "conflict" ? shown.remote : undefined;
   if (!conflict && !notice) return null;
   return (
     <div className={chatClass("", chatLayout.impact)} role="status">

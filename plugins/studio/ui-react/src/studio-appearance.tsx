@@ -4,6 +4,7 @@ import {
   ConfirmDialog,
   NativeSelect,
   Textarea,
+  useAction,
 } from "@brains/app-ui-react";
 import {
   dashboardFeatureKinds as features,
@@ -111,9 +112,7 @@ function AppearanceEditor({
   const [view, setView] = useState(initial);
   const [draft, setDraft] = useState(initial.appearance);
   const [picker, setPicker] = useState<ImageField>();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
+  const saving = useAction();
   const dirty =
     draft.introduction !== view.appearance.introduction ||
     draft.logoId !== view.appearance.logoId ||
@@ -128,44 +127,41 @@ function AppearanceEditor({
   });
   function change(patch: Partial<DashboardAppearance>): void {
     setDraft({ ...draft, ...patch });
-    setError("");
-    setNotice("");
+    saving.clear();
   }
-  async function save(): Promise<void> {
-    setBusy(true);
-    setError("");
-    try {
-      const response = await api.postJson(
-        dashboardAppearancePath,
-        draft,
-        transport,
-      );
-      if (response.status === 409) {
-        setError(
-          "Someone else saved changes. Copy your introduction before reloading to review them.",
+  const save = (): Promise<boolean> =>
+    saving.run(
+      async () => {
+        const response = await api.postJson(
+          dashboardAppearancePath,
+          draft,
+          transport,
         );
-        return;
-      }
-      if (response.status === 400) {
-        setError(
-          "Choose images and records that are still public, or remove them.",
+        if (response.status === 409)
+          return {
+            failed:
+              "Someone else saved changes. Copy your introduction before reloading to review them.",
+          };
+        if (response.status === 400)
+          return {
+            failed:
+              "Choose images and records that are still public, or remove them.",
+          };
+        if (!response.ok) throw new Error("Save failed");
+        const saved = dashboardAppearanceViewSchema.parse(
+          await response.json(),
         );
-        return;
-      }
-      if (!response.ok) throw new Error("Save failed");
-      const saved = dashboardAppearanceViewSchema.parse(await response.json());
-      setView(saved);
-      setDraft(saved.appearance);
-      setPicker(undefined);
-      setNotice("Saved to the public Dashboard.");
-    } catch {
-      // A lost connection or unreadable reply can follow a successful write.
-      // Keep the draft and its revision; never retry a public change silently.
-      setError("Could not confirm the save. Your changes are still here.");
-    } finally {
-      setBusy(false);
-    }
-  }
+        setView(saved);
+        setDraft(saved.appearance);
+        setPicker(undefined);
+        return { done: "Saved to the public Dashboard." };
+      },
+      {
+        // A lost connection or unreadable reply can follow a successful write.
+        // Keep the draft and its revision; never retry a public change silently.
+        failed: "Could not confirm the save. Your changes are still here.",
+      },
+    );
   const preview = (
     id: string | null,
   ): ((className: string) => ReactElement) | undefined =>
@@ -239,7 +235,10 @@ function AppearanceEditor({
         </div>
       </section>
       <div {...stylex.props(base.stack)}>
-        <fieldset disabled={busy} {...stylex.props(s.group, base.stack)}>
+        <fieldset
+          disabled={saving.running}
+          {...stylex.props(s.group, base.stack)}
+        >
           <div {...stylex.props(base.field)}>
             <div {...stylex.props(s.bar)}>
               <label htmlFor="appearance-intro">
@@ -319,24 +318,26 @@ function AppearanceEditor({
             fit each screen.
           </span>
         </fieldset>
-        {error && (
+        {saving.failure && (
           <p role="alert" {...stylex.props(base.feedback, base.feedbackError)}>
-            {error}
+            {saving.failure}
           </p>
         )}
         <div {...stylex.props(s.buttons, s.line)}>
           <Button
             variant="primary"
-            disabled={busy || !dirty}
+            disabled={saving.running || !dirty}
             onClick={() => void save()}
           >
-            {busy ? "Saving…" : "Save appearance"}
+            {saving.running ? "Saving…" : "Save appearance"}
           </Button>
           <Button
             variant="ghost"
-            disabled={busy || !dirty}
+            disabled={saving.running || !dirty}
             onClick={() => {
-              change(view.appearance);
+              // Whole: what was never published is not in it to overwrite.
+              setDraft(view.appearance);
+              saving.clear();
               setPicker(undefined);
             }}
           >
@@ -344,7 +345,11 @@ function AppearanceEditor({
           </Button>
         </div>
         <span role="status" {...stylex.props(base.rowDetail)}>
-          {notice || (dirty ? "Not yet published" : "")}
+          {saving.state.kind === "done"
+            ? saving.state.said
+            : dirty
+              ? "Not yet published"
+              : ""}
         </span>
       </div>
       {blocker.status === "blocked" && (
@@ -358,7 +363,7 @@ function AppearanceEditor({
           onConfirm={() => blocker.proceed()}
         >
           <p>
-            {busy
+            {saving.running
               ? "Saving is still in progress. Leaving will not cancel it."
               : "Your unpublished changes will be lost."}
           </p>
@@ -370,27 +375,32 @@ function AppearanceEditor({
 
 export default function StudioAppearance(): ReactElement {
   const api = useStudioApi();
-  const [view, setView] = useState<DashboardAppearanceView>();
-  const [failed, setFailed] = useState(false);
+  const { state, failure, run, forget } = useAction<
+    DashboardAppearanceView,
+    string
+  >();
   useEffect(() => {
     const controller = new AbortController();
-    void api
-      .fetch(dashboardAppearancePath, {
-        ...transport,
-        signal: controller.signal,
-      })
-      .then(async (response) => {
+    void run(
+      async () => {
+        const response = await api.fetch(dashboardAppearancePath, {
+          ...transport,
+          signal: controller.signal,
+        });
         if (!response.ok) throw new Error("Load failed");
-        const initial = dashboardAppearanceViewSchema.parse(
-          await response.json(),
-        );
-        if (!controller.signal.aborted) setView(initial);
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setFailed(true);
-      });
-    return (): void => controller.abort();
-  }, [api]);
+        return {
+          done: dashboardAppearanceViewSchema.parse(await response.json()),
+        };
+      },
+      {
+        failed: "Could not open Dashboard appearance. Reload to try again.",
+      },
+    );
+    return (): void => {
+      controller.abort();
+      forget();
+    };
+  }, [api, run, forget]);
   return (
     <div {...stylex.props(base.connectionPage, headStyles.inset, s.page)}>
       <StudioPageHead
@@ -401,12 +411,10 @@ export default function StudioAppearance(): ReactElement {
         }}
         intro="Choose what visitors see on your Dashboard. Colors and fonts follow your site theme, or Rizom’s if you don’t have one."
       />
-      {view ? (
-        <AppearanceEditor initial={view} />
-      ) : failed ? (
-        <p role="alert">
-          Could not open Dashboard appearance. Reload to try again.
-        </p>
+      {state.kind === "done" ? (
+        <AppearanceEditor initial={state.said} />
+      ) : failure ? (
+        <p role="alert">{failure}</p>
       ) : (
         <p role="status">Loading appearance…</p>
       )}

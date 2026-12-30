@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState, type ReactElement } from "react";
+import { stepped } from "@brains/utils/state-machine";
+import { useEffect, useState, type ReactElement } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { lifecycleStyles as s } from "./studio-lifecycle.styles";
 import { typographyStyles } from "./studio-typography.styles";
@@ -9,11 +10,16 @@ import type {
   StudioWorkspaceInfo,
 } from "./api";
 import { Button, ConfirmDialog, toneText } from "@brains/app-ui-react";
+import {
+  stepProgressMachine,
+  type EntryStep,
+  type StepConfirmation,
+  type StepProgress,
+} from "./lifecycle-step-machine";
 import { errorMessage } from "./ui-utils";
 
 /** An entry type's states and steps, as the workspace that moves it declares. */
 export type EntryLifecycle = NonNullable<StudioWorkspaceInfo["lifecycle"]>;
-type EntryStep = EntryLifecycle["steps"][number];
 
 /** Asks the open entry to take its primary step, as ⌘K does. */
 export const TAKE_PRIMARY_STEP_EVENT = "studio:take-primary-step";
@@ -87,13 +93,19 @@ export function LifecycleActions(props: {
   /** Read the latest entry after a prepared confirmation fails. */
   onReview?: () => Promise<void>;
 }): ReactElement {
-  const [busy, setBusy] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [confirmation, setConfirmation] = useState<{
-    step: EntryStep;
-    summary: string;
-    token: string;
-  } | null>(null);
+  const [progress, setProgress] = useState<StepProgress>({ kind: "resting" });
+  const move = (
+    step: Parameters<typeof stepProgressMachine.next>[1],
+    next: StepProgress,
+  ): void =>
+    setProgress((now) => stepped(stepProgressMachine, now, step, next));
+  const confirmation = "token" in progress ? progress : undefined;
+  const busy =
+    progress.kind === "taking" ||
+    progress.kind === "confirming" ||
+    progress.kind === "reviewing"
+      ? progress.step.action
+      : null;
   const { lifecycle, state } = props;
   const path = lifecycle.states.filter(
     (candidate) => !candidate.aside || candidate.id === state,
@@ -108,48 +120,48 @@ export function LifecycleActions(props: {
   const blocked = (step: EntryStep): boolean =>
     !!props.needsPublicAccess && step.to !== lifecycle.initial;
 
-  const take = useCallback(
-    async (
-      step: EntryStep,
-      confirmation?: { token: string },
-    ): Promise<void> => {
-      setBusy(step.action);
-      setError(null);
-      try {
-        const result = await props.onStep(
-          stepRequest(props.entityType, props.entityId, step, confirmation),
-        );
-        if ("needsConfirmation" in result) {
-          setConfirmation({
-            step,
-            summary: result.summary,
-            token: result.token,
-          });
-          return;
-        }
-        if (result.success) setConfirmation(null);
-        else setError(result.error || "The step failed.");
-      } catch (stepError: unknown) {
-        setError(errorMessage(stepError) || "Could not confirm the result.");
-      } finally {
-        setBusy(null);
-      }
-    },
-    [props],
-  );
+  const take = async (
+    step: EntryStep,
+    confirmed?: StepConfirmation,
+  ): Promise<void> => {
+    const begin = confirmed ? "confirm" : "take";
+    if (!stepProgressMachine.can(progress.kind, begin)) return;
+    move(
+      begin,
+      confirmed
+        ? { ...confirmed, kind: "confirming" }
+        : { kind: "taking", step },
+    );
+    const fail = (error: string): void =>
+      confirmed
+        ? move("spend", { ...confirmed, kind: "spent", error })
+        : move("fail", { kind: "failed", error });
+    try {
+      const result = await props.onStep(
+        stepRequest(props.entityType, props.entityId, step, confirmed),
+      );
+      if ("needsConfirmation" in result) {
+        const { summary, token } = result;
+        move("ask", { kind: "asking", step, summary, token });
+      } else if (result.success) move("rest", { kind: "resting" });
+      else fail(result.error || "The step failed.");
+    } catch (stepError: unknown) {
+      fail(errorMessage(stepError) || "Could not confirm the result.");
+    }
+  };
 
   // A failed confirmation is spent. Review only reads, never repeats the step.
   const review = async (): Promise<void> => {
-    if (!confirmation || busy || props.unsaved || !props.onReview) return;
-    setBusy(confirmation.step.action);
+    if (progress.kind !== "spent" || props.unsaved || !props.onReview) return;
+    move("review", { ...progress, kind: "reviewing" });
     try {
       await props.onReview();
-      setConfirmation(null);
-      setError(null);
+      move("rest", { kind: "resting" });
     } catch (readError: unknown) {
-      setError(`Could not load the latest version. ${errorMessage(readError)}`);
-    } finally {
-      setBusy(null);
+      move("spend", {
+        ...progress,
+        error: `Could not load the latest version. ${errorMessage(readError)}`,
+      });
     }
   };
 
@@ -225,29 +237,24 @@ export function LifecycleActions(props: {
           ))}
         </div>
       )}
-      {error && !confirmation && (
-        <StudioStatus tone="error">{error}</StudioStatus>
+      {progress.kind === "failed" && (
+        <StudioStatus tone="error">{progress.error}</StudioStatus>
       )}
       {confirmation && (
         <StepConfirmationDialog
           stepLabel={confirmation.step.label}
           title={props.title}
           summary={confirmation.summary}
-          confirming={busy === confirmation.step.action}
-          error={error}
+          confirming={busy !== null}
+          error={"error" in confirmation ? confirmation.error : null}
           unsaved={props.unsaved}
           onReview={
             confirmation.token && props.onReview
               ? (): void => void review()
               : undefined
           }
-          onCancel={() => {
-            setConfirmation(null);
-            setError(null);
-          }}
-          onConfirm={() =>
-            void take(confirmation.step, { token: confirmation.token })
-          }
+          onCancel={() => move("rest", { kind: "resting" })}
+          onConfirm={() => void take(confirmation.step, confirmation)}
         />
       )}
     </section>

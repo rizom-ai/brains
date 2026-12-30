@@ -1,7 +1,11 @@
 /** @jsxImportSource react */
-import { describe, expect, it } from "bun:test";
-import { createElement } from "react";
+import { installDomGlobals, type RestoreGlobals } from "@brains/test-utils";
+import { afterEach, beforeEach, describe, expect, it } from "bun:test";
+import { Window } from "happy-dom";
+import { act, createElement } from "react";
+import { createRoot, type Root } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
+import type { LifecycleStepRequest, LifecycleStepResult } from "./api";
 import type { EntryLifecycle } from "./lifecycle-actions";
 import {
   LifecycleActions,
@@ -171,5 +175,118 @@ describe("an entry's lifecycle", () => {
     expect(html).toContain("Publish now: Field notes?");
     expect(html).toContain("publicly");
     expect(html).toContain(">Confirm<");
+  });
+});
+
+describe("taking a step", () => {
+  let restoreGlobals: RestoreGlobals;
+  let windowInstance: Window;
+  let root: Root;
+  let requests: LifecycleStepRequest[];
+  let answer: ReturnType<typeof Promise.withResolvers<LifecycleStepResult>>;
+  let reading: ReturnType<typeof Promise.withResolvers<void>>;
+
+  beforeEach(async () => {
+    windowInstance = new Window({ url: "http://brain.test/studio" });
+    restoreGlobals = installDomGlobals(windowInstance, {
+      Event: windowInstance.Event,
+      CustomEvent: windowInstance.CustomEvent,
+      NodeFilter: windowInstance.NodeFilter,
+      HTMLInputElement: windowInstance.HTMLInputElement,
+      MutationObserver: windowInstance.MutationObserver,
+      getComputedStyle: windowInstance.getComputedStyle.bind(windowInstance),
+    });
+    requests = [];
+    const page = document.createElement("div");
+    document.body.append(page);
+    root = createRoot(page);
+    await act(async () =>
+      root.render(
+        <LifecycleActions
+          entityType="post"
+          entityId="field-notes"
+          title="Field notes"
+          lifecycle={lifecycle}
+          state="draft"
+          unsaved={false}
+          onStep={(request) => {
+            requests.push(request);
+            answer = Promise.withResolvers<LifecycleStepResult>();
+            return answer.promise;
+          }}
+          onReview={() => {
+            reading = Promise.withResolvers<void>();
+            return reading.promise;
+          }}
+        />,
+      ),
+    );
+  });
+  afterEach(async () => {
+    await act(async () => root.unmount());
+    // A dialog gives the focus back a moment later.
+    await act(async () => void (await Bun.sleep(1)));
+    await windowInstance.happyDOM.abort();
+    windowInstance.close();
+    restoreGlobals();
+  });
+  const labels = (): string[] =>
+    [...document.querySelectorAll("button")].map(
+      ({ textContent, disabled }) =>
+        `${textContent}${disabled ? " (off)" : ""}`,
+    );
+  const press = (label: string): Promise<void> =>
+    act(async () => {
+      const found = [...document.querySelectorAll("button")].find(
+        (one) => one.textContent === label,
+      );
+      if (!found) throw new Error(`No ${label} in ${labels().join(", ")}`);
+      found.click();
+    });
+  const alert = (): string | undefined =>
+    document.querySelector('[role="alert"]')?.textContent;
+
+  it("says which one is taken, why it failed, and lets it be taken again", async () => {
+    await press("Add to queue");
+    expect(labels()).toEqual(["Working… (off)", "Publish now (off)"]);
+    await act(async () =>
+      answer.resolve({ success: false, error: "The queue is closed." }),
+    );
+    expect(alert()).toContain("The queue is closed.");
+    expect(document.querySelector('[role="alertdialog"]')).toBeNull();
+    await press("Add to queue");
+    expect(alert()).toBeUndefined();
+    await act(async () => answer.resolve({ success: true }));
+    expect(labels()).toEqual(["Add to queue", "Publish now"]);
+    expect(alert()).toBeUndefined();
+  });
+
+  it("never gives a failed confirmation twice, and only reads to review it", async () => {
+    await press("Publish now");
+    await act(async () =>
+      answer.resolve({
+        needsConfirmation: true,
+        summary: "This publishes it.",
+        token: "token-1",
+      }),
+    );
+    await press("Confirm");
+    expect(labels()).toContain("Working… (off)");
+    await act(async () => answer.reject(new Error("The entry changed.")));
+    expect(alert()).toContain("The entry changed.");
+    await press("Review again");
+    // Until it is read, the failure stays and nothing can be pressed.
+    expect(alert()).toContain("The entry changed.");
+    expect(labels().filter((label) => !label.endsWith("(off)"))).toEqual([]);
+    expect(labels()).toContain("Loading… (off)");
+    await act(async () => reading.reject(new Error("Offline")));
+    expect(alert()).toContain("Could not load the latest version. Offline");
+    await press("Review again");
+    await act(async () => reading.resolve());
+    expect(document.querySelector('[role="alertdialog"]')).toBeNull();
+    expect(requests.map(({ confirmationToken }) => confirmationToken)).toEqual([
+      undefined,
+      "token-1",
+    ]);
   });
 });

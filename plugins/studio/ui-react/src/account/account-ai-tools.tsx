@@ -1,6 +1,6 @@
 /** @jsxImportSource react */
-import { Button } from "@brains/app-ui-react";
-import { useState, type ReactElement } from "react";
+import { Button, useAction } from "@brains/app-ui-react";
+import type { ReactElement } from "react";
 import { accountClass, accountStyles } from "../studio-account.styles";
 import { AccountSection } from "./account-primitives";
 import { aiToolsStyles as s } from "../studio-ai-tools.styles";
@@ -27,18 +27,16 @@ function Text(props: { text: AiToolText }): ReactElement {
 }
 
 export function Snippet(props: { label: string; code: string }): ReactElement {
-  const [copied, setCopied] = useState<"idle" | "copied" | "unavailable">(
-    "idle",
-  );
-  const copy = async (): Promise<void> => {
-    try {
-      await navigator.clipboard.writeText(props.code);
-      setCopied("copied");
-    } catch {
+  const copying = useAction();
+  const copy = (): Promise<boolean> =>
+    copying.run(
+      async () => {
+        await navigator.clipboard.writeText(props.code);
+        return { done: "Copied" };
+      },
       // Clipboard may be missing or denied; the snippet stays selectable.
-      setCopied("unavailable");
-    }
-  };
+      { failed: "Select to copy" },
+    );
   return (
     <div className={accountClass("ai-tools-snippet", s.snippet)}>
       <pre className={accountClass("", s.snippetCode)} aria-label={props.label}>
@@ -50,11 +48,7 @@ export function Snippet(props: { label: string; code: string }): ReactElement {
         onClick={() => void copy()}
         aria-label={`Copy ${props.label}`}
       >
-        {copied === "copied"
-          ? "Copied"
-          : copied === "unavailable"
-            ? "Select to copy"
-            : "Copy"}
+        {copying.said ?? "Copy"}
       </Button>
     </div>
   );

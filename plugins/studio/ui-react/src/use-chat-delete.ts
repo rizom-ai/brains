@@ -1,5 +1,5 @@
-import { useCallback, useRef, useState } from "react";
-import type { RefObject } from "react";
+import { useAction } from "@brains/app-ui-react";
+import { useCallback, useState, type RefObject } from "react";
 import type { QueryClient } from "@tanstack/react-query";
 import type { ChatClient, ChatSession } from "@brains/contracts/chat";
 import { studioChatKeys } from "./studio-chat-contracts";
@@ -10,7 +10,6 @@ interface ChatDeleteInput {
   sessionId: string | null;
   draftKey: string;
   currentDraftKey: RefObject<string>;
-  mountedRef: RefObject<boolean>;
   blocked: boolean;
   setSending: (value: boolean) => void;
   navigateToSession: (sessionId: string | undefined, replace: boolean) => void;
@@ -34,83 +33,74 @@ export function useChatDelete(input: ChatDeleteInput): ChatDelete {
     sessionId,
     draftKey,
     currentDraftKey,
-    mountedRef,
     blocked,
     setSending,
     navigateToSession,
   } = input;
-  const [confirmation, setConfirmation] = useState<string | null>(null);
-  const [deleting, setDeleting] = useState(false);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
-  const generation = useRef(0);
-  const inFlight = useRef(false);
-  const confirming = confirmation === draftKey;
+  /** The draft whose conversation the open question is about. */
+  const [asked, ask] = useState<string | null>(null);
+  const deleting = useAction();
+  const confirming = asked === draftKey;
+  const { forget } = deleting;
 
   const reset = useCallback((): void => {
-    generation.current++;
-    inFlight.current = false;
-    setConfirmation(null);
-    setDeleting(false);
-    setDeleteError(null);
-  }, []);
+    forget();
+    ask(null);
+  }, [forget]);
 
   const requestDelete = (): void => {
-    if (!sessionId || blocked || inFlight.current) return;
-    setDeleteError(null);
-    setConfirmation(draftKey);
+    if (!sessionId || blocked || deleting.running) return;
+    deleting.clear();
+    ask(draftKey);
   };
   const cancelDelete = (): void => {
-    if (!inFlight.current) setConfirmation(null);
+    if (!deleting.running) ask(null);
   };
   const confirmDelete = async (): Promise<void> => {
-    if (!sessionId || !confirming || blocked || inFlight.current) return;
-    const requestGeneration = generation.current;
-    const stillCurrent = (): boolean =>
-      mountedRef.current &&
-      currentDraftKey.current === draftKey &&
-      generation.current === requestGeneration;
-    inFlight.current = true;
-    setDeleting(true);
-    setSending(true);
-    setDeleteError(null);
-    try {
-      const result = await chatClient.deleteSession(sessionId);
-      if (!result.deleted) throw new Error("Deletion was not acknowledged");
-      await queryClient.cancelQueries({
-        queryKey: studioChatKeys.messages(sessionId),
-      });
-      queryClient.removeQueries({
-        queryKey: studioChatKeys.messages(sessionId),
-      });
-      queryClient.setQueriesData<ChatSession[]>(
-        { queryKey: studioChatKeys.sessions },
-        (sessions) => sessions?.filter((session) => session.id !== sessionId),
-      );
-      void queryClient.invalidateQueries({ queryKey: studioChatKeys.sessions });
-      if (stillCurrent()) {
-        setConfirmation(null);
-        navigateToSession(undefined, true);
-      }
-    } catch {
-      // A failed request or local reconciliation cannot confirm the visible
-      // outcome. Keep that uncertainty explicit without exposing server
-      // diagnostics or automatically repeating a destructive operation.
-      if (stillCurrent())
-        setDeleteError(
+    if (!sessionId || !confirming || blocked) return;
+    await deleting.run(
+      async ({ current }) => {
+        const stillCurrent = (): boolean =>
+          current() && currentDraftKey.current === draftKey;
+        setSending(true);
+        try {
+          const result = await chatClient.deleteSession(sessionId);
+          if (!result.deleted) throw new Error("Deletion was not acknowledged");
+          await queryClient.cancelQueries({
+            queryKey: studioChatKeys.messages(sessionId),
+          });
+          queryClient.removeQueries({
+            queryKey: studioChatKeys.messages(sessionId),
+          });
+          queryClient.setQueriesData<ChatSession[]>(
+            { queryKey: studioChatKeys.sessions },
+            (sessions) =>
+              sessions?.filter((session) => session.id !== sessionId),
+          );
+          void queryClient.invalidateQueries({
+            queryKey: studioChatKeys.sessions,
+          });
+          if (stillCurrent()) {
+            ask(null);
+            navigateToSession(undefined, true);
+          }
+        } finally {
+          if (stillCurrent()) setSending(false);
+        }
+      },
+      {
+        // A failed request or local reconciliation cannot confirm the visible
+        // outcome. Keep that uncertainty explicit without exposing server
+        // diagnostics or automatically repeating a destructive operation.
+        failed:
           "Deletion could not be confirmed. The conversation may already be deleted. Check history before trying again.",
-        );
-    } finally {
-      if (stillCurrent()) {
-        inFlight.current = false;
-        setDeleting(false);
-        setSending(false);
-      }
-    }
+      },
+    );
   };
   return {
     confirming,
-    deleting,
-    deleteError,
+    deleting: deleting.running,
+    deleteError: deleting.failure ?? null,
     requestDelete,
     cancelDelete,
     confirmDelete,

@@ -1,10 +1,17 @@
 /** @jsxImportSource react */
+import { stepped } from "@brains/utils/state-machine";
 import { useEffect, useRef, useState, type ReactElement } from "react";
 import {
   ASK_SOURCES_EVENT,
   type ChatHistoryMessage,
 } from "@brains/contracts/chat";
 import { askSourcesDetail } from "./ask-sources";
+import {
+  consultationOutcome,
+  consultationPanelMachine,
+  type ConsultationPanel,
+  type ConsultationStep,
+} from "./consultation-panel-machine";
 import { rememberReview } from "./use-guest-conversations";
 import {
   consultationResponse,
@@ -29,10 +36,6 @@ async function request(
   return consultationResponse.parse(await response.json());
 }
 
-type Review = Extract<ConsultationResponse, { state: "review" }>;
-type State =
-  ConsultationResponse | { state: "sending"; peers: Review["peers"] };
-
 /** A separate account action after a completed answer. Never feed network
  * messages back to the model, the public transcript store or FAQ capture. */
 export function Consultation({
@@ -52,19 +55,34 @@ export function Consultation({
   hasDraft: boolean;
   revise: () => void;
 }): ReactElement | null {
-  const [view, setView] = useState<State>();
-  const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState("");
+  const [stage, setStage] = useState<ConsultationPanel>({ kind: "silent" });
+  // Known before the component renders again, so a second press, or a review
+  // that expires as it is decided, is told apart.
+  const now = useRef(stage);
+  /** Whether the step could be taken. */
+  const move = (step: ConsultationStep, next: ConsultationPanel): boolean => {
+    now.current = stepped(consultationPanelMachine, now.current, step, next);
+    setStage(now.current);
+    return now.current === next;
+  };
+  const offer = "offer" in stage ? stage.offer : undefined;
+  const review = "review" in stage ? stage.review : undefined;
+  const sending = stage.kind === "sending";
+  const notice = "notice" in stage ? stage.notice : "";
   const [signingIn, setSigningIn] = useState(false);
   const panel = useRef<HTMLDivElement>(null);
   const active = useRef<AbortController | null>(null);
   const focus = useRef(false);
+  /** What is in the composer by the time an answer comes. */
+  const drafted = useRef(hasDraft);
+  drafted.current = hasDraft;
   useEffect(() => {
     if (!current) return;
     const abort = new AbortController();
     void request({ action: "offer", id, question }, abort.signal)
       .then((result) => {
-        if (!abort.signal.aborted && result.state === "offer") setView(result);
+        if (!abort.signal.aborted && result.state === "offer")
+          move("offer", { kind: "offered", offer: result, notice: "" });
       })
       .catch(() => {
         /* An optional offer must never interrupt a local answer. */
@@ -77,112 +95,130 @@ export function Consultation({
 
   useEffect(() => {
     const node = panel.current;
-    if (!current || !node || !view) return;
-    if (focus.current) {
-      focus.current = false;
-      node.focus({ preventScroll: true });
-      node.scrollIntoView({ block: "start" });
-    }
-    if (view.state === "answered") {
-      node.dispatchEvent(
-        new CustomEvent(ASK_SOURCES_EVENT, {
-          bubbles: true,
-          detail: {
-            // The host replaces its attribution for this whole answer.
-            sources: [
-              ...askSourcesDetail(cards ?? []).sources,
-              ...view.replies.map(({ domain, name }) => ({
-                id: domain,
-                title: name,
-                brain: { name },
-              })),
-            ],
-          },
-        }),
-      );
-    }
-    if (view.state !== "sending" && view.state !== "review") return;
+    if (!current || !node || !focus.current) return;
+    focus.current = false;
+    node.focus({ preventScroll: true });
+    node.scrollIntoView({ block: "start" });
+  }, [stage, current]);
+
+  useEffect(() => {
+    if (!current || stage.kind !== "answered") return;
+    panel.current?.dispatchEvent(
+      new CustomEvent(ASK_SOURCES_EVENT, {
+        bubbles: true,
+        detail: {
+          // The host replaces its attribution for this whole answer.
+          sources: [
+            ...askSourcesDetail(cards ?? []).sources,
+            ...stage.answer.replies.map(({ domain, name }) => ({
+              id: domain,
+              title: name,
+              brain: { name },
+            })),
+          ],
+        },
+      }),
+    );
+  }, [stage, current, cards]);
+
+  useEffect(() => {
+    const node = panel.current;
+    if (!current || !node || !review) return;
     const show = (domains: string[]): void => {
       node.dispatchEvent(
         new CustomEvent("ask:consultation", {
           bubbles: true,
-          detail: { domains, sending: view.state === "sending" },
+          detail: { domains, sending },
         }),
       );
     };
-    show(view.peers.map((p) => p.domain));
-    const timer =
-      view.state === "review"
-        ? window.setTimeout(
-            () => {
-              if (!active.current) {
-                setNotice("This review expired. Nothing sent.");
-                setView({ state: "unavailable" });
-              }
-            },
-            Math.max(0, view.expiresAt - Date.now()),
-          )
-        : undefined;
-    return (): void => {
-      window.clearTimeout(timer);
-      show([]);
-    };
-  }, [view, current, cards]);
+    show(review.peers.map((p) => p.domain));
+    return (): void => show([]);
+  }, [review, sending, current]);
 
-  async function act(input: ConsultationRequest, edit = false): Promise<void> {
-    if (!current || active.current) return;
+  useEffect(() => {
+    if (!current || stage.kind !== "reviewing") return;
+    const timer = window.setTimeout(
+      () =>
+        move("expire", {
+          kind: "ended",
+          notice: "This review expired. Nothing sent.",
+        }),
+      Math.max(0, stage.review.expiresAt - Date.now()),
+    );
+    return (): void => window.clearTimeout(timer);
+  }, [stage, current]);
+
+  /** Takes the step that starts the request, and the one its answer leads to. */
+  async function act(
+    input: ConsultationRequest,
+    step: ConsultationStep,
+    doing: ConsultationPanel,
+    edit = false,
+  ): Promise<void> {
+    if (!current || !move(step, doing)) return;
     const abort = new AbortController();
     active.current = abort;
-    const sending = input.action === "decide" && input.confirmed;
-    setBusy(true);
-    setNotice("");
-    if (sending && view?.state === "review") {
-      onSending(true);
-      setView({ state: "sending", peers: view.peers });
-    }
+    const confirmed = doing.kind === "sending";
+    if (confirmed) onSending(true);
     try {
       const result = await request(input, abort.signal);
-      if (abort.signal.aborted) return;
-      focus.current = true;
-      setView(result);
-      if (result.state === "cancelled") {
-        if (edit) {
-          focus.current = false;
-          setNotice(
-            "Nothing sent. Ask the revised question here first for a new review.",
-          );
-          revise();
-        } else setNotice("Cancelled. Nothing sent.");
-      } else if (result.state === "offer") {
-        setSigningIn(false);
-        setNotice("Sign in with an active account on this site to continue.");
-      } else if (result.state === "unavailable")
-        setNotice("This consultation is no longer available.");
+      abort.signal.throwIfAborted();
+      const outcome = consultationOutcome(result);
+      if (!consultationPanelMachine.can(doing.kind, outcome.step))
+        throw new Error("Answer to another request");
+      const editing = edit && result.state === "cancelled";
+      // Text written meanwhile is not replaced by the question to revise.
+      const revising = editing && !drafted.current;
+      focus.current = !editing;
+      move(
+        outcome.step,
+        revising
+          ? {
+              kind: "ended",
+              notice:
+                "Nothing sent. Ask the revised question here first for a new review.",
+            }
+          : outcome.next,
+      );
+      if (result.state === "offer") setSigningIn(false);
+      if (revising) revise();
     } catch {
       // Transport and response parsing failures cannot establish delivery.
-      // Do not expose raw errors or retry an approved message.
-      if (!abort.signal.aborted) {
-        focus.current = true;
-        setView({ state: sending ? "unverified" : "unavailable" });
-        if (!sending) setNotice("Review unavailable. Nothing sent.");
-      }
+      // Do not expose raw errors or retry an approved message. The same holds
+      // when the box stopped waiting because it went on to another question.
+      focus.current = !abort.signal.aborted;
+      if (confirmed) move("lose", { kind: "unverified" });
+      else
+        move("end", {
+          kind: "ended",
+          notice: "Review unavailable. Nothing sent.",
+        });
     } finally {
       active.current = null;
-      if (sending) onSending(false);
-      if (!abort.signal.aborted) setBusy(false);
+      if (confirmed) onSending(false);
     }
   }
-  if (!view || (!current && view.state !== "answered")) return null;
-  const review = (): void => {
-    void act({ id, question, action: "review" });
+  if (stage.kind === "silent" || (!current && stage.kind !== "answered"))
+    return null;
+  const prepare = (): void => {
+    if (offer)
+      void act({ id, question, action: "review" }, "prepare", {
+        kind: "preparing",
+        offer,
+      });
   };
   function decide(confirmed: boolean, edit = false): void {
-    if (view?.state !== "review") return;
+    if (!review) return;
     void act(
-      { id, action: "decide", approvalId: view.approvalId, confirmed },
+      { id, action: "decide", approvalId: review.approvalId, confirmed },
+      confirmed ? "send" : "cancel",
+      { kind: confirmed ? "sending" : "cancelling", review },
       edit,
     );
   }
+  const preparing = stage.kind === "preparing";
+  const cancelling = stage.kind === "cancelling";
   return (
     <div
       className="brain-consult"
@@ -191,22 +227,22 @@ export function Consultation({
       aria-label="Network consultation"
       role="region"
       onKeyDown={(event): void => {
-        if (view.state === "review" && event.key === "Escape" && !busy) {
+        if (stage.kind === "reviewing" && event.key === "Escape") {
           event.stopPropagation();
           event.preventDefault();
           decide(false);
         }
       }}
     >
-      {view.state === "offer" && (
+      {offer && (
         <>
           <div className="consult-label">Another perspective</div>
           <p>
-            {new Intl.ListFormat("en").format(view.peers.map((p) => p.name))}{" "}
+            {new Intl.ListFormat("en").format(offer.peers.map((p) => p.name))}{" "}
             may have another perspective. Ask the network for a public answer?
           </p>
           <div className="consult-actions">
-            {!view.signedIn && (
+            {!offer.signedIn && (
               <a
                 className="consult-primary"
                 href="/login?return_to=%2Fask"
@@ -230,20 +266,20 @@ export function Consultation({
                 Sign in to review ↗
               </a>
             )}
-            {(view.signedIn || signingIn) && (
+            {(offer.signedIn || signingIn) && (
               <button
                 type="button"
-                className={view.signedIn ? "consult-primary" : undefined}
-                disabled={busy}
-                onClick={review}
+                className={offer.signedIn ? "consult-primary" : undefined}
+                disabled={preparing}
+                onClick={prepare}
               >
-                {busy
+                {preparing
                   ? "Preparing review…"
                   : signingIn
                     ? "Continue after sign-in"
-                    : view.peers.length === 1
+                    : offer.peers.length === 1
                       ? "Ask this Brain →"
-                      : `Ask these ${view.peers.length} Brains →`}
+                      : `Ask these ${offer.peers.length} Brains →`}
               </button>
             )}
           </div>
@@ -254,13 +290,13 @@ export function Consultation({
           </small>
         </>
       )}
-      {view.state === "review" && (
+      {review && !sending && (
         <>
           <div className="consult-label">
-            Review as {view.account} · Nothing sent yet
+            Review as {review.account} · Nothing sent yet
           </div>
           <ul>
-            {view.peers.map((p) => (
+            {review.peers.map((p) => (
               <li key={p.domain}>
                 <strong>{p.name}</strong> · <bdi>{p.domain}</bdi>
               </li>
@@ -268,29 +304,34 @@ export function Consultation({
           </ul>
           <div className="consult-label">Full outgoing message</div>
           <p className="consult-message" dir="auto">
-            {view.message}
+            {review.message}
           </p>
           <small>
             Only this message goes to the listed Brains. They may keep a copy.
             Your review and replies are recorded separately on this Brain.
-            Approval expires at {new Date(view.expiresAt).toLocaleTimeString()}.
+            Approval expires at{" "}
+            {new Date(review.expiresAt).toLocaleTimeString()}.
           </small>
           <div className="consult-actions">
             <button
               type="button"
               className="consult-primary"
-              disabled={busy}
+              disabled={cancelling}
               onClick={() => decide(true)}
             >
               Send once →
             </button>
-            <button type="button" disabled={busy} onClick={() => decide(false)}>
+            <button
+              type="button"
+              disabled={cancelling}
+              onClick={() => decide(false)}
+            >
               Cancel
             </button>
             {!hasDraft && (
               <button
                 type="button"
-                disabled={busy}
+                disabled={cancelling}
                 onClick={() => decide(false, true)}
               >
                 Revise and ask again
@@ -299,20 +340,20 @@ export function Consultation({
           </div>
         </>
       )}
-      {view.state === "sending" && (
+      {review && sending && (
         <p role="status">
-          Waiting for {view.peers.length === 1 ? "a reply" : "replies"}… This
+          Waiting for {review.peers.length === 1 ? "a reply" : "replies"}… This
           can take half a minute.
         </p>
       )}
-      {view.state === "answered" && (
+      {stage.kind === "answered" && (
         <>
           <div className="consult-label">
-            {view.replies.length === 1
+            {stage.answer.replies.length === 1
               ? "1 Brain replied"
-              : `${view.replies.length} Brains replied`}
+              : `${stage.answer.replies.length} Brains replied`}
           </div>
-          {view.replies.map((reply) => (
+          {stage.answer.replies.map((reply) => (
             <section
               key={reply.domain}
               data-ask-source={reply.domain}
@@ -337,12 +378,12 @@ export function Consultation({
               ))}
             </section>
           ))}
-          {view.unanswered.map((p) => (
+          {stage.answer.unanswered.map((p) => (
             <small key={p.domain}>{p.name} did not reply.</small>
           ))}
         </>
       )}
-      {view.state === "unverified" && (
+      {stage.kind === "unverified" && (
         <p role="status">
           No reply could be verified. The message may have been delivered. It
           won’t be resent.

@@ -7,6 +7,7 @@ import {
   Input,
   NativeSelect,
   Textarea,
+  useAction,
 } from "@brains/app-ui-react";
 import { entityTypeLabel } from "@brains/utils/string-utils";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -231,8 +232,7 @@ export function Create({
   const api = useStudioApi();
   const cache = useQueryClient();
   const principal = studioPrincipalId();
-  const [busy, setBusy] = useState(false);
-  const [error, fail] = useState("");
+  const creating = useAction();
   const roster = useQuery({
     queryKey: ["studio", "project-roster", principal],
     queryFn: () => api.fetchMembers(),
@@ -262,45 +262,43 @@ export function Create({
       className={css("", styles.stack)}
       onSubmit={async (event) => {
         event.preventDefault();
-        if (busy || !principal || principal !== studioPrincipalId()) return;
+        if (!principal || principal !== studioPrincipalId()) return;
         const data = new FormData(event.currentTarget);
-        setBusy(true);
-        fail("");
-        try {
-          const { entityId } = await api.createEntity({
-            entityType: "project",
-            frontmatter: {
-              title: data.get("title"),
-              goal: data.get("goal"),
-              ...(data.get("carrier")
-                ? { carrier: [data.get("carrier")] }
-                : {}),
-              ...(data.get("nextStep")
-                ? { nextStep: data.get("nextStep") }
-                : {}),
-              grouping,
-              value: data.get("value"),
-              phase: "planned",
-              visibility: data.get("visibility"),
-            },
-            body: String(data.get("instructions") ?? ""),
-          });
-          if (principal !== studioPrincipalId()) return;
-          void cache.invalidateQueries({
-            queryKey: ["studio", "project-list", principal],
-          });
-          opened(entityId);
-        } catch (cause) {
-          fail(
-            cause instanceof ApiError && cause.status === 409
-              ? "That grouping value is unavailable. Check the project list or choose a different value."
-              : cause instanceof ApiError && cause.status === 403
-                ? "You cannot create a brief at that visibility."
-                : "Could not confirm creation. Check the project list before retrying.",
-          );
-        } finally {
-          setBusy(false);
-        }
+        await creating.run(
+          async () => {
+            const { entityId } = await api.createEntity({
+              entityType: "project",
+              frontmatter: {
+                title: data.get("title"),
+                goal: data.get("goal"),
+                ...(data.get("carrier")
+                  ? { carrier: [data.get("carrier")] }
+                  : {}),
+                ...(data.get("nextStep")
+                  ? { nextStep: data.get("nextStep") }
+                  : {}),
+                grouping,
+                value: data.get("value"),
+                phase: "planned",
+                visibility: data.get("visibility"),
+              },
+              body: String(data.get("instructions") ?? ""),
+            });
+            if (principal !== studioPrincipalId()) return;
+            void cache.invalidateQueries({
+              queryKey: ["studio", "project-list", principal],
+            });
+            opened(entityId);
+          },
+          {
+            failed: (cause) =>
+              cause instanceof ApiError && cause.status === 409
+                ? "That grouping value is unavailable. Check the project list or choose a different value."
+                : cause instanceof ApiError && cause.status === 403
+                  ? "You cannot create a brief at that visibility."
+                  : "Could not confirm creation. Check the project list before retrying.",
+          },
+        );
       }}
     >
       <label>
@@ -372,9 +370,9 @@ export function Create({
           <option value="restricted">Restricted</option>
         </NativeSelect>
       </label>
-      {error && <p role="alert">{error}</p>}
-      <Button type="submit" disabled={busy}>
-        {busy ? "Creating…" : "Create project"}
+      {creating.failure && <p role="alert">{creating.failure}</p>}
+      <Button type="submit" disabled={creating.running}>
+        {creating.running ? "Creating…" : "Create project"}
       </Button>
     </form>
   );

@@ -1,5 +1,5 @@
 /** @jsxImportSource react */
-import { Textarea } from "@brains/app-ui-react";
+import { Textarea, useAction } from "@brains/app-ui-react";
 import { useState, type ReactElement } from "react";
 import { useRoomPlan } from "../use-room-plan";
 import {
@@ -12,24 +12,22 @@ import {
 export function AccountAssistance(): ReactElement | null {
   const { plan, save } = useRoomPlan();
   const [draft, edit] = useState<string>();
-  const [isWorking, setWorking] = useState(false);
-  const [notice, tell] = useState("");
+  const keeping = useAction();
   // A brain that cannot keep it to itself does not ask for it.
   if (!plan) return null;
   const text = draft ?? plan.profile;
-  const keep = async (next: string): Promise<void> => {
-    setWorking(true);
-    const isKept = await save({
-      kind: "profile",
-      revision: plan.revision,
-      text: next,
-    });
-    setWorking(false);
-    if (isKept) edit(undefined);
-    tell(
-      isKept
-        ? "Saved."
-        : "Could not confirm. Check the text and save it again.",
+  const keep = (next: string): Promise<boolean> => {
+    const failed = "Could not confirm. Check the text and save it again.";
+    return keeping.run(
+      async () => {
+        const { revision } = plan;
+        if (!(await save({ kind: "profile", revision, text: next })))
+          return { failed };
+        // What was typed while it was saved stays.
+        edit((typed) => (typed === draft ? undefined : typed));
+        return { done: "Saved." };
+      },
+      { failed },
     );
   };
   return (
@@ -45,18 +43,21 @@ export function AccountAssistance(): ReactElement | null {
         maxLength={600}
         onChange={(event) => {
           edit(event.target.value);
-          tell("");
+          keeping.clear();
         }}
       />
       <div>
         <AccountButton
-          disabled={isWorking || text.trim() === plan.profile}
+          disabled={keeping.running || text.trim() === plan.profile}
           onClick={() => void keep(text)}
         >
           Save
         </AccountButton>
         {plan.profile && (
-          <AccountButton disabled={isWorking} onClick={() => void keep("")}>
+          <AccountButton
+            disabled={keeping.running}
+            onClick={() => void keep("")}
+          >
             Forget this
           </AccountButton>
         )}
@@ -66,7 +67,7 @@ export function AccountAssistance(): ReactElement | null {
         you tick “Use what my account says about me” while asking privately in a
         room, and nowhere else.
       </AccountNote>
-      <p role="status">{notice}</p>
+      <p role="status">{keeping.said}</p>
     </AccountDetailSection>
   );
 }

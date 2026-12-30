@@ -3,6 +3,7 @@ import { formLayoutStyles as formLayout } from "./operator-form-layout.styles";
 import { actionLayoutStyles as actionLayout } from "./operator-action-layout.styles";
 import { rendererLayoutStyles as rendererLayout } from "./operator-renderer-layout.styles";
 import * as stylex from "@stylexjs/stylex";
+import { stepped } from "@brains/utils/state-machine";
 import type {
   RuntimeOperatorActionControl,
   RuntimePreparedConfirmation,
@@ -21,8 +22,12 @@ import type {
   OperatorControlVariant,
   OperatorJsonValue,
   OperatorViewComponents,
-  PresentedActionResult,
 } from "./operator-view-host";
+import {
+  operatorActionMachine,
+  type ActionOutcome,
+  type OperatorActionState,
+} from "./operator-action-machine";
 
 import { OperatorSource } from "./operator-source";
 import {
@@ -81,11 +86,6 @@ function openExternally(url: string): void {
   window.location.assign(url);
 }
 
-interface AwaitingConfirmation {
-  readonly summary: string;
-  readonly invocation: RuntimeOperatorActionControl;
-}
-
 /**
  * Confirmation remains marked; only the declared page primary gains emphasis.
  * Row controls and ordinary body actions stay subordinate to the content.
@@ -114,6 +114,8 @@ function formTarget(action: RuntimeOperatorActionControl): string {
     ),
   ]);
 }
+
+const RESTING: OperatorActionState = { kind: "resting", last: null };
 
 /** A form someone is writing in, and the version of its subject they read. */
 interface HeldForm {
@@ -181,11 +183,24 @@ export function OperatorActionButton(props: {
     });
   };
   const mounted = useRef(true);
-  const [pending, setPending] = useState(false);
-  const [message, setMessage] = useState("");
-  const [failed, setFailed] = useState(false);
-  const [awaiting, setAwaiting] = useState<AwaitingConfirmation | null>(null);
-  const [result, setResult] = useState<PresentedActionResult | null>(null);
+  const [state, show] = useState<OperatorActionState>(RESTING);
+  // Known before the button renders again, so a second press starts nothing.
+  const now = useRef(state);
+  const move = (
+    step: Parameters<typeof operatorActionMachine.next>[1],
+    next: OperatorActionState,
+  ): boolean => {
+    now.current = stepped(operatorActionMachine, now.current, step, next);
+    show(now.current);
+    return now.current === next;
+  };
+  const pending = state.kind === "preparing" || state.kind === "running";
+  const last = state.kind === "running" ? null : state.last;
+  const asked =
+    state.kind === "asking" || state.kind === "running" ? state.asked : null;
+  const message = last?.message;
+  const failed = last?.failed === true;
+  const result = last?.result;
   // Bumped when a form succeeds with nothing to report: the form remounts
   // empty, and a disclosure closes, so the change itself is the feedback.
   const [completions, setCompletions] = useState(0);
@@ -200,75 +215,84 @@ export function OperatorActionButton(props: {
     };
   }, []);
 
+  // A result is about the input it was given.
   useEffect(() => {
-    setResult(null);
+    const known = now.current;
+    if (known.kind === "running" || !known.last?.result) return;
+    now.current = { ...known, last: { ...known.last, result: null } };
+    show(now.current);
   }, [actionKey]);
+
+  /** Do it, and answer what to read here about it, if anything. */
+  const perform = async (
+    invocation: RuntimeOperatorActionControl,
+  ): Promise<ActionOutcome | null> => {
+    const output = await props.onAction(invocation);
+    if (mounted.current && !inPlace) setHeld(null);
+    if (invocation.launch) {
+      const destination = launchDestination(output);
+      if (!destination) {
+        throw new Error(
+          "This action did not answer with a safe address to open",
+        );
+      }
+      (host.onExternalLaunch ?? openExternally)(destination);
+      return null;
+    }
+    const presented = presentedActionResult(invocation, output);
+    if (mounted.current && inPlace && !presented) setHeld(null);
+    if (
+      presented &&
+      !invocation.form &&
+      components.persistButtonResults &&
+      host.onDetachedActionResult
+    ) {
+      // Query invalidation can remove the initiating button either side of
+      // this promise resolving. Use the same receipt in both cases.
+      host.onDetachedActionResult(presented);
+      props.onDone?.();
+      return null;
+    }
+    if (!mounted.current) {
+      if (presented) host.onDetachedActionResult?.(presented);
+      props.onDone?.();
+      return null;
+    }
+    if (!presented && invocation.form) {
+      setCompletions((count) => count + 1);
+      setExpanded(false);
+      props.onDone?.();
+      return null;
+    }
+    const accepted =
+      typeof output === "object" &&
+      output !== null &&
+      "accepted" in output &&
+      output.accepted === true;
+    // Without something to read here, the change is the feedback.
+    if (!accepted && !presented) props.onDone?.();
+    return {
+      failed: false,
+      // A returned result may describe a refusal. Let it speak for
+      // itself instead of announcing success above it.
+      message: accepted ? "Request accepted." : presented ? "" : "Completed.",
+      result: presented,
+    };
+  };
 
   const run = async (
     invocation: RuntimeOperatorActionControl,
   ): Promise<void> => {
-    setPending(true);
-    setMessage("");
-    setFailed(false);
-    setResult(null);
-    try {
-      const output = await props.onAction(invocation);
-      if (mounted.current && !inPlace) setHeld(null);
-      if (invocation.launch) {
-        const destination = launchDestination(output);
-        if (!destination) {
-          throw new Error(
-            "This action did not answer with a safe address to open",
-          );
-        }
-        (host.onExternalLaunch ?? openExternally)(destination);
-        return;
-      }
-      const presented = presentedActionResult(invocation, output);
-      if (mounted.current && inPlace && !presented) setHeld(null);
-      // Something to read here, where the action was taken.
-      let reported = false;
-      if (
-        presented &&
-        !invocation.form &&
-        components.persistButtonResults &&
-        host.onDetachedActionResult
-      ) {
-        // Query invalidation can remove the initiating button either side of
-        // this promise resolving. Use the same receipt in both cases.
-        host.onDetachedActionResult(presented);
-      } else if (mounted.current) {
-        setResult(presented);
-        if (presented || !invocation.form) {
-          const accepted =
-            typeof output === "object" &&
-            output !== null &&
-            "accepted" in output &&
-            output.accepted === true;
-          reported = accepted || presented !== null;
-          // A returned result may describe a refusal. Let it speak for
-          // itself instead of announcing success above it.
-          if (accepted) setMessage("Request accepted.");
-          else if (!presented) setMessage("Completed.");
-        } else {
-          setCompletions((count) => count + 1);
-          setExpanded(false);
-        }
-      } else if (presented) {
-        host.onDetachedActionResult?.(presented);
-      }
-      if (!reported) props.onDone?.();
-    } catch (error) {
-      if (mounted.current) {
-        setMessage(actionFailureMessage(error));
-        setFailed(true);
-      }
-    } finally {
-      if (mounted.current) {
-        setPending(false);
-        setAwaiting(null);
-      }
-    }
+    const answered = now.current.kind === "asking" ? now.current.asked : null;
+    if (!move("run", { kind: "running", asked: answered })) return;
+    const outcome = await perform(invocation).catch(
+      (error: unknown): ActionOutcome => ({
+        failed: true,
+        message: actionFailureMessage(error),
+        result: null,
+      }),
+    );
+    move("settle", { kind: "resting", last: outcome });
   };
 
   const start = async (
@@ -276,9 +300,10 @@ export function OperatorActionButton(props: {
   ): Promise<void> => {
     const confirmation = invocation.confirmation;
     if (confirmation?.kind === "static") {
-      setAwaiting({
-        summary: confirmation.message,
-        invocation,
+      move("ask", {
+        kind: "asking",
+        asked: { summary: confirmation.message, invocation },
+        last,
       });
       return;
     }
@@ -286,9 +311,9 @@ export function OperatorActionButton(props: {
       await run(invocation);
       return;
     }
-    setPending(true);
-    setMessage("");
-    setFailed(false);
+    const earlier = result ?? null;
+    const kept = earlier && { failed: false, message: "", result: earlier };
+    if (!move("prepare", { kind: "preparing", last: kept })) return;
     try {
       const prepared = await props.onAction({
         ...invocation,
@@ -297,25 +322,32 @@ export function OperatorActionButton(props: {
       if (!isPreparedConfirmation(prepared)) {
         throw new Error("Invalid prepared confirmation");
       }
-      setAwaiting({
-        summary: prepared.summary,
-        invocation: {
-          ...invocation,
-          invocation: { mode: "execute", token: prepared.token },
+      move("ask", {
+        kind: "asking",
+        asked: {
+          summary: prepared.summary,
+          invocation: {
+            ...invocation,
+            invocation: { mode: "execute", token: prepared.token },
+          },
         },
+        last: kept,
       });
     } catch (error) {
-      setMessage(actionFailureMessage(error));
-      setFailed(true);
-    } finally {
-      setPending(false);
+      move("settle", {
+        kind: "resting",
+        last: {
+          failed: true,
+          message: actionFailureMessage(error),
+          result: earlier,
+        },
+      });
     }
   };
 
   const dismissResult = (): void => {
     setHeld(null);
-    setResult(null);
-    setMessage("");
+    move("clear", RESTING);
     setCompletions((count) => count + 1);
   };
   const ActionControl = props.action.form ? "div" : "span";
@@ -366,10 +398,7 @@ export function OperatorActionButton(props: {
         // Editing after checking an uncertain append starts a new draft
         // against the visible revision, without replacing the focused input.
         const newDraft = !!external?.review && !inPlace;
-        if (newDraft) {
-          setMessage("");
-          setResult(null);
-        }
+        if (newDraft) move("clear", RESTING);
         hold(newDraft);
         if (!inPlace || !holding) return;
         // Compare with what was opened, not a teammate's later revision.
@@ -571,7 +600,7 @@ export function OperatorActionButton(props: {
             <p>This clears the unfinished form. You can’t undo this.</p>
           </ConfirmDialog>
         )}
-        {awaiting && (
+        {asked && (
           <ConfirmDialog
             mark="!"
             title="Run this workspace action?"
@@ -579,10 +608,13 @@ export function OperatorActionButton(props: {
             cancelLabel="Cancel"
             confirmLabel={pending ? "Working…" : "Confirm action"}
             pending={pending}
-            onCancel={() => setAwaiting(null)}
-            onConfirm={() => void run(awaiting.invocation)}
+            onCancel={() => {
+              if (state.kind === "asking")
+                move("settle", { kind: "resting", last });
+            }}
+            onConfirm={() => void run(asked.invocation)}
           >
-            <p>{awaiting.summary}</p>
+            <p>{asked.summary}</p>
           </ConfirmDialog>
         )}
       </>

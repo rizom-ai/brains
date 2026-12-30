@@ -1,5 +1,6 @@
 /** @jsxImportSource react */
-import { Button } from "@brains/app-ui-react";
+import { Button, useAction } from "@brains/app-ui-react";
+import { errorMessage } from "./ui-utils";
 import {
   COMMENT_TEXT_LENGTH,
   type CommentAction,
@@ -170,16 +171,16 @@ export function StudioCommentsBeside(props: {
 function useDoing(
   act: StudioCommentsState["act"],
 ): [boolean, string | null, (action: CommentAction) => Promise<boolean>] {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const run = async (action: CommentAction): Promise<boolean> => {
-    setBusy(true);
-    const failure = await act(action);
-    setBusy(false);
-    setError(failure);
-    return failure === null;
-  };
-  return [busy, error, run];
+  const doing = useAction();
+  const run = (action: CommentAction): Promise<boolean> =>
+    doing.run(
+      async () => {
+        const failure = await act(action);
+        return failure === null ? undefined : { failed: failure };
+      },
+      { failed: errorMessage },
+    );
+  return [doing.running, doing.failure ?? null, run];
 }
 
 /** ⌘↵ or Ctrl+↵ says it, as in every other place Studio is written in. */

@@ -6,7 +6,7 @@ import {
   type RoomMessageView,
   type RoomPerson,
 } from "@brains/contracts";
-import { Button } from "@brains/app-ui-react";
+import { Button, useAction } from "@brains/app-ui-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type ReactElement, type ReactNode } from "react";
 import { invalidateProjectPickup } from "./queries";
@@ -160,8 +160,7 @@ function PickupNotice({
   const api = useStudioApi();
   const cache = useQueryClient();
   const [changed, setChanged] = useState<typeof receipt>();
-  const [pending, setPending] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const undoing = useAction();
   const notice =
     changed && changed.actions.length < receipt.actions.length
       ? changed
@@ -180,37 +179,34 @@ function PickupNotice({
       {notice.actions.map((action) => (
         <Button
           key={action.value}
-          disabled={pending || failed}
+          disabled={undoing.running || undoing.failure !== undefined}
           size="sm"
           variant="outline"
           onClick={async () => {
-            if (pending || failed) return;
-            setPending(true);
-            try {
-              setChanged(
-                await api.rooms.undoRoomPickup(
-                  roomId,
-                  message.id,
-                  action.value,
-                  message.pickupBefore,
-                ),
-              );
-            } catch {
-              // A lost response can mean Undo already ran. Require a fresh read rather than replaying it.
-              setFailed(true);
-            } finally {
-              setPending(false);
-            }
+            if (undoing.failure) return;
+            await undoing.run(
+              async () => {
+                setChanged(
+                  await api.rooms.undoRoomPickup(
+                    roomId,
+                    message.id,
+                    action.value,
+                    message.pickupBefore,
+                  ),
+                );
+              },
+              {
+                // A lost response can mean Undo already ran. Require a fresh read rather than replaying it.
+                failed:
+                  "Couldn’t confirm Undo. Reopen the room to check the notice.",
+              },
+            );
           }}
         >
           {action.label}
         </Button>
       ))}
-      {failed && (
-        <p role="alert">
-          Couldn’t confirm Undo. Reopen the room to check the notice.
-        </p>
-      )}
+      {undoing.failure && <p role="alert">{undoing.failure}</p>}
     </div>
   );
 }

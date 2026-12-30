@@ -1,4 +1,5 @@
 /** @jsxImportSource react */
+import { stepped } from "@brains/utils/state-machine";
 import * as stylex from "@stylexjs/stylex";
 import {
   useEffect,
@@ -16,7 +17,6 @@ import { RecordSharing } from "./record-sharing";
 import { useStudioApi } from "./studio-api-context";
 import { StudioEntityImage } from "./studio-entity-image";
 import { StudioStatus } from "./studio-status";
-import { stepped } from "./stepped";
 import { fieldStyles as f } from "./studio-fields.styles";
 import { errorMessage } from "./ui-utils";
 import { imageDetailsStyles as styles } from "./studio-image-details.styles";

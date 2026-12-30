@@ -1,10 +1,10 @@
 import {
   defineStateMachine,
+  stepped,
   type StateMachine,
 } from "@brains/utils/state-machine";
 import type { ChatUploadResponse } from "@brains/contracts/chat";
 import type { StudioChatStreamState } from "./chat-workspace-model";
-import { stepped } from "./stepped";
 
 export interface InterruptedResponse {
   kind: "stopped" | "disconnected" | "failed";

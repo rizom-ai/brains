@@ -1,10 +1,10 @@
 import {
   defineStateMachine,
+  stepped,
   type StateMachine,
 } from "@brains/utils/state-machine";
 import type { StudioPalette } from "../../src/palette-contract";
 import type { PaletteScope } from "./palette-model";
-import { stepped } from "./stepped";
 
 export type PaletteSearch =
   | { kind: "closed" }

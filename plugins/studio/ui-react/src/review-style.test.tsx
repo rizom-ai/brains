@@ -16,8 +16,11 @@ let root: Root;
 let revision: number;
 let choices: string[];
 let asked: string[];
-const { watch, settle } = watchRequests();
+/** An answer of the test's own instead of the usual one. */
+let answer: (() => Promise<Response>) | undefined;
+const { watch, held, settle } = watchRequests();
 const fetch: FetchLike = watch(async (_input, init) => {
+  if (answer) return answer();
   const { plan } = JSON.parse(String(init?.body));
   if (plan.save) {
     revision += 1;
@@ -44,6 +47,7 @@ beforeEach(async () => {
   revision = 0;
   choices = [];
   asked = [];
+  answer = undefined;
   windowInstance = new Window({ url: "http://brain.test/studio" });
   windowInstance.document.body.innerHTML =
     '<div id="root" data-studio-root data-studio-principal-id="noor"></div>';
@@ -93,4 +97,37 @@ it("says when a message asks for nothing lasting, or for what is kept already", 
   await press("Remember");
   await press("Forget");
   expect(choices).toEqual([]);
+});
+
+it("discards the choices when a save may have landed, and reads them anew", async () => {
+  asked = ["concise"];
+  await press("Suggest a preference");
+  const answered = Promise.withResolvers<void>();
+  answer = async (): Promise<Response> => {
+    await held(answered.promise);
+    return Response.json({ error: "lost" }, { status: 502 });
+  };
+  await press("Remember: Keep answers short");
+  expect(document.body.textContent).toContain("Checking…");
+  expect(
+    [...document.querySelectorAll("button")].map((b) => [
+      b.textContent,
+      b.disabled,
+    ]),
+  ).toEqual([["Remember: Keep answers short", true]]);
+  await act(async () => answered.resolve());
+  await settle();
+  expect(document.body.textContent).toContain(
+    "Could not confirm preferences. Check again before making changes.",
+  );
+  expect(buttons()).toEqual(["Private review preferences"]);
+
+  answer = undefined;
+  choices = ["concise"];
+  await press("Private review preferences");
+  expect(document.body.textContent).not.toContain("Could not confirm");
+  expect(buttons()).toEqual([
+    "Forget: Keep answers short",
+    "Suggest a preference from this message",
+  ]);
 });

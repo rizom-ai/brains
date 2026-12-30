@@ -1,3 +1,4 @@
+import { stepped } from "@brains/utils/state-machine";
 import { slugify, truncateSlug } from "@brains/utils/string-utils";
 import type { EntityIdPath } from "@brains/sdk/internal/entity-runtime";
 import type { EntityDetail, FieldDescriptor, ValidationIssue } from "./api";
@@ -7,7 +8,6 @@ import {
   type EditorDocument,
 } from "./editor-document";
 import { saveMachine } from "./editor-save-machine";
-import { stepped } from "./stepped";
 import type { VersionError } from "./translation-mode";
 
 /** The document's texts at one moment. */

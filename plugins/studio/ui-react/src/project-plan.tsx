@@ -1,6 +1,6 @@
 /** @jsxImportSource react */
-import { Button, NativeSelect } from "@brains/app-ui-react";
-import { useState, type ReactElement } from "react";
+import { Button, NativeSelect, useAction } from "@brains/app-ui-react";
+import type { ReactElement } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useStudioApi } from "./studio-api-context";
 import { invalidateAfterWorkspaceAction } from "./queries";
@@ -23,8 +23,10 @@ function Plan({
   const api = useStudioApi(),
     cache = useQueryClient(),
     principal = studioPrincipalId();
-  const [notice, tell] = useState("");
-  const [busy, set] = useState(false);
+  /** After a failure only a card that was read again is planned anew: it is
+   * mounted by its `updated`. */
+  const saving = useAction();
+  const isShut = saving.running || saving.failure !== undefined;
   const cards = rows.filter(
     (r) =>
       r.entityType === "action-item" &&
@@ -55,45 +57,48 @@ function Plan({
         className={css("", s.stack)}
         onSubmit={async (e) => {
           e.preventDefault();
-          if (busy || !principal || studioPrincipalId() !== principal) return;
+          if (isShut || !principal || studioPrincipalId() !== principal) return;
           const data = new FormData(e.currentTarget);
-          set(true);
-          tell("Checking task…");
-          try {
-            const stored = await api.fetchEntity("action-item", card.id);
-            if (
-              stored.updated !== card.updated ||
-              stored.id !== card.id ||
-              principal !== studioPrincipalId()
-            ) {
-              tell("Task changed. Refresh the project before saving.");
-              return;
-            }
-            await api.runWorkspaceAction(board, {
-              actionId: "plan",
-              input: {
-                id: card.id,
-                project,
-                revision: stored.contentHash,
-                commitment: data.has("commitment"),
-                dependsOn: data.getAll("dependsOn"),
-                milestone: data.get("milestone"),
-              },
-            });
-            tell("Plan saved.");
-            await invalidateAfterWorkspaceAction(cache, board);
-            await cache.invalidateQueries({
-              queryKey: ["studio", "project-home", principal],
-            });
-            await cache.invalidateQueries({
-              queryKey: ["studio", "briefing-projects", principal],
-            });
-          } catch {
-            // An ambiguous write must be checked against the saved card, never replayed.
-            tell(
-              "Could not confirm this plan. Refresh and check the task, shared links and dependencies.",
-            );
-          }
+          await saving.run(
+            async ({ say }) => {
+              const stored = await api.fetchEntity("action-item", card.id);
+              if (
+                stored.updated !== card.updated ||
+                stored.id !== card.id ||
+                principal !== studioPrincipalId()
+              )
+                return {
+                  failed: "Task changed. Refresh the project before saving.",
+                };
+              await api.runWorkspaceAction(board, {
+                actionId: "plan",
+                input: {
+                  id: card.id,
+                  project,
+                  revision: stored.contentHash,
+                  commitment: data.has("commitment"),
+                  dependsOn: data.getAll("dependsOn"),
+                  milestone: data.get("milestone"),
+                },
+              });
+              const done = "Plan saved.";
+              say(done);
+              await invalidateAfterWorkspaceAction(cache, board);
+              await cache.invalidateQueries({
+                queryKey: ["studio", "project-home", principal],
+              });
+              await cache.invalidateQueries({
+                queryKey: ["studio", "briefing-projects", principal],
+              });
+              return { done };
+            },
+            {
+              // An ambiguous write must be checked against the saved card, never replayed.
+              failed:
+                "Could not confirm this plan. Refresh and check the task, shared links and dependencies.",
+              saying: "Checking task…",
+            },
+          );
         }}
       >
         <label>
@@ -137,10 +142,10 @@ function Plan({
           Changes are visible to readers of this task across its projects. Only
           shared records can be linked.
         </small>
-        <Button size="sm" type="submit" disabled={busy}>
+        <Button size="sm" type="submit" disabled={isShut}>
           Save task plan
         </Button>
-        <small role="status">{notice}</small>
+        <small role="status">{saving.said}</small>
       </form>
     </details>
   );

@@ -1,8 +1,9 @@
 /** @jsxImportSource react */
 import { actionResultStyles as resultStyles } from "./operator-action-result.styles";
 import * as stylex from "@stylexjs/stylex";
+import { useAction } from "@brains/app-ui-react";
 import type { RuntimeOperatorActionControl } from "@brains/sdk/internal/service-runtime";
-import { useContext, useState, type ReactElement } from "react";
+import { useContext, type ReactElement } from "react";
 import { OperatorRendererHostContext } from "./operator-view-host";
 import type { PresentedActionResult } from "./operator-view-host";
 
@@ -55,16 +56,16 @@ export function presentedActionResult(
 
 function CopyValue({ value }: { value: string }): ReactElement {
   const { Button } = useContext(OperatorRendererHostContext).components;
-  const [label, setLabel] = useState("Copy");
-  const copy = async (): Promise<void> => {
-    try {
-      await navigator.clipboard.writeText(value);
-      setLabel("Copied");
-    } catch {
+  const copying = useAction();
+  const copy = (): Promise<boolean> =>
+    copying.run(
+      async () => {
+        await navigator.clipboard.writeText(value);
+        return { done: "Copied" };
+      },
       // Clipboard access can be denied; never report a successful handoff.
-      setLabel("Copy failed · Retry");
-    }
-  };
+      { failed: "Copy failed · Retry" },
+    );
   return (
     <Button
       type="button"
@@ -72,7 +73,7 @@ function CopyValue({ value }: { value: string }): ReactElement {
       onClick={() => void copy()}
       xstyle={resultStyles.copy}
     >
-      <span aria-live="polite">{label}</span>
+      <span aria-live="polite">{copying.said ?? "Copy"}</span>
     </Button>
   );
 }

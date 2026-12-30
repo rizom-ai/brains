@@ -1,5 +1,5 @@
 /** @jsxImportSource react */
-import { Button, ConfirmDialog } from "@brains/app-ui-react";
+import { Button, ConfirmDialog, useAction } from "@brains/app-ui-react";
 import * as stylex from "@stylexjs/stylex";
 import { useState, type ReactElement } from "react";
 import type { OtherBrainsDisclosure } from "../../src/other-brains";
@@ -27,26 +27,23 @@ export function OtherBrains({
 }): ReactElement | null {
   const api = useStudioApi();
   const [asking, setAsking] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string>();
+  const clearing = useAction();
   async function clear(): Promise<void> {
-    if (!entity.fromBrains) return;
-    setBusy(true);
-    setError(undefined);
-    try {
-      await api.sharing.clearFromBrains({
-        entityType: entity.entityType,
-        id: entity.id,
-        contentHash: entity.contentHash,
-        fromBrains: entity.fromBrains,
-      });
-      onCleared();
-    } catch (error) {
-      setError(errorMessage(error));
-    } finally {
-      setBusy(false);
-      setAsking(false);
-    }
+    const { entityType, id, contentHash, fromBrains } = entity;
+    if (!fromBrains) return;
+    await clearing.run(
+      async () => {
+        await api.sharing.clearFromBrains({
+          entityType,
+          id,
+          contentHash,
+          fromBrains,
+        });
+        onCleared();
+      },
+      { failed: errorMessage },
+    );
+    setAsking(false);
   }
   if (!entity.fromBrains?.length) return null;
   const brains = entity.fromBrains.join(", ");
@@ -62,15 +59,15 @@ export function OtherBrains({
             type="button"
             variant="outline"
             size="xs"
-            disabled={dirty || busy}
+            disabled={dirty || clearing.running}
             title={dirty ? "Save your edits first" : undefined}
             onClick={() => setAsking(true)}
           >
             Allow sharing
           </Button>
-          {error && (
+          {clearing.failure && (
             <StudioStatus inline tone="error">
-              {error}
+              {clearing.failure}
             </StudioStatus>
           )}
         </div>
@@ -82,7 +79,7 @@ export function OtherBrains({
           mark="!"
           cancelLabel="Keep it here"
           confirmLabel="Allow sharing"
-          pending={busy}
+          pending={clearing.running}
           onCancel={() => setAsking(false)}
           onConfirm={() => void clear()}
         >

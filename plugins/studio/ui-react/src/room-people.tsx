@@ -5,7 +5,7 @@ import {
   type RoomPerson,
   type RoomTeam,
 } from "@brains/contracts";
-import { Button } from "@brains/app-ui-react";
+import { Button, useAction } from "@brains/app-ui-react";
 import { useState, type ReactElement } from "react";
 import { PeoplePicker } from "./people-picker";
 import { RoomDoor, useRoomDoors } from "./room-door";
@@ -41,8 +41,8 @@ export function RoomPeople(props: {
   const [invited, setInvited] = useState<string[]>();
   const [unreached, setUnreached] = useState<string[]>([]);
   const [confirming, setConfirming] = useState<"alone" | "team">();
-  const [state, setState] = useState<"idle" | "working" | "failed">("idle");
-  const isWorking = state === "working";
+  const changing = useAction();
+  const isWorking = changing.running;
   const doors = useRoomDoors(room, props.isAdmin);
   const { teams: here = [] } = room;
   const hasTeams = here.length > 0;
@@ -77,17 +77,15 @@ export function RoomPeople(props: {
       return `Not on this team, ${id}`;
     return writes ? `On the team, ${writes}` : undefined;
   };
-  const attempt = async (work: () => Promise<void>): Promise<void> => {
-    setState("working");
-    try {
-      await work();
-      setState("idle");
-      setChosen(undefined);
-    } catch {
+  const attempt = (work: () => Promise<void>): Promise<boolean> =>
+    changing.run(
+      async () => {
+        await work();
+        setChosen(undefined);
+      },
       // The brain's log has the reason; here they can try it again.
-      setState("failed");
-    }
-  };
+      { failed: "This did not work. Try it again." },
+    );
   const isOwn = room.kind === "room" && room.access === "ready";
   return (
     <aside
@@ -183,9 +181,9 @@ export function RoomPeople(props: {
         />
       )}
       <RoomDoor room={room} doors={doors} onChanged={props.onChanged} />
-      {state === "failed" && (
+      {changing.failure && (
         <p role="alert" className={chatClass("", chatLayout.error)}>
-          This did not work. Try it again.
+          {changing.failure}
         </p>
       )}
       {isOwn && missing.length > 0 && (

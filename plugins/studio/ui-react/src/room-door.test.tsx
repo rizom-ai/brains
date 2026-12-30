@@ -76,6 +76,7 @@ let outcome: RoomDoorOutcome | undefined;
 let missing: string[];
 let asked: string[];
 let changes: RoomDoorChangeInput["change"][];
+let answering: Promise<void> | undefined;
 
 const { watch, held, settle } = watchRequests();
 const api = new StudioApi({
@@ -104,6 +105,7 @@ const api = new StudioApi({
     if (path !== "room-doors") return Response.json({ messages });
     if (init?.method !== "POST") return Response.json(doors);
     changes.push(JSON.parse(String(init.body)).change);
+    if (answering) await held(answering);
     return outcome
       ? Response.json({
           outcome,
@@ -166,6 +168,7 @@ beforeEach(() => {
   missing = ["Manage Webhooks"];
   asked = [];
   changes = [];
+  answering = undefined;
   const container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
@@ -234,6 +237,12 @@ describe("a channel of another chat app", () => {
       platform: "slack",
       channelId: "C1",
     });
+    // Another choice does not make it about the other app.
+    await press(document.querySelector<HTMLElement>('[role="radio"]'));
+    expect(shown()).toContain(
+      "Slack app is still missing “chat:write.customize”",
+    );
+    expect(shown()).not.toContain("still missing “chat:write.customize” in");
   });
 
   it("is nobody's to connect but an admin's, nor where there is none", async () => {
@@ -331,6 +340,24 @@ describe("a channel of another chat app", () => {
       { kind: "remove-person", person: "77" },
       { kind: "remove-person", person: "77" },
     ]);
+  });
+
+  it("leaves the next question open when a cancelled one is done late", async () => {
+    doors = OPEN;
+    await show(CONNECTED);
+    await press(button("Remove…"));
+    const answer = Promise.withResolvers<void>();
+    answering = answer.promise;
+    await press(button("Remove"));
+    expect(button("One moment…")?.disabled).toBe(true);
+    await press(button("Cancel"));
+    await press(button("Disconnect #team"));
+    await act(async () => answer.resolve());
+    await settle();
+    expect(changes).toEqual([{ kind: "remove-person", person: "77" }]);
+    expect(document.querySelector('[role="dialog"]')?.textContent).toContain(
+      "Disconnect #team?",
+    );
   });
 
   it("is let go with its messages kept, unless asked to delete them", async () => {

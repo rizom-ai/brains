@@ -1,7 +1,7 @@
 /** @jsxImportSource react */
-import { Button } from "@brains/app-ui-react";
+import { Button, useAction } from "@brains/app-ui-react";
 import { z } from "@brains/utils/zod";
-import { useEffect, useRef, useState, type ReactElement } from "react";
+import { useEffect, useState, type ReactElement } from "react";
 import { normalizeStudioBasePath } from "../../../src/studio-paths";
 import type { StudioApi } from "../api";
 import { useStudioApi } from "../studio-api-context";
@@ -80,11 +80,8 @@ function TestNotification({
 }): ReactElement {
   const api = useStudioApi();
   const [ready, setReady] = useState<boolean>();
-  const [sending, setSending] = useState(false);
-  const [message, setMessage] = useState<string>();
-  const active = useRef(false);
+  const sending = useAction();
   useEffect(() => {
-    active.current = true;
     const { port1, port2 } = new MessageChannel();
     const timeout = setTimeout(() => setReady(false), 3000);
     port1.onmessage = (event): void => {
@@ -98,53 +95,48 @@ function TestNotification({
       setReady(false);
     }
     return (): void => {
-      active.current = false;
       clearTimeout(timeout);
       port1.close();
     };
   }, [registration]);
 
-  const send = async (): Promise<void> => {
-    setSending(true);
-    const stillActive = (): boolean => active.current;
-    try {
-      const subscription = await registration.pushManager.getSubscription();
-      if (!stillActive()) return;
-      if (!subscription) return onUnavailable();
-      setMessage("Sending in five seconds. Go to your Home Screen now.");
-      const response = await api.postJson(
-        `${base}/api/push`,
-        { action: "test", endpoint: subscription.endpoint },
-        { credentials: "same-origin", redirect: "error", keepalive: true },
-      );
-      // The user can turn off (and re-enable) reminders during the delay.
-      if (!stillActive()) return;
-      if (response.status === 409) return onUnavailable();
-      if (response.status === 429) {
-        setMessage("Wait 30 seconds before sending another test.");
-        return;
-      }
-      if (!response.ok) throw new Error("Test not confirmed");
-      z.object({ accepted: z.literal(true) }).parse(await response.json());
-      setMessage(
-        "Push service accepted the test. Check this device for the notification.",
-      );
-    } catch {
-      // A lost response does not mean the test failed. Never repeat the send.
-      setMessage(
-        "Studio couldn’t confirm the test. Check this device before trying again.",
-      );
-    } finally {
-      setSending(false);
-    }
-  };
+  const send = (): Promise<boolean> =>
+    sending.run(
+      async ({ current, say }) => {
+        const subscription = await registration.pushManager.getSubscription();
+        if (!current()) return;
+        if (!subscription) return onUnavailable();
+        say("Sending in five seconds. Go to your Home Screen now.");
+        const response = await api.postJson(
+          `${base}/api/push`,
+          { action: "test", endpoint: subscription.endpoint },
+          { credentials: "same-origin", redirect: "error", keepalive: true },
+        );
+        // The user can turn off (and re-enable) reminders during the delay.
+        if (!current()) return;
+        if (response.status === 409) return onUnavailable();
+        if (response.status === 429)
+          return { failed: "Wait 30 seconds before sending another test." };
+        if (!response.ok) throw new Error("Test not confirmed");
+        z.object({ accepted: z.literal(true) }).parse(await response.json());
+        return {
+          done: "Push service accepted the test. Check this device for the notification.",
+        };
+      },
+      {
+        // A lost response does not mean the test failed. Never repeat the send.
+        failed:
+          "Studio couldn’t confirm the test. Check this device before trying again.",
+        saying: sending.said,
+      },
+    );
   return (
     <div className={accountClass("", accountStyles.actions)}>
       <Button
         type="button"
         variant="outline"
         xstyle={[accountStyles.phoneWide, accountStyles.pushButton]}
-        disabled={!ready || sending}
+        disabled={!ready || sending.running}
         onClick={() => void send()}
       >
         Send test notification
@@ -159,7 +151,7 @@ function TestNotification({
       >
         {ready === false
           ? "Save your work, close all Studio windows and reopen Studio to test notifications."
-          : (message ??
+          : (sending.said ??
             "Studio sends the test only to this device after five seconds.")}
       </span>
     </div>
@@ -179,8 +171,7 @@ export function useAccountPush(
   const api = useStudioApi();
   const base = normalizeStudioBasePath(studioPath);
   const [state, setState] = useState<Settings>();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string>();
+  const changing = useAction();
   useEffect(() => {
     if (!allowed) return;
     let active = true;
@@ -206,24 +197,23 @@ export function useAccountPush(
       : state.inbox
         ? "Inbox items"
         : "Chat approvals";
-  const change = async (): Promise<void> => {
-    setBusy(true);
-    setError(undefined);
-    try {
-      if (enabled) {
-        z.object({ enabled: z.literal(false) }).parse(
-          await post(api, base, { action: "disable" }),
-        );
-        setState({ ...state, enabled: false });
-        void clearStudioBadge();
-        await (await manager.getSubscription())?.unsubscribe();
-      } else {
-        if ((await Notification.requestPermission()) !== "granted") {
-          setError(
-            "Notifications are off. Allow notifications in your browser settings to turn them on.",
+  const change = (): Promise<boolean> =>
+    changing.run(
+      async () => {
+        if (enabled) {
+          z.object({ enabled: z.literal(false) }).parse(
+            await post(api, base, { action: "disable" }),
           );
+          setState({ ...state, enabled: false });
+          void clearStudioBadge();
+          await (await manager.getSubscription())?.unsubscribe();
           return;
         }
+        if ((await Notification.requestPermission()) !== "granted")
+          return {
+            failed:
+              "Notifications are off. Allow notifications in your browser settings to turn them on.",
+          };
         const subscription = await manager.subscribe({
           userVisibleOnly: true,
           applicationServerKey: publicKey,
@@ -236,15 +226,26 @@ export function useAccountPush(
           }),
         );
         setState({ ...state, enabled: true });
-      }
-    } catch {
-      // The browser or the server can refuse a subscription independently.
-      setError("Could not update notifications. Reload Account and try again.");
-    } finally {
-      setBusy(false);
-    }
+        return;
+      },
+      {
+        // The browser or the server can refuse a subscription independently.
+        failed: "Could not update notifications. Reload Account and try again.",
+      },
+    );
+  /** A test found this device no longer subscribed: the switch goes off, and says so. */
+  const turnedOff = (): void => {
+    const failed =
+      "Notifications are off on this device. Turn them on to test again.";
+    void changing.run(
+      async () => {
+        setState({ ...state, enabled: false });
+        return { failed };
+      },
+      { failed },
+    );
   };
-  const summary = busy
+  const summary = changing.running
     ? "Updating…"
     : blocked
       ? "Blocked"
@@ -273,26 +274,25 @@ export function useAccountPush(
               }
               xstyle={accountStyles.pushButton}
               aria-pressed={enabled}
-              disabled={busy || blocked}
+              disabled={changing.running || blocked}
               onClick={() => void change()}
             >
-              {busy ? "Updating…" : enabled ? "Turn off" : "Turn on"}
+              {changing.running
+                ? "Updating…"
+                : enabled
+                  ? "Turn off"
+                  : "Turn on"}
             </Button>
           }
         />
-        {enabled && !busy && (
+        {enabled && !changing.running && (
           <TestNotification
             registration={registration}
             base={base}
-            onUnavailable={() => {
-              setState({ ...state, enabled: false });
-              setError(
-                "Notifications are off on this device. Turn them on to test again.",
-              );
-            }}
+            onUnavailable={turnedOff}
           />
         )}
-        {error ? <p role="alert">{error}</p> : null}
+        {changing.failure ? <p role="alert">{changing.failure}</p> : null}
       </>
     ),
   };

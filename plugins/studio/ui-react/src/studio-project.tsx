@@ -1,5 +1,11 @@
 /** @jsxImportSource react */
-import { Button, Input, NativeSelect, useAppFetch } from "@brains/app-ui-react";
+import {
+  Button,
+  Input,
+  NativeSelect,
+  useAction,
+  useAppFetch,
+} from "@brains/app-ui-react";
 import { createChatClient, type ChatSession } from "@brains/contracts/chat";
 import {
   STUDIO_PROJECT_SOURCE,
@@ -7,7 +13,7 @@ import {
 } from "@brains/contracts/studio-entry-context";
 import { wikiLinkMarkdown } from "@brains/utils/wiki-link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo, useRef, useState, type ReactElement } from "react";
+import { useMemo, useRef, useState, type ReactElement } from "react";
 import type { CollectionMembersPage } from "./api";
 import { conversationEntry } from "./chat-conversations";
 import { studioChatKeys } from "./studio-chat-contracts";
@@ -60,6 +66,8 @@ export function projectThreads(
     );
 }
 
+const LINKS_UNAVAILABLE = "Links unavailable.";
+
 export default function Project({
   apiPath,
   title,
@@ -83,15 +91,9 @@ export default function Project({
   const principal = studioPrincipalId();
   const key = studioEntryContextItemId(entityType, entityId);
   const [review, setReview] = useState<string | null>(null);
-  const [opening, setOpening] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const attempt = useRef<string | null>(null);
-  useEffect(
-    () => (): void => {
-      attempt.current = null;
-    },
-    [],
-  );
+  const opening = useAction();
+  /** The chat being asked for, until it is known to be there. */
+  const handoff = useRef<string | null>(null);
   const query = useQuery({
     queryKey: ["studio", "project-threads", apiPath, principal],
     queryFn: async ({ signal }) => {
@@ -126,26 +128,22 @@ export default function Project({
       .filter(([id]) => id === entityId)
       .map(([, id]) => id),
   );
-  const [linking, setLinking] = useState(false);
-  const [linkError, setLinkError] = useState(false);
+  const linking = useAction();
   const changeLink = async (
     conversationId: string,
     attach: boolean,
   ): Promise<void> => {
-    if (linking || !principal || principal !== studioPrincipalId()) return;
-    setLinking(true);
-    setLinkError(false);
-    try {
-      await client.syncChat({
-        expectedUserId: principal,
-        projectLink: { projectId: entityId, conversationId, linked: attach },
-      });
-      await links.refetch();
-    } catch {
-      setLinkError(true);
-    } finally {
-      setLinking(false);
-    }
+    if (!principal || principal !== studioPrincipalId()) return;
+    await linking.run(
+      async () => {
+        await client.syncChat({
+          expectedUserId: principal,
+          projectLink: { projectId: entityId, conversationId, linked: attach },
+        });
+        await links.refetch();
+      },
+      { failed: LINKS_UNAVAILABLE },
+    );
   };
   const threads = projectThreads(
     query.isError ? [] : (query.data?.threads ?? []),
@@ -205,41 +203,37 @@ export default function Project({
     },
   });
   const start = async (): Promise<void> => {
-    if (opening || principal !== studioPrincipalId()) return;
-    const token = attempt.current ?? crypto.randomUUID();
-    attempt.current = token;
-    setOpening(true);
-    setFailed(false);
-    let conversationId: string;
-    try {
-      ({ conversationId } = await client.openContextSession({
-        version: 1,
-        sourceId: STUDIO_PROJECT_SOURCE,
-        itemId: `${token}:${key}`,
-        titleSeed: (title.replace(/[\p{Cc}\p{Cf}]/gu, " ").trim() || "Project")
-          .slice(0, 150)
-          .replace(/[\uD800-\uDBFF]$/, ""),
-      }));
-    } catch {
-      // Keep the same handoff on retry in case creation succeeded but its response was lost.
-      if (attempt.current === token) setFailed(true);
-      return;
-    } finally {
-      if (attempt.current === token && studioPrincipalId() === principal)
-        setOpening(false);
-    }
-    if (attempt.current !== token || principal !== studioPrincipalId()) return;
-    attempt.current = null;
-    if (prompt)
-      draftStore.offerQuestion(
-        studioChatDraftKey(apiPath, conversationId),
-        prompt,
-      );
-    void cache.invalidateQueries({ queryKey: studioChatKeys.sessions });
-    select([]);
-    setGoal("");
-    void query.refetch();
-    visit(conversationId);
+    if (principal !== studioPrincipalId()) return;
+    await opening.run(
+      async ({ current }) => {
+        // Keep the same handoff on retry in case creation succeeded but its response was lost.
+        const token = handoff.current ?? crypto.randomUUID();
+        handoff.current = token;
+        const { conversationId } = await client.openContextSession({
+          version: 1,
+          sourceId: STUDIO_PROJECT_SOURCE,
+          itemId: `${token}:${key}`,
+          titleSeed: (
+            title.replace(/[\p{Cc}\p{Cf}]/gu, " ").trim() || "Project"
+          )
+            .slice(0, 150)
+            .replace(/[\uD800-\uDBFF]$/, ""),
+        });
+        handoff.current = null;
+        if (!current() || principal !== studioPrincipalId()) return;
+        if (prompt)
+          draftStore.offerQuestion(
+            studioChatDraftKey(apiPath, conversationId),
+            prompt,
+          );
+        void cache.invalidateQueries({ queryKey: studioChatKeys.sessions });
+        select([]);
+        setGoal("");
+        void query.refetch();
+        visit(conversationId);
+      },
+      { failed: "Could not open project chat. Check access and retry." },
+    );
   };
   return (
     <section aria-label="Project workspace" className={css("", styles.stack)}>
@@ -253,9 +247,11 @@ export default function Project({
         <Button
           type="button"
           onClick={() => void start()}
-          disabled={opening || key.length > 263 || prompt.length > 30000}
+          disabled={
+            opening.running || key.length > 263 || prompt.length > 30000
+          }
         >
-          {opening ? "Opening…" : "New project chat"}
+          {opening.running ? "Opening…" : "New project chat"}
         </Button>
       </div>
       {key.length > 263 || prompt.length > 30000 ? (
@@ -263,17 +259,13 @@ export default function Project({
           The project address or reference list is too long for Chat.
         </span>
       ) : null}
-      {failed && (
-        <span role="alert">
-          Could not open project chat. Check access and retry.
-        </span>
-      )}
+      {opening.failure && <span role="alert">{opening.failure}</span>}
       <label className={css("", styles.stack)}>
         Instructions for the next draft
         <Input
           value={goal}
           maxLength={1000}
-          disabled={opening}
+          disabled={opening.running}
           onChange={(event) => setGoal(event.target.value)}
           placeholder="What should this conversation accomplish?"
         />
@@ -296,7 +288,7 @@ export default function Project({
                 type="checkbox"
                 checked={selected.includes(member.key)}
                 disabled={
-                  opening ||
+                  opening.running ||
                   (!selected.includes(member.key) && references.length >= 12)
                 }
                 onChange={(event) =>
@@ -339,12 +331,12 @@ export default function Project({
       {query.isSuccess && !threads.length && (
         <span>No active conversations linked yet.</span>
       )}
-      {links.isError || linkError ? (
+      {links.isError || linking.failure ? (
         <span role="alert">
-          Links unavailable.{" "}
+          {LINKS_UNAVAILABLE}{" "}
           <Button
             onClick={() => {
-              setLinkError(false);
+              linking.clear();
               void links.refetch();
             }}
           >
@@ -357,7 +349,7 @@ export default function Project({
           Link an existing chat
           <NativeSelect
             value=""
-            disabled={linking}
+            disabled={linking.running}
             onChange={(e) => {
               if (e.target.value) void changeLink(e.target.value, true);
             }}
@@ -383,7 +375,7 @@ export default function Project({
               <Button
                 type="button"
                 variant="ghost"
-                disabled={linking}
+                disabled={linking.running}
                 aria-label={`Unlink ${thread.title}`}
                 onClick={() => void changeLink(thread.id, false)}
               >

@@ -1,13 +1,15 @@
 /** @jsxImportSource react */
+import { stepped } from "@brains/utils/state-machine";
 import { Button, ConfirmDialog } from "@brains/app-ui-react";
 import {
   capabilityPath,
   capabilityViewSchema,
-  type CapabilityView,
   type CapabilityChange,
+  type CapabilityView,
 } from "@brains/contracts/owner-capability";
 import type { CapabilityType } from "@brains/contracts/owner-connection";
 import { useState, useEffect, type ReactElement } from "react";
+import { capabilityMachine, type CapabilityStage } from "./capability-machine";
 import { useStudioApi } from "./studio-api-context";
 import {
   accountStyles as styles,
@@ -22,10 +24,15 @@ function Capability({ type }: { type: CapabilityType }): ReactElement {
   const { id, title, description: effect, resume } = type;
   const api = useStudioApi();
   const path = capabilityPath(id);
-  const [view, setView] = useState<CapabilityView>();
-  const [error, setError] = useState("");
-  const [pending, setPending] = useState(false);
-  const [confirm, setConfirm] = useState(false);
+  const [stage, setStage] = useState<CapabilityStage>({ kind: "loading" });
+  const move = (
+    step: Parameters<typeof capabilityMachine.next>[1],
+    next: CapabilityStage,
+  ): void =>
+    setStage((current) => stepped(capabilityMachine, current, step, next));
+  const view = "view" in stage ? stage.view : undefined;
+  const error = stage.kind === "unknown" ? stage.error : "";
+  const pending = stage.kind === "changing";
   useEffect(() => {
     const controller = new AbortController();
     void api
@@ -37,39 +44,44 @@ function Capability({ type }: { type: CapabilityType }): ReactElement {
       .then(async (response) => {
         if (!response.ok) throw new Error("Unavailable");
         const data = capabilityViewSchema.parse(await response.json());
-        if (!controller.signal.aborted) setView(data);
+        if (!controller.signal.aborted)
+          move("load", { kind: "ready", view: data });
       })
       .catch(() => {
         if (!controller.signal.aborted)
-          setError(
-            "Could not read the policy. Check the encryption key and reload.",
-          );
+          move("fail", {
+            kind: "unknown",
+            error:
+              "Could not read the policy. Check the encryption key and reload.",
+          });
       });
     return (): void => controller.abort();
   }, [api, path]);
-  async function apply(input: CapabilityChange): Promise<void> {
-    setPending(true);
+  async function apply(policy: CapabilityView): Promise<void> {
+    const input: CapabilityChange = {
+      action: policy.enabled ? "pause" : "enable",
+      revision: policy.revision,
+    };
+    const fail = (reason: string): void =>
+      move("fail", { kind: "unknown", view: policy, error: reason });
+    move("change", { kind: "changing", view: policy });
     try {
       const result = await api.postJson(path, input, {
         mode: "same-origin",
         redirect: "error",
       });
       if (result.status === 409) {
-        setError(
+        fail(
           "Another admin changed this setting. Reload to see the current policy.",
         );
         return;
       }
       if (!result.ok) throw new Error("Change not confirmed");
-      setView(capabilityViewSchema.parse(await result.json()));
+      const changed = capabilityViewSchema.parse(await result.json());
+      move("finish", { kind: "ready", view: changed });
     } catch {
       // Never retry an ambiguous write or show an untrusted error body.
-      setError(
-        "Could not confirm the change. Reload to check the saved policy.",
-      );
-    } finally {
-      setConfirm(false);
-      setPending(false);
+      fail("Could not confirm the change. Reload to check the saved policy.");
     }
   }
   const action = view?.enabled ? "Pause" : "Enable";
@@ -125,14 +137,14 @@ function Capability({ type }: { type: CapabilityType }): ReactElement {
             <Button
               disabled={pending}
               variant="outline"
-              onClick={() => setConfirm(true)}
+              onClick={() => move("ask", { kind: "confirming", view })}
             >
               {label}
             </Button>
           </div>
         )
       )}
-      {confirm && view && (
+      {(stage.kind === "confirming" || stage.kind === "changing") && (
         <ConfirmDialog
           titleId={`change-${id}`}
           title={`${label}?`}
@@ -140,16 +152,11 @@ function Capability({ type }: { type: CapabilityType }): ReactElement {
           pending={pending}
           confirmLabel={action}
           cancelLabel="Cancel"
-          onCancel={() => setConfirm(false)}
-          onConfirm={() =>
-            void apply({
-              action: view.enabled ? "pause" : "enable",
-              revision: view.revision,
-            })
-          }
+          onCancel={() => move("cancel", { kind: "ready", view: stage.view })}
+          onConfirm={() => void apply(stage.view)}
         >
           <p>
-            {view.enabled
+            {stage.view.enabled
               ? (type.pause ?? pause)
               : "New work uses the Brain’s configured AI model and can incur charges."}{" "}
             {resume}

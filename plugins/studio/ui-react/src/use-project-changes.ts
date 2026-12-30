@@ -1,5 +1,5 @@
+import { useAction } from "@brains/app-ui-react";
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
 import { ApiError, type EntitySummary as Row, type StudioMember } from "./api";
 import type { CarrierStep } from "./project-home-model";
 import { boardId } from "./project-links";
@@ -38,29 +38,33 @@ export function useProjectChanges({
 }): ProjectChanges {
   const api = useStudioApi();
   const cache = useQueryClient();
-  const [pending, setPending] = useState(false);
-  const [message, setMessage] = useState("");
+  const changing = useAction();
   /** One change at a time; the list is read again whatever came of it. */
   const run = async (
     work: () => Promise<string>,
     refused: (error: ApiError) => string | undefined,
   ): Promise<void> => {
-    if (pending || !me || studioPrincipalId() !== principal) return;
-    setPending(true);
-    setMessage("");
-    try {
-      setMessage(await work());
-    } catch (error) {
-      setMessage(
-        (error instanceof ApiError ? refused(error) : undefined) ??
-          "Couldn’t confirm the change. Check the latest version before retrying.",
-      );
-    } finally {
-      await cache.invalidateQueries({
-        queryKey: ["studio", "project-home", principal],
-      });
-      setPending(false);
-    }
+    if (!me || studioPrincipalId() !== principal) return;
+    const unconfirmed =
+      "Couldn’t confirm the change. Check the latest version before retrying.";
+    await changing.run(
+      async ({ say }) => {
+        const end = await work().then(
+          (done) => ({ done }),
+          (error: unknown) => ({
+            failed:
+              (error instanceof ApiError ? refused(error) : undefined) ??
+              unconfirmed,
+          }),
+        );
+        say("done" in end ? end.done : end.failed);
+        await cache.invalidateQueries({
+          queryKey: ["studio", "project-home", principal],
+        });
+        return end;
+      },
+      { failed: unconfirmed },
+    );
   };
   const claim = (card: Row): Promise<void> =>
     run(
@@ -108,5 +112,10 @@ export function useProjectChanges({
           ? error.message
           : undefined,
     );
-  return { pending, message, claim, change };
+  return {
+    pending: changing.running,
+    message: changing.said ?? "",
+    claim,
+    change,
+  };
 }

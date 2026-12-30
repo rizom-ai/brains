@@ -1,4 +1,5 @@
 /** @jsxImportSource react */
+import { stepped } from "@brains/utils/state-machine";
 import {
   Button,
   ConfirmDialog,
@@ -22,7 +23,6 @@ import {
   type ConnectionAction,
   type ConnectionWork,
 } from "./connection-change-machine";
-import { stepped } from "./stepped";
 import { useStudioApi } from "./studio-api-context";
 import {
   accountClass as css,

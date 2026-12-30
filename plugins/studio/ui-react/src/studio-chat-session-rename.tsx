@@ -1,6 +1,6 @@
 /** @jsxImportSource react */
 import { useEffect, useRef, useState, type ReactElement } from "react";
-import { Button, Input } from "@brains/app-ui-react";
+import { Button, Input, useAction } from "@brains/app-ui-react";
 import { getErrorMessage } from "@brains/utils/error";
 import { chatClass, chatLayout } from "./studio-chat-layout.styles";
 
@@ -10,48 +10,30 @@ export function StudioChatSessionRename(props: {
 }): ReactElement {
   const [editing, setEditing] = useState(false);
   const [title, setTitle] = useState(props.title);
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const mounted = useRef(false);
-  const pendingRequest = useRef(false);
+  const renaming = useAction();
+  const pending = renaming.running;
   const input = useRef<HTMLInputElement | null>(null);
   useEffect(() => {
     if (editing) input.current?.focus();
   }, [editing]);
   const trigger = useRef<HTMLSpanElement | null>(null);
-  useEffect(() => {
-    mounted.current = true;
-    return (): void => {
-      mounted.current = false;
-    };
-  }, []);
   const finish = (): void => {
     setEditing(false);
-    setError(null);
+    renaming.clear();
     requestAnimationFrame(() =>
       trigger.current?.querySelector("button")?.focus(),
     );
   };
   const rename = async (): Promise<void> => {
-    if (pendingRequest.current || !title.trim()) return;
-    pendingRequest.current = true;
-    setPending(true);
-    setError(null);
-    try {
-      await props.onRename(title.trim());
-      if (mounted.current) finish();
-    } catch (cause) {
-      if (mounted.current)
-        setError(
-          getErrorMessage(
-            cause,
-            "Rename failed. Your proposed title is kept.",
-          ) || "Rename failed. Your proposed title is kept.",
-        );
-    } finally {
-      pendingRequest.current = false;
-      if (mounted.current) setPending(false);
-    }
+    if (!title.trim()) return;
+    const refused = "Rename failed. Your proposed title is kept.";
+    await renaming.run(
+      async ({ current }) => {
+        await props.onRename(title.trim());
+        if (current()) finish();
+      },
+      { failed: (cause) => getErrorMessage(cause, refused) || refused },
+    );
   };
   return (
     <>
@@ -105,7 +87,7 @@ export function StudioChatSessionRename(props: {
               Cancel
             </Button>
           </div>
-          {error && <p role="alert">{error}</p>}
+          {renaming.failure && <p role="alert">{renaming.failure}</p>}
         </form>
       )}
     </>

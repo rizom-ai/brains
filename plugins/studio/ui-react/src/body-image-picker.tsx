@@ -1,6 +1,11 @@
 /** @jsxImportSource react */
 import * as stylex from "@stylexjs/stylex";
-import { Dialog, DialogContent, DialogTitle } from "@brains/app-ui-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogTitle,
+  useAction,
+} from "@brains/app-ui-react";
 import {
   useEffect,
   useState,
@@ -29,26 +34,22 @@ export function BodyImagePicker(props: {
 }): ReactElement {
   const { open, source } = props;
   const [recent, setRecent] = useState<Array<BodyImage & { title: string }>>();
-  const [status, setStatus] = useState<string | null>(null);
+  const loading = useAction();
+  const uploading = useAction();
+  const { run: load, forget } = loading;
+  const { clear } = uploading;
   useEffect(() => {
     if (!open) return;
-    let current = true;
-    setStatus(null);
-    source.library().then(
-      (images) => {
-        if (current) setRecent(images.slice(0, RECENT));
+    clear();
+    void load(
+      async ({ current }) => {
+        const images = await source.library();
+        if (current()) setRecent(images.slice(0, RECENT));
       },
-      () => {
-        if (current) {
-          setRecent([]);
-          setStatus("Your images could not be loaded. You can still upload.");
-        }
-      },
+      { failed: "Your images could not be loaded. You can still upload." },
     );
-    return (): void => {
-      current = false;
-    };
-  }, [open, source]);
+    return forget;
+  }, [open, source, clear, load, forget]);
 
   const choose = (images: BodyImage[]): void => {
     props.onChoose(images);
@@ -58,31 +59,40 @@ export function BodyImagePicker(props: {
     const files = imageFiles(event.currentTarget.files ?? []);
     event.currentTarget.value = "";
     if (files.length === 0) return;
-    setStatus(
-      files.length === 1
-        ? "Adding the image…"
-        : `Adding ${files.length} images…`,
-    );
-    void Promise.allSettled(files.map(source.upload)).then((results) => {
-      const added = results.flatMap((result) =>
-        result.status === "fulfilled" ? [result.value] : [],
-      );
-      if (added.length === files.length) choose(added);
-      else {
-        if (added.length > 0) props.onChoose(added);
-        setStatus(
-          `${files.length - added.length} of ${files.length} could not be uploaded.`,
+    const missed = (count: number): string =>
+      `${count} of ${files.length} could not be uploaded.`;
+    void uploading.run(
+      async () => {
+        const results = await Promise.allSettled(files.map(source.upload));
+        const added = results.flatMap((result) =>
+          result.status === "fulfilled" ? [result.value] : [],
         );
-      }
-    });
+        if (added.length < files.length) {
+          if (added.length > 0) props.onChoose(added);
+          return { failed: missed(files.length - added.length) };
+        }
+        choose(added);
+        return undefined;
+      },
+      {
+        failed: missed(files.length),
+        saying:
+          files.length === 1
+            ? "Adding the image…"
+            : `Adding ${files.length} images…`,
+      },
+    );
   };
+  const status = uploading.said ?? loading.failure;
 
   return (
     <Dialog open={open} onOpenChange={props.onOpenChange}>
       <DialogContent aria-describedby={undefined} data-body-image-picker="">
         <DialogTitle>Add an image</DialogTitle>
         {recent === undefined ? (
-          <p {...stylex.props(s.note)}>Loading your images…</p>
+          !loading.failure && (
+            <p {...stylex.props(s.note)}>Loading your images…</p>
+          )
         ) : recent.length > 0 ? (
           <ul {...stylex.props(s.grid)} aria-label="Your recent images">
             {recent.map((image) => (
@@ -115,6 +125,7 @@ export function BodyImagePicker(props: {
               accept="image/*"
               multiple
               {...stylex.props(s.file)}
+              disabled={uploading.running}
               onChange={uploadChosen}
             />
             Upload from this device
@@ -125,6 +136,7 @@ export function BodyImagePicker(props: {
               accept="image/*"
               capture="environment"
               {...stylex.props(s.file)}
+              disabled={uploading.running}
               onChange={uploadChosen}
             />
             Take a photo

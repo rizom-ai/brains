@@ -13,6 +13,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  useAction,
 } from "@brains/app-ui-react";
 import { useState, type ReactElement } from "react";
 import { Choice, PeoplePicker } from "./people-picker";
@@ -191,19 +192,18 @@ function ShareForm(props: {
         )
       : [],
   );
-  const [state, setState] = useState<"idle" | "working" | "failed">("idle");
+  const sharingIt = useAction();
   const { sharing, count } = choiceOf(pick, chosen, owned);
-  const isWorking = state === "working";
-  const save = async (): Promise<void> => {
-    setState("working");
-    try {
-      await props.share(sharing);
-      props.onClose();
-    } catch {
+  const isWorking = sharingIt.running;
+  const save = (): Promise<boolean> =>
+    sharingIt.run(
+      async () => {
+        await props.share(sharing);
+        props.onClose();
+      },
       // The brain's log has the reason; here they can try it again.
-      setState("failed");
-    }
-  };
+      { failed: "This did not work. Try it again." },
+    );
   const [first] = owned.people;
   const you = readers.readers[0];
   const option = (
@@ -231,9 +231,9 @@ function ShareForm(props: {
           names.
         </DialogDescription>
       </DialogHeader>
-      {state === "failed" && (
+      {sharingIt.failure && (
         <p role="alert" className={chatClass("", chatLayout.error)}>
-          This did not work. Try it again.
+          {sharingIt.failure}
         </p>
       )}
       <div
