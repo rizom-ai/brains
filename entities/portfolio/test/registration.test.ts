@@ -44,7 +44,9 @@ describe("the portfolio's registered surface", () => {
       projectionSourceRole: "secondary",
     });
     const adapter = registry.getAdapter("case-study");
-    expect(adapter.purpose).toBe("A portfolio case study.");
+    expect(adapter.purpose).toBe(
+      "A portfolio project or case study. Can be rendered as a printable PDF or a social image.",
+    );
     expect(adapter.supportsCoverImage).toBe(true);
     expect(adapter.buildStub).toBeDefined();
     // The vault's scaffold for a new project: its four sections.
