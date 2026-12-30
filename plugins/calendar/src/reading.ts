@@ -177,7 +177,7 @@ export const calendarList: ReadDefinition<
 > = defineRead({
   name: "list",
   description:
-    "Read the calendar between two moments: each time an event happens, in order, with its day and clock times in the calendar's zone, and under dates the deadlines, due days and milestones of cards, opportunities and other entries. Repeating events are listed once per occurrence. Covers the brain's own event records and, for an Admin, the calendars the brain subscribes to. Use it for what is planned or due, what happens on a day, and when someone is free, which only events decide.",
+    "Read the calendar between two moments: each time an event happens, in order, with its day and clock times in the calendar's zone, and under dates the deadlines, due days and milestones of cards, opportunities and other entries. Repeating events are listed once per occurrence. Covers the brain's own event records and, for an Admin, the calendars the brain subscribes to. Use it for what is planned or due, what happens on a day, and when someone is free, which only events decide. To change or cancel an occurrence on a given date, look up just that day (from that date, to the next date), not system_search: a text match does not establish an occurrence. Then open the matching event by id. A skipped day is absent: to restore it, find the series through another occurrence, open it by id and verify the date in open.excludedDates.",
   permission: "trusted",
   input: listInput,
   output: listOutput,

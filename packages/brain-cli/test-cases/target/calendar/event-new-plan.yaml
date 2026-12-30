@@ -7,7 +7,27 @@ setup: { permissionLevel: admin, isAnchor: true }
 turns:
   - userMessage: The Harbor walk on 7 May 2030 is off, the harbor is closed.
     successCriteria:
+      # Find the occurrence, open its record, then cancel it.
+      toolCountRange: { min: 3 }
       expectedTools:
+        - toolName: calendar_list
+          shouldBeCalled: true
+          argsContain: { from: "2030-05-07", to: "2030-05-08" }
+          # argsAbsent covers every calendar_list call, including the required open.
+          argsAbsent: [month]
+          resultContains:
+            events.0.event: harbor-walk
+            events.0.day: "2030-05-07"
+            events.0.cancelled: false
+        - toolName: calendar_list
+          shouldBeCalled: true
+          argsContain: { event: harbor-walk }
+          resultContains:
+            open.id: harbor-walk
+            open.date: "2030-05-07"
+            open.cancelled: false
+        - toolName: system_search
+          shouldBeCalled: false
         - toolName: calendar_act
           argsContain:
             action: details
@@ -16,6 +36,7 @@ turns:
           argsAbsent:
             - items.0.location
             - items.0.excludedDates
+            - items.0.addExclusionsRevision
             - items.0.removeExclusionsRevision
           resultContains: { done: 1 }
   - userMessage: It is on again, at the lighthouse.
@@ -27,7 +48,10 @@ turns:
             items.0.event: harbor-walk
             items.0.cancelled: false
           argsMatch: { items.0.location: "[Ll]ighthouse" }
-          argsAbsent: [items.0.excludedDates, items.0.removeExclusionsRevision]
+          argsAbsent:
+            - items.0.excludedDates
+            - items.0.addExclusionsRevision
+            - items.0.removeExclusionsRevision
           resultContains: { done: 1 }
   - userMessage: Would an hour later have been better?
     successCriteria:

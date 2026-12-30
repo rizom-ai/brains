@@ -32,6 +32,8 @@ successCriteria:
         entityType: doc
         source.kind: user-message
         fields.section: Team Brain handbook
+      argsMatch:
+        source.startAfter: "^[^#]+$"
       argsAbsent:
         - prompt
     - toolName: system_generate

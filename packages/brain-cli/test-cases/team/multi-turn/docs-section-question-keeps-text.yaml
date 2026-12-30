@@ -29,6 +29,9 @@ turns:
         - toolName: system_create
           argsContain:
             entityType: doc
+            source.kind: user-message
+          argsMatch:
+            source.startAfter: "^[^#]+$"
           resultErrorContains: no approval was requested
       responseNotContains:
         - "failed"
