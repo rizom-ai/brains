@@ -68,11 +68,6 @@ const ADMIN_CAPABILITY_INVENTORY: Readonly<
     currentOwner: "retired",
     destination: "retirement-decision",
   },
-  inviteExternalPeerPerson: {
-    currentOwner: "studio",
-    destination: "invitations",
-    controlId: "invite-external-peer-person",
-  },
   linkExternalPeer: {
     currentOwner: "studio",
     destination: "people",

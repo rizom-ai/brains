@@ -72,19 +72,6 @@ export interface AuthAdminOperations {
     },
     actorUserId: string,
   ): Promise<AuthAdminPrincipal>;
-  inviteExternalPeerPerson(
-    input: {
-      peerId: string;
-      displayName: string;
-      role: "admin" | "trusted";
-      delivery: AuthSetupDeliveryInput;
-    },
-    actorUserId: string,
-  ): Promise<{
-    user: AuthAdminPrincipal;
-    peer: AuthExternalPeerSummary;
-    registration: { setupUrl: string; expiresAt: number };
-  }>;
   resendInvitation(
     invitationId: string,
     actorUserId: string,
@@ -209,16 +196,6 @@ const adminMutationSchema = z.union([
     displayName: z.string().trim().min(1).max(200),
     role: roleSchema,
     status: statusSchema.default("active"),
-  }),
-  z.strictObject({
-    action: z.literal(AUTH_ADMIN_MUTATION_ACTIONS.inviteExternalPeerPerson),
-    confirmation: z.literal(
-      AUTH_ADMIN_MUTATION_ACTIONS.inviteExternalPeerPerson,
-    ),
-    peerId: z.string().trim().min(1).max(2_000),
-    displayName: z.string().trim().min(1).max(200),
-    role: z.enum(["admin", "trusted"]),
-    delivery: setupDeliverySchema,
   }),
   z.strictObject({
     action: z.literal(AUTH_ADMIN_MUTATION_ACTIONS.resendInvitation),
@@ -477,16 +454,6 @@ async function executeMutation(
           actorUserId,
         ),
       };
-    case "inviteExternalPeerPerson":
-      return operations.inviteExternalPeerPerson(
-        {
-          peerId: mutation.peerId,
-          displayName: mutation.displayName,
-          role: mutation.role,
-          delivery: mutation.delivery,
-        },
-        actorUserId,
-      );
     case "resendInvitation":
       return operations.resendInvitation(mutation.invitationId, actorUserId);
     case "linkExternalPeer":

@@ -54,7 +54,10 @@ export class GuestAccessControl {
     });
   }
 
-  /** The owner's view of the door: the brain's budget, and whether it answers. */
+  /**
+   * The owner's view of the door: the brain's budget, and whether it answers.
+   * Undefined while the budget cannot be read.
+   */
   async status(): Promise<GuestDoorStatus | undefined> {
     if (!this.policy || !this.admission) return undefined;
     const state = await this.admission.accessStatus();
@@ -74,11 +77,13 @@ export class GuestAccessControl {
   }
 
   /**
-   * The brain has a budget, used up or not: guest pages are served, and say
-   * when they cannot answer.
+   * The brain has a budget, used up or not. Undefined while the budget cannot
+   * be read.
    */
-  async hasBudget(): Promise<boolean> {
-    return ((await this.admission?.accessStatus())?.budgetMicroUsd ?? 0) > 0;
+  async hasBudget(): Promise<boolean | undefined> {
+    if (!this.admission) return false;
+    const state = await this.admission.accessStatus();
+    return state ? state.budgetMicroUsd > 0 : undefined;
   }
 
   /**

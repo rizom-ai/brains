@@ -192,6 +192,37 @@ describe("entity writes: receipts, events and dirty inputs (real SQLite)", () =>
     expectMarkedSinceStart(inputs);
   });
 
+  test("a write answers with the hash of what it stored", async () => {
+    const made = await ctx.entityService.createEntity({
+      entity: entityInput("target"),
+    });
+    const first = await snapshot("target");
+    expect(made.contentHash).toBe(first.entity.contentHash);
+
+    const changed = await ctx.entityService.updateEntity({
+      entity: { ...entityInput("target", "Second answer"), contentHash: "" },
+    });
+    const second = await snapshot("target");
+    expect(changed.contentHash).toBe(second.entity.contentHash);
+    expect(changed.contentHash).not.toBe(made.contentHash);
+
+    const same = await ctx.entityService.updateEntity({
+      entity: { ...entityInput("target", "Second answer"), contentHash: "" },
+    });
+    expect(same.contentHash).toBe(second.entity.contentHash);
+
+    const refused = await ctx.entityService.updateEntity({
+      entity: { ...entityInput("target", "Third answer"), contentHash: "" },
+      options: { expectedContentHash: made.contentHash ?? "" },
+    });
+    expect(refused).toEqual({
+      entityId: "target",
+      jobId: "",
+      skipped: true,
+      skipReason: "content-conflict",
+    });
+  });
+
   test("a deduplicated create reports, emits and journals the final ID", async () => {
     await ctx.entityService.createEntity({ entity: entityInput("taken") });
     events.length = 0;
@@ -201,7 +232,12 @@ describe("entity writes: receipts, events and dirty inputs (real SQLite)", () =>
       options: { deduplicateId: true, eventContext },
     });
 
-    expect(result).toEqual({ entityId: "taken-2", jobId: "", skipped: false });
+    expect(result).toEqual({
+      entityId: "taken-2",
+      jobId: "",
+      skipped: false,
+      contentHash: (await snapshot("taken-2")).entity.contentHash,
+    });
     expect(events).toEqual([
       {
         type: "entity:created",
