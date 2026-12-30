@@ -234,7 +234,7 @@ export function createMockEntityService(
     countEntities: mock(() => Promise.resolve(returns.countEntities ?? 0)),
     getEntityCounts: mock(() => Promise.resolve([])),
     countEmbeddings: mock(() => Promise.resolve(0)),
-    storeEmbedding: mock(() => Promise.resolve()),
+    storeEmbedding: mock(() => Promise.resolve(true)),
     embedSearchQuery: mock(() => Promise.resolve(undefined)),
     searchWithDistances: mock(() => Promise.resolve([])),
     nearestToEntity: mock(() => Promise.resolve([])),

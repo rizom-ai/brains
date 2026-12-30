@@ -421,6 +421,18 @@ describe("managed guest chat using deployment conventions", () => {
     expect(await f.send("/ask")).toBeInstanceOf(SitePageResponse);
   });
 
+  it("keeps the Ask page and its files while the brain's budget cannot be read, and spends nothing", async () => {
+    const f = await fixture("public", "rizom.ai", { studio: true });
+    await f.budget(10);
+    f.spend.reachable = false;
+    expect(await f.send("/ask")).toBeInstanceOf(SitePageResponse);
+    expect((await f.send("/ask/assets/page.css")).status).toBe(200);
+    expect((await f.send("/ask/assets/box.js")).status).toBe(200);
+    expect((await f.send("/api/chat/guest/session", {})).status).toBe(503);
+    expect(f.spend.leases.size).toBe(0);
+    expect(f.calls()).toBe(0);
+  });
+
   it("declares only the guest presentation and API routes for preview", async () => {
     const f = await fixture();
     expect(f.previewPaths).toEqual(

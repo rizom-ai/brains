@@ -58,7 +58,8 @@ export function RoomTalk({
   onSeen: (() => void) | undefined;
 }): ReactElement {
   const api = useStudioApi();
-  const open = useRoom(api.rooms, room.id);
+  const you = room.people.find(({ is }) => is === "you")?.id;
+  const open = useRoom(api.rooms, room.id, you);
   const [answering, setAnswering] = useState<string>();
   // As it was on opening: reading the room makes nothing in it new.
   const [news] = useState(() => newsOf(room));
@@ -111,7 +112,6 @@ export function RoomTalk({
     };
   const senderOf = ({ from, name }: RoomMessageView): RoomPerson =>
     name ? { id: from, name } : personOf(from);
-  const you = room.people.find(({ is }) => is === "you")?.id;
   const isOver = room.access === "over";
   // Also of who left: an id ends in the server of the team it is of.
   const teamOf = ({ id, team }: RoomPerson): string | undefined =>

@@ -11,10 +11,7 @@ export type {
   ConsumeAuthorizationCodeInput,
   CreateAuthorizationCodeInput,
 } from "./auth-code-store";
-export type {
-  CreatedInvitationAccess,
-  InvitedExternalPeerAccess,
-} from "./administration-service";
+export type { CreatedInvitationAccess } from "./administration-service";
 export { AuthService } from "./auth-service";
 export type { PasskeySetupRequired } from "./auth-service";
 export type { AuthServiceOptions } from "./auth-service-options";
@@ -53,8 +50,6 @@ export type {
 export { AuthKeyStore } from "./key-store";
 export { PersonExternalPeerStore } from "./person-external-peer-store";
 export type {
-  InvitedExternalPeerPerson,
-  InviteExternalPeerPersonInput,
   LinkExternalPeerInput,
   UnlinkExternalPeerInput,
 } from "./person-external-peer-store";

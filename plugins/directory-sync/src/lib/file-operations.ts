@@ -367,6 +367,23 @@ export class FileOperations {
     });
   }
 
+  /**
+   * Take a document's sidecar along to the name its file now has. False where
+   * the old name left none, or the new one has its own.
+   */
+  async moveDocumentSidecar(from: string, to: string): Promise<boolean> {
+    const source = getDocumentSidecarPath(
+      resolveInSyncPath(this.syncPath, from),
+    );
+    return (
+      (await pathExists(source)) &&
+      moveFileWithoutReplacing(
+        source,
+        getDocumentSidecarPath(resolveInSyncPath(this.syncPath, to)),
+      )
+    );
+  }
+
   /** Shared pure admission for automatic/manual exports and orphan cleanup. */
   assertEntityPlacement(entity: BaseEntity): void {
     this.assertPlacement(

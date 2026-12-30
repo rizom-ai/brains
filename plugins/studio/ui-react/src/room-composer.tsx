@@ -27,7 +27,7 @@ import { Quote } from "./room-message-text";
 import { firstName, othersIn, withQuote } from "./room-words";
 import { chatClass, chatLayout } from "./studio-chat-layout.styles";
 import { StudioPhoneIcon } from "./studio-phone-icon";
-import type { RoomDraft } from "./use-room";
+import type { RoomDraft } from "./room-outbox";
 
 /** Text not sent yet, by room, while Studio stays open. */
 const drafts = new Map<string, string>();

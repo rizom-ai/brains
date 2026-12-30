@@ -1,7 +1,4 @@
-import type {
-  AuthBrainAnchorConfigKind,
-  UserPasskeyRegistration,
-} from "@brains/contracts";
+import type { AuthBrainAnchorConfigKind } from "@brains/contracts";
 import type {
   ChannelDeliveryProvider,
   ChannelDescriptor,
@@ -67,7 +64,6 @@ export interface AuthRuntimeServicesOptions {
   getJwks: () => Promise<JwksResponse>;
   /** The services of the lifetime a deferred call runs in; these throw outside one. */
   getInvitationService: () => AuthInvitationService;
-  getPasskeySetupCoordinator: () => PasskeySetupCoordinator;
   logger: Logger | undefined;
 }
 
@@ -217,14 +213,6 @@ export function createAuthRuntimeServices(
     ...(options.getChannelDescriptor
       ? { getChannelDescriptor: options.getChannelDescriptor }
       : {}),
-    startPasskeyRegistration: (
-      userId,
-      context,
-      delivery,
-    ): Promise<UserPasskeyRegistration> =>
-      options
-        .getPasskeySetupCoordinator()
-        .startRegistration(userId, context, delivery),
   });
   return {
     userStore,

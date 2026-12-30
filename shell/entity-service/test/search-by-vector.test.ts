@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, mock, test } from "bun:test";
+import { storeCurrentEmbedding } from "./helpers/store-current-embedding";
 import { createTestEntity } from "../src/test/index";
 import {
   setupEntityService,
@@ -65,11 +66,10 @@ describe("a search that brings its query's vector", () => {
           visibility: "public",
         });
         await context.entityService.createEntity({ entity });
-        await context.entityService.storeEmbedding({
+        await storeCurrentEmbedding(context.entityService, {
           entityId: id,
           entityType: "test",
           embedding: Float32Array.from(along(axis)),
-          contentHash: entity.contentHash,
         });
       }),
     );

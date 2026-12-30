@@ -1,7 +1,10 @@
 import type { Plugin } from "@brains/plugins";
 import { afterEach, describe, expect, it } from "bun:test";
 import { authServiceOf, authServicePlugin } from "@brains/auth-service";
-import type { StudioWorkspaceActor } from "@brains/plugins";
+import type {
+  ChannelDeliveryInput,
+  StudioWorkspaceActor,
+} from "@brains/plugins";
 import { createMockShell, createTempDataDir } from "@brains/plugins/test";
 
 import { selectPeerTabSections } from "../src/peer-tab-provider";
@@ -41,6 +44,148 @@ function findById(value: unknown, id: string): unknown {
   }
   return undefined;
 }
+
+/** An admin's Invitations tab, with a channel by hand and one that sends. */
+async function invitationsTab(): Promise<{
+  service: ReturnType<typeof authServiceOf>;
+  sent: ChannelDeliveryInput[];
+  invite: (input: {
+    deliveryType: string;
+    deliveryMode: string;
+  }) => Promise<unknown>;
+  review: () => Promise<unknown>;
+  run: (control: unknown) => Promise<unknown>;
+}> {
+  const sent: ChannelDeliveryInput[] = [];
+  const shell = createMockShell({ domain: "brain.test" });
+  const channels = shell.getChannelRegistry();
+  channels.registerDescriptor("test", {
+    type: "by-hand",
+    displayName: "By hand",
+    subjectLabel: "Address",
+    manualDelivery: true,
+  });
+  channels.registerDescriptor("test", {
+    type: "sending",
+    displayName: "Sending",
+    subjectLabel: "Address",
+  });
+  channels.registerDeliveryProvider("test", {
+    channelType: "sending",
+    isAvailable: async () => true,
+    send: async (input) => {
+      sent.push(input);
+      return { status: "sent" };
+    },
+  });
+  channels.finalize();
+  const auth = authServicePlugin({
+    storageDir: await createTempDataDir("brains-admin-peer-invitations-"),
+  });
+  authPlugins.push(auth);
+  await auth.register(shell);
+  const service = authServiceOf(shell.getAuthRegistry());
+  const admin = await service.createUser({
+    displayName: "Ada Admin",
+    role: "admin",
+  });
+  const actor = actorFor(adminActor, admin);
+  const tab = administrationTab(
+    await captureAdminWorkspaces(shell),
+    "invitations",
+  );
+  return {
+    service,
+    sent,
+    invite: async (input): Promise<unknown> => {
+      const control = findAction(
+        await tab.dataProvider(actor, {
+          peerId: "did:web:grace.example",
+          displayName: "Grace Hopper",
+        }),
+        "Invite peer person",
+      );
+      if (control === null || typeof control !== "object")
+        throw new Error("Expected the peer invitation");
+      return tab.actionHandler?.(
+        actionRequest(control, {
+          ...Reflect.get(control, "input"),
+          role: "trusted",
+          deliverySubject: "grace@example.test",
+          ...input,
+        }),
+        actor,
+      );
+    },
+    review: async (): Promise<unknown> => {
+      const [invited] = (await service.listAdminUsers()).filter(
+        (user) => user.displayName === "Grace Hopper",
+      );
+      return tab.dataProvider(actor, {
+        ...(invited?.invitation ? { selected: invited.invitation.id } : {}),
+      });
+    },
+    run: async (control) => tab.actionHandler?.(actionRequest(control), actor),
+  };
+}
+
+describe("inviting a person from another brain", () => {
+  it("waits under Invitations until the link is confirmed as delivered", async () => {
+    const { service, sent, invite, review, run } = await invitationsTab();
+
+    const invited = await invite({
+      deliveryType: "by-hand",
+      deliveryMode: "manual",
+    });
+
+    expect(resultField(invited, "status")).toContain("Confirm delivered");
+    expect(sent).toHaveLength(0);
+    const pending = await review();
+    expect(findAction(pending, "Resend")).toBeDefined();
+    expect(findAction(pending, "Cancel")).toBeDefined();
+    const setupUrl = resultField(invited, "setupUrl");
+    if (typeof setupUrl !== "string") throw new Error("Expected setup URL");
+    expect(JSON.stringify(pending)).not.toContain(setupUrl);
+
+    await run(findAction(pending, "Confirm delivered"));
+
+    const [grace] = (await service.listAdminUsers()).filter(
+      (user) => user.displayName === "Grace Hopper",
+    );
+    expect(grace).toMatchObject({
+      role: "trusted",
+      status: "invited",
+      invitation: { state: "sent" },
+      externalPeers: [{ peerId: "did:web:grace.example" }],
+    });
+  });
+
+  it("is sent by a channel that sends", async () => {
+    const { sent, invite } = await invitationsTab();
+
+    const invited = await invite({
+      deliveryType: "sending",
+      deliveryMode: "automatic",
+    });
+
+    expect(resultField(invited, "status")).toBe(
+      "Delivery provider accepted the invitation.",
+    );
+    expect(sent.map(({ recipient }) => recipient)).toEqual([
+      "grace@example.test",
+    ]);
+  });
+
+  it("is refused, and makes nobody, where the channel cannot send", async () => {
+    const { service, invite } = await invitationsTab();
+
+    await expect(
+      invite({ deliveryType: "by-hand", deliveryMode: "automatic" }),
+    ).rejects.toThrow('"invite-external-peer-person" failed');
+
+    expect(await service.listUsers()).toHaveLength(1);
+  });
+});
 
 describe("Administration peer relationships", () => {
   it("fails loudly when a required peer composition block disappears", () => {
@@ -140,8 +285,11 @@ describe("Administration peer relationships", () => {
     });
 
     const invite = findAction(peerInvitation, "Invite peer person");
+    if (invite === null || typeof invite !== "object")
+      throw new Error("Expected the peer invitation");
     const invited = await invitations.actionHandler?.(
       actionRequest(invite, {
+        ...Reflect.get(invite, "input"),
         peerId: "did:web:grace.example",
         displayName: "Grace Hopper",
         role: "trusted",

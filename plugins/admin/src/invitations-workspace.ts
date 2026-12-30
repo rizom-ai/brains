@@ -68,7 +68,8 @@ const invitationQuerySchema: InvitationQuerySchema = z.strictObject({
     .default(25),
 });
 
-const setupResultSchema: Strict<{
+/** What inviting someone answers: how it went, and the link when one was made. */
+export const invitationSetupResultSchema: Strict<{
   status: z.ZodString;
   setupUrl: z.ZodNullable<z.ZodURL>;
   expiresAt: z.ZodNullable<z.ZodString>;
@@ -127,7 +128,7 @@ const createInvitation = defineWorkspaceAction({
   agent: false,
   permission: "admin",
   input: createInvitationInputSchema,
-  output: setupResultSchema,
+  output: invitationSetupResultSchema,
 });
 
 const resendInvitation = defineWorkspaceAction({
@@ -142,7 +143,7 @@ const resendInvitation = defineWorkspaceAction({
     message: "Create a new single-use setup link for this invitation?",
   },
   input: invitationIdInputSchema,
-  output: setupResultSchema,
+  output: invitationSetupResultSchema,
 });
 
 export const cancelInvitation: ActionDefinition<
@@ -592,7 +593,7 @@ const studioInvitationsWorkspace = defineStudioWorkspace({
 
 function setupResult(
   access: Awaited<ReturnType<AuthBackend["createInvitation"]>>,
-): z.output<typeof setupResultSchema> {
+): SetupResult {
   return {
     status:
       access.invitation.state === "sent"
@@ -608,14 +609,15 @@ function setupResult(
 }
 
 type InvitationMutationResult = z.output<InvitationMutationResultSchema>;
-type SetupResult = z.output<typeof setupResultSchema>;
+type SetupResult = z.output<typeof invitationSetupResultSchema>;
 
 /** What the Invitations tab and the agent's admin tools run, one place for both. */
 export interface InvitationHandlers {
   read(input: z.input<InvitationQuerySchema>): Promise<InvitationsData>;
+  /** With a peer, for a person known first through another brain. */
   create(
     caller: OperatorCaller | null,
-    input: z.output<typeof createInvitationInputSchema>,
+    input: z.output<typeof createInvitationInputSchema> & { peerId?: string },
   ): Promise<SetupResult>;
   resend(
     caller: OperatorCaller | null,
@@ -736,6 +738,7 @@ export function createInvitationHandlers(
           idempotencyKey: input.idempotencyKey,
           displayName: input.displayName,
           role: input.role,
+          ...(input.peerId ? { peerId: input.peerId } : {}),
           delivery: {
             type: input.deliveryType,
             subject: input.deliverySubject,

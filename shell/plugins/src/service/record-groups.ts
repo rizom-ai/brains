@@ -113,9 +113,13 @@ export async function holdingGrants<T>(
 /** How often a write that named no version starts over behind another. */
 const MAX_ATTEMPTS = 4;
 
-/** A record whose groups were changed, and the version that was read. */
+/**
+ * A record whose groups were changed: the hash of the version that was read,
+ * the hash of the one written over it, and the record as it now is.
+ */
 export interface GroupsChange {
   replaced: string;
+  written: string;
   record: BaseEntity;
 }
 
@@ -141,14 +145,17 @@ export async function changeGroups(
     return null;
   const groups = change(record.groups ?? []);
   const replaced = record.contentHash;
-  if (sameGroups(record.groups, groups)) return { replaced, record };
+  if (sameGroups(record.groups, groups))
+    return { replaced, written: replaced, record };
   const result = await deps.entityService.updateEntity({
     entity: { ...record, groups },
     options: { expectedContentHash: replaced, carriesNoReadContent: true },
   });
   if (result.skipReason !== "content-conflict") {
-    const written = await readRecord(deps, address);
-    return written && { replaced, record: written };
+    const now = await readRecord(deps, address);
+    return (
+      now && { replaced, written: result.contentHash ?? replaced, record: now }
+    );
   }
   if (expectedContentHash !== undefined) return null;
   if (attempts <= 1)

@@ -13,13 +13,19 @@ const deduplicatedJobMetadataSchema = z.looseObject({
   deduplicationKey: z.string().optional(),
 });
 
+/** The strategies that ask whether an active job already does the work. */
+export type ActiveDeduplicationStrategy = Exclude<
+  DeduplicationStrategy,
+  "once"
+>;
+
 /**
  * Applies queue deduplication policy to active jobs of a single type.
  */
 export class JobDeduplicator {
   public findDuplicate(
     activeJobs: DeduplicationCandidate[],
-    strategy?: DeduplicationStrategy,
+    strategy?: ActiveDeduplicationStrategy,
     deduplicationKey?: string,
   ): DeduplicationCandidate | null {
     if (!strategy || strategy === "none") {

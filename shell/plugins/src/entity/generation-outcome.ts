@@ -1,4 +1,3 @@
-import type { RetryScope } from "@brains/utils/retry-backoff";
 import type { z } from "@brains/utils/zod";
 import type { EntityPluginContext } from "./context";
 import type {
@@ -11,6 +10,8 @@ export type GenerationOutcome =
   | {
       readonly written: {
         readonly entityId: string;
+        /** The job that wrote it, the same when the queue runs it again. */
+        readonly jobId: string;
         /** The title the record was written with, when it has one. */
         readonly title?: string | undefined;
       };
@@ -20,15 +21,16 @@ export type GenerationOutcome =
 /**
  * What a first-party generation's step after it runs is given: its parsed
  * input (none when the input itself was refused), how it came out, and the
- * package's messaging, jobs and retry scope, as an entity plugin class's
- * generation handler had them.
+ * package's messaging and jobs. A step that throws fails the job, and the
+ * queue runs the job again: the record stays as written and every step after
+ * it runs once more, so a job a step queues is queued `once`, under a key
+ * naming `written.jobId`.
  */
 export interface GenerationOutcomeContext<TInput> {
   readonly input: TInput | undefined;
   readonly outcome: GenerationOutcome;
   readonly messaging: EntityPluginContext["messaging"];
   readonly jobs: EntityPluginContext["jobs"];
-  readonly retries: RetryScope;
 }
 
 export type GenerationStep<TInput> = (

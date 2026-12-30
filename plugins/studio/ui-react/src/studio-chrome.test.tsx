@@ -3,7 +3,9 @@ import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { Window } from "happy-dom";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
+import { UnsentMarks } from "./chat-marks-unsent";
 import { StudioChrome } from "./studio-chrome";
+import { getStudioRouterBasePath } from "./studio-router";
 import {
   OPEN_STUDIO_ASK_EVENT,
   OPEN_STUDIO_PALETTE_EVENT,
@@ -170,6 +172,27 @@ describe("Studio's top bar", () => {
     ]);
     await act(async () => rows[1]?.click());
     expect(opened).toEqual([["studio:account", { section: "security" }]]);
+  });
+
+  it("forgets the unsent marks of who signs out, and no one else's", async () => {
+    const marksOf = (person: string): UnsentMarks =>
+      new UnsentMarks(getStudioRouterBasePath(), person);
+    const pin = { pin: { id: "launch", pinned: true } };
+    marksOf("mira-signs-out").add(pin);
+    marksOf("someone-else").add(pin);
+    const kept = window.localStorage.length;
+    document
+      .querySelector("[data-studio-root]")
+      ?.setAttribute("data-studio-principal-id", "mira-signs-out");
+    await chrome({ contextLabel: "Home" });
+    const form = document.querySelector<HTMLFormElement>("header form");
+    form?.addEventListener("submit", (event) => event.preventDefault());
+    const signOut = (await menu()).find(
+      (row) => row.textContent === "Sign out",
+    );
+    await act(async () => signOut?.click());
+    expect(window.localStorage.length).toBe(kept - 1);
+    expect(marksOf("someone-else").first()).toEqual(pin);
   });
 
   it("offers no apps in the account menu on a brain with none", async () => {

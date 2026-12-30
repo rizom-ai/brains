@@ -8,7 +8,8 @@ export interface ServicePeopleGroup {
   /**
    * Keep a record for the group, which then reads it; again does nothing.
    * The record names the group, so its content hash changes: `replaced` is
-   * the one it had. Nothing for a record taken back or public by now.
+   * the one it had, `hash` that of what this wrote. Nothing for a record
+   * taken back or public by now.
    */
   share(record: {
     entityType: string;
@@ -39,7 +40,7 @@ export async function peopleGroupOf(
       // Its grant follows in the process that serves the brain.
       const change = await changeGroups(context, record, withGroup(group.name));
       return change
-        ? { replaced: change.replaced, hash: change.record.contentHash }
+        ? { replaced: change.replaced, hash: change.written }
         : undefined;
     },
   };

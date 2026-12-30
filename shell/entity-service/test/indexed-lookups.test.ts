@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { storeCurrentEmbedding } from "./helpers/store-current-embedding";
 import { createClient, type Client } from "@libsql/client";
 import { drizzle } from "drizzle-orm/libsql";
 import { createSilentLogger } from "@brains/test-utils";
@@ -118,11 +119,10 @@ describe("indexed entity lookups", () => {
     );
     const origin = createTestEntity("test", { id: "origin" });
     await ctx.entityService.createEntity({ entity: origin });
-    await ctx.entityService.storeEmbedding({
+    await storeCurrentEmbedding(ctx.entityService, {
       entityId: origin.id,
       entityType: "test",
       embedding: new Float32Array(MOCK_DIMENSIONS),
-      contentHash: origin.contentHash,
     });
     const search = new EntitySearch(
       loggingDb(),
@@ -151,11 +151,10 @@ describe("indexed entity lookups", () => {
     );
     const entity = createTestEntity("test", { content: "Der Traum" });
     await ctx.entityService.createEntity({ entity });
-    await ctx.entityService.storeEmbedding({
+    await storeCurrentEmbedding(ctx.entityService, {
       entityId: entity.id,
       entityType: "test",
       embedding: new Float32Array(MOCK_DIMENSIONS).fill(0.1),
-      contentHash: entity.contentHash,
     });
     const search = new EntitySearch(
       loggingDb(),

@@ -10,6 +10,7 @@ import {
 } from "./helpers/setup-entity-service";
 import { insertTestEntity } from "./helpers/test-entity-db";
 import { MOCK_DIMENSIONS } from "./helpers/mock-services";
+import { computeContentHash } from "@brains/utils/hash";
 
 describe("storeEmbedding", () => {
   let ctx: EntityServiceTestContext;
@@ -37,12 +38,20 @@ describe("storeEmbedding", () => {
       },
     });
 
-    await ctx.entityService.storeEmbedding({
-      entityId: "test-entity",
+    const saved = await ctx.entityService.getEntity({
       entityType: "test",
-      embedding: mockEmbedding,
-      contentHash: testEntity.contentHash,
+      id: "test-entity",
     });
+    const contentHash = saved?.contentHash ?? "";
+
+    expect(
+      await ctx.entityService.storeEmbedding({
+        entityId: "test-entity",
+        entityType: "test",
+        embedding: mockEmbedding,
+        contentHash,
+      }),
+    ).toBe(true);
 
     // Verify embedding is in the embedding DB
     const { db: embDb } = createEmbeddingDatabase(ctx.embeddingDbConfig);
@@ -57,7 +66,7 @@ describe("storeEmbedding", () => {
       );
 
     expect(embeddingResult).toHaveLength(1);
-    expect(embeddingResult[0]?.contentHash).toBe(testEntity.contentHash);
+    expect(embeddingResult[0]?.contentHash).toBe(contentHash);
   });
 
   test("should update existing embedding (upsert behavior)", async () => {
@@ -77,15 +86,12 @@ describe("storeEmbedding", () => {
       ctx.embeddingDbConfig,
     );
 
-    const updatedEntity = createTestEntity("test", {
-      content: "updated content",
-    });
-
+    const embedding = new Float32Array(MOCK_DIMENSIONS).fill(0.5);
     await ctx.entityService.storeEmbedding({
       entityId: "test-entity",
       entityType: "test",
-      embedding: new Float32Array(MOCK_DIMENSIONS).fill(0.5),
-      contentHash: updatedEntity.contentHash,
+      embedding,
+      contentHash: computeContentHash(content),
     });
 
     const { db: embDb } = createEmbeddingDatabase(ctx.embeddingDbConfig);
@@ -100,7 +106,7 @@ describe("storeEmbedding", () => {
       );
 
     expect(embeddingResult).toHaveLength(1);
-    expect(embeddingResult[0]?.contentHash).toBe(updatedEntity.contentHash);
+    expect(embeddingResult[0]?.embedding).toEqual(embedding);
   });
 
   test("should NOT affect entity data when storing embedding", async () => {
@@ -127,12 +133,11 @@ describe("storeEmbedding", () => {
     expect(savedEntity).not.toBeNull();
     expect(savedEntity?.metadata["coverImageId"]).toBe("my-cover-image");
 
-    const newEntity = createTestEntity("test", { content: "new content" });
     await ctx.entityService.storeEmbedding({
       entityId: "test-entity",
       entityType: "test",
       embedding: new Float32Array(MOCK_DIMENSIONS).fill(0.5),
-      contentHash: newEntity.contentHash,
+      contentHash: computeContentHash(content),
     });
 
     const afterEmbedding = await ctx.entityService.getEntity({

@@ -120,11 +120,13 @@ export const DeduplicationStrategyEnum: z.ZodEnum<{
   skip: "skip";
   replace: "replace";
   coalesce: "coalesce";
+  once: "once";
 }> = z.enum([
   "none", // No deduplication (default behavior)
   "skip", // Skip if PENDING job exists (allows queueing if only PROCESSING)
   "replace", // Cancel pending job and create new one
   "coalesce", // Update existing job's timestamp
+  "once", // Skip if the key ever had a job the queue still holds, done or not
 ]);
 
 export type DeduplicationStrategy = z.output<typeof DeduplicationStrategyEnum>;
