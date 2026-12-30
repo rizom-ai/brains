@@ -12,7 +12,7 @@ import {
 import { outsidePeerContent } from "@brains/operation-context";
 import type { SystemServices } from "./types";
 import { getInputSchema, listInputSchema, searchInputSchema } from "./schemas";
-import { notFoundHere, sanitizeEntity } from "./tool-helpers";
+import { sanitizeEntity } from "./tool-helpers";
 import { isRecord } from "@brains/utils/is-record";
 import { markdownBody } from "@brains/utils/markdown-frontmatter";
 import {
@@ -21,6 +21,7 @@ import {
   searchGroupRecords,
 } from "./group-records";
 import { keptReach } from "./kept-records";
+import { notFoundOrElsewhere, sameNameElsewhere } from "./same-name-elsewhere";
 import { assertGuestReader } from "./guest-read-context";
 import {
   matchingPassages,
@@ -192,6 +193,10 @@ export function createEntityReadTools(services: SystemServices): Tool[] {
         ) {
           const { entityType } = input.scope;
           const reach = await keptReach(services, context, entityType);
+          const elsewhere = await sameNameElsewhere(services, context, {
+            entityType,
+            identifier: input.query,
+          });
           const entries = await outsidePeerContent(() =>
             entityService.listEntities({
               entityType,
@@ -240,7 +245,7 @@ export function createEntityReadTools(services: SystemServices): Tool[] {
               ],
               notSearchable: {
                 entityType,
-                hint: `${entityType} is not in the search index, so the results are its entries, unranked.`,
+                hint: `${entityType} is not in the search index, so the results are its entries, unranked.${elsewhere ? ` ${elsewhere}` : ""}`,
               },
             },
           };
@@ -418,7 +423,15 @@ export function createEntityReadTools(services: SystemServices): Tool[] {
               },
             };
           }
-          return { success: false, error: notFoundHere(result.error, context) };
+          return {
+            success: false,
+            error: await notFoundOrElsewhere(
+              services,
+              context,
+              { entityType: input.entityType, identifier: input.id },
+              result.error,
+            ),
+          };
         }
         const keptFor = keptForField(reach.keptFor(result.entity));
         const entity = sanitizeEntity(result.entity, services.entityRegistry);

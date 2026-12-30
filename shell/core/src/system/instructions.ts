@@ -1,22 +1,5 @@
 import type { SystemServices } from "./types";
-import { systemToolsNeverWrite } from "./entity-action-policy";
-
-/**
- * Whether no system tool can act on the type: it is never created, updated
- * or deleted through them, and search cannot find it, as a type kept out of
- * embeddings and full-text search. Its own tools or the Inbox handle it.
- */
-function outOfSystemTools(services: SystemServices, type: string): boolean {
-  const neverWrites = systemToolsNeverWrite(services.permissionService);
-  const config = services.entityRegistry.getEntityTypeConfig(type);
-  return (
-    (["create", "update", "delete"] as const).every((action) =>
-      neverWrites(type, action),
-    ) &&
-    config.embeddable === false &&
-    config.fullTextSearchable === false
-  );
-}
+import { outOfSystemTools } from "./entity-action-policy";
 
 export function createSystemInstructions(services: SystemServices): string {
   const types = services.entityService.getEntityTypes();

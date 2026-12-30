@@ -22,6 +22,7 @@ import {
   type EntityRef,
 } from "./entity-create-pipeline";
 import { entityActionRefusal } from "./entity-action-policy";
+import { notFoundOrElsewhere } from "./same-name-elsewhere";
 import type { SystemServices } from "./types";
 import {
   buildEntityMutationEventContext,
@@ -232,7 +233,16 @@ async function resolveEntityRef(
       logger: services.logger,
     },
   );
-  if (!result.ok) return guardError(notFoundHere(result.error, context), code);
+  if (!result.ok)
+    return guardError(
+      await notFoundOrElsewhere(
+        services,
+        context,
+        { entityType: ref.entityType, identifier: ref.entityId },
+        result.error,
+      ),
+      code,
+    );
   return { kind: "ok", value: { ...ref, entityId: result.entity.id } };
 }
 
